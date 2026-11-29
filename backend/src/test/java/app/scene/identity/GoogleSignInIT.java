@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.support.PostgresTestcontainer;
+import jakarta.servlet.http.Cookie;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -101,9 +102,31 @@ class GoogleSignInIT {
         .contains("scope=openid%20email%20profile")
         .contains("redirect_uri=http://localhost/login/oauth2/code/google")
         .contains("state=")
-        .contains("prompt=select_account");
+        .doesNotContain("prompt=");
     assertThat(result.getResponse().getHeaders("Set-Cookie"))
         .anyMatch(cookie -> cookie.startsWith("SCENE_SESSION="));
+  }
+
+  @Test
+  void onlyTheFirstSignInAfterLogoutShowsTheAccountChooser() throws Exception {
+    MvcResult afterLogout =
+        mvc.perform(
+                get("/oauth2/authorization/google")
+                    .cookie(new Cookie(AccountChoiceAfterLogout.COOKIE, "1")))
+            .andExpect(status().is3xxRedirection())
+            .andReturn();
+    assertThat(afterLogout.getResponse().getHeader("Location")).contains("prompt=select_account");
+    Cookie cleared = afterLogout.getResponse().getCookie(AccountChoiceAfterLogout.COOKIE);
+    assertThat(cleared).isNotNull();
+    assertThat(cleared.getMaxAge()).isZero();
+
+    // The browser has dropped the mark, so the next sign-in goes straight in.
+    MvcResult next =
+        mvc.perform(get("/oauth2/authorization/google"))
+            .andExpect(status().is3xxRedirection())
+            .andReturn();
+    assertThat(next.getResponse().getHeader("Location")).doesNotContain("prompt=");
+    assertThat(next.getResponse().getCookie(AccountChoiceAfterLogout.COOKIE)).isNull();
   }
 
   @Test
