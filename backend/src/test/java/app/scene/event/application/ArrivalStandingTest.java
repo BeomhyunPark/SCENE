@@ -75,8 +75,8 @@ class ArrivalStandingTest {
   }
 
   /**
-   * #522 (테스트나, 금 집회~토 저녁): 도착 예정 until their worship slot is over, then 미도착 for the next
-   * meal, so the field's 도착 예정 chip hides at zero after midnight. Not a missed count.
+   * #522 (테스트나, 금 집회~토 저녁): 도착 예정 until their worship slot is over, then 미도착 for the next meal, so
+   * the field's 도착 예정 chip hides at zero after midnight. Not a missed count.
    */
   @Test
   void aRangeFromDayOneWorshipIsComingUntilWorshipPassesThenOverdue() {
