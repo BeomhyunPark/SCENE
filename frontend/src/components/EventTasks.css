@@ -38,7 +38,8 @@
 }
 
 /* 업무 한 건 = 눌리는 카드 하나 (Figma SCENE / Work / List Row 177:13571, 54px). */
-.event-tasks__rows button {
+.event-tasks__rows a {
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -52,6 +53,7 @@
   color: var(--color-text-primary);
   font: var(--scene-body-m);
   text-align: left;
+  text-decoration: none;
 }
 
 .event-tasks__badge {

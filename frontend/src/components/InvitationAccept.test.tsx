@@ -141,7 +141,7 @@ describe("operator invitation accept", () => {
     localStorage.setItem(INVITATION_STORAGE_KEY, "{");
     renderInvite();
     expect(await screen.findByRole("heading", { name: "사용할 수 없는 링크예요" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "돌아가기" }));
+    fireEvent.click(screen.getByRole("link", { name: "처음 화면" }));
     expect(await screen.findByText("공개 홈")).toBeInTheDocument();
     expect(localStorage.getItem(INVITATION_STORAGE_KEY)).toBeNull();
   });
@@ -218,7 +218,7 @@ describe("operator invitation accept", () => {
     expect(await screen.findByRole("heading", { name: "초대한 이메일과 달라요" }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
     expect(storedInvitationToken()).toBe(TOKEN);
-    fireEvent.click(screen.getByRole("link", { name: "돌아가기" }));
+    fireEvent.click(screen.getByRole("link", { name: "처음 화면" }));
     expect(await screen.findByText("공개 홈")).toBeInTheDocument();
     expect(storedInvitationToken()).toBeNull();
   });
@@ -272,7 +272,7 @@ describe("operator invitation accept", () => {
     await signIn();
     seedToken();
     renderInvite();
-    fireEvent.click(await screen.findByRole("link", { name: "돌아가기" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("link", { name: "처음 화면" }, { timeout: 4000 }));
     expect(await screen.findByText("공개 홈")).toBeInTheDocument();
     expect(storedInvitationToken()).toBeNull();
   });
@@ -288,7 +288,7 @@ describe("operator invitation accept", () => {
     renderInvite();
     expect(await screen.findByRole("heading", { name: "이메일 인증이 필요해요" }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "돌아가기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "처음 화면" })).not.toBeInTheDocument();
     expect(storedInvitationToken()).toBe(TOKEN);
     fireEvent.click(screen.getByRole("link", { name: "이메일 인증" }));
     const spot = await screen.findByText(/이메일 인증 화면/);

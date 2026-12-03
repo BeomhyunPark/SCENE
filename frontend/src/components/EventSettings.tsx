@@ -1,5 +1,5 @@
-import { Link, useNavigate, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useNavigate, useParams } from "react-router";
+import { BackLink } from "./BackLink";
 import type { EventDetail } from "../api/events";
 import { ButtonLink } from "./ButtonLink";
 import { Button } from "./Button";
@@ -30,9 +30,7 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
       eventHref={`/events/${event.eventId}`}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={`/events/${event.eventId}`} aria-label="행사 홈">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={`/events/${event.eventId}`} label="행사 홈" />
       }
     >
       <div className="event-flow">

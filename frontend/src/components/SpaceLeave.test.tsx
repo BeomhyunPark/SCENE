@@ -210,7 +210,7 @@ describe("space leave", () => {
     expect(screen.queryByRole("button", { name: "모두 나가기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Owner 넘기기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "업무 넘기기" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "돌아가기" }));
+    fireEvent.click(screen.getByRole("link", { name: "행사 목록" }));
     expect(await screen.findByText("행사 목록 화면")).toBeInTheDocument();
   });
 

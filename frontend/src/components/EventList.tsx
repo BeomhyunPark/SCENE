@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import calendarPlus from "../assets/event-nav/calendar-plus.svg";
 import plus from "../assets/event-nav/plus.svg";
@@ -119,7 +119,6 @@ function Collaborations({
   onRetry: () => void;
   lead: boolean;
 }) {
-  const navigate = useNavigate();
   if (failed) {
     return (
       <section className="event-list__collab" aria-labelledby="collab-title">
@@ -152,11 +151,7 @@ function Collaborations({
       <ul className="event-list__rows">
         {items.map((event) => (
           <li key={event.eventId}>
-            <button
-              className="event-list__row scene-press scene-press--card"
-              type="button"
-              onClick={() => navigate(`/events/${event.eventId}`)}
-            >
+            <Link className="event-list__row scene-press scene-press--card" to={`/events/${event.eventId}`}>
               <span className="event-list__row-main">
                 <span className="event-list__row-name">{event.name}</span>
                 <span className="event-list__row-org">
@@ -166,7 +161,7 @@ function Collaborations({
               <span>{eventContext(event)}</span>
               <span className="event-list__badge">{lifecycleLabel(event.lifecycleStatus)}</span>
               <span className="scene-chevron" aria-hidden="true" />
-            </button>
+            </Link>
           </li>
         ))}
       </ul>
@@ -201,7 +196,6 @@ function EventRows({
   mayCreate: boolean;
   extra?: ReactNode;
 }) {
-  const navigate = useNavigate();
   const [page, setPage] = useState(0);
   const events = useQuery({
     queryKey: queryKeys.events(spaceId, page),
@@ -262,16 +256,12 @@ function EventRows({
           <ul className="event-list__rows">
             {events.data.items.map((event) => (
               <li key={event.eventId}>
-                <button
-                  className="event-list__row scene-press scene-press--card"
-                  type="button"
-                  onClick={() => navigate(`/events/${event.eventId}`)}
-                >
+                <Link className="event-list__row scene-press scene-press--card" to={`/events/${event.eventId}`}>
                   <span className="event-list__row-name">{event.name}</span>
                   <span>{eventContext(event)}</span>
                   <span className="event-list__badge">{lifecycleLabel(event.lifecycleStatus)}</span>
                   <span className="scene-chevron" aria-hidden="true" />
-                </button>
+                </Link>
               </li>
             ))}
           </ul>

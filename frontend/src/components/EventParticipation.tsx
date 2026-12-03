@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { Link, useParams } from "react-router";
+import { BackLink } from "./BackLink";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
 import checklist from "../assets/event-home/checklist.svg";
 import dateIcon from "../assets/event-home/date.svg";
@@ -156,7 +156,6 @@ function Applicants({
 }
 
 function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
-  const navigate = useNavigate();
   const eventId = event.eventId;
   const setupPath = `/events/${eventId}/participants/setup`;
   const title = event.name;
@@ -172,9 +171,7 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
       framed
       wide
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to="/events" aria-label="행사 목록">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to="/events" label="행사 목록" />
       }
       action={
         <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/settings`}>
@@ -217,13 +214,7 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
               </div>
               <div className="event-home__cards">
                 {ways.map((item) => (
-                  <button
-                    key={item.title}
-                    className="event-home__card scene-press scene-press--card"
-                    type="button"
-                    aria-label={item.title}
-                    onClick={() => navigate(setupPath)}
-                  >
+                  <Link key={item.title} className="event-home__card scene-press scene-press--card" to={setupPath} aria-label={item.title}>
                     <span className="event-home__chip">{item.badge}</span>
                     <span className="event-home__card-title">{item.title}</span>
                     <span className="event-home__card-meta">
@@ -236,7 +227,7 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
                         {item.action}
                       </span>
                     </span>
-                  </button>
+                  </Link>
                 ))}
               </div>
               <p className="event-home__note">참가자는 링크나 QR로 신청하며 SCENE 계정이 필요하지 않아요.</p>

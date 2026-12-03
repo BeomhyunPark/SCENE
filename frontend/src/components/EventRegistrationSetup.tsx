@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useParams } from "react-router";
+import { BackLink } from "./BackLink";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
 import type { EventDetail } from "../api/events";
 import { isApiError } from "../api/errors";
@@ -323,9 +323,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventHref={eventId ? `/events/${eventId}` : undefined}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={eventId ? `/events/${eventId}/participants` : "/events"} aria-label="참가 운영">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={eventId ? `/events/${eventId}/participants` : "/events"} label="참가 운영" />
       }
       action={
         <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/settings`}>

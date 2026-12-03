@@ -505,7 +505,7 @@ function InvitationFrame({
 }: {
   title: string;
   body?: string;
-  /** 뒤로 가는 `BackLink`. 제목 위, 상자 맨 위에 둔다 (#559). */
+  /** 뒤로 가는 `BackLink`. 머리의 SCENE 왼쪽에 둔다 (#559). */
   back?: ReactNode;
   actions?: ReactNode;
   busy?: boolean;
@@ -513,6 +513,7 @@ function InvitationFrame({
   return (
     <div className="invitation-accept">
       <header className="invitation-accept__header">
+        {back}
         <Link className="invitation-accept__brand public-header__brand" to="/">
           <img src={symbol} alt="" width={36} height={36} aria-hidden="true" />
           <span className="scene-wordmark">SCENE</span>
@@ -520,7 +521,6 @@ function InvitationFrame({
       </header>
       <main className="invitation-accept__main">
         <section className="invitation-accept__panel">
-          {back}
           <h1 className="invitation-accept__title" aria-live="polite" aria-busy={busy || undefined}>
             {title}
           </h1>
@@ -535,9 +535,7 @@ function InvitationFrame({
 /** 쓸 수 없는 초대에서 처음 화면으로 나간다. 나가면서 들고 있던 초대 토큰을 지운다. */
 function HomeBackLink() {
   return (
-    <BackLink to="/" onClick={clearInvitationToken}>
-      돌아가기
-    </BackLink>
+    <BackLink to="/" label="처음 화면" onClick={clearInvitationToken} />
   );
 }
 

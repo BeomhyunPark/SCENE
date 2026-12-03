@@ -35,7 +35,7 @@ describe("operator entry", () => {
   it("shows the space name and the seeded event after dev login", async () => {
     await signIn();
     expect(await screen.findByText("1개의 행사")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Local event/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Local event/ })).toBeInTheDocument();
     // The line that repeated the "행사" title is gone (#483).
     expect(screen.queryByText("준비 중인 행사와 종료된 기록을 한곳에서 관리해요.")).toBeNull();
   });
@@ -209,7 +209,7 @@ describe("operator entry", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "행사명" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "행사 만들기" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "행사 목록으로" }));
+    fireEvent.click(screen.getByRole("link", { name: "행사 목록" }));
     expect(await screen.findByRole("heading", { name: "아직 운영하는 행사가 없어요" })).toBeInTheDocument();
 
     // The mock answers like the server: a MEMBER's create is FORBIDDEN and stores nothing.

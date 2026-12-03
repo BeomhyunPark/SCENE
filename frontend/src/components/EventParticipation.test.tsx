@@ -153,7 +153,7 @@ describe("event participation applicants", () => {
     // The dead QR card and the second road to 참가자 추가 are gone; 신청 링크 만들기 still opens 신청 설정.
     expect(screen.queryByRole("button", { name: "QR로 공유하기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "참가자 직접 추가" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "신청 링크 만들기" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "신청 링크 만들기" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("link", { name: "행사 설정" }));
     expect(await screen.findByRole("heading", { level: 2, name: "행사 설정" })).toBeInTheDocument();

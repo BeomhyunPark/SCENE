@@ -77,8 +77,8 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
     },
   });
 
-  const shell = (children: ReactNode) => (
-    <OperatorShell title="조직에서 나가기" spaceName={spaceName} framed>
+  const shell = (children: ReactNode, leading?: ReactNode) => (
+    <OperatorShell title="조직에서 나가기" spaceName={spaceName} framed leading={leading}>
       <div className="space-leave">{children}</div>
     </OperatorShell>
   );
@@ -163,16 +163,17 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
         events={data.events}
         names={names.data ?? {}}
       />,
+      <BackLink to="/events" label="행사 목록" />,
     );
   }
   if (reason === "OWNER_ROLE_HELD") {
     return shell(
       <>
-        <BackLink to="/events">돌아가기</BackLink>
         <h2 className="space-leave__title">Owner를 넘겨야 나갈 수 있어요</h2>
         <p className="space-leave__body">Owner인 행사가 있으면 이 조직에서 나갈 수 없어요.</p>
         <EventChoices events={data.events} names={names.data ?? {}} kept={kept} onToggle={setKept} />
       </>,
+      <BackLink to="/events" label="행사 목록" />,
     );
   }
   if (data.events.length === 0) {
@@ -262,7 +263,6 @@ function BlockNotice({
           : "잠시 후 다시 시도해 주세요.";
   return (
     <>
-      <BackLink to="/events">돌아가기</BackLink>
       <h2 className="space-leave__title">{title}</h2>
       <p className="space-leave__body">{body}</p>
       {reason === "RESPONSIBILITY" ? (

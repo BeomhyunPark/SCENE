@@ -48,14 +48,13 @@ describe("navigation links (#559)", () => {
     expect(screen.getByRole("link", { name: "고치기" })).toBeInTheDocument();
   });
 
-  it("draws the back link with an arrow and runs its click before leaving", () => {
+  it("draws the back link as one arrow named by its label and runs its click before leaving", () => {
     let left = false;
     renderAt(
-      <BackLink to="/events" onClick={() => (left = true)}>
-        돌아가기
-      </BackLink>,
+      <BackLink to="/events" label="행사 목록" onClick={() => (left = true)} />,
     );
-    const link = screen.getByRole("link", { name: "돌아가기" });
+    const link = screen.getByRole("link", { name: "행사 목록" });
+    expect(link).toHaveAttribute("title", "행사 목록");
     expect(link).toHaveAttribute("href", "/events");
     expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     fireEvent.click(link);

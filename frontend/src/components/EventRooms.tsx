@@ -1,8 +1,8 @@
 import { useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { BackLink } from "./BackLink";
 import { withJosa } from "./josa";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail, LifecycleStatus } from "../api/events";
 import { getGroupBoard } from "../api/groups";
@@ -117,9 +117,7 @@ function RoomsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventHref={eventHref}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={eventHref} aria-label="행사 홈으로">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={eventHref} label="행사 홈으로" />
       }
     >
       <div className="event-groups event-rooms">

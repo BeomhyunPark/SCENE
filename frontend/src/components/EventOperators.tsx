@@ -1,8 +1,8 @@
+import { BackLink } from "./BackLink";
 import { withJosa } from "./josa";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
 import {
@@ -78,9 +78,7 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
       eventHref={`/events/${eventId}`}
       framed
       leading={
-        <Link className="event-home__back" to={`/events/${eventId}`} aria-label="행사로">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={`/events/${eventId}`} label="행사로" />
       }
     >
       <div className="event-home">

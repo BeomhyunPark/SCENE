@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { BackLink } from "./BackLink";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
 import { reloadQuery } from "../api/queryClient";
@@ -66,9 +66,7 @@ export function ScheduleShell({
       eventHref={eventHref}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={back} aria-label={back === eventHref ? "행사 홈으로" : "일정표로"}>
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={back} label={back === eventHref ? "행사 홈으로" : "일정표로"} />
       }
     >
       <div className={`event-schedule${board ? " event-schedule--board" : ""}`}>{children}</div>

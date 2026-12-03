@@ -1,7 +1,6 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useNavigate } from "react-router";
 import calendar from "../assets/event-create/calendar.svg";
 import { createEvent, type EventType } from "../api/events";
 import { EVENT_TYPE_OPTIONS } from "../api/eventTypes";
@@ -49,7 +48,7 @@ export function EventCreate() {
         title="새 행사 만들기"
         spaceName={spaces.space.name}
         message="행사는 조직 관리자가 만들어요. 관리자가 만든 행사에 운영자로 추가되면 행사 목록에 보여요."
-        back={<BackLink to="/events">행사 목록으로</BackLink>}
+        leading={<BackLink to="/events" label="행사 목록" />}
       />
     );
   }
@@ -103,9 +102,7 @@ export function EventCreate() {
       title="새 행사 만들기"
       spaceName={space.name}
       leading={
-        <Link className="event-create__back scene-press scene-press--text" to="/events" aria-label="행사 목록">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to="/events" label="행사 목록" />
       }
     >
       <div className="event-create__body">

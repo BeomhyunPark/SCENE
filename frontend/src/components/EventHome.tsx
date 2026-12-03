@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { BackLink } from "./BackLink";
 import caretIcon from "../assets/event-nav/caret.svg";
 import { getApplicationSummary } from "../api/applicationSummary";
 import { getCheckInSummary } from "../api/checkIns";
@@ -55,9 +55,7 @@ function EventHomeBody({
       eventHref={eventId ? `/events/${eventId}` : undefined}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to="/events" aria-label="행사 목록">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to="/events" label="행사 목록" />
       }
       action={
         <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/settings`}>

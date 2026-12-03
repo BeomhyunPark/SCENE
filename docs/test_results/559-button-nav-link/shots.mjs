@@ -46,6 +46,9 @@ const shots = [
   ["invite-unusable-1280", { user: OWNER, path: "/operator/invitations", ready: "사용할 수 없는 링크예요", before: () => localStorage.setItem("scene.invitation", "broken") }],
   ["invite-unusable-390", { user: OWNER, path: "/operator/invitations", ready: "사용할 수 없는 링크예요", before: () => localStorage.setItem("scene.invitation", "broken"), ...phone }],
   ["event-home-1280", { user: OWNER, path: `/events/${EVENT}`, ready: "행사 설정" }],
+  ["event-list-1280", { user: OWNER, path: "/events", ready: "Local event" }],
+  ["tasks-list-1280", { user: OWNER, path: `/events/${EVENT}/tasks?view=list`, ready: "안내문 출력" }],
+  ["participation-empty-1280", { user: OWNER, path: `/events/${EVENT}/participants`, ready: "참가자를 받는 방법" }],
 ];
 for (const [name, opts] of shots) {
   try {

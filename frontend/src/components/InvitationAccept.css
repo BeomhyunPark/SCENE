@@ -8,6 +8,7 @@
 .invitation-accept__header {
   display: flex;
   align-items: center;
+  gap: 16px;
   box-sizing: border-box;
   height: 64px;
   padding: 0 24px;

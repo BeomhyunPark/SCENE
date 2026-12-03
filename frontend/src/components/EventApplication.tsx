@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { BackLink } from "./BackLink";
 import { getApplication, getApplicationTable, type ApplicationOperation } from "../api/applications";
 import { getMyPermissions } from "../api/operators";
 import { getMe } from "../api/session";
@@ -64,9 +64,7 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
       eventHref={`/events/${eventId}`}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={back} aria-label={back === listPath ? "신청자 목록" : "이전 화면"}>
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={back} label={back === listPath ? "신청자 목록" : "이전 화면"} />
       }
     >
       <div className="event-home">

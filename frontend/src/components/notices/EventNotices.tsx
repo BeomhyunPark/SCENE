@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
-import arrowLeft from "../../assets/event-create/arrow-left.svg";
+import { BackLink } from "../BackLink";
 import type { EventDetail } from "../../api/events";
 import { listNotices, type NoticeStatus, type OperatorNotice } from "../../api/notices";
 import { reloadQuery } from "../../api/queryClient";
@@ -45,9 +45,7 @@ export function NoticeShell({
       eventHref={eventHref}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={back} aria-label={backLabel}>
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={back} label={backLabel} />
       }
     >
       {children}

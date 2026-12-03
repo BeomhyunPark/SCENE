@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { BackLink } from "./BackLink";
 import { getApplication, reviseApplicationAnswers, type AnswerItem, type ApplicationDetail } from "../api/applications";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
@@ -85,9 +85,7 @@ function Edit({ event, spaceName, applicationId }: { event: EventDetail; spaceNa
       eventHref={`/events/${eventId}`}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={detailPath} aria-label="신청 내용">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={detailPath} label="신청 내용" />
       }
     >
       <div className="event-home">{body}</div>
