@@ -630,6 +630,29 @@ public class NoticeService {
     return false;
   }
 
+  /**
+   * Notice polish (DEC-099): the checks of a write, 404 → 403 ({@code NOTICE_WRITE}) → 409 event
+   * state, without locking the event (nothing is written). Returns the space id.
+   */
+  @Transactional(readOnly = true)
+  public UUID openForPolish(UUID actorId, UUID eventId) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    EventRow event =
+        events
+            .find(spaceId, eventId)
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    switch (event.lifecycleStatus()) {
+      case "DRAFT", "ACTIVE", "ENDED" -> {}
+      case "ARCHIVED" ->
+          throw new SceneException(
+              ErrorCode.EVENT_ARCHIVED, Map.of("eventStatus", event.lifecycleStatus()));
+      default ->
+          throw new SceneException(
+              ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", event.lifecycleStatus()));
+    }
+    return spaceId;
+  }
+
   private UUID openForRead(UUID actorId, UUID eventId) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     if (!allows(opened, actorId, Permission.EVENT_READ) && !opened.membership().seesEveryEvent()) {

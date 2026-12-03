@@ -177,6 +177,19 @@ IP는 nginx가 넘기는 `CF-Connecting-IP`(→ `X-Forwarded-For`, `SERVER_FORWA
 - 이유: 서버 제한(10분 1,000번)보다 짧은 폭주만 Cloudflare에서 끊는다. 교회·수련회장 와이파이처럼 한 IP 뒤에 많은 사람이 있어도 200명이 동시에 눌러도 10초에 100번은 잘 넘지 않는다. 막히는 사람이 보이면 Security → Events에서 확인하고 숫자를 올린다.
 - 확인: 설정 뒤 휴대폰에서 신청 한 번이 되는지 본다. Security → Events에서 막힌 요청을 본다.
 
+### 공지 다듬기 키 (DEC-099, #598)
+
+공지 쓰기 화면의 "다듬기"가 운영자가 쓴 제목·본문을 Claude API로 보내 다듬은 글과 단체 대화방 공유 문구를 받는다. 키가 없으면 버튼만 보이지 않고 서버와 다른 기능은 그대로다.
+
+1. **키를 만든다.** [Claude Console](https://console.anthropic.com) → API keys → Create key. 결제 수단·사용 한도(Limits)를 Console에서 정한다. 키는 `.env`에만 둔다. 저장소·대화·메신저·PR에 붙여 넣지 않는다.
+2. `~/scene/deploy/home/.env`에 `ANTHROPIC_API_KEY=`(키)를 채운다. 모델·하루 상한은 비워 두면 `claude-opus-5-5`, 행사 30번·교회 100번이다(`SCENE_AI_MODEL`, `SCENE_AI_EVENTDAILYLIMIT`, `SCENE_AI_SPACEDAILYLIMIT`).
+3. `cd ~/scene/deploy/home && docker compose up -d backend`.
+4. 휴대폰 확인: 운영자로 공지 쓰기 → 내용을 적고 "다듬기" → 칸이 바뀌고 "되돌리기"·공유 문구가 보이면 된다. 실패하면 "다듬지 못했어요."가 보이고 `docker compose logs backend | grep "notice polish"`에 이유(오류 종류)만 남는다. 성공 줄의 `inputTokens`·`outputTokens`가 1회 사용량이다.
+
+- **밖으로 나가는 연결이 생긴다:** `api.anthropic.com`(443).
+- 끄려면 `ANTHROPIC_API_KEY`를 비우고 `docker compose up -d backend`. 키를 바꿔도 다른 데이터에는 영향이 없다.
+- 로그에는 공지 글이 남지 않는다(행사 id·결과·토큰 수·시간만).
+
 ## 6. 수련회 당일 (가장 큰 위험: 집 정전·인터넷 장애)
 
 - 전날 밤: 신청자 명단 CSV를 내려받아(#233) 운영진 휴대폰과 종이에 보관한다. 서버가 멈춰도 명단으로 체크인을 이어 간다.

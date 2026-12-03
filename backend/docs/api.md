@@ -2163,6 +2163,35 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - **`operator_notices` 테이블은 지우지 않았다.** 배포가 실패해 옛 코드로 되돌려지면 옛 코드가 그 테이블에 쓰기 때문이다(추가만 하는 마이그레이션). 수련회가 끝나고 되돌릴 일이 없어진 뒤 다음 마이그레이션에서 `DROP TABLE operator_notices`를 한다. 그 사이에 옛 코드가 쓴 행이 있으면 그 마이그레이션이 같은 방식으로 한 번 더 옮긴다.
 - 모두 DB에만 있다. 서버 메모리에 두는 상태가 없다.
 
+## 공지 다듬기
+
+[DEC-099](../../docs/product/PRODUCT_DECISIONS.md), #598. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없어 감사 기록은 없다. 컨트롤러는 `event/notice/polish/NoticePolishController`다.
+
+### `GET /api/v1/operator/notice-polish`
+
+```json
+{ "available": true }
+```
+
+- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`다. 화면은 이때 "다듬기"를 보이지 않는다. 응답은 `Cache-Control: no-store`.
+
+### `POST /api/v1/operator/events/{eventId}/notice-polish`
+
+```json
+{ "title": "저녁", "body": "저녁 6시반 식당으로 바뀜. 문의 010-1234-5678", "audience": "ALL" }
+```
+
+```json
+{ "title": "저녁 식사 시간이 바뀌었어요", "body": "…문의 010-1234-5678", "shareText": "[겨울 수련회] 저녁 식사 시간 변경\n…\n자세한 내용은 공지에서 확인해 주세요." }
+```
+
+- `title` 0–100자(비어도 된다), `body` 1–5,000자, `audience`는 `ALL`(기본)·`LEADERS`·`STAFF`. 앞뒤 공백은 자른다.
+- 밖으로 가는 것: 행사 이름, 받는 사람 이름(참가자 전체·조장·운영진), 제목·본문. 본문·제목의 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 응답에서 되돌린다.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 공지 쓰기와 같은 `404`·`403 FORBIDDEN`(`NOTICE_WRITE`)·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`errors[0].field`) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
+- 하루 상한은 한국 날짜로 행사 30번·공간 100번(설정값)이고, 모델을 부르기 전에 센다(실패도 센다). 저장은 `ai_daily_calls`.
+- `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 빈 제목·본문, 길이 초과(제목 100·본문 5,000·공유 문구 1,000자), 자리표시가 빠진 응답.
+- 로그에는 행사 id·모델·결과·토큰 수·걸린 시간만 남는다. 제목·본문은 남기지 않는다.
+
 ## 공지
 
 운영자가 쓰는 공지와 참가자가 보는 공지 목록이다([DEC-082](../../docs/product/PRODUCT_DECISIONS.md)와 그 Follow-up 2026-11-20, [#434](https://github.com/BeomhyunPark/SCENE/issues/434)). 화면 규칙(작성 흐름, "수정됨" 표시, 운영진 공지 카드, 공유 문구)은 [계약 초안](../../docs/architecture/notice-contract.md)에 남아 있다. 컨트롤러는 `event/notice/NoticeController`(운영자)와 `ParticipantNoticeController`(참가자)다.

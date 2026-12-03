@@ -30,6 +30,7 @@ dependencies {
   implementation(libs.spring.boot.starter.flyway)
   implementation(libs.spring.boot.starter.mail)
   implementation(libs.mybatis.spring.boot.starter)
+  implementation(libs.anthropic.java)
   runtimeOnly(libs.flyway.database.postgresql)
   runtimeOnly(libs.postgresql)
 

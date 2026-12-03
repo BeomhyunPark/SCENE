@@ -70,6 +70,13 @@ scene:
     vapid-public-key: ${SCENE_PUSH_VAPIDPUBLICKEY:}
     vapid-private-key: ${SCENE_PUSH_VAPIDPRIVATEKEY:}
     subject: ${SCENE_PUSH_SUBJECT:https://scene.greengroove.app}
+  # AI notice polish (DEC-099). Blank key (default): the "다듬기" button is hidden and nothing else
+  # changes. The model and the daily limits per event and per space can be changed without a build.
+  ai:
+    anthropic-api-key: ${ANTHROPIC_API_KEY:}
+    model: ${SCENE_AI_MODEL:claude-opus-5-5}
+    event-daily-limit: ${SCENE_AI_EVENTDAILYLIMIT:30}
+    space-daily-limit: ${SCENE_AI_SPACEDAILYLIMIT:100}
   mail:
     enabled: ${SCENE_MAIL_ENABLED:false}
     from: ${SCENE_MAIL_FROM:}

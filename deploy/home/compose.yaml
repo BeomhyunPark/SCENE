@@ -63,6 +63,11 @@ services:
       SCENE_PUSH_VAPIDPUBLICKEY: ${SCENE_PUSH_VAPIDPUBLICKEY:-}
       SCENE_PUSH_VAPIDPRIVATEKEY: ${SCENE_PUSH_VAPIDPRIVATEKEY:-}
       SCENE_PUSH_SUBJECT: https://${SCENE_HOST}
+      # Notice "다듬기" (DEC-099). Empty key: the button is hidden and the server starts as before.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SCENE_AI_MODEL: ${SCENE_AI_MODEL:-claude-opus-5-5}
+      SCENE_AI_EVENTDAILYLIMIT: ${SCENE_AI_EVENTDAILYLIMIT:-30}
+      SCENE_AI_SPACEDAILYLIMIT: ${SCENE_AI_SPACEDAILYLIMIT:-100}
       TZ: Asia/Seoul
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080' || exit 1"]
