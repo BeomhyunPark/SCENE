@@ -30,6 +30,7 @@ import { TaskDetail } from "./components/TaskDetail";
 import { InvitationAccept } from "./components/InvitationAccept";
 import { ParticipantEnter } from "./components/ParticipantEnter";
 import { PublicApply } from "./components/PublicApply";
+import { EntryRedirect } from "./components/EntryRedirect";
 import { SpaceLeave } from "./components/SpaceLeave";
 import { SpaceMembers } from "./components/SpaceMembers";
 import { SpaceSettings } from "./components/SpaceSettings";
@@ -141,6 +142,7 @@ export function App() {
         <Route path="/forgot-password" element={<PublicForgotPassword />} />
         <Route path="/reset-password" element={<PublicResetPassword />} />
         <Route path="/operator/invitations" element={<InvitationAccept />} />
+        <Route path="/e/:code" element={<EntryRedirect />} />
         <Route path="/apply/:eventId/:formId" element={<PublicApply />} />
         <Route path="/participate/:eventId/*" element={<ParticipantEnter />} />
         <Route path="*" element={<NotFound />} />

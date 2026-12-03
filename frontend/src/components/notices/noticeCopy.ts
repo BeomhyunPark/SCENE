@@ -65,11 +65,11 @@ export function noticesHref(eventId: string, ...rest: string[]): string {
 
 /**
  * 공유 문구 (D5, notice-contract "공유 문구 복사"): what an operator pastes into the group chat after
- * publishing. Title, body and the event's one participant address (DEC-078 §8), built here and never
- * stored. Only for a published notice participants can read (ALL, LEADERS); a STAFF notice has none.
+ * publishing. Title, body and the event's one short address (#555), built here and never stored. Only
+ * for a published notice participants can read (ALL, LEADERS); a STAFF notice has none.
  */
-export function noticeShareText(notice: { title: string; body: string }, eventId: string, origin: string): string {
-  return [notice.title.trim(), notice.body.trim(), `${origin}/participate/${eventId}`].filter(Boolean).join("\n\n");
+export function noticeShareText(notice: { title: string; body: string }, address: string): string {
+  return [notice.title.trim(), notice.body.trim(), address].filter(Boolean).join("\n\n");
 }
 
 export function noticeShareable(notice: { status: NoticeStatus; audience: NoticeAudienceType }): boolean {

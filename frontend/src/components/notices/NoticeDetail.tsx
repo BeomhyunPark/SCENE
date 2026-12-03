@@ -19,6 +19,7 @@ import { queryKeys } from "../../api/queryKeys";
 import { Button } from "../Button";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { EventScreen } from "../EventScreen";
+import { useEntryAddress } from "../useEntryAddress";
 import { RowMenu, type RowMenuItem } from "../RowMenu";
 import { NoticeBadges, NoticeShell } from "./EventNotices";
 import type { NoticeFlash } from "./NoticeEditor";
@@ -51,6 +52,7 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  const { address: shareAddress } = useEntryAddress(eventId);
   const access = useNoticeAccess(event);
   const notice = useQuery({
     queryKey: queryKeys.notice(eventId, noticeId),
@@ -114,7 +116,12 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
 
   function share(current: OperatorNotice) {
     setAlert(null);
-    void navigator.clipboard.writeText(noticeShareText(current, eventId, window.location.origin)).then(
+    // Read on open, so the copy happens inside the click (Safari drops a copy after an await).
+    if (!shareAddress) {
+      setAlert({ text: "주소를 불러오지 못했어요. 잠시 후 다시 눌러 주세요." });
+      return;
+    }
+    void navigator.clipboard.writeText(noticeShareText(current, shareAddress)).then(
       () => setMessage("공유 문구를 복사했어요."),
       () => setAlert({ text: "복사하지 못했어요." }),
     );

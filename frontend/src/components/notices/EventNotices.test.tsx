@@ -176,8 +176,11 @@ describe("operator notices", () => {
     await open(`/events/${EVENT}/notices/${notice.noticeId}`);
     fireEvent.click(await screen.findByRole("button", { name: "공유 문구 복사" }, WAIT));
     expect(await screen.findByRole("status", {}, WAIT)).toHaveTextContent("공유 문구를 복사했어요.");
+    // The event's one short address (#555), the same one 주소·QR shows.
     expect(write).toHaveBeenCalledWith(
-      `집회 장소 변경\n\n대강당으로 와 주세요.\n7시 50분까지\n\n${window.location.origin}/participate/${EVENT}`,
+      expect.stringMatching(
+        new RegExp(`^집회 장소 변경\n\n대강당으로 와 주세요.\n7시 50분까지\n\n${window.location.origin}/e/[2-9A-HJKMNP-Z]{6}$`),
+      ),
     );
     write.mockRestore();
   });
