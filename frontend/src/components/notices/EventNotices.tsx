@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import arrowLeft from "../../assets/event-create/arrow-left.svg";
 import type { EventDetail } from "../../api/events";
 import { listNotices, type NoticeStatus, type OperatorNotice } from "../../api/notices";
 import { reloadQuery } from "../../api/queryClient";
 import { queryKeys } from "../../api/queryKeys";
+import { ButtonLink } from "../ButtonLink";
 import { Button } from "../Button";
 import { EventScreen } from "../EventScreen";
 import { OperatorShell } from "../OperatorShell";
@@ -64,7 +65,6 @@ export function EventNotices() {
 }
 
 function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
-  const navigate = useNavigate();
   const eventId = event.eventId;
   const [search, setSearch] = useSearchParams();
   const filter = FILTERS.find((item) => item.status === search.get("status")) ?? FILTERS[0];
@@ -86,9 +86,9 @@ function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: stri
           {/* Only the pinned count; who sees a notice is chosen per notice (#495). */}
           <p className="notices__support">고정 {pinnedCount}/3</p>
           {access.canWrite ? (
-            <Button type="button" variant="primary" size={40} onClick={() => navigate(noticesHref(eventId, "new"))}>
+            <ButtonLink variant="primary" size={40} to={noticesHref(eventId, "new")}>
               공지 쓰기
-            </Button>
+            </ButtonLink>
           ) : null}
         </div>
         {access.readOnlyNote ? <p className="notices__note">{access.readOnlyNote}</p> : null}

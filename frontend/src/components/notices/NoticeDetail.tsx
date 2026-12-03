@@ -16,6 +16,7 @@ import {
 } from "../../api/notices";
 import { reloadQuery } from "../../api/queryClient";
 import { queryKeys } from "../../api/queryKeys";
+import { ButtonLink } from "../ButtonLink";
 import { Button } from "../Button";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { EventScreen } from "../EventScreen";
@@ -166,15 +167,14 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
           </div>
           {access.canWrite && current.status !== "ARCHIVED" ? (
             <div className="notice-detail__tools">
-              <Button
-                type="button"
+              <ButtonLink
                 variant="secondary"
                 size={40}
                 disabled={pending !== null}
-                onClick={() => navigate(noticesHref(eventId, current.noticeId, "edit"))}
+                to={noticesHref(eventId, current.noticeId, "edit")}
               >
                 고치기
-              </Button>
+              </ButtonLink>
               <RowMenu label="공지 더보기" items={menu} disabled={pending !== null} />
             </div>
           ) : null}

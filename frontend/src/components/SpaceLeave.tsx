@@ -6,6 +6,8 @@ import { leaveSpace, listEventNames, previewLeave, type LeaveEvent } from "../ap
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { useCurrentSpace } from "../api/useCurrentSpace";
+import { BackLink } from "./BackLink";
+import { ButtonLink } from "./ButtonLink";
 import { Button } from "./Button";
 import { OperatorShell } from "./OperatorShell";
 import "./SpaceLeave.css";
@@ -90,12 +92,12 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
         <h2 className="space-leave__title">나갔어요</h2>
         <p className="space-leave__body">행사 {keptCount}개는 행사 목록의 협력 중인 행사에서 계속 볼 수 있어요.</p>
         <div className="space-leave__actions">
-          <Button type="button" variant="secondary" size={40} onClick={() => navigate("/find-organization")}>
+          <ButtonLink variant="secondary" size={40} to="/find-organization">
             조직 찾기
-          </Button>
-          <Button type="button" variant="primary" size={40} onClick={() => navigate("/events")}>
+          </ButtonLink>
+          <ButtonLink variant="primary" size={40} to="/events">
             행사 목록
-          </Button>
+          </ButtonLink>
         </div>
       </>,
     );
@@ -116,9 +118,9 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
         <>
           <h2 className="space-leave__title">이 조직의 멤버가 아니에요</h2>
           <div className="space-leave__actions">
-            <Button type="button" variant="primary" size={40} onClick={() => navigate("/find-organization")}>
+            <ButtonLink variant="primary" size={40} to="/find-organization">
               조직 찾기
-            </Button>
+            </ButtonLink>
           </div>
         </>,
       );
@@ -160,21 +162,16 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
         reason={reason}
         events={data.events}
         names={names.data ?? {}}
-        onBack={() => navigate("/events")}
       />,
     );
   }
   if (reason === "OWNER_ROLE_HELD") {
     return shell(
       <>
+        <BackLink to="/events">돌아가기</BackLink>
         <h2 className="space-leave__title">Owner를 넘겨야 나갈 수 있어요</h2>
         <p className="space-leave__body">Owner인 행사가 있으면 이 조직에서 나갈 수 없어요.</p>
         <EventChoices events={data.events} names={names.data ?? {}} kept={kept} onToggle={setKept} />
-        <div className="space-leave__actions">
-          <Button type="button" variant="secondary" size={40} onClick={() => navigate("/events")}>
-            돌아가기
-          </Button>
-        </div>
       </>,
     );
   }
@@ -238,12 +235,10 @@ function BlockNotice({
   reason,
   events,
   names,
-  onBack,
 }: {
   reason: string;
   events: LeaveEvent[];
   names: Record<string, string>;
-  onBack: () => void;
 }) {
   const open = events.filter((event) => event.openTasks > 0);
   const openCount = open.reduce((sum, event) => sum + event.openTasks, 0);
@@ -267,6 +262,7 @@ function BlockNotice({
           : "잠시 후 다시 시도해 주세요.";
   return (
     <>
+      <BackLink to="/events">돌아가기</BackLink>
       <h2 className="space-leave__title">{title}</h2>
       <p className="space-leave__body">{body}</p>
       {reason === "RESPONSIBILITY" ? (
@@ -278,11 +274,6 @@ function BlockNotice({
           ))}
         </ul>
       ) : null}
-      <div className="space-leave__actions">
-        <Button type="button" variant="secondary" size={40} onClick={onBack}>
-          돌아가기
-        </Button>
-      </div>
     </>
   );
 }

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import arrowLeft from "../assets/event-create/arrow-left.svg";
 import caretIcon from "../assets/event-nav/caret.svg";
 import { getApplicationSummary } from "../api/applicationSummary";
@@ -10,7 +10,7 @@ import { listOperatorNotifications } from "../api/operatorNotifications";
 import { queryKeys } from "../api/queryKeys";
 import { getScheduleBoard, type ScheduleBoard, type ScheduleItem } from "../api/schedule";
 import { listTasks, type TaskListItem } from "../api/tasks";
-import { Button } from "./Button";
+import { ButtonLink } from "./ButtonLink";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { eventContext, lifecycleLabel } from "./eventFormat";
@@ -40,7 +40,6 @@ function EventHomeBody({
   event: EventDetail;
   spaceName?: string;
 }) {
-  const navigate = useNavigate();
   const eventId = event.eventId;
   const title = event.name;
   const context = eventContext(event);
@@ -61,9 +60,9 @@ function EventHomeBody({
         </Link>
       }
       action={
-        <Button type="button" variant="secondary" size={40} onClick={() => navigate(`/events/${eventId}/settings`)}>
+        <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/settings`}>
           행사 설정
-        </Button>
+        </ButtonLink>
       }
     >
       <div className="event-home event-home--dashboard">
@@ -90,9 +89,9 @@ function EventHomeBody({
               <h2 className="event-home__section-title">{status === "ARCHIVED" ? "보관된 행사예요" : "행사가 종료됐어요"}</h2>
               <p className="event-home__support">{status === "ARCHIVED" ? "읽을 수만 있어요." : "회고를 남길 수 있어요."}</p>
             </div>
-            <Button type="button" variant="primary" size={40} onClick={() => navigate(`/events/${eventId}/retrospective`)}>
+            <ButtonLink variant="primary" size={40} to={`/events/${eventId}/retrospective`}>
               회고
-            </Button>
+            </ButtonLink>
           </section>
         ) : null}
         {/* One strip of counts that are also the ways in: the sidebar hides under 1024px (#286, C4). */}

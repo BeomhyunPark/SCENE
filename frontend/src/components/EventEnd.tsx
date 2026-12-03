@@ -5,6 +5,7 @@ import type { EventDetail } from "../api/events";
 import { isApiError } from "../api/errors";
 import { endEvent } from "../api/lifecycle";
 import { queryKeys } from "../api/queryKeys";
+import { BackLink } from "./BackLink";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
@@ -97,11 +98,9 @@ function EndBody({
   if (!owner.isOwner || failed === "forbidden") {
     return shell(
       <>
+        <BackLink to={`/events/${event.eventId}/settings`}>돌아가기</BackLink>
         <h2 className="event-flow__title">행사를 종료할 수 없어요</h2>
         <p className="event-flow__body">행사 Owner만 종료할 수 있어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => navigate(`/events/${event.eventId}/settings`)}>
-          돌아가기
-        </Button>
       </>,
     );
   }
@@ -111,11 +110,9 @@ function EndBody({
   if (event.lifecycleStatus !== "ACTIVE") {
     return shell(
       <>
+        <BackLink to={`/events/${event.eventId}/settings`}>돌아가기</BackLink>
         <h2 className="event-flow__title">지금은 종료할 수 없어요</h2>
         <p className="event-flow__body">진행 중인 행사만 종료할 수 있어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => navigate(`/events/${event.eventId}/settings`)}>
-          돌아가기
-        </Button>
       </>,
     );
   }

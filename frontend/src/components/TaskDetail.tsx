@@ -18,6 +18,7 @@ import {
   type TaskDetail as TaskBody,
   type TaskProgress,
 } from "../api/tasks";
+import { BackLink } from "./BackLink";
 import { Button } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
@@ -183,10 +184,10 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   if (alert === "업무를 찾을 수 없어요." || isApiError(task.error, "RESOURCE_NOT_FOUND")) {
     return (
       <OperatorShell title="준비 업무" spaceName={spaceName} eventName={event.name}>
-        <p role="alert">업무를 찾을 수 없어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => navigate(`/events/${eventId}/tasks`)}>
-          목록으로
-        </Button>
+        <div className="operator-status">
+          <BackLink to={`/events/${eventId}/tasks`}>목록으로</BackLink>
+          <p role="alert">업무를 찾을 수 없어요.</p>
+        </div>
       </OperatorShell>
     );
   }

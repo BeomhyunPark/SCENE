@@ -149,7 +149,7 @@ describe("task detail", () => {
     await login({ userId: localUsers[0].userId });
     renderDetail();
     expect(await screen.findByText("업무를 찾을 수 없어요.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "목록으로" }));
+    fireEvent.click(screen.getByRole("link", { name: "목록으로" }));
     expect(await screen.findByText("업무 목록")).toBeInTheDocument();
   });
 

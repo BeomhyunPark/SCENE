@@ -9,6 +9,7 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { useCurrentSpace } from "../api/useCurrentSpace";
 import { prototypeScreensEnabled } from "../prototypeScreens";
+import { ButtonLink } from "./ButtonLink";
 import { Button } from "./Button";
 import { eventContext, lifecycleLabel, operatorRoleLabel } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
@@ -214,15 +215,9 @@ function EventRows({
       framed
       action={
         mayCreate ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size={40}
-            className="event-list__new"
-            onClick={() => navigate("/events/new")}
-          >
+          <ButtonLink variant="secondary" size={40} className="event-list__new" to="/events/new">
             <img src={plus} alt="" />새 행사
-          </Button>
+          </ButtonLink>
         ) : undefined
       }
     >
@@ -251,9 +246,9 @@ function EventRows({
                 <p className="event-list__empty-copy">
                   행사를 먼저 만들고 참가자, 준비 업무와 일정은 필요할 때 시작해요.
                 </p>
-                <Button type="button" variant="primary" size={40} onClick={() => navigate("/events/new")}>
+                <ButtonLink variant="primary" size={40} to="/events/new">
                   첫 행사 만들기
-                </Button>
+                </ButtonLink>
               </>
             ) : (
               <>

@@ -155,7 +155,7 @@ describe("event participation applicants", () => {
     expect(screen.queryByRole("button", { name: "참가자 직접 추가" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "신청 링크 만들기" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "행사 설정" }));
+    fireEvent.click(screen.getByRole("link", { name: "행사 설정" }));
     expect(await screen.findByRole("heading", { level: 2, name: "행사 설정" })).toBeInTheDocument();
   });
 

@@ -6,6 +6,7 @@ import calendarCheck from "../assets/event-home/calendar-check.svg";
 import checklist from "../assets/event-home/checklist.svg";
 import dateIcon from "../assets/event-home/date.svg";
 import { ApplicantsExport } from "./ApplicantsExport";
+import { ButtonLink } from "./ButtonLink";
 import { Button } from "./Button";
 import { OperatorShell } from "./OperatorShell";
 import { getApplicationTable, type TableRow } from "../api/applications";
@@ -176,9 +177,9 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
         </Link>
       }
       action={
-        <Button type="button" variant="secondary" size={40} onClick={() => navigate(`/events/${eventId}/settings`)}>
+        <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/settings`}>
           행사 설정
-        </Button>
+        </ButtonLink>
       }
     >
       <div className="event-home">
@@ -205,9 +206,9 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
                 </div>
                 <div className="event-home__welcome-actions">
                   <AddressButton eventId={eventId} />
-                  <Button type="button" variant="primary" size={40} onClick={() => navigate(setupPath)}>
+                  <ButtonLink variant="primary" size={40} to={setupPath}>
                     참가 신청 준비
-                  </Button>
+                  </ButtonLink>
                 </div>
               </section>
               <div className="event-home__work-intro">
