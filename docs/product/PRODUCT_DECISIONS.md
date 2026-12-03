@@ -4415,3 +4415,50 @@ main 병합 뒤 캡처와 화면 요소 목록을 본 사용자 결정(조율 �
 ### Consequence
 
 서버 `OperatorEventCommandService.patch`, `OperatorFormService.followPeriod`, `FormSetup.fitSchedule`, `ErrorCode.EVENT_PERIOD_LOCKED`, `EventMapper.updateDetails`. 계약은 [backend/docs/api.md](../../backend/docs/api.md) "행사". 화면 `EventSettings`(행사 정보), `SetupCard`의 일차 표 맞추기. 테스트 `EventPeriodPatchHttpIT`, `EventCommandHttpIT`, `FormSetupFitTest`, `EventSettings.test.tsx`.
+
+## DEC-093 — 참가자 화면은 홈 화면에 추가할 수 있고, 서버에 닿지 않으면 이 휴대폰이 마지막으로 받은 홈·일정·공지·도착 QR을 보인다
+
+**Date:** 2026-12-03
+
+**Status:** CONFIRMED (로드맵 B6, [#549](https://github.com/BeomhyunPark/SCENE/issues/549), 상위 #379). 세부와 아래 결정 대기 4건은 추천안대로 사용자가 정했다(2026-12-03, PR #558 "추천대로 정하고 병합해")
+
+### Context
+
+수련회장에서 와이파이·LTE가 자주 끊긴다. 참가자는 그때 휴대폰에서 일정·공지·도착 QR을 다시 연다. 지금은 `/participant/me`가 실패하면 "불러오지 못했어요"만 보인다. 집 서버가 멈추면(로드맵 위험 표 "집 전기·인터넷이 끊긴다") Cloudflare가 5xx를 돌려줘 화면 자체가 열리지 않는다. DEC-071은 QR을 서명한 고정 값으로 정하며 "한 번 받은 QR을 오프라인으로 보여 줄 수 있다"를 근거로 들었다. DEC-080은 B6를 범위 밖 후속으로 남겼다. 병합이 곧 운영 배포이고 스테이징이 없다(home-server.md §10).
+
+### Decision
+
+1. **참가자 화면만.** 매니페스트·서비스 워커는 `/participate/` 주소에서만 붙는다. 서비스 워커 범위도 `/participate/`라 운영자 화면은 오프라인으로 열리지 않고, 운영자 데이터는 기기에 남지 않는다.
+2. **서비스 워커는 앱 셸만 갖는다.** `index.html`과 빌드한 JS·CSS·아이콘이다. API 응답은 서비스 워커가 저장하지 않는다(`/api/`는 그대로 서버로 간다).
+3. **저장하는 것은 참가자 본인에게 이미 보인 것만:** 마지막으로 받은 `home`, 일정(`schedule`), 공지 목록과 열어 본 공지 본문(최근 20개), 도착 QR(`check-in`), 그리고 `me`(이름·참가자 id). 내 조·숙소·알림함·내 정보(신청 답)는 저장하지 않는다(조장 화면의 조원 정보가 섞이고, 신청 답은 개인정보가 많다). 저장은 브라우저 `localStorage` 한 칸이고, 한 휴대폰에 한 사람·한 행사만 둔다.
+4. **언제 보이나.** `/participant/me`가 네트워크 실패(응답 없음)나 5xx일 때만 저장본으로 화면을 그린다. `401`(세션 끝)이면 저장본을 쓰지 않는다. 서버가 세션의 판정자라는 점은 그대로다: 저장본은 세션을 열지 않고, 마지막 화면을 다시 그릴 뿐이다.
+5. **문구는 한 줄.** 기존 상태 줄을 그대로 쓴다: "연결이 끊겼어요 · 마지막 갱신 HH:mm"(브라우저가 오프라인이라 할 때) 또는 "새 소식을 확인하지 못했어요 · 마지막 갱신 HH:mm". 마지막 갱신은 이 휴대폰이 서버 응답을 마지막으로 받은 시각이다. 오늘이 아니면 "M/D HH:mm"이다.
+6. **지우는 때.** 로그아웃(서버에 닿지 않아 로그아웃이 실패해도 저장본은 지운다), 카드나 `updates`가 `401`·`403 PARTICIPANT_PIN_CHANGE_REQUIRED`(세션 끝·번호 초기화), 이 휴대폰에서 누가 새로 들어오기, 저장본과 다른 참가자의 `me`가 온 때, 그리고 행사 끝 날짜+8일 0시(Asia/Seoul, DEC-078 §3 세션 끝과 같은 때)가 지난 저장본을 열려 할 때.
+7. **다시 연결되면** 상태 줄이 사라지고, 저장본으로 그린 화면은 `me`를 포함해 참가자 읽기를 한 번 모두 다시 읽는다.
+8. **배포 뒤 낡은 화면이 남지 않게.** 페이지는 네트워크 우선이다: 서버에 닿으면 늘 새 `index.html`을 받고, 저장된 셸은 네트워크 실패나 5xx일 때만 쓴다. 빌드마다 `sw.js`의 버전(파일 목록과 `index.html`의 해시)이 바뀌어 새 워커가 설치되자마자 넘겨받고(`skipWaiting`·`clients.claim`) 옛 셸 캐시를 지운다. `sw.js`는 nginx가 `Cache-Control: no-store`로 보내 브라우저와 Cloudflare가 저장하지 않고, 등록도 `updateViaCache: "none"`이다.
+9. **홈 화면 아이콘의 시작 주소는 `/participate/`다.** 매니페스트는 모든 행사에 하나라, 시작 주소가 이 휴대폰이 마지막으로 연 행사로 보낸다. 마지막 행사 id는 개인정보가 아니라 로그아웃해도 남긴다(다시 열면 그 행사의 들어오기 화면). 연 행사가 없으면 "행사 주소로 들어와 주세요" 한 줄이다.
+10. **홈 화면 추가 안내 문구는 화면에 넣지 않는다.** 브라우저 메뉴의 "홈 화면에 추가"로 한다. 운영진이 공지로 안내할 수 있다.
+11. **개발 서버에서는 등록하지 않는다.** MSW 목업 워커(범위 `/`)가 `/participate/` 요청을 잃지 않게, 개발 서버는 남아 있던 참가자 워커를 지우기만 한다.
+12. **서버·DB 변경과 새 의존성은 없다.**
+
+### 결정 대기 → 정함 (2026-12-03, 추천안 채택)
+
+| # | 질문 | 선택지 | 정함(추천안) | 영향 |
+|---|---|---|---|---|
+| 1 | 저장본을 얼마나 두나 | 세션과 같게(끝 날짜+8일) / 행사 끝 날짜까지 / 7일 / 로그아웃까지 | 세션과 같게 | 상수 하나(`KEEP_DAYS_AFTER_END`)로 바꾼다 |
+| 2 | 홈 화면 추가 안내를 화면에 보이나 | 안 보임 / 내 정보 탭에 한 줄 / 첫 방문에 한 번 | 안 보임(문구 최소) | 보이려면 iOS·안드로이드 문구가 달라 두 줄이 필요하다 |
+| 3 | 내 조·숙소도 오프라인으로 보이나 | 안 함 / 내 조 카드만 / 둘 다 | 안 함(로드맵 B6 범위는 일정·공지·QR) | 끊긴 동안 내 조·숙소 카드는 "불러오지 못했어요"다 |
+| 4 | 도착 QR을 기기에 저장해도 되나 | 저장 / 저장 안 함(QR만 오프라인에서 빠짐) | 저장. DEC-071이 오프라인 표시를 근거로 고정 서명 값을 골랐고, 로그아웃·다른 사람 들어오기에서 지운다 | 저장 안 함이면 현장 체크인은 운영진의 수동 검색(이름·끝 4자리)으로 한다 |
+
+### Alternatives
+
+- 서비스 워커가 API 응답도 저장(네트워크 우선 + 캐시): 로그아웃 때 워커 캐시를 따로 지워야 하고, 쿠키가 바뀌어도 같은 주소의 응답이 남아 다른 사람에게 보일 수 있다. 화면 쪽 저장본 한 칸이 지우는 때를 한곳에서 정한다.
+- `vite-plugin-pwa`(Workbox): 기능은 많지만 의존성이 늘고, 필요한 것은 셸 캐시와 버전뿐이다. 빌드 때 파일 목록을 넣는 작은 Vite 플러그인(`vite.config.ts`)과 워커 한 파일(`frontend/pwa/participant-sw.js`)로 한다.
+- IndexedDB: 비동기라 첫 화면 복원이 복잡하다. 저장본은 수십 KB라 `localStorage`로 충분하다.
+- 캐시 우선 페이지(stale-while-revalidate): 배포 뒤 한 번은 옛 화면이 열린다. 스테이징이 없어 택하지 않았다.
+
+### Consequences
+
+- 되돌리기: 화면 코드를 되돌린 뒤에도 이미 설치된 워커는 남는다(네트워크 우선이라 온라인에서는 새 화면이 나온다). 완전히 지우려면 워커 원본을 `self.registration.unregister()`만 부르는 파일로 바꿔 한 번 배포한다([홈서버 운영](../devops/home-server.md) §6).
+- 계약: [참가자 홈 계약](../architecture/participant-home-contract.md) §11, 보안 기준 [Security / Privacy](../architecture/security-privacy-v0.1.md) §3.
+- 화면: `frontend/src/components/participant/offlineSnapshot.ts`·`ParticipantResume.tsx`, `frontend/src/pwa/participantPwa.ts`, `frontend/pwa/participant-sw.js`, `frontend/public/manifest.webmanifest`, `frontend/nginx.conf`.
