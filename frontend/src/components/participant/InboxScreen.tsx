@@ -17,6 +17,7 @@ import { useParticipantFeed } from "./participantFeed";
 import { useSessionGuard } from "./sessionGuard";
 import { participantCardQuery } from "./updateTargets";
 import "./InboxScreen.css";
+import { LoadMoreButton } from "../LoadMoreButton";
 
 /**
  * The header bell (B5 #463, DEC-080 Follow-up): on every tab, with the unread count from `updates`.
@@ -117,9 +118,7 @@ export function InboxScreen() {
         </ul>
       ) : null}
       {list.hasNextPage ? (
-        <Button type="button" variant="secondary" size={40} loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
-          더 보기
-        </Button>
+        <LoadMoreButton loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
       ) : null}
     </section>
   );
