@@ -9,7 +9,7 @@
   min-height: 40px;
   margin: 0;
   padding: 8px 16px;
-  border: 1px dashed var(--color-border-default);
+  border: 1px dashed var(--color-border-hover-row);
   border-radius: 8px;
   background: transparent;
   color: var(--color-text-secondary);
