@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { TaskListItem } from "../api/tasks";
+import { ChevronLeftIcon, ChevronRightIcon } from "./Icon";
+import { IconButton } from "./IconButton";
 import { Button } from "./Button";
 import { taskStatusLabel } from "./taskCopy";
 import {
@@ -86,15 +88,7 @@ export function TaskMonth({
       <div className="task-month__bar">
         <h3 className="task-month__title">{monthLabel(month)}</h3>
         <div className="task-month__nav">
-          <Button
-            type="button"
-            variant="secondary"
-            size={32}
-            aria-label="이전 달"
-            onClick={() => setMonth(addMonths(month, -1))}
-          >
-            ‹
-          </Button>
+          <IconButton label="이전 달" icon={<ChevronLeftIcon />} onClick={() => setMonth(addMonths(month, -1))} />
           <Button
             type="button"
             variant="secondary"
@@ -103,15 +97,7 @@ export function TaskMonth({
           >
             오늘
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size={32}
-            aria-label="다음 달"
-            onClick={() => setMonth(addMonths(month, 1))}
-          >
-            ›
-          </Button>
+          <IconButton label="다음 달" icon={<ChevronRightIcon />} onClick={() => setMonth(addMonths(month, 1))} />
         </div>
         {period.startDate ? (
           <span className="task-month__legend">

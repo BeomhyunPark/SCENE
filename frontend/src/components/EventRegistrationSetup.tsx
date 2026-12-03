@@ -23,6 +23,8 @@ import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
+import { ChevronDownIcon, ChevronUpIcon } from "./Icon";
+import { IconButton, IconButtonGroup } from "./IconButton";
 import { Button } from "./Button";
 import { EditsSwitch } from "./EditsSwitch";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
@@ -546,26 +548,22 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                       {canWrite && editing === null ? (
                         <div className="registration-setup__actions">
                           {/* Every row has 위로·아래로·수정·사용 in the same places; one that cannot work here is disabled, not removed. */}
-                          <Button
-                            type="button"
-                            variant="tertiary"
-                            size={32}
-                            aria-label={`${field.label} 위로`}
-                            disabled={pending || index === 0}
-                            onClick={() => void move(field, -1)}
-                          >
-                            위로
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="tertiary"
-                            size={32}
-                            aria-label={`${field.label} 아래로`}
-                            disabled={pending || index === fields.length - 1}
-                            onClick={() => void move(field, 1)}
-                          >
-                            아래로
-                          </Button>
+                          <IconButtonGroup label={`${field.label} 순서`}>
+                            <IconButton
+                              variant="tertiary"
+                              label={`${field.label} 위로`}
+                              icon={<ChevronUpIcon />}
+                              disabled={pending || index === 0}
+                              onClick={() => void move(field, -1)}
+                            />
+                            <IconButton
+                              variant="tertiary"
+                              label={`${field.label} 아래로`}
+                              icon={<ChevronDownIcon />}
+                              disabled={pending || index === fields.length - 1}
+                              onClick={() => void move(field, 1)}
+                            />
+                          </IconButtonGroup>
                           <Button
                             type="button"
                             variant="secondary"
