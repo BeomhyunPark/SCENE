@@ -9,6 +9,8 @@ spotless = "8.11.0"
 # TODO: bump to 1.37.0+ once Spotless supports it. Upstream: https://github.com/diffplug/spotless/issues/3126
 #   (gjf 1.37.0 turned JavaFormatterOptions$Style from an enum into a record; Spotless calls Style.valueOf(String)).
 google-java-format = "1.36.1"
+# Anthropic Java SDK for notice polish (DEC-099). Pinned to a release at least two weeks old.
+anthropic-java = "3.10.0"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -32,6 +34,7 @@ spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-te
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+anthropic-java = { module = "com.anthropic:anthropic-java", version.ref = "anthropic-java" }
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
 
 [plugins]
