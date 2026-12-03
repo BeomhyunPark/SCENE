@@ -17,6 +17,14 @@
     WHERE id = #{formId} AND space_id = #{spaceId} AND event_id = #{eventId}
   </update>
 
+  <update id="updatePeriod">
+    UPDATE forms
+    SET accepting_applications = #{acceptingApplications},
+      opens_at = #{opensAt},
+      closes_at = #{closesAt}
+    WHERE id = #{formId} AND space_id = #{spaceId} AND event_id = #{eventId}
+  </update>
+
   <update id="updateSetup">
     UPDATE forms
     SET setup = CAST(#{setup} AS jsonb)

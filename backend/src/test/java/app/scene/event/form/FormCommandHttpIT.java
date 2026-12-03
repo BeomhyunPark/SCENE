@@ -78,6 +78,9 @@ class FormCommandHttpIT {
             "formId",
             "acceptingApplications",
             "acceptingEdits",
+            "opensAt",
+            "closesAt",
+            "registration",
             "fields",
             "locked",
             "setup",
@@ -87,6 +90,8 @@ class FormCommandHttpIT {
     assertThat(body.get("locked").booleanValue()).isFalse();
     UUID formId = UUID.fromString(body.get("formId").asString());
     assertThat(body.get("acceptingApplications").asBoolean()).isFalse();
+    assertThat(body.get("opensAt").isNull()).isTrue();
+    assertThat(body.get("registration").asString()).isEqualTo("CLOSED");
     assertThat(body.get("fields")).hasSize(3);
     assertField(body.get("fields").get(0), "SYSTEM", "NAME", "이름", 0);
     assertField(body.get("fields").get(1), "SYSTEM", "PHONE", "전화", 1);
@@ -131,7 +136,13 @@ class FormCommandHttpIT {
     assertThat(list.propertyNames()).containsExactly("items", "page");
     assertThat(list.get("items")).hasSize(1);
     assertThat(list.get("items").get(0).propertyNames())
-        .containsExactly("formId", "acceptingApplications", "acceptingEdits");
+        .containsExactly(
+            "formId",
+            "acceptingApplications",
+            "acceptingEdits",
+            "opensAt",
+            "closesAt",
+            "registration");
     assertThat(list.get("items").get(0).get("formId").asString()).isEqualTo(formId.toString());
     assertThat(list.get("page").get("size").asInt()).isEqualTo(50);
     assertThat(listed).doesNotContain("이름", "fields");
