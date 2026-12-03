@@ -9,6 +9,7 @@
 | --- | --- | --- |
 | `task-entry` / `task-dialog` | 업무 취소·삭제가 파란 글자, 창 닫기가 파란 글자 | 빨간 글자, 창 닫기가 테두리 버튼 |
 | `withdraw-entry` / `withdraw-dialog` | 서랍의 신청 취소가 파란 글자 | 빨간 글자 |
+| `pin-entry` / `pin-confirm` | 6자리 초기화가 파란 글자, 초기화 확정이 primary | 빨간 글자, 초기화 확정이 빨간 채움 |
 | `drawer-unsaved-dialog` | 저장하지 않고 닫기가 primary | 빨간 채움 |
 | `address-dialog` | 닫기 하나가 primary | 테두리 버튼 |
 | `event-settings-entry` / `space-settings-entry` | 행사 종료·조직에서 나가기가 빨간 채움 | 빨간 테두리(최종 확인 화면은 빨간 채움 그대로) |

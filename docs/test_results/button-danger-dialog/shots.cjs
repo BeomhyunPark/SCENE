@@ -64,6 +64,12 @@ async function step(name, fn) {
     await shot("1440-withdraw-entry");
     await entry.click(); await dialog(); await shot("1440-withdraw-dialog"); await close();
   });
+  await step("pin-reset", async () => {
+    const pin = page.locator(".operation-drawer__panel").getByRole("button", { name: "6자리 초기화" });
+    await pin.scrollIntoViewIfNeeded(); await shot("1440-pin-entry");
+    await pin.click(); await page.getByRole("button", { name: "초기화", exact: true }).scrollIntoViewIfNeeded(); await shot("1440-pin-confirm");
+    await page.locator(".operation-drawer__panel").getByRole("button", { name: "취소", exact: true }).first().click();
+  });
   await step("drawer-unsaved", async () => {
     const memo = page.locator(".operation-drawer__panel textarea").first();
     await memo.waitFor({ timeout: 8000 }); await memo.fill("버스 대신 차로 와요");
