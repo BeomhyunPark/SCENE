@@ -147,7 +147,7 @@ age -d -i scene-backup.key scene-YYYYMMDD-HHMMSS.sql.gz.age | gunzip | docker co
 
 **운영자 화면 갱신 주기(배포 없이).** 운영자 화면은 보이는 동안 `GET /api/v1/operator/events/{eventId}/updates`를 `pollAfterSeconds`(기본 15초) 안팎마다 불러 알림 배지를 갱신한다(DEC-080 §7.5, #436). 바꾸려면 `.env`에 `SCENE_OPERATOR_POLLAFTERSECONDS=30`처럼 넣고(10–300) `docker compose up -d backend`를 실행한다. 이 경로에도 IP 제한이 없다(운영진도 같은 와이파이를 쓴다).
 
-### 웹 푸시 키 (D7, DEC-096, #582)
+### 웹 푸시 키 (D7, DEC-097, #582)
 
 참가자가 "알림 받기"를 켠 휴대폰에 새 공지·일정 변경을 휴대폰 알림으로 보낸다. 키가 없으면 푸시만 꺼지고(화면에 스위치가 나오지 않는다) 서버와 다른 기능은 그대로다. 키가 틀려도 서버는 뜨고 로그에 `web push is off: …` 한 줄만 남는다.
 

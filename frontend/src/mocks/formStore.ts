@@ -75,6 +75,11 @@ export function resetFormStore(): void {
   forms = [];
 }
 
+/** The form taking applications, read without an operator (EntryService.resolve, #555). */
+export function acceptingFormId(eventId: string): string | null {
+  return forms.find((form) => form.eventId === eventId && form.acceptingApplications)?.formId ?? null;
+}
+
 export function listForms(eventId: string, actorId: string): FormListItem[] | FormFailure {
   const gate = requireRead(eventId, actorId);
   if (gate) return gate;

@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="app.scene.event.notification.push.mapper.PushSubscriptionMapper">
-  <!-- D7 (DEC-096). A row belongs to the session that saved it and goes with it (ON DELETE CASCADE). -->
+  <!-- D7 (DEC-097). A row belongs to the session that saved it and goes with it (ON DELETE CASCADE). -->
   <insert id="upsert">
     INSERT INTO participant_push_subscriptions (
       id, space_id, event_id, participant_id, session_id, endpoint, p256dh, auth, created_at)

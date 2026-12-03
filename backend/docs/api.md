@@ -1980,7 +1980,7 @@ CSRF가 필요하다. 본문은 셋 중 정확히 하나다.
 
 ## 참가자 웹 푸시
 
-D7(#582, [DEC-096](../../docs/product/PRODUCT_DECISIONS.md)). 참가자 세션 쿠키. `PUT`·`DELETE`는 CSRF가 필요하다. 응답은 `Cache-Control: no-store`이고 감사 기록은 없다. 임시 번호 세션은 `403 PARTICIPANT_PIN_CHANGE_REQUIRED`다.
+D7(#582, [DEC-097](../../docs/product/PRODUCT_DECISIONS.md)). 참가자 세션 쿠키. `PUT`·`DELETE`는 CSRF가 필요하다. 응답은 `Cache-Control: no-store`이고 감사 기록은 없다. 임시 번호 세션은 `403 PARTICIPANT_PIN_CHANGE_REQUIRED`다.
 
 ### `GET /api/v1/participant/push`
 
@@ -2023,7 +2023,7 @@ D7(#582, [DEC-096](../../docs/product/PRODUCT_DECISIONS.md)). 참가자 세션 �
 
 ### 저장
 
-`V33__participant_push_subscriptions.sql`. `participant_push_subscriptions`(`endpoint` 유일, `p256dh`, `auth`, `participant_id`, `session_id`, `created_at`). `session_id`는 `participant_sessions`를 `ON DELETE CASCADE`로 가리켜 로그아웃·6자리 초기화로 세션이 지워지면 구독도 지워진다.
+`V34__participant_push_subscriptions.sql`. `participant_push_subscriptions`(`endpoint` 유일, `p256dh`, `auth`, `participant_id`, `session_id`, `created_at`). `session_id`는 `participant_sessions`를 `ON DELETE CASCADE`로 가리켜 로그아웃·6자리 초기화로 세션이 지워지면 구독도 지워진다.
 
 ## 운영자 알림·갱신 확인
 

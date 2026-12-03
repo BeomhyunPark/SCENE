@@ -6,7 +6,7 @@ import { pushState, turnPushOff, turnPushOn, type PushState } from "../../pwa/pa
 import { Switch } from "../Switch";
 
 /**
- * "알림 받기" on this phone (D7 #582, DEC-096), at the top of 알림함. One switch; a line only when
+ * "알림 받기" on this phone (D7 #582, DEC-097), at the top of 알림함. One switch; a line only when
  * the browser blocks notifications or turning on failed. Shown only when the server has push on and
  * this phone can take it (a home-screen app on iOS, the participant worker in place). Permission is
  * asked when the participant turns it on, never on arrival.

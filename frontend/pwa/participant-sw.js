@@ -7,7 +7,7 @@
  *   the tunnel answers 5xx, so after a deploy an online phone always gets the new page.
  * - `/assets/*` (hashed, immutable): cache first, filled at install and as the page loads them.
  * - A new build has a new version: it installs, takes over at once and drops the old shell.
- * - Push (D7 #582, DEC-096): shows the server's message (event name, a fixed phrase) and opens its
+ * - Push (D7 #582, DEC-097): shows the server's message (event name, a fixed phrase) and opens its
  *   participant screen on tap. The message carries no personal data; it shows on a locked phone.
  * Rollback: deploy a `sw.js` that only calls `self.registration.unregister()` (docs/devops).
  */

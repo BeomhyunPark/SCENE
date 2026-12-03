@@ -5,7 +5,7 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Web push to participants (D7, DEC-096). {@code vapidPublicKey} and {@code vapidPrivateKey} are
+ * Web push to participants (D7, DEC-097). {@code vapidPublicKey} and {@code vapidPrivateKey} are
  * the server's VAPID key pair in unpadded base64url (65-byte uncompressed P-256 point, 32-byte
  * private value; docs/devops/home-server.md says how to make them). Both blank, either missing,
  * malformed or not a pair: push is off and the server still starts (nothing else depends on it).

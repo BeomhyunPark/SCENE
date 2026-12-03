@@ -2,7 +2,7 @@ import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
 /**
- * Web push on this phone (D7 #582, DEC-096, api.md "참가자 웹 푸시"). `available` is false when the
+ * Web push on this phone (D7 #582, DEC-097, api.md "참가자 웹 푸시"). `available` is false when the
  * server has no VAPID key; the screen then shows nothing about push.
  */
 export type ParticipantPushInfo = { available: boolean; publicKey: string | null };

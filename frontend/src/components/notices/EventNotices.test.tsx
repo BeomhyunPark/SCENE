@@ -178,8 +178,11 @@ describe("operator notices", () => {
     fireEvent.click(button);
     // The button itself turns into 복사됨; no separate message box (button copy, #557).
     expect(await within(button).findByText("복사됨", { selector: ":not(.scene-copy__spacer)" }, WAIT)).toBeInTheDocument();
+    // The event's one short address (#555), the same one 주소·QR shows.
     expect(write).toHaveBeenCalledWith(
-      `집회 장소 변경\n\n대강당으로 와 주세요.\n7시 50분까지\n\n${window.location.origin}/participate/${EVENT}`,
+      expect.stringMatching(
+        new RegExp(`^집회 장소 변경\n\n대강당으로 와 주세요.\n7시 50분까지\n\n${window.location.origin}/e/[2-9A-HJKMNP-Z]{6}$`),
+      ),
     );
     write.mockRestore();
   });
