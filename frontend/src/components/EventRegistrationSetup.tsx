@@ -22,6 +22,8 @@ import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
+import { ArrowDownIcon, ArrowUpIcon } from "./Icon";
+import { IconButton, IconButtonGroup } from "./IconButton";
 import { Button } from "./Button";
 import { EditsSwitch } from "./EditsSwitch";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -481,29 +483,29 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                       {canWrite && editing === null ? (
                         <div className="registration-setup__actions">
                           {/* The first row has no 위로 and the last no 아래로 (#498): a button that can never work is not shown. */}
-                          {index > 0 ? (
-                            <Button
-                              type="button"
-                              variant="tertiary"
-                              size={32}
-                              aria-label={`${field.label} 위로`}
-                              disabled={pending}
-                              onClick={() => void move(field, -1)}
-                            >
-                              위로
-                            </Button>
-                          ) : null}
-                          {index < fields.length - 1 ? (
-                            <Button
-                              type="button"
-                              variant="tertiary"
-                              size={32}
-                              aria-label={`${field.label} 아래로`}
-                              disabled={pending}
-                              onClick={() => void move(field, 1)}
-                            >
-                              아래로
-                            </Button>
+                          {fields.length > 1 ? (
+                            <IconButtonGroup label={`${field.label} 순서`}>
+                              {index > 0 ? (
+                                <IconButton
+                                  label={`${field.label} 위로`}
+                                  icon={<ArrowUpIcon />}
+                                  disabled={pending}
+                                  onClick={() => void move(field, -1)}
+                                />
+                              ) : (
+                                <span className="scene-icon-button-group__gap" aria-hidden="true" />
+                              )}
+                              {index < fields.length - 1 ? (
+                                <IconButton
+                                  label={`${field.label} 아래로`}
+                                  icon={<ArrowDownIcon />}
+                                  disabled={pending}
+                                  onClick={() => void move(field, 1)}
+                                />
+                              ) : (
+                                <span className="scene-icon-button-group__gap" aria-hidden="true" />
+                              )}
+                            </IconButtonGroup>
                           ) : null}
                           <Button
                             type="button"

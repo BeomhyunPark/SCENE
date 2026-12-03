@@ -35,6 +35,8 @@ import {
 } from "../api/rooms";
 import { getMe } from "../api/session";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
+import { ArrowLeftIcon, ArrowRightIcon, PlusIcon } from "./Icon";
+import { IconButton, LeadingIconButton } from "./IconButton";
 import { Button } from "./Button";
 import { Select, type SelectOption } from "./Select";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -545,9 +547,9 @@ function Board({
           </h2>
           <div className="event-groups__board-tools">
             {editable ? (
-              <Button type="button" variant="secondary" size={32} disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
-                + 방 추가
-              </Button>
+              <LeadingIconButton icon={<PlusIcon />} aria-label="+ 방 추가" disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
+                방 추가
+              </LeadingIconButton>
             ) : null}
           </div>
         </div>
@@ -968,12 +970,8 @@ function RoomCard({
             >
               고치기
             </Button>
-            <Button type="button" variant="tertiary" size={32} disabled={busy || first} aria-label={`${room.name} 앞으로`} onClick={() => onShift(-1)}>
-              앞으로
-            </Button>
-            <Button type="button" variant="tertiary" size={32} disabled={busy || last} aria-label={`${room.name} 뒤로`} onClick={() => onShift(1)}>
-              뒤로
-            </Button>
+            <IconButton variant="tertiary" label={`${room.name} 앞으로`} icon={<ArrowLeftIcon />} disabled={busy || first} onClick={() => onShift(-1)} />
+            <IconButton variant="tertiary" label={`${room.name} 뒤로`} icon={<ArrowRightIcon />} disabled={busy || last} onClick={() => onShift(1)} />
             <Button
               type="button"
               variant="tertiary"
