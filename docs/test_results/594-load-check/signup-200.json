@@ -1,0 +1,27 @@
+{
+  "title": "signup burst: 200 applicants at once; done in 4.9s, 200 saved",
+  "at": "2026-12-03T05:46:37.802Z",
+  "base": "http://127.0.0.1:8088",
+  "rows": [
+    {
+      "request": "GET public form",
+      "count": 200,
+      "p50": 583,
+      "p95": 4093,
+      "p99": 4574,
+      "max": 4710,
+      "errors": 0,
+      "status": "200:200"
+    },
+    {
+      "request": "POST application",
+      "count": 200,
+      "p50": 1215,
+      "p95": 3074,
+      "p99": 3727,
+      "max": 3962,
+      "errors": 0,
+      "status": "201:200"
+    }
+  ]
+}
