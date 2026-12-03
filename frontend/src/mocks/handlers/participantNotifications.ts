@@ -27,4 +27,19 @@ export const participantNotificationHandlers = [
     if ("code" in result) return problem(400, "VALIDATION_FAILED", { errors: result.errors });
     return HttpResponse.json(result, NO_STORE);
   }),
+  // D7 (DEC-096): the local mock has no VAPID key, like a server without one; the switch stays hidden.
+  http.get("/api/v1/participant/push", () => {
+    if (!currentParticipant()) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
+    return HttpResponse.json({ available: false, publicKey: null }, NO_STORE);
+  }),
+  http.put("/api/v1/participant/push-subscription", ({ request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });
+    if (!currentParticipant()) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
+    return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
+  }),
+  http.delete("/api/v1/participant/push-subscription", ({ request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });
+    if (!currentParticipant()) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
+    return new HttpResponse(null, { status: 204 });
+  }),
 ];

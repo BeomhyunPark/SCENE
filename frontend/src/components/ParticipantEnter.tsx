@@ -8,6 +8,7 @@ import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
 import { ParticipantFrame } from "./ParticipantFrame";
 import { ParticipantShell } from "./participant/ParticipantShell";
+import { forgetPushOnThisPhone } from "../pwa/participantPush";
 import { clearOfflineSnapshot, restoreOfflineSnapshot } from "./participant/offlineSnapshot";
 import { PinFields } from "./apply/PinFields";
 import { lockWait, pinInput, pinProblem } from "./apply/pinRules";
@@ -50,6 +51,8 @@ export function ParticipantEnter() {
         predicate: (query) => JSON.stringify(query.queryKey) !== meKey,
       });
       clearOfflineSnapshot();
+      // D7: the last person's push stops on this phone (logout, or the session ended).
+      forgetPushOnThisPhone();
       setLeft(loggedOut);
       setOut(true);
     },
@@ -57,8 +60,9 @@ export function ParticipantEnter() {
   );
 
   const signedIn = () => {
-    // Another person may be signing in on this phone: the last saved screen is not theirs.
+    // Another person may be signing in on this phone: the last saved screen and push are not theirs.
     clearOfflineSnapshot();
+    forgetPushOnThisPhone();
     setLeft(false);
     setOut(false);
     void queryClient.resetQueries({ queryKey: queryKeys.participantMe(eventId) });

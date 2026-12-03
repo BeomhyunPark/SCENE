@@ -21,6 +21,7 @@ import { lastSeenText, ParticipantFeedContext, type ParticipantFeed } from "./pa
 import { startOfflineSaving, touchOfflineSnapshot } from "./offlineSnapshot";
 import { participantPath } from "./participantTabs";
 import { useParticipantUpdates } from "./useParticipantUpdates";
+import { syncPushOnThisPhone } from "../../pwa/participantPush";
 
 /**
  * The signed-in participant screen (#425, DEC-080): header, the tab under the address, bottom tabs.
@@ -47,6 +48,10 @@ export function ParticipantShell({
   const queryClient = useQueryClient();
   // Saved only while the reads come from the server; a restored screen is not saved again.
   useEffect(() => (restoredAt === null ? startOfflineSaving(queryClient, me, eventId) : undefined), [queryClient, me, eventId, restoredAt]);
+  // D7: a subscription already on this phone is saved again for this session (re-sign-in, key rotation).
+  useEffect(() => {
+    if (restoredAt === null) void syncPushOnThisPhone().catch(() => undefined);
+  }, [me.participantId, restoredAt]);
   const sessionLost = useCallback(() => onLeave(false), [onLeave]);
   // Once home has answered (or failed) the tabs stay; a later reload keeps them on screen.
   const [settled, setSettled] = useState(false);

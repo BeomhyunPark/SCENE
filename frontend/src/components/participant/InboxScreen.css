@@ -35,6 +35,20 @@
   line-height: 18px;
 }
 
+/* D7 (#582): "알림 받기" under the title. */
+.participant-inbox__push {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.participant-inbox__push-note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
 .participant-inbox__head {
   display: flex;
   align-items: center;
