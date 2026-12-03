@@ -14,6 +14,7 @@ import { useParticipantFeed } from "./participantFeed";
 import { participantPath } from "./participantTabs";
 import { useSessionGuard } from "./sessionGuard";
 import { participantCardQuery } from "./updateTargets";
+import { LoadMoreButton } from "../LoadMoreButton";
 
 /** 공지 tab (`/participate/{eventId}/notices`, D4): the list, and a notice at `notices/{noticeId}`. */
 export function NoticesTab() {
@@ -54,9 +55,7 @@ function NoticeListView() {
         </ul>
       ) : null}
       {list.hasNextPage ? (
-        <Button type="button" variant="secondary" size={40} loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
-          더 보기
-        </Button>
+        <LoadMoreButton loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
       ) : null}
     </section>
   );
