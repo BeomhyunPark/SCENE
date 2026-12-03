@@ -1,0 +1,65 @@
+.scene-copy {
+  display: inline-flex;
+  position: relative;
+}
+
+.scene-copy__button .scene-button__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scene-copy__button--primary .scene-button__label {
+  gap: 8px;
+}
+
+.scene-copy__icon {
+  flex: none;
+  display: block;
+}
+
+.scene-copy__labels {
+  display: inline-grid;
+  justify-items: start;
+}
+
+.scene-copy__labels > span {
+  grid-area: 1 / 1;
+}
+
+.scene-copy__labels > .scene-copy__spacer {
+  visibility: hidden;
+}
+
+/* Quiet: sits beside a value. Tertiary 32 with less side padding so it reads as part of the row. */
+.scene-copy__button--quiet.scene-button--size-32 {
+  padding-inline: 8px;
+}
+
+.scene-copy__button--quiet.scene-copy__button--copied,
+.scene-copy__button--quiet.scene-copy__button--copied:hover:not(:disabled) {
+  background: var(--color-success-bg);
+  color: var(--color-success-fg);
+}
+
+.scene-copy__button--quiet.scene-copy__button--failed,
+.scene-copy__button--quiet.scene-copy__button--failed:hover:not(:disabled) {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-fg);
+}
+
+/* Primary keeps its fill; failure swaps to the danger fill so it does not read as done. */
+.scene-copy__button--primary.scene-copy__button--failed,
+.scene-copy__button--primary.scene-copy__button--failed:hover:not(:disabled) {
+  background: var(--color-danger-fg);
+  color: var(--color-text-on-danger);
+}
+
+.scene-copy__live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
