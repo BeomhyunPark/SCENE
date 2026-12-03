@@ -199,7 +199,14 @@ class SecurityChainsIT {
             post("/api/v1/operator/auth/logout")
                 .cookie(operator, csrf())
                 .header(csrfHeader(), CSRF))
-        .andExpect(status().isNoContent());
+        .andExpect(status().isNoContent())
+        // #537: the next Google sign-in shows the account chooser once.
+        .andExpect(
+            header()
+                .stringValues(
+                    "Set-Cookie",
+                    org.hamcrest.Matchers.hasItem(
+                        org.hamcrest.Matchers.startsWith("SCENE_PICK_ACCOUNT=1; Path=/;"))));
     mvc.perform(get("/api/v1/operator/me").cookie(operator))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));

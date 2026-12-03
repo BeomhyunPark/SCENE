@@ -180,7 +180,7 @@ curl -sS \
 
 ### `POST /api/v1/operator/auth/logout`
 
-세션을 버린다. `204`이고 본문이 없다. 세션이 없어도 `204`다.
+세션을 버린다. `204`이고 본문이 없다. 세션이 없어도 `204`다. 다음 Google 로그인 한 번만 계정 선택 화면이 뜨도록 `SCENE_PICK_ACCOUNT` 쿠키를 남긴다([Google 로그인](#google-로그인), #537).
 
 ## 공간과 행사
 
@@ -1040,7 +1040,7 @@ curl -sS \
 
 [DEC-069](../../docs/product/PRODUCT_DECISIONS.md). 브라우저가 페이지째 이동하는 경로라 JSON API가 아니다. 컨트롤러 대신 `identity/GoogleLoginSecurity`의 보안 체인이 처리한다. 운영자 세션 저장소(`SCENE_SESSION`)를 함께 쓴다.
 
-- `GET /oauth2/authorization/google`: Google 동의 화면으로 `302` 이동한다. 범위는 `openid email profile`이다. `state`는 세션에 둔다.
+- `GET /oauth2/authorization/google`: Google 동의 화면으로 `302` 이동한다. 범위는 `openid email profile`이다. `state`는 세션에 둔다. SCENE에서 로그아웃(초대 화면 "계정 바꾸기" 포함)한 뒤 첫 요청에만 `prompt=select_account`를 붙여 Google 계정 선택 화면을 띄운다. 로그아웃이 `SCENE_PICK_ACCOUNT` 쿠키(HttpOnly·Secure·SameSite=Lax, 브라우저를 닫으면 사라짐)를 남기고, 이 요청이 쿠키를 지운다. 평소 로그인은 계정 선택 없이 바로 들어간다([#537](https://github.com/BeomhyunPark/SCENE/issues/537)).
 - `GET /login/oauth2/code/google`: Google이 돌려보내는 주소다. 성공하면 세션 id를 바꾸고 `OperatorPrincipal`을 세션에 넣은 뒤 `302 /login/done`이다. 화면이 로그인 전 페이지(`next`)로 이어 간다.
   - Google 이메일이 확인되지 않았으면 `302 /login?error=google_unverified`다.
   - 그 밖의 실패(취소, state 불일치 등)는 `302 /login?error=google`이다. Google의 오류 내용은 화면과 로그에 남기지 않는다.
