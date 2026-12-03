@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.entry.mapper.EntryMapper">
+
+  <select id="findByEvent" resultType="app.scene.event.entry.EntryRow">
+    SELECT event_id, space_id, code
+    FROM event_entry_codes
+    WHERE event_id = #{eventId}
+  </select>
+
+  <select id="findByCode" resultType="app.scene.event.entry.EntryRow">
+    SELECT event_id, space_id, code
+    FROM event_entry_codes
+    WHERE code = #{code}
+  </select>
+
+  <!-- A second operator opening the address at the same time, or a code already taken, stores nothing. -->
+  <insert id="insert">
+    INSERT INTO event_entry_codes (event_id, space_id, code, created_at)
+    VALUES (#{eventId}, #{spaceId}, #{code}, #{createdAt})
+    ON CONFLICT DO NOTHING
+  </insert>
+
+</mapper>

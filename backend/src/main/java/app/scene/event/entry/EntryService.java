@@ -1,0 +1,98 @@
+package app.scene.event.entry;
+
+import app.scene.common.error.ErrorCode;
+import app.scene.common.error.SceneException;
+import app.scene.common.ratelimit.InMemoryRateLimiter;
+import app.scene.event.form.FormRepository;
+import app.scene.event.form.FormRow;
+import app.scene.event.lifecycle.EventAccessGate;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Optional;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * The event's short participant address (#555). An operator who may read the event gets its code,
+ * made on the first read; the same code comes back every time after. The public read turns a code
+ * into the event and the form taking applications. An address that misses {@link #MISS_LIMIT} times
+ * inside {@link #MISS_WINDOW} gets 429 until the window passes, so codes are not walked; hits are
+ * not counted, so a retreat Wi-Fi full of people opening the same poster is not blocked.
+ */
+@Service
+public class EntryService {
+
+  /** Provisional, like the sign-in address limit. */
+  static final int MISS_LIMIT = 20;
+
+  static final Duration MISS_WINDOW = Duration.ofMinutes(10);
+
+  /** Tries before giving up on a free code. With 887 million codes one try is almost always it. */
+  private static final int CODE_TRIES = 5;
+
+  private static final Logger log = LoggerFactory.getLogger(EntryService.class);
+
+  private final EventAccessGate gate;
+  private final EntryRepository entries;
+  private final FormRepository forms;
+  private final InMemoryRateLimiter limiter;
+  private final Clock clock;
+
+  public EntryService(
+      EventAccessGate gate,
+      EntryRepository entries,
+      FormRepository forms,
+      InMemoryRateLimiter limiter,
+      Clock clock) {
+    this.gate = gate;
+    this.entries = entries;
+    this.forms = forms;
+    this.limiter = limiter;
+    this.clock = clock;
+  }
+
+  /** 404 for an unknown event, 403 without {@code EVENT_READ}. */
+  public EventEntry operator(UUID actorId, UUID eventId) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    if (!gate.mayRead(opened)) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    UUID spaceId = opened.location().spaceId();
+    for (int i = 0; i < CODE_TRIES; i++) {
+      Optional<EntryRow> stored = entries.findByEvent(eventId);
+      if (stored.isPresent()) {
+        return new EventEntry(stored.get().code());
+      }
+      entries.insert(eventId, spaceId, EntryCode.next(), clock.instant());
+    }
+    return entries
+        .findByEvent(eventId)
+        .map(row -> new EventEntry(row.code()))
+        .orElseThrow(() -> new IllegalStateException("no free entry code"));
+  }
+
+  /** 404 {@code RESOURCE_NOT_FOUND} for a code no event has, 429 after too many misses. */
+  public PublicEntry resolve(String typed, String address) {
+    String key = "entry-miss:" + address;
+    int misses = limiter.count(key, MISS_WINDOW);
+    if (misses >= MISS_LIMIT) {
+      log.warn("entry code address over limit misses={} window={}", misses, MISS_WINDOW);
+      throw new SceneException(ErrorCode.RATE_LIMITED);
+    }
+    Optional<EntryRow> found = EntryCode.normalize(typed).flatMap(entries::findByCode);
+    if (found.isEmpty()) {
+      limiter.acquire(key, MISS_WINDOW);
+      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
+    }
+    EntryRow row = found.get();
+    UUID formId =
+        forms
+            .findByEvent(row.spaceId(), row.eventId())
+            .filter(FormRow::acceptingApplications)
+            .map(FormRow::id)
+            .orElse(null);
+    return new PublicEntry(row.eventId(), formId);
+  }
+}
