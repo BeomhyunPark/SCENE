@@ -27,6 +27,7 @@ import type { ItemPage } from "../api/types";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
+import { CopyButton } from "./CopyButton";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { isInvitableEmail } from "./inviteEmail";
 import { EventScreen } from "./EventScreen";
@@ -772,7 +773,6 @@ function Invitations({
  * server, the link shown once with a copy button (DEC-060 Follow-up 2026-11-16).
  */
 export function IssuedInvitationNotice({ issued }: { issued: IssuedNotice | null }) {
-  const [copied, setCopied] = useState("");
   if (!issued) return null;
   if (issued.delivery === "EMAIL") {
     return (
@@ -791,20 +791,7 @@ export function IssuedInvitationNotice({ issued }: { issued: IssuedNotice | null
         없어요.
       </p>
       <input className="event-home__address" readOnly aria-label="초대 링크" value={address} />
-      {copied === issued.id ? <p>복사했어요.</p> : null}
-      <Button
-        type="button"
-        variant="secondary"
-        size={40}
-        onClick={() => {
-          void navigator.clipboard.writeText(address).then(
-            () => setCopied(issued.id),
-            () => setCopied(""),
-          );
-        }}
-      >
-        복사
-      </Button>
+      <CopyButton key={issued.id} label="복사" aria-label="초대 링크 복사" copy={address} />
     </div>
   );
 }
