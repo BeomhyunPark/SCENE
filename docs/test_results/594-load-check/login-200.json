@@ -1,0 +1,17 @@
+{
+  "title": "sign-in burst: 200 at once; done in 3.4s",
+  "at": "2026-12-03T06:23:40.024Z",
+  "base": "http://127.0.0.1:8088",
+  "rows": [
+    {
+      "request": "POST participant-session",
+      "count": 200,
+      "p50": 1858,
+      "p95": 3296,
+      "p99": 3353,
+      "max": 3381,
+      "errors": 0,
+      "status": "204:200"
+    }
+  ]
+}

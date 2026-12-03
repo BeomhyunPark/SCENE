@@ -1,0 +1,140 @@
+{
+  "title": "retreat day: 200 screens + 4 desks + 1 notice",
+  "seconds": 120,
+  "at": "2026-12-03T06:26:09.014Z",
+  "base": "http://127.0.0.1:8088",
+  "rows": [
+    {
+      "request": "GET check-in",
+      "count": 263,
+      "rps": 2.19,
+      "p50": 3,
+      "p95": 5,
+      "p99": 15,
+      "max": 71,
+      "errors": 0,
+      "status": "200:263"
+    },
+    {
+      "request": "GET check-in-roster",
+      "count": 260,
+      "rps": 2.17,
+      "p50": 121,
+      "p95": 273,
+      "p99": 345,
+      "max": 359,
+      "errors": 0,
+      "status": "200:260"
+    },
+    {
+      "request": "GET check-ins/summary",
+      "count": 130,
+      "rps": 1.08,
+      "p50": 11,
+      "p95": 34,
+      "p99": 100,
+      "max": 114,
+      "errors": 0,
+      "status": "200:130"
+    },
+    {
+      "request": "GET group",
+      "count": 200,
+      "rps": 1.67,
+      "p50": 3,
+      "p95": 6,
+      "p99": 26,
+      "max": 96,
+      "errors": 0,
+      "status": "200:200"
+    },
+    {
+      "request": "GET home",
+      "count": 200,
+      "rps": 1.67,
+      "p50": 3,
+      "p95": 5,
+      "p99": 66,
+      "max": 118,
+      "errors": 0,
+      "status": "200:200"
+    },
+    {
+      "request": "GET notices",
+      "count": 400,
+      "rps": 3.33,
+      "p50": 3,
+      "p95": 5,
+      "p99": 16,
+      "max": 98,
+      "errors": 0,
+      "status": "200:400"
+    },
+    {
+      "request": "GET operator updates",
+      "count": 39,
+      "rps": 0.33,
+      "p50": 6,
+      "p95": 163,
+      "p99": 171,
+      "max": 171,
+      "errors": 0,
+      "status": "200:39"
+    },
+    {
+      "request": "GET rooms",
+      "count": 200,
+      "rps": 1.67,
+      "p50": 4,
+      "p95": 7,
+      "p99": 36,
+      "max": 103,
+      "errors": 0,
+      "status": "200:200"
+    },
+    {
+      "request": "GET schedule",
+      "count": 200,
+      "rps": 1.67,
+      "p50": 3,
+      "p95": 6,
+      "p99": 23,
+      "max": 68,
+      "errors": 0,
+      "status": "200:200"
+    },
+    {
+      "request": "GET updates",
+      "count": 779,
+      "rps": 6.49,
+      "p50": 3,
+      "p95": 4,
+      "p99": 6,
+      "max": 19,
+      "errors": 0,
+      "status": "200:779"
+    },
+    {
+      "request": "POST check-in",
+      "count": 78,
+      "rps": 0.65,
+      "p50": 9,
+      "p95": 14,
+      "p99": 22,
+      "max": 22,
+      "errors": 0,
+      "status": "200:78"
+    },
+    {
+      "request": "POST notice (publish)",
+      "count": 1,
+      "rps": 0.01,
+      "p50": 16,
+      "p95": 16,
+      "p99": 16,
+      "max": 16,
+      "errors": 0,
+      "status": "201:1"
+    }
+  ]
+}

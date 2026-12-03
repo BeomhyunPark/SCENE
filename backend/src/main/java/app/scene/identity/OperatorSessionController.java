@@ -2,8 +2,10 @@ package app.scene.identity;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.common.security.SecurityProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -17,6 +19,12 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 public class OperatorSessionController {
+
+  private final SecurityProperties security;
+
+  OperatorSessionController(SecurityProperties security) {
+    this.security = security;
+  }
 
   @GetMapping("/api/v1/operator/me")
   OperatorView me() {
@@ -35,6 +43,9 @@ public class OperatorSessionController {
       session.invalidate();
     }
     SecurityContextHolder.clearContext();
-    return ResponseEntity.noContent().build();
+    // #537: the next Google sign-in shows the account chooser once.
+    return ResponseEntity.noContent()
+        .header(HttpHeaders.SET_COOKIE, AccountChoiceAfterLogout.markCookie(security))
+        .build();
   }
 }
