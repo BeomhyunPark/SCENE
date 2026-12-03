@@ -163,8 +163,13 @@ public class SpaceProfileService {
     return new Values(
         required(body, "name", NAME_MAX),
         required(body, "region", REGION_MAX),
-        required(body, "contactPhone", CONTACT_PHONE_MAX),
+        contactPhone(required(body, "contactPhone", CONTACT_PHONE_MAX)),
         required(body, "leaderName", LEADER_NAME_MAX));
+  }
+
+  /** One hyphenated Korean phone number (DEC-097); see {@link KoreanPhoneNumbers}. */
+  private static String contactPhone(String raw) {
+    return KoreanPhoneNumbers.normalize(raw).orElseThrow(() -> field("contactPhone"));
   }
 
   private static String required(JsonNode body, String key, int max) {

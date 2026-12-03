@@ -51,7 +51,7 @@ class SpaceCreateHttpIT {
   private static final String CSRF = "csrf-token";
   private static final String BODY =
       """
-      {"name":" 새빛교회 ","region":"서울 강남구","contactPhone":"02-123-4567",\
+      {"name":" 새빛교회 ","region":"서울 강남구","contactPhone":"02 123 4567",\
       "leaderName":"김목사","authorityConfirmed":true}""";
   private static final String PROFILE =
       """
@@ -174,30 +174,30 @@ class SpaceCreateHttpIT {
     String[][] cases = {
       {"[]", "name"},
       {
-        "{\"region\":\"r\",\"contactPhone\":\"p\",\"leaderName\":\"l\",\"authorityConfirmed\":true}",
+        "{\"region\":\"r\",\"contactPhone\":\"0212345678\",\"leaderName\":\"l\",\"authorityConfirmed\":true}",
         "name"
       },
       {
-        "{\"name\":\"  \",\"region\":\"r\",\"contactPhone\":\"p\",\"leaderName\":\"l\","
+        "{\"name\":\"  \",\"region\":\"r\",\"contactPhone\":\"0212345678\",\"leaderName\":\"l\","
             + "\"authorityConfirmed\":true}",
         "name"
       },
       {
         "{\"name\":\""
             + "가".repeat(201)
-            + "\",\"region\":\"r\",\"contactPhone\":\"p\","
+            + "\",\"region\":\"r\",\"contactPhone\":\"0212345678\","
             + "\"leaderName\":\"l\",\"authorityConfirmed\":true}",
         "name"
       },
       {
-        "{\"name\":\"n\",\"region\":1,\"contactPhone\":\"p\",\"leaderName\":\"l\","
+        "{\"name\":\"n\",\"region\":1,\"contactPhone\":\"0212345678\",\"leaderName\":\"l\","
             + "\"authorityConfirmed\":true}",
         "region"
       },
       {
         "{\"name\":\"n\",\"region\":\""
             + "가".repeat(101)
-            + "\",\"contactPhone\":\"p\","
+            + "\",\"contactPhone\":\"0212345678\","
             + "\"leaderName\":\"l\",\"authorityConfirmed\":true}",
         "region"
       },
@@ -213,28 +213,38 @@ class SpaceCreateHttpIT {
         "contactPhone"
       },
       {
-        "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"p\",\"leaderName\":null,"
+        "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"0212345678\",\"leaderName\":null,"
             + "\"authorityConfirmed\":true}",
         "leaderName"
       },
       {
-        "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"p\",\"leaderName\":\"l\"}",
+        "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"0212345678\",\"leaderName\":\"l\"}",
         "authorityConfirmed"
       },
       {
-        "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"p\",\"leaderName\":\"l\","
+        "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"0212345678\",\"leaderName\":\"l\","
             + "\"authorityConfirmed\":false}",
         "authorityConfirmed"
       },
       {
-        "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"p\",\"leaderName\":\"l\","
+        "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"0212345678\",\"leaderName\":\"l\","
             + "\"authorityConfirmed\":\"true\"}",
         "authorityConfirmed"
       },
       {
-        "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"p\",\"leaderName\":\"l\","
+        "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"0212345678\",\"leaderName\":\"l\","
             + "\"authorityConfirmed\":true,\"role\":\"ADMIN\"}",
         "role"
+      },
+      {
+        "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"1234\",\"leaderName\":\"l\","
+            + "\"authorityConfirmed\":true}",
+        "contactPhone"
+      },
+      {
+        "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"(02)123-4567\",\"leaderName\":\"l\","
+            + "\"authorityConfirmed\":true}",
+        "contactPhone"
       },
     };
     for (String[] item : cases) {
