@@ -66,7 +66,7 @@ describe("organization members page (#376)", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent("new@example.com에게 초대 메일을 보냈어요.");
     expect(screen.queryByLabelText("초대 링크")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "복사" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "초대 링크 복사" })).not.toBeInTheDocument();
     const mailed = mailedLinks();
     expect(mailed).toHaveLength(1);
     expect(mailed[0]).toMatch(/^\/operator\/invitations#s\.[A-Za-z0-9_-]{20,}$/);
@@ -99,7 +99,7 @@ describe("organization members page (#376)", () => {
     expect(screen.getByRole("status")).toHaveTextContent("메일 발송이 꺼져 있어 링크를 직접 전달해 주세요.");
     expect(screen.getByRole("status")).toHaveTextContent("new@example.com에게 보낼 링크예요.");
     const token = link.value.split("#")[1];
-    fireEvent.click(screen.getByRole("button", { name: "복사" }));
+    fireEvent.click(screen.getByRole("button", { name: "초대 링크 복사" }));
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(link.value);
     const stored = setItem.mock.calls.map((call: unknown[]) => String(call[1])).join(" ");
     expect(stored).not.toContain(token);

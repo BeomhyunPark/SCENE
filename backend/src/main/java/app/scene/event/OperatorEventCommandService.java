@@ -11,6 +11,10 @@ import app.scene.common.web.PageRequest;
 import app.scene.common.web.Sorts;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
+import app.scene.event.form.FormRepository;
+import app.scene.event.form.FormRow;
+import app.scene.event.form.FormSetup;
+import app.scene.event.form.OperatorFormService;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventListRow;
 import app.scene.event.lifecycle.EventProfile;
@@ -23,6 +27,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -30,13 +35,13 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Create, list, and name patch on the existing {@code events} row. The architecture lists {@code
- * EVENT_CREATE} as a candidate and does not say who may create. An active space owner or admin may
- * open an event; an active member gets {@code FORBIDDEN} (DEC-077). The creator is stored as {@code
- * event_users} OWNER in the same transaction. {@code EVENT_CREATE} is not a permission key. {@code
- * Idempotency-Key} is not read. {@code lifecycleStatus} is not writable here. A space owner or
- * admin may read every event in the space and is not given an {@code event_users} row. A name
- * change needs effective {@code EVENT_UPDATE}.
+ * Create, list, and patch (name, period, place) on the existing {@code events} row. The
+ * architecture lists {@code EVENT_CREATE} as a candidate and does not say who may create. An active
+ * space owner or admin may open an event; an active member gets {@code FORBIDDEN} (DEC-077). The
+ * creator is stored as {@code event_users} OWNER in the same transaction. {@code EVENT_CREATE} is
+ * not a permission key. {@code Idempotency-Key} is not read. {@code lifecycleStatus} is not
+ * writable here. A space owner or admin may read every event in the space and is not given an
+ * {@code event_users} row. A patch needs effective {@code EVENT_UPDATE}.
  */
 @Service
 public class OperatorEventCommandService {
@@ -45,6 +50,7 @@ public class OperatorEventCommandService {
   private static final int PLACE_MAX = 200;
   private static final Set<String> CREATE_KEYS =
       Set.of("name", "startDate", "endDate", "place", "eventType");
+  private static final Set<String> PATCH_KEYS = Set.of("name", "startDate", "endDate", "place");
 
   private final OperatorAccess access;
   private final EventAccessGate gate;
@@ -52,6 +58,8 @@ public class OperatorEventCommandService {
   private final EventUserRepository eventUsers;
   private final EventUserPermissionRepository permissions;
   private final ParticipantFeedVersions feedVersions;
+  private final FormRepository formRows;
+  private final OperatorFormService forms;
 
   public OperatorEventCommandService(
       OperatorAccess access,
@@ -59,13 +67,17 @@ public class OperatorEventCommandService {
       EventRepository events,
       EventUserRepository eventUsers,
       EventUserPermissionRepository permissions,
-      ParticipantFeedVersions feedVersions) {
+      ParticipantFeedVersions feedVersions,
+      FormRepository formRows,
+      OperatorFormService forms) {
     this.access = access;
     this.gate = gate;
     this.events = events;
     this.eventUsers = eventUsers;
     this.permissions = permissions;
     this.feedVersions = feedVersions;
+    this.formRows = formRows;
+    this.forms = forms;
   }
 
   @Transactional
@@ -152,26 +164,71 @@ public class OperatorEventCommandService {
     return storedDetail(eventId, "event disappeared after it was opened");
   }
 
+  /**
+   * Changes the name, the period, or the place (#252, DEC-092). The keys left out keep their value.
+   * Effective {@code EVENT_UPDATE}, no version, no audit, as the name patch was. A period change is
+   * {@code EVENT_PERIOD_LOCKED} once the event's form has a submitted application (the DEC-068
+   * lock), because partial attendance answers hold real dates. Otherwise the form setup, its
+   * questions, and the schedule's meal and worship items follow the new period in the same
+   * transaction.
+   */
   @Transactional
-  public EventDetail rename(UUID actorId, UUID eventId, JsonNode body) {
+  public EventDetail patch(UUID actorId, UUID eventId, JsonNode body) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     requireEventUpdate(opened, actorId);
-    String name = parseName(body);
+    ParsedPatch parsed = parsePatch(body);
     UUID spaceId = opened.location().spaceId();
-    if (events.updateName(spaceId, eventId, name) != 1) {
-      throw new IllegalStateException("event name was not stored");
+    // The event row first, as the schedule and the setup save take it.
+    events.getForUpdate(spaceId, eventId);
+    EventProfile current =
+        events
+            .findProfile(eventId)
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    String name = parsed.name() == null ? current.name() : parsed.name();
+    String place = parsed.hasPlace() ? parsed.place() : current.place();
+    LocalDate start = parsed.startDate() == null ? current.startDate() : parsed.startDate();
+    LocalDate end = parsed.endDate() == null ? current.endDate() : parsed.endDate();
+    boolean periodChanged =
+        !Objects.equals(start, current.startDate()) || !Objects.equals(end, current.endDate());
+    if (periodChanged) {
+      requirePeriodOpen(spaceId, eventId, start, end);
+    }
+    if (events.updateDetails(spaceId, eventId, name, start, end, place) != 1) {
+      throw new IllegalStateException("event details were not stored");
+    }
+    if (periodChanged) {
+      forms.followPeriod(spaceId, eventId, actorId, start, end);
+      // DEC-080 §4: the participant schedule reads its dates from the event period.
+      feedVersions.bump(spaceId, eventId, FeedArea.SCHEDULE);
     }
     // DEC-080 §4: the participant home header reloads.
     feedVersions.bump(spaceId, eventId, FeedArea.HOME);
     EventProfile stored =
         events
             .findProfile(eventId)
-            .orElseThrow(() -> new IllegalStateException("event disappeared after it was renamed"));
+            .orElseThrow(() -> new IllegalStateException("event disappeared after it was patched"));
     if (!stored.lifecycleStatus().equals(opened.location().lifecycleStatus())
         || stored.lifecycleVersion() != opened.location().lifecycleVersion()) {
-      throw new IllegalStateException("rename changed the lifecycle");
+      throw new IllegalStateException("patch changed the lifecycle");
     }
     return detail(stored);
+  }
+
+  /**
+   * A new period needs no submitted application, and fits the form setup when there is one
+   * (DEC-070: at most {@link FormSetup#DAYS_MAX} days).
+   */
+  private void requirePeriodOpen(UUID spaceId, UUID eventId, LocalDate start, LocalDate end) {
+    FormRow form = formRows.findByEvent(spaceId, eventId).orElse(null);
+    if (form == null) {
+      return;
+    }
+    if (formRows.countSubmitted(spaceId, eventId, form.id()) > 0) {
+      throw new SceneException(ErrorCode.EVENT_PERIOD_LOCKED);
+    }
+    if (form.setup() != null && FormSetup.days(start, end) > FormSetup.DAYS_MAX) {
+      throw field("endDate");
+    }
   }
 
   private SpaceMembership requireActiveMember(UUID actorId, UUID spaceId) {
@@ -317,19 +374,40 @@ public class OperatorEventCommandService {
       String name, String place, LocalDate startDate, LocalDate endDate, EventType eventType) {}
 
   /**
-   * The body is {@code name} only. Any other field, including {@code lifecycleStatus}, is rejected.
+   * Patch body: at least one of {@code name}, {@code place}, and the period. {@code startDate} and
+   * {@code endDate} come together as dates, the end not before the start; a period is not cleared.
+   * {@code place} {@code null} or blank clears it. Any other key, including {@code eventType} and
+   * {@code lifecycleStatus}, is rejected.
    */
-  private static String parseName(JsonNode body) {
-    if (body == null || !body.isObject()) {
+  private static ParsedPatch parsePatch(JsonNode body) {
+    if (body == null || !body.isObject() || body.isEmpty()) {
       throw field("name");
     }
     for (String key : body.propertyNames()) {
-      if (!"name".equals(key)) {
+      if (!PATCH_KEYS.contains(key)) {
         throw field(key);
       }
     }
-    return parseRequiredName(body.get("name"));
+    String name = body.has("name") ? parseRequiredName(body.get("name")) : null;
+    LocalDate startDate = null;
+    LocalDate endDate = null;
+    if (body.has("startDate") || body.has("endDate")) {
+      startDate = parseDate(body.get("startDate"), "startDate");
+      endDate = parseDate(body.get("endDate"), "endDate");
+      if (startDate == null) {
+        throw field("startDate");
+      }
+      if (endDate == null || endDate.isBefore(startDate)) {
+        throw field("endDate");
+      }
+    }
+    boolean hasPlace = body.has("place");
+    String place = hasPlace ? parsePlace(body.get("place")) : null;
+    return new ParsedPatch(name, startDate, endDate, hasPlace, place);
   }
+
+  private record ParsedPatch(
+      String name, LocalDate startDate, LocalDate endDate, boolean hasPlace, String place) {}
 
   private static String parseRequiredName(JsonNode nameNode) {
     if (nameNode == null || nameNode.isNull() || !nameNode.isString()) {

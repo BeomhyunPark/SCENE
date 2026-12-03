@@ -9,7 +9,7 @@ import { queryKeys } from "../../api/queryKeys";
 import { Button } from "../Button";
 import { EventScreen } from "../EventScreen";
 import { OperatorShell } from "../OperatorShell";
-import { AUDIENCE_LABEL, noticesHref, noticeStamp } from "./noticeCopy";
+import { AUDIENCE_LABEL, noticesHref, noticeStamp, readsCopy } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
 import "./Notices.css";
 import { LoadMoreButton } from "../LoadMoreButton";
@@ -161,6 +161,7 @@ function NoticeRow({ eventId, notice }: { eventId: string; notice: OperatorNotic
       <span className="notice-row__meta">
         {when}
         {notice.editedAt ? ` · 수정됨 ${noticeStamp(notice.editedAt)}` : ""}
+        {notice.reads ? ` · ${readsCopy(notice.reads)}` : ""}
       </span>
     </Link>
   );

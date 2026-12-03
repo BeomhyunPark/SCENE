@@ -30,6 +30,11 @@ type Options = {
   enabled: boolean;
   /** `401` (or a temporary-number session): stop and send the person back to the sign-in screen. */
   onSessionLost: () => void;
+  /**
+   * B6 (#549): the screen was drawn from the copy saved at this time because the server was out of
+   * reach. The status line starts from it, and the first check runs at once.
+   */
+  restoredAt?: number | null;
   /** Test seams. */
   fetchUpdates?: (signal: AbortSignal) => Promise<ParticipantUpdates>;
   random?: () => number;
@@ -47,19 +52,21 @@ export function useParticipantUpdates({
   initial,
   enabled,
   onSessionLost,
+  restoredAt = null,
   fetchUpdates = getParticipantUpdates,
   random = Math.random,
 }: Options): ParticipantPollState {
   const queryClient = useQueryClient();
   const baseline = useRef<ParticipantUpdates | null>(initial);
+  const restored = useRef(restoredAt !== null);
   const callbacks = useRef({ onSessionLost, fetchUpdates, random });
   useEffect(() => {
     callbacks.current = { onSessionLost, fetchUpdates, random };
   });
   const [state, setState] = useState<ParticipantPollState>(() => ({
-    lastSuccessAt: initial ? Date.now() : null,
+    lastSuccessAt: restoredAt ?? (initial ? Date.now() : null),
     offline: typeof navigator !== "undefined" && navigator.onLine === false,
-    failing: false,
+    failing: restoredAt !== null,
     serverOffsetMs: offsetOf(initial),
     unreadCount: initial?.notifications?.unreadCount ?? null,
   }));
@@ -139,7 +146,7 @@ export function useParticipantUpdates({
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("offline", onOffline);
     window.addEventListener("online", onOnline);
-    if (baseline.current) schedule();
+    if (baseline.current && !restored.current) schedule();
     else void run();
 
     return () => {
