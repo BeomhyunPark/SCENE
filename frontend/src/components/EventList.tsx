@@ -232,9 +232,12 @@ function EventRows({
         </div>
         {events.isPending ? <p className="event-list__support">불러오는 중이에요.</p> : null}
         {events.isError ? (
-          <RetryButton onClick={() => reloadQuery(events)}>
-            다시 시도
-          </RetryButton>
+          <>
+            <p className="event-list__support">불러오지 못했어요.</p>
+            <RetryButton onClick={() => reloadQuery(events)}>
+              다시 시도
+            </RetryButton>
+          </>
         ) : null}
         {events.data && events.data.page.totalItems === 0 ? (
           <section className="event-list__empty">

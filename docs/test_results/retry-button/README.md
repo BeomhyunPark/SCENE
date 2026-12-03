@@ -20,7 +20,7 @@
 | 4 | 행사 목록 불러오기 실패(390) | [before](before-4-events-error-390.png) | [after](after-4-events-error-390.png) |
 | 5 | 운영자 공지 목록 불러오기 실패(1440) | [before](before-5-notices-error-1440.png) | [after](after-5-notices-error-1440.png) |
 
-참고: 4번 행사 목록은 바뀌기 전에도 실패 문구 없이 "다시 시도"만 있다(`EventList.tsx`). 문구 추가는 이번 범위(모양만) 밖이라 그대로 두었다.
+참고: 4번 행사 목록은 바뀌기 전에 실패 문구 없이 "다시 시도"만 있었다(`EventList.tsx`). 사용자 요청으로 다른 화면과 같은 "불러오지 못했어요." 문구를 버튼 위에 더했다(after 4번).
 
 ## 줄맞춤 조정 (사용자 요청)
 
