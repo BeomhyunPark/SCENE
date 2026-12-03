@@ -1,5 +1,8 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, Route, Routes } from "react-router";
+import type { ParticipantMe } from "../../api/participant";
+import { queryKeys } from "../../api/queryKeys";
 import type { ParticipantFeatureKey } from "../../api/participantHome";
 import symbol from "../../assets/scene-symbol-header.svg";
 import "../ParticipantGate.css";
@@ -14,7 +17,8 @@ import { RoomsScreen } from "./RoomsScreen";
 import { ScheduleTab } from "./ScheduleTab";
 import { EmptyNote } from "./HomeCard";
 import { useParticipantHomeQuery } from "./homeQuery";
-import { clockText, ParticipantFeedContext, type ParticipantFeed } from "./participantFeed";
+import { lastSeenText, ParticipantFeedContext, type ParticipantFeed } from "./participantFeed";
+import { startOfflineSaving, touchOfflineSnapshot } from "./offlineSnapshot";
 import { participantPath } from "./participantTabs";
 import { useParticipantUpdates } from "./useParticipantUpdates";
 
@@ -24,21 +28,39 @@ import { useParticipantUpdates } from "./useParticipantUpdates";
  */
 export function ParticipantShell({
   eventId,
-  name,
+  me,
+  restoredAt,
   onLeave,
 }: {
   eventId: string;
-  name: string;
+  me: ParticipantMe;
+  /**
+   * B6 (#549): the server could not be reached and the screen draws from the copy saved on this phone
+   * at this time. Null when the reads come from the server.
+   */
+  restoredAt: number | null;
   /** Logout (`left`) or a lost session: drop participant reads and show the sign-in screen. */
   onLeave: (left: boolean) => void;
 }) {
+  const name = me.name.trim();
   const home = useParticipantHomeQuery(eventId);
+  const queryClient = useQueryClient();
+  // Saved only while the reads come from the server; a restored screen is not saved again.
+  useEffect(() => (restoredAt === null ? startOfflineSaving(queryClient, me, eventId) : undefined), [queryClient, me, eventId, restoredAt]);
   const sessionLost = useCallback(() => onLeave(false), [onLeave]);
   // Once home has answered (or failed) the tabs stay; a later reload keeps them on screen.
   const [settled, setSettled] = useState(false);
   if (!settled && !home.isPending) setSettled(true);
   return settled ? (
-    <Feed eventId={eventId} name={name} home={home.data ?? null} sessionLost={sessionLost} onLeave={onLeave} />
+    <Feed
+      eventId={eventId}
+      name={name}
+      participantId={me.participantId}
+      restoredAt={restoredAt}
+      home={home.data ?? null}
+      sessionLost={sessionLost}
+      onLeave={onLeave}
+    />
   ) : (
     <Frame eventId={eventId} features={null} status={null} bell={null}>
       <EmptyNote>불러오는 중이에요.</EmptyNote>
@@ -49,17 +71,40 @@ export function ParticipantShell({
 function Feed({
   eventId,
   name,
+  participantId,
+  restoredAt,
   home,
   sessionLost,
   onLeave,
 }: {
   eventId: string;
   name: string;
+  participantId: string;
+  restoredAt: number | null;
   home: ParticipantFeed["home"];
   sessionLost: () => void;
   onLeave: (left: boolean) => void;
 }) {
-  const poll = useParticipantUpdates({ eventId, initial: home?.updates ?? null, enabled: true, onSessionLost: sessionLost });
+  const poll = useParticipantUpdates({
+    eventId,
+    initial: home?.updates ?? null,
+    enabled: true,
+    onSessionLost: sessionLost,
+    restoredAt,
+  });
+  const queryClient = useQueryClient();
+  const restoredOnce = useRef(restoredAt);
+  useEffect(() => {
+    const at = poll.lastSuccessAt;
+    if (at === null) return;
+    if (restoredOnce.current !== null && at !== restoredOnce.current) {
+      // The server answers again after a restored screen: read everything once, `me` included.
+      restoredOnce.current = null;
+      void queryClient.invalidateQueries({ queryKey: queryKeys.participantAll });
+      return;
+    }
+    if (restoredOnce.current === null) touchOfflineSnapshot(participantId, at);
+  }, [poll.lastSuccessAt, participantId, queryClient]);
   const features = home?.features ?? null;
   // A read's answer wins until the next good `updates`, which is the server's word again.
   const [readBack, setReadBack] = useState<{ count: number; at: number | null } | null>(null);
@@ -70,11 +115,8 @@ function Feed({
     () => ({ eventId, name, home, features, poll, sessionLost, unreadCount, reportUnread }),
     [eventId, name, home, features, poll, sessionLost, unreadCount, reportUnread],
   );
-  const status = poll.offline
-    ? `연결이 끊겼어요${poll.lastSuccessAt ? ` · 마지막 갱신 ${clockText(poll.lastSuccessAt)}` : ""}`
-    : poll.failing
-      ? `새 소식을 확인하지 못했어요${poll.lastSuccessAt ? ` · 마지막 갱신 ${clockText(poll.lastSuccessAt)}` : ""}`
-      : null;
+  const last = poll.lastSuccessAt ? ` · 마지막 갱신 ${lastSeenText(poll.lastSuccessAt)}` : "";
+  const status = poll.offline ? `연결이 끊겼어요${last}` : poll.failing ? `새 소식을 확인하지 못했어요${last}` : null;
   const area = (feature: ParticipantFeatureKey, element: ReactNode) =>
     features?.[feature] ? element : <Navigate to={participantPath(eventId, "home")} replace />;
 

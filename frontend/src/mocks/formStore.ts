@@ -14,6 +14,7 @@ import type { LifecycleResult } from "../api/lifecycle";
 import { PRESET_ORDER, eventDays, generatePreset, type PresetQuestion } from "./formPreset";
 import { eventById, setLifecycle, spacesFor } from "./operatorStore";
 import { permissionsFor } from "./taskStore";
+import { fitSchedule } from "../components/formBuilder/fitSchedule";
 
 const LABEL_MAX = 200;
 
@@ -292,6 +293,33 @@ export function applySetup(eventId: string, formId: string, actorId: string, bod
   if (!found) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   const gate = requireWrite(eventId, actorId);
   if (gate) return gate;
+  return saveSetup(found, eventId, body);
+}
+
+/**
+ * Mock of the period change's setup follow (DEC-092): the stored setup is saved again for the
+ * event's new period, with the day table fitted. The caller checked EVENT_UPDATE and the lock.
+ */
+export function followEventPeriod(eventId: string): void {
+  const found = forms.find((form) => form.eventId === eventId);
+  const event = eventById(eventId);
+  if (!found?.setup || !event?.startDate || !event.endDate) return;
+  const stored: Partial<FormSetup> = { ...found.setup };
+  delete stored.generatedFor;
+  saveSetup(found, eventId, { ...stored, schedule: fitSchedule(found.setup.schedule, eventDays(event.startDate, event.endDate)) });
+}
+
+/** Whether the event's form has an application, which locks its period (DEC-068, DEC-092). */
+export function eventPeriodLocked(eventId: string): boolean {
+  return forms.some((form) => form.eventId === eventId && form.submitted > 0);
+}
+
+/** Whether the event's form has a setup, which needs a period of at most 10 days. */
+export function eventHasSetup(eventId: string): boolean {
+  return forms.some((form) => form.eventId === eventId && form.setup !== null);
+}
+
+function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetail | FormFailure {
   const event = eventById(eventId);
   if (!event?.startDate || !event.endDate || eventDays(event.startDate, event.endDate) > 10) return invalid("eventPeriod");
   const setup = readSetup(body, eventDays(event.startDate, event.endDate));

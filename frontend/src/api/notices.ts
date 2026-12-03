@@ -29,7 +29,11 @@ export type OperatorNotice = {
   createdByDisplayName: string | null;
   updatedByDisplayName: string | null;
   updatedAt: string | null;
+  /** D6 "읽음 M/N": only a published notice participants see; `null` otherwise. */
+  reads: NoticeReads | null;
 };
+
+export type NoticeReads = { read: number; total: number };
 
 export type OperatorNoticePage = { items: OperatorNotice[]; pinnedCount: number; nextBefore: string | null };
 
@@ -249,7 +253,13 @@ function parseOperatorNotice(value: unknown): OperatorNotice {
     createdByDisplayName: text(value.createdByDisplayName),
     updatedByDisplayName: text(value.updatedByDisplayName),
     updatedAt: text(value.updatedAt),
+    reads: readsOf(value.reads),
   };
+}
+
+function readsOf(value: unknown): NoticeReads | null {
+  if (!isRecord(value) || typeof value.read !== "number" || typeof value.total !== "number") return null;
+  return { read: value.read, total: value.total };
 }
 
 function parseParticipantNotice(value: unknown): ParticipantNotice {

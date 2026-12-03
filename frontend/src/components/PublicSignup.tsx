@@ -208,6 +208,7 @@ export function PublicSignup() {
               type="submit"
               variant="primary"
               size={40}
+              block
               className="public-signup__submit"
               disabled={!ready}
             >

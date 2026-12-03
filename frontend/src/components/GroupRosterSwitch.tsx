@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "../api/errors";
 import { getParticipantSettings, saveParticipantSettings, type ParticipantSettings } from "../api/participantSettings";
 import { queryKeys } from "../api/queryKeys";
-import { Button } from "./Button";
+import { Switch } from "./Switch";
 import { formatPublishedAt } from "./eventFormat";
 
 /**
@@ -55,7 +55,6 @@ export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: stri
     const updated = data.updatedAt ? formatPublishedAt(data.updatedAt) : "";
     state = (
       <p>
-        <strong>{on ? "보여 줌" : "보여 주지 않음"}</strong> ·{" "}
         {on
           ? "조원은 같은 조 사람의 이름·또래·성별을 봐요."
           : "조원은 조 이름과 조장 이름만 봐요."}{" "}
@@ -78,15 +77,12 @@ export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: stri
         {state}
       </div>
       {data && canWrite && !archived ? (
-        <Button
-          type="button"
-          variant="secondary"
-          size={40}
-          loading={pending}
-          onClick={() => void change(data, !data.groupRosterVisibleToMembers)}
-        >
-          {data.groupRosterVisibleToMembers ? "명단 숨기기" : "명단 보여 주기"}
-        </Button>
+        <Switch
+          aria-labelledby="groups-roster-switch-title"
+          checked={data.groupRosterVisibleToMembers}
+          pending={pending}
+          onChange={(next) => void change(data, next)}
+        />
       ) : null}
       {data && archived ? <p className="event-groups__muted">보관된 행사라 바꿀 수 없어요.</p> : null}
       {message ? (

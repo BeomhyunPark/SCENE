@@ -4,6 +4,7 @@ import { listForms } from "../api/forms";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
+import { CopyButton, type CopyOutcome } from "./CopyButton";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { qrPath } from "./qrPath";
 import "./ParticipantAddress.css";
@@ -45,7 +46,6 @@ function ApplyAddress({ eventId }: { eventId: string }) {
     queryFn: () => listForms(eventId, { page: 0, size: 20 }),
     enabled: eventId.length > 0,
   });
-  const [copied, setCopied] = useState<string | null>(null);
   const open = forms.data?.items.find((item) => item.acceptingApplications);
   const address = open ? `${window.location.origin}/apply/${eventId}/${open.formId}` : "";
 
@@ -70,26 +70,8 @@ function ApplyAddress({ eventId }: { eventId: string }) {
               {address}
             </span>
             <p className="address-sheet__hint">이 주소를 보내면 참가자가 신청할 수 있어요.</p>
-            {copied ? (
-              <p className="address-sheet__hint" role="status">
-                {copied}
-              </p>
-            ) : null}
             <div className="address-sheet__actions">
-              <Button
-                type="button"
-                variant="secondary"
-                size={40}
-                aria-label="신청 주소 복사"
-                onClick={() => {
-                  void navigator.clipboard.writeText(address).then(
-                    () => setCopied("복사했어요."),
-                    () => setCopied("주소를 복사하지 못했어요."),
-                  );
-                }}
-              >
-                복사
-              </Button>
+              <CopyButton label="복사" aria-label="신청 주소 복사" copy={address} />
             </div>
           </>
         ) : null}
@@ -106,26 +88,20 @@ function ApplyAddress({ eventId }: { eventId: string }) {
  */
 function ParticipantAddress({ eventId }: { eventId: string }) {
   const address = `${window.location.origin}/participate/${eventId}`;
-  const [copied, setCopied] = useState<string | null>(null);
   const { size, d } = qrPath(address);
 
-  async function copyQr() {
+  /** Copies the QR as a picture; where the browser blocks picture copy, saves it as a PNG instead. */
+  async function copyQr(): Promise<CopyOutcome | void> {
+    const png = await qrPng(size, d);
     try {
-      const png = await qrPng(size, d);
       await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-      setCopied("QR 그림을 복사했어요.");
     } catch {
-      const png = await qrPng(size, d).catch(() => null);
-      if (!png) {
-        setCopied("QR을 복사하지 못했어요.");
-        return;
-      }
       const link = document.createElement("a");
       link.href = URL.createObjectURL(png);
       link.download = "scene-participant-qr.png";
       link.click();
       URL.revokeObjectURL(link.href);
-      setCopied("이 브라우저는 그림 복사를 막아서 QR을 파일로 받았어요.");
+      return { label: "파일로 받음", message: "이 브라우저는 그림 복사를 막아서 QR을 파일로 받았어요." };
     }
   }
 
@@ -152,29 +128,9 @@ function ParticipantAddress({ eventId }: { eventId: string }) {
           <rect width={size} height={size} fill="#ffffff" />
           <path d={d} fill="#000000" />
         </svg>
-        {copied ? (
-          <p className="address-sheet__hint" role="status">
-            {copied}
-          </p>
-        ) : null}
         <div className="address-sheet__actions">
-          <Button
-            type="button"
-            variant="secondary"
-            size={40}
-            aria-label="참가자 주소 복사"
-            onClick={() => {
-              void navigator.clipboard.writeText(address).then(
-                () => setCopied("주소를 복사했어요."),
-                () => setCopied("주소를 복사하지 못했어요."),
-              );
-            }}
-          >
-            주소 복사
-          </Button>
-          <Button type="button" variant="secondary" size={40} onClick={() => void copyQr()}>
-            QR 복사
-          </Button>
+          <CopyButton label="주소 복사" aria-label="참가자 주소 복사" copy={address} />
+          <CopyButton label="QR 복사" copy={copyQr} />
         </div>
       </dd>
     </div>

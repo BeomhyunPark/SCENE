@@ -66,14 +66,14 @@ export function PublicVerifyEmail() {
             <div className="public-verify__actions">
               <Button
                 type="button"
-                variant="secondary"
+                variant="tertiary"
                 size={40}
                 className="public-verify__action"
                 onClick={continueToOrganization}
               >
                 나중에 하기
               </Button>
-              <Button type="submit" variant="primary" size={40} className="public-verify__action">
+              <Button type="submit" variant="primary" size={40} block className="public-verify__action">
                 확인
               </Button>
             </div>

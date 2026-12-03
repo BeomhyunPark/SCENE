@@ -1,0 +1,52 @@
+.scene-segmented {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 10px;
+  background: var(--color-bg-subtle);
+}
+
+.scene-segmented__item {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  min-height: 30px;
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  white-space: nowrap;
+  word-break: keep-all;
+  cursor: pointer;
+}
+
+.scene-segmented__item:focus {
+  outline: none;
+}
+
+.scene-segmented__item:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.scene-segmented__item[aria-pressed="true"] {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  box-shadow: 0 1px 2px var(--color-shadow-raised-sm);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .scene-segmented__item:hover:not([aria-pressed="true"]) {
+    color: var(--color-text-primary);
+  }
+}
