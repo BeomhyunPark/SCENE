@@ -226,7 +226,7 @@ export function EventCreate() {
   );
 }
 
-function DateField({
+export function DateField({
   label,
   id,
   value,

@@ -3,6 +3,7 @@ import { BackLink } from "./BackLink";
 import type { EventDetail } from "../api/events";
 import { ButtonLink } from "./ButtonLink";
 import { Button } from "./Button";
+import { EventInfoForm } from "./EventInfoForm";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { useEventOwner } from "./useEventOwner";
@@ -35,6 +36,7 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
     >
       <div className="event-flow">
         <h2 className="event-flow__title">행사 설정</h2>
+        <EventInfoForm event={event} />
         {owner.isPending ? <p className="event-flow__body">불러오는 중이에요.</p> : null}
         {owner.isError ? (
           <>

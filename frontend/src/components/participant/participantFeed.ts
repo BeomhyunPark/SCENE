@@ -38,13 +38,27 @@ export function serverNow(feed: Pick<ParticipantFeed, "poll">, phoneNow = Date.n
 
 const clockFormat = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
+  month: "numeric",
+  day: "numeric",
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
 });
 
+function seoulParts(at: number): Record<string, string> {
+  return Object.fromEntries(clockFormat.formatToParts(new Date(at)).map((part) => [part.type, part.value]));
+}
+
 /** "HH:mm" in Korea time, for "마지막 갱신 HH:mm". */
 export function clockText(at: number): string {
-  const parts = Object.fromEntries(clockFormat.formatToParts(new Date(at)).map((part) => [part.type, part.value]));
+  const parts = seoulParts(at);
   return `${parts.hour}:${parts.minute}`;
+}
+
+/** "HH:mm" today, "M/D HH:mm" for an earlier day (B6: a screen saved yesterday must not read as today). */
+export function lastSeenText(at: number, now = Date.now()): string {
+  const then = seoulParts(at);
+  const today = seoulParts(now);
+  const time = `${then.hour}:${then.minute}`;
+  return then.month === today.month && then.day === today.day ? time : `${then.month}/${then.day} ${time}`;
 }

@@ -2,9 +2,9 @@ package app.scene.event.lifecycle.mapper;
 
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRow;
+import app.scene.event.lifecycle.param.EventDetailsUpdate;
 import app.scene.event.lifecycle.param.EventInsert;
 import app.scene.event.lifecycle.param.EventKey;
-import app.scene.event.lifecycle.param.EventNameUpdate;
 import app.scene.event.lifecycle.param.EventStatusUpdate;
 import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
@@ -22,5 +22,5 @@ public interface EventMapper {
 
   int save(EventInsert insert);
 
-  int updateName(EventNameUpdate update);
+  int updateDetails(EventDetailsUpdate update);
 }

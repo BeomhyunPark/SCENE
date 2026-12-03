@@ -31,10 +31,13 @@ import {
   noticeStamp,
   notifiedCopy,
   PIN_LIMIT_COPY,
+  readsCopy,
 } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
 import { NoticeText } from "./NoticeText";
 import "./Notices.css";
+
+const READS_REFRESH_MS = 30_000;
 
 export function NoticeDetail() {
   const { eventId = "", noticeId = "" } = useParams();
@@ -56,6 +59,9 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
   const notice = useQuery({
     queryKey: queryKeys.notice(eventId, noticeId),
     queryFn: ({ signal }) => getNotice(eventId, noticeId, signal),
+    // D6: the read count grows without a notice write, so a visible detail with a count reads again
+    // every 30 seconds (stops while the tab is hidden). Few operators look at it.
+    refetchInterval: (query) => (query.state.data?.reads ? READS_REFRESH_MS : false),
   });
   const arrived = (location.state as NoticeFlash | null) ?? null;
   const [message, setMessage] = useState<string | null>(() => flashCopy(arrived));
@@ -272,6 +278,8 @@ function metaLine(notice: OperatorNotice): string {
   if (notice.publishedAt) parts.push(`발행 ${noticeStamp(notice.publishedAt)}`);
   else parts.push(`저장 ${noticeStamp(notice.updatedAt)}`);
   if (notice.editedAt) parts.push(`수정됨 ${noticeStamp(notice.editedAt)}`);
+  const reads = readsCopy(notice.reads);
+  if (reads) parts.push(reads);
   if (notice.archivedAt) parts.push(`보관 ${noticeStamp(notice.archivedAt)}`);
   if (notice.updatedByDisplayName && notice.updatedByDisplayName !== notice.createdByDisplayName) {
     parts.push(`마지막 변경 ${notice.updatedByDisplayName}`);

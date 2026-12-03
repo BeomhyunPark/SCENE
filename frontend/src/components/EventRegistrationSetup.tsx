@@ -28,6 +28,7 @@ import { EditsSwitch } from "./EditsSwitch";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
+import { Switch } from "./Switch";
 import { CompletionNoticeEditor } from "./formBuilder/CompletionNoticeEditor";
 import { FormPreview } from "./formBuilder/FormPreview";
 import { QuestionEditor } from "./formBuilder/QuestionEditor";
@@ -91,6 +92,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [banner, setBanner] = useState("");
   const [setupError, setSetupError] = useState("");
   const [pending, setPending] = useState(false);
+  /** The question whose 사용 switch is saving, so only its switch spins. */
+  const [saving, setSaving] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | "open" | { remove: FormField }>(null);
   // Unsaved completion notice text, so the preview follows the editor. Null until it is edited.
   const [noticeDraft, setNoticeDraft] = useState<string | null>(null);
@@ -204,12 +207,14 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     if (!form.data) return;
     setBanner("");
     setPending(true);
+    setSaving(field.fieldId);
     try {
       remember(await updateField(eventId, form.data.formId, field.fieldId, { hidden }));
     } catch (caught) {
       await afterFailure(caught, "write");
     } finally {
       setPending(false);
+      setSaving(null);
     }
   }
 
@@ -478,31 +483,27 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                       ) : null}
                       {canWrite && editing === null ? (
                         <div className="registration-setup__actions">
-                          {/* The first row has no 위로 and the last no 아래로 (#498): a button that can never work is not shown. */}
-                          {index > 0 ? (
-                            <Button
-                              type="button"
-                              variant="tertiary"
-                              size={32}
-                              aria-label={`${field.label} 위로`}
-                              disabled={pending}
-                              onClick={() => void move(field, -1)}
-                            >
-                              위로
-                            </Button>
-                          ) : null}
-                          {index < fields.length - 1 ? (
-                            <Button
-                              type="button"
-                              variant="tertiary"
-                              size={32}
-                              aria-label={`${field.label} 아래로`}
-                              disabled={pending}
-                              onClick={() => void move(field, 1)}
-                            >
-                              아래로
-                            </Button>
-                          ) : null}
+                          {/* Every row has 위로·아래로·수정·사용 in the same places; one that cannot work here is disabled, not removed. */}
+                          <Button
+                            type="button"
+                            variant="tertiary"
+                            size={32}
+                            aria-label={`${field.label} 위로`}
+                            disabled={pending || index === 0}
+                            onClick={() => void move(field, -1)}
+                          >
+                            위로
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="tertiary"
+                            size={32}
+                            aria-label={`${field.label} 아래로`}
+                            disabled={pending || index === fields.length - 1}
+                            onClick={() => void move(field, 1)}
+                          >
+                            아래로
+                          </Button>
                           <Button
                             type="button"
                             variant="secondary"
@@ -515,40 +516,26 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                           >
                             수정
                           </Button>
-                          {isToggle(field) ? (
+                          {/* 이름·전화 are always asked, and a question with no answers yet is deleted rather than hidden. */}
+                          <Switch
+                            size="s"
+                            label="사용"
+                            aria-label={`${field.label} 사용`}
+                            checked={!field.hidden}
+                            pending={saving === field.fieldId}
+                            disabled={!canHide(field, locked) || (isToggle(field) && pending && saving !== field.fieldId)}
+                            onChange={(on) => void setHidden(field, !on)}
+                          />
+                          {field.kind === "CUSTOM" && !field.presetKey && !locked ? (
                             <Button
                               type="button"
-                              variant="secondary"
+                              variant="danger-outline"
                               size={32}
-                              aria-label={`${field.label} ${field.hidden ? "켜기" : "끄기"}`}
-                              disabled={pending}
-                              onClick={() => void setHidden(field, !field.hidden)}
+                              aria-label={`${field.label} 삭제`}
+                              onClick={() => setDialog({ remove: field })}
                             >
-                              {field.hidden ? "켜기" : "끄기"}
+                              삭제
                             </Button>
-                          ) : null}
-                          {field.kind === "CUSTOM" && !field.presetKey ? (
-                            locked ? (
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                size={32}
-                                aria-label={`${field.label} ${field.hidden ? "다시 보이기" : "숨기기"}`}
-                                onClick={() => void setHidden(field, !field.hidden)}
-                              >
-                                {field.hidden ? "다시 보이기" : "숨기기"}
-                              </Button>
-                            ) : (
-                              <Button
-                                type="button"
-                                variant="danger-outline"
-                                size={32}
-                                aria-label={`${field.label} 삭제`}
-                                onClick={() => setDialog({ remove: field })}
-                              >
-                                삭제
-                              </Button>
-                            )
                           ) : null}
                         </div>
                       ) : null}
@@ -662,6 +649,11 @@ function statusCopy(form: FormDetail | null, ended: boolean): { title: string; l
 }
 
 /** 또래 and generated questions are turned on and off; they are never deleted. */
+/** Whether the row's 사용 switch works: generated questions and 또래 turn off, custom ones hide once applications arrive. */
+function canHide(field: FormField, locked: boolean): boolean {
+  return isToggle(field) || (field.kind === "CUSTOM" && !field.presetKey && locked);
+}
+
 function isToggle(field: FormField): boolean {
   return field.systemKey === "COHORT" || field.presetKey !== null;
 }
