@@ -627,12 +627,12 @@ describe("조원 명단 공개 switch (F3 #453, DEC-083 §2)", () => {
     const before = readParticipantSettings(EVENT, localUsers[0].userId);
     await openAs(0);
     expect(await within(roster()).findByText("보여 줌", {}, WAIT)).toBeInTheDocument();
-    fireEvent.click(within(roster()).getByRole("button", { name: "명단 숨기기" }));
+    fireEvent.click(within(roster()).getByRole("switch", { name: "조원 명단 공개" }));
     expect(await within(roster()).findByText("보여 주지 않음", {}, WAIT)).toBeInTheDocument();
     expect(within(roster()).getByText(/조원은 조 이름과 조장 이름만 봐요/)).toBeInTheDocument();
     expect(readParticipantSettings(EVENT, localUsers[0].userId)).toMatchObject({ groupRosterVisibleToMembers: false, version: 1 });
     expect(participantSettingsVersion(EVENT)).toBeGreaterThan("version" in before ? before.version : -1);
-    fireEvent.click(within(roster()).getByRole("button", { name: "명단 보여 주기" }));
+    fireEvent.click(within(roster()).getByRole("switch", { name: "조원 명단 공개" }));
     expect(await within(roster()).findByText("보여 줌", {}, WAIT)).toBeInTheDocument();
   });
 
@@ -641,7 +641,7 @@ describe("조원 명단 공개 switch (F3 #453, DEC-083 §2)", () => {
     await within(roster()).findByText("보여 줌", {}, WAIT);
     // Another operator turns it off after this screen read version 0.
     setGroupRosterVisible(EVENT, false);
-    fireEvent.click(within(roster()).getByRole("button", { name: "명단 숨기기" }));
+    fireEvent.click(within(roster()).getByRole("switch", { name: "조원 명단 공개" }));
     expect(await within(roster()).findByText(/그사이 다른 운영자가 바꿔서 저장하지 않았어요/, {}, WAIT)).toBeInTheDocument();
     expect(await within(roster()).findByText("보여 주지 않음", {}, WAIT)).toBeInTheDocument();
     expect(readParticipantSettings(EVENT, localUsers[0].userId)).toMatchObject({ groupRosterVisibleToMembers: false, version: 1 });
@@ -651,12 +651,12 @@ describe("조원 명단 공개 switch (F3 #453, DEC-083 §2)", () => {
     revokePermissions(EVENT, localUsers[1].userId, ["EVENT_UPDATE"]);
     await openAs(1);
     expect(await within(roster()).findByText("보여 줌", {}, WAIT)).toBeInTheDocument();
-    expect(within(roster()).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(roster()).queryByRole("switch")).not.toBeInTheDocument();
   });
 
   it("is read-only on an archived event", async () => {
     await openAs(0, "ARCHIVED");
     expect(await within(roster()).findByText("보관된 행사라 바꿀 수 없어요.", {}, WAIT)).toBeInTheDocument();
-    expect(within(roster()).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(roster()).queryByRole("switch")).not.toBeInTheDocument();
   });
 });

@@ -27,6 +27,8 @@ import { EditsSwitch } from "./EditsSwitch";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
+import { Switch } from "./Switch";
+import { VisibilityToggle } from "./VisibilityToggle";
 import { CompletionNoticeEditor } from "./formBuilder/CompletionNoticeEditor";
 import { FormPreview } from "./formBuilder/FormPreview";
 import { QuestionEditor } from "./formBuilder/QuestionEditor";
@@ -91,6 +93,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [banner, setBanner] = useState("");
   const [setupError, setSetupError] = useState("");
   const [pending, setPending] = useState(false);
+  /** The question whose 사용·숨기기 is saving, so only its switch spins. */
+  const [saving, setSaving] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | "open" | { remove: FormField }>(null);
   // Unsaved completion notice text, so the preview follows the editor. Null until it is edited.
   const [noticeDraft, setNoticeDraft] = useState<string | null>(null);
@@ -204,12 +208,14 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     if (!form.data) return;
     setBanner("");
     setPending(true);
+    setSaving(field.fieldId);
     try {
       remember(await updateField(eventId, form.data.formId, field.fieldId, { hidden }));
     } catch (caught) {
       await afterFailure(caught, "write");
     } finally {
       setPending(false);
+      setSaving(null);
     }
   }
 
@@ -518,28 +524,23 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                             수정
                           </Button>
                           {isToggle(field) ? (
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size={32}
-                              aria-label={`${field.label} ${field.hidden ? "켜기" : "끄기"}`}
-                              disabled={pending}
-                              onClick={() => void setHidden(field, !field.hidden)}
-                            >
-                              {field.hidden ? "켜기" : "끄기"}
-                            </Button>
+                            <Switch
+                              size="s"
+                              label="사용"
+                              aria-label={`${field.label} 사용`}
+                              checked={!field.hidden}
+                              pending={saving === field.fieldId}
+                              disabled={pending && saving !== field.fieldId}
+                              onChange={(on) => void setHidden(field, !on)}
+                            />
                           ) : null}
                           {field.kind === "CUSTOM" && !field.presetKey ? (
                             locked ? (
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                size={32}
-                                aria-label={`${field.label} ${field.hidden ? "다시 보이기" : "숨기기"}`}
-                                onClick={() => void setHidden(field, !field.hidden)}
-                              >
-                                {field.hidden ? "다시 보이기" : "숨기기"}
-                              </Button>
+                              <VisibilityToggle
+                                aria-label={`${field.label} 숨기기`}
+                                hidden={field.hidden}
+                                onChange={(hidden) => void setHidden(field, hidden)}
+                              />
                             ) : (
                               <Button
                                 type="button"

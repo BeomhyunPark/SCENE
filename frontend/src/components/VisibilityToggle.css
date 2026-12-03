@@ -1,0 +1,52 @@
+.scene-visibility {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.scene-visibility:hover:not(:disabled) {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+}
+
+.scene-visibility:focus {
+  outline: none;
+}
+
+.scene-visibility:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.scene-visibility__icon {
+  flex: none;
+  display: block;
+}
+
+.scene-visibility--hidden {
+  border-color: var(--color-chip-selected-border);
+  background: var(--color-chip-selected-bg);
+  color: var(--color-chip-selected-text);
+}
+
+.scene-visibility--hidden:hover:not(:disabled) {
+  background: var(--color-bg-selected);
+  color: var(--color-chip-selected-text);
+}
+
+.scene-visibility:disabled {
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
