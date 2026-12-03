@@ -1,0 +1,14 @@
+1440 groups: 이름 누르면 고르기 true
+1440 groups: 신청 보기 → 같은 신청 상세
+  뒤로 → /groups, 가로 넘침 false
+1440 rooms: 이름 누르면 고르기 true
+1440 rooms: 신청 보기 → 같은 신청 상세
+  뒤로 → /rooms, 가로 넘침 false
+1440: 페이지 오류 0건
+390 groups: 이름 누르면 고르기 true
+390 groups: 신청 보기 → 같은 신청 상세
+  뒤로 → /groups, 가로 넘침 false
+390 rooms: 이름 누르면 고르기 true
+390 rooms: 신청 보기 → 같은 신청 상세
+  뒤로 → /rooms, 가로 넘침 false
+390: 페이지 오류 0건
