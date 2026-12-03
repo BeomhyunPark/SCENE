@@ -13,6 +13,7 @@ import { EventScreen } from "./EventScreen";
 import { OperatorAnswerForm } from "./OperatorAnswerForm";
 import { addBlocked, hasConsent, operatorFields, useEffectivePermissions } from "./operatorAnswers";
 import { OperatorShell } from "./OperatorShell";
+import { useEntryAddress } from "./useEntryAddress";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
 
@@ -183,7 +184,7 @@ function AddForm({
 }
 
 function TemporaryPin({ eventId, added, onNext }: { eventId: string; added: { result: ParticipantAdded; name: string }; onNext: () => void }) {
-  const address = `${window.location.origin}/participate/${eventId}`;
+  const { address } = useEntryAddress(eventId);
   return (
     <section className="operator-answers__pin" aria-labelledby="added-title">
       <h2 id="added-title">{added.name || "참가자"}님을 추가했어요</h2>
@@ -192,7 +193,7 @@ function TemporaryPin({ eventId, added, onNext }: { eventId: string; added: { re
         {added.result.temporaryPin}
       </p>
       <p>
-        참가자는 참가자 주소({address})에서 이름·전화번호·이 번호로 들어와 새 번호 6자리를 정해요. 번호를 잊으면 참가 현황의 수정에서 6자리를 다시 초기화할 수 있어요.
+        참가자는 {address ? `참가 주소(${address})` : "참가 주소"}에서 이름·전화번호·이 번호로 들어와 새 번호 6자리를 정해요. 번호를 잊으면 참가 현황의 수정에서 6자리를 다시 초기화할 수 있어요.
       </p>
       <div className="operator-answers__actions">
         <Link

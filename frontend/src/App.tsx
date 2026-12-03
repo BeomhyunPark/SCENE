@@ -32,6 +32,7 @@ import { InvitationAccept } from "./components/InvitationAccept";
 import { ParticipantEnter } from "./components/ParticipantEnter";
 import { ParticipantResume } from "./components/participant/ParticipantResume";
 import { PublicApply } from "./components/PublicApply";
+import { EntryRedirect } from "./components/EntryRedirect";
 import { SpaceLeave } from "./components/SpaceLeave";
 import { SpaceMembers } from "./components/SpaceMembers";
 import { SpaceSettings } from "./components/SpaceSettings";
@@ -144,6 +145,7 @@ export function App() {
         <Route path="/forgot-password" element={<PublicForgotPassword />} />
         <Route path="/reset-password" element={<PublicResetPassword />} />
         <Route path="/operator/invitations" element={<InvitationAccept />} />
+        <Route path="/e/:code" element={<EntryRedirect />} />
         <Route path="/apply/:eventId/:formId" element={<PublicApply />} />
         {/* B6 (#549): the home-screen start address opens the event this phone opened last. */}
         <Route path="/participate" element={<ParticipantResume />} />

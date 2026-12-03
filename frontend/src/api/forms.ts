@@ -135,11 +135,22 @@ export type FormSetup = {
   generatedFor?: { startDate: string; endDate: string };
 };
 
+/**
+ * Whether the form takes applications now, decided by the server on each request (DEC-095):
+ * the "신청 받기" switch narrowed by the period. `SCHEDULED` waits for `opensAt`.
+ */
+export type Registration = "OPEN" | "SCHEDULED" | "CLOSED";
+
 export type FormListItem = {
   formId: string;
+  /** The stored "신청 받기" switch. Read `registration` for whether it is open now. */
   acceptingApplications: boolean;
   /** "신청 수정 받기" (DEC-078 §6), separate from accepting applications. */
   acceptingEdits: boolean;
+  /** Registration period as `+09:00` times, or null (DEC-095). */
+  opensAt: string | null;
+  closesAt: string | null;
+  registration: Registration;
 };
 
 export type FormDetail = FormListItem & {
@@ -208,6 +219,22 @@ export function setAccepting(
   return apiRequest(`/api/v1/operator/events/${eventId}/forms/${formId}`, {
     method: "PATCH",
     body: { acceptingApplications },
+  });
+}
+
+/**
+ * Saves the registration period (DEC-095). A time turns the switch on (a reservation) and needs an
+ * ACTIVE event; two nulls clear the period and keep the form as open or closed as it is now.
+ */
+export function setPeriod(
+  eventId: string,
+  formId: string,
+  opensAt: string | null,
+  closesAt: string | null,
+): Promise<FormDetail> {
+  return apiRequest(`/api/v1/operator/events/${eventId}/forms/${formId}`, {
+    method: "PATCH",
+    body: { opensAt, closesAt },
   });
 }
 
