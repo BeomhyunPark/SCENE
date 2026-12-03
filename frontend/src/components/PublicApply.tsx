@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { getPublicForm, submitApplication, type SubmittedApplication } from "../api/applications";
+import { entryAddress } from "../api/entry";
 import { isApiError } from "../api/errors";
 import type { FormField } from "../api/forms";
 import { reloadQuery } from "../api/queryClient";
@@ -24,6 +25,8 @@ export function PublicApply() {
     enabled: eventId.length > 0 && formId.length > 0,
   });
   const [submitted, setSubmitted] = useState<SubmittedApplication | null>(null);
+  // Came through the short address (#555): show that one after submit, not the long one.
+  const entryCode = (useLocation().state as { entryCode?: string } | null)?.entryCode ?? null;
 
   if (form.isPending) {
     return (
@@ -45,7 +48,7 @@ export function PublicApply() {
     );
   }
   if (submitted) {
-    return <ApplyDone eventId={eventId} submitted={submitted} />;
+    return <ApplyDone eventId={eventId} entryCode={entryCode} submitted={submitted} />;
   }
   const fields = [...form.data.fields].sort((left, right) => left.position - right.position);
   return <ApplyForm eventId={eventId} formId={formId} fields={fields} onSubmitted={setSubmitted} />;
@@ -88,6 +91,13 @@ function ApplyForm({
   return (
     <ParticipantFrame title="참가 신청">
       <p className="participant-gate__body">질문에 답해 주세요. (필수) 표시는 꼭 답해야 해요.</p>
+      {/* #555: the one shared address opens this form while applications are open, also for people who applied. */}
+      <p className="participant-gate__body">
+        이미 신청했다면{" "}
+        <Link className="participant-gate__link" to={`/participate/${eventId}`}>
+          들어가기
+        </Link>
+      </p>
       <form
         className="participant-gate__form"
         noValidate
@@ -140,15 +150,23 @@ function ApplyForm({
  * (DEC-078). There is no one-time link; next time they come back through the event's participant
  * address with name, phone and their number.
  */
-function ApplyDone({ eventId, submitted }: { eventId: string; submitted: SubmittedApplication }) {
-  const address = `${window.location.origin}/participate/${eventId}`;
+function ApplyDone({
+  eventId,
+  entryCode,
+  submitted,
+}: {
+  eventId: string;
+  entryCode: string | null;
+  submitted: SubmittedApplication;
+}) {
+  const address = entryCode ? entryAddress(entryCode) : `${window.location.origin}/participate/${eventId}`;
   return (
     <ParticipantFrame title={submitted.restored ? "다시 신청했어요" : submitted.revised ? "신청을 고쳤어요" : "신청했어요"}>
       <CompletionNotice text={submitted.completionNotice} />
       <p className="participant-gate__body">
         다음에 다시 볼 때는 아래 주소에서 이름, 전화번호, 방금 정한 숫자 6자리를 넣고 들어와요. 다른 휴대폰에서도 돼요.
       </p>
-      <input className="participant-gate__input" readOnly aria-label="참가자 주소" value={address} />
+      <input className="participant-gate__input" readOnly aria-label="참가 주소" value={address} />
       <div className="participant-gate__actions">
         <Link className="scene-button scene-button--primary scene-button--size-40 scene-button--block" to={`/participate/${eventId}`}>
           내 신청 보기
