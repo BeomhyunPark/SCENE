@@ -1,7 +1,52 @@
 import { http, HttpResponse } from "msw";
-import { currentOperator } from "./session";
+import { currentOperator, currentSessionEmail } from "./session";
+import { csrfMatches } from "../csrf";
 import { problem } from "../problem";
-import { spacesFor } from "../operatorStore";
+import { normalizeKoreanPhone } from "../../api/koreanPhone";
+import { createOwnedSpace, operatorRequests, profileOf, replaceProfile, roleIn, spacesFor } from "../operatorStore";
+
+const LIMITS = { name: 200, region: 100, contactPhone: 50, leaderName: 100 } as const;
+type Field = keyof typeof LIMITS;
+const FIELDS = Object.keys(LIMITS) as Field[];
+
+type Values = Record<Field, string>;
+
+/** Same rules as SpaceProfileService: four required strings, a Korean phone number, no other key. */
+function parse(body: unknown, allowed: readonly string[]): Values | { field: string } {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return { field: "name" };
+  const record = body as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (!allowed.includes(key)) return { field: key };
+  }
+  const values = {} as Values;
+  for (const field of FIELDS) {
+    const raw = record[field];
+    if (typeof raw !== "string") return { field };
+    const value = raw.trim();
+    if (value === "" || value.length > LIMITS[field]) return { field };
+    values[field] = value;
+  }
+  const phone = normalizeKoreanPhone(values.contactPhone);
+  if (!phone) return { field: "contactPhone" };
+  values.contactPhone = phone;
+  return values;
+}
+
+async function readJson(request: Request): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch {
+    return null;
+  }
+}
+
+/** Active OWNER only, like the server; no LEFT rows exist in the mock. */
+function ownerCheck(spaceId: string, userId: string): Response | null {
+  const role = roleIn(spaceId, userId);
+  if (!role) return problem(404, "RESOURCE_NOT_FOUND");
+  if (role !== "OWNER") return problem(403, "FORBIDDEN");
+  return null;
+}
 
 export const spaceHandlers = [
   http.get("/api/v1/operator/spaces", ({ request }) => {
@@ -20,5 +65,44 @@ export const spaceHandlers = [
       items,
       page: { number: 0, size: 50, totalItems: items.length, totalPages: items.length === 0 ? 0 : 1 },
     });
+  }),
+
+  // DEC-097 (#584): someone with no organization makes one and becomes its OWNER.
+  http.post("/api/v1/operator/spaces", async ({ request, cookies }) => {
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const body = await readJson(request);
+    operatorRequests.push({ method: "POST", url: "/api/v1/operator/spaces", body });
+    if (!currentSessionEmail()) return problem(403, "EMAIL_NOT_VERIFIED");
+    if (spacesFor(operator.userId).length > 0) return problem(409, "CONFLICT");
+    const parsed = parse(body, [...FIELDS, "authorityConfirmed"]);
+    if ("field" in parsed) return problem(400, "VALIDATION_FAILED", { errors: [{ field: parsed.field }] });
+    if ((body as Record<string, unknown>).authorityConfirmed !== true) {
+      return problem(400, "VALIDATION_FAILED", { errors: [{ field: "authorityConfirmed" }] });
+    }
+    const spaceId = createOwnedSpace(operator.userId, parsed);
+    return HttpResponse.json({ spaceId, name: parsed.name, role: "OWNER" }, { status: 201 });
+  }),
+
+  http.get("/api/v1/operator/spaces/:spaceId/profile", ({ params }) => {
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const spaceId = String(params.spaceId);
+    return ownerCheck(spaceId, operator.userId) ?? HttpResponse.json(profileOf(spaceId));
+  }),
+
+  http.put("/api/v1/operator/spaces/:spaceId/profile", async ({ request, params, cookies }) => {
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const spaceId = String(params.spaceId);
+    const denied = ownerCheck(spaceId, operator.userId);
+    if (denied) return denied;
+    const body = await readJson(request);
+    operatorRequests.push({ method: "PUT", url: `/api/v1/operator/spaces/${spaceId}/profile`, body });
+    const parsed = parse(body, FIELDS);
+    if ("field" in parsed) return problem(400, "VALIDATION_FAILED", { errors: [{ field: parsed.field }] });
+    return HttpResponse.json(replaceProfile(spaceId, parsed));
   }),
 ];

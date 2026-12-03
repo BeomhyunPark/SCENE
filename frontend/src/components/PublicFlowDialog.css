@@ -85,3 +85,8 @@
   justify-content: flex-end;
   gap: 12px;
 }
+
+.public-flow__copy--error {
+  margin-top: 8px;
+  color: var(--color-danger-fg);
+}

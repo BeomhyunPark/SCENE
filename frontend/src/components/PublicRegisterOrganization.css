@@ -223,3 +223,18 @@
     row-gap: 4px;
   }
 }
+
+.public-register__retry {
+  margin-top: 24px;
+}
+
+.public-register__control--error {
+  border-color: var(--color-danger-fg);
+}
+
+.public-register__error {
+  margin: 0;
+  color: var(--color-danger-fg);
+  font: var(--scene-caption-m);
+  letter-spacing: 0;
+}
