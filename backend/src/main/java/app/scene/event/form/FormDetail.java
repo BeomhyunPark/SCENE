@@ -11,7 +11,7 @@ import tools.jackson.databind.JsonNode;
  * the first one is saved (DEC-070). {@code completionNotice} is the plain-text notice shown after
  * submit, or null (#406). It is never locked. {@code opensAt}, {@code closesAt} are the
  * registration period as {@code +09:00} times, and {@code registration} is the state computed now
- * (DEC-094).
+ * (DEC-095).
  */
 public record FormDetail(
     UUID formId,

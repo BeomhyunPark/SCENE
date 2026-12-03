@@ -5,7 +5,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 /**
- * The one place that decides whether a form takes applications now (DEC-094). The stored "신청 받기"
+ * The one place that decides whether a form takes applications now (DEC-095). The stored "신청 받기"
  * switch wins toward closed; the optional period only narrows it. Computed per request from the
  * server clock, so a restart or a stopped server never leaves a stale state behind.
  */

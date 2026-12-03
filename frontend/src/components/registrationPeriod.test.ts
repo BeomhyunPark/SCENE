@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatPeriodTime, fromLocalInput, periodSummary, toLocalInput } from "./registrationPeriod";
 
-describe("registration period times (DEC-094)", () => {
+describe("registration period times (DEC-095)", () => {
   it("reads +09:00 times in Korea time whatever the offset", () => {
     expect(formatPeriodTime("2026-12-15T09:00:00+09:00")).toBe("12월 15일 (화) 오전 9:00");
     expect(formatPeriodTime("2026-12-15T00:00:00Z")).toBe("12월 15일 (화) 오전 9:00");

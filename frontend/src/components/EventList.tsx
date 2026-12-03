@@ -10,6 +10,7 @@ import { queryKeys } from "../api/queryKeys";
 import { useCurrentSpace } from "../api/useCurrentSpace";
 import { prototypeScreensEnabled } from "../prototypeScreens";
 import { Button } from "./Button";
+import { Pagination } from "./Pagination";
 import { eventContext, lifecycleLabel, operatorRoleLabel } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
@@ -169,22 +170,7 @@ function Collaborations({
           </li>
         ))}
       </ul>
-      {totalPages > 1 ? (
-        <div className="event-list__pages">
-          {Array.from({ length: totalPages }, (_, index) => (
-            <Button
-              key={index}
-              type="button"
-              variant={index === page ? "primary" : "tertiary"}
-              size={32}
-              aria-current={index === page ? "page" : undefined}
-              onClick={() => onPage(index)}
-            >
-              {index + 1}
-            </Button>
-          ))}
-        </div>
-      ) : null}
+      <Pagination className="event-list__pages" page={page} totalPages={totalPages} onPage={onPage} />
     </section>
   );
 }
@@ -281,21 +267,8 @@ function EventRows({
             ))}
           </ul>
         ) : null}
-        {events.data && events.data.page.totalPages > 1 ? (
-          <div className="event-list__pages">
-            {Array.from({ length: events.data.page.totalPages }, (_, index) => (
-              <Button
-                key={index}
-                type="button"
-                variant={index === page ? "primary" : "tertiary"}
-                size={32}
-                aria-current={index === page ? "page" : undefined}
-                onClick={() => setPage(index)}
-              >
-                {index + 1}
-              </Button>
-            ))}
-          </div>
+        {events.data ? (
+          <Pagination className="event-list__pages" page={page} totalPages={events.data.page.totalPages} onPage={setPage} />
         ) : null}
         {extra}
       </div>

@@ -127,7 +127,7 @@ function ApplyForm({
           <p className="participant-gate__error">답하지 않았거나 확인이 필요한 질문이 있어요.</p>
         ) : null}
         {failure ? <p className="participant-gate__error">{failure}</p> : null}
-        <Button type="submit" variant="primary" size={40} loading={submit.isPending}>
+        <Button type="submit" variant="primary" size={40} block loading={submit.isPending}>
           신청하기
         </Button>
       </form>
@@ -150,7 +150,7 @@ function ApplyDone({ eventId, submitted }: { eventId: string; submitted: Submitt
       </p>
       <input className="participant-gate__input" readOnly aria-label="참가자 주소" value={address} />
       <div className="participant-gate__actions">
-        <Link className="scene-button scene-button--primary scene-button--size-40" to={`/participate/${eventId}`}>
+        <Link className="scene-button scene-button--primary scene-button--size-40 scene-button--block" to={`/participate/${eventId}`}>
           내 신청 보기
         </Link>
       </div>
@@ -176,7 +176,7 @@ function formBody(error: unknown): string {
   return "잠시 후 다시 시도해 주세요.";
 }
 
-/** Before the opening time the server says when it opens (DEC-094); one line, nothing more. */
+/** Before the opening time the server says when it opens (DEC-095); one line, nothing more. */
 function closedCopy(error: unknown): string {
   const opensAt = isApiError(error) ? error.extensions.opensAt : undefined;
   const when = typeof opensAt === "string" ? formatPeriodTime(opensAt) : "";

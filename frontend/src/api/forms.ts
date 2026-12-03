@@ -136,7 +136,7 @@ export type FormSetup = {
 };
 
 /**
- * Whether the form takes applications now, decided by the server on each request (DEC-094):
+ * Whether the form takes applications now, decided by the server on each request (DEC-095):
  * the "신청 받기" switch narrowed by the period. `SCHEDULED` waits for `opensAt`.
  */
 export type Registration = "OPEN" | "SCHEDULED" | "CLOSED";
@@ -147,7 +147,7 @@ export type FormListItem = {
   acceptingApplications: boolean;
   /** "신청 수정 받기" (DEC-078 §6), separate from accepting applications. */
   acceptingEdits: boolean;
-  /** Registration period as `+09:00` times, or null (DEC-094). */
+  /** Registration period as `+09:00` times, or null (DEC-095). */
   opensAt: string | null;
   closesAt: string | null;
   registration: Registration;
@@ -223,7 +223,7 @@ export function setAccepting(
 }
 
 /**
- * Saves the registration period (DEC-094). A time turns the switch on (a reservation) and needs an
+ * Saves the registration period (DEC-095). A time turns the switch on (a reservation) and needs an
  * ACTIVE event; two nulls clear the period and keep the form as open or closed as it is now.
  */
 export function setPeriod(

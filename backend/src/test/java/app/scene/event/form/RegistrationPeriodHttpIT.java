@@ -32,7 +32,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Registration period (DEC-094, #574). The switch wins toward closed, the period narrows it, and
+ * Registration period (DEC-095, #574). The switch wins toward closed, the period narrows it, and
  * the server decides on each request. Passing time is simulated by moving the stored times.
  */
 @SpringBootTest

@@ -4,7 +4,7 @@ import { Button } from "./Button";
 import { fromLocalInput, periodSummary, toLocalInput } from "./registrationPeriod";
 
 /**
- * "신청 기간" (DEC-094, #574): the operator sets when applications open and close so nobody has to
+ * "신청 기간" (DEC-095, #574): the operator sets when applications open and close so nobody has to
  * be awake at that time. Two inputs only. It sits in the application state block under the
  * 신청 열기·닫기 row (#498). The period only narrows the "신청 받기" switch, so with the switch off
  * there is no period to show. `onSave` returns whether it was saved.

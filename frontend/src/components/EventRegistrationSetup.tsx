@@ -290,7 +290,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   }
 
   /**
-   * 신청 열기, or saving a period (DEC-094), which turns the switch on too. Both need an ACTIVE
+   * 신청 열기, or saving a period (DEC-095), which turns the switch on too. Both need an ACTIVE
    * event, so a DRAFT event is started first after the operator confirms.
    */
   async function openApplications(period: Period | null = null): Promise<boolean> {
@@ -714,7 +714,7 @@ type Period = { opensAt: string | null; closesAt: string | null };
  * P10 A03-1 copy (설정 중, 참가 신청을 준비해 보세요., 공개 전). Once open it says 신청 받는 중, and
  * once closed after applications came in it says 신청 닫힘, so the screen never asks to prepare
  * a form that is already taking or took applications. Open or not is the server's `registration`
- * (DEC-094), so a reserved period reads "…에 열려요" and a passed closing time reads 신청 닫힘.
+ * (DEC-095), so a reserved period reads "…에 열려요" and a passed closing time reads 신청 닫힘.
  */
 function statusCopy(form: FormDetail | null, ended: boolean): { title: string; lead?: string; badge?: string } {
   if (ended) return { title: "종료된 행사는 신청을 열 수 없어요." };

@@ -1,5 +1,5 @@
 /**
- * Registration period times (DEC-094). The server stores and decides; these only show and read
+ * Registration period times (DEC-095). The server stores and decides; these only show and read
  * the two times in Korea time, so the screen and the server never disagree on what "now" is.
  */
 

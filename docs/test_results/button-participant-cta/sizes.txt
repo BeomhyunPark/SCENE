@@ -1,0 +1,45 @@
+390	signup	계정 만들기	342x48 -> 342x48
+430	signup	계정 만들기	382x43 -> 382x48
+1280	signup	계정 만들기	440x43 -> 440x43
+390	verify-email	나중에 하기	165x48 -> 165x48
+390	verify-email	확인	165x48 -> 165x48
+430	verify-email	나중에 하기	185x43 -> 185x48
+430	verify-email	확인	185x43 -> 185x48
+1280	verify-email	나중에 하기	214x43 -> 214x43
+1280	verify-email	확인	214x43 -> 214x43
+390	forgot	재설정 코드 보내기	342x48 -> 342x48
+430	forgot	재설정 코드 보내기	382x43 -> 382x48
+1280	forgot	재설정 코드 보내기	440x43 -> 440x43
+390	reset	비밀번호 변경	342x48 -> 342x48
+430	reset	비밀번호 변경	382x43 -> 382x48
+1280	reset	비밀번호 변경	440x43 -> 440x43
+390	register	교회·단체 만들기	342x48 -> 342x48
+430	register	교회·단체 만들기	382x43 -> 382x48
+1280	register	교회·단체 만들기	520x43 -> 520x43
+390	apply	신청하기	86x43 -> 308x48
+430	apply	신청하기	86x43 -> 324x48
+1280	apply	신청하기	86x43 -> 86x43
+390	apply-done	내 신청 보기	106x43 -> 308x48
+430	apply-done	내 신청 보기	106x43 -> 324x48
+1280	apply-done	내 신청 보기	106x43 -> 106x43
+390	participant-signin	들어가기	86x43 -> 308x48
+430	participant-signin	들어가기	86x43 -> 324x48
+1280	participant-signin	들어가기	86x43 -> 86x43
+390	participant-newpin	번호 정하기	102x43 -> 308x48
+430	participant-newpin	번호 정하기	102x43 -> 324x48
+1280	participant-newpin	번호 정하기	102x43 -> 102x43
+390	me-edit	저장하기	86x43 -> 316x48
+390	me-edit	그만두기	86x43 -> 86x43
+430	me-edit	저장하기	86x43 -> 356x48
+430	me-edit	그만두기	86x43 -> 86x43
+1280	me-edit	저장하기	86x43 -> 86x43
+1280	me-edit	그만두기	86x43 -> 86x43
+390	me-pin	번호 바꾸기	102x43 -> 316x48
+390	me-pin	그만두기	86x43 -> 86x43
+430	me-pin	번호 바꾸기	102x43 -> 356x48
+430	me-pin	그만두기	86x43 -> 86x43
+1280	me-pin	번호 바꾸기	102x43 -> 102x43
+1280	me-pin	그만두기	86x43 -> 86x43
+390	invitation	초대 수락	89x43 -> 308x48
+430	invitation	초대 수락	89x43 -> 324x48
+1280	invitation	초대 수락	89x43 -> 89x43

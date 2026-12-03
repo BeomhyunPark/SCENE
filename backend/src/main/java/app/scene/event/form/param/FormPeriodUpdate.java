@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * The "신청 받기" switch with the registration period (DEC-094). All three values are written; a null
+ * The "신청 받기" switch with the registration period (DEC-095). All three values are written; a null
  * time clears it.
  */
 public final class FormPeriodUpdate {

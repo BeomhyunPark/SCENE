@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EVENT_TYPE_OPTIONS } from "../api/eventTypes";
 import type { EventType } from "../api/events";
@@ -8,6 +8,7 @@ import { createTask } from "../api/tasks";
 import { taskSuggester as defaultSuggester, toDurationBucket } from "../ai/taskSuggestions";
 import type { TaskSuggester, TaskSuggestion } from "../ai/taskSuggestions";
 import { Button } from "./Button";
+import { ChoiceChips } from "./ChoiceChips";
 import "./TaskSuggestionPanel.css";
 
 const TYPES: EventType[] = [
@@ -36,6 +37,7 @@ export function TaskSuggestionPanel({
     queryFn: () => getEvent(eventId),
     enabled: eventId.length > 0,
   });
+  const typeHintId = useId();
   const [picked, setPicked] = useState<EventType | "COMMON" | undefined>(undefined);
   const [more, setMore] = useState(false);
   const [suggestions, setSuggestions] = useState<TaskSuggestion[]>([]);
@@ -122,20 +124,8 @@ export function TaskSuggestionPanel({
       <h3 className="task-suggest__title">추천 업무</h3>
       {serverType === null ? (
         <div className="task-suggest__chips">
-          <p>행사 유형을 고르면 더 맞는 추천을 볼 수 있어요.</p>
-          <div>
-            {EVENT_TYPE_OPTIONS.map((option) => (
-              <Button
-                key={option.value}
-                type="button"
-                variant={picked === option.value ? "primary" : "tertiary"}
-                size={32}
-                onClick={() => setPicked(option.value)}
-              >
-                {option.label}
-              </Button>
-            ))}
-          </div>
+          <p id={typeHintId}>행사 유형을 고르면 더 맞는 추천을 볼 수 있어요.</p>
+          <ChoiceChips aria-labelledby={typeHintId} options={EVENT_TYPE_OPTIONS} value={picked} onChange={setPicked} />
         </div>
       ) : null}
       {failed ? (
@@ -189,22 +179,15 @@ export function TaskSuggestionPanel({
         </Button>
       </div>
       {more ? (
-        <div className="task-suggest__chips" role="group" aria-label="다른 추천">
-          <Button type="button" variant={picked === "COMMON" ? "primary" : "tertiary"} size={32} onClick={() => setPicked("COMMON")}>
-            공통
-          </Button>
-          {TYPES.map((type) => (
-            <Button
-              key={type}
-              type="button"
-              variant={picked === type ? "primary" : "tertiary"}
-              size={32}
-              onClick={() => setPicked(type)}
-            >
-              {EVENT_TYPE_OPTIONS.find((option) => option.value === type)?.label}
-            </Button>
-          ))}
-        </div>
+        <ChoiceChips
+          aria-label="다른 추천"
+          options={[
+            { value: "COMMON", label: "공통" },
+            ...TYPES.map((type) => ({ value: type, label: EVENT_TYPE_OPTIONS.find((option) => option.value === type)?.label })),
+          ]}
+          value={picked}
+          onChange={setPicked}
+        />
       ) : null}
     </section>
   );

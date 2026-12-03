@@ -108,7 +108,7 @@ public class FormRepository {
         FormAcceptingUpdate.of(spaceId, eventId, formId, acceptingApplications, acceptingEdits));
   }
 
-  /** Writes the switch and both period times together (DEC-094). A null time clears it. */
+  /** Writes the switch and both period times together (DEC-095). A null time clears it. */
   @Transactional
   public int updatePeriod(
       UUID spaceId,

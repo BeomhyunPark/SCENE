@@ -818,7 +818,7 @@ describe("신청 수정 받기 (#427)", () => {
   });
 });
 
-describe("신청 기간 (DEC-094, #574)", () => {
+describe("신청 기간 (DEC-095, #574)", () => {
   function periodPanel() {
     return screen.getByRole("region", { name: "신청 기간" });
   }

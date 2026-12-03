@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
-/** The one openness rule (DEC-094): the switch wins toward closed and the period narrows it. */
+/** The one openness rule (DEC-095): the switch wins toward closed and the period narrows it. */
 class RegistrationWindowTest {
 
   private static final Instant OPENS = Instant.parse("2026-12-15T00:00:00Z");

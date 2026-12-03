@@ -352,7 +352,7 @@ describe("participant apply", () => {
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 
-  it("says in one line when a reserved form opens (DEC-094)", async () => {
+  it("says in one line when a reserved form opens (DEC-095)", async () => {
     server.use(
       http.get("/api/v1/public/events/:eventId/forms/:formId", () =>
         HttpResponse.json(

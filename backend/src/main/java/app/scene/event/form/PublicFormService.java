@@ -16,7 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Public form field list. §7 names this GET next to submit and does not name the body. The body is
  * the field list only. Hidden questions and hidden options are left out (DEC-068); option and
  * question {@code showWhen} stay so the page can show and hide questions. A closed form uses {@code
- * FORM_CLOSED} (DEC-094 period included). {@code APPLICATION_CLOSED} is not returned. No audit row
+ * FORM_CLOSED} (DEC-095 period included). {@code APPLICATION_CLOSED} is not returned. No audit row
  * is written.
  */
 @Service
@@ -36,7 +36,7 @@ public class PublicFormService {
   }
 
   /**
-   * {@code FORM_CLOSED} unless the form is open now (DEC-094). Before its opening time the body
+   * {@code FORM_CLOSED} unless the form is open now (DEC-095). Before its opening time the body
    * carries {@code opensAt} so the page can say when it opens. Submit uses the same check.
    */
   public static void requireOpen(FormRow form, Instant now) {

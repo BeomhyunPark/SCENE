@@ -6,7 +6,7 @@ import java.util.UUID;
 /**
  * One stored form. Answers are not loaded. {@code setup} is the stored jsonb as text, or null.
  * {@code completionNotice} is the operator's plain-text notice shown after submit, or null. {@code
- * opensAt} and {@code closesAt} are the registration period, or null (DEC-094).
+ * opensAt} and {@code closesAt} are the registration period, or null (DEC-095).
  */
 public record FormRow(
     UUID id,

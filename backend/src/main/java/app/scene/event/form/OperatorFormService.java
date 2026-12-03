@@ -182,7 +182,7 @@ public class OperatorFormService {
   }
 
   /**
-   * "신청 열기" opens now (DEC-094 §3): an opening time still ahead and a closing time already passed
+   * "신청 열기" opens now (DEC-095 §3): an opening time still ahead and a closing time already passed
    * are cleared, and a closing time still ahead stays.
    */
   private void openNow(FormRow form) {
@@ -201,7 +201,7 @@ public class OperatorFormService {
   }
 
   /**
-   * Saving the registration period (DEC-094 §3). Both keys come together and without the switches.
+   * Saving the registration period (DEC-095 §3). Both keys come together and without the switches.
    * A time turns the switch on (a reservation) and needs an ACTIVE event. Two nulls clear the
    * period and keep the form as open or closed as it is right now.
    */

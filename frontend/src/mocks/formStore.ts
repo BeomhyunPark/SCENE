@@ -35,7 +35,7 @@ type StoredForm = {
   formId: string;
   acceptingApplications: boolean;
   acceptingEdits: boolean;
-  /** Registration period (DEC-094), as `+09:00` times or null. */
+  /** Registration period (DEC-095), as `+09:00` times or null. */
   opensAt: string | null;
   closesAt: string | null;
   fields: StoredField[];
@@ -181,7 +181,7 @@ export function setAccepting(
   if (accepting.acceptingApplications !== undefined) found.acceptingApplications = accepting.acceptingApplications;
   if (accepting.acceptingEdits !== undefined) found.acceptingEdits = accepting.acceptingEdits;
   if (accepting.acceptingApplications === true) {
-    // 신청 열기 opens now (DEC-094 §3): drop an opening time still ahead and a closing time passed.
+    // 신청 열기 opens now (DEC-095 §3): drop an opening time still ahead and a closing time passed.
     const now = Date.now();
     if (found.opensAt && Date.parse(found.opensAt) > now) found.opensAt = null;
     if (found.closesAt && Date.parse(found.closesAt) <= now) found.closesAt = null;
@@ -189,7 +189,7 @@ export function setAccepting(
   return toDetail(found);
 }
 
-/** Same rule as the server's `RegistrationWindow` (DEC-094): the switch wins, the period narrows it. */
+/** Same rule as the server's `RegistrationWindow` (DEC-095): the switch wins, the period narrows it. */
 export function registrationOf(form: Pick<StoredForm, "acceptingApplications" | "opensAt" | "closesAt">): Registration {
   if (!form.acceptingApplications) return "CLOSED";
   const now = Date.now();
@@ -220,7 +220,7 @@ function seoul(iso: string | null): string | null {
   return `${shifted.slice(0, 19)}+09:00`;
 }
 
-/** Period save (DEC-094): both keys, no switches. A time turns the switch on; two nulls keep the state. */
+/** Period save (DEC-095): both keys, no switches. A time turns the switch on; two nulls keep the state. */
 function savePeriod(found: StoredForm, body: Record<string, unknown>): FormDetail | FormFailure {
   for (const key of Object.keys(body)) {
     if (key !== "opensAt" && key !== "closesAt") return { status: 400, code: "VALIDATION_FAILED", errors: [{ field: key }] };
