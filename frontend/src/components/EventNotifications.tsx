@@ -13,10 +13,11 @@ import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
 import { formatSubmittedAt } from "./eventFormat";
 import { EventScreen } from "./EventScreen";
-import { readEventAreas } from "./eventLocalState";
 import { OperatorShell } from "./OperatorShell";
 import { notificationHref } from "./notificationHref";
 import "./EventNotifications.css";
+import { RetryButton } from "./RetryButton";
+import { LoadMoreButton } from "./LoadMoreButton";
 
 /** 운영자 알림 (#436): this event's list for the signed-in operator, newest first. */
 export function EventNotifications() {
@@ -60,9 +61,6 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
-      eventAreas={readEventAreas(eventId)}
-      participantsHref={`${eventHref}/participants`}
-      tasksHref={`${eventHref}/tasks`}
       framed
       action={
         <Button
@@ -86,9 +84,9 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
         ) : list.isError ? (
           <div className="event-notifications__empty" role="alert">
             <p>알림을 불러오지 못했어요.</p>
-            <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(list)}>
+            <RetryButton onClick={() => reloadQuery(list)}>
               다시 시도
-            </Button>
+            </RetryButton>
           </div>
         ) : items.length === 0 ? (
           <p className="event-notifications__empty" role="status">
@@ -109,15 +107,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
           </p>
         ) : null}
         {list.hasNextPage ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size={40}
-            disabled={list.isFetchingNextPage}
-            onClick={() => void list.fetchNextPage()}
-          >
-            {list.isFetchingNextPage ? "불러오는 중…" : "더 보기"}
-          </Button>
+          <LoadMoreButton loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
         ) : null}
       </div>
     </OperatorShell>
@@ -133,7 +123,8 @@ function NotificationRow({ item, href, onOpen }: { item: OperatorNotification; h
         <span className="event-notifications__title">
           {unread ? <span className="event-notifications__sr">읽지 않음 </span> : null}
           {item.title}
-          {item.count > 1 ? <span className="event-notifications__count">{item.count}번</span> : null}
+          {/* A space and a dot keep the title and the count apart, also as text (#539). */}
+          {item.count > 1 ? <span className="event-notifications__count"> · {item.count}번</span> : null}
         </span>
         {item.body ? <span className="event-notifications__body">{item.body}</span> : null}
         <time className="event-notifications__time" dateTime={item.createdAt}>

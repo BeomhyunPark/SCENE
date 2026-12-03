@@ -34,6 +34,7 @@ const colorTokens = [
   "border-selected",
   "border-raised",
   "border-hover-row",
+  "load-more-border",
   "accent",
   "action-primary-bg",
   "selected-indicator",
@@ -143,7 +144,7 @@ describe("tokens", () => {
 
     expect(declarations(light).sort()).toEqual([...colorTokens].sort());
     expect(declarations(dark).sort()).toEqual([...colorTokens].sort());
-    expect(colorTokens).toHaveLength(95);
+    expect(colorTokens).toHaveLength(96);
 
     for (const style of sceneStyles) {
       expect(light).toContain(`--scene-${style}:`);

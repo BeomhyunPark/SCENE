@@ -1,7 +1,6 @@
 import { Link, useParams } from "react-router";
 import type { EventDetail } from "../api/events";
 import { EventScreen } from "./EventScreen";
-import { readEventAreas } from "./eventLocalState";
 import { OperatorShell } from "./OperatorShell";
 import "./MenuPending.css";
 
@@ -38,9 +37,6 @@ function Body({
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
-      eventAreas={readEventAreas(event.eventId)}
-      participantsHref={`${eventHref}/participants`}
-      tasksHref={`${eventHref}/tasks`}
       framed
     >
       <div className="menu-pending">

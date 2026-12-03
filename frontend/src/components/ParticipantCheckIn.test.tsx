@@ -14,6 +14,8 @@ import { qrPath } from "./qrPath";
 const EVENT = localEvent.eventId;
 const CODE = "SCENE-CI1.AAAAAAAAQACAAAAAAAADAJmZmZmZmZmZmZmZmZmZmZk";
 const SECRET = "hidden-server-detail";
+/** The one offline copy of B6 (`participant/offlineSnapshot.ts`). */
+const OFFLINE_SNAPSHOT_KEY = "scene.participant.offline.v1";
 
 function problem(status: number, code: string) {
   return HttpResponse.json(
@@ -57,8 +59,8 @@ describe("participant arrival QR", () => {
     vi.restoreAllMocks();
   });
 
-  it("draws the QR in black on white and keeps the value out of web storage", async () => {
-    const local = vi.spyOn(Storage.prototype, "setItem");
+  it("draws the QR in black on white and keeps the value only in the offline copy", async () => {
+    const stored = vi.spyOn(Storage.prototype, "setItem");
     server.use(...signedIn(), checkIn({ code: CODE }));
     openApp();
     const image = await screen.findByRole("img", { name: "도착 QR" });
@@ -69,7 +71,9 @@ describe("participant arrival QR", () => {
     expect(screen.getByText(/접수처에 이 QR을 보여 주세요/)).toBeInTheDocument();
     expect(screen.queryByText(CODE)).not.toBeInTheDocument();
     expect(screen.queryByText("도착 확인됨")).not.toBeInTheDocument();
-    expect(local.mock.calls.flat().some((value) => String(value).includes(CODE))).toBe(false);
+    // DEC-093 §4: the QR is kept in the one offline copy on purpose, and nowhere else in web storage.
+    const keysWithCode = stored.mock.calls.filter(([, value]) => String(value).includes(CODE)).map(([key]) => key);
+    expect(keysWithCode.every((key) => key === OFFLINE_SNAPSHOT_KEY)).toBe(true);
   });
 
   it.each([

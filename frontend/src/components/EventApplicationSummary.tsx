@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
+import { BackLink } from "./BackLink";
 import { compareCohort } from "./cohort";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
 import {
   getApplicationSummary,
   type ApplicationSummary,
@@ -22,6 +22,7 @@ import { applicantName, eventContext } from "./eventFormat";
 import { participantLabel } from "./participantLabel";
 import "./EventHome.css";
 import "./EventApplicationSummary.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * 신청 집계 (#251, DEC-073): the numbers operators used to count in a sheet, read from one request.
@@ -56,15 +57,11 @@ function SummaryBody({ event, spaceName }: { event: EventDetail; spaceName?: str
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
-      eventAreas={["participants"]}
-      participantsHref={`/events/${eventId}/participants`}
       framed
       leading={
         // 신청 집계 sits under 참가 현황 (/participants/summary, the 신청 집계 button in its toolbar), so the back
         // arrow goes up to 참가 현황 like 신청자 상세·직접 추가, also when opened from 행사 홈's link (#497).
-        <Link className="event-home__back scene-press scene-press--text" to={`/events/${eventId}/participants`} aria-label="참가 현황">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={`/events/${eventId}/participants`} label="참가 현황" />
       }
       action={
         summary.isSuccess && summary.data.total > 0 ? (
@@ -91,9 +88,9 @@ function SummaryBody({ event, spaceName }: { event: EventDetail; spaceName?: str
           ) : (
             <section className="app-summary__notice">
               <p role="alert">집계를 불러오지 못했어요.</p>
-              <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(summary)}>
+              <RetryButton onClick={() => reloadQuery(summary)}>
                 다시 시도
-              </Button>
+              </RetryButton>
             </section>
           )
         ) : null}

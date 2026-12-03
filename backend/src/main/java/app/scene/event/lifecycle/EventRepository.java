@@ -8,10 +8,10 @@ import app.scene.event.lifecycle.mapper.EventLifecycleTransitionMapper;
 import app.scene.event.lifecycle.mapper.EventLifecycleTransitionQueryMapper;
 import app.scene.event.lifecycle.mapper.EventMapper;
 import app.scene.event.lifecycle.mapper.EventQueryMapper;
+import app.scene.event.lifecycle.param.EventDetailsUpdate;
 import app.scene.event.lifecycle.param.EventInsert;
 import app.scene.event.lifecycle.param.EventKey;
 import app.scene.event.lifecycle.param.EventListQuery;
-import app.scene.event.lifecycle.param.EventNameUpdate;
 import app.scene.event.lifecycle.param.EventStatusUpdate;
 import app.scene.event.lifecycle.param.LifecycleTransitionInsert;
 import app.scene.event.lifecycle.param.LifecycleTransitionListQuery;
@@ -126,9 +126,17 @@ public class EventRepository {
     return events.save(EventInsert.of(id, spaceId, name, startDate, endDate, place, eventType));
   }
 
+  /** Name, period, and place together, as the operator patch merged them (#252). */
   @Transactional
-  public int updateName(UUID spaceId, UUID eventId, String name) {
-    return events.updateName(EventNameUpdate.of(spaceId, eventId, name));
+  public int updateDetails(
+      UUID spaceId,
+      UUID eventId,
+      String name,
+      LocalDate startDate,
+      LocalDate endDate,
+      String place) {
+    return events.updateDetails(
+        EventDetailsUpdate.of(spaceId, eventId, name, startDate, endDate, place));
   }
 
   public List<LifecycleTransitionRow> findTransitions(

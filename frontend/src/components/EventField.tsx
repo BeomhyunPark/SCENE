@@ -6,8 +6,8 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useParams } from "react-router";
+import { BackLink } from "./BackLink";
 import searchIcon from "../assets/icon-search.svg";
 import {
   CANCEL_REASON_MAX,
@@ -27,8 +27,9 @@ import { getMyPermissions } from "../api/operators";
 import { pollQuery, reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
+import { ApplicantLink } from "./ApplicantLink";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { FieldScan } from "./EventFieldScan";
 import { useFieldRefresh } from "./fieldRefresh";
 import { buildGroupStats, pendingFor, publishedGroupNames } from "./fieldGroupStats";
@@ -38,7 +39,6 @@ import { checkInRecord } from "./fieldCheckInRecord";
 import { FieldRosterRow, RowAction, StatusChip } from "./FieldRosterRow";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatSubmittedAt } from "./eventFormat";
-import { readEventAreas } from "./eventLocalState";
 import { OperatorShell } from "./OperatorShell";
 import { pickJosa } from "./josa";
 import { participantLabel } from "./participantLabel";
@@ -54,6 +54,8 @@ import { useWideField } from "./useWideField";
 import "./EventField.css";
 import { expectedWhen, FIELD_STATE_LABELS, fieldCounts, fieldState, type FieldCounts } from "./fieldState";
 import type { ItemPage } from "../api/types";
+import { RetryButton } from "./RetryButton";
+import { LoadMoreButton } from "./LoadMoreButton";
 
 const PAGE_SIZE = 50;
 const SEARCH_DELAY_MS = 250;
@@ -281,14 +283,9 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
-      eventAreas={readEventAreas(eventId)}
-      participantsHref={`${eventHref}/participants`}
-      tasksHref={`${eventHref}/tasks`}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={eventHref} aria-label="행사 홈">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={eventHref} label="행사 홈" />
       }
     >
       <div className="event-field">
@@ -385,7 +382,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             </div>
 
             {/* TL01 filter chips (620:19) carry the 체크인 현황 counts (2026-11-26), so the numbers are said once; the
-                count (620:17) shows only for a search. 조별 has no chips, so it keeps the one count line. */}
+                count (620:17) shows only for a search. 조별 shows the same chips, not pressable, so both views read alike (#522). */}
             <div className="event-field__controls">
               {view === "all" ? (
                 <div className="event-field__filters" role="group" aria-label="체크인 상태로 보기">
@@ -413,24 +410,9 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   ) : null}
                 </div>
               ) : (
-                <section className="event-field__summary" aria-label="체크인 현황">
+                <section className="event-field__filters" aria-label="체크인 현황">
                   {summary.data ? (
-                    <>
-                      <p className="event-field__count">
-                        <span>전체</span> <strong>{summary.data.total.toLocaleString("ko-KR")}</strong>명
-                      </p>
-                      <p className="event-field__count">
-                        <span>미도착</span> <strong>{fieldCounts(summary.data).absent.toLocaleString("ko-KR")}</strong>명
-                      </p>
-                      {fieldCounts(summary.data).expected > 0 ? (
-                        <p className="event-field__count event-field__count--done">
-                          <span>도착 예정</span> <strong>{fieldCounts(summary.data).expected.toLocaleString("ko-KR")}</strong>명
-                        </p>
-                      ) : null}
-                      <p className="event-field__count event-field__count--done">
-                        <span>도착</span> <strong>{summary.data.checkedIn.toLocaleString("ko-KR")}</strong>명
-                      </p>
-                    </>
+                    <FieldCountChips counts={fieldCounts(summary.data)} />
                   ) : (
                     <SummaryState summary={summary} />
                   )}
@@ -484,9 +466,9 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 {roster.isError ? (
                   <div className="event-field__inline-error">
                     <p>명단을 불러오지 못했어요.</p>
-                    <Button type="button" variant="secondary" size={32} onClick={() => void reloadQuery(roster)}>
+                    <RetryButton onClick={() => reloadQuery(roster)} size={32}>
                       다시 시도
-                    </Button>
+                    </RetryButton>
                   </div>
                 ) : null}
                 {roster.data && items.length === 0 ? <p className="event-field__muted">{emptyCopy(q, filter)}</p> : null}
@@ -512,16 +494,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   </ul>
                 ) : null}
                 {roster.hasNextPage ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size={40}
-                    className="event-field__more"
-                    loading={roster.isFetchingNextPage}
-                    onClick={() => void roster.fetchNextPage()}
-                  >
-                    더 보기
-                  </Button>
+                  <LoadMoreButton loading={roster.isFetchingNextPage} onClick={() => void roster.fetchNextPage()} />
                 ) : null}
               </>
             )}
@@ -593,7 +566,7 @@ function SelectedDetail({
       <p className="event-field__detail-kicker">선택한 참가자</p>
       <div className="event-field__detail-head">
         <h3 className="event-field__detail-name" id="field-detail-name">
-          {label}
+          <ApplicantLink applicationId={item.applicationId}>{label}</ApplicantLink>
         </h3>
         <StatusChip state={fieldState(item)} unknown={unknown} />
       </div>
@@ -648,7 +621,7 @@ function QrIcon() {
 /** 미도착 first: it is what the desk acts on. 도착 예정 hides when nobody is expected later (unless chosen). */
 const FILTERS: readonly (readonly [Filter, string])[] = [["all", "전체"], ...FIELD_STATE_LABELS];
 
-function visibleFilters(counts: FieldCounts | null, filter: Filter): (readonly [Filter, string])[] {
+function visibleFilters(counts: FieldCounts | null, filter: Filter | null): (readonly [Filter, string])[] {
   return FILTERS.filter(([value]) => value !== "expected" || filter === "expected" || (counts?.expected ?? 0) > 0);
 }
 
@@ -667,6 +640,16 @@ async function listAbsent(eventId: string, q: string, signal?: AbortSignal): Pro
   }
 }
 
+/** 조별 (#522): the 전체 chips' words and numbers ("전체 6"), not pressable; the filter is in 전체. */
+function FieldCountChips({ counts }: { counts: FieldCounts }) {
+  return visibleFilters(counts, null).map(([value, label]) => (
+    <span key={value} className="event-field__filter event-field__filter--static">
+      {label}
+      <span className="event-field__filter-count"> {counts[value].toLocaleString("ko-KR")}</span>
+    </span>
+  ));
+}
+
 /** While the 체크인 현황 is loading or failed, in the place of the numbers. */
 function SummaryState({ summary }: { summary: UseQueryResult<CheckInSummary> }) {
   if (summary.data) return null;
@@ -674,9 +657,9 @@ function SummaryState({ summary }: { summary: UseQueryResult<CheckInSummary> }) 
     return (
       <span className="event-field__inline-error">
         <span>현황을 불러오지 못했어요.</span>
-        <Button type="button" variant="secondary" size={32} onClick={() => reloadQuery(summary)}>
+        <RetryButton onClick={() => reloadQuery(summary)} size={32}>
           다시 시도
-        </Button>
+        </RetryButton>
       </span>
     );
   }
@@ -698,9 +681,9 @@ function GroupsSection({
     return (
       <div className="event-field__inline-error">
         <p>공개된 조 편성을 불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(published)}>
+        <RetryButton onClick={() => reloadQuery(published)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </div>
     );
   }
@@ -712,9 +695,9 @@ function GroupsSection({
     return (
       <div className="event-field__inline-error">
         <p>명단을 불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(rosterAll)}>
+        <RetryButton onClick={() => reloadQuery(rosterAll)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </div>
     );
   }
@@ -782,14 +765,14 @@ function CancelDialog({
     <ConfirmDialog
       title={`${participantLabel(item)} 님의 체크인을 취소할까요?`}
       onClose={onClose}
-      footer={
+      dismiss="돌아가기"
+      dismissDisabled={busy}
+      touch
+      actions={
         <>
-          <Button type="button" variant="secondary" size={48} disabled={busy} onClick={onClose}>
-            돌아가기
-          </Button>
-          <Button type="button" variant="danger" size={48} loading={busy} onClick={() => onConfirm(reason)}>
+          <DialogAction variant="danger" loading={busy} onClick={() => onConfirm(reason)}>
             취소하기
-          </Button>
+          </DialogAction>
         </>
       }
     >

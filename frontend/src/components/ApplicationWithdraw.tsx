@@ -11,7 +11,7 @@ import {
 import { isApiError } from "../api/errors";
 import { refreshAfterStatusChange } from "./applicationStatus";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { formatSubmittedAt } from "./eventFormat";
 import "./ApplicationWithdraw.css";
 
@@ -72,7 +72,7 @@ export function WithdrawApplication({
   return (
     <>
       <div className="withdraw__action">
-        <Button type="button" variant="tertiary" size={32} disabled={Boolean(blocked)} onClick={() => setAsking(true)}>
+        <Button type="button" variant="danger-text" size={32} disabled={Boolean(blocked)} onClick={() => setAsking(true)}>
           신청 취소
         </Button>
         <span className="withdraw__hint">{blocked ?? "못 오게 된 사람, 잘못 낸 신청을 명단에서 빼요. 나중에 되돌릴 수 있어요."}</span>
@@ -82,21 +82,18 @@ export function WithdrawApplication({
           title={`${name}님의 신청을 취소할까요?`}
           scroll
           onClose={() => !busy && setAsking(false)}
-          footer={
+          dismiss="돌아가기"
+          dismissDisabled={busy}
+          actions={
             <>
-              <Button type="button" variant="secondary" size={40} disabled={busy} onClick={() => setAsking(false)}>
-                돌아가기
-              </Button>
-              <Button
-                type="button"
+              <DialogAction
                 variant="danger"
-                size={40}
                 loading={busy}
                 disabled={reasonLength > WITHDRAW_REASON_MAX}
                 onClick={() => void confirm()}
               >
                 신청 취소하기
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -247,14 +244,13 @@ export function WithdrawnList({
         <ConfirmDialog
           title={`${asking.name}님의 신청을 되돌릴까요?`}
           onClose={() => !busy && setAsking(null)}
-          footer={
+          dismiss="돌아가기"
+          dismissDisabled={busy}
+          actions={
             <>
-              <Button type="button" variant="secondary" size={40} disabled={busy} onClick={() => setAsking(null)}>
-                돌아가기
-              </Button>
-              <Button type="button" variant="primary" size={40} loading={busy} onClick={() => void restore(asking)}>
+              <DialogAction variant="primary" loading={busy} onClick={() => void restore(asking)}>
                 되돌리기
-              </Button>
+              </DialogAction>
             </>
           }
         >

@@ -71,11 +71,11 @@ describe("event-only collaborators see and open their events (#387)", () => {
     expect(await screen.findByRole("heading", { name: "Local event 초대를 수락했어요" })).toBeInTheDocument();
     expect(screen.getByText("이제 Staff로 이 행사를 운영할 수 있어요.")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "행사 목록" }));
+    fireEvent.click(screen.getByRole("link", { name: "행사 목록" }));
     expect(await screen.findByRole("heading", { name: "협력 중인 행사" })).toBeInTheDocument();
     expect(screen.queryByText("아직 들어간 조직이 없어요")).toBeNull();
     expect(screen.queryByRole("button", { name: /새 행사/ })).toBeNull();
-    const row = screen.getByRole("button", { name: /Local event/ });
+    const row = screen.getByRole("link", { name: /Local event/ });
     expect(row).toHaveTextContent("Local space · Staff");
     expect(operatorRequests.some((request) => request.url.startsWith("/api/v1/operator/events?"))).toBe(true);
 
@@ -90,7 +90,7 @@ describe("event-only collaborators see and open their events (#387)", () => {
     await login({ userId: FORMER.userId, email: FORMER_EMAIL });
     openInvitation(token);
     fireEvent.click(await screen.findByRole("button", { name: "초대 수락" }, { timeout: 4000 }));
-    fireEvent.click(await screen.findByRole("button", { name: "행사 열기" }));
+    fireEvent.click(await screen.findByRole("link", { name: "행사 열기" }));
     expect(await screen.findByRole("heading", { name: "지금 할 일" })).toBeInTheDocument();
   });
 
@@ -113,12 +113,12 @@ describe("event-only collaborators see and open their events (#387)", () => {
     openInvitation(token);
     fireEvent.click(await screen.findByRole("button", { name: "초대 수락" }, { timeout: 4000 }));
     await screen.findByRole("heading", { name: "Local event 초대를 수락했어요" });
-    screen.getByRole("button", { name: "행사 목록" });
+    screen.getByRole("link", { name: "행사 목록" });
     // Reopen the link in a fresh page.
     document.body.innerHTML = "";
     openInvitation(token);
     expect(await screen.findByRole("heading", { name: "Local event 초대는 이미 수락했어요" }, { timeout: 4000 })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "행사 열기" }));
+    fireEvent.click(screen.getByRole("link", { name: "행사 열기" }));
     expect(await screen.findByRole("heading", { name: "지금 할 일" })).toBeInTheDocument();
   });
 
@@ -132,11 +132,11 @@ describe("event-only collaborators see and open their events (#387)", () => {
     const collab = await screen.findByRole("region", { name: "협력 중인 행사" });
     // Under the organization's list the section title and each row's organization say it; no extra line (#483).
     expect(within(collab).queryByText("다른 조직에서 운영자로 함께하는 행사예요.")).toBeNull();
-    expect(within(collab).getByRole("button", { name: /Bravo retreat/ })).toHaveTextContent("Bravo church · Staff");
+    expect(within(collab).getByRole("link", { name: /Bravo retreat/ })).toHaveTextContent("Bravo church · Staff");
     // The organization's own event is not repeated below.
     expect(within(collab).queryByText("Local event")).toBeNull();
 
-    fireEvent.click(within(collab).getByRole("button", { name: /Bravo retreat/ }));
+    fireEvent.click(within(collab).getByRole("link", { name: /Bravo retreat/ }));
     expect(await screen.findByRole("heading", { name: "지금 할 일" })).toBeInTheDocument();
     expect((await screen.findAllByText("Bravo church")).length).toBeGreaterThan(0);
   });

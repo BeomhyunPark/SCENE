@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { BackLink } from "./BackLink";
 import { getApplication, getApplicationTable, type ApplicationOperation } from "../api/applications";
 import { getMyPermissions } from "../api/operators";
 import { getMe } from "../api/session";
 import { OperationDrawer } from "./OperationDrawer";
 import { ApplicationRevisionHistory } from "./ApplicationRevisions";
+import { applicantBack } from "./applicantBack";
 import { useCurrentApplicationId } from "./useCurrentApplicationId";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
@@ -16,11 +17,11 @@ import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
 import { answerLabel, formatAnswer } from "./answerDisplay";
 import { applicantName, formatSubmittedAt } from "./eventFormat";
-import { markEventArea } from "./eventLocalState";
 import { OperatorShell } from "./OperatorShell";
 import { editBlocked, useEffectivePermissions, type EditNotice } from "./operatorAnswers";
 import "./EventHome.css";
 import "./ApplicationWithdraw.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * One application with every answer. It has its own address under the participation screen, like
@@ -28,9 +29,6 @@ import "./ApplicationWithdraw.css";
  */
 export function EventApplication() {
   const { eventId = "", applicationId = "" } = useParams();
-  useEffect(() => {
-    if (eventId) markEventArea(eventId, "participants");
-  }, [eventId]);
   return (
     <EventScreen eventId={eventId}>
       {(event, spaceName) => <Detail event={event} spaceName={spaceName} applicationId={applicationId} />}
@@ -52,7 +50,10 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
   const superseded = application.data?.status === "SUPERSEDED";
   const currentId = useCurrentApplicationId(eventId, applicationId, superseded);
   const { effective } = useEffectivePermissions(eventId);
-  const notice = (useLocation().state as EditNotice | null)?.edited ?? null;
+  const location = useLocation();
+  const notice = (location.state as EditNotice | null)?.edited ?? null;
+  // Opened from 현장 운영·조 편성·숙소 (I6 #348): the back arrow returns there.
+  const back = applicantBack(location.state, eventId);
   // 신청 고치기 (DEC-088): shown only when this operator can save it now.
   const mayEdit = application.data ? editBlocked(event, application.data, effective) === null : false;
 
@@ -62,13 +63,9 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
-      eventAreas={["participants"]}
-      participantsHref={listPath}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={listPath} aria-label="신청자 목록">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={back} label={back === listPath ? "신청자 목록" : "이전 화면"} />
       }
     >
       <div className="event-home">
@@ -210,9 +207,9 @@ function Failure({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   return (
     <>
       <p role="alert">불러오지 못했어요.</p>
-      <Button type="button" variant="secondary" size={40} onClick={onRetry}>
+      <RetryButton onClick={onRetry}>
         다시 시도
-      </Button>
+      </RetryButton>
     </>
   );
 }

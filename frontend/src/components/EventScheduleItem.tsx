@@ -27,13 +27,15 @@ import {
   type ScheduleChanges,
   type ScheduleItem,
   type ScheduleItemInput,
+  type PublishedSchedule,
   type ScheduleWriteResult,
 } from "../api/schedule";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { Select } from "./Select";
 import { EventScreen } from "./EventScreen";
-import { ChangeGroup, ScheduleShell, type ScheduleNotice } from "./EventSchedule";
+import { ChangeGroup, NoticeChoice, ScheduleShell, type ScheduleNotice } from "./EventSchedule";
+import { draftAfterPublish, withDraftOutcome, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
 import { commonFailure, publishedText, useScheduleBoard, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import "./EventGroups.css";
 import "./EventSchedule.css";
@@ -175,7 +177,7 @@ function ItemForm({
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { mayWrite, pending } = useScheduleWrite(eventId);
+  const { mayWrite, pending, mayWriteNotices } = useScheduleWrite(eventId);
   const blocked = writeBlocked(board, mayWrite, pending);
   const readOnly = blocked !== null || pending;
   const creating = item === null;
@@ -201,6 +203,10 @@ function ItemForm({
     return { ...start, startTime: initialSpan.startTime, endTime: initialSpan.endTime };
   });
   const [notify, setNotify] = useState(true);
+  // "공지도 올리기" (C7): only once the schedule has been published (nothing "changed" before that).
+  const [noticeDraft, setNoticeDraft] = useState(false);
+  const offerNotice = mayWriteNotices && board.publication.lastPublishedAt !== null;
+  const wantsNotice = (mode: Mode) => mode === "publish" && offerNotice && noticeDraft;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ field: keyof ScheduleItemInput | null; text: string } | null>(null);
   const [confirming, setConfirming] = useState<Confirming | null>(null);
@@ -244,7 +250,7 @@ function ItemForm({
     return null;
   }
 
-  function finish(result: ScheduleWriteResult, mode: Mode, kind: "create" | "update" | "delete") {
+  async function finish(result: ScheduleWriteResult, mode: Mode, kind: "create" | "update" | "delete", before: PublishedSchedule | null = null) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.scheduleBoard(eventId) });
     const done = { create: "추가했어요", update: "저장했어요", delete: "지웠어요" }[kind];
     const andPublished = { create: "추가하고 공개했어요.", update: "저장하고 공개했어요.", delete: "지우고 공개했어요." }[kind];
@@ -255,6 +261,15 @@ function ItemForm({
       notice = { tone: "info", text: `${done}. 공개된 내용과 같아 새로 공개하지 않았어요.` };
     } else {
       notice = { tone: "success", text: `${done}. 아직 참가자에게 보이지 않아요. 공개를 눌러야 보여요.` };
+    }
+    if (wantsNotice(mode) && result.publication?.result === "PUBLISHED") {
+      const outcome = await draftAfterPublish(eventId, before, result.publication);
+      if (outcome.kind === "draft") {
+        const state: ScheduleNoticeDraftState = { scheduleDraft: { ...outcome.draft, lead: notice.text } };
+        navigate(`/events/${eventId}/notices/new`, { state });
+        return;
+      }
+      notice = { ...notice, text: withDraftOutcome(notice.text, outcome) };
     }
     const day = result.item?.day ?? draft.day;
     navigate(`${backHref}?day=${day}`, { state: { notice } });
@@ -274,10 +289,11 @@ function ItemForm({
     setBusy(true);
     setError(null);
     try {
+      const before = wantsNotice(mode) ? await readBeforePublish(eventId) : null;
       const result = creating
         ? await createScheduleItem(eventId, input, options(mode, confirm))
         : await updateScheduleItem(eventId, item.itemId, base.version, diffInput(base.input, input), options(mode, confirm));
-      finish(result, mode, creating ? "create" : "update");
+      await finish(result, mode, creating ? "create" : "update", before);
     } catch (failure) {
       handle(failure, "write", mode, input);
     } finally {
@@ -290,9 +306,10 @@ function ItemForm({
     setBusy(true);
     setError(null);
     try {
+      const before = wantsNotice(mode) ? await readBeforePublish(eventId) : null;
       const result = await deleteScheduleItem(eventId, item.itemId, baseline.version, options(mode, confirm));
       setDeleting(false);
-      finish({ ...result, item: null }, mode, "delete");
+      await finish({ ...result, item: null }, mode, "delete", before);
     } catch (failure) {
       setDeleting(false);
       handle(failure, "delete", mode, baseline.input);
@@ -312,7 +329,7 @@ function ItemForm({
     if (current) {
       if (action === "write" && sameInput(inputOf(current), mine)) {
         // The same edit already went through (a resend after a lost answer, DEC-047).
-        finish({ item: current, boardVersion: board.boardVersion, publication: null }, "save", "update");
+        void finish({ item: current, boardVersion: board.boardVersion, publication: null }, "save", "update");
         return;
       }
       setConflict({ current, mine, mode });
@@ -352,6 +369,8 @@ function ItemForm({
     void write("publish");
   }
 
+  const formTitle = creating ? "일정 추가" : readOnly ? "일정 보기" : "일정 고치기";
+
   const fieldError = (field: keyof ScheduleItemInput) =>
     error?.field === field ? (
       <span className="event-schedule__field-error" role="alert">
@@ -360,8 +379,8 @@ function ItemForm({
     ) : null;
 
   return (
-    <form className="event-schedule__form" onSubmit={onSubmit} aria-label={creating ? "일정 추가" : "일정 고치기"} noValidate>
-      <h2 className="event-groups__title">{creating ? "일정 추가" : "일정 고치기"}</h2>
+    <form className="event-schedule__form" onSubmit={onSubmit} aria-label={formTitle} noValidate>
+      <h2 className="event-groups__title">{formTitle}</h2>
       {item && item.publishState !== "UNCHANGED" ? (
         <p className="event-schedule__pending">{item.publishState === "ADDED" ? "아직 공개하지 않은 새 일정이에요." : "공개하지 않은 변경이 있어요."}</p>
       ) : null}
@@ -493,7 +512,7 @@ function ItemForm({
               </label>
             ))}
           </div>
-          {draft.audience === "STAFF" ? <span className="event-schedule__hint">운영진 일정은 참가자에게 보이지 않아요.</span> : null}
+          {draft.audience === "STAFF" ? <span className="event-schedule__hint">운영진 일정은 참가자에게 보이지 않아요. 담당자·준비물은 설명에 적어요.</span> : null}
           {draft.audience === "LEADERS" ? <span className="event-schedule__hint">공개된 조 편성의 조장에게만 보여요.</span> : null}
         </div>
         <label className="event-schedule__field">
@@ -517,6 +536,7 @@ function ItemForm({
               <span className="event-schedule__hint">오타 수정이면 꺼도 돼요. 꺼도 참가자 화면은 바로 바뀌어요.</span>
             </span>
           </label>
+          {offerNotice ? <NoticeChoice checked={noticeDraft} onChange={setNoticeDraft} /> : null}
           <div className="event-schedule__buttons">
             <Button type="submit" variant="primary" size={48} disabled={busy}>
               {busy ? "보내는 중" : "저장하고 바로 공개"}
@@ -536,17 +556,15 @@ function ItemForm({
         <ConfirmDialog
           title="이 일정을 지울까요?"
           onClose={() => setDeleting(false)}
-          footer={
+          dismiss="취소"
+          actions={
             <>
-              <Button type="button" variant="tertiary" size={40} onClick={() => setDeleting(false)}>
-                취소
-              </Button>
-              <Button type="button" variant="secondary" size={40} disabled={busy} onClick={() => void remove("save")}>
+              <DialogAction variant="secondary" disabled={busy} onClick={() => void remove("save")}>
                 지우기만
-              </Button>
-              <Button type="button" variant="primary" size={40} disabled={busy} onClick={() => void remove("publish")}>
+              </DialogAction>
+              <DialogAction variant="danger" disabled={busy} onClick={() => void remove("publish")}>
                 지우고 바로 공개
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -561,15 +579,11 @@ function ItemForm({
           title={`다른 미공개 변경 ${changeCount(confirming.changes)}건도 함께 공개돼요`}
           scroll
           onClose={() => setConfirming(null)}
-          footer={
+          dismiss="취소"
+          actions={
             <>
-              <Button type="button" variant="tertiary" size={40} onClick={() => setConfirming(null)}>
-                취소
-              </Button>
-              <Button
-                type="button"
+              <DialogAction
                 variant="primary"
-                size={40}
                 disabled={busy}
                 onClick={() => {
                   const { action, mode } = confirming;
@@ -578,7 +592,7 @@ function ItemForm({
                 }}
               >
                 함께 공개
-              </Button>
+              </DialogAction>
             </>
           }
         >

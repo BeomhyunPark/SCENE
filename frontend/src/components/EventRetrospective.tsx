@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useParams } from "react-router";
+import { BackLink } from "./BackLink";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
 import { getMyPermissions } from "../api/operators";
@@ -14,6 +14,7 @@ import { EventScreen } from "./EventScreen";
 import { formatSubmittedAt } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import "./EventFlow.css";
+import { RetryButton } from "./RetryButton";
 
 type Failure = "conflict" | "state" | "forbidden" | "length" | "retry";
 
@@ -83,9 +84,7 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
       eventHref={`/events/${eventId}`}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={`/events/${eventId}`} aria-label="행사 홈">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={`/events/${eventId}`} label="행사 홈" />
       }
     >
       <div className="event-flow">
@@ -94,9 +93,9 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
         {retrospective.isError ? (
           <>
             <p className="event-flow__body">불러오지 못했어요.</p>
-            <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(retrospective)}>
+            <RetryButton onClick={() => reloadQuery(retrospective)}>
               다시 시도
-            </Button>
+            </RetryButton>
           </>
         ) : null}
         {stored && stored.version > 0 ? (

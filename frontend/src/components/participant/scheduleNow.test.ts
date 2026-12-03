@@ -53,6 +53,41 @@ describe("지금·다음 일정 (§6)", () => {
     expect(scheduleNowNext(items, at("2027-01-23T13:00:00"), DAYS).phase).toBe("after");
   });
 
+  describe("an item without an end stops at its day's midnight (#544)", () => {
+    const night = [
+      item("저녁 집회", "2027-01-22T19:30:00"),
+      item("아침", "2027-01-23T08:00:00"),
+    ];
+
+    it("is still running at 23:59", () => {
+      expect(scheduleNowNext(night, at("2027-01-22T23:59:00"), DAYS)).toMatchObject({ now: { title: "저녁 집회" }, next: { title: "아침" } });
+    });
+
+    it("is over at 00:18, so nothing is now and the next item is next", () => {
+      expect(scheduleNowNext(night, at("2027-01-23T00:18:00"), DAYS)).toMatchObject({ phase: "during", now: null, next: { title: "아침" } });
+    });
+
+    it("still ends at the next start on the same day", () => {
+      const items = [item("저녁 집회", "2027-01-22T19:30:00"), item("조 모임", "2027-01-22T21:30:00")];
+      expect(scheduleNowNext(items, at("2027-01-22T21:29:00"), DAYS).now?.title).toBe("저녁 집회");
+      expect(scheduleNowNext(items, at("2027-01-22T21:30:00"), DAYS).now?.title).toBe("조 모임");
+    });
+
+    it("cuts the 60-minute fallback at midnight too", () => {
+      const items = [item("야식", "2027-01-22T23:30:00")];
+      expect(scheduleNowNext(items, at("2027-01-22T23:59:00"), DAYS).now?.title).toBe("야식");
+      expect(scheduleNowNext(items, at("2027-01-23T00:00:00"), DAYS).phase).toBe("after");
+    });
+
+    it("keeps an explicit end on the next day", () => {
+      expect(scheduleNowNext(ITEMS, at("2027-01-23T00:18:00"), DAYS).now?.title).toBe("조 모임");
+    });
+
+    it("wakes at midnight", () => {
+      expect(nextBoundaryMs(night, at("2027-01-22T23:00:00"), DAYS)).toBe(at("2027-01-23T00:00:00"));
+    });
+  });
+
   it("picks the first in schedule order among items at the same time, and the latest start among overlaps", () => {
     const items = [
       item("본관 집회", "2027-01-22T19:30:00", "2027-01-22T21:00:00"),

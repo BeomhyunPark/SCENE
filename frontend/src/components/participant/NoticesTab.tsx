@@ -4,7 +4,6 @@ import { Link, Route, Routes, useParams } from "react-router";
 import { isApiError } from "../../api/errors";
 import { getParticipantNotice, markNoticeRead, type ParticipantNotice } from "../../api/notices";
 import { reloadQuery } from "../../api/queryClient";
-import { Button } from "../Button";
 import { noticeClock, noticeStamp } from "../notices/noticeCopy";
 import { NoticeText } from "../notices/NoticeText";
 import "../notices/Notices.css";
@@ -14,6 +13,8 @@ import { useParticipantFeed } from "./participantFeed";
 import { participantPath } from "./participantTabs";
 import { useSessionGuard } from "./sessionGuard";
 import { participantCardQuery } from "./updateTargets";
+import { RetryButton } from "../RetryButton";
+import { LoadMoreButton } from "../LoadMoreButton";
 
 /** 공지 tab (`/participate/{eventId}/notices`, D4): the list, and a notice at `notices/{noticeId}`. */
 export function NoticesTab() {
@@ -38,9 +39,9 @@ function NoticeListView() {
       {list.isError && items.length === 0 ? (
         <div className="notices__retry">
           <EmptyNote>공지를 불러오지 못했어요.</EmptyNote>
-          <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(list)}>
+          <RetryButton onClick={() => reloadQuery(list)}>
             다시 시도
-          </Button>
+          </RetryButton>
         </div>
       ) : null}
       {list.isSuccess && items.length === 0 ? <EmptyNote>아직 올라온 공지가 없어요. 공지가 올라오면 여기에 보여요.</EmptyNote> : null}
@@ -54,9 +55,7 @@ function NoticeListView() {
         </ul>
       ) : null}
       {list.hasNextPage ? (
-        <Button type="button" variant="secondary" size={40} loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
-          더 보기
-        </Button>
+        <LoadMoreButton loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
       ) : null}
     </section>
   );
@@ -147,9 +146,9 @@ function NoticeDetailView() {
     return (
       <section className="participant-tab">
         <EmptyNote>공지를 불러오지 못했어요.</EmptyNote>
-        <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(detail)}>
+        <RetryButton onClick={() => reloadQuery(detail)}>
           다시 시도
-        </Button>
+        </RetryButton>
         {back}
       </section>
     );

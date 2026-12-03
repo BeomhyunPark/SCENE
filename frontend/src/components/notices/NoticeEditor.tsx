@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { isApiError } from "../../api/errors";
 import type { EventDetail } from "../../api/events";
 import {
@@ -25,7 +25,9 @@ import { EventScreen } from "../EventScreen";
 import { NoticeShell } from "./EventNotices";
 import { AUDIENCE_HINT, AUDIENCE_LABEL, noticesHref } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
+import { addSentence, type ScheduleNoticeDraftState } from "../scheduleNoticeDraft";
 import "./Notices.css";
+import { RetryButton } from "../RetryButton";
 
 const EMPTY: NoticeInput = { title: "", body: "", important: false, pinned: false, audience: "ALL" };
 const AUDIENCES: NoticeAudienceType[] = ["ALL", "LEADERS", "STAFF"];
@@ -60,9 +62,9 @@ function EditorBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
     content = (
       <div className="notices__retry">
         <p className="notices__support">불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(stored)}>
+        <RetryButton onClick={() => reloadQuery(stored)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </div>
     );
   } else if (!access.pending && !access.canWrite) {
@@ -104,9 +106,14 @@ function NoticeForm({ event, notice }: { event: EventDetail; notice: OperatorNot
   const eventId = event.eventId;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  // "공지도 올리기" from the schedule (C7): a new notice starts from the change draft. Nothing is saved yet.
+  const location = useLocation();
+  const scheduleDraft = notice ? null : ((location.state as Partial<ScheduleNoticeDraftState> | null)?.scheduleDraft ?? null);
   const initial: NoticeInput = notice
     ? { title: notice.title, body: notice.body, important: notice.important, pinned: notice.pinned, audience: notice.audience }
-    : EMPTY;
+    : scheduleDraft
+      ? { ...EMPTY, title: scheduleDraft.title, body: scheduleDraft.body }
+      : EMPTY;
   const [value, setValue] = useState<NoticeInput>(initial);
   const [notify, setNotify] = useState(false);
   const [pending, setPending] = useState<"publish" | "save" | null>(null);
@@ -220,6 +227,11 @@ function NoticeForm({ event, notice }: { event: EventDetail; notice: OperatorNot
 
   return (
     <form className="notice-form" onSubmit={onSubmit} noValidate>
+      {scheduleDraft ? (
+        <p className="notice-form__from-schedule" role="status">
+          {addSentence(scheduleDraft.lead, "공지는 아직 올리지 않았어요.")}
+        </p>
+      ) : null}
       {failure?.kind === "conflict" ? (
         <div className="notice-form__alert" role="alert">
           <p>

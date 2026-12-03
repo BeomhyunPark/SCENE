@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { BackLink } from "./BackLink";
 import { addParticipant, type AnswerItem, type ParticipantAdded } from "../api/applications";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
@@ -10,11 +10,12 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
-import { markEventArea } from "./eventLocalState";
 import { OperatorAnswerForm } from "./OperatorAnswerForm";
 import { addBlocked, hasConsent, operatorFields, useEffectivePermissions } from "./operatorAnswers";
 import { OperatorShell } from "./OperatorShell";
+import { useEntryAddress } from "./useEntryAddress";
 import "./EventHome.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * 참가자 직접 추가 (DEC-088 §3, A12 #462): an operator adds a person who did not apply, also after
@@ -23,9 +24,6 @@ import "./EventHome.css";
  */
 export function EventParticipantAdd() {
   const { eventId = "" } = useParams();
-  useEffect(() => {
-    if (eventId) markEventArea(eventId, "participants");
-  }, [eventId]);
   return (
     <EventScreen eventId={eventId}>
       {(event, spaceName) => <Add event={event} spaceName={spaceName} />}
@@ -56,9 +54,9 @@ function Add({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
     body = (
       <>
         <p role="alert">불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => (forms.isError ? reloadQuery(forms) : reloadQuery(form))}>
+        <RetryButton onClick={() => (forms.isError ? reloadQuery(forms) : reloadQuery(form))}>
           다시 시도
-        </Button>
+        </RetryButton>
       </>
     );
   } else if (forms.isSuccess && !formId) {
@@ -90,13 +88,9 @@ function Add({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
-      eventAreas={["participants"]}
-      participantsHref={listPath}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={listPath} aria-label="참가 현황">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={listPath} label="참가 현황" />
       }
     >
       <div className="event-home">{body}</div>
@@ -188,7 +182,7 @@ function AddForm({
 }
 
 function TemporaryPin({ eventId, added, onNext }: { eventId: string; added: { result: ParticipantAdded; name: string }; onNext: () => void }) {
-  const address = `${window.location.origin}/participate/${eventId}`;
+  const { address } = useEntryAddress(eventId);
   return (
     <section className="operator-answers__pin" aria-labelledby="added-title">
       <h2 id="added-title">{added.name || "참가자"}님을 추가했어요</h2>
@@ -197,7 +191,7 @@ function TemporaryPin({ eventId, added, onNext }: { eventId: string; added: { re
         {added.result.temporaryPin}
       </p>
       <p>
-        참가자는 참가자 주소({address})에서 이름·전화번호·이 번호로 들어와 새 번호 6자리를 정해요. 번호를 잊으면 참가 현황의 수정에서 6자리를 다시 초기화할 수 있어요.
+        참가자는 {address ? `참가 주소(${address})` : "참가 주소"}에서 이름·전화번호·이 번호로 들어와 새 번호 6자리를 정해요. 번호를 잊으면 참가 현황의 수정에서 6자리를 다시 초기화할 수 있어요.
       </p>
       <div className="operator-answers__actions">
         <Link

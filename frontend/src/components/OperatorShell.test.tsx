@@ -65,9 +65,6 @@ function renderAt(path: string) {
             spaceName="Local space"
             eventName="Local event"
             eventHref="/events/e1"
-            eventAreas={["participants", "tasks"]}
-            participantsHref="/events/e1/participants"
-            tasksHref="/events/e1/tasks"
           >
             <p>본문</p>
           </OperatorShell>
@@ -213,9 +210,6 @@ function renderDrawerAt(path: string, event = false) {
               spaceName="Local space"
               eventName="Local event"
               eventHref="/events/e1"
-              eventAreas={["participants", "tasks"]}
-              participantsHref="/events/e1/participants"
-              tasksHref="/events/e1/tasks"
             >
               <Where />
             </OperatorShell>
@@ -361,7 +355,7 @@ describe("phone bottom bar (#368)", () => {
     expect(bar().getByRole("link", { name: "홈" })).not.toHaveAttribute("aria-current");
   });
 
-  it("leaves 조 편성 to 전체 메뉴 and skips 참가 현황 when the event has not turned it on", () => {
+  it("leaves 조 편성 to 전체 메뉴 and offers 참가 현황 on every event screen (#517)", () => {
     renderRoutes(
       "/events/e1/groups",
       <Routes>
@@ -378,6 +372,7 @@ describe("phone bottom bar (#368)", () => {
     expect(barLinks()).toEqual([
       ["홈", "/events/e1"],
       ["현장 운영", "/events/e1/field"],
+      ["참가 현황", "/events/e1/participants"],
       ["알림", "/events/e1/notifications"],
     ]);
     expect(bar().queryAllByRole("link").filter((link) => link.hasAttribute("aria-current"))).toEqual([]);

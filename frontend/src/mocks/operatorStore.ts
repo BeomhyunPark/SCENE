@@ -57,6 +57,7 @@ export function resetOperatorStore(): void {
   spaceNames.clear();
   spaceNames.set(localSpace.spaceId, localSpace.name);
   memberships = seedMemberships();
+  profiles.clear();
   operatorRequests.length = 0;
 }
 
@@ -81,6 +82,47 @@ export function addMembership(spaceId: string, userId: string, role: SpaceRole):
 /** Leaves a space, like a member's leave without kept events (#387). */
 export function removeMembership(spaceId: string, userId: string): void {
   memberships = memberships.filter((membership) => !(membership.spaceId === spaceId && membership.userId === userId));
+}
+
+type ProfileExtra = { region: string | null; contactPhone: string | null; leaderName: string | null };
+
+/** Region, contact and leader per space (DEC-097). The seed space, like the bootstrap one, has none. */
+const profiles = new Map<string, ProfileExtra>();
+
+export type MockSpaceProfile = { spaceId: string; name: string } & ProfileExtra;
+
+/** The space a user with no membership made, with them as its OWNER (DEC-097). */
+export function createOwnedSpace(
+  userId: string,
+  values: { name: string; region: string; contactPhone: string; leaderName: string },
+): string {
+  const spaceId = crypto.randomUUID();
+  spaceNames.set(spaceId, values.name);
+  profiles.set(spaceId, { region: values.region, contactPhone: values.contactPhone, leaderName: values.leaderName });
+  memberships.push({ spaceId, name: values.name, role: "OWNER", userId });
+  return spaceId;
+}
+
+export function roleIn(spaceId: string, userId: string): SpaceRole | undefined {
+  return memberships.find((membership) => membership.spaceId === spaceId && membership.userId === userId)?.role;
+}
+
+export function profileOf(spaceId: string): MockSpaceProfile {
+  const extra = profiles.get(spaceId) ?? { region: null, contactPhone: null, leaderName: null };
+  return { spaceId, name: spaceNames.get(spaceId) ?? "", ...extra };
+}
+
+/** One name per space: the event list, event header and members all follow it. */
+export function replaceProfile(
+  spaceId: string,
+  values: { name: string; region: string; contactPhone: string; leaderName: string },
+): MockSpaceProfile {
+  spaceNames.set(spaceId, values.name);
+  for (const membership of memberships) {
+    if (membership.spaceId === spaceId) membership.name = values.name;
+  }
+  profiles.set(spaceId, { region: values.region, contactPhone: values.contactPhone, leaderName: values.leaderName });
+  return profileOf(spaceId);
 }
 
 export function spacesFor(userId: string): Membership[] {

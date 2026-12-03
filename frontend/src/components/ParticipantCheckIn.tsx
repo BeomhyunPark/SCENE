@@ -3,16 +3,18 @@ import { isApiError } from "../api/errors";
 import { getParticipantCheckIn, type ParticipantCheckIn as CheckInState } from "../api/participantCheckIn";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
-import { Button } from "./Button";
 import { formatSubmittedAt } from "./eventFormat";
 import { useSessionGuard } from "./participant/sessionGuard";
 import { participantCardQuery } from "./participant/updateTargets";
 import "./ParticipantCheckIn.css";
 import { qrPath } from "./qrPath";
+import { RetryButton } from "./RetryButton";
 
 /**
- * Arrival QR for the signed-in participant (#284, DEC-071). The value lives only in the query cache:
- * it stays on screen if a later reload fails, and it is never written to web storage. It reloads when
+ * Arrival QR for the signed-in participant (#284, DEC-071). The value stays on screen if a later reload
+ * fails. B6 (#549) keeps the last answer in the phone's offline copy (`offlineSnapshot.ts`) so the QR
+ * opens without a connection (DEC-071: a fixed signed value can be shown offline); logout, a lost
+ * session or another sign-in on the phone removes it. It reloads when
  * `updates.checkIn` changes (#425: the participant poll checks on focus, so the card does not refetch
  * on focus by itself), and the refresh button reloads on demand.
  */
@@ -25,15 +27,9 @@ export function ParticipantCheckIn({ eventId }: { eventId: string }) {
   useSessionGuard(query.error);
 
   const refresh = (
-    <Button
-      type="button"
-      variant="secondary"
-      size={40}
-      loading={query.isFetching}
-      onClick={() => void reloadQuery(query)}
-    >
+    <RetryButton loading={query.isFetching} onClick={() => reloadQuery(query)}>
       새로 고침
-    </Button>
+    </RetryButton>
   );
 
   if (query.isPending) {

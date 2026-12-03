@@ -1,0 +1,111 @@
+.scene-icon-button {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+}
+
+.scene-icon-button .scene-icon {
+  display: block;
+  flex: none;
+}
+
+.scene-icon-button--size-32 {
+  width: 32px;
+  height: 32px;
+}
+
+.scene-icon-button--size-40 {
+  width: 40px;
+  height: 40px;
+}
+
+.scene-icon-button--with-text {
+  width: auto;
+  gap: 4px;
+  white-space: nowrap;
+  word-break: keep-all;
+}
+
+.scene-icon-button--with-text.scene-icon-button--size-32 {
+  padding: 0 12px 0 8px;
+}
+
+.scene-icon-button--with-text.scene-icon-button--size-40 {
+  padding: 0 16px 0 12px;
+}
+
+.scene-icon-button:focus {
+  outline: none;
+}
+
+.scene-icon-button:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.scene-icon-button:disabled {
+  cursor: not-allowed;
+  color: var(--color-text-disabled);
+}
+
+.scene-icon-button--secondary {
+  border-color: var(--color-border-control);
+  background: var(--color-bg-surface);
+}
+
+.scene-icon-button--secondary:hover:not(:disabled),
+.scene-icon-button--secondary:active:not(:disabled) {
+  background: var(--color-bg-subtle);
+}
+
+.scene-icon-button--secondary:disabled {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-subtle);
+}
+
+.scene-icon-button--tertiary {
+  color: var(--color-text-brand);
+}
+
+.scene-icon-button--tertiary:hover:not(:disabled) {
+  background: var(--color-bg-subtle);
+}
+
+.scene-icon-button--tertiary:active:not(:disabled) {
+  background: var(--color-bg-brand-subtle);
+}
+
+/* 손가락으로 누르는 화면: 보이는 크기는 그대로 두고 누르는 영역만 44px 이상으로 넓힌다. */
+@media (pointer: coarse) {
+  .scene-icon-button::after {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+    content: "";
+  }
+}
+
+.scene-icon-button-group {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+
+.scene-icon-button-group--end {
+  margin-left: auto;
+}

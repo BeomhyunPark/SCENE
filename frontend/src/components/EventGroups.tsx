@@ -6,10 +6,10 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { BackLink } from "./BackLink";
 import { withJosa } from "./josa";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail, LifecycleStatus } from "../api/events";
 import {
@@ -37,12 +37,14 @@ import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
+import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
+import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { Button } from "./Button";
 import { Select, type SelectOption } from "./Select";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
-import { readEventAreas } from "./eventLocalState";
 import { AttendanceBar, SlotHeadcount, SlotHeader, SlotLegend } from "./GroupAttendance";
 import {
   ANY,
@@ -67,6 +69,7 @@ import { OperatorShell } from "./OperatorShell";
 import { useBoardDrag, type DragItem, type DragOver } from "./useBoardDrag";
 import { participantLabel } from "./participantLabel";
 import "./EventGroups.css";
+import { RetryButton } from "./RetryButton";
 
 type Notice = { tone: "success" | "info" | "error"; text: string };
 
@@ -128,14 +131,9 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
-      eventAreas={readEventAreas(eventId)}
-      participantsHref={`${eventHref}/participants`}
-      tasksHref={`${eventHref}/tasks`}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={eventHref} aria-label="행사 홈으로">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={eventHref} label="행사 홈으로" />
       }
     >
       <div className="event-groups">
@@ -159,9 +157,9 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
             ) : board.isError ? (
               <div className="event-groups__inline-error">
                 <p>편성판을 불러오지 못했어요.</p>
-                <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(board)}>
+                <RetryButton onClick={() => reloadQuery(board)}>
                   다시 시도
-                </Button>
+                </RetryButton>
               </div>
             ) : (
               <p className="event-groups__muted">편성판을 불러오는 중이에요.</p>
@@ -702,29 +700,11 @@ function Board({
           <div className="event-groups__board-tools">
             {board.groups.length > pageSize ? (
               <div className="event-groups__pager" role="group" aria-label="조 넘겨 보기">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size={32}
-                  disabled={current === 0}
-                  aria-label="이전 조"
-                  onClick={() => setPage(current - 1)}
-                >
-                  ‹
-                </Button>
+                <IconButton label="이전 조" icon={<ChevronLeftIcon />} disabled={current === 0} onClick={() => setPage(current - 1)} />
                 <span className="event-groups__pager-page" aria-live="polite">
                   {current + 1} / {pages}
                 </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size={32}
-                  disabled={current >= pages - 1}
-                  aria-label="다음 조"
-                  onClick={() => setPage(current + 1)}
-                >
-                  ›
-                </Button>
+                <IconButton label="다음 조" icon={<ChevronRightIcon />} disabled={current >= pages - 1} onClick={() => setPage(current + 1)} />
               </div>
             ) : null}
             {editable ? (
@@ -740,9 +720,9 @@ function Board({
                   placeholder={nextGroupName(board.groups)}
                   onChange={(change) => setNewName(change.target.value)}
                 />
-                <Button type="submit" variant="secondary" size={32} disabled={busy}>
-                  + 조 추가
-                </Button>
+                <LeadingIconButton type="submit" icon={<PlusIcon />} aria-label="+ 조 추가" disabled={busy}>
+                  조 추가
+                </LeadingIconButton>
               </form>
             ) : null}
           </div>
@@ -954,14 +934,12 @@ function Board({
         <ConfirmDialog
           title={`${withJosa(deleting.name, "을/를")} 지울까요?`}
           onClose={() => setDeleting(null)}
-          footer={
+          dismiss="취소"
+          actions={
             <>
-              <Button type="button" variant="secondary" size={40} onClick={() => setDeleting(null)}>
-                취소
-              </Button>
-              <Button type="button" variant="danger" size={40} loading={busy} onClick={() => remove(deleting)}>
+              <DialogAction variant="danger" loading={busy} onClick={() => remove(deleting)}>
                 지우기
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -1083,11 +1061,17 @@ function AnswerSelect({
 }
 
 /** "94 김하늘" on a tint of the GENDER answer; the gender is also in words for screen readers and the title. */
-function NamePill({ person, compact = false }: { person: BoardParticipant; compact?: boolean }) {
+/**
+ * `link`: the name opens 신청 상세 (I6 #348). A selectable 미배정 card leaves it off: there pressing the name
+ * picks the person ("이름을 눌러 고른 뒤 조로 보내요").
+ */
+function NamePill({ person, compact = false, link = true }: { person: BoardParticipant; compact?: boolean; link?: boolean }) {
   const tone = person.gender?.optionId === "opt_male" ? "male" : person.gender?.optionId === "opt_female" ? "female" : "none";
   return (
     <span className={`event-groups__pill-name event-groups__pill-name--${tone}${person.leader ? " event-groups__pill-name--leader" : ""}`}>
-      <span className="event-groups__name">{participantLabel(person)}</span>
+      <ApplicantLink applicationId={link ? person.applicationId : null} className="event-groups__name">
+        {participantLabel(person)}
+      </ApplicantLink>
       {person.gender ? <span className="event-groups__visually-hidden"> ({person.gender.label})</span> : null}
       {person.newcomer ? (
         compact ? (
@@ -1203,7 +1187,8 @@ function PoolCard({
         {selectable ? (
           <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`${label} 고르기`} />
         ) : null}
-        <NamePill person={person} />
+        <NamePill person={person} link={!selectable} />
+        {selectable ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}
         {selectable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, true)} /> : null}
       </span>
       <span className="event-groups__pool-slots">
@@ -1392,12 +1377,6 @@ function GroupCard({
             >
               이름
             </Button>
-            <Button type="button" variant="tertiary" size={32} disabled={busy || first} onClick={() => onShift(-1)} aria-label={`${group.name} 앞으로`}>
-              앞으로
-            </Button>
-            <Button type="button" variant="tertiary" size={32} disabled={busy || last} onClick={() => onShift(1)} aria-label={`${group.name} 뒤로`}>
-              뒤로
-            </Button>
             <Button
               type="button"
               variant="tertiary"
@@ -1411,6 +1390,10 @@ function GroupCard({
             >
               삭제
             </Button>
+            <IconButtonGroup label={`${group.name} 순서`} end>
+              <IconButton variant="tertiary" label={`${group.name} 앞으로`} icon={<ChevronLeftIcon />} disabled={busy || first} onClick={() => onShift(-1)} />
+              <IconButton variant="tertiary" label={`${group.name} 뒤로`} icon={<ChevronRightIcon />} disabled={busy || last} onClick={() => onShift(1)} />
+            </IconButtonGroup>
           </div>
         ) : null}
       </header>
@@ -1527,14 +1510,12 @@ function PublishDialog({
     <ConfirmDialog
       title={state.unassigned !== null ? `미배정 ${count(unassigned)}명을 두고 공개할까요?` : "참가자에게 조 편성을 공개할까요?"}
       onClose={onCancel}
-      footer={
+      dismiss="취소"
+      actions={
         <>
-          <Button type="button" variant="secondary" size={40} onClick={onCancel}>
-            취소
-          </Button>
-          <Button type="button" variant="primary" size={40} loading={busy} onClick={onConfirm}>
+          <DialogAction variant="primary" loading={busy} onClick={onConfirm}>
             {state.unassigned !== null ? "미배정 두고 공개" : "공개"}
-          </Button>
+          </DialogAction>
         </>
       }
     >

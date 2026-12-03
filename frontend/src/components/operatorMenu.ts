@@ -11,6 +11,7 @@ import briefcase from "../assets/event-nav/briefcase.svg";
 import squares from "../assets/event-nav/squares.svg";
 import gear from "../assets/event-nav/gear.svg";
 import bed from "../assets/event-nav/bed.svg";
+import clockCounter from "../assets/event-nav/clock-counter.svg";
 
 export function matchesPath(pathname: string, href?: string): boolean {
   if (!href) return false;
@@ -58,9 +59,6 @@ function withoutPending(sections: MenuSection[]): MenuSection[] {
 export type OperatorMenu = {
   eventName?: string;
   eventHref?: string;
-  eventAreas?: string[];
-  participantsHref?: string;
-  tasksHref?: string;
   spaceName?: string;
   /** Unread notifications of this event as badge text ("3", "99+"), or null (#436). Events only. */
   notificationsBadge?: string | null;
@@ -101,7 +99,7 @@ export type MenuSection = { label?: string; items: MenuItem[] };
 
 /** The operator menu for this place: the organization menus, or the menus of one event. */
 export function operatorMenuSections(menu: OperatorMenu, pathname: string): MenuSection[] {
-  const { eventName, eventHref, eventAreas = [], participantsHref, tasksHref, notificationsBadge = null } = menu;
+  const { eventName, eventHref, notificationsBadge = null } = menu;
   const item = (key: MenuKey, label: string, icon: string, to: string | undefined, current = matchesPath(pathname, to)) => ({
     key,
     label,
@@ -131,8 +129,9 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
     sections.push({
       label: "행사 운영",
       items: [
-        ...(eventAreas.includes("tasks") ? [item("tasks", "준비 업무", clipboard, tasksHref)] : []),
-        ...(eventAreas.includes("participants") ? [item("participants", "참가 현황", address, participantsHref)] : []),
+        // 준비 업무·참가 현황 always show (#517): the menu is the same in every tab, device and screen.
+        item("tasks", "준비 업무", clipboard, `${eventHref}/tasks`),
+        item("participants", "참가 현황", address, `${eventHref}/participants`),
         item("field", "현장 운영", chartLine, `${eventHref}/field`),
         // 식수 현황 (#454, DEC-089 §11): its own page next to 현장 운영, read on a phone before each meal.
         item("meals", "식수 현황", note, `${eventHref}/meals`),
@@ -148,6 +147,8 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
     items: [
       // 다른 기능 시작 (#266) only opens "준비 중" until areas can be picked and stored: hidden (#495).
       { ...item("areas", "다른 기능 시작", squares, eventHref ? `${eventHref}/areas` : undefined), pending: true },
+      // 기록 (I7 #280, DEC-094): this event's change history. The organization 기록 above stays hidden.
+      item("history", "기록", clockCounter, eventHref ? `${eventHref}/history` : undefined),
       item("settings", "설정", gear, eventHref ? `${eventHref}/settings` : undefined),
     ],
   });
@@ -160,8 +161,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
  * addresses and the current page match the sidebar. Outside an event only organization menus
  * (행사 · 알림 · 멤버, #376); inside an event 홈 · 현장 운영 · 참가 현황 · 알림. Inside an event 알림
  * is that event's list with the unread badge (#436); while the event is still loading it falls back
- * to the organization's page. 참가 현황 shows only when that area is on; everything else is in 전체
- * 메뉴.
+ * to the organization's page. Everything else is in 전체 메뉴.
  */
 export function bottomNavItems(menu: OperatorMenu, pathname: string): MenuItem[] {
   const all = operatorMenuSections(menu, pathname).flatMap((section) => section.items);

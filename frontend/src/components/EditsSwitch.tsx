@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { isApiError } from "../api/errors";
 import { setAcceptingEdits, type FormDetail } from "../api/forms";
-import { Button } from "./Button";
+import { Switch } from "./Switch";
 
 /**
  * "신청 수정 받기" (DEC-078 §6, #427): whether participants may still change what they submitted,
@@ -44,27 +44,23 @@ export function EditsSwitch({
   let note: string;
   if (ended) note = "행사가 끝나서 신청을 고칠 수 없어요.";
   // "신청은 닫혔지만" only once applications came in and were closed (#498); before opening it reads as open.
-  else if (on) note = form.acceptingApplications || !form.locked ? "참가자가 낸 신청을 직접 고칠 수 있어요." : "신청은 닫혔지만 이미 낸 신청은 고칠 수 있어요.";
+  else if (on) note = form.registration !== "CLOSED" || !form.locked ? "참가자가 낸 신청을 직접 고칠 수 있어요." : "신청은 닫혔지만 이미 낸 신청은 고칠 수 있어요.";
   else note = "참가자는 낸 신청을 보기만 해요.";
 
   return (
     <section className="registration-setup__edits" aria-labelledby="registration-edits-title">
       <div className="registration-setup__edits-copy">
         <h3 id="registration-edits-title">신청 수정 받기</h3>
-        <p>
-          <strong>{on ? "받는 중" : "받지 않음"}</strong> · {note}
-        </p>
+        <p>{note}</p>
       </div>
       {canWrite && !ended ? (
-        on ? (
-          <Button type="button" variant="secondary" size={40} loading={pending} onClick={() => void change(false)}>
-            수정 닫기
-          </Button>
-        ) : (
-          <Button type="button" variant="secondary" size={40} loading={pending} disabled={!canOpen} onClick={() => void change(true)}>
-            수정 받기
-          </Button>
-        )
+        <Switch
+          aria-labelledby="registration-edits-title"
+          checked={on}
+          pending={pending}
+          disabled={!on && !canOpen}
+          onChange={(next) => void change(next)}
+        />
       ) : null}
       {canWrite && !ended && !on && !canOpen ? (
         <p className="registration-setup__note">행사를 시작하면 수정을 받을 수 있어요.</p>

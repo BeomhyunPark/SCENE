@@ -3,12 +3,15 @@ package app.scene.event.notification;
 import app.scene.event.notification.mapper.NotificationMapper;
 import app.scene.event.notification.mapper.NotificationQueryMapper;
 import app.scene.event.notification.param.NotificationParam;
+import app.scene.event.notification.push.ParticipantPush;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -29,6 +32,10 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Two makers for the same recipient, kind and target at the same instant can each leave one
  * unread row; callers that publish hold the event row lock, so this does not happen in practice.
  *
+ * <p><b>Push.</b> {@link #toParticipants} hands the same recipients to {@link ParticipantPush},
+ * which sends a web push after commit for the kinds it sends (D7, DEC-098). Who gets what is
+ * decided here only.
+ *
  * <p><b>Reading.</b> {@link #summary} (latest {@code seq} and unread count, one statement), {@link
  * #page}, {@link #markRead}. For notices: {@link #markTargetReadForAll} when a notice is archived
  * and {@link #unreadTargets} for the list's {@code unread} flag.
@@ -44,19 +51,26 @@ public class Notifications {
   private final NotificationMapper notifications;
   private final NotificationQueryMapper queries;
   private final Clock clock;
+  private final ParticipantPush push;
 
   public Notifications(
-      NotificationMapper notifications, NotificationQueryMapper queries, Clock clock) {
+      NotificationMapper notifications,
+      NotificationQueryMapper queries,
+      Clock clock,
+      ParticipantPush push) {
     this.notifications = notifications;
     this.queries = queries;
     this.clock = clock;
+    this.push = push;
   }
 
   /** One notification for each participant id, in the caller's transaction. Returns rows made. */
   @Transactional(propagation = Propagation.MANDATORY)
   public int toParticipants(
       UUID spaceId, UUID eventId, Collection<UUID> participantIds, NotificationDraft draft) {
-    return insert(spaceId, eventId, RecipientKind.PARTICIPANT, participantIds, draft);
+    int made = insert(spaceId, eventId, RecipientKind.PARTICIPANT, participantIds, draft);
+    push.notified(spaceId, eventId, participantIds, draft);
+    return made;
   }
 
   /** One notification for each operator user id, in the caller's transaction. */
@@ -169,6 +183,25 @@ public class Notifications {
     return new HashSet<>(
         queries.findUnreadTargets(
             NotificationParam.of(recipient).target(targetType, null).ids(targetIds)));
+  }
+
+  /**
+   * Participant read counts of the given targets (D6): who received a notification pointing at
+   * each, still has a {@code SUBMITTED} application, and has none of them unread. A target nobody
+   * active received is missing from the map. One statement; reads only.
+   */
+  public Map<UUID, TargetReads> participantReads(
+      UUID spaceId, UUID eventId, String targetType, Collection<UUID> targetIds) {
+    if (targetIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<UUID, TargetReads> out = new HashMap<>();
+    for (TargetReads row :
+        queries.findParticipantReads(
+            spaceId, eventId, targetType, new ArrayList<>(new LinkedHashSet<>(targetIds)))) {
+      out.put(row.targetId(), row);
+    }
+    return out;
   }
 
   /** Whether the recipient has an unread notification pointing at the target. */

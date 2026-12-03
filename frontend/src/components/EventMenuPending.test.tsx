@@ -23,7 +23,7 @@ describe("event sidebar pending menus", () => {
       </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole("button", { name: "들어가기" }));
-    fireEvent.click(await screen.findByRole("button", { name: /Local event/ }));
+    fireEvent.click(await screen.findByRole("link", { name: /Local event/ }));
     await screen.findAllByRole("link", { name: "현장 운영" });
     expect(screen.queryByRole("link", { name: "다른 기능 시작" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "주소로 열기" }));
@@ -42,7 +42,7 @@ describe("event sidebar pending menus", () => {
       </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole("button", { name: "들어가기" }));
-    fireEvent.click(await screen.findByRole("button", { name: /Local event/ }));
+    fireEvent.click(await screen.findByRole("link", { name: /Local event/ }));
     // The sidebar; the phone bottom bar repeats 현장 운영 and jsdom shows both.
     const sidebar = async () => within(await screen.findByRole("navigation", { name: "운영 메뉴" }));
     // Only the event sidebar has 현장 운영 (#376), so wait for the event to open.

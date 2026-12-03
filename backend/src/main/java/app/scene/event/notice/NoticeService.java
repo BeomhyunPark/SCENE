@@ -20,6 +20,7 @@ import app.scene.event.notice.mapper.NoticeMapper;
 import app.scene.event.notice.mapper.NoticeQueryMapper;
 import app.scene.event.notification.NotificationDraft;
 import app.scene.event.notification.Notifications;
+import app.scene.event.notification.TargetReads;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -131,9 +132,11 @@ public class NoticeService {
       rows.removeIf(row -> !operatorKey(row).isAfter(cursor));
     }
     boolean more = rows.size() > size;
+    List<NoticeRow> page = rows.subList(0, Math.min(rows.size(), size));
+    Map<UUID, TargetReads> reads = reads(spaceId, eventId, page);
     List<Notice> items = new ArrayList<>();
-    for (NoticeRow row : rows.subList(0, Math.min(rows.size(), size))) {
-      items.add(view(row));
+    for (NoticeRow row : page) {
+      items.add(view(row, reads));
     }
     String next = more ? operatorKey(rows.get(size - 1)).encode() : null;
     int pinnedCount = queries.findPinnedIds(spaceId, eventId).size();
@@ -552,7 +555,35 @@ public class NoticeService {
     return out;
   }
 
+  /** One notice with its read count (one more statement when it has one). */
   Notice view(NoticeRow row) {
+    return view(row, reads(row.spaceId(), row.eventId(), List.of(row)));
+  }
+
+  /**
+   * D6 read counts of the rows that have one: {@code PUBLISHED} and seen by participants. One
+   * statement for the whole page, none when no row qualifies. Reads only (no write per request).
+   */
+  private Map<UUID, TargetReads> reads(UUID spaceId, UUID eventId, List<NoticeRow> rows) {
+    List<UUID> ids = new ArrayList<>();
+    for (NoticeRow row : rows) {
+      if (countsReads(row)) {
+        ids.add(row.id());
+      }
+    }
+    return notifications.participantReads(spaceId, eventId, TARGET_TYPE, ids);
+  }
+
+  private boolean countsReads(NoticeRow row) {
+    return row.isPublished() && Audience.read(json, row.audience()).includesParticipants();
+  }
+
+  private Notice view(NoticeRow row, Map<UUID, TargetReads> reads) {
+    Notice.Reads count = null;
+    if (countsReads(row)) {
+      TargetReads found = reads.get(row.id());
+      count = found == null ? Notice.Reads.NONE : new Notice.Reads(found.read(), found.total());
+    }
     List<Notice.AudienceEntry> audience = new ArrayList<>();
     for (Audience.Entry entry : Audience.read(json, row.audience()).entries()) {
       audience.add(new Notice.AudienceEntry(entry.type()));
@@ -572,7 +603,8 @@ public class NoticeService {
         row.archivedAt(),
         row.createdByDisplayName(),
         row.updatedByDisplayName(),
-        row.updatedAt());
+        row.updatedAt(),
+        count);
   }
 
   private static NoticeCursor operatorKey(NoticeRow row) {

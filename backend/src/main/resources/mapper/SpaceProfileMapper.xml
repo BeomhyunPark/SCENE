@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.space.organization.mapper.SpaceProfileMapper">
+
+  <select id="lockCreator" resultType="int">
+    SELECT 1 FROM (
+      SELECT pg_advisory_xact_lock(hashtextextended('space-create:' || #{userId}::text, 584))
+    ) AS locked
+  </select>
+
+  <insert id="insertSpace">
+    INSERT INTO spaces (id, name, region, contact_phone, leader_name)
+    VALUES (#{id}, #{name}, #{region}, #{contactPhone}, #{leaderName})
+  </insert>
+
+  <insert id="insertOwner">
+    INSERT INTO members (space_id, user_id, role, status)
+    VALUES (#{spaceId}, #{userId}, 'OWNER', 'ACTIVE')
+  </insert>
+
+  <select id="find" resultType="app.scene.space.organization.SpaceProfile">
+    SELECT id AS space_id, name, region, contact_phone, leader_name
+    FROM spaces
+    WHERE id = #{spaceId}
+  </select>
+
+  <select id="findForUpdate" resultType="app.scene.space.organization.SpaceProfile">
+    SELECT id AS space_id, name, region, contact_phone, leader_name
+    FROM spaces
+    WHERE id = #{spaceId}
+    FOR UPDATE
+  </select>
+
+  <update id="update">
+    UPDATE spaces
+    SET name = #{name}, region = #{region}, contact_phone = #{contactPhone}, leader_name = #{leaderName}
+    WHERE id = #{id}
+  </update>
+
+</mapper>

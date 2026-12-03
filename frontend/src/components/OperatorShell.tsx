@@ -50,9 +50,6 @@ export function OperatorShell({
   action,
   eventName,
   eventHref,
-  eventAreas = [],
-  participantsHref,
-  tasksHref,
   framed,
   wide,
   spaceName,
@@ -63,9 +60,6 @@ export function OperatorShell({
   action?: ReactNode;
   eventName?: string;
   eventHref?: string;
-  eventAreas?: string[];
-  participantsHref?: string;
-  tasksHref?: string;
   framed?: boolean;
   /** The body uses the whole window width instead of the 1128px column (참가 현황 sheet, #509). */
   wide?: boolean;
@@ -77,7 +71,7 @@ export function OperatorShell({
   useOperatorUpdatesPolling(eventId);
   const updates = useOperatorUpdatesValue(eventId);
   const notificationsBadge = updates ? badgeText(updates.notifications.unreadCount) : null;
-  const menu = { eventName, eventHref, eventAreas, participantsHref, tasksHref, spaceName, notificationsBadge };
+  const menu = { eventName, eventHref, spaceName, notificationsBadge };
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const boot = useBootEntrance();
   const drawerId = useId();

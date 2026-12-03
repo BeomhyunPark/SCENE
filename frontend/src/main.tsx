@@ -9,6 +9,7 @@ import "@fontsource/noto-sans-kr/latin-500.css";
 import "@fontsource/noto-sans-kr/latin-700.css";
 import "./styles/global.css";
 import { App } from "./App";
+import { setUpParticipantPwa } from "./pwa/participantPwa";
 
 const root = document.getElementById("root");
 if (!root) {
@@ -20,6 +21,8 @@ async function start(appRoot: HTMLElement): Promise<void> {
     const { worker } = await import("./mocks/browser");
     await worker.start({ onUnhandledFrame: "bypass" });
   }
+
+  setUpParticipantPwa({ production: import.meta.env.PROD, pathname: window.location.pathname });
 
   createRoot(appRoot).render(
     <StrictMode>

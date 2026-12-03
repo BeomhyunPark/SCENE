@@ -200,6 +200,27 @@
   gap: 12px;
 }
 
+.notice-detail__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.notice-detail__heading {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.notice-detail__tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
 .notice-detail__title {
   margin: 0;
   font: var(--scene-heading-m);
@@ -318,6 +339,16 @@
   padding: 12px;
   border-radius: 12px;
   background: var(--color-bg-subtle);
+}
+
+/* C7: the schedule was published and this draft came from it. */
+.notice-form__from-schedule {
+  margin: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--color-success-bg);
+  color: var(--color-success-fg);
+  font: var(--scene-body-m);
 }
 
 .notice-form__alert {
