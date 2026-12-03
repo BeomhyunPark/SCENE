@@ -92,7 +92,10 @@ function ApplyForm({
       <p className="participant-gate__body">질문에 답해 주세요. (필수) 표시는 꼭 답해야 해요.</p>
       {/* #555: the one shared address opens this form while applications are open, also for people who applied. */}
       <p className="participant-gate__body">
-        이미 신청했다면 <Link to={`/participate/${eventId}`}>들어가기</Link>
+        이미 신청했다면{" "}
+        <Link className="participant-gate__link" to={`/participate/${eventId}`}>
+          들어가기
+        </Link>
       </p>
       <form
         className="participant-gate__form"
