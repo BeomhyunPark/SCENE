@@ -163,7 +163,7 @@ IP는 nginx가 넘기는 `CF-Connecting-IP`(→ `X-Forwarded-For`, `SERVER_FORWA
 - 서버가 멈추면: 가동 확인 알림(8절)이 먼저 온다. Surface 재부팅 → 재부팅 알림을 기다린다(9절). 모든 서비스가 `restart: unless-stopped`라서 부팅 후 자동으로 올라오고, `boot-check.sh`가 결과를 알린다. 알림이 없으면 `~/scene/deploy/home/boot-check.sh --report`.
 - 수련회 기간에는 배포 동결 중이다(10절). 급한 수정만 10.3의 순서로 배포한다.
 - 장애가 하루 이상 이어지면: 최신 백업을 클라우드 VM에 복구하고 터널 토큰만 옮겨 같은 주소로 띄운다(compose 파일이 같다).
-- 서버에 닿지 않는 동안 참가자 휴대폰은 마지막으로 받은 홈·일정·공지·도착 QR을 보인다(DEC-092, 한 번이라도 연 휴대폰만). 현장 체크인은 서버가 필요하므로 명단 CSV로 이어 간다.
+- 서버에 닿지 않는 동안 참가자 휴대폰은 마지막으로 받은 홈·일정·공지·도착 QR을 보인다(DEC-093, 한 번이라도 연 휴대폰만). 현장 체크인은 서버가 필요하므로 명단 CSV로 이어 간다.
 - 참가자 서비스 워커(`/sw.js`)를 끄려면: `frontend/pwa/participant-sw.js`의 내용을 `self.addEventListener("install", () => self.skipWaiting()); self.addEventListener("activate", () => self.registration.unregister());` 두 줄로 바꾸고 `frontend/src/main.tsx`의 `setUpParticipantPwa` 호출을 빼서 배포한다. 다음 방문에 휴대폰의 워커가 스스로 지워진다. 화면 코드만 되돌리면 이미 설치된 워커는 남는다(온라인에서는 네트워크 우선이라 새 화면이 나온다). 배포 뒤 `curl -sI https://<도메인>/sw.js`의 `Cache-Control: no-store`와 Cloudflare `cf-cache-status`가 `HIT`가 아닌지 본다.
 
 ## 7. 아직 하지 않은 것

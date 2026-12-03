@@ -229,7 +229,7 @@ api.md로 옮겼다([운영자 알림·갱신 확인](../../backend/docs/api.md#
 - 합치기: 읽지 않은 같은 종류·대상이 있으면 행이 하나이고 `count`가 오른다.
 - `operator_notices`의 기존 행이 옮겨지고 읽은 상태다. (#436에서 `OperatorNoticeMigrationIT`·`OperatorNotificationHttpIT`·`OperatorUpdatesCostIT`로 확인했다)
 
-## 11. 오프라인 보기와 홈 화면 추가 (B6, DEC-092)
+## 11. 오프라인 보기와 홈 화면 추가 (B6, DEC-093)
 
 서버 계약은 바뀌지 않는다. 화면이 지키는 규칙이다.
 

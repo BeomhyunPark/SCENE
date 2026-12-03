@@ -1,11 +1,11 @@
-# B6 오프라인 보기·홈 화면 추가 확인 기록 (#549, DEC-092)
+# B6 오프라인 보기·홈 화면 추가 확인 기록 (#549, DEC-093)
 
 - 날짜: 2026-12-03 KST, 클라우드 세션
 - 브랜치: `claude/b6-participant-pwa-offline`
 
 | 구분 | 무엇 | 결과 |
 |---|---|---|
-| 문서 작성 | DEC-092, 참가자 홈 계약 §11, 보안 §3, 홈서버 운영 §6(끄는 법), 로드맵 상태 줄 | 작성 |
+| 문서 작성 | DEC-093, 참가자 홈 계약 §11, 보안 §3, 홈서버 운영 §6(끄는 법), 로드맵 상태 줄 | 작성 |
 | 화면 검증 | `pnpm typecheck`·`lint`·`test`·`build` | 통과. 테스트 111파일 872개(새 `ParticipantOffline.test.tsx` 14개, `participantPwa.test.ts` 5개) |
 | 목업 확인 | 위 테스트(MSW): 저장·복원·로그아웃(실패 포함)·세션 끝·다른 참가자·다른 행사·만료·시작 주소·다시 연결 | 통과 |
 | 실제 서버 확인 | 로컬 서버(`local` 프로필, PostgreSQL 16, 빈 DB에서 Flyway 전부) + **빌드 결과물**(`dist`)을 [serve.cjs](serve.cjs)로 띄움(`frontend/nginx.conf`와 같은 캐시 헤더, `/api`는 로컬 서버로) + Chromium 390×844. [flow.cjs](flow.cjs), 기록 [click-log.txt](click-log.txt) | 아래 단계 모두 통과 |
@@ -38,4 +38,4 @@
 
 - 실제 휴대폰(iOS·안드로이드)의 홈 화면 추가와 비행기 모드, Cloudflare Tunnel 뒤의 `sw.js` 캐시 상태(`cf-cache-status`).
 - Cloudflare가 집 서버 정전 때 돌려주는 5xx에서 저장된 셸이 열리는 경로는 코드(`page()`의 `status >= 500`)와 목업 테스트(`502`면 저장본, `401`이면 들어오기 화면)로만 확인했다.
-- 끊긴 동안의 내 조·숙소 카드는 "불러오지 못했어요"다(DEC-092 결정 대기 3).
+- 끊긴 동안의 내 조·숙소 카드는 "불러오지 못했어요"다(DEC-093 결정 대기 3).
