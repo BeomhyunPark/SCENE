@@ -35,9 +35,9 @@
       #{id}, #{spaceId}, #{name}, 'DRAFT', 0, #{startDate}, #{endDate}, #{place}, #{eventType})
   </insert>
 
-  <update id="updateName">
+  <update id="updateDetails">
     UPDATE events
-    SET name = #{name}
+    SET name = #{name}, start_date = #{startDate}, end_date = #{endDate}, place = #{place}
     WHERE id = #{eventId} AND space_id = #{spaceId}
   </update>
 
