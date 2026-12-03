@@ -14,6 +14,7 @@ import { PinFields } from "./apply/PinFields";
 import { lockWait, pinProblem } from "./apply/pinRules";
 import { toAnswerItems } from "./apply/answerModel";
 import { useAnswerDraft } from "./apply/useAnswerDraft";
+import { RetryButton } from "./RetryButton";
 
 export function PublicApply() {
   const { eventId = "", formId = "" } = useParams();
@@ -36,9 +37,9 @@ export function PublicApply() {
       <ParticipantFrame title={formTitle(form.error)}>
         <p className="participant-gate__body">{formBody(form.error)}</p>
         {isClosed(form.error) ? null : (
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(form)}>
+          <RetryButton onClick={() => reloadQuery(form)}>
             다시 시도
-          </Button>
+          </RetryButton>
         )}
       </ParticipantFrame>
     );

@@ -19,6 +19,7 @@ import { IssuedInvitationNotice } from "./EventOperators";
 import { formatSubmittedAt, spaceRoleLabel } from "./eventFormat";
 import { SpacePage } from "./SpacePage";
 import "./EventHome.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * Organization 멤버 page (#376): the member list (#362) and, for OWNER and ADMIN, invitations. It is
@@ -90,9 +91,9 @@ function Members({ spaceId, action }: { spaceId: string; action: ReactNode }) {
       {members.isError ? (
         <>
           <p>멤버를 불러오지 못했어요.</p>
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(members)}>
+          <RetryButton onClick={() => reloadQuery(members)}>
             다시 시도
-          </Button>
+          </RetryButton>
         </>
       ) : null}
       {members.data ? (
@@ -295,9 +296,9 @@ function SpaceInvitations({
       {invitations.isError ? (
         <>
           <p>초대를 불러오지 못했어요.</p>
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(invitations)}>
+          <RetryButton onClick={() => reloadQuery(invitations)}>
             다시 시도
-          </Button>
+          </RetryButton>
         </>
       ) : null}
       {invitations.data && invitations.data.items.length === 0 ? <p>대기 중인 초대가 없어요.</p> : null}

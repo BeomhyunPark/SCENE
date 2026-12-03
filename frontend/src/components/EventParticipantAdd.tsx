@@ -14,6 +14,7 @@ import { OperatorAnswerForm } from "./OperatorAnswerForm";
 import { addBlocked, hasConsent, operatorFields, useEffectivePermissions } from "./operatorAnswers";
 import { OperatorShell } from "./OperatorShell";
 import "./EventHome.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * 참가자 직접 추가 (DEC-088 §3, A12 #462): an operator adds a person who did not apply, also after
@@ -52,9 +53,9 @@ function Add({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
     body = (
       <>
         <p role="alert">불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => (forms.isError ? reloadQuery(forms) : reloadQuery(form))}>
+        <RetryButton onClick={() => (forms.isError ? reloadQuery(forms) : reloadQuery(form))}>
           다시 시도
-        </Button>
+        </RetryButton>
       </>
     );
   } else if (forms.isSuccess && !formId) {

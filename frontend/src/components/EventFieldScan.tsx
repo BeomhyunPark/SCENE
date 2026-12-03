@@ -7,6 +7,7 @@ import { formatSubmittedAt } from "./eventFormat";
 import { participantLabel } from "./participantLabel";
 import { CameraError, startQrCamera, type CameraFailure } from "./qrCamera";
 import { isEventBlocked, type ActionDelivery, type CheckInAction } from "./useCheckInQueue";
+import { RetryButton } from "./RetryButton";
 
 /** A just-handled QR read again within this window after "다음 스캔" is ignored (#286). */
 const REPEAT_MS = 2500;
@@ -137,9 +138,9 @@ export function FieldScan({
               이름으로 찾기
             </Button>
             {camera === "denied" || camera === "busy" || camera === "failed" ? (
-              <Button type="button" variant="secondary" size={40} onClick={retryCamera}>
+              <RetryButton onClick={retryCamera}>
                 다시 시도
-              </Button>
+              </RetryButton>
             ) : null}
           </div>
         </div>

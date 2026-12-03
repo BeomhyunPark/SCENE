@@ -1,12 +1,12 @@
 import { Link } from "react-router";
 import { isApiError } from "../../api/errors";
 import { reloadQuery } from "../../api/queryClient";
-import { Button } from "../Button";
 import { formatPublishedAt } from "../eventFormat";
 import { participantLabel } from "../participantLabel";
 import { useGroupMemberQuery, useParticipantGroupQuery } from "./groupQuery";
 import { attendanceText, lodgingText, spanText } from "./groupStatusView";
 import { participantPath } from "./participantTabs";
+import { RetryButton } from "../RetryButton";
 
 /**
  * 조원 상세 (F3, DEC-083 §3): one member of the leader's group, opened from 조원 현황. The server logs
@@ -35,9 +35,9 @@ export function GroupMemberDetail({ eventId, participantId }: { eventId: string;
     ) : (
       <>
         <p className="participant-gate__body">조원 정보를 불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(query)}>
+        <RetryButton onClick={() => reloadQuery(query)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </>
     );
   } else {

@@ -10,6 +10,7 @@ import { useCurrentSpace } from "../api/useCurrentSpace";
 import { Button } from "./Button";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
+import { RetryButton } from "./RetryButton";
 
 function useOperatorEvent(eventId: string) {
   return useQuery({
@@ -63,9 +64,9 @@ export function EventScreen({
         message="불러오지 못했어요."
         spaceName={spaceName}
         action={
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(event)}>
+          <RetryButton onClick={() => reloadQuery(event)}>
             다시 시도
-          </Button>
+          </RetryButton>
         }
       />
     );

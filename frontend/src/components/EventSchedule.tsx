@@ -27,6 +27,7 @@ import { clockOf, isPast, nowLineMinute, nowOnDay, zonedClock } from "./timetabl
 import { useMinuteClock } from "./useMinuteClock";
 import "./EventGroups.css";
 import "./EventSchedule.css";
+import { RetryButton } from "./RetryButton";
 
 export type ScheduleNotice = { tone: "success" | "info" | "error"; text: string };
 
@@ -93,9 +94,9 @@ function ScheduleFrame({ event, spaceName }: { event: EventDetail; spaceName?: s
           ) : board.isError ? (
             <div className="event-groups__inline-error">
               <p>일정표를 불러오지 못했어요.</p>
-              <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(board)}>
+              <RetryButton onClick={() => reloadQuery(board)}>
                 다시 시도
-              </Button>
+              </RetryButton>
             </div>
           ) : (
             <p className="event-groups__muted">일정표를 불러오는 중이에요.</p>

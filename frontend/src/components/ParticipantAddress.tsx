@@ -7,6 +7,7 @@ import { Button } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { qrPath } from "./qrPath";
 import "./ParticipantAddress.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * 주소·QR (#497, #483 제안 2): the apply address and the participant address used to sit under the
@@ -62,9 +63,9 @@ function ApplyAddress({ eventId }: { eventId: string }) {
           <>
             <p className="address-sheet__hint">불러오지 못했어요.</p>
             <div className="address-sheet__actions">
-              <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(forms)}>
+              <RetryButton onClick={() => reloadQuery(forms)}>
                 다시 시도
-              </Button>
+              </RetryButton>
             </div>
           </>
         ) : null}

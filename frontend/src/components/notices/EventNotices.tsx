@@ -12,6 +12,7 @@ import { OperatorShell } from "../OperatorShell";
 import { AUDIENCE_LABEL, noticesHref, noticeStamp } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
 import "./Notices.css";
+import { RetryButton } from "../RetryButton";
 
 const FILTERS: { status: NoticeStatus; label: string; empty: string }[] = [
   { status: "PUBLISHED", label: "발행", empty: "발행한 공지가 없어요." },
@@ -109,9 +110,9 @@ function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: stri
         {notices.isError ? (
           <div className="notices__retry">
             <p className="notices__support">불러오지 못했어요.</p>
-            <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(notices)}>
+            <RetryButton onClick={() => reloadQuery(notices)}>
               다시 시도
-            </Button>
+            </RetryButton>
           </div>
         ) : null}
         {notices.isSuccess && items.length === 0 ? <p className="notices__empty">{filter.empty}</p> : null}

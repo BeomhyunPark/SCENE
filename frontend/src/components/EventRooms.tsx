@@ -71,6 +71,7 @@ import {
 import { useBoardDrag, type DragOver } from "./useBoardDrag";
 import "./EventGroups.css";
 import "./EventRooms.css";
+import { RetryButton } from "./RetryButton";
 
 type Notice = { tone: "success" | "info" | "error"; text: string };
 type Publishing = { unassigned: number | null; notLodging: number | null; stale: boolean; notify: boolean };
@@ -143,9 +144,9 @@ function RoomsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             ) : board.isError ? (
               <div className="event-groups__inline-error">
                 <p>숙소 배정판을 불러오지 못했어요.</p>
-                <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(board)}>
+                <RetryButton onClick={() => reloadQuery(board)}>
                   다시 시도
-                </Button>
+                </RetryButton>
               </div>
             ) : (
               <p className="event-groups__muted">숙소 배정판을 불러오는 중이에요.</p>

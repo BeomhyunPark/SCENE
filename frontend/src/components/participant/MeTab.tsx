@@ -25,6 +25,7 @@ import { useParticipantFeed } from "./participantFeed";
 import { participantPath } from "./participantTabs";
 import { useSessionGuard } from "./sessionGuard";
 import { participantCardQuery } from "./updateTargets";
+import { RetryButton } from "../RetryButton";
 
 type MeNotice = { saved?: boolean; closed?: boolean };
 
@@ -102,9 +103,9 @@ function MyApplication() {
     return (
       <HomeCard title="내 신청">
         <EmptyNote>신청을 불러오지 못했어요.</EmptyNote>
-        <Button type="button" variant="secondary" size={40} loading={query.isFetching} onClick={() => void reloadQuery(query)}>
+        <RetryButton loading={query.isFetching} onClick={() => reloadQuery(query)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </HomeCard>
     );
   }

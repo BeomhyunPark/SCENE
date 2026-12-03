@@ -10,6 +10,7 @@ import { ParticipantFrame } from "./ParticipantFrame";
 import { ParticipantShell } from "./participant/ParticipantShell";
 import { PinFields } from "./apply/PinFields";
 import { lockWait, pinInput, pinProblem } from "./apply/pinRules";
+import { RetryButton } from "./RetryButton";
 
 /**
  * The event's one participant address (DEC-078 §8). Without a session the person signs in with
@@ -67,9 +68,9 @@ export function ParticipantEnter() {
     }
     return (
       <ParticipantFrame title="불러오지 못했어요">
-        <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(me)}>
+        <RetryButton onClick={() => reloadQuery(me)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </ParticipantFrame>
     );
   }

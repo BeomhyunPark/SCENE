@@ -22,6 +22,7 @@ import { applicantName, eventContext } from "./eventFormat";
 import { participantLabel } from "./participantLabel";
 import "./EventHome.css";
 import "./EventApplicationSummary.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * 신청 집계 (#251, DEC-073): the numbers operators used to count in a sheet, read from one request.
@@ -89,9 +90,9 @@ function SummaryBody({ event, spaceName }: { event: EventDetail; spaceName?: str
           ) : (
             <section className="app-summary__notice">
               <p role="alert">집계를 불러오지 못했어요.</p>
-              <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(summary)}>
+              <RetryButton onClick={() => reloadQuery(summary)}>
                 다시 시도
-              </Button>
+              </RetryButton>
             </section>
           )
         ) : null}
