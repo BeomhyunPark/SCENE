@@ -352,6 +352,8 @@ function ItemForm({
     void write("publish");
   }
 
+  const formTitle = creating ? "일정 추가" : readOnly ? "일정 보기" : "일정 고치기";
+
   const fieldError = (field: keyof ScheduleItemInput) =>
     error?.field === field ? (
       <span className="event-schedule__field-error" role="alert">
@@ -360,8 +362,8 @@ function ItemForm({
     ) : null;
 
   return (
-    <form className="event-schedule__form" onSubmit={onSubmit} aria-label={creating ? "일정 추가" : "일정 고치기"} noValidate>
-      <h2 className="event-groups__title">{creating ? "일정 추가" : "일정 고치기"}</h2>
+    <form className="event-schedule__form" onSubmit={onSubmit} aria-label={formTitle} noValidate>
+      <h2 className="event-groups__title">{formTitle}</h2>
       {item && item.publishState !== "UNCHANGED" ? (
         <p className="event-schedule__pending">{item.publishState === "ADDED" ? "아직 공개하지 않은 새 일정이에요." : "공개하지 않은 변경이 있어요."}</p>
       ) : null}
@@ -493,7 +495,7 @@ function ItemForm({
               </label>
             ))}
           </div>
-          {draft.audience === "STAFF" ? <span className="event-schedule__hint">운영진 일정은 참가자에게 보이지 않아요.</span> : null}
+          {draft.audience === "STAFF" ? <span className="event-schedule__hint">운영진 일정은 참가자에게 보이지 않아요. 담당자·준비물은 설명에 적어요.</span> : null}
           {draft.audience === "LEADERS" ? <span className="event-schedule__hint">공개된 조 편성의 조장에게만 보여요.</span> : null}
         </div>
         <label className="event-schedule__field">

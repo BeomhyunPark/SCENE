@@ -226,6 +226,23 @@ describe("operator schedule (C4)", () => {
     expect(screen.queryByRole("button", { name: "공개" })).not.toBeInTheDocument();
   });
 
+  it("lets STAFF open a staff-only item read-only and see 담당자·준비물 in its 설명 (C8)", async () => {
+    period();
+    const [person] = groupPeople(EVENT);
+    seedScheduleItem(EVENT, { day: 1, startTime: "13:00", endTime: "14:00", title: "본당 세팅", place: "본당", audience: "STAFF", description: "담당 김하늘 · 준비물 앰프, 멀티탭" });
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", title: "저녁" });
+    publishAsOtherOperator(EVENT);
+    expect(participantView(person.participantId).items.map((item) => item.title)).toEqual(["저녁"]);
+
+    await openAs(2);
+    const row = await screen.findByRole("link", { name: "13:00 본당 세팅 보기" }, WAIT);
+    expect(within(row).getByText("운영진만")).toBeInTheDocument();
+    fireEvent.click(row);
+    expect(await screen.findByRole("heading", { name: "일정 보기" }, WAIT)).toBeInTheDocument();
+    expect(screen.getByDisplayValue("담당 김하늘 · 준비물 앰프, 멀티탭")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "저장하고 바로 공개" })).not.toBeInTheDocument();
+  });
+
   it("is read-only on an ended event", async () => {
     period();
     seedScheduleItem(EVENT, { day: 1, startTime: "18:00", title: "저녁" });
