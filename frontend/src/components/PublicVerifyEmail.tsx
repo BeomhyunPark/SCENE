@@ -66,7 +66,7 @@ export function PublicVerifyEmail() {
             <div className="public-verify__actions">
               <Button
                 type="button"
-                variant="secondary"
+                variant="tertiary"
                 size={40}
                 className="public-verify__action"
                 onClick={continueToOrganization}

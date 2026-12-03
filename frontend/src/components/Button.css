@@ -49,7 +49,7 @@
 }
 
 /* `block`: the screen's one main action fills the row with the size-48 look on a phone. */
-@media (max-width: 390px) {
+@media (max-width: 480px) {
   .scene-button--block {
     width: 100%;
     min-height: 48px;

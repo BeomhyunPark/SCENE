@@ -44,7 +44,7 @@ describe("Button", () => {
     expect(button).toHaveClass("scene-button--block");
     expect(button).toHaveClass("scene-button--size-40");
     expect(buttonCss).toMatch(
-      /@media \(max-width: 390px\)\s*\{\s*\.scene-button--block\s*\{[^}]*width:\s*100%;[^}]*min-height:\s*48px;[^}]*font:\s*var\(--scene-body-l-strong\);/,
+      /@media \(max-width: 480px\)\s*\{\s*\.scene-button--block\s*\{[^}]*width:\s*100%;[^}]*min-height:\s*48px;[^}]*font:\s*var\(--scene-body-l-strong\);/,
     );
   });
 

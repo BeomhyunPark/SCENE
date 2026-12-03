@@ -10,6 +10,7 @@ const OWNER = "00000000-0000-4000-8000-000000000001";
 const MEMBER = "00000000-0000-4000-8000-000000000005";
 const SIZES = {
   390: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+  430: { viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true },
   1280: { viewport: { width: 1280, height: 900 } },
 };
 const browser = await chromium.launch();
@@ -190,7 +191,7 @@ const SCREENS = {
 const only = process.argv[5]?.split(",");
 for (const [name, run] of Object.entries(SCREENS)) {
   if (only && !only.includes(name)) continue;
-  for (const size of [390, 1280]) {
+  for (const size of [390, 430, 1280]) {
     try {
       await run(size);
     } catch (error) {
