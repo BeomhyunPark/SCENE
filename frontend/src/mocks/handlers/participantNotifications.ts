@@ -27,7 +27,7 @@ export const participantNotificationHandlers = [
     if ("code" in result) return problem(400, "VALIDATION_FAILED", { errors: result.errors });
     return HttpResponse.json(result, NO_STORE);
   }),
-  // D7 (DEC-097): the local mock has no VAPID key, like a server without one; the switch stays hidden.
+  // D7 (DEC-098): the local mock has no VAPID key, like a server without one; the switch stays hidden.
   http.get("/api/v1/participant/push", () => {
     if (!currentParticipant()) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
     return HttpResponse.json({ available: false, publicKey: null }, NO_STORE);

@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The participant's web push on this phone (D7 #582, DEC-097). Participant session cookie; PUT and
+ * The participant's web push on this phone (D7 #582, DEC-098). Participant session cookie; PUT and
  * DELETE need CSRF. No audit (the participant's own setting, like reading a notification).
  *
  * <ul>

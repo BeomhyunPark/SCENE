@@ -90,6 +90,18 @@ public final class AuditActions {
   public static final String SPACE_INVITATION_ACCEPTED = "SPACE_INVITATION_ACCEPTED";
 
   /**
+   * A space made by someone without one (DEC-097, #584). Detail is {@code authorityConfirmed}
+   * ({@code true}): the creator said they may create it. No profile value.
+   */
+  public static final String SPACE_CREATED = "SPACE_CREATED";
+
+  /**
+   * The space profile changed on organization settings (DEC-097). Detail is {@code fields}, the
+   * changed names. No value. Not written when nothing changed.
+   */
+  public static final String SPACE_PROFILE_UPDATED = "SPACE_PROFILE_UPDATED";
+
+  /**
    * Notices (DEC-082, #434). {@code NOTICE_PUBLISHED} details are {@code noticeId}, {@code
    * version}, {@code audienceTypes}, {@code important}, {@code notifiedCount}; {@code
    * NOTICE_UPDATED} (a published notice's content changed) {@code noticeId}, {@code version},

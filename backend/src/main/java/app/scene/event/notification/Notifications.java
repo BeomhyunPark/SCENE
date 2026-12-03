@@ -33,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
  * unread row; callers that publish hold the event row lock, so this does not happen in practice.
  *
  * <p><b>Push.</b> {@link #toParticipants} hands the same recipients to {@link ParticipantPush},
- * which sends a web push after commit for the kinds it sends (D7, DEC-097). Who gets what is
+ * which sends a web push after commit for the kinds it sends (D7, DEC-098). Who gets what is
  * decided here only.
  *
  * <p><b>Reading.</b> {@link #summary} (latest {@code seq} and unread count, one statement), {@link

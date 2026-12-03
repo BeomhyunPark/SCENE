@@ -1,4 +1,4 @@
-// D7 (#582, DEC-097) 확인: 로컬 실제 서버(local 프로필, VAPID 키 넣음) + 빌드 결과물(serve.cjs) + Chromium 390 폭.
+// D7 (#582, DEC-098) 확인: 로컬 실제 서버(local 프로필, VAPID 키 넣음) + 빌드 결과물(serve.cjs) + Chromium 390 폭.
 // 실제 푸시 서비스(FCM·Apple) 대신 이 스크립트가 https://localhost(443)에 가짜 푸시 서비스를 띄운다.
 // 서버가 보낸 요청의 VAPID 서명을 확인하고 RFC 8291로 복호화한 뒤, 브라우저 DevTools 프로토콜
 // (ServiceWorker.deliverPushMessage)로 참가자 서비스 워커에 push 이벤트를 넣는다. 브라우저 구독은

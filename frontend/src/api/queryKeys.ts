@@ -8,6 +8,7 @@ export const queryKeys = {
   eventNames: (spaceId: string) => ["spaces", spaceId, "event-names"] as const,
   leavePreview: (spaceId: string) => ["spaces", spaceId, "leave-preview"] as const,
   spaceMembers: (spaceId: string) => ["spaces", spaceId, "members"] as const,
+  spaceProfile: (spaceId: string) => ["spaces", spaceId, "profile"] as const,
   spaceInvitations: (spaceId: string) => ["spaces", spaceId, "invitations"] as const,
   event: (eventId: string) => ["events", eventId] as const,
   /** The event's short participant address code (#555). */

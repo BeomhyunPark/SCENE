@@ -1009,6 +1009,8 @@ Operational Structure Research와 Product Definition Gate를 거치며 확정 �
 
 복수 Owner 정책을 유지한다. 이메일 인증·중복 확인의 상세 계약은 후속 설계에서 정한다.
 
+> 2026-12-03: DEC-097([#584](https://github.com/BeomhyunPark/SCENE/issues/584))이 첫 구현이다. 이메일 인증은 Google의 확인으로 갈음하고, 조직 검색·중복 후보 확인은 아직 없다.
+
 ### Evidence
 
 [이슈 #5 사용자 답변](https://github.com/BeomhyunPark/SCENE/issues/5#issuecomment-5902896850).
@@ -2381,6 +2383,8 @@ Google 로그인은 비밀번호 보관과 재설정 메일이 필요 없고, �
 
 > 2026-11-18: DEC-076으로 초대 기반 조직 가입(조직 OWNER·ADMIN이 보내는 조직 초대)이 범위 안에 들어왔다. 공개 가입·공개 조직 생성·조직 가입 요청은 계속 범위 밖이다.
 
+> 2026-12-03: DEC-097([#584](https://github.com/BeomhyunPark/SCENE/issues/584))로 조직이 없는 사람이 Google 로그인 뒤 조직을 하나 만들고 첫 OWNER가 되는 길이 범위 안에 들어왔다. 첫 관리자 지정은 그대로 남는다. 공개 가입(이메일·비밀번호)과 조직 가입 요청은 계속 범위 밖이다.
+
 ---
 
 ## DEC-070 — 운영자는 신청서 설정으로 질문을 자동으로 만들고, 기본항목은 이름·전화·또래다
@@ -2906,7 +2910,7 @@ DEC-070은 부분·집회만 참석자가 `MEALS`에서 식사·집회 칸을 �
 ### 범위 밖
 
 - 멤버 역할 변경, 멤버 제거, `ADMIN` 부여 화면
-- 공개 가입, 누구나 조직을 만드는 공개 조직 생성, 조직 가입 요청(DEC-069 범위 밖 유지)
+- 공개 가입, 누구나 조직을 만드는 공개 조직 생성, 조직 가입 요청(DEC-069 범위 밖 유지) — 2026-12-03 조직 생성은 DEC-097로 범위 안에 들어왔다. 공개 가입과 가입 요청은 계속 범위 밖이다.
 - ~~초대 메일 발송(SMTP)~~ → DEC-060 Follow-up 2026-11-25(#470)에서 추가
 
 ### Alternatives
@@ -4608,7 +4612,58 @@ main 병합 뒤 캡처와 화면 요소 목록을 본 사용자 결정(조율 �
 
 ---
 
-## DEC-097 — 참가자가 "알림 받기"를 켠 휴대폰은 새 공지·일정 변경을 웹 푸시로도 받고, 대상은 알림함이 정한다
+## DEC-097 — 어느 조직에도 속하지 않은 사람은 Google 로그인 뒤 교회·단체를 하나 만들고 첫 OWNER가 된다
+
+**Date:** 2026-12-03
+
+**Status:** CONFIRMED (사용자 결정 2026-12-03, [#584](https://github.com/BeomhyunPark/SCENE/issues/584)). DEC-069·DEC-076의 "공개 조직 생성은 범위 밖"을 바꾼다.
+
+### Context
+
+사용자 요청(2026-12-03): "다른 사람도 조직을 만들 수 있게 해줘." 지금 조직이 생기는 길은 첫 관리자 지정(DEC-069) 하나다. 조직을 만드는 API가 없고, `/register-organization`은 서버를 부르지 않는 프로토타입이라 운영 빌드에서는 "초대 링크로 들어와 주세요" 안내로 보낸다(#356). 초대 없이 SCENE을 쓰려는 다른 교회·단체의 책임자는 Google로 로그인해도 할 수 있는 일이 없다.
+
+**누가 언제 쓰는가:** 초대 없이 SCENE을 쓰려는 다른 교회·단체의 책임자가, Google로 처음 로그인한 뒤 소속 조직이 없을 때 자기 조직을 만들고 첫 Owner가 된다.
+
+### Decision
+
+1. **만들 수 있는 사람.** 이메일이 확인된(Google `email_verified`) 로그인 계정 중 어느 조직에도 `ACTIVE` 멤버가 아닌 사람이다. 탈퇴(`LEFT`)만 남은 사람도 만들 수 있다. 조직 하나를 만들고 그 조직의 `OWNER`가 된다. 이미 조직에 속한 계정에는 만들기가 보이지 않고, 서버도 `409 CONFLICT`로 거절한다. 같은 계정이 동시에 여러 번 보내도 조직은 하나만 생긴다.
+2. **입력 네 가지를 모두 받아 저장한다.** 교회·단체명, 지역, 대표 연락처, 대표자 또는 담당 목회자 성명. 모두 필수다.
+   - **대표 연락처는 한국 전화번호만 받는다(사용자 결정 2026-12-03).** 휴대폰 `010`·`011`·`016`–`019`, 서울 `02`, 지역번호 `0xx`, `070`, `0502`–`0508`, 대표번호 `15xx`·`16xx`·`18xx`. 하이픈·공백은 있든 없든 받고 하이픈을 넣은 한 가지 표기로 저장한다. 서버와 화면(등록·조직 설정)이 같은 규칙으로 검사하고, 틀리면 그 칸 아래에 한 줄로 알린다. 저장소의 참가자 전화 답변은 숫자 4개 이상만 보므로 따르지 않았다.
+3. **심사하지 않는다(DEC-036 유지).** 대신 만들기 직전에 "이 조직을 대표하거나 만들고 운영할 권한이 있어요"를 확인받고, 그 확인을 감사 기록(`SPACE_CREATED`)에 남긴다.
+4. **네 값은 조직 설정 한 곳에서만 고친다.** 조직 이름은 지금처럼 `spaces.name` 하나라 행사 목록·행사 머리·초대 화면이 모두 그 값을 따른다. 조직 설정의 "조직 정보"는 등록 화면과 같은 이름표를 쓴다.
+5. **만든 뒤에는 그 조직의 행사 화면으로 간다.** 만든 사람은 `OWNER`라 바로 행사를 만들 수 있다(DEC-077).
+6. **진입점.** 조직이 없는 운영자의 행사 화면 빈 상태와 "초대 링크로 들어와 주세요" 안내(`/find-organization`)에 "새 교회·단체 등록" 길을 둔다. 조직은 없고 협력 중인 행사만 있는 화면에도 목록 아래 조용한 글자 링크로 같은 말을 둔다(사용자 결정 2026-12-03). 조직이 있는 계정에는 어디에도 보이지 않는다.
+7. **개인정보.** 대표 연락처와 대표자 성명은 운영자가 직접 입력하는 조직 정보로 처리방침(`/privacy`)에 적는다. 감사 기록에는 값을 넣지 않는다.
+
+### 범위 밖
+
+- 조직 검색, 가입 요청·Owner 승인(DEC-037), 실제 조직을 대상으로 한 중복 후보 안내 — 프로토타입의 샘플 "사랑교회" 후보와 "가입 요청" 버튼은 운영 빌드에 나오지 않는다
+- 이메일·비밀번호 가입
+- 조직 삭제·병합, 장난·스팸 조직 신고
+- 한 사람이 조직을 둘 이상 만들거나 조직을 옮기는 일
+
+### Alternatives
+
+- 초대 기반만 유지(DEC-069·DEC-076): 다른 교회가 SCENE을 쓰려면 운영자에게 서버 설정을 부탁해야 해서 사용자가 바꿨다.
+- 이름만 받고 나머지는 나중에: 사용자가 네 가지를 모두 받기로 했다.
+- SCENE이 심사·승인: DEC-036대로 초기 진입 부담을 늘리지 않는다.
+
+### Consequence
+
+서버 `space/organization`(`SpaceProfileController`·`SpaceProfileService`), Flyway `V34__space_profile.sql`(`spaces.region`·`contact_phone`·`leader_name`, 이전 조직은 `null`), 계약은 [backend/docs/api.md](../../backend/docs/api.md) "조직 만들기와 조직 정보". 화면 `PublicRegisterOrganization.tsx`·`PublicCreateAuthorityDialog.tsx`·`SpaceSettings.tsx`·`EventList.tsx`·`PublicInviteOnly.tsx`·`PublicPrivacy.tsx`. 테스트 `SpaceCreateHttpIT`, `OrganizationCreate.test.tsx`. [organization-entry-review](organization-entry-review.md) "현재 범위"에 적었다.
+
+### 결정 필요 (구현은 가장 작은 쪽)
+
+- **조직 정보를 누가 보고 고치나.** 지금은 활성 `OWNER`만 읽고 고친다. `ADMIN`·`MEMBER`의 조직 설정에는 조직 정보가 나오지 않는다(1월에는 `ADMIN`을 부여하지 않는다, DEC-076).
+- **첫 관리자 지정으로 만든 조직(DEC-069)의 빈 값.** 지역·연락처·대표자가 비어 있고, `OWNER`가 조직 설정에서 저장하면 네 값이 모두 채워진다. 채우라고 따로 알리지 않는다.
+
+### Evidence
+
+현 결정 2026-12-03. [#584](https://github.com/BeomhyunPark/SCENE/issues/584) 사용자 결정. 근거 결정은 DEC-036, DEC-037, DEC-069, DEC-076, DEC-077이다.
+
+---
+
+## DEC-098 — 참가자가 "알림 받기"를 켠 휴대폰은 새 공지·일정 변경을 웹 푸시로도 받고, 대상은 알림함이 정한다
 
 **Date:** 2026-12-03
 
@@ -4649,8 +4704,8 @@ main 병합 뒤 캡처와 화면 요소 목록을 본 사용자 결정(조율 �
 
 ### Consequences
 
-- 되돌리기: `.env`의 두 키를 비우고 백엔드만 다시 띄우면 푸시가 꺼지고 스위치가 사라진다. 코드를 되돌려도 테이블은 남는다(더하기만 한 마이그레이션 V34).
+- 되돌리기: `.env`의 두 키를 비우고 백엔드만 다시 띄우면 푸시가 꺼지고 스위치가 사라진다. 코드를 되돌려도 테이블은 남는다(더하기만 한 마이그레이션 V35).
 - 계약: [api.md "참가자 웹 푸시"](../../backend/docs/api.md#참가자-웹-푸시), 운영: [홈서버 운영](../devops/home-server.md) §5 "웹 푸시 키".
-- 서버: `backend/src/main/java/app/scene/event/notification/push/`, `V34__participant_push_subscriptions.sql`. 화면: `frontend/src/pwa/participantPush.ts`, `frontend/src/components/participant/PushSwitch.tsx`, `frontend/pwa/participant-sw.js`.
+- 서버: `backend/src/main/java/app/scene/event/notification/push/`, `V35__participant_push_subscriptions.sql`. 화면: `frontend/src/pwa/participantPush.ts`, `frontend/src/components/participant/PushSwitch.tsx`, `frontend/pwa/participant-sw.js`.
 - A14(DEC-096)의 짧은 주소 `/e/{code}`로 들어오면 화면 안에서 `/participate/…`로 옮겨 가 첫 로드의 서비스 워커 등록이 빠졌다. 참가자 화면 틀(`ParticipantShell`)이 열릴 때도 매니페스트·워커를 붙이게 했다(B6 오프라인 보기에도 같이 적용된다). 알림이 여는 주소는 A14 §7대로 `/participate/{eventId}/…` 그대로다.
 - 확인하지 못한 것: 실제 푸시 서비스(FCM·Apple)로 보내기와 실제 휴대폰(안드로이드·iOS 홈 화면 추가)에서 받기. 홈서버에 키를 넣은 뒤 사용자가 확인한다.

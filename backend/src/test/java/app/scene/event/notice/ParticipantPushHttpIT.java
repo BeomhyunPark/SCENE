@@ -43,7 +43,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Web push to participants (D7 #582, DEC-097), with the push service replaced by {@link
+ * Web push to participants (D7 #582, DEC-098), with the push service replaced by {@link
  * FakeTransport}: who gets a push (the same people the inbox row went to, only for the push kinds),
  * what it says, that it leaves after commit and outside the request, and how subscriptions are
  * cleaned up (gone at the push service, logout, another person on the same phone).

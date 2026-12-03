@@ -29,7 +29,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Web push to participants (D7 #582, DEC-097): one more way to deliver a participant notification,
+ * Web push to participants (D7 #582, DEC-098): one more way to deliver a participant notification,
  * not a second notion of who gets what. {@link app.scene.event.notification.Notifications} calls
  * {@link #notified} with the recipients it just wrote rows for; only the kinds in {@link #KINDS} go
  * out. Sending waits for the publishing transaction to commit and runs on this class's own threads,
@@ -42,7 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
 @EnableConfigurationProperties(PushProperties.class)
 public class ParticipantPush implements DisposableBean {
 
-  /** Kinds sent as a push (DEC-097 §2). The rest stay in the inbox only. */
+  /** Kinds sent as a push (DEC-098 §2). The rest stay in the inbox only. */
   public static final Set<String> KINDS =
       Set.of("NOTICE_PUBLISHED", "SCHEDULE_PUBLISHED", "SCHEDULE_CHANGED");
 

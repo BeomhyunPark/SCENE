@@ -20,12 +20,13 @@ const POLICY: Record<Lang, Policy> = {
   ko: {
     title: "개인정보처리방침",
     lead: "SCENE은 행사 운영에 꼭 필요한 정보만 받고, 그 목적에만 써요.",
-    updated: "시행일: 2026년 11월 24일",
+    updated: "시행일: 2026년 12월 3일",
     sections: [
       {
         title: "1. 수집하는 정보",
         items: [
           "운영자: Google 로그인으로 받는 이름, 이메일 주소, Google 계정 식별자",
+          "교회·단체를 등록한 운영자: 등록할 때 적은 교회·단체명, 지역, 대표 연락처, 대표자 또는 담당 목회자 성명",
           "행사 참가자: 신청서에 직접 적은 이름, 전화번호, 또래와 운영진이 신청서에 넣은 질문의 답",
           "행사 운영 기록: 체크인 시각, 조 편성, 운영자가 남긴 작업 기록",
           "서비스 운영에 필요한 접속 기록: 로그인 상태를 유지하는 쿠키, 오류 확인용 서버 기록",
@@ -35,6 +36,7 @@ const POLICY: Record<Lang, Policy> = {
         title: "2. 이용 목적",
         items: [
           "운영자 로그인과 본인 확인, 초대받은 조직·행사에 대한 권한 확인",
+          "교회·단체 등록과 조직 정보 관리",
           "행사 신청 접수, 명단 관리, 조 편성, 체크인, 공지 전달",
           "서비스 오류 확인과 부정 이용 방지",
         ],
@@ -44,6 +46,7 @@ const POLICY: Record<Lang, Policy> = {
         items: [
           "행사 정보와 신청 정보는 행사가 끝나고 1년 안에 삭제해요.",
           "운영자 계정 정보는 탈퇴를 요청하면 지체 없이 삭제해요.",
+          "교회·단체 정보는 조직을 운영하는 동안 보관하고, 조직 Owner가 설정에서 고치거나 삭제를 요청할 수 있어요.",
           "장애 대비용 백업은 암호화해서 보관하고, 위 기간이 지난 백업도 함께 지워요.",
           "법령에 따라 보관해야 하는 정보는 그 기간 동안만 보관해요.",
         ],
@@ -79,12 +82,13 @@ const POLICY: Record<Lang, Policy> = {
   en: {
     title: "Privacy Policy",
     lead: "SCENE collects only the information needed to run events, and uses it only for that purpose.",
-    updated: "Effective date: November 24, 2026",
+    updated: "Effective date: December 3, 2026",
     sections: [
       {
         title: "1. Information we collect",
         items: [
           "Operators: name, email address, and Google account identifier received through Google sign-in",
+          "Operators who register a church or organization: its name, region, contact number, and the name of its leader or pastor in charge, as entered at registration",
           "Event participants: name, phone number, and age group entered on the registration form, plus answers to questions the organizers added",
           "Event records: check-in times, group assignments, and task records left by operators",
           "Service records: cookies that keep you signed in, and server logs used to diagnose errors",
@@ -94,6 +98,7 @@ const POLICY: Record<Lang, Policy> = {
         title: "2. How we use it",
         items: [
           "Signing operators in, verifying identity, and checking access to the organizations and events they were invited to",
+          "Registering churches and organizations and managing their details",
           "Accepting registrations, managing rosters, assigning groups, check-in, and sending notices",
           "Diagnosing errors and preventing misuse",
         ],
@@ -103,6 +108,7 @@ const POLICY: Record<Lang, Policy> = {
         items: [
           "Event and registration data is deleted within one year after the event ends.",
           "Operator account data is deleted without delay when deletion is requested.",
+          "Church and organization details are kept while the organization uses SCENE. Its Owner can correct them in settings or ask for deletion.",
           "Backups are encrypted, and backups past the period above are deleted as well.",
           "Information that the law requires us to keep is kept only for the required period.",
         ],

@@ -1,14 +1,14 @@
-# D7 웹 푸시 확인 기록 (#582, DEC-097)
+# D7 웹 푸시 확인 기록 (#582, DEC-098)
 
 - 날짜: 2026-12-03 KST, 클라우드 세션
 - 브랜치: `claude/d7-web-push`
 
 | 구분 | 무엇 | 결과 |
 |---|---|---|
-| 문서 작성 | DEC-097, api.md "참가자 웹 푸시", 홈서버 운영 §5 "웹 푸시 키", `.env.example`·`compose.yaml`, 로드맵 상태 줄 | 작성 |
-| 서버 검증 | `./gradlew check`(spotless·전체 테스트, Testcontainers PostgreSQL 17) | 통과. 657개(main dade694를 merge한 뒤). 새 테스트: `WebPushEncryptionTest`(RFC 8291 부록 A 예시와 바이트 단위로 같음), `VapidKeysTest`(키 없음·틀림·짝 아님 → 꺼짐, JWT 서명), `ParticipantPushHttpIT`(보내는 부분을 가짜로: 받는 사람·문구·커밋 뒤·롤백이면 안 보냄·느린 푸시 서비스가 발행을 붙잡지 않음·404/410 정리·로그아웃·같은 기기 다른 사람·주소 검사), `ParticipantPushOffHttpIT`(키 없이 서버가 뜨고 공지 발행 정상) |
-| 화면 검증 | `pnpm typecheck`·`lint`·`test`·`build` | 통과. 121파일 922개(새 `PushSwitch.test.tsx` 4개: 키 없음·푸시 못 받는 휴대폰이면 안 보임, 켤 때만 허용을 묻고 저장, 막힘 안내) |
-| 실제 서버 확인 | 로컬 서버(`local` 프로필, PostgreSQL 17, 빈 DB에서 Flyway V33(main)·V34까지) + 홈서버 문서의 `openssl` 명령으로 만든 새 키 + **빌드 결과물**(`dist`)을 [serve.cjs](serve.cjs)로 + Chromium(새 headless, 390×844). [flow.cjs](flow.cjs), 기록 [click-log.txt](click-log.txt) | 아래 단계 모두 통과 |
+| 문서 작성 | DEC-098, api.md "참가자 웹 푸시", 홈서버 운영 §5 "웹 푸시 키", `.env.example`·`compose.yaml`, 로드맵 상태 줄 | 작성 |
+| 서버 검증 | `./gradlew check`(spotless·전체 테스트, Testcontainers PostgreSQL 17) | 통과. 702개(main 0923090을 merge한 뒤. main의 `HistoryHttpIT`가 무작위 UUID에 "8765"가 들어가 한 번 우연히 실패했고 다시 돌려 통과). 새 테스트: `WebPushEncryptionTest`(RFC 8291 부록 A 예시와 바이트 단위로 같음), `VapidKeysTest`(키 없음·틀림·짝 아님 → 꺼짐, JWT 서명), `ParticipantPushHttpIT`(보내는 부분을 가짜로: 받는 사람·문구·커밋 뒤·롤백이면 안 보냄·느린 푸시 서비스가 발행을 붙잡지 않음·404/410 정리·로그아웃·같은 기기 다른 사람·주소 검사), `ParticipantPushOffHttpIT`(키 없이 서버가 뜨고 공지 발행 정상) |
+| 화면 검증 | `pnpm typecheck`·`lint`·`test`·`build` | 통과. 127파일 984개(새 `PushSwitch.test.tsx` 4개: 키 없음·푸시 못 받는 휴대폰이면 안 보임, 켤 때만 허용을 묻고 저장, 막힘 안내) |
+| 실제 서버 확인 | 로컬 서버(`local` 프로필, PostgreSQL 17, 빈 DB에서 Flyway V34(main)·V35까지) + 홈서버 문서의 `openssl` 명령으로 만든 새 키 + **빌드 결과물**(`dist`)을 [serve.cjs](serve.cjs)로 + Chromium(새 headless, 390×844). [flow.cjs](flow.cjs), 기록 [click-log.txt](click-log.txt) | 아래 단계 모두 통과 |
 | 실제 푸시 서비스 | 하지 않았다. FCM·Apple 대신 `https://localhost`의 가짜 푸시 서비스(flow.cjs 안) | 사용자 확인 필요 |
 | 실제 휴대폰 | 하지 않았다(안드로이드 Chrome, iOS 홈 화면 추가) | 사용자 확인 필요 |
 
@@ -21,7 +21,7 @@
 | 1 | 참가자가 알림함(머리글 종)을 연다 | "알림 받기" 스위치 꺼짐. 들어올 때 허용을 묻지 않는다 | [01](01-inbox-push-off.png) |
 | 2 | 스위치를 켠다 | 켜짐, 서버 구독 1개 | [02](02-inbox-push-on.png) |
 | 3 | 같은 참가자의 둘째 기기 구독(이 기기는 푸시 서비스가 410으로 답하게 함) | 서버 구독 2개 | — |
-| 4 | 운영자가 중요 공지 발행(제목에 이름 "김하늘님 생일 축하해요 · 버스는 1시 출발") | 발행 응답 172ms. 발행부터 휴대폰 알림까지 397ms | — |
+| 4 | 운영자가 중요 공지 발행(제목에 이름 "김하늘님 생일 축하해요 · 버스는 1시 출발") | 발행 응답 125ms. 발행부터 휴대폰 알림까지 339ms | — |
 | 5 | 푸시 서비스가 받은 것 | VAPID 서명 맞음, `aud https://localhost`, `exp` 12시간, `TTL 43200`, `aes128gcm`, `Urgency high`. 복호화: `{"title":"2027 청년부 겨울수련회","body":"중요 공지","url":"/participate/…/notices/…","tag":"notice-…"}` | — |
 | 6 | 휴대폰에 뜬 알림(`getNotifications`) | 제목 행사 이름, 본문 "중요 공지". **이름·공지 제목 없음** | — |
 | 7 | 410 답한 둘째 기기 | 서버가 그 구독을 지움(남은 구독 1개) | — |

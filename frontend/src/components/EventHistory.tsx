@@ -6,7 +6,8 @@ import { listHistory, type HistoryEntry } from "../api/history";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import type { ApplicantFrom } from "./applicantBack";
-import { Button } from "./Button";
+import { LoadMoreButton } from "./LoadMoreButton";
+import { RetryButton } from "./RetryButton";
 import { formatSubmittedAt } from "./eventFormat";
 import { EventScreen } from "./EventScreen";
 import { HISTORY_FILTERS, historyAction, historyActor, historyCategory, historyHref } from "./eventHistory";
@@ -67,9 +68,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
             ) : list.isError ? (
               <div className="event-history__empty" role="alert">
                 <p>기록을 불러오지 못했어요.</p>
-                <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(list)}>
-                  다시 시도
-                </Button>
+                <RetryButton onClick={() => reloadQuery(list)}>다시 시도</RetryButton>
               </div>
             ) : items.length === 0 ? (
               <p className="event-history__empty" role="status">
@@ -85,15 +84,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
               </ul>
             )}
             {list.hasNextPage ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size={40}
-                disabled={list.isFetchingNextPage}
-                onClick={() => void list.fetchNextPage()}
-              >
-                {list.isFetchingNextPage ? "불러오는 중…" : "더 보기"}
-              </Button>
+              <LoadMoreButton loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
             ) : null}
           </>
         )}

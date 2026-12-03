@@ -61,27 +61,21 @@ export function EventList() {
     />
   );
   if (!spaces.space && (operated.data?.page.totalItems ?? 0) > 0) {
+    // No organization of their own, only events they help on: they may still register one
+    // (DEC-097), from a quiet line under the list.
     return (
       <OperatorShell title="행사" framed>
-        <div className="event-list__body">{collaborations}</div>
+        <div className="event-list__body">
+          {collaborations}
+          <Link className="event-list__register scene-press scene-press--text" to="/register-organization">
+            새 교회·단체 등록
+          </Link>
+        </div>
       </OperatorShell>
     );
   }
   if (!spaces.space) {
-    return (
-      <OperatorShell title="행사" framed>
-        <div className="event-list__body">
-          <section className="event-list__empty">
-            <h3 className="event-list__empty-title">아직 들어간 조직이 없어요</h3>
-            {prototypeScreensEnabled() ? (
-              <Link to="/find-organization">조직 찾기</Link>
-            ) : (
-              <p className="event-list__empty-copy">운영진에게 받은 초대 링크로 들어와 주세요.</p>
-            )}
-          </section>
-        </div>
-      </OperatorShell>
-    );
+    return <NoOrganization />;
   }
 
   return (
@@ -91,6 +85,27 @@ export function EventList() {
       mayCreate={mayCreateEvents(spaces.space.role)}
       extra={collaborations}
     />
+  );
+}
+
+/** No organization and no event: come in by an invitation link, or register one (DEC-097). */
+function NoOrganization() {
+  return (
+    <OperatorShell title="행사" framed>
+      <div className="event-list__body">
+        <section className="event-list__empty">
+          <h3 className="event-list__empty-title">아직 들어간 조직이 없어요</h3>
+          {prototypeScreensEnabled() ? (
+            <Link to="/find-organization">조직 찾기</Link>
+          ) : (
+            <p className="event-list__empty-copy">운영진에게 받은 초대 링크로 들어와 주세요.</p>
+          )}
+          <ButtonLink variant="primary" size={40} to="/register-organization">
+            새 교회·단체 등록
+          </ButtonLink>
+        </section>
+      </div>
+    </OperatorShell>
   );
 }
 

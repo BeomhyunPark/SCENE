@@ -59,7 +59,7 @@ services:
       SCENE_PARTICIPANT_POLLAFTERSECONDS: ${SCENE_PARTICIPANT_POLLAFTERSECONDS:-}
       # Operator screen refresh interval in seconds (DEC-080 §7.5, #436). 10-300, empty keeps 15.
       SCENE_OPERATOR_POLLAFTERSECONDS: ${SCENE_OPERATOR_POLLAFTERSECONDS:-}
-      # Participant web push (D7, DEC-097). Empty: push is off and the server starts as before.
+      # Participant web push (D7, DEC-098). Empty: push is off and the server starts as before.
       SCENE_PUSH_VAPIDPUBLICKEY: ${SCENE_PUSH_VAPIDPUBLICKEY:-}
       SCENE_PUSH_VAPIDPRIVATEKEY: ${SCENE_PUSH_VAPIDPRIVATEKEY:-}
       SCENE_PUSH_SUBJECT: https://${SCENE_HOST}

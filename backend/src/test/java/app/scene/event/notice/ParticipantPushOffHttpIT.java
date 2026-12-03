@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Without a VAPID key (the default) the server runs as before: push is off, the screen gets {@code
- * available: false}, a subscription is refused and publishing a notice still works (D7, DEC-097).
+ * available: false}, a subscription is refused and publishing a notice still works (D7, DEC-098).
  */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)

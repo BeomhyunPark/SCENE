@@ -2,7 +2,7 @@ import { saveParticipantPushSubscription } from "../api/participantPush";
 import { PARTICIPANT_SCOPE } from "./participantPwa";
 
 /**
- * D7 (#582, DEC-097): web push through the B6 participant worker (`sw.js`, scope `/participate/`).
+ * D7 (#582, DEC-098): web push through the B6 participant worker (`sw.js`, scope `/participate/`).
  * No second worker. Permission is asked only when the participant presses "알림 받기"
  * (`pushManager.subscribe` asks). iOS Safari has push only for a site added to the home screen; a
  * phone without push support, or without the worker (dev server), shows nothing.

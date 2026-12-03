@@ -156,7 +156,7 @@ export function ApplicantTable({
             명단
           </TabButton>
           <TabButton selected={view.tab === "count"} onClick={() => update({ tab: "count" })}>
-            세기
+            집계
           </TabButton>
         </div>
         <div className="roster__tools">
@@ -601,7 +601,7 @@ function CountView({
     <div className="roster__count">
       <div className="roster__axes">
         <label className="roster__field">
-          세는 항목
+          집계 항목
           <Select
             value={first?.id ?? ""}
             options={[{ value: "", label: "질문 고르기" }, ...countable.map((column) => ({ value: column.id, label: column.label }))]}
@@ -663,7 +663,7 @@ function Pivot({ column, rows, onPick }: { column: ColumnDef; rows: readonly Tab
         </tbody>
         <tfoot>
           <tr>
-            <th scope="row">걸러진 사람</th>
+            <th scope="row">필터링된 인원</th>
             <td>{rows.length}</td>
             <td />
           </tr>
