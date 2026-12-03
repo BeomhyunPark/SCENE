@@ -478,3 +478,40 @@
 .registration-setup__edits > .registration-setup__alert {
   flex-basis: 100%;
 }
+
+/* 신청 기간 (DEC-094): the two times in the same block, under the 신청 열기·닫기 row. */
+.registration-period__form {
+  display: flex;
+  flex-basis: 100%;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.registration-period__times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.registration-period__times label {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 280px;
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+}
+
+.registration-period__times input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+}

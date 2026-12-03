@@ -7,6 +7,7 @@ import {
   type FormDetail,
   type FormField,
   type FormListItem,
+  type Registration,
   type FormSetup,
   type ShowWhen,
 } from "../api/forms";
@@ -34,6 +35,9 @@ type StoredForm = {
   formId: string;
   acceptingApplications: boolean;
   acceptingEdits: boolean;
+  /** Registration period (DEC-094), as `+09:00` times or null. */
+  opensAt: string | null;
+  closesAt: string | null;
   fields: StoredField[];
   /** Submitted applications. One or more locks type changes (DEC-068). */
   submitted: number;
@@ -62,6 +66,7 @@ export type FormFailure = {
   lifecycleVersion?: number;
   currentStatus?: string;
   warnings?: { openTasks: number };
+  opensAt?: string;
 };
 
 let forms: StoredForm[] = [];
@@ -75,7 +80,14 @@ export function listForms(eventId: string, actorId: string): FormListItem[] | Fo
   if (gate) return gate;
   return forms
     .filter((form) => form.eventId === eventId)
-    .map((form) => ({ formId: form.formId, acceptingApplications: form.acceptingApplications, acceptingEdits: form.acceptingEdits }));
+    .map((form) => ({
+      formId: form.formId,
+      acceptingApplications: form.acceptingApplications,
+      acceptingEdits: form.acceptingEdits,
+      opensAt: form.opensAt,
+      closesAt: form.closesAt,
+      registration: registrationOf(form),
+    }));
 }
 
 export function createForm(eventId: string, actorId: string, body: unknown): FormDetail | FormFailure {
@@ -89,6 +101,8 @@ export function createForm(eventId: string, actorId: string, body: unknown): For
     formId: crypto.randomUUID(),
     acceptingApplications: false,
     acceptingEdits: true,
+    opensAt: null,
+    closesAt: null,
     fields: [systemField("NAME", "이름", 0), systemField("PHONE", "전화", 1), systemField("COHORT", "또래", 2)],
     submitted: 0,
     setup: null,
@@ -104,7 +118,9 @@ export function createForm(eventId: string, actorId: string, body: unknown): For
 export function publicForm(eventId: string, formId: string): FormDetail | FormFailure {
   const found = forms.find((form) => form.eventId === eventId && form.formId === formId);
   if (!found) return { status: 404, code: "FORM_NOT_FOUND" };
-  if (!found.acceptingApplications) return { status: 409, code: "FORM_CLOSED" };
+  const registration = registrationOf(found);
+  if (registration === "SCHEDULED" && found.opensAt) return { status: 409, code: "FORM_CLOSED", opensAt: found.opensAt };
+  if (registration !== "OPEN") return { status: 409, code: "FORM_CLOSED" };
   const detail = toDetail(found);
   const fields = detail.fields
     .filter((field) => !field.hidden)
@@ -156,6 +172,7 @@ export function setAccepting(
   if (!found) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   const gate = requireWrite(eventId, actorId);
   if (gate) return gate;
+  if (isRecord(body) && ("opensAt" in body || "closesAt" in body)) return savePeriod(found, body);
   const accepting = readAccepting(body);
   if (isFormFailure(accepting)) return accepting;
   const event = eventById(eventId);
@@ -163,6 +180,68 @@ export function setAccepting(
   if (opening && event?.lifecycleStatus !== "ACTIVE") return { status: 409, code: "INVALID_STATE_TRANSITION" };
   if (accepting.acceptingApplications !== undefined) found.acceptingApplications = accepting.acceptingApplications;
   if (accepting.acceptingEdits !== undefined) found.acceptingEdits = accepting.acceptingEdits;
+  if (accepting.acceptingApplications === true) {
+    // 신청 열기 opens now (DEC-094 §3): drop an opening time still ahead and a closing time passed.
+    const now = Date.now();
+    if (found.opensAt && Date.parse(found.opensAt) > now) found.opensAt = null;
+    if (found.closesAt && Date.parse(found.closesAt) <= now) found.closesAt = null;
+  }
+  return toDetail(found);
+}
+
+/** Same rule as the server's `RegistrationWindow` (DEC-094): the switch wins, the period narrows it. */
+export function registrationOf(form: Pick<StoredForm, "acceptingApplications" | "opensAt" | "closesAt">): Registration {
+  if (!form.acceptingApplications) return "CLOSED";
+  const now = Date.now();
+  if (form.closesAt && now >= Date.parse(form.closesAt)) return "CLOSED";
+  if (form.opensAt && now < Date.parse(form.opensAt)) return "SCHEDULED";
+  return "OPEN";
+}
+
+/** Test and demo hook: put a period in place as if time had passed. */
+export function setStoredPeriod(eventId: string, formId: string, opensAt: string | null, closesAt: string | null): void {
+  const found = forms.find((form) => form.eventId === eventId && form.formId === formId);
+  if (!found) return;
+  found.opensAt = opensAt;
+  found.closesAt = closesAt;
+}
+
+function readTime(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== "string") return undefined;
+  const time = Date.parse(value);
+  if (Number.isNaN(time) || !/[+-]\d{2}:\d{2}$|Z$/.test(value)) return undefined;
+  return new Date(Math.floor(time / 60_000) * 60_000).toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+function seoul(iso: string | null): string | null {
+  if (!iso) return null;
+  const shifted = new Date(Date.parse(iso) + 9 * 3_600_000).toISOString();
+  return `${shifted.slice(0, 19)}+09:00`;
+}
+
+/** Period save (DEC-094): both keys, no switches. A time turns the switch on; two nulls keep the state. */
+function savePeriod(found: StoredForm, body: Record<string, unknown>): FormDetail | FormFailure {
+  for (const key of Object.keys(body)) {
+    if (key !== "opensAt" && key !== "closesAt") return { status: 400, code: "VALIDATION_FAILED", errors: [{ field: key }] };
+  }
+  if (!("opensAt" in body)) return { status: 400, code: "VALIDATION_FAILED", errors: [{ field: "opensAt" }] };
+  if (!("closesAt" in body)) return { status: 400, code: "VALIDATION_FAILED", errors: [{ field: "closesAt" }] };
+  const opensAt = readTime(body.opensAt);
+  if (opensAt === undefined) return { status: 400, code: "VALIDATION_FAILED", errors: [{ field: "opensAt" }] };
+  const closesAt = readTime(body.closesAt);
+  if (closesAt === undefined) return { status: 400, code: "VALIDATION_FAILED", errors: [{ field: "closesAt" }] };
+  if (closesAt && (Date.parse(closesAt) <= Date.now() || (opensAt && Date.parse(opensAt) >= Date.parse(closesAt)))) {
+    return { status: 400, code: "VALIDATION_FAILED", errors: [{ field: "closesAt" }] };
+  }
+  if (opensAt === null && closesAt === null) {
+    found.acceptingApplications = registrationOf(found) === "OPEN";
+  } else {
+    if (eventById(found.eventId)?.lifecycleStatus !== "ACTIVE") return { status: 409, code: "INVALID_STATE_TRANSITION" };
+    found.acceptingApplications = true;
+  }
+  found.opensAt = seoul(opensAt);
+  found.closesAt = seoul(closesAt);
   return toDetail(found);
 }
 
@@ -755,6 +834,9 @@ function toDetail(form: StoredForm): FormDetail {
     formId: form.formId,
     acceptingApplications: form.acceptingApplications,
     acceptingEdits: form.acceptingEdits,
+    opensAt: form.opensAt,
+    closesAt: form.closesAt,
+    registration: registrationOf(form),
     fields: structuredClone(fields).map((field) => {
       delete field.presetDefaults;
       return field;

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { createQueryClient } from "../api/queryClient";
 import { createEvent } from "../api/events";
 import { addField, createForm, getForm, listForms, setAccepting } from "../api/forms";
-import { markSubmitted, setAccepting as storeSetAccepting } from "../mocks/formStore";
+import { markSubmitted, setAccepting as storeSetAccepting, setStoredPeriod } from "../mocks/formStore";
 import { login } from "../api/session";
 import { localEvent, localSpace, localUsers } from "../mocks/fixtures/seed";
 import { revokePermissions } from "../mocks/taskStore";
@@ -801,5 +801,93 @@ describe("신청 수정 받기 (#427)", () => {
     expect(await screen.findByText("행사가 끝나서 신청을 고칠 수 없어요.", { exact: false })).toBeInTheDocument();
     expect(within(editsPanel()).getByText("받지 않음")).toBeInTheDocument();
     expect(within(editsPanel()).queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+describe("신청 기간 (DEC-094, #574)", () => {
+  function periodPanel() {
+    return screen.getByRole("region", { name: "신청 기간" });
+  }
+
+  function periodBodies(mark: number) {
+    return operatorRequests
+      .slice(mark)
+      .filter((request) => request.method === "PATCH" && /\/forms\/[^/]+$/.test(request.url))
+      .map((request) => request.body);
+  }
+
+  async function fillPeriod(opens: string, closes: string) {
+    fireEvent.click(await within(periodPanel()).findByRole("button", { name: "기간 정하기" }));
+    fireEvent.change(within(periodPanel()).getByLabelText("여는 시각"), { target: { value: opens } });
+    fireEvent.change(within(periodPanel()).getByLabelText("닫는 시각"), { target: { value: closes } });
+    fireEvent.click(within(periodPanel()).getByRole("button", { name: "저장" }));
+  }
+
+  it("reserves a period, shows when it opens, and cancels it", async () => {
+    setLifecycle(localEvent.eventId, "ACTIVE", 1);
+    await login({ userId: localUsers[0].userId });
+    await createForm(localEvent.eventId);
+    renderSetup();
+    expect(await within(await screen.findByRole("region", { name: "신청 기간" }, { timeout: 4000 })).findByText("정하지 않음")).toBeInTheDocument();
+
+    const mark = operatorRequests.length;
+    await fillPeriod("2099-12-15T09:00", "2100-02-01T00:00");
+    expect(await screen.findByRole("heading", { name: "12월 15일 (화) 오전 9:00에 열려요" })).toBeInTheDocument();
+    expect(within(periodPanel()).getByText("12월 15일 (화) 오전 9:00 – 1월 31일 (일) 밤 12:00")).toBeInTheDocument();
+    expect(periodBodies(mark)).toEqual([{ opensAt: "2099-12-15T09:00:00+09:00", closesAt: "2100-02-01T00:00:00+09:00" }]);
+
+    // 예약 취소 turns the switch off, so the opening time does nothing and the period is not shown.
+    fireEvent.click(screen.getByRole("button", { name: "예약 취소" }));
+    expect(await screen.findByRole("heading", { name: "참가 신청을 준비해 보세요." })).toBeInTheDocument();
+    expect(within(periodPanel()).getByText("정하지 않음")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "신청 열기" })).toBeInTheDocument();
+  });
+
+  it("checks the order before saving", async () => {
+    setLifecycle(localEvent.eventId, "ACTIVE", 1);
+    await login({ userId: localUsers[0].userId });
+    await createForm(localEvent.eventId);
+    renderSetup();
+    await screen.findByRole("region", { name: "신청 기간" }, { timeout: 4000 });
+    const mark = operatorRequests.length;
+    await fillPeriod("2099-12-15T09:00", "2099-12-15T08:00");
+    expect(within(periodPanel()).getByRole("alert")).toHaveTextContent("닫는 시각은 여는 시각보다 뒤여야 해요.");
+    expect(periodBodies(mark)).toEqual([]);
+  });
+
+  it("starts a DRAFT event before saving the period, like 신청 열기", async () => {
+    await login({ userId: localUsers[0].userId });
+    await createForm(localEvent.eventId);
+    renderSetup();
+    await screen.findByRole("region", { name: "신청 기간" }, { timeout: 4000 });
+    await fillPeriod("2099-12-15T09:00", "");
+    fireEvent.click(await screen.findByRole("button", { name: "시작하기" }));
+    expect(await screen.findByRole("heading", { name: "12월 15일 (화) 오전 9:00에 열려요" })).toBeInTheDocument();
+    expect(within(periodPanel()).getByText("12월 15일 (화) 오전 9:00부터")).toBeInTheDocument();
+  });
+
+  it("reads as open with its closing time, and closed once that time passed", async () => {
+    setLifecycle(localEvent.eventId, "ACTIVE", 1);
+    await login({ userId: localUsers[0].userId });
+    const form = await createForm(localEvent.eventId);
+    await setAccepting(localEvent.eventId, form.formId, true);
+    setStoredPeriod(localEvent.eventId, form.formId, null, "2099-02-01T00:00:00+09:00");
+    const { unmount } = renderSetup();
+    expect(await screen.findByRole("heading", { name: "신청 받는 중" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByText("1월 31일 (토) 밤 12:00에 닫혀요")).toBeInTheDocument();
+    unmount();
+
+    markSubmitted(localEvent.eventId, form.formId);
+    setStoredPeriod(localEvent.eventId, form.formId, null, "2020-02-01T00:00:00+09:00");
+    renderSetup();
+    expect(await screen.findByRole("heading", { name: "신청 닫힘" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByText("1월 31일 (금) 밤 12:00에 닫혔어요")).toBeInTheDocument();
+    // Already applied people keep editing: only 신청 수정 받기 counts.
+    expect(within(screen.getByRole("region", { name: "신청 수정 받기" })).getByText(/신청은 닫혔지만 이미 낸 신청은 고칠 수 있어요/)).toBeInTheDocument();
+
+    // 신청 열기 opens now and drops the passed closing time.
+    fireEvent.click(screen.getByRole("button", { name: "신청 열기" }));
+    expect(await screen.findByRole("heading", { name: "신청 받는 중" })).toBeInTheDocument();
+    expect((await getForm(localEvent.eventId, form.formId)).closesAt).toBeNull();
   });
 });
