@@ -1009,6 +1009,8 @@ Operational Structure Research와 Product Definition Gate를 거치며 확정 �
 
 복수 Owner 정책을 유지한다. 이메일 인증·중복 확인의 상세 계약은 후속 설계에서 정한다.
 
+> 2026-12-03: DEC-097([#584](https://github.com/BeomhyunPark/SCENE/issues/584))이 첫 구현이다. 이메일 인증은 Google의 확인으로 갈음하고, 조직 검색·중복 후보 확인은 아직 없다.
+
 ### Evidence
 
 [이슈 #5 사용자 답변](https://github.com/BeomhyunPark/SCENE/issues/5#issuecomment-5902896850).
@@ -2381,6 +2383,8 @@ Google 로그인은 비밀번호 보관과 재설정 메일이 필요 없고, �
 
 > 2026-11-18: DEC-076으로 초대 기반 조직 가입(조직 OWNER·ADMIN이 보내는 조직 초대)이 범위 안에 들어왔다. 공개 가입·공개 조직 생성·조직 가입 요청은 계속 범위 밖이다.
 
+> 2026-12-03: DEC-097([#584](https://github.com/BeomhyunPark/SCENE/issues/584))로 조직이 없는 사람이 Google 로그인 뒤 조직을 하나 만들고 첫 OWNER가 되는 길이 범위 안에 들어왔다. 첫 관리자 지정은 그대로 남는다. 공개 가입(이메일·비밀번호)과 조직 가입 요청은 계속 범위 밖이다.
+
 ---
 
 ## DEC-070 — 운영자는 신청서 설정으로 질문을 자동으로 만들고, 기본항목은 이름·전화·또래다
@@ -2906,7 +2910,7 @@ DEC-070은 부분·집회만 참석자가 `MEALS`에서 식사·집회 칸을 �
 ### 범위 밖
 
 - 멤버 역할 변경, 멤버 제거, `ADMIN` 부여 화면
-- 공개 가입, 누구나 조직을 만드는 공개 조직 생성, 조직 가입 요청(DEC-069 범위 밖 유지)
+- 공개 가입, 누구나 조직을 만드는 공개 조직 생성, 조직 가입 요청(DEC-069 범위 밖 유지) — 2026-12-03 조직 생성은 DEC-097로 범위 안에 들어왔다. 공개 가입과 가입 요청은 계속 범위 밖이다.
 - ~~초대 메일 발송(SMTP)~~ → DEC-060 Follow-up 2026-11-25(#470)에서 추가
 
 ### Alternatives
@@ -4605,3 +4609,53 @@ main 병합 뒤 캡처와 화면 요소 목록을 본 사용자 결정(조율 �
 버린 안: 신청서 번호만 빼기(약 70자, 여전히 길다), 외부 단축 서비스(다른 회사에 기대고 신청 주소가 밖으로 나간다), 코드를 `events` 열로 두기(같은 시기 A15 작업과 겹치고, 공유하지 않은 행사에도 코드가 생긴다).
 
 근거: 사용자 결정 2026-12-03. 서버 `app.scene.event.entry`, `V33__event_entry_codes.sql`. 화면 `EntryRedirect.tsx`·`ParticipantAddress.tsx`·`useEntryAddress.ts`. 테스트 `EntryHttpIT`·`EntryCodeTest`, `ParticipantApply.test.tsx`("the one short address").
+
+---
+
+## DEC-097 — 어느 조직에도 속하지 않은 사람은 Google 로그인 뒤 교회·단체를 하나 만들고 첫 OWNER가 된다
+
+**Date:** 2026-12-03
+
+**Status:** CONFIRMED (사용자 결정 2026-12-03, [#584](https://github.com/BeomhyunPark/SCENE/issues/584)). DEC-069·DEC-076의 "공개 조직 생성은 범위 밖"을 바꾼다.
+
+### Context
+
+사용자 요청(2026-12-03): "다른 사람도 조직을 만들 수 있게 해줘." 지금 조직이 생기는 길은 첫 관리자 지정(DEC-069) 하나다. 조직을 만드는 API가 없고, `/register-organization`은 서버를 부르지 않는 프로토타입이라 운영 빌드에서는 "초대 링크로 들어와 주세요" 안내로 보낸다(#356). 초대 없이 SCENE을 쓰려는 다른 교회·단체의 책임자는 Google로 로그인해도 할 수 있는 일이 없다.
+
+**누가 언제 쓰는가:** 초대 없이 SCENE을 쓰려는 다른 교회·단체의 책임자가, Google로 처음 로그인한 뒤 소속 조직이 없을 때 자기 조직을 만들고 첫 Owner가 된다.
+
+### Decision
+
+1. **만들 수 있는 사람.** 이메일이 확인된(Google `email_verified`) 로그인 계정 중 어느 조직에도 `ACTIVE` 멤버가 아닌 사람이다. 탈퇴(`LEFT`)만 남은 사람도 만들 수 있다. 조직 하나를 만들고 그 조직의 `OWNER`가 된다. 이미 조직에 속한 계정에는 만들기가 보이지 않고, 서버도 `409 CONFLICT`로 거절한다. 같은 계정이 동시에 여러 번 보내도 조직은 하나만 생긴다.
+2. **입력 네 가지를 모두 받아 저장한다.** 교회·단체명, 지역, 대표 연락처, 대표자 또는 담당 목회자 성명. 모두 필수다.
+3. **심사하지 않는다(DEC-036 유지).** 대신 만들기 직전에 "이 조직을 대표하거나 만들고 운영할 권한이 있어요"를 확인받고, 그 확인을 감사 기록(`SPACE_CREATED`)에 남긴다.
+4. **네 값은 조직 설정 한 곳에서만 고친다.** 조직 이름은 지금처럼 `spaces.name` 하나라 행사 목록·행사 머리·초대 화면이 모두 그 값을 따른다. 조직 설정의 "조직 정보"는 등록 화면과 같은 이름표를 쓴다.
+5. **만든 뒤에는 그 조직의 행사 화면으로 간다.** 만든 사람은 `OWNER`라 바로 행사를 만들 수 있다(DEC-077).
+6. **진입점.** 조직이 없는 운영자의 행사 화면 빈 상태와 "초대 링크로 들어와 주세요" 안내(`/find-organization`)에 "새 교회·단체 등록" 길을 둔다.
+7. **개인정보.** 대표 연락처와 대표자 성명은 운영자가 직접 입력하는 조직 정보로 처리방침(`/privacy`)에 적는다. 감사 기록에는 값을 넣지 않는다.
+
+### 범위 밖
+
+- 조직 검색, 가입 요청·Owner 승인(DEC-037), 실제 조직을 대상으로 한 중복 후보 안내 — 프로토타입의 샘플 "사랑교회" 후보와 "가입 요청" 버튼은 운영 빌드에 나오지 않는다
+- 이메일·비밀번호 가입
+- 조직 삭제·병합, 장난·스팸 조직 신고
+- 한 사람이 조직을 둘 이상 만들거나 조직을 옮기는 일
+
+### Alternatives
+
+- 초대 기반만 유지(DEC-069·DEC-076): 다른 교회가 SCENE을 쓰려면 운영자에게 서버 설정을 부탁해야 해서 사용자가 바꿨다.
+- 이름만 받고 나머지는 나중에: 사용자가 네 가지를 모두 받기로 했다.
+- SCENE이 심사·승인: DEC-036대로 초기 진입 부담을 늘리지 않는다.
+
+### Consequence
+
+서버 `space/organization`(`SpaceProfileController`·`SpaceProfileService`), Flyway `V34__space_profile.sql`(`spaces.region`·`contact_phone`·`leader_name`, 이전 조직은 `null`), 계약은 [backend/docs/api.md](../../backend/docs/api.md) "조직 만들기와 조직 정보". 화면 `PublicRegisterOrganization.tsx`·`PublicCreateAuthorityDialog.tsx`·`SpaceSettings.tsx`·`EventList.tsx`·`PublicInviteOnly.tsx`·`PublicPrivacy.tsx`. 테스트 `SpaceCreateHttpIT`, `OrganizationCreate.test.tsx`. [organization-entry-review](organization-entry-review.md) "현재 범위"에 적었다.
+
+### 결정 필요 (구현은 가장 작은 쪽)
+
+- **조직 정보를 누가 보고 고치나.** 지금은 활성 `OWNER`만 읽고 고친다. `ADMIN`·`MEMBER`의 조직 설정에는 조직 정보가 나오지 않는다(1월에는 `ADMIN`을 부여하지 않는다, DEC-076).
+- **첫 관리자 지정으로 만든 조직(DEC-069)의 빈 값.** 지역·연락처·대표자가 비어 있고, `OWNER`가 조직 설정에서 저장하면 네 값이 모두 채워진다. 채우라고 따로 알리지 않는다.
+
+### Evidence
+
+현 결정 2026-12-03. [#584](https://github.com/BeomhyunPark/SCENE/issues/584) 사용자 결정. 근거 결정은 DEC-036, DEC-037, DEC-069, DEC-076, DEC-077이다.
