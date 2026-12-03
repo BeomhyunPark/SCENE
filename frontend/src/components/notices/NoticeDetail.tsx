@@ -19,6 +19,7 @@ import { queryKeys } from "../../api/queryKeys";
 import { Button } from "../Button";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { EventScreen } from "../EventScreen";
+import { RowMenu, type RowMenuItem } from "../RowMenu";
 import { NoticeBadges, NoticeShell } from "./EventNotices";
 import type { NoticeFlash } from "./NoticeEditor";
 import {
@@ -144,13 +145,40 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
     const pinnedTitles = alert?.pinned
       ? (pinnedList.data?.items ?? []).filter((item) => alert.pinned!.includes(item.noticeId))
       : [];
+    // Managing the notice (고치기, and 고정·보관·지우기 in the ⋯ menu) sits next to the title; the one thing to
+    // do next with it (공유 문구 복사 once published, 발행 for a draft, 보관 해제 when archived) is the button below.
+    const menu: RowMenuItem[] = [];
+    if (access.canWrite && current.status === "PUBLISHED") {
+      menu.push({ label: current.pinned ? "고정 풀기" : "고정", onSelect: () => void run(current.pinned ? "unpin" : "pin", current) });
+    }
+    if (access.canWrite && current.status !== "ARCHIVED") menu.push({ label: "보관", onSelect: () => setConfirm("archive") });
+    if (access.canWrite && current.status === "DRAFT") menu.push({ label: "지우기", danger: true, onSelect: () => setConfirm("delete") });
+    const shareable = noticeShareable(current);
+    const publishable = access.canWrite && current.status === "DRAFT";
+    const unarchivable = access.canWrite && current.status === "ARCHIVED";
     content = (
       <article className="notice-detail">
-        <NoticeBadges notice={current} />
-        <h2 className="notice-detail__title">{current.title}</h2>
-        <p className="notice-detail__meta">
-          {metaLine(current)}
-        </p>
+        <div className="notice-detail__head">
+          <div className="notice-detail__heading">
+            <NoticeBadges notice={current} />
+            <h2 className="notice-detail__title">{current.title}</h2>
+            <p className="notice-detail__meta">{metaLine(current)}</p>
+          </div>
+          {access.canWrite && current.status !== "ARCHIVED" ? (
+            <div className="notice-detail__tools">
+              <Button
+                type="button"
+                variant="secondary"
+                size={40}
+                disabled={pending !== null}
+                onClick={() => navigate(noticesHref(eventId, current.noticeId, "edit"))}
+              >
+                고치기
+              </Button>
+              <RowMenu label="공지 더보기" items={menu} disabled={pending !== null} />
+            </div>
+          ) : null}
+        </div>
         <NoticeText text={current.body} className="notice-text notice-detail__body" />
         <p className="notice-form__hint">{AUDIENCE_HINT[current.audience]}</p>
         {message ? (
@@ -175,54 +203,23 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
           </div>
         ) : null}
         {access.readOnlyNote ? <p className="notices__note">{access.readOnlyNote}</p> : null}
-        {access.canWrite || noticeShareable(current) ? (
+        {shareable || publishable || unarchivable ? (
           <div className="notice-form__actions">
             {/* D5: text for the group chat. Reading the notice is enough; it writes nothing. */}
-            {noticeShareable(current) ? (
-              <Button type="button" variant="secondary" size={48} disabled={pending !== null} onClick={() => share(current)}>
+            {shareable ? (
+              <Button type="button" variant="primary" size={48} className="notice-detail__share" disabled={pending !== null} onClick={() => share(current)}>
+                <CopyIcon />
                 공유 문구 복사
               </Button>
             ) : null}
-            {access.canWrite && current.status === "DRAFT" ? (
+            {publishable ? (
               <Button type="button" variant="primary" size={48} loading={pending === "publish"} disabled={pending !== null} onClick={() => void run("publish", current)}>
                 발행
               </Button>
             ) : null}
-            {access.canWrite && current.status !== "ARCHIVED" ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size={48}
-                disabled={pending !== null}
-                onClick={() => navigate(noticesHref(eventId, current.noticeId, "edit"))}
-              >
-                고치기
-              </Button>
-            ) : null}
-            {access.canWrite && current.status === "PUBLISHED" ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size={48}
-                loading={pending === "pin" || pending === "unpin"}
-                disabled={pending !== null}
-                onClick={() => void run(current.pinned ? "unpin" : "pin", current)}
-              >
-                {current.pinned ? "고정 풀기" : "고정"}
-              </Button>
-            ) : null}
-            {!access.canWrite ? null : current.status !== "ARCHIVED" ? (
-              <Button type="button" variant="tertiary" size={48} disabled={pending !== null} onClick={() => setConfirm("archive")}>
-                보관
-              </Button>
-            ) : (
+            {unarchivable ? (
               <Button type="button" variant="secondary" size={48} loading={pending === "unarchive"} disabled={pending !== null} onClick={() => void run("unarchive", current)}>
                 보관 해제
-              </Button>
-            )}
-            {access.canWrite && current.status === "DRAFT" ? (
-              <Button type="button" variant="danger-outline" size={48} disabled={pending !== null} onClick={() => setConfirm("delete")}>
-                지우기
               </Button>
             ) : null}
           </div>
@@ -297,4 +294,13 @@ function commandCopy(result: string, notified: number): string {
   if (result === "ARCHIVED") return "보관했어요. 참가자 화면에서 사라졌어요.";
   if (result === "ALREADY_ARCHIVED") return "이미 보관된 공지예요.";
   return "보관을 해제했어요.";
+}
+
+function CopyIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <rect x="7" y="7" width="10" height="10" rx="2" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M13 4.5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
 }

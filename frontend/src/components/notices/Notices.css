@@ -200,6 +200,34 @@
   gap: 12px;
 }
 
+.notice-detail__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.notice-detail__heading {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.notice-detail__tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The copy icon sits beside the label, not above it. */
+.notice-detail__share .scene-button__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .notice-detail__title {
   margin: 0;
   font: var(--scene-heading-m);

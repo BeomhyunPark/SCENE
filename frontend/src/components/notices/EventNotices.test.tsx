@@ -13,6 +13,12 @@ const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
 const WAIT = { timeout: 4000 };
 
+/** 고정·보관·지우기 sit in the notice's ⋯ menu next to 고치기. */
+async function choose(item: string) {
+  fireEvent.click(await screen.findByRole("button", { name: "공지 더보기" }, WAIT));
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+}
+
 async function open(path: string, userIndex = 0, status: "DRAFT" | "ACTIVE" | "ENDED" | "ARCHIVED" = "ACTIVE") {
   setLifecycle(EVENT, status, 4);
   await login({ userId: localUsers[userIndex].userId });
@@ -90,7 +96,7 @@ describe("operator notices", () => {
   it("deletes a draft after confirming", async () => {
     const draft = seed({ title: "지울 초안", publish: false });
     await open(`/events/${EVENT}/notices/${draft.noticeId}`);
-    fireEvent.click(await screen.findByRole("button", { name: "지우기" }, WAIT));
+    await choose("지우기");
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "지우기" }));
     expect(await screen.findByText("저장한 초안이 없어요.", {}, WAIT)).toBeInTheDocument();
@@ -133,7 +139,7 @@ describe("operator notices", () => {
     seed({ title: "고정 셋", pinned: true });
     const fourth = seed({ title: "네 번째" });
     await open(`/events/${EVENT}/notices/${fourth.noticeId}`);
-    fireEvent.click(await screen.findByRole("button", { name: "고정" }, WAIT));
+    await choose("고정");
     const alert = await screen.findByRole("alert", {}, WAIT);
     expect(alert).toHaveTextContent("고정은 3개까지예요. 다른 고정을 풀어 주세요.");
     expect(await within(alert).findByRole("link", { name: "고정 하나" }, WAIT)).toBeInTheDocument();
@@ -142,12 +148,14 @@ describe("operator notices", () => {
   it("archives, hides from the published list, and unarchives", async () => {
     const notice = seed({ title: "보관할 공지" });
     await open(`/events/${EVENT}/notices/${notice.noticeId}`);
-    fireEvent.click(await screen.findByRole("button", { name: "보관" }, WAIT));
+    await choose("보관");
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "보관" }));
     expect(await screen.findByText(/보관했어요/, {}, WAIT)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "보관 해제" }));
     expect(await screen.findByText("보관을 해제했어요.", {}, WAIT)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "고정" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "보관 해제" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "공지 더보기" }));
+    expect(screen.getByRole("menuitem", { name: "고정" })).toBeInTheDocument();
   });
 
   it("lets STAFF read without write buttons", async () => {
@@ -156,7 +164,7 @@ describe("operator notices", () => {
     expect(await screen.findByRole("heading", { name: "읽기만" }, WAIT)).toBeInTheDocument();
     expect(await screen.findByText("공지를 쓸 권한이 없어 읽기만 할 수 있어요.", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "고치기" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "보관" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "공지 더보기" })).not.toBeInTheDocument();
   });
 
   it("copies the share text (title, body, participant address) of a published notice (D5)", async () => {
