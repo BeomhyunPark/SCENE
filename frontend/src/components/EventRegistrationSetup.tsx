@@ -22,8 +22,6 @@ import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
-import { ChevronDownIcon, ChevronUpIcon } from "./Icon";
-import { IconButton, IconButtonGroup } from "./IconButton";
 import { Button } from "./Button";
 import { EditsSwitch } from "./EditsSwitch";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -482,6 +480,31 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                       ) : null}
                       {canWrite && editing === null ? (
                         <div className="registration-setup__actions">
+                          {/* The first row has no 위로 and the last no 아래로 (#498): a button that can never work is not shown. */}
+                          {index > 0 ? (
+                            <Button
+                              type="button"
+                              variant="tertiary"
+                              size={32}
+                              aria-label={`${field.label} 위로`}
+                              disabled={pending}
+                              onClick={() => void move(field, -1)}
+                            >
+                              위로
+                            </Button>
+                          ) : null}
+                          {index < fields.length - 1 ? (
+                            <Button
+                              type="button"
+                              variant="tertiary"
+                              size={32}
+                              aria-label={`${field.label} 아래로`}
+                              disabled={pending}
+                              onClick={() => void move(field, 1)}
+                            >
+                              아래로
+                            </Button>
+                          ) : null}
                           <Button
                             type="button"
                             variant="secondary"
@@ -494,72 +517,40 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                           >
                             수정
                           </Button>
-                          <span className="registration-setup__second">
-                            {isToggle(field) ? (
+                          {isToggle(field) ? (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size={32}
+                              aria-label={`${field.label} ${field.hidden ? "켜기" : "끄기"}`}
+                              disabled={pending}
+                              onClick={() => void setHidden(field, !field.hidden)}
+                            >
+                              {field.hidden ? "켜기" : "끄기"}
+                            </Button>
+                          ) : null}
+                          {field.kind === "CUSTOM" && !field.presetKey ? (
+                            locked ? (
                               <Button
                                 type="button"
-                                variant="tertiary"
+                                variant="secondary"
                                 size={32}
-                                aria-label={`${field.label} ${field.hidden ? "켜기" : "끄기"}`}
-                                disabled={pending}
+                                aria-label={`${field.label} ${field.hidden ? "다시 보이기" : "숨기기"}`}
                                 onClick={() => void setHidden(field, !field.hidden)}
                               >
-                                {field.hidden ? "켜기" : "끄기"}
+                                {field.hidden ? "다시 보이기" : "숨기기"}
                               </Button>
-                            ) : null}
-                            {field.kind === "CUSTOM" && !field.presetKey ? (
-                              locked ? (
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  size={32}
-                                    aria-label={`${field.label} ${field.hidden ? "다시 보이기" : "숨기기"}`}
-                                  onClick={() => void setHidden(field, !field.hidden)}
-                                >
-                                  {field.hidden ? "다시 보이기" : "숨기기"}
-                                </Button>
-                              ) : (
-                                <Button
-                                  type="button"
-                                  variant="danger-outline"
-                                  size={32}
-                                    aria-label={`${field.label} 삭제`}
-                                  onClick={() => setDialog({ remove: field })}
-                                >
-                                  삭제
-                                </Button>
-                              )
-                            ) : null}
-                            {!isToggle(field) && !(field.kind === "CUSTOM" && !field.presetKey) ? (
+                            ) : (
                               <Button
                                 type="button"
-                                variant="tertiary"
+                                variant="danger-outline"
                                 size={32}
-                                aria-label={`${field.label} 끄기`}
-                                disabled
+                                aria-label={`${field.label} 삭제`}
+                                onClick={() => setDialog({ remove: field })}
                               >
-                                끄기
+                                삭제
                               </Button>
-                            ) : null}
-                          </span>
-                          {/* 수정 · 끄기(삭제) · 순서를 줄마다 같은 자리에 둔다. 쓸 수 없는 것은 숨기지 않고 누를 수 없게 둔다(사용자 결정, 2026-12-03). */}
-                          {fields.length > 1 ? (
-                            <IconButtonGroup label={`${field.label} 순서`}>
-                              <IconButton
-                                label={`${field.label} 위로`}
-                                variant="tertiary"
-                                icon={<ChevronUpIcon />}
-                                disabled={pending || index === 0}
-                                onClick={() => void move(field, -1)}
-                              />
-                              <IconButton
-                                label={`${field.label} 아래로`}
-                                variant="tertiary"
-                                icon={<ChevronDownIcon />}
-                                disabled={pending || index === fields.length - 1}
-                                onClick={() => void move(field, 1)}
-                              />
-                            </IconButtonGroup>
+                            )
                           ) : null}
                         </div>
                       ) : null}

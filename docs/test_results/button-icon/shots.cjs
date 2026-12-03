@@ -58,15 +58,6 @@ async function run(browser, viewport, suffix) {
   await page.locator(".event-rooms__grid > li").nth(1).screenshot({ path: out(`5-rooms-card-menu-${suffix}`) });
   log.push(`rooms overflow=${await overflow()}`);
 
-  // 4. 신청서 질문: 위로 · 아래로
-  await go(`/events/${eventId}/participants/setup`);
-  await page.locator(".registration-setup__fields").waitFor();
-  // 첫 줄(아래로만)·가운데 줄(위·아래)이 보이도록 앞의 네 질문만 자른다.
-  const rows = page.locator(".registration-setup__fields > li");
-  const a = await rows.nth(0).boundingBox();
-  const b = await rows.nth(3).boundingBox();
-  await page.screenshot({ path: out(`6-registration-setup-${suffix}`), fullPage: true, clip: { x: a.x, y: a.y, width: a.width, height: b.y + b.height - a.y } });
-  log.push(`setup overflow=${await overflow()}`);
   log.push(`errors=${JSON.stringify(errors)}`);
   await ctx.close();
   return log;
