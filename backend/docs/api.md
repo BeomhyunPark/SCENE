@@ -1978,6 +1978,53 @@ CSRF가 필요하다. 본문은 셋 중 정확히 하나다.
 - 둘 다 DB에만 있다. 서버 메모리에 두는 값은 없다.
 - 운영자 알림 경로와 `operator_notices` 이전은 아래 [운영자 알림·갱신 확인](#운영자-알림갱신-확인)에 있다.
 
+## 참가자 웹 푸시
+
+D7(#582, [DEC-096](../../docs/product/PRODUCT_DECISIONS.md)). 참가자 세션 쿠키. `PUT`·`DELETE`는 CSRF가 필요하다. 응답은 `Cache-Control: no-store`이고 감사 기록은 없다. 임시 번호 세션은 `403 PARTICIPANT_PIN_CHANGE_REQUIRED`다.
+
+### `GET /api/v1/participant/push`
+
+```json
+{ "available": true, "publicKey": "BPpROK…" }
+```
+
+- 서버에 VAPID 키가 없거나 키가 틀리면 `{ "available": false, "publicKey": null }`이다. 화면은 이때 아무것도 보이지 않는다.
+- `publicKey`는 브라우저 `pushManager.subscribe`의 `applicationServerKey`(base64url, 65바이트 점)다.
+
+### `PUT /api/v1/participant/push-subscription`
+
+본문은 브라우저 `PushSubscription.toJSON()` 그대로다(다른 키는 무시한다).
+
+```json
+{ "endpoint": "https://fcm.googleapis.com/fcm/send/…", "keys": { "p256dh": "B…", "auth": "…" } }
+```
+
+- `204`. 이 세션의 구독으로 저장한다. 같은 `endpoint`(같은 브라우저)가 이미 있으면 이 세션·참가자로 옮긴다(같은 휴대폰에서 다른 사람이 들어와 켠 경우).
+- 참가자 한 명에 휴대폰 5대까지(`scene.push.devices-per-participant`). 넘으면 가장 오래된 것을 지운다.
+- `endpoint`는 1,024자 이하의 `https` 주소이고 호스트가 알려진 푸시 서비스(`fcm.googleapis.com`, `*.push.apple.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`, 설정 `scene.push.allowed-hosts`)여야 한다. 아니면 `400 VALIDATION_FAILED`(필드 `endpoint`). `p256dh`는 65바이트 점, `auth`는 16바이트(base64url)가 아니면 필드 `p256dh`·`auth`.
+- 푸시가 꺼져 있으면 `404 RESOURCE_NOT_FOUND`.
+
+### `DELETE /api/v1/participant/push-subscription`
+
+본문 `{ "endpoint": "…" }`. 내 구독 중 그 `endpoint`를 지운다. 없어도 `204`다. 다른 참가자의 구독은 건드리지 않는다.
+
+### 보내는 것
+
+- **종류:** `NOTICE_PUBLISHED`·`SCHEDULE_PUBLISHED`·`SCHEDULE_CHANGED`만 보낸다(`ParticipantPush.KINDS`). 받는 사람은 그 알림 행을 받은 참가자 그대로다(`Notifications.toParticipants`). 조·숙소 공개, 공지 수정, 운영자 수정은 알림함에만 남는다.
+- **때:** 알림 행을 만든 트랜잭션이 커밋된 뒤 서버 안의 작업 줄(스레드 `scene.push.threads`, 기본 4)에서 보낸다. 롤백되면 보내지 않는다. 공지 발행·일정 공개의 응답은 보내기를 기다리지 않는다.
+- **메시지**(RFC 8291 `aes128gcm`로 암호화, VAPID RFC 8292, `TTL` 12시간, `Urgency: high`): 
+
+  ```json
+  { "title": "2027 청년부 수련회", "body": "중요 공지", "url": "/participate/{eventId}/notices/{noticeId}", "tag": "notice-{noticeId}" }
+  ```
+
+  `title`은 행사 이름(60자), `body`는 알림의 `title`(고정 문구: "새 공지"·"중요 공지"·"일정표가 올라왔어요"·"일정이 바뀌었어요")이다. 공지 제목·본문, 바뀐 일정 제목, 이름은 넣지 않는다(잠금 화면에 보인다). 일정은 `url` `/participate/{eventId}/schedule`, `tag` `schedule-{eventId}`(여러 번 바뀌어도 휴대폰에 한 줄).
+- **응답:** `404`·`410`이면 그 구독을 지운다. 다른 실패는 로그(호스트와 상태 코드)만 남기고 다시 보내지 않는다. 전달 기록 테이블은 없다(알림 행이 기록이다).
+
+### 저장
+
+`V33__participant_push_subscriptions.sql`. `participant_push_subscriptions`(`endpoint` 유일, `p256dh`, `auth`, `participant_id`, `session_id`, `created_at`). `session_id`는 `participant_sessions`를 `ON DELETE CASCADE`로 가리켜 로그아웃·6자리 초기화로 세션이 지워지면 구독도 지워진다.
+
 ## 운영자 알림·갱신 확인
 
 운영자가 화면 안에서 받는 알림과 운영자 화면의 주기 확인이다([DEC-080](../../docs/product/PRODUCT_DECISIONS.md) §6·§7과 Follow-up #436, [#436](https://github.com/BeomhyunPark/SCENE/issues/436)). 알림은 행사 단위로 본다. 컨트롤러는 `event/notification/OperatorNotificationController`, `event/updates/OperatorUpdatesController`다.
