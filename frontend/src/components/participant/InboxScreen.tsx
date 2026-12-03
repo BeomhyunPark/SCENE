@@ -15,6 +15,7 @@ import { EmptyNote } from "./HomeCard";
 import { inboxHref, inboxPath } from "./inboxRoutes";
 import { useParticipantFeed } from "./participantFeed";
 import { useSessionGuard } from "./sessionGuard";
+import { PushSwitch } from "./PushSwitch";
 import { participantCardQuery } from "./updateTargets";
 import "./InboxScreen.css";
 import { RetryButton } from "../RetryButton";
@@ -97,6 +98,7 @@ export function InboxScreen() {
           모두 읽음
         </Button>
       </div>
+      <PushSwitch />
       {list.isPending ? <EmptyNote>불러오는 중이에요.</EmptyNote> : null}
       {list.isError && items.length === 0 ? (
         <div className="participant-inbox__retry">
