@@ -499,6 +499,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                               type="button"
                               variant="secondary"
                               size={32}
+                              className="registration-setup__second"
                               aria-label={`${field.label} ${field.hidden ? "켜기" : "끄기"}`}
                               disabled={pending}
                               onClick={() => void setHidden(field, !field.hidden)}
@@ -512,6 +513,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                                 type="button"
                                 variant="secondary"
                                 size={32}
+                                className="registration-setup__second"
                                 aria-label={`${field.label} ${field.hidden ? "다시 보이기" : "숨기기"}`}
                                 onClick={() => void setHidden(field, !field.hidden)}
                               >
@@ -522,6 +524,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                                 type="button"
                                 variant="danger-outline"
                                 size={32}
+                                className="registration-setup__second"
                                 aria-label={`${field.label} 삭제`}
                                 onClick={() => setDialog({ remove: field })}
                               >
@@ -529,31 +532,35 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                               </Button>
                             )
                           ) : null}
-                          {/* 순서 바꾸기는 끄기·삭제 뒤에 테두리 없이 둔다. 첫 줄엔 위로, 끝 줄엔 아래로가 없다(#498): 쓸 수 없는 버튼은 보이지 않는다. */}
+                          {!isToggle(field) && !(field.kind === "CUSTOM" && !field.presetKey) ? (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size={32}
+                              className="registration-setup__second"
+                              aria-label={`${field.label} 끄기`}
+                              disabled
+                            >
+                              끄기
+                            </Button>
+                          ) : null}
+                          {/* 수정 · 끄기(삭제) · 순서를 줄마다 같은 자리에 둔다. 쓸 수 없는 것은 숨기지 않고 누를 수 없게 둔다(사용자 결정, 2026-12-03). */}
                           {fields.length > 1 ? (
                             <IconButtonGroup label={`${field.label} 순서`}>
-                              {index > 0 ? (
-                                <IconButton
-                                  label={`${field.label} 위로`}
-                                  variant="tertiary"
-                                  icon={<ChevronUpIcon />}
-                                  disabled={pending}
-                                  onClick={() => void move(field, -1)}
-                                />
-                              ) : (
-                                <span className="scene-icon-button-group__gap" aria-hidden="true" />
-                              )}
-                              {index < fields.length - 1 ? (
-                                <IconButton
-                                  label={`${field.label} 아래로`}
-                                  variant="tertiary"
-                                  icon={<ChevronDownIcon />}
-                                  disabled={pending}
-                                  onClick={() => void move(field, 1)}
-                                />
-                              ) : (
-                                <span className="scene-icon-button-group__gap" aria-hidden="true" />
-                              )}
+                              <IconButton
+                                label={`${field.label} 위로`}
+                                variant="tertiary"
+                                icon={<ChevronUpIcon />}
+                                disabled={pending || index === 0}
+                                onClick={() => void move(field, -1)}
+                              />
+                              <IconButton
+                                label={`${field.label} 아래로`}
+                                variant="tertiary"
+                                icon={<ChevronDownIcon />}
+                                disabled={pending || index === fields.length - 1}
+                                onClick={() => void move(field, 1)}
+                              />
                             </IconButtonGroup>
                           ) : null}
                         </div>

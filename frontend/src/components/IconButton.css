@@ -109,9 +109,3 @@
 .scene-icon-button-group--end {
   margin-left: auto;
 }
-
-/* 첫 줄·끝 줄처럼 한쪽 버튼이 없을 때 그 자리만 비워, 줄마다 버튼 위치가 같게 한다. */
-.scene-icon-button-group__gap {
-  flex: none;
-  width: 32px;
-}
