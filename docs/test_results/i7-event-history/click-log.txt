@@ -1,0 +1,17 @@
+1.1s 행사·신청서·운영자 — 8b70cf00-2ba8-4f83-adce-4f605ad3a1a8 · OWNER Local owner · MANAGER Local manager · STAFF Local staff
+1.6s 신청 4명 — 김하늘, 이도윤, 박서준, 최예린
+1.9s 조 편성 — OWNER 4명 배정 · MANAGER 김하늘 1조 조장, 박서준 1조→2조, 공개 PUBLISHED
+1.9s 공지 발행 — OWNER '첫날 버스 시간 안내'
+2.1s 체크인 — STAFF 김하늘 체크인 · MANAGER 이도윤 체크인 · OWNER 이도윤 취소(사유 있음)
+2.2s 참가자 수정 — 최예린 다시 신청(또래 97→98) → 97f86bd0-865c-4ee6-84d8-0a61d2a4b1c7
+2.3s 신청 취소 — OWNER 박서준(사유 있음)
+4.2s 1440 OWNER 기록 — 13줄: 박서준 신청 취소 / Local owner · 2026. 12. 3. 10:12 | 최예린 신청 수정 · 또래 / 본인 · 2026. 12. 3. 10:12 | 이도윤 체크인 취소 / Local owner · 2026. 12. 3. 10:12 | 이도윤 체크인 / Local manager · 2026. 12. 3. 10:12 | 김하늘 체크인 / Local staff · 2026. 12. 3. 10:12 | 공지 발행 · 첫날 버스 시간 안내 / Local owner · 2026. 12. 3. 10:12 | 조 편성 공개 / Local manager · 2026. 12. 3. 10:12 | 박서준 조 이동 · 1조 → 2조 / Local manager · 2026. 12. 3. 10:12 | 김하늘 1조 조장 지정 / Local manager · 2026. 12. 3. 10:12 | 이도윤 조 이동 · 미배정 → 1조 / Local owner · 2026. 12. 3. 10:12 | 김하늘 조 이동 · 미배정 → 1조 / Local owner · 2026. 12. 3. 10:12 | 박서준 조 이동 · 미배정 → 1조 / Local owner · 2026. 12. 3. 10:12 | 최예린 조 이동 · 미배정 → 2조 / Local owner · 2026. 12. 3. 10:12
+4.3s 담지 않는 값 — 전화 false · 체크인 취소 사유 false · 신청 취소 사유 false
+4.9s 체크인 거르기 — 이도윤 체크인 취소 / Local owner · 2026. 12. 3. 10:12 | 이도윤 체크인 / Local manager · 2026. 12. 3. 10:12 | 김하늘 체크인 / Local staff · 2026. 12. 3. 10:12
+5.3s 줄 누르기 — /events/8b70cf00-2ba8-4f83-adce-4f605ad3a1a8/participants/5b512c3f-e174-4c94-88d9-e03dfd95c295
+5.4s 뒤로 — /events/8b70cf00-2ba8-4f83-adce-4f605ad3a1a8/history?category=CHECKIN · 체크인 칩 눌림 true
+6.0s 공개 줄 누르기 — /events/8b70cf00-2ba8-4f83-adce-4f605ad3a1a8/groups
+7.0s 390 MANAGER 기록 — 가로 넘침 0px
+7.6s 390 신청 거르기 — 박서준 신청 취소 / Local owner · 2026. 12. 3. 10:12 | 최예린 신청 수정 · 또래 / 본인 · 2026. 12. 3. 10:12
+9.1s 390 STAFF — 기록을 볼 권한이 없어요. 행사 OWNER에게 요청해 주세요.
+9.1s 콘솔 오류 — 없음

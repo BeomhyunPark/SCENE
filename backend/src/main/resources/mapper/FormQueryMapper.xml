@@ -5,14 +5,14 @@
 
   <select id="findByEvent" resultType="app.scene.event.form.FormRow">
     SELECT id, space_id, event_id, accepting_applications, accepting_edits, setup::text AS setup,
-      completion_notice
+      completion_notice, opens_at, closes_at
     FROM forms
     WHERE space_id = #{spaceId} AND event_id = #{eventId}
   </select>
 
   <select id="find" resultType="app.scene.event.form.FormRow">
     SELECT id, space_id, event_id, accepting_applications, accepting_edits, setup::text AS setup,
-      completion_notice
+      completion_notice, opens_at, closes_at
     FROM forms
     WHERE id = #{formId} AND space_id = #{spaceId} AND event_id = #{eventId}
   </select>
@@ -24,7 +24,7 @@
   </select>
 
   <select id="findPage" resultType="app.scene.event.form.FormListRow">
-    SELECT id AS form_id, accepting_applications, accepting_edits
+    SELECT id AS form_id, accepting_applications, accepting_edits, opens_at, closes_at
     FROM forms
     WHERE space_id = #{spaceId} AND event_id = #{eventId}
     <include refid="app.scene.common.mybatis.CommonMapper.orderByAndPage"/>

@@ -13,7 +13,7 @@ import {
 } from "../api/spaceInvitations";
 import type { ItemPage } from "../api/types";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { isInvitableEmail } from "./inviteEmail";
 import { IssuedInvitationNotice } from "./EventOperators";
 import { formatSubmittedAt, spaceRoleLabel } from "./eventFormat";
@@ -166,14 +166,13 @@ function SpaceInviteDialog({
       onClose={() => {
         if (!create.isPending) onClose();
       }}
-      footer={
+      dismiss="돌아가기"
+      dismissDisabled={create.isPending}
+      actions={
         <>
-          <Button type="button" variant="secondary" size={48} disabled={create.isPending} onClick={onClose}>
-            돌아가기
-          </Button>
-          <Button type="submit" form="space-invite-form" variant="primary" size={48} loading={create.isPending} disabled={create.isPending}>
+          <DialogAction type="submit" form="space-invite-form" variant="primary" loading={create.isPending} disabled={create.isPending}>
             초대 메일 보내기
-          </Button>
+          </DialogAction>
         </>
       }
     >

@@ -489,10 +489,6 @@ button.event-field__row-main {
   min-width: 88px;
 }
 
-.event-field__more {
-  width: 100%;
-}
-
 /* OM01 Connection Status 622:42 and OM10: a surface card with a warning chip. */
 .event-field__connection {
   display: flex;

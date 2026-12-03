@@ -65,7 +65,7 @@ export function PinReset({
             <Button type="button" variant="secondary" size={32} disabled={busy} onClick={() => setAsking(false)}>
               취소
             </Button>
-            <Button type="button" variant="primary" size={32} loading={busy} onClick={() => void reset()}>
+            <Button type="button" variant="danger" size={32} loading={busy} onClick={() => void reset()}>
               초기화
             </Button>
           </div>
@@ -74,7 +74,7 @@ export function PinReset({
         <>
           <p className="operation-drawer__hint">{blocked ?? "참가자가 번호를 잊었을 때 초기화해요. 번호는 운영자에게도 보이지 않아요."}</p>
           <div>
-            <Button type="button" variant="tertiary" size={32} disabled={Boolean(blocked)} onClick={() => setAsking(true)}>
+            <Button type="button" variant="danger-text" size={32} disabled={Boolean(blocked)} onClick={() => setAsking(true)}>
               6자리 초기화
             </Button>
           </div>

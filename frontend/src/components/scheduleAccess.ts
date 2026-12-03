@@ -33,7 +33,7 @@ export function useScheduleBoard(eventId: string) {
 }
 
 /** Same way as 조 편성: the screen asks for my effective permissions and looks for SCHEDULE_WRITE. */
-export function useScheduleWrite(eventId: string): { mayWrite: boolean; pending: boolean } {
+export function useScheduleWrite(eventId: string): { mayWrite: boolean; pending: boolean; mayWriteNotices: boolean } {
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
   const permissions = useQuery({
     queryKey: queryKeys.permissions(eventId, me.data?.userId ?? ""),
@@ -43,6 +43,8 @@ export function useScheduleWrite(eventId: string): { mayWrite: boolean; pending:
   });
   return {
     mayWrite: permissions.data?.effective.includes("SCHEDULE_WRITE") ?? false,
+    /** "공지도 올리기" (C7) needs NOTICE_WRITE too. */
+    mayWriteNotices: permissions.data?.effective.includes("NOTICE_WRITE") ?? false,
     pending: me.isPending || (permissions.isPending && Boolean(me.data?.userId)),
   };
 }

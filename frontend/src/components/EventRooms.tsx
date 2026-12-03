@@ -39,7 +39,7 @@ import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
 import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { Button } from "./Button";
 import { Select, type SelectOption } from "./Select";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
 import { AttendanceBar, SlotLegend } from "./GroupAttendance";
@@ -758,14 +758,12 @@ function Board({
         <ConfirmDialog
           title={`${withJosa(deleting.name, "을/를")} 지울까요?`}
           onClose={() => setDeleting(null)}
-          footer={
+          dismiss="취소"
+          actions={
             <>
-              <Button type="button" variant="secondary" size={40} onClick={() => setDeleting(null)}>
-                취소
-              </Button>
-              <Button type="button" variant="danger" size={40} loading={busy} onClick={() => remove(deleting)}>
+              <DialogAction variant="danger" loading={busy} onClick={() => remove(deleting)}>
                 지우기
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -1467,14 +1465,12 @@ function PublishDialog({
       title={title}
       onClose={onCancel}
       scroll
-      footer={
+      dismiss="취소"
+      actions={
         <>
-          <Button type="button" variant="secondary" size={40} onClick={onCancel}>
-            취소
-          </Button>
-          <Button type="button" variant="primary" size={40} loading={busy} onClick={onConfirm}>
+          <DialogAction variant="primary" loading={busy} onClick={onConfirm}>
             {asking ? "확인하고 공개" : "공개"}
-          </Button>
+          </DialogAction>
         </>
       }
     >

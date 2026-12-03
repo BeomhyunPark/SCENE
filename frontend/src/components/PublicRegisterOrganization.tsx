@@ -135,6 +135,7 @@ export function PublicRegisterOrganization() {
               type="submit"
               variant="primary"
               size={40}
+              block
               className="public-register__submit"
               disabled={!ready}
             >

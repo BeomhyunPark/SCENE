@@ -7,6 +7,7 @@ import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { server } from "../mocks/server";
 import { participantCardHandlers } from "../mocks/participantHomeTestHandlers";
+import { qrPath } from "./qrPath";
 
 const EVENT = localEvent.eventId;
 const FORM = "00000000-0000-4000-8000-0000000000aa";
@@ -102,7 +103,7 @@ describe("participant apply", () => {
     fireEvent.click(screen.getByRole("button", { name: "신청하기" }));
     expect(await screen.findByRole("heading", { name: "신청했어요" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "안내" })).not.toBeInTheDocument();
-    const address = screen.getByRole("textbox", { name: "참가자 주소" });
+    const address = screen.getByRole("textbox", { name: "참가 주소" });
     expect(address).toHaveValue(`${window.location.origin}/participate/${EVENT}`);
     expect(posted).toEqual([{ pin: PIN, answers: [{ fieldId: NAME, text: "김" }, { fieldId: PHONE, text: "010-1234-5678" }] }]);
     expect(document.body.textContent ?? "").not.toContain(PIN);
@@ -352,49 +353,91 @@ describe("participant apply", () => {
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 
-  it("lets an operator copy the apply address without a key", async () => {
+  it("says in one line when a reserved form opens (DEC-095)", async () => {
     server.use(
-      http.get("/api/v1/operator/events/:eventId/forms", () =>
-        HttpResponse.json({
-          items: [{ formId: FORM, acceptingApplications: true, acceptingEdits: true }],
-          page: { number: 0, size: 20, totalItems: 1, totalPages: 1 },
-        }),
+      http.get("/api/v1/public/events/:eventId/forms/:formId", () =>
+        HttpResponse.json(
+          { type: "urn:scene:problem:test", title: "FORM_CLOSED", status: 409, detail: SECRET, code: "FORM_CLOSED", opensAt: "2026-12-15T09:00:00+09:00" },
+          { status: 409, headers: { "Content-Type": "application/problem+json" } },
+        ),
       ),
     );
-    await login({ userId: localUsers[0].userId });
-    await openApp(`/events/${EVENT}/participants`);
-    // #497: both addresses open from 주소·QR as read-only label-value rows, not input boxes.
-    fireEvent.click(await screen.findByRole("button", { name: "주소·QR" }));
-    const dialog = screen.getByRole("dialog", { name: "주소·QR" });
-    const address = await within(dialog).findByTestId("apply-address");
-    expect(address).toHaveTextContent(`${window.location.origin}/apply/${EVENT}/${FORM}`);
-    expect(address.textContent).not.toContain("#");
-    expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "신청 주소 복사" }));
-    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(`${window.location.origin}/apply/${EVENT}/${FORM}`);
-    // DEC-078 §8: the one participant address, with its QR, for the group chat.
-    expect(within(dialog).getByTestId("participant-address")).toHaveTextContent(`${window.location.origin}/participate/${EVENT}`);
-    expect(within(dialog).getByRole("img", { name: "참가자 주소 QR" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "QR 복사" })).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "참가자 주소 복사" }));
-    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(`${window.location.origin}/participate/${EVENT}`);
+    await openApp(`/apply/${EVENT}/${FORM}`);
+    expect(await screen.findByRole("heading", { name: "아직 신청 전이에요" })).toBeInTheDocument();
+    expect(screen.getByText("12월 15일 (화) 오전 9:00에 신청이 열려요.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
+    expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 
-  it("hides the apply address until applications are open", async () => {
-    server.use(
-      http.get("/api/v1/operator/events/:eventId/forms", () =>
-        HttpResponse.json({
-          items: [{ formId: FORM, acceptingApplications: false, acceptingEdits: true }],
-          page: { number: 0, size: 20, totalItems: 1, totalPages: 1 },
-        }),
-      ),
-    );
+  it("lets an operator copy the one short address and its QR, with no key in it (#555, A14)", async () => {
     await login({ userId: localUsers[0].userId });
     await openApp(`/events/${EVENT}/participants`);
+    // #497: the address opens from 주소·QR as a read-only label-value row, not an input box.
     fireEvent.click(await screen.findByRole("button", { name: "주소·QR" }));
-    expect(await screen.findByText("신청을 열면 주소를 복사할 수 있어요.")).toBeInTheDocument();
-    expect(screen.queryByTestId("apply-address")).not.toBeInTheDocument();
-    // The participant address does not wait for applications to open.
-    expect(screen.getByTestId("participant-address")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "주소·QR" });
+    const shown = await within(dialog).findByTestId("entry-address");
+    const address = shown.textContent ?? "";
+    expect(address).toMatch(new RegExp(`^${window.location.origin}/e/[2-9A-HJKMNP-Z]{6}$`));
+    expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "참가 주소 복사" }));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(address);
+    // The QR is the same address, drawn by the same qrPath as every other QR.
+    const qr = within(dialog).getByRole("img", { name: "참가 주소 QR" });
+    expect(qr.querySelector("path")?.getAttribute("d")).toBe(qrPath(address).d);
+    expect(within(dialog).getByRole("button", { name: "참가 주소 QR 복사" })).toBeInTheDocument();
+    // The address is there before applications open: it opens the sign-in until then.
+    expect(within(dialog).queryByText(/신청을 열면/)).not.toBeInTheDocument();
+  });
+  describe("the one short address /e/{code} (#555)", () => {
+    const CODE = "K7Q2MX";
+
+    function entry(formId: string | null) {
+      return http.get("/api/v1/public/entries/:code", ({ params }) =>
+        String(params.code) === CODE ? HttpResponse.json({ eventId: EVENT, formId }) : problem(404, "RESOURCE_NOT_FOUND"),
+      );
+    }
+
+    it("opens the apply form while applications are open, links people who applied, and shows the short address after", async () => {
+      let inside = false;
+      server.use(
+        entry(FORM),
+        http.get("/api/v1/participant/me", () => (inside ? signedIn() : problem(401, "AUTHENTICATION_REQUIRED"))),
+        http.get("/api/v1/public/events/:eventId/forms/:formId", () => HttpResponse.json(formResponse())),
+        http.post("/api/v1/public/events/:eventId/forms/:formId/applications", () => {
+          inside = true;
+          return HttpResponse.json({ applicationId: "app-1", participantId: "person-1", revision: 1, revised: false, completionNotice: null }, { status: 201 });
+        }),
+        ...participantCardHandlers(),
+      );
+      await openApp(`/e/${CODE}`);
+      expect(await screen.findByRole("heading", { name: "참가 신청" })).toBeInTheDocument();
+      expect(await screen.findByRole("link", { name: "들어가기" })).toHaveAttribute("href", `/participate/${EVENT}`);
+      await fillNameAndPhone();
+      enterPin(PIN);
+      fireEvent.click(screen.getByRole("button", { name: "신청하기" }));
+      expect(await screen.findByRole("heading", { name: "신청했어요" })).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "참가 주소" })).toHaveValue(`${window.location.origin}/e/${CODE}`);
+    });
+
+    it("opens the sign-in once applications are closed", async () => {
+      server.use(entry(null), http.get("/api/v1/participant/me", () => problem(401, "AUTHENTICATION_REQUIRED")));
+      await openApp(`/e/${CODE}`);
+      expect(await screen.findByRole("heading", { name: "내 신청 보기" })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "참가 신청" })).not.toBeInTheDocument();
+    });
+
+    it("takes someone already in this event to their home, even while applications are open", async () => {
+      server.use(entry(FORM), http.get("/api/v1/participant/me", () => signedIn()), ...participantCardHandlers());
+      await openApp(`/e/${CODE}`);
+      expect(await screen.findByText("김님, 참가 신청이 됐어요.")).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "참가 신청" })).not.toBeInTheDocument();
+    });
+
+    it("says so for a code no event has, without the server's detail", async () => {
+      server.use(entry(FORM));
+      await openApp("/e/ZZZZZZ");
+      expect(await screen.findByRole("heading", { name: "주소를 찾을 수 없어요" })).toBeInTheDocument();
+      expect(document.body.textContent ?? "").not.toContain(SECRET);
+    });
   });
 });
