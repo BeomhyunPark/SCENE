@@ -3026,7 +3026,7 @@ DEC-064는 참가자가 신청 완료 화면에 한 번 나오는 링크(fragmen
 
 **7. 접근 키와 링크 (e).** 첫 신청 응답에 `accessKey`가 없다. 화면의 일회용 링크·fragment 처리는 뺀다. 서버의 접근 키 세션 경로(`{ accessKey }` 본문)도 지운다: 실제 신청 전이고 키를 가진 사람은 리허설 참가자뿐이며, 두 입구를 두면 잠금·시도 제한을 두 번 지켜야 한다. `participant_access` 테이블은 기록으로 두고 새 행을 만들지 않는다(세션의 `participant_access_id`는 비울 수 있게 한다). 키로 들어오던 참가자는 운영자가 6자리를 초기화해 준다.
 
-**8. 참가자 주소.** 행사마다 하나인 `/participate/{eventId}`다. 운영자는 참가 현황에서 이 주소와 QR을 복사해 단체 대화방에 올린다. 신청 주소(`/apply/{eventId}/{formId}`)는 그대로다.
+**8. 참가자 주소.** 행사마다 하나인 `/participate/{eventId}`다. 운영자는 참가 현황에서 이 주소와 QR을 복사해 단체 대화방에 올린다. 신청 주소(`/apply/{eventId}/{formId}`)는 그대로다. → 2026-12-03 DEC-092가 운영자가 공유하는 주소를 짧은 주소 하나(`/e/{code}`)로 바꿨다. 이 두 주소는 그 뒤에서 그대로 열린다.
 
 **9. 본인 확인 방식은 갈아 끼울 수 있게 둔다.** 세션 발급 본문을 방식별로 나눌 수 있게 두고, 나중에 문자 인증이나 참가자 계정으로 바꿔도 세션·revision 계약은 그대로다.
 
@@ -4327,3 +4327,27 @@ main 병합 뒤 캡처와 화면 요소 목록을 본 사용자 결정(조율 �
 버린 안: 행 순서를 화면에서만 다시 맞추기(CSV와 달라진다), 숨긴 열 보이기를 위 버튼으로 남기기(열 메뉴와 겹친다), "도착 예정"을 빼고 두 말만 맞추기(현장 운영과 칩 수가 달라진다).
 
 근거: 사용자 결정 2026-11-26. 서버 `ApplicationQueryMapper.findSubmitted`·`ApplicationTableService`, 화면 `ApplicantTable.tsx`·`SheetGrid.tsx`·`fieldState.ts`·`model.ts`. 테스트 `OperatorApplicationEditHttpIT.tableAndCsvKeepEachPersonWhereTheyFirstApplied`, `MealCountHttpIT`(표의 `arrival`), `ApplicantTable.test.tsx`·`EventParticipation.test.tsx`·`OperationDrawer.test.tsx`·`model.test.ts`.
+
+---
+
+## DEC-092 — 운영자가 공유하는 주소는 행사마다 하나인 짧은 주소 `/e/{code}`이고, 신청과 들어오기를 함께 맡는다
+
+**Status:** CONFIRMED (사용자 결정 2026-12-03, [#555](https://github.com/BeomhyunPark/SCENE/issues/555))
+
+### Decision
+
+1. **주소 하나.** 운영자가 주보·포스터·화면·단체 대화방에 올리는 주소는 행사마다 하나인 `https://{호스트}/e/{code}`다(약 30자). DEC-078 §8의 신청 주소(`/apply/{eventId}/{formId}`, 약 110자)와 참가자 주소(`/participate/{eventId}`)를 따로 나눠 주지 않는다.
+2. **어디로 가는가.** 이 행사에 이미 들어와 있으면 참가자 홈, 신청을 받는 중이면 신청서, 아니면 이름·전화번호·6자리로 들어오기다. 신청서 위에 "이미 신청했다면 들어가기" 링크를 둔다. 신청 완료 화면은 이 짧은 주소를 다시 보여 준다.
+3. **코드.** 6자리, 31자(`23456789ABCDEFGHJKMNPQRSTUVWXYZ`). 0·O·1·I·L은 읽을 때 헷갈려 뺐다. 대소문자를 가리지 않는다. 경우의 수는 약 8억 8천만이다. 행사 하나에 코드 하나이고 바뀌지 않는다.
+4. **저장.** `events`가 아니라 따로 둔 `event_entry_codes`(행사당 한 행)에 둔다. 운영자가 처음 주소를 볼 때 만든다(`GET /operator/events/{eventId}/entry`, `EVENT_READ`). 공유한 적 없는 행사에는 코드가 없다.
+5. **공개 조회.** `GET /public/entries/{code}` → `{eventId, formId}`. `formId`는 신청을 받는 중일 때만 있고 아니면 `null`이다. 없는 코드는 `404 RESOURCE_NOT_FOUND`. 한 주소에서 10분 안에 20번 틀리면 그 10분이 지날 때까지 맞는 코드도 `429 RATE_LIMITED`다(잠정). 맞힌 요청은 세지 않아 수련회 Wi-Fi 한 곳에서 여럿이 포스터를 찍어도 막히지 않는다.
+6. **같은 주소를 쓰는 곳.** 주소·QR 창(주소 하나, QR 하나), 운영자가 직접 추가한 참가자 안내, 공지 공유 문구(D5)가 모두 같은 코드를 읽는다.
+7. **예전 주소.** `/apply/{eventId}/{formId}`, `/participate/{eventId}/…`는 그대로 열린다. 참가자 홈 안의 주소도 그대로다.
+
+### Reason
+
+110자 주소는 주보·포스터에 적거나 손으로 치기 어렵고 QR이 촘촘해 멀리서 잘 읽히지 않는다. 행사 하나에 신청서가 하나(DB `forms_one_per_event`)라 신청서 번호는 주소에 없어도 된다. 주소를 하나로 합치면 운영자가 "신청할 때 주소"와 "다시 들어올 주소"를 나눠 안내하지 않아도 된다.
+
+버린 안: 신청서 번호만 빼기(약 70자, 여전히 길다), 외부 단축 서비스(다른 회사에 기대고 신청 주소가 밖으로 나간다), 코드를 `events` 열로 두기(같은 시기 A15 작업과 겹치고, 공유하지 않은 행사에도 코드가 생긴다).
+
+근거: 사용자 결정 2026-12-03. 서버 `app.scene.event.entry`, `V31__event_entry_codes.sql`. 화면 `EntryRedirect.tsx`·`ParticipantAddress.tsx`·`useEntryAddress.ts`. 테스트 `EntryHttpIT`·`EntryCodeTest`, `ParticipantApply.test.tsx`("the one short address").

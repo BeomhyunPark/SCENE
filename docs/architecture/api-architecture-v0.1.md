@@ -247,6 +247,15 @@ Contact 조회는 `privacy_logs / CONTACT_VIEW` 대상. Participant List는 향�
 
 Field: `SYSTEM / NAME`, `SYSTEM / PHONE`, `CUSTOM / ...`. SYSTEM 의미를 Custom Field로 대체하지 않는다.
 
+### 짧은 참가 주소 (DEC-092, #555)
+
+```http
+GET /api/v1/operator/events/{eventId}/entry   # EVENT_READ → {"code":"K7Q2MX"}. 처음 읽을 때 만든다.
+GET /api/v1/public/entries/{code}             # → {"eventId":"…","formId":"…"|null}
+```
+
+`formId`는 신청을 받는 중일 때만 있다. 없는 코드는 `404 RESOURCE_NOT_FOUND`, 한 주소에서 10분 안에 20번 틀리면 `429 RATE_LIMITED`. 화면 `/e/{code}`가 이 응답으로 참가자 홈·신청서·들어오기 중 하나로 보낸다. 두 경로 모두 audit을 쓰지 않는다.
+
 ### Public 최초 제출
 
 ```http
