@@ -1,0 +1,25 @@
+.scene-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  border-radius: 4px;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  text-decoration: none;
+  word-break: keep-all;
+}
+
+.scene-back-link:focus {
+  outline: none;
+}
+
+.scene-back-link:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.scene-back-link__icon {
+  flex: none;
+  display: block;
+}
