@@ -541,7 +541,7 @@ function ItemForm({
           dismiss="취소"
           actions={
             <>
-              <DialogAction variant="danger-outline" disabled={busy} onClick={() => void remove("save")}>
+              <DialogAction variant="secondary" disabled={busy} onClick={() => void remove("save")}>
                 지우기만
               </DialogAction>
               <DialogAction variant="danger" disabled={busy} onClick={() => void remove("publish")}>

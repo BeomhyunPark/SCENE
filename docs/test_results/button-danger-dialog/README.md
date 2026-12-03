@@ -13,7 +13,7 @@
 | `address-dialog` | 닫기 하나가 primary | 테두리 버튼 |
 | `event-settings-entry` / `space-settings-entry` | 행사 종료·조직에서 나가기가 빨간 채움 | 빨간 테두리(최종 확인 화면은 빨간 채움 그대로) |
 | `notice-delete-dialog` / `operator-remove-dialog` / `operator-add-dialog` | 하단 48 | 하단 40 |
-| `schedule-entry` / `schedule-delete-dialog` | 창 닫기 파란 글자, 지우기만 테두리, 지우고 바로 공개 primary | 창 닫기 테두리, 지우기만 빨간 테두리, 지우고 바로 공개 빨간 채움 |
+| `schedule-entry` / `schedule-delete-dialog` | 창 닫기 파란 글자, 지우기만 테두리, 지우고 바로 공개 primary | 창 닫기 테두리, 지우기만 테두리, 지우고 바로 공개 빨간 채움(빨간 버튼 하나) |
 | `390-field-entry` / `390-field-dialog` | 체크인 취소가 파란 글자 | 빨간 글자, 창 하단은 48 그대로 |
 | `390-join-pending-entry` / `390-join-pending-confirm` | 요청 취소가 파란 글자, 확정이 primary | 빨간 글자, 확정이 빨간 채움 |
 
