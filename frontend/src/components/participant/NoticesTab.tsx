@@ -4,7 +4,6 @@ import { Link, Route, Routes, useParams } from "react-router";
 import { isApiError } from "../../api/errors";
 import { getParticipantNotice, markNoticeRead, type ParticipantNotice } from "../../api/notices";
 import { reloadQuery } from "../../api/queryClient";
-import { Button } from "../Button";
 import { noticeClock, noticeStamp } from "../notices/noticeCopy";
 import { NoticeText } from "../notices/NoticeText";
 import "../notices/Notices.css";
@@ -15,6 +14,7 @@ import { participantPath } from "./participantTabs";
 import { useSessionGuard } from "./sessionGuard";
 import { participantCardQuery } from "./updateTargets";
 import { RetryButton } from "../RetryButton";
+import { LoadMoreButton } from "../LoadMoreButton";
 
 /** 공지 tab (`/participate/{eventId}/notices`, D4): the list, and a notice at `notices/{noticeId}`. */
 export function NoticesTab() {
@@ -55,9 +55,7 @@ function NoticeListView() {
         </ul>
       ) : null}
       {list.hasNextPage ? (
-        <Button type="button" variant="secondary" size={40} loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
-          더 보기
-        </Button>
+        <LoadMoreButton loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
       ) : null}
     </section>
   );

@@ -15,6 +15,7 @@ import {
   type ScheduleItem,
 } from "../api/schedule";
 import { Button } from "./Button";
+import { SegmentedControl } from "./SegmentedControl";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
@@ -266,14 +267,16 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
             </Button>
           ) : null}
           {wideScreen && board.days.length > 1 ? (
-            <div className="event-schedule__view-switch" role="group" aria-label="보기">
-              <Button type="button" variant={allDays ? "primary" : "secondary"} size={32} aria-pressed={allDays} onClick={() => setAllDays(true)}>
-                행사 전체
-              </Button>
-              <Button type="button" variant={allDays ? "secondary" : "primary"} size={32} aria-pressed={!allDays} onClick={() => setAllDays(false)}>
-                하루 보기
-              </Button>
-            </div>
+            <SegmentedControl
+              className="event-schedule__view-switch"
+              label="보기"
+              options={[
+                { value: "all", label: "행사 전체" },
+                { value: "day", label: "하루 보기" },
+              ]}
+              value={allDays ? "all" : "day"}
+              onChange={(next) => setAllDays(next === "all")}
+            />
           ) : null}
         </div>
       ) : null}

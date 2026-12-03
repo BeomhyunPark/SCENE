@@ -228,3 +228,17 @@ api.md로 옮겼다([운영자 알림·갱신 확인](../../backend/docs/api.md#
 - 다른 참가자의 알림 id로 읽음 처리해도 그 알림이 바뀌지 않고 응답이 같다.
 - 합치기: 읽지 않은 같은 종류·대상이 있으면 행이 하나이고 `count`가 오른다.
 - `operator_notices`의 기존 행이 옮겨지고 읽은 상태다. (#436에서 `OperatorNoticeMigrationIT`·`OperatorNotificationHttpIT`·`OperatorUpdatesCostIT`로 확인했다)
+
+## 11. 오프라인 보기와 홈 화면 추가 (B6, DEC-093)
+
+서버 계약은 바뀌지 않는다. 화면이 지키는 규칙이다.
+
+| 항목 | 규칙 |
+|---|---|
+| 범위 | `/participate/`만. 서비스 워커 범위 `/participate/`, 매니페스트 시작 주소 `/participate/`(마지막으로 연 행사로 보냄) |
+| 서비스 워커 | 앱 셸(`index.html`·빌드 JS/CSS·아이콘)만 캐시. 페이지는 네트워크 우선, 실패·5xx일 때만 저장된 셸. `/api/`는 건드리지 않는다 |
+| 저장본 | `localStorage` `scene.participant.offline.v1` 한 칸: `me`, `home`, `schedule`, 공지 목록·열어 본 본문(최근 20), `check-in`, 마지막으로 서버 응답을 받은 시각 |
+| 쓰는 때 | `/participant/me`가 네트워크 실패나 5xx이고 같은 행사의 저장본이 있을 때. `401`이면 쓰지 않는다 |
+| 지우는 때 | 로그아웃(실패해도), 카드·`updates`의 `401`·`403 PARTICIPANT_PIN_CHANGE_REQUIRED`, 새로 들어오기, 다른 참가자의 `me`, 행사 끝 날짜+8일 0시(Asia/Seoul) |
+| 상태 줄 | §5의 한 줄 그대로("연결이 끊겼어요 · 마지막 갱신 HH:mm"). 오늘이 아니면 "M/D HH:mm" |
+| 다시 연결 | 첫 `updates` 성공에서 참가자 읽기를 모두 다시 읽는다 |

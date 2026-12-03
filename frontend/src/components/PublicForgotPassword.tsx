@@ -67,6 +67,7 @@ export function PublicForgotPassword() {
               type="submit"
               variant="primary"
               size={40}
+              block
               className="public-forgot__submit"
               disabled={!ready}
             >

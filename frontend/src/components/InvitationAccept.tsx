@@ -357,7 +357,7 @@ function PendingInvite({
       title={`${eventName} 초대를 받았어요`}
       body={`${inviterName}님이 ${withJosa(role, "으로/로")} 초대했어요.`}
       actions={
-        <Button type="button" variant="primary" size={40} loading={loading} onClick={onAccept}>
+        <Button type="button" variant="primary" size={40} block loading={loading} onClick={onAccept}>
           초대 수락
         </Button>
       }
@@ -381,7 +381,7 @@ function PendingSpaceInvite({
       title={`${spaceName} 조직 초대를 받았어요`}
       body={`${inviterName}님이 ${spaceName} 조직의 멤버로 초대했어요. 수락하면 이 조직에서 행사를 만들고 운영할 수 있어요.`}
       actions={
-        <Button type="button" variant="primary" size={40} loading={loading} onClick={onAccept}>
+        <Button type="button" variant="primary" size={40} block loading={loading} onClick={onAccept}>
           초대 수락
         </Button>
       }

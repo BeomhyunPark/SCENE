@@ -17,6 +17,7 @@ import {
 import { reloadQuery } from "../../api/queryClient";
 import { queryKeys } from "../../api/queryKeys";
 import { Button } from "../Button";
+import { CopyButton } from "../CopyButton";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { EventScreen } from "../EventScreen";
 import { RowMenu, type RowMenuItem } from "../RowMenu";
@@ -30,11 +31,14 @@ import {
   noticeStamp,
   notifiedCopy,
   PIN_LIMIT_COPY,
+  readsCopy,
 } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
 import { NoticeText } from "./NoticeText";
 import "./Notices.css";
 import { RetryButton } from "../RetryButton";
+
+const READS_REFRESH_MS = 30_000;
 
 export function NoticeDetail() {
   const { eventId = "", noticeId = "" } = useParams();
@@ -56,6 +60,9 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
   const notice = useQuery({
     queryKey: queryKeys.notice(eventId, noticeId),
     queryFn: ({ signal }) => getNotice(eventId, noticeId, signal),
+    // D6: the read count grows without a notice write, so a visible detail with a count reads again
+    // every 30 seconds (stops while the tab is hidden). Few operators look at it.
+    refetchInterval: (query) => (query.state.data?.reads ? READS_REFRESH_MS : false),
   });
   const arrived = (location.state as NoticeFlash | null) ?? null;
   const [message, setMessage] = useState<string | null>(() => flashCopy(arrived));
@@ -111,14 +118,6 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
       setPending(null);
       setConfirm(null);
     }
-  }
-
-  function share(current: OperatorNotice) {
-    setAlert(null);
-    void navigator.clipboard.writeText(noticeShareText(current, eventId, window.location.origin)).then(
-      () => setMessage("공유 문구를 복사했어요."),
-      () => setAlert({ text: "복사하지 못했어요." }),
-    );
   }
 
   let content;
@@ -208,10 +207,12 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
           <div className="notice-form__actions">
             {/* D5: text for the group chat. Reading the notice is enough; it writes nothing. */}
             {shareable ? (
-              <Button type="button" variant="primary" size={48} className="notice-detail__share" disabled={pending !== null} onClick={() => share(current)}>
-                <CopyIcon />
-                공유 문구 복사
-              </Button>
+              <CopyButton
+                label="공유 문구 복사"
+                emphasis="primary"
+                copy={noticeShareText(current, eventId, window.location.origin)}
+                disabled={pending !== null}
+              />
             ) : null}
             {publishable ? (
               <Button type="button" variant="primary" size={48} loading={pending === "publish"} disabled={pending !== null} onClick={() => void run("publish", current)}>
@@ -273,6 +274,8 @@ function metaLine(notice: OperatorNotice): string {
   if (notice.publishedAt) parts.push(`발행 ${noticeStamp(notice.publishedAt)}`);
   else parts.push(`저장 ${noticeStamp(notice.updatedAt)}`);
   if (notice.editedAt) parts.push(`수정됨 ${noticeStamp(notice.editedAt)}`);
+  const reads = readsCopy(notice.reads);
+  if (reads) parts.push(reads);
   if (notice.archivedAt) parts.push(`보관 ${noticeStamp(notice.archivedAt)}`);
   if (notice.updatedByDisplayName && notice.updatedByDisplayName !== notice.createdByDisplayName) {
     parts.push(`마지막 변경 ${notice.updatedByDisplayName}`);
@@ -295,13 +298,4 @@ function commandCopy(result: string, notified: number): string {
   if (result === "ARCHIVED") return "보관했어요. 참가자 화면에서 사라졌어요.";
   if (result === "ALREADY_ARCHIVED") return "이미 보관된 공지예요.";
   return "보관을 해제했어요.";
-}
-
-function CopyIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <rect x="7" y="7" width="10" height="10" rx="2" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M13 4.5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
 }

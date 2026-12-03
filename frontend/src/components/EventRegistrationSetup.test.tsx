@@ -80,11 +80,11 @@ describe("event registration setup", () => {
     // No 신청 기간 card that only said "준비 중" (#498): the state above says where applications stand.
     expect(screen.queryByText("준비 중")).not.toBeInTheDocument();
     expect(screen.getByText("설정 중")).toBeInTheDocument();
-    // 위로 is not shown on the first question, 아래로 not on the last (#498).
-    expect(list.queryByRole("button", { name: "이름 위로" })).not.toBeInTheDocument();
+    // 위로 is disabled on the first question and 아래로 on the last, so every row keeps the same places.
+    expect(list.getByRole("button", { name: "이름 위로" })).toBeDisabled();
     expect(list.getByRole("button", { name: "이름 아래로" })).toBeEnabled();
     expect(list.getByRole("button", { name: "또래 위로" })).toBeEnabled();
-    expect(list.queryByRole("button", { name: "또래 아래로" })).not.toBeInTheDocument();
+    expect(list.getByRole("button", { name: "또래 아래로" })).toBeDisabled();
     expect(screen.getByRole("textbox", { name: "완료 안내 문구" })).toHaveValue("");
     const listed = operatorRequests.find((request) => request.method === "GET" && request.url.includes("/forms?"));
     expect(listed?.url).not.toContain("sort");
@@ -217,8 +217,11 @@ describe("event registration setup", () => {
     renderSetup();
     expect(await screen.findByText(/신청이 들어와서/, {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "식사 삭제" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "식사 숨기기" }));
+    const use = screen.getByRole("switch", { name: "식사 사용" });
+    expect(use).toBeChecked();
+    fireEvent.click(use);
     expect(await screen.findByText("숨김")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "식사 사용" })).not.toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "식사 수정" }));
     expect(screen.getByRole("combobox", { name: "답변 유형" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "보기 1 지우기" })).toBeDisabled();
@@ -660,7 +663,9 @@ describe("event registration setup", () => {
     fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
     const list = await questionList();
     expect(await list.findByText("또래")).toBeInTheDocument();
-    expect(list.queryByRole("button", { name: "이름 끄기" })).not.toBeInTheDocument();
+    // 이름 is always asked: its 사용 switch sits in the same place, on and disabled.
+    expect(list.getByRole("switch", { name: "이름 사용" })).toBeChecked();
+    expect(list.getByRole("switch", { name: "이름 사용" })).toBeDisabled();
     expect(list.queryByRole("button", { name: "이름 삭제" })).not.toBeInTheDocument();
 
     fireEvent.click(list.getByRole("button", { name: "전화 수정" }));
@@ -684,10 +689,13 @@ describe("event registration setup", () => {
     });
     await waitFor(() => expect(list.getAllByText("기본 항목")[1].previousSibling).toHaveTextContent("또래"));
 
-    fireEvent.click(list.getByRole("button", { name: "또래 끄기" }));
+    const cohortSwitch = list.getByRole("switch", { name: "또래 사용" });
+    expect(cohortSwitch).toBeChecked();
+    fireEvent.click(cohortSwitch);
     expect(await list.findByText("꺼짐")).toBeInTheDocument();
+    expect(list.getByRole("switch", { name: "또래 사용" })).not.toBeChecked();
     expect(preview.queryByPlaceholderText("예: 94")).not.toBeInTheDocument();
-    fireEvent.click(list.getByRole("button", { name: "또래 켜기" }));
+    fireEvent.click(list.getByRole("switch", { name: "또래 사용" }));
     await waitFor(() => expect(preview.getByPlaceholderText("예: 94")).toBeInTheDocument());
   });
   it("turns 또래 off from the setup card without resetting the card or blocking the page", async () => {
@@ -734,23 +742,26 @@ describe("신청 수정 받기 (#427)", () => {
     const form = await createForm(localEvent.eventId);
     await setAccepting(localEvent.eventId, form.formId, true);
     renderSetup();
-    expect(await screen.findByText("받는 중")).toBeInTheDocument();
-    expect(within(editsPanel()).getByText(/참가자가 낸 신청을 직접 고칠 수 있어요/)).toBeInTheDocument();
+    expect(await within(await screen.findByRole("region", { name: "신청 수정 받기" })).findByText(/참가자가 낸 신청을 직접 고칠 수 있어요/)).toBeInTheDocument();
 
     // Closing applications after one came in keeps edits open, and the state says 신청 닫힘 (#498).
     markSubmitted(localEvent.eventId, form.formId);
     fireEvent.click(screen.getByRole("button", { name: "신청 닫기" }));
     expect(await screen.findByRole("heading", { name: "신청 닫힘" })).toBeInTheDocument();
     expect(screen.queryByText("설정 중")).not.toBeInTheDocument();
-    expect(within(editsPanel()).getByText("받는 중")).toBeInTheDocument();
     expect(within(editsPanel()).getByText(/신청은 닫혔지만 이미 낸 신청은 고칠 수 있어요/)).toBeInTheDocument();
 
     const mark = operatorRequests.length;
-    fireEvent.click(within(editsPanel()).getByRole("button", { name: "수정 닫기" }));
-    expect(await within(editsPanel()).findByText("받지 않음")).toBeInTheDocument();
-    expect(within(editsPanel()).getByText(/참가자는 낸 신청을 보기만 해요/)).toBeInTheDocument();
-    fireEvent.click(within(editsPanel()).getByRole("button", { name: "수정 받기" }));
-    expect(await within(editsPanel()).findByText("받는 중")).toBeInTheDocument();
+    const toggle = within(editsPanel()).getByRole("switch", { name: "신청 수정 받기" });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-busy", "true");
+    expect(toggle).toBeChecked();
+    expect(await within(editsPanel()).findByText(/참가자는 낸 신청을 보기만 해요/)).toBeInTheDocument();
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(within(editsPanel()).getByRole("switch", { name: "신청 수정 받기" }));
+    expect(await within(editsPanel()).findByText(/신청은 닫혔지만 이미 낸 신청은 고칠 수 있어요/)).toBeInTheDocument();
+    expect(toggle).toBeChecked();
     const bodies = operatorRequests
       .slice(mark)
       .filter((request) => request.method === "PATCH" && /\/forms\/[^/]+$/.test(request.url))
@@ -764,8 +775,10 @@ describe("신청 수정 받기 (#427)", () => {
     const form = await createForm(localEvent.eventId);
     storeSetAccepting(localEvent.eventId, form.formId, localUsers[0].userId, { acceptingEdits: false });
     renderSetup();
-    expect(await screen.findByText("받지 않음")).toBeInTheDocument();
-    expect(within(editsPanel()).getByRole("button", { name: "수정 받기" })).toBeDisabled();
+    expect(await screen.findByText(/참가자는 낸 신청을 보기만 해요/)).toBeInTheDocument();
+    const toggle = within(editsPanel()).getByRole("switch", { name: "신청 수정 받기" });
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toBeDisabled();
     expect(within(editsPanel()).getByText("행사를 시작하면 수정을 받을 수 있어요.")).toBeInTheDocument();
   });
 
@@ -779,8 +792,10 @@ describe("신청 수정 받기 (#427)", () => {
       ),
     );
     renderSetup();
-    fireEvent.click(await within(await screen.findByRole("region", { name: "신청 수정 받기" })).findByRole("button", { name: "수정 닫기" }));
+    fireEvent.click(await within(await screen.findByRole("region", { name: "신청 수정 받기" })).findByRole("switch", { name: "신청 수정 받기" }));
     expect(await screen.findByText("진행 중인 행사에서만 수정을 받을 수 있어요.")).toBeInTheDocument();
+    // The refusal leaves the switch where the saved setting is.
+    expect(screen.getByRole("switch", { name: "신청 수정 받기" })).toBeChecked();
     expect(screen.queryByText("hidden from the screen")).not.toBeInTheDocument();
   });
 
@@ -790,16 +805,15 @@ describe("신청 수정 받기 (#427)", () => {
     revokePermissions(localEvent.eventId, localUsers[1].userId, ["FORM_WRITE"]);
     await login({ userId: localUsers[1].userId });
     renderSetup();
-    expect(await screen.findByText("받는 중")).toBeInTheDocument();
+    expect(await screen.findByText(/참가자가 낸 신청을 직접 고칠 수 있어요/)).toBeInTheDocument();
     await waitFor(() => expect(operatorRequests.some((request) => request.url.includes("/permissions"))).toBe(true));
-    expect(within(editsPanel()).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(editsPanel()).queryByRole("switch")).not.toBeInTheDocument();
 
     cleanup();
     setLifecycle(localEvent.eventId, "ENDED", 2);
     await login({ userId: localUsers[0].userId });
     renderSetup();
     expect(await screen.findByText("행사가 끝나서 신청을 고칠 수 없어요.", { exact: false })).toBeInTheDocument();
-    expect(within(editsPanel()).getByText("받지 않음")).toBeInTheDocument();
-    expect(within(editsPanel()).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(editsPanel()).queryByRole("switch")).not.toBeInTheDocument();
   });
 });

@@ -2,12 +2,13 @@ import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
-import { changeParticipantPin, getParticipantMe, signInParticipant } from "../api/participant";
+import { changeParticipantPin, getParticipantMe, signInParticipant, type ParticipantMe } from "../api/participant";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
 import { ParticipantFrame } from "./ParticipantFrame";
 import { ParticipantShell } from "./participant/ParticipantShell";
+import { clearOfflineSnapshot, restoreOfflineSnapshot } from "./participant/offlineSnapshot";
 import { PinFields } from "./apply/PinFields";
 import { lockWait, pinInput, pinProblem } from "./apply/pinRules";
 import { RetryButton } from "./RetryButton";
@@ -25,9 +26,18 @@ export function ParticipantEnter() {
   // `/participant/me` would still answer: a card's 401 must not loop back into the home.
   const [out, setOut] = useState(false);
   const queryClient = useQueryClient();
-  const me = useQuery({
+  const me = useQuery<ParticipantMe & { restoredAt?: number }>({
     queryKey: queryKeys.participantMe(eventId),
-    queryFn: ({ signal }) => getParticipantMe(signal),
+    // B6 (#549): when the server cannot be reached, the last saved screen of this phone opens instead.
+    queryFn: async ({ signal }) => {
+      try {
+        return await getParticipantMe(signal);
+      } catch (error) {
+        const restored = unreachable(error) ? restoreOfflineSnapshot(queryClient, eventId) : null;
+        if (!restored) throw error;
+        return { ...restored.me, restoredAt: restored.savedAt };
+      }
+    },
     retry: false,
     // The home poll notices a lost session (401); focus does not need to ask again.
     refetchOnWindowFocus: false,
@@ -40,6 +50,7 @@ export function ParticipantEnter() {
         queryKey: queryKeys.participantAll,
         predicate: (query) => JSON.stringify(query.queryKey) !== meKey,
       });
+      clearOfflineSnapshot();
       setLeft(loggedOut);
       setOut(true);
     },
@@ -47,6 +58,8 @@ export function ParticipantEnter() {
   );
 
   const signedIn = () => {
+    // Another person may be signing in on this phone: the last saved screen is not theirs.
+    clearOfflineSnapshot();
     setLeft(false);
     setOut(false);
     void queryClient.resetQueries({ queryKey: queryKeys.participantMe(eventId) });
@@ -83,7 +96,7 @@ export function ParticipantEnter() {
     );
   }
 
-  return <ParticipantShell eventId={eventId} name={me.data.name.trim()} onLeave={leave} />;
+  return <ParticipantShell eventId={eventId} me={me.data} restoredAt={me.data.restoredAt ?? null} onLeave={leave} />;
 }
 
 function SignIn({ eventId, left, onSignedIn }: { eventId: string; left: boolean; onSignedIn: () => void }) {
@@ -160,7 +173,7 @@ function SignIn({ eventId, left, onSignedIn }: { eventId: string; left: boolean;
             {signInFailure(signIn.error)}
           </p>
         ) : null}
-        <Button type="submit" variant="primary" size={40} loading={signIn.isPending}>
+        <Button type="submit" variant="primary" size={40} block loading={signIn.isPending}>
           들어가기
         </Button>
       </form>
@@ -215,12 +228,17 @@ function NewPin({ name, onDone }: { name: string; onDone: () => void }) {
               : "저장하지 못했어요. 잠시 후 다시 시도해 주세요."}
           </p>
         ) : null}
-        <Button type="submit" variant="primary" size={40} loading={change.isPending}>
+        <Button type="submit" variant="primary" size={40} block loading={change.isPending}>
           번호 정하기
         </Button>
       </form>
     </ParticipantFrame>
   );
+}
+
+/** No answer, or the server behind the tunnel is down (Cloudflare 5xx): show the saved screen. */
+function unreachable(error: unknown): boolean {
+  return isApiError(error) && (error.status === 0 || error.status >= 500);
 }
 
 function signInFailure(error: unknown): string {

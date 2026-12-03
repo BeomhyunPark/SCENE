@@ -55,6 +55,7 @@ import "./EventField.css";
 import { expectedWhen, FIELD_STATE_LABELS, fieldCounts, fieldState, type FieldCounts } from "./fieldState";
 import type { ItemPage } from "../api/types";
 import { RetryButton } from "./RetryButton";
+import { LoadMoreButton } from "./LoadMoreButton";
 
 const PAGE_SIZE = 50;
 const SEARCH_DELAY_MS = 250;
@@ -495,16 +496,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   </ul>
                 ) : null}
                 {roster.hasNextPage ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size={40}
-                    className="event-field__more"
-                    loading={roster.isFetchingNextPage}
-                    onClick={() => void roster.fetchNextPage()}
-                  >
-                    더 보기
-                  </Button>
+                  <LoadMoreButton loading={roster.isFetchingNextPage} onClick={() => void roster.fetchNextPage()} />
                 ) : null}
               </>
             )}
