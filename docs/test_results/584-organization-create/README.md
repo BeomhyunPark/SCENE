@@ -45,3 +45,6 @@
 | 조직에 속한 계정: 안내에 등록 버튼 없음, `/register-organization` → `/events` | PASS |
 | 조직 설정 저장이 서버에 반영 | PASS |
 | `MEMBER`의 조직 설정에는 "조직 정보" 없음 | PASS |
+
+## main 합치기 (2026-12-03)
+PR #585가 main과 충돌해 origin/main을 merge 커밋으로 합쳤다(V34·DEC-097은 main에 없어 번호 그대로). 충돌은 `PublicInviteOnly.tsx` 하나였다. main의 #559(화면만 옮기는 버튼은 `ButtonLink`)·#567(`RetryButton`) 규칙에 맞춰 "새 교회·단체 등록"(안내·빈 상태)을 `ButtonLink`로, 등록 화면·조직 정보의 "다시 시도"를 `RetryButton`으로 바꿨다. 모양은 같은 `scene-button`이라 위 캡처는 다시 찍지 않았다. 합친 뒤 `./gradlew check` 690개, `pnpm test` 980개 모두 통과, typecheck·lint·build 통과.

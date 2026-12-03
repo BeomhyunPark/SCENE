@@ -168,7 +168,7 @@ export function RowAction({
     return (
       <Button
         type="button"
-        variant="tertiary"
+        variant="danger-text"
         size={quiet ? 32 : 40}
         disabled={disabled || busy}
         loading={busy}

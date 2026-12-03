@@ -84,6 +84,7 @@
 }
 
 .event-list__row {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -96,6 +97,7 @@
   color: var(--color-text-primary);
   font: var(--scene-body-m);
   text-align: left;
+  text-decoration: none;
   word-break: keep-all;
 }
 

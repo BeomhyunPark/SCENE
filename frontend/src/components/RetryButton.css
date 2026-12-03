@@ -1,0 +1,72 @@
+/*
+ * 불러오기 실패 뒤 "다시 시도"·"새로 고침"의 공용 모양.
+ * Tertiary 버튼처럼 바탕·테두리 없이 브랜드 글자색으로 두어 화면의 본래 동작(Primary·Secondary)보다 한 단계 낮게 보이고,
+ * 앞의 새로 고침 아이콘으로 복구 동작임을 알린다. hover·눌림·포커스는 pressable.css의 scene-press--quiet를 따른다.
+ */
+.scene-retry {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  margin: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-brand);
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/*
+ * 아이콘이 위·옆 문구의 왼쪽 끝에 맞도록 왼쪽 안쪽 여백만큼 바깥으로 당긴다. 누르는 영역(높이·여백)은 그대로이고,
+ * hover 바탕만 문구보다 왼쪽으로 조금 나온다.
+ */
+.scene-retry--size-40 {
+  min-height: 40px;
+  padding: 8px 12px 8px 10px;
+  margin-inline-start: -10px;
+}
+
+.scene-retry--size-32 {
+  min-height: 32px;
+  padding: 4px 10px 4px 8px;
+  margin-inline-start: -8px;
+}
+
+/* 같은 줄에서 문구·버튼 뒤에 오는 자리는 당기지 않는다(앞 요소와의 간격 유지). */
+:is(.event-field__inline-error, .event-groups__inline-error, .event-field__scan-actions, .meals__refresh) > * + .scene-retry {
+  margin-inline-start: 0;
+}
+
+.scene-retry__icon {
+  flex: none;
+  display: block;
+}
+
+.scene-retry[aria-busy="true"] {
+  cursor: progress;
+}
+
+.scene-retry[aria-busy="true"] .scene-retry__icon {
+  animation: scene-retry-spin 0.8s linear infinite;
+}
+
+.scene-retry:disabled {
+  color: var(--color-text-disabled);
+}
+
+@keyframes scene-retry-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-retry[aria-busy="true"] .scene-retry__icon {
+    animation: none;
+    opacity: 0.5;
+  }
+}

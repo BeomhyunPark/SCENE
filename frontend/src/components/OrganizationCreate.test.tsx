@@ -73,7 +73,7 @@ describe("organization registration (DEC-097, #584)", () => {
     fireEvent.click(submit);
     fireEvent.click(screen.getByRole("button", { name: "권한이 있어요, 만들기" }));
     expect(await screen.findByRole("heading", { name: "새빛교회의 행사" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "새 행사" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "새 행사" })).toBeInTheDocument();
     const created = operatorRequests.find((request) => request.method === "POST" && request.url === "/api/v1/operator/spaces");
     expect(created?.body).toEqual({
       name: "새빛교회",
@@ -121,7 +121,7 @@ describe("organization registration (DEC-097, #584)", () => {
     await login({ userId: GUEST, email: "guest@example.com" });
     renderAt("/events");
     expect(await screen.findByText("아직 들어간 조직이 없어요")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "새 교회·단체 등록" }));
+    fireEvent.click(screen.getByRole("link", { name: "새 교회·단체 등록" }));
     expect(await screen.findByRole("heading", { name: "새 교회·단체 등록" })).toBeInTheDocument();
   });
 
@@ -129,7 +129,7 @@ describe("organization registration (DEC-097, #584)", () => {
     flags.prototypes = false;
     renderAt("/find-organization");
     expect(screen.getByRole("heading", { name: "초대 링크로 들어와 주세요" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "새 교회·단체 등록" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "새 교회·단체 등록" })).toBeInTheDocument();
   });
 
   it("hides registration on the invitation notice from someone who already belongs to an organization", async () => {
@@ -139,8 +139,8 @@ describe("organization registration (DEC-097, #584)", () => {
     expect(screen.getByRole("heading", { name: "초대 링크로 들어와 주세요" })).toBeInTheDocument();
     await waitFor(() => expect(operatorRequests.length + 1).toBeGreaterThan(0));
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(screen.queryByRole("button", { name: "새 교회·단체 등록" })).toBeNull();
-    expect(screen.getByRole("button", { name: "행사 화면으로" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "새 교회·단체 등록" })).toBeNull();
+    expect(screen.getByRole("link", { name: "행사 화면으로" })).toBeInTheDocument();
   });
 
   it("keeps the sample duplicate hint and join request to development builds", async () => {
@@ -268,7 +268,7 @@ describe("registration for a collaborator without an organization (DEC-097)", ()
     await login({ userId: GUEST, email: "guest@example.com" });
     renderAt("/events");
     expect(await screen.findByRole("heading", { name: "협력 중인 행사" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /연합 수련회/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /연합 수련회/ })).toBeInTheDocument();
     const register = screen.getByRole("link", { name: "새 교회·단체 등록" });
     expect(register).toHaveAttribute("href", "/register-organization");
     fireEvent.click(register);
@@ -286,6 +286,6 @@ describe("registration for a collaborator without an organization (DEC-097)", ()
     renderAt("/events");
     expect(await screen.findByRole("heading", { name: "협력 중인 행사" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "새 교회·단체 등록" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "새 교회·단체 등록" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "새 교회·단체 등록" })).toBeNull();
   });
 });

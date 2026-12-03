@@ -29,12 +29,12 @@ describe("invitation notice in a production build", () => {
     expect(document.body.textContent).not.toContain("드림공동체");
     expect(document.querySelector('a[href="/signup"]')).toBeNull();
     // Someone without an organization may register one instead (DEC-097, #584).
-    expect(await screen.findByRole("button", { name: "새 교회·단체 등록" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "새 교회·단체 등록" })).toBeInTheDocument();
   });
 
   it("goes back to the operator entry from the notice", async () => {
     renderAt("/find-organization");
-    fireEvent.click(screen.getByRole("button", { name: "행사 화면으로" }));
+    fireEvent.click(screen.getByRole("link", { name: "행사 화면으로" }));
     expect(await screen.findByRole("heading", { name: "SCENE 시작하기" })).toBeInTheDocument();
   });
 
@@ -60,7 +60,7 @@ describe("invitation notice in a production build", () => {
     expect(await screen.findByText("아직 들어간 조직이 없어요")).toBeInTheDocument();
     expect(screen.getByText("운영진에게 받은 초대 링크로 들어와 주세요.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "조직 찾기" })).toBeNull();
-    expect(screen.getByRole("button", { name: "새 교회·단체 등록" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "새 교회·단체 등록" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "로그아웃" })).toBeInTheDocument();
   });
 });

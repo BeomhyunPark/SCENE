@@ -1,17 +1,18 @@
 import type { ReactNode } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import arrowLeft from "../../assets/event-create/arrow-left.svg";
+import { Link, useParams, useSearchParams } from "react-router";
+import { BackLink } from "../BackLink";
 import type { EventDetail } from "../../api/events";
 import { listNotices, type NoticeStatus, type OperatorNotice } from "../../api/notices";
 import { reloadQuery } from "../../api/queryClient";
 import { queryKeys } from "../../api/queryKeys";
-import { Button } from "../Button";
+import { ButtonLink } from "../ButtonLink";
 import { EventScreen } from "../EventScreen";
 import { OperatorShell } from "../OperatorShell";
 import { AUDIENCE_LABEL, noticesHref, noticeStamp, readsCopy } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
 import "./Notices.css";
+import { RetryButton } from "../RetryButton";
 import { LoadMoreButton } from "../LoadMoreButton";
 
 const FILTERS: { status: NoticeStatus; label: string; empty: string }[] = [
@@ -45,9 +46,7 @@ export function NoticeShell({
       eventHref={eventHref}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={back} aria-label={backLabel}>
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={back} label={backLabel} />
       }
     >
       {children}
@@ -65,7 +64,6 @@ export function EventNotices() {
 }
 
 function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
-  const navigate = useNavigate();
   const eventId = event.eventId;
   const [search, setSearch] = useSearchParams();
   const filter = FILTERS.find((item) => item.status === search.get("status")) ?? FILTERS[0];
@@ -87,9 +85,9 @@ function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: stri
           {/* Only the pinned count; who sees a notice is chosen per notice (#495). */}
           <p className="notices__support">고정 {pinnedCount}/3</p>
           {access.canWrite ? (
-            <Button type="button" variant="primary" size={40} onClick={() => navigate(noticesHref(eventId, "new"))}>
+            <ButtonLink variant="primary" size={40} to={noticesHref(eventId, "new")}>
               공지 쓰기
-            </Button>
+            </ButtonLink>
           ) : null}
         </div>
         {access.readOnlyNote ? <p className="notices__note">{access.readOnlyNote}</p> : null}
@@ -110,9 +108,9 @@ function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: stri
         {notices.isError ? (
           <div className="notices__retry">
             <p className="notices__support">불러오지 못했어요.</p>
-            <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(notices)}>
+            <RetryButton onClick={() => reloadQuery(notices)}>
               다시 시도
-            </Button>
+            </RetryButton>
           </div>
         ) : null}
         {notices.isSuccess && items.length === 0 ? <p className="notices__empty">{filter.empty}</p> : null}

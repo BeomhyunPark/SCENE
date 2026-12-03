@@ -56,9 +56,9 @@ for (const run of runs) {
 
   // Signed out: the invitation notice offers registration, and registration asks for login first.
   await page.goto(`${base}/find-organization`);
-  await page.getByRole("button", { name: "새 교회·단체 등록" }).waitFor();
+  await page.getByRole("link", { name: "새 교회·단체 등록" }).waitFor();
   await shot("1-invite-notice");
-  await page.getByRole("button", { name: "새 교회·단체 등록" }).click();
+  await page.getByRole("link", { name: "새 교회·단체 등록" }).click();
   await page.waitForURL(/\/login\?next=%2Fregister-organization/);
   check(`${w} signed-out register → login`, true, page.url().replace(base, ""));
 
@@ -67,7 +67,7 @@ for (const run of runs) {
   await page.goto(`${base}/events`);
   await page.getByText("아직 들어간 조직이 없어요").waitFor();
   await shot("2-no-organization");
-  await page.getByRole("button", { name: "새 교회·단체 등록" }).click();
+  await page.getByRole("link", { name: "새 교회·단체 등록" }).click();
   await page.getByRole("textbox", { name: "교회·단체명" }).waitFor();
   check(`${w} no sample duplicate in production build`, (await page.getByText("사랑교회").count()) === 0
     && (await page.getByRole("button", { name: /가입 요청/ }).count()) === 0);
@@ -105,9 +105,9 @@ for (const run of runs) {
 
   // Already in an organization: no registration on the notice, registration redirects.
   await page.goto(`${base}/find-organization`);
-  await page.getByRole("button", { name: "행사 화면으로" }).waitFor();
+  await page.getByRole("link", { name: "행사 화면으로" }).waitFor();
   await page.waitForTimeout(500);
-  check(`${w} member sees no register on notice`, (await page.getByRole("button", { name: "새 교회·단체 등록" }).count()) === 0);
+  check(`${w} member sees no register on notice`, (await page.getByRole("link", { name: "새 교회·단체 등록" }).count()) === 0);
   await page.goto(`${base}/register-organization`);
   await page.waitForURL(/\/events$/);
   check(`${w} member /register-organization → /events`, true);

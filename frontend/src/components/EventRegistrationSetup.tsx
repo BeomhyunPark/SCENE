@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useParams } from "react-router";
+import { BackLink } from "./BackLink";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
 import type { EventDetail } from "../api/events";
 import { isApiError } from "../api/errors";
@@ -23,9 +23,12 @@ import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
+import { ButtonLink } from "./ButtonLink";
+import { ChevronDownIcon, ChevronUpIcon } from "./Icon";
+import { IconButton, IconButtonGroup } from "./IconButton";
 import { Button } from "./Button";
 import { EditsSwitch } from "./EditsSwitch";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { RegistrationPeriod } from "./RegistrationPeriod";
@@ -49,6 +52,7 @@ import { eventContext, lifecycleLabel } from "./eventFormat";
 import "./EventHome.css";
 import "./EventRegistrationSetup.css";
 import "./formBuilder/QuestionEditor.css";
+import { RetryButton } from "./RetryButton";
 
 const LENGTH_COPY = "질문을 1–200자로 써 주세요.";
 const LOCKED_COPY = "신청이 들어와서 질문 유형, 보기 삭제, 표시 조건은 바꿀 수 없어요. 필요 없는 질문은 숨겨 주세요.";
@@ -66,7 +70,6 @@ export function EventRegistrationSetup() {
 function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
   const queryClient = useQueryClient();
   const eventId = event.eventId;
-  const navigate = useNavigate();
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
   const permissions = useQuery({
     queryKey: queryKeys.permissions(eventId, me.data?.userId ?? ""),
@@ -379,14 +382,12 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventHref={eventId ? `/events/${eventId}` : undefined}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={eventId ? `/events/${eventId}/participants` : "/events"} aria-label="참가 운영">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={eventId ? `/events/${eventId}/participants` : "/events"} label="참가 운영" />
       }
       action={
-        <Button type="button" variant="secondary" size={40} onClick={() => navigate(`/events/${eventId}/settings`)}>
+        <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/settings`}>
           행사 설정
-        </Button>
+        </ButtonLink>
       }
     >
       <div className="event-home">
@@ -453,9 +454,9 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         ) : null}
         {forms.isPending || (formId && form.isPending) ? <p>불러오는 중이에요.</p> : null}
         {forms.isError ? (
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(forms)}>
+          <RetryButton onClick={() => reloadQuery(forms)}>
             다시 시도
-          </Button>
+          </RetryButton>
         ) : null}
         {form.data && canWrite ? (
           <SetupCard
@@ -546,26 +547,22 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                       {canWrite && editing === null ? (
                         <div className="registration-setup__actions">
                           {/* Every row has 위로·아래로·수정·사용 in the same places; one that cannot work here is disabled, not removed. */}
-                          <Button
-                            type="button"
-                            variant="tertiary"
-                            size={32}
-                            aria-label={`${field.label} 위로`}
-                            disabled={pending || index === 0}
-                            onClick={() => void move(field, -1)}
-                          >
-                            위로
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="tertiary"
-                            size={32}
-                            aria-label={`${field.label} 아래로`}
-                            disabled={pending || index === fields.length - 1}
-                            onClick={() => void move(field, 1)}
-                          >
-                            아래로
-                          </Button>
+                          <IconButtonGroup label={`${field.label} 순서`}>
+                            <IconButton
+                              variant="tertiary"
+                              label={`${field.label} 위로`}
+                              icon={<ChevronUpIcon />}
+                              disabled={pending || index === 0}
+                              onClick={() => void move(field, -1)}
+                            />
+                            <IconButton
+                              variant="tertiary"
+                              label={`${field.label} 아래로`}
+                              icon={<ChevronDownIcon />}
+                              disabled={pending || index === fields.length - 1}
+                              onClick={() => void move(field, 1)}
+                            />
+                          </IconButtonGroup>
                           <Button
                             type="button"
                             variant="secondary"
@@ -663,22 +660,12 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             setDialog(null);
             setPendingPeriod(null);
           }}
-          footer={
+          dismiss="닫기"
+          actions={
             <>
-              <Button
-                type="button"
-                variant="tertiary"
-                size={40}
-                onClick={() => {
-                  setDialog(null);
-                  setPendingPeriod(null);
-                }}
-              >
-                닫기
-              </Button>
-              <Button type="button" variant="primary" size={40} onClick={() => void openApplications(pendingPeriod)}>
+              <DialogAction variant="primary" onClick={() => void openApplications(pendingPeriod)}>
                 시작하기
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -689,14 +676,12 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         <ConfirmDialog
           title="질문을 삭제할까요?"
           onClose={() => setDialog(null)}
-          footer={
+          dismiss="닫기"
+          actions={
             <>
-              <Button type="button" variant="tertiary" size={40} onClick={() => setDialog(null)}>
-                닫기
-              </Button>
-              <Button type="button" variant="danger" size={40} onClick={() => void removeQuestion(dialog.remove)}>
+              <DialogAction variant="danger" onClick={() => void removeQuestion(dialog.remove)}>
                 삭제
-              </Button>
+              </DialogAction>
             </>
           }
         >

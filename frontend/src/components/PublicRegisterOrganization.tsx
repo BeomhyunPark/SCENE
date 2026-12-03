@@ -10,6 +10,7 @@ import { createSpace, listMySpaces } from "../api/spaces";
 import { prototypeScreensEnabled } from "../prototypeScreens";
 import { PublicHeader } from "./PublicHeader";
 import { Button } from "./Button";
+import { RetryButton } from "./RetryButton";
 import { PublicCreateAuthorityDialog } from "./PublicCreateAuthorityDialog";
 import { PublicJoinRequestDialog } from "./PublicJoinRequestDialog";
 import { SpaceProfileFields } from "./SpaceProfileFields";
@@ -54,15 +55,12 @@ export function PublicRegisterOrganization() {
         <p className="public-register__support" role="status">
           불러오지 못했어요.
         </p>
-        <Button
-          type="button"
-          variant="secondary"
-          size={40}
+        <RetryButton
           className="public-register__retry"
           onClick={() => (me.isError ? reloadQuery(me) : reloadQuery(spaces))}
         >
           다시 시도
-        </Button>
+        </RetryButton>
       </RegisterFrame>
     );
   }

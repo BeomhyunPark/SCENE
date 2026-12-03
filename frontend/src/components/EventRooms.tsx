@@ -1,8 +1,8 @@
 import { useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { BackLink } from "./BackLink";
 import { withJosa } from "./josa";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail, LifecycleStatus } from "../api/events";
 import { getGroupBoard } from "../api/groups";
@@ -35,9 +35,11 @@ import {
 } from "../api/rooms";
 import { getMe } from "../api/session";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
+import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { Button } from "./Button";
 import { Select, type SelectOption } from "./Select";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
 import { AttendanceBar, SlotLegend } from "./GroupAttendance";
@@ -71,6 +73,7 @@ import {
 import { useBoardDrag, type DragOver } from "./useBoardDrag";
 import "./EventGroups.css";
 import "./EventRooms.css";
+import { RetryButton } from "./RetryButton";
 
 type Notice = { tone: "success" | "info" | "error"; text: string };
 type Publishing = { unassigned: number | null; notLodging: number | null; stale: boolean; notify: boolean };
@@ -117,9 +120,7 @@ function RoomsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventHref={eventHref}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={eventHref} aria-label="행사 홈으로">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={eventHref} label="행사 홈으로" />
       }
     >
       <div className="event-groups event-rooms">
@@ -143,9 +144,9 @@ function RoomsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             ) : board.isError ? (
               <div className="event-groups__inline-error">
                 <p>숙소 배정판을 불러오지 못했어요.</p>
-                <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(board)}>
+                <RetryButton onClick={() => reloadQuery(board)}>
                   다시 시도
-                </Button>
+                </RetryButton>
               </div>
             ) : (
               <p className="event-groups__muted">숙소 배정판을 불러오는 중이에요.</p>
@@ -545,9 +546,9 @@ function Board({
           </h2>
           <div className="event-groups__board-tools">
             {editable ? (
-              <Button type="button" variant="secondary" size={32} disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
-                + 방 추가
-              </Button>
+              <LeadingIconButton icon={<PlusIcon />} aria-label="+ 방 추가" disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
+                방 추가
+              </LeadingIconButton>
             ) : null}
           </div>
         </div>
@@ -756,14 +757,12 @@ function Board({
         <ConfirmDialog
           title={`${withJosa(deleting.name, "을/를")} 지울까요?`}
           onClose={() => setDeleting(null)}
-          footer={
+          dismiss="취소"
+          actions={
             <>
-              <Button type="button" variant="secondary" size={40} onClick={() => setDeleting(null)}>
-                취소
-              </Button>
-              <Button type="button" variant="danger" size={40} loading={busy} onClick={() => remove(deleting)}>
+              <DialogAction variant="danger" loading={busy} onClick={() => remove(deleting)}>
                 지우기
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -968,12 +967,6 @@ function RoomCard({
             >
               고치기
             </Button>
-            <Button type="button" variant="tertiary" size={32} disabled={busy || first} aria-label={`${room.name} 앞으로`} onClick={() => onShift(-1)}>
-              앞으로
-            </Button>
-            <Button type="button" variant="tertiary" size={32} disabled={busy || last} aria-label={`${room.name} 뒤로`} onClick={() => onShift(1)}>
-              뒤로
-            </Button>
             <Button
               type="button"
               variant="tertiary"
@@ -987,6 +980,10 @@ function RoomCard({
             >
               삭제
             </Button>
+            <IconButtonGroup label={`${room.name} 순서`} end>
+              <IconButton variant="tertiary" label={`${room.name} 앞으로`} icon={<ChevronLeftIcon />} disabled={busy || first} onClick={() => onShift(-1)} />
+              <IconButton variant="tertiary" label={`${room.name} 뒤로`} icon={<ChevronRightIcon />} disabled={busy || last} onClick={() => onShift(1)} />
+            </IconButtonGroup>
           </div>
         ) : null}
       </header>
@@ -1467,14 +1464,12 @@ function PublishDialog({
       title={title}
       onClose={onCancel}
       scroll
-      footer={
+      dismiss="취소"
+      actions={
         <>
-          <Button type="button" variant="secondary" size={40} onClick={onCancel}>
-            취소
-          </Button>
-          <Button type="button" variant="primary" size={40} loading={busy} onClick={onConfirm}>
+          <DialogAction variant="primary" loading={busy} onClick={onConfirm}>
             {asking ? "확인하고 공개" : "공개"}
-          </Button>
+          </DialogAction>
         </>
       }
     >

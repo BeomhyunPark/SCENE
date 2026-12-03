@@ -13,12 +13,13 @@ import {
 } from "../api/spaceInvitations";
 import type { ItemPage } from "../api/types";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { isInvitableEmail } from "./inviteEmail";
 import { IssuedInvitationNotice } from "./EventOperators";
 import { formatSubmittedAt, spaceRoleLabel } from "./eventFormat";
 import { SpacePage } from "./SpacePage";
 import "./EventHome.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * Organization 멤버 page (#376): the member list (#362) and, for OWNER and ADMIN, invitations. It is
@@ -90,9 +91,9 @@ function Members({ spaceId, action }: { spaceId: string; action: ReactNode }) {
       {members.isError ? (
         <>
           <p>멤버를 불러오지 못했어요.</p>
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(members)}>
+          <RetryButton onClick={() => reloadQuery(members)}>
             다시 시도
-          </Button>
+          </RetryButton>
         </>
       ) : null}
       {members.data ? (
@@ -166,14 +167,13 @@ function SpaceInviteDialog({
       onClose={() => {
         if (!create.isPending) onClose();
       }}
-      footer={
+      dismiss="돌아가기"
+      dismissDisabled={create.isPending}
+      actions={
         <>
-          <Button type="button" variant="secondary" size={48} disabled={create.isPending} onClick={onClose}>
-            돌아가기
-          </Button>
-          <Button type="submit" form="space-invite-form" variant="primary" size={48} loading={create.isPending} disabled={create.isPending}>
+          <DialogAction type="submit" form="space-invite-form" variant="primary" loading={create.isPending} disabled={create.isPending}>
             초대 메일 보내기
-          </Button>
+          </DialogAction>
         </>
       }
     >
@@ -295,9 +295,9 @@ function SpaceInvitations({
       {invitations.isError ? (
         <>
           <p>초대를 불러오지 못했어요.</p>
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(invitations)}>
+          <RetryButton onClick={() => reloadQuery(invitations)}>
             다시 시도
-          </Button>
+          </RetryButton>
         </>
       ) : null}
       {invitations.data && invitations.data.items.length === 0 ? <p>대기 중인 초대가 없어요.</p> : null}

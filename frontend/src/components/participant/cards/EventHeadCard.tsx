@@ -1,9 +1,9 @@
 import { reloadQuery } from "../../../api/queryClient";
-import { Button } from "../../Button";
 import { eventContext } from "../../eventFormat";
 import { EmptyNote, HomeCard } from "../HomeCard";
 import { useParticipantHomeQuery } from "../homeQuery";
 import { useParticipantFeed } from "../participantFeed";
+import { RetryButton } from "../../RetryButton";
 
 /** 행사 머리: name, dates, place, and the completion notice folded (§1). Ended events say so. */
 export function EventHeadCard() {
@@ -18,9 +18,9 @@ export function EventHeadCard() {
         {query.isError ? (
           <>
             <EmptyNote>행사 정보를 불러오지 못했어요.</EmptyNote>
-            <Button type="button" variant="secondary" size={40} loading={query.isFetching} onClick={() => void reloadQuery(query)}>
+            <RetryButton loading={query.isFetching} onClick={() => reloadQuery(query)}>
               다시 시도
-            </Button>
+            </RetryButton>
           </>
         ) : (
           <EmptyNote>불러오는 중이에요.</EmptyNote>

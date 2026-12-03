@@ -1,0 +1,20 @@
+.scene-back-link {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.scene-back-link:focus {
+  outline: none;
+}
+
+.scene-back-link:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.scene-back-link svg {
+  display: block;
+}

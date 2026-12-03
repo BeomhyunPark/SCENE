@@ -16,9 +16,10 @@ import {
 } from "../../api/notices";
 import { reloadQuery } from "../../api/queryClient";
 import { queryKeys } from "../../api/queryKeys";
+import { ButtonLink } from "../ButtonLink";
 import { Button } from "../Button";
 import { CopyButton } from "../CopyButton";
-import { ConfirmDialog } from "../ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "../ConfirmDialog";
 import { EventScreen } from "../EventScreen";
 import { RowMenu, type RowMenuItem } from "../RowMenu";
 import { useEntryAddress } from "../useEntryAddress";
@@ -37,6 +38,7 @@ import {
 import { useNoticeAccess } from "./noticeAccess";
 import { NoticeText } from "./NoticeText";
 import "./Notices.css";
+import { RetryButton } from "../RetryButton";
 
 const READS_REFRESH_MS = 30_000;
 
@@ -137,9 +139,9 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
     content = (
       <div className="notices__retry">
         <p className="notices__support">불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(notice)}>
+        <RetryButton onClick={() => reloadQuery(notice)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </div>
     );
   } else {
@@ -168,15 +170,14 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
           </div>
           {access.canWrite && current.status !== "ARCHIVED" ? (
             <div className="notice-detail__tools">
-              <Button
-                type="button"
+              <ButtonLink
                 variant="secondary"
                 size={40}
                 disabled={pending !== null}
-                onClick={() => navigate(noticesHref(eventId, current.noticeId, "edit"))}
+                to={noticesHref(eventId, current.noticeId, "edit")}
               >
                 고치기
-              </Button>
+              </ButtonLink>
               <RowMenu label="공지 더보기" items={menu} disabled={pending !== null} />
             </div>
           ) : null}
@@ -234,21 +235,18 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
             onClose={() => {
               if (pending === null) setConfirm(null);
             }}
-            footer={
+            dismiss="취소"
+            dismissDisabled={pending !== null}
+            actions={
               <>
-                <Button type="button" variant="secondary" size={48} disabled={pending !== null} onClick={() => setConfirm(null)}>
-                  취소
-                </Button>
-                <Button
-                  type="button"
+                <DialogAction
                   variant={confirm === "delete" ? "danger" : "primary"}
-                  size={48}
                   loading={pending === confirm}
                   disabled={pending !== null}
                   onClick={() => void run(confirm, current)}
                 >
                   {confirm === "delete" ? "지우기" : "보관"}
-                </Button>
+                </DialogAction>
               </>
             }
           >

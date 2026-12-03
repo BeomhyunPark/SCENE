@@ -3,11 +3,11 @@ import { Link } from "react-router";
 import type { SpaceRole } from "../api/spaces";
 import { reloadQuery } from "../api/queryClient";
 import { useCurrentSpace } from "../api/useCurrentSpace";
-import { Button } from "./Button";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import "./MenuPending.css";
 import "./SpaceSettings.css";
+import { RetryButton } from "./RetryButton";
 
 export type CurrentSpace = { spaceId: string; spaceName: string; role: SpaceRole };
 
@@ -27,9 +27,9 @@ export function SpacePage({ title, children }: { title: string; children: (space
         title={title}
         message="불러오지 못했어요."
         action={
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(spaces)}>
+          <RetryButton onClick={() => reloadQuery(spaces)}>
             다시 시도
-          </Button>
+          </RetryButton>
         }
       />
     );

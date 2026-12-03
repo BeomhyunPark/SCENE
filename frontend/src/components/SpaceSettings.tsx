@@ -5,6 +5,7 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getSpaceProfile, replaceSpaceProfile, type SpaceProfile, type SpaceProfileValues } from "../api/spaces";
 import { Button } from "./Button";
+import { RetryButton } from "./RetryButton";
 import { SpacePage } from "./SpacePage";
 import { SpaceProfileFields } from "./SpaceProfileFields";
 import { isPhoneRejected, phoneValid, profileReady, trimmedProfile } from "./spaceProfile";
@@ -46,9 +47,7 @@ function SpaceProfileCard({ spaceId }: { spaceId: string }) {
           <p className="space-settings__body" role="status">
             불러오지 못했어요.
           </p>
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(profile)}>
-            다시 시도
-          </Button>
+          <RetryButton onClick={() => reloadQuery(profile)}>다시 시도</RetryButton>
         </>
       ) : (
         <SpaceProfileForm spaceId={spaceId} saved={profile.data} />
@@ -140,7 +139,7 @@ function SpaceLeaveCard({ spaceId, spaceName }: { spaceId: string; spaceName: st
         {spaceName}에서 나가면 이 조직의 행사 목록은 더 이상 보이지 않아요. 남길 행사는 다음 화면에서 고를 수
         있어요.
       </p>
-      <Button type="button" variant="danger" size={40} onClick={() => navigate(`/spaces/${spaceId}/leave`)}>
+      <Button type="button" variant="danger-outline" size={40} onClick={() => navigate(`/spaces/${spaceId}/leave`)}>
         조직에서 나가기
       </Button>
     </section>

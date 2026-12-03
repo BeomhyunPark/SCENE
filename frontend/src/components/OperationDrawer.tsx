@@ -16,7 +16,7 @@ import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { buildColumns, rowState, slotSummary } from "./applicantTable/model";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { formatSubmittedAt } from "./eventFormat";
 import { FIELD_STATE_LABELS } from "./fieldState";
 import { PinReset } from "./PinReset";
@@ -390,14 +390,12 @@ export function OperationDrawer({
         <ConfirmDialog
           title="현재 운영 정보를 변경할까요?"
           onClose={() => setConfirming(false)}
-          footer={
+          dismiss="취소"
+          actions={
             <>
-              <Button type="button" variant="secondary" size={40} onClick={() => setConfirming(false)}>
-                취소
-              </Button>
-              <Button type="button" variant="primary" size={40} onClick={() => void save()}>
+              <DialogAction variant="primary" onClick={() => void save()}>
                 저장
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -425,14 +423,12 @@ export function OperationDrawer({
         <ConfirmDialog
           title="저장하지 않은 변경이 있어요"
           onClose={() => setAskClose(false)}
-          footer={
+          dismiss="계속 고치기"
+          actions={
             <>
-              <Button type="button" variant="secondary" size={40} onClick={() => setAskClose(false)}>
-                계속 고치기
-              </Button>
-              <Button type="button" variant="primary" size={40} onClick={onClose}>
+              <DialogAction variant="danger" onClick={onClose}>
                 저장하지 않고 닫기
-              </Button>
+              </DialogAction>
             </>
           }
         >

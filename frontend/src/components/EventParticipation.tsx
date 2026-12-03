@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { Link, useParams } from "react-router";
+import { BackLink } from "./BackLink";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
 import checklist from "../assets/event-home/checklist.svg";
 import dateIcon from "../assets/event-home/date.svg";
 import { ApplicantsExport } from "./ApplicantsExport";
-import { Button } from "./Button";
+import { ButtonLink } from "./ButtonLink";
 import { OperatorShell } from "./OperatorShell";
 import { getApplicationTable, type TableRow } from "../api/applications";
 import type { LifecycleStatus } from "../api/events";
@@ -23,6 +23,7 @@ import { queryKeys } from "../api/queryKeys";
 import { EventScreen } from "./EventScreen";
 import { eventContext, lifecycleLabel } from "./eventFormat";
 import "./EventHome.css";
+import { RetryButton } from "./RetryButton";
 
 // "QR로 공유하기"(누를 곳 없음)와 "참가자 직접 추가"(위 "참가자 추가"와 같은 곳)는 #483에서 뺐다.
 const ways = [{ title: "신청 링크 만들기", detail: "공유할 주소를 만들어요", badge: "시작", action: "준비" }];
@@ -70,9 +71,9 @@ function Applicants({
     return (
       <section className="event-home__applicants">
         <p>신청자를 불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(table)}>
+        <RetryButton onClick={() => reloadQuery(table)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </section>
     );
   }
@@ -155,7 +156,6 @@ function Applicants({
 }
 
 function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
-  const navigate = useNavigate();
   const eventId = event.eventId;
   const setupPath = `/events/${eventId}/participants/setup`;
   const title = event.name;
@@ -171,14 +171,12 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
       framed
       wide
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to="/events" aria-label="행사 목록">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to="/events" label="행사 목록" />
       }
       action={
-        <Button type="button" variant="secondary" size={40} onClick={() => navigate(`/events/${eventId}/settings`)}>
+        <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/settings`}>
           행사 설정
-        </Button>
+        </ButtonLink>
       }
     >
       <div className="event-home">
@@ -205,9 +203,9 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
                 </div>
                 <div className="event-home__welcome-actions">
                   <AddressButton eventId={eventId} />
-                  <Button type="button" variant="primary" size={40} onClick={() => navigate(setupPath)}>
+                  <ButtonLink variant="primary" size={40} to={setupPath}>
                     참가 신청 준비
-                  </Button>
+                  </ButtonLink>
                 </div>
               </section>
               <div className="event-home__work-intro">
@@ -216,13 +214,7 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
               </div>
               <div className="event-home__cards">
                 {ways.map((item) => (
-                  <button
-                    key={item.title}
-                    className="event-home__card scene-press scene-press--card"
-                    type="button"
-                    aria-label={item.title}
-                    onClick={() => navigate(setupPath)}
-                  >
+                  <Link key={item.title} className="event-home__card scene-press scene-press--card" to={setupPath} aria-label={item.title}>
                     <span className="event-home__chip">{item.badge}</span>
                     <span className="event-home__card-title">{item.title}</span>
                     <span className="event-home__card-meta">
@@ -235,7 +227,7 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
                         {item.action}
                       </span>
                     </span>
-                  </button>
+                  </Link>
                 ))}
               </div>
               <p className="event-home__note">참가자는 링크나 QR로 신청하며 SCENE 계정이 필요하지 않아요.</p>

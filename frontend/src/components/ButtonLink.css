@@ -1,0 +1,24 @@
+/* Button.css의 모양을 그대로 쓰고, 링크에만 필요한 것만 더한다 (#559). */
+.scene-button-link {
+  text-decoration: none;
+}
+
+.scene-button-link[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.scene-button-link.scene-button--primary[aria-disabled="true"] {
+  background: var(--color-action-primary-bg-disabled);
+  color: var(--color-action-primary-on-disabled);
+}
+
+.scene-button-link.scene-button--secondary[aria-disabled="true"] {
+  background: var(--color-bg-subtle);
+  border-color: var(--color-border-default);
+  color: var(--color-text-disabled);
+}
+
+.scene-button-link.scene-button--tertiary[aria-disabled="true"] {
+  background: transparent;
+  color: var(--color-text-disabled);
+}

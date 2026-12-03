@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { BackLink } from "./BackLink";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
 import { reloadQuery } from "../api/queryClient";
@@ -16,7 +16,7 @@ import {
 } from "../api/schedule";
 import { Button } from "./Button";
 import { SegmentedControl } from "./SegmentedControl";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
@@ -29,6 +29,7 @@ import { clockOf, isPast, nowLineMinute, nowOnDay, zonedClock } from "./timetabl
 import { useMinuteClock } from "./useMinuteClock";
 import "./EventGroups.css";
 import "./EventSchedule.css";
+import { RetryButton } from "./RetryButton";
 
 export type ScheduleNotice = { tone: "success" | "info" | "error"; text: string };
 
@@ -68,9 +69,7 @@ export function ScheduleShell({
       eventHref={eventHref}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={back} aria-label={back === eventHref ? "행사 홈으로" : "일정표로"}>
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={back} label={back === eventHref ? "행사 홈으로" : "일정표로"} />
       }
     >
       <div className={`event-schedule${board ? " event-schedule--board" : ""}`}>{children}</div>
@@ -95,9 +94,9 @@ function ScheduleFrame({ event, spaceName }: { event: EventDetail; spaceName?: s
           ) : board.isError ? (
             <div className="event-groups__inline-error">
               <p>일정표를 불러오지 못했어요.</p>
-              <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(board)}>
+              <RetryButton onClick={() => reloadQuery(board)}>
                 다시 시도
-              </Button>
+              </RetryButton>
             </div>
           ) : (
             <p className="event-groups__muted">일정표를 불러오는 중이에요.</p>
@@ -501,14 +500,12 @@ function PublishDialog({
       title="일정표를 공개할까요?"
       scroll
       onClose={onClose}
-      footer={
+      dismiss="취소"
+      actions={
         <>
-          <Button type="button" variant="tertiary" size={40} onClick={onClose}>
-            취소
-          </Button>
-          <Button type="button" variant="primary" size={40} disabled={busy} onClick={onPublish}>
+          <DialogAction variant="primary" disabled={busy} onClick={onPublish}>
             {busy ? "공개하는 중" : "공개"}
-          </Button>
+          </DialogAction>
         </>
       }
     >

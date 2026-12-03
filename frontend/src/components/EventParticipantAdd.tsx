@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { BackLink } from "./BackLink";
 import { addParticipant, type AnswerItem, type ParticipantAdded } from "../api/applications";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
@@ -15,6 +15,7 @@ import { addBlocked, hasConsent, operatorFields, useEffectivePermissions } from 
 import { OperatorShell } from "./OperatorShell";
 import { useEntryAddress } from "./useEntryAddress";
 import "./EventHome.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * 참가자 직접 추가 (DEC-088 §3, A12 #462): an operator adds a person who did not apply, also after
@@ -53,9 +54,9 @@ function Add({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
     body = (
       <>
         <p role="alert">불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => (forms.isError ? reloadQuery(forms) : reloadQuery(form))}>
+        <RetryButton onClick={() => (forms.isError ? reloadQuery(forms) : reloadQuery(form))}>
           다시 시도
-        </Button>
+        </RetryButton>
       </>
     );
   } else if (forms.isSuccess && !formId) {
@@ -89,9 +90,7 @@ function Add({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
       eventHref={`/events/${eventId}`}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={listPath} aria-label="참가 현황">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={listPath} label="참가 현황" />
       }
     >
       <div className="event-home">{body}</div>

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import calendarPlus from "../assets/event-nav/calendar-plus.svg";
 import plus from "../assets/event-nav/plus.svg";
@@ -9,12 +9,13 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { useCurrentSpace } from "../api/useCurrentSpace";
 import { prototypeScreensEnabled } from "../prototypeScreens";
-import { Button } from "./Button";
+import { ButtonLink } from "./ButtonLink";
 import { Pagination } from "./Pagination";
 import { eventContext, lifecycleLabel, operatorRoleLabel } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import "./EventList.css";
+import { RetryButton } from "./RetryButton";
 
 const PAGE_SIZE = 50;
 const OPERATED_PAGE_SIZE = 100;
@@ -41,14 +42,9 @@ export function EventList() {
       <OperatorStatus
         message="불러오지 못했어요."
         action={
-          <Button
-            type="button"
-            variant="secondary"
-            size={40}
-            onClick={() => (spaces.isError ? reloadQuery(spaces) : reloadQuery(operated))}
-          >
+          <RetryButton onClick={() => (spaces.isError ? reloadQuery(spaces) : reloadQuery(operated))}>
             다시 시도
-          </Button>
+          </RetryButton>
         }
       />
     );
@@ -94,7 +90,6 @@ export function EventList() {
 
 /** No organization and no event: come in by an invitation link, or register one (DEC-097). */
 function NoOrganization() {
-  const navigate = useNavigate();
   return (
     <OperatorShell title="행사" framed>
       <div className="event-list__body">
@@ -105,9 +100,9 @@ function NoOrganization() {
           ) : (
             <p className="event-list__empty-copy">운영진에게 받은 초대 링크로 들어와 주세요.</p>
           )}
-          <Button type="button" variant="primary" size={40} onClick={() => navigate("/register-organization")}>
+          <ButtonLink variant="primary" size={40} to="/register-organization">
             새 교회·단체 등록
-          </Button>
+          </ButtonLink>
         </section>
       </div>
     </OperatorShell>
@@ -135,7 +130,6 @@ function Collaborations({
   onRetry: () => void;
   lead: boolean;
 }) {
-  const navigate = useNavigate();
   if (failed) {
     return (
       <section className="event-list__collab" aria-labelledby="collab-title">
@@ -143,9 +137,9 @@ function Collaborations({
           협력 중인 행사
         </h2>
         <p className="event-list__support">협력 중인 행사를 불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={onRetry}>
+        <RetryButton onClick={onRetry}>
           다시 시도
-        </Button>
+        </RetryButton>
       </section>
     );
   }
@@ -168,11 +162,7 @@ function Collaborations({
       <ul className="event-list__rows">
         {items.map((event) => (
           <li key={event.eventId}>
-            <button
-              className="event-list__row scene-press scene-press--card"
-              type="button"
-              onClick={() => navigate(`/events/${event.eventId}`)}
-            >
+            <Link className="event-list__row scene-press scene-press--card" to={`/events/${event.eventId}`}>
               <span className="event-list__row-main">
                 <span className="event-list__row-name">{event.name}</span>
                 <span className="event-list__row-org">
@@ -182,7 +172,7 @@ function Collaborations({
               <span>{eventContext(event)}</span>
               <span className="event-list__badge">{lifecycleLabel(event.lifecycleStatus)}</span>
               <span className="scene-chevron" aria-hidden="true" />
-            </button>
+            </Link>
           </li>
         ))}
       </ul>
@@ -202,7 +192,6 @@ function EventRows({
   mayCreate: boolean;
   extra?: ReactNode;
 }) {
-  const navigate = useNavigate();
   const [page, setPage] = useState(0);
   const events = useQuery({
     queryKey: queryKeys.events(spaceId, page),
@@ -216,15 +205,9 @@ function EventRows({
       framed
       action={
         mayCreate ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size={40}
-            className="event-list__new"
-            onClick={() => navigate("/events/new")}
-          >
+          <ButtonLink variant="secondary" size={40} className="event-list__new" to="/events/new">
             <img src={plus} alt="" />새 행사
-          </Button>
+          </ButtonLink>
         ) : undefined
       }
     >
@@ -238,9 +221,12 @@ function EventRows({
         </div>
         {events.isPending ? <p className="event-list__support">불러오는 중이에요.</p> : null}
         {events.isError ? (
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(events)}>
-            다시 시도
-          </Button>
+          <>
+            <p className="event-list__support">불러오지 못했어요.</p>
+            <RetryButton onClick={() => reloadQuery(events)}>
+              다시 시도
+            </RetryButton>
+          </>
         ) : null}
         {events.data && events.data.page.totalItems === 0 ? (
           <section className="event-list__empty">
@@ -253,9 +239,9 @@ function EventRows({
                 <p className="event-list__empty-copy">
                   행사를 먼저 만들고 참가자, 준비 업무와 일정은 필요할 때 시작해요.
                 </p>
-                <Button type="button" variant="primary" size={40} onClick={() => navigate("/events/new")}>
+                <ButtonLink variant="primary" size={40} to="/events/new">
                   첫 행사 만들기
-                </Button>
+                </ButtonLink>
               </>
             ) : (
               <>
@@ -269,16 +255,12 @@ function EventRows({
           <ul className="event-list__rows">
             {events.data.items.map((event) => (
               <li key={event.eventId}>
-                <button
-                  className="event-list__row scene-press scene-press--card"
-                  type="button"
-                  onClick={() => navigate(`/events/${event.eventId}`)}
-                >
+                <Link className="event-list__row scene-press scene-press--card" to={`/events/${event.eventId}`}>
                   <span className="event-list__row-name">{event.name}</span>
                   <span>{eventContext(event)}</span>
                   <span className="event-list__badge">{lifecycleLabel(event.lifecycleStatus)}</span>
                   <span className="scene-chevron" aria-hidden="true" />
-                </button>
+                </Link>
               </li>
             ))}
           </ul>
