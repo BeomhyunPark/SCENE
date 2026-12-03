@@ -18,7 +18,6 @@ import { Button } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
-import { readEventAreas } from "./eventLocalState";
 import { OperatorShell } from "./OperatorShell";
 import { categoryLabel, commonFailure, itemTime, publishedText, useScheduleBoard, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import { initialDay, scheduleNowNext } from "./participant/scheduleNow";
@@ -65,9 +64,6 @@ export function ScheduleShell({
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
-      eventAreas={readEventAreas(event.eventId)}
-      participantsHref={`${eventHref}/participants`}
-      tasksHref={`${eventHref}/tasks`}
       framed
       leading={
         <Link className="event-home__back scene-press scene-press--text" to={back} aria-label={back === eventHref ? "행사 홈으로" : "일정표로"}>

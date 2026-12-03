@@ -58,9 +58,6 @@ function withoutPending(sections: MenuSection[]): MenuSection[] {
 export type OperatorMenu = {
   eventName?: string;
   eventHref?: string;
-  eventAreas?: string[];
-  participantsHref?: string;
-  tasksHref?: string;
   spaceName?: string;
   /** Unread notifications of this event as badge text ("3", "99+"), or null (#436). Events only. */
   notificationsBadge?: string | null;
@@ -101,7 +98,7 @@ export type MenuSection = { label?: string; items: MenuItem[] };
 
 /** The operator menu for this place: the organization menus, or the menus of one event. */
 export function operatorMenuSections(menu: OperatorMenu, pathname: string): MenuSection[] {
-  const { eventName, eventHref, eventAreas = [], participantsHref, tasksHref, notificationsBadge = null } = menu;
+  const { eventName, eventHref, notificationsBadge = null } = menu;
   const item = (key: MenuKey, label: string, icon: string, to: string | undefined, current = matchesPath(pathname, to)) => ({
     key,
     label,
@@ -131,8 +128,9 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
     sections.push({
       label: "행사 운영",
       items: [
-        ...(eventAreas.includes("tasks") ? [item("tasks", "준비 업무", clipboard, tasksHref)] : []),
-        ...(eventAreas.includes("participants") ? [item("participants", "참가 현황", address, participantsHref)] : []),
+        // 준비 업무·참가 현황 always show (#517): the menu is the same in every tab, device and screen.
+        item("tasks", "준비 업무", clipboard, `${eventHref}/tasks`),
+        item("participants", "참가 현황", address, `${eventHref}/participants`),
         item("field", "현장 운영", chartLine, `${eventHref}/field`),
         // 식수 현황 (#454, DEC-089 §11): its own page next to 현장 운영, read on a phone before each meal.
         item("meals", "식수 현황", note, `${eventHref}/meals`),
@@ -160,8 +158,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
  * addresses and the current page match the sidebar. Outside an event only organization menus
  * (행사 · 알림 · 멤버, #376); inside an event 홈 · 현장 운영 · 참가 현황 · 알림. Inside an event 알림
  * is that event's list with the unread badge (#436); while the event is still loading it falls back
- * to the organization's page. 참가 현황 shows only when that area is on; everything else is in 전체
- * 메뉴.
+ * to the organization's page. Everything else is in 전체 메뉴.
  */
 export function bottomNavItems(menu: OperatorMenu, pathname: string): MenuItem[] {
   const all = operatorMenuSections(menu, pathname).flatMap((section) => section.items);

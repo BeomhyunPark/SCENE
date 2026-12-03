@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import arrowLeft from "../assets/event-create/arrow-left.svg";
@@ -22,7 +22,6 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { EventScreen } from "./EventScreen";
 import { eventContext, lifecycleLabel } from "./eventFormat";
-import { markEventArea } from "./eventLocalState";
 import "./EventHome.css";
 
 // "QR로 공유하기"(누를 곳 없음)와 "참가자 직접 추가"(위 "참가자 추가"와 같은 곳)는 #483에서 뺐다.
@@ -30,9 +29,6 @@ const ways = [{ title: "신청 링크 만들기", detail: "공유할 주소를 �
 
 export function EventParticipation() {
   const { eventId = "" } = useParams();
-  useEffect(() => {
-    if (eventId) markEventArea(eventId, "participants");
-  }, [eventId]);
   return (
     <EventScreen eventId={eventId}>
       {(event, spaceName) => <ParticipationBody event={event} spaceName={spaceName} />}
@@ -172,8 +168,6 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
       spaceName={spaceName}
       eventName={title}
       eventHref={eventId ? `/events/${eventId}` : undefined}
-      eventAreas={["participants"]}
-      participantsHref={eventId ? `/events/${eventId}/participants` : undefined}
       framed
       wide
       leading={
