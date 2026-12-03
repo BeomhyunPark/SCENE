@@ -5,8 +5,7 @@ import { isApiError } from "../api/errors";
 import { getMyPermissions, replaceOperatorPermissions, type EventOperator, type PermissionBody } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
-import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { operatorRoleLabel } from "./eventFormat";
 import {
   PERMISSION_GROUPS,
@@ -20,6 +19,7 @@ import {
   type PermissionState,
 } from "./operatorPermissions";
 import "./OperatorPermissionEditor.css";
+import { RetryButton } from "./RetryButton";
 
 /** One operator's permissions for the event OWNER (DEC-079). Shared by the row summary and the dialog. */
 function useOperatorPermissions(eventId: string, userId: string, enabled: boolean) {
@@ -101,21 +101,18 @@ export function OperatorPermissionDialog({
       title={`${target.displayName}님의 권한`}
       onClose={close}
       scroll
-      footer={
+      dismiss="돌아가기"
+      dismissDisabled={save.isPending}
+      actions={
         <>
-          <Button type="button" variant="secondary" size={48} disabled={save.isPending} onClick={close}>
-            돌아가기
-          </Button>
-          <Button
-            type="button"
+          <DialogAction
             variant="primary"
-            size={48}
             loading={save.isPending}
             disabled={!changed || save.isPending}
             onClick={() => current && save.mutate(current.overrides)}
           >
             저장
-          </Button>
+          </DialogAction>
         </>
       }
     >
@@ -128,9 +125,9 @@ export function OperatorPermissionDialog({
       {permissions.isError ? (
         <>
           <p>권한을 불러오지 못했어요.</p>
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(permissions)}>
+          <RetryButton onClick={() => reloadQuery(permissions)}>
             다시 시도
-          </Button>
+          </RetryButton>
         </>
       ) : null}
       {current ? (

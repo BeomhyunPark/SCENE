@@ -26,6 +26,7 @@ import { participantPath } from "./participantTabs";
 import { useSessionGuard } from "./sessionGuard";
 import { participantCardQuery } from "./updateTargets";
 import { forgetPushOnThisPhone } from "../../pwa/participantPush";
+import { RetryButton } from "../RetryButton";
 import { clearOfflineSnapshot } from "./offlineSnapshot";
 
 type MeNotice = { saved?: boolean; closed?: boolean };
@@ -104,9 +105,9 @@ function MyApplication() {
     return (
       <HomeCard title="내 신청">
         <EmptyNote>신청을 불러오지 못했어요.</EmptyNote>
-        <Button type="button" variant="secondary" size={40} loading={query.isFetching} onClick={() => void reloadQuery(query)}>
+        <RetryButton loading={query.isFetching} onClick={() => reloadQuery(query)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </HomeCard>
     );
   }

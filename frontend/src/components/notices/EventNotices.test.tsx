@@ -53,7 +53,7 @@ describe("operator notices", () => {
     // Only the pinned count above the list; no line explaining who sees notices (#495).
     expect(await screen.findByText("고정 0/3", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByText(/보이는 공지예요/)).not.toBeInTheDocument();
-    tap(await screen.findByRole("button", { name: "공지 쓰기" }, WAIT));
+    tap(await screen.findByRole("link", { name: "공지 쓰기" }, WAIT));
     fireEvent.change(await screen.findByLabelText("제목", {}, WAIT), { target: { value: "집회 장소 변경" } });
     fireEvent.change(screen.getByLabelText("내용"), { target: { value: "대강당으로 와 주세요.\n7시 50분까지" } });
     expect(screen.getByText("신청한 참가자 모두가 봐요.")).toBeInTheDocument();
@@ -163,7 +163,7 @@ describe("operator notices", () => {
     await open(`/events/${EVENT}/notices/${notice.noticeId}`, 2);
     expect(await screen.findByRole("heading", { name: "읽기만" }, WAIT)).toBeInTheDocument();
     expect(await screen.findByText("공지를 쓸 권한이 없어 읽기만 할 수 있어요.", {}, WAIT)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "고치기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "고치기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "공지 더보기" })).not.toBeInTheDocument();
   });
 
@@ -201,7 +201,7 @@ describe("operator notices", () => {
 
     const staff = seed({ title: "운영진 공지", audience: "STAFF" });
     await open(`/events/${EVENT}/notices/${staff.noticeId}`);
-    expect(await screen.findByRole("button", { name: "고치기" }, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "고치기" }, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "공유 문구 복사" })).not.toBeInTheDocument();
   });
 
@@ -209,7 +209,7 @@ describe("operator notices", () => {
     revokePermissions(EVENT, localUsers[1].userId, ["NOTICE_WRITE"]);
     await open(`/events/${EVENT}/notices`, 1);
     expect(await screen.findByText("공지를 쓸 권한이 없어 읽기만 할 수 있어요.", {}, WAIT)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "공지 쓰기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "공지 쓰기" })).not.toBeInTheDocument();
   });
 
   it("reads only on an archived event and still writes on an ended one", async () => {
@@ -217,11 +217,11 @@ describe("operator notices", () => {
     const view = await open(`/events/${EVENT}/notices`, 0, "ARCHIVED");
     expect(await screen.findByText("보관 행사 공지", {}, WAIT)).toBeInTheDocument();
     expect(screen.getByText("보관된 행사라 공지를 읽기만 할 수 있어요.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "공지 쓰기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "공지 쓰기" })).not.toBeInTheDocument();
     view.unmount();
 
     await open(`/events/${EVENT}/notices`, 0, "ENDED");
-    expect(await screen.findByRole("button", { name: "공지 쓰기" }, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "공지 쓰기" }, WAIT)).toBeInTheDocument();
   });
 
   it("shows staff notices on the event home and opens one", async () => {

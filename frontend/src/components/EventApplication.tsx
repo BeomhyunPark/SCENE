@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { BackLink } from "./BackLink";
 import { getApplication, getApplicationTable, type ApplicationOperation } from "../api/applications";
 import { getMyPermissions } from "../api/operators";
 import { getMe } from "../api/session";
@@ -21,6 +21,7 @@ import { OperatorShell } from "./OperatorShell";
 import { editBlocked, useEffectivePermissions, type EditNotice } from "./operatorAnswers";
 import "./EventHome.css";
 import "./ApplicationWithdraw.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * One application with every answer. It has its own address under the participation screen, like
@@ -64,9 +65,7 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
       eventHref={`/events/${eventId}`}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={back} aria-label={back === listPath ? "신청자 목록" : "이전 화면"}>
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={back} label={back === listPath ? "신청자 목록" : "이전 화면"} />
       }
     >
       <div className="event-home">
@@ -208,9 +207,9 @@ function Failure({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   return (
     <>
       <p role="alert">불러오지 못했어요.</p>
-      <Button type="button" variant="secondary" size={40} onClick={onRetry}>
+      <RetryButton onClick={onRetry}>
         다시 시도
-      </Button>
+      </RetryButton>
     </>
   );
 }

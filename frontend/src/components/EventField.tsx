@@ -6,8 +6,8 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useParams } from "react-router";
+import { BackLink } from "./BackLink";
 import searchIcon from "../assets/icon-search.svg";
 import {
   CANCEL_REASON_MAX,
@@ -29,7 +29,7 @@ import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { ApplicantLink } from "./ApplicantLink";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { FieldScan } from "./EventFieldScan";
 import { useFieldRefresh } from "./fieldRefresh";
 import { buildGroupStats, pendingFor, publishedGroupNames } from "./fieldGroupStats";
@@ -54,6 +54,7 @@ import { useWideField } from "./useWideField";
 import "./EventField.css";
 import { expectedWhen, FIELD_STATE_LABELS, fieldCounts, fieldState, type FieldCounts } from "./fieldState";
 import type { ItemPage } from "../api/types";
+import { RetryButton } from "./RetryButton";
 import { LoadMoreButton } from "./LoadMoreButton";
 
 const PAGE_SIZE = 50;
@@ -284,9 +285,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventHref={eventHref}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={eventHref} aria-label="행사 홈">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={eventHref} label="행사 홈" />
       }
     >
       <div className="event-field">
@@ -467,9 +466,9 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 {roster.isError ? (
                   <div className="event-field__inline-error">
                     <p>명단을 불러오지 못했어요.</p>
-                    <Button type="button" variant="secondary" size={32} onClick={() => void reloadQuery(roster)}>
+                    <RetryButton onClick={() => reloadQuery(roster)} size={32}>
                       다시 시도
-                    </Button>
+                    </RetryButton>
                   </div>
                 ) : null}
                 {roster.data && items.length === 0 ? <p className="event-field__muted">{emptyCopy(q, filter)}</p> : null}
@@ -658,9 +657,9 @@ function SummaryState({ summary }: { summary: UseQueryResult<CheckInSummary> }) 
     return (
       <span className="event-field__inline-error">
         <span>현황을 불러오지 못했어요.</span>
-        <Button type="button" variant="secondary" size={32} onClick={() => reloadQuery(summary)}>
+        <RetryButton onClick={() => reloadQuery(summary)} size={32}>
           다시 시도
-        </Button>
+        </RetryButton>
       </span>
     );
   }
@@ -682,9 +681,9 @@ function GroupsSection({
     return (
       <div className="event-field__inline-error">
         <p>공개된 조 편성을 불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(published)}>
+        <RetryButton onClick={() => reloadQuery(published)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </div>
     );
   }
@@ -696,9 +695,9 @@ function GroupsSection({
     return (
       <div className="event-field__inline-error">
         <p>명단을 불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(rosterAll)}>
+        <RetryButton onClick={() => reloadQuery(rosterAll)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </div>
     );
   }
@@ -766,14 +765,14 @@ function CancelDialog({
     <ConfirmDialog
       title={`${participantLabel(item)} 님의 체크인을 취소할까요?`}
       onClose={onClose}
-      footer={
+      dismiss="돌아가기"
+      dismissDisabled={busy}
+      touch
+      actions={
         <>
-          <Button type="button" variant="secondary" size={48} disabled={busy} onClick={onClose}>
-            돌아가기
-          </Button>
-          <Button type="button" variant="danger" size={48} loading={busy} onClick={() => onConfirm(reason)}>
+          <DialogAction variant="danger" loading={busy} onClick={() => onConfirm(reason)}>
             취소하기
-          </Button>
+          </DialogAction>
         </>
       }
     >

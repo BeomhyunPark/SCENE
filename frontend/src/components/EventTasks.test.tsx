@@ -26,7 +26,7 @@ describe("event tasks", () => {
   it("renders the list and adds a task without a sort query", async () => {
     await login({ userId: localUsers[0].userId });
     renderTasks();
-    expect(await screen.findByRole("button", { name: /안내문 출력/ }, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /안내문 출력/ }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByText("1/2")).toBeInTheDocument();
     // The create form waits behind "+ 업무 추가" (#493, Figma P07-D02).
     expect(screen.queryByRole("textbox", { name: "업무명" })).not.toBeInTheDocument();
@@ -39,7 +39,7 @@ describe("event tasks", () => {
       target: { value: "간식 구매" },
     });
     fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
-    expect(await screen.findByRole("button", { name: /간식 구매/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /간식 구매/ })).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "새 업무 만들기" })).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
     const listed = operatorRequests.find((request) => request.method === "GET" && request.url.includes("/tasks"));
@@ -51,7 +51,7 @@ describe("event tasks", () => {
   it("hides the add button when the operator cannot write tasks", async () => {
     await login({ userId: localUsers[2].userId });
     renderTasks();
-    expect(await screen.findByRole("button", { name: /안내문 출력/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /안내문 출력/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "업무 추가" })).not.toBeInTheDocument();
   });
 
@@ -65,7 +65,7 @@ describe("event tasks", () => {
     fireEvent.click(assignee);
     fireEvent.click(await screen.findByRole("option", { name: "Local manager" }));
     fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
-    expect(await screen.findByRole("button", { name: /현수막 주문/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /현수막 주문/ })).toBeInTheDocument();
     const created = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/tasks")).at(-1);
     expect(created?.body).toEqual({ title: "현수막 주문", assigneeUserId: localUsers[1].userId });
   });
@@ -103,7 +103,7 @@ describe("task month (#475)", () => {
     fireEvent.change(within(drawer).getByLabelText("시작일"), { target: { value: startDate } });
     fireEvent.change(within(drawer).getByLabelText("마감일"), { target: { value: dueDate } });
     fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
-    await screen.findByRole("button", { name: new RegExp(title) });
+    await screen.findByRole("link", { name: new RegExp(title) });
   }
 
   it("adds a task with a period and shows it across its days in the month, with the event period and undated tasks", async () => {
@@ -127,7 +127,7 @@ describe("task month (#475)", () => {
     expect(within(grid).getByRole("gridcell", { name: /^1월 22일 \(금\)$/ })).toHaveClass("task-month__day--event");
     expect(within(grid).getByRole("gridcell", { name: /^1월 5일/ })).toHaveClass("task-month__day--today");
     // The seeded checklist task has no date: it waits below the month.
-    expect(within(screen.getByRole("region", { name: "날짜 없는 업무" })).getByRole("button", { name: /안내문 출력/ })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "날짜 없는 업무" })).getByRole("link", { name: /안내문 출력/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "다음 달" }));
     expect(screen.getByRole("grid", { name: "2027년 2월" })).toBeInTheDocument();
   });

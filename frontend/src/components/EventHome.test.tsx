@@ -32,7 +32,7 @@ describe("event home shortcut to 현장 운영", () => {
 
   it.each(["DRAFT", "ENDED"] as const)("has no shortcut on a %s event", async (status) => {
     await openHome(status);
-    await screen.findByRole("button", { name: "행사 설정" }, WAIT);
+    await screen.findByRole("link", { name: "행사 설정" }, WAIT);
     const stats = screen.getByRole("region", { name: "운영 요약" });
     expect(within(stats).queryByRole("link", { name: /^현장 운영/ })).not.toBeInTheDocument();
   });
@@ -81,7 +81,7 @@ describe("event home dashboard", () => {
   it("drops 지금 할 일 and 다가오는 일정 on an ended event and keeps 회고", async () => {
     await openHome("ENDED");
     expect(screen.getByRole("heading", { name: "행사가 종료됐어요" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "회고" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "회고" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "지금 할 일" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "다가오는 일정" })).not.toBeInTheDocument();
   });

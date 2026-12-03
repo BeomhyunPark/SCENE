@@ -6,7 +6,7 @@ import { getMyPermissions } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 
 /**
  * "CSV 내려받기" on the applicant list (#233). Shown only with effective DATA_EXPORT, disabled with
@@ -64,14 +64,13 @@ export function ApplicantsExport({ eventId, total }: { eventId: string; total: n
         <ConfirmDialog
           title="신청자 명단을 내려받을까요?"
           onClose={() => setConfirming(false)}
-          footer={
+          dismiss="닫기"
+          dismissDisabled={busy}
+          actions={
             <>
-              <Button type="button" variant="tertiary" size={40} disabled={busy} onClick={() => setConfirming(false)}>
-                닫기
-              </Button>
-              <Button type="button" variant="primary" size={40} loading={busy} onClick={() => void download()}>
+              <DialogAction variant="primary" loading={busy} onClick={() => void download()}>
                 내려받기
-              </Button>
+              </DialogAction>
             </>
           }
         >

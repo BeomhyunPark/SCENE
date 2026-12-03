@@ -6,6 +6,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { qrPath } from "./qrPath";
 import { useEntryAddress } from "./useEntryAddress";
 import "./ParticipantAddress.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * 주소·QR (#497, #483 제안 2, A14 #548): the one address operators share, as text or as a QR picture
@@ -26,11 +27,7 @@ export function AddressButton({ eventId }: { eventId: string }) {
           title="주소·QR"
           scroll
           onClose={() => setOpen(false)}
-          footer={
-            <Button type="button" variant="primary" size={40} onClick={() => setOpen(false)}>
-              닫기
-            </Button>
-          }
+          dismiss="닫기"
         >
           <dl className="address-sheet">
             <EntryAddress eventId={eventId} />
@@ -53,9 +50,9 @@ function EntryAddress({ eventId }: { eventId: string }) {
           <>
             <p className="address-sheet__hint">불러오지 못했어요.</p>
             <div className="address-sheet__actions">
-              <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(entry)}>
+              <RetryButton onClick={() => reloadQuery(entry)}>
                 다시 시도
-              </Button>
+              </RetryButton>
             </div>
           </>
         ) : null}
