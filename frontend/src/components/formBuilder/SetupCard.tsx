@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import type { AttendanceMode, FormSetup, SetupDay } from "../../api/forms";
 import { Button } from "../Button";
+import { fitSchedule } from "./fitSchedule";
 
 const DAYS_MAX = 10;
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -76,17 +77,9 @@ const MODES: { mode: AttendanceMode; label: string; hint: string }[] = [
   },
 ];
 
-/** A usual retreat: arrive for dinner and worship, full days in between, leave after lunch. */
-function suggestedDay(index: number, days: number): SetupDay {
-  if (days === 1) return { breakfast: false, lunch: true, dinner: true, worship: true };
-  if (index === 0) return { breakfast: false, lunch: false, dinner: true, worship: true };
-  if (index === days - 1) return { breakfast: true, lunch: true, dinner: false, worship: false };
-  return { breakfast: true, lunch: true, dinner: true, worship: true };
-}
-
 /** The saved setup fitted to the event's days, or the suggested starting point. */
 function initialSetup(saved: FormSetup | null, days: number): FormSetup {
-  const schedule = Array.from({ length: days }, (_, index) => saved?.schedule[index] ?? suggestedDay(index, days));
+  const schedule = fitSchedule(saved?.schedule, days);
   // A setup saved before the middle group and cell lists existed has none: free answers stay.
   // A setup saved before DEC-074 has no mode: it keeps asking slot by slot.
   if (saved) {
@@ -166,7 +159,7 @@ export function SetupCard({
         <p className="registration-setup__note">
           {days > DAYS_MAX
             ? `행사 기간이 ${DAYS_MAX}일을 넘으면 자동 설정을 쓸 수 없어요. 아래에서 질문을 직접 추가해 주세요.`
-            : "이 행사에는 날짜가 없어서 자동 설정을 쓸 수 없어요. 날짜로 일차별 식사·집회 표와 숙박 질문을 만들어요. 지금은 행사를 만들 때만 날짜를 정할 수 있으니, 날짜를 넣어 행사를 새로 만들거나 아래에서 질문을 직접 추가해 주세요."}
+            : "이 행사에는 날짜가 없어서 자동 설정을 쓸 수 없어요. 행사 설정에서 날짜를 넣거나 아래에서 질문을 직접 추가해 주세요."}
         </p>
       </section>
     );

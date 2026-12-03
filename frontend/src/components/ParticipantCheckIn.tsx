@@ -11,8 +11,10 @@ import "./ParticipantCheckIn.css";
 import { qrPath } from "./qrPath";
 
 /**
- * Arrival QR for the signed-in participant (#284, DEC-071). The value lives only in the query cache:
- * it stays on screen if a later reload fails, and it is never written to web storage. It reloads when
+ * Arrival QR for the signed-in participant (#284, DEC-071). The value stays on screen if a later reload
+ * fails. B6 (#549) keeps the last answer in the phone's offline copy (`offlineSnapshot.ts`) so the QR
+ * opens without a connection (DEC-071: a fixed signed value can be shown offline); logout, a lost
+ * session or another sign-in on the phone removes it. It reloads when
  * `updates.checkIn` changes (#425: the participant poll checks on focus, so the card does not refetch
  * on focus by itself), and the refresh button reloads on demand.
  */
