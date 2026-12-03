@@ -1,4 +1,4 @@
-// D7 (#582, DEC-096) 확인: 로컬 실제 서버(local 프로필, VAPID 키 넣음) + 빌드 결과물(serve.cjs) + Chromium 390 폭.
+// D7 (#582, DEC-097) 확인: 로컬 실제 서버(local 프로필, VAPID 키 넣음) + 빌드 결과물(serve.cjs) + Chromium 390 폭.
 // 실제 푸시 서비스(FCM·Apple) 대신 이 스크립트가 https://localhost(443)에 가짜 푸시 서비스를 띄운다.
 // 서버가 보낸 요청의 VAPID 서명을 확인하고 RFC 8291로 복호화한 뒤, 브라우저 DevTools 프로토콜
 // (ServiceWorker.deliverPushMessage)로 참가자 서비스 워커에 push 이벤트를 넣는다. 브라우저 구독은
@@ -238,6 +238,22 @@ function verifyVapid(header) {
   await pageB.getByText("브라우저 설정에서 이 사이트의 알림을 허용해 주세요.").waitFor({ timeout: 15000 });
   mark("알림을 막은 휴대폰", `스위치 disabled=${await pageB.getByRole("switch", { name: "알림 받기" }).isDisabled()}`);
   await shot(pageB, "04-inbox-push-blocked");
+
+  // 6b. 공유 짧은 주소 /e/{code}(A14)로 들어온 휴대폰: 새로 고침 없이 서비스 워커가 붙고 스위치가 보인다
+  const entry = await api(op, "GET", `${ev}/entry`);
+  const viaCode = await ctx(phone);
+  await viaCode.grantPermissions(["notifications"], { origin: APP });
+  const answersC = [{ fieldId: ids.NAME, text: "최주소" }, { fieldId: ids.PHONE, text: "010-5490-0003" }];
+  if (ids.COHORT) answersC.push({ fieldId: ids.COHORT, text: "02" });
+  if (ids.CONSENT) answersC.push({ fieldId: ids.CONSENT, value: { value: true } });
+  await api(viaCode, "POST", `/api/v1/public/events/${eventId}/forms/${formId}/applications`, { pin: "730914", answers: answersC });
+  const pageC = await viaCode.newPage();
+  await pageC.goto(`${APP}/e/${entry.code}`);
+  await pageC.waitForURL(`**/participate/${eventId}**`, { timeout: 15000 });
+  await pageC.getByRole("link", { name: /알림함/ }).click();
+  const seen = await pageC.getByRole("switch", { name: "알림 받기" }).waitFor({ timeout: 10000 }).then(() => true, () => false);
+  const scopeC = await pageC.evaluate(async () => (await navigator.serviceWorker.getRegistration("/participate/"))?.scope ?? null);
+  mark("짧은 주소 /e/코드로 들어옴", `주소 ${new URL(pageC.url()).pathname} · 서비스 워커 범위 ${scopeC} · 스위치 ${seen ? "보임" : "안 보임(실패)"}`);
 
   // 7. 로그아웃 → 서버 구독이 세션과 함께 지워지고 브라우저 구독도 해지
   await page.goto(`${APP}/participate/${eventId}/me`);

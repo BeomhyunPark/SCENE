@@ -1,17 +1,18 @@
-1.1s 운영자 준비 — 00032148-5842-4048-a3b2-42a44fa61b82 · 일정 2개 공개(알림 없이)
-1.7s 참가자 홈 — 서비스 워커 등록 0 · 권한 granted
-1.8s 알림함 — 스위치 aria-checked=false
-2.1s 알림 받기 켬 — 스위치 aria-checked=true · 서버 구독 1개
-2.4s 둘째 기기 구독 — 서버 구독 2개 (세션 응답 없음)
-2.7s 운영자 공지 발행 — 응답까지 105ms
-2.9s 푸시 수신 — 발행부터 346ms
-2.9s  · 푸시 서비스가 받은 요청 tablet-a — 410(없는 구독으로 답함)
-2.9s  · 푸시 서비스가 받은 요청 phone-a — 201 · 서명 맞음 · aud https://localhost · sub https://scene.greengroove.app · exp 12시간 뒤 · TTL 43200 · aes128gcm · Urgency high · 복호화 {"title":"2027 청년부 겨울수련회","body":"중요 공지","url":"/participate/00032148-5842-4048-a3b2-42a44fa61b82/notices/95bd9f2a-3c04-471a-8d57-987aef826cb7","tag":"notice-95bd9f2a-3c04-471a-8d57-987aef826cb7"}
-2.9s 휴대폰에 뜬 알림(getNotifications) — [{"title":"2027 청년부 겨울수련회","body":"중요 공지","tag":"notice-95bd9f2a-3c04-471a-8d57-987aef826cb7","url":"/participate/00032148-5842-4048-a3b2-42a44fa61b82/notices/95bd9f2a-3c04-471a-8d57-987aef826cb7"}]
-2.9s 잠금 화면 문구에 이름·공지 제목 — 없음
-3.6s 410 기기 정리 — 서버 구독 1개 (tablet-a 지워짐: true)
-3.7s 알림 누르기(notificationclick) — ok · 열린 주소 /participate/00032148-5842-4048-a3b2-42a44fa61b82/notices/95bd9f2a-3c04-471a-8d57-987aef826cb7
-4.1s 일정 변경 푸시 — [{"title":"2027 청년부 겨울수련회","body":"일정이 바뀌었어요","tag":"schedule-00032148-5842-4048-a3b2-42a44fa61b82","url":"/participate/00032148-5842-4048-a3b2-42a44fa61b82/schedule"}] · 받은 요청 phone-a 201
-4.5s 알림을 막은 휴대폰 — 스위치 disabled=true
-5.9s 로그아웃 — 서버의 이 휴대폰 구독 0개 · 브라우저 구독 해지됨
-5.9s 390 폭 가로 넘침 — 없음
+1.8s 운영자 준비 — d5f8f552-bd64-4119-a19d-57a362f7daff · 일정 2개 공개(알림 없이)
+2.6s 참가자 홈 — 서비스 워커 등록 0 · 권한 granted
+2.7s 알림함 — 스위치 aria-checked=false
+3.0s 알림 받기 켬 — 스위치 aria-checked=true · 서버 구독 1개
+3.3s 둘째 기기 구독 — 서버 구독 2개 (세션 응답 없음)
+3.6s 운영자 공지 발행 — 응답까지 172ms
+3.8s 푸시 수신 — 발행부터 397ms
+3.8s  · 푸시 서비스가 받은 요청 phone-a — 201 · 서명 맞음 · aud https://localhost · sub https://scene.greengroove.app · exp 12시간 뒤 · TTL 43200 · aes128gcm · Urgency high · 복호화 {"title":"2027 청년부 겨울수련회","body":"중요 공지","url":"/participate/d5f8f552-bd64-4119-a19d-57a362f7daff/notices/7ca63668-b655-444f-8f62-c619ef5eba42","tag":"notice-7ca63668-b655-444f-8f62-c619ef5eba42"}
+3.8s  · 푸시 서비스가 받은 요청 tablet-a — 410(없는 구독으로 답함)
+3.8s 휴대폰에 뜬 알림(getNotifications) — [{"title":"2027 청년부 겨울수련회","body":"중요 공지","tag":"notice-7ca63668-b655-444f-8f62-c619ef5eba42","url":"/participate/d5f8f552-bd64-4119-a19d-57a362f7daff/notices/7ca63668-b655-444f-8f62-c619ef5eba42"}]
+3.8s 잠금 화면 문구에 이름·공지 제목 — 없음
+4.6s 410 기기 정리 — 서버 구독 1개 (tablet-a 지워짐: true)
+4.6s 알림 누르기(notificationclick) — ok · 열린 주소 /participate/d5f8f552-bd64-4119-a19d-57a362f7daff/notices/7ca63668-b655-444f-8f62-c619ef5eba42
+5.0s 일정 변경 푸시 — [{"title":"2027 청년부 겨울수련회","body":"일정이 바뀌었어요","tag":"schedule-d5f8f552-bd64-4119-a19d-57a362f7daff","url":"/participate/d5f8f552-bd64-4119-a19d-57a362f7daff/schedule"}] · 받은 요청 phone-a 201
+5.4s 알림을 막은 휴대폰 — 스위치 disabled=true
+6.0s 짧은 주소 /e/코드로 들어옴 — 주소 /participate/d5f8f552-bd64-4119-a19d-57a362f7daff/inbox · 서비스 워커 범위 http://localhost:4173/participate/ · 스위치 보임
+7.3s 로그아웃 — 서버의 이 휴대폰 구독 0개 · 브라우저 구독 해지됨
+7.3s 390 폭 가로 넘침 — 없음
