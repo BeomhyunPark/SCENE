@@ -580,7 +580,7 @@ class EventCommandHttpIT {
   }
 
   @Test
-  void patchKeepsPeriodPlaceAndTypeAndRejectsThoseKeys() throws Exception {
+  void patchChangesPeriodAndPlaceButNotTypeAndKeepsWhatItLeavesOut() throws Exception {
     UUID spaceId = space("Home");
     UUID memberId = user("Member");
     member(spaceId, memberId, "OWNER");
@@ -602,30 +602,53 @@ class EventCommandHttpIT {
     assertThat(renamed.get("name").asString()).isEqualTo("바뀐 이름");
     assertPeriod(renamed, "2026-11-06", "2026-11-08", "양평");
     assertThat(renamed.get("eventType").asString()).isEqualTo("CAMP");
-    assertThat(storedText(eventId, "event_type")).isEqualTo("CAMP");
-    assertThat(storedText(eventId, "place")).isEqualTo("양평");
 
-    assertField(
-        "place",
-        problem(
-            write(patch(eventPath(eventId)), member, "{\"place\":\"서울\"}", "req-patch-place"),
-            400,
-            "VALIDATION_FAILED",
-            "req-patch-place"),
-        "place");
-    assertField(
-        "eventType",
-        problem(
-            write(
-                patch(eventPath(eventId)), member, "{\"eventType\":\"RETREAT\"}", "req-patch-type"),
-            400,
-            "VALIDATION_FAILED",
-            "req-patch-type"),
-        "eventType");
-    assertThat(storedName(eventId)).isEqualTo("바뀐 이름");
-    assertThat(storedText(eventId, "place")).isEqualTo("양평");
+    JsonNode moved =
+        json.readTree(
+            ok(
+                write(
+                    patch(eventPath(eventId)),
+                    member,
+                    "{\"startDate\":\"2027-02-26\",\"endDate\":\"2027-02-28\",\"place\":\"  서울 \"}",
+                    "req-move")));
+    assertThat(moved.propertyNames()).containsExactly(detailKeys());
+    assertPeriod(moved, "2027-02-26", "2027-02-28", "서울");
+    assertThat(moved.get("name").asString()).isEqualTo("바뀐 이름");
+    assertThat(storedDate(eventId, "start_date")).isEqualTo(LocalDate.parse("2027-02-26"));
+    assertThat(storedDate(eventId, "end_date")).isEqualTo(LocalDate.parse("2027-02-28"));
+    assertThat(storedText(eventId, "place")).isEqualTo("서울");
+    assertThat(auditCount(eventId)).isZero();
+
+    JsonNode cleared =
+        json.readTree(
+            ok(write(patch(eventPath(eventId)), member, "{\"place\":\"  \"}", "req-clear-place")));
+    assertThat(cleared.get("place").isNull()).isTrue();
+    assertThat(cleared.get("startDate").asString()).isEqualTo("2027-02-26");
+
+    assertPatchField(eventId, member, "{\"eventType\":\"RETREAT\"}", "eventType");
+    assertPatchField(eventId, member, "{}", "name");
+    assertPatchField(eventId, member, "{\"startDate\":\"2027-03-01\"}", "endDate");
+    assertPatchField(eventId, member, "{\"endDate\":\"2027-03-01\"}", "startDate");
+    assertPatchField(eventId, member, "{\"startDate\":null,\"endDate\":null}", "startDate");
+    assertPatchField(
+        eventId, member, "{\"startDate\":\"2027-03-02\",\"endDate\":\"2027-03-01\"}", "endDate");
+    assertPatchField(
+        eventId, member, "{\"startDate\":\"2027-3-1\",\"endDate\":\"2027-03-01\"}", "startDate");
+    assertPatchField(eventId, member, "{\"place\":\"" + "가".repeat(201) + "\"}", "place");
     assertThat(storedText(eventId, "event_type")).isEqualTo("CAMP");
-    assertThat(storedDate(eventId, "start_date")).isEqualTo(LocalDate.parse("2026-11-06"));
+    assertThat(storedDate(eventId, "start_date")).isEqualTo(LocalDate.parse("2027-02-26"));
+  }
+
+  private void assertPatchField(UUID eventId, Cookie session, String body, String field)
+      throws Exception {
+    assertField(
+        body,
+        problem(
+            write(patch(eventPath(eventId)), session, body, "req-patch-field"),
+            400,
+            "VALIDATION_FAILED",
+            "req-patch-field"),
+        field);
   }
 
   @Test

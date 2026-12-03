@@ -426,6 +426,40 @@ public class OperatorFormService {
     if (start == null || end == null || FormSetup.days(start, end) > FormSetup.DAYS_MAX) {
       throw FieldRules.invalid("eventPeriod");
     }
+    saveSetup(spaceId, eventId, formId, actorId, body, start, end);
+    return detail(spaceId, eventId, formId);
+  }
+
+  /**
+   * Fits the event's form setup to a new event period in the caller's transaction (#252, DEC-092).
+   * The caller holds the event row lock, has checked {@code EVENT_UPDATE}, and has refused the
+   * change while the form has a submitted application, so nothing here is locked. A form without a
+   * setup, or no form, is left alone. The stored choices stay and only the day table is fitted to
+   * the new day count ({@link FormSetup#fitSchedule}); the questions, their date options, and the
+   * schedule's meal and worship items follow as on a setup save (DEC-070 §2, DEC-090).
+   */
+  public void followPeriod(
+      UUID spaceId, UUID eventId, UUID actorId, LocalDate start, LocalDate end) {
+    FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
+    if (form == null || form.setup() == null) {
+      return;
+    }
+    if (forms.countSubmitted(spaceId, eventId, form.id()) > 0) {
+      throw new IllegalStateException("period change reached a locked form");
+    }
+    JsonNode stored = json.readTree(form.setup());
+    ObjectNode body = FormSetup.fitSchedule(stored, FormSetup.days(start, end));
+    saveSetup(spaceId, eventId, form.id(), actorId, body, start, end);
+  }
+
+  private void saveSetup(
+      UUID spaceId,
+      UUID eventId,
+      UUID formId,
+      UUID actorId,
+      JsonNode body,
+      LocalDate start,
+      LocalDate end) {
     String storedSetup = forms.find(spaceId, eventId, formId).map(FormRow::setup).orElse(null);
     JsonNode stored = storedSetup == null ? null : json.readTree(storedSetup);
     FormSetup.Mode storedMode = stored == null ? null : MealSlots.mode(stored);
@@ -495,7 +529,6 @@ public class OperatorFormService {
     }
     // DEC-090 §1: the schedule working copy gets an item for every new meal and worship slot.
     slotFill.afterSetupSaved(spaceId, eventId, actorId);
-    return detail(spaceId, eventId, formId);
   }
 
   /**
