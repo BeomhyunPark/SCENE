@@ -1,5 +1,25 @@
 # #348 I6 이름을 누르면 같은 신청 상세 확인 기록
 
+## 2026-12-03 다시 확인: 최신 main(I5 #546 포함)을 합친 뒤 목업 클릭
+
+- 검증 종류: 저장된 프로토타입(MSW 목업, `VITE_API_MOCK=1`) 실제 클릭. 실제 서버·운영 서버 확인은 아니다.
+- 브랜치: `claude/nifty-darwin-m7n5g5`, `origin/main` 071e798을 merge 커밋으로 합친 뒤
+- 스크립트: [i6-mock-click.cjs](i6-mock-click.cjs), 준비 [mock-setup.cjs](mock-setup.cjs)(신청 4명, 3명은 조·방에 넣고 1명은 미배정, 화면 안 이동만), [click-log.txt](click-log.txt)
+- 캡처 01~06은 이 확인으로 바꿨다.
+
+| # | 단계 | 결과 | 캡처 |
+|---|---|---|---|
+| 1 | 현장 운영 1440: 줄을 고른 뒤 오른쪽 패널의 이름 | 같은 신청 상세, 뒤로 → 현장 운영 | 01, 02 |
+| 2 | 조 편성 1440: 조원 이름 | 같은 상세, 뒤로 → 조 편성. 미배정 카드 이름은 링크 아님(고르기) | 03 |
+| 3 | 숙소 1440: 방 카드 이름 | 같은 상세, 뒤로 → 숙소. 미배정 이름은 링크 아님 | 04 |
+| 4 | 현장 운영 390: 명단 이름 | 같은 상세, 뒤로 → 현장 운영, 가로 넘침 없음 | 05, 06 |
+| 5 | 조 편성·숙소 390: 이름 | 같은 상세, 뒤로 → 온 화면, 가로 넘침 없음 | — |
+| 6 | 주소로 연 상세 | 뒤로 → 참가 현황(예전 그대로) | — |
+
+사용자 결정: #348의 "공통 팝업" 대신 기존 상세 화면으로 가는 지금 방식이 괜찮은지, 미배정 카드에서도 상세를 열 길이 필요한지.
+
+## 2026-11-28 확인(실제 API)
+
 - 날짜: 2026-11-28 00:10~00:40 KST, 클라우드 세션
 - 브랜치: `claude/nifty-darwin-m7n5g5` (`origin/main` 745ee57 위, 푸시 전)
 - 실행: `backend/compose.yaml` PostgreSQL 17 + `./gradlew bootRun --args='--spring.profiles.active=local'`(V1~V30) + `VITE_API_MOCK=0 pnpm exec vite`. 준비(행사·신청 5명·조·방 공개)는 [week4-setup.cjs](../517-i5-event-menu/week4-setup.cjs)가 실제 HTTP API로 한다. 실행: `NODE_PATH=<playwright 위치> node <스크립트> .`, deviceScaleFactor 2
