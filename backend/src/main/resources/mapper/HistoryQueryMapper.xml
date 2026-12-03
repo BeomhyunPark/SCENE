@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  Event history (I7 #280, DEC-092). Each branch reads one existing log newest first by (time, id),
+  through its V31 index, and stops at the page size + 1; the outer query merges, cuts and only then
+  looks up names. Nothing here is written. Facts also kept in audit_logs (CHECKIN_*,
+  APPLICATION_REVISED_BY_OPERATOR, PARTICIPANT_ADDED, APPLICATION_WITHDRAWN/RESTORED) are read
+  from their own log only.
+-->
+<mapper namespace="app.scene.event.history.mapper.HistoryQueryMapper">
+
+  <sql id="before">
+    <if test="cursorAt != null">AND (${at}, ${id}) &lt; (#{cursorAt}, #{cursorId})</if>
+  </sql>
+
+  <select id="findPage" resultType="app.scene.event.history.HistoryRow">
+    WITH merged AS (
+      SELECT * FROM (SELECT NULL::uuid AS id, NULL::timestamptz AS at, NULL::text AS kind,
+                            NULL::text AS actor_type, NULL::uuid AS actor_user_id,
+                            NULL::uuid AS participant_id, NULL::uuid AS from_id,
+                            NULL::uuid AS to_id, NULL::uuid AS notice_id, NULL::jsonb AS changes
+                     WHERE false) empty
+      <if test="category == null or category == 'CHECKIN'">
+      UNION ALL
+      (SELECT l.id, l.created_at,
+              CASE l.action WHEN 'CHECKED_IN' THEN 'CHECKED_IN' ELSE 'CHECKIN_CANCELLED' END,
+              'OPERATOR', l.actor_user_id, l.participant_id, NULL, NULL, NULL, NULL
+       FROM checkin_logs l
+       WHERE l.space_id = #{spaceId} AND l.event_id = #{eventId}
+         <include refid="before"><property name="at" value="l.created_at"/><property name="id" value="l.id"/></include>
+       ORDER BY l.created_at DESC, l.id DESC
+       LIMIT #{limit})
+      </if>
+      <if test="category == null or category == 'GROUP'">
+      UNION ALL
+      (SELECT l.id, l.created_at,
+              CASE
+                WHEN l.cause = 'GROUP_DELETED' THEN 'GROUP_DELETED'
+                WHEN l.cause = 'LEADER' AND l.leader_after THEN 'GROUP_LEADER_SET'
+                WHEN l.cause = 'LEADER' THEN 'GROUP_LEADER_CLEARED'
+                ELSE 'GROUP_MOVED'
+              END,
+              'OPERATOR', l.actor_user_id, l.participant_id,
+              CASE WHEN l.cause = 'LEADER' AND l.leader_after THEN NULL ELSE l.from_group_id END,
+              CASE WHEN l.cause = 'LEADER' AND NOT l.leader_after THEN NULL ELSE l.to_group_id END,
+              NULL, NULL
+       FROM group_assignment_logs l
+       WHERE l.space_id = #{spaceId} AND l.event_id = #{eventId} AND l.cause &lt;&gt; 'WITHDRAWN'
+         <include refid="before"><property name="at" value="l.created_at"/><property name="id" value="l.id"/></include>
+       ORDER BY l.created_at DESC, l.id DESC
+       LIMIT #{limit})
+      </if>
+      <if test="category == null or category == 'ROOM'">
+      UNION ALL
+      (SELECT l.id, l.created_at,
+              CASE l.cause WHEN 'ROOM_DELETED' THEN 'ROOM_DELETED' ELSE 'ROOM_MOVED' END,
+              'OPERATOR', l.actor_user_id, l.participant_id, l.from_room_id, l.to_room_id,
+              NULL, NULL
+       FROM room_assignment_logs l
+       WHERE l.space_id = #{spaceId} AND l.event_id = #{eventId} AND l.cause &lt;&gt; 'WITHDRAWN'
+         <include refid="before"><property name="at" value="l.created_at"/><property name="id" value="l.id"/></include>
+       ORDER BY l.created_at DESC, l.id DESC
+       LIMIT #{limit})
+      </if>
+      <if test="category == null or category == 'PUBLICATION'">
+      UNION ALL
+      (SELECT l.id, l.occurred_at, l.action, 'OPERATOR', l.actor_user_id, NULL, NULL, NULL,
+              CASE WHEN l.action LIKE 'NOTICE\_%'
+                        AND l.detail->>'noticeId' ~ '^[0-9a-fA-F-]{36}$'
+                   THEN (l.detail->>'noticeId')::uuid END,
+              NULL
+       FROM audit_logs l
+       WHERE l.event_id = #{eventId} AND l.space_id = #{spaceId}
+         AND l.action IN ('GROUPS_PUBLISHED', 'ROOMS_PUBLISHED', 'SCHEDULE_PUBLISHED',
+                          'NOTICE_PUBLISHED', 'NOTICE_UPDATED', 'NOTICE_ARCHIVED',
+                          'NOTICE_UNARCHIVED')
+         <include refid="before"><property name="at" value="l.occurred_at"/><property name="id" value="l.id"/></include>
+       ORDER BY l.occurred_at DESC, l.id DESC
+       LIMIT #{limit})
+      </if>
+      <if test="category == null or category == 'APPLICATION'">
+      UNION ALL
+      (SELECT a.id, a.submitted_at,
+              CASE WHEN a.revision = 1 THEN 'PARTICIPANT_ADDED' ELSE 'APPLICATION_REVISED' END,
+              a.revised_by, a.revised_by_user_id, a.participant_id, NULL, NULL, NULL, a.changes
+       FROM applications a
+       WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId} AND a.revised_by IS NOT NULL
+         <include refid="before"><property name="at" value="a.submitted_at"/><property name="id" value="a.id"/></include>
+       ORDER BY a.submitted_at DESC, a.id DESC
+       LIMIT #{limit})
+      UNION ALL
+      (SELECT l.id, l.created_at,
+              CASE l.action WHEN 'WITHDRAWN' THEN 'APPLICATION_WITHDRAWN'
+                            ELSE 'APPLICATION_RESTORED' END,
+              l.actor_kind, l.actor_user_id, l.participant_id, NULL, NULL, NULL, NULL
+       FROM application_status_logs l
+       WHERE l.space_id = #{spaceId} AND l.event_id = #{eventId}
+         <include refid="before"><property name="at" value="l.created_at"/><property name="id" value="l.id"/></include>
+       ORDER BY l.created_at DESC, l.id DESC
+       LIMIT #{limit})
+      </if>
+    ),
+    page AS (
+      SELECT * FROM merged ORDER BY at DESC, id DESC LIMIT #{limit}
+    )
+    SELECT e.id AS entry_id,
+           e.kind,
+           e.at AS occurred_at,
+           e.actor_type,
+           CASE WHEN e.actor_type = 'PARTICIPANT' THEN p.name ELSE u.display_name END AS actor_name,
+           e.participant_id,
+           cur.id AS application_id,
+           p.name AS participant_name,
+           COALESCE(gf.name, rf.name) AS from_name,
+           COALESCE(gt.name, rt.name) AS to_name,
+           e.notice_id,
+           n.title AS notice_title,
+           CASE WHEN e.changes IS NULL THEN NULL
+                ELSE (SELECT COALESCE(jsonb_agg(c->>'label'), '[]'::jsonb)
+                      FROM jsonb_array_elements(e.changes) c)::text END AS changes
+    FROM page e
+    LEFT JOIN users u ON u.id = e.actor_user_id
+    LEFT JOIN participants p
+      ON p.space_id = #{spaceId} AND p.event_id = #{eventId} AND p.id = e.participant_id
+    LEFT JOIN LATERAL (
+      SELECT x.id FROM applications x
+      WHERE x.space_id = #{spaceId} AND x.event_id = #{eventId}
+        AND x.participant_id = e.participant_id
+      ORDER BY x.revision DESC
+      LIMIT 1) cur ON e.participant_id IS NOT NULL
+    LEFT JOIN groups gf
+      ON e.kind LIKE 'GROUP\_%' AND gf.space_id = #{spaceId} AND gf.event_id = #{eventId}
+         AND gf.id = e.from_id
+    LEFT JOIN groups gt
+      ON e.kind LIKE 'GROUP\_%' AND gt.space_id = #{spaceId} AND gt.event_id = #{eventId}
+         AND gt.id = e.to_id
+    LEFT JOIN rooms rf
+      ON e.kind LIKE 'ROOM\_%' AND rf.space_id = #{spaceId} AND rf.event_id = #{eventId}
+         AND rf.id = e.from_id
+    LEFT JOIN rooms rt
+      ON e.kind LIKE 'ROOM\_%' AND rt.space_id = #{spaceId} AND rt.event_id = #{eventId}
+         AND rt.id = e.to_id
+    LEFT JOIN notices n
+      ON n.space_id = #{spaceId} AND n.event_id = #{eventId} AND n.id = e.notice_id
+    ORDER BY e.at DESC, e.id DESC
+  </select>
+</mapper>

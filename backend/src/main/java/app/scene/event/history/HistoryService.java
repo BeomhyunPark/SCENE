@@ -1,0 +1,128 @@
+package app.scene.event.history;
+
+import app.scene.common.error.ErrorCode;
+import app.scene.common.error.SceneException;
+import app.scene.common.permission.Permission;
+import app.scene.common.permission.PermissionEvaluator;
+import app.scene.event.history.mapper.HistoryQueryMapper;
+import app.scene.event.lifecycle.EventAccessGate;
+import app.scene.event.lifecycle.EventLocation;
+import app.scene.space.EventUserPermissionRepository;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Reads the event history (DEC-092). Access: an event operator with an effective {@code
+ * AUDIT_LOG_READ} (OWNER and MANAGER by default, not STAFF). The order is {@link
+ * EventAccessGate}'s, then {@code 403 FORBIDDEN}. Not blocked by the event state, not audited.
+ */
+@Service
+public class HistoryService {
+
+  private final EventAccessGate gate;
+  private final EventUserPermissionRepository permissions;
+  private final HistoryQueryMapper queries;
+  private final JsonMapper json;
+
+  public HistoryService(
+      EventAccessGate gate,
+      EventUserPermissionRepository permissions,
+      HistoryQueryMapper queries,
+      JsonMapper json) {
+    this.gate = gate;
+    this.permissions = permissions;
+    this.queries = queries;
+    this.json = json;
+  }
+
+  @Transactional(readOnly = true)
+  public HistoryPage page(UUID actorId, UUID eventId, HistoryQuery query) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    if (!allows(opened, actorId)) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    UUID spaceId = opened.location().spaceId();
+    List<HistoryRow> rows = queries.findPage(new HistoryParam(spaceId, eventId, query));
+    boolean more = rows.size() > query.limit();
+    List<HistoryRow> shown = more ? rows.subList(0, query.limit()) : rows;
+    List<HistoryEntry> items = new ArrayList<>(shown.size());
+    for (HistoryRow row : shown) {
+      items.add(entry(row));
+    }
+    String next = null;
+    if (more) {
+      HistoryRow last = shown.get(shown.size() - 1);
+      next = new HistoryCursor(last.occurredAt(), last.entryId()).encode();
+    }
+    return new HistoryPage(items, next);
+  }
+
+  private HistoryEntry entry(HistoryRow row) {
+    HistoryEntry.Person person =
+        row.participantId() == null
+            ? null
+            : new HistoryEntry.Person(
+                row.participantId(), row.applicationId(), row.participantName());
+    HistoryEntry.Notice notice =
+        row.noticeId() == null ? null : new HistoryEntry.Notice(row.noticeId(), row.noticeTitle());
+    return new HistoryEntry(
+        row.entryId(),
+        row.kind(),
+        category(row.kind()),
+        row.occurredAt(),
+        new HistoryEntry.Actor(row.actorType(), row.actorName()),
+        person,
+        row.fromName(),
+        row.toName(),
+        notice,
+        labels(row.changes()));
+  }
+
+  static HistoryCategory category(String kind) {
+    if (kind.startsWith("CHECK")) {
+      return HistoryCategory.CHECKIN;
+    }
+    if (kind.startsWith("GROUP_")) {
+      return HistoryCategory.GROUP;
+    }
+    if (kind.startsWith("ROOM_")) {
+      return HistoryCategory.ROOM;
+    }
+    if (kind.endsWith("_PUBLISHED") || kind.startsWith("NOTICE_")) {
+      return HistoryCategory.PUBLICATION;
+    }
+    return HistoryCategory.APPLICATION;
+  }
+
+  private List<String> labels(String changes) {
+    if (changes == null) {
+      return List.of();
+    }
+    List<String> labels = new ArrayList<>();
+    for (JsonNode label : json.readTree(changes)) {
+      if (label.isString()) {
+        labels.add(label.asString());
+      }
+    }
+    return labels;
+  }
+
+  private boolean allows(EventAccessGate.Opened opened, UUID actorId) {
+    if (opened.eventRole() == null) {
+      return false;
+    }
+    EventLocation location = opened.location();
+    String effect =
+        permissions
+            .findEffect(
+                location.spaceId(), location.id(), actorId, Permission.AUDIT_LOG_READ.name())
+            .orElse(null);
+    return PermissionEvaluator.allows(
+        Permission.AUDIT_LOG_READ, opened.eventRole(), opened.authorityEnded(), effect);
+  }
+}
