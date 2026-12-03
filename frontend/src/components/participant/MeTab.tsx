@@ -313,7 +313,7 @@ function EditForm({
           </p>
         ) : null}
         <div className="participant-gate__actions">
-          <Button type="submit" variant="primary" size={40} loading={save.isPending}>
+          <Button type="submit" variant="primary" size={40} block loading={save.isPending}>
             저장하기
           </Button>
           <Link className="scene-button scene-button--secondary scene-button--size-40" to={back}>
@@ -416,7 +416,7 @@ function PinChange() {
             </p>
           ) : null}
           <div className="participant-gate__actions">
-            <Button type="submit" variant="primary" size={40} loading={change.isPending}>
+            <Button type="submit" variant="primary" size={40} block loading={change.isPending}>
               번호 바꾸기
             </Button>
             <Button type="button" variant="secondary" size={40} onClick={() => setOpen(false)}>

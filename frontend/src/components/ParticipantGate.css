@@ -107,6 +107,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  /* Full row so a `block` main action can fill it on a phone. */
+  align-self: stretch;
 }
 
 @media (max-width: 390px) {

@@ -73,7 +73,7 @@ export function PublicVerifyEmail() {
               >
                 나중에 하기
               </Button>
-              <Button type="submit" variant="primary" size={40} className="public-verify__action">
+              <Button type="submit" variant="primary" size={40} block className="public-verify__action">
                 확인
               </Button>
             </div>

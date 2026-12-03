@@ -172,6 +172,7 @@ export function PublicResetPassword() {
               type="submit"
               variant="primary"
               size={40}
+              block
               className="public-reset__submit"
               disabled={!ready}
             >

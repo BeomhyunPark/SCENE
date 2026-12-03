@@ -222,10 +222,4 @@
     flex-wrap: wrap;
     row-gap: 4px;
   }
-
-  .public-register__submit {
-    min-height: 48px;
-    padding: 10px 18px;
-    font: var(--scene-body-l-strong);
-  }
 }
