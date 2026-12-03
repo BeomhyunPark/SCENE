@@ -7,6 +7,7 @@ import { EventCreate } from "./components/EventCreate";
 import { EventEnd } from "./components/EventEnd";
 import { EventField } from "./components/EventField";
 import { EventMeals } from "./components/EventMeals";
+import { EventHistory } from "./components/EventHistory";
 import { EventNotifications } from "./components/EventNotifications";
 import { OrgNotifications } from "./components/OrgNotifications";
 import { EventGroups } from "./components/EventGroups";
@@ -109,6 +110,7 @@ export function App() {
           <Route path="/events/:eventId/field" element={<EventField />} />
           <Route path="/events/:eventId/meals" element={<EventMeals />} />
           <Route path="/events/:eventId/notifications" element={<EventNotifications />} />
+          <Route path="/events/:eventId/history" element={<EventHistory />} />
           <Route path="/events/:eventId/groups" element={<EventGroups />} />
           <Route path="/events/:eventId/rooms" element={<EventRooms />} />
           <Route path="/events/:eventId/schedule" element={<EventSchedule />} />
