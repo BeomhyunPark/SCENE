@@ -494,56 +494,54 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                           >
                             수정
                           </Button>
-                          {isToggle(field) ? (
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size={32}
-                              className="registration-setup__second"
-                              aria-label={`${field.label} ${field.hidden ? "켜기" : "끄기"}`}
-                              disabled={pending}
-                              onClick={() => void setHidden(field, !field.hidden)}
-                            >
-                              {field.hidden ? "켜기" : "끄기"}
-                            </Button>
-                          ) : null}
-                          {field.kind === "CUSTOM" && !field.presetKey ? (
-                            locked ? (
+                          <span className="registration-setup__second">
+                            {isToggle(field) ? (
                               <Button
                                 type="button"
-                                variant="secondary"
+                                variant="tertiary"
                                 size={32}
-                                className="registration-setup__second"
-                                aria-label={`${field.label} ${field.hidden ? "다시 보이기" : "숨기기"}`}
+                                aria-label={`${field.label} ${field.hidden ? "켜기" : "끄기"}`}
+                                disabled={pending}
                                 onClick={() => void setHidden(field, !field.hidden)}
                               >
-                                {field.hidden ? "다시 보이기" : "숨기기"}
+                                {field.hidden ? "켜기" : "끄기"}
                               </Button>
-                            ) : (
+                            ) : null}
+                            {field.kind === "CUSTOM" && !field.presetKey ? (
+                              locked ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size={32}
+                                    aria-label={`${field.label} ${field.hidden ? "다시 보이기" : "숨기기"}`}
+                                  onClick={() => void setHidden(field, !field.hidden)}
+                                >
+                                  {field.hidden ? "다시 보이기" : "숨기기"}
+                                </Button>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  variant="danger-outline"
+                                  size={32}
+                                    aria-label={`${field.label} 삭제`}
+                                  onClick={() => setDialog({ remove: field })}
+                                >
+                                  삭제
+                                </Button>
+                              )
+                            ) : null}
+                            {!isToggle(field) && !(field.kind === "CUSTOM" && !field.presetKey) ? (
                               <Button
                                 type="button"
-                                variant="danger-outline"
+                                variant="tertiary"
                                 size={32}
-                                className="registration-setup__second"
-                                aria-label={`${field.label} 삭제`}
-                                onClick={() => setDialog({ remove: field })}
+                                aria-label={`${field.label} 끄기`}
+                                disabled
                               >
-                                삭제
+                                끄기
                               </Button>
-                            )
-                          ) : null}
-                          {!isToggle(field) && !(field.kind === "CUSTOM" && !field.presetKey) ? (
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size={32}
-                              className="registration-setup__second"
-                              aria-label={`${field.label} 끄기`}
-                              disabled
-                            >
-                              끄기
-                            </Button>
-                          ) : null}
+                            ) : null}
+                          </span>
                           {/* 수정 · 끄기(삭제) · 순서를 줄마다 같은 자리에 둔다. 쓸 수 없는 것은 숨기지 않고 누를 수 없게 둔다(사용자 결정, 2026-12-03). */}
                           {fields.length > 1 ? (
                             <IconButtonGroup label={`${field.label} 순서`}>
