@@ -61,3 +61,92 @@
   color: var(--color-text-secondary);
   font: var(--scene-label-m);
 }
+
+/* 조직 정보 (DEC-097): the same four fields as registration, in the operator form look. */
+.space-profile__form {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  width: 100%;
+}
+
+.space-profile__field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.space-profile__label {
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+}
+
+.space-profile__control {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-control);
+  border-radius: 4px;
+  background: var(--color-bg-surface);
+}
+
+.space-profile__control:has(:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.space-profile__control input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+}
+
+.space-profile__control input:focus {
+  outline: none;
+}
+
+.space-profile__control input::placeholder {
+  color: var(--color-text-tertiary);
+  opacity: 1;
+}
+
+.space-profile__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.space-profile__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.space-profile__note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  letter-spacing: 0;
+}
+
+.space-profile__note--error {
+  color: var(--color-danger-fg);
+}
+
+@media (max-width: 560px) {
+  .space-profile__pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

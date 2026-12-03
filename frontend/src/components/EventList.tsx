@@ -72,20 +72,7 @@ export function EventList() {
     );
   }
   if (!spaces.space) {
-    return (
-      <OperatorShell title="행사" framed>
-        <div className="event-list__body">
-          <section className="event-list__empty">
-            <h3 className="event-list__empty-title">아직 들어간 조직이 없어요</h3>
-            {prototypeScreensEnabled() ? (
-              <Link to="/find-organization">조직 찾기</Link>
-            ) : (
-              <p className="event-list__empty-copy">운영진에게 받은 초대 링크로 들어와 주세요.</p>
-            )}
-          </section>
-        </div>
-      </OperatorShell>
-    );
+    return <NoOrganization />;
   }
 
   return (
@@ -95,6 +82,28 @@ export function EventList() {
       mayCreate={mayCreateEvents(spaces.space.role)}
       extra={collaborations}
     />
+  );
+}
+
+/** No organization and no event: come in by an invitation link, or register one (DEC-097). */
+function NoOrganization() {
+  const navigate = useNavigate();
+  return (
+    <OperatorShell title="행사" framed>
+      <div className="event-list__body">
+        <section className="event-list__empty">
+          <h3 className="event-list__empty-title">아직 들어간 조직이 없어요</h3>
+          {prototypeScreensEnabled() ? (
+            <Link to="/find-organization">조직 찾기</Link>
+          ) : (
+            <p className="event-list__empty-copy">운영진에게 받은 초대 링크로 들어와 주세요.</p>
+          )}
+          <Button type="button" variant="primary" size={40} onClick={() => navigate("/register-organization")}>
+            새 교회·단체 등록
+          </Button>
+        </section>
+      </div>
+    </OperatorShell>
   );
 }
 

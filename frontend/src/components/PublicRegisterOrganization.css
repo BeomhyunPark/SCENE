@@ -223,3 +223,7 @@
     row-gap: 4px;
   }
 }
+
+.public-register__retry {
+  margin-top: 24px;
+}

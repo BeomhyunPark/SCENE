@@ -138,10 +138,8 @@ export function App() {
         <Route path="/verify-email" element={<PublicVerifyEmail />} />
         <Route path="/find-organization" element={prototypes ? <PublicFindOrganization /> : <PublicInviteOnly />} />
         <Route path="/join-pending" element={prototypes ? <PublicJoinPending /> : inviteOnly} />
-        <Route
-          path="/register-organization"
-          element={prototypes ? <PublicRegisterOrganization /> : inviteOnly}
-        />
+        {/* DEC-097 (#584): real in every build; only its sample duplicate hint is a prototype. */}
+        <Route path="/register-organization" element={<PublicRegisterOrganization />} />
         <Route path="/forgot-password" element={<PublicForgotPassword />} />
         <Route path="/reset-password" element={<PublicResetPassword />} />
         <Route path="/operator/invitations" element={<InvitationAccept />} />
