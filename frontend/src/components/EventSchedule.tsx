@@ -21,6 +21,7 @@ import { eventContext, formatPublishedAt } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { categoryLabel, commonFailure, itemTime, publishedText, useScheduleBoard, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import { initialDay, scheduleNowNext } from "./participant/scheduleNow";
+import { draftAfterPublish, draftOutcomeText, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
 import { Timetable, type TimetableColumn } from "./Timetable";
 import { useWideTimetable } from "./useWideTimetable";
 import { clockOf, isPast, nowLineMinute, nowOnDay, zonedClock } from "./timetable";
@@ -118,7 +119,8 @@ function Head({ context, actions }: { context: string; actions?: ReactNode }) {
   );
 }
 
-type Publishing = { stale: boolean; notify: boolean };
+/** `notice`: "공지도 올리기" (C7) — open the notice editor with the changes filled in after publishing. */
+type Publishing = { stale: boolean; notify: boolean; notice: boolean };
 
 function Board({ eventId, context, board, fetching }: { eventId: string; context: string; board: ScheduleBoard; fetching: boolean }) {
   const eventHref = `/events/${eventId}`;
@@ -126,7 +128,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const { mayWrite, pending } = useScheduleWrite(eventId);
+  const { mayWrite, pending, mayWriteNotices } = useScheduleWrite(eventId);
   const blocked = writeBlocked(board, mayWrite, pending);
   const editable = blocked === null && !pending;
   const noPeriod = board.days.length === 0;
@@ -170,13 +172,21 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
     if (!publishing) return;
     setBusy(true);
     try {
+      const before = publishing.notice ? await readBeforePublish(eventId) : null;
       const result = await publishSchedule(eventId, board.boardVersion, publishing.notify);
+      let text = result.result === "PUBLISHED" ? publishedText(result, publishing.notify, "공개했어요.") : "이미 공개된 내용과 같아요. 바뀐 것이 없어요.";
+      if (publishing.notice && result.result === "PUBLISHED") {
+        const outcome = await draftAfterPublish(eventId, before, result);
+        if (outcome.kind === "draft") {
+          const state: ScheduleNoticeDraftState = { scheduleDraft: { ...outcome.draft, lead: text } };
+          navigate(`${eventHref}/notices/new`, { state });
+          return;
+        }
+        text += draftOutcomeText(outcome);
+      }
       setPublishing(null);
       setOutside([]);
-      setNotice({
-        tone: result.result === "PUBLISHED" ? "success" : "info",
-        text: result.result === "PUBLISHED" ? publishedText(result, publishing.notify, "공개했어요.") : "이미 공개된 내용과 같아요. 바뀐 것이 없어요.",
-      });
+      setNotice({ tone: result.result === "PUBLISHED" ? "success" : "info", text });
     } catch (error) {
       if (isApiError(error, "CONCURRENT_MODIFICATION")) {
         // Show the newest board in the same dialog and ask again.
@@ -210,7 +220,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
               <Link className="scene-button scene-button--secondary scene-button--size-40 event-schedule__add" to={addHref}>
                 <span className="scene-button__label">+ 일정 추가</span>
               </Link>
-              <Button type="button" variant="primary" size={40} disabled={busy} onClick={() => setPublishing({ stale: false, notify: true })}>
+              <Button type="button" variant="primary" size={40} disabled={busy} onClick={() => setPublishing({ stale: false, notify: true, notice: false })}>
                 공개
               </Button>
             </>
@@ -325,7 +335,9 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
           board={board}
           publishing={publishing}
           busy={busy}
+          offerNotice={mayWriteNotices}
           onNotify={(notify) => setPublishing({ ...publishing, notify })}
+          onNotice={(notice) => setPublishing({ ...publishing, notice })}
           onClose={() => setPublishing(null)}
           onPublish={() => void publish()}
         />
@@ -461,14 +473,18 @@ function PublishDialog({
   board,
   publishing,
   busy,
+  offerNotice,
   onNotify,
+  onNotice,
   onClose,
   onPublish,
 }: {
   board: ScheduleBoard;
   publishing: Publishing;
   busy: boolean;
+  offerNotice: boolean;
   onNotify: (notify: boolean) => void;
+  onNotice: (notice: boolean) => void;
   onClose: () => void;
   onPublish: () => void;
 }) {
@@ -510,7 +526,21 @@ function PublishDialog({
           <span className="event-schedule__hint">오타 수정처럼 알릴 필요가 없으면 꺼 주세요. 꺼도 일정표는 바로 바뀌어요.</span>
         </span>
       </label>
+      {offerNotice && !first && !nothing ? <NoticeChoice checked={publishing.notice} onChange={onNotice} /> : null}
     </ConfirmDialog>
+  );
+}
+
+/** "공지도 올리기" (C7): not on the first publish, and only with NOTICE_WRITE. */
+export function NoticeChoice({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="event-schedule__check">
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <span>
+        공지도 올리기
+        <span className="event-schedule__hint">공개한 뒤 바뀐 내용이 채워진 공지 쓰기가 열려요. 고친 뒤 발행해요.</span>
+      </span>
+    </label>
   );
 }
 
