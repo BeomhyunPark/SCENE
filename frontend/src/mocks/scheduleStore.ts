@@ -284,6 +284,36 @@ export function readScheduleBoard(eventId: string, actorId: string) {
   };
 }
 
+/** GET …/schedule/published: the latest publication without the audience filter (api.md, used by C7). */
+export function readPublishedSchedule(eventId: string, actorId: string, now = new Date()) {
+  const gate = requireEventRead(eventId, actorId);
+  if (gate) return gate as ScheduleFailure;
+  const latest = boardOf(eventId).publications.at(-1);
+  const base = { timeZone: "Asia/Seoul", serverTime: now.toISOString(), days: daysOf(eventId) };
+  if (!latest) return { ...base, status: "NOT_PUBLISHED", publishedAt: null, publishedByDisplayName: null, boardVersion: null, items: [], removedItems: [] };
+  const fresh = (at: string) => now.getTime() - Date.parse(at) < DAY_MS;
+  return {
+    ...base,
+    status: "PUBLISHED",
+    publishedAt: latest.publishedAt,
+    publishedByDisplayName: displayName(latest.publishedBy),
+    boardVersion: latest.boardVersion,
+    items: ordered(latest.items).map((item) => {
+      const { audience, change, ...content } = item;
+      return {
+        ...content,
+        ...times(eventId, item),
+        audience: [{ type: audience }],
+        leadersOnly: audience === "LEADERS",
+        change: change && fresh(change.changedAt) ? change : null,
+      };
+    }),
+    removedItems: latest.removedItems
+      .filter((item) => fresh(item.removedAt))
+      .map((item) => ({ ...item, date: dateOf(eventId, item.day), audience: [{ type: item.audience }] })),
+  };
+}
+
 /** GET /participant/schedule for one participant, filtered by audience; marks older than 24 hours are dropped. */
 export function readParticipantSchedule(eventId: string, participantId: string, now = new Date()) {
   const base = { timeZone: "Asia/Seoul", serverTime: now.toISOString(), days: daysOf(eventId), publishedAt: null, items: [], removedItems: [] };

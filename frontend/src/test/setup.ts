@@ -2,6 +2,7 @@ import { resetNotificationStore } from "../mocks/notificationStore";
 import { cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { afterAll, afterEach, beforeAll } from "vitest";
+import { resetEntryStore } from "../mocks/entryStore";
 import { clearOfflineSnapshot } from "../components/participant/offlineSnapshot";
 import { server } from "../mocks/server";
 import { resetOperatorSession } from "../mocks/handlers/session";
@@ -44,6 +45,7 @@ afterEach(() => {
   resetOperatorStore();
   resetTaskStore();
   resetRetrospectiveStore();
+  resetEntryStore();
   resetRosterSheetStore();
   resetOperationStore();
   resetCheckInStore();

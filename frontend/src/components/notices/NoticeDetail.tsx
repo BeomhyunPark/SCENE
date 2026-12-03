@@ -21,6 +21,7 @@ import { CopyButton } from "../CopyButton";
 import { ConfirmDialog, DialogAction } from "../ConfirmDialog";
 import { EventScreen } from "../EventScreen";
 import { RowMenu, type RowMenuItem } from "../RowMenu";
+import { useEntryAddress } from "../useEntryAddress";
 import { NoticeBadges, NoticeShell } from "./EventNotices";
 import type { NoticeFlash } from "./NoticeEditor";
 import {
@@ -55,6 +56,8 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  // #555: the share text ends with the event's one short address, the same one 주소·QR shows.
+  const { address: shareAddress } = useEntryAddress(eventId);
   const access = useNoticeAccess(event);
   const notice = useQuery({
     queryKey: queryKeys.notice(eventId, noticeId),
@@ -209,8 +212,8 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
               <CopyButton
                 label="공유 문구 복사"
                 emphasis="primary"
-                copy={noticeShareText(current, eventId, window.location.origin)}
-                disabled={pending !== null}
+                copy={noticeShareText(current, shareAddress ?? "")}
+                disabled={pending !== null || !shareAddress}
               />
             ) : null}
             {publishable ? (

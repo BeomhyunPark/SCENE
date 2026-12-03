@@ -7,6 +7,7 @@ import {
   deleteScheduleItem,
   publishSchedule,
   readParticipantSchedule,
+  readPublishedSchedule,
   readScheduleBoard,
   updateScheduleItem,
   type ScheduleFailure,
@@ -21,6 +22,12 @@ export const scheduleHandlers = [
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     const result = readScheduleBoard(String(params.eventId), operator.userId);
+    return isFailure(result) ? failure(result) : HttpResponse.json(result);
+  }),
+  http.get(`${base}/published`, ({ params }) => {
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const result = readPublishedSchedule(String(params.eventId), operator.userId);
     return isFailure(result) ? failure(result) : HttpResponse.json(result);
   }),
   http.post(`${base}/items`, async ({ params, request, cookies }) => {

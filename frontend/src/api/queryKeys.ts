@@ -10,6 +10,8 @@ export const queryKeys = {
   spaceMembers: (spaceId: string) => ["spaces", spaceId, "members"] as const,
   spaceInvitations: (spaceId: string) => ["spaces", spaceId, "invitations"] as const,
   event: (eventId: string) => ["events", eventId] as const,
+  /** The event's short participant address code (#555). */
+  eventEntry: (eventId: string) => ["events", eventId, "entry"] as const,
   retrospective: (eventId: string) => ["events", eventId, "retrospective"] as const,
   /** Every task list and detail of an event, e.g. after an operator removal clears assignees. */
   allTasks: (eventId: string) => ["events", eventId, "tasks"] as const,
@@ -58,6 +60,7 @@ export const queryKeys = {
   history: (eventId: string, category: string | null) => ["events", eventId, "history", category ?? "ALL"] as const,
   applicationRevisions: (eventId: string, applicationId: string) =>
     ["events", eventId, "applications", "revisions", applicationId] as const,
+  publicEntry: (code: string) => ["public", "entries", code] as const,
   publicForm: (eventId: string, formId: string) => ["public", "forms", eventId, formId] as const,
   participantMe: (eventId: string) => ["participant", "me", eventId] as const,
   participantCheckIn: (eventId: string) => ["participant", "check-in", eventId] as const,

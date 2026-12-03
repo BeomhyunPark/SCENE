@@ -16,7 +16,7 @@ export const participantHandlers = [
     const eventId = String(params.eventId);
     if (!eventById(eventId)) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
     const form = publicForm(eventId, String(params.formId));
-    if (!("fields" in form)) return problem(form.status, form.code, { detail: "hidden" });
+    if (!("fields" in form)) return problem(form.status, form.code, { detail: "hidden", ...(form.opensAt ? { opensAt: form.opensAt } : {}) });
     return HttpResponse.json({ formId: form.formId, fields: form.fields });
   }),
   http.post("/api/v1/public/events/:eventId/forms/:formId/applications", async ({ request, params, cookies }) => {
