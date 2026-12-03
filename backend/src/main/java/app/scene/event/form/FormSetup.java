@@ -94,6 +94,68 @@ public record FormSetup(
     return groupBus || worshipShuttle || car || publicTransit || support;
   }
 
+  /**
+   * A stored setup as a request body for a new day count (#252, DEC-092). Every choice stays. The
+   * day table keeps its first day first and its last day last, since those are the arrival and
+   * leaving days. Middle days keep their place; a new middle day copies the last stored middle day,
+   * or is a full day when there was none. A one-day table, or a table becoming one day, starts from
+   * {@link #suggestedDay}. The same rule fits the setup card on the screen.
+   */
+  public static ObjectNode fitSchedule(JsonNode stored, int days) {
+    ObjectNode body = ((ObjectNode) stored).deepCopy();
+    body.remove("generatedFor");
+    JsonNode old = stored.path("schedule");
+    int before = old.isArray() ? old.size() : 0;
+    ArrayNode schedule = body.putArray("schedule");
+    for (int index = 0; index < days; index++) {
+      JsonNode source = fittedSource(old, before, index, days);
+      schedule.add(source == null ? dayJson(suggestedDay(index, days)) : source.deepCopy());
+    }
+    return body;
+  }
+
+  private static JsonNode fittedSource(JsonNode old, int before, int index, int days) {
+    if (before == days) {
+      return old.get(index);
+    }
+    if (before < 2 || days < 2) {
+      return null;
+    }
+    if (index == 0) {
+      return old.get(0);
+    }
+    if (index == days - 1) {
+      return old.get(before - 1);
+    }
+    if (before == 2) {
+      return null;
+    }
+    return old.get(Math.min(index, before - 2));
+  }
+
+  /** A usual retreat: arrive for dinner and worship, full days between, leave after lunch. */
+  static Day suggestedDay(int index, int days) {
+    if (days == 1) {
+      return new Day(false, true, true, true);
+    }
+    if (index == 0) {
+      return new Day(false, false, true, true);
+    }
+    if (index == days - 1) {
+      return new Day(true, true, false, false);
+    }
+    return new Day(true, true, true, true);
+  }
+
+  private static ObjectNode dayJson(Day day) {
+    ObjectNode node = JsonNodeFactory.instance.objectNode();
+    node.put("breakfast", day.breakfast());
+    node.put("lunch", day.lunch());
+    node.put("dinner", day.dinner());
+    node.put("worship", day.worship());
+    return node;
+  }
+
   /** Days from {@code start} to {@code end}, both included. */
   public static int days(LocalDate start, LocalDate end) {
     return (int) ChronoUnit.DAYS.between(start, end) + 1;

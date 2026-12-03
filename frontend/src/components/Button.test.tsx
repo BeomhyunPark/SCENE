@@ -36,6 +36,18 @@ describe("Button", () => {
     expect(button.querySelector(".scene-button__spinner")).not.toBeNull();
   });
 
+  it("fills the row with the size-48 look on a phone only when block", () => {
+    const { rerender } = render(<Button>신청하기</Button>);
+    expect(screen.getByRole("button", { name: "신청하기" })).not.toHaveClass("scene-button--block");
+    rerender(<Button block>신청하기</Button>);
+    const button = screen.getByRole("button", { name: "신청하기" });
+    expect(button).toHaveClass("scene-button--block");
+    expect(button).toHaveClass("scene-button--size-40");
+    expect(buttonCss).toMatch(
+      /@media \(max-width: 480px\)\s*\{\s*\.scene-button--block\s*\{[^}]*width:\s*100%;[^}]*min-height:\s*48px;[^}]*font:\s*var\(--scene-body-l-strong\);/,
+    );
+  });
+
   it("uses disabled tokens when disabled", () => {
     render(<Button disabled>저장</Button>);
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
