@@ -2,6 +2,7 @@ import { resetNotificationStore } from "../mocks/notificationStore";
 import { cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { afterAll, afterEach, beforeAll } from "vitest";
+import { clearOfflineSnapshot } from "../components/participant/offlineSnapshot";
 import { server } from "../mocks/server";
 import { resetOperatorSession } from "../mocks/handlers/session";
 import { resetFormStore } from "../mocks/formStore";
@@ -64,6 +65,8 @@ afterEach(() => {
   deliveryTiming.retryDelaysMs = TEST_RETRY_DELAYS_MS;
   window.history.replaceState(null, "", window.location.pathname);
   document.cookie = "XSRF-TOKEN=; Path=/; Max-Age=0";
+  // B6 (#549): a participant test leaves an offline copy; the next test must not open from it.
+  clearOfflineSnapshot();
 });
 
 afterAll(() => {
