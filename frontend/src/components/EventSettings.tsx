@@ -50,7 +50,7 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
             <p className="event-flow__body">이 행사를 종료하면 종료 화면으로 바뀌어요.</p>
             <Button
               type="button"
-              variant="danger"
+              variant="danger-outline"
               size={40}
               onClick={() => navigate(`/events/${event.eventId}/end`, { state: { from: "settings" } })}
             >

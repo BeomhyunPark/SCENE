@@ -16,7 +16,7 @@ function SpaceLeaveCard({ spaceId, spaceName }: { spaceId: string; spaceName: st
         {spaceName}에서 나가면 이 조직의 행사 목록은 더 이상 보이지 않아요. 남길 행사는 다음 화면에서 고를 수
         있어요.
       </p>
-      <Button type="button" variant="danger" size={40} onClick={() => navigate(`/spaces/${spaceId}/leave`)}>
+      <Button type="button" variant="danger-outline" size={40} onClick={() => navigate(`/spaces/${spaceId}/leave`)}>
         조직에서 나가기
       </Button>
     </section>

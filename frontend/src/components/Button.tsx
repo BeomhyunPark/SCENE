@@ -6,11 +6,12 @@ export type ButtonVariant =
   | "secondary"
   | "tertiary"
   | "danger"
-  | "danger-outline";
+  | "danger-outline"
+  | "danger-text";
 
 export type ButtonSize = 48 | 40 | 32;
 
-type ButtonProps = {
+export type ButtonProps = {
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;

@@ -17,7 +17,7 @@ import {
 import { reloadQuery } from "../../api/queryClient";
 import { queryKeys } from "../../api/queryKeys";
 import { Button } from "../Button";
-import { ConfirmDialog } from "../ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "../ConfirmDialog";
 import { EventScreen } from "../EventScreen";
 import { RowMenu, type RowMenuItem } from "../RowMenu";
 import { NoticeBadges, NoticeShell } from "./EventNotices";
@@ -230,21 +230,18 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
             onClose={() => {
               if (pending === null) setConfirm(null);
             }}
-            footer={
+            dismiss="취소"
+            dismissDisabled={pending !== null}
+            actions={
               <>
-                <Button type="button" variant="secondary" size={48} disabled={pending !== null} onClick={() => setConfirm(null)}>
-                  취소
-                </Button>
-                <Button
-                  type="button"
+                <DialogAction
                   variant={confirm === "delete" ? "danger" : "primary"}
-                  size={48}
                   loading={pending === confirm}
                   disabled={pending !== null}
                   onClick={() => void run(confirm, current)}
                 >
                   {confirm === "delete" ? "지우기" : "보관"}
-                </Button>
+                </DialogAction>
               </>
             }
           >

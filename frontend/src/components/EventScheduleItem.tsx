@@ -30,7 +30,7 @@ import {
   type ScheduleWriteResult,
 } from "../api/schedule";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { Select } from "./Select";
 import { EventScreen } from "./EventScreen";
 import { ChangeGroup, ScheduleShell, type ScheduleNotice } from "./EventSchedule";
@@ -538,17 +538,15 @@ function ItemForm({
         <ConfirmDialog
           title="이 일정을 지울까요?"
           onClose={() => setDeleting(false)}
-          footer={
+          dismiss="취소"
+          actions={
             <>
-              <Button type="button" variant="tertiary" size={40} onClick={() => setDeleting(false)}>
-                취소
-              </Button>
-              <Button type="button" variant="secondary" size={40} disabled={busy} onClick={() => void remove("save")}>
+              <DialogAction variant="danger-outline" disabled={busy} onClick={() => void remove("save")}>
                 지우기만
-              </Button>
-              <Button type="button" variant="primary" size={40} disabled={busy} onClick={() => void remove("publish")}>
+              </DialogAction>
+              <DialogAction variant="danger" disabled={busy} onClick={() => void remove("publish")}>
                 지우고 바로 공개
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -563,15 +561,11 @@ function ItemForm({
           title={`다른 미공개 변경 ${changeCount(confirming.changes)}건도 함께 공개돼요`}
           scroll
           onClose={() => setConfirming(null)}
-          footer={
+          dismiss="취소"
+          actions={
             <>
-              <Button type="button" variant="tertiary" size={40} onClick={() => setConfirming(null)}>
-                취소
-              </Button>
-              <Button
-                type="button"
+              <DialogAction
                 variant="primary"
-                size={40}
                 disabled={busy}
                 onClick={() => {
                   const { action, mode } = confirming;
@@ -580,7 +574,7 @@ function ItemForm({
                 }}
               >
                 함께 공개
-              </Button>
+              </DialogAction>
             </>
           }
         >

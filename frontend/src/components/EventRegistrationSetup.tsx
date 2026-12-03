@@ -24,7 +24,7 @@ import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { Button } from "./Button";
 import { EditsSwitch } from "./EditsSwitch";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { CompletionNoticeEditor } from "./formBuilder/CompletionNoticeEditor";
@@ -613,14 +613,12 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         <ConfirmDialog
           title="행사를 시작할까요?"
           onClose={() => setDialog(null)}
-          footer={
+          dismiss="닫기"
+          actions={
             <>
-              <Button type="button" variant="tertiary" size={40} onClick={() => setDialog(null)}>
-                닫기
-              </Button>
-              <Button type="button" variant="primary" size={40} onClick={() => void openApplications()}>
+              <DialogAction variant="primary" onClick={() => void openApplications()}>
                 시작하기
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -631,14 +629,12 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         <ConfirmDialog
           title="질문을 삭제할까요?"
           onClose={() => setDialog(null)}
-          footer={
+          dismiss="닫기"
+          actions={
             <>
-              <Button type="button" variant="tertiary" size={40} onClick={() => setDialog(null)}>
-                닫기
-              </Button>
-              <Button type="button" variant="danger" size={40} onClick={() => void removeQuestion(dialog.remove)}>
+              <DialogAction variant="danger" onClick={() => void removeQuestion(dialog.remove)}>
                 삭제
-              </Button>
+              </DialogAction>
             </>
           }
         >
