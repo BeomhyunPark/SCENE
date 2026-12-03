@@ -5,7 +5,8 @@ import type { ScheduleDay } from "../../api/schedule";
  * corrected clock (`serverNow`). Pure functions so the card can recompute on its own timer without
  * calling the server, and tests can pin the clock.
  *
- * - 지금 = start ≤ now < end. An item without an end lasts until the next later start, or start + 60 min.
+ * - 지금 = start ≤ now < end. An item without an end lasts until the next later start, or start + 60 min,
+ *   but never past the midnight (Asia/Seoul 24:00) of its own day. An explicit end on the next day stays.
  *   Several at once: the latest start; same start: the first in schedule order.
  * - 다음 = the earliest start > now; same start: the first in schedule order.
  * - Before the event period: "첫 일정" (the first item). After every item: "일정이 모두 끝났어요".
@@ -22,6 +23,14 @@ const HOUR_MS = 60 * 60 * 1000;
 /** Asia/Seoul has no daylight saving time; the event's dates start at 00:00 +09:00. */
 const KOREA_OFFSET = "+09:00";
 
+const DAY_MS = 24 * HOUR_MS;
+const KOREA_OFFSET_MS = 9 * HOUR_MS;
+
+/** The Asia/Seoul midnight that ends the day `atMs` falls on. */
+function koreanMidnightAfter(atMs: number): number {
+  return Math.floor((atMs + KOREA_OFFSET_MS) / DAY_MS) * DAY_MS + DAY_MS - KOREA_OFFSET_MS;
+}
+
 type Span<T> = { item: T; index: number; start: number; end: number };
 
 function spansOf<T extends TimedItem>(items: readonly T[]): Span<T>[] {
@@ -33,7 +42,7 @@ function spansOf<T extends TimedItem>(items: readonly T[]): Span<T>[] {
     let end = explicit;
     if (!Number.isFinite(end)) {
       const later = timed.filter((other) => other.start > entry.start).map((other) => other.start);
-      end = later.length > 0 ? Math.min(...later) : entry.start + HOUR_MS;
+      end = Math.min(later.length > 0 ? Math.min(...later) : entry.start + HOUR_MS, koreanMidnightAfter(entry.start));
     }
     return { ...entry, end };
   });
