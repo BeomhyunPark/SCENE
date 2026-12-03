@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
 import type { EventDetail } from "../api/events";
 import { isApiError } from "../api/errors";
 import { getEvent } from "../api/events";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { useCurrentSpace } from "../api/useCurrentSpace";
-import { Button } from "./Button";
+import { ButtonLink } from "./ButtonLink";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import { RetryButton } from "./RetryButton";
@@ -27,7 +26,6 @@ export function EventScreen({
   eventId: string;
   children: (event: EventDetail, spaceName?: string) => ReactNode;
 }) {
-  const navigate = useNavigate();
   const spaces = useCurrentSpace();
   const event = useOperatorEvent(eventId);
   // The event's own organization (#387): an event-only collaborator has no space list, and a
@@ -42,9 +40,9 @@ export function EventScreen({
       <OperatorShell title="행사" spaceName={spaceName}>
         <div className="operator-status">
           <p role="status">행사를 찾을 수 없어요</p>
-          <Button type="button" variant="primary" size={40} onClick={() => navigate("/events")}>
+          <ButtonLink variant="primary" size={40} to="/events">
             행사 목록
-          </Button>
+          </ButtonLink>
         </div>
       </OperatorShell>
     );

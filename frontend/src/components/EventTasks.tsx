@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { BackLink } from "./BackLink";
 import type { EventDetail } from "../api/events";
 import { getMyPermissions } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
@@ -93,9 +93,7 @@ function TaskList({
       eventHref={`/events/${eventId}`}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={`/events/${eventId}`} aria-label="행사로">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={`/events/${eventId}`} label="행사로" />
       }
     >
       <div className="event-tasks">
@@ -144,13 +142,13 @@ function TaskList({
             {tasks.data.items.some((task) => task.dueDate === null) ? (
               <section className="event-tasks__undated" aria-label="날짜 없는 업무">
                 <h3>날짜 없는 업무</h3>
-                <TaskRows tasks={tasks.data.items.filter((task) => task.dueDate === null)} onOpen={openTask} />
+                <TaskRows tasks={tasks.data.items.filter((task) => task.dueDate === null)} eventId={eventId} />
               </section>
             ) : null}
           </>
         ) : null}
         {tasks.data && view === "list" && tasks.data.items.length > 0 ? (
-          <TaskRows tasks={tasks.data.items} onOpen={openTask} />
+          <TaskRows tasks={tasks.data.items} eventId={eventId} />
         ) : null}
         {open ? (
           <TaskSuggestionPanel eventId={eventId} titles={tasks.data?.items.map((task) => task.title) ?? []} suggester={suggester} />
@@ -168,12 +166,12 @@ function TaskList({
   );
 }
 
-function TaskRows({ tasks, onOpen }: { tasks: readonly TaskListItem[]; onOpen: (taskId: string) => void }) {
+function TaskRows({ tasks, eventId }: { tasks: readonly TaskListItem[]; eventId: string }) {
   return (
     <ul className="event-tasks__rows">
       {tasks.map((task) => (
         <li key={task.taskId}>
-          <button type="button" className="scene-press scene-press--card" onClick={() => onOpen(task.taskId)}>
+          <Link className="scene-press scene-press--card" to={`/events/${eventId}/tasks/${task.taskId}`}>
             <span className="event-tasks__title">{task.title}</span>
             <span className="event-tasks__badge">{taskStatusLabel(task.status)}</span>
             <span className="event-tasks__meta">{task.assigneeDisplayName ?? "담당 없음"}</span>
@@ -184,7 +182,7 @@ function TaskRows({ tasks, onOpen }: { tasks: readonly TaskListItem[]; onOpen: (
               </span>
             ) : null}
             <span className="scene-chevron scene-chevron--end" aria-hidden="true" />
-          </button>
+          </Link>
         </li>
       ))}
     </ul>

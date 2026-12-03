@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { BackLink } from "./BackLink";
 import type { EventDetail } from "../api/events";
 import { isApiError } from "../api/errors";
 import { getMealCounts, type MealCounts, type MealCountSlot } from "../api/mealCounts";
@@ -43,9 +43,7 @@ function MealsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventHref={eventHref}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={`${eventHref}/field`} aria-label="현장 운영">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={`${eventHref}/field`} label="현장 운영" />
       }
     >
       <div className="event-home meals">

@@ -24,6 +24,8 @@ import {
   type InvitationCapture,
 } from "../invitationToken";
 import symbol from "../assets/scene-symbol-header.svg";
+import { BackLink } from "./BackLink";
+import { ButtonLink } from "./ButtonLink";
 import { Button } from "./Button";
 import "./InvitationAccept.css";
 import "./PublicHeader.css";
@@ -150,9 +152,9 @@ function InvitationSession({ token }: { token: string }) {
         title="초대를 확인하려면 로그인해 주세요"
         body="로그인하면 초대 내용을 보여 드려요."
         actions={
-          <Button type="button" variant="primary" size={40} onClick={() => navigate(LOGIN_NEXT)}>
+          <ButtonLink variant="primary" size={40} to={LOGIN_NEXT}>
             로그인
-          </Button>
+          </ButtonLink>
         }
       />
     );
@@ -219,11 +221,9 @@ function InvitationSession({ token }: { token: string }) {
       <InvitationFrame
         title="초대한 이메일과 달라요"
         body="초대를 받은 계정으로 로그인해 주세요."
+        back={<HomeBackLink />}
         actions={
           <>
-            <Button type="button" variant="secondary" size={40} onClick={() => leaveHome(navigate)}>
-              돌아가기
-            </Button>
             <Button
               type="button"
               variant="primary"
@@ -246,9 +246,9 @@ function InvitationSession({ token }: { token: string }) {
         title="이메일 인증이 필요해요"
         body="인증한 뒤 이 초대로 다시 돌아와 주세요."
         actions={
-          <Button type="button" variant="primary" size={40} onClick={() => navigate("/verify-email")}>
+          <ButtonLink variant="primary" size={40} to="/verify-email">
             이메일 인증
-          </Button>
+          </ButtonLink>
         }
       />
     );
@@ -258,11 +258,7 @@ function InvitationSession({ token }: { token: string }) {
       <InvitationFrame
         title="초대가 만료됐어요"
         body="새 초대가 필요해요."
-        actions={
-          <Button type="button" variant="secondary" size={40} onClick={() => leaveHome(navigate)}>
-            돌아가기
-          </Button>
-        }
+        back={<HomeBackLink />}
       />
     );
   }
@@ -271,11 +267,7 @@ function InvitationSession({ token }: { token: string }) {
       <InvitationFrame
         title="초대가 취소됐어요"
         body="운영자가 이 초대를 거뒀어요."
-        actions={
-          <Button type="button" variant="secondary" size={40} onClick={() => leaveHome(navigate)}>
-            돌아가기
-          </Button>
-        }
+        back={<HomeBackLink />}
       />
     );
   }
@@ -284,11 +276,7 @@ function InvitationSession({ token }: { token: string }) {
       <InvitationFrame
         title="새 초대로 바뀌었어요"
         body="이전에 받은 링크는 쓸 수 없어요. 새로 받은 초대를 열어 주세요."
-        actions={
-          <Button type="button" variant="secondary" size={40} onClick={() => leaveHome(navigate)}>
-            돌아가기
-          </Button>
-        }
+        back={<HomeBackLink />}
       />
     );
   }
@@ -390,15 +378,14 @@ function PendingSpaceInvite({
 }
 
 function SpaceAccepted({ spaceName }: { spaceName: string }) {
-  const navigate = useNavigate();
   return (
     <InvitationFrame
       title={spaceName ? `${spaceName} 조직의 멤버가 됐어요` : "조직의 멤버가 됐어요"}
       body="행사 목록에서 행사를 만들거나 이어서 볼 수 있어요."
       actions={
-        <Button type="button" variant="primary" size={40} onClick={() => navigate("/events")}>
+        <ButtonLink variant="primary" size={40} to="/events">
           행사 목록
-        </Button>
+        </ButtonLink>
       }
     />
   );
@@ -406,30 +393,28 @@ function SpaceAccepted({ spaceName }: { spaceName: string }) {
 
 /** Names the organization, so it cannot be mistaken for an event invitation (#387). */
 function SpaceAlreadyAccepted({ spaceName }: { spaceName: string }) {
-  const navigate = useNavigate();
   return (
     <InvitationFrame
       title={spaceName ? `${spaceName} 조직 초대는 이미 수락했어요` : "이미 수락한 조직 초대예요"}
       body="이 링크는 한 번만 쓰여요. 행사 목록에서 이어서 볼 수 있어요."
       actions={
-        <Button type="button" variant="primary" size={40} onClick={() => navigate("/events")}>
+        <ButtonLink variant="primary" size={40} to="/events">
           행사 목록
-        </Button>
+        </ButtonLink>
       }
     />
   );
 }
 
 function SpaceAlreadyMember({ spaceName }: { spaceName: string }) {
-  const navigate = useNavigate();
   return (
     <InvitationFrame
       title={spaceName ? `이미 ${spaceName} 조직의 멤버예요` : "이미 이 조직의 멤버예요"}
       body="행사 목록에서 이어서 볼 수 있어요."
       actions={
-        <Button type="button" variant="primary" size={40} onClick={() => navigate("/events")}>
+        <ButtonLink variant="primary" size={40} to="/events">
           행사 목록
-        </Button>
+        </ButtonLink>
       }
     />
   );
@@ -456,7 +441,6 @@ function Accepted({
   invitedRole: string;
   role: string;
 }) {
-  const navigate = useNavigate();
   const kept = role.length > 0 && invitedRole.length > 0 && role !== invitedRole;
   const body = kept
     ? `이미 이 행사에서 ${withJosa(operatorRoleLabel(role), "으로/로")} 운영하고 있어서 역할은 그대로예요. 역할을 바꾸려면 행사 Owner에게 요청해 주세요.`
@@ -467,54 +451,48 @@ function Accepted({
     <InvitationFrame
       title={eventName ? `${eventName} 초대를 수락했어요` : "초대를 수락했어요"}
       body={body}
-      actions={<EventActions eventId={eventId} navigate={navigate} />}
+      actions={<EventActions eventId={eventId} />}
     />
   );
 }
 
 /** Names the event, so it cannot be mistaken for an organization invitation (#387). */
 function AlreadyAccepted({ eventId, eventName }: { eventId: string; eventName: string }) {
-  const navigate = useNavigate();
   return (
     <InvitationFrame
       title={eventName ? `${eventName} 초대는 이미 수락했어요` : "이미 수락한 행사 초대예요"}
       body={eventId ? "이 링크는 한 번만 쓰여요. 행사는 바로 열 수 있어요." : "행사 목록에서 이어서 볼 수 있어요."}
-      actions={<EventActions eventId={eventId} navigate={navigate} />}
+      actions={<EventActions eventId={eventId} />}
     />
   );
 }
 
-function EventActions({ eventId, navigate }: { eventId: string; navigate: ReturnType<typeof useNavigate> }) {
+function EventActions({ eventId }: { eventId: string }) {
   if (!eventId) {
     return (
-      <Button type="button" variant="primary" size={40} onClick={() => navigate("/events")}>
+      <ButtonLink variant="primary" size={40} to="/events">
         행사 목록
-      </Button>
+      </ButtonLink>
     );
   }
   return (
     <>
-      <Button type="button" variant="secondary" size={40} onClick={() => navigate("/events")}>
+      <ButtonLink variant="secondary" size={40} to="/events">
         행사 목록
-      </Button>
-      <Button type="button" variant="primary" size={40} onClick={() => navigate(`/events/${eventId}`)}>
+      </ButtonLink>
+      <ButtonLink variant="primary" size={40} to={`/events/${eventId}`}>
         행사 열기
-      </Button>
+      </ButtonLink>
     </>
   );
 }
 
 function UnusableLink() {
-  const navigate = useNavigate();
   return (
     <InvitationFrame
       title="사용할 수 없는 링크예요"
       body="초대 링크를 다시 확인해 주세요."
-      actions={
-        <Button type="button" variant="secondary" size={40} onClick={() => leaveHome(navigate)}>
-          돌아가기
-        </Button>
-      }
+      back={<HomeBackLink />}
     />
   );
 }
@@ -522,17 +500,21 @@ function UnusableLink() {
 function InvitationFrame({
   title,
   body,
+  back,
   actions,
   busy = false,
 }: {
   title: string;
   body?: string;
+  /** 뒤로 가는 `BackLink`. 머리의 SCENE 왼쪽에 둔다 (#559). */
+  back?: ReactNode;
   actions?: ReactNode;
   busy?: boolean;
 }) {
   return (
     <div className="invitation-accept">
       <header className="invitation-accept__header">
+        {back}
         <Link className="invitation-accept__brand public-header__brand" to="/">
           <img src={symbol} alt="" width={36} height={36} aria-hidden="true" />
           <span className="scene-wordmark">SCENE</span>
@@ -551,9 +533,11 @@ function InvitationFrame({
   );
 }
 
-function leaveHome(navigate: ReturnType<typeof useNavigate>) {
-  clearInvitationToken();
-  navigate("/");
+/** 쓸 수 없는 초대에서 처음 화면으로 나간다. 나가면서 들고 있던 초대 토큰을 지운다. */
+function HomeBackLink() {
+  return (
+    <BackLink to="/" label="처음 화면" onClick={clearInvitationToken} />
+  );
 }
 
 async function switchAccount(

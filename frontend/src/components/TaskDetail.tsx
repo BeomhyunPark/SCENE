@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useNavigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
 import { getMyPermissions, listOperators } from "../api/operators";
@@ -18,6 +17,7 @@ import {
   type TaskDetail as TaskBody,
   type TaskProgress,
 } from "../api/tasks";
+import { BackLink } from "./BackLink";
 import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
@@ -183,11 +183,15 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   if (task.isPending) return <OperatorStatus title="준비 업무" busy message="불러오는 중이에요." spaceName={spaceName} />;
   if (alert === "업무를 찾을 수 없어요." || isApiError(task.error, "RESOURCE_NOT_FOUND")) {
     return (
-      <OperatorShell title="준비 업무" spaceName={spaceName} eventName={event.name}>
-        <p role="alert">업무를 찾을 수 없어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => navigate(`/events/${eventId}/tasks`)}>
-          목록으로
-        </Button>
+      <OperatorShell
+        title="준비 업무"
+        spaceName={spaceName}
+        eventName={event.name}
+        leading={<BackLink to={`/events/${eventId}/tasks`} label="업무 목록" />}
+      >
+        <div className="operator-status">
+          <p role="alert">업무를 찾을 수 없어요.</p>
+        </div>
       </OperatorShell>
     );
   }
@@ -217,9 +221,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
       eventHref={`/events/${eventId}`}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={`/events/${eventId}/tasks`} aria-label="업무 목록">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={`/events/${eventId}/tasks`} label="업무 목록" />
       }
     >
       <div className="task-detail">

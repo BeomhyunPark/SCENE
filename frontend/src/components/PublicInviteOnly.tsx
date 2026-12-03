@@ -1,12 +1,10 @@
-import { useNavigate } from "react-router";
 import pattern from "../assets/p01-04-hex-pattern.png";
-import { Button } from "./Button";
+import { ButtonLink } from "./ButtonLink";
 import { PublicHeader } from "./PublicHeader";
 import "./PublicJoinPending.css";
 
 /** Shown where organization search would be until join requests reach the server (#356). */
 export function PublicInviteOnly() {
-  const navigate = useNavigate();
 
   return (
     <>
@@ -29,9 +27,9 @@ export function PublicInviteOnly() {
             </p>
           </div>
           <div className="public-pending__footer public-pending__footer--end">
-            <Button type="button" variant="primary" size={40} onClick={() => navigate("/events")}>
+            <ButtonLink variant="primary" size={40} to="/events">
               행사 화면으로
-            </Button>
+            </ButtonLink>
           </div>
         </section>
       </main>

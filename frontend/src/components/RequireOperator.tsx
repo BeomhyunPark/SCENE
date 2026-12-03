@@ -43,6 +43,7 @@ export function OperatorStatus({
   title,
   message,
   busy,
+  leading,
   action,
   spaceName,
 }: {
@@ -50,12 +51,14 @@ export function OperatorStatus({
   title?: string;
   message: string;
   busy?: boolean;
+  /** 머리 제목 왼쪽의 `BackLink` (#559). */
+  leading?: ReactNode;
   action?: ReactNode;
   spaceName?: string;
 }) {
   const location = useLocation();
   return (
-    <OperatorShell title={title ?? loadingTitle(location.pathname)} spaceName={spaceName}>
+    <OperatorShell title={title ?? loadingTitle(location.pathname)} spaceName={spaceName} leading={leading}>
       <div className="operator-status">
         <p role="status" aria-busy={busy || undefined}>
           {message}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useParams } from "react-router";
+import { BackLink } from "./BackLink";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
 import type { EventDetail } from "../api/events";
 import { isApiError } from "../api/errors";
@@ -23,6 +23,7 @@ import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
+import { ButtonLink } from "./ButtonLink";
 import { ChevronDownIcon, ChevronUpIcon } from "./Icon";
 import { IconButton, IconButtonGroup } from "./IconButton";
 import { Button } from "./Button";
@@ -69,7 +70,6 @@ export function EventRegistrationSetup() {
 function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
   const queryClient = useQueryClient();
   const eventId = event.eventId;
-  const navigate = useNavigate();
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
   const permissions = useQuery({
     queryKey: queryKeys.permissions(eventId, me.data?.userId ?? ""),
@@ -382,14 +382,12 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventHref={eventId ? `/events/${eventId}` : undefined}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={eventId ? `/events/${eventId}/participants` : "/events"} aria-label="참가 운영">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={eventId ? `/events/${eventId}/participants` : "/events"} label="참가 운영" />
       }
       action={
-        <Button type="button" variant="secondary" size={40} onClick={() => navigate(`/events/${eventId}/settings`)}>
+        <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/settings`}>
           행사 설정
-        </Button>
+        </ButtonLink>
       }
     >
       <div className="event-home">

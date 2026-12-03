@@ -38,7 +38,7 @@ describe("invitation notice in a production build", () => {
 
   it("goes back to the operator entry from the notice", async () => {
     renderAt("/find-organization");
-    fireEvent.click(screen.getByRole("button", { name: "행사 화면으로" }));
+    fireEvent.click(screen.getByRole("link", { name: "행사 화면으로" }));
     expect(await screen.findByRole("heading", { name: "SCENE 시작하기" })).toBeInTheDocument();
   });
 

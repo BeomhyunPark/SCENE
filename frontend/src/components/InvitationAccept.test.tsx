@@ -88,7 +88,7 @@ describe("operator invitation accept", () => {
     expect(screen.queryByRole("button", { name: "사이드바 접기" })).not.toBeInTheDocument();
     expect(window.location.hash).toBe("");
     expect(storedInvitationToken()).toBe(TOKEN);
-    fireEvent.click(screen.getByRole("button", { name: "로그인" }));
+    fireEvent.click(screen.getByRole("link", { name: "로그인" }));
     const spot = await screen.findByText(/로그인 자리/);
     expect(spot).toHaveTextContent("로그인 자리 /login?next=/operator/invitations");
     expect(spot.textContent).not.toContain(TOKEN);
@@ -141,7 +141,7 @@ describe("operator invitation accept", () => {
     localStorage.setItem(INVITATION_STORAGE_KEY, "{");
     renderInvite();
     expect(await screen.findByRole("heading", { name: "사용할 수 없는 링크예요" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "돌아가기" }));
+    fireEvent.click(screen.getByRole("link", { name: "처음 화면" }));
     expect(await screen.findByText("공개 홈")).toBeInTheDocument();
     expect(localStorage.getItem(INVITATION_STORAGE_KEY)).toBeNull();
   });
@@ -172,7 +172,7 @@ describe("operator invitation accept", () => {
     expect(previewBody).toEqual({ token: TOKEN });
     expect(acceptBody).toEqual({ token: TOKEN });
     expect(previewUrl).not.toContain(TOKEN);
-    fireEvent.click(screen.getByRole("button", { name: "행사 목록" }));
+    fireEvent.click(screen.getByRole("link", { name: "행사 목록" }));
     expect(await screen.findByText("행사 목록 화면")).toBeInTheDocument();
   });
 
@@ -188,7 +188,7 @@ describe("operator invitation accept", () => {
     expect(await screen.findByRole("heading", { name: "가을 수련회 초대는 이미 수락했어요" })).toBeInTheDocument();
     expect(screen.getByText("행사 목록에서 이어서 볼 수 있어요.")).toBeInTheDocument();
     expect(storedInvitationToken()).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "행사 목록" }));
+    fireEvent.click(screen.getByRole("link", { name: "행사 목록" }));
     expect(await screen.findByText("행사 목록 화면")).toBeInTheDocument();
   });
 
@@ -218,7 +218,7 @@ describe("operator invitation accept", () => {
     expect(await screen.findByRole("heading", { name: "초대한 이메일과 달라요" }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
     expect(storedInvitationToken()).toBe(TOKEN);
-    fireEvent.click(screen.getByRole("button", { name: "돌아가기" }));
+    fireEvent.click(screen.getByRole("link", { name: "처음 화면" }));
     expect(await screen.findByText("공개 홈")).toBeInTheDocument();
     expect(storedInvitationToken()).toBeNull();
   });
@@ -272,7 +272,7 @@ describe("operator invitation accept", () => {
     await signIn();
     seedToken();
     renderInvite();
-    fireEvent.click(await screen.findByRole("button", { name: "돌아가기" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("link", { name: "처음 화면" }, { timeout: 4000 }));
     expect(await screen.findByText("공개 홈")).toBeInTheDocument();
     expect(storedInvitationToken()).toBeNull();
   });
@@ -288,9 +288,9 @@ describe("operator invitation accept", () => {
     renderInvite();
     expect(await screen.findByRole("heading", { name: "이메일 인증이 필요해요" }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "돌아가기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "처음 화면" })).not.toBeInTheDocument();
     expect(storedInvitationToken()).toBe(TOKEN);
-    fireEvent.click(screen.getByRole("button", { name: "이메일 인증" }));
+    fireEvent.click(screen.getByRole("link", { name: "이메일 인증" }));
     const spot = await screen.findByText(/이메일 인증 화면/);
     expect(spot).toHaveTextContent("이메일 인증 화면 /verify-email");
     expect(spot.textContent).not.toContain(TOKEN);

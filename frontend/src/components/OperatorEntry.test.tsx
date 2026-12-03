@@ -35,14 +35,14 @@ describe("operator entry", () => {
   it("shows the space name and the seeded event after dev login", async () => {
     await signIn();
     expect(await screen.findByText("1개의 행사")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Local event/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Local event/ })).toBeInTheDocument();
     // The line that repeated the "행사" title is gone (#483).
     expect(screen.queryByText("준비 중인 행사와 종료된 기록을 한곳에서 관리해요.")).toBeNull();
   });
 
   it("creates an event with the retreat code and shows the server dates", async () => {
     await signIn();
-    fireEvent.click(screen.getByRole("button", { name: "새 행사" }));
+    fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
     expect(await screen.findByRole("heading", { name: "새 행사 만들기" })).toBeInTheDocument();
     // No guidance line under 기본 정보 that Figma P02-02 does not have (#495).
     expect(screen.queryByText(/최소 정보만/)).not.toBeInTheDocument();
@@ -88,7 +88,7 @@ describe("operator entry", () => {
       ),
     );
     await signIn();
-    fireEvent.click(screen.getByRole("button", { name: "새 행사" }));
+    fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
     fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), {
       target: { value: "가을 수련회" },
     });
@@ -157,7 +157,7 @@ describe("operator entry", () => {
   it("omits an unchosen type and shows a type error from the server", async () => {
     const getItem = vi.spyOn(Storage.prototype, "getItem");
     await signIn();
-    fireEvent.click(screen.getByRole("button", { name: "새 행사" }));
+    fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
     fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), {
       target: { value: "이름만" },
     });
@@ -184,7 +184,7 @@ describe("operator entry", () => {
       ),
     );
     fireEvent.click(screen.getByRole("link", { name: "행사 목록" }));
-    fireEvent.click(await screen.findByRole("button", { name: "새 행사" }));
+    fireEvent.click(await screen.findByRole("link", { name: "새 행사" }));
     fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), {
       target: { value: "다시" },
     });
@@ -199,8 +199,8 @@ describe("operator entry", () => {
     const list = renderAt("/events");
     expect(await screen.findByRole("heading", { name: "아직 운영하는 행사가 없어요" })).toBeInTheDocument();
     expect(screen.getByText("관리자가 만든 행사에 운영자로 추가되면 여기에 보여요.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "새 행사" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "첫 행사 만들기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "새 행사" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "첫 행사 만들기" })).not.toBeInTheDocument();
     list.unmount();
 
     renderAt("/events/new");
@@ -209,7 +209,7 @@ describe("operator entry", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "행사명" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "행사 만들기" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "행사 목록으로" }));
+    fireEvent.click(screen.getByRole("link", { name: "행사 목록" }));
     expect(await screen.findByRole("heading", { name: "아직 운영하는 행사가 없어요" })).toBeInTheDocument();
 
     // The mock answers like the server: a MEMBER's create is FORBIDDEN and stores nothing.
@@ -228,7 +228,7 @@ describe("operator entry", () => {
       ),
     );
     await signIn();
-    fireEvent.click(screen.getByRole("button", { name: "새 행사" }));
+    fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
     fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), { target: { value: "가을 수련회" } });
     fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
     expect(await screen.findByText("행사는 조직 관리자만 만들 수 있어요.")).toBeInTheDocument();

@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { BackLink } from "./BackLink";
 import { addParticipant, type AnswerItem, type ParticipantAdded } from "../api/applications";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
@@ -90,9 +90,7 @@ function Add({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
       eventHref={`/events/${eventId}`}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={listPath} aria-label="참가 현황">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={listPath} label="참가 현황" />
       }
     >
       <div className="event-home">{body}</div>

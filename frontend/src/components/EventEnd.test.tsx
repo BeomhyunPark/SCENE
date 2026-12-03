@@ -35,7 +35,7 @@ async function openApp(path: string, state?: unknown) {
 describe("event end", () => {
   it("opens settings from the event home and does not end a draft", async () => {
     await openApp(`/events/${EVENT}`);
-    fireEvent.click(await screen.findByRole("button", { name: "행사 설정" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("link", { name: "행사 설정" }, { timeout: 4000 }));
     expect(await screen.findByRole("heading", { name: "행사 설정" })).toBeInTheDocument();
     expect(await screen.findByText("진행 중인 행사만 종료할 수 있어요.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "행사 종료" })).not.toBeInTheDocument();

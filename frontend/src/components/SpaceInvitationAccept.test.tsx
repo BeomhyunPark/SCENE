@@ -72,7 +72,7 @@ describe("space invitation accept", () => {
       "/api/v1/operator/space-invitations/preview",
       "/api/v1/operator/space-invitations/accept",
     ]);
-    fireEvent.click(screen.getByRole("button", { name: "행사 목록" }));
+    fireEvent.click(screen.getByRole("link", { name: "행사 목록" }));
     expect(await screen.findByText("행사 목록 화면")).toBeInTheDocument();
   });
 
@@ -87,7 +87,7 @@ describe("space invitation accept", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "초대 수락" })).not.toBeInTheDocument();
     expect(storedInvitationToken()).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "행사 목록" }));
+    fireEvent.click(screen.getByRole("link", { name: "행사 목록" }));
     expect(await screen.findByText("행사 목록 화면")).toBeInTheDocument();
   });
 
@@ -231,13 +231,13 @@ describe("space invitation from the members page to events", () => {
       </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole("button", { name: "초대 수락" }, { timeout: 4000 }));
-    fireEvent.click(await screen.findByRole("button", { name: "행사 목록" }));
+    fireEvent.click(await screen.findByRole("link", { name: "행사 목록" }));
 
     // A new MEMBER operates no event yet and does not create one (DEC-077): the list says an admin adds them.
     expect(await screen.findByRole("heading", { name: "아직 운영하는 행사가 없어요" }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByText("관리자가 만든 행사에 운영자로 추가되면 여기에 보여요.")).toBeInTheDocument();
     expect(screen.queryByText("Local event")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "첫 행사 만들기" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "새 행사" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "첫 행사 만들기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "새 행사" })).not.toBeInTheDocument();
   });
 });

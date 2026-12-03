@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import calendarPlus from "../assets/event-nav/calendar-plus.svg";
 import plus from "../assets/event-nav/plus.svg";
@@ -9,7 +9,7 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { useCurrentSpace } from "../api/useCurrentSpace";
 import { prototypeScreensEnabled } from "../prototypeScreens";
-import { Button } from "./Button";
+import { ButtonLink } from "./ButtonLink";
 import { Pagination } from "./Pagination";
 import { eventContext, lifecycleLabel, operatorRoleLabel } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
@@ -115,7 +115,6 @@ function Collaborations({
   onRetry: () => void;
   lead: boolean;
 }) {
-  const navigate = useNavigate();
   if (failed) {
     return (
       <section className="event-list__collab" aria-labelledby="collab-title">
@@ -148,11 +147,7 @@ function Collaborations({
       <ul className="event-list__rows">
         {items.map((event) => (
           <li key={event.eventId}>
-            <button
-              className="event-list__row scene-press scene-press--card"
-              type="button"
-              onClick={() => navigate(`/events/${event.eventId}`)}
-            >
+            <Link className="event-list__row scene-press scene-press--card" to={`/events/${event.eventId}`}>
               <span className="event-list__row-main">
                 <span className="event-list__row-name">{event.name}</span>
                 <span className="event-list__row-org">
@@ -162,7 +157,7 @@ function Collaborations({
               <span>{eventContext(event)}</span>
               <span className="event-list__badge">{lifecycleLabel(event.lifecycleStatus)}</span>
               <span className="scene-chevron" aria-hidden="true" />
-            </button>
+            </Link>
           </li>
         ))}
       </ul>
@@ -182,7 +177,6 @@ function EventRows({
   mayCreate: boolean;
   extra?: ReactNode;
 }) {
-  const navigate = useNavigate();
   const [page, setPage] = useState(0);
   const events = useQuery({
     queryKey: queryKeys.events(spaceId, page),
@@ -196,15 +190,9 @@ function EventRows({
       framed
       action={
         mayCreate ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size={40}
-            className="event-list__new"
-            onClick={() => navigate("/events/new")}
-          >
+          <ButtonLink variant="secondary" size={40} className="event-list__new" to="/events/new">
             <img src={plus} alt="" />새 행사
-          </Button>
+          </ButtonLink>
         ) : undefined
       }
     >
@@ -236,9 +224,9 @@ function EventRows({
                 <p className="event-list__empty-copy">
                   행사를 먼저 만들고 참가자, 준비 업무와 일정은 필요할 때 시작해요.
                 </p>
-                <Button type="button" variant="primary" size={40} onClick={() => navigate("/events/new")}>
+                <ButtonLink variant="primary" size={40} to="/events/new">
                   첫 행사 만들기
-                </Button>
+                </ButtonLink>
               </>
             ) : (
               <>
@@ -252,16 +240,12 @@ function EventRows({
           <ul className="event-list__rows">
             {events.data.items.map((event) => (
               <li key={event.eventId}>
-                <button
-                  className="event-list__row scene-press scene-press--card"
-                  type="button"
-                  onClick={() => navigate(`/events/${event.eventId}`)}
-                >
+                <Link className="event-list__row scene-press scene-press--card" to={`/events/${event.eventId}`}>
                   <span className="event-list__row-name">{event.name}</span>
                   <span>{eventContext(event)}</span>
                   <span className="event-list__badge">{lifecycleLabel(event.lifecycleStatus)}</span>
                   <span className="scene-chevron" aria-hidden="true" />
-                </button>
+                </Link>
               </li>
             ))}
           </ul>

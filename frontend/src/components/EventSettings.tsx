@@ -1,6 +1,7 @@
-import { Link, useNavigate, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useNavigate, useParams } from "react-router";
+import { BackLink } from "./BackLink";
 import type { EventDetail } from "../api/events";
+import { ButtonLink } from "./ButtonLink";
 import { Button } from "./Button";
 import { EventInfoForm } from "./EventInfoForm";
 import { EventScreen } from "./EventScreen";
@@ -31,9 +32,7 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
       eventHref={`/events/${event.eventId}`}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={`/events/${event.eventId}`} aria-label="행사 홈">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={`/events/${event.eventId}`} label="행사 홈" />
       }
     >
       <div className="event-flow">
@@ -74,9 +73,9 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
           <p className="event-flow__body">보관된 행사예요. 읽을 수만 있어요.</p>
         ) : null}
         {status === "ENDED" || status === "ARCHIVED" ? (
-          <Button type="button" variant="secondary" size={40} onClick={() => navigate(`/events/${event.eventId}/retrospective`)}>
+          <ButtonLink variant="secondary" size={40} to={`/events/${event.eventId}/retrospective`}>
             회고 보기
-          </Button>
+          </ButtonLink>
         ) : null}
       </div>
     </OperatorShell>

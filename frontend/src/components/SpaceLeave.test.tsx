@@ -154,12 +154,12 @@ describe("space leave", () => {
     fireEvent.click(screen.getByRole("button", { name: "행사 1개는 남기고 나가기" }));
     expect(await screen.findByRole("heading", { name: "나갔어요" })).toBeInTheDocument();
     expect(screen.getByText("행사 1개는 행사 목록의 협력 중인 행사에서 계속 볼 수 있어요.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "행사 목록" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "행사 목록" })).toBeInTheDocument();
     expect(screen.queryByText("가을 수련회")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "내 행사 보기" })).not.toBeInTheDocument();
     expect(posted).toEqual([{ keepEventIds: [localEvent.eventId] }]);
 
-    fireEvent.click(screen.getByRole("button", { name: "조직 찾기" }));
+    fireEvent.click(screen.getByRole("link", { name: "조직 찾기" }));
     expect(await screen.findByText("조직 찾기 화면")).toBeInTheDocument();
   });
 
@@ -210,7 +210,7 @@ describe("space leave", () => {
     expect(screen.queryByRole("button", { name: "모두 나가기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Owner 넘기기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "업무 넘기기" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "돌아가기" }));
+    fireEvent.click(screen.getByRole("link", { name: "행사 목록" }));
     expect(await screen.findByText("행사 목록 화면")).toBeInTheDocument();
   });
 
