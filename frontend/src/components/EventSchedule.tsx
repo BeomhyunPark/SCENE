@@ -16,7 +16,7 @@ import {
 } from "../api/schedule";
 import { Button } from "./Button";
 import { SegmentedControl } from "./SegmentedControl";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
@@ -501,14 +501,12 @@ function PublishDialog({
       title="일정표를 공개할까요?"
       scroll
       onClose={onClose}
-      footer={
+      dismiss="취소"
+      actions={
         <>
-          <Button type="button" variant="tertiary" size={40} onClick={onClose}>
-            취소
-          </Button>
-          <Button type="button" variant="primary" size={40} disabled={busy} onClick={onPublish}>
+          <DialogAction variant="primary" disabled={busy} onClick={onPublish}>
             {busy ? "공개하는 중" : "공개"}
-          </Button>
+          </DialogAction>
         </>
       }
     >

@@ -6,7 +6,7 @@ import { getMyPermissions, replaceOperatorPermissions, type EventOperator, type 
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { operatorRoleLabel } from "./eventFormat";
 import {
   PERMISSION_GROUPS,
@@ -101,21 +101,18 @@ export function OperatorPermissionDialog({
       title={`${target.displayName}님의 권한`}
       onClose={close}
       scroll
-      footer={
+      dismiss="돌아가기"
+      dismissDisabled={save.isPending}
+      actions={
         <>
-          <Button type="button" variant="secondary" size={48} disabled={save.isPending} onClick={close}>
-            돌아가기
-          </Button>
-          <Button
-            type="button"
+          <DialogAction
             variant="primary"
-            size={48}
             loading={save.isPending}
             disabled={!changed || save.isPending}
             onClick={() => current && save.mutate(current.overrides)}
           >
             저장
-          </Button>
+          </DialogAction>
         </>
       }
     >
