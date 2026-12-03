@@ -23,6 +23,7 @@ import { queryKeys } from "../../api/queryKeys";
 import { Button } from "../Button";
 import { EventScreen } from "../EventScreen";
 import { NoticeShell } from "./EventNotices";
+import { NoticePolish } from "./NoticePolish";
 import { AUDIENCE_HINT, AUDIENCE_LABEL, noticesHref } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
 import { addSentence, type ScheduleNoticeDraftState } from "../scheduleNoticeDraft";
@@ -278,6 +279,16 @@ function NoticeForm({ event, notice }: { event: EventDetail; notice: OperatorNot
           {value.body.length.toLocaleString("ko-KR")} / {NOTICE_BODY_MAX.toLocaleString("ko-KR")}자 · 링크는 https://로 적어 주세요
         </p>
       </div>
+      <NoticePolish
+        eventId={eventId}
+        value={value}
+        audience={value.audience}
+        disabled={pending !== null}
+        onReplace={(next) => {
+          setValue((current) => ({ ...current, title: next.title, body: next.body }));
+          setMissing(null);
+        }}
+      />
       <fieldset className="notice-form__field notice-form__audience">
         <legend>누가 볼까요</legend>
         <div className="notices__filters">
