@@ -23,6 +23,7 @@ import { queryKeys } from "../api/queryKeys";
 import { EventScreen } from "./EventScreen";
 import { eventContext, lifecycleLabel } from "./eventFormat";
 import "./EventHome.css";
+import { RetryButton } from "./RetryButton";
 
 // "QR로 공유하기"(누를 곳 없음)와 "참가자 직접 추가"(위 "참가자 추가"와 같은 곳)는 #483에서 뺐다.
 const ways = [{ title: "신청 링크 만들기", detail: "공유할 주소를 만들어요", badge: "시작", action: "준비" }];
@@ -70,9 +71,9 @@ function Applicants({
     return (
       <section className="event-home__applicants">
         <p>신청자를 불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(table)}>
+        <RetryButton onClick={() => reloadQuery(table)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </section>
     );
   }

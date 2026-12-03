@@ -16,6 +16,7 @@ import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { notificationHref } from "./notificationHref";
 import "./EventNotifications.css";
+import { RetryButton } from "./RetryButton";
 import { LoadMoreButton } from "./LoadMoreButton";
 
 /** 운영자 알림 (#436): this event's list for the signed-in operator, newest first. */
@@ -83,9 +84,9 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
         ) : list.isError ? (
           <div className="event-notifications__empty" role="alert">
             <p>알림을 불러오지 못했어요.</p>
-            <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(list)}>
+            <RetryButton onClick={() => reloadQuery(list)}>
               다시 시도
-            </Button>
+            </RetryButton>
           </div>
         ) : items.length === 0 ? (
           <p className="event-notifications__empty" role="status">

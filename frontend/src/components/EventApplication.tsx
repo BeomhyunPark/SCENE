@@ -21,6 +21,7 @@ import { OperatorShell } from "./OperatorShell";
 import { editBlocked, useEffectivePermissions, type EditNotice } from "./operatorAnswers";
 import "./EventHome.css";
 import "./ApplicationWithdraw.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * One application with every answer. It has its own address under the participation screen, like
@@ -208,9 +209,9 @@ function Failure({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   return (
     <>
       <p role="alert">불러오지 못했어요.</p>
-      <Button type="button" variant="secondary" size={40} onClick={onRetry}>
+      <RetryButton onClick={onRetry}>
         다시 시도
-      </Button>
+      </RetryButton>
     </>
   );
 }

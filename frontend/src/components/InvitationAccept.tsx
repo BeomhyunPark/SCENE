@@ -28,6 +28,7 @@ import { Button } from "./Button";
 import "./InvitationAccept.css";
 import "./PublicHeader.css";
 import { operatorRoleLabel } from "./eventFormat";
+import { RetryButton } from "./RetryButton";
 
 const LOGIN_NEXT = "/login?next=/operator/invitations";
 
@@ -161,9 +162,9 @@ function InvitationSession({ token }: { token: string }) {
       <InvitationFrame
         title="불러오지 못했어요."
         actions={
-          <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(me)}>
+          <RetryButton onClick={() => reloadQuery(me)}>
             다시 시도
-          </Button>
+          </RetryButton>
         }
       />
     );

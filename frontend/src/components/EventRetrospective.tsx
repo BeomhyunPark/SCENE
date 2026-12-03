@@ -14,6 +14,7 @@ import { EventScreen } from "./EventScreen";
 import { formatSubmittedAt } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import "./EventFlow.css";
+import { RetryButton } from "./RetryButton";
 
 type Failure = "conflict" | "state" | "forbidden" | "length" | "retry";
 
@@ -94,9 +95,9 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
         {retrospective.isError ? (
           <>
             <p className="event-flow__body">불러오지 못했어요.</p>
-            <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(retrospective)}>
+            <RetryButton onClick={() => reloadQuery(retrospective)}>
               다시 시도
-            </Button>
+            </RetryButton>
           </>
         ) : null}
         {stored && stored.version > 0 ? (

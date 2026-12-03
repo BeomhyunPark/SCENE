@@ -2,13 +2,13 @@ import { Link } from "react-router";
 import { isApiError } from "../api/errors";
 import type { ParticipantGroup as GroupState, LeaderView, LeaderViewMember, ParticipantGroupMember } from "../api/participantGroup";
 import { reloadQuery } from "../api/queryClient";
-import { Button } from "./Button";
 import { formatPublishedAt } from "./eventFormat";
 import { participantLabel } from "./participantLabel";
 import { useParticipantGroupQuery } from "./participant/groupQuery";
 import { koreaDate, slotCounts, spanText, todayMovements, type Movement } from "./participant/groupStatusView";
 import { participantPath } from "./participant/participantTabs";
 import "./ParticipantGroup.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * "내 조" from the latest publication (#303, DEC-072, DEC-083 · F3 #453), laid out after Figma P18 · group ·
@@ -42,15 +42,9 @@ export function ParticipantGroup({
   if (query.data?.status === "NOT_ELIGIBLE") return null;
 
   const refresh = (
-    <Button
-      type="button"
-      variant="secondary"
-      size={40}
-      loading={query.isFetching}
-      onClick={() => void reloadQuery(query)}
-    >
+    <RetryButton loading={query.isFetching} onClick={() => reloadQuery(query)}>
       새로 고침
-    </Button>
+    </RetryButton>
   );
 
   let body;

@@ -17,6 +17,7 @@ import { useParticipantFeed } from "./participantFeed";
 import { useSessionGuard } from "./sessionGuard";
 import { participantCardQuery } from "./updateTargets";
 import "./InboxScreen.css";
+import { RetryButton } from "../RetryButton";
 import { LoadMoreButton } from "../LoadMoreButton";
 
 /**
@@ -100,9 +101,9 @@ export function InboxScreen() {
       {list.isError && items.length === 0 ? (
         <div className="participant-inbox__retry">
           <EmptyNote>알림을 불러오지 못했어요.</EmptyNote>
-          <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(list)}>
+          <RetryButton onClick={() => reloadQuery(list)}>
             다시 시도
-          </Button>
+          </RetryButton>
         </div>
       ) : null}
       {list.isSuccess && items.length === 0 ? (

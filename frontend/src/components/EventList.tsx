@@ -15,6 +15,7 @@ import { eventContext, lifecycleLabel, operatorRoleLabel } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import "./EventList.css";
+import { RetryButton } from "./RetryButton";
 
 const PAGE_SIZE = 50;
 const OPERATED_PAGE_SIZE = 100;
@@ -41,14 +42,9 @@ export function EventList() {
       <OperatorStatus
         message="불러오지 못했어요."
         action={
-          <Button
-            type="button"
-            variant="secondary"
-            size={40}
-            onClick={() => (spaces.isError ? reloadQuery(spaces) : reloadQuery(operated))}
-          >
+          <RetryButton onClick={() => (spaces.isError ? reloadQuery(spaces) : reloadQuery(operated))}>
             다시 시도
-          </Button>
+          </RetryButton>
         }
       />
     );
@@ -127,9 +123,9 @@ function Collaborations({
           협력 중인 행사
         </h2>
         <p className="event-list__support">협력 중인 행사를 불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={onRetry}>
+        <RetryButton onClick={onRetry}>
           다시 시도
-        </Button>
+        </RetryButton>
       </section>
     );
   }
@@ -222,9 +218,12 @@ function EventRows({
         </div>
         {events.isPending ? <p className="event-list__support">불러오는 중이에요.</p> : null}
         {events.isError ? (
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(events)}>
-            다시 시도
-          </Button>
+          <>
+            <p className="event-list__support">불러오지 못했어요.</p>
+            <RetryButton onClick={() => reloadQuery(events)}>
+              다시 시도
+            </RetryButton>
+          </>
         ) : null}
         {events.data && events.data.page.totalItems === 0 ? (
           <section className="event-list__empty">

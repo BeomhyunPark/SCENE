@@ -21,6 +21,7 @@ import { TaskMonth } from "./TaskMonth";
 import { periodText } from "./taskMonth";
 import { localDate } from "./participant/scheduleNow";
 import "./EventTasks.css";
+import { RetryButton } from "./RetryButton";
 
 type View = "list" | "month";
 const WIDE_QUERY = "(min-width: 720px)";
@@ -101,9 +102,9 @@ function TaskList({
         <p className="event-tasks__support">행사 준비에 필요한 업무와 담당자, 마감 상태를 확인해요.</p>
         {tasks.isPending ? <p>불러오는 중이에요.</p> : null}
         {tasks.isError ? (
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(tasks)}>
+          <RetryButton onClick={() => reloadQuery(tasks)}>
             다시 시도
-          </Button>
+          </RetryButton>
         ) : null}
         {tasks.data && tasks.data.page.totalItems === 0 ? <p>아직 준비 업무가 없어요</p> : null}
         {tasks.data || canWrite ? (

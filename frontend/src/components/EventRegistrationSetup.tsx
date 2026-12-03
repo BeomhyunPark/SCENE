@@ -51,6 +51,7 @@ import { eventContext, lifecycleLabel } from "./eventFormat";
 import "./EventHome.css";
 import "./EventRegistrationSetup.css";
 import "./formBuilder/QuestionEditor.css";
+import { RetryButton } from "./RetryButton";
 
 const LENGTH_COPY = "질문을 1–200자로 써 주세요.";
 const LOCKED_COPY = "신청이 들어와서 질문 유형, 보기 삭제, 표시 조건은 바꿀 수 없어요. 필요 없는 질문은 숨겨 주세요.";
@@ -455,9 +456,9 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         ) : null}
         {forms.isPending || (formId && form.isPending) ? <p>불러오는 중이에요.</p> : null}
         {forms.isError ? (
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(forms)}>
+          <RetryButton onClick={() => reloadQuery(forms)}>
             다시 시도
-          </Button>
+          </RetryButton>
         ) : null}
         {form.data && canWrite ? (
           <SetupCard

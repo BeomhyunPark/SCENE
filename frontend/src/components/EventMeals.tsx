@@ -6,12 +6,12 @@ import { isApiError } from "../api/errors";
 import { getMealCounts, type MealCounts, type MealCountSlot } from "../api/mealCounts";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
-import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
 import { fieldRefresh } from "./fieldRefresh";
 import { OperatorShell } from "./OperatorShell";
 import "./EventHome.css";
 import "./EventMeals.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * 식수 현황 (#454, DEC-089): per meal two numbers, 예정 (신청 기준) and 도착 (of those, checked in now). A meal that
@@ -59,9 +59,9 @@ function MealsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           ) : (
             <section className="meals__notice">
               <p role="alert">식수 현황을 불러오지 못했어요.</p>
-              <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(counts)}>
+              <RetryButton onClick={() => reloadQuery(counts)}>
                 다시 시도
-              </Button>
+              </RetryButton>
             </section>
           )
         ) : null}
@@ -73,15 +73,9 @@ function MealsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             <span>
               {readAt(counts.dataUpdatedAt)}에 읽음{counts.isError ? " · 새로 읽지 못했어요" : ""}
             </span>
-            <Button
-              type="button"
-              variant="secondary"
-              size={40}
-              loading={counts.isFetching}
-              onClick={() => void readAgain()}
-            >
+            <RetryButton loading={counts.isFetching} onClick={() => readAgain()}>
               새로 고침
-            </Button>
+            </RetryButton>
           </div>
         ) : null}
       </div>

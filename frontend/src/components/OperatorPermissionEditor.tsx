@@ -5,7 +5,6 @@ import { isApiError } from "../api/errors";
 import { getMyPermissions, replaceOperatorPermissions, type EventOperator, type PermissionBody } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
-import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { operatorRoleLabel } from "./eventFormat";
 import {
@@ -20,6 +19,7 @@ import {
   type PermissionState,
 } from "./operatorPermissions";
 import "./OperatorPermissionEditor.css";
+import { RetryButton } from "./RetryButton";
 
 /** One operator's permissions for the event OWNER (DEC-079). Shared by the row summary and the dialog. */
 function useOperatorPermissions(eventId: string, userId: string, enabled: boolean) {
@@ -125,9 +125,9 @@ export function OperatorPermissionDialog({
       {permissions.isError ? (
         <>
           <p>권한을 불러오지 못했어요.</p>
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(permissions)}>
+          <RetryButton onClick={() => reloadQuery(permissions)}>
             다시 시도
-          </Button>
+          </RetryButton>
         </>
       ) : null}
       {current ? (

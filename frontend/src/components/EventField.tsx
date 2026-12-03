@@ -54,6 +54,7 @@ import { useWideField } from "./useWideField";
 import "./EventField.css";
 import { expectedWhen, FIELD_STATE_LABELS, fieldCounts, fieldState, type FieldCounts } from "./fieldState";
 import type { ItemPage } from "../api/types";
+import { RetryButton } from "./RetryButton";
 import { LoadMoreButton } from "./LoadMoreButton";
 
 const PAGE_SIZE = 50;
@@ -467,9 +468,9 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 {roster.isError ? (
                   <div className="event-field__inline-error">
                     <p>명단을 불러오지 못했어요.</p>
-                    <Button type="button" variant="secondary" size={32} onClick={() => void reloadQuery(roster)}>
+                    <RetryButton onClick={() => reloadQuery(roster)} size={32}>
                       다시 시도
-                    </Button>
+                    </RetryButton>
                   </div>
                 ) : null}
                 {roster.data && items.length === 0 ? <p className="event-field__muted">{emptyCopy(q, filter)}</p> : null}
@@ -658,9 +659,9 @@ function SummaryState({ summary }: { summary: UseQueryResult<CheckInSummary> }) 
     return (
       <span className="event-field__inline-error">
         <span>현황을 불러오지 못했어요.</span>
-        <Button type="button" variant="secondary" size={32} onClick={() => reloadQuery(summary)}>
+        <RetryButton onClick={() => reloadQuery(summary)} size={32}>
           다시 시도
-        </Button>
+        </RetryButton>
       </span>
     );
   }
@@ -682,9 +683,9 @@ function GroupsSection({
     return (
       <div className="event-field__inline-error">
         <p>공개된 조 편성을 불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(published)}>
+        <RetryButton onClick={() => reloadQuery(published)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </div>
     );
   }
@@ -696,9 +697,9 @@ function GroupsSection({
     return (
       <div className="event-field__inline-error">
         <p>명단을 불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(rosterAll)}>
+        <RetryButton onClick={() => reloadQuery(rosterAll)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </div>
     );
   }

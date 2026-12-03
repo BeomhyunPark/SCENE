@@ -10,6 +10,7 @@ import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { useEventOwner } from "./useEventOwner";
 import "./EventFlow.css";
+import { RetryButton } from "./RetryButton";
 
 export function EventEnd() {
   const { eventId = "" } = useParams();
@@ -88,9 +89,9 @@ function EndBody({
     return shell(
       <>
         <h2 className="event-flow__title">불러오지 못했어요</h2>
-        <Button type="button" variant="secondary" size={40} onClick={() => owner.reload()}>
+        <RetryButton onClick={() => owner.reload()}>
           다시 시도
-        </Button>
+        </RetryButton>
       </>,
     );
   }

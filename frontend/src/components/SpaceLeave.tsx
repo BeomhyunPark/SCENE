@@ -9,6 +9,7 @@ import { useCurrentSpace } from "../api/useCurrentSpace";
 import { Button } from "./Button";
 import { OperatorShell } from "./OperatorShell";
 import "./SpaceLeave.css";
+import { RetryButton } from "./RetryButton";
 
 const BLOCKS = new Set([
   "HANDOVER_NOT_ACCEPTED",
@@ -127,9 +128,9 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
       <>
         <h2 className="space-leave__title">불러오지 못했어요</h2>
         <div className="space-leave__actions">
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(preview)}>
+          <RetryButton onClick={() => reloadQuery(preview)}>
             다시 시도
-          </Button>
+          </RetryButton>
         </div>
       </>,
     );
@@ -139,9 +140,9 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
       <>
         <h2 className="space-leave__title">불러오지 못했어요</h2>
         <div className="space-leave__actions">
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(names)}>
+          <RetryButton onClick={() => reloadQuery(names)}>
             다시 시도
-          </Button>
+          </RetryButton>
         </div>
       </>,
     );
