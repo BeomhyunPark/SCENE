@@ -4,7 +4,8 @@ import { ApiError } from "./errors";
 /**
  * The participant's own arrival QR (#283, DEC-071). `code` is set only while `status` is AVAILABLE.
  * A 404 RESOURCE_NOT_FOUND means the server has no QR secret, so there is no usable value to show.
- * The value is kept in the query cache only; never write it to localStorage or sessionStorage.
+ * Only the participant offline copy (B6 #549, `components/participant/offlineSnapshot.ts`) writes it to
+ * web storage, and removes it on logout, a lost session or another sign-in. Nothing else stores it.
  */
 export type ParticipantCheckInStatus = "AVAILABLE" | "NOT_STARTED" | "ENDED" | "NOT_ELIGIBLE";
 

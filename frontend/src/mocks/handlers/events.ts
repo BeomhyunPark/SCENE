@@ -14,7 +14,11 @@ import {
   spacesFor,
   type StoredEvent,
 } from "../operatorStore";
-import { addOperator, eventRoleOf, eventsOperatedBy } from "../taskStore";
+import { addOperator, eventRoleOf, eventsOperatedBy, permissionsFor } from "../taskStore";
+import { eventHasSetup, eventPeriodLocked, followEventPeriod } from "../formStore";
+import { eventDays } from "../formPreset";
+import { fillScheduleSlots } from "../scheduleStore";
+import { bumpFeed } from "../participantFeedStore";
 
 const PAGE_SIZE = 50;
 
@@ -125,7 +129,56 @@ export const eventHandlers = [
     if (!event) return problem(404, "RESOURCE_NOT_FOUND");
     return HttpResponse.json(toDetail(event));
   }),
+
+  // DEC-092: name, period, and place. Same order as OperatorEventCommandService#patch.
+  http.patch("/api/v1/operator/events/:eventId", async ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const body = await readJson(request);
+    operatorRequests.push({ method: "PATCH", url: new URL(request.url).pathname, body });
+    const event = eventById(String(params.eventId));
+    if (!event) return problem(404, "RESOURCE_NOT_FOUND");
+    const perms = permissionsFor(event.eventId, operator.userId, operator.userId);
+    if ("status" in perms) return problem(perms.status, perms.code);
+    if (!perms.effective.includes("EVENT_UPDATE")) return problem(403, "FORBIDDEN");
+    const fieldError = (field: string) => problem(400, "VALIDATION_FAILED", { errors: [{ field }] });
+    if (!isRecord(body) || Object.keys(body).length === 0) return fieldError("name");
+    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "place"].includes(key));
+    if (unknown) return fieldError(unknown);
+    if ("name" in body && (typeof body.name !== "string" || body.name.trim().length === 0)) return fieldError("name");
+    let startDate = event.startDate;
+    let endDate = event.endDate;
+    if ("startDate" in body || "endDate" in body) {
+      if (!isDate(body.startDate)) return fieldError("startDate");
+      if (!isDate(body.endDate) || body.endDate < body.startDate) return fieldError("endDate");
+      startDate = body.startDate;
+      endDate = body.endDate;
+    }
+    if ("place" in body && body.place !== null && (typeof body.place !== "string" || body.place.trim().length > 200)) {
+      return fieldError("place");
+    }
+    const periodChanged = startDate !== event.startDate || endDate !== event.endDate;
+    if (periodChanged) {
+      if (eventPeriodLocked(event.eventId)) return problem(409, "EVENT_PERIOD_LOCKED");
+      if (eventHasSetup(event.eventId) && eventDays(startDate!, endDate!) > 10) return fieldError("endDate");
+    }
+    if (typeof body.name === "string") event.name = body.name.trim();
+    if ("place" in body) event.place = typeof body.place === "string" && body.place.trim() ? body.place.trim() : null;
+    event.startDate = startDate;
+    event.endDate = endDate;
+    if (periodChanged) {
+      followEventPeriod(event.eventId);
+      fillScheduleSlots(event.eventId, operator.userId);
+      bumpFeed(event.eventId, "schedule");
+    }
+    return HttpResponse.json(toDetail(event));
+  }),
 ];
+
+function isDate(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+}
 
 function toListItem(event: StoredEvent): EventListItem {
   return {

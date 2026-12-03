@@ -25,6 +25,7 @@ import { useParticipantFeed } from "./participantFeed";
 import { participantPath } from "./participantTabs";
 import { useSessionGuard } from "./sessionGuard";
 import { participantCardQuery } from "./updateTargets";
+import { clearOfflineSnapshot } from "./offlineSnapshot";
 
 type MeNotice = { saved?: boolean; closed?: boolean };
 
@@ -452,7 +453,15 @@ function pinFailure(error: unknown): string {
 
 function Logout({ onLeave }: { onLeave: () => void }) {
   const [failed, setFailed] = useState(false);
-  const logout = useMutation({ mutationFn: logoutParticipant, onSuccess: onLeave, onError: () => setFailed(true) });
+  const logout = useMutation({
+    mutationFn: logoutParticipant,
+    onSuccess: onLeave,
+    // Without a connection the session stays on the server, but the offline copy leaves the phone now (B6 #549).
+    onError: () => {
+      clearOfflineSnapshot();
+      setFailed(true);
+    },
+  });
   return (
     <div className="participant-tab__logout">
       {failed ? <p className="participant-gate__error">나가지 못했어요. 잠시 후 다시 시도해 주세요.</p> : null}
