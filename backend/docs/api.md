@@ -2446,7 +2446,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 ### `GET /api/v1/operator/events/{eventId}/check-in-logs?participantId=…`
 
-`CHECKIN_WRITE`가 필요하다. `participantId`는 필수다. 없거나 UUID가 아니면 `400 VALIDATION_FAILED`(필드 `participantId`)다. 그 행사 참가자가 아니면 `404 RESOURCE_NOT_FOUND`다. 항목은 `{ "logId", "checkInId", "action", "method", "actorUserId", "actorDisplayName", "reason", "createdAt" }`이고 `action`은 `CHECKED_IN`·`CANCELLED`, 순서는 최신부터다. `page`·`size`는 [목록](#목록)과 같다. 전체 감사는 기존 `GET /audit-logs`(`AUDIT_LOG_READ`)다.
+`CHECKIN_WRITE`가 필요하다. `participantId`는 필수다. 없거나 UUID가 아니면 `400 VALIDATION_FAILED`(필드 `participantId`)다. 그 행사 참가자가 아니면 `404 RESOURCE_NOT_FOUND`다. 항목은 `{ "logId", "checkInId", "action", "method", "actorUserId", "actorDisplayName", "reason", "createdAt" }`이고 `action`은 `CHECKED_IN`·`CANCELLED`, 순서는 최신부터다. `page`·`size`는 [목록](#목록)과 같다. 행사 전체의 변경은 [변경 기록](#변경-기록)(`AUDIT_LOG_READ`)이다.
 
 ### 감사 로그
 
@@ -3639,9 +3639,64 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 - 주방에 보낼 글을 복사하는 기능(DEC-089 §9)은 만들었다가 사용자 결정으로 뺐다(2026-11-25). 응답은 바뀌지 않았다.
 - 화면(2026-11-25부터)은 식사마다 `planned`(예정)·`arrived`(도착)와 `passed`(지난 식사에만 "식사 완료"), 그리고 `nextSlotId`·`label`·`startTime`만 쓴다. `coming`·`missing`·`reflected`·`timeFromSchedule`·`unknown`·`submitted`·`checkedIn`은 응답에 남아 있고 E4(`missing`과 "왔어야 함"이 같은 수)와 시험이 쓴다.
 
+## 변경 기록
+
+행사 안에서 누가 언제 무엇을 바꿨는지 최신부터 한 목록으로 준다([#280](https://github.com/BeomhyunPark/SCENE/issues/280), [DEC-092](../../docs/product/PRODUCT_DECISIONS.md)). 새로 저장하지 않고 이미 쌓이는 기록(`checkin_logs`, `group_assignment_logs`, `room_assignment_logs`, `applications` revision, `application_status_logs`, `audit_logs`)을 읽기만 한다. 컨트롤러는 `event/history/HistoryController`, 서비스는 `HistoryService`, 쿼리는 `HistoryQueryMapper.xml`이다.
+
+### `GET /api/v1/operator/events/{eventId}/history?category=&cursor=&limit=`
+
+**권한과 기본 동작**
+- 행사 운영자(`event_users`)이면서 유효한 `AUDIT_LOG_READ`가 있어야 한다. OWNER·MANAGER는 기본으로 갖고 STAFF는 없다(DEC-079). 판정 순서는 `404`·`403 NOT_A_MEMBER` → `403 FORBIDDEN`이다. 행사 운영자가 아닌 공간 OWNER·ADMIN도 `403 FORBIDDEN`이다.
+- 행사 상태로 막지 않는다. audit는 남기지 않는다. `Cache-Control: no-store`.
+- `category`: `CHECKIN`·`GROUP`·`ROOM`·`PUBLICATION`·`APPLICATION` 중 하나, 없으면 전체. 그 밖의 값은 `400 VALIDATION_FAILED`(필드 `category`).
+- `limit`: 1–100, 없으면 50. 그 밖은 `400 VALIDATION_FAILED`(필드 `limit`).
+- `cursor`: 앞 응답의 `nextCursor`를 그대로 넘긴다. 읽을 수 없는 값은 `400 VALIDATION_FAILED`(필드 `cursor`). 순서는 (`occurredAt`, `entryId`) 내림차순이고 cursor는 그 키셋이다. 앞 페이지를 읽은 뒤 새 줄이 생겨도 다음 페이지가 밀리거나 겹치지 않는다.
+
+`200`
+
+```json
+{
+  "items": [
+    {
+      "entryId": "1b2c…",
+      "kind": "CHECKIN_CANCELLED",
+      "category": "CHECKIN",
+      "occurredAt": "2027-01-22T05:05:00.123456Z",
+      "actor": { "type": "OPERATOR", "name": "박운영" },
+      "participant": { "participantId": "…", "applicationId": "…", "name": "김하나" },
+      "from": null,
+      "to": null,
+      "notice": null,
+      "changedFields": []
+    }
+  ],
+  "nextCursor": "MjAyNy0wMS0yMlQwNTowNTowMC4xMjM0NTZaXzFiMmM…"
+}
+```
+
+| `category` | `kind` | 출처 | 채워지는 값 |
+| --- | --- | --- | --- |
+| `CHECKIN` | `CHECKED_IN`, `CHECKIN_CANCELLED` | `checkin_logs` | `participant` |
+| `GROUP` | `GROUP_MOVED` | `group_assignment_logs` `MOVE` | `participant`, `from`·`to`(조 이름, `null`은 미배정) |
+| | `GROUP_LEADER_SET`, `GROUP_LEADER_CLEARED` | 〃 `LEADER` | `participant`, `to`(지정) 또는 `from`(해제) |
+| | `GROUP_DELETED` | 〃 `GROUP_DELETED` | `participant`(조가 지워져 미배정이 된 사람) |
+| `ROOM` | `ROOM_MOVED` | `room_assignment_logs` `MOVE` | `participant`, `from`·`to`(방 이름) |
+| | `ROOM_DELETED` | 〃 `ROOM_DELETED` | `participant` |
+| `PUBLICATION` | `GROUPS_PUBLISHED`, `ROOMS_PUBLISHED`, `SCHEDULE_PUBLISHED` | `audit_logs` | — |
+| | `NOTICE_PUBLISHED`, `NOTICE_UPDATED`, `NOTICE_ARCHIVED`, `NOTICE_UNARCHIVED` | `audit_logs` | `notice`(`noticeId`, 지금 `title`; 지운 초안이면 `title: null`) |
+| `APPLICATION` | `APPLICATION_REVISED` | `applications` revision 2 이상 | `participant`, `changedFields`(바뀐 질문 제목, 저장 당시 제목) |
+| | `PARTICIPANT_ADDED` | `applications` revision 1 `OPERATOR` | `participant` |
+| | `APPLICATION_WITHDRAWN`, `APPLICATION_RESTORED` | `application_status_logs` | `participant` |
+
+- `actor.type`은 `OPERATOR`(운영자, `name`은 표시 이름) 또는 `PARTICIPANT`(참가자 본인, `name`은 그 참가자 이름)다.
+- `participant.applicationId`는 그 참가자의 **지금** 신청(가장 높은 revision)이라 줄을 누르면 지금 신청 상세가 열린다. 이름도 지금 이름이다.
+- 조·방 이름은 지금 이름이고, 지운 조·방은 `null`이다.
+- 담지 않는 것: 전화, 답 값, 취소 사유, 운영 메모. 취소에 딸려 조·방에서 빠지는 줄(`WITHDRAWN`), 참가자 본인의 처음 신청, 같은 사실이 전용 기록에도 있는 `audit_logs`(`CHECKIN_*`, `APPLICATION_REVISED_BY_OPERATOR`, `PARTICIPANT_ADDED`, `APPLICATION_WITHDRAWN`·`RESTORED`)는 담지 않는다.
+- 읽기 비용: 출처마다 (행사, 시각, id) 인덱스(V31)로 `limit + 1`줄까지만 읽고 합친 뒤 자른다.
+
 ## 응답에 안 나오는 기록
 
-일부 성공은 응답 밖에 행을 남긴다. 그 행을 읽는 URL은 없다.
+일부 성공은 응답 밖에 행을 남긴다. 그중 행사 안 변경은 [변경 기록](#변경-기록)이 읽고, 나머지 행을 읽는 URL은 없다.
 
 ### `audit_logs`
 
@@ -3653,6 +3708,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 | `EVENT_USER_ROLE_CHANGED` | 운영자 역할을 다시 쓸 때 |
 | `EVENT_USER_PERMISSIONS_REPLACED` | 권한 override 내용이 바뀔 때 |
 | `CHECKIN_CREATED`, `CHECKIN_CANCELLED` | 체크인·취소가 기록을 만들 때. `ALREADY_…`와 같은 키 재전송은 남기지 않는다([체크인 감사 로그](#감사-로그)) |
+| `ROOMS_PUBLISHED` | 숙소 배정을 공개할 때. `ALREADY_PUBLISHED`는 남기지 않는다 |
 | `GROUPS_PUBLISHED` | 조 편성을 공개할 때. `ALREADY_PUBLISHED`는 남기지 않는다. detail은 [이력과 감사 로그](#이력과-감사-로그) |
 | `SCHEDULE_PUBLISHED` | 일정표를 공개할 때(저장하고 바로 공개 포함). `ALREADY_PUBLISHED`는 남기지 않는다. detail은 [일정표 기록과 저장](#기록과-저장) |
 | `APPLICATIONS_EXPORTED` | 신청자 CSV를 내려받을 때마다. detail은 `count`뿐이다([신청자 CSV](#post-apiv1operatoreventseventidapplicationsexport)) |
