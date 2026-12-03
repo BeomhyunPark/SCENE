@@ -5,7 +5,7 @@ import { isApiError } from "../api/errors";
 import { getParticipantMe } from "../api/participant";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
-import { Button } from "./Button";
+import { RetryButton } from "./RetryButton";
 import { ParticipantFrame } from "./ParticipantFrame";
 
 /**
@@ -42,9 +42,7 @@ export function EntryRedirect() {
         <p className="participant-gate__body">
           {isApiError(entry.error, "RATE_LIMITED") ? "잠시 후 다시 시도해 주세요." : "불러오지 못했어요."}
         </p>
-        <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(entry)}>
-          다시 시도
-        </Button>
+        <RetryButton onClick={() => reloadQuery(entry)}>다시 시도</RetryButton>
       </ParticipantFrame>
     );
   }
