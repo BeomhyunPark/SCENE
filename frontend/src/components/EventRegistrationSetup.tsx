@@ -494,6 +494,33 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                           >
                             수정
                           </Button>
+                          {/* 순서 바꾸기는 수정 바로 옆, 테두리 없이 둔다. 첫 줄엔 위로, 끝 줄엔 아래로가 없다(#498): 쓸 수 없는 버튼은 보이지 않는다. */}
+                          {fields.length > 1 ? (
+                            <IconButtonGroup label={`${field.label} 순서`}>
+                              {index > 0 ? (
+                                <IconButton
+                                  label={`${field.label} 위로`}
+                                  variant="tertiary"
+                                  icon={<ChevronUpIcon />}
+                                  disabled={pending}
+                                  onClick={() => void move(field, -1)}
+                                />
+                              ) : (
+                                <span className="scene-icon-button-group__gap" aria-hidden="true" />
+                              )}
+                              {index < fields.length - 1 ? (
+                                <IconButton
+                                  label={`${field.label} 아래로`}
+                                  variant="tertiary"
+                                  icon={<ChevronDownIcon />}
+                                  disabled={pending}
+                                  onClick={() => void move(field, 1)}
+                                />
+                              ) : (
+                                <span className="scene-icon-button-group__gap" aria-hidden="true" />
+                              )}
+                            </IconButtonGroup>
+                          ) : null}
                           {isToggle(field) ? (
                             <Button
                               type="button"
@@ -528,31 +555,6 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                                 삭제
                               </Button>
                             )
-                          ) : null}
-                          {/* 순서 바꾸기는 줄 끝에 따로 둔다. 첫 줄엔 위로, 끝 줄엔 아래로가 없다(#498): 쓸 수 없는 버튼은 보이지 않는다. */}
-                          {fields.length > 1 ? (
-                            <IconButtonGroup label={`${field.label} 순서`} end>
-                              {index > 0 ? (
-                                <IconButton
-                                  label={`${field.label} 위로`}
-                                  variant="tertiary"
-                                  icon={<ChevronUpIcon />}
-                                  disabled={pending}
-                                  onClick={() => void move(field, -1)}
-                                />
-                              ) : (
-                                <span className="scene-icon-button-group__gap" aria-hidden="true" />
-                              )}
-                              {index < fields.length - 1 ? (
-                                <IconButton
-                                  label={`${field.label} 아래로`}
-                                  variant="tertiary"
-                                  icon={<ChevronDownIcon />}
-                                  disabled={pending}
-                                  onClick={() => void move(field, 1)}
-                                />
-                              ) : null}
-                            </IconButtonGroup>
                           ) : null}
                         </div>
                       ) : null}
