@@ -10,6 +10,7 @@ import { listTasks, type TaskListItem } from "../api/tasks";
 import { taskSuggester as defaultSuggester } from "../ai/taskSuggestions";
 import type { TaskSuggester } from "../ai/taskSuggestions";
 import { Button } from "./Button";
+import { SegmentedControl } from "./SegmentedControl";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { reloadQuery } from "../api/queryClient";
@@ -106,14 +107,15 @@ function TaskList({
         {tasks.data || canWrite ? (
           <div className="event-tasks__toolbar">
             {tasks.data ? (
-              <div className="event-tasks__views" role="group" aria-label="보기">
-                <Button type="button" variant={view === "list" ? "primary" : "secondary"} size={32} aria-pressed={view === "list"} onClick={() => setView("list")}>
-                  목록
-                </Button>
-                <Button type="button" variant={view === "month" ? "primary" : "secondary"} size={32} aria-pressed={view === "month"} onClick={() => setView("month")}>
-                  월
-                </Button>
-              </div>
+              <SegmentedControl
+                label="보기"
+                options={[
+                  { value: "list", label: "목록" },
+                  { value: "month", label: "월" },
+                ]}
+                value={view}
+                onChange={setView}
+              />
             ) : null}
             {canWrite ? (
               <Button type="button" variant="primary" size={40} className="event-tasks__add" onClick={() => setCreating({ startDate: "", dueDate: "" })}>

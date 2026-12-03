@@ -221,13 +221,6 @@
   gap: 4px;
 }
 
-/* The copy icon sits beside the label, not above it. */
-.notice-detail__share .scene-button__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .notice-detail__title {
   margin: 0;
   font: var(--scene-heading-m);
@@ -346,6 +339,16 @@
   padding: 12px;
   border-radius: 12px;
   background: var(--color-bg-subtle);
+}
+
+/* C7: the schedule was published and this draft came from it. */
+.notice-form__from-schedule {
+  margin: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--color-success-bg);
+  color: var(--color-success-fg);
+  font: var(--scene-body-m);
 }
 
 .notice-form__alert {

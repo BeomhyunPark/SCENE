@@ -8,6 +8,7 @@ import app.scene.event.form.FieldDefinition;
 import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
+import app.scene.event.form.PublicFormService;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.participant.Digests;
@@ -104,9 +105,7 @@ public class PublicApplicationService {
         forms
             .find(spaceId, eventId, formId)
             .orElseThrow(() -> new SceneException(ErrorCode.FORM_NOT_FOUND));
-    if (!form.acceptingApplications()) {
-      throw new SceneException(ErrorCode.FORM_CLOSED);
-    }
+    PublicFormService.requireOpen(form, clock.instant());
     List<FieldDefinition> fields = fields(spaceId, eventId, formId);
     String pin = pin(body);
     List<AnswerEvaluator.Answer> answers = AnswerEvaluator.evaluate(withoutPin(body), fields);

@@ -19,7 +19,7 @@ import {
 } from "../api/tasks";
 import { BackLink } from "./BackLink";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
@@ -418,10 +418,10 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
               )}
               {canWrite ? (
                 <div className="task-detail__quiet">
-                  <Button type="button" variant="tertiary" size={40} onClick={() => setConfirm("cancel")}>
+                  <Button type="button" variant="danger-text" size={40} onClick={() => setConfirm("cancel")}>
                     업무 취소
                   </Button>
-                  <Button type="button" variant="tertiary" size={40} onClick={() => setConfirm("delete")}>
+                  <Button type="button" variant="danger-text" size={40} onClick={() => setConfirm("delete")}>
                     업무 삭제
                   </Button>
                 </div>
@@ -436,15 +436,11 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
         <ConfirmDialog
           title={confirm === "delete" ? "업무를 삭제할까요?" : "업무를 취소할까요?"}
           onClose={() => setConfirm(null)}
-          footer={
+          dismiss="닫기"
+          actions={
             <>
-              <Button type="button" variant="tertiary" size={40} onClick={() => setConfirm(null)}>
-                닫기
-              </Button>
-              <Button
-                type="button"
+              <DialogAction
                 variant="danger"
-                size={40}
                 onClick={() => {
                   const mode = confirm;
                   setConfirm(null);
@@ -459,7 +455,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
                 }}
               >
                 {confirm === "delete" ? "삭제" : "업무 취소"}
-              </Button>
+              </DialogAction>
             </>
           }
         >

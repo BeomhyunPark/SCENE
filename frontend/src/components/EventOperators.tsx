@@ -27,7 +27,8 @@ import type { ItemPage } from "../api/types";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { CopyButton } from "./CopyButton";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { isInvitableEmail } from "./inviteEmail";
 import { EventScreen } from "./EventScreen";
 import { formatSubmittedAt, operatorRoleLabel } from "./eventFormat";
@@ -306,26 +307,17 @@ function OperatorRows({
           onClose={() => {
             if (!change.isPending) setAction(null);
           }}
-          footer={
+          dismiss="돌아가기"
+          dismissDisabled={change.isPending}
+          actions={
             <>
-              <Button
-                type="button"
-                variant="secondary"
-                size={48}
-                disabled={change.isPending}
-                onClick={() => setAction(null)}
-              >
-                돌아가기
-              </Button>
-              <Button
-                type="button"
+              <DialogAction
                 variant="primary"
-                size={48}
                 loading={change.isPending}
                 onClick={() => change.mutate({ target: action.target, role: action.role })}
               >
                 역할 바꾸기
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -356,26 +348,17 @@ function OperatorRows({
           onClose={() => {
             if (!remove.isPending) setAction(null);
           }}
-          footer={
+          dismiss="돌아가기"
+          dismissDisabled={remove.isPending}
+          actions={
             <>
-              <Button
-                type="button"
-                variant="secondary"
-                size={48}
-                disabled={remove.isPending}
-                onClick={() => setAction(null)}
-              >
-                돌아가기
-              </Button>
-              <Button
-                type="button"
+              <DialogAction
                 variant="danger"
-                size={48}
                 loading={remove.isPending}
                 onClick={() => remove.mutate(action.target)}
               >
                 빼기
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -509,21 +492,19 @@ function AddOperatorDialog({
       onClose={() => {
         if (!pending) onClose();
       }}
-      footer={
+      dismiss="돌아가기"
+      dismissDisabled={pending}
+      actions={
         <>
-          <Button type="button" variant="secondary" size={48} disabled={pending} onClick={onClose}>
-            돌아가기
-          </Button>
-          <Button
+          <DialogAction
             type="submit"
             form="operator-add-form"
             variant="primary"
-            size={48}
             loading={pending}
             disabled={pending || !canSubmit}
           >
             {way === "member" ? "운영자로 추가" : "초대 메일 보내기"}
-          </Button>
+          </DialogAction>
         </>
       }
     >
@@ -770,7 +751,6 @@ function Invitations({
  * server, the link shown once with a copy button (DEC-060 Follow-up 2026-11-16).
  */
 export function IssuedInvitationNotice({ issued }: { issued: IssuedNotice | null }) {
-  const [copied, setCopied] = useState("");
   if (!issued) return null;
   if (issued.delivery === "EMAIL") {
     return (
@@ -789,20 +769,7 @@ export function IssuedInvitationNotice({ issued }: { issued: IssuedNotice | null
         없어요.
       </p>
       <input className="event-home__address" readOnly aria-label="초대 링크" value={address} />
-      {copied === issued.id ? <p>복사했어요.</p> : null}
-      <Button
-        type="button"
-        variant="secondary"
-        size={40}
-        onClick={() => {
-          void navigator.clipboard.writeText(address).then(
-            () => setCopied(issued.id),
-            () => setCopied(""),
-          );
-        }}
-      >
-        복사
-      </Button>
+      <CopyButton key={issued.id} label="복사" aria-label="초대 링크 복사" copy={address} />
     </div>
   );
 }

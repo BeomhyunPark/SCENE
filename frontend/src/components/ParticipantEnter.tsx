@@ -172,7 +172,7 @@ function SignIn({ eventId, left, onSignedIn }: { eventId: string; left: boolean;
             {signInFailure(signIn.error)}
           </p>
         ) : null}
-        <Button type="submit" variant="primary" size={40} loading={signIn.isPending}>
+        <Button type="submit" variant="primary" size={40} block loading={signIn.isPending}>
           들어가기
         </Button>
       </form>
@@ -227,7 +227,7 @@ function NewPin({ name, onDone }: { name: string; onDone: () => void }) {
               : "저장하지 못했어요. 잠시 후 다시 시도해 주세요."}
           </p>
         ) : null}
-        <Button type="submit" variant="primary" size={40} loading={change.isPending}>
+        <Button type="submit" variant="primary" size={40} block loading={change.isPending}>
           번호 정하기
         </Button>
       </form>

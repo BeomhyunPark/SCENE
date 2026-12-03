@@ -13,6 +13,7 @@ import { OperatorShell } from "../OperatorShell";
 import { AUDIENCE_LABEL, noticesHref, noticeStamp, readsCopy } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
 import "./Notices.css";
+import { LoadMoreButton } from "../LoadMoreButton";
 
 const FILTERS: { status: NoticeStatus; label: string; empty: string }[] = [
   { status: "PUBLISHED", label: "발행", empty: "발행한 공지가 없어요." },
@@ -123,15 +124,7 @@ function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: stri
           </ul>
         ) : null}
         {notices.hasNextPage ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size={40}
-            loading={notices.isFetchingNextPage}
-            onClick={() => void notices.fetchNextPage()}
-          >
-            더 보기
-          </Button>
+          <LoadMoreButton loading={notices.isFetchingNextPage} onClick={() => void notices.fetchNextPage()} />
         ) : null}
       </div>
     </NoticeShell>

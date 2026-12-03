@@ -29,7 +29,7 @@ import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { ApplicantLink } from "./ApplicantLink";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { FieldScan } from "./EventFieldScan";
 import { useFieldRefresh } from "./fieldRefresh";
 import { buildGroupStats, pendingFor, publishedGroupNames } from "./fieldGroupStats";
@@ -54,6 +54,7 @@ import { useWideField } from "./useWideField";
 import "./EventField.css";
 import { expectedWhen, FIELD_STATE_LABELS, fieldCounts, fieldState, type FieldCounts } from "./fieldState";
 import type { ItemPage } from "../api/types";
+import { LoadMoreButton } from "./LoadMoreButton";
 
 const PAGE_SIZE = 50;
 const SEARCH_DELAY_MS = 250;
@@ -492,16 +493,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   </ul>
                 ) : null}
                 {roster.hasNextPage ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size={40}
-                    className="event-field__more"
-                    loading={roster.isFetchingNextPage}
-                    onClick={() => void roster.fetchNextPage()}
-                  >
-                    더 보기
-                  </Button>
+                  <LoadMoreButton loading={roster.isFetchingNextPage} onClick={() => void roster.fetchNextPage()} />
                 ) : null}
               </>
             )}
@@ -772,14 +764,14 @@ function CancelDialog({
     <ConfirmDialog
       title={`${participantLabel(item)} 님의 체크인을 취소할까요?`}
       onClose={onClose}
-      footer={
+      dismiss="돌아가기"
+      dismissDisabled={busy}
+      touch
+      actions={
         <>
-          <Button type="button" variant="secondary" size={48} disabled={busy} onClick={onClose}>
-            돌아가기
-          </Button>
-          <Button type="button" variant="danger" size={48} loading={busy} onClick={() => onConfirm(reason)}>
+          <DialogAction variant="danger" loading={busy} onClick={() => onConfirm(reason)}>
             취소하기
-          </Button>
+          </DialogAction>
         </>
       }
     >
