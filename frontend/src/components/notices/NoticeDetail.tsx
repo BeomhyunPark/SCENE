@@ -38,6 +38,7 @@ import {
 import { useNoticeAccess } from "./noticeAccess";
 import { NoticeText } from "./NoticeText";
 import "./Notices.css";
+import { RetryButton } from "../RetryButton";
 
 const READS_REFRESH_MS = 30_000;
 
@@ -138,9 +139,9 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
     content = (
       <div className="notices__retry">
         <p className="notices__support">불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(notice)}>
+        <RetryButton onClick={() => reloadQuery(notice)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </div>
     );
   } else {

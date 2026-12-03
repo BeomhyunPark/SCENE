@@ -5,10 +5,10 @@ import { isApiError } from "../api/errors";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
-import { Button } from "./Button";
 import { OperatorShell } from "./OperatorShell";
 import { loadingTitle } from "./operatorMenu";
 import "./OperatorStatus.css";
+import { RetryButton } from "./RetryButton";
 
 export function RequireOperator() {
   const location = useLocation();
@@ -29,9 +29,9 @@ export function RequireOperator() {
       <OperatorStatus
         message="불러오지 못했어요."
         action={
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(me)}>
+          <RetryButton onClick={() => reloadQuery(me)}>
             다시 시도
-          </Button>
+          </RetryButton>
         }
       />
     );

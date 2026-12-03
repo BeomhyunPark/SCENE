@@ -39,6 +39,7 @@ import { RowMenu, type RowMenuItem } from "./RowMenu";
 import { Select } from "./Select";
 import { useEventOwner } from "./useEventOwner";
 import "./EventHome.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * Event operators and, for the event owner, a direct add of organization members (DEC-076) and
@@ -106,9 +107,9 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
           {operators.isError ? (
             <>
               <p>운영자를 불러오지 못했어요.</p>
-              <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(operators)}>
+              <RetryButton onClick={() => reloadQuery(operators)}>
                 다시 시도
-              </Button>
+              </RetryButton>
             </>
           ) : null}
           {operators.data ? (
@@ -537,9 +538,9 @@ function AddOperatorDialog({
             {members.isError ? (
               <div className="event-home__invite-full">
                 <p>조직 멤버를 불러오지 못했어요.</p>
-                <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(members)}>
+                <RetryButton onClick={() => reloadQuery(members)}>
                   다시 시도
-                </Button>
+                </RetryButton>
               </div>
             ) : null}
             {membersReady && candidates.length === 0 ? (
@@ -694,9 +695,9 @@ function Invitations({
       {invitations.isError ? (
         <>
           <p>초대를 불러오지 못했어요.</p>
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(invitations)}>
+          <RetryButton onClick={() => reloadQuery(invitations)}>
             다시 시도
-          </Button>
+          </RetryButton>
         </>
       ) : null}
       {invitations.data && invitations.data.items.length === 0 ? <p>대기 중인 초대가 없어요.</p> : null}

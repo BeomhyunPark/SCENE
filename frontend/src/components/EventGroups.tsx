@@ -69,6 +69,7 @@ import { OperatorShell } from "./OperatorShell";
 import { useBoardDrag, type DragItem, type DragOver } from "./useBoardDrag";
 import { participantLabel } from "./participantLabel";
 import "./EventGroups.css";
+import { RetryButton } from "./RetryButton";
 
 type Notice = { tone: "success" | "info" | "error"; text: string };
 
@@ -156,9 +157,9 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
             ) : board.isError ? (
               <div className="event-groups__inline-error">
                 <p>편성판을 불러오지 못했어요.</p>
-                <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(board)}>
+                <RetryButton onClick={() => reloadQuery(board)}>
                   다시 시도
-                </Button>
+                </RetryButton>
               </div>
             ) : (
               <p className="event-groups__muted">편성판을 불러오는 중이에요.</p>

@@ -27,6 +27,7 @@ import { Select } from "./Select";
 import { blockedCopy, taskFieldCopy, taskStatusLabel } from "./taskCopy";
 import { periodText } from "./taskMonth";
 import "./TaskDetail.css";
+import { RetryButton } from "./RetryButton";
 
 export function TaskDetail() {
   const { eventId = "", taskId = "" } = useParams();
@@ -201,9 +202,9 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
         message="불러오지 못했어요."
         spaceName={spaceName}
         action={
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(task)}>
+          <RetryButton onClick={() => reloadQuery(task)}>
             다시 시도
-          </Button>
+          </RetryButton>
         }
       />
     );

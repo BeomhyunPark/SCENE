@@ -7,12 +7,12 @@ import { listNotices, type NoticeStatus, type OperatorNotice } from "../../api/n
 import { reloadQuery } from "../../api/queryClient";
 import { queryKeys } from "../../api/queryKeys";
 import { ButtonLink } from "../ButtonLink";
-import { Button } from "../Button";
 import { EventScreen } from "../EventScreen";
 import { OperatorShell } from "../OperatorShell";
 import { AUDIENCE_LABEL, noticesHref, noticeStamp, readsCopy } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
 import "./Notices.css";
+import { RetryButton } from "../RetryButton";
 import { LoadMoreButton } from "../LoadMoreButton";
 
 const FILTERS: { status: NoticeStatus; label: string; empty: string }[] = [
@@ -108,9 +108,9 @@ function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: stri
         {notices.isError ? (
           <div className="notices__retry">
             <p className="notices__support">불러오지 못했어요.</p>
-            <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(notices)}>
+            <RetryButton onClick={() => reloadQuery(notices)}>
               다시 시도
-            </Button>
+            </RetryButton>
           </div>
         ) : null}
         {notices.isSuccess && items.length === 0 ? <p className="notices__empty">{filter.empty}</p> : null}
