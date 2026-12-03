@@ -14,6 +14,7 @@ import { PinFields } from "./apply/PinFields";
 import { lockWait, pinProblem } from "./apply/pinRules";
 import { toAnswerItems } from "./apply/answerModel";
 import { useAnswerDraft } from "./apply/useAnswerDraft";
+import { formatPeriodTime } from "./registrationPeriod";
 
 export function PublicApply() {
   const { eventId = "", formId = "" } = useParams();
@@ -162,6 +163,7 @@ function isClosed(error: unknown): boolean {
 }
 
 function formTitle(error: unknown): string {
+  if (isApiError(error, "FORM_CLOSED") && isApiError(error) && typeof error.extensions.opensAt === "string") return "아직 신청 전이에요";
   if (isApiError(error, "FORM_CLOSED") || isApiError(error, "EVENT_ENDED")) return "신청을 받지 않아요";
   if (isApiError(error, "FORM_NOT_FOUND") || isApiError(error, "RESOURCE_NOT_FOUND")) return "신청서를 찾을 수 없어요";
   return "불러오지 못했어요";
@@ -169,14 +171,21 @@ function formTitle(error: unknown): string {
 
 function formBody(error: unknown): string {
   if (isApiError(error, "EVENT_ENDED")) return "종료된 행사에는 신청할 수 없어요.";
-  if (isApiError(error, "FORM_CLOSED")) return "지금은 신청을 받지 않아요.";
+  if (isApiError(error, "FORM_CLOSED")) return closedCopy(error);
   if (isApiError(error, "FORM_NOT_FOUND") || isApiError(error, "RESOURCE_NOT_FOUND")) return "주소를 다시 확인해 주세요.";
   return "잠시 후 다시 시도해 주세요.";
 }
 
+/** Before the opening time the server says when it opens (DEC-095); one line, nothing more. */
+function closedCopy(error: unknown): string {
+  const opensAt = isApiError(error) ? error.extensions.opensAt : undefined;
+  const when = typeof opensAt === "string" ? formatPeriodTime(opensAt) : "";
+  return when ? `${when}에 신청이 열려요.` : "지금은 신청을 받지 않아요.";
+}
+
 function submitFailure(error: unknown): string {
   if (isApiError(error, "EVENT_ENDED")) return "종료된 행사에는 신청할 수 없어요.";
-  if (isApiError(error, "FORM_CLOSED")) return "지금은 신청을 받지 않아요.";
+  if (isApiError(error, "FORM_CLOSED")) return closedCopy(error);
   if (isApiError(error, "APPLICATION_VALIDATION_FAILED")) return "입력 내용을 확인해 주세요.";
   if (isApiError(error, "PARTICIPANT_PIN_WEAK")) return "숫자 6자리를 다시 정해 주세요.";
   if (isApiError(error, "APPLICATION_ALREADY_EXISTS")) {

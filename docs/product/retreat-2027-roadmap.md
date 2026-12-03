@@ -104,7 +104,7 @@
 | A10 | 설정 카드 → 신청 열기 → 휴대폰 신청 → 다시 들어오기 → 수정 → 잠금을 운영 서버에서 누른다 | 단계별 캡처가 `docs/test_results/`에 있다 | P0 | [#249](https://github.com/BeomhyunPark/SCENE/issues/249), [#214](https://github.com/BeomhyunPark/SCENE/issues/214) |
 | A11 | 수정이 뒤 단계에 미치는 영향을 보인다: 참석 구간·숙박이 바뀐 사람의 숙소 배정을 "다시 볼 것"으로 표시한다 | 숙박을 뺀 사람이 숙소 화면에 표시된다 | P1 | G2, DEC-045 |
 | A12 | 운영자가 참가자 대신 신청을 고치고 직접 추가한다(닫힌 뒤, 현장 등록 포함). 참석 범위 수정도 이 경로다. 직접 추가한 사람에게는 임시 번호를 준다(A3b와 같은 방식) | 운영자가 고친 revision에 처리자가 남고 집계가 따라온다 | P1 | [#339](https://github.com/BeomhyunPark/SCENE/issues/339). A4와 같은 저장 방식으로 풀지 A1에서 정한다 |
-| A13 | 신청 기간을 정하면 그 시각에 열리고 닫힌다 | 정한 시각 뒤의 신청은 `FORM_CLOSED`다 | P2 | 수동 열기·닫기로 대신할 수 있다 |
+| A13 | 신청 기간을 정하면 그 시각에 열리고 닫힌다 | 정한 시각 뒤의 신청은 `FORM_CLOSED`다 | P2 | [#574](https://github.com/BeomhyunPark/SCENE/issues/574), DEC-095. 스위치가 이기고 기간은 좁히기만 한다. 서버가 요청마다 계산한다 |
 | A14 | 신청 주소를 QR 그림으로 공유한다 | "QR로 공유하기"를 누르면 QR이 뜬다 | P2 | — |
 | A15 | 행사 기간·장소를 만든 뒤에도 고친다 | 신청이 없을 때 기간을 고치면 설정 카드가 따라온다 | P2 | [#252](https://github.com/BeomhyunPark/SCENE/issues/252), DEC-092. 신청이 들어온 뒤의 기간 변경은 서버가 `EVENT_PERIOD_LOCKED`로 막는다 |
 

@@ -44,7 +44,7 @@ export function EditsSwitch({
   let note: string;
   if (ended) note = "행사가 끝나서 신청을 고칠 수 없어요.";
   // "신청은 닫혔지만" only once applications came in and were closed (#498); before opening it reads as open.
-  else if (on) note = form.acceptingApplications || !form.locked ? "참가자가 낸 신청을 직접 고칠 수 있어요." : "신청은 닫혔지만 이미 낸 신청은 고칠 수 있어요.";
+  else if (on) note = form.registration !== "CLOSED" || !form.locked ? "참가자가 낸 신청을 직접 고칠 수 있어요." : "신청은 닫혔지만 이미 낸 신청은 고칠 수 있어요.";
   else note = "참가자는 낸 신청을 보기만 해요.";
 
   return (

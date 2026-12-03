@@ -9,12 +9,17 @@ import tools.jackson.databind.JsonNode;
  * submitted application exists, so type changes, option removal, condition changes, and deletes
  * answer {@code FIELD_LOCKED} (DEC-068). {@code setup} is the operator's form setup, or null before
  * the first one is saved (DEC-070). {@code completionNotice} is the plain-text notice shown after
- * submit, or null (#406). It is never locked.
+ * submit, or null (#406). It is never locked. {@code opensAt}, {@code closesAt} are the
+ * registration period as {@code +09:00} times, and {@code registration} is the state computed now
+ * (DEC-095).
  */
 public record FormDetail(
     UUID formId,
     boolean acceptingApplications,
     boolean acceptingEdits,
+    String opensAt,
+    String closesAt,
+    RegistrationWindow.State registration,
     List<FormFieldView> fields,
     boolean locked,
     JsonNode setup,

@@ -352,6 +352,22 @@ describe("participant apply", () => {
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 
+  it("says in one line when a reserved form opens (DEC-095)", async () => {
+    server.use(
+      http.get("/api/v1/public/events/:eventId/forms/:formId", () =>
+        HttpResponse.json(
+          { type: "urn:scene:problem:test", title: "FORM_CLOSED", status: 409, detail: SECRET, code: "FORM_CLOSED", opensAt: "2026-12-15T09:00:00+09:00" },
+          { status: 409, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
+    await openApp(`/apply/${EVENT}/${FORM}`);
+    expect(await screen.findByRole("heading", { name: "아직 신청 전이에요" })).toBeInTheDocument();
+    expect(screen.getByText("12월 15일 (화) 오전 9:00에 신청이 열려요.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
+    expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
+  });
+
   it("lets an operator copy the apply address without a key", async () => {
     server.use(
       http.get("/api/v1/operator/events/:eventId/forms", () =>

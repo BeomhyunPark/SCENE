@@ -18,7 +18,9 @@ import app.scene.event.form.param.FormCompletionNoticeUpdate;
 import app.scene.event.form.param.FormInsert;
 import app.scene.event.form.param.FormKey;
 import app.scene.event.form.param.FormListQuery;
+import app.scene.event.form.param.FormPeriodUpdate;
 import app.scene.event.form.param.FormSetupUpdate;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -104,6 +106,19 @@ public class FormRepository {
       Boolean acceptingEdits) {
     return forms.updateAccepting(
         FormAcceptingUpdate.of(spaceId, eventId, formId, acceptingApplications, acceptingEdits));
+  }
+
+  /** Writes the switch and both period times together (DEC-095). A null time clears it. */
+  @Transactional
+  public int updatePeriod(
+      UUID spaceId,
+      UUID eventId,
+      UUID formId,
+      boolean acceptingApplications,
+      Instant opensAt,
+      Instant closesAt) {
+    return forms.updatePeriod(
+        FormPeriodUpdate.of(spaceId, eventId, formId, acceptingApplications, opensAt, closesAt));
   }
 
   @Transactional
