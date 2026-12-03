@@ -518,6 +518,15 @@ th[aria-sort="descending"] .roster__arrow {
   background: var(--color-bg-brand-subtle);
 }
 
+/* 합계 숫자도 칸 안 버튼(.roster__count-link)과 같은 상자에 둬서 같은 열의 숫자가 나란히 선다. */
+.roster__count-total {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 32px;
+  padding: 0 6px;
+  text-align: center;
+}
+
 .roster__bar-fill {
   display: inline-block;
   max-width: 120px;

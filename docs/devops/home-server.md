@@ -53,7 +53,7 @@ cd ~/scene/deploy/home && cp .env.example .env && chmod 600 .env
      - 받은 값을 `SCENE_GOOGLE_CLIENT_ID`·`SCENE_GOOGLE_CLIENT_SECRET`에 넣는다.
    - **첫 관리자(DEC-069):** `SCENE_BOOTSTRAP_OWNER_EMAIL`에 첫 관리자의 Google 이메일을, `SCENE_BOOTSTRAP_SPACE_NAME`에 조직 이름을 넣는다.
      - 그 계정이 처음 로그인할 때 조직이 아직 없으면 조직을 만들고 OWNER로 넣는다. 한 번만 일어난다.
-   - **체크인 QR(DEC-071):** `SCENE_CHECKIN_CODE_SECRET`에 `openssl rand -base64 32`로 만든 값을 넣는다. 비어 있으면 QR 체크인이 꺼지고 수동 체크인만 된다. 행사 기간에 바꾸면 이미 보여 준 QR이 모두 무효가 된다.
+   - **체크인 QR(DEC-071):** `SCENE_CHECKIN_CODE_SECRET`에 `openssl rand -base64 32`로 만든 값을 넣는다. 필수 값이라 비어 있으면 compose가 서버를 띄우지 않는다(#519. 예전에는 조용히 QR 체크인만 꺼져 참가자 QR이 `404`였다). 행사 기간에 바꾸면 이미 보여 준 QR이 모두 무효가 된다.
    - **초대 메일(#470):** 비워 두면 초대 링크를 화면에서 한 번 보여 주고 운영자가 직접 전달한다. 메일로 바로 보내려면:
      - 보낼 Gmail 계정에서 2단계 인증을 켜고 Google 계정 → 보안 → 앱 비밀번호에서 16자리 비밀번호를 만든다.
      - `SCENE_MAIL_ENABLED=true`, `SCENE_MAIL_HOST=smtp.gmail.com`, `SCENE_MAIL_PORT=587`, `SCENE_MAIL_USERNAME=<그 Gmail 주소>`, `SCENE_MAIL_PASSWORD=<앱 비밀번호>`, `SCENE_MAIL_FROM=SCENE <그 Gmail 주소>`를 넣는다. 메일 속 주소는 `https://${SCENE_HOST}`로 자동으로 만든다.
@@ -143,9 +143,30 @@ age -d -i scene-backup.key scene-YYYYMMDD-HHMMSS.sql.gz.age | gunzip | docker co
 
 **현장에서 한도 올리기(배포 없이).** 숫자는 `deploy/home/.env`의 `SCENE_PARTICIPANT_*`로 바꾼다(비우면 기본값). 수련회 당일 와이파이에서 여러 사람이 `429`("요청이 너무 많아요", "시도가 너무 많아요")를 보면 `.env`에 예를 들어 `SCENE_PARTICIPANT_IPFAILURELIMIT=1000`, `SCENE_PARTICIPANT_SUBMITIPLIMIT=5000`을 넣고 `cd ~/scene/deploy/home && docker compose up -d backend`를 실행한다. 백엔드만 다시 뜨고(약 1분) 코드는 바뀌지 않으므로 배포 동결 중에도 된다. 카운터와 잠금은 다시 뜨면서 모두 풀린다. 한 사람의 잠금만 풀려면 운영자가 참가 현황에서 6자리를 초기화한다.
 
-**참가자 화면 갱신 주기(배포 없이).** 참가자 화면은 `GET /api/v1/participant/updates`를 `pollAfterSeconds`(기본 25초, 화면이 ±20%로 불러 20–30초) 안팎마다 부른다(DEC-080, #423, #425). 서버가 느리면 `.env`에 `SCENE_PARTICIPANT_POLLAFTERSECONDS=60`처럼 넣고(10–300, 밖의 값은 가까운 끝으로 맞춘다) `docker compose up -d backend`를 실행한다. 화면은 다음 확인부터 새 주기를 쓴다. 참가자 조회 경로(`/api/v1/participant/**` GET)에는 IP 제한이 없다(서버·nginx·위 Cloudflare 규칙 모두). 200명이 같은 와이파이에서 25초 안팎마다 불러도(초당 8건 안팎) 막히지 않는다.
+**참가자 화면 갱신 주기(배포 없이).** 참가자 화면은 `GET /api/v1/participant/updates`를 `pollAfterSeconds`(기본 25초, 화면이 ±20%로 불러 20–30초) 안팎마다 부른다(DEC-080, #423, #425). 서버가 느리면 `.env`에 `SCENE_PARTICIPANT_POLLAFTERSECONDS=60`처럼 넣고(10–300, 밖의 값은 가까운 끝으로 맞춘다) `docker compose up -d backend`를 실행한다. 화면은 다음 확인부터 새 주기를 쓴다. 참가자 조회 경로(`/api/v1/participant/**` GET)에는 IP 제한이 없다(서버·nginx·위 Cloudflare 규칙 모두). 200명이 같은 와이파이에서 25초 안팎마다 불러도(초당 8건 안팎) 막히지 않는다. 부하 확인 결과 25초 그대로가 권장이고, 열어 둔 화면 2,000개까지 오류가 없었다([부하 확인](load-check.md), J6).
 
 **운영자 화면 갱신 주기(배포 없이).** 운영자 화면은 보이는 동안 `GET /api/v1/operator/events/{eventId}/updates`를 `pollAfterSeconds`(기본 15초) 안팎마다 불러 알림 배지를 갱신한다(DEC-080 §7.5, #436). 바꾸려면 `.env`에 `SCENE_OPERATOR_POLLAFTERSECONDS=30`처럼 넣고(10–300) `docker compose up -d backend`를 실행한다. 이 경로에도 IP 제한이 없다(운영진도 같은 와이파이를 쓴다).
+
+### 웹 푸시 키 (D7, DEC-098, #582)
+
+참가자가 "알림 받기"를 켠 휴대폰에 새 공지·일정 변경을 휴대폰 알림으로 보낸다. 키가 없으면 푸시만 꺼지고(화면에 스위치가 나오지 않는다) 서버와 다른 기능은 그대로다. 키가 틀려도 서버는 뜨고 로그에 `web push is off: …` 한 줄만 남는다.
+
+1. **키 한 쌍을 Surface에서 만든다(한 번).** 개인 키는 `.env`에만 둔다. 저장소·대화·메신저에 붙여 넣지 않는다.
+   ```bash
+   openssl ecparam -name prime256v1 -genkey -noout -out /tmp/vapid.pem
+   openssl ec -in /tmp/vapid.pem -pubout -outform DER | tail -c 65 | base64 | tr '/+' '_-' | tr -d '=\n'; echo   # 공개 키
+   openssl ec -in /tmp/vapid.pem -outform DER | head -c 39 | tail -c 32 | base64 | tr '/+' '_-' | tr -d '=\n'; echo  # 개인 키
+   rm /tmp/vapid.pem
+   ```
+   공개 키는 `B`로 시작하는 87자, 개인 키는 43자다.
+2. `~/scene/deploy/home/.env`에 `SCENE_PUSH_VAPIDPUBLICKEY=`(공개 키), `SCENE_PUSH_VAPIDPRIVATEKEY=`(개인 키)를 채운다. `SCENE_PUSH_SUBJECT`는 compose가 `https://${SCENE_HOST}`로 넣는다.
+3. `cd ~/scene/deploy/home && docker compose up -d backend` → `docker compose logs backend | grep -i "web push"`에 `web push is off`가 **없으면** 켜진 것이다.
+4. 휴대폰 확인: 안드로이드 Chrome은 참가자 화면 → 종(알림함) → "알림 받기"를 켜고 허용. iPhone은 Safari에서 공유 → **홈 화면에 추가** → 홈 화면 아이콘으로 열어야 "알림 받기"가 보인다(iOS 16.4 이상). 운영자가 전체 공지를 발행하면 화면을 닫은 휴대폰에 알림이 온다.
+
+- **키를 바꾸지 않는다.** 바꾸면 이미 켠 휴대폰은 알림이 끊기고, 참가자가 알림함에서 다시 켜야 한다. 키를 잃었으면 새로 만들고 공지로 다시 켜 달라고 안내한다.
+- **밖으로 나가는 연결이 생긴다.** 서버가 푸시 서비스로 HTTPS(443) 요청을 보낸다: `fcm.googleapis.com`(안드로이드 Chrome·삼성 인터넷), `web.push.apple.com`(iPhone), `updates.push.services.mozilla.com`(Firefox), `*.notify.windows.com`(Windows Edge). 이 밖의 주소로 된 구독은 서버가 받지 않는다(`scene.push.allowed-hosts`). 집 공유기·방화벽에서 나가는 연결을 막고 있다면 이 호스트를 연다. 들어오는 포트는 늘지 않는다.
+- 보내기는 공지 발행·일정 공개 요청이 끝난 **뒤** 서버 안의 작은 작업 줄(스레드 4개)에서 한다. 푸시 서비스가 느리거나 실패해도 발행은 실패하지 않고, 다시 보내지 않는다(알림함에는 남는다). 푸시 서비스가 "없는 구독"(404·410)이라 하면 그 구독을 지운다. 실패는 `docker compose logs backend | grep "push to"`로 본다(주소는 호스트만 남긴다).
+- 끄려면: `.env`의 두 값을 비우고 `docker compose up -d backend`. 화면의 스위치가 사라지고, 저장된 구독은 남지만 보내지 않는다.
 
 IP는 nginx가 넘기는 `CF-Connecting-IP`(→ `X-Forwarded-For`, `SERVER_FORWARD_HEADERS_STRATEGY=framework`)다. Cloudflare를 거치지 않는 요청은 없으므로 이 값을 믿는다.
 

@@ -664,7 +664,9 @@ function Pivot({ column, rows, onPick }: { column: ColumnDef; rows: readonly Tab
         <tfoot>
           <tr>
             <th scope="row">필터링된 인원</th>
-            <td>{rows.length}</td>
+            <td>
+              <span className="roster__count-total">{rows.length}</span>
+            </td>
             <td />
           </tr>
         </tfoot>
@@ -712,7 +714,9 @@ function Cross({ a, b, rows, onPick }: { a: ColumnDef; b: ColumnDef; rows: reado
                   </td>
                 );
               })}
-              <td>{cross.rowTotals[row.key] ?? 0}</td>
+              <td>
+                <span className="roster__count-total">{cross.rowTotals[row.key] ?? 0}</span>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -720,9 +724,13 @@ function Cross({ a, b, rows, onPick }: { a: ColumnDef; b: ColumnDef; rows: reado
           <tr>
             <th scope="row">합</th>
             {cross.columns.map((column) => (
-              <td key={column.key}>{cross.columnTotals[column.key] ?? 0}</td>
+              <td key={column.key}>
+                <span className="roster__count-total">{cross.columnTotals[column.key] ?? 0}</span>
+              </td>
             ))}
-            <td>{rows.length}</td>
+            <td>
+              <span className="roster__count-total">{rows.length}</span>
+            </td>
           </tr>
         </tfoot>
       </table>

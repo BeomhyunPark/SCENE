@@ -3,6 +3,7 @@ package app.scene.event.notification;
 import app.scene.event.notification.mapper.NotificationMapper;
 import app.scene.event.notification.mapper.NotificationQueryMapper;
 import app.scene.event.notification.param.NotificationParam;
+import app.scene.event.notification.push.ParticipantPush;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -31,6 +32,10 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Two makers for the same recipient, kind and target at the same instant can each leave one
  * unread row; callers that publish hold the event row lock, so this does not happen in practice.
  *
+ * <p><b>Push.</b> {@link #toParticipants} hands the same recipients to {@link ParticipantPush},
+ * which sends a web push after commit for the kinds it sends (D7, DEC-098). Who gets what is
+ * decided here only.
+ *
  * <p><b>Reading.</b> {@link #summary} (latest {@code seq} and unread count, one statement), {@link
  * #page}, {@link #markRead}. For notices: {@link #markTargetReadForAll} when a notice is archived
  * and {@link #unreadTargets} for the list's {@code unread} flag.
@@ -46,19 +51,26 @@ public class Notifications {
   private final NotificationMapper notifications;
   private final NotificationQueryMapper queries;
   private final Clock clock;
+  private final ParticipantPush push;
 
   public Notifications(
-      NotificationMapper notifications, NotificationQueryMapper queries, Clock clock) {
+      NotificationMapper notifications,
+      NotificationQueryMapper queries,
+      Clock clock,
+      ParticipantPush push) {
     this.notifications = notifications;
     this.queries = queries;
     this.clock = clock;
+    this.push = push;
   }
 
   /** One notification for each participant id, in the caller's transaction. Returns rows made. */
   @Transactional(propagation = Propagation.MANDATORY)
   public int toParticipants(
       UUID spaceId, UUID eventId, Collection<UUID> participantIds, NotificationDraft draft) {
-    return insert(spaceId, eventId, RecipientKind.PARTICIPANT, participantIds, draft);
+    int made = insert(spaceId, eventId, RecipientKind.PARTICIPANT, participantIds, draft);
+    push.notified(spaceId, eventId, participantIds, draft);
+    return made;
   }
 
   /** One notification for each operator user id, in the caller's transaction. */

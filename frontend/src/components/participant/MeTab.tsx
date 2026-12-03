@@ -25,6 +25,7 @@ import { useParticipantFeed } from "./participantFeed";
 import { participantPath } from "./participantTabs";
 import { useSessionGuard } from "./sessionGuard";
 import { participantCardQuery } from "./updateTargets";
+import { forgetPushOnThisPhone } from "../../pwa/participantPush";
 import { RetryButton } from "../RetryButton";
 import { clearOfflineSnapshot } from "./offlineSnapshot";
 
@@ -460,6 +461,7 @@ function Logout({ onLeave }: { onLeave: () => void }) {
     // Without a connection the session stays on the server, but the offline copy leaves the phone now (B6 #549).
     onError: () => {
       clearOfflineSnapshot();
+      forgetPushOnThisPhone();
       setFailed(true);
     },
   });
