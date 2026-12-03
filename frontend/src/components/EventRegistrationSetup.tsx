@@ -28,7 +28,6 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { Switch } from "./Switch";
-import { VisibilityToggle } from "./VisibilityToggle";
 import { CompletionNoticeEditor } from "./formBuilder/CompletionNoticeEditor";
 import { FormPreview } from "./formBuilder/FormPreview";
 import { QuestionEditor } from "./formBuilder/QuestionEditor";
@@ -93,7 +92,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [banner, setBanner] = useState("");
   const [setupError, setSetupError] = useState("");
   const [pending, setPending] = useState(false);
-  /** The question whose 사용·숨기기 is saving, so only its switch spins. */
+  /** The question whose 사용 switch is saving, so only its switch spins. */
   const [saving, setSaving] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | "open" | { remove: FormField }>(null);
   // Unsaved completion notice text, so the preview follows the editor. Null until it is edited.
@@ -536,10 +535,13 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                           ) : null}
                           {field.kind === "CUSTOM" && !field.presetKey ? (
                             locked ? (
-                              <VisibilityToggle
-                                aria-label={`${field.label} 숨기기`}
-                                hidden={field.hidden}
-                                onChange={(hidden) => void setHidden(field, hidden)}
+                              <Switch
+                                size="s"
+                                label="사용"
+                                aria-label={`${field.label} 사용`}
+                                checked={!field.hidden}
+                                pending={saving === field.fieldId}
+                                onChange={(on) => void setHidden(field, !on)}
                               />
                             ) : (
                               <Button

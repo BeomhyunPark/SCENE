@@ -90,7 +90,7 @@ async function questions(size) {
   await shot(page, row("또래"), `question-toggle-off-${size}`);
   await shot(page, row("식사"), `question-shown-${size}`);
   await holdWrites(page);
-  await row("식사").locator("button", { hasText: /숨기기|다시 보이기/ }).click();
+  await row("식사").locator('button:has-text("숨기기"), button:has-text("다시 보이기"), [role="switch"]').first().click();
   await shot(page, row("식사"), `question-saving-${size}`);
   await page.evaluate(() => window.__release.forEach((go) => go()));
   await row("식사").getByText("숨김").waitFor();

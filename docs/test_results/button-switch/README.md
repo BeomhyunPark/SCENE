@@ -14,12 +14,11 @@ node docs/test_results/button-switch/switch-shots.mjs http://localhost:5199 docs
 | 신청 수정 받기 | `edits-on` | `edits-saving` | `edits-off` | `edits-cannot-open` (시작 전 행사) |
 | 조원 명단 공개 | `roster-on` | `roster-saving` | `roster-off` | 권한 없음·보관 행사는 스위치 없음(그대로) |
 | 질문 줄: 또래 "사용" | `question-toggle-on` | — | `question-toggle-off` | — |
-| 질문 줄: 직접 만든 질문 숨기기 | `question-shown` | `question-saving` | `question-hidden` | — |
+| 질문 줄: 직접 만든 질문 "사용"(신청 뒤 숨기기) | `question-shown` | `question-saving` | `question-hidden` | — |
 
 ## 고른 형태
 - 설정 한 줄(수정 받기, 명단 공개): 스위치. 제목이 이름이고(`aria-labelledby`), 저장이 끝나야 움직인다. 저장 중에는 손잡이가 돌고 누름을 무시한다. 시작 전 행사는 꺼진 채 흐리게, 안내 문구는 그대로.
-- 자동 질문·또래 켜기/끄기: 같은 스위치의 작은 크기 + "사용" 글자. "질문을 쓸지"라는 설정이라 스위치가 맞다.
-- 직접 만든 질문의 숨기기(신청이 들어온 뒤 삭제 대신): 눈 아이콘 토글(`aria-pressed`). 줄 안의 작은 동작이고, 답은 지우지 않고 참가자 화면에서만 감추는 것이라 "사용 끄기"와 구별했다. 숨긴 동안 눌린 모양 + 줄 위 "숨김" 칩.
+- 질문 줄(자동 질문·또래 켜기/끄기, 신청이 들어온 뒤 직접 만든 질문의 숨기기): 같은 스위치의 작은 크기 + "사용" 글자로 통일(사용자 결정, 2026-12-03). 켜짐 = 참가자 신청서에 나옴. 꺼진 줄에는 지금처럼 "꺼짐"/"숨김" 칩이 함께 보인다. 처음에는 숨기기를 눈 아이콘 토글로 나눴다가 통일했다.
 
 ## 검증
 - `pnpm lint`, `pnpm typecheck`, `pnpm test` 통과

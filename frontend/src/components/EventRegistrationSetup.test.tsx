@@ -217,11 +217,11 @@ describe("event registration setup", () => {
     renderSetup();
     expect(await screen.findByText(/신청이 들어와서/, {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "식사 삭제" })).not.toBeInTheDocument();
-    const hide = screen.getByRole("button", { name: "식사 숨기기" });
-    expect(hide).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(hide);
+    const use = screen.getByRole("switch", { name: "식사 사용" });
+    expect(use).toBeChecked();
+    fireEvent.click(use);
     expect(await screen.findByText("숨김")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "식사 숨기기" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("switch", { name: "식사 사용" })).not.toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "식사 수정" }));
     expect(screen.getByRole("combobox", { name: "답변 유형" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "보기 1 지우기" })).toBeDisabled();
