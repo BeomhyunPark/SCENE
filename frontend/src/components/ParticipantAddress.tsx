@@ -64,7 +64,6 @@ function EntryAddress({ eventId }: { eventId: string }) {
             <span className="address-sheet__value" data-testid="entry-address">
               {address}
             </span>
-            <p className="address-sheet__hint">신청을 받는 동안은 신청서가, 그 뒤에는 신청한 사람이 들어오는 화면이 열려요.</p>
             <AddressQr value={address} label="참가 주소 QR" />
             {copied ? (
               <p className="address-sheet__hint" role="status">

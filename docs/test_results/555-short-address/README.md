@@ -14,7 +14,7 @@
 ## 캡처
 | 단계 | 1440 | 390 |
 |---|---|---|
-| 운영자 "주소·QR" 창: 주소 하나, QR 하나 | [1-address-dialog-1440.png](1-address-dialog-1440.png) | [1-address-dialog-390.png](1-address-dialog-390.png) |
+| 운영자 "주소·QR" 창: 주소 하나, QR 하나(안내 문구 없음, 사용자 결정) | [1-address-dialog-1440.png](1-address-dialog-1440.png) | [1-address-dialog-390.png](1-address-dialog-390.png) |
 | 신청 받는 중 짧은 주소 → 신청서("이미 신청했다면 들어가기") | [2-open-apply-1440.png](2-open-apply-1440.png) | [2-open-apply-390.png](2-open-apply-390.png) |
 | 신청 닫은 뒤 같은 주소 → 들어오기 | [3-closed-signin-1440.png](3-closed-signin-1440.png) | [3-closed-signin-390.png](3-closed-signin-390.png) |
 
