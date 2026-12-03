@@ -58,6 +58,7 @@ for (const [size, options] of Object.entries(sizes)) {
   await pages.waitFor({ timeout: 10000 });
   await pages.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${outDir}/${prefix}-event-list-pages-${size}.png` });
+  await pages.screenshot({ path: `${outDir}/crop-${prefix}-pages-${size}.png` });
   console.log(`${prefix} ${size} pages current:`, await page.locator('.event-list__pages [aria-current="page"]').allInnerTexts());
 
   // 2. 일정표 보기 전환(넓은 화면에서만 보인다)
@@ -70,6 +71,7 @@ for (const [size, options] of Object.entries(sizes)) {
   else await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(200);
   await page.screenshot({ path: `${outDir}/${prefix}-schedule-${size}.png` });
+  if (await views.count()) await views.screenshot({ path: `${outDir}/crop-${prefix}-schedule-${size}.png` });
   const day = page.getByRole("button", { name: "하루 보기" });
   if (await day.count()) {
     await day.click();
@@ -88,6 +90,7 @@ for (const [size, options] of Object.entries(sizes)) {
   await page.getByRole("button", { name: "다른 추천도 보기" }).waitFor({ timeout: 10000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${outDir}/${prefix}-tasks-${size}.png` });
+  await page.locator(".event-tasks__toolbar").screenshot({ path: `${outDir}/crop-${prefix}-tasks-toolbar-${size}.png` });
   const type = page.getByRole("button", { name: "캠프" }).first();
   if (await type.count()) {
     await type.click();
@@ -97,6 +100,7 @@ for (const [size, options] of Object.entries(sizes)) {
   await page.getByRole("button", { name: "공통" }).scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${outDir}/${prefix}-tasks-more-${size}.png` });
+  await page.locator(".task-suggest").screenshot({ path: `${outDir}/crop-${prefix}-suggest-${size}.png` });
   await page.getByRole("button", { name: "월" }).click();
   await page.waitForTimeout(400);
   await page.evaluate(() => window.scrollTo(0, 0));
