@@ -11,11 +11,13 @@ const { chromium } = require("playwright");
 const base = process.argv[2] ?? "http://localhost:4173";
 const out = process.argv[3] ?? ".";
 const OWNER = "00000000-0000-4000-8000-000000000001";
+const COLLABORATOR = "00000000-0000-4000-8000-000000000586"; // event STAFF of Local event, no organization
+const PHONE_ERROR = "전화번호 형식을 확인해 주세요. 예: 010-1234-5678";
 const runs = [
   { width: 1440, height: 900, user: "00000000-0000-4000-8000-000000000584", email: "saebit@example.com",
-    values: ["새빛교회", "서울 강남구", "02-123-4567", "박새빛 목사"] },
+    values: ["새빛교회", "서울 강남구", "0212345678", "박새빛 목사"], stored: "02-1234-5678" },
   { width: 390, height: 844, user: "00000000-0000-4000-8000-000000000585", email: "hanbit@example.com",
-    values: ["한빛선교회", "부산 해운대구", "051-987-6543", "최한빛"] },
+    values: ["한빛선교회", "부산 해운대구", "051 987 6543", "최한빛"], stored: "051-987-6543" },
 ];
 const results = [];
 const check = (name, ok, detail = "") => results.push(`${ok ? "PASS" : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`);
@@ -72,7 +74,14 @@ for (const run of runs) {
   await shot("3-register");
 
   const labels = ["교회·단체명", "지역", "대표 연락처", "대표자 또는 담당 목회자 성명"];
-  for (let i = 0; i < labels.length; i++) await page.getByRole("textbox", { name: labels[i] }).fill(run.values[i]);
+  // A contact that is not a Korean phone number: one line under the field, no dialog.
+  for (let i = 0; i < labels.length; i++) await page.getByRole("textbox", { name: labels[i] }).fill(i === 2 ? "1234" : run.values[i]);
+  await page.getByRole("button", { name: "교회·단체 만들기" }).click();
+  await page.getByText(PHONE_ERROR).waitFor();
+  check(`${w} register phone error, no dialog`, (await page.getByRole("dialog").count()) === 0);
+  await shot("3b-register-phone-error");
+  await page.getByRole("textbox", { name: "대표 연락처" }).fill(run.values[2]);
+  check(`${w} phone line goes away`, (await page.getByText(PHONE_ERROR).count()) === 0);
   await page.getByRole("button", { name: "교회·단체 만들기" }).click();
   await page.getByRole("dialog", { name: "조직을 만들 권한이 있나요?" }).waitFor();
   await shot("4-authority");
@@ -86,7 +95,10 @@ for (const run of runs) {
   const mine = spaces.body.items[0];
   check(`${w} one space as OWNER`, spaces.body.items.length === 1 && mine.role === "OWNER", JSON.stringify(mine));
   const profile = await api(page, "GET", `/api/v1/operator/spaces/${mine.spaceId}/profile`);
-  check(`${w} four values stored`, JSON.stringify([profile.body.name, profile.body.region, profile.body.contactPhone, profile.body.leaderName]) === JSON.stringify(run.values));
+  check(`${w} four values stored, phone hyphenated`, JSON.stringify([profile.body.name, profile.body.region, profile.body.contactPhone, profile.body.leaderName]) === JSON.stringify([run.values[0], run.values[1], run.stored, run.values[3]]), profile.body.contactPhone);
+  const badPhone = await api(page, "PUT", `/api/v1/operator/spaces/${mine.spaceId}/profile`, {
+    name: run.values[0], region: run.values[1], contactPhone: "(02)123-4567", leaderName: run.values[3] });
+  check(`${w} server refuses a bad phone`, badPhone.status === 400 && badPhone.body.errors?.[0]?.field === "contactPhone", `${badPhone.status} ${JSON.stringify(badPhone.body?.errors)}`);
   const again = await api(page, "POST", "/api/v1/operator/spaces", {
     name: "두 번째", region: "r", contactPhone: "p", leaderName: "l", authorityConfirmed: true });
   check(`${w} second create refused`, again.status === 409 && again.body.code === "CONFLICT", `${again.status} ${again.body?.code}`);
@@ -105,12 +117,34 @@ for (const run of runs) {
   await page.getByRole("heading", { name: "조직 정보" }).waitFor();
   await page.getByRole("textbox", { name: "교회·단체명" }).waitFor();
   await shot("6-settings");
+  await page.getByRole("textbox", { name: "대표 연락처" }).fill("02-12");
+  await page.getByRole("button", { name: "저장" }).click();
+  await page.getByText(PHONE_ERROR).waitFor();
+  await shot("6b-settings-phone-error");
+  await page.getByRole("textbox", { name: "대표 연락처" }).fill(run.stored);
   await page.getByRole("textbox", { name: "지역" }).fill(`${run.values[1]} 1`);
   await page.getByRole("button", { name: "저장" }).click();
   await page.getByText("저장했어요.").waitFor();
   await shot("7-settings-saved");
   const after = await api(page, "GET", `/api/v1/operator/spaces/${mine.spaceId}/profile`);
   check(`${w} settings save reaches the server`, after.body.region === `${run.values[1]} 1`);
+  await context.close();
+}
+
+// No organization, only an event they help on: a quiet register line under 협력 중인 행사.
+for (const width of [1440, 390]) {
+  const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  await page.goto(`${base}/`);
+  await devLogin(page, COLLABORATOR, "collab@example.com");
+  await page.goto(`${base}/events`);
+  await page.getByRole("heading", { name: "협력 중인 행사" }).waitFor();
+  const link = page.getByRole("link", { name: "새 교회·단체 등록" });
+  check(`${width} collaborator sees register line`, (await link.count()) === 1);
+  await page.screenshot({ path: `${out}/9-collaborator-only-${width}.png`, fullPage: true });
+  await link.click();
+  await page.getByRole("textbox", { name: "교회·단체명" }).waitFor();
+  check(`${width} collaborator register line opens the form`, page.url().endsWith("/register-organization"));
   await context.close();
 }
 
