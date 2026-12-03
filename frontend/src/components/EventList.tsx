@@ -65,9 +65,16 @@ export function EventList() {
     />
   );
   if (!spaces.space && (operated.data?.page.totalItems ?? 0) > 0) {
+    // No organization of their own, only events they help on: they may still register one
+    // (DEC-097), from a quiet line under the list.
     return (
       <OperatorShell title="행사" framed>
-        <div className="event-list__body">{collaborations}</div>
+        <div className="event-list__body">
+          {collaborations}
+          <Link className="event-list__register scene-press scene-press--text" to="/register-organization">
+            새 교회·단체 등록
+          </Link>
+        </div>
       </OperatorShell>
     );
   }

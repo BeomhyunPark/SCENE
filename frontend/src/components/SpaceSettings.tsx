@@ -7,7 +7,7 @@ import { getSpaceProfile, replaceSpaceProfile, type SpaceProfile, type SpaceProf
 import { Button } from "./Button";
 import { SpacePage } from "./SpacePage";
 import { SpaceProfileFields } from "./SpaceProfileFields";
-import { profileReady, trimmedProfile } from "./spaceProfile";
+import { isPhoneRejected, phoneValid, profileReady, trimmedProfile } from "./spaceProfile";
 
 /**
  * Organization settings. Members and invitations moved to the 멤버 page (/members, #376). The four
@@ -70,10 +70,13 @@ function SpaceProfileForm({ spaceId, saved }: { spaceId: string; saved: SpacePro
   const queryClient = useQueryClient();
   const [values, setValues] = useState(() => valuesOf(saved));
   const [done, setDone] = useState(false);
+  const [checkPhone, setCheckPhone] = useState(false);
   const save = useMutation({
     mutationFn: () => replaceSpaceProfile(spaceId, trimmedProfile(values)),
     onSuccess: (next) => {
       queryClient.setQueryData(queryKeys.spaceProfile(spaceId), next);
+      // The server stores one hyphenated phone form; show what was saved.
+      setValues(valuesOf(next));
       // The name shows in the shell, event list and event header; they all read the space list.
       void queryClient.invalidateQueries({ queryKey: queryKeys.spaces });
       void queryClient.invalidateQueries({ queryKey: ["events"] });
@@ -88,6 +91,10 @@ function SpaceProfileForm({ spaceId, saved }: { spaceId: string; saved: SpacePro
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!profileReady(values) || !changed || save.isPending) return;
+    if (!phoneValid(values)) {
+      setCheckPhone(true);
+      return;
+    }
     save.mutate();
   }
 
@@ -98,6 +105,8 @@ function SpaceProfileForm({ spaceId, saved }: { spaceId: string; saved: SpacePro
         classPrefix="space-profile"
         values={values}
         disabled={save.isPending}
+        checkPhone={checkPhone}
+        phoneRejected={isPhoneRejected(save.error)}
         onChange={(next) => {
           setDone(false);
           save.reset();
@@ -108,7 +117,7 @@ function SpaceProfileForm({ spaceId, saved }: { spaceId: string; saved: SpacePro
         <Button type="submit" variant="primary" size={40} disabled={!profileReady(values) || !changed || save.isPending}>
           {save.isPending ? "저장하는 중…" : "저장"}
         </Button>
-        {save.isError ? (
+        {save.isError && !isPhoneRejected(save.error) ? (
           <p className="space-profile__note space-profile__note--error" role="alert">
             저장하지 못했어요. 다시 시도해 주세요.
           </p>

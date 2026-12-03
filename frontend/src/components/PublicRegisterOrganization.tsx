@@ -13,7 +13,7 @@ import { Button } from "./Button";
 import { PublicCreateAuthorityDialog } from "./PublicCreateAuthorityDialog";
 import { PublicJoinRequestDialog } from "./PublicJoinRequestDialog";
 import { SpaceProfileFields } from "./SpaceProfileFields";
-import { emptyProfile, profileReady, trimmedProfile } from "./spaceProfile";
+import { emptyProfile, isPhoneRejected, phoneValid, profileReady, trimmedProfile } from "./spaceProfile";
 import "./PublicRegisterOrganization.css";
 
 /** Development-only sample of the duplicate hint; there is no real organization search yet (#356). */
@@ -104,6 +104,8 @@ function RegisterForm() {
   const [values, setValues] = useState(emptyProfile);
   const [joinOpen, setJoinOpen] = useState(false);
   const [authorityOpen, setAuthorityOpen] = useState(false);
+  const [checkPhone, setCheckPhone] = useState(false);
+  const [phoneRejected, setPhoneRejected] = useState(false);
   const prototypes = prototypeScreensEnabled();
   const match = prototypes && showsSample(values.name);
   const ready = profileReady(values);
@@ -113,11 +115,21 @@ function RegisterForm() {
       await queryClient.invalidateQueries({ queryKey: queryKeys.spaces });
       navigate("/events", { replace: true });
     },
+    onError: (error) => {
+      if (isPhoneRejected(error)) {
+        setAuthorityOpen(false);
+        setPhoneRejected(true);
+      }
+    },
   });
 
   function hold(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!ready) {
+      return;
+    }
+    if (!phoneValid(values)) {
+      setCheckPhone(true);
       return;
     }
     create.reset();
@@ -128,7 +140,16 @@ function RegisterForm() {
     <RegisterFrame>
       <p className="public-register__support">조직을 만들면 이 계정이 첫 Owner가 돼요.</p>
       <form className="public-register__form" onSubmit={hold}>
-        <SpaceProfileFields idPrefix="register" values={values} onChange={setValues} />
+        <SpaceProfileFields
+          idPrefix="register"
+          values={values}
+          checkPhone={checkPhone}
+          phoneRejected={phoneRejected}
+          onChange={(next) => {
+            if (next.contactPhone !== values.contactPhone) setPhoneRejected(false);
+            setValues(next);
+          }}
+        />
         {match ? (
           <div className="public-register__match">
             <p className="public-register__hint">이미 등록된 교회일 수 있어요</p>

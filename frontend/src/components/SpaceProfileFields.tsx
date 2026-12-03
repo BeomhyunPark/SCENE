@@ -1,5 +1,7 @@
 import type { SpaceProfileValues } from "../api/spaces";
-import { SPACE_PROFILE_FIELDS as FIELDS } from "./spaceProfile";
+import { useState } from "react";
+import { normalizeKoreanPhone } from "../api/koreanPhone";
+import { PHONE_ERROR, SPACE_PROFILE_FIELDS as FIELDS } from "./spaceProfile";
 
 
 /**
@@ -12,22 +14,34 @@ export function SpaceProfileFields({
   values,
   onChange,
   disabled = false,
+  checkPhone = false,
+  phoneRejected = false,
 }: {
   idPrefix: string;
   classPrefix?: string;
   values: SpaceProfileValues;
   onChange: (values: SpaceProfileValues) => void;
   disabled?: boolean;
+  /** Show the phone line now, e.g. after a submit, without waiting for the field to lose focus. */
+  checkPhone?: boolean;
+  /** The server refused the number. */
+  phoneRejected?: boolean;
 }) {
+  const [phoneLeft, setPhoneLeft] = useState(false);
+  const phoneWrong =
+    phoneRejected ||
+    ((phoneLeft || checkPhone) && values.contactPhone.trim() !== "" && normalizeKoreanPhone(values.contactPhone) === null);
   const field = (index: number) => {
     const item = FIELDS[index];
     const id = `${idPrefix}-${item.key}`;
+    const phone = item.key === "contactPhone";
+    const wrong = phone && phoneWrong;
     return (
       <div className={`${classPrefix}__field`}>
         <label className={`${classPrefix}__label`} htmlFor={id}>
           {item.label}
         </label>
-        <span className={`${classPrefix}__control`}>
+        <span className={wrong ? `${classPrefix}__control ${classPrefix}__control--error` : `${classPrefix}__control`}>
           <input
             id={id}
             type={item.type}
@@ -37,9 +51,17 @@ export function SpaceProfileFields({
             maxLength={item.maxLength}
             value={values[item.key]}
             disabled={disabled}
+            aria-invalid={wrong || undefined}
+            aria-describedby={wrong ? `${id}-error` : undefined}
+            onBlur={phone ? () => setPhoneLeft(true) : undefined}
             onChange={(event) => onChange({ ...values, [item.key]: event.target.value })}
           />
         </span>
+        {wrong ? (
+          <p id={`${id}-error`} className={`${classPrefix}__error`}>
+            {PHONE_ERROR}
+          </p>
+        ) : null}
       </div>
     );
   };

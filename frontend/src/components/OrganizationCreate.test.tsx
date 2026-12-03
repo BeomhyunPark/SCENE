@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { login } from "../api/session";
@@ -187,5 +187,105 @@ describe("organization information on settings (DEC-097)", () => {
     expect(await screen.findByRole("heading", { name: "조직에서 나가기" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "조직 정보" })).toBeNull();
     expect(operatorRequests.some((request) => request.url.endsWith("/profile"))).toBe(false);
+  });
+});
+
+const COLLAB_EVENT = {
+  eventId: "00000000-0000-4000-8000-0000000005a4",
+  name: "연합 수련회",
+  lifecycleStatus: "DRAFT",
+  startDate: null,
+  endDate: null,
+  place: null,
+  eventType: null,
+  spaceId: "00000000-0000-4000-8000-0000000005a5",
+  spaceName: "이웃교회",
+  eventRole: "STAFF",
+  spaceMember: false,
+};
+
+describe("contact number format (DEC-097, #584)", () => {
+  it("says under the field when the contact is not a Korean phone number, and saves the hyphenated form", async () => {
+    flags.prototypes = false;
+    await login({ userId: GUEST, email: "guest@example.com" });
+    renderAt("/register-organization");
+    const phone = await screen.findByRole("textbox", { name: "대표 연락처" });
+    fill({ ...SAEBIT, contactPhone: "1234" });
+    expect(screen.queryByText("전화번호 형식을 확인해 주세요. 예: 010-1234-5678")).toBeNull();
+    fireEvent.blur(phone);
+    expect(screen.getByText("전화번호 형식을 확인해 주세요. 예: 010-1234-5678")).toBeInTheDocument();
+    expect(phone).toHaveAttribute("aria-invalid", "true");
+    fireEvent.click(screen.getByRole("button", { name: "교회·단체 만들기" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    fireEvent.change(phone, { target: { value: "02 123 4567" } });
+    expect(screen.queryByText("전화번호 형식을 확인해 주세요. 예: 010-1234-5678")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "교회·단체 만들기" }));
+    fireEvent.click(screen.getByRole("button", { name: "권한이 있어요, 만들기" }));
+    expect(await screen.findByRole("heading", { name: "새빛교회의 행사" })).toBeInTheDocument();
+    renderAt("/settings");
+    expect(await screen.findByRole("textbox", { name: "대표 연락처" })).toHaveValue("02-123-4567");
+  });
+
+  it("shows the same line when the server refuses the number", async () => {
+    flags.prototypes = false;
+    server.use(
+      http.post("/api/v1/operator/spaces", () => problem(400, "VALIDATION_FAILED", { errors: [{ field: "contactPhone" }] })),
+    );
+    await login({ userId: GUEST, email: "guest@example.com" });
+    renderAt("/register-organization");
+    await screen.findByRole("textbox", { name: "교회·단체명" });
+    fill(SAEBIT);
+    fireEvent.click(screen.getByRole("button", { name: "교회·단체 만들기" }));
+    fireEvent.click(screen.getByRole("button", { name: "권한이 있어요, 만들기" }));
+    expect(await screen.findByText("전화번호 형식을 확인해 주세요. 예: 010-1234-5678")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("checks the number on organization settings too", async () => {
+    await login({ userId: OWNER, email: "owner@example.com" });
+    renderAt("/settings");
+    await screen.findByRole("textbox", { name: "교회·단체명" });
+    fill({ name: "Local space", region: "서울", contactPhone: "02-12-34", leaderName: "박목사" });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(screen.getByText("전화번호 형식을 확인해 주세요. 예: 010-1234-5678")).toBeInTheDocument();
+    expect(operatorRequests.some((request) => request.method === "PUT")).toBe(false);
+    fireEvent.change(screen.getByRole("textbox", { name: "대표 연락처" }), { target: { value: "01012345678" } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByText("저장했어요.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "대표 연락처" })).toHaveValue("010-1234-5678");
+  });
+});
+
+describe("registration for a collaborator without an organization (DEC-097)", () => {
+  it("offers a quiet register line under 협력 중인 행사", async () => {
+    flags.prototypes = false;
+    server.use(
+      http.get("/api/v1/operator/events", () =>
+        HttpResponse.json({ items: [COLLAB_EVENT], page: { number: 0, size: 100, totalItems: 1, totalPages: 1 } }),
+      ),
+    );
+    await login({ userId: GUEST, email: "guest@example.com" });
+    renderAt("/events");
+    expect(await screen.findByRole("heading", { name: "협력 중인 행사" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /연합 수련회/ })).toBeInTheDocument();
+    const register = screen.getByRole("link", { name: "새 교회·단체 등록" });
+    expect(register).toHaveAttribute("href", "/register-organization");
+    fireEvent.click(register);
+    expect(await screen.findByRole("textbox", { name: "교회·단체명" })).toBeInTheDocument();
+  });
+
+  it("does not offer it to a member who also helps on another organization's event", async () => {
+    flags.prototypes = false;
+    server.use(
+      http.get("/api/v1/operator/events", () =>
+        HttpResponse.json({ items: [COLLAB_EVENT], page: { number: 0, size: 100, totalItems: 1, totalPages: 1 } }),
+      ),
+    );
+    await login({ userId: OWNER, email: "owner@example.com" });
+    renderAt("/events");
+    expect(await screen.findByRole("heading", { name: "협력 중인 행사" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "새 교회·단체 등록" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "새 교회·단체 등록" })).toBeNull();
   });
 });

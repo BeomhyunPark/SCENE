@@ -159,3 +159,13 @@
   color: var(--color-text-secondary);
   font: var(--scene-label-s);
 }
+
+/* A collaborator with no organization may still register one (DEC-097), below the list. */
+.event-list__register {
+  align-self: flex-start;
+  margin-top: 24px;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+  text-decoration: none;
+}

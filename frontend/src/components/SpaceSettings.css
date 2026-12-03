@@ -150,3 +150,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.space-profile__control--error {
+  border-color: var(--color-danger-fg);
+}
+
+.space-profile__error {
+  margin: 0;
+  color: var(--color-danger-fg);
+  font: var(--scene-body-s);
+  letter-spacing: 0;
+}

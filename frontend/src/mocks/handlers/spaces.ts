@@ -2,6 +2,7 @@ import { http, HttpResponse } from "msw";
 import { currentOperator, currentSessionEmail } from "./session";
 import { csrfMatches } from "../csrf";
 import { problem } from "../problem";
+import { normalizeKoreanPhone } from "../../api/koreanPhone";
 import { createOwnedSpace, operatorRequests, profileOf, replaceProfile, roleIn, spacesFor } from "../operatorStore";
 
 const LIMITS = { name: 200, region: 100, contactPhone: 50, leaderName: 100 } as const;
@@ -10,7 +11,7 @@ const FIELDS = Object.keys(LIMITS) as Field[];
 
 type Values = Record<Field, string>;
 
-/** Same rules as SpaceProfileService: four required strings, trimmed, within length; no other key. */
+/** Same rules as SpaceProfileService: four required strings, a Korean phone number, no other key. */
 function parse(body: unknown, allowed: readonly string[]): Values | { field: string } {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return { field: "name" };
   const record = body as Record<string, unknown>;
@@ -25,6 +26,9 @@ function parse(body: unknown, allowed: readonly string[]): Values | { field: str
     if (value === "" || value.length > LIMITS[field]) return { field };
     values[field] = value;
   }
+  const phone = normalizeKoreanPhone(values.contactPhone);
+  if (!phone) return { field: "contactPhone" };
+  values.contactPhone = phone;
   return values;
 }
 
