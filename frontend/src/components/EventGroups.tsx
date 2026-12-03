@@ -38,6 +38,8 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
+import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { Button } from "./Button";
 import { Select, type SelectOption } from "./Select";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
@@ -700,29 +702,11 @@ function Board({
           <div className="event-groups__board-tools">
             {board.groups.length > pageSize ? (
               <div className="event-groups__pager" role="group" aria-label="조 넘겨 보기">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size={32}
-                  disabled={current === 0}
-                  aria-label="이전 조"
-                  onClick={() => setPage(current - 1)}
-                >
-                  ‹
-                </Button>
+                <IconButton label="이전 조" icon={<ChevronLeftIcon />} disabled={current === 0} onClick={() => setPage(current - 1)} />
                 <span className="event-groups__pager-page" aria-live="polite">
                   {current + 1} / {pages}
                 </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size={32}
-                  disabled={current >= pages - 1}
-                  aria-label="다음 조"
-                  onClick={() => setPage(current + 1)}
-                >
-                  ›
-                </Button>
+                <IconButton label="다음 조" icon={<ChevronRightIcon />} disabled={current >= pages - 1} onClick={() => setPage(current + 1)} />
               </div>
             ) : null}
             {editable ? (
@@ -738,9 +722,9 @@ function Board({
                   placeholder={nextGroupName(board.groups)}
                   onChange={(change) => setNewName(change.target.value)}
                 />
-                <Button type="submit" variant="secondary" size={32} disabled={busy}>
-                  + 조 추가
-                </Button>
+                <LeadingIconButton type="submit" icon={<PlusIcon />} aria-label="+ 조 추가" disabled={busy}>
+                  조 추가
+                </LeadingIconButton>
               </form>
             ) : null}
           </div>
@@ -1395,12 +1379,6 @@ function GroupCard({
             >
               이름
             </Button>
-            <Button type="button" variant="tertiary" size={32} disabled={busy || first} onClick={() => onShift(-1)} aria-label={`${group.name} 앞으로`}>
-              앞으로
-            </Button>
-            <Button type="button" variant="tertiary" size={32} disabled={busy || last} onClick={() => onShift(1)} aria-label={`${group.name} 뒤로`}>
-              뒤로
-            </Button>
             <Button
               type="button"
               variant="tertiary"
@@ -1414,6 +1392,10 @@ function GroupCard({
             >
               삭제
             </Button>
+            <IconButtonGroup label={`${group.name} 순서`} end>
+              <IconButton variant="tertiary" label={`${group.name} 앞으로`} icon={<ChevronLeftIcon />} disabled={busy || first} onClick={() => onShift(-1)} />
+              <IconButton variant="tertiary" label={`${group.name} 뒤로`} icon={<ChevronRightIcon />} disabled={busy || last} onClick={() => onShift(1)} />
+            </IconButtonGroup>
           </div>
         ) : null}
       </header>
