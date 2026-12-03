@@ -2031,7 +2031,8 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
   "archivedAt": null,
   "createdByDisplayName": "김OO",
   "updatedByDisplayName": "이OO",
-  "updatedAt": "2027-01-22T12:20:00Z"
+  "updatedAt": "2027-01-22T12:20:00Z",
+  "reads": { "read": 142, "total": 187 }
 }
 ```
 
@@ -2049,6 +2050,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `editedAt` | **발행된 뒤** 제목·본문·중요·대상을 고친 마지막 시각. 발행 전 수정·고정·보관은 바꾸지 않는다. 없으면 `null` |
 | `archivedAt` | 보관한 시각. 보관 해제하면 `null` |
 | `createdByDisplayName`, `updatedByDisplayName`, `updatedAt` | 처음 쓴 사람, 마지막으로 바꾼 사람과 그 시각(상태 명령 포함) |
+| `reads` | 읽음 수(D6, [DEC-082 Follow-up 2026-12-03](../../docs/product/PRODUCT_DECISIONS.md)). `PUBLISHED`이고 대상이 `ALL`·`LEADERS`인 공지만 있고, 그 밖(초안·보관·`STAFF`)은 `null`이다. `total`은 이 공지의 알림(`NOTICE_PUBLISHED`·`NOTICE_UPDATED`)을 받은 참가자 중 지금 `SUBMITTED` 신청이 있는 사람 수, `read`는 그중 이 공지를 가리키는 알림을 모두 읽은 사람 수다(참가자 목록의 `unread`가 `false`인 사람). 공지 상세를 열거나 알림함에서 누르면 읽음이 된다. `notify: true`로 고치면 새 알림이 생겨 다시 안 읽음이 된다. 받은 사람이 없으면 `{ "read": 0, "total": 0 }`. 참가자 경로에는 없다 |
 
 ### 권한과 판정 순서
 
@@ -2237,6 +2239,8 @@ CSRF가 필요하다.
 보이지 않는 공지(없음, 다른 행사, `DRAFT`, `ARCHIVED`, 대상 밖)는 모두 `404 RESOURCE_NOT_FOUND`이고 서로 구분하지 않는다. 조회로 읽음 처리하지 않는다. 화면은 상세를 열 때 [`POST /participant/notifications/read`](#post-apiv1participantnotificationsread) `{ "target": { "type": "NOTICE", "id": "…" } }`를 부른다.
 
 ### 읽기 비용
+
+운영자 목록·상세(그리고 쓰기 응답)는 `reads` 때문에 SQL 한 문장을 더한다(페이지의 해당 공지를 한 번에, 색인 `notifications_target`). 읽음 수를 위해 쓰는 것은 없다: 참가자의 읽음은 원래 있던 [`POST /participant/notifications/read`](#post-apiv1participantnotificationsread)뿐이다.
 
 참가자 목록 한 요청은 SQL 네 문장이다(세션 확인, 대상 판정 한 문장, 그 행사의 `PUBLISHED` 공지 한 문장 — 본문은 앞 81자만, 그 페이지의 `unread` 한 문장). 상세도 네 문장이다. `NoticeCostIT`가 참가자 200명이 발행 직후 한 번씩 다시 읽을 때 요청마다 세어 확인한다. 공지 수·참가자 수와 상관없이 문장 수가 같다.
 
