@@ -28,7 +28,7 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
 import { CopyButton } from "./CopyButton";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { isInvitableEmail } from "./inviteEmail";
 import { EventScreen } from "./EventScreen";
 import { formatSubmittedAt, operatorRoleLabel } from "./eventFormat";
@@ -310,26 +310,17 @@ function OperatorRows({
           onClose={() => {
             if (!change.isPending) setAction(null);
           }}
-          footer={
+          dismiss="돌아가기"
+          dismissDisabled={change.isPending}
+          actions={
             <>
-              <Button
-                type="button"
-                variant="secondary"
-                size={48}
-                disabled={change.isPending}
-                onClick={() => setAction(null)}
-              >
-                돌아가기
-              </Button>
-              <Button
-                type="button"
+              <DialogAction
                 variant="primary"
-                size={48}
                 loading={change.isPending}
                 onClick={() => change.mutate({ target: action.target, role: action.role })}
               >
                 역할 바꾸기
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -360,26 +351,17 @@ function OperatorRows({
           onClose={() => {
             if (!remove.isPending) setAction(null);
           }}
-          footer={
+          dismiss="돌아가기"
+          dismissDisabled={remove.isPending}
+          actions={
             <>
-              <Button
-                type="button"
-                variant="secondary"
-                size={48}
-                disabled={remove.isPending}
-                onClick={() => setAction(null)}
-              >
-                돌아가기
-              </Button>
-              <Button
-                type="button"
+              <DialogAction
                 variant="danger"
-                size={48}
                 loading={remove.isPending}
                 onClick={() => remove.mutate(action.target)}
               >
                 빼기
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -513,21 +495,19 @@ function AddOperatorDialog({
       onClose={() => {
         if (!pending) onClose();
       }}
-      footer={
+      dismiss="돌아가기"
+      dismissDisabled={pending}
+      actions={
         <>
-          <Button type="button" variant="secondary" size={48} disabled={pending} onClick={onClose}>
-            돌아가기
-          </Button>
-          <Button
+          <DialogAction
             type="submit"
             form="operator-add-form"
             variant="primary"
-            size={48}
             loading={pending}
             disabled={pending || !canSubmit}
           >
             {way === "member" ? "운영자로 추가" : "초대 메일 보내기"}
-          </Button>
+          </DialogAction>
         </>
       }
     >

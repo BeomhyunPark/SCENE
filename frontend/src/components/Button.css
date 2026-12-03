@@ -182,3 +182,22 @@
   border-color: var(--color-border-default);
   color: var(--color-text-disabled);
 }
+
+/* Quiet way into a destructive step: red text, no fill or border (docs/design/danger-and-dialog-buttons.md). */
+.scene-button--danger-text {
+  background: transparent;
+  color: var(--color-danger-fg);
+}
+
+.scene-button--danger-text:hover:not(:disabled) {
+  background: var(--color-danger-bg);
+}
+
+.scene-button--danger-text:active:not(:disabled) {
+  background: var(--color-danger-bg);
+}
+
+.scene-button--danger-text:disabled {
+  background: transparent;
+  color: var(--color-text-disabled);
+}

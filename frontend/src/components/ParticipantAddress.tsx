@@ -27,11 +27,7 @@ export function AddressButton({ eventId }: { eventId: string }) {
           title="주소·QR"
           scroll
           onClose={() => setOpen(false)}
-          footer={
-            <Button type="button" variant="primary" size={40} onClick={() => setOpen(false)}>
-              닫기
-            </Button>
-          }
+          dismiss="닫기"
         >
           <dl className="address-sheet">
             <EntryAddress eventId={eventId} />

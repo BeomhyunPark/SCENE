@@ -29,7 +29,7 @@ import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { ApplicantLink } from "./ApplicantLink";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { FieldScan } from "./EventFieldScan";
 import { useFieldRefresh } from "./fieldRefresh";
 import { buildGroupStats, pendingFor, publishedGroupNames } from "./fieldGroupStats";
@@ -767,14 +767,14 @@ function CancelDialog({
     <ConfirmDialog
       title={`${participantLabel(item)} 님의 체크인을 취소할까요?`}
       onClose={onClose}
-      footer={
+      dismiss="돌아가기"
+      dismissDisabled={busy}
+      touch
+      actions={
         <>
-          <Button type="button" variant="secondary" size={48} disabled={busy} onClick={onClose}>
-            돌아가기
-          </Button>
-          <Button type="button" variant="danger" size={48} loading={busy} onClick={() => onConfirm(reason)}>
+          <DialogAction variant="danger" loading={busy} onClick={() => onConfirm(reason)}>
             취소하기
-          </Button>
+          </DialogAction>
         </>
       }
     >
