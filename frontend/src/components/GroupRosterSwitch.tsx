@@ -55,7 +55,6 @@ export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: stri
     const updated = data.updatedAt ? formatPublishedAt(data.updatedAt) : "";
     state = (
       <p>
-        <strong>{on ? "보여 줌" : "보여 주지 않음"}</strong> ·{" "}
         {on
           ? "조원은 같은 조 사람의 이름·또래·성별을 봐요."
           : "조원은 조 이름과 조장 이름만 봐요."}{" "}

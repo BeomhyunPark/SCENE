@@ -51,9 +51,7 @@ export function EditsSwitch({
     <section className="registration-setup__edits" aria-labelledby="registration-edits-title">
       <div className="registration-setup__edits-copy">
         <h3 id="registration-edits-title">신청 수정 받기</h3>
-        <p>
-          <strong>{on ? "받는 중" : "받지 않음"}</strong> · {note}
-        </p>
+        <p>{note}</p>
       </div>
       {canWrite && !ended ? (
         <Switch

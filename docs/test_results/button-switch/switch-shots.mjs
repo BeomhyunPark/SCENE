@@ -63,20 +63,20 @@ async function edits(size) {
   let { ctx, page } = await setup(size, { status: "ACTIVE", edits: true, locked: false });
   await go(page, `/events/${EVENT}/participants/setup`);
   const panel = page.getByRole("region", { name: "신청 수정 받기" });
-  await panel.getByText("받는 중").waitFor({ timeout: 15000 });
+  await panel.getByText(/직접 고칠 수 있어요/).waitFor({ timeout: 15000 });
   await shot(page, panel, `edits-on-${size}`);
   await holdWrites(page);
   await panel.locator("button, [role=switch]").first().click();
   await shot(page, panel, `edits-saving-${size}`);
   await page.evaluate(() => window.__release.forEach((go) => go()));
-  await panel.getByText("받지 않음").waitFor();
+  await panel.getByText(/보기만 해요/).waitFor();
   await shot(page, panel, `edits-off-${size}`);
   await ctx.close();
   // 켤 수 없음: 시작 전 행사
   ({ ctx, page } = await setup(size, { status: "DRAFT", edits: false, locked: false }));
   await go(page, `/events/${EVENT}/participants/setup`);
   const draft = page.getByRole("region", { name: "신청 수정 받기" });
-  await draft.getByText("받지 않음").waitFor({ timeout: 15000 });
+  await draft.getByText(/보기만 해요/).waitFor({ timeout: 15000 });
   await shot(page, draft, `edits-cannot-open-${size}`);
   await ctx.close();
 }
@@ -106,13 +106,13 @@ async function roster(size) {
   const { ctx, page } = await setup(size, { status: "ACTIVE", edits: true, locked: false });
   await go(page, `/events/${EVENT}/groups`);
   const panel = page.getByRole("region", { name: "조원 명단 공개" });
-  await panel.getByText("보여 줌").waitFor({ timeout: 15000 });
+  await panel.getByText(/같은 조 사람의/).waitFor({ timeout: 15000 });
   await shot(page, panel, `roster-on-${size}`);
   await holdWrites(page);
   await panel.locator("button, [role=switch]").first().click();
   await shot(page, panel, `roster-saving-${size}`);
   await page.evaluate(() => window.__release.forEach((go) => go()));
-  await panel.getByText("보여 주지 않음").waitFor();
+  await panel.getByText(/조 이름과 조장 이름만/).waitFor();
   await shot(page, panel, `roster-off-${size}`);
   await ctx.close();
 }

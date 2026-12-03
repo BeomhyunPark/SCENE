@@ -626,31 +626,30 @@ describe("조원 명단 공개 switch (F3 #453, DEC-083 §2)", () => {
   it("turns the members' roster off and on from the 조 편성 screen and raises updates.group", async () => {
     const before = readParticipantSettings(EVENT, localUsers[0].userId);
     await openAs(0);
-    expect(await within(roster()).findByText("보여 줌", {}, WAIT)).toBeInTheDocument();
+    expect(await within(roster()).findByText(/조원은 같은 조 사람의 이름·또래·성별을 봐요/, {}, WAIT)).toBeInTheDocument();
     fireEvent.click(within(roster()).getByRole("switch", { name: "조원 명단 공개" }));
-    expect(await within(roster()).findByText("보여 주지 않음", {}, WAIT)).toBeInTheDocument();
-    expect(within(roster()).getByText(/조원은 조 이름과 조장 이름만 봐요/)).toBeInTheDocument();
+    expect(await within(roster()).findByText(/조원은 조 이름과 조장 이름만 봐요/, {}, WAIT)).toBeInTheDocument();
     expect(readParticipantSettings(EVENT, localUsers[0].userId)).toMatchObject({ groupRosterVisibleToMembers: false, version: 1 });
     expect(participantSettingsVersion(EVENT)).toBeGreaterThan("version" in before ? before.version : -1);
     fireEvent.click(within(roster()).getByRole("switch", { name: "조원 명단 공개" }));
-    expect(await within(roster()).findByText("보여 줌", {}, WAIT)).toBeInTheDocument();
+    expect(await within(roster()).findByText(/조원은 같은 조 사람의 이름·또래·성별을 봐요/, {}, WAIT)).toBeInTheDocument();
   });
 
   it("reads the setting again on 409 without saving", async () => {
     await openAs(0);
-    await within(roster()).findByText("보여 줌", {}, WAIT);
+    await within(roster()).findByText(/조원은 같은 조 사람의 이름·또래·성별을 봐요/, {}, WAIT);
     // Another operator turns it off after this screen read version 0.
     setGroupRosterVisible(EVENT, false);
     fireEvent.click(within(roster()).getByRole("switch", { name: "조원 명단 공개" }));
     expect(await within(roster()).findByText(/그사이 다른 운영자가 바꿔서 저장하지 않았어요/, {}, WAIT)).toBeInTheDocument();
-    expect(await within(roster()).findByText("보여 주지 않음", {}, WAIT)).toBeInTheDocument();
+    expect(await within(roster()).findByText(/조원은 조 이름과 조장 이름만 봐요/, {}, WAIT)).toBeInTheDocument();
     expect(readParticipantSettings(EVENT, localUsers[0].userId)).toMatchObject({ groupRosterVisibleToMembers: false, version: 1 });
   });
 
   it("shows the state without the button to someone without EVENT_UPDATE", async () => {
     revokePermissions(EVENT, localUsers[1].userId, ["EVENT_UPDATE"]);
     await openAs(1);
-    expect(await within(roster()).findByText("보여 줌", {}, WAIT)).toBeInTheDocument();
+    expect(await within(roster()).findByText(/조원은 같은 조 사람의 이름·또래·성별을 봐요/, {}, WAIT)).toBeInTheDocument();
     expect(within(roster()).queryByRole("switch")).not.toBeInTheDocument();
   });
 

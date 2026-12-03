@@ -740,15 +740,13 @@ describe("신청 수정 받기 (#427)", () => {
     const form = await createForm(localEvent.eventId);
     await setAccepting(localEvent.eventId, form.formId, true);
     renderSetup();
-    expect(await screen.findByText("받는 중")).toBeInTheDocument();
-    expect(within(editsPanel()).getByText(/참가자가 낸 신청을 직접 고칠 수 있어요/)).toBeInTheDocument();
+    expect(await within(await screen.findByRole("region", { name: "신청 수정 받기" })).findByText(/참가자가 낸 신청을 직접 고칠 수 있어요/)).toBeInTheDocument();
 
     // Closing applications after one came in keeps edits open, and the state says 신청 닫힘 (#498).
     markSubmitted(localEvent.eventId, form.formId);
     fireEvent.click(screen.getByRole("button", { name: "신청 닫기" }));
     expect(await screen.findByRole("heading", { name: "신청 닫힘" })).toBeInTheDocument();
     expect(screen.queryByText("설정 중")).not.toBeInTheDocument();
-    expect(within(editsPanel()).getByText("받는 중")).toBeInTheDocument();
     expect(within(editsPanel()).getByText(/신청은 닫혔지만 이미 낸 신청은 고칠 수 있어요/)).toBeInTheDocument();
 
     const mark = operatorRequests.length;
@@ -757,11 +755,11 @@ describe("신청 수정 받기 (#427)", () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-busy", "true");
     expect(toggle).toBeChecked();
-    expect(await within(editsPanel()).findByText("받지 않음")).toBeInTheDocument();
+    expect(await within(editsPanel()).findByText(/참가자는 낸 신청을 보기만 해요/)).toBeInTheDocument();
     expect(toggle).not.toBeChecked();
-    expect(within(editsPanel()).getByText(/참가자는 낸 신청을 보기만 해요/)).toBeInTheDocument();
     fireEvent.click(within(editsPanel()).getByRole("switch", { name: "신청 수정 받기" }));
-    expect(await within(editsPanel()).findByText("받는 중")).toBeInTheDocument();
+    expect(await within(editsPanel()).findByText(/신청은 닫혔지만 이미 낸 신청은 고칠 수 있어요/)).toBeInTheDocument();
+    expect(toggle).toBeChecked();
     const bodies = operatorRequests
       .slice(mark)
       .filter((request) => request.method === "PATCH" && /\/forms\/[^/]+$/.test(request.url))
@@ -775,7 +773,7 @@ describe("신청 수정 받기 (#427)", () => {
     const form = await createForm(localEvent.eventId);
     storeSetAccepting(localEvent.eventId, form.formId, localUsers[0].userId, { acceptingEdits: false });
     renderSetup();
-    expect(await screen.findByText("받지 않음")).toBeInTheDocument();
+    expect(await screen.findByText(/참가자는 낸 신청을 보기만 해요/)).toBeInTheDocument();
     const toggle = within(editsPanel()).getByRole("switch", { name: "신청 수정 받기" });
     expect(toggle).not.toBeChecked();
     expect(toggle).toBeDisabled();
@@ -805,7 +803,7 @@ describe("신청 수정 받기 (#427)", () => {
     revokePermissions(localEvent.eventId, localUsers[1].userId, ["FORM_WRITE"]);
     await login({ userId: localUsers[1].userId });
     renderSetup();
-    expect(await screen.findByText("받는 중")).toBeInTheDocument();
+    expect(await screen.findByText(/참가자가 낸 신청을 직접 고칠 수 있어요/)).toBeInTheDocument();
     await waitFor(() => expect(operatorRequests.some((request) => request.url.includes("/permissions"))).toBe(true));
     expect(within(editsPanel()).queryByRole("switch")).not.toBeInTheDocument();
 
@@ -814,7 +812,6 @@ describe("신청 수정 받기 (#427)", () => {
     await login({ userId: localUsers[0].userId });
     renderSetup();
     expect(await screen.findByText("행사가 끝나서 신청을 고칠 수 없어요.", { exact: false })).toBeInTheDocument();
-    expect(within(editsPanel()).getByText("받지 않음")).toBeInTheDocument();
     expect(within(editsPanel()).queryByRole("switch")).not.toBeInTheDocument();
   });
 });
