@@ -181,12 +181,12 @@ describe("참가 현황 table at retreat size", () => {
     await login({ userId: OWNER });
     openApp(`${PATH}?view=count`);
 
-    chooseOption(await screen.findByRole("combobox", { name: "세는 항목" }), field.fieldId);
+    chooseOption(await screen.findByRole("combobox", { name: "집계 항목" }), field.fieldId);
     const pivot = screen.getByRole("table", { name: "성별 보기별 인원" });
     const male = countGender(options[0].optionId);
     expect(within(pivot).getByRole("button", { name: `${options[0].label} ${male}명 명단 보기` })).toHaveTextContent(String(male));
 
-    chooseOption(screen.getByRole("combobox", { name: "세는 항목" }), serve.fieldId);
+    chooseOption(screen.getByRole("combobox", { name: "집계 항목" }), serve.fieldId);
     const multi = screen.getByRole("table", { name: "섬기고 싶은 곳 보기별 인원" });
     const perOption = serve.config.options!.map(
       (option) => tableApplications(EVENT).filter((row) => (row.answers[serve.fieldId]?.optionIds as string[] | undefined)?.includes(option.optionId)).length,
@@ -195,7 +195,7 @@ describe("참가 현황 table at retreat size", () => {
     expect(perOption.reduce((sum, value) => sum + value, 0)).toBeGreaterThan(200);
     expect(screen.getByText(/고른 보기마다 한 번씩 세요/)).toBeInTheDocument();
 
-    chooseOption(screen.getByRole("combobox", { name: "세는 항목" }), field.fieldId);
+    chooseOption(screen.getByRole("combobox", { name: "집계 항목" }), field.fieldId);
     const cohort = fields.find((item) => item.systemKey === "COHORT")!;
     chooseOption(screen.getByRole("combobox", { name: /나눠 보기/ }), cohort.fieldId);
     const cross = screen.getByRole("table", { name: "성별 × 또래" });
