@@ -34,7 +34,7 @@ import {
   type RoomRosterScope,
 } from "../api/rooms";
 import { getMe } from "../api/session";
-import { ApplicantLink } from "./ApplicantLink";
+import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
 import { Button } from "./Button";
 import { Select, type SelectOption } from "./Select";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -1669,6 +1669,7 @@ function PoolCard({
       <span className="event-groups__card-name">
         {canPick ? <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`${label} 고르기`} /> : null}
         <NamePill person={person} genderOptions={genderOptions} link={!canPick} />
+        {canPick ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}
         {person.review ? (
           <span className="event-rooms__flag" title="다시 볼 것">
             ⚑<span className="event-groups__visually-hidden"> 다시 볼 것</span>

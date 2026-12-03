@@ -76,6 +76,22 @@ describe("participant name opens the same 신청 상세", () => {
     expect(pick).toBeChecked();
   });
 
+  for (const [screenName, segment] of [
+    ["조 편성", "groups"],
+    ["숙소", "rooms"],
+  ] as const) {
+    it(`opens 신청 상세 from the small link on a 미배정 card (${screenName})`, async () => {
+      const { applicationId } = seedApplicant();
+      await openAt(`/events/${EVENT}/${segment}`);
+      const open = await screen.findByRole("link", { name: `${NAME} 신청 보기` }, WAIT);
+      expect(open).toHaveAttribute("href", `/events/${EVENT}/participants/${applicationId}`);
+      fireEvent.click(open);
+      expect(await screen.findByRole("region", { name: "신청 내용" }, WAIT)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("link", { name: "이전 화면" }));
+      expect(await screen.findByRole("checkbox", { name: `${NAME} 고르기` }, WAIT)).not.toBeChecked();
+    });
+  }
+
   it("keeps the 참가 현황 back arrow when opened from anywhere else", async () => {
     const { applicationId } = seedApplicant();
     await openAt(`/events/${EVENT}/participants/${applicationId}`);

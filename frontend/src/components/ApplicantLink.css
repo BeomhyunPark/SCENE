@@ -10,3 +10,18 @@
 .applicant-link:focus-visible {
   text-decoration: underline;
 }
+
+.applicant-detail-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--color-text-tertiary);
+}
+
+.applicant-detail-link:hover {
+  color: var(--color-text-brand);
+}

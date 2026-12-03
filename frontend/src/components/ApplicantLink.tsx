@@ -38,3 +38,28 @@ export function ApplicantLink({
     </Link>
   );
 }
+
+/**
+ * On a pickable 미배정 card the name picks the person, so a small link beside it opens the same 신청 상세
+ * (I6 #348, user decision 2026-12-03). Nothing without an application id.
+ */
+export function ApplicantDetailLink({ applicationId, label }: { applicationId: string | null; label: string }) {
+  const { eventId = "" } = useParams();
+  const location = useLocation();
+  if (!applicationId || !eventId) return null;
+  const from: ApplicantFrom = { from: `${location.pathname}${location.search}` };
+  return (
+    <Link
+      className="applicant-detail-link scene-press scene-press--quiet"
+      to={`/events/${eventId}/participants/${applicationId}`}
+      state={from}
+      aria-label={`${label} 신청 보기`}
+      title="신청 보기"
+    >
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <rect x="4" y="2.5" width="12" height="15" rx="2" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M7 7h6M7 10h6M7 13h4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    </Link>
+  );
+}
