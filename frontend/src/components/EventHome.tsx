@@ -14,7 +14,6 @@ import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { eventContext, lifecycleLabel } from "./eventFormat";
-import { readEventAreas } from "./eventLocalState";
 import { StaffNoticesCard } from "./notices/StaffNoticesCard";
 import { taskStatusLabel } from "./taskCopy";
 import "./EventHome.css";
@@ -25,11 +24,10 @@ const EMPTY = "–";
 
 export function EventHome() {
   const { eventId = "" } = useParams();
-  const areas = readEventAreas(eventId);
   return (
     <EventScreen eventId={eventId}>
       {(event, spaceName) => (
-        <EventHomeBody event={event} spaceName={spaceName} areas={areas} />
+        <EventHomeBody event={event} spaceName={spaceName} />
       )}
     </EventScreen>
   );
@@ -38,11 +36,9 @@ export function EventHome() {
 function EventHomeBody({
   event,
   spaceName,
-  areas,
 }: {
   event: EventDetail;
   spaceName?: string;
-  areas: string[];
 }) {
   const navigate = useNavigate();
   const eventId = event.eventId;
@@ -58,9 +54,6 @@ function EventHomeBody({
       spaceName={spaceName}
       eventName={title}
       eventHref={eventId ? `/events/${eventId}` : undefined}
-      eventAreas={areas}
-      participantsHref={eventId ? `/events/${eventId}/participants` : undefined}
-      tasksHref={areas.includes("tasks") && eventId ? `/events/${eventId}/tasks` : undefined}
       framed
       leading={
         <Link className="event-home__back scene-press scene-press--text" to="/events" aria-label="행사 목록">

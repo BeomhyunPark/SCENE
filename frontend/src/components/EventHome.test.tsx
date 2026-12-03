@@ -73,7 +73,8 @@ describe("event home dashboard", () => {
 
     // No second set of shortcut cards: each area is reached once, from the strip (#485).
     expect(screen.queryByRole("navigation", { name: "바로가기" })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: /^준비 업무/ })).toHaveLength(1);
+    // The sidebar always has 준비 업무 too (#517), so count inside the page body.
+    expect(within(screen.getByRole("main")).getAllByRole("link", { name: /^준비 업무/ })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "모두 보기" })).toHaveAttribute("href", `/events/${EVENT}/notices`);
   });
 

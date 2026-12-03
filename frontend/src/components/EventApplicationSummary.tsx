@@ -56,8 +56,6 @@ function SummaryBody({ event, spaceName }: { event: EventDetail; spaceName?: str
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
-      eventAreas={["participants"]}
-      participantsHref={`/events/${eventId}/participants`}
       framed
       leading={
         // 신청 집계 sits under 참가 현황 (/participants/summary, the 신청 집계 button in its toolbar), so the back

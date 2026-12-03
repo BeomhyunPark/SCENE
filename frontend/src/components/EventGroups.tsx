@@ -43,7 +43,6 @@ import { Select, type SelectOption } from "./Select";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
-import { readEventAreas } from "./eventLocalState";
 import { AttendanceBar, SlotHeadcount, SlotHeader, SlotLegend } from "./GroupAttendance";
 import {
   ANY,
@@ -129,9 +128,6 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
-      eventAreas={readEventAreas(eventId)}
-      participantsHref={`${eventHref}/participants`}
-      tasksHref={`${eventHref}/tasks`}
       framed
       leading={
         <Link className="event-home__back scene-press scene-press--text" to={eventHref} aria-label="행사 홈으로">

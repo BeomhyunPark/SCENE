@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import arrowLeft from "../assets/event-create/arrow-left.svg";
@@ -12,7 +12,6 @@ import { toRawAnswers } from "./apply/answerModel";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
 import { applicantName } from "./eventFormat";
-import { markEventArea } from "./eventLocalState";
 import { OperatorAnswerForm } from "./OperatorAnswerForm";
 import { editBlocked, hasConsent, operatorFields, useEffectivePermissions, type EditNotice } from "./operatorAnswers";
 import { OperatorShell } from "./OperatorShell";
@@ -25,9 +24,6 @@ import "./EventHome.css";
  */
 export function EventApplicationEdit() {
   const { eventId = "", applicationId = "" } = useParams();
-  useEffect(() => {
-    if (eventId) markEventArea(eventId, "participants");
-  }, [eventId]);
   return (
     <EventScreen eventId={eventId}>
       {(event, spaceName) => <Edit event={event} spaceName={spaceName} applicationId={applicationId} />}
@@ -87,8 +83,6 @@ function Edit({ event, spaceName, applicationId }: { event: EventDetail; spaceNa
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
-      eventAreas={["participants"]}
-      participantsHref={`/events/${eventId}/participants`}
       framed
       leading={
         <Link className="event-home__back scene-press scene-press--text" to={detailPath} aria-label="신청 내용">

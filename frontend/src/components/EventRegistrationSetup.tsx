@@ -321,8 +321,6 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventId ? `/events/${eventId}` : undefined}
-      eventAreas={["participants"]}
-      participantsHref={eventId ? `/events/${eventId}/participants` : undefined}
       framed
       leading={
         <Link className="event-home__back scene-press scene-press--text" to={eventId ? `/events/${eventId}/participants` : "/events"} aria-label="참가 운영">

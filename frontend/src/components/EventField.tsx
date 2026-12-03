@@ -39,7 +39,6 @@ import { checkInRecord } from "./fieldCheckInRecord";
 import { FieldRosterRow, RowAction, StatusChip } from "./FieldRosterRow";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatSubmittedAt } from "./eventFormat";
-import { readEventAreas } from "./eventLocalState";
 import { OperatorShell } from "./OperatorShell";
 import { pickJosa } from "./josa";
 import { participantLabel } from "./participantLabel";
@@ -282,9 +281,6 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
-      eventAreas={readEventAreas(eventId)}
-      participantsHref={`${eventHref}/participants`}
-      tasksHref={`${eventHref}/tasks`}
       framed
       leading={
         <Link className="event-home__back scene-press scene-press--text" to={eventHref} aria-label="행사 홈">
