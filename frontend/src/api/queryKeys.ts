@@ -54,6 +54,8 @@ export const queryKeys = {
   operatorUpdates: (eventId: string) => ["events", eventId, "operator-updates"] as const,
   /** Every page of the operator's notification list of one event (#436). */
   operatorNotifications: (eventId: string) => ["events", eventId, "operator-notifications"] as const,
+  /** 기록 (I7 #280): one list per filter; `null` is 전체. */
+  history: (eventId: string, category: string | null) => ["events", eventId, "history", category ?? "ALL"] as const,
   applicationRevisions: (eventId: string, applicationId: string) =>
     ["events", eventId, "applications", "revisions", applicationId] as const,
   publicForm: (eventId: string, formId: string) => ["public", "forms", eventId, formId] as const,

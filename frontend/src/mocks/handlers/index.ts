@@ -3,6 +3,7 @@ import { checkInHandlers } from "./checkIns";
 import { eventHandlers } from "./events";
 import { formHandlers } from "./forms";
 import { groupHandlers } from "./groups";
+import { historyHandlers } from "./history";
 import { invitationHandlers } from "./invitations";
 import { lifecycleHandlers } from "./lifecycle";
 import { mealCountHandlers } from "./mealCounts";
@@ -50,4 +51,5 @@ export const handlers = [
   ...roomBoardHandlers,
   ...scheduleHandlers,
   ...notificationHandlers,
+  ...historyHandlers,
 ];
