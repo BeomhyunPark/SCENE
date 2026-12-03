@@ -15,6 +15,7 @@ import { PinFields } from "./apply/PinFields";
 import { lockWait, pinProblem } from "./apply/pinRules";
 import { toAnswerItems } from "./apply/answerModel";
 import { useAnswerDraft } from "./apply/useAnswerDraft";
+import { formatPeriodTime } from "./registrationPeriod";
 
 export function PublicApply() {
   const { eventId = "", formId = "" } = useParams();
@@ -136,7 +137,7 @@ function ApplyForm({
           <p className="participant-gate__error">답하지 않았거나 확인이 필요한 질문이 있어요.</p>
         ) : null}
         {failure ? <p className="participant-gate__error">{failure}</p> : null}
-        <Button type="submit" variant="primary" size={40} loading={submit.isPending}>
+        <Button type="submit" variant="primary" size={40} block loading={submit.isPending}>
           신청하기
         </Button>
       </form>
@@ -167,7 +168,7 @@ function ApplyDone({
       </p>
       <input className="participant-gate__input" readOnly aria-label="참가 주소" value={address} />
       <div className="participant-gate__actions">
-        <Link className="scene-button scene-button--primary scene-button--size-40" to={`/participate/${eventId}`}>
+        <Link className="scene-button scene-button--primary scene-button--size-40 scene-button--block" to={`/participate/${eventId}`}>
           내 신청 보기
         </Link>
       </div>
@@ -180,6 +181,7 @@ function isClosed(error: unknown): boolean {
 }
 
 function formTitle(error: unknown): string {
+  if (isApiError(error, "FORM_CLOSED") && isApiError(error) && typeof error.extensions.opensAt === "string") return "아직 신청 전이에요";
   if (isApiError(error, "FORM_CLOSED") || isApiError(error, "EVENT_ENDED")) return "신청을 받지 않아요";
   if (isApiError(error, "FORM_NOT_FOUND") || isApiError(error, "RESOURCE_NOT_FOUND")) return "신청서를 찾을 수 없어요";
   return "불러오지 못했어요";
@@ -187,14 +189,21 @@ function formTitle(error: unknown): string {
 
 function formBody(error: unknown): string {
   if (isApiError(error, "EVENT_ENDED")) return "종료된 행사에는 신청할 수 없어요.";
-  if (isApiError(error, "FORM_CLOSED")) return "지금은 신청을 받지 않아요.";
+  if (isApiError(error, "FORM_CLOSED")) return closedCopy(error);
   if (isApiError(error, "FORM_NOT_FOUND") || isApiError(error, "RESOURCE_NOT_FOUND")) return "주소를 다시 확인해 주세요.";
   return "잠시 후 다시 시도해 주세요.";
 }
 
+/** Before the opening time the server says when it opens (DEC-095); one line, nothing more. */
+function closedCopy(error: unknown): string {
+  const opensAt = isApiError(error) ? error.extensions.opensAt : undefined;
+  const when = typeof opensAt === "string" ? formatPeriodTime(opensAt) : "";
+  return when ? `${when}에 신청이 열려요.` : "지금은 신청을 받지 않아요.";
+}
+
 function submitFailure(error: unknown): string {
   if (isApiError(error, "EVENT_ENDED")) return "종료된 행사에는 신청할 수 없어요.";
-  if (isApiError(error, "FORM_CLOSED")) return "지금은 신청을 받지 않아요.";
+  if (isApiError(error, "FORM_CLOSED")) return closedCopy(error);
   if (isApiError(error, "APPLICATION_VALIDATION_FAILED")) return "입력 내용을 확인해 주세요.";
   if (isApiError(error, "PARTICIPANT_PIN_WEAK")) return "숫자 6자리를 다시 정해 주세요.";
   if (isApiError(error, "APPLICATION_ALREADY_EXISTS")) {

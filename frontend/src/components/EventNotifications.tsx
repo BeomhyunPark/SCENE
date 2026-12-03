@@ -16,6 +16,7 @@ import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { notificationHref } from "./notificationHref";
 import "./EventNotifications.css";
+import { LoadMoreButton } from "./LoadMoreButton";
 
 /** 운영자 알림 (#436): this event's list for the signed-in operator, newest first. */
 export function EventNotifications() {
@@ -105,15 +106,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
           </p>
         ) : null}
         {list.hasNextPage ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size={40}
-            disabled={list.isFetchingNextPage}
-            onClick={() => void list.fetchNextPage()}
-          >
-            {list.isFetchingNextPage ? "불러오는 중…" : "더 보기"}
-          </Button>
+          <LoadMoreButton loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
         ) : null}
       </div>
     </OperatorShell>

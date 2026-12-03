@@ -23,6 +23,8 @@
   --color-border-selected: #0e6a7a;
   --color-border-raised: #dae2e4;
   --color-border-hover-row: #b9c6c9;
+  /* 목록 끝 "더 보기" 점선 (#556). */
+  --color-load-more-border: #b9c6c9;
 
   --color-accent: #0e6a7a;
   --color-action-primary-bg: #0e6a7a;
@@ -148,6 +150,7 @@
   --color-border-selected: #4db3c3;
   --color-border-raised: #4e5d62;
   --color-border-hover-row: #4e5d62;
+  --color-load-more-border: #4e5d62;
 
   --color-accent: #4db3c3;
   --color-action-primary-bg: #4db3c3;

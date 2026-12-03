@@ -1,4 +1,4 @@
-import type { NoticeAudienceType, NoticeStatus } from "../../api/notices";
+import type { NoticeAudienceType, NoticeReads, NoticeStatus } from "../../api/notices";
 
 export const AUDIENCE_LABEL: Record<NoticeAudienceType, string> = {
   ALL: "전체",
@@ -74,4 +74,9 @@ export function noticeShareText(notice: { title: string; body: string }, address
 
 export function noticeShareable(notice: { status: NoticeStatus; audience: NoticeAudienceType }): boolean {
   return notice.status === "PUBLISHED" && notice.audience !== "STAFF";
+}
+
+/** D6: the one number on a published notice participants see ("읽음 12/187"). No list of names. */
+export function readsCopy(reads: NoticeReads | null): string | null {
+  return reads ? `읽음 ${reads.read}/${reads.total}` : null;
 }

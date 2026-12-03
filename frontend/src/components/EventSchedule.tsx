@@ -15,6 +15,7 @@ import {
   type ScheduleItem,
 } from "../api/schedule";
 import { Button } from "./Button";
+import { SegmentedControl } from "./SegmentedControl";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
@@ -265,14 +266,16 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
             </Button>
           ) : null}
           {wideScreen && board.days.length > 1 ? (
-            <div className="event-schedule__view-switch" role="group" aria-label="보기">
-              <Button type="button" variant={allDays ? "primary" : "secondary"} size={32} aria-pressed={allDays} onClick={() => setAllDays(true)}>
-                행사 전체
-              </Button>
-              <Button type="button" variant={allDays ? "secondary" : "primary"} size={32} aria-pressed={!allDays} onClick={() => setAllDays(false)}>
-                하루 보기
-              </Button>
-            </div>
+            <SegmentedControl
+              className="event-schedule__view-switch"
+              label="보기"
+              options={[
+                { value: "all", label: "행사 전체" },
+                { value: "day", label: "하루 보기" },
+              ]}
+              value={allDays ? "all" : "day"}
+              onChange={(next) => setAllDays(next === "all")}
+            />
           ) : null}
         </div>
       ) : null}
@@ -341,13 +344,9 @@ function ItemList({ items, board, eventHref, editable, label }: { items: Schedul
         const body = <ItemSummary item={item} board={board} />;
         return (
           <li key={item.itemId} className={`event-schedule__item${item.publishState === "UNCHANGED" ? "" : " event-schedule__item--pending"}`}>
-            {editable ? (
-              <Link className="event-schedule__row scene-press scene-press--row" to={`${eventHref}/schedule/${item.itemId}`} aria-label={`${item.startTime} ${item.title} 고치기`}>
-                {body}
-              </Link>
-            ) : (
-              <div className="event-schedule__row">{body}</div>
-            )}
+            <Link className="event-schedule__row scene-press scene-press--row" to={`${eventHref}/schedule/${item.itemId}`} aria-label={itemLinkLabel(item, editable)}>
+              {body}
+            </Link>
           </li>
         );
       })}
@@ -411,29 +410,25 @@ function BoardTimetable({
         if (item.publishState !== "UNCHANGED") classes.push("event-schedule__block--pending");
         const body = <ItemSummary item={item} board={board} now={item.itemId === nowId} next={item.itemId === nextId} />;
         // A narrow block may draw only part of the time; the whole line stays in the tooltip.
-        const fullText = [itemTime(item), item.title, item.place].filter(Boolean).join(" · ");
+        const fullText = [itemTime(item), item.title, item.place, item.description].filter(Boolean).join(" · ");
+        // Every operator opens the item; without SCHEDULE_WRITE it is read-only, so STAFF see the 설명 (C8).
         return {
           key: item.itemId,
           className: classes.join(" "),
           current: item.itemId === nowId,
-          content: editable ? (
-            <Link
-              className="event-schedule__row timetable__content"
-              to={`${eventHref}/schedule/${item.itemId}`}
-              aria-label={`${item.startTime} ${item.title} 고치기`}
-              title={fullText}
-            >
+          content: (
+            <Link className="event-schedule__row timetable__content" to={`${eventHref}/schedule/${item.itemId}`} aria-label={itemLinkLabel(item, editable)} title={fullText}>
               {body}
             </Link>
-          ) : (
-            <div className="event-schedule__row timetable__content" title={fullText}>
-              {body}
-            </div>
           ),
         };
       }}
     />
   );
+}
+
+function itemLinkLabel(item: ScheduleItem, editable: boolean): string {
+  return `${item.startTime} ${item.title} ${editable ? "고치기" : "보기"}`;
 }
 
 function ItemSummary({ item, board, now = false, next = false }: { item: ScheduleItem; board: ScheduleBoard; now?: boolean; next?: boolean }) {
@@ -447,13 +442,14 @@ function ItemSummary({ item, board, now = false, next = false }: { item: Schedul
         </span>
         {now ? <span className="event-schedule__tag event-schedule__tag--now timetable__badge">지금</span> : null}
         {next ? <span className="event-schedule__tag event-schedule__tag--next timetable__badge">다음</span> : null}
+        {/* On the time line so a one-hour block still shows who it is for (C8). */}
+        {item.audience !== "ALL" ? <span className="event-schedule__tag event-schedule__tag--audience timetable__badge">{AUDIENCE_LABEL[item.audience]}만</span> : null}
       </span>
       <span className="event-schedule__main">
         <span className="event-schedule__title timetable__title">{item.title}</span>
         {item.place ? <span className="event-schedule__place timetable__place">{item.place}</span> : null}
         <span className="event-schedule__tags timetable__tags">
           <span className="event-schedule__tag">{categoryLabel(item)}</span>
-          {item.audience !== "ALL" ? <span className="event-schedule__tag event-schedule__tag--audience">{AUDIENCE_LABEL[item.audience]}만</span> : null}
           {item.slotId ? <span className="event-schedule__tag">{slot ? `${slot.label} 칸` : "신청서에 없는 칸"}</span> : null}
           {item.publishState === "ADDED" ? <span className="event-schedule__tag event-schedule__tag--pending">새 항목 · 공개 안 됨</span> : null}
           {item.publishState === "CHANGED" ? <span className="event-schedule__tag event-schedule__tag--pending">바뀜 · 공개 안 됨</span> : null}

@@ -247,7 +247,7 @@ Contact 조회는 `privacy_logs / CONTACT_VIEW` 대상. Participant List는 향�
 
 Field: `SYSTEM / NAME`, `SYSTEM / PHONE`, `CUSTOM / ...`. SYSTEM 의미를 Custom Field로 대체하지 않는다.
 
-### 짧은 참가 주소 (DEC-092, #555)
+### 짧은 참가 주소 (DEC-096, #555)
 
 ```http
 GET /api/v1/operator/events/{eventId}/entry   # EVENT_READ → {"code":"K7Q2MX"}. 처음 읽을 때 만든다.

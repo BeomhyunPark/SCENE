@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { reloadQuery } from "../api/queryClient";
 import { Button } from "./Button";
+import { CopyButton, type CopyOutcome } from "./CopyButton";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { qrPath } from "./qrPath";
 import { useEntryAddress } from "./useEntryAddress";
@@ -42,7 +43,6 @@ export function AddressButton({ eventId }: { eventId: string }) {
 
 function EntryAddress({ eventId }: { eventId: string }) {
   const { entry, address } = useEntryAddress(eventId);
-  const [copied, setCopied] = useState<string | null>(null);
 
   return (
     <div className="address-sheet__row">
@@ -65,27 +65,9 @@ function EntryAddress({ eventId }: { eventId: string }) {
               {address}
             </span>
             <AddressQr value={address} label="참가 주소 QR" />
-            {copied ? (
-              <p className="address-sheet__hint" role="status">
-                {copied}
-              </p>
-            ) : null}
             <div className="address-sheet__actions">
-              <Button
-                type="button"
-                variant="secondary"
-                size={40}
-                aria-label="참가 주소 복사"
-                onClick={() => {
-                  void navigator.clipboard.writeText(address).then(
-                    () => setCopied("주소를 복사했어요."),
-                    () => setCopied("주소를 복사하지 못했어요."),
-                  );
-                }}
-              >
-                주소 복사
-              </Button>
-              <CopyQrButton value={address} label="참가 주소 QR 복사" file="scene-qr.png" onResult={setCopied} />
+              <CopyButton label="주소 복사" aria-label="참가 주소 복사" copy={address} />
+              <CopyButton label="QR 복사" aria-label="참가 주소 QR 복사" copy={() => copyQr(address)} />
             </div>
           </>
         ) : null}
@@ -115,45 +97,22 @@ function AddressQr({ value, label }: { value: string; label: string }) {
 }
 
 /**
- * Copies the QR as a PNG for a 주보, poster or group chat. Where the browser blocks image copy,
- * the PNG is downloaded instead, so the operator still gets a picture to paste.
+ * Copies the QR as a picture for a 주보, poster or group chat. Where the browser blocks picture
+ * copy, the PNG is saved as a file instead (#557 CopyButton shows which one happened).
  */
-function CopyQrButton({
-  value,
-  label,
-  file,
-  onResult,
-}: {
-  value: string;
-  label: string;
-  file: string;
-  onResult: (message: string) => void;
-}) {
-  async function copyQr() {
-    const { size, d } = qrPath(value);
-    try {
-      const png = await qrPng(size, d);
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-      onResult("QR 그림을 복사했어요.");
-    } catch {
-      const png = await qrPng(size, d).catch(() => null);
-      if (!png) {
-        onResult("QR을 복사하지 못했어요.");
-        return;
-      }
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(png);
-      link.download = file;
-      link.click();
-      URL.revokeObjectURL(link.href);
-      onResult("이 브라우저는 그림 복사를 막아서 QR을 파일로 받았어요.");
-    }
+async function copyQr(value: string): Promise<CopyOutcome | void> {
+  const { size, d } = qrPath(value);
+  const png = await qrPng(size, d);
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+  } catch {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(png);
+    link.download = "scene-qr.png";
+    link.click();
+    URL.revokeObjectURL(link.href);
+    return { label: "파일로 받음", message: "이 브라우저는 그림 복사를 막아서 QR을 파일로 받았어요." };
   }
-  return (
-    <Button type="button" variant="secondary" size={40} aria-label={label} onClick={() => void copyQr()}>
-      QR 복사
-    </Button>
-  );
 }
 
 /** Draws the QR path on a canvas, 8 px per module, and returns a PNG. */

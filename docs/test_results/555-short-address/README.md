@@ -1,6 +1,6 @@
 # 짧은 참가 주소 `/e/{code}`와 QR (#555, A14 #548) 검증 기록
 
-2026-12-03 · 브랜치 `claude/a14-registration-qr-share` · DEC-092
+2026-12-03 · 브랜치 `claude/a14-registration-qr-share` · DEC-096 (작업 때 DEC-092, V31 → main 합치며 V33)
 
 ## 구분
 | 종류 | 결과 |

@@ -1,0 +1,67 @@
+/* End-of-list "더 보기": list width, quiet, progress in place. Tokens only. */
+.load-more {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 16px;
+  border: 1px dashed var(--color-load-more-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+  word-break: keep-all;
+  cursor: pointer;
+}
+
+.load-more:hover:not([aria-busy="true"]) {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+}
+
+.load-more:active:not([aria-busy="true"]) {
+  background: var(--color-bg-subtle);
+}
+
+.load-more:focus {
+  outline: none;
+}
+
+.load-more:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.load-more[aria-busy="true"] {
+  cursor: progress;
+}
+
+.load-more__label {
+  white-space: nowrap;
+}
+
+.load-more__icon {
+  flex: none;
+  display: block;
+}
+
+.load-more__spinner {
+  animation: load-more-spin 0.8s linear infinite;
+}
+
+@keyframes load-more-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .load-more__spinner {
+    animation-duration: 2.4s;
+  }
+}

@@ -7,6 +7,7 @@ import { EventCreate } from "./components/EventCreate";
 import { EventEnd } from "./components/EventEnd";
 import { EventField } from "./components/EventField";
 import { EventMeals } from "./components/EventMeals";
+import { EventHistory } from "./components/EventHistory";
 import { EventNotifications } from "./components/EventNotifications";
 import { OrgNotifications } from "./components/OrgNotifications";
 import { EventGroups } from "./components/EventGroups";
@@ -29,6 +30,7 @@ import { EventTasks } from "./components/EventTasks";
 import { TaskDetail } from "./components/TaskDetail";
 import { InvitationAccept } from "./components/InvitationAccept";
 import { ParticipantEnter } from "./components/ParticipantEnter";
+import { ParticipantResume } from "./components/participant/ParticipantResume";
 import { PublicApply } from "./components/PublicApply";
 import { EntryRedirect } from "./components/EntryRedirect";
 import { SpaceLeave } from "./components/SpaceLeave";
@@ -110,6 +112,7 @@ export function App() {
           <Route path="/events/:eventId/field" element={<EventField />} />
           <Route path="/events/:eventId/meals" element={<EventMeals />} />
           <Route path="/events/:eventId/notifications" element={<EventNotifications />} />
+          <Route path="/events/:eventId/history" element={<EventHistory />} />
           <Route path="/events/:eventId/groups" element={<EventGroups />} />
           <Route path="/events/:eventId/rooms" element={<EventRooms />} />
           <Route path="/events/:eventId/schedule" element={<EventSchedule />} />
@@ -144,6 +147,8 @@ export function App() {
         <Route path="/operator/invitations" element={<InvitationAccept />} />
         <Route path="/e/:code" element={<EntryRedirect />} />
         <Route path="/apply/:eventId/:formId" element={<PublicApply />} />
+        {/* B6 (#549): the home-screen start address opens the event this phone opened last. */}
+        <Route path="/participate" element={<ParticipantResume />} />
         <Route path="/participate/:eventId/*" element={<ParticipantEnter />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
