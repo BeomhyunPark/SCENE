@@ -96,9 +96,14 @@ export async function draftAfterPublish(eventId: string, before: PublishedSchedu
   }
 }
 
-/** The line added to the board's publish report when no notice editor opens. */
-export function draftOutcomeText(outcome: DraftOutcome): string {
-  if (outcome.kind === "failed") return " 공지 초안을 만들지 못했어요. 공지에서 직접 써 주세요.";
-  if (outcome.kind === "none") return " 참가자에게 알릴 변경이 없어 공지는 만들지 않았어요.";
-  return "";
+/** The publish report with what happened to the notice when no notice editor opens. */
+export function withDraftOutcome(report: string, outcome: DraftOutcome): string {
+  if (outcome.kind === "failed") return addSentence(report, "공지 초안을 만들지 못했어요. 공지에서 직접 써 주세요.");
+  if (outcome.kind === "none") return addSentence(report, "참가자에게 알릴 변경이 없어 공지는 만들지 않았어요.");
+  return report;
+}
+
+/** "공개했어요. 추가 1 · … · 알림 10명" + "공지는 …" with a full stop between. */
+export function addSentence(text: string, sentence: string): string {
+  return `${text.replace(/[.\s]+$/, "")}. ${sentence}`;
 }

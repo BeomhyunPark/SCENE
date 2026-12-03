@@ -21,7 +21,7 @@ import { eventContext, formatPublishedAt } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { categoryLabel, commonFailure, itemTime, publishedText, useScheduleBoard, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import { initialDay, scheduleNowNext } from "./participant/scheduleNow";
-import { draftAfterPublish, draftOutcomeText, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
+import { draftAfterPublish, withDraftOutcome, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
 import { Timetable, type TimetableColumn } from "./Timetable";
 import { useWideTimetable } from "./useWideTimetable";
 import { clockOf, isPast, nowLineMinute, nowOnDay, zonedClock } from "./timetable";
@@ -182,7 +182,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
           navigate(`${eventHref}/notices/new`, { state });
           return;
         }
-        text += draftOutcomeText(outcome);
+        text = withDraftOutcome(text, outcome);
       }
       setPublishing(null);
       setOutside([]);

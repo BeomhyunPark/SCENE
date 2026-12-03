@@ -35,7 +35,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { Select } from "./Select";
 import { EventScreen } from "./EventScreen";
 import { ChangeGroup, NoticeChoice, ScheduleShell, type ScheduleNotice } from "./EventSchedule";
-import { draftAfterPublish, draftOutcomeText, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
+import { draftAfterPublish, withDraftOutcome, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
 import { commonFailure, publishedText, useScheduleBoard, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import "./EventGroups.css";
 import "./EventSchedule.css";
@@ -269,7 +269,7 @@ function ItemForm({
         navigate(`/events/${eventId}/notices/new`, { state });
         return;
       }
-      notice = { ...notice, text: notice.text + draftOutcomeText(outcome) };
+      notice = { ...notice, text: withDraftOutcome(notice.text, outcome) };
     }
     const day = result.item?.day ?? draft.day;
     navigate(`${backHref}?day=${day}`, { state: { notice } });

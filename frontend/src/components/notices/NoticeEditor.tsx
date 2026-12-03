@@ -25,7 +25,7 @@ import { EventScreen } from "../EventScreen";
 import { NoticeShell } from "./EventNotices";
 import { AUDIENCE_HINT, AUDIENCE_LABEL, noticesHref } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
-import type { ScheduleNoticeDraftState } from "../scheduleNoticeDraft";
+import { addSentence, type ScheduleNoticeDraftState } from "../scheduleNoticeDraft";
 import "./Notices.css";
 
 const EMPTY: NoticeInput = { title: "", body: "", important: false, pinned: false, audience: "ALL" };
@@ -228,7 +228,7 @@ function NoticeForm({ event, notice }: { event: EventDetail; notice: OperatorNot
     <form className="notice-form" onSubmit={onSubmit} noValidate>
       {scheduleDraft ? (
         <p className="notice-form__from-schedule" role="status">
-          {scheduleDraft.lead} 공지는 아직 올리지 않았어요.
+          {addSentence(scheduleDraft.lead, "공지는 아직 올리지 않았어요.")}
         </p>
       ) : null}
       {failure?.kind === "conflict" ? (

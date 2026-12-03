@@ -117,7 +117,7 @@ describe("공지도 올리기 (C7)", () => {
     fireEvent.click(choice);
     fireEvent.click(within(dialog).getByRole("button", { name: "공개" }));
 
-    expect(await screen.findByText(/공개했어요\. 추가 0 · 변경 2 · 삭제 0 · 알림 \d+명 공지는 아직 올리지 않았어요\./, {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText(/공개했어요\. 추가 0 · 변경 2 · 삭제 0 · 알림 \d+명\. 공지는 아직 올리지 않았어요\./, {}, WAIT)).toBeInTheDocument();
     expect(screen.getByLabelText("제목")).toHaveValue("일정 변경 안내");
     const body = screen.getByLabelText("내용");
     expect(body).toHaveValue("일정이 바뀌었어요.\n\n· [변경] 1월 23일 (토) 오전 집회: 시각 09:30–11:00 → 10:00–11:30, 장소 소강당 → 대강당");
