@@ -9,7 +9,6 @@ import { queryKeys } from "../../api/queryKeys";
 import { Button } from "../Button";
 import { EventScreen } from "../EventScreen";
 import { OperatorShell } from "../OperatorShell";
-import { readEventAreas } from "../eventLocalState";
 import { AUDIENCE_LABEL, noticesHref, noticeStamp } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
 import "./Notices.css";
@@ -37,16 +36,12 @@ export function NoticeShell({
   children: ReactNode;
 }) {
   const eventHref = `/events/${event.eventId}`;
-  const areas = readEventAreas(event.eventId);
   return (
     <OperatorShell
       title={title}
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
-      eventAreas={areas}
-      participantsHref={areas.includes("participants") ? `${eventHref}/participants` : undefined}
-      tasksHref={`${eventHref}/tasks`}
       framed
       leading={
         <Link className="event-home__back scene-press scene-press--text" to={back} aria-label={backLabel}>

@@ -39,7 +39,6 @@ import { Select, type SelectOption } from "./Select";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
-import { readEventAreas } from "./eventLocalState";
 import { AttendanceBar, SlotLegend } from "./GroupAttendance";
 import { ATTENDANCE_LABEL } from "./groupBoardView";
 import type { DropTarget } from "./groupDrop";
@@ -115,9 +114,6 @@ function RoomsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
-      eventAreas={readEventAreas(eventId)}
-      participantsHref={`${eventHref}/participants`}
-      tasksHref={`${eventHref}/tasks`}
       framed
       leading={
         <Link className="event-home__back scene-press scene-press--text" to={eventHref} aria-label="행사 홈으로">

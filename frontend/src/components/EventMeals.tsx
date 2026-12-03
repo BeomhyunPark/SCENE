@@ -8,7 +8,6 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
-import { readEventAreas } from "./eventLocalState";
 import { fieldRefresh } from "./fieldRefresh";
 import { OperatorShell } from "./OperatorShell";
 import "./EventHome.css";
@@ -42,9 +41,6 @@ function MealsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
-      eventAreas={readEventAreas(eventId)}
-      participantsHref={`${eventHref}/participants`}
-      tasksHref={`${eventHref}/tasks`}
       framed
       leading={
         <Link className="event-home__back scene-press scene-press--text" to={`${eventHref}/field`} aria-label="현장 운영">

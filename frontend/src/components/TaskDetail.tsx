@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import arrowLeft from "../assets/event-create/arrow-left.svg";
@@ -21,7 +21,6 @@ import {
 import { Button } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
-import { markEventArea, readEventAreas } from "./eventLocalState";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import { Select } from "./Select";
@@ -31,9 +30,6 @@ import "./TaskDetail.css";
 
 export function TaskDetail() {
   const { eventId = "", taskId = "" } = useParams();
-  useEffect(() => {
-    if (eventId) markEventArea(eventId, "tasks");
-  }, [eventId]);
   return (
     <EventScreen eventId={eventId}>
       {(event, spaceName) => <Detail event={event} spaceName={spaceName} taskId={taskId} />}
@@ -45,7 +41,6 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const eventId = event.eventId;
-  const areas = [...new Set([...readEventAreas(eventId), "tasks"])];
   const task = useQuery({
     queryKey: queryKeys.task(eventId, taskId),
     queryFn: () => getTask(eventId, taskId),
@@ -219,9 +214,6 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
-      eventAreas={areas}
-      participantsHref={areas.includes("participants") ? `/events/${eventId}/participants` : undefined}
-      tasksHref={`/events/${eventId}/tasks`}
       framed
       leading={
         <Link className="event-home__back scene-press scene-press--text" to={`/events/${eventId}/tasks`} aria-label="업무 목록">

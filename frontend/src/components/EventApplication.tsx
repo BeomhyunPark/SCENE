@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router";
 import arrowLeft from "../assets/event-create/arrow-left.svg";
@@ -16,7 +16,6 @@ import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
 import { answerLabel, formatAnswer } from "./answerDisplay";
 import { applicantName, formatSubmittedAt } from "./eventFormat";
-import { markEventArea } from "./eventLocalState";
 import { OperatorShell } from "./OperatorShell";
 import { editBlocked, useEffectivePermissions, type EditNotice } from "./operatorAnswers";
 import "./EventHome.css";
@@ -28,9 +27,6 @@ import "./ApplicationWithdraw.css";
  */
 export function EventApplication() {
   const { eventId = "", applicationId = "" } = useParams();
-  useEffect(() => {
-    if (eventId) markEventArea(eventId, "participants");
-  }, [eventId]);
   return (
     <EventScreen eventId={eventId}>
       {(event, spaceName) => <Detail event={event} spaceName={spaceName} applicationId={applicationId} />}
@@ -62,8 +58,6 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
-      eventAreas={["participants"]}
-      participantsHref={listPath}
       framed
       leading={
         <Link className="event-home__back scene-press scene-press--text" to={listPath} aria-label="신청자 목록">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import arrowLeft from "../assets/event-create/arrow-left.svg";
@@ -10,7 +10,6 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
-import { markEventArea } from "./eventLocalState";
 import { OperatorAnswerForm } from "./OperatorAnswerForm";
 import { addBlocked, hasConsent, operatorFields, useEffectivePermissions } from "./operatorAnswers";
 import { OperatorShell } from "./OperatorShell";
@@ -23,9 +22,6 @@ import "./EventHome.css";
  */
 export function EventParticipantAdd() {
   const { eventId = "" } = useParams();
-  useEffect(() => {
-    if (eventId) markEventArea(eventId, "participants");
-  }, [eventId]);
   return (
     <EventScreen eventId={eventId}>
       {(event, spaceName) => <Add event={event} spaceName={spaceName} />}
@@ -90,8 +86,6 @@ function Add({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
-      eventAreas={["participants"]}
-      participantsHref={listPath}
       framed
       leading={
         <Link className="event-home__back scene-press scene-press--text" to={listPath} aria-label="참가 현황">

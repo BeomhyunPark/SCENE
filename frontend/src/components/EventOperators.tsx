@@ -31,7 +31,6 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { isInvitableEmail } from "./inviteEmail";
 import { EventScreen } from "./EventScreen";
 import { formatSubmittedAt, operatorRoleLabel } from "./eventFormat";
-import { markEventArea, readEventAreas } from "./eventLocalState";
 import { OperatorPermissionDialog, PermissionSummary } from "./OperatorPermissionEditor";
 import { ROLE_SUMMARY } from "./operatorPermissions";
 import { OperatorShell } from "./OperatorShell";
@@ -49,9 +48,6 @@ import "./EventHome.css";
  */
 export function EventOperators() {
   const { eventId = "" } = useParams();
-  useEffect(() => {
-    if (eventId) markEventArea(eventId, "operators");
-  }, [eventId]);
   return (
     <EventScreen eventId={eventId}>
       {(event, spaceName) => <OperatorsBody event={event} spaceName={spaceName} />}
@@ -80,9 +76,6 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
-      eventAreas={readEventAreas(eventId)}
-      participantsHref={`/events/${eventId}/participants`}
-      tasksHref={`/events/${eventId}/tasks`}
       framed
       leading={
         <Link className="event-home__back" to={`/events/${eventId}`} aria-label="행사로">

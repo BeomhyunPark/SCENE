@@ -13,7 +13,6 @@ import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
 import { formatSubmittedAt } from "./eventFormat";
 import { EventScreen } from "./EventScreen";
-import { readEventAreas } from "./eventLocalState";
 import { OperatorShell } from "./OperatorShell";
 import { notificationHref } from "./notificationHref";
 import "./EventNotifications.css";
@@ -60,9 +59,6 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
-      eventAreas={readEventAreas(eventId)}
-      participantsHref={`${eventHref}/participants`}
-      tasksHref={`${eventHref}/tasks`}
       framed
       action={
         <Button

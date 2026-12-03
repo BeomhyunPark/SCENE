@@ -13,7 +13,6 @@ import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { reloadQuery } from "../api/queryClient";
-import { readEventAreas, markEventArea } from "./eventLocalState";
 import { TaskSuggestionPanel } from "./TaskSuggestionPanel";
 import { taskStatusLabel } from "./taskCopy";
 import { TaskCreateDrawer } from "./TaskCreateDrawer";
@@ -41,9 +40,6 @@ function useWideMonth(): boolean {
 
 export function EventTasks({ suggester = defaultSuggester }: { suggester?: TaskSuggester }) {
   const { eventId = "" } = useParams();
-  useEffect(() => {
-    if (eventId) markEventArea(eventId, "tasks");
-  }, [eventId]);
   return (
     <EventScreen eventId={eventId}>
       {(event, spaceName) => <TaskList event={event} spaceName={spaceName} suggester={suggester} />}
@@ -62,7 +58,6 @@ function TaskList({
 }) {
   const navigate = useNavigate();
   const eventId = event.eventId;
-  const areas = [...new Set([...readEventAreas(eventId), "tasks"])];
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
   const permissions = useQuery({
     queryKey: queryKeys.permissions(eventId, me.data?.userId ?? ""),
@@ -94,9 +89,6 @@ function TaskList({
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
-      eventAreas={areas}
-      participantsHref={areas.includes("participants") ? `/events/${eventId}/participants` : undefined}
-      tasksHref={`/events/${eventId}/tasks`}
       framed
       leading={
         <Link className="event-home__back scene-press scene-press--text" to={`/events/${eventId}`} aria-label="행사로">
