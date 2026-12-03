@@ -103,22 +103,15 @@
 .scene-icon-button-group {
   display: inline-flex;
   flex: none;
+  gap: 2px;
 }
 
-/* 붙은 짝: 이웃한 버튼끼리만 테두리를 겹치고 맞닿는 모서리를 편다. */
-.scene-icon-button-group > .scene-icon-button + .scene-icon-button {
-  margin-left: -1px;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
+.scene-icon-button-group--end {
+  margin-left: auto;
 }
 
-.scene-icon-button-group > .scene-icon-button:has(+ .scene-icon-button) {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-/* 맨 앞·맨 뒤 줄처럼 한쪽 버튼이 없을 때 그 자리만 비워, 줄마다 다음 버튼의 위치가 같게 한다. */
+/* 첫 줄·끝 줄처럼 한쪽 버튼이 없을 때 그 자리만 비워, 줄마다 버튼 위치가 같게 한다. */
 .scene-icon-button-group__gap {
   flex: none;
-  width: 31px;
+  width: 32px;
 }

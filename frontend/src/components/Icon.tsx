@@ -20,20 +20,12 @@ export function ChevronRightIcon(props: IconProps) {
   return <Svg {...props} d="M7.5 5L12.5 10L7.5 15" />;
 }
 
-export function ArrowUpIcon(props: IconProps) {
-  return <Svg {...props} d="M10 15.5V4.5M5.5 9L10 4.5L14.5 9" />;
+export function ChevronUpIcon(props: IconProps) {
+  return <Svg {...props} d="M5 12.5L10 7.5L15 12.5" />;
 }
 
-export function ArrowDownIcon(props: IconProps) {
-  return <Svg {...props} d="M10 4.5V15.5M5.5 11L10 15.5L14.5 11" />;
-}
-
-export function ArrowLeftIcon(props: IconProps) {
-  return <Svg {...props} d="M15.5 10H4.5M9 5.5L4.5 10L9 14.5" />;
-}
-
-export function ArrowRightIcon(props: IconProps) {
-  return <Svg {...props} d="M4.5 10H15.5M11 5.5L15.5 10L11 14.5" />;
+export function ChevronDownIcon(props: IconProps) {
+  return <Svg {...props} d="M5 7.5L10 12.5L15 7.5" />;
 }
 
 export function PlusIcon(props: IconProps) {

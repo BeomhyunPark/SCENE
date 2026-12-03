@@ -38,8 +38,8 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
-import { ArrowLeftIcon, ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
-import { IconButton, LeadingIconButton } from "./IconButton";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
+import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { Button } from "./Button";
 import { Select, type SelectOption } from "./Select";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -1380,8 +1380,6 @@ function GroupCard({
             >
               이름
             </Button>
-            <IconButton variant="tertiary" label={`${group.name} 앞으로`} icon={<ArrowLeftIcon />} disabled={busy || first} onClick={() => onShift(-1)} />
-            <IconButton variant="tertiary" label={`${group.name} 뒤로`} icon={<ArrowRightIcon />} disabled={busy || last} onClick={() => onShift(1)} />
             <Button
               type="button"
               variant="tertiary"
@@ -1395,6 +1393,10 @@ function GroupCard({
             >
               삭제
             </Button>
+            <IconButtonGroup label={`${group.name} 순서`} end>
+              <IconButton variant="tertiary" label={`${group.name} 앞으로`} icon={<ChevronLeftIcon />} disabled={busy || first} onClick={() => onShift(-1)} />
+              <IconButton variant="tertiary" label={`${group.name} 뒤로`} icon={<ChevronRightIcon />} disabled={busy || last} onClick={() => onShift(1)} />
+            </IconButtonGroup>
           </div>
         ) : null}
       </header>

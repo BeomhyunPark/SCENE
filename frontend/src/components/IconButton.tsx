@@ -27,10 +27,13 @@ export function IconButton({ label, icon, variant = "secondary", size = 32, clas
   );
 }
 
-/** 위·아래처럼 짝을 이루는 아이콘 버튼을 붙여 한 덩어리로 보이게 한다. */
-export function IconButtonGroup({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * 순서 바꾸기처럼 짝을 이루는 아이콘 버튼 묶음. `end`면 줄의 다른 버튼과 떨어져 줄 끝에 선다.
+ * 한쪽 버튼이 없는 줄은 `.scene-icon-button-group__gap`으로 그 자리를 비워, 줄마다 위치가 같게 한다.
+ */
+export function IconButtonGroup({ label, end = false, children }: { label: string; end?: boolean; children: ReactNode }) {
   return (
-    <div className="scene-icon-button-group" role="group" aria-label={label}>
+    <div className={`scene-icon-button-group${end ? " scene-icon-button-group--end" : ""}`} role="group" aria-label={label}>
       {children}
     </div>
   );

@@ -22,7 +22,7 @@ import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
-import { ArrowDownIcon, ArrowUpIcon } from "./Icon";
+import { ChevronDownIcon, ChevronUpIcon } from "./Icon";
 import { IconButton, IconButtonGroup } from "./IconButton";
 import { Button } from "./Button";
 import { EditsSwitch } from "./EditsSwitch";
@@ -482,31 +482,6 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                       ) : null}
                       {canWrite && editing === null ? (
                         <div className="registration-setup__actions">
-                          {/* The first row has no 위로 and the last no 아래로 (#498): a button that can never work is not shown. */}
-                          {fields.length > 1 ? (
-                            <IconButtonGroup label={`${field.label} 순서`}>
-                              {index > 0 ? (
-                                <IconButton
-                                  label={`${field.label} 위로`}
-                                  icon={<ArrowUpIcon />}
-                                  disabled={pending}
-                                  onClick={() => void move(field, -1)}
-                                />
-                              ) : (
-                                <span className="scene-icon-button-group__gap" aria-hidden="true" />
-                              )}
-                              {index < fields.length - 1 ? (
-                                <IconButton
-                                  label={`${field.label} 아래로`}
-                                  icon={<ArrowDownIcon />}
-                                  disabled={pending}
-                                  onClick={() => void move(field, 1)}
-                                />
-                              ) : (
-                                <span className="scene-icon-button-group__gap" aria-hidden="true" />
-                              )}
-                            </IconButtonGroup>
-                          ) : null}
                           <Button
                             type="button"
                             variant="secondary"
@@ -553,6 +528,31 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                                 삭제
                               </Button>
                             )
+                          ) : null}
+                          {/* 순서 바꾸기는 줄 끝에 따로 둔다. 첫 줄엔 위로, 끝 줄엔 아래로가 없다(#498): 쓸 수 없는 버튼은 보이지 않는다. */}
+                          {fields.length > 1 ? (
+                            <IconButtonGroup label={`${field.label} 순서`} end>
+                              {index > 0 ? (
+                                <IconButton
+                                  label={`${field.label} 위로`}
+                                  variant="tertiary"
+                                  icon={<ChevronUpIcon />}
+                                  disabled={pending}
+                                  onClick={() => void move(field, -1)}
+                                />
+                              ) : (
+                                <span className="scene-icon-button-group__gap" aria-hidden="true" />
+                              )}
+                              {index < fields.length - 1 ? (
+                                <IconButton
+                                  label={`${field.label} 아래로`}
+                                  variant="tertiary"
+                                  icon={<ChevronDownIcon />}
+                                  disabled={pending}
+                                  onClick={() => void move(field, 1)}
+                                />
+                              ) : null}
+                            </IconButtonGroup>
                           ) : null}
                         </div>
                       ) : null}
