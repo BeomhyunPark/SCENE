@@ -14,7 +14,7 @@ import { OperatorShell } from "./OperatorShell";
 import "./EventHistory.css";
 
 /**
- * 기록 (I7 #280, DEC-092): who changed what and when in this event, newest first. Read only; a line
+ * 기록 (I7 #280, DEC-094): who changed what and when in this event, newest first. Read only; a line
  * opens the person, the notice or the published screen. The filter lives in the address so the
  * back arrow of a 신청 상세 returns to the same list.
  */

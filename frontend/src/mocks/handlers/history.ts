@@ -9,7 +9,7 @@ import { currentOperator } from "./session";
 const CATEGORIES = ["CHECKIN", "GROUP", "ROOM", "PUBLICATION", "APPLICATION"];
 
 /**
- * `GET …/history` (I7 #280, DEC-092) like HistoryController: an operator of the event with an
+ * `GET …/history` (I7 #280, DEC-094) like HistoryController: an operator of the event with an
  * effective AUDIT_LOG_READ (OWNER·MANAGER by default, not STAFF), else 404 / 403.
  */
 export const historyHandlers = [

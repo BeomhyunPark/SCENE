@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** One line of the history list (DEC-092 §3). Names and titles only; no phone, answer or reason. */
+/** One line of the history list (DEC-094 §3). Names and titles only; no phone, answer or reason. */
 public record HistoryEntry(
     UUID entryId,
     String kind,

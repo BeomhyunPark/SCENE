@@ -14,7 +14,7 @@ export function historyCategory(value: string | null): HistoryCategory | null {
   return HISTORY_FILTERS.find(([category]) => category === value)?.[0] ?? null;
 }
 
-/** What happened, after the person's name when there is one (DEC-092 §3). */
+/** What happened, after the person's name when there is one (DEC-094 §3). */
 export function historyAction(entry: HistoryEntry): string {
   const between = (none: string) => `${entry.from ?? none} → ${entry.to ?? none}`;
   const titled = (verb: string) => (entry.notice?.title ? `${verb} · ${entry.notice.title}` : verb);

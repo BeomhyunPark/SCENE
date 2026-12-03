@@ -17,7 +17,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Reads the event history (DEC-092). Access: an event operator with an effective {@code
+ * Reads the event history (DEC-094). Access: an event operator with an effective {@code
  * AUDIT_LOG_READ} (OWNER and MANAGER by default, not STAFF). The order is {@link
  * EventAccessGate}'s, then {@code 403 FORBIDDEN}. Not blocked by the event state, not audited.
  */

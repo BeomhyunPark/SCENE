@@ -4,7 +4,7 @@ import { localEvent, localUsers } from "./fixtures/seed";
 import { submittedApplicationIdOf } from "./participantStore";
 
 /**
- * 기록 mock (I7 #280, DEC-092), shaped like `GET …/history`. Check-in and cancel lines come from the
+ * 기록 mock (I7 #280, DEC-094), shaped like `GET …/history`. Check-in and cancel lines come from the
  * check-in mock as they happen; the seed event also carries a fixed demo of the other kinds so the
  * screen shows every line shape. Nothing else writes here.
  */

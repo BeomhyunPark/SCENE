@@ -147,7 +147,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
     items: [
       // 다른 기능 시작 (#266) only opens "준비 중" until areas can be picked and stored: hidden (#495).
       { ...item("areas", "다른 기능 시작", squares, eventHref ? `${eventHref}/areas` : undefined), pending: true },
-      // 기록 (I7 #280, DEC-092): this event's change history. The organization 기록 above stays hidden.
+      // 기록 (I7 #280, DEC-094): this event's change history. The organization 기록 above stays hidden.
       item("history", "기록", clockCounter, eventHref ? `${eventHref}/history` : undefined),
       item("settings", "설정", gear, eventHref ? `${eventHref}/settings` : undefined),
     ],

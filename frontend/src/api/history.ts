@@ -1,11 +1,11 @@
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
-/** Filter chips of the event history (DEC-092 §6). */
+/** Filter chips of the event history (DEC-094 §6). */
 export type HistoryCategory = "CHECKIN" | "GROUP" | "ROOM" | "PUBLICATION" | "APPLICATION";
 
 /**
- * One line of `GET …/events/{eventId}/history` (I7 #280, DEC-092): who, when, what. Names and titles
+ * One line of `GET …/events/{eventId}/history` (I7 #280, DEC-094): who, when, what. Names and titles
  * only; a kind the screen does not know still shows who and when.
  */
 export type HistoryEntry = {

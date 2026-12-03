@@ -4,7 +4,7 @@ import { eventById } from "./operatorStore";
 import { bumpFeed } from "./participantFeedStore";
 import { checkInCandidates } from "./participantStore";
 import { notifyOperators, operatorsWith } from "./notificationStore";
-import { hasUnreadTarget, markTargetReadForAll, notifyParticipants } from "./participantNotificationStore";
+import { hasUnreadTarget, markTargetReadForAll, notifyParticipants, targetReads } from "./participantNotificationStore";
 import { permissionsFor } from "./taskStore";
 
 /**
@@ -90,7 +90,15 @@ function toBody(row: Row) {
     createdByDisplayName: nameOf(row.createdBy),
     updatedByDisplayName: nameOf(row.updatedBy),
     updatedAt: row.updatedAt,
+    reads: readsOf(row),
   };
+}
+
+/** D6: only a published notice participants see has a count (DEC-082 Follow-up 2026-12-03). */
+function readsOf(row: Row): { read: number; total: number } | null {
+  if (row.status !== "PUBLISHED" || !reachesParticipants(row.audience)) return null;
+  const active = new Set(checkInCandidates(row.eventId).map((person) => person.participantId));
+  return targetReads("NOTICE", row.noticeId, active);
 }
 
 function field(name: string): NoticeFailure {

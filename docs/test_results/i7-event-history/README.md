@@ -2,11 +2,11 @@
 
 - 날짜: 2026-12-03, 클라우드 세션
 - 브랜치: `claude/i7-event-history`
-- 결정: [DEC-092](../../product/PRODUCT_DECISIONS.md), 계약: [api.md 변경 기록](../../../backend/docs/api.md)
+- 결정: [DEC-094](../../product/PRODUCT_DECISIONS.md), 계약: [api.md 변경 기록](../../../backend/docs/api.md)
 
 | 구분 | 무엇 | 결과 |
 |---|---|---|
-| 문서 작성 | DEC-092, api.md "변경 기록", 로드맵 5.1 | 작성 |
+| 문서 작성 | DEC-094, api.md "변경 기록", 로드맵 5.1 | 작성 |
 | 서버 검증 | `./gradlew check` (Testcontainers PostgreSQL 17). 새 `HistoryHttpIT` 4개: 종류·순서·거르기·담지 않는 값, 205줄 50줄씩 페이지(겹침·밀림 없음), 권한(OWNER·MANAGER·GRANT 받은 STAFF 읽음 / STAFF·REVOKE·행사 밖 공간 ADMIN 403), 잘못된 값 400. `ApplicationContextIT` Flyway 버전 31 | 통과 625개, 실패 0, 건너뜀 0 |
 | 화면 검증 | `pnpm typecheck`·`lint`·`test`. 새 `EventHistory.test` 5개 | 통과 110파일 858개 |
 | 목업 | 목업 핸들러(`mocks/handlers/history.ts`)로 화면 테스트. 체크인·취소는 목업 동작에서, 나머지는 시드 행사의 고정 예시 | 테스트로 확인(캡처는 실제 서버로) |
@@ -33,4 +33,4 @@
 
 ## 본 것
 
-- 처음 배정도 사람마다 "조 이동 · 미배정 → 1조" 한 줄씩 남는다. 200명을 처음 배정하면 200줄이다. "조" 칩으로 거르거나 다른 칩으로 피할 수 있다. 사용자 결정(2026-12-03): 그대로 둔다(DEC-092 결정 4).
+- 처음 배정도 사람마다 "조 이동 · 미배정 → 1조" 한 줄씩 남는다. 200명을 처음 배정하면 200줄이다. "조" 칩으로 거르거나 다른 칩으로 피할 수 있다. 사용자 결정(2026-12-03): 그대로 둔다(DEC-094 결정 4).

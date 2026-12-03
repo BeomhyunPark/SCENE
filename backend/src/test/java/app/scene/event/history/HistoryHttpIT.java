@@ -34,7 +34,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Event history (I7 #280, DEC-092). The list reads the logs other commands already write: check-in
+ * Event history (I7 #280, DEC-094). The list reads the logs other commands already write: check-in
  * and cancel go through the real HTTP path here, the other logs are inserted as their writers store
  * them (those writers have their own tests). Nothing is written by reading.
  */

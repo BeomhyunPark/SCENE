@@ -1,4 +1,4 @@
--- Event history (I7 #280, DEC-092). The history screen reads the logs that already exist, newest
+-- Event history (I7 #280, DEC-094). The history screen reads the logs that already exist, newest
 -- first, one event at a time. These indexes let each source read only the rows of one page by
 -- (event, time, id). Additive only: dropping them restores the previous state.
 

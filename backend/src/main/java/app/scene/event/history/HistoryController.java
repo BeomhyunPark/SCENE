@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code GET …/history} (I7 #280, DEC-092). Operator session, {@code no-store}, read only. */
+/** {@code GET …/history} (I7 #280, DEC-094). Operator session, {@code no-store}, read only. */
 @RestController
 public class HistoryController {
 

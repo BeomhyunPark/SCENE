@@ -83,6 +83,21 @@ export function hasUnreadTarget(participantId: string, type: string, id: string)
   return rows.some((row) => row.participantId === participantId && row.target.type === type && row.target.id === id && !row.readAt);
 }
 
+/**
+ * D6 "읽음 M/N", like `Notifications.participantReads`: recipients of the target who are still active,
+ * and those of them with none of its rows unread.
+ */
+export function targetReads(type: string, id: string, active: ReadonlySet<string>): { read: number; total: number } {
+  const unread = new Map<string, boolean>();
+  for (const row of rows) {
+    if (row.target.type !== type || row.target.id !== id || !active.has(row.participantId)) continue;
+    unread.set(row.participantId, (unread.get(row.participantId) ?? false) || row.readAt === null);
+  }
+  let read = 0;
+  for (const value of unread.values()) if (!value) read += 1;
+  return { read, total: unread.size };
+}
+
 /** Every recipient's unread rows for one target become read (an archived notice). */
 export function markTargetReadForAll(type: string, id: string): void {
   const at = new Date().toISOString();
