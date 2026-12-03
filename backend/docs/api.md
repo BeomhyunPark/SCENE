@@ -102,7 +102,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `RESOURCE_NOT_FOUND` | 404 | 행사가 없거나, 테넌트 밖에 있거나, 그 사람에게 존재를 보여 주지 않는다 |
 | `FORM_NOT_FOUND` | 404 | 그 행사의 신청서가 아니다 |
 | `FORM_CLOSED` | 409 | 신청을 받지 않는 신청서다(스위치가 꺼졌거나 신청 기간 밖이다). 여는 시각 전이면 `opensAt`이 붙는다(DEC-095) |
-| `CONFLICT` | 409 | 행사에 신청서가 이미 있거나, SYSTEM 필드를 지울 수 없다 |
+| `CONFLICT` | 409 | 행사에 신청서가 이미 있거나, SYSTEM 필드를 지울 수 없거나, 이미 조직에 속한 사람이 조직을 만들려 한다 |
 | `INVITATION_NOT_FOUND` | 404 | 토큰에 해당하는 초대가 없다 |
 | `INVITATION_REVOKED` | 410 | 초대가 취소되었다 |
 | `INVITATION_EXPIRED` | 410 | 초대 시각이 지났다 |
@@ -346,6 +346,67 @@ curl -sS \
 - 같은 트랜잭션에서 신청서 설정을 새 기간으로 다시 저장한다(`PUT …/forms/{formId}/setup`과 같은 규칙, 권한은 `EVENT_UPDATE`로 충분하다). 저장된 선택은 그대로이고 일차 표만 새 일수에 맞춘다: 첫날·마지막 날은 그대로, 가운데 날은 자리대로, 새 가운데 날은 마지막 가운데 날을 따른다(없으면 세 끼와 집회). 하루짜리로 줄거나 하루짜리에서 늘면 추천 표에서 시작한다. `setup.generatedFor`가 새 기간이 되고, 자동 질문과 일정표 식사·집회 칸이 DEC-070 §2·DEC-090대로 따라온다.
 - 일정표 항목은 일차로 저장돼 있어 날짜만 옮겨 간다. 새 마지막 날 뒤의 운영자 항목은 `outOfPeriod: true`이고, 그대로면 공개가 `409 CONFLICT`(`ITEMS_OUT_OF_PERIOD`)다.
 - 참가자 피드 버전 `schedule`이 오른다. 이름·기간·장소 중 무엇이 바뀌어도 `home`이 오른다.
+
+## 조직 만들기와 조직 정보
+
+어느 조직에도 활성 멤버가 아닌 사람이 조직 하나를 만들고 첫 `OWNER`가 된다(DEC-097, #584). SCENE은 심사하지 않고(DEC-036), 만드는 사람이 만들 권한이 있다고 확인한다. 조직 정보 네 가지(이름·지역·대표 연락처·대표자 성명)는 조직 설정 한 곳에서만 고친다. 클래스는 `space/organization/SpaceProfileController`다.
+
+### `POST /api/v1/operator/spaces`
+
+```json
+{
+  "name": "새빛교회",
+  "region": "서울 강남구",
+  "contactPhone": "02-123-4567",
+  "leaderName": "김목사",
+  "authorityConfirmed": true
+}
+```
+
+판정 순서: 세션 없음 `401 AUTHENTICATION_REQUIRED` → 세션에 검증된 이메일 없음 `403 EMAIL_NOT_VERIFIED` → 이미 어느 조직의 `ACTIVE` 멤버 `409 CONFLICT` → 본문 검증 `400 VALIDATION_FAILED`. `LEFT` 멤버십만 있으면 만들 수 있다. 멤버십 판정은 사용자별 잠금(`pg_advisory_xact_lock`) 안에서 하므로 같은 계정이 동시에 여러 번 보내도 조직은 하나만 생기고 나머지는 `409 CONFLICT`다.
+
+| 필드 | 규칙 |
+| --- | --- |
+| `name` | 필수 문자열. 앞뒤 공백을 자르고 1–200자 |
+| `region` | 필수 문자열. 앞뒤 공백을 자르고 1–100자 |
+| `contactPhone` | 필수 문자열. 앞뒤 공백을 자르고 1–50자. 형식은 검사하지 않는다 |
+| `leaderName` | 필수 문자열. 앞뒤 공백을 자르고 1–100자. 대표자 또는 담당 목회자 성명 |
+| `authorityConfirmed` | 필수. JSON `true`만 받는다 |
+| 그 밖의 키 | `400`이고 필드는 그 키다(`role` 포함) |
+
+네 문자열은 제어 문자를 받지 않는다. 틀리면 필드는 그 키다. 본문이 객체가 아니면 필드는 `name`이다.
+
+`201`. `Location` 헤더는 없다. 모양은 `GET /spaces`의 항목과 같다.
+
+```json
+{ "spaceId": "…", "name": "새빛교회", "role": "OWNER" }
+```
+
+`audit_logs`에 `SPACE_CREATED`(공간 id, 행사 없음)를 남긴다. 상세는 `{ "authorityConfirmed": true }`이고 네 값은 넣지 않는다. 만든 사람은 바로 [행사 생성](#post-apiv1operatorspacesspaceidevents)을 할 수 있다. 조직 검색·가입 요청·중복 후보는 없다.
+
+### `GET /api/v1/operator/spaces/{spaceId}/profile`
+
+활성 공간 `OWNER`만 읽는다. 멤버 행이 없으면 `404 RESOURCE_NOT_FOUND`, `LEFT`면 `403 NOT_A_MEMBER`, `ADMIN`·`MEMBER`는 `403 FORBIDDEN`이다.
+
+`200`
+
+```json
+{
+  "spaceId": "…",
+  "name": "새빛교회",
+  "region": "서울 강남구",
+  "contactPhone": "02-123-4567",
+  "leaderName": "김목사"
+}
+```
+
+이 기능 전에 만든 조직(첫 관리자 지정, DEC-069)은 `region`·`contactPhone`·`leaderName`이 `null`이다.
+
+### `PUT /api/v1/operator/spaces/{spaceId}/profile`
+
+네 값을 한꺼번에 바꾼다. 권한 판정은 읽기와 같고 본문 검증보다 먼저다. 본문은 `authorityConfirmed`가 없는 만들기 본문이고 필드 규칙도 같다. `authorityConfirmed`를 포함한 그 밖의 키는 `400`이다. `200` 본문은 읽기와 같다. version은 없고 마지막 저장이 남는다.
+
+`name`은 `spaces.name` 하나라서 `GET /spaces`, 행사의 `spaceName`, 초대 미리보기의 `spaceName`이 모두 이 값을 따른다. 바뀐 값이 있으면 `SPACE_PROFILE_UPDATED`를 남긴다. 상세는 `{ "fields": ["region", …] }`로 바뀐 이름만 있고 값은 없다. 바뀐 것이 없으면 남기지 않는다.
 
 ## 공간 탈퇴
 
