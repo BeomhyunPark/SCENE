@@ -64,6 +64,12 @@ scene:
   # Invitation mail (#470). false (default): create and resend return the link once for the owner
   # to pass on. true: the link is mailed to the invited address through spring.mail and is not
   # returned. from and link-base-url must be set when true, or the server does not start.
+  # Web push to participants (D7, DEC-096). Both keys blank (default): push is off and the server
+  # runs as before. A bad key also turns push off with one log line; it never stops the server.
+  push:
+    vapid-public-key: ${SCENE_PUSH_VAPIDPUBLICKEY:}
+    vapid-private-key: ${SCENE_PUSH_VAPIDPRIVATEKEY:}
+    subject: ${SCENE_PUSH_SUBJECT:https://scene.greengroove.app}
   mail:
     enabled: ${SCENE_MAIL_ENABLED:false}
     from: ${SCENE_MAIL_FROM:}

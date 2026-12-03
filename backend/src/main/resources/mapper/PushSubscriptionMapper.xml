@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.notification.push.mapper.PushSubscriptionMapper">
+  <!-- D7 (DEC-096). A row belongs to the session that saved it and goes with it (ON DELETE CASCADE). -->
+  <insert id="upsert">
+    INSERT INTO participant_push_subscriptions (
+      id, space_id, event_id, participant_id, session_id, endpoint, p256dh, auth, created_at)
+    SELECT #{id}, s.space_id, s.event_id, s.participant_id, s.id,
+           #{endpoint}, #{p256dh}, #{auth}, #{now}
+    FROM participant_sessions s
+    WHERE s.token_hash = #{tokenHash}
+    ON CONFLICT (endpoint) DO UPDATE SET
+      space_id = EXCLUDED.space_id,
+      event_id = EXCLUDED.event_id,
+      participant_id = EXCLUDED.participant_id,
+      session_id = EXCLUDED.session_id,
+      p256dh = EXCLUDED.p256dh,
+      auth = EXCLUDED.auth,
+      created_at = EXCLUDED.created_at
+  </insert>
+  <delete id="trim">
+    DELETE FROM participant_push_subscriptions
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND participant_id = #{participantId}
+      AND id NOT IN (
+        SELECT id FROM participant_push_subscriptions
+        WHERE space_id = #{spaceId} AND event_id = #{eventId} AND participant_id = #{participantId}
+        ORDER BY created_at DESC, id
+        LIMIT #{keep})
+  </delete>
+  <delete id="deleteMine">
+    DELETE FROM participant_push_subscriptions
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND participant_id = #{participantId}
+      AND endpoint = #{endpoint}
+  </delete>
+  <select id="findForParticipants" resultType="app.scene.event.notification.push.PushSubscriptionRow">
+    SELECT id, endpoint, p256dh, auth
+    FROM participant_push_subscriptions
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+      AND participant_id IN
+      <foreach collection="participantIds" item="pid" open="(" separator="," close=")">#{pid}</foreach>
+  </select>
+  <select id="findEventName" resultType="java.lang.String">
+    SELECT name FROM events WHERE id = #{eventId} AND space_id = #{spaceId}
+  </select>
+  <delete id="deleteGone">
+    DELETE FROM participant_push_subscriptions WHERE id = #{id} AND endpoint = #{endpoint}
+  </delete>
+</mapper>
