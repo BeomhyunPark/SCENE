@@ -2,7 +2,7 @@ import { saveParticipantPushSubscription } from "../api/participantPush";
 import { PARTICIPANT_SCOPE } from "./participantPwa";
 
 /**
- * D7 (#582, DEC-096): web push through the B6 participant worker (`sw.js`, scope `/participate/`).
+ * D7 (#582, DEC-097): web push through the B6 participant worker (`sw.js`, scope `/participate/`).
  * No second worker. Permission is asked only when the participant presses "알림 받기"
  * (`pushManager.subscribe` asks). iOS Safari has push only for a site added to the home screen; a
  * phone without push support, or without the worker (dev server), shows nothing.
@@ -16,7 +16,10 @@ function supported(): boolean {
 async function registration(): Promise<ServiceWorkerRegistration | null> {
   if (!supported()) return null;
   try {
-    const found = await navigator.serviceWorker.getRegistration(PARTICIPANT_SCOPE);
+    // Just registered on this visit (e.g. arrived through `/e/{code}`): wait briefly for it.
+    const found =
+      (await navigator.serviceWorker.getRegistration(PARTICIPANT_SCOPE)) ??
+      (await Promise.race([navigator.serviceWorker.ready, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 3000))]));
     return found && found.scope.endsWith(PARTICIPANT_SCOPE) ? found : null;
   } catch {
     return null;
