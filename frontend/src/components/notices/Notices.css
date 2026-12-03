@@ -221,13 +221,6 @@
   gap: 4px;
 }
 
-/* The copy icon sits beside the label, not above it. */
-.notice-detail__share .scene-button__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .notice-detail__title {
   margin: 0;
   font: var(--scene-heading-m);
