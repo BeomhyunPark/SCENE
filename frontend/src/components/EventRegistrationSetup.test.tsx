@@ -80,11 +80,11 @@ describe("event registration setup", () => {
     // No 신청 기간 card that only said "준비 중" (#498): the state above says where applications stand.
     expect(screen.queryByText("준비 중")).not.toBeInTheDocument();
     expect(screen.getByText("설정 중")).toBeInTheDocument();
-    // 위로 is not shown on the first question, 아래로 not on the last (#498).
-    expect(list.queryByRole("button", { name: "이름 위로" })).not.toBeInTheDocument();
+    // 위로 is disabled on the first question and 아래로 on the last, so every row keeps the same places.
+    expect(list.getByRole("button", { name: "이름 위로" })).toBeDisabled();
     expect(list.getByRole("button", { name: "이름 아래로" })).toBeEnabled();
     expect(list.getByRole("button", { name: "또래 위로" })).toBeEnabled();
-    expect(list.queryByRole("button", { name: "또래 아래로" })).not.toBeInTheDocument();
+    expect(list.getByRole("button", { name: "또래 아래로" })).toBeDisabled();
     expect(screen.getByRole("textbox", { name: "완료 안내 문구" })).toHaveValue("");
     const listed = operatorRequests.find((request) => request.method === "GET" && request.url.includes("/forms?"));
     expect(listed?.url).not.toContain("sort");
@@ -663,7 +663,9 @@ describe("event registration setup", () => {
     fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
     const list = await questionList();
     expect(await list.findByText("또래")).toBeInTheDocument();
-    expect(list.queryByRole("switch", { name: "이름 사용" })).not.toBeInTheDocument();
+    // 이름 is always asked: its 사용 switch sits in the same place, on and disabled.
+    expect(list.getByRole("switch", { name: "이름 사용" })).toBeChecked();
+    expect(list.getByRole("switch", { name: "이름 사용" })).toBeDisabled();
     expect(list.queryByRole("button", { name: "이름 삭제" })).not.toBeInTheDocument();
 
     fireEvent.click(list.getByRole("button", { name: "전화 수정" }));

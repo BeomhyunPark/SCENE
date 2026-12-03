@@ -87,6 +87,10 @@ async function questions(size) {
   const list = page.getByRole("region", { name: "받을 정보" });
   await list.getByText("식사").first().waitFor({ timeout: 15000 });
   const row = (label) => list.locator("li.registration-setup__question").filter({ has: page.locator(".registration-setup__label", { hasText: new RegExp(`^${label}$`) }) });
+  // The phone tab bar is fixed at the bottom; hide it so the whole list shows.
+  await page.evaluate(() => document.querySelectorAll("body *").forEach((el) => { if (getComputedStyle(el).position === "fixed") el.style.visibility = "hidden"; }));
+  await shot(page, list.locator("ul").first(), `question-list-${size}`);
+  await page.evaluate(() => document.querySelectorAll("body *").forEach((el) => { el.style.visibility = ""; }));
   await shot(page, row("또래"), `question-toggle-off-${size}`);
   await shot(page, row("식사"), `question-shown-${size}`);
   await holdWrites(page);
