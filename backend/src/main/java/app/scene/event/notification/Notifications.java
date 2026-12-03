@@ -6,9 +6,11 @@ import app.scene.event.notification.param.NotificationParam;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -169,6 +171,25 @@ public class Notifications {
     return new HashSet<>(
         queries.findUnreadTargets(
             NotificationParam.of(recipient).target(targetType, null).ids(targetIds)));
+  }
+
+  /**
+   * Participant read counts of the given targets (D6): who received a notification pointing at
+   * each, still has a {@code SUBMITTED} application, and has none of them unread. A target nobody
+   * active received is missing from the map. One statement; reads only.
+   */
+  public Map<UUID, TargetReads> participantReads(
+      UUID spaceId, UUID eventId, String targetType, Collection<UUID> targetIds) {
+    if (targetIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<UUID, TargetReads> out = new HashMap<>();
+    for (TargetReads row :
+        queries.findParticipantReads(
+            spaceId, eventId, targetType, new ArrayList<>(new LinkedHashSet<>(targetIds)))) {
+      out.put(row.targetId(), row);
+    }
+    return out;
   }
 
   /** Whether the recipient has an unread notification pointing at the target. */
