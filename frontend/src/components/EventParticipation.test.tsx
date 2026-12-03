@@ -174,8 +174,10 @@ describe("event participation applicants", () => {
     expect(dialog).toHaveFocus();
     expect(await within(dialog).findByTestId("apply-address")).toHaveTextContent(`/apply/${EVENT}/${form.formId}`);
     expect(within(dialog).getByTestId("participant-address")).toHaveTextContent(`/participate/${EVENT}`);
+    expect(within(dialog).getByRole("img", { name: "신청 주소 QR" })).toBeInTheDocument();
     expect(within(dialog).getByRole("img", { name: "참가자 주소 QR" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "QR 복사" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "신청 주소 QR 복사" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "참가자 주소 QR 복사" })).toBeInTheDocument();
     // 신청서 설정 is on the toolbar, so the dialog does not repeat it.
     expect(within(dialog).queryByRole("link")).not.toBeInTheDocument();
 

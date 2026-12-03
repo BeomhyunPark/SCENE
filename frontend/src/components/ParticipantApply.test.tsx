@@ -7,6 +7,7 @@ import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { server } from "../mocks/server";
 import { participantCardHandlers } from "../mocks/participantHomeTestHandlers";
+import { qrPath } from "./qrPath";
 
 const EVENT = localEvent.eventId;
 const FORM = "00000000-0000-4000-8000-0000000000aa";
@@ -372,10 +373,15 @@ describe("participant apply", () => {
     expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "신청 주소 복사" }));
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(`${window.location.origin}/apply/${EVENT}/${FORM}`);
+    // A14 (#548): the apply address as a QR picture too, drawn by the same qrPath, for a 주보 or poster.
+    const applyQr = within(dialog).getByRole("img", { name: "신청 주소 QR" });
+    expect(applyQr.querySelector("path")?.getAttribute("d")).toBe(qrPath(`${window.location.origin}/apply/${EVENT}/${FORM}`).d);
+    expect(within(dialog).getByRole("button", { name: "신청 주소 QR 복사" })).toBeInTheDocument();
     // DEC-078 §8: the one participant address, with its QR, for the group chat.
     expect(within(dialog).getByTestId("participant-address")).toHaveTextContent(`${window.location.origin}/participate/${EVENT}`);
-    expect(within(dialog).getByRole("img", { name: "참가자 주소 QR" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "QR 복사" })).toBeInTheDocument();
+    const participantQr = within(dialog).getByRole("img", { name: "참가자 주소 QR" });
+    expect(participantQr.querySelector("path")?.getAttribute("d")).toBe(qrPath(`${window.location.origin}/participate/${EVENT}`).d);
+    expect(within(dialog).getByRole("button", { name: "참가자 주소 QR 복사" })).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "참가자 주소 복사" }));
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(`${window.location.origin}/participate/${EVENT}`);
   });
@@ -394,6 +400,7 @@ describe("participant apply", () => {
     fireEvent.click(await screen.findByRole("button", { name: "주소·QR" }));
     expect(await screen.findByText("신청을 열면 주소를 복사할 수 있어요.")).toBeInTheDocument();
     expect(screen.queryByTestId("apply-address")).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "신청 주소 QR" })).not.toBeInTheDocument();
     // The participant address does not wait for applications to open.
     expect(screen.getByTestId("participant-address")).toBeInTheDocument();
   });
