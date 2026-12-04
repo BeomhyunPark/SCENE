@@ -16,15 +16,16 @@
   gap: 6px;
 }
 
+/* Filter chips as on 공지 (fe-handoff §4: Label/M at a 32px visual height, 40px+ touch area). */
 .event-history__filter {
   position: relative;
-  min-height: 28px;
-  padding: 0 11px;
+  min-height: 32px;
+  padding: 0 12px;
   border: 1px solid var(--color-chip-default-border);
   border-radius: 999px;
   background: var(--color-chip-default-bg);
   color: var(--color-chip-default-text);
-  font: var(--scene-label-s);
+  font: var(--scene-label-m);
   cursor: pointer;
 }
 
@@ -38,7 +39,7 @@
 .event-history__filter::after {
   content: "";
   position: absolute;
-  inset: -8px -2px;
+  inset: -6px -2px;
 }
 
 .event-history__list {

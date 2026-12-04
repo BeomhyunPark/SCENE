@@ -84,7 +84,7 @@ describe("group board (#301)", () => {
     expect(summary()).toContain("배정 3 · 미배정 7");
     const group = await findCard("1조");
     expect(within(group).getByText("3명")).toBeInTheDocument();
-    expect(within(group).getByText("남 1 · 여 1 · 응답 없음 1")).toBeInTheDocument();
+    expect(within(group).getByText("성별 남 1 · 여 1 · 응답 없음 1")).toBeInTheDocument();
     expect(within(group).getByText("전체 참석 2")).toBeInTheDocument();
     expect(within(group).getByText("또래 94 1 · 95 2")).toBeInTheDocument();
     expect(within(group).getByText("부분 참석 1")).toBeInTheDocument();

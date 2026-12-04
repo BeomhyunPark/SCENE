@@ -1346,7 +1346,7 @@ function GroupCard({
             </button>
           ) : null}
         </div>
-        {gender ? <p className="event-groups__card-gender">{gender}</p> : null}
+        {gender ? <p className="event-groups__card-gender">성별 {gender}</p> : null}
         {attendance.length > 0 || cohort ? (
           <div className="event-groups__card-pills">
             {attendance.map((item) => (
