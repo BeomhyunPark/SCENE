@@ -926,6 +926,18 @@ body.event-groups--dragging {
   font: var(--scene-label-m);
 }
 
+.event-groups__auto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.event-groups__auto-hint {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
 .event-groups__filters {
   display: flex;
   flex-wrap: wrap;
