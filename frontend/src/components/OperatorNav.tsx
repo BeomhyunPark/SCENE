@@ -1,18 +1,12 @@
-import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation, useNavigate } from "react-router";
-import { isApiError } from "../api/errors";
-import { logout } from "../api/session";
-import { clearInvitationToken } from "../invitationToken";
+import { Link, useLocation } from "react-router";
 import caret from "../assets/event-nav/caret.svg";
-import caretVertical from "../assets/event-nav/caret-vertical.svg";
-import signOut from "../assets/event-nav/sign-out.svg";
+import { OperatorAccountMenu } from "./OperatorAccountMenu";
 import { operatorMenuSections, type OperatorMenu } from "./operatorMenu";
 
 
 /**
  * The operator menu shared by the desktop sidebar and the phone drawer (#368): organization or
- * event menus with the current page marked, 로그아웃, and the space name. `onNavigate` runs after a
+ * event menus with the current page marked, then the organization and account menu (#606). `onNavigate` runs after a
  * menu link is chosen, so the drawer can close.
  */
 export function OperatorNav({ onNavigate, ...menu }: OperatorMenu & { onNavigate?: () => void }) {
@@ -40,63 +34,8 @@ export function OperatorNav({ onNavigate, ...menu }: OperatorMenu & { onNavigate
           );
         })}
       </nav>
-      <SignOut />
-      <div className="operator-shell__org">
-        <span className="operator-shell__org-main">
-          <span className="operator-shell__avatar" aria-hidden="true">
-            {menu.spaceName ? Array.from(menu.spaceName)[0] : ""}
-          </span>
-          <span className="operator-shell__org-name">{menu.spaceName ?? ""}</span>
-        </span>
-        <img src={caretVertical} alt="" aria-hidden="true" />
-      </div>
+      <OperatorAccountMenu spaceName={menu.spaceName} onNavigate={onNavigate} />
     </>
-  );
-}
-
-/** Ends the operator session, drops every cached answer of this account, and opens the login page. */
-function SignOut() {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [failed, setFailed] = useState(false);
-  const leave = () => {
-    queryClient.clear();
-    // DEC-060: a sign-out other than 계정 바꾸기 drops a stored invitation token, so a later visit
-    // cannot pick up an old invitation (#387).
-    clearInvitationToken();
-    navigate("/login", { replace: true });
-  };
-  const signingOut = useMutation({
-    mutationFn: logout,
-    retry: false,
-    onMutate: () => setFailed(false),
-    onSuccess: leave,
-    onError: (error) => {
-      // The session is already gone: same outcome as a sign-out.
-      if (isApiError(error) && error.status === 401) leave();
-      else setFailed(true);
-    },
-  });
-  return (
-    <div className="operator-shell__account">
-      {failed ? (
-        <p className="operator-shell__account-error" role="alert">
-          로그아웃하지 못했어요. 다시 시도해 주세요.
-        </p>
-      ) : null}
-      <button
-        className="operator-shell__item"
-        type="button"
-        title="로그아웃"
-        disabled={signingOut.isPending}
-        onClick={() => signingOut.mutate()}
-      >
-        <span className="operator-shell__item-main">
-          <img src={signOut} alt="" />
-          <span className="operator-shell__label">로그아웃</span>
-        </span>
-      </button>
-    </div>
   );
 }
 

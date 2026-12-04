@@ -147,12 +147,14 @@ describe("operator shell", () => {
     expect(sidebar().getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page")).toHaveLength(0);
   });
 
-  it("offers 로그아웃 in the organization and event sidebars", () => {
+  it("offers 로그아웃 from the account menu in the organization and event sidebars (#606)", () => {
     renderOrgAt("/events");
-    expect(screen.getByRole("button", { name: "로그아웃" })).toHaveAttribute("title", "로그아웃");
+    fireEvent.click(screen.getAllByRole("button", { name: /^계정과 조직/ })[0]);
+    expect(screen.getByRole("menuitem", { name: "로그아웃" })).toBeInTheDocument();
     cleanup();
     renderAt("/events/e1");
-    expect(screen.getByRole("button", { name: "로그아웃" })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: /^계정과 조직/ })[0]);
+    expect(screen.getByRole("menuitem", { name: "로그아웃" })).toBeInTheDocument();
   });
 
   it("shows 현장 운영 in the event sidebar", () => {
@@ -256,7 +258,7 @@ describe("phone menu drawer (#368)", () => {
       expect(within(dialog).queryByText(label)).not.toBeInTheDocument();
     }
     expect(within(dialog).getByRole("link", { name: "행사" })).toHaveAttribute("aria-current", "page");
-    expect(within(dialog).getByRole("button", { name: "로그아웃" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^계정과 조직/ })).toBeInTheDocument();
     expect(within(dialog).getByText("Local space")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "메뉴 닫기" })).toHaveFocus();
     expect(document.body.style.overflow).toBe("hidden");
@@ -297,12 +299,12 @@ describe("phone menu drawer (#368)", () => {
     expect(document.querySelector(".operator-shell__main")).toHaveAttribute("inert");
     expect(document.querySelector(".operator-shell__sidebar")).toHaveAttribute("inert");
     const close = within(dialog).getByRole("button", { name: "메뉴 닫기" });
-    const signOutButton = within(dialog).getByRole("button", { name: "로그아웃" });
-    signOutButton.focus();
+    const accountButton = within(dialog).getByRole("button", { name: /^계정과 조직/ });
+    accountButton.focus();
     fireEvent.keyDown(document, { key: "Tab" });
     expect(close).toHaveFocus();
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
-    expect(signOutButton).toHaveFocus();
+    expect(accountButton).toHaveFocus();
   });
 
   it("shows the event menus inside an event and opens 운영 멤버", () => {

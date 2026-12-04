@@ -64,6 +64,7 @@ describe("invitation notice in a production build", () => {
     expect(await screen.findByText("아직 들어간 조직이 없어요")).toBeInTheDocument();
     expect(screen.getByText("운영진에게 받은 초대 링크로 들어와 주세요.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "조직 찾기" })).toBeNull();
-    expect(screen.getByRole("button", { name: "로그아웃" })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: /^계정과 조직/ })[0]);
+    expect(screen.getByRole("menuitem", { name: "로그아웃" })).toBeInTheDocument();
   });
 });
