@@ -1,8 +1,10 @@
 package app.scene.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
@@ -80,6 +82,33 @@ class DevLoginSessionIT {
         .andExpect(status().isUnauthorized());
     mvc.perform(get("/api/v1/operator/me").cookie(new Cookie(OPERATOR_COOKIE, secondId)))
         .andExpect(status().isOk());
+  }
+
+  /** #606: /me names the signed-in account, with the session email when it has one. */
+  @Test
+  void meReturnsTheSessionEmail() throws Exception {
+    UUID userId = UUID.randomUUID();
+    jdbc.update("INSERT INTO users (id, display_name) VALUES (?, 'Owner')", userId);
+
+    String withEmail = sessionCookie(login(userId));
+    mvc.perform(get("/api/v1/operator/me").cookie(new Cookie(OPERATOR_COOKIE, withEmail)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.displayName").value("Owner"))
+        .andExpect(jsonPath("$.email").value("owner@example.com"));
+
+    MvcResult noEmail =
+        mvc.perform(
+                post(LOGIN)
+                    .cookie(csrf())
+                    .header(CSRF_HEADER, CSRF)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"userId\":\"" + userId + "\"}"))
+            .andExpect(status().isOk())
+            .andReturn();
+    mvc.perform(
+            get("/api/v1/operator/me").cookie(new Cookie(OPERATOR_COOKIE, sessionCookie(noEmail))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.email").value(nullValue()));
   }
 
   /**

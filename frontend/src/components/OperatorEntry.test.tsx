@@ -121,9 +121,10 @@ describe("operator entry", () => {
     expect(screen.getByRole("link", { name: "조직 찾기" })).toHaveAttribute("href", "/find-organization");
   });
 
-  it("signs out from the sidebar and asks for login again", async () => {
+  it("signs out from the account menu and asks for login again", async () => {
     await signIn();
-    fireEvent.click(screen.getByRole("button", { name: "로그아웃" }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^계정과 조직/ })[0]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "로그아웃" }));
     expect(await screen.findByRole("heading", { name: "SCENE 시작하기" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Local space의 행사" })).toBeNull();
     await expect(getMe()).rejects.toMatchObject({ status: 401 });
@@ -132,7 +133,8 @@ describe("operator entry", () => {
   it("stays signed in and says so when sign-out fails", async () => {
     await signIn();
     server.use(http.post("/api/v1/operator/auth/logout", () => HttpResponse.error()));
-    fireEvent.click(screen.getByRole("button", { name: "로그아웃" }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^계정과 조직/ })[0]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "로그아웃" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("로그아웃하지 못했어요. 다시 시도해 주세요.");
     expect(screen.getByRole("heading", { name: "Local space의 행사" })).toBeInTheDocument();
   });
@@ -144,7 +146,8 @@ describe("operator entry", () => {
         HttpResponse.json({ status: 401, code: "AUTHENTICATION_REQUIRED" }, { status: 401 }),
       ),
     );
-    fireEvent.click(screen.getByRole("button", { name: "로그아웃" }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^계정과 조직/ })[0]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "로그아웃" }));
     expect(await screen.findByRole("heading", { name: "SCENE 시작하기" })).toBeInTheDocument();
   });
 

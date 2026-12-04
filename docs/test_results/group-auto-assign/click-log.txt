@@ -1,0 +1,14 @@
+390 groups=16 leaders=15 disabled=true hint=1
+390 01-leader-missing horizontalOverflow=false
+390 leaders=16 disabled=false hint=0
+390 02-ready horizontalOverflow=false
+390 after click: "184명을 조에 나눴어요. 고친 뒤 공개해 주세요." chip="배정 200 · 미배정 0" button=0
+390 03-assigned horizontalOverflow=false
+390 03-assigned-full horizontalOverflow=false
+1440 groups=16 leaders=15 disabled=true hint=1
+1440 01-leader-missing horizontalOverflow=false
+1440 leaders=16 disabled=false hint=0
+1440 02-ready horizontalOverflow=false
+1440 after click: "184명을 조에 나눴어요. 고친 뒤 공개해 주세요." chip="배정 200 · 미배정 0" button=0
+1440 03-assigned horizontalOverflow=false
+1440 03-assigned-full horizontalOverflow=false
