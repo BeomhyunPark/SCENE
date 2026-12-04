@@ -3,6 +3,7 @@ import { csrfMatches } from "../csrf";
 import { problem } from "../problem";
 import {
   assignRooms,
+  autoAssign,
   confirmReview,
   createRoom,
   deleteRoom,
@@ -50,6 +51,7 @@ export const roomBoardHandlers = [
     `${base}/rooms/:roomId`,
     write((eventId, actorId, request, params) => deleteRoom(eventId, String(params.roomId), actorId, new URL(request.url))),
   ),
+  http.post(`${base}/room-assignments/auto`, write(async (eventId, actorId, request) => autoAssign(eventId, actorId, await readJson(request)))),
   http.post(`${base}/room-assignments/review`, write(async (eventId, actorId, request) => confirmReview(eventId, actorId, await readJson(request)))),
   http.post(`${base}/room-assignments`, write(async (eventId, actorId, request) => assignRooms(eventId, actorId, await readJson(request)))),
 ];

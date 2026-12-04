@@ -163,6 +163,29 @@ describe("room board (G3 #458)", () => {
     expect(screen.getByRole("heading", { name: "참가자 3명" })).toBeInTheDocument();
   });
 
+  it("자동 배정 keeps a published group together within capacity and gender and counts who has no bed (DEC-101)", async () => {
+    const group = seedGroup(EVENT, "1조");
+    for (const label of ["94 김하늘", "97 윤가은"]) moveAsOtherOperator(EVENT, person(label).participantId, group);
+    publishGroups(EVENT, OWNER, { expectedBoardVersion: 3, confirmUnassigned: true });
+    // 301호·303호 남 2명, 302호·304호 여 2명.
+    const [r301, r302, r303, r304] = seedRooms(EVENT, 4, 2);
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "자동 배정" }));
+    expect(await findNotice("8명을 방에 넣었어요. 1명은 자리가 없어요.")).toBeInTheDocument();
+    expect(roomOf(EVENT, person("94 김하늘").participantId)).toBe(r302);
+    expect(roomOf(EVENT, person("97 윤가은").participantId)).toBe(r302);
+    expect(roomOf(EVENT, person("94 이수아").participantId)).toBe(r304);
+    for (const label of ["95 김하람", "96 박서준", "정민호", "96 오세훈"]) expect([r301, r303]).toContain(roomOf(EVENT, person(label).participantId));
+    // 집회만 참석은 넣지 않고, 성별 답이 없는 사람은 성별 구분이 있는 방에 넣지 않는다.
+    expect(roomOf(EVENT, person("97 이수아").participantId)).toBeNull();
+    expect(roomOf(EVENT, person("95 한지우").participantId)).toBeNull();
+    // Nothing was published: the participant view still waits for 공개.
+    expect(roomPublications(EVENT)).toHaveLength(0);
+    await idle();
+    fireEvent.click(screen.getByRole("button", { name: "자동 배정" }));
+    expect(await findNotice("더 넣을 수 있는 사람이 없어요. 1명은 자리가 없어요.")).toBeInTheDocument();
+  });
+
   it("marks 다시 볼 것 after an application edit and clears it on 확인 without moving anyone (A11)", async () => {
     const [r1] = seedRooms(EVENT, 1, 6);
     const 하늘 = person("94 김하늘").participantId;
