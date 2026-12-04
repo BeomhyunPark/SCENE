@@ -121,7 +121,7 @@ function RoomsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventHref={eventHref}
       framed
       leading={
-        <BackLink to={eventHref} label="행사 홈으로" />
+        <BackLink to={eventHref} label="행사 홈" />
       }
     >
       <div className="event-groups event-rooms">
@@ -140,7 +140,7 @@ function RoomsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             <PageHead context={context} chip={null} primary={null} />
             {isApiError(board.error) && board.error.status === 403 ? (
               <p className="event-groups__blocked" role="note">
-                숙소 배정판을 볼 권한이 없어요. 행사 OWNER에게 숙소 권한을 요청해 주세요.
+                숙소 배정판을 볼 권한이 없어요. 행사 Owner에게 숙소 권한을 요청해 주세요.
               </p>
             ) : board.isError ? (
               <div className="event-groups__inline-error">
@@ -568,7 +568,7 @@ function Board({
               </Button>
             ) : null}
             {editable ? (
-              <LeadingIconButton icon={<PlusIcon />} aria-label="+ 방 추가" disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
+              <LeadingIconButton icon={<PlusIcon />} aria-label="방 추가" disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
                 방 추가
               </LeadingIconButton>
             ) : null}
@@ -587,7 +587,7 @@ function Board({
         {board.rooms.length > 0 ? <SlotLegend slots={board.slots} /> : null}
         {board.rooms.length === 0 ? (
           // 놓을 곳이 없는 빈 점선 박스와, 위 제목 "아직 방이 없어요"의 되풀이를 걷었다(#483). 할 일 한 줄만 남긴다.
-          editable ? <p className="event-groups__muted">위의 + 방 추가로 방을 만들어 주세요.</p> : null
+          editable ? <p className="event-groups__muted">+ 방 추가로 방을 만들어 주세요.</p> : null
         ) : (
           <ol className="event-rooms__grid">
             {board.rooms.map((room, index) => (
@@ -1781,9 +1781,9 @@ function dragText(label: string, over: DragOver, board: RoomBoard): string {
 
 function blockedReason(status: LifecycleStatus, mayWrite: boolean, permissionsPending: boolean): string | null {
   if (status === "ENDED") return "종료된 행사라 숙소를 바꿀 수 없어요. 배정판은 볼 수 있어요.";
-  if (status === "ARCHIVED") return "보관된 행사라 숙소를 바꿀 수 없어요. 배정판은 읽기 전용이에요.";
+  if (status === "ARCHIVED") return "보관된 행사라 숙소를 바꿀 수 없어요. 배정판은 볼 수 있어요.";
   if (permissionsPending) return null;
-  if (!mayWrite) return "숙소 권한이 없어 배정판만 볼 수 있어요. 행사 OWNER에게 권한을 요청해 주세요.";
+  if (!mayWrite) return "숙소 권한이 없어 배정판만 볼 수 있어요. 행사 Owner에게 권한을 요청해 주세요.";
   return null;
 }
 

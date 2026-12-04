@@ -46,7 +46,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
       <div className="event-history">
         {forbidden ? (
           <div className="event-history__empty" role="status">
-            <p>기록을 볼 권한이 없어요. 행사 OWNER에게 요청해 주세요.</p>
+            <p>기록을 볼 권한이 없어요. 행사 Owner에게 요청해 주세요.</p>
           </div>
         ) : (
           <>

@@ -72,7 +72,7 @@ describe("operator schedule (C4)", () => {
     chooseOption(within(form).getByLabelText(/집회 칸 연결/), "opt_d1_worship");
     fireEvent.click(within(form).getByRole("button", { name: "저장하고 바로 공개" }));
 
-    expect(await screen.findByText(/추가하고 공개했어요\. 추가 1 · 변경 0 · 삭제 0 · 알림 \d+명/, {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText(/추가하고 공개했어요\. 추가 1 · 알림 \d+명/, {}, WAIT)).toBeInTheDocument();
     expect(await screen.findByText("모두 공개됐어요", {}, WAIT)).toBeInTheDocument();
     const row = screen.getByRole("link", { name: "19:30 저녁 집회 고치기" });
     expect(within(row).getByText("집회 칸")).toBeInTheDocument();
@@ -92,7 +92,7 @@ describe("operator schedule (C4)", () => {
     fireEvent.click(within(form).getByRole("checkbox", { name: /참가자에게 알림 보내기/ }));
     fireEvent.click(within(form).getByRole("button", { name: "저장하고 바로 공개" }));
 
-    expect(await screen.findByText("저장하고 공개했어요. 추가 0 · 변경 1 · 삭제 0 · 알림 보내지 않음", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("저장하고 공개했어요. 변경 1 · 알림 보내지 않음", {}, WAIT)).toBeInTheDocument();
     const [item] = participantView().items;
     expect(item).toMatchObject({ startTime: "18:10", place: "본관 식당", change: { kind: "CHANGED", previous: { startTime: "18:00", endTime: "19:00", place: "식당" } } });
   });
@@ -160,7 +160,7 @@ describe("operator schedule (C4)", () => {
     fireEvent.click(within(form).getByRole("button", { name: "이 일정 지우기" }));
     const dialog = await screen.findByRole("dialog", { name: "이 일정을 지울까요?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "지우고 바로 공개" }));
-    expect(await screen.findByText(/지우고 공개했어요\. 추가 0 · 변경 0 · 삭제 1/, {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText(/지우고 공개했어요\. 삭제 1/, {}, WAIT)).toBeInTheDocument();
     expect(participantView()).toMatchObject({ items: [], removedItems: [{ title: "산책" }] });
   });
 

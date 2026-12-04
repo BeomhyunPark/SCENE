@@ -195,7 +195,7 @@ describe("field QR scan", () => {
     await openScanner();
     withdrawParticipant(EVENT, participant("정민호").participantId);
     read(codeOf("정민호"));
-    expect(await within(scanRegion()).findByRole("alert", {}, WAIT)).toHaveTextContent("신청이 철회됐어요");
+    expect(await within(scanRegion()).findByRole("alert", {}, WAIT)).toHaveTextContent("신청이 취소됐어요");
   });
 
   it("resends the same QR with the same key after 확인 안 됨 and checks in once (#287)", async () => {

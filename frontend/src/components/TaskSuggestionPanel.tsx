@@ -182,7 +182,7 @@ export function TaskSuggestionPanel({
         </div>
       ) : null}
       {failed && ai === null ? (
-        <p role="status">추천을 불러오지 못했어요 · 직접 추가해 주세요</p>
+        <p role="status">추천을 불러오지 못했어요. 직접 추가해 주세요.</p>
       ) : (
         <ul className="task-suggest__list">
           {shown.map((item) => {

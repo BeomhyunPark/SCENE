@@ -102,7 +102,7 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
     const page = await operator.newPage();
     await page.goto(`/events/${eventId}/groups`);
     await page.getByLabel("새 조 이름").fill(GROUP);
-    await page.getByRole("button", { name: "+ 조 추가" }).click();
+    await page.getByRole("button", { name: "조 추가" }).click();
     await expect(page.getByRole("article", { name: GROUP })).toBeVisible();
     await page.getByRole("checkbox", { name: `95 ${NAME} 고르기` }).check();
     await page.getByRole("article", { name: GROUP }).getByRole("button", { name: /이 조로 보내기$/ }).click();

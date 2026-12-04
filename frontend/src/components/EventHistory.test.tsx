@@ -142,7 +142,7 @@ describe("기록 screen (I7 #280)", () => {
   it("tells STAFF they cannot see it", async () => {
     await login({ userId: STAFF });
     openApp(`/events/${EVENT}/history`);
-    expect(await screen.findByText("기록을 볼 권한이 없어요. 행사 OWNER에게 요청해 주세요.", undefined, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("기록을 볼 권한이 없어요. 행사 Owner에게 요청해 주세요.", undefined, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "기록 목록" })).not.toBeInTheDocument();
   });
 });

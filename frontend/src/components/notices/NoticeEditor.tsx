@@ -77,7 +77,7 @@ function EditorBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
   }
 
   return (
-    <NoticeShell event={event} spaceName={spaceName} title={title} back={back} backLabel={noticeId ? "공지로" : "공지 목록"}>
+    <NoticeShell event={event} spaceName={spaceName} title={title} back={back} backLabel={noticeId ? "공지" : "공지 목록"}>
       <div className="notices">{content}</div>
     </NoticeShell>
   );
