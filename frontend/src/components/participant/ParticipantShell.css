@@ -291,3 +291,85 @@
   outline-offset: -4px;
   border-radius: 8px;
 }
+
+/* 공지 목록 (공지 탭, 홈 "최신 공지"): one surface with rows split by a hairline (#485), not a box per notice. */
+.participant-shell .notices__rows {
+  gap: 0;
+  overflow: hidden;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+}
+
+.participant-shell .notices__rows > li + li {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.participant-shell .notice-row {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.participant-shell .notice-row:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.participant-shell .notice-row--important {
+  box-shadow: inset 4px 0 0 var(--color-danger-fg);
+}
+
+/* Inside a home card the card is already the surface: rows sit flush, no box in a box. */
+.participant-card .notices__rows {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.participant-card .notice-row {
+  padding: 12px 0;
+}
+
+.participant-card .notices__rows > li:first-child .notice-row {
+  padding-top: 4px;
+}
+
+.participant-card .notices__rows > li:last-child .notice-row {
+  padding-bottom: 0;
+}
+
+/* 내 조 tab: the view is the whole tab, so its heading reads like the other tab titles. */
+.participant-tab > .participant-group {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.participant-tab > .participant-group > .participant-group__heading {
+  margin-top: 4px;
+  font: var(--scene-heading-m);
+}
+
+/* 뒤로 가기 (숙소, 공지 하나, 조원 상세): the same arrow as the operator screens (#559), left of the title,
+   with a 44px touch area on the phone. */
+.participant-tab__head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.participant-tab__head > h1,
+.participant-tab__head > h2 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.participant-tab__back {
+  width: 44px;
+  height: 44px;
+  margin-left: -12px;
+  border-radius: 8px;
+}

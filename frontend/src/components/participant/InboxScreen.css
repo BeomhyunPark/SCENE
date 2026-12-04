@@ -28,10 +28,9 @@
   padding: 0 5px;
   box-sizing: border-box;
   border-radius: 9px;
-  background: var(--color-danger-fg, #d92d20);
-  color: #fff;
+  background: var(--color-danger-fg);
+  color: var(--color-text-on-danger);
   font: var(--scene-label-s);
-  font-weight: 600;
   line-height: 18px;
 }
 
@@ -66,10 +65,18 @@
 .participant-inbox__rows {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   margin: 0;
   padding: 0;
+  overflow: hidden;
   list-style: none;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+}
+
+/* One surface, rows split by a hairline (#485): no box per row. */
+.participant-inbox__rows > li + li {
+  border-top: 1px solid var(--color-border-default);
 }
 
 .participant-inbox__row {
@@ -81,9 +88,8 @@
   align-items: flex-start;
   gap: 4px;
   padding: 14px 16px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 12px;
-  background: var(--color-bg-surface);
+  border: 0;
+  background: transparent;
   color: var(--color-text-primary);
   font: inherit;
   text-align: left;
@@ -92,7 +98,7 @@
 
 .participant-inbox__row:focus-visible {
   outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .participant-inbox__row--unread {
@@ -100,8 +106,7 @@
 }
 
 .participant-inbox__row--important {
-  border-color: var(--color-danger-fg);
-  border-left-width: 4px;
+  box-shadow: inset 4px 0 0 var(--color-danger-fg);
 }
 
 .participant-inbox__row--static {
@@ -121,7 +126,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--color-danger-fg, #d92d20);
+  background: var(--color-danger-fg);
   flex: none;
 }
 
