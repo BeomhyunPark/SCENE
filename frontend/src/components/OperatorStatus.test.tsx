@@ -23,8 +23,7 @@ describe("loading title", () => {
   it.each([
     ["/events", "행사"],
     ["/notifications", "알림"],
-    ["/members", "멤버"],
-    ["/settings", "설정"],
+    ["/organization", "조직"],
     ["/history", "기록"],
     ["/integrations", "연동"],
   ])("shows the menu title of %s while it loads", (path, title) => {
@@ -47,8 +46,8 @@ describe("loading title", () => {
   });
 
   it("matches only the exact organization address", () => {
-    expect(loadingTitle("/members")).toBe("멤버");
-    expect(loadingTitle("/members/x")).toBe("");
+    expect(loadingTitle("/organization")).toBe("조직");
+    expect(loadingTitle("/organization/x")).toBe("");
     expect(loadingTitle("/")).toBe("");
   });
 });
