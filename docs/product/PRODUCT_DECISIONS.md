@@ -4766,3 +4766,40 @@ DEC-066은 AI를 넣기로 하고 공급자·재위탁·비용 상한·전송 �
 - 서버: `backend/src/main/java/app/scene/event/notice/polish/`, `V36__ai_daily_calls.sql`. 화면: `frontend/src/components/notices/NoticePolish.tsx`, `frontend/src/api/noticePolish.ts`.
 - 밖으로 나가는 연결이 생긴다: `api.anthropic.com`(443).
 - 확인하지 못한 것: 실제 API 호출(키 없음), 실제 한국어 결과 품질, 실제 휴대폰 클릭. 홈서버에 키를 넣은 뒤 사용자가 확인한다.
+
+
+---
+
+## DEC-100 — 조직 메뉴의 알림은 조직 자체의 알림이고, 조직 Owner만 받는다
+
+**Date:** 2026-12-04
+
+**Status:** CONFIRMED (사용자 결정 2026-12-04, [#604](https://github.com/BeomhyunPark/SCENE/issues/604)). DEC-080의 "알림은 행사 단위, 조직 목록은 범위 밖"에 조직 알림을 더한다. 행사 알림은 그대로다.
+
+### Context
+
+조직 메뉴의 "알림"은 "알림은 행사 안에서 봐요"라는 안내만 보여 줬다. 사용자 지적: "이렇게 말할 바에 그냥 처음에 알림 탭을 안 켜두면 되잖아." 이어서 조직에 알림 탭을 둘 거면 행사 알림이 아니라 조직 자체의 알림(멤버 가입 수락, 멤버 탈퇴 같은 것)이 들어가야 한다고 정했다.
+
+**누가 언제 쓰는가:** 조직 Owner가 조직 메뉴에서, 조직에 새 행사가 생기거나 멤버가 들어오고 나갔는지 확인한다.
+
+### Decision
+
+1. **받는 사람은 활성 조직 `OWNER`만이다.** `ADMIN`·`MEMBER`에게는 메뉴에 알림이 보이지 않고, 주소로 들어와도 서버가 `403 FORBIDDEN`으로 막는다.
+2. **첫 단계에 만드는 알림은 이미 있는 동작 세 가지다.** 새 행사가 만들어짐(`SPACE_EVENT_CREATED`), 초대를 수락해 멤버가 들어옴(`SPACE_MEMBER_JOINED`), 멤버가 조직을 나감(`SPACE_MEMBER_LEFT`). 그 일을 한 사람 본인은 받지 않는다. 같은 트랜잭션에서 넣어 실패하면 알림도 없다.
+3. **조직 가입 요청의 알림은 이번에 만들지 않는다.** 가입 요청(조직 검색, 요청, Owner 수락·거절)은 지금 코드에 전혀 없어 별도 작업으로 DEC-037에 따라 만든다. 그때 `kind`를 하나 더하면 같은 목록에 뜬다(사용자 결정 2026-12-04: 알림 먼저, 가입 흐름은 다른 세션).
+4. **행사 알림과 따로 저장한다.** `space_notifications` 표(행사 id 없음, 받는 사람은 Owner 한 사람씩). 같은 종류를 하나로 합치지 않고 일어난 일마다 한 줄이다. 목록은 행사 알림과 같은 모양(최신순, 읽음, 읽지 않은 수 100에서 멈춤)이다.
+5. **화면.** 조직 메뉴의 알림은 Owner에게만 보이고 읽지 않은 수 배지를 단다. 목록의 줄을 누르면 행사 또는 멤버 화면으로 가고 읽음이 된다. 비어 있으면 한 줄만 둔다.
+
+### 범위 밖
+
+조직 가입 요청과 그 알림, 푸시·이메일 전달, `ADMIN`이 받는 알림, 역할 변경·내보냄 알림(그 동작이 생기면 같은 방식으로 더한다), 보관·삭제 정책.
+
+### Consequences
+
+- 서버 `space/notification/`(`SpaceNotifications`, `SpaceNotificationController`), Flyway `V37__space_notifications.sql`(더하기만). 알림이 생기는 곳은 `OperatorEventCommandService#create`, `SpaceInvitationService#accept`, `MembershipLeaveService#leave`다. 계약은 [api.md "조직 알림"](../../backend/docs/api.md#조직-알림).
+- 화면 `OrgNotifications.tsx`, `useOrgNotifications.ts`, `operatorMenu.ts`. 테스트 `SpaceNotificationsIT`, `OrgNotifications.test.tsx`, `OperatorShell.test.tsx`.
+- 확인하지 못한 것: 서버를 띄운 실제 클릭, 운영 DB에서의 이관. 조직 알림 만들기가 행사 만들기·초대 수락·탈퇴와 같은 트랜잭션이라 기존 통합 테스트(Testcontainers)는 도커가 있는 곳에서 다시 돌려야 한다.
+
+### Evidence
+
+현 결정 2026-12-04. [#604](https://github.com/BeomhyunPark/SCENE/issues/604) 사용자 결정. 근거 결정은 DEC-037, DEC-076, DEC-080, DEC-097이다.

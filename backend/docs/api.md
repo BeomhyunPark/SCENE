@@ -2157,6 +2157,21 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - revision마다 `applications` 행이 새로 생기므로, 새 알림을 넣기 전에 그 참가자의 모든 revision을 가리키던 알림(읽은 것 포함)의 `target.id`를 지금 신청 id로 옮긴다. 그래서 같은 참가자가 다섯 번 고치면 읽지 않은 알림이 한 줄(`count` 5)이고, 어느 알림을 눌러도 지금 신청 상세(`/events/{eventId}/participants/{applicationId}`)로 간다. 변경 이력은 상세의 revision 목록에서 본다.
 - 공지 서버(D2)는 `STAFF_NOTICE_PUBLISHED`(`NOTICE`)를 같은 목록에 만든다. 화면은 모르는 `kind`나 아직 화면이 없는 대상을 누를 수 없게 그린다.
 
+### 조직 알림
+
+조직 자체의 알림이다([DEC-100](../../docs/product/PRODUCT_DECISIONS.md), [#604](https://github.com/BeomhyunPark/SCENE/issues/604)). 받는 사람은 그 조직의 활성 `OWNER`뿐이다. 컨트롤러는 `space/notification/SpaceNotificationController`다. 운영자 세션이 필요하고(`401`), 조직이 없으면 `404 RESOURCE_NOT_FOUND`, 떠난 사람은 `403 NOT_A_MEMBER`, `ADMIN`·`MEMBER`는 `403 FORBIDDEN`이다. 응답은 `Cache-Control: no-store`이고 audit을 남기지 않는다.
+
+- `GET /api/v1/operator/spaces/{spaceId}/notifications?before={seq}&limit=30` — 행사 알림 목록과 같은 쿼리·응답(`items`, `unreadCount`, `nextBefore`). 항목은 `notificationId`, `seq`, `kind`, `target`, `title`, `body`, `createdAt`, `readAt`(`important`·`count`는 없다. 합치지 않는다).
+- `POST /api/v1/operator/spaces/{spaceId}/notifications/read` — CSRF가 필요하다. 본문은 `{"notificationIds": ["…"]}`(1–50개) 또는 `{"upToSeq": 12}` 중 하나다. 다른 사람의 알림 id는 조용히 건너뛴다. 응답 `{"unreadCount": 0}`.
+
+| `kind` | `target` | 받는 사람 | 만드는 때 | 제목·본문 |
+| --- | --- | --- | --- | --- |
+| `SPACE_EVENT_CREATED` | `EVENT`, 행사 id | 활성 `OWNER`. 행사를 만든 사람은 뺀다 | 행사를 만들 때 | "새 행사가 만들어졌어요" · "행사 이름 · 만든 사람 님" |
+| `SPACE_MEMBER_JOINED` | `MEMBER`, 들어온 사람 id | 같음. 들어온 사람은 뺀다 | 조직 초대를 수락해 새로 멤버가 되거나(다시 `ACTIVE`가 되는 것 포함) 할 때. 이미 멤버였으면 없다 | "새 멤버가 들어왔어요" · "이름 님이 초대를 수락했어요" |
+| `SPACE_MEMBER_LEFT` | `MEMBER`, 나간 사람 id | 같음 | 멤버가 조직을 나갈 때 | "멤버가 조직을 나갔어요" · "이름 님" |
+
+저장은 `V37__space_notifications.sql`의 `space_notifications`(더하기만)다. 알림은 일어난 일과 **같은 트랜잭션**에서 넣는다.
+
 ### 저장
 
 - `V24__operator_notices_to_notifications.sql`이 `operator_notices`의 행을 `notifications`로 옮긴다: `recipient_kind = 'OPERATOR'`, `kind = 'LIFECYCLE_OVERRIDE'`, `target_type = 'EVENT'`, `target_id = event_id`, 제목 "행사 상태를 공간 소유자가 바꿨어요", `read_at = created_at`(읽은 상태), id는 그대로. 그 뒤 코드는 `notifications`에만 쓴다.
