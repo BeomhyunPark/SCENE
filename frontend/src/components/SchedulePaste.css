@@ -8,8 +8,8 @@
 
 .schedule-paste__text {
   min-height: 240px;
-  font-size: 15px;
-  line-height: 1.5;
+  /* 16px keeps iOS from zooming into the field. */
+  font: var(--scene-body-l);
 }
 
 .schedule-paste__bar {
