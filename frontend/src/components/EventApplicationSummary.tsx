@@ -83,7 +83,7 @@ function SummaryBody({ event, spaceName }: { event: EventDetail; spaceName?: str
           isApiError(summary.error) && summary.error.status === 403 ? (
             <section className="app-summary__notice" role="status">
               <h3>신청 집계를 볼 권한이 없어요</h3>
-              <p>신청을 읽을 수 있는 운영자만 볼 수 있어요. 행사 소유자에게 요청해 주세요.</p>
+              <p>신청을 읽을 수 있는 운영자만 볼 수 있어요. 행사 Owner에게 요청해 주세요.</p>
             </section>
           ) : (
             <section className="app-summary__notice">

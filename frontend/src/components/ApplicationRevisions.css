@@ -29,7 +29,7 @@
 }
 
 .revisions__number {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .revisions__who,
@@ -101,7 +101,7 @@
 
 .revisions__after {
   color: var(--color-text-primary);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .revisions__arrow {

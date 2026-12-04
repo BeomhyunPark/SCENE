@@ -151,7 +151,7 @@ describe("transport branches by arrival and departure (#324, #328)", () => {
     const bus = fields.find((field) => field.presetKey === "TRANSPORT_IN")!.config.options!.find((o) => o.optionId === "opt_group")!;
     expect(bus.showWhen && "anyOf" in bus.showWhen).toBe(true);
     expect(conditionSummary(bus.showWhen, fields)).toBe(
-      "'참석 방식'이(가) 전체 참석일 때 또는 '수련회장에 언제 도착하나요?'이(가) 1월 22일 (금) 저녁부터일 때",
+      "'참석 방식'이 전체 참석일 때 또는 '수련회장에 언제 도착하나요?'가 1월 22일 (금) 저녁부터일 때",
     );
   });
 });

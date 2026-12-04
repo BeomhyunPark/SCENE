@@ -36,7 +36,7 @@ export function ApplicantsExport({ eventId, total }: { eventId: string; total: n
       setConfirming(false);
       setError(
         isApiError(caught) && caught.code === "FORBIDDEN"
-          ? "내려받을 권한이 없어요. 행사 소유자에게 요청해 주세요."
+          ? "내려받을 권한이 없어요. 행사 Owner에게 요청해 주세요."
           : "내려받지 못했어요. 잠시 후 다시 시도해 주세요.",
       );
     } finally {

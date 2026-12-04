@@ -120,7 +120,7 @@ export function OrgNotifications() {
           )}
           {read.isError ? (
             <p className="event-notifications__error" role="alert">
-              읽음으로 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.
+              읽음으로 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.
             </p>
           ) : null}
           {list.hasNextPage ? <LoadMoreButton loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} /> : null}

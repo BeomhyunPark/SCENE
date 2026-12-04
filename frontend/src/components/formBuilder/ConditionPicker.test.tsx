@@ -31,7 +31,7 @@ describe("ConditionPicker with anyOf (#328)", () => {
       />,
     );
     expect(
-      screen.getByText("'참석 방식'이(가) 전체 참석일 때 또는 조건 대상 질문이 없어요 보여요. 이 조건은 여기서 바꿀 수 없어요."),
+      screen.getByText("'참석 방식'이 전체 참석일 때 또는 찾을 수 없는 질문의 답이 맞을 때 보여요. 이 조건은 여기서 바꿀 수 없어요."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });

@@ -415,7 +415,7 @@ function sheetFailure(error: unknown): string {
     if (error.code === "EVENT_ARCHIVED") return "보관된 행사는 고칠 수 없어요.";
     if (error.code === "VALIDATION_FAILED") return "저장할 수 없는 값이 있어 되돌렸어요.";
   }
-  return "운영 시트를 저장하지 못했어요. 잠시 뒤 다시 해 주세요.";
+  return "운영 시트를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.";
 }
 
 function answerFailure(error: unknown): string {
