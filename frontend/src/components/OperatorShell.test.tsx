@@ -410,7 +410,7 @@ describe("logo goes home", () => {
   });
 
   it("drawer logo closes the drawer and goes to the event list", () => {
-    renderDrawerAt("/settings");
+    renderDrawerAt("/organization");
     const dialog = openDrawer();
     fireEvent.click(within(dialog).getByRole("link", { name: "SCENE 홈" }));
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/events$/);
