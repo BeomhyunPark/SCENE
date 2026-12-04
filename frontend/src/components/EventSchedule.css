@@ -501,6 +501,28 @@ a.event-schedule__row:hover {
   .event-schedule--board {
     max-width: 1280px;
   }
+
+  /* 일정 추가·고치기: the phone form stretched every field to the 760px column. On a wide screen the form
+     is one narrow column, and each field is as wide as what goes in it: times and 분류 short, 제목·장소·설명
+     the column, the 일차·대상 choices as wide as their words. */
+  .event-schedule__form {
+    max-width: 520px;
+  }
+
+  .event-schedule__form .event-schedule__time-row {
+    grid-template-columns: 160px 160px;
+  }
+
+  .event-schedule__form .event-schedule__segment {
+    flex: 0 0 auto;
+    min-width: 96px;
+    min-height: 40px;
+  }
+
+  .event-schedule__form .scene-select,
+  .event-schedule__form .scene-select__trigger {
+    max-width: 240px;
+  }
 }
 
 .event-schedule__day-note {
