@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import symbol from "../assets/scene-symbol-header.svg";
 import caret from "../assets/event-nav/caret.svg";
 import { OperatorBottomNav } from "./OperatorBottomNav";
@@ -100,10 +100,10 @@ export function OperatorShell({
       {boot ? <div className="operator-shell__curtain" aria-hidden="true" /> : null}
       <aside className="operator-shell__sidebar" inert={menuOpen}>
         <div className="operator-shell__brand">
-          <span className="operator-shell__logo">
+          <Link className="operator-shell__logo" to="/events" aria-label="SCENE 홈">
             <img src={symbol} alt="" width={36} height={36} aria-hidden="true" />
             <span className="scene-wordmark">SCENE</span>
-          </span>
+          </Link>
           <button
             className="operator-shell__collapse scene-press scene-press--quiet"
             type="button"

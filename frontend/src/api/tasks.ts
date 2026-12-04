@@ -77,9 +77,23 @@ export function listTasks(
 
 export function createTask(
   eventId: string,
-  input: { title: string; assigneeUserId?: string | null; startDate?: string | null; dueDate?: string | null },
+  input: {
+    title: string;
+    assigneeUserId?: string | null;
+    startDate?: string | null;
+    dueDate?: string | null;
+    /** Unchecked items created with the task (DEC-100). */
+    checklist?: string[];
+  },
 ): Promise<TaskDetail> {
-  const body: { title: string; assigneeUserId?: string | null; startDate?: string | null; dueDate?: string | null } = { title: input.title };
+  const body: {
+    title: string;
+    assigneeUserId?: string | null;
+    startDate?: string | null;
+    dueDate?: string | null;
+    checklist?: string[];
+  } = { title: input.title };
+  if (input.checklist && input.checklist.length > 0) body.checklist = input.checklist;
   if (input.assigneeUserId !== undefined) body.assigneeUserId = input.assigneeUserId;
   // Dates go only when set, so a plain create keeps its old body.
   if (input.startDate) body.startDate = input.startDate;
