@@ -171,7 +171,8 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
       framed
       wide
       leading={
-        <BackLink to="/events" label="행사 목록" />
+        // "←" goes up one level, to the event home; the event list is in the event switcher (#609).
+        <BackLink to={`/events/${eventId}`} label="행사 홈" />
       }
       action={
         <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/settings`}>
