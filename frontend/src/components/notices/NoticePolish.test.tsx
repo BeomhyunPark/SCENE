@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../App";
 import { login } from "../../api/session";
 import { localEvent, localUsers } from "../../mocks/fixtures/seed";
@@ -26,6 +26,8 @@ function fields() {
 }
 
 describe("notice 다듬기 (DEC-099)", () => {
+  beforeEach(() => window.localStorage.clear());
+
   it("puts the draft in the fields, shows the group chat text with the address, and undoes", async () => {
     const sent: unknown[] = [];
     server.use(
@@ -44,7 +46,7 @@ describe("notice 다듬기 (DEC-099)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "다듬기" }, WAIT));
 
     expect(await screen.findByText("다듬은 글로 바꿨어요.", { exact: false }, WAIT)).toBeInTheDocument();
-    expect(sent).toEqual([{ title: "저녁", body: "저녁 6시반 식당", audience: "ALL" }]);
+    expect(sent).toEqual([{ title: "저녁", body: "저녁 6시반 식당", audience: "ALL", tone: "DEFAULT" }]);
     expect(fields().title.value).toBe("저녁 식사 시간이 바뀌었어요");
     expect(fields().body.value).toBe("오늘 저녁은 6시 30분에 식당에서 먹어요.");
     expect(screen.getByText("단체 대화방 공유 문구")).toBeInTheDocument();
@@ -95,5 +97,61 @@ describe("notice 다듬기 (DEC-099)", () => {
     expect(await screen.findByRole("button", { name: "다듬기" }, WAIT)).toBeDisabled();
     fireEvent.change(fields().body, { target: { value: "내용" } });
     expect(screen.getByRole("button", { name: "다듬기" })).toBeEnabled();
+  });
+
+  it("shows the four tones with 기본 chosen, and sends the one picked", async () => {
+    const sent: { tone?: string }[] = [];
+    server.use(
+      http.post("/api/v1/operator/events/:eventId/notice-polish", async ({ request }) => {
+        sent.push((await request.json()) as { tone?: string });
+        return HttpResponse.json({ title: "제목", body: "본문이에요.", shareText: "공유" });
+      }),
+    );
+    await open();
+    const group = await screen.findByRole("group", { name: "말투" }, WAIT);
+    const labels = Array.from(group.querySelectorAll("button")).map((button) => button.textContent);
+    expect(labels).toEqual(["기본", "격식 있게", "친근하게", "짧고 굵게"]);
+    expect(screen.getByRole("button", { name: "기본" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "짧고 굵게" }));
+    expect(screen.getByRole("button", { name: "짧고 굵게" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "기본" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.change(fields().body, { target: { value: "저녁 6시반 식당" } });
+    fireEvent.click(screen.getByRole("button", { name: "다듬기" }));
+    await screen.findByText("다듬은 글로 바꿨어요.", { exact: false }, WAIT);
+    expect(sent.map((request) => request.tone)).toEqual(["BRIEF"]);
+  });
+
+  it("remembers the last tone in this browser and starts with it next time", async () => {
+    const view = await open();
+    fireEvent.click(await screen.findByRole("button", { name: "친근하게" }, WAIT));
+    expect(window.localStorage.getItem("scene.noticePolish.tone")).toBe("FRIENDLY");
+    view.unmount();
+
+    await open();
+    expect(await screen.findByRole("button", { name: "친근하게" }, WAIT)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("falls back to 기본 when the stored value is unknown or the storage throws", async () => {
+    window.localStorage.setItem("scene.noticePolish.tone", "POLITE");
+    const view = await open();
+    expect(await screen.findByRole("button", { name: "기본" }, WAIT)).toHaveAttribute("aria-pressed", "true");
+    view.unmount();
+
+    const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    try {
+      await open();
+      expect(await screen.findByRole("button", { name: "기본" }, WAIT)).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(screen.getByRole("button", { name: "격식 있게" }));
+      expect(screen.getByRole("button", { name: "격식 있게" })).toHaveAttribute("aria-pressed", "true");
+    } finally {
+      read.mockRestore();
+      write.mockRestore();
+    }
   });
 });
