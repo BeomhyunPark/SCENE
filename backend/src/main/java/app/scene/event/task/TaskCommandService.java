@@ -10,6 +10,7 @@ import app.scene.event.lifecycle.OperatorActor;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -57,6 +58,7 @@ public class TaskCommandService {
       UUID assigneeUserId,
       LocalDate startDate,
       LocalDate dueDate,
+      List<String> checklist,
       OperatorActor actor) {
     EventRow event = events.getForUpdate(spaceId, eventId);
     requireTaskWrite(spaceId, eventId, actor);
@@ -69,6 +71,7 @@ public class TaskCommandService {
     if (tasks.insert(id, spaceId, eventId, title, assigneeUserId, startDate, dueDate) != 1) {
       throw new IllegalStateException("task insert did not write a row");
     }
+    items.insertAll(spaceId, eventId, id, checklist);
     return id;
   }
 

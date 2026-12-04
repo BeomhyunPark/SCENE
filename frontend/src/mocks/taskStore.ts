@@ -164,6 +164,8 @@ export function createTask(
   }
   const dates = readDates(body, { startDate: null, dueDate: null });
   if ("field" in dates) return field(dates.field);
+  const labels = readChecklist(body.checklist);
+  if (labels === null) return field("checklist");
   const task: TaskRow = {
     ...dates,
     eventId,
@@ -175,10 +177,32 @@ export function createTask(
     completedByUserId: null,
     completedByDisplayName: null,
     completedAt: null,
-    items: [],
+    items: labels.map((label, position) => ({
+      itemId: crypto.randomUUID(),
+      label,
+      position,
+      checked: false,
+      checkedByUserId: null,
+      checkedByDisplayName: null,
+      checkedAt: null,
+    })),
   };
   tasks.push(task);
   return toDetail(task, actorId, null);
+}
+
+/** `POST /tasks` `checklist` (DEC-100): up to 20 labels of 1-200 characters, trimmed. null = invalid. */
+function readChecklist(value: unknown): string[] | null {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > 20) return null;
+  const labels: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") return null;
+    const label = entry.trim();
+    if (label.length < 1 || label.length > 200) return null;
+    labels.push(label);
+  }
+  return labels;
 }
 
 export function patchTask(
@@ -641,8 +665,8 @@ function seedOperators(): OperatorRow[] {
 }
 
 function seedChecklistTask(): TaskRow {
-  // The live server has no route that adds checklist rows. This fixture exists
-  // only in the mock; a real event gets items only from a direct database insert.
+  // The live server adds checklist rows only when a task is created (`POST /tasks` `checklist`,
+  // DEC-100). This seed task has two, so the progress screens have something to check.
   return {
     eventId: localEvent.eventId,
     taskId: "00000000-0000-4000-8000-000000000040",
