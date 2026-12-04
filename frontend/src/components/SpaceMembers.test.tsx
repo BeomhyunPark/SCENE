@@ -48,7 +48,7 @@ describe("organization members page (#376)", () => {
 
   it("shows members with emails to the owner and mails a MEMBER invitation without showing the link", async () => {
     await login({ userId: OWNER });
-    openApp("/members");
+    openApp("/organization/members");
 
     const members = await screen.findByRole("list", { name: "멤버" });
     const rows = await within(members).findAllByRole("listitem");
@@ -89,7 +89,7 @@ describe("organization members page (#376)", () => {
   it("shows the link once when mail is off on the server", async () => {
     setMockMailDelivery("LINK");
     await login({ userId: OWNER });
-    openApp("/members");
+    openApp("/organization/members");
     expect(await screen.findByText("대기 중인 초대가 없어요.")).toBeInTheDocument();
 
     await invite("New@Example.com");
@@ -114,7 +114,7 @@ describe("organization members page (#376)", () => {
       }),
     );
     await login({ userId: OWNER });
-    openApp("/members");
+    openApp("/organization/members");
 
     expect(await screen.findByText("대기 중인 초대가 없어요.")).toBeInTheDocument();
     await invite("new@example.com");
@@ -127,7 +127,7 @@ describe("organization members page (#376)", () => {
   it("resends a new mail, swaps the id, and revokes", async () => {
     await login({ userId: OWNER });
     const first = seedSpaceInvitation(SPACE, "a@example.com");
-    openApp("/members");
+    openApp("/organization/members");
 
     fireEvent.click(await screen.findByRole("button", { name: "a@example.com 다시 보내기" }));
     expect(await screen.findByRole("status")).toHaveTextContent("a@example.com에게 초대 메일을 보냈어요.");
@@ -151,7 +151,7 @@ describe("organization members page (#376)", () => {
       }),
     );
     await login({ userId: OWNER });
-    openApp("/members");
+    openApp("/organization/members");
 
     fireEvent.click(await screen.findByRole("button", { name: "멤버 초대" }));
     const opened = await screen.findByRole("dialog", { name: "멤버 초대" });
@@ -170,7 +170,7 @@ describe("organization members page (#376)", () => {
 
   it("lets an ADMIN invite too", async () => {
     await login({ userId: ADMIN });
-    openApp("/members");
+    openApp("/organization/members");
 
     expect(await screen.findByRole("button", { name: "멤버 초대" })).toBeInTheDocument();
     const members = await screen.findByRole("list", { name: "멤버" });
@@ -181,7 +181,7 @@ describe("organization members page (#376)", () => {
 
   it("shows a MEMBER names and roles only, without invitations", async () => {
     await login({ userId: MEMBER });
-    openApp("/members");
+    openApp("/organization/members");
 
     const members = await screen.findByRole("list", { name: "멤버" });
     expect(await within(members).findByText("Local owner")).toBeInTheDocument();

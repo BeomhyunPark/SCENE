@@ -162,7 +162,7 @@ describe("organization registration (DEC-097, #584)", () => {
 describe("organization information on settings (DEC-097)", () => {
   it("lets the OWNER fill and change the four values in one place", async () => {
     await login({ userId: OWNER, email: "owner@example.com" });
-    renderAt("/settings");
+    renderAt("/organization");
     expect(await screen.findByRole("heading", { name: "조직 정보" })).toBeInTheDocument();
     const name = await screen.findByRole("textbox", { name: "교회·단체명" });
     expect(name).toHaveValue("Local space");
@@ -181,11 +181,12 @@ describe("organization information on settings (DEC-097)", () => {
     expect(await screen.findByRole("heading", { name: "새 이름 교회의 행사" })).toBeInTheDocument();
   });
 
-  it("does not show organization information to a member who is not the OWNER", async () => {
+  it("shows a member who is not the OWNER only what they already receive, never the OWNER's form (#625)", async () => {
     await login({ userId: STAFF, email: "staff@example.com" });
-    renderAt("/settings");
+    renderAt("/organization");
     expect(await screen.findByRole("heading", { name: "조직에서 나가기" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "조직 정보" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "조직 정보" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
     expect(operatorRequests.some((request) => request.url.endsWith("/profile"))).toBe(false);
   });
 });
@@ -223,7 +224,7 @@ describe("contact number format (DEC-097, #584)", () => {
     fireEvent.click(screen.getByRole("button", { name: "교회·단체 만들기" }));
     fireEvent.click(screen.getByRole("button", { name: "권한이 있어요, 만들기" }));
     expect(await screen.findByRole("heading", { name: "새빛교회의 행사" })).toBeInTheDocument();
-    renderAt("/settings");
+    renderAt("/organization");
     expect(await screen.findByRole("textbox", { name: "대표 연락처" })).toHaveValue("02-123-4567");
   });
 
@@ -244,7 +245,7 @@ describe("contact number format (DEC-097, #584)", () => {
 
   it("checks the number on organization settings too", async () => {
     await login({ userId: OWNER, email: "owner@example.com" });
-    renderAt("/settings");
+    renderAt("/organization");
     await screen.findByRole("textbox", { name: "교회·단체명" });
     fill({ name: "Local space", region: "서울", contactPhone: "02-12-34", leaderName: "박목사" });
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
