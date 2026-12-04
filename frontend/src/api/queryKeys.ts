@@ -40,6 +40,7 @@ export const queryKeys = {
   participantSettings: (eventId: string) => ["events", eventId, "participant-settings"] as const,
   /** Schedule working copy (C4). The editor reads the same entry for days, slots and the item. */
   scheduleBoard: (eventId: string) => ["events", eventId, "schedule"] as const,
+  schedulePaste: ["schedule-paste"] as const,
   forms: (eventId: string, page: number) => ["events", eventId, "forms", page] as const,
   form: (eventId: string, formId: string) => ["events", eventId, "forms", formId] as const,
   applications: (eventId: string, page: number) => ["events", eventId, "applications", page] as const,

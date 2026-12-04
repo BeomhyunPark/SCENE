@@ -5,6 +5,7 @@ import type { LifecycleStatus } from "../api/events";
 import { getMyPermissions } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
 import { CATEGORY_LABEL, getScheduleBoard, type ScheduleBoard, type ScheduleChanges, type ScheduleItem, type SchedulePublishResult } from "../api/schedule";
+import { getSchedulePasteAvailable } from "../api/schedulePaste";
 import { getMe } from "../api/session";
 import { useOperatorUpdatesValue } from "./useOperatorUpdates";
 
@@ -47,6 +48,17 @@ export function useScheduleWrite(eventId: string): { mayWrite: boolean; pending:
     mayWriteNotices: permissions.data?.effective.includes("NOTICE_WRITE") ?? false,
     pending: me.isPending || (permissions.isPending && Boolean(me.data?.userId)),
   };
+}
+
+/** 일정표 "붙여넣기" (DEC-104): false when the server has no AI key, and the board shows no button. */
+export function useSchedulePasteAvailable(): boolean {
+  const available = useQuery({
+    queryKey: queryKeys.schedulePaste,
+    queryFn: ({ signal }) => getSchedulePasteAvailable(signal),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  return available.data === true;
 }
 
 /** Why this screen cannot write, or null. Reading is never blocked by the event state. */

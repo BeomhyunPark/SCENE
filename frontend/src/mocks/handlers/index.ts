@@ -13,6 +13,7 @@ import { retrospectiveHandlers } from "./retrospective";
 import { rosterSheetHandlers } from "./rosterSheet";
 import { roomBoardHandlers } from "./roomBoard";
 import { scheduleHandlers } from "./schedule";
+import { schedulePasteHandlers } from "./schedulePaste";
 import { noticeHandlers } from "./notices";
 import { noticePolishHandlers } from "./noticePolish";
 import { groupAutoAssignHandlers } from "./groupAutoAssign";
@@ -62,6 +63,7 @@ export const handlers = [
   ...groupHandlers,
   ...roomBoardHandlers,
   ...scheduleHandlers,
+  ...schedulePasteHandlers,
   ...notificationHandlers,
   ...historyHandlers,
 ];

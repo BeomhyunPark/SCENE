@@ -715,3 +715,39 @@ function changeOf(before: SnapItem | undefined, next: Content, at: string, fresh
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
+/** `POST …/schedule/items/batch` (DEC-104 §4): all rows or none, no publish, version +1 once. */
+export function addScheduleItems(eventId: string, actorId: string, body: unknown) {
+  const gate = writeGate(eventId, actorId);
+  if (gate) return gate;
+  if (!isRecord(body) || !Array.isArray(body.items) || body.items.length === 0 || body.items.length > 100) return field("items");
+  const state = stateGate(eventId);
+  if (state) return state;
+  const days = daysOf(eventId).length;
+  if (days === 0) return { status: 409, code: "CONFLICT", reason: "EVENT_PERIOD_REQUIRED" };
+  const empty: Content = { day: 1, startTime: "00:00", endTime: null, title: "", place: null, description: null, category: "OTHER", audience: "ALL", slotId: null, sortOrder: 0 };
+  const contents: Content[] = [];
+  for (const [index, entry] of (body.items as unknown[]).entries()) {
+    if (!isRecord(entry)) return { ...field("body"), index };
+    const content = merge(eventId, empty, entry, true);
+    if ("code" in content) return { ...content, index };
+    if (content.slotId) return { ...field("slotId"), index };
+    if (content.day > days) return { ...field("day"), index };
+    if (content.endTime && content.endTime <= content.startTime) return { ...field("endTime"), index };
+    contents.push(content);
+  }
+  const board = boardOf(eventId);
+  if (board.items.length + contents.length > 300) return { status: 409, code: "CONFLICT", reason: "ITEM_LIMIT" };
+  for (const content of contents) {
+    board.items.push({
+      ...content,
+      sortOrder: nextSort(board, content.day, content.startTime),
+      itemId: crypto.randomUUID(),
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      updatedBy: actorId,
+    });
+  }
+  board.version += 1;
+  return { status: 201, body: { added: contents.length, boardVersion: board.version } };
+}

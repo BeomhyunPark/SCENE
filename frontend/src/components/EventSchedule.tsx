@@ -20,7 +20,7 @@ import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
-import { categoryLabel, commonFailure, itemTime, publishedText, useScheduleBoard, useScheduleWrite, writeBlocked } from "./scheduleAccess";
+import { categoryLabel, commonFailure, itemTime, publishedText, useScheduleBoard, useSchedulePasteAvailable, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import { initialDay, scheduleNowNext } from "./participant/scheduleNow";
 import { draftAfterPublish, withDraftOutcome, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
 import { Timetable, type TimetableColumn } from "./Timetable";
@@ -129,6 +129,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const { mayWrite, pending, mayWriteNotices } = useScheduleWrite(eventId);
+  const pasteAvailable = useSchedulePasteAvailable();
   const blocked = writeBlocked(board, mayWrite, pending);
   const editable = blocked === null && !pending;
   const noPeriod = board.days.length === 0;
@@ -220,6 +221,11 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
               <Link className="scene-button scene-button--secondary scene-button--size-40 event-schedule__add" to={addHref}>
                 <span className="scene-button__label">+ 일정 추가</span>
               </Link>
+              {pasteAvailable ? (
+                <Link className="scene-button scene-button--secondary scene-button--size-40 event-schedule__add" to={`${eventHref}/schedule/paste`}>
+                  <span className="scene-button__label">붙여넣기</span>
+                </Link>
+              ) : null}
               <Button type="button" variant="primary" size={40} disabled={busy} onClick={() => setPublishing({ stale: false, notify: true, notice: false })}>
                 공개
               </Button>

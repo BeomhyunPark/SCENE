@@ -1,0 +1,182 @@
+/* 일정표 붙여넣기 (DEC-104). Phone first (390px): each pasted row folds into a small card; from 1024px
+   it is one table line. Inputs reuse the item editor's .event-schedule__input. */
+.schedule-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.schedule-paste__text {
+  min-height: 240px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.schedule-paste__bar {
+  display: flex;
+  flex-direction: column;
+}
+
+.schedule-paste__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedule-paste__row {
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr;
+  grid-template-areas:
+    "check day day"
+    ". start end"
+    ". title title"
+    ". place category"
+    ". note note";
+  gap: 8px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+}
+
+.schedule-paste__row--head {
+  display: none;
+}
+
+.schedule-paste__row--off:not(.schedule-paste__row--problem) {
+  background: var(--color-bg-subtle);
+}
+
+.schedule-paste__row--problem {
+  border-color: var(--color-danger-fg);
+}
+
+.schedule-paste__row .event-schedule__input {
+  min-height: 44px;
+  padding: 8px 10px;
+}
+
+.schedule-paste__check {
+  grid-area: check;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.schedule-paste__check input {
+  width: 20px;
+  height: 20px;
+}
+
+.schedule-paste__day {
+  grid-area: day;
+}
+
+.schedule-paste__time:nth-of-type(1) {
+  grid-area: start;
+}
+
+.schedule-paste__time:nth-of-type(2) {
+  grid-area: end;
+}
+
+.schedule-paste__title {
+  grid-area: title;
+}
+
+.schedule-paste__place {
+  grid-area: place;
+}
+
+.schedule-paste__category {
+  grid-area: category;
+}
+
+.schedule-paste__note {
+  grid-area: note;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.schedule-paste__note--problem {
+  color: var(--color-danger-fg);
+}
+
+@media (min-width: 1024px) {
+  .schedule-paste__row {
+    grid-template-columns: 28px 210px 140px 140px minmax(160px, 1fr) minmax(120px, 0.6fr) 120px;
+    grid-template-areas:
+      "check day start end title place category"
+      ". note note note note note note";
+    gap: 6px 8px;
+    padding: 6px 10px;
+    border-radius: 8px;
+  }
+
+  .schedule-paste__rows {
+    gap: 6px;
+  }
+
+  .schedule-paste__row--head {
+    display: grid;
+    padding-block: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text-secondary);
+    font: var(--scene-label-m);
+  }
+
+  .schedule-paste__row--head span:nth-child(1) {
+    grid-area: check;
+  }
+
+  .schedule-paste__row--head span:nth-child(2) {
+    grid-area: day;
+  }
+
+  .schedule-paste__row--head span:nth-child(3) {
+    grid-area: start;
+  }
+
+  .schedule-paste__row--head span:nth-child(4) {
+    grid-area: end;
+  }
+
+  .schedule-paste__row--head span:nth-child(5) {
+    grid-area: title;
+  }
+
+  .schedule-paste__row--head span:nth-child(6) {
+    grid-area: place;
+  }
+
+  .schedule-paste__row--head span:nth-child(7) {
+    grid-area: category;
+  }
+
+  .schedule-paste__row .event-schedule__input {
+    min-height: 40px;
+  }
+
+  .schedule-paste__note:empty {
+    display: none;
+  }
+
+  .schedule-paste__text {
+    max-width: 760px;
+  }
+
+  .schedule-paste__bar:not(.event-schedule__actions) {
+    max-width: 240px;
+  }
+
+  .schedule-paste__bar .event-schedule__buttons {
+    max-width: 480px;
+  }
+}
