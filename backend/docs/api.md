@@ -905,7 +905,7 @@ curl -sS \
 
 체크, 완료, 다시 열기는 `TASK_WRITE` 또는 그 업무의 `assigneeUserId`다.
 
-체크 항목을 추가하는 HTTP는 없다. 항목 행이 없으면 `checklist.total`은 0이고, 0건은 완료 조건의 "모두 체크됨"을 만족한다.
+체크 항목은 업무를 만들 때 `checklist`로만 넣는다(아래 `POST …/tasks`). 만든 뒤에 항목을 더하거나 바꾸는 HTTP는 없다. 항목 행이 없으면 `checklist.total`은 0이고, 0건은 완료 조건의 "모두 체크됨"을 만족한다.
 
 업무 목록의 `sort`는 받지 않는다. `sort`를 주면 `400`이다. 순서는 `taskId` 오름차순이다. `assignee`와 `status` 필터는 적용하지 않는다.
 
@@ -928,8 +928,10 @@ curl -sS \
 ### `POST /api/v1/operator/events/{eventId}/tasks`
 
 ```json
-{ "title": "안내문", "assigneeUserId": null }
+{ "title": "안내문", "assigneeUserId": null, "checklist": ["출력", "배포"] }
 ```
+
+`checklist`는 선택이다(DEC-100). 문자열 배열이고 최대 20개, 각 1~200자이며 앞뒤 공백은 잘린다. 순서대로 `position` 0부터 체크 안 된 항목이 업무와 같은 트랜잭션에서 만들어진다. 어긋나면 `400`이고 필드는 `checklist`다.
 
 `title`은 필수다. 앞뒤 공백은 잘리고, 빈 문자열과 200자를 넘는 값은 `400`이다. `assigneeUserId`를 생략하거나 `null`이면 담당자가 없다. 넣으면 그 행사 운영자의 UUID여야 한다. 아니면 `400`이고 필드는 `assigneeUserId`다.
 
@@ -2159,7 +2161,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 
 ### 조직 알림
 
-조직 자체의 알림이다([DEC-100](../../docs/product/PRODUCT_DECISIONS.md), [#604](https://github.com/BeomhyunPark/SCENE/issues/604)). 받는 사람은 그 조직의 활성 `OWNER`뿐이다. 컨트롤러는 `space/notification/SpaceNotificationController`다. 운영자 세션이 필요하고(`401`), 조직이 없으면 `404 RESOURCE_NOT_FOUND`, 떠난 사람은 `403 NOT_A_MEMBER`, `ADMIN`·`MEMBER`는 `403 FORBIDDEN`이다. 응답은 `Cache-Control: no-store`이고 audit을 남기지 않는다.
+조직 자체의 알림이다([DEC-101](../../docs/product/PRODUCT_DECISIONS.md), [#604](https://github.com/BeomhyunPark/SCENE/issues/604)). 받는 사람은 그 조직의 활성 `OWNER`뿐이다. 컨트롤러는 `space/notification/SpaceNotificationController`다. 운영자 세션이 필요하고(`401`), 조직이 없으면 `404 RESOURCE_NOT_FOUND`, 떠난 사람은 `403 NOT_A_MEMBER`, `ADMIN`·`MEMBER`는 `403 FORBIDDEN`이다. 응답은 `Cache-Control: no-store`이고 audit을 남기지 않는다.
 
 - `GET /api/v1/operator/spaces/{spaceId}/notifications?before={seq}&limit=30` — 행사 알림 목록과 같은 쿼리·응답(`items`, `unreadCount`, `nextBefore`). 항목은 `notificationId`, `seq`, `kind`, `target`, `title`, `body`, `createdAt`, `readAt`(`important`·`count`는 없다. 합치지 않는다).
 - `POST /api/v1/operator/spaces/{spaceId}/notifications/read` — CSRF가 필요하다. 본문은 `{"notificationIds": ["…"]}`(1–50개) 또는 `{"upToSeq": 12}` 중 하나다. 다른 사람의 알림 id는 조용히 건너뛴다. 응답 `{"unreadCount": 0}`.
@@ -2177,6 +2179,31 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `V24__operator_notices_to_notifications.sql`이 `operator_notices`의 행을 `notifications`로 옮긴다: `recipient_kind = 'OPERATOR'`, `kind = 'LIFECYCLE_OVERRIDE'`, `target_type = 'EVENT'`, `target_id = event_id`, 제목 "행사 상태를 공간 소유자가 바꿨어요", `read_at = created_at`(읽은 상태), id는 그대로. 그 뒤 코드는 `notifications`에만 쓴다.
 - **`operator_notices` 테이블은 지우지 않았다.** 배포가 실패해 옛 코드로 되돌려지면 옛 코드가 그 테이블에 쓰기 때문이다(추가만 하는 마이그레이션). 수련회가 끝나고 되돌릴 일이 없어진 뒤 다음 마이그레이션에서 `DROP TABLE operator_notices`를 한다. 그 사이에 옛 코드가 쓴 행이 있으면 그 마이그레이션이 같은 방식으로 한 번 더 옮긴다.
 - 모두 DB에만 있다. 서버 메모리에 두는 상태가 없다.
+
+## 준비 업무 추천
+
+[DEC-100](../../docs/product/PRODUCT_DECISIONS.md), #619. 운영자 세션 쿠키. `POST`는 CSRF가 필요하고 본문은 없다. 저장하는 것이 없어 감사 기록은 없다. 컨트롤러는 `event/task/suggest/TaskSuggestController`다. 고른 후보는 화면이 `POST …/tasks`(`checklist`·`dueDate` 포함)로 만든다.
+
+### `GET /api/v1/operator/task-suggest`
+
+```json
+{ "available": true }
+```
+
+서버에 `ANTHROPIC_API_KEY`가 없으면 `false`이고 화면은 "추천 받기"를 보이지 않는다. 응답은 `Cache-Control: no-store`.
+
+### `POST /api/v1/operator/events/{eventId}/task-suggest`
+
+```json
+{ "suggestions": [ { "title": "회비 안내", "checklist": ["금액 정하기", "계좌 안내"], "dueDate": "2027-01-06" } ] }
+```
+
+- 후보는 최대 10개, 체크 항목은 후보마다 최대 5개(각 80자 이하), `title`은 60자 이하다. 이미 있는 업무와 같은 제목(공백 무시)과 비어 있거나 긴 후보는 서버가 버린다. `dueDate`는 모델이 말한 "행사 N일 전"을 서버가 `행사 시작일 − N일`로 바꾼 값이고, 시작일이 없거나 오늘보다 이전이면 `null`이다.
+- 밖으로 가는 것: 행사 종류 이름, 기간 일수, 시작까지 남은 날, 장소 이름, 이미 있는 업무 제목. 전화번호·이메일은 `[연락처N]`으로 바꿔 보낸다. 행사 이름·참가자·운영자 이름은 보내지 않는다.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 업무 쓰기와 같은 `404`·`403 FORBIDDEN`(`TASK_WRITE`) → `409 EVENT_ARCHIVED` → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
+- 하루 상한은 공지 다듬기와 같은 설정(행사 30·공간 100)이고 기능 이름 `TASK_SUGGEST`로 따로 센다. 모델을 부르기 전에 센다(실패도 센다). 저장은 `ai_daily_calls`.
+- `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 후보가 하나도 없는 응답.
+- 로그에는 행사 id·모델·결과·후보 수·토큰 수·걸린 시간만 남는다. 장소·업무 제목·후보는 남기지 않는다.
 
 ## 공지 다듬기
 

@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
  * {@code [연락처1]}, {@code [연락처2]} …, and the reply gets them back. The same value gets the same
  * placeholder.
  */
-final class ContactMask {
+public final class ContactMask {
 
   private static final Pattern CONTACT =
       Pattern.compile(
@@ -23,7 +23,7 @@ final class ContactMask {
   private final Map<String, String> byValue = new LinkedHashMap<>();
   private final Map<String, String> byToken = new LinkedHashMap<>();
 
-  String mask(String text) {
+  public String mask(String text) {
     Matcher matcher = CONTACT.matcher(text);
     StringBuilder out = new StringBuilder();
     while (matcher.find()) {
@@ -43,7 +43,7 @@ final class ContactMask {
   }
 
   /** Puts the values back. A placeholder this mask did not make stays as written. */
-  String unmask(String text) {
+  public String unmask(String text) {
     Matcher matcher = PLACEHOLDER.matcher(text);
     StringBuilder out = new StringBuilder();
     while (matcher.find()) {
@@ -55,7 +55,7 @@ final class ContactMask {
   }
 
   /** Whether every placeholder this mask made is in {@code text} (a dropped phone is a failure). */
-  boolean keepsAll(String text) {
+  public boolean keepsAll(String text) {
     return byToken.keySet().stream().allMatch(text::contains);
   }
 

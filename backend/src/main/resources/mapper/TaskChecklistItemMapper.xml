@@ -12,6 +12,11 @@
       AND space_id = #{spaceId} AND event_id = #{eventId}
   </update>
 
+  <insert id="insert">
+    INSERT INTO task_checklist_items (id, space_id, event_id, task_id, label, checked, position)
+    VALUES (#{id}, #{spaceId}, #{eventId}, #{taskId}, #{label}, false, #{position})
+  </insert>
+
   <delete id="deleteByTask">
     DELETE FROM task_checklist_items
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND task_id = #{taskId}

@@ -130,7 +130,8 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
   const sections: MenuSection[] = [
     {
       items: [
-        item("event", eventName, events, eventHref, Boolean(eventHref) && pathname === eventHref),
+        // The event's name is in the switcher above the menu (#609); this item is its home (Figma 46:18286).
+        item("event", "홈", events, eventHref, Boolean(eventHref) && pathname === eventHref),
         ...(eventHref
           ? [{ ...item("notifications", "알림", bell, `${eventHref}/notifications`), badge: notificationsBadge }]
           : []),
@@ -180,8 +181,7 @@ export function bottomNavItems(menu: OperatorMenu, pathname: string): MenuItem[]
   const pick = (keys: MenuKey[]) =>
     keys.flatMap((key) => {
       const found = all.find((item) => item.key === key && item.to);
-      if (!found) return [];
-      return [key === "event" ? { ...found, label: "홈" } : found];
+      return found ? [found] : [];
     });
   if (!menu.eventName) return pick(["events", "notifications", "members"]);
   return pick(["event", "field", "participants", "notifications"]);
