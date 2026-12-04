@@ -12,6 +12,7 @@ import app.scene.common.tenant.SpaceMembership;
 import app.scene.common.web.ItemPage;
 import app.scene.common.web.PageRequest;
 import app.scene.identity.OperatorAccountRepository;
+import app.scene.space.notification.SpaceNotifications;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -61,6 +62,7 @@ public class SpaceInvitationService {
   private final JsonMapper json;
   private final InvitationMailer mailer;
   private final Clock clock;
+  private final SpaceNotifications spaceNotifications;
 
   public SpaceInvitationService(
       SpaceInvitationRepository invitations,
@@ -69,7 +71,8 @@ public class SpaceInvitationService {
       AuditLogRepository auditLogs,
       JsonMapper json,
       InvitationMailer mailer,
-      Clock clock) {
+      Clock clock,
+      SpaceNotifications spaceNotifications) {
     this.invitations = invitations;
     this.access = access;
     this.accounts = accounts;
@@ -77,6 +80,7 @@ public class SpaceInvitationService {
     this.json = json;
     this.mailer = mailer;
     this.clock = clock;
+    this.spaceNotifications = spaceNotifications;
   }
 
   /** Pending invitations, newest first. Same access as the commands. */
@@ -217,6 +221,9 @@ public class SpaceInvitationService {
     detail.put("outcome", outcome);
     detail.put("membership", change);
     audit(row.spaceId(), actorId, AuditActions.SPACE_INVITATION_ACCEPTED, detail);
+    if (ACCEPTED.equals(outcome)) {
+      spaceNotifications.memberJoined(row.spaceId(), actorId);
+    }
     return new SpaceInvitationAcceptance(outcome, row.spaceId());
   }
 

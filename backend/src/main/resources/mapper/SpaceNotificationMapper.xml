@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.space.notification.mapper.SpaceNotificationMapper">
+  <insert id="insertForOwners">
+    INSERT INTO space_notifications (
+      id, space_id, recipient_user_id, kind, target_type, target_id, title, body, created_at)
+    SELECT gen_random_uuid(), m.space_id, m.user_id, #{kind}, #{targetType},
+      CAST(#{targetId} AS uuid), #{title}, #{body}, #{at}
+    FROM members m
+    WHERE m.space_id = #{spaceId} AND m.role = 'OWNER' AND m.status = 'ACTIVE'
+      AND m.user_id &lt;&gt; #{exceptUserId}
+  </insert>
+
+  <select id="findPage" resultType="app.scene.space.notification.SpaceNotificationRow">
+    SELECT n.id, n.seq, n.kind, n.target_type, n.target_id, n.title, n.body, n.created_at,
+           n.read_at
+    FROM space_notifications n
+    WHERE n.space_id = #{spaceId} AND n.recipient_user_id = #{userId}
+      <if test="before != null">AND n.seq &lt; #{before}</if>
+    ORDER BY n.seq DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="countUnread" resultType="int">
+    SELECT count(*) FROM (
+      SELECT 1 FROM space_notifications n
+      WHERE n.space_id = #{spaceId} AND n.recipient_user_id = #{userId} AND n.read_at IS NULL
+      LIMIT #{cap}) u
+  </select>
+
+  <update id="markRead">
+    UPDATE space_notifications n
+    SET read_at = #{at}
+    WHERE n.space_id = #{spaceId} AND n.recipient_user_id = #{userId} AND n.read_at IS NULL
+      <if test="ids != null">
+        AND n.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+      </if>
+      <if test="upToSeq != null">AND n.seq &lt;= #{upToSeq}</if>
+  </update>
+
+  <select id="findDisplayName" resultType="string">
+    SELECT u.display_name FROM users u WHERE u.id = #{userId}
+  </select>
+</mapper>
