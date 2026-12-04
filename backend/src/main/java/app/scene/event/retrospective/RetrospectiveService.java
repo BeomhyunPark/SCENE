@@ -98,6 +98,31 @@ public class RetrospectiveService {
     return stored(spaceId, eventId);
   }
 
+  /**
+   * The checks of {@link #write} before the body (DEC-100 §7): 404 → 403 {@code EVENT_UPDATE} → 409
+   * archived → 409 not ENDED, without locking the event (nothing is written). Returns the space id.
+   */
+  @Transactional(readOnly = true)
+  public UUID openForDraft(UUID actorId, UUID eventId) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    if (!allows(opened, actorId, Permission.EVENT_UPDATE)) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    UUID spaceId = opened.location().spaceId();
+    EventRow event =
+        events
+            .find(spaceId, eventId)
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    if (ARCHIVED.equals(event.lifecycleStatus())) {
+      throw new SceneException(ErrorCode.EVENT_ARCHIVED);
+    }
+    if (!ENDED.equals(event.lifecycleStatus())) {
+      throw new SceneException(
+          ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", event.lifecycleStatus()));
+    }
+    return spaceId;
+  }
+
   private Retrospective stored(UUID spaceId, UUID eventId) {
     RetrospectiveRow row = retrospectives.find(spaceId, eventId).orElse(null);
     if (row == null) {
