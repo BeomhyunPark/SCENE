@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.scene.event.notice.NoticeFixture.Operator;
 import app.scene.event.notice.NoticeFixture.World;
 import app.scene.event.notice.polish.PolishModel;
+import app.scene.event.notice.polish.Tone;
 import app.scene.support.PostgresTestcontainer;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -98,6 +99,33 @@ class NoticePolishHttpIT {
     // Nothing is saved, and the text is not logged.
     assertThat(jdbc.queryForObject("SELECT count(*) FROM notices", Integer.class)).isZero();
     assertThat(output.getAll()).contains("notice polish ok").doesNotContain("비밀문구");
+  }
+
+  @Test
+  void theToneGoesToTheModelAndNothingMeansDefault() throws Exception {
+    model.answer = r -> new PolishModel.Reply("제목", "본문", "공유", 1, 1);
+    polish(w.owner, "{\"body\":\"본문\"}").andExpect(status().isOk());
+    polish(w.owner, "{\"body\":\"본문\",\"tone\":\"FORMAL\"}").andExpect(status().isOk());
+    polish(w.owner, "{\"body\":\"본문\",\"tone\":\"FRIENDLY\"}").andExpect(status().isOk());
+    assertThat(model.requests)
+        .extracting(PolishModel.Request::tone)
+        .containsExactly(Tone.DEFAULT, Tone.FORMAL, Tone.FRIENDLY);
+  }
+
+  @Test
+  void aToneOutsideTheFourIs400AndNeverReachesTheModelOrTheCount() throws Exception {
+    for (String bad :
+        new String[] {"\"formal\"", "\"POLITE\"", "\" \\n 친근하게\"", "7", "[\"BRIEF\"]"}) {
+      polish(w.owner, "{\"body\":\"본문\",\"tone\":" + bad + "}")
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("tone"));
+    }
+    assertThat(model.requests).isEmpty();
+    // Rejected calls were not counted: all three of the day's calls are still there.
+    model.answer = r -> new PolishModel.Reply("제목", "본문", "공유", 1, 1);
+    for (int i = 0; i < 3; i++) {
+      polish(w.owner, "{\"body\":\"본문\",\"tone\":\"BRIEF\"}").andExpect(status().isOk());
+    }
   }
 
   @Test

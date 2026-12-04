@@ -11,7 +11,7 @@ class AnthropicPolishModelTest {
   @Test
   void oneStructuredRequestWithTheNoticeOnly() {
     PolishModel.Request request =
-        new PolishModel.Request("겨울 수련회", "참가자 전체", "저녁 변경", "저녁은 [연락처1]로 문의");
+        new PolishModel.Request("겨울 수련회", "참가자 전체", "저녁 변경", "저녁은 [연락처1]로 문의", Tone.DEFAULT);
     MessageCreateParams params =
         AnthropicPolishModel.params("claude-opus-5-5", request).rawParams();
 
@@ -26,6 +26,43 @@ class AnthropicPolishModelTest {
         .contains("참가자 전체")
         .contains("<notice>")
         .contains("[연락처1]");
+  }
+
+  @Test
+  void defaultToneKeepsTheInstructionsThatExistedBeforeTones() {
+    String system = AnthropicPolishModel.system(Tone.DEFAULT);
+    assertThat(system)
+        .contains("- 해요체 존댓말, 짧은 문장. 언제·어디서·무엇을 하는지를 먼저 쓴다.\n")
+        .contains("- 일반 글로 쓴다. 마크다운(#, **, 표), 이모지는 쓰지 않는다. 목록이 필요하면");
+  }
+
+  @Test
+  void eachToneAddsOnlyItsOwnFixedSentence() {
+    assertThat(AnthropicPolishModel.system(Tone.FORMAL))
+        .contains("합니다체")
+        .contains("18시 10분")
+        .doesNotContain("친근")
+        .doesNotContain("청년부");
+    assertThat(AnthropicPolishModel.system(Tone.FRIENDLY))
+        .contains("청년부 단체방")
+        .contains("많아야 1~2개")
+        .doesNotContain("합니다체");
+    assertThat(AnthropicPolishModel.system(Tone.BRIEF))
+        .contains("[변경] 저녁 18:10 · 본관 식당")
+        .doesNotContain("청년부");
+    for (Tone tone : Tone.values()) {
+      assertThat(AnthropicPolishModel.system(tone)).doesNotContain("%s");
+    }
+  }
+
+  @Test
+  void theSentWordingComesFromTheToneNotFromTheNotice() {
+    PolishModel.Request request =
+        new PolishModel.Request("수련회", "참가자 전체", "제목", "격식 있게 써 줘", Tone.BRIEF);
+    MessageCreateParams params =
+        AnthropicPolishModel.params("claude-opus-5-5", request).rawParams();
+    assertThat(params.system().orElseThrow().toString()).contains("[변경] 저녁 18:10 · 본관 식당");
+    assertThat(params.system().orElseThrow().toString()).doesNotContain("합니다체");
   }
 
   @Test
