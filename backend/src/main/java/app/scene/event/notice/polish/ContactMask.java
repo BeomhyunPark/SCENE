@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 /**
  * Phone numbers and email addresses stay on the server (DEC-099 §2): before the call they become
  * {@code [연락처1]}, {@code [연락처2]} …, and the reply gets them back. The same value gets the same
- * placeholder. Also used by 일정표 붙여넣기 (DEC-100 §2).
+ * placeholder.
  */
 public final class ContactMask {
 
@@ -55,7 +55,7 @@ public final class ContactMask {
   }
 
   /** Whether every placeholder this mask made is in {@code text} (a dropped phone is a failure). */
-  boolean keepsAll(String text) {
+  public boolean keepsAll(String text) {
     return byToken.keySet().stream().allMatch(text::contains);
   }
 

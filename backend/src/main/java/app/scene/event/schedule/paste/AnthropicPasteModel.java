@@ -18,7 +18,7 @@ import org.springframework.beans.factory.DisposableBean;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link PasteModel} over the Claude Messages API (DEC-100): one request, structured output (a list
+ * {@link PasteModel} over the Claude Messages API (DEC-102): one request, structured output (a list
  * of rows), effort {@code low}, no tools, no history. Same key and model as 공지 다듬기 (DEC-099). A
  * long timetable is a few thousand output tokens, so one call may take up to {@link #MIN_TIMEOUT}
  * even when {@code scene.ai.timeout} is shorter.

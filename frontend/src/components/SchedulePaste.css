@@ -1,4 +1,4 @@
-/* 일정표 붙여넣기 (DEC-100). Phone first (390px): each pasted row folds into a small card; from 1024px
+/* 일정표 붙여넣기 (DEC-102). Phone first (390px): each pasted row folds into a small card; from 1024px
    it is one table line. Inputs reuse the item editor's .event-schedule__input. */
 .schedule-paste {
   display: flex;

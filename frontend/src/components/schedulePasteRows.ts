@@ -2,7 +2,7 @@ import { SCHEDULE_PLACE_MAX, SCHEDULE_TITLE_MAX, type ScheduleCategory, type Sch
 import type { PasteAddItem, PasteDraftRow } from "../api/schedulePaste";
 
 /**
- * One row of the 붙여넣기 table (DEC-100). It starts from what the server checked and is checked again
+ * One row of the 붙여넣기 table (DEC-102). It starts from what the server checked and is checked again
  * here with the same rules after every edit, so a fixed row can be added and a broken one cannot.
  * `endUnknown`: the server could not read the end time; it stays a problem until the end field is touched
  * (an empty end is otherwise fine).
@@ -57,7 +57,7 @@ export function rowProblems(row: Omit<PasteRow, "include">, days: ScheduleDay[])
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 /**
- * The working-copy item this row likely repeats (DEC-100 §5): the same day and either the same start and
+ * The working-copy item this row likely repeats (DEC-102 §5): the same day and either the same start and
  * title, or both 식사 (or both 집회) starting within an hour — the 식사·집회 items the form setup put in
  * by itself (DEC-090) are the usual case.
  */

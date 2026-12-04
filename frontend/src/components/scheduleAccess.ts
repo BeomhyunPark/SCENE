@@ -50,7 +50,7 @@ export function useScheduleWrite(eventId: string): { mayWrite: boolean; pending:
   };
 }
 
-/** 일정표 "붙여넣기" (DEC-100): false when the server has no AI key, and the board shows no button. */
+/** 일정표 "붙여넣기" (DEC-102): false when the server has no AI key, and the board shows no button. */
 export function useSchedulePasteAvailable(): boolean {
   const available = useQuery({
     queryKey: queryKeys.schedulePaste,

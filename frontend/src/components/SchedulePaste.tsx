@@ -19,7 +19,7 @@ import "./SchedulePaste.css";
 export const PASTE_TEXT_MAX = 6000;
 
 /**
- * 일정표 붙여넣기 (DEC-100). The operator pastes a timetable from 한글·엑셀·카톡 and presses "표로 만들기";
+ * 일정표 붙여넣기 (DEC-102). The operator pastes a timetable from 한글·엑셀·카톡 and presses "표로 만들기";
  * the server reads it once and checks each row's day and times. Rows the code marked, and rows that repeat
  * an item already on the board (식사·집회 above all, DEC-090), start unchecked. Only "작업본에 추가"
  * writes, all rows at once and without publishing; the board then says to publish as usual.

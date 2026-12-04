@@ -13,7 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The code's check of what the model read (DEC-100 §3). The model is asked for a day number and
+ * The code's check of what the model read (DEC-102 §3). The model is asked for a day number and
  * {@code HH:mm}, but whatever it writes is read here: a few common Korean notations are turned into
  * a day and a time, and anything else, a day outside the period, or an end not after the start
  * becomes a problem on the row. A row with a problem cannot be added until the operator fixes it.

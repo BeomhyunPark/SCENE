@@ -33,7 +33,7 @@ function board() {
   return readScheduleBoard(EVENT, OWNER) as { items: { title: string; slotId: string | null }[]; publication: { lastPublishedAt: string | null } };
 }
 
-describe("일정표 붙여넣기 (DEC-100)", () => {
+describe("일정표 붙여넣기 (DEC-102)", () => {
   it("turns a pasted timetable into a table, keeps marked and repeated rows out, and adds the rest to the working copy", async () => {
     seedScheduleItem(EVENT, { day: 1, startTime: "18:00", title: "저녁", category: "MEAL" });
     await open();
