@@ -22,6 +22,28 @@ export function eventContext(event: {
   return [when, event.place ?? ""].filter((part) => part.length > 0).join(" · ");
 }
 
+/**
+ * Short date range for list rows, as Figma S13 writes it: "2026. 11. 7–8", "2027. 1. 30 – 2. 2",
+ * "2026. 12. 30 – 2027. 1. 2". One date alone is "2026. 12. 24". Empty without dates.
+ */
+export function eventDateRange(event: { startDate?: string | null; endDate?: string | null }): string {
+  const start = event.startDate ? event.startDate.split("-").map(Number) : null;
+  const end = event.endDate ? event.endDate.split("-").map(Number) : null;
+  const full = (parts: number[]) => (parts.length === 3 && parts.every(Number.isFinite) ? `${parts[0]}. ${parts[1]}. ${parts[2]}` : "");
+  if (!start || !end) return full(start ?? end ?? []);
+  if (start.join() === end.join()) return full(start);
+  if (start[0] !== end[0]) return `${full(start)} – ${full(end)}`;
+  if (start[1] !== end[1]) return `${full(start)} – ${end[1]}. ${end[2]}`;
+  return `${full(start)}–${end[2]}`;
+}
+
+/** Badge tone for a lifecycle status: live green, preparing blue, ended and archived quiet. */
+export function lifecycleTone(status: string): "success" | "info" | "neutral" {
+  if (status === "ACTIVE") return "success";
+  if (status === "DRAFT") return "info";
+  return "neutral";
+}
+
 export function lifecycleLabel(status: string): string {
   if (status === "DRAFT") return "준비 중";
   if (status === "ACTIVE") return "진행 중";
