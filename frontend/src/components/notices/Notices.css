@@ -48,13 +48,16 @@
   text-underline-offset: 3px;
 }
 
+.notices__views {
+  align-self: flex-start;
+}
+
 .notices__filters {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.notices__filter,
 .notice-form__choice {
   display: inline-flex;
   align-items: center;
@@ -71,14 +74,12 @@
 }
 
 /* The chip reads at 32px but keeps a 40px touch target (the 8px row gap absorbs the extra 4px each side). */
-.notices__filter::after,
 .notice-form__choice::after {
   content: "";
   position: absolute;
   inset: -4px 0;
 }
 
-.notices__filter[aria-pressed="true"],
 .notice-form__choice:has(input:checked) {
   border-color: var(--color-chip-selected-border);
   background: var(--color-chip-selected-bg);

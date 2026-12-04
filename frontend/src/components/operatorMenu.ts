@@ -3,6 +3,7 @@ import bell from "../assets/event-nav/bell.svg";
 import note from "../assets/event-nav/note.svg";
 import clipboard from "../assets/event-nav/clipboard.svg";
 import envelope from "../assets/event-nav/envelope.svg";
+import megaphone from "../assets/event-nav/megaphone.svg";
 import calendar from "../assets/event-nav/calendar.svg";
 import chartLine from "../assets/event-nav/chart-line.svg";
 import people from "../assets/event-nav/users-three.svg";
@@ -151,7 +152,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
         item("groups", "조 편성", people, `${eventHref}/groups`),
         item("rooms", "숙소", bed, `${eventHref}/rooms`),
         item("schedule", "일정", calendar, `${eventHref}/schedule`),
-        item("notices", "공지", envelope, `${eventHref}/notices`),
+        item("notices", "공지", megaphone, `${eventHref}/notices`),
         item("operators", "운영 멤버", briefcase, `${eventHref}/operators`),
       ],
     });

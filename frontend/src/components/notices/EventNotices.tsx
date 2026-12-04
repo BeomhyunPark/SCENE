@@ -14,6 +14,7 @@ import { useNoticeAccess } from "./noticeAccess";
 import "./Notices.css";
 import { RetryButton } from "../RetryButton";
 import { LoadMoreButton } from "../LoadMoreButton";
+import { SegmentedControl } from "../SegmentedControl";
 
 const FILTERS: { status: NoticeStatus; label: string; empty: string }[] = [
   { status: "PUBLISHED", label: "발행", empty: "발행한 공지가 없어요." },
@@ -91,19 +92,13 @@ function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: stri
           ) : null}
         </div>
         {access.readOnlyNote ? <p className="notices__note">{access.readOnlyNote}</p> : null}
-        <div className="notices__filters" role="group" aria-label="공지 거르기">
-          {FILTERS.map((item) => (
-            <button
-              key={item.status}
-              type="button"
-              className="notices__filter scene-press scene-press--chip"
-              aria-pressed={item.status === filter.status}
-              onClick={() => setSearch(item.status === "PUBLISHED" ? {} : { status: item.status }, { replace: true })}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          className="notices__views"
+          label="공지 거르기"
+          options={FILTERS.map((item) => ({ value: item.status, label: item.label }))}
+          value={filter.status}
+          onChange={(status) => setSearch(status === "PUBLISHED" ? {} : { status }, { replace: true })}
+        />
         {notices.isPending ? <p className="notices__support">불러오는 중이에요.</p> : null}
         {notices.isError ? (
           <div className="notices__retry">
