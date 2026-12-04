@@ -16,6 +16,8 @@ import { scheduleHandlers } from "./schedule";
 import { schedulePasteHandlers } from "./schedulePaste";
 import { noticeHandlers } from "./notices";
 import { noticePolishHandlers } from "./noticePolish";
+import { groupAutoAssignHandlers } from "./groupAutoAssign";
+import { retrospectiveDraftHandlers } from "./retrospectiveDraft";
 import { taskSuggestHandlers } from "./taskSuggest";
 import { operatorHandlers } from "./operators";
 import { participantHandlers } from "./participant";
@@ -27,6 +29,7 @@ import { participantRoomHandlers } from "./participantRooms";
 import { sessionHandlers } from "./session";
 import { spaceHandlers } from "./spaces";
 import { spaceInvitationHandlers } from "./spaceInvitations";
+import { spaceNotificationHandlers } from "./spaceNotifications";
 import { taskHandlers } from "./tasks";
 
 export const handlers = [
@@ -36,6 +39,7 @@ export const handlers = [
   ...operatorHandlers,
   ...invitationHandlers,
   ...spaceInvitationHandlers,
+  ...spaceNotificationHandlers,
   ...taskHandlers,
   ...formHandlers,
   ...entryHandlers,
@@ -52,6 +56,8 @@ export const handlers = [
   ...rosterSheetHandlers,
   ...noticeHandlers,
   ...noticePolishHandlers,
+  ...groupAutoAssignHandlers,
+  ...retrospectiveDraftHandlers,
   ...taskSuggestHandlers,
   ...checkInHandlers,
   ...groupHandlers,

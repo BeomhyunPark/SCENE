@@ -92,8 +92,11 @@ export function App() {
         <Route path="/privacy" element={<PublicPrivacy />} />
         <Route element={<RequireOperator />}>
           <Route path="/events" element={<EventList />} />
-          <Route path="/members" element={<SpaceMembers />} />
-          <Route path="/settings" element={<SpaceSettings />} />
+          <Route path="/organization" element={<SpaceSettings />} />
+          <Route path="/organization/members" element={<SpaceMembers />} />
+          {/* 멤버 and 설정 became tabs of 조직 (#625); saved addresses still open them. */}
+          <Route path="/members" element={<Navigate to="/organization/members" replace />} />
+          <Route path="/settings" element={<Navigate to="/organization" replace />} />
           <Route path="/notifications" element={<OrgNotifications />} />
           <Route path="/history" element={<MenuPending title="기록" />} />
           <Route path="/guides" element={<MenuPending title="안내" />} />

@@ -16,6 +16,7 @@ import {
   ROOM_NAME_MAX,
   ROOMS_MAX,
   assignRooms,
+  autoAssignRooms,
   confirmRoomReview,
   createRoom,
   deleteRoom,
@@ -402,6 +403,22 @@ function Board({
     );
   }
 
+  /** 자동 배정 (DEC-105): one request; the result is one line in the notice slot. */
+  function autoAssign() {
+    void write(
+      async () => {
+        const result = await autoAssignRooms(eventId, board.boardVersion);
+        const placed = result.assigned > 0 ? `${result.assigned}명을 방에 넣었어요.` : "더 넣을 수 있는 사람이 없어요.";
+        const left = [
+          result.noRoom > 0 ? `${result.noRoom}명은 자리가 없어요.` : null,
+          result.noGender > 0 ? `${result.noGender}명은 성별이 없어 직접 배정해요.` : null,
+        ].filter(Boolean);
+        return left.length > 0 ? { tone: "info", text: [placed, ...left].join(" ") } : placed;
+      },
+      (error) => (isApiError(error, "CONCURRENT_MODIFICATION") ? "다른 운영자가 먼저 바꿔서 배정하지 않았어요. 최신 상태로 다시 눌러 주세요." : "자동 배정을 하지 못했어요."),
+    );
+  }
+
   function shift(room: Room, by: -1 | 1) {
     const ids = board.rooms.map((item) => item.roomId);
     const from = ids.indexOf(room.roomId);
@@ -545,6 +562,11 @@ function Board({
             {board.rooms.length === 0 ? "아직 방이 없어요" : `방 ${board.rooms.length}개 · 정원 ${count(totalCapacity(board.rooms))}명`}
           </h2>
           <div className="event-groups__board-tools">
+            {editable && board.rooms.length > 0 ? (
+              <Button type="button" variant="secondary" size={32} disabled={busy || board.publication.unassignedCount === 0} onClick={autoAssign}>
+                자동 배정
+              </Button>
+            ) : null}
             {editable ? (
               <LeadingIconButton icon={<PlusIcon />} aria-label="+ 방 추가" disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
                 방 추가

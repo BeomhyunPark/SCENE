@@ -302,7 +302,9 @@ class GroupPublicationHttpIT {
         .doesNotContain("마철회조장")
         .doesNotContain("바남조장")
         .doesNotContain("사남조원")
-        .doesNotContain("010-")
+        // The phones' shared prefix, not a bare "010-": the body carries random UUIDs, and a UUID
+        // can hold "010-" at a group boundary by chance.
+        .doesNotContain("010-4000")
         .doesNotContain(mate.id.toString());
 
     String leadBody = myGroupBody(lead);

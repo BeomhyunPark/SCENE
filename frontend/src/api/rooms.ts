@@ -183,6 +183,26 @@ export function assignRooms(eventId: string, changes: RoomChange[]): Promise<Roo
 }
 
 /** "확인" of 다시 볼 것 (A11): the current values become the basis; the room stays and boardVersion does not move. */
+/**
+ * 자동 배정 (DEC-105): the server puts unassigned people who sleep over into free beds, the same group and gender
+ * together, within capacity and the gender split. Only the working copy changes; 409 CONCURRENT_MODIFICATION when
+ * `expectedBoardVersion` is stale.
+ */
+export function autoAssignRooms(
+  eventId: string,
+  expectedBoardVersion: number,
+): Promise<{ assigned: number; noRoom: number; noGender: number; boardVersion: number }> {
+  return apiRequest<unknown>(`${base(eventId)}/room-assignments/auto`, {
+    method: "POST",
+    body: { expectedBoardVersion },
+  }).then((value) => {
+    if (!isRecord(value) || !isCount(value.assigned) || !isCount(value.noRoom) || !isCount(value.noGender) || !isCount(value.boardVersion)) {
+      unexpected();
+    }
+    return { assigned: value.assigned, noRoom: value.noRoom, noGender: value.noGender, boardVersion: value.boardVersion };
+  });
+}
+
 export function confirmRoomReview(
   eventId: string,
   participantIds: string[],

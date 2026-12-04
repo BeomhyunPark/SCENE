@@ -7,6 +7,7 @@ import { OperatorMenuDrawer } from "./OperatorMenuDrawer";
 import { OperatorNav } from "./OperatorNav";
 import { badgeText } from "../api/operatorNotifications";
 import { useOperatorUpdatesPolling, useOperatorUpdatesValue } from "./useOperatorUpdates";
+import { useOrgNotifications } from "./useOrgNotifications";
 import "./OperatorShell.css";
 
 // The start-up from /login/done plays once per history entry, even if the shell mounts again
@@ -71,7 +72,9 @@ export function OperatorShell({
   useOperatorUpdatesPolling(eventId);
   const updates = useOperatorUpdatesValue(eventId);
   const notificationsBadge = updates ? badgeText(updates.notifications.unreadCount) : null;
-  const menu = { eventName, eventHref, spaceName, notificationsBadge };
+  // Outside an event an organization OWNER also gets 알림 with the organization's unread count (#604).
+  const orgNotifications = useOrgNotifications(!eventName);
+  const menu = { eventName, eventHref, spaceName, notificationsBadge, orgNotifications };
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const boot = useBootEntrance();
   const drawerId = useId();

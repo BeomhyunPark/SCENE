@@ -16,7 +16,7 @@ import org.springframework.security.core.userdetails.UserDetails;
  * still open, and this type carries no role or permission. {@code email} is the verified session
  * address used to match an invitation. {@link GoogleSignInHandler} sets it from Google's verified
  * email (DEC-069); {@link DevLoginController} sets it only on the {@code local} and {@code test}
- * profiles. It is not returned by {@code /me}.
+ * profiles. {@code /me} returns it so the operator menu shows the signed-in account (#606).
  */
 public final class OperatorPrincipal implements UserDetails, Serializable {
 

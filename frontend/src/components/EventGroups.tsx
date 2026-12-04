@@ -65,6 +65,8 @@ import {
 } from "./groupBoardView";
 import { applyPlan, draggedPeople, planDrop, planGroupOrder, stepPlan, type DropPlan, type DropTarget } from "./groupDrop";
 import { GroupRosterSwitch } from "./GroupRosterSwitch";
+import { GroupAutoAssign } from "./GroupAutoAssign";
+import { autoAssignGroups, autoAssignMessage, leadersReady } from "../api/groupAutoAssign";
 import { OperatorShell } from "./OperatorShell";
 import { useBoardDrag, type DragItem, type DragOver } from "./useBoardDrag";
 import { participantLabel } from "./participantLabel";
@@ -243,6 +245,7 @@ function Board({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [conflict, setConflict] = useState<ConflictReport | null>(null);
   const [busy, setBusy] = useState(false);
+  const [autoRunning, setAutoRunning] = useState(false);
   const [newName, setNewName] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Group | null>(null);
@@ -319,6 +322,21 @@ function Board({
     await reload();
     setNotice(outcome);
     setBusy(false);
+  }
+
+  /** 자동 편성 (DEC-103): fills the working copy; the operator edits and publishes as before. */
+  async function autoAssign() {
+    setAutoRunning(true);
+    await write(
+      async () => autoAssignMessage(await autoAssignGroups(eventId, board.boardVersion)),
+      (error) =>
+        isApiError(error, "CONCURRENT_MODIFICATION")
+          ? "다른 운영자가 편성판을 바꿨어요. 다시 눌러 주세요."
+          : isApiError(error, "INVALID_STATE_TRANSITION")
+            ? "조마다 조장을 먼저 정해 주세요."
+            : "나누지 못했어요. 다시 시도해 주세요.",
+    );
+    setAutoRunning(false);
   }
 
   /** Shows the plan at once; the reload after the request puts the board back if the server refused it. */
@@ -815,6 +833,14 @@ function Board({
             </label>
           ) : null}
         </div>
+        {editable && assigned < people.length ? (
+          <GroupAutoAssign
+            ready={leadersReady(board.groups, people)}
+            running={autoRunning}
+            disabled={busy}
+            onRun={() => void autoAssign()}
+          />
+        ) : null}
         <Filters filters={filters} options={options} onChange={setFilters} />
         {pool.length === 0 ? (
           <p className="event-groups__muted">{poolEmpty(filters, people.length)}</p>

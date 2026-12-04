@@ -223,7 +223,9 @@ class OperatorApplicationEditHttpIT {
         .containsExactlyInAnyOrder(
             "applicationId", "previousApplicationId", "participantId", "revision", "fieldIds");
     assertThat(auditJson.get("fieldIds").size()).isEqualTo(5);
-    assertThat(auditDetail).doesNotContain("가람", "opt_partial", "010");
+    // The phone prefix every phone(n) here shares, not a bare "010": the detail carries random
+    // UUIDs, and a UUID can contain "010" by chance, which made this check fail at random.
+    assertThat(auditDetail).doesNotContain("가람", "opt_partial", "010-8585");
 
     // Notifications: the participant and the manager, not the owner who edited.
     JsonNode mine = notifications(get("/api/v1/participant/notifications").cookie(garam.session));

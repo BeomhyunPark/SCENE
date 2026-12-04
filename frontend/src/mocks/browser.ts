@@ -33,7 +33,8 @@ void Promise.all([
   import("./participantRoomStore"),
   import("./participantNotificationStore"),
   import("./fixtures/demoRoster"),
+  import("./spaceNotificationStore"),
   import("./handlers/taskSuggest"),
-]).then(([forms, operator, participants, groups, operations, tasks, feed, schedule, rooms, inbox, demo, taskSuggest]) => {
-  Object.assign(window, { sceneMock: { forms, operator, participants, groups, operations, tasks, feed, schedule, rooms, inbox, demo, taskSuggest } });
+]).then(([forms, operator, participants, groups, operations, tasks, feed, schedule, rooms, inbox, demo, spaceNotifications, taskSuggest]) => {
+  Object.assign(window, { sceneMock: { forms, operator, participants, groups, operations, tasks, feed, schedule, rooms, inbox, demo, spaceNotifications, taskSuggest } });
 });

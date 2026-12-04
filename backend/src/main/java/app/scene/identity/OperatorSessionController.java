@@ -33,7 +33,7 @@ public class OperatorSessionController {
         || !(authentication.getPrincipal() instanceof OperatorPrincipal principal)) {
       throw new SceneException(ErrorCode.AUTHENTICATION_REQUIRED);
     }
-    return new OperatorView(principal.userId(), principal.displayName());
+    return OperatorView.of(principal);
   }
 
   @PostMapping("/api/v1/operator/auth/logout")

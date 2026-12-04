@@ -4,17 +4,31 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { createQueryClient } from "../api/queryClient";
+import { queryKeys } from "../api/queryKeys";
+import type { SpaceRole } from "../api/spaces";
 import { OperatorShell } from "./OperatorShell";
 
-function renderRoutes(path: string, routes: ReactNode) {
+const SPACE = "11111111-1111-4111-8111-111111111111";
+
+/**
+ * The signed-in person's role in the organization is what decides 알림 in the organization menu
+ * (#604): an OWNER sees it with the unread count, anyone else does not. `unread` is that count.
+ */
+function renderRoutes(path: string, routes: ReactNode, role: SpaceRole = "OWNER", unread = 0) {
+  const client = createQueryClient();
+  client.setQueryData(queryKeys.spaces, {
+    items: [{ spaceId: SPACE, name: "Local space", role }],
+    page: { number: 0, size: 20, totalItems: 1, totalPages: 1 },
+  });
+  client.setQueryData(queryKeys.spaceNotificationsBadge(SPACE), { items: [], unreadCount: unread, nextBefore: null });
   return render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>{routes}</MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
-function renderOrgAt(path: string) {
+function renderOrgAt(path: string, role: SpaceRole = "OWNER", unread = 0) {
   return renderRoutes(
     path,
     <Routes>
@@ -27,14 +41,15 @@ function renderOrgAt(path: string) {
         }
       />
     </Routes>,
+    role,
+    unread,
   );
 }
 
 const orgMenus = [
   ["행사", "/events"],
   ["알림", "/notifications"],
-  ["멤버", "/members"],
-  ["설정", "/settings"],
+  ["조직", "/organization"],
 ] as const;
 
 /** Menus that would only open "준비 중": hidden until their screens exist; their addresses stay (#495). */
@@ -102,6 +117,19 @@ describe("operator shell", () => {
     expect(sidebar().getAllByRole("link")).toHaveLength(orgMenus.length);
   });
 
+  it("shows 알림 only to an organization OWNER, with the unread count (#604)", () => {
+    renderOrgAt("/events", "OWNER", 3);
+    expect(sidebar().getByRole("link", { name: /^알림/ })).toHaveAttribute("href", "/notifications");
+    expect(sidebar().getByLabelText("읽지 않은 알림 3개")).toBeInTheDocument();
+    cleanup();
+    for (const role of ["ADMIN", "MEMBER"] as const) {
+      renderOrgAt("/events", role, 3);
+      expect(sidebar().queryByRole("link", { name: /알림/ })).not.toBeInTheDocument();
+      expect(sidebar().getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/events", "/organization"]);
+      cleanup();
+    }
+  });
+
   it("hides the not-ready organization menus, and marks none current at their addresses (#495)", () => {
     for (const [label, href] of pendingOrgMenus) {
       renderOrgAt(href);
@@ -112,7 +140,7 @@ describe("operator shell", () => {
   });
 
   it("shows no event operation menu outside an event (#376)", () => {
-    renderOrgAt("/members");
+    renderOrgAt("/organization");
     for (const label of eventOnlyMenus) {
       expect(sidebar().queryByText(label)).not.toBeInTheDocument();
     }
@@ -144,12 +172,14 @@ describe("operator shell", () => {
     expect(sidebar().getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page")).toHaveLength(0);
   });
 
-  it("offers 로그아웃 in the organization and event sidebars", () => {
+  it("offers 로그아웃 from the account menu in the organization and event sidebars (#606)", () => {
     renderOrgAt("/events");
-    expect(screen.getByRole("button", { name: "로그아웃" })).toHaveAttribute("title", "로그아웃");
+    fireEvent.click(screen.getAllByRole("button", { name: /^계정과 조직/ })[0]);
+    expect(screen.getByRole("menuitem", { name: "로그아웃" })).toBeInTheDocument();
     cleanup();
     renderAt("/events/e1");
-    expect(screen.getByRole("button", { name: "로그아웃" })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: /^계정과 조직/ })[0]);
+    expect(screen.getByRole("menuitem", { name: "로그아웃" })).toBeInTheDocument();
   });
 
   it("shows 현장 운영 in the event sidebar", () => {
@@ -169,7 +199,7 @@ describe("sidebar collapse", () => {
     fireEvent.click(toggle);
     expect(screen.getByRole("button", { name: "사이드바 펼치기" })).toHaveAttribute("aria-expanded", "false");
     expect(document.querySelector(".operator-shell")).toHaveClass("operator-shell--collapsed");
-    expect(sidebar().getByRole("link", { name: "멤버" })).toHaveAttribute("title", "멤버");
+    expect(sidebar().getByRole("link", { name: "조직" })).toHaveAttribute("title", "조직");
     cleanup();
 
     renderOrgAt("/events");
@@ -250,7 +280,7 @@ describe("phone menu drawer (#368)", () => {
       expect(within(dialog).queryByText(label)).not.toBeInTheDocument();
     }
     expect(within(dialog).getByRole("link", { name: "행사" })).toHaveAttribute("aria-current", "page");
-    expect(within(dialog).getByRole("button", { name: "로그아웃" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^계정과 조직/ })).toBeInTheDocument();
     expect(within(dialog).getByText("Local space")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "메뉴 닫기" })).toHaveFocus();
     expect(document.body.style.overflow).toBe("hidden");
@@ -258,8 +288,8 @@ describe("phone menu drawer (#368)", () => {
 
   it("navigates on a menu tap, closes, and gives focus back to the menu button", () => {
     renderDrawerAt("/events");
-    fireEvent.click(within(openDrawer()).getByRole("link", { name: "설정" }));
-    expect(screen.getByTestId("where")).toHaveTextContent("/settings");
+    fireEvent.click(within(openDrawer()).getByRole("link", { name: "조직" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/organization");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "메뉴 열기" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("button", { name: "메뉴 열기" })).toHaveFocus();
@@ -291,12 +321,12 @@ describe("phone menu drawer (#368)", () => {
     expect(document.querySelector(".operator-shell__main")).toHaveAttribute("inert");
     expect(document.querySelector(".operator-shell__sidebar")).toHaveAttribute("inert");
     const logo = within(dialog).getByRole("link", { name: "SCENE 홈" });
-    const signOutButton = within(dialog).getByRole("button", { name: "로그아웃" });
-    signOutButton.focus();
+    const accountButton = within(dialog).getByRole("button", { name: /^계정과 조직/ });
+    accountButton.focus();
     fireEvent.keyDown(document, { key: "Tab" });
     expect(logo).toHaveFocus();
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
-    expect(signOutButton).toHaveFocus();
+    expect(accountButton).toHaveFocus();
   });
 
   it("shows the event menus inside an event and opens 운영 멤버", () => {
@@ -321,7 +351,7 @@ describe("phone menu drawer (#368)", () => {
     renderDrawerAt("/events");
     const dialog = openDrawer();
     expect(dialog.closest(".operator-shell__sidebar")).toBeNull();
-    expect(within(dialog).getByRole("link", { name: "멤버" })).toBeVisible();
+    expect(within(dialog).getByRole("link", { name: "조직" })).toBeVisible();
   });
 });
 
@@ -329,17 +359,17 @@ describe("phone bottom bar (#368)", () => {
   const bar = () => within(screen.getByRole("navigation", { name: "주요 메뉴" }));
   const barLinks = () => bar().getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]);
 
-  it("offers only 행사·알림·멤버 and 전체 메뉴 outside an event (#376)", () => {
+  it("offers only 행사·알림·조직 and 전체 메뉴 outside an event (#376)", () => {
     renderDrawerAt("/events");
     expect(barLinks()).toEqual([
       ["행사", "/events"],
       ["알림", "/notifications"],
-      ["멤버", "/members"],
+      ["조직", "/organization"],
     ]);
     expect(bar().getByRole("link", { name: "행사" })).toHaveAttribute("aria-current", "page");
     expect(bar().getByRole("button", { name: "전체 메뉴" })).toHaveAttribute("aria-expanded", "false");
     cleanup();
-    renderDrawerAt("/settings");
+    renderDrawerAt("/integrations");
     expect(bar().queryAllByRole("link").filter((link) => link.hasAttribute("aria-current"))).toEqual([]);
   });
 
@@ -378,12 +408,12 @@ describe("phone bottom bar (#368)", () => {
     expect(bar().queryAllByRole("link").filter((link) => link.hasAttribute("aria-current"))).toEqual([]);
   });
 
-  it("marks 알림 on the notifications page and 멤버 on the members page", () => {
+  it("marks 알림 on the notifications page and 조직 on both organization tabs (#625)", () => {
     renderDrawerAt("/notifications");
     expect(bar().getByRole("link", { name: "알림" })).toHaveAttribute("aria-current", "page");
     cleanup();
-    renderDrawerAt("/members");
-    expect(bar().getByRole("link", { name: "멤버" })).toHaveAttribute("aria-current", "page");
+    renderDrawerAt("/organization/members");
+    expect(bar().getByRole("link", { name: "조직" })).toHaveAttribute("aria-current", "page");
   });
 
   it("opens the same drawer from 전체 메뉴 and gives focus back to it", () => {
@@ -411,7 +441,7 @@ describe("logo goes home", () => {
   });
 
   it("drawer logo closes the drawer and goes to the event list", () => {
-    renderDrawerAt("/settings");
+    renderDrawerAt("/organization");
     const dialog = openDrawer();
     fireEvent.click(within(dialog).getByRole("link", { name: "SCENE 홈" }));
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/events$/);

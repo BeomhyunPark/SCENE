@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.retrospective.draft.mapper.RetroDraftQueryMapper">
+
+  <!-- DEC-101 §2. Numbers only: no name, phone, answer, memo or title leaves this query. -->
+  <select id="counts" resultType="app.scene.event.retrospective.draft.DraftCounts">
+    SELECT
+      (SELECT count(*)::int FROM applications a
+        WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId} AND a.status = 'SUBMITTED')
+        AS submitted,
+      (SELECT count(DISTINCT w.participant_id)::int FROM applications w
+        WHERE w.space_id = #{spaceId} AND w.event_id = #{eventId} AND w.status = 'WITHDRAWN'
+          AND NOT EXISTS (
+            SELECT 1 FROM applications s
+            WHERE s.space_id = w.space_id AND s.event_id = w.event_id
+              AND s.participant_id = w.participant_id AND s.status = 'SUBMITTED'))
+        AS withdrawn,
+      (SELECT count(*)::int FROM checkins c
+        WHERE c.space_id = #{spaceId} AND c.event_id = #{eventId} AND c.status = 'CHECKED_IN')
+        AS checked_in,
+      (SELECT count(*)::int FROM groups g
+        WHERE g.space_id = #{spaceId} AND g.event_id = #{eventId}) AS groups,
+      (SELECT count(*)::int FROM group_assignments ga
+        WHERE ga.space_id = #{spaceId} AND ga.event_id = #{eventId}) AS assigned,
+      (SELECT count(*)::int FROM group_assignments ga
+        WHERE ga.space_id = #{spaceId} AND ga.event_id = #{eventId} AND ga.leader) AS leaders,
+      (SELECT count(*)::int FROM group_publications gp
+        WHERE gp.space_id = #{spaceId} AND gp.event_id = #{eventId}) AS group_publications,
+      (SELECT count(*)::int FROM notices n
+        WHERE n.space_id = #{spaceId} AND n.event_id = #{eventId}
+          AND n.first_published_at IS NOT NULL) AS notices_published,
+      t.total AS tasks_total, t.done AS tasks_done, t.doing AS tasks_doing, t.todo AS tasks_todo,
+      t.cancelled AS tasks_cancelled, t.with_due AS tasks_with_due, t.late AS tasks_late
+    FROM (
+      SELECT count(*)::int AS total,
+             (count(*) FILTER (WHERE status = 'DONE'))::int AS done,
+             (count(*) FILTER (WHERE status = 'DOING'))::int AS doing,
+             (count(*) FILTER (WHERE status = 'TODO'))::int AS todo,
+             (count(*) FILTER (WHERE status = 'CANCELLED'))::int AS cancelled,
+             (count(*) FILTER (WHERE status &lt;&gt; 'CANCELLED' AND due_date IS NOT NULL))::int
+               AS with_due,
+             (count(*) FILTER (WHERE due_date IS NOT NULL AND (
+                (status = 'DONE' AND completed_at IS NOT NULL
+                  AND (completed_at AT TIME ZONE 'Asia/Seoul')::date &gt; due_date)
+                OR (status IN ('TODO', 'DOING') AND due_date &lt; #{today}))))::int AS late
+      FROM tasks
+      WHERE space_id = #{spaceId} AND event_id = #{eventId}
+    ) t
+  </select>
+
+  <select id="publications" resultType="app.scene.event.retrospective.draft.DraftPublicationRow">
+    SELECT published_at, snapshot::text AS snapshot, changes::text AS changes
+    FROM schedule_publications
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+    ORDER BY seq ASC
+  </select>
+
+  <select id="notices" resultType="app.scene.event.retrospective.draft.DraftNoticeRow">
+    SELECT title, first_published_at
+    FROM notices
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND first_published_at IS NOT NULL
+    ORDER BY first_published_at ASC, id ASC
+    LIMIT #{limit}
+  </select>
+
+</mapper>

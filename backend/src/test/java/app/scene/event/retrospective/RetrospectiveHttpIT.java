@@ -122,6 +122,25 @@ class RetrospectiveHttpIT {
   }
 
   @Test
+  void withoutAKeyTheDraftIsOffAndSavingWorksAsBefore() throws Exception {
+    Held e = openEvent("Owner");
+    lifecycle(e.eventId, "ENDED");
+    JsonNode availability =
+        json.readTree(ok(get("/api/v1/operator/retrospective-draft").cookie(e.owner)));
+    assertThat(availability.get("available").asBoolean()).isFalse();
+    mvc.perform(
+            post("/api/v1/operator/events/" + e.eventId + "/retrospective-draft")
+                .cookie(e.owner, csrf())
+                .header(CSRF_HEADER, CSRF))
+        .andExpect(status().isNotFound());
+    assertThat(
+            json.readTree(ok(write(e.owner, e.eventId, "직접 쓴 회고", 0, "r-off")))
+                .get("version")
+                .asInt())
+        .isEqualTo(1);
+  }
+
+  @Test
   void staleVersionIsAConflictAndKeepsTheStoredText() throws Exception {
     Held e = openEvent("Owner");
     Cookie o = e.owner;

@@ -2159,6 +2159,21 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - revision마다 `applications` 행이 새로 생기므로, 새 알림을 넣기 전에 그 참가자의 모든 revision을 가리키던 알림(읽은 것 포함)의 `target.id`를 지금 신청 id로 옮긴다. 그래서 같은 참가자가 다섯 번 고치면 읽지 않은 알림이 한 줄(`count` 5)이고, 어느 알림을 눌러도 지금 신청 상세(`/events/{eventId}/participants/{applicationId}`)로 간다. 변경 이력은 상세의 revision 목록에서 본다.
 - 공지 서버(D2)는 `STAFF_NOTICE_PUBLISHED`(`NOTICE`)를 같은 목록에 만든다. 화면은 모르는 `kind`나 아직 화면이 없는 대상을 누를 수 없게 그린다.
 
+### 조직 알림
+
+조직 자체의 알림이다([DEC-102](../../docs/product/PRODUCT_DECISIONS.md), [#604](https://github.com/BeomhyunPark/SCENE/issues/604)). 받는 사람은 그 조직의 활성 `OWNER`뿐이다. 컨트롤러는 `space/notification/SpaceNotificationController`다. 운영자 세션이 필요하고(`401`), 조직이 없으면 `404 RESOURCE_NOT_FOUND`, 떠난 사람은 `403 NOT_A_MEMBER`, `ADMIN`·`MEMBER`는 `403 FORBIDDEN`이다. 응답은 `Cache-Control: no-store`이고 audit을 남기지 않는다.
+
+- `GET /api/v1/operator/spaces/{spaceId}/notifications?before={seq}&limit=30` — 행사 알림 목록과 같은 쿼리·응답(`items`, `unreadCount`, `nextBefore`). 항목은 `notificationId`, `seq`, `kind`, `target`, `title`, `body`, `createdAt`, `readAt`(`important`·`count`는 없다. 합치지 않는다).
+- `POST /api/v1/operator/spaces/{spaceId}/notifications/read` — CSRF가 필요하다. 본문은 `{"notificationIds": ["…"]}`(1–50개) 또는 `{"upToSeq": 12}` 중 하나다. 다른 사람의 알림 id는 조용히 건너뛴다. 응답 `{"unreadCount": 0}`.
+
+| `kind` | `target` | 받는 사람 | 만드는 때 | 제목·본문 |
+| --- | --- | --- | --- | --- |
+| `SPACE_EVENT_CREATED` | `EVENT`, 행사 id | 활성 `OWNER`. 행사를 만든 사람은 뺀다 | 행사를 만들 때 | "새 행사가 만들어졌어요" · "행사 이름 · 만든 사람 님" |
+| `SPACE_MEMBER_JOINED` | `MEMBER`, 들어온 사람 id | 같음. 들어온 사람은 뺀다 | 조직 초대를 수락해 새로 멤버가 되거나(다시 `ACTIVE`가 되는 것 포함) 할 때. 이미 멤버였으면 없다 | "새 멤버가 들어왔어요" · "이름 님이 초대를 수락했어요" |
+| `SPACE_MEMBER_LEFT` | `MEMBER`, 나간 사람 id | 같음 | 멤버가 조직을 나갈 때 | "멤버가 조직을 나갔어요" · "이름 님" |
+
+저장은 `V37__space_notifications.sql`의 `space_notifications`(더하기만)다. 알림은 일어난 일과 **같은 트랜잭션**에서 넣는다.
+
 ### 저장
 
 - `V24__operator_notices_to_notifications.sql`이 `operator_notices`의 행을 `notifications`로 옮긴다: `recipient_kind = 'OPERATOR'`, `kind = 'LIFECYCLE_OVERRIDE'`, `target_type = 'EVENT'`, `target_id = event_id`, 제목 "행사 상태를 공간 소유자가 바꿨어요", `read_at = created_at`(읽은 상태), id는 그대로. 그 뒤 코드는 `notifications`에만 쓴다.
@@ -2218,6 +2233,53 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - 하루 상한은 한국 날짜로 행사 30번·공간 100번(설정값)이고, 모델을 부르기 전에 센다(실패도 센다). 저장은 `ai_daily_calls`.
 - `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 빈 제목·본문, 길이 초과(제목 100·본문 5,000·공유 문구 1,000자), 자리표시가 빠진 응답.
 - 로그에는 행사 id·모델·결과·토큰 수·걸린 시간만 남는다. 제목·본문은 남기지 않는다.
+
+## 조 자동 편성
+
+[DEC-103](../../docs/product/PRODUCT_DECISIONS.md), #629. 운영자 세션 쿠키, CSRF. 컨트롤러는 `event/group/auto/GroupAutoAssignController`다.
+
+### `POST /api/v1/operator/events/{eventId}/groups/auto-assign`
+
+```json
+{ "expectedBoardVersion": 7 }
+```
+
+```json
+{ "placed": 186, "method": "AI", "boardVersion": 8 }
+```
+
+- 미배정 활성 참가자를 모두 조에 넣어 작업본에 쓴다. 조장·이미 배정된 사람·조 이름·순서는 바꾸지 않는다. 공개는 하지 않는다(`POST …/groups/publish`는 그대로).
+- `method`: `AI`(모델 결과를 코드가 검사·인원 보정), `RULE`(키 없음·하루 상한·시간 초과 20초·모델 오류·잘못된 결과·미배정 400명 초과 때 코드 분배), `NONE`(미배정 0명, 쓴 것 없음).
+- 판정 순서: `404`·`403 FORBIDDEN`(`GROUP_WRITE`) → `409 EVENT_ENDED`·`EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`expectedBoardVersion`) → `409 CONCURRENT_MODIFICATION`(`boardVersion`; 편성판이 바뀜) → `409 INVALID_STATE_TRANSITION`(`reason: GROUP_LEADER_MISSING`; 조가 없거나 조장이 빈 조가 있음) → 모델 또는 코드 분배 → 쓰기 직전 같은 `409 CONCURRENT_MODIFICATION`.
+- 밖으로 가는 것: 요청마다 새로 매긴 임시 번호(`P1`…)와 성별(남·여·모름), 또래 코드(`Y1`…, 실제 또래 글자 아님), 새가족 여부, 참석 구간. 조는 번호(1…)와 조장의 같은 속성. 이름·전화·신청 답·운영 메모·중그룹·셀·id·조 이름은 가지 않는다.
+- 결과 검사: 없는 번호·없는 조 번호·중복·누락이 하나라도 있으면 그 결과를 버리고 코드 분배를 쓴다. 조원 수(조장·기존 조원 포함) 차이가 1보다 크면 이번에 넣은 사람을 옮겨 맞춘다.
+- 이동마다 `group_assignment_logs`(`MOVE`)가 남고 `boardVersion`이 한 번 오른다. audit는 없다. 하루 상한은 공지 다듬기와 같은 설정값으로 기능(`GROUP_AUTO`)별로 센다. 로그에는 행사 id·방식·대체 이유·넣은 수·토큰 수·시간만 남는다.
+
+## 회고 초안
+
+[DEC-101](../../docs/product/PRODUCT_DECISIONS.md), #616. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없어 감사 기록은 없다(운영자가 고쳐서 `PUT …/retrospective`로 저장하면 기존 기록이 남는다). 컨트롤러는 `event/retrospective/draft/RetrospectiveDraftController`다.
+
+### `GET /api/v1/operator/retrospective-draft`
+
+```json
+{ "available": true }
+```
+
+- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`다. 화면은 이때 "초안 받기"를 보이지 않는다. 응답은 `Cache-Control: no-store`.
+
+### `POST /api/v1/operator/events/{eventId}/retrospective-draft`
+
+본문 없음.
+
+```json
+{ "text": "잘된 점\n- 신청 48명 중 45명이 도착했어요.\n\n아쉬운 점\n- …\n\n다음에는\n- …" }
+```
+
+- 밖으로 가는 것: 서버가 센 행사 요약 한 덩어리(행사 이름·종류·기간, 신청·취소·도착·조 편성 숫자, 일정 공개 횟수와 다시 공개한 회의 일차·시각·종류·바뀐 칸, 공지 제목·처음 발행 시각, 준비 업무 개수). 공지 제목의 전화번호·이메일은 `[연락처N]`으로 바꿔 보낸다. 참가자·운영자 이름, 전화, 신청 답, 메모, 일정·업무 제목은 보내지 않는다.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 회고 저장과 같은 `404`·`403 FORBIDDEN`(`EVENT_UPDATE`)·`409 EVENT_ARCHIVED`·`409 INVALID_STATE_TRANSITION`(ENDED가 아님) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
+- 하루 상한은 공지 다듬기와 같은 숫자(행사 30번·공간 100번)를 기능별로 센다(`ai_daily_calls.feature = RETRO_DRAFT`).
+- `502 AI_FAILED`: 시간 초과, API 오류, 거절·출력 잘림, 세 목록이 모두 빔, 회고 글 상한(10,000자) 초과.
+- 로그에는 행사 id·모델·결과·토큰 수·걸린 시간만 남는다. 재료와 초안 글은 남기지 않는다.
 
 ## 공지
 
@@ -3273,6 +3335,29 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 { "confirmed": 2, "unchanged": 1, "notAssigned": 0, "boardVersion": 19 }
 ```
 
+### `POST /api/v1/operator/events/{eventId}/room-assignments/auto`
+
+"자동 배정"(DEC-105, #633). 숙박하는 미배정 참가자를 같은 조·같은 성별끼리 모아 작업본 방에 넣는다. AI가 아니라 서버 코드(`event/room/RoomAutoPlan`) 계산이고 밖으로 아무것도 보내지 않는다. 권한·행사 상태는 배정과 같다(`ROOM_WRITE`, `DRAFT`·`ACTIVE`).
+
+```json
+{ "expectedBoardVersion": 18 }
+```
+
+- `expectedBoardVersion`이 없거나 음수면 `400 VALIDATION_FAILED`, 지금 값과 다르면 `409 CONCURRENT_MODIFICATION`(`boardVersion`)이고 아무것도 저장하지 않는다.
+- 대상: 활성 참가자 중 방이 없고 `lodging`이 `LODGING`·`UNKNOWN`인 사람. 이미 방이 있는 사람은 움직이지 않고, `NOT_LODGING`은 넣지 않는다.
+- 방은 무조건 동성: 성별 답이 없는 사람은 넣지 않고 `noGender`로 센다. 성별 구분이 있는 방에는 그 보기를 고른 사람만, 구분 없는 방은 이미 든 사람의 성별(비었으면 처음 넣는 사람의 성별) 하나만 받는다. 이미 성별이 섞였거나, 성별 답 없는 사람이 있거나, 구분과 다른 성별이 든 방은 쓰지 않는다.
+- 정원이 있는 방의 빈자리만 쓴다(정원 없는 방은 쓰지 않는다). 그래서 자동 배정은 `OVER_CAPACITY`·`GENDER_MISMATCH`·`GENDER_UNKNOWN` 경고를 새로 만들지 않는다.
+- 조: 배정판의 조와 같다. 조 편성 공개본이 있으면 그 조, 없으면 `GROUP_WRITE`가 있는 운영자에게만 조 편성 작업본의 조.
+- 묶는 순서: 성별마다(인원 많은 성별 먼저) 큰 조부터. 그 조가 다 들어가는 방 중 빈자리가 가장 적은 방(같은 성별로 이미 쓰는 방 먼저)에 넣는다. 다 들어가는 방이 없으면 빈자리가 가장 많은 방을 채우고 남은 사람으로 다시 고른다. 큰 조각이 먼저라 한 방에 섞이는 조 수가 줄어든다(상한은 없다). 조가 없는 사람은 그 성별의 마지막. 같은 입력이면 같은 결과다(방 순서·조 순서·이름·id로 정함).
+- 자리가 모자라면 넣을 수 있는 만큼 넣고 나머지 수를 `noRoom`으로 준다.
+- 저장은 배정과 같다: 사람마다 배정 행과 `basis`, `room_assignment_logs` `MOVE` 한 줄, `boardVersion` 한 번. 넣은 사람이 없으면 `boardVersion`이 그대로다. 공개본·`updates.rooms`·알림·audit는 바뀌지 않는다(공개는 기존 흐름).
+
+`200`
+
+```json
+{ "assigned": 42, "noRoom": 3, "noGender": 1, "boardVersion": 19 }
+```
+
 ### `POST /api/v1/operator/events/{eventId}/rooms/publish`
 
 ```json
@@ -3427,6 +3512,7 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 13. 첫 공개의 `ROOM_PUBLISHED`는 배정된 활성 참가자 수만큼, 두 번째는 방이 바뀐 사람과 방 이름·위치가 바뀐 방 사람에게만. `notify: false`면 만들지 않는다.
 14. 운영자 세션 쿠키로 `GET /participant/rooms`가 열리지 않는다(`401`).
 15. (A11 #461) 자는 밤·참석 칸·보이는 성별이 근거와 달라진 배정자만 `review`가 붙고(근거 밖의 답 수정은 붙지 않음), 옮기거나 확인하면 지워진다. 확인은 방·`boardVersion`·이력을 바꾸지 않고, 다시 보내면 `unchanged`다. 확인해도 `NOT_LODGING` 경고와 공개 확인은 남는다. `RoomHttpIT.reviewMarksFollowTheBasisAndClearOnConfirm`.
+16. (DEC-105 #633) 자동 배정은 숙박하는 미배정 참가자만 넣고, 이미 배정된 사람·숙박하지 않는 사람·정원 없는 방은 그대로 두며, 정원을 넘지 않고 방마다 성별이 하나이며 같은 조·같은 성별을 한 방에 모은다. 성별 답이 없는 사람은 `noGender`, 남는 사람은 `noRoom`, 지난 `expectedBoardVersion`은 `409`, `ROOM_WRITE`가 없으면 `403`, 다시 보내면 아무것도 바뀌지 않는다. `RoomHttpIT.autoAssignKeepsGroupsTogetherWithinCapacityAndGender`. 묶는 규칙·결정성은 `RoomAutoPlanTest`.
 
 ### 이력과 감사 로그
 

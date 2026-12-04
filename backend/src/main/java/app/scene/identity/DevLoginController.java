@@ -54,10 +54,10 @@ public class DevLoginController {
     context.setAuthentication(authentication);
     SecurityContextHolder.setContext(context);
     securityContexts.saveContext(context, request, response);
-    return new OperatorView(principal.userId(), principal.displayName());
+    return OperatorView.of(principal);
   }
 
-  /** Blank becomes absent. The value is not logged and is not part of {@link OperatorView}. */
+  /** Blank becomes absent. The value is not logged. */
   private static String sessionEmail(String raw) {
     if (raw == null) {
       return null;
