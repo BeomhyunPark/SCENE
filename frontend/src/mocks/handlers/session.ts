@@ -10,7 +10,7 @@ type OperatorSession = {
 };
 
 let operatorSession: OperatorSession | null = null;
-/** Dev login email, like the server's session email. It is not part of /me. */
+/** Dev login email, like the server's session email. /me returns it (#606). */
 let sessionEmail: string | null = null;
 
 export function resetOperatorSession(): void {
@@ -41,13 +41,13 @@ export const sessionHandlers = [
     }
     operatorSession = { userId: user.userId, displayName: user.displayName };
     sessionEmail = typeof body.email === "string" && body.email.trim() ? body.email.trim().toLowerCase() : null;
-    return HttpResponse.json(operatorSession);
+    return HttpResponse.json({ ...operatorSession, email: sessionEmail });
   }),
   http.get("/api/v1/operator/me", () => {
     if (!operatorSession) {
       return problem("AUTHENTICATION_REQUIRED");
     }
-    return HttpResponse.json(operatorSession);
+    return HttpResponse.json({ ...operatorSession, email: sessionEmail });
   }),
   http.post("/api/v1/operator/auth/logout", ({ request, cookies }) => {
     if (!csrfMatches(request, cookies)) {
