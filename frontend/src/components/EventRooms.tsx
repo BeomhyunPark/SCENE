@@ -409,7 +409,11 @@ function Board({
       async () => {
         const result = await autoAssignRooms(eventId, board.boardVersion);
         const placed = result.assigned > 0 ? `${result.assigned}명을 방에 넣었어요.` : "더 넣을 수 있는 사람이 없어요.";
-        return result.noRoom > 0 ? { tone: "info", text: `${placed} ${result.noRoom}명은 자리가 없어요.` } : placed;
+        const left = [
+          result.noRoom > 0 ? `${result.noRoom}명은 자리가 없어요.` : null,
+          result.noGender > 0 ? `${result.noGender}명은 성별이 없어 직접 배정해요.` : null,
+        ].filter(Boolean);
+        return left.length > 0 ? { tone: "info", text: [placed, ...left].join(" ") } : placed;
       },
       (error) => (isApiError(error, "CONCURRENT_MODIFICATION") ? "다른 운영자가 먼저 바꿔서 배정하지 않았어요. 최신 상태로 다시 눌러 주세요." : "자동 배정을 하지 못했어요."),
     );

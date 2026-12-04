@@ -191,15 +191,15 @@ export function assignRooms(eventId: string, changes: RoomChange[]): Promise<Roo
 export function autoAssignRooms(
   eventId: string,
   expectedBoardVersion: number,
-): Promise<{ assigned: number; noRoom: number; boardVersion: number }> {
+): Promise<{ assigned: number; noRoom: number; noGender: number; boardVersion: number }> {
   return apiRequest<unknown>(`${base(eventId)}/room-assignments/auto`, {
     method: "POST",
     body: { expectedBoardVersion },
   }).then((value) => {
-    if (!isRecord(value) || !isCount(value.assigned) || !isCount(value.noRoom) || !isCount(value.boardVersion)) {
+    if (!isRecord(value) || !isCount(value.assigned) || !isCount(value.noRoom) || !isCount(value.noGender) || !isCount(value.boardVersion)) {
       unexpected();
     }
-    return { assigned: value.assigned, noRoom: value.noRoom, boardVersion: value.boardVersion };
+    return { assigned: value.assigned, noRoom: value.noRoom, noGender: value.noGender, boardVersion: value.boardVersion };
   });
 }
 

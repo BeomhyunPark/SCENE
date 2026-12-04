@@ -336,7 +336,8 @@ export function assignRooms(eventId: string, actorId: string, body: unknown) {
 }
 
 /**
- * 자동 배정 (DEC-101) shaped like RoomAutoPlan: unassigned people who sleep over (or are unknown) go into free beds of
+ * 자동 배정 (DEC-101) shaped like RoomAutoPlan: every room holds one gender and people without a gender are counted,
+ * not placed. Unassigned people who sleep over (or are unknown) go into free beds of
  * rooms with a capacity, the same published group and gender together, biggest group first, the fullest room that
  * still fits (rooms already of that gender first), otherwise the room with most free beds; no group last.
  */
@@ -350,13 +351,15 @@ export function autoAssign(eventId: string, actorId: string, body: unknown) {
   const board = boardOf(eventId);
   if (board.version !== expected) return { status: 409, code: "CONCURRENT_MODIFICATION", boardVersion: board.version };
   const active = activePeople(eventId);
-  const key = (gender: string | null) => gender ?? "";
-  const members = new Map<string, string[]>();
+  const members = new Map<string, (string | null)[]>();
   const candidates: Person[] = [];
+  let noGender = 0;
   for (const person of active) {
     const roomId = board.assignments.get(person.participantId)?.roomId;
-    if (roomId) members.set(roomId, [...(members.get(roomId) ?? []), key(person.genderShown)]);
-    else if (person.lodging !== "NOT_LODGING") candidates.push(person);
+    if (roomId) members.set(roomId, [...(members.get(roomId) ?? []), person.genderShown]);
+    else if (person.lodging === "NOT_LODGING") continue;
+    else if (person.genderShown === null) noGender += 1;
+    else candidates.push(person);
   }
   type Bin = { room: RoomRow; free: number; key: string | null };
   const bins: Bin[] = [];
@@ -364,18 +367,17 @@ export function autoAssign(eventId: string, actorId: string, body: unknown) {
     if (room.capacity === null) continue;
     const inRoom = members.get(room.roomId) ?? [];
     const free = room.capacity - inRoom.length;
-    if (free <= 0) continue;
-    if (room.genderOptionId !== null) bins.push({ room, free, key: room.genderOptionId });
-    else {
-      const present = new Set(inRoom);
-      if (present.size <= 1) bins.push({ room, free, key: present.size === 0 ? null : [...present][0] });
-    }
+    if (free <= 0 || inRoom.includes(null)) continue;
+    const present = new Set(inRoom as string[]);
+    if (present.size > 1) continue;
+    const already = present.size === 0 ? null : [...present][0];
+    if (room.genderOptionId !== null) {
+      if (already === null || already === room.genderOptionId) bins.push({ room, free, key: room.genderOptionId });
+    } else bins.push({ room, free, key: already });
   }
   const byGender = new Map<string, Person[]>();
-  for (const person of candidates) byGender.set(key(person.genderShown), [...(byGender.get(key(person.genderShown)) ?? []), person]);
-  const genders = [...byGender.keys()].sort(
-    (a, b) => Number(a === "") - Number(b === "") || byGender.get(b)!.length - byGender.get(a)!.length || a.localeCompare(b),
-  );
+  for (const person of candidates) byGender.set(person.genderShown!, [...(byGender.get(person.genderShown!) ?? []), person]);
+  const genders = [...byGender.keys()].sort((a, b) => byGender.get(b)!.length - byGender.get(a)!.length || a.localeCompare(b));
   const publishedGroups = publishedGroupList(eventId);
   const order = new Map(publishedGroups.map((group) => [group.groupId, group.sortOrder]));
   const drafts = publishedGroups.length === 0 && hasPermission(eventId, actorId, "GROUP_WRITE");
@@ -415,14 +417,14 @@ export function autoAssign(eventId: string, actorId: string, body: unknown) {
       }
     }
   }
-  if (placed.length === 0) return { assigned: 0, noRoom, boardVersion: board.version };
+  if (placed.length === 0) return { assigned: 0, noRoom, noGender, boardVersion: board.version };
   const byId = new Map(active.map((person) => [person.participantId, person]));
   for (const { participantId, roomId } of placed) {
     board.assignments.set(participantId, { roomId, basis: basisOf(byId.get(participantId)!) });
     board.logs.push({ participantId, from: null, to: roomId, cause: "MOVE" });
   }
   board.version += 1;
-  return { assigned: placed.length, noRoom, boardVersion: board.version };
+  return { assigned: placed.length, noRoom, noGender, boardVersion: board.version };
 }
 
 export function confirmReview(eventId: string, actorId: string, body: unknown) {
