@@ -110,7 +110,11 @@ describe("task suggestions", () => {
     const posts = operatorRequests.filter(
       (request) => request.method === "POST" && request.url.endsWith("/tasks"),
     );
-    expect(posts.map((request) => request.body)).toEqual([{ title: "차량 배차" }, { title: "회비 안내" }]);
+    // The checklist goes with the task now (DEC-100); a template suggestion has no date.
+    expect(posts.map((request) => request.body)).toEqual([
+      { title: "차량 배차", checklist: ["출발 시각"] },
+      { title: "회비 안내", checklist: ["금액"] },
+    ]);
   });
 
   it("keeps a failed suggestion selected", async () => {
@@ -213,5 +217,61 @@ describe("task suggestions", () => {
     expect(screen.getByRole("checkbox", { name: /회비 안내/ })).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "선택한 업무 추가 (2)" }));
     expect(await screen.findByText("업무 2개를 추가했어요.")).toBeInTheDocument();
+  });
+});
+
+describe("추천 받기 (DEC-100)", () => {
+  const aiAnswer = {
+    suggestions: [
+      { title: "숙소 예약 확인", checklist: ["인원 전달", "식사 시간"], dueDate: "2027-01-06" },
+      { title: "안내문 출력", checklist: ["출력"], dueDate: null },
+      { title: "구급약 챙기기", checklist: [], dueDate: null },
+    ],
+  };
+
+  it("has no button when the server has no key", async () => {
+    server.use(http.get("/api/v1/operator/task-suggest", () => HttpResponse.json({ available: false })));
+    await login({ userId: localUsers[0].userId });
+    renderTasks(spySuggester(sample).suggester);
+    await openPanel();
+    await screen.findByRole("checkbox", { name: /차량 배차/ });
+    expect(screen.queryByRole("button", { name: "추천 받기" })).not.toBeInTheDocument();
+  });
+
+  it("fills the list with the answer and creates only the picked ones with checklist and date", async () => {
+    server.use(http.post("/api/v1/operator/events/:eventId/task-suggest", () => HttpResponse.json(aiAnswer)));
+    await login({ userId: localUsers[0].userId });
+    renderTasks(spySuggester(sample).suggester);
+    await openPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "추천 받기" }));
+    expect(await screen.findByRole("checkbox", { name: /숙소 예약 확인/ })).not.toBeChecked();
+    expect(screen.getByText(/1월 6일까지/)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /차량 배차/ })).not.toBeInTheDocument();
+    // Existing titles are marked, not offered again.
+    expect(screen.getByRole("checkbox", { name: /안내문 출력/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /숙소 예약 확인/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /구급약 챙기기/ }));
+    fireEvent.click(screen.getByRole("button", { name: "선택한 업무 추가 (2)" }));
+    expect(await screen.findByText("업무 2개를 추가했어요.")).toBeInTheDocument();
+    const posts = operatorRequests.filter(
+      (request) => request.method === "POST" && request.url.endsWith("/tasks"),
+    );
+    expect(posts.map((request) => request.body)).toEqual([
+      { title: "숙소 예약 확인", checklist: ["인원 전달", "식사 시간"], dueDate: "2027-01-06" },
+      { title: "구급약 챙기기" },
+    ]);
+  });
+
+  it("shows one line when asking fails or the day is used up, and keeps the template list", async () => {
+    server.use(http.post("/api/v1/operator/events/:eventId/task-suggest", () => HttpResponse.json({ code: "AI_FAILED" }, { status: 502 })));
+    await login({ userId: localUsers[0].userId });
+    renderTasks(spySuggester(sample).suggester);
+    await openPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "추천 받기" }));
+    expect(await screen.findByText("추천을 받지 못했어요. 직접 추가해 주세요.")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /차량 배차/ })).toBeInTheDocument();
+    server.use(http.post("/api/v1/operator/events/:eventId/task-suggest", () => HttpResponse.json({ code: "AI_DAILY_LIMIT" }, { status: 429 })));
+    fireEvent.click(screen.getByRole("button", { name: "추천 받기" }));
+    expect(await screen.findByText("오늘은 더 추천받을 수 없어요.")).toBeInTheDocument();
   });
 });

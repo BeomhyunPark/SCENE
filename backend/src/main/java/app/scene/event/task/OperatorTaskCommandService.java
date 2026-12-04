@@ -35,6 +35,8 @@ import tools.jackson.databind.JsonNode;
 public class OperatorTaskCommandService {
 
   private static final int TITLE_MAX = 200;
+  private static final int LABEL_MAX = 200;
+  private static final int CHECKLIST_MAX = 20;
   private static final String CANCELLED = "CANCELLED";
 
   private final EventAccessGate gate;
@@ -121,6 +123,7 @@ public class OperatorTaskCommandService {
               parsed.assigneeUserId(),
               parsed.startDate(),
               parsed.dueDate(),
+              parsed.checklist(),
               actor);
     } catch (SceneException exception) {
       throw attachTask(exception, spaceId, eventId, null, actor);
@@ -165,6 +168,16 @@ public class OperatorTaskCommandService {
     } catch (SceneException exception) {
       throw attachTask(exception, spaceId, eventId, taskId, actor);
     }
+  }
+
+  /**
+   * Whether the operator may write tasks of this event (DEC-100 suggestions): 404 when the event is
+   * not theirs, 403 without {@code TASK_WRITE}. Returns the space id. Nothing is locked or written.
+   */
+  public UUID openForTaskWrite(UUID actorId, UUID eventId) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    requireTaskWrite(opened, actorId);
+    return opened.location().spaceId();
   }
 
   /**
@@ -411,7 +424,29 @@ public class OperatorTaskCommandService {
     if (dueNode != null && !dueNode.isNull()) {
       dueDate = date(dueNode, "dueDate");
     }
-    return new ParsedCreate(title, assignee, startDate, dueDate);
+    return new ParsedCreate(title, assignee, startDate, dueDate, checklist(body.get("checklist")));
+  }
+
+  /** Optional labels (DEC-100): up to 20 strings of 1-200 characters, trimmed. */
+  private static List<String> checklist(JsonNode node) {
+    if (node == null || node.isNull()) {
+      return List.of();
+    }
+    if (!node.isArray() || node.size() > CHECKLIST_MAX) {
+      throw field("checklist");
+    }
+    List<String> labels = new ArrayList<>();
+    for (JsonNode item : node) {
+      if (!item.isString()) {
+        throw field("checklist");
+      }
+      String label = item.asString().strip();
+      if (label.isEmpty() || label.length() > LABEL_MAX) {
+        throw field("checklist");
+      }
+      labels.add(label);
+    }
+    return labels;
   }
 
   /**
@@ -524,7 +559,11 @@ public class OperatorTaskCommandService {
   }
 
   private record ParsedCreate(
-      String title, UUID assigneeUserId, LocalDate startDate, LocalDate dueDate) {}
+      String title,
+      UUID assigneeUserId,
+      LocalDate startDate,
+      LocalDate dueDate,
+      List<String> checklist) {}
 
   private record CommandView(TaskCommandResponse response, String lifecycleStatus) {}
 }

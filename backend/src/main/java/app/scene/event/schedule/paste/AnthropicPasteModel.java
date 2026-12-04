@@ -1,8 +1,8 @@
 package app.scene.event.schedule.paste;
 
+import app.scene.ai.AnthropicClients;
 import app.scene.event.notice.polish.AiProperties;
-import com.anthropic.client.AnthropicClient;
-import com.anthropic.client.okhttp.AnthropicOkHttpClient;
+import com.anthropic.core.RequestOptions;
 import com.anthropic.errors.AnthropicException;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.OutputConfig;
@@ -14,17 +14,16 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.beans.factory.DisposableBean;
 import org.springframework.stereotype.Component;
 
 /**
  * {@link PasteModel} over the Claude Messages API (DEC-104): one request, structured output (a list
- * of rows), effort {@code low}, no tools, no history. Same key and model as 공지 다듬기 (DEC-099). A
- * long timetable is a few thousand output tokens, so one call may take up to {@link #MIN_TIMEOUT}
- * even when {@code scene.ai.timeout} is shorter.
+ * of rows), effort {@code low}, no tools, no history. The shared {@link AnthropicClients} (same key
+ * and model as 공지 다듬기, DEC-099). A long timetable is a few thousand output tokens, so this request
+ * may take up to {@link #MIN_TIMEOUT} even when {@code scene.ai.timeout} is shorter.
  */
 @Component
-class AnthropicPasteModel implements PasteModel, DisposableBean {
+class AnthropicPasteModel implements PasteModel {
 
   static final long MAX_TOKENS = 16000L;
   static final Duration MIN_TIMEOUT = Duration.ofSeconds(90);
@@ -60,17 +59,24 @@ class AnthropicPasteModel implements PasteModel, DisposableBean {
       @JsonPropertyDescription("분류") String category) {}
 
   private final AiProperties properties;
-  private volatile AnthropicClient client;
+  private final AnthropicClients clients;
 
-  AnthropicPasteModel(AiProperties properties) {
+  AnthropicPasteModel(AiProperties properties, AnthropicClients clients) {
     this.properties = properties;
+    this.clients = clients;
   }
 
   @Override
   public Reply read(Request request) throws Failure {
     StructuredMessageCreateParams<Draft> params = params(properties.model(), request);
     try {
-      StructuredMessage<Draft> message = client().messages().create(params);
+      Duration timeout =
+          properties.timeout().compareTo(MIN_TIMEOUT) < 0 ? MIN_TIMEOUT : properties.timeout();
+      StructuredMessage<Draft> message =
+          clients
+              .get()
+              .messages()
+              .create(params, RequestOptions.builder().timeout(timeout).build());
       Optional<StopReason> stop = message.stopReason();
       if (stop.isEmpty() || !StopReason.END_TURN.equals(stop.get())) {
         // refusal, max_tokens: the operator keeps the pasted text.
@@ -128,34 +134,5 @@ class AnthropicPasteModel implements PasteModel, DisposableBean {
         + "\n<timetable>\n"
         + request.text()
         + "\n</timetable>";
-  }
-
-  private AnthropicClient client() {
-    AnthropicClient current = client;
-    if (current == null) {
-      synchronized (this) {
-        current = client;
-        if (current == null) {
-          Duration timeout =
-              properties.timeout().compareTo(MIN_TIMEOUT) < 0 ? MIN_TIMEOUT : properties.timeout();
-          current =
-              AnthropicOkHttpClient.builder()
-                  .apiKey(properties.anthropicApiKey())
-                  .timeout(timeout)
-                  .maxRetries(1)
-                  .build();
-          client = current;
-        }
-      }
-    }
-    return current;
-  }
-
-  @Override
-  public void destroy() {
-    AnthropicClient current = client;
-    if (current != null) {
-      current.close();
-    }
   }
 }

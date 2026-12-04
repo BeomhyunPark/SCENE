@@ -183,7 +183,9 @@ describe("operator entry", () => {
         ),
       ),
     );
-    fireEvent.click(screen.getByRole("link", { name: "행사 목록" }));
+    // 행사 홈 has no "←": the event list is in the event switcher (#609).
+    fireEvent.click(screen.getByRole("button", { name: "행사 이름만" }));
+    fireEvent.click(await screen.findByRole("link", { name: "행사 목록으로" }));
     fireEvent.click(await screen.findByRole("link", { name: "새 행사" }));
     fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), {
       target: { value: "다시" },

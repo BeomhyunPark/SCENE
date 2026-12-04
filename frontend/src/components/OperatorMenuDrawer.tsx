@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Link } from "react-router";
 import symbol from "../assets/scene-symbol-header.svg";
 import type { OperatorMenu } from "./operatorMenu";
 import { OperatorNav } from "./OperatorNav";
@@ -87,10 +88,10 @@ export function OperatorMenuDrawer({
         tabIndex={-1}
       >
         <div className="operator-shell__brand">
-          <span className="operator-shell__logo">
+          <Link className="operator-shell__logo" to="/events" aria-label="SCENE 홈" onClick={onClose}>
             <img src={symbol} alt="" width={36} height={36} aria-hidden="true" />
             <span className="scene-wordmark">SCENE</span>
-          </span>
+          </Link>
           <button ref={closeButton} className="operator-drawer__close" type="button" aria-label="메뉴 닫기" onClick={onClose}>
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
               <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />

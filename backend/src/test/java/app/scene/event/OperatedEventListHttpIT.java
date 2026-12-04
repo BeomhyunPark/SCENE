@@ -176,6 +176,25 @@ class OperatedEventListHttpIT {
     assertThat(body.toString()).doesNotContain(homeUnrelated.toString(), ownerSees.toString());
   }
 
+  /** #610: the cross-space list keeps the space list's order, running first and ended last. */
+  @Test
+  void operatedListPutsRunningEventsFirstAndEndedOnesLast() throws Exception {
+    UUID person = user("Ordered person");
+    UUID home = space("Delta church");
+    UUID ended = event(home, "A ended");
+    UUID draft = event(home, "B draft");
+    UUID active = event(home, "C active");
+    jdbc.update("UPDATE events SET lifecycle_status = 'ENDED' WHERE id = ?", ended);
+    jdbc.update("UPDATE events SET lifecycle_status = 'ACTIVE' WHERE id = ?", active);
+    operator(home, ended, person, "OWNER");
+    operator(home, draft, person, "OWNER");
+    operator(home, active, person, "OWNER");
+
+    List<String> ids = new ArrayList<>();
+    list(login(person, null)).get("items").forEach(item -> ids.add(item.get("eventId").asString()));
+    assertThat(ids).containsExactly(active.toString(), draft.toString(), ended.toString());
+  }
+
   /**
    * #387 journey 1: leave without keeping the event, then accept an event invitation. Access is
    * revoked at leave and comes back as an event-only collaborator.

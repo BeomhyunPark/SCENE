@@ -7,6 +7,7 @@ import { clearInvitationToken } from "../invitationToken";
 import caret from "../assets/event-nav/caret.svg";
 import caretVertical from "../assets/event-nav/caret-vertical.svg";
 import signOut from "../assets/event-nav/sign-out.svg";
+import { EventSwitcher } from "./EventSwitcher";
 import { operatorMenuSections, type OperatorMenu } from "./operatorMenu";
 
 
@@ -17,8 +18,13 @@ import { operatorMenuSections, type OperatorMenu } from "./operatorMenu";
  */
 export function OperatorNav({ onNavigate, ...menu }: OperatorMenu & { onNavigate?: () => void }) {
   const { pathname } = useLocation();
+  // Inside an event the menu starts with the event switcher (#609).
+  const eventId = menu.eventHref ? /^\/events\/([^/]+)$/.exec(menu.eventHref)?.[1] : undefined;
   return (
     <>
+      {menu.eventName && eventId ? (
+        <EventSwitcher eventId={eventId} eventName={menu.eventName} onNavigate={onNavigate} />
+      ) : null}
       <nav className="operator-shell__nav" aria-label="운영 메뉴">
         {operatorMenuSections(menu, pathname).map((section, index) => {
           const list = (
