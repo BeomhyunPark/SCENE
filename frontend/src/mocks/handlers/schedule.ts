@@ -3,6 +3,7 @@ import { csrfMatches } from "../csrf";
 import { currentParticipant } from "../participantStore";
 import { problem } from "../problem";
 import {
+  addScheduleItems,
   createScheduleItem,
   deleteScheduleItem,
   publishSchedule,
@@ -35,6 +36,12 @@ export const scheduleHandlers = [
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     return reply(createScheduleItem(String(params.eventId), operator.userId, await readJson(request)));
+  }),
+  http.post(`${base}/items/batch`, async ({ params, request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    return reply(addScheduleItems(String(params.eventId), operator.userId, await readJson(request)));
   }),
   http.patch(`${base}/items/:itemId`, async ({ params, request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");

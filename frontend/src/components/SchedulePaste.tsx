@@ -1,0 +1,271 @@
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useParams } from "react-router";
+import { isApiError } from "../api/errors";
+import type { EventDetail } from "../api/events";
+import { queryKeys } from "../api/queryKeys";
+import { CATEGORY_LABEL, conflictReason, SCHEDULE_CATEGORIES, type ScheduleBoard, type ScheduleCategory } from "../api/schedule";
+import { addScheduleItems, readSchedulePaste } from "../api/schedulePaste";
+import { Button } from "./Button";
+import { EventScreen } from "./EventScreen";
+import { Select } from "./Select";
+import { ScheduleShell, type ScheduleNotice } from "./EventSchedule";
+import { commonFailure, useScheduleBoard, useSchedulePasteAvailable, useScheduleWrite, writeBlocked } from "./scheduleAccess";
+import { addItemOf, existingMatch, rowOf, rowProblems, type PasteRow } from "./schedulePasteRows";
+import "./EventGroups.css";
+import "./EventSchedule.css";
+import "./SchedulePaste.css";
+
+export const PASTE_TEXT_MAX = 6000;
+
+/**
+ * 일정표 붙여넣기 (DEC-100). The operator pastes a timetable from 한글·엑셀·카톡 and presses "표로 만들기";
+ * the server reads it once and checks each row's day and times. Rows the code marked, and rows that repeat
+ * an item already on the board (식사·집회 above all, DEC-090), start unchecked. Only "작업본에 추가"
+ * writes, all rows at once and without publishing; the board then says to publish as usual.
+ */
+export function SchedulePaste() {
+  const { eventId = "" } = useParams();
+  return (
+    <EventScreen eventId={eventId}>
+      {(event, spaceName) => (
+        <ScheduleShell event={event} spaceName={spaceName} back={`/events/${eventId}/schedule`} board>
+          <PasteLoader event={event} />
+        </ScheduleShell>
+      )}
+    </EventScreen>
+  );
+}
+
+function PasteLoader({ event }: { event: EventDetail }) {
+  const board = useScheduleBoard(event.eventId);
+  const { mayWrite, pending } = useScheduleWrite(event.eventId);
+  const available = useSchedulePasteAvailable();
+  if (!board.data) {
+    return <p className="event-groups__muted">{board.isError ? "일정표를 불러오지 못했어요." : "불러오는 중이에요."}</p>;
+  }
+  const blocked = writeBlocked(board.data, mayWrite, pending) ?? (board.data.days.length === 0 ? "행사 기간이 없어 일정을 만들 수 없어요." : null);
+  if (pending) return <p className="event-groups__muted">불러오는 중이에요.</p>;
+  if (blocked || !available) {
+    return (
+      <div className="event-schedule__empty">
+        <p className="event-groups__blocked" role="note">
+          {blocked ?? "지금은 붙여넣기를 쓸 수 없어요."}
+        </p>
+        <Link className="event-schedule__link scene-press scene-press--text" to={`/events/${event.eventId}/schedule`}>
+          일정표로
+        </Link>
+      </div>
+    );
+  }
+  return <PasteForm eventId={event.eventId} board={board.data} />;
+}
+
+type Failure = "failed" | "limit" | "empty";
+
+const FAILURE_TEXT: Record<Failure, string> = {
+  failed: "표로 만들지 못했어요.",
+  limit: "오늘은 더 만들 수 없어요.",
+  empty: "일정을 찾지 못했어요.",
+};
+
+function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [text, setText] = useState("");
+  const [reading, setReading] = useState(false);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [rows, setRows] = useState<PasteRow[] | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+
+  async function read() {
+    setReading(true);
+    setFailure(null);
+    setAddError(null);
+    try {
+      const drafts = await readSchedulePaste(eventId, text.trim());
+      if (drafts.length === 0) {
+        setFailure("empty");
+        return;
+      }
+      setRows(
+        drafts.map((draft, index) => {
+          const row = rowOf(draft, `${Date.now()}-${index}`);
+          const ok = rowProblems(row, board.days).length === 0 && existingMatch(row, board.items) === null;
+          return { ...row, include: ok };
+        }),
+      );
+    } catch (error) {
+      setFailure(isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
+    } finally {
+      setReading(false);
+    }
+  }
+
+  function update(key: string, patch: Partial<PasteRow>) {
+    setRows((current) =>
+      (current ?? []).map((row) => {
+        if (row.key !== key) return row;
+        const next = { ...row, ...patch };
+        // A row the operator fixed is meant to go in.
+        if (!("include" in patch) && rowProblems(row, board.days).length > 0 && rowProblems(next, board.days).length === 0) next.include = true;
+        return next;
+      }),
+    );
+  }
+
+  const chosen = (rows ?? []).filter((row) => row.include && rowProblems(row, board.days).length === 0);
+
+  async function add() {
+    if (chosen.length === 0) return;
+    setAdding(true);
+    setAddError(null);
+    try {
+      const result = await addScheduleItems(eventId, chosen.map(addItemOf));
+      await queryClient.invalidateQueries({ queryKey: queryKeys.scheduleBoard(eventId) });
+      const notice: ScheduleNotice = { tone: "success", text: `일정 ${result.added}건을 작업본에 더했어요. 공개해야 참가자에게 보여요.` };
+      navigate(`/events/${eventId}/schedule`, { state: { notice } });
+    } catch (error) {
+      if (conflictReason(error) === "ITEM_LIMIT") setAddError("일정은 행사당 300개까지예요. 더하지 않았어요.");
+      else if (isApiError(error, "VALIDATION_FAILED")) setAddError("확인할 줄이 있어 더하지 않았어요.");
+      else setAddError(commonFailure(error) ?? "더하지 못했어요. 다시 시도해 주세요.");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.scheduleBoard(eventId) });
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  const tooLong = text.length > PASTE_TEXT_MAX;
+  return (
+    <div className="schedule-paste">
+      <h2 className="event-groups__title">일정표 붙여넣기</h2>
+      {rows === null ? (
+        <>
+          <label className="event-schedule__field">
+            <span className="event-schedule__label">한글·엑셀·카톡에서 복사한 일정표</span>
+            <textarea
+              className="event-schedule__input event-schedule__textarea schedule-paste__text"
+              rows={12}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              disabled={reading}
+            />
+            {tooLong ? <span className="event-schedule__field-error">{PASTE_TEXT_MAX.toLocaleString()}자까지 붙여 넣을 수 있어요.</span> : null}
+          </label>
+          {failure ? (
+            <p className="event-groups__notice event-groups__notice--error" role="alert">
+              {FAILURE_TEXT[failure]} 붙여 넣은 글은 그대로예요.
+            </p>
+          ) : null}
+          <div className="schedule-paste__bar">
+            <Button type="button" variant="primary" size={48} loading={reading} disabled={reading || text.trim().length === 0 || tooLong} onClick={() => void read()}>
+              표로 만들기
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <ol className="schedule-paste__rows" aria-label="붙여 넣은 일정">
+            <li className="schedule-paste__row schedule-paste__row--head" aria-hidden="true">
+              <span />
+              <span>일차</span>
+              <span>시작</span>
+              <span>끝</span>
+              <span>제목</span>
+              <span>장소</span>
+              <span>분류</span>
+            </li>
+            {rows.map((row, index) => (
+              <RowEditor key={row.key} row={row} index={index} board={board} onChange={(patch) => update(row.key, patch)} />
+            ))}
+          </ol>
+          {addError ? (
+            <p className="event-groups__notice event-groups__notice--error" role="alert">
+              {addError}
+            </p>
+          ) : null}
+          <div className="schedule-paste__bar event-schedule__actions">
+            <div className="event-schedule__buttons">
+              <Button type="button" variant="primary" size={48} loading={adding} disabled={adding || chosen.length === 0} onClick={() => void add()}>
+                작업본에 추가 {chosen.length}건
+              </Button>
+              <Button type="button" variant="secondary" size={48} disabled={adding} onClick={() => setRows(null)}>
+                글 고치기
+              </Button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function RowEditor({ row, index, board, onChange }: { row: PasteRow; index: number; board: ScheduleBoard; onChange: (patch: Partial<PasteRow>) => void }) {
+  const problems = rowProblems(row, board.days);
+  const match = problems.length === 0 ? existingMatch(row, board.items) : null;
+  const label = `${index + 1}번째 줄`;
+  return (
+    <li className={`schedule-paste__row${problems.length > 0 ? " schedule-paste__row--problem" : ""}${row.include ? "" : " schedule-paste__row--off"}`}>
+      <label className="schedule-paste__check">
+        <input
+          type="checkbox"
+          checked={row.include && problems.length === 0}
+          disabled={problems.length > 0}
+          onChange={(event) => onChange({ include: event.target.checked })}
+          aria-label={`${label} 넣기`}
+        />
+      </label>
+      <div className="schedule-paste__day">
+        <Select
+          className="event-schedule__input"
+          value={row.day !== null && board.days.some((entry) => entry.day === row.day) ? String(row.day) : ""}
+          placeholder="일차"
+          options={board.days.map((entry) => ({ value: String(entry.day), label: `${entry.day}일차 · ${entry.dayLabel}` }))}
+          onChange={(value) => onChange({ day: value ? Number(value) : null, dayOutside: false })}
+          aria-label={`${label} 일차`}
+        />
+      </div>
+      <input
+        className="event-schedule__input schedule-paste__time"
+        type="time"
+        value={row.startTime}
+        onChange={(event) => onChange({ startTime: event.target.value })}
+        aria-label={`${label} 시작`}
+      />
+      <input
+        className="event-schedule__input schedule-paste__time"
+        type="time"
+        value={row.endTime}
+        onChange={(event) => onChange({ endTime: event.target.value, endUnknown: false })}
+        aria-label={`${label} 끝`}
+      />
+      <input className="event-schedule__input schedule-paste__title" value={row.title} onChange={(event) => onChange({ title: event.target.value })} aria-label={`${label} 제목`} />
+      <input
+        className="event-schedule__input schedule-paste__place"
+        value={row.place}
+        placeholder="장소"
+        onChange={(event) => onChange({ place: event.target.value })}
+        aria-label={`${label} 장소`}
+      />
+      <div className="schedule-paste__category">
+        <Select
+          className="event-schedule__input"
+          value={row.category}
+          options={SCHEDULE_CATEGORIES.map((category) => ({ value: category, label: CATEGORY_LABEL[category] }))}
+          onChange={(value) => onChange({ category: value as ScheduleCategory })}
+          aria-label={`${label} 분류`}
+        />
+      </div>
+      {problems.length > 0 ? (
+        <p className="schedule-paste__note schedule-paste__note--problem">
+          {problems.join(" · ")}
+        </p>
+      ) : match ? (
+        <p className="schedule-paste__note">
+          이미 있음 · {match.startTime} {match.title}
+        </p>
+      ) : null}
+    </li>
+  );
+}

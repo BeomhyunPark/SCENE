@@ -1,0 +1,82 @@
+import { apiRequest } from "./client";
+import { ApiError } from "./errors";
+import { SCHEDULE_CATEGORIES, type ScheduleCategory } from "./schedule";
+
+/**
+ * 일정표 "붙여넣기" (DEC-100, api.md "일정표 붙여넣기"). `available` is false when the server has no AI
+ * key; the board then shows no button. Reading saves nothing: the screen shows the rows, and only
+ * `addScheduleItems` (batch, all or none, never publishes) writes to the working copy.
+ */
+export type PasteProblem =
+  | "DAY_UNKNOWN"
+  | "DAY_OUT_OF_PERIOD"
+  | "START_UNKNOWN"
+  | "END_UNKNOWN"
+  | "END_NOT_AFTER_START"
+  | "TITLE_REQUIRED"
+  | "TITLE_TOO_LONG"
+  | "PLACE_TOO_LONG";
+
+export type PasteDraftRow = {
+  day: number | null;
+  startTime: string | null;
+  endTime: string | null;
+  title: string;
+  place: string | null;
+  category: ScheduleCategory;
+  problems: PasteProblem[];
+  /** What the model wrote for the three values the code checks. */
+  original: { day: string; startTime: string; endTime: string };
+};
+
+export type PasteAddItem = {
+  day: number;
+  startTime: string;
+  endTime: string | null;
+  title: string;
+  place: string | null;
+  category: ScheduleCategory;
+};
+
+export function getSchedulePasteAvailable(signal?: AbortSignal): Promise<boolean> {
+  return apiRequest<unknown>("/api/v1/operator/schedule-paste", { signal }).then((value) => {
+    const info = value as { available?: unknown } | null;
+    return typeof info === "object" && info !== null && info.available === true;
+  });
+}
+
+export function readSchedulePaste(eventId: string, text: string): Promise<PasteDraftRow[]> {
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/schedule-paste`, { method: "POST", body: { text } }).then((value) => {
+    const items = (value as { items?: unknown } | null)?.items;
+    if (!Array.isArray(items)) throw new ApiError({ status: 200, code: "UNEXPECTED" });
+    return items.map(parseRow);
+  });
+}
+
+export function addScheduleItems(eventId: string, items: PasteAddItem[]): Promise<{ added: number; boardVersion: number }> {
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/schedule/items/batch`, {
+    method: "POST",
+    body: { items: items.map((item) => ({ ...item, audience: [{ type: "ALL" }] })) },
+  }).then((value) => {
+    const result = value as { added?: unknown; boardVersion?: unknown } | null;
+    if (typeof result?.added !== "number" || typeof result.boardVersion !== "number") throw new ApiError({ status: 200, code: "UNEXPECTED" });
+    return { added: result.added, boardVersion: result.boardVersion };
+  });
+}
+
+function parseRow(value: unknown): PasteDraftRow {
+  const row = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" ? v : null);
+  const original = (typeof row.original === "object" && row.original !== null ? row.original : {}) as Record<string, unknown>;
+  const category = SCHEDULE_CATEGORIES.includes(row.category as ScheduleCategory) ? (row.category as ScheduleCategory) : "OTHER";
+  return {
+    day: typeof row.day === "number" ? row.day : null,
+    startTime: text(row.startTime),
+    endTime: text(row.endTime),
+    title: text(row.title) ?? "",
+    place: text(row.place),
+    category,
+    problems: Array.isArray(row.problems) ? (row.problems.filter((p) => typeof p === "string") as PasteProblem[]) : [],
+    original: { day: text(original.day) ?? "", startTime: text(original.startTime) ?? "", endTime: text(original.endTime) ?? "" },
+  };
+}
