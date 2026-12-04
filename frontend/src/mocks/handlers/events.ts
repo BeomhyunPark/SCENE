@@ -23,6 +23,19 @@ import { notifyOwners } from "../spaceNotificationStore";
 
 const PAGE_SIZE = 50;
 
+/** The server's list order (#610): running, preparing, ended, archived; then name. */
+const STATUS_RANK: Record<string, number> = { ACTIVE: 0, DRAFT: 1, ENDED: 2 };
+function byListOrder(
+  left: { lifecycleStatus: string; name: string; eventId: string },
+  right: { lifecycleStatus: string; name: string; eventId: string },
+): number {
+  return (
+    (STATUS_RANK[left.lifecycleStatus] ?? 3) - (STATUS_RANK[right.lifecycleStatus] ?? 3) ||
+    left.name.localeCompare(right.name) ||
+    left.eventId.localeCompare(right.eventId)
+  );
+}
+
 export const eventHandlers = [
   http.get("/api/v1/operator/spaces/:spaceId/events", ({ request, params }) => {
     const operator = currentOperator();
@@ -39,6 +52,7 @@ export const eventHandlers = [
     const seesEvery = spaceRole === "OWNER" || spaceRole === "ADMIN";
     const items = eventsFor(spaceId)
       .filter((event) => seesEvery || eventRoleOf(event.eventId, operator.userId) != null)
+      .sort(byListOrder)
       .map(toListItem);
     const start = page * PAGE_SIZE;
     const slice = items.slice(start, start + PAGE_SIZE);
@@ -75,7 +89,7 @@ export const eventHandlers = [
           },
         ];
       })
-      .sort((left, right) => left.name.localeCompare(right.name) || left.eventId.localeCompare(right.eventId));
+      .sort(byListOrder);
     const slice = items.slice(page * size, page * size + size);
     return HttpResponse.json({
       items: slice,

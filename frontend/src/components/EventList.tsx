@@ -11,7 +11,7 @@ import { useCurrentSpace } from "../api/useCurrentSpace";
 import { prototypeScreensEnabled } from "../prototypeScreens";
 import { ButtonLink } from "./ButtonLink";
 import { Pagination } from "./Pagination";
-import { eventContext, lifecycleLabel, operatorRoleLabel } from "./eventFormat";
+import { eventDateRange, lifecycleClosed, lifecycleLabel, lifecycleTone, operatorRoleLabel } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import "./EventList.css";
@@ -159,25 +159,82 @@ function Collaborations({
         </div>
         <p className="event-list__count">{`${items.length}개의 행사`}</p>
       </div>
-      <ul className="event-list__rows">
-        {items.map((event) => (
-          <li key={event.eventId}>
-            <Link className="event-list__row scene-press scene-press--card" to={`/events/${event.eventId}`}>
-              <span className="event-list__row-main">
-                <span className="event-list__row-name">{event.name}</span>
-                <span className="event-list__row-org">
-                  {event.spaceName} · {operatorRoleLabel(event.eventRole)}
-                </span>
-              </span>
-              <span>{eventContext(event)}</span>
-              <span className="event-list__badge">{lifecycleLabel(event.lifecycleStatus)}</span>
-              <span className="scene-chevron" aria-hidden="true" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <GroupedRows
+        items={items}
+        row={(event) => <EventRow event={event} org={`${event.spaceName} · ${operatorRoleLabel(event.eventRole)}`} />}
+      />
       <Pagination className="event-list__pages" page={page} totalPages={totalPages} onPage={onPage} />
     </section>
+  );
+}
+
+/**
+ * Running and preparing events, then ended ones as a separate group a step below. The server sends
+ * them in that order (#610); grouping here keeps a page that holds both kinds split the same way.
+ */
+function GroupedRows<T extends { eventId: string; lifecycleStatus: string }>({
+  items,
+  row,
+}: {
+  items: T[];
+  row: (event: T) => ReactNode;
+}) {
+  const open = items.filter((event) => !lifecycleClosed(event.lifecycleStatus));
+  const closed = items.filter((event) => lifecycleClosed(event.lifecycleStatus));
+  return (
+    <>
+      {[open, closed].map((group, index) =>
+        group.length > 0 ? (
+          <ul key={index} className={index === 1 && open.length > 0 ? "event-list__rows event-list__rows--closed" : "event-list__rows"}>
+            {group.map((event) => (
+              <li key={event.eventId}>{row(event)}</li>
+            ))}
+          </ul>
+        ) : null,
+      )}
+    </>
+  );
+}
+
+/**
+ * One event row, laid out like the Venture Companies list (Figma 20:6821): name, dates and place in
+ * columns, then a status badge with a dot. Ended events are quieter so the live and preparing ones
+ * stand out. Below 1024px the dates and place fold under the name.
+ */
+function EventRow({
+  event,
+  org,
+}: {
+  event: {
+    eventId: string;
+    name: string;
+    lifecycleStatus: string;
+    startDate?: string | null;
+    endDate?: string | null;
+    place?: string | null;
+  };
+  org?: string;
+}) {
+  const ended = lifecycleClosed(event.lifecycleStatus);
+  return (
+    <Link
+      className={`event-list__row scene-press scene-press--card${ended ? " event-list__row--ended" : ""}`}
+      to={`/events/${event.eventId}`}
+    >
+      <span className="event-list__row-main">
+        <span className="event-list__row-name">{event.name}</span>
+        {org ? <span className="event-list__row-org">{org}</span> : null}
+      </span>
+      <span className="event-list__row-facts">
+        <span className="event-list__row-date">{eventDateRange(event)}</span>
+        <span className="event-list__row-place">{event.place ?? ""}</span>
+      </span>
+      <span className={`event-list__status event-list__status--${lifecycleTone(event.lifecycleStatus)}`}>
+        <span className="event-list__status-dot" aria-hidden="true" />
+        {lifecycleLabel(event.lifecycleStatus)}
+      </span>
+      <span className="scene-chevron" aria-hidden="true" />
+    </Link>
   );
 }
 
@@ -252,18 +309,7 @@ function EventRows({
           </section>
         ) : null}
         {events.data && events.data.items.length > 0 ? (
-          <ul className="event-list__rows">
-            {events.data.items.map((event) => (
-              <li key={event.eventId}>
-                <Link className="event-list__row scene-press scene-press--card" to={`/events/${event.eventId}`}>
-                  <span className="event-list__row-name">{event.name}</span>
-                  <span>{eventContext(event)}</span>
-                  <span className="event-list__badge">{lifecycleLabel(event.lifecycleStatus)}</span>
-                  <span className="scene-chevron" aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <GroupedRows items={events.data.items} row={(event) => <EventRow event={event} />} />
         ) : null}
         {events.data ? (
           <Pagination className="event-list__pages" page={page} totalPages={events.data.page.totalPages} onPage={setPage} />

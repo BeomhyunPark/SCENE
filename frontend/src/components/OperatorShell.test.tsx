@@ -319,11 +319,11 @@ describe("phone menu drawer (#368)", () => {
     const dialog = openDrawer();
     expect(document.querySelector(".operator-shell__main")).toHaveAttribute("inert");
     expect(document.querySelector(".operator-shell__sidebar")).toHaveAttribute("inert");
-    const close = within(dialog).getByRole("button", { name: "메뉴 닫기" });
+    const logo = within(dialog).getByRole("link", { name: "SCENE 홈" });
     const signOutButton = within(dialog).getByRole("button", { name: "로그아웃" });
     signOutButton.focus();
     fireEvent.keyDown(document, { key: "Tab" });
-    expect(close).toHaveFocus();
+    expect(logo).toHaveFocus();
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
     expect(signOutButton).toHaveFocus();
   });
@@ -427,5 +427,23 @@ describe("phone bottom bar (#368)", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(all).toHaveFocus();
+  });
+});
+
+describe("logo goes home", () => {
+  afterEach(() => localStorage.clear());
+
+  it("sidebar logo goes to the event list from inside an event", () => {
+    renderDrawerAt("/events/e1/settings", true);
+    fireEvent.click(screen.getByRole("link", { name: "SCENE 홈" }));
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/events$/);
+  });
+
+  it("drawer logo closes the drawer and goes to the event list", () => {
+    renderDrawerAt("/settings");
+    const dialog = openDrawer();
+    fireEvent.click(within(dialog).getByRole("link", { name: "SCENE 홈" }));
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/events$/);
+    expect(screen.queryByRole("dialog", { name: "운영 메뉴" })).toBeNull();
   });
 });
