@@ -1,0 +1,214 @@
+package app.scene.event.task.suggest;
+
+import app.scene.common.error.ErrorCode;
+import app.scene.common.error.SceneException;
+import app.scene.common.web.PageRequest;
+import app.scene.event.lifecycle.EventProfile;
+import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.notice.polish.AiDailyCalls;
+import app.scene.event.notice.polish.AiProperties;
+import app.scene.event.notice.polish.ContactMask;
+import app.scene.event.task.OperatorTaskCommandService;
+import app.scene.event.task.TaskListRow;
+import app.scene.event.task.TaskRepository;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * "추천 받기" on the task screen (DEC-100): the event's kind, length, how far away it is, the place,
+ * and the titles of tasks that already exist go to the model once; it answers with up to ten task
+ * candidates with a short checklist. Nothing is saved: the screen lets the operator pick, and the
+ * picked ones are created through the ordinary task create. The server turns "N days before" into a
+ * date. No participant, no operator name, no event name goes out. Logs carry the event, the
+ * outcome, tokens and time, never the text.
+ */
+@Service
+public class TaskSuggest {
+
+  static final String FEATURE = "TASK_SUGGEST";
+  static final int MAX_TASKS = 10;
+  static final int MAX_ITEMS = 5;
+  static final int TITLE_MAX = 60;
+  static final int ITEM_MAX = 80;
+  static final int MAX_DAYS_BEFORE = 365;
+  static final int TITLES_SENT = 100;
+
+  private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+  private static final Logger log = LoggerFactory.getLogger(TaskSuggest.class);
+  private static final Map<String, String> TYPES =
+      Map.of(
+          "RETREAT", "수련회",
+          "VISION_TRIP", "비전트립",
+          "OUTREACH", "전도·아웃리치",
+          "SHORT_TERM_MISSION", "단기선교",
+          "BIBLE_SCHOOL", "성경학교",
+          "CAMP", "캠프",
+          "WORKSHOP", "워크숍",
+          "OTHER", "기타");
+
+  /** One candidate for the screen. {@code dueDate} is null when there is none to give. */
+  public record Suggestion(String title, List<String> checklist, LocalDate dueDate) {}
+
+  public record Result(List<Suggestion> suggestions) {}
+
+  private final AiProperties properties;
+  private final TaskSuggestModel model;
+  private final OperatorTaskCommandService access;
+  private final TaskRepository tasks;
+  private final EventRepository events;
+  private final AiDailyCalls daily;
+  private final Clock clock;
+
+  public TaskSuggest(
+      AiProperties properties,
+      TaskSuggestModel model,
+      OperatorTaskCommandService access,
+      TaskRepository tasks,
+      EventRepository events,
+      AiDailyCalls daily,
+      Clock clock) {
+    this.properties = properties;
+    this.model = model;
+    this.access = access;
+    this.tasks = tasks;
+    this.events = events;
+    this.daily = daily;
+    this.clock = clock;
+  }
+
+  /** Whether the key is set. Off: the screen shows no button and the POST is 404. */
+  public boolean available() {
+    return properties.enabled();
+  }
+
+  /** 404 off → 404/403 task write → 409 archived → 429 daily limit → 502 model → result. */
+  public Result suggest(UUID actorId, UUID eventId) {
+    if (!available()) {
+      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
+    }
+    UUID spaceId = access.openForTaskWrite(actorId, eventId);
+    EventProfile event =
+        events
+            .findProfile(eventId)
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    if ("ARCHIVED".equals(event.lifecycleStatus())) {
+      throw new SceneException(
+          ErrorCode.EVENT_ARCHIVED, Map.of("eventStatus", event.lifecycleStatus()));
+    }
+    List<String> existing =
+        tasks.list(spaceId, eventId, PageRequest.of(0, TITLES_SENT)).stream()
+            .map(TaskListRow::title)
+            .toList();
+    daily.take(FEATURE, spaceId, eventId);
+
+    LocalDate today = LocalDate.now(clock.withZone(KST));
+    ContactMask mask = new ContactMask();
+    TaskSuggestModel.Request request =
+        new TaskSuggestModel.Request(
+            TYPES.getOrDefault(event.eventType(), "미정"),
+            period(event.startDate(), event.endDate()),
+            timing(event.startDate(), event.endDate(), today),
+            event.place() == null ? "" : mask.mask(event.place().strip()),
+            existing.stream().map(title -> mask.mask(title.strip())).toList());
+    long started = System.nanoTime();
+    try {
+      TaskSuggestModel.Reply reply = model.suggest(request);
+      Result result = check(reply, existing, event.startDate(), today);
+      log.info(
+          "task suggest ok event={} model={} tasks={} inputTokens={} outputTokens={} ms={}",
+          eventId,
+          properties.model(),
+          result.suggestions().size(),
+          reply.inputTokens(),
+          reply.outputTokens(),
+          millis(started));
+      return result;
+    } catch (TaskSuggestModel.Failure e) {
+      log.warn(
+          "task suggest failed event={} model={} reason={} ms={}",
+          eventId,
+          properties.model(),
+          e.getMessage(),
+          millis(started));
+      throw new SceneException(ErrorCode.AI_FAILED);
+    }
+  }
+
+  static String period(LocalDate start, LocalDate end) {
+    if (start == null) {
+      return "미정";
+    }
+    long days = end == null ? 1 : ChronoUnit.DAYS.between(start, end) + 1;
+    return days + "일간";
+  }
+
+  static String timing(LocalDate start, LocalDate end, LocalDate today) {
+    if (start == null) {
+      return "날짜 미정";
+    }
+    if (today.isBefore(start)) {
+      return "행사 시작까지 " + ChronoUnit.DAYS.between(today, start) + "일 남음";
+    }
+    LocalDate last = end == null ? start : end;
+    return today.isAfter(last) ? "행사가 끝남" : "행사 진행 중";
+  }
+
+  /** Keeps what is usable, drops the rest, and turns "N days before" into a date. */
+  static Result check(
+      TaskSuggestModel.Reply reply, List<String> existing, LocalDate start, LocalDate today)
+      throws TaskSuggestModel.Failure {
+    if (reply.tasks() == null || reply.tasks().isEmpty()) {
+      throw new TaskSuggestModel.Failure("empty");
+    }
+    Set<String> seen = new HashSet<>();
+    existing.forEach(title -> seen.add(key(title)));
+    List<Suggestion> kept = new ArrayList<>();
+    for (TaskSuggestModel.Candidate candidate : reply.tasks()) {
+      if (kept.size() == MAX_TASKS) {
+        break;
+      }
+      String title = candidate.title() == null ? "" : candidate.title().strip();
+      if (title.isEmpty() || title.length() > TITLE_MAX || !seen.add(key(title))) {
+        continue;
+      }
+      List<String> items = new ArrayList<>();
+      for (String item :
+          candidate.checklist() == null ? List.<String>of() : candidate.checklist()) {
+        String label = item == null ? "" : item.strip();
+        if (!label.isEmpty() && label.length() <= ITEM_MAX && items.size() < MAX_ITEMS) {
+          items.add(label);
+        }
+      }
+      kept.add(new Suggestion(title, items, dueDate(candidate.daysBefore(), start, today)));
+    }
+    return new Result(kept);
+  }
+
+  /** The start date minus N days, only when it is not already past. */
+  static LocalDate dueDate(int daysBefore, LocalDate start, LocalDate today) {
+    if (start == null || daysBefore < 0 || daysBefore > MAX_DAYS_BEFORE) {
+      return null;
+    }
+    LocalDate due = start.minusDays(daysBefore);
+    return due.isBefore(today) ? null : due;
+  }
+
+  private static String key(String title) {
+    return title.replaceAll("\\s+", "").toLowerCase();
+  }
+
+  private static long millis(long started) {
+    return (System.nanoTime() - started) / 1_000_000;
+  }
+}

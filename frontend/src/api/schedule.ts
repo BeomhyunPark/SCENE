@@ -169,6 +169,59 @@ export function publishSchedule(eventId: string, expectedBoardVersion: number, n
   });
 }
 
+/** One item of the operator's view of the latest publication (every audience). */
+export type PublishedScheduleItem = {
+  itemId: string;
+  day: number;
+  startTime: string;
+  endTime: string | null;
+  endsNextDay: boolean;
+  title: string;
+  place: string | null;
+  audience: ScheduleAudience;
+};
+
+export type PublishedSchedule = {
+  status: "PUBLISHED" | "NOT_PUBLISHED";
+  publishedAt: string | null;
+  days: ScheduleDay[];
+  items: PublishedScheduleItem[];
+};
+
+/** `GET …/schedule/published`: the latest publication without the audience filter (C7 reads it around a publish). */
+export function getPublishedSchedule(eventId: string, signal?: AbortSignal): Promise<PublishedSchedule> {
+  return apiRequest<unknown>(`${base(eventId)}/published`, { signal }).then((value) => {
+    if (!isRecord(value) || (value.status !== "PUBLISHED" && value.status !== "NOT_PUBLISHED")) throw unexpected();
+    const items = Array.isArray(value.items) ? value.items : [];
+    return {
+      status: value.status,
+      publishedAt: stringOrNull(value.publishedAt),
+      days: parseDays(value.days),
+      items: items.flatMap((item) => {
+        if (!isRecord(item) || typeof item.itemId !== "string" || !isCount(item.day)) return [];
+        if (typeof item.startTime !== "string" || typeof item.title !== "string") return [];
+        return [
+          {
+            itemId: item.itemId,
+            day: item.day,
+            startTime: item.startTime,
+            endTime: stringOrNull(item.endTime),
+            endsNextDay: item.endsNextDay === true,
+            title: item.title,
+            place: stringOrNull(item.place),
+            audience: audienceOf(item.audience),
+          },
+        ];
+      }),
+    };
+  });
+}
+
+function audienceOf(value: unknown): ScheduleAudience {
+  const type = Array.isArray(value) && isRecord(value[0]) ? value[0].type : null;
+  return type === "LEADERS" || type === "STAFF" ? type : "ALL";
+}
+
 /** `409 CONFIRMATION_REQUIRED`: the other unpublished changes that would go out together. */
 export function otherChangesOf(error: unknown): ScheduleChanges | null {
   if (!isApiError(error, "CONFIRMATION_REQUIRED")) return null;
@@ -260,7 +313,6 @@ export function parseDays(value: unknown): ScheduleDay[] {
 function parseItem(value: unknown): ScheduleItem | null {
   if (!isRecord(value) || typeof value.itemId !== "string" || !isCount(value.day) || typeof value.startTime !== "string") return null;
   if (typeof value.title !== "string") return null;
-  const audience = Array.isArray(value.audience) && isRecord(value.audience[0]) ? value.audience[0].type : null;
   return {
     itemId: value.itemId,
     day: value.day,
@@ -274,7 +326,7 @@ function parseItem(value: unknown): ScheduleItem | null {
     place: stringOrNull(value.place),
     description: stringOrNull(value.description),
     category: SCHEDULE_CATEGORIES.includes(value.category as ScheduleCategory) ? (value.category as ScheduleCategory) : "OTHER",
-    audience: audience === "LEADERS" || audience === "STAFF" ? audience : "ALL",
+    audience: audienceOf(value.audience),
     leadersOnly: value.leadersOnly === true,
     slotId: stringOrNull(value.slotId),
     sortOrder: isCount(value.sortOrder) ? value.sortOrder : 0,

@@ -25,6 +25,9 @@ import { useParticipantFeed } from "./participantFeed";
 import { participantPath } from "./participantTabs";
 import { useSessionGuard } from "./sessionGuard";
 import { participantCardQuery } from "./updateTargets";
+import { forgetPushOnThisPhone } from "../../pwa/participantPush";
+import { RetryButton } from "../RetryButton";
+import { clearOfflineSnapshot } from "./offlineSnapshot";
 
 type MeNotice = { saved?: boolean; closed?: boolean };
 
@@ -102,9 +105,9 @@ function MyApplication() {
     return (
       <HomeCard title="내 신청">
         <EmptyNote>신청을 불러오지 못했어요.</EmptyNote>
-        <Button type="button" variant="secondary" size={40} loading={query.isFetching} onClick={() => void reloadQuery(query)}>
+        <RetryButton loading={query.isFetching} onClick={() => reloadQuery(query)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </HomeCard>
     );
   }
@@ -313,7 +316,7 @@ function EditForm({
           </p>
         ) : null}
         <div className="participant-gate__actions">
-          <Button type="submit" variant="primary" size={40} loading={save.isPending}>
+          <Button type="submit" variant="primary" size={40} block loading={save.isPending}>
             저장하기
           </Button>
           <Link className="scene-button scene-button--secondary scene-button--size-40" to={back}>
@@ -416,7 +419,7 @@ function PinChange() {
             </p>
           ) : null}
           <div className="participant-gate__actions">
-            <Button type="submit" variant="primary" size={40} loading={change.isPending}>
+            <Button type="submit" variant="primary" size={40} block loading={change.isPending}>
               번호 바꾸기
             </Button>
             <Button type="button" variant="secondary" size={40} onClick={() => setOpen(false)}>
@@ -452,7 +455,16 @@ function pinFailure(error: unknown): string {
 
 function Logout({ onLeave }: { onLeave: () => void }) {
   const [failed, setFailed] = useState(false);
-  const logout = useMutation({ mutationFn: logoutParticipant, onSuccess: onLeave, onError: () => setFailed(true) });
+  const logout = useMutation({
+    mutationFn: logoutParticipant,
+    onSuccess: onLeave,
+    // Without a connection the session stays on the server, but the offline copy leaves the phone now (B6 #549).
+    onError: () => {
+      clearOfflineSnapshot();
+      forgetPushOnThisPhone();
+      setFailed(true);
+    },
+  });
   return (
     <div className="participant-tab__logout">
       {failed ? <p className="participant-gate__error">나가지 못했어요. 잠시 후 다시 시도해 주세요.</p> : null}

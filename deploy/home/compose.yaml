@@ -36,8 +36,8 @@ services:
       SCENE_GOOGLE_CLIENT_SECRET: ${SCENE_GOOGLE_CLIENT_SECRET:?set SCENE_GOOGLE_CLIENT_SECRET in .env}
       SCENE_BOOTSTRAP_OWNER_EMAIL: ${SCENE_BOOTSTRAP_OWNER_EMAIL:-}
       SCENE_BOOTSTRAP_SPACE_NAME: ${SCENE_BOOTSTRAP_SPACE_NAME:-}
-      # Check-in QR signing (#282, DEC-071). Empty means QR check-in answers 404.
-      SCENE_CHECKIN_CODE_SECRET: ${SCENE_CHECKIN_CODE_SECRET:-}
+      # Check-in QR signing (#282, DEC-071). Required (#519): without it no participant sees a QR.
+      SCENE_CHECKIN_CODE_SECRET: ${SCENE_CHECKIN_CODE_SECRET:?set SCENE_CHECKIN_CODE_SECRET in .env}
       # Invitation mail (#470). false or empty keeps "copy the link once"; true mails the link.
       SCENE_MAIL_ENABLED: ${SCENE_MAIL_ENABLED:-false}
       SCENE_MAIL_HOST: ${SCENE_MAIL_HOST:-}
@@ -59,6 +59,15 @@ services:
       SCENE_PARTICIPANT_POLLAFTERSECONDS: ${SCENE_PARTICIPANT_POLLAFTERSECONDS:-}
       # Operator screen refresh interval in seconds (DEC-080 §7.5, #436). 10-300, empty keeps 15.
       SCENE_OPERATOR_POLLAFTERSECONDS: ${SCENE_OPERATOR_POLLAFTERSECONDS:-}
+      # Participant web push (D7, DEC-098). Empty: push is off and the server starts as before.
+      SCENE_PUSH_VAPIDPUBLICKEY: ${SCENE_PUSH_VAPIDPUBLICKEY:-}
+      SCENE_PUSH_VAPIDPRIVATEKEY: ${SCENE_PUSH_VAPIDPRIVATEKEY:-}
+      SCENE_PUSH_SUBJECT: https://${SCENE_HOST}
+      # Notice "다듬기" (DEC-099). Empty key: the button is hidden and the server starts as before.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SCENE_AI_MODEL: ${SCENE_AI_MODEL:-claude-opus-5-5}
+      SCENE_AI_EVENTDAILYLIMIT: ${SCENE_AI_EVENTDAILYLIMIT:-30}
+      SCENE_AI_SPACEDAILYLIMIT: ${SCENE_AI_SPACEDAILYLIMIT:-100}
       TZ: Asia/Seoul
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080' || exit 1"]

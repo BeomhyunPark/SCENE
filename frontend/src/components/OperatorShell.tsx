@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import symbol from "../assets/scene-symbol-header.svg";
 import caret from "../assets/event-nav/caret.svg";
 import { OperatorBottomNav } from "./OperatorBottomNav";
@@ -50,9 +50,6 @@ export function OperatorShell({
   action,
   eventName,
   eventHref,
-  eventAreas = [],
-  participantsHref,
-  tasksHref,
   framed,
   wide,
   spaceName,
@@ -63,9 +60,6 @@ export function OperatorShell({
   action?: ReactNode;
   eventName?: string;
   eventHref?: string;
-  eventAreas?: string[];
-  participantsHref?: string;
-  tasksHref?: string;
   framed?: boolean;
   /** The body uses the whole window width instead of the 1128px column (참가 현황 sheet, #509). */
   wide?: boolean;
@@ -77,7 +71,7 @@ export function OperatorShell({
   useOperatorUpdatesPolling(eventId);
   const updates = useOperatorUpdatesValue(eventId);
   const notificationsBadge = updates ? badgeText(updates.notifications.unreadCount) : null;
-  const menu = { eventName, eventHref, eventAreas, participantsHref, tasksHref, spaceName, notificationsBadge };
+  const menu = { eventName, eventHref, spaceName, notificationsBadge };
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const boot = useBootEntrance();
   const drawerId = useId();
@@ -106,10 +100,10 @@ export function OperatorShell({
       {boot ? <div className="operator-shell__curtain" aria-hidden="true" /> : null}
       <aside className="operator-shell__sidebar" inert={menuOpen}>
         <div className="operator-shell__brand">
-          <span className="operator-shell__logo">
+          <Link className="operator-shell__logo" to="/events" aria-label="SCENE 홈">
             <img src={symbol} alt="" width={36} height={36} aria-hidden="true" />
             <span className="scene-wordmark">SCENE</span>
-          </span>
+          </Link>
           <button
             className="operator-shell__collapse scene-press scene-press--quiet"
             type="button"

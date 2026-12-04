@@ -16,7 +16,12 @@ import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.schedule.ScheduleSlotFill;
 import app.scene.space.EventUserPermissionRepository;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -48,6 +53,8 @@ public class OperatorFormService {
   private static final String NAME = "NAME";
   private static final String PHONE = "PHONE";
   private static final String COHORT = "COHORT";
+  private static final String OPENS_AT = "opensAt";
+  private static final String CLOSES_AT = "closesAt";
   private static final Set<String> SYSTEM_KEYS = Set.of("label", "description", "config", "hidden");
   private static final Set<String> FIELD_KEYS =
       Set.of("label", "answerType", "required", "description", "config", "showWhen", "hidden");
@@ -59,6 +66,7 @@ public class OperatorFormService {
   private final JsonMapper json;
   private final ParticipantFeedVersions feedVersions;
   private final ScheduleSlotFill slotFill;
+  private final Clock clock;
 
   public OperatorFormService(
       EventAccessGate gate,
@@ -67,7 +75,8 @@ public class OperatorFormService {
       EventRepository events,
       JsonMapper json,
       ParticipantFeedVersions feedVersions,
-      ScheduleSlotFill slotFill) {
+      ScheduleSlotFill slotFill,
+      Clock clock) {
     this.gate = gate;
     this.forms = forms;
     this.events = events;
@@ -75,6 +84,7 @@ public class OperatorFormService {
     this.json = json;
     this.feedVersions = feedVersions;
     this.slotFill = slotFill;
+    this.clock = clock;
   }
 
   public ItemPage<FormListItem> list(
@@ -88,8 +98,17 @@ public class OperatorFormService {
     UUID spaceId = opened.location().spaceId();
     long total = forms.count(spaceId, eventId);
     List<FormListItem> items = new ArrayList<>();
+    Instant now = clock.instant();
     for (FormListRow row : forms.list(spaceId, eventId, request)) {
-      items.add(new FormListItem(row.formId(), row.acceptingApplications(), row.acceptingEdits()));
+      items.add(
+          new FormListItem(
+              row.formId(),
+              row.acceptingApplications(),
+              row.acceptingEdits(),
+              RegistrationWindow.wire(row.opensAt()),
+              RegistrationWindow.wire(row.closesAt()),
+              RegistrationWindow.state(
+                  row.acceptingApplications(), row.opensAt(), row.closesAt(), now)));
     }
     return ItemPage.of(items, request, total);
   }
@@ -136,10 +155,14 @@ public class OperatorFormService {
   public FormDetail updateAccepting(UUID actorId, UUID eventId, UUID formId, JsonNode body) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     UUID spaceId = opened.location().spaceId();
-    if (forms.find(spaceId, eventId, formId).isEmpty()) {
-      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
-    }
+    FormRow current =
+        forms
+            .find(spaceId, eventId, formId)
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
     requireFormWrite(opened, actorId);
+    if (body != null && body.isObject() && (body.has(OPENS_AT) || body.has(CLOSES_AT))) {
+      return updatePeriod(opened, current, body);
+    }
     Boolean accepting = parseSwitch(body, "acceptingApplications");
     Boolean edits = parseSwitch(body, "acceptingEdits");
     if (accepting == null && edits == null) {
@@ -152,7 +175,85 @@ public class OperatorFormService {
     if (forms.updateAccepting(spaceId, eventId, formId, accepting, edits) != 1) {
       throw new IllegalStateException("form acceptance was not stored");
     }
+    if (Boolean.TRUE.equals(accepting)) {
+      openNow(current);
+    }
     return detail(spaceId, eventId, formId);
+  }
+
+  /**
+   * "신청 열기" opens now (DEC-095 §3): an opening time still ahead and a closing time already passed
+   * are cleared, and a closing time still ahead stays.
+   */
+  private void openNow(FormRow form) {
+    Instant now = clock.instant();
+    Instant opensAt =
+        form.opensAt() != null && now.isBefore(form.opensAt()) ? null : form.opensAt();
+    Instant closesAt =
+        form.closesAt() != null && !now.isBefore(form.closesAt()) ? null : form.closesAt();
+    if (Objects.equals(opensAt, form.opensAt()) && Objects.equals(closesAt, form.closesAt())) {
+      return;
+    }
+    if (forms.updatePeriod(form.spaceId(), form.eventId(), form.id(), true, opensAt, closesAt)
+        != 1) {
+      throw new IllegalStateException("form period was not stored");
+    }
+  }
+
+  /**
+   * Saving the registration period (DEC-095 §3). Both keys come together and without the switches.
+   * A time turns the switch on (a reservation) and needs an ACTIVE event. Two nulls clear the
+   * period and keep the form as open or closed as it is right now.
+   */
+  private FormDetail updatePeriod(EventAccessGate.Opened opened, FormRow current, JsonNode body) {
+    for (String key : body.propertyNames()) {
+      if (!OPENS_AT.equals(key) && !CLOSES_AT.equals(key)) {
+        throw field(key);
+      }
+    }
+    if (!body.has(OPENS_AT)) {
+      throw field(OPENS_AT);
+    }
+    if (!body.has(CLOSES_AT)) {
+      throw field(CLOSES_AT);
+    }
+    Instant opensAt = parseTime(body.get(OPENS_AT), OPENS_AT);
+    Instant closesAt = parseTime(body.get(CLOSES_AT), CLOSES_AT);
+    Instant now = clock.instant();
+    if (closesAt != null
+        && (!now.isBefore(closesAt) || (opensAt != null && !opensAt.isBefore(closesAt)))) {
+      throw field(CLOSES_AT);
+    }
+    boolean accepting;
+    if (opensAt == null && closesAt == null) {
+      accepting = RegistrationWindow.open(current, now);
+    } else {
+      if (!ACTIVE.equals(opened.location().lifecycleStatus())) {
+        throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION);
+      }
+      accepting = true;
+    }
+    UUID spaceId = current.spaceId();
+    if (forms.updatePeriod(spaceId, current.eventId(), current.id(), accepting, opensAt, closesAt)
+        != 1) {
+      throw new IllegalStateException("form period was not stored");
+    }
+    return detail(spaceId, current.eventId(), current.id());
+  }
+
+  /** An ISO-8601 time with an offset, or null. Kept to the minute. */
+  private static Instant parseTime(JsonNode value, String name) {
+    if (value == null || value.isNull()) {
+      return null;
+    }
+    if (!value.isString()) {
+      throw field(name);
+    }
+    try {
+      return OffsetDateTime.parse(value.asString()).toInstant().truncatedTo(ChronoUnit.MINUTES);
+    } catch (DateTimeParseException exception) {
+      throw field(name);
+    }
   }
 
   @Transactional
@@ -426,6 +527,40 @@ public class OperatorFormService {
     if (start == null || end == null || FormSetup.days(start, end) > FormSetup.DAYS_MAX) {
       throw FieldRules.invalid("eventPeriod");
     }
+    saveSetup(spaceId, eventId, formId, actorId, body, start, end);
+    return detail(spaceId, eventId, formId);
+  }
+
+  /**
+   * Fits the event's form setup to a new event period in the caller's transaction (#252, DEC-092).
+   * The caller holds the event row lock, has checked {@code EVENT_UPDATE}, and has refused the
+   * change while the form has a submitted application, so nothing here is locked. A form without a
+   * setup, or no form, is left alone. The stored choices stay and only the day table is fitted to
+   * the new day count ({@link FormSetup#fitSchedule}); the questions, their date options, and the
+   * schedule's meal and worship items follow as on a setup save (DEC-070 §2, DEC-090).
+   */
+  public void followPeriod(
+      UUID spaceId, UUID eventId, UUID actorId, LocalDate start, LocalDate end) {
+    FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
+    if (form == null || form.setup() == null) {
+      return;
+    }
+    if (forms.countSubmitted(spaceId, eventId, form.id()) > 0) {
+      throw new IllegalStateException("period change reached a locked form");
+    }
+    JsonNode stored = json.readTree(form.setup());
+    ObjectNode body = FormSetup.fitSchedule(stored, FormSetup.days(start, end));
+    saveSetup(spaceId, eventId, form.id(), actorId, body, start, end);
+  }
+
+  private void saveSetup(
+      UUID spaceId,
+      UUID eventId,
+      UUID formId,
+      UUID actorId,
+      JsonNode body,
+      LocalDate start,
+      LocalDate end) {
     String storedSetup = forms.find(spaceId, eventId, formId).map(FormRow::setup).orElse(null);
     JsonNode stored = storedSetup == null ? null : json.readTree(storedSetup);
     FormSetup.Mode storedMode = stored == null ? null : MealSlots.mode(stored);
@@ -495,7 +630,6 @@ public class OperatorFormService {
     }
     // DEC-090 §1: the schedule working copy gets an item for every new meal and worship slot.
     slotFill.afterSetupSaved(spaceId, eventId, actorId);
-    return detail(spaceId, eventId, formId);
   }
 
   /**
@@ -622,6 +756,9 @@ public class OperatorFormService {
         form.id(),
         form.acceptingApplications(),
         form.acceptingEdits(),
+        RegistrationWindow.wire(form.opensAt()),
+        RegistrationWindow.wire(form.closesAt()),
+        RegistrationWindow.state(form, clock.instant()),
         fields,
         forms.countSubmitted(spaceId, eventId, formId) > 0,
         form.setup() == null ? null : json.readTree(form.setup()),

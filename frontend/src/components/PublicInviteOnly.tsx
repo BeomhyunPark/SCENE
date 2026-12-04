@@ -1,12 +1,19 @@
-import { useNavigate } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { queryKeys } from "../api/queryKeys";
+import { listMySpaces } from "../api/spaces";
 import pattern from "../assets/p01-04-hex-pattern.png";
-import { Button } from "./Button";
+import { ButtonLink } from "./ButtonLink";
 import { PublicHeader } from "./PublicHeader";
 import "./PublicJoinPending.css";
 
-/** Shown where organization search would be until join requests reach the server (#356). */
+/**
+ * Shown where organization search would be until join requests reach the server (#356). Someone
+ * with no organization may register one instead (DEC-097); a signed-out visitor is sent to login
+ * from there. An account that already belongs to an organization does not see that way.
+ */
 export function PublicInviteOnly() {
-  const navigate = useNavigate();
+  const spaces = useQuery({ queryKey: queryKeys.spaces, queryFn: listMySpaces });
+  const member = (spaces.data?.items.length ?? 0) > 0;
 
   return (
     <>
@@ -29,9 +36,14 @@ export function PublicInviteOnly() {
             </p>
           </div>
           <div className="public-pending__footer public-pending__footer--end">
-            <Button type="button" variant="primary" size={40} onClick={() => navigate("/events")}>
+            {member || spaces.isPending ? null : (
+              <ButtonLink variant="secondary" size={40} to="/register-organization">
+                새 교회·단체 등록
+              </ButtonLink>
+            )}
+            <ButtonLink variant="primary" size={40} to="/events">
               행사 화면으로
-            </Button>
+            </ButtonLink>
           </div>
         </section>
       </main>

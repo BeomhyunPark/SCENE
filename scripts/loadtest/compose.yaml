@@ -1,0 +1,58 @@
+# Load-test stack (J6, #594). The same path as production — nginx (frontend/nginx.conf) → backend → postgres —
+# with its own database, so the numbers are real without touching the operating DB.
+# Nothing here talks to Cloudflare. `web` listens on 127.0.0.1 only.
+#
+#   cd scripts/loadtest && docker compose up -d --wait     # starts on 127.0.0.1:${LOADTEST_PORT:-8088}
+#   docker compose down -v                                 # removes it and its data
+#
+# The backend runs the `local` profile: it is the production image and code, plus the dev login
+# (`POST /operator/auth/login`, local/test only) that lets the script act as an operator, and the
+# local check-in QR secret. Rate limits (scene.participant.*) are the production defaults.
+name: scene-loadtest
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: scene
+      POSTGRES_USER: scene
+      POSTGRES_PASSWORD: scene
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scene -d scene"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - loadtest-pg:/var/lib/postgresql/data
+
+  backend:
+    # On the home server this is the image the production stack already built (`docker images | grep scene-backend`).
+    image: ${LOADTEST_BACKEND_IMAGE:-scene-backend}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/scene
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError"
+      TZ: Asia/Seoul
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 30s
+
+  web:
+    image: nginx:1.29-alpine
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ../../frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:${LOADTEST_PORT:-8088}:80"
+
+volumes:
+  loadtest-pg:

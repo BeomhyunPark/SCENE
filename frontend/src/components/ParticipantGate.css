@@ -55,6 +55,14 @@
   letter-spacing: 0;
 }
 
+/* "이미 신청했다면 들어가기" (#555): a text link inside a body line. */
+.participant-gate__link {
+  color: var(--color-text-brand);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .participant-gate__form,
 .participant-gate__fields {
   display: flex;
@@ -107,6 +115,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  /* Full row so a `block` main action can fill it on a phone. */
+  align-self: stretch;
 }
 
 @media (max-width: 390px) {

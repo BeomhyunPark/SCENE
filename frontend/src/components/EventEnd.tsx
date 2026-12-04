@@ -5,11 +5,13 @@ import type { EventDetail } from "../api/events";
 import { isApiError } from "../api/errors";
 import { endEvent } from "../api/lifecycle";
 import { queryKeys } from "../api/queryKeys";
+import { BackLink } from "./BackLink";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { useEventOwner } from "./useEventOwner";
 import "./EventFlow.css";
+import { RetryButton } from "./RetryButton";
 
 export function EventEnd() {
   const { eventId = "" } = useParams();
@@ -75,8 +77,15 @@ function EndBody({
     return <Navigate to={`/events/${event.eventId}`} replace />;
   }
 
-  const shell = (children: ReactNode) => (
-    <OperatorShell title={event.name} spaceName={spaceName} eventName={event.name} eventHref={`/events/${event.eventId}`} framed>
+  const shell = (children: ReactNode, leading?: ReactNode) => (
+    <OperatorShell
+      title={event.name}
+      spaceName={spaceName}
+      eventName={event.name}
+      eventHref={`/events/${event.eventId}`}
+      framed
+      leading={leading}
+    >
       <div className="event-flow">{children}</div>
     </OperatorShell>
   );
@@ -88,9 +97,9 @@ function EndBody({
     return shell(
       <>
         <h2 className="event-flow__title">불러오지 못했어요</h2>
-        <Button type="button" variant="secondary" size={40} onClick={() => owner.reload()}>
+        <RetryButton onClick={() => owner.reload()}>
           다시 시도
-        </Button>
+        </RetryButton>
       </>,
     );
   }
@@ -99,10 +108,8 @@ function EndBody({
       <>
         <h2 className="event-flow__title">행사를 종료할 수 없어요</h2>
         <p className="event-flow__body">행사 Owner만 종료할 수 있어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => navigate(`/events/${event.eventId}/settings`)}>
-          돌아가기
-        </Button>
       </>,
+      <BackLink to={`/events/${event.eventId}/settings`} label="행사 설정" />,
     );
   }
   if (!fromSettings) {
@@ -113,10 +120,8 @@ function EndBody({
       <>
         <h2 className="event-flow__title">지금은 종료할 수 없어요</h2>
         <p className="event-flow__body">진행 중인 행사만 종료할 수 있어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => navigate(`/events/${event.eventId}/settings`)}>
-          돌아가기
-        </Button>
       </>,
+      <BackLink to={`/events/${event.eventId}/settings`} label="행사 설정" />,
     );
   }
   if (failed === "conflict") {

@@ -65,9 +65,6 @@ function renderAt(path: string) {
             spaceName="Local space"
             eventName="Local event"
             eventHref="/events/e1"
-            eventAreas={["participants", "tasks"]}
-            participantsHref="/events/e1/participants"
-            tasksHref="/events/e1/tasks"
           >
             <p>본문</p>
           </OperatorShell>
@@ -81,7 +78,7 @@ describe("operator shell", () => {
   it("highlights the participants item on the participants page", () => {
     renderAt("/events/e1/participants");
     expect(sidebar().getByRole("link", { name: "참가 현황" })).toHaveAttribute("aria-current", "page");
-    expect(sidebar().getByRole("link", { name: "Local event" })).not.toHaveAttribute("aria-current");
+    expect(sidebar().getByRole("link", { name: "홈" })).not.toHaveAttribute("aria-current");
   });
 
   it("keeps the participants item current on the setup page", () => {
@@ -91,7 +88,7 @@ describe("operator shell", () => {
 
   it("highlights the event on its home and tasks on the task list", () => {
     renderAt("/events/e1");
-    expect(sidebar().getByRole("link", { name: "Local event" })).toHaveAttribute("aria-current", "page");
+    expect(sidebar().getByRole("link", { name: "홈" })).toHaveAttribute("aria-current", "page");
     cleanup();
     renderAt("/events/e1/tasks/task-1");
     expect(sidebar().getByRole("link", { name: "준비 업무" })).toHaveAttribute("aria-current", "page");
@@ -140,7 +137,7 @@ describe("operator shell", () => {
     cleanup();
     renderAt("/events/e1/settings");
     expect(sidebar().getByRole("link", { name: "설정" })).toHaveAttribute("aria-current", "page");
-    expect(sidebar().getByRole("link", { name: "Local event" })).not.toHaveAttribute("aria-current");
+    expect(sidebar().getByRole("link", { name: "홈" })).not.toHaveAttribute("aria-current");
     cleanup();
     renderAt("/events/e1/areas");
     expect(sidebar().queryByRole("link", { name: "다른 기능 시작" })).not.toBeInTheDocument();
@@ -215,9 +212,6 @@ function renderDrawerAt(path: string, event = false) {
               spaceName="Local space"
               eventName="Local event"
               eventHref="/events/e1"
-              eventAreas={["participants", "tasks"]}
-              participantsHref="/events/e1/participants"
-              tasksHref="/events/e1/tasks"
             >
               <Where />
             </OperatorShell>
@@ -298,11 +292,11 @@ describe("phone menu drawer (#368)", () => {
     const dialog = openDrawer();
     expect(document.querySelector(".operator-shell__main")).toHaveAttribute("inert");
     expect(document.querySelector(".operator-shell__sidebar")).toHaveAttribute("inert");
-    const close = within(dialog).getByRole("button", { name: "메뉴 닫기" });
+    const logo = within(dialog).getByRole("link", { name: "SCENE 홈" });
     const accountButton = within(dialog).getByRole("button", { name: /^계정과 조직/ });
     accountButton.focus();
     fireEvent.keyDown(document, { key: "Tab" });
-    expect(close).toHaveFocus();
+    expect(logo).toHaveFocus();
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
     expect(accountButton).toHaveFocus();
   });
@@ -310,7 +304,7 @@ describe("phone menu drawer (#368)", () => {
   it("shows the event menus inside an event and opens 운영 멤버", () => {
     renderDrawerAt("/events/e1", true);
     const dialog = openDrawer();
-    expect(within(dialog).getByRole("link", { name: "Local event" })).toHaveAttribute("aria-current", "page");
+    expect(within(dialog).getByRole("link", { name: "홈" })).toHaveAttribute("aria-current", "page");
     for (const label of ["준비 업무", "참가 현황", "현장 운영", "조 편성", "운영 멤버", "설정"]) {
       expect(within(dialog).getByRole("link", { name: label })).toBeInTheDocument();
     }
@@ -321,7 +315,7 @@ describe("phone menu drawer (#368)", () => {
 
     const again = openDrawer();
     expect(within(again).getByRole("link", { name: "운영 멤버" })).toHaveAttribute("aria-current", "page");
-    expect(within(again).getByRole("link", { name: "Local event" })).not.toHaveAttribute("aria-current");
+    expect(within(again).getByRole("link", { name: "홈" })).not.toHaveAttribute("aria-current");
   });
 
   it("renders the drawer outside the collapsible sidebar, so collapse never applies to it", () => {
@@ -363,7 +357,7 @@ describe("phone bottom bar (#368)", () => {
     expect(bar().getByRole("link", { name: "홈" })).not.toHaveAttribute("aria-current");
   });
 
-  it("leaves 조 편성 to 전체 메뉴 and skips 참가 현황 when the event has not turned it on", () => {
+  it("leaves 조 편성 to 전체 메뉴 and offers 참가 현황 on every event screen (#517)", () => {
     renderRoutes(
       "/events/e1/groups",
       <Routes>
@@ -380,6 +374,7 @@ describe("phone bottom bar (#368)", () => {
     expect(barLinks()).toEqual([
       ["홈", "/events/e1"],
       ["현장 운영", "/events/e1/field"],
+      ["참가 현황", "/events/e1/participants"],
       ["알림", "/events/e1/notifications"],
     ]);
     expect(bar().queryAllByRole("link").filter((link) => link.hasAttribute("aria-current"))).toEqual([]);
@@ -405,5 +400,23 @@ describe("phone bottom bar (#368)", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(all).toHaveFocus();
+  });
+});
+
+describe("logo goes home", () => {
+  afterEach(() => localStorage.clear());
+
+  it("sidebar logo goes to the event list from inside an event", () => {
+    renderDrawerAt("/events/e1/settings", true);
+    fireEvent.click(screen.getByRole("link", { name: "SCENE 홈" }));
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/events$/);
+  });
+
+  it("drawer logo closes the drawer and goes to the event list", () => {
+    renderDrawerAt("/settings");
+    const dialog = openDrawer();
+    fireEvent.click(within(dialog).getByRole("link", { name: "SCENE 홈" }));
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/events$/);
+    expect(screen.queryByRole("dialog", { name: "운영 메뉴" })).toBeNull();
   });
 });

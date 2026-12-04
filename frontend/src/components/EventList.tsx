@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import calendarPlus from "../assets/event-nav/calendar-plus.svg";
 import plus from "../assets/event-nav/plus.svg";
@@ -9,11 +9,13 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { useCurrentSpace } from "../api/useCurrentSpace";
 import { prototypeScreensEnabled } from "../prototypeScreens";
-import { Button } from "./Button";
-import { eventContext, lifecycleLabel, operatorRoleLabel } from "./eventFormat";
+import { ButtonLink } from "./ButtonLink";
+import { Pagination } from "./Pagination";
+import { eventDateRange, lifecycleClosed, lifecycleLabel, lifecycleTone, operatorRoleLabel } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import "./EventList.css";
+import { RetryButton } from "./RetryButton";
 
 const PAGE_SIZE = 50;
 const OPERATED_PAGE_SIZE = 100;
@@ -40,14 +42,9 @@ export function EventList() {
       <OperatorStatus
         message="불러오지 못했어요."
         action={
-          <Button
-            type="button"
-            variant="secondary"
-            size={40}
-            onClick={() => (spaces.isError ? reloadQuery(spaces) : reloadQuery(operated))}
-          >
+          <RetryButton onClick={() => (spaces.isError ? reloadQuery(spaces) : reloadQuery(operated))}>
             다시 시도
-          </Button>
+          </RetryButton>
         }
       />
     );
@@ -64,27 +61,21 @@ export function EventList() {
     />
   );
   if (!spaces.space && (operated.data?.page.totalItems ?? 0) > 0) {
+    // No organization of their own, only events they help on: they may still register one
+    // (DEC-097), from a quiet line under the list.
     return (
       <OperatorShell title="행사" framed>
-        <div className="event-list__body">{collaborations}</div>
+        <div className="event-list__body">
+          {collaborations}
+          <Link className="event-list__register scene-press scene-press--text" to="/register-organization">
+            새 교회·단체 등록
+          </Link>
+        </div>
       </OperatorShell>
     );
   }
   if (!spaces.space) {
-    return (
-      <OperatorShell title="행사" framed>
-        <div className="event-list__body">
-          <section className="event-list__empty">
-            <h3 className="event-list__empty-title">아직 들어간 조직이 없어요</h3>
-            {prototypeScreensEnabled() ? (
-              <Link to="/find-organization">조직 찾기</Link>
-            ) : (
-              <p className="event-list__empty-copy">운영진에게 받은 초대 링크로 들어와 주세요.</p>
-            )}
-          </section>
-        </div>
-      </OperatorShell>
-    );
+    return <NoOrganization />;
   }
 
   return (
@@ -94,6 +85,27 @@ export function EventList() {
       mayCreate={mayCreateEvents(spaces.space.role)}
       extra={collaborations}
     />
+  );
+}
+
+/** No organization and no event: come in by an invitation link, or register one (DEC-097). */
+function NoOrganization() {
+  return (
+    <OperatorShell title="행사" framed>
+      <div className="event-list__body">
+        <section className="event-list__empty">
+          <h3 className="event-list__empty-title">아직 들어간 조직이 없어요</h3>
+          {prototypeScreensEnabled() ? (
+            <Link to="/find-organization">조직 찾기</Link>
+          ) : (
+            <p className="event-list__empty-copy">운영진에게 받은 초대 링크로 들어와 주세요.</p>
+          )}
+          <ButtonLink variant="primary" size={40} to="/register-organization">
+            새 교회·단체 등록
+          </ButtonLink>
+        </section>
+      </div>
+    </OperatorShell>
   );
 }
 
@@ -118,7 +130,6 @@ function Collaborations({
   onRetry: () => void;
   lead: boolean;
 }) {
-  const navigate = useNavigate();
   if (failed) {
     return (
       <section className="event-list__collab" aria-labelledby="collab-title">
@@ -126,9 +137,9 @@ function Collaborations({
           협력 중인 행사
         </h2>
         <p className="event-list__support">협력 중인 행사를 불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={onRetry}>
+        <RetryButton onClick={onRetry}>
           다시 시도
-        </Button>
+        </RetryButton>
       </section>
     );
   }
@@ -148,44 +159,82 @@ function Collaborations({
         </div>
         <p className="event-list__count">{`${items.length}개의 행사`}</p>
       </div>
-      <ul className="event-list__rows">
-        {items.map((event) => (
-          <li key={event.eventId}>
-            <button
-              className="event-list__row scene-press scene-press--card"
-              type="button"
-              onClick={() => navigate(`/events/${event.eventId}`)}
-            >
-              <span className="event-list__row-main">
-                <span className="event-list__row-name">{event.name}</span>
-                <span className="event-list__row-org">
-                  {event.spaceName} · {operatorRoleLabel(event.eventRole)}
-                </span>
-              </span>
-              <span>{eventContext(event)}</span>
-              <span className="event-list__badge">{lifecycleLabel(event.lifecycleStatus)}</span>
-              <span className="scene-chevron" aria-hidden="true" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      {totalPages > 1 ? (
-        <div className="event-list__pages">
-          {Array.from({ length: totalPages }, (_, index) => (
-            <Button
-              key={index}
-              type="button"
-              variant={index === page ? "primary" : "tertiary"}
-              size={32}
-              aria-current={index === page ? "page" : undefined}
-              onClick={() => onPage(index)}
-            >
-              {index + 1}
-            </Button>
-          ))}
-        </div>
-      ) : null}
+      <GroupedRows
+        items={items}
+        row={(event) => <EventRow event={event} org={`${event.spaceName} · ${operatorRoleLabel(event.eventRole)}`} />}
+      />
+      <Pagination className="event-list__pages" page={page} totalPages={totalPages} onPage={onPage} />
     </section>
+  );
+}
+
+/**
+ * Running and preparing events, then ended ones as a separate group a step below. The server sends
+ * them in that order (#610); grouping here keeps a page that holds both kinds split the same way.
+ */
+function GroupedRows<T extends { eventId: string; lifecycleStatus: string }>({
+  items,
+  row,
+}: {
+  items: T[];
+  row: (event: T) => ReactNode;
+}) {
+  const open = items.filter((event) => !lifecycleClosed(event.lifecycleStatus));
+  const closed = items.filter((event) => lifecycleClosed(event.lifecycleStatus));
+  return (
+    <>
+      {[open, closed].map((group, index) =>
+        group.length > 0 ? (
+          <ul key={index} className={index === 1 && open.length > 0 ? "event-list__rows event-list__rows--closed" : "event-list__rows"}>
+            {group.map((event) => (
+              <li key={event.eventId}>{row(event)}</li>
+            ))}
+          </ul>
+        ) : null,
+      )}
+    </>
+  );
+}
+
+/**
+ * One event row, laid out like the Venture Companies list (Figma 20:6821): name, dates and place in
+ * columns, then a status badge with a dot. Ended events are quieter so the live and preparing ones
+ * stand out. Below 1024px the dates and place fold under the name.
+ */
+function EventRow({
+  event,
+  org,
+}: {
+  event: {
+    eventId: string;
+    name: string;
+    lifecycleStatus: string;
+    startDate?: string | null;
+    endDate?: string | null;
+    place?: string | null;
+  };
+  org?: string;
+}) {
+  const ended = lifecycleClosed(event.lifecycleStatus);
+  return (
+    <Link
+      className={`event-list__row scene-press scene-press--card${ended ? " event-list__row--ended" : ""}`}
+      to={`/events/${event.eventId}`}
+    >
+      <span className="event-list__row-main">
+        <span className="event-list__row-name">{event.name}</span>
+        {org ? <span className="event-list__row-org">{org}</span> : null}
+      </span>
+      <span className="event-list__row-facts">
+        <span className="event-list__row-date">{eventDateRange(event)}</span>
+        <span className="event-list__row-place">{event.place ?? ""}</span>
+      </span>
+      <span className={`event-list__status event-list__status--${lifecycleTone(event.lifecycleStatus)}`}>
+        <span className="event-list__status-dot" aria-hidden="true" />
+        {lifecycleLabel(event.lifecycleStatus)}
+      </span>
+      <span className="scene-chevron" aria-hidden="true" />
+    </Link>
   );
 }
 
@@ -200,7 +249,6 @@ function EventRows({
   mayCreate: boolean;
   extra?: ReactNode;
 }) {
-  const navigate = useNavigate();
   const [page, setPage] = useState(0);
   const events = useQuery({
     queryKey: queryKeys.events(spaceId, page),
@@ -214,15 +262,9 @@ function EventRows({
       framed
       action={
         mayCreate ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size={40}
-            className="event-list__new"
-            onClick={() => navigate("/events/new")}
-          >
+          <ButtonLink variant="secondary" size={40} className="event-list__new" to="/events/new">
             <img src={plus} alt="" />새 행사
-          </Button>
+          </ButtonLink>
         ) : undefined
       }
     >
@@ -236,9 +278,12 @@ function EventRows({
         </div>
         {events.isPending ? <p className="event-list__support">불러오는 중이에요.</p> : null}
         {events.isError ? (
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(events)}>
-            다시 시도
-          </Button>
+          <>
+            <p className="event-list__support">불러오지 못했어요.</p>
+            <RetryButton onClick={() => reloadQuery(events)}>
+              다시 시도
+            </RetryButton>
+          </>
         ) : null}
         {events.data && events.data.page.totalItems === 0 ? (
           <section className="event-list__empty">
@@ -251,9 +296,9 @@ function EventRows({
                 <p className="event-list__empty-copy">
                   행사를 먼저 만들고 참가자, 준비 업무와 일정은 필요할 때 시작해요.
                 </p>
-                <Button type="button" variant="primary" size={40} onClick={() => navigate("/events/new")}>
+                <ButtonLink variant="primary" size={40} to="/events/new">
                   첫 행사 만들기
-                </Button>
+                </ButtonLink>
               </>
             ) : (
               <>
@@ -264,38 +309,10 @@ function EventRows({
           </section>
         ) : null}
         {events.data && events.data.items.length > 0 ? (
-          <ul className="event-list__rows">
-            {events.data.items.map((event) => (
-              <li key={event.eventId}>
-                <button
-                  className="event-list__row scene-press scene-press--card"
-                  type="button"
-                  onClick={() => navigate(`/events/${event.eventId}`)}
-                >
-                  <span className="event-list__row-name">{event.name}</span>
-                  <span>{eventContext(event)}</span>
-                  <span className="event-list__badge">{lifecycleLabel(event.lifecycleStatus)}</span>
-                  <span className="scene-chevron" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
+          <GroupedRows items={events.data.items} row={(event) => <EventRow event={event} />} />
         ) : null}
-        {events.data && events.data.page.totalPages > 1 ? (
-          <div className="event-list__pages">
-            {Array.from({ length: events.data.page.totalPages }, (_, index) => (
-              <Button
-                key={index}
-                type="button"
-                variant={index === page ? "primary" : "tertiary"}
-                size={32}
-                aria-current={index === page ? "page" : undefined}
-                onClick={() => setPage(index)}
-              >
-                {index + 1}
-              </Button>
-            ))}
-          </div>
+        {events.data ? (
+          <Pagination className="event-list__pages" page={page} totalPages={events.data.page.totalPages} onPage={setPage} />
         ) : null}
         {extra}
       </div>

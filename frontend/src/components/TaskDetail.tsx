@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useNavigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
 import { getMyPermissions, listOperators } from "../api/operators";
@@ -18,22 +17,20 @@ import {
   type TaskDetail as TaskBody,
   type TaskProgress,
 } from "../api/tasks";
+import { BackLink } from "./BackLink";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
-import { markEventArea, readEventAreas } from "./eventLocalState";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import { Select } from "./Select";
 import { blockedCopy, taskFieldCopy, taskStatusLabel } from "./taskCopy";
 import { periodText } from "./taskMonth";
 import "./TaskDetail.css";
+import { RetryButton } from "./RetryButton";
 
 export function TaskDetail() {
   const { eventId = "", taskId = "" } = useParams();
-  useEffect(() => {
-    if (eventId) markEventArea(eventId, "tasks");
-  }, [eventId]);
   return (
     <EventScreen eventId={eventId}>
       {(event, spaceName) => <Detail event={event} spaceName={spaceName} taskId={taskId} />}
@@ -45,7 +42,6 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const eventId = event.eventId;
-  const areas = [...new Set([...readEventAreas(eventId), "tasks"])];
   const task = useQuery({
     queryKey: queryKeys.task(eventId, taskId),
     queryFn: () => getTask(eventId, taskId),
@@ -187,11 +183,15 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   if (task.isPending) return <OperatorStatus title="준비 업무" busy message="불러오는 중이에요." spaceName={spaceName} />;
   if (alert === "업무를 찾을 수 없어요." || isApiError(task.error, "RESOURCE_NOT_FOUND")) {
     return (
-      <OperatorShell title="준비 업무" spaceName={spaceName} eventName={event.name}>
-        <p role="alert">업무를 찾을 수 없어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => navigate(`/events/${eventId}/tasks`)}>
-          목록으로
-        </Button>
+      <OperatorShell
+        title="준비 업무"
+        spaceName={spaceName}
+        eventName={event.name}
+        leading={<BackLink to={`/events/${eventId}/tasks`} label="업무 목록" />}
+      >
+        <div className="operator-status">
+          <p role="alert">업무를 찾을 수 없어요.</p>
+        </div>
       </OperatorShell>
     );
   }
@@ -202,9 +202,9 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
         message="불러오지 못했어요."
         spaceName={spaceName}
         action={
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(task)}>
+          <RetryButton onClick={() => reloadQuery(task)}>
             다시 시도
-          </Button>
+          </RetryButton>
         }
       />
     );
@@ -219,14 +219,9 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
-      eventAreas={areas}
-      participantsHref={areas.includes("participants") ? `/events/${eventId}/participants` : undefined}
-      tasksHref={`/events/${eventId}/tasks`}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={`/events/${eventId}/tasks`} aria-label="업무 목록">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={`/events/${eventId}/tasks`} label="업무 목록" />
       }
     >
       <div className="task-detail">
@@ -424,10 +419,10 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
               )}
               {canWrite ? (
                 <div className="task-detail__quiet">
-                  <Button type="button" variant="tertiary" size={40} onClick={() => setConfirm("cancel")}>
+                  <Button type="button" variant="danger-text" size={40} onClick={() => setConfirm("cancel")}>
                     업무 취소
                   </Button>
-                  <Button type="button" variant="tertiary" size={40} onClick={() => setConfirm("delete")}>
+                  <Button type="button" variant="danger-text" size={40} onClick={() => setConfirm("delete")}>
                     업무 삭제
                   </Button>
                 </div>
@@ -442,15 +437,11 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
         <ConfirmDialog
           title={confirm === "delete" ? "업무를 삭제할까요?" : "업무를 취소할까요?"}
           onClose={() => setConfirm(null)}
-          footer={
+          dismiss="닫기"
+          actions={
             <>
-              <Button type="button" variant="tertiary" size={40} onClick={() => setConfirm(null)}>
-                닫기
-              </Button>
-              <Button
-                type="button"
+              <DialogAction
                 variant="danger"
-                size={40}
                 onClick={() => {
                   const mode = confirm;
                   setConfirm(null);
@@ -465,7 +456,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
                 }}
               >
                 {confirm === "delete" ? "삭제" : "업무 취소"}
-              </Button>
+              </DialogAction>
             </>
           }
         >

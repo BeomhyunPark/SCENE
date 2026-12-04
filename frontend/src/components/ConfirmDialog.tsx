@@ -1,5 +1,17 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
+import { Button, type ButtonProps, type ButtonSize } from "./Button";
 import "./ConfirmDialog.css";
+
+/**
+ * Footer buttons share one size per screen kind (docs/design/danger-and-dialog-buttons.md):
+ * 40 on wide operator screens, 48 on narrow field and participant screens.
+ */
+const FooterSize = createContext<ButtonSize>(40);
+
+/** A footer button of a ConfirmDialog. The dialog sets its size; the caller picks the variant. */
+export function DialogAction(props: Omit<ButtonProps, "size">) {
+  return <Button type="button" {...props} size={useContext(FooterSize)} />;
+}
 
 function focusableIn(dialog: HTMLElement) {
   return [...dialog.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea")].filter(
@@ -10,14 +22,23 @@ function focusableIn(dialog: HTMLElement) {
 export function ConfirmDialog({
   title,
   children,
-  footer,
+  dismiss,
+  dismissDisabled = false,
+  actions,
   onClose,
+  touch = false,
   scroll = false,
 }: {
   title: string;
   children: ReactNode;
-  footer: ReactNode;
+  /** Label of the button that only closes the dialog. It is always the quiet secondary button and calls onClose. */
+  dismiss: string;
+  dismissDisabled?: boolean;
+  /** The deciding buttons, as DialogAction, placed after the dismiss button. */
+  actions?: ReactNode;
   onClose: () => void;
+  /** Narrow field or participant screen: 48px footer buttons instead of 40px. */
+  touch?: boolean;
   /** Long bodies scroll inside the panel so the footer stays reachable on a phone. */
   scroll?: boolean;
 }) {
@@ -79,7 +100,14 @@ export function ConfirmDialog({
           {title}
         </h2>
         <div className="confirm-dialog__body">{children}</div>
-        <div className="confirm-dialog__footer">{footer}</div>
+        <div className="confirm-dialog__footer">
+          <FooterSize.Provider value={touch ? 48 : 40}>
+            <DialogAction variant="secondary" disabled={dismissDisabled} onClick={() => onCloseRef.current()}>
+              {dismiss}
+            </DialogAction>
+            {actions}
+          </FooterSize.Provider>
+        </div>
       </div>
     </div>
   );

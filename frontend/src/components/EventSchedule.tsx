@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { BackLink } from "./BackLink";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
 import { reloadQuery } from "../api/queryClient";
@@ -15,19 +15,21 @@ import {
   type ScheduleItem,
 } from "../api/schedule";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { SegmentedControl } from "./SegmentedControl";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
-import { readEventAreas } from "./eventLocalState";
 import { OperatorShell } from "./OperatorShell";
 import { categoryLabel, commonFailure, itemTime, publishedText, useScheduleBoard, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import { initialDay, scheduleNowNext } from "./participant/scheduleNow";
+import { draftAfterPublish, withDraftOutcome, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
 import { Timetable, type TimetableColumn } from "./Timetable";
 import { useWideTimetable } from "./useWideTimetable";
 import { clockOf, isPast, nowLineMinute, nowOnDay, zonedClock } from "./timetable";
 import { useMinuteClock } from "./useMinuteClock";
 import "./EventGroups.css";
 import "./EventSchedule.css";
+import { RetryButton } from "./RetryButton";
 
 export type ScheduleNotice = { tone: "success" | "info" | "error"; text: string };
 
@@ -65,14 +67,9 @@ export function ScheduleShell({
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
-      eventAreas={readEventAreas(event.eventId)}
-      participantsHref={`${eventHref}/participants`}
-      tasksHref={`${eventHref}/tasks`}
       framed
       leading={
-        <Link className="event-home__back scene-press scene-press--text" to={back} aria-label={back === eventHref ? "행사 홈으로" : "일정표로"}>
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={back} label={back === eventHref ? "행사 홈으로" : "일정표로"} />
       }
     >
       <div className={`event-schedule${board ? " event-schedule--board" : ""}`}>{children}</div>
@@ -97,9 +94,9 @@ function ScheduleFrame({ event, spaceName }: { event: EventDetail; spaceName?: s
           ) : board.isError ? (
             <div className="event-groups__inline-error">
               <p>일정표를 불러오지 못했어요.</p>
-              <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(board)}>
+              <RetryButton onClick={() => reloadQuery(board)}>
                 다시 시도
-              </Button>
+              </RetryButton>
             </div>
           ) : (
             <p className="event-groups__muted">일정표를 불러오는 중이에요.</p>
@@ -122,7 +119,8 @@ function Head({ context, actions }: { context: string; actions?: ReactNode }) {
   );
 }
 
-type Publishing = { stale: boolean; notify: boolean };
+/** `notice`: "공지도 올리기" (C7) — open the notice editor with the changes filled in after publishing. */
+type Publishing = { stale: boolean; notify: boolean; notice: boolean };
 
 function Board({ eventId, context, board, fetching }: { eventId: string; context: string; board: ScheduleBoard; fetching: boolean }) {
   const eventHref = `/events/${eventId}`;
@@ -130,7 +128,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const { mayWrite, pending } = useScheduleWrite(eventId);
+  const { mayWrite, pending, mayWriteNotices } = useScheduleWrite(eventId);
   const blocked = writeBlocked(board, mayWrite, pending);
   const editable = blocked === null && !pending;
   const noPeriod = board.days.length === 0;
@@ -174,13 +172,21 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
     if (!publishing) return;
     setBusy(true);
     try {
+      const before = publishing.notice ? await readBeforePublish(eventId) : null;
       const result = await publishSchedule(eventId, board.boardVersion, publishing.notify);
+      let text = result.result === "PUBLISHED" ? publishedText(result, publishing.notify, "공개했어요.") : "이미 공개된 내용과 같아요. 바뀐 것이 없어요.";
+      if (publishing.notice && result.result === "PUBLISHED") {
+        const outcome = await draftAfterPublish(eventId, before, result);
+        if (outcome.kind === "draft") {
+          const state: ScheduleNoticeDraftState = { scheduleDraft: { ...outcome.draft, lead: text } };
+          navigate(`${eventHref}/notices/new`, { state });
+          return;
+        }
+        text = withDraftOutcome(text, outcome);
+      }
       setPublishing(null);
       setOutside([]);
-      setNotice({
-        tone: result.result === "PUBLISHED" ? "success" : "info",
-        text: result.result === "PUBLISHED" ? publishedText(result, publishing.notify, "공개했어요.") : "이미 공개된 내용과 같아요. 바뀐 것이 없어요.",
-      });
+      setNotice({ tone: result.result === "PUBLISHED" ? "success" : "info", text });
     } catch (error) {
       if (isApiError(error, "CONCURRENT_MODIFICATION")) {
         // Show the newest board in the same dialog and ask again.
@@ -214,7 +220,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
               <Link className="scene-button scene-button--secondary scene-button--size-40 event-schedule__add" to={addHref}>
                 <span className="scene-button__label">+ 일정 추가</span>
               </Link>
-              <Button type="button" variant="primary" size={40} disabled={busy} onClick={() => setPublishing({ stale: false, notify: true })}>
+              <Button type="button" variant="primary" size={40} disabled={busy} onClick={() => setPublishing({ stale: false, notify: true, notice: false })}>
                 공개
               </Button>
             </>
@@ -269,14 +275,16 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
             </Button>
           ) : null}
           {wideScreen && board.days.length > 1 ? (
-            <div className="event-schedule__view-switch" role="group" aria-label="보기">
-              <Button type="button" variant={allDays ? "primary" : "secondary"} size={32} aria-pressed={allDays} onClick={() => setAllDays(true)}>
-                행사 전체
-              </Button>
-              <Button type="button" variant={allDays ? "secondary" : "primary"} size={32} aria-pressed={!allDays} onClick={() => setAllDays(false)}>
-                하루 보기
-              </Button>
-            </div>
+            <SegmentedControl
+              className="event-schedule__view-switch"
+              label="보기"
+              options={[
+                { value: "all", label: "행사 전체" },
+                { value: "day", label: "하루 보기" },
+              ]}
+              value={allDays ? "all" : "day"}
+              onChange={(next) => setAllDays(next === "all")}
+            />
           ) : null}
         </div>
       ) : null}
@@ -329,7 +337,9 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
           board={board}
           publishing={publishing}
           busy={busy}
+          offerNotice={mayWriteNotices}
           onNotify={(notify) => setPublishing({ ...publishing, notify })}
+          onNotice={(notice) => setPublishing({ ...publishing, notice })}
           onClose={() => setPublishing(null)}
           onPublish={() => void publish()}
         />
@@ -345,13 +355,9 @@ function ItemList({ items, board, eventHref, editable, label }: { items: Schedul
         const body = <ItemSummary item={item} board={board} />;
         return (
           <li key={item.itemId} className={`event-schedule__item${item.publishState === "UNCHANGED" ? "" : " event-schedule__item--pending"}`}>
-            {editable ? (
-              <Link className="event-schedule__row scene-press scene-press--row" to={`${eventHref}/schedule/${item.itemId}`} aria-label={`${item.startTime} ${item.title} 고치기`}>
-                {body}
-              </Link>
-            ) : (
-              <div className="event-schedule__row">{body}</div>
-            )}
+            <Link className="event-schedule__row scene-press scene-press--row" to={`${eventHref}/schedule/${item.itemId}`} aria-label={itemLinkLabel(item, editable)}>
+              {body}
+            </Link>
           </li>
         );
       })}
@@ -415,29 +421,25 @@ function BoardTimetable({
         if (item.publishState !== "UNCHANGED") classes.push("event-schedule__block--pending");
         const body = <ItemSummary item={item} board={board} now={item.itemId === nowId} next={item.itemId === nextId} />;
         // A narrow block may draw only part of the time; the whole line stays in the tooltip.
-        const fullText = [itemTime(item), item.title, item.place].filter(Boolean).join(" · ");
+        const fullText = [itemTime(item), item.title, item.place, item.description].filter(Boolean).join(" · ");
+        // Every operator opens the item; without SCHEDULE_WRITE it is read-only, so STAFF see the 설명 (C8).
         return {
           key: item.itemId,
           className: classes.join(" "),
           current: item.itemId === nowId,
-          content: editable ? (
-            <Link
-              className="event-schedule__row timetable__content"
-              to={`${eventHref}/schedule/${item.itemId}`}
-              aria-label={`${item.startTime} ${item.title} 고치기`}
-              title={fullText}
-            >
+          content: (
+            <Link className="event-schedule__row timetable__content" to={`${eventHref}/schedule/${item.itemId}`} aria-label={itemLinkLabel(item, editable)} title={fullText}>
               {body}
             </Link>
-          ) : (
-            <div className="event-schedule__row timetable__content" title={fullText}>
-              {body}
-            </div>
           ),
         };
       }}
     />
   );
+}
+
+function itemLinkLabel(item: ScheduleItem, editable: boolean): string {
+  return `${item.startTime} ${item.title} ${editable ? "고치기" : "보기"}`;
 }
 
 function ItemSummary({ item, board, now = false, next = false }: { item: ScheduleItem; board: ScheduleBoard; now?: boolean; next?: boolean }) {
@@ -451,13 +453,14 @@ function ItemSummary({ item, board, now = false, next = false }: { item: Schedul
         </span>
         {now ? <span className="event-schedule__tag event-schedule__tag--now timetable__badge">지금</span> : null}
         {next ? <span className="event-schedule__tag event-schedule__tag--next timetable__badge">다음</span> : null}
+        {/* On the time line so a one-hour block still shows who it is for (C8). */}
+        {item.audience !== "ALL" ? <span className="event-schedule__tag event-schedule__tag--audience timetable__badge">{AUDIENCE_LABEL[item.audience]}만</span> : null}
       </span>
       <span className="event-schedule__main">
         <span className="event-schedule__title timetable__title">{item.title}</span>
         {item.place ? <span className="event-schedule__place timetable__place">{item.place}</span> : null}
         <span className="event-schedule__tags timetable__tags">
           <span className="event-schedule__tag">{categoryLabel(item)}</span>
-          {item.audience !== "ALL" ? <span className="event-schedule__tag event-schedule__tag--audience">{AUDIENCE_LABEL[item.audience]}만</span> : null}
           {item.slotId ? <span className="event-schedule__tag">{slot ? `${slot.label} 칸` : "신청서에 없는 칸"}</span> : null}
           {item.publishState === "ADDED" ? <span className="event-schedule__tag event-schedule__tag--pending">새 항목 · 공개 안 됨</span> : null}
           {item.publishState === "CHANGED" ? <span className="event-schedule__tag event-schedule__tag--pending">바뀜 · 공개 안 됨</span> : null}
@@ -472,14 +475,18 @@ function PublishDialog({
   board,
   publishing,
   busy,
+  offerNotice,
   onNotify,
+  onNotice,
   onClose,
   onPublish,
 }: {
   board: ScheduleBoard;
   publishing: Publishing;
   busy: boolean;
+  offerNotice: boolean;
   onNotify: (notify: boolean) => void;
+  onNotice: (notice: boolean) => void;
   onClose: () => void;
   onPublish: () => void;
 }) {
@@ -493,14 +500,12 @@ function PublishDialog({
       title="일정표를 공개할까요?"
       scroll
       onClose={onClose}
-      footer={
+      dismiss="취소"
+      actions={
         <>
-          <Button type="button" variant="tertiary" size={40} onClick={onClose}>
-            취소
-          </Button>
-          <Button type="button" variant="primary" size={40} disabled={busy} onClick={onPublish}>
+          <DialogAction variant="primary" disabled={busy} onClick={onPublish}>
             {busy ? "공개하는 중" : "공개"}
-          </Button>
+          </DialogAction>
         </>
       }
     >
@@ -521,7 +526,21 @@ function PublishDialog({
           <span className="event-schedule__hint">오타 수정처럼 알릴 필요가 없으면 꺼 주세요. 꺼도 일정표는 바로 바뀌어요.</span>
         </span>
       </label>
+      {offerNotice && !first && !nothing ? <NoticeChoice checked={publishing.notice} onChange={onNotice} /> : null}
     </ConfirmDialog>
+  );
+}
+
+/** "공지도 올리기" (C7): not on the first publish, and only with NOTICE_WRITE. */
+export function NoticeChoice({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="event-schedule__check">
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <span>
+        공지도 올리기
+        <span className="event-schedule__hint">공개한 뒤 바뀐 내용이 채워진 공지 쓰기가 열려요. 고친 뒤 발행해요.</span>
+      </span>
+    </label>
   );
 }
 

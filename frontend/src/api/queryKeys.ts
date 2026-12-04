@@ -8,8 +8,14 @@ export const queryKeys = {
   eventNames: (spaceId: string) => ["spaces", spaceId, "event-names"] as const,
   leavePreview: (spaceId: string) => ["spaces", spaceId, "leave-preview"] as const,
   spaceMembers: (spaceId: string) => ["spaces", spaceId, "members"] as const,
+  spaceProfile: (spaceId: string) => ["spaces", spaceId, "profile"] as const,
   spaceInvitations: (spaceId: string) => ["spaces", spaceId, "invitations"] as const,
   event: (eventId: string) => ["events", eventId] as const,
+  /** The event's short participant address code (#555). */
+  eventEntry: (eventId: string) => ["events", eventId, "entry"] as const,
+  /** Whether the server has an AI key (DEC-099). Not per event. */
+  noticePolish: ["notice-polish"] as const,
+  taskSuggest: ["task-suggest"] as const,
   retrospective: (eventId: string) => ["events", eventId, "retrospective"] as const,
   /** Every task list and detail of an event, e.g. after an operator removal clears assignees. */
   allTasks: (eventId: string) => ["events", eventId, "tasks"] as const,
@@ -54,8 +60,11 @@ export const queryKeys = {
   operatorUpdates: (eventId: string) => ["events", eventId, "operator-updates"] as const,
   /** Every page of the operator's notification list of one event (#436). */
   operatorNotifications: (eventId: string) => ["events", eventId, "operator-notifications"] as const,
+  /** 기록 (I7 #280): one list per filter; `null` is 전체. */
+  history: (eventId: string, category: string | null) => ["events", eventId, "history", category ?? "ALL"] as const,
   applicationRevisions: (eventId: string, applicationId: string) =>
     ["events", eventId, "applications", "revisions", applicationId] as const,
+  publicEntry: (code: string) => ["public", "entries", code] as const,
   publicForm: (eventId: string, formId: string) => ["public", "forms", eventId, formId] as const,
   participantMe: (eventId: string) => ["participant", "me", eventId] as const,
   participantCheckIn: (eventId: string) => ["participant", "check-in", eventId] as const,
@@ -77,6 +86,8 @@ export const queryKeys = {
   participantRooms: (eventId: string) => ["participant", "rooms", eventId] as const,
   participantApplication: (eventId: string) => ["participant", "application", eventId] as const,
   participantNotifications: (eventId: string) => ["participant", "notifications", eventId] as const,
+  /** D7: whether the server sends web push, and its key. Under `participantAll`, so it leaves with the session. */
+  participantPush: () => ["participant", "push"] as const,
   /** Every participant read of the event, removed on logout. */
   participantAll: ["participant"] as const,
 };

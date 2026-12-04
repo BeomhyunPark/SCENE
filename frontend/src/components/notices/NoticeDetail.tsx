@@ -16,15 +16,31 @@ import {
 } from "../../api/notices";
 import { reloadQuery } from "../../api/queryClient";
 import { queryKeys } from "../../api/queryKeys";
+import { ButtonLink } from "../ButtonLink";
 import { Button } from "../Button";
-import { ConfirmDialog } from "../ConfirmDialog";
+import { CopyButton } from "../CopyButton";
+import { ConfirmDialog, DialogAction } from "../ConfirmDialog";
 import { EventScreen } from "../EventScreen";
+import { RowMenu, type RowMenuItem } from "../RowMenu";
+import { useEntryAddress } from "../useEntryAddress";
 import { NoticeBadges, NoticeShell } from "./EventNotices";
 import type { NoticeFlash } from "./NoticeEditor";
-import { AUDIENCE_HINT, noticesHref, noticeStamp, notifiedCopy, PIN_LIMIT_COPY } from "./noticeCopy";
+import {
+  AUDIENCE_HINT,
+  noticesHref,
+  noticeShareable,
+  noticeShareText,
+  noticeStamp,
+  notifiedCopy,
+  PIN_LIMIT_COPY,
+  readsCopy,
+} from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
 import { NoticeText } from "./NoticeText";
 import "./Notices.css";
+import { RetryButton } from "../RetryButton";
+
+const READS_REFRESH_MS = 30_000;
 
 export function NoticeDetail() {
   const { eventId = "", noticeId = "" } = useParams();
@@ -42,10 +58,15 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  // #555: the share text ends with the event's one short address, the same one 주소·QR shows.
+  const { address: shareAddress } = useEntryAddress(eventId);
   const access = useNoticeAccess(event);
   const notice = useQuery({
     queryKey: queryKeys.notice(eventId, noticeId),
     queryFn: ({ signal }) => getNotice(eventId, noticeId, signal),
+    // D6: the read count grows without a notice write, so a visible detail with a count reads again
+    // every 30 seconds (stops while the tab is hidden). Few operators look at it.
+    refetchInterval: (query) => (query.state.data?.reads ? READS_REFRESH_MS : false),
   });
   const arrived = (location.state as NoticeFlash | null) ?? null;
   const [message, setMessage] = useState<string | null>(() => flashCopy(arrived));
@@ -118,9 +139,9 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
     content = (
       <div className="notices__retry">
         <p className="notices__support">불러오지 못했어요.</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(notice)}>
+        <RetryButton onClick={() => reloadQuery(notice)}>
           다시 시도
-        </Button>
+        </RetryButton>
       </div>
     );
   } else {
@@ -128,13 +149,39 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
     const pinnedTitles = alert?.pinned
       ? (pinnedList.data?.items ?? []).filter((item) => alert.pinned!.includes(item.noticeId))
       : [];
+    // Managing the notice (고치기, and 고정·보관·지우기 in the ⋯ menu) sits next to the title; the one thing to
+    // do next with it (공유 문구 복사 once published, 발행 for a draft, 보관 해제 when archived) is the button below.
+    const menu: RowMenuItem[] = [];
+    if (access.canWrite && current.status === "PUBLISHED") {
+      menu.push({ label: current.pinned ? "고정 풀기" : "고정", onSelect: () => void run(current.pinned ? "unpin" : "pin", current) });
+    }
+    if (access.canWrite && current.status !== "ARCHIVED") menu.push({ label: "보관", onSelect: () => setConfirm("archive") });
+    if (access.canWrite && current.status === "DRAFT") menu.push({ label: "지우기", danger: true, onSelect: () => setConfirm("delete") });
+    const shareable = noticeShareable(current);
+    const publishable = access.canWrite && current.status === "DRAFT";
+    const unarchivable = access.canWrite && current.status === "ARCHIVED";
     content = (
       <article className="notice-detail">
-        <NoticeBadges notice={current} />
-        <h2 className="notice-detail__title">{current.title}</h2>
-        <p className="notice-detail__meta">
-          {metaLine(current)}
-        </p>
+        <div className="notice-detail__head">
+          <div className="notice-detail__heading">
+            <NoticeBadges notice={current} />
+            <h2 className="notice-detail__title">{current.title}</h2>
+            <p className="notice-detail__meta">{metaLine(current)}</p>
+          </div>
+          {access.canWrite && current.status !== "ARCHIVED" ? (
+            <div className="notice-detail__tools">
+              <ButtonLink
+                variant="secondary"
+                size={40}
+                disabled={pending !== null}
+                to={noticesHref(eventId, current.noticeId, "edit")}
+              >
+                고치기
+              </ButtonLink>
+              <RowMenu label="공지 더보기" items={menu} disabled={pending !== null} />
+            </div>
+          ) : null}
+        </div>
         <NoticeText text={current.body} className="notice-text notice-detail__body" />
         <p className="notice-form__hint">{AUDIENCE_HINT[current.audience]}</p>
         {message ? (
@@ -159,48 +206,25 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
           </div>
         ) : null}
         {access.readOnlyNote ? <p className="notices__note">{access.readOnlyNote}</p> : null}
-        {access.canWrite ? (
+        {shareable || publishable || unarchivable ? (
           <div className="notice-form__actions">
-            {current.status === "DRAFT" ? (
+            {/* D5: text for the group chat. Reading the notice is enough; it writes nothing. */}
+            {shareable ? (
+              <CopyButton
+                label="공유 문구 복사"
+                emphasis="primary"
+                copy={noticeShareText(current, shareAddress ?? "")}
+                disabled={pending !== null || !shareAddress}
+              />
+            ) : null}
+            {publishable ? (
               <Button type="button" variant="primary" size={48} loading={pending === "publish"} disabled={pending !== null} onClick={() => void run("publish", current)}>
                 발행
               </Button>
             ) : null}
-            {current.status !== "ARCHIVED" ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size={48}
-                disabled={pending !== null}
-                onClick={() => navigate(noticesHref(eventId, current.noticeId, "edit"))}
-              >
-                고치기
-              </Button>
-            ) : null}
-            {current.status === "PUBLISHED" ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size={48}
-                loading={pending === "pin" || pending === "unpin"}
-                disabled={pending !== null}
-                onClick={() => void run(current.pinned ? "unpin" : "pin", current)}
-              >
-                {current.pinned ? "고정 풀기" : "고정"}
-              </Button>
-            ) : null}
-            {current.status !== "ARCHIVED" ? (
-              <Button type="button" variant="tertiary" size={48} disabled={pending !== null} onClick={() => setConfirm("archive")}>
-                보관
-              </Button>
-            ) : (
+            {unarchivable ? (
               <Button type="button" variant="secondary" size={48} loading={pending === "unarchive"} disabled={pending !== null} onClick={() => void run("unarchive", current)}>
                 보관 해제
-              </Button>
-            )}
-            {current.status === "DRAFT" ? (
-              <Button type="button" variant="danger-outline" size={48} disabled={pending !== null} onClick={() => setConfirm("delete")}>
-                지우기
               </Button>
             ) : null}
           </div>
@@ -211,21 +235,18 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
             onClose={() => {
               if (pending === null) setConfirm(null);
             }}
-            footer={
+            dismiss="취소"
+            dismissDisabled={pending !== null}
+            actions={
               <>
-                <Button type="button" variant="secondary" size={48} disabled={pending !== null} onClick={() => setConfirm(null)}>
-                  취소
-                </Button>
-                <Button
-                  type="button"
+                <DialogAction
                   variant={confirm === "delete" ? "danger" : "primary"}
-                  size={48}
                   loading={pending === confirm}
                   disabled={pending !== null}
                   onClick={() => void run(confirm, current)}
                 >
                   {confirm === "delete" ? "지우기" : "보관"}
-                </Button>
+                </DialogAction>
               </>
             }
           >
@@ -253,6 +274,8 @@ function metaLine(notice: OperatorNotice): string {
   if (notice.publishedAt) parts.push(`발행 ${noticeStamp(notice.publishedAt)}`);
   else parts.push(`저장 ${noticeStamp(notice.updatedAt)}`);
   if (notice.editedAt) parts.push(`수정됨 ${noticeStamp(notice.editedAt)}`);
+  const reads = readsCopy(notice.reads);
+  if (reads) parts.push(reads);
   if (notice.archivedAt) parts.push(`보관 ${noticeStamp(notice.archivedAt)}`);
   if (notice.updatedByDisplayName && notice.updatedByDisplayName !== notice.createdByDisplayName) {
     parts.push(`마지막 변경 ${notice.updatedByDisplayName}`);

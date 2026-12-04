@@ -15,8 +15,11 @@ import { EmptyNote } from "./HomeCard";
 import { inboxHref, inboxPath } from "./inboxRoutes";
 import { useParticipantFeed } from "./participantFeed";
 import { useSessionGuard } from "./sessionGuard";
+import { PushSwitch } from "./PushSwitch";
 import { participantCardQuery } from "./updateTargets";
 import "./InboxScreen.css";
+import { RetryButton } from "../RetryButton";
+import { LoadMoreButton } from "../LoadMoreButton";
 
 /**
  * The header bell (B5 #463, DEC-080 Follow-up): on every tab, with the unread count from `updates`.
@@ -95,13 +98,14 @@ export function InboxScreen() {
           모두 읽음
         </Button>
       </div>
+      <PushSwitch />
       {list.isPending ? <EmptyNote>불러오는 중이에요.</EmptyNote> : null}
       {list.isError && items.length === 0 ? (
         <div className="participant-inbox__retry">
           <EmptyNote>알림을 불러오지 못했어요.</EmptyNote>
-          <Button type="button" variant="secondary" size={40} onClick={() => void reloadQuery(list)}>
+          <RetryButton onClick={() => reloadQuery(list)}>
             다시 시도
-          </Button>
+          </RetryButton>
         </div>
       ) : null}
       {list.isSuccess && items.length === 0 ? (
@@ -117,9 +121,7 @@ export function InboxScreen() {
         </ul>
       ) : null}
       {list.hasNextPage ? (
-        <Button type="button" variant="secondary" size={40} loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
-          더 보기
-        </Button>
+        <LoadMoreButton loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
       ) : null}
     </section>
   );

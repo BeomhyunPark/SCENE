@@ -20,6 +20,7 @@ export function problem(
     notLodgingAssignedCount?: number;
     applicationStatus?: string;
     retryAfterSeconds?: number;
+    opensAt?: string;
     revision?: number;
     applicationId?: string;
     status?: string;

@@ -1,8 +1,10 @@
 import { applicationHandlers } from "./applications";
 import { checkInHandlers } from "./checkIns";
+import { entryHandlers } from "./entry";
 import { eventHandlers } from "./events";
 import { formHandlers } from "./forms";
 import { groupHandlers } from "./groups";
+import { historyHandlers } from "./history";
 import { invitationHandlers } from "./invitations";
 import { lifecycleHandlers } from "./lifecycle";
 import { mealCountHandlers } from "./mealCounts";
@@ -12,6 +14,8 @@ import { rosterSheetHandlers } from "./rosterSheet";
 import { roomBoardHandlers } from "./roomBoard";
 import { scheduleHandlers } from "./schedule";
 import { noticeHandlers } from "./notices";
+import { noticePolishHandlers } from "./noticePolish";
+import { taskSuggestHandlers } from "./taskSuggest";
 import { operatorHandlers } from "./operators";
 import { participantHandlers } from "./participant";
 import { participantCheckInHandlers } from "./participantCheckIn";
@@ -33,6 +37,7 @@ export const handlers = [
   ...spaceInvitationHandlers,
   ...taskHandlers,
   ...formHandlers,
+  ...entryHandlers,
   ...participantHandlers,
   ...participantCheckInHandlers,
   ...participantGroupHandlers,
@@ -45,9 +50,12 @@ export const handlers = [
   ...retrospectiveHandlers,
   ...rosterSheetHandlers,
   ...noticeHandlers,
+  ...noticePolishHandlers,
+  ...taskSuggestHandlers,
   ...checkInHandlers,
   ...groupHandlers,
   ...roomBoardHandlers,
   ...scheduleHandlers,
   ...notificationHandlers,
+  ...historyHandlers,
 ];

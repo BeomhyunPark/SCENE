@@ -17,9 +17,9 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Event create, space list, own cross-space list (#387), and name patch. Create is 201 with no
- * {@code Location} header. These routes do not read {@code Idempotency-Key}. The space-path access
- * probe stays on {@link OperatorEventController}.
+ * Event create, space list, own cross-space list (#387), and patch of name, period, and place
+ * (#252). Create is 201 with no {@code Location} header. These routes do not read {@code
+ * Idempotency-Key}. The space-path access probe stays on {@link OperatorEventController}.
  */
 @RestController
 public class OperatorEventCommandController {
@@ -60,7 +60,7 @@ public class OperatorEventCommandController {
 
   @PatchMapping("/api/v1/operator/events/{eventId}")
   EventDetail patch(@PathVariable UUID eventId, @RequestBody(required = false) JsonNode body) {
-    return events.rename(actor(), eventId, body);
+    return events.patch(actor(), eventId, body);
   }
 
   private static UUID actor() {

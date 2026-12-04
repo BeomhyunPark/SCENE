@@ -88,3 +88,19 @@ export function createEvent(spaceId: string, input: CreateEventInput): Promise<E
 export function getEvent(eventId: string): Promise<EventDetail> {
   return apiRequest<EventDetail>(`/api/v1/operator/events/${eventId}`);
 }
+
+/** Keys to change; the others stay (DEC-092). The period goes as both dates together. */
+export type UpdateEventInput = {
+  name?: string;
+  startDate?: string;
+  endDate?: string;
+  place?: string | null;
+};
+
+/**
+ * PATCH /api/v1/operator/events/{eventId} with EVENT_UPDATE. A period change on an event whose form
+ * has an application is `409 EVENT_PERIOD_LOCKED`; otherwise the form setup follows on the server.
+ */
+export function updateEvent(eventId: string, input: UpdateEventInput): Promise<EventDetail> {
+  return apiRequest<EventDetail>(`/api/v1/operator/events/${eventId}`, { method: "PATCH", body: input });
+}

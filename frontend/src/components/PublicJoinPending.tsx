@@ -82,7 +82,7 @@ export function PublicJoinPending() {
             </Button>
             <Button
               type="button"
-              variant="primary"
+              variant="danger"
               size={40}
               onClick={() => setRequestState("cancelled")}
             >
@@ -101,7 +101,7 @@ export function PublicJoinPending() {
       copy={`${organizationName}에 가입 요청을 보냈어요.\n승인 전에는 조직 운영 화면에 접근할 수 없어요.`}
       footer={
         <>
-          <Button type="button" variant="tertiary" size={40} onClick={() => setView("cancel")}>
+          <Button type="button" variant="danger-text" size={40} onClick={() => setView("cancel")}>
             요청 취소
           </Button>
           <span className="public-pending__actions">

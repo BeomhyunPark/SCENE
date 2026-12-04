@@ -14,6 +14,8 @@ import app.scene.common.web.RequestIdFilter;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -237,19 +239,20 @@ class EventCommandHttpIT {
     String adminList = ok(read(admin, events(spaceId), "req-admin-list"));
     JsonNode adminItems = json.readTree(adminList).get("items");
     assertThat(adminItems).hasSize(2);
-    assertThat(adminItems.get(0).get("name").asString()).isEqualTo("Alpha");
-    assertThat(adminItems.get(1).get("name").asString()).isEqualTo("Beta");
+    // The running event comes before the one being prepared (#610).
+    assertThat(adminItems.get(0).get("name").asString()).isEqualTo("Beta");
+    assertThat(adminItems.get(1).get("name").asString()).isEqualTo("Alpha");
     assertThat(json.readTree(adminList).get("page").get("totalItems").asInt()).isEqualTo(2);
 
     String ownerList = ok(read(owner, events(spaceId) + "?page=0&size=1", "req-owner-page"));
     JsonNode ownerBody = json.readTree(ownerList);
     assertThat(ownerBody.get("items")).hasSize(1);
-    assertThat(ownerBody.get("items").get(0).get("eventId").asString()).isEqualTo(alpha.toString());
+    assertThat(ownerBody.get("items").get(0).get("eventId").asString()).isEqualTo(beta.toString());
     assertThat(ownerBody.get("page").get("totalItems").asInt()).isEqualTo(2);
     assertThat(ownerBody.get("page").get("totalPages").asInt()).isEqualTo(2);
     String ownerNext = ok(read(owner, events(spaceId) + "?page=1&size=1", "req-owner-page-2"));
     assertThat(json.readTree(ownerNext).get("items").get(0).get("eventId").asString())
-        .isEqualTo(beta.toString());
+        .isEqualTo(alpha.toString());
 
     problem(
         read(member, events(spaceId) + "?size=101", "req-size"),
@@ -287,6 +290,31 @@ class EventCommandHttpIT {
     mvc.perform(get(events(spaceId)).header("X-Request-Id", "req-anon"))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+  }
+
+  /** #610: running, then preparing, then ended and archived; name order inside each status. */
+  @Test
+  void listPutsRunningEventsFirstAndEndedOnesLast() throws Exception {
+    UUID spaceId = space("Ordered");
+    UUID ownerId = user("Ordering Owner");
+    member(spaceId, ownerId, "OWNER");
+    UUID archived = event(spaceId, "A archived", "ARCHIVED", 3);
+    UUID ended = event(spaceId, "B ended", "ENDED", 2);
+    UUID draftLate = event(spaceId, "D draft", "DRAFT", 0);
+    UUID draftEarly = event(spaceId, "C draft", "DRAFT", 0);
+    UUID active = event(spaceId, "Z active", "ACTIVE", 1);
+
+    JsonNode items =
+        json.readTree(ok(read(login(ownerId), events(spaceId), "req-order"))).get("items");
+    List<String> ids = new ArrayList<>();
+    items.forEach(item -> ids.add(item.get("eventId").asString()));
+    assertThat(ids)
+        .containsExactly(
+            active.toString(),
+            draftEarly.toString(),
+            draftLate.toString(),
+            ended.toString(),
+            archived.toString());
   }
 
   @Test
@@ -580,7 +608,7 @@ class EventCommandHttpIT {
   }
 
   @Test
-  void patchKeepsPeriodPlaceAndTypeAndRejectsThoseKeys() throws Exception {
+  void patchChangesPeriodAndPlaceButNotTypeAndKeepsWhatItLeavesOut() throws Exception {
     UUID spaceId = space("Home");
     UUID memberId = user("Member");
     member(spaceId, memberId, "OWNER");
@@ -602,30 +630,53 @@ class EventCommandHttpIT {
     assertThat(renamed.get("name").asString()).isEqualTo("바뀐 이름");
     assertPeriod(renamed, "2026-11-06", "2026-11-08", "양평");
     assertThat(renamed.get("eventType").asString()).isEqualTo("CAMP");
-    assertThat(storedText(eventId, "event_type")).isEqualTo("CAMP");
-    assertThat(storedText(eventId, "place")).isEqualTo("양평");
 
-    assertField(
-        "place",
-        problem(
-            write(patch(eventPath(eventId)), member, "{\"place\":\"서울\"}", "req-patch-place"),
-            400,
-            "VALIDATION_FAILED",
-            "req-patch-place"),
-        "place");
-    assertField(
-        "eventType",
-        problem(
-            write(
-                patch(eventPath(eventId)), member, "{\"eventType\":\"RETREAT\"}", "req-patch-type"),
-            400,
-            "VALIDATION_FAILED",
-            "req-patch-type"),
-        "eventType");
-    assertThat(storedName(eventId)).isEqualTo("바뀐 이름");
-    assertThat(storedText(eventId, "place")).isEqualTo("양평");
+    JsonNode moved =
+        json.readTree(
+            ok(
+                write(
+                    patch(eventPath(eventId)),
+                    member,
+                    "{\"startDate\":\"2027-02-26\",\"endDate\":\"2027-02-28\",\"place\":\"  서울 \"}",
+                    "req-move")));
+    assertThat(moved.propertyNames()).containsExactly(detailKeys());
+    assertPeriod(moved, "2027-02-26", "2027-02-28", "서울");
+    assertThat(moved.get("name").asString()).isEqualTo("바뀐 이름");
+    assertThat(storedDate(eventId, "start_date")).isEqualTo(LocalDate.parse("2027-02-26"));
+    assertThat(storedDate(eventId, "end_date")).isEqualTo(LocalDate.parse("2027-02-28"));
+    assertThat(storedText(eventId, "place")).isEqualTo("서울");
+    assertThat(auditCount(eventId)).isZero();
+
+    JsonNode cleared =
+        json.readTree(
+            ok(write(patch(eventPath(eventId)), member, "{\"place\":\"  \"}", "req-clear-place")));
+    assertThat(cleared.get("place").isNull()).isTrue();
+    assertThat(cleared.get("startDate").asString()).isEqualTo("2027-02-26");
+
+    assertPatchField(eventId, member, "{\"eventType\":\"RETREAT\"}", "eventType");
+    assertPatchField(eventId, member, "{}", "name");
+    assertPatchField(eventId, member, "{\"startDate\":\"2027-03-01\"}", "endDate");
+    assertPatchField(eventId, member, "{\"endDate\":\"2027-03-01\"}", "startDate");
+    assertPatchField(eventId, member, "{\"startDate\":null,\"endDate\":null}", "startDate");
+    assertPatchField(
+        eventId, member, "{\"startDate\":\"2027-03-02\",\"endDate\":\"2027-03-01\"}", "endDate");
+    assertPatchField(
+        eventId, member, "{\"startDate\":\"2027-3-1\",\"endDate\":\"2027-03-01\"}", "startDate");
+    assertPatchField(eventId, member, "{\"place\":\"" + "가".repeat(201) + "\"}", "place");
     assertThat(storedText(eventId, "event_type")).isEqualTo("CAMP");
-    assertThat(storedDate(eventId, "start_date")).isEqualTo(LocalDate.parse("2026-11-06"));
+    assertThat(storedDate(eventId, "start_date")).isEqualTo(LocalDate.parse("2027-02-26"));
+  }
+
+  private void assertPatchField(UUID eventId, Cookie session, String body, String field)
+      throws Exception {
+    assertField(
+        body,
+        problem(
+            write(patch(eventPath(eventId)), session, body, "req-patch-field"),
+            400,
+            "VALIDATION_FAILED",
+            "req-patch-field"),
+        field);
   }
 
   @Test

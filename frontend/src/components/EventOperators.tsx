@@ -1,8 +1,8 @@
+import { BackLink } from "./BackLink";
 import { withJosa } from "./josa";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
-import arrowLeft from "../assets/event-create/arrow-left.svg";
+import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
 import {
@@ -27,11 +27,11 @@ import type { ItemPage } from "../api/types";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { CopyButton } from "./CopyButton";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { isInvitableEmail } from "./inviteEmail";
 import { EventScreen } from "./EventScreen";
 import { formatSubmittedAt, operatorRoleLabel } from "./eventFormat";
-import { markEventArea, readEventAreas } from "./eventLocalState";
 import { OperatorPermissionDialog, PermissionSummary } from "./OperatorPermissionEditor";
 import { ROLE_SUMMARY } from "./operatorPermissions";
 import { OperatorShell } from "./OperatorShell";
@@ -39,6 +39,7 @@ import { RowMenu, type RowMenuItem } from "./RowMenu";
 import { Select } from "./Select";
 import { useEventOwner } from "./useEventOwner";
 import "./EventHome.css";
+import { RetryButton } from "./RetryButton";
 
 /**
  * Event operators and, for the event owner, a direct add of organization members (DEC-076) and
@@ -49,9 +50,6 @@ import "./EventHome.css";
  */
 export function EventOperators() {
   const { eventId = "" } = useParams();
-  useEffect(() => {
-    if (eventId) markEventArea(eventId, "operators");
-  }, [eventId]);
   return (
     <EventScreen eventId={eventId}>
       {(event, spaceName) => <OperatorsBody event={event} spaceName={spaceName} />}
@@ -80,14 +78,9 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
-      eventAreas={readEventAreas(eventId)}
-      participantsHref={`/events/${eventId}/participants`}
-      tasksHref={`/events/${eventId}/tasks`}
       framed
       leading={
-        <Link className="event-home__back" to={`/events/${eventId}`} aria-label="행사로">
-          <img src={arrowLeft} alt="" />
-        </Link>
+        <BackLink to={`/events/${eventId}`} label="행사로" />
       }
     >
       <div className="event-home">
@@ -114,9 +107,9 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
           {operators.isError ? (
             <>
               <p>운영자를 불러오지 못했어요.</p>
-              <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(operators)}>
+              <RetryButton onClick={() => reloadQuery(operators)}>
                 다시 시도
-              </Button>
+              </RetryButton>
             </>
           ) : null}
           {operators.data ? (
@@ -315,26 +308,17 @@ function OperatorRows({
           onClose={() => {
             if (!change.isPending) setAction(null);
           }}
-          footer={
+          dismiss="돌아가기"
+          dismissDisabled={change.isPending}
+          actions={
             <>
-              <Button
-                type="button"
-                variant="secondary"
-                size={48}
-                disabled={change.isPending}
-                onClick={() => setAction(null)}
-              >
-                돌아가기
-              </Button>
-              <Button
-                type="button"
+              <DialogAction
                 variant="primary"
-                size={48}
                 loading={change.isPending}
                 onClick={() => change.mutate({ target: action.target, role: action.role })}
               >
                 역할 바꾸기
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -365,26 +349,17 @@ function OperatorRows({
           onClose={() => {
             if (!remove.isPending) setAction(null);
           }}
-          footer={
+          dismiss="돌아가기"
+          dismissDisabled={remove.isPending}
+          actions={
             <>
-              <Button
-                type="button"
-                variant="secondary"
-                size={48}
-                disabled={remove.isPending}
-                onClick={() => setAction(null)}
-              >
-                돌아가기
-              </Button>
-              <Button
-                type="button"
+              <DialogAction
                 variant="danger"
-                size={48}
                 loading={remove.isPending}
                 onClick={() => remove.mutate(action.target)}
               >
                 빼기
-              </Button>
+              </DialogAction>
             </>
           }
         >
@@ -518,21 +493,19 @@ function AddOperatorDialog({
       onClose={() => {
         if (!pending) onClose();
       }}
-      footer={
+      dismiss="돌아가기"
+      dismissDisabled={pending}
+      actions={
         <>
-          <Button type="button" variant="secondary" size={48} disabled={pending} onClick={onClose}>
-            돌아가기
-          </Button>
-          <Button
+          <DialogAction
             type="submit"
             form="operator-add-form"
             variant="primary"
-            size={48}
             loading={pending}
             disabled={pending || !canSubmit}
           >
             {way === "member" ? "운영자로 추가" : "초대 메일 보내기"}
-          </Button>
+          </DialogAction>
         </>
       }
     >
@@ -565,9 +538,9 @@ function AddOperatorDialog({
             {members.isError ? (
               <div className="event-home__invite-full">
                 <p>조직 멤버를 불러오지 못했어요.</p>
-                <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(members)}>
+                <RetryButton onClick={() => reloadQuery(members)}>
                   다시 시도
-                </Button>
+                </RetryButton>
               </div>
             ) : null}
             {membersReady && candidates.length === 0 ? (
@@ -722,9 +695,9 @@ function Invitations({
       {invitations.isError ? (
         <>
           <p>초대를 불러오지 못했어요.</p>
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(invitations)}>
+          <RetryButton onClick={() => reloadQuery(invitations)}>
             다시 시도
-          </Button>
+          </RetryButton>
         </>
       ) : null}
       {invitations.data && invitations.data.items.length === 0 ? <p>대기 중인 초대가 없어요.</p> : null}
@@ -779,7 +752,6 @@ function Invitations({
  * server, the link shown once with a copy button (DEC-060 Follow-up 2026-11-16).
  */
 export function IssuedInvitationNotice({ issued }: { issued: IssuedNotice | null }) {
-  const [copied, setCopied] = useState("");
   if (!issued) return null;
   if (issued.delivery === "EMAIL") {
     return (
@@ -798,20 +770,7 @@ export function IssuedInvitationNotice({ issued }: { issued: IssuedNotice | null
         없어요.
       </p>
       <input className="event-home__address" readOnly aria-label="초대 링크" value={address} />
-      {copied === issued.id ? <p>복사했어요.</p> : null}
-      <Button
-        type="button"
-        variant="secondary"
-        size={40}
-        onClick={() => {
-          void navigator.clipboard.writeText(address).then(
-            () => setCopied(issued.id),
-            () => setCopied(""),
-          );
-        }}
-      >
-        복사
-      </Button>
+      <CopyButton key={issued.id} label="복사" aria-label="초대 링크 복사" copy={address} />
     </div>
   );
 }

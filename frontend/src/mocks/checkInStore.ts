@@ -2,7 +2,7 @@ import { localEvent, localUsers } from "./fixtures/seed";
 import { requireEventRead } from "./formStore";
 import { arrivalStandings } from "./mealCounts";
 import { eventById } from "./operatorStore";
-import { checkInCandidates } from "./participantStore";
+import { checkInCandidates, submittedApplicationIdOf } from "./participantStore";
 import { permissionsFor } from "./taskStore";
 
 /**
@@ -34,7 +34,15 @@ type Row = {
   cancelReason: string | null;
 };
 
-type Log = { key: string; checkInId: string; participantId: string; action: "CHECKED_IN" | "CANCELLED" };
+type Log = {
+  key: string;
+  checkInId: string;
+  participantId: string;
+  action: "CHECKED_IN" | "CANCELLED";
+  /** Who and when, read by the 기록 mock (I7 #280) like `checkin_logs`. */
+  actorId?: string;
+  at?: string;
+};
 
 export type CheckInFailure = {
   status: number;
@@ -75,6 +83,23 @@ export function checkInLogsOf(eventId: string): readonly { participantId: string
 }
 
 /** Test seam: a participant whose application was withdrawn after the roster was loaded. */
+/** The 기록 mock (I7 #280): check-in and cancel lines with who, when and the participant's name. */
+export function checkInHistoryOf(eventId: string): readonly {
+  id: string;
+  participantId: string;
+  name: string;
+  action: "CHECKED_IN" | "CANCELLED";
+  actorId: string;
+  at: string;
+}[] {
+  return logsOf(eventId).flatMap((log, index) => {
+    if (!log.actorId || !log.at) return [];
+    const name = participantsOf(eventId).find((item) => item.participantId === log.participantId)?.name ?? "";
+    const id = `00000000-0000-4000-9000-${String(index).padStart(12, "0")}`;
+    return [{ id, participantId: log.participantId, name, action: log.action, actorId: log.actorId, at: log.at }];
+  });
+}
+
 export function withdrawParticipant(eventId: string, participantId: string): void {
   const found = participantsOf(eventId).find((item) => item.participantId === participantId);
   if (found) found.submitted = false;
@@ -160,6 +185,7 @@ export function readRoster(eventId: string, actorId: string, url: URL) {
     const row = currentRow(eventId, item.participantId);
     return {
       participantId: item.participantId,
+      applicationId: submittedApplicationIdOf(eventId, item.participantId),
       name: item.name,
       cohort: item.cohort,
       phoneLast4: canWrite ? item.phoneLast4 : null,
@@ -223,7 +249,7 @@ export function checkIn(eventId: string, actorId: string, key: string | null, bo
     rowsOf(eventId).push(newRow(participantId, mode, actorId, now));
   }
   const row = currentRow(eventId, participantId)!;
-  logsOf(eventId).push({ key: key!, checkInId: row.checkInId, participantId, action: "CHECKED_IN" });
+  logsOf(eventId).push({ key: key!, checkInId: row.checkInId, participantId, action: "CHECKED_IN", actorId, at: now });
   return checkInBody("CHECKED_IN", eventId, target);
 }
 
@@ -245,8 +271,16 @@ export function cancel(eventId: string, checkInId: string, actorId: string, key:
   const replay = sameKey(eventId, key!, row.participantId, "CANCELLED");
   if (replay) return replay === "conflict" ? { status: 409, code: "CONFLICT" } : { result: "CANCELLED", checkIn: full(row) };
   if (row.status === "CANCELLED") return { result: "ALREADY_CANCELLED", checkIn: full(row) };
-  Object.assign(row, { status: "CANCELLED", cancelledAt: new Date().toISOString(), cancelledBy: actorId, cancelReason: reason });
-  logsOf(eventId).push({ key: key!, checkInId: row.checkInId, participantId: row.participantId, action: "CANCELLED" });
+  const cancelledAt = new Date().toISOString();
+  Object.assign(row, { status: "CANCELLED", cancelledAt, cancelledBy: actorId, cancelReason: reason });
+  logsOf(eventId).push({
+    key: key!,
+    checkInId: row.checkInId,
+    participantId: row.participantId,
+    action: "CANCELLED",
+    actorId,
+    at: cancelledAt,
+  });
   return { result: "CANCELLED", checkIn: full(row) };
 }
 

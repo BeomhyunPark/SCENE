@@ -5,10 +5,10 @@ import { isApiError } from "../api/errors";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
-import { Button } from "./Button";
 import { OperatorShell } from "./OperatorShell";
 import { loadingTitle } from "./operatorMenu";
 import "./OperatorStatus.css";
+import { RetryButton } from "./RetryButton";
 
 export function RequireOperator() {
   const location = useLocation();
@@ -29,9 +29,9 @@ export function RequireOperator() {
       <OperatorStatus
         message="불러오지 못했어요."
         action={
-          <Button type="button" variant="secondary" size={40} onClick={() => reloadQuery(me)}>
+          <RetryButton onClick={() => reloadQuery(me)}>
             다시 시도
-          </Button>
+          </RetryButton>
         }
       />
     );
@@ -43,6 +43,7 @@ export function OperatorStatus({
   title,
   message,
   busy,
+  leading,
   action,
   spaceName,
 }: {
@@ -50,12 +51,14 @@ export function OperatorStatus({
   title?: string;
   message: string;
   busy?: boolean;
+  /** 머리 제목 왼쪽의 `BackLink` (#559). */
+  leading?: ReactNode;
   action?: ReactNode;
   spaceName?: string;
 }) {
   const location = useLocation();
   return (
-    <OperatorShell title={title ?? loadingTitle(location.pathname)} spaceName={spaceName}>
+    <OperatorShell title={title ?? loadingTitle(location.pathname)} spaceName={spaceName} leading={leading}>
       <div className="operator-status">
         <p role="status" aria-busy={busy || undefined}>
           {message}

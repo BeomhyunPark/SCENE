@@ -153,9 +153,9 @@ describe("event participation applicants", () => {
     // The dead QR card and the second road to 참가자 추가 are gone; 신청 링크 만들기 still opens 신청 설정.
     expect(screen.queryByRole("button", { name: "QR로 공유하기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "참가자 직접 추가" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "신청 링크 만들기" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "신청 링크 만들기" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "행사 설정" }));
+    fireEvent.click(screen.getByRole("link", { name: "행사 설정" }));
     expect(await screen.findByRole("heading", { level: 2, name: "행사 설정" })).toBeInTheDocument();
   });
 
@@ -172,10 +172,11 @@ describe("event participation applicants", () => {
     const dialog = screen.getByRole("dialog", { name: "주소·QR" });
     expect(dialog).toHaveAttribute("aria-modal", "true");
     expect(dialog).toHaveFocus();
-    expect(await within(dialog).findByTestId("apply-address")).toHaveTextContent(`/apply/${EVENT}/${form.formId}`);
-    expect(within(dialog).getByTestId("participant-address")).toHaveTextContent(`/participate/${EVENT}`);
-    expect(within(dialog).getByRole("img", { name: "참가자 주소 QR" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "QR 복사" })).toBeInTheDocument();
+    // #555: one short address and one QR instead of an apply address and a participant address.
+    expect(await within(dialog).findByTestId("entry-address")).toHaveTextContent(/\/e\/[2-9A-HJKMNP-Z]{6}$/);
+    expect(within(dialog).getAllByRole("img")).toHaveLength(1);
+    expect(within(dialog).getByRole("img", { name: "참가 주소 QR" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "참가 주소 QR 복사" })).toBeInTheDocument();
     // 신청서 설정 is on the toolbar, so the dialog does not repeat it.
     expect(within(dialog).queryByRole("link")).not.toBeInTheDocument();
 

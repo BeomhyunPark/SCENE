@@ -37,6 +37,14 @@ public class TaskChecklistItemRepository {
     return queries.count(TaskKey.of(spaceId, eventId, taskId));
   }
 
+  /** Adds the labels, in order, as unchecked items. Part of the caller's transaction. */
+  @Transactional
+  public void insertAll(UUID spaceId, UUID eventId, UUID taskId, List<String> labels) {
+    for (int position = 0; position < labels.size(); position++) {
+      items.insert(UUID.randomUUID(), spaceId, eventId, taskId, labels.get(position), position);
+    }
+  }
+
   @Transactional
   public int deleteByTask(UUID spaceId, UUID eventId, UUID taskId) {
     return items.deleteByTask(TaskKey.of(spaceId, eventId, taskId));

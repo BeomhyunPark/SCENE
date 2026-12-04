@@ -130,7 +130,7 @@ describe("a new invitation link never reuses an old token (#387)", () => {
     first.unmount();
     openAt(`#${eventToken}`);
     expect(await screen.findByRole("heading", { name: "Local event 초대는 이미 수락했어요" }, { timeout: 4000 })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "행사 열기" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "행사 열기" })).toBeInTheDocument();
   });
 
   it("drops a stored invitation token on a sidebar sign-out", async () => {

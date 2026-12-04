@@ -8,7 +8,7 @@
   display: flex;
   flex-direction: column;
   flex: 1;
-  padding: 28px 32px 32px;
+  padding: 20px 32px 32px;
 }
 
 .event-list__intro {
@@ -16,7 +16,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  min-height: 64px;
 }
 
 .event-list__title {
@@ -77,41 +76,110 @@
 .event-list__rows {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: 16px 0 0;
+  gap: 6px;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 
+/*
+ * Venture Companies list (Figma 20:6821): one 52px row per event, name then dates, place and a
+ * status badge in fixed columns, so rows without dates still line up.
+ */
+/* Ended events follow as their own group, a step apart from the running and preparing ones. */
+.event-list__rows--closed {
+  margin-top: 20px;
+}
+
 .event-list__row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px 160px 72px 16px;
   align-items: center;
-  justify-content: flex-start;
   gap: 16px;
   width: 100%;
-  padding: 16px;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 10px 16px;
   border: 1px solid var(--color-border-default);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font: var(--scene-body-m);
   text-align: left;
+  text-decoration: none;
   word-break: keep-all;
 }
 
-/* 이름(또는 이름·조직 묶음)은 왼쪽, 날짜·장소·상태는 오른쪽 끝 꺾쇠 바로 앞에 모은다 (#484). */
-.event-list__row > :first-child {
-  margin-right: auto;
+.event-list__row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .event-list__row-name {
-  font: var(--scene-label-l);
+  overflow: hidden;
+  font: var(--scene-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.event-list__badge {
+/* Dates and place are two columns on a wide screen and one line under the name below 1024px. */
+.event-list__row-facts {
+  display: contents;
   color: var(--color-text-secondary);
+}
+
+.event-list__row-date,
+.event-list__row-place {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Venture badge (Figma 67:7670): pill with a dot. */
+.event-list__status {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 36px;
   font: var(--scene-label-s);
   white-space: nowrap;
+}
+
+.event-list__status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.event-list__status--success {
+  background: var(--color-success-bg);
+  color: var(--color-success-fg);
+}
+
+.event-list__status--brand {
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-brand);
+}
+
+.event-list__status--neutral {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+}
+
+/* Ended events step back: no card fill, a lighter name. */
+.event-list__row--ended {
+  background: transparent;
+}
+
+.event-list__row--ended .event-list__row-name {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-l);
 }
 
 .event-list__pages {
@@ -126,6 +194,52 @@
     padding-right: 20px;
   }
 
+  .event-list__row {
+    grid-template-columns: minmax(0, 1fr) auto 16px;
+    column-gap: 12px;
+    row-gap: 2px;
+  }
+
+  .event-list__row-main {
+    grid-column: 1;
+  }
+
+  .event-list__row-facts {
+    display: flex;
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+    font: var(--scene-body-s);
+  }
+
+  .event-list__row-facts:has(> :empty + :empty) {
+    display: none;
+  }
+
+  .event-list__row-date {
+    min-width: 0;
+  }
+
+  .event-list__row-place:not(:empty) {
+    flex: none;
+    max-width: 50%;
+  }
+
+  .event-list__row-date:not(:empty) + .event-list__row-place:not(:empty)::before {
+    content: "·";
+    margin: 0 4px;
+  }
+
+  .event-list__status {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .event-list__row > .scene-chevron {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
   .event-list__empty-copy {
     white-space: normal;
   }
@@ -135,7 +249,7 @@
 .event-list__collab {
   display: flex;
   flex-direction: column;
-  margin-top: 32px;
+  margin-top: 28px;
 }
 
 .event-list__collab--lead {
@@ -148,14 +262,17 @@
   letter-spacing: 0;
 }
 
-.event-list__row-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
 .event-list__row-org {
   color: var(--color-text-secondary);
   font: var(--scene-label-s);
+}
+
+/* A collaborator with no organization may still register one (DEC-097), below the list. */
+.event-list__register {
+  align-self: flex-start;
+  margin-top: 24px;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+  text-decoration: none;
 }

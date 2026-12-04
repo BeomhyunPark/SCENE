@@ -200,6 +200,27 @@
   gap: 12px;
 }
 
+.notice-detail__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.notice-detail__heading {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.notice-detail__tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
 .notice-detail__title {
   margin: 0;
   font: var(--scene-heading-m);
@@ -320,6 +341,16 @@
   background: var(--color-bg-subtle);
 }
 
+/* C7: the schedule was published and this draft came from it. */
+.notice-form__from-schedule {
+  margin: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--color-success-bg);
+  color: var(--color-success-fg);
+  font: var(--scene-body-m);
+}
+
 .notice-form__alert {
   display: flex;
   flex-direction: column;
@@ -371,4 +402,52 @@
   margin: 0 -4px;
   padding: 12px 4px;
   background: var(--color-bg-canvas);
+}
+
+/* "다듬기" (DEC-099): one button under the body, one result line, the group chat text. */
+.notice-polish {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.notice-polish__line {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.notice-polish__undo {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-brand);
+  font: var(--scene-label-m);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.notice-polish__result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.notice-polish__share {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+}
+
+.notice-polish__label {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
 }

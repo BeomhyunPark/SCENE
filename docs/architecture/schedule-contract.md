@@ -39,7 +39,7 @@ api.md로 옮겼다: [저장하고 바로 공개](../../backend/docs/api.md#저�
 
 ## 7. 알림과 갱신
 
-api.md로 옮겼다: [공개의 알림](../../backend/docs/api.md#post-apiv1operatoreventseventidschedulepublish). 운영자 알림은 만들지 않는다. 운영자 화면은 `GET …/events/{eventId}/updates`의 `schedule`(작업본 `boardVersion`, I3)로 다시 읽는다. 일정 공개 때 공지 초안을 만드는 것은 C7(P2)이다.
+api.md로 옮겼다: [공개의 알림](../../backend/docs/api.md#post-apiv1operatoreventseventidschedulepublish). 운영자 알림은 만들지 않는다. 운영자 화면은 `GET …/events/{eventId}/updates`의 `schedule`(작업본 `boardVersion`, I3)로 다시 읽는다. 일정 공개 때 공지 초안은 C7([DEC-081 Follow-up 2026-12-03, #572](../product/PRODUCT_DECISIONS.md))이다: 공개 확인 창·저장하고 바로 공개의 "공지도 올리기"를 고르면, 공개 직전·직후의 `GET …/schedule/published`를 비교해 대상이 전체인 항목의 추가·변경·취소를 공지 쓰기 화면에 채운다. 서버 경로는 바뀌지 않는다.
 
 ## 8. 참가자 경로
 

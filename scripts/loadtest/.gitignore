@@ -1,0 +1,3 @@
+# Local run output (J6, #594). The state file holds session cookies of the test stack.
+.loadtest-state.json
+results/
