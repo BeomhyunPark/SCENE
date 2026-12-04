@@ -24,7 +24,7 @@ function Page() {
   );
 }
 
-function renderShell(me: OperatorSession, spaces: SpaceListItem[] = [dream, youth], path = "/members") {
+function renderShell(me: OperatorSession, spaces: SpaceListItem[] = [dream, youth], path = "/organization/members") {
   const client = createQueryClient();
   client.setQueryData(queryKeys.me, me);
   client.setQueryData(queryKeys.spaces, {
