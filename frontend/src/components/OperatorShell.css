@@ -101,7 +101,7 @@
   letter-spacing: 0;
 }
 
-.operator-shell__nav > .operator-shell__group:last-child {
+.operator-shell__nav > .operator-shell__group:last-child:not(:first-child) {
   padding-top: 20px;
   border-top: 1px solid var(--color-border-default);
 }

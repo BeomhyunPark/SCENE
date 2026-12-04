@@ -144,9 +144,6 @@ function SpaceProfileForm({ spaceId, saved }: { spaceId: string; saved: SpacePro
         }}
       />
       <div className="space-profile__actions">
-        <Button type="submit" variant="primary" size={40} disabled={!profileReady(values) || !changed || save.isPending}>
-          {save.isPending ? "저장하는 중…" : "저장"}
-        </Button>
         {save.isError && !isPhoneRejected(save.error) ? (
           <p className="space-profile__note space-profile__note--error" role="alert">
             저장하지 못했어요. 다시 시도해 주세요.
@@ -156,6 +153,9 @@ function SpaceProfileForm({ spaceId, saved }: { spaceId: string; saved: SpacePro
             저장했어요.
           </p>
         ) : null}
+        <Button type="submit" variant="primary" size={40} loading={save.isPending} disabled={!profileReady(values) || !changed}>
+          저장
+        </Button>
       </div>
     </form>
   );
