@@ -14,6 +14,8 @@ import app.scene.common.web.RequestIdFilter;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -237,19 +239,20 @@ class EventCommandHttpIT {
     String adminList = ok(read(admin, events(spaceId), "req-admin-list"));
     JsonNode adminItems = json.readTree(adminList).get("items");
     assertThat(adminItems).hasSize(2);
-    assertThat(adminItems.get(0).get("name").asString()).isEqualTo("Alpha");
-    assertThat(adminItems.get(1).get("name").asString()).isEqualTo("Beta");
+    // The running event comes before the one being prepared (#610).
+    assertThat(adminItems.get(0).get("name").asString()).isEqualTo("Beta");
+    assertThat(adminItems.get(1).get("name").asString()).isEqualTo("Alpha");
     assertThat(json.readTree(adminList).get("page").get("totalItems").asInt()).isEqualTo(2);
 
     String ownerList = ok(read(owner, events(spaceId) + "?page=0&size=1", "req-owner-page"));
     JsonNode ownerBody = json.readTree(ownerList);
     assertThat(ownerBody.get("items")).hasSize(1);
-    assertThat(ownerBody.get("items").get(0).get("eventId").asString()).isEqualTo(alpha.toString());
+    assertThat(ownerBody.get("items").get(0).get("eventId").asString()).isEqualTo(beta.toString());
     assertThat(ownerBody.get("page").get("totalItems").asInt()).isEqualTo(2);
     assertThat(ownerBody.get("page").get("totalPages").asInt()).isEqualTo(2);
     String ownerNext = ok(read(owner, events(spaceId) + "?page=1&size=1", "req-owner-page-2"));
     assertThat(json.readTree(ownerNext).get("items").get(0).get("eventId").asString())
-        .isEqualTo(beta.toString());
+        .isEqualTo(alpha.toString());
 
     problem(
         read(member, events(spaceId) + "?size=101", "req-size"),
@@ -287,6 +290,31 @@ class EventCommandHttpIT {
     mvc.perform(get(events(spaceId)).header("X-Request-Id", "req-anon"))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+  }
+
+  /** #610: running, then preparing, then ended and archived; name order inside each status. */
+  @Test
+  void listPutsRunningEventsFirstAndEndedOnesLast() throws Exception {
+    UUID spaceId = space("Ordered");
+    UUID ownerId = user("Ordering Owner");
+    member(spaceId, ownerId, "OWNER");
+    UUID archived = event(spaceId, "A archived", "ARCHIVED", 3);
+    UUID ended = event(spaceId, "B ended", "ENDED", 2);
+    UUID draftLate = event(spaceId, "D draft", "DRAFT", 0);
+    UUID draftEarly = event(spaceId, "C draft", "DRAFT", 0);
+    UUID active = event(spaceId, "Z active", "ACTIVE", 1);
+
+    JsonNode items =
+        json.readTree(ok(read(login(ownerId), events(spaceId), "req-order"))).get("items");
+    List<String> ids = new ArrayList<>();
+    items.forEach(item -> ids.add(item.get("eventId").asString()));
+    assertThat(ids)
+        .containsExactly(
+            active.toString(),
+            draftEarly.toString(),
+            draftLate.toString(),
+            ended.toString(),
+            archived.toString());
   }
 
   @Test
