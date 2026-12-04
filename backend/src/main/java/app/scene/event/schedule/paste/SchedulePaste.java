@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
 /**
- * 일정표 "붙여넣기" (DEC-102): a timetable the operator pasted goes to the model once and comes back as
+ * 일정표 "붙여넣기" (DEC-104): a timetable the operator pasted goes to the model once and comes back as
  * rows the code has checked. Nothing is saved: the screen shows the rows in a table, and only "작업본에
  * 추가" ({@code POST …/schedule/items/batch}) writes. Only the event name, the period and the pasted
  * text go out, with phone numbers and email addresses replaced by placeholders. Logs carry the

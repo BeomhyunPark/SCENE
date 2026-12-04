@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * 일정표 붙여넣기 (DEC-102, api.md "일정표 붙여넣기"). Operator session; POST needs CSRF. No audit: nothing is
+ * 일정표 붙여넣기 (DEC-104, api.md "일정표 붙여넣기"). Operator session; POST needs CSRF. No audit: nothing is
  * saved here.
  *
  * <ul>

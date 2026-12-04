@@ -1,4 +1,4 @@
-# 일정표 붙여넣기 확인 기록 (DEC-102, #621)
+# 일정표 붙여넣기 확인 기록 (DEC-104, #621)
 
 - 날짜: 2026-12-04, 클라우드 세션. 브랜치 `feat/schedule-paste`
 - 방법: **저장된 프로토타입(mock) 연결 검증.** `VITE_API_MOCK=1 pnpm dev` + Playwright Chromium, deviceScaleFactor 2([paste-shots.mjs](paste-shots.mjs), [click-log.txt](click-log.txt)). mock은 AI를 부르지 않고 "N일차" 머리줄과 "HH:mm~HH:mm 제목 (장소)" 줄을 규칙으로 읽는다. 행사 기간 2027-02-26 ~ 02-28, 식사·집회 자동 항목 7개(DEC-090)가 미리 있다.
@@ -6,7 +6,7 @@
 
 | 구분 | 무엇 | 결과 |
 |---|---|---|
-| 문서 | DEC-102, DEC-066 Follow-up 한 줄, 로드맵 C9, api.md "일정표 붙여넣기"·batch, home-server.md §5 | `scripts/check_docs.py` 통과 |
+| 문서 | DEC-104, DEC-066 Follow-up 한 줄, 로드맵 C9, api.md "일정표 붙여넣기"·batch, home-server.md §5 | `scripts/check_docs.py` 통과 |
 | 서버 단위 | `PasteRowsTest` 7(한글 문서·카톡·엑셀 표기 섞임, 기간 밖, 끝≤시작, 형식 오류), `AnthropicPasteModelTest` 1 | 로컬 통과 |
 | 서버 HTTP | `SchedulePasteHttpIT` 5(보내는 것·연락처 가림·권한·상한·실패·로그에 글 없음·batch 전부 아니면 없음) | Docker가 없어 로컬에서 못 돌림 → CI에서 확인 |
 | 화면 테스트 | `SchedulePaste.test.tsx` 5건 | typecheck·lint 통과, 전체 129파일 994개 통과 |

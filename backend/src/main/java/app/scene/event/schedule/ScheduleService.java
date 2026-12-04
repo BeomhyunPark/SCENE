@@ -270,11 +270,11 @@ public class ScheduleService {
     return written(spaceId, eventId, itemId, actorId, boardVersion, options, locked);
   }
 
-  /** Most items one {@link #addAll} takes (DEC-102 §4). */
+  /** Most items one {@link #addAll} takes (DEC-104 §4). */
   public static final int ADD_ALL_MAX = 100;
 
   /**
-   * {@code POST …/schedule/items/batch} (DEC-102 §4): the rows the operator kept from a pasted
+   * {@code POST …/schedule/items/batch} (DEC-104 §4): the rows the operator kept from a pasted
    * timetable, added to the working copy in one transaction. Never publishes, never touches an
    * existing item, never links a 식사·집회 칸. Each item is checked like a create, and an end time not
    * after the start is refused (an overnight item is made in the item editor). The board version
@@ -340,7 +340,7 @@ public class ScheduleService {
     return new SceneException(e.code(), details);
   }
 
-  /** What 일정표 붙여넣기 needs about the event (DEC-102 §1). */
+  /** What 일정표 붙여넣기 needs about the event (DEC-104 §1). */
   public record PasteTarget(UUID spaceId, String eventName, List<ScheduleViews.Day> days) {}
 
   /**

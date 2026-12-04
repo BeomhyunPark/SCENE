@@ -716,7 +716,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** `POST …/schedule/items/batch` (DEC-102 §4): all rows or none, no publish, version +1 once. */
+/** `POST …/schedule/items/batch` (DEC-104 §4): all rows or none, no publish, version +1 once. */
 export function addScheduleItems(eventId: string, actorId: string, body: unknown) {
   const gate = writeGate(eventId, actorId);
   if (gate) return gate;

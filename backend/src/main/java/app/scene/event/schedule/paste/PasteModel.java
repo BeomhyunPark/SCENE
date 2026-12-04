@@ -3,7 +3,7 @@ package app.scene.event.schedule.paste;
 import java.util.List;
 
 /**
- * One call to the model that reads a pasted timetable (DEC-102). The real one is {@link
+ * One call to the model that reads a pasted timetable (DEC-104). The real one is {@link
  * AnthropicPasteModel}; tests replace it, so no test reaches the Anthropic API.
  */
 public interface PasteModel {

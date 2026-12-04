@@ -1,4 +1,4 @@
-// 일정표 붙여넣기 (DEC-102, #624) against Vite with VITE_API_MOCK=1. The mock reads lines with a small
+// 일정표 붙여넣기 (DEC-104, #624) against Vite with VITE_API_MOCK=1. The mock reads lines with a small
 // rule reader; it calls no AI. Setup goes through `window.sceneMock`, moves are in-app (a reload clears
 // the mock). Usage: NODE_PATH=<playwright> node paste-shots.mjs <appUrl> <outDir>
 import { createRequire } from "node:module";

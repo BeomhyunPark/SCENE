@@ -3554,7 +3554,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 ### `POST /api/v1/operator/events/{eventId}/schedule/items/batch`
 
-일정표 붙여넣기(DEC-102 §4)에서 고른 줄을 한 번에 작업본에 더한다. `SCHEDULE_WRITE`.
+일정표 붙여넣기(DEC-104 §4)에서 고른 줄을 한 번에 작업본에 더한다. `SCHEDULE_WRITE`.
 
 ```json
 { "items": [ { "day": 1, "startTime": "14:00", "endTime": "15:00", "title": "개회예배", "place": "본당", "category": "WORSHIP", "audience": [{ "type": "ALL" }] } ] }
@@ -3771,7 +3771,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 ## 일정표 붙여넣기
 
-[DEC-102](../../docs/product/PRODUCT_DECISIONS.md), #623. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 읽기(`schedule-paste`)는 저장하는 것이 없고, 저장은 아래 [`POST …/schedule/items/batch`](#post-apiv1operatoreventseventidscheduleitemsbatch)다. 감사 기록은 없다. 컨트롤러는 `event/schedule/paste/SchedulePasteController`다.
+[DEC-104](../../docs/product/PRODUCT_DECISIONS.md), #623. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 읽기(`schedule-paste`)는 저장하는 것이 없고, 저장은 아래 [`POST …/schedule/items/batch`](#post-apiv1operatoreventseventidscheduleitemsbatch)다. 감사 기록은 없다. 컨트롤러는 `event/schedule/paste/SchedulePasteController`다.
 
 ### `GET /api/v1/operator/schedule-paste`
 
@@ -3800,7 +3800,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 - `text` 1–6,000자(앞뒤 공백은 자른다). 결과는 앞에서 100줄까지. 0줄일 수 있다.
 - 밖으로 가는 것: 행사 이름, 행사 기간(일차마다 `N일차 YYYY-MM-DD M월 D일 (요일)`), 붙여 넣은 글. 글의 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 결과의 제목·장소에서 되돌린다.
-- `day`·`startTime`·`endTime`은 서버 코드가 모델의 글자를 읽어 정한 값이다(DEC-102 §3). 읽지 못했거나 기간 밖이면 `null`이고 `problems`에 이유가 있다. `original`은 모델이 쓴 글자 그대로다.
+- `day`·`startTime`·`endTime`은 서버 코드가 모델의 글자를 읽어 정한 값이다(DEC-104 §3). 읽지 못했거나 기간 밖이면 `null`이고 `problems`에 이유가 있다. `original`은 모델이 쓴 글자 그대로다.
 - `problems`: `DAY_UNKNOWN`, `DAY_OUT_OF_PERIOD`, `START_UNKNOWN`, `END_UNKNOWN`, `END_NOT_AFTER_START`(끝이 시작과 같거나 빠름), `TITLE_REQUIRED`, `TITLE_TOO_LONG`(100자), `PLACE_TOO_LONG`(100자). `category`는 일곱 분류 중 하나(모르면 `OTHER`).
 - 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 일정 쓰기와 같은 `404`·`403 FORBIDDEN`(`SCHEDULE_WRITE`)·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED`·`409 CONFLICT`(`reason: EVENT_PERIOD_REQUIRED`) → `400 VALIDATION_FAILED`(`errors[0].field: text`) → `429 AI_DAILY_LIMIT`(`scope`) → `502 AI_FAILED`.
 - 하루 상한은 공지 다듬기와 같은 설정값(행사 30·공간 100번)을 기능 `SCHEDULE_PASTE`로 따로 센다. 모델을 부르기 전에 센다(실패도 센다).

@@ -3,7 +3,7 @@ import { ApiError } from "./errors";
 import { SCHEDULE_CATEGORIES, type ScheduleCategory } from "./schedule";
 
 /**
- * 일정표 "붙여넣기" (DEC-102, api.md "일정표 붙여넣기"). `available` is false when the server has no AI
+ * 일정표 "붙여넣기" (DEC-104, api.md "일정표 붙여넣기"). `available` is false when the server has no AI
  * key; the board then shows no button. Reading saves nothing: the screen shows the rows, and only
  * `addScheduleItems` (batch, all or none, never publishes) writes to the working copy.
  */

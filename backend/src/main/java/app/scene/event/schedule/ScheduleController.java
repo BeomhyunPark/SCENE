@@ -46,7 +46,7 @@ public class ScheduleController {
     return ResponseEntity.status(HttpStatus.CREATED).body(schedule.create(actor(), eventId, body));
   }
 
-  /** Rows kept from 일정표 붙여넣기 (DEC-102 §4). */
+  /** Rows kept from 일정표 붙여넣기 (DEC-104 §4). */
   @PostMapping(BASE + "/items/batch")
   ResponseEntity<ScheduleService.BatchAdded> addAll(
       @PathVariable UUID eventId, @RequestBody(required = false) JsonNode body) {

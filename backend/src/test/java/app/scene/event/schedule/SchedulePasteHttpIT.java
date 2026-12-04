@@ -34,7 +34,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 일정표 붙여넣기 (DEC-102) with a key set and a fake model: what goes out, the code's check of what comes
+ * 일정표 붙여넣기 (DEC-104) with a key set and a fake model: what goes out, the code's check of what comes
  * back, who may ask, the daily limit, failures, the text staying out of the logs, and "작업본에 추가"
  * (batch). No test reaches the API. The fixture's period is 2027-01-22 (금) ~ 01-24 (일).
  */

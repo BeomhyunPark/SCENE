@@ -5,7 +5,7 @@ import { readScheduleBoard } from "../scheduleStore";
 import { currentOperator } from "./session";
 
 /**
- * Shaped like SchedulePasteController (DEC-102). The mock calls no AI: a small line reader turns
+ * Shaped like SchedulePasteController (DEC-104). The mock calls no AI: a small line reader turns
  * "N일차" headings and "HH:mm~HH:mm 제목 (장소)" lines into rows and marks them the way the server's
  * code check does, so the table can be seen. A text containing "실패" answers 502 AI_FAILED.
  */

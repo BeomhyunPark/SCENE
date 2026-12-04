@@ -7,7 +7,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * The code's check (DEC-102 §3) on rows a model might write for real Korean timetables: mixed time
+ * The code's check (DEC-104 §3) on rows a model might write for real Korean timetables: mixed time
  * and day notations are read, and a day outside the period, an end not after the start, or an
  * unreadable value is a problem on the row. Period: 2027-02-26 (금) ~ 2027-02-28 (일), 3 days.
  */
