@@ -19,6 +19,7 @@ import { eventHasSetup, eventPeriodLocked, followEventPeriod } from "../formStor
 import { eventDays } from "../formPreset";
 import { fillScheduleSlots } from "../scheduleStore";
 import { bumpFeed } from "../participantFeedStore";
+import { notifyOwners } from "../spaceNotificationStore";
 
 const PAGE_SIZE = 50;
 
@@ -112,6 +113,12 @@ export const eventHandlers = [
     addEvent(event);
     // The creator becomes the event OWNER, like OperatorEventCommandService#create.
     addOperator(event.eventId, operator.userId, operator.displayName, "OWNER");
+    notifyOwners(event.spaceId, operator.userId, {
+      kind: "SPACE_EVENT_CREATED",
+      target: { type: "EVENT", id: event.eventId },
+      title: "새 행사가 만들어졌어요",
+      body: `${event.name} · ${operator.displayName} 님`,
+    });
     const detail = toDetail(event);
     operatorRequests[operatorRequests.length - 1].response = detail;
     return HttpResponse.json(detail, { status: 201 });

@@ -58,6 +58,8 @@ export const queryKeys = {
   /** Operator refresh check of one event (#436); the badge reads it. */
   operatorUpdates: (eventId: string) => ["events", eventId, "operator-updates"] as const,
   /** Every page of the operator's notification list of one event (#436). */
+  spaceNotifications: (spaceId: string) => ["spaces", spaceId, "notifications"] as const,
+  spaceNotificationsBadge: (spaceId: string) => ["spaces", spaceId, "notifications-badge"] as const,
   operatorNotifications: (eventId: string) => ["events", eventId, "operator-notifications"] as const,
   /** 기록 (I7 #280): one list per filter; `null` is 전체. */
   history: (eventId: string, category: string | null) => ["events", eventId, "history", category ?? "ALL"] as const,

@@ -25,6 +25,7 @@ import { participantRoomHandlers } from "./participantRooms";
 import { sessionHandlers } from "./session";
 import { spaceHandlers } from "./spaces";
 import { spaceInvitationHandlers } from "./spaceInvitations";
+import { spaceNotificationHandlers } from "./spaceNotifications";
 import { taskHandlers } from "./tasks";
 
 export const handlers = [
@@ -34,6 +35,7 @@ export const handlers = [
   ...operatorHandlers,
   ...invitationHandlers,
   ...spaceInvitationHandlers,
+  ...spaceNotificationHandlers,
   ...taskHandlers,
   ...formHandlers,
   ...entryHandlers,

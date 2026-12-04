@@ -28,12 +28,14 @@ export function matchesPath(pathname: string, href?: string): boolean {
  */
 const primary = [
   { key: "events" as const, label: "행사", icon: events, to: "/events" },
-  { key: "notifications" as const, label: "알림", icon: bell, to: "/notifications" },
   { key: "members" as const, label: "멤버", icon: people, to: "/members" },
   { key: "history" as const, label: "기록", icon: note, to: "/history", pending: true },
   { key: "guides" as const, label: "안내", icon: envelope, to: "/guides", pending: true },
   { key: "schedule" as const, label: "일정", icon: calendar, to: "/schedule", pending: true },
 ];
+
+/** Organization 알림 (#604): shown to an OWNER only, so it is not part of `primary`. */
+const orgNotificationsMenu = { key: "notifications" as const, label: "알림", icon: bell, to: "/notifications" };
 
 const system = [
   { key: "integrations" as const, label: "연동", icon: squares, to: "/integrations", pending: true },
@@ -46,7 +48,7 @@ const system = [
  * menus), so they stay blank rather than flash "행사" and change.
  */
 export function loadingTitle(pathname: string): string {
-  return [...primary, ...system].find((menu) => menu.to === pathname)?.label ?? "";
+  return [...primary, orgNotificationsMenu, ...system].find((menu) => menu.to === pathname)?.label ?? "";
 }
 
 /** Leaves out menus marked `pending` and any section they leave empty, so no divider stands alone. */
@@ -62,6 +64,11 @@ export type OperatorMenu = {
   spaceName?: string;
   /** Unread notifications of this event as badge text ("3", "99+"), or null (#436). Events only. */
   notificationsBadge?: string | null;
+  /**
+   * The organization's own notifications (#604), outside an event. Present only for an OWNER, the
+   * only role that receives them, so the menu shows 알림 for them alone; `badge` is the unread count.
+   */
+  orgNotifications?: { badge: string | null };
 };
 
 /** Stable keys let the phone bottom bar (#368) pick its shortcuts out of the same menu. */
@@ -112,7 +119,12 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
     pending: menu.pending,
   });
   if (!eventName) {
-    return withoutPending([{ items: primary.map(define) }, { items: system.map(define) }]);
+    const org = menu.orgNotifications;
+    const [firstMenu, ...restMenus] = primary.map(define);
+    const notifications = org
+      ? [{ ...item("notifications", orgNotificationsMenu.label, bell, orgNotificationsMenu.to), badge: org.badge }]
+      : [];
+    return withoutPending([{ items: [firstMenu, ...notifications, ...restMenus] }, { items: system.map(define) }]);
   }
   // 알림 inside an event is that event's list with its unread badge (#436, DEC-080 §7.5).
   const sections: MenuSection[] = [
@@ -159,9 +171,9 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
 /**
  * Phone bottom bar shortcuts (#368): what operators check most, picked from the same menu so labels,
  * addresses and the current page match the sidebar. Outside an event only organization menus
- * (행사 · 알림 · 멤버, #376); inside an event 홈 · 현장 운영 · 참가 현황 · 알림. Inside an event 알림
- * is that event's list with the unread badge (#436); while the event is still loading it falls back
- * to the organization's page. Everything else is in 전체 메뉴.
+ * (행사 · 알림 · 멤버, #376; 알림 only for an OWNER, #604); inside an event 홈 · 현장 운영 · 참가 현황
+ * · 알림. Inside an event 알림 is that event's list with the unread badge (#436). Everything else is
+ * in 전체 메뉴.
  */
 export function bottomNavItems(menu: OperatorMenu, pathname: string): MenuItem[] {
   const all = operatorMenuSections(menu, pathname).flatMap((section) => section.items);
@@ -171,13 +183,6 @@ export function bottomNavItems(menu: OperatorMenu, pathname: string): MenuItem[]
       if (!found) return [];
       return [key === "event" ? { ...found, label: "홈" } : found];
     });
-  const notifications = all.find((item) => item.key === "notifications" && item.to) ?? {
-    key: "notifications" as const,
-    label: "알림",
-    icon: bell,
-    to: "/notifications",
-    current: matchesPath(pathname, "/notifications"),
-  };
   if (!menu.eventName) return pick(["events", "notifications", "members"]);
-  return [...pick(["event", "field", "participants"]), notifications];
+  return pick(["event", "field", "participants", "notifications"]);
 }
