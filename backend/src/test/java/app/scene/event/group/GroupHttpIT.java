@@ -157,7 +157,8 @@ class GroupHttpIT {
     assertThat(first.get("leader").asBoolean()).isFalse();
     assertThat(first.get("publishedGroupId").isNull()).isTrue();
     assertThat(first.get("publishedLeader").asBoolean()).isFalse();
-    assertThat(first.toString()).doesNotContain(PHONE).doesNotContain("0001");
+    // 가나's whole phone, not a bare "0001": the row carries random UUIDs that can contain "0001".
+    assertThat(first.toString()).doesNotContain(PHONE).doesNotContain("010-1000-0001");
     // I6 (#348): the SUBMITTED application, the same id the 현장 운영 roster gives.
     for (JsonNode person : b.get("participants")) {
       assertThat(person.get("applicationId").asString())

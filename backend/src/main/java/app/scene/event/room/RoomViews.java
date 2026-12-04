@@ -125,6 +125,13 @@ public final class RoomViews {
   public record Assigned(
       int changed, int alreadyApplied, long boardVersion, List<RoomState> rooms) {}
 
+  /**
+   * {@code POST …/room-assignments/auto} (DEC-105): how many people were put in a room, how many
+   * found no free bed, how many were left out for having no gender (placed by hand), and the board
+   * version after the change (unchanged when nobody was placed).
+   */
+  public record AutoAssigned(int assigned, int noRoom, int noGender, long boardVersion) {}
+
   public record RoomState(UUID roomId, long memberCount, List<Warning> warnings) {}
 
   /**

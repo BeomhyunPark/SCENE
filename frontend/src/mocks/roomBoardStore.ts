@@ -335,6 +335,98 @@ export function assignRooms(eventId: string, actorId: string, body: unknown) {
   };
 }
 
+/**
+ * 자동 배정 (DEC-105) shaped like RoomAutoPlan: every room holds one gender and people without a gender are counted,
+ * not placed. Unassigned people who sleep over (or are unknown) go into free beds of
+ * rooms with a capacity, the same published group and gender together, biggest group first, the fullest room that
+ * still fits (rooms already of that gender first), otherwise the room with most free beds; no group last.
+ */
+export function autoAssign(eventId: string, actorId: string, body: unknown) {
+  const gate = writeGate(eventId, actorId);
+  if (gate) return gate;
+  const expected = isRecord(body) ? body.expectedBoardVersion : undefined;
+  if (!isCount(expected)) return field("expectedBoardVersion");
+  const state = stateGate(eventId);
+  if (state) return state;
+  const board = boardOf(eventId);
+  if (board.version !== expected) return { status: 409, code: "CONCURRENT_MODIFICATION", boardVersion: board.version };
+  const active = activePeople(eventId);
+  const members = new Map<string, (string | null)[]>();
+  const candidates: Person[] = [];
+  let noGender = 0;
+  for (const person of active) {
+    const roomId = board.assignments.get(person.participantId)?.roomId;
+    if (roomId) members.set(roomId, [...(members.get(roomId) ?? []), person.genderShown]);
+    else if (person.lodging === "NOT_LODGING") continue;
+    else if (person.genderShown === null) noGender += 1;
+    else candidates.push(person);
+  }
+  type Bin = { room: RoomRow; free: number; key: string | null };
+  const bins: Bin[] = [];
+  for (const room of sortedRooms(board)) {
+    if (room.capacity === null) continue;
+    const inRoom = members.get(room.roomId) ?? [];
+    const free = room.capacity - inRoom.length;
+    if (free <= 0 || inRoom.includes(null)) continue;
+    const present = new Set(inRoom as string[]);
+    if (present.size > 1) continue;
+    const already = present.size === 0 ? null : [...present][0];
+    if (room.genderOptionId !== null) {
+      if (already === null || already === room.genderOptionId) bins.push({ room, free, key: room.genderOptionId });
+    } else bins.push({ room, free, key: already });
+  }
+  const byGender = new Map<string, Person[]>();
+  for (const person of candidates) byGender.set(person.genderShown!, [...(byGender.get(person.genderShown!) ?? []), person]);
+  const genders = [...byGender.keys()].sort((a, b) => byGender.get(b)!.length - byGender.get(a)!.length || a.localeCompare(b));
+  const publishedGroups = publishedGroupList(eventId);
+  const order = new Map(publishedGroups.map((group) => [group.groupId, group.sortOrder]));
+  const drafts = publishedGroups.length === 0 && hasPermission(eventId, actorId, "GROUP_WRITE");
+  const groupOf = (person: Person) => (drafts ? person.draftGroupId : (person.group?.groupId ?? null));
+  const placed: { participantId: string; roomId: string }[] = [];
+  let noRoom = 0;
+  for (const gender of genders) {
+    const groups = new Map<string, Person[]>();
+    const loose: Person[] = [];
+    for (const person of byGender.get(gender)!) {
+      const groupId = groupOf(person);
+      if (groupId) groups.set(groupId, [...(groups.get(groupId) ?? []), person]);
+      else loose.push(person);
+    }
+    const chunks = [...groups.entries()]
+      .sort(([a, x], [b, y]) => y.length - x.length || (order.get(a) ?? 0) - (order.get(b) ?? 0) || a.localeCompare(b))
+      .map(([, chunk]) => chunk);
+    if (loose.length > 0) chunks.push(loose);
+    for (const chunk of chunks) {
+      let next = 0;
+      while (next < chunk.length) {
+        const left = chunk.length - next;
+        const open = bins.filter((bin) => bin.free > 0 && (bin.key === gender || bin.key === null));
+        if (open.length === 0) {
+          noRoom += left;
+          break;
+        }
+        const byRoom = (a: Bin, b: Bin) => a.room.sortOrder - b.room.sortOrder || a.room.roomId.localeCompare(b.room.roomId);
+        const keyed = (a: Bin, b: Bin) => Number(a.key === null) - Number(b.key === null);
+        const fits = open.filter((bin) => bin.free >= left).sort((a, b) => keyed(a, b) || a.free - b.free || byRoom(a, b));
+        const target = fits[0] ?? [...open].sort((a, b) => b.free - a.free || keyed(a, b) || byRoom(a, b))[0];
+        const take = Math.min(left, target.free);
+        for (const person of chunk.slice(next, next + take)) placed.push({ participantId: person.participantId, roomId: target.room.roomId });
+        next += take;
+        target.free -= take;
+        target.key = gender;
+      }
+    }
+  }
+  if (placed.length === 0) return { assigned: 0, noRoom, noGender, boardVersion: board.version };
+  const byId = new Map(active.map((person) => [person.participantId, person]));
+  for (const { participantId, roomId } of placed) {
+    board.assignments.set(participantId, { roomId, basis: basisOf(byId.get(participantId)!) });
+    board.logs.push({ participantId, from: null, to: roomId, cause: "MOVE" });
+  }
+  board.version += 1;
+  return { assigned: placed.length, noRoom, noGender, boardVersion: board.version };
+}
+
 export function confirmReview(eventId: string, actorId: string, body: unknown) {
   const gate = writeGate(eventId, actorId);
   if (gate) return gate;
