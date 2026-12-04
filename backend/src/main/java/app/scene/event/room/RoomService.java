@@ -534,7 +534,8 @@ public class RoomService {
 
   /**
    * "자동 배정" (DEC-101): puts the unassigned active participants who sleep over (or are unknown) into
-   * free beds of the working copy by {@link RoomAutoPlan}, the same group and gender together.
+   * free beds of the working copy by {@link RoomAutoPlan}, the same group and gender together;
+   * every room it touches holds one gender, and people without a gender are left for the operator.
    * People already in a room do not move; rooms keep their gender split and capacity. The group is
    * the board's group: the latest group publication, or the group working copy for an operator with
    * {@code GROUP_WRITE} while no group publication exists. Stored like {@link #assign} (one history
@@ -613,7 +614,7 @@ public class RoomService {
     }
     RoomAutoPlan.Result plan = RoomAutoPlan.plan(plannedRooms, candidates);
     if (plan.placements().isEmpty()) {
-      return new AutoAssigned(0, plan.noRoom(), boardVersion);
+      return new AutoAssigned(0, plan.noRoom(), plan.noGender(), boardVersion);
     }
     Instant at = now();
     for (RoomAutoPlan.Placement placement : plan.placements()) {
@@ -637,7 +638,10 @@ public class RoomService {
           at);
     }
     return new AutoAssigned(
-        plan.placements().size(), plan.noRoom(), rooms.bumpBoardVersion(spaceId, eventId, at));
+        plan.placements().size(),
+        plan.noRoom(),
+        plan.noGender(),
+        rooms.bumpBoardVersion(spaceId, eventId, at));
   }
 
   // ---- review again (A11) ----

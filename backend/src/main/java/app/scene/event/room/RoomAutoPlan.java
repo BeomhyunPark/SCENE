@@ -18,18 +18,19 @@ import java.util.UUID;
  * <p>Rules, in order:
  *
  * <ol>
+ *   <li>Every room the plan touches holds one gender only (absolute rule, user decision
+ *       2026-12-04). A person without a shown gender is not placed at all ({@code noGender}): the
+ *       operator places them by hand. A room whose people already mix genders, or include someone
+ *       without a gender, or someone of another gender than its split, is not used.
  *   <li>A room's gender split and capacity are never broken. A room without a capacity is not used
- *       (how many fit is unknown). A person without a shown gender goes only into rooms without a
- *       split.
- *   <li>A room without a split takes one gender: the gender of the people already in it, or the
- *       gender of the first people the plan puts in it. A room that already mixes genders is not
- *       used.
- *   <li>People of the same group and gender go into one room when it fits (the fullest room that
- *       still fits, rooms already of that gender first). When no room fits, the group fills the
- *       room with the most free beds and the rest goes on the same way, so it splits into as few
- *       rooms as possible. Bigger groups go first, so smaller pieces fill what is left. People
- *       without a group go after every group of their gender. Genders go by headcount, people
- *       without a gender last.
+ *       (how many fit is unknown). A room without a split takes the gender of the people already in
+ *       it, or of the first people the plan puts in it.
+ *   <li>Groups mix as little as possible, with no fixed limit. People of the same group and gender
+ *       go into one room when it fits (the fullest room that still fits, rooms already of that
+ *       gender first). When no room fits, the group fills the room with the most free beds and the
+ *       rest goes on the same way, so it splits into as few rooms as possible. Bigger groups go
+ *       first, so the big pieces take whole rooms and only small pieces share. People without a
+ *       group go after every group of their gender. Genders go by headcount.
  *   <li>People who do not fit anywhere stay unassigned ({@code noRoom}).
  * </ol>
  *
@@ -37,9 +38,6 @@ import java.util.UUID;
  * name and id.
  */
 final class RoomAutoPlan {
-
-  /** Gender key of people (and rooms) without a shown gender. */
-  private static final String NO_GENDER = "";
 
   private RoomAutoPlan() {}
 
@@ -61,7 +59,7 @@ final class RoomAutoPlan {
 
   record Placement(UUID participantId, UUID roomId) {}
 
-  record Result(List<Placement> placements, int noRoom) {}
+  record Result(List<Placement> placements, int noRoom, int noGender) {}
 
   static Result plan(List<Room> rooms, List<Person> people) {
     List<Bin> bins = new ArrayList<>();
@@ -73,29 +71,39 @@ final class RoomAutoPlan {
       if (free <= 0) {
         continue;
       }
-      if (room.genderOptionId() != null) {
-        bins.add(new Bin(room, free, room.genderOptionId()));
-        continue;
-      }
       Set<String> present = new HashSet<>();
+      boolean someoneWithoutGender = false;
       for (String gender : room.memberGenders()) {
-        present.add(key(gender));
+        if (gender == null) {
+          someoneWithoutGender = true;
+        } else {
+          present.add(gender);
+        }
       }
-      if (present.size() > 1) {
+      if (someoneWithoutGender || present.size() > 1) {
         continue;
       }
-      bins.add(new Bin(room, free, present.isEmpty() ? null : present.iterator().next()));
+      String already = present.isEmpty() ? null : present.iterator().next();
+      if (room.genderOptionId() != null) {
+        if (already == null || already.equals(room.genderOptionId())) {
+          bins.add(new Bin(room, free, room.genderOptionId()));
+        }
+        continue;
+      }
+      bins.add(new Bin(room, free, already));
     }
 
     Map<String, List<Person>> byGender = new LinkedHashMap<>();
+    int noGender = 0;
     for (Person person : people) {
-      byGender.computeIfAbsent(key(person.genderId()), k -> new ArrayList<>()).add(person);
+      if (person.genderId() == null) {
+        noGender++;
+      } else {
+        byGender.computeIfAbsent(person.genderId(), k -> new ArrayList<>()).add(person);
+      }
     }
     List<String> genders = new ArrayList<>(byGender.keySet());
-    genders.sort(
-        Comparator.comparing((String g) -> g.equals(NO_GENDER))
-            .thenComparing(g -> -byGender.get(g).size())
-            .thenComparing(g -> g));
+    genders.sort(Comparator.comparing((String g) -> -byGender.get(g).size()).thenComparing(g -> g));
 
     List<Placement> placements = new ArrayList<>();
     int noRoom = 0;
@@ -104,7 +112,7 @@ final class RoomAutoPlan {
         noRoom += place(gender, chunk, bins, placements);
       }
     }
-    return new Result(placements, noRoom);
+    return new Result(placements, noRoom, noGender);
   }
 
   /** Groups of one gender, biggest first, then group order and id; people without a group last. */
@@ -174,10 +182,6 @@ final class RoomAutoPlan {
       target.key = gender;
     }
     return 0;
-  }
-
-  private static String key(String genderId) {
-    return genderId == null ? NO_GENDER : genderId;
   }
 
   private static final class Bin {

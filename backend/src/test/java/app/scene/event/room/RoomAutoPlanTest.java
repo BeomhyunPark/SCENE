@@ -128,33 +128,102 @@ class RoomAutoPlanTest {
   }
 
   @Test
-  void aPersonWithoutGenderGoesOnlyIntoAnUnsplitRoom() {
-    Room men = room(1, 4, M);
-    Room open = room(2, 2, null, (String) null);
+  void aPersonWithoutGenderIsLeftForTheOperator() {
+    Room open = room(1, 4, null);
     List<Person> unknown = people(3, null, null, 0);
+    List<Person> boys = people(1, M, null, 0);
 
-    Result result = RoomAutoPlan.plan(List.of(men, open), unknown);
+    Result result = RoomAutoPlan.plan(List.of(open), concat(unknown, boys));
 
-    assertThat(roomsOf(result, unknown)).containsOnly(open.roomId(), null);
+    assertThat(result.noGender()).isEqualTo(3);
+    assertThat(result.noRoom()).isZero();
     assertThat(result.placements()).hasSize(1);
-    assertThat(result.noRoom()).isEqualTo(2);
+    assertThat(roomsOf(result, boys)).containsExactly(open.roomId());
   }
 
   @Test
-  void bedsAlreadyTakenCountAndAMixedRoomOrRoomWithoutCapacityIsNotUsed() {
+  void bedsAlreadyTakenCountAndARoomThatWouldMixGendersIsNotUsed() {
     Room half = room(1, 4, null, M, M);
     Room mixed = room(2, 10, null, M, F);
     Room noCapacity = room(3, null, null);
     Room womenAlready = room(4, 4, null, F);
+    Room withoutGender = room(5, 4, null, (String) null);
+    Room menRoomWithAWoman = room(6, 4, M, F);
     List<Person> boys = people(5, M, id(), 1);
 
-    Result result = RoomAutoPlan.plan(List.of(half, mixed, noCapacity, womenAlready), boys);
+    Result result =
+        RoomAutoPlan.plan(
+            List.of(half, mixed, noCapacity, womenAlready, withoutGender, menRoomWithAWoman), boys);
 
-    assertThat(roomsOf(result, boys))
-        .containsOnly(half.roomId(), null)
-        .doesNotContain(mixed.roomId(), noCapacity.roomId(), womenAlready.roomId());
+    assertThat(roomsOf(result, boys)).containsOnly(half.roomId(), null);
     assertThat(result.placements()).hasSize(2);
     assertThat(result.noRoom()).isEqualTo(3);
+  }
+
+  @Test
+  void everyRoomHoldsOneGender() {
+    List<Room> rooms = new ArrayList<>();
+    for (int i = 0; i < 10; i++) {
+      rooms.add(
+          i % 4 == 3
+              ? room(i, 4, null, i % 2 == 0 ? M : F)
+              : room(i, 2 + (i % 3), i % 4 == 0 ? M : i % 4 == 1 ? F : null));
+    }
+    Map<UUID, String> genderOf = new HashMap<>();
+    List<Person> all = new ArrayList<>();
+    for (int g = 0; g < 5; g++) {
+      UUID group = id();
+      all.addAll(people(1 + g, M, group, g));
+      all.addAll(people(2 + (g % 3), F, group, g));
+    }
+    all.forEach(p -> genderOf.put(p.participantId(), p.genderId()));
+
+    Result result = RoomAutoPlan.plan(rooms, all);
+
+    for (Room room : rooms) {
+      Set<String> genders = new HashSet<>(room.memberGenders());
+      for (Placement placement : result.placements()) {
+        if (placement.roomId().equals(room.roomId())) {
+          genders.add(genderOf.get(placement.participantId()));
+        }
+      }
+      assertThat(genders).hasSizeLessThanOrEqualTo(1);
+      if (room.genderOptionId() != null) {
+        assertThat(genders).isSubsetOf(room.genderOptionId());
+      }
+    }
+  }
+
+  @Test
+  void bigPiecesTakeWholeRoomsSoFewGroupsShareARoom() {
+    Room a = room(1, 4, M);
+    Room b = room(2, 4, M);
+    Room c = room(3, 4, M);
+    List<Person> five = people(5, M, id(), 1);
+    List<Person> three = people(3, M, id(), 2);
+    List<Person> twoA = people(2, M, id(), 3);
+    List<Person> twoB = people(2, M, id(), 4);
+    List<List<Person>> groups = List.of(five, three, twoA, twoB);
+
+    Result result = RoomAutoPlan.plan(List.of(a, b, c), concat(five, three, twoA, twoB));
+
+    assertThat(result.noRoom()).isZero();
+    assertThat(roomsOf(result, five)).hasSize(2);
+    for (List<Person> group : List.of(three, twoA, twoB)) {
+      assertThat(roomsOf(result, group)).hasSize(1);
+    }
+    Map<UUID, Set<Integer>> groupsInRoom = new HashMap<>();
+    Map<UUID, UUID> roomOf = roomOf(result);
+    for (int g = 0; g < groups.size(); g++) {
+      for (Person person : groups.get(g)) {
+        groupsInRoom
+            .computeIfAbsent(roomOf.get(person.participantId()), k -> new HashSet<>())
+            .add(g);
+      }
+    }
+    assertThat(groupsInRoom.get(a.roomId())).hasSize(1);
+    assertThat(groupsInRoom.values())
+        .allSatisfy(set -> assertThat(set).hasSizeLessThanOrEqualTo(2));
   }
 
   @Test
@@ -191,6 +260,7 @@ class RoomAutoPlanTest {
 
     assertThat(roomOf(second)).isEqualTo(roomOf(first));
     assertThat(second.noRoom()).isEqualTo(first.noRoom());
+    assertThat(second.noGender()).isEqualTo(3);
   }
 
   @SafeVarargs

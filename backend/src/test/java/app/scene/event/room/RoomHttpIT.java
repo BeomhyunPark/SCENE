@@ -488,8 +488,8 @@ class RoomHttpIT {
   /**
    * DEC-101 "자동 배정": unassigned people who sleep over go in by group and gender within capacity and
    * the gender split; people already placed and people who do not sleep over stay where they are;
-   * who finds no bed is counted. The group here is the group working copy (the owner has
-   * GROUP_WRITE and nothing is published).
+   * someone without a gender is left for the operator. The group here is the group working copy
+   * (the owner has GROUP_WRITE and nothing is published).
    */
   @Test
   void autoAssignKeepsGroupsTogetherWithinCapacityAndGender() throws Exception {
@@ -560,7 +560,8 @@ class RoomHttpIT {
 
     JsonNode result = json.readTree(ok(autoRequest(w, version)));
     assertThat(result.get("assigned").asInt()).isEqualTo(7);
-    assertThat(result.get("noRoom").asInt()).isEqualTo(1);
+    assertThat(result.get("noRoom").asInt()).isZero();
+    assertThat(result.get("noGender").asInt()).isEqualTo(1);
     assertThat(result.get("boardVersion").asLong()).isEqualTo(version + 1);
     for (Person p : g1Men) {
       assertThat(roomOf(w, p.id)).isEqualTo(men4);
@@ -587,7 +588,8 @@ class RoomHttpIT {
     // Again: nothing left that fits, nothing stored.
     JsonNode again = json.readTree(ok(autoRequest(w, version + 1)));
     assertThat(again.get("assigned").asInt()).isZero();
-    assertThat(again.get("noRoom").asInt()).isEqualTo(1);
+    assertThat(again.get("noRoom").asInt()).isZero();
+    assertThat(again.get("noGender").asInt()).isEqualTo(1);
     assertThat(again.get("boardVersion").asLong()).isEqualTo(version + 1);
   }
 
