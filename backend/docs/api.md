@@ -2194,7 +2194,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 
 ## 조 자동 편성
 
-[DEC-100](../../docs/product/PRODUCT_DECISIONS.md), #629. 운영자 세션 쿠키, CSRF. 컨트롤러는 `event/group/auto/GroupAutoAssignController`다.
+[DEC-103](../../docs/product/PRODUCT_DECISIONS.md), #629. 운영자 세션 쿠키, CSRF. 컨트롤러는 `event/group/auto/GroupAutoAssignController`다.
 
 ### `POST /api/v1/operator/events/{eventId}/groups/auto-assign`
 

@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Group auto assignment (DEC-100, api.md "조 자동 편성"). Operator session; CSRF. {@code POST
+ * Group auto assignment (DEC-103, api.md "조 자동 편성"). Operator session; CSRF. {@code POST
  * /api/v1/operator/events/{eventId}/groups/auto-assign} with {@code {expectedBoardVersion}} →
  * {@code {placed, method, boardVersion}}.
  */

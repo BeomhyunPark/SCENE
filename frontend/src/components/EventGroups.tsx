@@ -324,7 +324,7 @@ function Board({
     setBusy(false);
   }
 
-  /** 자동 편성 (DEC-100): fills the working copy; the operator edits and publishes as before. */
+  /** 자동 편성 (DEC-103): fills the working copy; the operator edits and publishes as before. */
   async function autoAssign() {
     setAutoRunning(true);
     await write(

@@ -3,7 +3,7 @@ package app.scene.event.group.auto;
 import java.util.List;
 
 /**
- * One call to the model that spreads people over groups (DEC-100). The real one is {@link
+ * One call to the model that spreads people over groups (DEC-103). The real one is {@link
  * AnthropicAssignModel}; tests replace it, so no test reaches the Anthropic API.
  */
 public interface AssignModel {

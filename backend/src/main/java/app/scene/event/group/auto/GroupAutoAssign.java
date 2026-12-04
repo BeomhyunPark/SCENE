@@ -27,7 +27,7 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
 /**
- * "자동 편성" on the group board (DEC-100). Every group needs its leader first. Unassigned people get
+ * "자동 편성" on the group board (DEC-103). Every group needs its leader first. Unassigned people get
  * numbers made up for this request ({@code P1}…), cohorts get codes ({@code Y1}…), and only those
  * with gender, newcomer and attendance go to the model, with each group's number and its leader's
  * same attributes. The mapping back stays in this method. The answer is checked and evened out by

@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * The code side of auto assignment (DEC-100 §5–§7): checking the model's answer, evening out group
+ * The code side of auto assignment (DEC-103 §5–§7): checking the model's answer, evening out group
  * sizes, and the rule distribution used when the model is not. Groups are indexes in board order;
  * {@code fixed} holds the people already in each group (leader and members), who never move.
  */

@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** Checking, evening out and the rule distribution (DEC-100 §5–§7). */
+/** Checking, evening out and the rule distribution (DEC-103 §5–§7). */
 class DistributionTest {
 
   @Test

@@ -1,4 +1,4 @@
-# 조 자동 편성 확인 기록 (DEC-100, #627)
+# 조 자동 편성 확인 기록 (DEC-103, #627)
 
 - 날짜: 2026-12-04, 클라우드 세션. 브랜치 `feat/group-auto-assign`
 - 방법: **저장된 프로토타입(mock) 연결 검증.** `VITE_API_MOCK=1 pnpm dev` + Playwright Chromium, deviceScaleFactor 2([shots.mjs](shots.mjs), [click-log.txt](click-log.txt)). 200명·16조(`?mockGroups=200&mockGroupCount=16`). mock은 AI를 부르지 않고 서버의 코드 분배와 같은 방식으로 나눈다.
@@ -6,7 +6,7 @@
 
 | 구분 | 무엇 | 결과 |
 |---|---|---|
-| 문서 | DEC-100, 제품 정의 §5.5 메모, 로드맵 7절, DEC-066·DEC-072 Follow-up, api.md "조 자동 편성", home-server.md | `scripts/check_docs.py` 통과 |
+| 문서 | DEC-103, 제품 정의 §5.5 메모, 로드맵 7절, DEC-066·DEC-072 Follow-up, api.md "조 자동 편성", home-server.md | `scripts/check_docs.py` 통과 |
 | 서버 | `GroupAutoAssignTest` 7, `DistributionTest` 4, `AnthropicAssignModelTest` 1, `ArchitectureTest`, `check -x test`(spotless 등) | 통과. Testcontainers IT는 이 세션에 Docker가 없어 돌리지 않았다(CI에서 확인) |
 | 화면 테스트 | `groupAutoAssign.test.ts` 2건 | typecheck·lint 통과, 129파일 991개 통과(새 2건 포함) |
 | mock 클릭 | 아래 표 | 통과, 390·1440 가로 넘침 없음 |

@@ -507,7 +507,7 @@ public class GroupService {
   }
 
   /**
-   * Checks before group auto assignment (DEC-100) without taking the event lock: {@code
+   * Checks before group auto assignment (DEC-103) without taking the event lock: {@code
    * GROUP_WRITE} (403) and a writable event (409). Returns the space id.
    */
   @Transactional(readOnly = true)
@@ -522,7 +522,7 @@ public class GroupService {
   }
 
   /**
-   * Puts unassigned people into groups in one write (DEC-100 §8): under the event lock the board
+   * Puts unassigned people into groups in one write (DEC-103 §8): under the event lock the board
    * must still be at {@code expectedBoardVersion}, otherwise nothing is written ({@code 409
    * CONCURRENT_MODIFICATION} with {@code boardVersion}). Each move is logged like a manual one.
    */

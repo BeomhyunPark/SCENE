@@ -1,7 +1,7 @@
 import { Button } from "./Button";
 
 /**
- * "자동 편성" (DEC-100): under the 미배정 heading. Disabled with one line while a group has no leader.
+ * "자동 편성" (DEC-103): under the 미배정 heading. Disabled with one line while a group has no leader.
  * The board runs the request and shows the outcome in its notice line.
  */
 export function GroupAutoAssign({

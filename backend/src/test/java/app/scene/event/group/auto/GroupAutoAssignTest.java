@@ -35,7 +35,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Auto assignment with a fake model (DEC-100): what goes out, that bad answers are thrown away for
+ * Auto assignment with a fake model (DEC-103): what goes out, that bad answers are thrown away for
  * the rule, the leader and board-version checks, and that people stay out of the logs. No test
  * reaches the API.
  */

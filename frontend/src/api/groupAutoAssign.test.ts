@@ -5,7 +5,7 @@ import type { BoardParticipant, Group } from "./groups";
 const group = (groupId: string): Group => ({ groupId, name: groupId, sortOrder: 0, version: 1 });
 const person = (groupId: string | null, leader: boolean) => ({ groupId, leader }) as BoardParticipant;
 
-describe("자동 편성 (DEC-100)", () => {
+describe("자동 편성 (DEC-103)", () => {
   it("needs a leader in every group", () => {
     expect(leadersReady([], [])).toBe(false);
     expect(leadersReady([group("a"), group("b")], [person("a", true), person("b", false)])).toBe(false);

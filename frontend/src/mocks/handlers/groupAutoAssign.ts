@@ -5,7 +5,7 @@ import { problem } from "../problem";
 import { currentOperator } from "./session";
 
 /**
- * Shaped like GroupAutoAssignController (DEC-100). The mock calls no AI: it spreads the unassigned
+ * Shaped like GroupAutoAssignController (DEC-103). The mock calls no AI: it spreads the unassigned
  * people by gender, then cohort, to the smallest group, like the server's rule distribution, and
  * answers `method: "AI"` so the screen can be seen as it will be with a key.
  */

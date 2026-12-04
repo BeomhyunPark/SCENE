@@ -19,7 +19,7 @@ import org.springframework.beans.factory.DisposableBean;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link AssignModel} over the Claude Messages API (DEC-100): one request, structured output
+ * {@link AssignModel} over the Claude Messages API (DEC-103): one request, structured output
  * (people numbers per group), effort {@code low}, no tools, no history. The call is cut at {@link
  * #TIMEOUT} without a retry so that the rule distribution still answers within the proxy's 30
  * seconds.

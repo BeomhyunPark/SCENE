@@ -3,7 +3,7 @@ import { ApiError } from "./errors";
 import type { BoardParticipant, Group } from "./groups";
 
 /**
- * 조 "자동 편성" (DEC-100, api.md "조 자동 편성"). Puts every unassigned participant into a group of
+ * 조 "자동 편성" (DEC-103, api.md "조 자동 편성"). Puts every unassigned participant into a group of
  * the working copy. `method` is `AI`, `RULE` (the server used its own distribution) or `NONE`
  * (nobody was unassigned). Nothing is published.
  */
@@ -37,7 +37,7 @@ export function autoAssignMessage(result: AutoAssignResult): string {
     : `${count}명을 조에 나눴어요. 고친 뒤 공개해 주세요.`;
 }
 
-/** Whether every group has its leader (DEC-100 §3): auto assignment needs one in each group. */
+/** Whether every group has its leader (DEC-103 §3): auto assignment needs one in each group. */
 export function leadersReady(groups: Group[], people: BoardParticipant[]): boolean {
   if (groups.length === 0) return false;
   const led = new Set(people.filter((person) => person.leader && person.groupId !== null).map((person) => person.groupId));

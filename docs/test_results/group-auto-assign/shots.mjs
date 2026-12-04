@@ -1,4 +1,4 @@
-// 조 자동 편성 (DEC-100, #630) against Vite with VITE_API_MOCK=1. The mock calls no AI.
+// 조 자동 편성 (DEC-103, #630) against Vite with VITE_API_MOCK=1. The mock calls no AI.
 // 200 people, 16 groups (?mockGroups=200&mockGroupCount=16). Leaders are set through the mock API.
 // Usage: node shots.mjs <appUrl> <outDir>
 import { createRequire } from "node:module";
