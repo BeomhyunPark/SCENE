@@ -37,11 +37,16 @@ export function eventDateRange(event: { startDate?: string | null; endDate?: str
   return `${full(start)}–${end[2]}`;
 }
 
-/** Badge tone for a lifecycle status: live green, preparing blue, ended and archived quiet. */
-export function lifecycleTone(status: string): "success" | "info" | "neutral" {
+/** Badge tone for a lifecycle status: live green, preparing brand teal as on 행사 홈, ended and archived quiet. */
+export function lifecycleTone(status: string): "success" | "brand" | "neutral" {
   if (status === "ACTIVE") return "success";
-  if (status === "DRAFT") return "info";
+  if (status === "DRAFT") return "brand";
   return "neutral";
+}
+
+/** Ended and archived events sit apart at the end of the list (#610). */
+export function lifecycleClosed(status: string): boolean {
+  return status === "ENDED" || status === "ARCHIVED";
 }
 
 export function lifecycleLabel(status: string): string {

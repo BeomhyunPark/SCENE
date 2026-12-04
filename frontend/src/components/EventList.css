@@ -86,6 +86,11 @@
  * Venture Companies list (Figma 20:6821): one 52px row per event, name then dates, place and a
  * status badge in fixed columns, so rows without dates still line up.
  */
+/* Ended events follow as their own group, a step apart from the running and preparing ones. */
+.event-list__rows--closed {
+  margin-top: 20px;
+}
+
 .event-list__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 160px 160px 72px 16px;
@@ -157,9 +162,9 @@
   color: var(--color-success-fg);
 }
 
-.event-list__status--info {
-  background: var(--color-info-bg);
-  color: var(--color-info-fg);
+.event-list__status--brand {
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-brand);
 }
 
 .event-list__status--neutral {

@@ -19,7 +19,7 @@ describe("eventDateRange", () => {
 describe("lifecycleTone", () => {
   it("tells live, preparing and ended events apart", () => {
     expect(lifecycleTone("ACTIVE")).toBe("success");
-    expect(lifecycleTone("DRAFT")).toBe("info");
+    expect(lifecycleTone("DRAFT")).toBe("brand");
     expect(lifecycleTone("ENDED")).toBe("neutral");
     expect(lifecycleTone("ARCHIVED")).toBe("neutral");
   });
