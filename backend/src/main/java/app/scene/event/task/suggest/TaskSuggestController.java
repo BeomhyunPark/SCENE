@@ -15,9 +15,10 @@ import org.springframework.web.bind.annotation.RestController;
  * nothing is saved.
  *
  * <ul>
- *   <li>{@code GET /api/v1/operator/task-suggest}: {@code {available}}; {@code false} without a key.
- *   <li>{@code POST /api/v1/operator/events/{eventId}/task-suggest}: no body → {@code
- *       {suggestions: [{title, checklist, dueDate}]}}.
+ *   <li>{@code GET /api/v1/operator/task-suggest}: {@code {available}}; {@code false} without a
+ *       key.
+ *   <li>{@code POST /api/v1/operator/events/{eventId}/task-suggest}: no body → {@code {suggestions:
+ *       [{title, checklist, dueDate}]}}.
  * </ul>
  */
 @RestController

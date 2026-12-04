@@ -13,15 +13,18 @@ class AnthropicTaskSuggestModelTest {
   @Test
   void oneStructuredRequestWithEventFactsOnly() {
     TaskSuggestModel.Request request =
-        new TaskSuggestModel.Request(
-            "수련회", "2일간", "행사 시작까지 30일 남음", "가평 수양관", List.of("차량 배차"));
+        new TaskSuggestModel.Request("수련회", "2일간", "행사 시작까지 30일 남음", "가평 수양관", List.of("차량 배차"));
     MessageCreateParams params =
         AnthropicTaskSuggestModel.params("claude-opus-5-5", request).rawParams();
 
     assertThat(params.model().asString()).isEqualTo("claude-opus-5-5");
     assertThat(params.tools()).isEmpty();
     String config = params.outputConfig().orElseThrow().toString();
-    assertThat(config).contains("low").contains("tasks").contains("checklist").contains("daysBefore");
+    assertThat(config)
+        .contains("low")
+        .contains("tasks")
+        .contains("checklist")
+        .contains("daysBefore");
     assertThat(params.messages()).hasSize(1);
     assertThat(params.messages().getFirst().toString())
         .contains("수련회")

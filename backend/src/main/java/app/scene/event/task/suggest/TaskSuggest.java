@@ -183,7 +183,8 @@ public class TaskSuggest {
         continue;
       }
       List<String> items = new ArrayList<>();
-      for (String item : candidate.checklist() == null ? List.<String>of() : candidate.checklist()) {
+      for (String item :
+          candidate.checklist() == null ? List.<String>of() : candidate.checklist()) {
         String label = item == null ? "" : item.strip();
         if (!label.isEmpty() && label.length() <= ITEM_MAX && items.size() < MAX_ITEMS) {
           items.add(label);

@@ -9,15 +9,11 @@ import java.util.List;
 public interface TaskSuggestModel {
 
   /**
-   * What goes out. Dates never do: {@code period} and {@code timing} are words the server made
-   * from them ("2일간", "시작까지 45일 남음"). {@code existingTitles} have phones and emails masked.
+   * What goes out. Dates never do: {@code period} and {@code timing} are words the server made from
+   * them ("2일간", "시작까지 45일 남음"). {@code existingTitles} have phones and emails masked.
    */
   record Request(
-      String eventType,
-      String period,
-      String timing,
-      String place,
-      List<String> existingTitles) {}
+      String eventType, String period, String timing, String place, List<String> existingTitles) {}
 
   /** One candidate. {@code daysBefore} is -1 when the task has no deadline. */
   record Candidate(String title, List<String> checklist, int daysBefore) {}

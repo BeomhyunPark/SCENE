@@ -33,10 +33,10 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * "추천 받기" (DEC-100) with a key set and a fake model: what goes out, what comes back with dates
- * made by the server, who may ask, the daily limit, failures, that nothing is saved and that the
- * text stays out of the logs; then the task create that takes a checklist. No test reaches the API.
- * It sits beside {@link NoticeFixture}, which builds the event and operators.
+ * "추천 받기" (DEC-100) with a key set and a fake model: what goes out, what comes back with dates made
+ * by the server, who may ask, the daily limit, failures, that nothing is saved and that the text
+ * stays out of the logs; then the task create that takes a checklist. No test reaches the API. It
+ * sits beside {@link NoticeFixture}, which builds the event and operators.
  */
 @SpringBootTest(
     properties = {
@@ -167,7 +167,9 @@ class TaskSuggestHttpIT {
     int before = tasks();
     createTask(
             w.owner,
-            "{\"title\":\"회비 안내\",\"dueDate\":\"" + today.plusDays(20) + "\","
+            "{\"title\":\"회비 안내\",\"dueDate\":\""
+                + today.plusDays(20)
+                + "\","
                 + "\"checklist\":[\"금액 정하기\",\" 계좌 안내 \"]}")
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.checklist.total").value(2))
