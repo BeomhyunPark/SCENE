@@ -141,7 +141,7 @@ public class OperatorFormService {
       }
       saveSystem(spaceId, eventId, formId, NAME, "이름", null, 0);
       saveSystem(spaceId, eventId, formId, PHONE, "전화", null, 1);
-      saveSystem(spaceId, eventId, formId, COHORT, "또래", "출생연도 뒤 두 자리를 적어주세요.", 2);
+      saveSystem(spaceId, eventId, formId, COHORT, "또래", "출생연도 뒤 두 자리를 적어 주세요.", 2);
       if (customLabel != null) {
         saveCustom(spaceId, eventId, formId, customLabel, 3);
       }

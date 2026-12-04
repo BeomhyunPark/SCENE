@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { BackLink } from "../BackLink";
 import { isApiError } from "../../api/errors";
 import { reloadQuery } from "../../api/queryClient";
 import { formatPublishedAt } from "../eventFormat";
@@ -20,11 +20,7 @@ export function GroupMemberDetail({ eventId, participantId }: { eventId: string;
   // Slot names for the attendance line come from the 내 조 read already on this tab (no extra request).
   const group = useParticipantGroupQuery(eventId);
   const slots = group.data?.leaderView?.slots ?? null;
-  const back = (
-    <Link className="participant-card__link participant-member__back" to={participantPath(eventId, "group")}>
-      조원 현황으로
-    </Link>
-  );
+  const back = <BackLink className="participant-tab__back" label="조원 현황" to={participantPath(eventId, "group")} />;
 
   let body;
   if (query.isPending) {
@@ -101,7 +97,7 @@ export function GroupMemberDetail({ eventId, participantId }: { eventId: string;
                   <dt>{answer.label}</dt>
                   <dd>
                     {answer.display.length > 0 ? answer.display : "답 없음"}
-                    {answer.operatorEdited ? <span className="participant-group__badge">운영자가 고침</span> : null}
+                    {answer.operatorEdited ? <span className="participant-group__badge">운영진이 고침</span> : null}
                   </dd>
                 </div>
               ))}
@@ -117,10 +113,12 @@ export function GroupMemberDetail({ eventId, participantId }: { eventId: string;
 
   return (
     <section className="participant-group participant-member" aria-labelledby="participant-member-title">
-      {back}
-      <h2 id="participant-member-title" className="participant-group__heading">
-        조원 상세
-      </h2>
+      <div className="participant-tab__head">
+        {back}
+        <h2 id="participant-member-title" className="participant-group__heading">
+          조원 상세
+        </h2>
+      </div>
       {body}
     </section>
   );

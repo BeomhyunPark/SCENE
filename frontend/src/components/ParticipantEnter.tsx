@@ -181,7 +181,7 @@ function SignIn({ eventId, left, onSignedIn }: { eventId: string; left: boolean;
           들어가기
         </Button>
       </form>
-      <p className="participant-gate__help">숫자 6자리를 잊었다면 운영진에게 초기화를 부탁해 주세요. 임시 번호를 알려 줘요.</p>
+      <p className="participant-gate__help">숫자 6자리를 잊었다면 운영진에게 초기화를 부탁해 주세요. 운영진이 임시 번호를 알려 줘요.</p>
     </ParticipantFrame>
   );
 }
@@ -247,11 +247,11 @@ function unreachable(error: unknown): boolean {
 
 function signInFailure(error: unknown): string {
   if (isApiError(error, "PARTICIPANT_LOGIN_FAILED"))
-    return "이름, 전화번호, 숫자 6자리를 다시 확인해 주세요. 신청이 취소되었다면 운영진에게 문의해 주세요.";
+    return "이름, 전화번호, 숫자 6자리를 다시 확인해 주세요. 신청을 취소했다면 운영진에게 물어봐 주세요.";
   if (isApiError(error, "PARTICIPANT_LOGIN_LOCKED")) {
-    return `여러 번 틀려서 잠겼어요. ${lockWait(error.extensions.retryAfterSeconds)} 뒤에 다시 해 주세요. 번호를 잊었다면 운영진에게 초기화를 부탁해 주세요.`;
+    return `여러 번 틀려서 잠겼어요. ${lockWait(error.extensions.retryAfterSeconds)} 뒤에 다시 해 주세요. 숫자 6자리를 잊었다면 운영진에게 초기화를 부탁해 주세요.`;
   }
-  if (isApiError(error, "RATE_LIMITED")) return "시도가 너무 많아요. 잠시 후 다시 해 주세요.";
+  if (isApiError(error, "RATE_LIMITED")) return "시도가 너무 많아요. 잠시 후 다시 시도해 주세요.";
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "행사를 찾을 수 없어요. 주소를 다시 확인해 주세요.";
   return "들어가지 못했어요. 잠시 후 다시 시도해 주세요.";
 }

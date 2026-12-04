@@ -345,7 +345,7 @@ public final class FormPreset {
           new Question(
               "MIDDLE_GROUP",
               "중그룹",
-              "소속 중그룹이 있으면 적어주세요.",
+              "소속 중그룹이 있으면 적어 주세요.",
               AnswerType.SHORT_TEXT,
               false,
               shortText(50),
@@ -374,7 +374,7 @@ public final class FormPreset {
           new Question(
               "CELL",
               "셀",
-              "소속 셀이 있으면 적어주세요.",
+              "소속 셀이 있으면 적어 주세요.",
               AnswerType.SHORT_TEXT,
               false,
               shortText(50),

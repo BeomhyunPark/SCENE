@@ -271,13 +271,13 @@ describe("participant group", () => {
     expect(within(detail).getByText(/최근 수정 12월 28일 19:00/)).toBeInTheDocument();
     expect(within(detail).getByText("2027. 1. 23. 19:00")).toBeInTheDocument();
     expect(within(detail).getByText("새가족 (등반X)")).toBeInTheDocument();
-    expect(within(detail).getByText("운영자가 고침")).toBeInTheDocument();
+    expect(within(detail).getByText("운영진이 고침")).toBeInTheDocument();
     expect(within(detail).getByText("부분 참석 · 1월 23일 (토) 저녁 ~ 1월 24일 (일) 점심")).toBeInTheDocument();
     expect(within(detail).getByText("2일째 밤")).toBeInTheDocument();
     expect(within(detail).queryByText("방")).not.toBeInTheDocument();
     expect(reads).toBe(1);
 
-    fireEvent.click(within(detail).getByRole("link", { name: "조원 현황으로" }));
+    fireEvent.click(within(detail).getByRole("link", { name: "조원 현황" }));
     await screen.findByRole("region", { name: "조원 현황" });
     fireEvent.click(within(groupRegion()).getByRole("button", { name: "새로 고침" }));
     await screen.findByRole("list", { name: "미도착 조원" });
@@ -383,7 +383,7 @@ describe("participant group", () => {
     server.use(...signedIn(), group({ status: "NOT_ELIGIBLE", publishedAt: null, group: null }));
     openApp(`/participate/${EVENT}`);
     await screen.findByRole("region", { name: "도착 확인" });
-    await screen.findByText("행사가 시작되면 열립니다.");
+    await screen.findByText("행사가 시작되면 열려요.");
     await vi.waitFor(() => expect(screen.queryByText("내 조를 불러오는 중이에요.")).not.toBeInTheDocument());
     expect(screen.queryByRole("region", { name: "내 조" })).not.toBeInTheDocument();
   });
