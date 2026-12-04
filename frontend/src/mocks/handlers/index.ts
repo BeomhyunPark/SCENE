@@ -13,9 +13,9 @@ import { retrospectiveHandlers } from "./retrospective";
 import { rosterSheetHandlers } from "./rosterSheet";
 import { roomBoardHandlers } from "./roomBoard";
 import { scheduleHandlers } from "./schedule";
+import { schedulePasteHandlers } from "./schedulePaste";
 import { noticeHandlers } from "./notices";
 import { noticePolishHandlers } from "./noticePolish";
-import { schedulePasteHandlers } from "./schedulePaste";
 import { operatorHandlers } from "./operators";
 import { participantHandlers } from "./participant";
 import { participantCheckInHandlers } from "./participantCheckIn";
@@ -51,11 +51,11 @@ export const handlers = [
   ...rosterSheetHandlers,
   ...noticeHandlers,
   ...noticePolishHandlers,
-  ...schedulePasteHandlers,
   ...checkInHandlers,
   ...groupHandlers,
   ...roomBoardHandlers,
   ...scheduleHandlers,
+  ...schedulePasteHandlers,
   ...notificationHandlers,
   ...historyHandlers,
 ];

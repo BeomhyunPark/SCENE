@@ -2163,44 +2163,6 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - **`operator_notices` 테이블은 지우지 않았다.** 배포가 실패해 옛 코드로 되돌려지면 옛 코드가 그 테이블에 쓰기 때문이다(추가만 하는 마이그레이션). 수련회가 끝나고 되돌릴 일이 없어진 뒤 다음 마이그레이션에서 `DROP TABLE operator_notices`를 한다. 그 사이에 옛 코드가 쓴 행이 있으면 그 마이그레이션이 같은 방식으로 한 번 더 옮긴다.
 - 모두 DB에만 있다. 서버 메모리에 두는 상태가 없다.
 
-## 일정표 붙여넣기
-
-[DEC-102](../../docs/product/PRODUCT_DECISIONS.md), #623. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 읽기(`schedule-paste`)는 저장하는 것이 없고, 저장은 아래 [`POST …/schedule/items/batch`](#post-apiv1operatoreventseventidscheduleitemsbatch)다. 감사 기록은 없다. 컨트롤러는 `event/schedule/paste/SchedulePasteController`다.
-
-### `GET /api/v1/operator/schedule-paste`
-
-```json
-{ "available": true }
-```
-
-- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`다. 화면은 이때 "붙여넣기"를 보이지 않는다. 응답은 `Cache-Control: no-store`.
-
-### `POST /api/v1/operator/events/{eventId}/schedule-paste`
-
-```json
-{ "text": "1일차(1/22 금)\n오후 2시~3시 개회예배 본당\n4일차 9:00 해산" }
-```
-
-```json
-{
-  "items": [
-    { "day": 1, "startTime": "14:00", "endTime": "15:00", "title": "개회예배", "place": "본당", "category": "WORSHIP",
-      "problems": [], "original": { "day": "1", "startTime": "14:00", "endTime": "15:00" } },
-    { "day": null, "startTime": "09:00", "endTime": null, "title": "해산", "place": null, "category": "MOVE",
-      "problems": ["DAY_OUT_OF_PERIOD"], "original": { "day": "4일차", "startTime": "09:00", "endTime": "" } }
-  ]
-}
-```
-
-- `text` 1–6,000자(앞뒤 공백은 자른다). 결과는 앞에서 100줄까지. 0줄일 수 있다.
-- 밖으로 가는 것: 행사 이름, 행사 기간(일차마다 `N일차 YYYY-MM-DD M월 D일 (요일)`), 붙여 넣은 글. 글의 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 결과의 제목·장소에서 되돌린다.
-- `day`·`startTime`·`endTime`은 서버 코드가 모델의 글자를 읽어 정한 값이다(DEC-102 §3). 읽지 못했거나 기간 밖이면 `null`이고 `problems`에 이유가 있다. `original`은 모델이 쓴 글자 그대로다.
-- `problems`: `DAY_UNKNOWN`, `DAY_OUT_OF_PERIOD`, `START_UNKNOWN`, `END_UNKNOWN`, `END_NOT_AFTER_START`(끝이 시작과 같거나 빠름), `TITLE_REQUIRED`, `TITLE_TOO_LONG`(100자), `PLACE_TOO_LONG`(100자). `category`는 일곱 분류 중 하나(모르면 `OTHER`).
-- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 일정 쓰기와 같은 `404`·`403 FORBIDDEN`(`SCHEDULE_WRITE`)·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED`·`409 CONFLICT`(`reason: EVENT_PERIOD_REQUIRED`) → `400 VALIDATION_FAILED`(`errors[0].field: text`) → `429 AI_DAILY_LIMIT`(`scope`) → `502 AI_FAILED`.
-- 하루 상한은 공지 다듬기와 같은 설정값(행사 30·공간 100번)을 기능 `SCHEDULE_PASTE`로 따로 센다. 모델을 부르기 전에 센다(실패도 센다).
-- `502 AI_FAILED`: 시간 초과(90초), API 오류, 거절·출력 잘림, 읽을 수 없는 출력.
-- 로그에는 행사 id·모델·결과·줄 수·문제 줄 수·토큰 수·걸린 시간만 남는다. 글은 남기지 않는다.
-
 ## 공지 다듬기
 
 [DEC-099](../../docs/product/PRODUCT_DECISIONS.md), #598. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없어 감사 기록은 없다. 컨트롤러는 `event/notice/polish/NoticePolishController`다.
@@ -3806,6 +3768,44 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 - audit `SCHEDULE_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `added`·`changed`·`removed`(개수), `notify`, `notifiedCount`다. 제목·장소는 넣지 않는다. `ALREADY_PUBLISHED`는 남기지 않는다. 항목 만들기·고치기·지우기는 audit·이력을 남기지 않는다. 공개본 스냅샷이 공개 기록이다.
 - `V23__schedule.sql`: `schedule_boards`(행사당 `version`), `schedule_items`(작업본. `day`·`start_time`·`end_time time`·`audience jsonb`·`slot_id`는 `(space_id, event_id, slot_id)` 유일), `schedule_publications`(공개마다 한 행. `snapshot`에 항목 내용 전체·항목별 `change`·`removedItems`(대상 포함), `changes`에 공개 요약). 개인정보는 없다. 모두 DB에만 있고 서버 메모리에 두는 값은 없다.
 - 운영자 화면의 주기 확인(`GET …/events/{eventId}/updates`의 `schedule`, I3)은 `ScheduleBoards.boardVersion`(작업본 `boardVersion`)을 쓴다.
+
+## 일정표 붙여넣기
+
+[DEC-102](../../docs/product/PRODUCT_DECISIONS.md), #623. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 읽기(`schedule-paste`)는 저장하는 것이 없고, 저장은 아래 [`POST …/schedule/items/batch`](#post-apiv1operatoreventseventidscheduleitemsbatch)다. 감사 기록은 없다. 컨트롤러는 `event/schedule/paste/SchedulePasteController`다.
+
+### `GET /api/v1/operator/schedule-paste`
+
+```json
+{ "available": true }
+```
+
+- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`다. 화면은 이때 "붙여넣기"를 보이지 않는다. 응답은 `Cache-Control: no-store`.
+
+### `POST /api/v1/operator/events/{eventId}/schedule-paste`
+
+```json
+{ "text": "1일차(1/22 금)\n오후 2시~3시 개회예배 본당\n4일차 9:00 해산" }
+```
+
+```json
+{
+  "items": [
+    { "day": 1, "startTime": "14:00", "endTime": "15:00", "title": "개회예배", "place": "본당", "category": "WORSHIP",
+      "problems": [], "original": { "day": "1", "startTime": "14:00", "endTime": "15:00" } },
+    { "day": null, "startTime": "09:00", "endTime": null, "title": "해산", "place": null, "category": "MOVE",
+      "problems": ["DAY_OUT_OF_PERIOD"], "original": { "day": "4일차", "startTime": "09:00", "endTime": "" } }
+  ]
+}
+```
+
+- `text` 1–6,000자(앞뒤 공백은 자른다). 결과는 앞에서 100줄까지. 0줄일 수 있다.
+- 밖으로 가는 것: 행사 이름, 행사 기간(일차마다 `N일차 YYYY-MM-DD M월 D일 (요일)`), 붙여 넣은 글. 글의 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 결과의 제목·장소에서 되돌린다.
+- `day`·`startTime`·`endTime`은 서버 코드가 모델의 글자를 읽어 정한 값이다(DEC-102 §3). 읽지 못했거나 기간 밖이면 `null`이고 `problems`에 이유가 있다. `original`은 모델이 쓴 글자 그대로다.
+- `problems`: `DAY_UNKNOWN`, `DAY_OUT_OF_PERIOD`, `START_UNKNOWN`, `END_UNKNOWN`, `END_NOT_AFTER_START`(끝이 시작과 같거나 빠름), `TITLE_REQUIRED`, `TITLE_TOO_LONG`(100자), `PLACE_TOO_LONG`(100자). `category`는 일곱 분류 중 하나(모르면 `OTHER`).
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 일정 쓰기와 같은 `404`·`403 FORBIDDEN`(`SCHEDULE_WRITE`)·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED`·`409 CONFLICT`(`reason: EVENT_PERIOD_REQUIRED`) → `400 VALIDATION_FAILED`(`errors[0].field: text`) → `429 AI_DAILY_LIMIT`(`scope`) → `502 AI_FAILED`.
+- 하루 상한은 공지 다듬기와 같은 설정값(행사 30·공간 100번)을 기능 `SCHEDULE_PASTE`로 따로 센다. 모델을 부르기 전에 센다(실패도 센다).
+- `502 AI_FAILED`: 시간 초과(90초), API 오류, 거절·출력 잘림, 읽을 수 없는 출력.
+- 로그에는 행사 id·모델·결과·줄 수·문제 줄 수·토큰 수·걸린 시간만 남는다. 글은 남기지 않는다.
 
 ## 회고
 
