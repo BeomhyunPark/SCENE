@@ -53,11 +53,11 @@ describe("organization members page (#376)", () => {
     const members = await screen.findByRole("list", { name: "멤버" });
     const rows = await within(members).findAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      "Local ownerowner@example.comOwner",
-      "Local managermanager@example.comAdmin",
+      "Local ownerowner@example.com대표 관리자",
+      "Local managermanager@example.com관리자",
       // Seed member who is not an operator of the seed event (#363).
-      "Local memberMember",
-      "Local staffMember",
+      "Local member멤버",
+      "Local staff멤버",
     ]);
     expect(await screen.findByText("대기 중인 초대가 없어요.")).toBeInTheDocument();
     expect(screen.queryByLabelText("역할")).not.toBeInTheDocument();
@@ -75,7 +75,7 @@ describe("organization members page (#376)", () => {
 
     const pending = await screen.findByRole("list", { name: "대기 중인 초대" });
     expect(within(pending).getByText("new@example.com")).toBeInTheDocument();
-    expect(within(pending).getByText("Member")).toBeInTheDocument();
+    expect(within(pending).getByText("멤버")).toBeInTheDocument();
     expect(pending.textContent ?? "").not.toContain(token);
     const stored = setItem.mock.calls.map((call: unknown[]) => String(call[1])).join(" ");
     expect(stored).not.toContain(token);
@@ -185,7 +185,7 @@ describe("organization members page (#376)", () => {
 
     const members = await screen.findByRole("list", { name: "멤버" });
     expect(await within(members).findByText("Local owner")).toBeInTheDocument();
-    expect(within(members).getByText("Admin")).toBeInTheDocument();
+    expect(within(members).getByText("관리자")).toBeInTheDocument();
     expect(members.textContent ?? "").not.toContain("@");
     expect(screen.queryByRole("heading", { name: "조직에서 나가기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "멤버 초대" })).not.toBeInTheDocument();

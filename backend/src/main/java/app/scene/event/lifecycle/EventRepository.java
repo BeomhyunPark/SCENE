@@ -28,8 +28,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class EventRepository {
 
-  /** Events have no created-at column. Client sort is rejected before this clause is used. */
-  static final String LIST_ORDER = "e.name ASC, e.id ASC";
+  /**
+   * Running events first, then those being prepared, then ended and archived ones, so the list can
+   * keep ended events together at the end (#610). Name order within each status. Events have no
+   * created-at column. Client sort is rejected before this clause is used.
+   */
+  static final String LIST_ORDER =
+      "CASE e.lifecycle_status WHEN 'ACTIVE' THEN 0 WHEN 'DRAFT' THEN 1 WHEN 'ENDED' THEN 2"
+          + " ELSE 3 END, e.name ASC, e.id ASC";
 
   /** The cross-space list (#387) keeps the same order as one space's list. */
   static final String OPERATED_ORDER = LIST_ORDER;
