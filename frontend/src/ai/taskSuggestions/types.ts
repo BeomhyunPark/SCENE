@@ -11,7 +11,9 @@ export type TaskSuggestion = {
   suggestionId: string;
   title: string;
   checklist: string[];
-  source: "TEMPLATE";
+  source: "TEMPLATE" | "AI";
+  /** Set by 추천 받기 (DEC-100): the server's date for "N days before the event". */
+  dueDate?: string | null;
 };
 
 export interface TaskSuggester {

@@ -1,0 +1,37 @@
+package app.scene.event.task.suggest;
+
+import java.util.List;
+
+/**
+ * One call to the model that proposes preparation tasks (DEC-100). The real one is {@link
+ * AnthropicTaskSuggestModel}; tests replace it, so no test reaches the Anthropic API.
+ */
+public interface TaskSuggestModel {
+
+  /**
+   * What goes out. Dates never do: {@code period} and {@code timing} are words the server made from
+   * them ("2일간", "시작까지 45일 남음"). {@code existingTitles} have phones and emails masked.
+   */
+  record Request(
+      String eventType, String period, String timing, String place, List<String> existingTitles) {}
+
+  /** One candidate. {@code daysBefore} is -1 when the task has no deadline. */
+  record Candidate(String title, List<String> checklist, int daysBefore) {}
+
+  record Reply(List<Candidate> tasks, long inputTokens, long outputTokens) {}
+
+  /** The call did not give a usable answer (timeout, API error, refusal, cut off, empty). */
+  final class Failure extends Exception {
+    private static final long serialVersionUID = 1L;
+
+    public Failure(String reason) {
+      super(reason);
+    }
+
+    public Failure(String reason, Throwable cause) {
+      super(reason, cause);
+    }
+  }
+
+  Reply suggest(Request request) throws Failure;
+}

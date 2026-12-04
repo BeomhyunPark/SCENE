@@ -49,7 +49,7 @@ function MembersBody({ spaceId, spaceName, canInvite }: { spaceId: string; space
         spaceId={spaceId}
         action={
           canInvite ? (
-            <Button type="button" variant="primary" size={40} className="event-home__head-action" onClick={() => setInviting(true)}>
+            <Button type="button" variant="primary" size={32} className="event-home__head-action" onClick={() => setInviting(true)}>
               멤버 초대
             </Button>
           ) : null
@@ -82,8 +82,8 @@ function Members({ spaceId, action }: { spaceId: string; action: ReactNode }) {
     queryFn: ({ signal }) => listSpaceMembers(spaceId, signal),
   });
   return (
-    <section className="space-settings__card event-home__applicants" aria-label="멤버">
-      <div className="event-home__applicants-head">
+    <section className="space-settings__card event-home__applicants space-members" aria-label="멤버">
+      <div className="event-home__applicants-head space-members__head">
         {members.data ? <span className="space-settings__count">{members.data.page.totalItems}명</span> : null}
         {action}
       </div>
@@ -97,14 +97,14 @@ function Members({ spaceId, action }: { spaceId: string; action: ReactNode }) {
         </>
       ) : null}
       {members.data ? (
-        <ul className="event-home__member-rows" aria-label="멤버">
+        <ul className="event-home__member-rows space-members__rows" aria-label="멤버">
           {members.data.items.map((item) => (
-            <li key={item.userId} className="event-home__member">
-              <span className="event-home__member-main">
+            <li key={item.userId} className="event-home__member space-members__row">
+              <span className="event-home__member-main space-members__main">
                 <span className="event-home__applicant-name">{item.displayName}</span>
                 {item.email ? <span className="event-home__member-sub">{item.email}</span> : null}
               </span>
-              <span className="event-home__member-role">{spaceRoleLabel(item.role)}</span>
+              <span className="event-home__member-role space-members__role">{spaceRoleLabel(item.role)}</span>
             </li>
           ))}
         </ul>

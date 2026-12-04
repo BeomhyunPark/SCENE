@@ -1,8 +1,8 @@
 package app.scene.event.group.auto;
 
+import app.scene.ai.AnthropicClients;
 import app.scene.event.notice.polish.AiProperties;
 import com.anthropic.client.AnthropicClient;
-import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.errors.AnthropicException;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.OutputConfig;
@@ -15,7 +15,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.beans.factory.DisposableBean;
 import org.springframework.stereotype.Component;
 
 /**
@@ -25,7 +24,7 @@ import org.springframework.stereotype.Component;
  * seconds.
  */
 @Component
-class AnthropicAssignModel implements AssignModel, DisposableBean {
+class AnthropicAssignModel implements AssignModel {
 
   static final long MAX_TOKENS = 16000L;
   static final Duration TIMEOUT = Duration.ofSeconds(20);
@@ -56,10 +55,11 @@ class AnthropicAssignModel implements AssignModel, DisposableBean {
       @JsonPropertyDescription("이 조에 넣을 임시 번호") List<String> people) {}
 
   private final AiProperties properties;
-  private volatile AnthropicClient client;
+  private final AnthropicClients clients;
 
-  AnthropicAssignModel(AiProperties properties) {
+  AnthropicAssignModel(AiProperties properties, AnthropicClients clients) {
     this.properties = properties;
+    this.clients = clients;
   }
 
   @Override
@@ -134,29 +134,6 @@ class AnthropicAssignModel implements AssignModel, DisposableBean {
   }
 
   private AnthropicClient client() {
-    AnthropicClient current = client;
-    if (current == null) {
-      synchronized (this) {
-        current = client;
-        if (current == null) {
-          current =
-              AnthropicOkHttpClient.builder()
-                  .apiKey(properties.anthropicApiKey())
-                  .timeout(TIMEOUT)
-                  .maxRetries(0)
-                  .build();
-          client = current;
-        }
-      }
-    }
-    return current;
-  }
-
-  @Override
-  public void destroy() {
-    AnthropicClient current = client;
-    if (current != null) {
-      current.close();
-    }
+    return clients.get().withOptions(options -> options.timeout(TIMEOUT).maxRetries(0));
   }
 }
