@@ -13,7 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * "초안 받기" on the retrospective (DEC-100): the event's counted material goes to the model once and
+ * "초안 받기" on the retrospective (DEC-101): the event's counted material goes to the model once and
  * comes back as "잘된 점 / 아쉬운 점 / 다음에는" text. Nothing is saved: the screen puts it in the editor and
  * the operator saves as usual. Logs carry the event, the outcome, tokens and time, never the
  * material or the draft.

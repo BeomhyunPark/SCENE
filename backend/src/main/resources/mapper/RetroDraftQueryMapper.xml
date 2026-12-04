@@ -3,7 +3,7 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="app.scene.event.retrospective.draft.mapper.RetroDraftQueryMapper">
 
-  <!-- DEC-100 §2. Numbers only: no name, phone, answer, memo or title leaves this query. -->
+  <!-- DEC-101 §2. Numbers only: no name, phone, answer, memo or title leaves this query. -->
   <select id="counts" resultType="app.scene.event.retrospective.draft.DraftCounts">
     SELECT
       (SELECT count(*)::int FROM applications a

@@ -1,4 +1,4 @@
-# 회고 "초안 받기" 확인 기록 (DEC-100, #613)
+# 회고 "초안 받기" 확인 기록 (DEC-101, #613)
 
 - 날짜: 2026-12-04, 클라우드 세션. 브랜치 `claude/ai-retrospective-draft`
 - 방법: **저장된 프로토타입(mock) 연결 검증.** `VITE_API_MOCK=1 pnpm dev` + Playwright Chromium, deviceScaleFactor 2([retro-draft-shots.mjs](retro-draft-shots.mjs), [click-log.txt](click-log.txt)). mock은 AI를 부르지 않고 정해진 초안을 돌려준다. 행사 상태는 ENDED.
@@ -6,7 +6,7 @@
 
 | 구분 | 무엇 | 결과 |
 |---|---|---|
-| 문서 | DEC-100, api.md "회고 초안" | — |
+| 문서 | DEC-101, api.md "회고 초안" | — |
 | 서버 | `RetrospectiveDraftHttpIT` 3, `RetrospectiveHttpIT`(키 없음 1건 추가) 5, `DraftMaterialsTest` 2, `RetrospectiveDraftTest` 3 | 이 세션의 로컬 PostgreSQL 16에서 통과(가짜 모델). 전체는 CI(PostgreSQL 17 컨테이너)에서 확인 |
 | 화면 테스트 | `RetrospectiveDraft.test.tsx` 5건 | 통과 |
 | mock 클릭 | 아래 표 | 통과 |

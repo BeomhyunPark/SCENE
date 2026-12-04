@@ -9,7 +9,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The material text (DEC-100 §2–4), without a database. */
+/** The material text (DEC-101 §2–4), without a database. */
 class DraftMaterialsTest {
 
   private final JsonMapper json = JsonMapper.builder().build();

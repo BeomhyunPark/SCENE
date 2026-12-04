@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 /**
  * Phone numbers and email addresses stay on the server (DEC-099 §2): before the call they become
  * {@code [연락처1]}, {@code [연락처2]} …, and the reply gets them back. The same value gets the same
- * placeholder. Public so other AI features (DEC-100 retrospective draft) mask what they send the
+ * placeholder. Public so other AI features (DEC-101 retrospective draft) mask what they send the
  * same way.
  */
 public final class ContactMask {

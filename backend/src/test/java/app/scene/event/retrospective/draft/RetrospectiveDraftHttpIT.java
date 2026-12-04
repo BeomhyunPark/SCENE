@@ -38,7 +38,7 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * "초안 받기" (DEC-100) with a key set and a fake model: what goes out (counts only; no participant or
+ * "초안 받기" (DEC-101) with a key set and a fake model: what goes out (counts only; no participant or
  * operator name, phone, answer, memo, schedule or task title), what comes back, who may ask, the
  * ENDED rule, the daily limit, failures, and that nothing is saved or logged. No test reaches the
  * API.

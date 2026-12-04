@@ -23,7 +23,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The material the retrospective draft sends (DEC-100 §2–4): one block of fixed sentences built
+ * The material the retrospective draft sends (DEC-101 §2–4): one block of fixed sentences built
  * from counts. Schedule changes are told by day, start time, kind and changed fields, never by
  * title, place or description. Notice titles go with phone numbers and emails masked. Nothing here
  * reads a person's name, phone, answer, memo, or the current retrospective text.

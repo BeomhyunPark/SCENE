@@ -1,7 +1,7 @@
 package app.scene.event.retrospective.draft;
 
 /**
- * The numbers of one event (DEC-100 §2), counted by SQL. {@code withdrawn} is people whose latest
+ * The numbers of one event (DEC-101 §2), counted by SQL. {@code withdrawn} is people whose latest
  * application is withdrawn. {@code tasksLate} is tasks with a due date that were finished after it
  * (Korean date) or are still open after it.
  */

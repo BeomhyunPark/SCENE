@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Retrospective draft (DEC-100, api.md "회고 초안"). Operator session; POST needs CSRF. No audit:
+ * Retrospective draft (DEC-101, api.md "회고 초안"). Operator session; POST needs CSRF. No audit:
  * nothing is saved.
  *
  * <ul>

@@ -4,7 +4,7 @@ import { problem } from "../problem";
 import { currentOperator } from "./session";
 
 /**
- * Shaped like RetrospectiveDraftController (DEC-100). The mock does not call any AI: it returns a
+ * Shaped like RetrospectiveDraftController (DEC-101). The mock does not call any AI: it returns a
  * fixed draft so the screen can be seen.
  */
 export const MOCK_RETROSPECTIVE_DRAFT = [

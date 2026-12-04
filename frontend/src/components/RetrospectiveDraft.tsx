@@ -7,7 +7,7 @@ import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 
 /**
- * "초안 받기" above the retrospective editor (DEC-100). One press puts a "잘된 점 / 아쉬운 점 / 다음에는"
+ * "초안 받기" above the retrospective editor (DEC-101). One press puts a "잘된 점 / 아쉬운 점 / 다음에는"
  * draft in the editor. When the editor already has text, a dialog asks first, and "되돌리기" brings back
  * what was there before the press. Nothing is saved here: the operator still presses 저장. No key
  * on the server: no button, nothing else changes. The parent remounts this (key = saved version) so

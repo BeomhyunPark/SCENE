@@ -2,7 +2,7 @@ import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
 /**
- * 회고 "초안 받기" (DEC-100, api.md "회고 초안"). `available` is false when the server has no AI key;
+ * 회고 "초안 받기" (DEC-101, api.md "회고 초안"). `available` is false when the server has no AI key;
  * the retrospective screen then shows no button. The draft is never stored: the editor shows it and
  * the operator saves as usual.
  */

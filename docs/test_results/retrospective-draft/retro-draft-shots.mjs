@@ -1,4 +1,4 @@
-// 회고 "초안 받기" (DEC-100, #617) against Vite with VITE_API_MOCK=1. The mock returns a fixed draft; it
+// 회고 "초안 받기" (DEC-101, #617) against Vite with VITE_API_MOCK=1. The mock returns a fixed draft; it
 // calls no AI. Setup goes through `window.sceneMock`, moves are in-app (a reload clears the mock).
 // Usage: NODE_PATH=<playwright> node retro-draft-shots.mjs <appUrl> <outDir>
 import { createRequire } from "node:module";

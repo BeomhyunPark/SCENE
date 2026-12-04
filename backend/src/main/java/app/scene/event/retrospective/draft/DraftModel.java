@@ -3,7 +3,7 @@ package app.scene.event.retrospective.draft;
 import java.util.List;
 
 /**
- * One call to the model that drafts a retrospective (DEC-100). The real one is {@link
+ * One call to the model that drafts a retrospective (DEC-101). The real one is {@link
  * AnthropicDraftModel}; tests replace it, so no test reaches the Anthropic API.
  */
 public interface DraftModel {

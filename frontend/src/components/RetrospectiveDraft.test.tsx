@@ -36,7 +36,7 @@ function answer(response: () => Response) {
   return () => calls;
 }
 
-describe("retrospective 초안 받기 (DEC-100)", () => {
+describe("retrospective 초안 받기 (DEC-101)", () => {
   it("fills an empty editor without asking, saves nothing, and the operator saves as usual", async () => {
     const calls = answer(() => HttpResponse.json({ text: DRAFT }));
     await open();

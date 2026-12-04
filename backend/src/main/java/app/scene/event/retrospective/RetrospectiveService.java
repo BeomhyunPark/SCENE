@@ -99,7 +99,7 @@ public class RetrospectiveService {
   }
 
   /**
-   * The checks of {@link #write} before the body (DEC-100 §7): 404 → 403 {@code EVENT_UPDATE} → 409
+   * The checks of {@link #write} before the body (DEC-101 §7): 404 → 403 {@code EVENT_UPDATE} → 409
    * archived → 409 not ENDED, without locking the event (nothing is written). Returns the space id.
    */
   @Transactional(readOnly = true)

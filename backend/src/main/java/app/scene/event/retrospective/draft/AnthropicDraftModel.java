@@ -17,7 +17,7 @@ import org.springframework.beans.factory.DisposableBean;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link DraftModel} over the Claude Messages API (DEC-100): one request, structured output (three
+ * {@link DraftModel} over the Claude Messages API (DEC-101): one request, structured output (three
  * lists), effort {@code low}, no tools, no history. Key, model and timeout are DEC-099's {@code
  * scene.ai}. The client exists only once asked; without a key this bean is never asked.
  */

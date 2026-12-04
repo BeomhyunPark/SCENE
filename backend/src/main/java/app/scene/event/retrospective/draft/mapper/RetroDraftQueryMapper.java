@@ -9,7 +9,7 @@ import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-/** Reads for the retrospective draft (DEC-100 §2). Counts and fixed columns only, no names. */
+/** Reads for the retrospective draft (DEC-101 §2). Counts and fixed columns only, no names. */
 @Mapper
 public interface RetroDraftQueryMapper {
 

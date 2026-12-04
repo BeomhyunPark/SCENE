@@ -2194,7 +2194,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 
 ## 회고 초안
 
-[DEC-100](../../docs/product/PRODUCT_DECISIONS.md), #616. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없어 감사 기록은 없다(운영자가 고쳐서 `PUT …/retrospective`로 저장하면 기존 기록이 남는다). 컨트롤러는 `event/retrospective/draft/RetrospectiveDraftController`다.
+[DEC-101](../../docs/product/PRODUCT_DECISIONS.md), #616. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없어 감사 기록은 없다(운영자가 고쳐서 `PUT …/retrospective`로 저장하면 기존 기록이 남는다). 컨트롤러는 `event/retrospective/draft/RetrospectiveDraftController`다.
 
 ### `GET /api/v1/operator/retrospective-draft`
 
