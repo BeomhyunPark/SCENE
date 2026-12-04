@@ -1,4 +1,4 @@
-# 숙소 "자동 배정" 캡처 (DEC-101, #634)
+# 숙소 "자동 배정" 캡처 (DEC-102, #634)
 
 - 날짜: 2026-12-04, 클라우드 세션, 브랜치 `feat/room-auto-assign`
 - 실행: `VITE_API_MOCK=1 pnpm exec vite --port 5199` + `NODE_PATH=<playwright 위치> node shots.mjs http://localhost:5199 .`, deviceScaleFactor 2

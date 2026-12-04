@@ -17,7 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** DEC-101 "자동 배정": the plan alone, no database. */
+/** DEC-102 "자동 배정": the plan alone, no database. */
 class RoomAutoPlanTest {
 
   private static final String M = "opt_male";

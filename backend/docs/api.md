@@ -3248,7 +3248,7 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 
 ### `POST /api/v1/operator/events/{eventId}/room-assignments/auto`
 
-"자동 배정"(DEC-101, #633). 숙박하는 미배정 참가자를 같은 조·같은 성별끼리 모아 작업본 방에 넣는다. AI가 아니라 서버 코드(`event/room/RoomAutoPlan`) 계산이고 밖으로 아무것도 보내지 않는다. 권한·행사 상태는 배정과 같다(`ROOM_WRITE`, `DRAFT`·`ACTIVE`).
+"자동 배정"(DEC-102, #633). 숙박하는 미배정 참가자를 같은 조·같은 성별끼리 모아 작업본 방에 넣는다. AI가 아니라 서버 코드(`event/room/RoomAutoPlan`) 계산이고 밖으로 아무것도 보내지 않는다. 권한·행사 상태는 배정과 같다(`ROOM_WRITE`, `DRAFT`·`ACTIVE`).
 
 ```json
 { "expectedBoardVersion": 18 }
@@ -3423,7 +3423,7 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 13. 첫 공개의 `ROOM_PUBLISHED`는 배정된 활성 참가자 수만큼, 두 번째는 방이 바뀐 사람과 방 이름·위치가 바뀐 방 사람에게만. `notify: false`면 만들지 않는다.
 14. 운영자 세션 쿠키로 `GET /participant/rooms`가 열리지 않는다(`401`).
 15. (A11 #461) 자는 밤·참석 칸·보이는 성별이 근거와 달라진 배정자만 `review`가 붙고(근거 밖의 답 수정은 붙지 않음), 옮기거나 확인하면 지워진다. 확인은 방·`boardVersion`·이력을 바꾸지 않고, 다시 보내면 `unchanged`다. 확인해도 `NOT_LODGING` 경고와 공개 확인은 남는다. `RoomHttpIT.reviewMarksFollowTheBasisAndClearOnConfirm`.
-16. (DEC-101 #633) 자동 배정은 숙박하는 미배정 참가자만 넣고, 이미 배정된 사람·숙박하지 않는 사람·정원 없는 방은 그대로 두며, 정원을 넘지 않고 방마다 성별이 하나이며 같은 조·같은 성별을 한 방에 모은다. 성별 답이 없는 사람은 `noGender`, 남는 사람은 `noRoom`, 지난 `expectedBoardVersion`은 `409`, `ROOM_WRITE`가 없으면 `403`, 다시 보내면 아무것도 바뀌지 않는다. `RoomHttpIT.autoAssignKeepsGroupsTogetherWithinCapacityAndGender`. 묶는 규칙·결정성은 `RoomAutoPlanTest`.
+16. (DEC-102 #633) 자동 배정은 숙박하는 미배정 참가자만 넣고, 이미 배정된 사람·숙박하지 않는 사람·정원 없는 방은 그대로 두며, 정원을 넘지 않고 방마다 성별이 하나이며 같은 조·같은 성별을 한 방에 모은다. 성별 답이 없는 사람은 `noGender`, 남는 사람은 `noRoom`, 지난 `expectedBoardVersion`은 `409`, `ROOM_WRITE`가 없으면 `403`, 다시 보내면 아무것도 바뀌지 않는다. `RoomHttpIT.autoAssignKeepsGroupsTogetherWithinCapacityAndGender`. 묶는 규칙·결정성은 `RoomAutoPlanTest`.
 
 ### 이력과 감사 로그
 

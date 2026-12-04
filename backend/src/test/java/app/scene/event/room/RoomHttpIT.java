@@ -486,7 +486,7 @@ class RoomHttpIT {
   }
 
   /**
-   * DEC-101 "자동 배정": unassigned people who sleep over go in by group and gender within capacity and
+   * DEC-102 "자동 배정": unassigned people who sleep over go in by group and gender within capacity and
    * the gender split; people already placed and people who do not sleep over stay where they are;
    * someone without a gender is left for the operator. The group here is the group working copy
    * (the owner has GROUP_WRITE and nothing is published).

@@ -403,7 +403,7 @@ function Board({
     );
   }
 
-  /** 자동 배정 (DEC-101): one request; the result is one line in the notice slot. */
+  /** 자동 배정 (DEC-102): one request; the result is one line in the notice slot. */
   function autoAssign() {
     void write(
       async () => {

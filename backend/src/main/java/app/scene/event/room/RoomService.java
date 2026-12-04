@@ -530,10 +530,10 @@ public class RoomService {
     return new Assigned(moves.size(), alreadyApplied, boardVersion, states);
   }
 
-  // ---- auto assign (DEC-101) ----
+  // ---- auto assign (DEC-102) ----
 
   /**
-   * "자동 배정" (DEC-101): puts the unassigned active participants who sleep over (or are unknown) into
+   * "자동 배정" (DEC-102): puts the unassigned active participants who sleep over (or are unknown) into
    * free beds of the working copy by {@link RoomAutoPlan}, the same group and gender together;
    * every room it touches holds one gender, and people without a gender are left for the operator.
    * People already in a room do not move; rooms keep their gender split and capacity. The group is
