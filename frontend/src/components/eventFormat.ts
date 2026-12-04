@@ -63,9 +63,9 @@ export function operatorRoleLabel(role: string): string {
 
 /** Space (organization) role on the settings member list and space invitations (DEC-076). */
 export function spaceRoleLabel(role: string): string {
-  if (role === "OWNER") return "Owner";
-  if (role === "ADMIN") return "Admin";
-  if (role === "MEMBER") return "Member";
+  if (role === "OWNER") return "대표 관리자";
+  if (role === "ADMIN") return "관리자";
+  if (role === "MEMBER") return "멤버";
   return role;
 }
 
