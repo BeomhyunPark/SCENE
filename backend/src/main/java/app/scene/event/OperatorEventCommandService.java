@@ -22,6 +22,7 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.OperatedEventRow;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
+import app.scene.space.notification.SpaceNotifications;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -60,6 +61,7 @@ public class OperatorEventCommandService {
   private final ParticipantFeedVersions feedVersions;
   private final FormRepository formRows;
   private final OperatorFormService forms;
+  private final SpaceNotifications spaceNotifications;
 
   public OperatorEventCommandService(
       OperatorAccess access,
@@ -69,7 +71,8 @@ public class OperatorEventCommandService {
       EventUserPermissionRepository permissions,
       ParticipantFeedVersions feedVersions,
       FormRepository formRows,
-      OperatorFormService forms) {
+      OperatorFormService forms,
+      SpaceNotifications spaceNotifications) {
     this.access = access;
     this.gate = gate;
     this.events = events;
@@ -78,6 +81,7 @@ public class OperatorEventCommandService {
     this.feedVersions = feedVersions;
     this.formRows = formRows;
     this.forms = forms;
+    this.spaceNotifications = spaceNotifications;
   }
 
   @Transactional
@@ -101,6 +105,7 @@ public class OperatorEventCommandService {
     if (eventUsers.saveOwner(spaceId, eventId, actorId) != 1) {
       throw new IllegalStateException("event owner was not stored");
     }
+    spaceNotifications.eventCreated(spaceId, actorId, eventId, parsed.name());
     return storedDetail(eventId, "event disappeared after it was stored");
   }
 

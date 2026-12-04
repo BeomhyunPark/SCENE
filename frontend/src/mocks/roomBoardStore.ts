@@ -336,7 +336,7 @@ export function assignRooms(eventId: string, actorId: string, body: unknown) {
 }
 
 /**
- * 자동 배정 (DEC-102) shaped like RoomAutoPlan: every room holds one gender and people without a gender are counted,
+ * 자동 배정 (DEC-105) shaped like RoomAutoPlan: every room holds one gender and people without a gender are counted,
  * not placed. Unassigned people who sleep over (or are unknown) go into free beds of
  * rooms with a capacity, the same published group and gender together, biggest group first, the fullest room that
  * still fits (rooms already of that gender first), otherwise the room with most free beds; no group last.

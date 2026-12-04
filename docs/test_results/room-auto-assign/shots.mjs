@@ -1,4 +1,4 @@
-// 숙소 "자동 배정"(DEC-102) 화면. VITE_API_MOCK=1 Vite에 붙여 쓴다.
+// 숙소 "자동 배정"(DEC-105) 화면. VITE_API_MOCK=1 Vite에 붙여 쓴다.
 // Usage: node shots.mjs <appUrl> <outDir>
 // 목업: 1조(김하늘·윤가은)를 공개하고 방 4개(301·303 남 2명, 302·304 여 2명)를 만든 뒤 누르기 전·후를 찍는다.
 import { createRequire } from "node:module";

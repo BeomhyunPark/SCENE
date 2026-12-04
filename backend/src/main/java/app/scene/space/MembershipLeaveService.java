@@ -4,6 +4,7 @@ import app.scene.common.audit.AuditActions;
 import app.scene.common.audit.AuditLogRepository;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.space.notification.SpaceNotifications;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashSet;
@@ -36,6 +37,7 @@ public class MembershipLeaveService {
   private final AuditLogRepository auditLogs;
   private final JsonMapper json;
   private final Clock clock;
+  private final SpaceNotifications spaceNotifications;
 
   public MembershipLeaveService(
       MemberRepository members,
@@ -45,7 +47,8 @@ public class MembershipLeaveService {
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
       JsonMapper json,
-      Clock clock) {
+      Clock clock,
+      SpaceNotifications spaceNotifications) {
     this.members = members;
     this.eventUsers = eventUsers;
     this.transfers = transfers;
@@ -54,6 +57,7 @@ public class MembershipLeaveService {
     this.auditLogs = auditLogs;
     this.json = json;
     this.clock = clock;
+    this.spaceNotifications = spaceNotifications;
   }
 
   /** Same block order as {@link #leave}. A clear preview is not a guarantee on the later leave. */
@@ -105,6 +109,7 @@ public class MembershipLeaveService {
     if (members.updateLeft(spaceId, userId) != 1) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
+    spaceNotifications.memberLeft(spaceId, userId);
   }
 
   /**

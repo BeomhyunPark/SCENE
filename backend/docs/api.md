@@ -2159,6 +2159,21 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - revision마다 `applications` 행이 새로 생기므로, 새 알림을 넣기 전에 그 참가자의 모든 revision을 가리키던 알림(읽은 것 포함)의 `target.id`를 지금 신청 id로 옮긴다. 그래서 같은 참가자가 다섯 번 고치면 읽지 않은 알림이 한 줄(`count` 5)이고, 어느 알림을 눌러도 지금 신청 상세(`/events/{eventId}/participants/{applicationId}`)로 간다. 변경 이력은 상세의 revision 목록에서 본다.
 - 공지 서버(D2)는 `STAFF_NOTICE_PUBLISHED`(`NOTICE`)를 같은 목록에 만든다. 화면은 모르는 `kind`나 아직 화면이 없는 대상을 누를 수 없게 그린다.
 
+### 조직 알림
+
+조직 자체의 알림이다([DEC-102](../../docs/product/PRODUCT_DECISIONS.md), [#604](https://github.com/BeomhyunPark/SCENE/issues/604)). 받는 사람은 그 조직의 활성 `OWNER`뿐이다. 컨트롤러는 `space/notification/SpaceNotificationController`다. 운영자 세션이 필요하고(`401`), 조직이 없으면 `404 RESOURCE_NOT_FOUND`, 떠난 사람은 `403 NOT_A_MEMBER`, `ADMIN`·`MEMBER`는 `403 FORBIDDEN`이다. 응답은 `Cache-Control: no-store`이고 audit을 남기지 않는다.
+
+- `GET /api/v1/operator/spaces/{spaceId}/notifications?before={seq}&limit=30` — 행사 알림 목록과 같은 쿼리·응답(`items`, `unreadCount`, `nextBefore`). 항목은 `notificationId`, `seq`, `kind`, `target`, `title`, `body`, `createdAt`, `readAt`(`important`·`count`는 없다. 합치지 않는다).
+- `POST /api/v1/operator/spaces/{spaceId}/notifications/read` — CSRF가 필요하다. 본문은 `{"notificationIds": ["…"]}`(1–50개) 또는 `{"upToSeq": 12}` 중 하나다. 다른 사람의 알림 id는 조용히 건너뛴다. 응답 `{"unreadCount": 0}`.
+
+| `kind` | `target` | 받는 사람 | 만드는 때 | 제목·본문 |
+| --- | --- | --- | --- | --- |
+| `SPACE_EVENT_CREATED` | `EVENT`, 행사 id | 활성 `OWNER`. 행사를 만든 사람은 뺀다 | 행사를 만들 때 | "새 행사가 만들어졌어요" · "행사 이름 · 만든 사람 님" |
+| `SPACE_MEMBER_JOINED` | `MEMBER`, 들어온 사람 id | 같음. 들어온 사람은 뺀다 | 조직 초대를 수락해 새로 멤버가 되거나(다시 `ACTIVE`가 되는 것 포함) 할 때. 이미 멤버였으면 없다 | "새 멤버가 들어왔어요" · "이름 님이 초대를 수락했어요" |
+| `SPACE_MEMBER_LEFT` | `MEMBER`, 나간 사람 id | 같음 | 멤버가 조직을 나갈 때 | "멤버가 조직을 나갔어요" · "이름 님" |
+
+저장은 `V37__space_notifications.sql`의 `space_notifications`(더하기만)다. 알림은 일어난 일과 **같은 트랜잭션**에서 넣는다.
+
 ### 저장
 
 - `V24__operator_notices_to_notifications.sql`이 `operator_notices`의 행을 `notifications`로 옮긴다: `recipient_kind = 'OPERATOR'`, `kind = 'LIFECYCLE_OVERRIDE'`, `target_type = 'EVENT'`, `target_id = event_id`, 제목 "행사 상태를 공간 소유자가 바꿨어요", `read_at = created_at`(읽은 상태), id는 그대로. 그 뒤 코드는 `notifications`에만 쓴다.
@@ -3322,7 +3337,7 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 
 ### `POST /api/v1/operator/events/{eventId}/room-assignments/auto`
 
-"자동 배정"(DEC-102, #633). 숙박하는 미배정 참가자를 같은 조·같은 성별끼리 모아 작업본 방에 넣는다. AI가 아니라 서버 코드(`event/room/RoomAutoPlan`) 계산이고 밖으로 아무것도 보내지 않는다. 권한·행사 상태는 배정과 같다(`ROOM_WRITE`, `DRAFT`·`ACTIVE`).
+"자동 배정"(DEC-105, #633). 숙박하는 미배정 참가자를 같은 조·같은 성별끼리 모아 작업본 방에 넣는다. AI가 아니라 서버 코드(`event/room/RoomAutoPlan`) 계산이고 밖으로 아무것도 보내지 않는다. 권한·행사 상태는 배정과 같다(`ROOM_WRITE`, `DRAFT`·`ACTIVE`).
 
 ```json
 { "expectedBoardVersion": 18 }
@@ -3497,7 +3512,7 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 13. 첫 공개의 `ROOM_PUBLISHED`는 배정된 활성 참가자 수만큼, 두 번째는 방이 바뀐 사람과 방 이름·위치가 바뀐 방 사람에게만. `notify: false`면 만들지 않는다.
 14. 운영자 세션 쿠키로 `GET /participant/rooms`가 열리지 않는다(`401`).
 15. (A11 #461) 자는 밤·참석 칸·보이는 성별이 근거와 달라진 배정자만 `review`가 붙고(근거 밖의 답 수정은 붙지 않음), 옮기거나 확인하면 지워진다. 확인은 방·`boardVersion`·이력을 바꾸지 않고, 다시 보내면 `unchanged`다. 확인해도 `NOT_LODGING` 경고와 공개 확인은 남는다. `RoomHttpIT.reviewMarksFollowTheBasisAndClearOnConfirm`.
-16. (DEC-102 #633) 자동 배정은 숙박하는 미배정 참가자만 넣고, 이미 배정된 사람·숙박하지 않는 사람·정원 없는 방은 그대로 두며, 정원을 넘지 않고 방마다 성별이 하나이며 같은 조·같은 성별을 한 방에 모은다. 성별 답이 없는 사람은 `noGender`, 남는 사람은 `noRoom`, 지난 `expectedBoardVersion`은 `409`, `ROOM_WRITE`가 없으면 `403`, 다시 보내면 아무것도 바뀌지 않는다. `RoomHttpIT.autoAssignKeepsGroupsTogetherWithinCapacityAndGender`. 묶는 규칙·결정성은 `RoomAutoPlanTest`.
+16. (DEC-105 #633) 자동 배정은 숙박하는 미배정 참가자만 넣고, 이미 배정된 사람·숙박하지 않는 사람·정원 없는 방은 그대로 두며, 정원을 넘지 않고 방마다 성별이 하나이며 같은 조·같은 성별을 한 방에 모은다. 성별 답이 없는 사람은 `noGender`, 남는 사람은 `noRoom`, 지난 `expectedBoardVersion`은 `409`, `ROOM_WRITE`가 없으면 `403`, 다시 보내면 아무것도 바뀌지 않는다. `RoomHttpIT.autoAssignKeepsGroupsTogetherWithinCapacityAndGender`. 묶는 규칙·결정성은 `RoomAutoPlanTest`.
 
 ### 이력과 감사 로그
 

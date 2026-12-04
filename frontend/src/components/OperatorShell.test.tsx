@@ -4,17 +4,31 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { createQueryClient } from "../api/queryClient";
+import { queryKeys } from "../api/queryKeys";
+import type { SpaceRole } from "../api/spaces";
 import { OperatorShell } from "./OperatorShell";
 
-function renderRoutes(path: string, routes: ReactNode) {
+const SPACE = "11111111-1111-4111-8111-111111111111";
+
+/**
+ * The signed-in person's role in the organization is what decides 알림 in the organization menu
+ * (#604): an OWNER sees it with the unread count, anyone else does not. `unread` is that count.
+ */
+function renderRoutes(path: string, routes: ReactNode, role: SpaceRole = "OWNER", unread = 0) {
+  const client = createQueryClient();
+  client.setQueryData(queryKeys.spaces, {
+    items: [{ spaceId: SPACE, name: "Local space", role }],
+    page: { number: 0, size: 20, totalItems: 1, totalPages: 1 },
+  });
+  client.setQueryData(queryKeys.spaceNotificationsBadge(SPACE), { items: [], unreadCount: unread, nextBefore: null });
   return render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>{routes}</MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
-function renderOrgAt(path: string) {
+function renderOrgAt(path: string, role: SpaceRole = "OWNER", unread = 0) {
   return renderRoutes(
     path,
     <Routes>
@@ -27,6 +41,8 @@ function renderOrgAt(path: string) {
         }
       />
     </Routes>,
+    role,
+    unread,
   );
 }
 
@@ -101,6 +117,19 @@ describe("operator shell", () => {
     expect(sidebar().getAllByRole("link")).toHaveLength(orgMenus.length);
   });
 
+  it("shows 알림 only to an organization OWNER, with the unread count (#604)", () => {
+    renderOrgAt("/events", "OWNER", 3);
+    expect(sidebar().getByRole("link", { name: /^알림/ })).toHaveAttribute("href", "/notifications");
+    expect(sidebar().getByLabelText("읽지 않은 알림 3개")).toBeInTheDocument();
+    cleanup();
+    for (const role of ["ADMIN", "MEMBER"] as const) {
+      renderOrgAt("/events", role, 3);
+      expect(sidebar().queryByRole("link", { name: /알림/ })).not.toBeInTheDocument();
+      expect(sidebar().getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/events", "/organization"]);
+      cleanup();
+    }
+  });
+
   it("hides the not-ready organization menus, and marks none current at their addresses (#495)", () => {
     for (const [label, href] of pendingOrgMenus) {
       renderOrgAt(href);
@@ -143,12 +172,14 @@ describe("operator shell", () => {
     expect(sidebar().getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page")).toHaveLength(0);
   });
 
-  it("offers 로그아웃 in the organization and event sidebars", () => {
+  it("offers 로그아웃 from the account menu in the organization and event sidebars (#606)", () => {
     renderOrgAt("/events");
-    expect(screen.getByRole("button", { name: "로그아웃" })).toHaveAttribute("title", "로그아웃");
+    fireEvent.click(screen.getAllByRole("button", { name: /^계정과 조직/ })[0]);
+    expect(screen.getByRole("menuitem", { name: "로그아웃" })).toBeInTheDocument();
     cleanup();
     renderAt("/events/e1");
-    expect(screen.getByRole("button", { name: "로그아웃" })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: /^계정과 조직/ })[0]);
+    expect(screen.getByRole("menuitem", { name: "로그아웃" })).toBeInTheDocument();
   });
 
   it("shows 현장 운영 in the event sidebar", () => {
@@ -249,7 +280,7 @@ describe("phone menu drawer (#368)", () => {
       expect(within(dialog).queryByText(label)).not.toBeInTheDocument();
     }
     expect(within(dialog).getByRole("link", { name: "행사" })).toHaveAttribute("aria-current", "page");
-    expect(within(dialog).getByRole("button", { name: "로그아웃" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^계정과 조직/ })).toBeInTheDocument();
     expect(within(dialog).getByText("Local space")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "메뉴 닫기" })).toHaveFocus();
     expect(document.body.style.overflow).toBe("hidden");
@@ -290,12 +321,12 @@ describe("phone menu drawer (#368)", () => {
     expect(document.querySelector(".operator-shell__main")).toHaveAttribute("inert");
     expect(document.querySelector(".operator-shell__sidebar")).toHaveAttribute("inert");
     const logo = within(dialog).getByRole("link", { name: "SCENE 홈" });
-    const signOutButton = within(dialog).getByRole("button", { name: "로그아웃" });
-    signOutButton.focus();
+    const accountButton = within(dialog).getByRole("button", { name: /^계정과 조직/ });
+    accountButton.focus();
     fireEvent.keyDown(document, { key: "Tab" });
     expect(logo).toHaveFocus();
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
-    expect(signOutButton).toHaveFocus();
+    expect(accountButton).toHaveFocus();
   });
 
   it("shows the event menus inside an event and opens 운영 멤버", () => {

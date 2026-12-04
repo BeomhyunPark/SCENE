@@ -1,4 +1,5 @@
 import { resetNotificationStore } from "../mocks/notificationStore";
+import { resetSpaceNotificationStore } from "../mocks/spaceNotificationStore";
 import { cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { afterAll, afterEach, beforeAll } from "vitest";
@@ -29,6 +30,7 @@ import { resetNoticeStore } from "../mocks/noticeStore";
 import { resetParticipantNotificationStore } from "../mocks/participantNotificationStore";
 import { resetTaskStore } from "../mocks/taskStore";
 import { deliveryTiming } from "../components/checkInDelivery";
+import { resetChosenSpace } from "../api/currentSpace";
 
 /** Check-in retries (#287) wait 1·2·4 s in the app; tests that want real waits set their own. */
 const TEST_RETRY_DELAYS_MS = [1, 1, 1];
@@ -42,6 +44,7 @@ afterEach(() => {
   cleanup();
   server.resetHandlers();
   resetOperatorSession();
+  resetChosenSpace();
   resetOperatorStore();
   resetTaskStore();
   resetRetrospectiveStore();
@@ -60,6 +63,7 @@ afterEach(() => {
   resetParticipantFeedStore();
   resetParticipantRoomStore();
   resetNotificationStore();
+  resetSpaceNotificationStore();
   resetParticipantNotificationStore();
   resetParticipantCheckInStore();
   resetFormStore();

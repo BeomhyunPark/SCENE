@@ -163,7 +163,7 @@ describe("room board (G3 #458)", () => {
     expect(screen.getByRole("heading", { name: "참가자 3명" })).toBeInTheDocument();
   });
 
-  it("자동 배정 keeps a published group together within capacity and gender and leaves who has no gender to the operator (DEC-102)", async () => {
+  it("자동 배정 keeps a published group together within capacity and gender and leaves who has no gender to the operator (DEC-105)", async () => {
     const group = seedGroup(EVENT, "1조");
     for (const label of ["94 김하늘", "97 윤가은"]) moveAsOtherOperator(EVENT, person(label).participantId, group);
     publishGroups(EVENT, OWNER, { expectedBoardVersion: 3, confirmUnassigned: true });

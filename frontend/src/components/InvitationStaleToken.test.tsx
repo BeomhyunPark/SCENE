@@ -141,7 +141,8 @@ describe("a new invitation link never reuses an old token (#387)", () => {
         <App />
       </MemoryRouter>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "로그아웃" }, { timeout: 4000 }));
+    fireEvent.click((await screen.findAllByRole("button", { name: /^계정과 조직/ }, { timeout: 4000 }))[0]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "로그아웃" }));
     await waitFor(() => expect(storedInvitationToken()).toBeNull());
   });
 });

@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * "자동 배정" of rooms (DEC-102): a plain code plan, no AI and nothing leaves the server. It only
+ * "자동 배정" of rooms (DEC-105): a plain code plan, no AI and nothing leaves the server. It only
  * places the people it is given (the caller passes unassigned active participants who sleep over or
  * are unknown) into free beds; people already in a room are never moved.
  *

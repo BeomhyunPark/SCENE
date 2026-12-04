@@ -175,11 +175,4 @@ describe("운영자 알림 (#436)", () => {
     });
     await waitFor(() => expect(screen.getAllByLabelText("읽지 않은 알림 1개").length).toBeGreaterThan(0), WAIT);
   });
-
-  it("keeps the organization 알림 page as a pointer into events, without a badge", async () => {
-    await login({ userId: OWNER });
-    openApp("/notifications");
-    expect(await screen.findByRole("heading", { name: "알림은 행사 안에서 봐요" }, WAIT)).toBeInTheDocument();
-    expect(screen.queryAllByLabelText(/읽지 않은 알림/)).toHaveLength(0);
-  });
 });
