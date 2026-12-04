@@ -27,6 +27,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -109,9 +110,11 @@ class EventInvitationAcceptIT {
             .andReturn()
             .getResponse()
             .getContentAsString();
+    // #606: /me shows the session's own email (what this login sent, normalized), nothing more.
     assertThat(json.readTree(me).propertyNames())
-        .containsExactlyInAnyOrder("userId", "displayName");
-    assertThat(me).doesNotContain("ada@example.com").doesNotContain(invite.token());
+        .containsExactlyInAnyOrder("userId", "displayName", "email");
+    assertThat(json.readTree(me).get("email").asString()).isEqualTo("ada@example.com");
+    assertThat(me).doesNotContain(invite.token());
 
     Instant updated = updatedAt(invite.id());
     String first = ok(preview(invitee, invite.token(), "10.5.5.5"));
@@ -534,10 +537,15 @@ class EventInvitationAcceptIT {
             .andExpect(status().isOk())
             .andReturn();
     String body = result.getResponse().getContentAsString();
+    // #606: the login answer names the account and its session email, normalized, or null.
     assertThat(json.readTree(body).propertyNames())
-        .containsExactlyInAnyOrder("userId", "displayName");
-    if (email != null) {
-      assertThat(body).doesNotContain(email.trim().toLowerCase());
+        .containsExactlyInAnyOrder("userId", "displayName", "email");
+    String sessionEmail =
+        email == null || email.isBlank() ? null : email.trim().toLowerCase(Locale.ROOT);
+    if (sessionEmail == null) {
+      assertThat(json.readTree(body).get("email").isNull()).isTrue();
+    } else {
+      assertThat(json.readTree(body).get("email").asString()).isEqualTo(sessionEmail);
     }
     Cookie cookie = result.getResponse().getCookie(OPERATOR_COOKIE);
     assertThat(cookie).isNotNull();
