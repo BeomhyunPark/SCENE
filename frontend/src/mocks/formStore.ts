@@ -861,7 +861,7 @@ function systemField(systemKey: "NAME" | "PHONE" | "COHORT", label: string, posi
     position,
     answerType: "SHORT_TEXT",
     required: true,
-    description: systemKey === "COHORT" ? "출생연도 뒤 두 자리를 적어주세요." : null,
+    description: systemKey === "COHORT" ? "출생연도 뒤 두 자리를 적어 주세요." : null,
     config:
       systemKey === "PHONE"
         ? { maxLength: 50, format: "PHONE", placeholder: null }

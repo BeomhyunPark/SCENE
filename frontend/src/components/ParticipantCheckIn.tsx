@@ -3,7 +3,7 @@ import { isApiError } from "../api/errors";
 import { getParticipantCheckIn, type ParticipantCheckIn as CheckInState } from "../api/participantCheckIn";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
-import { formatSubmittedAt } from "./eventFormat";
+import { formatPublishedAt } from "./eventFormat";
 import { useSessionGuard } from "./participant/sessionGuard";
 import { participantCardQuery } from "./participant/updateTargets";
 import "./ParticipantCheckIn.css";
@@ -70,7 +70,7 @@ export function ParticipantCheckIn({ eventId }: { eventId: string }) {
 }
 
 function Arrived({ at }: { at: string | null }) {
-  const time = at ? formatSubmittedAt(at) : "";
+  const time = at ? formatPublishedAt(at) : "";
   return (
     <p className="participant-checkin__arrived" role="status">
       <strong>도착 확인됨</strong>
@@ -100,9 +100,9 @@ function QrCode({ value }: { value: string }) {
 function statusText(data: CheckInState): string {
   switch (data.status) {
     case "NOT_STARTED":
-      return "행사가 시작되면 열립니다.";
+      return "행사가 시작되면 열려요.";
     case "ENDED":
-      return "행사가 끝났습니다.";
+      return "행사가 끝났어요.";
     case "NOT_ELIGIBLE":
       return "신청이 취소되어 도착 QR이 없어요. 접수처에 이름을 말해 주세요.";
     default:
@@ -114,6 +114,6 @@ function errorText(error: unknown): string {
   if (isApiError(error, "RESOURCE_NOT_FOUND")) {
     return "도착 QR이 아직 준비되지 않았어요. 접수처에 이름을 말해 주세요.";
   }
-  if (isApiError(error, "AUTHENTICATION_REQUIRED")) return "링크로 다시 들어와 주세요.";
+  if (isApiError(error, "AUTHENTICATION_REQUIRED")) return "행사 주소로 다시 들어와 주세요.";
   return "도착 QR을 불러오지 못했어요.";
 }

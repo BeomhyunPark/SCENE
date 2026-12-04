@@ -58,7 +58,7 @@
 /* "이미 신청했다면 들어가기" (#555): a text link inside a body line. */
 .participant-gate__link {
   color: var(--color-text-brand);
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -89,10 +89,23 @@
   width: 100%;
   padding: 12px 14px;
   color: var(--color-text-primary);
-  font: var(--scene-body-m);
+  /* 16px on phones: iOS zooms the page into any field under 16px. */
+  font: var(--scene-body-l);
   background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-default);
+  /* fe-handoff §2: every interactive outline at rest is border/control. */
+  border: 1px solid var(--color-border-control);
   border-radius: 12px;
+}
+
+.participant-gate__input::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+/* Read-only values (신청 뒤 주소, 고칠 수 없는 전화번호) keep border/default so they do not look editable. */
+input.participant-gate__input[readonly] {
+  color: var(--color-text-secondary);
+  background: var(--color-bg-subtle);
+  border-color: var(--color-border-default);
 }
 
 .participant-gate__input:focus {
@@ -171,7 +184,7 @@
   gap: 8px;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--color-border-control);
   border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
@@ -185,8 +198,8 @@
 }
 
 .participant-gate__choice:has(input:checked) {
-  border-color: var(--color-brand-primary, var(--color-text-primary));
-  background: var(--color-bg-subtle);
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-selected);
 }
 
 .participant-gate__choice-group,

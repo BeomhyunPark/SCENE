@@ -272,6 +272,6 @@ function UpdatedAt({ at }: { at: string | null }) {
 }
 
 function errorText(error: unknown): string {
-  if (isApiError(error, "AUTHENTICATION_REQUIRED")) return "링크로 다시 들어와 주세요.";
+  if (isApiError(error, "AUTHENTICATION_REQUIRED")) return "행사 주소로 다시 들어와 주세요.";
   return "내 조를 불러오지 못했어요.";
 }

@@ -138,7 +138,7 @@ describe("participant home (#425)", () => {
     expect(await within(card).findByText("갱신 실패", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(within(card).getByText("1조")).toBeInTheDocument();
     expect(screen.getAllByText("갱신 실패")).toHaveLength(1);
-    expect(screen.getByText("행사가 시작되면 열립니다.")).toBeInTheDocument();
+    expect(screen.getByText("행사가 시작되면 열려요.")).toBeInTheDocument();
   });
 
   it("still shows the always-on tabs and cards when home fails", async () => {

@@ -19,7 +19,7 @@ import { PinFields } from "../apply/PinFields";
 import { toAnswerItems, toRawAnswers, visibleFields } from "../apply/answerModel";
 import { lockWait, pinInput, pinProblem } from "../apply/pinRules";
 import { useAnswerDraft } from "../apply/useAnswerDraft";
-import { formatSubmittedAt } from "../eventFormat";
+import { formatPublishedAt } from "../eventFormat";
 import { EmptyNote, HomeCard } from "./HomeCard";
 import { useParticipantFeed } from "./participantFeed";
 import { participantPath } from "./participantTabs";
@@ -112,7 +112,7 @@ function MyApplication() {
     );
   }
 
-  const submitted = data.submittedAt ? formatSubmittedAt(data.submittedAt) : "";
+  const submitted = data.submittedAt ? formatPublishedAt(data.submittedAt) : "";
   return (
     <HomeCard
       title="내 신청"
@@ -368,8 +368,8 @@ function PinChange() {
   const currentError = current.length === 6 ? null : "지금 쓰는 숫자 6자리를 넣어 주세요.";
 
   return (
-    <HomeCard title="들어올 때 쓰는 번호">
-      <EmptyNote>이름, 전화번호와 함께 다시 들어올 때 써요.</EmptyNote>
+    <HomeCard title="들어올 때 쓰는 숫자 6자리">
+      <EmptyNote>이름, 전화번호와 함께 넣어요. 남에게 알려 주지 마세요.</EmptyNote>
       {done ? (
         <p className="participant-tab__done" role="status">
           번호를 바꿨어요. 다른 휴대폰에서는 새 번호로 다시 들어와 주세요.

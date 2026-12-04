@@ -195,7 +195,7 @@ describe("숙소 card and screen (#459, DEC-085)", () => {
     server.use(...shell({ status: "NOT_ELIGIBLE", publishedAt: null, rosterScope: "ALL", notLodging: false, myRoom: null, rooms: null }));
     openApp(`/participate/${EVENT}/rooms`);
     expect(await screen.findByText("신청이 접수된 참가자에게 숙소가 보여요.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "← 홈" }));
+    fireEvent.click(screen.getByRole("link", { name: "홈으로" }));
     await screen.findByRole("region", { name: "행사" });
     expect(screen.queryByRole("region", { name: "숙소" })).not.toBeInTheDocument();
   });

@@ -15,6 +15,7 @@ import { useSessionGuard } from "./sessionGuard";
 import { participantCardQuery } from "./updateTargets";
 import { RetryButton } from "../RetryButton";
 import { LoadMoreButton } from "../LoadMoreButton";
+import { BackLink } from "../BackLink";
 
 /** 공지 tab (`/participate/{eventId}/notices`, D4): the list, and a notice at `notices/{noticeId}`. */
 export function NoticesTab() {
@@ -76,7 +77,7 @@ export function ParticipantNoticeBadges({ notice }: { notice: ParticipantNotice 
 export function ParticipantNoticeRow({ eventId, notice, compact = false }: { eventId: string; notice: ParticipantNotice; compact?: boolean }) {
   return (
     <Link
-      className={`notice-row scene-press scene-press--card${notice.important ? " notice-row--important scene-press--keep-border" : ""}`}
+      className={`notice-row scene-press scene-press--row${notice.important ? " notice-row--important" : ""}`}
       to={participantPath(eventId, "notices", notice.noticeId)}
     >
       <ParticipantNoticeBadges notice={notice} />
@@ -118,11 +119,7 @@ function NoticeDetailView() {
       });
   }, [shown, eventId, queryClient, reportUnread]);
 
-  const back = (
-    <Link className="participant-card__link" to={participantPath(eventId, "notices")}>
-      공지 목록으로
-    </Link>
-  );
+  const back = <BackLink className="participant-tab__back" label="공지 목록" to={participantPath(eventId, "notices")} />;
 
   if (detail.isPending) {
     return (
@@ -134,11 +131,13 @@ function NoticeDetailView() {
   if (isApiError(detail.error, "RESOURCE_NOT_FOUND")) {
     return (
       <section className="participant-tab" aria-labelledby="participant-notice-missing">
-        <h1 id="participant-notice-missing" className="participant-tab__title">
-          공지를 볼 수 없어요
-        </h1>
+        <div className="participant-tab__head">
+          {back}
+          <h1 id="participant-notice-missing" className="participant-tab__title">
+            공지를 볼 수 없어요
+          </h1>
+        </div>
         <EmptyNote>내려간 공지이거나 볼 수 있는 대상이 아니에요.</EmptyNote>
-        {back}
       </section>
     );
   }
@@ -156,11 +155,13 @@ function NoticeDetailView() {
   const notice = detail.data;
   return (
     <article className="participant-tab notice-detail" aria-labelledby="participant-notice-title">
-      {back}
+      <div className="participant-tab__head">
+        {back}
+        <h1 id="participant-notice-title" className="participant-tab__title notice-detail__title">
+          {notice.title}
+        </h1>
+      </div>
       <ParticipantNoticeBadges notice={{ ...notice, unread: false }} />
-      <h1 id="participant-notice-title" className="participant-tab__title notice-detail__title">
-        {notice.title}
-      </h1>
       <p className="notice-detail__meta">
         {noticeStamp(notice.publishedAt)}
         {notice.editedAt ? ` · 수정됨 ${noticeClock(notice.editedAt)}` : ""}

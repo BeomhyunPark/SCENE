@@ -42,9 +42,7 @@
 .participant-group__leaders {
   margin: 0;
   color: var(--color-text-tertiary);
-  font-size: 18px;
-  font-weight: 400;
-  line-height: 27px;
+  font: var(--scene-body-l);
   letter-spacing: 0;
   overflow-wrap: anywhere;
 }
@@ -310,10 +308,6 @@
   font: var(--scene-body-m);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-
-.participant-member__back {
-  align-self: flex-start;
 }
 
 .participant-member__head {

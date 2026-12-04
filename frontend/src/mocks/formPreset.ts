@@ -132,7 +132,7 @@ function affiliation(
       null,
     );
   } else if (setup.middleGroup) {
-    add("MIDDLE_GROUP", "중그룹", "소속 중그룹이 있으면 적어주세요.", "SHORT_TEXT", false, shortText(50), null);
+    add("MIDDLE_GROUP", "중그룹", "소속 중그룹이 있으면 적어 주세요.", "SHORT_TEXT", false, shortText(50), null);
   }
   if (!setup.cell) return;
   const whenListed = middleIds.length > 0 ? when("MIDDLE_GROUP", ...middleIds) : null;
@@ -145,7 +145,7 @@ function affiliation(
     }
     add("CELL", "셀", description, "DROPDOWN", true, { options }, whenListed);
   } else {
-    add("CELL", "셀", "소속 셀이 있으면 적어주세요.", "SHORT_TEXT", false, shortText(50), whenListed);
+    add("CELL", "셀", "소속 셀이 있으면 적어 주세요.", "SHORT_TEXT", false, shortText(50), whenListed);
   }
 }
 
