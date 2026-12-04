@@ -78,7 +78,7 @@ describe("operator shell", () => {
   it("highlights the participants item on the participants page", () => {
     renderAt("/events/e1/participants");
     expect(sidebar().getByRole("link", { name: "참가 현황" })).toHaveAttribute("aria-current", "page");
-    expect(sidebar().getByRole("link", { name: "Local event" })).not.toHaveAttribute("aria-current");
+    expect(sidebar().getByRole("link", { name: "홈" })).not.toHaveAttribute("aria-current");
   });
 
   it("keeps the participants item current on the setup page", () => {
@@ -88,7 +88,7 @@ describe("operator shell", () => {
 
   it("highlights the event on its home and tasks on the task list", () => {
     renderAt("/events/e1");
-    expect(sidebar().getByRole("link", { name: "Local event" })).toHaveAttribute("aria-current", "page");
+    expect(sidebar().getByRole("link", { name: "홈" })).toHaveAttribute("aria-current", "page");
     cleanup();
     renderAt("/events/e1/tasks/task-1");
     expect(sidebar().getByRole("link", { name: "준비 업무" })).toHaveAttribute("aria-current", "page");
@@ -137,7 +137,7 @@ describe("operator shell", () => {
     cleanup();
     renderAt("/events/e1/settings");
     expect(sidebar().getByRole("link", { name: "설정" })).toHaveAttribute("aria-current", "page");
-    expect(sidebar().getByRole("link", { name: "Local event" })).not.toHaveAttribute("aria-current");
+    expect(sidebar().getByRole("link", { name: "홈" })).not.toHaveAttribute("aria-current");
     cleanup();
     renderAt("/events/e1/areas");
     expect(sidebar().queryByRole("link", { name: "다른 기능 시작" })).not.toBeInTheDocument();
@@ -302,7 +302,7 @@ describe("phone menu drawer (#368)", () => {
   it("shows the event menus inside an event and opens 운영 멤버", () => {
     renderDrawerAt("/events/e1", true);
     const dialog = openDrawer();
-    expect(within(dialog).getByRole("link", { name: "Local event" })).toHaveAttribute("aria-current", "page");
+    expect(within(dialog).getByRole("link", { name: "홈" })).toHaveAttribute("aria-current", "page");
     for (const label of ["준비 업무", "참가 현황", "현장 운영", "조 편성", "운영 멤버", "설정"]) {
       expect(within(dialog).getByRole("link", { name: label })).toBeInTheDocument();
     }
@@ -313,7 +313,7 @@ describe("phone menu drawer (#368)", () => {
 
     const again = openDrawer();
     expect(within(again).getByRole("link", { name: "운영 멤버" })).toHaveAttribute("aria-current", "page");
-    expect(within(again).getByRole("link", { name: "Local event" })).not.toHaveAttribute("aria-current");
+    expect(within(again).getByRole("link", { name: "홈" })).not.toHaveAttribute("aria-current");
   });
 
   it("renders the drawer outside the collapsible sidebar, so collapse never applies to it", () => {
