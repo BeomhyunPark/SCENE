@@ -568,7 +568,7 @@ function Board({
               </Button>
             ) : null}
             {editable ? (
-              <LeadingIconButton icon={<PlusIcon />} aria-label="+ 방 추가" disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
+              <LeadingIconButton icon={<PlusIcon />} aria-label="방 추가" disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
                 방 추가
               </LeadingIconButton>
             ) : null}

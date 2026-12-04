@@ -64,7 +64,7 @@ function pick(label: string) {
 /** Writes disable the buttons until the board is read again; wait for that before the next click. */
 async function idle() {
   await waitFor(() => {
-    for (const button of screen.queryAllByRole("button", { name: "+ 조 추가" })) expect(button).toBeEnabled();
+    for (const button of screen.queryAllByRole("button", { name: "조 추가" })) expect(button).toBeEnabled();
     expect(document.querySelector(".event-groups__fetching")).toBeNull();
   }, { timeout: 10000 });
 }
@@ -158,16 +158,16 @@ describe("group board (#301)", () => {
 
   it("creates, renames, reorders and deletes groups; deleting asks first and unassigns its members", async () => {
     await openAs(0);
-    fireEvent.click(await screen.findByRole("button", { name: "+ 조 추가" }, WAIT));
+    fireEvent.click(await screen.findByRole("button", { name: "조 추가" }, WAIT));
     await findCard("1조");
     await idle();
     fireEvent.change(screen.getByLabelText("새 조 이름"), { target: { value: "  찬양조 " } });
-    fireEvent.click(screen.getByRole("button", { name: "+ 조 추가" }));
+    fireEvent.click(screen.getByRole("button", { name: "조 추가" }));
     await findCard("찬양조");
     await idle();
 
     fireEvent.change(screen.getByLabelText("새 조 이름"), { target: { value: "1조" } });
-    fireEvent.click(screen.getByRole("button", { name: "+ 조 추가" }));
+    fireEvent.click(screen.getByRole("button", { name: "조 추가" }));
     expect(await screen.findByText("같은 이름의 조가 있어요. 다른 이름을 써 주세요.", {}, WAIT)).toBeInTheDocument();
     await idle();
 
@@ -327,7 +327,7 @@ describe("group board (#301)", () => {
     expect(await screen.findByText(/조 편성 권한이 없어 편성판만 볼 수 있어요/, {}, WAIT)).toBeInTheDocument();
     expect(await findCard("1조")).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "+ 조 추가" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "조 추가" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "1조 조 메뉴" })).not.toBeInTheDocument();
   });
 
@@ -347,7 +347,7 @@ describe("group board (#301)", () => {
     await openAs(0, "ENDED");
     expect(await screen.findByText("종료된 행사라 조 편성을 바꿀 수 없어요. 편성판은 볼 수 있어요.", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "+ 조 추가" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "조 추가" })).not.toBeInTheDocument();
   });
 
   it("reports the server's EVENT_ENDED when the event ended after the board loaded", async () => {

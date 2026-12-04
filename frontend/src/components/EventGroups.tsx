@@ -738,7 +738,7 @@ function Board({
                   placeholder={nextGroupName(board.groups)}
                   onChange={(change) => setNewName(change.target.value)}
                 />
-                <LeadingIconButton type="submit" icon={<PlusIcon />} aria-label="+ 조 추가" disabled={busy}>
+                <LeadingIconButton type="submit" icon={<PlusIcon />} aria-label="조 추가" disabled={busy}>
                   조 추가
                 </LeadingIconButton>
               </form>
@@ -748,7 +748,7 @@ function Board({
         {board.groups.length > 0 ? <SlotLegend slots={board.slots} /> : null}
         {board.groups.length === 0 ? (
           <p className="event-groups__empty">
-            {editable ? "아직 조가 없어요. + 조 추가로 조를 만들어 주세요." : "아직 만든 조가 없어요."}
+            {editable ? "+ 조 추가로 조를 만들어 주세요." : "아직 만든 조가 없어요."}
           </p>
         ) : (
           <div className="event-groups__grid-wrap">

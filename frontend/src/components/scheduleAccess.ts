@@ -92,13 +92,23 @@ export function itemTime(item: Pick<ScheduleItem, "startTime" | "endTime" | "end
   return `${item.startTime}–${item.endTime}${item.endsNextDay ? " (다음 날)" : ""}`;
 }
 
+/** "추가 2 · 삭제 1": only the kinds that changed, so the line carries no zeros. */
+export function countsLine(added: number, changed: number, removed: number): string {
+  const parts: string[] = [];
+  if (added > 0) parts.push(`추가 ${added}`);
+  if (changed > 0) parts.push(`변경 ${changed}`);
+  if (removed > 0) parts.push(`삭제 ${removed}`);
+  return parts.join(" · ");
+}
+
 export function changesLine(changes: ScheduleChanges): string {
-  return `추가 ${changes.added.length} · 변경 ${changes.changed.length} · 삭제 ${changes.removed.length}`;
+  return countsLine(changes.added.length, changes.changed.length, changes.removed.length);
 }
 
 /** The short report after a publish ("공개 결과를 짧게"). */
 export function publishedText(result: SchedulePublishResult, notify: boolean, lead: string): string {
   if (result.result === "ALREADY_PUBLISHED") return `${lead} 공개된 내용과 같아 새로 공개하지 않았어요.`;
   const notified = notify ? ` · 알림 ${result.notifiedCount}명` : " · 알림 보내지 않음";
-  return `${lead} ${changesLine(result.changes)}${notified}`;
+  const counts = changesLine(result.changes);
+  return counts ? `${lead} ${counts}${notified}` : `${lead}${notified.replace(/^ · /, " ")}`;
 }

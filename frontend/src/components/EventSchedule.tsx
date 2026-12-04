@@ -20,7 +20,7 @@ import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
-import { categoryLabel, commonFailure, itemTime, publishedText, useScheduleBoard, useSchedulePasteAvailable, useScheduleWrite, writeBlocked } from "./scheduleAccess";
+import { categoryLabel, commonFailure, countsLine, itemTime, publishedText, useScheduleBoard, useSchedulePasteAvailable, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import { initialDay, scheduleNowNext } from "./participant/scheduleNow";
 import { draftAfterPublish, withDraftOutcome, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
 import { Timetable, type TimetableColumn } from "./Timetable";
@@ -241,7 +241,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
         </span>
         <span className={pendingCount > 0 || firstPublish ? "event-schedule__pending" : undefined}>
           {pendingCount > 0
-            ? `공개하지 않은 변경 ${pendingCount}건 (추가 ${pendingChanges.added} · 변경 ${pendingChanges.changed} · 삭제 ${pendingChanges.removed})`
+            ? `공개하지 않은 변경 ${pendingCount}건 (${countsLine(pendingChanges.added, pendingChanges.changed, pendingChanges.removed)})`
             : firstPublish
               ? "공개하면 참가자 일정 탭에 보여요"
               : "모두 공개됐어요"}

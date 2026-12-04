@@ -502,7 +502,7 @@ function ItemForm({
         ) : null}
         <div className="event-schedule__field">
           <span className="event-schedule__label" id="schedule-audience-label">
-            누구에게 보일까요
+            누가 볼까요
           </span>
           <div className="event-schedule__segments" role="radiogroup" aria-labelledby="schedule-audience-label">
             {(["ALL", "LEADERS", "STAFF"] as const).map((audience) => (

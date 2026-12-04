@@ -90,7 +90,7 @@ describe("room board (G3 #458)", () => {
     expect(screen.getAllByRole("link", { name: "행사 홈" })).toHaveLength(1);
     expect(screen.queryByText(/바로 저장되지만|경고만 보여요/)).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "+ 방 추가" }));
+    fireEvent.click(screen.getByRole("button", { name: "방 추가" }));
     const form = screen.getByRole("form", { name: "방 만들기" });
     fireEvent.change(within(form).getByLabelText("방 이름"), { target: { value: "301호" } });
     fireEvent.change(within(form).getByLabelText("정원"), { target: { value: "2" } });
@@ -284,7 +284,7 @@ describe("room board (G3 #458)", () => {
     await open();
     const eligible = Number(/미배정 (\d+)/.exec(chip())![1]);
     expect(eligible).toBeGreaterThan(150);
-    fireEvent.click(screen.getByRole("button", { name: "+ 방 추가" }));
+    fireEvent.click(screen.getByRole("button", { name: "방 추가" }));
     fireEvent.click(screen.getByRole("radio", { name: "번호로 여러 개" }));
     const form = screen.getByRole("form", { name: "번호로 여러 방 만들기" });
     fireEvent.change(within(form).getByLabelText("끝 번호"), { target: { value: "340" } });
@@ -318,7 +318,7 @@ describe("room board (G3 #458)", () => {
         return creates === 3 ? HttpResponse.json({ code: "INTERNAL_ERROR", status: 500 }, { status: 500 }) : undefined;
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "+ 방 추가" }));
+    fireEvent.click(screen.getByRole("button", { name: "방 추가" }));
     fireEvent.click(screen.getByRole("radio", { name: "번호로 여러 개" }));
     const form = screen.getByRole("form", { name: "번호로 여러 방 만들기" });
     fireEvent.change(within(form).getByLabelText("끝 번호"), { target: { value: "306" } });
@@ -336,6 +336,6 @@ describe("room board (G3 #458)", () => {
     await open();
     expect(screen.getByText("숙소 권한이 없어 배정판만 볼 수 있어요. 행사 Owner에게 권한을 요청해 주세요.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "참가자에게 공개" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "+ 방 추가" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "방 추가" })).toBeNull();
   });
 });
