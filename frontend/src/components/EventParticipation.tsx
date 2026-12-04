@@ -21,7 +21,7 @@ import type { EventDetail } from "../api/events";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { EventScreen } from "./EventScreen";
-import { eventContext, lifecycleLabel } from "./eventFormat";
+import { eventContext } from "./eventFormat";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
 
@@ -160,7 +160,6 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
   const setupPath = `/events/${eventId}/participants/setup`;
   const title = event.name;
   const context = eventContext(event);
-  const draftStatus = event.lifecycleStatus === "DRAFT";
 
   return (
     <OperatorShell
@@ -181,12 +180,11 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
       }
     >
       <div className="event-home">
-        <div className="event-home__context">
-          <div>
-            {context ? <p className="event-home__facts">{context}</p> : null}
-            <p className="event-home__state">{draftStatus ? "새로 만든 행사" : lifecycleLabel(event.lifecycleStatus)}</p>
+        {context ? (
+          <div className="event-home__context">
+            <p className="event-home__facts">{context}</p>
           </div>
-        </div>
+        ) : null}
         {/* 참가자를 받는 방법 (#497, #483 제안 3): only while nobody has applied. With applicants the
             table toolbar carries 신청서 설정 and 주소·QR. */}
         <Applicants
@@ -231,7 +229,7 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
                   </Link>
                 ))}
               </div>
-              <p className="event-home__note">참가자는 링크나 QR로 신청하며 SCENE 계정이 필요하지 않아요.</p>
+              <p className="event-home__note">참가자는 SCENE 계정 없이 링크나 QR로 신청해요.</p>
             </>
           }
         />

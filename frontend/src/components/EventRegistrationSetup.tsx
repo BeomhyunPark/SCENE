@@ -48,7 +48,7 @@ import {
   toInput,
   type QuestionDraft,
 } from "./formBuilder/questionDraft";
-import { eventContext, lifecycleLabel } from "./eventFormat";
+import { eventContext } from "./eventFormat";
 import "./EventHome.css";
 import "./EventRegistrationSetup.css";
 import "./formBuilder/QuestionEditor.css";
@@ -106,7 +106,6 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   // Unsaved completion notice text, so the preview follows the editor. Null until it is edited.
   const [noticeDraft, setNoticeDraft] = useState<string | null>(null);
   const notice = noticeDraft ?? form.data?.completionNotice ?? "";
-  const draftStatus = event.lifecycleStatus === "DRAFT";
   const context = eventContext(event);
 
   function remember(detail: FormDetail) {
@@ -394,7 +393,6 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         <div className="event-home__context">
           <div>
             {context ? <p className="event-home__facts">{context}</p> : null}
-            <p className="event-home__state">{draftStatus ? "새로 만든 행사" : lifecycleLabel(event.lifecycleStatus)}</p>
           </div>
           {status.badge ? <span className="event-home__badge">{status.badge}</span> : null}
         </div>
