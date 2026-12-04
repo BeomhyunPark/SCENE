@@ -15,6 +15,7 @@ import { roomBoardHandlers } from "./roomBoard";
 import { scheduleHandlers } from "./schedule";
 import { noticeHandlers } from "./notices";
 import { noticePolishHandlers } from "./noticePolish";
+import { retrospectiveDraftHandlers } from "./retrospectiveDraft";
 import { operatorHandlers } from "./operators";
 import { participantHandlers } from "./participant";
 import { participantCheckInHandlers } from "./participantCheckIn";
@@ -50,6 +51,7 @@ export const handlers = [
   ...rosterSheetHandlers,
   ...noticeHandlers,
   ...noticePolishHandlers,
+  ...retrospectiveDraftHandlers,
   ...checkInHandlers,
   ...groupHandlers,
   ...roomBoardHandlers,
