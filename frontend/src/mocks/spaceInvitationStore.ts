@@ -1,5 +1,6 @@
 import { localUsers } from "./fixtures/seed";
 import { addMembership, membersOf, spacesFor } from "./operatorStore";
+import { notifyOwners } from "./spaceNotificationStore";
 
 type Status = "PENDING" | "ACCEPTED" | "REVOKED" | "SUPERSEDED";
 type InviteRole = "MEMBER" | "ADMIN";
@@ -168,6 +169,12 @@ export function judgeSpaceInvitation(
   if (member) return { ...base, outcome: "ALREADY_MEMBER" };
   addMembership(row.spaceId, actorId, row.role);
   emails.set(actorId, sessionEmail);
+  notifyOwners(row.spaceId, actorId, {
+    kind: "SPACE_MEMBER_JOINED",
+    target: { type: "MEMBER", id: actorId },
+    title: "새 멤버가 들어왔어요",
+    body: `${localUsers.find((user) => user.userId === actorId)?.displayName ?? ""} 님이 초대를 수락했어요`,
+  });
   return { ...base, outcome: "ACCEPTED" };
 }
 

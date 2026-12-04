@@ -114,7 +114,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
   );
 }
 
-function NotificationRow({ item, href, onOpen }: { item: OperatorNotification; href: string | null; onOpen: () => void }) {
+export function NotificationRow({ item, href, onOpen }: { item: OperatorNotification; href: string | null; onOpen: () => void }) {
   const unread = item.readAt === null;
   const content = (
     <>

@@ -1,4 +1,5 @@
 import { resetNotificationStore } from "../mocks/notificationStore";
+import { resetSpaceNotificationStore } from "../mocks/spaceNotificationStore";
 import { cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { afterAll, afterEach, beforeAll } from "vitest";
@@ -62,6 +63,7 @@ afterEach(() => {
   resetParticipantFeedStore();
   resetParticipantRoomStore();
   resetNotificationStore();
+  resetSpaceNotificationStore();
   resetParticipantNotificationStore();
   resetParticipantCheckInStore();
   resetFormStore();

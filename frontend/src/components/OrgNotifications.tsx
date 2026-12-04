@@ -1,28 +1,131 @@
-import { Link } from "react-router";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "react-router";
+import type { OperatorNotification } from "../api/operatorNotifications";
+import { isApiError } from "../api/errors";
+import { reloadQuery } from "../api/queryClient";
+import { queryKeys } from "../api/queryKeys";
+import { listSpaceNotifications, markSpaceNotificationsRead, type SpaceNotificationReadBody } from "../api/spaceNotifications";
 import { useCurrentSpace } from "../api/useCurrentSpace";
+import { Button } from "./Button";
+import { NotificationRow } from "./EventNotifications";
+import { LoadMoreButton } from "./LoadMoreButton";
 import { OperatorShell } from "./OperatorShell";
+import { RetryButton } from "./RetryButton";
+import "./EventNotifications.css";
 import "./MenuPending.css";
 
+/** Notification kind → the screen it opens. A kind missing here shows its text and cannot be opened. */
+const ROUTES: Record<string, (id: string) => string> = {
+  SPACE_EVENT_CREATED: (id) => `/events/${id}`,
+  SPACE_MEMBER_JOINED: () => "/members",
+  SPACE_MEMBER_LEFT: () => "/members",
+};
+
+function hrefOf(item: OperatorNotification): string | null {
+  const route = Object.hasOwn(ROUTES, item.kind) ? ROUTES[item.kind] : undefined;
+  return route && item.target.id ? route(item.target.id) : null;
+}
+
 /**
- * 알림 in the organization menu (#376) outside an event (#436). Notifications are kept per event
- * (DEC-080 §7.5): the list and the unread badge are inside each event. A list that gathers every
- * event is out of scope, so this page points the operator into an event and shows no badge.
+ * 알림 in the organization menu (#604): what happened in the organization, for its OWNER only — a
+ * new event, a member who accepted an invitation, a member who left. Event notifications stay inside
+ * each event. Same list as an event's: newest first, 모두 읽음, unread dot.
  */
 export function OrgNotifications() {
-  const { space } = useCurrentSpace();
+  const { space, isPending: spacePending } = useCurrentSpace();
+  const spaceId = space?.spaceId ?? "";
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const owner = space?.role === "OWNER";
+  const list = useInfiniteQuery({
+    queryKey: queryKeys.spaceNotifications(spaceId),
+    queryFn: ({ pageParam, signal }) => listSpaceNotifications(spaceId, pageParam, 30, signal),
+    initialPageParam: null as number | null,
+    getNextPageParam: (last) => last.nextBefore ?? undefined,
+    enabled: owner,
+  });
+  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const unread = list.data?.pages[0]?.unreadCount ?? 0;
+
+  const read = useMutation({
+    mutationFn: (body: SpaceNotificationReadBody) => markSpaceNotificationsRead(spaceId, body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.spaceNotifications(spaceId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.spaceNotificationsBadge(spaceId) });
+    },
+  });
+
+  function open(item: OperatorNotification) {
+    const href = hrefOf(item);
+    if (item.readAt === null) read.mutate({ notificationIds: [item.notificationId] });
+    if (href) navigate(href);
+  }
+
+  const forbidden = list.isError && isApiError(list.error) && list.error.status === 403;
   return (
-    <OperatorShell title="알림" spaceName={space?.name} framed>
-      <div className="menu-pending">
-        <section className="menu-pending__card">
-          <h2 className="menu-pending__title">알림은 행사 안에서 봐요</h2>
-          <p className="menu-pending__body">
-            참가자가 신청을 고치거나 취소하면 그 행사를 운영하는 사람에게 알림이 가요. 행사에 들어가면 메뉴의 알림에서 읽지 않은 알림 수와 목록을 볼 수 있어요.
-          </p>
-          <Link className="menu-pending__link scene-press scene-press--text" to="/events">
-            행사 목록으로
-          </Link>
-        </section>
-      </div>
+    <OperatorShell
+      title="알림"
+      spaceName={space?.name}
+      framed
+      action={
+        owner ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size={40}
+            disabled={unread === 0 || read.isPending || items.length === 0}
+            onClick={() => read.mutate({ upToSeq: items[0].seq })}
+          >
+            모두 읽음
+          </Button>
+        ) : undefined
+      }
+    >
+      {spacePending ? (
+        <p role="status" className="event-notifications">
+          불러오는 중이에요.
+        </p>
+      ) : !owner || forbidden ? (
+        // Only an OWNER has organization notifications; the menu hides 알림 for the others.
+        <div className="menu-pending">
+          <section className="menu-pending__card">
+            <h2 className="menu-pending__title">조직 Owner만 볼 수 있어요</h2>
+            <Link className="menu-pending__link scene-press scene-press--text" to="/events">
+              행사 목록으로
+            </Link>
+          </section>
+        </div>
+      ) : (
+        <div className="event-notifications">
+          {unread > 0 ? <p className="event-notifications__lead">읽지 않은 알림 {unread > 99 ? "99+" : unread}개</p> : null}
+          {list.isPending ? (
+            <p role="status">불러오는 중이에요.</p>
+          ) : list.isError ? (
+            <div className="event-notifications__empty" role="alert">
+              <p>알림을 불러오지 못했어요.</p>
+              <RetryButton onClick={() => reloadQuery(list)}>다시 시도</RetryButton>
+            </div>
+          ) : items.length === 0 ? (
+            <p className="event-notifications__empty" role="status">
+              아직 알림이 없어요. 행사가 만들어지거나 멤버가 들어오고 나가면 여기에 떠요.
+            </p>
+          ) : (
+            <ul className="event-notifications__list" aria-label="알림 목록">
+              {items.map((item) => (
+                <li key={item.notificationId}>
+                  <NotificationRow item={item} href={hrefOf(item)} onOpen={() => open(item)} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {read.isError ? (
+            <p className="event-notifications__error" role="alert">
+              읽음으로 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.
+            </p>
+          ) : null}
+          {list.hasNextPage ? <LoadMoreButton loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} /> : null}
+        </div>
+      )}
     </OperatorShell>
   );
 }

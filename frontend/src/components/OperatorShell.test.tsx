@@ -4,17 +4,31 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { createQueryClient } from "../api/queryClient";
+import { queryKeys } from "../api/queryKeys";
+import type { SpaceRole } from "../api/spaces";
 import { OperatorShell } from "./OperatorShell";
 
-function renderRoutes(path: string, routes: ReactNode) {
+const SPACE = "11111111-1111-4111-8111-111111111111";
+
+/**
+ * The signed-in person's role in the organization is what decides 알림 in the organization menu
+ * (#604): an OWNER sees it with the unread count, anyone else does not. `unread` is that count.
+ */
+function renderRoutes(path: string, routes: ReactNode, role: SpaceRole = "OWNER", unread = 0) {
+  const client = createQueryClient();
+  client.setQueryData(queryKeys.spaces, {
+    items: [{ spaceId: SPACE, name: "Local space", role }],
+    page: { number: 0, size: 20, totalItems: 1, totalPages: 1 },
+  });
+  client.setQueryData(queryKeys.spaceNotificationsBadge(SPACE), { items: [], unreadCount: unread, nextBefore: null });
   return render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>{routes}</MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
-function renderOrgAt(path: string) {
+function renderOrgAt(path: string, role: SpaceRole = "OWNER", unread = 0) {
   return renderRoutes(
     path,
     <Routes>
@@ -27,6 +41,8 @@ function renderOrgAt(path: string) {
         }
       />
     </Routes>,
+    role,
+    unread,
   );
 }
 
@@ -99,6 +115,19 @@ describe("operator shell", () => {
       expect(sidebar().getByRole("link", { name: label })).toHaveAttribute("href", href);
     }
     expect(sidebar().getAllByRole("link")).toHaveLength(orgMenus.length);
+  });
+
+  it("shows 알림 only to an organization OWNER, with the unread count (#604)", () => {
+    renderOrgAt("/events", "OWNER", 3);
+    expect(sidebar().getByRole("link", { name: /^알림/ })).toHaveAttribute("href", "/notifications");
+    expect(sidebar().getByLabelText("읽지 않은 알림 3개")).toBeInTheDocument();
+    cleanup();
+    for (const role of ["ADMIN", "MEMBER"] as const) {
+      renderOrgAt("/events", role, 3);
+      expect(sidebar().queryByRole("link", { name: /알림/ })).not.toBeInTheDocument();
+      expect(sidebar().getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/events", "/organization"]);
+      cleanup();
+    }
   });
 
   it("hides the not-ready organization menus, and marks none current at their addresses (#495)", () => {
