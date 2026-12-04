@@ -82,12 +82,12 @@ describe("room board (G3 #458)", () => {
     expect(screen.getByText(/숙박하지 않는 1명\(집회만·통근·당일\)은 방에 넣지 않아요/)).toBeInTheDocument();
     // No rooms yet: the title says so once and one line says what to do, without an empty dashed box (#483).
     expect(screen.getByRole("heading", { name: "아직 방이 없어요" })).toBeInTheDocument();
-    expect(screen.getByText("위의 + 방 추가로 방을 만들어 주세요.")).toBeInTheDocument();
+    expect(screen.getByText("+ 방 추가로 방을 만들어 주세요.")).toBeInTheDocument();
     expect(screen.queryByText(/아직 방이 없어요\. 위의/)).toBeNull();
     expect(screen.getAllByText(/아직 방이 없어요/)).toHaveLength(1);
     // 뒤로 화살표와 같은 곳으로 가던 "행사 홈" 버튼, 같은 뜻을 되풀이하던 저장·경고 안내는 걷었다(#496).
-    expect(screen.getByRole("link", { name: "행사 홈으로" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "행사 홈" })).toBeNull();
+    expect(screen.getByRole("link", { name: "행사 홈" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "행사 홈" })).toHaveLength(1);
     expect(screen.queryByText(/바로 저장되지만|경고만 보여요/)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "+ 방 추가" }));
@@ -334,7 +334,7 @@ describe("room board (G3 #458)", () => {
   it("is read-only without ROOM_WRITE and when the event ended", async () => {
     revokePermissions(EVENT, localUsers[0].userId, ["ROOM_WRITE"]);
     await open();
-    expect(screen.getByText("숙소 권한이 없어 배정판만 볼 수 있어요. 행사 OWNER에게 권한을 요청해 주세요.")).toBeInTheDocument();
+    expect(screen.getByText("숙소 권한이 없어 배정판만 볼 수 있어요. 행사 Owner에게 권한을 요청해 주세요.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "참가자에게 공개" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "+ 방 추가" })).toBeNull();
   });

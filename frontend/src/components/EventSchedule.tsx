@@ -69,7 +69,7 @@ export function ScheduleShell({
       eventHref={eventHref}
       framed
       leading={
-        <BackLink to={back} label={back === eventHref ? "행사 홈으로" : "일정표로"} />
+        <BackLink to={back} label={back === eventHref ? "행사 홈" : "일정표"} />
       }
     >
       <div className={`event-schedule${board ? " event-schedule--board" : ""}`}>{children}</div>

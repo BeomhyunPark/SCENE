@@ -103,8 +103,8 @@ describe("group board (#301)", () => {
     expect(within(pool()).getByText("정민호")).toBeInTheDocument();
     expect(screen.getByText(/참가자에게 아직 공개하지 않은 변경이 있어요/)).toBeInTheDocument();
     // 머리의 뒤로 화살표만 행사 홈으로 간다. 같은 곳으로 가던 "행사 홈" 버튼은 걷었다(#496).
-    expect(screen.getByRole("link", { name: "행사 홈으로" })).toHaveAttribute("href", `/events/${EVENT}`);
-    expect(screen.queryByRole("link", { name: "행사 홈" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "행사 홈" })).toHaveAttribute("href", `/events/${EVENT}`);
+    expect(screen.getAllByRole("link", { name: "행사 홈" })).toHaveLength(1);
     expect(screen.queryByText(/바로 저장되지만/)).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "전체 1조 중 1조" })).toBeInTheDocument();
 
@@ -303,10 +303,10 @@ describe("group board (#301)", () => {
     withdrawGroupParticipant(EVENT, person("98 최예린").participantId);
     fireEvent.click(within(card("2조")).getByRole("button", { name: "고른 2명 이 조로 보내기" }));
 
-    expect(await screen.findByText(/신청을 철회한 사람이 있어 아무것도 저장하지 않았어요\. \(98 최예린\)/, {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText(/신청을 취소한 사람이 있어 아무것도 저장하지 않았어요\. \(98 최예린\)/, {}, WAIT)).toBeInTheDocument();
     expect(groupAssignmentLogs(EVENT)).toHaveLength(0);
-    await waitFor(() => expect(screen.getByRole("heading", { name: "철회됨 · 이전 조 1명" })).toBeInTheDocument(), WAIT);
-    const withdrawn = screen.getByRole("list", { name: "철회됨" });
+    await waitFor(() => expect(screen.getByRole("heading", { name: "신청 취소 · 이전 조 1명" })).toBeInTheDocument(), WAIT);
+    const withdrawn = screen.getByRole("list", { name: "신청 취소" });
     expect(withdrawn).toHaveTextContent("최예린 · 이전 조 1조");
     expect(summary()).toContain("배정 0 · 미배정 9");
     expect(within(card("1조")).queryByText("98 최예린")).not.toBeInTheDocument();

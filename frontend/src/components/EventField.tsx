@@ -812,7 +812,7 @@ function blockedReason(status: LifecycleStatus, mayWrite: boolean, permissionsPe
   if (status === "ENDED") return "종료된 행사라 체크인과 취소를 할 수 없어요.";
   if (status === "ARCHIVED") return "보관된 행사라 체크인과 취소를 할 수 없어요.";
   if (permissionsPending) return null;
-  if (!mayWrite) return "체크인 권한이 없어 명단만 볼 수 있어요. 행사 OWNER에게 권한을 요청해 주세요.";
+  if (!mayWrite) return "체크인 권한이 없어 명단만 볼 수 있어요. 행사 Owner에게 권한을 요청해 주세요.";
   return null;
 }
 
@@ -884,7 +884,7 @@ function failureCopy(error: unknown, name: string): string {
   if (isApiError(error, "EVENT_ARCHIVED")) return "보관된 행사라 체크인과 취소를 할 수 없어요.";
   if (isApiError(error, "INVALID_STATE_TRANSITION")) {
     if (error.extensions.reason === "APPLICATION_NOT_SUBMITTED") {
-      return `${name} 님은 신청을 철회해서 체크인할 수 없어요.`;
+      return `${name} 님은 신청을 취소해서 체크인할 수 없어요.`;
     }
     return "행사를 시작하면 체크인할 수 있어요.";
   }

@@ -341,7 +341,7 @@ function ItemForm({
     }
     const reason = conflictReason(failure);
     if (reason === "SLOT_ALREADY_LINKED") {
-      setError({ field: "slotId", text: "이 칸은 다른 일정이 이미 가졌어요. 다른 칸을 고르거나 비워 주세요." });
+      setError({ field: "slotId", text: "이 칸은 이미 다른 일정과 이어져 있어요. 다른 칸을 고르거나 비워 주세요." });
       return;
     }
     if (reason === "ITEMS_OUT_OF_PERIOD") {

@@ -67,7 +67,7 @@ export function writeBlocked(board: Pick<ScheduleBoard, "eventStatus" | "days">,
   if (status === "ENDED") return "종료된 행사라 일정을 바꿀 수 없어요. 일정표는 볼 수 있어요.";
   if (status === "ARCHIVED") return "보관된 행사라 일정을 바꿀 수 없어요. 일정표는 읽기 전용이에요.";
   if (pending) return null;
-  if (!mayWrite) return "일정 쓰기 권한이 없어 일정표만 볼 수 있어요. 행사 OWNER에게 권한을 요청해 주세요.";
+  if (!mayWrite) return "일정 쓰기 권한이 없어 일정표만 볼 수 있어요. 행사 Owner에게 권한을 요청해 주세요.";
   return null;
 }
 
