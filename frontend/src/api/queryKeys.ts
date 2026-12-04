@@ -16,6 +16,7 @@ export const queryKeys = {
   /** Whether the server has an AI key (DEC-099). Not per event. */
   noticePolish: ["notice-polish"] as const,
   retrospectiveDraft: ["retrospective-draft"] as const,
+  taskSuggest: ["task-suggest"] as const,
   retrospective: (eventId: string) => ["events", eventId, "retrospective"] as const,
   /** Every task list and detail of an event, e.g. after an operator removal clears assignees. */
   allTasks: (eventId: string) => ["events", eventId, "tasks"] as const,

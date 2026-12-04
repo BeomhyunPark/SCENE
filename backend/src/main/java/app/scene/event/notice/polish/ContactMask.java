@@ -44,7 +44,7 @@ public final class ContactMask {
   }
 
   /** Puts the values back. A placeholder this mask did not make stays as written. */
-  String unmask(String text) {
+  public String unmask(String text) {
     Matcher matcher = PLACEHOLDER.matcher(text);
     StringBuilder out = new StringBuilder();
     while (matcher.find()) {
@@ -56,7 +56,7 @@ public final class ContactMask {
   }
 
   /** Whether every placeholder this mask made is in {@code text} (a dropped phone is a failure). */
-  boolean keepsAll(String text) {
+  public boolean keepsAll(String text) {
     return byToken.keySet().stream().allMatch(text::contains);
   }
 
