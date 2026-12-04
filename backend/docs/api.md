@@ -3246,6 +3246,28 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 { "confirmed": 2, "unchanged": 1, "notAssigned": 0, "boardVersion": 19 }
 ```
 
+### `POST /api/v1/operator/events/{eventId}/room-assignments/auto`
+
+"자동 배정"(DEC-101, #633). 숙박하는 미배정 참가자를 같은 조·같은 성별끼리 모아 작업본 방에 넣는다. AI가 아니라 서버 코드(`event/room/RoomAutoPlan`) 계산이고 밖으로 아무것도 보내지 않는다. 권한·행사 상태는 배정과 같다(`ROOM_WRITE`, `DRAFT`·`ACTIVE`).
+
+```json
+{ "expectedBoardVersion": 18 }
+```
+
+- `expectedBoardVersion`이 없거나 음수면 `400 VALIDATION_FAILED`, 지금 값과 다르면 `409 CONCURRENT_MODIFICATION`(`boardVersion`)이고 아무것도 저장하지 않는다.
+- 대상: 활성 참가자 중 방이 없고 `lodging`이 `LODGING`·`UNKNOWN`인 사람. 이미 방이 있는 사람은 움직이지 않고, `NOT_LODGING`은 넣지 않는다.
+- 방: 정원이 있는 방의 빈자리만 쓴다(정원 없는 방은 쓰지 않는다). 성별 구분이 있는 방에는 그 보기를 고른 사람만, 성별 답이 없는 사람은 구분 없는 방에만 넣는다. 구분 없는 방은 이미 든 사람의 성별(비었으면 처음 넣는 사람의 성별) 하나만 받고, 이미 섞인 방은 쓰지 않는다. 그래서 자동 배정은 `OVER_CAPACITY`·`GENDER_MISMATCH`·`GENDER_UNKNOWN` 경고를 새로 만들지 않는다.
+- 조: 배정판의 조와 같다. 조 편성 공개본이 있으면 그 조, 없으면 `GROUP_WRITE`가 있는 운영자에게만 조 편성 작업본의 조.
+- 묶는 순서: 성별마다(인원 많은 성별 먼저, 성별 답 없음은 마지막) 큰 조부터. 그 조가 다 들어가는 방 중 빈자리가 가장 적은 방(같은 성별로 이미 쓰는 방 먼저)에 넣는다. 다 들어가는 방이 없으면 빈자리가 가장 많은 방을 채우고 남은 사람으로 다시 고른다. 조가 없는 사람은 그 성별의 마지막. 같은 입력이면 같은 결과다(방 순서·조 순서·이름·id로 정함).
+- 자리가 모자라면 넣을 수 있는 만큼 넣고 나머지 수를 `noRoom`으로 준다.
+- 저장은 배정과 같다: 사람마다 배정 행과 `basis`, `room_assignment_logs` `MOVE` 한 줄, `boardVersion` 한 번. 넣은 사람이 없으면 `boardVersion`이 그대로다. 공개본·`updates.rooms`·알림·audit는 바뀌지 않는다(공개는 기존 흐름).
+
+`200`
+
+```json
+{ "assigned": 42, "noRoom": 3, "boardVersion": 19 }
+```
+
 ### `POST /api/v1/operator/events/{eventId}/rooms/publish`
 
 ```json
@@ -3400,6 +3422,7 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 13. 첫 공개의 `ROOM_PUBLISHED`는 배정된 활성 참가자 수만큼, 두 번째는 방이 바뀐 사람과 방 이름·위치가 바뀐 방 사람에게만. `notify: false`면 만들지 않는다.
 14. 운영자 세션 쿠키로 `GET /participant/rooms`가 열리지 않는다(`401`).
 15. (A11 #461) 자는 밤·참석 칸·보이는 성별이 근거와 달라진 배정자만 `review`가 붙고(근거 밖의 답 수정은 붙지 않음), 옮기거나 확인하면 지워진다. 확인은 방·`boardVersion`·이력을 바꾸지 않고, 다시 보내면 `unchanged`다. 확인해도 `NOT_LODGING` 경고와 공개 확인은 남는다. `RoomHttpIT.reviewMarksFollowTheBasisAndClearOnConfirm`.
+16. (DEC-101 #633) 자동 배정은 숙박하는 미배정 참가자만 넣고, 이미 배정된 사람·숙박하지 않는 사람·정원 없는 방은 그대로 두며, 정원과 성별 구분을 넘지 않고 같은 조·같은 성별을 한 방에 모은다. 남는 사람은 `noRoom`, 지난 `expectedBoardVersion`은 `409`, `ROOM_WRITE`가 없으면 `403`, 다시 보내면 아무것도 바뀌지 않는다. `RoomHttpIT.autoAssignKeepsGroupsTogetherWithinCapacityAndGender`. 묶는 규칙·결정성은 `RoomAutoPlanTest`.
 
 ### 이력과 감사 로그
 

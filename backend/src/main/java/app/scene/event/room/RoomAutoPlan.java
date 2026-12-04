@@ -1,0 +1,194 @@
+package app.scene.event.room;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * "자동 배정" of rooms (DEC-101): a plain code plan, no AI and nothing leaves the server. It only
+ * places the people it is given (the caller passes unassigned active participants who sleep over or
+ * are unknown) into free beds; people already in a room are never moved.
+ *
+ * <p>Rules, in order:
+ *
+ * <ol>
+ *   <li>A room's gender split and capacity are never broken. A room without a capacity is not used
+ *       (how many fit is unknown). A person without a shown gender goes only into rooms without a
+ *       split.
+ *   <li>A room without a split takes one gender: the gender of the people already in it, or the
+ *       gender of the first people the plan puts in it. A room that already mixes genders is not
+ *       used.
+ *   <li>People of the same group and gender go into one room when it fits (the fullest room that
+ *       still fits, rooms already of that gender first). When no room fits, the group fills the
+ *       room with the most free beds and the rest goes on the same way, so it splits into as few
+ *       rooms as possible. Bigger groups go first, so smaller pieces fill what is left. People
+ *       without a group go after every group of their gender. Genders go by headcount, people
+ *       without a gender last.
+ *   <li>People who do not fit anywhere stay unassigned ({@code noRoom}).
+ * </ol>
+ *
+ * <p>The same input gives the same output: every choice breaks ties by room order, group order,
+ * name and id.
+ */
+final class RoomAutoPlan {
+
+  /** Gender key of people (and rooms) without a shown gender. */
+  private static final String NO_GENDER = "";
+
+  private RoomAutoPlan() {}
+
+  /**
+   * A person to place. {@code genderId} null is "no gender"; {@code groupId} null is "no group".
+   */
+  record Person(UUID participantId, String name, String genderId, UUID groupId, int groupOrder) {}
+
+  /**
+   * A room of the working copy. {@code memberGenders} holds the gender of each active person
+   * already in the room (null for no gender), so its size is the beds taken.
+   */
+  record Room(
+      UUID roomId,
+      int sortOrder,
+      Integer capacity,
+      String genderOptionId,
+      List<String> memberGenders) {}
+
+  record Placement(UUID participantId, UUID roomId) {}
+
+  record Result(List<Placement> placements, int noRoom) {}
+
+  static Result plan(List<Room> rooms, List<Person> people) {
+    List<Bin> bins = new ArrayList<>();
+    for (Room room : rooms) {
+      if (room.capacity() == null) {
+        continue;
+      }
+      int free = room.capacity() - room.memberGenders().size();
+      if (free <= 0) {
+        continue;
+      }
+      if (room.genderOptionId() != null) {
+        bins.add(new Bin(room, free, room.genderOptionId()));
+        continue;
+      }
+      Set<String> present = new HashSet<>();
+      for (String gender : room.memberGenders()) {
+        present.add(key(gender));
+      }
+      if (present.size() > 1) {
+        continue;
+      }
+      bins.add(new Bin(room, free, present.isEmpty() ? null : present.iterator().next()));
+    }
+
+    Map<String, List<Person>> byGender = new LinkedHashMap<>();
+    for (Person person : people) {
+      byGender.computeIfAbsent(key(person.genderId()), k -> new ArrayList<>()).add(person);
+    }
+    List<String> genders = new ArrayList<>(byGender.keySet());
+    genders.sort(
+        Comparator.comparing((String g) -> g.equals(NO_GENDER))
+            .thenComparing(g -> -byGender.get(g).size())
+            .thenComparing(g -> g));
+
+    List<Placement> placements = new ArrayList<>();
+    int noRoom = 0;
+    for (String gender : genders) {
+      for (List<Person> chunk : chunks(byGender.get(gender))) {
+        noRoom += place(gender, chunk, bins, placements);
+      }
+    }
+    return new Result(placements, noRoom);
+  }
+
+  /** Groups of one gender, biggest first, then group order and id; people without a group last. */
+  private static List<List<Person>> chunks(List<Person> people) {
+    Map<UUID, List<Person>> byGroup = new LinkedHashMap<>();
+    List<Person> noGroup = new ArrayList<>();
+    for (Person person : people) {
+      if (person.groupId() == null) {
+        noGroup.add(person);
+      } else {
+        byGroup.computeIfAbsent(person.groupId(), k -> new ArrayList<>()).add(person);
+      }
+    }
+    List<List<Person>> out = new ArrayList<>(byGroup.values());
+    out.sort(
+        Comparator.comparing((List<Person> c) -> -c.size())
+            .thenComparing(c -> c.get(0).groupOrder())
+            .thenComparing(c -> c.get(0).groupId().toString()));
+    if (!noGroup.isEmpty()) {
+      out.add(noGroup);
+    }
+    Comparator<Person> byName =
+        Comparator.comparing(Person::name, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(p -> p.participantId().toString());
+    for (List<Person> chunk : out) {
+      chunk.sort(byName);
+    }
+    return out;
+  }
+
+  /** Places one chunk; returns how many found no bed. */
+  private static int place(String gender, List<Person> chunk, List<Bin> bins, List<Placement> out) {
+    int next = 0;
+    while (next < chunk.size()) {
+      int left = chunk.size() - next;
+      List<Bin> open = new ArrayList<>();
+      for (Bin bin : bins) {
+        if (bin.free > 0 && (Objects.equals(bin.key, gender) || bin.key == null)) {
+          open.add(bin);
+        }
+      }
+      if (open.isEmpty()) {
+        return left;
+      }
+      Comparator<Bin> keyedFirst = Comparator.comparing(bin -> bin.key == null);
+      Comparator<Bin> roomOrder =
+          Comparator.comparing((Bin bin) -> bin.room.sortOrder())
+              .thenComparing(bin -> bin.room.roomId().toString());
+      Bin target =
+          open.stream()
+              .filter(bin -> bin.free >= left)
+              .min(keyedFirst.thenComparing(bin -> bin.free).thenComparing(roomOrder))
+              .orElseGet(
+                  () ->
+                      open.stream()
+                          .min(
+                              Comparator.comparing((Bin bin) -> -bin.free)
+                                  .thenComparing(keyedFirst)
+                                  .thenComparing(roomOrder))
+                          .orElseThrow());
+      int take = Math.min(left, target.free);
+      for (int i = 0; i < take; i++) {
+        out.add(new Placement(chunk.get(next + i).participantId(), target.room.roomId()));
+      }
+      next += take;
+      target.free -= take;
+      target.key = gender;
+    }
+    return 0;
+  }
+
+  private static String key(String genderId) {
+    return genderId == null ? NO_GENDER : genderId;
+  }
+
+  private static final class Bin {
+    final Room room;
+    int free;
+    String key;
+
+    Bin(Room room, int free, String key) {
+      this.room = room;
+      this.free = free;
+      this.key = key;
+    }
+  }
+}

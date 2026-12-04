@@ -1,6 +1,7 @@
 package app.scene.event.room;
 
 import app.scene.event.room.RoomViews.Assigned;
+import app.scene.event.room.RoomViews.AutoAssigned;
 import app.scene.event.room.RoomViews.Board;
 import app.scene.event.room.RoomViews.BoardVersion;
 import app.scene.event.room.RoomViews.PublishResult;
@@ -74,6 +75,12 @@ public class RoomController {
   @PostMapping(BASE + "/room-assignments")
   Assigned assign(@PathVariable UUID eventId, @RequestBody(required = false) JsonNode body) {
     return rooms.assign(actor(), eventId, body);
+  }
+
+  @PostMapping(BASE + "/room-assignments/auto")
+  AutoAssigned autoAssign(
+      @PathVariable UUID eventId, @RequestBody(required = false) JsonNode body) {
+    return rooms.autoAssign(actor(), eventId, body);
   }
 
   @PostMapping(BASE + "/room-assignments/review")

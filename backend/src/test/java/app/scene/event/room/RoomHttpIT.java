@@ -486,6 +486,112 @@ class RoomHttpIT {
   }
 
   /**
+   * DEC-101 "자동 배정": unassigned people who sleep over go in by group and gender within capacity and
+   * the gender split; people already placed and people who do not sleep over stay where they are;
+   * who finds no bed is counted. The group here is the group working copy (the owner has
+   * GROUP_WRITE and nothing is published).
+   */
+  @Test
+  void autoAssignKeepsGroupsTogetherWithinCapacityAndGender() throws Exception {
+    World w = world();
+    w.lodgingQuestions();
+    UUID gender = w.preset("GENDER", "SINGLE_CHOICE", GENDER_OPTIONS);
+    String male = "{\"optionId\":\"opt_male\"}";
+    String female = "{\"optionId\":\"opt_female\"}";
+    List<Person> g1Men = new ArrayList<>();
+    for (int i = 1; i <= 3; i++) {
+      Person p = w.participant("가" + i, "010-8300-000" + i, "90", FULL);
+      w.answer(p.id, gender, male);
+      g1Men.add(p);
+    }
+    List<Person> g1Women = new ArrayList<>();
+    for (int i = 4; i <= 5; i++) {
+      Person p = w.participant("나" + i, "010-8300-000" + i, "90", FULL);
+      w.answer(p.id, gender, female);
+      g1Women.add(p);
+    }
+    List<Person> g2Men = new ArrayList<>();
+    for (int i = 6; i <= 7; i++) {
+      Person p = w.participant("다" + i, "010-8300-000" + i, "91", FULL);
+      w.answer(p.id, gender, male);
+      g2Men.add(p);
+    }
+    Person home = w.participant("라집", "010-8300-0008", "92", WORSHIP);
+    w.answer(home.id, gender, male);
+    Person placed = w.participant("마기존", "010-8300-0009", "93", FULL);
+    w.answer(placed.id, gender, male);
+    Person noGender = w.participant("바무", "010-8300-0010", "94", FULL);
+
+    String g1 = createGroup(w, "1조");
+    String g2 = createGroup(w, "2조");
+    List<String> groupChanges = new ArrayList<>();
+    for (Person p : g1Men) {
+      groupChanges.add(groupChange(p.id, g1));
+    }
+    for (Person p : g1Women) {
+      groupChanges.add(groupChange(p.id, g1));
+    }
+    groupChanges.add(groupChange(home.id, g1));
+    for (Person p : g2Men) {
+      groupChanges.add(groupChange(p.id, g2));
+    }
+    ok(
+        write(
+            post(eventPath(w) + "/group-assignments"),
+            w.owner,
+            "{\"changes\":[" + String.join(",", groupChanges) + "]}"));
+
+    String men4 = createRoom(w, "남4", null, 4, "opt_male");
+    String men2 = createRoom(w, "남2", null, 2, "opt_male");
+    String women2 = createRoom(w, "여2", null, 2, "opt_female");
+    String old = createRoom(w, "기존", null, 2, null);
+    String noCapacity = createRoom(w, "강당", null, null, null);
+    assign(w, change(placed.id, null, old));
+
+    long version = board(w).get("boardVersion").asLong();
+    problem(autoRequest(w, version - 1), 409, "CONCURRENT_MODIFICATION");
+    assertThat(roomOf(w, g1Men.get(0).id)).isNull();
+
+    UUID staff = w.operator("Staff", "STAFF");
+    problem(
+        write(post(autoPath(w)), login(staff), "{\"expectedBoardVersion\":" + version + "}"),
+        403,
+        "FORBIDDEN");
+
+    JsonNode result = json.readTree(ok(autoRequest(w, version)));
+    assertThat(result.get("assigned").asInt()).isEqualTo(7);
+    assertThat(result.get("noRoom").asInt()).isEqualTo(1);
+    assertThat(result.get("boardVersion").asLong()).isEqualTo(version + 1);
+    for (Person p : g1Men) {
+      assertThat(roomOf(w, p.id)).isEqualTo(men4);
+    }
+    for (Person p : g1Women) {
+      assertThat(roomOf(w, p.id)).isEqualTo(women2);
+    }
+    for (Person p : g2Men) {
+      assertThat(roomOf(w, p.id)).isEqualTo(men2);
+    }
+    assertThat(roomOf(w, home.id)).isNull();
+    assertThat(roomOf(w, placed.id)).isEqualTo(old);
+    assertThat(roomOf(w, noGender.id)).isNull();
+    for (JsonNode room : board(w).get("rooms")) {
+      assertThat(room.get("warnings").size()).isZero();
+      if (room.get("roomId").asString().equals(noCapacity)) {
+        assertThat(room.get("memberCount").asLong()).isZero();
+      }
+    }
+    assertThat(count("SELECT count(*) FROM room_assignment_logs WHERE event_id = ?", w.eventId))
+        .isEqualTo(8);
+    assertThat(board(w).get("publication").get("lastPublishedAt").isNull()).isTrue();
+
+    // Again: nothing left that fits, nothing stored.
+    JsonNode again = json.readTree(ok(autoRequest(w, version + 1)));
+    assertThat(again.get("assigned").asInt()).isZero();
+    assertThat(again.get("noRoom").asInt()).isEqualTo(1);
+    assertThat(again.get("boardVersion").asLong()).isEqualTo(version + 1);
+  }
+
+  /**
    * §15.5: worship-only, NO_LODGING and same-day arrival and departure are NOT_LODGING, do not
    * count as unassigned, and cannot be put in a room; per-night counts match the application
    * summary.
@@ -1257,6 +1363,15 @@ class RoomHttpIT {
   private MockHttpServletRequestBuilder assignRequestAs(
       Cookie session, World w, String... changes) {
     return write(post(assignPath(w)), session, "{\"changes\":[" + String.join(",", changes) + "]}");
+  }
+
+  private MockHttpServletRequestBuilder autoRequest(World w, long expectedBoardVersion) {
+    return write(
+        post(autoPath(w)), w.owner, "{\"expectedBoardVersion\":" + expectedBoardVersion + "}");
+  }
+
+  private static String autoPath(World w) {
+    return assignPath(w) + "/auto";
   }
 
   private MockHttpServletRequestBuilder reviewRequest(World w, String body) {

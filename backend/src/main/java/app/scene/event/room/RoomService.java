@@ -10,6 +10,7 @@ import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.MealSlots;
 import app.scene.event.group.ActiveParticipant;
+import app.scene.event.group.Group;
 import app.scene.event.group.GroupRepository;
 import app.scene.event.group.GroupService;
 import app.scene.event.group.Publication;
@@ -22,6 +23,7 @@ import app.scene.event.notification.NotificationDraft;
 import app.scene.event.notification.Notifications;
 import app.scene.event.room.RoomSnapshot.SnapshotRoom;
 import app.scene.event.room.RoomViews.Assigned;
+import app.scene.event.room.RoomViews.AutoAssigned;
 import app.scene.event.room.RoomViews.Board;
 import app.scene.event.room.RoomViews.BoardGroup;
 import app.scene.event.room.RoomViews.BoardPerson;
@@ -526,6 +528,116 @@ public class RoomService {
       }
     }
     return new Assigned(moves.size(), alreadyApplied, boardVersion, states);
+  }
+
+  // ---- auto assign (DEC-101) ----
+
+  /**
+   * "자동 배정" (DEC-101): puts the unassigned active participants who sleep over (or are unknown) into
+   * free beds of the working copy by {@link RoomAutoPlan}, the same group and gender together.
+   * People already in a room do not move; rooms keep their gender split and capacity. The group is
+   * the board's group: the latest group publication, or the group working copy for an operator with
+   * {@code GROUP_WRITE} while no group publication exists. Stored like {@link #assign} (one history
+   * row per person, one {@code boardVersion} bump). A stale {@code expectedBoardVersion} is {@code
+   * 409 CONCURRENT_MODIFICATION} and stores nothing.
+   */
+  @Transactional
+  public AutoAssigned autoAssign(UUID actorId, UUID eventId, JsonNode body) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    if (!allows(opened, actorId, Permission.ROOM_WRITE)) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    UUID spaceId = opened.location().spaceId();
+    long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
+    lockWritable(spaceId, eventId);
+    long boardVersion = rooms.boardVersion(spaceId, eventId);
+    if (boardVersion != expected) {
+      throw new SceneException(
+          ErrorCode.CONCURRENT_MODIFICATION, Map.of("boardVersion", boardVersion));
+    }
+
+    Context context = context(spaceId, eventId);
+    List<Facts> active =
+        facts(rooms.people(spaceId, eventId), context).stream()
+            .filter(f -> f.row().submitted())
+            .toList();
+    Map<UUID, UUID> groupOf = new HashMap<>();
+    Map<UUID, Integer> groupOrder = new HashMap<>();
+    Optional<Publication> groupPublication = groups.latestPublication(spaceId, eventId);
+    if (groupPublication.isPresent()) {
+      for (Snapshot.SnapshotGroup group : groupPublication.get().snapshot().groups()) {
+        groupOrder.put(group.groupId(), group.sortOrder());
+        for (Snapshot.SnapshotMember member : group.members()) {
+          groupOf.put(member.participantId(), group.groupId());
+        }
+      }
+    } else if (allows(opened, actorId, Permission.GROUP_WRITE)) {
+      for (Group group : groups.groups(spaceId, eventId)) {
+        groupOrder.put(group.groupId(), group.sortOrder());
+      }
+      for (ActiveParticipant participant : groups.active(spaceId, eventId)) {
+        if (participant.groupId() != null) {
+          groupOf.put(participant.participantId(), participant.groupId());
+        }
+      }
+    }
+
+    Map<UUID, List<String>> members = new HashMap<>();
+    List<RoomAutoPlan.Person> candidates = new ArrayList<>();
+    Map<UUID, Facts> byId = new HashMap<>();
+    for (Facts person : active) {
+      PersonRow row = person.row();
+      if (row.roomId() != null) {
+        members.computeIfAbsent(row.roomId(), id -> new ArrayList<>()).add(person.genderId());
+      } else if (person.lodging() != Lodging.NOT_LODGING) {
+        UUID groupId = groupOf.get(row.participantId());
+        candidates.add(
+            new RoomAutoPlan.Person(
+                row.participantId(),
+                row.name(),
+                person.genderId(),
+                groupId,
+                groupId == null ? Integer.MAX_VALUE : groupOrder.getOrDefault(groupId, 0)));
+        byId.put(row.participantId(), person);
+      }
+    }
+    List<RoomAutoPlan.Room> plannedRooms = new ArrayList<>();
+    for (RoomRow room : rooms.rooms(spaceId, eventId)) {
+      plannedRooms.add(
+          new RoomAutoPlan.Room(
+              room.roomId(),
+              room.sortOrder(),
+              room.capacity(),
+              room.genderOptionId(),
+              members.getOrDefault(room.roomId(), List.of())));
+    }
+    RoomAutoPlan.Result plan = RoomAutoPlan.plan(plannedRooms, candidates);
+    if (plan.placements().isEmpty()) {
+      return new AutoAssigned(0, plan.noRoom(), boardVersion);
+    }
+    Instant at = now();
+    for (RoomAutoPlan.Placement placement : plan.placements()) {
+      Facts person = byId.get(placement.participantId());
+      rooms.assign(
+          spaceId,
+          eventId,
+          placement.participantId(),
+          placement.roomId(),
+          basis(person),
+          actorId,
+          at);
+      rooms.log(
+          spaceId,
+          eventId,
+          placement.participantId(),
+          null,
+          placement.roomId(),
+          RoomRepository.MOVE,
+          actorId,
+          at);
+    }
+    return new AutoAssigned(
+        plan.placements().size(), plan.noRoom(), rooms.bumpBoardVersion(spaceId, eventId, at));
   }
 
   // ---- review again (A11) ----
