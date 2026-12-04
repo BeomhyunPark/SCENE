@@ -208,7 +208,7 @@ describe("space invitation from the members page to events", () => {
   it("owner mails an invitation, the guest accepts from the mail, and the guest sees no create entry as a MEMBER", async () => {
     await login({ userId: OWNER });
     const owner = render(
-      <MemoryRouter initialEntries={["/members"]}>
+      <MemoryRouter initialEntries={["/organization/members"]}>
         <App />
       </MemoryRouter>,
     );

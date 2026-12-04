@@ -28,7 +28,8 @@ export function matchesPath(pathname: string, href?: string): boolean {
  */
 const primary = [
   { key: "events" as const, label: "행사", icon: events, to: "/events" },
-  { key: "members" as const, label: "멤버", icon: people, to: "/members" },
+  // 조직 (#625): organization information, settings and members in one menu, split by tabs on the page.
+  { key: "organization" as const, label: "조직", icon: people, to: "/organization" },
   { key: "history" as const, label: "기록", icon: note, to: "/history", pending: true },
   { key: "guides" as const, label: "안내", icon: envelope, to: "/guides", pending: true },
   { key: "schedule" as const, label: "일정", icon: calendar, to: "/schedule", pending: true },
@@ -39,7 +40,6 @@ const orgNotificationsMenu = { key: "notifications" as const, label: "알림", i
 
 const system = [
   { key: "integrations" as const, label: "연동", icon: squares, to: "/integrations", pending: true },
-  { key: "settings" as const, label: "설정", icon: gear, to: "/settings" },
 ];
 
 /**
@@ -75,7 +75,7 @@ export type OperatorMenu = {
 export type MenuKey =
   | "events"
   | "notifications"
-  | "members"
+  | "organization"
   | "history"
   | "tasks"
   | "guides"
@@ -172,9 +172,9 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
 /**
  * Phone bottom bar shortcuts (#368): what operators check most, picked from the same menu so labels,
  * addresses and the current page match the sidebar. Outside an event only organization menus
- * (행사 · 알림 · 멤버, #376; 알림 only for an OWNER, #604); inside an event 홈 · 현장 운영 · 참가 현황
- * · 알림. Inside an event 알림 is that event's list with the unread badge (#436). Everything else is
- * in 전체 메뉴.
+ * (행사 · 알림 · 조직, #376, #625; 알림 only for an OWNER, #604); inside an event 홈 · 현장 운영 · 참가
+ * 현황 · 알림. Inside an event 알림 is that event's list with the unread badge (#436). Everything else
+ * is in 전체 메뉴.
  */
 export function bottomNavItems(menu: OperatorMenu, pathname: string): MenuItem[] {
   const all = operatorMenuSections(menu, pathname).flatMap((section) => section.items);
@@ -183,6 +183,6 @@ export function bottomNavItems(menu: OperatorMenu, pathname: string): MenuItem[]
       const found = all.find((item) => item.key === key && item.to);
       return found ? [found] : [];
     });
-  if (!menu.eventName) return pick(["events", "notifications", "members"]);
+  if (!menu.eventName) return pick(["events", "notifications", "organization"]);
   return pick(["event", "field", "participants", "notifications"]);
 }

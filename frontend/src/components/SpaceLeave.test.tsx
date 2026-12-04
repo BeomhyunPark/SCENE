@@ -106,8 +106,8 @@ describe("space leave", () => {
         <App />
       </MemoryRouter>,
     );
-    fireEvent.click(await screen.findByRole("link", { name: "설정" }, { timeout: 4000 }));
-    expect(await screen.findByRole("heading", { name: "설정" })).toBeInTheDocument();
+    fireEvent.click((await screen.findAllByRole("link", { name: "조직" }, { timeout: 4000 }))[0]);
+    expect(await screen.findByRole("heading", { name: "조직" })).toBeInTheDocument();
     // The title shows while the space still loads (#524): wait for the card, not the title.
     fireEvent.click(await screen.findByRole("button", { name: "조직에서 나가기" }));
     expect(await screen.findByRole("heading", { name: "조직에서 나갈까요?" })).toBeInTheDocument();

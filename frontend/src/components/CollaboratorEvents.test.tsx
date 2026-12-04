@@ -170,10 +170,10 @@ describe("event-only collaborators see and open their events (#387)", () => {
 
   it("explains the members and settings menus to someone without an organization", async () => {
     await login({ userId: FORMER.userId });
-    openApp("/members");
+    openApp("/organization/members");
     expect(await screen.findByRole("heading", { name: "들어간 조직이 없어요" })).toBeInTheDocument();
     expect(
-      screen.getByText("멤버 화면은 조직 멤버만 써요. 운영자로 함께하는 행사는 행사 목록의 협력 중인 행사에서 열 수 있어요."),
+      screen.getByText("조직 화면은 조직 멤버만 써요. 운영자로 함께하는 행사는 행사 목록의 협력 중인 행사에서 열 수 있어요."),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "행사 목록으로" })).toHaveAttribute("href", "/events");
   });

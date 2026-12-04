@@ -2161,7 +2161,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 
 ### 조직 알림
 
-조직 자체의 알림이다([DEC-101](../../docs/product/PRODUCT_DECISIONS.md), [#604](https://github.com/BeomhyunPark/SCENE/issues/604)). 받는 사람은 그 조직의 활성 `OWNER`뿐이다. 컨트롤러는 `space/notification/SpaceNotificationController`다. 운영자 세션이 필요하고(`401`), 조직이 없으면 `404 RESOURCE_NOT_FOUND`, 떠난 사람은 `403 NOT_A_MEMBER`, `ADMIN`·`MEMBER`는 `403 FORBIDDEN`이다. 응답은 `Cache-Control: no-store`이고 audit을 남기지 않는다.
+조직 자체의 알림이다([DEC-102](../../docs/product/PRODUCT_DECISIONS.md), [#604](https://github.com/BeomhyunPark/SCENE/issues/604)). 받는 사람은 그 조직의 활성 `OWNER`뿐이다. 컨트롤러는 `space/notification/SpaceNotificationController`다. 운영자 세션이 필요하고(`401`), 조직이 없으면 `404 RESOURCE_NOT_FOUND`, 떠난 사람은 `403 NOT_A_MEMBER`, `ADMIN`·`MEMBER`는 `403 FORBIDDEN`이다. 응답은 `Cache-Control: no-store`이고 audit을 남기지 않는다.
 
 - `GET /api/v1/operator/spaces/{spaceId}/notifications?before={seq}&limit=30` — 행사 알림 목록과 같은 쿼리·응답(`items`, `unreadCount`, `nextBefore`). 항목은 `notificationId`, `seq`, `kind`, `target`, `title`, `body`, `createdAt`, `readAt`(`important`·`count`는 없다. 합치지 않는다).
 - `POST /api/v1/operator/spaces/{spaceId}/notifications/read` — CSRF가 필요하다. 본문은 `{"notificationIds": ["…"]}`(1–50개) 또는 `{"upToSeq": 12}` 중 하나다. 다른 사람의 알림 id는 조용히 건너뛴다. 응답 `{"unreadCount": 0}`.
@@ -2233,6 +2233,32 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - 하루 상한은 한국 날짜로 행사 30번·공간 100번(설정값)이고, 모델을 부르기 전에 센다(실패도 센다). 저장은 `ai_daily_calls`.
 - `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 빈 제목·본문, 길이 초과(제목 100·본문 5,000·공유 문구 1,000자), 자리표시가 빠진 응답.
 - 로그에는 행사 id·모델·결과·토큰 수·걸린 시간만 남는다. 제목·본문은 남기지 않는다.
+
+## 회고 초안
+
+[DEC-101](../../docs/product/PRODUCT_DECISIONS.md), #616. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없어 감사 기록은 없다(운영자가 고쳐서 `PUT …/retrospective`로 저장하면 기존 기록이 남는다). 컨트롤러는 `event/retrospective/draft/RetrospectiveDraftController`다.
+
+### `GET /api/v1/operator/retrospective-draft`
+
+```json
+{ "available": true }
+```
+
+- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`다. 화면은 이때 "초안 받기"를 보이지 않는다. 응답은 `Cache-Control: no-store`.
+
+### `POST /api/v1/operator/events/{eventId}/retrospective-draft`
+
+본문 없음.
+
+```json
+{ "text": "잘된 점\n- 신청 48명 중 45명이 도착했어요.\n\n아쉬운 점\n- …\n\n다음에는\n- …" }
+```
+
+- 밖으로 가는 것: 서버가 센 행사 요약 한 덩어리(행사 이름·종류·기간, 신청·취소·도착·조 편성 숫자, 일정 공개 횟수와 다시 공개한 회의 일차·시각·종류·바뀐 칸, 공지 제목·처음 발행 시각, 준비 업무 개수). 공지 제목의 전화번호·이메일은 `[연락처N]`으로 바꿔 보낸다. 참가자·운영자 이름, 전화, 신청 답, 메모, 일정·업무 제목은 보내지 않는다.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 회고 저장과 같은 `404`·`403 FORBIDDEN`(`EVENT_UPDATE`)·`409 EVENT_ARCHIVED`·`409 INVALID_STATE_TRANSITION`(ENDED가 아님) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
+- 하루 상한은 공지 다듬기와 같은 숫자(행사 30번·공간 100번)를 기능별로 센다(`ai_daily_calls.feature = RETRO_DRAFT`).
+- `502 AI_FAILED`: 시간 초과, API 오류, 거절·출력 잘림, 세 목록이 모두 빔, 회고 글 상한(10,000자) 초과.
+- 로그에는 행사 id·모델·결과·토큰 수·걸린 시간만 남는다. 재료와 초안 글은 남기지 않는다.
 
 ## 공지
 

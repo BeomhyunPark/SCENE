@@ -14,6 +14,7 @@ import { EventScreen } from "./EventScreen";
 import { formatSubmittedAt } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import "./EventFlow.css";
+import { RetrospectiveDraft } from "./RetrospectiveDraft";
 import { RetryButton } from "./RetryButton";
 
 type Failure = "conflict" | "state" | "forbidden" | "length" | "retry";
@@ -109,6 +110,16 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
             <label className="event-flow__body" htmlFor="retrospective-text">
               이 행사를 마치고 남길 내용을 적어 주세요.
             </label>
+            <RetrospectiveDraft
+              key={stored.version}
+              eventId={eventId}
+              value={text}
+              disabled={save.isPending}
+              onReplace={(next) => {
+                setDraft(next);
+                setSaved(false);
+              }}
+            />
             <textarea
               id="retrospective-text"
               className="event-flow__text"
