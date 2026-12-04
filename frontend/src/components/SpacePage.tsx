@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, NavLink } from "react-router";
 import type { SpaceRole } from "../api/spaces";
 import { reloadQuery } from "../api/queryClient";
 import { useCurrentSpace } from "../api/useCurrentSpace";
@@ -11,11 +11,18 @@ import { RetryButton } from "./RetryButton";
 
 export type CurrentSpace = { spaceId: string; spaceName: string; role: SpaceRole };
 
+/** The tabs of the 조직 menu (#625, Figma P14 638:35588): its information and settings, then its members. */
+const tabs = [
+  { label: "정보", to: "/organization" },
+  { label: "멤버", to: "/organization/members" },
+];
+
 /**
- * Organization page frame shared by 멤버 and 설정 (#376): waits for the current space, offers 다시 시도,
- * and says so when the account has no organization yet.
+ * Organization page frame of the 조직 menu (#376, #625): waits for the current space, offers 다시 시도,
+ * says so when the account has no organization yet, and shows the 정보 · 멤버 tabs.
  */
-export function SpacePage({ title, children }: { title: string; children: (space: CurrentSpace) => ReactNode }) {
+export function SpacePage({ children }: { children: (space: CurrentSpace) => ReactNode }) {
+  const title = "조직";
   const spaces = useCurrentSpace();
 
   if (spaces.isPending) {
@@ -56,7 +63,16 @@ export function SpacePage({ title, children }: { title: string; children: (space
   const { spaceId, name, role } = spaces.space;
   return (
     <OperatorShell title={title} spaceName={name} framed>
-      <div className="space-settings">{children({ spaceId, spaceName: name, role })}</div>
+      <div className="space-settings">
+        <nav className="space-settings__tabs" aria-label="조직">
+          {tabs.map((tab) => (
+            <NavLink key={tab.to} className="space-settings__tab" to={tab.to} end>
+              {tab.label}
+            </NavLink>
+          ))}
+        </nav>
+        {children({ spaceId, spaceName: name, role })}
+      </div>
     </OperatorShell>
   );
 }

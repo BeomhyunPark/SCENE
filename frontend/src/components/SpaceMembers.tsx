@@ -22,12 +22,12 @@ import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
 
 /**
- * Organization 멤버 page (#376): the member list (#362) and, for OWNER and ADMIN, invitations. It is
+ * 조직 › 멤버 tab (#376, #625): the member list (#362) and, for OWNER and ADMIN, invitations. It is
  * an organization menu, so it never opens an event and Back stays outside events.
  */
 export function SpaceMembers() {
   return (
-    <SpacePage title="멤버">
+    <SpacePage>
       {({ spaceId, spaceName, role }) => (
         // OWNER and ADMIN invite (DEC-076). The server checks again and answers 403 FORBIDDEN otherwise.
         <MembersBody spaceId={spaceId} spaceName={spaceName} canInvite={role === "OWNER" || role === "ADMIN"} />
@@ -73,7 +73,7 @@ function MembersBody({ spaceId, spaceName, canInvite }: { spaceId: string; space
 }
 
 /**
- * The member list. The page head already says 멤버, so the card shows only the count and, for OWNER
+ * The member list. The 멤버 tab already names it, so the card shows only the count and, for OWNER
  * and ADMIN, the invite button (P14 구성원 638:35884). The list keeps 멤버 as its accessible name.
  */
 function Members({ spaceId, action }: { spaceId: string; action: ReactNode }) {

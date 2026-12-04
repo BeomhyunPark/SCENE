@@ -56,7 +56,7 @@
   font: var(--scene-body-s);
 }
 
-/* Member count in the members card head; the page head already says 멤버 (#494). */
+/* Member count in the members card head; the 멤버 tab already names it (#494, #625). */
 .space-settings__count {
   color: var(--color-text-secondary);
   font: var(--scene-label-m);
@@ -160,4 +160,47 @@
   color: var(--color-danger-fg);
   font: var(--scene-body-s);
   letter-spacing: 0;
+}
+
+/* 조직 tabs (#625): 정보 · 멤버, underlined like the Venture section header tabs. */
+.space-settings__tabs {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.space-settings__tab {
+  margin-bottom: -1px;
+  padding: 8px 14px 10px;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.space-settings__tab[aria-current="page"] {
+  color: var(--color-text-brand);
+  font-weight: 700;
+  border-bottom-color: var(--color-accent);
+}
+
+/* Read-only organization information for ADMIN and MEMBER (#625). */
+.space-settings__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 24px;
+  margin: 0;
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+}
+
+.space-settings__facts dt {
+  color: var(--color-text-secondary);
+}
+
+.space-settings__facts dd {
+  margin: 0;
+  font-weight: 600;
 }

@@ -3,27 +3,58 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
-import { getSpaceProfile, replaceSpaceProfile, type SpaceProfile, type SpaceProfileValues } from "../api/spaces";
+import { listSpaceMembers } from "../api/spaceInvitations";
+import { getSpaceProfile, replaceSpaceProfile, type SpaceProfile, type SpaceProfileValues, type SpaceRole } from "../api/spaces";
 import { Button } from "./Button";
+import { spaceRoleLabel } from "./eventFormat";
 import { RetryButton } from "./RetryButton";
 import { SpacePage } from "./SpacePage";
 import { SpaceProfileFields } from "./SpaceProfileFields";
 import { isPhoneRejected, phoneValid, profileReady, trimmedProfile } from "./spaceProfile";
 
 /**
- * Organization settings. Members and invitations moved to the 멤버 page (/members, #376). The four
- * organization values are edited only here, by the OWNER (DEC-097).
+ * 조직 › 정보 tab (#625, was 설정 at /settings): the organization's information and 조직에서 나가기.
+ * Members and invitations are the 멤버 tab. The four organization values are read and edited only by
+ * the OWNER (DEC-097); everyone else sees what they already receive: the name, their role and the
+ * OWNER from the member list.
  */
 export function SpaceSettings() {
   return (
-    <SpacePage title="설정">
+    <SpacePage>
       {(space) => (
         <>
-          {space.role === "OWNER" ? <SpaceProfileCard spaceId={space.spaceId} /> : null}
+          {space.role === "OWNER" ? <SpaceProfileCard spaceId={space.spaceId} /> : <SpaceSummaryCard {...space} />}
           <SpaceLeaveCard {...space} />
         </>
       )}
     </SpacePage>
+  );
+}
+
+function SpaceSummaryCard({ spaceId, spaceName, role }: { spaceId: string; spaceName: string; role: SpaceRole }) {
+  const members = useQuery({
+    queryKey: queryKeys.spaceMembers(spaceId),
+    queryFn: ({ signal }) => listSpaceMembers(spaceId, signal),
+  });
+  const owners = members.data?.items.filter((member) => member.role === "OWNER").map((member) => member.displayName);
+  return (
+    <section className="space-settings__card" aria-labelledby="space-summary-title">
+      <h2 id="space-summary-title" className="space-settings__title">
+        조직 정보
+      </h2>
+      <dl className="space-settings__facts">
+        <dt>조직 이름</dt>
+        <dd>{spaceName}</dd>
+        <dt>내 역할</dt>
+        <dd>{spaceRoleLabel(role)}</dd>
+        {owners && owners.length > 0 ? (
+          <>
+            <dt>{spaceRoleLabel("OWNER")}</dt>
+            <dd>{owners.join(", ")}</dd>
+          </>
+        ) : null}
+      </dl>
+    </section>
   );
 }
 
