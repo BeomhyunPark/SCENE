@@ -270,6 +270,107 @@ public class ScheduleService {
     return written(spaceId, eventId, itemId, actorId, boardVersion, options, locked);
   }
 
+  /** Most items one {@link #addAll} takes (DEC-100 §4). */
+  public static final int ADD_ALL_MAX = 100;
+
+  /**
+   * {@code POST …/schedule/items/batch} (DEC-100 §4): the rows the operator kept from a pasted
+   * timetable, added to the working copy in one transaction. Never publishes, never touches an
+   * existing item, never links a 식사·집회 칸. Each item is checked like a create, and an end time not
+   * after the start is refused (an overnight item is made in the item editor). The board version
+   * goes up once.
+   */
+  @Transactional
+  public BatchAdded addAll(UUID actorId, UUID eventId, JsonNode body) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    if (body == null || !body.isObject()) {
+      throw ItemInput.invalid("body");
+    }
+    JsonNode list = body.get("items");
+    if (list == null || !list.isArray() || list.isEmpty() || list.size() > ADD_ALL_MAX) {
+      throw ItemInput.invalid("items");
+    }
+    List<ItemInput> inputs = new ArrayList<>();
+    for (int i = 0; i < list.size(); i++) {
+      JsonNode node = list.get(i);
+      ItemInput input;
+      try {
+        input = ItemInput.forCreate(node);
+      } catch (SceneException e) {
+        throw indexed(e, i);
+      }
+      ItemContent draft = input.create(0);
+      if (draft.slotId() != null) {
+        throw indexed(ItemInput.invalid("slotId"), i);
+      }
+      if (draft.endTime() != null && draft.endTime().compareTo(draft.startTime()) <= 0) {
+        throw indexed(ItemInput.invalid("endTime"), i);
+      }
+      inputs.add(input);
+    }
+    Locked locked = lockWritable(spaceId, eventId);
+    requirePeriod(locked);
+    for (int i = 0; i < inputs.size(); i++) {
+      try {
+        ItemInput.check(inputs.get(i).create(0), locked.dayCount(), true);
+      } catch (SceneException e) {
+        throw indexed(e, i);
+      }
+    }
+    if (schedule.items(spaceId, eventId).size() + inputs.size() > ITEMS_MAX) {
+      throw new SceneException(ErrorCode.CONFLICT, Map.of("reason", "ITEM_LIMIT"));
+    }
+    Instant now = now();
+    for (ItemInput input : inputs) {
+      ItemContent draft = input.create(0);
+      ItemContent content =
+          input.create(schedule.nextSortOrder(spaceId, eventId, draft.day(), draft.startTime()));
+      schedule.insert(spaceId, eventId, UUID.randomUUID(), content, actorId, now);
+    }
+    long boardVersion = schedule.bumpBoardVersion(spaceId, eventId, now);
+    return new BatchAdded(inputs.size(), boardVersion);
+  }
+
+  /** {@code addAll} response. */
+  public record BatchAdded(int added, long boardVersion) {}
+
+  private static SceneException indexed(SceneException e, int index) {
+    Map<String, Object> details = new LinkedHashMap<>(e.details());
+    details.put("index", index);
+    return new SceneException(e.code(), details);
+  }
+
+  /** What 일정표 붙여넣기 needs about the event (DEC-100 §1). */
+  public record PasteTarget(UUID spaceId, String eventName, List<ScheduleViews.Day> days) {}
+
+  /**
+   * The checks of an item write without the lock, before a pasted timetable goes to the model:
+   * {@code SCHEDULE_WRITE}, {@code DRAFT}·{@code ACTIVE}, and a period ({@code 409
+   * EVENT_PERIOD_REQUIRED}).
+   */
+  @Transactional(readOnly = true)
+  public PasteTarget openForPaste(UUID actorId, UUID eventId) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    EventRow event =
+        events
+            .find(spaceId, eventId)
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    switch (event.lifecycleStatus()) {
+      case "DRAFT", "ACTIVE" -> {}
+      case "ENDED" -> throw new SceneException(ErrorCode.EVENT_ENDED);
+      case "ARCHIVED" -> throw new SceneException(ErrorCode.EVENT_ARCHIVED);
+      default ->
+          throw new SceneException(
+              ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", event.lifecycleStatus()));
+    }
+    EventProfile profile = profile(eventId);
+    List<ScheduleViews.Day> days = ScheduleViews.days(profile.startDate(), profile.endDate());
+    if (days.isEmpty()) {
+      throw new SceneException(ErrorCode.CONFLICT, Map.of("reason", "EVENT_PERIOD_REQUIRED"));
+    }
+    return new PasteTarget(spaceId, profile.name(), days);
+  }
+
   /** {@code PATCH …/schedule/items/{itemId}}: only the sent fields change. */
   @Transactional
   public ItemWritten update(UUID actorId, UUID eventId, UUID itemId, JsonNode body) {
