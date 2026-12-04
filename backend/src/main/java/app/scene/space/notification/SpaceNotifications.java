@@ -16,9 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Organization notifications (#604). Only the organization's active OWNERs receive them and read
- * them. A maker ({@link #eventCreated}, {@link #memberJoined}, {@link #memberLeft}) is called inside
- * the transaction of the action it reports, so a rolled back action leaves no notification, and it
- * leaves out the person who did it. The names in the text are kept as they were when it happened.
+ * them. A maker ({@link #eventCreated}, {@link #memberJoined}, {@link #memberLeft}) is called
+ * inside the transaction of the action it reports, so a rolled back action leaves no notification,
+ * and it leaves out the person who did it. The names in the text are kept as they were when it
+ * happened.
  */
 @Component
 public class SpaceNotifications {

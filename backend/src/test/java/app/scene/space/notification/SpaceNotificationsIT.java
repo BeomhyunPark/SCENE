@@ -105,7 +105,8 @@ class SpaceNotificationsIT {
     transactions.executeWithoutResult(status -> notifications.memberLeft(space, member));
 
     List<SpaceNotification> items = notifications.page(owner, space, null, null).items();
-    assertThat(items).extracting(SpaceNotification::kind)
+    assertThat(items)
+        .extracting(SpaceNotification::kind)
         .containsExactly("SPACE_MEMBER_LEFT", "SPACE_MEMBER_JOINED");
     assertThat(items.get(0).body()).isEqualTo("멤버 님");
     assertThat(items.get(1).body()).isEqualTo("멤버 님이 초대를 수락했어요");
@@ -142,13 +143,13 @@ class SpaceNotificationsIT {
     assertThat(first.items().get(0).seq()).isGreaterThan(first.items().get(1).seq());
     assertThat(first.unreadCount()).isEqualTo(3);
     assertThat(first.nextBefore()).isEqualTo(first.items().get(1).seq());
-    SpaceNotificationPage second = notifications.page(owner, space, first.nextBefore().toString(), "2");
+    SpaceNotificationPage second =
+        notifications.page(owner, space, first.nextBefore().toString(), "2");
     assertThat(second.items()).hasSize(1);
     assertThat(second.nextBefore()).isNull();
 
     // Another owner's ids change nothing and give the same answer.
-    UUID theirs =
-        notifications.page(otherOwner, space, null, null).items().get(0).notificationId();
+    UUID theirs = notifications.page(otherOwner, space, null, null).items().get(0).notificationId();
     assertThat(notifications.markRead(owner, space, List.of(theirs), null)).isEqualTo(3);
     assertThat(notifications.unreadCount(otherOwner, space)).isEqualTo(1);
 
@@ -175,7 +176,6 @@ class SpaceNotificationsIT {
 
   private static void assertCode(Runnable call, ErrorCode code) {
     assertThatThrownBy(call::run)
-        .isInstanceOfSatisfying(
-            SceneException.class, e -> assertThat(e.code()).isEqualTo(code));
+        .isInstanceOfSatisfying(SceneException.class, e -> assertThat(e.code()).isEqualTo(code));
   }
 }
