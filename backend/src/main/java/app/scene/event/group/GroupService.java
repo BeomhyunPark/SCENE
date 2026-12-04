@@ -503,7 +503,49 @@ public class GroupService {
     UUID spaceId = openForWrite(actorId, eventId);
     List<Change> changes = changes(body);
     lockWritable(spaceId, eventId);
+    return apply(actorId, spaceId, eventId, changes);
+  }
 
+  /**
+   * Checks before group auto assignment (DEC-100) without taking the event lock: {@code
+   * GROUP_WRITE} (403) and a writable event (409). Returns the space id.
+   */
+  @Transactional(readOnly = true)
+  public UUID openForAutoAssign(UUID actorId, UUID eventId) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    EventRow event =
+        events
+            .find(spaceId, eventId)
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    requireWritable(event.lifecycleStatus());
+    return spaceId;
+  }
+
+  /**
+   * Puts unassigned people into groups in one write (DEC-100 §8): under the event lock the board
+   * must still be at {@code expectedBoardVersion}, otherwise nothing is written ({@code 409
+   * CONCURRENT_MODIFICATION} with {@code boardVersion}). Each move is logged like a manual one.
+   */
+  @Transactional
+  public Assigned placeUnassigned(
+      UUID actorId, UUID eventId, long expectedBoardVersion, Map<UUID, UUID> placements) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    lockWritable(spaceId, eventId);
+    long current = groups.boardVersion(spaceId, eventId);
+    if (current != expectedBoardVersion) {
+      throw new SceneException(ErrorCode.CONCURRENT_MODIFICATION, Map.of("boardVersion", current));
+    }
+    if (placements.isEmpty()) {
+      return new Assigned(0, 0, current);
+    }
+    List<Change> changes = new ArrayList<>();
+    for (Map.Entry<UUID, UUID> entry : placements.entrySet()) {
+      changes.add(new Change(entry.getKey(), null, entry.getValue(), null));
+    }
+    return apply(actorId, spaceId, eventId, changes);
+  }
+
+  private Assigned apply(UUID actorId, UUID spaceId, UUID eventId, List<Change> changes) {
     List<UUID> ids = new ArrayList<>();
     for (Change change : changes) {
       ids.add(change.participantId());
@@ -896,14 +938,17 @@ public class GroupService {
   }
 
   private void lockWritable(UUID spaceId, UUID eventId) {
-    EventRow event = events.getForUpdate(spaceId, eventId);
-    switch (event.lifecycleStatus()) {
+    requireWritable(events.getForUpdate(spaceId, eventId).lifecycleStatus());
+  }
+
+  private static void requireWritable(String lifecycleStatus) {
+    switch (lifecycleStatus) {
       case "DRAFT", "ACTIVE" -> {}
       case "ENDED" -> throw new SceneException(ErrorCode.EVENT_ENDED);
       case "ARCHIVED" -> throw new SceneException(ErrorCode.EVENT_ARCHIVED);
       default ->
           throw new SceneException(
-              ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", event.lifecycleStatus()));
+              ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", lifecycleStatus));
     }
   }
 

@@ -2192,6 +2192,27 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 빈 제목·본문, 길이 초과(제목 100·본문 5,000·공유 문구 1,000자), 자리표시가 빠진 응답.
 - 로그에는 행사 id·모델·결과·토큰 수·걸린 시간만 남는다. 제목·본문은 남기지 않는다.
 
+## 조 자동 편성
+
+[DEC-100](../../docs/product/PRODUCT_DECISIONS.md), #629. 운영자 세션 쿠키, CSRF. 컨트롤러는 `event/group/auto/GroupAutoAssignController`다.
+
+### `POST /api/v1/operator/events/{eventId}/groups/auto-assign`
+
+```json
+{ "expectedBoardVersion": 7 }
+```
+
+```json
+{ "placed": 186, "method": "AI", "boardVersion": 8 }
+```
+
+- 미배정 활성 참가자를 모두 조에 넣어 작업본에 쓴다. 조장·이미 배정된 사람·조 이름·순서는 바꾸지 않는다. 공개는 하지 않는다(`POST …/groups/publish`는 그대로).
+- `method`: `AI`(모델 결과를 코드가 검사·인원 보정), `RULE`(키 없음·하루 상한·시간 초과 20초·모델 오류·잘못된 결과·미배정 400명 초과 때 코드 분배), `NONE`(미배정 0명, 쓴 것 없음).
+- 판정 순서: `404`·`403 FORBIDDEN`(`GROUP_WRITE`) → `409 EVENT_ENDED`·`EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`expectedBoardVersion`) → `409 CONCURRENT_MODIFICATION`(`boardVersion`; 편성판이 바뀜) → `409 INVALID_STATE_TRANSITION`(`reason: GROUP_LEADER_MISSING`; 조가 없거나 조장이 빈 조가 있음) → 모델 또는 코드 분배 → 쓰기 직전 같은 `409 CONCURRENT_MODIFICATION`.
+- 밖으로 가는 것: 요청마다 새로 매긴 임시 번호(`P1`…)와 성별(남·여·모름), 또래 코드(`Y1`…, 실제 또래 글자 아님), 새가족 여부, 참석 구간. 조는 번호(1…)와 조장의 같은 속성. 이름·전화·신청 답·운영 메모·중그룹·셀·id·조 이름은 가지 않는다.
+- 결과 검사: 없는 번호·없는 조 번호·중복·누락이 하나라도 있으면 그 결과를 버리고 코드 분배를 쓴다. 조원 수(조장·기존 조원 포함) 차이가 1보다 크면 이번에 넣은 사람을 옮겨 맞춘다.
+- 이동마다 `group_assignment_logs`(`MOVE`)가 남고 `boardVersion`이 한 번 오른다. audit는 없다. 하루 상한은 공지 다듬기와 같은 설정값으로 기능(`GROUP_AUTO`)별로 센다. 로그에는 행사 id·방식·대체 이유·넣은 수·토큰 수·시간만 남는다.
+
 ## 공지
 
 운영자가 쓰는 공지와 참가자가 보는 공지 목록이다([DEC-082](../../docs/product/PRODUCT_DECISIONS.md)와 그 Follow-up 2026-11-20, [#434](https://github.com/BeomhyunPark/SCENE/issues/434)). 화면 규칙(작성 흐름, "수정됨" 표시, 운영진 공지 카드, 공유 문구)은 [계약 초안](../../docs/architecture/notice-contract.md)에 남아 있다. 컨트롤러는 `event/notice/NoticeController`(운영자)와 `ParticipantNoticeController`(참가자)다.

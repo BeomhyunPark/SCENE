@@ -189,6 +189,7 @@ IP는 nginx가 넘기는 `CF-Connecting-IP`(→ `X-Forwarded-For`, `SERVER_FORWA
 - **밖으로 나가는 연결이 생긴다:** `api.anthropic.com`(443).
 - 끄려면 `ANTHROPIC_API_KEY`를 비우고 `docker compose up -d backend`. 키를 바꿔도 다른 데이터에는 영향이 없다.
 - 로그에는 공지 글이 남지 않는다(행사 id·결과·토큰 수·시간만).
+- 같은 키로 조 편성판의 "자동 편성"(DEC-100)도 AI를 쓴다. 키가 없으면 자동 편성은 코드 분배로만 동작한다. 확인: `docker compose logs backend | grep "group auto"`의 `method=AI`와 토큰 수.
 
 ## 6. 수련회 당일 (가장 큰 위험: 집 정전·인터넷 장애)
 
