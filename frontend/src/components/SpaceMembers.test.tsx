@@ -119,7 +119,7 @@ describe("organization members page (#376)", () => {
     expect(await screen.findByText("대기 중인 초대가 없어요.")).toBeInTheDocument();
     await invite("new@example.com");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("초대 메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("초대 메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.");
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(calls).toBe(1);
   });

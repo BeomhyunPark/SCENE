@@ -223,6 +223,11 @@
     flex-wrap: wrap;
   }
 
+  /* The copy keeps the row beside the mark; the buttons drop under it instead of squeezing the text. */
+  .event-home__welcome-copy {
+    flex-basis: calc(100% - 62px);
+  }
+
   .event-home__cards {
     grid-template-columns: 1fr;
   }
