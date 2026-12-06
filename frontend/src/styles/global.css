@@ -19,3 +19,17 @@ body {
   min-height: 100vh;
   background: var(--color-bg-canvas);
 }
+
+/* Tailwind's reset leaves a bare link looking like the text around it. A link set inside a sentence,
+   with no class of its own, reads as a link: brand colour and an underline. */
+a:not([class]) {
+  color: var(--color-text-brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+a:not([class]):focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
