@@ -162,7 +162,7 @@ describe("task suggestions", () => {
       },
     });
     await openPanel();
-    expect(await screen.findByText("추천을 불러오지 못했어요 · 직접 추가해 주세요")).toBeInTheDocument();
+    expect(await screen.findByText("추천을 불러오지 못했어요. 직접 추가해 주세요.")).toBeInTheDocument();
     // Manual entry stays one press away: "+ 업무 추가" opens the create drawer (#493).
     fireEvent.click(screen.getByRole("button", { name: "업무 추가" }));
     expect(screen.getByRole("textbox", { name: "업무명" })).toBeInTheDocument();
@@ -185,7 +185,7 @@ describe("task suggestions", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(3000);
       });
-      expect(screen.getByText("추천을 불러오지 못했어요 · 직접 추가해 주세요")).toBeInTheDocument();
+      expect(screen.getByText("추천을 불러오지 못했어요. 직접 추가해 주세요.")).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -208,11 +208,11 @@ describe("task suggestions", () => {
     } finally {
       vi.useRealTimers();
     }
-    expect(screen.queryByText("추천을 불러오지 못했어요 · 직접 추가해 주세요")).not.toBeInTheDocument();
+    expect(screen.queryByText("추천을 불러오지 못했어요. 직접 추가해 주세요.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: /회비 안내/ }));
     fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }));
     fireEvent.click(screen.getByRole("button", { name: "닫기" }));
-    expect(screen.queryByText("추천을 불러오지 못했어요 · 직접 추가해 주세요")).not.toBeInTheDocument();
+    expect(screen.queryByText("추천을 불러오지 못했어요. 직접 추가해 주세요.")).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /차량 배차/ })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: /회비 안내/ })).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "선택한 업무 추가 (2)" }));

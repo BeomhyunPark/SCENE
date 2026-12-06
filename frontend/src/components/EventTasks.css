@@ -5,6 +5,13 @@
   padding: 28px 32px 32px;
 }
 
+/* Phone: the same 16px gutter as 공지 and the other operator screens. */
+@media (max-width: 600px) {
+  .event-tasks {
+    padding: 20px 16px 32px;
+  }
+}
+
 .event-tasks__support {
   margin: 0;
   color: var(--color-text-secondary);

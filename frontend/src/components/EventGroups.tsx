@@ -135,7 +135,7 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
       eventHref={eventHref}
       framed
       leading={
-        <BackLink to={eventHref} label="행사 홈으로" />
+        <BackLink to={eventHref} label="행사 홈" />
       }
     >
       <div className="event-groups">
@@ -154,7 +154,7 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
             <PageHead context={context} chip={null} primary={null} />
             {isApiError(board.error) && board.error.status === 403 ? (
               <p className="event-groups__blocked" role="note">
-                조 편성을 볼 권한이 없어요. 행사 OWNER에게 조 편성 권한을 요청해 주세요.
+                조 편성을 볼 권한이 없어요. 행사 Owner에게 조 편성 권한을 요청해 주세요.
               </p>
             ) : board.isError ? (
               <div className="event-groups__inline-error">
@@ -405,7 +405,7 @@ function Board({
         setSelected((current) => new Set([...current].filter((id) => !problemParticipantIds(error).includes(id))));
         show = () => setNotice({
           tone: "error",
-          text: `신청을 철회한 사람이 있어 아무것도 저장하지 않았어요.${names.length > 0 ? ` (${names.join(", ")})` : ""} 그 사람을 빼고 다시 보내 주세요.`,
+          text: `신청을 취소한 사람이 있어 아무것도 저장하지 않았어요.${names.length > 0 ? ` (${names.join(", ")})` : ""} 그 사람을 빼고 다시 보내 주세요.`,
         });
       } else {
         if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) {
@@ -738,7 +738,7 @@ function Board({
                   placeholder={nextGroupName(board.groups)}
                   onChange={(change) => setNewName(change.target.value)}
                 />
-                <LeadingIconButton type="submit" icon={<PlusIcon />} aria-label="+ 조 추가" disabled={busy}>
+                <LeadingIconButton type="submit" icon={<PlusIcon />} aria-label="조 추가" disabled={busy}>
                   조 추가
                 </LeadingIconButton>
               </form>
@@ -748,7 +748,7 @@ function Board({
         {board.groups.length > 0 ? <SlotLegend slots={board.slots} /> : null}
         {board.groups.length === 0 ? (
           <p className="event-groups__empty">
-            {editable ? "아직 조가 없어요. 오른쪽 위에서 조를 추가해 주세요." : "아직 만든 조가 없어요."}
+            {editable ? "+ 조 추가로 조를 만들어 주세요." : "아직 만든 조가 없어요."}
           </p>
         ) : (
           <div className="event-groups__grid-wrap">
@@ -865,9 +865,9 @@ function Board({
         )}
         {board.withdrawn.length > 0 ? (
           <div className="event-groups__withdrawn">
-            <h3 className="event-groups__subtitle">철회됨 · 이전 조 {board.withdrawn.length}명</h3>
-            <p className="event-groups__muted">신청을 철회해 조별 인원에서 빠진 사람이에요. 다른 조로는 옮길 수 없어요.</p>
-            <ul className="event-groups__withdrawn-list" aria-label="철회됨">
+            <h3 className="event-groups__subtitle">신청 취소 · 이전 조 {board.withdrawn.length}명</h3>
+            <p className="event-groups__muted">신청을 취소해 조별 인원에서 빠진 사람이에요. 다른 조로는 옮길 수 없어요.</p>
+            <ul className="event-groups__withdrawn-list" aria-label="신청 취소">
               {board.withdrawn.map((person) => (
                 <li key={person.participantId} className="event-groups__withdrawn-row">
                   <span>
@@ -1346,7 +1346,7 @@ function GroupCard({
             </button>
           ) : null}
         </div>
-        {gender ? <p className="event-groups__card-gender">{gender}</p> : null}
+        {gender ? <p className="event-groups__card-gender">성별 {gender}</p> : null}
         {attendance.length > 0 || cohort ? (
           <div className="event-groups__card-pills">
             {attendance.map((item) => (
@@ -1628,9 +1628,9 @@ function ConflictPanel({
 
 function blockedReason(status: LifecycleStatus, mayWrite: boolean, permissionsPending: boolean): string | null {
   if (status === "ENDED") return "종료된 행사라 조 편성을 바꿀 수 없어요. 편성판은 볼 수 있어요.";
-  if (status === "ARCHIVED") return "보관된 행사라 조 편성을 바꿀 수 없어요. 편성판은 읽기 전용이에요.";
+  if (status === "ARCHIVED") return "보관된 행사라 조 편성을 바꿀 수 없어요. 편성판은 볼 수 있어요.";
   if (permissionsPending) return null;
-  if (!mayWrite) return "조 편성 권한이 없어 편성판만 볼 수 있어요. 행사 OWNER에게 권한을 요청해 주세요.";
+  if (!mayWrite) return "조 편성 권한이 없어 편성판만 볼 수 있어요. 행사 Owner에게 권한을 요청해 주세요.";
   return null;
 }
 

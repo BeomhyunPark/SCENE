@@ -93,7 +93,7 @@ function TaskList({
       eventHref={`/events/${eventId}`}
       framed
       leading={
-        <BackLink to={`/events/${eventId}`} label="행사로" />
+        <BackLink to={`/events/${eventId}`} label="행사 홈" />
       }
     >
       <div className="event-tasks">

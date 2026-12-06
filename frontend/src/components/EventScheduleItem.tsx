@@ -341,7 +341,7 @@ function ItemForm({
     }
     const reason = conflictReason(failure);
     if (reason === "SLOT_ALREADY_LINKED") {
-      setError({ field: "slotId", text: "이 칸은 다른 일정이 이미 가졌어요. 다른 칸을 고르거나 비워 주세요." });
+      setError({ field: "slotId", text: "이 칸은 이미 다른 일정과 이어져 있어요. 다른 칸을 고르거나 비워 주세요." });
       return;
     }
     if (reason === "ITEMS_OUT_OF_PERIOD") {
@@ -502,7 +502,7 @@ function ItemForm({
         ) : null}
         <div className="event-schedule__field">
           <span className="event-schedule__label" id="schedule-audience-label">
-            누구에게 보일까요
+            누가 볼까요
           </span>
           <div className="event-schedule__segments" role="radiogroup" aria-labelledby="schedule-audience-label">
             {(["ALL", "LEADERS", "STAFF"] as const).map((audience) => (

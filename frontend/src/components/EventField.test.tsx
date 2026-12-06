@@ -239,6 +239,6 @@ describe("field check-in", () => {
     const row = await rosterRow("정민호");
     withdrawParticipant(EVENT, participant("정민호").participantId);
     fireEvent.click(within(row).getByRole("button", { name: "정민호 체크인" }));
-    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("정민호 님은 신청을 철회해서 체크인할 수 없어요.");
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("정민호 님은 신청을 취소해서 체크인할 수 없어요.");
   });
 });

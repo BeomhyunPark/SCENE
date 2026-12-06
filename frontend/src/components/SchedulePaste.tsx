@@ -66,7 +66,7 @@ type Failure = "failed" | "limit" | "empty";
 const FAILURE_TEXT: Record<Failure, string> = {
   failed: "표로 만들지 못했어요.",
   limit: "오늘은 더 만들 수 없어요.",
-  empty: "일정을 찾지 못했어요.",
+  empty: "붙여 넣은 글에서 일정을 찾지 못했어요.",
 };
 
 function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }) {
@@ -127,9 +127,9 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
       const notice: ScheduleNotice = { tone: "success", text: `일정 ${result.added}건을 작업본에 더했어요. 공개해야 참가자에게 보여요.` };
       navigate(`/events/${eventId}/schedule`, { state: { notice } });
     } catch (error) {
-      if (conflictReason(error) === "ITEM_LIMIT") setAddError("일정은 행사당 300개까지예요. 더하지 않았어요.");
-      else if (isApiError(error, "VALIDATION_FAILED")) setAddError("확인할 줄이 있어 더하지 않았어요.");
-      else setAddError(commonFailure(error) ?? "더하지 못했어요. 다시 시도해 주세요.");
+      if (conflictReason(error) === "ITEM_LIMIT") setAddError("일정은 행사당 300개까지예요. 추가하지 않았어요.");
+      else if (isApiError(error, "VALIDATION_FAILED")) setAddError("확인할 줄이 있어 추가하지 않았어요.");
+      else setAddError(commonFailure(error) ?? "추가하지 못했어요. 다시 시도해 주세요.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.scheduleBoard(eventId) });
     } finally {
       setAdding(false);
