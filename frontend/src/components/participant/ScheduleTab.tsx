@@ -97,7 +97,7 @@ export function ScheduleTab() {
 
   let body;
   if (!data) {
-    body = <EmptyNote>{query.isError ? "일정을 불러오지 못했어요. 잠시 뒤 다시 확인해 주세요." : "불러오는 중이에요."}</EmptyNote>;
+    body = <EmptyNote>{query.isError ? "일정을 불러오지 못했어요. 잠시 후 다시 확인해 주세요." : "불러오는 중이에요."}</EmptyNote>;
   } else if (data.status === "NOT_ELIGIBLE") {
     body = <EmptyNote>신청한 사람만 일정을 볼 수 있어요.</EmptyNote>;
   } else if (data.status === "NOT_PUBLISHED") {

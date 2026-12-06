@@ -77,8 +77,8 @@ describe("participant arrival QR", () => {
   });
 
   it.each([
-    ["NOT_STARTED", "행사가 시작되면 열립니다."],
-    ["ENDED", "행사가 끝났습니다."],
+    ["NOT_STARTED", "행사가 시작되면 열려요."],
+    ["ENDED", "행사가 끝났어요."],
     ["NOT_ELIGIBLE", "신청이 취소되어 도착 QR이 없어요. 접수처에 이름을 말해 주세요."],
   ])("explains %s without a QR", async (status, text) => {
     server.use(...signedIn(), checkIn({ status }));
@@ -99,13 +99,13 @@ describe("participant arrival QR", () => {
     server.use(...signedIn(), checkIn({ code: CODE, checkedIn: true, checkedInAt: "2027-01-15T01:42:00Z" }));
     openApp();
     const status = await screen.findByRole("status");
-    expect(status).toHaveTextContent("도착 확인됨 · 2027. 1. 15. 10:42");
+    expect(status).toHaveTextContent("도착 확인됨 · 1월 15일 10:42");
   });
 
   it("shows arrival on an ended event too", async () => {
     server.use(...signedIn(), checkIn({ status: "ENDED", checkedIn: true, checkedInAt: "2027-01-15T01:42:00Z" }));
     openApp();
-    expect(await screen.findByText("행사가 끝났습니다.")).toBeInTheDocument();
+    expect(await screen.findByText("행사가 끝났어요.")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("도착 확인됨");
   });
 

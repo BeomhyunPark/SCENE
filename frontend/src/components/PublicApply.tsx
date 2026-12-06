@@ -40,7 +40,7 @@ export function PublicApply() {
     return (
       <ParticipantFrame title={formTitle(form.error)}>
         <p className="participant-gate__body">{formBody(form.error)}</p>
-        {isClosed(form.error) ? null : (
+        {isClosed(form.error) || isMissing(form.error) ? null : (
           <RetryButton onClick={() => reloadQuery(form)}>
             다시 시도
           </RetryButton>
@@ -177,6 +177,10 @@ function ApplyDone({
   );
 }
 
+function isMissing(error: unknown): boolean {
+  return isApiError(error, "FORM_NOT_FOUND") || isApiError(error, "RESOURCE_NOT_FOUND");
+}
+
 function isClosed(error: unknown): boolean {
   return isApiError(error, "FORM_CLOSED") || isApiError(error, "EVENT_ENDED");
 }
@@ -212,7 +216,7 @@ function submitFailure(error: unknown): string {
   }
   if (isApiError(error, "EDITS_CLOSED")) return "이 전화번호로 이미 신청했어요. 지금은 신청을 고칠 수 없어요.";
   if (isApiError(error, "PARTICIPANT_LOGIN_LOCKED")) {
-    return `여러 번 틀려서 잠겼어요. ${lockWait(error.extensions.retryAfterSeconds)} 뒤에 다시 해 주세요. 번호를 잊었다면 운영진에게 초기화를 부탁해 주세요.`;
+    return `여러 번 틀려서 잠겼어요. ${lockWait(error.extensions.retryAfterSeconds)} 뒤에 다시 해 주세요. 숫자 6자리를 잊었다면 운영진에게 초기화를 부탁해 주세요.`;
   }
   if (isApiError(error, "RATE_LIMITED")) return "요청이 너무 많아요. 잠시 후 다시 시도해 주세요.";
   if (isApiError(error, "FORM_NOT_FOUND") || isApiError(error, "RESOURCE_NOT_FOUND")) return "신청서를 찾을 수 없어요.";

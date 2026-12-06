@@ -141,7 +141,7 @@ function InboxRow({
     "participant-inbox__row",
     unread ? "participant-inbox__row--unread" : "",
     item.important ? "participant-inbox__row--important" : "",
-    href ? "" : "participant-inbox__row--static",
+    href ? "scene-press scene-press--row" : "participant-inbox__row--static",
   ]
     .filter(Boolean)
     .join(" ");

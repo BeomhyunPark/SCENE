@@ -1,12 +1,14 @@
 import { useEffect } from "react";
-import { Link, useLocation } from "react-router";
+import { useLocation } from "react-router";
 import type { ParticipantRooms, RosterRoom } from "../../api/participantRooms";
 import { EmptyNote } from "./HomeCard";
-import { clockText, useParticipantFeed } from "./participantFeed";
+import { formatPublishedAt } from "../eventFormat";
+import { useParticipantFeed } from "./participantFeed";
 import { participantPath } from "./participantTabs";
 import { useParticipantRoomsQuery } from "./roomQuery";
 import { NOT_LODGING_ASSIGNED, personLine, roomMeta, roomStateNote } from "./roomText";
 import "./RoomsScreen.css";
+import { BackLink } from "../BackLink";
 
 /**
  * 숙소 screen (`/participate/{eventId}/rooms`), opened from the home 숙소 card, so it stays under the
@@ -43,10 +45,10 @@ export function RoomsScreen() {
   }
   return (
     <div className="participant-tab">
-      <Link className="participant-card__link" to={participantPath(eventId, "home")}>
-        ← 홈
-      </Link>
-      <h1 className="participant-tab__title">숙소</h1>
+      <div className="participant-tab__head">
+        <BackLink className="participant-tab__back" label="홈으로" to={participantPath(eventId, "home")} />
+        <h1 className="participant-tab__title">숙소</h1>
+      </div>
       {body}
     </div>
   );
@@ -123,8 +125,5 @@ function RosterSection({ rooms, myRoomId }: { rooms: RosterRoom[]; myRoomId: str
 }
 
 function publishedText(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  const day = new Intl.DateTimeFormat("ko-KR", { month: "numeric", day: "numeric", timeZone: "Asia/Seoul" }).format(date);
-  return `${day} ${clockText(date.getTime())}`;
+  return formatPublishedAt(iso);
 }

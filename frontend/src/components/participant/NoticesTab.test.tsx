@@ -146,11 +146,11 @@ describe("participant notices (D4)", () => {
     expect(links[0]).toHaveAttribute("href", "https://example.com/x");
     expect(links[0]).toHaveAttribute("rel", "noopener noreferrer");
 
-    await screen.findByRole("link", { name: "공지 목록으로" });
+    await screen.findByRole("link", { name: "공지 목록" });
     await act(async () => new Promise((resolve) => setTimeout(resolve, 30)));
     expect(reads).toEqual([{ target: { type: "NOTICE", id: notice.noticeId } }]);
     expect(participantNotificationSummary(me).unreadCount).toBe(0);
-    fireEvent.click(screen.getByRole("link", { name: "공지 목록으로" }));
+    fireEvent.click(screen.getByRole("link", { name: "공지 목록" }));
     const again = await screen.findByRole("link", { name: /링크 안내/ }, WAIT);
     expect(within(again).queryByText("새 공지")).not.toBeInTheDocument();
   });
@@ -178,7 +178,7 @@ describe("participant notices (D4)", () => {
     const staff = write("운영진만", { audience: [{ type: "STAFF" }] });
     openApp(`/participate/${EVENT}/notices/${staff.noticeId}`);
     expect(await screen.findByRole("heading", { name: "공지를 볼 수 없어요" }, WAIT)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "공지 목록으로" }));
+    fireEvent.click(screen.getByRole("link", { name: "공지 목록" }));
     expect(await screen.findByText("아직 올라온 공지가 없어요. 공지가 올라오면 여기에 보여요.", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByText("운영진만")).not.toBeInTheDocument();
   });

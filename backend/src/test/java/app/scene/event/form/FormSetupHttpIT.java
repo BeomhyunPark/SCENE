@@ -80,7 +80,7 @@ class FormSetupHttpIT {
     String cohortId = cohort.get("fieldId").asString();
     assertThat(cohort.get("systemKey").asString()).isEqualTo("COHORT");
     assertThat(cohort.get("required").booleanValue()).isTrue();
-    assertThat(cohort.get("description").asString()).isEqualTo("출생연도 뒤 두 자리를 적어주세요.");
+    assertThat(cohort.get("description").asString()).isEqualTo("출생연도 뒤 두 자리를 적어 주세요.");
 
     JsonNode reworded =
         json.readTree(
