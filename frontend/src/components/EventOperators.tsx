@@ -458,7 +458,7 @@ function AddOperatorDialog({
         else setAlert("이미 처리된 초대예요.");
       } else if (isApiError(caught, "EVENT_ARCHIVED")) setAlert("보관된 행사에는 초대할 수 없어요.");
       else if (isApiError(caught, "FORBIDDEN")) setAlert("초대할 권한이 없어요.");
-      else if (isApiError(caught, "MAIL_SEND_FAILED")) setAlert("초대 메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+      else if (isApiError(caught, "MAIL_SEND_FAILED")) setAlert("초대 메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.");
       else setAlert("처리하지 못했어요. 다시 시도해 주세요.");
     },
   });
@@ -643,7 +643,7 @@ function Invitations({
     else if (isApiError(caught, "RESOURCE_NOT_FOUND")) {
       setAlert("초대를 찾을 수 없어요.");
       refresh();
-    } else if (isApiError(caught, "MAIL_SEND_FAILED")) setAlert("초대 메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+    } else if (isApiError(caught, "MAIL_SEND_FAILED")) setAlert("초대 메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.");
     else setAlert("처리하지 못했어요. 다시 시도해 주세요.");
   }
 

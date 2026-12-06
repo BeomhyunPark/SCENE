@@ -63,19 +63,16 @@ function EventHomeBody({
         <div className="event-home__context">
           <div>
             {context ? <p className="event-home__facts">{context}</p> : null}
-            <p className="event-home__state">
-              {draftStatus ? "새로 만든 행사" : lifecycleLabel(status)}
-              {draftStatus || closed ? null : (
-                <>
-                  {" · "}
-                  <Link className="event-home__retrospective scene-press scene-press--text" to={`/events/${eventId}/retrospective`}>
-                    회고
-                  </Link>
-                </>
-              )}
-            </p>
+            {/* The badge carries the status; this line only leads to 회고 while the event runs. */}
+            {draftStatus || closed ? null : (
+              <p className="event-home__state">
+                <Link className="event-home__retrospective scene-press scene-press--text" to={`/events/${eventId}/retrospective`}>
+                  회고
+                </Link>
+              </p>
+            )}
           </div>
-          <span className="event-home__badge">{draftStatus ? "준비 시작" : lifecycleLabel(status)}</span>
+          <span className="event-home__badge">{lifecycleLabel(status)}</span>
         </div>
         {closed ? (
           <section className="event-home__ended">

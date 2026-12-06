@@ -245,9 +245,9 @@ function outcomeCopy(outcome: Outcome): { tone: "success" | "info" | "error"; la
         detail: "다른 행사의 QR일 수 있어요. 이름이나 전화 끝 4자리로 찾아 주세요.",
       };
     case "withdrawn":
-      return { tone: "error", label: "신청이 철회됐어요", detail: "신청을 철회한 참가자라 체크인할 수 없어요." };
+      return { tone: "error", label: "신청이 취소됐어요", detail: "신청을 취소한 참가자라 체크인할 수 없어요." };
     case "forbidden":
-      return { tone: "error", label: "체크인 권한이 없어요", detail: "행사 OWNER에게 권한을 요청해 주세요." };
+      return { tone: "error", label: "체크인 권한이 없어요", detail: "행사 Owner에게 권한을 요청해 주세요." };
     case "unconfirmed":
       return {
         tone: "error",

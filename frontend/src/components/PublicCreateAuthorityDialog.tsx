@@ -32,8 +32,8 @@ export function PublicCreateAuthorityDialog({
           <Button type="button" variant="secondary" size={40} onClick={onClose} disabled={pending}>
             등록 화면으로
           </Button>
-          <Button type="button" variant="primary" size={40} onClick={onConfirm} disabled={pending}>
-            {pending ? "만드는 중…" : "권한이 있어요, 만들기"}
+          <Button type="button" variant="primary" size={40} onClick={onConfirm} loading={pending}>
+            권한이 있어요, 만들기
           </Button>
         </>
       }
