@@ -220,6 +220,7 @@ export function patchTask(
   const task = taskRow(eventId, taskId)!;
   const archived = archivedFailure(eventId, actorId, task);
   if (archived) return archived;
+  const before = { ...task };
   if ("title" in body) {
     if (typeof body.title !== "string") return field("title");
     const title = body.title.trim();
@@ -249,6 +250,19 @@ export function patchTask(
     if (task.status !== "CANCELLED") {
       task.status = "CANCELLED";
       task.version += 1;
+    }
+  }
+  // #695/#740: like the server, a cancelled task is read-only. A request that changes nothing
+  // (same-value cancel, same title) still succeeds; the server body carries only `reason`.
+  if (before.status === "CANCELLED") {
+    const changed =
+      task.title !== before.title ||
+      task.assigneeUserId !== before.assigneeUserId ||
+      task.startDate !== before.startDate ||
+      task.dueDate !== before.dueDate;
+    if (changed) {
+      Object.assign(task, before);
+      return { status: 409, code: "INVALID_TASK_STATE", reason: "TASK_CANCELLED" };
     }
   }
   return toDetail(task, actorId, null);
