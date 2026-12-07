@@ -67,6 +67,19 @@ describe("operator notices", () => {
     expect(await screen.findByText("집회 장소 변경", {}, WAIT)).toBeInTheDocument();
   });
 
+  it("does not publish when Enter is pressed in the title field (#675)", async () => {
+    await open(`/events/${EVENT}/notices/new`);
+    const title = await screen.findByLabelText("제목", {}, WAIT);
+    fireEvent.change(title, { target: { value: "Enter 확인" } });
+    fireEvent.change(screen.getByLabelText("내용"), { target: { value: "본문" } });
+    // fireEvent returns false when the default action (implicit form submission) was cancelled.
+    expect(fireEvent.keyDown(title, { key: "Enter" })).toBe(false);
+    // Enter inside the body textarea still makes a new line.
+    expect(fireEvent.keyDown(screen.getByLabelText("내용"), { key: "Enter" })).toBe(true);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "발행" })).toBeEnabled();
+  });
+
   it("tells who reads a leaders or staff notice and saves a draft", async () => {
     await open(`/events/${EVENT}/notices/new`);
     fireEvent.change(await screen.findByLabelText("제목", {}, WAIT), { target: { value: "조장 모임" } });
