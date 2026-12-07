@@ -265,6 +265,9 @@ describe("room board (G3 #458)", () => {
     });
 
     menu("302호");
+    // The menu's destructive item is red text, not the plain "고치기" look (#577, #715).
+    expect(screen.getByRole("button", { name: "302호 지우기" })).toHaveClass("scene-button--danger-text");
+    expect(screen.getByRole("button", { name: "302호 고치기" })).toHaveClass("scene-button--tertiary");
     fireEvent.click(screen.getByRole("button", { name: "302호 고치기" }));
     const edit = screen.getByRole("form", { name: "302호 고치기" });
     fireEvent.change(within(edit).getByLabelText("방 이름"), { target: { value: "302호 (가족방)" } });
