@@ -717,24 +717,25 @@ export function SheetGrid({
           ↷
         </ToolButton>
         <span className="sheet-toolbar__sep" aria-hidden="true" />
-        <ToolButton label="굵게 (Ctrl+B)" pressed={!!activeFormat?.b} onClick={() => toggle("b")}>
+        <ToolButton label="굵게 (Ctrl+B)" disabled={!editor.mayWrite} pressed={!!activeFormat?.b} onClick={() => toggle("b")}>
           <b>B</b>
         </ToolButton>
-        <ToolButton label="기울임 (Ctrl+I)" pressed={!!activeFormat?.i} onClick={() => toggle("i")}>
+        <ToolButton label="기울임 (Ctrl+I)" disabled={!editor.mayWrite} pressed={!!activeFormat?.i} onClick={() => toggle("i")}>
           <i>I</i>
         </ToolButton>
-        <ToolButton label="밑줄 (Ctrl+U)" pressed={!!activeFormat?.u} onClick={() => toggle("u")}>
+        <ToolButton label="밑줄 (Ctrl+U)" disabled={!editor.mayWrite} pressed={!!activeFormat?.u} onClick={() => toggle("u")}>
           <u>U</u>
         </ToolButton>
-        <ToolButton label="취소선" pressed={!!activeFormat?.s} onClick={() => toggle("s")}>
+        <ToolButton label="취소선" disabled={!editor.mayWrite} pressed={!!activeFormat?.s} onClick={() => toggle("s")}>
           <s>S</s>
         </ToolButton>
-        <Palette label="글자 색" icon="A" colors={COLORS} current={activeFormat?.color} onPick={(color) => formatRange({ color: color ?? undefined })} />
-        <Palette label="채우기 색" icon="▧" colors={FILLS} current={activeFormat?.fill} onPick={(fill) => formatRange({ fill: fill ?? undefined })} />
+        <Palette label="글자 색" disabled={!editor.mayWrite} icon="A" colors={COLORS} current={activeFormat?.color} onPick={(color) => formatRange({ color: color ?? undefined })} />
+        <Palette label="채우기 색" disabled={!editor.mayWrite} icon="▧" colors={FILLS} current={activeFormat?.fill} onPick={(fill) => formatRange({ fill: fill ?? undefined })} />
         <span className="sheet-toolbar__sep" aria-hidden="true" />
         {(["left", "center", "right"] as const).map((align) => (
           <ToolButton
             key={align}
+            disabled={!editor.mayWrite}
             label={{ left: "왼쪽 맞춤", center: "가운데 맞춤", right: "오른쪽 맞춤" }[align]}
             pressed={activeFormat?.align === align}
             onClick={() => formatRange({ align: activeFormat?.align === align ? undefined : align })}
@@ -742,7 +743,7 @@ export function SheetGrid({
             {{ left: "⇤", center: "↔", right: "⇥" }[align]}
           </ToolButton>
         ))}
-        <ToolButton label="서식 지우기" onClick={() => formatRange(null)}>
+        <ToolButton label="서식 지우기" disabled={!editor.mayWrite} onClick={() => formatRange(null)}>
           ⌫
         </ToolButton>
         <span className="sheet-toolbar__sep" aria-hidden="true" />
@@ -1023,9 +1024,11 @@ function Palette({
   icon,
   colors,
   current,
+  disabled,
   onPick,
 }: {
   label: string;
+  disabled?: boolean;
   icon: string;
   colors: string[];
   current?: string;
@@ -1040,6 +1043,7 @@ function Palette({
         aria-label={label}
         title={label}
         aria-expanded={open}
+        disabled={disabled}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => setOpen(!open)}
       >
