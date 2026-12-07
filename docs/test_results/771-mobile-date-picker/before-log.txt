@@ -1,0 +1,12 @@
+[pc] viewport {"width":1280,"height":800}
+  at text: input#event-start[type=text] pointer-events=auto
+  at icon: img pointer-events=auto
+  after press: focused input#event-start[type=text]; date input :open=true; calls ["event-start-picker: showPicker ok"]
+  keyboard: Tab from 행사명 focuses input#event-start; Enter -> ["event-start-picker: showPicker ok"]
+  shown after choosing 2026-10-24: "2026. 10. 24"
+[phone] viewport {"width":390,"height":844}
+  at text: input#event-start[type=text] pointer-events=auto
+  at icon: img pointer-events=auto
+  after press: focused input#event-start[type=text]; date input :open=true; calls ["event-start-picker: showPicker ok"]
+  keyboard: Tab from 행사명 focuses input#event-start; Enter -> ["event-start-picker: showPicker ok"]
+  shown after choosing 2026-10-24: "2026. 10. 24"

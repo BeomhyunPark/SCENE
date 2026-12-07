@@ -126,15 +126,49 @@
   color: var(--color-text-tertiary);
 }
 
-.event-create__picker {
+/*
+ * The real date input lies invisibly over the whole box, so a tap or click lands on it and the
+ * browser opens its own date picker (#771). showPicker() on a hidden 1px input did nothing on
+ * phone Chrome. 16px keeps iPhone Safari from zooming in when the input takes focus.
+ */
+.event-create__control input.event-create__picker {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  inset: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
   margin: 0;
   padding: 0;
   border: 0;
   opacity: 0;
-  pointer-events: none;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+/* A pressed date box looks as it did when the press focused the visible field. */
+.event-create__control:has(.event-create__picker:focus-within) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.event-create__control:has(.event-create__picker:focus-within) input::placeholder {
+  color: transparent;
+}
+
+.event-create__control input.event-create__picker:disabled {
+  cursor: default;
+}
+
+/* Chrome opens the picker from its calendar icon; stretch that icon over the whole input. */
+.event-create__picker::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
 }
 
 .event-create__calendar {

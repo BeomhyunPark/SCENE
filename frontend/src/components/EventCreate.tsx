@@ -273,6 +273,8 @@ export function DateField({
           onClick={open}
           onKeyDown={openFromKey}
         />
+        {/* Lies invisibly over the box and takes taps and clicks itself, so the browser opens its own
+            picker (#771). Keyboard and screen readers stay on the labelled field above. */}
         <input
           ref={picker}
           id={`${id}-picker`}
