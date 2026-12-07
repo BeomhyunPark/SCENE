@@ -50,7 +50,7 @@ describe("organization registration (DEC-097, #584)", () => {
 
     expect(await screen.findByRole("textbox", { name: "교회·단체명" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "새 교회·단체 등록" })).toBeInTheDocument();
-    expect(screen.getByText("조직을 만들면 이 계정이 첫 Owner가 돼요.")).toBeInTheDocument();
+    expect(screen.getByText("조직을 만들면 이 계정이 대표 관리자가 돼요.")).toBeInTheDocument();
     // No sample duplicate hint or join request in a production build.
     expect(screen.queryByText("사랑교회")).toBeNull();
     expect(screen.queryByText("이미 등록된 교회일 수 있어요")).toBeNull();
