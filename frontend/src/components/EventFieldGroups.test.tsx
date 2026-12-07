@@ -195,6 +195,7 @@ describe("field check-in by group", () => {
     fireEvent.click(within(box).getByRole("button", { name: "다음 스캔" }));
     act(() => camera.read(checkInCodeFor(EVENT, id("정민호"))));
     const other = await screen.findByText("정민호", { selector: ".event-field__scan-name" }, WAIT);
-    expect(other.closest(".event-field__scan-result")).toHaveTextContent("조 조 없음");
+    const noGroup = other.closest(".event-field__scan-result")!.querySelector(".event-field__scan-group")!;
+    expect(noGroup.textContent).toBe("조 없음");
   });
 });
