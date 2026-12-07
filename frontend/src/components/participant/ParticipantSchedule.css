@@ -60,13 +60,21 @@
   outline-offset: -2px;
 }
 
-/* Title and its marks share one line; a mark that does not fit drops out whole, the title gets an ellipsis. */
+/* Title and its marks share one line: the title gets the ellipsis, the marks (지금·다음) always show (#702). */
 .timetable__block .participant-schedule__title {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0 6px;
   max-height: 21px;
+}
+
+.timetable__block .participant-schedule__title > .participant-schedule__badge {
+  flex-shrink: 0;
+}
+
+.timetable__block .timetable__content .participant-schedule__title-text {
+  flex-shrink: 1;
 }
 
 .participant-schedule__title-text {
@@ -79,6 +87,7 @@
 
 .timetable__block--expandable:is(:hover, :focus-within) .participant-schedule__title {
   max-height: none;
+  flex-wrap: wrap;
 }
 
 .timetable__block--expandable:is(:hover, :focus-within) .participant-schedule__title-text {

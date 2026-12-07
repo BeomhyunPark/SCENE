@@ -234,14 +234,15 @@
 }
 
 @container block (width < 200px) and (height < 47px) {
-  .timetable__block .timetable__time-end,
-  .timetable__block .timetable__when .timetable__badge {
+  .timetable__block .timetable__time-end {
     display: none;
   }
 }
 
+/* 지금·다음 stay on a narrow one-line block (#702): the clock goes before the mark does. */
 @container block (width < 120px) and (height < 47px) {
-  .timetable__block .timetable__when {
+  .timetable__block .timetable__clock,
+  .timetable__block .timetable__when:not(:has(.timetable__badge)) {
     display: none;
   }
 }

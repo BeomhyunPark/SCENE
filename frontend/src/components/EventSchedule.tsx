@@ -460,7 +460,7 @@ function ItemSummary({ item, board, now = false, next = false }: { item: Schedul
   return (
     <>
       <span className="event-schedule__when timetable__when">
-        <span className="event-schedule__time">
+        <span className="event-schedule__time timetable__clock">
           {item.startTime}
           <span className="timetable__time-end">{itemTime(item).slice(item.startTime.length)}</span>
         </span>
