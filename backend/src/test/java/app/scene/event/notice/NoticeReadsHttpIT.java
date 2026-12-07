@@ -108,6 +108,32 @@ class NoticeReadsHttpIT {
     assertThat(text(reads(w, noticeId))).isEqualTo("0/2");
   }
 
+  /** #712: archiving marks the notifications read, but only people who opened it are counted. */
+  @Test
+  void archivingThenUnarchivingKeepsOnlyRealReads() throws Exception {
+    World w = f.world();
+    Person a = w.participant("가", "010-6300-0001");
+    Person b = w.participant("나", "010-6300-0002");
+    w.participant("다", "010-6300-0003");
+
+    String noticeId = id(w.create(w.owner, "숙소 배정", "ALL", true, null));
+    open(a, noticeId);
+    assertThat(text(reads(w, noticeId))).isEqualTo("1/3");
+
+    w.command(w.owner, noticeId, "archive", 1).andExpect(status().isOk());
+    assertThat(text(reads(w, noticeId))).isEqualTo("null");
+    w.command(w.owner, noticeId, "unarchive", 2).andExpect(status().isOk());
+
+    assertThat(text(reads(w, noticeId))).isEqualTo("1/3");
+    JsonNode listed = f.read(w.notices(""), w.owner.session()).get("items").get(0);
+    assertThat(text(listed.get("reads"))).isEqualTo("1/3");
+
+    // The participant still sees it read, and opening it now counts.
+    assertThat(f.list(b).get("items").get(0).get("unread").asBoolean()).isFalse();
+    open(b, noticeId);
+    assertThat(text(reads(w, noticeId))).isEqualTo("2/3");
+  }
+
   @Test
   void onlyPublishedNoticesParticipantsSeeHaveACount() throws Exception {
     World w = f.world();
