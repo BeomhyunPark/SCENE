@@ -246,6 +246,17 @@ export function outOfPeriodIdsOf(error: unknown): string[] {
   return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
 }
 
+/** How a schedule item is named in a publish confirmation: "1일차 18:00 저녁". Both confirmation dialogs use it. */
+export function itemLine(item: { day: number; startTime: string; title: string }): string {
+  return `${item.day}일차 ${item.startTime} ${item.title}`;
+}
+
+/** A change ref as a line. The server sends only the title, so the day and time come from the board; an item the board no longer has stays a bare title. */
+export function changeLineOf(board: ScheduleBoard, ref: ChangeRef): string {
+  const item = board.items.find((entry) => entry.itemId === ref.itemId);
+  return item ? itemLine(item) : ref.title;
+}
+
 export function changeCount(changes: ScheduleChanges): number {
   return changes.added.length + changes.changed.length + changes.removed.length;
 }

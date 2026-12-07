@@ -12,6 +12,7 @@ import {
   SCHEDULE_PLACE_MAX,
   SCHEDULE_TITLE_MAX,
   changeCount,
+  changeLineOf,
   conflictReason,
   createScheduleItem,
   currentItemOf,
@@ -601,9 +602,9 @@ function ItemForm({
           }
         >
           <p>아직 아무것도 저장하지 않았어요. 일정은 한 번에 모두 공개돼요.</p>
-          <ChangeGroup title="새 일정" titles={confirming.changes.added.map((entry) => entry.title)} />
-          <ChangeGroup title="바뀐 일정" titles={confirming.changes.changed.map((entry) => entry.title)} />
-          <ChangeGroup title="지운 일정" titles={confirming.changes.removed.map((entry) => entry.title)} />
+          <ChangeGroup title="새 일정" titles={confirming.changes.added.map((entry) => changeLineOf(board, entry))} />
+          <ChangeGroup title="바뀐 일정" titles={confirming.changes.changed.map((entry) => changeLineOf(board, entry))} />
+          <ChangeGroup title="지운 일정" titles={confirming.changes.removed.map((entry) => changeLineOf(board, entry))} />
         </ConfirmDialog>
       ) : null}
     </form>

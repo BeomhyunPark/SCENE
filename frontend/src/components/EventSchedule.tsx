@@ -9,6 +9,7 @@ import { queryKeys } from "../api/queryKeys";
 import {
   AUDIENCE_LABEL,
   conflictReason,
+  itemLine,
   outOfPeriodIdsOf,
   publishSchedule,
   type ScheduleBoard,
@@ -529,7 +530,6 @@ function PublishDialog({
   const { removed } = board.publication.pendingChanges;
   const first = board.publication.lastPublishedAt === null;
   const nothing = !first && added.length + changed.length + removed === 0;
-  const changeLine = (item: ScheduleBoard["items"][number]) => `${item.day}일차 ${item.startTime} ${item.title}`;
   return (
     <ConfirmDialog
       title="일정표를 공개할까요?"
@@ -551,8 +551,8 @@ function PublishDialog({
       ) : null}
       {first ? <p>처음 공개하면 참가자 일정 탭과 홈에 일정표가 보여요.</p> : null}
       {nothing ? <p>공개된 내용과 같아요. 바뀐 것이 없어요.</p> : null}
-      <ChangeGroup title={`새 일정 ${added.length}건`} titles={added.map(changeLine)} />
-      <ChangeGroup title={`바뀐 일정 ${changed.length}건`} titles={changed.map(changeLine)} />
+      <ChangeGroup title={`새 일정 ${added.length}건`} titles={added.map(itemLine)} />
+      <ChangeGroup title={`바뀐 일정 ${changed.length}건`} titles={changed.map(itemLine)} />
       {removed > 0 ? <p>지운 일정 {removed}건은 참가자 화면에 "취소됨"으로 하루 동안 보여요.</p> : null}
       <label className="event-schedule__check">
         <input type="checkbox" checked={publishing.notify} onChange={(event) => onNotify(event.target.checked)} />
