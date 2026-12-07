@@ -127,6 +127,49 @@ class PublicFormReadHttpIT {
   }
 
   @Test
+  void endedEventRefusesReadAndSubmitEvenWhileTheFormIsOpen() throws Exception {
+    Held event = openEvent("Ended owner");
+    Opened form = createForm(event);
+    ok(
+        write(
+            post("/api/v1/operator/events/" + form.eventId + "/activate"),
+            event.owner,
+            "{\"expectedLifecycleVersion\":0}",
+            "req-end-activate"));
+    ok(
+        write(
+            patch("/api/v1/operator/events/" + form.eventId + "/forms/" + form.formId),
+            event.owner,
+            "{\"acceptingApplications\":true}",
+            "req-end-open"));
+    ok(publicForm(form.eventId, form.formId, "req-end-before"));
+    ok(
+        write(
+            post("/api/v1/operator/events/" + form.eventId + "/end"),
+            event.owner,
+            "{\"expectedLifecycleVersion\":1}",
+            "req-end"));
+
+    String refusedRead =
+        problem(publicForm(form.eventId, form.formId, "req-end-read"), 409, "EVENT_ENDED");
+    assertThat(refusedRead).doesNotContain("fieldId", "이름");
+    mvc.perform(
+            post("/api/v1/public/events/"
+                    + form.eventId
+                    + "/forms/"
+                    + form.formId
+                    + "/applications")
+                .cookie(csrf())
+                .header(CSRF_HEADER, CSRF)
+                .header("X-Request-Id", "req-end-submit")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(answers(form.nameId, "늦은참가", form.phoneId, "010-9999-0000")))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("EVENT_ENDED"));
+    assertThat(applicationCount(form.eventId)).isZero();
+  }
+
+  @Test
   void participantSessionRouteIsNotAdded() {
     for (var entry : handlers.getHandlerMethods().entrySet()) {
       if (!entry.getValue().getBeanType().getPackageName().equals("app.scene.event.form")) {

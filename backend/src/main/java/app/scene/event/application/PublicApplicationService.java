@@ -105,7 +105,7 @@ public class PublicApplicationService {
         forms
             .find(spaceId, eventId, formId)
             .orElseThrow(() -> new SceneException(ErrorCode.FORM_NOT_FOUND));
-    PublicFormService.requireOpen(form, clock.instant());
+    PublicFormService.requireOpen(location.lifecycleStatus(), form, clock.instant());
     List<FieldDefinition> fields = fields(spaceId, eventId, formId);
     String pin = pin(body);
     List<AnswerEvaluator.Answer> answers = AnswerEvaluator.evaluate(withoutPin(body), fields);
