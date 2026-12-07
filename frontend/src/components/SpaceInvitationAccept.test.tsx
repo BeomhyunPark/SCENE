@@ -64,9 +64,11 @@ describe("space invitation accept", () => {
       await screen.findByRole("heading", { name: "Local space 조직 초대를 받았어요" }, { timeout: 4000 }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Local owner님이 Local space 조직의 멤버로 초대했어요./)).toBeInTheDocument();
+    expect(screen.queryByText(/행사를 만들/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "초대 수락" }));
 
     expect(await screen.findByRole("heading", { name: "Local space 조직의 멤버가 됐어요" })).toBeInTheDocument();
+    expect(screen.queryByText(/행사를 만들/)).not.toBeInTheDocument();
     expect(storedInvitationToken()).toBeNull();
     expect(paths()).toEqual([
       "/api/v1/operator/space-invitations/preview",
