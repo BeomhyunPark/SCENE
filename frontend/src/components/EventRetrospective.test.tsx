@@ -14,6 +14,27 @@ import { unverifiedRegistry } from "../mocks/unverified";
 const EVENT = localEvent.eventId;
 const LABEL = "이 행사를 마치고 남길 내용을 적어 주세요.";
 
+/** Resolves when a GET whose path ends with `suffix` has been answered. */
+function waitForRead(suffix: string): Promise<void> {
+  return new Promise((resolve) => {
+    const onResponse = ({ request }: { request: Request }) => {
+      if (request.method === "GET" && new URL(request.url).pathname.endsWith(suffix)) {
+        server.events.removeListener("response:mocked", onResponse);
+        resolve();
+      }
+    };
+    server.events.on("response:mocked", onResponse);
+  });
+}
+
+/** The operator comes back to the tab: queries read again behind the open form (refetchOnWindowFocus). */
+async function refocus(suffix: string) {
+  const read = waitForRead(suffix);
+  window.dispatchEvent(new Event("visibilitychange"));
+  await read;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+}
+
 async function openAs(userIndex: number, status: "DRAFT" | "ACTIVE" | "ENDED" | "ARCHIVED") {
   setLifecycle(EVENT, status, 4);
   await login({ userId: localUsers[userIndex].userId });
@@ -54,6 +75,26 @@ describe("event retrospective", () => {
     fireEvent.click(screen.getByRole("button", { name: "최신 내용 불러오기" }));
     expect(await screen.findByDisplayValue("다른 운영자의 회고")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the version the draft started from after a focus refetch, so a late save still tells of the other save (#732)", async () => {
+    await openAs(1, "ENDED");
+    const box = await screen.findByLabelText(LABEL, {}, { timeout: 4000 });
+    fireEvent.change(box, { target: { value: "내 회고" } });
+    saveRetrospectiveText(EVENT, "다른 운영자의 회고");
+    await refocus("/retrospective");
+    expect(await screen.findByText(/Local owner 저장/)).toBeInTheDocument();
+    expect(screen.getByLabelText(LABEL)).toHaveValue("내 회고");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("다른 운영자가 먼저 저장했어요.");
+    fireEvent.click(screen.getByRole("button", { name: "최신 내용 불러오기" }));
+    expect(await screen.findByDisplayValue("다른 운영자의 회고")).toBeInTheDocument();
+
+    // On top of the latest text the save goes through.
+    fireEvent.change(screen.getByLabelText(LABEL), { target: { value: "다른 운영자의 회고\n내 회고" } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("저장했어요.");
   });
 
   it("reads an archived retrospective without a save button", async () => {
