@@ -102,7 +102,7 @@ describe("retrospective 초안 받기 (DEC-101)", () => {
 
   it("has no button while the event is still open", async () => {
     await open("ACTIVE");
-    expect(await screen.findByText("다시 연 행사에는 새 회고를 쓸 수 없어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("행사를 종료한 뒤에 회고를 쓸 수 있어요.", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "초안 받기" })).not.toBeInTheDocument();
   });
 });

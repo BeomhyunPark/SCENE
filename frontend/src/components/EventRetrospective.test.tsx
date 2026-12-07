@@ -63,9 +63,9 @@ describe("event retrospective", () => {
     expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
   });
 
-  it("does not let a reopened event write a retrospective", async () => {
+  it("does not let a running event write a retrospective", async () => {
     await openAs(0, "ACTIVE");
-    expect(await screen.findByText("다시 연 행사에는 새 회고를 쓸 수 없어요.", {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByText("행사를 종료한 뒤에 회고를 쓸 수 있어요.", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
   });
 

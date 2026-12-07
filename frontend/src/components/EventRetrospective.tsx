@@ -176,9 +176,8 @@ function failureCopy(failure: Failure): string {
 }
 
 function emptyCopy(event: EventDetail, mayWrite: boolean): string {
-  if (event.lifecycleStatus === "ACTIVE") return "다시 연 행사에는 새 회고를 쓸 수 없어요.";
   if (event.lifecycleStatus === "ARCHIVED") return "보관된 행사에는 회고를 쓸 수 없어요.";
-  if (event.lifecycleStatus === "DRAFT") return "행사를 종료한 뒤에 회고를 쓸 수 있어요.";
+  if (event.lifecycleStatus === "DRAFT" || event.lifecycleStatus === "ACTIVE") return "행사를 종료한 뒤에 회고를 쓸 수 있어요.";
   if (!mayWrite) return "아직 회고가 없어요.";
   return "";
 }
