@@ -128,8 +128,41 @@ describe("space leave", () => {
     expect(await screen.findByRole("heading", { name: "조직에서 나갈까요?" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "어떤 행사를 계속 볼까요?" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "나가기" }));
-    expect(await screen.findByText("조직 찾기 화면")).toBeInTheDocument();
+    // Not the unfinished organization search (#769): the same "나갔어요" screen as when events stay.
+    expect(await screen.findByRole("heading", { name: "나갔어요" })).toBeInTheDocument();
+    expect(screen.queryByText("조직 찾기 화면")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "행사 목록" })).toHaveAttribute("href", "/events");
+    expect(screen.queryByRole("link", { name: "조직 찾기" })).not.toBeInTheDocument();
     expect(posted).toEqual([{ keepEventIds: [] }]);
+  });
+
+  it("cancels the plain confirmation back to the organization info", async () => {
+    stubPreview(previewBody([row(localEvent.eventId)]));
+    renderLeave();
+    expect(await screen.findByRole("heading", { name: "조직에서 나갈까요?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+    expect(await screen.findByText("조직 정보 화면")).toBeInTheDocument();
+    expect(screen.queryByText("행사 목록 화면")).not.toBeInTheDocument();
+  });
+
+  it("cancels the no-event confirmation back to the organization info", async () => {
+    stubPreview(previewBody([]));
+    renderLeave();
+    expect(await screen.findByRole("heading", { name: "조직에서 나갈까요?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+    expect(await screen.findByText("조직 정보 화면")).toBeInTheDocument();
+  });
+
+  it("offers no way to the unfinished organization search to a non-member", async () => {
+    server.use(
+      http.get("/api/v1/operator/spaces/:spaceId/me/leave-preview", () =>
+        problem(403, "NOT_A_MEMBER"),
+      ),
+    );
+    renderLeave();
+    expect(await screen.findByRole("heading", { name: "이 조직의 멤버가 아니에요" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "조직 찾기" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "행사 목록" })).toHaveAttribute("href", "/events");
   });
 
   it("starts on drop and changes the button when one event stays", async () => {
@@ -192,7 +225,8 @@ describe("space leave", () => {
     expect(screen.getByRole("radio", { name: "그만 보기" })).toBeChecked();
     expect(screen.queryByRole("button", { name: "Owner 넘기기" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "모두 나가기" }));
-    expect(await screen.findByText("조직 찾기 화면")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "나갔어요" })).toBeInTheDocument();
+    expect(screen.queryByText("조직 찾기 화면")).not.toBeInTheDocument();
     expect(posted).toEqual([{ keepEventIds: [] }]);
   });
 
