@@ -571,6 +571,93 @@ class OperatorApplicationEditHttpIT {
         "EVENT_ARCHIVED");
   }
 
+  /**
+   * #662: a manager without 연락처 보기 cannot replace a phone they never saw. Whatever the body
+   * sends for the phone (another number, nothing), the stored number stays and the participant
+   * still signs in with it; the other answers change. A manager with the permission still can.
+   */
+  @Test
+  void managerWithoutContactReadKeepsThePhoneButEditsTheRest() throws Exception {
+    Form form = openForm("연락처 owner");
+    Cookie hidden = form.operator("연락처 없는 manager", "MANAGER");
+    revoke(form, "연락처 없는 manager", "PARTICIPANT_CONTACT_READ");
+    Cookie manager = form.operator("연락처 manager", "MANAGER");
+    Person garam = form.submit("가람", 1, full());
+
+    // The detail withholds the phone from this manager.
+    JsonNode detail =
+        json.readTree(ok(get(applicationPath(form, garam.applicationId)).cookie(hidden)));
+    assertThat(find(detail.get("answers"), "systemKey", "PHONE").get("value").isNull()).isTrue();
+
+    // Another number with a changed cohort: the cohort changes, the phone does not.
+    JsonNode first =
+        json.readTree(
+            ok(
+                write(
+                    put(answersPath(form, garam.applicationId)),
+                    hidden,
+                    form.body(1, "가람", 7, full()))));
+    assertThat(first.get("revised").asBoolean()).isTrue();
+    String current = first.get("applicationId").asString();
+    assertThat(answerText(current, form.fieldIds.get("PHONE"))).contains(phone(1));
+    assertThat(answerText(current, form.fieldIds.get("COHORT"))).contains("97");
+
+    // No phone at all (the edit screen leaves it out): saved, phone kept.
+    String noPhone =
+        form.body(2, "가람", 8, partialRange())
+            .replace("{\"fieldId\":\"" + form.fieldIds.get("PHONE") + "\",\"text\":\"" + phone(8) + "\"},", "");
+    assertThat(noPhone).doesNotContain(phone(8));
+    JsonNode second =
+        json.readTree(ok(write(put(answersPath(form, current)), hidden, noPhone)));
+    assertThat(second.get("revision").asInt()).isEqualTo(3);
+    current = second.get("applicationId").asString();
+    assertThat(answerText(current, form.fieldIds.get("PHONE"))).contains(phone(1));
+    assertThat(phoneLast4(garam)).isEqualTo("0001");
+    signIn(form, "가람", 1, PIN, 204);
+    signIn(form, "가람", 7, PIN, 401);
+
+    // A manager with 연락처 보기 changes the phone as before.
+    JsonNode moved =
+        json.readTree(
+            ok(
+                write(
+                    put(answersPath(form, current)),
+                    manager,
+                    form.body(3, "가람", 9, partialRange()))));
+    assertThat(moved.get("revised").asBoolean()).isTrue();
+    assertThat(phoneLast4(garam)).isEqualTo("0009");
+    signIn(form, "가람", 9, PIN, 204);
+  }
+
+  private void revoke(Form form, String name, String permission) {
+    UUID userId =
+        jdbc.queryForObject("SELECT id FROM users WHERE display_name = ?", UUID.class, name);
+    jdbc.update(
+        """
+        INSERT INTO event_user_permissions (
+          space_id, event_id, user_id, permission, effect, granted_by, granted_at)
+        VALUES (?, ?, ?, ?, 'REVOKE', ?, now())
+        """,
+        form.spaceId,
+        form.eventId,
+        userId,
+        permission,
+        form.ownerId);
+  }
+
+  private String answerText(String applicationId, String fieldId) {
+    return jdbc.queryForObject(
+        "SELECT value::text FROM answers WHERE application_id = ?::uuid AND field_id = ?::uuid",
+        String.class,
+        applicationId,
+        fieldId);
+  }
+
+  private String phoneLast4(Person person) {
+    return jdbc.queryForObject(
+        "SELECT phone_last4 FROM participants WHERE id = ?", String.class, person.participantId);
+  }
+
   // --- helpers ---
 
   /**
