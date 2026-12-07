@@ -106,7 +106,7 @@ describe("group board (#301)", () => {
     expect(screen.getByRole("link", { name: "행사 홈" })).toHaveAttribute("href", `/events/${EVENT}`);
     expect(screen.getAllByRole("link", { name: "행사 홈" })).toHaveLength(1);
     expect(screen.queryByText(/바로 저장되지만/)).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "전체 1조 중 1조" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "전체 1개 조 중 1번째" })).toBeInTheDocument();
 
     const nav = screen.getByRole("navigation", { name: "운영 메뉴" });
     expect(within(nav).getByRole("link", { name: "조 편성" })).toHaveAttribute("aria-current", "page");
@@ -368,14 +368,14 @@ describe("group board (#301)", () => {
     seedLargeGroupBoard(EVENT, 150, 15);
     await openAs(0);
     await findCard("4조");
-    expect(screen.getByRole("heading", { name: "전체 15조 중 1–4조 · 나머지 11조에 0명 배정" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "전체 15개 조 중 1–4번째 · 나머지 11개 조에 0명 배정" })).toBeInTheDocument();
     expect(screen.queryByRole("article", { name: "5조" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "이전 조" })).toBeDisabled();
     for (let index = 0; index < 3; index += 1) fireEvent.click(screen.getByRole("button", { name: "다음 조" }));
     expect(await findCard("15조")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "전체 15조 중 13–15조 · 나머지 12조에 0명 배정" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "전체 15개 조 중 13–15번째 · 나머지 12개 조에 0명 배정" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "다음 조" })).toBeDisabled();
-    fireEvent.keyDown(screen.getByRole("region", { name: /^전체 15조/ }), { key: "ArrowLeft" });
+    fireEvent.keyDown(screen.getByRole("region", { name: /^전체 15개 조/ }), { key: "ArrowLeft" });
     expect(await findCard("9조")).toBeInTheDocument();
     for (let index = 0; index < 2; index += 1) fireEvent.click(screen.getByRole("button", { name: "이전 조" }));
     expect(summary()).toContain("배정 0 · 미배정 150");
