@@ -6,7 +6,9 @@ final class InvitationMailText {
   private InvitationMailText() {}
 
   static String subject(InvitationMail mail) {
-    return "[SCENE] " + mail.targetName() + " " + what(mail) + "에 초대받았어요";
+    // "운영자로" / "조직 멤버에" (#656: the operator screens call event members 운영자).
+    String to = mail.kind() == InvitationMail.Kind.EVENT ? "로" : "에";
+    return "[SCENE] " + mail.targetName() + " " + what(mail) + to + " 초대받았어요";
   }
 
   static String plain(InvitationMail mail, String address, String expires) {
@@ -64,7 +66,7 @@ final class InvitationMailText {
   }
 
   private static String what(InvitationMail mail) {
-    return mail.kind() == InvitationMail.Kind.EVENT ? "운영 멤버" : "조직 멤버";
+    return mail.kind() == InvitationMail.Kind.EVENT ? "운영자" : "조직 멤버";
   }
 
   /** Same labels as the operator screens (eventFormat.ts). */

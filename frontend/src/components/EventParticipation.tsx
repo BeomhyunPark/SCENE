@@ -186,7 +186,7 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
                 </span>
                 <div className="event-home__welcome-copy">
                   <h2>아직 참가자가 없어요.</h2>
-                  <p>신청을 열거나 운영자가 직접 추가할 수 있어요.</p>
+                  <p>신청을 열거나 운영자가 직접 추가할 수 있어요. 참가자는 SCENE 계정 없이 링크나 QR로 신청해요.</p>
                 </div>
                 <div className="event-home__welcome-actions">
                   <AddressButton eventId={eventId} />
@@ -195,7 +195,6 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
                   </ButtonLink>
                 </div>
               </section>
-              <p className="event-home__note">참가자는 SCENE 계정 없이 링크나 QR로 신청해요.</p>
             </>
           }
         />

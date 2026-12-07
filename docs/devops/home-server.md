@@ -58,7 +58,7 @@ cd ~/scene/deploy/home && cp .env.example .env && chmod 600 .env
      - 보낼 Gmail 계정에서 2단계 인증을 켜고 Google 계정 → 보안 → 앱 비밀번호에서 16자리 비밀번호를 만든다.
      - `SCENE_MAIL_ENABLED=true`, `SCENE_MAIL_HOST=smtp.gmail.com`, `SCENE_MAIL_PORT=587`, `SCENE_MAIL_USERNAME=<그 Gmail 주소>`, `SCENE_MAIL_PASSWORD=<앱 비밀번호>`, `SCENE_MAIL_FROM=SCENE <그 Gmail 주소>`를 넣는다. 메일 속 주소는 `https://${SCENE_HOST}`로 자동으로 만든다.
      - `SCENE_MAIL_ENABLED=true`인데 `SCENE_MAIL_FROM`이 비어 있으면 백엔드가 뜨지 않는다. 다른 SMTP 업체도 HOST·PORT·계정만 바꾸면 된다. Gmail은 하루 약 500통까지 보낸다.
-     - 확인: 운영 멤버 화면에서 본인 다른 주소로 초대 → "초대 메일을 보냈어요"와 메일 수신, 메일 링크로 로그인 후 수락.
+     - 확인: 운영자 화면에서 본인 다른 주소로 초대 → "초대 메일을 보냈어요"와 메일 수신, 메일 링크로 로그인 후 수락.
 5. 실행한다.
 
 ```bash

@@ -292,7 +292,6 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         {/* OM01 622:12·622:13 and the "확인 14:50" chip (622:10): the time of the last read, tap to read now (#408). */}
         <header className="event-field__head">
           <div className="event-field__titles">
-            <h2 className="event-field__event">{event.name}</h2>
             {context ? <p className="event-field__context">{context}</p> : null}
           </div>
           <button

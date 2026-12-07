@@ -35,15 +35,8 @@
   min-width: 0;
 }
 
-.event-field__event {
-  margin: 0;
-  color: var(--color-text-primary);
-  font: var(--scene-heading-m);
-  overflow-wrap: anywhere;
-}
-
 .event-field__context {
-  margin: 4px 0 0;
+  margin: 0;
   color: var(--color-text-tertiary);
   font: var(--scene-body-s);
 }
