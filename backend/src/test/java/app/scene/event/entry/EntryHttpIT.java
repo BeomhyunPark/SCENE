@@ -112,6 +112,53 @@ class EntryHttpIT {
   }
 
   @Test
+  void theCodeFollowsThePeriodAndTheEventStatusNotOnlyTheSwitch() throws Exception {
+    Held event = openEvent("Entry period owner");
+    String code = code(event);
+    UUID formId = createForm(event);
+    ok(
+        write(
+            post("/api/v1/operator/events/" + event.eventId + "/activate"),
+            event.owner,
+            "{\"expectedLifecycleVersion\":0}"));
+
+    // Taking applications: the form.
+    acceptApplications(event, formId, true);
+    assertThat(resolve(code).get("formId").asString()).isEqualTo(formId.toString());
+
+    // Closed by the switch: sign-in.
+    acceptApplications(event, formId, false);
+    assertThat(resolve(code).get("formId").isNull()).isTrue();
+
+    // Switch on, closing time passed: sign-in, not a dead-end form.
+    acceptApplications(event, formId, true);
+    period(formId, "now() - interval '2 days'", "now() - interval '1 minute'");
+    assertThat(resolve(code).get("formId").isNull()).isTrue();
+
+    // Switch on, opening time ahead: still the form, which says when it opens.
+    period(formId, "now() + interval '1 day'", "now() + interval '2 days'");
+    assertThat(resolve(code).get("formId").asString()).isEqualTo(formId.toString());
+
+    // Inside the period: the form.
+    period(formId, "now() - interval '1 day'", "now() + interval '1 day'");
+    assertThat(resolve(code).get("formId").asString()).isEqualTo(formId.toString());
+
+    // Ended with the switch still on: sign-in.
+    ok(
+        write(
+            post("/api/v1/operator/events/" + event.eventId + "/end"),
+            event.owner,
+            "{\"expectedLifecycleVersion\":1}"));
+    assertThat(resolve(code).get("formId").isNull()).isTrue();
+  }
+
+  private void period(UUID formId, String opensAt, String closesAt) {
+    jdbc.update(
+        "UPDATE forms SET opens_at = " + opensAt + ", closes_at = " + closesAt + " WHERE id = ?",
+        formId);
+  }
+
+  @Test
   void anAddressThatMissesTooOftenWaitsEvenForARealCode() throws Exception {
     Held event = openEvent("Entry limit owner");
     String code = code(event);

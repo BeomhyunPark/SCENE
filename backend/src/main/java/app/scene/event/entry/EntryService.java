@@ -5,9 +5,13 @@ import app.scene.common.error.SceneException;
 import app.scene.common.ratelimit.InMemoryRateLimiter;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
+import app.scene.event.form.RegistrationWindow;
 import app.scene.event.lifecycle.EventAccessGate;
+import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.lifecycle.EventRow;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -17,9 +21,10 @@ import org.springframework.stereotype.Service;
 /**
  * The event's short participant address (#555). An operator who may read the event gets its code,
  * made on the first read; the same code comes back every time after. The public read turns a code
- * into the event and the form taking applications. An address that misses {@link #MISS_LIMIT} times
- * inside {@link #MISS_WINDOW} gets 429 until the window passes, so codes are not walked; hits are
- * not counted, so a retreat Wi-Fi full of people opening the same poster is not blocked.
+ * into the event and the form taking applications, or waiting for its opening time. An address that
+ * misses {@link #MISS_LIMIT} times inside {@link #MISS_WINDOW} gets 429 until the window passes, so
+ * codes are not walked; hits are not counted, so a retreat Wi-Fi full of people opening the same
+ * poster is not blocked.
  */
 @Service
 public class EntryService {
@@ -37,6 +42,7 @@ public class EntryService {
   private final EventAccessGate gate;
   private final EntryRepository entries;
   private final FormRepository forms;
+  private final EventRepository events;
   private final InMemoryRateLimiter limiter;
   private final Clock clock;
 
@@ -44,11 +50,13 @@ public class EntryService {
       EventAccessGate gate,
       EntryRepository entries,
       FormRepository forms,
+      EventRepository events,
       InMemoryRateLimiter limiter,
       Clock clock) {
     this.gate = gate;
     this.entries = entries;
     this.forms = forms;
+    this.events = events;
     this.limiter = limiter;
     this.clock = clock;
   }
@@ -87,12 +95,30 @@ public class EntryService {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     EntryRow row = found.get();
-    UUID formId =
-        forms
-            .findByEvent(row.spaceId(), row.eventId())
-            .filter(FormRow::acceptingApplications)
-            .map(FormRow::id)
-            .orElse(null);
-    return new PublicEntry(row.eventId(), formId);
+    return new PublicEntry(row.eventId(), applyFormId(row));
+  }
+
+  /**
+   * The form to send a stranger to, or null for the sign-in screen. Applications that are closed
+   * (switch off or past the closing time, DEC-095) or an event that has ended lead to sign-in,
+   * where an applicant can still look at their own application. Before the opening time the form
+   * still answers, so the applicant sees when it opens.
+   */
+  private UUID applyFormId(EntryRow row) {
+    boolean ended =
+        events
+            .find(row.spaceId(), row.eventId())
+            .map(EventRow::lifecycleStatus)
+            .map(status -> status.equals("ENDED") || status.equals("ARCHIVED"))
+            .orElse(true);
+    if (ended) {
+      return null;
+    }
+    Instant now = clock.instant();
+    return forms
+        .findByEvent(row.spaceId(), row.eventId())
+        .filter(form -> RegistrationWindow.state(form, now) != RegistrationWindow.State.CLOSED)
+        .map(FormRow::id)
+        .orElse(null);
   }
 }
