@@ -245,6 +245,34 @@
   inset: -8px -2px;
 }
 
+/* 휴대폰 (#706): 거르기 칩과 "확인 HH:MM" 칩의 누르는 자리를 40px 이상으로 키운다. 현장 운영 화면 안에서만 적용한다. */
+@media (max-width: 600px) {
+  .event-field__filters {
+    gap: 8px;
+  }
+
+  .event-field__filter {
+    min-height: 40px;
+  }
+
+  .event-field__filter--static {
+    line-height: 38px;
+  }
+
+  .event-field__filter::after {
+    inset: 0 -3px;
+  }
+
+  .event-field__read {
+    margin-top: -4px;
+    padding: 12px 10px;
+  }
+
+  .event-field__read::after {
+    inset: 0 -4px;
+  }
+}
+
 /* How many rows the filter shows: plain text after the chips, not another chip. */
 .event-field__count-text {
   margin-left: 4px;
