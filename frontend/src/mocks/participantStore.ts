@@ -385,18 +385,25 @@ function carriedOver(fields: FormField[], before: StoredAnswer[]): StoredAnswer[
   return before.filter((answer) => carried.has(answer.fieldId));
 }
 
+/** A phone question: SYSTEM PHONE or a text question with format PHONE (ApplicationTableService.isPhone). */
+function isContactField(field: FormField): boolean {
+  return field.systemKey === "PHONE" || ((field.answerType === "SHORT_TEXT" || field.answerType === "LONG_TEXT") && field.config.format === "PHONE");
+}
+
 export type OperatorRevised = { applicationId: string; participantId: string; revision: number; revised: boolean };
 
 /**
  * 운영자 신청 고치기 (DEC-088 §2), like `OperatorApplicationEditService.revise`: no form or edit switch,
  * only the name and phone required, consent and hidden answers carried over, the phone may change
- * but not to another participant's.
+ * but not to another participant's. Without 연락처 보기 (`contactVisible` false) the stored phone
+ * answers stay whatever the body sends (#662).
  */
 export function operatorReviseApplication(
   eventId: string,
   applicationId: string,
   body: unknown,
   operator: { userId: string; displayName: string | null },
+  contactVisible = true,
 ): OperatorRevised | (ParticipantFailure & { extensions?: Record<string, unknown> }) {
   const event = eventById(eventId);
   const row = issued.find(
@@ -415,7 +422,11 @@ export function operatorReviseApplication(
     };
   }
   const fields = formFields(eventId, row.formId);
-  const read = readAnswers(isRecord(body) ? { answers: body.answers } : null);
+  let read = readAnswers(isRecord(body) ? { answers: body.answers } : null);
+  if (read && !contactVisible) {
+    const contacts = new Set(fields.filter(isContactField).map((field) => field.fieldId));
+    read = [...read.filter((answer) => !contacts.has(answer.fieldId)), ...row.answers.filter((answer) => contacts.has(answer.fieldId))];
+  }
   const shown = read && operatorShown(fields, read);
   if (!shown) return { status: 400, code: "APPLICATION_VALIDATION_FAILED" };
   const name = answerFor(fields, shown, "NAME");
