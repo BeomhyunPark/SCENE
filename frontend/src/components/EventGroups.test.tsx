@@ -192,6 +192,9 @@ describe("group board (#301)", () => {
     await idle();
 
     menu("새벽조");
+    // The menu's destructive item is red text, not the plain "이름" look (#577, #708).
+    expect(screen.getByRole("button", { name: "새벽조 지우기" })).toHaveClass("scene-button--danger-text");
+    expect(screen.getByRole("button", { name: "새벽조 이름 바꾸기" })).toHaveClass("scene-button--tertiary");
     fireEvent.click(screen.getByRole("button", { name: "새벽조 지우기" }));
     const dialog = screen.getByRole("dialog", { name: "새벽조를 지울까요?" });
     expect(within(dialog).getByText(/조원 1명은 미배정이 되고/)).toBeInTheDocument();

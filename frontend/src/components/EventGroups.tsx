@@ -1379,7 +1379,7 @@ function GroupCard({
             </Button>
             <Button
               type="button"
-              variant="tertiary"
+              variant="danger-text"
               size={32}
               disabled={busy}
               onClick={() => {
