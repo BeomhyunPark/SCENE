@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
 import { getMyPermissions, listOperators } from "../api/operators";
@@ -40,6 +40,8 @@ export function TaskDetail() {
 
 function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: string; taskId: string }) {
   const navigate = useNavigate();
+  // 달력에서 열었으면 보던 보기·달로 돌아간다 (#694).
+  const backSearch = (useLocation().state as { back?: string } | null)?.back ?? "";
   const queryClient = useQueryClient();
   const eventId = event.eventId;
   const task = useQuery({
@@ -187,7 +189,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
         title="준비 업무"
         spaceName={spaceName}
         eventName={event.name}
-        leading={<BackLink to={`/events/${eventId}/tasks`} label="업무 목록" />}
+        leading={<BackLink to={`/events/${eventId}/tasks${backSearch}`} label="업무 목록" />}
       >
         <div className="operator-status">
           <p role="alert">업무를 찾을 수 없어요.</p>
@@ -221,7 +223,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
       eventHref={`/events/${eventId}`}
       framed
       leading={
-        <BackLink to={`/events/${eventId}/tasks`} label="업무 목록" />
+        <BackLink to={`/events/${eventId}/tasks${backSearch}`} label="업무 목록" />
       }
     >
       <div className="task-detail">
@@ -448,7 +450,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
                   if (mode === "delete") {
                     void run(async () => {
                       await deleteTask(eventId, taskId);
-                      navigate(`/events/${eventId}/tasks`);
+                      navigate(`/events/${eventId}/tasks${backSearch}`);
                     });
                     return;
                   }

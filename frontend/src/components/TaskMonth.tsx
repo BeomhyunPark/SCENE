@@ -42,6 +42,8 @@ export function TaskMonth({
   wide,
   onOpen,
   onPick,
+  month: shownMonth,
+  onMonthChange,
 }: {
   tasks: readonly TaskListItem[];
   period: { startDate: string | null; endDate: string | null };
@@ -49,8 +51,16 @@ export function TaskMonth({
   wide: boolean;
   onOpen: (taskId: string) => void;
   onPick?: (range: { startDate: string; dueDate: string }) => void;
+  /** 보던 달을 바깥(주소)에서 기억하게 한다 (#694). 없으면 오늘이 든 달에서 시작한다. */
+  month?: Month;
+  onMonthChange?: (month: Month) => void;
 }) {
-  const [month, setMonth] = useState<Month>(() => monthOf(today));
+  const [ownMonth, setOwnMonth] = useState<Month>(() => monthOf(today));
+  const month = shownMonth ?? ownMonth;
+  const setMonth = (next: Month) => {
+    setOwnMonth(next);
+    onMonthChange?.(next);
+  };
   const [drag, setDrag] = useState<{ from: string; to: string } | null>(null);
   const dated = tasks.filter((task) => task.dueDate !== null);
   const days = monthGrid(month);

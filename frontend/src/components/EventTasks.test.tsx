@@ -9,6 +9,7 @@ import { operatorRequests } from "../mocks/operatorStore";
 import { setSchedulePeriod } from "../mocks/scheduleStore";
 import { createTask as createTaskInStore } from "../mocks/taskStore";
 import { EventTasks } from "./EventTasks";
+import { TaskDetail } from "./TaskDetail";
 
 function renderTasks() {
   return render(
@@ -130,6 +131,29 @@ describe("task month (#475)", () => {
     expect(within(screen.getByRole("region", { name: "날짜 없는 업무" })).getByRole("link", { name: /안내문 출력/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "다음 달" }));
     expect(screen.getByRole("grid", { name: "2027년 2월" })).toBeInTheDocument();
+  });
+
+  it("returns to the month and the month being viewed after opening a task (#694)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
+    wideScreen();
+    await login({ userId: localUsers[0].userId });
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter initialEntries={[`/events/${localEvent.eventId}/tasks`]}>
+          <Routes>
+            <Route path="/events/:eventId/tasks" element={<EventTasks />} />
+            <Route path="/events/:eventId/tasks/:taskId" element={<TaskDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await addDated("숙소 확정", "2027-02-11", "2027-02-12");
+    fireEvent.click(screen.getByRole("button", { name: "월" }));
+    fireEvent.click(screen.getByRole("button", { name: "다음 달" }));
+    fireEvent.click(within(screen.getByRole("grid", { name: "2027년 2월" })).getAllByRole("button", { name: "숙소 확정" })[0]);
+    fireEvent.click(await screen.findByRole("link", { name: "업무 목록" }, { timeout: 4000 }));
+    expect(await screen.findByRole("grid", { name: "2027년 2월" })).toBeInTheDocument();
   });
 
   it("opens the create drawer with the period when days are pressed on the month", async () => {
