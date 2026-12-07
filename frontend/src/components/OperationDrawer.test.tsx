@@ -10,11 +10,33 @@ import { operationOf, seedOperationMemo } from "../mocks/operationStore";
 import { operatorRequests, setLifecycle } from "../mocks/operatorStore";
 import { currentParticipant, openParticipantSession, submitPublicApplication } from "../mocks/participantStore";
 import { revokePermissions } from "../mocks/taskStore";
+import { server } from "../mocks/server";
 import { chooseOption, findOptionLabel, selectValue } from "../test/select";
 
 const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
 const WAIT = { timeout: 3000 };
+
+/** Resolves when a GET whose path ends with `suffix` has been answered. */
+function waitForRead(suffix: string): Promise<void> {
+  return new Promise((resolve) => {
+    const onResponse = ({ request }: { request: Request }) => {
+      if (request.method === "GET" && new URL(request.url).pathname.endsWith(suffix)) {
+        server.events.removeListener("response:mocked", onResponse);
+        resolve();
+      }
+    };
+    server.events.on("response:mocked", onResponse);
+  });
+}
+
+/** The operator comes back to the tab: queries read again behind the open form (refetchOnWindowFocus). */
+async function refocus(suffix: string) {
+  const read = waitForRead(suffix);
+  window.dispatchEvent(new Event("visibilitychange"));
+  await read;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+}
 
 function seed(names: string[]) {
   const form = createForm(EVENT, OWNER, {});
@@ -122,6 +144,28 @@ describe("현재 운영 정보 수정 drawer (#337)", () => {
     expect(within(drawer).getByLabelText("운영 메모")).toHaveValue("내 메모");
 
     // The second save is on purpose over the latest version.
+    fireEvent.click(within(drawer).getByRole("button", { name: "변경 저장" }));
+    expect(await within(drawer).findByText("저장했어요.", {}, WAIT)).toBeInTheDocument();
+    expect(operationOf(first.applicationId)).toMatchObject({ memo: "내 메모", version: 2 });
+  });
+
+  it("keeps the version my memo started from after the table is read again (#732)", async () => {
+    const [first] = seed(["김하나"]);
+    await login({ userId: OWNER });
+    openApp(`/events/${EVENT}/participants`);
+    const drawer = await openDrawer("김하나");
+
+    fireEvent.change(within(drawer).getByLabelText("운영 메모"), { target: { value: "내 메모" } });
+    seedOperationMemo(first.applicationId, "다른 운영자: 통근", localUsers[1].userId);
+    await refocus("/applications/table");
+    expect(within(drawer).getByText(/마지막 저장 .* · Local manager/)).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole("button", { name: "변경 저장" }));
+
+    expect(await within(drawer).findByText(/다른 운영자가 이 메모를 먼저 고쳤어요/, {}, WAIT)).toBeInTheDocument();
+    expect(operationOf(first.applicationId)).toMatchObject({ memo: "다른 운영자: 통근", version: 1 });
+    expect(within(drawer).getByLabelText("운영 메모")).toHaveValue("내 메모");
+
+    // Having seen the latest memo, the second save is on purpose.
     fireEvent.click(within(drawer).getByRole("button", { name: "변경 저장" }));
     expect(await within(drawer).findByText("저장했어요.", {}, WAIT)).toBeInTheDocument();
     expect(operationOf(first.applicationId)).toMatchObject({ memo: "내 메모", version: 2 });

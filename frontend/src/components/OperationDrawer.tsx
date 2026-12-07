@@ -74,6 +74,9 @@ export function OperationDrawer({
   });
 
   const [memoDraft, setMemoDraft] = useState<string | null>(null);
+  // The memo version the draft started from (#732). The table may be read again while the drawer is open,
+  // but the draft still holds the old text, so saving keeps this version and gets "먼저 고쳤어요".
+  const [memoBase, setMemoBase] = useState<number | null>(null);
   const [groupDraft, setGroupDraft] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [saved, setSaved] = useState(false);
@@ -180,14 +183,16 @@ export function OperationDrawer({
         try {
           const result = await saveApplicationOperation(eventId, row.applicationId, {
             memo: memoDraft,
-            expectedVersion: row.operation.version,
+            expectedVersion: memoBase ?? row.operation.version,
           });
           putOperation(result);
           setMemoDraft(null);
+          setMemoBase(null);
         } catch (error) {
           if (isApiError(error, "CONCURRENT_MODIFICATION")) {
-            // Keep the draft; the row now carries the latest version, so the next save is on purpose.
+            // Keep the draft; it now stands on the latest version, so the next save is on purpose.
             const latest = await latestOperation();
+            setMemoBase(latest?.version ?? null);
             setFailure(latest ? { kind: "memo-conflict", latest } : { kind: "memo", text: memoFailure(error) });
           } else {
             setFailure({ kind: "memo", text: memoFailure(error) });
@@ -309,6 +314,7 @@ export function OperationDrawer({
               aria-describedby={`${memoId}-count ${memoId}-meta`}
               onChange={(event) => {
                 setMemoDraft(event.target.value);
+                setMemoBase((current) => current ?? row.operation.version);
                 setSaved(false);
               }}
             />
@@ -340,6 +346,7 @@ export function OperationDrawer({
                 size={32}
                 onClick={() => {
                   setMemoDraft(null);
+                  setMemoBase(null);
                   setFailure(null);
                 }}
               >
