@@ -109,6 +109,12 @@
   box-shadow: inset 0 0 0 1px var(--color-text-disabled);
 }
 
+/* On but locked (always-asked questions): keep the on colour so it does not read as off. */
+.scene-switch--on:disabled .scene-switch__track {
+  background: var(--color-action-primary-bg);
+  box-shadow: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scene-switch__track,
   .scene-switch__thumb {

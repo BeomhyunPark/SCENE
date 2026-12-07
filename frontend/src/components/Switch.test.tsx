@@ -32,6 +32,17 @@ describe("Switch", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("stays on and unclickable when locked on (styled on, not like an off switch)", () => {
+    const onChange = vi.fn();
+    render(<Switch aria-label="이름 사용" checked disabled onChange={onChange} />);
+    const toggle = screen.getByRole("switch", { name: "이름 사용" });
+    expect(toggle).toBeChecked();
+    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveClass("scene-switch--on");
+    fireEvent.click(toggle);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("names a row switch with its visible word", () => {
     render(<Switch size="s" label="사용" aria-label="또래 사용" checked onChange={() => undefined} />);
     expect(screen.getByRole("switch", { name: "또래 사용" })).toHaveTextContent("사용");
