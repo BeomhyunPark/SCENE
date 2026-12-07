@@ -6,7 +6,7 @@ import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../mocks/formStore";
 import { operatorRequests, setLifecycle } from "../mocks/operatorStore";
-import { applicationRevisions, openParticipantSession, submitPublicApplication, tableApplications } from "../mocks/participantStore";
+import { applicationRevisions, openParticipantSession, operatorReviseApplication, submitPublicApplication, tableApplications } from "../mocks/participantStore";
 import { revokePermissions } from "../mocks/taskStore";
 import { operatorFields } from "./operatorAnswers";
 import { revisedByLabel } from "./revisionDiff";
@@ -87,7 +87,7 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
   });
 
   it("adds a participant with a temporary number shown once and refuses a phone already used", async () => {
-    seed(["김하나"]);
+    const { form } = seed(["김하나"]);
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/participants`);
 
@@ -103,6 +103,7 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     expect(screen.getByText("임시 번호예요. 이 화면을 벗어나면 다시 볼 수 없어요. 참가자에게 전해 주세요.")).toBeInTheDocument();
     const added = tableApplications(EVENT).find((row) => row.revisedBy === "OPERATOR")!;
     expect(added.revision).toBe(1);
+    expect(added.addedByOperator).toBe(true);
     // The participant signs in with the temporary number and must choose a new one.
     expect(openParticipantSession(EVENT, { name: "현장손님", phone: "010-2222-3333", pin })).toBeNull();
 
@@ -114,6 +115,26 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     expect(await screen.findByText(/이 전화번호로 이미 신청한 사람이 있어요/, {}, WAIT)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "그 신청 열기" })).toBeInTheDocument();
     expect(tableApplications(EVENT)).toHaveLength(2);
+    // #699: editing the added participant keeps the 직접 추가 mark; only the revision moves on.
+    const nameField = form.fields.find((field) => field.label === "이름")!;
+    const phoneField = form.fields.find((field) => field.label === "전화")!;
+    const revised = operatorReviseApplication(
+      EVENT,
+      added.applicationId,
+      {
+        expectedRevision: 1,
+        answers: [
+          { fieldId: nameField.fieldId, text: "현장손님2" },
+          { fieldId: phoneField.fieldId, text: "010-2222-3333" },
+        ],
+      },
+      { userId: OWNER, displayName: null },
+    );
+    expect("status" in revised && revised.status).toBeFalsy();
+    const edited = tableApplications(EVENT).find((row) => row.participantId === added.participantId)!;
+    expect(edited.revision).toBe(2);
+    expect(edited.addedByOperator).toBe(true);
+    expect(tableApplications(EVENT).filter((row) => row.addedByOperator)).toHaveLength(1);
   });
 
   it("shows no edit button and no add link without PARTICIPANT_WRITE", async () => {

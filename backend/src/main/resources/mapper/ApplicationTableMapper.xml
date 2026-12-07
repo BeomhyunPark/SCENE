@@ -11,7 +11,15 @@
   <select id="findStates" resultType="app.scene.event.application.ApplicationTableState">
     SELECT app.id AS application_id, app.participant_id,
            g.id AS group_id, g.name AS group_name, COALESCE(ga.leader, false) AS leader,
-           c.checked_in_at, app.revision, app.revised_by
+           c.checked_in_at, app.revision, app.revised_by,
+           EXISTS (
+             SELECT 1 FROM applications f0
+             WHERE f0.space_id = app.space_id
+               AND f0.event_id = app.event_id
+               AND f0.participant_id = app.participant_id
+               AND f0.revision = 1
+               AND f0.revised_by = 'OPERATOR'
+           ) AS added_by_operator
     FROM applications app
     LEFT JOIN group_assignments ga
       ON ga.space_id = app.space_id

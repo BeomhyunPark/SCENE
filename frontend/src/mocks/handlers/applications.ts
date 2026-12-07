@@ -133,6 +133,7 @@ export const applicationHandlers = [
           operation: operationOf(row.applicationId),
           revision: row.revision,
           revisedBy: row.revisedBy,
+          addedByOperator: row.addedByOperator,
           ...tableStay(eventId, row.participantId),
           arrival: standings.byParticipant.get(row.participantId) ?? null,
         })),

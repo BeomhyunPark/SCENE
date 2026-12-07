@@ -15,6 +15,7 @@ function row(id: string, extra: Partial<TableRow>): TableRow {
     operation: EMPTY_OPERATION,
     revision: 1,
     revisedBy: null,
+    addedByOperator: false,
     room: null,
     lodging: "LODGING",
     arrival: null,

@@ -181,6 +181,7 @@ public class ApplicationTableService {
               stored.getOrDefault(row.applicationId(), ApplicationOperation.empty()),
               state == null ? 1 : state.revision(),
               state == null ? null : state.revisedBy(),
+              state != null && state.addedByOperator(),
               stay.room() == null
                   ? null
                   : new ApplicationTable.Room(stay.room().roomId(), stay.room().name()),
