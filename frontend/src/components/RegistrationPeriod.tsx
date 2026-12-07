@@ -6,8 +6,9 @@ import { fromLocalInput, periodSummary, toLocalInput } from "./registrationPerio
 /**
  * "신청 기간" (DEC-095, #574): the operator sets when applications open and close so nobody has to
  * be awake at that time. Two inputs only. It sits in the application state block under the
- * 신청 열기·닫기 row (#498). The period only narrows the "신청 받기" switch, so with the switch off
- * there is no period to show. `onSave` returns whether it was saved.
+ * 신청 열기·닫기 row (#498). It shows the stored times as they are, even with the switch off: 예약
+ * 취소 already cleared the opening time, and 신청 열기 keeps the closing time (#698). `onSave`
+ * returns whether it was saved.
  */
 export function RegistrationPeriod({
   form,
@@ -21,9 +22,7 @@ export function RegistrationPeriod({
   onSave: (opensAt: string | null, closesAt: string | null) => Promise<boolean>;
 }) {
   const id = useId();
-  const active = form.acceptingApplications;
-  const opensAt = active ? form.opensAt : null;
-  const closesAt = active ? form.closesAt : null;
+  const { opensAt, closesAt } = form;
   const [editing, setEditing] = useState(false);
   const [opens, setOpens] = useState("");
   const [closes, setCloses] = useState("");

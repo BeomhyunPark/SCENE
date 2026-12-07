@@ -190,6 +190,9 @@ export function setAccepting(
     const now = Date.now();
     if (found.opensAt && Date.parse(found.opensAt) > now) found.opensAt = null;
     if (found.closesAt && Date.parse(found.closesAt) <= now) found.closesAt = null;
+  } else if (accepting.acceptingApplications === false) {
+    // 신청 닫기·예약 취소 (#698): drop an opening time still ahead; the closing time stays.
+    if (found.opensAt && Date.parse(found.opensAt) > Date.now()) found.opensAt = null;
   }
   return toDetail(found);
 }
