@@ -4,8 +4,8 @@ import { queryKeys } from "./queryKeys";
 import { listMySpaces, type SpaceListItem } from "./spaces";
 
 /**
- * The organization picked in the menu's account popover (#606), or the first one in name order when
- * nothing (or an organization the operator has left) was picked.
+ * The organization picked in the menu's account popover (#606). When nothing (or an organization the
+ * operator has left) was picked, the first one the operator owns opens (#688), else the first in name order.
  */
 export function useCurrentSpace() {
   const query = useQuery({
@@ -16,7 +16,9 @@ export function useCurrentSpace() {
   return { ...query, space: pickSpace(query.data?.items, chosen) };
 }
 
-/** The chosen organization among `items`, or the first one when the choice is not among them. */
+/** The chosen organization among `items`; otherwise the first one owned, otherwise the first one. */
 export function pickSpace(items: SpaceListItem[] | undefined, chosen: string | null): SpaceListItem | undefined {
-  return items?.find((item) => item.spaceId === chosen) ?? items?.[0];
+  return (
+    items?.find((item) => item.spaceId === chosen) ?? items?.find((item) => item.role === "OWNER") ?? items?.[0]
+  );
 }

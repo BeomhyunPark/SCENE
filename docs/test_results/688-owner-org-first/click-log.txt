@@ -1,0 +1,5 @@
+before 데스크톱 새 브라우저 /events: 조직·계정 칸 "L Local space Local manager"
+before 휴대폰 새 브라우저 /events: 조직·계정 칸 "L Local space Local manager"
+after 데스크톱 새 브라우저 /events: 조직·계정 칸 "나 나 조직 Local manager"
+after 데스크톱 Local space 고른 뒤 새로고침: 조직·계정 칸 "L Local space Local manager"
+after 휴대폰 새 브라우저 /events: 조직·계정 칸 "나 나 조직 Local manager"
