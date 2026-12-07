@@ -124,7 +124,7 @@ describe("operator schedule (C4)", () => {
     fireEvent.change(within(form).getByLabelText("시작"), { target: { value: "18:30" } });
     fireEvent.click(within(form).getByRole("button", { name: "저장하고 바로 공개" }));
     let dialog = await screen.findByRole("dialog", { name: "다른 미공개 변경 1건도 함께 공개돼요" }, WAIT);
-    expect(within(dialog).getByText("레크리에이션")).toBeInTheDocument();
+    expect(within(dialog).getByText("1일차 20:00 레크리에이션")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
     expect(participantView().items.map((entry) => entry.startTime)).toEqual(["18:00"]);
 
