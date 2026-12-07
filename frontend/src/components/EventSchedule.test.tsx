@@ -136,6 +136,20 @@ describe("operator schedule (C4)", () => {
     expect(participantView().items.map((entry) => `${entry.startTime} ${entry.title}`)).toEqual(["18:30 저녁", "20:00 레크리에이션"]);
   });
 
+  it("keeps only the button row in the sticky bar; the notify check and delete scroll with the body (#711)", async () => {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", title: "저녁", category: "MEAL" });
+    await openAs(0);
+    const form = await editItem(/18:00 저녁 고치기/);
+    const bar = form.querySelector(".event-schedule__actions") as HTMLElement;
+    expect(within(bar).getByRole("button", { name: "저장하고 바로 공개" })).toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: "저장만" })).toBeInTheDocument();
+    expect(within(bar).queryByRole("checkbox")).toBeNull();
+    expect(within(bar).queryByRole("button", { name: "이 일정 지우기" })).toBeNull();
+    expect(within(form).getByRole("checkbox", { name: /참가자에게 알림 보내기/ })).toBeInTheDocument();
+    expect(within(form).getByRole("button", { name: "이 일정 지우기" })).toBeInTheDocument();
+  });
+
   it("shows the current value next to mine after another operator's edit and saves mine on request", async () => {
     period();
     const id = seedScheduleItem(EVENT, { day: 1, startTime: "18:00", title: "저녁", place: "식당", category: "MEAL" });

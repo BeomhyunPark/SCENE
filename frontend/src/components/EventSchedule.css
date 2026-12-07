@@ -378,8 +378,11 @@ a.event-schedule__row:hover {
   background: var(--color-bg-surface);
 }
 
-.event-schedule__actions .event-schedule__check {
-  margin-top: 0;
+/* The notify checks and the delete button scroll with the body (#711); only the button row sticks. */
+.event-schedule__checks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .event-schedule__buttons {

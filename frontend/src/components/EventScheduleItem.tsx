@@ -528,7 +528,7 @@ function ItemForm({
         </label>
       </fieldset>
       {readOnly ? null : (
-        <div className="event-schedule__actions">
+        <div className="event-schedule__checks">
           <label className="event-schedule__check">
             <input type="checkbox" checked={notify} onChange={(event) => setNotify(event.target.checked)} />
             <span>
@@ -537,6 +537,15 @@ function ItemForm({
             </span>
           </label>
           {offerNotice ? <NoticeChoice checked={noticeDraft} onChange={setNoticeDraft} /> : null}
+          {item ? (
+            <Button type="button" variant="danger-outline" size={40} disabled={busy} onClick={() => setDeleting(true)}>
+              이 일정 지우기
+            </Button>
+          ) : null}
+        </div>
+      )}
+      {readOnly ? null : (
+        <div className="event-schedule__actions">
           <div className="event-schedule__buttons">
             <Button type="button" variant="primary" size={48} disabled={busy} onClick={() => void write("publish")}>
               {busy ? "보내는 중" : "저장하고 바로 공개"}
@@ -545,11 +554,6 @@ function ItemForm({
               저장만
             </Button>
           </div>
-          {item ? (
-            <Button type="button" variant="danger-outline" size={40} disabled={busy} onClick={() => setDeleting(true)}>
-              이 일정 지우기
-            </Button>
-          ) : null}
         </div>
       )}
       {deleting ? (
