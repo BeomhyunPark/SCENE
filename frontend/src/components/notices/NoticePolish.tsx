@@ -3,8 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import { isApiError } from "../../api/errors";
 import type { NoticeAudienceType } from "../../api/notices";
 import { getNoticePolishAvailable, polishNotice } from "../../api/noticePolish";
+import {
+  NOTICE_POLISH_TONES,
+  readNoticePolishTone,
+  rememberNoticePolishTone,
+  type NoticePolishTone,
+} from "../../api/noticePolishTone";
 import { queryKeys } from "../../api/queryKeys";
 import { Button } from "../Button";
+import { ChoiceChips } from "../ChoiceChips";
 import { CopyButton } from "../CopyButton";
 import { useEntryAddress } from "../useEntryAddress";
 import { noticeShareText } from "./noticeCopy";
@@ -37,6 +44,7 @@ export function NoticePolish({
     retry: false,
   });
   const { address } = useEntryAddress(eventId);
+  const [tone, setTone] = useState<NoticePolishTone>(readNoticePolishTone);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<"failed" | "limit" | null>(null);
   const [result, setResult] = useState<{ before: Text; shareText: string } | null>(null);
@@ -48,7 +56,7 @@ export function NoticePolish({
     setPending(true);
     setFailure(null);
     try {
-      const draft = await polishNotice(eventId, { title: before.title.trim(), body: before.body.trim(), audience });
+      const draft = await polishNotice(eventId, { title: before.title.trim(), body: before.body.trim(), audience, tone });
       onReplace({ title: draft.title, body: draft.body });
       setResult({ before: result?.before ?? before, shareText: draft.shareText });
     } catch (error) {
@@ -64,10 +72,22 @@ export function NoticePolish({
     setResult(null);
   }
 
+  function pickTone(next: NoticePolishTone) {
+    setTone(next);
+    rememberNoticePolishTone(next);
+  }
+
   const share = result && audience !== "STAFF" ? noticeShareText({ title: "", body: result.shareText }, address ?? "") : null;
 
   return (
     <div className="notice-polish">
+      <ChoiceChips
+        className="notice-polish__tones"
+        aria-label="말투"
+        options={NOTICE_POLISH_TONES.map((option) => ({ value: option.value, label: option.label }))}
+        value={tone}
+        onChange={pickTone}
+      />
       <Button
         type="button"
         variant="secondary"

@@ -412,6 +412,17 @@
   gap: 8px;
 }
 
+/* 칩 네 개가 휴대폰 390 폭에서 한 줄에 들어간다. */
+.notice-polish__tones {
+  flex-wrap: nowrap;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.notice-polish__tones .scene-chips__chip {
+  padding: 0 10px;
+}
+
 .notice-polish__line {
   margin: 0;
   color: var(--color-text-secondary);

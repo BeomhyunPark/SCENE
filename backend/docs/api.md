@@ -2220,7 +2220,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 ### `POST /api/v1/operator/events/{eventId}/notice-polish`
 
 ```json
-{ "title": "저녁", "body": "저녁 6시반 식당으로 바뀜. 문의 010-1234-5678", "audience": "ALL" }
+{ "title": "저녁", "body": "저녁 6시반 식당으로 바뀜. 문의 010-1234-5678", "audience": "ALL", "tone": "DEFAULT" }
 ```
 
 ```json
@@ -2228,6 +2228,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 ```
 
 - `title` 0–100자(비어도 된다), `body` 1–5,000자, `audience`는 `ALL`(기본)·`LEADERS`·`STAFF`. 앞뒤 공백은 자른다.
+- `tone`은 `DEFAULT`(기본)·`FORMAL`(격식 있게)·`FRIENDLY`(친근하게)·`BRIEF`(짧고 굵게)이고 없으면 `DEFAULT`다. 이 네 값 밖이면 `400 VALIDATION_FAILED`(`errors[0].field`는 `tone`)이고 모델을 부르지도, 하루 횟수에 세지도 않는다. 지시문에는 서버가 정한 말투 문장만 들어간다.
 - 밖으로 가는 것: 행사 이름, 받는 사람 이름(참가자 전체·조장·운영진), 제목·본문. 본문·제목의 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 응답에서 되돌린다.
 - 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 공지 쓰기와 같은 `404`·`403 FORBIDDEN`(`NOTICE_WRITE`)·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`errors[0].field`) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
 - 하루 상한은 한국 날짜로 행사 30번·공간 100번(설정값)이고, 모델을 부르기 전에 센다(실패도 센다). 저장은 `ai_daily_calls`.

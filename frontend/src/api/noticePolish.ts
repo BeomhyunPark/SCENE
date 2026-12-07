@@ -1,6 +1,7 @@
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 import type { NoticeAudienceType } from "./notices";
+import type { NoticePolishTone } from "./noticePolishTone";
 
 /**
  * 공지 "다듬기" (DEC-099, api.md "공지 다듬기"). `available` is false when the server has no AI key;
@@ -17,7 +18,7 @@ export function getNoticePolishAvailable(signal?: AbortSignal): Promise<boolean>
 
 export function polishNotice(
   eventId: string,
-  input: { title: string; body: string; audience: NoticeAudienceType },
+  input: { title: string; body: string; audience: NoticeAudienceType; tone: NoticePolishTone },
 ): Promise<NoticePolishDraft> {
   return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/notice-polish`, { method: "POST", body: input }).then(
     (value) => {

@@ -83,12 +83,15 @@ public class NoticePolish {
     if (audienceLabel == null) {
       throw invalid("audience");
     }
+    String toneName = text(body, "tone");
+    Tone tone =
+        toneName.isEmpty() ? Tone.DEFAULT : Tone.parse(toneName).orElseThrow(() -> invalid("tone"));
     String eventName = events.findProfile(eventId).map(EventProfile::name).orElse("");
     daily.take(FEATURE, spaceId, eventId);
 
     ContactMask mask = new ContactMask();
     PolishModel.Request request =
-        new PolishModel.Request(eventName, audienceLabel, mask.mask(title), mask.mask(text));
+        new PolishModel.Request(eventName, audienceLabel, mask.mask(title), mask.mask(text), tone);
     long started = System.nanoTime();
     try {
       PolishModel.Reply reply = model.polish(request);

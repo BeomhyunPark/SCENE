@@ -8,9 +8,10 @@ public interface PolishModel {
 
   /**
    * What goes out: the event name, who reads the notice, and the operator's title and body with
-   * phone numbers and email addresses already replaced by placeholders ({@link ContactMask}).
+   * phone numbers and email addresses already replaced by placeholders ({@link ContactMask}), and
+   * the voice the operator picked.
    */
-  record Request(String eventName, String audienceLabel, String title, String body) {}
+  record Request(String eventName, String audienceLabel, String title, String body, Tone tone) {}
 
   /** The model's draft and the tokens it used. Text may still hold placeholders. */
   record Reply(String title, String body, String shareText, long inputTokens, long outputTokens) {}
