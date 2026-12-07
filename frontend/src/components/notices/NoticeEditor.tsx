@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { isApiError } from "../../api/errors";
@@ -224,10 +224,15 @@ function NoticeForm({ event, notice }: { event: EventDetail; notice: OperatorNot
     void submit(notice && notice.status !== "DRAFT" ? "save" : "publish");
   }
 
+  // Enter in a text field must not submit the form: publishing notifies people, so only the button does (#675).
+  function onKeyDown(key: KeyboardEvent<HTMLFormElement>) {
+    if (key.key === "Enter" && key.target instanceof HTMLInputElement) key.preventDefault();
+  }
+
   const pinnedTitles = failure?.kind === "pin" ? (published.data?.items ?? []).filter((item) => failure.ids.includes(item.noticeId)) : [];
 
   return (
-    <form className="notice-form" onSubmit={onSubmit} noValidate>
+    <form className="notice-form" onSubmit={onSubmit} onKeyDown={onKeyDown} noValidate>
       {scheduleDraft ? (
         <p className="notice-form__from-schedule" role="status">
           {addSentence(scheduleDraft.lead, "공지는 아직 올리지 않았어요.")}
