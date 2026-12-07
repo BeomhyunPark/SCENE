@@ -436,7 +436,7 @@ describe("participant group", () => {
       ...signedIn(),
     );
     openApp();
-    expect(await screen.findByRole("heading", { name: "내 신청 보기" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "들어가기" })).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 });

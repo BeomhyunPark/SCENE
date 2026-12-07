@@ -280,7 +280,7 @@ describe("participant apply", () => {
       ...participantCardHandlers(),
     );
     await openApp(`/participate/${EVENT}`);
-    expect(await screen.findByRole("heading", { name: "내 신청 보기" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "들어가기" })).toBeInTheDocument();
     expect(screen.queryByText(/링크/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "들어가기" }));
     expect(screen.getByText("이름, 전화번호, 숫자 6자리를 모두 넣어 주세요.")).toBeInTheDocument();
@@ -422,7 +422,7 @@ describe("participant apply", () => {
     it("opens the sign-in once applications are closed", async () => {
       server.use(entry(null), http.get("/api/v1/participant/me", () => problem(401, "AUTHENTICATION_REQUIRED")));
       await openApp(`/e/${CODE}`);
-      expect(await screen.findByRole("heading", { name: "내 신청 보기" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "들어가기" })).toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "참가 신청" })).not.toBeInTheDocument();
     });
 

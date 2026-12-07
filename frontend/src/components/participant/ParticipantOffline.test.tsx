@@ -122,7 +122,7 @@ describe("participant offline view (B6 #549)", () => {
     server.resetHandlers();
     server.use(http.all("/api/*", () => HttpResponse.json({ code: "AUTHENTICATION_REQUIRED", status: 401 }, { status: 401 })));
     openApp();
-    expect(await screen.findByText("내 신청 보기", undefined, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "들어가기" }, WAIT)).toBeInTheDocument();
     expect(screen.queryByText("버스는 7시에 출발해요")).not.toBeInTheDocument();
   });
 
@@ -158,7 +158,7 @@ describe("participant offline view (B6 #549)", () => {
       ...online(),
     );
     openApp();
-    expect(await screen.findByText("내 신청 보기", undefined, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "들어가기" }, WAIT)).toBeInTheDocument();
     expect(saved()).toBeNull();
   });
 

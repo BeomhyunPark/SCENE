@@ -105,7 +105,7 @@ describe("participant schedule tab (C5)", () => {
     openApp(`/participate/${EVENT}/schedule`);
     const list = await screen.findByRole("list", { name: "1월 22일 (금)" });
     expect(screen.getByRole("tab", { name: /1일차/, selected: true })).toBeInTheDocument();
-    expect(screen.getByText(/마지막 갱신 1월 22일 14:00/)).toBeInTheDocument();
+    expect(screen.queryByText(/마지막 갱신/)).not.toBeInTheDocument();
 
     const rows = within(list).getAllByRole("listitem").filter((row) => row.parentElement === list);
     expect(rows.map((row) => row.querySelector(".participant-schedule__title")?.textContent)).toEqual([

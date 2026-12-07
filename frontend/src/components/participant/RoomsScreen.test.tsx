@@ -81,7 +81,7 @@ describe("숙소 card and screen (#459, DEC-085)", () => {
     expect(await within(card).findByText("301호")).toBeInTheDocument();
     expect(within(card).getByText("본관 3층 계단 옆 · 남성 방")).toBeInTheDocument();
     const mates = within(card).getByRole("list", { name: "같은 방 사람" });
-    expect(within(mates).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["박 · 95 · 남성", "이"]);
+    expect(within(mates).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["95 박 · 남성", "이"]);
     expect(within(card).getByRole("link", { name: "전체 방 배정표" })).toHaveAttribute("href", `/participate/${EVENT}/rooms#room-roster`);
     expect(within(card).getByRole("link", { name: "숙소 자세히 보기" })).toHaveAttribute("href", `/participate/${EVENT}/rooms`);
     expectNoPrivateValues();
@@ -96,11 +96,11 @@ describe("숙소 card and screen (#459, DEC-085)", () => {
     const card = await screen.findByRole("region", { name: "숙소" });
     const mates = await within(card).findByRole("list", { name: "같은 방 사람" });
     expect(within(mates).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "나 · 90",
-      "다 · 90",
-      "라 · 90",
-      "마 · 90",
-      "바 · 90",
+      "90 나",
+      "90 다",
+      "90 라",
+      "90 마",
+      "90 바",
       "외 2명",
     ]);
   });
@@ -117,17 +117,17 @@ describe("숙소 card and screen (#459, DEC-085)", () => {
     expect(within(nav).getByRole("link", { name: "홈", current: "page" })).toBeInTheDocument();
 
     const people = screen.getByRole("list", { name: "같은 방 사람" });
-    expect(within(people).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["김 · 94 · 남성나", "박 · 95 · 남성", "이"]);
+    expect(within(people).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["94 김 · 남성나", "95 박 · 남성", "이"]);
     expect(screen.getByRole("heading", { name: "같은 방 3명" })).toBeInTheDocument();
 
     const roster = screen.getByRole("region", { name: /전체 방 배정표/ });
     const mine = within(roster).getByRole("listitem", { name: "301호 (내 방)" });
-    expect(within(mine).getByText("김 · 94, 박 · 95, 이")).toBeInTheDocument();
+    expect(within(mine).getByText("94 김, 95 박, 이")).toBeInTheDocument();
     const other = within(roster).getByRole("listitem", { name: "302호" });
     expect(within(other).getByText("여성 방")).toBeInTheDocument();
-    expect(within(other).getByText("최 · 01")).toBeInTheDocument();
+    expect(within(other).getByText("01 최")).toBeInTheDocument();
     // The full table has names and 또래 only, no gender per person.
-    expect(within(other).queryByText(/최 · 01 · /)).not.toBeInTheDocument();
+    expect(within(other).queryByText(/01 최 · /)).not.toBeInTheDocument();
     expect(within(within(roster).getByRole("listitem", { name: "303호" })).getByText("아직 배정된 사람이 없어요.")).toBeInTheDocument();
     expectNoPrivateValues();
   });
@@ -282,7 +282,7 @@ describe("숙소 on the mock server", () => {
     });
     const card = await screen.findByRole("region", { name: "숙소" }, { timeout: 4000 });
     expect(await within(card).findByText("301호")).toBeInTheDocument();
-    expect(within(card).getByText("박지훈 · 95 · 남성")).toBeInTheDocument();
+    expect(within(card).getByText("95 박지훈 · 남성")).toBeInTheDocument();
     expect(within(card).getByRole("link", { name: "전체 방 배정표" })).toBeInTheDocument();
 
     setRoomRosterScope(EVENT, "MY_ROOM");
@@ -291,7 +291,7 @@ describe("숙소 on the mock server", () => {
     });
     await within(card).findByText("301호");
     await screen.findByText("본관 3층");
-    await waitForGone(() => within(card).queryByText("박지훈 · 95 · 남성"));
+    await waitForGone(() => within(card).queryByText("95 박지훈 · 남성"));
     expect(within(card).queryByRole("link", { name: "전체 방 배정표" })).not.toBeInTheDocument();
   });
 
