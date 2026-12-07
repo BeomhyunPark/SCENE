@@ -141,7 +141,11 @@ export function OperatorShell({
               </svg>
             </button>
             {leading}
-            <h1 className="operator-shell__title">{title}</h1>
+            {/* Below 1024px the event switcher sits in the closed drawer, so the event name rides above the screen name (#656). */}
+            <div className="operator-shell__titles">
+              {eventName ? <p className="operator-shell__event">{eventName}</p> : null}
+              <h1 className="operator-shell__title">{title}</h1>
+            </div>
           </div>
           {action}
         </header>

@@ -262,7 +262,7 @@ export function WithdrawnList({
             </li>
             <li>참가자는 이름·전화번호·숫자 6자리로 다시 들어와요.</li>
             {asking.withdrawal.reapplyBlocked ? (
-              <li className="withdraw__warn">다시 신청을 막아 6자리가 무효예요. 되돌린 뒤 수정 서랍에서 6자리를 초기화해 주세요.</li>
+              <li className="withdraw__warn">취소할 때 다시 신청을 막아서 숫자 6자리를 쓸 수 없어요. 되돌린 뒤 수정 서랍에서 6자리를 초기화해 주세요.</li>
             ) : null}
           </ul>
         </ConfirmDialog>

@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { markScheduleNotificationsRead, type ParticipantRemovedItem, type ParticipantScheduleItem } from "../../api/participantSchedule";
 import { queryKeys } from "../../api/queryKeys";
 import type { ScheduleDay } from "../../api/schedule";
-import { formatPublishedAt } from "../eventFormat";
 import { EmptyNote } from "./HomeCard";
 import { Timetable, type TimetableColumn } from "../Timetable";
 import { isPast, nowLineMinute, nowOnDay, zonedClock } from "../timetable";
@@ -185,7 +184,6 @@ export function ScheduleTab() {
         <h1 id="participant-schedule-title" className="participant-tab__title">
           일정
         </h1>
-        {publishedAt ? <p className="participant-schedule__updated">마지막 갱신 {formatPublishedAt(publishedAt)}</p> : null}
         {query.isError && data ? (
           <p className="participant-card__failed" role="status">
             갱신 실패

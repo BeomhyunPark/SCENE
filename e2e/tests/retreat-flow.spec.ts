@@ -56,7 +56,7 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
 
   await test.step("2. 다시 들어오기: 휴대폰 B에서 이름·전화·6자리로 들어온다", async () => {
     await phoneB.goto(`/participate/${eventId}`);
-    await expect(phoneB.getByRole("heading", { name: "내 신청 보기", level: 1 })).toBeVisible();
+    await expect(phoneB.getByRole("heading", { name: "들어가기", level: 1 })).toBeVisible();
     await phoneB.getByLabel("이름").fill(NAME);
     await phoneB.getByLabel("전화번호").fill(PHONE.replaceAll("-", ""));
     await phoneB.getByLabel("숫자 6자리").fill(PIN);

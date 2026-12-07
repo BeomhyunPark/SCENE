@@ -66,13 +66,13 @@ class SmtpInvitationMailerTest {
         .isEqualTo("ada@example.com");
     assertThat(((InternetAddress) message.getFrom()[0]).getAddress())
         .isEqualTo("no-reply@example.org");
-    assertThat(message.getSubject()).isEqualTo("[SCENE] 겨울 수련회 운영 멤버에 초대받았어요");
+    assertThat(message.getSubject()).isEqualTo("[SCENE] 겨울 수련회 운영자로 초대받았어요");
     String plain = part(message, "text/plain");
     String html = part(message, "text/html");
     String address = "https://scene.example.org" + LINK;
     assertThat(plain)
         .contains(address)
-        .contains("Grace <Hopper>님이 겨울 수련회 운영 멤버로 초대했어요. 역할: Staff")
+        .contains("Grace <Hopper>님이 겨울 수련회 운영자로 초대했어요. 역할: Staff")
         .contains("ada@example.com 계정으로 로그인해야")
         .contains("2026년 12월 2일 오후 3:00까지");
     assertThat(html).contains("href=\"" + address + "\"").contains("Grace &lt;Hopper&gt;");

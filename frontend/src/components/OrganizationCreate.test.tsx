@@ -72,7 +72,9 @@ describe("organization registration (DEC-097, #584)", () => {
 
     fireEvent.click(submit);
     fireEvent.click(screen.getByRole("button", { name: "권한이 있어요, 만들기" }));
-    expect(await screen.findByRole("heading", { name: "새빛교회의 행사" })).toBeInTheDocument();
+    // One organization: the list has no "OO의 행사" title (#656); the account menu names it.
+    expect(await screen.findByRole("heading", { level: 1, name: "행사" })).toBeInTheDocument();
+    expect((await screen.findAllByRole("button", { name: /^계정과 조직: 새빛교회/ })).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: "새 행사" })).toBeInTheDocument();
     const created = operatorRequests.find((request) => request.method === "POST" && request.url === "/api/v1/operator/spaces");
     expect(created?.body).toEqual({
@@ -88,7 +90,7 @@ describe("organization registration (DEC-097, #584)", () => {
     flags.prototypes = false;
     await login({ userId: OWNER, email: "owner@example.com" });
     renderAt("/register-organization");
-    expect(await screen.findByRole("heading", { name: "Local space의 행사" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "행사" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "교회·단체명" })).toBeNull();
   });
 
@@ -178,7 +180,9 @@ describe("organization information on settings (DEC-097)", () => {
     expect(put?.body).toEqual({ name: "새 이름 교회", region: "서울", contactPhone: "02-000-0000", leaderName: "박목사" });
     // The new name is the organization name everywhere: the settings frame reads the same list.
     renderAt("/events");
-    expect(await screen.findByRole("heading", { name: "새 이름 교회의 행사" })).toBeInTheDocument();
+    // One organization: the list has no "OO의 행사" title (#656); the account menu names it.
+    expect(await screen.findByRole("heading", { level: 1, name: "행사" })).toBeInTheDocument();
+    expect((await screen.findAllByRole("button", { name: /^계정과 조직: 새 이름 교회/ })).length).toBeGreaterThan(0);
   });
 
   it("shows a member who is not the OWNER only what they already receive, never the OWNER's form (#625)", async () => {
@@ -223,7 +227,9 @@ describe("contact number format (DEC-097, #584)", () => {
     expect(screen.queryByText("전화번호 형식을 확인해 주세요. 예: 010-1234-5678")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "교회·단체 만들기" }));
     fireEvent.click(screen.getByRole("button", { name: "권한이 있어요, 만들기" }));
-    expect(await screen.findByRole("heading", { name: "새빛교회의 행사" })).toBeInTheDocument();
+    // One organization: the list has no "OO의 행사" title (#656); the account menu names it.
+    expect(await screen.findByRole("heading", { level: 1, name: "행사" })).toBeInTheDocument();
+    expect((await screen.findAllByRole("button", { name: /^계정과 조직: 새빛교회/ })).length).toBeGreaterThan(0);
     renderAt("/organization");
     expect(await screen.findByRole("textbox", { name: "대표 연락처" })).toHaveValue("02-123-4567");
   });

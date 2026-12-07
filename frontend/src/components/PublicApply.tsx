@@ -8,6 +8,7 @@ import type { FormField } from "../api/forms";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
+import { CopyButton } from "./CopyButton";
 import { CompletionNotice } from "./CompletionNotice";
 import { ParticipantFrame } from "./ParticipantFrame";
 import { AnswerInput } from "./apply/AnswerInput";
@@ -167,7 +168,10 @@ function ApplyDone({
       <p className="participant-gate__body">
         다음에 다시 볼 때는 아래 주소에서 이름, 전화번호, 방금 정한 숫자 6자리를 넣고 들어와요. 다른 휴대폰에서도 돼요.
       </p>
-      <input className="participant-gate__input" readOnly aria-label="참가 주소" value={address} />
+      <div className="participant-gate__address">
+        <input className="participant-gate__input" readOnly aria-label="참가 주소" value={address} />
+        <CopyButton label="복사" aria-label="참가 주소 복사" copy={address} />
+      </div>
       <div className="participant-gate__actions">
         <Link className="scene-button scene-button--primary scene-button--size-40 scene-button--block" to={`/participate/${eventId}`}>
           내 신청 보기

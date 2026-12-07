@@ -115,7 +115,7 @@ function SignIn({ eventId, left, onSignedIn }: { eventId: string; left: boolean;
   const ready = name.trim().length > 0 && phone.replace(/\D/g, "").length >= 4 && pin.length === 6;
 
   return (
-    <ParticipantFrame title={left ? "나갔어요" : "내 신청 보기"}>
+    <ParticipantFrame title={left ? "나갔어요" : "들어가기"}>
       <p className="participant-gate__body">신청할 때 적은 이름과 전화번호, 직접 정한 숫자 6자리를 넣어 주세요.</p>
       <form
         className="participant-gate__form"

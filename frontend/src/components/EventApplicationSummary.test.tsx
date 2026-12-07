@@ -271,7 +271,7 @@ describe("신청 집계 screen", () => {
     expect(await screen.findByRole("heading", { name: "신청 집계" })).toBeInTheDocument();
   });
 
-  it("is reachable from 참가 현황", async () => {
+  it("has no second button on 참가 현황, whose 집계 tab counts the same (#656)", async () => {
     const retreat = seedRetreat();
     retreat.apply({ NAME: "하나", COHORT: "94" });
     await login({ userId: OWNER });
@@ -281,7 +281,7 @@ describe("신청 집계 screen", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole("link", { name: "신청 집계" }));
-    expect(await screen.findByRole("heading", { name: "신청 집계" })).toBeInTheDocument();
+    expect(await screen.findByRole("grid", { name: "신청자 명단" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "신청 집계" })).not.toBeInTheDocument();
   });
 });

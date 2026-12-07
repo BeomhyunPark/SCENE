@@ -83,6 +83,7 @@ export function EventList() {
       spaceId={spaces.space.spaceId}
       spaceName={spaces.space.name}
       mayCreate={mayCreateEvents(spaces.space.role)}
+      showSpaceName={(spaces.data?.items.length ?? 0) > 1}
       extra={collaborations}
     />
   );
@@ -157,7 +158,6 @@ function Collaborations({
           {/* 조직 아래에 붙을 때는 제목과 행의 조직 이름으로 충분해 설명을 두지 않는다(#483). */}
           {lead ? <p className="event-list__support">조직 멤버가 아니어도, 운영자로 함께하는 행사는 여기서 열 수 있어요.</p> : null}
         </div>
-        <p className="event-list__count">{`${items.length}개의 행사`}</p>
       </div>
       <GroupedRows
         items={items}
@@ -242,11 +242,14 @@ function EventRows({
   spaceId,
   spaceName,
   mayCreate,
+  showSpaceName,
   extra,
 }: {
   spaceId: string;
   spaceName: string;
   mayCreate: boolean;
+  /** "OO의 행사" only when the operator belongs to two or more organizations (#656). */
+  showSpaceName: boolean;
   extra?: ReactNode;
 }) {
   const [page, setPage] = useState(0);
@@ -269,13 +272,12 @@ function EventRows({
       }
     >
       <div className="event-list__body">
-        {/* 머리 "행사"를 되풀이하던 설명 줄은 뺐다(#483). 어느 조직인지와 개수만 한 번씩 남기고, 빈 목록에서는 개수 대신 빈 상태 안내가 말한다. */}
-        <div className="event-list__intro">
-          <h2 className="event-list__title">{spaceName}의 행사</h2>
-          {events.data && events.data.page.totalItems > 0 ? (
-            <p className="event-list__count">{`${events.data.page.totalItems}개의 행사`}</p>
-          ) : null}
-        </div>
+        {/* 머리 "행사"를 되풀이하던 설명 줄은 뺐다(#483). 개수는 목록이 보여 주고, 조직 이름은 조직을 오갈 수 있을 때만 남긴다(#656). */}
+        {showSpaceName ? (
+          <div className="event-list__intro">
+            <h2 className="event-list__title">{spaceName}의 행사</h2>
+          </div>
+        ) : null}
         {events.isPending ? <p className="event-list__support">불러오는 중이에요.</p> : null}
         {events.isError ? (
           <>

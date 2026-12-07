@@ -101,6 +101,18 @@
   color: var(--color-text-tertiary);
 }
 
+/* 신청 뒤 주소와 복사 버튼 한 줄 (#656). */
+.participant-gate__address {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.participant-gate__address .participant-gate__input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Read-only values (신청 뒤 주소, 고칠 수 없는 전화번호) keep border/default so they do not look editable. */
 input.participant-gate__input[readonly] {
   color: var(--color-text-secondary);

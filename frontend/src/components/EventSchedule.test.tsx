@@ -62,7 +62,7 @@ describe("operator schedule (C4)", () => {
     period();
     await openAs(0);
     expect(await screen.findByText("아직 공개하지 않았어요", {}, WAIT)).toBeInTheDocument();
-    fireEvent.click((await screen.findAllByRole("link", { name: "+ 일정 추가" }, WAIT))[0]);
+    fireEvent.click((await screen.findAllByRole("link", { name: "일정 추가" }, WAIT))[0]);
     const form = await screen.findByRole("form", { name: "일정 추가" }, WAIT);
     fireEvent.change(within(form).getByLabelText("시작"), { target: { value: "19:30" } });
     fireEvent.change(within(form).getByLabelText("끝 (선택)"), { target: { value: "21:30" } });
@@ -282,7 +282,7 @@ describe("ways into the schedule (C4)", () => {
     expect(link).toHaveAttribute("href", `/events/${EVENT}/schedule`);
     fireEvent.click(link);
     expect(await screen.findByRole("heading", { name: "일정표" }, WAIT)).toBeInTheDocument();
-    const menuLinks = screen.getAllByRole("link", { name: "일정" });
+    const menuLinks = screen.getAllByRole("link", { name: "일정표" });
     expect(menuLinks.some((link) => link.getAttribute("href") === `/events/${EVENT}/schedule`)).toBe(true);
   });
 });

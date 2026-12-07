@@ -79,7 +79,7 @@ function EndBody({
 
   const shell = (children: ReactNode, leading?: ReactNode) => (
     <OperatorShell
-      title={event.name}
+      title="행사 종료"
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${event.eventId}`}

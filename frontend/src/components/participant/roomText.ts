@@ -1,8 +1,9 @@
 import type { ParticipantRooms } from "../../api/participantRooms";
+import { participantLabel } from "../participantLabel";
 
-/** "박 · 95 · 남성" — only the parts that have a value. */
+/** "95 박 · 남성" — 또래 then 이름 as on 내 조 and the operator screens (#656), then the gender when there is one. */
 export function personLine(person: { name: string; cohort: string | null; gender?: string | null }): string {
-  return [person.name, person.cohort, person.gender ?? null].filter((part): part is string => Boolean(part)).join(" · ");
+  return [participantLabel(person), person.gender ?? null].filter((part): part is string => Boolean(part)).join(" · ");
 }
 
 /** 방 이름 옆의 작은 줄: 위치 메모와 방의 성별 구분. */

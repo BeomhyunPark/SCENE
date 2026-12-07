@@ -3,7 +3,7 @@ import { isCheckInQr, type CheckInResult } from "../api/checkIns";
 import { deskRoomText } from "../api/deskRoom";
 import { isApiError } from "../api/errors";
 import { Button } from "./Button";
-import { formatSubmittedAt } from "./eventFormat";
+import { formatPublishedAt } from "./eventFormat";
 import { participantLabel } from "./participantLabel";
 import { CameraError, startQrCamera, type CameraFailure } from "./qrCamera";
 import { isEventBlocked, type ActionDelivery, type CheckInAction } from "./useCheckInQueue";
@@ -230,7 +230,7 @@ function outcomeCopy(outcome: Outcome): { tone: "success" | "info" | "error"; la
     case "already": {
       const check = outcome.result.checkIn;
       const by = check.checkedInByDisplayName ? ` · ${check.checkedInByDisplayName}` : "";
-      return { tone: "info", label: "이미 체크인됨", detail: `처음 체크인 ${formatSubmittedAt(check.checkedInAt)}${by}` };
+      return { tone: "info", label: "이미 체크인됨", detail: `처음 체크인 ${formatPublishedAt(check.checkedInAt, new Date())}${by}` };
     }
     case "not-scene":
       return {

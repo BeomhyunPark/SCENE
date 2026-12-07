@@ -61,7 +61,7 @@ const pendingOrgMenus = [
 ] as const;
 
 /** Event operation menus live only inside an event (#376). */
-const eventOnlyMenus = ["행사 운영", "준비 업무", "현장 운영", "참가 현황", "운영 멤버", "조 편성"] as const;
+const eventOnlyMenus = ["행사 운영", "준비 업무", "현장 운영", "참가 현황", "운영자", "조 편성"] as const;
 
 /** The sidebar menu; the phone bottom bar repeats a few links, and jsdom shows both. */
 function sidebar() {
@@ -329,20 +329,20 @@ describe("phone menu drawer (#368)", () => {
     expect(accountButton).toHaveFocus();
   });
 
-  it("shows the event menus inside an event and opens 운영 멤버", () => {
+  it("shows the event menus inside an event and opens 운영자", () => {
     renderDrawerAt("/events/e1", true);
     const dialog = openDrawer();
     expect(within(dialog).getByRole("link", { name: "홈" })).toHaveAttribute("aria-current", "page");
-    for (const label of ["준비 업무", "참가 현황", "현장 운영", "조 편성", "운영 멤버", "설정"]) {
+    for (const label of ["준비 업무", "참가 현황", "현장 운영", "조 편성", "운영자", "설정"]) {
       expect(within(dialog).getByRole("link", { name: label })).toBeInTheDocument();
     }
     expect(within(dialog).queryByRole("link", { name: "다른 기능 시작" })).not.toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("link", { name: "운영 멤버" }));
+    fireEvent.click(within(dialog).getByRole("link", { name: "운영자" }));
     expect(screen.getByTestId("where")).toHaveTextContent("/events/e1/operators");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     const again = openDrawer();
-    expect(within(again).getByRole("link", { name: "운영 멤버" })).toHaveAttribute("aria-current", "page");
+    expect(within(again).getByRole("link", { name: "운영자" })).toHaveAttribute("aria-current", "page");
     expect(within(again).getByRole("link", { name: "홈" })).not.toHaveAttribute("aria-current");
   });
 

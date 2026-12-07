@@ -76,7 +76,7 @@ describe("event owner adds organization members (#363)", () => {
     const section = await addSection();
     const role = await within(section).findByLabelText("역할");
     expect(role).toHaveAccessibleDescription(
-      "Manager: 행사 시작·종료와 운영 멤버 관리만 빼고 모두 할 수 있어요 · Staff: 체크인과 보기만 할 수 있어요",
+      "Manager: 행사 시작·종료와 운영자 관리만 빼고 모두 할 수 있어요 · Staff: 체크인과 보기만 할 수 있어요",
     );
   });
 
@@ -187,7 +187,7 @@ describe("event owner adds organization members (#363)", () => {
 
     const dialog = await addSection();
     fireEvent.click(within(dialog).getByRole("radio", { name: "외부 협력자 초대" }));
-    expect(within(dialog).getByText(/같은 이메일로 로그인하면 운영 멤버가 돼요/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/같은 이메일로 로그인하면 운영자가 돼요/)).toBeInTheDocument();
     expect(within(dialog).getByLabelText("이메일")).toBeInTheDocument();
     expect(within(dialog).queryByLabelText("조직 멤버")).not.toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "초대 메일 보내기" })).toBeInTheDocument();

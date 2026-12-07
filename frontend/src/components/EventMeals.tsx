@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { readAtLabel } from "./eventFormat";
 import { Link, useParams } from "react-router";
 import { BackLink } from "./BackLink";
 import type { EventDetail } from "../api/events";
@@ -69,7 +70,7 @@ function MealsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         {counts.data ? (
           <div className="meals__refresh" role="status">
             <span>
-              {readAt(counts.dataUpdatedAt)}에 읽음{counts.isError ? " · 새로 읽지 못했어요" : ""}
+              {readAtLabel(counts.dataUpdatedAt)}{counts.isError ? " · 새로 읽지 못했어요" : ""}
             </span>
             <RetryButton loading={counts.isFetching} onClick={() => readAgain()}>
               새로 고침
@@ -168,6 +169,3 @@ function count(value: number): string {
   return value.toLocaleString("ko-KR");
 }
 
-function readAt(at: number): string {
-  return new Date(at).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit", second: "2-digit" });
-}

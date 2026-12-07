@@ -15,6 +15,7 @@ import {
   type ScheduleItem,
 } from "../api/schedule";
 import { Button } from "./Button";
+import { PlusIcon } from "./Icon";
 import { SegmentedControl } from "./SegmentedControl";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
@@ -63,7 +64,7 @@ export function ScheduleShell({
   const eventHref = `/events/${event.eventId}`;
   return (
     <OperatorShell
-      title={event.name}
+      title="일정표"
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
@@ -111,7 +112,6 @@ function Head({ context, actions }: { context: string; actions?: ReactNode }) {
   return (
     <section className="event-schedule__head" aria-label="일정표 현황">
       <div>
-        <h2 className="event-groups__title">일정표</h2>
         {context ? <p className="event-groups__context">{context}</p> : null}
       </div>
       {actions ? <div className="event-schedule__head-actions">{actions}</div> : null}
@@ -219,7 +219,10 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
           editable && !noPeriod ? (
             <>
               <Link className="scene-button scene-button--secondary scene-button--size-40 event-schedule__add" to={addHref}>
-                <span className="scene-button__label">+ 일정 추가</span>
+                <span className="scene-button__label">
+                  <PlusIcon />
+                  일정 추가
+                </span>
               </Link>
               {pasteAvailable ? (
                 <Link className="scene-button scene-button--secondary scene-button--size-40 event-schedule__add" to={`${eventHref}/schedule/paste`}>

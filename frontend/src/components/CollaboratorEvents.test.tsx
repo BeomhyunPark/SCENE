@@ -128,7 +128,7 @@ describe("event-only collaborators see and open their events (#387)", () => {
     await login({ userId: ADMIN.userId });
     openApp("/events");
 
-    expect(await screen.findByRole("heading", { name: "Local space의 행사" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "행사" })).toBeInTheDocument();
     const collab = await screen.findByRole("region", { name: "협력 중인 행사" });
     // Under the organization's list the section title and each row's organization say it; no extra line (#483).
     expect(within(collab).queryByText("다른 조직에서 운영자로 함께하는 행사예요.")).toBeNull();
@@ -144,7 +144,7 @@ describe("event-only collaborators see and open their events (#387)", () => {
   it("shows no collaboration section when every event is in the member's organization", async () => {
     await login({ userId: OWNER.userId });
     openApp("/events");
-    expect(await screen.findByRole("heading", { name: "Local space의 행사" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "행사" })).toBeInTheDocument();
     await waitFor(() =>
       expect(operatorRequests.some((request) => request.url.startsWith("/api/v1/operator/events?"))).toBe(true),
     );

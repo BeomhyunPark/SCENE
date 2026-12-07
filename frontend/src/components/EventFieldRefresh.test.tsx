@@ -56,7 +56,7 @@ describe("field refresh on the page (#408)", () => {
 
   it("shows another desk's check-in without a reload and says when it read", async () => {
     await open();
-    expect(screen.getByText(/에 읽음$/)).toBeInTheDocument();
+    expect(screen.getAllByText(/^\d{2}:\d{2} 기준$/).length).toBeGreaterThan(0);
     expect(rowBadge("94 김하늘")).toBe("미도착");
 
     // Another desk checks 김하늘 in on the server.

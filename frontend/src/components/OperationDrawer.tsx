@@ -17,7 +17,7 @@ import { getMe } from "../api/session";
 import { buildColumns, rowState, slotSummary } from "./applicantTable/model";
 import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
-import { formatSubmittedAt } from "./eventFormat";
+import { formatPublishedAt, formatSubmittedAt } from "./eventFormat";
 import { FIELD_STATE_LABELS } from "./fieldState";
 import { PinReset } from "./PinReset";
 import { Select } from "./Select";
@@ -238,7 +238,7 @@ export function OperationDrawer({
           <div className="operation-drawer__field">
             <span className="operation-drawer__label">현재 참가 상태</span>
             <p className="operation-drawer__value">
-              신청 접수 · {row.checkedInAt ? `도착 (${formatSubmittedAt(row.checkedInAt)})` : STATE_LABEL.get(rowState(row))}
+              신청 접수 · {row.checkedInAt ? `도착 (${formatPublishedAt(row.checkedInAt, new Date())})` : STATE_LABEL.get(rowState(row))}
             </p>
             <WithdrawApplication
               eventId={eventId}

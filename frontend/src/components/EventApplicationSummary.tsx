@@ -53,13 +53,13 @@ function SummaryBody({ event, spaceName }: { event: EventDetail; spaceName?: str
 
   return (
     <OperatorShell
-      title={event.name}
+      title="신청 집계"
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
       framed
       leading={
-        // 신청 집계 sits under 참가 현황 (/participants/summary, the 신청 집계 button in its toolbar), so the back
+        // 신청 집계 sits under 참가 현황 (/participants/summary, opened from 행사 홈), so the back
         // arrow goes up to 참가 현황 like 신청자 상세·직접 추가, also when opened from 행사 홈's link (#497).
         <BackLink to={`/events/${eventId}/participants`} label="참가 현황" />
       }
@@ -74,7 +74,6 @@ function SummaryBody({ event, spaceName }: { event: EventDetail; spaceName?: str
       <div className="event-home app-summary">
         <div className="app-summary__title">
           <div>
-            <h2>신청 집계</h2>
             <p>{context ? `${context} · ` : ""}제출된 신청을 지금 신청서 설정으로 세요.</p>
           </div>
         </div>

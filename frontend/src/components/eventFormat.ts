@@ -98,6 +98,7 @@ export function spaceRoleLabel(role: string): string {
 
 const publishedFormat = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
+  year: "numeric",
   month: "numeric",
   day: "numeric",
   hour: "2-digit",
@@ -105,10 +106,22 @@ const publishedFormat = new Intl.DateTimeFormat("ko-KR", {
   hourCycle: "h23",
 });
 
-/** Publish time in Korea time, like "12월 20일 18:00" (Figma 667:75536, participant 내 조). Empty when the value is not a time. */
-export function formatPublishedAt(iso: string): string {
+/**
+ * Publish time in Korea time, like "12월 20일 18:00" (Figma 667:75536, participant 내 조). Empty when the value is not a time.
+ * With `now`, a time from another year gets its year, like "2025년 12월 20일 18:00" (기록·체크인 기록, #656).
+ */
+export function formatPublishedAt(iso: string, now?: Date): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   const parts = Object.fromEntries(publishedFormat.formatToParts(date).map((part) => [part.type, part.value]));
-  return `${Number(parts.month)}월 ${Number(parts.day)}일 ${parts.hour}:${parts.minute}`;
+  const thisYear = now ? publishedFormat.formatToParts(now).find((part) => part.type === "year")?.value : parts.year;
+  const year = parts.year === thisYear ? "" : `${parts.year}년 `;
+  return `${year}${Number(parts.month)}월 ${Number(parts.day)}일 ${parts.hour}:${parts.minute}`;
+}
+
+const clockFormat = new Intl.DateTimeFormat("ko-KR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** When a live screen last read, like "00:02 기준" (현장 운영·식수 현황, #656). */
+export function readAtLabel(at: number): string {
+  return `${clockFormat.format(new Date(at))} 기준`;
 }

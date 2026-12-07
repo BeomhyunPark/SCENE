@@ -40,7 +40,6 @@ function EventHomeBody({
   spaceName?: string;
 }) {
   const eventId = event.eventId;
-  const title = event.name;
   const context = eventContext(event);
   const status = event.lifecycleStatus;
   const draftStatus = status === "DRAFT";
@@ -48,9 +47,9 @@ function EventHomeBody({
 
   return (
     <OperatorShell
-      title={title}
+      title="홈"
       spaceName={spaceName}
-      eventName={title}
+      eventName={event.name}
       eventHref={eventId ? `/events/${eventId}` : undefined}
       framed
       action={
@@ -206,7 +205,7 @@ function SummaryCards({ event }: { event: EventDetail }) {
       </div>
       {active ? <SummaryLink to={`/events/${eventId}/field`} label="현장 운영" {...field} /> : null}
       <SummaryLink to={`/events/${eventId}/tasks`} label="준비 업무" {...work} />
-      <SummaryLink to={`/events/${eventId}/schedule`} label="일정" {...plan} />
+      <SummaryLink to={`/events/${eventId}/schedule`} label="일정표" {...plan} />
       <SummaryLink to={`/events/${eventId}/notifications`} label="변경 요청" {...changes} />
     </section>
   );

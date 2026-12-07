@@ -6,13 +6,6 @@
   gap: 4px 12px;
 }
 
-.participant-schedule__updated {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font: var(--scene-body-s);
-  letter-spacing: 0;
-}
-
 .participant-schedule__days {
   display: flex;
   gap: 8px;

@@ -20,7 +20,7 @@ export function matchesPath(pathname: string, href?: string): boolean {
 
 /**
  * Organization sidebar: organization menus only (#376). Event operation menus (준비 업무, 현장 운영,
- * 참가 현황, 운영 멤버) live inside an event.
+ * 참가 현황, 운영자) live inside an event.
  *
  * `pending: true` hides a menu whose screen is not built yet (#495, 2026-11-25): it would only open the
  * "준비 중" page. Its address and that page stay, so a typed or saved address still explains itself.
@@ -150,9 +150,9 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
         item("meals", "식수 현황", note, `${eventHref}/meals`),
         item("groups", "조 편성", people, `${eventHref}/groups`),
         item("rooms", "숙소", bed, `${eventHref}/rooms`),
-        item("schedule", "일정", calendar, `${eventHref}/schedule`),
+        item("schedule", "일정표", calendar, `${eventHref}/schedule`),
         item("notices", "공지", envelope, `${eventHref}/notices`),
-        item("operators", "운영 멤버", briefcase, `${eventHref}/operators`),
+        item("operators", "운영자", briefcase, `${eventHref}/operators`),
       ],
     });
   }

@@ -8,7 +8,7 @@ import { queryKeys } from "../api/queryKeys";
 import type { ApplicantFrom } from "./applicantBack";
 import { LoadMoreButton } from "./LoadMoreButton";
 import { RetryButton } from "./RetryButton";
-import { formatSubmittedAt } from "./eventFormat";
+import { formatPublishedAt } from "./eventFormat";
 import { EventScreen } from "./EventScreen";
 import { HISTORY_FILTERS, historyAction, historyActor, historyCategory, historyHref } from "./eventHistory";
 import { OperatorShell } from "./OperatorShell";
@@ -102,7 +102,7 @@ function HistoryRow({ entry, href, from }: { entry: HistoryEntry; href: string |
       </span>
       <span className="event-history__meta">
         {historyActor(entry)} ·{" "}
-        <time dateTime={entry.occurredAt}>{formatSubmittedAt(entry.occurredAt)}</time>
+        <time dateTime={entry.occurredAt}>{formatPublishedAt(entry.occurredAt, new Date())}</time>
       </span>
     </span>
   );

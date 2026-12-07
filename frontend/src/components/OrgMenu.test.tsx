@@ -39,8 +39,8 @@ describe("organization menus outside an event (#376)", () => {
   it("opens 조직 from the sidebar, switches to 멤버, and goes back to the event list, never into an event", async () => {
     await login({ userId: OWNER });
     openApp("/events");
-    await screen.findByRole("heading", { name: "Local space의 행사" });
-    for (const label of ["준비 업무", "현장 운영", "참가 현황", "운영 멤버"]) {
+    await screen.findByRole("heading", { level: 1, name: "행사" });
+    for (const label of ["준비 업무", "현장 운영", "참가 현황", "운영자"]) {
       expect(sidebar().queryByRole("link", { name: label })).not.toBeInTheDocument();
       expect(bar().queryByRole("link", { name: label })).not.toBeInTheDocument();
     }
@@ -61,14 +61,14 @@ describe("organization menus outside an event (#376)", () => {
     fireEvent.click(screen.getByRole("button", { name: "뒤로" }));
     expect(await screen.findByRole("heading", { name: "조직에서 나가기" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "뒤로" }));
-    expect(await screen.findByRole("heading", { name: "Local space의 행사" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "행사" })).toBeInTheDocument();
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/events$/);
   });
 
   it("opens 조직 from the phone bottom bar", async () => {
     await login({ userId: OWNER });
     openApp("/events");
-    await screen.findByRole("heading", { name: "Local space의 행사" });
+    await screen.findByRole("heading", { level: 1, name: "행사" });
     fireEvent.click(bar().getByRole("link", { name: "조직" }));
     expect(await screen.findByRole("heading", { name: "조직에서 나가기" })).toBeInTheDocument();
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/organization$/);
@@ -99,7 +99,7 @@ describe("organization menus outside an event (#376)", () => {
   it.each(["/field", "/tasks", "/participants", "/operators"])("sends the old organization link %s to the event list", async (path) => {
     await login({ userId: OWNER });
     openApp(path);
-    expect(await screen.findByRole("heading", { name: "Local space의 행사" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "행사" })).toBeInTheDocument();
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/events$/);
   });
 

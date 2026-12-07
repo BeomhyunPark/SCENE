@@ -79,7 +79,7 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
 
   return (
     <OperatorShell
-      title={event.name}
+      title="회고"
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
@@ -89,7 +89,6 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
       }
     >
       <div className="event-flow">
-        <h2 className="event-flow__title">회고</h2>
         {retrospective.isPending ? <p className="event-flow__body">불러오는 중이에요.</p> : null}
         {retrospective.isError ? (
           <>

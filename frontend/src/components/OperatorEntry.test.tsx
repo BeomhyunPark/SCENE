@@ -22,7 +22,8 @@ function renderAt(path: string) {
 async function signIn() {
   renderAt("/login");
   fireEvent.click(await screen.findByRole("button", { name: "들어가기" }));
-  expect(await screen.findByRole("heading", { name: "Local space의 행사" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1, name: "행사" })).toBeInTheDocument();
+  await screen.findByRole("link", { name: "새 행사" });
 }
 
 describe("operator entry", () => {
@@ -34,8 +35,11 @@ describe("operator entry", () => {
 
   it("shows the space name and the seeded event after dev login", async () => {
     await signIn();
-    expect(await screen.findByText("1개의 행사")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Local event/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Local event/ })).toBeInTheDocument();
+    // One organization: its name is in the account menu, not a "Local space의 행사" title, and no count (#656).
+    expect(screen.getAllByRole("button", { name: /^계정과 조직: Local space/ }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("heading", { name: "Local space의 행사" })).toBeNull();
+    expect(screen.queryByText(/개의 행사/)).toBeNull();
     // The line that repeated the "행사" title is gone (#483).
     expect(screen.queryByText("준비 중인 행사와 종료된 기록을 한곳에서 관리해요.")).toBeNull();
   });
@@ -52,7 +56,9 @@ describe("operator entry", () => {
     fireEvent.change(document.getElementById("event-end-picker")!, { target: { value: "2026-10-25" } });
     fireEvent.change(screen.getByRole("textbox", { name: "장소" }), { target: { value: "드림홀" } });
     fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
-    expect(await screen.findByRole("heading", { name: "가을 수련회" })).toBeInTheDocument();
+    // The event home is titled 홈; the event name is in the event switcher (#656).
+    expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
+    expect(screen.getAllByText("가을 수련회").length).toBeGreaterThan(0);
     expect(screen.getByText("2026년 10월 24일 – 2026년 10월 25일 · 드림홀")).toBeInTheDocument();
     const created = operatorRequests.find((request) => request.method === "POST");
     expect(created?.body).toEqual({
@@ -126,7 +132,7 @@ describe("operator entry", () => {
     fireEvent.click(screen.getAllByRole("button", { name: /^계정과 조직/ })[0]);
     fireEvent.click(screen.getByRole("menuitem", { name: "로그아웃" }));
     expect(await screen.findByRole("heading", { name: "SCENE 시작하기" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Local space의 행사" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "행사" })).toBeNull();
     await expect(getMe()).rejects.toMatchObject({ status: 401 });
   });
 
@@ -136,7 +142,7 @@ describe("operator entry", () => {
     fireEvent.click(screen.getAllByRole("button", { name: /^계정과 조직/ })[0]);
     fireEvent.click(screen.getByRole("menuitem", { name: "로그아웃" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("로그아웃하지 못했어요. 다시 시도해 주세요.");
-    expect(screen.getByRole("heading", { name: "Local space의 행사" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "행사" })).toBeInTheDocument();
   });
 
   it("treats an already ended session as signed out", async () => {
@@ -165,7 +171,9 @@ describe("operator entry", () => {
       target: { value: "이름만" },
     });
     fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
-    expect(await screen.findByRole("heading", { name: "이름만" })).toBeInTheDocument();
+    // The event home is titled 홈; the event name is in the event switcher (#656).
+    expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
+    expect(screen.getAllByText("이름만").length).toBeGreaterThan(0);
     const created = operatorRequests.find((request) => request.method === "POST");
     expect(created?.body).toEqual({ name: "이름만" });
     expect(created?.response).toMatchObject({ eventType: null });

@@ -291,7 +291,8 @@ export function conditionSummary(condition: ShowWhen | null, fields: FormField[]
 
 function clauseSummary(condition: Condition, fields: FormField[]): string {
   const target = fields.find((field) => field.fieldId === condition.fieldId);
-  if (!target) return "찾을 수 없는 질문의 답이 맞을 때";
+  // The question the condition points at was deleted (#656: said plainly, inside "… 보여요").
+  if (!target) return "지운 질문의 답이 맞을 때";
   if ("equals" in condition) return `'${target.label}'에 ${condition.equals ? "예" : "아니오"}일 때`;
   const labels = condition.optionIds
     .map((id) => target.config.options?.find((option) => option.optionId === id)?.label)

@@ -293,33 +293,6 @@
 }
 
 /* 공지 목록 (공지 탭, 홈 "최신 공지"): one surface with rows split by a hairline (#485), not a box per notice. */
-.participant-shell .notices__rows {
-  gap: 0;
-  overflow: hidden;
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-default);
-  border-radius: 12px;
-}
-
-.participant-shell .notices__rows > li + li {
-  border-top: 1px solid var(--color-border-default);
-}
-
-.participant-shell .notice-row {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.participant-shell .notice-row:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: -2px;
-}
-
-.participant-shell .notice-row--important {
-  box-shadow: inset 4px 0 0 var(--color-danger-fg);
-}
-
 /* Inside a home card the card is already the surface: rows sit flush, no box in a box. */
 .participant-card .notices__rows {
   background: transparent;

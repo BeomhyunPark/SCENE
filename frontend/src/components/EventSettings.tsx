@@ -26,7 +26,7 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
 
   return (
     <OperatorShell
-      title={event.name}
+      title="행사 설정"
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${event.eventId}`}
@@ -36,7 +36,6 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
       }
     >
       <div className="event-flow">
-        <h2 className="event-flow__title">행사 설정</h2>
         <EventInfoForm event={event} />
         {owner.isPending ? <p className="event-flow__body">불러오는 중이에요.</p> : null}
         {owner.isError ? (

@@ -375,7 +375,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
 
   return (
     <OperatorShell
-      title={event.name}
+      title="신청서 설정"
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventId ? `/events/${eventId}` : undefined}
