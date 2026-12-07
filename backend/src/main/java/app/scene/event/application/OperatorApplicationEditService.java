@@ -35,6 +35,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -46,7 +47,9 @@ import tools.jackson.databind.node.ObjectNode;
  * switches are not read, only the name and phone are required, and consent and hidden answers are
  * carried over. Locks are taken event row first, then the participant, like withdraw and restore.
  * Audit and notifications are in the same transaction; answer values, names, phones and the
- * temporary number are not in them.
+ * temporary number are not in them. An edit by an operator without effective {@code
+ * PARTICIPANT_CONTACT_READ} keeps every phone answer as stored, whatever the body sends (#662): the
+ * operator never saw the number, so they cannot replace it, while the other answers still change.
  */
 @Service
 public class OperatorApplicationEditService {
@@ -114,10 +117,11 @@ public class OperatorApplicationEditService {
     if (target == null) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
-    if (!allows(opened, actorId)) {
+    if (!allows(opened, actorId, Permission.PARTICIPANT_WRITE)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     int expected = expectedRevision(body);
+    boolean contactVisible = allows(opened, actorId, Permission.PARTICIPANT_CONTACT_READ);
     EventRow event = events.getForUpdate(spaceId, eventId);
     if ("ARCHIVED".equals(event.lifecycleStatus())) {
       throw new SceneException(ErrorCode.EVENT_ARCHIVED);
@@ -134,8 +138,11 @@ public class OperatorApplicationEditService {
       throw stale(latest);
     }
     List<FieldDefinition> fields = fields(spaceId, eventId, latest.formId());
-    List<AnswerEvaluator.Answer> answers =
-        AnswerEvaluator.evaluateForOperator(answersOnly(body), fields);
+    JsonNode submitted = answersOnly(body);
+    if (!contactVisible) {
+      submitted = keepContacts(submitted, fields, spaceId, eventId, applicationId);
+    }
+    List<AnswerEvaluator.Answer> answers = AnswerEvaluator.evaluateForOperator(submitted, fields);
     ParticipantIdentity participant =
         participants
             .findById(spaceId, eventId, participantId)
@@ -203,7 +210,7 @@ public class OperatorApplicationEditService {
   @Transactional
   public Added add(UUID actorId, UUID eventId, JsonNode body) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!allows(opened, actorId)) {
+    if (!allows(opened, actorId, Permission.PARTICIPANT_WRITE)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     UUID spaceId = opened.location().spaceId();
@@ -283,18 +290,53 @@ public class OperatorApplicationEditService {
     return new Added(applicationId, participantId, 1, temporary);
   }
 
-  private boolean allows(EventAccessGate.Opened opened, UUID actorId) {
+  private boolean allows(EventAccessGate.Opened opened, UUID actorId, Permission permission) {
     if (opened.eventRole() == null) {
       return false;
     }
     EventLocation location = opened.location();
     String effect =
         permissions
-            .findEffect(
-                location.spaceId(), location.id(), actorId, Permission.PARTICIPANT_WRITE.name())
+            .findEffect(location.spaceId(), location.id(), actorId, permission.name())
             .orElse(null);
     return PermissionEvaluator.allows(
-        Permission.PARTICIPANT_WRITE, opened.eventRole(), opened.authorityEnded(), effect);
+        permission, opened.eventRole(), opened.authorityEnded(), effect);
+  }
+
+  /**
+   * The body with every phone answer replaced by the stored one (#662): sent phone answers are
+   * dropped, stored ones are put back. A malformed body is left for the evaluator to refuse.
+   */
+  private JsonNode keepContacts(
+      JsonNode body, List<FieldDefinition> fields, UUID spaceId, UUID eventId, UUID applicationId) {
+    JsonNode sent = body.get("answers");
+    if (sent == null || !sent.isArray()) {
+      return body;
+    }
+    List<String> contactIds = new ArrayList<>();
+    for (FieldDefinition field : fields) {
+      if (ApplicationTableService.isPhone(
+          field.systemKey(), field.answerType().name(), field.config())) {
+        contactIds.add(field.fieldId().toString());
+      }
+    }
+    ObjectNode copy = ((ObjectNode) body).deepCopy();
+    ArrayNode answers = copy.putArray("answers");
+    for (JsonNode answer : sent) {
+      JsonNode fieldId = answer == null ? null : answer.get("fieldId");
+      if (fieldId != null && fieldId.isString() && contactIds.contains(fieldId.asString())) {
+        continue;
+      }
+      answers.add(answer);
+    }
+    for (ApplicationAnswerRow stored : applications.findAnswers(spaceId, eventId, applicationId)) {
+      if (contactIds.contains(stored.fieldId().toString())) {
+        ObjectNode kept = answers.addObject();
+        kept.put("fieldId", stored.fieldId().toString());
+        kept.set("value", json.readTree(stored.value()));
+      }
+    }
+    return copy;
   }
 
   /** The phone already belongs to a participant: point at their latest application. */
