@@ -31,14 +31,6 @@
   letter-spacing: 0;
 }
 
-.event-list__count {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font: var(--scene-body-m);
-  letter-spacing: 0;
-  white-space: nowrap;
-}
-
 .event-list__empty {
   display: flex;
   flex-direction: column;

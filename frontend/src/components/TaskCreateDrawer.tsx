@@ -12,7 +12,7 @@ import "./TaskCreateDrawer.css";
 
 /**
  * 새 업무 만들기 (#493, Figma P07-D02 264:26418): 오른쪽에서 열리는 520px 서랍, 휴대폰에선 화면 전체.
- * 서버가 받는 칸(업무명·담당자·시작일·마감일)만 둔다. Figma의 분류·설명·체크리스트·첨부파일은 서버에 없어 넣지 않았다.
+ * 서버가 받는 칸(업무 제목·담당자·시작일·마감일)만 둔다. 라벨은 Figma의 "업무명" 대신 "업무 제목"(#656). Figma의 분류·설명·체크리스트·첨부파일은 서버에 없어 넣지 않았다.
  * 월 달력에서 날짜를 골라 열면(#475) 기간이 채워진 채로 열린다.
  */
 export function TaskCreateDrawer({
@@ -41,7 +41,7 @@ export function TaskCreateDrawer({
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
 
-  // 포커스는 업무명 칸으로 들어오고, Tab은 서랍 안에서 돌고, Esc로 닫히며, 닫으면 연 버튼으로 돌아간다.
+  // 포커스는 업무 제목 칸으로 들어오고, Tab은 서랍 안에서 돌고, Esc로 닫히며, 닫으면 연 버튼으로 돌아간다.
   const panel = useRef<HTMLDivElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const closeRef = useRef(onClose);
@@ -132,7 +132,7 @@ export function TaskCreateDrawer({
         <form className="task-create__form" noValidate={false} onSubmit={(form) => void submit(form)}>
           <div className="task-create__body">
             <div className="task-create__field">
-              <label htmlFor={nameId}>업무명</label>
+              <label htmlFor={nameId}>업무 제목</label>
               <input
                 id={nameId}
                 ref={nameInput}

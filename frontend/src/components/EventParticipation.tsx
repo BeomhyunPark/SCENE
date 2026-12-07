@@ -3,8 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { BackLink } from "./BackLink";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
-import checklist from "../assets/event-home/checklist.svg";
-import dateIcon from "../assets/event-home/date.svg";
 import { ApplicantsExport } from "./ApplicantsExport";
 import { ButtonLink } from "./ButtonLink";
 import { OperatorShell } from "./OperatorShell";
@@ -24,9 +22,6 @@ import { EventScreen } from "./EventScreen";
 import { eventContext } from "./eventFormat";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
-
-// "QR로 공유하기"(누를 곳 없음)와 "참가자 직접 추가"(위 "참가자 추가"와 같은 곳)는 #483에서 뺐다.
-const ways = [{ title: "신청 링크 만들기", detail: "공유할 주소를 만들어요", badge: "시작", action: "준비" }];
 
 export function EventParticipation() {
   const { eventId = "" } = useParams();
@@ -112,13 +107,6 @@ function Applicants({
         }
         actions={
           <>
-            {/* 신청 집계 (#251): a secondary toolbar button, as 정렬·필터 on 1325:5059. */}
-            <Link
-              className="scene-button scene-button--secondary scene-button--size-40 event-home__summary-link"
-              to={`/events/${eventId}/participants/summary`}
-            >
-              신청 집계
-            </Link>
             {/* 신청서 설정 (#497): the way to open/close applications and edit questions, in sight on the toolbar. */}
             <Link
               className="scene-button scene-button--secondary scene-button--size-40 event-home__summary-link"
@@ -185,8 +173,8 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
             <p className="event-home__facts">{context}</p>
           </div>
         ) : null}
-        {/* 참가자를 받는 방법 (#497, #483 제안 3): only while nobody has applied. With applicants the
-            table toolbar carries 신청서 설정 and 주소·QR. */}
+        {/* Only while nobody has applied (#497). With applicants the table toolbar carries 신청서 설정 and 주소·QR.
+            The "참가자를 받는 방법" cards are gone (#656): they all led to the same 신청서 설정. */}
         <Applicants
           eventId={eventId}
           eventStatus={event.lifecycleStatus}
@@ -207,28 +195,6 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
                   </ButtonLink>
                 </div>
               </section>
-              <div className="event-home__work-intro">
-                <h2>참가자를 받는 방법</h2>
-                <p>행사에 맞는 방법으로 시작해 보세요.</p>
-              </div>
-              <div className="event-home__cards">
-                {ways.map((item) => (
-                  <Link key={item.title} className="event-home__card scene-press scene-press--card" to={setupPath} aria-label={item.title}>
-                    <span className="event-home__chip">{item.badge}</span>
-                    <span className="event-home__card-title">{item.title}</span>
-                    <span className="event-home__card-meta">
-                      <span>
-                        <img src={dateIcon} alt="" />
-                        {item.detail}
-                      </span>
-                      <span>
-                        <img src={checklist} alt="" />
-                        {item.action}
-                      </span>
-                    </span>
-                  </Link>
-                ))}
-              </div>
               <p className="event-home__note">참가자는 SCENE 계정 없이 링크나 QR로 신청해요.</p>
             </>
           }

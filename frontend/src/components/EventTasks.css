@@ -31,10 +31,6 @@
   margin-left: auto;
 }
 
-.event-tasks__plus {
-  margin-right: 6px;
-}
-
 .event-tasks__rows {
   display: flex;
   flex-direction: column;

@@ -29,13 +29,13 @@ describe("event tasks", () => {
     expect(await screen.findByRole("link", { name: /안내문 출력/ }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByText("1/2")).toBeInTheDocument();
     // The create form waits behind "+ 업무 추가" (#493, Figma P07-D02).
-    expect(screen.queryByRole("textbox", { name: "업무명" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "업무 제목" })).not.toBeInTheDocument();
     const opener = await screen.findByRole("button", { name: "업무 추가" });
     opener.focus();
     fireEvent.click(opener);
     const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
-    expect(within(drawer).getByRole("textbox", { name: "업무명" })).toHaveFocus();
-    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무명" }), {
+    expect(within(drawer).getByRole("textbox", { name: "업무 제목" })).toHaveFocus();
+    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), {
       target: { value: "간식 구매" },
     });
     fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
@@ -60,7 +60,7 @@ describe("event tasks", () => {
     renderTasks();
     fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }, { timeout: 4000 }));
     const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
-    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무명" }), { target: { value: "현수막 주문" } });
+    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: "현수막 주문" } });
     const assignee = within(drawer).getByRole("combobox", { name: "담당자" });
     fireEvent.click(assignee);
     fireEvent.click(await screen.findByRole("option", { name: "Local manager" }));
@@ -99,7 +99,7 @@ describe("task month (#475)", () => {
   async function addDated(title: string, startDate: string, dueDate: string) {
     fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }, { timeout: 4000 }));
     const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
-    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무명" }), { target: { value: title } });
+    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: title } });
     fireEvent.change(within(drawer).getByLabelText("시작일"), { target: { value: startDate } });
     fireEvent.change(within(drawer).getByLabelText("마감일"), { target: { value: dueDate } });
     fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
@@ -147,7 +147,7 @@ describe("task month (#475)", () => {
     const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
     expect(within(drawer).getByLabelText("시작일")).toHaveValue("2027-01-14");
     expect(within(drawer).getByLabelText("마감일")).toHaveValue("2027-01-16");
-    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무명" }), { target: { value: "차량 배차표" } });
+    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: "차량 배차표" } });
     fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
     expect((await within(grid).findAllByRole("button", { name: "차량 배차표" }, { timeout: 4000 })).length).toBeGreaterThan(0);
     const created = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/tasks")).at(-1);
@@ -172,7 +172,7 @@ describe("task month (#475)", () => {
     renderTasks();
     fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }, { timeout: 4000 }));
     const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
-    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무명" }), { target: { value: "거꾸로" } });
+    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: "거꾸로" } });
     fireEvent.change(within(drawer).getByLabelText("시작일"), { target: { value: "2027-01-20" } });
     fireEvent.change(within(drawer).getByLabelText("마감일"), { target: { value: "2027-01-10" } });
     // The date fields bound each other, so the browser stops the form before it is sent.

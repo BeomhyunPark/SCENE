@@ -152,7 +152,7 @@ function NoticeRow({ eventId, notice }: { eventId: string; notice: OperatorNotic
         ? `발행 ${noticeStamp(notice.publishedAt)}`
         : `보관 ${noticeStamp(notice.archivedAt)}`;
   return (
-    <Link className={`notice-row scene-press scene-press--card${notice.important ? " notice-row--important scene-press--keep-border" : ""}`} to={noticesHref(eventId, notice.noticeId)}>
+    <Link className={`notice-row scene-press scene-press--row${notice.important ? " notice-row--important" : ""}`} to={noticesHref(eventId, notice.noticeId)}>
       <NoticeBadges notice={notice} />
       <span className="notice-row__title">{notice.title}</span>
       <span className="notice-row__preview">{notice.body}</span>

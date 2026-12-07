@@ -1,11 +1,11 @@
 import type { RosterItem } from "../api/checkIns";
-import { formatSubmittedAt } from "./eventFormat";
+import { formatPublishedAt } from "./eventFormat";
 
-/** "2027. 1. 15. 10:42 · Local staff · QR" for a check-in, a short line for a cancelled one. */
+/** "1월 15일 10:42 · Local staff · QR" (the year only when it is not this year, #656) for a check-in, a short line for a cancelled one. */
 export function checkInRecord(item: RosterItem): string | null {
   if (item.checkIn?.status === "CHECKED_IN") {
     return [
-      formatSubmittedAt(item.checkIn.checkedInAt),
+      formatPublishedAt(item.checkIn.checkedInAt, new Date()),
       item.checkIn.checkedInByDisplayName ?? "",
       item.checkIn.method === "QR" ? "QR" : "",
     ]

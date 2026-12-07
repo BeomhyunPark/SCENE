@@ -38,7 +38,7 @@ import { roomNoticeSuffix } from "../api/deskRoom";
 import { checkInRecord } from "./fieldCheckInRecord";
 import { FieldRosterRow, RowAction, StatusChip } from "./FieldRosterRow";
 import { EventScreen } from "./EventScreen";
-import { eventContext, formatSubmittedAt } from "./eventFormat";
+import { eventContext, formatPublishedAt, readAtLabel } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { pickJosa } from "./josa";
 import { participantLabel } from "./participantLabel";
@@ -305,10 +305,10 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             disabled={!queue.online}
             onClick={() => void refreshNow()}
           >
-            <span aria-hidden="true">{readAt ? `확인 ${formatReadChip(readAt)}` : "확인 –"}</span>
+            <span aria-hidden="true">{readAt ? readAtLabel(readAt) : "–"}</span>
           </button>
           <p className="event-field__sr-only" id="field-read-at">
-            {readAt ? `${formatReadAt(readAt)}에 읽음` : "아직 읽지 못했어요"}
+            {readAt ? readAtLabel(readAt) : "아직 읽지 못했어요"}
           </p>
         </header>
 
@@ -798,15 +798,6 @@ function lastReadAt(summaryAt: number, listAt: number | undefined): number | nul
   return reads.length === 2 ? Math.min(...reads) : null;
 }
 
-/** "14:50" for the head chip, as in Figma OM01 (622:10). */
-function formatReadChip(at: number): string {
-  return new Date(at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
-}
-
-function formatReadAt(at: number): string {
-  return new Date(at).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit", second: "2-digit" });
-}
-
 function blockedReason(status: LifecycleStatus, mayWrite: boolean, permissionsPending: boolean): string | null {
   if (status === "DRAFT") return "행사를 시작하면 체크인할 수 있어요. 지금은 명단만 볼 수 있어요.";
   if (status === "ENDED") return "종료된 행사라 체크인과 취소를 할 수 없어요.";
@@ -867,7 +858,7 @@ function checkInNotice(result: CheckInResult): Notice {
     const by = result.checkIn.checkedInByDisplayName ? ` · ${result.checkIn.checkedInByDisplayName}` : "";
     return {
       tone: "info",
-      text: `${name} 님은 이미 체크인했어요 (${formatSubmittedAt(result.checkIn.checkedInAt)}${by}).${roomNoticeSuffix(result.room, result.lodging)}`,
+      text: `${name} 님은 이미 체크인했어요 (${formatPublishedAt(result.checkIn.checkedInAt, new Date())}${by}).${roomNoticeSuffix(result.room, result.lodging)}`,
     };
   }
   // 방 (G5 #460): the desk can tell the room right after the check-in.

@@ -43,7 +43,9 @@ describe("event participation applicants", () => {
     openApp(`/events/${EVENT}/participants`);
 
     expect(await screen.findByRole("heading", { name: "아직 참가자가 없어요." })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "참가자를 받는 방법" })).toBeInTheDocument();
+    // #656: the "참가자를 받는 방법" cards are gone; the empty state alone leads to 신청서 설정.
+    expect(screen.queryByRole("heading", { name: "참가자를 받는 방법" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "참가 신청 준비" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "신청자" })).not.toBeInTheDocument();
     expect(operatorRequests.some((request) => request.url.startsWith(`/api/v1/operator/events/${EVENT}/applications`))).toBe(true);
   });
@@ -145,18 +147,13 @@ describe("event participation applicants", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("신청을 찾을 수 없어요.");
   });
 
-  it("opens 행사 설정 from the header and keeps one card per way in (#483)", async () => {
+  it("opens 행사 설정 from the header", async () => {
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/participants`);
 
-    expect(await screen.findByRole("heading", { name: "참가자를 받는 방법" })).toBeInTheDocument();
-    // The dead QR card and the second road to 참가자 추가 are gone; 신청 링크 만들기 still opens 신청 설정.
-    expect(screen.queryByRole("button", { name: "QR로 공유하기" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "참가자 직접 추가" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "신청 링크 만들기" })).toBeInTheDocument();
-
+    expect(await screen.findByRole("heading", { name: "아직 참가자가 없어요." })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "행사 설정" }));
-    expect(await screen.findByRole("heading", { level: 2, name: "행사 설정" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "행사 설정" })).toBeInTheDocument();
   });
 
   it("opens the addresses from 주소·QR, gives focus back on Esc, and keeps 신청서 설정 on the toolbar (#497)", async () => {

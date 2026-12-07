@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import { login } from "../api/session";
 import { localEvent, localSpace, localUsers } from "../mocks/fixtures/seed";
-import { addEvent, eventById } from "../mocks/operatorStore";
+import { addEvent, addMembership, addSpace, eventById } from "../mocks/operatorStore";
 
 const OWNER = localUsers[0];
 
@@ -34,7 +34,10 @@ describe("EventList (#610)", () => {
       </MemoryRouter>,
     );
 
-    await screen.findByText("3개의 행사");
+    await screen.findByRole("link", { name: /가을 수련회/ });
+    // No count line and, with one organization, no "OO의 행사" title (#656).
+    expect(screen.queryByText(/개의 행사/)).toBeNull();
+    expect(screen.queryByRole("heading", { level: 2, name: /의 행사$/ })).toBeNull();
     const lists = screen.getAllByRole("list").filter((list) => list.classList.contains("event-list__rows"));
     expect(lists).toHaveLength(2);
     const open = within(lists[0]).getAllByRole("link");
@@ -49,5 +52,20 @@ describe("EventList (#610)", () => {
     expect(closed).toHaveClass("event-list__row--ended");
     expect(within(closed).getByText(localEvent.name)).toBeInTheDocument();
     expect(within(closed).getByText("종료")).toHaveClass("event-list__status--neutral");
+  });
+
+  it("titles the list with the organization only when the operator belongs to two or more (#656)", async () => {
+    const other = crypto.randomUUID();
+    addSpace(other, "Zeta church");
+    addMembership(other, OWNER.userId, "MEMBER");
+    await login({ userId: OWNER.userId });
+    render(
+      <MemoryRouter initialEntries={["/events"]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Local space의 행사" })).toBeInTheDocument();
+    expect(screen.queryByText(/개의 행사/)).toBeNull();
   });
 });

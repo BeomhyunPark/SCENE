@@ -80,7 +80,7 @@ describe("현장 운영 도착 · 미도착 · 도착 예정", () => {
     expect(screen.getByRole("listitem", { name: "96 세찬" }).textContent?.match(/도착 예정/g)).toHaveLength(1);
     expect(screen.getByRole("listitem", { name: "95 두리" })).not.toHaveTextContent("일차");
     expect(screen.getByRole("listitem", { name: "94 하나" })).not.toHaveTextContent("일차");
-    for (const gone of ["왔어야 함", "올 예정", "참석 칸", "예정 모름", "체크인 완료", "미완료", "끼니", "기준", "식수 현황 보기"]) {
+    for (const gone of ["왔어야 함", "올 예정", "참석 칸", "예정 모름", "체크인 완료", "미완료", "끼니", "식수 현황 보기"]) {
       expect(screen.queryByText(new RegExp(gone))).not.toBeInTheDocument();
     }
 

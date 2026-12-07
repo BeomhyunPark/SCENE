@@ -10,6 +10,7 @@ import { listTasks, type TaskListItem } from "../api/tasks";
 import { taskSuggester as defaultSuggester } from "../ai/taskSuggestions";
 import type { TaskSuggester } from "../ai/taskSuggestions";
 import { Button } from "./Button";
+import { PlusIcon } from "./Icon";
 import { SegmentedControl } from "./SegmentedControl";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
@@ -120,7 +121,8 @@ function TaskList({
             ) : null}
             {canWrite ? (
               <Button type="button" variant="primary" size={40} className="event-tasks__add" onClick={() => setCreating({ startDate: "", dueDate: "" })}>
-                <span className="event-tasks__plus" aria-hidden="true">+</span>업무 추가
+                <PlusIcon />
+                업무 추가
               </Button>
             ) : null}
           </div>
