@@ -1,0 +1,8 @@
+1440 month url: http://localhost:5200/events/00000000-0000-4000-8000-000000000020/tasks?view=month&month=2027-01
+1440 detail url: http://localhost:5200/events/00000000-0000-4000-8000-000000000020/tasks/57a25964-7d71-4ad2-8fd3-c7366b65a7c1
+1440 after arrow: http://localhost:5200/events/00000000-0000-4000-8000-000000000020/tasks?view=month&month=2027-01 | 1월 shown: true
+1440 after browser back: http://localhost:5200/events/00000000-0000-4000-8000-000000000020/tasks?view=month&month=2027-01 | 1월 shown: true
+390 month url: http://localhost:5200/events/00000000-0000-4000-8000-000000000020/tasks?view=month&month=2027-01
+390 detail url: http://localhost:5200/events/00000000-0000-4000-8000-000000000020/tasks/30efda41-a8ee-4a94-9d39-e35b2c7683a8
+390 after arrow: http://localhost:5200/events/00000000-0000-4000-8000-000000000020/tasks?view=month&month=2027-01 | 1월 shown: true
+390 after browser back: http://localhost:5200/events/00000000-0000-4000-8000-000000000020/tasks?view=month&month=2027-01 | 1월 shown: true

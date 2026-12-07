@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { BackLink } from "./BackLink";
 import type { EventDetail } from "../api/events";
 import { getMyPermissions } from "../api/operators";
@@ -71,7 +71,16 @@ function TaskList({
     queryKey: queryKeys.tasks(eventId, 0),
     queryFn: () => listTasks(eventId, { page: 0, size: 50 }),
   });
-  const [view, setView] = useState<View>("list");
+  // 보던 보기와 달은 주소에 둔다(#694): 상세에서 돌아와도 월·보던 달 그대로.
+  const [params, setParams] = useSearchParams();
+  const view: View = params.get("view") === "month" ? "month" : "list";
+  const monthParam = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(params.get("month") ?? "");
+  const shownMonth = monthParam ? { year: Number(monthParam[1]), month: Number(monthParam[2]) } : undefined;
+  const setView = (next: View) =>
+    setParams(next === "month" ? { view: "month" } : {}, { replace: true });
+  const setMonth = (next: { year: number; month: number }) =>
+    setParams({ view: "month", month: `${next.year}-${String(next.month).padStart(2, "0")}` }, { replace: true });
+  const location = useLocation();
   const wide = useWideMonth();
   const [today] = useState(() => localDate(Date.now()));
   // 만들기 서랍 (#493, P07-D02): 오른쪽 위 버튼이나 월 달력에서 고른 기간으로 연다.
@@ -84,7 +93,7 @@ function TaskList({
   }
   const canWrite = permissions.data?.effective.includes("TASK_WRITE") ?? false;
   const open = panelOpen;
-  const openTask = (taskId: string) => navigate(`/events/${eventId}/tasks/${taskId}`);
+  const openTask = (taskId: string) => navigate(`/events/${eventId}/tasks/${taskId}`, { state: { back: location.search } });
 
   return (
     <OperatorShell
@@ -134,6 +143,8 @@ function TaskList({
               period={{ startDate: event.startDate, endDate: event.endDate }}
               today={today}
               wide={wide}
+              month={shownMonth}
+              onMonthChange={setMonth}
               onOpen={openTask}
               onPick={
                 canWrite
