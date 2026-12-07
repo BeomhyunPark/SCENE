@@ -42,7 +42,6 @@ function EventHomeBody({
   const eventId = event.eventId;
   const context = eventContext(event);
   const status = event.lifecycleStatus;
-  const draftStatus = status === "DRAFT";
   const closed = status === "ENDED" || status === "ARCHIVED";
 
   return (
@@ -62,14 +61,6 @@ function EventHomeBody({
         <div className="event-home__context">
           <div>
             {context ? <p className="event-home__facts">{context}</p> : null}
-            {/* The badge carries the status; this line only leads to 회고 while the event runs. */}
-            {draftStatus || closed ? null : (
-              <p className="event-home__state">
-                <Link className="event-home__retrospective scene-press scene-press--text" to={`/events/${eventId}/retrospective`}>
-                  회고
-                </Link>
-              </p>
-            )}
           </div>
           <span className="event-home__badge">{lifecycleLabel(status)}</span>
         </div>

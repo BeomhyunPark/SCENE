@@ -78,6 +78,11 @@ describe("event home dashboard", () => {
     expect(screen.getByRole("link", { name: "모두 보기" })).toHaveAttribute("href", `/events/${EVENT}/notices`);
   });
 
+  it("has no 회고 link while the event runs", async () => {
+    await openHome("ACTIVE");
+    expect(screen.queryByRole("link", { name: "회고" })).not.toBeInTheDocument();
+  });
+
   it("drops 지금 할 일 and 다가오는 일정 on an ended event and keeps 회고", async () => {
     await openHome("ENDED");
     expect(screen.getByRole("heading", { name: "행사가 종료됐어요" })).toBeInTheDocument();
