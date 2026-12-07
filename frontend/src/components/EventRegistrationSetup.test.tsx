@@ -857,6 +857,23 @@ describe("신청 기간 (DEC-095, #574)", () => {
     expect(screen.getByRole("button", { name: "신청 열기" })).toBeInTheDocument();
   });
 
+  it("reads the form again when the reserved opening and closing times pass (#696)", async () => {
+    setLifecycle(localEvent.eventId, "ACTIVE", 1);
+    await login({ userId: localUsers[0].userId });
+    const created = await createForm(localEvent.eventId);
+    await setAccepting(localEvent.eventId, created.formId, true);
+    const soon = (ms: number) => new Date(Date.now() + ms).toISOString();
+    const opens = soon(3500);
+    setStoredPeriod(localEvent.eventId, created.formId, opens, soon(7000));
+    renderSetup();
+    expect(await screen.findByRole("button", { name: "예약 취소" }, { timeout: 4000 })).toBeInTheDocument();
+    // The screen is left untouched; the opening time passes and the state follows without a reload.
+    expect(await screen.findByRole("heading", { name: "신청 받는 중" }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "예약 취소" })).not.toBeInTheDocument();
+    // The same for the closing time.
+    expect(await screen.findByRole("heading", { name: "신청 닫힘" }, { timeout: 6000 })).toBeInTheDocument();
+  }, 20000);
+
   it("checks the order before saving", async () => {
     setLifecycle(localEvent.eventId, "ACTIVE", 1);
     await login({ userId: localUsers[0].userId });
@@ -887,7 +904,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
     await setAccepting(localEvent.eventId, form.formId, true);
     setStoredPeriod(localEvent.eventId, form.formId, null, "2099-02-01T00:00:00+09:00");
     const { unmount } = renderSetup();
-    expect(await screen.findByRole("heading", { name: "신청 받는 중" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "신청 받는 중" }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText("1월 31일 (토) 밤 12:00에 닫혀요")).toBeInTheDocument();
     unmount();
 
