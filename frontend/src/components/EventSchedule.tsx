@@ -172,6 +172,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   async function publish() {
     if (!publishing) return;
     setBusy(true);
+    let reloaded = false;
     try {
       const before = publishing.notice ? await readBeforePublish(eventId) : null;
       const result = await publishSchedule(eventId, board.boardVersion, publishing.notify);
@@ -185,6 +186,9 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
         }
         text = withDraftOutcome(text, outcome);
       }
+      // 상태 줄이 새 보드를 따르도록, 다시 읽은 뒤에 안내를 띄운다. (안내가 먼저 뜨면 "공개하지 않은 변경"이 잠깐 남는다.)
+      reloaded = true;
+      await reload();
       setPublishing(null);
       setOutside([]);
       setNotice({ tone: result.result === "PUBLISHED" ? "success" : "info", text });
@@ -206,7 +210,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
       }
     } finally {
       setBusy(false);
-      void reload();
+      if (!reloaded) void reload();
     }
   }
 
