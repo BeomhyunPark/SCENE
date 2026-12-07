@@ -4216,7 +4216,7 @@ DEC-072 §6은 일반 참가자에게 조원 명단을 주지 않고 조장에�
 **6. 운영자에게 보이는 것(자기가 한 일은 알림으로 쌓지 않는다).**
 - 운영자 수정: `PARTICIPANT_READ`를 가진 **다른** 운영자에게 `APPLICATION_REVISED`(제목 "고친 운영자님이 OO님의 신청 내역을 수정했어요"(Follow-up 2026-11-25), 본문 = 바뀐 질문 제목). 고친 운영자 자신은 받지 않는다. 종류를 새로 만들지 않아 알림함의 이동 경로·합치기를 그대로 쓴다(참가자 수정과 한 줄로 합쳐질 수 있고, 누가 고쳤는지는 revision 목록에서 본다).
 - 직접 추가: 다른 운영자에게 `APPLICATION_ADDED`(제목 "OO님을 운영자가 직접 추가했어요"). 추가한 운영자 자신은 받지 않는다.
-- 참가 현황 표 "수정됨"(A6)은 지금처럼 `revision > 1`이고, `revisedBy: OPERATOR`면 "운영자"가 보인다. revision 1에 `revisedBy: OPERATOR`면 "직접 추가" 표시다.
+- 참가 현황 표 "수정됨"(A6)은 지금처럼 `revision > 1`이고, `revisedBy: OPERATOR`면 "운영자"가 보인다. 표 행의 `addedByOperator`(그 참가자의 첫 revision을 운영자가 저장했는지)면 "직접 추가" 표시이고, 고친 뒤에도 "수정됨"과 함께 남는다(#699).
 - revision 목록은 `revisedByDisplayName`(고친 운영자 이름)을 더해 "운영자 OOO가 고침"·"운영자 OOO가 추가"로 보인다.
 
 **7. 조장 보기(F2).** `operatorEdited`(그 질문을 마지막으로 바꾼 revision이 운영자)와 `revisedByOperator`(지금 revision을 운영자가 저장)는 DEC-083 Follow-up의 계산 그대로 실제 값이 나온다. 직접 추가된 첫 revision은 `changes`가 비어 `operatorEdited`가 `false`이고, `revisedByOperator`는 `revision > 1`일 때만 `true`다("고친 값"만 표시한다).

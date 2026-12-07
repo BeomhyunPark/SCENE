@@ -1319,7 +1319,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 한 건 조회와 참가 현황 표의 행에는 `revision`(1부터)과 `participantId`가 있다. `SUPERSEDED` 신청도 한 건 조회로 읽는다(변경 전 답). 연락처 규칙(`PARTICIPANT_CONTACT_READ`가 없으면 전화 답의 `value`가 `null`)과 audit도 지금 신청과 같다(#437).
 
-참가 현황 표의 행에는 `revisedBy`도 있다(#437). 지금 revision을 누가 저장했는지이고 참가자가 첫 신청을 냈으면(`revision` 1) `null`, 참가자가 고쳤으면 `PARTICIPANT`, 운영자가 고쳤으면 `OPERATOR`다. `revision` 1에 `OPERATOR`면 운영자가 직접 추가한 사람이다([DEC-088](../../docs/product/PRODUCT_DECISIONS.md) §3). 화면은 `revision`이 1보다 크면 "수정됨", `revision` 1에 `OPERATOR`면 "직접 추가"를 그린다. 그 행의 `submittedAt`은 마지막 수정 시각이다.
+참가 현황 표의 행에는 `revisedBy`도 있다(#437). 지금 revision을 누가 저장했는지이고 참가자가 첫 신청을 냈으면(`revision` 1) `null`, 참가자가 고쳤으면 `PARTICIPANT`, 운영자가 고쳤으면 `OPERATOR`다. `addedByOperator`는 그 참가자의 첫 revision을 운영자가 저장했으면(직접 추가, [DEC-088](../../docs/product/PRODUCT_DECISIONS.md) §3) 고친 뒤에도 `true`다. 화면은 `revision`이 1보다 크면 "수정됨", `addedByOperator`면 "직접 추가"를 함께 그린다(#699). 그 행의 `submittedAt`은 마지막 수정 시각이다.
 
 한 건 조회의 `withdrawal`은 그 신청이 참가자의 마지막 revision이고 `WITHDRAWN`일 때 `{ "withdrawnAt", "withdrawnByDisplayName", "reason", "reapplyBlocked" }`이고, 아니면 `null`이다([신청 취소와 되돌리기](#신청-취소와-되돌리기)). `reason`은 운영자 화면에만 보인다.
 

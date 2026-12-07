@@ -13,6 +13,7 @@ import {
   crossCount,
   EMPTY_VIEW,
   HAS_MEMO,
+  isAdded,
   MEMO,
   NONE,
   OTHER,
@@ -90,6 +91,7 @@ function row(id: string, answers: Record<string, Record<string, unknown>>, extra
     operation: EMPTY_OPERATION,
     revision: 1,
     revisedBy: null,
+    addedByOperator: false,
     room: null,
     lodging: null,
     arrival: null,
@@ -546,5 +548,18 @@ describe("현재 상태 in the 현장 운영 words (DEC-091 Follow-up 3)", () =>
     };
     const book = new Workbook(doc, COLS, ["person", "status"], [...refs, { kind: "operator", key: "r:sum", id: "sum", number: 4 }]);
     expect(book.display("r:sum", "person")).toBe("1/1/1");
+  });
+});
+
+describe("직접 추가 표시 (#699)", () => {
+  it("stays after the operator edits an added participant", () => {
+    expect(isAdded(row("1", {}, { revision: 1, revisedBy: "OPERATOR", addedByOperator: true }))).toBe(true);
+    expect(isAdded(row("2", {}, { revision: 2, revisedBy: "OPERATOR", addedByOperator: true }))).toBe(true);
+    expect(isAdded(row("3", {}, { revision: 3, revisedBy: "PARTICIPANT", addedByOperator: true }))).toBe(true);
+  });
+
+  it("is not set for someone who applied or was only edited by an operator", () => {
+    expect(isAdded(row("4", {}))).toBe(false);
+    expect(isAdded(row("5", {}, { revision: 2, revisedBy: "OPERATOR" }))).toBe(false);
   });
 });

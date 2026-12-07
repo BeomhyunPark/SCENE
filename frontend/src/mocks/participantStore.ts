@@ -701,6 +701,8 @@ export function tableApplications(eventId: string): {
   submittedAt: string;
   revision: number;
   revisedBy: string | null;
+  /** An operator added this participant; true after later edits too (#699). */
+  addedByOperator: boolean;
   answers: Record<string, Record<string, unknown>>;
 }[] {
   return active(eventId)
@@ -711,6 +713,7 @@ export function tableApplications(eventId: string): {
       submittedAt: row.submittedAt,
       revision: row.revision,
       revisedBy: row.revisedBy ?? null,
+      addedByOperator: (row.history?.[0] ?? row).revisedBy === "OPERATOR",
       answers: Object.fromEntries(row.answers.map((answer) => [answer.fieldId, answer.value])),
     }));
 }

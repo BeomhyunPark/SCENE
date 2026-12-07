@@ -173,6 +173,8 @@ class OperatorApplicationEditHttpIT {
     JsonNode row = tableRow(form, current);
     assertThat(row.get("revision").asInt()).isEqualTo(2);
     assertThat(row.get("revisedBy").asString()).isEqualTo("OPERATOR");
+    // Applied by the person, then edited by an operator: not a direct add.
+    assertThat(row.get("addedByOperator").asBoolean()).isFalse();
     assertThat(row.get("group").get("groupId").asString()).isEqualTo(g1);
     // CSV: 가람's line says 부분 참석.
     String csv = csvText(export(form));
@@ -315,6 +317,7 @@ class OperatorApplicationEditHttpIT {
     JsonNode row = tableRow(form, applicationId);
     assertThat(row.get("revision").asInt()).isEqualTo(1);
     assertThat(row.get("revisedBy").asString()).isEqualTo("OPERATOR");
+    assertThat(row.get("addedByOperator").asBoolean()).isTrue();
     assertThat(summary(form).get("attendance").get("worshipOnly").asLong()).isEqualTo(1);
     JsonNode revisions =
         json.readTree(
@@ -365,6 +368,18 @@ class OperatorApplicationEditHttpIT {
     assertThat(withdrawn.get("applicationId").asString()).isEqualTo(narae.applicationId);
     assertThat(withdrawn.get("status").asString()).isEqualTo("WITHDRAWN");
     assertThat(participantCount(form)).isEqualTo(participants + 1);
+
+    // #699: editing the added person moves the revision on, but the table still says 직접 추가.
+    JsonNode addedRevised =
+        json.readTree(
+            ok(
+                form.owner(
+                    put(answersPath(form, applicationId)),
+                    form.body(1, "현장", 7, values("GENDER", opt("opt_female"))))));
+    JsonNode editedRow = tableRow(form, addedRevised.get("applicationId").asString());
+    assertThat(editedRow.get("revision").asInt()).isEqualTo(2);
+    assertThat(editedRow.get("revisedBy").asString()).isEqualTo("OPERATOR");
+    assertThat(editedRow.get("addedByOperator").asBoolean()).isTrue();
 
     // Body and state checks.
     problem(
