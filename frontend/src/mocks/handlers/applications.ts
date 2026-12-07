@@ -283,7 +283,9 @@ export const applicationHandlers = [
     if (!eventById(eventId) || !submittedApplication(eventId, applicationId)) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
     const gate = writeGate(eventId, operator.userId);
     if (gate) return gate;
-    const result = operatorReviseApplication(eventId, applicationId, await jsonBody(request), operatorOf(operator.userId));
+    const perms = permissionsFor(eventId, operator.userId, operator.userId);
+    const contactVisible = ("effective" in perms ? perms.effective : []).includes("PARTICIPANT_CONTACT_READ");
+    const result = operatorReviseApplication(eventId, applicationId, await jsonBody(request), operatorOf(operator.userId), contactVisible);
     if ("code" in result) return problem(result.status, result.code, { ...result.extensions, detail: "hidden" });
     return HttpResponse.json(result);
   }),

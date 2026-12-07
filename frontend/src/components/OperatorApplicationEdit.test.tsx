@@ -125,6 +125,28 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     await waitFor(() => expect(screen.queryByRole("link", { name: "신청 고치기" })).not.toBeInTheDocument());
   });
 
+  it("locks a withheld phone and keeps it while the rest is saved (#662)", async () => {
+    const { people } = seed(["김하나"]);
+    revokePermissions(EVENT, OWNER, ["PARTICIPANT_CONTACT_READ"]);
+    await login({ userId: OWNER });
+    openApp(`/events/${EVENT}/participants/${people[0].applicationId}`);
+
+    fireEvent.click(await screen.findByRole("link", { name: "신청 고치기" }, WAIT));
+    const name = await screen.findByLabelText(/^이름/, {}, WAIT);
+    const phone = screen.getByLabelText("전화");
+    expect(phone).toBeDisabled();
+    expect(phone).toHaveValue("");
+    expect(screen.getByText("연락처 보기 권한이 없어 그대로 두어요.")).toBeInTheDocument();
+    fireEvent.change(name, { target: { value: "김두나" } });
+    fireEvent.click(screen.getByRole("button", { name: "고친 내용 저장" }));
+
+    expect(await screen.findByText(/고친 내용을 저장했어요/, {}, WAIT)).toBeInTheDocument();
+    const current = tableApplications(EVENT)[0];
+    expect(current.revision).toBe(2);
+    // The phone was not sent and the participant still signs in with it.
+    expect(openParticipantSession(EVENT, { name: "김두나", phone: "010-1111-0000", pin: "730914" })).toBeNull();
+  });
+
   it("leaves hidden and consent questions out and keeps only the name and phone required", () => {
     const base = { kind: "CUSTOM", label: "", position: 0, description: null, showWhen: null, presetKey: null, presetActive: null } as const;
     const fields = operatorFields([

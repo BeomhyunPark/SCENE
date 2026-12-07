@@ -12,7 +12,7 @@ import { toRawAnswers } from "./apply/answerModel";
 import { EventScreen } from "./EventScreen";
 import { applicantName } from "./eventFormat";
 import { OperatorAnswerForm } from "./OperatorAnswerForm";
-import { editBlocked, hasConsent, operatorFields, useEffectivePermissions, type EditNotice } from "./operatorAnswers";
+import { editBlocked, hasConsent, lockedFields, operatorFields, useEffectivePermissions, type EditNotice } from "./operatorAnswers";
 import { OperatorShell } from "./OperatorShell";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
@@ -107,9 +107,14 @@ function EditForm({
   const eventId = event.eventId;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const fields = useMemo(() => operatorFields(formFields), [formFields]);
+  // A phone withheld without 연락처 보기 is shown locked and left out of the save; the server keeps it (#662).
+  const { fields, locked } = useMemo(() => {
+    const all = operatorFields(formFields);
+    const locked = lockedFields(all, application);
+    return { fields: all.filter((field) => !locked.includes(field)), locked };
+  }, [formFields, application]);
   const initial = useMemo(
-    () => toRawAnswers(fields, application.answers.filter((answer) => answer.value !== null).map((answer) => ({ fieldId: answer.fieldId, value: answer.value! }))),
+    () => toRawAnswers(fields, application.answers.filter((answer) => !answer.withheld).map((answer) => ({ fieldId: answer.fieldId, value: answer.value }))),
     [fields, application.answers],
   );
   const [failure, setFailure] = useState<ReactNode>(null);
@@ -131,6 +136,7 @@ function EditForm({
   return (
     <OperatorAnswerForm
       fields={fields}
+      locked={locked}
       initial={initial}
       // One line, as O04-A01 (#497, #483 제안 16). DEC-088 결정 대기 1 (사용자 2026-11-25): 운영자 수정은 예외적인
       // 길이라 막지 않고 한 줄로 알린다 — while the participant can still edit, that line; after edits close, that

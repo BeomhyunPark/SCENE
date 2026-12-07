@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { AnswerItem } from "../api/applications";
 import type { FormField } from "../api/forms";
 import { AnswerInput } from "./apply/AnswerInput";
@@ -16,6 +16,7 @@ export type AnswerDraft = ReturnType<typeof useAnswerDraft>;
  */
 export function OperatorAnswerForm({
   fields,
+  locked = [],
   initial,
   lead,
   after,
@@ -27,6 +28,8 @@ export function OperatorAnswerForm({
   cancel,
 }: {
   fields: FormField[];
+  /** Questions shown but not changed (a phone without 연락처 보기, #662). Not in `fields`, never sent. */
+  locked?: FormField[];
   initial: RawAnswers;
   lead: ReactNode;
   /** A note that belongs after the questions (the consent question the operator does not answer). */
@@ -56,13 +59,16 @@ export function OperatorAnswerForm({
     >
       <div className="operator-answers__lead">{lead}</div>
       <div className="participant-gate__fields">
-        {draft.shown.map((field) => (
-          <AnswerInput
-            key={field.fieldId}
-            {...draft.inputProps(field)}
-            error={draft.inputProps(field).error ?? fieldErrors.get(field.fieldId) ?? null}
-          />
+        {draft.shown.map((field, index) => (
+          <Fragment key={field.fieldId}>
+            {locked.filter((item) => item.position < field.position && item.position > (draft.shown[index - 1]?.position ?? -Infinity)).map(lockedInput)}
+            <AnswerInput
+              {...draft.inputProps(field)}
+              error={draft.inputProps(field).error ?? fieldErrors.get(field.fieldId) ?? null}
+            />
+          </Fragment>
         ))}
+        {locked.filter((item) => item.position > (draft.shown.at(-1)?.position ?? -Infinity)).map(lockedInput)}
       </div>
       {after ? <div className="operator-answers__lead">{after}</div> : null}
       {draft.showAll && draft.firstProblem ? (
@@ -80,5 +86,21 @@ export function OperatorAnswerForm({
         {cancel}
       </div>
     </form>
+  );
+}
+
+/** A question this operator may not change, in its place among the others. */
+function lockedInput(field: FormField) {
+  const id = `field-${field.fieldId}`;
+  return (
+    <div key={field.fieldId} className="participant-gate__field">
+      <label className="participant-gate__label" htmlFor={id}>
+        {field.label}
+      </label>
+      <input id={id} className="participant-gate__input" value="" placeholder="가려짐" disabled aria-describedby={`${id}-locked`} />
+      <p id={`${id}-locked`} className="participant-gate__help">
+        연락처 보기 권한이 없어 그대로 두어요.
+      </p>
+    </div>
   );
 }
