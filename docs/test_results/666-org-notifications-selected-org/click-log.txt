@@ -1,0 +1,7 @@
+before Local owner(나 조직 MEMBER) 데스크톱 사이드바: 알림 있음
+before Local manager(나 조직 OWNER) 데스크톱 사이드바: 알림 없음
+before Local manager(나 조직 OWNER) 휴대폰 아래 막대: 알림 없음
+after Local owner(나 조직 MEMBER) 데스크톱 사이드바: 알림 없음
+after Local owner /notifications: 알림 조직 Owner만 볼 수 있어요 행사 목록으로
+after Local manager(나 조직 OWNER) 데스크톱 사이드바: 알림 있음 (읽지 않은 알림 1개)
+after Local manager(나 조직 OWNER) 휴대폰 아래 막대: 알림 있음 (읽지 않은 알림 1개)

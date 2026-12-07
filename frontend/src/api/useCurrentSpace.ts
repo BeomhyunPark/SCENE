@@ -13,7 +13,10 @@ export function useCurrentSpace() {
     queryFn: listMySpaces,
   });
   const chosen = useChosenSpaceId();
-  const items = query.data?.items;
-  const space: SpaceListItem | undefined = items?.find((item) => item.spaceId === chosen) ?? items?.[0];
-  return { ...query, space };
+  return { ...query, space: pickSpace(query.data?.items, chosen) };
+}
+
+/** The chosen organization among `items`, or the first one when the choice is not among them. */
+export function pickSpace(items: SpaceListItem[] | undefined, chosen: string | null): SpaceListItem | undefined {
+  return items?.find((item) => item.spaceId === chosen) ?? items?.[0];
 }
