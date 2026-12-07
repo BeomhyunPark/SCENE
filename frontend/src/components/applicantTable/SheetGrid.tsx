@@ -440,10 +440,8 @@ export function SheetGrid({
   }
 
   function formatRange(patch: CellFormat | null) {
-    if (!editor.mayWrite) {
-      say("서식을 바꿀 권한이 없어요.");
-      return;
-    }
+    // The format tools are dimmed without write access; the shortcuts do nothing too (#761).
+    if (!editor.mayWrite) return;
     editor.formatCells(rangeCells(), patch);
   }
 

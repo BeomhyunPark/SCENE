@@ -163,6 +163,19 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
     expect(await screen.findByText("운영 정보를 고칠 권한이 없어요.")).toBeInTheDocument();
   });
 
+  it("does nothing for a format shortcut when the operator cannot change participants (#761)", async () => {
+    seedDemoRoster(3);
+    await login({ userId: localUsers[2].userId });
+    openApp();
+    const grid = await screen.findByRole("grid", { name: "신청자 명단" });
+    fireEvent.mouseDown(cellAt(grid, 0, 0));
+    for (const key of ["b", "i", "u"]) fireEvent.keyDown(cellAt(grid, 0, 0), { key, ctrlKey: true });
+    // Like the dimmed buttons: no notice, no stored format.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText("서식을 바꿀 권한이 없어요.")).not.toBeInTheDocument();
+    expect(Object.values(sheetDoc().cells).some((cell) => cell.f)).toBe(false);
+  });
+
   it("formats a selected range and stores it for the other operators", async () => {
     seedDemoRoster(3);
     await login({ userId: OWNER });
