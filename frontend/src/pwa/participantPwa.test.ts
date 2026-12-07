@@ -23,11 +23,21 @@ describe("participant PWA (B6 #549)", () => {
     expect(isParticipantPath("/participated")).toBe(false);
   });
 
-  it("registers the worker for /participate/ only, in a production build", () => {
+  it("registers the worker for /participate/ and the short address /e/ only, in a production build", () => {
     const register = fakeServiceWorker();
     setUpParticipantPwa({ production: true, pathname: "/participate/event-1" });
     expect(register).toHaveBeenCalledWith("/sw.js", { scope: "/participate/", updateViaCache: "none" });
+    expect(register).toHaveBeenCalledWith("/sw.js", { scope: "/e/", updateViaCache: "none" });
+    expect(register).toHaveBeenCalledTimes(2);
     expect(document.head.querySelector('link[rel="manifest"]')?.getAttribute("href")).toBe("/manifest.webmanifest");
+  });
+
+  it("registers the worker from the short address too, without the home-screen manifest (#669)", () => {
+    const register = fakeServiceWorker();
+    setUpParticipantPwa({ production: true, pathname: "/e/K7Q2MX" });
+    expect(register).toHaveBeenCalledWith("/sw.js", { scope: "/e/", updateViaCache: "none" });
+    expect(register).toHaveBeenCalledWith("/sw.js", { scope: "/participate/", updateViaCache: "none" });
+    expect(document.head.querySelector('link[rel="manifest"]')).toBeNull();
   });
 
   it("gives operator pages no manifest and no worker", () => {
@@ -39,10 +49,12 @@ describe("participant PWA (B6 #549)", () => {
 
   it("never registers on the dev server and removes a left-over participant worker, not the mock worker", async () => {
     const participant = { scope: "http://localhost:5173/participate/", unregister: vi.fn(() => Promise.resolve(true)) };
+    const entry = { scope: "http://localhost:5173/e/", unregister: vi.fn(() => Promise.resolve(true)) };
     const mock = { scope: "http://localhost:5173/", unregister: vi.fn(() => Promise.resolve(true)) };
-    const register = fakeServiceWorker([participant, mock]);
+    const register = fakeServiceWorker([participant, entry, mock]);
     setUpParticipantPwa({ production: false, pathname: "/participate/event-1" });
     await vi.waitFor(() => expect(participant.unregister).toHaveBeenCalled());
+    expect(entry.unregister).toHaveBeenCalled();
     expect(mock.unregister).not.toHaveBeenCalled();
     expect(register).not.toHaveBeenCalled();
   });

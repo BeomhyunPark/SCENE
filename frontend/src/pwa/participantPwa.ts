@@ -4,6 +4,12 @@
  * (`mockServiceWorker.js`, scope `/`) would lose `/participate/` pages to a narrower worker.
  */
 export const PARTICIPANT_SCOPE = "/participate/";
+/**
+ * The short address `/e/{code}` (#555) is the one people get in the group chat. The same worker also
+ * covers it (#669), so with no connection the page still opens and goes to the saved event home
+ * instead of the browser's offline error.
+ */
+export const ENTRY_SCOPE = "/e/";
 const WORKER_URL = "/sw.js";
 
 export function isParticipantPath(pathname: string): boolean {
@@ -31,13 +37,19 @@ export function setUpParticipantPwa({ production, pathname }: { production: bool
     void navigator.serviceWorker
       .getRegistrations()
       .then((registrations) =>
-        registrations.filter((registration) => registration.scope.endsWith(PARTICIPANT_SCOPE)).forEach((registration) => void registration.unregister()),
+        registrations
+          .filter((registration) => [PARTICIPANT_SCOPE, ENTRY_SCOPE].some((scope) => registration.scope.endsWith(scope)))
+          .forEach((registration) => void registration.unregister()),
       )
       .catch(() => undefined);
     return;
   }
-  if (!isParticipantPath(pathname)) return;
-  addParticipantManifest();
+  const entry = pathname.startsWith(ENTRY_SCOPE);
+  if (!isParticipantPath(pathname) && !entry) return;
+  // The manifest's scope is `/participate/`: the short address only gets the worker.
+  if (!entry) addParticipantManifest();
   // `updateViaCache: "none"`: the browser asks the server for `sw.js` on every check, past any HTTP cache.
-  void navigator.serviceWorker.register(WORKER_URL, { scope: PARTICIPANT_SCOPE, updateViaCache: "none" }).catch(() => undefined);
+  for (const scope of [PARTICIPANT_SCOPE, ENTRY_SCOPE]) {
+    void navigator.serviceWorker.register(WORKER_URL, { scope, updateViaCache: "none" }).catch(() => undefined);
+  }
 }

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, useParams } from "react-router";
 import { resolveEntry } from "../api/entry";
@@ -7,11 +8,13 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { RetryButton } from "./RetryButton";
 import { ParticipantFrame } from "./ParticipantFrame";
+import { entryEvent, rememberEntry } from "./participant/offlineSnapshot";
 
 /**
  * The event's one short address `/e/{code}` (#555), the one operators share. Someone already
  * signed in to this event goes to their home; while applications are open everyone else gets the
- * apply form (it links to sign-in for those who applied); otherwise the sign-in.
+ * apply form (it links to sign-in for those who applied); otherwise the sign-in. With no connection
+ * (#669) a code this phone resolved before goes to that event's address, where the saved home opens.
  */
 export function EntryRedirect() {
   const { code = "" } = useParams();
@@ -29,7 +32,13 @@ export function EntryRedirect() {
     refetchOnWindowFocus: false,
   });
 
+  useEffect(() => {
+    if (eventId) rememberEntry(code, eventId);
+  }, [code, eventId]);
+
   if (entry.isError) {
+    const saved = unreachable(entry.error) ? entryEvent(code) : null;
+    if (saved) return <Navigate replace to={`/participate/${saved}`} />;
     if (isApiError(entry.error, "RESOURCE_NOT_FOUND")) {
       return (
         <ParticipantFrame title="주소를 찾을 수 없어요">
@@ -57,4 +66,8 @@ export function EntryRedirect() {
   if (me.isSuccess && me.data.eventId === eventId) return <Navigate replace to={`/participate/${eventId}`} />;
   if (formId) return <Navigate replace to={`/apply/${eventId}/${formId}`} state={{ entryCode: code }} />;
   return <Navigate replace to={`/participate/${eventId}`} />;
+}
+
+function unreachable(error: unknown): boolean {
+  return isApiError(error) && (error.status === 0 || error.status >= 500);
 }
