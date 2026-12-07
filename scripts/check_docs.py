@@ -23,9 +23,12 @@ for f in sorted(glob.glob("docs/**/*.json", recursive=True)):
         if status != "OK":
             errors.append(f"{f}: passed {d['passed']} != total {d['total']}")
 
+# 의존성·빌드 산출물은 검사하지 않는다(설치 여부와 무관하게 결과가 같도록).
+SKIP_DIRS = {"node_modules", ".git", "dist", "build"}
+
 LINK = re.compile(r'\]\(([^)\s]+)\)|src="([^"]+)"|href="([^"]+)"')
 for f in sorted(glob.glob("**/*.md", recursive=True)):
-    if f.startswith(("node_modules/", ".git/")):
+    if SKIP_DIRS.intersection(f.split(os.sep)[:-1]):
         continue
     with open(f, encoding="utf-8") as fh:
         text = fh.read()
