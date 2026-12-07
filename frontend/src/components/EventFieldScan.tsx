@@ -198,7 +198,7 @@ function ScanOutcome({
           <p className="event-field__scan-name">{participantLabel(person.participant)}</p>
           {group !== undefined ? (
             <p className="event-field__scan-group">
-              <span className="event-field__scan-group-label">조</span> {group ?? "조 없음"}
+              <span className="event-field__scan-group-label">조</span> {group ?? "없음"}
             </p>
           ) : null}
           <ScanRoom room={person.room} lodging={person.lodging} />
