@@ -2324,7 +2324,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `editedAt` | **발행된 뒤** 제목·본문·중요·대상을 고친 마지막 시각. 발행 전 수정·고정·보관은 바꾸지 않는다. 없으면 `null` |
 | `archivedAt` | 보관한 시각. 보관 해제하면 `null` |
 | `createdByDisplayName`, `updatedByDisplayName`, `updatedAt` | 처음 쓴 사람, 마지막으로 바꾼 사람과 그 시각(상태 명령 포함) |
-| `reads` | 읽음 수(D6, [DEC-082 Follow-up 2026-12-03](../../docs/product/PRODUCT_DECISIONS.md)). `PUBLISHED`이고 대상이 `ALL`·`LEADERS`인 공지만 있고, 그 밖(초안·보관·`STAFF`)은 `null`이다. `total`은 이 공지의 알림(`NOTICE_PUBLISHED`·`NOTICE_UPDATED`)을 받은 참가자 중 지금 `SUBMITTED` 신청이 있는 사람 수, `read`는 그중 이 공지를 가리키는 알림을 모두 읽은 사람 수다(참가자 목록의 `unread`가 `false`인 사람). 공지 상세를 열거나 알림함에서 누르면 읽음이 된다. `notify: true`로 고치면 새 알림이 생겨 다시 안 읽음이 된다. 받은 사람이 없으면 `{ "read": 0, "total": 0 }`. 참가자 경로에는 없다 |
+| `reads` | 읽음 수(D6, [DEC-082 Follow-up 2026-12-03](../../docs/product/PRODUCT_DECISIONS.md)). `PUBLISHED`이고 대상이 `ALL`·`LEADERS`인 공지만 있고, 그 밖(초안·보관·`STAFF`)은 `null`이다. `total`은 이 공지의 알림(`NOTICE_PUBLISHED`·`NOTICE_UPDATED`)을 받은 참가자 중 지금 `SUBMITTED` 신청이 있는 사람 수, `read`는 그중 이 공지를 가리키는 알림을 모두 읽은 사람 수다(참가자 목록의 `unread`가 `false`인 사람). 공지 상세를 열거나 알림함에서 누르면 읽음이 된다. 보관이 읽음으로 바꾼 알림은 세지 않아, 보관했다가 해제한 공지도 실제로 연 사람만 센다(#712). `notify: true`로 고치면 새 알림이 생겨 다시 안 읽음이 된다. 받은 사람이 없으면 `{ "read": 0, "total": 0 }`. 참가자 경로에는 없다 |
 
 ### 권한과 판정 순서
 
