@@ -18,11 +18,33 @@ import {
   withdrawGroupParticipant,
 } from "../mocks/groupStore";
 import { setLifecycle } from "../mocks/operatorStore";
+import { server } from "../mocks/server";
 import { participantSettingsVersion, readParticipantSettings, setGroupRosterVisible } from "../mocks/participantSettingsStore";
 import { chooseOption, chooseOptionByLabel, optionLabels } from "../test/select";
 
 const EVENT = localEvent.eventId;
 const WAIT = { timeout: 4000 };
+
+/** Resolves when a GET whose path ends with `suffix` has been answered. */
+function waitForRead(suffix: string): Promise<void> {
+  return new Promise((resolve) => {
+    const onResponse = ({ request }: { request: Request }) => {
+      if (request.method === "GET" && new URL(request.url).pathname.endsWith(suffix)) {
+        server.events.removeListener("response:mocked", onResponse);
+        resolve();
+      }
+    };
+    server.events.on("response:mocked", onResponse);
+  });
+}
+
+/** The operator comes back to the tab: queries read again behind the open form (refetchOnWindowFocus). */
+async function refocus(suffix: string) {
+  const read = waitForRead(suffix);
+  window.dispatchEvent(new Event("visibilitychange"));
+  await read;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+}
 
 function person(label: string) {
   const [cohort, name] = label.includes(" ") ? label.split(" ") : [null, label];
@@ -282,6 +304,29 @@ describe("group board (#301)", () => {
     fireEvent.click(within(card("2조")).getByRole("button", { name: "고른 1명 이 조로 보내기" }));
     await waitFor(() => expect(within(card("2조")).getByText("95 김하람")).toBeInTheDocument(), WAIT);
     expect(within(card("2조")).getByRole("button", { name: "95 김하람 조장으로 지정" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("keeps the version 이름 바꾸기 opened with after the board is read again (#732)", async () => {
+    const one = seedGroup(EVENT, "1조");
+    await openAs(0);
+    await findCard("1조");
+    menu("1조");
+    fireEvent.click(screen.getByRole("button", { name: "1조 이름 바꾸기" }));
+    fireEvent.change(screen.getByLabelText("1조 새 이름"), { target: { value: "새벽조" } });
+
+    renameAsOtherOperator(EVENT, one, "아침조");
+    await refocus("/group-board");
+    await findCard("아침조");
+    expect(screen.getByLabelText("아침조 새 이름")).toHaveValue("새벽조");
+    fireEvent.click(within(card("아침조")).getByRole("button", { name: "저장" }));
+
+    expect(await screen.findByText(/다른 운영자가 이 조를 먼저 바꿔서 저장하지 않았어요/, {}, WAIT)).toBeInTheDocument();
+    expect(card("아침조")).toBeInTheDocument();
+    expect(screen.getByLabelText("아침조 새 이름")).toHaveValue("새벽조");
+
+    // Having seen 아침조, the second save is on purpose.
+    fireEvent.click(within(card("아침조")).getByRole("button", { name: "저장" }));
+    await findCard("새벽조");
   });
 
   it("refuses a leader change when the group changed in between", async () => {
