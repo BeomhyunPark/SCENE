@@ -136,7 +136,7 @@ function RegisterForm() {
 
   return (
     <RegisterFrame>
-      <p className="public-register__support">조직을 만들면 이 계정이 첫 Owner가 돼요.</p>
+      <p className="public-register__support">조직을 만들면 이 계정이 대표 관리자가 돼요.</p>
       <form className="public-register__form" onSubmit={hold}>
         <SpaceProfileFields
           idPrefix="register"

@@ -46,7 +46,7 @@ const POLICY: Record<Lang, Policy> = {
         items: [
           "행사 정보와 신청 정보는 행사가 끝나고 1년 안에 삭제해요.",
           "운영자 계정 정보는 탈퇴를 요청하면 지체 없이 삭제해요.",
-          "교회·단체 정보는 조직을 운영하는 동안 보관하고, 조직 Owner가 설정에서 고치거나 삭제를 요청할 수 있어요.",
+          "교회·단체 정보는 조직을 운영하는 동안 보관하고, 조직 대표 관리자가 고치거나 삭제를 요청할 수 있어요.",
           "장애 대비용 백업은 암호화해서 보관하고, 위 기간이 지난 백업도 함께 지워요.",
           "법령에 따라 보관해야 하는 정보는 그 기간 동안만 보관해요.",
         ],
@@ -108,7 +108,7 @@ const POLICY: Record<Lang, Policy> = {
         items: [
           "Event and registration data is deleted within one year after the event ends.",
           "Operator account data is deleted without delay when deletion is requested.",
-          "Church and organization details are kept while the organization uses SCENE. Its Owner can correct them in settings or ask for deletion.",
+          "Church and organization details are kept while the organization uses SCENE. Its lead administrator can correct them or ask for deletion.",
           "Backups are encrypted, and backups past the period above are deleted as well.",
           "Information that the law requires us to keep is kept only for the required period.",
         ],

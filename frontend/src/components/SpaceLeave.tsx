@@ -248,7 +248,7 @@ function BlockNotice({
     reason === "HANDOVER_NOT_ACCEPTED"
       ? "인계 수락을 기다리고 있어요"
       : reason === "LAST_OWNER"
-        ? "마지막 Owner예요"
+        ? "마지막 대표 관리자예요"
         : reason === "RESPONSIBILITY"
           ? openCount >= 4
             ? "맡은 업무가 4건 이상이에요"
@@ -258,7 +258,7 @@ function BlockNotice({
     reason === "HANDOVER_NOT_ACCEPTED"
       ? "상대가 받기 전에는 나갈 수 없어요."
       : reason === "LAST_OWNER"
-        ? "다른 Owner가 있어야 이 조직에서 나갈 수 있어요."
+        ? "다른 대표 관리자가 있어야 이 조직에서 나갈 수 있어요."
         : reason === "RESPONSIBILITY"
           ? "업무를 마치기 전에는 나갈 수 없어요."
           : "잠시 후 다시 시도해 주세요.";

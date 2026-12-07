@@ -216,7 +216,7 @@ describe("space leave", () => {
 
   it.each([
     ["HANDOVER_NOT_ACCEPTED", "인계 수락을 기다리고 있어요"],
-    ["LAST_OWNER", "마지막 Owner예요"],
+    ["LAST_OWNER", "마지막 대표 관리자예요"],
   ] as const)("shows the %s block", async (code, title) => {
     stubPreview(
       previewBody([row(localEvent.eventId)], {
@@ -266,7 +266,7 @@ describe("space leave", () => {
     renderLeave();
     await openChoices();
     fireEvent.click(screen.getByRole("button", { name: "모두 나가기" }));
-    expect(await screen.findByRole("heading", { name: "마지막 Owner예요" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "마지막 대표 관리자예요" })).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 

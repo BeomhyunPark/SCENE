@@ -89,7 +89,7 @@ export function OrgNotifications() {
         // Only an OWNER has organization notifications; the menu hides 알림 for the others.
         <div className="menu-pending">
           <section className="menu-pending__card">
-            <h2 className="menu-pending__title">조직 Owner만 볼 수 있어요</h2>
+            <h2 className="menu-pending__title">조직 대표 관리자만 볼 수 있어요</h2>
             <Link className="menu-pending__link scene-press scene-press--text" to="/events">
               행사 목록으로
             </Link>

@@ -56,7 +56,7 @@ describe("조직 알림 (#604)", () => {
     addMembership(localSpace.spaceId, admin, "ADMIN");
     await login({ userId: admin });
     openApp("/notifications");
-    expect(await screen.findByRole("heading", { name: "조직 Owner만 볼 수 있어요" }, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "조직 대표 관리자만 볼 수 있어요" }, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /^알림/ })).not.toBeInTheDocument();
   });
 });
