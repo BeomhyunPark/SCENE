@@ -201,6 +201,18 @@ describe("task detail", () => {
     expect(screen.getByRole("button", { name: "업무 삭제" })).toBeInTheDocument();
   });
 
+  it("hides the complete button on a cancelled task, which can never be completed (#770)", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    expect(await screen.findByRole("button", { name: "업무 완료" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "업무 취소" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "업무 취소" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "업무 완료" })).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "다시 진행" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "업무 삭제" })).toBeInTheDocument();
+  });
+
   it("points a title error at the field", async () => {
     server.use(
       http.patch("/api/v1/operator/events/:eventId/tasks/:taskId", () =>

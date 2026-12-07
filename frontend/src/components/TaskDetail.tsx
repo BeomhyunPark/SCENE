@@ -382,7 +382,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
                   {reasonText}
                 </p>
               ) : null}
-              {/* 완료와 다시 진행 중 지금 쓸 수 있는 쪽만 둔다(#483, Figma P07-D01은 "업무 완료" 하나). */}
+              {/* 완료와 다시 진행 중 지금 쓸 수 있는 쪽만 둔다(#483, Figma P07-D01은 "업무 완료" 하나). 취소한 업무는 어느 쪽도 쓸 수 없어 둘 다 숨긴다(#770). */}
               {body.status === "DONE" ? (
                 <>
                   {body.actions.canReopen ? (
@@ -410,7 +410,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
                     다시 진행
                   </Button>
                 </>
-              ) : (
+              ) : cancelled ? null : (
                 <Button
                   type="button"
                   variant="primary"
