@@ -14,7 +14,8 @@ const REPEAT_MS = 2500;
 
 type Outcome =
   | { kind: "checked-in" | "already"; result: CheckInResult }
-  | { kind: "not-scene" | "not-event" | "withdrawn" | "forbidden" | "unconfirmed" | "offline" | "failed" };
+  | { kind: "offline"; code: string }
+  | { kind: "not-scene" | "not-event" | "withdrawn" | "forbidden" | "unconfirmed" | "failed" };
 
 type CameraState = "starting" | "live" | CameraFailure;
 
@@ -50,6 +51,9 @@ export function FieldScan({
   const last = useRef<{ code: string; at: number } | null>(null);
   const mounted = useRef(true);
   const handler = useRef<(code: string) => void>(() => {});
+  const answer = useRef<(delivery: ActionDelivery, code: string, shown: number) => void>(() => {});
+  /** Counts reads and "다음 스캔", so a late answer does not replace what is on screen now. */
+  const round = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -58,7 +62,27 @@ export function FieldScan({
     };
   }, []);
 
+  /** Puts an answer for `code` on screen, unless "다음 스캔" or another read came since (`shown`). */
+  function show(delivery: ActionDelivery, code: string, shown: number) {
+    if (!mounted.current || shown !== round.current) return;
+    if (delivery.kind === "done") {
+      const result = delivery.value as CheckInResult;
+      last.current = { code, at: Date.now() };
+      setOutcome({ kind: result.result === "CHECKED_IN" ? "checked-in" : "already", result });
+      return;
+    }
+    if (delivery.kind === "refused" && isEventBlocked(delivery.error)) {
+      onEventBlocked(delivery.error);
+      return;
+    }
+    const kind = delivery.kind === "refused" ? failureKind(delivery.error) : delivery.kind;
+    // A rescan of the same QR is the way forward after these, so it is not held back.
+    last.current = kind === "unconfirmed" || kind === "offline" || kind === "failed" ? null : { code, at: Date.now() };
+    setOutcome(kind === "offline" ? { kind, code } : { kind });
+  }
+
   useEffect(() => {
+    answer.current = show;
     handler.current = (code: string) => {
       if (busy.current) return;
       const now = Date.now();
@@ -70,25 +94,27 @@ export function FieldScan({
         return;
       }
       setSending(true);
+      const shown = ++round.current;
       void submit({ kind: "check-in", mode: "QR", code }).then((delivery) => {
         if (!mounted.current) return;
         setSending(false);
-        if (delivery.kind === "done") {
-          const result = delivery.value as CheckInResult;
-          setOutcome({ kind: result.result === "CHECKED_IN" ? "checked-in" : "already", result });
-          return;
-        }
-        if (delivery.kind === "refused" && isEventBlocked(delivery.error)) {
-          onEventBlocked(delivery.error);
-          return;
-        }
-        const kind = delivery.kind === "refused" ? failureKind(delivery.error) : delivery.kind;
-        // A rescan of the same QR is the way forward after these, so it is not held back.
-        if (kind === "unconfirmed" || kind === "offline" || kind === "failed") last.current = null;
-        setOutcome({ kind });
+        show(delivery, code, shown);
       });
     };
   });
+
+  // An offline read is resent by the page's queue when the connection returns (#704). Asking the queue
+  // for the same QR joins that resend rather than sending again, and its answer replaces "오프라인이에요".
+  const offlineCode = outcome?.kind === "offline" ? outcome.code : null;
+  useEffect(() => {
+    if (!offlineCode) return;
+    const shown = round.current;
+    const onOnline = () => {
+      void submit({ kind: "check-in", mode: "QR", code: offlineCode }).then((delivery) => answer.current(delivery, offlineCode, shown));
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [offlineCode, submit]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -108,6 +134,7 @@ export function FieldScan({
   }, [attempt]);
 
   function next() {
+    round.current += 1;
     setOutcome(null);
     if (last.current) last.current = { code: last.current.code, at: Date.now() };
     busy.current = false;

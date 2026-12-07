@@ -247,6 +247,56 @@ describe("field QR scan", () => {
     expect(checkInLogsOf(EVENT)).toHaveLength(1);
   });
 
+  it("replaces 오프라인이에요 with the answer once the offline scan is resent (#704)", async () => {
+    const keys = postKeys();
+    let onLine = true;
+    vi.spyOn(navigator, "onLine", "get").mockImplementation(() => onLine);
+    await openField();
+    await openScanner();
+    onLine = false;
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    read(codeOf("한지우"));
+    expect(await within(scanRegion()).findByText("오프라인이에요", {}, WAIT)).toBeInTheDocument();
+    expect(keys).toHaveLength(0);
+
+    onLine = true;
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    await within(scanRegion()).findByText("체크인됨", {}, WAIT);
+    expect(within(scanRegion()).queryByText("오프라인이에요")).not.toBeInTheDocument();
+    expect(keys).toHaveLength(1);
+    expect(checkInLogsOf(EVENT)).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
+
+  it("keeps the next scan on screen when an earlier offline scan is resent (#704)", async () => {
+    let onLine = true;
+    vi.spyOn(navigator, "onLine", "get").mockImplementation(() => onLine);
+    await openField();
+    await openScanner();
+    onLine = false;
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    read(codeOf("한지우"));
+    await within(scanRegion()).findByText("오프라인이에요", {}, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: "다음 스캔" }));
+    read("not-a-scene-code");
+    await within(scanRegion()).findByText("SCENE 체크인 QR이 아니에요", {}, WAIT);
+
+    onLine = true;
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    await waitFor(() => expect(checkInLogsOf(EVENT)).toHaveLength(1), WAIT);
+    expect(within(scanRegion()).getByText("SCENE 체크인 QR이 아니에요")).toBeInTheDocument();
+    expect(within(scanRegion()).queryByText("체크인됨")).not.toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
   it("closes the scanner and says why when the event ended meanwhile", async () => {
     await openField();
     await openScanner();
