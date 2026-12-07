@@ -1481,6 +1481,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 - 행사가 `DRAFT`·`ACTIVE`·`ENDED`일 때 된다(ENDED는 기록 정정). `ARCHIVED`는 `409 EVENT_ARCHIVED`.
 - 경로의 `applicationId`가 참가자의 지금 `SUBMITTED` 신청이 아니거나 `expectedRevision`이 지금 revision과 다르면 `409 CONCURRENT_MODIFICATION`(확장 필드 `applicationId`·`status`·`revision` = 지금 마지막 revision). 마지막 revision이 `WITHDRAWN`이면 `409 INVALID_STATE_TRANSITION`(`applicationStatus: WITHDRAWN`) — 먼저 되돌린다.
 - 전화번호를 바꿀 수 있다. 같은 행사의 다른 참가자 번호면 `409 APPLICATION_ALREADY_EXISTS`. 바꿔도 세션·숫자 6자리·잠금은 그대로다. 이름을 바꾸면 참가자 이름도 바뀐다.
+- effective `PARTICIPANT_CONTACT_READ`가 없는 운영자(연락처 보기를 뺀 Manager 등)가 보내면 연락처 답(시스템 `PHONE`, `format: PHONE`인 글 질문)은 보낸 값을 버리고 저장된 값을 그대로 둔다(#662). 보내지 않아도 된다. 다른 답은 고쳐진다. 보지 못한 번호를 덮어써 참가자가 못 들어오는 일을 막는다.
 - 바뀐 것이 없으면 revision을 만들지 않고 `revised: false`로 지금 신청을 돌려준다(audit·알림 없음).
 
 `200`
