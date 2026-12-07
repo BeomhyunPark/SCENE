@@ -53,6 +53,10 @@ describe("event tasks", () => {
     renderTasks();
     expect(await screen.findByRole("link", { name: /안내문 출력/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "업무 추가" })).not.toBeInTheDocument();
+    // #667: 추천 목록과 "선택한 업무 추가"도 보이지 않는다.
+    expect(screen.queryByRole("button", { name: "추천 업무 보기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "추천 업무" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /선택한 업무 추가/ })).not.toBeInTheDocument();
   });
 
   it("creates a task with an assignee picked in the drawer", async () => {
