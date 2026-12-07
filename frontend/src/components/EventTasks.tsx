@@ -152,7 +152,8 @@ function TaskList({
         {tasks.data && view === "list" && tasks.data.items.length > 0 ? (
           <TaskRows tasks={tasks.data.items} eventId={eventId} />
         ) : null}
-        {open ? (
+        {/* 업무를 만들 권한이 없으면 추천 목록도 보이지 않는다: 체크해도 추가할 수 없기 때문이다 (#667). */}
+        {!canWrite ? null : open ? (
           <TaskSuggestionPanel eventId={eventId} titles={tasks.data?.items.map((task) => task.title) ?? []} suggester={suggester} />
         ) : (
           <Button type="button" variant="tertiary" size={40} onClick={() => setPanelOpen(true)}>
