@@ -1,0 +1,31 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const css = readFileSync(join(process.cwd(), "src/components/EventField.css"), "utf8");
+
+/** The body of the first rule for `selector` inside the phone media block (#706). */
+function phoneRule(selector: string): string {
+  const block = css.match(/@media \(max-width: 600px\) \{([\s\S]*?)\n\}\n/);
+  expect(block, "phone media block").not.toBeNull();
+  const rule = block![1].match(new RegExp(`${selector.replace(/[.]/g, "\\.")} \\{([^}]*)\\}`));
+  expect(rule, selector).not.toBeNull();
+  return rule![1];
+}
+
+describe("현장 운영 칩의 누르는 자리 (#706)", () => {
+  it("휴대폰에서 거르기 칩은 높이 40px 이상이고 칩 사이가 8px이다", () => {
+    expect(phoneRule(".event-field__filter")).toMatch(/min-height:\s*40px/);
+    expect(phoneRule(".event-field__filters")).toMatch(/gap:\s*8px/);
+  });
+
+  it("휴대폰에서 '확인 HH:MM' 칩은 줄 높이 16px에 위아래 12px로 40px이다", () => {
+    expect(phoneRule(".event-field__read")).toMatch(/padding:\s*12px 10px/);
+    expect(css).toMatch(/\.event-field__read \{[^}]*font:[^;]*\/16px/);
+  });
+
+  it("보이지 않는 누르는 영역이 옆 줄 칩과 겹치도록 위아래로 넓히지 않는다", () => {
+    expect(phoneRule(".event-field__filter::after")).toMatch(/inset:\s*0 -3px/);
+    expect(phoneRule(".event-field__read::after")).toMatch(/inset:\s*0 -4px/);
+  });
+});
