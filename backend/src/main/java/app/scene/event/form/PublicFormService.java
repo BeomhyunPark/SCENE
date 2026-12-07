@@ -2,6 +2,7 @@ package app.scene.event.form;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -16,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Public form field list. §7 names this GET next to submit and does not name the body. The body is
  * the field list only. Hidden questions and hidden options are left out (DEC-068); option and
  * question {@code showWhen} stay so the page can show and hide questions. A closed form uses {@code
- * FORM_CLOSED} (DEC-095 period included). {@code APPLICATION_CLOSED} is not returned. No audit row
+ * FORM_CLOSED} (DEC-095 period included); an ended event uses {@code EVENT_ENDED}. {@code APPLICATION_CLOSED} is not returned. No audit row
  * is written.
  */
 @Service
@@ -36,10 +37,15 @@ public class PublicFormService {
   }
 
   /**
-   * {@code FORM_CLOSED} unless the form is open now (DEC-095). Before its opening time the body
-   * carries {@code opensAt} so the page can say when it opens. Submit uses the same check.
+   * {@code EVENT_ENDED} once the event is ended or archived, whatever the form switch and period
+   * say. Otherwise {@code FORM_CLOSED} unless the form is open now (DEC-095). Before its opening
+   * time the body carries {@code opensAt} so the page can say when it opens. Submit uses the same
+   * check.
    */
-  public static void requireOpen(FormRow form, Instant now) {
+  public static void requireOpen(String lifecycleStatus, FormRow form, Instant now) {
+    if ("ENDED".equals(lifecycleStatus) || "ARCHIVED".equals(lifecycleStatus)) {
+      throw new SceneException(ErrorCode.EVENT_ENDED);
+    }
     RegistrationWindow.State state = RegistrationWindow.state(form, now);
     if (state == RegistrationWindow.State.SCHEDULED) {
       throw new SceneException(
@@ -51,16 +57,16 @@ public class PublicFormService {
   }
 
   public PublicForm read(UUID eventId, UUID formId) {
-    UUID spaceId =
+    EventLocation location =
         events
             .findLocation(eventId)
-            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND))
-            .spaceId();
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    UUID spaceId = location.spaceId();
     FormRow form =
         forms
             .find(spaceId, eventId, formId)
             .orElseThrow(() -> new SceneException(ErrorCode.FORM_NOT_FOUND));
-    requireOpen(form, clock.instant());
+    requireOpen(location.lifecycleStatus(), form, clock.instant());
     List<FormFieldView> fields = new ArrayList<>();
     for (FormFieldRow row : forms.findFields(spaceId, eventId, formId)) {
       FieldDefinition field = FieldDefinition.from(row, json);
