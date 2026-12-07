@@ -152,6 +152,11 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
     openApp();
     const grid = await screen.findByRole("grid", { name: "신청자 명단" });
     expect(screen.queryByRole("button", { name: "+ 열" })).not.toBeInTheDocument();
+    // #701: the format tools are dimmed like the cell menu; 조건부 서식 stays open to read the rules.
+    for (const name of ["굵게 (Ctrl+B)", "기울임 (Ctrl+I)", "밑줄 (Ctrl+U)", "취소선", "글자 색", "채우기 색", "왼쪽 맞춤", "가운데 맞춤", "오른쪽 맞춤", "서식 지우기"]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    }
+    expect(screen.getByRole("button", { name: "조건부 서식" })).toBeEnabled();
     fireEvent.mouseDown(cellAt(grid, 0, 0));
     fireEvent.keyDown(cellAt(grid, 0, 0), { key: "가" });
     expect(within(grid).queryByRole("textbox")).not.toBeInTheDocument();
