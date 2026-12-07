@@ -84,14 +84,14 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
     </OperatorShell>
   );
 
-  if (keptCount === 0) {
-    return <Navigate to="/find-organization" replace />;
-  }
   if (keptCount !== null) {
+    // Organization search is not ready (#356), so leaving everything ends here too (#769).
     return shell(
       <>
         <h2 className="space-leave__title">나갔어요</h2>
-        <p className="space-leave__body">행사 {keptCount}개는 행사 목록의 협력 중인 행사에서 계속 볼 수 있어요.</p>
+        {keptCount > 0 ? (
+          <p className="space-leave__body">행사 {keptCount}개는 행사 목록의 협력 중인 행사에서 계속 볼 수 있어요.</p>
+        ) : null}
         <div className="space-leave__actions">
           <ButtonLink variant="primary" size={40} to="/events">
             행사 목록
@@ -116,8 +116,8 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
         <>
           <h2 className="space-leave__title">이 조직의 멤버가 아니에요</h2>
           <div className="space-leave__actions">
-            <ButtonLink variant="primary" size={40} to="/find-organization">
-              조직 찾기
+            <ButtonLink variant="primary" size={40} to="/events">
+              행사 목록
             </ButtonLink>
           </div>
         </>,
@@ -184,7 +184,7 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
           <Button type="button" variant="danger" size={40} onClick={() => submit([])}>
             나가기
           </Button>
-          <Button type="button" variant="secondary" size={40} onClick={() => navigate("/events")}>
+          <Button type="button" variant="secondary" size={40} onClick={() => navigate("/organization")}>
             취소
           </Button>
         </div>
@@ -200,7 +200,7 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
           <Button type="button" variant="primary" size={40} onClick={() => setStep("choose")}>
             계속
           </Button>
-          <Button type="button" variant="secondary" size={40} onClick={() => navigate("/events")}>
+          <Button type="button" variant="secondary" size={40} onClick={() => navigate("/organization")}>
             취소
           </Button>
         </div>
