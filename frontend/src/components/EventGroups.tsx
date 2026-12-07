@@ -129,7 +129,7 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
 
   return (
     <OperatorShell
-      title={event.name}
+      title="조 편성"
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
@@ -185,7 +185,6 @@ function PageHead({
   return (
     <section className="event-groups__head" aria-label="편성 현황">
       <div className="event-groups__head-text">
-        <h2 className="event-groups__title">조 편성</h2>
         {context ? <p className="event-groups__context">{context}</p> : null}
       </div>
       <div className="event-groups__head-actions">

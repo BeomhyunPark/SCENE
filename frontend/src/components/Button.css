@@ -23,6 +23,13 @@
   outline-offset: 2px;
 }
 
+/* A leading icon inside the label ("+ 일정 추가", "+ 업무 추가", #656) sits on the text line. */
+.scene-button__label:has(> .scene-icon) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .scene-button:disabled {
   cursor: not-allowed;
 }

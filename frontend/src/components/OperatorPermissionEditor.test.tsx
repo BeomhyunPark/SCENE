@@ -59,7 +59,7 @@ describe("event owner edits an operator's permissions (DEC-079, #395)", () => {
     expect(exportKey).toBeChecked();
     expect(exportKey.closest("div")).toHaveTextContent("개별로 더함");
     expect(within(dialog).getByRole("checkbox", { name: "조 편성" })).not.toBeChecked();
-    expect(within(dialog).queryByRole("checkbox", { name: /행사 보기|운영 멤버/ })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("checkbox", { name: /행사 보기|운영자 관리/ })).not.toBeInTheDocument();
     expect(dialog).toHaveTextContent("행사 보기는 항상 켜져 있어요");
   });
 
@@ -75,7 +75,7 @@ describe("event owner edits an operator's permissions (DEC-079, #395)", () => {
     for (const name of ["조 편성", "연락처 보기", "참가자 정보 수정", "명단 내려받기", "신청서 고치기", "행사 정보 고치기"]) {
       expect(within(dialog).getByRole("checkbox", { name })).toBeChecked();
     }
-    expect(dialog).toHaveTextContent("Manager는 기본으로 행사 시작·종료와 운영 멤버 관리만 빼고 모두 할 수 있어요.");
+    expect(dialog).toHaveTextContent("Manager는 기본으로 행사 시작·종료와 운영자 관리만 빼고 모두 할 수 있어요.");
   });
 
   it("grants group writes to STAFF and revokes a default, keeping the stored override of an unlisted key", async () => {

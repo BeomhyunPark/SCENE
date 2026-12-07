@@ -257,6 +257,28 @@ a.operator-shell__item {
   letter-spacing: 0;
 }
 
+.operator-shell__titles {
+  min-width: 0;
+}
+
+/* The event name above the title (#656): phones and tablets only; the sidebar's event switcher shows it at 1024px. */
+.operator-shell__event {
+  display: none;
+  margin: 0 0 2px;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+  .operator-shell__event {
+    display: block;
+  }
+}
+
 /* Header menu button and drawer (#368): phones and tablets only; the sidebar takes over at 1024px. */
 .operator-shell__menu-button {
   display: none;

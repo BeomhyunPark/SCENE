@@ -115,7 +115,7 @@ function RoomsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
 
   return (
     <OperatorShell
-      title={event.name}
+      title="숙소"
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
@@ -163,7 +163,6 @@ function PageHead({ context, chip, primary }: { context: string; chip: ReactNode
   return (
     <section className="event-groups__head" aria-label="숙소 현황">
       <div className="event-groups__head-text">
-        <h2 className="event-groups__title">숙소</h2>
         {context ? <p className="event-groups__context">{context}</p> : null}
       </div>
       <div className="event-groups__head-actions">

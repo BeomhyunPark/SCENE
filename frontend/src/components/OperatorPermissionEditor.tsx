@@ -168,7 +168,7 @@ export function OperatorPermissionDialog({
             </fieldset>
           ))}
           <p className="operator-permissions__fixed">
-            행사 보기는 항상 켜져 있어요. 행사 상태 바꾸기와 운영 멤버 관리는 행사 Owner만 해요.
+            행사 보기는 항상 켜져 있어요. 행사 상태 바꾸기와 운영자 관리는 행사 Owner만 해요.
           </p>
         </div>
       ) : null}

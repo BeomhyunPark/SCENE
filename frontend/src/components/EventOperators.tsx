@@ -74,7 +74,7 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
 
   return (
     <OperatorShell
-      title="운영 멤버"
+      title="운영자"
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
@@ -564,7 +564,7 @@ function AddOperatorDialog({
           </>
         ) : (
           <>
-            <p className="event-home__invite-full">받은 메일의 링크를 열고 같은 이메일로 로그인하면 운영 멤버가 돼요.</p>
+            <p className="event-home__invite-full">받은 메일의 링크를 열고 같은 이메일로 로그인하면 운영자가 돼요.</p>
             <label htmlFor="operator-add-email">이메일</label>
             <input
               id="operator-add-email"

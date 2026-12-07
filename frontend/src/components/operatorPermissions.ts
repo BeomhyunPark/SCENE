@@ -47,7 +47,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
  * roleDefaults, so this text is only the summary shown where a role is picked.
  */
 export const ROLE_SUMMARY: Record<"MANAGER" | "STAFF", string> = {
-  MANAGER: "행사 시작·종료와 운영 멤버 관리만 빼고 모두 할 수 있어요",
+  MANAGER: "행사 시작·종료와 운영자 관리만 빼고 모두 할 수 있어요",
   STAFF: "체크인과 보기만 할 수 있어요",
 };
 

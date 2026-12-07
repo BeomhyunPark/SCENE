@@ -74,7 +74,7 @@ describe("일정표 붙여넣기 (DEC-104)", () => {
   it("shows no button without a key on the server", async () => {
     server.use(http.get("/api/v1/operator/schedule-paste", () => HttpResponse.json({ available: false })));
     await open();
-    expect(await screen.findByRole("link", { name: "+ 일정 추가" }, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "일정 추가" }, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "붙여넣기" })).not.toBeInTheDocument();
   });
 });

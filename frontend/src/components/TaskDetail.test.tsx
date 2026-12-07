@@ -171,7 +171,7 @@ describe("task detail", () => {
     await login({ userId: localUsers[0].userId });
     renderDetail();
     await renameTo("다른 제목");
-    expect(await screen.findByRole("heading", { name: "Local space의 행사" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "행사" })).toBeInTheDocument();
   });
 
   it("becomes read only when the event is archived", async () => {
