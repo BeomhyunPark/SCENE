@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
 import { readAtLabel } from "./eventFormat";
 import { Link, useParams } from "react-router";
 import { BackLink } from "./BackLink";
@@ -35,6 +36,7 @@ function MealsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     refetchInterval: fieldRefresh.intervalMs,
   });
   const { refetch: readAgain } = counts;
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 
   return (
     <OperatorShell
@@ -70,7 +72,7 @@ function MealsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         {counts.data ? (
           <div className="meals__refresh" role="status">
             <span>
-              {readAtLabel(counts.dataUpdatedAt)}{counts.isError ? " · 새로 읽지 못했어요" : ""}
+              {readAtLabel(counts.dataUpdatedAt)}{counts.isError || !online ? " · 새로 읽지 못했어요" : ""}
             </span>
             <RetryButton loading={counts.isFetching} onClick={() => readAgain()}>
               새로 고침
@@ -80,6 +82,16 @@ function MealsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       </div>
     </OperatorShell>
   );
+}
+
+/** Offline means the numbers stopped, even though no request has failed yet (#716). */
+function subscribeOnline(onChange: () => void) {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
 }
 
 function MealsContent({ eventId, data }: { eventId: string; data: MealCounts }) {

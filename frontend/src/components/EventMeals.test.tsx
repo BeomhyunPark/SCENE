@@ -142,6 +142,30 @@ describe("식수 현황 screen", () => {
     }
   });
 
+  it("says the numbers stopped when the browser goes offline, and drops the note when it is back (#716)", async () => {
+    seedThree();
+    setMealCountsNow(new Date("2027-01-20T09:00:00+09:00"));
+    await login({ userId: OWNER });
+    openMeals();
+    await screen.findByRole("region", { name: /다음 식사/ });
+    const line = () => screen.getByRole("button", { name: "새로 고침" }).previousElementSibling!;
+    expect(line()).not.toHaveTextContent("새로 읽지 못했어요");
+
+    const online = vi.spyOn(navigator, "onLine", "get");
+    online.mockReturnValue(false);
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    expect(line()).toHaveTextContent("· 새로 읽지 못했어요");
+
+    online.mockReturnValue(true);
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(line()).not.toHaveTextContent("새로 읽지 못했어요");
+    online.mockRestore();
+  });
+
   it("explains an event without meal slots and a reader without permission", async () => {
     seedRetreat(null);
     await login({ userId: OWNER });
