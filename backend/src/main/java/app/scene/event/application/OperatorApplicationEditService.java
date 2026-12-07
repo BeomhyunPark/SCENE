@@ -142,8 +142,7 @@ public class OperatorApplicationEditService {
     if (!contactVisible) {
       submitted = keepContacts(submitted, fields, spaceId, eventId, applicationId);
     }
-    List<AnswerEvaluator.Answer> answers =
-        AnswerEvaluator.evaluateForOperator(submitted, fields);
+    List<AnswerEvaluator.Answer> answers = AnswerEvaluator.evaluateForOperator(submitted, fields);
     ParticipantIdentity participant =
         participants
             .findById(spaceId, eventId, participantId)

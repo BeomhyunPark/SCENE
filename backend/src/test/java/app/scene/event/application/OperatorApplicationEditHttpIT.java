@@ -572,9 +572,9 @@ class OperatorApplicationEditHttpIT {
   }
 
   /**
-   * #662: a manager without 연락처 보기 cannot replace a phone they never saw. Whatever the body
-   * sends for the phone (another number, nothing), the stored number stays and the participant
-   * still signs in with it; the other answers change. A manager with the permission still can.
+   * #662: a manager without 연락처 보기 cannot replace a phone they never saw. Whatever the body sends
+   * for the phone (another number, nothing), the stored number stays and the participant still
+   * signs in with it; the other answers change. A manager with the permission still can.
    */
   @Test
   void managerWithoutContactReadKeepsThePhoneButEditsTheRest() throws Exception {
@@ -605,10 +605,15 @@ class OperatorApplicationEditHttpIT {
     // No phone at all (the edit screen leaves it out): saved, phone kept.
     String noPhone =
         form.body(2, "가람", 8, partialRange())
-            .replace("{\"fieldId\":\"" + form.fieldIds.get("PHONE") + "\",\"text\":\"" + phone(8) + "\"},", "");
+            .replace(
+                "{\"fieldId\":\""
+                    + form.fieldIds.get("PHONE")
+                    + "\",\"text\":\""
+                    + phone(8)
+                    + "\"},",
+                "");
     assertThat(noPhone).doesNotContain(phone(8));
-    JsonNode second =
-        json.readTree(ok(write(put(answersPath(form, current)), hidden, noPhone)));
+    JsonNode second = json.readTree(ok(write(put(answersPath(form, current)), hidden, noPhone)));
     assertThat(second.get("revision").asInt()).isEqualTo(3);
     current = second.get("applicationId").asString();
     assertThat(answerText(current, form.fieldIds.get("PHONE"))).contains(phone(1));
