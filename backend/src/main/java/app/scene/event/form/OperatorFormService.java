@@ -177,8 +177,24 @@ public class OperatorFormService {
     }
     if (Boolean.TRUE.equals(accepting)) {
       openNow(current);
+    } else if (Boolean.FALSE.equals(accepting)) {
+      cancelOpening(current);
     }
     return detail(spaceId, eventId, formId);
+  }
+
+  /**
+   * "신청 닫기·예약 취소" (#698): an opening time still ahead is cleared, so a cancelled reservation leaves
+   * only the period the screen shows and "신청 열기" keeps. A closing time stays.
+   */
+  private void cancelOpening(FormRow form) {
+    if (form.opensAt() == null || !clock.instant().isBefore(form.opensAt())) {
+      return;
+    }
+    if (forms.updatePeriod(form.spaceId(), form.eventId(), form.id(), false, null, form.closesAt())
+        != 1) {
+      throw new IllegalStateException("form period was not stored");
+    }
   }
 
   /**

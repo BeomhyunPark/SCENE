@@ -850,11 +850,16 @@ describe("신청 기간 (DEC-095, #574)", () => {
     expect(within(periodPanel()).getByText("12월 15일 (화) 오전 9:00 – 1월 31일 (일) 밤 12:00")).toBeInTheDocument();
     expect(periodBodies(mark)).toEqual([{ opensAt: "2099-12-15T09:00:00+09:00", closesAt: "2100-02-01T00:00:00+09:00" }]);
 
-    // 예약 취소 turns the switch off, so the opening time does nothing and the period is not shown.
+    // 예약 취소 turns the switch off and clears the opening time; the closing time stays and shows (#698).
     fireEvent.click(screen.getByRole("button", { name: "예약 취소" }));
     expect(await screen.findByRole("heading", { name: "참가 신청을 준비해 보세요." })).toBeInTheDocument();
-    expect(within(periodPanel()).getByText("정하지 않음")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "신청 열기" })).toBeInTheDocument();
+    expect(within(periodPanel()).getByText("1월 31일 (일) 밤 12:00까지")).toBeInTheDocument();
+
+    // 신청 열기 then opens with the same closing time the panel showed.
+    fireEvent.click(screen.getByRole("button", { name: "신청 열기" }));
+    expect(await screen.findByRole("heading", { name: "신청 받는 중" })).toBeInTheDocument();
+    expect(screen.getByText("1월 31일 (일) 밤 12:00에 닫혀요")).toBeInTheDocument();
+    expect(within(periodPanel()).getByText("1월 31일 (일) 밤 12:00까지")).toBeInTheDocument();
   });
 
   it("checks the order before saving", async () => {

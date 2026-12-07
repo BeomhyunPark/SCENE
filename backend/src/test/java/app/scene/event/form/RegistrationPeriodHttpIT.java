@@ -143,10 +143,11 @@ class RegistrationPeriodHttpIT {
     String later = "{\"opensAt\":\"" + NOW.plusDays(1) + "\",\"closesAt\":null}";
 
     ok(patchForm(form, event, later, "req-reserve"));
-    // 예약 취소: the switch is off, so the opening time does nothing.
+    // 예약 취소: the switch is off and the opening time still ahead is cleared (#698).
     JsonNode cancelled =
         json.readTree(ok(patchForm(form, event, "{\"acceptingApplications\":false}", "req-x")));
     assertThat(cancelled.get("registration").asString()).isEqualTo("CLOSED");
+    assertThat(cancelled.get("opensAt").isNull()).isTrue();
     move(form, "opens_at", NOW.minusMinutes(1));
     assertThat(registration(form, event)).isEqualTo("CLOSED");
     problem(publicForm(form.eventId, form.formId, "req-off"), 409, "FORM_CLOSED");
@@ -177,6 +178,39 @@ class RegistrationPeriodHttpIT {
     JsonNode clearedScheduled = json.readTree(ok(patchForm(form, event, clear, "req-clear-sch")));
     assertThat(clearedScheduled.get("registration").asString()).isEqualTo("CLOSED");
     assertThat(clearedScheduled.get("acceptingApplications").booleanValue()).isFalse();
+  }
+
+  @Test
+  void cancellingClearsTheOpeningTimeAndKeepsTheClosingTimeShown() throws Exception {
+    Held event = openEvent("Cancel owner");
+    Opened form = createForm(event);
+    activate(event);
+    String period =
+        "{\"opensAt\":\"" + NOW.plusDays(1) + "\",\"closesAt\":\"" + NOW.plusDays(5) + "\"}";
+    ok(patchForm(form, event, period, "req-reserve"));
+
+    // 예약 취소 (#698): only the closing time remains, and that is what the screen shows.
+    JsonNode cancelled =
+        json.readTree(
+            ok(patchForm(form, event, "{\"acceptingApplications\":false}", "req-cancel")));
+    assertThat(cancelled.get("registration").asString()).isEqualTo("CLOSED");
+    assertThat(cancelled.get("opensAt").isNull()).isTrue();
+    assertThat(cancelled.get("closesAt").asString()).isEqualTo(wire(NOW.plusDays(5)));
+    assertThat(stored(form, "opens_at")).isNull();
+
+    // 신청 열기 then uses the same closing time, nothing that was hidden comes back.
+    JsonNode opened =
+        json.readTree(ok(patchForm(form, event, "{\"acceptingApplications\":true}", "req-open")));
+    assertThat(opened.get("registration").asString()).isEqualTo("OPEN");
+    assertThat(opened.get("opensAt").isNull()).isTrue();
+    assertThat(opened.get("closesAt").asString()).isEqualTo(wire(NOW.plusDays(5)));
+
+    // 신청 닫기 after the opening time passed keeps that past opening time as it was.
+    move(form, "opens_at", NOW.minusMinutes(1));
+    JsonNode closed =
+        json.readTree(ok(patchForm(form, event, "{\"acceptingApplications\":false}", "req-close")));
+    assertThat(closed.get("opensAt").asString()).isEqualTo(wire(NOW.minusMinutes(1)));
+    assertThat(closed.get("closesAt").asString()).isEqualTo(wire(NOW.plusDays(5)));
   }
 
   @Test
