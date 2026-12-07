@@ -122,6 +122,23 @@ function Head({ context, actions }: { context: string; actions?: ReactNode }) {
 /** `notice`: "공지도 올리기" (C7) — open the notice editor with the changes filled in after publishing. */
 type Publishing = { stale: boolean; notify: boolean; notice: boolean };
 
+const viewKey = (eventId: string) => `scene.schedule.view.${eventId}`;
+function readAllDays(eventId: string): boolean {
+  try {
+    return sessionStorage.getItem(viewKey(eventId)) !== "day";
+  } catch {
+    return true;
+  }
+}
+function saveAllDays(eventId: string, all: boolean) {
+  try {
+    if (all) sessionStorage.removeItem(viewKey(eventId));
+    else sessionStorage.setItem(viewKey(eventId), "day");
+  } catch {
+    // Storage can be blocked; the view then just resets on return.
+  }
+}
+
 function Board({ eventId, context, board, fetching }: { eventId: string; context: string; board: ScheduleBoard; fetching: boolean }) {
   const eventHref = `/events/${eventId}`;
   const location = useLocation();
@@ -142,7 +159,8 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   const now = useMinuteClock();
   const wideScreen = useWideTimetable();
   // 행사 전체 / 하루 보기 (SCENE 시간표 frame 172:3): every day side by side on wide screens, or one day.
-  const [allDays, setAllDays] = useState(true);
+  // Remembered per event for this tab, so coming back from 일정 추가·고치기 keeps the picked view.
+  const [allDays, setAllDays] = useState(() => readAllDays(eventId));
   const wide = wideScreen && allDays && board.days.length > 1;
   const inPeriod = board.items.filter((item) => !item.outOfPeriod);
   const nowNext = scheduleNowNext(inPeriod, now, board.days);
@@ -296,7 +314,10 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
                 { value: "day", label: "하루 보기" },
               ]}
               value={allDays ? "all" : "day"}
-              onChange={(next) => setAllDays(next === "all")}
+              onChange={(next) => {
+                setAllDays(next === "all");
+                saveAllDays(eventId, next === "all");
+              }}
             />
           ) : null}
         </div>
