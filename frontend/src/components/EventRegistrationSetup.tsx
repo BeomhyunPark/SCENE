@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { BackLink } from "./BackLink";
@@ -67,6 +67,9 @@ export function EventRegistrationSetup() {
   );
 }
 
+/** setTimeout stops working past 2^31 ms (about 24 days); a farther time is picked up on the next visit. */
+const MAX_TIMER_DELAY = 2 ** 31 - 1;
+
 function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
   const queryClient = useQueryClient();
   const eventId = event.eventId;
@@ -86,6 +89,19 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     queryFn: () => getForm(eventId, formId),
     enabled: formId.length > 0,
   });
+  // The page stays open past the reserved time (#696): read the form once more when the opening
+  // (or closing) time arrives so the state text and button follow the server, not the stale copy.
+  const { registration, opensAt, closesAt } = form.data ?? {};
+  const refetchForm = form.refetch;
+  useEffect(() => {
+    const boundary = registration === "SCHEDULED" ? opensAt : registration === "OPEN" ? closesAt : null;
+    if (!boundary) return;
+    // A little past the time, so the server has crossed it too.
+    const delay = new Date(boundary).getTime() - Date.now() + 1000;
+    if (!(delay > 0) || delay > MAX_TIMER_DELAY) return;
+    const timer = window.setTimeout(() => void refetchForm(), delay);
+    return () => window.clearTimeout(timer);
+  }, [registration, opensAt, closesAt, refetchForm]);
   const canWrite = permissions.data?.effective.includes("FORM_WRITE") ?? false;
   const ended = event.lifecycleStatus === "ENDED" || event.lifecycleStatus === "ARCHIVED";
   const allFields = [...(form.data?.fields ?? [])].sort((left, right) => left.position - right.position);
