@@ -104,13 +104,14 @@ describe("event settings: 행사 정보 (DEC-092)", () => {
     expect(eventById(eventId)?.place).toBeNull();
   });
 
-  it("shows the period and place without a save button to an operator without EVENT_UPDATE", async () => {
+  it("shows the period and place as text with a one-line notice to an operator without EVENT_UPDATE", async () => {
     const eventId = await retreat();
     revokePermissions(eventId, localUsers[0].userId, ["EVENT_UPDATE"]);
     openSettings(eventId);
-    const place = await screen.findByLabelText("장소", {}, { timeout: 4000 });
-    expect(place).toBeDisabled();
+    expect(await screen.findByText("행사 정보를 바꿀 권한이 없어요.", {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByLabelText("장소")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
+    expect(screen.getByText("장소").closest("div")).toHaveTextContent("장소");
   });
 });
 

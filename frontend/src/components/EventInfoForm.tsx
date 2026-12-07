@@ -34,6 +34,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
     enabled: Boolean(me.data?.userId),
   });
   const mayUpdate = permissions.data?.effective.includes("EVENT_UPDATE") ?? false;
+  // Only once the permissions are known: until then the form stays, so an Owner sees no flicker.
+  const readOnly = permissions.isSuccess && !mayUpdate;
   const [start, setStart] = useState(event.startDate ?? "");
   const [end, setEnd] = useState(event.endDate ?? "");
   const [place, setPlace] = useState(event.place ?? "");
@@ -84,6 +86,31 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
     if (placeChanged) input.place = place.trim() || null;
     setMessage(null);
     save.mutate(input);
+  }
+
+  if (readOnly) {
+    return (
+      <section className="event-info" aria-labelledby="event-info-title">
+        <h3 id="event-info-title" className="event-info__title">
+          행사 정보
+        </h3>
+        <dl className="event-info__values">
+          <div>
+            <dt>시작일</dt>
+            <dd>{event.startDate || "-"}</dd>
+          </div>
+          <div>
+            <dt>종료일</dt>
+            <dd>{event.endDate || "-"}</dd>
+          </div>
+          <div>
+            <dt>장소</dt>
+            <dd>{event.place || "-"}</dd>
+          </div>
+        </dl>
+        <p className="event-info__saved">행사 정보를 바꿀 권한이 없어요.</p>
+      </section>
+    );
   }
 
   return (
