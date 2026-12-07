@@ -268,4 +268,13 @@ describe("changedTargets", () => {
       queryKeys.participantNotifications(EVENT),
     ]);
   });
+
+  it("reloads the notification list when the notice board changes, even if the bell numbers do not (#767)", () => {
+    // Unarchiving a notice bumps `notices` but leaves latestSeq and unreadCount as they were.
+    const after = updates({ notices: 1 });
+    expect(changedTargets(EVENT, updates(), after)).toEqual([
+      queryKeys.participantNotices(EVENT),
+      queryKeys.participantNotifications(EVENT),
+    ]);
+  });
 });

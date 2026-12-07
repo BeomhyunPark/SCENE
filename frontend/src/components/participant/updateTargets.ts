@@ -14,7 +14,10 @@ import { queryKeys } from "../../api/queryKeys";
  * load when their tab opens. Give those queries `staleTime: Infinity` (see `participantCardQuery`) so
  * a tab switch or window focus does not read again on its own; `updates` is the signal.
  */
-export const UPDATE_TARGETS: Record<FeedKey, (eventId: string) => readonly QueryKey[]> = {
+export const UPDATE_TARGETS: Record<
+  FeedKey,
+  (eventId: string) => readonly QueryKey[]
+> = {
   home: (eventId) => [queryKeys.participantHome(eventId)],
   schedule: (eventId) => [queryKeys.participantSchedule(eventId)],
   notices: (eventId) => [queryKeys.participantNotices(eventId)],
@@ -25,20 +28,29 @@ export const UPDATE_TARGETS: Record<FeedKey, (eventId: string) => readonly Query
     queryKeys.participantSchedule(eventId),
   ],
   // A leader's member list shows each member's room (api.md "숙소" `GET /participant/rooms`); a room publication does not raise `group`.
-  rooms: (eventId) => [queryKeys.participantRooms(eventId), queryKeys.participantGroup(eventId)],
+  rooms: (eventId) => [
+    queryKeys.participantRooms(eventId),
+    queryKeys.participantGroup(eventId),
+  ],
   checkIn: (eventId) => [queryKeys.participantCheckIn(eventId)],
   application: (eventId) => [queryKeys.participantApplication(eventId)],
 };
 
 /** Notifications (B5): a new item or a read changes the list and the badge. */
-export const NOTIFICATION_TARGETS = (eventId: string): readonly QueryKey[] => [queryKeys.participantNotifications(eventId)];
+export const NOTIFICATION_TARGETS = (eventId: string): readonly QueryKey[] => [
+  queryKeys.participantNotifications(eventId),
+];
 
 /**
  * Keys to reload between two `updates` answers. A value counts as changed when it differs, larger or
  * smaller (§4). A key missing from either side is left alone, so a server that adds or drops a key
  * does not reload anything by itself.
  */
-export function changedTargets(eventId: string, before: ParticipantUpdates, after: ParticipantUpdates): QueryKey[] {
+export function changedTargets(
+  eventId: string,
+  before: ParticipantUpdates,
+  after: ParticipantUpdates,
+): QueryKey[] {
   const out: QueryKey[] = [];
   const seen = new Set<string>();
   const add = (keys: readonly QueryKey[]) => {
@@ -57,7 +69,19 @@ export function changedTargets(eventId: string, before: ParticipantUpdates, afte
   }
   const a = before.notifications;
   const b = after.notifications;
-  if (a && b && (a.latestSeq !== b.latestSeq || a.unreadCount !== b.unreadCount)) add(NOTIFICATION_TARGETS(eventId));
+  // An archived notice leaves the list and comes back on unarchive (#719) without moving latestSeq or
+  // unreadCount (archiving already marked its rows read), so a notice-board change reloads the list too (#767).
+  const noticesChanged =
+    before.versions.notices !== undefined &&
+    after.versions.notices !== undefined &&
+    before.versions.notices !== after.versions.notices;
+  if (
+    (a &&
+      b &&
+      (a.latestSeq !== b.latestSeq || a.unreadCount !== b.unreadCount)) ||
+    noticesChanged
+  )
+    add(NOTIFICATION_TARGETS(eventId));
   return out;
 }
 
