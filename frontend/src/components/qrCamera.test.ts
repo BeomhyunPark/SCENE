@@ -1,6 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CameraError, startQrCamera } from "./qrCamera";
 
+const loader = vi.hoisted(() => ({ fail: 0, loads: 0 }));
+
+vi.mock("qr-scanner", async (importOriginal) => {
+  loader.loads += 1;
+  if (loader.fail > 0) {
+    loader.fail -= 1;
+    throw new TypeError("Failed to fetch dynamically imported module");
+  }
+  return importOriginal();
+});
+
 function stubCamera(getUserMedia: () => Promise<MediaStream>, secure = true) {
   vi.stubGlobal("isSecureContext", secure);
   Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
@@ -62,5 +73,35 @@ describe("startQrCamera", () => {
     video.play = () => Promise.reject(new Error("no"));
     expect(await failure(startQrCamera(video, () => {}))).toBe("failed");
     expect(track.stop).toHaveBeenCalled();
+  });
+
+  it("says the connection dropped when the decoder cannot load offline (#671)", async () => {
+    vi.resetModules();
+    loader.fail = 1;
+    const { startQrCamera: start, CameraError: Failure } = await import("./qrCamera");
+    const track = { stop: vi.fn() };
+    stubCamera(() => Promise.resolve({ getTracks: () => [track] } as unknown as MediaStream));
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const video = document.createElement("video");
+    Object.defineProperty(video, "srcObject", { configurable: true, writable: true, value: null });
+    video.play = () => Promise.resolve();
+    const reason = await start(video, () => {}).catch((error: unknown) => (error instanceof Failure ? error.reason : error));
+    expect(reason).toBe("offline");
+    expect(track.stop).toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+});
+
+describe("preloadQrScanner", () => {
+  it("loads once and tries again after a failed load (#671)", async () => {
+    vi.resetModules();
+    loader.fail = 1;
+    loader.loads = 0;
+    const { preloadQrScanner: preload } = await import("./qrCamera");
+    await expect(preload()).rejects.toThrow();
+    const first = preload();
+    await expect(first).resolves.toHaveProperty("default");
+    expect(preload()).toBe(first);
+    expect(loader.loads).toBe(2);
   });
 });

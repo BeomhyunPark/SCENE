@@ -31,6 +31,7 @@ import { ApplicantLink } from "./ApplicantLink";
 import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { FieldScan } from "./EventFieldScan";
+import { preloadQrScanner } from "./qrCamera";
 import { useFieldRefresh } from "./fieldRefresh";
 import { buildGroupStats, pendingFor, publishedGroupNames } from "./fieldGroupStats";
 import { FieldGroups } from "./FieldGroups";
@@ -156,6 +157,11 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const mayWrite = permissions.data?.effective.includes("CHECKIN_WRITE") ?? false;
   const blocked = blockedReason(status, mayWrite, permissions.isPending);
   const scanOpen = scanning && !blocked && mayWrite;
+
+  // Fetch the QR decoder while online, so "QR 스캔" still opens after the connection drops (#671).
+  useEffect(() => {
+    if (mayWrite) preloadQrScanner().catch(() => {});
+  }, [mayWrite]);
 
   // Leaving the tab closes the scanner, so the camera does not stay on in the background.
   useEffect(() => {
