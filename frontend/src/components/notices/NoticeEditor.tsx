@@ -103,8 +103,12 @@ type Failure =
   | { kind: "state" }
   | { kind: "retry" };
 
-function NoticeForm({ event, notice }: { event: EventDetail; notice: OperatorNotice | null }) {
+function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: OperatorNotice | null }) {
   const eventId = event.eventId;
+  // The notice as it was when 고치기 opened (#674). A background refresh may bring a newer version into
+  // the cache, but the form still holds the old text, so saving keeps this version and the server
+  // answers with "먼저 고쳤어요". Only a conflict reload moves it forward.
+  const [notice, setNotice] = useState(loaded);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   // "공지도 올리기" from the schedule (C7): a new notice starts from the change draft. Nothing is saved yet.
@@ -154,6 +158,7 @@ function NoticeForm({ event, notice }: { event: EventDetail; notice: OperatorNot
         void queryClient
           .fetchQuery({ queryKey: queryKeys.notice(eventId, notice.noticeId), queryFn: () => getNotice(eventId, notice.noticeId) })
           .then((latest) => {
+            setNotice(latest);
             setValue({ title: latest.title, body: latest.body, important: latest.important, pinned: latest.pinned, audience: latest.audience });
             setNotify(false);
           })
