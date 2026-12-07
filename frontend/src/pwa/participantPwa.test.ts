@@ -59,9 +59,10 @@ describe("participant PWA (B6 #549)", () => {
     expect(register).not.toHaveBeenCalled();
   });
 
-  it("adds the manifest once", () => {
+  it("adds the manifest once, and leaves the icons to index.html (#778)", () => {
     addParticipantManifest();
     addParticipantManifest();
     expect(document.head.querySelectorAll('link[rel="manifest"]')).toHaveLength(1);
+    expect(document.head.querySelector('link[rel="apple-touch-icon"]')).toBeNull();
   });
 });
