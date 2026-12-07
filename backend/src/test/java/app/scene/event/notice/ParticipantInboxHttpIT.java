@@ -75,7 +75,7 @@ class ParticipantInboxHttpIT {
     assertThat(targets(outsiderInbox)).containsExactly(all);
 
     // The staff notice reached the staff operator only.
-    assertThat(w.operatorNotifications(staff.id(), "STAFF_NOTICE_PUBLISHED")).isEqualTo(1);
+    assertThat(targets(f.read(w.path("/notifications"), staff.session()))).contains(staffOnly);
     for (Person person : List.of(leader, member, outsider)) {
       assertThat(w.notificationsFor(person.id(), "STAFF_NOTICE_PUBLISHED")).isZero();
     }
@@ -139,6 +139,29 @@ class ParticipantInboxHttpIT {
     assertThat(after.get("unreadCount").asInt()).isEqualTo(unread - 1);
     assertThat(f.read(INBOX, member.session()).get("items").get(0).get("readAt").isNull())
         .isFalse();
+  }
+
+  @Test
+  void archivedNoticeLeavesTheInboxAndComesBackWhenUnarchived() throws Exception {
+    World w = f.world();
+    Person member = w.participant("이조원", "010-5400-0001");
+    Operator staff = w.operator("STAFF");
+    String kept = id(w.create(w.owner, "남는 공지", "ALL", true, null));
+    String archived = id(w.create(w.owner, "보관할 공지", "ALL", true, null));
+    String staffOnly = id(w.create(w.owner, "운영진 공지", "STAFF", true, null));
+    assertThat(targets(f.read(INBOX, member.session()))).containsExactly(archived, kept);
+
+    w.command(w.owner, archived, "archive", 1).andExpect(status().isOk());
+    JsonNode inbox = f.read(INBOX, member.session());
+    assertThat(targets(inbox)).containsExactly(kept);
+    assertThat(inbox.get("unreadCount").asInt()).isEqualTo(1);
+
+    // Operators keep the row of an archived notice; they can still open it.
+    w.command(w.owner, staffOnly, "archive", 1).andExpect(status().isOk());
+    assertThat(targets(f.read(w.path("/notifications"), staff.session()))).contains(staffOnly);
+
+    w.command(w.owner, archived, "unarchive", 2).andExpect(status().isOk());
+    assertThat(targets(f.read(INBOX, member.session()))).containsExactly(archived, kept);
   }
 
   private String newGroup(World w, String name) throws Exception {
