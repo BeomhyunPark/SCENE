@@ -20,13 +20,23 @@
          LIMIT 101) u) AS unread_count
   </select>
 
-  <!-- limit is the page size + 1, so the caller knows whether another page exists. -->
+  <!--
+    limit is the page size + 1, so the caller knows whether another page exists. A participant does
+    not see notifications of an archived notice (#719); they come back when it is unarchived.
+  -->
   <select id="findPage" resultType="app.scene.event.notification.NotificationRow">
     SELECT n.id, n.seq, n.kind, n.target_type, n.target_id, n.title, n.body, n.important,
            n.count, n.created_at, n.read_at
     FROM notifications n
     WHERE <include refid="recipient"/>
       <if test="before != null">AND n.seq &lt; #{before}</if>
+      <if test="participantId != null">
+        AND NOT EXISTS (
+          SELECT 1 FROM notices x
+          WHERE n.target_type = 'NOTICE' AND x.id = n.target_id
+            AND x.space_id = n.space_id AND x.event_id = n.event_id
+            AND x.status = 'ARCHIVED')
+      </if>
     ORDER BY n.seq DESC
     LIMIT #{limit}
   </select>
