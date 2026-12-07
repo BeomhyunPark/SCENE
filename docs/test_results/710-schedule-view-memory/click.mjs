@@ -1,0 +1,50 @@
+// #710 일정표의 "하루 보기"가 일정 추가에서 돌아와도 유지되는지 실제 클릭으로 확인한다.
+// VITE_API_MOCK=1 vite --port 5199 위에서: node click.mjs [outDir] [after|before]
+import { createRequire } from "node:module";
+import { mkdirSync } from "node:fs";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const [outDir = ".", tag = "after"] = process.argv.slice(2);
+mkdirSync(outDir, { recursive: true });
+const APP = "http://localhost:5199";
+const SPACE = "00000000-0000-4000-8000-000000000010";
+const OWNER = "00000000-0000-4000-8000-000000000001";
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "ko-KR", timezoneId: "Asia/Seoul" });
+await ctx.addCookies([{ name: "XSRF-TOKEN", value: "dev-csrf", url: APP }]);
+const page = await ctx.newPage();
+const log = [];
+const check = (label, ok) => { log.push(`${ok ? "OK  " : "FAIL"} ${label}`); if (!ok) process.exitCode = 1; };
+await page.goto(`${APP}/login`);
+await page.waitForFunction(() => window.sceneMock?.operator && navigator.serviceWorker?.controller, null, { timeout: 20000 });
+const id = await page.evaluate(async ({ SPACE, OWNER }) => {
+  const h = { "content-type": "application/json", "X-XSRF-TOKEN": "dev-csrf" };
+  await fetch("/api/v1/operator/auth/login", { method: "POST", headers: h, body: JSON.stringify({ userId: OWNER }) });
+  const e = await (await fetch(`/api/v1/operator/spaces/${SPACE}/events`, { method: "POST", headers: h, body: JSON.stringify({ name: "2027 겨울 수련회", startDate: "2027-02-26", endDate: "2027-02-28", place: "양평 수련원" }) })).json();
+  for (const [day, startTime, endTime, title] of [[1, "18:00", "19:00", "저녁"], [3, "10:00", "11:00", "마무리 예배"]])
+    await fetch(`/api/v1/operator/events/${e.eventId}/schedule/items`, { method: "POST", headers: h, body: JSON.stringify({ day, startTime, endTime, title, category: "OTHER" }) });
+  return e.eventId;
+}, { SPACE, OWNER });
+const nav = async (to) => { await page.evaluate((u) => { history.pushState({}, "", u); dispatchEvent(new PopStateEvent("popstate")); }, to); };
+await nav("/events"); await page.waitForTimeout(300);
+await nav(`/events/${id}/schedule`);
+const dayBtn = page.getByRole("button", { name: "하루 보기" });
+await dayBtn.waitFor({ timeout: 15000 });
+await page.waitForTimeout(600);
+await page.screenshot({ path: `${outDir}/${tag}-1-all.png` });
+await dayBtn.click();
+await page.getByRole("tab", { name: /3일차/ }).click();
+await page.waitForTimeout(400);
+check("하루 보기를 고르면 눌림", (await dayBtn.getAttribute("aria-pressed")) === "true");
+await page.screenshot({ path: `${outDir}/${tag}-2-day3.png` });
+await page.getByRole("link", { name: /일정 추가/ }).first().click();
+await page.getByRole("form", { name: "일정 추가" }).waitFor({ timeout: 10000 }).catch(() => {});
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${outDir}/${tag}-3-add-form.png` });
+await page.goBack();
+await page.getByRole("button", { name: "하루 보기" }).waitFor({ timeout: 10000 });
+await page.waitForTimeout(500);
+check("뒤로 오면 주소에 ?day=3 유지", page.url().includes("day=3"));
+check("뒤로 와도 하루 보기 유지", (await page.getByRole("button", { name: "하루 보기" }).getAttribute("aria-pressed")) === "true");
+await page.screenshot({ path: `${outDir}/${tag}-4-back.png` });
+console.log(log.join("\n"));
+await browser.close();

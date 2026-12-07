@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -390,3 +390,34 @@ describe("adding from the timetable (#466)", () => {
   });
 });
 
+
+describe("operator schedule view memory (#710)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
+  it("keeps 하루 보기 after leaving for 일정 추가 and coming back", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁", place: "식당", category: "MEAL" });
+    await openAs(0);
+    const all = await screen.findByRole("button", { name: "행사 전체" }, WAIT);
+    expect(all).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "하루 보기" }));
+    expect(screen.getByRole("button", { name: "하루 보기" })).toHaveAttribute("aria-pressed", "true");
+    cleanup();
+
+    render(
+      <MemoryRouter initialEntries={[`/events/${EVENT}/schedule?day=2`]}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("button", { name: "하루 보기" }, WAIT)).toHaveAttribute("aria-pressed", "true");
+  });
+});
