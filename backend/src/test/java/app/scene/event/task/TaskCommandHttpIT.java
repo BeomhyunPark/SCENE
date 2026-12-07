@@ -457,6 +457,35 @@ class TaskCommandHttpIT {
   }
 
   /** Row 31. Cancel is the only accepted status. A later item check uses the progress route. */
+  /** #695: a cancelled task is read-only. Title, assignee, and dates are rejected and unchanged. */
+  @Test
+  void cancelledTaskRejectsFieldChanges() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    UUID taskId = task(fx, "취소됨", "CANCELLED", fx.ownerId);
+    Cookie owner = login(fx.ownerId);
+    int version = taskVersion(taskId);
+
+    String[] bodies = {
+      "{\"title\":\"새 제목\"}",
+      "{\"assigneeUserId\":\"" + fx.staffId + "\"}",
+      "{\"dueDate\":\"2027-01-10\"}"
+    };
+    for (int i = 0; i < bodies.length; i++) {
+      String requestId = "req-cancelled-edit-" + i;
+      String rejected =
+          problem(
+              write(patch(taskPath(fx.eventId, taskId)), owner, bodies[i], requestId),
+              409,
+              "INVALID_TASK_STATE",
+              requestId);
+      assertThat(json.readTree(rejected).get("reason").asString()).isEqualTo("TASK_CANCELLED");
+    }
+    assertThat(taskStatus(taskId)).isEqualTo("CANCELLED");
+    assertThat(taskVersion(taskId)).isEqualTo(version);
+    assertThat(jdbc.queryForObject("SELECT title FROM tasks WHERE id = ?", String.class, taskId))
+        .isEqualTo("취소됨");
+  }
+
   @Test
   void cancelIncrementsVersionAndALaterCheckStaysCancelled() throws Exception {
     Fixture fx = seed("ACTIVE");

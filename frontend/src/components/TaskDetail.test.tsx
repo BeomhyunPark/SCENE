@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { http, HttpResponse } from "msw";
@@ -186,6 +186,19 @@ describe("task detail", () => {
     fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("보관된 행사는 바꿀 수 없어요.");
     expect(screen.queryByRole("button", { name: "업무 삭제" })).not.toBeInTheDocument();
+  });
+
+  it("keeps a cancelled task read only, with delete only (#695)", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    fireEvent.click(await screen.findByRole("button", { name: "업무 취소" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "업무 취소" }));
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "업무 제목" })).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "업무 취소" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("시작일")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "담당자" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "업무 삭제" })).toBeInTheDocument();
   });
 
   it("points a title error at the field", async () => {

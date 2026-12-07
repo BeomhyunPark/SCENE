@@ -110,6 +110,10 @@ public class TaskCommandService {
     if (!titleChanged && !assigneeChanged && !statusChanged && !datesChanged) {
       return;
     }
+    // #695: a cancelled task is read-only. Only a same-value cancel (above) is a no-op.
+    if (CANCELLED.equals(task.status())) {
+      throw new SceneException(ErrorCode.INVALID_TASK_STATE, Map.of("reason", "TASK_CANCELLED"));
+    }
     int versionDelta = assigneeChanged || statusChanged ? 1 : 0;
     if (tasks.updateFields(
             spaceId,
