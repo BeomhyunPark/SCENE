@@ -180,8 +180,9 @@ function SummaryCards({ event }: { event: EventDetail }) {
   if (notifications.isError) changes = { value: EMPTY, detail: FAILED };
   else if (notifications.data) {
     const rows = notifications.data.items.filter((item) => CHANGE_KINDS.has(item.kind));
-    const total = rows.reduce((sum, item) => sum + item.count, 0);
-    const unread = rows.filter((item) => item.readAt === null).reduce((sum, item) => sum + item.count, 0);
+    // One row per 알림 line, like the 알림 screen: a request edited twice is one line (" · 2번"), so 1건, not 2.
+    const total = rows.length;
+    const unread = rows.filter((item) => item.readAt === null).length;
     changes = { value: `${total}건`, detail: total === 0 ? "신청 변경이 없어요" : `미확인 ${unread}` };
   }
 
