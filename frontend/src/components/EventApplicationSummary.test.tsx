@@ -131,6 +131,17 @@ describe("신청 집계 screen", () => {
     expect(screen.getByRole("button", { name: "인쇄" })).toBeInTheDocument();
   });
 
+  it("returns to 신청 집계, not 참가 현황, from a name's 신청 상세 (#700)", async () => {
+    seedFourApplicants();
+    await login({ userId: OWNER });
+    openSummary();
+
+    const rides = await card("카풀·이동 지원");
+    fireEvent.click(rides.getByRole("link", { name: "95 나래" }));
+    fireEvent.click(await screen.findByRole("link", { name: "이전 화면" }));
+    expect(await screen.findByRole("heading", { name: "신청 집계" })).toBeInTheDocument();
+  });
+
   it("orders 또래 chips by birth year: 98, 99, 00, 01", async () => {
     seedRetreat();
     const cohorts = { items: ["00", "01", "98", "99"].map((cohort) => ({ cohort, count: 1 })), noAnswer: 0 };
