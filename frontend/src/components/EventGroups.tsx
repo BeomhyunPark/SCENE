@@ -873,31 +873,6 @@ function Board({
                     {person.name}
                     <span className="event-groups__meta"> · 이전 조 {groupName(board.groups, person.groupId)}</span>
                   </span>
-                  {editable && person.groupId !== null ? (
-                    <Button
-                      type="button"
-                      variant="tertiary"
-                      size={32}
-                      disabled={busy}
-                      aria-label={`${person.name} 미배정으로 빼기`}
-                      onClick={() =>
-                        void write(
-                          async () => {
-                            await assignParticipants(eventId, [
-                              { participantId: person.participantId, fromGroupId: person.groupId, toGroupId: null },
-                            ]);
-                            return `${withJosa(person.name, "을/를")} 이전 조에서 뺐어요.`;
-                          },
-                          (error) =>
-                            assignmentConflicts(error).length > 0
-                              ? "다른 운영자가 먼저 바꿔서 저장하지 않았어요. 최신 상태를 불러왔어요."
-                              : "빼지 못했어요.",
-                        )
-                      }
-                    >
-                      미배정으로 빼기
-                    </Button>
-                  ) : null}
                 </li>
               ))}
             </ul>
