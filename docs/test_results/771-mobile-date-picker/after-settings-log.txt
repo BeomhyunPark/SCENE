@@ -1,0 +1,2 @@
+[pc] 종료일 press lands on input#event-info-end-picker[type=date]; date input :open=true; shown ""
+[phone] 종료일 press lands on input#event-info-end-picker[type=date]; date input :open=true; shown ""
