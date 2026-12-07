@@ -69,6 +69,7 @@ export function ParticipantShell({
       participantId={me.participantId}
       restoredAt={restoredAt}
       home={home.data ?? null}
+      homeAt={home.dataUpdatedAt || null}
       sessionLost={sessionLost}
       onLeave={onLeave}
     />
@@ -85,6 +86,7 @@ function Feed({
   participantId,
   restoredAt,
   home,
+  homeAt,
   sessionLost,
   onLeave,
 }: {
@@ -93,12 +95,14 @@ function Feed({
   participantId: string;
   restoredAt: number | null;
   home: ParticipantFeed["home"];
+  homeAt: number | null;
   sessionLost: () => void;
   onLeave: (left: boolean) => void;
 }) {
   const poll = useParticipantUpdates({
     eventId,
     initial: home?.updates ?? null,
+    initialAt: homeAt,
     enabled: true,
     onSessionLost: sessionLost,
     restoredAt,

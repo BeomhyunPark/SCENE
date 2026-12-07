@@ -5,6 +5,8 @@ import { DEFAULT_POLL_SECONDS, getParticipantUpdates, type ParticipantUpdates } 
 import { changedTargets } from "./updateTargets";
 
 export const MAX_POLL_SECONDS = 300;
+/** A `home` older than this at mount came from the cache, not from the read that opened the screen. */
+const FRESH_HOME_MS = 5000;
 const JITTER = 0.2;
 
 export type ParticipantPollState = {
@@ -27,6 +29,11 @@ type Options = {
    * instead of running now. Mount the hook after `home` has loaded.
    */
   initial: ParticipantUpdates | null;
+  /**
+   * When that `home` was read (ms). A screen that mounts again from the cached `home` (back and forward
+   * inside the app) would show its old bell number until the next period, so an old one checks at once.
+   */
+  initialAt?: number | null;
   enabled: boolean;
   /** `401` (or a temporary-number session): stop and send the person back to the sign-in screen. */
   onSessionLost: () => void;
@@ -50,6 +57,7 @@ type Options = {
 export function useParticipantUpdates({
   eventId,
   initial,
+  initialAt = null,
   enabled,
   onSessionLost,
   restoredAt = null,
@@ -59,6 +67,7 @@ export function useParticipantUpdates({
   const queryClient = useQueryClient();
   const baseline = useRef<ParticipantUpdates | null>(initial);
   const restored = useRef(restoredAt !== null);
+  const homeAt = useRef(initialAt);
   const callbacks = useRef({ onSessionLost, fetchUpdates, random });
   useEffect(() => {
     callbacks.current = { onSessionLost, fetchUpdates, random };
@@ -146,7 +155,8 @@ export function useParticipantUpdates({
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("offline", onOffline);
     window.addEventListener("online", onOnline);
-    if (baseline.current && !restored.current) schedule();
+    const cachedHome = homeAt.current !== null && Date.now() - homeAt.current > FRESH_HOME_MS;
+    if (baseline.current && !restored.current && !cachedHome) schedule();
     else void run();
 
     return () => {

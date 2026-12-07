@@ -42,7 +42,7 @@ function setOnline(next: boolean) {
   window.dispatchEvent(new Event(next ? "online" : "offline"));
 }
 
-function setup(options: { initial?: ParticipantUpdates | null; random?: number; answers?: (() => Promise<ParticipantUpdates>)[] } = {}) {
+function setup(options: { initial?: ParticipantUpdates | null; initialAt?: number | null; random?: number; answers?: (() => Promise<ParticipantUpdates>)[] } = {}) {
   const client = new QueryClient();
   const invalidate = vi.spyOn(client, "invalidateQueries").mockResolvedValue(undefined);
   const queue = [...(options.answers ?? [])];
@@ -54,6 +54,7 @@ function setup(options: { initial?: ParticipantUpdates | null; random?: number; 
       useParticipantUpdates({
         eventId: EVENT,
         initial: options.initial === undefined ? updates() : options.initial,
+        initialAt: options.initialAt,
         enabled: true,
         onSessionLost,
         fetchUpdates,
@@ -98,6 +99,27 @@ describe("participant poll (contract §5)", () => {
     expect(fetchUpdates).toHaveBeenCalledTimes(1);
     await advance(30);
     expect(fetchUpdates).toHaveBeenCalledTimes(2);
+  });
+
+  it("checks at once when home came from the cache, so the bell shows the server's number (#760)", async () => {
+    const stale = updates({ notifications: { latestSeq: 2, unreadCount: 2 } });
+    const { hook, fetchUpdates } = setup({
+      initial: stale,
+      initialAt: Date.now() - 60_000,
+      answers: [() => Promise.resolve(updates({ notifications: { latestSeq: 2, unreadCount: 1 } }))],
+    });
+    expect(hook.result.current.unreadCount).toBe(2);
+    await advance(0);
+    expect(fetchUpdates).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.unreadCount).toBe(1);
+  });
+
+  it("still waits a period when home was just read", async () => {
+    const { fetchUpdates } = setup({ initialAt: Date.now() - 500 });
+    await advance(1);
+    expect(fetchUpdates).not.toHaveBeenCalled();
+    await advance(30);
+    expect(fetchUpdates).toHaveBeenCalledTimes(1);
   });
 
   it.each([
