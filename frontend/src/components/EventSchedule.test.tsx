@@ -79,6 +79,22 @@ describe("operator schedule (C4)", () => {
     expect(participantView().items).toMatchObject([{ title: "저녁 집회", startTime: "19:30", place: "대강당", change: null }]);
   });
 
+  it("does not publish when Enter is pressed in a field (only the button publishes)", async () => {
+    period();
+    await openAs(0);
+    fireEvent.click((await screen.findAllByRole("link", { name: "일정 추가" }, WAIT))[0]);
+    const form = await screen.findByRole("form", { name: "일정 추가" }, WAIT);
+    fireEvent.change(within(form).getByLabelText("시작"), { target: { value: "19:30" } });
+    const title = within(form).getByLabelText("제목");
+    fireEvent.change(title, { target: { value: "저녁 집회" } });
+    fireEvent.keyDown(title, { key: "Enter", code: "Enter" });
+    fireEvent.submit(form); // what a browser's implicit submission on Enter dispatches
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.queryByText(/추가하고 공개했어요/)).not.toBeInTheDocument();
+    expect(participantView().items).toHaveLength(0);
+    expect(within(form).getByRole("button", { name: "저장하고 바로 공개" })).toBeEnabled();
+  });
+
   it("moves an item by 10 minutes, saves and publishes, and the participant sees 변경됨 with the old time", async () => {
     period();
     seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁", place: "식당", category: "MEAL" });
