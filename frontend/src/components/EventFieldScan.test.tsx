@@ -261,6 +261,7 @@ describe("field QR scan", () => {
     ["denied", "카메라 권한이 거부됐어요", true],
     ["no-camera", "사용할 수 있는 카메라가 없어요", false],
     ["insecure", "HTTPS 주소에서만 카메라를 쓸 수 있어요", false],
+    ["offline", "연결이 끊겨 스캔을 열지 못했어요", true],
   ] as const)("explains a %s camera and points to search", async (failure, copy, retry) => {
     camera.failure = failure;
     await openField();

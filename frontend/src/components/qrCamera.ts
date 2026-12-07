@@ -2,9 +2,11 @@
  * Rear-camera QR reading for 현장 운영 (#286). The page owns the camera stream (getUserMedia) so it can
  * tell a denied permission from a missing camera, and uses `qr-scanner` only to decode frames: it picks
  * the native BarcodeDetector where it exists and falls back to its own Web Worker decoder, which is
- * what iOS Safari needs. The library loads on first use, so the rest of the app does not carry it.
+ * what iOS Safari needs. The library is its own chunk, so the rest of the app does not carry it; 현장 운영
+ * fetches it when it opens (`preloadQrScanner`) so a scan first tapped after the connection drops
+ * still opens (#671).
  */
-export type CameraFailure = "insecure" | "unsupported" | "denied" | "no-camera" | "busy" | "failed";
+export type CameraFailure = "insecure" | "unsupported" | "denied" | "no-camera" | "busy" | "offline" | "failed";
 
 export class CameraError extends Error {
   readonly reason: CameraFailure;
@@ -17,6 +19,23 @@ export class CameraError extends Error {
 export type QrCamera = { stop: () => void };
 
 const SCAN_INTERVAL_MS = 200;
+
+type QrScannerModule = typeof import("qr-scanner");
+let scannerLoad: Promise<QrScannerModule> | undefined;
+
+/**
+ * Loads the decoder and its worker chunk once. A failed load is forgotten so the next call tries again;
+ * once loaded, both stay in the page's module map and need no network.
+ */
+export function preloadQrScanner(): Promise<QrScannerModule> {
+  scannerLoad ??= Promise.all([import("qr-scanner"), import("qr-scanner/qr-scanner-worker.min.js")])
+    .then(([scanner]) => scanner)
+    .catch((error: unknown) => {
+      scannerLoad = undefined;
+      throw error;
+    });
+  return scannerLoad;
+}
 
 /**
  * Opens the rear camera on `video` and calls `onCode` for every decoded frame until `stop()`. After
@@ -63,7 +82,12 @@ export async function startQrCamera(
     video.muted = true;
     video.srcObject = stream;
     await video.play();
-    const { default: QrScanner } = await import("qr-scanner");
+    let QrScanner: QrScannerModule["default"];
+    try {
+      ({ default: QrScanner } = await preloadQrScanner());
+    } catch {
+      throw new CameraError(navigator.onLine ? "failed" : "offline");
+    }
     engine = (await QrScanner.createQrEngine()) as Worker | BarcodeDetectorLike;
     if (stopped) {
       // Stopped while the decoder loaded: stop() ran before there was an engine to end.
