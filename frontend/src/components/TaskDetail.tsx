@@ -66,7 +66,10 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   const [readOnly, setReadOnly] = useState(event.lifecycleStatus === "ARCHIVED");
   const [confirm, setConfirm] = useState<"cancel" | "delete" | null>(null);
   const [pending, setPending] = useState(false);
-  const canWrite = !readOnly && (permissions.data?.effective.includes("TASK_WRITE") ?? false);
+  const mayWrite = !readOnly && (permissions.data?.effective.includes("TASK_WRITE") ?? false);
+  // #695: a cancelled task keeps its fields read-only; only delete stays.
+  const cancelled = task.data?.status === "CANCELLED";
+  const canWrite = mayWrite && !cancelled;
   if (serverTitle !== titleSource) {
     setTitleSource(serverTitle);
     setTitle(serverTitle);
@@ -417,11 +420,13 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
                   업무 완료
                 </Button>
               )}
-              {canWrite ? (
+              {mayWrite ? (
                 <div className="task-detail__quiet">
-                  <Button type="button" variant="danger-text" size={40} onClick={() => setConfirm("cancel")}>
-                    업무 취소
-                  </Button>
+                  {cancelled ? null : (
+                    <Button type="button" variant="danger-text" size={40} onClick={() => setConfirm("cancel")}>
+                      업무 취소
+                    </Button>
+                  )}
                   <Button type="button" variant="danger-text" size={40} onClick={() => setConfirm("delete")}>
                     업무 삭제
                   </Button>
