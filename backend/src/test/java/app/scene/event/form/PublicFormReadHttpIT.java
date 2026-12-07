@@ -154,7 +154,11 @@ class PublicFormReadHttpIT {
         problem(publicForm(form.eventId, form.formId, "req-end-read"), 409, "EVENT_ENDED");
     assertThat(refusedRead).doesNotContain("fieldId", "이름");
     mvc.perform(
-            post("/api/v1/public/events/" + form.eventId + "/forms/" + form.formId + "/applications")
+            post("/api/v1/public/events/"
+                    + form.eventId
+                    + "/forms/"
+                    + form.formId
+                    + "/applications")
                 .cookie(csrf())
                 .header(CSRF_HEADER, CSRF)
                 .header("X-Request-Id", "req-end-submit")
