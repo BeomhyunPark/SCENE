@@ -35,7 +35,7 @@ import { preloadQrScanner } from "./qrCamera";
 import { useFieldRefresh } from "./fieldRefresh";
 import { buildGroupStats, pendingFor, publishedGroupNames } from "./fieldGroupStats";
 import { FieldGroups } from "./FieldGroups";
-import { roomNoticeSuffix } from "../api/deskRoom";
+import { deskRoomText, roomNoticeSuffix } from "../api/deskRoom";
 import { checkInRecord } from "./fieldCheckInRecord";
 import { FieldRosterRow, RowAction, StatusChip } from "./FieldRosterRow";
 import { EventScreen } from "./EventScreen";
@@ -566,6 +566,8 @@ function SelectedDetail({
   const done = item.checkIn?.status === "CHECKED_IN";
   const label = participantLabel(item);
   const record = checkInRecord(item);
+  // Same value as the roster row's room line (G5 #460); nothing before the room publication (#703).
+  const roomText = deskRoomText(item.room, item.lodging);
   return (
     <section className="event-field__detail" aria-labelledby="field-detail-name">
       <p className="event-field__detail-kicker">선택한 참가자</p>
@@ -587,6 +589,12 @@ function SelectedDetail({
           <div className="event-field__detail-field">
             <dt>조</dt>
             <dd>{group}</dd>
+          </div>
+        ) : null}
+        {roomText ? (
+          <div className="event-field__detail-field">
+            <dt>방</dt>
+            <dd>{roomText}</dd>
           </div>
         ) : null}
         {record ? (
