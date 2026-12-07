@@ -228,6 +228,8 @@ function EditForm({
       // A new name shows in the greeting and the 내 조 card.
       void queryClient.invalidateQueries({ queryKey: queryKeys.participantMe(eventId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.participantHome(eventId) });
+      // 숙박 여부 changes what the 숙소 card and screen say (`notLodging`); that read is otherwise reloaded only by `updates.rooms` (#718).
+      void queryClient.invalidateQueries({ queryKey: queryKeys.participantRooms(eventId) });
       navigate(back, { state: { saved: true } satisfies MeNotice });
     },
     onError: async (error) => {

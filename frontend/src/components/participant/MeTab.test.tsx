@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App } from "../../App";
 import { localEvent, localUsers } from "../../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../../mocks/formStore";
 import { setLifecycle } from "../../mocks/operatorStore";
 import { readOwnApplication, reviseAsSomeoneElse, submitPublicApplication } from "../../mocks/participantStore";
+import { homeBody } from "../../mocks/participantHomeTestHandlers";
 import { server } from "../../mocks/server";
 
 const EVENT = localEvent.eventId;
@@ -85,6 +86,28 @@ describe("내 정보 (#427)", () => {
         ],
       },
     ]);
+    server.events.removeAllListeners();
+  });
+
+  it("reads the 숙소 again after an application is saved (#718)", async () => {
+    applied();
+    server.use(http.get("/api/v1/participant/home", () => HttpResponse.json(homeBody())));
+    let roomReads = 0;
+    server.events.on("request:start", ({ request }) => {
+      if (request.method === "GET" && request.url.endsWith("/participant/rooms")) roomReads += 1;
+    });
+    openApp(`/participate/${EVENT}`);
+    await vi.waitFor(() => expect(roomReads).toBe(1));
+
+    fireEvent.click(screen.getByRole("link", { name: /내 정보/ }));
+    const card = await screen.findByRole("region", { name: "내 신청" });
+    fireEvent.click(await within(card).findByRole("link", { name: "고치기" }));
+    fireEvent.change(await screen.findByLabelText(/^또래/), { target: { value: "95" } });
+    fireEvent.click(screen.getByRole("button", { name: "저장하기" }));
+    expect(await screen.findByText("신청을 고쳤어요.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: /^홈/ }));
+    await vi.waitFor(() => expect(roomReads).toBe(2));
     server.events.removeAllListeners();
   });
 
