@@ -21,9 +21,10 @@ import org.springframework.stereotype.Service;
 /**
  * The event's short participant address (#555). An operator who may read the event gets its code,
  * made on the first read; the same code comes back every time after. The public read turns a code
- * into the event and the form taking applications, or waiting for its opening time. An address that misses {@link #MISS_LIMIT} times
- * inside {@link #MISS_WINDOW} gets 429 until the window passes, so codes are not walked; hits are
- * not counted, so a retreat Wi-Fi full of people opening the same poster is not blocked.
+ * into the event and the form taking applications, or waiting for its opening time. An address that
+ * misses {@link #MISS_LIMIT} times inside {@link #MISS_WINDOW} gets 429 until the window passes, so
+ * codes are not walked; hits are not counted, so a retreat Wi-Fi full of people opening the same
+ * poster is not blocked.
  */
 @Service
 public class EntryService {
