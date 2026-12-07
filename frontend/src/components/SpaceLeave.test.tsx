@@ -32,6 +32,7 @@ function renderLeave() {
         <Routes>
           <Route path="/spaces/:spaceId/leave" element={<SpaceLeave />} />
           <Route path="/events" element={<p>행사 목록 화면</p>} />
+          <Route path="/organization" element={<p>조직 정보 화면</p>} />
           <Route path="/find-organization" element={<p>조직 찾기 화면</p>} />
           <Route path="/login" element={<LoginSpot />} />
         </Routes>
@@ -210,8 +211,8 @@ describe("space leave", () => {
     expect(screen.queryByRole("button", { name: "모두 나가기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Owner 넘기기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "업무 넘기기" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "행사 목록" }));
-    expect(await screen.findByText("행사 목록 화면")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "조직 정보" }));
+    expect(await screen.findByText("조직 정보 화면")).toBeInTheDocument();
   });
 
   it.each([
@@ -242,6 +243,7 @@ describe("space leave", () => {
     renderLeave();
     expect(await screen.findByRole("heading", { name: "맡은 업무가 남아 있어요" })).toBeInTheDocument();
     expect(screen.getByText("가을 수련회 · 2건")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "조직 정보" })).toHaveAttribute("href", "/organization");
     expect(screen.queryByRole("button", { name: "업무 넘기기" })).not.toBeInTheDocument();
   });
 

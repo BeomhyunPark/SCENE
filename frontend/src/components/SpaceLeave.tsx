@@ -164,7 +164,7 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
         events={data.events}
         names={names.data ?? {}}
       />,
-      <BackLink to="/events" label="행사 목록" />,
+      <BackLink to="/organization" label="조직 정보" />,
     );
   }
   if (reason === "OWNER_ROLE_HELD") {
@@ -174,7 +174,7 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
         <p className="space-leave__body">Owner인 행사가 있으면 이 조직에서 나갈 수 없어요.</p>
         <EventChoices events={data.events} names={names.data ?? {}} kept={kept} onToggle={setKept} />
       </>,
-      <BackLink to="/events" label="행사 목록" />,
+      <BackLink to="/organization" label="조직 정보" />,
     );
   }
   if (data.events.length === 0) {
