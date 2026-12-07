@@ -311,11 +311,12 @@ describe("group board (#301)", () => {
     expect(summary()).toContain("배정 0 · 미배정 9");
     expect(within(card("1조")).queryByText("98 최예린")).not.toBeInTheDocument();
 
-    // 김하늘 stays chosen, so sending again works; the withdrawn person can still be taken out of 1조.
+    // 김하늘 stays chosen, so sending again works. The withdrawn row only records the previous group (#672):
+    // there is nothing left to take out, so it has no button.
     fireEvent.click(within(card("2조")).getByRole("button", { name: "고른 1명 이 조로 보내기" }));
     expect(await screen.findByText("1명을 2조로 보냈어요.", {}, WAIT)).toBeInTheDocument();
-    fireEvent.click(within(withdrawn).getByRole("button", { name: "최예린 미배정으로 빼기" }));
-    expect(await screen.findByText("최예린을 이전 조에서 뺐어요.", {}, WAIT)).toBeInTheDocument();
+    expect(within(withdrawn).queryByRole("button")).not.toBeInTheDocument();
+    expect(withdrawn).toHaveTextContent("최예린 · 이전 조 1조");
   });
 
   it("is read only without GROUP_WRITE and closed to operators who cannot read the board", async () => {
