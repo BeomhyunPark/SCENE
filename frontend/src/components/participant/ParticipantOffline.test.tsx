@@ -178,6 +178,27 @@ describe("participant offline view (B6 #549)", () => {
     expect(lastEvent()).toBe(EVENT);
   });
 
+  it("opens the saved home from the short address /e/{code} with no connection (#669)", async () => {
+    const CODE = "K7Q2MX";
+    const entry = http.get("/api/v1/public/entries/:code", () => HttpResponse.json({ eventId: EVENT, formId: null }));
+    // Online once: the phone learns the code's event and saves the home.
+    server.use(entry, ...online());
+    const first = openApp(`/e/${CODE}`);
+    expect(await screen.findByText("버스는 7시에 출발해요", undefined, WAIT)).toBeInTheDocument();
+    await waitFor(() => expect(saved()?.entries.length).toBeGreaterThanOrEqual(4), WAIT);
+    first.unmount();
+    server.resetHandlers();
+    server.use(offline);
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const second = openApp(`/e/${CODE}`);
+    expect(await screen.findByText("버스는 7시에 출발해요", undefined, WAIT)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/^연결이 끊겼어요 · 마지막 갱신 /);
+    second.unmount();
+    // A code this phone never resolved does not guess an event.
+    openApp("/e/ZZZZZZ");
+    expect(await screen.findByRole("heading", { name: "열지 못했어요" }, WAIT)).toBeInTheDocument();
+  });
+
   it("sends the home-screen start address to the event this phone opened last", async () => {
     await visitOnline();
     server.use(...online());

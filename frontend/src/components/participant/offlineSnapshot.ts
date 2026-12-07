@@ -14,6 +14,8 @@ import { queryKeys } from "../../api/queryKeys";
 const SNAPSHOT_KEY = "scene.participant.offline.v1";
 /** The event whose home was opened last, for the home-screen start address `/participate/`. Not personal. */
 const LAST_EVENT_KEY = "scene.participant.lastEvent";
+/** The last short address `/e/{code}` this phone resolved and its event (#669). Public, not personal. */
+const LAST_ENTRY_KEY = "scene.participant.lastEntry";
 const MAX_NOTICE_DETAILS = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Kept like the participant session (DEC-078 §3): until 0:00 on the 8th day after the end date (Seoul). */
@@ -103,6 +105,24 @@ export function rememberLastEvent(eventId: string): void {
     storage()?.setItem(LAST_EVENT_KEY, eventId);
   } catch {
     // ignore
+  }
+}
+
+export function rememberEntry(code: string, eventId: string): void {
+  try {
+    storage()?.setItem(LAST_ENTRY_KEY, JSON.stringify({ code, eventId }));
+  } catch {
+    // ignore
+  }
+}
+
+/** The event of `/e/{code}` when this phone resolved that code last, for opening it with no connection. */
+export function entryEvent(code: string): string | null {
+  try {
+    const value = JSON.parse(storage()?.getItem(LAST_ENTRY_KEY) ?? "null") as { code?: unknown; eventId?: unknown } | null;
+    return value?.code === code && typeof value.eventId === "string" ? value.eventId : null;
+  } catch {
+    return null;
   }
 }
 

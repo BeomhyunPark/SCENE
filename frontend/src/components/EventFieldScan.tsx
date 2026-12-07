@@ -137,7 +137,7 @@ export function FieldScan({
             <Button type="button" variant="primary" size={40} onClick={onSearchInstead}>
               이름으로 찾기
             </Button>
-            {camera === "denied" || camera === "busy" || camera === "failed" ? (
+            {camera === "denied" || camera === "busy" || camera === "offline" || camera === "failed" ? (
               <RetryButton onClick={retryCamera}>
                 다시 시도
               </RetryButton>
@@ -281,6 +281,8 @@ function cameraCopy(reason: CameraFailure): { title: string; detail: string } {
       return { title: "사용할 수 있는 카메라가 없어요", detail: fallback };
     case "busy":
       return { title: "카메라를 쓰고 있는 다른 앱이 있어요", detail: `그 앱을 닫고 다시 시도해 주세요. ${fallback}` };
+    case "offline":
+      return { title: "연결이 끊겨 스캔을 열지 못했어요", detail: `연결되면 다시 시도해 주세요. ${fallback}` };
     default:
       return { title: "카메라를 열지 못했어요", detail: fallback };
   }

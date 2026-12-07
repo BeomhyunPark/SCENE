@@ -69,6 +69,9 @@ export function matchesAnswers(person: RoomParticipant, filters: RoomFilters): b
 
 export function matchesFilters(person: RoomParticipant, filters: RoomFilters): boolean {
   if (filters.assignment === "unassigned" && person.roomId !== null) return false;
+  // 숙박 안 함 people cannot be put in a room and are not counted 미배정 on the status line, so the list leaves them out too,
+  // unless 숙박 안 함 is picked on purpose (#676).
+  if (filters.assignment === "unassigned" && person.lodging === "NOT_LODGING" && filters.lodging !== "NOT_LODGING") return false;
   if (filters.assignment === "assigned" && person.roomId === null) return false;
   if (filters.assignment === "review" && person.review === null) return false;
   return matchesAnswers(person, filters);

@@ -79,6 +79,8 @@ describe("room board (G3 #458)", () => {
     const nav = screen.getByRole("navigation", { name: "운영 메뉴" });
     expect(within(nav).getByRole("link", { name: "숙소" })).toHaveAttribute("aria-current", "page");
     expect(chip()).toBe("배정 0 · 미배정 9 · 숙박 안 함 1");
+    // 아래 목록 제목의 숫자는 위의 미배정과 같다. 숙박 안 함은 들지 않는다(#676).
+    expect(screen.getByRole("heading", { name: "미배정 참가자 9명" })).toBeInTheDocument();
     expect(screen.getByText(/숙박하지 않는 1명\(집회만·통근·당일\)은 방에 넣지 않아요/)).toBeInTheDocument();
     // No rooms yet: the title says so once and one line says what to do, without an empty dashed box (#483).
     expect(screen.getByRole("heading", { name: "아직 방이 없어요" })).toBeInTheDocument();
@@ -299,6 +301,8 @@ describe("room board (G3 #458)", () => {
     expect(await findNotice(new RegExp(`${eligible}명을 301호에 넣었어요`))).toBeInTheDocument();
     await idle();
     expect(chip()).toMatch(new RegExp(`^배정 ${eligible} · 미배정 0`));
+    // 숙박 안 함만 남아도 숙박하는 사람을 모두 넣은 것으로 본다(#676).
+    expect(screen.getByText("숙박하는 사람을 모두 방에 넣었어요.")).toBeInTheDocument();
   }, 30000);
 
   it("reads the board once after a numbered batch, also when it stops halfway", async () => {

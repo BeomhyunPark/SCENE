@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
+import { chooseSpace } from "../api/currentSpace";
 import { createQueryClient } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import type { SpaceRole } from "../api/spaces";
@@ -128,6 +129,40 @@ describe("operator shell", () => {
       expect(sidebar().getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/events", "/organization"]);
       cleanup();
     }
+  });
+
+  it("follows the organization picked in the account menu, not the first one (#666)", () => {
+    const OTHER = "22222222-2222-4222-8222-222222222222";
+    function renderTwo(firstRole: SpaceRole, secondRole: SpaceRole) {
+      const client = createQueryClient();
+      client.setQueryData(queryKeys.spaces, {
+        items: [
+          { spaceId: SPACE, name: "가 조직", role: firstRole },
+          { spaceId: OTHER, name: "나 조직", role: secondRole },
+        ],
+        page: { number: 0, size: 20, totalItems: 2, totalPages: 1 },
+      });
+      client.setQueryData(queryKeys.spaceNotificationsBadge(SPACE), { items: [], unreadCount: 2, nextBefore: null });
+      client.setQueryData(queryKeys.spaceNotificationsBadge(OTHER), { items: [], unreadCount: 1, nextBefore: null });
+      return render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={["/events"]}>
+            <OperatorShell title="조직" spaceName="나 조직">
+              <p>본문</p>
+            </OperatorShell>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    }
+    chooseSpace(OTHER);
+    // OWNER of the first, MEMBER of the picked second: no 알림.
+    renderTwo("OWNER", "MEMBER");
+    expect(sidebar().queryByRole("link", { name: /알림/ })).not.toBeInTheDocument();
+    cleanup();
+    // MEMBER of the first, OWNER of the picked second: 알림 with the second's unread count.
+    renderTwo("MEMBER", "OWNER");
+    expect(sidebar().getByRole("link", { name: /^알림/ })).toHaveAttribute("href", "/notifications");
+    expect(sidebar().getByLabelText("읽지 않은 알림 1개")).toBeInTheDocument();
   });
 
   it("hides the not-ready organization menus, and marks none current at their addresses (#495)", () => {

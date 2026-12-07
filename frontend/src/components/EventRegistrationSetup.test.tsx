@@ -869,6 +869,18 @@ describe("신청 기간 (DEC-095, #574)", () => {
     expect(periodBodies(mark)).toEqual([]);
   });
 
+  it("checks a passed closing time before asking to start a DRAFT event (#668)", async () => {
+    await login({ userId: localUsers[0].userId });
+    await createForm(localEvent.eventId);
+    renderSetup();
+    await screen.findByRole("region", { name: "신청 기간" }, { timeout: 4000 });
+    const mark = operatorRequests.length;
+    await fillPeriod("", "2020-12-01T09:00");
+    expect(within(periodPanel()).getByRole("alert")).toHaveTextContent("닫는 시각은 지금보다 뒤여야 해요.");
+    expect(screen.queryByRole("button", { name: "시작하기" })).not.toBeInTheDocument();
+    expect(operatorRequests.slice(mark).filter((request) => request.method !== "GET")).toEqual([]);
+  });
+
   it("starts a DRAFT event before saving the period, like 신청 열기", async () => {
     await login({ userId: localUsers[0].userId });
     await createForm(localEvent.eventId);

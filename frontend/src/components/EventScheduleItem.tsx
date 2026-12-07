@@ -364,9 +364,9 @@ function ItemForm({
     setError({ field: null, text: commonFailure(failure) ?? "저장하지 못했어요. 다시 시도해 주세요." });
   }
 
+  // Enter inside a field must never publish: publishing (and notifying) happens only from the button.
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    void write("publish");
   }
 
   const formTitle = creating ? "일정 추가" : readOnly ? "일정 보기" : "일정 고치기";
@@ -538,7 +538,7 @@ function ItemForm({
           </label>
           {offerNotice ? <NoticeChoice checked={noticeDraft} onChange={setNoticeDraft} /> : null}
           <div className="event-schedule__buttons">
-            <Button type="submit" variant="primary" size={48} disabled={busy}>
+            <Button type="button" variant="primary" size={48} disabled={busy} onClick={() => void write("publish")}>
               {busy ? "보내는 중" : "저장하고 바로 공개"}
             </Button>
             <Button type="button" variant="secondary" size={48} disabled={busy} onClick={() => void write("save")}>
