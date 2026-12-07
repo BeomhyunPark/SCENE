@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
+import { createForm, setAccepting } from "../mocks/formStore";
 import { setLifecycle } from "../mocks/operatorStore";
+import { reviseApplication, submitPublicApplication } from "../mocks/participantStore";
 
 const EVENT = localEvent.eventId;
 const WAIT = { timeout: 4000 };
@@ -89,5 +91,30 @@ describe("event home dashboard", () => {
     expect(screen.getByRole("link", { name: "회고" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "지금 할 일" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "다가오는 일정" })).not.toBeInTheDocument();
+  });
+
+  // #713: 알림 merges one participant's repeated edits into one line (" · 2번"); the home counts those lines too.
+  it("counts 변경 요청 in 알림 lines, so one application edited twice is 1건", async () => {
+    const owner = localUsers[0].userId;
+    const form = createForm(EVENT, owner, {});
+    if ("code" in form) throw new Error(form.code);
+    setLifecycle(EVENT, "ACTIVE", 1);
+    setAccepting(EVENT, form.formId, owner, { acceptingApplications: true });
+    const name = form.fields.find((field) => field.label === "이름")!;
+    const phone = form.fields.find((field) => field.label === "전화")!;
+    const submitted = submitPublicApplication(EVENT, form.formId, {
+      answers: [
+        { fieldId: name.fieldId, text: "김하나" },
+        { fieldId: phone.fieldId, text: "010-1111-0000" },
+      ],
+      pin: "730914",
+    });
+    if ("code" in submitted) throw new Error(submitted.code);
+    const second = reviseApplication(EVENT, submitted.applicationId, { [name.fieldId]: { text: "김하나둘" } })!;
+    reviseApplication(EVENT, second, { [name.fieldId]: { text: "김셋" } });
+
+    const stats = await openHome("ACTIVE");
+    expect(await within(stats).findByRole("link", { name: /^변경 요청.*1건.*미확인 1/ }, WAIT)).toBeInTheDocument();
+    expect(within(stats).queryByRole("link", { name: /^변경 요청.*2건/ })).not.toBeInTheDocument();
   });
 });
