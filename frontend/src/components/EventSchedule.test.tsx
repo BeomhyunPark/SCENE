@@ -186,7 +186,7 @@ describe("operator schedule (C4)", () => {
     await openAs(0, `/events/${EVENT}/schedule?day=2`);
     fireEvent.click(await screen.findByRole("button", { name: "공개" }, WAIT));
     const dialog = await screen.findByRole("dialog", { name: "일정표를 공개할까요?" });
-    expect(within(dialog).getByText("09:30 오전 집회")).toBeInTheDocument();
+    expect(within(dialog).getByText("2일차 09:30 오전 집회")).toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: /참가자에게 알림 보내기/ })).toBeChecked();
     fireEvent.click(within(dialog).getByRole("button", { name: "공개" }));
     expect(await screen.findByText(/공개했어요\. 추가 1/, {}, WAIT)).toBeInTheDocument();
@@ -206,7 +206,7 @@ describe("operator schedule (C4)", () => {
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "공개" }));
     expect(await within(dialog).findByText("그사이 일정표가 바뀌었어요. 최신 내용으로 다시 확인해 주세요.", {}, WAIT)).toBeInTheDocument();
-    expect(await within(dialog).findByText("18:00 저녁 식사", {}, WAIT)).toBeInTheDocument();
+    expect(await within(dialog).findByText("1일차 18:00 저녁 식사", {}, WAIT)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "공개" }));
     expect(await screen.findByText(/공개했어요/, {}, WAIT)).toBeInTheDocument();
   });
