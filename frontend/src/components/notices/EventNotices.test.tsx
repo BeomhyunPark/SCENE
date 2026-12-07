@@ -7,11 +7,25 @@ import { localEvent, localUsers } from "../../mocks/fixtures/seed";
 import { createOperatorNotice, editAsOtherOperator } from "../../mocks/noticeStore";
 import { setLifecycle } from "../../mocks/operatorStore";
 import { revokePermissions } from "../../mocks/taskStore";
+import { server } from "../../mocks/server";
 import { splitLinks } from "./noticeLinks";
 
 const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
 const WAIT = { timeout: 4000 };
+
+/** Resolves when a GET to `path` has been answered. */
+function waitForRequest(path: string): Promise<void> {
+  return new Promise((resolve) => {
+    const onResponse = ({ request }: { request: Request }) => {
+      if (request.method === "GET" && new URL(request.url).pathname === path) {
+        server.events.removeListener("response:mocked", onResponse);
+        resolve();
+      }
+    };
+    server.events.on("response:mocked", onResponse);
+  });
+}
 
 /** 고정·보관·지우기 sit in the notice's ⋯ menu next to 고치기. */
 async function choose(item: string) {
@@ -144,6 +158,30 @@ describe("operator notices", () => {
     expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("Local manager님이 먼저 고쳤어요.");
     expect(await screen.findByDisplayValue("다른 사람이 고친 제목", {}, WAIT)).toBeInTheDocument();
     expect(screen.getByText("내가 고친 제목")).toBeInTheDocument();
+  });
+
+  it("keeps the version it opened with after a background refresh, so a late save still tells of the other edit (#674)", async () => {
+    const notice = seed({ title: "원래 제목", body: "원래 내용" });
+    await open(`/events/${EVENT}/notices/${notice.noticeId}/edit`);
+    await screen.findByDisplayValue("원래 제목", {}, WAIT);
+    editAsOtherOperator(EVENT, notice.noticeId, { body: "다른 사람이 고친 내용" });
+    // The operator screen's refresh check sees the notice write and reads the notice again behind the form.
+    const refreshed = waitForRequest(`/api/v1/operator/events/${EVENT}/notices/${notice.noticeId}`);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await refreshed;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByLabelText("내용")).toHaveValue("원래 내용");
+    fireEvent.change(screen.getByLabelText("제목"), { target: { value: "내가 고친 제목" } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("Local manager님이 먼저 고쳤어요.");
+    expect(await screen.findByDisplayValue("다른 사람이 고친 내용", {}, WAIT)).toBeInTheDocument();
+
+    // After the reload the form saves on the version it showed.
+    fireEvent.change(screen.getByLabelText("제목"), { target: { value: "내가 고친 제목" } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByRole("status", {}, WAIT)).toHaveTextContent("저장했어요.");
+    expect(screen.getByText("다른 사람이 고친 내용")).toBeInTheDocument();
   });
 
   it("refuses a fourth pin with the server's limit and names the pinned notices", async () => {
