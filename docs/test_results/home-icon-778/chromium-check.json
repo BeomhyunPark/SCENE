@@ -1,0 +1,136 @@
+{
+  "/participate/": {
+    "finalUrl": "http://localhost:4173/participate/",
+    "links": [
+      {
+        "rel": "icon",
+        "href": "/icons/icon-192.png",
+        "sizes": "192x192"
+      },
+      {
+        "rel": "icon",
+        "href": "/icons/icon-512.png",
+        "sizes": "512x512"
+      },
+      {
+        "rel": "apple-touch-icon",
+        "href": "/icons/apple-touch-icon.png",
+        "sizes": null
+      },
+      {
+        "rel": "stylesheet",
+        "href": "/assets/index-CbFy2EIO.css",
+        "sizes": null
+      },
+      {
+        "rel": "manifest",
+        "href": "/manifest.webmanifest",
+        "sizes": null
+      }
+    ],
+    "iconStatus": {
+      "/icons/icon-192.png": {
+        "status": 200,
+        "type": "image/png"
+      },
+      "/icons/icon-512.png": {
+        "status": 200,
+        "type": "image/png"
+      },
+      "/icons/apple-touch-icon.png": {
+        "status": 200,
+        "type": "image/png"
+      }
+    },
+    "manifestUrl": "http://localhost:4173/manifest.webmanifest",
+    "manifestErrors": [],
+    "manifestName": "SCENE",
+    "installabilityErrors": []
+  },
+  "/e/K7Q2MX": {
+    "finalUrl": "http://localhost:4173/e/K7Q2MX",
+    "links": [
+      {
+        "rel": "icon",
+        "href": "/icons/icon-192.png",
+        "sizes": "192x192"
+      },
+      {
+        "rel": "icon",
+        "href": "/icons/icon-512.png",
+        "sizes": "512x512"
+      },
+      {
+        "rel": "apple-touch-icon",
+        "href": "/icons/apple-touch-icon.png",
+        "sizes": null
+      },
+      {
+        "rel": "stylesheet",
+        "href": "/assets/index-CbFy2EIO.css",
+        "sizes": null
+      }
+    ],
+    "iconStatus": {
+      "/icons/icon-192.png": {
+        "status": 200,
+        "type": "image/png"
+      },
+      "/icons/icon-512.png": {
+        "status": 200,
+        "type": "image/png"
+      },
+      "/icons/apple-touch-icon.png": {
+        "status": 200,
+        "type": "image/png"
+      }
+    },
+    "manifestUrl": "",
+    "manifestErrors": [],
+    "manifestName": null,
+    "installabilityErrors": []
+  },
+  "/login": {
+    "finalUrl": "http://localhost:4173/login",
+    "links": [
+      {
+        "rel": "icon",
+        "href": "/icons/icon-192.png",
+        "sizes": "192x192"
+      },
+      {
+        "rel": "icon",
+        "href": "/icons/icon-512.png",
+        "sizes": "512x512"
+      },
+      {
+        "rel": "apple-touch-icon",
+        "href": "/icons/apple-touch-icon.png",
+        "sizes": null
+      },
+      {
+        "rel": "stylesheet",
+        "href": "/assets/index-CbFy2EIO.css",
+        "sizes": null
+      }
+    ],
+    "iconStatus": {
+      "/icons/icon-192.png": {
+        "status": 200,
+        "type": "image/png"
+      },
+      "/icons/icon-512.png": {
+        "status": 200,
+        "type": "image/png"
+      },
+      "/icons/apple-touch-icon.png": {
+        "status": 200,
+        "type": "image/png"
+      }
+    },
+    "manifestUrl": "",
+    "manifestErrors": [],
+    "manifestName": null,
+    "installabilityErrors": []
+  }
+}

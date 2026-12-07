@@ -1,0 +1,36 @@
+== /icons/icon-192.png
+HTTP/1.1 200 OK
+Content-Type: image/png
+Cache-Control: no-cache
+X-Content-Type-Options: nosniff
+== /icons/apple-touch-icon.png
+HTTP/1.1 200 OK
+Content-Type: image/png
+Cache-Control: no-cache
+X-Content-Type-Options: nosniff
+== /icons/nope.png
+HTTP/1.1 404 Not Found
+Content-Type: text/html
+Cache-Control: no-cache
+X-Content-Type-Options: nosniff
+== /favicon.ico
+HTTP/1.1 404 Not Found
+Content-Type: text/html
+Cache-Control: no-cache
+== /manifest.webmanifest
+HTTP/1.1 200 OK
+Content-Type: application/manifest+json
+Cache-Control: no-cache
+X-Content-Type-Options: nosniff
+== /e/ABC
+HTTP/1.1 200 OK
+Content-Type: text/html
+Cache-Control: no-cache
+== /login
+HTTP/1.1 200 OK
+Content-Type: text/html
+Cache-Control: no-cache
+== /participate/
+HTTP/1.1 200 OK
+Content-Type: text/html
+Cache-Control: no-cache
