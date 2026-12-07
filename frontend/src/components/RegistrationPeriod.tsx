@@ -46,6 +46,12 @@ export function RegistrationPeriod({
       setProblem("닫는 시각은 여는 시각보다 뒤여야 해요.");
       return;
     }
+    // Checked here, not only by the server, so a DRAFT event is never started for a period that
+    // cannot be saved (#668). The server still decides.
+    if (nextCloses && new Date(nextCloses).getTime() <= Date.now()) {
+      setProblem("닫는 시각은 지금보다 뒤여야 해요.");
+      return;
+    }
     setProblem("");
     if (await onSave(nextOpens, nextCloses)) setEditing(false);
   }
