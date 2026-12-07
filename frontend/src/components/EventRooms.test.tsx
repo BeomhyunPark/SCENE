@@ -6,7 +6,14 @@ import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { groupPeople, moveAsOtherOperator, publish as publishGroups, seedGroup, seedRoomRoster } from "../mocks/groupStore";
 import { setLifecycle } from "../mocks/operatorStore";
-import { editApplication, placeAsOtherOperator, roomOf, roomPublications, seedRooms } from "../mocks/roomBoardStore";
+import {
+  editApplication,
+  placeAsOtherOperator,
+  roomOf,
+  roomPublications,
+  seedRooms,
+  updateRoom as updateRoomAsOther,
+} from "../mocks/roomBoardStore";
 import { server } from "../mocks/server";
 import { revokePermissions } from "../mocks/taskStore";
 import { http, HttpResponse } from "msw";
@@ -15,6 +22,27 @@ import { chooseOption, chooseOptionByLabel } from "../test/select";
 const EVENT = localEvent.eventId;
 const WAIT = { timeout: 4000 };
 const OWNER = localUsers[0].userId;
+
+/** Resolves when a GET whose path ends with `suffix` has been answered. */
+function waitForRead(suffix: string): Promise<void> {
+  return new Promise((resolve) => {
+    const onResponse = ({ request }: { request: Request }) => {
+      if (request.method === "GET" && new URL(request.url).pathname.endsWith(suffix)) {
+        server.events.removeListener("response:mocked", onResponse);
+        resolve();
+      }
+    };
+    server.events.on("response:mocked", onResponse);
+  });
+}
+
+/** The operator comes back to the tab: queries read again behind the open form (refetchOnWindowFocus). */
+async function refocus(suffix: string) {
+  const read = waitForRead(suffix);
+  window.dispatchEvent(new Event("visibilitychange"));
+  await read;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+}
 
 function person(label: string) {
   const [cohort, name] = label.includes(" ") ? label.split(" ") : [null, label];
@@ -282,6 +310,37 @@ describe("room board (G3 #458)", () => {
     const dialog = screen.getByRole("dialog", { name: "301호를 지울까요?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "지우기" }));
     expect(await screen.findByText("301호를 지웠어요.", {}, WAIT)).toBeInTheDocument();
+  });
+
+  it("keeps the version 고치기 opened with after the board is read again, so a late save does not undo another edit (#732)", async () => {
+    seedRoomRoster(EVENT, 4);
+    const [first] = seedRooms(EVENT, 2);
+    await open();
+    menu("301호");
+    fireEvent.click(screen.getByRole("button", { name: "301호 고치기" }));
+    expect(within(screen.getByRole("form", { name: "301호 고치기" })).getByLabelText("정원")).toHaveValue("6");
+
+    // Another operator changes the capacity; this screen reads the board again behind the open form.
+    updateRoomAsOther(EVENT, first, OWNER, { capacity: 4, expectedVersion: 0 });
+    await refocus("/room-board");
+    const edit = screen.getByRole("form", { name: "301호 고치기" });
+    expect(within(edit).getByLabelText("정원")).toHaveValue("6");
+    fireEvent.change(within(edit).getByLabelText("방 이름"), { target: { value: "301호 (큰방)" } });
+    fireEvent.click(within(edit).getByRole("button", { name: "저장" }));
+
+    expect(await screen.findByText(/다른 운영자가 이 방을 먼저 고쳐서 저장하지 않았어요/, {}, WAIT)).toBeInTheDocument();
+    // The form now shows the room as it is.
+    const latest = screen.getByRole("form", { name: "301호 고치기" });
+    expect(within(latest).getByLabelText("정원")).toHaveValue("4");
+    expect(within(latest).getByLabelText("방 이름")).toHaveValue("301호");
+
+    fireEvent.change(within(latest).getByLabelText("방 이름"), { target: { value: "301호 (큰방)" } });
+    fireEvent.click(within(latest).getByRole("button", { name: "저장" }));
+    expect(await screen.findByText("301호 (큰방)을 고쳤어요.", {}, WAIT)).toBeInTheDocument();
+    await idle();
+    menu("301호 (큰방)");
+    fireEvent.click(screen.getByRole("button", { name: "301호 (큰방) 고치기" }));
+    expect(within(screen.getByRole("form", { name: "301호 (큰방) 고치기" })).getByLabelText("정원")).toHaveValue("4");
   });
 
   it("makes numbered rooms in one go and fills them with 200 people", async () => {

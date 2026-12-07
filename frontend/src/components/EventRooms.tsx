@@ -196,7 +196,9 @@ function Board({
   const [target, setTarget] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
+  // The room as it was when 고치기 opened (#732). The board may be read again meanwhile, but the form still
+  // holds these values, so saving keeps this version and gets "먼저 고쳐서". A conflict moves it to the latest.
+  const [editing, setEditing] = useState<Room | null>(null);
   const [deleting, setDeleting] = useState<Room | null>(null);
   const [publishing, setPublishing] = useState<Publishing | null>(null);
   const [adding, setAdding] = useState(false);
@@ -330,10 +332,14 @@ function Board({
 
   function saveRoom(room: Room | null, fields: RoomFields): Promise<boolean> {
     let ok = false;
+    let stale = false;
     return write(
       async () => {
         if (room) {
-          await updateRoom(eventId, room.roomId, fields, room.version);
+          await updateRoom(eventId, room.roomId, fields, room.version).catch((error: unknown) => {
+            stale = isApiError(error, "CONCURRENT_MODIFICATION");
+            throw error;
+          });
           setEditing(null);
           ok = true;
           return `${withJosa(fields.name ?? room.name, "을/를")} 고쳤어요.`;
@@ -343,7 +349,14 @@ function Board({
         return `${withJosa(result.room.name, "을/를")} 만들었어요.`;
       },
       (error) => roomWriteFailure(error, board.rooms.length),
-    ).then(() => ok);
+    ).then(() => {
+      // "최신 상태를 불러왔으니 다시 확인해 주세요": the form shows the room as it is now.
+      if (stale && room) {
+        const latest = queryClient.getQueryData<RoomBoard>(queryKeys.roomBoard(eventId))?.rooms.find((item) => item.roomId === room.roomId);
+        setEditing(latest ?? null);
+      }
+      return ok;
+    });
   }
 
   function createMany(names: string[], fields: Omit<RoomFields, "name">): Promise<boolean> {
@@ -600,7 +613,7 @@ function Board({
                   last={index === board.rooms.length - 1}
                   editable={editable}
                   busy={busy}
-                  editing={editing === room.roomId}
+                  editing={editing?.roomId === room.roomId ? editing : null}
                   selected={selected}
                   chosenCount={chosen.filter((id) => byId.get(id)?.roomId !== room.roomId).length}
                   dim={(person) => dimming && !matchesAnswers(person, filters)}
@@ -608,9 +621,9 @@ function Board({
                   over={over?.kind === "group" && over.groupId === room.roomId}
                   onToggle={toggle}
                   onSend={() => move(room.roomId, chosen)}
-                  onEdit={() => setEditing(room.roomId)}
+                  onEdit={() => setEditing(room)}
                   onEditCancel={() => setEditing(null)}
-                  onSave={(fields) => saveRoom(room, fields)}
+                  onSave={(fields) => saveRoom(editing?.roomId === room.roomId ? editing : room, fields)}
                   onShift={(by) => shift(room, by)}
                   onDelete={() => setDeleting(room)}
                   onStartPerson={startPerson}
@@ -895,7 +908,8 @@ function RoomCard({
   last: boolean;
   editable: boolean;
   busy: boolean;
-  editing: boolean;
+  /** The room as 고치기 opened it, or null when not editing. */
+  editing: Room | null;
   selected: ReadonlySet<string>;
   chosenCount: number;
   dim: (person: RoomParticipant) => boolean;
@@ -963,9 +977,10 @@ function RoomCard({
         ) : null}
         {editing ? (
           <RoomForm
+            key={editing.version}
             idPrefix={headingId}
             label={`${room.name} 고치기`}
-            initial={room}
+            initial={editing}
             genderOptions={genderOptions}
             busy={busy}
             submitLabel="저장"

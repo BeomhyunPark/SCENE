@@ -246,7 +246,9 @@ function Board({
   const [busy, setBusy] = useState(false);
   const [autoRunning, setAutoRunning] = useState(false);
   const [newName, setNewName] = useState("");
-  const [renaming, setRenaming] = useState<string | null>(null);
+  // The group as it was when 이름 바꾸기 opened (#732). The board may be read again meanwhile, so saving
+  // keeps this version and gets "먼저 바꿔서". A conflict moves it to the latest; the typed name stays.
+  const [renaming, setRenaming] = useState<Group | null>(null);
   const [deleting, setDeleting] = useState<Group | null>(null);
   const [publishing, setPublishing] = useState<Publishing | null>(null);
   const [page, setPage] = useState(0);
@@ -446,9 +448,13 @@ function Board({
       setNotice({ tone: "error", text: `조 이름은 1–${GROUP_NAME_MAX}자로 써 주세요.` });
       return;
     }
+    let stale = false;
     void write(
       async () => {
-        await renameGroup(eventId, group.groupId, trimmed, group.version);
+        await renameGroup(eventId, group.groupId, trimmed, group.version).catch((error: unknown) => {
+          stale = isApiError(error, "CONCURRENT_MODIFICATION");
+          throw error;
+        });
         setRenaming(null);
         return trimmed === group.name ? null : `이름을 ${withJosa(trimmed, "으로/로")} 바꿨어요.`;
       },
@@ -458,7 +464,11 @@ function Board({
           : isApiError(error, "CONCURRENT_MODIFICATION")
             ? "다른 운영자가 이 조를 먼저 바꿔서 저장하지 않았어요. 최신 상태를 불러왔으니 다시 확인해 주세요."
             : "이름을 바꾸지 못했어요.",
-    );
+    ).then(() => {
+      if (!stale) return;
+      const latest = queryClient.getQueryData<GroupBoard>(queryKeys.groupBoard(eventId))?.groups.find((item) => item.groupId === group.groupId);
+      setRenaming(latest ?? null);
+    });
   }
 
   function remove(group: Group) {
@@ -784,12 +794,12 @@ function Board({
                     selected={selected}
                     chosenCount={chosen.filter((id) => byId.get(id)?.groupId !== group.groupId).length}
                     dim={(person) => dimming && !matchesAnswers(person, filters)}
-                    renaming={renaming === group.groupId}
+                    renaming={renaming?.groupId === group.groupId}
                     onToggle={toggle}
                     onSend={() => void move(group.groupId, chosen)}
-                    onRenameStart={() => setRenaming(group.groupId)}
+                    onRenameStart={() => setRenaming(group)}
                     onRenameCancel={() => setRenaming(null)}
-                    onRename={(name) => rename(group, name)}
+                    onRename={(name) => rename(renaming?.groupId === group.groupId ? renaming : group, name)}
                     onShift={(by) => {
                       shift(group, by);
                       const moved = index + by;

@@ -1,0 +1,14 @@
+retro: B tab visible->visible
+retro: B screen "다른 운영자가 먼저 저장했어요. 최신 내용을 불러온 뒤 다시 적어 주세요." | server v1 "A가 먼저 저장한 회고"
+memo: B tab visible->visible
+memo: B screen "다른 운영자가 이 메모를 먼저 고쳤어요. 내가 쓴 글은 그대로 두었어요. 아래 최신 내용과 비교한 뒤 다시 저장해 주세요.
+
+지금 저장된 메모 · 2026. 12. 7. 18:21 · Local owner
+
+A가 먼저 저장한 메모
+
+최신 내용으로 바꾸기" | server v1 "A가 먼저 저장한 메모"
+room: B tab visible->visible
+room: B screen "다른 운영자가 이 방을 먼저 고쳐서 저장하지 않았어요. 최신 상태를 불러왔으니 다시 확인해 주세요." | server v1 "301호" 정원 4
+group: B tab visible->visible
+group: B screen "다른 운영자가 이 조를 먼저 바꿔서 저장하지 않았어요. 최신 상태를 불러왔으니 다시 확인해 주세요." | server v1 "아침조"

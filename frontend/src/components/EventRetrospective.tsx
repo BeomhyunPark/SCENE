@@ -47,6 +47,9 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
     enabled: Boolean(me.data?.userId),
   });
   const [draft, setDraft] = useState<string | null>(null);
+  // The version the draft started from (#732). A focus refetch may bring a newer text into the cache
+  // while the draft still holds the old one, so saving keeps this version and gets "먼저 저장했어요".
+  const [base, setBase] = useState<number | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [saved, setSaved] = useState(false);
   const save = useMutation({
@@ -54,6 +57,7 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
     onSuccess: (result) => {
       queryClient.setQueryData<Retrospective>(queryKeys.retrospective(eventId), result);
       setDraft(null);
+      setBase(null);
       setFailure(null);
       setSaved(true);
     },
@@ -71,8 +75,15 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
   const stored = retrospective.data;
   const text = draft ?? stored?.text ?? "";
 
+  function edit(next: string, version: number) {
+    setDraft(next);
+    setBase((current) => current ?? version);
+    setSaved(false);
+  }
+
   function loadLatest() {
     setDraft(null);
+    setBase(null);
     setFailure(null);
     void reloadQuery(retrospective);
   }
@@ -114,10 +125,7 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
               eventId={eventId}
               value={text}
               disabled={save.isPending}
-              onReplace={(next) => {
-                setDraft(next);
-                setSaved(false);
-              }}
+              onReplace={(next) => edit(next, stored.version)}
             />
             <textarea
               id="retrospective-text"
@@ -125,10 +133,7 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
               value={text}
               maxLength={RETROSPECTIVE_MAX}
               aria-describedby="retrospective-count"
-              onChange={(change) => {
-                setDraft(change.target.value);
-                setSaved(false);
-              }}
+              onChange={(change) => edit(change.target.value, stored.version)}
             />
             <p id="retrospective-count" className="event-flow__meta">
               {text.length.toLocaleString("ko-KR")} / {RETROSPECTIVE_MAX.toLocaleString("ko-KR")}자
@@ -154,7 +159,7 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
               size={40}
               loading={save.isPending}
               disabled={save.isPending || failure === "conflict" || draft === null}
-              onClick={() => save.mutate({ text, expectedVersion: stored.version })}
+              onClick={() => save.mutate({ text, expectedVersion: base ?? stored.version })}
             >
               저장
             </Button>

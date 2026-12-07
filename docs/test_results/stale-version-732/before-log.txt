@@ -1,0 +1,8 @@
+retro: B tab hidden->visible
+retro: B screen "저장했어요." | server v2 "B가 쓰던 회고"
+memo: B tab hidden->visible
+memo: B screen "" | server v2 "B가 쓰던 메모"
+room: B tab hidden->visible
+room: B screen "301호 (큰방)을 고쳤어요." | server v2 "301호 (큰방)" 정원 6
+group: B tab hidden->visible
+group: B screen "이름을 B가 바꾸려던 새벽조로 바꿨어요." | server v2 "B가 바꾸려던 새벽조"
