@@ -93,9 +93,6 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
         <h2 className="space-leave__title">나갔어요</h2>
         <p className="space-leave__body">행사 {keptCount}개는 행사 목록의 협력 중인 행사에서 계속 볼 수 있어요.</p>
         <div className="space-leave__actions">
-          <ButtonLink variant="secondary" size={40} to="/find-organization">
-            조직 찾기
-          </ButtonLink>
           <ButtonLink variant="primary" size={40} to="/events">
             행사 목록
           </ButtonLink>

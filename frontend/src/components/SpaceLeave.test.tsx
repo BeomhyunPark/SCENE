@@ -155,12 +155,10 @@ describe("space leave", () => {
     expect(await screen.findByRole("heading", { name: "나갔어요" })).toBeInTheDocument();
     expect(screen.getByText("행사 1개는 행사 목록의 협력 중인 행사에서 계속 볼 수 있어요.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "행사 목록" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "조직 찾기" })).not.toBeInTheDocument();
     expect(screen.queryByText("가을 수련회")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "내 행사 보기" })).not.toBeInTheDocument();
     expect(posted).toEqual([{ keepEventIds: [localEvent.eventId] }]);
-
-    fireEvent.click(screen.getByRole("link", { name: "조직 찾기" }));
-    expect(await screen.findByText("조직 찾기 화면")).toBeInTheDocument();
   });
 
   it("returns the button to leave-all when the kept event is dropped again", async () => {
