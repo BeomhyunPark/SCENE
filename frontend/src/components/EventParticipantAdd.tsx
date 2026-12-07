@@ -166,7 +166,7 @@ function AddForm({
               return;
             }
             if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) {
-              setFailure("끝나거나 보관된 행사에는 참가자를 추가할 수 없어요.");
+              setFailure("끝났거나 보관된 행사에는 참가자를 추가할 수 없어요.");
               return;
             }
             if (isApiError(error, "FORBIDDEN")) {
