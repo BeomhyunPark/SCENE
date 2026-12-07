@@ -44,11 +44,16 @@ export function editBlocked(event: EventDetail, application: ApplicationDetail, 
   if (event.lifecycleStatus === "ARCHIVED") return "보관된 행사라 신청을 고칠 수 없어요.";
   if (application.status === "WITHDRAWN") return "취소된 신청이에요. 참가 현황의 취소 목록에서 되돌린 뒤 고쳐 주세요.";
   if (application.status !== "SUBMITTED") return "고치기 전의 신청이에요. 지금 신청에서 고쳐 주세요.";
-  // The edit sends every answer; a withheld phone answer would be lost.
-  if (application.answers.some((answer) => answer.contact && answer.value === null)) {
-    return "연락처를 볼 권한이 없어 신청을 고칠 수 없어요. 연락처 보기 권한이 필요해요.";
-  }
   return null;
+}
+
+/**
+ * Questions this operator may not change: answers withheld without 연락처 보기 (#332). The edit
+ * shows them locked and leaves them out; the server keeps the stored answers (#662).
+ */
+export function lockedFields(fields: FormField[], application: ApplicationDetail): FormField[] {
+  const withheld = new Set(application.answers.filter((answer) => answer.withheld).map((answer) => answer.fieldId));
+  return fields.filter((field) => withheld.has(field.fieldId));
 }
 
 /** Why this operator cannot add a participant now, or null. */
