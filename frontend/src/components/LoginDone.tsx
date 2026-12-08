@@ -8,7 +8,7 @@ import { LaunchStage } from "./LaunchStage";
 import "./PublicLogin.css";
 import "./LoginDone.css";
 
-const STEPS = ["계정 만들기", "운영 화면 준비", "행사 화면 열기"];
+const STEPS = ["계정 확인", "운영 화면 준비", "행사 화면 열기"];
 const STEP_MS = 420;
 
 function seenKey(userId: string) {
