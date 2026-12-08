@@ -24,7 +24,7 @@ describe("login done", () => {
   it("greets a first visit and shows the three steps", async () => {
     open();
     expect(await screen.findByText("환영해요, 하늘님")).toBeInTheDocument();
-    for (const step of ["계정 만들기", "운영 화면 준비", "행사 화면 열기"]) {
+    for (const step of ["계정 확인", "운영 화면 준비", "행사 화면 열기"]) {
       expect(screen.getByText(step)).toBeInTheDocument();
     }
   });
@@ -34,7 +34,7 @@ describe("login done", () => {
     open();
     expect(await screen.findByText("다시 오셨네요, 하늘님")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "계정 만들기",
+      "계정 확인",
       "운영 화면 준비",
       "행사 화면 열기",
     ]);
