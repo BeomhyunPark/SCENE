@@ -11,6 +11,7 @@ import { getScheduleBoard, type ScheduleBoard, type ScheduleItem } from "../api/
 import { listTasks, type TaskListItem } from "../api/tasks";
 import { ButtonLink } from "./ButtonLink";
 import { EventScreen } from "./EventScreen";
+import { EventSettingsLink } from "./EventSettingsLink";
 import { OperatorShell } from "./OperatorShell";
 import { eventContext, lifecycleLabel } from "./eventFormat";
 import { StaffNoticesCard } from "./notices/StaffNoticesCard";
@@ -52,9 +53,7 @@ function EventHomeBody({
       eventHref={eventId ? `/events/${eventId}` : undefined}
       framed
       action={
-        <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/settings`}>
-          행사 설정
-        </ButtonLink>
+        <EventSettingsLink eventId={eventId} />
       }
     >
       <div className="event-home event-home--dashboard">

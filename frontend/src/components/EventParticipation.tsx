@@ -19,6 +19,7 @@ import type { EventDetail } from "../api/events";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { EventScreen } from "./EventScreen";
+import { EventSettingsLink } from "./EventSettingsLink";
 import { eventContext } from "./eventFormat";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
@@ -162,9 +163,7 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
         <BackLink to={`/events/${eventId}`} label="행사 홈" />
       }
       action={
-        <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/settings`}>
-          행사 설정
-        </ButtonLink>
+        <EventSettingsLink eventId={eventId} />
       }
     >
       <div className="event-home">
