@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router";
 import { BackLink } from "./BackLink";
-import { getApplication, getApplicationTable, type ApplicationOperation } from "../api/applications";
+import { getApplication, getApplicationTable, withdrawnByText, type ApplicationOperation } from "../api/applications";
 import { getMyPermissions } from "../api/operators";
 import { getMe } from "../api/session";
 import { OperationDrawer } from "./OperationDrawer";
@@ -87,7 +87,7 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
             </h2>
             <p className="withdrawn__lead">
               {application.data.withdrawal?.withdrawnAt ? `${formatSubmittedAt(application.data.withdrawal.withdrawnAt)} 취소` : "취소됨"}
-              {application.data.withdrawal?.withdrawnByDisplayName ? ` · ${application.data.withdrawal.withdrawnByDisplayName}` : ""}
+              {withdrawnByText(application.data.withdrawal)}
               {application.data.withdrawal?.reapplyBlocked ? " · 다시 신청 막음" : ""}
             </p>
             <p className="withdrawn__reason">사유: {application.data.withdrawal?.reason ?? "사유 없음"}</p>

@@ -73,6 +73,17 @@
   box-sizing: border-box;
 }
 
+/* 신청 취소 (#817): a quiet red text button at the end of the 내 신청 card. */
+.participant-tab__withdraw {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 4px;
+}
+
+.participant-tab__withdraw-reason {
+  margin-top: 16px;
+}
+
 .participant-tab__logout {
   display: flex;
   flex-direction: column;

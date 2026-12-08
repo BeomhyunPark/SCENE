@@ -14,6 +14,7 @@ public record WithdrawnRow(
     String name,
     Instant submittedAt,
     Instant withdrawnAt,
+    String withdrawnBy,
     String withdrawnByDisplayName,
     String reason,
     boolean reapplyBlocked,
@@ -22,7 +23,8 @@ public record WithdrawnRow(
     Instant checkedInAt) {
 
   ApplicationWithdrawal withdrawal() {
-    return new ApplicationWithdrawal(withdrawnAt, withdrawnByDisplayName, reason, reapplyBlocked);
+    return new ApplicationWithdrawal(
+        withdrawnAt, withdrawnBy, withdrawnByDisplayName, reason, reapplyBlocked);
   }
 
   PreviousGroup previousGroup() {

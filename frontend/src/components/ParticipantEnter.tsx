@@ -13,6 +13,7 @@ import { clearOfflineSnapshot, restoreOfflineSnapshot } from "./participant/offl
 import { PinFields } from "./apply/PinFields";
 import { lockWait, pinInput, pinProblem } from "./apply/pinRules";
 import { RetryButton } from "./RetryButton";
+import type { LeaveKind } from "./participant/leaveKind";
 
 /**
  * The event's one participant address (DEC-078 §8). Without a session the person signs in with
@@ -22,7 +23,7 @@ import { RetryButton } from "./RetryButton";
  */
 export function ParticipantEnter() {
   const { eventId = "" } = useParams();
-  const [left, setLeft] = useState(false);
+  const [left, setLeft] = useState<LeaveKind>("lost");
   // After logout or a lost session the sign-in screen stays until the person signs in again, even if
   // `/participant/me` would still answer: a card's 401 must not loop back into the home.
   const [out, setOut] = useState(false);
@@ -45,7 +46,7 @@ export function ParticipantEnter() {
   });
   // Logout or a lost session: no participant read of this person stays in the cache.
   const leave = useCallback(
-    (loggedOut: boolean) => {
+    (kind: LeaveKind) => {
       const meKey = JSON.stringify(queryKeys.participantMe(eventId));
       queryClient.removeQueries({
         queryKey: queryKeys.participantAll,
@@ -54,7 +55,7 @@ export function ParticipantEnter() {
       clearOfflineSnapshot();
       // D7: the last person's push stops on this phone (logout, or the session ended).
       forgetPushOnThisPhone();
-      setLeft(loggedOut);
+      setLeft(kind);
       setOut(true);
     },
     [eventId, queryClient],
@@ -64,7 +65,7 @@ export function ParticipantEnter() {
     // Another person may be signing in on this phone: the last saved screen and push are not theirs.
     clearOfflineSnapshot();
     forgetPushOnThisPhone();
-    setLeft(false);
+    setLeft("lost");
     setOut(false);
     void queryClient.resetQueries({ queryKey: queryKeys.participantMe(eventId) });
   };
@@ -103,7 +104,7 @@ export function ParticipantEnter() {
   return <ParticipantShell eventId={eventId} me={me.data} restoredAt={me.data.restoredAt ?? null} onLeave={leave} />;
 }
 
-function SignIn({ eventId, left, onSignedIn }: { eventId: string; left: boolean; onSignedIn: () => void }) {
+function SignIn({ eventId, left, onSignedIn }: { eventId: string; left: LeaveKind; onSignedIn: () => void }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
@@ -115,8 +116,12 @@ function SignIn({ eventId, left, onSignedIn }: { eventId: string; left: boolean;
   const ready = name.trim().length > 0 && phone.replace(/\D/g, "").length >= 4 && pin.length === 6;
 
   return (
-    <ParticipantFrame title={left ? "나갔어요" : "들어가기"}>
-      <p className="participant-gate__body">신청할 때 적은 이름과 전화번호, 직접 정한 숫자 6자리를 넣어 주세요.</p>
+    <ParticipantFrame title={left === "withdrawn" ? "신청을 취소했어요" : left === "logout" ? "나갔어요" : "들어가기"}>
+      <p className="participant-gate__body">
+        {left === "withdrawn"
+          ? "다시 오게 되면 신청서를 같은 전화번호와 숫자 6자리로 다시 내 주세요."
+          : "신청할 때 적은 이름과 전화번호, 직접 정한 숫자 6자리를 넣어 주세요."}
+      </p>
       <form
         className="participant-gate__form"
         noValidate

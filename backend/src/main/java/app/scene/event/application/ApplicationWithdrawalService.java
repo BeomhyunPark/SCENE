@@ -6,6 +6,10 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
+import app.scene.event.checkin.CheckInRepository;
+import app.scene.event.form.FormRepository;
+import app.scene.event.form.FormRow;
+import app.scene.event.form.RegistrationWindow;
 import app.scene.event.group.GroupService;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
@@ -13,6 +17,7 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
 import app.scene.event.participant.ParticipantPins;
 import app.scene.event.participant.ParticipantRepository;
+import app.scene.event.participant.ParticipantSelf;
 import app.scene.event.participant.ParticipantSessionRepository;
 import app.scene.event.room.RoomService;
 import app.scene.space.EventUserPermissionRepository;
@@ -31,9 +36,11 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Operator withdraw and restore of an application (DEC-084, #338). Needs effective {@code
- * PARTICIPANT_WRITE}. The order is 404 (event, application) → 403 → 400 → 409 event state ({@code
- * EVENT_ENDED}, {@code EVENT_ARCHIVED}) → 409 application state.
+ * Operator withdraw and restore of an application (DEC-084, #338), and the participant's own
+ * withdraw ({@link #withdrawOwn}, DEC-084 Follow-up 2026-12-08, #817) through the same side
+ * effects. The operator paths need effective {@code PARTICIPANT_WRITE}. The order is 404 (event,
+ * application) → 403 → 400 → 409 event state ({@code EVENT_ENDED}, {@code EVENT_ARCHIVED}) → 409
+ * application state.
  *
  * <p>A withdraw flips the participant's current {@code SUBMITTED} row to {@code WITHDRAWN} and, in
  * the same transaction, removes the working-copy group assignment and room assignment with a {@code
@@ -56,11 +63,14 @@ public class ApplicationWithdrawalService {
 
   private static final String SUBMITTED = ApplicationStatusChanges.SUBMITTED;
   private static final String WITHDRAWN = ApplicationStatusChanges.WITHDRAWN;
+  private static final String CHECKED_IN = "CHECKED_IN";
 
   private final EventAccessGate gate;
   private final EventRepository events;
   private final ApplicationRepository applications;
   private final ApplicationRevisions revisions;
+  private final FormRepository forms;
+  private final CheckInRepository checkIns;
   private final ApplicationStatusChanges statuses;
   private final GroupService groups;
   private final RoomService rooms;
@@ -77,6 +87,8 @@ public class ApplicationWithdrawalService {
       EventRepository events,
       ApplicationRepository applications,
       ApplicationRevisions revisions,
+      FormRepository forms,
+      CheckInRepository checkIns,
       ApplicationStatusChanges statuses,
       GroupService groups,
       RoomService rooms,
@@ -90,6 +102,8 @@ public class ApplicationWithdrawalService {
     this.events = events;
     this.applications = applications;
     this.revisions = revisions;
+    this.forms = forms;
+    this.checkIns = checkIns;
     this.statuses = statuses;
     this.groups = groups;
     this.rooms = rooms;
@@ -153,29 +167,19 @@ public class ApplicationWithdrawalService {
       throw stale(latest);
     }
     Instant now = now();
-    if (!statuses.setStatus(spaceId, eventId, applicationId, SUBMITTED, WITHDRAWN)) {
-      throw stale(revisions.findLatest(spaceId, eventId, participantId));
-    }
     Optional<GroupService.RemovedAssignment> removed =
-        groups.removeWithdrawn(spaceId, eventId, participantId, actorId, now);
-    rooms.removeWithdrawn(spaceId, eventId, participantId, actorId, now);
-    sessions.deleteByParticipant(spaceId, eventId, participantId, null);
-    if (blockReapply) {
-      participants.updatePin(
-          spaceId, eventId, participantId, pins.hash(unusableNumber()), false, now);
-    }
-    statuses.record(
-        new ApplicationStatusChanged(
-            spaceId,
-            eventId,
-            participantId,
-            applicationId,
-            ApplicationStatusChanged.WITHDRAWN,
-            ApplicationStatusChanged.BY_OPERATOR,
-            actorId,
-            now),
-        reason,
-        blockReapply);
+        apply(
+            new ApplicationStatusChanged(
+                spaceId,
+                eventId,
+                participantId,
+                applicationId,
+                ApplicationStatusChanged.WITHDRAWN,
+                ApplicationStatusChanged.BY_OPERATOR,
+                actorId,
+                now),
+            reason,
+            blockReapply);
     auditLogs.save(
         spaceId,
         eventId,
@@ -203,6 +207,91 @@ public class ApplicationWithdrawalService {
             .map(group -> new RemovedGroup(group.groupId(), group.groupName(), group.leader()))
             .orElse(null),
         row.checkedInAt());
+  }
+
+  /**
+   * The signed-in participant withdraws their own current application (DEC-084 Follow-up
+   * 2026-12-08, #817). Open only while edits are open ({@link RegistrationWindow#editsOpen}: the
+   * event is {@code ACTIVE}, before its end date, the form accepts edits), else {@code
+   * EDITS_CLOSED}; refused with {@code INVALID_STATE_TRANSITION} ({@code reason: CHECKED_IN}) after
+   * the arrival check-in. The order is 400 → 409 edits → 409 check-in. The side effects are the
+   * operator withdraw's ({@link #apply}) with the participant as the actor and no operator; there
+   * is no "block reapply" and no audit row. Every session of the participant ends, this one
+   * included.
+   */
+  @Transactional
+  public void withdrawOwn(ParticipantSelf self, JsonNode body) {
+    String reason = optionalReason(body);
+    UUID spaceId = self.spaceId();
+    UUID eventId = self.eventId();
+    UUID participantId = self.participantId();
+    events.getForUpdate(spaceId, eventId);
+    EventLocation location =
+        events
+            .findLocation(eventId)
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    ApplicationRevisionRow latest = revisions.lockLatest(spaceId, eventId, participantId);
+    if (latest == null || !SUBMITTED.equals(latest.status())) {
+      // Withdrawn meanwhile: the session is gone with it.
+      throw new SceneException(ErrorCode.AUTHENTICATION_REQUIRED);
+    }
+    boolean acceptingEdits =
+        forms.find(spaceId, eventId, latest.formId()).map(FormRow::acceptingEdits).orElse(false);
+    Instant now = now();
+    if (!RegistrationWindow.editsOpen(location, acceptingEdits, now)) {
+      throw new SceneException(ErrorCode.EDITS_CLOSED);
+    }
+    if (checkedIn(spaceId, eventId, participantId)) {
+      throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION, Map.of("reason", CHECKED_IN));
+    }
+    apply(
+        new ApplicationStatusChanged(
+            spaceId,
+            eventId,
+            participantId,
+            latest.applicationId(),
+            ApplicationStatusChanged.WITHDRAWN,
+            ApplicationStatusChanged.BY_PARTICIPANT,
+            null,
+            now),
+        reason,
+        false);
+  }
+
+  /** True when the participant's arrival check-in is in place (DEC-071). */
+  public boolean checkedIn(UUID spaceId, UUID eventId, UUID participantId) {
+    return checkIns
+        .findByParticipant(spaceId, eventId, participantId)
+        .map(checkIn -> CHECKED_IN.equals(checkIn.status()))
+        .orElse(false);
+  }
+
+  /**
+   * The side effects of a withdraw, the same for an operator and the participant (DEC-084 §4, §10):
+   * the status flip, the group and room assignments with a {@code WITHDRAWN} history row each,
+   * every session of the participant, the optional unusable number, and the history row with the
+   * event. The caller holds the event lock and the participant lock, and has checked the row is
+   * {@code SUBMITTED}. Returns the removed group assignment.
+   */
+  private Optional<GroupService.RemovedAssignment> apply(
+      ApplicationStatusChanged change, String reason, boolean blockReapply) {
+    UUID spaceId = change.spaceId();
+    UUID eventId = change.eventId();
+    UUID participantId = change.participantId();
+    Instant now = change.at();
+    if (!statuses.setStatus(spaceId, eventId, change.applicationId(), SUBMITTED, WITHDRAWN)) {
+      throw stale(revisions.findLatest(spaceId, eventId, participantId));
+    }
+    Optional<GroupService.RemovedAssignment> removed =
+        groups.removeWithdrawn(spaceId, eventId, participantId, change.actorUserId(), now);
+    rooms.removeWithdrawn(spaceId, eventId, participantId, change.actorUserId(), now);
+    sessions.deleteByParticipant(spaceId, eventId, participantId, null);
+    if (blockReapply) {
+      participants.updatePin(
+          spaceId, eventId, participantId, pins.hash(unusableNumber()), false, now);
+    }
+    statuses.record(change, reason, blockReapply);
+    return removed;
   }
 
   @Transactional

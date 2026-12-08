@@ -7,6 +7,7 @@ import {
   type RestoreResult,
   type TableRow,
   type WithdrawnApplicant,
+  withdrawnByText,
 } from "../api/applications";
 import { isApiError } from "../api/errors";
 import { refreshAfterStatusChange } from "./applicationStatus";
@@ -216,7 +217,7 @@ export function WithdrawnList({
                 <strong>{item.name || "이름 없음"}</strong>
                 <span className="withdrawn__when">
                   {item.withdrawal.withdrawnAt ? `${formatSubmittedAt(item.withdrawal.withdrawnAt)} 취소` : "취소됨"}
-                  {item.withdrawal.withdrawnByDisplayName ? ` · ${item.withdrawal.withdrawnByDisplayName}` : ""}
+                  {withdrawnByText(item.withdrawal)}
                 </span>
                 <span className="withdrawn__reason">사유: {item.withdrawal.reason ?? "사유 없음"}</span>
                 {item.previousGroup ? <span className="withdrawn__meta">이전 조: {item.previousGroup.name}</span> : null}

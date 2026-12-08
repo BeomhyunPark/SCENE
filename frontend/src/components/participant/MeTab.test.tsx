@@ -6,7 +6,14 @@ import { App } from "../../App";
 import { localEvent, localUsers } from "../../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../../mocks/formStore";
 import { setLifecycle } from "../../mocks/operatorStore";
-import { readOwnApplication, reviseAsSomeoneElse, submitPublicApplication } from "../../mocks/participantStore";
+import { seedCheckIn } from "../../mocks/checkInStore";
+import { pageOf } from "../../mocks/notificationStore";
+import {
+  readOwnApplication,
+  reviseAsSomeoneElse,
+  submitPublicApplication,
+  withdrawnApplications,
+} from "../../mocks/participantStore";
 import { homeBody } from "../../mocks/participantHomeTestHandlers";
 import { server } from "../../mocks/server";
 
@@ -117,7 +124,8 @@ describe("내 정보 (#427)", () => {
     openApp();
     await within(await screen.findByRole("region", { name: "내 신청" })).findByText("김민수");
     expect(within(applicationCard()).queryByRole("link", { name: "고치기" })).not.toBeInTheDocument();
-    expect(screen.getByText(/지금은 신청을 고칠 수 없어요/)).toBeInTheDocument();
+    expect(screen.getByText(/지금은 신청을 고치거나 취소할 수 없어요/)).toBeInTheDocument();
+    expect(within(applicationCard()).queryByRole("button", { name: "신청 취소" })).not.toBeInTheDocument();
   });
 
   it("still takes edits after applications closed while edits are open", async () => {
@@ -174,6 +182,91 @@ describe("내 정보 (#427)", () => {
     fireEvent.change(screen.getByLabelText("지금 숫자 6자리"), { target: { value: "730914" } });
     fireEvent.click(screen.getByRole("button", { name: "번호 바꾸기" }));
     expect(await screen.findByText(/번호를 바꿨어요/)).toBeInTheDocument();
+  });
+
+  it("withdraws the application with an optional reason and goes to the sign-in screen (#817)", async () => {
+    applied();
+    const sent: unknown[] = [];
+    server.events.on("request:start", ({ request }) => {
+      if (request.method === "POST" && request.url.endsWith("/participant/application/withdraw")) {
+        void request.clone().json().then((body) => sent.push(body));
+      }
+    });
+    openApp();
+    const card = await screen.findByRole("region", { name: "내 신청" });
+    fireEvent.click(await within(card).findByRole("button", { name: "신청 취소" }));
+    const dialog = screen.getByRole("dialog", { name: "신청을 취소할까요?" });
+    // Going back changes nothing.
+    fireEvent.click(within(dialog).getByRole("button", { name: "돌아가기" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(withdrawnApplications(EVENT)).toHaveLength(0);
+
+    fireEvent.click(within(card).getByRole("button", { name: "신청 취소" }));
+    const again = screen.getByRole("dialog", { name: "신청을 취소할까요?" });
+    fireEvent.change(within(again).getByLabelText("사유 (선택)"), { target: { value: "  가족 일정이 생겼어요 " } });
+    expect(within(again).getByText("운영진만 봐요. 11 / 200자")).toBeInTheDocument();
+    fireEvent.click(within(again).getByRole("button", { name: "신청 취소하기" }));
+
+    expect(await screen.findByRole("heading", { name: "신청을 취소했어요" })).toBeInTheDocument();
+    expect(screen.getByText(/같은 전화번호와 숫자 6자리로 다시 내 주세요/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "들어가기" })).toBeInTheDocument();
+    expect(sent).toEqual([{ reason: "가족 일정이 생겼어요" }]);
+    const [withdrawn] = withdrawnApplications(EVENT);
+    expect(withdrawn.withdrawal).toMatchObject({ withdrawnBy: "PARTICIPANT", withdrawnByDisplayName: null, reason: "가족 일정이 생겼어요" });
+    // Every operator who reads participants hears of it, the event owner included.
+    expect(pageOf(EVENT, OWNER, null, 30).items.map((item) => item.kind)).toContain("APPLICATION_CANCELLED");
+    server.events.removeAllListeners();
+  });
+
+  it("sends no reason when none is written", async () => {
+    applied();
+    const sent: unknown[] = [];
+    server.events.on("request:start", ({ request }) => {
+      if (request.method === "POST" && request.url.endsWith("/participant/application/withdraw")) {
+        void request.clone().json().then((body) => sent.push(body));
+      }
+    });
+    openApp();
+    fireEvent.click(await within(await screen.findByRole("region", { name: "내 신청" })).findByRole("button", { name: "신청 취소" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "신청 취소하기" }));
+    expect(await screen.findByRole("heading", { name: "신청을 취소했어요" })).toBeInTheDocument();
+    expect(sent).toEqual([{}]);
+    server.events.removeAllListeners();
+  });
+
+  it("asks to talk to the organizers after the arrival check-in", async () => {
+    const { participantId } = applied();
+    seedCheckIn(EVENT, participantId);
+    openApp();
+    const card = await screen.findByRole("region", { name: "내 신청" });
+    expect(await within(card).findByText("도착 체크인을 해서 신청 취소는 운영진에게 말해 주세요.")).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "신청 취소" })).not.toBeInTheDocument();
+    // Editing stays open.
+    expect(within(card).getByRole("link", { name: "고치기" })).toBeInTheDocument();
+  });
+
+  it("turns the button into the closed note when edits closed meanwhile", async () => {
+    const { formId } = applied();
+    openApp();
+    const card = await screen.findByRole("region", { name: "내 신청" });
+    fireEvent.click(await within(card).findByRole("button", { name: "신청 취소" }));
+    setAccepting(EVENT, formId, OWNER, { acceptingEdits: false });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "신청 취소하기" }));
+    expect(await within(card).findByText(/지금은 신청을 고치거나 취소할 수 없어요/)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "신청 취소" })).not.toBeInTheDocument();
+    expect(withdrawnApplications(EVENT)).toHaveLength(0);
+  });
+
+  it("turns the button into the check-in note when checked in meanwhile", async () => {
+    const { participantId } = applied();
+    openApp();
+    const card = await screen.findByRole("region", { name: "내 신청" });
+    fireEvent.click(await within(card).findByRole("button", { name: "신청 취소" }));
+    seedCheckIn(EVENT, participantId);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "신청 취소하기" }));
+    expect(await within(card).findByText("도착 체크인을 해서 신청 취소는 운영진에게 말해 주세요.")).toBeInTheDocument();
+    expect(withdrawnApplications(EVENT)).toHaveLength(0);
   });
 
   it("logs out to the sign-in screen", async () => {
