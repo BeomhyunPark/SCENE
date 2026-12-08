@@ -28,7 +28,7 @@ function apply(names: string[]): string[] {
       if (field.systemKey === "PHONE") return [{ fieldId: field.fieldId, text: `010-4444-55${String(index).padStart(2, "0")}` }];
       return [];
     });
-    const issued = submitPublicApplication(EVENT, form.formId, { answers, pin: "730914" });
+    const issued = submitPublicApplication(EVENT, form.formId, { answers, birthDate: "20050315" });
     if ("code" in issued) throw new Error(issued.code);
     return issued.participantId;
   });

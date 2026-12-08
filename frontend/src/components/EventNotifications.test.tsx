@@ -32,7 +32,7 @@ function seedForm() {
       { fieldId: name.fieldId, text: "김하나" },
       { fieldId: phone.fieldId, text: "010-1111-0000" },
     ],
-    pin: "730914",
+    birthDate: "20050315",
   });
   if ("code" in submitted) throw new Error(submitted.code);
   return { applicationId: submitted.applicationId, nameId: name.fieldId, phoneId: phone.fieldId };

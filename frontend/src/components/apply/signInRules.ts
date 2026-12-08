@@ -1,19 +1,23 @@
 /**
- * The six-digit number a participant chooses (DEC-078 §2). The server checks the same rules and
- * answers `PARTICIPANT_PIN_WEAK`; this copy only lets the screen say why before sending.
+ * The birth date of the exception path (DEC-111 §5): eight digits `YYYYMMDD` of a real day from
+ * 1900-01-01 to today. The server checks the same and answers `VALIDATION_FAILED` (`birthDate`);
+ * this copy only lets the screen say why before sending.
  */
-export function pinProblem(pin: string, phone: string): string | null {
-  if (!/^\d{6}$/.test(pin)) return "숫자 6자리를 넣어 주세요.";
-  const steps = [...pin].slice(1).map((digit, index) => Number(digit) - Number(pin[index]));
-  if (steps.every((step) => step === 0)) return "같은 숫자만 반복한 번호는 쓸 수 없어요.";
-  if (steps.every((step) => step === 1) || steps.every((step) => step === -1)) return "이어지는 숫자는 쓸 수 없어요.";
-  if (phone.replace(/\D/g, "").includes(pin)) return "전화번호에 들어 있는 숫자는 쓸 수 없어요.";
+export function birthDateProblem(value: string, today: Date = new Date()): string | null {
+  if (!/^\d{8}$/.test(value)) return "생년월일 8자리를 넣어 주세요. 예: 20050315";
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(4, 6));
+  const day = Number(value.slice(6, 8));
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const real = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  const limit = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  if (!real || year < 1900 || date.getTime() > limit) return "생년월일을 다시 확인해 주세요.";
   return null;
 }
 
-/** Keeps only digits, at most six. */
-export function pinInput(value: string): string {
-  return value.replace(/\D/g, "").slice(0, 6);
+/** Keeps only digits, at most eight: `2005.03.15` and `2005-03-15` become `20050315`. */
+export function birthDateInput(value: string): string {
+  return value.replace(/\D/g, "").slice(0, 8);
 }
 
 /**

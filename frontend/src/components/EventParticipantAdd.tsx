@@ -8,6 +8,8 @@ import type { EventDetail } from "../api/events";
 import { getForm, listForms, type FormField } from "../api/forms";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
+import { BirthDateField } from "./apply/BirthDateField";
+import { birthDateProblem } from "./apply/signInRules";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
 import { OperatorAnswerForm } from "./OperatorAnswerForm";
@@ -19,8 +21,8 @@ import { RetryButton } from "./RetryButton";
 
 /**
  * 참가자 직접 추가 (DEC-088 §3, A12 #462): an operator adds a person who did not apply, also after
- * applications close and at the 현장 desk. The person gets a temporary number shown once here; they
- * sign in with it at the participant address and choose their own number (A3b's way).
+ * applications close and at the 현장 desk. With a birth date (optional, DEC-111 §8) the person signs
+ * in at the event address with name, phone and that date; it is stored as a hash and never shown.
  */
 export function EventParticipantAdd() {
   const { eventId = "" } = useParams();
@@ -46,7 +48,7 @@ function Add({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
     enabled: formId.length > 0,
   });
   const { effective, pending } = useEffectivePermissions(eventId);
-  const [added, setAdded] = useState<{ result: ParticipantAdded; name: string } | null>(null);
+  const [added, setAdded] = useState<{ result: ParticipantAdded; name: string; signIn: boolean } | null>(null);
   const [round, setRound] = useState(0);
 
   let body: ReactNode = <p>불러오는 중이에요.</p>;
@@ -69,7 +71,7 @@ function Add({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
     body = <p role="alert">{addBlocked(event, effective)}</p>;
   } else if (added) {
     body = (
-      <TemporaryPin
+      <Added
         eventId={eventId}
         added={added}
         onNext={() => {
@@ -79,7 +81,7 @@ function Add({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
       />
     );
   } else if (form.data && !pending) {
-    body = <AddForm key={round} eventId={eventId} formId={formId} formFields={form.data.fields} onAdded={(result, name) => setAdded({ result, name })} />;
+    body = <AddForm key={round} eventId={eventId} formId={formId} formFields={form.data.fields} onAdded={(result, name, signIn) => setAdded({ result, name, signIn })} />;
   }
 
   return (
@@ -107,24 +109,41 @@ function AddForm({
   eventId: string;
   formId: string;
   formFields: FormField[];
-  onAdded: (result: ParticipantAdded, name: string) => void;
+  onAdded: (result: ParticipantAdded, name: string, signIn: boolean) => void;
 }) {
   const queryClient = useQueryClient();
+  const [birthDate, setBirthDate] = useState("");
+  const [birthTried, setBirthTried] = useState(false);
+  const birthError = birthDate.length > 0 ? birthDateProblem(birthDate) : null;
   const fields = useMemo(() => operatorFields(formFields), [formFields]);
   const nameId = fields.find((field) => field.systemKey === "NAME")?.fieldId;
   const phoneId = fields.find((field) => field.systemKey === "PHONE")?.fieldId;
   const [failure, setFailure] = useState<ReactNode>(null);
   const [fieldErrors, setFieldErrors] = useState<Map<string, string>>(new Map());
-  const save = useMutation({ mutationFn: (answers: AnswerItem[]) => addParticipant(eventId, { formId, answers }) });
+  const save = useMutation({
+    mutationFn: (answers: AnswerItem[]) => addParticipant(eventId, { formId, answers, birthDate: birthDate || undefined }),
+  });
 
   return (
     <OperatorAnswerForm
       fields={fields}
       initial={{}}
-      // One line, as O04-A01 (#497, #483 제안 16). (필수) on 이름·전화 says the rest may stay empty, the
-      // temporary number's "전해 주세요" is on the screen that shows it, and the consent line sits under the questions.
+      // One line, as O04-A01 (#497, #483 제안 16). (필수) on 이름·전화 says the rest may stay empty, and the
+      // consent line and the optional birth date (DEC-111 §8) sit under the questions.
       lead={<p>신청하지 않은 사람을 운영자가 명단에 넣어요.</p>}
-      after={hasConsent(formFields) ? <p>동의 질문은 비워 두어요. 참가자가 내 정보에서 신청을 고칠 때 직접 답해요.</p> : null}
+      after={
+        <>
+          {hasConsent(formFields) ? <p>동의 질문은 비워 두어요. 참가자가 내 정보에서 신청을 고칠 때 직접 답해요.</p> : null}
+          <BirthDateField
+            id="add-birth-date"
+            label="생년월일 (본인이 들어올 때)"
+            required={false}
+            value={birthDate}
+            error={birthTried ? birthError : null}
+            onChange={setBirthDate}
+          />
+        </>
+      }
       submitLabel="참가자 추가"
       pending={save.isPending}
       failure={failure}
@@ -137,12 +156,17 @@ function AddForm({
       onSubmit={(answers, draft) => {
         setFailure(null);
         setFieldErrors(new Map());
+        setBirthTried(true);
+        if (birthError) {
+          document.getElementById("add-birth-date")?.focus();
+          return;
+        }
         const nameItem = answers.find((item) => item.fieldId === nameId);
         const name = nameItem && "text" in nameItem ? nameItem.text.trim() : "";
         save.mutate(answers, {
           onSuccess: (result) => {
             void queryClient.invalidateQueries({ queryKey: ["events", eventId] });
-            onAdded(result, name);
+            onAdded(result, name, birthDate.length > 0);
           },
           onError: (error) => {
             if (isApiError(error, "APPLICATION_ALREADY_EXISTS")) {
@@ -181,17 +205,24 @@ function AddForm({
   );
 }
 
-function TemporaryPin({ eventId, added, onNext }: { eventId: string; added: { result: ParticipantAdded; name: string }; onNext: () => void }) {
+function Added({
+  eventId,
+  added,
+  onNext,
+}: {
+  eventId: string;
+  added: { result: ParticipantAdded; name: string; signIn: boolean };
+  onNext: () => void;
+}) {
   const { address } = useEntryAddress(eventId);
+  const where = address ? `참가 주소(${address})` : "참가 주소";
   return (
     <section className="operator-answers__pin" aria-labelledby="added-title">
       <h2 id="added-title">{added.name || "참가자"}님을 추가했어요</h2>
-      <p>임시 번호예요. 이 화면을 벗어나면 다시 볼 수 없어요. 참가자에게 전해 주세요.</p>
-      <p className="operator-answers__pin-number" aria-label="임시 번호">
-        {added.result.temporaryPin}
-      </p>
       <p>
-        참가자는 {address ? `참가 주소(${address})` : "참가 주소"}에서 이름·전화번호·이 번호로 들어와 새 번호 6자리를 정해요. 번호를 잊으면 참가 현황의 수정에서 6자리를 다시 초기화할 수 있어요.
+        {added.signIn
+          ? `${where}에서 이름·전화번호·생년월일로 들어와요.`
+          : "생년월일을 넣지 않아 아직 들어올 수 없어요. 필요하면 참가 현황의 수정에서 넣어요."}
       </p>
       <div className="operator-answers__actions">
         <Link

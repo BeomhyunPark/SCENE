@@ -29,7 +29,7 @@ function seed(names: string[]) {
         { fieldId: nameField.fieldId, text: name },
         { fieldId: phoneField.fieldId, text: `010-1111-000${index}` },
       ],
-      pin: "730914",
+      birthDate: "20050315",
     });
     if ("code" in submitted) throw new Error(submitted.code);
     return submitted;
@@ -86,7 +86,7 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     expect(screen.queryByText("참가자가 직접 고칠 수 있으면 참가자에게 맡겨 주세요.")).not.toBeInTheDocument();
   });
 
-  it("adds a participant with a temporary number shown once and refuses a phone already used", async () => {
+  it("adds a participant with an optional birth date and refuses a phone already used", async () => {
     const { form } = seed(["김하나"]);
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/participants`);
@@ -94,18 +94,21 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     fireEvent.click(await screen.findByRole("link", { name: "참가자 추가" }, WAIT));
     fireEvent.change(await screen.findByLabelText(/^이름/, {}, WAIT), { target: { value: "현장손님" } });
     fireEvent.change(screen.getByLabelText(/^전화/), { target: { value: "010-2222-3333" } });
+    // DEC-111 §8: the birth date is optional and checked before sending.
+    fireEvent.change(screen.getByLabelText(/^생년월일/), { target: { value: "2010-02-30" } });
+    fireEvent.click(screen.getByRole("button", { name: "참가자 추가" }));
+    expect(await screen.findByText("생년월일을 다시 확인해 주세요.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^생년월일/), { target: { value: "2010.07.04" } });
     fireEvent.click(screen.getByRole("button", { name: "참가자 추가" }));
 
-    const pin = (await screen.findByLabelText("임시 번호", {}, WAIT)).textContent ?? "";
-    expect(pin).toMatch(/^\d{6}$/);
-    expect(screen.getByText("현장손님님을 추가했어요")).toBeInTheDocument();
-    // #497: the add form's lead is one line; "전해 주세요" waits for the screen with the number.
-    expect(screen.getByText("임시 번호예요. 이 화면을 벗어나면 다시 볼 수 없어요. 참가자에게 전해 주세요.")).toBeInTheDocument();
+    expect(await screen.findByText("현장손님님을 추가했어요", {}, WAIT)).toBeInTheDocument();
+    expect(screen.getByText(/이름·전화번호·생년월일로 들어와요/)).toBeInTheDocument();
+    expect(document.body.textContent ?? "").not.toContain("20100704");
     const added = tableApplications(EVENT).find((row) => row.revisedBy === "OPERATOR")!;
     expect(added.revision).toBe(1);
     expect(added.addedByOperator).toBe(true);
-    // The participant signs in with the temporary number and must choose a new one.
-    expect(openParticipantSession(EVENT, { name: "현장손님", phone: "010-2222-3333", pin })).toBeNull();
+    // The participant signs in with name, phone and that birth date.
+    expect(openParticipantSession(EVENT, { name: "현장손님", phone: "010-2222-3333", birthDate: "20100704" })).toBeNull();
 
     // One phone is one participant: the same phone points at the existing application.
     fireEvent.click(screen.getByRole("button", { name: "한 명 더 추가" }));
@@ -165,7 +168,7 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     const current = tableApplications(EVENT)[0];
     expect(current.revision).toBe(2);
     // The phone was not sent and the participant still signs in with it.
-    expect(openParticipantSession(EVENT, { name: "김두나", phone: "010-1111-0000", pin: "730914" })).toBeNull();
+    expect(openParticipantSession(EVENT, { name: "김두나", phone: "010-1111-0000", birthDate: "20050315" })).toBeNull();
   });
 
   it("leaves hidden and consent questions out and keeps only the name and phone required", () => {

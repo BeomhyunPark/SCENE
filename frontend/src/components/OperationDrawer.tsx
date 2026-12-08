@@ -19,7 +19,7 @@ import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { formatPublishedAt, formatSubmittedAt } from "./eventFormat";
 import { FIELD_STATE_LABELS } from "./fieldState";
-import { PinReset } from "./PinReset";
+import { SignInReset } from "./SignInReset";
 import { Select } from "./Select";
 import { WithdrawApplication } from "./ApplicationWithdraw";
 import { statusChangeBlocked } from "./applicationStatus";
@@ -365,7 +365,7 @@ export function OperationDrawer({
             </p>
           ) : null}
 
-          <PinReset
+          <SignInReset
             eventId={eventId}
             participantId={row.participantId}
             eventStatus={eventStatus}

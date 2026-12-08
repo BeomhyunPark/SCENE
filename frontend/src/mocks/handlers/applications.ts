@@ -11,7 +11,8 @@ import {
   applicationRevisions,
   operatorAddParticipant,
   operatorReviseApplication,
-  resetParticipantPin,
+  birthDateAccepted,
+  setParticipantBirthDate,
   restoreParticipantApplication,
   submittedApplication,
   submittedApplications,
@@ -188,12 +189,12 @@ export const applicationHandlers = [
     });
   }),
 
-  // 6자리 초기화 (DEC-078 §2), shaped like ParticipantPinResetController: 404 → 403 → 409 archived.
-  http.post("/api/v1/operator/events/:eventId/participants/:participantId/pin-reset", ({ request, params, cookies }) => {
+  // 생년월일로 들어오게 하기 (DEC-111 §8), shaped like ParticipantSignInResetController: 404 → 403 → 400 → 409 archived.
+  http.put("/api/v1/operator/events/:eventId/participants/:participantId/sign-in", async ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
-    operatorRequests.push({ method: "POST", url: new URL(request.url).pathname });
+    operatorRequests.push({ method: "PUT", url: new URL(request.url).pathname });
     const eventId = String(params.eventId);
     const event = eventById(eventId);
     if (!event) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
@@ -202,10 +203,13 @@ export const applicationHandlers = [
     const perms = permissionsFor(eventId, operator.userId, operator.userId);
     if ("status" in perms) return problem(perms.status, perms.code, { detail: "hidden" });
     if (!perms.effective.includes("PARTICIPANT_WRITE")) return problem(403, "FORBIDDEN", { detail: "hidden" });
+    const body = (await request.json().catch(() => null)) as { birthDate?: unknown } | null;
+    if (!body || !birthDateAccepted(body.birthDate)) return problem(400, "VALIDATION_FAILED", { detail: "hidden" });
     if (event.lifecycleStatus === "ARCHIVED") return problem(409, "EVENT_ARCHIVED", { detail: "hidden" });
-    const temporaryPin = resetParticipantPin(eventId, String(params.participantId));
-    if (!temporaryPin) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
-    return HttpResponse.json({ temporaryPin }, { headers: { "Cache-Control": "no-store" } });
+    if (!setParticipantBirthDate(eventId, String(params.participantId), body.birthDate)) {
+      return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
+    }
+    return new HttpResponse(null, { status: 204 });
   }),
 
   // 신청 취소 (DEC-084), shaped like ApplicationWithdrawalController: 404 → 403 → 400 → 409 event state.

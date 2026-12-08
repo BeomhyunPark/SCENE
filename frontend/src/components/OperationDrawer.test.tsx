@@ -57,7 +57,7 @@ function seed(names: string[]) {
         { fieldId: nameField.fieldId, text: name },
         { fieldId: phoneField.fieldId, text: `010-1111-000${index}` },
       ],
-      pin: "730914",
+      birthDate: "20050315",
     });
     if ("code" in submitted) throw new Error(submitted.code);
     return submitted;
@@ -89,25 +89,30 @@ async function openDrawer(name: string) {
 }
 
 describe("현재 운영 정보 수정 drawer (#337)", () => {
-  it("resets the six-digit number and shows the temporary one once (DEC-078)", async () => {
+  it("lets the person in with the birth date the operator enters (DEC-111 §8)", async () => {
     seed(["김하나"]);
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/participants`);
 
     const drawer = await openDrawer("김하나");
-    fireEvent.click(within(drawer).getByRole("button", { name: "6자리 초기화" }));
-    expect(within(drawer).getByText(/임시 번호가 한 번 보여요/)).toBeInTheDocument();
-    fireEvent.click(within(drawer).getByRole("button", { name: "초기화" }));
-    const temporary = (await within(drawer).findByLabelText("임시 번호", {}, WAIT)).textContent ?? "";
-    expect(temporary).toMatch(/^\d{6}$/);
-    expect(operatorRequests.some((request) => request.method === "POST" && request.url.endsWith("/pin-reset"))).toBe(true);
+    fireEvent.click(within(drawer).getByRole("button", { name: "생년월일로 들어오게 하기" }));
+    expect(within(drawer).getByText(/카카오 연결은 풀리고/)).toBeInTheDocument();
+    fireEvent.change(within(drawer).getByLabelText("생년월일"), { target: { value: "1999-13-01" } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "생년월일 저장" }));
+    expect(within(drawer).getByText("생년월일을 다시 확인해 주세요.")).toBeInTheDocument();
+    expect(operatorRequests.some((request) => request.url.endsWith("/sign-in"))).toBe(false);
+    fireEvent.change(within(drawer).getByLabelText("생년월일"), { target: { value: "1999.01.01" } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "생년월일 저장" }));
+    expect(await within(drawer).findByText("생년월일로 들어오게 했어요.", {}, WAIT)).toBeInTheDocument();
+    expect(operatorRequests.some((request) => request.method === "PUT" && request.url.endsWith("/sign-in"))).toBe(true);
+    expect(drawer.textContent ?? "").not.toContain("19990101");
 
-    // The old number no longer works; the temporary one opens a session that must set a new number.
-    expect(openParticipantSession(EVENT, { name: "김하나", phone: "010-1111-0000", pin: "730914" })).toMatchObject({
+    // The old birth date no longer works; the new one does.
+    expect(openParticipantSession(EVENT, { name: "김하나", phone: "010-1111-0000", birthDate: "20050315" })).toMatchObject({
       code: "PARTICIPANT_LOGIN_FAILED",
     });
-    expect(openParticipantSession(EVENT, { name: "김하나", phone: "010-1111-0000", pin: temporary })).toBeNull();
-    expect(currentParticipant()?.pinChangeRequired).toBe(true);
+    expect(openParticipantSession(EVENT, { name: "김하나", phone: "010-1111-0000", birthDate: "19990101" })).toBeNull();
+    expect(currentParticipant()?.name).toBe("김하나");
   });
 
   it("saves the memo with its version, counts characters, and shows who saved it", async () => {
@@ -184,8 +189,8 @@ describe("현재 운영 정보 수정 drawer (#337)", () => {
     const drawer = await openDrawer("김하나");
     expect(within(drawer).getByLabelText("운영 메모")).toHaveAttribute("readonly");
     expect(within(drawer).getByText(/운영 메모를 고칠 권한이 없어요/)).toBeInTheDocument();
-    expect(within(drawer).getByRole("button", { name: "6자리 초기화" })).toBeDisabled();
-    expect(within(drawer).getByText(/권한이 있는 운영자만 초기화할 수 있어요/)).toBeInTheDocument();
+    expect(within(drawer).getByRole("button", { name: "생년월일로 들어오게 하기" })).toBeDisabled();
+    expect(within(drawer).getByText(/권한이 있는 운영자만 바꿀 수 있어요/)).toBeInTheDocument();
   });
 
   it("offers no 운영 정보 수정 in the cell menu when the operator can change nothing", async () => {
@@ -353,7 +358,7 @@ describe("신청 취소와 되돌리기 (DEC-084, #421)", () => {
     await waitFor(() => expect(nameLink("김하나")).not.toBeInTheDocument(), WAIT);
     expect(nameLink("이둘")).toBeInTheDocument();
     expect(workingGroupOf(EVENT, first.participantId)).toBeNull();
-    expect(openParticipantSession(EVENT, { name: "김하나", phone: "010-1111-0000", pin: "730914" })).toMatchObject({
+    expect(openParticipantSession(EVENT, { name: "김하나", phone: "010-1111-0000", birthDate: "20050315" })).toMatchObject({
       code: "PARTICIPANT_LOGIN_FAILED",
     });
     expect(operatorRequests.some((request) => request.method === "POST" && request.url.endsWith("/withdraw"))).toBe(true);
@@ -369,7 +374,7 @@ describe("신청 취소와 되돌리기 (DEC-084, #421)", () => {
 
     await waitFor(() => expect(nameLink("김하나")).toBeInTheDocument(), WAIT);
     expect(workingGroupOf(EVENT, first.participantId)).toBeNull();
-    expect(openParticipantSession(EVENT, { name: "김하나", phone: "010-1111-0000", pin: "730914" })).toBeNull();
+    expect(openParticipantSession(EVENT, { name: "김하나", phone: "010-1111-0000", birthDate: "20050315" })).toBeNull();
   });
 
   it("shows 본인 when the person withdrew it themselves (#817)", async () => {

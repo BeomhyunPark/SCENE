@@ -33,7 +33,7 @@ function applied() {
       { fieldId: ids.PHONE, text: "010-2222-3333" },
       { fieldId: ids.COHORT, text: "94" },
     ],
-    pin: "730914",
+    birthDate: "20050315",
   });
   if ("code" in issued) throw new Error(issued.code);
   return { formId: form.formId, ids, participantId: issued.participantId };
@@ -170,18 +170,11 @@ describe("내 정보 (#427)", () => {
     expect(screen.getByRole("button", { name: "로그아웃" })).toBeInTheDocument();
   });
 
-  it("changes the six-digit number with the current one", async () => {
+  it("has no six-digit number to change (DEC-111)", async () => {
     applied();
     openApp();
-    fireEvent.click(await screen.findByRole("button", { name: "숫자 6자리 바꾸기" }));
-    fireEvent.change(screen.getByLabelText("지금 숫자 6자리"), { target: { value: "111222" } });
-    fireEvent.change(screen.getByLabelText("숫자 6자리"), { target: { value: "481207" } });
-    fireEvent.change(screen.getByLabelText("한 번 더"), { target: { value: "481207" } });
-    fireEvent.click(screen.getByRole("button", { name: "번호 바꾸기" }));
-    expect(await screen.findByText("지금 숫자 6자리가 맞지 않아요.")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("지금 숫자 6자리"), { target: { value: "730914" } });
-    fireEvent.click(screen.getByRole("button", { name: "번호 바꾸기" }));
-    expect(await screen.findByText(/번호를 바꿨어요/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "로그아웃" })).toBeInTheDocument();
+    expect(screen.queryByText(/6자리/)).not.toBeInTheDocument();
   });
 
   it("withdraws the application with an optional reason and goes to the sign-in screen (#817)", async () => {
@@ -208,8 +201,8 @@ describe("내 정보 (#427)", () => {
     fireEvent.click(within(again).getByRole("button", { name: "신청 취소하기" }));
 
     expect(await screen.findByRole("heading", { name: "신청을 취소했어요" })).toBeInTheDocument();
-    expect(screen.getByText(/같은 전화번호와 숫자 6자리로 다시 내 주세요/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "들어가기" })).toBeInTheDocument();
+    expect(screen.getByText("다시 오게 되면 신청서를 다시 내 주세요.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "카카오로 들어가기" })).toBeInTheDocument();
     expect(sent).toEqual([{ reason: "가족 일정이 생겼어요" }]);
     const [withdrawn] = withdrawnApplications(EVENT);
     expect(withdrawn.withdrawal).toMatchObject({ withdrawnBy: "PARTICIPANT", withdrawnByDisplayName: null, reason: "가족 일정이 생겼어요" });

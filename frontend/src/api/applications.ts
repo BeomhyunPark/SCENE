@@ -339,23 +339,23 @@ export function reviseApplicationAnswers(
   });
 }
 
-export type ParticipantAdded = { applicationId: string; participantId: string; temporaryPin: string };
+export type ParticipantAdded = { applicationId: string; participantId: string };
 
 /**
- * 참가자 직접 추가 (DEC-088 §3). The temporary number is in this answer only. A phone that already
- * has a participant is `409 APPLICATION_ALREADY_EXISTS` with that person's `applicationId`·`status`.
+ * 참가자 직접 추가 (DEC-088 §3, DEC-111 §8). `birthDate` is optional: with it the person signs in
+ * with name, phone and that date. A phone that already has a participant is
+ * `409 APPLICATION_ALREADY_EXISTS` with that person's `applicationId`·`status`.
  */
-export function addParticipant(eventId: string, input: { formId: string; answers: AnswerItem[] }): Promise<ParticipantAdded> {
-  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/applications`, { method: "POST", body: input }).then((value) => {
-    if (
-      !isRecord(value) ||
-      typeof value.applicationId !== "string" ||
-      typeof value.participantId !== "string" ||
-      typeof value.temporaryPin !== "string"
-    ) {
+export function addParticipant(
+  eventId: string,
+  input: { formId: string; answers: AnswerItem[]; birthDate?: string },
+): Promise<ParticipantAdded> {
+  const body = input.birthDate ? input : { formId: input.formId, answers: input.answers };
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/applications`, { method: "POST", body }).then((value) => {
+    if (!isRecord(value) || typeof value.applicationId !== "string" || typeof value.participantId !== "string") {
       throw new ApiError({ status: 200, code: "UNEXPECTED" });
     }
-    return { applicationId: value.applicationId, participantId: value.participantId, temporaryPin: value.temporaryPin };
+    return { applicationId: value.applicationId, participantId: value.participantId };
   });
 }
 
@@ -488,15 +488,21 @@ export function getPublicForm(eventId: string, formId: string, signal?: AbortSig
   return apiRequest<unknown>(`/api/v1/public/events/${eventId}/forms/${formId}`, { signal }).then(parseForm);
 }
 
+/**
+ * How the person is known (DEC-111): the Kakao account the form was opened with (the server reads
+ * its `SCENE_KAKAO` cookie), or, without Kakao, the birth date `YYYYMMDD`.
+ */
+export type ApplySignIn = { kakao: true } | { birthDate: string };
+
 export function submitApplication(
   eventId: string,
   formId: string,
   answers: AnswerItem[],
-  pin: string,
+  signIn: ApplySignIn,
 ): Promise<SubmittedApplication> {
   return apiRequest<unknown>(`/api/v1/public/events/${eventId}/forms/${formId}/applications`, {
     method: "POST",
-    body: { pin, answers },
+    body: { ...signIn, answers },
   }).then(parseSubmitted);
 }
 

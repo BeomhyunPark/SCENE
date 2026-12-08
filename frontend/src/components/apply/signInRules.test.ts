@@ -1,14 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { lockWait, pinProblem } from "./pinRules";
+import { birthDateInput, birthDateProblem, lockWait } from "./signInRules";
 
-describe("pin rules (DEC-078)", () => {
-  it("names weak numbers like the server", () => {
-    expect(pinProblem("730914", "010-1234-5678")).toBeNull();
-    expect(pinProblem("000000", "")).toMatch(/같은 숫자/);
-    expect(pinProblem("654321", "")).toMatch(/이어지는/);
-    expect(pinProblem("123456", "")).toMatch(/이어지는/);
-    expect(pinProblem("101234", "010-1234-5678")).toMatch(/전화번호/);
-    expect(pinProblem("12345", "")).toMatch(/6자리/);
+describe("birth date rules (DEC-111 §5)", () => {
+  const today = new Date(2026, 11, 8);
+
+  it("takes eight digits of a real past day like the server", () => {
+    expect(birthDateProblem("20050315", today)).toBeNull();
+    expect(birthDateProblem("20000229", today)).toBeNull();
+    expect(birthDateProblem("20261208", today)).toBeNull();
+    expect(birthDateProblem("2005031", today)).toMatch(/8자리/);
+    expect(birthDateProblem("20050230", today)).toMatch(/다시 확인/);
+    expect(birthDateProblem("19990229", today)).toMatch(/다시 확인/);
+    expect(birthDateProblem("18991231", today)).toMatch(/다시 확인/);
+    expect(birthDateProblem("20261209", today)).toMatch(/다시 확인/);
+  });
+
+  it("keeps only digits so dots and dashes are fine", () => {
+    expect(birthDateInput("2005.03.15")).toBe("20050315");
+    expect(birthDateInput("2005-03-15 ")).toBe("20050315");
+    expect(birthDateInput("200503150")).toBe("20050315");
   });
 
   it("says how long a lock lasts in minutes or hours", () => {

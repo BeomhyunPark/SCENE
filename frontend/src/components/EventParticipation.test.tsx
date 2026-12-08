@@ -24,7 +24,7 @@ function submit(form: ReturnType<typeof openForm>, texts: Record<string, string>
   const answers = form.fields
     .filter((field) => texts[field.label] !== undefined)
     .map((field) => ({ fieldId: field.fieldId, text: texts[field.label] }));
-  const submitted = submitPublicApplication(EVENT, form.formId, { answers, pin: "730914" });
+  const submitted = submitPublicApplication(EVENT, form.formId, { answers, birthDate: "20050315" });
   if ("code" in submitted) throw new Error(submitted.code);
   return submitted;
 }

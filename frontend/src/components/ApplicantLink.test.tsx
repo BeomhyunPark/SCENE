@@ -28,7 +28,7 @@ function seedApplicant(): { applicationId: string; participantId: string } {
       { fieldId: nameField.fieldId, text: NAME },
       { fieldId: phoneField.fieldId, text: "010-2222-0101" },
     ],
-    pin: "730914",
+    birthDate: "20050315",
   });
   if ("code" in submitted) throw new Error(submitted.code);
   return { applicationId: submitted.applicationId, participantId: submitted.participantId };

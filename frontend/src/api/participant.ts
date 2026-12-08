@@ -1,22 +1,29 @@
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
-/** `pinChangeRequired`: signed in with an operator's temporary number; a new one must be set first. */
 export type ParticipantMe = {
   participantId: string;
   eventId: string;
   spaceId: string;
   name: string;
-  pinChangeRequired: boolean;
 };
 
-export type ParticipantSignIn = { name: string; phone: string; pin: string };
+/** Sign-in without Kakao (DEC-111 §5): name, phone and birth date `YYYYMMDD`. */
+export type ParticipantSignIn = { name: string; phone: string; birthDate: string };
+
+/**
+ * The Kakao button's address (DEC-111 §6): a page move, not a fetch. The server sends the browser to
+ * Kakao and back to the home, the apply form, or the sign-in with `?kakao=`.
+ */
+export function kakaoStartUrl(eventId: string): string {
+  return `/api/v1/public/events/${eventId}/kakao`;
+}
 
 /** DEC-078 §3. Any wrong part is `PARTICIPANT_LOGIN_FAILED`; five in a row lock the phone. */
 export function signInParticipant(eventId: string, input: ParticipantSignIn): Promise<void> {
   return apiRequest(`/api/v1/public/events/${eventId}/participant-sessions`, {
     method: "POST",
-    body: { name: input.name, phone: input.phone, pin: input.pin },
+    body: { name: input.name, phone: input.phone, birthDate: input.birthDate },
   });
 }
 
@@ -24,27 +31,18 @@ export function getParticipantMe(signal?: AbortSignal): Promise<ParticipantMe> {
   return apiRequest<unknown>("/api/v1/participant/me", { signal }).then(parseMe);
 }
 
-/** `PUT /participant/pin`. A temporary-number session leaves `currentPin` out. */
-export function changeParticipantPin(input: { currentPin?: string; newPin: string }): Promise<void> {
-  const body: { currentPin?: string; newPin: string } = { newPin: input.newPin };
-  if (input.currentPin !== undefined) body.currentPin = input.currentPin;
-  return apiRequest("/api/v1/participant/pin", { method: "PUT", body });
-}
-
 export function logoutParticipant(): Promise<void> {
   return apiRequest("/api/v1/participant/auth/logout", { method: "POST" });
 }
 
-/** Operator reset (DEC-078 §2). The temporary number is in this response only. */
-export function resetParticipantPin(eventId: string, participantId: string): Promise<string> {
-  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/participants/${participantId}/pin-reset`, {
-    method: "POST",
-    body: {},
-  }).then((value) => {
-    if (!isRecord(value) || typeof value.temporaryPin !== "string") {
-      throw new ApiError({ status: 200, code: "UNEXPECTED" });
-    }
-    return value.temporaryPin;
+/**
+ * "생년월일로 들어오게 하기" (DEC-111 §8). The operator enters the birth date the person told them;
+ * the Kakao link is cleared and the person's sessions end. Nothing comes back.
+ */
+export function setParticipantBirthDate(eventId: string, participantId: string, birthDate: string): Promise<void> {
+  return apiRequest(`/api/v1/operator/events/${eventId}/participants/${participantId}/sign-in`, {
+    method: "PUT",
+    body: { birthDate },
   });
 }
 
@@ -63,7 +61,6 @@ function parseMe(value: unknown): ParticipantMe {
     eventId: value.eventId,
     spaceId: value.spaceId,
     name: value.name,
-    pinChangeRequired: value.pinChangeRequired === true,
   };
 }
 
