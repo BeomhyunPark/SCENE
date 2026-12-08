@@ -54,7 +54,13 @@ export type TaskProgress = {
 /** Optional period (#475): "YYYY-MM-DD". A due date alone is a one-day task; a start needs a due. */
 export type TaskDates = { startDate: string | null; dueDate: string | null };
 
-export type TaskDetail = TaskProgress & { title: string } & TaskDates;
+/**
+ * Optional times on those dates (#833): "HH:mm" on a 10-minute step, Asia/Seoul wall clock like the dates.
+ * A time needs its date; null is all day.
+ */
+export type TaskTimes = { startTime: string | null; dueTime: string | null };
+
+export type TaskDetail = TaskProgress & { title: string } & TaskDates & TaskTimes;
 
 export type TaskListItem = {
   taskId: string;
@@ -64,7 +70,8 @@ export type TaskListItem = {
   assigneeDisplayName: string | null;
   checklist: { done: number; total: number };
   version: number;
-} & TaskDates;
+} & TaskDates &
+  TaskTimes;
 
 export function listTasks(
   eventId: string,
@@ -82,6 +89,8 @@ export function createTask(
     assigneeUserId?: string | null;
     startDate?: string | null;
     dueDate?: string | null;
+    startTime?: string | null;
+    dueTime?: string | null;
     /** Unchecked items created with the task (DEC-100). */
     checklist?: string[];
   },
@@ -91,6 +100,8 @@ export function createTask(
     assigneeUserId?: string | null;
     startDate?: string | null;
     dueDate?: string | null;
+    startTime?: string | null;
+    dueTime?: string | null;
     checklist?: string[];
   } = { title: input.title };
   if (input.checklist && input.checklist.length > 0) body.checklist = input.checklist;
@@ -98,6 +109,9 @@ export function createTask(
   // Dates go only when set, so a plain create keeps its old body.
   if (input.startDate) body.startDate = input.startDate;
   if (input.dueDate) body.dueDate = input.dueDate;
+  // A time goes only with its date (#833).
+  if (input.startDate && input.startTime) body.startTime = input.startTime;
+  if (input.dueDate && input.dueTime) body.dueTime = input.dueTime;
   return apiRequest(`/api/v1/operator/events/${eventId}/tasks`, { method: "POST", body });
 }
 
@@ -108,7 +122,15 @@ export function getTask(eventId: string, taskId: string): Promise<TaskDetail> {
 export function patchTask(
   eventId: string,
   taskId: string,
-  input: { title?: string; assigneeUserId?: string | null; status?: "CANCELLED"; startDate?: string | null; dueDate?: string | null },
+  input: {
+    title?: string;
+    assigneeUserId?: string | null;
+    status?: "CANCELLED";
+    startDate?: string | null;
+    dueDate?: string | null;
+    startTime?: string | null;
+    dueTime?: string | null;
+  },
 ): Promise<TaskDetail> {
   return apiRequest(`/api/v1/operator/events/${eventId}/tasks/${taskId}`, {
     method: "PATCH",

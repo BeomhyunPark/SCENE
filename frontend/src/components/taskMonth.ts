@@ -1,4 +1,4 @@
-import type { TaskDates, TaskStatus } from "../api/tasks";
+import type { TaskDates, TaskStatus, TaskTimes } from "../api/tasks";
 
 /**
  * 준비 업무 월 달력 (#475). Pure date helpers on "YYYY-MM-DD" strings (UTC arithmetic, so the browser's
@@ -93,13 +93,18 @@ export function pickedRange(from: string, to: string): { startDate: string; dueD
  * Rows for one week so a multi-day task keeps the same row on every day it covers (one straight bar).
  * Earlier starts and longer tasks take the upper rows.
  */
-export function weekLanes<T extends TaskDates & { taskId: string }>(week: readonly string[], tasks: readonly T[]): Map<string, number> {
+export function weekLanes<T extends TaskDates & Partial<TaskTimes> & { taskId: string }>(week: readonly string[], tasks: readonly T[]): Map<string, number> {
   const first = week[0];
   const last = week[week.length - 1];
   const inWeek = tasks
     .filter((task) => task.dueDate !== null && (task.startDate ?? task.dueDate) <= last && task.dueDate >= first)
     .map((task) => ({ task, from: Math.max(week.indexOf(clamp(task.startDate ?? task.dueDate!, first, last)), 0), to: week.indexOf(clamp(task.dueDate!, first, last)) }))
-    .sort((a, b) => a.from - b.from || b.to - b.from - (a.to - a.from));
+    .sort(
+      (a, b) =>
+        a.from - b.from ||
+        b.to - b.from - (a.to - a.from) ||
+        compare(timeOn(a.task, week[a.from]) ?? "", timeOn(b.task, week[b.from]) ?? ""),
+    );
   const lanes = new Map<string, number>();
   const busyUntil: number[] = [];
   for (const entry of inWeek) {
@@ -113,4 +118,78 @@ export function weekLanes<T extends TaskDates & { taskId: string }>(week: readon
 
 function clamp(date: string, first: string, last: string): string {
   return date < first ? first : date > last ? last : date;
+}
+
+/** "00:00" … "23:50": the times a task may take (#833, 10-minute step like the server). */
+export const TASK_TIMES: readonly string[] = Array.from({ length: 24 * 6 }, (_, index) => {
+  const hour = String(Math.floor(index / 6)).padStart(2, "0");
+  return `${hour}:${String((index % 6) * 10).padStart(2, "0")}`;
+});
+
+/**
+ * The time shown before a task's title on one day (#833), or null for all day. A one-day task shows its
+ * start time, else its due time. A longer task shows its start time on the start day and its due time on
+ * the due day.
+ */
+export function timeOn(task: TaskDates & Partial<TaskTimes>, date: string): string | null {
+  if (!task.dueDate) return null;
+  const start = task.startDate ?? task.dueDate;
+  if (start === task.dueDate) return task.startTime ?? task.dueTime ?? null;
+  if (date === start) return task.startTime ?? null;
+  if (date === task.dueDate) return task.dueTime ?? null;
+  return null;
+}
+
+/** The time on the day a task starts: what the list shows and sorts by. */
+export function leadTime(task: TaskDates & Partial<TaskTimes>): string | null {
+  return task.dueDate ? timeOn(task, task.startDate ?? task.dueDate) : null;
+}
+
+/** All-day first, then by time, so a day reads like a calendar day. Stable for equal times. */
+export function byTimeOn<T extends TaskDates & Partial<TaskTimes>>(tasks: readonly T[], date: string): T[] {
+  return [...tasks].sort((a, b) => compare(timeOn(a, date) ?? "", timeOn(b, date) ?? ""));
+}
+
+/**
+ * The list order (#833): by the day a task starts, then all-day before timed and by time within that day.
+ * Tasks without dates keep their order at the end.
+ */
+export function byDateTime<T extends TaskDates & Partial<TaskTimes>>(tasks: readonly T[]): T[] {
+  const key = (task: T) => (task.dueDate ? `${task.startDate ?? task.dueDate} ${leadTime(task) ?? ""}` : "\uffff");
+  return [...tasks].sort((a, b) => compare(key(a), key(b)));
+}
+
+/** Plain code-unit order: "YYYY-MM-DD HH:mm" keys sort as text. */
+function compare(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * The first field the server would reject for this date/time set (#475, #833), or null. Same order and
+ * fields as the server: the date range on `dueDate`, a time without its date on that time, and a start
+ * time after the due time on one day on `dueTime`.
+ */
+export function scheduleProblem(value: TaskDates & TaskTimes): "dueDate" | "startTime" | "dueTime" | null {
+  const { startDate, dueDate, startTime, dueTime } = value;
+  if (startDate && (!dueDate || startDate > dueDate)) return "dueDate";
+  if (startTime && !startDate) return "startTime";
+  if (dueTime && !dueDate) return "dueTime";
+  if (startTime && dueTime && startDate === dueDate && startTime > dueTime) return "dueTime";
+  return null;
+}
+
+/** The period with its times (#833): "1/10 09:00–1/15 18:00", "1/15 09:00–14:00", "~1/15 14:00", or periodText. */
+export function scheduleText(task: TaskDates & Partial<TaskTimes>): string {
+  if (!task.dueDate) return "";
+  const startTime = task.startTime ?? null;
+  const dueTime = task.dueTime ?? null;
+  if (!startTime && !dueTime) return periodText(task);
+  const short = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+  const start = task.startDate ?? task.dueDate;
+  if (start === task.dueDate) {
+    if (startTime && dueTime) return `${short(start)} ${startTime}–${dueTime}`;
+    if (startTime) return `${short(start)} ${startTime}`;
+    return `~${short(task.dueDate)} ${dueTime}`;
+  }
+  return `${short(start)}${startTime ? ` ${startTime}` : ""}–${short(task.dueDate)}${dueTime ? ` ${dueTime}` : ""}`;
 }

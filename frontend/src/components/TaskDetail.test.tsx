@@ -247,6 +247,21 @@ describe("task detail", () => {
     expect(screen.queryByRole("button", { name: /저장/ })).not.toBeInTheDocument();
   });
 
+  it("saves a picked time right away, and offers a time only with its date (#833)", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    const dueTime = await screen.findByRole("combobox", { name: "마감 시각" });
+    expect(dueTime).toBeDisabled();
+    const due = screen.getByLabelText("마감일");
+    fireEvent.change(due, { target: { value: "2027-01-13" } });
+    fireEvent.blur(due, { relatedTarget: null });
+    expect(await screen.findByRole("status")).toHaveTextContent("기간을 저장했어요.");
+    fireEvent.click(screen.getByRole("combobox", { name: "마감 시각" }));
+    fireEvent.click(screen.getByRole("option", { name: "14:00" }));
+    await waitFor(() => expect(operatorRequests.filter((request) => request.method === "PATCH").at(-1)?.body).toEqual({ startDate: null, dueDate: "2027-01-13", dueTime: "14:00" }));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "마감 시각" })).toHaveTextContent("14:00"));
+  });
+
   it("saves the period when both date fields are left, and waits for a due date after a start", async () => {
     await login({ userId: localUsers[0].userId });
     renderDetail();

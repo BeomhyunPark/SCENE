@@ -171,6 +171,12 @@
   color: inherit;
 }
 
+/* #833: the time before the title, as short as the title row allows. */
+.task-month__time {
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
 .task-month__task--overdue {
   background: var(--color-danger-bg);
   color: var(--color-danger-fg);

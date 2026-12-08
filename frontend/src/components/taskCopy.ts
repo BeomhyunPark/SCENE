@@ -1,4 +1,5 @@
 import type { BlockedReason, TaskStatus } from "../api/tasks";
+import { TASK_TIMES } from "./taskMonth";
 
 export function taskStatusLabel(status: TaskStatus): string {
   if (status === "TODO") return "할 일";
@@ -23,4 +24,12 @@ export const taskFieldCopy: Record<string, string> = {
   reason: "사유를 확인해 주세요.",
   startDate: "시작일을 확인해 주세요.",
   dueDate: "마감일을 확인해 주세요. 시작일이 있으면 마감일도 있어야 하고, 시작일과 같거나 뒤여야 해요.",
+  startTime: "시작 시각을 확인해 주세요.",
+  dueTime: "마감 시각을 확인해 주세요. 같은 날이면 시작 시각과 같거나 뒤여야 해요.",
 };
+
+/** 시각 칸의 선택지 (#833): 10분 단위, 비우면 하루 종일. */
+export const taskTimeOptions: readonly { value: string; label: string }[] = [
+  { value: "", label: "시각 없음" },
+  ...TASK_TIMES.map((time) => ({ value: time, label: time })),
+];

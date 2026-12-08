@@ -7,6 +7,7 @@ import { taskStatusLabel } from "./taskCopy";
 import {
   addMonths,
   barPart,
+  byTimeOn,
   covers,
   dayLabel,
   inMonth,
@@ -17,6 +18,7 @@ import {
   overdue,
   periodText,
   pickedRange,
+  timeOn,
   weekLanes,
   WEEKDAYS,
   type Month,
@@ -79,15 +81,18 @@ export function TaskMonth({
     if (overdue(task, today)) classes.push("task-month__task--overdue");
     if (task.status === "DONE" || task.status === "CANCELLED")
       classes.push("task-month__task--closed");
+    // 시각이 있으면 제목 앞에 짧게만 (#833). 시간 칸이 있는 주·일 보기는 없다.
+    const time = timeOn(task, date);
     return (
       <button
         key={task.taskId}
         type="button"
         className={classes.join(" ")}
-        title={`${task.title} · ${periodText(task)} · ${taskStatusLabel(task.status)}`}
+        title={`${time ? `${time} ` : ""}${task.title} · ${periodText(task)} · ${taskStatusLabel(task.status)}`}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={() => onOpen(task.taskId)}
       >
+        {time ? <span className="task-month__time">{time}</span> : null}
         {task.title}
       </button>
     );
@@ -264,7 +269,10 @@ function MonthList({
   return (
     <ol className="task-month__list" aria-label={monthLabel(month)}>
       {shown.map((date) => {
-        const dayTasks = tasks.filter((task) => covers(task, date));
+        const dayTasks = byTimeOn(
+          tasks.filter((task) => covers(task, date)),
+          date,
+        );
         const classes = ["task-month__row"];
         if (inPeriod(date, period)) classes.push("task-month__row--event");
         if (date === today) classes.push("task-month__row--today");

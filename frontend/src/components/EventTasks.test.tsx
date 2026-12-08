@@ -262,6 +262,38 @@ describe("task month (#475)", () => {
     expect(operatorRequests.some((request) => request.method === "POST" && (request.body as { title?: string } | undefined)?.title === "거꾸로")).toBe(false);
   });
 
+  it("creates a task with a time picked on a 10-minute step and shows the time before the title, in time order (#833)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
+    wideScreen();
+    const owner = localUsers[0].userId;
+    createTaskInStore(localEvent.eventId, owner, { title: "오후 리허설", dueDate: "2027-01-12", dueTime: "15:00" });
+    await login({ userId: owner });
+    renderTasks();
+    fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }, { timeout: 4000 }));
+    const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
+    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: "장비 점검" } });
+    const dueTime = within(drawer).getByRole("combobox", { name: "마감 시각" });
+    expect(dueTime).toBeDisabled();
+    fireEvent.change(within(drawer).getByLabelText("마감일"), { target: { value: "2027-01-12" } });
+    expect(dueTime).toBeEnabled();
+    fireEvent.click(dueTime);
+    expect(screen.queryByRole("option", { name: "09:05" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("option", { name: "09:30" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
+    await screen.findByRole("link", { name: /장비 점검/ });
+    const created = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/tasks")).at(-1);
+    expect(created?.body).toEqual({ title: "장비 점검", dueDate: "2027-01-12", dueTime: "09:30" });
+
+    // The list: the time sits before the title, and 09:30 comes before 15:00 on the same day.
+    const titles = screen.getAllByRole("link").map((link) => link.querySelector(".event-tasks__title")?.textContent).filter(Boolean);
+    expect(titles.indexOf("09:30장비 점검")).toBeLessThan(titles.indexOf("15:00오후 리허설"));
+
+    fireEvent.click(screen.getByRole("button", { name: "월" }));
+    const cell = within(screen.getByRole("grid", { name: "2027년 1월" })).getByRole("gridcell", { name: /^1월 12일 .* 업무 2개$/ });
+    expect(within(cell).getAllByRole("button").map((button) => button.textContent)).toEqual(["09:30장비 점검", "15:00오후 리허설"]);
+  });
+
   it("is refused by the server when a start comes without a due date or after it", () => {
     const owner = localUsers[0].userId;
     expect(createTaskInStore(localEvent.eventId, owner, { title: "시작만", startDate: "2027-01-10" })).toMatchObject({ code: "VALIDATION_FAILED", errors: [{ field: "dueDate" }] });
