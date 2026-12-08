@@ -1,8 +1,10 @@
 package app.scene.event.application;
 
 import app.scene.event.application.mapper.ApplicationStatusMapper;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -50,6 +52,18 @@ public class ApplicationStatusChanges {
         change.actorUserId(),
         change.at());
     events.publishEvent(change);
+  }
+
+  /**
+   * Participants withdrawn at or after {@code publishedAt}: the one rule for reading a stored group
+   * or room snapshot (DEC-084 §3). Their entry in that snapshot predates the withdraw, so a restore
+   * or a reapply must not bring the old group, leader mark or room back; they stay unassigned in
+   * every published view until the next publication, as on the board. It reads the status history,
+   * not the assignment history, so a withdraw that found no working-copy assignment (moved out or
+   * its group or room deleted after the publication) counts too. The stored snapshot is unchanged.
+   */
+  public Set<UUID> withdrawnSince(UUID spaceId, UUID eventId, Instant publishedAt) {
+    return Set.copyOf(statuses.findWithdrawnSince(spaceId, eventId, publishedAt));
   }
 
   /** Withdrawn participants of the event, newest withdraw first. */
