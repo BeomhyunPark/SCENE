@@ -230,7 +230,7 @@ function WithdrawOwn({
           }
         >
           <p className="participant-gate__body">취소하면 이 화면에서 나가요. 다시 오게 되면 신청서를 다시 내 주세요.</p>
-          <div className="participant-gate__field">
+          <div className="participant-gate__field participant-tab__withdraw-reason">
             <label className="participant-gate__label" htmlFor="me-withdraw-reason">
               사유 (선택)
             </label>

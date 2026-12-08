@@ -3805,7 +3805,7 @@ DEC-072 §6은 일반 참가자에게 조원 명단을 주지 않고 조장에�
 5. **부수 효과는 운영자 취소와 한 함수다**(`ApplicationWithdrawalService`의 같은 트랜잭션): 행사 행 잠금 → 참가자 행 잠금 → `WITHDRAWN` → 조 배정 삭제(`group_assignment_logs` cause `WITHDRAWN`)·방 배정 삭제(`room_assignment_logs` `WITHDRAWN`) → 세션 모두 삭제 → `application_status_logs`(처리자 `PARTICIPANT`, 운영자 id 없음) → `ApplicationStatusChanged`. 참가자에게는 "다시 신청 막기"가 없다(6자리는 그대로라 §5대로 같은 전화·6자리로 다시 신청해 돌아온다). 조 배정 이력은 처리 운영자를 필수로 받았으므로 `V39`가 숙소 이력(`V27`)과 같이 "`WITHDRAWN`일 때만 처리자 없음"을 허용한다.
 6. **audit은 쓰지 않는다.** 참가자의 신청·고치기·재신청 복귀처럼 참가자 행동은 audit 대상이 아니고 기록 테이블과 행사 기록(DEC-094, 처리자 "참가자")에 남는다.
 7. **알림.** `APPLICATION_CANCELLED`("…님의 신청이 취소됐어요")가 받는 사람 전원(effective `PARTICIPANT_READ`가 있는 운영자, I3)에게 간다. 처리한 운영자가 없으므로 빠지는 사람이 없다.
-8. **운영자가 보는 처리자.** `withdrawal`에 `withdrawnBy`(`OPERATOR`/`PARTICIPANT`)를 더한다. 참가자가 취소했으면 `withdrawnByDisplayName`은 `null`이고 화면은 "참가자 본인"이라고 쓴다.
+8. **운영자가 보는 처리자.** `withdrawal`에 `withdrawnBy`(`OPERATOR`/`PARTICIPANT`)를 더한다. 참가자가 취소했으면 `withdrawnByDisplayName`은 `null`이고 화면은 행사 기록(DEC-094)과 같은 말 "본인"을 쓴다.
 9. **취소 뒤 참가자 화면**은 세션이 끝났으므로 들어오기 화면으로 가고 제목이 "신청을 취소했어요"다. 다시 오려면 지금처럼 신청서를 같은 전화·6자리로 다시 낸다(§5, 신청 받기 스위치를 본다).
 
 #### 결정 대기 (추천안으로 진행)
@@ -3814,7 +3814,7 @@ DEC-072 §6은 일반 참가자에게 조원 명단을 주지 않고 조장에�
 |---|---|---|---|
 | 1 | 끝난·보관된 행사의 오류 코드 | `EDITS_CLOSED` 하나(참가자 고치기와 같음) | 운영자처럼 `EVENT_ENDED`/`EVENT_ARCHIVED` |
 | 2 | 참가자 취소의 audit | 쓰지 않음(기록 테이블·행사 기록에 남음) | audit `APPLICATION_WITHDRAWN`을 처리자 없이 |
-| 3 | 운영자 화면의 처리자 표시 | "참가자 본인" | "참가자", 이름 |
+| 3 | 운영자 화면의 처리자 표시 | "본인"(행사 기록과 같은 말) | "참가자 본인", "참가자", 이름 |
 | 4 | 취소 뒤 들어오기 화면 | 제목 "신청을 취소했어요", 나머지는 들어오기 그대로 | 별도 완료 화면 |
 
 ---

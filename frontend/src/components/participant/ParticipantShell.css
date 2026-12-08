@@ -80,6 +80,10 @@
   margin-top: 4px;
 }
 
+.participant-tab__withdraw-reason {
+  margin-top: 16px;
+}
+
 .participant-tab__logout {
   display: flex;
   flex-direction: column;

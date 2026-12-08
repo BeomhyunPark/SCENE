@@ -372,7 +372,7 @@ describe("신청 취소와 되돌리기 (DEC-084, #421)", () => {
     expect(openParticipantSession(EVENT, { name: "김하나", phone: "010-1111-0000", pin: "730914" })).toBeNull();
   });
 
-  it("shows 참가자 본인 when the person withdrew it themselves (#817)", async () => {
+  it("shows 본인 when the person withdrew it themselves (#817)", async () => {
     const [first] = seed(["김하나"]);
     withdrawParticipantApplication(EVENT, first.applicationId, {
       withdrawnAt: "2026-12-08T01:00:00Z",
@@ -385,7 +385,7 @@ describe("신청 취소와 되돌리기 (DEC-084, #421)", () => {
     openApp(`/events/${EVENT}/participants`);
     fireEvent.click(await screen.findByRole("button", { name: /취소 1/ }, WAIT));
     const list = await screen.findByRole("region", { name: "취소된 신청 1명" });
-    expect(within(list).getByText(/취소 · 참가자 본인$/)).toBeInTheDocument();
+    expect(within(list).getByText(/취소 · 본인$/)).toBeInTheDocument();
     expect(within(list).getByText("사유: 가족 일정")).toBeInTheDocument();
     expect(within(list).getByRole("button", { name: "되돌리기" })).toBeEnabled();
   });

@@ -424,9 +424,9 @@ const EMPTY_WITHDRAWAL: ApplicationWithdrawal = {
   reapplyBlocked: false,
 };
 
-/** " · 김운영" or " · 참가자 본인" after the withdraw time; empty when nobody is known. */
+/** " · 김운영" or " · 본인" (the 기록 screen's word, DEC-094) after the withdraw time; empty when nobody is known. */
 export function withdrawnByText(withdrawal: ApplicationWithdrawal | null | undefined): string {
-  if (withdrawal?.withdrawnBy === "PARTICIPANT") return " · 참가자 본인";
+  if (withdrawal?.withdrawnBy === "PARTICIPANT") return " · 본인";
   return withdrawal?.withdrawnByDisplayName ? ` · ${withdrawal.withdrawnByDisplayName}` : "";
 }
 
