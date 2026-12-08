@@ -17,7 +17,7 @@ PR #807. 서버가 `EVENT_ENDED`/`EVENT_ARCHIVED`로 거절하는 쓰기 컨트�
 - `info-active-1440.png` / `info-ended-1440.png`: 행사 설정의 행사 정보. ACTIVE는 날짜·장소를 고치고 저장하며, ENDED는 값만 읽기로 보인다(새 문구 없음).
 - `info-active-390.png` / `info-ended-390.png`: 같은 화면, 휴대폰 폭.
 - `sheet-active-1440.png` / `sheet-ended-1440.png`: 참가 현황 명단 시트. ENDED에서는 시트 편집이 막힌다(셀을 고치는 쓰기 불가).
-- `drawer-active-1440.png` / `drawer-ended-1440.png`: 운영 서랍(명단에서 셀 선택 후 E). ENDED에서는 신청 취소·운영 메모·조 배정·6자리 초기화가 막히고 각 칸 아래에 이유가 한 줄 나온다.
+- `drawer-active-1440.png` / `drawer-ended-1440.png`: 운영 서랍(명단에서 셀 선택 후 E). ENDED에서는 신청 취소·조 배정·운영 메모·6자리 초기화가 비활성이고, 이유는 서랍 위쪽 한 줄 「끝나거나 보관된 행사는 운영 정보를 바꿀 수 없어요.」만 보인다(칸마다 문구 없음). 운영 메모 칸도 조 배정과 같은 비활성 모양이다.
 
 ## 메모
 - 응답 수정 화면(`/participants/:id/edit`)의 ENDED 차단은 별도 캡처가 없고 `editBlocked` 단위 로직으로 막는다.

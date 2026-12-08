@@ -94,8 +94,10 @@ export function OperationDrawer({
   const attendance = attendanceField ? (columns.find((column) => column.id === attendanceField.fieldId)?.text(row) ?? "") : "";
   const slots = table.slots ? slotSummary(table.slots, row.slotIds) : null;
 
-  const memoBlocked = memoBlockedReason(eventStatus, effective.includes("PARTICIPANT_WRITE"), permissions.isPending);
-  const groupBlocked = groupBlockedReason(eventStatus, effective.includes("GROUP_WRITE"), permissions.isPending, row.participantId);
+  // One line at the top says why; the controls below are only disabled, with no reason of their own.
+  const closed = eventStatus === "ENDED" || eventStatus === "ARCHIVED";
+  const memoBlocked = memoBlockedReason(effective.includes("PARTICIPANT_WRITE"), permissions.isPending);
+  const groupBlocked = groupBlockedReason(effective.includes("GROUP_WRITE"), permissions.isPending, row.participantId);
   const memo = memoDraft ?? row.operation.memo;
   const currentGroup = row.group?.groupId ?? UNASSIGNED;
   const targetGroup = groupDraft ?? currentGroup;
@@ -239,6 +241,11 @@ export function OperationDrawer({
         </header>
         <div className="operation-drawer__body">
           <p className="operation-drawer__lead">현재 운영 정보만 수정해요. 참가자가 제출한 원본 응답은 바뀌지 않아요.</p>
+          {closed ? (
+            <p className="operation-drawer__note" role="status">
+              끝나거나 보관된 행사는 운영 정보를 바꿀 수 없어요.
+            </p>
+          ) : null}
 
           <div className="operation-drawer__field">
             <span className="operation-drawer__label">현재 참가 상태</span>
@@ -249,10 +256,13 @@ export function OperationDrawer({
               eventId={eventId}
               row={row}
               name={personName}
+              closed={closed}
               blocked={
                 dirty
                   ? "저장하지 않은 변경이 있어요. 저장하거나 되돌린 뒤 취소해 주세요."
-                  : statusChangeBlocked(eventStatus, effective.includes("PARTICIPANT_WRITE"), permissions.isPending)
+                  : closed
+                    ? null
+                    : statusChangeBlocked(eventStatus, effective.includes("PARTICIPANT_WRITE"), permissions.isPending)
               }
               onDialog={setWithdrawOpen}
               onWithdrawn={(message) => {
@@ -279,8 +289,8 @@ export function OperationDrawer({
                 id={groupId}
                 className="operation-drawer__control"
                 value={targetGroup}
-                disabled={Boolean(groupBlocked) || busy}
-                aria-describedby={`${groupId}-note`}
+                disabled={closed || Boolean(groupBlocked) || busy}
+                aria-describedby={closed ? undefined : `${groupId}-note`}
                 options={[
                   { value: UNASSIGNED, label: "미배정" },
                   ...groups.map((group) => ({
@@ -293,9 +303,11 @@ export function OperationDrawer({
                   setSaved(false);
                 }}
               />
-              <p id={`${groupId}-note`} className="operation-drawer__hint">
-                {groupBlocked ?? "조 편성의 작업본이 바뀌어요. 참가자에게는 조 편성에서 공개해야 보여요."}
-              </p>
+              {closed ? null : (
+                <p id={`${groupId}-note`} className="operation-drawer__hint">
+                  {groupBlocked ?? "조 편성의 작업본이 바뀌어요. 참가자에게는 조 편성에서 공개해야 보여요."}
+                </p>
+              )}
             </div>
           ) : null}
 
@@ -308,9 +320,9 @@ export function OperationDrawer({
               className="operation-drawer__control operation-drawer__memo"
               value={memo}
               readOnly={Boolean(memoBlocked)}
-              disabled={busy}
+              disabled={busy || closed}
               maxLength={OPERATION_MEMO_MAX}
-              placeholder={memoBlocked ? "" : "예: 토 저녁 잠시 외출 후 복귀, 통근"}
+              placeholder={memoBlocked || closed ? "" : "예: 토 저녁 잠시 외출 후 복귀, 통근"}
               aria-describedby={`${memoId}-count ${memoId}-meta`}
               onChange={(event) => {
                 setMemoDraft(event.target.value);
@@ -369,6 +381,7 @@ export function OperationDrawer({
             eventId={eventId}
             participantId={row.participantId}
             eventStatus={eventStatus}
+            quiet={closed}
             mayWrite={!permissions.isPending && effective.includes("PARTICIPANT_WRITE")}
           />
 
@@ -446,15 +459,13 @@ export function OperationDrawer({
   );
 }
 
-function memoBlockedReason(status: LifecycleStatus, mayWrite: boolean, pending: boolean): string | null {
-  if (status === "ENDED" || status === "ARCHIVED") return "끝나거나 보관된 행사는 운영 메모를 고칠 수 없어요.";
+function memoBlockedReason(mayWrite: boolean, pending: boolean): string | null {
   if (pending) return null;
   if (!mayWrite) return "운영 메모를 고칠 권한이 없어요. 행사 Owner에게 요청해 주세요.";
   return null;
 }
 
-function groupBlockedReason(status: LifecycleStatus, mayWrite: boolean, pending: boolean, participantId: string): string | null {
-  if (status === "ENDED" || status === "ARCHIVED") return "끝나거나 보관된 행사는 조를 바꿀 수 없어요.";
+function groupBlockedReason(mayWrite: boolean, pending: boolean, participantId: string): string | null {
   if (pending) return null;
   if (!mayWrite) return "조 편성 권한이 있는 운영자만 조를 바꿀 수 있어요.";
   if (!participantId) return "지금은 조를 바꿀 수 없어요. 조 편성 화면에서 바꿔 주세요.";

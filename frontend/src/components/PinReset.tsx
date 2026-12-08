@@ -14,11 +14,14 @@ export function PinReset({
   eventId,
   participantId,
   eventStatus,
+  quiet = false,
   mayWrite,
 }: {
   eventId: string;
   participantId: string;
   eventStatus: LifecycleStatus;
+  /** The drawer already says the event is closed, so no reason is shown here. */
+  quiet?: boolean;
   mayWrite: boolean;
 }) {
   const [asking, setAsking] = useState(false);
@@ -72,7 +75,9 @@ export function PinReset({
         </div>
       ) : (
         <>
-          <p className="operation-drawer__hint">{blocked ?? "참가자가 번호를 잊었을 때 초기화해요. 번호는 운영자에게도 보이지 않아요."}</p>
+          {quiet ? null : (
+            <p className="operation-drawer__hint">{blocked ?? "참가자가 번호를 잊었을 때 초기화해요. 번호는 운영자에게도 보이지 않아요."}</p>
+          )}
           <div>
             <Button type="button" variant="danger-text" size={32} disabled={Boolean(blocked)} onClick={() => setAsking(true)}>
               6자리 초기화
