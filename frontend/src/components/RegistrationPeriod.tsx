@@ -8,15 +8,18 @@ import { fromLocalInput, periodSummary, toLocalInput } from "./registrationPerio
  * be awake at that time. Two inputs only. It sits in the application state block under the
  * 신청 열기·닫기 row (#498). It shows the stored times as they are, even with the switch off: 예약
  * 취소 already cleared the opening time, and 신청 열기 keeps the closing time (#698). `onSave`
- * returns whether it was saved.
+ * returns whether it was saved. Without a closing time the event's end date closes it (DEC-109), so
+ * one short line says so.
  */
 export function RegistrationPeriod({
   form,
+  endDate,
   canWrite,
   pending,
   onSave,
 }: {
   form: FormDetail;
+  endDate: string | null;
   canWrite: boolean;
   pending: boolean;
   onSave: (opensAt: string | null, closesAt: string | null) => Promise<boolean>;
@@ -60,6 +63,7 @@ export function RegistrationPeriod({
       <div className="registration-setup__edits-copy">
         <h3 id={`${id}-title`}>신청 기간</h3>
         {editing ? null : <p>{periodSummary(opensAt, closesAt)}</p>}
+        {endDate && !(editing ? closes : closesAt) ? <p className="registration-setup__note">마감 시각이 없으면 행사 종료일까지 받아요</p> : null}
       </div>
       {canWrite && !editing ? (
         <Button type="button" variant="secondary" size={40} onClick={start}>

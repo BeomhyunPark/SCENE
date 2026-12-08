@@ -53,6 +53,16 @@ export function fromLocalInput(value: string): string | null {
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? `${value}:00+09:00` : null;
 }
 
+/**
+ * Whether the event's last day is over in Korea time (DEC-109): from midnight after `endDate` the
+ * server takes no applications and no edits, even while the event is still running.
+ */
+export function pastEndDate(endDate: string | null | undefined, now: Date = new Date()): boolean {
+  if (!endDate) return false;
+  const at = seoulParts(now);
+  return `${at.year}-${at.month}-${at.day}` > endDate;
+}
+
 /** One line for the period: both times, or "…부터" / "…까지" when only one is set. */
 export function periodSummary(opensAt: string | null, closesAt: string | null): string {
   if (opensAt && closesAt) return `${formatPeriodTime(opensAt)} – ${formatPeriodTime(closesAt)}`;

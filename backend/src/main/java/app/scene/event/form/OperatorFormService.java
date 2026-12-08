@@ -108,7 +108,10 @@ public class OperatorFormService {
               RegistrationWindow.wire(row.opensAt()),
               RegistrationWindow.wire(row.closesAt()),
               RegistrationWindow.state(
-                  row.acceptingApplications(), row.opensAt(), row.closesAt(), now)));
+                  RegistrationWindow.state(
+                      row.acceptingApplications(), row.opensAt(), row.closesAt(), now),
+                  opened.location(),
+                  now)));
     }
     return ItemPage.of(items, request, total);
   }
@@ -774,11 +777,20 @@ public class OperatorFormService {
         form.acceptingEdits(),
         RegistrationWindow.wire(form.opensAt()),
         RegistrationWindow.wire(form.closesAt()),
-        RegistrationWindow.state(form, clock.instant()),
+        registration(form),
         fields,
         forms.countSubmitted(spaceId, eventId, formId) > 0,
         form.setup() == null ? null : json.readTree(form.setup()),
         form.completionNotice());
+  }
+
+  /** Closed when the event is ended, archived or past its end date (DEC-109). */
+  private RegistrationWindow.State registration(FormRow form) {
+    Instant now = clock.instant();
+    return events
+        .findLocation(form.eventId())
+        .map(event -> RegistrationWindow.state(form, event, now))
+        .orElseGet(() -> RegistrationWindow.state(form, now));
   }
 
   /**
