@@ -5,7 +5,7 @@
 
   <sql id="lockColumns">
     t.id, t.event_id, t.title, t.status, t.version, t.assignee_user_id,
-    t.completed_by_user_id, t.completed_at, e.lifecycle_status, t.start_date, t.due_date
+    t.completed_by_user_id, t.completed_at, e.lifecycle_status, t.start_date, t.due_date, t.description
   </sql>
 
   <select id="find" resultType="app.scene.event.task.TaskRow">

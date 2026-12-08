@@ -15,4 +15,5 @@ public record TaskRow(
     Instant completedAt,
     String lifecycleStatus,
     LocalDate startDate,
-    LocalDate dueDate) {}
+    LocalDate dueDate,
+    String description) {}

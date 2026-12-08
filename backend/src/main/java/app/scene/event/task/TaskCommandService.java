@@ -21,8 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * DEC-062 task create, patch, and delete. Create, patch, and delete require effective {@code
  * TASK_WRITE}. The assignee exception on check, complete, and reopen does not apply. Version is not
- * checked here. A title-only or dates-only change does not increment it. Assignee set or clear, and
- * a real change to {@code CANCELLED}, increment it once. No audit action is written. The task date
+ * checked here. A title-only, dates-only, or description-only change does not increment it. Assignee set or clear, and
+ * a real change to {@code CANCELLED}, increment it once. No audit action is written, and the description text is never recorded anywhere but the row. The task date
  * range (#475) is checked here after merging a patch with the locked row.
  */
 @Service
@@ -58,6 +58,7 @@ public class TaskCommandService {
       UUID assigneeUserId,
       LocalDate startDate,
       LocalDate dueDate,
+      String description,
       List<String> checklist,
       OperatorActor actor) {
     EventRow event = events.getForUpdate(spaceId, eventId);
@@ -68,7 +69,9 @@ public class TaskCommandService {
     }
     requireDateRange(startDate, dueDate);
     UUID id = UUID.randomUUID();
-    if (tasks.insert(id, spaceId, eventId, title, assigneeUserId, startDate, dueDate) != 1) {
+    if (tasks.insert(
+            id, spaceId, eventId, title, assigneeUserId, startDate, dueDate, description)
+        != 1) {
       throw new IllegalStateException("task insert did not write a row");
     }
     items.insertAll(spaceId, eventId, id, checklist);
@@ -107,7 +110,13 @@ public class TaskCommandService {
     requireDateRange(nextStart, nextDue);
     boolean datesChanged =
         !Objects.equals(nextStart, task.startDate()) || !Objects.equals(nextDue, task.dueDate());
-    if (!titleChanged && !assigneeChanged && !statusChanged && !datesChanged) {
+    String nextDescription = patch.descriptionPresent() ? patch.description() : task.description();
+    boolean descriptionChanged = !Objects.equals(nextDescription, task.description());
+    if (!titleChanged
+        && !assigneeChanged
+        && !statusChanged
+        && !datesChanged
+        && !descriptionChanged) {
       return;
     }
     // #695: a cancelled task is read-only. Only a same-value cancel (above) is a no-op.
@@ -124,6 +133,7 @@ public class TaskCommandService {
             nextStatus,
             nextStart,
             nextDue,
+            nextDescription,
             versionDelta)
         != 1) {
       throw new IllegalStateException("task disappeared after it was locked");

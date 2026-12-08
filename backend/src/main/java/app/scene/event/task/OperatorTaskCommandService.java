@@ -35,6 +35,7 @@ import tools.jackson.databind.JsonNode;
 public class OperatorTaskCommandService {
 
   private static final int TITLE_MAX = 200;
+  static final int DESCRIPTION_MAX = 2000;
   private static final int LABEL_MAX = 200;
   private static final int CHECKLIST_MAX = 20;
   private static final String CANCELLED = "CANCELLED";
@@ -123,6 +124,7 @@ public class OperatorTaskCommandService {
               parsed.assigneeUserId(),
               parsed.startDate(),
               parsed.dueDate(),
+              parsed.description(),
               parsed.checklist(),
               actor);
     } catch (SceneException exception) {
@@ -280,7 +282,8 @@ public class OperatorTaskCommandService {
             actions(task, checklist, canWrite),
             null,
             task.startDate(),
-            task.dueDate());
+            task.dueDate(),
+            task.description());
     return Optional.of(new CommandView(response, task.lifecycleStatus()));
   }
 
@@ -424,7 +427,31 @@ public class OperatorTaskCommandService {
     if (dueNode != null && !dueNode.isNull()) {
       dueDate = date(dueNode, "dueDate");
     }
-    return new ParsedCreate(title, assignee, startDate, dueDate, checklist(body.get("checklist")));
+    return new ParsedCreate(
+        title,
+        assignee,
+        startDate,
+        dueDate,
+        description(body.get("description")),
+        checklist(body.get("checklist")));
+  }
+
+  /**
+   * Optional multi-line text of up to 2000 characters. Line breaks are kept and the outer blank
+   * space is trimmed. An empty or blank string and a JSON null both mean no description.
+   */
+  private static String description(JsonNode node) {
+    if (node == null || node.isNull()) {
+      return null;
+    }
+    if (!node.isString()) {
+      throw field("description");
+    }
+    String text = node.asString().strip();
+    if (text.length() > DESCRIPTION_MAX) {
+      throw field("description");
+    }
+    return text.isEmpty() ? null : text;
   }
 
   /** Optional labels (DEC-100): up to 20 strings of 1-200 characters, trimmed. */
@@ -450,7 +477,7 @@ public class OperatorTaskCommandService {
   }
 
   /**
-   * First failing field wins: title, assignee, status, startDate, then dueDate. {@code version} is
+   * First failing field wins: title, assignee, status, startDate, dueDate, then description. {@code version} is
    * ignored. The date range is checked after merging with the stored row.
    */
   private static TaskPatch parsePatch(JsonNode body) {
@@ -509,6 +536,13 @@ public class OperatorTaskCommandService {
         dueDate = date(dueNode, "dueDate");
       }
     }
+    boolean descriptionPresent = false;
+    String description = null;
+    JsonNode descriptionNode = body.get("description");
+    if (descriptionNode != null) {
+      descriptionPresent = true;
+      description = description(descriptionNode);
+    }
     return new TaskPatch(
         titlePresent,
         title,
@@ -519,7 +553,9 @@ public class OperatorTaskCommandService {
         startPresent,
         startDate,
         duePresent,
-        dueDate);
+        dueDate,
+        descriptionPresent,
+        description);
   }
 
   private static UUID uuid(JsonNode node, String name) {
@@ -563,6 +599,7 @@ public class OperatorTaskCommandService {
       UUID assigneeUserId,
       LocalDate startDate,
       LocalDate dueDate,
+      String description,
       List<String> checklist) {}
 
   private record CommandView(TaskCommandResponse response, String lifecycleStatus) {}

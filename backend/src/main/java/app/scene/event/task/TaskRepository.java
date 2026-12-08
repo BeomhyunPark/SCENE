@@ -79,9 +79,11 @@ public class TaskRepository {
       String title,
       UUID assigneeUserId,
       LocalDate startDate,
-      LocalDate dueDate) {
+      LocalDate dueDate,
+      String description) {
     return tasks.insert(
-        TaskInsert.of(id, spaceId, eventId, title, assigneeUserId, startDate, dueDate));
+        TaskInsert.of(
+            id, spaceId, eventId, title, assigneeUserId, startDate, dueDate, description));
   }
 
   @Transactional
@@ -94,6 +96,7 @@ public class TaskRepository {
       String status,
       LocalDate startDate,
       LocalDate dueDate,
+      String description,
       int versionDelta) {
     return tasks.updateFields(
         TaskFieldUpdate.of(
@@ -105,6 +108,7 @@ public class TaskRepository {
             status,
             startDate,
             dueDate,
+            description,
             versionDelta));
   }
 
