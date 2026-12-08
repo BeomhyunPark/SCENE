@@ -1,6 +1,7 @@
 package app.scene.event.task;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.UUID;
 
 /** One list row. Checklist counts are computed. Item rows are not loaded. */
@@ -14,4 +15,6 @@ public record TaskListRow(
     int done,
     int total,
     LocalDate startDate,
-    LocalDate dueDate) {}
+    LocalDate dueDate,
+    LocalTime startTime,
+    LocalTime dueTime) {}

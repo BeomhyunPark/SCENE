@@ -5,10 +5,11 @@
 
   <insert id="insert">
     INSERT INTO tasks (
-      id, space_id, event_id, title, status, version, assignee_user_id, start_date, due_date)
+      id, space_id, event_id, title, status, version, assignee_user_id, start_date, due_date,
+      start_time, due_time)
     VALUES (
       #{id}, #{spaceId}, #{eventId}, #{title}, 'TODO', 0, #{assigneeUserId},
-      #{startDate}, #{dueDate})
+      #{startDate}, #{dueDate}, #{startTime}, #{dueTime})
   </insert>
 
   <update id="updateFields">
@@ -18,6 +19,8 @@
         status = #{status},
         start_date = #{startDate},
         due_date = #{dueDate},
+        start_time = #{startTime},
+        due_time = #{dueTime},
         version = version + #{versionDelta}
     WHERE id = #{taskId} AND space_id = #{spaceId} AND event_id = #{eventId}
   </update>

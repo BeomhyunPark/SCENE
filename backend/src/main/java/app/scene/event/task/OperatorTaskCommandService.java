@@ -13,6 +13,7 @@ import app.scene.identity.OperatorAccountRepository;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -86,7 +87,9 @@ public class OperatorTaskCommandService {
               new TaskListItem.Checklist(row.done(), row.total()),
               row.version(),
               row.startDate(),
-              row.dueDate()));
+              row.dueDate(),
+              row.startTime(),
+              row.dueTime()));
     }
     return ItemPage.of(items, request, total);
   }
@@ -107,7 +110,8 @@ public class OperatorTaskCommandService {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     requireTaskWrite(opened, actorId);
     ParsedCreate parsed = parseCreate(body);
-    TaskCommandService.requireDateRange(parsed.startDate(), parsed.dueDate());
+    TaskCommandService.requireSchedule(
+        parsed.startDate(), parsed.startTime(), parsed.dueDate(), parsed.dueTime());
     UUID spaceId = opened.location().spaceId();
     if (parsed.assigneeUserId() != null) {
       requireAssignee(spaceId, eventId, parsed.assigneeUserId());
@@ -123,6 +127,8 @@ public class OperatorTaskCommandService {
               parsed.assigneeUserId(),
               parsed.startDate(),
               parsed.dueDate(),
+              parsed.startTime(),
+              parsed.dueTime(),
               parsed.checklist(),
               actor);
     } catch (SceneException exception) {
@@ -280,7 +286,9 @@ public class OperatorTaskCommandService {
             actions(task, checklist, canWrite),
             null,
             task.startDate(),
-            task.dueDate());
+            task.dueDate(),
+            task.startTime(),
+            task.dueTime());
     return Optional.of(new CommandView(response, task.lifecycleStatus()));
   }
 
@@ -424,7 +432,18 @@ public class OperatorTaskCommandService {
     if (dueNode != null && !dueNode.isNull()) {
       dueDate = date(dueNode, "dueDate");
     }
-    return new ParsedCreate(title, assignee, startDate, dueDate, checklist(body.get("checklist")));
+    LocalTime startTime = null;
+    JsonNode startTimeNode = body.get("startTime");
+    if (startTimeNode != null && !startTimeNode.isNull()) {
+      startTime = time(startTimeNode, "startTime");
+    }
+    LocalTime dueTime = null;
+    JsonNode dueTimeNode = body.get("dueTime");
+    if (dueTimeNode != null && !dueTimeNode.isNull()) {
+      dueTime = time(dueTimeNode, "dueTime");
+    }
+    return new ParsedCreate(
+        title, assignee, startDate, dueDate, startTime, dueTime, checklist(body.get("checklist")));
   }
 
   /** Optional labels (DEC-100): up to 20 strings of 1-200 characters, trimmed. */
@@ -450,8 +469,8 @@ public class OperatorTaskCommandService {
   }
 
   /**
-   * First failing field wins: title, assignee, status, startDate, then dueDate. {@code version} is
-   * ignored. The date range is checked after merging with the stored row.
+   * First failing field wins: title, assignee, status, startDate, dueDate, startTime, then dueTime.
+   * {@code version} is ignored. The date range is checked after merging with the stored row.
    */
   private static TaskPatch parsePatch(JsonNode body) {
     if (body == null || !body.isObject()) {
@@ -509,6 +528,24 @@ public class OperatorTaskCommandService {
         dueDate = date(dueNode, "dueDate");
       }
     }
+    boolean startTimePresent = false;
+    LocalTime startTime = null;
+    JsonNode startTimeNode = body.get("startTime");
+    if (startTimeNode != null) {
+      startTimePresent = true;
+      if (!startTimeNode.isNull()) {
+        startTime = time(startTimeNode, "startTime");
+      }
+    }
+    boolean dueTimePresent = false;
+    LocalTime dueTime = null;
+    JsonNode dueTimeNode = body.get("dueTime");
+    if (dueTimeNode != null) {
+      dueTimePresent = true;
+      if (!dueTimeNode.isNull()) {
+        dueTime = time(dueTimeNode, "dueTime");
+      }
+    }
     return new TaskPatch(
         titlePresent,
         title,
@@ -519,7 +556,11 @@ public class OperatorTaskCommandService {
         startPresent,
         startDate,
         duePresent,
-        dueDate);
+        dueDate,
+        startTimePresent,
+        startTime,
+        dueTimePresent,
+        dueTime);
   }
 
   private static UUID uuid(JsonNode node, String name) {
@@ -545,6 +586,26 @@ public class OperatorTaskCommandService {
     }
   }
 
+  /**
+   * A {@code HH:mm} string on a 10-minute step (#833), in the event zone like the dates. Seconds,
+   * other minutes, and anything else fail on that field.
+   */
+  private static LocalTime time(JsonNode node, String name) {
+    if (!node.isString() || !node.asString().matches("\\d{2}:\\d{2}")) {
+      throw field(name);
+    }
+    LocalTime time;
+    try {
+      time = LocalTime.parse(node.asString());
+    } catch (DateTimeParseException exception) {
+      throw field(name);
+    }
+    if (!TaskCommandService.onStep(time)) {
+      throw field(name);
+    }
+    return time;
+  }
+
   private static SceneException field(String name) {
     return new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", name));
   }
@@ -563,6 +624,8 @@ public class OperatorTaskCommandService {
       UUID assigneeUserId,
       LocalDate startDate,
       LocalDate dueDate,
+      LocalTime startTime,
+      LocalTime dueTime,
       List<String> checklist) {}
 
   private record CommandView(TaskCommandResponse response, String lifecycleStatus) {}

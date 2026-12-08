@@ -2,6 +2,7 @@ package app.scene.event.task;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.UUID;
 
 public record TaskRow(
@@ -15,4 +16,6 @@ public record TaskRow(
     Instant completedAt,
     String lifecycleStatus,
     LocalDate startDate,
-    LocalDate dueDate) {}
+    LocalDate dueDate,
+    LocalTime startTime,
+    LocalTime dueTime) {}

@@ -5,7 +5,8 @@
 
   <sql id="lockColumns">
     t.id, t.event_id, t.title, t.status, t.version, t.assignee_user_id,
-    t.completed_by_user_id, t.completed_at, e.lifecycle_status, t.start_date, t.due_date
+    t.completed_by_user_id, t.completed_at, e.lifecycle_status, t.start_date, t.due_date,
+    t.start_time, t.due_time
   </sql>
 
   <select id="find" resultType="app.scene.event.task.TaskRow">
@@ -34,7 +35,7 @@
            u.display_name AS assignee_display_name,
            (count(i.id) FILTER (WHERE i.checked))::int AS done,
            count(i.id)::int AS total,
-           t.start_date, t.due_date
+           t.start_date, t.due_date, t.start_time, t.due_time
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assignee_user_id
     LEFT JOIN task_checklist_items i

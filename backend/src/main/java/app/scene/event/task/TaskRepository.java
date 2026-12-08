@@ -17,6 +17,7 @@ import app.scene.event.task.param.TaskReopenUpdate;
 import app.scene.event.task.param.TaskStatusUpdate;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -79,9 +80,12 @@ public class TaskRepository {
       String title,
       UUID assigneeUserId,
       LocalDate startDate,
-      LocalDate dueDate) {
+      LocalDate dueDate,
+      LocalTime startTime,
+      LocalTime dueTime) {
     return tasks.insert(
-        TaskInsert.of(id, spaceId, eventId, title, assigneeUserId, startDate, dueDate));
+        TaskInsert.of(
+            id, spaceId, eventId, title, assigneeUserId, startDate, dueDate, startTime, dueTime));
   }
 
   @Transactional
@@ -94,6 +98,8 @@ public class TaskRepository {
       String status,
       LocalDate startDate,
       LocalDate dueDate,
+      LocalTime startTime,
+      LocalTime dueTime,
       int versionDelta) {
     return tasks.updateFields(
         TaskFieldUpdate.of(
@@ -105,6 +111,8 @@ public class TaskRepository {
             status,
             startDate,
             dueDate,
+            startTime,
+            dueTime,
             versionDelta));
   }
 
