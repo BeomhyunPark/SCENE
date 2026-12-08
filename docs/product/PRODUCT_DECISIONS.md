@@ -1956,6 +1956,13 @@ DEC-054~059와 [#12 사용자 답변](https://github.com/BeomhyunPark/SCENE/issu
 
 [#31 계약 초안](https://github.com/BeomhyunPark/SCENE/issues/31#issuecomment-5946042935), [#31 결정 기록 (10/2 현)](https://github.com/BeomhyunPark/SCENE/issues/31#issuecomment-5946079736), [#30 정합 메모](https://github.com/BeomhyunPark/SCENE/issues/31#issuecomment-5946074503).
 
+### Follow-up (2026-12-08): 업무 담당자는 여러 명이고, 지정되면 알림을 받는다 (#834)
+
+- 사용자 요청으로 업무 하나에 담당자를 여러 명 둔다. 저장은 `task_assignees`(업무·운영자 한 쌍에 한 행)이고 예전 `tasks.assignee_user_id`는 마이그레이션으로 옮긴 뒤 지웠다. API는 요청 `assigneeUserIds`, 응답 `assignees`([api.md 업무](../../backend/docs/api.md#업무)).
+- 담당자 예외(체크·완료·다시 열기)는 담당자 중 한 명이면 된다. 담당자 집합이 바뀌면 `version` +1, 순서만 다르면 그대로다.
+- 운영자 제거(#371)·공간 탈퇴는 그 사람만 담당에서 뺀다. 다른 담당자는 남는다. `TASK_ASSIGNEE_CLEARED`는 그대로 업무마다 한 줄이다. 탈퇴 막기(`RESPONSIBILITY`)는 다른 담당자가 있어도 열린 업무 담당이면 막는다. 회고 초안 숫자는 업무 수라서 담당자 수와 상관없다.
+- 다른 사람이 나를 담당자로 지정하면 행사 운영자 알림(DEC-080 §7)에 `TASK_ASSIGNED` "…님이 나를 담당자로 지정했어요" · 업무 제목이 한 줄 생긴다. 나를 내가 지정하거나 이미 담당자인 사람에게는 만들지 않는다. 휴대폰 푸시·이메일은 없다. 조직 알림(DEC-102)이 아니라 행사 알림에 둔 이유: 조직 알림은 조직 `OWNER`만 받아 담당자 대부분에게 닿지 않는다.
+
 ---
 
 ## DEC-063 — 행사 lifecycle command는 다섯 전이만 쓰고 보관 중 접근 추가는 막는다

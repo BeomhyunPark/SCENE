@@ -37,7 +37,9 @@
                AND t.status = #{handoverStatus}
            ) AS handover_accepted,
            (SELECT count(*) FROM tasks tk
-             WHERE tk.event_id = eu.event_id AND tk.assignee_user_id = eu.user_id
+             JOIN task_assignees ta
+               ON ta.space_id = tk.space_id AND ta.event_id = tk.event_id AND ta.task_id = tk.id
+             WHERE tk.event_id = eu.event_id AND ta.user_id = eu.user_id
                AND tk.status IN
                <foreach collection="openStatuses" item="status" open="(" separator="," close=")">
                  #{status}

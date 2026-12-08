@@ -113,12 +113,12 @@ public class MembershipLeaveService {
   }
 
   /**
-   * Drops one event operator. Clears every task assigned to them, including DONE and CANCELLED,
-   * records the override rows CASCADE would remove, then deletes {@code event_users}. {@code
-   * userId} is the person who loses access. {@code actorUserId} is who did it: the person leaving,
-   * or the caller of operator removal. {@code reason} is the task-audit text ({@code 이탈} or {@code
-   * 운영자 제거}). The access-revoked detail keeps {@code userId} as the target. Kept events must not
-   * call this.
+   * Drops one event operator. Takes them off every task they are assigned to, including DONE and
+   * CANCELLED; other assignees of those tasks stay (#834). Records the override rows CASCADE would
+   * remove, then deletes {@code event_users}. {@code userId} is the person who loses access. {@code
+   * actorUserId} is who did it: the person leaving, or the caller of operator removal. {@code
+   * reason} is the task-audit text ({@code 이탈} or {@code 운영자 제거}). The access-revoked detail keeps
+   * {@code userId} as the target. Kept events must not call this.
    */
   public void revokeEventAccess(
       UUID spaceId, UUID eventId, UUID userId, UUID actorUserId, String reason) {

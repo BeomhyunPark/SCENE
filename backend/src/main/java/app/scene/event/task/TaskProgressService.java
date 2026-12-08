@@ -230,7 +230,7 @@ public class TaskProgressService {
     if (role.isEmpty()) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
-    boolean assignee = actor.userId().equals(task.assigneeUserId());
+    boolean assignee = tasks.isAssignee(spaceId, eventId, task.id(), actor.userId());
     boolean taskWrite =
         PermissionEvaluator.allows(
             Permission.TASK_WRITE,
