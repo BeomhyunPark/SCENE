@@ -215,6 +215,8 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   });
   const pendingByTarget = new Map(queue.pending.map((item) => [item.target, item]));
   const [cancelBusy, setCancelBusy] = useState(false);
+  /** The last check-in cancelled here; the scanner frees that participant's QR (#792). */
+  const [cancelledNow, setCancelledNow] = useState<{ participantId: string; seq: number } | null>(null);
 
   function checkIn(item: RosterItem) {
     const action: CheckInAction = { kind: "check-in", mode: "MANUAL", participantId: item.participantId, name: participantLabel(item) };
@@ -229,6 +231,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     void queue.submit(action).then((delivery) => {
       setCancelBusy(false);
       setCancelling(null);
+      if (delivery.kind === "done") setCancelledNow((prev) => ({ participantId: item.participantId, seq: (prev?.seq ?? 0) + 1 }));
       report(action, delivery);
     });
   }
@@ -270,6 +273,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const scanner = scanOpen ? (
     <FieldScan
       submit={queue.submit}
+      cancelled={cancelledNow}
       groupOf={groupNames ? (participantId) => groupNames.get(participantId) ?? null : undefined}
       onClose={() => setScanning(false)}
       onSearchInstead={() => {
