@@ -1,5 +1,6 @@
 package app.scene.event.form.mapper;
 
+import app.scene.event.form.param.EventFormKey;
 import app.scene.event.form.param.FormAcceptingUpdate;
 import app.scene.event.form.param.FormCompletionNoticeUpdate;
 import app.scene.event.form.param.FormInsert;
@@ -15,6 +16,8 @@ public interface FormMapper {
   int updateAccepting(FormAcceptingUpdate update);
 
   int updatePeriod(FormPeriodUpdate update);
+
+  int closeForEventEnd(EventFormKey key);
 
   int updateSetup(FormSetupUpdate update);
 

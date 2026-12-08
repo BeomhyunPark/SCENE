@@ -6,6 +6,7 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
+import app.scene.event.form.FormRepository;
 import app.scene.event.notification.NotificationDraft;
 import app.scene.event.notification.Notifications;
 import app.scene.event.notification.OperatorRecipients;
@@ -35,6 +36,7 @@ public class EventLifecycleService {
   private final JsonMapper json;
   private final Clock clock;
   private final ParticipantFeedVersions feedVersions;
+  private final FormRepository forms;
 
   public EventLifecycleService(
       EventRepository events,
@@ -45,7 +47,8 @@ public class EventLifecycleService {
       AuditLogRepository auditLogs,
       JsonMapper json,
       Clock clock,
-      ParticipantFeedVersions feedVersions) {
+      ParticipantFeedVersions feedVersions,
+      FormRepository forms) {
     this.events = events;
     this.tasks = tasks;
     this.invitations = invitations;
@@ -55,6 +58,7 @@ public class EventLifecycleService {
     this.json = json;
     this.clock = clock;
     this.feedVersions = feedVersions;
+    this.forms = forms;
   }
 
   @Transactional
@@ -147,6 +151,9 @@ public class EventLifecycleService {
     if (command == LifecycleCommand.ARCHIVE) {
       invitations.updateRevoked(spaceId, eventId, now);
     }
+    // DEC-109: ending stops applications and edits. REOPEN does not turn them back on.
+    boolean registrationClosed =
+        command == LifecycleCommand.END && forms.closeForEventEnd(spaceId, eventId) > 0;
     // DEC-080 §4: the participant home shows the event status.
     feedVersions.bump(spaceId, eventId, FeedArea.HOME);
     if ("SPACE_OWNER_OVERRIDE".equals(actedAs)) {
@@ -157,7 +164,7 @@ public class EventLifecycleService {
         eventId,
         actor.userId(),
         action(command),
-        json.writeValueAsString(auditDetail(actedAs, request.overrideReason())),
+        json.writeValueAsString(auditDetail(actedAs, request.overrideReason(), registrationClosed)),
         now);
     return new LifecycleResult(
         "TRANSITIONED", command.toStatus(), row.lifecycleVersion() + 1, actedAs);
@@ -250,11 +257,15 @@ public class EventLifecycleService {
     return null;
   }
 
-  private static Map<String, Object> auditDetail(String actedAs, String overrideReason) {
+  private static Map<String, Object> auditDetail(
+      String actedAs, String overrideReason, boolean registrationClosed) {
     Map<String, Object> detail = new LinkedHashMap<>();
     detail.put("actedAs", actedAs);
     if ("SPACE_OWNER_OVERRIDE".equals(actedAs)) {
       detail.put("overrideReason", overrideReason.trim());
+    }
+    if (registrationClosed) {
+      detail.put("registrationClosed", true);
     }
     return detail;
   }

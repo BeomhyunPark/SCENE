@@ -25,6 +25,14 @@
     WHERE id = #{formId} AND space_id = #{spaceId} AND event_id = #{eventId}
   </update>
 
+  <!-- DEC-109: ending an event turns both switches off. The period stays. -->
+  <update id="closeForEventEnd">
+    UPDATE forms
+    SET accepting_applications = false, accepting_edits = false
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+      AND (accepting_applications OR accepting_edits)
+  </update>
+
   <update id="updateSetup">
     UPDATE forms
     SET setup = CAST(#{setup} AS jsonb)

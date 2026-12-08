@@ -38,13 +38,16 @@ public class PublicFormService {
 
   /**
    * {@code EVENT_ENDED} once the event is ended or archived, whatever the form switch and period
-   * say. Otherwise {@code FORM_CLOSED} unless the form is open now (DEC-095). Before its opening
-   * time the body carries {@code opensAt} so the page can say when it opens. Submit uses the same
-   * check.
+   * say. {@code FORM_CLOSED} once the event's end date has passed (DEC-109). Otherwise {@code
+   * FORM_CLOSED} unless the form is open now (DEC-095). Before its opening time the body carries
+   * {@code opensAt} so the page can say when it opens. Submit uses the same check.
    */
-  public static void requireOpen(String lifecycleStatus, FormRow form, Instant now) {
-    if ("ENDED".equals(lifecycleStatus) || "ARCHIVED".equals(lifecycleStatus)) {
+  public static void requireOpen(EventLocation event, FormRow form, Instant now) {
+    if (RegistrationWindow.ended(event.lifecycleStatus())) {
       throw new SceneException(ErrorCode.EVENT_ENDED);
+    }
+    if (RegistrationWindow.pastEndDate(event.endDate(), now)) {
+      throw new SceneException(ErrorCode.FORM_CLOSED);
     }
     RegistrationWindow.State state = RegistrationWindow.state(form, now);
     if (state == RegistrationWindow.State.SCHEDULED) {
@@ -66,7 +69,7 @@ public class PublicFormService {
         forms
             .find(spaceId, eventId, formId)
             .orElseThrow(() -> new SceneException(ErrorCode.FORM_NOT_FOUND));
-    requireOpen(location.lifecycleStatus(), form, clock.instant());
+    requireOpen(location, form, clock.instant());
     List<FormFieldView> fields = new ArrayList<>();
     for (FormFieldRow row : forms.findFields(spaceId, eventId, formId)) {
       FieldDefinition field = FieldDefinition.from(row, json);

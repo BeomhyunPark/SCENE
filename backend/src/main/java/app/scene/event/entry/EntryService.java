@@ -8,7 +8,6 @@ import app.scene.event.form.FormRow;
 import app.scene.event.form.RegistrationWindow;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventRepository;
-import app.scene.event.lifecycle.EventRow;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -100,21 +99,20 @@ public class EntryService {
 
   /**
    * The form to send a stranger to, or null for the sign-in screen. Applications that are closed
-   * (switch off or past the closing time, DEC-095) or an event that has ended lead to sign-in,
-   * where an applicant can still look at their own application. Before the opening time the form
-   * still answers, so the applicant sees when it opens.
+   * (switch off or past the closing time, DEC-095) or an event that has ended or is past its end
+   * date (DEC-109) lead to sign-in, where an applicant can still look at their own application.
+   * Before the opening time the form still answers, so the applicant sees when it opens.
    */
   private UUID applyFormId(EntryRow row) {
-    boolean ended =
+    Instant now = clock.instant();
+    boolean closed =
         events
-            .find(row.spaceId(), row.eventId())
-            .map(EventRow::lifecycleStatus)
-            .map(status -> status.equals("ENDED") || status.equals("ARCHIVED"))
+            .findLocation(row.eventId())
+            .map(event -> RegistrationWindow.eventClosed(event, now))
             .orElse(true);
-    if (ended) {
+    if (closed) {
       return null;
     }
-    Instant now = clock.instant();
     return forms
         .findByEvent(row.spaceId(), row.eventId())
         .filter(form -> RegistrationWindow.state(form, now) != RegistrationWindow.State.CLOSED)

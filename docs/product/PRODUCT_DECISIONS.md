@@ -5165,3 +5165,31 @@ DEC-071의 QR 체크인은 운영자가 결과마다 "다음 스캔"을 눌러�
 - 서버 부하: 다시 읽기는 QR을 화면에 띄운 체크인 전 참가자만 보낸다. 접수처 앞에 선 몇 명 수준이고, 이 요청은 로컬 측정에서 수 ms다. 체크인 API 자체도 로컬 중앙값 약 9ms라 서버 변경은 하지 않았다(측정 [docs/test_results/qr-checkin-790](../test_results/qr-checkin-790/README.md)).
 - 화면: `qrCamera.ts`(`scanRegion`, 간격), `EventFieldScan.tsx`(`AUTO_NEXT_MS`, 반복 방지), `ParticipantCheckIn.tsx`(`WATCH_MS`). 되돌리기는 코드만 되돌리면 된다(DB·API 변경 없음).
 - 실기기 속도는 배포 후 확인한다.
+
+## DEC-109 — 행사를 끝내면 신청 받기·신청 수정 받기가 꺼지고 다시 열어도 저절로 켜지지 않으며, 행사 종료일이 지나면 서버가 신청·수정을 닫힌 것으로 본다
+
+**Date:** 2026-12-08
+
+**Status:** ACCEPTED (읽기 전용 점검에서 찾은 두 모순에 사용자가 기준 A·B를 정함. 이슈 [#803](https://github.com/BeomhyunPark/SCENE/issues/803). 질문·행사 정보 등 종료 후 쓰기 잠금은 [#802](https://github.com/BeomhyunPark/SCENE/issues/802)에서 따로 다룬다)
+
+### Context
+
+DEC-095의 열림 판단(`RegistrationWindow`)은 "신청 받기" 스위치와 신청 기간만 보고 행사 종료일(`events.end_date`)은 보지 않았다. 행사를 자동으로 끝내는 예약 작업은 없어서, 운영자가 "행사 종료"를 누르지 않으면 종료일이 지나도 공개 신청·재신청·참가자 수정이 열려 있었다. 또 END는 신청서 스위치를 건드리지 않아 END 뒤에도 `accepting_applications`·`accepting_edits`가 켜진 채 남았고, REOPEN하면 신청과 수정이 아무 말 없이 다시 열렸다. 운영자 신청서 상세의 `registration`은 끝난 행사에서도 `OPEN`이었다.
+
+### Decision
+
+1. **END는 두 스위치를 끈다.** 행사를 끝내면 같은 트랜잭션에서 그 행사 신청서의 "신청 받기"·"신청 수정 받기"를 끈다. 실제로 꺼진 스위치가 있으면 `EVENT_END` 감사 기록 detail에 `"registrationClosed": true`를 남긴다. 신청 기간(`opensAt`·`closesAt`)은 지우지 않는다.
+2. **REOPEN은 스위치를 다시 켜지 않는다.** 다시 받으려면 운영자가 신청 설정에서 "신청 열기"·"신청 수정 받기"를 직접 켠다.
+3. **끝난·보관된 행사의 `registration`은 `CLOSED`다.** 운영자 신청서 상세·목록이 스위치 값과 상관없이 닫힘으로 보인다.
+4. **행사 종료일이 지나면 닫힌다.** 상태가 `ACTIVE`여도 종료일 다음 날 0시(Asia/Seoul)부터 서버가 공개 신청서·제출(첫 신청·재신청·취소 뒤 다시 신청)을 `409 FORM_CLOSED`, 참가자 수정과 공개 제출을 통한 수정을 `409 EDITS_CLOSED`로 거절한다. 새 오류 코드는 없다. 판단은 `RegistrationWindow` 한 곳이고 요청 때마다 계산한다(예약 작업 없음, DEC-095 §1과 같다). 운영자 화면의 `registration`도 `CLOSED`다. 종료일이 없는 행사는 이 규칙이 없다.
+5. **마감 시각 없이 열어도 막지 않는다.** 신청 설정의 신청 기간 줄에서 닫는 시각이 없으면 "마감 시각이 없으면 행사 종료일까지 받아요" 한 줄만 보인다. 닫는 시각을 종료일 뒤로 저장하는 것도 막지 않는다(그때도 종료일 다음 날 0시에 닫힌다).
+
+### Alternatives
+
+- **종료일에 행사를 자동으로 END하는 예약 작업:** 홈서버가 그 시각에 꺼져 있으면 놓치고(DEC-095 Alternatives와 같은 이유), 운영자 모르게 행사 상태가 바뀐다.
+- **REOPEN 때 END 직전 스위치 값을 되살리기:** 다시 연 이유가 신청 재개가 아닐 수 있다(정산·공지 등). 조용히 열리는 것을 막는 것이 이번 기준이다.
+- **종료일 뒤를 새 오류 코드로 알리기:** 화면이 이미 `FORM_CLOSED`·`EDITS_CLOSED`를 처리하므로 같은 코드를 쓴다.
+
+### Consequences
+
+서버 `RegistrationWindow`(종료일 포함 판단), `PublicFormService.requireOpen`, `PublicApplicationService`, `ParticipantApplicationService.editsOpen`, `OperatorFormService`의 `registration`, `EntryService`(공유 주소가 신청서 대신 들어오기로 보낸다), `EventLifecycleService`(END가 스위치를 끔). 데이터 변경 없음. 화면 `RegistrationPeriod`의 안내 한 줄.

@@ -32,7 +32,7 @@ import { EventScreen } from "./EventScreen";
 import { EventSettingsLink } from "./EventSettingsLink";
 import { OperatorShell } from "./OperatorShell";
 import { RegistrationPeriod } from "./RegistrationPeriod";
-import { formatPeriodTime } from "./registrationPeriod";
+import { formatPeriodTime, pastEndDate } from "./registrationPeriod";
 import { Switch } from "./Switch";
 import { CompletionNoticeEditor } from "./formBuilder/CompletionNoticeEditor";
 import { FormPreview } from "./formBuilder/FormPreview";
@@ -104,6 +104,9 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   }, [registration, opensAt, closesAt, refetchForm]);
   const canWrite = permissions.data?.effective.includes("FORM_WRITE") ?? false;
   const ended = event.lifecycleStatus === "ENDED" || event.lifecycleStatus === "ARCHIVED";
+  // DEC-109: past the last day the server takes no applications or edits, though the event still runs.
+  const pastEnd = !ended && pastEndDate(event.endDate);
+  const closedByEvent = ended || pastEnd;
   const allFields = [...(form.data?.fields ?? [])].sort((left, right) => left.position - right.position);
   // A generated question the setup turned off stays stored but is not listed (DEC-070).
   const fields = allFields.filter((field) => field.presetActive !== false);
@@ -387,7 +390,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     }
   }
 
-  const status = statusCopy(form.data ?? null, ended);
+  const status = statusCopy(form.data ?? null, ended, pastEnd);
 
   return (
     <OperatorShell
@@ -425,7 +428,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 신청서 만들기
               </Button>
             ) : null}
-            {form.data && canWrite && !ended ? (
+            {form.data && canWrite && !closedByEvent ? (
               form.data.registration !== "CLOSED" ? (
                 <Button type="button" variant="secondary" size={40} loading={pending} onClick={() => void closeApplications()}>
                   {form.data.registration === "SCHEDULED" ? "예약 취소" : "신청 닫기"}
@@ -446,17 +449,18 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               )
             ) : null}
           </section>
-          {form.data && !ended ? (
+          {form.data && !closedByEvent ? (
             <RegistrationPeriod
               key={`${form.data.acceptingApplications}-${form.data.opensAt}-${form.data.closesAt}`}
               form={form.data}
+              endDate={event.endDate}
               canWrite={canWrite}
               pending={pending}
               onSave={savePeriod}
             />
           ) : null}
           {form.data ? (
-            <EditsSwitch eventId={eventId} form={form.data} canWrite={canWrite} status={event.lifecycleStatus} onSaved={remember} />
+            <EditsSwitch eventId={eventId} form={form.data} canWrite={canWrite} status={event.lifecycleStatus} pastEnd={pastEnd} onSaved={remember} />
           ) : null}
         </div>
         {banner ? (
@@ -713,8 +717,9 @@ type Period = { opensAt: string | null; closesAt: string | null };
  * a form that is already taking or took applications. Open or not is the server's `registration`
  * (DEC-095), so a reserved period reads "…에 열려요" and a passed closing time reads 신청 닫힘.
  */
-function statusCopy(form: FormDetail | null, ended: boolean): { title: string; lead?: string; badge?: string } {
+function statusCopy(form: FormDetail | null, ended: boolean, pastEnd: boolean): { title: string; lead?: string; badge?: string } {
   if (ended) return { title: "종료된 행사는 신청을 열 수 없어요." };
+  if (pastEnd) return { title: "행사 종료일이 지나 신청을 받지 않아요." };
   if (!form) return { title: "참가 신청을 준비해 보세요.", lead: "신청서를 만들어 시작해 보세요.", badge: "설정 중" };
   if (form.registration === "OPEN") {
     return form.closesAt ? { title: "신청 받는 중", lead: `${formatPeriodTime(form.closesAt)}에 닫혀요` } : { title: "신청 받는 중" };

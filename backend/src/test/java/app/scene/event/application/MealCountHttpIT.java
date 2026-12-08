@@ -190,8 +190,11 @@ class MealCountHttpIT {
   void afterTheEventNobodyIsComingAndThoseWhoDidNotArriveAreMissing() throws Exception {
     Held event = openEvent("Past owner", 2020);
     Form form = setupForm(event);
+    // Applications close once the end date passes (DEC-109), so they came in before it.
+    period(event, 2030);
     String garam = form.submit("가람", 1, values("ATTENDANCE", opt("opt_full")));
     form.submit("나래", 2, values("ATTENDANCE", opt("opt_full")));
+    period(event, 2020);
     ok(
         write(
                 post(base(event) + "/check-ins"),

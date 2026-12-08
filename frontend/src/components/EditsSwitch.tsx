@@ -15,17 +15,20 @@ export function EditsSwitch({
   form,
   canWrite,
   status,
+  pastEnd = false,
   onSaved,
 }: {
   eventId: string;
   form: FormDetail;
   canWrite: boolean;
   status: string;
+  /** The event's end date has passed (DEC-109): the server takes no edits whatever the switch. */
+  pastEnd?: boolean;
   onSaved: (detail: FormDetail) => void;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const ended = status === "ENDED" || status === "ARCHIVED";
+  const ended = status === "ENDED" || status === "ARCHIVED" || pastEnd;
   const on = form.acceptingEdits && !ended;
   const canOpen = status === "ACTIVE";
 
@@ -42,7 +45,8 @@ export function EditsSwitch({
   }
 
   let note: string;
-  if (ended) note = "행사가 끝나서 신청을 고칠 수 없어요.";
+  if (pastEnd && !(status === "ENDED" || status === "ARCHIVED")) note = "행사 종료일이 지나 신청을 고칠 수 없어요.";
+  else if (ended) note = "행사가 끝나서 신청을 고칠 수 없어요.";
   // "신청은 닫혔지만" only once applications came in and were closed (#498); before opening it reads as open.
   else if (on) note = form.registration !== "CLOSED" || !form.locked ? "참가자가 낸 신청을 직접 고칠 수 있어요." : "신청은 닫혔지만 이미 낸 신청은 고칠 수 있어요.";
   else note = "참가자는 낸 신청을 보기만 해요.";
