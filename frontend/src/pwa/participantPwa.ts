@@ -16,7 +16,10 @@ export function isParticipantPath(pathname: string): boolean {
   return pathname === "/participate" || pathname.startsWith(PARTICIPANT_SCOPE);
 }
 
-/** Manifest, iOS icon and theme color, added to participant pages only. */
+/**
+ * Manifest and theme color, added to participant pages only. The tab and iOS icons are in `index.html`
+ * for every page (#778); the iOS icon is added here only if that link is missing.
+ */
 export function addParticipantManifest(doc: Document = document): void {
   if (doc.querySelector('link[rel="manifest"]')) return;
   const add = (tag: "link" | "meta", attrs: Record<string, string>) => {
@@ -25,7 +28,7 @@ export function addParticipantManifest(doc: Document = document): void {
     doc.head.appendChild(element);
   };
   add("link", { rel: "manifest", href: "/manifest.webmanifest" });
-  add("link", { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" });
+  if (!doc.querySelector('link[rel="apple-touch-icon"]')) add("link", { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" });
   add("meta", { name: "theme-color", content: "#ffffff" });
   add("meta", { name: "apple-mobile-web-app-title", content: "SCENE" });
 }
