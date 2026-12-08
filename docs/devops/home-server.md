@@ -125,6 +125,7 @@ age -d -i scene-backup.key scene-YYYYMMDD-HHMMSS.sql.gz.age | gunzip | docker co
 ## 5. 신청 시작 전 체크리스트 (12/15 전)
 
 - [ ] Google 로그인(#232): 첫 관리자 로그인 → 조직이 생겼는지 확인 → 행사 만들기 → 다른 운영진을 초대해 Google로 수락
+- [ ] 참가자 카카오 로그인(DEC-111, #822): [카카오 로그인 설정](kakao-login.md)대로 앱을 만들고 `.env`의 `SCENE_KAKAO_*`를 채운 뒤 카카오톡 안에서 신청·다른 브라우저에서 들어오기를 확인한다. **신청은 이것이 된 뒤에 연다**(12/15 고정 아님)
 - [ ] 11/30까지 리허설: 운영자 로그인 → 신청서 구성 → 휴대폰으로 신청 → 명단 확인을 이 서버에서 한 번 끝까지 해 본다
 - [ ] 리허설로 만든 행사·신청 삭제 (또는 DB를 새로 만들기). 지우기 전에 백업 1회를 받아 둔다
 - [ ] 백업 자동 실행 + 복구 리허설 1회
@@ -141,7 +142,7 @@ age -d -i scene-backup.key scene-YYYYMMDD-HHMMSS.sql.gz.age | gunzip | docker co
 | 공개 신청 POST `/api/v1/public/events/*/forms/*/applications` | 같은 IP 10분 1,000번 초과 → `429 RATE_LIMITED` |
 | 참가자 들어오기 POST `/api/v1/public/events/*/participant-sessions` | 같은 IP 실패 10분 300번 초과 → `429`. 전화번호별 연속 5번 실패 → 잠금 5분·30분·24시간(24시간 안 단계, 운영자 초기화로 풀림). 마지막 단계·IP 초과는 백엔드 로그 경고(`docker compose logs backend | grep 'over limit\|last stage'`) |
 
-**현장에서 한도 올리기(배포 없이).** 숫자는 `deploy/home/.env`의 `SCENE_PARTICIPANT_*`로 바꾼다(비우면 기본값). 수련회 당일 와이파이에서 여러 사람이 `429`("요청이 너무 많아요", "시도가 너무 많아요")를 보면 `.env`에 예를 들어 `SCENE_PARTICIPANT_IPFAILURELIMIT=1000`, `SCENE_PARTICIPANT_SUBMITIPLIMIT=5000`을 넣고 `cd ~/scene/deploy/home && docker compose up -d backend`를 실행한다. 백엔드만 다시 뜨고(약 1분) 코드는 바뀌지 않으므로 배포 동결 중에도 된다. 카운터와 잠금은 다시 뜨면서 모두 풀린다. 한 사람의 잠금만 풀려면 운영자가 참가 현황에서 6자리를 초기화한다.
+**현장에서 한도 올리기(배포 없이).** 숫자는 `deploy/home/.env`의 `SCENE_PARTICIPANT_*`로 바꾼다(비우면 기본값). 수련회 당일 와이파이에서 여러 사람이 `429`("요청이 너무 많아요", "시도가 너무 많아요")를 보면 `.env`에 예를 들어 `SCENE_PARTICIPANT_IPFAILURELIMIT=1000`, `SCENE_PARTICIPANT_SUBMITIPLIMIT=5000`을 넣고 `cd ~/scene/deploy/home && docker compose up -d backend`를 실행한다. 백엔드만 다시 뜨고(약 1분) 코드는 바뀌지 않으므로 배포 동결 중에도 된다. 카운터와 잠금은 다시 뜨면서 모두 풀린다. 한 사람의 잠금만 풀려면 운영자가 참가 현황에서 "생년월일로 들어오게 하기"를 한다(DEC-111).
 
 **참가자 화면 갱신 주기(배포 없이).** 참가자 화면은 `GET /api/v1/participant/updates`를 `pollAfterSeconds`(기본 25초, 화면이 ±20%로 불러 20–30초) 안팎마다 부른다(DEC-080, #423, #425). 서버가 느리면 `.env`에 `SCENE_PARTICIPANT_POLLAFTERSECONDS=60`처럼 넣고(10–300, 밖의 값은 가까운 끝으로 맞춘다) `docker compose up -d backend`를 실행한다. 화면은 다음 확인부터 새 주기를 쓴다. 참가자 조회 경로(`/api/v1/participant/**` GET)에는 IP 제한이 없다(서버·nginx·위 Cloudflare 규칙 모두). 200명이 같은 와이파이에서 25초 안팎마다 불러도(초당 8건 안팎) 막히지 않는다. 부하 확인 결과 25초 그대로가 권장이고, 열어 둔 화면 2,000개까지 오류가 없었다([부하 확인](load-check.md), J6).
 
