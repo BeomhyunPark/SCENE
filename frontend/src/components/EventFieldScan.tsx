@@ -11,6 +11,15 @@ import { RetryButton } from "./RetryButton";
 
 /** A just-handled QR read again within this window after "다음 스캔" is ignored (#286). */
 const REPEAT_MS = 2500;
+/** 체크인됨 stays this long, then the next read starts by itself (#792). */
+export const AUTO_NEXT_MS = 1000;
+/**
+ * After 체크인됨 the same QR is ignored this long (#792): the participant is often still holding it up
+ * when the next read starts, and it must not turn into 이미 체크인됨 over the name just shown.
+ */
+const SUCCESS_REPEAT_MS = 8000;
+/** One short buzz on 체크인됨 where the phone supports it (Android); no sound, no extra words (#792). */
+const SUCCESS_VIBRATE_MS = 60;
 
 type Outcome =
   | { kind: "checked-in" | "already"; result: CheckInResult }
@@ -24,7 +33,8 @@ type CameraState = "starting" | "live" | CameraFailure;
  * result is on screen every read is ignored, so a QR held in front of the camera sends one request.
  * Values without the SCENE prefix never reach the server. Requests go through the page's check-in queue
  * (#287): the same QR keeps its Idempotency-Key until the server answers, so scanning it again after
- * "확인 안 됨" resends rather than checking in twice. The camera stops when this unmounts. Copy is a draft.
+ * "확인 안 됨" resends rather than checking in twice. 체크인됨 goes on to the next read after
+ * AUTO_NEXT_MS; anything else stays until "다음 스캔" (#792). The camera stops when this unmounts. Copy is a draft.
  */
 export function FieldScan({
   submit,
@@ -48,7 +58,8 @@ export function FieldScan({
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const busy = useRef(false);
-  const last = useRef<{ code: string; at: number } | null>(null);
+  /** The last QR handled and until when the same value is ignored. */
+  const last = useRef<{ code: string; until: number } | null>(null);
   const mounted = useRef(true);
   const handler = useRef<(code: string) => void>(() => {});
   const answer = useRef<(delivery: ActionDelivery, code: string, shown: number) => void>(() => {});
@@ -67,8 +78,10 @@ export function FieldScan({
     if (!mounted.current || shown !== round.current) return;
     if (delivery.kind === "done") {
       const result = delivery.value as CheckInResult;
-      last.current = { code, at: Date.now() };
-      setOutcome({ kind: result.result === "CHECKED_IN" ? "checked-in" : "already", result });
+      const checkedIn = result.result === "CHECKED_IN";
+      last.current = { code, until: Date.now() + (checkedIn ? SUCCESS_REPEAT_MS : REPEAT_MS) };
+      if (checkedIn) navigator.vibrate?.(SUCCESS_VIBRATE_MS);
+      setOutcome({ kind: checkedIn ? "checked-in" : "already", result });
       return;
     }
     if (delivery.kind === "refused" && isEventBlocked(delivery.error)) {
@@ -77,7 +90,8 @@ export function FieldScan({
     }
     const kind = delivery.kind === "refused" ? failureKind(delivery.error) : delivery.kind;
     // A rescan of the same QR is the way forward after these, so it is not held back.
-    last.current = kind === "unconfirmed" || kind === "offline" || kind === "failed" ? null : { code, at: Date.now() };
+    last.current =
+      kind === "unconfirmed" || kind === "offline" || kind === "failed" ? null : { code, until: Date.now() + REPEAT_MS };
     setOutcome(kind === "offline" ? { kind, code } : { kind });
   }
 
@@ -86,9 +100,9 @@ export function FieldScan({
     handler.current = (code: string) => {
       if (busy.current) return;
       const now = Date.now();
-      if (last.current && last.current.code === code && now - last.current.at < REPEAT_MS) return;
+      if (last.current && last.current.code === code && now < last.current.until) return;
       busy.current = true;
-      last.current = { code, at: now };
+      last.current = { code, until: now + REPEAT_MS };
       if (!isCheckInQr(code)) {
         setOutcome({ kind: "not-scene" });
         return;
@@ -136,9 +150,16 @@ export function FieldScan({
   function next() {
     round.current += 1;
     setOutcome(null);
-    if (last.current) last.current = { code: last.current.code, at: Date.now() };
+    if (last.current) last.current = { code: last.current.code, until: Math.max(last.current.until, Date.now() + REPEAT_MS) };
     busy.current = false;
   }
+
+  // 체크인됨 moves on by itself (#792); every other answer waits for "다음 스캔" so the operator reads it.
+  useEffect(() => {
+    if (outcome?.kind !== "checked-in") return;
+    const timer = window.setTimeout(next, AUTO_NEXT_MS);
+    return () => window.clearTimeout(timer);
+  }, [outcome]);
 
   function retryCamera() {
     setCamera("starting");

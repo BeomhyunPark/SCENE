@@ -16,6 +16,7 @@ import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { setLifecycle } from "../mocks/operatorStore";
 import { server } from "../mocks/server";
 import { revokePermissions } from "../mocks/taskStore";
+import { AUTO_NEXT_MS } from "./EventFieldScan";
 import { CameraError, type CameraFailure } from "./qrCamera";
 
 /** The camera is replaced: tests push decoded values through `read`, as the decoder would. */
@@ -161,6 +162,44 @@ describe("field QR scan", () => {
     read(codeOf("박서준"));
     await within(scanRegion()).findByText("96 박서준", {}, WAIT);
     expect(keys).toHaveLength(2);
+  });
+
+  it("moves on to the next read by itself after 체크인됨 and keeps ignoring that QR (#792)", async () => {
+    const keys = postKeys();
+    const vibrate = vi.fn(() => true);
+    Object.defineProperty(navigator, "vibrate", { configurable: true, value: vibrate });
+    await openField();
+    await openScanner();
+
+    const code = codeOf("김하람");
+    read(code);
+    await within(scanRegion()).findByText("체크인됨", {}, WAIT);
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    await within(scanRegion()).findByText("참가자의 체크인 QR을 네모 안에 맞춰 주세요.", {}, WAIT);
+    expect(within(scanRegion()).queryByText("체크인됨")).not.toBeInTheDocument();
+
+    // The participant is still holding the same QR up, past the ordinary repeat window.
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 4000);
+    read(code);
+    expect(within(scanRegion()).queryByText("이미 체크인됨")).not.toBeInTheDocument();
+    expect(keys).toHaveLength(1);
+    clock.mockRestore();
+
+    read(codeOf("박서준"));
+    await within(scanRegion()).findByText("96 박서준", {}, WAIT);
+    expect(keys).toHaveLength(2);
+    Reflect.deleteProperty(navigator, "vibrate");
+  });
+
+  it("stays on 이미 체크인됨 until 다음 스캔 (#792)", async () => {
+    seedCheckIn(EVENT, participant("이수아").participantId);
+    await openField();
+    await openScanner();
+    read(codeOf("이수아"));
+    await within(scanRegion()).findByText("이미 체크인됨", {}, WAIT);
+    await new Promise((resolve) => setTimeout(resolve, AUTO_NEXT_MS + 300));
+    expect(within(scanRegion()).getByText("이미 체크인됨")).toBeInTheDocument();
   });
 
   it("shows ALREADY_CHECKED_IN with the first check-in", async () => {
