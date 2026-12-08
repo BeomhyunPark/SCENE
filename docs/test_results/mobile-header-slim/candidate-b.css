@@ -1,0 +1,7 @@
+/* 후보 B: 경로처럼 "일단행사 › 홈" — 행사 이름을 앞에, 같은 줄에 */
+@media (max-width: 1023px) {
+  .operator-shell__event { order: -1; font-size: 16px; }
+  .operator-shell__event::before { content: none; }
+  .operator-shell__event::after { content: " ›"; }
+  .operator-shell__title { font-size: 18px; }
+}

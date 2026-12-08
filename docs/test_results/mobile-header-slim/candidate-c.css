@@ -1,0 +1,6 @@
+/* 후보 C: 제목 옆에 행사 이름을 작은 칩으로 */
+@media (max-width: 1023px) {
+  .operator-shell__titles { align-items: center; gap: 8px; }
+  .operator-shell__event { padding: 2px 8px; border-radius: 999px; background: var(--color-bg-subtle); font-size: 13px; line-height: 18px; }
+  .operator-shell__event::before { content: none; }
+}
