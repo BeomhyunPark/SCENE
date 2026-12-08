@@ -71,23 +71,6 @@
   stroke-dashoffset: 0;
 }
 
-.login-done__bar {
-  width: 200px;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 10%);
-}
-
-.login-done__bar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--launch-accent, #4db3c3);
-  box-shadow: 0 0 12px var(--launch-accent, #4db3c3);
-  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 @keyframes login-done-spin {
   to {
     transform: rotate(360deg);

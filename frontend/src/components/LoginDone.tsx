@@ -8,14 +8,14 @@ import { LaunchStage } from "./LaunchStage";
 import "./PublicLogin.css";
 import "./LoginDone.css";
 
-const FIRST_STEPS = ["계정 만들기", "운영 화면 준비", "행사 화면 열기"];
+const STEPS = ["계정 만들기", "운영 화면 준비", "행사 화면 열기"];
 const STEP_MS = 420;
 
 function seenKey(userId: string) {
   return `scene.welcomed.${userId}`;
 }
 
-/** First visit on this browser for this account. The server has no "new account" flag yet. */
+/** First visit on this browser for this account. Only the greeting differs; the steps are the same. */
 function firstVisit(userId: string): boolean {
   try {
     if (localStorage.getItem(seenKey(userId))) return false;
@@ -63,11 +63,10 @@ export function LoginDone() {
           navigate(next, { replace: true });
           return;
         }
-        const steps = isFirst ? FIRST_STEPS.length : 2;
-        for (let i = 1; i <= steps; i += 1) {
+        for (let i = 1; i <= STEPS.length; i += 1) {
           timers.push(window.setTimeout(() => setDone(i), 1100 + i * STEP_MS));
         }
-        const total = 1100 + steps * STEP_MS + 450;
+        const total = 1100 + STEPS.length * STEP_MS + 450;
         timers.push(window.setTimeout(() => setLeaving(true), total));
         timers.push(window.setTimeout(() => navigate(next, { replace: true, state: { boot: true } }), total + 420));
       })
@@ -88,24 +87,18 @@ export function LoginDone() {
             <h1 className="launch-card__title">
               {first ? `환영해요, ${me.displayName}님` : `다시 오셨네요, ${me.displayName}님`}
             </h1>
-            {first ? (
-              <ol className="login-done__steps">
-                {FIRST_STEPS.map((step, index) => (
-                  <li key={step} className={index < done ? "is-done" : index === done ? "is-now" : undefined}>
-                    <span className="login-done__mark" aria-hidden="true">
-                      <svg viewBox="0 0 16 16" width="12" height="12">
-                        <path d="M3.5 8.5l3 3 6-7" />
-                      </svg>
-                    </span>
-                    {step}
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <div className="login-done__bar" aria-hidden="true">
-                <span style={{ width: `${(done / 2) * 100}%` }} />
-              </div>
-            )}
+            <ol className="login-done__steps">
+              {STEPS.map((step, index) => (
+                <li key={step} className={index < done ? "is-done" : index === done ? "is-now" : undefined}>
+                  <span className="login-done__mark" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="12" height="12">
+                      <path d="M3.5 8.5l3 3 6-7" />
+                    </svg>
+                  </span>
+                  {step}
+                </li>
+              ))}
+            </ol>
           </>
         ) : (
           <p className="launch-card__support">로그인하는 중이에요.</p>
