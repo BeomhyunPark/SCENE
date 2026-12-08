@@ -76,11 +76,13 @@ export const OPERATION_MEMO_MAX = 2_000;
 export const EMPTY_OPERATION: ApplicationOperation = { memo: "", version: 0, updatedAt: null, updatedByDisplayName: null };
 
 /**
- * Who withdrew an application, when and why (DEC-084 §2). `reason` is operator text shown to
- * operators only. `reapplyBlocked` means the six-digit number was made unusable at withdraw.
+ * Who withdrew an application, when and why (DEC-084 §2). `withdrawnBy` is `PARTICIPANT` when the
+ * person withdrew it themselves (DEC-084 Follow-up 2026-12-08); then there is no display name.
+ * `reason` is shown to operators only. `reapplyBlocked` means the six-digit number was made unusable.
  */
 export type ApplicationWithdrawal = {
   withdrawnAt: string | null;
+  withdrawnBy: "OPERATOR" | "PARTICIPANT" | null;
   withdrawnByDisplayName: string | null;
   reason: string | null;
   reapplyBlocked: boolean;
@@ -414,12 +416,25 @@ export function restoreApplication(eventId: string, applicationId: string): Prom
   });
 }
 
-const EMPTY_WITHDRAWAL: ApplicationWithdrawal = { withdrawnAt: null, withdrawnByDisplayName: null, reason: null, reapplyBlocked: false };
+const EMPTY_WITHDRAWAL: ApplicationWithdrawal = {
+  withdrawnAt: null,
+  withdrawnBy: null,
+  withdrawnByDisplayName: null,
+  reason: null,
+  reapplyBlocked: false,
+};
+
+/** " · 김운영" or " · 참가자 본인" after the withdraw time; empty when nobody is known. */
+export function withdrawnByText(withdrawal: ApplicationWithdrawal | null | undefined): string {
+  if (withdrawal?.withdrawnBy === "PARTICIPANT") return " · 참가자 본인";
+  return withdrawal?.withdrawnByDisplayName ? ` · ${withdrawal.withdrawnByDisplayName}` : "";
+}
 
 function parseWithdrawal(value: unknown): ApplicationWithdrawal | null {
   if (!isRecord(value)) return null;
   return {
     withdrawnAt: typeof value.withdrawnAt === "string" ? value.withdrawnAt : null,
+    withdrawnBy: value.withdrawnBy === "OPERATOR" || value.withdrawnBy === "PARTICIPANT" ? value.withdrawnBy : null,
     withdrawnByDisplayName: typeof value.withdrawnByDisplayName === "string" ? value.withdrawnByDisplayName : null,
     reason: typeof value.reason === "string" ? value.reason : null,
     reapplyBlocked: value.reapplyBlocked === true,

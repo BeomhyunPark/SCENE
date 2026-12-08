@@ -8,7 +8,12 @@ import { createForm, setAccepting } from "../mocks/formStore";
 import { moveAsOtherOperator, seedGroup, workingGroupOf } from "../mocks/groupStore";
 import { operationOf, seedOperationMemo } from "../mocks/operationStore";
 import { operatorRequests, setLifecycle } from "../mocks/operatorStore";
-import { currentParticipant, openParticipantSession, submitPublicApplication } from "../mocks/participantStore";
+import {
+  currentParticipant,
+  openParticipantSession,
+  submitPublicApplication,
+  withdrawParticipantApplication,
+} from "../mocks/participantStore";
 import { revokePermissions } from "../mocks/taskStore";
 import { server } from "../mocks/server";
 import { chooseOption, findOptionLabel, selectValue } from "../test/select";
@@ -365,6 +370,24 @@ describe("신청 취소와 되돌리기 (DEC-084, #421)", () => {
     await waitFor(() => expect(nameLink("김하나")).toBeInTheDocument(), WAIT);
     expect(workingGroupOf(EVENT, first.participantId)).toBeNull();
     expect(openParticipantSession(EVENT, { name: "김하나", phone: "010-1111-0000", pin: "730914" })).toBeNull();
+  });
+
+  it("shows 참가자 본인 when the person withdrew it themselves (#817)", async () => {
+    const [first] = seed(["김하나"]);
+    withdrawParticipantApplication(EVENT, first.applicationId, {
+      withdrawnAt: "2026-12-08T01:00:00Z",
+      withdrawnBy: "PARTICIPANT",
+      withdrawnByDisplayName: null,
+      reason: "가족 일정",
+      reapplyBlocked: false,
+    });
+    await login({ userId: OWNER });
+    openApp(`/events/${EVENT}/participants`);
+    fireEvent.click(await screen.findByRole("button", { name: /취소 1/ }, WAIT));
+    const list = await screen.findByRole("region", { name: "취소된 신청 1명" });
+    expect(within(list).getByText(/취소 · 참가자 본인$/)).toBeInTheDocument();
+    expect(within(list).getByText("사유: 가족 일정")).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: "되돌리기" })).toBeEnabled();
   });
 
   it("does not offer 신청 취소 in an ended event or without PARTICIPANT_WRITE", async () => {

@@ -230,6 +230,7 @@ export const applicationHandlers = [
     if (event.lifecycleStatus === "ARCHIVED") return problem(409, "EVENT_ARCHIVED", { detail: "hidden" });
     const result = withdrawParticipantApplication(eventId, applicationId, {
       withdrawnAt: new Date().toISOString(),
+      withdrawnBy: "OPERATOR",
       withdrawnByDisplayName: localUsers.find((user) => user.userId === operator.userId)?.displayName ?? null,
       reason: reason || null,
       reapplyBlocked: body.blockReapply === true,
