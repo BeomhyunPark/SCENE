@@ -544,13 +544,19 @@ class EventOperatorIT {
     UUID taskId = UUID.randomUUID();
     jdbc.update(
         """
-        INSERT INTO tasks (id, space_id, event_id, title, status, assignee_user_id)
-        VALUES (?, ?, ?, 'task', 'TODO', ?)
+        INSERT INTO tasks (id, space_id, event_id, title, status)
+        VALUES (?, ?, ?, 'task', 'TODO')
         """,
         taskId,
         fx.spaceId,
-        fx.eventId,
-        assignee);
+        fx.eventId);
+    if (assignee != null) {
+      jdbc.update(
+          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id)"
+              + " SELECT space_id, event_id, id, ? FROM tasks WHERE id = ?",
+          assignee,
+          taskId);
+    }
     return taskId;
   }
 
@@ -616,7 +622,10 @@ class EventOperatorIT {
 
   private UUID assignee(UUID taskId) {
     return jdbc.queryForObject(
-        "SELECT assignee_user_id FROM tasks WHERE id = ?", UUID.class, taskId);
+        "SELECT (SELECT min(a.user_id::text) FROM task_assignees a WHERE a.task_id = t.id)::uuid"
+            + " FROM tasks t WHERE t.id = ?",
+        UUID.class,
+        taskId);
   }
 
   private record Fixture(UUID spaceId, UUID eventId, UUID ownerId, UUID managerId, UUID staffId) {
