@@ -50,6 +50,8 @@
 .public-home {
   position: relative;
   isolation: isolate;
+  /* 배경 빛(::before)이 화면 밖으로 나가 휴대폰이 페이지를 넓게 그리지 않게 자른다. clip은 스크롤 영역을 만들지 않아 sticky를 깨지 않는다. */
+  overflow-x: clip;
 }
 
 .public-home::before {
