@@ -558,15 +558,13 @@ class OperatorApplicationEditHttpIT {
             "INVALID_STATE_TRANSITION");
     assertThat(withdrawn.get("applicationStatus").asString()).isEqualTo("WITHDRAWN");
     lifecycle(form, "ENDED");
-    JsonNode ended =
-        json.readTree(
-            ok(form.owner(put(answersPath(form, current)), form.body(3, "가람", 5, partialRange()))));
-    assertThat(ended.get("revision").asInt()).isEqualTo(4);
+    problem(
+        form.owner(put(answersPath(form, current)), form.body(3, "가람", 5, partialRange())),
+        409,
+        "EVENT_ENDED");
     lifecycle(form, "ARCHIVED");
     problem(
-        form.owner(
-            put(answersPath(form, ended.get("applicationId").asString())),
-            form.body(4, "가람", 5, full())),
+        form.owner(put(answersPath(form, current)), form.body(3, "가람", 5, full())),
         409,
         "EVENT_ARCHIVED");
   }

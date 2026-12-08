@@ -283,6 +283,29 @@ class ParticipantSessionHttpIT {
     assertThat(participantCount(form.eventId)).isEqualTo(before);
   }
 
+  /**
+   * PIN reset changes a participant's sign-in: closed once the event is ENDED or ARCHIVED (#802).
+   */
+  @Test
+  void operatorResetIsRefusedOnceTheEventIsEndedOrArchived() throws Exception {
+    Held event = openEvent("Pin reset late owner");
+    Opened form = acceptingForm(event);
+    MvcResult submitted = submitResult(form, "서", "010-7878-9090", PIN, 201);
+    UUID participantId =
+        UUID.fromString(
+            json.readTree(submitted.getResponse().getContentAsString())
+                .get("participantId")
+                .asString());
+    String path =
+        "/api/v1/operator/events/" + form.eventId + "/participants/" + participantId + "/pin-reset";
+    int audits = auditCount(form.eventId);
+    jdbc.update("UPDATE events SET lifecycle_status = 'ENDED' WHERE id = ?", form.eventId);
+    problem(write(post(path), event.owner, "{}"), 409, "EVENT_ENDED");
+    jdbc.update("UPDATE events SET lifecycle_status = 'ARCHIVED' WHERE id = ?", form.eventId);
+    problem(write(post(path), event.owner, "{}"), 409, "EVENT_ARCHIVED");
+    assertThat(auditCount(form.eventId)).isEqualTo(audits);
+  }
+
   @Test
   void operatorResetGivesATemporaryNumberThatMustBeReplaced() throws Exception {
     Held event = openEvent("Pin reset owner");
