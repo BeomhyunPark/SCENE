@@ -65,36 +65,54 @@
   white-space: nowrap;
 }
 
+/* One bound list: a single border and fill, rows split by hairlines, no gap between them. */
 .event-list__rows {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   margin: 12px 0 0;
   padding: 0;
+  overflow: hidden;
   list-style: none;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+}
+
+.event-list__rows > li + li {
+  border-top: 1px solid var(--color-border-default);
+}
+
+/* Ended events are a second bound list under a small title. */
+.event-list__closed {
+  margin-top: 24px;
+}
+
+.event-list__group-title {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+}
+
+.event-list__closed > .event-list__rows {
+  margin-top: 8px;
 }
 
 /*
- * Venture Companies list (Figma 20:6821): one 52px row per event, name then dates, place and a
+ * Venture Companies list (Figma 20:6821): one fixed-height row per event, name then dates, place and a
  * status badge in fixed columns, so rows without dates still line up.
  */
-/* Ended events follow as their own group, a step apart from the running and preparing ones. */
-.event-list__rows--closed {
-  margin-top: 20px;
-}
-
 .event-list__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 160px 160px 72px 16px;
   align-items: center;
+  align-content: center;
   gap: 16px;
   width: 100%;
-  min-height: 52px;
+  height: 52px;
   box-sizing: border-box;
-  padding: 10px 16px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 8px;
-  background: var(--color-bg-surface);
+  padding: 0 16px;
+  background: transparent;
   color: var(--color-text-primary);
   font: var(--scene-body-m);
   text-align: left;
@@ -164,11 +182,7 @@
   color: var(--color-text-secondary);
 }
 
-/* Ended events step back: no card fill, a lighter name. */
-.event-list__row--ended {
-  background: transparent;
-}
-
+/* Ended events step back: a lighter name, same row. */
 .event-list__row--ended .event-list__row-name {
   color: var(--color-text-secondary);
   font: var(--scene-body-l);
@@ -190,6 +204,8 @@
     grid-template-columns: minmax(0, 1fr) auto 16px;
     column-gap: 12px;
     row-gap: 2px;
+    height: 64px;
+    align-content: center;
   }
 
   .event-list__row-main {
@@ -206,6 +222,10 @@
 
   .event-list__row-facts:has(> :empty + :empty) {
     display: none;
+  }
+
+  .event-list__row-main {
+    align-self: center;
   }
 
   .event-list__row-date {
