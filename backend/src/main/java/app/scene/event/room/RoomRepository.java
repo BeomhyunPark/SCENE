@@ -1,10 +1,10 @@
 package app.scene.event.room;
 
+import app.scene.event.application.ApplicationStatusChanges;
 import app.scene.event.room.mapper.RoomMapper;
 import app.scene.event.room.param.RoomParam;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -26,10 +26,12 @@ public class RoomRepository {
 
   private final RoomMapper rooms;
   private final JsonMapper json;
+  private final ApplicationStatusChanges statuses;
 
-  public RoomRepository(RoomMapper rooms, JsonMapper json) {
+  public RoomRepository(RoomMapper rooms, JsonMapper json, ApplicationStatusChanges statuses) {
     this.rooms = rooms;
     this.json = json;
+    this.statuses = statuses;
   }
 
   /** 0 before the first change. */
@@ -195,10 +197,11 @@ public class RoomRepository {
   }
 
   /**
-   * The latest publication by insertion order, or empty before the first one. Members whose
-   * assignment a withdraw removed after that publication are left out of the snapshot read back
-   * (DEC-084 §3), so a restored person does not get the old room back from the old publication. The
-   * stored row is unchanged.
+   * The latest publication by insertion order, or empty before the first one. Members withdrawn
+   * after that publication ({@link ApplicationStatusChanges#withdrawnSince}) are left out of the
+   * snapshot read back (DEC-084 §3), so a restored or reapplied person does not get the old room
+   * back from the old publication: not on the room card, the desk or the operator's published view.
+   * The stored row is unchanged.
    */
   public Optional<RoomPublication> latestPublication(UUID spaceId, UUID eventId) {
     PublicationRow row = rooms.findLatestPublication(RoomParam.of(spaceId, eventId));
@@ -206,9 +209,7 @@ public class RoomRepository {
       return Optional.empty();
     }
     RoomSnapshot snapshot = json.readValue(row.snapshot(), RoomSnapshot.class);
-    Set<UUID> removed =
-        new HashSet<>(
-            rooms.findWithdrawnSince(RoomParam.of(spaceId, eventId).at(row.publishedAt())));
+    Set<UUID> removed = statuses.withdrawnSince(spaceId, eventId, row.publishedAt());
     if (!removed.isEmpty()) {
       List<RoomSnapshot.SnapshotRoom> kept = new ArrayList<>();
       for (RoomSnapshot.SnapshotRoom room : snapshot.rooms()) {

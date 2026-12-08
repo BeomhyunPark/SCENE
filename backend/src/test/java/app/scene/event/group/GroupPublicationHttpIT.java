@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
+import app.scene.support.CheckIns;
 import app.scene.support.ParticipantSessions;
 import app.scene.support.PostgresTestcontainer;
 import ch.qos.logback.classic.Logger;
@@ -1006,6 +1007,9 @@ class GroupPublicationHttpIT {
         answer(id, cohortField, "{\"text\":\"" + cohort + "\"}");
       }
       String accessKey = "access-" + UUID.randomUUID();
+      // Arrived: the group shows and is announced only after the arrival check-in (DEC-110), which
+      // CheckInRevealHttpIT covers. Here every participant has checked in.
+      CheckIns.arrive(jdbc, spaceId, eventId, id);
       return new Person(id, session(id));
     }
 

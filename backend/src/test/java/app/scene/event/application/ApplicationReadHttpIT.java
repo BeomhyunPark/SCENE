@@ -428,21 +428,18 @@ class ApplicationReadHttpIT {
     assertThat(read.get("operation").get("memo").asString()).isEqualTo("매니저 메모");
 
     lifecycle(event.eventId, "ENDED");
-    assertThat(
-            json.readTree(ok(writeMemo(event.owner, path, "행사 후 정정", 1, "req-ended")))
-                .get("version")
-                .asInt())
-        .isEqualTo(2);
+    problem(
+        writeMemo(event.owner, path, "행사 후 정정", 1, "req-ended"), 409, "EVENT_ENDED", "req-ended");
     lifecycle(event.eventId, "ARCHIVED");
     problem(
-        writeMemo(event.owner, path, "x", 2, "req-archived"),
+        writeMemo(event.owner, path, "x", 1, "req-archived"),
         409,
         "EVENT_ARCHIVED",
         "req-archived");
     lifecycle(event.eventId, "ACTIVE");
     jdbc.update("UPDATE applications SET status = 'WITHDRAWN' WHERE id = ?", seeded.applicationId);
     problem(
-        writeMemo(event.owner, path, "x", 2, "req-withdrawn"),
+        writeMemo(event.owner, path, "x", 1, "req-withdrawn"),
         409,
         "INVALID_STATE_TRANSITION",
         "req-withdrawn");
@@ -451,7 +448,7 @@ class ApplicationReadHttpIT {
                 .get("operation")
                 .get("memo")
                 .asString())
-        .isEqualTo("행사 후 정정");
+        .isEqualTo("매니저 메모");
   }
 
   @Test

@@ -25,6 +25,7 @@ export function WithdrawApplication({
   row,
   name,
   blocked,
+  closed = false,
   onWithdrawn,
   onDialog,
 }: {
@@ -32,6 +33,8 @@ export function WithdrawApplication({
   row: TableRow;
   name: string;
   blocked: string | null;
+  /** The event is ended or archived: the button is disabled and the drawer says why once. */
+  closed?: boolean;
   onWithdrawn: (message: string) => void;
   /** Tells the drawer a dialog is open over it, so its own Esc and Tab handling stands aside. */
   onDialog?: (open: boolean) => void;
@@ -73,10 +76,10 @@ export function WithdrawApplication({
   return (
     <>
       <div className="withdraw__action">
-        <Button type="button" variant="danger-text" size={32} disabled={Boolean(blocked)} onClick={() => setAsking(true)}>
+        <Button type="button" variant="danger-text" size={32} disabled={closed || Boolean(blocked)} onClick={() => setAsking(true)}>
           신청 취소
         </Button>
-        <span className="withdraw__hint">{blocked ?? "못 오게 된 사람, 잘못 낸 신청을 명단에서 빼요. 나중에 되돌릴 수 있어요."}</span>
+        {closed ? null : <span className="withdraw__hint">{blocked ?? "못 오게 된 사람, 잘못 낸 신청을 명단에서 빼요. 나중에 되돌릴 수 있어요."}</span>}
       </div>
       {asking ? (
         <ConfirmDialog

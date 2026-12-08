@@ -339,6 +339,10 @@ describe("event registration setup", () => {
     expect(screen.getByText("종료된 행사는 신청을 열 수 없어요.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "신청 열기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "신청 닫기" })).not.toBeInTheDocument();
+    // The server refuses question edits once ended (#802): the controls are gone, the questions stay.
+    expect(screen.queryByRole("button", { name: "직접 질문 추가" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "이름 수정" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "이름 사용" })).not.toBeInTheDocument();
   });
 
   it("stays read-only without FORM_WRITE", async () => {

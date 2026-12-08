@@ -3598,6 +3598,10 @@ D6 "참가자별 읽음과 운영자의 읽음 수"를 정했다. 중요한 공�
 
 고침(2026-12-07, #712): 로컬 확인에서 보관 해제한 공지가 아무도 안 읽었는데 "읽음 7/7"로 보였다. 보관이 알림을 읽음으로 바꿀 때 그 행에 `read_on_archive`를 표시하고(`V38__notification_read_on_archive.sql`, 더하기만), 읽음 수는 그 행을 안 읽은 것으로 센다. 참가자 화면의 읽음 상태(§6)는 그대로다. 그 참가자가 나중에 상세를 열거나 알림함에서 읽음으로 하면 표시가 지워져 읽음으로 센다.
 
+### Follow-up (2026-12-08, #802)
+
+종료 뒤 쓰기 기준: ENDED에서는 공지(위 11번)와 회고만 쓰고, 질문·설정·행사 정보·응답 수정·메모·명단 시트·참가자 설정·PIN 초기화는 409 `EVENT_ENDED`다. ARCHIVED는 공지를 포함해 모두 409 `EVENT_ARCHIVED`다. 할 일·초대·Owner 이전은 운영 관리라 ARCHIVED만 막는다(DEC-063).
+
 ---
 
 ## DEC-083 — 조원은 같은 조의 이름·또래·성별을 보고, 조장은 조원의 신청 답·전화번호·도착·참석 구간·방을 보며, 조장의 전화번호 열람은 `privacy_logs`에 남는다
@@ -3724,7 +3728,8 @@ DEC-072 §6은 일반 참가자에게 조원 명단을 주지 않고 조장에�
 **3. 되돌리기는 같은 행을 다시 `SUBMITTED`로 바꾼다.**
 - 되돌릴 수 있는 것은 그 참가자의 **마지막 revision이 `WITHDRAWN`일 때**뿐이다. 그 사이 다른 `SUBMITTED`가 생길 수는 없다: 전화번호 하나가 참가자 한 명이라 같은 전화의 새 신청은 같은 참가자에게 가고(5), 운영자 직접 추가(A12)도 같은 전화면 같은 참가자를 쓴다. DB의 부분 유일 색인이 마지막 방어선이다(어기면 `409 CONFLICT`).
 - **조 배정은 돌아오지 않는다**(취소 때 지웠으므로, DEC-044). 되돌린 사람은 미배정이고, 응답과 화면이 "이전 조"를 참고로 보여 준다(그 조가 지워졌으면 없다). 조장 표시도 돌아오지 않는다.
-- **공개본에서도 돌아오지 않는다.** 공개 스냅샷에는 취소 전의 조·조장 표시가 그대로 남아 있으므로, 공개본을 읽을 때 "그 공개 뒤에 취소로 배정이 지워진 사람"(`group_assignment_logs` cause `WITHDRAWN`, 공개 시각 이후)을 스냅샷에서 뺀다. 되돌린 사람은 다음 공개 전까지 공개본에서 미배정이고, 참가자 내 조도 `UNASSIGNED`다. 저장된 스냅샷 행은 바꾸지 않는다. (2026-11-20 실제 클릭에서 찾음: 이 규칙이 없으면 되돌린 조장이 공개본에서 예전 조의 조장으로 다시 보였다.)
+- **공개본에서도 돌아오지 않는다.** 공개 스냅샷에는 취소 전의 조·조장 표시가 그대로 남아 있으므로, 공개본을 읽을 때 "그 공개 뒤에 신청이 취소된 사람"을 스냅샷에서 뺀다. 되돌린 사람은 다음 공개 전까지 공개본에서 미배정이고, 참가자 내 조도 `UNASSIGNED`다. 저장된 스냅샷 행은 바꾸지 않는다. (2026-11-20 실제 클릭에서 찾음: 이 규칙이 없으면 되돌린 조장이 공개본에서 예전 조의 조장으로 다시 보였다.)
+- **판정 기준은 한 곳이다 (2026-12-08, [#805](https://github.com/BeomhyunPark/SCENE/issues/805)).** "그 공개 시각 이후 `application_status_logs`에 `WITHDRAWN`이 있는 사람"(`ApplicationStatusChanges.withdrawnSince`)을 조·방 공개본 모두에서 빼고, 참가자 조·방 카드, 조원 상세 권한, 데스크 방 안내, 운영자 공개 조·방 보기, 다음 공개 비교·알림, `LEADERS` 조장 판정(`ParticipantAudience`)이 모두 이 공개본을 읽는다. 처음에는 배정 이력(`group_assignment_logs`/`room_assignment_logs` cause `WITHDRAWN`)을 봤는데, 공개 뒤 작업본에서 미배정으로 옮겼거나 조·방을 지운 다음 취소하면 그 행이 없어 되돌리기·다시 신청 때 옛 조·방·조장 표시가 돌아왔고, `LEADERS` 판정은 스냅샷을 직접 읽어 규칙이 없었다. 되돌리기·다시 신청은 공개본이 있는 `GROUPS`/`ROOMS` 갱신 값도 올린다. 다음 공개에서 계속 미배정이면 그 사람에게 알림이 없고, 새로 배정됐으면 "정해졌어요" 알림이 간다.
 - 체크인 기록은 지우지 않았으므로 도착 체크인한 사람을 되돌리면 도착이 다시 보인다.
 - 세션은 돌아오지 않는다. 참가자는 이름·전화번호·6자리로 다시 들어온다. "다시 신청 막기"로 취소했으면 6자리가 무효라 운영자가 6자리를 초기화해 줘야 들어온다(응답 `reapplyBlocked`).
 
@@ -3791,7 +3796,7 @@ DEC-072 §6은 일반 참가자에게 조원 명단을 주지 않고 조장에�
 - 서버: Flyway `V21`이 `application_status_logs`를 만들고 `group_assignment_logs.cause`에 `WITHDRAWN`을 더한다(추가만 하는 모양이라 옛 코드로 되돌려도 동작한다). 경로 `POST …/applications/{applicationId}/withdraw`·`…/restore`, 참가 현황 표의 `withdrawn[]`, 신청 상세의 `withdrawal`, 공개 신청 응답의 `restored`. 계약은 [backend/docs/api.md](../../backend/docs/api.md) "신청 취소와 되돌리기"다.
 - 집계·편성판(작업본·공개본·조장)·체크인(현황·명단·QR·수동)·CSV·참가 현황 표·참가자 들어오기가 같은 결과를 내는지는 통합 테스트 하나(`ApplicationWithdrawalHttpIT`)가 함께 묶는다. 새 읽기 경로를 만들 때 "`SUBMITTED`만 읽는다"를 지키고 이 테스트에 한 줄을 더한다.
 - 참가자 판정 "`SUBMITTED` 신청이 있는 참가자"는 세션 조회(`ParticipantSessionQueryMapper.findByTokenHash`)에도 들어간다. 2주차 참가자 경로는 `ParticipantSessionCookie.require()`만 쓰면 된다.
-- 숙소(DEC-085, G2)는 `ApplicationWithdrawalService.withdraw`의 같은 트랜잭션에서 방 배정 행을 지우고 `room_assignment_logs`에 `WITHDRAWN`을 남긴다(조 배정의 `GroupService.removeWithdrawn`과 같은 모양). 방 공개본을 읽을 때도 §3의 공개본 규칙(공개 뒤 취소로 지워진 사람은 스냅샷에서 뺀다)을 따른다.
+- 숙소(DEC-085, G2)는 `ApplicationWithdrawalService.withdraw`의 같은 트랜잭션에서 방 배정 행을 지우고 `room_assignment_logs`에 `WITHDRAWN`을 남긴다(조 배정의 `GroupService.removeWithdrawn`과 같은 모양). 방 공개본을 읽을 때도 §3의 공개본 규칙(공개 뒤 신청이 취소된 사람은 스냅샷에서 뺀다)을 따른다.
 - 운영자 알림(I3)은 `ApplicationStatusChanged` 이벤트를 받는다. [참가자 홈 계약](../architecture/participant-home-contract.md) §7.2 운영자 알림 표에 `APPLICATION_RESTORED`를 더한다.
 
 ### Evidence
@@ -5172,7 +5177,7 @@ DEC-106 2번에 따라 1024px 미만 머리글은 작은 행사 이름 아래 �
 - 1024px 미만의 모든 행사 안 화면 머리글이 72px → 56px로 낮아진다. 행사 밖 화면(행사 목록 등)도 같은 머리글이라 함께 56px이 된다.
 - Figma 라이브 프로토타입은 DEC-106과 함께 나중에 맞춘다([#659](https://github.com/BeomhyunPark/SCENE/issues/659)).
 
-## DEC-108 — 도착 QR이 화면에 보이고 아직 체크인 전이면 3초마다 체크인 여부를 다시 읽고, 운영자 스캔은 체크인됨이면 1초 뒤 다음 사람으로 넘어간다
+## DEC-108 — 도착 QR이 화면에 보이고 아직 체크인 전이면 1초마다 체크인 여부를 다시 읽고, 운영자 스캔은 체크인됨이면 1초 뒤 다음 사람으로 넘어간다
 
 **Date:** 2026-12-08
 
@@ -5185,9 +5190,9 @@ DEC-071의 QR 체크인은 운영자가 결과마다 "다음 스캔"을 눌러�
 ### Decision
 
 1. **스캔 영역(#791).** 화면에 보이는 가운데 정사각의 80%(네모 틀 64%에 여유)만 잘라 한 변 최대 480px로 줄여 디코딩하고, 간격은 100ms다. iOS(qr-scanner 워커)·안드로이드(BarcodeDetector) 같은 경로다.
-2. **자동 넘김(#792).** 결과가 `CHECKED_IN`이면 "체크인됨"을 1초 보여 준 뒤 다음 스캔으로 간다. "다음 스캔" 버튼은 그대로 있어 먼저 눌러도 된다. "이미 체크인됨", SCENE QR 아님, 다른 행사, 취소된 신청, 확인 안 됨, 오프라인, 실패는 지금처럼 멈춘다. 방금 체크인된 QR은 8초 동안 다시 읽어도 무시해, 참가자가 휴대폰을 아직 들고 있어도 "이미 체크인됨"으로 덮이지 않는다.
+2. **자동 넘김(#792).** 결과가 `CHECKED_IN`이면 "체크인됨"을 1초 보여 준 뒤 다음 스캔으로 간다. "다음 스캔" 버튼은 그대로 있어 먼저 눌러도 된다. 이미 체크인된 QR(`ALREADY_CHECKED_IN`)도 같은 화면·진동·자동 넘김·8초 무시로 받되 이름 아래에 회색 작은 글씨 "이미 체크인됨" 한 줄만 더 보인다(시각·경고 색·멈춤·버튼 없음, 서버는 그대로, 새 기록 없음. 같은 화면에서 그 체크인을 취소하면 8초 무시를 풀어 바로 다시 찍힌다. 2026-12-08 사용자 결정, [#810](https://github.com/BeomhyunPark/SCENE/issues/810)). SCENE QR 아님, 다른 행사, 취소된 신청, 확인 안 됨, 오프라인, 실패는 지금처럼 멈춘다. 방금 체크인된 QR은 8초 동안 다시 읽어도 무시해, 참가자가 휴대폰을 아직 들고 있어도 "이미 체크인됨"으로 덮이지 않는다.
 3. **성공 신호.** 체크인됨에 짧은 진동(60ms, `navigator.vibrate`가 있는 기기 — 안드로이드)만 준다. 소리는 넣지 않는다: 접수처가 시끄럽고, iOS는 첫 터치 전 소리를 막으며, 화면 말·신호를 최소로 둔다. 화면 문구는 늘리지 않는다.
-4. **참가자 확인(#793).** 도착 QR 카드가 화면에 보이고(IntersectionObserver), 상태가 `AVAILABLE`이고, 아직 체크인 전인 동안만 기존 `GET /participant/check-in`을 3초마다 다시 읽는다. 체크인되면 이미 있는 "도착 확인됨 · 시각"이 QR 위에 뜨고 다시 읽기를 멈춘다. 화면이 숨겨지면(TanStack의 백그라운드 멈춤) 멈추고, 스크롤해 카드가 안 보여도 멈춘다. 새 실시간 연결(SSE·WebSocket·푸시)은 만들지 않는다. 문구는 기존 "도착 확인됨"을 그대로 쓴다.
+4. **참가자 확인(#793).** 도착 QR 카드가 화면에 보이고(IntersectionObserver), 상태가 `AVAILABLE`이고, 아직 체크인 전인 동안만 기존 `GET /participant/check-in`을 1초마다 다시 읽는다(처음 3초였으나 사용자 결정으로 1초, [#814](https://github.com/BeomhyunPark/SCENE/issues/814)). 체크인되면 이미 있는 "도착 확인됨 · 시각"이 QR 위에 뜨고 다시 읽기를 멈춘다. 화면이 숨겨지면(TanStack의 백그라운드 멈춤) 멈추고, 스크롤해 카드가 안 보여도 멈춘다. 새 실시간 연결(SSE·WebSocket·푸시)은 만들지 않는다. 문구는 기존 "도착 확인됨"을 그대로 쓴다.
 
 ### Consequences
 
@@ -5222,6 +5227,41 @@ DEC-095의 열림 판단(`RegistrationWindow`)은 "신청 받기" 스위치와 �
 ### Consequences
 
 서버 `RegistrationWindow`(종료일 포함 판단), `PublicFormService.requireOpen`, `PublicApplicationService`, `ParticipantApplicationService.editsOpen`, `OperatorFormService`의 `registration`, `EntryService`(공유 주소가 신청서 대신 들어오기로 보낸다), `EventLifecycleService`(END가 스위치를 끔). 데이터 변경 없음. 화면 `RegistrationPeriod`의 안내 한 줄.
+
+## DEC-110 — 참가자는 도착 체크인을 마친 뒤에 자기 조와 숙소를 본다. 조장은 체크인 전에도 자기 조를 보지만 숙소는 체크인 뒤다
+
+**Date:** 2026-12-08
+
+**Status:** ACCEPTED (사용자 결정 2026-12-08. 이슈 [#812](https://github.com/BeomhyunPark/SCENE/issues/812). 번호는 조정 세션 배정 없이 다음 번호를 썼다)
+
+### Context
+
+조·방을 공개하면 신청한 모든 참가자가 곧바로 자기 조·조장·조원과 방·룸메이트를 볼 수 있었고, 공개 알림·푸시도 그 내용을 바로 보냈다. 사용자는 신청자가 신청 뒤에는 "신청되었다"는 것만 알면 되고, 조와 숙소는 현장에 도착해 체크인한 뒤에 알려 주기로 정했다.
+
+### Decision
+
+1. **체크인 전에 보이는 것:** 신청 완료 상태, 도착 QR, 일정표, 공지. 일정과 공지는 출발·준비물 안내로 쓰이므로 계속 보인다.
+2. **체크인의 뜻:** 그 참가자의 지금 체크인 상태가 `CHECKED_IN`인 것이다. QR이든 수동이든 같다. 운영자가 체크인을 취소하면 다시 숨긴다.
+3. **조:** 체크인 전 참가자의 `GET /participant/group`은 `BEFORE_CHECK_IN`만 돌려준다(조 이름·조장·조원·공개 시각 없음). 예외는 가장 최근 조 공개본의 조장이다. 조장은 체크인 전에도 자기 조·조원·`leaderView`·조원 상세를 지금처럼 본다. 조장 표시가 빠진 공개가 나오면 그 사람도 체크인 전에는 숨겨진다.
+4. **숙소:** 체크인 전에는 조장도 `GET /participant/rooms`가 `BEFORE_CHECK_IN`이다. 체크인 전 조장의 `leaderView`·조원 상세의 `room`도 `null`이다(조원 방을 보면 자기 방을 짐작할 수 있으므로 통째로 가린다).
+5. **판정은 한 곳:** 서버 `PlacementReveal`(체크인 패키지)이 정한다. 참가자 조·조원 상세·숙소 읽기와 조·방 공개 알림이 모두 여기에 묻는다. `LEADERS` 일정·공지 대상 판정(`ParticipantAudience`)은 바꾸지 않는다.
+6. **알림:** 조 공개 알림 `GROUP_PUBLISHED`는 체크인했거나 새 공개본의 조장인 사람에게만, 숙소 공개 알림 `ROOM_PUBLISHED`는 체크인한 사람에게만 만든다(웹 푸시도 이 알림을 따른다). 나머지는 **보내지 않는다.** 내용 없는 알림("배정됐어요, 체크인하면 보여요")은 만들지 않는다: 체크인 전 참가자는 그 알림을 눌러도 볼 것이 없고, 지금 코드는 받는 사람을 고르는 한 줄로 끝나 알림 문구·대상 종류를 새로 만들 필요가 없다. 체크인 뒤에는 아래 7로 화면이 바로 열리므로 따로 알림을 보내지 않는다.
+7. **화면:** 홈은 조·숙소가 모두 켜져 있으면 "조·숙소" 카드 한 줄 "도착 체크인을 하면 조와 숙소를 알려 드려요."로 두 카드를 대신한다. 조장은 조 카드는 그대로, 숙소 카드에 "도착 체크인을 하면 숙소를 알려 드려요." 한 줄. 내 조 탭·숙소 화면도 같은 한 줄이다. 체크인되면 새로 고침 없이 열린다: 도착 QR 카드의 체크인 확인(DEC-108, 1초 간격)이 체크인을 보는 순간 내 조·숙소를 다시 읽고, 참가자 갱신 값 `updates.checkIn`이 바뀔 때도 내 조·숙소를 다시 읽는다(체크인 취소도 같다).
+8. **오프라인 사본:** B6 오프라인 사본은 원래 내 조·숙소를 저장하지 않는다(홈·일정·공지·도착 QR만). 이 기준 그대로 두고 테스트로 묶는다.
+9. **`features`:** `features.groups`·`rooms`는 "그 영역이 켜져 있다"는 뜻 그대로 둔다. 체크인 전 여부는 각 응답의 `status`가 한 곳에서 알린다(홈에 같은 값을 두 번 두지 않는다).
+
+### Alternatives
+
+- **화면에서만 숨기기:** API 응답에 조·방이 그대로 남아 기준이 지켜지지 않는다.
+- **체크인 전 알림을 내용 없이 보내기:** 눌러도 열 것이 없고, 문구·대상 종류가 하나 더 생긴다.
+- **조장도 체크인 전에는 숨기기:** 조장은 출발 전에 조원 연락·현황을 챙겨야 해서 사용자가 예외로 정했다.
+
+### Consequences
+
+- 서버: `PlacementReveal`, `CheckInRepository.checkedInIds`(`CheckInMapper.findCheckedInIds`), `ParticipantGroupService`(`BEFORE_CHECK_IN`, 조장 방 가림), `ParticipantRoomService`, `GroupService`·`RoomService`의 공개 알림 받는 사람. 데이터 변경 없음.
+- 화면: `GroupCard`·`RoomCard`·`ParticipantGroup`(내 조 탭)·`RoomsScreen`(문구는 `roomText.ts`), `updateTargets.ts`의 `checkIn`, `ParticipantCheckIn.tsx`의 체크인 변화 감지, 목업 핸들러.
+- 테스트: `CheckInRevealHttpIT`(체크인 전 일반·조장, 체크인·취소, 재공개 알림), 화면 `CheckInReveal.test.tsx`. 기존 조·방 통합 테스트는 참가자를 체크인시킨 뒤 읽는다(`support/CheckIns`).
+- 열린 PR #808(공개본에서 공개 뒤 취소한 사람 빼기)과 같은 영역이지만 다른 층이다. #808은 공개본을 읽는 저장소(`GroupRepository`·`RoomRepository`·`ParticipantAudience`)를 바꾸고, 이 결정은 그 결과를 참가자에게 보여 줄지(서비스)를 정한다. 두 판정은 차례로 적용된다(공개본에서 빠진 사람은 체크인해도 `UNASSIGNED`).
 
 ---
 

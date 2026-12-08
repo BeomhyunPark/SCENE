@@ -17,11 +17,14 @@ export function SignInReset({
   eventId,
   participantId,
   eventStatus,
+  quiet = false,
   mayWrite,
 }: {
   eventId: string;
   participantId: string;
   eventStatus: LifecycleStatus;
+  /** The drawer already says the event is closed, so no reason is shown here. */
+  quiet?: boolean;
   mayWrite: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -31,8 +34,8 @@ export function SignInReset({
   const [done, setDone] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const blocked =
-    eventStatus === "ARCHIVED"
-      ? "보관된 행사는 바꿀 수 없어요."
+    eventStatus === "ENDED" || eventStatus === "ARCHIVED"
+      ? "끝나거나 보관된 행사는 바꿀 수 없어요."
       : !mayWrite
         ? "참가자 정보를 고칠 권한이 있는 운영자만 바꿀 수 있어요."
         : !participantId
@@ -86,7 +89,7 @@ export function SignInReset({
             <p className="operation-drawer__saved" role="status">
               생년월일로 들어오게 했어요.
             </p>
-          ) : (
+          ) : quiet ? null : (
             <p className="operation-drawer__hint">{blocked ?? "카카오로 들어올 수 없는 사람에게 써요."}</p>
           )}
           <div>
@@ -116,7 +119,7 @@ export function SignInReset({
 
 function saveFailure(error: unknown): string {
   if (isApiError(error, "FORBIDDEN")) return "바꿀 권한이 없어요.";
-  if (isApiError(error, "EVENT_ARCHIVED")) return "보관된 행사는 바꿀 수 없어요.";
+  if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) return "끝나거나 보관된 행사는 바꿀 수 없어요.";
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "참가자를 찾을 수 없어요.";
   if (isApiError(error, "VALIDATION_FAILED")) return "생년월일을 다시 확인해 주세요.";
   return "저장하지 못했어요. 잠시 후 다시 시도해 주세요.";

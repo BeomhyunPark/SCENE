@@ -1,5 +1,6 @@
 package app.scene.event.group;
 
+import app.scene.event.application.ApplicationStatusChanges;
 import app.scene.event.group.mapper.GroupMapper;
 import app.scene.event.group.param.GroupParam;
 import java.time.Instant;
@@ -26,10 +27,12 @@ public class GroupRepository {
 
   private final GroupMapper groups;
   private final JsonMapper json;
+  private final ApplicationStatusChanges statuses;
 
-  public GroupRepository(GroupMapper groups, JsonMapper json) {
+  public GroupRepository(GroupMapper groups, JsonMapper json, ApplicationStatusChanges statuses) {
     this.groups = groups;
     this.json = json;
+    this.statuses = statuses;
   }
 
   /** 0 before the first change. */
@@ -205,10 +208,12 @@ public class GroupRepository {
   }
 
   /**
-   * The latest publication by insertion order, or empty before the first one. Members whose
-   * assignment a withdraw removed after that publication are left out of the snapshot read back
-   * (DEC-084 §3, DEC-044): a restored person must not get the old group or leader mark back from
-   * the old publication. The stored row is unchanged.
+   * The latest publication by insertion order, or empty before the first one. Members withdrawn
+   * after that publication ({@link ApplicationStatusChanges#withdrawnSince}) are left out of the
+   * snapshot read back (DEC-084 §3, DEC-044): a restored or reapplied person must not get the old
+   * group or leader mark back from the old publication. Every published group view, the participant
+   * group card, member detail and the {@code LEADERS} audience reads here. The stored row is
+   * unchanged.
    */
   public Optional<Publication> latestPublication(UUID spaceId, UUID eventId) {
     PublicationRow row = groups.findLatestPublication(GroupParam.of(spaceId, eventId));
@@ -216,9 +221,7 @@ public class GroupRepository {
       return Optional.empty();
     }
     Snapshot snapshot = json.readValue(row.snapshot(), Snapshot.class);
-    Set<UUID> removed =
-        new HashSet<>(
-            groups.findWithdrawnSince(GroupParam.of(spaceId, eventId).at(row.publishedAt())));
+    Set<UUID> removed = statuses.withdrawnSince(spaceId, eventId, row.publishedAt());
     if (!removed.isEmpty()) {
       List<Snapshot.SnapshotGroup> kept = new ArrayList<>();
       for (Snapshot.SnapshotGroup group : snapshot.groups()) {
@@ -240,6 +243,29 @@ public class GroupRepository {
             row.publishedAt(),
             row.publishedByDisplayName(),
             snapshot));
+  }
+
+  /**
+   * Participants marked leader in the latest publication as {@link #latestPublication} reads it, so
+   * a person withdrawn after it is not a leader even when restored. Empty before the first one.
+   */
+  public Set<UUID> publishedLeaderIds(UUID spaceId, UUID eventId) {
+    return latestPublication(spaceId, eventId)
+        .map(
+            publication -> {
+              Set<UUID> leaders = new HashSet<>();
+              publication
+                  .snapshot()
+                  .placements()
+                  .forEach(
+                      (participantId, placement) -> {
+                        if (placement.leader()) {
+                          leaders.add(participantId);
+                        }
+                      });
+              return Set.copyOf(leaders);
+            })
+        .orElse(Set.of());
   }
 
   public void insertPublication(

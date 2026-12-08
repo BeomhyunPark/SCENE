@@ -30,8 +30,8 @@
 | 지금·다음 일정 | `features.schedule` | `schedule` | 지금 진행 중인 항목(없으면 생략)과 다음 항목 하나. 계산은 화면이 한다(§6) |
 | 최신 공지 | `features.notices` | `notices` | 고정 공지와 최신 공지 최대 2건 |
 | 도착 QR | 늘 | `check-in` | api.md "체크인"의 참가자 QR 그대로 |
-| 내 조 | `features.groups` | `group` | 조 이름·조장 이름. 조장이면 "조원 현황" 바로가기 |
-| 숙소 | `features.rooms` | [`GET /participant/rooms`](../../backend/docs/api.md#get-apiv1participantrooms)(DEC-085, #457) | `ASSIGNED`면 방 이름·위치 메모와 같은 방 사람 이름(나 빼고 최대 5명 + "외 N명", `myRoom.members`가 `null`이면 생략). `rosterScope`가 `ALL`이면 "전체 방 배정표" 버튼(같은 응답의 `rooms`로 그린다). `UNASSIGNED`는 `notLodging`이면 "숙박하지 않는 것으로 신청했어요", 아니면 "숙소를 정하고 있어요". `NOT_PUBLISHED`는 빈 상태 "숙소가 정해지면 여기에 보여요". `NOT_ELIGIBLE`은 카드 없음 |
+| 내 조 | `features.groups` | `group` | 조 이름·조장 이름. 조장이면 "조원 현황" 바로가기. `BEFORE_CHECK_IN`(DEC-110)이면 한 줄 "도착 체크인을 하면 조를 알려 드려요"이고, 숙소도 켜져 있으면 카드 제목 "조·숙소"에 "도착 체크인을 하면 조와 숙소를 알려 드려요" 한 줄로 숙소 카드를 대신한다 |
+| 숙소 | `features.rooms` | [`GET /participant/rooms`](../../backend/docs/api.md#get-apiv1participantrooms)(DEC-085, #457) | `ASSIGNED`면 방 이름·위치 메모와 같은 방 사람 이름(나 빼고 최대 5명 + "외 N명", `myRoom.members`가 `null`이면 생략). `rosterScope`가 `ALL`이면 "전체 방 배정표" 버튼(같은 응답의 `rooms`로 그린다). `UNASSIGNED`는 `notLodging`이면 "숙박하지 않는 것으로 신청했어요", 아니면 "숙소를 정하고 있어요". `NOT_PUBLISHED`는 빈 상태 "숙소가 정해지면 여기에 보여요". `BEFORE_CHECK_IN`(DEC-110)은 조장일 때만 카드 "도착 체크인을 하면 숙소를 알려 드려요", 아니면 조 카드가 함께 알린다. `NOT_ELIGIBLE`은 카드 없음 |
 | ~~다음 식사~~ | — | — | **1월에는 쓰지 않는다**(식사 순서 보류, 사용자 결정 2026-11-20, DEC-080 Follow-up 2026-11-20). 카드를 만들지 않는다. 보류 전 계획: `features.mealOrder`일 때 `schedule` + `meal-order`로 다음 식사 시각과 우리 조 순서 |
 
 ## 2. 기능 영역(`features`)
@@ -127,8 +127,8 @@ api.md로 옮겼다([참가자 홈·갱신 확인·알림](../../backend/docs/ap
 | `NOTICE_UPDATED` | `NOTICE` | 같음 | 발행된 공지를 고치며 운영자가 "다시 알림"을 고를 때만 |
 | `SCHEDULE_PUBLISHED` | `SCHEDULE` | 활성 참가자 전원 | 일정표 첫 공개(DEC-081) |
 | `SCHEDULE_CHANGED` | `SCHEDULE` | 바뀐 항목을 볼 수 있는 활성 참가자 | 두 번째 이후 공개에서 운영자가 알림을 끄지 않았을 때 |
-| `GROUP_PUBLISHED` | `GROUP` | 공개본에서 조·조장 표시가 바뀐 활성 참가자(처음이면 배정된 전원) | 조 편성 공개 |
-| `ROOM_PUBLISHED` | `ROOM`(받는 사람의 방, 빠졌으면 `null`) | 첫 공개는 공개본에 방이 있는 활성 참가자, 그 뒤에는 방이 바뀐(새로 배정·이동·빠짐) 사람과 방 이름·위치 메모가 바뀐 사람(api.md "숙소") | 숙소 공개에서 운영자가 알림을 끄지 않았을 때 |
+| `GROUP_PUBLISHED` | `GROUP` | 공개본에서 조·조장 표시가 바뀐 활성 참가자(처음이면 배정된 전원) 가운데 도착 체크인했거나 새 공개본의 조장인 사람(DEC-110) | 조 편성 공개 |
+| `ROOM_PUBLISHED` | `ROOM`(받는 사람의 방, 빠졌으면 `null`) | 첫 공개는 공개본에 방이 있는 활성 참가자, 그 뒤에는 방이 바뀐(새로 배정·이동·빠짐) 사람과 방 이름·위치 메모가 바뀐 사람(api.md "숙소"). 모두 도착 체크인한 사람만(DEC-110) | 숙소 공개에서 운영자가 알림을 끄지 않았을 때 |
 | `MEAL_ORDER_PUBLISHED` | `MEAL_ORDER` | H1에서 정함 | 식사 순서 공개. **1월에는 만들지 않는다**(보류) |
 | `APPLICATION_UPDATED_BY_OPERATOR` | `APPLICATION` | 그 신청의 참가자 | 운영자가 내 신청을 고칠 때(A12) |
 

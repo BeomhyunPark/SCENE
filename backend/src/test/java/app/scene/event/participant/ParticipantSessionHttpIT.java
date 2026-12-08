@@ -291,6 +291,31 @@ class ParticipantSessionHttpIT {
         "VALIDATION_FAILED");
   }
 
+  /**
+   * Setting the birth date (DEC-111 §8) changes a participant's sign-in: closed once the event is
+   * ENDED or ARCHIVED (#802).
+   */
+  @Test
+  void operatorResetIsRefusedOnceTheEventIsEndedOrArchived() throws Exception {
+    Held event = openEvent("Pin reset late owner");
+    Opened form = acceptingForm(event);
+    MvcResult submitted = submitResult(form, "서", "010-7878-9090", PIN, 201);
+    UUID participantId =
+        UUID.fromString(
+            json.readTree(submitted.getResponse().getContentAsString())
+                .get("participantId")
+                .asString());
+    String path =
+        "/api/v1/operator/events/" + form.eventId + "/participants/" + participantId + "/sign-in";
+    String body = "{\"birthDate\":\"19990101\"}";
+    int audits = auditCount(form.eventId);
+    jdbc.update("UPDATE events SET lifecycle_status = 'ENDED' WHERE id = ?", form.eventId);
+    problem(write(put(path), event.owner, body), 409, "EVENT_ENDED");
+    jdbc.update("UPDATE events SET lifecycle_status = 'ARCHIVED' WHERE id = ?", form.eventId);
+    problem(write(put(path), event.owner, body), 409, "EVENT_ARCHIVED");
+    assertThat(auditCount(form.eventId)).isEqualTo(audits);
+  }
+
   @Test
   void operatorSetsTheBirthDateEndingSessionsAndTheLock() throws Exception {
     Held event = openEvent("Birth reset owner");

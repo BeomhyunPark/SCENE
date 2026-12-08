@@ -209,8 +209,8 @@ describe("현재 운영 정보 수정 drawer (#337)", () => {
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/participants`);
     const drawer = await openDrawer("김하나");
-    expect(within(drawer).getByLabelText("운영 메모")).toHaveAttribute("readonly");
-    expect(within(drawer).getAllByText(/보관된 행사는 운영 메모를 고칠 수 없어요/).length).toBeGreaterThan(0);
+    expect(within(drawer).getByLabelText("운영 메모")).toBeDisabled();
+    expect(within(drawer).getAllByText(/끝나거나 보관된 행사는 운영 정보를 바꿀 수 없어요/)).toHaveLength(1);
     expect(within(drawer).getByLabelText("조 배정")).toBeDisabled();
   });
 
@@ -402,6 +402,9 @@ describe("신청 취소와 되돌리기 (DEC-084, #421)", () => {
     openApp(`/events/${EVENT}/participants`);
     const drawer = await openDrawer("김하나");
     expect(within(drawer).getByRole("button", { name: "신청 취소" })).toBeDisabled();
-    expect(within(drawer).getByText(/끝나거나 보관된 행사는 참가 상태를 바꿀 수 없어요/)).toBeInTheDocument();
+    expect(within(drawer).getAllByText(/끝나거나 보관된 행사는/)).toHaveLength(1);
+    expect(within(drawer).getByText(/끝나거나 보관된 행사는 운영 정보를 바꿀 수 없어요/)).toBeInTheDocument();
+    expect(within(drawer).getByRole("button", { name: "생년월일로 들어오게 하기" })).toBeDisabled();
+    expect(within(drawer).getByLabelText("운영 메모")).toBeDisabled();
   });
 });

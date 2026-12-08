@@ -97,7 +97,7 @@ function Applicants({
       <ApplicantTable
         eventId={eventId}
         table={table.data}
-        mayWrite={effective.includes("PARTICIPANT_WRITE") && eventStatus !== "ARCHIVED"}
+        mayWrite={effective.includes("PARTICIPANT_WRITE") && eventStatus !== "ENDED" && eventStatus !== "ARCHIVED"}
         onEdit={mayEdit ? (row: TableRow) => setEditing(row.applicationId) : undefined}
         withdrawnPanel={
           <WithdrawnList

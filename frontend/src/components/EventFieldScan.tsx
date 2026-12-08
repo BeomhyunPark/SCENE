@@ -3,7 +3,6 @@ import { isCheckInQr, type CheckInResult } from "../api/checkIns";
 import { deskRoomText } from "../api/deskRoom";
 import { isApiError } from "../api/errors";
 import { Button } from "./Button";
-import { formatPublishedAt } from "./eventFormat";
 import { participantLabel } from "./participantLabel";
 import { CameraError, startQrCamera, type CameraFailure } from "./qrCamera";
 import { isEventBlocked, type ActionDelivery, type CheckInAction } from "./useCheckInQueue";
@@ -22,7 +21,7 @@ const SUCCESS_REPEAT_MS = 8000;
 const SUCCESS_VIBRATE_MS = 60;
 
 type Outcome =
-  | { kind: "checked-in" | "already"; result: CheckInResult }
+  | { kind: "checked-in"; result: CheckInResult; already?: boolean }
   | { kind: "offline"; code: string }
   | { kind: "not-scene" | "not-event" | "withdrawn" | "forbidden" | "unconfirmed" | "failed" };
 
@@ -34,7 +33,8 @@ type CameraState = "starting" | "live" | CameraFailure;
  * Values without the SCENE prefix never reach the server. Requests go through the page's check-in queue
  * (#287): the same QR keeps its Idempotency-Key until the server answers, so scanning it again after
  * "확인 안 됨" resends rather than checking in twice. 체크인됨 goes on to the next read after
- * AUTO_NEXT_MS; anything else stays until "다음 스캔" (#792). The camera stops when this unmounts. Copy is a draft.
+ * AUTO_NEXT_MS, and so does a QR that was already checked in: the server answers ALREADY_CHECKED_IN without a
+ * new record and the screen treats it the same (#792); anything else stays until "다음 스캔". The camera stops when this unmounts. Copy is a draft.
  */
 export function FieldScan({
   submit,
@@ -42,6 +42,7 @@ export function FieldScan({
   onClose,
   onSearchInstead,
   onEventBlocked,
+  cancelled,
 }: {
   /** The page's useCheckInQueue; it also reloads the summary and roster after an answer. */
   submit: (action: CheckInAction) => Promise<ActionDelivery>;
@@ -51,6 +52,8 @@ export function FieldScan({
   onSearchInstead: () => void;
   /** The event left ACTIVE: the page shows why and closes the scanner. */
   onEventBlocked: (error: unknown) => void;
+  /** A check-in cancelled on this page: that participant's QR is read again right away. `seq` makes repeats distinct. */
+  cancelled?: { participantId: string; seq: number } | null;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [camera, setCamera] = useState<CameraState>("starting");
@@ -59,7 +62,7 @@ export function FieldScan({
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const busy = useRef(false);
   /** The last QR handled and until when the same value is ignored. */
-  const last = useRef<{ code: string; until: number } | null>(null);
+  const last = useRef<{ code: string; until: number; participantId?: string } | null>(null);
   const mounted = useRef(true);
   const handler = useRef<(code: string) => void>(() => {});
   const answer = useRef<(delivery: ActionDelivery, code: string, shown: number) => void>(() => {});
@@ -78,10 +81,10 @@ export function FieldScan({
     if (!mounted.current || shown !== round.current) return;
     if (delivery.kind === "done") {
       const result = delivery.value as CheckInResult;
-      const checkedIn = result.result === "CHECKED_IN";
-      last.current = { code, until: Date.now() + (checkedIn ? SUCCESS_REPEAT_MS : REPEAT_MS) };
-      if (checkedIn) navigator.vibrate?.(SUCCESS_VIBRATE_MS);
-      setOutcome({ kind: checkedIn ? "checked-in" : "already", result });
+      // CHECKED_IN and ALREADY_CHECKED_IN look and act the same (#792).
+      last.current = { code, until: Date.now() + SUCCESS_REPEAT_MS, participantId: result.participant.participantId };
+      navigator.vibrate?.(SUCCESS_VIBRATE_MS);
+      setOutcome({ kind: "checked-in", result, already: result.result === "ALREADY_CHECKED_IN" });
       return;
     }
     if (delivery.kind === "refused" && isEventBlocked(delivery.error)) {
@@ -117,6 +120,11 @@ export function FieldScan({
     };
   });
 
+  // Cancelling a check-in on this page frees that participant's QR from the ignore window.
+  useEffect(() => {
+    if (cancelled && last.current?.participantId === cancelled.participantId) last.current = null;
+  }, [cancelled]);
+
   // An offline read is resent by the page's queue when the connection returns (#704). Asking the queue
   // for the same QR joins that resend rather than sending again, and its answer replaces "오프라인이에요".
   const offlineCode = outcome?.kind === "offline" ? outcome.code : null;
@@ -150,7 +158,7 @@ export function FieldScan({
   function next() {
     round.current += 1;
     setOutcome(null);
-    if (last.current) last.current = { code: last.current.code, until: Math.max(last.current.until, Date.now() + REPEAT_MS) };
+    if (last.current) last.current = { ...last.current, until: Math.max(last.current.until, Date.now() + REPEAT_MS) };
     busy.current = false;
   }
 
@@ -231,7 +239,7 @@ function ScanOutcome({
   useEffect(() => {
     box.current?.querySelector<HTMLButtonElement>(".event-field__scan-next")?.focus();
   }, []);
-  const person = outcome.kind === "checked-in" || outcome.kind === "already" ? outcome.result : null;
+  const person = outcome.kind === "checked-in" ? outcome.result : null;
   const copy = outcomeCopy(outcome);
   const group = person && groupOf ? groupOf(person.participant.participantId) : undefined;
   return (
@@ -244,6 +252,7 @@ function ScanOutcome({
       {person ? (
         <>
           <p className="event-field__scan-name">{participantLabel(person.participant)}</p>
+          {outcome.kind === "checked-in" && outcome.already ? <p className="event-field__scan-already">이미 체크인됨</p> : null}
           {group !== undefined ? (
             <p className="event-field__scan-group">
               <span className="event-field__scan-group-label">조</span> {group ?? "없음"}
@@ -275,11 +284,6 @@ function outcomeCopy(outcome: Outcome): { tone: "success" | "info" | "error"; la
   switch (outcome.kind) {
     case "checked-in":
       return { tone: "success", label: "체크인됨", detail: "또래와 이름이 맞는지 확인해 주세요." };
-    case "already": {
-      const check = outcome.result.checkIn;
-      const by = check.checkedInByDisplayName ? ` · ${check.checkedInByDisplayName}` : "";
-      return { tone: "info", label: "이미 체크인됨", detail: `처음 체크인 ${formatPublishedAt(check.checkedInAt, new Date())}${by}` };
-    }
     case "not-scene":
       return {
         tone: "error",
@@ -338,7 +342,7 @@ function cameraCopy(reason: CameraFailure): { title: string; detail: string } {
 
 function failureKind(
   error: unknown,
-): Exclude<Outcome["kind"], "checked-in" | "already" | "not-scene" | "unconfirmed" | "offline"> {
+): Exclude<Outcome["kind"], "checked-in" | "not-scene" | "unconfirmed" | "offline"> {
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "not-event";
   if (isApiError(error, "INVALID_STATE_TRANSITION") && error.extensions.reason === "APPLICATION_NOT_SUBMITTED") {
     return "withdrawn";

@@ -7,6 +7,7 @@ import { participantLabel } from "./participantLabel";
 import { useParticipantGroupQuery } from "./participant/groupQuery";
 import { koreaDate, slotCounts, spanText, todayMovements, type Movement } from "./participant/groupStatusView";
 import { participantPath } from "./participant/participantTabs";
+import { BEFORE_CHECK_IN_GROUP } from "./participant/roomText";
 import "./ParticipantGroup.css";
 import { RetryButton } from "./RetryButton";
 
@@ -71,6 +72,9 @@ export function ParticipantGroup({
 }
 
 function GroupBody({ eventId, data, name, now }: { eventId: string; data: GroupState; name: string; now: number }) {
+  if (data.status === "BEFORE_CHECK_IN") {
+    return <Notice title={BEFORE_CHECK_IN_GROUP} />;
+  }
   if (data.status === "NOT_PUBLISHED") {
     return (
       <Notice title="조 안내가 아직 열리지 않았어요" body="공개되면 이 화면에서 확인할 수 있어요." />
@@ -257,11 +261,11 @@ function arrivedText(at: string | null): string {
   return text ? `도착 ${text.split(" ").at(-1)}` : "도착";
 }
 
-function Notice({ title, body }: { title: string; body: string }) {
+function Notice({ title, body }: { title: string; body?: string }) {
   return (
     <div className="participant-group__notice">
       <p className="participant-group__notice-title">{title}</p>
-      <p className="participant-group__notice-body">{body}</p>
+      {body ? <p className="participant-group__notice-body">{body}</p> : null}
     </div>
   );
 }

@@ -12,9 +12,16 @@ export function roomMeta(room: { locationNote: string | null; genderLabel: strin
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+/** Before the arrival check-in (DEC-110): one line, no assignment. */
+export const BEFORE_CHECK_IN_BOTH = "도착 체크인을 하면 조와 숙소를 알려 드려요.";
+export const BEFORE_CHECK_IN_GROUP = "도착 체크인을 하면 조를 알려 드려요.";
+export const BEFORE_CHECK_IN_ROOM = "도착 체크인을 하면 숙소를 알려 드려요.";
+
 /** The sentence for a state without a room to show (participant-home-contract §1, DEC-085 §9). */
 export function roomStateNote(data: ParticipantRooms): string | null {
   switch (data.status) {
+    case "BEFORE_CHECK_IN":
+      return BEFORE_CHECK_IN_ROOM;
     case "NOT_ELIGIBLE":
       return "신청이 접수된 참가자에게 숙소가 보여요.";
     case "NOT_PUBLISHED":

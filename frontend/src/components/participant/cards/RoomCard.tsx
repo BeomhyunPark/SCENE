@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { EmptyNote, HomeCard } from "../HomeCard";
+import { useParticipantGroupQuery } from "../groupQuery";
 import { useParticipantFeed } from "../participantFeed";
 import { participantPath } from "../participantTabs";
 import { useParticipantRoomsQuery } from "../roomQuery";
@@ -14,13 +15,19 @@ const CARD_MATES = 5;
  * name and location, then up to five other people in it (name·또래·성별). "자세히" opens the 숙소
  * screen under the home tab; with `rosterScope: ALL` the card also offers the full room table there.
  * Same query as that screen; it reloads on `updates.rooms`. `NOT_ELIGIBLE` has no card.
+ *
+ * Before the arrival check-in (DEC-110) the group card already says "조와 숙소" in one line, so this
+ * card shows only for a leader, who sees the group early but the room after check-in.
  */
 export function RoomCard() {
-  const { eventId } = useParticipantFeed();
+  const { eventId, features } = useParticipantFeed();
   const query = useParticipantRoomsQuery(eventId);
+  const groupOn = Boolean(features?.groups);
+  const group = useParticipantGroupQuery(eventId, { enabled: groupOn });
   const to = participantPath(eventId, "home", "rooms");
   const data = query.data;
   if (data?.status === "NOT_ELIGIBLE") return null;
+  if (data?.status === "BEFORE_CHECK_IN" && groupOn && group.data?.status !== "ASSIGNED") return null;
 
   let body;
   if (!data) {

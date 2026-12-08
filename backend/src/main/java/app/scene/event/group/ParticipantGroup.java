@@ -25,6 +25,9 @@ public record ParticipantGroup(
   static final String ASSIGNED = "ASSIGNED";
   static final String NOT_ELIGIBLE = "NOT_ELIGIBLE";
 
+  /** Not checked in and not a leader in the latest publication (DEC-110): nothing else is set. */
+  static final String BEFORE_CHECK_IN = "BEFORE_CHECK_IN";
+
   static ParticipantGroup empty(String status, Instant publishedAt) {
     return new ParticipantGroup(status, publishedAt, null, false, false, null, null);
   }

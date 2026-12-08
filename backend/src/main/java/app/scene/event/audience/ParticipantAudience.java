@@ -1,6 +1,7 @@
 package app.scene.event.audience;
 
 import app.scene.event.audience.mapper.AudienceQueryMapper;
+import app.scene.event.group.GroupRepository;
 import app.scene.event.participant.ParticipantSelf;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -17,22 +18,26 @@ import org.springframework.stereotype.Component;
  *
  * <ul>
  *   <li>{@code ALL}: active participants.
- *   <li>{@code LEADERS}: active participants marked leader in the latest group publication. None
- *       before the first publication. A leader cleared by a later publication stops seeing them.
+ *   <li>{@code LEADERS}: active participants marked leader in the latest group publication as
+ *       {@link GroupRepository#publishedLeaderIds} reads it. None before the first publication. A
+ *       leader cleared by a later publication stops seeing them, and a leader withdrawn after the
+ *       publication is not one again when restored or reapplied (DEC-084 §3).
  *   <li>{@code STAFF} and unknown types: nobody.
  * </ul>
  *
- * <p>Reading a list: take one {@link Viewer} per request with {@link #viewer} (one SQL statement
- * for active and leader), then call {@link Viewer#sees} for each stored item. Making notifications:
- * {@link #participantIds} gives the active participants inside an audience at that moment.
+ * <p>Reading a list: take one {@link Viewer} per request with {@link #viewer}, then call {@link
+ * Viewer#sees} for each stored item. Making notifications: {@link #participantIds} gives the active
+ * participants inside an audience at that moment.
  */
 @Component
 public class ParticipantAudience {
 
   private final AudienceQueryMapper queries;
+  private final GroupRepository groups;
 
-  public ParticipantAudience(AudienceQueryMapper queries) {
+  public ParticipantAudience(AudienceQueryMapper queries, GroupRepository groups) {
     this.queries = queries;
+    this.groups = groups;
   }
 
   /** What one participant can see. Read once per request. */
@@ -41,26 +46,31 @@ public class ParticipantAudience {
   }
 
   public Viewer viewer(UUID spaceId, UUID eventId, UUID participantId) {
-    ViewerRow row = queries.findViewer(spaceId, eventId, participantId);
-    return new Viewer(row != null && row.active(), row != null && row.active() && row.leader());
+    boolean active = queries.isActive(spaceId, eventId, participantId);
+    return new Viewer(
+        active, active && groups.publishedLeaderIds(spaceId, eventId).contains(participantId));
   }
 
   /**
    * Active participant ids inside {@code audience} now, without duplicates, for notification
-   * recipients. {@code STAFF} and unknown types add nobody. At most two statements.
+   * recipients. {@code STAFF} and unknown types add nobody.
    */
   public List<UUID> participantIds(UUID spaceId, UUID eventId, Audience audience) {
     Set<UUID> out = new LinkedHashSet<>();
     if (audience.has(AudienceType.ALL)) {
       out.addAll(queries.findActiveIds(spaceId, eventId));
     } else if (audience.has(AudienceType.LEADERS)) {
-      out.addAll(queries.findActiveLeaderIds(spaceId, eventId));
+      Set<UUID> leaders = groups.publishedLeaderIds(spaceId, eventId);
+      if (!leaders.isEmpty()) {
+        for (UUID id : queries.findActiveIds(spaceId, eventId)) {
+          if (leaders.contains(id)) {
+            out.add(id);
+          }
+        }
+      }
     }
     return new ArrayList<>(out);
   }
-
-  /** Database row for {@link #viewer}. */
-  public record ViewerRow(boolean active, boolean leader) {}
 
   /** One participant's view: whether they are active and a published leader. */
   public record Viewer(boolean active, boolean leader) {

@@ -225,7 +225,12 @@ describe("participant poll (contract §5)", () => {
     await advance(30);
     expect(invalidate).not.toHaveBeenCalled();
     await advance(30);
-    expect(invalidatedKeys(invalidate)).toEqual([queryKeys.participantCheckIn(EVENT)]);
+    // A check-in opens 내 조·숙소 (DEC-110).
+    expect(invalidatedKeys(invalidate)).toEqual([
+      queryKeys.participantCheckIn(EVENT),
+      queryKeys.participantGroup(EVENT),
+      queryKeys.participantRooms(EVENT),
+    ]);
     invalidate.mockClear();
     await advance(30);
     expect(invalidatedKeys(invalidate)).toEqual([queryKeys.participantApplication(EVENT)]);

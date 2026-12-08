@@ -10,6 +10,7 @@ import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
+import app.scene.event.lifecycle.EventWriteGuard;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -24,13 +25,12 @@ import tools.jackson.databind.JsonNode;
 /**
  * "생년월일로 들어오게 하기" (DEC-111 §8). The operator enters the birth date the person told them. Needs
  * effective {@code PARTICIPANT_WRITE}. The order is 404 (event, participant) → 403 → 400 → 409
- * {@code EVENT_ARCHIVED}. Stores the hash, clears the Kakao link, ends every session of the
- * participant, unlocks the phone, and writes {@code PARTICIPANT_SIGN_IN_RESET} without the date.
+ * {@code EVENT_ENDED} or {@code EVENT_ARCHIVED} (EventWriteGuard). Stores the hash, clears the
+ * Kakao link, ends every session of the participant, unlocks the phone, and writes {@code
+ * PARTICIPANT_SIGN_IN_RESET} without the date.
  */
 @Service
 public class ParticipantSignInResetService {
-
-  private static final String ARCHIVED = "ARCHIVED";
 
   private final EventAccessGate gate;
   private final EventRepository events;
@@ -79,9 +79,7 @@ public class ParticipantSignInResetService {
     }
     String birthDate = birthDate(body);
     EventRow locked = events.getForUpdate(spaceId, eventId);
-    if (ARCHIVED.equals(locked.lifecycleStatus())) {
-      throw new SceneException(ErrorCode.EVENT_ARCHIVED);
-    }
+    EventWriteGuard.requireDataOpen(locked.lifecycleStatus());
     Instant now = clock.instant();
     participants.updateSignIn(spaceId, eventId, participantId, secrets.hash(birthDate), now);
     sessions.deleteByParticipant(spaceId, eventId, participantId, null);

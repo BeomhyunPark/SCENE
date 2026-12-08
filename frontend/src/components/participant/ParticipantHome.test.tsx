@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../App";
+import { seedCheckIn } from "../../mocks/checkInStore";
 import { localEvent, localUsers } from "../../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../../mocks/formStore";
 import { assign, createGroup, publish, readBoard } from "../../mocks/groupStore";
@@ -186,6 +187,8 @@ describe("participant home on the mock server", () => {
     });
     const issued = submitPublicApplication(EVENT, form.formId, { answers, birthDate: "20050315" });
     if ("code" in issued) throw new Error(issued.code);
+    // Arrived: the group shows only after the arrival check-in (DEC-110).
+    seedCheckIn(EVENT, issued.participantId);
     openApp();
     expect(await screen.findByText("Local event")).toBeInTheDocument();
     // A local event with no type turns only 일정·공지 on; groups appear once published.

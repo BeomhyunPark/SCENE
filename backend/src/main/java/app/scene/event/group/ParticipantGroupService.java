@@ -4,6 +4,7 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.application.MemberApplicationReader;
 import app.scene.event.application.MemberApplicationReader.MemberApplication;
+import app.scene.event.checkin.PlacementReveal;
 import app.scene.event.form.FormSetup;
 import app.scene.event.form.MealSlots;
 import app.scene.event.group.ParticipantGroup.Attendance;
@@ -35,7 +36,10 @@ import tools.jackson.databind.node.ObjectNode;
  * The signed-in participant's group in the latest publication (#300, DEC-072, DEC-083, #452). Reads
  * only the session's event and participant and only the latest publication; the event state does
  * not matter. A participant without a SUBMITTED application is {@code NOT_ELIGIBLE} before anything
- * else. Members who are not active any more drop out of every read.
+ * else. Members who are not active any more drop out of every read. Before the reader checks in the
+ * answer is {@code BEFORE_CHECK_IN} with nothing else, unless they are a leader in the latest
+ * publication; a leader's rooms (own list and member detail) also wait for their check-in ({@link
+ * PlacementReveal}, DEC-110).
  *
  * <ul>
  *   <li>Everyone in a group sees the group name, the leaders' names, and the publication time.
@@ -59,6 +63,7 @@ public class ParticipantGroupService {
   private final MemberApplicationReader applications;
   private final PrivacyLogs privacyLogs;
   private final PublishedRooms rooms;
+  private final PlacementReveal reveal;
   private final JsonMapper json;
 
   public ParticipantGroupService(
@@ -68,6 +73,7 @@ public class ParticipantGroupService {
       MemberApplicationReader applications,
       PrivacyLogs privacyLogs,
       PublishedRooms rooms,
+      PlacementReveal reveal,
       JsonMapper json) {
     this.groups = groups;
     this.board = board;
@@ -75,6 +81,7 @@ public class ParticipantGroupService {
     this.applications = applications;
     this.privacyLogs = privacyLogs;
     this.rooms = rooms;
+    this.reveal = reveal;
     this.json = json;
   }
 
@@ -87,11 +94,15 @@ public class ParticipantGroupService {
       return ParticipantGroup.empty(ParticipantGroup.NOT_ELIGIBLE, null);
     }
     Optional<Publication> latest = groups.latestPublication(spaceId, eventId);
+    Placement mine = latest.map(p -> p.snapshot().placements().get(selfId)).orElse(null);
+    boolean checkedIn = reveal.checkedIn(spaceId, eventId, selfId);
+    if (!PlacementReveal.seesGroup(checkedIn, mine != null && mine.leader())) {
+      return ParticipantGroup.empty(ParticipantGroup.BEFORE_CHECK_IN, null);
+    }
     if (latest.isEmpty()) {
       return ParticipantGroup.empty(ParticipantGroup.NOT_PUBLISHED, null);
     }
     Publication publication = latest.get();
-    Placement mine = publication.snapshot().placements().get(selfId);
     if (mine == null) {
       return ParticipantGroup.empty(ParticipantGroup.UNASSIGNED, publication.publishedAt());
     }
@@ -117,7 +128,10 @@ public class ParticipantGroupService {
                 member.row().participantId().equals(selfId)));
       }
     }
-    LeaderView leaderView = mine.leader() ? leaderView(spaceId, eventId, members) : null;
+    LeaderView leaderView =
+        mine.leader()
+            ? leaderView(spaceId, eventId, members, PlacementReveal.seesRoom(checkedIn))
+            : null;
     return new ParticipantGroup(
         ParticipantGroup.ASSIGNED,
         publication.publishedAt(),
@@ -185,6 +199,8 @@ public class ParticipantGroupService {
 
     JsonNode setup = board.setup(spaceId, eventId);
     List<MealSlots.Day> days = board.slotDays(spaceId, eventId, setup);
+    boolean roomsVisible =
+        PlacementReveal.seesRoom(reveal.checkedIn(spaceId, eventId, self.participantId()));
     List<ParticipantGroupMember.Answer> answers = new ArrayList<>();
     for (MemberApplicationReader.Answer answer : application.answers()) {
       answers.add(
@@ -206,7 +222,7 @@ public class ParticipantGroupService {
         phone ? row.phone() : null,
         checkIn(row),
         attendance(row, setup, days),
-        room(rooms.placements(spaceId, eventId).of(targetId)),
+        roomsVisible ? room(rooms.placements(spaceId, eventId).of(targetId)) : null,
         new ParticipantGroupMember.Application(
             application.submittedAt(),
             application.revisedAt(),
@@ -236,11 +252,13 @@ public class ParticipantGroupService {
     return members;
   }
 
-  private LeaderView leaderView(UUID spaceId, UUID eventId, List<Member> members) {
+  /** {@code roomsVisible} false (the leader has not checked in) leaves every member's room null. */
+  private LeaderView leaderView(
+      UUID spaceId, UUID eventId, List<Member> members, boolean roomsVisible) {
     JsonNode setup = board.setup(spaceId, eventId);
     List<MealSlots.Day> days = board.slotDays(spaceId, eventId, setup);
     List<LeaderMember> out = new ArrayList<>();
-    PublishedRooms.Placements placements = rooms.placements(spaceId, eventId);
+    PublishedRooms.Placements placements = roomsVisible ? rooms.placements(spaceId, eventId) : null;
     long checkedIn = 0;
     for (Member member : members) {
       MemberRow row = member.row();
@@ -256,7 +274,7 @@ public class ParticipantGroupService {
               member.leader(),
               checkIn(row),
               attendance(row, setup, days),
-              room(placements.of(row.participantId())),
+              placements == null ? null : room(placements.of(row.participantId())),
               revisedAt(row)));
     }
     return new LeaderView(members.size(), checkedIn, GroupService.slots(days), out);

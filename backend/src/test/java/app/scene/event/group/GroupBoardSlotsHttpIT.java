@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
+import app.scene.support.CheckIns;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
@@ -286,6 +287,8 @@ class GroupBoardSlotsHttpIT {
             event.owner,
             "{\"expectedBoardVersion\":" + version + ",\"confirmUnassigned\":true}"));
 
+    // Arrived, so the group shows (DEC-110).
+    CheckIns.arrive(jdbc, event.spaceId(), event.eventId(), UUID.fromString(participantId));
     String mine =
         mvc.perform(get("/api/v1/participant/group").cookie(participantSession(event, "나래", phone)))
             .andExpect(status().isOk())

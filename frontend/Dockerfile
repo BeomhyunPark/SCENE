@@ -5,7 +5,9 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build
+# auto-deploy.sh runs git with umask 077, so files it checks out are 0600. Vite copies public/ with
+# that mode and nginx (not root) then answers 403 for favicon, icons and manifest (#827).
+RUN pnpm build && chmod -R a+rX dist
 
 FROM nginx:1.29-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf

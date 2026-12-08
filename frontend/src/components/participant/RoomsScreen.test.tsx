@@ -3,6 +3,7 @@ import { http, HttpResponse, type JsonBodyType } from "msw";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../../App";
+import { seedCheckIn } from "../../mocks/checkInStore";
 import { localEvent, localUsers } from "../../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../../mocks/formStore";
 import { setLifecycle } from "../../mocks/operatorStore";
@@ -254,6 +255,8 @@ describe("숙소 on the mock server", () => {
     });
     const issued = submitPublicApplication(EVENT, form.formId, { answers, birthDate: "20050315" });
     if ("code" in issued) throw new Error(issued.code);
+    // Arrived: the room shows only after the arrival check-in (DEC-110).
+    seedCheckIn(EVENT, issued.participantId);
     return issued.participantId;
   }
 

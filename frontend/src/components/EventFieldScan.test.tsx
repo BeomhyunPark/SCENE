@@ -16,7 +16,6 @@ import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { setLifecycle } from "../mocks/operatorStore";
 import { server } from "../mocks/server";
 import { revokePermissions } from "../mocks/taskStore";
-import { AUTO_NEXT_MS } from "./EventFieldScan";
 import { CameraError, type CameraFailure } from "./qrCamera";
 
 /** The camera is replaced: tests push decoded values through `read`, as the decoder would. */
@@ -192,25 +191,55 @@ describe("field QR scan", () => {
     Reflect.deleteProperty(navigator, "vibrate");
   });
 
-  it("stays on 이미 체크인됨 until 다음 스캔 (#792)", async () => {
+  it("treats an already checked-in QR like 체크인됨: same display plus one grey line, buzz, auto next, no new record (#792)", async () => {
+    const vibrate = vi.fn(() => true);
+    Object.defineProperty(navigator, "vibrate", { configurable: true, value: vibrate });
     seedCheckIn(EVENT, participant("이수아").participantId);
+    const logsBefore = checkInLogsOf(EVENT).length;
     await openField();
     await openScanner();
-    read(codeOf("이수아"));
-    await within(scanRegion()).findByText("이미 체크인됨", {}, WAIT);
-    await new Promise((resolve) => setTimeout(resolve, AUTO_NEXT_MS + 300));
-    expect(within(scanRegion()).getByText("이미 체크인됨")).toBeInTheDocument();
+
+    const code = codeOf("이수아");
+    read(code);
+    await within(scanRegion()).findByText("체크인됨", {}, WAIT);
+    expect(within(scanRegion()).getByText("94 이수아")).toBeInTheDocument();
+    // Only one small grey line under the name; no time, no warning, no extra button.
+    expect(within(scanRegion()).getByText("이미 체크인됨")).toHaveClass("event-field__scan-already");
+    expect(within(scanRegion()).queryByText(/처음 체크인/)).not.toBeInTheDocument();
+    expect(vibrate).toHaveBeenCalledTimes(1);
+
+    await within(scanRegion()).findByText("참가자의 체크인 QR을 네모 안에 맞춰 주세요.", {}, WAIT);
+    expect(checkInLogsOf(EVENT)).toHaveLength(logsBefore);
+
+    // Still held up after the ordinary repeat window: ignored, like 체크인됨.
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 4000);
+    read(code);
+    expect(within(scanRegion()).queryByText("체크인됨")).not.toBeInTheDocument();
+    clock.mockRestore();
+    Reflect.deleteProperty(navigator, "vibrate");
   });
 
-  it("shows ALREADY_CHECKED_IN with the first check-in", async () => {
-    seedCheckIn(EVENT, participant("이수아").participantId);
+  it("reads a QR again right away after the operator cancels that check-in on the same screen (#792)", async () => {
+    const keys = postKeys();
     await openField();
     await openScanner();
-    read(codeOf("이수아"));
-    await within(scanRegion()).findByText("이미 체크인됨", {}, WAIT);
-    expect(within(scanRegion()).getByText("94 이수아")).toBeInTheDocument();
-    expect(within(scanRegion()).getByText(/처음 체크인 .* · Local staff/)).toBeInTheDocument();
-  });
+
+    const code = codeOf("김하람");
+    read(code);
+    await within(scanRegion()).findByText("체크인됨", {}, WAIT);
+    await within(scanRegion()).findByText("참가자의 체크인 QR을 네모 안에 맞춰 주세요.", {}, WAIT);
+    read(code);
+    expect(keys).toHaveLength(1);
+
+    fireEvent.click(await screen.findByRole("button", { name: /김하람 체크인 취소/ }, WAIT));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "취소하기" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), WAIT);
+
+    read(code);
+    await within(scanRegion()).findByText("체크인됨", {}, WAIT);
+    expect(keys).toHaveLength(2);
+  }, 20000);
 
   it("does not send a value without the SCENE prefix", async () => {
     const keys = postKeys();

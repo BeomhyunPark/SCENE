@@ -10,6 +10,7 @@ import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
+import app.scene.event.lifecycle.EventWriteGuard;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -76,9 +77,7 @@ public class ApplicationOperationService {
     String memo = requiredMemo(body);
     int expectedVersion = requiredVersion(body);
     EventRow locked = events.getForUpdate(spaceId, eventId);
-    if (ARCHIVED.equals(locked.lifecycleStatus())) {
-      throw new SceneException(ErrorCode.EVENT_ARCHIVED);
-    }
+    EventWriteGuard.requireDataOpen(locked.lifecycleStatus());
     String status =
         applications
             .find(spaceId, eventId, applicationId)
