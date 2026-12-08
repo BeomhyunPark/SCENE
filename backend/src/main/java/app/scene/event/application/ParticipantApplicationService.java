@@ -46,6 +46,7 @@ public class ParticipantApplicationService {
   private final ParticipantRepository participants;
   private final JsonMapper json;
   private final ApplicationNotices notices;
+  private final ApplicationWithdrawalService withdrawals;
   private final Clock clock;
 
   public ParticipantApplicationService(
@@ -56,6 +57,7 @@ public class ParticipantApplicationService {
       ParticipantRepository participants,
       JsonMapper json,
       ApplicationNotices notices,
+      ApplicationWithdrawalService withdrawals,
       Clock clock) {
     this.events = events;
     this.forms = forms;
@@ -64,6 +66,7 @@ public class ParticipantApplicationService {
     this.participants = participants;
     this.json = json;
     this.notices = notices;
+    this.withdrawals = withdrawals;
     this.clock = clock;
   }
 
@@ -152,6 +155,7 @@ public class ParticipantApplicationService {
         current.revision(),
         current.submittedAt(),
         editsOpen(location, form),
+        withdrawals.checkedIn(self.spaceId(), self.eventId(), self.participantId()),
         views,
         answers);
   }
