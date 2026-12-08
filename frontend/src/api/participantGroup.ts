@@ -8,8 +8,11 @@ import { ApiError } from "./errors";
  * leader gets `leaderView` (member ids, arrival, attendance, room). No phone or answers are here: those
  * come one person at a time from the member detail. Values live in the query cache only; never write
  * them to localStorage or sessionStorage.
+ *
+ * `BEFORE_CHECK_IN` (DEC-110): not checked in and not a leader in the latest publication. Nothing else
+ * comes with it; the group opens after the arrival check-in.
  */
-export type ParticipantGroupStatus = "NOT_ELIGIBLE" | "NOT_PUBLISHED" | "UNASSIGNED" | "ASSIGNED";
+export type ParticipantGroupStatus = "NOT_ELIGIBLE" | "BEFORE_CHECK_IN" | "NOT_PUBLISHED" | "UNASSIGNED" | "ASSIGNED";
 
 export type ParticipantGroupMember = {
   name: string;
@@ -99,7 +102,7 @@ export type GroupMemberDetail = {
   };
 };
 
-const STATUSES: readonly string[] = ["NOT_ELIGIBLE", "NOT_PUBLISHED", "UNASSIGNED", "ASSIGNED"];
+const STATUSES: readonly string[] = ["NOT_ELIGIBLE", "BEFORE_CHECK_IN", "NOT_PUBLISHED", "UNASSIGNED", "ASSIGNED"];
 const ATTENDANCE: readonly string[] = ["FULL", "PARTIAL", "WORSHIP_ONLY"];
 
 export function getParticipantGroup(signal?: AbortSignal): Promise<ParticipantGroup> {

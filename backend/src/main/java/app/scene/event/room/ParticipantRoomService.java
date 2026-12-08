@@ -1,5 +1,6 @@
 package app.scene.event.room;
 
+import app.scene.event.checkin.PlacementReveal;
 import app.scene.event.participant.ParticipantSelf;
 import app.scene.event.participantsettings.ParticipantSettings;
 import app.scene.event.participantsettings.ParticipantSettingsRepository;
@@ -24,7 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
  * only the session's event and participant and only the latest publication; the event state does
  * not matter. A participant without a SUBMITTED application is {@code NOT_ELIGIBLE} before anything
  * else. People who are not active any more drop out of every list. What is shown of roommates and
- * other rooms follows {@code roomRosterScope}. Reads write no audit row.
+ * other rooms follows {@code roomRosterScope}. Before the reader checks in the answer is {@code
+ * BEFORE_CHECK_IN} with no room, leaders included ({@link PlacementReveal}, DEC-110). Reads write
+ * no audit row.
  */
 @Service
 public class ParticipantRoomService {
@@ -32,12 +35,17 @@ public class ParticipantRoomService {
   private final RoomRepository rooms;
   private final RoomService board;
   private final ParticipantSettingsRepository settings;
+  private final PlacementReveal reveal;
 
   public ParticipantRoomService(
-      RoomRepository rooms, RoomService board, ParticipantSettingsRepository settings) {
+      RoomRepository rooms,
+      RoomService board,
+      ParticipantSettingsRepository settings,
+      PlacementReveal reveal) {
     this.rooms = rooms;
     this.board = board;
     this.settings = settings;
+    this.reveal = reveal;
   }
 
   @Transactional(readOnly = true)
@@ -50,6 +58,9 @@ public class ParticipantRoomService {
     String scope = settings.roomRosterScope(spaceId, eventId);
     if (me == null || !me.submitted()) {
       return new ParticipantRooms(ParticipantRooms.NOT_ELIGIBLE, null, scope, false, null, null);
+    }
+    if (!PlacementReveal.seesRoom(reveal.checkedIn(spaceId, eventId, selfId))) {
+      return new ParticipantRooms(ParticipantRooms.BEFORE_CHECK_IN, null, scope, false, null, null);
     }
     RoomService.Context context = board.context(spaceId, eventId);
     boolean notLodging = board.facts(me, context).lodging() == Lodging.NOT_LODGING;

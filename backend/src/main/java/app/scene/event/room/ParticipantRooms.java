@@ -23,6 +23,9 @@ public record ParticipantRooms(
   static final String UNASSIGNED = "UNASSIGNED";
   static final String ASSIGNED = "ASSIGNED";
 
+  /** Not checked in (DEC-110), leaders too: only {@code rosterScope} is set. */
+  static final String BEFORE_CHECK_IN = "BEFORE_CHECK_IN";
+
   public record MyRoom(
       UUID roomId, String name, String locationNote, String genderLabel, List<Mate> members) {}
 

@@ -1,3 +1,4 @@
+import { checkedInAtOf } from "./checkInStore";
 import { bumpFeed } from "./participantFeedStore";
 import { notifyParticipants, type ParticipantNotificationDraft } from "./participantNotificationStore";
 import { currentApplicationRevision } from "./participantStore";
@@ -69,7 +70,8 @@ function notifyRoomChanges(eventId: string, before: Publication | null, rooms: P
     } else if (to && from && (to.name !== from.name || (to.locationNote ?? null) !== (from.locationNote ?? null))) {
       draft = draftOf(to, "숙소 정보가 바뀌었어요");
     }
-    if (draft) notifyParticipants(eventId, [participantId], draft);
+    // DEC-110: only people who have checked in hear about their room.
+    if (draft && checkedInAtOf(eventId, participantId) !== null) notifyParticipants(eventId, [participantId], draft);
   }
 }
 

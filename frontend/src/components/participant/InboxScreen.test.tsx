@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../../App";
+import { seedCheckIn } from "../../mocks/checkInStore";
 import { localEvent, localUsers } from "../../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../../mocks/formStore";
 import { assign, createGroup, publish, readBoard, setLeaders } from "../../mocks/groupStore";
@@ -16,7 +17,7 @@ const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
 const WAIT = { timeout: 4000 };
 
-/** Applies each name; the last one is the signed-in participant. */
+/** Applies each name and checks them in; the last one is the signed-in participant. */
 function apply(names: string[]): string[] {
   const form = createForm(EVENT, OWNER, {});
   if ("code" in form) throw new Error(form.code);
@@ -30,6 +31,8 @@ function apply(names: string[]): string[] {
     });
     const issued = submitPublicApplication(EVENT, form.formId, { answers, pin: "730914" });
     if ("code" in issued) throw new Error(issued.code);
+    // Arrived, so group and room publications reach them (DEC-110).
+    seedCheckIn(EVENT, issued.participantId);
     return issued.participantId;
   });
 }

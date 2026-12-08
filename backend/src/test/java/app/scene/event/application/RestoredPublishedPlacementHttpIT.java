@@ -12,6 +12,7 @@ import app.scene.common.web.RequestIdFilter;
 import app.scene.event.audience.Audience;
 import app.scene.event.audience.AudienceType;
 import app.scene.event.audience.ParticipantAudience;
+import app.scene.support.CheckIns;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
@@ -427,8 +428,12 @@ class RestoredPublishedPlacementHttpIT {
       JsonNode body = json.readTree(response.getContentAsString());
       Cookie session = response.getCookie(PARTICIPANT_COOKIE);
       assertThat(session).isNotNull();
+      UUID participantId = UUID.fromString(body.get("participantId").asString());
+      // Arrived: these scenarios are about what a participant who may see their group and room
+      // sees (DEC-110). Withdraw and restore leave the check-in row alone.
+      CheckIns.arrive(jdbc, spaceId, eventId, participantId);
       return new Person(
-          UUID.fromString(body.get("participantId").asString()),
+          participantId,
           body.get("applicationId").asString(),
           body.get("restored").asBoolean(),
           session);

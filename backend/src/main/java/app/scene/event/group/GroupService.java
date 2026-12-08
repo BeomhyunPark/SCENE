@@ -6,6 +6,7 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
+import app.scene.event.checkin.PlacementReveal;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.FormFieldRow;
@@ -85,6 +86,7 @@ public class GroupService {
   private final Clock clock;
   private final ParticipantFeedVersions feedVersions;
   private final Notifications notifications;
+  private final PlacementReveal reveal;
 
   public GroupService(
       EventAccessGate gate,
@@ -96,7 +98,8 @@ public class GroupService {
       JsonMapper json,
       Clock clock,
       ParticipantFeedVersions feedVersions,
-      Notifications notifications) {
+      Notifications notifications,
+      PlacementReveal reveal) {
     this.gate = gate;
     this.events = events;
     this.groups = groups;
@@ -107,6 +110,7 @@ public class GroupService {
     this.clock = clock;
     this.feedVersions = feedVersions;
     this.notifications = notifications;
+    this.reveal = reveal;
   }
 
   @Transactional(readOnly = true)
@@ -303,6 +307,8 @@ public class GroupService {
    * previous publication (DEC-080 §7.2, B5 #463), in the publication's transaction. The first
    * publication ({@code before} null) reaches everyone assigned. The text holds only the person's
    * own group name, never another participant's name. People with the same text share one insert.
+   * Only people who may see their group now get one (DEC-110): checked in, or a leader in this
+   * publication. Others are skipped, not sent an empty text; their screen opens at check-in.
    */
   private void notifyParticipants(
       UUID spaceId,
@@ -316,7 +322,11 @@ public class GroupService {
     }
     Map<UUID, Snapshot.Placement> was = before == null ? Map.of() : before.placements();
     Map<NotificationDraft, List<UUID>> drafts = new LinkedHashMap<>();
+    Set<UUID> checkedIn = reveal.checkedIn(spaceId, eventId);
     for (ActiveParticipant person : active) {
+      if (!PlacementReveal.seesGroup(checkedIn.contains(person.participantId()), person.leader())) {
+        continue;
+      }
       Snapshot.Placement from = was.get(person.participantId());
       UUID fromGroup = from == null ? null : from.group().groupId();
       boolean fromLeader = from != null && from.leader();

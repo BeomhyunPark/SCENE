@@ -11,8 +11,10 @@ import { ApiError } from "./errors";
  * The parser keeps only the keys listed here, so a participant id, phone or answer the server might
  * add never reaches the screen. `roomId` is kept only to mark my room in the full table; it is not shown.
  * The value lives in the query cache only; never write it to localStorage or sessionStorage.
+ *
+ * `BEFORE_CHECK_IN` (DEC-110): not checked in, leaders too. No room comes with it.
  */
-export type ParticipantRoomStatus = "NOT_ELIGIBLE" | "NOT_PUBLISHED" | "UNASSIGNED" | "ASSIGNED";
+export type ParticipantRoomStatus = "NOT_ELIGIBLE" | "BEFORE_CHECK_IN" | "NOT_PUBLISHED" | "UNASSIGNED" | "ASSIGNED";
 export type RoomRosterScope = "ALL" | "ROOMMATES" | "MY_ROOM";
 
 export type RoomMate = { name: string; cohort: string | null; gender: string | null; me: boolean };
@@ -43,7 +45,7 @@ export type ParticipantRooms = {
   rooms: RosterRoom[] | null;
 };
 
-const STATUSES: readonly string[] = ["NOT_ELIGIBLE", "NOT_PUBLISHED", "UNASSIGNED", "ASSIGNED"];
+const STATUSES: readonly string[] = ["NOT_ELIGIBLE", "BEFORE_CHECK_IN", "NOT_PUBLISHED", "UNASSIGNED", "ASSIGNED"];
 const SCOPES: readonly string[] = ["ALL", "ROOMMATES", "MY_ROOM"];
 
 export function getParticipantRooms(signal?: AbortSignal): Promise<ParticipantRooms> {
@@ -59,7 +61,7 @@ export function parseParticipantRooms(value: unknown): ParticipantRooms {
     ? record.rosterScope
     : "MY_ROOM") as RoomRosterScope;
   const notLodging = record.notLodging === true;
-  if (status === "NOT_ELIGIBLE" || status === "NOT_PUBLISHED") {
+  if (status === "NOT_ELIGIBLE" || status === "BEFORE_CHECK_IN" || status === "NOT_PUBLISHED") {
     return { status, publishedAt: null, rosterScope, notLodging, myRoom: null, rooms: null };
   }
   const publishedAt = typeof record.publishedAt === "string" ? record.publishedAt : null;

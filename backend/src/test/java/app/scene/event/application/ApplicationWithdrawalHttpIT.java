@@ -97,6 +97,8 @@ class ApplicationWithdrawalHttpIT {
     ok(form.owner(put(groupPath(form, g1) + "/leaders"), leadersBody(0, narae)));
     publish(form);
     checkIn(form, "{\"mode\":\"MANUAL\",\"participantId\":\"" + narae.participantId + "\"}");
+    // 가람 arrived too, to read their group card below (DEC-110).
+    checkIn(form, "{\"mode\":\"MANUAL\",\"participantId\":\"" + garam.participantId + "\"}");
     String naraeQr =
         json.readTree(ok(get("/api/v1/participant/check-in").cookie(narae.session)))
             .get("code")
@@ -111,7 +113,7 @@ class ApplicationWithdrawalHttpIT {
     assertThat(nights).isEqualTo(3);
     assertThat(lunches).isEqualTo(3);
     assertThat(transportIn(before, "opt_car")).isEqualTo(1);
-    assertThat(checkInSummary(form).get("checkedIn").asLong()).isEqualTo(1);
+    assertThat(checkInSummary(form).get("checkedIn").asLong()).isEqualTo(2);
     long boardVersion = board(form).get("boardVersion").asLong();
     int groupVersion = groupVersion(form, g1);
     int audits = auditCount(form.eventId);
@@ -185,7 +187,7 @@ class ApplicationWithdrawalHttpIT {
     // Check-in: counts, roster, QR and manual.
     JsonNode counts = checkInSummary(form);
     assertThat(counts.get("total").asLong()).isEqualTo(2);
-    assertThat(counts.get("checkedIn").asLong()).isZero();
+    assertThat(counts.get("checkedIn").asLong()).isEqualTo(1);
     JsonNode roster =
         json.readTree(ok(get(eventPath(form) + "/check-in-roster").cookie(form.owner)));
     assertThat(roster.get("page").get("totalItems").asLong()).isEqualTo(2);
@@ -314,7 +316,7 @@ class ApplicationWithdrawalHttpIT {
     assertThat(mineBack.get("group").get("leaders").size()).isZero();
     // Nor the LEADERS audience (DEC-084 §3, #805).
     assertThat(audience.viewer(form.spaceId, form.eventId, narae.participantId).leader()).isFalse();
-    assertThat(checkInSummary(form).get("checkedIn").asLong()).isEqualTo(1);
+    assertThat(checkInSummary(form).get("checkedIn").asLong()).isEqualTo(2);
     assertThat(export(form).getHeader("X-Export-Count")).isEqualTo("3");
     JsonNode tableBack = table(form);
     assertThat(tableBack.get("rows").size()).isEqualTo(3);

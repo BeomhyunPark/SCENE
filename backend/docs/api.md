@@ -2952,7 +2952,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 }
 ```
 
-`ALREADY_PUBLISHED`면 `publicationId`·`publishedAt`이 가장 최근 공개 값이고 `changedParticipantCount`는 0이다. `assignedCount`·`unassignedCount`는 지금 활성 참가자 기준이다. `PUBLISHED`의 `changedParticipantCount`는 직전 공개본과 비교한 값이다. `confirmUnassigned`가 불리언이 아니면 `400`(필드 `confirmUnassigned`), `expectedBoardVersion`이 0 이상 정수가 아니면 `400`(필드 `expectedBoardVersion`)이다. 공개는 `group_publications`에 한 행을 더한다. 내용은 조 id·이름·순서와 조마다 조원·조장의 참가자 id다(활성 참가자만). 조원은 작업본의 조 안 순서대로 담는다(#343). 이름·전화는 넣지 않는다. 같은 transaction에 audit `GROUPS_PUBLISHED`를 남기고, 직전 공개본과 비교해 조·조장 표시가 바뀐 활성 참가자(첫 공개는 배정된 전원)에게 참가자 알림 `GROUP_PUBLISHED`를 만든다(B5 #463, DEC-080 §7.2). `target`은 `GROUP`과 그 사람의 조 id(조에서 빠졌으면 `null`), 제목은 "내 조가 정해졌어요"·"내 조가 바뀌었어요"(조장이면 " · 조장"을 붙임)·"조장으로 정해졌어요"·"조장 표시가 바뀌었어요"·"조 배정이 바뀌었어요" 중 하나, 본문은 내 조 이름(빠졌으면 "내 조 화면에서 확인해 주세요")이다. 다른 참가자의 이름은 넣지 않는다. 운영자 알림은 만들지 않는다. 조가 하나도 없어도 공개할 수 있고, 그러면 모두 미배정으로 보인다.
+`ALREADY_PUBLISHED`면 `publicationId`·`publishedAt`이 가장 최근 공개 값이고 `changedParticipantCount`는 0이다. `assignedCount`·`unassignedCount`는 지금 활성 참가자 기준이다. `PUBLISHED`의 `changedParticipantCount`는 직전 공개본과 비교한 값이다. `confirmUnassigned`가 불리언이 아니면 `400`(필드 `confirmUnassigned`), `expectedBoardVersion`이 0 이상 정수가 아니면 `400`(필드 `expectedBoardVersion`)이다. 공개는 `group_publications`에 한 행을 더한다. 내용은 조 id·이름·순서와 조마다 조원·조장의 참가자 id다(활성 참가자만). 조원은 작업본의 조 안 순서대로 담는다(#343). 이름·전화는 넣지 않는다. 같은 transaction에 audit `GROUPS_PUBLISHED`를 남기고, 직전 공개본과 비교해 조·조장 표시가 바뀐 활성 참가자(첫 공개는 배정된 전원)에게 참가자 알림 `GROUP_PUBLISHED`를 만든다(B5 #463, DEC-080 §7.2). `target`은 `GROUP`과 그 사람의 조 id(조에서 빠졌으면 `null`), 제목은 "내 조가 정해졌어요"·"내 조가 바뀌었어요"(조장이면 " · 조장"을 붙임)·"조장으로 정해졌어요"·"조장 표시가 바뀌었어요"·"조 배정이 바뀌었어요" 중 하나, 본문은 내 조 이름(빠졌으면 "내 조 화면에서 확인해 주세요")이다. 다른 참가자의 이름은 넣지 않는다. 받는 사람은 내 조를 지금 볼 수 있는 사람뿐이다: 도착 체크인했거나 이 공개본의 조장(DEC-110). 그 밖은 건너뛴다. 운영자 알림은 만들지 않는다. 조가 하나도 없어도 공개할 수 있고, 그러면 모두 미배정으로 보인다.
 
 ### `GET /api/v1/operator/events/{eventId}/groups/published`
 
@@ -3051,13 +3051,15 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 | `status` | 경우 | `group` | `members` | `leaderView` |
 |---|---|---|---|---|
+| `BEFORE_CHECK_IN` | 도착 체크인 전이고 가장 최근 공개본의 조장이 아니다(DEC-110) | `null` | `null` | `null` |
 | `NOT_PUBLISHED` | 공개한 적이 없다 | `null` | `null` | `null` |
 | `UNASSIGNED` | 공개됐지만 공개본에 내 조가 없다 | `null` | `null` | `null` |
 | `ASSIGNED` | 공개본에 내 조가 있다 | 값 | 아래 규칙 | 조장이면 값 |
 | `NOT_ELIGIBLE` | `SUBMITTED` 신청이 없다 | `null` | `null` | `null` |
 
 - 신청을 먼저 본다. 신청이 없으면 공개 여부와 상관없이 `NOT_ELIGIBLE`이다. 신청을 취소하면 세션도 끝나므로(DEC-084 §4) 실제로는 `401`이 먼저 온다.
-- `publishedAt`은 가장 최근 공개 시각이다(`NOT_PUBLISHED`·`NOT_ELIGIBLE`은 `null`). 화면은 "마지막 갱신"으로 보여 준다(DEC-043).
+- 그다음 도착 체크인을 본다(DEC-110). 지금 체크인 상태가 `CHECKED_IN`(QR·수동 같음)이 아니면, 가장 최근 공개본의 조장만 아래대로 받고 나머지는 공개 여부와 상관없이 `BEFORE_CHECK_IN`이다. 운영자가 체크인을 취소하면 다시 `BEFORE_CHECK_IN`이다. 체크인 전 조장의 `leaderView.members[].room`은 모두 `null`이다(숙소는 조장도 체크인 뒤).
+- `publishedAt`은 가장 최근 공개 시각이다(`NOT_PUBLISHED`·`NOT_ELIGIBLE`·`BEFORE_CHECK_IN`은 `null`). 화면은 "마지막 갱신"으로 보여 준다(DEC-043).
 - `group.leaders`는 이름만이고 0–1개다(조장 1명, #343). 철회한 조장은 빠진다.
 - `leader`는 공개본에서 내가 그 조의 조장인지다.
 - `rosterVisible`은 이 응답을 받는 사람이 조원 명단을 보는지다. 조장이면 늘 `true`, 일반 조원은 행사 스위치 [`groupRosterVisibleToMembers`](#get-apiv1operatoreventseventidparticipant-settings) 값이다. `ASSIGNED`가 아니면 `false`다.
@@ -3080,7 +3082,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 조장이 조원 한 사람을 연다(#452, DEC-083 §3). 참가자 세션 쿠키가 필요하다. 응답 헤더는 `Cache-Control: no-store`다.
 
-**판정:** 요청한 사람이 가장 최근 공개본에서 조장이고 활성 참가자이며, `participantId`가 같은 공개본에서 같은 조의 활성 조원일 때만 `200`이다. 자기 자신도 열린다. 그 밖(조장이 아님, 다른 조, 없는 id, 취소한 조원, 공개 전, 형식이 맞지 않는 id)은 모두 `404 RESOURCE_NOT_FOUND`이고 서로 구분하지 않는다. 세션이 없으면 `401 AUTHENTICATION_REQUIRED`다.
+**판정:** 요청한 사람이 가장 최근 공개본에서 조장이고 활성 참가자이며, `participantId`가 같은 공개본에서 같은 조의 활성 조원일 때만 `200`이다. 자기 자신도 열린다. 그 밖(조장이 아님, 다른 조, 없는 id, 취소한 조원, 공개 전, 형식이 맞지 않는 id)은 모두 `404 RESOURCE_NOT_FOUND`이고 서로 구분하지 않는다. 세션이 없으면 `401 AUTHENTICATION_REQUIRED`다. 조장은 체크인 전에도 열 수 있지만, 조장이 체크인하기 전에는 `room`이 `null`이다(DEC-110).
 
 `200`
 
@@ -3418,7 +3420,7 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 
 **스냅샷**: `{ "rooms": [ { "roomId", "name", "locationNote", "capacity", "genderOptionId", "sortOrder", "memberIds": ["…"] } ] }`. 방 이름·위치는 그대로 담고 사람은 **활성 참가자 id만**(이름 순) 담는다. 이름·또래·성별은 읽을 때 지금 값이다. 배정한 뒤 숙박을 뺐고 운영자가 확인(`confirmNotLodging`)한 사람도 다른 사람과 똑같이 담겨 방 명단에 보인다. 미배정은 담지 않는다. 공개 뒤 신청을 취소한 사람은 읽을 때 빠진다(되돌려도 옛 방이 돌아오지 않는다).
 
-**알림 `ROOM_PUBLISHED`**(`target.type: ROOM`, `target.id`: 받는 사람의 방, 빠졌으면 `null`). 다른 참가자 이름은 넣지 않는다.
+**알림 `ROOM_PUBLISHED`**(`target.type: ROOM`, `target.id`: 받는 사람의 방, 빠졌으면 `null`). 다른 참가자 이름은 넣지 않는다. 도착 체크인한 사람에게만 만든다(DEC-110). 체크인 전인 사람은 건너뛰고(내용 없는 알림도 보내지 않는다) 체크인하면 숙소 화면이 열린다. 응답의 `notifiedCount`도 실제로 만든 수다.
 
 | 공개 | 받는 사람 | 제목 / 본문 |
 |---|---|---|
@@ -3483,6 +3485,7 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 | `status` | 경우 | `myRoom` | `rooms` |
 |---|---|---|---|
 | `NOT_ELIGIBLE` | `SUBMITTED` 신청이 없다(먼저 본다) | `null` | `null` |
+| `BEFORE_CHECK_IN` | 도착 체크인 전이다. 조장도 같다(DEC-110). `publishedAt`도 `null`, `notLodging`은 `false` | `null` | `null` |
 | `NOT_PUBLISHED` | 숙소를 공개한 적이 없다 | `null` | `null` |
 | `UNASSIGNED` | 공개됐지만 공개본에 내 방이 없다 | `null` | 범위 `ALL`이면 값 |
 | `ASSIGNED` | 공개본에 내 방이 있다 | 값 | 범위 `ALL`이면 값 |

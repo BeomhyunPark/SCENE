@@ -3,17 +3,28 @@ import { useParticipantGroupQuery } from "../groupQuery";
 import { EmptyNote, HomeCard } from "../HomeCard";
 import { useParticipantFeed } from "../participantFeed";
 import { participantPath } from "../participantTabs";
+import { BEFORE_CHECK_IN_BOTH, BEFORE_CHECK_IN_GROUP } from "../roomText";
 
 /**
  * 내 조 summary (§1): group name and leader names; the whole card opens the 내 조 tab. A leader gets
  * the "조원 현황" shortcut with the 미도착 count (F3). Same query as the tab, so no second request.
+ * Before the arrival check-in (DEC-110) it is one line; with rooms on, the same line covers 숙소 and
+ * the room card steps aside.
  */
 export function GroupCard() {
-  const { eventId } = useParticipantFeed();
+  const { eventId, features } = useParticipantFeed();
   const query = useParticipantGroupQuery(eventId);
   const to = participantPath(eventId, "group");
   const data = query.data;
   if (data?.status === "NOT_ELIGIBLE") return null;
+  if (data?.status === "BEFORE_CHECK_IN") {
+    const both = Boolean(features?.rooms);
+    return (
+      <HomeCard title={both ? "조·숙소" : "내 조"}>
+        <EmptyNote>{both ? BEFORE_CHECK_IN_BOTH : BEFORE_CHECK_IN_GROUP}</EmptyNote>
+      </HomeCard>
+    );
+  }
 
   let body;
   if (!data) {
