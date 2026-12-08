@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
+import app.scene.event.audience.ParticipantAudience;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
@@ -69,6 +70,7 @@ class ApplicationWithdrawalHttpIT {
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
+  @Autowired ParticipantAudience audience;
 
   MockMvc mvc;
 
@@ -310,6 +312,8 @@ class ApplicationWithdrawalHttpIT {
     assertThat(ids(publishedBack.get("unassigned"))).containsExactly(narae.id());
     JsonNode mineBack = json.readTree(ok(get("/api/v1/participant/group").cookie(garam.session)));
     assertThat(mineBack.get("group").get("leaders").size()).isZero();
+    // Nor the LEADERS audience (DEC-084 §3, #805).
+    assertThat(audience.viewer(form.spaceId, form.eventId, narae.participantId).leader()).isFalse();
     assertThat(checkInSummary(form).get("checkedIn").asLong()).isEqualTo(1);
     assertThat(export(form).getHeader("X-Export-Count")).isEqualTo("3");
     JsonNode tableBack = table(form);

@@ -19,6 +19,17 @@
       #{blockReapply}, #{actorKind}, #{actorUserId}, #{createdAt})
   </insert>
 
+  <!--
+    Participants withdrawn at or after #{at} (a publication time). The one rule that hides people
+    from a stored group or room snapshot (DEC-084 §3): see ApplicationStatusChanges.withdrawnSince.
+  -->
+  <select id="findWithdrawnSince" resultType="java.util.UUID">
+    SELECT DISTINCT participant_id
+    FROM application_status_logs
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND action = 'WITHDRAWN'
+      AND created_at &gt;= #{at}
+  </select>
+
   <!-- Latest revision of participant p; a withdrawn participant's latest one is WITHDRAWN. -->
   <sql id="latestRevision">
     SELECT a.id, a.submitted_at, a.status

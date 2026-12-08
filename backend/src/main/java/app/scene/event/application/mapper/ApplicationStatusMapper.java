@@ -31,6 +31,9 @@ public interface ApplicationStatusMapper {
       @Param("actorUserId") UUID actorUserId,
       @Param("createdAt") Instant createdAt);
 
+  List<UUID> findWithdrawnSince(
+      @Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId, @Param("at") Instant at);
+
   List<WithdrawnRow> listWithdrawn(@Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId);
 
   WithdrawnRow findWithdrawn(
