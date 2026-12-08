@@ -21,7 +21,7 @@ const SUCCESS_REPEAT_MS = 8000;
 const SUCCESS_VIBRATE_MS = 60;
 
 type Outcome =
-  | { kind: "checked-in"; result: CheckInResult }
+  | { kind: "checked-in"; result: CheckInResult; already?: boolean }
   | { kind: "offline"; code: string }
   | { kind: "not-scene" | "not-event" | "withdrawn" | "forbidden" | "unconfirmed" | "failed" };
 
@@ -84,7 +84,7 @@ export function FieldScan({
       // CHECKED_IN and ALREADY_CHECKED_IN look and act the same (#792).
       last.current = { code, until: Date.now() + SUCCESS_REPEAT_MS, participantId: result.participant.participantId };
       navigator.vibrate?.(SUCCESS_VIBRATE_MS);
-      setOutcome({ kind: "checked-in", result });
+      setOutcome({ kind: "checked-in", result, already: result.result === "ALREADY_CHECKED_IN" });
       return;
     }
     if (delivery.kind === "refused" && isEventBlocked(delivery.error)) {
@@ -252,6 +252,7 @@ function ScanOutcome({
       {person ? (
         <>
           <p className="event-field__scan-name">{participantLabel(person.participant)}</p>
+          {outcome.kind === "checked-in" && outcome.already ? <p className="event-field__scan-already">이미 체크인됨</p> : null}
           {group !== undefined ? (
             <p className="event-field__scan-group">
               <span className="event-field__scan-group-label">조</span> {group ?? "없음"}

@@ -191,7 +191,7 @@ describe("field QR scan", () => {
     Reflect.deleteProperty(navigator, "vibrate");
   });
 
-  it("treats an already checked-in QR like 체크인됨: same display, buzz, auto next, no new record (#792)", async () => {
+  it("treats an already checked-in QR like 체크인됨: same display plus one grey line, buzz, auto next, no new record (#792)", async () => {
     const vibrate = vi.fn(() => true);
     Object.defineProperty(navigator, "vibrate", { configurable: true, value: vibrate });
     seedCheckIn(EVENT, participant("이수아").participantId);
@@ -203,7 +203,9 @@ describe("field QR scan", () => {
     read(code);
     await within(scanRegion()).findByText("체크인됨", {}, WAIT);
     expect(within(scanRegion()).getByText("94 이수아")).toBeInTheDocument();
-    expect(within(scanRegion()).queryByText(/이미|처음 체크인/)).not.toBeInTheDocument();
+    // Only one small grey line under the name; no time, no warning, no extra button.
+    expect(within(scanRegion()).getByText("이미 체크인됨")).toHaveClass("event-field__scan-already");
+    expect(within(scanRegion()).queryByText(/처음 체크인/)).not.toBeInTheDocument();
     expect(vibrate).toHaveBeenCalledTimes(1);
 
     await within(scanRegion()).findByText("참가자의 체크인 QR을 네모 안에 맞춰 주세요.", {}, WAIT);

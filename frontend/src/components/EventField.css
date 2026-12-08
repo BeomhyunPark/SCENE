@@ -715,6 +715,13 @@ button.event-field__row-main {
   word-break: keep-all;
 }
 
+/* 이미 체크인된 QR: 이름 아래 회색 작은 글씨 한 줄만(#810). */
+.event-field__scan-already {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
 .event-field__scan-detail {
   margin: 0;
   font: var(--scene-body-s);
