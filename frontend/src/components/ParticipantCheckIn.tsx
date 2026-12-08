@@ -79,7 +79,7 @@ export function ParticipantCheckIn({ eventId }: { eventId: string }) {
 }
 
 /** How often the shown QR asks whether the desk has scanned it (DEC-108). */
-export const WATCH_MS = 3000;
+export const WATCH_MS = 1000;
 
 function waiting(data: CheckInState | undefined): boolean {
   return data?.status === "AVAILABLE" && !data.checkedIn;
