@@ -1381,7 +1381,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 { "birthDate": "20050315" }
 ```
 
-`birthDate` 하나만 받는다. 8자리 숫자 `YYYYMMDD`이고 실제 날짜, 1900-01-01 이후, 오늘 이전이어야 한다. 아니면 `400 VALIDATION_FAILED`(`field: birthDate`). 판정은 404(행사·참가자) → 403 → 400 → 409 `EVENT_ARCHIVED`다.
+`birthDate` 하나만 받는다. 8자리 숫자 `YYYYMMDD`이고 실제 날짜, 1900-01-01 이후, 오늘 이전이어야 한다. 아니면 `400 VALIDATION_FAILED`(`errors[0].field` = `birthDate`). 판정은 404(행사·참가자) → 403 → 400 → 409 `EVENT_ARCHIVED`다.
 
 `204`. 같은 transaction에서 생년월일 해시를 바꾸고, 카카오 연결(`kakao_user_id`)을 지우고, 그 참가자의 세션을 모두 지운다. 그 전화의 잠금도 푼다. audit `PARTICIPANT_SIGN_IN_RESET`(detail `{ "participantId", "kakaoUnlinked" }`)을 남긴다. 생년월일은 audit·로그·응답에 없다. 참가자는 이름·전화번호·이 생년월일로 들어온다.
 
@@ -1847,9 +1847,9 @@ CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다.
 본인 확인은 둘 중 하나다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md)).
 
 - **카카오** `{ "answers": [ … ], "kakao": true }`: [카카오 로그인](#카카오-로그인)에서 돌아온 브라우저의 `SCENE_KAKAO` 쿠키가 가리키는 확인 기록(이 행사, 60분)을 쓴다. 쿠키가 없거나 기록이 끝났거나 다른 행사의 것이면 `401 AUTHENTICATION_REQUIRED`다(화면은 카카오로 다시 확인하게 한다). 성공하면 기록을 지우고 `Set-Cookie`로 `SCENE_KAKAO`도 지운다.
-- **생년월일** `{ "answers": [ … ], "birthDate": "20050315" }`: 8자리 숫자 `YYYYMMDD`. 실제 날짜, 1900-01-01 이후, 오늘 이전이 아니면 `400 VALIDATION_FAILED`(`field: birthDate`). 서버는 bcrypt 해시만 저장하고 응답·로그·오류 본문에 다시 나오지 않는다.
+- **생년월일** `{ "answers": [ … ], "birthDate": "20050315" }`: 8자리 숫자 `YYYYMMDD`. 실제 날짜, 1900-01-01 이후, 오늘 이전이 아니면 `400 VALIDATION_FAILED`(`errors[0].field` = `birthDate`). 서버는 bcrypt 해시만 저장하고 응답·로그·오류 본문에 다시 나오지 않는다.
 
-`kakao: true`도 `birthDate`도 없으면 `400 VALIDATION_FAILED`(`field: birthDate`)다. 답 검사가 먼저이고, 답이 맞을 때 본인 확인을 본다. 예전 `pin`은 받지 않는다(`400 APPLICATION_VALIDATION_FAILED`, 모르는 키).
+`kakao: true`도 `birthDate`도 없으면 `400 VALIDATION_FAILED`(`errors[0].field` = `birthDate`)다. 답 검사가 먼저이고, 답이 맞을 때 본인 확인을 본다. 예전 `pin`은 받지 않는다(`400 APPLICATION_VALIDATION_FAILED`, 모르는 키).
 
 **처음 신청**이면 `201`이다. `Location` 헤더는 없다.
 

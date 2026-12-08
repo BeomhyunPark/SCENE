@@ -316,15 +316,9 @@ class ParticipantHomeHttpIT {
   }
 
   @Test
-  void temporaryNumberAndMissingSessions() throws Exception {
+  void missingSessions() throws Exception {
     World w = f.world("RETREAT");
     Person a = w.participant("가나다", "010-3000-0009");
-    jdbc.update("UPDATE participants SET pin_temporary = true WHERE id = ?", a.id());
-    for (MockHttpServletRequestBuilder request : paths(a.session())) {
-      mvc.perform(request)
-          .andExpect(status().isForbidden())
-          .andExpect(jsonPath("$.code").value("PARTICIPANT_PIN_CHANGE_REQUIRED"));
-    }
     for (MockHttpServletRequestBuilder request : paths(null)) {
       mvc.perform(request)
           .andExpect(status().isUnauthorized())

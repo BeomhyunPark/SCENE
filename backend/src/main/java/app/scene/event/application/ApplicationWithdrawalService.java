@@ -15,17 +15,14 @@ import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
-import app.scene.event.participant.ParticipantPins;
 import app.scene.event.participant.ParticipantRepository;
 import app.scene.event.participant.ParticipantSelf;
 import app.scene.event.participant.ParticipantSessionRepository;
 import app.scene.event.room.RoomService;
 import app.scene.space.EventUserPermissionRepository;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -76,11 +73,9 @@ public class ApplicationWithdrawalService {
   private final RoomService rooms;
   private final ParticipantRepository participants;
   private final ParticipantSessionRepository sessions;
-  private final ParticipantPins pins;
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
   private final Clock clock;
-  private final SecureRandom random = new SecureRandom();
 
   public ApplicationWithdrawalService(
       EventAccessGate gate,
@@ -94,7 +89,6 @@ public class ApplicationWithdrawalService {
       RoomService rooms,
       ParticipantRepository participants,
       ParticipantSessionRepository sessions,
-      ParticipantPins pins,
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
       Clock clock) {
@@ -109,7 +103,6 @@ public class ApplicationWithdrawalService {
     this.rooms = rooms;
     this.participants = participants;
     this.sessions = sessions;
-    this.pins = pins;
     this.permissions = permissions;
     this.auditLogs = auditLogs;
     this.clock = clock;
@@ -287,8 +280,8 @@ public class ApplicationWithdrawalService {
     rooms.removeWithdrawn(spaceId, eventId, participantId, change.actorUserId(), now);
     sessions.deleteByParticipant(spaceId, eventId, participantId, null);
     if (blockReapply) {
-      participants.updatePin(
-          spaceId, eventId, participantId, pins.hash(unusableNumber()), false, now);
+      // DEC-111 §7: no Kakao link and no birth date, so nobody comes back as this participant.
+      participants.updateSignIn(spaceId, eventId, participantId, null, now);
     }
     statuses.record(change, reason, blockReapply);
     return removed;
@@ -427,12 +420,6 @@ public class ApplicationWithdrawalService {
   }
 
   /** A value nobody knows; its hash replaces the number so the person cannot apply again. */
-  private String unusableNumber() {
-    byte[] bytes = new byte[16];
-    random.nextBytes(bytes);
-    return HexFormat.of().formatHex(bytes);
-  }
-
   private Instant now() {
     return clock.instant().truncatedTo(ChronoUnit.MICROS);
   }

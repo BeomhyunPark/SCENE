@@ -117,7 +117,8 @@ class RegistrationPeriodHttpIT {
                     .cookie(csrf())
                     .header(CSRF_HEADER, CSRF)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"name\":\"김하늘\",\"phone\":\"010-1234-5678\",\"pin\":\"730914\"}"))
+                    .content(
+                        "{\"name\":\"김하늘\",\"phone\":\"010-1234-5678\",\"birthDate\":\"20050315\"}"))
             .andExpect(status().isNoContent())
             .andReturn()
             .getResponse()
@@ -305,7 +306,7 @@ class RegistrationPeriodHttpIT {
   }
 
   private String answers(UUID nameId, String name, UUID phoneId, String phone) {
-    return "{\"pin\":\"730914\",\"answers\":["
+    return "{\"birthDate\":\"20050315\",\"answers\":["
         + "{\"fieldId\":\""
         + nameId
         + "\",\"text\":\""

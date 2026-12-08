@@ -8,7 +8,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Participant identity rows. Access keys are no longer issued (DEC-078 §7). */
+/** Participant identity rows. Access keys and six-digit numbers are no longer issued (DEC-111). */
 @Component
 public class ParticipantRepository {
 
@@ -29,20 +29,24 @@ public class ParticipantRepository {
     return Optional.ofNullable(participants.findByPhoneKey(spaceId, eventId, phoneKey));
   }
 
+  public Optional<ParticipantIdentity> findByKakaoUserId(
+      UUID spaceId, UUID eventId, String kakaoUserId) {
+    return Optional.ofNullable(participants.findByKakaoUserId(spaceId, eventId, kakaoUserId));
+  }
+
   public Optional<ParticipantIdentity> findById(UUID spaceId, UUID eventId, UUID participantId) {
     return Optional.ofNullable(participants.findById(spaceId, eventId, participantId));
   }
 
+  /**
+   * Sets how the participant signs in without Kakao and clears the Kakao link (DEC-111 §7·§8). A
+   * null hash leaves no way in: "다시 신청 막기".
+   */
   @Transactional
-  public void updatePin(
-      UUID spaceId,
-      UUID eventId,
-      UUID participantId,
-      String pinHash,
-      boolean temporary,
-      Instant now) {
-    if (participants.updatePin(spaceId, eventId, participantId, pinHash, temporary, now) != 1) {
-      throw new IllegalStateException("participant number was not stored");
+  public void updateSignIn(
+      UUID spaceId, UUID eventId, UUID participantId, String birthDateHash, Instant now) {
+    if (participants.updateSignIn(spaceId, eventId, participantId, birthDateHash, now) != 1) {
+      throw new IllegalStateException("participant sign-in was not stored");
     }
   }
 
@@ -60,7 +64,7 @@ public class ParticipantRepository {
   @Transactional
   public void updatePhone(
       UUID spaceId, UUID eventId, UUID participantId, String phone, Instant now) {
-    String digits = ParticipantPins.digits(phone);
+    String digits = ParticipantSecrets.digits(phone);
     if (participants.updatePhone(
             spaceId,
             eventId,
@@ -68,7 +72,7 @@ public class ParticipantRepository {
             phone,
             Digests.sha256Hex(phone),
             digits.substring(digits.length() - 4),
-            ParticipantPins.phoneKey(phone),
+            ParticipantSecrets.phoneKey(phone),
             now)
         != 1) {
       throw new IllegalStateException("participant phone was not stored");

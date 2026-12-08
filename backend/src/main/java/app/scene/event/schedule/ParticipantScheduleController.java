@@ -9,9 +9,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Participant schedule (DEC-081 §6, api.md "일정표"). Participant session cookie; a temporary-number
- * session is {@code 403 PARTICIPANT_PIN_CHANGE_REQUIRED}. {@code Cache-Control: no-store}, no
- * audit, no address limit.
+ * Participant schedule (DEC-081 §6, api.md "일정표"). Participant session cookie. {@code
+ * Cache-Control: no-store}, no audit, no address limit.
  */
 @RestController
 public class ParticipantScheduleController {

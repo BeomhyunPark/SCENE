@@ -657,13 +657,7 @@ class ScheduleHttpIT {
     f.mvc
         .perform(get("/api/v1/participant/schedule").cookie(w.owner))
         .andExpect(status().isUnauthorized());
-    jdbc.update("UPDATE participants SET pin_temporary = true WHERE id = ?", p.id());
-    f.mvc
-        .perform(get("/api/v1/participant/schedule").cookie(p.session()))
-        .andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.code").value("PARTICIPANT_PIN_CHANGE_REQUIRED"));
     int audits = w.count("SELECT count(*) FROM audit_logs WHERE event_id = ?");
-    jdbc.update("UPDATE participants SET pin_temporary = false WHERE id = ?", p.id());
     w.schedule(p);
     assertThat(w.count("SELECT count(*) FROM audit_logs WHERE event_id = ?")).isEqualTo(audits);
   }

@@ -5263,7 +5263,7 @@ DEC-078은 참가자가 신청서 끝에서 숫자 6자리를 정하고 이름·
 | 항목 | 규칙 |
 |---|---|
 | 신청 | "카카오 없이 신청하기"를 누르면 신청서 끝에 생년월일 칸이 하나 있다(필수, 두 번 넣지 않는다). 8자리 숫자 `YYYYMMDD`로 보낸다. 화면은 `2005.03.15`·`2005-03-15`처럼 넣어도 숫자만 모은다 |
-| 받지 않는 값 | 실제 날짜가 아니거나 1900-01-01보다 이르거나 오늘보다 늦으면 `400 VALIDATION_FAILED`(`field: birthDate`) |
+| 받지 않는 값 | 실제 날짜가 아니거나 1900-01-01보다 이르거나 오늘보다 늦으면 `400 VALIDATION_FAILED`(`errors[0].field` = `birthDate`) |
 | 저장 | bcrypt 해시(`participants.birth_date_hash`)만 저장한다. 요청 본문·응답·오류 본문·로그·audit·CSV·운영자 화면 어디에도 나오지 않는다. 운영자도 생년월일을 볼 수 없다 |
 | 들어오기 | `POST /public/events/{eventId}/participant-sessions` `{ name, phone, birthDate }`. 무엇이 틀렸는지, 그 전화의 신청이 있는지, 그 사람이 카카오로 신청했는지 구분하지 않고 같은 `401 PARTICIPANT_LOGIN_FAILED`다 |
 | 잠금·시도 제한 | **DEC-078 §2의 6자리 규칙을 그대로 쓴다.** 전화번호별 연속 5번 실패 → 잠금(24시간 안 5분·30분·24시간), IP 들어오기 실패 10분 300번, 공개 신청 10분 1,000번. 맞히거나 운영자가 다시 정하면 처음으로 돌아간다. 설정 이름(`scene.participant.*`)도 같다 |
@@ -5275,7 +5275,7 @@ DEC-078은 참가자가 신청서 끝에서 숫자 6자리를 정하고 이름·
 - 시작 `GET /api/v1/public/events/{eventId}/kakao` → `302` 카카오 인가 주소(`response_type=code`, `scope=openid`, `state`, `nonce`). 서버는 `state`·`nonce`를 10분 동안 메모리에 두고, 같은 브라우저에서 돌아왔는지 확인하는 쿠키 `SCENE_KAKAO_STATE`(HttpOnly, Secure, SameSite=Lax, 경로 `/api/v1/public/kakao`, 10분)를 준다.
 - 돌아오기 `GET /api/v1/public/kakao/callback?code&state` → 쿠키와 `state`가 맞을 때만 인가 코드를 토큰으로 바꾼다(`client_id`=REST API 키, `client_secret`, `redirect_uri`). ID 토큰은 카카오 JWKS로 서명을 확인하고 `iss`(`https://kauth.kakao.com`), `aud`(REST API 키), `exp`, `nonce`를 검사한다. 어느 하나라도 틀리면 들어오기 화면 `?kakao=failed`로 보낸다(카카오 응답 내용은 화면·로그에 남기지 않는다). 사용자가 동의를 취소하면 `?kakao=cancelled`.
 - 결과에 따라 `302`: 홈(`/participate/{eventId}`, 세션 쿠키 `SCENE_PSESSION`), 신청서(`/apply/{eventId}/{formId}?kakao=1`, 쿠키 `SCENE_KAKAO`), 들어오기 화면(`?kakao=not_found`). `SCENE_KAKAO`는 HttpOnly, Secure, SameSite=Lax, 경로 `/api/v1/public`, 60분이고 값은 서버 메모리의 확인 기록을 가리키는 난수다(회원번호가 아니다). 제출에 성공하면 지운다. 60분이 지나거나 서버가 다시 뜨면 신청서 제출이 `401 AUTHENTICATION_REQUIRED`이고 화면은 "카카오로 다시 확인해 주세요"와 카카오 버튼을 보인다(쓴 답은 화면에 남는다).
-- 신청서 제출 본문은 `{ answers, kakao: true }`(카카오) 또는 `{ answers, birthDate }`(예외)다. 둘 다 없으면 `400 VALIDATION_FAILED`(`field: birthDate`).
+- 신청서 제출 본문은 `{ answers, kakao: true }`(카카오) 또는 `{ answers, birthDate }`(예외)다. 둘 다 없으면 `400 VALIDATION_FAILED`(`errors[0].field` = `birthDate`).
 - 카카오 시작도 공개 신청과 같은 IP 한도(10분 1,000번)를 쓴다.
 - 설정: `scene.kakao.client-id`·`client-secret`·`redirect-uri`(홈서버 `.env`의 `SCENE_KAKAO_CLIENT_ID`·`SCENE_KAKAO_CLIENT_SECRET`·`SCENE_KAKAO_REDIRECT_URI`). 비어 있으면 운영 서버의 카카오 버튼은 들어오기 화면 `?kakao=unavailable`("지금은 카카오로 들어갈 수 없어요")로 돌아온다. `local`·`test` 프로필에서 비어 있으면 **가짜 카카오**(서버 안의 작은 화면, 회원번호를 직접 넣는다)가 같은 토큰 검사를 거쳐 동작한다. 설정 순서는 [카카오 로그인 설정](../devops/kakao-login.md)이다.
 - **운영자 카카오 로그인(사용자 결정 5)** 은 이번 범위 밖이다. 카카오와 말하는 부분(인가 주소 만들기, 코드 교환, ID 토큰 검사, 가짜 카카오)은 `identity/kakao`에 참가자와 상관없이 두고, 참가자 흐름(`event/participant/kakao`)은 그것을 부른다. 운영자 로그인을 붙일 때는 같은 카카오 앱에 Redirect URI 하나를 더하고 운영자 세션을 여는 처리만 새로 만든다.

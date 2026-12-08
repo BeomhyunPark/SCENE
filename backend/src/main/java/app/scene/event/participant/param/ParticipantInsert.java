@@ -3,7 +3,11 @@ package app.scene.event.participant.param;
 import java.time.Instant;
 import java.util.UUID;
 
-/** One participant identity row with the phone key and number hash (DEC-078). */
+/**
+ * One participant identity row with the phone key (DEC-078 §1) and how the person signs in
+ * (DEC-111): the Kakao member number, or the birth-date hash, or neither for someone an operator
+ * added without a birth date.
+ */
 public final class ParticipantInsert {
 
   private final UUID id;
@@ -14,7 +18,8 @@ public final class ParticipantInsert {
   private final String phoneHash;
   private final String phoneLast4;
   private final String phoneKey;
-  private final String pinHash;
+  private final String kakaoUserId;
+  private final String birthDateHash;
   private final Instant createdAt;
   private final Instant updatedAt;
 
@@ -27,11 +32,10 @@ public final class ParticipantInsert {
       String phoneHash,
       String phoneLast4,
       String phoneKey,
-      String pinHash,
+      String kakaoUserId,
+      String birthDateHash,
       Instant createdAt,
       Instant updatedAt) {
-    this.phoneKey = phoneKey;
-    this.pinHash = pinHash;
     this.id = id;
     this.spaceId = spaceId;
     this.eventId = eventId;
@@ -39,6 +43,9 @@ public final class ParticipantInsert {
     this.phone = phone;
     this.phoneHash = phoneHash;
     this.phoneLast4 = phoneLast4;
+    this.phoneKey = phoneKey;
+    this.kakaoUserId = kakaoUserId;
+    this.birthDateHash = birthDateHash;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
   }
@@ -52,7 +59,8 @@ public final class ParticipantInsert {
       String phoneHash,
       String phoneLast4,
       String phoneKey,
-      String pinHash,
+      String kakaoUserId,
+      String birthDateHash,
       Instant createdAt,
       Instant updatedAt) {
     return new ParticipantInsert(
@@ -64,7 +72,8 @@ public final class ParticipantInsert {
         phoneHash,
         phoneLast4,
         phoneKey,
-        pinHash,
+        kakaoUserId,
+        birthDateHash,
         createdAt,
         updatedAt);
   }
@@ -101,8 +110,12 @@ public final class ParticipantInsert {
     return phoneKey;
   }
 
-  public String getPinHash() {
-    return pinHash;
+  public String getKakaoUserId() {
+    return kakaoUserId;
+  }
+
+  public String getBirthDateHash() {
+    return birthDateHash;
   }
 
   public Instant getCreatedAt() {

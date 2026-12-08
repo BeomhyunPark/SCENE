@@ -379,7 +379,7 @@ class NoticeHttpIT {
   @Test
   void participantRoutesNeedAParticipantSession() throws Exception {
     World w = f.world();
-    Person a = w.participant("가", "010-5900-0001");
+    w.participant("가", "010-5900-0001");
     String id = id(w.create(w.owner, "공지", "ALL", true, null));
     mvc.perform(get(PARTICIPANT_NOTICES)).andExpect(status().isUnauthorized());
     mvc.perform(get(PARTICIPANT_NOTICES + "/" + id)).andExpect(status().isUnauthorized());
@@ -388,13 +388,6 @@ class NoticeHttpIT {
         .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     mvc.perform(get(PARTICIPANT_NOTICES).cookie(new Cookie("SCENE_PSESSION", "x".repeat(64))))
         .andExpect(status().isUnauthorized());
-    jdbc.update("UPDATE participants SET pin_temporary = true WHERE id = ?", a.id());
-    mvc.perform(get(PARTICIPANT_NOTICES).cookie(a.session()))
-        .andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.code").value("PARTICIPANT_PIN_CHANGE_REQUIRED"));
-    mvc.perform(get(PARTICIPANT_NOTICES + "/" + id).cookie(a.session()))
-        .andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.code").value("PARTICIPANT_PIN_CHANGE_REQUIRED"));
   }
 
   @Test

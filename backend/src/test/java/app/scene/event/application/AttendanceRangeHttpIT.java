@@ -522,7 +522,8 @@ class AttendanceRangeHttpIT {
                 opt("opt_d2_dinner"),
                 "DEPARTURE_SLOT",
                 opt("opt_d2_dinner")));
-    String editBodyJson = partial.replace("{\"pin\":\"730914\",", "{\"expectedRevision\":2,");
+    String editBodyJson =
+        partial.replace("{\"birthDate\":\"20050315\",", "{\"expectedRevision\":2,");
     JsonNode afterEdit =
         json.readTree(
             mvc.perform(participantEdit(session, editBodyJson))
@@ -895,7 +896,7 @@ class AttendanceRangeHttpIT {
       if (fieldIds.containsKey("CONSENT")) {
         answers.add("{\"fieldId\":\"" + fieldIds.get("CONSENT") + "\",\"value\":{\"value\":true}}");
       }
-      return "{\"pin\":\"730914\",\"answers\":[" + String.join(",", answers) + "]}";
+      return "{\"birthDate\":\"20050315\",\"answers\":[" + String.join(",", answers) + "]}";
     }
 
     void hide(String key) {

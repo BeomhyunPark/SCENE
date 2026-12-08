@@ -15,14 +15,19 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.participant.Digests;
 import app.scene.event.participant.ParticipantGuard;
 import app.scene.event.participant.ParticipantIdentity;
-import app.scene.event.participant.ParticipantPins;
+import app.scene.event.participant.ParticipantProperties;
 import app.scene.event.participant.ParticipantRepository;
+import app.scene.event.participant.ParticipantSecrets;
 import app.scene.event.participant.ParticipantSessionService;
+import app.scene.event.participant.kakao.KakaoParticipantStore;
 import app.scene.event.participant.param.ParticipantInsert;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
@@ -33,13 +38,14 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Public submit (DEC-078). One phone is one participant in an event. A new phone stores the
- * participant with the bcrypt hash of the chosen six-digit number and the first revision. A phone
- * that already applied becomes an edit (new revision) only when the number matches; otherwise
- * {@code APPLICATION_ALREADY_EXISTS} with no previous answers, counted as a failure for the phone.
- * Both open a participant session. A phone whose application was withdrawn comes back with the
- * matching number (DEC-084 §5). Every submit counts toward the address limit (#401). Answers are
- * checked by {@link AnswerEvaluator} (DEC-068). No audit row is written.
+ * Public submit (DEC-078, DEC-111). One phone is one participant and one Kakao account is one
+ * participant in an event. The person is the Kakao account the apply form was opened with ({@code
+ * kakao: true} and the {@code SCENE_KAKAO} ticket), or, without Kakao, the phone with the birth
+ * date ({@code birthDate}). A new person stores the participant and the first revision. The same
+ * person again becomes an edit (new revision), or comes back when withdrawn (DEC-084 §5). Anyone
+ * else is {@code APPLICATION_ALREADY_EXISTS} with no previous answers; a wrong birth date counts as
+ * a failure for the phone. Each success opens a participant session. Every submit counts toward the
+ * address limit (#401). Answers are checked by {@link AnswerEvaluator} (DEC-068). No audit row.
  */
 @Service
 public class PublicApplicationService {
@@ -56,7 +62,9 @@ public class PublicApplicationService {
   private final ApplicationStatusChanges statuses;
   private final ParticipantRepository participants;
   private final ParticipantSessionService sessions;
-  private final ParticipantPins pins;
+  private final ParticipantSecrets secrets;
+  private final KakaoParticipantStore kakao;
+  private final ParticipantProperties properties;
   private final ParticipantGuard guard;
   private final Clock clock;
   private final JsonMapper json;
@@ -70,7 +78,9 @@ public class PublicApplicationService {
       ApplicationStatusChanges statuses,
       ParticipantRepository participants,
       ParticipantSessionService sessions,
-      ParticipantPins pins,
+      ParticipantSecrets secrets,
+      KakaoParticipantStore kakao,
+      ParticipantProperties properties,
       ParticipantGuard guard,
       Clock clock,
       JsonMapper json,
@@ -82,19 +92,31 @@ public class PublicApplicationService {
     this.statuses = statuses;
     this.participants = participants;
     this.sessions = sessions;
-    this.pins = pins;
+    this.secrets = secrets;
+    this.kakao = kakao;
+    this.properties = properties;
     this.guard = guard;
     this.clock = clock;
     this.json = json;
     this.notices = notices;
   }
 
-  /** The response body, the raw session token for the cookie, and whether a participant is new. */
+  /**
+   * The response body, the raw session token for the cookie, whether a participant is new, and
+   * whether the Kakao ticket was used (its cookie is cleared).
+   */
   public record Submission(
-      SubmittedApplication body, ParticipantSessionService.Issued session, boolean created) {}
+      SubmittedApplication body,
+      ParticipantSessionService.Issued session,
+      boolean created,
+      boolean kakao) {}
+
+  /** Who is submitting: a Kakao member number, or a birth date (DEC-111 §4·§5). */
+  private record Person(String kakaoUserId, String birthDate) {}
 
   @Transactional
-  public Submission submit(UUID eventId, UUID formId, JsonNode body, String address) {
+  public Submission submit(
+      UUID eventId, UUID formId, JsonNode body, String kakaoTicket, String address) {
     guard.submitted(eventId, address);
     EventLocation location =
         events
@@ -107,21 +129,39 @@ public class PublicApplicationService {
             .orElseThrow(() -> new SceneException(ErrorCode.FORM_NOT_FOUND));
     PublicFormService.requireOpen(location, form, clock.instant());
     List<FieldDefinition> fields = fields(spaceId, eventId, formId);
-    String pin = pin(body);
-    List<AnswerEvaluator.Answer> answers = AnswerEvaluator.evaluate(withoutPin(body), fields);
+    List<AnswerEvaluator.Answer> answers = AnswerEvaluator.evaluate(withoutSignIn(body), fields);
+    Person person = person(body, eventId, kakaoTicket);
     String name = required(answers, NAME).text();
     String phone = required(answers, PHONE).text();
-    String phoneKey = ParticipantPins.phoneKey(phone);
-    Optional<ParticipantIdentity> existing =
-        participants.findByPhoneKey(spaceId, eventId, phoneKey);
-    if (existing.isPresent()) {
-      return resubmit(location, form, fields, answers, existing.get(), phoneKey, pin, address);
+    String phoneKey = ParticipantSecrets.phoneKey(phone);
+    Optional<ParticipantIdentity> byPhone = participants.findByPhoneKey(spaceId, eventId, phoneKey);
+    if (person.kakaoUserId() != null) {
+      Optional<ParticipantIdentity> byKakao =
+          participants.findByKakaoUserId(spaceId, eventId, person.kakaoUserId());
+      if (byKakao.isPresent()) {
+        // DEC-111 §4: the same Kakao account again, only with the phone it applied with.
+        if (byPhone.isEmpty() || !byPhone.get().id().equals(byKakao.get().id())) {
+          throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
+        }
+        return consumed(again(location, form, fields, answers, byKakao.get()), kakaoTicket);
+      }
+      if (byPhone.isPresent()) {
+        throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
+      }
+    } else if (byPhone.isPresent()) {
+      ParticipantIdentity participant = byPhone.get();
+      guard.requirePhoneOpen(eventId, phoneKey);
+      if (!secrets.matches(person.birthDate(), participant.birthDateHash())) {
+        guard.failed(eventId, phoneKey, address);
+        throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
+      }
+      guard.succeeded(eventId, phoneKey);
+      return again(location, form, fields, answers, participant);
     }
-    ParticipantPins.requireAccepted(pin, ParticipantPins.digits(phone));
     Instant now = clock.instant();
     UUID participantId = UUID.randomUUID();
     UUID applicationId = UUID.randomUUID();
-    String digits = ParticipantPins.digits(phone);
+    String digits = ParticipantSecrets.digits(phone);
     try {
       participants.save(
           ParticipantInsert.of(
@@ -133,7 +173,8 @@ public class PublicApplicationService {
               Digests.sha256Hex(phone),
               digits.substring(digits.length() - 4),
               phoneKey,
-              pins.hash(pin),
+              person.kakaoUserId(),
+              person.birthDate() == null ? null : secrets.hash(person.birthDate()),
               now,
               now));
     } catch (DuplicateKeyException exception) {
@@ -155,11 +196,61 @@ public class PublicApplicationService {
             applicationId, spaceId, eventId, formId, participantId, SUBMITTED, now),
         rows);
     ParticipantSessionService.Issued token = sessions.open(spaceId, eventId, participantId);
-    return new Submission(
-        new SubmittedApplication(
-            applicationId, participantId, 1, false, form.completionNotice(), false),
-        token,
-        true);
+    Submission created =
+        new Submission(
+            new SubmittedApplication(
+                applicationId, participantId, 1, false, form.completionNotice(), false),
+            token,
+            true,
+            false);
+    return person.kakaoUserId() == null ? created : consumed(created, kakaoTicket);
+  }
+
+  /** The Kakao ticket is used up by a successful submit. */
+  private Submission consumed(Submission submission, String kakaoTicket) {
+    kakao.consumeTicket(kakaoTicket);
+    return new Submission(submission.body(), submission.session(), submission.created(), true);
+  }
+
+  /**
+   * {@code kakao: true} reads the ticket (401 when it is missing, over, or for another event);
+   * otherwise {@code birthDate} must be a real past day (400 {@code birthDate}).
+   */
+  private Person person(JsonNode body, UUID eventId, String kakaoTicket) {
+    if (body == null || !body.isObject()) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "birthDate"));
+    }
+    JsonNode kakaoFlag = body.get("kakao");
+    if (kakaoFlag != null && kakaoFlag.isBoolean() && kakaoFlag.asBoolean()) {
+      return new Person(
+          kakao
+              .ticket(kakaoTicket, eventId)
+              .orElseThrow(() -> new SceneException(ErrorCode.AUTHENTICATION_REQUIRED)),
+          null);
+    }
+    JsonNode date = body.get("birthDate");
+    LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.of(properties.zone()));
+    String birthDate =
+        date != null && date.isString()
+            ? ParticipantSecrets.birthDate(date.asString().strip(), today).orElse(null)
+            : null;
+    if (birthDate == null) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "birthDate"));
+    }
+    return new Person(null, birthDate);
+  }
+
+  /** The same person again: an edit, or coming back after a withdrawal. */
+  private Submission again(
+      EventLocation location,
+      FormRow form,
+      List<FieldDefinition> fields,
+      List<AnswerEvaluator.Answer> answers,
+      ParticipantIdentity participant) {
+    if (participant.applicationId() == null) {
+      return reapply(location, form, fields, answers, participant);
+    }
+    return resubmit(location, form, fields, answers, participant);
   }
 
   private Submission resubmit(
@@ -167,20 +258,8 @@ public class PublicApplicationService {
       FormRow form,
       List<FieldDefinition> fields,
       List<AnswerEvaluator.Answer> answers,
-      ParticipantIdentity participant,
-      String phoneKey,
-      String pin,
-      String address) {
+      ParticipantIdentity participant) {
     UUID eventId = location.id();
-    guard.requirePhoneOpen(eventId, phoneKey);
-    if (!pins.matches(pin, participant.pinHash())) {
-      guard.failed(eventId, phoneKey, address);
-      throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
-    }
-    guard.succeeded(eventId, phoneKey);
-    if (participant.applicationId() == null) {
-      return reapply(location, form, fields, answers, participant);
-    }
     if (!RegistrationWindow.editsOpen(location, form.acceptingEdits(), clock.instant())) {
       throw new SceneException(ErrorCode.EDITS_CLOSED);
     }
@@ -209,15 +288,16 @@ public class PublicApplicationService {
             form.completionNotice(),
             false),
         token,
+        false,
         false);
   }
 
   /**
-   * A withdrawn participant applies again with the matching number (DEC-084 §5). Changed answers
-   * become a new revision and the withdrawn row turns {@code SUPERSEDED}; the same answers turn the
-   * withdrawn row back to {@code SUBMITTED}. The group does not come back. The form being open is
-   * enough: this is applying, so the edit switch is not read. A participant with no withdrawn row
-   * keeps the old answer {@code APPLICATION_ALREADY_EXISTS}.
+   * A withdrawn participant applies again as the same person (DEC-084 §5, DEC-111 §2). Changed
+   * answers become a new revision and the withdrawn row turns {@code SUPERSEDED}; the same answers
+   * turn the withdrawn row back to {@code SUBMITTED}. The group does not come back. The form being
+   * open is enough: this is applying, so the edit switch is not read. A participant with no
+   * withdrawn row keeps the old answer {@code APPLICATION_ALREADY_EXISTS}.
    */
   private Submission reapply(
       EventLocation location,
@@ -272,6 +352,7 @@ public class PublicApplicationService {
             form.completionNotice(),
             true),
         token,
+        false,
         false);
   }
 
@@ -283,22 +364,14 @@ public class PublicApplicationService {
     return fields;
   }
 
-  /** The chosen number, or null when it is missing or not a string. */
-  private static String pin(JsonNode body) {
-    if (body == null || !body.isObject()) {
-      return null;
-    }
-    JsonNode pin = body.get("pin");
-    return pin != null && pin.isString() ? pin.asString().strip() : null;
-  }
-
-  /** The body the evaluator reads: the same object without {@code pin}. */
-  private static JsonNode withoutPin(JsonNode body) {
-    if (body == null || !body.isObject() || !body.has("pin")) {
+  /** The body the evaluator reads: the same object without {@code kakao} and {@code birthDate}. */
+  private static JsonNode withoutSignIn(JsonNode body) {
+    if (body == null || !body.isObject() || !(body.has("kakao") || body.has("birthDate"))) {
       return body;
     }
     ObjectNode copy = ((ObjectNode) body).deepCopy();
-    copy.remove("pin");
+    copy.remove("kakao");
+    copy.remove("birthDate");
     return copy;
   }
 

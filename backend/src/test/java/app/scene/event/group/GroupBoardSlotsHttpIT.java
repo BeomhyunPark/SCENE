@@ -407,7 +407,10 @@ class GroupBoardSlotsHttpIT {
                   .cookie(csrf())
                   .header(CSRF_HEADER, CSRF)
                   .contentType(MediaType.APPLICATION_JSON)
-                  .content("{\"pin\":\"730914\",\"answers\":[" + String.join(",", answers) + "]}"));
+                  .content(
+                      "{\"birthDate\":\"20050315\",\"answers\":["
+                          + String.join(",", answers)
+                          + "]}"));
       JsonNode submitted = json.readTree(body);
       applications.put(name, submitted.get("applicationId").asString());
       return "010-5555-000" + number;
@@ -555,7 +558,7 @@ class GroupBoardSlotsHttpIT {
                             + name
                             + "\",\"phone\":\""
                             + phone
-                            + "\",\"pin\":\"730914\"}"))
+                            + "\",\"birthDate\":\"20050315\"}"))
             .andExpect(status().isNoContent())
             .andReturn();
     String prefix = PARTICIPANT_COOKIE + "=";

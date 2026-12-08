@@ -11,9 +11,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Participant notice list and detail (DEC-082, api.md "공지"). Participant session cookie; a
- * temporary-number session is {@code 403 PARTICIPANT_PIN_CHANGE_REQUIRED}. {@code Cache-Control:
- * no-store}, no audit.
+ * Participant notice list and detail (DEC-082, api.md "공지"). Participant session cookie. {@code
+ * Cache-Control: no-store}, no audit.
  */
 @RestController
 public class ParticipantNoticeController {

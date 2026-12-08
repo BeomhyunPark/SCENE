@@ -1,6 +1,7 @@
 package app.scene.event.application;
 
 import app.scene.event.participant.ParticipantSessionCookie;
+import app.scene.event.participant.kakao.KakaoCookies;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
@@ -22,11 +23,15 @@ public class PublicApplicationController {
 
   private final PublicApplicationService applications;
   private final ParticipantSessionCookie sessionCookies;
+  private final KakaoCookies kakaoCookies;
 
   public PublicApplicationController(
-      PublicApplicationService applications, ParticipantSessionCookie sessionCookies) {
+      PublicApplicationService applications,
+      ParticipantSessionCookie sessionCookies,
+      KakaoCookies kakaoCookies) {
     this.applications = applications;
     this.sessionCookies = sessionCookies;
+    this.kakaoCookies = kakaoCookies;
   }
 
   @PostMapping("/api/v1/public/events/{eventId}/forms/{formId}/applications")
@@ -36,9 +41,18 @@ public class PublicApplicationController {
       @RequestBody(required = false) JsonNode body,
       HttpServletRequest request) {
     PublicApplicationService.Submission submission =
-        applications.submit(eventId, formId, body, request.getRemoteAddr());
-    return ResponseEntity.status(submission.created() ? HttpStatus.CREATED : HttpStatus.OK)
-        .header(HttpHeaders.SET_COOKIE, sessionCookies.setCookie(submission.session()))
-        .body(submission.body());
+        applications.submit(
+            eventId,
+            formId,
+            body,
+            KakaoCookies.read(request, KakaoCookies.TICKET),
+            request.getRemoteAddr());
+    ResponseEntity.BodyBuilder response =
+        ResponseEntity.status(submission.created() ? HttpStatus.CREATED : HttpStatus.OK)
+            .header(HttpHeaders.SET_COOKIE, sessionCookies.setCookie(submission.session()));
+    if (submission.kakao()) {
+      response.header(HttpHeaders.SET_COOKIE, kakaoCookies.clearTicket());
+    }
+    return response.body(submission.body());
   }
 }

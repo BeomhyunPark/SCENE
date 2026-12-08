@@ -7,14 +7,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Participant session (DEC-078). Sign-in reads name, phone and the six-digit number from the JSON
- * body. The operator session cookie is not accepted.
+ * Participant session (DEC-078, DEC-111). Sign-in without Kakao reads name, phone and birth date
+ * from the JSON body; Kakao sign-in is {@code ParticipantKakaoController}. The operator session
+ * cookie is not accepted.
  */
 @RestController
 public class ParticipantSessionController {
@@ -42,15 +42,7 @@ public class ParticipantSessionController {
 
   @GetMapping("/api/v1/participant/me")
   ParticipantSelf me(HttpServletRequest request) {
-    return cookies.requireAny(request);
-  }
-
-  @PutMapping("/api/v1/participant/pin")
-  ResponseEntity<Void> changePin(
-      @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
-    ParticipantSelf self = cookies.requireAny(request);
-    sessions.changePin(self, cookies.token(request), body, request.getRemoteAddr());
-    return ResponseEntity.noContent().build();
+    return cookies.require(request);
   }
 
   @PostMapping("/api/v1/participant/auth/logout")

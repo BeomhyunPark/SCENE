@@ -52,7 +52,7 @@ class ApplicationWithdrawalHttpIT {
   private static final String CSRF_COOKIE = "XSRF-TOKEN";
   private static final String CSRF_HEADER = "X-XSRF-TOKEN";
   private static final String CSRF = "csrf-token";
-  private static final String PIN = "730914";
+  private static final String PIN = "20050315";
 
   private static final String SCHEDULE =
       "[{\"breakfast\":false,\"lunch\":false,\"dinner\":true,\"worship\":true},"
@@ -385,7 +385,7 @@ class ApplicationWithdrawalHttpIT {
     ok(form.owner(post(withdrawPath(form, garam)), "{}"));
 
     // A wrong number reads like any other phone that applied.
-    form.submitAgain("가람", 1, full("opt_group"), "481207", 409);
+    form.submitAgain("가람", 1, full("opt_group"), "20050316", 409);
     // The right number and the same answers bring the same row back.
     Person same = form.submitAgain("가람", 1, full("opt_group"), PIN, 200);
     assertThat(same.restored).isTrue();
@@ -408,22 +408,21 @@ class ApplicationWithdrawalHttpIT {
     assertThat(statusOf(garam)).isEqualTo("SUPERSEDED");
     assertThat(table(form).get("rows").size()).isEqualTo(2);
 
-    // Blocking reapply makes the number unusable until an operator resets it.
+    // Blocking reapply clears the birth date (DEC-111 §7) until an operator sets the owner's.
     ok(form.owner(post(withdrawPath(form, narae)), "{\"blockReapply\":true}"));
     form.submitAgain("나래", 2, full("opt_group"), PIN, 409);
-    String temporary =
-        json.readTree(
-                ok(
-                    form.owner(
-                        post(
-                            eventPath(form)
-                                + "/participants/"
-                                + narae.participantId
-                                + "/pin-reset"),
-                        null)))
-            .get("temporaryPin")
-            .asString();
-    Person owner = form.submitAgain("나래", 2, full("opt_public"), temporary, 200);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT birth_date_hash FROM participants WHERE id = ?",
+                String.class,
+                narae.participantId))
+        .isNull();
+    mvc.perform(
+            form.owner(
+                put(eventPath(form) + "/participants/" + narae.participantId + "/sign-in"),
+                "{\"birthDate\":\"19990101\"}"))
+        .andExpect(status().isNoContent());
+    Person owner = form.submitAgain("나래", 2, full("opt_public"), "19990101", 200);
     assertThat(owner.restored).isTrue();
     assertThat(table(form).get("rows").size()).isEqualTo(2);
     assertThat(table(form).get("withdrawn").size()).isZero();
@@ -627,7 +626,7 @@ class ApplicationWithdrawalHttpIT {
                       .header(CSRF_HEADER, CSRF)
                       .contentType(MediaType.APPLICATION_JSON)
                       .content(
-                          "{\"pin\":\""
+                          "{\"birthDate\":\""
                               + pin
                               + "\",\"answers\":["
                               + String.join(",", answers)
@@ -828,7 +827,7 @@ class ApplicationWithdrawalHttpIT {
                         + name
                         + "\",\"phone\":\""
                         + phone(number)
-                        + "\",\"pin\":\""
+                        + "\",\"birthDate\":\""
                         + pin
                         + "\"}"))
         .andExpect(status().is(httpStatus));

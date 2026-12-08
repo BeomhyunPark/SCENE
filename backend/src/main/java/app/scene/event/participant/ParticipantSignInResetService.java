@@ -13,19 +13,22 @@ import app.scene.event.lifecycle.EventRow;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 /**
- * Operator reset of a participant's six-digit number (DEC-078 §2, #399). Needs effective {@code
- * PARTICIPANT_WRITE}. The order is 404 (event, participant) → 403 → 409 {@code EVENT_ARCHIVED}. The
- * server makes a temporary number, stores its hash with {@code pin_temporary}, ends every session
- * of the participant, unlocks the phone, and writes {@code PARTICIPANT_PIN_RESET} with the
- * participant id only. The temporary number is returned once and never logged.
+ * "생년월일로 들어오게 하기" (DEC-111 §8). The operator enters the birth date the person told them. Needs
+ * effective {@code PARTICIPANT_WRITE}. The order is 404 (event, participant) → 403 → 400 → 409
+ * {@code EVENT_ARCHIVED}. Stores the hash, clears the Kakao link, ends every session of the
+ * participant, unlocks the phone, and writes {@code PARTICIPANT_SIGN_IN_RESET} without the date.
  */
 @Service
-public class ParticipantPinResetService {
+public class ParticipantSignInResetService {
 
   private static final String ARCHIVED = "ARCHIVED";
 
@@ -33,19 +36,21 @@ public class ParticipantPinResetService {
   private final EventRepository events;
   private final ParticipantRepository participants;
   private final ParticipantSessionRepository sessions;
-  private final ParticipantPins pins;
+  private final ParticipantSecrets secrets;
   private final ParticipantGuard guard;
+  private final ParticipantProperties properties;
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
   private final Clock clock;
 
-  public ParticipantPinResetService(
+  public ParticipantSignInResetService(
       EventAccessGate gate,
       EventRepository events,
       ParticipantRepository participants,
       ParticipantSessionRepository sessions,
-      ParticipantPins pins,
+      ParticipantSecrets secrets,
       ParticipantGuard guard,
+      ParticipantProperties properties,
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
       Clock clock) {
@@ -53,16 +58,16 @@ public class ParticipantPinResetService {
     this.events = events;
     this.participants = participants;
     this.sessions = sessions;
-    this.pins = pins;
+    this.secrets = secrets;
     this.guard = guard;
+    this.properties = properties;
     this.permissions = permissions;
     this.auditLogs = auditLogs;
     this.clock = clock;
   }
 
-  /** Returns the temporary number. */
   @Transactional
-  public String reset(UUID actorId, UUID eventId, UUID participantId) {
+  public void reset(UUID actorId, UUID eventId, UUID participantId, JsonNode body) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     UUID spaceId = opened.location().spaceId();
     ParticipantIdentity participant =
@@ -72,23 +77,50 @@ public class ParticipantPinResetService {
     if (!allows(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
+    String birthDate = birthDate(body);
     EventRow locked = events.getForUpdate(spaceId, eventId);
     if (ARCHIVED.equals(locked.lifecycleStatus())) {
       throw new SceneException(ErrorCode.EVENT_ARCHIVED);
     }
-    String temporary = pins.temporary(ParticipantPins.digits(participant.phone()));
     Instant now = clock.instant();
-    participants.updatePin(spaceId, eventId, participantId, pins.hash(temporary), true, now);
+    participants.updateSignIn(spaceId, eventId, participantId, secrets.hash(birthDate), now);
     sessions.deleteByParticipant(spaceId, eventId, participantId, null);
-    guard.succeeded(eventId, ParticipantPins.phoneKey(participant.phone()));
+    guard.succeeded(eventId, ParticipantSecrets.phoneKey(participant.phone()));
     auditLogs.save(
         spaceId,
         eventId,
         actorId,
-        AuditActions.PARTICIPANT_PIN_RESET,
-        "{\"participantId\":\"" + participantId + "\"}",
+        AuditActions.PARTICIPANT_SIGN_IN_RESET,
+        "{\"participantId\":\""
+            + participantId
+            + "\",\"kakaoUnlinked\":"
+            + (participant.kakaoUserId() != null)
+            + "}",
         now);
-    return temporary;
+  }
+
+  /** The body is {@code { birthDate }} and nothing else. */
+  private String birthDate(JsonNode body) {
+    if (body == null || !body.isObject()) {
+      throw field("birthDate");
+    }
+    for (String key : body.propertyNames()) {
+      if (!"birthDate".equals(key)) {
+        throw field(key);
+      }
+    }
+    JsonNode value = body.get("birthDate");
+    if (value == null || !value.isString()) {
+      throw field("birthDate");
+    }
+    return ParticipantSecrets.birthDate(
+            value.asString().strip(),
+            LocalDate.ofInstant(clock.instant(), ZoneId.of(properties.zone())))
+        .orElseThrow(() -> field("birthDate"));
+  }
+
+  private static SceneException field(String name) {
+    return new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", name));
   }
 
   private boolean allows(EventAccessGate.Opened opened, UUID actorId) {

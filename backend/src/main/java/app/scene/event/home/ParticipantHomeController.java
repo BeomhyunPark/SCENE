@@ -8,9 +8,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Participant home and refresh check (DEC-080 §3–4). Participant session cookie; a temporary-number
- * session is {@code 403 PARTICIPANT_PIN_CHANGE_REQUIRED}. No CSRF on GET, {@code Cache-Control:
- * no-store}, no audit.
+ * Participant home and refresh check (DEC-080 §3–4). Participant session cookie. No CSRF on GET,
+ * {@code Cache-Control: no-store}, no audit.
  */
 @RestController
 public class ParticipantHomeController {
