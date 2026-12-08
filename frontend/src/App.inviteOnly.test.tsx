@@ -33,9 +33,26 @@ describe("invitation notice in a production build", () => {
     expect(await screen.findByRole("link", { name: "새 교회·단체 등록" })).toBeInTheDocument();
   });
 
-  it("goes back to the operator entry from the notice", async () => {
+  it("lets an account with an organization go back to the event screen from the notice", async () => {
+    await login({ userId: localUsers[0].userId });
     renderAt("/find-organization");
-    fireEvent.click(screen.getByRole("link", { name: "행사 화면으로" }));
+    expect(screen.queryByRole("button", { name: "로그아웃" })).toBeNull();
+    expect(await screen.findByRole("link", { name: "행사 화면으로" })).toHaveAttribute("href", "/events");
+    expect(screen.queryByRole("link", { name: "새 교회·단체 등록" })).toBeNull();
+  });
+
+  it("offers 로그아웃 instead of the event screen to an account without an organization", async () => {
+    server.use(
+      http.get("/api/v1/operator/spaces", () =>
+        HttpResponse.json({ items: [], page: { number: 0, size: 50, totalItems: 0, totalPages: 0 } }),
+      ),
+    );
+    await login({ userId: localUsers[0].userId });
+    renderAt("/find-organization");
+
+    expect(await screen.findByRole("link", { name: "새 교회·단체 등록" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "행사 화면으로" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "로그아웃" }));
     expect(await screen.findByRole("heading", { name: "SCENE 시작하기" })).toBeInTheDocument();
   });
 

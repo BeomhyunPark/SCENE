@@ -1,7 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router";
+import { isApiError } from "../api/errors";
 import { queryKeys } from "../api/queryKeys";
+import { logout } from "../api/session";
 import { listMySpaces } from "../api/spaces";
+import { clearInvitationToken } from "../invitationToken";
 import pattern from "../assets/p01-04-hex-pattern.png";
+import { Button } from "./Button";
 import { ButtonLink } from "./ButtonLink";
 import { PublicHeader } from "./PublicHeader";
 import "./PublicJoinPending.css";
@@ -14,6 +19,24 @@ import "./PublicJoinPending.css";
 export function PublicInviteOnly() {
   const spaces = useQuery({ queryKey: queryKeys.spaces, queryFn: listMySpaces });
   const member = (spaces.data?.items.length ?? 0) > 0;
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+
+  /** Same exit as the operator menu's 로그아웃: drop the cached account and stored invitation, go to login. */
+  function leave() {
+    queryClient.clear();
+    clearInvitationToken();
+    navigate("/login", { replace: true });
+  }
+  const signingOut = useMutation({
+    mutationFn: logout,
+    retry: false,
+    onSuccess: leave,
+    // The session is already gone: same outcome as a sign-out.
+    onError: (error) => {
+      if (isApiError(error) && error.status === 401) leave();
+    },
+  });
 
   return (
     <>
@@ -35,15 +58,24 @@ export function PublicInviteOnly() {
               }
             </p>
           </div>
+          {signingOut.isError && !(isApiError(signingOut.error) && signingOut.error.status === 401) ? (
+            <p role="alert">로그아웃하지 못했어요. 다시 시도해 주세요.</p>
+          ) : null}
           <div className="public-pending__footer public-pending__footer--end">
             {member || spaces.isPending ? null : (
               <ButtonLink variant="secondary" size={40} to="/register-organization">
                 새 교회·단체 등록
               </ButtonLink>
             )}
-            <ButtonLink variant="primary" size={40} to="/events">
-              행사 화면으로
-            </ButtonLink>
+            {spaces.isPending ? null : member ? (
+              <ButtonLink variant="primary" size={40} to="/events">
+                행사 화면으로
+              </ButtonLink>
+            ) : (
+              <Button type="button" variant="primary" size={40} disabled={signingOut.isPending} onClick={() => signingOut.mutate()}>
+                로그아웃
+              </Button>
+            )}
           </div>
         </section>
       </main>
