@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
+import app.scene.event.audience.ParticipantAudience;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
@@ -69,6 +70,7 @@ class ApplicationWithdrawalHttpIT {
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
+  @Autowired ParticipantAudience audience;
 
   MockMvc mvc;
 
@@ -133,6 +135,7 @@ class ApplicationWithdrawalHttpIT {
     assertThat(withdrawn.get("withdrawal").get("reason").asString()).isEqualTo("가족 사정으로 못 와요");
     assertThat(withdrawn.get("withdrawal").get("withdrawnByDisplayName").asString())
         .isEqualTo("일치 owner");
+    assertThat(withdrawn.get("withdrawal").get("withdrawnBy").asString()).isEqualTo("OPERATOR");
     assertThat(withdrawn.get("withdrawal").get("reapplyBlocked").asBoolean()).isFalse();
     assertThat(withdrawn.get("removedGroup").get("groupId").asString()).isEqualTo(g1);
     assertThat(withdrawn.get("removedGroup").get("name").asString()).isEqualTo("1조");
@@ -311,6 +314,8 @@ class ApplicationWithdrawalHttpIT {
     assertThat(ids(publishedBack.get("unassigned"))).containsExactly(narae.id());
     JsonNode mineBack = json.readTree(ok(get("/api/v1/participant/group").cookie(garam.session)));
     assertThat(mineBack.get("group").get("leaders").size()).isZero();
+    // Nor the LEADERS audience (DEC-084 §3, #805).
+    assertThat(audience.viewer(form.spaceId, form.eventId, narae.participantId).leader()).isFalse();
     assertThat(checkInSummary(form).get("checkedIn").asLong()).isEqualTo(2);
     assertThat(export(form).getHeader("X-Export-Count")).isEqualTo("3");
     JsonNode tableBack = table(form);
@@ -428,6 +433,152 @@ class ApplicationWithdrawalHttpIT {
     assertThat(owner.restored).isTrue();
     assertThat(table(form).get("rows").size()).isEqualTo(2);
     assertThat(table(form).get("withdrawn").size()).isZero();
+  }
+
+  @Test
+  void participantWithdrawsTheirOwnApplicationWithTheSameSideEffects() throws Exception {
+    Form form = openForm("본인 owner");
+    ok(form.owner(patch(formPath(form)), "{\"acceptingEdits\":true}"));
+    Person garam = form.submit("가람", 1, full("opt_group"));
+    Person narae = form.submit("나래", 2, full("opt_group"));
+    String g1 = createGroup(form, "1조");
+    assign(form, change(garam, g1), change(narae, g1));
+    ok(form.owner(put(groupPath(form, g1) + "/leaders"), leadersBody(0, garam)));
+    publish(form);
+    checkIn(form, "{\"mode\":\"MANUAL\",\"participantId\":\"" + narae.participantId + "\"}");
+    long boardVersion = board(form).get("boardVersion").asLong();
+    int groupVersion = groupVersion(form, g1);
+    long groupFeed = updates(narae).get("group").asLong();
+
+    JsonNode own = ownApplication(garam);
+    assertThat(own.get("acceptingEdits").asBoolean()).isTrue();
+    assertThat(own.get("checkedIn").asBoolean()).isFalse();
+    assertThat(ownApplication(narae).get("checkedIn").asBoolean()).isTrue();
+
+    // 400 → 409 edits closed → 409 checked in. Nothing changes on a refusal.
+    problem(
+        withdrawOwn(garam, "{\"reason\":\"" + "가".repeat(201) + "\"}"), 400, "VALIDATION_FAILED");
+    problem(withdrawOwn(garam, "{\"reason\":3}"), 400, "VALIDATION_FAILED");
+    ok(form.owner(patch(formPath(form)), "{\"acceptingEdits\":false}"));
+    problem(withdrawOwn(garam, null), 409, "EDITS_CLOSED");
+    ok(form.owner(patch(formPath(form)), "{\"acceptingEdits\":true}"));
+    JsonNode arrived = problem(withdrawOwn(narae, "{}"), 409, "INVALID_STATE_TRANSITION");
+    assertThat(arrived.get("reason").asString()).isEqualTo("CHECKED_IN");
+    assertThat(statusOf(garam)).isEqualTo("SUBMITTED");
+    assertThat(statusOf(narae)).isEqualTo("SUBMITTED");
+    assertThat(historyCount(garam)).isZero();
+    // Without the CSRF header the request does not reach the service.
+    mvc.perform(
+            post(OWN_WITHDRAW)
+                .cookie(garam.session, csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .andExpect(status().isForbidden());
+    int audits = auditCount(form.eventId);
+
+    // The leader withdraws with a reason; "blockReapply" is not read on this path.
+    MockHttpServletResponse response =
+        mvc.perform(withdrawOwn(garam, "{\"reason\":\"  가족 일정이 생겼어요 \",\"blockReapply\":true}"))
+            .andExpect(status().isNoContent())
+            .andReturn()
+            .getResponse();
+    assertThat(response.getContentAsString()).isEmpty();
+    assertThat(response.getHeader("Set-Cookie"))
+        .startsWith(PARTICIPANT_COOKIE + "=")
+        .contains("Max-Age=0");
+    assertThat(statusOf(garam)).isEqualTo("WITHDRAWN");
+    assertThat(sessionCount(garam)).isZero();
+    mvc.perform(get("/api/v1/participant/me").cookie(garam.session))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+    problem(withdrawOwn(garam, "{}"), 401, "AUTHENTICATION_REQUIRED");
+
+    // Group: the same removal as an operator withdraw, logged without an operator.
+    JsonNode board = board(form);
+    assertThat(ids(board.get("participants"))).containsExactly(narae.id());
+    assertThat(board.get("withdrawn").get(0).get("participantId").asString()).isEqualTo(garam.id());
+    assertThat(board.get("boardVersion").asLong()).isEqualTo(boardVersion + 1);
+    assertThat(groupVersion(form, g1)).isEqualTo(groupVersion + 1);
+    Map<String, Object> log =
+        jdbc.queryForMap(
+            "SELECT from_group_id::text AS from_group, leader_before, actor_user_id"
+                + " FROM group_assignment_logs WHERE participant_id = ? AND cause = 'WITHDRAWN'",
+            garam.participantId);
+    assertThat(log.get("from_group")).isEqualTo(g1);
+    assertThat(log.get("leader_before")).isEqualTo(true);
+    assertThat(log.get("actor_user_id")).isNull();
+    assertThat(updates(narae).get("group").asLong()).isEqualTo(groupFeed + 1);
+    assertThat(
+            json.readTree(ok(get("/api/v1/participant/group").cookie(narae.session)))
+                .get("group")
+                .get("leaders")
+                .size())
+        .isZero();
+
+    // History: the participant as the actor, the reason kept, the number usable.
+    Map<String, Object> history =
+        jdbc.queryForMap(
+            "SELECT action, reason, actor_kind, actor_user_id, block_reapply"
+                + " FROM application_status_logs WHERE participant_id = ?",
+            garam.participantId);
+    assertThat(history.get("action")).isEqualTo("WITHDRAWN");
+    assertThat(history.get("reason")).isEqualTo("가족 일정이 생겼어요");
+    assertThat(history.get("actor_kind")).isEqualTo("PARTICIPANT");
+    assertThat(history.get("actor_user_id")).isNull();
+    assertThat(history.get("block_reapply")).isEqualTo(false);
+    // No audit row: participant actions are not audited.
+    assertThat(auditCount(form.eventId)).isEqualTo(audits);
+
+    // Every operator who reads participants hears of it; no operator made it, so nobody is left
+    // out.
+    List<Map<String, Object>> notices =
+        jdbc.queryForList(
+            "SELECT recipient_kind, title, body, important FROM notifications"
+                + " WHERE event_id = ? AND kind = 'APPLICATION_CANCELLED'",
+            form.eventId);
+    assertThat(notices).hasSize(1);
+    assertThat(notices.get(0).get("recipient_kind")).isEqualTo("OPERATOR");
+    assertThat(notices.get(0).get("title")).isEqualTo("가람님의 신청이 취소됐어요");
+    assertThat(notices.get(0).get("body")).isNull();
+    assertThat(notices.get(0).get("important")).isEqualTo(true);
+
+    // Operators see the participant as the actor and the reason, in the detail and the table only.
+    JsonNode withdrawal =
+        json.readTree(ok(get(applicationPath(form, garam)).cookie(form.owner))).get("withdrawal");
+    assertThat(withdrawal.get("withdrawnBy").asString()).isEqualTo("PARTICIPANT");
+    assertThat(withdrawal.get("withdrawnByDisplayName").isNull()).isTrue();
+    assertThat(withdrawal.get("reason").asString()).isEqualTo("가족 일정이 생겼어요");
+    assertThat(withdrawal.get("reapplyBlocked").asBoolean()).isFalse();
+    JsonNode item = table(form).get("withdrawn").get(0);
+    assertThat(item.get("withdrawal").get("withdrawnBy").asString()).isEqualTo("PARTICIPANT");
+    assertThat(item.get("previousGroup").get("name").asString()).isEqualTo("1조");
+    assertThat(csvText(export(form))).doesNotContain("가람").doesNotContain("가족 일정");
+    JsonNode history2 = json.readTree(ok(get(eventPath(form) + "/history").cookie(form.owner)));
+    assertThat(history2.toString()).doesNotContain("가족 일정");
+
+    // The same phone and number apply again and come back (DEC-084 §5).
+    Person back = form.submitAgain("가람", 1, full("opt_group"), PIN, 200);
+    assertThat(back.restored).isTrue();
+    assertThat(statusOf(garam)).isEqualTo("SUBMITTED");
+
+    // An ended event is closed like edits.
+    lifecycle(form, "ENDED");
+    problem(withdrawOwn(back, "{}"), 409, "EDITS_CLOSED");
+    assertThat(statusOf(garam)).isEqualTo("SUBMITTED");
+  }
+
+  private static final String OWN_WITHDRAW = "/api/v1/participant/application/withdraw";
+
+  private MockHttpServletRequestBuilder withdrawOwn(Person person, String body) {
+    return write(post(OWN_WITHDRAW), person.session, body);
+  }
+
+  private JsonNode ownApplication(Person person) throws Exception {
+    return json.readTree(ok(get("/api/v1/participant/application").cookie(person.session)));
+  }
+
+  private static String formPath(Form form) {
+    return eventPath(form) + "/forms/" + form.formId;
   }
 
   // ---- form, people and requests ----

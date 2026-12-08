@@ -7,7 +7,8 @@ import type { FormField } from "./forms";
  * The participant's own application (DEC-078 §4·§6, api.md "참가자 신청"). `fields` are the public form
  * fields (hidden questions and options left out); `answers` are the current revision's answers to them
  * in the stored shape. `acceptingEdits` is true only while the event is ACTIVE and the form takes edits.
- * A missing application (withdrawn) is `404 RESOURCE_NOT_FOUND`.
+ * `checkedIn` is the arrival check-in; the person can withdraw only while edits are open and it is false
+ * (DEC-084 Follow-up 2026-12-08). A missing application (withdrawn) is `404 RESOURCE_NOT_FOUND`.
  */
 export type ParticipantApplication = {
   applicationId: string;
@@ -15,6 +16,7 @@ export type ParticipantApplication = {
   revision: number;
   submittedAt: string;
   acceptingEdits: boolean;
+  checkedIn: boolean;
   fields: FormField[];
   answers: { fieldId: string; value: Record<string, unknown> }[];
 };
@@ -36,6 +38,19 @@ export function reviseParticipantApplication(input: {
     method: "PUT",
     body: { expectedRevision: input.expectedRevision, answers: input.answers },
   }).then(parseApplication);
+}
+
+/**
+ * `POST /participant/application/withdraw` (#817): `204`, and every session of the person ends (the
+ * cookie is cleared). `409 EDITS_CLOSED` while edits are closed, `409 INVALID_STATE_TRANSITION`
+ * (`reason: CHECKED_IN`) after the arrival check-in, `400 VALIDATION_FAILED` for a long reason.
+ */
+export function withdrawParticipantApplication(input: { reason: string }): Promise<void> {
+  const reason = input.reason.trim();
+  return apiRequest("/api/v1/participant/application/withdraw", {
+    method: "POST",
+    body: reason ? { reason } : {},
+  });
 }
 
 function parseApplication(value: unknown): ParticipantApplication {
@@ -60,6 +75,7 @@ function parseApplication(value: unknown): ParticipantApplication {
     revision: value.revision,
     submittedAt: typeof value.submittedAt === "string" ? value.submittedAt : "",
     acceptingEdits: value.acceptingEdits === true,
+    checkedIn: value.checkedIn === true,
     fields: parseFormFields(value.fields).sort((left, right) => left.position - right.position),
     answers,
   };

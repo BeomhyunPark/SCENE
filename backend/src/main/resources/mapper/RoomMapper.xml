@@ -267,14 +267,6 @@
       #{actorUserId}, #{at})
   </insert>
 
-  <!-- Participants whose assignment a withdraw removed at or after #{at} (a publication time). -->
-  <select id="findWithdrawnSince" resultType="java.util.UUID">
-    SELECT DISTINCT participant_id
-    FROM room_assignment_logs
-    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND cause = 'WITHDRAWN'
-      AND created_at &gt;= #{at}
-  </select>
-
   <select id="findLatestPublication" resultType="app.scene.event.room.PublicationRow">
     SELECT rp.id AS publication_id, rp.board_version, rp.snapshot::text AS snapshot,
            rp.published_at, u.display_name AS published_by_display_name

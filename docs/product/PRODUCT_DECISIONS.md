@@ -3720,7 +3720,8 @@ DEC-072 §6은 일반 참가자에게 조원 명단을 주지 않고 조장에�
 **3. 되돌리기는 같은 행을 다시 `SUBMITTED`로 바꾼다.**
 - 되돌릴 수 있는 것은 그 참가자의 **마지막 revision이 `WITHDRAWN`일 때**뿐이다. 그 사이 다른 `SUBMITTED`가 생길 수는 없다: 전화번호 하나가 참가자 한 명이라 같은 전화의 새 신청은 같은 참가자에게 가고(5), 운영자 직접 추가(A12)도 같은 전화면 같은 참가자를 쓴다. DB의 부분 유일 색인이 마지막 방어선이다(어기면 `409 CONFLICT`).
 - **조 배정은 돌아오지 않는다**(취소 때 지웠으므로, DEC-044). 되돌린 사람은 미배정이고, 응답과 화면이 "이전 조"를 참고로 보여 준다(그 조가 지워졌으면 없다). 조장 표시도 돌아오지 않는다.
-- **공개본에서도 돌아오지 않는다.** 공개 스냅샷에는 취소 전의 조·조장 표시가 그대로 남아 있으므로, 공개본을 읽을 때 "그 공개 뒤에 취소로 배정이 지워진 사람"(`group_assignment_logs` cause `WITHDRAWN`, 공개 시각 이후)을 스냅샷에서 뺀다. 되돌린 사람은 다음 공개 전까지 공개본에서 미배정이고, 참가자 내 조도 `UNASSIGNED`다. 저장된 스냅샷 행은 바꾸지 않는다. (2026-11-20 실제 클릭에서 찾음: 이 규칙이 없으면 되돌린 조장이 공개본에서 예전 조의 조장으로 다시 보였다.)
+- **공개본에서도 돌아오지 않는다.** 공개 스냅샷에는 취소 전의 조·조장 표시가 그대로 남아 있으므로, 공개본을 읽을 때 "그 공개 뒤에 신청이 취소된 사람"을 스냅샷에서 뺀다. 되돌린 사람은 다음 공개 전까지 공개본에서 미배정이고, 참가자 내 조도 `UNASSIGNED`다. 저장된 스냅샷 행은 바꾸지 않는다. (2026-11-20 실제 클릭에서 찾음: 이 규칙이 없으면 되돌린 조장이 공개본에서 예전 조의 조장으로 다시 보였다.)
+- **판정 기준은 한 곳이다 (2026-12-08, [#805](https://github.com/BeomhyunPark/SCENE/issues/805)).** "그 공개 시각 이후 `application_status_logs`에 `WITHDRAWN`이 있는 사람"(`ApplicationStatusChanges.withdrawnSince`)을 조·방 공개본 모두에서 빼고, 참가자 조·방 카드, 조원 상세 권한, 데스크 방 안내, 운영자 공개 조·방 보기, 다음 공개 비교·알림, `LEADERS` 조장 판정(`ParticipantAudience`)이 모두 이 공개본을 읽는다. 처음에는 배정 이력(`group_assignment_logs`/`room_assignment_logs` cause `WITHDRAWN`)을 봤는데, 공개 뒤 작업본에서 미배정으로 옮겼거나 조·방을 지운 다음 취소하면 그 행이 없어 되돌리기·다시 신청 때 옛 조·방·조장 표시가 돌아왔고, `LEADERS` 판정은 스냅샷을 직접 읽어 규칙이 없었다. 되돌리기·다시 신청은 공개본이 있는 `GROUPS`/`ROOMS` 갱신 값도 올린다. 다음 공개에서 계속 미배정이면 그 사람에게 알림이 없고, 새로 배정됐으면 "정해졌어요" 알림이 간다.
 - 체크인 기록은 지우지 않았으므로 도착 체크인한 사람을 되돌리면 도착이 다시 보인다.
 - 세션은 돌아오지 않는다. 참가자는 이름·전화번호·6자리로 다시 들어온다. "다시 신청 막기"로 취소했으면 6자리가 무효라 운영자가 6자리를 초기화해 줘야 들어온다(응답 `reapplyBlocked`).
 
@@ -3755,7 +3756,7 @@ DEC-072 §6은 일반 참가자에게 조원 명단을 주지 않고 조장에�
 - 신청 상세는 `status`와 `withdrawal`(취소 시각·처리자·사유·다시 신청 막기)을 준다. 화면은 맨 위에 "취소된 신청"을 표시한다.
 - CSV는 지금처럼 `SUBMITTED`만이다. 취소된 사람을 CSV에 넣는 "취소 포함" 선택은 실제 요구가 생기면 더한다.
 
-**10. 참가자 스스로의 취소는 이번 범위 밖이다 (결정 대기 2).** 사용자 결정은 "참가자가 신청을 직접 고친다"까지다. 1월에는 참가자가 운영진에게 연락하고 운영자가 취소한다. 나중에 열면 같은 기록 테이블(처리자 `PARTICIPANT`)과 같은 부수 효과 함수를 쓴다.
+**10. 참가자 스스로의 취소는 이번 범위 밖이다 (결정 대기 2).** → 2026-12-08 [Follow-up](#follow-up-2026-12-08--참가자가-내-정보에서-신청을-직접-취소한다-10을-연다-817)으로 열었다. 사용자 결정은 "참가자가 신청을 직접 고친다"까지다. 1월에는 참가자가 운영진에게 연락하고 운영자가 취소한다. 나중에 열면 같은 기록 테이블(처리자 `PARTICIPANT`)과 같은 부수 효과 함수를 쓴다.
 
 ### 결정 대기 (추천안으로 진행함)
 
@@ -3787,12 +3788,35 @@ DEC-072 §6은 일반 참가자에게 조원 명단을 주지 않고 조장에�
 - 서버: Flyway `V21`이 `application_status_logs`를 만들고 `group_assignment_logs.cause`에 `WITHDRAWN`을 더한다(추가만 하는 모양이라 옛 코드로 되돌려도 동작한다). 경로 `POST …/applications/{applicationId}/withdraw`·`…/restore`, 참가 현황 표의 `withdrawn[]`, 신청 상세의 `withdrawal`, 공개 신청 응답의 `restored`. 계약은 [backend/docs/api.md](../../backend/docs/api.md) "신청 취소와 되돌리기"다.
 - 집계·편성판(작업본·공개본·조장)·체크인(현황·명단·QR·수동)·CSV·참가 현황 표·참가자 들어오기가 같은 결과를 내는지는 통합 테스트 하나(`ApplicationWithdrawalHttpIT`)가 함께 묶는다. 새 읽기 경로를 만들 때 "`SUBMITTED`만 읽는다"를 지키고 이 테스트에 한 줄을 더한다.
 - 참가자 판정 "`SUBMITTED` 신청이 있는 참가자"는 세션 조회(`ParticipantSessionQueryMapper.findByTokenHash`)에도 들어간다. 2주차 참가자 경로는 `ParticipantSessionCookie.require()`만 쓰면 된다.
-- 숙소(DEC-085, G2)는 `ApplicationWithdrawalService.withdraw`의 같은 트랜잭션에서 방 배정 행을 지우고 `room_assignment_logs`에 `WITHDRAWN`을 남긴다(조 배정의 `GroupService.removeWithdrawn`과 같은 모양). 방 공개본을 읽을 때도 §3의 공개본 규칙(공개 뒤 취소로 지워진 사람은 스냅샷에서 뺀다)을 따른다.
+- 숙소(DEC-085, G2)는 `ApplicationWithdrawalService.withdraw`의 같은 트랜잭션에서 방 배정 행을 지우고 `room_assignment_logs`에 `WITHDRAWN`을 남긴다(조 배정의 `GroupService.removeWithdrawn`과 같은 모양). 방 공개본을 읽을 때도 §3의 공개본 규칙(공개 뒤 신청이 취소된 사람은 스냅샷에서 뺀다)을 따른다.
 - 운영자 알림(I3)은 `ApplicationStatusChanged` 이벤트를 받는다. [참가자 홈 계약](../architecture/participant-home-contract.md) §7.2 운영자 알림 표에 `APPLICATION_RESTORED`를 더한다.
 
 ### Evidence
 
 로드맵 A7(`docs/product/retreat-2027-roadmap.md` 4절, 3절 구조 1·6), [#338](https://github.com/BeomhyunPark/SCENE/issues/338), [#378](https://github.com/BeomhyunPark/SCENE/issues/378). 근거 자료는 DEC-044, DEC-047, DEC-063, DEC-068, DEC-071 §2·§4, DEC-072 §1·§5, DEC-073, DEC-075, DEC-078 §1·§2·§4·§5, DEC-080 §6과 참가자 홈 계약 §7.2, 마이그레이션 V4·V13·V15·V19.
+
+### Follow-up 2026-12-08 — 참가자가 내 정보에서 신청을 직접 취소한다 (§10을 연다, #817)
+
+사용자 결정(2026-12-08) 세 가지와, 그 밖의 것은 §10대로 운영자 취소와 같은 함수·같은 기록 테이블을 쓴다.
+
+1. **기간은 "신청 수정 받기"가 켜져 있는 동안이다.** 참가자 신청 고치기(DEC-078 §4)와 같은 판정(`RegistrationWindow.editsOpen`: 행사 `ACTIVE`, 종료일 전, 신청서 `acceptingEdits`)을 쓴다. 닫혀 있으면 `409 EDITS_CLOSED`이고 화면에는 버튼 대신 "운영진에게 말해 주세요" 안내만 있다. 끝난·보관된 행사도 같은 `EDITS_CLOSED`다(§8의 운영자 경로처럼 `EVENT_ENDED`로 나누지 않는다: 참가자에게는 "지금은 안 된다" 하나면 된다).
+2. **도착 체크인을 한 사람은 직접 취소할 수 없다.** `409 INVALID_STATE_TRANSITION`, `reason: CHECKED_IN`. 운영자는 §4대로 여전히 취소할 수 있다. 화면은 버튼 대신 "운영진에게 말해 주세요"를 보인다. 그래서 참가자 신청 읽기(`GET /participant/application`)에 `checkedIn`을 더한다.
+3. **사유는 선택(200자)이다.** 운영자 취소와 같은 검사이고 같은 `application_status_logs.reason`에 들어간다. §2대로 운영자 신청 상세·참가 현황의 취소 목록에서만 보이고 audit·로그·CSV·알림·참가자 응답에는 없다.
+4. **경로는 `POST /api/v1/participant/application/withdraw`이다.** 참가자 세션 쿠키·CSRF. 본문 `{ "reason"?: string }`. 판정 순서는 401(세션) → 400(사유) → 409 `EDITS_CLOSED` → 409 `CHECKED_IN`. 성공은 `204`와 쿠키를 지우는 `Set-Cookie`다(로그아웃과 같다). 같은 요청을 다시 보내면 세션이 없으므로 `401`이다.
+5. **부수 효과는 운영자 취소와 한 함수다**(`ApplicationWithdrawalService`의 같은 트랜잭션): 행사 행 잠금 → 참가자 행 잠금 → `WITHDRAWN` → 조 배정 삭제(`group_assignment_logs` cause `WITHDRAWN`)·방 배정 삭제(`room_assignment_logs` `WITHDRAWN`) → 세션 모두 삭제 → `application_status_logs`(처리자 `PARTICIPANT`, 운영자 id 없음) → `ApplicationStatusChanged`. 참가자에게는 "다시 신청 막기"가 없다(6자리는 그대로라 §5대로 같은 전화·6자리로 다시 신청해 돌아온다). 조 배정 이력은 처리 운영자를 필수로 받았으므로 `V39`가 숙소 이력(`V27`)과 같이 "`WITHDRAWN`일 때만 처리자 없음"을 허용한다.
+6. **audit은 쓰지 않는다.** 참가자의 신청·고치기·재신청 복귀처럼 참가자 행동은 audit 대상이 아니고 기록 테이블과 행사 기록(DEC-094, 처리자 "참가자")에 남는다.
+7. **알림.** `APPLICATION_CANCELLED`("…님의 신청이 취소됐어요")가 받는 사람 전원(effective `PARTICIPANT_READ`가 있는 운영자, I3)에게 간다. 처리한 운영자가 없으므로 빠지는 사람이 없다.
+8. **운영자가 보는 처리자.** `withdrawal`에 `withdrawnBy`(`OPERATOR`/`PARTICIPANT`)를 더한다. 참가자가 취소했으면 `withdrawnByDisplayName`은 `null`이고 화면은 행사 기록(DEC-094)과 같은 말 "본인"을 쓴다.
+9. **취소 뒤 참가자 화면**은 세션이 끝났으므로 들어오기 화면으로 가고 제목이 "신청을 취소했어요"다. 다시 오려면 지금처럼 신청서를 같은 전화·6자리로 다시 낸다(§5, 신청 받기 스위치를 본다).
+
+#### 결정 대기 (추천안으로 진행)
+
+| # | 질문 | 추천안(적용) | 다른 안 |
+|---|---|---|---|
+| 1 | 끝난·보관된 행사의 오류 코드 | `EDITS_CLOSED` 하나(참가자 고치기와 같음) | 운영자처럼 `EVENT_ENDED`/`EVENT_ARCHIVED` |
+| 2 | 참가자 취소의 audit | 쓰지 않음(기록 테이블·행사 기록에 남음) | audit `APPLICATION_WITHDRAWN`을 처리자 없이 |
+| 3 | 운영자 화면의 처리자 표시 | "본인"(행사 기록과 같은 말) | "참가자 본인", "참가자", 이름 |
+| 4 | 취소 뒤 들어오기 화면 | 제목 "신청을 취소했어요", 나머지는 들어오기 그대로 | 별도 완료 화면 |
 
 ---
 
@@ -5143,7 +5167,7 @@ DEC-106 2번에 따라 1024px 미만 머리글은 작은 행사 이름 아래 �
 - 1024px 미만의 모든 행사 안 화면 머리글이 72px → 56px로 낮아진다. 행사 밖 화면(행사 목록 등)도 같은 머리글이라 함께 56px이 된다.
 - Figma 라이브 프로토타입은 DEC-106과 함께 나중에 맞춘다([#659](https://github.com/BeomhyunPark/SCENE/issues/659)).
 
-## DEC-108 — 도착 QR이 화면에 보이고 아직 체크인 전이면 3초마다 체크인 여부를 다시 읽고, 운영자 스캔은 체크인됨이면 1초 뒤 다음 사람으로 넘어간다
+## DEC-108 — 도착 QR이 화면에 보이고 아직 체크인 전이면 1초마다 체크인 여부를 다시 읽고, 운영자 스캔은 체크인됨이면 1초 뒤 다음 사람으로 넘어간다
 
 **Date:** 2026-12-08
 
@@ -5158,7 +5182,7 @@ DEC-071의 QR 체크인은 운영자가 결과마다 "다음 스캔"을 눌러�
 1. **스캔 영역(#791).** 화면에 보이는 가운데 정사각의 80%(네모 틀 64%에 여유)만 잘라 한 변 최대 480px로 줄여 디코딩하고, 간격은 100ms다. iOS(qr-scanner 워커)·안드로이드(BarcodeDetector) 같은 경로다.
 2. **자동 넘김(#792).** 결과가 `CHECKED_IN`이면 "체크인됨"을 1초 보여 준 뒤 다음 스캔으로 간다. "다음 스캔" 버튼은 그대로 있어 먼저 눌러도 된다. "이미 체크인됨", SCENE QR 아님, 다른 행사, 취소된 신청, 확인 안 됨, 오프라인, 실패는 지금처럼 멈춘다. 방금 체크인된 QR은 8초 동안 다시 읽어도 무시해, 참가자가 휴대폰을 아직 들고 있어도 "이미 체크인됨"으로 덮이지 않는다.
 3. **성공 신호.** 체크인됨에 짧은 진동(60ms, `navigator.vibrate`가 있는 기기 — 안드로이드)만 준다. 소리는 넣지 않는다: 접수처가 시끄럽고, iOS는 첫 터치 전 소리를 막으며, 화면 말·신호를 최소로 둔다. 화면 문구는 늘리지 않는다.
-4. **참가자 확인(#793).** 도착 QR 카드가 화면에 보이고(IntersectionObserver), 상태가 `AVAILABLE`이고, 아직 체크인 전인 동안만 기존 `GET /participant/check-in`을 3초마다 다시 읽는다. 체크인되면 이미 있는 "도착 확인됨 · 시각"이 QR 위에 뜨고 다시 읽기를 멈춘다. 화면이 숨겨지면(TanStack의 백그라운드 멈춤) 멈추고, 스크롤해 카드가 안 보여도 멈춘다. 새 실시간 연결(SSE·WebSocket·푸시)은 만들지 않는다. 문구는 기존 "도착 확인됨"을 그대로 쓴다.
+4. **참가자 확인(#793).** 도착 QR 카드가 화면에 보이고(IntersectionObserver), 상태가 `AVAILABLE`이고, 아직 체크인 전인 동안만 기존 `GET /participant/check-in`을 1초마다 다시 읽는다(처음 3초였으나 사용자 결정으로 1초, [#814](https://github.com/BeomhyunPark/SCENE/issues/814)). 체크인되면 이미 있는 "도착 확인됨 · 시각"이 QR 위에 뜨고 다시 읽기를 멈춘다. 화면이 숨겨지면(TanStack의 백그라운드 멈춤) 멈추고, 스크롤해 카드가 안 보여도 멈춘다. 새 실시간 연결(SSE·WebSocket·푸시)은 만들지 않는다. 문구는 기존 "도착 확인됨"을 그대로 쓴다.
 
 ### Consequences
 

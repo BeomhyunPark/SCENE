@@ -9,7 +9,9 @@ import tools.jackson.databind.JsonNode;
 /**
  * The signed-in participant's current application (DEC-078 §4). {@code fields} have the public form
  * shape; hidden questions and their answers are left out. {@code acceptingEdits} is true when the
- * event is {@code ACTIVE} and the form accepts edits.
+ * event is {@code ACTIVE} and the form accepts edits. {@code checkedIn} is true while the arrival
+ * check-in is in place; the participant can withdraw only when edits are open and it is false
+ * (DEC-084 Follow-up 2026-12-08).
  */
 public record ParticipantApplication(
     UUID applicationId,
@@ -17,6 +19,7 @@ public record ParticipantApplication(
     int revision,
     Instant submittedAt,
     boolean acceptingEdits,
+    boolean checkedIn,
     List<FormFieldView> fields,
     List<Answer> answers) {
 

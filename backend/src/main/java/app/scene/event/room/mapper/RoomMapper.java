@@ -46,8 +46,6 @@ public interface RoomMapper {
 
   int insertLog(RoomParam param);
 
-  List<UUID> findWithdrawnSince(RoomParam param);
-
   PublicationRow findLatestPublication(RoomParam param);
 
   boolean existsPublication(RoomParam param);

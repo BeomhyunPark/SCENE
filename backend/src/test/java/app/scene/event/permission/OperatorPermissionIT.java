@@ -200,6 +200,28 @@ class OperatorPermissionIT {
   }
 
   @Test
+  void addRejectsOwnerRoleSoOnlyTransferCanSetAnOwner() {
+    Fixture fx = seed("ACTIVE");
+    UUID candidate = user("candidate");
+    member(fx.spaceId, candidate, "MEMBER");
+    assertThatThrownBy(
+            () -> permissions.add(fx.ownerId, fx.spaceId, fx.eventId, candidate, "OWNER"))
+        .isInstanceOfSatisfying(
+            SceneException.class,
+            thrown -> {
+              assertThat(thrown.code()).isEqualTo(ErrorCode.VALIDATION_FAILED);
+              assertThat(thrown.details()).isEqualTo(Map.of("field", "role"));
+            });
+    Integer rows =
+        jdbc.queryForObject(
+            "SELECT count(*) FROM event_users WHERE event_id = ? AND user_id = ?",
+            Integer.class,
+            fx.eventId,
+            candidate);
+    assertThat(rows).isZero();
+  }
+
+  @Test
   void repeatedReplaceKeepsGrantedAtAndSkipsAudit() {
     Fixture fx = seed("ACTIVE");
     permissions.replace(

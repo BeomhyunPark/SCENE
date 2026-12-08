@@ -115,6 +115,8 @@ class SecurityConfiguration {
                 .permitAll()
                 .requestMatchers(HttpMethod.PUT, "/api/v1/participant/application")
                 .permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/participant/application/withdraw")
+                .permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/participant/home")
                 .permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/participant/updates")

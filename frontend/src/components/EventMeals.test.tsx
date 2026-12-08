@@ -110,6 +110,7 @@ describe("식수 현황 screen", () => {
     reviseApplication(RETREAT, partial, { [retreat.fieldId("MEALS")]: { optionIds: ["opt_d2_lunch"] } });
     withdrawParticipantApplication(RETREAT, late, {
       withdrawnAt: "2027-01-23T07:20:00Z",
+      withdrawnBy: "OPERATOR",
       withdrawnByDisplayName: null,
       reason: null,
       reapplyBlocked: false,
