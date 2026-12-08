@@ -8,22 +8,24 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import {
+  assigneeNames,
   completeTask,
   deleteTask,
   getTask,
   patchTask,
   reopenTask,
   setItemChecked,
+  type TaskAssignee,
   type TaskDetail as TaskBody,
   type TaskProgress,
 } from "../api/tasks";
+import { AssigneePicker, type AssigneeOption } from "./AssigneePicker";
 import { BackLink } from "./BackLink";
 import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
-import { Select } from "./Select";
 import { blockedCopy, taskFieldCopy, taskStatusLabel } from "./taskCopy";
 import { periodText } from "./taskMonth";
 import "./TaskDetail.css";
@@ -307,24 +309,21 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
             <span className={`task-detail__status task-detail__status--${body.status.toLowerCase()}`}>{taskStatusLabel(body.status)}</span>
           </div>
           <div className="task-detail__prop">
-            <label className="task-detail__label" htmlFor="task-detail-assignee">
+            <span className="task-detail__label" id="task-detail-assignee">
               담당자
-            </label>
-            {canWrite ? (
-              <Select
-                id="task-detail-assignee"
-                className="task-detail__control"
-                value={body.assigneeUserId ?? ""}
-                options={[
-                  { value: "", label: "담당 없음" },
-                  ...(operators.data?.items.map((operator) => ({ value: operator.userId, label: operator.displayName })) ?? []),
-                ]}
-                onChange={(value) => {
-                  void run(() => patchTask(eventId, taskId, { assigneeUserId: value === "" ? null : value }));
+            </span>
+            {canWrite && operators.data && operators.data.items.length > 0 ? (
+              <AssigneePicker
+                aria-labelledby="task-detail-assignee"
+                options={assigneeOptions(operators.data.items, body.assignees)}
+                value={body.assignees.map((assignee) => assignee.userId)}
+                disabled={pending}
+                onChange={(next) => {
+                  void run(() => patchTask(eventId, taskId, { assigneeUserIds: next }));
                 }}
               />
             ) : (
-              <span className="task-detail__value">{body.assigneeDisplayName ?? "담당 없음"}</span>
+              <span className="task-detail__value">{assigneeNames(body.assignees) ?? "담당 없음"}</span>
             )}
           </div>
           {canWrite ? (
@@ -476,4 +475,10 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
 
 function isProgress(value: unknown): value is TaskProgress {
   return typeof value === "object" && value !== null && "taskId" in value && "version" in value && !("title" in value);
+}
+
+/** The event's operators, then any assignee no longer in that list, so they can still be taken off. */
+function assigneeOptions(operators: readonly AssigneeOption[], assignees: readonly TaskAssignee[]): AssigneeOption[] {
+  const known = new Set(operators.map((operator) => operator.userId));
+  return [...operators, ...assignees.filter((assignee) => !known.has(assignee.userId))];
 }

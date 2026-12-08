@@ -1,4 +1,4 @@
-import type { ChecklistItem, TaskActions, TaskDetail, TaskListItem, TaskOutcome, TaskProgress, TaskStatus } from "../api/tasks";
+import type { ChecklistItem, TaskActions, TaskAssignee, TaskDetail, TaskListItem, TaskOutcome, TaskProgress, TaskStatus } from "../api/tasks";
 import { eventById, isMemberOf } from "./operatorStore";
 import { localEvent, localUsers } from "./fixtures/seed";
 
@@ -22,7 +22,8 @@ type TaskRow = {
   title: string;
   status: TaskStatus;
   version: number;
-  assigneeUserId: string | null;
+  /** #834: several assignees, in no particular order (bodies list them by name). */
+  assigneeUserIds: string[];
   completedByUserId: string | null;
   completedByDisplayName: string | null;
   completedAt: string | null;
@@ -155,13 +156,9 @@ export function createTask(
   if (typeof body.title !== "string") return field("title");
   const title = body.title.trim();
   if (title.length < 1 || title.length > 200) return field("title");
-  let assignee: string | null = null;
-  if ("assigneeUserId" in body && body.assigneeUserId !== null) {
-    if (typeof body.assigneeUserId !== "string" || !operatorOn(eventId, body.assigneeUserId)) {
-      return field("assigneeUserId");
-    }
-    assignee = body.assigneeUserId;
-  }
+  if ("assigneeUserId" in body) return field("assigneeUserIds");
+  const assignees = "assigneeUserIds" in body ? readAssignees(eventId, body.assigneeUserIds) : [];
+  if (assignees === null) return field("assigneeUserIds");
   const dates = readDates(body, { startDate: null, dueDate: null });
   if ("field" in dates) return field(dates.field);
   const labels = readChecklist(body.checklist);
@@ -173,7 +170,7 @@ export function createTask(
     title,
     status: "TODO",
     version: 0,
-    assigneeUserId: assignee,
+    assigneeUserIds: assignees,
     completedByUserId: null,
     completedByDisplayName: null,
     completedAt: null,
@@ -188,7 +185,28 @@ export function createTask(
     })),
   };
   tasks.push(task);
+  assignedListeners.forEach((listener) => listener(task, assignees.filter((id) => id !== actorId), actorId));
   return toDetail(task, actorId, null);
+}
+
+/** `assigneeUserIds` (#834): up to 20 operators of the event, repeats once. null = invalid. */
+function readAssignees(eventId: string, value: unknown): string[] | null {
+  if (value === null || value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 20) return null;
+  const ids: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string" || !operatorOn(eventId, entry)) return null;
+    if (!ids.includes(entry)) ids.push(entry);
+  }
+  return ids;
+}
+
+type AssignedListener = (task: TaskRow, newAssignees: string[], actorId: string) => void;
+const assignedListeners: AssignedListener[] = [];
+
+/** The notification store hears who became an assignee (not the actor), like the server's TASK_ASSIGNED. */
+export function onTaskAssigned(listener: AssignedListener): void {
+  assignedListeners.push(listener);
 }
 
 /** `POST /tasks` `checklist` (DEC-100): up to 20 labels of 1-200 characters, trimmed. null = invalid. */
@@ -220,22 +238,23 @@ export function patchTask(
   const task = taskRow(eventId, taskId)!;
   const archived = archivedFailure(eventId, actorId, task);
   if (archived) return archived;
-  const before = { ...task };
+  const before = { ...task, assigneeUserIds: [...task.assigneeUserIds] };
+  let added: string[] = [];
   if ("title" in body) {
     if (typeof body.title !== "string") return field("title");
     const title = body.title.trim();
     if (title.length < 1 || title.length > 200) return field("title");
     task.title = title;
   }
-  if ("assigneeUserId" in body) {
-    if (body.assigneeUserId === null) {
-      task.assigneeUserId = null;
+  if ("assigneeUserId" in body) return field("assigneeUserIds");
+  if ("assigneeUserIds" in body) {
+    const next = readAssignees(eventId, body.assigneeUserIds);
+    if (next === null) return field("assigneeUserIds");
+    const same = next.length === task.assigneeUserIds.length && next.every((id) => task.assigneeUserIds.includes(id));
+    if (!same) {
+      added = next.filter((id) => !task.assigneeUserIds.includes(id) && id !== actorId);
+      task.assigneeUserIds = next;
       task.version += 1;
-    } else if (typeof body.assigneeUserId === "string" && operatorOn(eventId, body.assigneeUserId)) {
-      task.assigneeUserId = body.assigneeUserId;
-      task.version += 1;
-    } else {
-      return field("assigneeUserId");
     }
   }
   if ("startDate" in body || "dueDate" in body) {
@@ -257,7 +276,7 @@ export function patchTask(
   if (before.status === "CANCELLED") {
     const changed =
       task.title !== before.title ||
-      task.assigneeUserId !== before.assigneeUserId ||
+      task.assigneeUserIds.join() !== before.assigneeUserIds.join() ||
       task.startDate !== before.startDate ||
       task.dueDate !== before.dueDate;
     if (changed) {
@@ -265,6 +284,7 @@ export function patchTask(
       return { status: 409, code: "INVALID_TASK_STATE", reason: "TASK_CANCELLED" };
     }
   }
+  if (added.length > 0) assignedListeners.forEach((listener) => listener(task, added, actorId));
   return toDetail(task, actorId, null);
 }
 
@@ -421,8 +441,8 @@ export function removeByOwner(eventId: string, actorId: string, userId: string):
   if (actor?.role !== "OWNER") return { status: 403, code: "FORBIDDEN" };
   if (!operatorOn(eventId, userId)) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   for (const task of tasks) {
-    if (task.eventId === eventId && task.assigneeUserId === userId) {
-      task.assigneeUserId = null;
+    if (task.eventId === eventId && task.assigneeUserIds.includes(userId)) {
+      task.assigneeUserIds = task.assigneeUserIds.filter((id) => id !== userId);
       task.version += 1;
     }
   }
@@ -524,7 +544,7 @@ function requireWrite(eventId: string, actorId: string): TaskFailure | null {
 
 function requireProgress(eventId: string, actorId: string, task: TaskRow): TaskFailure | null {
   const row = operators.find((operator) => operator.eventId === eventId && operator.userId === actorId);
-  const can = Boolean(row && (hasKey(row, "TASK_WRITE") || task.assigneeUserId === actorId));
+  const can = Boolean(row && (hasKey(row, "TASK_WRITE") || task.assigneeUserIds.includes(actorId)));
   if (!can) return { status: 403, code: "FORBIDDEN" };
   return null;
 }
@@ -585,7 +605,7 @@ function countsOf(task: TaskRow): { done: number; total: number } {
 function actionsFor(task: TaskRow, actorId: string): TaskActions {
   const event = eventById(task.eventId);
   const row = operators.find((operator) => operator.eventId === task.eventId && operator.userId === actorId);
-  const canWrite = Boolean(row && (hasKey(row, "TASK_WRITE") || task.assigneeUserId === actorId));
+  const canWrite = Boolean(row && (hasKey(row, "TASK_WRITE") || task.assigneeUserIds.includes(actorId)));
   const archived = event?.lifecycleStatus === "ARCHIVED";
   const cancelled = task.status === "CANCELLED";
   const done = task.status === "DONE";
@@ -610,6 +630,18 @@ function display(eventId: string, userId: string | null): string | null {
   return operators.find((row) => row.eventId === eventId && row.userId === userId)?.displayName ?? null;
 }
 
+/** An operator's display name on the event, for mock notification text. */
+export function operatorName(eventId: string, userId: string): string | null {
+  return display(eventId, userId);
+}
+
+/** Assignees by name, like the server's `assignees` (#834). */
+function assigneesOf(task: TaskRow): TaskAssignee[] {
+  return task.assigneeUserIds
+    .map((userId) => ({ userId, displayName: display(task.eventId, userId) ?? "" }))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName) || a.userId.localeCompare(b.userId));
+}
+
 function toItems(task: TaskRow): ChecklistItem[] {
   return task.items.map((item) => ({ ...item }));
 }
@@ -621,8 +653,7 @@ function toProgress(task: TaskRow, actorId: string, outcome: TaskOutcome): TaskP
     status: task.status,
     version: task.version,
     checklist: { ...counts, items: toItems(task) },
-    assigneeUserId: task.assigneeUserId,
-    assigneeDisplayName: display(task.eventId, task.assigneeUserId),
+    assignees: assigneesOf(task),
     completedByUserId: task.completedByUserId,
     completedByDisplayName: task.completedByDisplayName,
     completedAt: task.completedAt,
@@ -661,8 +692,7 @@ function toListItem(task: TaskRow): TaskListItem {
     taskId: task.taskId,
     title: task.title,
     status: task.status,
-    assigneeUserId: task.assigneeUserId,
-    assigneeDisplayName: display(task.eventId, task.assigneeUserId),
+    assignees: assigneesOf(task),
     checklist: counts,
     version: task.version,
     startDate: task.startDate ?? null,
@@ -687,7 +717,7 @@ function seedChecklistTask(): TaskRow {
     title: "안내문 출력",
     status: "TODO",
     version: 0,
-    assigneeUserId: null,
+    assigneeUserIds: [],
     completedByUserId: null,
     completedByDisplayName: null,
     completedAt: null,

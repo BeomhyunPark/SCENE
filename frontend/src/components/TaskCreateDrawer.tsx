@@ -5,14 +5,14 @@ import { listOperators } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
 import { createTask } from "../api/tasks";
 import { Button } from "./Button";
-import { Select } from "./Select";
+import { AssigneePicker } from "./AssigneePicker";
 import { taskFieldCopy } from "./taskCopy";
 import "./OperationDrawer.css";
 import "./TaskCreateDrawer.css";
 
 /**
  * 새 업무 만들기 (#493, Figma P07-D02 264:26418): 오른쪽에서 열리는 520px 서랍, 휴대폰에선 화면 전체.
- * 서버가 받는 칸(업무 제목·담당자·시작일·마감일)만 둔다. 라벨은 Figma의 "업무명" 대신 "업무 제목"(#656). Figma의 분류·설명·체크리스트·첨부파일은 서버에 없어 넣지 않았다.
+ * 서버가 받는 칸(업무 제목·담당자·시작일·마감일)만 둔다. 담당자는 여러 명을 고를 수 있다(#834). 라벨은 Figma의 "업무명" 대신 "업무 제목"(#656). Figma의 분류·설명·체크리스트·첨부파일은 서버에 없어 넣지 않았다.
  * 월 달력에서 날짜를 골라 열면(#475) 기간이 채워진 채로 열린다.
  */
 export function TaskCreateDrawer({
@@ -34,7 +34,7 @@ export function TaskCreateDrawer({
   const errorId = useId();
   const operators = useQuery({ queryKey: queryKeys.operators(eventId), queryFn: () => listOperators(eventId) });
   const [title, setTitle] = useState("");
-  const [assignee, setAssignee] = useState("");
+  const [assignees, setAssignees] = useState<string[]>([]);
   const [startDate, setStartDate] = useState(initial?.startDate ?? "");
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
   const [fieldError, setFieldError] = useState("");
@@ -98,7 +98,7 @@ export function TaskCreateDrawer({
     try {
       await createTask(eventId, {
         title: trimmed,
-        assigneeUserId: assignee ? assignee : undefined,
+        assigneeUserIds: assignees,
         startDate: startDate || null,
         dueDate: dueDate || null,
       });
@@ -144,16 +144,14 @@ export function TaskCreateDrawer({
               />
             </div>
             <div className="task-create__field">
-              <label htmlFor={assigneeId}>담당자</label>
-              <Select
-                id={assigneeId}
-                className="task-create__control"
-                value={assignee}
-                options={[
-                  { value: "", label: "담당 없음" },
-                  ...(operators.data?.items.map((operator) => ({ value: operator.userId, label: operator.displayName })) ?? []),
-                ]}
-                onChange={setAssignee}
+              <span id={assigneeId} className="task-create__label">
+                담당자
+              </span>
+              <AssigneePicker
+                aria-labelledby={assigneeId}
+                options={operators.data?.items ?? []}
+                value={assignees}
+                onChange={setAssignees}
               />
             </div>
             <div className="task-create__pair">

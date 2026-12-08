@@ -117,7 +117,7 @@ describe("event owner changes operator roles and removes operators (#371)", () =
   });
 
   it("removes an operator after a confirmation and clears their task assignee", async () => {
-    const task = createTask(EVENT, OWNER, { title: "명찰 준비", assigneeUserId: STAFF });
+    const task = createTask(EVENT, OWNER, { title: "명찰 준비", assigneeUserIds: [OWNER, STAFF] });
     if ("code" in task) throw new Error(task.code);
     await login({ userId: OWNER });
     openApp();
@@ -136,7 +136,8 @@ describe("event owner changes operator roles and removes operators (#371)", () =
     expect(operatorRequests.some((request) => request.method === "DELETE" && request.url === STAFF_PATH)).toBe(true);
     const after = taskDetail(EVENT, task.taskId, OWNER);
     if ("code" in after) throw new Error(after.code);
-    expect(after.assigneeUserId).toBeNull();
+    // #834: only the removed operator comes off; the other assignee stays.
+    expect(after.assignees.map((assignee) => assignee.userId)).toEqual([OWNER]);
   });
 
   it("explains an operator who is already gone and reloads the list", async () => {

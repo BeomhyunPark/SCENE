@@ -7,7 +7,7 @@ const OWNER = localUsers[0].userId;
 const STAFF = localUsers[2].userId;
 
 function cancelled(): string {
-  const created = createTask(EVENT, OWNER, { title: "취소할 업무", assigneeUserId: OWNER });
+  const created = createTask(EVENT, OWNER, { title: "취소할 업무", assigneeUserIds: [OWNER] });
   if ("code" in created) throw new Error(created.code);
   const result = patchTask(EVENT, created.taskId, OWNER, { status: "CANCELLED" });
   if ("code" in result) throw new Error(result.code);
@@ -19,8 +19,8 @@ describe("mock patchTask on a cancelled task (#740)", () => {
 
   it.each([
     ["title", { title: "새 제목" }],
-    ["assignee", { assigneeUserId: STAFF }],
-    ["assignee cleared", { assigneeUserId: null }],
+    ["assignee", { assigneeUserIds: [OWNER, STAFF] }],
+    ["assignee cleared", { assigneeUserIds: [] }],
     ["due date", { dueDate: "2027-01-10" }],
   ])("rejects a %s change with 409 INVALID_TASK_STATE / TASK_CANCELLED and keeps the task", (_name, body) => {
     const taskId = cancelled();
@@ -39,5 +39,27 @@ describe("mock patchTask on a cancelled task (#740)", () => {
   it("judges validation before the cancelled state, like the server", () => {
     const taskId = cancelled();
     expect(patchTask(EVENT, taskId, OWNER, { title: "" })).toMatchObject({ status: 400, code: "VALIDATION_FAILED" });
+  });
+});
+
+describe("mock assignees (#834)", () => {
+  beforeEach(() => resetTaskStore());
+
+  it("keeps several assignees by name and bumps the version only when the set changes", () => {
+    const MANAGER = localUsers[1].userId;
+    const created = createTask(EVENT, OWNER, { title: "명찰", assigneeUserIds: [STAFF, MANAGER, STAFF] });
+    if ("code" in created) throw new Error(created.code);
+    expect(created.assignees.map((assignee) => assignee.userId).sort()).toEqual([MANAGER, STAFF].sort());
+    const same = patchTask(EVENT, created.taskId, OWNER, { assigneeUserIds: [MANAGER, STAFF] });
+    expect(same).toMatchObject({ version: 0 });
+    const one = patchTask(EVENT, created.taskId, OWNER, { assigneeUserIds: [STAFF] });
+    expect(one).toMatchObject({ version: 1, assignees: [{ userId: STAFF }] });
+  });
+
+  it("refuses the old single assigneeUserId on the new field", () => {
+    expect(createTask(EVENT, OWNER, { title: "x", assigneeUserId: STAFF })).toMatchObject({
+      status: 400,
+      errors: [{ field: "assigneeUserIds" }],
+    });
   });
 });

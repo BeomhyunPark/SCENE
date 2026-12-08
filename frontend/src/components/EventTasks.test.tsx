@@ -60,19 +60,26 @@ describe("event tasks", () => {
     expect(screen.queryByRole("button", { name: /선택한 업무 추가/ })).not.toBeInTheDocument();
   });
 
-  it("creates a task with an assignee picked in the drawer", async () => {
+  it("creates a task with several assignees picked in the drawer (#834)", async () => {
     await login({ userId: localUsers[0].userId });
     renderTasks();
     fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }, { timeout: 4000 }));
     const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
     fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: "현수막 주문" } });
-    const assignee = within(drawer).getByRole("combobox", { name: "담당자" });
-    fireEvent.click(assignee);
-    fireEvent.click(await screen.findByRole("option", { name: "Local manager" }));
+    const assignees = await within(drawer).findByRole("group", { name: "담당자" });
+    const manager = await within(assignees).findByRole("button", { name: "Local manager" });
+    fireEvent.click(manager);
+    fireEvent.click(within(assignees).getByRole("button", { name: "Local staff" }));
+    expect(manager).toHaveAttribute("aria-pressed", "true");
+    // 다시 누르면 빠지고, 또 누르면 다시 들어간다.
+    fireEvent.click(manager);
+    expect(manager).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(manager);
     fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
-    expect(await screen.findByRole("link", { name: /현수막 주문/ })).toBeInTheDocument();
+    const row = await screen.findByRole("link", { name: /현수막 주문/ });
+    expect(row).toHaveTextContent("Local manager, Local staff");
     const created = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/tasks")).at(-1);
-    expect(created?.body).toEqual({ title: "현수막 주문", assigneeUserId: localUsers[1].userId });
+    expect(created?.body).toEqual({ title: "현수막 주문", assigneeUserIds: [localUsers[2].userId, localUsers[1].userId] });
   });
 
   it("asks for a title, then closes with Esc or 취소 without creating", async () => {

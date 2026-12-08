@@ -37,13 +37,20 @@ export type TaskActions = {
   blockedReason: BlockedReason;
 };
 
+/** One assignee of a task (#834). A task can have several, listed by name; none is an empty list. */
+export type TaskAssignee = { userId: string; displayName: string };
+
+/** Names joined for one line ("김하나, 이두리"), or null when nobody is assigned. */
+export function assigneeNames(assignees: readonly TaskAssignee[]): string | null {
+  return assignees.length > 0 ? assignees.map((assignee) => assignee.displayName).join(", ") : null;
+}
+
 export type TaskProgress = {
   taskId: string;
   status: TaskStatus;
   version: number;
   checklist: { done: number; total: number; items: ChecklistItem[] };
-  assigneeUserId: string | null;
-  assigneeDisplayName: string | null;
+  assignees: TaskAssignee[];
   completedByUserId: string | null;
   completedByDisplayName: string | null;
   completedAt: string | null;
@@ -60,8 +67,7 @@ export type TaskListItem = {
   taskId: string;
   title: string;
   status: TaskStatus;
-  assigneeUserId: string | null;
-  assigneeDisplayName: string | null;
+  assignees: TaskAssignee[];
   checklist: { done: number; total: number };
   version: number;
 } & TaskDates;
@@ -79,7 +85,8 @@ export function createTask(
   eventId: string,
   input: {
     title: string;
-    assigneeUserId?: string | null;
+    /** Operators to assign (#834). Leave out or pass [] for none. */
+    assigneeUserIds?: string[];
     startDate?: string | null;
     dueDate?: string | null;
     /** Unchecked items created with the task (DEC-100). */
@@ -88,13 +95,13 @@ export function createTask(
 ): Promise<TaskDetail> {
   const body: {
     title: string;
-    assigneeUserId?: string | null;
+    assigneeUserIds?: string[];
     startDate?: string | null;
     dueDate?: string | null;
     checklist?: string[];
   } = { title: input.title };
   if (input.checklist && input.checklist.length > 0) body.checklist = input.checklist;
-  if (input.assigneeUserId !== undefined) body.assigneeUserId = input.assigneeUserId;
+  if (input.assigneeUserIds && input.assigneeUserIds.length > 0) body.assigneeUserIds = input.assigneeUserIds;
   // Dates go only when set, so a plain create keeps its old body.
   if (input.startDate) body.startDate = input.startDate;
   if (input.dueDate) body.dueDate = input.dueDate;
@@ -108,7 +115,8 @@ export function getTask(eventId: string, taskId: string): Promise<TaskDetail> {
 export function patchTask(
   eventId: string,
   taskId: string,
-  input: { title?: string; assigneeUserId?: string | null; status?: "CANCELLED"; startDate?: string | null; dueDate?: string | null },
+  /** `assigneeUserIds` replaces the whole set; [] clears it (#834). */
+  input: { title?: string; assigneeUserIds?: string[]; status?: "CANCELLED"; startDate?: string | null; dueDate?: string | null },
 ): Promise<TaskDetail> {
   return apiRequest(`/api/v1/operator/events/${eventId}/tasks/${taskId}`, {
     method: "PATCH",
