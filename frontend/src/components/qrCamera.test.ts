@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CameraError, startQrCamera } from "./qrCamera";
+import { CameraError, scanRegion, startQrCamera } from "./qrCamera";
 
 const loader = vi.hoisted(() => ({ fail: 0, loads: 0 }));
 
@@ -103,5 +103,27 @@ describe("preloadQrScanner", () => {
     await expect(first).resolves.toHaveProperty("default");
     expect(preload()).toBe(first);
     expect(loader.loads).toBe(2);
+  });
+});
+
+describe("scanRegion (#791)", () => {
+  it("crops the centred square under the frame and scales it down", () => {
+    expect(scanRegion(1280, 720)).toEqual({
+      x: 352,
+      y: 72,
+      width: 576,
+      height: 576,
+      downScaledWidth: 480,
+      downScaledHeight: 480,
+    });
+  });
+
+  it("works for a portrait camera as iOS reports it", () => {
+    const region = scanRegion(720, 1280);
+    expect(region).toMatchObject({ x: 72, y: 352, width: 576, height: 576 });
+  });
+
+  it("does not scale a small camera up", () => {
+    expect(scanRegion(640, 480)).toMatchObject({ width: 384, downScaledWidth: 384 });
   });
 });
