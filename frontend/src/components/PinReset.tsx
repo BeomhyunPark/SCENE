@@ -26,8 +26,8 @@ export function PinReset({
   const [temporary, setTemporary] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const blocked =
-    eventStatus === "ARCHIVED"
-      ? "보관된 행사는 초기화할 수 없어요."
+    eventStatus === "ENDED" || eventStatus === "ARCHIVED"
+      ? "끝나거나 보관된 행사는 초기화할 수 없어요."
       : !mayWrite
         ? "참가자 정보를 고칠 권한이 있는 운영자만 초기화할 수 있어요."
         : !participantId
@@ -91,7 +91,7 @@ export function PinReset({
 
 function resetFailure(error: unknown): string {
   if (isApiError(error, "FORBIDDEN")) return "초기화할 권한이 없어요.";
-  if (isApiError(error, "EVENT_ARCHIVED")) return "보관된 행사는 초기화할 수 없어요.";
+  if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) return "끝나거나 보관된 행사는 초기화할 수 없어요.";
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "참가자를 찾을 수 없어요.";
   return "초기화하지 못했어요. 잠시 후 다시 시도해 주세요.";
 }
