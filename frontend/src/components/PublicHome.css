@@ -50,6 +50,7 @@
 .public-home {
   position: relative;
   isolation: isolate;
+  overflow-x: clip;
 }
 
 .public-home::before {
