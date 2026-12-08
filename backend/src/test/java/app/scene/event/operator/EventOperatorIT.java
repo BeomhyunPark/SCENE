@@ -113,15 +113,18 @@ class EventOperatorIT {
         "req-non-member");
     assertThat(operatorCount(fx.eventId, outsiderId)).isZero();
 
-    mvc.perform(
+    // DEC-033·DEC-034: an owner is only set by transfer, so a direct add of OWNER is rejected.
+    problem(
+        write(
             post(collection(fx.eventId))
                 .cookie(owner, csrf())
-                .header(CSRF_HEADER, CSRF)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(addBody(ownerTargetId, "OWNER")))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.role").value("OWNER"));
-    assertThat(role(fx.eventId, ownerTargetId)).isEqualTo("OWNER");
+                .content(addBody(ownerTargetId, "OWNER")),
+            "req-owner-role"),
+        400,
+        "VALIDATION_FAILED",
+        "req-owner-role");
+    assertThat(operatorCount(fx.eventId, ownerTargetId)).isZero();
   }
 
   /**

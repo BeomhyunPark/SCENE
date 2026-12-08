@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPeriodTime, fromLocalInput, periodSummary, toLocalInput } from "./registrationPeriod";
+import { formatPeriodTime, fromLocalInput, pastEndDate, periodSummary, toLocalInput } from "./registrationPeriod";
 
 describe("registration period times (DEC-095)", () => {
   it("reads +09:00 times in Korea time whatever the offset", () => {
@@ -28,5 +28,13 @@ describe("registration period times (DEC-095)", () => {
     expect(periodSummary("2026-12-15T09:00:00+09:00", null)).toBe("12월 15일 (화) 오전 9:00부터");
     expect(periodSummary(null, "2027-02-01T00:00:00+09:00")).toBe("1월 31일 (일) 밤 12:00까지");
     expect(periodSummary(null, null)).toBe("정하지 않음");
+  });
+});
+
+describe("event end date (DEC-109)", () => {
+  it("passes at midnight in Korea after the last day", () => {
+    expect(pastEndDate("2027-01-31", new Date("2027-01-31T14:59:59Z"))).toBe(false);
+    expect(pastEndDate("2027-01-31", new Date("2027-01-31T15:00:00Z"))).toBe(true);
+    expect(pastEndDate(null, new Date("2030-01-01T00:00:00Z"))).toBe(false);
   });
 });

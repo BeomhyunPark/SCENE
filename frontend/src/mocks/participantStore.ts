@@ -172,6 +172,7 @@ export function applicationRevisions(eventId: string, applicationId: string): {
 
 export type MockWithdrawal = {
   withdrawnAt: string;
+  withdrawnBy: "OPERATOR" | "PARTICIPANT";
   withdrawnByDisplayName: string | null;
   reason: string | null;
   reapplyBlocked: boolean;
@@ -824,6 +825,43 @@ function ownApplicationBody(row: Issued) {
     fields,
     answers: row.answers.filter((answer) => shown.has(answer.fieldId)),
   };
+}
+
+/**
+ * POST /participant/application/withdraw (#817, DEC-084 Follow-up 2026-12-08): 400 → EDITS_CLOSED →
+ * CHECKED_IN, then the same withdraw as an operator's with the participant as the actor. The session
+ * ends; every operator with PARTICIPANT_READ hears of it. The handler removes the group.
+ */
+export function withdrawOwnApplication(
+  body: unknown,
+  checkedIn: (eventId: string, participantId: string) => boolean,
+): { eventId: string; participantId: string } | (ParticipantFailure & { reason?: string }) {
+  const row = sessionRow();
+  if (!row) return { status: 401, code: "AUTHENTICATION_REQUIRED" };
+  const input = isRecord(body) ? body : {};
+  const reason = typeof input.reason === "string" ? input.reason.trim() : null;
+  if ((input.reason != null && typeof input.reason !== "string") || (reason && [...reason].length > 200)) {
+    return { status: 400, code: "VALIDATION_FAILED" };
+  }
+  const event = eventById(row.eventId);
+  if (event?.lifecycleStatus !== "ACTIVE" || !acceptingEdits(row.eventId)) return { status: 409, code: "EDITS_CLOSED" };
+  if (checkedIn(row.eventId, row.participantId)) return { status: 409, code: "INVALID_STATE_TRANSITION", reason: "CHECKED_IN" };
+  row.withdrawal = {
+    withdrawnAt: new Date().toISOString(),
+    withdrawnBy: "PARTICIPANT",
+    withdrawnByDisplayName: null,
+    reason: reason || null,
+    reapplyBlocked: false,
+  };
+  session = null;
+  notifyOperators(row.eventId, operatorsWith(row.eventId, "PARTICIPANT_READ", null), {
+    kind: "APPLICATION_CANCELLED",
+    target: { type: "APPLICATION", id: row.applicationId },
+    title: `${row.name || "참가자"}님의 신청이 취소됐어요`,
+    body: null,
+    important: true,
+  });
+  return { eventId: row.eventId, participantId: row.participantId };
 }
 
 /** GET /participant/application (A4). Null when the session has no application. */

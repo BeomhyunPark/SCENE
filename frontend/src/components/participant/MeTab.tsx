@@ -8,11 +8,14 @@ import { changeParticipantPin, logoutParticipant } from "../../api/participant";
 import {
   getParticipantApplication,
   reviseParticipantApplication,
+  withdrawParticipantApplication,
   type ParticipantApplication,
 } from "../../api/participantApplication";
+import { WITHDRAW_REASON_MAX } from "../../api/applications";
 import { reloadQuery } from "../../api/queryClient";
 import { queryKeys } from "../../api/queryKeys";
 import { Button } from "../Button";
+import { ConfirmDialog, DialogAction } from "../ConfirmDialog";
 import { formatAnswer, NO_ANSWER } from "../answerDisplay";
 import { AnswerInput } from "../apply/AnswerInput";
 import { PinFields } from "../apply/PinFields";
@@ -28,15 +31,17 @@ import { participantCardQuery } from "./updateTargets";
 import { forgetPushOnThisPhone } from "../../pwa/participantPush";
 import { RetryButton } from "../RetryButton";
 import { clearOfflineSnapshot } from "./offlineSnapshot";
+import type { LeaveKind } from "./leaveKind";
 
 type MeNotice = { saved?: boolean; closed?: boolean };
 
 /**
- * 내 정보 tab (#427, DEC-078 §4·§6): the answers as submitted, "고치기" while edits are open
- * (`/participate/{eventId}/me/edit`), the six-digit number and logout. The application reloads when
- * `updates.application` changes, which a save here also causes.
+ * 내 정보 tab (#427, DEC-078 §4·§6): the answers as submitted, "고치기" and "신청 취소" while edits are
+ * open (`/participate/{eventId}/me/edit`; the withdraw also needs no arrival check-in, #817), the
+ * six-digit number and logout. The application reloads when `updates.application` changes, which a
+ * save here also causes.
  */
-export function MeTab({ onLeave }: { onLeave: () => void }) {
+export function MeTab({ onLeave }: { onLeave: (kind: LeaveKind) => void }) {
   const { eventId } = useParticipantFeed();
   return (
     <Routes>
@@ -59,7 +64,7 @@ function useApplicationQuery(eventId: string) {
   return query;
 }
 
-function MyInfo({ onLeave }: { onLeave: () => void }) {
+function MyInfo({ onLeave }: { onLeave: (kind: LeaveKind) => void }) {
   const notice = (useLocation().state ?? {}) as MeNotice;
   return (
     <div className="participant-tab">
@@ -75,14 +80,14 @@ function MyInfo({ onLeave }: { onLeave: () => void }) {
           지금은 신청을 고칠 수 없어서 저장하지 못했어요.
         </p>
       ) : null}
-      <MyApplication />
+      <MyApplication onWithdrawn={() => onLeave("withdrawn")} onSessionLost={() => onLeave("lost")} />
       <PinChange />
-      <Logout onLeave={onLeave} />
+      <Logout onLeave={() => onLeave("logout")} />
     </div>
   );
 }
 
-function MyApplication() {
+function MyApplication({ onWithdrawn, onSessionLost }: { onWithdrawn: () => void; onSessionLost: () => void }) {
   const { eventId } = useParticipantFeed();
   const query = useApplicationQuery(eventId);
   const data = query.data;
@@ -128,9 +133,128 @@ function MyApplication() {
       <AnswerList application={data} />
       {submitted ? <p className="participant-card__meta">{submitted} 기준</p> : null}
       {data.acceptingEdits ? null : (
-        <p className="participant-card__meta">지금은 신청을 고칠 수 없어요. 고칠 것이 있으면 운영진에게 말해 주세요.</p>
+        <p className="participant-card__meta">지금은 신청을 고치거나 취소할 수 없어요. 운영진에게 말해 주세요.</p>
       )}
+      {data.acceptingEdits && data.checkedIn ? (
+        <p className="participant-card__meta">도착 체크인을 해서 신청 취소는 운영진에게 말해 주세요.</p>
+      ) : null}
+      {data.acceptingEdits && !data.checkedIn ? (
+        <WithdrawOwn eventId={eventId} onWithdrawn={onWithdrawn} onSessionLost={onSessionLost} />
+      ) : null}
     </HomeCard>
+  );
+}
+
+/**
+ * 신청 취소 (#817, DEC-084 Follow-up 2026-12-08): one confirm with an optional reason the operators
+ * read. On success the server ended every session, so the screen goes to sign-in. A refusal (edits
+ * closed meanwhile, checked in meanwhile) updates the card and says to ask the organizers.
+ */
+function WithdrawOwn({
+  eventId,
+  onWithdrawn,
+  onSessionLost,
+}: {
+  eventId: string;
+  onWithdrawn: () => void;
+  onSessionLost: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const appKey = queryKeys.participantApplication(eventId);
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState("");
+  const [failure, setFailure] = useState<string | null>(null);
+  const reasonLength = [...reason.trim()].length;
+  const withdraw = useMutation({
+    mutationFn: () => withdrawParticipantApplication({ reason }),
+    onSuccess: onWithdrawn,
+    onError: (error) => {
+      if (isApiError(error, "AUTHENTICATION_REQUIRED")) {
+        onSessionLost();
+        return;
+      }
+      if (isApiError(error, "EDITS_CLOSED")) {
+        setAsking(false);
+        queryClient.setQueryData<ParticipantApplication>(appKey, (current) => (current ? { ...current, acceptingEdits: false } : current));
+        void queryClient.invalidateQueries({ queryKey: appKey });
+        return;
+      }
+      if (isApiError(error, "INVALID_STATE_TRANSITION")) {
+        setAsking(false);
+        queryClient.setQueryData<ParticipantApplication>(appKey, (current) => (current ? { ...current, checkedIn: true } : current));
+        void queryClient.invalidateQueries({ queryKey: appKey });
+        return;
+      }
+      if (isApiError(error, "VALIDATION_FAILED")) {
+        setFailure(`사유는 ${WITHDRAW_REASON_MAX}자까지 쓸 수 있어요.`);
+        return;
+      }
+      setFailure("취소하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    },
+  });
+
+  return (
+    <>
+      <div className="participant-tab__withdraw">
+        <Button
+          type="button"
+          variant="danger-text"
+          size={40}
+          onClick={() => {
+            setFailure(null);
+            setAsking(true);
+          }}
+        >
+          신청 취소
+        </Button>
+      </div>
+      {asking ? (
+        <ConfirmDialog
+          title="신청을 취소할까요?"
+          touch
+          onClose={() => !withdraw.isPending && setAsking(false)}
+          dismiss="돌아가기"
+          dismissDisabled={withdraw.isPending}
+          actions={
+            <DialogAction
+              variant="danger"
+              loading={withdraw.isPending}
+              disabled={reasonLength > WITHDRAW_REASON_MAX}
+              onClick={() => {
+                setFailure(null);
+                withdraw.mutate();
+              }}
+            >
+              신청 취소하기
+            </DialogAction>
+          }
+        >
+          <p className="participant-gate__body">취소하면 이 화면에서 나가요. 다시 오게 되면 신청서를 다시 내 주세요.</p>
+          <div className="participant-gate__field participant-tab__withdraw-reason">
+            <label className="participant-gate__label" htmlFor="me-withdraw-reason">
+              사유 (선택)
+            </label>
+            <textarea
+              id="me-withdraw-reason"
+              className="participant-gate__input participant-gate__textarea"
+              rows={2}
+              maxLength={WITHDRAW_REASON_MAX + 20}
+              value={reason}
+              aria-describedby="me-withdraw-reason-meta"
+              onChange={(event) => setReason(event.target.value)}
+            />
+            <p id="me-withdraw-reason-meta" className="participant-gate__help">
+              운영진만 봐요. {reasonLength} / {WITHDRAW_REASON_MAX}자
+            </p>
+          </div>
+          {failure ? (
+            <p className="participant-gate__error" role="alert">
+              {failure}
+            </p>
+          ) : null}
+        </ConfirmDialog>
+      ) : null}
+    </>
   );
 }
 

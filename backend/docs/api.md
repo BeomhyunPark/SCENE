@@ -97,11 +97,11 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `PARTICIPANT_PIN_WEAK` | 400 | 숫자 6자리가 아니거나 받지 않는 번호다 |
 | `PARTICIPANT_PIN_CHANGE_REQUIRED` | 403 | 임시 번호로 들어온 세션이 새 번호를 정하기 전에 다른 참가자 경로를 불렀다 |
 | `APPLICATION_ALREADY_EXISTS` | 409 | 같은 전화번호의 신청이 이미 있고 숫자 6자리가 맞지 않는다 |
-| `EDITS_CLOSED` | 409 | 신청 수정을 받지 않는다(스위치가 꺼졌거나 행사가 `ACTIVE`가 아니다) |
+| `EDITS_CLOSED` | 409 | 신청 수정을 받지 않는다(스위치가 꺼졌거나, 행사가 `ACTIVE`가 아니거나, 행사 종료일이 지났다, DEC-109) |
 | `PAGE_SIZE_EXCEEDED` | 400 | `size`가 100을 넘는다 |
 | `RESOURCE_NOT_FOUND` | 404 | 행사가 없거나, 테넌트 밖에 있거나, 그 사람에게 존재를 보여 주지 않는다 |
 | `FORM_NOT_FOUND` | 404 | 그 행사의 신청서가 아니다 |
-| `FORM_CLOSED` | 409 | 신청을 받지 않는 신청서다(스위치가 꺼졌거나 신청 기간 밖이다). 여는 시각 전이면 `opensAt`이 붙는다(DEC-095) |
+| `FORM_CLOSED` | 409 | 신청을 받지 않는 신청서다(스위치가 꺼졌거나 신청 기간 밖이거나 행사 종료일이 지났다). 여는 시각 전이면 `opensAt`이 붙는다(DEC-095, DEC-109) |
 | `CONFLICT` | 409 | 행사에 신청서가 이미 있거나, SYSTEM 필드를 지울 수 없거나, 이미 조직에 속한 사람이 조직을 만들려 한다 |
 | `INVITATION_NOT_FOUND` | 404 | 토큰에 해당하는 초대가 없다 |
 | `INVITATION_REVOKED` | 410 | 초대가 취소되었다 |
@@ -649,11 +649,11 @@ curl -sS \
 
 ### `POST /api/v1/operator/events/{eventId}/end`
 
-`ACTIVE`를 `ENDED`로 옮긴다. 열린 업무가 있으면 `acknowledgeWarnings`가 `true`여야 한다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
+`ACTIVE`를 `ENDED`로 옮긴다. 열린 업무가 있으면 `acknowledgeWarnings`가 `true`여야 한다. 같은 트랜잭션에서 그 행사 신청서의 `acceptingApplications`·`acceptingEdits`를 끈다([DEC-109](../../docs/product/PRODUCT_DECISIONS.md)). 실제로 꺼진 스위치가 있으면 `EVENT_END` audit detail에 `"registrationClosed": true`가 붙는다. 신청 기간은 남는다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/reopen`
 
-`ENDED`를 `ACTIVE`로 옮긴다. `reason`이 필수다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
+`ENDED`를 `ACTIVE`로 옮긴다. `reason`이 필수다. 신청서 스위치는 다시 켜지 않는다(꺼진 채다, DEC-109). 운영자가 신청서 `PATCH`로 직접 켠다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/archive`
 
@@ -1132,7 +1132,7 @@ curl -sS \
 }
 ```
 
-`acceptingApplications`는 저장된 "신청 받기" 스위치다. `opensAt`·`closesAt`은 신청 기간의 여는 시각·닫는 시각이고 `+09:00` 시각 문자열(예: `"2026-12-15T09:00:00+09:00"`) 또는 `null`이다. `registration`은 서버가 **요청 시점**에 계산한 열림 상태다([DEC-095](../../docs/product/PRODUCT_DECISIONS.md)): 스위치가 켜졌고 (`opensAt`이 없거나 지났고) (`closesAt`이 없거나 아직 안 왔으면) `OPEN`, 스위치가 켜졌고 `opensAt` 전이면 `SCHEDULED`, 그 밖은 `CLOSED`다. 공개 신청서와 제출이 같은 판단을 쓴다.
+`acceptingApplications`는 저장된 "신청 받기" 스위치다. `opensAt`·`closesAt`은 신청 기간의 여는 시각·닫는 시각이고 `+09:00` 시각 문자열(예: `"2026-12-15T09:00:00+09:00"`) 또는 `null`이다. `registration`은 서버가 **요청 시점**에 계산한 열림 상태다([DEC-095](../../docs/product/PRODUCT_DECISIONS.md)): 스위치가 켜졌고 (`opensAt`이 없거나 지났고) (`closesAt`이 없거나 아직 안 왔으면) `OPEN`, 스위치가 켜졌고 `opensAt` 전이면 `SCHEDULED`, 그 밖은 `CLOSED`다. 행사가 `ENDED`·`ARCHIVED`이거나 행사 종료일 다음 날 0시(Asia/Seoul)가 지났으면 스위치와 기간과 상관없이 `CLOSED`다([DEC-109](../../docs/product/PRODUCT_DECISIONS.md)). 공개 신청서와 제출이 같은 판단을 쓴다.
 
 `completionNotice`는 신청을 마친 사람에게 보이는 완료 안내다(참가비 계좌, 문의처, 다음에 할 일). 없으면 `null`이다. 아래 `PUT …/completion-notice`로 쓴다.
 
@@ -1148,7 +1148,7 @@ curl -sS \
 { "acceptingApplications": true, "acceptingEdits": true }
 ```
 
-두 boolean 중 하나 이상을 받는다. 다른 키는 `400`이다. `acceptingApplications: true`는 **지금 연다**: 아직 오지 않은 `opensAt`과 이미 지난 `closesAt`을 지우고, 앞으로 올 `closesAt`은 남긴다. `false`는 스위치를 끄고 아직 오지 않은 `opensAt`을 지운다(예약 취소). `closesAt`은 남아 다음 `true`에서 그대로 쓰인다(#698). `acceptingApplications`는 신청 받기, `acceptingEdits`는 "신청 수정 받기"다([DEC-078](../../docs/product/PRODUCT_DECISIONS.md) §6, 기본 켜짐). `true`는 행사가 `ACTIVE`일 때만 된다. 아니면 `409 INVALID_STATE_TRANSITION`이다. `false`는 상태와 상관없이 된다. `200`은 상세다. 상세와 목록에도 `acceptingEdits`가 있다. 수정은 행사가 `ACTIVE`이고 `acceptingEdits`일 때만 받는다. 행사가 끝나면 스위치와 상관없이 닫힌다. 신청 기간은 수정에 쓰이지 않는다(닫는 시각 뒤에도 `acceptingEdits`만 본다).
+두 boolean 중 하나 이상을 받는다. 다른 키는 `400`이다. `acceptingApplications: true`는 **지금 연다**: 아직 오지 않은 `opensAt`과 이미 지난 `closesAt`을 지우고, 앞으로 올 `closesAt`은 남긴다. `false`는 스위치를 끄고 아직 오지 않은 `opensAt`을 지운다(예약 취소). `closesAt`은 남아 다음 `true`에서 그대로 쓰인다(#698). `acceptingApplications`는 신청 받기, `acceptingEdits`는 "신청 수정 받기"다([DEC-078](../../docs/product/PRODUCT_DECISIONS.md) §6, 기본 켜짐). `true`는 행사가 `ACTIVE`일 때만 된다. 아니면 `409 INVALID_STATE_TRANSITION`이다. `false`는 상태와 상관없이 된다. `200`은 상세다. 상세와 목록에도 `acceptingEdits`가 있다. 수정은 행사가 `ACTIVE`이고 `acceptingEdits`이고 행사 종료일 다음 날 0시(Asia/Seoul) 전일 때만 받는다(DEC-109). 행사가 끝나면 스위치와 상관없이 닫힌다. 신청 기간은 수정에 쓰이지 않는다(닫는 시각 뒤에도 `acceptingEdits`만 본다).
 
 **신청 기간 저장**([DEC-095](../../docs/product/PRODUCT_DECISIONS.md)):
 
@@ -1321,7 +1321,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 참가 현황 표의 행에는 `revisedBy`도 있다(#437). 지금 revision을 누가 저장했는지이고 참가자가 첫 신청을 냈으면(`revision` 1) `null`, 참가자가 고쳤으면 `PARTICIPANT`, 운영자가 고쳤으면 `OPERATOR`다. `addedByOperator`는 그 참가자의 첫 revision을 운영자가 저장했으면(직접 추가, [DEC-088](../../docs/product/PRODUCT_DECISIONS.md) §3) 고친 뒤에도 `true`다. 화면은 `revision`이 1보다 크면 "수정됨", `addedByOperator`면 "직접 추가"를 함께 그린다(#699). 그 행의 `submittedAt`은 마지막 수정 시각이다.
 
-한 건 조회의 `withdrawal`은 그 신청이 참가자의 마지막 revision이고 `WITHDRAWN`일 때 `{ "withdrawnAt", "withdrawnByDisplayName", "reason", "reapplyBlocked" }`이고, 아니면 `null`이다([신청 취소와 되돌리기](#신청-취소와-되돌리기)). `reason`은 운영자 화면에만 보인다.
+한 건 조회의 `withdrawal`은 그 신청이 참가자의 마지막 revision이고 `WITHDRAWN`일 때 `{ "withdrawnAt", "withdrawnBy", "withdrawnByDisplayName", "reason", "reapplyBlocked" }`이고, 아니면 `null`이다([신청 취소와 되돌리기](#신청-취소와-되돌리기)). `reason`은 운영자 화면에만 보인다.
 
 ### `GET /api/v1/operator/events/{eventId}/applications/{applicationId}/revisions`
 
@@ -1418,7 +1418,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
   "result": "WITHDRAWN",
   "applicationId": "…",
   "participantId": "…",
-  "withdrawal": { "withdrawnAt": "…", "withdrawnByDisplayName": "김운영", "reason": "가족 사정으로 못 와요", "reapplyBlocked": false },
+  "withdrawal": { "withdrawnAt": "…", "withdrawnBy": "OPERATOR", "withdrawnByDisplayName": "김운영", "reason": "가족 사정으로 못 와요", "reapplyBlocked": false },
   "removedGroup": { "groupId": "…", "name": "1조", "leader": true },
   "checkedInAt": "2027-01-22T09:10:00Z"
 }
@@ -1427,6 +1427,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 - 이미 취소된 행이면 `result: ALREADY_WITHDRAWN`이고 아무것도 더하지 않는다(`removedGroup`은 `null`, `withdrawal`은 그때의 기록).
 - `removedGroup`은 이 요청이 지운 배정이다. 미배정이었으면 `null`이다.
 - `checkedInAt`은 남겨 둔 도착 체크인 시각이다(없으면 `null`). 현황·명단·QR·수동 체크인에서는 이미 빠졌다.
+- `withdrawal.withdrawnBy`는 처리자 종류 `OPERATOR`·`PARTICIPANT`다(참가자가 [직접 취소](#post-apiv1participantapplicationwithdraw)했으면 `PARTICIPANT`이고 `withdrawnByDisplayName`은 `null`). 이력 테이블 전에 저장된 취소는 `null`이다.
 
 취소된 사람은 `SUBMITTED`만 읽는 모든 곳에서 바로 빠진다: 신청 집계(식수·숙박·이동), 조 편성판의 활성 명단·미배정 수(편성판 `withdrawn[]`에 "이전 조"와 함께 나온다), 공개본 조회·참가자 내 조·조장 이름, 체크인 현황·명단·QR·수동 체크인(`409 INVALID_STATE_TRANSITION`, `reason: APPLICATION_NOT_SUBMITTED`), CSV, 참가 현황 표의 `rows`(따로 `withdrawn[]`), 참가자 들어오기(`401 PARTICIPANT_LOGIN_FAILED`), 남은 참가자 쿠키(`401 AUTHENTICATION_REQUIRED`). 이 일치는 `ApplicationWithdrawalHttpIT`가 묶는다.
 
@@ -1449,7 +1450,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 - 이미 `SUBMITTED`면 `result: ALREADY_SUBMITTED`이고 다른 값은 `null`·`false`다.
 - **조 배정은 돌아오지 않는다**(DEC-044). 되돌린 사람은 미배정이다. `previousGroup`은 마지막 취소 때의 조이고, 그 조가 지워졌으면 `null`이다. 참고로만 보여 준다.
-- 공개본도 마찬가지다. 공개본을 읽는 모든 곳(운영자 공개본, 참가자 내 조·조장 이름·조원, 편성판의 공개 비교)은 그 공개 뒤에 취소로 배정이 지워진 사람을 스냅샷에서 뺀다. 되돌린 사람은 다음 공개 전까지 공개본의 `unassigned`이고 내 조는 `UNASSIGNED`다.
+- 공개본도 마찬가지다. 공개본을 읽는 모든 곳(운영자 조·방 공개본, 참가자 내 조·조장 이름·조원·조원 상세, 참가자 숙소, 데스크 방 안내, 편성판의 공개 비교와 공개 알림, `LEADERS` 대상 판정)은 그 공개 뒤에 신청이 취소된 사람(`application_status_logs` `WITHDRAWN`, 공개 시각 이후)을 스냅샷에서 뺀다. 취소 때 작업본 배정이 없었어도 같다. 되돌린 사람과 다시 신청한 사람은 다음 공개 전까지 공개본의 `unassigned`이고 내 조·숙소는 `UNASSIGNED`, 조장이 아니다. 되돌리기와 다시 신청은 공개본이 있는 참가자 갱신 값 `groups`·`rooms`를 올린다(#805).
 - 체크인 기록은 지우지 않았으므로 도착 체크인한 사람은 도착이 다시 센다.
 - 세션은 돌아오지 않는다. 참가자는 이름·전화번호·6자리로 다시 들어온다. `reapplyBlocked`가 `true`면 6자리가 무효이므로 [6자리 초기화](#post-apiv1operatoreventseventidparticipantsparticipantidpin-reset)를 해 줘야 들어온다.
 
@@ -1732,7 +1733,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
     "participantId": "…",
     "name": "나래",
     "submittedAt": "…",
-    "withdrawal": { "withdrawnAt": "…", "withdrawnByDisplayName": "김운영", "reason": "가족 사정", "reapplyBlocked": false },
+    "withdrawal": { "withdrawnAt": "…", "withdrawnBy": "OPERATOR", "withdrawnByDisplayName": "김운영", "reason": "가족 사정", "reapplyBlocked": false },
     "previousGroup": { "groupId": "…", "name": "1조" },
     "checkedInAt": null
   }
@@ -1899,7 +1900,7 @@ CSRF가 필요하다. 그 쿠키의 세션 행만 지우고, 같은 속성에 `M
 
 ## 참가자 신청
 
-참가자 세션으로 자기 신청을 읽고 고친다([DEC-078](../../docs/product/PRODUCT_DECISIONS.md) §4). 화면(A5)은 아직 없다.
+참가자 세션으로 자기 신청을 읽고 고치고, 직접 취소한다([DEC-078](../../docs/product/PRODUCT_DECISIONS.md) §4, DEC-084 Follow-up 2026-12-08). 화면은 참가자 "내 정보" 탭이다.
 
 ### `GET /api/v1/participant/application`
 
@@ -1912,12 +1913,13 @@ CSRF가 필요하다. 그 쿠키의 세션 행만 지우고, 같은 속성에 `M
   "revision": 2,
   "submittedAt": "2026-12-16T00:00:00Z",
   "acceptingEdits": true,
+  "checkedIn": false,
   "fields": [ … ],
   "answers": [{ "fieldId": "…", "value": { "text": "김하늘" } }]
 }
 ```
 
-`fields`는 [공개 신청서](#get-apiv1publiceventseventidformsformid)와 같은 모양이다(숨긴 질문·보기는 빠진다). `answers`는 지금(`SUBMITTED`) revision의 답 가운데 숨기지 않은 질문의 답이고, 모양은 저장 값(`answers.value`)과 같다. `acceptingEdits`는 행사가 `ACTIVE`이고 신청서의 `acceptingEdits`가 켜져 있을 때 `true`다. 신청이 없으면(취소 등) `404 RESOURCE_NOT_FOUND`다.
+`checkedIn`은 도착 체크인이 지금 `CHECKED_IN`이면 `true`다(직접 취소는 `acceptingEdits`이고 `checkedIn`이 아닐 때만 된다). `fields`는 [공개 신청서](#get-apiv1publiceventseventidformsformid)와 같은 모양이다(숨긴 질문·보기는 빠진다). `answers`는 지금(`SUBMITTED`) revision의 답 가운데 숨기지 않은 질문의 답이고, 모양은 저장 값(`answers.value`)과 같다. `acceptingEdits`는 행사가 `ACTIVE`이고 신청서의 `acceptingEdits`가 켜져 있을 때 `true`다. 신청이 없으면(취소 등) `404 RESOURCE_NOT_FOUND`다.
 
 ### `PUT /api/v1/participant/application`
 
@@ -1927,9 +1929,31 @@ CSRF가 필요하다.
 { "expectedRevision": 2, "answers": [ … ] }
 ```
 
-`answers`는 공개 신청 POST와 같은 규칙으로 검사한다. 전화번호는 숫자가 지금과 같아야 한다(다르면 `400 APPLICATION_VALIDATION_FAILED`). 숨긴 질문의 이전 답은 그대로 옮긴다. 수정이 닫혀 있으면 `409 EDITS_CLOSED`다. `expectedRevision`이 지금과 다르면 `409 CONCURRENT_MODIFICATION`이고 본문 `revision`이 지금 값이다. 성공은 `200`이고 본문은 `GET`과 같다. 바뀐 답이 없으면 revision을 만들지 않는다.
+`answers`는 공개 신청 POST와 같은 규칙으로 검사한다. 전화번호는 숫자가 지금과 같아야 한다(다르면 `400 APPLICATION_VALIDATION_FAILED`). 숨긴 질문의 이전 답은 그대로 옮긴다. 수정이 닫혀 있으면 `409 EDITS_CLOSED`다. `expectedRevision`이 지금과 다르면 `409 CONCURRENT_MODIFICATION`이고 본문 `revision`이 지금 값이다. 성공은 `200`이고 본문은 `GET`과 같다(`checkedIn` 포함). 바뀐 답이 없으면 revision을 만들지 않는다.
 
 저장: 새 `applications` 행(`SUBMITTED`, `revision` +1, `previous_application_id`, `revised_by: PARTICIPANT`, `changes`)을 만들고 이전 행을 `SUPERSEDED`로 바꾼다. 운영 메모는 새 행으로 옮긴다. 조 배정·체크인은 참가자에 붙어 있어 그대로다. 집계·편성판·CSV·참가 현황 표·체크인 명단은 `SUBMITTED`만 읽어 새 답을 쓴다. 이름이 바뀌면 `participants.name`도 바뀐다.
+
+### `POST /api/v1/participant/application/withdraw`
+
+참가자가 자기 신청을 취소한다([DEC-084 Follow-up 2026-12-08](../../docs/product/PRODUCT_DECISIONS.md), #817). CSRF가 필요하고 `Idempotency-Key`는 읽지 않는다.
+
+```json
+{ "reason": "가족 일정이 생겼어요" }
+```
+
+본문은 없어도 된다. `reason`은 운영자 취소와 같다: 선택, 앞뒤 공백을 자른 뒤 200자까지, 빈 글은 없음, 문자열이 아니거나 길면 `400 VALIDATION_FAILED`(필드 `reason`). "다시 신청 막기"는 없다(보내도 읽지 않는다).
+
+판정 순서는 401(세션) → 400 → 409 수정 기간 → 409 체크인이다.
+
+- 세션이 없거나 끝났으면 `401 AUTHENTICATION_REQUIRED`, 임시 번호 세션은 `403 PARTICIPANT_PIN_CHANGE_REQUIRED`다.
+- 신청 고치기와 같은 기간(행사 `ACTIVE`, 종료일 전, 신청서 `acceptingEdits`)에만 된다. 아니면 `409 EDITS_CLOSED`다. 끝난·보관된 행사도 같다.
+- 도착 체크인이 `CHECKED_IN`이면 `409 INVALID_STATE_TRANSITION`, 확장 필드 `reason: CHECKED_IN`이다. 운영자 취소는 그대로 된다.
+
+같은 transaction에서 [운영자 취소](#post-apiv1operatoreventseventidapplicationsapplicationidwithdraw)의 1–3·5와 같은 일을 같은 함수(`ApplicationWithdrawalService`)로 한다: `WITHDRAWN`, 조 배정 삭제(`group_assignment_logs` cause `WITHDRAWN`, 처리자 없음), 방 배정 삭제(`room_assignment_logs` `WITHDRAWN`), 그 참가자의 세션 모두 삭제, `application_status_logs`(`actor_kind: PARTICIPANT`, `actor_user_id` 없음, 사유). 6자리는 그대로다. audit은 쓰지 않는다. `ApplicationStatusChanged`가 운영자 알림 `APPLICATION_CANCELLED`를 받는 사람 전원(effective `PARTICIPANT_READ`)에게 만든다(본문에 사유 없음).
+
+`204`, 본문 없음. 로그아웃과 같은 `Set-Cookie`(`Max-Age=0`)로 쿠키를 지운다. 같은 요청을 다시 보내면 세션이 없으므로 `401`이다. 다시 오려면 공개 신청서를 같은 전화·6자리로 다시 낸다(운영자 취소 뒤 재신청과 같다).
+
+운영자 쪽에서는 신청 상세·참가 현황 `withdrawn[]`의 `withdrawal.withdrawnBy`가 `PARTICIPANT`이고 `withdrawnByDisplayName`은 `null`이다. 행사 기록(DEC-094)에는 처리자 `PARTICIPANT`로 나온다.
 
 ## 참가자 홈·갱신 확인·알림
 

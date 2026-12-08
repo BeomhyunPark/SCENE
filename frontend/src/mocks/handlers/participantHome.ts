@@ -1,7 +1,9 @@
 import { http, HttpResponse } from "msw";
 import { csrfMatches } from "../csrf";
 import { readHome, readUpdates } from "../participantFeedStore";
-import { currentParticipant, readOwnApplication, reviseOwnApplication } from "../participantStore";
+import { checkedInAtOf } from "../checkInStore";
+import { withdrawFromBoard } from "../groupStore";
+import { currentParticipant, readOwnApplication, reviseOwnApplication, withdrawOwnApplication } from "../participantStore";
 import { problem } from "../problem";
 
 /** Shaped like participant-home-contract §3·§4 (B2) and api.md "참가자 신청" (A4). Session only; PUT needs CSRF. */
@@ -25,7 +27,24 @@ export const participantHomeHandlers = [
     if (!participant) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
     const application = readOwnApplication();
     if (!application) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
-    return HttpResponse.json(application);
+    return HttpResponse.json({ ...application, checkedIn: checkedIn(participant.eventId, participant.participantId) });
+  }),
+  // #817: the person withdraws their own application; 204 and the session ends.
+  http.post("/api/v1/participant/application/withdraw", async ({ request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });
+    const text = await request.text();
+    let body: unknown;
+    try {
+      body = text ? JSON.parse(text) : {};
+    } catch {
+      body = null;
+    }
+    const result = withdrawOwnApplication(body, checkedIn);
+    if ("code" in result) {
+      return problem(result.status, result.code, { detail: "hidden", ...(result.reason ? { reason: result.reason } : {}) });
+    }
+    withdrawFromBoard(result.eventId, result.participantId);
+    return new HttpResponse(null, { status: 204 });
   }),
   http.put("/api/v1/participant/application", async ({ request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });
@@ -45,6 +64,10 @@ export const participantHomeHandlers = [
         ...(result.revision === undefined ? {} : { revision: result.revision }),
       });
     }
-    return HttpResponse.json(result);
+    return HttpResponse.json({ ...result, checkedIn: checkedIn(participant.eventId, participant.participantId) });
   }),
 ];
+
+function checkedIn(eventId: string, participantId: string): boolean {
+  return checkedInAtOf(eventId, participantId) !== null;
+}

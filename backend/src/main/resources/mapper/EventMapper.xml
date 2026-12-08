@@ -4,7 +4,7 @@
 <mapper namespace="app.scene.event.lifecycle.mapper.EventMapper">
 
   <select id="findLocation" resultType="app.scene.event.lifecycle.EventLocation">
-    SELECT id, space_id, name, lifecycle_status, lifecycle_version
+    SELECT id, space_id, name, lifecycle_status, lifecycle_version, end_date
     FROM events
     WHERE id = #{eventId}
   </select>

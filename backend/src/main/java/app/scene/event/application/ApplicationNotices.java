@@ -180,8 +180,9 @@ public class ApplicationNotices {
 
   /**
    * The application was cancelled (A7, DEC-084). {@link #onStatusChanged} calls it for an operator
-   * withdraw; a participant's own cancel (DEC-084 §10, later) goes through the same event with
-   * {@code actorUserId} null. {@code cancelledByUserId} does not receive it.
+   * withdraw and for a participant's own cancel (DEC-084 Follow-up 2026-12-08, #817), whose event
+   * has {@code actorUserId} null so every recipient gets it. {@code cancelledByUserId} does not
+   * receive it.
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public int cancelled(

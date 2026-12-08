@@ -21,6 +21,7 @@ import { lastSeenText, ParticipantFeedContext, type ParticipantFeed } from "./pa
 import { startOfflineSaving, touchOfflineSnapshot } from "./offlineSnapshot";
 import { participantPath } from "./participantTabs";
 import { useParticipantUpdates } from "./useParticipantUpdates";
+import type { LeaveKind } from "./leaveKind";
 import { syncPushOnThisPhone } from "../../pwa/participantPush";
 import { setUpParticipantPwa } from "../../pwa/participantPwa";
 
@@ -41,8 +42,8 @@ export function ParticipantShell({
    * at this time. Null when the reads come from the server.
    */
   restoredAt: number | null;
-  /** Logout (`left`) or a lost session: drop participant reads and show the sign-in screen. */
-  onLeave: (left: boolean) => void;
+  /** Logout, the person's own withdraw (#817) or a lost session: drop participant reads and show the sign-in screen. */
+  onLeave: (left: LeaveKind) => void;
 }) {
   const name = me.name.trim();
   const home = useParticipantHomeQuery(eventId);
@@ -58,7 +59,7 @@ export function ParticipantShell({
   useEffect(() => {
     if (restoredAt === null) void syncPushOnThisPhone().catch(() => undefined);
   }, [me.participantId, restoredAt]);
-  const sessionLost = useCallback(() => onLeave(false), [onLeave]);
+  const sessionLost = useCallback(() => onLeave("lost"), [onLeave]);
   // Once home has answered (or failed) the tabs stay; a later reload keeps them on screen.
   const [settled, setSettled] = useState(false);
   if (!settled && !home.isPending) setSettled(true);
@@ -97,7 +98,7 @@ function Feed({
   home: ParticipantFeed["home"];
   homeAt: number | null;
   sessionLost: () => void;
-  onLeave: (left: boolean) => void;
+  onLeave: (left: LeaveKind) => void;
 }) {
   const poll = useParticipantUpdates({
     eventId,
@@ -147,7 +148,7 @@ function Feed({
           <Route path="rooms/*" element={area("rooms", <RoomsScreen />)} />
           {/* 알림함 (B5 #463): opened from the header bell, under the 홈 tab like 숙소. */}
           <Route path="inbox/*" element={<InboxScreen />} />
-          <Route path="me/*" element={<MeTab onLeave={() => onLeave(true)} />} />
+          <Route path="me/*" element={<MeTab onLeave={onLeave} />} />
           <Route path="*" element={<Navigate to={participantPath(eventId, "home")} replace />} />
         </Routes>
       </Frame>

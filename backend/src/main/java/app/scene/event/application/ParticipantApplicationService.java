@@ -7,12 +7,14 @@ import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormFieldView;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
+import app.scene.event.form.RegistrationWindow;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.participant.ParticipantIdentity;
 import app.scene.event.participant.ParticipantPins;
 import app.scene.event.participant.ParticipantRepository;
 import app.scene.event.participant.ParticipantSelf;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -27,14 +29,14 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The participant reads and edits their own application (DEC-078 §4, #402). Edits are open when the
- * event is {@code ACTIVE} and the form accepts edits; otherwise {@code EDITS_CLOSED}. A stale
- * {@code expectedRevision} is {@code CONCURRENT_MODIFICATION} with the current revision. The phone
- * stays the same (it is the identity). The answers are checked like a public submit.
+ * event is {@code ACTIVE}, its end date has not passed (DEC-109) and the form accepts edits;
+ * otherwise {@code EDITS_CLOSED}. A stale {@code expectedRevision} is {@code
+ * CONCURRENT_MODIFICATION} with the current revision. The phone stays the same (it is the
+ * identity). The answers are checked like a public submit.
  */
 @Service
 public class ParticipantApplicationService {
 
-  private static final String ACTIVE = "ACTIVE";
   private static final String PHONE = "PHONE";
 
   private final EventRepository events;
@@ -44,6 +46,8 @@ public class ParticipantApplicationService {
   private final ParticipantRepository participants;
   private final JsonMapper json;
   private final ApplicationNotices notices;
+  private final ApplicationWithdrawalService withdrawals;
+  private final Clock clock;
 
   public ParticipantApplicationService(
       EventRepository events,
@@ -52,7 +56,9 @@ public class ParticipantApplicationService {
       ApplicationRevisions revisions,
       ParticipantRepository participants,
       JsonMapper json,
-      ApplicationNotices notices) {
+      ApplicationNotices notices,
+      ApplicationWithdrawalService withdrawals,
+      Clock clock) {
     this.events = events;
     this.forms = forms;
     this.applications = applications;
@@ -60,6 +66,8 @@ public class ParticipantApplicationService {
     this.participants = participants;
     this.json = json;
     this.notices = notices;
+    this.withdrawals = withdrawals;
+    this.clock = clock;
   }
 
   public ParticipantApplication read(ParticipantSelf self) {
@@ -147,12 +155,13 @@ public class ParticipantApplicationService {
         current.revision(),
         current.submittedAt(),
         editsOpen(location, form),
+        withdrawals.checkedIn(self.spaceId(), self.eventId(), self.participantId()),
         views,
         answers);
   }
 
-  private static boolean editsOpen(EventLocation location, FormRow form) {
-    return ACTIVE.equals(location.lifecycleStatus()) && form.acceptingEdits();
+  private boolean editsOpen(EventLocation location, FormRow form) {
+    return RegistrationWindow.editsOpen(location, form.acceptingEdits(), clock.instant());
   }
 
   private FormRow form(ParticipantSelf self, UUID formId) {

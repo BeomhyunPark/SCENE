@@ -108,6 +108,15 @@ public class FormRepository {
         FormAcceptingUpdate.of(spaceId, eventId, formId, acceptingApplications, acceptingEdits));
   }
 
+  /**
+   * Turns "신청 받기" and "신청 수정 받기" off on the event's forms when the event ends (DEC-109). Returns
+   * the number of forms that had a switch on.
+   */
+  @Transactional
+  public int closeForEventEnd(UUID spaceId, UUID eventId) {
+    return forms.closeForEventEnd(EventFormKey.of(spaceId, eventId));
+  }
+
   /** Writes the switch and both period times together (DEC-095). A null time clears it. */
   @Transactional
   public int updatePeriod(

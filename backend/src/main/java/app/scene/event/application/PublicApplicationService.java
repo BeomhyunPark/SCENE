@@ -9,6 +9,7 @@ import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
 import app.scene.event.form.PublicFormService;
+import app.scene.event.form.RegistrationWindow;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.participant.Digests;
@@ -47,7 +48,6 @@ public class PublicApplicationService {
   private static final String PHONE = "PHONE";
   private static final String SUBMITTED = "SUBMITTED";
   private static final String WITHDRAWN = "WITHDRAWN";
-  private static final String ACTIVE = "ACTIVE";
 
   private final EventRepository events;
   private final FormRepository forms;
@@ -105,7 +105,7 @@ public class PublicApplicationService {
         forms
             .find(spaceId, eventId, formId)
             .orElseThrow(() -> new SceneException(ErrorCode.FORM_NOT_FOUND));
-    PublicFormService.requireOpen(location.lifecycleStatus(), form, clock.instant());
+    PublicFormService.requireOpen(location, form, clock.instant());
     List<FieldDefinition> fields = fields(spaceId, eventId, formId);
     String pin = pin(body);
     List<AnswerEvaluator.Answer> answers = AnswerEvaluator.evaluate(withoutPin(body), fields);
@@ -181,7 +181,7 @@ public class PublicApplicationService {
     if (participant.applicationId() == null) {
       return reapply(location, form, fields, answers, participant);
     }
-    if (!ACTIVE.equals(location.lifecycleStatus()) || !form.acceptingEdits()) {
+    if (!RegistrationWindow.editsOpen(location, form.acceptingEdits(), clock.instant())) {
       throw new SceneException(ErrorCode.EDITS_CLOSED);
     }
     ApplicationRevisionRow current =
