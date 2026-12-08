@@ -14,6 +14,7 @@ import {
   patchTask,
   reopenTask,
   setItemChecked,
+  TASK_DESCRIPTION_MAX,
   type TaskDetail as TaskBody,
   type TaskProgress,
 } from "../api/tasks";
@@ -76,6 +77,14 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
     setTitleSource(serverTitle);
     setTitle(serverTitle);
   }
+  // 내용: 칸을 떠날 때 저장한다. 서버 값이 바뀌면 칸도 맞춘다.
+  const serverDescription = task.data?.description ?? "";
+  const [descriptionSource, setDescriptionSource] = useState(serverDescription);
+  const [description, setDescription] = useState(serverDescription);
+  if (serverDescription !== descriptionSource) {
+    setDescriptionSource(serverDescription);
+    setDescription(serverDescription);
+  }
   // 기간 (#475): kept as typed until saved, reset when the server's dates change.
   const serverDates = `${task.data?.startDate ?? ""}|${task.data?.dueDate ?? ""}`;
   const [datesSource, setDatesSource] = useState(serverDates);
@@ -96,6 +105,11 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
       return;
     }
     void run(() => patchTask(eventId, taskId, { title: trimmed }));
+  }
+
+  function saveDescription() {
+    if (description.trim() === serverDescription) return;
+    void run(() => patchTask(eventId, taskId, { description: description.trim() || null }));
   }
 
   function saveDates() {
@@ -249,6 +263,19 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
           ) : (
             <h2 className="task-detail__title">{body.title}</h2>
           )}
+          {canWrite ? (
+            <textarea
+              className="task-detail__description"
+              aria-label="내용"
+              value={description}
+              maxLength={TASK_DESCRIPTION_MAX}
+              placeholder="업무의 목적과 필요한 내용을 입력해 주세요."
+              onChange={(change) => setDescription(change.target.value)}
+              onBlur={saveDescription}
+            />
+          ) : body.description ? (
+            <p className="task-detail__description task-detail__description--read">{body.description}</p>
+          ) : null}
           {notice ? <p className="task-detail__notice" role="status">{notice}</p> : null}
           {alert ? <p className="task-detail__alert" role="alert">{alert}</p> : null}
           {field ? <p className="task-detail__alert" role="alert">{field}</p> : null}

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { isApiError } from "../api/errors";
 import { listOperators } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
-import { createTask } from "../api/tasks";
+import { TASK_DESCRIPTION_MAX, createTask } from "../api/tasks";
 import { Button } from "./Button";
 import { Select } from "./Select";
 import { taskFieldCopy } from "./taskCopy";
@@ -12,7 +12,7 @@ import "./TaskCreateDrawer.css";
 
 /**
  * 새 업무 만들기 (#493, Figma P07-D02 264:26418): 오른쪽에서 열리는 520px 서랍, 휴대폰에선 화면 전체.
- * 서버가 받는 칸(업무 제목·담당자·시작일·마감일)만 둔다. 라벨은 Figma의 "업무명" 대신 "업무 제목"(#656). Figma의 분류·설명·체크리스트·첨부파일은 서버에 없어 넣지 않았다.
+ * 서버가 받는 칸(업무 제목·담당자·시작일·마감일·내용)만 둔다. 내용은 Figma의 "설명" 칸이다. 라벨은 Figma의 "업무명" 대신 "업무 제목"(#656). Figma의 분류·체크리스트·첨부파일은 서버에 없어 넣지 않았다.
  * 월 달력에서 날짜를 골라 열면(#475) 기간이 채워진 채로 열린다.
  */
 export function TaskCreateDrawer({
@@ -31,12 +31,14 @@ export function TaskCreateDrawer({
   const assigneeId = useId();
   const startId = useId();
   const dueId = useId();
+  const descriptionId = useId();
   const errorId = useId();
   const operators = useQuery({ queryKey: queryKeys.operators(eventId), queryFn: () => listOperators(eventId) });
   const [title, setTitle] = useState("");
   const [assignee, setAssignee] = useState("");
   const [startDate, setStartDate] = useState(initial?.startDate ?? "");
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
+  const [description, setDescription] = useState("");
   const [fieldError, setFieldError] = useState("");
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
@@ -101,6 +103,7 @@ export function TaskCreateDrawer({
         assigneeUserId: assignee ? assignee : undefined,
         startDate: startDate || null,
         dueDate: dueDate || null,
+        description,
       });
       await onCreated();
       onClose();
@@ -165,6 +168,16 @@ export function TaskCreateDrawer({
                 <label htmlFor={dueId}>마감일</label>
                 <input id={dueId} type="date" value={dueDate} min={startDate || undefined} onChange={(change) => setDueDate(change.target.value)} />
               </div>
+            </div>
+            <div className="task-create__field">
+              <label htmlFor={descriptionId}>내용 (선택)</label>
+              <textarea
+                id={descriptionId}
+                value={description}
+                maxLength={TASK_DESCRIPTION_MAX}
+                placeholder="업무의 목적과 필요한 내용을 입력해 주세요."
+                onChange={(change) => setDescription(change.target.value)}
+              />
             </div>
             {fieldError ? (
               <p id={errorId} className="task-create__error" role="alert">

@@ -29,6 +29,7 @@ type TaskRow = {
   items: ItemRow[];
   startDate?: string | null;
   dueDate?: string | null;
+  description?: string | null;
 };
 
 export type TaskFailure = {
@@ -164,10 +165,13 @@ export function createTask(
   }
   const dates = readDates(body, { startDate: null, dueDate: null });
   if ("field" in dates) return field(dates.field);
+  const description = "description" in body ? readDescription(body.description) : null;
+  if (description === undefined) return field("description");
   const labels = readChecklist(body.checklist);
   if (labels === null) return field("checklist");
   const task: TaskRow = {
     ...dates,
+    description,
     eventId,
     taskId: crypto.randomUUID(),
     title,
@@ -245,6 +249,11 @@ export function patchTask(
     task.startDate = dates.startDate;
     task.dueDate = dates.dueDate;
   }
+  if ("description" in body) {
+    const description = readDescription(body.description);
+    if (description === undefined) return field("description");
+    task.description = description;
+  }
   if ("status" in body) {
     if (body.status !== "CANCELLED") return field("status");
     if (task.status !== "CANCELLED") {
@@ -259,7 +268,8 @@ export function patchTask(
       task.title !== before.title ||
       task.assigneeUserId !== before.assigneeUserId ||
       task.startDate !== before.startDate ||
-      task.dueDate !== before.dueDate;
+      task.dueDate !== before.dueDate ||
+      (task.description ?? null) !== (before.description ?? null);
     if (changed) {
       Object.assign(task, before);
       return { status: 409, code: "INVALID_TASK_STATE", reason: "TASK_CANCELLED" };
@@ -632,7 +642,16 @@ function toProgress(task: TaskRow, actorId: string, outcome: TaskOutcome): TaskP
 }
 
 function toDetail(task: TaskRow, actorId: string, outcome: TaskOutcome): TaskDetail {
-  return { ...toProgress(task, actorId, outcome), title: task.title, startDate: task.startDate ?? null, dueDate: task.dueDate ?? null };
+  return { ...toProgress(task, actorId, outcome), title: task.title, startDate: task.startDate ?? null, dueDate: task.dueDate ?? null, description: task.description ?? null };
+}
+
+/** `description` as the server reads it: trimmed, at most 2000 characters, blank or null = none. undefined = invalid. */
+function readDescription(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== "string") return undefined;
+  const text = value.trim();
+  if (text.length > 2000) return undefined;
+  return text === "" ? null : text;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
