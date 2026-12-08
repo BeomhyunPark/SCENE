@@ -16,6 +16,7 @@ import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
+import app.scene.event.lifecycle.EventWriteGuard;
 import app.scene.event.participant.Digests;
 import app.scene.event.participant.ParticipantIdentity;
 import app.scene.event.participant.ParticipantPins;
@@ -119,9 +120,7 @@ public class OperatorApplicationEditService {
     }
     int expected = expectedRevision(body);
     EventRow event = events.getForUpdate(spaceId, eventId);
-    if ("ARCHIVED".equals(event.lifecycleStatus())) {
-      throw new SceneException(ErrorCode.EVENT_ARCHIVED);
-    }
+    EventWriteGuard.requireDataOpen(event.lifecycleStatus());
     UUID participantId = target.participantId();
     ApplicationRevisionRow latest = revisions.lockLatest(spaceId, eventId, participantId);
     if (WITHDRAWN.equals(latest.status())) {

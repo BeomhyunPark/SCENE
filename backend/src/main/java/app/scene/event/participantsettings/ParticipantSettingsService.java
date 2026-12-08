@@ -12,6 +12,7 @@ import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
+import app.scene.event.lifecycle.EventWriteGuard;
 import app.scene.event.room.PublishedRooms;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
@@ -95,9 +96,7 @@ public class ParticipantSettingsService {
     int expectedVersion = requiredVersion(body);
     UUID spaceId = opened.location().spaceId();
     EventRow locked = events.getForUpdate(spaceId, eventId);
-    if (ARCHIVED.equals(locked.lifecycleStatus())) {
-      throw new SceneException(ErrorCode.EVENT_ARCHIVED);
-    }
+    EventWriteGuard.requireDataOpen(locked.lifecycleStatus());
     ParticipantSettings current = stored(spaceId, eventId);
     if (current.version() != expectedVersion) {
       throw new SceneException(

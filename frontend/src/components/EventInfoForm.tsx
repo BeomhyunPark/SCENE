@@ -33,7 +33,9 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
     queryFn: () => getMyPermissions(event.eventId, me.data!.userId),
     enabled: Boolean(me.data?.userId),
   });
-  const mayUpdate = permissions.data?.effective.includes("EVENT_UPDATE") ?? false;
+  // The server refuses event info edits once the event is ended or archived (#802).
+  const open = event.lifecycleStatus !== "ENDED" && event.lifecycleStatus !== "ARCHIVED";
+  const mayUpdate = open && (permissions.data?.effective.includes("EVENT_UPDATE") ?? false);
   const [start, setStart] = useState(event.startDate ?? "");
   const [end, setEnd] = useState(event.endDate ?? "");
   const [place, setPlace] = useState(event.place ?? "");
