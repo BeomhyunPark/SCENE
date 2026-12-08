@@ -312,7 +312,8 @@ public class OperatorPermissionService {
     if (!mayChange(gate)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
-    if (!"OWNER".equals(role) && !"MANAGER".equals(role) && !"STAFF".equals(role)) {
+    // DEC-033·DEC-034: an owner is only ever set through the transfer procedure.
+    if (!"MANAGER".equals(role) && !"STAFF".equals(role)) {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "role"));
     }
     EventRow locked = events.getForUpdate(spaceId, eventId);
