@@ -28,7 +28,7 @@ export function addParticipantManifest(doc: Document = document): void {
     doc.head.appendChild(element);
   };
   add("link", { rel: "manifest", href: "/manifest.webmanifest" });
-  if (!doc.querySelector('link[rel="apple-touch-icon"]')) add("link", { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" });
+  if (!doc.querySelector('link[rel="apple-touch-icon"]')) add("link", { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png?v=2" });
   add("meta", { name: "theme-color", content: "#ffffff" });
   add("meta", { name: "apple-mobile-web-app-title", content: "SCENE" });
 }
