@@ -447,7 +447,7 @@ export function OperationDrawer({
 }
 
 function memoBlockedReason(status: LifecycleStatus, mayWrite: boolean, pending: boolean): string | null {
-  if (status === "ARCHIVED") return "보관된 행사는 운영 메모를 고칠 수 없어요.";
+  if (status === "ENDED" || status === "ARCHIVED") return "끝나거나 보관된 행사는 운영 메모를 고칠 수 없어요.";
   if (pending) return null;
   if (!mayWrite) return "운영 메모를 고칠 권한이 없어요. 행사 Owner에게 요청해 주세요.";
   return null;
