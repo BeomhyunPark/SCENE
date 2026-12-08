@@ -20,7 +20,10 @@ const CX = 61.68, CY = 61.57, H = 97.13;
 const TIERS = {
   small: { fill: 0.8, stroke: 21, radius: 22 },
   large: { fill: 0.58, stroke: 14, radius: 22 },
-  bleed: { fill: 0.5, stroke: 14, radius: 0 }, // maskable and iOS: the OS crops the corners, symbol stays inside the safe circle
+  // Full bleed: the OS crops the corners. iOS uses the picture as is, so the symbol is 62% tall.
+  // Android maskable keeps the whole symbol inside the centre 80% circle, 58% tall.
+  ios: { fill: 0.62, stroke: 14, radius: 0 },
+  maskable: { fill: 0.58, stroke: 14, radius: 0 },
 };
 
 export function iconSvg(tier, size = 100) {
@@ -54,7 +57,7 @@ const render = async (svg, size) => {
 mkdirSync(`${PUBLIC}icons`, { recursive: true });
 writeFileSync(`${PUBLIC}favicon.svg`, iconSvg("small").replace(' width="100" height="100"', "") + "\n");
 writeFileSync(`${PUBLIC}favicon.ico`, ico(await Promise.all([16, 32, 48].map(async (size) => ({ size, png: await render(iconSvg("small", size), size) })))));
-for (const [file, tier, size] of [["icon-192", "large", 192], ["icon-512", "large", 512], ["icon-maskable-512", "bleed", 512], ["apple-touch-icon", "bleed", 180]]) {
+for (const [file, tier, size] of [["icon-192", "large", 192], ["icon-512", "large", 512], ["icon-maskable-512", "maskable", 512], ["apple-touch-icon", "ios", 180]]) {
   writeFileSync(`${PUBLIC}icons/${file}.png`, await render(iconSvg(tier, size), size));
 }
 await browser.close();
