@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
+import app.scene.support.CheckIns;
 import app.scene.support.ParticipantSessions;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
@@ -83,6 +84,7 @@ class ParticipantGroupRosterHttpIT {
     Person mate = w.participant("나조원", "010-7000-0002", "91");
     Person otherLead = w.participant("바남조장", "010-7000-0003", "97");
     Person otherMate = w.participant("사남조원", "010-7000-0004", "98");
+    w.arrive(mate.id, otherMate.id);
     w.answer(lead.id, gender, "{\"optionId\":\"opt_male\"}");
     w.answer(mate.id, gender, "{\"optionId\":\"opt_female\"}");
     w.answer(otherLead.id, gender, "{\"optionId\":\"opt_male\"}");
@@ -138,7 +140,8 @@ class ParticipantGroupRosterHttpIT {
     assertThat(view.propertyNames())
         .containsExactly("activeCount", "checkedInCount", "slots", "members");
     assertThat(view.get("activeCount").asLong()).isEqualTo(2);
-    assertThat(view.get("checkedInCount").asLong()).isZero();
+    // The leader has not checked in; the member arrived to see their group (DEC-110).
+    assertThat(view.get("checkedInCount").asLong()).isEqualTo(1);
     assertThat(view.get("slots").isNull()).isTrue();
     assertThat(names(view.get("members"))).containsExactly("가조장", "나조원");
     JsonNode item = view.get("members").get(1);
@@ -156,8 +159,8 @@ class ParticipantGroupRosterHttpIT {
     assertThat(item.get("participantId").asString()).isEqualTo(mate.id.toString());
     assertThat(item.get("room").isNull()).isTrue();
     assertThat(item.get("applicationRevisedAt").isNull()).isTrue();
-    assertThat(item.get("checkIn").get("checkedIn").asBoolean()).isFalse();
-    assertThat(item.get("checkIn").get("checkedInAt").isNull()).isTrue();
+    assertThat(item.get("checkIn").get("checkedIn").asBoolean()).isTrue();
+    assertThat(item.get("checkIn").get("checkedInAt").isString()).isTrue();
     JsonNode attendance = item.get("attendance");
     assertThat(attendance.get("type").asString()).isEqualTo("FULL");
     assertThat(attendance.get("arrivalSlotId").isNull()).isTrue();
@@ -392,6 +395,7 @@ class ParticipantGroupRosterHttpIT {
     World w = world();
     Person lead = w.participant("가조장", "010-7300-0001", "90");
     Person mate = w.participant("나조원", "010-7300-0002", "91");
+    w.arrive(mate.id);
     String g1 = createGroup(w, "1조");
     assign(w, change(lead.id, null, g1), change(mate.id, null, g1));
     ok(leaders(w, g1, 0, lead.id));
@@ -413,6 +417,7 @@ class ParticipantGroupRosterHttpIT {
     World w = world();
     Person lead = w.participant("가조장", "010-7400-0001", "90");
     Person mate = w.participant("나조원", "010-7400-0002", "91");
+    w.arrive(mate.id);
     String g1 = createGroup(w, "1조");
     assign(w, change(lead.id, null, g1), change(mate.id, null, g1));
     ok(leaders(w, g1, 0, lead.id));
@@ -522,6 +527,8 @@ class ParticipantGroupRosterHttpIT {
     Person lead = w.participant("가조장", "010-7500-0001", "90");
     Person mate = w.participant("나조원", "010-7500-0002", "91");
     Person third = w.participant("다조원", "010-7500-0003", "92");
+    // All arrived: the leader stops being one below and still reads the group (DEC-110).
+    w.arrive(lead.id, mate.id, third.id);
     String g1 = createGroup(w, "1조");
     String g2 = createGroup(w, "2조");
     assign(w, change(lead.id, null, g1), change(mate.id, null, g1), change(third.id, null, g1));
@@ -563,6 +570,7 @@ class ParticipantGroupRosterHttpIT {
     Person lead = w.participant("가조장", "010-7600-0001", "90");
     Person mate = w.participant("나조원", "010-7600-0002", "91");
     Person quit = w.participant("라철회", "010-7600-0003", "92");
+    w.arrive(mate.id);
     String g1 = createGroup(w, "1조");
     assign(w, change(lead.id, null, g1), change(mate.id, null, g1), change(quit.id, null, g1));
     ok(leaders(w, g1, 0, lead.id));
@@ -1053,6 +1061,11 @@ class ParticipantGroupRosterHttpIT {
     void withdraw(UUID participantId) {
       jdbc.update(
           "UPDATE applications SET status = 'WITHDRAWN' WHERE participant_id = ?", participantId);
+    }
+
+    /** Arrival check-in: members see their group only after it (DEC-110). */
+    void arrive(UUID... participantIds) {
+      CheckIns.arrive(jdbc, spaceId, eventId, participantIds);
     }
 
     void checkIn(UUID participantId, String status) {

@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
+import app.scene.support.CheckIns;
 import app.scene.support.ParticipantSessions;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
@@ -1813,6 +1814,9 @@ class RoomHttpIT {
       if (attendance != null) {
         answer(id, fieldIds.get("ATTENDANCE"), attendance);
       }
+      // Arrived: rooms show and are announced only after the arrival check-in (DEC-110), which
+      // CheckInRevealHttpIT covers. Here every participant has checked in.
+      CheckIns.arrive(jdbc, spaceId, eventId, id);
       return new Person(id, ParticipantSessions.open(jdbc, spaceId, eventId, id));
     }
   }

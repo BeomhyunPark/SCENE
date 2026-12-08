@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
+import app.scene.support.CheckIns;
 import app.scene.support.ParticipantSessions;
 import jakarta.servlet.http.Cookie;
 import java.util.UUID;
@@ -61,7 +62,13 @@ final class NoticeFixture {
       this.owner = owner;
     }
 
+    /** An arrived participant: group publications reach them (DEC-110). */
     Person participant(String name, String phone) {
+      return participant(name, phone, true);
+    }
+
+    /** {@code arrived} false leaves them before the arrival check-in (DEC-110). */
+    Person participant(String name, String phone, boolean arrived) {
       UUID id = UUID.randomUUID();
       String digits = phone.replaceAll("[^0-9]", "");
       jdbc.update(
@@ -88,6 +95,9 @@ final class NoticeFixture {
           eventId,
           formId,
           id);
+      if (arrived) {
+        CheckIns.arrive(jdbc, spaceId, eventId, id);
+      }
       return new Person(id, ParticipantSessions.open(jdbc, spaceId, eventId, id));
     }
 
