@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { isApiError } from "../api/errors";
 import { getParticipantCheckIn, type ParticipantCheckIn as CheckInState } from "../api/participantCheckIn";
 import { reloadQuery } from "../api/queryClient";
@@ -17,12 +18,20 @@ import { RetryButton } from "./RetryButton";
  * session or another sign-in on the phone removes it. It reloads when
  * `updates.checkIn` changes (#425: the participant poll checks on focus, so the card does not refetch
  * on focus by itself), and the refresh button reloads on demand.
+ *
+ * While the QR is on screen and not yet checked in, it reads again every WATCH_MS (DEC-108, #793) so the
+ * participant sees 도착 확인됨 a few seconds after the desk scans it. TanStack skips the interval while
+ * the page is hidden; scrolled out of view, after the check-in or outside the event it stops.
  */
 export function ParticipantCheckIn({ eventId }: { eventId: string }) {
+  const [box, setBox] = useState<HTMLElement | null>(null);
+  const onScreen = useOnScreen(box);
   const query = useQuery({
     queryKey: queryKeys.participantCheckIn(eventId),
     queryFn: ({ signal }) => getParticipantCheckIn(signal),
     ...participantCardQuery,
+    refetchInterval: (current) => (onScreen && waiting(current.state.data) ? WATCH_MS : false),
+    refetchIntervalInBackground: false,
   });
   useSessionGuard(query.error);
 
@@ -51,7 +60,7 @@ export function ParticipantCheckIn({ eventId }: { eventId: string }) {
 
   const data = query.data!;
   return (
-    <section className="participant-checkin" aria-label="도착 확인">
+    <section ref={setBox} className="participant-checkin" aria-label="도착 확인">
       {data.checkedIn ? <Arrived at={data.checkedInAt} /> : null}
       {data.status === "AVAILABLE" && data.code ? (
         <>
@@ -67,6 +76,25 @@ export function ParticipantCheckIn({ eventId }: { eventId: string }) {
       {refresh}
     </section>
   );
+}
+
+/** How often the shown QR asks whether the desk has scanned it (DEC-108). */
+export const WATCH_MS = 3000;
+
+function waiting(data: CheckInState | undefined): boolean {
+  return data?.status === "AVAILABLE" && !data.checkedIn;
+}
+
+/** Whether `element` is in the viewport. Without IntersectionObserver it counts as shown. */
+function useOnScreen(element: HTMLElement | null): boolean {
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    if (!element || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setShown(entry.isIntersecting));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return shown;
 }
 
 function Arrived({ at }: { at: string | null }) {

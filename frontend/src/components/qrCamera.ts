@@ -18,7 +18,34 @@ export class CameraError extends Error {
 
 export type QrCamera = { stop: () => void };
 
-const SCAN_INTERVAL_MS = 200;
+/**
+ * Pause between two decodes (#791). A decode of the cropped, downscaled square takes a few ms with
+ * BarcodeDetector and roughly 10–20 ms in the qr-scanner worker, so 100 ms keeps a phone cool while a
+ * QR held up is read within a frame or two.
+ */
+export const SCAN_INTERVAL_MS = 100;
+/** Side of the square handed to the decoder (#791). The QR at the frame is still several pixels per module. */
+export const SCAN_SIDE_PX = 480;
+/** Share of the shorter camera side that is decoded: the on-screen frame (64%) with a margin. */
+const SCAN_SHARE = 0.8;
+
+/**
+ * The centred square the decoder reads (#791). The scan view shows a centred square of the camera
+ * (object-fit: cover) with the frame inside it, so only that part is cropped and scaled down to at most
+ * SCAN_SIDE_PX, rather than decoding the whole 1280×720 frame. Works for portrait (iOS) and landscape.
+ */
+export function scanRegion(videoWidth: number, videoHeight: number) {
+  const side = Math.round(Math.min(videoWidth, videoHeight) * SCAN_SHARE);
+  const scaled = Math.min(side, SCAN_SIDE_PX);
+  return {
+    x: Math.round((videoWidth - side) / 2),
+    y: Math.round((videoHeight - side) / 2),
+    width: side,
+    height: side,
+    downScaledWidth: scaled,
+    downScaledHeight: scaled,
+  };
+}
 
 type QrScannerModule = typeof import("qr-scanner");
 let scannerLoad: Promise<QrScannerModule> | undefined;
@@ -102,6 +129,7 @@ export async function startQrCamera(
       if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
         try {
           const result = await QrScanner.scanImage(video, {
+            scanRegion: scanRegion(video.videoWidth, video.videoHeight),
             qrEngine: engine as Worker,
             canvas,
             returnDetailedScanResult: true,
