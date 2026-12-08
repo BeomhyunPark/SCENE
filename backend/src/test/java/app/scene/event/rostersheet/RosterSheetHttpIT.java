@@ -193,8 +193,10 @@ class RosterSheetHttpIT {
     assertThat(storedCount(id)).isZero();
 
     ok(raw(o, id, add, "s-ok"));
-    lifecycle(id, "ARCHIVED");
     String rename = "{\"ops\":[{\"op\":\"updateColumn\",\"id\":\"a\",\"label\":\"새 이름\"}]}";
+    lifecycle(id, "ENDED");
+    problem(raw(o, id, rename, "s-ended"), 409, "EVENT_ENDED", "s-ended");
+    lifecycle(id, "ARCHIVED");
     problem(raw(o, id, rename, "s-archived"), 409, "EVENT_ARCHIVED", "s-archived");
     JsonNode kept = json.readTree(ok(get(path(id)).cookie(o)));
     assertThat(kept.get("doc").get("columns").get(0).get("label").asString()).isEqualTo("열");

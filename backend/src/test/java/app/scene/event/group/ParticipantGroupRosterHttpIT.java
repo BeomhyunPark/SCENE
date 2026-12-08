@@ -506,13 +506,13 @@ class ParticipantGroupRosterHttpIT {
     assertThat(groupsValue(w)).isEqualTo(before + 2);
     assertThat(names(myGroup(mate).get("members"))).containsExactly("가조장", "나조원");
 
-    // ENDED still writes; ARCHIVED does not.
+    // Settings are event data (#802): ENDED and ARCHIVED both refuse.
     lifecycle(w.eventId, "ENDED");
-    ok(putSettings(w.owner, w, false, 2));
+    problem(putSettings(w.owner, w, false, 2), 409, "EVENT_ENDED");
     lifecycle(w.eventId, "ARCHIVED");
-    problem(putSettings(w.owner, w, true, 3), 409, "EVENT_ARCHIVED");
+    problem(putSettings(w.owner, w, true, 2), 409, "EVENT_ARCHIVED");
     assertThat(json.readTree(ok(get(settingsPath(w)).cookie(w.owner))).get("version").asInt())
-        .isEqualTo(3);
+        .isEqualTo(2);
   }
 
   /** §6.6: working-copy edits change nothing until the next publication. */
