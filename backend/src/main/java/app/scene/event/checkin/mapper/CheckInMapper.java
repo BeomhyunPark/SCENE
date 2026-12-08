@@ -8,6 +8,7 @@ import app.scene.event.checkin.KeyedLog;
 import app.scene.event.checkin.RosterRow;
 import app.scene.event.checkin.param.CheckInParam;
 import java.util.List;
+import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
@@ -16,6 +17,8 @@ public interface CheckInMapper {
   CheckInTarget findTarget(CheckInParam param);
 
   CheckIn findCheckIn(CheckInParam param);
+
+  List<UUID> findCheckedInIds(CheckInParam param);
 
   KeyedLog findKeyedLog(CheckInParam param);
 

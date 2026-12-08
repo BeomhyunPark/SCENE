@@ -6,6 +6,7 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
+import app.scene.event.checkin.PlacementReveal;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.MealSlots;
@@ -96,6 +97,7 @@ public class RoomService {
   private final AuditLogRepository auditLogs;
   private final ParticipantFeedVersions feedVersions;
   private final Notifications notifications;
+  private final PlacementReveal reveal;
   private final JsonMapper json;
   private final Clock clock;
 
@@ -109,6 +111,7 @@ public class RoomService {
       AuditLogRepository auditLogs,
       ParticipantFeedVersions feedVersions,
       Notifications notifications,
+      PlacementReveal reveal,
       JsonMapper json,
       Clock clock) {
     this.gate = gate;
@@ -120,6 +123,7 @@ public class RoomService {
     this.auditLogs = auditLogs;
     this.feedVersions = feedVersions;
     this.notifications = notifications;
+    this.reveal = reveal;
     this.json = json;
     this.clock = clock;
   }
@@ -854,7 +858,8 @@ public class RoomService {
    * {@code ROOM_PUBLISHED} (api.md "숙소"). The first publication tells everyone with a room; later
    * ones tell people whose room changed (new, other, or taken out) and people whose room was
    * renamed or got another location note. Texts carry the reader's own room only, never another
-   * participant's name.
+   * participant's name. Only checked-in people get one (DEC-110); the rest are skipped and see
+   * their room when they check in.
    */
   private long notifyParticipants(
       UUID spaceId,
@@ -866,8 +871,12 @@ public class RoomService {
     Map<UUID, SnapshotRoom> was = before.placements();
     Map<UUID, SnapshotRoom> now = next.placements();
     Map<NotificationDraft, List<UUID>> drafts = new LinkedHashMap<>();
+    Set<UUID> checkedIn = reveal.checkedIn(spaceId, eventId);
     for (Facts person : active) {
       UUID id = person.row().participantId();
+      if (!PlacementReveal.seesRoom(checkedIn.contains(id))) {
+        continue;
+      }
       SnapshotRoom from = was.get(id);
       SnapshotRoom to = now.get(id);
       NotificationDraft draft = null;

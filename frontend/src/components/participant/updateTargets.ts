@@ -32,7 +32,12 @@ export const UPDATE_TARGETS: Record<
     queryKeys.participantRooms(eventId),
     queryKeys.participantGroup(eventId),
   ],
-  checkIn: (eventId) => [queryKeys.participantCheckIn(eventId)],
+  // A check-in or its cancel opens or closes 내 조·숙소 (DEC-110).
+  checkIn: (eventId) => [
+    queryKeys.participantCheckIn(eventId),
+    queryKeys.participantGroup(eventId),
+    queryKeys.participantRooms(eventId),
+  ],
   application: (eventId) => [queryKeys.participantApplication(eventId)],
 };
 

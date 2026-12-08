@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { isApiError } from "../api/errors";
 import { getParticipantCheckIn, type ParticipantCheckIn as CheckInState } from "../api/participantCheckIn";
 import { reloadQuery } from "../api/queryClient";
@@ -22,6 +22,9 @@ import { RetryButton } from "./RetryButton";
  * While the QR is on screen and not yet checked in, it reads again every WATCH_MS (DEC-108, #793) so the
  * participant sees 도착 확인됨 a few seconds after the desk scans it. TanStack skips the interval while
  * the page is hidden; scrolled out of view, after the check-in or outside the event it stops.
+ *
+ * When this read sees the check-in change, 내 조·숙소 read again at once (DEC-110: they open at check-in),
+ * without waiting for the next `updates.checkIn`.
  */
 export function ParticipantCheckIn({ eventId }: { eventId: string }) {
   const [box, setBox] = useState<HTMLElement | null>(null);
@@ -34,6 +37,7 @@ export function ParticipantCheckIn({ eventId }: { eventId: string }) {
     refetchIntervalInBackground: false,
   });
   useSessionGuard(query.error);
+  useRevealOnCheckIn(eventId, query.data?.checkedIn);
 
   const refresh = (
     <RetryButton loading={query.isFetching} onClick={() => reloadQuery(query)}>
@@ -144,4 +148,17 @@ function errorText(error: unknown): string {
   }
   if (isApiError(error, "AUTHENTICATION_REQUIRED")) return "행사 주소로 다시 들어와 주세요.";
   return "도착 QR을 불러오지 못했어요.";
+}
+
+/** Reload 내 조·숙소 when `checkedIn` flips after the first answer (a check-in or an operator's cancel). */
+function useRevealOnCheckIn(eventId: string, checkedIn: boolean | undefined) {
+  const queryClient = useQueryClient();
+  const last = useRef(checkedIn);
+  useEffect(() => {
+    const before = last.current;
+    last.current = checkedIn;
+    if (before === undefined || checkedIn === undefined || before === checkedIn) return;
+    void queryClient.invalidateQueries({ queryKey: queryKeys.participantGroup(eventId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.participantRooms(eventId) });
+  }, [eventId, checkedIn, queryClient]);
 }

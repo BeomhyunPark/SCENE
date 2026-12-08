@@ -32,6 +32,14 @@ public class CheckInRepository {
         checkIns.findCheckIn(CheckInParam.of(spaceId, eventId).participant(participantId)));
   }
 
+  /**
+   * Participants whose current check-in is {@code CHECKED_IN}; one when {@code participantId} is
+   * set.
+   */
+  public List<UUID> checkedInIds(UUID spaceId, UUID eventId, UUID participantId) {
+    return checkIns.findCheckedInIds(CheckInParam.of(spaceId, eventId).participant(participantId));
+  }
+
   public Optional<CheckIn> find(UUID spaceId, UUID eventId, UUID checkInId) {
     return Optional.ofNullable(
         checkIns.findCheckIn(CheckInParam.of(spaceId, eventId).checkIn(checkInId)));

@@ -49,6 +49,14 @@
     <if test="participantId != null">AND c.participant_id = #{participantId}</if>
   </select>
 
+  <!-- Participants whose current check-in is CHECKED_IN (DEC-110: who sees their group and room). -->
+  <select id="findCheckedInIds" resultType="java.util.UUID">
+    SELECT c.participant_id
+    FROM checkins c
+    WHERE c.space_id = #{spaceId} AND c.event_id = #{eventId} AND c.status = 'CHECKED_IN'
+    <if test="participantId != null">AND c.participant_id = #{participantId}</if>
+  </select>
+
   <select id="findKeyedLog" resultType="app.scene.event.checkin.KeyedLog">
     SELECT checkin_id AS check_in_id, participant_id, action
     FROM checkin_logs

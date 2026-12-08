@@ -374,7 +374,10 @@ export function publish(eventId: string, actorId: string, body: unknown, now = n
   };
 }
 
-/** `GROUP_PUBLISHED` for people whose group or leader mark changed (GroupService.notifyParticipants). */
+/**
+ * `GROUP_PUBLISHED` for people whose group or leader mark changed (GroupService.notifyParticipants), and
+ * only those who may see their group now: checked in, or a leader in this publication (DEC-110).
+ */
 function notifyGroupChanges(eventId: string, before: Publication | null, after: Publication): void {
   const was = publishedPlaces(before);
   const now = publishedPlaces(after);
@@ -385,6 +388,7 @@ function notifyGroupChanges(eventId: string, before: Publication | null, after: 
     const to = now.get(person.participantId);
     if ((from?.groupId ?? null) === (to?.groupId ?? null) && (from?.leader ?? false) === (to?.leader ?? false)) continue;
     const leader = to?.leader ?? false;
+    if (!leader && checkedInAtOf(eventId, person.participantId) === null) continue;
     const title = !to
       ? "조 배정이 바뀌었어요"
       : !from
@@ -432,7 +436,7 @@ type LeaderMember = {
 };
 
 export type ParticipantGroupBody = {
-  status: "NOT_ELIGIBLE" | "NOT_PUBLISHED" | "UNASSIGNED" | "ASSIGNED";
+  status: "NOT_ELIGIBLE" | "BEFORE_CHECK_IN" | "NOT_PUBLISHED" | "UNASSIGNED" | "ASSIGNED";
   publishedAt: string | null;
   group: { name: string; leaders: { name: string }[] } | null;
   leader: boolean;

@@ -11,8 +11,9 @@ export const LEADER_REFRESH_MS = 60_000;
  * The 내 조 read shared by the home card and the 내 조 tab: one request, one cache entry. Reloads on
  * `updates.group`. `leaderRefresh` is set by the 내 조 tab only, so the home card never polls.
  */
-export function useParticipantGroupQuery(eventId: string, options: { leaderRefresh?: boolean } = {}) {
+export function useParticipantGroupQuery(eventId: string, options: { leaderRefresh?: boolean; enabled?: boolean } = {}) {
   const query = useQuery({
+    enabled: options.enabled ?? true,
     queryKey: queryKeys.participantGroup(eventId),
     queryFn: ({ signal }) => getParticipantGroup(signal),
     ...participantCardQuery,
