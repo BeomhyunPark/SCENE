@@ -5116,3 +5116,26 @@ DEC-085는 숙소를 사람이 배정하게 하고 자동 배정을 범위 밖�
 
 - 화면: `OperatorShell`(좁은 폭 행사 이름), `operatorMenu.ts`, 각 화면의 `title`. 초대 메일 문구는 서버 `InvitationMailText`. 되돌리기는 코드만 되돌리면 된다(DB 변경 없음).
 - Figma 라이브 프로토타입(262:7)은 아직 머리 제목에 행사 이름을 쓴다. Figma는 이 결정에 맞춰 나중에 고친다.
+
+## DEC-107 — 도착 QR이 화면에 보이고 아직 체크인 전이면 3초마다 체크인 여부를 다시 읽고, 운영자 스캔은 체크인됨이면 1초 뒤 다음 사람으로 넘어간다
+
+**Date:** 2026-12-08
+
+**Status:** ACCEPTED (사용자 실기기 피드백 2026-12-08 "QR 체크인 속도가 조금 느린 것 같다", "QR 찍을 때 참가자가 이게 찍히는 건지 아닌지 알 방도가 없더라"에 사용자가 세 가지 모두 진행하기로 정함. 상위 [#790](https://github.com/BeomhyunPark/SCENE/issues/790), 작업 [#791](https://github.com/BeomhyunPark/SCENE/issues/791)·[#792](https://github.com/BeomhyunPark/SCENE/issues/792)·[#793](https://github.com/BeomhyunPark/SCENE/issues/793). 번호는 조정 세션 배정 없이 다음 번호를 썼다)
+
+### Context
+
+DEC-071의 QR 체크인은 운영자가 결과마다 "다음 스캔"을 눌러야 다음 사람을 읽었고, 카메라는 200ms마다 1280×720 화면 전체를 디코딩했다. 참가자 도착 QR은 `updates.checkIn`(참가자 폴링, 기본 25초)이나 "새로 고침"으로만 바뀌어, 접수처에서 QR을 보여 준 참가자는 찍혔는지 알 수 없었다.
+
+### Decision
+
+1. **스캔 영역(#791).** 화면에 보이는 가운데 정사각의 80%(네모 틀 64%에 여유)만 잘라 한 변 최대 480px로 줄여 디코딩하고, 간격은 100ms다. iOS(qr-scanner 워커)·안드로이드(BarcodeDetector) 같은 경로다.
+2. **자동 넘김(#792).** 결과가 `CHECKED_IN`이면 "체크인됨"을 1초 보여 준 뒤 다음 스캔으로 간다. "다음 스캔" 버튼은 그대로 있어 먼저 눌러도 된다. "이미 체크인됨", SCENE QR 아님, 다른 행사, 취소된 신청, 확인 안 됨, 오프라인, 실패는 지금처럼 멈춘다. 방금 체크인된 QR은 8초 동안 다시 읽어도 무시해, 참가자가 휴대폰을 아직 들고 있어도 "이미 체크인됨"으로 덮이지 않는다.
+3. **성공 신호.** 체크인됨에 짧은 진동(60ms, `navigator.vibrate`가 있는 기기 — 안드로이드)만 준다. 소리는 넣지 않는다: 접수처가 시끄럽고, iOS는 첫 터치 전 소리를 막으며, 화면 말·신호를 최소로 둔다. 화면 문구는 늘리지 않는다.
+4. **참가자 확인(#793).** 도착 QR 카드가 화면에 보이고(IntersectionObserver), 상태가 `AVAILABLE`이고, 아직 체크인 전인 동안만 기존 `GET /participant/check-in`을 3초마다 다시 읽는다. 체크인되면 이미 있는 "도착 확인됨 · 시각"이 QR 위에 뜨고 다시 읽기를 멈춘다. 화면이 숨겨지면(TanStack의 백그라운드 멈춤) 멈추고, 스크롤해 카드가 안 보여도 멈춘다. 새 실시간 연결(SSE·WebSocket·푸시)은 만들지 않는다. 문구는 기존 "도착 확인됨"을 그대로 쓴다.
+
+### Consequences
+
+- 서버 부하: 다시 읽기는 QR을 화면에 띄운 체크인 전 참가자만 보낸다. 접수처 앞에 선 몇 명 수준이고, 이 요청은 로컬 측정에서 수 ms다. 체크인 API 자체도 로컬 중앙값 약 9ms라 서버 변경은 하지 않았다(측정 [docs/test_results/qr-checkin-790](../test_results/qr-checkin-790/README.md)).
+- 화면: `qrCamera.ts`(`scanRegion`, 간격), `EventFieldScan.tsx`(`AUTO_NEXT_MS`, 반복 방지), `ParticipantCheckIn.tsx`(`WATCH_MS`). 되돌리기는 코드만 되돌리면 된다(DB·API 변경 없음).
+- 실기기 속도는 배포 후 확인한다.

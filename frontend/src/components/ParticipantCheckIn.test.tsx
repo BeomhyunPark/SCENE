@@ -9,6 +9,7 @@ import { setLifecycle } from "../mocks/operatorStore";
 import { readParticipantCheckIn, setParticipantCheckInSecret } from "../mocks/participantCheckInStore";
 import { server } from "../mocks/server";
 import { participantHomeHandlers } from "../mocks/participantHomeTestHandlers";
+import { WATCH_MS } from "./ParticipantCheckIn";
 import { qrPath } from "./qrPath";
 
 const EVENT = localEvent.eventId;
@@ -129,6 +130,30 @@ describe("participant arrival QR", () => {
     fireEvent.click(within(qrRegion()).getByRole("button", { name: "새로 고침" }));
     expect(await screen.findByText("도착 확인됨")).toBeInTheDocument();
   });
+
+  it("turns to 도착 확인됨 by itself while the QR is shown, then stops asking (DEC-107)", async () => {
+    let checked = false;
+    let reads = 0;
+    server.use(
+      ...signedIn(),
+      http.get("/api/v1/participant/check-in", () => {
+        reads += 1;
+        return HttpResponse.json({
+          status: "AVAILABLE",
+          code: CODE,
+          checkedIn: checked,
+          checkedInAt: checked ? "2027-01-15T01:42:00Z" : null,
+        });
+      }),
+    );
+    openApp();
+    await screen.findByRole("img", { name: "도착 QR" });
+    checked = true;
+    expect(await screen.findByText("도착 확인됨", {}, { timeout: WATCH_MS + 2000 })).toBeInTheDocument();
+    const after = reads;
+    await new Promise((resolve) => setTimeout(resolve, WATCH_MS + 500));
+    expect(reads).toBe(after);
+  }, 15_000);
 
   it("lets the participant retry a failed load", async () => {
     let fail = true;
