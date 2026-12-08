@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { EventSettingsLink } from "./EventSettingsLink";
 
 describe("EventSettingsLink", () => {
-  it("is one 행사 설정 link with a gear, named the same at every width (2026-12-08 phone feedback)", () => {
+  it("is one 행사 설정 link as a gear only at every width (DEC-107)", () => {
     render(
       <MemoryRouter>
         <EventSettingsLink eventId="e1" />
@@ -15,5 +15,6 @@ describe("EventSettingsLink", () => {
     expect(link).toHaveAttribute("title", "행사 설정");
     expect(link.querySelector("svg.scene-icon")).not.toBeNull();
     expect(link).toHaveClass("event-settings-link");
+    expect(link).not.toHaveTextContent("행사 설정");
   });
 });

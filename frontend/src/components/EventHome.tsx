@@ -57,10 +57,9 @@ function EventHomeBody({
       }
     >
       <div className="event-home event-home--dashboard">
-        <div className="event-home__context">
-          <div>
-            {context ? <p className="event-home__facts">{context}</p> : null}
-          </div>
+        {/* Only as tall as its content (#786): with no dates or place the badge alone sits just above the first card. */}
+        <div className={context ? "event-home__context" : "event-home__context event-home__context--badge-only"}>
+          {context ? <p className="event-home__facts">{context}</p> : null}
           <span className="event-home__badge">{lifecycleLabel(status)}</span>
         </div>
         {closed ? (

@@ -14,7 +14,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 68px;
+}
+
+/* No dates or place yet: only the status badge, a small line right on top of the first card (2026-12-08 phone feedback). */
+.event-home__context--badge-only {
+  justify-content: flex-end;
+  margin-bottom: -20px;
 }
 
 
