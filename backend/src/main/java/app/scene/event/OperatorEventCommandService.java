@@ -19,6 +19,7 @@ import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventListRow;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.lifecycle.EventWriteGuard;
 import app.scene.event.lifecycle.OperatedEventRow;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
@@ -184,7 +185,7 @@ public class OperatorEventCommandService {
     ParsedPatch parsed = parsePatch(body);
     UUID spaceId = opened.location().spaceId();
     // The event row first, as the schedule and the setup save take it.
-    events.getForUpdate(spaceId, eventId);
+    EventWriteGuard.requireDataOpen(events.getForUpdate(spaceId, eventId).lifecycleStatus());
     EventProfile current =
         events
             .findProfile(eventId)

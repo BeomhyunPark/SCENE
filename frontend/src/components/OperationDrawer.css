@@ -110,9 +110,16 @@
   color: var(--color-text-secondary);
 }
 
-.operation-drawer__control:disabled,
 .operation-drawer__control:read-only {
   background: var(--color-bg-canvas);
+}
+
+/* Same look as a disabled 조 배정 select. */
+.operation-drawer__control:disabled {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
 }
 
 .operation-drawer__memo {

@@ -41,7 +41,7 @@ export function useEffectivePermissions(eventId: string): { effective: string[];
 /** Why this operator cannot edit this application now, or null. */
 export function editBlocked(event: EventDetail, application: ApplicationDetail, effective: string[]): string | null {
   if (!effective.includes("PARTICIPANT_WRITE")) return "신청을 고칠 권한이 없어요. 행사 Owner에게 요청해 주세요.";
-  if (event.lifecycleStatus === "ARCHIVED") return "보관된 행사라 신청을 고칠 수 없어요.";
+  if (event.lifecycleStatus === "ENDED" || event.lifecycleStatus === "ARCHIVED") return "끝나거나 보관된 행사라 신청을 고칠 수 없어요.";
   if (application.status === "WITHDRAWN") return "취소된 신청이에요. 참가 현황의 취소 목록에서 되돌린 뒤 고쳐 주세요.";
   if (application.status !== "SUBMITTED") return "고치기 전의 신청이에요. 지금 신청에서 고쳐 주세요.";
   return null;

@@ -14,11 +14,14 @@ export function PinReset({
   eventId,
   participantId,
   eventStatus,
+  quiet = false,
   mayWrite,
 }: {
   eventId: string;
   participantId: string;
   eventStatus: LifecycleStatus;
+  /** The drawer already says the event is closed, so no reason is shown here. */
+  quiet?: boolean;
   mayWrite: boolean;
 }) {
   const [asking, setAsking] = useState(false);
@@ -26,8 +29,8 @@ export function PinReset({
   const [temporary, setTemporary] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const blocked =
-    eventStatus === "ARCHIVED"
-      ? "보관된 행사는 초기화할 수 없어요."
+    eventStatus === "ENDED" || eventStatus === "ARCHIVED"
+      ? "끝나거나 보관된 행사는 초기화할 수 없어요."
       : !mayWrite
         ? "참가자 정보를 고칠 권한이 있는 운영자만 초기화할 수 있어요."
         : !participantId
@@ -72,7 +75,9 @@ export function PinReset({
         </div>
       ) : (
         <>
-          <p className="operation-drawer__hint">{blocked ?? "참가자가 번호를 잊었을 때 초기화해요. 번호는 운영자에게도 보이지 않아요."}</p>
+          {quiet ? null : (
+            <p className="operation-drawer__hint">{blocked ?? "참가자가 번호를 잊었을 때 초기화해요. 번호는 운영자에게도 보이지 않아요."}</p>
+          )}
           <div>
             <Button type="button" variant="danger-text" size={32} disabled={Boolean(blocked)} onClick={() => setAsking(true)}>
               6자리 초기화
@@ -91,7 +96,7 @@ export function PinReset({
 
 function resetFailure(error: unknown): string {
   if (isApiError(error, "FORBIDDEN")) return "초기화할 권한이 없어요.";
-  if (isApiError(error, "EVENT_ARCHIVED")) return "보관된 행사는 초기화할 수 없어요.";
+  if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) return "끝나거나 보관된 행사는 초기화할 수 없어요.";
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "참가자를 찾을 수 없어요.";
   return "초기화하지 못했어요. 잠시 후 다시 시도해 주세요.";
 }

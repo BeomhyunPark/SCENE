@@ -14,6 +14,7 @@ import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.lifecycle.EventWriteGuard;
 import app.scene.event.schedule.ScheduleSlotFill;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
@@ -283,6 +284,7 @@ public class OperatorFormService {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     requireFormWrite(opened, actorId);
+    requireDataOpen(spaceId, eventId);
     if (body == null || !body.isObject()) {
       throw FieldRules.invalid("label");
     }
@@ -348,6 +350,7 @@ public class OperatorFormService {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     requireFormWrite(opened, actorId);
+    requireDataOpen(spaceId, eventId);
     if (body == null || !body.isObject() || body.isEmpty()) {
       throw FieldRules.invalid("label");
     }
@@ -459,6 +462,7 @@ public class OperatorFormService {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     requireFormWrite(opened, actorId);
+    requireDataOpen(spaceId, eventId);
     if (body == null || !body.isObject()) {
       throw FieldRules.invalid("fieldIds");
     }
@@ -503,6 +507,7 @@ public class OperatorFormService {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     requireFormWrite(opened, actorId);
+    requireDataOpen(spaceId, eventId);
     FormFieldRow field =
         forms
             .findField(spaceId, eventId, formId, fieldId)
@@ -536,7 +541,7 @@ public class OperatorFormService {
     requireFormWrite(opened, actorId);
     // The event row first, as every schedule write takes it: the save below fills the schedule
     // (DEC-090 §1).
-    events.getForUpdate(spaceId, eventId);
+    EventWriteGuard.requireDataOpen(events.getForUpdate(spaceId, eventId).lifecycleStatus());
     EventProfile profile =
         events
             .findProfile(eventId)
@@ -653,7 +658,7 @@ public class OperatorFormService {
 
   /**
    * Saves or clears the completion notice (#406, DEC-070 follow-up). {@code FORM_WRITE}. Submitted
-   * applications do not lock it, and the event lifecycle does not gate it.
+   * applications do not lock it, It is closed once the event is ENDED or ARCHIVED (#802).
    */
   @Transactional
   public FormDetail putCompletionNotice(UUID actorId, UUID eventId, UUID formId, JsonNode body) {
@@ -663,6 +668,7 @@ public class OperatorFormService {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     requireFormWrite(opened, actorId);
+    requireDataOpen(spaceId, eventId);
     String notice = CompletionNotice.parse(body);
     if (forms.updateCompletionNotice(spaceId, eventId, formId, notice) != 1) {
       throw new IllegalStateException("completion notice was not stored");
@@ -802,6 +808,11 @@ public class OperatorFormService {
       return true;
     }
     return opened.membership().seesEveryEvent();
+  }
+
+  /** Questions and setup are event data: closed once the event is ENDED or ARCHIVED (#802). */
+  private void requireDataOpen(UUID spaceId, UUID eventId) {
+    EventWriteGuard.requireDataOpen(events.getForUpdate(spaceId, eventId).lifecycleStatus());
   }
 
   private void requireFormWrite(EventAccessGate.Opened opened, UUID actorId) {

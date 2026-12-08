@@ -104,6 +104,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   }, [registration, opensAt, closesAt, refetchForm]);
   const canWrite = permissions.data?.effective.includes("FORM_WRITE") ?? false;
   const ended = event.lifecycleStatus === "ENDED" || event.lifecycleStatus === "ARCHIVED";
+  // The server refuses question and setup edits once the event is ended or archived (#802).
+  const canEdit = canWrite && !ended;
   // DEC-109: past the last day the server takes no applications or edits, though the event still runs.
   const pastEnd = !ended && pastEndDate(event.endDate);
   const closedByEvent = ended || pastEnd;
@@ -474,7 +476,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             다시 시도
           </RetryButton>
         ) : null}
-        {form.data && canWrite ? (
+        {form.data && canEdit ? (
           <SetupCard
             startDate={event.startDate}
             endDate={event.endDate}
@@ -560,7 +562,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                       {field.showWhen ? (
                         <p className="registration-setup__condition">{conditionSummary(field.showWhen, allFields)} 보여요</p>
                       ) : null}
-                      {canWrite && editing === null ? (
+                      {canEdit && editing === null ? (
                         <div className="registration-setup__actions">
                           {/* Every row has 위로·아래로·수정·사용 in the same places; one that cannot work here is disabled, not removed. */}
                           <IconButtonGroup label={`${field.label} 순서`}>
@@ -619,7 +621,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 )}
               </ul>
             ) : null}
-            {form.data && canWrite && editing === "new" ? (
+            {form.data && canEdit && editing === "new" ? (
               <QuestionEditor
                 initial={emptyDraft({ startDate: event.startDate, endDate: event.endDate })}
                 isNew
@@ -635,7 +637,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 }}
               />
             ) : null}
-            {form.data && canWrite && editing === null ? (
+            {form.data && canEdit && editing === null ? (
               <div className="registration-setup__manual">
                 <Button
                   type="button"
@@ -656,7 +658,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             <CompletionNoticeEditor
               eventId={eventId}
               form={form.data}
-              canWrite={canWrite}
+              canWrite={canEdit}
               draft={notice}
               onDraft={setNoticeDraft}
               onSaved={remember}
