@@ -261,21 +261,51 @@ a.operator-shell__item {
   min-width: 0;
 }
 
-/* The event name above the title (#656): phones and tablets only; the sidebar's event switcher shows it at 1024px. */
+/* The event name after the title (#656): phones and tablets only; the sidebar's event switcher shows it at 1024px. */
 .operator-shell__event {
   display: none;
-  margin: 0 0 2px;
+  margin: 0;
   overflow: hidden;
   color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 14px;
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* Below 1024px the header is one 56px line: "홈 · 일단행사", the title first and the event name cut short (phone feedback 2026-12-08). */
 @media (max-width: 1023px) {
+  .operator-shell__header {
+    gap: 12px;
+    height: 56px;
+  }
+
+  .operator-shell__titles {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .operator-shell__title {
+    flex: none;
+    font-size: 20px;
+    white-space: nowrap;
+  }
+
   .operator-shell__event {
     display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .operator-shell__event::before {
+    content: "· ";
+    content: "· " / "";
+  }
+
+  .operator-shell__heading {
+    flex: 1 1 auto;
   }
 }
 

@@ -19,7 +19,7 @@ import { RetryButton } from "./RetryButton";
  * `updates.checkIn` changes (#425: the participant poll checks on focus, so the card does not refetch
  * on focus by itself), and the refresh button reloads on demand.
  *
- * While the QR is on screen and not yet checked in, it reads again every WATCH_MS (DEC-107, #793) so the
+ * While the QR is on screen and not yet checked in, it reads again every WATCH_MS (DEC-108, #793) so the
  * participant sees 도착 확인됨 a few seconds after the desk scans it. TanStack skips the interval while
  * the page is hidden; scrolled out of view, after the check-in or outside the event it stops.
  */
@@ -78,7 +78,7 @@ export function ParticipantCheckIn({ eventId }: { eventId: string }) {
   );
 }
 
-/** How often the shown QR asks whether the desk has scanned it (DEC-107). */
+/** How often the shown QR asks whether the desk has scanned it (DEC-108). */
 export const WATCH_MS = 3000;
 
 function waiting(data: CheckInState | undefined): boolean {

@@ -23,13 +23,13 @@ import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
-import { ButtonLink } from "./ButtonLink";
 import { ChevronDownIcon, ChevronUpIcon } from "./Icon";
 import { IconButton, IconButtonGroup } from "./IconButton";
 import { Button } from "./Button";
 import { EditsSwitch } from "./EditsSwitch";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
+import { EventSettingsLink } from "./EventSettingsLink";
 import { OperatorShell } from "./OperatorShell";
 import { RegistrationPeriod } from "./RegistrationPeriod";
 import { formatPeriodTime } from "./registrationPeriod";
@@ -400,9 +400,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         <BackLink to={eventId ? `/events/${eventId}/participants` : "/events"} label="참가 운영" />
       }
       action={
-        <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/settings`}>
-          행사 설정
-        </ButtonLink>
+        <EventSettingsLink eventId={eventId} />
       }
     >
       <div className="event-home">

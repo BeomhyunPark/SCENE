@@ -482,4 +482,24 @@ describe("logo goes home", () => {
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/events$/);
     expect(screen.queryByRole("dialog", { name: "운영 메뉴" })).toBeNull();
   });
+
+  it("puts the event name after the screen name on one line (2026-12-08 phone feedback)", () => {
+    renderRoutes(
+      "/events/e1/groups",
+      <Routes>
+        <Route
+          path="*"
+          element={
+            <OperatorShell title="조 편성" spaceName="Local space" eventName="Local event" eventHref="/events/e1">
+              <p>본문</p>
+            </OperatorShell>
+          }
+        />
+      </Routes>,
+    );
+    const heading = screen.getByRole("heading", { level: 1, name: "조 편성" });
+    const event = heading.nextElementSibling;
+    expect(event).toHaveClass("operator-shell__event");
+    expect(event).toHaveTextContent("Local event");
+  });
 });

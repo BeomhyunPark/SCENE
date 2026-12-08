@@ -1,4 +1,4 @@
-# QR 체크인 속도·자동 넘김·참가자 확인 기록 (#790: #791 #792 #793, DEC-107)
+# QR 체크인 속도·자동 넘김·참가자 확인 기록 (#790: #791 #792 #793, DEC-108)
 
 - 날짜: 2026-12-08, 클라우드 세션
 - 브랜치: `claude/qr-checkin-speed`
@@ -6,7 +6,7 @@
 
 | 구분 | 무엇 | 결과 |
 |---|---|---|
-| 문서 작성 | DEC-107 | 작성 |
+| 문서 작성 | DEC-108 | 작성 |
 | 화면 검증 | `pnpm lint`·`typecheck`·`test`·`build` | 통과 |
 | 서버 검증 | `./gradlew check` (서버 코드 변경 없음) | PR 본문 참고 |
 | 실제 클릭(로컬) | 로컬 서버(local 프로필, PostgreSQL 16, 참가자 200명) + Vite `VITE_API_MOCK=0`, Playwright Chromium. 운영자 화면은 가짜 카메라(`--use-file-for-fake-video-capture`, 1280×720 영상에 실제 서명 QR)로 진짜 디코더를 거쳤다 | 아래 |

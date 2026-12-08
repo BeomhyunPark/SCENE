@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import calendarPlus from "../assets/event-nav/calendar-plus.svg";
@@ -169,7 +169,7 @@ function Collaborations({
 }
 
 /**
- * Running and preparing events, then ended ones as a separate group a step below. The server sends
+ * Running and preparing events as one bound list, then ended ones as a second list under a small title. The server sends
  * them in that order (#610); grouping here keeps a page that holds both kinds split the same way.
  */
 function GroupedRows<T extends { eventId: string; lifecycleStatus: string }>({
@@ -181,17 +181,25 @@ function GroupedRows<T extends { eventId: string; lifecycleStatus: string }>({
 }) {
   const open = items.filter((event) => !lifecycleClosed(event.lifecycleStatus));
   const closed = items.filter((event) => lifecycleClosed(event.lifecycleStatus));
+  const titleId = useId();
+  const renderRows = (group: T[], labelledBy?: string) => (
+    <ul className="event-list__rows" aria-labelledby={labelledBy}>
+      {group.map((event) => (
+        <li key={event.eventId}>{row(event)}</li>
+      ))}
+    </ul>
+  );
   return (
     <>
-      {[open, closed].map((group, index) =>
-        group.length > 0 ? (
-          <ul key={index} className={index === 1 && open.length > 0 ? "event-list__rows event-list__rows--closed" : "event-list__rows"}>
-            {group.map((event) => (
-              <li key={event.eventId}>{row(event)}</li>
-            ))}
-          </ul>
-        ) : null,
-      )}
+      {open.length > 0 ? renderRows(open) : null}
+      {closed.length > 0 ? (
+        <section className="event-list__closed">
+          <h3 id={`${titleId}-closed`} className="event-list__group-title">
+            종료된 행사
+          </h3>
+          {renderRows(closed, `${titleId}-closed`)}
+        </section>
+      ) : null}
     </>
   );
 }
@@ -218,7 +226,7 @@ function EventRow({
   const ended = lifecycleClosed(event.lifecycleStatus);
   return (
     <Link
-      className={`event-list__row scene-press scene-press--card${ended ? " event-list__row--ended" : ""}`}
+      className={`event-list__row scene-press scene-press--row${ended ? " event-list__row--ended" : ""}`}
       to={`/events/${event.eventId}`}
     >
       <span className="event-list__row-main">

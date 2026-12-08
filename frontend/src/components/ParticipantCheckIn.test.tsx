@@ -131,7 +131,7 @@ describe("participant arrival QR", () => {
     expect(await screen.findByText("도착 확인됨")).toBeInTheDocument();
   });
 
-  it("turns to 도착 확인됨 by itself while the QR is shown, then stops asking (DEC-107)", async () => {
+  it("turns to 도착 확인됨 by itself while the QR is shown, then stops asking (DEC-108)", async () => {
     let checked = false;
     let reads = 0;
     server.use(
