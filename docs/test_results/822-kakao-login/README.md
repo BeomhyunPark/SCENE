@@ -6,7 +6,7 @@
 | 구분 | 무엇 | 결과 |
 |---|---|---|
 | 문서 작성 | DEC-111(결정 대기 6건), DEC-078·084·088 메모, security-privacy §3, api.md, [카카오 로그인 설정](../../devops/kakao-login.md), compose·`.env.example` | 작성. 결정 대기는 사용자 확인 필요 |
-| 서버 검증 | `./gradlew check`(spotless + Testcontainers PostgreSQL 17). 새 시험 `ParticipantKakaoHttpIT` 4개(가짜 카카오: 카카오 → 신청서 → 홈, 카카오 하나·전화 하나 = 참가자 하나, 취소 뒤 복귀·다시 신청 막기, 취소·위조·재사용 state·nonce 불일치·신청 닫힘), `KakaoIdTokensTest`(서명·iss·aud·exp·nonce), `ParticipantSecretsTest`, 생년월일·운영자 경로로 바꾼 기존 시험 | 797개 통과(전체 검사에서 실패한 2개를 고친 뒤 해당 시험 재실행 통과) |
+| 서버 검증 | `./gradlew check`(spotless + Testcontainers PostgreSQL 17). 새 시험 `ParticipantKakaoHttpIT` 4개(가짜 카카오: 카카오 → 신청서 → 홈, 카카오 하나·전화 하나 = 참가자 하나, 취소 뒤 복귀·다시 신청 막기, 취소·위조·재사용 state·nonce 불일치·신청 닫힘), `KakaoIdTokensTest`(서명·iss·aud·exp·nonce), `ParticipantSecretsTest`, 생년월일·운영자 경로로 바꾼 기존 시험 | 795개 통과, 실패 0 |
 | 화면 검증 | `pnpm test`·`lint`·`typecheck` | 1131개 통과, lint·typecheck 성공 |
 | 실제 클릭 | 로컬 서버(local 프로필, 새 DB V1~V40, `scene.kakao.*` 비어 있어 **가짜 카카오**) + Vite `VITE_API_MOCK=0`, Playwright `kakao-click.mjs`, 모든 캡처 390 폭 | 아래 단계 모두 통과. 기록은 `click-log.txt` |
 | 진짜 카카오·카카오톡 안 브라우저 | 하지 않았다(카카오 앱 키 없음) | **사용자 확인 필요**: [설정 문서](../../devops/kakao-login.md)의 "확인" 목록 |
