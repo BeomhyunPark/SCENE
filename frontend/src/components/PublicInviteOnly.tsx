@@ -31,7 +31,7 @@ export function PublicInviteOnly() {
             <h1 className="public-pending__title">초대 링크로 들어와 주세요</h1>
             <p className="public-pending__copy">
               {
-                "조직 검색과 가입 요청은 아직 준비 중이에요.\n운영진에게 초대 링크를 받아 그 링크에서 Google로 로그인해 주세요."
+                "조직 검색과 가입 요청은 아직 준비 중이에요.\n운영진에게 초대 링크를 받아 그 링크에서 Google로 로그인해 주세요.\n행사 참가자라면 운영진이 보낸 행사 주소로 들어와 주세요."
               }
             </p>
           </div>

@@ -24,6 +24,7 @@ describe("invitation notice in a production build", () => {
 
     expect(screen.getByRole("heading", { name: "초대 링크로 들어와 주세요" })).toBeInTheDocument();
     expect(screen.getByText(/조직 검색과 가입 요청은 아직 준비 중이에요/)).toBeInTheDocument();
+    expect(screen.getByText(/행사 참가자라면 운영진이 보낸 행사 주소로 들어와 주세요\./)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /가입 요청/ })).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(document.body.textContent).not.toContain("드림공동체");
