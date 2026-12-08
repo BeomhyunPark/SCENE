@@ -40,6 +40,16 @@ describe("participant PWA (B6 #549)", () => {
     expect(document.head.querySelector('link[rel="manifest"]')).toBeNull();
   });
 
+  it("keeps the single iOS icon link that index.html already has (#778)", () => {
+    const link = document.createElement("link");
+    link.setAttribute("rel", "apple-touch-icon");
+    link.setAttribute("href", "/icons/apple-touch-icon.png");
+    document.head.appendChild(link);
+    addParticipantManifest();
+    expect(document.head.querySelectorAll('link[rel="apple-touch-icon"]')).toHaveLength(1);
+    expect(document.head.querySelector('link[rel="manifest"]')).not.toBeNull();
+  });
+
   it("gives operator pages no manifest and no worker", () => {
     const register = fakeServiceWorker();
     setUpParticipantPwa({ production: true, pathname: "/events/event-1" });
