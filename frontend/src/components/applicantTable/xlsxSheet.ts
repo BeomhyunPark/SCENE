@@ -46,7 +46,7 @@ export function widthOf(label: string, cells: readonly string[]): number {
 
 function textWidth(text: string): number {
   let width = 0;
-  for (const char of text) width += /[ㄱ-ㅎ가-힣一-鿿　-〿＀-￯]/.test(char) ? 2 : 1;
+  for (const char of text) width += /[\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(char) ? 2 : 1;
   return width;
 }
 

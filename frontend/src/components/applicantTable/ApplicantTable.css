@@ -57,11 +57,7 @@
   padding-bottom: 8px;
 }
 
-.roster__tools .event-home__export {
-  display: contents;
-}
-
-.roster__tools .event-home__export p {
+.roster__tools > p[role="alert"] {
   margin: 0;
   color: var(--color-text-tertiary);
   font: var(--scene-caption-m);
@@ -552,8 +548,7 @@ th[aria-sort="descending"] .roster__arrow {
     display: none;
   }
 
-  .roster__tools > .scene-button,
-  .roster__tools .event-home__export > .scene-button {
+  .roster__tools > .scene-button {
     flex: 1 1 auto;
   }
 }

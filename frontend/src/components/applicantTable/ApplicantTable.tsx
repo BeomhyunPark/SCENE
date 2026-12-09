@@ -28,6 +28,8 @@ import { RulesPanel } from "./RulesPanel";
 import { FIELD_STATE_LABELS } from "../fieldState";
 import { operatorColumns, operatorKey, participantKey, placeOperatorColumns, Workbook, type SheetRowRef } from "./sheet";
 import { useRosterSheet } from "./useRosterSheet";
+import { XlsxExportButton } from "./XlsxExportButton";
+import { buildSheetData } from "./xlsxSheet";
 import "./ApplicantTable.css";
 
 /** A text column offers value checkboxes when it has at most this many distinct answers (또래, 셀). */
@@ -47,8 +49,11 @@ export function ApplicantTable({
   onEdit,
   withdrawnPanel,
   mayWrite = false,
+  exportXlsx,
 }: {
   eventId: string;
+  /** 엑셀로 내려받기 (#846): pass it only for an operator with effective DATA_EXPORT. */
+  exportXlsx?: { eventName: string };
   table: ApplicationTable;
   /** Effective PARTICIPANT_WRITE on an event that is not archived: cells, columns and rows can change (#509). */
   mayWrite?: boolean;
@@ -168,8 +173,15 @@ export function ApplicantTable({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-          {actions ? <span className="roster__divider" aria-hidden="true" /> : null}
+          {actions || exportXlsx ? <span className="roster__divider" aria-hidden="true" /> : null}
           {actions}
+          {exportXlsx ? (
+            <XlsxExportButton
+              eventName={exportXlsx.eventName}
+              count={filtered.length}
+              read={() => buildSheetData({ columns: shown, sorted, groupBy, operatorRows, book })}
+            />
+          ) : null}
         </div>
       </div>
 
