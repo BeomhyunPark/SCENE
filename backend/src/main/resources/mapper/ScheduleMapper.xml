@@ -118,6 +118,6 @@
       WHERE sp.space_id = e.space_id AND sp.event_id = e.id
       ORDER BY sp.seq DESC
       LIMIT 1) latest ON true
-    WHERE e.space_id = #{spaceId} AND e.id = #{eventId}
+    WHERE e.space_id = #{spaceId} AND e.id = #{eventId} AND e.deleted_at IS NULL
   </select>
 </mapper>
