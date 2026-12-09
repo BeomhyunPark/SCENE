@@ -1,0 +1,83 @@
+/* 업무 기간·시각 한 줄 (#833): [시작일] [시작 시각] – [마감 시각] [마감일]. */
+.task-schedule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.task-schedule__side {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.task-schedule__dash {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.task-schedule .task-schedule__chip,
+.task-schedule .scene-select .task-schedule__chip {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.task-schedule .scene-select .task-schedule__chip .scene-select__caret {
+  display: none;
+}
+
+.task-schedule .task-schedule__chip--empty {
+  color: var(--color-text-tertiary);
+}
+
+.task-schedule .task-schedule__chip:hover {
+  filter: brightness(0.97);
+}
+
+.task-schedule__date:has(.task-schedule__picker:focus-visible),
+.task-schedule .scene-select .task-schedule__chip:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* 날짜 입력은 칩 전체를 투명하게 덮어 누르는 자리를 받는다(#771). */
+.task-schedule__date input.task-schedule__picker {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.task-schedule__picker::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}

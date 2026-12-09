@@ -4,10 +4,12 @@ import {
   barPart,
   byDateTime,
   byTimeOn,
+  clockText,
   covers,
   dayLabel,
   inPeriod,
   leadTime,
+  longDate,
   monthGrid,
   overdue,
   periodText,
@@ -133,5 +135,15 @@ describe("task times (#833)", () => {
     expect(scheduleText(timed("a", "2027-01-15", "2027-01-15", "09:00", "14:00"))).toBe("1/15 09:00–14:00");
     expect(scheduleText(timed("a", null, "2027-01-15", null, "14:00"))).toBe("~1/15 14:00");
     expect(scheduleText(timed("a", null, "2027-01-15", null, null))).toBe("~1/15");
+  });
+});
+
+describe("schedule chips (#833)", () => {
+  it("writes dates and 12-hour times like a calendar app", () => {
+    expect(longDate("2027-01-12")).toBe("2027년 1월 12일");
+    expect(clockText("10:00")).toBe("오전 10:00");
+    expect(clockText("14:30")).toBe("오후 2:30");
+    expect(clockText("00:00")).toBe("오전 12:00");
+    expect(clockText("12:00")).toBe("오후 12:00");
   });
 });

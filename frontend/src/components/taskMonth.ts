@@ -193,3 +193,15 @@ export function scheduleText(task: TaskDates & Partial<TaskTimes>): string {
   }
   return `${short(start)}${startTime ? ` ${startTime}` : ""}–${short(task.dueDate)}${dueTime ? ` ${dueTime}` : ""}`;
 }
+
+/** "2027년 1월 12일" for the schedule chips (#833). */
+export function longDate(date: string): string {
+  return `${Number(date.slice(0, 4))}년 ${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`;
+}
+
+/** "오전 10:00", "오후 2:30", "오전 12:00" (midnight), "오후 12:00" (noon) from "HH:mm". */
+export function clockText(time: string): string {
+  const hour = Number(time.slice(0, 2));
+  const half = hour < 12 ? "오전" : "오후";
+  return `${half} ${hour % 12 === 0 ? 12 : hour % 12}:${time.slice(3, 5)}`;
+}

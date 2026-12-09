@@ -6,14 +6,15 @@ import { queryKeys } from "../api/queryKeys";
 import { createTask } from "../api/tasks";
 import { Button } from "./Button";
 import { Select } from "./Select";
-import { taskFieldCopy, taskTimeOptions } from "./taskCopy";
+import { taskFieldCopy } from "./taskCopy";
+import { TaskSchedule } from "./TaskSchedule";
 import { scheduleProblem } from "./taskMonth";
 import "./OperationDrawer.css";
 import "./TaskCreateDrawer.css";
 
 /**
  * 새 업무 만들기 (#493, Figma P07-D02 264:26418): 오른쪽에서 열리는 520px 서랍, 휴대폰에선 화면 전체.
- * 서버가 받는 칸(업무 제목·담당자·시작일·마감일·시작 시각·마감 시각)만 둔다. 시각은 10분 단위이고 날짜가 있을 때만 고른다(#833). 라벨은 Figma의 "업무명" 대신 "업무 제목"(#656). Figma의 분류·설명·체크리스트·첨부파일은 서버에 없어 넣지 않았다.
+ * 서버가 받는 칸(업무 제목·담당자·기간)만 둔다. 기간은 `[시작일] [시작 시각] – [마감 시각] [마감일]` 한 줄이고, 시각은 10분 단위로 날짜가 있을 때만 고른다(#833). 라벨은 Figma의 "업무명" 대신 "업무 제목"(#656). Figma의 분류·설명·체크리스트·첨부파일은 서버에 없어 넣지 않았다.
  * 월 달력에서 날짜를 골라 열면(#475) 기간이 채워진 채로 열린다.
  */
 export function TaskCreateDrawer({
@@ -30,10 +31,7 @@ export function TaskCreateDrawer({
   const titleId = useId();
   const nameId = useId();
   const assigneeId = useId();
-  const startId = useId();
-  const dueId = useId();
-  const startTimeId = useId();
-  const dueTimeId = useId();
+  const scheduleId = useId();
   const errorId = useId();
   const operators = useQuery({ queryKey: queryKeys.operators(eventId), queryFn: () => listOperators(eventId) });
   const [title, setTitle] = useState("");
@@ -168,41 +166,18 @@ export function TaskCreateDrawer({
                 onChange={setAssignee}
               />
             </div>
-            <div className="task-create__pair">
-              <div className="task-create__field">
-                <label htmlFor={startId}>시작일</label>
-                <input
-                  id={startId}
-                  type="date"
-                  value={startDate}
-                  max={dueDate || undefined}
-                  onChange={(change) => {
-                    setStartDate(change.target.value);
-                    if (!change.target.value) setStartTime("");
-                  }}
-                />
-              </div>
-              <div className="task-create__field">
-                <label htmlFor={dueId}>마감일</label>
-                <input
-                  id={dueId}
-                  type="date"
-                  value={dueDate}
-                  min={startDate || undefined}
-                  onChange={(change) => {
-                    setDueDate(change.target.value);
-                    if (!change.target.value) setDueTime("");
-                  }}
-                />
-              </div>
-              <div className="task-create__field">
-                <label htmlFor={startTimeId}>시작 시각</label>
-                <Select id={startTimeId} className="task-create__control" value={startTime} options={taskTimeOptions} disabled={!startDate} onChange={setStartTime} />
-              </div>
-              <div className="task-create__field">
-                <label htmlFor={dueTimeId}>마감 시각</label>
-                <Select id={dueTimeId} className="task-create__control" value={dueTime} options={taskTimeOptions} disabled={!dueDate} onChange={setDueTime} />
-              </div>
+            <div className="task-create__field">
+              <span className="task-create__label">기간</span>
+              <TaskSchedule
+                idPrefix={scheduleId}
+                value={{ startDate, dueDate, startTime, dueTime }}
+                onChange={(next) => {
+                  setStartDate(next.startDate);
+                  setDueDate(next.dueDate);
+                  setStartTime(next.startTime);
+                  setDueTime(next.dueTime);
+                }}
+              />
             </div>
             {fieldError ? (
               <p id={errorId} className="task-create__error" role="alert">

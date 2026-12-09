@@ -1,5 +1,5 @@
 import type { BlockedReason, TaskStatus } from "../api/tasks";
-import { TASK_TIMES } from "./taskMonth";
+import { clockText, TASK_TIMES } from "./taskMonth";
 
 export function taskStatusLabel(status: TaskStatus): string {
   if (status === "TODO") return "할 일";
@@ -31,5 +31,5 @@ export const taskFieldCopy: Record<string, string> = {
 /** 시각 칸의 선택지 (#833): 10분 단위, 비우면 하루 종일. */
 export const taskTimeOptions: readonly { value: string; label: string }[] = [
   { value: "", label: "시각 없음" },
-  ...TASK_TIMES.map((time) => ({ value: time, label: time })),
+  ...TASK_TIMES.map((time) => ({ value: time, label: clockText(time) })),
 ];

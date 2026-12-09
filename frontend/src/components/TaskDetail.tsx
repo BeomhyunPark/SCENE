@@ -24,7 +24,8 @@ import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import { Select } from "./Select";
-import { blockedCopy, taskFieldCopy, taskStatusLabel, taskTimeOptions } from "./taskCopy";
+import { blockedCopy, taskFieldCopy, taskStatusLabel } from "./taskCopy";
+import { TaskSchedule } from "./TaskSchedule";
 import { scheduleProblem, scheduleText } from "./taskMonth";
 import "./TaskDetail.css";
 import { RetryButton } from "./RetryButton";
@@ -346,84 +347,28 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
             )}
           </div>
           {canWrite ? (
-            <div
-              className="task-detail__dates"
-              role="group"
-              aria-label="기간"
-              onBlur={(blur) => {
-                if (!blur.currentTarget.contains(blur.relatedTarget as Node | null)) saveDates();
-              }}
-              onKeyDown={(key) => {
-                if (key.key === "Enter") {
-                  key.preventDefault();
-                  saveDates();
-                }
-              }}
-            >
-              <div className="task-detail__prop">
-                <label className="task-detail__label" htmlFor="task-detail-start">
-                  시작일
-                </label>
-                <input
-                  id="task-detail-start"
-                  className="task-detail__control"
-                  type="date"
-                  value={startDate}
-                  max={dueDate || undefined}
-                  onChange={(change) => {
-                    setStartDate(change.target.value);
-                    if (!change.target.value) setStartTime("");
-                  }}
-                />
-              </div>
-              <div className="task-detail__prop">
-                <label className="task-detail__label" htmlFor="task-detail-due">
-                  마감일
-                </label>
-                <input
-                  id="task-detail-due"
-                  className="task-detail__control"
-                  type="date"
-                  value={dueDate}
-                  min={startDate || undefined}
-                  onChange={(change) => {
-                    setDueDate(change.target.value);
-                    if (!change.target.value) setDueTime("");
-                  }}
-                />
-              </div>
-              <div className="task-detail__prop">
-                <label className="task-detail__label" htmlFor="task-detail-start-time">
-                  시작 시각
-                </label>
-                <Select
-                  id="task-detail-start-time"
-                  className="task-detail__control"
-                  value={startTime}
-                  options={taskTimeOptions}
-                  disabled={!startDate}
-                  onChange={(value) => {
-                    setStartTime(value);
-                    saveDates({ startTime: value });
-                  }}
-                />
-              </div>
-              <div className="task-detail__prop">
-                <label className="task-detail__label" htmlFor="task-detail-due-time">
-                  마감 시각
-                </label>
-                <Select
-                  id="task-detail-due-time"
-                  className="task-detail__control"
-                  value={dueTime}
-                  options={taskTimeOptions}
-                  disabled={!dueDate}
-                  onChange={(value) => {
-                    setDueTime(value);
-                    saveDates({ dueTime: value });
-                  }}
-                />
-              </div>
+            <div className="task-detail__prop">
+              <span className="task-detail__label">기간</span>
+              <TaskSchedule
+                idPrefix="task-detail"
+                value={{ startDate, dueDate, startTime, dueTime }}
+                onChange={(next) => {
+                  setStartDate(next.startDate);
+                  setDueDate(next.dueDate);
+                  setStartTime(next.startTime);
+                  setDueTime(next.dueTime);
+                }}
+                onTimeChange={(next) => saveDates({ startTime: next.startTime, dueTime: next.dueTime })}
+                onBlur={(blur) => {
+                  if (!blur.currentTarget.contains(blur.relatedTarget as Node | null)) saveDates();
+                }}
+                onKeyDown={(key) => {
+                  if (key.key === "Enter" && key.target instanceof HTMLInputElement) {
+                    key.preventDefault();
+                    saveDates();
+                  }
+                }}
+              />
             </div>
           ) : body.dueDate ? (
             <div className="task-detail__prop">

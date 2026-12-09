@@ -273,13 +273,16 @@ describe("task month (#475)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }, { timeout: 4000 }));
     const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
     fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: "장비 점검" } });
-    const dueTime = within(drawer).getByRole("combobox", { name: "마감 시각" });
-    expect(dueTime).toBeDisabled();
+    // One row like a calendar app: [시작일] [시작 시각] – [마감 시각] [마감일]. A time chip shows once its date is set.
+    expect(within(drawer).queryByRole("combobox", { name: "마감 시각" })).not.toBeInTheDocument();
     fireEvent.change(within(drawer).getByLabelText("마감일"), { target: { value: "2027-01-12" } });
-    expect(dueTime).toBeEnabled();
+    expect(within(drawer).getByRole("group", { name: "기간" })).toHaveTextContent("2027년 1월 12일");
+    const dueTime = within(drawer).getByRole("combobox", { name: "마감 시각" });
+    expect(dueTime).toHaveTextContent("시각 없음");
     fireEvent.click(dueTime);
-    expect(screen.queryByRole("option", { name: "09:05" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("option", { name: "09:30" }));
+    expect(screen.queryByRole("option", { name: "오전 9:05" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("option", { name: "오전 9:30" }));
+    expect(dueTime).toHaveTextContent("오전 9:30");
     fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
     await screen.findByRole("link", { name: /장비 점검/ });
     const created = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/tasks")).at(-1);
