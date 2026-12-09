@@ -1,5 +1,5 @@
 /**
- * 공지 "다듬기" 말투 (DEC-099 10). 서버가 받는 값과 같은 네 개. 마지막으로 고른 말투는 이 브라우저에만 기억한다.
+ * 공지 "다듬기" 말투 (DEC-099 10). 서버가 받는 값과 같은 다섯 개. 마지막으로 고른 말투는 이 브라우저에만 기억한다.
  * 저장소가 막혀 있거나 이상한 값이 들어 있으면 조용히 기본으로 돌아간다.
  */
 export const NOTICE_POLISH_TONES = [
@@ -7,6 +7,7 @@ export const NOTICE_POLISH_TONES = [
   { value: "FORMAL", label: "격식 있게" },
   { value: "FRIENDLY", label: "친근하게" },
   { value: "BRIEF", label: "짧고 굵게" },
+  { value: "OWN", label: "내 말투 + 이모지" },
 ] as const;
 
 export type NoticePolishTone = (typeof NOTICE_POLISH_TONES)[number]["value"];

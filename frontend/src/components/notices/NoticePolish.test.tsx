@@ -110,7 +110,7 @@ describe("notice 다듬기 (DEC-099)", () => {
     await open();
     const group = await screen.findByRole("group", { name: "말투" }, WAIT);
     const labels = Array.from(group.querySelectorAll("button")).map((button) => button.textContent);
-    expect(labels).toEqual(["기본", "격식 있게", "친근하게", "짧고 굵게"]);
+    expect(labels).toEqual(["기본", "격식 있게", "친근하게", "짧고 굵게", "내 말투 + 이모지"]);
     expect(screen.getByRole("button", { name: "기본" })).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(screen.getByRole("button", { name: "짧고 굵게" }));

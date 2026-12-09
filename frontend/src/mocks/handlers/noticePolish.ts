@@ -7,7 +7,7 @@ import { currentOperator } from "./session";
  * Shaped like NoticePolishController (DEC-099). The mock does not call any AI: it returns a fixed,
  * readable rewrite so the screen can be seen. A body containing "실패" answers 502 AI_FAILED.
  */
-const TONES = ["DEFAULT", "FORMAL", "FRIENDLY", "BRIEF"];
+const TONES = ["DEFAULT", "FORMAL", "FRIENDLY", "BRIEF", "OWN"];
 
 export const noticePolishHandlers = [
   http.get("/api/v1/operator/notice-polish", () => {
@@ -31,6 +31,7 @@ const CLOSING: Record<string, string> = {
   FORMAL: "문의 사항은 가까운 운영진에게 말씀해 주시기 바랍니다.",
   FRIENDLY: "궁금한 건 편하게 운영진한테 물어봐 주세요 😊",
   BRIEF: "문의: 운영진",
+  OWN: "궁금한 거 있으면 운영진한테 물어봐요 🙌",
 };
 
 export function mockPolish(title: string, body: string, tone = "DEFAULT"): { title: string; body: string; shareText: string } {
