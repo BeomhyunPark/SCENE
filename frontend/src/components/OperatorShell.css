@@ -223,10 +223,11 @@ a.operator-shell__item {
     padding-right: max(32px, calc((100% - 1128px) / 2));
   }
 
-  /* 참가 현황 (#509): the sheet takes the whole width, as a spreadsheet does. */
+  /* 참가 현황 (#509): the sheet takes the whole width, as a spreadsheet does. Its sides are the column's
+     smallest, 32px, so up to a 1440 window its title and body start where every other screen's do (#873). */
   .operator-shell__main.operator-shell__main--framed.operator-shell__main--wide > :not(dialog) {
-    padding-left: 24px;
-    padding-right: 24px;
+    padding-left: 32px;
+    padding-right: 32px;
   }
 }
 
