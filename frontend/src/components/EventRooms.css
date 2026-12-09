@@ -291,3 +291,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.event-rooms__add-tabs label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--choice-gap);
+  min-height: 44px;
+}

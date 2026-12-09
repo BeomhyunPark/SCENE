@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./pressable.css";
+@import "./choice.css";
 
 html {
   word-break: keep-all;

@@ -52,7 +52,7 @@
 .question-editor__check {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--choice-gap);
   min-height: 40px;
 }
 
