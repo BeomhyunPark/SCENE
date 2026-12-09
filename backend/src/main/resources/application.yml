@@ -81,6 +81,10 @@ scene:
     # Rates (credits per million tokens) per model id default to input 1000 / output 5000.
     credits:
       monthly-limit: ${SCENE_AI_CREDITS_MONTHLYLIMIT:3000}
+  # Plans (#889). false (default): the plan tab shows plans and usage and creating an event is never
+  # refused for the plan. true: an organization at its plan's limit of events in progress gets 409.
+  plans:
+    enforce-limits: ${SCENE_PLANS_ENFORCELIMITS:false}
   mail:
     enabled: ${SCENE_MAIL_ENABLED:false}
     from: ${SCENE_MAIL_FROM:}

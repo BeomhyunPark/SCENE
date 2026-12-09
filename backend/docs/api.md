@@ -2307,6 +2307,37 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 
 - 행사가 속한 공간의 이번 달 값이다. 행사를 볼 수 있는 운영자(`EVENT_READ`)와 공간 소유자가 읽는다. 그 밖은 행사 읽기와 같은 `404`·`403`. 응답은 `Cache-Control: no-store`.
 
+## 조직 플랜
+
+#889. 운영자 세션 쿠키. 컨트롤러는 `space/plan/SpacePlanController`다. 결제는 아직 없어서(사업자 등록·PG 계약 뒤) 모든 조직이 `FREE`다. 플랜 값은 `space/plan/Plan`에 있다.
+
+| 코드 | 이름 | 월 | 연(10개월 값) | 진행 중인 행사 |
+| --- | --- | --- | --- | --- |
+| `FREE` | 무료 | 0 | 0 | 1개 |
+| `STANDARD` | 스탠다드 | 19,000 | 190,000 | 5개 |
+| `PRO` | 프로 | 49,000 | 490,000 | 제한 없음(`null`) |
+
+- 진행 중인 행사는 `lifecycle_status`가 `DRAFT`·`ACTIVE`인 행사다. 종료(`ENDED`)·보관(`ARCHIVED`)은 세지 않는다.
+- 한도는 `scene.plans.enforce-limits`(`SCENE_PLANS_ENFORCELIMITS`, 기본 `false`)가 `true`일 때만 지킨다. 그때 [행사 만들기](#post-apiv1operatorspacesspaceidevents)는 권한·본문 검사 뒤, 진행 중인 행사가 플랜 한도 이상이면 `409 PLAN_LIMIT_REACHED`(`plan`, `limit`)다. 동시에 만드는 요청은 서로를 보지 못해 한도를 하나 넘을 수 있다.
+
+### `GET /api/v1/operator/spaces/{spaceId}/plan`
+
+```json
+{
+  "current": "FREE",
+  "activeEvents": 2,
+  "limitEnforced": false,
+  "yearlyDiscountPercent": 17,
+  "plans": [
+    { "code": "FREE", "name": "무료", "monthlyPrice": 0, "yearlyPrice": 0, "activeEventLimit": 1 },
+    { "code": "STANDARD", "name": "스탠다드", "monthlyPrice": 19000, "yearlyPrice": 190000, "activeEventLimit": 5 },
+    { "code": "PRO", "name": "프로", "monthlyPrice": 49000, "yearlyPrice": 490000, "activeEventLimit": null }
+  ]
+}
+```
+
+- 조직의 활성 `OWNER`만 읽는다. 다른 역할은 `403 FORBIDDEN`, 멤버 행이 없으면 `404 RESOURCE_NOT_FOUND`, 떠난 멤버는 `403 NOT_A_MEMBER`. 응답은 `Cache-Control: no-store`.
+
 ## 공지 다듬기
 
 [DEC-099](../../docs/product/PRODUCT_DECISIONS.md), #598. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없어 감사 기록은 없다. 컨트롤러는 `event/notice/polish/NoticePolishController`다.

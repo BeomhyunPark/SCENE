@@ -11,10 +11,14 @@ import { RetryButton } from "./RetryButton";
 
 export type CurrentSpace = { spaceId: string; spaceName: string; role: SpaceRole };
 
-/** The tabs of the 조직 menu (#625, Figma P14 638:35588): its information and settings, then its members. */
+/**
+ * The tabs of the 조직 menu (#625, Figma P14 638:35588): its information and settings, then its members,
+ * then 플랜·결제 (#889, Figma 2503:86255) for the OWNER only.
+ */
 const tabs = [
   { label: "정보", to: "/organization" },
   { label: "멤버", to: "/organization/members" },
+  { label: "플랜·결제", to: "/organization/plan", ownerOnly: true },
 ];
 
 /**
@@ -65,7 +69,7 @@ export function SpacePage({ children }: { children: (space: CurrentSpace) => Rea
     <OperatorShell title={title} spaceName={name} framed>
       <div className="space-settings">
         <nav className="space-settings__tabs" aria-label="조직">
-          {tabs.map((tab) => (
+          {tabs.filter((tab) => !tab.ownerOnly || role === "OWNER").map((tab) => (
             <NavLink key={tab.to} className="space-settings__tab" to={tab.to} end>
               {tab.label}
             </NavLink>

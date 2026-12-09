@@ -43,6 +43,7 @@ public enum ErrorCode {
   MAIL_SEND_FAILED(502, "Mail send failed", "초대 메일을 보내지 못했습니다. 잠시 뒤 다시 시도해 주세요."),
   AI_DAILY_LIMIT(429, "AI daily limit", "오늘 쓸 수 있는 횟수를 다 썼습니다."),
   AI_CREDITS_EXHAUSTED(429, "AI credits exhausted", "이번 달 AI 크레딧을 다 썼습니다. 다음 달 1일에 다시 채워집니다."),
+  PLAN_LIMIT_REACHED(409, "Plan limit reached", "지금 플랜에서는 진행 중인 행사를 더 만들 수 없습니다."),
   AI_FAILED(502, "AI failed", "AI가 답하지 못했습니다. 잠시 뒤 다시 시도해 주세요."),
   TRANSFER_NOT_PENDING(409, "Transfer not pending", "수락할 수 있는 이전이 아닙니다."),
   TRANSFER_COMPLETED(409, "Transfer completed", "끝난 이전은 바꿀 수 없습니다."),
