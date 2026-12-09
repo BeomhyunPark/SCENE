@@ -68,6 +68,7 @@ services:
       SCENE_AI_MODEL: ${SCENE_AI_MODEL:-claude-opus-5-5}
       SCENE_AI_EVENTDAILYLIMIT: ${SCENE_AI_EVENTDAILYLIMIT:-30}
       SCENE_AI_SPACEDAILYLIMIT: ${SCENE_AI_SPACEDAILYLIMIT:-100}
+      SCENE_AI_CREDITS_MONTHLYLIMIT: ${SCENE_AI_CREDITS_MONTHLYLIMIT:-3000}
       TZ: Asia/Seoul
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080' || exit 1"]

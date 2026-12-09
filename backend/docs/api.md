@@ -2230,6 +2230,26 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 후보가 하나도 없는 응답.
 - 로그에는 행사 id·모델·결과·후보 수·토큰 수·걸린 시간만 남는다. 장소·업무 제목·후보는 남기지 않는다.
 
+## AI 크레딧
+
+#857 (상위 #854). 운영자 세션 쿠키. 컨트롤러는 `ai/credit/AiCreditController`다.
+
+공간(교회·단체)마다 한국 달력 월 단위 크레딧 풀이 하나 있고, 모든 AI 기능(공지 다듬기·업무 추천·조 자동 편성·일정 붙여넣기·회고 초안, 앞으로의 시트 AI 채팅)이 같은 풀에서 쓴다.
+
+- 차감: 모델이 답한 뒤 실제 입력·출력 토큰 × 모델별 단가(`scene.ai.credits.rates.<모델>`, 100만 토큰당 크레딧, 기본 입력 1,000·출력 5,000)를 올림한 정수. 답을 쓰지 못해도(`502`) 답이 왔으면 차감한다. 기록은 `ai_usage`(기능·모델·토큰·크레딧, 글 없음)와 `ai_credit_months`(공간·월·사용량, 한 문장 upsert).
+- 한도: `ai_credit_limits`에 공간 행이 있으면 그 값, 없으면 `scene.ai.credits.monthly-limit`(`SCENE_AI_CREDITS_MONTHLYLIMIT`, 기본 3,000).
+- 매달 1일 0시(Asia/Seoul)에 새 달 행에서 0부터 다시 센다. 따로 도는 작업은 없다.
+- 모든 AI 요청은 하루 상한보다 먼저 남은 크레딧을 본다. 0 이하면 모델을 부르지 않고 하루 횟수도 세지 않은 채 `429 AI_CREDITS_EXHAUSTED`(`limit`, `resetsOn`)다. 조 자동 편성은 이때 기본 규칙(`method: RULE`)으로 나눈다.
+- 남은 양을 미리 보고 막는 방식이라, 이미 나간 호출이 동시에 끝나면 한도를 조금 넘을 수 있다. 다음 호출부터 막힌다.
+
+### `GET /api/v1/operator/events/{eventId}/ai-credits`
+
+```json
+{ "limit": 3000, "used": 660, "remaining": 2340, "resetsOn": "2027-01-01" }
+```
+
+- 행사가 속한 공간의 이번 달 값이다. 행사를 볼 수 있는 운영자(`EVENT_READ`)와 공간 소유자가 읽는다. 그 밖은 행사 읽기와 같은 `404`·`403`. 응답은 `Cache-Control: no-store`.
+
 ## 공지 다듬기
 
 [DEC-099](../../docs/product/PRODUCT_DECISIONS.md), #598. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없어 감사 기록은 없다. 컨트롤러는 `event/notice/polish/NoticePolishController`다.
@@ -2255,7 +2275,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `title` 0–100자(비어도 된다), `body` 1–5,000자, `audience`는 `ALL`(기본)·`LEADERS`·`STAFF`. 앞뒤 공백은 자른다.
 - `tone`은 `DEFAULT`(기본)·`FORMAL`(격식 있게)·`FRIENDLY`(친근하게)·`BRIEF`(짧고 굵게)이고 없으면 `DEFAULT`다. 이 네 값 밖이면 `400 VALIDATION_FAILED`(`errors[0].field`는 `tone`)이고 모델을 부르지도, 하루 횟수에 세지도 않는다. 지시문에는 서버가 정한 말투 문장만 들어간다.
 - 밖으로 가는 것: 행사 이름, 받는 사람 이름(참가자 전체·조장·운영진), 제목·본문. 본문·제목의 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 응답에서 되돌린다.
-- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 공지 쓰기와 같은 `404`·`403 FORBIDDEN`(`NOTICE_WRITE`)·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`errors[0].field`) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 공지 쓰기와 같은 `404`·`403 FORBIDDEN`(`NOTICE_WRITE`)·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`errors[0].field`) → `429 AI_CREDITS_EXHAUSTED`([AI 크레딧](#ai-크레딧)) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
 - 하루 상한은 한국 날짜로 행사 30번·공간 100번(설정값)이고, 모델을 부르기 전에 센다(실패도 센다). 저장은 `ai_daily_calls`.
 - `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 빈 제목·본문, 길이 초과(제목 100·본문 5,000·공유 문구 1,000자), 자리표시가 빠진 응답.
 - 로그에는 행사 id·모델·결과·토큰 수·걸린 시간만 남는다. 제목·본문은 남기지 않는다.
