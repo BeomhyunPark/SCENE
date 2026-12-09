@@ -85,6 +85,8 @@ export function SheetGrid({
   onShow,
   onFilter,
   onRules,
+  free = false,
+  label = "신청자 명단",
 }: {
   eventId: string;
   columns: ColumnDef[];
@@ -114,6 +116,14 @@ export function SheetGrid({
   /** Opens the filter on that column; `clear` takes it off instead. */
   onFilter: (id: string, clear?: boolean) => void;
   onRules: (colId: string | null) => void;
+  /**
+   * A free tab (#855): only its own rows and columns, every cell typed into. Column headers are
+   * letters; sorting, filters, hidden columns, conditional formats and the totals line belong to the
+   * participant sheet and are left out.
+   */
+  free?: boolean;
+  /** The grid's name for screen readers. */
+  label?: string;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [active, setActive] = useState<Cell>({ r: 0, c: 0 });
@@ -752,7 +762,7 @@ export function SheetGrid({
   const frozenLines = lines.slice(0, frozenRows).filter((line): line is Extract<Line, { kind: "row" }> => line.kind === "row");
 
   return (
-    <div className="sheet" onKeyDown={onKeyDown} onPaste={onPaste}>
+    <div className={free ? "sheet sheet--free" : "sheet"} onKeyDown={onKeyDown} onPaste={onPaste}>
       <div className="sheet-toolbar" role="toolbar" aria-label="편집 도구">
         <ToolButton label="실행 취소 (Ctrl+Z)" disabled={!editor.canUndo} onClick={() => editor.undo(book)}>
           ↶
@@ -791,9 +801,11 @@ export function SheetGrid({
           ⌫
         </ToolButton>
         <span className="sheet-toolbar__sep" aria-hidden="true" />
-        <button type="button" className="sheet-toolbar__text" onClick={() => onRules(activeColumn?.id ?? null)}>
-          조건부 서식
-        </button>
+        {free ? null : (
+          <button type="button" className="sheet-toolbar__text" onClick={() => onRules(activeColumn?.id ?? null)}>
+            조건부 서식
+          </button>
+        )}
         <FreezeMenu freeze={{ cols: frozenCols, rows: frozenRows }} activeC={cur.c} activeR={cur.r} grouped={!!groupBy} onFreeze={onFreeze} />
         {editor.mayWrite ? (
           <>
@@ -870,7 +882,7 @@ export function SheetGrid({
         <table
           className={`roster__table roster__table--${density} sheet-table`}
           role="grid"
-          aria-label="신청자 명단"
+          aria-label={label}
           aria-rowcount={flat.length + 2}
           aria-colcount={columns.length + 1}
           aria-multiselectable="true"
@@ -898,6 +910,7 @@ export function SheetGrid({
                   column={column}
                   index={c}
                   letter={columnLetter(c)}
+                  free={free}
                   sorts={sorts}
                   filtered={filtered.has(column.id)}
                   width={width(column)}
@@ -965,6 +978,7 @@ export function SheetGrid({
               </tr>
             ) : null}
           </tbody>
+          {free ? null : (
           <tfoot>
             <tr className="roster__totals" aria-rowindex={flat.length + 2}>
               <td className="sheet-gutter roster__sticky" />
@@ -980,8 +994,9 @@ export function SheetGrid({
               ))}
             </tr>
           </tfoot>
+          )}
         </table>
-        {rows.length === 0 && operatorRows.length === 0 ? <p className="roster__empty">조건에 맞는 신청자가 없어요.</p> : null}
+        {!free && rows.length === 0 && operatorRows.length === 0 ? <p className="roster__empty">조건에 맞는 신청자가 없어요.</p> : null}
       </div>
 
       {menu ? (
@@ -990,6 +1005,8 @@ export function SheetGrid({
           column={columns[menu.c]}
           rowRef={flat[menu.r]}
           editor={editor}
+          free={free}
+          letter={columnLetter(menu.c)}
           selectedOperatorRows={flat
             .slice(range.top, range.bottom + 1)
             .filter((ref): ref is Extract<SheetRowRef, { kind: "operator" }> => ref.kind === "operator")
@@ -1182,6 +1199,8 @@ function SheetMenu({
   column,
   rowRef,
   editor,
+  free,
+  letter,
   selectedOperatorRows,
   sorted,
   filtered,
@@ -1202,6 +1221,8 @@ function SheetMenu({
   column: ColumnDef | undefined;
   rowRef: SheetRowRef | undefined;
   editor: SheetEditor;
+  free: boolean;
+  letter: string;
   selectedOperatorRows: string[];
   sorted: boolean;
   filtered: boolean;
@@ -1236,7 +1257,16 @@ function SheetMenu({
   const may = editor.mayWrite;
   return (
     <div className="sheet-menu" role="menu" aria-label="칸 메뉴" style={style} onKeyDown={(event) => event.key === "Escape" && onClose()}>
-      {menu.kind === "column" ? (
+      {menu.kind === "column" && free ? (
+        <>
+          {item("왼쪽에 열 삽입", () => editor.addColumn(leftOf(column.id)), !may)}
+          {item("오른쪽에 열 삽입", () => editor.addColumn(column.id), !may)}
+          <hr />
+          {item(`${letter}열 삭제`, () => {
+            if (window.confirm(`${letter}열과 그 안의 값을 지울까요? Ctrl+Z로 되돌릴 수 있어요.`)) editor.deleteColumn(column.id);
+          }, !may)}
+        </>
+      ) : menu.kind === "column" ? (
         <>
           {renaming ? (
             <form
@@ -1446,6 +1476,7 @@ function HeaderCell({
   column,
   index,
   letter,
+  free,
   sorts,
   filtered,
   width,
@@ -1465,6 +1496,7 @@ function HeaderCell({
   column: ColumnDef;
   index: number;
   letter: string;
+  free: boolean;
   sorts: Sort[];
   filtered: boolean;
   width: number;
@@ -1490,11 +1522,11 @@ function HeaderCell({
       data-col={column.id}
       aria-colindex={index + 2}
       aria-sort={sort ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
-      className={[frozen ? "roster__sticky" : "", isOperatorColumn(column.id) ? "sheet-head--operator" : "", selected ? "is-selected" : "", dragging ? "is-dragging" : "", over ? "is-drop" : ""]
+      className={[frozen ? "roster__sticky" : "", !free && isOperatorColumn(column.id) ? "sheet-head--operator" : "", selected ? "is-selected" : "", dragging ? "is-dragging" : "", over ? "is-drop" : ""]
         .filter(Boolean)
         .join(" ") || undefined}
       style={frozen ? { left } : undefined}
-      draggable={column.id !== "person"}
+      draggable={!free && column.id !== "person"}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", column.id);
@@ -1516,6 +1548,11 @@ function HeaderCell({
       <button type="button" className="sheet-head__letter" tabIndex={-1} onClick={(event) => onSelect(event.shiftKey)} aria-label={`${letter}열 선택`}>
         {letter}
       </button>
+      {free ? (
+        <button type="button" className="sheet-head__menu" aria-label={`${letter}열 메뉴`} onClick={onMenu}>
+          ▾
+        </button>
+      ) : (
       <span className="sheet-head__main">
         <button
           type="button"
@@ -1538,11 +1575,12 @@ function HeaderCell({
           ▾
         </button>
       </span>
+      )}
       <span
         className="roster__resize"
         role="separator"
         aria-orientation="vertical"
-        aria-label={`${column.label} 열 너비`}
+        aria-label={`${free ? letter : column.label} 열 너비`}
         aria-valuenow={width}
         aria-valuemin={64}
         aria-valuemax={640}

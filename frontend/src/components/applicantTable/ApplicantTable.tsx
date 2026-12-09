@@ -28,7 +28,11 @@ import { RulesPanel } from "./RulesPanel";
 import { RosterList } from "./RosterList";
 import { readLayout, writeLayout, type RosterLayout } from "./rosterLayout";
 import { FIELD_STATE_LABELS } from "../fieldState";
-import { operatorColumns, operatorKey, participantKey, placeOperatorColumns, Workbook, type SheetRowRef } from "./sheet";
+import { linkTabs, operatorColumns, operatorKey, participantKey, placeOperatorColumns, ROSTER_TAB, Workbook, type SheetRowRef } from "./sheet";
+import { ROSTER_TAB_NAME, type SheetTab } from "../../api/rosterSheet";
+import { ROSTER_TAB_KEY, SheetTabs } from "./SheetTabs";
+import { tabEditor } from "./tabEditor";
+import type { Freeze } from "./SheetGrid";
 import { useRosterSheet } from "./useRosterSheet";
 import { XlsxExportButton } from "./XlsxExportButton";
 import { buildSheetData } from "./xlsxSheet";
@@ -38,6 +42,14 @@ import "./ApplicantTable.css";
 const VALUE_LIST_MAX = 40;
 
 type Panel = "filter" | "withdrawn" | "rules" | null;
+
+const NO_ROWS: TableRow[] = [];
+const NO_COLUMNS: ColumnDef[] = [];
+const NO_IDS: ReadonlySet<string> = new Set();
+const noop = () => {};
+
+/** A free tab's columns, rows and workbook (#855). */
+type TabSheet = { tab: SheetTab; book: Workbook; columns: ColumnDef[]; rows: SheetRowRef[] };
 
 /**
  * 참가 현황 (#308, Figma P03-01 1325:5059). One table of every applicant: filter by any question,
@@ -84,7 +96,7 @@ export function ApplicantTable({
   const doc = editor.doc;
   // The sheet (#509): operator columns read their values from the workbook, and the workbook reads
   // every column, so both are made together. Letters follow the reader's columns; row numbers are fixed.
-  const { columns, book, shownIds, operatorRows } = useMemo(() => {
+  const { columns, book, shownIds, operatorRows, tabSheets } = useMemo(() => {
     let workbook: Workbook | null = null;
     const operators = operatorColumns(doc, () => workbook!);
     const all = [...base, ...operators];
@@ -101,8 +113,24 @@ export function ApplicantTable({
       number: table.rows.length + index + 1,
     }));
     workbook = new Workbook(doc, all, order, [...participants, ...operatorRefs]);
-    return { columns: all, book: workbook, shownIds: ids, operatorRows: operatorRefs };
+    // Free tabs (#855): each a workbook of its own rows and columns, all linked by tab name so a
+    // formula in one can read another (참가자!C:C).
+    const tabSheets = doc.tabs.map((tab): TabSheet => {
+      let tabBook: Workbook | null = null;
+      const tabColumns = operatorColumns(tab, () => tabBook!);
+      const tabRows: SheetRowRef[] = tab.rows.map((row, index) => ({ kind: "operator", key: operatorKey(row.id), id: row.id, number: index + 1 }));
+      tabBook = new Workbook(tab, tabColumns, tabColumns.map((column) => column.id), tabRows);
+      return { tab, book: tabBook, columns: tabColumns, rows: tabRows };
+    });
+    linkTabs([{ id: ROSTER_TAB, name: ROSTER_TAB_NAME, book: workbook }, ...tabSheets.map(({ tab, book: tabBook }) => ({ id: tab.id, name: tab.name, book: tabBook }))]);
+    return { columns: all, book: workbook, shownIds: ids, operatorRows: operatorRefs, tabSheets };
   }, [base, doc, view.visible, view.hidden, table.rows]);
+  // The open tab; a tab another operator deleted falls back to 참가자.
+  const [sheetTab, setSheetTab] = useState(ROSTER_TAB_KEY);
+  const [tabWidths, setTabWidths] = useState<Record<string, Record<string, number>>>({});
+  const [tabFreeze, setTabFreeze] = useState<Record<string, Freeze>>({});
+  const openTab = view.tab === "list" && layout === "sheet" ? (tabSheets.find((item) => item.tab.id === sheetTab) ?? null) : null;
+  const openEditor = useMemo(() => (openTab ? tabEditor(editor, openTab.tab) : null), [editor, openTab]);
   const phoneId = table.contactVisible ? (table.columns.find((column) => column.systemKey === "PHONE")?.fieldId ?? null) : null;
   // A shared address can name a question that is gone or that this reader cannot see; ignore it.
   const filters = useMemo(
@@ -188,6 +216,8 @@ export function ApplicantTable({
         </div>
       </div>
 
+      {openTab ? null : (
+      <>
       <div className="roster__chips">
         {statusChips.map((chip) => (
           <button
@@ -245,6 +275,8 @@ export function ApplicantTable({
           </button>
         ) : null}
       </div>
+      </>
+      )}
 
       {view.tab === "list" ? (
         <>
@@ -265,7 +297,7 @@ export function ApplicantTable({
                 </button>
               ))}
             </div>
-            {layout === "sheet" ? (
+            {layout === "sheet" && !openTab ? (
               <div className="roster__layout-tools">
                 <label className="roster__field roster__field--inline">
                   묶어 보기
@@ -300,6 +332,35 @@ export function ApplicantTable({
               columns={shown}
               rows={sorted}
               onOpen={(row) => navigate(`/events/${eventId}/participants/${row.applicationId}`)}
+            />
+          ) : openTab && openEditor ? (
+            <SheetGrid
+              key={openTab.tab.id}
+              eventId={eventId}
+              free
+              label={openTab.tab.name}
+              columns={openTab.columns}
+              rows={NO_ROWS}
+              operatorRows={openTab.rows}
+              book={openTab.book}
+              editor={openEditor}
+              summaryRows={NO_ROWS}
+              sorts={[]}
+              widths={tabWidths[openTab.tab.id] ?? {}}
+              density={view.density}
+              groupBy={null}
+              freeze={tabFreeze[openTab.tab.id] ?? { cols: 0, rows: 0 }}
+              onFreeze={(freeze) => setTabFreeze((before) => ({ ...before, [openTab.tab.id]: freeze }))}
+              onSort={noop}
+              onResize={(id, width) => setTabWidths((before) => ({ ...before, [openTab.tab.id]: { ...before[openTab.tab.id], [id]: width } }))}
+              onOpen={noop}
+              onHide={noop}
+              onMove={noop}
+              filtered={NO_IDS}
+              hiddenColumns={NO_COLUMNS}
+              onShow={noop}
+              onFilter={noop}
+              onRules={noop}
             />
           ) : (
             <>
@@ -365,6 +426,18 @@ export function ApplicantTable({
               />
             </>
           )}
+          {layout === "sheet" ? (
+            <SheetTabs
+              tabs={doc.tabs}
+              active={openTab?.tab.id ?? ROSTER_TAB_KEY}
+              mayWrite={editor.mayWrite}
+              onPick={setSheetTab}
+              onAdd={editor.addTab}
+              onRename={editor.renameTab}
+              onMove={editor.moveTab}
+              onDelete={editor.deleteTab}
+            />
+          ) : null}
         </>
       ) : (
         <CountView
