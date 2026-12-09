@@ -230,8 +230,44 @@
   z-index: 3;
 }
 
-.sheet .sheet-table tbody td.is-selected {
+.sheet .sheet-table tbody td.is-selected,
+.sheet .sheet-table tbody tr:hover td.is-selected {
   background: var(--color-bg-selected);
+}
+
+.sheet .sheet-table tbody td {
+  /* Dragging over cells selects cells, not their text (#843); the editor keeps text selection. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.sheet .sheet-table tbody td .sheet-editor {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.sheet .sheet-table tbody td.is-selected::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 0 solid var(--color-selected-indicator);
+  pointer-events: none;
+}
+
+.sheet .sheet-table tbody td.sel-top::after {
+  border-top-width: 1px;
+}
+
+.sheet .sheet-table tbody td.sel-bottom::after {
+  border-bottom-width: 1px;
+}
+
+.sheet .sheet-table tbody td.sel-left::after {
+  border-left-width: 1px;
+}
+
+.sheet .sheet-table tbody td.sel-right::after {
+  border-right-width: 1px;
 }
 
 .sheet .sheet-table tbody td.is-fill {
