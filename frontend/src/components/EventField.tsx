@@ -260,7 +260,10 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
 
   const items = roster.data?.pages.flatMap((page) => page.items) ?? [];
   const total = roster.data?.pages[0]?.page.totalItems ?? 0;
-  const context = [spaceName ?? "", eventContext(event)].filter(Boolean).join(" · ");
+  // 한 날짜("2027년 1월 24일")는 줄이 바뀌어도 가운데서 꺾이지 않게 붙여 둔다.
+  const context = [spaceName ?? "", eventContext(event).replace(/(\d+년) (\d+월) (\d+일)/g, "$1\u00a0$2\u00a0$3")]
+    .filter(Boolean)
+    .join(" · ");
 
   // TL01 (desktop): the card picked in the queue, else the first one on screen.
   const queueItems = groupsReadable ? (rosterAll.data ?? []) : items;
