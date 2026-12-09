@@ -14,6 +14,7 @@ const check = (label, ok) => { log.push(`${ok ? "OK  " : "FAIL"} ${label}`); if 
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "ko-KR", timezoneId: "Asia/Seoul" });
+await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
 await ctx.addCookies([{ name: "XSRF-TOKEN", value: "dev-csrf", url: APP }]);
 const page = await ctx.newPage();
 await page.goto(`${APP}/login`);
@@ -74,6 +75,23 @@ check(`없는 탭 → ${await shown(5, 1)}`, (await shown(5, 1)) === "#REF!");
 await cell(3, 1).click();
 check(`수식 입력줄에 참가자!A:A`, (await page.getByRole("textbox", { name: "수식 입력줄" }).inputValue()) === "=COUNTA(참가자!A:A)");
 await full("2-free-tab-formulas");
+
+// 3-1. 자유 탭에서도 셀 범위 드래그 선택·복사 (#843·#849)
+const center = async (r, c) => { const b = await cell(r, c).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+let from = await center(1, 0), to = await center(3, 1);
+await page.mouse.move(from.x, from.y);
+await page.mouse.down();
+await page.mouse.move(to.x, to.y, { steps: 8 });
+await page.mouse.up();
+const picked = await page.locator("tbody td.is-selected").count();
+check(`자유 탭 드래그로 3행×2열 선택: ${picked}칸`, picked === 6);
+check(`드래그 뒤 글자 하이라이트 없음`, (await page.evaluate(() => String(window.getSelection()))) === "");
+await page.keyboard.press("Control+c");
+await page.waitForTimeout(200);
+const clip = await page.evaluate(() => navigator.clipboard.readText());
+check(`복사: ${JSON.stringify(clip)}`, clip === "1호차\t12\n2호차\t9\n참가자 수\t30");
+await full("2b-free-tab-range");
+await cell(6, 0).click();
 await tabBar("3-tab-bar-free-active");
 
 // 4. 탭 메뉴(이름 바꾸기·옮기기·삭제)
