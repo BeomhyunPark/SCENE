@@ -16,7 +16,7 @@ import {
   type ScheduleItem,
 } from "../api/schedule";
 import { Button } from "./Button";
-import { PlusIcon } from "./Icon";
+import { PasteIcon, PlusIcon } from "./Icon";
 import { SegmentedControl } from "./SegmentedControl";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
@@ -248,7 +248,10 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
               </Link>
               {pasteAvailable ? (
                 <Link className="scene-button scene-button--secondary scene-button--size-40 event-schedule__add" to={`${eventHref}/schedule/paste`}>
-                  <span className="scene-button__label">붙여넣기</span>
+                  <span className="scene-button__label">
+                    <PasteIcon />
+                    붙여넣기
+                  </span>
                 </Link>
               ) : null}
               <Button type="button" variant="primary" size={40} disabled={busy} onClick={() => setPublishing({ stale: false, notify: true, notice: false })}>

@@ -644,8 +644,12 @@ th[aria-sort="descending"] .roster__arrow {
 }
 
 .roster__segmented button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
   min-height: 34px;
-  padding: 0 12px;
+  padding: 0 8px;
   border: 0;
   border-radius: 6px;
   background: none;

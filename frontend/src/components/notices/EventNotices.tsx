@@ -9,7 +9,7 @@ import { reloadQuery } from "../../api/queryClient";
 import { queryKeys } from "../../api/queryKeys";
 import { ButtonLink } from "../ButtonLink";
 import { EventScreen } from "../EventScreen";
-import { PinIcon } from "../Icon";
+import { PinIcon, PlusIcon } from "../Icon";
 import { IconButton } from "../IconButton";
 import { OperatorShell } from "../OperatorShell";
 import { AUDIENCE_LABEL, noticesHref, noticeStamp, PIN_LIMIT_COPY, readsCopy } from "./noticeCopy";
@@ -114,6 +114,7 @@ function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: stri
           <p className="notices__support">고정 {pinnedCount}/3</p>
           {access.canWrite ? (
             <ButtonLink variant="primary" size={40} to={noticesHref(eventId, "new")}>
+              <PlusIcon />
               공지 쓰기
             </ButtonLink>
           ) : null}

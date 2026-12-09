@@ -3,6 +3,7 @@ import { reloadQuery } from "../api/queryClient";
 import { Button } from "./Button";
 import { CopyButton, type CopyOutcome } from "./CopyButton";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { QrIcon } from "./Icon";
 import { qrPath } from "./qrPath";
 import { useEntryAddress } from "./useEntryAddress";
 import "./ParticipantAddress.css";
@@ -15,11 +16,12 @@ import { RetryButton } from "./RetryButton";
  * otherwise. Read-only addresses are label-value rows (fe-handoff "박스를 쓰는 때"), not input boxes.
  * 신청서 설정 is on the toolbar and in the empty state (참가 신청 준비), so the dialog does not repeat it.
  */
-export function AddressButton({ eventId }: { eventId: string }) {
+export function AddressButton({ eventId, variant = "secondary" }: { eventId: string; variant?: "secondary" | "tertiary" }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button type="button" variant="secondary" size={40} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <Button type="button" variant={variant} size={40} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <QrIcon />
         주소·QR
       </Button>
       {open ? (

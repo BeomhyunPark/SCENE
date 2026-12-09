@@ -31,7 +31,7 @@ import { SheetGrid } from "./SheetGrid";
 import { RulesPanel } from "./RulesPanel";
 import { SheetChatPanel } from "./SheetChatPanel";
 import { RosterList } from "./RosterList";
-import { ListIcon, TableIcon } from "../Icon";
+import { ListIcon, RowsComfortableIcon, RowsCompactIcon, TableIcon } from "../Icon";
 import { readLayout, writeLayout, type RosterLayout } from "./rosterLayout";
 import { FIELD_STATE_LABELS } from "../fieldState";
 import { linkTabs, operatorColumns, operatorKey, participantKey, placeOperatorColumns, ROSTER_TAB, tabWorkbook, Workbook, type SheetRowRef } from "./sheet";
@@ -66,6 +66,7 @@ export function ApplicantTable({
   eventId,
   table,
   actions,
+  addAction,
   onEdit,
   withdrawnPanel,
   mayWrite = false,
@@ -78,6 +79,8 @@ export function ApplicantTable({
   /** Effective PARTICIPANT_WRITE on an event that is not archived: cells, columns and rows can change (#509). */
   mayWrite?: boolean;
   actions?: ReactNode;
+  /** The toolbar's one add action (참가자 추가), drawn last and bordered so it stands apart from the quiet tools (#890). */
+  addAction?: ReactNode;
   /** Opens the 현재 운영 정보 수정 drawer (#337). Without it the row has no 수정 button. */
   onEdit?: (row: TableRow) => void;
   /** 취소된 신청 (DEC-084 §9), opened by the "취소 N" chip; hidden by default and in no count. */
@@ -213,7 +216,7 @@ export function ApplicantTable({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-          {actions || exportXlsx ? <span className="roster__divider" aria-hidden="true" /> : null}
+          {actions || exportXlsx || addAction ? <span className="roster__divider" aria-hidden="true" /> : null}
           {actions}
           {exportXlsx ? (
             <XlsxExportButton
@@ -222,6 +225,7 @@ export function ApplicantTable({
               read={() => buildSheetData({ columns: shown, sorted, groupBy, operatorRows, book })}
             />
           ) : null}
+          {addAction}
         </div>
       </div>
 
@@ -329,9 +333,11 @@ export function ApplicantTable({
                       type="button"
                       role="radio"
                       aria-checked={view.density === density}
+                      aria-label={density === "comfortable" ? "넉넉하게" : "촘촘하게"}
+                      title={density === "comfortable" ? "줄 간격 넉넉하게" : "줄 간격 촘촘하게"}
                       onClick={() => update({ density })}
                     >
-                      {density === "comfortable" ? "넉넉하게" : "촘촘하게"}
+                      {density === "comfortable" ? <RowsComfortableIcon /> : <RowsCompactIcon />}
                     </button>
                   ))}
                 </div>

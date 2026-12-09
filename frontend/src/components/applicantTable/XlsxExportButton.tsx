@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "../Button";
+import { DownloadIcon } from "../Icon";
 import { ConfirmDialog, DialogAction } from "../ConfirmDialog";
 import { buildXlsx } from "./writeXlsx";
 import { exportFileName, type SheetGridData } from "./xlsxSheet";
@@ -41,7 +42,7 @@ export function XlsxExportButton({
     <>
       <Button
         type="button"
-        variant="secondary"
+        variant="tertiary"
         size={40}
         disabled={count === 0}
         onClick={() => {
@@ -49,6 +50,7 @@ export function XlsxExportButton({
           setConfirming(true);
         }}
       >
+        <DownloadIcon />
         엑셀로 내려받기
       </Button>
       {error ? <p role="alert">{error}</p> : null}
