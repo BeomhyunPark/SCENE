@@ -574,3 +574,25 @@
   border-radius: 4px;
   font: var(--scene-body-s, 14px/1.4 sans-serif);
 }
+
+/* A free tab (#855): a header of letters only, as in Sheets. */
+.sheet--free .sheet-table thead th,
+.sheet--free .sheet-table thead td {
+  height: 28px;
+}
+
+.sheet--free .sheet-table thead th {
+  position: sticky;
+  padding: 0 4px;
+}
+
+.sheet--free .sheet-head__letter {
+  height: 28px;
+  line-height: 28px;
+}
+
+.sheet--free .sheet-table thead th .sheet-head__menu {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+}

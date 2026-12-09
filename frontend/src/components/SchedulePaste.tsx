@@ -6,6 +6,8 @@ import type { EventDetail } from "../api/events";
 import { queryKeys } from "../api/queryKeys";
 import { CATEGORY_LABEL, conflictReason, SCHEDULE_CATEGORIES, type ScheduleBoard, type ScheduleCategory } from "../api/schedule";
 import { addScheduleItems, readSchedulePaste } from "../api/schedulePaste";
+import { AiCreditLine } from "./AiCreditLine";
+import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
 import { Select } from "./Select";
@@ -61,11 +63,12 @@ function PasteLoader({ event }: { event: EventDetail }) {
   return <PasteForm eventId={event.eventId} board={board.data} />;
 }
 
-type Failure = "failed" | "limit" | "empty";
+type Failure = "failed" | "limit" | "credits" | "empty";
 
 const FAILURE_TEXT: Record<Failure, string> = {
   failed: "표로 만들지 못했어요.",
   limit: "오늘은 더 만들 수 없어요.",
+  credits: AI_CREDITS_EXHAUSTED_TEXT,
   empty: "붙여 넣은 글에서 일정을 찾지 못했어요.",
 };
 
@@ -78,6 +81,7 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
   const [rows, setRows] = useState<PasteRow[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  const refreshCredits = useRefreshAiCredits(eventId);
 
   async function read() {
     setReading(true);
@@ -97,9 +101,10 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
         }),
       );
     } catch (error) {
-      setFailure(isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
+      setFailure(isApiError(error, "AI_CREDITS_EXHAUSTED") ? "credits" : isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
     } finally {
       setReading(false);
+      refreshCredits();
     }
   }
 
@@ -163,6 +168,7 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
               표로 만들기
             </Button>
           </div>
+          <AiCreditLine eventId={eventId} />
         </>
       ) : (
         <>

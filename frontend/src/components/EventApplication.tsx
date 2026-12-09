@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router";
 import { BackLink } from "./BackLink";
 import {
   getApplication,
+  getApplicationRevisions,
   getApplicationTable,
   withdrawnByText,
+  type ApplicationDetail,
   type ApplicationOperation,
   type ApplicationTable,
 } from "../api/applications";
@@ -27,6 +29,10 @@ import { OperatorShell } from "./OperatorShell";
 import { editBlocked, useEffectivePermissions, type EditNotice } from "./operatorAnswers";
 import "./EventHome.css";
 import "./ApplicationWithdraw.css";
+import "./ApplicationChange.css";
+import { changesBetween, highlightLines, highlightRange } from "./changeHighlight";
+import { cameFromNotification } from "./notificationHref";
+import type { DiffLine } from "./revisionDiff";
 import { RetryButton } from "./RetryButton";
 
 /**
@@ -47,7 +53,10 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
   const listPath = `/events/${eventId}/participants`;
   const application = useQuery({
     queryKey: queryKeys.application(eventId, applicationId),
-    queryFn: ({ signal }) => getApplication(eventId, applicationId, signal),
+    // No abort signal (#859): this read records what the operator has seen and answers with what they
+    // had seen before. Cancelling it (a quick remount) would start a second read that already counts as
+    // seen and loses the highlight, so an in-flight read is always joined, never cut off.
+    queryFn: () => getApplication(eventId, applicationId),
     retry: false,
   });
   const queryClient = useQueryClient();
@@ -79,6 +88,20 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
   const back = applicantBack(location.state, eventId);
   // 신청 고치기 (DEC-088): shown only when this operator can save it now.
   const mayEdit = application.data ? editBlocked(event, application.data, effective) === null : false;
+  const changed = useChangeHighlight(
+    eventId,
+    applicationId,
+    application.isFetchedAfterMount ? application.data : undefined,
+  );
+  // From a notification (#859): bring the first changed question into view once.
+  const fromNotification = cameFromNotification(location.state);
+  const firstChanged = application.data?.answers.find((answer) => changed.has(answer.fieldId))?.fieldId;
+  const scrolledFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!fromNotification || !firstChanged || scrolledFor.current === applicationId) return;
+    scrolledFor.current = applicationId;
+    document.getElementById(changeRowId(firstChanged))?.scrollIntoView?.({ block: "start" });
+  }, [fromNotification, firstChanged, applicationId]);
 
   return (
     <OperatorShell
@@ -148,18 +171,90 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
             </div>
             {application.data.answers.length === 0 ? <p>받은 답변이 없어요.</p> : null}
             <dl>
-              {application.data.answers.map((answer) => (
-                <div key={answer.fieldId}>
-                  <dt>{answerLabel(answer)}</dt>
-                  <dd>{formatAnswer(answer)}</dd>
-                </div>
-              ))}
+              {application.data.answers.map((answer) => {
+                const line = changed.get(answer.fieldId);
+                if (!line) {
+                  return (
+                    <div key={answer.fieldId}>
+                      <dt>{answerLabel(answer)}</dt>
+                      <dd>{formatAnswer(answer)}</dd>
+                    </div>
+                  );
+                }
+                return (
+                  <div key={answer.fieldId} id={changeRowId(answer.fieldId)} className="application-change">
+                    <dt>
+                      {answerLabel(answer)}
+                      <span className="application-change__tag">변경됨</span>
+                    </dt>
+                    <dd>
+                      <ChangeBox line={line} />
+                    </dd>
+                  </div>
+                );
+              })}
             </dl>
           </section>
         ) : null}
         {application.data ? <ApplicationRevisionHistory eventId={eventId} applicationId={applicationId} /> : null}
       </div>
     </OperatorShell>
+  );
+}
+
+function changeRowId(fieldId: string): string {
+  return `changed-${fieldId}`;
+}
+
+/**
+ * The questions changed since this operator last opened the participant's application (#859), by
+ * field id. `fresh` is the detail as read on this screen (not cached from an earlier visit): its
+ * first read fixes the range, so a refetch while the screen is open (that read already recorded the
+ * revision as seen) keeps the highlight, and a later visit, which reads it as seen, shows the usual
+ * answers.
+ */
+function useChangeHighlight(eventId: string, applicationId: string, fresh: ApplicationDetail | undefined): Map<string, DiffLine> {
+  const [held, setHeld] = useState<{ applicationId: string; range: { from: number; to: number } | null; detail: ApplicationDetail } | null>(null);
+  if (fresh && fresh.applicationId === applicationId && held?.applicationId !== applicationId) {
+    setHeld({ applicationId, range: highlightRange(fresh), detail: fresh });
+  }
+  const range = held?.applicationId === applicationId ? held.range : null;
+  const detail = range ? held?.detail : undefined;
+  const revisions = useQuery({
+    queryKey: queryKeys.applicationRevisions(eventId, applicationId),
+    queryFn: ({ signal }) => getApplicationRevisions(eventId, applicationId, signal),
+    enabled: range !== null,
+    retry: false,
+  });
+  const baselineId = range ? revisions.data?.find((item) => item.revision === range.from)?.applicationId : undefined;
+  const baseline = useQuery({
+    queryKey: queryKeys.application(eventId, baselineId ?? ""),
+    queryFn: ({ signal }) => getApplication(eventId, baselineId!, signal),
+    enabled: baselineId !== undefined,
+    retry: false,
+  });
+  return useMemo(() => {
+    if (!range || !detail || !revisions.data || !baseline.data) return NO_CHANGES;
+    return highlightLines(changesBetween(revisions.data, range.from, range.to), baseline.data, detail);
+  }, [range, detail, revisions.data, baseline.data]);
+}
+
+const NO_CHANGES = new Map<string, DiffLine>();
+
+/** 변경 전 / 변경 후 in the answer's place (Figma 266:36344): no strike-through, the new value in brand. */
+function ChangeBox({ line }: { line: DiffLine }) {
+  return (
+    <div className="application-change__box">
+      <div className="application-change__row application-change__row--before">
+        <span className="application-change__label">변경 전</span>
+        <span className="application-change__value">{line.before}</span>
+      </div>
+      <div className="application-change__divider" aria-hidden="true" />
+      <div className="application-change__row application-change__row--after">
+        <span className="application-change__label">변경 후</span>
+        <span className="application-change__value">{line.after}</span>
+      </div>
+    </div>
   );
 }
 

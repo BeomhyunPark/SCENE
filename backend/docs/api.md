@@ -1365,6 +1365,8 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 `seenRevision`은 읽는 운영자 자신이 신청 한 건 조회(`GET …/applications/{applicationId}`)로 열어 본 그 참가자의 가장 높은 revision이고, 연 적이 없으면 `0`이다(#844). 한 건 조회가 열 때마다 기록하며 낮은 revision을 열어도 내려가지 않는다. 화면은 `revision > 1`이고 `revision > seenRevision`일 때만 "수정됨"을 그리고 "수정" 열의 거르기·세기·정렬도 같은 기준이다. 운영자마다 따로이고, 행사 데이터가 아닌 읽음 표시라 끝난·보관된 행사에서도 기록하며(#802 쓰기 제한 밖) 감사 기록과 내보내기(CSV)에 넣지 않는다.
 
+한 건 조회의 `previousSeenRevision`은 이번 조회가 기록되기 **전**에 읽는 운영자가 그 참가자의 신청을 열어 본 가장 높은 revision이고, 연 적이 없으면 `0`이다(#859). 이번 조회가 이미 `seenRevision`을 올렸으므로 같은 신청을 다시 열면 지금 revision이 온다. 같은 운영자가 같은 참가자를 동시에 두 번 열면 트랜잭션 잠금으로 차례대로 기록해 앞선 조회만 이전 값을 받는다. 화면은 지금(마지막) revision을 열었고 `revision > max(previousSeenRevision, 1)`일 때만 그 사이 revision들의 `changes`를 모아 `max(previousSeenRevision, 1)`번째 → 지금의 누적 차이로 바뀐 질문을 강조한다. 값은 두 revision의 한 건 조회에서 읽으므로 연락처 규칙(`contactVisible`)이 그대로 적용되고, 볼 수 없는 연락처는 강조하지 않는다.
+
 한 건 조회의 `withdrawal`은 그 신청이 참가자의 마지막 revision이고 `WITHDRAWN`일 때 `{ "withdrawnAt", "withdrawnBy", "withdrawnByDisplayName", "reason", "reapplyBlocked" }`이고, 아니면 `null`이다([신청 취소와 되돌리기](#신청-취소와-되돌리기)). `reason`은 운영자 화면에만 보인다.
 
 ### `GET /api/v1/operator/events/{eventId}/applications/{applicationId}/revisions`
@@ -2275,6 +2277,26 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 후보가 하나도 없는 응답.
 - 로그에는 행사 id·모델·결과·후보 수·토큰 수·걸린 시간만 남는다. 장소·업무 제목·후보는 남기지 않는다.
 
+## AI 크레딧
+
+#857 (상위 #854). 운영자 세션 쿠키. 컨트롤러는 `ai/credit/AiCreditController`다.
+
+공간(교회·단체)마다 한국 달력 월 단위 크레딧 풀이 하나 있고, 모든 AI 기능(공지 다듬기·업무 추천·조 자동 편성·일정 붙여넣기·회고 초안, 앞으로의 시트 AI 채팅)이 같은 풀에서 쓴다.
+
+- 차감: 모델이 답한 뒤 실제 입력·출력 토큰 × 모델별 단가(`scene.ai.credits.rates.<모델>`, 100만 토큰당 크레딧, 기본 입력 1,000·출력 5,000)를 올림한 정수. 답을 쓰지 못해도(`502`) 답이 왔으면 차감한다. 기록은 `ai_usage`(기능·모델·토큰·크레딧, 글 없음)와 `ai_credit_months`(공간·월·사용량, 한 문장 upsert).
+- 한도: `ai_credit_limits`에 공간 행이 있으면 그 값, 없으면 `scene.ai.credits.monthly-limit`(`SCENE_AI_CREDITS_MONTHLYLIMIT`, 기본 3,000).
+- 매달 1일 0시(Asia/Seoul)에 새 달 행에서 0부터 다시 센다. 따로 도는 작업은 없다.
+- 모든 AI 요청은 하루 상한보다 먼저 남은 크레딧을 본다. 0 이하면 모델을 부르지 않고 하루 횟수도 세지 않은 채 `429 AI_CREDITS_EXHAUSTED`(`limit`, `resetsOn`)다. 조 자동 편성은 이때 기본 규칙(`method: RULE`)으로 나눈다.
+- 남은 양을 미리 보고 막는 방식이라, 이미 나간 호출이 동시에 끝나면 한도를 조금 넘을 수 있다. 다음 호출부터 막힌다.
+
+### `GET /api/v1/operator/events/{eventId}/ai-credits`
+
+```json
+{ "limit": 3000, "used": 660, "remaining": 2340, "resetsOn": "2027-01-01" }
+```
+
+- 행사가 속한 공간의 이번 달 값이다. 행사를 볼 수 있는 운영자(`EVENT_READ`)와 공간 소유자가 읽는다. 그 밖은 행사 읽기와 같은 `404`·`403`. 응답은 `Cache-Control: no-store`.
+
 ## 공지 다듬기
 
 [DEC-099](../../docs/product/PRODUCT_DECISIONS.md), #598. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없어 감사 기록은 없다. 컨트롤러는 `event/notice/polish/NoticePolishController`다.
@@ -2300,7 +2322,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `title` 0–100자(비어도 된다), `body` 1–5,000자, `audience`는 `ALL`(기본)·`LEADERS`·`STAFF`. 앞뒤 공백은 자른다.
 - `tone`은 `DEFAULT`(기본)·`FORMAL`(격식 있게)·`FRIENDLY`(친근하게)·`BRIEF`(짧고 굵게)이고 없으면 `DEFAULT`다. 이 네 값 밖이면 `400 VALIDATION_FAILED`(`errors[0].field`는 `tone`)이고 모델을 부르지도, 하루 횟수에 세지도 않는다. 지시문에는 서버가 정한 말투 문장만 들어간다.
 - 밖으로 가는 것: 행사 이름, 받는 사람 이름(참가자 전체·조장·운영진), 제목·본문. 본문·제목의 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 응답에서 되돌린다.
-- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 공지 쓰기와 같은 `404`·`403 FORBIDDEN`(`NOTICE_WRITE`)·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`errors[0].field`) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 공지 쓰기와 같은 `404`·`403 FORBIDDEN`(`NOTICE_WRITE`)·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`errors[0].field`) → `429 AI_CREDITS_EXHAUSTED`([AI 크레딧](#ai-크레딧)) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
 - 하루 상한은 한국 날짜로 행사 30번·공간 100번(설정값)이고, 모델을 부르기 전에 센다(실패도 센다). 저장은 `ai_daily_calls`.
 - `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 빈 제목·본문, 길이 초과(제목 100·본문 5,000·공유 문구 1,000자), 자리표시가 빠진 응답.
 - 로그에는 행사 id·모델·결과·토큰 수·걸린 시간만 남는다. 제목·본문은 남기지 않는다.
@@ -4195,3 +4217,47 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 - [DEC-068](../../docs/product/PRODUCT_DECISIONS.md)의 질문 유형 9종, 질문·보기 표시 조건, 신청 접수 후 잠금, 숨겨진 답 버리기는 이 서버와 맞는다(#225). 운영자 빌더(#226)와 참가자 입력 화면(#227)도 이 계약을 쓴다. 서버는 예전 `{label}`·`{fieldId, text}` 요청도 그대로 받는다.
 - [DEC-067](../../docs/product/PRODUCT_DECISIONS.md)의 개발용 로그인 profile gate, 로그인 body `email`, `SCENE_SESSION`·`SCENE_PSESSION`, 로그인 시 `changeSessionId()`는 이 서버와 맞는다. `local`·`test` 밖에서는 로그인 경로가 404다. 세션에 검증된 이메일이 없으면 초대 미리보기·수락은 `403 EMAIL_NOT_VERIFIED`다.
 - DEC-064는 public 세션 POST의 CSRF를 구현 때 정할 메모로 둔다. 이 서버의 public 체인은 다른 변경 요청과 같이 CSRF 쿠키 `XSRF-TOKEN`과 헤더 `X-XSRF-TOKEN`을 요구한다.
+
+## 시트 AI 채팅
+
+#856(상위 #854). 참가 현황 스프레드시트 옆 패널에서 운영자가 말로 부탁하면 수식 제안을 돌려준다. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없다: "적용"은 화면이 [운영 시트](#운영-시트-참가-현황-스프레드시트) `roster-sheet/ops`로 쓴다(거기서 감사 기록). 컨트롤러는 `event/rostersheet/chat/SheetChatController`다.
+
+### `GET /api/v1/operator/sheet-chat`
+
+```json
+{ "available": true }
+```
+
+- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`다. 화면은 이때 "AI에게 부탁하기"를 보이지 않는다. `Cache-Control: no-store`.
+
+### `POST /api/v1/operator/events/{eventId}/roster-sheet/chat`
+
+```json
+{
+  "message": "도착 예정 중 셔틀 타는 사람 수",
+  "sheet": {
+    "participantRows": 40, "operatorRows": 0,
+    "columns": [
+      { "letter": "A", "label": "참가자", "type": "person", "values": null, "blank": 0, "distinct": 40 },
+      { "letter": "E", "label": "현재 상태", "type": "status", "values": [{ "value": "도착 예정", "count": 27 }, { "value": "도착", "count": 13 }], "blank": 0, "distinct": 2 }
+    ],
+    "samples": [["참가자1", "…", "도착 예정"]]
+  },
+  "retry": null
+}
+```
+
+```json
+{ "kind": "CELLS", "summary": "도착 예정이면서 셔틀을 타는 사람을 셉니다.", "columnLabel": null, "formula": null,
+  "cells": [["셔틀 타는 도착 예정", "=COUNTIFS(E:E,\"도착 예정\",S:S,\"<>\")"]] }
+```
+
+- `message` 1–500자. `retry`(선택, 2,000자까지)는 화면이 앞 제안을 formula.ts로 읽지 못했을 때 그 이유를 붙여 한 번 더 물을 때 쓴다.
+- `kind`: `CELLS`(시트 아래 새 운영자 행에 A열부터 넣을 작은 표, 60행·10열·시트 열 수까지), `COLUMN`(새 운영자 열, `formula`는 1행 수식이고 화면이 참가자 행마다 행 번호를 옮겨 채운다), `TAB`(#855 새 자유 탭: `tabName`(50자, `! ' [ ]` 없이)과 A1부터 채울 `cells`, 100행·26열까지. 참가자 시트는 `참가자!C:C`로 가리킨다), `NONE`(`summary`에 이유). 응답에는 `tabName`도 있다(`TAB`이 아니면 `null`).
+- `sheet.tabs`(선택): 기존 자유 탭 이름 목록(20개, 50자까지). 새 탭이 다른 이름을 갖게 모델에 알려 준다. 화면은 그래도 겹치면 " 2"를 붙이고, '적용'은 `addTab`+`setCell`(`tab`) 한 번으로 쓴다.
+- 밖으로 가는 것: 부탁 글과 `sheet`를 서버가 다시 거른 글(열 글자·이름·종류, 값 요약, 가명 샘플 5줄). 서버도 같은 규칙을 다시 건다: `person`·`text`·`memo` 열과 라벨이 이름·연락처·주소·생년월일·메모·fieldPrivacy 키워드에 걸리는 열은 값을 보내지 않는다. 또래·중그룹·셀은 화면이 `category`로 보내 요약을 허용한다. `sheet`(운영자 열)는 서로 다른 값 10개까지만, 다른 열은 30개·40자까지만 값을 보낸다. 선택 답의 "기타: …"는 "기타"로만 간다. 샘플 칸은 보낸 요약에 있는 값만 남고 나머지는 `(비공개)`, 이름은 `참가자N`.
+- 수식은 모델이 쓰고 계산은 화면이 실제 값으로 한다.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 운영 시트 변경과 같은 `404`·`403 FORBIDDEN`(`PARTICIPANT_WRITE`)·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`message`·`retry`·`sheet`) → `429 AI_CREDITS_EXHAUSTED` → `429 AI_DAILY_LIMIT` → `502 AI_FAILED`.
+- 하루 상한은 공지 다듬기와 같은 설정값을 기능 `SHEET_CHAT`으로 따로 센다. 모델을 부르기 전에 공간의 이번 달 [AI 크레딧](#ai-크레딧)을 확인하고(`429 AI_CREDITS_EXHAUSTED`), 답을 받으면 그 토큰을 `SHEET_CHAT`으로 차감한다(답을 쓰지 못해도 차감).
+- `502 AI_FAILED`: API 오류·시간 초과, 거절·출력 잘림, 알 수 없는 `kind`, 너무 큰 표, `=`로 시작하지 않는 열 수식, 쓸 수 없는 탭 이름.
+- 로그에는 행사 id·모델·`kind`·재시도 여부·토큰 수·걸린 시간만 남는다. 부탁 글과 시트는 남기지 않는다.

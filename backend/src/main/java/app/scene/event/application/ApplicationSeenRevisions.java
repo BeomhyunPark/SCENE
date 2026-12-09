@@ -22,13 +22,22 @@ public class ApplicationSeenRevisions {
     this.seen = seen;
   }
 
-  /** Records that {@code userId} opened {@code revision}; an older revision never lowers it. */
-  public void mark(
+  /**
+   * Records that {@code userId} opened {@code revision}; an older revision never lowers it. Returns
+   * the revision stored before this read, 0 when never opened (#859): the detail highlights what
+   * changed since then on this read only. Reads of the same participant by the same operator take
+   * turns (transaction-scoped lock), so of two reads at once only the first gets the older value.
+   * Must run inside the caller's transaction.
+   */
+  public int mark(
       UUID spaceId, UUID eventId, UUID participantId, UUID userId, int revision, Instant at) {
     if (participantId == null) {
-      return;
+      return 0;
     }
+    seen.lockSeen(userId, participantId);
+    Integer before = seen.findSeen(spaceId, eventId, participantId, userId);
     seen.markSeen(spaceId, eventId, participantId, userId, revision, at);
+    return before == null ? 0 : before;
   }
 
   /** Participant id to the highest revision {@code userId} opened; never opened is absent. */

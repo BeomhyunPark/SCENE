@@ -9,6 +9,8 @@ import { getTaskSuggestAvailable, requestTaskSuggestions } from "../api/taskSugg
 import { createTask } from "../api/tasks";
 import { taskSuggester as defaultSuggester, toDurationBucket } from "../ai/taskSuggestions";
 import type { TaskSuggester, TaskSuggestion } from "../ai/taskSuggestions";
+import { AiCreditLine } from "./AiCreditLine";
+import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
 import { ChoiceChips } from "./ChoiceChips";
 import "./TaskSuggestionPanel.css";
@@ -63,7 +65,8 @@ export function TaskSuggestionPanel({
   });
   const [ai, setAi] = useState<TaskSuggestion[] | null>(null);
   const [asking, setAsking] = useState(false);
-  const [aiFailure, setAiFailure] = useState<"failed" | "limit" | null>(null);
+  const [aiFailure, setAiFailure] = useState<"failed" | "limit" | "credits" | null>(null);
+  const refreshCredits = useRefreshAiCredits(eventId);
 
   const serverType = event.data?.eventType ?? null;
   const eventType = picked === "COMMON" ? null : (picked ?? serverType);
@@ -124,9 +127,10 @@ export function TaskSuggestionPanel({
       );
       setSelected([]);
     } catch (error) {
-      setAiFailure(isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
+      setAiFailure(isApiError(error, "AI_CREDITS_EXHAUSTED") ? "credits" : isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
     } finally {
       setAsking(false);
+      refreshCredits();
     }
   }
 
@@ -217,7 +221,11 @@ export function TaskSuggestionPanel({
       {ai !== null && ai.length === 0 ? <p className="task-suggest__note">더 추천할 업무가 없어요.</p> : null}
       {aiFailure ? (
         <p role="alert">
-          {aiFailure === "limit" ? "오늘은 더 추천받을 수 없어요." : "추천을 받지 못했어요. 직접 추가해 주세요."}
+          {aiFailure === "credits"
+            ? `${AI_CREDITS_EXHAUSTED_TEXT} 직접 추가해 주세요.`
+            : aiFailure === "limit"
+              ? "오늘은 더 추천받을 수 없어요."
+              : "추천을 받지 못했어요. 직접 추가해 주세요."}
         </p>
       ) : null}
       {added > 0 ? <p role="status">업무 {added}개를 추가했어요.</p> : null}
@@ -242,6 +250,7 @@ export function TaskSuggestionPanel({
           다른 추천도 보기
         </Button>
       </div>
+      {aiAvailable.data === true ? <AiCreditLine eventId={eventId} /> : null}
       {more ? (
         <ChoiceChips
           aria-label="다른 추천"

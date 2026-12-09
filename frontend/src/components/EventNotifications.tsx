@@ -14,7 +14,7 @@ import { Button } from "./Button";
 import { formatSubmittedAt } from "./eventFormat";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
-import { notificationHref } from "./notificationHref";
+import { FROM_NOTIFICATION, notificationHref } from "./notificationHref";
 import "./EventNotifications.css";
 import { RetryButton } from "./RetryButton";
 import { LoadMoreButton } from "./LoadMoreButton";
@@ -52,7 +52,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
   function open(item: OperatorNotification) {
     const href = notificationHref(eventId, item);
     if (item.readAt === null) read.mutate({ notificationIds: [item.notificationId] });
-    if (href) navigate(href);
+    if (href) navigate(href, { state: FROM_NOTIFICATION });
   }
 
   return (

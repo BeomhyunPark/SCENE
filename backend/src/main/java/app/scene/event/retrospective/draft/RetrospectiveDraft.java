@@ -65,6 +65,7 @@ public class RetrospectiveDraft {
     long started = System.nanoTime();
     try {
       DraftModel.Reply reply = model.draft(material);
+      daily.used(FEATURE, spaceId, eventId, reply.inputTokens(), reply.outputTokens());
       String text = format(reply);
       log.info(
           "retrospective draft ok event={} model={} inputTokens={} outputTokens={} ms={}",

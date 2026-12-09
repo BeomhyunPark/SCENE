@@ -326,6 +326,66 @@ class ApplicationTableHttpIT {
   }
 
   @Test
+  void detailSendsTheRevisionSeenBeforeThisReadSoOnlyTheFirstReadHighlights() throws Exception {
+    Held event = openEvent("Highlight owner");
+    Form form = seedForm(event);
+    UUID first = application(event, form, "SUBMITTED", FIRST, form.answers("{\"text\":\"김\"}"));
+    UUID staffId = user("Highlight staff");
+    member(event.spaceId, staffId, "MEMBER");
+    operator(event.spaceId, event.eventId, staffId, "STAFF");
+    Cookie staff = login(staffId);
+
+    // Never opened: 0 (a first application, revision 1, is not an edit and is not highlighted).
+    assertThat(detail(event.owner, event.eventId, first)).isZero();
+    UUID second = revise(first);
+    UUID third = revise(second);
+    // Edited twice since: the read sees 1, so the highlight is 1 → 3 at once.
+    assertThat(detail(event.owner, event.eventId, third)).isEqualTo(1);
+    // A refresh is a second read: nothing left to highlight.
+    assertThat(detail(event.owner, event.eventId, third)).isEqualTo(3);
+    // Another operator keeps their own: never opened.
+    assertThat(detail(staff, event.eventId, third)).isZero();
+    // Opening an older revision never lowers it, and the current one still reads as seen.
+    assertThat(detail(event.owner, event.eventId, first)).isEqualTo(3);
+    assertThat(detail(event.owner, event.eventId, third)).isEqualTo(3);
+    // The next edit: only what changed after 3.
+    UUID fourth = revise(third);
+    assertThat(detail(event.owner, event.eventId, fourth)).isEqualTo(3);
+    assertThat(detail(event.owner, event.eventId, fourth)).isEqualTo(4);
+  }
+
+  @Test
+  void twoReadsAtOnceGiveTheOlderRevisionToOnlyOne() throws Exception {
+    Held event = openEvent("Race owner");
+    Form form = seedForm(event);
+    UUID first = application(event, form, "SUBMITTED", FIRST, form.answers("{\"text\":\"김\"}"));
+    detail(event.owner, event.eventId, first);
+    UUID second = revise(first);
+
+    var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+    try {
+      var start = new java.util.concurrent.CountDownLatch(1);
+      List<java.util.concurrent.Future<Integer>> reads = new ArrayList<>();
+      for (int i = 0; i < 2; i++) {
+        reads.add(
+            pool.submit(
+                () -> {
+                  start.await();
+                  return detail(event.owner, event.eventId, second);
+                }));
+      }
+      start.countDown();
+      List<Integer> seen = new ArrayList<>();
+      for (var read : reads) {
+        seen.add(read.get(30, java.util.concurrent.TimeUnit.SECONDS));
+      }
+      assertThat(seen).containsExactlyInAnyOrder(1, 2);
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
   void noApplicationsGivesColumnsWithoutRowsAndNoAudit() throws Exception {
     Held event = openEvent("Empty owner");
     seedForm(event);
@@ -343,14 +403,20 @@ class ApplicationTableHttpIT {
     assertThat(none.get("rows")).isEmpty();
   }
 
-  private void detail(Cookie session, UUID eventId, UUID applicationId) throws Exception {
-    mvc.perform(
-            get(
-                    "/api/v1/operator/events/{eventId}/applications/{applicationId}",
-                    eventId,
-                    applicationId)
-                .cookie(session))
-        .andExpect(status().isOk());
+  /** Opens the detail and returns the revision this operator had seen before it (#859). */
+  private int detail(Cookie session, UUID eventId, UUID applicationId) throws Exception {
+    String body =
+        mvc.perform(
+                get(
+                        "/api/v1/operator/events/{eventId}/applications/{applicationId}",
+                        eventId,
+                        applicationId)
+                    .cookie(session))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return json.readTree(body).get("previousSeenRevision").asInt();
   }
 
   /** A participant's edit: the current row is superseded by the next revision (DEC-078 §4). */

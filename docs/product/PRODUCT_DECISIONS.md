@@ -4259,6 +4259,7 @@ DEC-072 §6은 일반 참가자에게 조원 명단을 주지 않고 조장에�
 - 직접 추가: 다른 운영자에게 `APPLICATION_ADDED`(제목 "OO님을 운영자가 직접 추가했어요"). 추가한 운영자 자신은 받지 않는다.
 - 참가 현황 표 "수정됨"(A6)은 지금처럼 `revision > 1`이고, `revisedBy: OPERATOR`면 "운영자"가 보인다. 표 행의 `addedByOperator`(그 참가자의 첫 revision을 운영자가 저장했는지)면 "직접 추가" 표시이고, 고친 뒤에도 "수정됨"과 함께 남는다(#699).
   - Follow-up 2026-12-08(#844, 사용자 결정): "수정됨"은 운영자마다 따로다. 그 운영자가 신청 상세를 열어 보면 사라지고, 다시 고쳐져 revision이 커지면 다시 보인다. 서버가 운영자별로 열어 본 revision(`application_seen_revisions`, V40)을 저장하고 표 행에 `seenRevision`으로 내려준다. "수정" 열의 거르기·세기·정렬도 같은 기준이다. 읽음 표시라 끝난·보관된 행사에서도 기록하고, 감사·내보내기에는 넣지 않는다.
+  - Follow-up 2026-12-09(#859, 사용자 요청): 신청 상세를 처음 열 때 그 운영자가 마지막으로 본 revision → 지금 revision의 누적 차이로 바뀐 질문을 강조한다(질문 옆 "변경됨", 답 자리에 변경 전/변경 후 상자, Figma 266:36168·267:40579). 한 건 조회가 이번 열람 전 값 `previousSeenRevision`을 함께 내려 첫 열람만 강조하고, 다시 열면 평소 화면이다. 그 사이 또 고쳐지면 새로 바뀐 것만 강조한다. 첫 신청은 강조하지 않고 운영자가 고친 revision도 "수정됨"과 같이 강조한다. 볼 수 없는 연락처는 강조하지 않는다. 맨 아래 변경 이력은 그대로 둔다. 알림에서 들어오면 첫 바뀐 질문으로 스크롤한다.
 - revision 목록은 `revisedByDisplayName`(고친 운영자 이름)을 더해 "운영자 OOO가 고침"·"운영자 OOO가 추가"로 보인다.
 
 **7. 조장 보기(F2).** `operatorEdited`(그 질문을 마지막으로 바꾼 revision이 운영자)와 `revisedByOperator`(지금 revision을 운영자가 저장)는 DEC-083 Follow-up의 계산 그대로 실제 값이 나온다. 직접 추가된 첫 revision은 `changes`가 비어 `operatorEdited`가 `false`이고, `revisedByOperator`는 `revision > 1`일 때만 `true`다("고친 값"만 표시한다).

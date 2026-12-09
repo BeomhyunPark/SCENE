@@ -124,6 +124,7 @@ public class TaskSuggest {
     long started = System.nanoTime();
     try {
       TaskSuggestModel.Reply reply = model.suggest(request);
+      daily.used(FEATURE, spaceId, eventId, reply.inputTokens(), reply.outputTokens());
       Result result = check(reply, existing, event.startDate(), today);
       log.info(
           "task suggest ok event={} model={} tasks={} inputTokens={} outputTokens={} ms={}",

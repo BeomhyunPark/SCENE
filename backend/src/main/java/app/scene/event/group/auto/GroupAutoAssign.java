@@ -131,14 +131,18 @@ public class GroupAutoAssign {
       try {
         daily.take(FEATURE, spaceId, eventId);
         AssignModel.Reply reply = model.assign(new AssignModel.Request(teams, people));
+        daily.used(FEATURE, spaceId, eventId, reply.inputTokens(), reply.outputTokens());
         inputTokens = reply.inputTokens();
         outputTokens = reply.outputTokens();
         plan = Distribution.check(reply.groups(), Distribution.ids(people), list.size());
       } catch (SceneException e) {
-        if (e.code() != ErrorCode.AI_DAILY_LIMIT) {
+        if (e.code() == ErrorCode.AI_DAILY_LIMIT) {
+          reason = "daily limit";
+        } else if (e.code() == ErrorCode.AI_CREDITS_EXHAUSTED) {
+          reason = "no credits";
+        } else {
           throw e;
         }
-        reason = "daily limit";
       } catch (AssignModel.Failure e) {
         reason = e.getMessage();
       }

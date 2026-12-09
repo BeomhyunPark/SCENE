@@ -104,6 +104,12 @@ export type ApplicationDetail = {
   withdrawal: ApplicationWithdrawal | null;
   /** Counts edits from 1 (DEC-078 §4). 1 from an older server. */
   revision: number;
+  /**
+   * The highest revision of this participant the reader had opened before this read; 0 when never
+   * (#859). The read itself raised it, so a second read gets the current revision. Null from an
+   * older server: nothing is highlighted.
+   */
+  previousSeenRevision: number | null;
 };
 
 /** One changed question of a revision, titled as it was when stored. No values (DEC-078 §4). */
@@ -610,6 +616,7 @@ function parseDetail(value: unknown): ApplicationDetail {
     operation: parseOperation(value.operation) ?? EMPTY_OPERATION,
     withdrawal: parseWithdrawal(value.withdrawal),
     revision: typeof value.revision === "number" ? value.revision : 1,
+    previousSeenRevision: typeof value.previousSeenRevision === "number" ? value.previousSeenRevision : null,
   };
 }
 
