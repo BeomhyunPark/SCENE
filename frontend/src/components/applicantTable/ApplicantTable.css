@@ -799,3 +799,11 @@ th[aria-sort="descending"] .roster__arrow {
     min-height: 40px;
   }
 }
+
+/* 묶어 보기 · 줄 간격 belong to the sheet (#842); they sit right of the 보기 방식 switch. */
+.roster__layout-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
