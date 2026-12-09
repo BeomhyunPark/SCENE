@@ -111,17 +111,17 @@ describe("polling and badge helpers (#436)", () => {
 describe("운영자 알림 (#436)", () => {
   it("tells a new assignee who assigned them and opens the task (#834)", async () => {
     const MANAGER = localUsers[1].userId;
-    const task = createTask(EVENT, OWNER, { title: "명찰 인쇄", assigneeUserIds: [OWNER, MANAGER] });
+    const task = createTask(EVENT, OWNER, { title: "명찰 인쇄", primaryAssigneeUserId: MANAGER, secondaryAssigneeUserIds: [OWNER] });
     if ("code" in task) throw new Error(task.code);
     // Already an assignee: nothing more. Assigning yourself: nothing.
-    patchTask(EVENT, task.taskId, OWNER, { assigneeUserIds: [MANAGER, OWNER] });
+    patchTask(EVENT, task.taskId, OWNER, { secondaryAssigneeUserIds: [OWNER, MANAGER] });
     await login({ userId: MANAGER });
     openApp(`/events/${EVENT}/notifications`);
 
     const list = await screen.findByRole("list", { name: "알림 목록" }, WAIT);
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(1);
-    expect(items[0]).toHaveTextContent(`${localUsers[0].displayName}님이 나를 담당자로 지정했어요`);
+    expect(items[0]).toHaveTextContent(`${localUsers[0].displayName}님이 나를 주 담당자로 지정했어요`);
     expect(items[0]).toHaveTextContent("명찰 인쇄");
     expect(within(items[0]).getByRole("link")).toHaveAttribute("href", `/events/${EVENT}/tasks/${task.taskId}`);
 
@@ -130,7 +130,7 @@ describe("운영자 알림 (#436)", () => {
   });
 
   it("gives the person who assigned no notification", async () => {
-    const task = createTask(EVENT, OWNER, { title: "현수막", assigneeUserIds: [OWNER] });
+    const task = createTask(EVENT, OWNER, { title: "현수막", primaryAssigneeUserId: OWNER });
     if ("code" in task) throw new Error(task.code);
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/notifications`);

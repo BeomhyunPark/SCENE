@@ -8,7 +8,7 @@ import type { EventDetail } from "../api/events";
 import { listOperatorNotifications } from "../api/operatorNotifications";
 import { queryKeys } from "../api/queryKeys";
 import { getScheduleBoard, type ScheduleBoard, type ScheduleItem } from "../api/schedule";
-import { assigneeNames, listTasks, type TaskListItem } from "../api/tasks";
+import { assigneeSummary, listTasks, type TaskListItem } from "../api/tasks";
 import { ButtonLink } from "./ButtonLink";
 import { EventScreen } from "./EventScreen";
 import { EventSettingsLink } from "./EventSettingsLink";
@@ -265,7 +265,7 @@ function NowTasks({ eventId }: { eventId: string }) {
 }
 
 function taskMeta(task: TaskListItem): string {
-  const names = assigneeNames(task.assignees);
+  const names = assigneeSummary(task.assignees);
   const parts = [names ? `담당 ${names}` : "담당 미정"];
   if (task.checklist.total > 0) parts.unshift(`체크 ${task.checklist.done}/${task.checklist.total}`);
   return parts.join(" · ");

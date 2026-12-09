@@ -7,7 +7,7 @@ const OWNER = localUsers[0].userId;
 const STAFF = localUsers[2].userId;
 
 function cancelled(): string {
-  const created = createTask(EVENT, OWNER, { title: "취소할 업무", assigneeUserIds: [OWNER] });
+  const created = createTask(EVENT, OWNER, { title: "취소할 업무", primaryAssigneeUserId: OWNER });
   if ("code" in created) throw new Error(created.code);
   const result = patchTask(EVENT, created.taskId, OWNER, { status: "CANCELLED" });
   if ("code" in result) throw new Error(result.code);
@@ -19,8 +19,9 @@ describe("mock patchTask on a cancelled task (#740)", () => {
 
   it.each([
     ["title", { title: "새 제목" }],
-    ["assignee", { assigneeUserIds: [OWNER, STAFF] }],
-    ["assignee cleared", { assigneeUserIds: [] }],
+    ["assignee", { primaryAssigneeUserId: STAFF }],
+    ["assignee cleared", { primaryAssigneeUserId: null }],
+    ["secondary", { secondaryAssigneeUserIds: [STAFF] }],
     ["due date", { dueDate: "2027-01-10" }],
   ])("rejects a %s change with 409 INVALID_TASK_STATE / TASK_CANCELLED and keeps the task", (_name, body) => {
     const taskId = cancelled();
@@ -44,22 +45,32 @@ describe("mock patchTask on a cancelled task (#740)", () => {
 
 describe("mock assignees (#834)", () => {
   beforeEach(() => resetTaskStore());
+  const MANAGER = localUsers[1].userId;
 
-  it("keeps several assignees by name and bumps the version only when the set changes", () => {
-    const MANAGER = localUsers[1].userId;
-    const created = createTask(EVENT, OWNER, { title: "명찰", assigneeUserIds: [STAFF, MANAGER, STAFF] });
+  it("keeps one primary first, then secondaries, and bumps the version only on a change", () => {
+    const created = createTask(EVENT, OWNER, {
+      title: "명찰",
+      primaryAssigneeUserId: STAFF,
+      secondaryAssigneeUserIds: [MANAGER, STAFF, MANAGER],
+    });
     if ("code" in created) throw new Error(created.code);
-    expect(created.assignees.map((assignee) => assignee.userId).sort()).toEqual([MANAGER, STAFF].sort());
-    const same = patchTask(EVENT, created.taskId, OWNER, { assigneeUserIds: [MANAGER, STAFF] });
-    expect(same).toMatchObject({ version: 0 });
-    const one = patchTask(EVENT, created.taskId, OWNER, { assigneeUserIds: [STAFF] });
-    expect(one).toMatchObject({ version: 1, assignees: [{ userId: STAFF }] });
+    expect(created.assignees).toEqual([
+      { userId: STAFF, displayName: "Local staff", primary: true },
+      { userId: MANAGER, displayName: "Local manager", primary: false },
+    ]);
+    expect(patchTask(EVENT, created.taskId, OWNER, { secondaryAssigneeUserIds: [MANAGER] })).toMatchObject({ version: 0 });
+    // Clearing the primary clears the secondaries too.
+    expect(patchTask(EVENT, created.taskId, OWNER, { primaryAssigneeUserId: null })).toMatchObject({ version: 1, assignees: [] });
   });
 
-  it("refuses the old single assigneeUserId on the new field", () => {
+  it("refuses secondaries without a primary and the old single field", () => {
+    expect(createTask(EVENT, OWNER, { title: "x", secondaryAssigneeUserIds: [STAFF] })).toMatchObject({
+      status: 400,
+      errors: [{ field: "secondaryAssigneeUserIds" }],
+    });
     expect(createTask(EVENT, OWNER, { title: "x", assigneeUserId: STAFF })).toMatchObject({
       status: 400,
-      errors: [{ field: "assigneeUserIds" }],
+      errors: [{ field: "primaryAssigneeUserId" }],
     });
   });
 });

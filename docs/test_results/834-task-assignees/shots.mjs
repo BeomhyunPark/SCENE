@@ -1,4 +1,4 @@
-// #834: 담당자 여러 명 + 지정 알림 캡처 (VITE_API_MOCK=1). 시계는 2027-01-05(서울)로 고정.
+// #834: 주 담당자 + 부담당자, 지정 알림 캡처 (VITE_API_MOCK=1). 시계는 2027-01-05(서울)로 고정.
 // Usage: node shots.mjs <appUrl> <outDir>
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
@@ -48,48 +48,49 @@ for (const size of [1440, 390]) {
     operator.setLifecycle(EVENT, "ACTIVE", 2);
     schedule.setSchedulePeriod(EVENT, "2027-01-22", "2027-01-24");
     const add = (body) => tasks.createTask(EVENT, OWNER, body);
-    const shared = add({ title: "신청서 마감 안내", startDate: "2027-01-04", dueDate: "2027-01-06", assigneeUserIds: [MANAGER, STAFF] });
-    add({ title: "숙소 방 배정", startDate: "2027-01-11", dueDate: "2027-01-15", assigneeUserIds: [OWNER, MANAGER, STAFF] });
-    add({ title: "명찰 주문", dueDate: "2027-01-08", assigneeUserIds: [STAFF] });
+    const shared = add({ title: "신청서 마감 안내", startDate: "2027-01-04", dueDate: "2027-01-06", primaryAssigneeUserId: MANAGER, secondaryAssigneeUserIds: [STAFF] });
+    add({ title: "숙소 방 배정", startDate: "2027-01-11", dueDate: "2027-01-15", primaryAssigneeUserId: MANAGER, secondaryAssigneeUserIds: [OWNER, STAFF] });
+    add({ title: "명찰 주문", dueDate: "2027-01-08", primaryAssigneeUserId: STAFF });
     return { shared: shared.taskId };
   }, { EVENT, OWNER, MANAGER, STAFF });
   await loginAs(page, OWNER);
 
-  // 1. 목록: 담당자 이름이 쉼표로 이어진다.
+  // 1. 목록: "주 담당자 외 n명".
   await go(page, `/events/${EVENT}/tasks?view=list`);
   await page.getByRole("link", { name: /숙소 방 배정/ }).waitFor();
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${outDir}/list-${size}.png`, fullPage: true });
 
-  // 2. 만들기 서랍: 두 명을 고른 상태.
+  // 2. 만들기 서랍: 주 담당자를 고르면 부담당자 칩이 열린다.
   await page.getByRole("button", { name: "업무 추가" }).first().click();
   const drawer = page.getByRole("dialog", { name: "새 업무 만들기" });
   await drawer.waitFor();
   await drawer.getByLabel("업무 제목").fill("간식 구매");
-  const group = drawer.getByRole("group", { name: "담당자" });
-  await group.getByRole("button", { name: "Local manager" }).click();
+  await drawer.getByRole("combobox", { name: "주 담당자" }).click();
+  await page.getByRole("option", { name: "Local manager" }).click();
+  const group = drawer.getByRole("group", { name: "부담당자" });
   await group.getByRole("button", { name: "Local staff" }).click();
+  await group.getByRole("button", { name: "Local owner" }).click();
   await page.waitForTimeout(200);
   await page.screenshot({ path: `${outDir}/create-drawer-${size}.png` });
   await drawer.getByRole("button", { name: "업무 만들기" }).click();
   await drawer.waitFor({ state: "detached" });
   log(size, "created row:", await page.getByRole("link", { name: /간식 구매/ }).textContent());
 
-  // 3. 상세: 칩으로 담당자를 고친다.
+  // 3. 상세: 주 담당자 선택 칸과 부담당자 칩. 칩으로 부담당자를 더한다.
   await go(page, `/events/${EVENT}/tasks/${ids.shared}`);
-  const detailGroup = page.getByRole("group", { name: "담당자" });
+  const detailGroup = page.getByRole("group", { name: "부담당자" });
   await detailGroup.waitFor();
   await detailGroup.getByRole("button", { name: "Local owner" }).click();
-  await page.waitForFunction(() =>
-    document.querySelector('[aria-labelledby="task-detail-assignee"] button[aria-pressed="true"]') &&
-    document.querySelectorAll('[aria-labelledby="task-detail-assignee"] button[aria-pressed="true"]').length === 3,
+  await page.waitForFunction(
+    () => document.querySelectorAll('[aria-labelledby="task-detail-secondary"] button[aria-pressed="true"]').length === 2,
   );
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${outDir}/detail-${size}.png`, fullPage: true });
 
   // 4. 행사 홈의 업무 줄.
   await go(page, `/events/${EVENT}`);
-  await page.getByText(/담당 Local manager, Local staff/).first().waitFor();
+  await page.getByText(/담당 Local manager 외 \d명/).first().waitFor();
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${outDir}/event-home-${size}.png`, fullPage: true });
 
@@ -102,8 +103,19 @@ for (const size of [1440, 390]) {
   log(size, "manager notifications:", (await list.innerText()).replace(/\s+/g, " "));
   await page.screenshot({ path: `${outDir}/notifications-${size}.png`, fullPage: true });
   await list.getByRole("link").first().click();
-  await page.getByRole("group", { name: "담당자" }).waitFor();
+  await page.getByRole("combobox", { name: "주 담당자" }).waitFor();
   log(size, "opened:", page.url());
+
+  // 6. Local staff로 들어가 부담당자 알림을 본다.
+  await loginAs(page, STAFF);
+  await go(page, `/events/${EVENT}`);
+  await page.waitForTimeout(300);
+  await go(page, `/events/${EVENT}/notifications`);
+  const staffList = page.getByRole("list", { name: "알림 목록" });
+  await staffList.waitFor();
+  await page.waitForTimeout(300);
+  log(size, "staff notifications:", (await staffList.innerText()).replace(/\s+/g, " "));
+  await page.screenshot({ path: `${outDir}/notifications-staff-${size}.png`, fullPage: true });
   await ctx.close();
 }
 await browser.close();

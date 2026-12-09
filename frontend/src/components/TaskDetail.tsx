@@ -8,12 +8,13 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import {
-  assigneeNames,
   completeTask,
   deleteTask,
   getTask,
   patchTask,
+  primaryAssignee,
   reopenTask,
+  secondaryAssignees,
   setItemChecked,
   type TaskAssignee,
   type TaskDetail as TaskBody,
@@ -30,6 +31,7 @@ import { blockedCopy, taskFieldCopy, taskStatusLabel } from "./taskCopy";
 import { periodText } from "./taskMonth";
 import "./TaskDetail.css";
 import { RetryButton } from "./RetryButton";
+import { Select } from "./Select";
 
 export function TaskDetail() {
   const { eventId = "", taskId = "" } = useParams();
@@ -218,6 +220,8 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   }
 
   const body = task.data;
+  const primary = primaryAssignee(body.assignees);
+  const secondaries = secondaryAssignees(body.assignees);
   const reasonText = blockedCopy(body.actions.blockedReason);
 
   return (
@@ -309,23 +313,51 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
             <span className={`task-detail__status task-detail__status--${body.status.toLowerCase()}`}>{taskStatusLabel(body.status)}</span>
           </div>
           <div className="task-detail__prop">
-            <span className="task-detail__label" id="task-detail-assignee">
-              담당자
-            </span>
-            {canWrite && operators.data && operators.data.items.length > 0 ? (
-              <AssigneePicker
-                aria-labelledby="task-detail-assignee"
-                options={assigneeOptions(operators.data.items, body.assignees)}
-                value={body.assignees.map((assignee) => assignee.userId)}
-                disabled={pending}
-                onChange={(next) => {
-                  void run(() => patchTask(eventId, taskId, { assigneeUserIds: next }));
+            <label className="task-detail__label" htmlFor="task-detail-assignee">
+              주 담당자
+            </label>
+            {canWrite ? (
+              <Select
+                id="task-detail-assignee"
+                className="task-detail__control"
+                value={primary?.userId ?? ""}
+                options={[
+                  { value: "", label: "담당 없음" },
+                  ...assigneeOptions(operators.data?.items ?? [], body.assignees).map((operator) => ({
+                    value: operator.userId,
+                    label: operator.displayName,
+                  })),
+                ]}
+                onChange={(value) => {
+                  void run(() => patchTask(eventId, taskId, { primaryAssigneeUserId: value === "" ? null : value }));
                 }}
               />
             ) : (
-              <span className="task-detail__value">{assigneeNames(body.assignees) ?? "담당 없음"}</span>
+              <span className="task-detail__value">{primary?.displayName ?? "담당 없음"}</span>
             )}
           </div>
+          {canWrite && primary ? (
+            <div className="task-detail__prop">
+              <span className="task-detail__label" id="task-detail-secondary">
+                부담당자
+              </span>
+              <AssigneePicker
+                aria-labelledby="task-detail-secondary"
+                options={assigneeOptions(operators.data?.items ?? [], secondaries).filter((operator) => operator.userId !== primary.userId)}
+                value={secondaries.map((assignee) => assignee.userId)}
+                disabled={pending}
+                onChange={(next) => {
+                  void run(() => patchTask(eventId, taskId, { secondaryAssigneeUserIds: next }));
+                }}
+              />
+            </div>
+          ) : secondaries.length > 0 ? (
+            // 읽기 전용이거나, 주 담당자가 빠져 부담당자만 남은 업무(#834).
+            <div className="task-detail__prop">
+              <span className="task-detail__label">부담당자</span>
+              <span className="task-detail__value">{secondaries.map((assignee) => assignee.displayName).join(", ")}</span>
+            </div>
+          ) : null}
           {canWrite ? (
             <div
               className="task-detail__dates"
