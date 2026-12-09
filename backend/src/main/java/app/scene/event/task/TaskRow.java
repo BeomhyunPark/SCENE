@@ -10,9 +10,9 @@ public record TaskRow(
     String title,
     String status,
     int version,
-    UUID assigneeUserId,
     UUID completedByUserId,
     Instant completedAt,
     String lifecycleStatus,
     LocalDate startDate,
-    LocalDate dueDate) {}
+    LocalDate dueDate,
+    String description) {}

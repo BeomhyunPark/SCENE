@@ -456,14 +456,20 @@ class OperatorLeaveHttpIT {
     UUID taskId = UUID.randomUUID();
     jdbc.update(
         """
-        INSERT INTO tasks (id, space_id, event_id, title, status, assignee_user_id)
-        VALUES (?, ?, ?, 'Open work', ?, ?)
+        INSERT INTO tasks (id, space_id, event_id, title, status)
+        VALUES (?, ?, ?, 'Open work', ?)
         """,
         taskId,
         spaceId,
         eventId,
-        status,
-        assigneeId);
+        status);
+    if (assigneeId != null) {
+      jdbc.update(
+          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+              + " SELECT space_id, event_id, id, ?, true FROM tasks WHERE id = ?",
+          assigneeId,
+          taskId);
+    }
     return taskId;
   }
 
@@ -534,7 +540,8 @@ class OperatorLeaveHttpIT {
 
   private UUID assignee(UUID taskId) {
     return jdbc.query(
-            "SELECT assignee_user_id FROM tasks WHERE id = ?",
+            "SELECT (SELECT min(a.user_id::text) FROM task_assignees a WHERE a.task_id = t.id)::uuid"
+                + " FROM tasks t WHERE t.id = ?",
             (rs, row) -> rs.getObject(1, UUID.class),
             taskId)
         .getFirst();

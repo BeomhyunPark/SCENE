@@ -10,7 +10,7 @@ import { createForm, setAccepting } from "../mocks/formStore";
 import { notifyOperators } from "../mocks/notificationStore";
 import { setLifecycle } from "../mocks/operatorStore";
 import { reviseApplication, submitPublicApplication } from "../mocks/participantStore";
-import { revokePermissions } from "../mocks/taskStore";
+import { createTask, patchTask, revokePermissions } from "../mocks/taskStore";
 import { notificationHref } from "./notificationHref";
 import { revisionDiff } from "./revisionDiff";
 import { MAX_DELAY_MS, nextDelayMs } from "./useOperatorUpdates";
@@ -72,6 +72,7 @@ describe("polling and badge helpers (#436)", () => {
     expect(notificationHref("e", { ...base, kind: "LIFECYCLE_OVERRIDE", target: { type: "EVENT", id: "e" } })).toBe("/events/e");
     expect(notificationHref("e", { ...base, kind: "STAFF_NOTICE_PUBLISHED", target: { type: "NOTICE", id: "x" } })).toBe("/events/e/notices/x");
     expect(notificationHref("e", { ...base, kind: "STAFF_NOTICE_UPDATED", target: { type: "NOTICE", id: "x" } })).toBe("/events/e/notices/x");
+    expect(notificationHref("e", { ...base, kind: "TASK_ASSIGNED", target: { type: "TASK", id: "t" } })).toBe("/events/e/tasks/t");
     expect(notificationHref("e", { ...base, kind: "SOMETHING_NEW", target: { type: "APPLICATION", id: "a" } })).toBeNull();
   });
 
@@ -108,6 +109,34 @@ describe("polling and badge helpers (#436)", () => {
 });
 
 describe("운영자 알림 (#436)", () => {
+  it("tells a new assignee who assigned them and opens the task (#834)", async () => {
+    const MANAGER = localUsers[1].userId;
+    const task = createTask(EVENT, OWNER, { title: "명찰 인쇄", primaryAssigneeUserId: MANAGER, secondaryAssigneeUserIds: [OWNER] });
+    if ("code" in task) throw new Error(task.code);
+    // Already an assignee: nothing more. Assigning yourself: nothing.
+    patchTask(EVENT, task.taskId, OWNER, { secondaryAssigneeUserIds: [OWNER, MANAGER] });
+    await login({ userId: MANAGER });
+    openApp(`/events/${EVENT}/notifications`);
+
+    const list = await screen.findByRole("list", { name: "알림 목록" }, WAIT);
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent(`${localUsers[0].displayName}님이 나를 주 담당자로 지정했어요`);
+    expect(items[0]).toHaveTextContent("명찰 인쇄");
+    expect(within(items[0]).getByRole("link")).toHaveAttribute("href", `/events/${EVENT}/tasks/${task.taskId}`);
+
+    fireEvent.click(within(items[0]).getByRole("link"));
+    expect(await screen.findByDisplayValue("명찰 인쇄", {}, WAIT)).toBeInTheDocument();
+  });
+
+  it("gives the person who assigned no notification", async () => {
+    const task = createTask(EVENT, OWNER, { title: "현수막", primaryAssigneeUserId: OWNER });
+    if ("code" in task) throw new Error(task.code);
+    await login({ userId: OWNER });
+    openApp(`/events/${EVENT}/notifications`);
+    expect(await screen.findByText(/아직 알림이 없어요/, {}, WAIT)).toBeInTheDocument();
+  });
+
   it("lists merged edits, opens the application, marks it read and clears the badge", async () => {
     const seeded = seedForm();
     const second = reviseApplication(EVENT, seeded.applicationId, { [seeded.nameId]: { text: "김하나둘" } })!;

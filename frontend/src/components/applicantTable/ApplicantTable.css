@@ -57,11 +57,7 @@
   padding-bottom: 8px;
 }
 
-.roster__tools .event-home__export {
-  display: contents;
-}
-
-.roster__tools .event-home__export p {
+.roster__tools > p[role="alert"] {
   margin: 0;
   color: var(--color-text-tertiary);
   font: var(--scene-caption-m);
@@ -437,9 +433,21 @@ th[aria-sort="descending"] .roster__arrow {
   color: var(--color-warning-fg, var(--color-text-secondary));
 }
 
-.roster__tag--done {
-  background: var(--color-success-bg);
-  color: var(--color-success-fg);
+.roster__tag--group {
+  background: var(--color-chip-selected-bg);
+  color: var(--color-chip-selected-text);
+}
+
+.roster__leader {
+  display: inline-block;
+  flex: none;
+  margin-left: 4px;
+  vertical-align: -2px;
+  color: var(--color-warning-fg, var(--color-text-secondary));
+}
+
+.roster__name--leader {
+  font-weight: 700;
 }
 
 .roster__muted {
@@ -552,8 +560,7 @@ th[aria-sort="descending"] .roster__arrow {
     display: none;
   }
 
-  .roster__tools > .scene-button,
-  .roster__tools .event-home__export > .scene-button {
+  .roster__tools > .scene-button {
     flex: 1 1 auto;
   }
 }
@@ -571,6 +578,41 @@ th[aria-sort="descending"] .roster__arrow {
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+/* 보기 방식 (#842): Figma Venture "Tab / Outline Tabs" — 16px 안쪽 여백, 20px 아이콘 + 8px, 14 Medium, 고른 탭은 아래 2px 선. */
+.roster__view-tabs {
+  display: flex;
+  align-self: stretch;
+}
+
+.roster__view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -1px;
+  padding: 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-secondary);
+  font: 500 14px/21px "Noto Sans KR", sans-serif;
+  cursor: pointer;
+}
+
+.roster__view-tab[aria-checked="true"] {
+  border-bottom-color: var(--color-text-primary);
+  color: var(--color-text-primary);
+}
+
+.roster__view-tab:hover {
+  color: var(--color-text-primary);
+}
+
+.roster__view-tab:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
 }
 
 .roster__field--inline {
@@ -798,4 +840,13 @@ th[aria-sort="descending"] .roster__arrow {
   .roster__field--inline .scene-select__trigger {
     min-height: 40px;
   }
+}
+
+/* 묶어 보기 · 줄 간격 belong to the sheet (#842); they sit right of the 보기 방식 switch. */
+.roster__layout-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 0;
 }

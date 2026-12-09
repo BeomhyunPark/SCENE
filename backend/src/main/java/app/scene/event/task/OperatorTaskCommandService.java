@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,9 +36,13 @@ import tools.jackson.databind.JsonNode;
 public class OperatorTaskCommandService {
 
   private static final int TITLE_MAX = 200;
+  static final int DESCRIPTION_MAX = 2000;
   private static final int LABEL_MAX = 200;
   private static final int CHECKLIST_MAX = 20;
+  private static final int ASSIGNEE_MAX = 20;
   private static final String CANCELLED = "CANCELLED";
+  private static final String PRIMARY = TaskCommandService.PRIMARY;
+  private static final String SECONDARIES = TaskCommandService.SECONDARIES;
 
   private final EventAccessGate gate;
   private final TaskCommandService commands;
@@ -74,15 +79,20 @@ public class OperatorTaskCommandService {
     Sorts.parse(sort, Set.of());
     UUID spaceId = opened.location().spaceId();
     long total = tasks.count(spaceId, eventId);
+    List<TaskListRow> rows = tasks.list(spaceId, eventId, request);
+    List<UUID> ids = new ArrayList<>();
+    for (TaskListRow row : rows) {
+      ids.add(row.taskId());
+    }
+    Map<UUID, List<TaskAssignee>> assignees = tasks.assignees(spaceId, eventId, ids);
     List<TaskListItem> items = new ArrayList<>();
-    for (TaskListRow row : tasks.list(spaceId, eventId, request)) {
+    for (TaskListRow row : rows) {
       items.add(
           new TaskListItem(
               row.taskId(),
               row.title(),
               row.status(),
-              row.assigneeUserId(),
-              row.assigneeDisplayName(),
+              assignees.getOrDefault(row.taskId(), List.of()),
               new TaskListItem.Checklist(row.done(), row.total()),
               row.version(),
               row.startDate(),
@@ -109,9 +119,8 @@ public class OperatorTaskCommandService {
     ParsedCreate parsed = parseCreate(body);
     TaskCommandService.requireDateRange(parsed.startDate(), parsed.dueDate());
     UUID spaceId = opened.location().spaceId();
-    if (parsed.assigneeUserId() != null) {
-      requireAssignee(spaceId, eventId, parsed.assigneeUserId());
-    }
+    requireAssignees(
+        spaceId, eventId, parsed.primaryAssigneeUserId(), parsed.secondaryAssigneeUserIds());
     OperatorActor actor = gate.actor(actorId, opened);
     UUID taskId;
     try {
@@ -120,9 +129,11 @@ public class OperatorTaskCommandService {
               spaceId,
               eventId,
               parsed.title(),
-              parsed.assigneeUserId(),
+              parsed.primaryAssigneeUserId(),
+              parsed.secondaryAssigneeUserIds(),
               parsed.startDate(),
               parsed.dueDate(),
+              parsed.description(),
               parsed.checklist(),
               actor);
     } catch (SceneException exception) {
@@ -141,9 +152,11 @@ public class OperatorTaskCommandService {
     }
     requireTaskWrite(opened, actorId);
     TaskPatch patch = parsePatch(body);
-    if (patch.assigneePresent() && patch.assigneeUserId() != null) {
-      requireAssignee(spaceId, eventId, patch.assigneeUserId());
-    }
+    requireAssignees(
+        spaceId,
+        eventId,
+        patch.primaryPresent() ? patch.primaryAssigneeUserId() : null,
+        patch.secondariesPresent() ? patch.secondaryAssigneeUserIds() : List.of());
     OperatorActor actor = gate.actor(actorId, opened);
     try {
       commands.patch(spaceId, eventId, taskId, patch, actor);
@@ -216,9 +229,14 @@ public class OperatorTaskCommandService {
     }
   }
 
-  private void requireAssignee(UUID spaceId, UUID eventId, UUID userId) {
-    if (eventUsers.findRole(spaceId, eventId, userId).isEmpty()) {
-      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "assigneeUserId"));
+  private void requireAssignees(UUID spaceId, UUID eventId, UUID primary, List<UUID> secondaries) {
+    if (primary != null && eventUsers.findRole(spaceId, eventId, primary).isEmpty()) {
+      throw field(PRIMARY);
+    }
+    for (UUID userId : secondaries) {
+      if (eventUsers.findRole(spaceId, eventId, userId).isEmpty()) {
+        throw field(SECONDARIES);
+      }
     }
   }
 
@@ -264,7 +282,8 @@ public class OperatorTaskCommandService {
     }
     TaskRow task = found.get();
     TaskStateResponse.Checklist checklist = checklist(spaceId, eventId, taskId);
-    boolean canWrite = canWrite(spaceId, eventId, task, actor);
+    List<TaskAssignee> assignees = tasks.assignees(spaceId, eventId, taskId);
+    boolean canWrite = canWrite(spaceId, eventId, assignees, actor);
     TaskCommandResponse response =
         new TaskCommandResponse(
             task.id(),
@@ -272,15 +291,15 @@ public class OperatorTaskCommandService {
             task.status(),
             task.version(),
             checklist,
-            task.assigneeUserId(),
-            displayName(task.assigneeUserId()),
+            assignees,
             task.completedByUserId(),
             displayName(task.completedByUserId()),
             task.completedAt(),
             actions(task, checklist, canWrite),
             null,
             task.startDate(),
-            task.dueDate());
+            task.dueDate(),
+            task.description());
     return Optional.of(new CommandView(response, task.lifecycleStatus()));
   }
 
@@ -305,12 +324,16 @@ public class OperatorTaskCommandService {
     return new TaskStateResponse.Checklist(done, rows.size(), views);
   }
 
-  private boolean canWrite(UUID spaceId, UUID eventId, TaskRow task, OperatorActor actor) {
+  private boolean canWrite(
+      UUID spaceId, UUID eventId, List<TaskAssignee> assignees, OperatorActor actor) {
     Optional<String> role = eventUsers.findRole(spaceId, eventId, actor.userId());
     if (role.isEmpty()) {
       return false;
     }
-    boolean assignee = actor.userId().equals(task.assigneeUserId());
+    boolean assignee = false;
+    for (TaskAssignee one : assignees) {
+      assignee |= actor.userId().equals(one.userId());
+    }
     boolean taskWrite =
         PermissionEvaluator.allows(
             Permission.TASK_WRITE,
@@ -387,13 +410,24 @@ public class OperatorTaskCommandService {
     body.put("status", state.status());
     body.put("version", state.version());
     body.put("checklist", checklist);
-    body.put("assigneeUserId", state.assigneeUserId());
-    body.put("assigneeDisplayName", state.assigneeDisplayName());
+    body.put("assignees", assigneeMaps(state.assignees()));
     body.put("completedByUserId", state.completedByUserId());
     body.put("completedByDisplayName", state.completedByDisplayName());
     body.put("completedAt", state.completedAt());
     body.put("actions", actions);
     return body;
+  }
+
+  static List<Map<String, Object>> assigneeMaps(List<TaskAssignee> assignees) {
+    List<Map<String, Object>> out = new ArrayList<>();
+    for (TaskAssignee assignee : assignees) {
+      Map<String, Object> one = new LinkedHashMap<>();
+      one.put("userId", assignee.userId());
+      one.put("displayName", assignee.displayName());
+      one.put("primary", assignee.primary());
+      out.add(one);
+    }
+    return out;
   }
 
   /** {@code get} keeps a JSON null. {@code has} treats that null as absent. */
@@ -409,10 +443,16 @@ public class OperatorTaskCommandService {
     if (title.isEmpty() || title.length() > TITLE_MAX) {
       throw field("title");
     }
-    UUID assignee = null;
-    JsonNode assigneeNode = body.get("assigneeUserId");
-    if (assigneeNode != null && !assigneeNode.isNull()) {
-      assignee = uuid(assigneeNode, "assigneeUserId");
+    rejectOldAssignees(body);
+    UUID primary = null;
+    JsonNode primaryNode = body.get(PRIMARY);
+    if (primaryNode != null && !primaryNode.isNull()) {
+      primary = uuid(primaryNode, PRIMARY);
+    }
+    List<UUID> secondaries = List.of();
+    JsonNode secondaryNode = body.get(SECONDARIES);
+    if (secondaryNode != null && !secondaryNode.isNull()) {
+      secondaries = secondaries(secondaryNode);
     }
     LocalDate startDate = null;
     JsonNode startNode = body.get("startDate");
@@ -424,7 +464,32 @@ public class OperatorTaskCommandService {
     if (dueNode != null && !dueNode.isNull()) {
       dueDate = date(dueNode, "dueDate");
     }
-    return new ParsedCreate(title, assignee, startDate, dueDate, checklist(body.get("checklist")));
+    return new ParsedCreate(
+        title,
+        primary,
+        secondaries,
+        startDate,
+        dueDate,
+        description(body.get("description")),
+        checklist(body.get("checklist")));
+  }
+
+  /**
+   * Optional multi-line text of up to 2000 characters. Line breaks are kept and the outer blank
+   * space is trimmed. An empty or blank string and a JSON null both mean no description.
+   */
+  private static String description(JsonNode node) {
+    if (node == null || node.isNull()) {
+      return null;
+    }
+    if (!node.isString()) {
+      throw field("description");
+    }
+    String text = node.asString().strip();
+    if (text.length() > DESCRIPTION_MAX) {
+      throw field("description");
+    }
+    return text.isEmpty() ? null : text;
   }
 
   /** Optional labels (DEC-100): up to 20 strings of 1-200 characters, trimmed. */
@@ -470,14 +535,20 @@ public class OperatorTaskCommandService {
         throw field("title");
       }
     }
-    boolean assigneePresent = false;
-    UUID assignee = null;
-    JsonNode assigneeNode = body.get("assigneeUserId");
-    if (assigneeNode != null) {
-      assigneePresent = true;
-      if (!assigneeNode.isNull()) {
-        assignee = uuid(assigneeNode, "assigneeUserId");
-      }
+    rejectOldAssignees(body);
+    boolean primaryPresent = false;
+    UUID primary = null;
+    JsonNode primaryNode = body.get(PRIMARY);
+    if (primaryNode != null) {
+      primaryPresent = true;
+      primary = primaryNode.isNull() ? null : uuid(primaryNode, PRIMARY);
+    }
+    boolean secondariesPresent = false;
+    List<UUID> secondaries = List.of();
+    JsonNode secondaryNode = body.get(SECONDARIES);
+    if (secondaryNode != null) {
+      secondariesPresent = true;
+      secondaries = secondaryNode.isNull() ? List.of() : secondaries(secondaryNode);
     }
     boolean statusPresent = false;
     String status = null;
@@ -509,17 +580,53 @@ public class OperatorTaskCommandService {
         dueDate = date(dueNode, "dueDate");
       }
     }
+    boolean descriptionPresent = false;
+    String description = null;
+    JsonNode descriptionNode = body.get("description");
+    if (descriptionNode != null) {
+      descriptionPresent = true;
+      description = description(descriptionNode);
+    }
     return new TaskPatch(
         titlePresent,
         title,
-        assigneePresent,
-        assignee,
+        primaryPresent,
+        primary,
+        secondariesPresent,
+        secondaries,
         statusPresent,
         status,
         startPresent,
         startDate,
         duePresent,
-        dueDate);
+        dueDate,
+        descriptionPresent,
+        description);
+  }
+
+  /**
+   * #834: {@code secondaryAssigneeUserIds} is an array of up to 20 operator ids. Repeats count
+   * once. {@code []} (or {@code null} on a patch) clears them.
+   */
+  private static List<UUID> secondaries(JsonNode node) {
+    if (!node.isArray() || node.size() > ASSIGNEE_MAX) {
+      throw field(SECONDARIES);
+    }
+    Set<UUID> ids = new LinkedHashSet<>();
+    for (JsonNode item : node) {
+      ids.add(uuid(item, SECONDARIES));
+    }
+    return List.copyOf(ids);
+  }
+
+  /**
+   * The single {@code assigneeUserId} of before #834 is refused rather than ignored, so an old
+   * screen never drops an assignment without saying so. It now means the primary.
+   */
+  private static void rejectOldAssignees(JsonNode body) {
+    if (body.get("assigneeUserId") != null) {
+      throw field(PRIMARY);
+    }
   }
 
   private static UUID uuid(JsonNode node, String name) {
@@ -552,17 +659,19 @@ public class OperatorTaskCommandService {
   private static RuntimeException assigneeConstraint(DataIntegrityViolationException exception) {
     Throwable cause = exception.getMostSpecificCause();
     String message = cause.getMessage();
-    if (message != null && message.contains("assignee_user_id")) {
-      return new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "assigneeUserId"));
+    if (message != null && message.contains("task_assignees")) {
+      return field(PRIMARY);
     }
     return exception;
   }
 
   private record ParsedCreate(
       String title,
-      UUID assigneeUserId,
+      UUID primaryAssigneeUserId,
+      List<UUID> secondaryAssigneeUserIds,
       LocalDate startDate,
       LocalDate dueDate,
+      String description,
       List<String> checklist) {}
 
   private record CommandView(TaskCommandResponse response, String lifecycleStatus) {}

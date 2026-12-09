@@ -12,22 +12,27 @@ import {
   deleteTask,
   getTask,
   patchTask,
+  primaryAssignee,
   reopenTask,
+  secondaryAssignees,
   setItemChecked,
+  TASK_DESCRIPTION_MAX,
+  type TaskAssignee,
   type TaskDetail as TaskBody,
   type TaskProgress,
 } from "../api/tasks";
+import { AssigneePicker, type AssigneeOption } from "./AssigneePicker";
 import { BackLink } from "./BackLink";
 import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
-import { Select } from "./Select";
 import { blockedCopy, taskFieldCopy, taskStatusLabel } from "./taskCopy";
 import { periodText } from "./taskMonth";
 import "./TaskDetail.css";
 import { RetryButton } from "./RetryButton";
+import { Select } from "./Select";
 
 export function TaskDetail() {
   const { eventId = "", taskId = "" } = useParams();
@@ -76,6 +81,14 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
     setTitleSource(serverTitle);
     setTitle(serverTitle);
   }
+  // 내용: 칸을 떠날 때 저장한다. 서버 값이 바뀌면 칸도 맞춘다.
+  const serverDescription = task.data?.description ?? "";
+  const [descriptionSource, setDescriptionSource] = useState(serverDescription);
+  const [description, setDescription] = useState(serverDescription);
+  if (serverDescription !== descriptionSource) {
+    setDescriptionSource(serverDescription);
+    setDescription(serverDescription);
+  }
   // 기간 (#475): kept as typed until saved, reset when the server's dates change.
   const serverDates = `${task.data?.startDate ?? ""}|${task.data?.dueDate ?? ""}`;
   const [datesSource, setDatesSource] = useState(serverDates);
@@ -96,6 +109,11 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
       return;
     }
     void run(() => patchTask(eventId, taskId, { title: trimmed }));
+  }
+
+  function saveDescription() {
+    if (description.trim() === serverDescription) return;
+    void run(() => patchTask(eventId, taskId, { description: description.trim() || null }));
   }
 
   function saveDates() {
@@ -216,6 +234,8 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   }
 
   const body = task.data;
+  const primary = primaryAssignee(body.assignees);
+  const secondaries = secondaryAssignees(body.assignees);
   const reasonText = blockedCopy(body.actions.blockedReason);
 
   return (
@@ -249,6 +269,19 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
           ) : (
             <h2 className="task-detail__title">{body.title}</h2>
           )}
+          {canWrite ? (
+            <textarea
+              className="task-detail__description"
+              aria-label="내용"
+              value={description}
+              maxLength={TASK_DESCRIPTION_MAX}
+              placeholder="업무의 목적과 필요한 내용을 입력해 주세요."
+              onChange={(change) => setDescription(change.target.value)}
+              onBlur={saveDescription}
+            />
+          ) : body.description ? (
+            <p className="task-detail__description task-detail__description--read">{body.description}</p>
+          ) : null}
           {notice ? <p className="task-detail__notice" role="status">{notice}</p> : null}
           {alert ? <p className="task-detail__alert" role="alert">{alert}</p> : null}
           {field ? <p className="task-detail__alert" role="alert">{field}</p> : null}
@@ -308,25 +341,50 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
           </div>
           <div className="task-detail__prop">
             <label className="task-detail__label" htmlFor="task-detail-assignee">
-              담당자
+              주 담당자
             </label>
             {canWrite ? (
               <Select
                 id="task-detail-assignee"
                 className="task-detail__control"
-                value={body.assigneeUserId ?? ""}
+                value={primary?.userId ?? ""}
                 options={[
                   { value: "", label: "담당 없음" },
-                  ...(operators.data?.items.map((operator) => ({ value: operator.userId, label: operator.displayName })) ?? []),
+                  ...assigneeOptions(operators.data?.items ?? [], body.assignees).map((operator) => ({
+                    value: operator.userId,
+                    label: operator.displayName,
+                  })),
                 ]}
                 onChange={(value) => {
-                  void run(() => patchTask(eventId, taskId, { assigneeUserId: value === "" ? null : value }));
+                  void run(() => patchTask(eventId, taskId, { primaryAssigneeUserId: value === "" ? null : value }));
                 }}
               />
             ) : (
-              <span className="task-detail__value">{body.assigneeDisplayName ?? "담당 없음"}</span>
+              <span className="task-detail__value">{primary?.displayName ?? "담당 없음"}</span>
             )}
           </div>
+          {canWrite && primary ? (
+            <div className="task-detail__prop">
+              <span className="task-detail__label" id="task-detail-secondary">
+                부담당자
+              </span>
+              <AssigneePicker
+                aria-labelledby="task-detail-secondary"
+                options={assigneeOptions(operators.data?.items ?? [], secondaries).filter((operator) => operator.userId !== primary.userId)}
+                value={secondaries.map((assignee) => assignee.userId)}
+                disabled={pending}
+                onChange={(next) => {
+                  void run(() => patchTask(eventId, taskId, { secondaryAssigneeUserIds: next }));
+                }}
+              />
+            </div>
+          ) : secondaries.length > 0 ? (
+            // 읽기 전용이거나, 주 담당자가 빠져 부담당자만 남은 업무(#834).
+            <div className="task-detail__prop">
+              <span className="task-detail__label">부담당자</span>
+              <span className="task-detail__value">{secondaries.map((assignee) => assignee.displayName).join(", ")}</span>
+            </div>
+          ) : null}
           {canWrite ? (
             <div
               className="task-detail__dates"
@@ -476,4 +534,10 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
 
 function isProgress(value: unknown): value is TaskProgress {
   return typeof value === "object" && value !== null && "taskId" in value && "version" in value && !("title" in value);
+}
+
+/** The event's operators, then any assignee no longer in that list, so they can still be taken off. */
+function assigneeOptions(operators: readonly AssigneeOption[], assignees: readonly TaskAssignee[]): AssigneeOption[] {
+  const known = new Set(operators.map((operator) => operator.userId));
+  return [...operators, ...assignees.filter((assignee) => !known.has(assignee.userId))];
 }

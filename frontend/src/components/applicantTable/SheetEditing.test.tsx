@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App } from "../../App";
 import { login } from "../../api/session";
 import { seedDemoRoster } from "../../mocks/fixtures/demoRoster";
@@ -186,5 +186,38 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
     fireEvent.click(screen.getByRole("button", { name: "굵게 (Ctrl+B)" }));
     await waitFor(() => expect(Object.values(sheetDoc().cells).filter((cell) => cell.f?.b)).toHaveLength(2));
     expect(cellAt(grid, 1, 1)).toHaveStyle({ fontWeight: "700" });
+  });
+
+  it("drags out a range of cells, borders it, and copies it as tab-separated rows (#843)", async () => {
+    seedDemoRoster(3);
+    await login({ userId: OWNER });
+    openApp();
+    const grid = await screen.findByRole("grid", { name: "신청자 명단" });
+    if (!navigator.clipboard) Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn() } });
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    const under = cellAt(grid, 2, 1);
+    const fromPoint = vi.fn(() => under);
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: fromPoint });
+
+    fireEvent.mouseDown(cellAt(grid, 0, 0));
+    fireEvent.mouseMove(window, { buttons: 1, clientX: 10, clientY: 10 });
+    fireEvent.mouseUp(window);
+
+    for (let r = 0; r <= 2; r++) for (let c = 0; c <= 1; c++) expect(cellAt(grid, r, c)).toHaveClass("is-selected");
+    expect(cellAt(grid, 0, 2)).not.toHaveClass("is-selected");
+    expect(cellAt(grid, 0, 0)).toHaveClass("sel-top", "sel-left");
+    expect(cellAt(grid, 2, 1)).toHaveClass("sel-bottom", "sel-right");
+    expect(cellAt(grid, 1, 0)).not.toHaveClass("sel-top");
+
+    // Moving the mouse with the button up afterwards does not change the range.
+    fromPoint.mockReturnValue(cellAt(grid, 0, 2));
+    fireEvent.mouseMove(window, { buttons: 0 });
+    expect(cellAt(grid, 0, 2)).not.toHaveClass("is-selected");
+
+    fireEvent.keyDown(cellAt(grid, 2, 1), { key: "c", ctrlKey: true });
+    await waitFor(() => expect(write).toHaveBeenCalled());
+    const text = write.mock.calls[0][0] as string;
+    expect(text.split("\n")).toHaveLength(3);
+    expect(text.split("\n").every((line) => line.split("\t").length === 2)).toBe(true);
   });
 });

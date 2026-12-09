@@ -192,7 +192,7 @@ class LifecycleAndTaskIT {
     Fixture fx = seed("ACTIVE");
     UUID taskId = insertTask(fx, "TODO");
     UUID itemId = insertItem(fx, taskId);
-    jdbc.update("UPDATE tasks SET assignee_user_id = ? WHERE id = ?", fx.managerId, taskId);
+    reassign(fx.managerId, taskId);
     assertCode(
         ErrorCode.FORBIDDEN,
         () -> tasks.setChecked(fx.spaceId, fx.eventId, taskId, itemId, true, fx.staffActor()));
@@ -486,7 +486,7 @@ class LifecycleAndTaskIT {
     Fixture fx = seed("ACTIVE");
     UUID taskId = insertTask(fx, "TODO");
     UUID itemId = insertItem(fx, taskId);
-    jdbc.update("UPDATE tasks SET assignee_user_id = ? WHERE id = ?", fx.managerId, taskId);
+    reassign(fx.managerId, taskId);
     grantTaskWrite(fx, fx.staffId, "GRANT");
     TaskWriteResult result =
         tasks.setChecked(fx.spaceId, fx.eventId, taskId, itemId, true, fx.staffActor());
@@ -502,7 +502,7 @@ class LifecycleAndTaskIT {
     assertCode(
         ErrorCode.FORBIDDEN,
         () -> tasks.complete(fx.spaceId, fx.eventId, taskId, 0, fx.managerActor()));
-    jdbc.update("UPDATE tasks SET assignee_user_id = ? WHERE id = ?", fx.managerId, taskId);
+    reassign(fx.managerId, taskId);
     TaskWriteResult own = tasks.complete(fx.spaceId, fx.eventId, taskId, 0, fx.managerActor());
     assertThat(own.outcome()).isEqualTo("COMPLETED");
   }
@@ -532,7 +532,7 @@ class LifecycleAndTaskIT {
     Fixture fx = seed("ACTIVE");
     UUID taskId = insertTask(fx, "TODO");
     UUID itemId = insertItem(fx, taskId);
-    jdbc.update("UPDATE tasks SET assignee_user_id = ? WHERE id = ?", fx.managerId, taskId);
+    reassign(fx.managerId, taskId);
     grantTaskWrite(fx, fx.ownerId, "REVOKE");
     TaskWriteResult result =
         tasks.setChecked(fx.spaceId, fx.eventId, taskId, itemId, true, fx.ownerActor());
@@ -762,7 +762,7 @@ class LifecycleAndTaskIT {
     assertCode(
         ErrorCode.FORBIDDEN,
         () -> tasks.complete(fx.spaceId, fx.eventId, taskId, 0, fx.ownerActor()));
-    jdbc.update("UPDATE tasks SET assignee_user_id = ? WHERE id = ?", fx.ownerId, taskId);
+    reassign(fx.ownerId, taskId);
     assertThat(tasks.complete(fx.spaceId, fx.eventId, taskId, 0, fx.ownerActor()).outcome())
         .isEqualTo("COMPLETED");
   }
@@ -1361,14 +1361,20 @@ class LifecycleAndTaskIT {
     UUID taskId = UUID.randomUUID();
     jdbc.update(
         """
-        INSERT INTO tasks (id, space_id, event_id, title, status, assignee_user_id)
-        VALUES (?, ?, ?, 'task', ?, ?)
+        INSERT INTO tasks (id, space_id, event_id, title, status)
+        VALUES (?, ?, ?, 'task', ?)
         """,
         taskId,
         fx.spaceId,
         eventId,
-        status,
-        assignee);
+        status);
+    if (assignee != null) {
+      jdbc.update(
+          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+              + " SELECT space_id, event_id, id, ?, true FROM tasks WHERE id = ?",
+          assignee,
+          taskId);
+    }
     return taskId;
   }
 
@@ -1436,7 +1442,8 @@ class LifecycleAndTaskIT {
 
   private UUID assigneeOf(UUID taskId) {
     return jdbc.query(
-            "SELECT assignee_user_id FROM tasks WHERE id = ?",
+            "SELECT (SELECT min(a.user_id::text) FROM task_assignees a WHERE a.task_id = t.id)::uuid"
+                + " FROM tasks t WHERE t.id = ?",
             (rs, row) -> rs.getObject(1, UUID.class),
             taskId)
         .getFirst();
@@ -1663,5 +1670,15 @@ class LifecycleAndTaskIT {
     OperatorActor staffActor() {
       return new OperatorActor(staffId, null, "STAFF");
     }
+  }
+
+  /** Makes {@code userId} the task's only assignee, as the old single-column UPDATE did (#834). */
+  private void reassign(UUID userId, UUID taskId) {
+    jdbc.update("DELETE FROM task_assignees WHERE task_id = ?", taskId);
+    jdbc.update(
+        "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+            + " SELECT space_id, event_id, id, ?, true FROM tasks WHERE id = ?",
+        userId,
+        taskId);
   }
 }

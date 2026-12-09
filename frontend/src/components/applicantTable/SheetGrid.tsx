@@ -12,6 +12,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { StateStatus } from "./StateStatus";
 import { Link } from "react-router";
 import type { TableRow } from "../../api/applications";
 import { cellKey, type CellFormat } from "../../api/rosterSheet";
@@ -596,6 +597,49 @@ export function SheetGrid({
     window.addEventListener("pointerup", onUp);
   }
 
+  /** Dragging from a cell selects the rectangle up to the cell under the pointer, as in Sheets (#843). */
+  function startDrag(start: Cell) {
+    let last = start;
+    let moved = false;
+    const onMoveEvent = (moveEvent: MouseEvent) => {
+      if ((moveEvent.buttons & 1) === 0) {
+        onUp();
+        return;
+      }
+      const scroller = sheet.current;
+      if (!scroller) return;
+      // Past the edge of the sheet, keep scrolling so the range can grow beyond what is shown.
+      const box = scroller.getBoundingClientRect();
+      if (moveEvent.clientY > box.bottom - 16) scroller.scrollTop += 24;
+      else if (moveEvent.clientY < box.top + headH) scroller.scrollTop -= 24;
+      if (moveEvent.clientX > box.right - 16) scroller.scrollLeft += 24;
+      else if (moveEvent.clientX < box.left + GUTTER) scroller.scrollLeft -= 24;
+      const el = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)?.closest<HTMLElement>("tbody [data-r]");
+      if (!el || !scroller.contains(el)) return;
+      const r = Number(el.dataset.r);
+      const c = Number(el.dataset.c);
+      if (r === last.r && c === last.c) return;
+      last = { r, c };
+      moved = true;
+      setAnchor(r === start.r && c === start.c ? null : start);
+      setActive({ r, c });
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMoveEvent);
+      window.removeEventListener("mouseup", onUp);
+      if (!moved) return;
+      // A drag that ends on a name is a selection, not a click on its link.
+      const swallow = (click: MouseEvent) => {
+        click.preventDefault();
+        click.stopPropagation();
+      };
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
+    };
+    window.addEventListener("mousemove", onMoveEvent);
+    window.addEventListener("mouseup", onUp);
+  }
+
   // Stable handlers so a memoized row re-renders only when its own cells change.
   type Handlers = { pick: (r: number, c: number, extend: boolean, event: ReactMouseEvent) => void; open: (r: number, c: number) => void };
   const handlers = useRef<Handlers>({ pick: () => {}, open: () => {} });
@@ -612,6 +656,8 @@ export function SheetGrid({
       if (extend) setAnchor((before) => before ?? cur);
       else setAnchor(null);
       setActive({ r, c });
+      // A press on a cell (not on the row numbers, not a right click) drags out a range.
+      if (!extend && event.type === "mousedown" && (event.currentTarget as HTMLElement).dataset.r !== undefined) startDrag({ r, c });
     };
     handlers.current.open = (r, c) => {
       if (!lockOf(r, c)) {
@@ -667,6 +713,7 @@ export function SheetGrid({
         activeC={cur.r === index ? cur.c : -1}
         selLeft={(multi || fillArea) && inRange ? range.left : -1}
         selRight={(multi || fillArea) && inRange ? range.right : -1}
+        selEdge={multi && inRange ? (index === range.top ? 1 : 0) | (index === range.bottom ? 2 : 0) : 0}
         fillCols={fillArea && index >= fillArea.top && index <= fillArea.bottom ? [fillArea.left, fillArea.right] : null}
         handleC={!editing && editor.mayWrite && index === range.bottom ? range.right : -1}
         editing={editing && editing.r === index && !editing.bar ? editing : null}
@@ -1287,6 +1334,7 @@ const SheetLine = memo(function SheetLine({
   activeC,
   selLeft,
   selRight,
+  selEdge,
   fillCols,
   handleC,
   editing,
@@ -1312,6 +1360,8 @@ const SheetLine = memo(function SheetLine({
   activeC: number;
   selLeft: number;
   selRight: number;
+  /** Whether this row is the top (1) and/or bottom (2) of a selected range, for its border. */
+  selEdge: number;
   fillCols: [number, number] | null;
   handleC: number;
   editing: Editing | null;
@@ -1373,6 +1423,7 @@ const SheetLine = memo(function SheetLine({
             top={top}
             active={activeC === c}
             selected={selLeft >= 0 && c >= selLeft && c <= selRight}
+            edges={selLeft >= 0 && c >= selLeft && c <= selRight ? selEdge | (c === selLeft ? 4 : 0) | (c === selRight ? 8 : 0) : 0}
             filling={!!fillCols && c >= fillCols[0] && c <= fillCols[1]}
             handle={handleC === c}
             editing={editing && editing.c === c ? editing : null}
@@ -1525,6 +1576,7 @@ function DataCell({
   top,
   active,
   selected,
+  edges,
   filling,
   handle,
   editing,
@@ -1553,6 +1605,8 @@ function DataCell({
   top?: number;
   active: boolean;
   selected: boolean;
+  /** Range border sides this cell draws: top 1, bottom 2, left 4, right 8. */
+  edges: number;
   filling: boolean;
   handle: boolean;
   editing: Editing | null;
@@ -1571,6 +1625,10 @@ function DataCell({
     c === 0 && row ? "roster__person" : "",
     !text && column.type !== "status" ? "roster__muted" : "",
     selected ? "is-selected" : "",
+    edges & 1 ? "sel-top" : "",
+    edges & 2 ? "sel-bottom" : "",
+    edges & 4 ? "sel-left" : "",
+    edges & 8 ? "sel-right" : "",
     active ? "is-active" : "",
     filling ? "is-fill" : "",
     editing ? "is-editing" : "",
@@ -1601,7 +1659,7 @@ function DataCell({
     style,
     onMouseDown: (event: ReactMouseEvent) => {
       if (event.button !== 0) return;
-      if ((event.target as HTMLElement).closest("a,textarea,.sheet-choices")) return;
+      if ((event.target as HTMLElement).closest("textarea,.sheet-choices")) return;
       onPick(r, c, event.shiftKey, event);
     },
     onContextMenu: (event: ReactMouseEvent) => {
@@ -1679,9 +1737,19 @@ function DataCell({
         <span className="roster__avatar" aria-hidden="true">
           {[...text.replace(/^\d+\s+/, "")][0] ?? "?"}
         </span>
-        <Link tabIndex={-1} to={`/events/${eventId}/participants/${row.applicationId}`}>
+        <Link
+          tabIndex={-1}
+          draggable={false}
+          to={`/events/${eventId}/participants/${row.applicationId}`}
+          className={row.group?.leader ? "roster__name--leader" : undefined}
+          onClick={(event) => {
+            // Shift+click extends the range instead of opening a new window.
+            if (event.shiftKey) event.preventDefault();
+          }}
+        >
           {text}
         </Link>
+        {row.group?.leader ? <LeaderMark /> : null}
         {isEdited(row) ? (
           <span className="roster__tag roster__tag--edited" title={editedText(row)}>
             수정됨
@@ -1696,10 +1764,25 @@ function DataCell({
       </td>
     );
   }
+  if (column.type === "group" && row) {
+    return (
+      <td {...common}>
+        {row.group ? (
+          <>
+            <span className="roster__tag roster__tag--group">{row.group.name}</span>
+            {row.group.leader ? <LeaderMark /> : null}
+          </>
+        ) : (
+          text || (operator ? "" : "–")
+        )}
+        {fillHandle}
+      </td>
+    );
+  }
   if (column.type === "status" && row) {
     return (
       <td {...common}>
-        <span className={row.checkedInAt ? "roster__tag roster__tag--done" : "roster__tag"}>{text}</span>
+        <StateStatus row={row} label={text} />
         {fillHandle}
       </td>
     );
@@ -1709,5 +1792,20 @@ function DataCell({
       {text || (operator || isOperatorColumn(column.id) ? "" : "–")}
       {fillHandle}
     </td>
+  );
+}
+
+/** 조장 mark: a small star, spoken as "조장" (the group cell's text reads "2조 · 조장" for copy and search). */
+export function LeaderMark() {
+  return (
+    <svg className="roster__leader" role="img" aria-label="조장" width="14" height="14" viewBox="0 0 20 20" focusable="false">
+      <path
+        d="M10 2.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 7.8l5-.7L10 2.5z"
+        fill="currentColor"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

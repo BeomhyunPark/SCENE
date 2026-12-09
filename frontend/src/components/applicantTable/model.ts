@@ -34,9 +34,12 @@ export type ColumnType =
 export const EDITED = "edited";
 export const EDITED_KEY = "edited";
 
-/** True when the application was changed after the first submit (DEC-078 §4, #437). */
+/**
+ * True when the application was changed after the first submit (DEC-078 §4, #437) and this operator
+ * has not opened it since (#844): opening the detail hides the mark until the next revision.
+ */
 export function isEdited(row: TableRow): boolean {
-  return row.revision > 1;
+  return row.revision > 1 && row.revision > row.seenRevision;
 }
 
 /** A participant an operator added (DEC-088 §3): the first revision was stored by an operator, even after later edits. */
@@ -75,6 +78,10 @@ export type ColumnDef = {
   number?: (row: TableRow) => number | null;
   /** Order of bucket labels found in the rows, when plain text order is wrong (또래). */
   compareBuckets?: (a: string, b: string) => number;
+  /** 중그룹 and 셀: the plain search box matches these (소속) even though they are columns of their own. */
+  affiliation?: boolean;
+  /** 연락처: the list view (#842) puts a phone icon before it. */
+  phone?: boolean;
 };
 
 export type Filter =
@@ -172,16 +179,11 @@ export function buildColumns(table: ApplicationTable): ColumnDef[] {
     },
   ];
 
-  if (middle || cell) {
-    const parts = [middle, cell].filter((column): column is TableColumn => column !== undefined);
-    const text = (row: TableRow) =>
-      parts
-        .map((column) => affiliationOf(column, row.answers[column.fieldId]))
-        .filter((part) => part.length > 0)
-        .join(" · ");
-    columns.push(textColumn("affiliation", "소속", true, text));
+  // 소속 is two columns, 중그룹 and 셀, each filtered and sorted on its own; the search box still reads both.
+  for (const part of [middle, cell]) {
+    if (part) columns.push({ ...questionColumn(part), defaultVisible: true, affiliation: true });
   }
-  if (phone) columns.push({ ...questionColumn(phone), id: phone.fieldId, label: "연락처", defaultVisible: true, countable: false });
+  if (phone) columns.push({ ...questionColumn(phone), id: phone.fieldId, label: "연락처", defaultVisible: true, countable: false, phone: true });
   columns.push({
     id: "status",
     label: "현재 상태",
@@ -216,8 +218,12 @@ export function buildColumns(table: ApplicationTable): ColumnDef[] {
   columns.push(roomColumn(table));
   if (attendance) columns.push({ ...questionColumn(attendance), label: "참석 범위", defaultVisible: true });
   if (table.slots) columns.push(slotColumn(table.slots));
+  const wayIn = byPreset("TRANSPORT_IN");
+  const wayOut = byPreset("TRANSPORT_OUT");
+  if (wayIn) columns.push(transportColumn("transportIn", "가는 편", wayIn, null, byPreset("SHUTTLE_IN")));
+  if (wayOut) columns.push(transportColumn("transportOut", "오는 편", wayOut, wayIn ?? null, byPreset("SHUTTLE_OUT")));
 
-  const used = new Set([name, phone, attendance].filter(Boolean).map((column) => column!.fieldId));
+  const used = new Set([name, phone, attendance, middle, cell, wayIn, wayOut].filter(Boolean).map((column) => column!.fieldId));
   for (const column of [...table.columns].sort((a, b) => a.position - b.position)) {
     if (used.has(column.fieldId)) continue;
     const def = questionColumn(column);
@@ -262,7 +268,7 @@ export function buildColumns(table: ApplicationTable): ColumnDef[] {
     ],
     text: editedText,
     buckets: (row) => (isEdited(row) ? [EDITED_KEY] : []),
-    sortValue: (row) => row.revision,
+    sortValue: (row) => (isEdited(row) ? row.revision : 0),
   });
   columns.push({
     id: "submitted",
@@ -395,6 +401,68 @@ function questionColumn(column: TableColumn): ColumnDef {
   return textColumn(column.fieldId, label, false, cellText);
 }
 
+/** Drivers and riders come back the way they went (DEC-070 §3), the same rule as the 신청 요약. */
+const SAME_BOTH_WAYS = ["opt_car", "opt_ride"];
+
+/**
+ * 가는 편 / 오는 편: the chosen way, with the shuttle rounds after it when the way is the shuttle. 오는 편 of a
+ * driver or rider reads from 가는 편 (`back` is the 가는 편 question then).
+ */
+function transportColumn(
+  id: string,
+  label: string,
+  way: TableColumn,
+  there: TableColumn | null,
+  shuttle: TableColumn | undefined,
+): ColumnDef {
+  const options = new Map<string, string>();
+  for (const bucket of choiceOptions(way)) options.set(bucket.key, bucket.label);
+  if (there) {
+    for (const bucket of choiceOptions(there)) if (!options.has(bucket.key)) options.set(bucket.key, bucket.label);
+  }
+  const keyOf = (row: TableRow): string | null => {
+    if (there) {
+      const went = choiceKeys(there, row.answers[there.fieldId])[0];
+      if (went && SAME_BOTH_WAYS.includes(went)) return went;
+    }
+    return choiceKeys(way, row.answers[way.fieldId])[0] ?? null;
+  };
+  const rounds = (row: TableRow, key: string): string => {
+    if (!shuttle || key !== "opt_shuttle") return "";
+    const labels = new Map(choiceOptions(shuttle).map((bucket) => [bucket.key, bucket.label]));
+    return choiceKeys(shuttle, row.answers[shuttle.fieldId])
+      .map((optionKey) => labels.get(optionKey) ?? "")
+      .filter((text) => text.length > 0)
+      .join(", ");
+  };
+  const text = (row: TableRow) => {
+    const key = keyOf(row);
+    if (key === null) return "";
+    const other = row.answers[way.fieldId]?.other;
+    const base = key === OTHER ? (typeof other === "string" && other ? other : "기타") : (options.get(key) ?? "");
+    const extra = rounds(row, key);
+    return extra ? `${base} · ${extra}` : base;
+  };
+  const order = [...options.keys()];
+  return {
+    id,
+    label,
+    type: "choice",
+    defaultVisible: true,
+    countable: true,
+    options: [...[...options.entries()].map(([key, text]) => ({ key, label: text })), { key: NONE, label: NONE_LABEL }],
+    text,
+    buckets: (row) => {
+      const key = keyOf(row);
+      return key === null ? [] : [key];
+    },
+    sortValue: (row) => {
+      const key = keyOf(row);
+      return key === null ? null : (order.indexOf(key) === -1 ? order.length : order.indexOf(key));
+    },
+  };
+}
+
 function textColumn(id: string, label: string, defaultVisible: boolean, text: (row: TableRow) => string): ColumnDef {
   return {
     id,
@@ -454,14 +522,6 @@ function asAnswer(column: TableColumn, value: Record<string, unknown>): Applicat
     contact: column.contact,
     withheld: false,
   };
-}
-
-/** A middle group or cell answer: the free text, or the chosen option's label (새가족 (등반X) too). */
-function affiliationOf(column: TableColumn, value: Record<string, unknown> | undefined): string {
-  if (typeof value?.optionId === "string") {
-    return column.config.options?.find((option) => option.optionId === value.optionId)?.label ?? "";
-  }
-  return textOf(value).trim();
 }
 
 function textOf(value: Record<string, unknown> | undefined): string {
@@ -537,9 +597,9 @@ export function isActive(filter: Filter | undefined): boolean {
 export function searchMatches(row: TableRow, columns: readonly ColumnDef[], query: string, phoneId: string | null): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
-  for (const id of ["person", "affiliation", MEMO]) {
-    const column = columns.find((item) => item.id === id);
-    if (column && column.text(row).toLowerCase().includes(needle)) return true;
+  for (const column of columns) {
+    if (column.id !== "person" && column.id !== MEMO && !column.affiliation) continue;
+    if (column.text(row).toLowerCase().includes(needle)) return true;
   }
   const digits = needle.replace(/\D/g, "");
   if (phoneId && digits.length > 0 && digits.length === needle.replace(/[\s-]/g, "").length) {

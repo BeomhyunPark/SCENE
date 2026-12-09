@@ -6,7 +6,7 @@ import type { EventDetail } from "../api/events";
 import { getMyPermissions } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
-import { listTasks, type TaskListItem } from "../api/tasks";
+import { assigneeSummary, listTasks, type TaskListItem } from "../api/tasks";
 import { taskSuggester as defaultSuggester } from "../ai/taskSuggestions";
 import type { TaskSuggester } from "../ai/taskSuggestions";
 import { Button } from "./Button";
@@ -73,13 +73,13 @@ function TaskList({
   });
   // 보던 보기와 달은 주소에 둔다(#694): 상세에서 돌아와도 월·보던 달 그대로.
   const [params, setParams] = useSearchParams();
-  const view: View = params.get("view") === "month" ? "month" : "list";
+  const view: View = params.get("view") === "list" ? "list" : "month";
   const monthParam = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(params.get("month") ?? "");
   const shownMonth = monthParam ? { year: Number(monthParam[1]), month: Number(monthParam[2]) } : undefined;
   const setView = (next: View) =>
-    setParams(next === "month" ? { view: "month" } : {}, { replace: true });
+    setParams(next === "month" ? {} : { view: "list" }, { replace: true });
   const setMonth = (next: { year: number; month: number }) =>
-    setParams({ view: "month", month: `${next.year}-${String(next.month).padStart(2, "0")}` }, { replace: true });
+    setParams({ month: `${next.year}-${String(next.month).padStart(2, "0")}` }, { replace: true });
   const location = useLocation();
   const wide = useWideMonth();
   const [today] = useState(() => localDate(Date.now()));
@@ -121,8 +121,8 @@ function TaskList({
               <SegmentedControl
                 label="보기"
                 options={[
-                  { value: "list", label: "목록" },
                   { value: "month", label: "월" },
+                  { value: "list", label: "목록" },
                 ]}
                 value={view}
                 onChange={setView}
@@ -155,13 +155,13 @@ function TaskList({
             {tasks.data.items.some((task) => task.dueDate === null) ? (
               <section className="event-tasks__undated" aria-label="날짜 없는 업무">
                 <h3>날짜 없는 업무</h3>
-                <TaskRows tasks={tasks.data.items.filter((task) => task.dueDate === null)} eventId={eventId} />
+                <TaskRows tasks={tasks.data.items.filter((task) => task.dueDate === null)} eventId={eventId} back={location.search} />
               </section>
             ) : null}
           </>
         ) : null}
         {tasks.data && view === "list" && tasks.data.items.length > 0 ? (
-          <TaskRows tasks={tasks.data.items} eventId={eventId} />
+          <TaskRows tasks={tasks.data.items} eventId={eventId} back={location.search} />
         ) : null}
         {/* 업무를 만들 권한이 없으면 추천 목록도 보이지 않는다: 체크해도 추가할 수 없기 때문이다 (#667). */}
         {!canWrite ? null : open ? (
@@ -180,15 +180,15 @@ function TaskList({
   );
 }
 
-function TaskRows({ tasks, eventId }: { tasks: readonly TaskListItem[]; eventId: string }) {
+function TaskRows({ tasks, eventId, back }: { tasks: readonly TaskListItem[]; eventId: string; back: string }) {
   return (
     <ul className="event-tasks__rows">
       {tasks.map((task) => (
         <li key={task.taskId}>
-          <Link className="scene-press scene-press--card" to={`/events/${eventId}/tasks/${task.taskId}`}>
+          <Link className="scene-press scene-press--card" to={`/events/${eventId}/tasks/${task.taskId}`} state={{ back }}>
             <span className="event-tasks__title">{task.title}</span>
             <span className="event-tasks__badge">{taskStatusLabel(task.status)}</span>
-            <span className="event-tasks__meta">{task.assigneeDisplayName ?? "담당 없음"}</span>
+            <span className="event-tasks__meta">{assigneeSummary(task.assignees) ?? "담당 없음"}</span>
             {task.dueDate ? <span className="event-tasks__period">{periodText(task)}</span> : null}
             {task.checklist.total > 0 ? (
               <span className="event-tasks__meta">

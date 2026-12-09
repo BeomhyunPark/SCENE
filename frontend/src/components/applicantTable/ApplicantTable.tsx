@@ -25,9 +25,14 @@ import {
 } from "./model";
 import { SheetGrid } from "./SheetGrid";
 import { RulesPanel } from "./RulesPanel";
+import { RosterList } from "./RosterList";
+import { ListIcon, TableIcon } from "../Icon";
+import { readLayout, writeLayout, type RosterLayout } from "./rosterLayout";
 import { FIELD_STATE_LABELS } from "../fieldState";
 import { operatorColumns, operatorKey, participantKey, placeOperatorColumns, Workbook, type SheetRowRef } from "./sheet";
 import { useRosterSheet } from "./useRosterSheet";
+import { XlsxExportButton } from "./XlsxExportButton";
+import { buildSheetData } from "./xlsxSheet";
 import "./ApplicantTable.css";
 
 /** A text column offers value checkboxes when it has at most this many distinct answers (또래, 셀). */
@@ -47,8 +52,11 @@ export function ApplicantTable({
   onEdit,
   withdrawnPanel,
   mayWrite = false,
+  exportXlsx,
 }: {
   eventId: string;
+  /** 엑셀로 내려받기 (#846): pass it only for an operator with effective DATA_EXPORT. */
+  exportXlsx?: { eventName: string };
   table: ApplicationTable;
   /** Effective PARTICIPANT_WRITE on an event that is not archived: cells, columns and rows can change (#509). */
   mayWrite?: boolean;
@@ -64,6 +72,7 @@ export function ApplicantTable({
   const [search, setSearch] = useState("");
   const [textFilters, setTextFilters] = useState<Record<string, Filter>>({});
   const [panel, setPanel] = useState<Panel>(null);
+  const [layout, setLayout] = useState<RosterLayout>(readLayout);
 
   const [rulesFor, setRulesFor] = useState<string | null>(null);
   const [filterFor, setFilterFor] = useState<string | null>(null);
@@ -168,8 +177,15 @@ export function ApplicantTable({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-          {actions ? <span className="roster__divider" aria-hidden="true" /> : null}
+          {actions || exportXlsx ? <span className="roster__divider" aria-hidden="true" /> : null}
           {actions}
+          {exportXlsx ? (
+            <XlsxExportButton
+              eventName={exportXlsx.eventName}
+              count={filtered.length}
+              read={() => buildSheetData({ columns: shown, sorted, groupBy, operatorRows, book })}
+            />
+          ) : null}
         </div>
       </div>
 
@@ -234,91 +250,127 @@ export function ApplicantTable({
       {view.tab === "list" ? (
         <>
           <div className="roster__layout" role="group" aria-label="표 모양">
-            <label className="roster__field roster__field--inline">
-              묶어 보기
-              <Select
-                value={groupBy?.id ?? ""}
-                options={[
-                  { value: "", label: "묶지 않음" },
-                  ...columns.filter((column) => column.countable).map((column) => ({ value: column.id, label: column.label })),
-                ]}
-                onChange={(value) => update({ groupBy: value || null })}
-              />
-            </label>
-            <div className="roster__segmented" role="radiogroup" aria-label="줄 간격">
-              {(["comfortable", "compact"] as const).map((density) => (
+            {/* Figma Venture "Tab / Outline Tabs": 20px 아이콘 + 글자, 고른 탭은 아래 2px 선 (#842). */}
+            <div className="roster__view-tabs" role="radiogroup" aria-label="보기 방식">
+              {(["list", "sheet"] as const).map((item) => (
                 <button
-                  key={density}
+                  key={item}
                   type="button"
                   role="radio"
-                  aria-checked={view.density === density}
-                  onClick={() => update({ density })}
+                  className="roster__view-tab"
+                  aria-checked={layout === item}
+                  onClick={() => {
+                    setLayout(item);
+                    writeLayout(item);
+                  }}
                 >
-                  {density === "comfortable" ? "넉넉하게" : "촘촘하게"}
+                  {item === "list" ? <ListIcon /> : <TableIcon />}
+                  {item === "list" ? "목록" : "스프레드시트"}
                 </button>
               ))}
             </div>
+            {layout === "sheet" ? (
+              <div className="roster__layout-tools">
+                <label className="roster__field roster__field--inline">
+                  묶어 보기
+                  <Select
+                    value={groupBy?.id ?? ""}
+                    options={[
+                      { value: "", label: "묶지 않음" },
+                      ...columns.filter((column) => column.countable).map((column) => ({ value: column.id, label: column.label })),
+                    ]}
+                    onChange={(value) => update({ groupBy: value || null })}
+                  />
+                </label>
+                <div className="roster__segmented" role="radiogroup" aria-label="줄 간격">
+                  {(["comfortable", "compact"] as const).map((density) => (
+                    <button
+                      key={density}
+                      type="button"
+                      role="radio"
+                      aria-checked={view.density === density}
+                      onClick={() => update({ density })}
+                    >
+                      {density === "comfortable" ? "넉넉하게" : "촘촘하게"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
-          {panel === "rules" ? (
-            <RulesPanel
+          {layout === "list" ? (
+            <RosterList
+              eventId={eventId}
               columns={shown}
-              rules={doc.rules}
-              initial={rulesFor}
-              mayWrite={editor.mayWrite}
-              onChange={editor.setRules}
-              onClose={() => setPanel(null)}
+              rows={sorted}
+              sorts={view.sorts}
+              onSort={(id) => update({ sorts: toggleSort(view.sorts, id, false) })}
+              onOpen={(row) => navigate(`/events/${eventId}/participants/${row.applicationId}`)}
             />
-          ) : null}
-          <SheetGrid
-            eventId={eventId}
-            onEdit={onEdit}
-            columns={shown}
-            rows={sorted}
-            operatorRows={operatorRows}
-            book={book}
-            editor={editor}
-            summaryRows={filtered}
-            sorts={view.sorts}
-            widths={view.widths}
-            density={view.density}
-            groupBy={groupBy}
-            freeze={view.freeze}
-            onFreeze={(freeze) => update({ freeze })}
-            onSort={(id, add, dir) =>
-              update({ sorts: dir ? [{ id, dir }] : dir === null ? view.sorts.filter((sort) => sort.id !== id) : toggleSort(view.sorts, id, add) })
-            }
-            onResize={(id, width) => update({ widths: { ...view.widths, [id]: width } })}
-            onOpen={(row) => navigate(`/events/${eventId}/participants/${row.applicationId}`)}
-            onHide={(id) => {
-              const visible = shown.map((column) => column.id).filter((item) => item !== id);
-              update({ visible, hidden: id.startsWith("c:") ? [...view.hidden, id] : view.hidden });
-            }}
-            onMove={(id, before) => {
-              const visible = shown.map((column) => column.id).filter((item) => item !== id);
-              const at = before ? visible.indexOf(before) : visible.length;
-              visible.splice(at < 0 ? visible.length : at, 0, id);
-              update({ visible });
-            }}
-            filtered={new Set(Object.keys(filters).filter((id) => isActive(filters[id])))}
-            hiddenColumns={columns.filter((column) => column.type !== "person" && !shownIds.includes(column.id))}
-            onShow={(id, after) => {
-              const visible = shown.map((column) => column.id).filter((item) => item !== id);
-              visible.splice(visible.indexOf(after) + 1, 0, id);
-              update({ visible, hidden: view.hidden.filter((item) => item !== id) });
-            }}
-            onFilter={(id, clear) => {
-              if (clear) {
-                setFilter(id, null);
-                return;
-              }
-              setFilterFor(id);
-              setPanel("filter");
-            }}
-            onRules={(colId) => {
-              setRulesFor(colId);
-              setPanel("rules");
-            }}
-          />
+          ) : (
+            <>
+              {panel === "rules" ? (
+                <RulesPanel
+                  columns={shown}
+                  rules={doc.rules}
+                  initial={rulesFor}
+                  mayWrite={editor.mayWrite}
+                  onChange={editor.setRules}
+                  onClose={() => setPanel(null)}
+                />
+              ) : null}
+              <SheetGrid
+                eventId={eventId}
+                onEdit={onEdit}
+                columns={shown}
+                rows={sorted}
+                operatorRows={operatorRows}
+                book={book}
+                editor={editor}
+                summaryRows={filtered}
+                sorts={view.sorts}
+                widths={view.widths}
+                density={view.density}
+                groupBy={groupBy}
+                freeze={view.freeze}
+                onFreeze={(freeze) => update({ freeze })}
+                onSort={(id, add, dir) =>
+                  update({ sorts: dir ? [{ id, dir }] : dir === null ? view.sorts.filter((sort) => sort.id !== id) : toggleSort(view.sorts, id, add) })
+                }
+                onResize={(id, width) => update({ widths: { ...view.widths, [id]: width } })}
+                onOpen={(row) => navigate(`/events/${eventId}/participants/${row.applicationId}`)}
+                onHide={(id) => {
+                  const visible = shown.map((column) => column.id).filter((item) => item !== id);
+                  update({ visible, hidden: id.startsWith("c:") ? [...view.hidden, id] : view.hidden });
+                }}
+                onMove={(id, before) => {
+                  const visible = shown.map((column) => column.id).filter((item) => item !== id);
+                  const at = before ? visible.indexOf(before) : visible.length;
+                  visible.splice(at < 0 ? visible.length : at, 0, id);
+                  update({ visible });
+                }}
+                filtered={new Set(Object.keys(filters).filter((id) => isActive(filters[id])))}
+                hiddenColumns={columns.filter((column) => column.type !== "person" && !shownIds.includes(column.id))}
+                onShow={(id, after) => {
+                  const visible = shown.map((column) => column.id).filter((item) => item !== id);
+                  visible.splice(visible.indexOf(after) + 1, 0, id);
+                  update({ visible, hidden: view.hidden.filter((item) => item !== id) });
+                }}
+                onFilter={(id, clear) => {
+                  if (clear) {
+                    setFilter(id, null);
+                    return;
+                  }
+                  setFilterFor(id);
+                  setPanel("filter");
+                }}
+                onRules={(colId) => {
+                  setRulesFor(colId);
+                  setPanel("rules");
+                }}
+              />
+            </>
+          )}
         </>
       ) : (
         <CountView

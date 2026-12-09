@@ -91,25 +91,25 @@ class TaskCommandHttpIT {
             "status",
             "version",
             "checklist",
-            "assigneeUserId",
-            "assigneeDisplayName",
+            "assignees",
             "completedByUserId",
             "completedByDisplayName",
             "completedAt",
             "actions",
             "outcome",
             "startDate",
-            "dueDate");
+            "dueDate",
+            "description");
     UUID taskId = UUID.fromString(body.get("taskId").asString());
     assertThat(body.get("title").asString()).isEqualTo("안내");
     assertThat(body.get("status").asString()).isEqualTo("TODO");
     assertThat(body.get("version").asInt()).isZero();
-    assertThat(body.get("assigneeUserId").isNull()).isTrue();
-    assertThat(body.get("assigneeDisplayName").isNull()).isTrue();
+    assertThat(body.get("assignees").isEmpty()).isTrue();
     assertThat(body.get("completedByUserId").isNull()).isTrue();
     assertThat(body.get("completedAt").isNull()).isTrue();
     assertThat(body.get("outcome").isNull()).isTrue();
     assertThat(body.get("startDate").isNull()).isTrue();
+    assertThat(body.get("description").isNull()).isTrue();
     assertThat(body.get("dueDate").isNull()).isTrue();
     assertThat(body.get("checklist").get("done").asInt()).isZero();
     assertThat(body.get("checklist").get("total").asInt()).isZero();
@@ -129,7 +129,7 @@ class TaskCommandHttpIT {
             write(
                     post(tasks(fx.eventId)),
                     owner,
-                    "{\"title\":\"둘째\",\"assigneeUserId\":null}",
+                    "{\"title\":\"둘째\",\"primaryAssigneeUserId\":null}",
                     "req-create-2")
                 .header("Idempotency-Key", "same-key"));
     assertThat(json.readTree(again).get("taskId").asString()).isNotEqualTo(taskId.toString());
@@ -140,13 +140,15 @@ class TaskCommandHttpIT {
             write(
                 post(tasks(fx.eventId)),
                 owner,
-                "{\"title\":\"담당\",\"assigneeUserId\":\"" + fx.managerId + "\"}",
+                "{\"title\":\"담당\",\"primaryAssigneeUserId\":\"" + fx.managerId + "\"}",
                 "req-create-assignee"));
     JsonNode withAssignee = json.readTree(assigned);
     assertThat(withAssignee.get("status").asString()).isEqualTo("TODO");
     assertThat(withAssignee.get("version").asInt()).isZero();
-    assertThat(withAssignee.get("assigneeUserId").asString()).isEqualTo(fx.managerId.toString());
-    assertThat(withAssignee.get("assigneeDisplayName").asString()).isEqualTo("Event Manager");
+    assertThat(withAssignee.get("assignees").get(0).get("userId").asString())
+        .isEqualTo(fx.managerId.toString());
+    assertThat(withAssignee.get("assignees").get(0).get("displayName").asString())
+        .isEqualTo("Event Manager");
     assertThat(withAssignee.get("completedByUserId").isNull()).isTrue();
 
     String detail = ok(read(owner, taskPath(fx.eventId, taskId), "req-detail"));
@@ -234,7 +236,7 @@ class TaskCommandHttpIT {
             write(
                 post(tasks(fx.eventId)),
                 owner,
-                "{\"assigneeUserId\":\"not-a-uuid\"}",
+                "{\"primaryAssigneeUserId\":\"not-a-uuid\"}",
                 "req-title-wins"),
             400,
             "VALIDATION_FAILED",
@@ -246,24 +248,24 @@ class TaskCommandHttpIT {
             write(
                 post(tasks(fx.eventId)),
                 owner,
-                "{\"title\":\" outsider \",\"assigneeUserId\":\"" + outsider + "\"}",
+                "{\"title\":\" outsider \",\"primaryAssigneeUserId\":\"" + outsider + "\"}",
                 "req-outsider"),
             400,
             "VALIDATION_FAILED",
             "req-outsider"),
-        "assigneeUserId");
+        "primaryAssigneeUserId");
     assertField(
         "other-event",
         problem(
             write(
                 post(tasks(fx.eventId)),
                 owner,
-                "{\"title\":\"other\",\"assigneeUserId\":\"" + otherOperator + "\"}",
+                "{\"title\":\"other\",\"primaryAssigneeUserId\":\"" + otherOperator + "\"}",
                 "req-other-operator"),
             400,
             "VALIDATION_FAILED",
             "req-other-operator"),
-        "assigneeUserId");
+        "primaryAssigneeUserId");
     assertThat(taskCount(fx.eventId)).isZero();
 
     String boundary = "나".repeat(200);
@@ -428,7 +430,7 @@ class TaskCommandHttpIT {
             write(
                 patch(taskPath(fx.eventId, todo)),
                 owner,
-                "{\"title\":\"\",\"assigneeUserId\":\"nope\",\"status\":\"DONE\"}",
+                "{\"title\":\"\",\"primaryAssigneeUserId\":\"nope\",\"status\":\"DONE\"}",
                 "req-title-first"),
             400,
             "VALIDATION_FAILED",
@@ -440,12 +442,12 @@ class TaskCommandHttpIT {
             write(
                 patch(taskPath(fx.eventId, todo)),
                 owner,
-                "{\"title\":\"괜찮음\",\"assigneeUserId\":\"nope\",\"status\":\"DONE\"}",
+                "{\"title\":\"괜찮음\",\"primaryAssigneeUserId\":\"nope\",\"status\":\"DONE\"}",
                 "req-assignee-next"),
             400,
             "VALIDATION_FAILED",
             "req-assignee-next"),
-        "assigneeUserId");
+        "primaryAssigneeUserId");
     assertThat(taskTitle(todo)).isEqualTo("할 일");
     assertThat(assignee(todo)).isEqualTo(fx.ownerId);
     problem(
@@ -467,7 +469,7 @@ class TaskCommandHttpIT {
 
     String[] bodies = {
       "{\"title\":\"새 제목\"}",
-      "{\"assigneeUserId\":\"" + fx.staffId + "\"}",
+      "{\"primaryAssigneeUserId\":\"" + fx.staffId + "\"}",
       "{\"dueDate\":\"2027-01-10\"}"
     };
     for (int i = 0; i < bodies.length; i++) {
@@ -575,7 +577,7 @@ class TaskCommandHttpIT {
     assertThat(json.readTree(titled).get("title").asString()).isEqualTo("새 제목");
     assertThat(json.readTree(titled).get("status").asString()).isEqualTo("DOING");
     assertThat(json.readTree(titled).get("version").asInt()).isZero();
-    assertThat(json.readTree(titled).get("assigneeUserId").asString())
+    assertThat(json.readTree(titled).get("assignees").get(0).get("userId").asString())
         .isEqualTo(fx.staffId.toString());
     assertThat(taskVersion(taskId)).isZero();
     assertThat(taskTitle(taskId)).isEqualTo("새 제목");
@@ -608,11 +610,11 @@ class TaskCommandHttpIT {
             write(
                 patch(taskPath(fx.eventId, taskId)),
                 owner,
-                "{\"assigneeUserId\":\"" + fx.managerId + "\"}",
+                "{\"primaryAssigneeUserId\":\"" + fx.managerId + "\"}",
                 "req-assignee"));
-    assertThat(json.readTree(assigned).get("assigneeUserId").asString())
+    assertThat(json.readTree(assigned).get("assignees").get(0).get("userId").asString())
         .isEqualTo(fx.managerId.toString());
-    assertThat(json.readTree(assigned).get("assigneeDisplayName").asString())
+    assertThat(json.readTree(assigned).get("assignees").get(0).get("displayName").asString())
         .isEqualTo("Event Manager");
     assertThat(json.readTree(assigned).get("status").asString()).isEqualTo("DOING");
     assertThat(json.readTree(assigned).get("version").asInt()).isEqualTo(1);
@@ -624,7 +626,7 @@ class TaskCommandHttpIT {
             write(
                 patch(taskPath(fx.eventId, taskId)),
                 owner,
-                "{\"assigneeUserId\":\"" + fx.managerId + "\"}",
+                "{\"primaryAssigneeUserId\":\"" + fx.managerId + "\"}",
                 "req-assignee-same"));
     assertThat(json.readTree(sameAssignee).get("version").asInt()).isEqualTo(1);
 
@@ -633,9 +635,9 @@ class TaskCommandHttpIT {
             write(
                 patch(taskPath(fx.eventId, taskId)),
                 owner,
-                "{\"assigneeUserId\":null}",
+                "{\"primaryAssigneeUserId\":null}",
                 "req-clear"));
-    assertThat(json.readTree(cleared).get("assigneeUserId").isNull()).isTrue();
+    assertThat(json.readTree(cleared).get("assignees").isEmpty()).isTrue();
     assertThat(json.readTree(cleared).get("version").asInt()).isEqualTo(2);
     assertThat(assignee(taskId)).isNull();
     assertThat(auditCount(fx.eventId, AuditActions.TASK_ASSIGNEE_CLEARED)).isZero();
@@ -645,7 +647,7 @@ class TaskCommandHttpIT {
             write(
                 patch(taskPath(fx.eventId, taskId)),
                 owner,
-                "{\"title\":\"함께\",\"assigneeUserId\":\""
+                "{\"title\":\"함께\",\"primaryAssigneeUserId\":\""
                     + fx.ownerId
                     + "\",\"status\":\"CANCELLED\"}",
                 "req-both"));
@@ -659,7 +661,7 @@ class TaskCommandHttpIT {
         write(
             patch(taskPath(fx.eventId, taskId)),
             owner,
-            "{\"assigneeUserId\":\"" + UUID.randomUUID() + "\"}",
+            "{\"primaryAssigneeUserId\":\"" + UUID.randomUUID() + "\"}",
             "req-bad-assignee"),
         400,
         "VALIDATION_FAILED",
@@ -898,8 +900,7 @@ class TaskCommandHttpIT {
             "taskId",
             "title",
             "status",
-            "assigneeUserId",
-            "assigneeDisplayName",
+            "assignees",
             "checklist",
             "version",
             "startDate",
@@ -916,7 +917,8 @@ class TaskCommandHttpIT {
     if (shown.equals(first)) {
       assertThat(summary.get("checklist").get("done").asInt()).isEqualTo(1);
       assertThat(summary.get("checklist").get("total").asInt()).isEqualTo(2);
-      assertThat(summary.get("assigneeDisplayName").asString()).isEqualTo("Event Staff");
+      assertThat(summary.get("assignees").get(0).get("displayName").asString())
+          .isEqualTo("Event Staff");
     }
     String secondPage = ok(read(owner, tasks(fx.eventId) + "?page=1&size=1", "req-page-2"));
     assertThat(json.readTree(secondPage).get("items").get(0).get("taskId").asString())
@@ -1109,7 +1111,8 @@ class TaskCommandHttpIT {
     assertThat(due.get("dueDate").asString()).isEqualTo("2026-12-05");
     assertThat(due.get("version").asInt()).isZero();
     assertThat(due.get("title").asString()).isEqualTo("안내");
-    assertThat(due.get("assigneeUserId").asString()).isEqualTo(fx.staffId.toString());
+    assertThat(due.get("assignees").get(0).get("userId").asString())
+        .isEqualTo(fx.staffId.toString());
     assertThat(taskVersion(taskId)).isZero();
 
     JsonNode start =
@@ -1211,7 +1214,9 @@ class TaskCommandHttpIT {
                 write(
                     patch(taskPath(fx.eventId, taskId)),
                     owner,
-                    "{\"dueDate\":\"2026-12-20\",\"assigneeUserId\":\"" + fx.managerId + "\"}",
+                    "{\"dueDate\":\"2026-12-20\",\"primaryAssigneeUserId\":\""
+                        + fx.managerId
+                        + "\"}",
                     "req-patch-due-assignee")));
     assertThat(withAssignee.get("dueDate").asString()).isEqualTo("2026-12-20");
     assertThat(withAssignee.get("version").asInt()).isEqualTo(1);
@@ -1237,6 +1242,189 @@ class TaskCommandHttpIT {
         .isInstanceOf(DataIntegrityViolationException.class);
     jdbc.update("UPDATE tasks SET due_date = DATE '2026-12-01' WHERE id = ?", taskId);
     assertThat(taskDate(taskId, "due_date")).isEqualTo("2026-12-01");
+  }
+
+  /** The description keeps line breaks, is optional, and is not on the list. */
+  @Test
+  void createStoresDescriptionAndListOmitsIt() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    Cookie owner = login(fx.ownerId);
+
+    JsonNode withText =
+        json.readTree(
+            created(
+                write(
+                    post(tasks(fx.eventId)),
+                    owner,
+                    "{\"title\":\"안내문\",\"description\":\"  첫 줄\\n둘째 줄  \"}",
+                    "req-desc-create")));
+    assertThat(withText.get("description").asString()).isEqualTo("첫 줄\n둘째 줄");
+    UUID withTextId = UUID.fromString(withText.get("taskId").asString());
+    assertThat(taskDescription(withTextId)).isEqualTo("첫 줄\n둘째 줄");
+
+    JsonNode without =
+        json.readTree(
+            created(
+                write(post(tasks(fx.eventId)), owner, "{\"title\":\"빈 업무\"}", "req-desc-none")));
+    assertThat(without.get("description").isNull()).isTrue();
+
+    JsonNode blank =
+        json.readTree(
+            created(
+                write(
+                    post(tasks(fx.eventId)),
+                    owner,
+                    "{\"title\":\"공백\",\"description\":\"   \"}",
+                    "req-desc-blank")));
+    assertThat(blank.get("description").isNull()).isTrue();
+    assertThat(taskDescription(UUID.fromString(blank.get("taskId").asString()))).isNull();
+
+    JsonNode detail =
+        json.readTree(ok(read(owner, taskPath(fx.eventId, withTextId), "req-desc-detail")));
+    assertThat(detail.get("description").asString()).isEqualTo("첫 줄\n둘째 줄");
+
+    JsonNode listed = json.readTree(ok(read(owner, tasks(fx.eventId), "req-desc-list")));
+    assertThat(listed.get("items")).hasSize(3);
+    for (JsonNode item : listed.get("items")) {
+      assertThat(item.has("description")).isFalse();
+    }
+  }
+
+  /** 2000 characters pass. 2001 and a non-string are rejected on {@code description}. */
+  @Test
+  void descriptionLengthAndTypeAreChecked() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    Cookie owner = login(fx.ownerId);
+
+    String max = "가".repeat(2000);
+    JsonNode ok =
+        json.readTree(
+            created(
+                write(
+                    post(tasks(fx.eventId)),
+                    owner,
+                    "{\"title\":\"긴 글\",\"description\":\"" + max + "\"}",
+                    "req-desc-max")));
+    assertThat(ok.get("description").asString()).hasSize(2000);
+
+    assertRejectedCreate(
+        fx, owner, "{\"title\":\"a\",\"description\":\"" + max + "가\"}", "description");
+    assertRejectedCreate(fx, owner, "{\"title\":\"a\",\"description\":5}", "description");
+
+    UUID taskId = task(fx, "안내", "TODO", null);
+    String patchId = "req-desc-patch-long";
+    problem(
+        write(
+            patch(taskPath(fx.eventId, taskId)),
+            owner,
+            "{\"description\":\"" + max + "가\"}",
+            patchId),
+        400,
+        "VALIDATION_FAILED",
+        patchId);
+    assertField("long patch", lastProblem, "description");
+    assertThat(taskDescription(taskId)).isNull();
+  }
+
+  /**
+   * Patch sets, changes, and clears the description without touching the version, keeps it when
+   * absent, and writes no audit row. The text is never in audit_logs.
+   */
+  @Test
+  void patchSetsAndClearsDescriptionWithoutVersionOrAudit() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    UUID taskId = task(fx, "안내", "DOING", fx.staffId);
+    Cookie owner = login(fx.ownerId);
+    int auditBefore = auditCount(fx);
+
+    JsonNode set =
+        json.readTree(
+            ok(
+                write(
+                    patch(taskPath(fx.eventId, taskId)),
+                    owner,
+                    "{\"description\":\"준비물\\n- 테이프\"}",
+                    "req-desc-set")));
+    assertThat(set.get("description").asString()).isEqualTo("준비물\n- 테이프");
+    assertThat(set.get("version").asInt()).isZero();
+    assertThat(taskVersion(taskId)).isZero();
+
+    JsonNode titled =
+        json.readTree(
+            ok(
+                write(
+                    patch(taskPath(fx.eventId, taskId)),
+                    owner,
+                    "{\"title\":\"새 제목\"}",
+                    "req-desc-keep")));
+    assertThat(titled.get("description").asString()).isEqualTo("준비물\n- 테이프");
+
+    JsonNode same =
+        json.readTree(
+            ok(
+                write(
+                    patch(taskPath(fx.eventId, taskId)),
+                    owner,
+                    "{\"description\":\"준비물\\n- 테이프\"}",
+                    "req-desc-same")));
+    assertThat(same.get("description").asString()).isEqualTo("준비물\n- 테이프");
+
+    JsonNode cleared =
+        json.readTree(
+            ok(
+                write(
+                    patch(taskPath(fx.eventId, taskId)),
+                    owner,
+                    "{\"description\":\"\"}",
+                    "req-desc-clear")));
+    assertThat(cleared.get("description").isNull()).isTrue();
+    assertThat(taskDescription(taskId)).isNull();
+
+    ok(
+        write(
+            patch(taskPath(fx.eventId, taskId)),
+            owner,
+            "{\"description\":\"다시\"}",
+            "req-desc-again"));
+    JsonNode nulled =
+        json.readTree(
+            ok(
+                write(
+                    patch(taskPath(fx.eventId, taskId)),
+                    owner,
+                    "{\"description\":null}",
+                    "req-desc-null")));
+    assertThat(nulled.get("description").isNull()).isTrue();
+
+    assertThat(auditCount(fx)).isEqualTo(auditBefore);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE detail::text LIKE '%테이프%'", Integer.class))
+        .isZero();
+  }
+
+  /** A cancelled task is read-only for its description too. */
+  @Test
+  void cancelledTaskRejectsDescriptionChange() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    UUID taskId = task(fx, "안내", "CANCELLED", null);
+    Cookie owner = login(fx.ownerId);
+    String requestId = "req-desc-cancelled";
+    problem(
+        write(patch(taskPath(fx.eventId, taskId)), owner, "{\"description\":\"x\"}", requestId),
+        409,
+        "INVALID_TASK_STATE",
+        requestId);
+    assertThat(taskDescription(taskId)).isNull();
+  }
+
+  private String taskDescription(UUID taskId) {
+    return jdbc.queryForObject("SELECT description FROM tasks WHERE id = ?", String.class, taskId);
+  }
+
+  private int auditCount(Fixture fx) {
+    return jdbc.queryForObject(
+        "SELECT count(*) FROM audit_logs WHERE event_id = ?", Integer.class, fx.eventId);
   }
 
   private void assertRejectedCreate(Fixture fx, Cookie owner, String body, String field)
@@ -1412,15 +1600,21 @@ class TaskCommandHttpIT {
     UUID taskId = UUID.randomUUID();
     jdbc.update(
         """
-        INSERT INTO tasks (id, space_id, event_id, title, status, assignee_user_id)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO tasks (id, space_id, event_id, title, status)
+        VALUES (?, ?, ?, ?, ?)
         """,
         taskId,
         fx.spaceId,
         fx.eventId,
         title,
-        status,
-        assignee);
+        status);
+    if (assignee != null) {
+      jdbc.update(
+          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+              + " SELECT space_id, event_id, id, ?, true FROM tasks WHERE id = ?",
+          assignee,
+          taskId);
+    }
     return taskId;
   }
 
@@ -1456,7 +1650,10 @@ class TaskCommandHttpIT {
 
   private UUID assignee(UUID taskId) {
     return jdbc.queryForObject(
-        "SELECT assignee_user_id FROM tasks WHERE id = ?", UUID.class, taskId);
+        "SELECT (SELECT min(a.user_id::text) FROM task_assignees a WHERE a.task_id = t.id)::uuid"
+            + " FROM tasks t WHERE t.id = ?",
+        UUID.class,
+        taskId);
   }
 
   private UUID completedBy(UUID taskId) {

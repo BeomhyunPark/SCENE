@@ -1956,6 +1956,17 @@ DEC-054~059와 [#12 사용자 답변](https://github.com/BeomhyunPark/SCENE/issu
 
 [#31 계약 초안](https://github.com/BeomhyunPark/SCENE/issues/31#issuecomment-5946042935), [#31 결정 기록 (10/2 현)](https://github.com/BeomhyunPark/SCENE/issues/31#issuecomment-5946079736), [#30 정합 메모](https://github.com/BeomhyunPark/SCENE/issues/31#issuecomment-5946074503).
 
+### Follow-up (2026-12-08): 업무 담당자는 주 담당자 한 명과 부담당자 여러 명, 지정되면 알림 (#834)
+
+사용자 결정(2026-12-08): 처음엔 "여러 명"이었고, 같은 날 "주 담당자 1명 밑에 부담당자 여러 명"으로 정했다. 아래 네 가지는 사용자가 추천안을 골랐다.
+
+- 저장은 `task_assignees`(업무·운영자 한 쌍에 한 행, `is_primary`로 주 담당자 표시, 업무당 주 담당자 하나). 예전 `tasks.assignee_user_id`는 주 담당자로 옮긴 뒤 지웠다. API는 요청 `primaryAssigneeUserId`·`secondaryAssigneeUserIds`, 응답 `assignees`([api.md 업무](../../backend/docs/api.md#업무)).
+- 부담당자는 주 담당자가 있을 때만 둔다. 주 담당자를 비우면 부담당자도 같이 비운다.
+- 주 담당자가 운영자에서 빠지거나 공간을 떠나면 주 담당자 칸만 빈다. 부담당자를 자동으로 올리지 않는다. 누구를 올릴지는 운영자가 정한다.
+- 체크·완료·다시 열기의 담당자 예외는 주·부 상관없이 담당자면 된다. 탈퇴 막기(`RESPONSIBILITY`)도 주·부 상관없이 열린 업무 담당이면 막는다. 회고 초안 숫자는 업무 수라서 담당자 수와 상관없다. `TASK_ASSIGNEE_CLEARED`는 업무마다 한 줄이고 detail에 `primary`를 더했다.
+- 지정 알림은 행사 운영자 알림(DEC-080 §7)의 `TASK_ASSIGNED`. "…님이 나를 주 담당자로 지정했어요" / "…부담당자로 지정했어요" · 업무 제목. 지정한 본인, 이미 담당자인 사람(주 담당자에서 부담당자로 내려간 사람 포함)에게는 없다. 부담당자에서 주 담당자로 올라간 사람은 받는다. 휴대폰 푸시·이메일은 없다. 조직 알림(DEC-102)이 아니라 행사 알림에 둔 이유: 조직 알림은 조직 `OWNER`만 받아 담당자 대부분에게 닿지 않는다.
+- 목록·행사 홈은 "김하나 외 2명"(주 담당자가 빠져 부담당자만 남으면 "부담당자 2명"). 상세는 주 담당자 선택 칸과 부담당자 칩.
+
 ---
 
 ## DEC-063 — 행사 lifecycle command는 다섯 전이만 쓰고 보관 중 접근 추가는 막는다
@@ -4247,6 +4258,7 @@ DEC-072 §6은 일반 참가자에게 조원 명단을 주지 않고 조장에�
 - 운영자 수정: `PARTICIPANT_READ`를 가진 **다른** 운영자에게 `APPLICATION_REVISED`(제목 "고친 운영자님이 OO님의 신청 내역을 수정했어요"(Follow-up 2026-11-25), 본문 = 바뀐 질문 제목). 고친 운영자 자신은 받지 않는다. 종류를 새로 만들지 않아 알림함의 이동 경로·합치기를 그대로 쓴다(참가자 수정과 한 줄로 합쳐질 수 있고, 누가 고쳤는지는 revision 목록에서 본다).
 - 직접 추가: 다른 운영자에게 `APPLICATION_ADDED`(제목 "OO님을 운영자가 직접 추가했어요"). 추가한 운영자 자신은 받지 않는다.
 - 참가 현황 표 "수정됨"(A6)은 지금처럼 `revision > 1`이고, `revisedBy: OPERATOR`면 "운영자"가 보인다. 표 행의 `addedByOperator`(그 참가자의 첫 revision을 운영자가 저장했는지)면 "직접 추가" 표시이고, 고친 뒤에도 "수정됨"과 함께 남는다(#699).
+  - Follow-up 2026-12-08(#844, 사용자 결정): "수정됨"은 운영자마다 따로다. 그 운영자가 신청 상세를 열어 보면 사라지고, 다시 고쳐져 revision이 커지면 다시 보인다. 서버가 운영자별로 열어 본 revision(`application_seen_revisions`, V40)을 저장하고 표 행에 `seenRevision`으로 내려준다. "수정" 열의 거르기·세기·정렬도 같은 기준이다. 읽음 표시라 끝난·보관된 행사에서도 기록하고, 감사·내보내기에는 넣지 않는다.
 - revision 목록은 `revisedByDisplayName`(고친 운영자 이름)을 더해 "운영자 OOO가 고침"·"운영자 OOO가 추가"로 보인다.
 
 **7. 조장 보기(F2).** `operatorEdited`(그 질문을 마지막으로 바꾼 revision이 운영자)와 `revisedByOperator`(지금 revision을 운영자가 저장)는 DEC-083 Follow-up의 계산 그대로 실제 값이 나온다. 직접 추가된 첫 revision은 `changes`가 비어 `operatorEdited`가 `false`이고, `revisedByOperator`는 `revision > 1`일 때만 `true`다("고친 값"만 표시한다).
