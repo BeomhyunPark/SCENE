@@ -938,6 +938,7 @@ curl -sS \
   "title": "안내문",
   "primaryAssigneeUserId": "…",
   "secondaryAssigneeUserIds": ["…"],
+  "description": "인쇄소에 전화\n오후 3시 전 수령",
   "checklist": ["출력", "배포"]
 }
 ```
@@ -945,6 +946,8 @@ curl -sS \
 `checklist`는 선택이다(DEC-100). 문자열 배열이고 최대 20개, 각 1~200자이며 앞뒤 공백은 잘린다. 순서대로 `position` 0부터 체크 안 된 항목이 업무와 같은 트랜잭션에서 만들어진다. 어긋나면 `400`이고 필드는 `checklist`다.
 
 `title`은 필수다. 앞뒤 공백은 잘리고, 빈 문자열과 200자를 넘는 값은 `400`이다. `primaryAssigneeUserId`를 생략하거나 `null`이면 담당자가 없다. 담당자 규칙은 위와 같다. 만든 사람이 아닌 담당자에게는 [운영자 알림](#운영자-알림갱신-확인) `TASK_ASSIGNED`가 간다.
+
+`description`은 선택이다. 여러 줄 문자열이고 줄바꿈은 그대로 둔다. 앞뒤 공백은 잘리고, 2000자를 넘거나 문자열이 아니면 `400`이고 필드는 `description`이다. 생략하거나 `null`이거나 공백뿐이면 내용이 없는 업무다.
 
 `201` 본문은 상세와 같다. `outcome`은 `null`이다. 새 업무 상태는 `TODO`, `version`은 0이다.
 
@@ -985,9 +988,14 @@ curl -sS \
     "canReopen": false,
     "blockedReason": null
   },
-  "outcome": null
+  "outcome": null,
+  "startDate": null,
+  "dueDate": null,
+  "description": null
 }
 ```
+
+`description`은 업무 내용이다. 없으면 `null`이다. 목록에는 싣지 않는다.
 
 `actions`는 이 호출자에게 지금 가능한 진행 동작이다. `blockedReason`은 `FORBIDDEN`, `EVENT_ARCHIVED`, `TASK_CANCELLED`, `TASK_DONE`, `CHECKLIST_INCOMPLETE` 중 하나이거나 `null`이다. 쓸 수 없는 사람이 상세를 열면 본문은 `200`이고 `blockedReason`이 `FORBIDDEN`이다. 쓰기 요청 자체는 `403`이다.
 
@@ -1001,8 +1009,9 @@ curl -sS \
 | `primaryAssigneeUserId` | UUID면 주 담당자를 바꾼다(부담당자였던 사람이면 부담당자에서 빠진다). `null`이면 주 담당자를 지우고, `secondaryAssigneeUserIds`를 함께 보내지 않으면 부담당자도 지운다. 생략하면 그대로다 |
 | `secondaryAssigneeUserIds` | 부담당자 전체를 이 배열로 바꾼다(순서·중복은 상관없다). `[]`이나 `null`이면 모두 지운다. 생략하면 그대로다. 합친 결과에 주 담당자가 없으면 `400` |
 | `status` | 문자열 `CANCELLED`만 받는다. 다른 상태로 바꾸는 값은 `400`이다 |
+| `description` | 생성과 같은 규칙(2000자, 줄바꿈 유지). 빈 문자열·공백뿐·`null`이면 내용을 지운다. 생략하면 그대로다 |
 
-제목만 바뀌면 `version`은 그대로다. 주 담당자나 부담당자가 실제로 바뀌거나 실제로 `CANCELLED`로 바뀌면 `version`이 1 증가한다. 새 주 담당자(부담당자에서 올라온 사람 포함)와 원래 담당자가 아니던 새 부담당자에게 운영자 알림 `TASK_ASSIGNED`가 간다. 바꾼 본인과, 주 담당자에서 부담당자로 내려간 사람에게는 가지 않는다. 이미 취소된 업무에 다시 `CANCELLED`를 주면 상태 변화로 세지 않는다. 바뀌는 값이 없으면 저장하지 않고 현재 상세를 `200`으로 돌려준다.
+제목이나 내용만 바뀌면 `version`은 그대로다. 주 담당자나 부담당자가 실제로 바뀌거나 실제로 `CANCELLED`로 바뀌면 `version`이 1 증가한다. 새 주 담당자(부담당자에서 올라온 사람 포함)와 원래 담당자가 아니던 새 부담당자에게 운영자 알림 `TASK_ASSIGNED`가 간다. 바꾼 본인과, 주 담당자에서 부담당자로 내려간 사람에게는 가지 않는다. 이미 취소된 업무에 다시 `CANCELLED`를 주면 상태 변화로 세지 않는다. 바뀌는 값이 없으면 저장하지 않고 현재 상세를 `200`으로 돌려준다.
 
 보관된 행사는 `409 EVENT_ARCHIVED`다. 이 409에는 `eventStatus`와 `task`가 있다. `task`는 상세에서 `title`과 `outcome`을 뺀 모양이다.
 
@@ -4129,7 +4138,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 이름 상수는 `common/audit/AuditActions`에 있다. 업무 진행의 네 이름은 그 클래스 밖에 있고, `TaskProgressService`가 문자열로 넣는다. `OWNER_TRANSFER_ACCEPTED`도 그 클래스 밖에 있고, `OwnerTransferService`가 문자열로 넣는다. detail은 `transferId`, `toUserId`, `recipientPriorRole`, `deletedOverrides`다. actor는 받는 사람이다.
 
-남기지 않는 명령: 공지 `DRAFT` 만들기·고치기·지우기와 고정만 바꾸기(공지 제목·본문은 어느 detail에도 없다), 로그인과 로그아웃, 초대 생성·재발송·취소·미리보기·수락, 업무 생성·수정·삭제, 탈퇴 미리보기, 막힌 탈퇴, 소유권 이전의 요청·거절·취소와 다시 수락. 업무 수정으로 `CANCELLED`가 되거나 담당이 바뀌어도 감사 로그는 없다.
+남기지 않는 명령: 공지 `DRAFT` 만들기·고치기·지우기와 고정만 바꾸기(공지 제목·본문은 어느 detail에도 없다), 로그인과 로그아웃, 초대 생성·재발송·취소·미리보기·수락, 업무 생성·수정·삭제(업무 `description` 본문은 어느 detail에도 없다), 탈퇴 미리보기, 막힌 탈퇴, 소유권 이전의 요청·거절·취소와 다시 수락. 업무 수정으로 `CANCELLED`가 되거나 담당이 바뀌어도 감사 로그는 없다.
 
 담당이 비워지며 로그가 남는 경우는 운영자 제거와 공간 탈퇴다. `TASK_ASSIGNEE_CLEARED`의 detail은 `taskId`, `previousAssigneeUserId`, `primary`(주 담당자였는지, #834), `reason`, `version`이다. `version`은 비운 뒤의 값이다. `reason`은 제거면 `운영자 제거`, 탈퇴면 `이탈`이다. `EVENT_ACCESS_REVOKED`의 detail은 대상 `userId`와 지워진 override인 `deletedOverrides`다. 탈퇴의 actor는 떠나는 사람이고, 운영자 제거의 actor는 그 제거를 호출한 사람이다. 유지한 행사에는 두 `action`이 없다.
 

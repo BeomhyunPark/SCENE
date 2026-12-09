@@ -8,7 +8,8 @@ import java.util.UUID;
  * Fields present on one PATCH. A present primary assignee replaces the stored one; null clears it
  * and, unless secondaries are also sent, the secondaries too. A present secondary list replaces the
  * stored one (#834). A present status has already been limited to {@code CANCELLED}. A present date
- * may be null, which clears it. The date range is checked after merging with the stored row.
+ * may be null, which clears it. The date range is checked after merging with the stored row. A
+ * present description may be null, which clears it.
  */
 public record TaskPatch(
     boolean titlePresent,
@@ -22,4 +23,6 @@ public record TaskPatch(
     boolean startDatePresent,
     LocalDate startDate,
     boolean dueDatePresent,
-    LocalDate dueDate) {}
+    LocalDate dueDate,
+    boolean descriptionPresent,
+    String description) {}

@@ -26,6 +26,7 @@ import {
 import { SheetGrid } from "./SheetGrid";
 import { RulesPanel } from "./RulesPanel";
 import { RosterList } from "./RosterList";
+import { ListIcon, TableIcon } from "../Icon";
 import { readLayout, writeLayout, type RosterLayout } from "./rosterLayout";
 import { FIELD_STATE_LABELS } from "../fieldState";
 import { linkTabs, operatorColumns, operatorKey, participantKey, placeOperatorColumns, ROSTER_TAB, Workbook, type SheetRowRef } from "./sheet";
@@ -281,19 +282,22 @@ export function ApplicantTable({
       {view.tab === "list" ? (
         <>
           <div className="roster__layout" role="group" aria-label="표 모양">
-            <div className="roster__segmented" role="radiogroup" aria-label="보기 방식">
-              {(["sheet", "list"] as const).map((item) => (
+            {/* Figma Venture "Tab / Outline Tabs": 20px 아이콘 + 글자, 고른 탭은 아래 2px 선 (#842). */}
+            <div className="roster__view-tabs" role="radiogroup" aria-label="보기 방식">
+              {(["list", "sheet"] as const).map((item) => (
                 <button
                   key={item}
                   type="button"
                   role="radio"
+                  className="roster__view-tab"
                   aria-checked={layout === item}
                   onClick={() => {
                     setLayout(item);
                     writeLayout(item);
                   }}
                 >
-                  {item === "sheet" ? "스프레드시트로 보기" : "목록으로 보기"}
+                  {item === "list" ? <ListIcon /> : <TableIcon />}
+                  {item === "list" ? "목록" : "스프레드시트"}
                 </button>
               ))}
             </div>
@@ -331,6 +335,8 @@ export function ApplicantTable({
               eventId={eventId}
               columns={shown}
               rows={sorted}
+              sorts={view.sorts}
+              onSort={(id) => update({ sorts: toggleSort(view.sorts, id, false) })}
               onOpen={(row) => navigate(`/events/${eventId}/participants/${row.applicationId}`)}
             />
           ) : openTab && openEditor ? (
