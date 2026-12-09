@@ -2,6 +2,7 @@ package app.scene.event.task;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -15,8 +16,7 @@ public record TaskCommandResponse(
     String status,
     int version,
     TaskStateResponse.Checklist checklist,
-    UUID assigneeUserId,
-    String assigneeDisplayName,
+    List<TaskAssignee> assignees,
     UUID completedByUserId,
     String completedByDisplayName,
     Instant completedAt,

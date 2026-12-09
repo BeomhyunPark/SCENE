@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import type { TaskListItem } from "../api/tasks";
+import { assigneeSummary, type TaskListItem } from "../api/tasks";
 import { ChevronLeftIcon, ChevronRightIcon } from "./Icon";
 import { IconButton } from "./IconButton";
 import { Button } from "./Button";
@@ -84,7 +84,7 @@ export function TaskMonth({
         key={task.taskId}
         type="button"
         className={classes.join(" ")}
-        title={`${task.title} · ${periodText(task)} · ${taskStatusLabel(task.status)}`}
+        title={[task.title, periodText(task), taskStatusLabel(task.status), assigneeSummary(task.assignees)].filter(Boolean).join(" · ")}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={() => onOpen(task.taskId)}
       >

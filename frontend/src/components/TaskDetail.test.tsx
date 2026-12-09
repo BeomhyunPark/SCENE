@@ -33,8 +33,7 @@ function progress(overrides: Record<string, unknown>) {
     status: "TODO",
     version: 1,
     checklist: { done: 2, total: 2, items: [] },
-    assigneeUserId: null,
-    assigneeDisplayName: null,
+    assignees: [],
     completedByUserId: null,
     completedByDisplayName: null,
     completedAt: null,
@@ -67,6 +66,24 @@ async function renameTo(value: string) {
 }
 
 describe("task detail", () => {
+  it("sets the primary assignee, then adds and removes secondaries one chip at a time (#834)", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    const select = await screen.findByRole("combobox", { name: "주 담당자" });
+    expect(screen.queryByRole("group", { name: "부담당자" })).not.toBeInTheDocument();
+    fireEvent.click(select);
+    fireEvent.click(await screen.findByRole("option", { name: "Local manager" }));
+    const group = await screen.findByRole("group", { name: "부담당자" });
+    fireEvent.click(await within(group).findByRole("button", { name: "Local staff" }));
+    await waitFor(() => expect(within(group).getByRole("button", { name: "Local staff" })).toHaveAttribute("aria-pressed", "true"));
+    const patches = operatorRequests.filter((request) => request.method === "PATCH" && request.url.endsWith(taskId));
+    expect(patches.at(-2)?.body).toEqual({ primaryAssigneeUserId: localUsers[1].userId });
+    expect(patches.at(-1)?.body).toEqual({ secondaryAssigneeUserIds: [localUsers[2].userId] });
+    fireEvent.click(within(group).getByRole("button", { name: "Local staff" }));
+    await waitFor(() => expect(within(group).getByRole("button", { name: "Local staff" })).toHaveAttribute("aria-pressed", "false"));
+    expect(operatorRequests.filter((request) => request.method === "PATCH").at(-1)?.body).toEqual({ secondaryAssigneeUserIds: [] });
+  });
+
   it("treats already done as a quiet success", async () => {
     server.use(
       http.post("/api/v1/operator/events/:eventId/tasks/:taskId/complete", () =>
@@ -197,7 +214,7 @@ describe("task detail", () => {
     await waitFor(() => expect(screen.queryByRole("textbox", { name: "업무 제목" })).not.toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "업무 취소" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("시작일")).not.toBeInTheDocument();
-    expect(screen.queryByRole("combobox", { name: "담당자" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "주 담당자" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "업무 삭제" })).toBeInTheDocument();
   });
 

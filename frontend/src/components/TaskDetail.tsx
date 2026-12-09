@@ -12,22 +12,26 @@ import {
   deleteTask,
   getTask,
   patchTask,
+  primaryAssignee,
   reopenTask,
+  secondaryAssignees,
   setItemChecked,
+  type TaskAssignee,
   type TaskDetail as TaskBody,
   type TaskProgress,
 } from "../api/tasks";
+import { AssigneePicker, type AssigneeOption } from "./AssigneePicker";
 import { BackLink } from "./BackLink";
 import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
-import { Select } from "./Select";
 import { blockedCopy, taskFieldCopy, taskStatusLabel } from "./taskCopy";
 import { periodText } from "./taskMonth";
 import "./TaskDetail.css";
 import { RetryButton } from "./RetryButton";
+import { Select } from "./Select";
 
 export function TaskDetail() {
   const { eventId = "", taskId = "" } = useParams();
@@ -216,6 +220,8 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   }
 
   const body = task.data;
+  const primary = primaryAssignee(body.assignees);
+  const secondaries = secondaryAssignees(body.assignees);
   const reasonText = blockedCopy(body.actions.blockedReason);
 
   return (
@@ -308,25 +314,50 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
           </div>
           <div className="task-detail__prop">
             <label className="task-detail__label" htmlFor="task-detail-assignee">
-              담당자
+              주 담당자
             </label>
             {canWrite ? (
               <Select
                 id="task-detail-assignee"
                 className="task-detail__control"
-                value={body.assigneeUserId ?? ""}
+                value={primary?.userId ?? ""}
                 options={[
                   { value: "", label: "담당 없음" },
-                  ...(operators.data?.items.map((operator) => ({ value: operator.userId, label: operator.displayName })) ?? []),
+                  ...assigneeOptions(operators.data?.items ?? [], body.assignees).map((operator) => ({
+                    value: operator.userId,
+                    label: operator.displayName,
+                  })),
                 ]}
                 onChange={(value) => {
-                  void run(() => patchTask(eventId, taskId, { assigneeUserId: value === "" ? null : value }));
+                  void run(() => patchTask(eventId, taskId, { primaryAssigneeUserId: value === "" ? null : value }));
                 }}
               />
             ) : (
-              <span className="task-detail__value">{body.assigneeDisplayName ?? "담당 없음"}</span>
+              <span className="task-detail__value">{primary?.displayName ?? "담당 없음"}</span>
             )}
           </div>
+          {canWrite && primary ? (
+            <div className="task-detail__prop">
+              <span className="task-detail__label" id="task-detail-secondary">
+                부담당자
+              </span>
+              <AssigneePicker
+                aria-labelledby="task-detail-secondary"
+                options={assigneeOptions(operators.data?.items ?? [], secondaries).filter((operator) => operator.userId !== primary.userId)}
+                value={secondaries.map((assignee) => assignee.userId)}
+                disabled={pending}
+                onChange={(next) => {
+                  void run(() => patchTask(eventId, taskId, { secondaryAssigneeUserIds: next }));
+                }}
+              />
+            </div>
+          ) : secondaries.length > 0 ? (
+            // 읽기 전용이거나, 주 담당자가 빠져 부담당자만 남은 업무(#834).
+            <div className="task-detail__prop">
+              <span className="task-detail__label">부담당자</span>
+              <span className="task-detail__value">{secondaries.map((assignee) => assignee.displayName).join(", ")}</span>
+            </div>
+          ) : null}
           {canWrite ? (
             <div
               className="task-detail__dates"
@@ -476,4 +507,10 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
 
 function isProgress(value: unknown): value is TaskProgress {
   return typeof value === "object" && value !== null && "taskId" in value && "version" in value && !("title" in value);
+}
+
+/** The event's operators, then any assignee no longer in that list, so they can still be taken off. */
+function assigneeOptions(operators: readonly AssigneeOption[], assignees: readonly TaskAssignee[]): AssigneeOption[] {
+  const known = new Set(operators.map((operator) => operator.userId));
+  return [...operators, ...assignees.filter((assignee) => !known.has(assignee.userId))];
 }

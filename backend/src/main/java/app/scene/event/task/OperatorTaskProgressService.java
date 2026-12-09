@@ -154,15 +154,15 @@ public class OperatorTaskProgressService {
     }
     TaskRow task = found.get();
     TaskStateResponse.Checklist checklist = checklist(spaceId, eventId, taskId);
-    boolean canWrite = canWrite(spaceId, eventId, task, actor);
+    List<TaskAssignee> assignees = tasks.assignees(spaceId, eventId, taskId);
+    boolean canWrite = canWrite(spaceId, eventId, assignees, actor);
     TaskStateResponse response =
         new TaskStateResponse(
             task.id(),
             task.status(),
             task.version(),
             checklist,
-            task.assigneeUserId(),
-            displayName(task.assigneeUserId()),
+            assignees,
             task.completedByUserId(),
             displayName(task.completedByUserId()),
             task.completedAt(),
@@ -192,12 +192,16 @@ public class OperatorTaskProgressService {
     return new TaskStateResponse.Checklist(done, rows.size(), views);
   }
 
-  private boolean canWrite(UUID spaceId, UUID eventId, TaskRow task, OperatorActor actor) {
+  private boolean canWrite(
+      UUID spaceId, UUID eventId, List<TaskAssignee> assignees, OperatorActor actor) {
     Optional<String> role = eventUsers.findRole(spaceId, eventId, actor.userId());
     if (role.isEmpty()) {
       return false;
     }
-    boolean assignee = actor.userId().equals(task.assigneeUserId());
+    boolean assignee = false;
+    for (TaskAssignee one : assignees) {
+      assignee |= actor.userId().equals(one.userId());
+    }
     boolean taskWrite =
         PermissionEvaluator.allows(
             Permission.TASK_WRITE,
@@ -273,8 +277,7 @@ public class OperatorTaskProgressService {
     body.put("status", state.status());
     body.put("version", state.version());
     body.put("checklist", checklist);
-    body.put("assigneeUserId", state.assigneeUserId());
-    body.put("assigneeDisplayName", state.assigneeDisplayName());
+    body.put("assignees", OperatorTaskCommandService.assigneeMaps(state.assignees()));
     body.put("completedByUserId", state.completedByUserId());
     body.put("completedByDisplayName", state.completedByDisplayName());
     body.put("completedAt", state.completedAt());

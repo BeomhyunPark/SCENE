@@ -15,6 +15,8 @@ const ROUTES: Record<string, (eventId: string, targetId: string) => string> = {
   LIFECYCLE_OVERRIDE: (eventId) => `/events/${eventId}`,
   STAFF_NOTICE_PUBLISHED: (eventId, id) => `/events/${eventId}/notices/${id}`,
   STAFF_NOTICE_UPDATED: (eventId, id) => `/events/${eventId}/notices/${id}`,
+  // #834: someone made me an assignee of this task.
+  TASK_ASSIGNED: (eventId, id) => `/events/${eventId}/tasks/${id}`,
 };
 
 /** Where a notification opens, or null when the screen cannot open it. */

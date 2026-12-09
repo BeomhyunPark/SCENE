@@ -10,10 +10,14 @@ import app.scene.event.lifecycle.OperatorActor;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,33 +25,39 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * DEC-062 task create, patch, and delete. Create, patch, and delete require effective {@code
  * TASK_WRITE}. The assignee exception on check, complete, and reopen does not apply. Version is not
- * checked here. A title-only or dates-only change does not increment it. Assignee set or clear, and
- * a real change to {@code CANCELLED}, increment it once. No audit action is written. The task date
- * range (#475) is checked here after merging a patch with the locked row.
+ * checked here. A title-only or dates-only change does not increment it. A change to the set of
+ * assignees (#834), and a real change to {@code CANCELLED}, increment it once. No audit action is
+ * written. The task date range (#475) is checked here after merging a patch with the locked row.
+ * People who become assignees get a {@link TaskAssignNotices} notification, except the actor.
  */
 @Service
 public class TaskCommandService {
 
   private static final String ARCHIVED = "ARCHIVED";
   private static final String CANCELLED = "CANCELLED";
+  static final String PRIMARY = "primaryAssigneeUserId";
+  static final String SECONDARIES = "secondaryAssigneeUserIds";
 
   private final EventRepository events;
   private final TaskRepository tasks;
   private final TaskChecklistItemRepository items;
   private final EventUserRepository eventUsers;
   private final EventUserPermissionRepository permissions;
+  private final TaskAssignNotices notices;
 
   public TaskCommandService(
       EventRepository events,
       TaskRepository tasks,
       TaskChecklistItemRepository items,
       EventUserRepository eventUsers,
-      EventUserPermissionRepository permissions) {
+      EventUserPermissionRepository permissions,
+      TaskAssignNotices notices) {
     this.events = events;
     this.tasks = tasks;
     this.items = items;
     this.eventUsers = eventUsers;
     this.permissions = permissions;
+    this.notices = notices;
   }
 
   @Transactional
@@ -55,7 +65,8 @@ public class TaskCommandService {
       UUID spaceId,
       UUID eventId,
       String title,
-      UUID assigneeUserId,
+      UUID primaryAssigneeUserId,
+      List<UUID> secondaryAssigneeUserIds,
       LocalDate startDate,
       LocalDate dueDate,
       List<String> checklist,
@@ -63,37 +74,71 @@ public class TaskCommandService {
     EventRow event = events.getForUpdate(spaceId, eventId);
     requireTaskWrite(spaceId, eventId, actor);
     requireWritable(event);
-    if (assigneeUserId != null) {
-      requireAssignee(spaceId, eventId, assigneeUserId);
+    UUID primary = primaryAssigneeUserId;
+    List<UUID> secondaries = secondaries(primary, secondaryAssigneeUserIds);
+    if (primary == null && !secondaries.isEmpty()) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", SECONDARIES));
     }
+    requireAssignees(spaceId, eventId, primary, secondaries);
     requireDateRange(startDate, dueDate);
     UUID id = UUID.randomUUID();
-    if (tasks.insert(id, spaceId, eventId, title, assigneeUserId, startDate, dueDate) != 1) {
+    if (tasks.insert(id, spaceId, eventId, title, startDate, dueDate) != 1) {
       throw new IllegalStateException("task insert did not write a row");
     }
+    tasks.replaceAssignees(spaceId, eventId, id, primary, secondaries);
     items.insertAll(spaceId, eventId, id, checklist);
+    notices.assigned(
+        spaceId, eventId, id, title, null, List.of(), primary, secondaries, actor.userId());
     return id;
   }
 
   /**
-   * Archive is judged before a same-value patch returns. An assignee lock is taken before the task
-   * lock so operator removal, which locks the operator and then the assigned tasks, cannot deadlock
-   * with this write.
+   * Archive is judged before a same-value patch returns. Assignee locks are taken, in id order,
+   * before the task lock so operator removal, which locks the operator and then the assigned tasks,
+   * cannot deadlock with this write. Secondaries are a set: order and repeats do not matter.
+   * Clearing the primary clears the secondaries unless they are sent too; secondaries need a
+   * primary (#834). A task whose primary left keeps its secondaries until the next assignee write.
    */
   @Transactional
   public void patch(UUID spaceId, UUID eventId, UUID taskId, TaskPatch patch, OperatorActor actor) {
     EventRow event = events.getForUpdate(spaceId, eventId);
     requireTaskWrite(spaceId, eventId, actor);
     requireWritable(event);
-    if (patch.assigneePresent() && patch.assigneeUserId() != null) {
-      requireAssignee(spaceId, eventId, patch.assigneeUserId());
+    boolean assigneesSent = patch.primaryPresent() || patch.secondariesPresent();
+    if (assigneesSent) {
+      requireAssignees(
+          spaceId,
+          eventId,
+          patch.primaryPresent() ? patch.primaryAssigneeUserId() : null,
+          patch.secondariesPresent() ? sorted(patch.secondaryAssigneeUserIds()) : List.of());
     }
     TaskRow task = tasks.getForUpdate(spaceId, eventId, taskId);
     String nextTitle = patch.titlePresent() ? patch.title() : task.title();
     boolean titleChanged = patch.titlePresent() && !patch.title().equals(task.title());
-    UUID nextAssignee = patch.assigneePresent() ? patch.assigneeUserId() : task.assigneeUserId();
+    UUID currentPrimary = null;
+    List<UUID> currentSecondaries = new ArrayList<>();
+    for (TaskAssignee assignee : tasks.assignees(spaceId, eventId, taskId)) {
+      if (assignee.primary()) {
+        currentPrimary = assignee.userId();
+      } else {
+        currentSecondaries.add(assignee.userId());
+      }
+    }
+    UUID nextPrimary = patch.primaryPresent() ? patch.primaryAssigneeUserId() : currentPrimary;
+    List<UUID> nextSecondaries = currentSecondaries;
+    if (patch.secondariesPresent()) {
+      nextSecondaries = patch.secondaryAssigneeUserIds();
+    } else if (patch.primaryPresent() && nextPrimary == null) {
+      nextSecondaries = List.of();
+    }
+    nextSecondaries = secondaries(nextPrimary, nextSecondaries);
+    if (assigneesSent && nextPrimary == null && !nextSecondaries.isEmpty()) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", SECONDARIES));
+    }
     boolean assigneeChanged =
-        patch.assigneePresent() && !Objects.equals(nextAssignee, task.assigneeUserId());
+        assigneesSent
+            && (!Objects.equals(nextPrimary, currentPrimary)
+                || !new HashSet<>(nextSecondaries).equals(new HashSet<>(currentSecondaries)));
     String nextStatus = task.status();
     boolean statusChanged = false;
     if (patch.statusPresent()
@@ -116,17 +161,22 @@ public class TaskCommandService {
     }
     int versionDelta = assigneeChanged || statusChanged ? 1 : 0;
     if (tasks.updateFields(
-            spaceId,
-            eventId,
-            taskId,
-            nextTitle,
-            nextAssignee,
-            nextStatus,
-            nextStart,
-            nextDue,
-            versionDelta)
+            spaceId, eventId, taskId, nextTitle, nextStatus, nextStart, nextDue, versionDelta)
         != 1) {
       throw new IllegalStateException("task disappeared after it was locked");
+    }
+    if (assigneeChanged) {
+      tasks.replaceAssignees(spaceId, eventId, taskId, nextPrimary, nextSecondaries);
+      notices.assigned(
+          spaceId,
+          eventId,
+          taskId,
+          nextTitle,
+          currentPrimary,
+          currentSecondaries,
+          nextPrimary,
+          nextSecondaries,
+          actor.userId());
     }
   }
 
@@ -161,10 +211,38 @@ public class TaskCommandService {
     }
   }
 
-  private void requireAssignee(UUID spaceId, UUID eventId, UUID userId) {
-    if (eventUsers.findRoleForUpdate(spaceId, eventId, userId).isEmpty()) {
-      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "assigneeUserId"));
+  /**
+   * Locks the operator row of every named assignee, in id order. One not on the event is a 400 on
+   * its field.
+   */
+  private void requireAssignees(UUID spaceId, UUID eventId, UUID primary, List<UUID> secondaries) {
+    TreeMap<UUID, String> fields = new TreeMap<>();
+    for (UUID userId : secondaries) {
+      fields.put(userId, SECONDARIES);
     }
+    if (primary != null) {
+      fields.put(primary, PRIMARY);
+    }
+    for (Map.Entry<UUID, String> one : fields.entrySet()) {
+      if (eventUsers.findRoleForUpdate(spaceId, eventId, one.getKey()).isEmpty()) {
+        throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", one.getValue()));
+      }
+    }
+  }
+
+  /**
+   * Distinct secondaries in id order, without the primary. Secondaries without a primary are a 400
+   * on create; patch checks that after merging.
+   */
+  private static List<UUID> secondaries(UUID primary, List<UUID> userIds) {
+    List<UUID> out = sorted(userIds);
+    out.remove(primary);
+    return out;
+  }
+
+  /** Distinct ids in a fixed order, so two writes lock operator rows the same way. */
+  private static List<UUID> sorted(List<UUID> userIds) {
+    return new ArrayList<>(new TreeSet<>(userIds == null ? List.of() : userIds));
   }
 
   /**
