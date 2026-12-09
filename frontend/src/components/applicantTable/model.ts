@@ -34,9 +34,12 @@ export type ColumnType =
 export const EDITED = "edited";
 export const EDITED_KEY = "edited";
 
-/** True when the application was changed after the first submit (DEC-078 §4, #437). */
+/**
+ * True when the application was changed after the first submit (DEC-078 §4, #437) and this operator
+ * has not opened it since (#844): opening the detail hides the mark until the next revision.
+ */
 export function isEdited(row: TableRow): boolean {
-  return row.revision > 1;
+  return row.revision > 1 && row.revision > row.seenRevision;
 }
 
 /** A participant an operator added (DEC-088 §3): the first revision was stored by an operator, even after later edits. */
@@ -263,7 +266,7 @@ export function buildColumns(table: ApplicationTable): ColumnDef[] {
     ],
     text: editedText,
     buckets: (row) => (isEdited(row) ? [EDITED_KEY] : []),
-    sortValue: (row) => row.revision,
+    sortValue: (row) => (isEdited(row) ? row.revision : 0),
   });
   columns.push({
     id: "submitted",
