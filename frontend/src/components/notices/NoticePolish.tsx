@@ -12,7 +12,7 @@ import {
 import { queryKeys } from "../../api/queryKeys";
 import { AiCreditLine } from "../AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "../aiCredits";
-import { Button } from "../Button";
+import { AiButton } from "../AiButton";
 import { ChoiceChips } from "../ChoiceChips";
 import { CopyButton } from "../CopyButton";
 import { useEntryAddress } from "../useEntryAddress";
@@ -92,7 +92,7 @@ export function NoticePolish({
         value={tone}
         onChange={pickTone}
       />
-      <Button
+      <AiButton
         type="button"
         variant="secondary"
         size={40}
@@ -101,7 +101,7 @@ export function NoticePolish({
         onClick={() => void run()}
       >
         다듬기
-      </Button>
+      </AiButton>
       <AiCreditLine eventId={eventId} />
       {failure ? (
         <p className="notice-polish__line" role="alert">

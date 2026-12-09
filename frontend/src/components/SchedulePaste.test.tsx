@@ -67,7 +67,7 @@ describe("일정표 붙여넣기 (DEC-104)", () => {
     await open();
     fireEvent.click(await screen.findByRole("link", { name: "붙여넣기" }, WAIT));
     fireEvent.change(await screen.findByLabelText("복사한 일정표나 사진", {}, WAIT), { target: { value: PASTED } });
-    fireEvent.click(screen.getByRole("button", { name: "표로 만들기" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI 표로 만들기" }));
 
     const rows = await screen.findByRole("list", { name: "붙여 넣은 일정" }, WAIT);
     const items = within(rows).getAllByRole("listitem");
@@ -94,7 +94,7 @@ describe("일정표 붙여넣기 (DEC-104)", () => {
     await open(`/events/${EVENT}/schedule/paste`);
     const text = await screen.findByLabelText("복사한 일정표나 사진", {}, WAIT);
     fireEvent.change(text, { target: { value: "실패할 일정표" } });
-    fireEvent.click(screen.getByRole("button", { name: "표로 만들기" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI 표로 만들기" }));
     expect(await screen.findByText("표로 만들지 못했어요. 붙여 넣은 글은 그대로예요.", {}, WAIT)).toBeInTheDocument();
     expect(text).toHaveValue("실패할 일정표");
   });
@@ -142,7 +142,7 @@ describe("붙여넣기 줄 검사", () => {
     });
     await open(`/events/${EVENT}/schedule/paste`);
     const pick = await screen.findByRole("button", { name: "사진 고르기" }, WAIT);
-    expect(screen.getByRole("button", { name: "표로 만들기" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "AI 표로 만들기" })).toBeDisabled();
 
     choose(photoFiles("day1.jpg", "day2.jpg", "day3.jpg"));
     const thumbs = await screen.findByRole("list", { name: "고른 사진" }, WAIT);
@@ -151,7 +151,7 @@ describe("붙여넣기 줄 검사", () => {
     expect(within(thumbs).getAllByRole("img")).toHaveLength(2);
     expect(pick).toBeEnabled();
 
-    fireEvent.click(screen.getByRole("button", { name: "표로 만들기" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI 표로 만들기" }));
     const rows = await screen.findByRole("list", { name: "붙여 넣은 일정" }, WAIT);
     expect(within(rows).getAllByRole("listitem").length).toBeGreaterThan(1);
     // Only the painted copies go out.
