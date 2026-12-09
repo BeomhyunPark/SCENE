@@ -109,3 +109,54 @@ describe("references to other tabs (#855)", () => {
     expect(quoteSheet("2일차")).toBe("'2일차'");
   });
 });
+
+describe("UNIQUE (#869)", () => {
+  /** A = room, B = transport; row 5 empty, row 4 differs only by case and spaces. */
+  const rooms: Scalar[][] = [
+    ["301호", "버스"],
+    ["302호", "자차"],
+    ["301호", "버스"],
+    [" 301호 ", "버스"],
+    [null, null],
+    ["303호", null],
+  ];
+  const sheet = { rowCount: rooms.length, colCount: 2, cell: (c: number, r: number) => rooms[r]?.[c] ?? null };
+
+  it("lists the different values in first-seen order, blanks and repeats left out", async () => {
+    const { evaluateAll } = await import("./formula");
+    expect(evaluateAll("UNIQUE(A:A)", sheet)).toEqual([["301호"], ["302호"], ["303호"]]);
+    expect(evaluateAll("UNIQUE(A1:B6)", sheet)).toEqual([
+      ["301호", "버스"],
+      ["302호", "자차"],
+      ["303호", null],
+    ]);
+    // A cell takes the first value; the sheet spills the rest.
+    expect(evaluate("UNIQUE(A:A)", sheet)).toBe("301호");
+  });
+
+  it("counts and sizes like Sheets when nested", () => {
+    expect(evaluate("COUNTA(UNIQUE(A:A))", sheet)).toBe(3);
+    expect(evaluate("ROWS(UNIQUE(A:A))", sheet)).toBe(3);
+    expect(evaluate('COUNTIF(A:A,"301호")', sheet)).toBe(3);
+  });
+
+  it("is a blank for an empty range and an error for a wrong call", async () => {
+    const { evaluateAll } = await import("./formula");
+    const empty = { rowCount: 2, colCount: 1, cell: () => null };
+    expect(evaluateAll("UNIQUE(A:A)", empty)).toEqual([[null]]);
+    expect(evaluate("UNIQUE()", sheet)).toEqual({ error: "#N/A" });
+  });
+
+  it("knows which formulas spill: only a formula that is the call", async () => {
+    const { spills } = await import("./formula");
+    expect(spills("UNIQUE(참가자!H:H)")).toBe(true);
+    expect(spills(" unique(A:A) ")).toBe(true);
+    expect(spills("COUNTA(UNIQUE(A:A))")).toBe(false);
+    expect(spills("SUM(A:A)")).toBe(false);
+    expect(spills("UNIQUE(")).toBe(false);
+  });
+
+  it("reads #SPILL! as an error literal", () => {
+    expect(evaluate("#SPILL!", sheet)).toEqual({ error: "#SPILL!" });
+  });
+});

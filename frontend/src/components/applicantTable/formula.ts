@@ -3,10 +3,11 @@
  * "text", TRUE/FALSE, cell refs (A1, $A$1), ranges (A1:B9) and whole columns (C:C), the operators
  * + - * / ^ & = <> < > <= >= and unary -, %, and the functions in FUNCTIONS. A reference may name
  * another tab (#855): 참가자!C:C, '차량 배정'!A1:B9. Evaluation goes through a resolver, so this file
- * knows nothing about applicants or tabs.
+ * knows nothing about applicants or tabs. UNIQUE (#869) returns a list that spills down from its
+ * cell (`spills`, `evaluateAll`); the sheet places it.
  */
 
-export type ErrorValue = { error: "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#N/A" | "#NUM!" | "#CIRC!" | "#ERROR!" };
+export type ErrorValue = { error: "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#N/A" | "#NUM!" | "#CIRC!" | "#ERROR!" | "#SPILL!" };
 export type Scalar = number | string | boolean | null | ErrorValue;
 export type Value = Scalar | Scalar[][];
 
@@ -111,7 +112,7 @@ export function tokenize(source: string): { tokens: Token[]; spans: [number, num
       continue;
     }
     if (ch === "#") {
-      const match = /^#(?:DIV\/0!|VALUE!|REF!|NAME\?|N\/A|NUM!|CIRC!|ERROR!)/.exec(source.slice(i));
+      const match = /^#(?:DIV\/0!|VALUE!|REF!|NAME\?|N\/A|NUM!|CIRC!|ERROR!|SPILL!)/.exec(source.slice(i));
       if (!match) throw new SyntaxError("error literal");
       i += match[0].length;
       push({ t: "err", v: match[0] as ErrorValue["error"] }, start);
@@ -320,6 +321,42 @@ export function evaluate(source: string, resolver: Resolver): Scalar {
     return err("#ERROR!");
   }
 }
+
+/**
+ * The whole result of a formula, a list included (#869): what a spilling cell lays out from itself
+ * downwards. A parse error is #ERROR!, as in `evaluate`.
+ */
+export function evaluateAll(source: string, resolver: Resolver): Value {
+  let node: Node;
+  try {
+    node = parse(source);
+  } catch {
+    return err("#ERROR!");
+  }
+  try {
+    return run(node, resolver);
+  } catch (thrown) {
+    if (isError(thrown)) return thrown;
+    return err("#ERROR!");
+  }
+}
+
+/** Functions whose list result spills from their cell when the formula is that call (#869). */
+export const SPILLING = new Set(["UNIQUE"]);
+
+/** Whether the formula (the text after "=") is a spilling call, such as =UNIQUE(참가자!H:H). */
+export function spills(source: string): boolean {
+  if (!/UNIQUE\s*\(/i.test(source)) return false;
+  try {
+    const node = parse(source);
+    return node.k === "call" && SPILLING.has(node.name);
+  } catch {
+    return false;
+  }
+}
+
+/** Case-insensitive key of a value, as COUNTIF compares text. */
+const uniqueKey = (value: Scalar) => (typeof value === "number" ? `n:${value}` : `t:${toText(value).trim().toLowerCase()}`);
 
 function grid(resolver: Resolver, c1: number, r1: number, c2: number, r2: number): Scalar[][] {
   const out: Scalar[][] = [];
@@ -753,6 +790,27 @@ export const FUNCTIONS: Record<string, Fn> = {
     const line = table.length === 1 && args[2] === undefined ? table[0] : table[r - 1];
     const value = table.length === 1 && args[2] === undefined ? line?.[r - 1] : line?.[c - 1];
     return value === undefined ? err("#REF!") : value;
+  },
+  /**
+   * The different rows of a range, blanks left out, in the order they first appear (#869). Text is
+   * compared as COUNTIF does (case and outer spaces ignored), so each listed value counts the same
+   * cells as =COUNTIF(range, value). A formula that is this call spills its rows down the sheet.
+   */
+  UNIQUE: (args, resolver) => {
+    if (args.length !== 1) return err("#N/A");
+    const cells = range(args[0], resolver);
+    const seen = new Set<string>();
+    const out: Scalar[][] = [];
+    for (const line of cells) {
+      const error = line.find(isError);
+      if (error) return error;
+      if (line.every((value) => value === null || toText(value).trim() === "")) continue;
+      const key = line.map(uniqueKey).join("\u0000");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(line.map((value) => (typeof value === "string" ? value.trim() : value)));
+    }
+    return out.length === 0 ? [[null]] : out;
   },
   XLOOKUP: (args, resolver) => {
     const key = arg(args, 0, resolver);

@@ -196,3 +196,24 @@
 .sheet-chat__credits .ai-credit-line {
   margin: 0;
 }
+
+/* More than a few formulas (a UNIQUE list with its counts, #869) fold under "수식 n개". */
+.sheet-chat__more summary {
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  font: 400 13px/18px "Noto Sans KR", sans-serif;
+}
+
+.sheet-chat__more[open] summary {
+  margin-bottom: 4px;
+}
+
+/* A wide tab preview (#869) scrolls sideways; its cells keep one line. */
+.sheet-chat__scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.sheet-chat__scroll .sheet-chat__preview td {
+  white-space: nowrap;
+}

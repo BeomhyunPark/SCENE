@@ -12,7 +12,7 @@ export type SheetGridData = { header: string[]; rows: string[][]; widths: number
 
 /**
  * `columns` are the shown columns in screen order; `sorted` the rows after search, filters and
- * sorting; `groupBy` the "묶어 보기" column, whose order the screen follows; `operatorRows` the
+ * sorting; `groupBy` the "분류 기준" column, whose order the screen follows; `operatorRows` the
  * rows the operator added in the sheet, which the screen lists last.
  */
 export function buildSheetData(input: {

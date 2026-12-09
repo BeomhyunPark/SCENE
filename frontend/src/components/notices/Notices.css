@@ -121,6 +121,21 @@
   border-top: 1px solid var(--color-border-default);
 }
 
+/* A row with 고정·고정 풀기 at its end: the link keeps the rest of the row. */
+.notices__row--pinnable {
+  display: flex;
+  align-items: center;
+}
+
+.scene-icon-button.notice-row__pin {
+  margin-right: 12px;
+  color: var(--color-text-tertiary);
+}
+
+.scene-icon-button.notice-row__pin--on {
+  color: var(--color-text-brand);
+}
+
 .notice-row {
   box-sizing: border-box;
   width: 100%;
