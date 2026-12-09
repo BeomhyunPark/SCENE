@@ -36,6 +36,7 @@ import { PublicApply } from "./components/PublicApply";
 import { EntryRedirect } from "./components/EntryRedirect";
 import { SpaceLeave } from "./components/SpaceLeave";
 import { SpaceMembers } from "./components/SpaceMembers";
+import { SpacePlanPage } from "./components/SpacePlan";
 import { SpaceSettings } from "./components/SpaceSettings";
 import { RequireOperator } from "./components/RequireOperator";
 import { PublicHeader } from "./components/PublicHeader";
@@ -94,6 +95,7 @@ export function App() {
           <Route path="/events" element={<EventList />} />
           <Route path="/organization" element={<SpaceSettings />} />
           <Route path="/organization/members" element={<SpaceMembers />} />
+          <Route path="/organization/plan" element={<SpacePlanPage />} />
           {/* 멤버 and 설정 became tabs of 조직 (#625); saved addresses still open them. */}
           <Route path="/members" element={<Navigate to="/organization/members" replace />} />
           <Route path="/settings" element={<Navigate to="/organization" replace />} />

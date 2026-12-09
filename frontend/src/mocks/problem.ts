@@ -24,6 +24,8 @@ export function problem(
     revision?: number;
     applicationId?: string;
     status?: string;
+    plan?: string;
+    limit?: number;
   },
 ): Response {
   return HttpResponse.json(

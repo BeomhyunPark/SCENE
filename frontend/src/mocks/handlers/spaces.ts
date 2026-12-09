@@ -3,7 +3,7 @@ import { currentOperator, currentSessionEmail } from "./session";
 import { csrfMatches } from "../csrf";
 import { problem } from "../problem";
 import { normalizeKoreanPhone } from "../../api/koreanPhone";
-import { createOwnedSpace, operatorRequests, profileOf, replaceProfile, roleIn, spacesFor } from "../operatorStore";
+import { createOwnedSpace, eventsFor, operatorRequests, profileOf, replaceProfile, roleIn, spacesFor } from "../operatorStore";
 
 const LIMITS = { name: 200, region: 100, contactPhone: 50, leaderName: 100 } as const;
 type Field = keyof typeof LIMITS;
@@ -83,6 +83,33 @@ export const spaceHandlers = [
     }
     const spaceId = createOwnedSpace(operator.userId, parsed);
     return HttpResponse.json({ spaceId, name: parsed.name, role: "OWNER" }, { status: 201 });
+  }),
+
+  // Shaped like SpacePlanController (#889): OWNER only, every organization on FREE, limits off.
+  http.get("/api/v1/operator/spaces/:spaceId/plan", ({ params }) => {
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const spaceId = String(params.spaceId);
+    const role = roleIn(spaceId, operator.userId);
+    if (!role) return problem(404, "RESOURCE_NOT_FOUND");
+    if (role !== "OWNER") return problem(403, "FORBIDDEN");
+    const activeEvents = eventsFor(spaceId).filter(
+      (event) => event.lifecycleStatus === "DRAFT" || event.lifecycleStatus === "ACTIVE",
+    ).length;
+    return HttpResponse.json(
+      {
+        current: "FREE",
+        activeEvents,
+        limitEnforced: false,
+        yearlyDiscountPercent: 17,
+        plans: [
+          { code: "FREE", name: "무료", monthlyPrice: 0, yearlyPrice: 0, activeEventLimit: 1 },
+          { code: "STANDARD", name: "스탠다드", monthlyPrice: 19000, yearlyPrice: 190000, activeEventLimit: 5 },
+          { code: "PRO", name: "프로", monthlyPrice: 49000, yearlyPrice: 490000, activeEventLimit: null },
+        ],
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   }),
 
   http.get("/api/v1/operator/spaces/:spaceId/profile", ({ params }) => {

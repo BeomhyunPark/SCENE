@@ -11,6 +11,7 @@ import { mayCreateEvents } from "../api/spaces";
 import { useCurrentSpace } from "../api/useCurrentSpace";
 import { BackLink } from "./BackLink";
 import { Button } from "./Button";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import { formatSceneDate } from "./eventFormat";
@@ -37,6 +38,8 @@ export function EventCreate() {
   const [fieldError, setFieldError] = useState("");
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
+  // The plan's limit of events in progress, when the server refused for it (#889).
+  const [planLimit, setPlanLimit] = useState<number | null>(null);
 
   if (spaces.isPending) return <OperatorStatus title="새 행사 만들기" busy message="불러오는 중이에요." />;
   if (!spaces.space) {
@@ -81,6 +84,11 @@ export function EventCreate() {
         const field = caught.errors?.[0]?.field;
         setFieldError(field && fieldMessage[field] ? field : "");
         if (!field || !fieldMessage[field]) setFormError("저장하지 못했어요. 다시 시도해 주세요.");
+        return;
+      }
+      if (isApiError(caught, "PLAN_LIMIT_REACHED")) {
+        const limit = caught.extensions.limit;
+        setPlanLimit(typeof limit === "number" ? limit : 0);
         return;
       }
       if (isApiError(caught, "FORBIDDEN")) {
@@ -222,6 +230,26 @@ export function EventCreate() {
           </div>
         </form>
       </div>
+      {planLimit !== null ? (
+        <ConfirmDialog
+          title={planLimit > 0 ? `지금 플랜은 진행 중인 행사 ${planLimit}개까지예요` : "지금 플랜으로는 행사를 더 만들 수 없어요"}
+          dismiss="닫기"
+          onClose={() => setPlanLimit(null)}
+          actions={
+            space.role === "OWNER" ? (
+              <DialogAction variant="primary" onClick={() => navigate("/organization/plan")}>
+                플랜 보기
+              </DialogAction>
+            ) : null
+          }
+        >
+          <p>
+            {space.role === "OWNER"
+              ? "플랜을 바꾸거나 끝난 행사를 종료하면 새 행사를 만들 수 있어요."
+              : "플랜은 조직 대표 관리자가 바꿀 수 있어요."}
+          </p>
+        </ConfirmDialog>
+      ) : null}
     </OperatorShell>
   );
 }
