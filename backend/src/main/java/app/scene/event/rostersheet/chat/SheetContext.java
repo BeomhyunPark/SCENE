@@ -24,6 +24,7 @@ import tools.jackson.databind.JsonNode;
  *   <li>an operator column ({@code sheet}) keeps its values only while it has at most {@value
  *       #SHEET_DISTINCT_MAX} different ones (a short code such as O/X), and any column only while
  *       it has at most {@value #VALUES_MAX} short ones;
+ *   <li>a choice value "기타: …" (what a participant typed for 기타) becomes "기타";
  *   <li>a sample cell keeps a value only when that value is in its column's kept summary; the name
  *       becomes 참가자1, 참가자2….
  * </ul>
@@ -41,6 +42,9 @@ final class SheetContext {
   static final int ROWS_MAX = 100_000;
 
   static final String HIDDEN = "(비공개)";
+  static final String OTHER = "기타";
+  private static final java.util.regex.Pattern OTHER_TEXT =
+      java.util.regex.Pattern.compile("기타\\s*[:：].*", java.util.regex.Pattern.DOTALL);
 
   /** Types whose values never go out. */
   static final Set<String> PRIVATE_TYPES = Set.of("person", "text", "memo");
@@ -170,7 +174,14 @@ final class SheetContext {
       if (!item.isObject()) throw invalid();
       String value = text(item.get("value"));
       if (value == null) throw invalid();
-      out.add(new Value(value, count(item.get("count"))));
+      // "기타: …" is what a participant typed for 기타: only "기타" goes out.
+      if (OTHER_TEXT.matcher(value).matches()) value = OTHER;
+      int count = count(item.get("count"));
+      String key = value;
+      int at = -1;
+      for (int i = 0; i < out.size(); i++) if (out.get(i).value().equals(key)) at = i;
+      if (at >= 0) out.set(at, new Value(key, out.get(at).count() + count));
+      else out.add(new Value(value, count));
       if (out.size() > VALUES_MAX) return out; // too many: dropped by the caller
     }
     return out;

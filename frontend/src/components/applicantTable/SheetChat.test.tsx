@@ -59,7 +59,7 @@ describe("시트 AI 채팅 (#856)", () => {
   });
 
   it("sends no name, contact, memo or free text", async () => {
-    const { fields } = seedDemoRoster(6);
+    const { fields } = seedDemoRoster(40);
     await login({ userId: OWNER });
     const panel = await openChat();
     ask(panel, "또래별 인원 표");
@@ -82,12 +82,17 @@ describe("시트 AI 채팅 (#856)", () => {
       for (const [fieldId, answer] of Object.entries(application.answers)) {
         const value = (answer as { text?: unknown }).text;
         if (!privateIds.has(fieldId) || typeof value !== "string" || value.trim().length < 2) continue;
+        // A short answer that is also a column label ("메모") is in the request as the label.
+        if (request.sheet.columns.some((column) => column.label.includes(value.trim()))) continue;
         expect(sent).not.toContain(value.trim());
         checked++;
       }
     }
     expect(checked).toBeGreaterThan(6);
     expect(request.sheet.samples[0][0]).toBe("참가자1");
+    // A 기타 answer a participant typed goes out as "기타" only.
+    expect(tableApplications(EVENT).some((row) => Object.values(row.answers).some((answer) => answer.other === "기타 의견"))).toBe(true);
+    expect(sent).not.toContain("기타 의견");
     expect(sent).not.toMatch(/01[0-9]-?[0-9]{3,4}-?[0-9]{4}/);
   });
 

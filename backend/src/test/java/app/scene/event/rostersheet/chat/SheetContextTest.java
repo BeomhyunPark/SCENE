@@ -30,7 +30,8 @@ class SheetContextTest {
         {"letter":"F","label":"알레르기 여부","type":"choice","distinct":2,"blank":0,
          "values":[{"value":"땅콩","count":1}]},
         {"letter":"G","label":"셔틀","type":"multi","distinct":2,"blank":1,
-         "values":[{"value":"갈 때","count":2},{"value":"올 때","count":1}]},
+         "values":[{"value":"갈 때","count":2},{"value":"올 때","count":1},
+                   {"value":"기타: 엄마 차로 감","count":1}]},
         {"letter":"H","label":"확인","type":"sheet","distinct":11,"blank":0,
          "values":[{"value":"서울시 어딘가","count":1}]}
        ],
@@ -48,7 +49,7 @@ class SheetContextTest {
     assertThat(text)
         .contains("A 이름 [person]")
         .contains("C 또래 [category] 값: \"중1\" 2, \"중2\" 1")
-        .contains("G 셔틀 [multi]")
+        .contains("G 셔틀 [multi] 값: \"갈 때\" 2, \"올 때\" 1, \"기타\" 1")
         .contains("1~3행은 참가자")
         .contains("4~4행은 운영자가 만든 행")
         .contains("5행부터")
@@ -56,7 +57,16 @@ class SheetContextTest {
         .contains("G=갈 때, 올 때");
     for (String secret :
         new String[] {
-          "김철수", "이영희", "010-1234-5678", "010-0000-0000", "비밀 고민", "회비 미납", "땅콩", "서울시", "중3"
+          "김철수",
+          "이영희",
+          "010-1234-5678",
+          "엄마 차",
+          "010-0000-0000",
+          "비밀 고민",
+          "회비 미납",
+          "땅콩",
+          "서울시",
+          "중3"
         }) {
       assertThat(text).doesNotContain(secret);
     }

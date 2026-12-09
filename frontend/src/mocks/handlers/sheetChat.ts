@@ -39,13 +39,16 @@ function mockProposal(message: string, sheet: ChatSheet, retry?: string) {
   const shown = sheet.columns.filter((column) => column.values !== null);
   const named = shown.find((column) => message.includes(column.label.replace(/\s+/g, "").slice(0, 2)));
   if (message.includes("셔틀")) {
-    const column = shown.find((item) => item.values?.some((value) => value.value.includes("셔틀")));
-    if (column) {
-      const letter = column.letter;
+    const ride = shown.find((item) => /셔틀|차량/.test(item.label));
+    if (ride) {
+      const state = message.includes("도착 예정") ? shown.find((item) => item.values?.some((value) => value.value === "도착 예정")) : undefined;
+      const formula = state
+        ? `=COUNTIFS(${state.letter}:${state.letter},"도착 예정",${ride.letter}:${ride.letter},"<>")`
+        : `=COUNTIF(${ride.letter}:${ride.letter},"<>")`;
       return {
         kind: "CELLS",
-        summary: `${column.label}에 셔틀이 있는 사람을 셉니다.`,
-        cells: [["셔틀 타는 사람", `=COUNTIF(${letter}:${letter},"*셔틀*")`]],
+        summary: state ? "도착 예정이면서 가는 집회 차량을 타는 사람을 셉니다." : "가는 집회 차량을 타는 사람을 셉니다.",
+        cells: [["셔틀 타는 도착 예정", formula]],
       };
     }
   }

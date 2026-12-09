@@ -65,3 +65,14 @@ describe("시트 AI 채팅 checks (#856)", () => {
     expect(privateColumn(column("x", "가는 편"), table)).toBe(false);
   });
 });
+
+describe("a table asked for before the sheet grew (#856)", () => {
+  it("moves only the references into its own rows", async () => {
+    const { rebase } = await import("./sheetChat");
+    const moved = rebase({ kind: "CELLS", summary: "", cells: [["a", "=COUNTIF(C1:C2,1)"], ["합", "=SUM(B3:B3)+C:C"]] }, 2, 5);
+    expect(moved.kind === "CELLS" && moved.cells).toEqual([
+      ["a", "=COUNTIF(C1:C2,1)"],
+      ["합", "=SUM(B6:B6)+C:C"],
+    ]);
+  });
+});

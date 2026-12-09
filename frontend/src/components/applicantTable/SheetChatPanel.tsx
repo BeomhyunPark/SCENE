@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ApplicationTable } from "../../api/applications";
 import { isApiError } from "../../api/errors";
 import { askSheetChat, type ChatProposal } from "../../api/sheetChat";
@@ -7,7 +7,7 @@ import { CloseIcon } from "../Icon";
 import { IconButton } from "../IconButton";
 import type { ColumnDef } from "./model";
 import type { Workbook } from "./sheet";
-import { chatSheetOf, formulasOf, planOf, previewOf, proposalProblem } from "./sheetChat";
+import { chatSheetOf, formulasOf, planOf, previewOf, proposalProblem, rebase, type PreviewCell } from "./sheetChat";
 import type { SheetEditor } from "./useRosterSheet";
 import "./SheetChatPanel.css";
 
@@ -18,8 +18,14 @@ type Turn = {
   message: string;
   state: "asking" | "ready" | "failed" | "applied";
   proposal?: ChatProposal;
+  /** Rows of the sheet when the proposal was asked for: a table's own references count from here. */
+  base?: number;
+  /** What the turn showed when it was applied; it no longer follows the sheet. */
+  frozen?: Shown;
   failure?: string;
 };
+
+type Shown = { preview: PreviewCell[][]; formulas: { at: string; formula: string }[] };
 
 /**
  * 시트 AI 채팅 (#856, Figma SCENE DS 23 FEEDBACK · Drawer Mode=Side 40:167). The operator asks in
@@ -51,6 +57,13 @@ export function SheetChatPanel({
   const [turns, setTurns] = useState<Turn[]>([]);
   const next = useRef(1);
   const asking = turns.some((turn) => turn.state === "asking");
+  const body = useRef<HTMLDivElement>(null);
+  const last = turns[turns.length - 1];
+  // The newest turn stays in view as it is asked and answered.
+  useEffect(() => {
+    const el = body.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [turns.length, last?.state]);
 
   function update(id: number, patch: Partial<Turn>) {
     setTurns((before) => before.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)));
@@ -63,6 +76,7 @@ export function SheetChatPanel({
     setTurns((before) => [...before, { id, message, state: "asking" }]);
     setText("");
     const sheet = chatSheetOf(book, columns, table);
+    const base = book.layout.rowKeys.length;
     try {
       let proposal = await askSheetChat(eventId, { message, sheet });
       let problem = proposalProblem(proposal, book);
@@ -71,7 +85,7 @@ export function SheetChatPanel({
         problem = proposalProblem(proposal, book);
       }
       if (problem) update(id, { state: "failed", failure: "쓸 수 있는 수식을 만들지 못했어요. 조금 다르게 말해 주세요." });
-      else update(id, { state: "ready", proposal });
+      else update(id, { state: "ready", proposal, base });
     } catch (error) {
       update(id, {
         state: "failed",
@@ -80,12 +94,17 @@ export function SheetChatPanel({
     }
   }
 
+  /** The proposal placed under the sheet as it is now. */
+  const placed = (turn: Turn) => rebase(turn.proposal!, turn.base ?? book.layout.rowKeys.length, book.layout.rowKeys.length);
+
   function apply(turn: Turn) {
     if (!turn.proposal) return;
-    const plan = planOf(turn.proposal, book, lastShown);
+    const proposal = placed(turn);
+    const plan = planOf(proposal, book, lastShown);
     if (!plan) return;
+    const frozen = { preview: previewOf(proposal, book), formulas: formulasOf(proposal, book) };
     editor.applyOps(plan.forward, plan.backward);
-    update(turn.id, { state: "applied" });
+    update(turn.id, { state: "applied", frozen });
   }
 
   return (
@@ -96,7 +115,7 @@ export function SheetChatPanel({
         </h2>
         <IconButton className="sheet-chat__close" label="닫기" variant="tertiary" size={40} icon={<CloseIcon />} onClick={onClose} />
       </header>
-      <div className="sheet-chat__body">
+      <div className="sheet-chat__body" ref={body}>
         <p className="sheet-chat__note">열 이름과 값 요약만 보내요. 이름·연락처·메모는 보내지 않아요.</p>
         {turns.length === 0 ? <p className="sheet-chat__hint">예: 도착 예정 중 셔틀 타는 사람 수, 또래별 인원 표</p> : null}
         <ol className="sheet-chat__turns" aria-live="polite">
@@ -112,7 +131,7 @@ export function SheetChatPanel({
               {turn.proposal && (turn.state === "ready" || turn.state === "applied") ? (
                 <Proposal
                   proposal={turn.proposal}
-                  book={book}
+                  shown={turn.frozen ?? { preview: previewOf(placed(turn), book), formulas: formulasOf(placed(turn), book) }}
                   applied={turn.state === "applied"}
                   mayWrite={editor.mayWrite}
                   onApply={() => apply(turn)}
@@ -153,20 +172,19 @@ export function SheetChatPanel({
 
 function Proposal({
   proposal,
-  book,
+  shown,
   applied,
   mayWrite,
   onApply,
 }: {
   proposal: ChatProposal;
-  book: Workbook;
+  shown: Shown;
   applied: boolean;
   mayWrite: boolean;
   onApply: () => void;
 }) {
   if (proposal.kind === "NONE") return <p className="sheet-chat__answer">{proposal.summary || "수식으로 만들 수 없는 부탁이에요."}</p>;
-  const preview = previewOf(proposal, book);
-  const formulas = formulasOf(proposal, book);
+  const { preview, formulas } = shown;
   return (
     <div className="sheet-chat__proposal">
       {proposal.summary ? <p className="sheet-chat__answer">{proposal.summary}</p> : null}

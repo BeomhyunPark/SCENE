@@ -2,7 +2,7 @@ import type { ApplicationTable } from "../../api/applications";
 import { newSheetId, OPERATOR_COLUMN, OPERATOR_ROW, type SheetOp } from "../../api/rosterSheet";
 import type { ChatColumn, ChatProposal, ChatSheet } from "../../api/sheetChat";
 import { findingsFor } from "../../ai/fieldPrivacy/localRules";
-import { address, columnLetter, evaluate, formatNumber, FUNCTIONS, parse, shiftFormula, tokenize, toText, type Resolver, type Scalar } from "./formula";
+import { address, columnLetter, evaluate, formatNumber, FUNCTIONS, parse, rewriteRefs, shiftFormula, tokenize, toText, type Resolver, type Scalar } from "./formula";
 import type { ColumnDef } from "./model";
 import { layoutOf, toStored, type Workbook } from "./sheet";
 
@@ -48,7 +48,20 @@ export function privateColumn(column: ColumnDef, table: ApplicationTable): boole
   return PRIVATE_LABELS.some((word) => label.includes(normalize(word)));
 }
 
-const parts = (column: ColumnDef, text: string) => (column.type === "multi" ? text.split(/,\s*/) : [text]);
+/**
+ * The values of a cell as they may go out. A choice question's own options keep their text; anything
+ * else (the "기타" answer a participant typed) becomes "기타", so free text never goes out.
+ */
+function partsOf(column: ColumnDef, text: string, table: ApplicationTable): string[] {
+  const split = column.type === "multi" ? text.split(/,\s*/) : [text];
+  const question = table.columns.find((item) => item.fieldId === column.id);
+  const options = question?.config.options;
+  if ((column.type !== "choice" && column.type !== "multi") || !options || options.length === 0) return split;
+  const labels = new Set(options.map((option) => option.label));
+  return split.map((part) => (labels.has(part) ? part : OTHER));
+}
+
+export const OTHER = "기타";
 
 /** The sheet as the model may see it, in the reader's letter order. */
 export function chatSheetOf(book: Workbook, columns: readonly ColumnDef[], table: ApplicationTable): ChatSheet {
@@ -69,7 +82,7 @@ export function chatSheetOf(book: Workbook, columns: readonly ColumnDef[], table
         blank++;
         continue;
       }
-      for (const part of column ? parts(column, text) : [text]) counts.set(part, (counts.get(part) ?? 0) + 1);
+      for (const part of column ? partsOf(column, text, table) : [text]) counts.set(part, (counts.get(part) ?? 0) + 1);
     }
     const values = [...counts].map(([value, count]) => ({ value, count }));
     const keep =
@@ -87,10 +100,29 @@ export function chatSheetOf(book: Workbook, columns: readonly ColumnDef[], table
       if (!text) return "";
       const allowed = kept.get(id);
       if (!allowed || !column) return HIDDEN;
-      return parts(column, text).every((part) => allowed.has(part)) ? text : HIDDEN;
+      const shown = partsOf(column, text, table);
+      return shown.every((part) => allowed.has(part)) ? shown.join(", ") : HIDDEN;
     }),
   );
   return { participantRows: participantKeys.length, operatorRows, columns: out, samples };
+}
+
+/**
+ * A CELLS table asked for when the sheet had `from` rows, placed under a sheet that now has `to`:
+ * references into the table's own rows move with it; references to the sheet above stay.
+ */
+export function rebase(proposal: ChatProposal, from: number, to: number): ChatProposal {
+  if (proposal.kind !== "CELLS" || from === to) return proposal;
+  const move = (text: string) =>
+    text.startsWith("=")
+      ? "=" +
+        rewriteRefs(text.slice(1), ({ col, row, absCol, absRow }) => {
+          const letter = `${absCol ? "$" : ""}${columnLetter(col)}`;
+          if (row === null) return letter;
+          return `${letter}${absRow ? "$" : ""}${(row >= from ? row + to - from : row) + 1}`;
+        })
+      : text;
+  return { ...proposal, cells: proposal.cells.map((row) => row.map(move)) };
 }
 
 /** Every formula of the proposal with the address it lands on. */
