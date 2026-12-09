@@ -30,4 +30,16 @@ describe("AiButton", () => {
     );
     expect(screen.getByRole("button", { name: "AI 표로 만들기" })).toBeDisabled();
   });
+
+  it("holoBorder keeps the accessible name free of a doubled AI", () => {
+    render(
+      <AiButton holoBorder variant="secondary" aria-expanded={false}>
+        AI에게 부탁하기
+      </AiButton>,
+    );
+    const button = screen.getByRole("button", { name: "AI에게 부탁하기" });
+    expect(button).toHaveClass("scene-ai-button--holo", "scene-button--secondary");
+    expect(button.querySelector(".scene-ai-button__sr")).toBeNull();
+    expect(button.querySelector(".scene-sparkle")).toHaveAttribute("aria-hidden", "true");
+  });
 });
