@@ -12,6 +12,60 @@
   font: var(--scene-body-l);
 }
 
+/* Photos (#884): small thumbnails with a remove button, then "사진 고르기". */
+.schedule-paste__photos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.schedule-paste__thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedule-paste__thumb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+
+.schedule-paste__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+}
+
+.schedule-paste__thumb-remove {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: 50%;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.schedule-paste__photos .event-schedule__field-error {
+  flex-basis: 100%;
+}
+
 .schedule-paste__bar {
   display: flex;
   flex-direction: column;

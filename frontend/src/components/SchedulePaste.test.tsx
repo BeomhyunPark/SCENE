@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { login } from "../api/session";
 import type { ScheduleItem } from "../api/schedule";
@@ -11,6 +11,29 @@ import { readScheduleBoard, seedScheduleItem, setSchedulePeriod } from "../mocks
 import { server } from "../mocks/server";
 import { chooseOption } from "../test/select";
 import { existingMatch, rowOf, rowProblems } from "./schedulePasteRows";
+import { fitLongSide } from "./schedulePastePhotos";
+
+// jsdom has no canvas: a "shrunk" photo is the file name as its data.
+vi.mock("./schedulePastePhotos", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./schedulePastePhotos")>();
+  return {
+    ...actual,
+    shrinkPhoto: async (file: File, key: string) => {
+      if (file.name.endsWith(".bad")) throw new Error("unreadable");
+      return { key, mediaType: "image/jpeg", data: btoa(file.name), url: `blob:${file.name}` };
+    },
+  };
+});
+
+function photoFiles(...names: string[]) {
+  return names.map((name) => new File(["x"], name, { type: "image/jpeg" }));
+}
+
+function choose(files: File[]) {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!input) throw new Error("no file input");
+  fireEvent.change(input, { target: { files } });
+}
 
 const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
@@ -105,5 +128,48 @@ describe("붙여넣기 줄 검사", () => {
     expect(existingMatch(base, [item({ day: 2 })])).toBeNull();
     expect(existingMatch({ ...base, category: "PROGRAM", title: "특강", startTime: "10:00" }, [item({ category: "PROGRAM", title: "특강", startTime: "10:00" })])).not.toBeNull();
     expect(existingMatch({ ...base, category: "PROGRAM", title: "특강", startTime: "10:00" }, [item({ category: "PROGRAM", title: "찬양", startTime: "10:00" })])).toBeNull();
+  });
+
+  it("reads chosen photos into the same table; a photo can be taken out first", async () => {
+    let sent: { text?: string; images?: { mediaType: string; data: string }[] } | null = null;
+    server.events.on("request:start", async ({ request }) => {
+      if (request.method === "POST" && request.url.endsWith("/schedule-paste")) sent = await request.clone().json();
+    });
+    await open(`/events/${EVENT}/schedule/paste`);
+    const pick = await screen.findByRole("button", { name: "사진 고르기" }, WAIT);
+    expect(screen.getByRole("button", { name: "표로 만들기" })).toBeDisabled();
+
+    choose(photoFiles("day1.jpg", "day2.jpg", "day3.jpg"));
+    const thumbs = await screen.findByRole("list", { name: "고른 사진" }, WAIT);
+    expect(within(thumbs).getAllByRole("img")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "사진 3 빼기" }));
+    expect(within(thumbs).getAllByRole("img")).toHaveLength(2);
+    expect(pick).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "표로 만들기" }));
+    const rows = await screen.findByRole("list", { name: "붙여 넣은 일정" }, WAIT);
+    expect(within(rows).getAllByRole("listitem").length).toBeGreaterThan(1);
+    expect(sent).toEqual({ text: "", images: [{ mediaType: "image/jpeg", data: btoa("day1.jpg") }, { mediaType: "image/jpeg", data: btoa("day2.jpg") }] });
+    server.events.removeAllListeners();
+  });
+
+  it("takes five photos at most and says one line for more or for a file it cannot read", async () => {
+    await open(`/events/${EVENT}/schedule/paste`);
+    await screen.findByRole("button", { name: "사진 고르기" }, WAIT);
+    choose(photoFiles("1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg", "6.jpg"));
+    expect(await screen.findByText("사진은 5장까지예요.", {}, WAIT)).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "고른 사진" })).getAllByRole("img")).toHaveLength(5);
+    expect(screen.getByRole("button", { name: "사진 고르기" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "사진 1 빼기" }));
+    choose(photoFiles("photo.bad"));
+    expect(await screen.findByText("읽을 수 없는 사진이에요.", {}, WAIT)).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "고른 사진" })).getAllByRole("img")).toHaveLength(4);
+  });
+
+  it("shrinks only photos longer than 1,568px on the long side", () => {
+    expect(fitLongSide(4032, 3024)).toEqual({ width: 1568, height: 1176 });
+    expect(fitLongSide(1170, 2532)).toEqual({ width: 725, height: 1568 });
+    expect(fitLongSide(800, 600)).toEqual({ width: 800, height: 600 });
   });
 });
