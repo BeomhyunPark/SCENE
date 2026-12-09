@@ -356,7 +356,7 @@ describe("room board (G3 #458)", () => {
     await idle();
 
     // Everyone visible at once: one request of up to 200.
-    fireEvent.click(screen.getByRole("checkbox", { name: "보이는 사람 모두 고르기" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "전체 선택" }));
     chooseOptionByLabel(screen.getByLabelText("보낼 방"), /^301호/);
     fireEvent.click(screen.getByRole("button", { name: "보내기" }));
     expect(await findNotice(new RegExp(`${eligible}명을 301호에 넣었어요`))).toBeInTheDocument();

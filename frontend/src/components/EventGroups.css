@@ -188,9 +188,48 @@
 }
 
 .event-groups__pager {
-  display: flex;
+  display: contents;
+}
+
+/* 카드 양옆에 뜬 둥근 화살표: 카드 가장자리에 반쯤 걸친다. */
+.event-groups__side-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: 999px;
+  background: var(--color-bg-raised);
+  box-shadow: 0 2px 10px var(--color-shadow-sticky);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.event-groups__side-arrow--prev {
+  left: -20px;
+}
+
+.event-groups__side-arrow--next {
+  right: -20px;
+}
+
+.event-groups__side-arrow:hover:not(:disabled) {
+  background: var(--color-bg-hover-row);
+}
+
+.event-groups__side-arrow:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.event-groups__side-arrow:disabled {
+  visibility: hidden;
 }
 
 .event-groups__pager-page {
@@ -265,8 +304,8 @@
 
 .event-groups__card-title-row {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
 }
 
 .event-groups__card-title {
@@ -281,7 +320,9 @@
 }
 
 .event-groups__menu-button {
-  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 32px;
   min-height: 32px;
   border: 0;
@@ -290,6 +331,10 @@
   color: var(--color-text-secondary);
   font: var(--scene-label-m);
   cursor: pointer;
+}
+
+.event-groups__expand-button {
+  margin-left: auto;
 }
 
 .event-groups__menu-button:hover,
@@ -306,7 +351,8 @@
 .event-groups__card-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  gap: 4px 6px;
 }
 
 .event-groups__pill {
@@ -370,12 +416,13 @@
 
 /* Member row card (#343): one line as in Figma 1325:5129 — controls and the name pill on the left, the
    참석 막대 on the same line. The lead column has a fixed width so the bars and the slot header line up. */
+/* 이름이 잘리지 않을 만큼 넓게(#이름 잘림): "97 홍길동" + 새 표시까지 들어간다. */
 .event-groups__card {
-  --member-lead: 116px;
+  --member-lead: 128px;
 }
 
 .event-groups__card:has(.event-groups__heart:not(.event-groups__heart--static)) {
-  --member-lead: 150px;
+  --member-lead: 168px;
 }
 
 .event-groups__member {
@@ -570,7 +617,12 @@ body.event-groups--dragging {
 }
 
 .event-groups__drop-end {
-  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 4px;
   border: 1px dashed var(--color-drop-rest-border);
   border-radius: 4px;
   color: var(--color-drop-rest-text);
@@ -862,8 +914,13 @@ body.event-groups--dragging {
   text-underline-offset: 3px;
 }
 
+.event-groups__drop-end--send {
+  border-style: solid;
+  border-color: transparent;
+}
+
 .event-groups__send {
-  margin-top: auto;
+  width: 100%;
 }
 
 /* 미배정 strip. */
@@ -876,7 +933,8 @@ body.event-groups--dragging {
 .event-groups__pool-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
+  min-height: 36px;
   gap: 4px 12px;
 }
 
@@ -1155,4 +1213,209 @@ body.event-groups--dragging {
 
 .event-groups__roster-switch .event-groups__notice {
   flex: 1 1 100%;
+}
+
+/* 알림은 흐름에 끼우지 않고 화면 아래에 띄운다: 줄이 생겼다 사라지며 편성판이 위아래로 흔들리지 않게. */
+.event-groups__toast-dock {
+  position: fixed;
+  bottom: calc(24px + var(--operator-bottom-nav-space, 0px));
+  left: 50%;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.event-groups__toast-dock--raised {
+  bottom: calc(96px + var(--operator-bottom-nav-space, 0px));
+}
+
+.event-groups__toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 16px var(--color-shadow-sticky);
+  pointer-events: auto;
+}
+
+.event-groups__toast-close {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.event-groups__toast-close:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+}
+
+/* 고른 사람 막대도 흐름 밖에 띄운다: 나타나고 사라질 때 페이지 길이가 바뀌지 않는다. */
+.event-groups__bar.event-groups__bar--float {
+  position: fixed;
+  bottom: calc(16px + var(--operator-bottom-nav-space, 0px));
+  left: 50%;
+  width: min(760px, calc(100vw - 32px));
+  box-sizing: border-box;
+  transform: translateX(-50%);
+}
+
+@media (min-width: 1024px) {
+  .event-groups__bar.event-groups__bar--float,
+  .event-groups__toast-dock {
+    /* 사이드바를 뺀 본문 가운데. */
+    left: calc(50% + 124px);
+  }
+
+  .operator-shell--collapsed .event-groups__bar.event-groups__bar--float,
+  .operator-shell--collapsed .event-groups__toast-dock {
+    left: 50%;
+  }
+}
+
+/* 미배정: 명함 비율 카드 격자. */
+.event-groups__people.event-groups__people--cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  border-top: 0;
+  column-count: auto;
+}
+
+.event-groups__people--cards > li > .event-groups__pool-card.event-groups__pool-card--card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  text-align: left;
+  gap: 8px;
+  height: 100%;
+  min-height: 104px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px var(--color-shadow-sticky);
+}
+
+.event-groups__pool-card--card.event-groups__pool-card--checked {
+  border-color: var(--color-border-selected);
+}
+
+.event-groups__pool-card--card .event-groups__card-name {
+  width: 100%;
+  gap: 6px;
+  min-width: 0;
+}
+
+.event-groups__pool-card--card .event-groups__grip {
+  order: 0;
+}
+
+.event-groups__card-tools {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.event-groups__pool-card--card .event-groups__pill-name .event-groups__name {
+  overflow: visible;
+  white-space: nowrap;
+}
+
+.event-groups__pool-card--card .event-groups__pool-slots {
+  width: 100%;
+}
+
+.event-groups__pool-card--card .event-groups__pool-slots > .event-groups__slot-bar {
+  width: 100%;
+  height: 10px;
+}
+
+.event-groups__pool-card--card .event-groups__pool-meta {
+  min-height: 16px;
+}
+
+/* 조 크게 보기 */
+.event-groups__detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.event-groups__detail-table {
+  --member-lead: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.event-groups__detail .event-groups__member {
+  min-height: 48px;
+}
+
+.event-groups__detail-heart {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 24px;
+}
+
+/* 이름 칸은 글자 길이만큼만: 이름 칸 색이 줄마다 다른 폭으로 늘어나지 않게. */
+.event-groups__detail-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.event-groups__detail .event-groups__member-lead {
+  gap: 4px;
+}
+
+.event-groups__detail .event-groups__meta {
+  padding-left: 5px;
+}
+
+.event-groups__detail .event-groups__slot-day-wide {
+  display: inline;
+}
+
+.event-groups__detail .event-groups__slot-head {
+  min-height: 20px;
+}
+
+@media (max-width: 1023px) {
+  .event-groups__side-arrow--prev {
+    left: -12px;
+  }
+
+  .event-groups__side-arrow--next {
+    right: -12px;
+  }
+}
+
+@media (max-width: 719px) {
+  .event-groups__people.event-groups__people--cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .event-groups__pool-card--card .event-groups__card-name {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .event-groups__people--cards > li > .event-groups__pool-card.event-groups__pool-card--card {
+    padding: 8px 10px;
+  }
 }

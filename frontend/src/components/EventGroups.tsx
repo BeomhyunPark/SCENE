@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useState,
   useSyncExternalStore,
   type KeyboardEvent,
@@ -36,7 +37,7 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExpandIcon, PlusIcon } from "./Icon";
 import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
@@ -133,6 +134,7 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
       eventName={event.name}
       eventHref={eventHref}
       framed
+      wide
     >
       <div className="event-groups">
         {board.data ? (
@@ -195,6 +197,7 @@ function PageHead({
 }
 
 const PAGE_QUERIES = [
+  { query: "(min-width: 1680px)", size: 5 },
   { query: "(min-width: 1200px)", size: 4 },
   { query: "(min-width: 720px)", size: 2 },
 ];
@@ -208,7 +211,7 @@ function subscribeWidth(callback: () => void) {
   };
 }
 
-/** Groups per carousel page: 4 on desktop as in the design, 2 on tablets, 1 on phones. jsdom has no matchMedia: 4. */
+/** Groups per carousel page: 5 on a wide window, 4 on desktop as in the design, 2 on tablets, 1 on phones. jsdom has no matchMedia: 4. */
 function usePageSize(): number {
   return useSyncExternalStore(subscribeWidth, () => {
     if (typeof window.matchMedia !== "function") return 4;
@@ -248,7 +251,15 @@ function Board({
   const [deleting, setDeleting] = useState<Group | null>(null);
   const [publishing, setPublishing] = useState<Publishing | null>(null);
   const [page, setPage] = useState(0);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const pageSize = usePageSize();
+
+  // 알림은 화면 아래에 떠서 잠시 뒤 사라진다. 줄을 끼워 넣지 않으니 조장 표시·옮기기 때 화면이 밀리지 않는다.
+  useEffect(() => {
+    if (!notice || notice.tone === "error") return;
+    const timer = window.setTimeout(() => setNotice((current) => (current === notice ? null : current)), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   const blocked = blockedReason(board.eventStatus, mayWrite, permissionsPending);
   const editable = !blocked && mayWrite;
@@ -651,7 +662,8 @@ function Board({
         context={context}
         chip={
           <p className="event-groups__chip" aria-live="polite">
-            배정 {assigned.toLocaleString("ko-KR")} · 미배정 {(people.length - assigned).toLocaleString("ko-KR")}
+            전체 {people.length.toLocaleString("ko-KR")} · 배정 {assigned.toLocaleString("ko-KR")} · 미배정{" "}
+            {(people.length - assigned).toLocaleString("ko-KR")}
           </p>
         }
         primary={
@@ -671,12 +683,15 @@ function Board({
         }
       />
       {/* 저장·공개 안내는 한 문장만(#496): 공개 안 한 변경이 있으면 그 문장, 없으면 마지막 공개(D04 v2 머리와 같은 정보). */}
-      {hint || fetching ? (
+      {/* 다시 읽는 중 표시는 줄을 새로 만들지 않는다(보이지 않게 읽어 준다): 줄이 생겼다 사라지면 화면이 흔들린다. */}
+      {hint ? (
         <p className={`event-groups__hint${board.publication.hasUnpublishedChanges ? " event-groups__hint--unpublished" : ""}`}>
           {hint}
-          {fetching ? <span className="event-groups__fetching"> 최신 상태를 확인하는 중…</span> : null}
         </p>
       ) : null}
+      <p className="event-groups__visually-hidden" aria-live="polite">
+        {fetching ? "최신 상태를 확인하는 중…" : ""}
+      </p>
 
       <GroupRosterSwitch eventId={eventId} canWrite={mayUpdateEvent} status={board.eventStatus} />
 
@@ -686,12 +701,20 @@ function Board({
         </p>
       ) : null}
 
-      <div className="event-groups__notice-slot" aria-live="polite">
+      <div className={`event-groups__toast-dock${editable && chosen.length > 0 ? " event-groups__toast-dock--raised" : ""}`} aria-live="polite">
         {notice ? (
-          <p className={`event-groups__notice event-groups__notice--${notice.tone}`} role={notice.tone === "error" ? "alert" : "status"}>
-            {notice.text}
+          <p
+            className={`event-groups__notice event-groups__notice--${notice.tone} event-groups__toast`}
+            role={notice.tone === "error" ? "alert" : "status"}
+          >
+            <span>{notice.text}</span>
+            <button type="button" className="event-groups__toast-close" aria-label="알림 닫기" onClick={() => setNotice(null)}>
+              <CloseIcon size={16} />
+            </button>
           </p>
         ) : null}
+      </div>
+      <div className="event-groups__notice-slot">
         {conflict ? (
           <ConflictPanel
             report={conflict}
@@ -717,13 +740,9 @@ function Board({
           </h2>
           <div className="event-groups__board-tools">
             {board.groups.length > pageSize ? (
-              <div className="event-groups__pager" role="group" aria-label="조 넘겨 보기">
-                <IconButton label="이전 조" icon={<ChevronLeftIcon />} disabled={current === 0} onClick={() => setPage(current - 1)} />
-                <span className="event-groups__pager-page" aria-live="polite">
-                  {current + 1} / {pages}
-                </span>
-                <IconButton label="다음 조" icon={<ChevronRightIcon />} disabled={current >= pages - 1} onClick={() => setPage(current + 1)} />
-              </div>
+              <span className="event-groups__pager-page" aria-live="polite">
+                {current + 1} / {pages}
+              </span>
             ) : null}
             {editable ? (
               // 조 추가는 다음 번호 조를 바로 만든다. 이름 칸을 버튼 옆에 두지 않고, 이름은 조 메뉴의 이름 바꾸기로 고친다 (#890).
@@ -740,6 +759,29 @@ function Board({
           </p>
         ) : (
           <div className="event-groups__grid-wrap">
+          {/* 조 넘기기는 카드 양옆에 뜬 화살표로 한다(다른 편성 앱처럼). 끌고 있을 때는 그 자리가 넘김 칸이 된다. */}
+          {board.groups.length > pageSize && !drag ? (
+            <div className="event-groups__pager" role="group" aria-label="조 넘겨 보기">
+              <button
+                type="button"
+                className="event-groups__side-arrow event-groups__side-arrow--prev"
+                aria-label="이전 조"
+                disabled={current === 0}
+                onClick={() => setPage(current - 1)}
+              >
+                <ChevronLeftIcon />
+              </button>
+              <button
+                type="button"
+                className="event-groups__side-arrow event-groups__side-arrow--next"
+                aria-label="다음 조"
+                disabled={current >= pages - 1}
+                onClick={() => setPage(current + 1)}
+              >
+                <ChevronRightIcon />
+              </button>
+            </div>
+          ) : null}
           {drag && current > 0 ? (
             <div className="event-groups__page-zone event-groups__page-zone--prev" data-drop="page" data-dir="-1" aria-hidden="true">
               ‹ 이전 조
@@ -786,6 +828,7 @@ function Board({
                     }}
                     onDelete={() => setDeleting(group)}
                     onLeader={(person) => toggleLeader(group, person)}
+                    onExpand={() => setExpanded(group.groupId)}
                   />
                 </li>
               );
@@ -817,7 +860,7 @@ function Board({
                 checked={pool.every((person) => selected.has(person.participantId))}
                 onChange={(change) => selectAll(pool.map((person) => person.participantId), change.target.checked)}
               />
-              보이는 사람 모두 고르기
+              전체 선택
             </label>
           ) : null}
         </div>
@@ -834,7 +877,7 @@ function Board({
         {pool.length === 0 ? (
           <p className="event-groups__muted">{poolEmpty(filters, people.length)}</p>
         ) : (
-          <ul className="event-groups__people" aria-label={poolTitle(filters.assignment)}>
+          <ul className="event-groups__people event-groups__people--cards" aria-label={poolTitle(filters.assignment)}>
             {pool.map((person) => (
               <li key={person.participantId}>
                 <PoolCard
@@ -871,7 +914,7 @@ function Board({
       </section>
 
       {editable && chosen.length > 0 ? (
-        <div className="event-groups__bar" role="region" aria-label="고른 사람 옮기기">
+        <div className="event-groups__bar event-groups__bar--float" role="region" aria-label="고른 사람 옮기기">
           <p className="event-groups__bar-count">{chosen.length}명 골랐어요</p>
           <label className="event-groups__visually-hidden" htmlFor="groups-target">
             보낼 조
@@ -909,6 +952,19 @@ function Board({
           {drag.item.label}
         </div>
       ) : null}
+
+      {(() => {
+        const group = expanded ? board.groups.find((item) => item.groupId === expanded) : undefined;
+        return group ? (
+          <GroupDetailDialog
+            group={group}
+            slots={board.slots}
+            members={membersOf(people, group.groupId)}
+            genderOrder={options.gender}
+            onClose={() => setExpanded(null)}
+          />
+        ) : null;
+      })()}
 
       {publishing ? (
         <PublishDialog
@@ -1145,7 +1201,10 @@ function AttendanceTag({ person }: { person: BoardParticipant }) {
   );
 }
 
-/** One row in the 미배정 list (#496: rows, not Figma's "Unassigned card" grid). Pressing the name picks the person. */
+/**
+ * One card in the 미배정 grid: 명함 비율 카드에 이름·참석 배지, 참석 막대, 소속 순서로 둔다(#496의 행 목록을 카드로
+ * 되돌림 — 이름이 잘리지 않고 한눈에 훑기 쉽다). Pressing the card picks the person; the grip drags on touch.
+ */
 function PoolCard({
   person,
   slots,
@@ -1178,26 +1237,97 @@ function PoolCard({
           <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`${label} 고르기`} />
         ) : null}
         <NamePill person={person} link={!selectable} />
-        {selectable ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}
-        {selectable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, true)} /> : null}
+        <span className="event-groups__card-tools">
+          <AttendanceTag person={person} />
+          {selectable ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}
+          {selectable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, true)} /> : null}
+        </span>
       </span>
       <span className="event-groups__pool-slots">
         <AttendanceBar slots={slots} person={person} />
       </span>
       <span className="event-groups__pool-meta">
-        <AttendanceTag person={person} />
         {meta.length > 0 ? <span className="event-groups__meta">{meta.join(" · ")}</span> : null}
       </span>
     </>
   );
-  if (!selectable) return <div className="event-groups__pool-card">{body}</div>;
+  if (!selectable) return <div className="event-groups__pool-card event-groups__pool-card--card">{body}</div>;
   return (
     <label
-      className={`event-groups__pool-card event-groups__pool-card--selectable scene-press scene-press--row${checked ? " event-groups__pool-card--checked" : ""}${dragging ? " event-groups__pool-card--dragging" : ""}`}
+      className={`event-groups__pool-card event-groups__pool-card--card event-groups__pool-card--selectable scene-press scene-press--row${checked ? " event-groups__pool-card--checked" : ""}${dragging ? " event-groups__pool-card--dragging" : ""}`}
       onPointerDown={(event) => onStart(event, false)}
     >
       {body}
     </label>
+  );
+}
+
+/**
+ * 조 크게 보기: 카드가 좁아 잘리는 이름·소속과 날짜별 참석 막대, 시간대별 인원을 한 창에 넓게 보여 준다.
+ * 보기만 한다. 옮기기·조장 지정은 편성판에서 한다.
+ */
+function GroupDetailDialog({
+  group,
+  slots,
+  members,
+  genderOrder,
+  onClose,
+}: {
+  group: Group;
+  slots: AttendanceSlot[] | null;
+  members: BoardParticipant[];
+  genderOrder: { value: string; label: string; count: number }[];
+  onClose: () => void;
+}) {
+  const gender = genderSummary(members, genderOrder);
+  const attendance = attendanceCounts(members);
+  return (
+    <ConfirmDialog title={group.name} dismiss="닫기" onClose={onClose} scroll portrait>
+      <div className="event-groups__detail">
+        <p className="event-groups__card-gender">{[`${members.length}명`, gender].filter(Boolean).join(" · ")}</p>
+        {attendance.length > 0 ? (
+          <div className="event-groups__card-pills">
+            {attendance.map((item) => (
+              <span key={item.value} className={`event-groups__pill event-groups__pill--${item.value.toLowerCase()}`}>
+                {item.label} {item.count}
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {members.length === 0 ? (
+          <p className="event-groups__card-empty">아직 조원이 없어요.</p>
+        ) : (
+          <div className="event-groups__detail-table">
+            <SlotHeader slots={slots} />
+            <ul className="event-groups__members" aria-label={`${group.name} 조원`}>
+              {members.map((person) => {
+                const meta = [person.gender?.label, person.cohort, person.middleGroup, person.cell].filter(Boolean);
+                return (
+                  <li key={person.participantId} className={`event-groups__member${person.leader ? " event-groups__member--leader" : ""}`}>
+                    <span className="event-groups__member-lead event-groups__detail-lead">
+                      {/* 하트 칸은 조장이 아니어도 비워 둔다: 모든 이름이 같은 세로줄에서 시작한다. */}
+                      <span className="event-groups__detail-heart">
+                        {person.leader ? (
+                          <span className="event-groups__heart event-groups__heart--static" role="img" aria-label="조장">
+                            <Heart filled />
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="event-groups__detail-name">
+                        <NamePill person={person} compact />
+                        {meta.length > 0 ? <span className="event-groups__meta">{meta.join(" · ")}</span> : null}
+                      </span>
+                    </span>
+                    {slots && slots.length > 0 ? <AttendanceBar slots={slots} person={person} /> : <AttendanceTag person={person} />}
+                  </li>
+                );
+              })}
+            </ul>
+            <SlotHeadcount slots={slots} members={members} />
+          </div>
+        )}
+      </div>
+    </ConfirmDialog>
   );
 }
 
@@ -1228,6 +1358,7 @@ function GroupCard({
   onShift,
   onDelete,
   onLeader,
+  onExpand,
 }: {
   group: Group;
   slots: AttendanceSlot[] | null;
@@ -1249,6 +1380,7 @@ function GroupCard({
   onShift: (by: -1 | 1) => void;
   onDelete: () => void;
   onLeader: (person: BoardParticipant) => void;
+  onExpand: () => void;
   nextGroupId: string | null;
   drag: DragItem | null;
   over: DragOver;
@@ -1297,11 +1429,19 @@ function GroupCard({
           <h3 id={headingId} className="event-groups__card-title">
             {group.name}
           </h3>
-          <span className="event-groups__card-size">{members.length}명</span>
+          <button
+            type="button"
+            className="event-groups__menu-button event-groups__expand-button"
+            aria-label={`${group.name} 크게 보기`}
+            title="크게 보기"
+            onClick={onExpand}
+          >
+            <ExpandIcon />
+          </button>
           {editable && !renaming ? (
             <button
               type="button"
-              className="event-groups__menu-button"
+              className="event-groups__menu-button event-groups__menu-button--more"
               aria-label={`${group.name} 조 메뉴`}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((open) => !open)}
@@ -1310,7 +1450,8 @@ function GroupCard({
             </button>
           ) : null}
         </div>
-        {gender ? <p className="event-groups__card-gender">성별 {gender}</p> : null}
+        {/* 한 줄 요약: 인원 · 성별, 그 아래 참석 칩과 또래. 카드 머리 높이를 줄여 조원이 먼저 보이게 한다. */}
+        <p className="event-groups__card-gender">{[`${members.length}명`, gender].filter(Boolean).join(" · ")}</p>
         {attendance.length > 0 || cohort ? (
           <div className="event-groups__card-pills">
             {attendance.map((item) => (
@@ -1318,9 +1459,9 @@ function GroupCard({
                 {item.label} {item.count}
               </span>
             ))}
+            {cohort ? <span className="event-groups__card-dist">또래 {cohort}</span> : null}
           </div>
         ) : null}
-        {cohort ? <p className="event-groups__card-dist">또래 {cohort}</p> : null}
         {renaming ? (
           <form
             className="event-groups__rename"
@@ -1457,22 +1598,23 @@ function GroupCard({
         </ul>
         </>
       )}
+      {/* 끌어 놓는 칸과 "고른 사람 보내기"는 같은 자리·같은 높이다. 사람을 고를 때 카드 높이가 바뀌어 화면이 흔들리지 않게 한다. */}
       {editable ? (
         <div
-          className={`event-groups__drop-end${peopleDrag ? " event-groups__drop-end--active" : ""}${overEnd ? " event-groups__drop-end--over" : ""}`}
+          className={`event-groups__drop-end${peopleDrag ? " event-groups__drop-end--active" : ""}${overEnd ? " event-groups__drop-end--over" : ""}${chosenCount > 0 && !peopleDrag ? " event-groups__drop-end--send" : ""}`}
           data-drop="group"
           data-group-id={group.groupId}
-          aria-hidden="true"
         >
-          + 여기로 끌어서 추가
+          {chosenCount > 0 && !peopleDrag ? (
+            <Button type="button" variant="secondary" size={32} className="event-groups__send" disabled={busy} onClick={onSend}>
+              고른 {chosenCount}명 이 조로 보내기
+            </Button>
+          ) : (
+            <span aria-hidden="true">+ 여기로 끌어서 추가</span>
+          )}
         </div>
       ) : null}
       <SlotHeadcount slots={slots} members={members} />
-      {editable && chosenCount > 0 ? (
-        <Button type="button" variant="secondary" size={40} className="event-groups__send" disabled={busy} onClick={onSend}>
-          고른 {chosenCount}명 이 조로 보내기
-        </Button>
-      ) : null}
     </article>
   );
 }

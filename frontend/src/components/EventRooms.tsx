@@ -658,7 +658,7 @@ function Board({
                 checked={pickable.length > 0 && pickable.every((person) => selected.has(person.participantId))}
                 onChange={(change) => selectAll(pickable.map((person) => person.participantId), change.target.checked)}
               />
-              보이는 사람 모두 고르기
+              전체 선택
             </label>
           ) : null}
         </div>
