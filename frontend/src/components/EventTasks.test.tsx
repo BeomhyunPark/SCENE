@@ -284,9 +284,12 @@ describe("task month (#475)", () => {
     fireEvent.click(screen.getByRole("option", { name: "오전 9:30" }));
     expect(dueTime).toHaveTextContent("오전 9:30");
     fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
-    await screen.findByRole("link", { name: /장비 점검/ });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "새 업무 만들기" })).not.toBeInTheDocument());
     const created = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/tasks")).at(-1);
     expect(created?.body).toEqual({ title: "장비 점검", dueDate: "2027-01-12", dueTime: "09:30" });
+    // The month opens first (#832); the list comes from its tab.
+    fireEvent.click(screen.getByRole("button", { name: "목록" }));
+    await screen.findByRole("link", { name: /장비 점검/ });
 
     // The list: the time sits before the title, and 09:30 comes before 15:00 on the same day.
     const titles = screen.getAllByRole("link").map((link) => link.querySelector(".event-tasks__title")?.textContent).filter(Boolean);
