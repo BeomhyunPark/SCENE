@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import type { ApplicationTable, TableRow } from "../../api/applications";
 import { queryKeys } from "../../api/queryKeys";
 import { getSheetChatAvailable } from "../../api/sheetChat";
-import { Button } from "../Button";
+import { AiButton } from "../AiButton";
 import { Select } from "../Select";
 import {
   EDITED,
@@ -342,15 +342,16 @@ export function ApplicantTable({
                   ))}
                 </div>
                 {mayChat ? (
-                  <Button
+                  <AiButton
                     type="button"
                     variant="secondary"
                     size={40}
+                    holoBorder
                     aria-expanded={panel === "chat"}
                     onClick={() => setPanel(panel === "chat" ? null : "chat")}
                   >
                     AI에게 부탁하기
-                  </Button>
+                  </AiButton>
                 ) : null}
               </div>
             ) : null}
