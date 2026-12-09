@@ -14,7 +14,8 @@ import { Select } from "./Select";
 import { ScheduleShell, type ScheduleNotice } from "./EventSchedule";
 import { commonFailure, useScheduleBoard, useSchedulePasteAvailable, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import { addItemOf, existingMatch, rowOf, rowProblems, type PasteRow } from "./schedulePasteRows";
-import { PASTE_PHOTOS_MAX, shrinkPhoto, type PastePhoto } from "./schedulePastePhotos";
+import { PhotoMaskEditor } from "./PhotoMaskEditor";
+import { PASTE_PHOTOS_MAX, preparePhoto, repaint, warmTextReader, type MaskBox, type PastePhoto } from "./schedulePastePhotos";
 import "./EventGroups.css";
 import "./EventSchedule.css";
 import "./SchedulePaste.css";
@@ -80,6 +81,7 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
   const [photos, setPhotos] = useState<PastePhoto[]>([]);
   const [photoNote, setPhotoNote] = useState<string | null>(null);
   const [shrinking, setShrinking] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const photoUrls = useRef<string[]>([]);
   const [reading, setReading] = useState(false);
@@ -103,7 +105,8 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
     let unreadable = false;
     for (const [index, file] of files.slice(0, room).entries()) {
       try {
-        added.push(await shrinkPhoto(file, `${Date.now()}-${index}`));
+        // Painted on this device before anything is sent (#884): a photo that cannot be read is not added.
+        added.push(await preparePhoto(file, `${Date.now()}-${index}`));
       } catch {
         unreadable = true;
       }
@@ -111,6 +114,15 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
     if (unreadable) setPhotoNote("읽을 수 없는 사진이에요.");
     setPhotos((current) => [...current, ...added]);
     setShrinking(false);
+  }
+
+  async function saveBoxes(key: string, boxes: MaskBox[]) {
+    setEditing(null);
+    const photo = photos.find((p) => p.key === key);
+    if (!photo) return;
+    const next = await repaint(photo, boxes);
+    URL.revokeObjectURL(photo.url);
+    setPhotos((current) => current.map((p) => (p.key === key ? next : p)));
   }
 
   function removePhoto(key: string) {
@@ -206,7 +218,15 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
               <ul className="schedule-paste__thumbs" aria-label="고른 사진">
                 {photos.map((photo, index) => (
                   <li key={photo.key} className="schedule-paste__thumb">
-                    <img src={photo.url} alt={`사진 ${index + 1}`} />
+                    <button
+                      type="button"
+                      className="schedule-paste__thumb-open scene-press"
+                      aria-label={`사진 ${index + 1} 크게 보기`}
+                      disabled={reading}
+                      onClick={() => setEditing(photo.key)}
+                    >
+                      <img src={photo.url} alt={`사진 ${index + 1}`} />
+                    </button>
                     <button
                       type="button"
                       className="schedule-paste__thumb-remove scene-press"
@@ -240,12 +260,23 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
               size={40}
               loading={shrinking}
               disabled={reading || shrinking || photos.length >= PASTE_PHOTOS_MAX}
-              onClick={() => fileInput.current?.click()}
+              onClick={() => {
+                warmTextReader();
+                fileInput.current?.click();
+              }}
             >
               사진 고르기
             </Button>
             {photoNote ? <span className="event-schedule__field-error">{photoNote}</span> : null}
           </div>
+          {editing
+            ? (() => {
+                const index = photos.findIndex((p) => p.key === editing);
+                return index < 0 ? null : (
+                  <PhotoMaskEditor photo={photos[index]} index={index} onClose={() => setEditing(null)} onDone={(boxes) => void saveBoxes(editing, boxes)} />
+                );
+              })()
+            : null}
           {failure ? (
             <p className="event-groups__notice event-groups__notice--error" role="alert">
               {FAILURE_TEXT[failure]} {photos.length > 0 ? "글과 사진은 그대로예요." : "붙여 넣은 글은 그대로예요."}

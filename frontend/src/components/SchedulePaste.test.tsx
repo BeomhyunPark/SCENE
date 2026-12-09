@@ -11,17 +11,22 @@ import { readScheduleBoard, seedScheduleItem, setSchedulePeriod } from "../mocks
 import { server } from "../mocks/server";
 import { chooseOption } from "../test/select";
 import { existingMatch, rowOf, rowProblems } from "./schedulePasteRows";
-import { fitLongSide } from "./schedulePastePhotos";
+import { contactBoxes, fitLongSide, type OcrWord } from "./schedulePastePhotos";
 
-// jsdom has no canvas: a "shrunk" photo is the file name as its data.
+// jsdom has no canvas and no text reader: a "painted" photo is its file name and box count as data.
 vi.mock("./schedulePastePhotos", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./schedulePastePhotos")>();
+  const painted = (name: string, boxes: unknown[]) => ({ data: btoa(`${name}:${boxes.length}`), url: `blob:${name}:${boxes.length}` });
   return {
     ...actual,
-    shrinkPhoto: async (file: File, key: string) => {
+    warmTextReader: () => undefined,
+    preparePhoto: async (file: File, key: string) => {
       if (file.name.endsWith(".bad")) throw new Error("unreadable");
-      return { key, mediaType: "image/jpeg", data: btoa(file.name), url: `blob:${file.name}` };
+      const source = Object.assign(document.createElement("canvas"), { id: file.name });
+      const boxes = [{ x: 10, y: 10, w: 100, h: 20 }];
+      return { key, source, boxes, mediaType: "image/jpeg", ...painted(file.name, boxes) };
     },
+    repaint: async (photo: { source: HTMLCanvasElement }, boxes: unknown[]) => ({ ...photo, boxes, ...painted(photo.source.id, boxes) }),
   };
 });
 
@@ -149,7 +154,8 @@ describe("붙여넣기 줄 검사", () => {
     fireEvent.click(screen.getByRole("button", { name: "표로 만들기" }));
     const rows = await screen.findByRole("list", { name: "붙여 넣은 일정" }, WAIT);
     expect(within(rows).getAllByRole("listitem").length).toBeGreaterThan(1);
-    expect(sent).toEqual({ text: "", images: [{ mediaType: "image/jpeg", data: btoa("day1.jpg") }, { mediaType: "image/jpeg", data: btoa("day2.jpg") }] });
+    // Only the painted copies go out.
+    expect(sent).toEqual({ text: "", images: [{ mediaType: "image/jpeg", data: btoa("day1.jpg:1") }, { mediaType: "image/jpeg", data: btoa("day2.jpg:1") }] });
     server.events.removeAllListeners();
   });
 
@@ -171,5 +177,43 @@ describe("붙여넣기 줄 검사", () => {
     expect(fitLongSide(4032, 3024)).toEqual({ width: 1568, height: 1176 });
     expect(fitLongSide(1170, 2532)).toEqual({ width: 725, height: 1568 });
     expect(fitLongSide(800, 600)).toEqual({ width: 800, height: 600 });
+  });
+
+  it("opens a photo large to check its boxes; 완료 repaints the copy that is sent, 취소 keeps it", async () => {
+    await open(`/events/${EVENT}/schedule/paste`);
+    await screen.findByRole("button", { name: "사진 고르기" }, WAIT);
+    choose(photoFiles("day1.jpg"));
+    fireEvent.click(await screen.findByRole("button", { name: "사진 1 크게 보기" }, WAIT));
+    const dialog = await screen.findByRole("dialog", { name: "사진 1" }, WAIT);
+    expect(within(dialog).getByRole("img", { name: "사진 1, 가린 곳 1군데" })).toBeInTheDocument();
+    expect(within(dialog).getByText("끌어서 가리고, 상자를 누르면 지워요.")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "사진 1" })).toHaveAttribute("src", "blob:day1.jpg:1");
+
+    fireEvent.click(screen.getByRole("button", { name: "사진 1 크게 보기" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "사진 1" }, WAIT)).getByRole("button", { name: "완료" }));
+    expect(await screen.findByRole("img", { name: "사진 1" }, WAIT)).toHaveAttribute("src", "blob:day1.jpg:1");
+  });
+});
+
+describe("contact boxes on a photo (#884)", () => {
+  const word = (text: string, x0: number, x1: number, y0 = 100): OcrWord => ({ text, bbox: { x0, y0, x1, y1: y0 + 20 } });
+
+  it("covers phone numbers and emails, also split over words or misread, and nothing else", () => {
+    const lines = [
+      [word("문의:", 0, 40), word("총무", 50, 90), word("010-1234-5678", 100, 260)],
+      [word("14:00~15:00", 0, 120, 200), word("개회예배", 130, 200, 200)],
+      [word("010", 0, 40, 300), word("1234", 50, 100, 300), word("5678", 110, 160, 300)],
+      [word("0l0—I234—5678", 0, 160, 400)],
+      [word("mail:", 0, 50, 500), word("staff@church.org", 60, 220, 500)],
+      [word("2027-02-26", 0, 120, 600), word("(금)", 130, 160, 600)],
+    ];
+    expect(contactBoxes(lines, 1000, 800)).toEqual([
+      { x: 96, y: 96, w: 168, h: 28 },
+      { x: 0, y: 296, w: 164, h: 28 },
+      { x: 0, y: 396, w: 164, h: 28 },
+      { x: 56, y: 496, w: 168, h: 28 },
+    ]);
   });
 });

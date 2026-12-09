@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import { OCR_BASE } from "./src/ocrBase";
 
 /** Files the participant service worker keeps for the offline shell besides the bundles (B6 #549). */
 const PWA_FILES = ["/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", "/icons/apple-touch-icon.png"];
@@ -38,8 +40,53 @@ function participantServiceWorker(): Plugin {
   };
 }
 
+/**
+ * On-device text reading for 일정표 붙여넣기 photos (#884): the Tesseract worker, its LSTM cores and the
+ * English data come from our own origin under {@link OCR_BASE}, never a CDN. Only the paste screen loads
+ * them, when a photo is chosen.
+ */
+function ocrFiles(): Record<string, string> {
+  const require = createRequire(import.meta.url);
+  const tesseract = dirname(require.resolve("tesseract.js/package.json"));
+  const core = dirname(createRequire(join(tesseract, "package.json")).resolve("tesseract.js-core/package.json"));
+  const eng = dirname(require.resolve("@tesseract.js-data/eng/package.json"));
+  return {
+    "worker.min.js": join(tesseract, "dist/worker.min.js"),
+    "core/tesseract-core-lstm.wasm.js": join(core, "tesseract-core-lstm.wasm.js"),
+    "core/tesseract-core-simd-lstm.wasm.js": join(core, "tesseract-core-simd-lstm.wasm.js"),
+    "lang/eng.traineddata.gz": join(eng, "4.0.0_best_int/eng.traineddata.gz"),
+  };
+}
+
+function ocrAssets(): Plugin {
+  const files = ocrFiles();
+  let outDir = "dist";
+  return {
+    name: "scene-ocr-assets",
+    configResolved(config) {
+      outDir = join(config.root, config.build.outDir);
+    },
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const path = request.url?.split("?")[0] ?? "";
+        const source = path.startsWith(`${OCR_BASE}/`) ? files[path.slice(OCR_BASE.length + 1)] : undefined;
+        if (!source) return next();
+        response.setHeader("Content-Type", path.endsWith(".js") ? "text/javascript" : "application/octet-stream");
+        response.end(readFileSync(source));
+      });
+    },
+    writeBundle() {
+      for (const [name, source] of Object.entries(files)) {
+        const target = join(outDir, OCR_BASE, name);
+        mkdirSync(dirname(target), { recursive: true });
+        copyFileSync(source, target);
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), participantServiceWorker()],
+  plugins: [react(), tailwindcss(), participantServiceWorker(), ocrAssets()],
   server: {
     proxy: {
       "/api": {
