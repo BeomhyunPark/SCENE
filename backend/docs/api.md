@@ -4195,3 +4195,46 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 - [DEC-068](../../docs/product/PRODUCT_DECISIONS.md)의 질문 유형 9종, 질문·보기 표시 조건, 신청 접수 후 잠금, 숨겨진 답 버리기는 이 서버와 맞는다(#225). 운영자 빌더(#226)와 참가자 입력 화면(#227)도 이 계약을 쓴다. 서버는 예전 `{label}`·`{fieldId, text}` 요청도 그대로 받는다.
 - [DEC-067](../../docs/product/PRODUCT_DECISIONS.md)의 개발용 로그인 profile gate, 로그인 body `email`, `SCENE_SESSION`·`SCENE_PSESSION`, 로그인 시 `changeSessionId()`는 이 서버와 맞는다. `local`·`test` 밖에서는 로그인 경로가 404다. 세션에 검증된 이메일이 없으면 초대 미리보기·수락은 `403 EMAIL_NOT_VERIFIED`다.
 - DEC-064는 public 세션 POST의 CSRF를 구현 때 정할 메모로 둔다. 이 서버의 public 체인은 다른 변경 요청과 같이 CSRF 쿠키 `XSRF-TOKEN`과 헤더 `X-XSRF-TOKEN`을 요구한다.
+
+## 시트 AI 채팅
+
+#856(상위 #854). 참가 현황 스프레드시트 옆 패널에서 운영자가 말로 부탁하면 수식 제안을 돌려준다. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없다: "적용"은 화면이 [운영 시트](#운영-시트-참가-현황-스프레드시트) `roster-sheet/ops`로 쓴다(거기서 감사 기록). 컨트롤러는 `event/rostersheet/chat/SheetChatController`다.
+
+### `GET /api/v1/operator/sheet-chat`
+
+```json
+{ "available": true }
+```
+
+- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`다. 화면은 이때 "AI에게 부탁하기"를 보이지 않는다. `Cache-Control: no-store`.
+
+### `POST /api/v1/operator/events/{eventId}/roster-sheet/chat`
+
+```json
+{
+  "message": "도착 예정 중 셔틀 타는 사람 수",
+  "sheet": {
+    "participantRows": 40, "operatorRows": 0,
+    "columns": [
+      { "letter": "A", "label": "참가자", "type": "person", "values": null, "blank": 0, "distinct": 40 },
+      { "letter": "E", "label": "현재 상태", "type": "status", "values": [{ "value": "도착 예정", "count": 27 }, { "value": "도착", "count": 13 }], "blank": 0, "distinct": 2 }
+    ],
+    "samples": [["참가자1", "…", "도착 예정"]]
+  },
+  "retry": null
+}
+```
+
+```json
+{ "kind": "CELLS", "summary": "도착 예정이면서 셔틀을 타는 사람을 셉니다.", "columnLabel": null, "formula": null,
+  "cells": [["셔틀 타는 도착 예정", "=COUNTIFS(E:E,\"도착 예정\",S:S,\"<>\")"]] }
+```
+
+- `message` 1–500자. `retry`(선택, 2,000자까지)는 화면이 앞 제안을 formula.ts로 읽지 못했을 때 그 이유를 붙여 한 번 더 물을 때 쓴다.
+- `kind`: `CELLS`(시트 아래 새 운영자 행에 A열부터 넣을 작은 표, 60행·10열·시트 열 수까지), `COLUMN`(새 운영자 열, `formula`는 1행 수식이고 화면이 참가자 행마다 행 번호를 옮겨 채운다), `NONE`(`summary`에 이유).
+- 밖으로 가는 것: 부탁 글과 `sheet`를 서버가 다시 거른 글(열 글자·이름·종류, 값 요약, 가명 샘플 5줄). 서버도 같은 규칙을 다시 건다: `person`·`text`·`memo` 열과 라벨이 이름·연락처·주소·생년월일·메모·fieldPrivacy 키워드에 걸리는 열은 값을 보내지 않는다. 또래·중그룹·셀은 화면이 `category`로 보내 요약을 허용한다. `sheet`(운영자 열)는 서로 다른 값 10개까지만, 다른 열은 30개·40자까지만 값을 보낸다. 선택 답의 "기타: …"는 "기타"로만 간다. 샘플 칸은 보낸 요약에 있는 값만 남고 나머지는 `(비공개)`, 이름은 `참가자N`.
+- 수식은 모델이 쓰고 계산은 화면이 실제 값으로 한다.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 운영 시트 변경과 같은 `404`·`403 FORBIDDEN`(`PARTICIPANT_WRITE`)·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`message`·`retry`·`sheet`) → `429 AI_DAILY_LIMIT` → `502 AI_FAILED`.
+- 하루 상한은 공지 다듬기와 같은 설정값을 기능 `SHEET_CHAT`으로 따로 센다. 호출은 공통 `AnthropicClients`를 거친다(공간별 크레딧 집계 #857이 이 지점을 센다).
+- `502 AI_FAILED`: API 오류·시간 초과, 거절·출력 잘림, 알 수 없는 `kind`, 너무 큰 표, `=`로 시작하지 않는 열 수식.
+- 로그에는 행사 id·모델·`kind`·재시도 여부·토큰 수·걸린 시간만 남는다. 부탁 글과 시트는 남기지 않는다.
