@@ -20,6 +20,7 @@ import { formatSubmittedAt, spaceRoleLabel } from "./eventFormat";
 import { SpacePage } from "./SpacePage";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
+import { PlusIcon } from "./Icon";
 
 /**
  * 조직 › 멤버 tab (#376, #625): the member list (#362) and, for OWNER and ADMIN, invitations. It is
@@ -50,6 +51,7 @@ function MembersBody({ spaceId, spaceName, canInvite }: { spaceId: string; space
         action={
           canInvite ? (
             <Button type="button" variant="primary" size={32} className="event-home__head-action" onClick={() => setInviting(true)}>
+              <PlusIcon />
               멤버 초대
             </Button>
           ) : null

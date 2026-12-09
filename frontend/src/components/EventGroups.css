@@ -49,12 +49,9 @@
   gap: 10px;
 }
 
+/* 배정·미배정 숫자: 회색 칸에 담으면 눌리지 않는 버튼처럼 보여서 공개 버튼 옆 글자로 둔다 (#890). */
 .event-groups__chip {
   margin: 0;
-  min-width: 200px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--color-bg-subtle);
   color: var(--color-text-secondary);
   font: var(--scene-body-m);
 }
@@ -203,11 +200,6 @@
   text-align: center;
 }
 
-.event-groups__create {
-  display: flex;
-  gap: 6px;
-}
-
 .event-groups__input,
 .event-groups__select {
   box-sizing: border-box;
@@ -219,11 +211,6 @@
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font: var(--scene-body-m);
-}
-
-.event-groups__create .event-groups__input {
-  width: 96px;
-  height: 32px;
 }
 
 .event-groups__select {

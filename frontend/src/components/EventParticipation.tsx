@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
 import { ButtonLink } from "./ButtonLink";
+import { FormIcon, PlusIcon } from "./Icon";
 import { OperatorShell } from "./OperatorShell";
 import { getApplicationTable, type TableRow } from "../api/applications";
 import type { LifecycleStatus } from "../api/events";
@@ -104,25 +105,24 @@ function Applicants({
         }
         actions={
           <>
-            {/* 신청서 설정 (#497): the way to open/close applications and edit questions, in sight on the toolbar. */}
-            <Link
-              className="scene-button scene-button--secondary scene-button--size-40 event-home__summary-link"
-              to={`/events/${eventId}/participants/setup`}
-            >
+            {/* 신청서 설정 (#497): the way to open/close applications and edit questions, in sight on the toolbar.
+                Tools are quiet icon + text buttons so the one add action stands out (#890). */}
+            <ButtonLink variant="tertiary" size={40} to={`/events/${eventId}/participants/setup`}>
+              <FormIcon />
               신청서 설정
-            </Link>
+            </ButtonLink>
             {/* 신청 주소·참가자 주소와 QR (#497): behind one button instead of under the roster. */}
-            <AddressButton eventId={eventId} />
-            {/* 참가자 직접 추가 (DEC-088 §3): also after applications close and at the 현장 desk. */}
-            {effective.includes("PARTICIPANT_WRITE") && eventStatus !== "ENDED" && eventStatus !== "ARCHIVED" ? (
-              <Link
-                className="scene-button scene-button--secondary scene-button--size-40"
-                to={`/events/${eventId}/participants/new`}
-              >
-                참가자 추가
-              </Link>
-            ) : null}
+            <AddressButton eventId={eventId} variant="tertiary" />
           </>
+        }
+        addAction={
+          // 참가자 직접 추가 (DEC-088 §3): also after applications close and at the 현장 desk.
+          effective.includes("PARTICIPANT_WRITE") && eventStatus !== "ENDED" && eventStatus !== "ARCHIVED" ? (
+            <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/participants/new`}>
+              <PlusIcon />
+              참가자 추가
+            </ButtonLink>
+          ) : null
         }
       />
       {editRow ? (

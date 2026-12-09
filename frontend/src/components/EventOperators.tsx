@@ -39,6 +39,7 @@ import { Select } from "./Select";
 import { useEventOwner } from "./useEventOwner";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
+import { PlusIcon } from "./Icon";
 
 /**
  * Event operators and, for the event owner, a direct add of organization members (DEC-076) and
@@ -92,6 +93,7 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
                 className="event-home__head-action"
                 onClick={() => setAdding(true)}
               >
+                <PlusIcon />
                 운영자 추가
               </Button>
             ) : null}

@@ -101,7 +101,7 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
   await test.step("6. 조 공개: 운영자가 1조를 만들어 배정하고 공개한다", async () => {
     const page = await operator.newPage();
     await page.goto(`/events/${eventId}/groups`);
-    await page.getByLabel("새 조 이름").fill(GROUP);
+    // 조 추가는 이름 칸 없이 다음 번호 조를 만든다(#890). 첫 조라 1조다.
     await page.getByRole("button", { name: "조 추가" }).click();
     await expect(page.getByRole("article", { name: GROUP })).toBeVisible();
     await page.getByRole("checkbox", { name: `95 ${NAME} 고르기` }).check();

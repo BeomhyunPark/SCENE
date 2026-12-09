@@ -142,3 +142,43 @@ export function RestoreIcon() {
 export function CloseIcon(props: IconProps) {
   return <Svg {...props} d="M5 5L15 15M15 5L5 15" />;
 }
+
+/*
+ * 기능을 그림으로 보여 주는 버튼 아이콘 (#890). 같은 모양 버튼이 줄지어 있으면 무엇을 하는지 글자를 다 읽어야 해서,
+ * 툴바·머리의 도구 버튼은 글자 앞에 이 아이콘을 단다. 20×20 격자, 1.8 선, currentColor.
+ */
+
+/** 신청서(접힌 귀퉁이 문서): 신청서 설정으로 가는 버튼. */
+export function FormIcon(props: IconProps) {
+  return <Svg {...props} d="M11.5 2.75H5.75C5.2 2.75 4.75 3.2 4.75 3.75V16.25C4.75 16.8 5.2 17.25 5.75 17.25H14.25C14.8 17.25 15.25 16.8 15.25 16.25V6.5L11.5 2.75ZM11.5 2.75V6.5H15.25M7.75 10.25H12.25M7.75 13.5H12.25" />;
+}
+
+/** QR: 신청 주소·QR 창을 여는 버튼. */
+export function QrIcon(props: IconProps) {
+  return <Svg {...props} d="M3.5 3.5H8V8H3.5ZM12 3.5H16.5V8H12ZM3.5 12H8V16.5H3.5ZM12 12H13.5M16.5 12V13.5M12 15V16.5H13.5M16.5 15.5V16.5H15.5M14.25 13.75V14.25" />;
+}
+
+/** 아래 화살표와 바닥: 파일로 내려받기. */
+export function DownloadIcon(props: IconProps) {
+  return <Svg {...props} d="M10 3.25V12.25M6.5 8.75L10 12.25L13.5 8.75M3.75 16.25H16.25" />;
+}
+
+/** 프린터: 인쇄. */
+export function PrintIcon(props: IconProps) {
+  return <Svg {...props} d="M5.75 7.5V3.25H14.25V7.5M5.75 14.25H4C3.45 14.25 3 13.8 3 13.25V8.5C3 7.95 3.45 7.5 4 7.5H16C16.55 7.5 17 7.95 17 8.5V13.25C17 13.8 16.55 14.25 16 14.25H14.25M5.75 11.75H14.25V16.75H5.75Z" />;
+}
+
+/** 클립보드: 복사해 둔 표·사진을 붙여 넣는 버튼. */
+export function PasteIcon(props: IconProps) {
+  return <Svg {...props} d="M7.25 4H5.75C5.2 4 4.75 4.45 4.75 5V16.25C4.75 16.8 5.2 17.25 5.75 17.25H14.25C14.8 17.25 15.25 16.8 15.25 16.25V5C15.25 4.45 14.8 4 14.25 4H12.75M7.25 2.75H12.75V5.25H7.25ZM10 8.5V14M7.75 11.75L10 14L12.25 11.75" />;
+}
+
+/** 줄 간격 넉넉하게: 줄 셋. */
+export function RowsComfortableIcon(props: IconProps) {
+  return <Svg {...props} d="M3.5 4.5H16.5M3.5 10H16.5M3.5 15.5H16.5" />;
+}
+
+/** 줄 간격 촘촘하게: 줄 다섯. */
+export function RowsCompactIcon(props: IconProps) {
+  return <Svg {...props} d="M3.5 4H16.5M3.5 7H16.5M3.5 10H16.5M3.5 13H16.5M3.5 16H16.5" />;
+}

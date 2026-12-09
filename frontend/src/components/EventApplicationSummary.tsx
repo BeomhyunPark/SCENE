@@ -24,6 +24,7 @@ import { participantLabel } from "./participantLabel";
 import "./EventHome.css";
 import "./EventApplicationSummary.css";
 import { RetryButton } from "./RetryButton";
+import { PrintIcon } from "./Icon";
 
 /**
  * 신청 집계 (#251, DEC-073): the numbers operators used to count in a sheet, read from one request.
@@ -67,6 +68,7 @@ function SummaryBody({ event, spaceName }: { event: EventDetail; spaceName?: str
       action={
         summary.isSuccess && summary.data.total > 0 ? (
           <Button type="button" variant="secondary" size={40} onClick={() => window.print()}>
+            <PrintIcon />
             인쇄
           </Button>
         ) : undefined
