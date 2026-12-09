@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.application.mapper.ApplicationSeenMapper">
+
+  <!-- #844: the stored revision only goes up, so opening an older revision does not undo a read. -->
+  <insert id="markSeen">
+    INSERT INTO application_seen_revisions
+      (space_id, event_id, participant_id, user_id, revision, seen_at)
+    VALUES (#{spaceId}, #{eventId}, #{participantId}, #{userId}, #{revision}, #{seenAt})
+    ON CONFLICT (space_id, event_id, user_id, participant_id) DO UPDATE
+      SET revision = EXCLUDED.revision, seen_at = EXCLUDED.seen_at
+      WHERE application_seen_revisions.revision &lt; EXCLUDED.revision
+  </insert>
+
+  <select id="listByUser" resultType="app.scene.event.application.ApplicationSeenRow">
+    SELECT participant_id, revision
+    FROM application_seen_revisions
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+  </select>
+
+</mapper>
