@@ -74,7 +74,10 @@ public record ApplicationTable(
    * (#335, DEC-075), such as the operator memo; version 0 when none is stored. {@code revision}
    * counts edits from 1 (DEC-078 §4); above 1 the screen marks the row "수정됨", {@code submittedAt}
    * is then the time of that last edit, and {@code revisedBy} says who stored it ({@code
-   * PARTICIPANT} or {@code OPERATOR}; null for revision 1). {@code addedByOperator} is true for a
+   * PARTICIPANT} or {@code OPERATOR}; null for revision 1). {@code seenRevision} is the highest
+   * revision the reader opened on the detail, 0 when never (#844): the screen shows "수정됨" only
+   * while {@code revision} is above both 1 and it, so each operator's mark goes away once they open
+   * the application and comes back with the next edit. {@code addedByOperator} is true for a
    * participant an operator added, whatever the revision now (DEC-088). {@code room} is the
    * published room, null before publication or when unassigned; {@code lodging} is the lodging
    * state now ({@code LODGING}, {@code NOT_LODGING}, {@code UNKNOWN}, the room board's rule), so a
@@ -93,6 +96,7 @@ public record ApplicationTable(
       ApplicationOperation operation,
       int revision,
       String revisedBy,
+      int seenRevision,
       boolean addedByOperator,
       Room room,
       Lodging lodging,

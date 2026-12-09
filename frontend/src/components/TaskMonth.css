@@ -177,14 +177,20 @@
 }
 
 .task-month__task--closed {
+  position: relative;
   background: var(--color-bg-subtle);
   color: var(--color-text-tertiary);
-  text-decoration: line-through;
 }
 
-.task-month__task--middle.task-month__task--closed,
-.task-month__task--end.task-month__task--closed {
-  text-decoration: none;
+/* The strike runs across the whole bar so every day of a period reads as done, not only the first. */
+.task-month__task--closed::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--color-text-tertiary);
 }
 
 .task-month__task:focus-visible {

@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
@@ -8,18 +7,18 @@ import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../mocks/formStore";
 import { operatorRequests, setLifecycle } from "../mocks/operatorStore";
 import { submitPublicApplication } from "../mocks/participantStore";
-import { server } from "../mocks/server";
 import { revokePermissions } from "../mocks/taskStore";
 
 const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
 const MANAGER = localUsers[1].userId;
-const EXPORT_PATH = `/api/v1/operator/events/${EVENT}/applications/export`;
 
 let saved: Blob[] = [];
+let downloadName = "";
 
 beforeEach(() => {
   saved = [];
+  downloadName = "";
   Object.defineProperty(URL, "createObjectURL", {
     configurable: true,
     value: vi.fn((blob: Blob) => {
@@ -28,7 +27,9 @@ beforeEach(() => {
     }),
   });
   Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    downloadName = this.download;
+  });
 });
 
 afterEach(() => {
@@ -62,40 +63,34 @@ function openApp() {
   );
 }
 
-function exportRequests() {
-  return operatorRequests.filter((request) => request.method === "POST" && request.url === EXPORT_PATH);
-}
 
-describe("applicant CSV download", () => {
-  it("asks once about personal data, then saves the CSV", async () => {
+const BUTTON = "엑셀로 내려받기";
+
+describe("참가현황 .xlsx download", () => {
+  it("asks once about personal data, then saves the screen as .xlsx", async () => {
     seedApplicants();
     await login({ userId: OWNER });
     openApp();
 
-    const button = await screen.findByRole("button", { name: "CSV 내려받기" });
+    const button = await screen.findByRole("button", { name: BUTTON });
     expect(button).toBeEnabled();
     fireEvent.click(button);
 
-    const dialog = await screen.findByRole("dialog", { name: "신청자 명단을 내려받을까요?" });
+    const dialog = await screen.findByRole("dialog", { name: "지금 보이는 명단을 내려받을까요?" });
     expect(dialog).toHaveTextContent("2명");
-    expect(dialog).toHaveTextContent("전화번호");
-    expect(exportRequests()).toHaveLength(0);
+    expect(saved).toHaveLength(0);
 
     fireEvent.click(within(dialog).getByRole("button", { name: "내려받기" }));
 
     await waitFor(() => expect(saved).toHaveLength(1));
-    // The dialog closes in the same state update as the save; the larger table re-renders after it.
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(exportRequests()).toHaveLength(1);
     expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1);
+    expect(downloadName).toMatch(/_신청자_\d{8}-\d{4}\.xlsx$/);
+    // An .xlsx is a zip: "PK".
     const bytes = new Uint8Array(await saved[0].arrayBuffer());
-    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
-    const text = new TextDecoder().decode(bytes.slice(3));
-    const lines = text.split("\r\n");
-    // G5 (#460): 방 is always the last column, blank before rooms are published.
-    expect(lines[0]).toBe("제출 시각,이름,전화,또래,메모,방");
-    expect(lines[1]).toMatch(/^\d{4}\. \d{1,2}\. \d{1,2}\. \d{2}:\d{2},김하나,010-1111-2222,94,'=1\+2,$/);
-    expect(text).toContain('박둘,010-3333-4444,95,"쉼표, ""따옴표""\n줄바꿈"');
+    expect([...bytes.slice(0, 2)]).toEqual([0x50, 0x4b]);
+    // No CSV is asked from the server; the file is made from what is on screen.
+    expect(operatorRequests.some((request) => request.url.endsWith("/applications/export"))).toBe(false);
   });
 
   it("closes the confirmation without downloading", async () => {
@@ -103,18 +98,15 @@ describe("applicant CSV download", () => {
     await login({ userId: OWNER });
     openApp();
 
-    fireEvent.click(await screen.findByRole("button", { name: "CSV 내려받기" }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "닫기" }));
+    fireEvent.click(await screen.findByRole("button", { name: BUTTON }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "닫기" }));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(exportRequests()).toHaveLength(0);
     expect(saved).toHaveLength(0);
   });
 
-  it("is hidden from an operator with read access only", async () => {
+  it("is hidden from an operator without DATA_EXPORT", async () => {
     seedApplicants();
-    // DEC-079 Follow-up 2026-11-20: MANAGER downloads by default, so this one has a REVOKE.
     revokePermissions(localEvent.eventId, MANAGER, ["DATA_EXPORT"]);
     await login({ userId: MANAGER });
     openApp();
@@ -123,7 +115,7 @@ describe("applicant CSV download", () => {
     await waitFor(() =>
       expect(operatorRequests.some((request) => request.url.includes(`/operators/${MANAGER}/permissions`))).toBe(true),
     );
-    expect(screen.queryByRole("button", { name: "CSV 내려받기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: BUTTON })).not.toBeInTheDocument();
   });
 
   it("shows to a MANAGER by default (DEC-079 Follow-up 2026-11-20)", async () => {
@@ -131,49 +123,23 @@ describe("applicant CSV download", () => {
     await login({ userId: MANAGER });
     openApp();
 
-    expect(await screen.findByRole("button", { name: "CSV 내려받기" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: BUTTON })).toBeInTheDocument();
   });
 
-  it("is disabled with no applicants", async () => {
+  it("is not offered while nobody has applied", async () => {
     await login({ userId: OWNER });
     openApp();
 
     expect(await screen.findByRole("heading", { name: "아직 참가자가 없어요." })).toBeInTheDocument();
-    const button = await screen.findByRole("button", { name: "CSV 내려받기" });
-    expect(button).toBeDisabled();
-    expect(screen.getByText("신청이 들어오면 내려받을 수 있어요.")).toBeInTheDocument();
-    fireEvent.click(button);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(exportRequests()).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: BUTTON })).not.toBeInTheDocument();
   });
 
-  it("says so when the download fails", async () => {
+  it("is disabled when the search leaves nobody", async () => {
     seedApplicants();
-    server.use(http.post("/api/v1/operator/events/:eventId/applications/export", () => HttpResponse.json({}, { status: 500 })));
     await login({ userId: OWNER });
     openApp();
 
-    fireEvent.click(await screen.findByRole("button", { name: "CSV 내려받기" }));
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "내려받기" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("내려받지 못했어요.");
-    expect(saved).toHaveLength(0);
-  });
-
-  it("says so when the permission is gone on the server", async () => {
-    seedApplicants();
-    server.use(
-      http.post("/api/v1/operator/events/:eventId/applications/export", () =>
-        HttpResponse.json({ code: "FORBIDDEN", status: 403 }, { status: 403, headers: { "Content-Type": "application/problem+json" } }),
-      ),
-    );
-    await login({ userId: OWNER });
-    openApp();
-
-    fireEvent.click(await screen.findByRole("button", { name: "CSV 내려받기" }));
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "내려받기" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("내려받을 권한이 없어요.");
-    expect(saved).toHaveLength(0);
+    fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "없는사람" } });
+    expect(await screen.findByRole("button", { name: BUTTON })).toBeDisabled();
   });
 });

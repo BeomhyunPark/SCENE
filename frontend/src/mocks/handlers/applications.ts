@@ -28,6 +28,7 @@ import { csrfMatches } from "../csrf";
 import { operationOf, writeOperation } from "../operationStore";
 import { applicationSummary } from "../applicationSummary";
 import { roomCell, roomPublishedAt, tableStay } from "../deskRooms";
+import { markSeenRevision, seenRevisionOf } from "../seenRevisionStore";
 import { arrivalStandings } from "../mealCounts";
 
 const DEFAULT_SIZE = 50;
@@ -133,6 +134,7 @@ export const applicationHandlers = [
           operation: operationOf(row.applicationId),
           revision: row.revision,
           revisedBy: row.revisedBy,
+          seenRevision: seenRevisionOf(eventId, operator.userId, row.participantId),
           addedByOperator: row.addedByOperator,
           ...tableStay(eventId, row.participantId),
           arrival: standings.byParticipant.get(row.participantId) ?? null,
@@ -176,6 +178,8 @@ export const applicationHandlers = [
     // #332: phone answers only with PARTICIPANT_CONTACT_READ, the table's rule; otherwise value null.
     const perms = permissionsFor(eventId, operator.userId, operator.userId);
     const contactVisible = ("effective" in perms ? perms.effective : []).includes("PARTICIPANT_CONTACT_READ");
+    // #844: opening the detail hides 수정됨 for this operator until the next revision.
+    markSeenRevision(eventId, operator.userId, detail.participantId, detail.revision);
     return HttpResponse.json({
       ...detail,
       contactVisible,
