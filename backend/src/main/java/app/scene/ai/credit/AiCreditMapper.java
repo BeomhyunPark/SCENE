@@ -1,0 +1,34 @@
+package app.scene.ai.credit;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+@Mapper
+public interface AiCreditMapper {
+
+  /** The space's own limit, or null for the default. */
+  Integer findLimit(@Param("spaceId") UUID spaceId);
+
+  /** Credits the space used in {@code month}; 0 when nothing yet. */
+  long findUsed(@Param("spaceId") UUID spaceId, @Param("month") LocalDate month);
+
+  /** Adds {@code credits} to the month in one statement, so concurrent charges all count. */
+  void addUsed(
+      @Param("spaceId") UUID spaceId,
+      @Param("month") LocalDate month,
+      @Param("credits") long credits);
+
+  void insertUsage(
+      @Param("spaceId") UUID spaceId,
+      @Param("eventId") UUID eventId,
+      @Param("feature") String feature,
+      @Param("model") String model,
+      @Param("inputTokens") long inputTokens,
+      @Param("outputTokens") long outputTokens,
+      @Param("credits") long credits,
+      @Param("month") LocalDate month,
+      @Param("createdAt") Instant createdAt);
+}

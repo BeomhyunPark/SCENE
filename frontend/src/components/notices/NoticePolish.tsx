@@ -10,6 +10,8 @@ import {
   type NoticePolishTone,
 } from "../../api/noticePolishTone";
 import { queryKeys } from "../../api/queryKeys";
+import { AiCreditLine } from "../AiCreditLine";
+import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "../aiCredits";
 import { Button } from "../Button";
 import { ChoiceChips } from "../ChoiceChips";
 import { CopyButton } from "../CopyButton";
@@ -46,7 +48,8 @@ export function NoticePolish({
   const { address } = useEntryAddress(eventId);
   const [tone, setTone] = useState<NoticePolishTone>(readNoticePolishTone);
   const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<"failed" | "limit" | null>(null);
+  const [failure, setFailure] = useState<"failed" | "limit" | "credits" | null>(null);
+  const refreshCredits = useRefreshAiCredits(eventId);
   const [result, setResult] = useState<{ before: Text; shareText: string } | null>(null);
 
   if (available.data !== true) return null;
@@ -60,9 +63,10 @@ export function NoticePolish({
       onReplace({ title: draft.title, body: draft.body });
       setResult({ before: result?.before ?? before, shareText: draft.shareText });
     } catch (error) {
-      setFailure(isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
+      setFailure(isApiError(error, "AI_CREDITS_EXHAUSTED") ? "credits" : isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
     } finally {
       setPending(false);
+      refreshCredits();
     }
   }
 
@@ -98,9 +102,10 @@ export function NoticePolish({
       >
         다듬기
       </Button>
+      <AiCreditLine eventId={eventId} />
       {failure ? (
         <p className="notice-polish__line" role="alert">
-          {failure === "limit" ? "오늘은 더 다듬을 수 없어요." : "다듬지 못했어요."} 적은 내용은 그대로예요.
+          {failure === "credits" ? AI_CREDITS_EXHAUSTED_TEXT : failure === "limit" ? "오늘은 더 다듬을 수 없어요." : "다듬지 못했어요."} 적은 내용은 그대로예요.
         </p>
       ) : null}
       {result ? (
