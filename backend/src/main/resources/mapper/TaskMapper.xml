@@ -10,12 +10,13 @@
       #{id}, #{spaceId}, #{eventId}, #{title}, 'TODO', 0, #{startDate}, #{dueDate})
   </insert>
 
-  <!-- #834: one row per assignee. The caller passes a non-empty list without duplicates. -->
+  <!-- #834: one row per assignee, all primary or all secondary. A non-empty list without
+       duplicates. -->
   <insert id="insertAssignees">
-    INSERT INTO task_assignees (space_id, event_id, task_id, user_id)
+    INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)
     VALUES
     <foreach collection="userIds" item="userId" separator=",">
-      (#{spaceId}, #{eventId}, #{taskId}, #{userId})
+      (#{spaceId}, #{eventId}, #{taskId}, #{userId}, #{primary})
     </foreach>
   </insert>
 

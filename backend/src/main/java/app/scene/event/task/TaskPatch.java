@@ -5,15 +5,18 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Fields present on one PATCH. A present assignee list replaces the stored one; an empty list
- * clears it (#834). A present status has already been limited to {@code CANCELLED}. A present date
+ * Fields present on one PATCH. A present primary assignee replaces the stored one; null clears it
+ * and, unless secondaries are also sent, the secondaries too. A present secondary list replaces the
+ * stored one (#834). A present status has already been limited to {@code CANCELLED}. A present date
  * may be null, which clears it. The date range is checked after merging with the stored row.
  */
 public record TaskPatch(
     boolean titlePresent,
     String title,
-    boolean assigneesPresent,
-    List<UUID> assigneeUserIds,
+    boolean primaryPresent,
+    UUID primaryAssigneeUserId,
+    boolean secondariesPresent,
+    List<UUID> secondaryAssigneeUserIds,
     boolean statusPresent,
     String status,
     boolean startDatePresent,

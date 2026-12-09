@@ -862,7 +862,7 @@ curl -sS \
 
 ### `DELETE /api/v1/operator/events/{eventId}/operators/{userId}`
 
-운영자 행을 제거한다. 성공은 `200`이고 본문이 없다. 그 사람이 담당인 업무마다 그 사람만 담당자에서 빠지고(다른 담당자는 그대로) 업무 `version`이 1 증가한다. 없는 운영자는 `404`다. 대상이 행사 `OWNER`면 자기 자신이어도 `409 OWNER_ROLE_HELD`이고 행·업무·감사 기록을 바꾸지 않는다. 판정은 행 잠금 뒤 역할로 한다. Owner가 빠지는 길은 위임·인수인계(DEC-033)와 수락된 인수인계 뒤의 공간 탈퇴뿐이다.
+운영자 행을 제거한다. 성공은 `200`이고 본문이 없다. 그 사람이 담당인 업무마다 그 사람만 담당자에서 빠지고(주 담당자였으면 그 칸은 비고, 다른 담당자는 그대로) 업무 `version`이 1 증가한다. 없는 운영자는 `404`다. 대상이 행사 `OWNER`면 자기 자신이어도 `409 OWNER_ROLE_HELD`이고 행·업무·감사 기록을 바꾸지 않는다. 판정은 행 잠금 뒤 역할로 한다. Owner가 빠지는 길은 위임·인수인계(DEC-033)와 수락된 인수인계 뒤의 공간 탈퇴뿐이다.
 
 ### `GET /api/v1/operator/events/{eventId}/operators/{userId}/permissions`
 
@@ -905,7 +905,9 @@ curl -sS \
 
 체크, 완료, 다시 열기는 `TASK_WRITE` 또는 그 업무의 담당자 중 한 명이다.
 
-담당자는 여러 명일 수 있다(#834). 응답은 `assignees`(이름순 배열, 각 `userId`·`displayName`)이고 아무도 없으면 `[]`다. 요청은 `assigneeUserIds`(UUID 배열, 최대 20개, 같은 id는 한 번)다. 예전의 `assigneeUserId`(한 명)를 보내면 담당을 조용히 놓치지 않도록 `400`이고 필드는 `assigneeUserIds`다.
+담당자는 주 담당자 한 명과 부담당자 여러 명이다(#834). 응답 `assignees`는 주 담당자를 먼저, 그다음 부담당자를 이름순으로 담은 배열이다(각 `userId`·`displayName`·`primary`). 아무도 없으면 `[]`다. 요청은 `primaryAssigneeUserId`(UUID 또는 `null`)와 `secondaryAssigneeUserIds`(UUID 배열, 최대 20개, 같은 id는 한 번, 주 담당자와 같은 id는 빠진다)다. 부담당자는 주 담당자가 있을 때만 둘 수 있다. 아니면 `400`이고 필드는 `secondaryAssigneeUserIds`다. 운영자가 아닌 id는 그 필드의 `400`이다. 예전의 `assigneeUserId`를 보내면 담당을 조용히 놓치지 않도록 `400`이고 필드는 `primaryAssigneeUserId`다.
+
+주 담당자가 운영자에서 빠지거나 공간을 떠나면 주 담당자 칸만 비고 부담당자는 남는다. 그 업무는 다음에 담당자를 고칠 때 주 담당자를 다시 정해야 부담당자를 바꿀 수 있다.
 
 체크 항목은 업무를 만들 때 `checklist`로만 넣는다(아래 `POST …/tasks`). 만든 뒤에 항목을 더하거나 바꾸는 HTTP는 없다. 항목 행이 없으면 `checklist.total`은 0이고, 0건은 완료 조건의 "모두 체크됨"을 만족한다.
 
@@ -920,7 +922,10 @@ curl -sS \
   "taskId": "…",
   "title": "안내문",
   "status": "TODO",
-  "assignees": [{ "userId": "…", "displayName": "김하나" }],
+  "assignees": [
+    { "userId": "…", "displayName": "김하나", "primary": true },
+    { "userId": "…", "displayName": "이두리", "primary": false }
+  ],
   "checklist": { "done": 0, "total": 0 },
   "version": 0
 }
@@ -929,12 +934,17 @@ curl -sS \
 ### `POST /api/v1/operator/events/{eventId}/tasks`
 
 ```json
-{ "title": "안내문", "assigneeUserIds": ["…", "…"], "checklist": ["출력", "배포"] }
+{
+  "title": "안내문",
+  "primaryAssigneeUserId": "…",
+  "secondaryAssigneeUserIds": ["…"],
+  "checklist": ["출력", "배포"]
+}
 ```
 
 `checklist`는 선택이다(DEC-100). 문자열 배열이고 최대 20개, 각 1~200자이며 앞뒤 공백은 잘린다. 순서대로 `position` 0부터 체크 안 된 항목이 업무와 같은 트랜잭션에서 만들어진다. 어긋나면 `400`이고 필드는 `checklist`다.
 
-`title`은 필수다. 앞뒤 공백은 잘리고, 빈 문자열과 200자를 넘는 값은 `400`이다. `assigneeUserIds`를 생략하거나 `null`·`[]`이면 담당자가 없다. 넣으면 모두 그 행사 운영자의 UUID여야 한다. 배열이 아니거나, 20개를 넘거나, 운영자가 아닌 id가 하나라도 있으면 `400`이고 필드는 `assigneeUserIds`다. 만든 사람이 아닌 담당자에게는 [운영자 알림](#운영자-알림갱신-확인) `TASK_ASSIGNED`가 간다.
+`title`은 필수다. 앞뒤 공백은 잘리고, 빈 문자열과 200자를 넘는 값은 `400`이다. `primaryAssigneeUserId`를 생략하거나 `null`이면 담당자가 없다. 담당자 규칙은 위와 같다. 만든 사람이 아닌 담당자에게는 [운영자 알림](#운영자-알림갱신-확인) `TASK_ASSIGNED`가 간다.
 
 `201` 본문은 상세와 같다. `outcome`은 `null`이다. 새 업무 상태는 `TODO`, `version`은 0이다.
 
@@ -988,10 +998,11 @@ curl -sS \
 | 필드 | 규칙 |
 | --- | --- |
 | `title` | 생성과 같은 길이 규칙 |
-| `assigneeUserIds` | 담당자 전체를 이 배열로 바꾼다(순서·중복은 상관없다). `[]`이나 `null`이면 모두 지운다. 생략하면 그대로다. 규칙은 생성과 같다 |
+| `primaryAssigneeUserId` | UUID면 주 담당자를 바꾼다(부담당자였던 사람이면 부담당자에서 빠진다). `null`이면 주 담당자를 지우고, `secondaryAssigneeUserIds`를 함께 보내지 않으면 부담당자도 지운다. 생략하면 그대로다 |
+| `secondaryAssigneeUserIds` | 부담당자 전체를 이 배열로 바꾼다(순서·중복은 상관없다). `[]`이나 `null`이면 모두 지운다. 생략하면 그대로다. 합친 결과에 주 담당자가 없으면 `400` |
 | `status` | 문자열 `CANCELLED`만 받는다. 다른 상태로 바꾸는 값은 `400`이다 |
 
-제목만 바뀌면 `version`은 그대로다. 담당자 집합이 실제로 바뀌거나 실제로 `CANCELLED`로 바뀌면 `version`이 1 증가한다. 새로 담당자가 된 사람(바꾼 본인 제외)에게는 운영자 알림 `TASK_ASSIGNED`가 간다. 원래 담당자였던 사람에게는 가지 않는다. 이미 취소된 업무에 다시 `CANCELLED`를 주면 상태 변화로 세지 않는다. 바뀌는 값이 없으면 저장하지 않고 현재 상세를 `200`으로 돌려준다.
+제목만 바뀌면 `version`은 그대로다. 주 담당자나 부담당자가 실제로 바뀌거나 실제로 `CANCELLED`로 바뀌면 `version`이 1 증가한다. 새 주 담당자(부담당자에서 올라온 사람 포함)와 원래 담당자가 아니던 새 부담당자에게 운영자 알림 `TASK_ASSIGNED`가 간다. 바꾼 본인과, 주 담당자에서 부담당자로 내려간 사람에게는 가지 않는다. 이미 취소된 업무에 다시 `CANCELLED`를 주면 상태 변화로 세지 않는다. 바뀌는 값이 없으면 저장하지 않고 현재 상세를 `200`으로 돌려준다.
 
 보관된 행사는 `409 EVENT_ARCHIVED`다. 이 409에는 `eventStatus`와 `task`가 있다. `task`는 상세에서 `title`과 `outcome`을 뺀 모양이다.
 
@@ -2177,7 +2188,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `APPLICATION_REVISED`(운영자 수정) | 같음 | 같음. 고친 운영자는 뺀다 | 운영자가 신청을 고쳐 새 revision이 생길 때(DEC-088) | "박운영님이 김OO님의 신청 내역을 수정했어요"(고친 운영자 표시 이름) · 바뀐 질문 제목 |
 | `APPLICATION_ADDED` | `APPLICATION`, 새 신청 id | 같음. 추가한 운영자는 뺀다 | 운영자가 참가자를 직접 추가할 때(DEC-088) | "김OO님을 운영자가 직접 추가했어요" (본문 없음) |
 | `LIFECYCLE_OVERRIDE` | `EVENT`, 행사 id | 넘긴 소유 권한이 끝나지 않은 행사 `OWNER` | 공간 소유자가 대신 시작·종료·다시 열기 등을 할 때 | "행사 상태를 공간 소유자가 바꿨어요" · "행사를 종료했어요" 등 |
-| `TASK_ASSIGNED` | `TASK`, 업무 id | 새로 담당자가 된 운영자. 지정한 본인과 이미 담당자였던 사람은 뺀다 | 업무 만들기·수정으로 담당자가 늘 때(#834). 푸시·이메일은 없다 | "박운영님이 나를 담당자로 지정했어요"(지정한 운영자 표시 이름) · 업무 제목. 누르면 업무 상세(`/events/{eventId}/tasks/{taskId}`) |
+| `TASK_ASSIGNED` | `TASK`, 업무 id | 새 주 담당자(부담당자에서 올라온 사람 포함), 원래 담당자가 아니던 새 부담당자. 지정한 본인은 뺀다 | 업무 만들기·수정(#834). 푸시·이메일은 없다 | "박운영님이 나를 주 담당자로 지정했어요" / "…나를 부담당자로 지정했어요"(지정한 운영자 표시 이름) · 업무 제목. 누르면 업무 상세(`/events/{eventId}/tasks/{taskId}`) |
 
 - 유효 권한은 `PermissionEvaluator`(역할 기본값 + 사람별 `GRANT` − `REVOKE`, 넘긴 OWNER는 저장된 GRANT만)다. 기본값으로는 OWNER·MANAGER가 받고, STAFF는 `GRANT`를 받아야, MANAGER도 `REVOKE`되면 받지 않는다. 운영자에서 제거됐거나 공간을 떠나 `event_users` 행이 없는 사람은 받지 않는다. 받는 사람 계산은 그 행사 운영자 수와 상관없이 SQL 한 문장(`event_users` + 그 권한의 override)이다.
 - **바뀐 답이 없어 revision이 생기지 않으면** 알림도 없다. 6자리가 틀린 재신청(`409`)도 없다. 알림은 revision·상태 변경과 **같은 트랜잭션**에서 넣는다. 변경이 실패하면 알림도 없다.
@@ -4118,7 +4129,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 남기지 않는 명령: 공지 `DRAFT` 만들기·고치기·지우기와 고정만 바꾸기(공지 제목·본문은 어느 detail에도 없다), 로그인과 로그아웃, 초대 생성·재발송·취소·미리보기·수락, 업무 생성·수정·삭제, 탈퇴 미리보기, 막힌 탈퇴, 소유권 이전의 요청·거절·취소와 다시 수락. 업무 수정으로 `CANCELLED`가 되거나 담당이 바뀌어도 감사 로그는 없다.
 
-담당이 비워지며 로그가 남는 경우는 운영자 제거와 공간 탈퇴다. `TASK_ASSIGNEE_CLEARED`의 detail은 `taskId`, `previousAssigneeUserId`, `reason`, `version`이다. `version`은 비운 뒤의 값이다. `reason`은 제거면 `운영자 제거`, 탈퇴면 `이탈`이다. `EVENT_ACCESS_REVOKED`의 detail은 대상 `userId`와 지워진 override인 `deletedOverrides`다. 탈퇴의 actor는 떠나는 사람이고, 운영자 제거의 actor는 그 제거를 호출한 사람이다. 유지한 행사에는 두 `action`이 없다.
+담당이 비워지며 로그가 남는 경우는 운영자 제거와 공간 탈퇴다. `TASK_ASSIGNEE_CLEARED`의 detail은 `taskId`, `previousAssigneeUserId`, `primary`(주 담당자였는지, #834), `reason`, `version`이다. `version`은 비운 뒤의 값이다. `reason`은 제거면 `운영자 제거`, 탈퇴면 `이탈`이다. `EVENT_ACCESS_REVOKED`의 detail은 대상 `userId`와 지워진 override인 `deletedOverrides`다. 탈퇴의 actor는 떠나는 사람이고, 운영자 제거의 actor는 그 제거를 호출한 사람이다. 유지한 행사에는 두 `action`이 없다.
 
 ### `operator_notices`
 

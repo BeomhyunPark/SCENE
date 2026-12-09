@@ -95,7 +95,7 @@ public class TaskRepository {
     Map<UUID, List<TaskAssignee>> out = new HashMap<>();
     for (TaskAssigneeRow row : queries.findAssignees(spaceId, eventId, taskIds)) {
       out.computeIfAbsent(row.taskId(), key -> new ArrayList<>())
-          .add(new TaskAssignee(row.userId(), row.displayName()));
+          .add(new TaskAssignee(row.userId(), row.displayName(), row.primary()));
     }
     return out;
   }
@@ -110,12 +110,19 @@ public class TaskRepository {
     return false;
   }
 
-  /** Replaces the task's assignees with {@code userIds}, which has no duplicates. */
+  /**
+   * Replaces the task's assignees: {@code primary} (may be null) and {@code secondaries}, which has
+   * no duplicates and does not hold the primary.
+   */
   @Transactional
-  public void replaceAssignees(UUID spaceId, UUID eventId, UUID taskId, List<UUID> userIds) {
+  public void replaceAssignees(
+      UUID spaceId, UUID eventId, UUID taskId, UUID primary, List<UUID> secondaries) {
     tasks.deleteAssignees(TaskKey.of(spaceId, eventId, taskId));
-    if (!userIds.isEmpty()) {
-      tasks.insertAssignees(spaceId, eventId, taskId, userIds);
+    if (primary != null) {
+      tasks.insertAssignees(spaceId, eventId, taskId, List.of(primary), true);
+    }
+    if (!secondaries.isEmpty()) {
+      tasks.insertAssignees(spaceId, eventId, taskId, secondaries, false);
     }
   }
 

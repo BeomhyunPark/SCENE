@@ -4,7 +4,7 @@
 <mapper namespace="app.scene.space.mapper.TaskAssigneeQueryMapper">
 
   <select id="findForUpdate" resultType="app.scene.space.AssignedTask">
-    SELECT t.id, t.version
+    SELECT t.id, t.version, a.is_primary AS "primary"
     FROM tasks t
     JOIN task_assignees a
       ON a.space_id = t.space_id AND a.event_id = t.event_id AND a.task_id = t.id

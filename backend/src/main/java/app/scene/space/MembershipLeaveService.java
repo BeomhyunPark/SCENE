@@ -114,11 +114,12 @@ public class MembershipLeaveService {
 
   /**
    * Drops one event operator. Takes them off every task they are assigned to, including DONE and
-   * CANCELLED; other assignees of those tasks stay (#834). Records the override rows CASCADE would
-   * remove, then deletes {@code event_users}. {@code userId} is the person who loses access. {@code
-   * actorUserId} is who did it: the person leaving, or the caller of operator removal. {@code
-   * reason} is the task-audit text ({@code 이탈} or {@code 운영자 제거}). The access-revoked detail keeps
-   * {@code userId} as the target. Kept events must not call this.
+   * CANCELLED; other assignees of those tasks stay, and a primary slot they held is left empty
+   * (#834). Records the override rows CASCADE would remove, then deletes {@code event_users}.
+   * {@code userId} is the person who loses access. {@code actorUserId} is who did it: the person
+   * leaving, or the caller of operator removal. {@code reason} is the task-audit text ({@code 이탈}
+   * or {@code 운영자 제거}). The access-revoked detail keeps {@code userId} as the target. Kept events
+   * must not call this.
    */
   public void revokeEventAccess(
       UUID spaceId, UUID eventId, UUID userId, UUID actorUserId, String reason) {
@@ -134,6 +135,7 @@ public class MembershipLeaveService {
       Map<String, Object> detail = new LinkedHashMap<>();
       detail.put("taskId", task.id());
       detail.put("previousAssigneeUserId", userId);
+      detail.put("primary", task.primary());
       detail.put("reason", reason);
       detail.put("version", task.version() + 1);
       audit(spaceId, eventId, actorUserId, AuditActions.TASK_ASSIGNEE_CLEARED, detail, occurredAt);

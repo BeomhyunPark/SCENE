@@ -22,7 +22,8 @@ public interface TaskMapper {
       @Param("spaceId") UUID spaceId,
       @Param("eventId") UUID eventId,
       @Param("taskId") UUID taskId,
-      @Param("userIds") List<UUID> userIds);
+      @Param("userIds") List<UUID> userIds,
+      @Param("primary") boolean primary);
 
   int deleteAssignees(TaskKey key);
 

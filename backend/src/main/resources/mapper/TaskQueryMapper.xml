@@ -42,9 +42,10 @@
     <include refid="app.scene.common.mybatis.CommonMapper.orderByAndPage"/>
   </select>
 
-  <!-- #834: assignees of the given tasks, by name. One statement for a whole list page. -->
+  <!-- #834: assignees of the given tasks, the primary first, then by name. One statement for a
+       whole list page. -->
   <select id="findAssignees" resultType="app.scene.event.task.TaskAssigneeRow">
-    SELECT a.task_id, a.user_id, u.display_name
+    SELECT a.task_id, a.user_id, u.display_name, a.is_primary AS "primary"
     FROM task_assignees a
     JOIN users u ON u.id = a.user_id
     WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId}
@@ -52,7 +53,7 @@
       <foreach collection="taskIds" item="taskId" open="(" separator="," close=")">
         #{taskId}
       </foreach>
-    ORDER BY a.task_id, u.display_name, a.user_id
+    ORDER BY a.task_id, a.is_primary DESC, u.display_name, a.user_id
   </select>
 
   <select id="countOpen" resultType="int">
