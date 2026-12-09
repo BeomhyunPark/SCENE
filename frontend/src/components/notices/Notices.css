@@ -127,23 +127,13 @@
   align-items: center;
 }
 
-.notice-row__pin {
-  flex: none;
-  align-self: stretch;
-  min-width: 64px;
-  margin: 0;
-  padding: 0 16px;
-  border: 0;
-  background: none;
-  color: var(--color-text-brand);
-  font: var(--scene-body-s-strong);
-  white-space: nowrap;
-  cursor: pointer;
+.scene-icon-button.notice-row__pin {
+  margin-right: 12px;
+  color: var(--color-text-tertiary);
 }
 
-.notice-row__pin:disabled {
-  color: var(--color-text-tertiary);
-  cursor: default;
+.scene-icon-button.notice-row__pin--on {
+  color: var(--color-text-brand);
 }
 
 .notice-row {

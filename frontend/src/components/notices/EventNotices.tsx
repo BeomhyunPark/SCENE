@@ -9,6 +9,8 @@ import { reloadQuery } from "../../api/queryClient";
 import { queryKeys } from "../../api/queryKeys";
 import { ButtonLink } from "../ButtonLink";
 import { EventScreen } from "../EventScreen";
+import { PinIcon } from "../Icon";
+import { IconButton } from "../IconButton";
 import { OperatorShell } from "../OperatorShell";
 import { AUDIENCE_LABEL, noticesHref, noticeStamp, PIN_LIMIT_COPY, readsCopy } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
@@ -152,15 +154,15 @@ function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: stri
               <li key={notice.noticeId} className={pinnable ? "notices__row--pinnable" : undefined}>
                 <NoticeRow eventId={eventId} notice={notice} />
                 {pinnable ? (
-                  <button
-                    type="button"
-                    className="notice-row__pin scene-press scene-press--text"
-                    aria-label={`${notice.title} ${notice.pinned ? "고정 풀기" : "고정"}`}
+                  <IconButton
+                    className={`notice-row__pin${notice.pinned ? " notice-row__pin--on" : ""}`}
+                    variant="tertiary"
+                    size={40}
+                    label={`${notice.title} ${notice.pinned ? "고정 풀기" : "고정"}`}
+                    icon={<PinIcon filled={notice.pinned} />}
                     disabled={pinning !== null || (!notice.pinned && pinnedCount >= NOTICE_PIN_LIMIT)}
                     onClick={() => void togglePin(notice)}
-                  >
-                    {notice.pinned ? "고정 풀기" : "고정"}
-                  </button>
+                  />
                 ) : null}
               </li>
             ))}
