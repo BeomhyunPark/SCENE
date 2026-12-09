@@ -13,6 +13,16 @@ public final class AuditActions {
   public static final String EVENT_ARCHIVE = "EVENT_ARCHIVE";
   public static final String EVENT_UNARCHIVE = "EVENT_UNARCHIVE";
 
+  /**
+   * An ended event moved to the trash, restored from it, or deleted for good 30 days later (#888).
+   * Details are {@code name} only. The purge keeps this log and {@code ai_usage}; every other event
+   * row is deleted.
+   */
+  public static final String EVENT_TRASHED = "EVENT_TRASHED";
+
+  public static final String EVENT_RESTORED = "EVENT_RESTORED";
+  public static final String EVENT_PURGED = "EVENT_PURGED";
+
   /** Details carry the new version only. The retrospective text is never audited. */
   public static final String EVENT_RETROSPECTIVE_UPDATED = "EVENT_RETROSPECTIVE_UPDATED";
 

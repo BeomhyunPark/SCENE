@@ -18,6 +18,7 @@
     SELECT count(*)
     FROM events e
     WHERE e.space_id = #{spaceId}
+      AND e.deleted_at IS NULL
     <include refid="operatedByCaller"/>
   </select>
 
@@ -31,6 +32,7 @@
            e.event_type
     FROM events e
     WHERE e.space_id = #{spaceId}
+      AND e.deleted_at IS NULL
     <include refid="operatedByCaller"/>
     <include refid="app.scene.common.mybatis.CommonMapper.orderByAndPage"/>
   </select>
@@ -41,6 +43,7 @@
     FROM event_users eu
     JOIN events e ON e.id = eu.event_id AND e.space_id = eu.space_id
     WHERE eu.user_id = #{userId}
+      AND e.deleted_at IS NULL
   </select>
 
   <select id="findOperatedPage" resultType="app.scene.event.lifecycle.OperatedEventRow">
@@ -64,6 +67,7 @@
     JOIN events e ON e.id = eu.event_id AND e.space_id = eu.space_id
     JOIN spaces s ON s.id = e.space_id
     WHERE eu.user_id = #{userId}
+      AND e.deleted_at IS NULL
     <include refid="app.scene.common.mybatis.CommonMapper.orderByAndPage"/>
   </select>
 
@@ -81,6 +85,7 @@
     FROM events e
     JOIN spaces s ON s.id = e.space_id
     WHERE e.id = #{eventId}
+      AND e.deleted_at IS NULL
   </select>
 
 </mapper>

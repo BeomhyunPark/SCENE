@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.trash.mapper.EventTrashMapper">
+
+  <select id="findForUpdate" resultType="app.scene.event.trash.TrashedEventRow">
+    SELECT id, space_id, name, lifecycle_status, deleted_at, deleted_by
+    FROM events
+    WHERE id = #{eventId}
+    FOR UPDATE
+  </select>
+
+  <update id="trash">
+    UPDATE events
+    SET deleted_at = #{deletedAt}, deleted_by = #{deletedBy}
+    WHERE id = #{eventId} AND space_id = #{spaceId} AND deleted_at IS NULL
+  </update>
+
+  <update id="restore">
+    UPDATE events
+    SET deleted_at = NULL, deleted_by = NULL
+    WHERE id = #{eventId} AND space_id = #{spaceId} AND deleted_at IS NOT NULL
+  </update>
+
+  <select id="findTrashed" resultType="app.scene.event.trash.TrashedEventRow">
+    SELECT id, space_id, name, lifecycle_status, deleted_at, deleted_by
+    FROM events
+    WHERE space_id = #{spaceId} AND deleted_at IS NOT NULL
+    ORDER BY deleted_at ASC, id ASC
+  </select>
+
+  <select id="findDue" resultType="app.scene.event.trash.TrashedEventRow">
+    SELECT id, space_id, name, lifecycle_status, deleted_at, deleted_by
+    FROM events
+    WHERE deleted_at IS NOT NULL AND deleted_at &lt;= #{cutoff}
+    ORDER BY deleted_at ASC, id ASC
+  </select>
+
+  <delete id="deleteEventRows">
+    DELETE FROM ${table} WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </delete>
+
+  <delete id="deleteEvent">
+    DELETE FROM events
+    WHERE id = #{eventId} AND space_id = #{spaceId} AND deleted_at IS NOT NULL
+  </delete>
+
+</mapper>

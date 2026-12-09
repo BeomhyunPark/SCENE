@@ -12,7 +12,7 @@
                AND a.participant_id = #{participantId} AND a.status = 'SUBMITTED') AS submitted
     FROM events e
     LEFT JOIN forms f ON f.space_id = e.space_id AND f.event_id = e.id
-    WHERE e.id = #{eventId} AND e.space_id = #{spaceId}
+    WHERE e.id = #{eventId} AND e.space_id = #{spaceId} AND e.deleted_at IS NULL
   </select>
 
   <!--

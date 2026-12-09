@@ -130,6 +130,14 @@ export function SortDirectionIcon({ dir }: { dir: "asc" | "desc" }) {
   return <Glyph size={16} width={1.75} paths={[dir === "asc" ? "M6 12L10 8L14 12" : "M6 8L10 12L14 8"]} />;
 }
 
+/**
+ * ↺ 되살리기 (#888). 프로젝트 Figma 라이브러리에 되돌리기 아이콘이 없어 Lucide rotate-ccw(24 격자)를 쓴다. 16px에서
+ * 선이 약 1.4px로 정렬 방향 아이콘(SortDirectionIcon)과 같은 굵기가 되게 2.1로 그린다.
+ */
+export function RestoreIcon() {
+  return <Glyph size={16} box={24} width={2.1} paths={["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"]} />;
+}
+
 /** ×: 패널·서랍을 닫는 버튼. */
 export function CloseIcon(props: IconProps) {
   return <Svg {...props} d="M5 5L15 15M15 5L5 15" />;

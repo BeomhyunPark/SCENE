@@ -347,6 +347,16 @@ curl -sS \
 - 일정표 항목은 일차로 저장돼 있어 날짜만 옮겨 간다. 새 마지막 날 뒤의 운영자 항목은 `outOfPeriod: true`이고, 그대로면 공개가 `409 CONFLICT`(`ITEMS_OUT_OF_PERIOD`)다.
 - 참가자 피드 버전 `schedule`이 오른다. 이름·기간·장소 중 무엇이 바뀌어도 `home`이 오른다.
 
+### 행사 휴지통 (#888)
+
+조직 OWNER·ADMIN(행사를 만들 수 있는 사람)만 쓴다. 조직에 없는 사람은 404 `RESOURCE_NOT_FOUND`, 떠난 멤버는 403 `NOT_A_MEMBER`, 그 밖의 멤버(행사 OWNER 포함)는 403 `FORBIDDEN`이다. 휴지통에 든 행사는 목록·상세·하위 경로·참가자 경로·입장 코드에서 모두 404로 빠진다.
+
+- `DELETE /api/v1/operator/events/{eventId}`: 종료(`ENDED`)·보관(`ARCHIVED`) 행사만 휴지통으로 보낸다. 204, 본문 없음. 준비·진행 중이면 409 `INVALID_STATE_TRANSITION`. 감사 로그 `EVENT_TRASHED`.
+- `POST /api/v1/operator/events/{eventId}/restore`: 휴지통에서 되살린다. 204. 휴지통에 없으면 404. 감사 로그 `EVENT_RESTORED`.
+- `GET /api/v1/operator/spaces/{spaceId}/events/trash`: `{ "items": [{ "eventId", "name", "deletedAt", "purgeAt" }] }`, 넣은 순서. `purgeAt`은 `deletedAt` + 30일.
+
+30일이 지난 행사는 한 시간마다 도는 작업이 신청서·명단·조·방·업무 등 행사에 딸린 행과 함께 영구 삭제하고 감사 로그 `EVENT_PURGED`(행위자는 휴지통에 넣은 사람)를 남긴다. 감사 로그와 AI 사용량은 남긴다.
+
 ## 조직 만들기와 조직 정보
 
 어느 조직에도 활성 멤버가 아닌 사람이 조직 하나를 만들고 첫 `OWNER`가 된다(DEC-097, #584). SCENE은 심사하지 않고(DEC-036), 만드는 사람이 만들 권한이 있다고 확인한다. 조직 정보 네 가지(이름·지역·대표 연락처·대표자 성명)는 조직 설정 한 곳에서만 고친다. 클래스는 `space/organization/SpaceProfileController`다.

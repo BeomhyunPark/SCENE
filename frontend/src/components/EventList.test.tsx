@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../App";
@@ -67,5 +67,67 @@ describe("EventList (#610)", () => {
 
     expect(await screen.findByRole("heading", { level: 2, name: "Local space의 행사" })).toBeInTheDocument();
     expect(screen.queryByText(/개의 행사/)).toBeNull();
+  });
+
+  it("heads the list with column names and leads with a filled 새 행사 button (#888)", async () => {
+    seed("가을 수련회", "ACTIVE");
+    eventById(localEvent.eventId)!.lifecycleStatus = "ENDED";
+    await login({ userId: OWNER.userId });
+    const { container } = render(
+      <MemoryRouter initialEntries={["/events"]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole("link", { name: /가을 수련회/ });
+    const heads = container.querySelectorAll(".event-list__head");
+    expect(heads).toHaveLength(1);
+    expect([...heads[0].children].map((cell) => cell.textContent)).toEqual(["행사", "기간", "장소", "상태"]);
+    expect(screen.getByRole("link", { name: "새 행사" })).toHaveClass("scene-button--primary");
+  });
+
+  it("lets an organization admin trash an ended event and restore it from the trash (#888)", async () => {
+    seed("가을 수련회", "ACTIVE");
+    eventById(localEvent.eventId)!.lifecycleStatus = "ENDED";
+    eventById(localEvent.eventId)!.name = "여름 수련회";
+    await login({ userId: OWNER.userId });
+    render(
+      <MemoryRouter initialEntries={["/events"]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole("link", { name: /가을 수련회/ });
+    // Only the ended row has a menu.
+    expect(document.querySelectorAll(".event-list__rows .row-menu__trigger")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "여름 수련회 메뉴" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "삭제" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("휴지통에서 30일 뒤 완전히 지워져요. 그 전에는 되살릴 수 있어요.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "‘여름 수련회’를 삭제할까요?" })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "삭제" }));
+
+    await waitFor(() => expect(screen.queryByRole("link", { name: /여름 수련회/ })).toBeNull());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await screen.findByText("휴지통 (1)")).toBeInTheDocument();
+    expect(screen.getByText("30일 뒤 삭제")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "되살리기" }));
+    expect(await screen.findByRole("link", { name: /여름 수련회/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/휴지통/)).toBeNull());
+  });
+
+  it("shows no menu and no trash to a member who is not an organization admin (#888)", async () => {
+    eventById(localEvent.eventId)!.lifecycleStatus = "ENDED";
+    await login({ userId: localUsers[2].userId });
+    render(
+      <MemoryRouter initialEntries={["/events"]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole("link", { name: new RegExp(localEvent.name) });
+    expect(document.querySelector(".event-list__rows .row-menu__trigger")).toBeNull();
+    expect(screen.queryByText(/휴지통/)).toBeNull();
   });
 });

@@ -70,7 +70,8 @@ describe("operator entry", () => {
     });
     await waitFor(() => {
       const read = operatorRequests.find(
-        (request) => request.method === "GET" && request.url.startsWith("/api/v1/operator/events/"),
+        // The detail read itself, not the home's summary or task reads under the same path.
+        (request) => request.method === "GET" && /^\/api\/v1\/operator\/events\/[^/?]+$/.test(request.url),
       );
       expect(read?.response).toMatchObject({ eventType: "RETREAT" });
     });

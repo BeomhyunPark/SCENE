@@ -19,6 +19,7 @@
       ON e.id = s.event_id
      AND e.space_id = s.space_id
     WHERE s.token_hash = #{tokenHash}
+      AND e.deleted_at IS NULL
       AND EXISTS (
         SELECT 1 FROM applications a
         WHERE a.space_id = s.space_id AND a.event_id = s.event_id

@@ -104,3 +104,25 @@ export type UpdateEventInput = {
 export function updateEvent(eventId: string, input: UpdateEventInput): Promise<EventDetail> {
   return apiRequest<EventDetail>(`/api/v1/operator/events/${eventId}`, { method: "PATCH", body: input });
 }
+
+/** One line of the organization's event trash (#888). */
+export type TrashedEvent = {
+  eventId: string;
+  name: string;
+  deletedAt: string;
+  /** When the server deletes it for good, 30 days after it was trashed. */
+  purgeAt: string;
+};
+
+/** Organization OWNER or ADMIN only. An event not yet ended is `409 INVALID_STATE_TRANSITION`. */
+export function trashEvent(eventId: string): Promise<void> {
+  return apiRequest(`/api/v1/operator/events/${eventId}`, { method: "DELETE" });
+}
+
+export function restoreEvent(eventId: string): Promise<void> {
+  return apiRequest(`/api/v1/operator/events/${eventId}/restore`, { method: "POST" });
+}
+
+export function listTrashedEvents(spaceId: string, signal?: AbortSignal): Promise<{ items: TrashedEvent[] }> {
+  return apiRequest<{ items: TrashedEvent[] }>(`/api/v1/operator/spaces/${spaceId}/events/trash`, { signal });
+}

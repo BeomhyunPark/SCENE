@@ -11,8 +11,11 @@
 
   <select id="findByCode" resultType="app.scene.event.entry.EntryRow">
     SELECT event_id, space_id, code
-    FROM event_entry_codes
-    WHERE code = #{code}
+    FROM event_entry_codes c
+    WHERE c.code = #{code}
+      AND NOT EXISTS (
+        SELECT 1 FROM events e
+        WHERE e.id = c.event_id AND e.space_id = c.space_id AND e.deleted_at IS NOT NULL)
   </select>
 
   <!-- A second operator opening the address at the same time, or a code already taken, stores nothing. -->

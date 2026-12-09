@@ -1,4 +1,6 @@
-.event-list__new .scene-button__label {
+/* 되살리기(#888)도 아이콘과 글자 사이를 ＋ 새 행사와 같은 8px로 둔다. */
+.event-list__new .scene-button__label,
+.event-list__restore .scene-button__label {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -71,7 +73,6 @@
   flex-direction: column;
   margin: 12px 0 0;
   padding: 0;
-  overflow: hidden;
   list-style: none;
   border: 1px solid var(--color-border-default);
   border-radius: 8px;
@@ -80,6 +81,69 @@
 
 .event-list__rows > li + li {
   border-top: 1px solid var(--color-border-default);
+}
+
+/* No overflow clip, so an open row menu can hang over the next rows; the end rows round their own corners. */
+.event-list__rows > li:first-child > .event-list__row {
+  border-top-left-radius: 7px;
+  border-top-right-radius: 7px;
+}
+
+.event-list__rows > li:last-child > .event-list__row {
+  border-bottom-left-radius: 7px;
+  border-bottom-right-radius: 7px;
+}
+
+/*
+ * Venture Companies 머리줄(Figma 20:6821): 행과 같은 열 너비, 옅은 회색 바탕과 둥근 모서리. 바탕은 명단 목록 머리줄
+ * (RosterList, SCENE DS Table Header Row 25:250)과 같은 canvas 토큰이다(#888).
+ */
+.event-list__head {
+  display: grid;
+  grid-template-columns: var(--event-list-columns);
+  align-items: center;
+  gap: 16px;
+  height: 40px;
+  box-sizing: border-box;
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-canvas);
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+}
+
+.event-list__table {
+  --event-list-columns: minmax(0, 1fr) 160px 160px 72px 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* An organization admin gets a "⋯" slot before the chevron on every row so the columns stay put. */
+.event-list__table--menu {
+  --event-list-columns: minmax(0, 1fr) 160px 160px 72px 40px 16px;
+}
+
+.event-list__table--menu .event-list__row > .scene-chevron {
+  grid-column: 6;
+}
+
+.event-list__item {
+  position: relative;
+}
+
+.event-list__item:has(.row-menu__trigger[aria-expanded="true"]) {
+  z-index: 1;
+}
+
+/* The menu sits beside the row link, not inside it, so opening it never follows the link. */
+.event-list__row-menu {
+  position: absolute;
+  top: 50%;
+  right: 48px;
+  transform: translateY(-50%);
 }
 
 /* Ended events are a second bound list under a small title. */
@@ -104,7 +168,7 @@
  */
 .event-list__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 160px 160px 72px 16px;
+  grid-template-columns: var(--event-list-columns, minmax(0, 1fr) 160px 160px 72px 16px);
   align-items: center;
   align-content: center;
   gap: 16px;
@@ -255,6 +319,23 @@
   .event-list__empty-copy {
     white-space: normal;
   }
+
+  /* Dates and place fold under the name, so the column titles no longer fit (#888). */
+  .event-list__head {
+    display: none;
+  }
+
+  .event-list__table--menu .event-list__row {
+    grid-template-columns: minmax(0, 1fr) auto 40px 16px;
+  }
+
+  .event-list__table--menu .event-list__row > .scene-chevron {
+    grid-column: 4;
+  }
+
+  .event-list__row-menu {
+    right: 44px;
+  }
 }
 
 /* 협력 중인 행사 (#387) */
@@ -287,4 +368,61 @@
   font: var(--scene-label-m);
   letter-spacing: 0;
   text-decoration: none;
+}
+
+/* 휴지통 (#888): a small fold under the ended events, shown only while it holds something. */
+.event-list__trash {
+  margin-top: 24px;
+}
+
+.event-list__trash-title {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.event-list__trash-rows {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+}
+
+.event-list__trash-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 52px;
+  padding: 0 16px;
+}
+
+.event-list__trash-row + .event-list__trash-row {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.event-list__trash-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-list__trash-days {
+  flex: none;
+  color: var(--color-text-tertiary);
+  font: var(--scene-body-s);
+}
+
+.event-list__dialog-copy {
+  margin: 0;
+}
+
+.event-list__dialog-error {
+  margin: 8px 0 0;
+  color: var(--color-danger-fg, var(--color-text-secondary));
+  font: var(--scene-body-s);
 }
