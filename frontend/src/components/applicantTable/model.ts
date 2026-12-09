@@ -80,6 +80,8 @@ export type ColumnDef = {
   compareBuckets?: (a: string, b: string) => number;
   /** 중그룹 and 셀: the plain search box matches these (소속) even though they are columns of their own. */
   affiliation?: boolean;
+  /** 연락처: the list view (#842) puts a phone icon before it. */
+  phone?: boolean;
 };
 
 export type Filter =
@@ -181,7 +183,7 @@ export function buildColumns(table: ApplicationTable): ColumnDef[] {
   for (const part of [middle, cell]) {
     if (part) columns.push({ ...questionColumn(part), defaultVisible: true, affiliation: true });
   }
-  if (phone) columns.push({ ...questionColumn(phone), id: phone.fieldId, label: "연락처", defaultVisible: true, countable: false });
+  if (phone) columns.push({ ...questionColumn(phone), id: phone.fieldId, label: "연락처", defaultVisible: true, countable: false, phone: true });
   columns.push({
     id: "status",
     label: "현재 상태",

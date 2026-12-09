@@ -1795,7 +1795,7 @@ function DataCell({
 }
 
 /** 조장 mark: a small star, spoken as "조장" (the group cell's text reads "2조 · 조장" for copy and search). */
-function LeaderMark() {
+export function LeaderMark() {
   return (
     <svg className="roster__leader" role="img" aria-label="조장" width="14" height="14" viewBox="0 0 20 20" focusable="false">
       <path
