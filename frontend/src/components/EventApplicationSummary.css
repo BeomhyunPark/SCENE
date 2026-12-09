@@ -103,19 +103,17 @@
 .app-summary__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 8px 20px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* 수는 칩이 아니라 글자다 (#485, #871): 칩은 필터와 상태에만 쓴다. */
 .app-summary__chip {
   display: inline-flex;
   align-items: baseline;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--color-bg-subtle);
+  gap: 6px;
   font: var(--scene-label-m);
 }
 

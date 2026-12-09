@@ -59,7 +59,9 @@ describe("organization members page (#376)", () => {
       "Local member멤버",
       "Local staff멤버",
     ]);
-    expect(await screen.findByText("대기 중인 초대가 없어요.")).toBeInTheDocument();
+    const emptyNote = await screen.findByText("대기 중인 초대가 없어요.");
+    // 빈 상태는 박스 없이 한 줄이다 (#871).
+    expect(emptyNote.closest(".space-settings__card")).toBeNull();
     expect(screen.queryByLabelText("역할")).not.toBeInTheDocument();
 
     await invite("New@Example.com");
