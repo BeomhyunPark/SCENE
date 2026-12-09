@@ -12,8 +12,8 @@ import "./Select.css";
 
 /**
  * 기본 <select>를 대신하는 SCENE 공용 Select.
- * 모양: Venture Selector(EOP 723:18126 · Wrapper / Menu 724:19358 · Menu Item 724:19152)를 따르고
- * 색·글자는 SCENE 토큰으로 옮겼다. 선택 표시는 SCENE Combobox / Option(38:74)처럼 오른쪽 체크로 한다.
+ * 모양: SCENE Design System의 Combobox(38:126) 목록 · Combobox / Option(38:74)을 따른다.
+ * 목록은 트리거와 같은 폭으로 열리고, 고른 항목은 오른쪽 체크로 표시한다.
  * 동작은 WAI-ARIA "select-only combobox" 패턴: 포커스는 트리거에 남고 aria-activedescendant로 옵션을 가리킨다.
  * 옵션이 적은 고정 목록용이라 검색 칸은 두지 않는다(SCENE Combobox 문서 38:21 AVOID WHEN: 작은 고정 목록).
  */
@@ -45,16 +45,17 @@ type SelectProps = {
 
 type Placement = {
   left: number;
-  width: number;
+  /** 트리거 폭. 목록은 이 폭으로 열리고, 글이 길면 maxWidth까지만 넓어진다. */
+  minWidth: number;
+  maxWidth: number;
   maxHeight: number;
   top?: number;
   bottom?: number;
 };
 
-const GAP = 4;
+const GAP = 6;
 const EDGE = 8;
 const PANEL_MAX = 272;
-const PANEL_MIN_WIDTH = 160;
 const TYPEAHEAD_RESET_MS = 600;
 
 function nextEnabled(options: readonly SelectOption[], from: number, step: 1 | -1): number {
@@ -79,14 +80,15 @@ function place(trigger: HTMLElement): Placement {
   const rect = trigger.getBoundingClientRect();
   const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
   const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
-  const width = Math.min(Math.max(rect.width, PANEL_MIN_WIDTH), viewportWidth - EDGE * 2);
-  const left = Math.min(Math.max(rect.left, EDGE), viewportWidth - EDGE - width);
+  const minWidth = Math.min(rect.width, viewportWidth - EDGE * 2);
+  const left = Math.min(Math.max(rect.left, EDGE), viewportWidth - EDGE - minWidth);
+  const maxWidth = viewportWidth - EDGE - left;
   const below = viewportHeight - rect.bottom - GAP - EDGE;
   const above = rect.top - GAP - EDGE;
   if (below < Math.min(PANEL_MAX, 180) && above > below) {
-    return { left, width, bottom: viewportHeight - rect.top + GAP, maxHeight: Math.min(PANEL_MAX, above) };
+    return { left, minWidth, maxWidth, bottom: viewportHeight - rect.top + GAP, maxHeight: Math.min(PANEL_MAX, above) };
   }
-  return { left, width, top: rect.bottom + GAP, maxHeight: Math.min(PANEL_MAX, Math.max(below, 120)) };
+  return { left, minWidth, maxWidth, top: rect.bottom + GAP, maxHeight: Math.min(PANEL_MAX, Math.max(below, 120)) };
 }
 
 function CaretIcon() {
@@ -373,7 +375,8 @@ export function Select({
           placement
             ? {
                 left: placement.left,
-                width: placement.width,
+                minWidth: placement.minWidth,
+                maxWidth: placement.maxWidth,
                 maxHeight: placement.maxHeight,
                 top: placement.top,
                 bottom: placement.bottom,
