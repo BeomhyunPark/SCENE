@@ -368,12 +368,8 @@
 
 .event-groups__card-empty {
   margin: 0;
-  padding: 16px 12px;
-  border: 1px dashed var(--color-drop-rest-border);
-  border-radius: 8px;
-  color: var(--color-drop-rest-text);
+  color: var(--color-text-secondary);
   font: var(--scene-body-s);
-  text-align: center;
 }
 
 .event-groups__members {

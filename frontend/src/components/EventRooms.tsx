@@ -1024,7 +1024,8 @@ function RoomCard({
         ) : null}
       </header>
       {members.length === 0 ? (
-        <p className="event-groups__card-empty">아직 아무도 없어요.</p>
+        // 끌어 넣는 자리가 있으면 그 안의 한 줄이 안내를 맡는다. 빈 박스를 둘 겹치지 않는다 (#485).
+        editable ? null : <p className="event-groups__card-empty">아직 아무도 없어요.</p>
       ) : (
         <ul className="event-rooms__members" aria-label={`${room.name} 사람`}>
           {members.map((person) => {
@@ -1059,7 +1060,7 @@ function RoomCard({
       )}
       {editable ? (
         <div className={`event-groups__drop-end${dragging ? " event-groups__drop-end--active" : ""}${over ? " event-groups__drop-end--over" : ""}`} aria-hidden="true">
-          + 여기로 끌어서 넣기
+          {members.length === 0 ? "아직 아무도 없어요. " : null}+ 여기로 끌어서 넣기
         </div>
       ) : null}
       {editable && chosenCount > 0 ? (
