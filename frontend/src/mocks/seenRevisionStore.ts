@@ -12,9 +12,12 @@ export function resetSeenRevisionStore(): void {
   seen = new Map();
 }
 
-export function markSeenRevision(eventId: string, userId: string, participantId: string, revision: number): void {
+/** Raises the mark and returns the one before this read, 0 when never opened (#859). */
+export function markSeenRevision(eventId: string, userId: string, participantId: string, revision: number): number {
   const at = key(eventId, userId, participantId);
-  seen.set(at, Math.max(seen.get(at) ?? 0, revision));
+  const before = seen.get(at) ?? 0;
+  seen.set(at, Math.max(before, revision));
+  return before;
 }
 
 export function seenRevisionOf(eventId: string, userId: string, participantId: string): number {

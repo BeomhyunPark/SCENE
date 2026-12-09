@@ -134,9 +134,16 @@ public class OperatorApplicationService {
               value,
               contact));
     }
-    // The table stops showing "수정됨" to this operator until the next revision (#844).
-    seen.mark(
-        spaceId, eventId, revision.participantId(), actorId, revision.revision(), clock.instant());
+    // The table stops showing "수정됨" to this operator until the next revision (#844); the
+    // revision they had seen before lets this read highlight what changed since (#859).
+    int previousSeen =
+        seen.mark(
+            spaceId,
+            eventId,
+            revision.participantId(),
+            actorId,
+            revision.revision(),
+            clock.instant());
     if (contactSent) {
       auditLogs.save(
           spaceId,
@@ -159,7 +166,8 @@ public class OperatorApplicationService {
         statuses
             .withdrawn(spaceId, eventId, applicationId)
             .map(WithdrawnRow::withdrawal)
-            .orElse(null));
+            .orElse(null),
+        previousSeen);
   }
 
   /**

@@ -3,6 +3,22 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="app.scene.event.application.mapper.ApplicationSeenMapper">
 
+  <!-- #859: one operator's reads of one participant take turns, so of two reads at once only the
+       first sees the revision stored before it. Held until the detail read commits. -->
+  <select id="lockSeen" resultType="int">
+    SELECT 1 FROM (
+      SELECT pg_advisory_xact_lock(
+        hashtextextended('application-seen:' || #{userId}::text || ':' || #{participantId}::text, 859))
+    ) AS locked
+  </select>
+
+  <select id="findSeen" resultType="java.lang.Integer">
+    SELECT revision
+    FROM application_seen_revisions
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+      AND participant_id = #{participantId}
+  </select>
+
   <!-- #844: the stored revision only goes up, so opening an older revision does not undo a read. -->
   <insert id="markSeen">
     INSERT INTO application_seen_revisions

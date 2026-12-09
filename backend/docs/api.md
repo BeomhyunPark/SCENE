@@ -1365,6 +1365,8 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 `seenRevision`은 읽는 운영자 자신이 신청 한 건 조회(`GET …/applications/{applicationId}`)로 열어 본 그 참가자의 가장 높은 revision이고, 연 적이 없으면 `0`이다(#844). 한 건 조회가 열 때마다 기록하며 낮은 revision을 열어도 내려가지 않는다. 화면은 `revision > 1`이고 `revision > seenRevision`일 때만 "수정됨"을 그리고 "수정" 열의 거르기·세기·정렬도 같은 기준이다. 운영자마다 따로이고, 행사 데이터가 아닌 읽음 표시라 끝난·보관된 행사에서도 기록하며(#802 쓰기 제한 밖) 감사 기록과 내보내기(CSV)에 넣지 않는다.
 
+한 건 조회의 `previousSeenRevision`은 이번 조회가 기록되기 **전**에 읽는 운영자가 그 참가자의 신청을 열어 본 가장 높은 revision이고, 연 적이 없으면 `0`이다(#859). 이번 조회가 이미 `seenRevision`을 올렸으므로 같은 신청을 다시 열면 지금 revision이 온다. 같은 운영자가 같은 참가자를 동시에 두 번 열면 트랜잭션 잠금으로 차례대로 기록해 앞선 조회만 이전 값을 받는다. 화면은 지금(마지막) revision을 열었고 `revision > max(previousSeenRevision, 1)`일 때만 그 사이 revision들의 `changes`를 모아 `max(previousSeenRevision, 1)`번째 → 지금의 누적 차이로 바뀐 질문을 강조한다. 값은 두 revision의 한 건 조회에서 읽으므로 연락처 규칙(`contactVisible`)이 그대로 적용되고, 볼 수 없는 연락처는 강조하지 않는다.
+
 한 건 조회의 `withdrawal`은 그 신청이 참가자의 마지막 revision이고 `WITHDRAWN`일 때 `{ "withdrawnAt", "withdrawnBy", "withdrawnByDisplayName", "reason", "reapplyBlocked" }`이고, 아니면 `null`이다([신청 취소와 되돌리기](#신청-취소와-되돌리기)). `reason`은 운영자 화면에만 보인다.
 
 ### `GET /api/v1/operator/events/{eventId}/applications/{applicationId}/revisions`
