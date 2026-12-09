@@ -1,4 +1,6 @@
-.event-list__new .scene-button__label {
+/* 되살리기(#888)도 아이콘과 글자 사이를 ＋ 새 행사와 같은 8px로 둔다. */
+.event-list__new .scene-button__label,
+.event-list__restore .scene-button__label {
   display: inline-flex;
   align-items: center;
   gap: 8px;

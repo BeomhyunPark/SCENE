@@ -19,7 +19,7 @@ import { prototypeScreensEnabled } from "../prototypeScreens";
 import { Button } from "./Button";
 import { ButtonLink } from "./ButtonLink";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
-import { PlusIcon } from "./Icon";
+import { PlusIcon, RestoreIcon } from "./Icon";
 import { pickJosa } from "./josa";
 import { Pagination } from "./Pagination";
 import { eventDateRange, lifecycleClosed, lifecycleLabel, lifecycleTone, operatorRoleLabel } from "./eventFormat";
@@ -435,10 +435,12 @@ function Trash({
             <Button
               variant="secondary"
               size={32}
+              className="event-list__restore"
               loading={restoring === item.eventId}
               disabled={restoring != null && restoring !== item.eventId}
               onClick={() => onRestore(item.eventId)}
             >
+              <RestoreIcon />
               되살리기
             </Button>
           </li>
