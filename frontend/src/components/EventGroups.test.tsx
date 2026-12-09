@@ -124,9 +124,8 @@ describe("group board (#301)", () => {
     expect(within(pool()).getByText("96 박서준")).toBeInTheDocument();
     expect(within(pool()).getByText("정민호")).toBeInTheDocument();
     expect(screen.getByText(/참가자에게 아직 공개하지 않은 변경이 있어요/)).toBeInTheDocument();
-    // 머리의 뒤로 화살표만 행사 홈으로 간다. 같은 곳으로 가던 "행사 홈" 버튼은 걷었다(#496).
-    expect(screen.getByRole("link", { name: "행사 홈" })).toHaveAttribute("href", `/events/${EVENT}`);
-    expect(screen.getAllByRole("link", { name: "행사 홈" })).toHaveLength(1);
+    // 사이드바 1단 메뉴라 머리에 "← 행사 홈"이 없다(#873). 행사 홈은 메뉴의 "홈"으로 간다("행사 홈" 버튼은 #496에서 걷었다).
+    expect(screen.queryByRole("link", { name: "행사 홈" })).toBeNull();
     expect(screen.queryByText(/바로 저장되지만/)).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "전체 1개 조 중 1번째" })).toBeInTheDocument();
 
