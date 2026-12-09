@@ -11,6 +11,7 @@ import { taskSuggester as defaultSuggester, toDurationBucket } from "../ai/taskS
 import type { TaskSuggester, TaskSuggestion } from "../ai/taskSuggestions";
 import { AiCreditLine } from "./AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
+import { AiButton } from "./AiButton";
 import { Button } from "./Button";
 import { ChoiceChips } from "./ChoiceChips";
 import "./TaskSuggestionPanel.css";
@@ -242,9 +243,9 @@ export function TaskSuggestionPanel({
           선택한 업무 추가 ({selected.length})
         </Button>
         {aiAvailable.data === true ? (
-          <Button type="button" variant="secondary" size={40} loading={asking} disabled={asking} onClick={() => void ask()}>
+          <AiButton type="button" variant="secondary" size={40} loading={asking} disabled={asking} onClick={() => void ask()}>
             추천 받기
-          </Button>
+          </AiButton>
         ) : null}
         <Button type="button" variant="tertiary" size={40} onClick={() => setMore((open) => !open)}>
           다른 추천도 보기

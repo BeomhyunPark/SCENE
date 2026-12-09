@@ -27,6 +27,9 @@
 }
 
 .sheet-chat__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
   font: 500 16px/24px "Noto Sans KR", sans-serif;
 }

@@ -5,7 +5,7 @@ import { queryKeys } from "../api/queryKeys";
 import { draftRetrospective, getRetrospectiveDraftAvailable } from "../api/retrospectiveDraft";
 import { AiCreditLine } from "./AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
-import { Button } from "./Button";
+import { AiButton } from "./AiButton";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 
 /**
@@ -70,9 +70,9 @@ export function RetrospectiveDraft({
 
   return (
     <div className="retro-draft">
-      <Button type="button" variant="secondary" size={40} loading={pending} disabled={disabled || pending} onClick={press}>
+      <AiButton type="button" variant="secondary" size={40} loading={pending} disabled={disabled || pending} onClick={press}>
         초안 받기
-      </Button>
+      </AiButton>
       <AiCreditLine eventId={eventId} />
       {failure ? (
         <p className="retro-draft__line" role="alert">
