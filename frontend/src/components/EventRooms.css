@@ -298,3 +298,8 @@
   gap: var(--choice-gap);
   min-height: 44px;
 }
+
+/* 이름 칸은 이름 길이만큼만(조 편성과 같은 모양). */
+.event-rooms__member > .event-groups__pill-name {
+  justify-self: start;
+}

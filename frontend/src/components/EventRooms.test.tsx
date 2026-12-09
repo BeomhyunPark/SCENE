@@ -92,7 +92,7 @@ async function idle() {
  * walks the whole DOM every 50 ms while the screen is still sending, which starved a 40-room batch to 6+ s.
  */
 async function findNotice(text: string | RegExp, timeout = 10000): Promise<HTMLElement> {
-  const slot = document.querySelector<HTMLElement>(".event-groups__notice-slot");
+  const slot = document.querySelector<HTMLElement>(".event-groups__toast-dock");
   if (!slot) throw new Error("no notice slot");
   return within(slot).findByText(text, {}, { timeout });
 }
@@ -143,6 +143,14 @@ describe("room board (G3 #458)", () => {
     expect(within(card("301호")).getByRole("list", { name: "301호 경고" })).toHaveTextContent("정원 초과 3/2");
     expect(chip()).toBe("배정 3 · 미배정 6 · 숙박 안 함 1");
     expect(roomOf(EVENT, person("95 김하람").participantId)).not.toBeNull();
+
+    // 크게 보기: the room's people and warnings in a dialog, then closed again.
+    fireEvent.click(within(card("301호")).getByRole("button", { name: "301호 크게 보기" }));
+    const large = screen.getByRole("dialog", { name: "301호" });
+    expect(within(within(large).getByRole("list", { name: "301호 사람" })).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(large).getByRole("list", { name: "301호 경고" })).toHaveTextContent("정원 초과 3/2");
+    fireEvent.click(within(large).getByRole("button", { name: "닫기" }));
+    expect(screen.queryByRole("dialog", { name: "301호" })).not.toBeInTheDocument();
   });
 
   it("never offers someone who does not sleep over, and explains a NOT_LODGING refusal", async () => {

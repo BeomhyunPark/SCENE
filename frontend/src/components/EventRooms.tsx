@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { withJosa } from "./josa";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
@@ -35,14 +35,14 @@ import {
 } from "../api/rooms";
 import { getMe } from "../api/session";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExpandIcon, PlusIcon } from "./Icon";
 import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { Button } from "./Button";
 import { Select, type SelectOption } from "./Select";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
-import { AttendanceBar, SlotLegend } from "./GroupAttendance";
+import { AttendanceBar, SlotHeadcount, SlotHeader, SlotLegend } from "./GroupAttendance";
 import { ATTENDANCE_LABEL } from "./groupBoardView";
 import type { DropTarget } from "./groupDrop";
 import { OperatorShell } from "./OperatorShell";
@@ -119,6 +119,7 @@ function RoomsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventName={event.name}
       eventHref={eventHref}
       framed
+      wide
     >
       <div className="event-groups event-rooms">
         {board.data ? (
@@ -198,6 +199,14 @@ function Board({
   const [deleting, setDeleting] = useState<Room | null>(null);
   const [publishing, setPublishing] = useState<Publishing | null>(null);
   const [adding, setAdding] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  // 알림은 화면 아래에 떠서 잠시 뒤 사라진다(조 편성과 같다). 줄을 끼워 넣지 않으니 옮길 때 화면이 밀리지 않는다.
+  useEffect(() => {
+    if (!notice || notice.tone === "error") return;
+    const timer = window.setTimeout(() => setNotice((current) => (current === notice ? null : current)), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   const blocked = blockedReason(board.eventStatus, mayWrite, permissionsPending);
   const editable = !blocked && mayWrite;
@@ -532,12 +541,15 @@ function Board({
         }
       />
       {/* 저장·공개 안내는 한 문장만(#496): 공개 안 한 변경이 있으면 그 문장, 없으면 마지막 공개(D04 v2 머리와 같은 정보). */}
-      {hint || fetching ? (
+      {/* 다시 읽는 중 표시는 줄을 새로 만들지 않는다(보이지 않게 읽어 준다): 줄이 생겼다 사라지면 화면이 흔들린다. */}
+      {hint ? (
         <p className={`event-groups__hint${board.publication.hasUnpublishedChanges ? " event-groups__hint--unpublished" : ""}`}>
           {hint}
-          {fetching ? <span className="event-groups__fetching"> 최신 상태를 확인하는 중…</span> : null}
         </p>
       ) : null}
+      <p className="event-groups__visually-hidden" aria-live="polite">
+        {fetching ? "최신 상태를 확인하는 중…" : ""}
+      </p>
 
       {blocked ? (
         <p className="event-groups__blocked" id="rooms-blocked" role="note">
@@ -545,10 +557,16 @@ function Board({
         </p>
       ) : null}
 
-      <div className="event-groups__notice-slot" aria-live="polite">
+      <div className={`event-groups__toast-dock${editable && chosen.length > 0 ? " event-groups__toast-dock--raised" : ""}`} aria-live="polite">
         {notice ? (
-          <p className={`event-groups__notice event-groups__notice--${notice.tone}`} role={notice.tone === "error" ? "alert" : "status"}>
-            {notice.text}
+          <p
+            className={`event-groups__notice event-groups__notice--${notice.tone} event-groups__toast`}
+            role={notice.tone === "error" ? "alert" : "status"}
+          >
+            <span>{notice.text}</span>
+            <button type="button" className="event-groups__toast-close" aria-label="알림 닫기" onClick={() => setNotice(null)}>
+              <CloseIcon size={16} />
+            </button>
           </p>
         ) : null}
       </div>
@@ -623,6 +641,7 @@ function Board({
                   onShift={(by) => shift(room, by)}
                   onDelete={() => setDeleting(room)}
                   onStartPerson={startPerson}
+                  onExpand={() => setExpanded(room.roomId)}
                 />
               </li>
             ))}
@@ -674,7 +693,7 @@ function Board({
         {pool.length === 0 ? (
           <p className="event-groups__muted">{poolEmpty(filters, people.length)}</p>
         ) : (
-          <ul className="event-groups__people" aria-label={poolTitle(filters.assignment)}>
+          <ul className="event-groups__people event-groups__people--cards" aria-label={poolTitle(filters.assignment)}>
             {pool.map((person) => (
               <li key={person.participantId}>
                 <PoolCard
@@ -733,7 +752,7 @@ function Board({
       <RosterScope eventId={eventId} maySet={maySetScope && board.eventStatus !== "ARCHIVED"} published={board.publication.lastPublishedAt !== null} />
 
       {editable && chosen.length > 0 ? (
-        <div className="event-groups__bar" role="region" aria-label="고른 사람 옮기기">
+        <div className="event-groups__bar event-groups__bar--float" role="region" aria-label="고른 사람 옮기기">
           <p className="event-groups__bar-count">{chosen.length}명 골랐어요</p>
           <label className="event-groups__visually-hidden" htmlFor="rooms-target">
             보낼 방
@@ -762,6 +781,19 @@ function Board({
           </Button>
         </div>
       ) : null}
+
+      {(() => {
+        const room = expanded ? board.rooms.find((item) => item.roomId === expanded) : undefined;
+        return room ? (
+          <RoomDetailDialog
+            room={room}
+            board={board}
+            members={membersOfRoom(people, room.roomId)}
+            genderOptions={genderOptions}
+            onClose={() => setExpanded(null)}
+          />
+        ) : null;
+      })()}
 
       <p className="event-groups__visually-hidden" aria-live="assertive">
         {drag ? dragText(drag.item.label, over, board) : ""}
@@ -895,6 +927,7 @@ function RoomCard({
   onShift,
   onDelete,
   onStartPerson,
+  onExpand,
 }: {
   room: Room;
   board: RoomBoard;
@@ -919,6 +952,7 @@ function RoomCard({
   onShift: (by: -1 | 1) => void;
   onDelete: () => void;
   onStartPerson: (event: ReactPointerEvent<HTMLElement>, person: RoomParticipant, fromGrip: boolean) => void;
+  onExpand: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const headingId = `room-${room.roomId}`;
@@ -945,6 +979,15 @@ function RoomCard({
             {room.memberCount}
             {room.capacity !== null ? `/${room.capacity}` : ""}명
           </span>
+          <button
+            type="button"
+            className="event-groups__menu-button event-groups__expand-button"
+            aria-label={`${room.name} 크게 보기`}
+            title="크게 보기"
+            onClick={onExpand}
+          >
+            <ExpandIcon />
+          </button>
           {editable && !editing ? (
             <button
               type="button"
@@ -1054,15 +1097,21 @@ function RoomCard({
           })}
         </ul>
       )}
+      {/* 끌어 넣는 칸과 "고른 사람 보내기"는 같은 자리·같은 높이다: 사람을 골라도 카드 높이가 바뀌지 않는다. */}
       {editable ? (
-        <div className={`event-groups__drop-end${dragging ? " event-groups__drop-end--active" : ""}${over ? " event-groups__drop-end--over" : ""}`} aria-hidden="true">
-          {members.length === 0 ? "아직 아무도 없어요. " : null}+ 여기로 끌어서 넣기
+        <div
+          className={`event-groups__drop-end${dragging ? " event-groups__drop-end--active" : ""}${over ? " event-groups__drop-end--over" : ""}${chosenCount > 0 && !dragging ? " event-groups__drop-end--send" : ""}`}
+        >
+          {chosenCount > 0 && !dragging ? (
+            <Button type="button" variant="secondary" size={32} className="event-groups__send" disabled={busy} onClick={onSend}>
+              고른 {chosenCount}명 이 방으로 보내기
+            </Button>
+          ) : (
+            <span aria-hidden="true">
+              {members.length === 0 ? "아직 아무도 없어요. " : null}+ 여기로 끌어서 넣기
+            </span>
+          )}
         </div>
-      ) : null}
-      {editable && chosenCount > 0 ? (
-        <Button type="button" variant="secondary" size={40} className="event-groups__send" disabled={busy} onClick={onSend}>
-          고른 {chosenCount}명 이 방으로 보내기
-        </Button>
       ) : null}
     </article>
   );
@@ -1697,34 +1746,110 @@ function PoolCard({
       <span className="event-groups__card-name">
         {canPick ? <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`${label} 고르기`} /> : null}
         <NamePill person={person} genderOptions={genderOptions} link={!canPick} />
-        {canPick ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}
         {person.review ? (
           <span className="event-rooms__flag" title="다시 볼 것">
             ⚑<span className="event-groups__visually-hidden"> 다시 볼 것</span>
           </span>
         ) : null}
-        {canPick ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, true)} /> : null}
+        <span className="event-groups__card-tools">
+          <span className={`event-rooms__tag event-rooms__tag--${person.lodging.toLowerCase().replace("_", "-")}`}>
+            {person.lodging === "LODGING" ? nightsText(person) : LODGING_LABEL[person.lodging]}
+          </span>
+          {canPick ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}
+          {canPick ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, true)} /> : null}
+        </span>
       </span>
       <span className="event-groups__pool-slots">
         <AttendanceBar slots={board.slots} person={person} />
       </span>
       <span className="event-groups__pool-meta">
-        <span className={`event-rooms__tag event-rooms__tag--${person.lodging.toLowerCase().replace("_", "-")}`}>
-          {person.lodging === "LODGING" ? nightsText(person) : LODGING_LABEL[person.lodging]}
-        </span>
         {meta.length > 0 ? <span className="event-groups__meta">{meta.join(" · ")}</span> : null}
       </span>
       {blockedHere && selectable ? <span className="event-rooms__blocked-note">방에 넣을 수 없어요</span> : null}
     </>
   );
-  if (!canPick) return <div className={`event-groups__pool-card${blockedHere ? " event-rooms__pool-card--blocked" : ""}`}>{body}</div>;
+  if (!canPick) return <div className={`event-groups__pool-card event-groups__pool-card--card${blockedHere ? " event-rooms__pool-card--blocked" : ""}`}>{body}</div>;
   return (
     <label
-      className={`event-groups__pool-card event-groups__pool-card--selectable scene-press scene-press--row${checked ? " event-groups__pool-card--checked" : ""}${dragging ? " event-groups__pool-card--dragging" : ""}`}
+      className={`event-groups__pool-card event-groups__pool-card--card event-groups__pool-card--selectable scene-press scene-press--row${checked ? " event-groups__pool-card--checked" : ""}${dragging ? " event-groups__pool-card--dragging" : ""}`}
       onPointerDown={(event) => onStart(event, false)}
     >
       {body}
     </label>
+  );
+}
+
+/**
+ * 방 크게 보기 (조 편성의 크게 보기와 같은 3:4 창): 이름·소속·박수와 날짜별 참석 막대, 시간대별 인원. 보기만 한다.
+ */
+function RoomDetailDialog({
+  room,
+  board,
+  members,
+  genderOptions,
+  onClose,
+}: {
+  room: Room;
+  board: RoomBoard;
+  members: RoomParticipant[];
+  genderOptions: GenderOption[];
+  onClose: () => void;
+}) {
+  const summary = [
+    `${room.memberCount}${room.capacity !== null ? `/${room.capacity}` : ""}명`,
+    room.gender ? `${room.gender.label ?? "알 수 없는 보기"} 방` : "성별 구분 없음",
+    room.locationNote,
+  ].filter(Boolean);
+  return (
+    <ConfirmDialog title={room.name} dismiss="닫기" onClose={onClose} scroll portrait>
+      <div className="event-groups__detail">
+        <p className="event-groups__card-gender">{summary.join(" · ")}</p>
+        {room.warnings.length > 0 ? (
+          <ul className="event-rooms__warnings" aria-label={`${room.name} 경고`}>
+            {room.warnings.map((warning) => (
+              <li key={warning.code} className={`event-rooms__warning event-rooms__warning--${warning.code.toLowerCase()}`}>
+                {warningText(warning)}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {members.length === 0 ? (
+          <p className="event-groups__card-empty">아직 아무도 없어요.</p>
+        ) : (
+          <div className="event-groups__detail-table">
+            <SlotHeader slots={board.slots} />
+            <ul className="event-groups__members" aria-label={`${room.name} 사람`}>
+              {members.map((person) => {
+                const meta = [
+                  person.gender?.label,
+                  person.group?.name,
+                  person.lodging === "LODGING" ? nightsText(person) : LODGING_LABEL[person.lodging],
+                ].filter(Boolean);
+                return (
+                  <li key={person.participantId} className="event-groups__member">
+                    <span className="event-groups__member-lead event-groups__detail-lead">
+                      <span className="event-groups__detail-heart">
+                        {person.review ? (
+                          <span className="event-rooms__flag" title="다시 볼 것">
+                            ⚑<span className="event-groups__visually-hidden"> 다시 볼 것</span>
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="event-groups__detail-name">
+                        <NamePill person={person} genderOptions={genderOptions} link={false} />
+                        {meta.length > 0 ? <span className="event-groups__meta">{meta.join(" · ")}</span> : null}
+                      </span>
+                    </span>
+                    <AttendanceBar slots={board.slots} person={person} />
+                  </li>
+                );
+              })}
+            </ul>
+            <SlotHeadcount slots={board.slots} members={members} />
+          </div>
+        )}
+      </div>
+    </ConfirmDialog>
   );
 }
 
