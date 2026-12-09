@@ -31,6 +31,7 @@ import {
 } from "./model";
 import { fillSeries, isOperatorColumn, parseAddress, parseClipboard, participantKey, type SheetRowRef, type Workbook } from "./sheet";
 import type { CellWrite, SheetEditor } from "./useRosterSheet";
+import { FILL_COLORS, TEXT_COLORS } from "./sheetPalette";
 import "./SheetGrid.css";
 
 type Cell = { r: number; c: number };
@@ -50,8 +51,8 @@ const GUTTER = 52;
 const ROW_H = { comfortable: 44, compact: 32 } as const;
 const GROUP_H = 40;
 
-const COLORS = ["#000000", "#5f6368", "#b00020", "#d93025", "#e37400", "#f9ab00", "#188038", "#1a73e8", "#9334e6", "#ffffff"];
-const FILLS = ["#fce8e6", "#fef7e0", "#e6f4ea", "#e8f0fe", "#f3e8fd", "#fde7f3", "#f1f3f4", "#fad2cf", "#ceead6", "#d2e3fc"];
+const COLORS = TEXT_COLORS;
+const FILLS = FILL_COLORS;
 
 /**
  * The sheet of 참가 현황 (#308, #509). A spreadsheet over the applicants: column letters and fixed

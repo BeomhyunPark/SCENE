@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import type { ApplicationTable } from "../../api/applications";
 import { isApiError } from "../../api/errors";
 import { askSheetChat, type ChatProposal } from "../../api/sheetChat";
@@ -9,7 +9,20 @@ import { CloseIcon } from "../Icon";
 import { IconButton } from "../IconButton";
 import type { ColumnDef } from "./model";
 import type { Workbook } from "./sheet";
-import { chatSheetOf, formulasOf, newTabName, planOf, previewOf, proposalProblem, rebase, type PreviewCell } from "./sheetChat";
+import {
+  chatSheetOf,
+  editedTab,
+  formulasOf,
+  historyOf,
+  madeTabsOf,
+  planOf,
+  previewOf,
+  proposalProblem,
+  rebase,
+  tabNameOf,
+  wholeColumns,
+  type PreviewCell,
+} from "./sheetChat";
 import type { SheetEditor } from "./useRosterSheet";
 import "./SheetChatPanel.css";
 
@@ -24,16 +37,23 @@ type Turn = {
   base?: number;
   /** What the turn showed when it was applied; it no longer follows the sheet. */
   frozen?: Shown;
+  /** The tab a TAB or EDIT_TAB made or changed, as it was named when applied. */
+  tabName?: string;
   failure?: string;
 };
 
-type Shown = { preview: PreviewCell[][]; formulas: { at: string; formula: string }[] };
+type Shown = {
+  preview: PreviewCell[][];
+  formulas: { at: string; formula: string }[];
+};
 
 /**
  * 시트 AI 채팅 (#856, Figma SCENE DS 23 FEEDBACK · Drawer Mode=Side 40:167). The operator asks in
- * words; the model proposes a formula, a small table under the sheet or a new column. The panel
- * shows it with values computed here on the real data, and only "적용" writes it (one undo step).
- * A proposal whose formula does not parse in formula.ts is asked for once more with the reason.
+ * words; the model answers, or proposes a formula, a small table under the sheet, a new column, a
+ * new tab or a change to a tab (#869). The panel shows it with values computed here on the real
+ * data, and only "적용" writes it (one undo step). A proposal whose formula does not parse in
+ * formula.ts is asked for once more with the reason. The panel is one conversation: each ask goes
+ * with the earlier turns and the tabs it made, so "그렇게 바꿔줘" knows what "그렇게" is.
  */
 export function SheetChatPanel({
   eventId,
@@ -61,6 +81,8 @@ export function SheetChatPanel({
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const next = useRef(1);
+  /** Tabs this conversation made or changed, by id, with the cells the model last wrote there. */
+  const [made, setMade] = useState<ReadonlyMap<string, string[][]>>(new Map());
   const refreshCredits = useRefreshAiCredits(eventId);
   const tabs = editor.doc.tabs;
   const asking = turns.some((turn) => turn.state === "asking");
@@ -73,7 +95,9 @@ export function SheetChatPanel({
   }, [turns.length, last?.state]);
 
   function update(id: number, patch: Partial<Turn>) {
-    setTurns((before) => before.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)));
+    setTurns((before) =>
+      before.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)),
+    );
   }
 
   async function ask() {
@@ -84,14 +108,25 @@ export function SheetChatPanel({
     setText("");
     const sheet = chatSheetOf(book, columns, table, tabs);
     const base = book.layout.rowKeys.length;
+    const history = historyOf(turns, tabs);
+    const madeTabs = madeTabsOf(made, tabs);
+    const input = { message, sheet, history, tabs: madeTabs };
     try {
-      let proposal = await askSheetChat(eventId, { message, sheet });
+      let proposal = wholeColumns(await askSheetChat(eventId, input), book);
       let problem = proposalProblem(proposal, book);
       if (problem) {
-        proposal = await askSheetChat(eventId, { message, sheet, retry: problem });
+        proposal = wholeColumns(
+          await askSheetChat(eventId, { ...input, retry: problem }),
+          book,
+        );
         problem = proposalProblem(proposal, book);
       }
-      if (problem) update(id, { state: "failed", failure: "쓸 수 있는 수식을 만들지 못했어요. 조금 다르게 말해 주세요." });
+      if (problem)
+        update(id, {
+          state: "failed",
+          failure:
+            "쓸 수 있는 수식을 만들지 못했어요. 조금 다르게 말해 주세요.",
+        });
       else update(id, { state: "ready", proposal, base });
     } catch (error) {
       update(id, {
@@ -108,48 +143,116 @@ export function SheetChatPanel({
   }
 
   /** The proposal placed under the sheet as it is now. */
-  const placed = (turn: Turn) => rebase(turn.proposal!, turn.base ?? book.layout.rowKeys.length, book.layout.rowKeys.length);
+  const placed = (turn: Turn) =>
+    rebase(
+      turn.proposal!,
+      turn.base ?? book.layout.rowKeys.length,
+      book.layout.rowKeys.length,
+    );
+
+  /** What this conversation last wrote in the tab an EDIT_TAB names, so a rewrite clears it. */
+  const previousOf = (proposal: ChatProposal) => {
+    const tab = editedTab(proposal, tabs);
+    return tab ? made.get(tab.id) : undefined;
+  };
 
   function apply(turn: Turn) {
     if (!turn.proposal) return;
     const proposal = placed(turn);
-    const plan = planOf(proposal, book, lastShown, tabs);
+    const previous = previousOf(proposal);
+    const plan = planOf(proposal, book, lastShown, tabs, previous);
     if (!plan) {
-      update(turn.id, { state: "failed", failure: "탭은 20개까지 만들 수 있어요." });
+      update(turn.id, {
+        state: "failed",
+        failure:
+          proposal.kind === "EDIT_TAB"
+            ? "고칠 탭이 없어요."
+            : "탭은 20개까지 만들 수 있어요.",
+      });
       return;
     }
-    const frozen = { preview: previewOf(proposal, book), formulas: formulasOf(proposal, book) };
+    const tabName = tabNameOf(proposal, tabs);
+    const frozen = {
+      preview: previewOf(proposal, book, tabs, previous),
+      formulas: formulasOf(proposal, book),
+    };
     editor.change(plan.forward, plan.backward);
-    update(turn.id, { state: "applied", frozen });
-    if (plan.tabId) onOpenTab?.(plan.tabId);
+    update(turn.id, {
+      state: "applied",
+      frozen,
+      tabName: tabName || undefined,
+    });
+    if (
+      plan.tabId &&
+      (proposal.kind === "TAB" || proposal.kind === "EDIT_TAB")
+    ) {
+      const id = plan.tabId;
+      const cells =
+        proposal.cells.length > 0 ? proposal.cells : (previous ?? []);
+      setMade(
+        (before) =>
+          new Map([...[...before].filter(([key]) => key !== id), [id, cells]]),
+      );
+      onOpenTab?.(id);
+    }
   }
 
   return (
-    <aside className="sheet-chat" role="complementary" aria-labelledby={titleId}>
+    <aside
+      className="sheet-chat"
+      role="complementary"
+      aria-labelledby={titleId}
+    >
       <header className="sheet-chat__head">
         <h2 id={titleId} className="sheet-chat__title">
           AI에게 부탁하기
         </h2>
-        <IconButton className="sheet-chat__close" label="닫기" variant="tertiary" size={40} icon={<CloseIcon />} onClick={onClose} />
+        <IconButton
+          className="sheet-chat__close"
+          label="닫기"
+          variant="tertiary"
+          size={40}
+          icon={<CloseIcon />}
+          onClick={onClose}
+        />
       </header>
       <div className="sheet-chat__body" ref={body}>
-        <p className="sheet-chat__note">열 이름과 값 요약만 보내요. 이름·연락처·메모는 보내지 않아요.</p>
-        {turns.length === 0 ? <p className="sheet-chat__hint">예: 도착 예정 중 셔틀 타는 사람 수, 또래별 인원 표</p> : null}
+        <p className="sheet-chat__note">
+          열 이름과 값 요약만 보내요. 이름·연락처·메모는 보내지 않아요.
+        </p>
+        {turns.length === 0 ? (
+          <p className="sheet-chat__hint">
+            예: 도착 예정 중 셔틀 타는 사람 수, 또래별 인원 표
+          </p>
+        ) : null}
         <ol className="sheet-chat__turns" aria-live="polite">
           {turns.map((turn) => (
             <li key={turn.id} className="sheet-chat__turn">
               <p className="sheet-chat__ask">{turn.message}</p>
-              {turn.state === "asking" ? <p className="sheet-chat__muted">만드는 중이에요.</p> : null}
+              {turn.state === "asking" ? (
+                <p className="sheet-chat__muted">만드는 중이에요.</p>
+              ) : null}
               {turn.state === "failed" ? (
                 <p className="sheet-chat__alert" role="alert">
                   {turn.failure}
                 </p>
               ) : null}
-              {turn.proposal && (turn.state === "ready" || turn.state === "applied") ? (
+              {turn.proposal &&
+              (turn.state === "ready" || turn.state === "applied") ? (
                 <Proposal
                   proposal={turn.proposal}
-                  tabName={turn.proposal.kind === "TAB" ? newTabName(turn.proposal.tabName, turn.state === "applied" ? [] : tabs) : ""}
-                  shown={turn.frozen ?? { preview: previewOf(placed(turn), book), formulas: formulasOf(placed(turn), book) }}
+                  tabName={turn.tabName ?? tabNameOf(turn.proposal, tabs)}
+                  shown={
+                    turn.frozen ?? {
+                      preview: previewOf(
+                        placed(turn),
+                        book,
+                        tabs,
+                        previousOf(turn.proposal),
+                      ),
+                      formulas: formulasOf(placed(turn), book),
+                    }
+                  }
                   applied={turn.state === "applied"}
                   mayWrite={editor.mayWrite}
                   onApply={() => apply(turn)}
@@ -174,13 +277,23 @@ export function SheetChatPanel({
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
               event.preventDefault();
               void ask();
             }
           }}
         />
-        <Button type="submit" variant="primary" size={40} loading={asking} disabled={asking || text.trim().length === 0}>
+        <Button
+          type="submit"
+          variant="primary"
+          size={40}
+          loading={asking}
+          disabled={asking || text.trim().length === 0}
+        >
           보내기
         </Button>
       </form>
@@ -200,51 +313,121 @@ function Proposal({
   onApply,
 }: {
   proposal: ChatProposal;
-  /** The name a TAB proposal takes on this sheet. */
+  /** The name a TAB or EDIT_TAB proposal leaves its tab with. */
   tabName: string;
   shown: Shown;
   applied: boolean;
   mayWrite: boolean;
   onApply: () => void;
 }) {
-  if (proposal.kind === "NONE") return <p className="sheet-chat__answer">{proposal.summary || "수식으로 만들 수 없는 부탁이에요."}</p>;
+  if (proposal.kind === "NONE")
+    return (
+      <p className="sheet-chat__answer">
+        {proposal.summary || "수식으로 만들 수 없는 부탁이에요."}
+      </p>
+    );
+  if (proposal.kind === "ANSWER")
+    return <p className="sheet-chat__answer">{proposal.summary}</p>;
   const { preview, formulas } = shown;
   return (
     <div className="sheet-chat__proposal">
-      {proposal.summary ? <p className="sheet-chat__answer">{proposal.summary}</p> : null}
-      {proposal.kind === "COLUMN" ? <p className="sheet-chat__label">새 열 · {proposal.columnLabel}</p> : null}
-      {proposal.kind === "TAB" ? <p className="sheet-chat__label">새 탭 · {tabName}</p> : null}
-      <table className="sheet-chat__preview" aria-label="미리보기">
-        <tbody>
-          {preview.map((row, r) => (
-            <tr key={r}>
-              {row.map((cell, c) => (
-                <td key={c} className={cell.formula ? "sheet-chat__value" : undefined}>
-                  {cell.text}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <ul className="sheet-chat__formulas" aria-label="수식">
-        {formulas.map((item) => (
-          <li key={item.at}>
-            <span className="sheet-chat__at">{proposal.kind === "COLUMN" ? "1행" : item.at}</span> <code>{item.formula}</code>
-          </li>
-        ))}
-      </ul>
+      {proposal.summary ? (
+        <p className="sheet-chat__answer">{proposal.summary}</p>
+      ) : null}
+      {proposal.kind === "COLUMN" ? (
+        <p className="sheet-chat__label">새 열 · {proposal.columnLabel}</p>
+      ) : null}
+      {proposal.kind === "TAB" ? (
+        <p className="sheet-chat__label">새 탭 · {tabName}</p>
+      ) : null}
+      {proposal.kind === "EDIT_TAB" ? (
+        <p className="sheet-chat__label">탭 고치기 · {tabName}</p>
+      ) : null}
+      <div className="sheet-chat__scroll">
+        <table className="sheet-chat__preview" aria-label="미리보기">
+          <tbody>
+            {preview.map((row, r) => (
+              <tr key={r}>
+                {row.map((cell, c) => (
+                  <td
+                    key={c}
+                    className={cell.formula ? "sheet-chat__value" : undefined}
+                    style={cellStyle(cell)}
+                  >
+                    {cell.text}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {formulas.length > FORMULAS_SHOWN ? (
+        <details className="sheet-chat__more">
+          <summary>수식 {formulas.length}개</summary>
+          <FormulaList proposal={proposal} formulas={formulas} />
+        </details>
+      ) : formulas.length > 0 ? (
+        <FormulaList proposal={proposal} formulas={formulas} />
+      ) : null}
       <div className="sheet-chat__actions">
         {applied ? (
           <span className="sheet-chat__done" role="status">
-            {proposal.kind === "TAB" ? "탭을 만들었어요." : "시트에 넣었어요."}
+            {proposal.kind === "TAB"
+              ? "탭을 만들었어요."
+              : proposal.kind === "EDIT_TAB"
+                ? "탭을 고쳤어요."
+                : "시트에 넣었어요."}
           </span>
         ) : (
-          <Button type="button" variant="secondary" size={32} disabled={!mayWrite} onClick={onApply}>
+          <Button
+            type="button"
+            variant="secondary"
+            size={32}
+            disabled={!mayWrite}
+            onClick={onApply}
+          >
             적용
           </Button>
         )}
       </div>
     </div>
   );
+}
+
+/** Formulas listed openly; more fold under "수식 n개". */
+const FORMULAS_SHOWN = 4;
+
+function FormulaList({
+  proposal,
+  formulas,
+}: {
+  proposal: ChatProposal;
+  formulas: Shown["formulas"];
+}) {
+  return (
+    <ul className="sheet-chat__formulas" aria-label="수식">
+      {formulas.map((item) => (
+        <li key={item.at}>
+          <span className="sheet-chat__at">
+            {proposal.kind === "COLUMN" ? "1행" : item.at}
+          </span>{" "}
+          <code>{item.formula}</code>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A preview cell drawn with the tab's formats (#869), as the sheet will show it. */
+function cellStyle(cell: PreviewCell): CSSProperties | undefined {
+  const format = cell.format;
+  if (!format) return undefined;
+  return {
+    ...(format.b ? { fontWeight: 700 } : {}),
+    ...(format.i ? { fontStyle: "italic" } : {}),
+    ...(format.color ? { color: format.color } : {}),
+    ...(format.fill ? { background: format.fill } : {}),
+    ...(format.align ? { textAlign: format.align } : {}),
+  };
 }
