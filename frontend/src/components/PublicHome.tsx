@@ -122,7 +122,7 @@ export function PublicHome() {
               </span>
             ))}
           </h1>
-          <p className="public-home__support public-home__enter" style={{ animationDelay: "850ms" }}>SCENE은 교회 공동체의 행사 준비와 운영을 돕는 서비스예요.</p>
+          <p className="public-home__support public-home__enter" style={{ animationDelay: "850ms" }}>교회 공동체의 행사 준비와 운영, SCENE이 AI와 함께 도와요.</p>
           <div className="public-home__actions public-home__enter" style={{ animationDelay: "950ms" }}>
             <button type="button" className="public-home__start" onClick={start} disabled={launch !== null}>
               시작하기
@@ -142,7 +142,7 @@ export function PublicHome() {
           행사를 처음 운영해도 어려움 없이
         </h2>
         <p className="public-home__section-lead">
-          무엇부터 해야 할지 SCENE이 알려드려요. 명단과 업무도 SCENE에서 같이 관리해요.
+          무엇부터 해야 할지 알려드리고, 번거로운 정리는 AI가 함께 해요.
         </p>
         <ul className="public-home__cards">
           {SERVICE.map((item) => (
