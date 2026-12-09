@@ -14,6 +14,10 @@ import {
   EMPTY_VIEW,
   HAS_MEMO,
   isAdded,
+  isEdited,
+  editedText,
+  EDITED,
+  EDITED_KEY,
   MEMO,
   NONE,
   OTHER,
@@ -91,6 +95,7 @@ function row(id: string, answers: Record<string, Record<string, unknown>>, extra
     operation: EMPTY_OPERATION,
     revision: 1,
     revisedBy: null,
+    seenRevision: 0,
     addedByOperator: false,
     room: null,
     lodging: null,
@@ -561,5 +566,28 @@ describe("직접 추가 표시 (#699)", () => {
   it("is not set for someone who applied or was only edited by an operator", () => {
     expect(isAdded(row("4", {}))).toBe(false);
     expect(isAdded(row("5", {}, { revision: 2, revisedBy: "OPERATOR" }))).toBe(false);
+  });
+});
+
+describe("수정됨 per operator (#844)", () => {
+  it("shows an edit until this operator opens it, and again after the next edit", () => {
+    expect(isEdited(row("1", {}, { revision: 1 }))).toBe(false);
+    expect(isEdited(row("2", {}, { revision: 2 }))).toBe(true);
+    expect(isEdited(row("3", {}, { revision: 2, seenRevision: 2 }))).toBe(false);
+    expect(editedText(row("3", {}, { revision: 2, seenRevision: 2 }))).toBe("");
+    expect(isEdited(row("4", {}, { revision: 3, seenRevision: 2 }))).toBe(true);
+    // Opened at revision 1 and edited since.
+    expect(isEdited(row("5", {}, { revision: 2, seenRevision: 1 }))).toBe(true);
+  });
+
+  it("filters, counts and sorts by the same rule", () => {
+    const rows = [
+      row("1", {}, { revision: 3, seenRevision: 3 }),
+      row("2", {}, { revision: 2 }),
+      row("3", {}, { revision: 1 }),
+    ];
+    const edited = buildColumns({ ...TABLE, rows }).find((column) => column.id === EDITED)!;
+    expect(rows.map((item) => edited.buckets(item))).toEqual([[], [EDITED_KEY], []]);
+    expect(rows.map((item) => edited.sortValue(item))).toEqual([0, 2, 0]);
   });
 });

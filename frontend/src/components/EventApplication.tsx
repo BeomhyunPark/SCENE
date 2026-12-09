@@ -1,8 +1,14 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router";
 import { BackLink } from "./BackLink";
-import { getApplication, getApplicationTable, withdrawnByText, type ApplicationOperation } from "../api/applications";
+import {
+  getApplication,
+  getApplicationTable,
+  withdrawnByText,
+  type ApplicationOperation,
+  type ApplicationTable,
+} from "../api/applications";
 import { getMyPermissions } from "../api/operators";
 import { getMe } from "../api/session";
 import { OperationDrawer } from "./OperationDrawer";
@@ -44,6 +50,23 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
     queryFn: ({ signal }) => getApplication(eventId, applicationId, signal),
     retry: false,
   });
+  const queryClient = useQueryClient();
+  const seenId = application.data?.applicationId;
+  const seenRevision = application.data?.revision;
+  useEffect(() => {
+    if (seenId === undefined || seenRevision === undefined) return;
+    // The server recorded this read (#844): the table drops 수정됨 for this operator at once.
+    queryClient.setQueryData<ApplicationTable>(queryKeys.applicationTable(eventId), (before) =>
+      before && before.rows.some((row) => row.applicationId === seenId && row.seenRevision < seenRevision)
+        ? {
+            ...before,
+            rows: before.rows.map((row) =>
+              row.applicationId === seenId ? { ...row, seenRevision } : row,
+            ),
+          }
+        : before,
+    );
+  }, [queryClient, eventId, seenId, seenRevision]);
   const nameAnswer = application.data?.answers.find((answer) => answer.systemKey === "NAME");
   const nameText = typeof nameAnswer?.value.text === "string" ? nameAnswer.value.text : null;
   const title = application.data ? applicantName(nameText) : "신청 내용";

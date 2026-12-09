@@ -231,6 +231,8 @@ export type TableRow = {
   revision: number;
   /** Who stored the current revision; null for revision 1 or from an older server. */
   revisedBy: "PARTICIPANT" | "OPERATOR" | null;
+  /** The highest revision this operator opened on the detail; 0 when never or from an older server (#844). */
+  seenRevision: number;
   /** An operator added this participant (DEC-088); stays true after later edits. False from an older server. */
   addedByOperator: boolean;
   /** Room of the latest room publication (G5 #460, DEC-085 §10). Null before it or when unassigned. */
@@ -665,6 +667,7 @@ function parseTable(value: unknown): ApplicationTable {
       operation: parseOperation(row.operation) ?? EMPTY_OPERATION,
       revision: typeof row.revision === "number" ? row.revision : 1,
       revisedBy: row.revisedBy === "PARTICIPANT" || row.revisedBy === "OPERATOR" ? row.revisedBy : null,
+      seenRevision: typeof row.seenRevision === "number" ? row.seenRevision : 0,
       addedByOperator: row.addedByOperator === true,
       room: parseTableRoom(row.room),
       lodging: parseLodging(row.lodging),
