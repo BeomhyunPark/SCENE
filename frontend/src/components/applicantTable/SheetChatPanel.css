@@ -166,6 +166,7 @@
   padding: 16px;
 }
 
+/* The same field as 일정표·공지 inputs (event-schedule__input): control border, 8px radius, focus ring token. */
 .sheet-chat__input {
   flex: 1;
   box-sizing: border-box;
@@ -180,6 +181,10 @@
 }
 
 .sheet-chat__input:focus {
+  outline: none;
+}
+
+.sheet-chat__input:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 1px;
 }
