@@ -8,6 +8,7 @@ import { CATEGORY_LABEL, conflictReason, SCHEDULE_CATEGORIES, type ScheduleBoard
 import { addScheduleItems, readSchedulePaste } from "../api/schedulePaste";
 import { AiCreditLine } from "./AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
+import { AiButton } from "./AiButton";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
 import { Select } from "./Select";
@@ -164,9 +165,9 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
             </p>
           ) : null}
           <div className="schedule-paste__bar">
-            <Button type="button" variant="primary" size={48} loading={reading} disabled={reading || text.trim().length === 0 || tooLong} onClick={() => void read()}>
+            <AiButton type="button" variant="primary" size={48} loading={reading} disabled={reading || text.trim().length === 0 || tooLong} onClick={() => void read()}>
               표로 만들기
-            </Button>
+            </AiButton>
           </div>
           <AiCreditLine eventId={eventId} />
         </>

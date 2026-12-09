@@ -5,12 +5,13 @@ import { askSheetChat, type ChatProposal } from "../../api/sheetChat";
 import { AiCreditLine } from "../AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "../aiCredits";
 import { Button } from "../Button";
-import { CloseIcon } from "../Icon";
+import { CloseIcon, SparkleIcon } from "../Icon";
 import { IconButton } from "../IconButton";
 import type { ColumnDef } from "./model";
 import type { Workbook } from "./sheet";
 import { chatSheetOf, formulasOf, newTabName, planOf, previewOf, proposalProblem, rebase, type PreviewCell } from "./sheetChat";
 import type { SheetEditor } from "./useRosterSheet";
+import "../AiButton.css";
 import "./SheetChatPanel.css";
 
 export const ASK_MAX = 500;
@@ -128,6 +129,7 @@ export function SheetChatPanel({
     <aside className="sheet-chat" role="complementary" aria-labelledby={titleId}>
       <header className="sheet-chat__head">
         <h2 id={titleId} className="sheet-chat__title">
+          <SparkleIcon size={16} />
           AI에게 부탁하기
         </h2>
         <IconButton className="sheet-chat__close" label="닫기" variant="tertiary" size={40} icon={<CloseIcon />} onClick={onClose} />

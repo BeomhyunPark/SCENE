@@ -39,7 +39,7 @@ describe("일정표 붙여넣기 (DEC-104)", () => {
     await open();
     fireEvent.click(await screen.findByRole("link", { name: "붙여넣기" }, WAIT));
     fireEvent.change(await screen.findByLabelText("한글·엑셀·카톡에서 복사한 일정표", {}, WAIT), { target: { value: PASTED } });
-    fireEvent.click(screen.getByRole("button", { name: "표로 만들기" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI 표로 만들기" }));
 
     const rows = await screen.findByRole("list", { name: "붙여 넣은 일정" }, WAIT);
     const items = within(rows).getAllByRole("listitem");
@@ -66,7 +66,7 @@ describe("일정표 붙여넣기 (DEC-104)", () => {
     await open(`/events/${EVENT}/schedule/paste`);
     const text = await screen.findByLabelText("한글·엑셀·카톡에서 복사한 일정표", {}, WAIT);
     fireEvent.change(text, { target: { value: "실패할 일정표" } });
-    fireEvent.click(screen.getByRole("button", { name: "표로 만들기" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI 표로 만들기" }));
     expect(await screen.findByText("표로 만들지 못했어요. 붙여 넣은 글은 그대로예요.", {}, WAIT)).toBeInTheDocument();
     expect(text).toHaveValue("실패할 일정표");
   });

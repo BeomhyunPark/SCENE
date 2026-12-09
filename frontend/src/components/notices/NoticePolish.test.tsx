@@ -43,7 +43,7 @@ describe("notice 다듬기 (DEC-099)", () => {
     await open();
     fireEvent.change(await screen.findByLabelText("제목", {}, WAIT), { target: { value: "저녁" } });
     fireEvent.change(fields().body, { target: { value: "저녁 6시반 식당" } });
-    fireEvent.click(await screen.findByRole("button", { name: "다듬기" }, WAIT));
+    fireEvent.click(await screen.findByRole("button", { name: "AI 다듬기" }, WAIT));
 
     expect(await screen.findByText("다듬은 글로 바꿨어요.", { exact: false }, WAIT)).toBeInTheDocument();
     expect(sent).toEqual([{ title: "저녁", body: "저녁 6시반 식당", audience: "ALL", tone: "DEFAULT" }]);
@@ -66,7 +66,7 @@ describe("notice 다듬기 (DEC-099)", () => {
       scheduleDraft: { title: "일정 변경 안내", body: "[변경] 12/27(토) 저녁 식사: 18:00 → 18:30", lead: "일정표를 공개했어요." },
     });
     expect(await screen.findByDisplayValue("일정 변경 안내", {}, WAIT)).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "다듬기" }, WAIT));
+    fireEvent.click(await screen.findByRole("button", { name: "AI 다듬기" }, WAIT));
     expect(await screen.findByDisplayValue("일정이 바뀌었어요", {}, WAIT)).toBeInTheDocument();
     expect(fields().body.value).toContain("[변경] 12/27(토) 저녁 식사: 18:00 → 18:30");
   });
@@ -75,12 +75,12 @@ describe("notice 다듬기 (DEC-099)", () => {
     server.use(http.post("/api/v1/operator/events/:eventId/notice-polish", () => problem(502, "AI_FAILED")));
     await open();
     fireEvent.change(await screen.findByLabelText("내용", {}, WAIT), { target: { value: "원문 그대로" } });
-    fireEvent.click(await screen.findByRole("button", { name: "다듬기" }, WAIT));
+    fireEvent.click(await screen.findByRole("button", { name: "AI 다듬기" }, WAIT));
     expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("다듬지 못했어요. 적은 내용은 그대로예요.");
     expect(fields().body.value).toBe("원문 그대로");
 
     server.use(http.post("/api/v1/operator/events/:eventId/notice-polish", () => problem(429, "AI_DAILY_LIMIT")));
-    fireEvent.click(screen.getByRole("button", { name: "다듬기" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI 다듬기" }));
     expect(await screen.findByText("오늘은 더 다듬을 수 없어요. 적은 내용은 그대로예요.", {}, WAIT)).toBeInTheDocument();
     expect(fields().body.value).toBe("원문 그대로");
   });
@@ -89,14 +89,14 @@ describe("notice 다듬기 (DEC-099)", () => {
     server.use(http.get("/api/v1/operator/notice-polish", () => HttpResponse.json({ available: false })));
     await open();
     expect(await screen.findByRole("button", { name: "발행" }, WAIT)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "다듬기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "AI 다듬기" })).not.toBeInTheDocument();
   });
 
   it("needs something in the body before it can polish", async () => {
     await open();
-    expect(await screen.findByRole("button", { name: "다듬기" }, WAIT)).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "AI 다듬기" }, WAIT)).toBeDisabled();
     fireEvent.change(fields().body, { target: { value: "내용" } });
-    expect(screen.getByRole("button", { name: "다듬기" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "AI 다듬기" })).toBeEnabled();
   });
 
   it("shows the four tones with 기본 chosen, and sends the one picked", async () => {
@@ -117,7 +117,7 @@ describe("notice 다듬기 (DEC-099)", () => {
     expect(screen.getByRole("button", { name: "짧고 굵게" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "기본" })).toHaveAttribute("aria-pressed", "false");
     fireEvent.change(fields().body, { target: { value: "저녁 6시반 식당" } });
-    fireEvent.click(screen.getByRole("button", { name: "다듬기" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI 다듬기" }));
     await screen.findByText("다듬은 글로 바꿨어요.", { exact: false }, WAIT);
     expect(sent.map((request) => request.tone)).toEqual(["BRIEF"]);
   });
@@ -168,7 +168,7 @@ describe("notice 다듬기 (DEC-099)", () => {
     await open();
     expect(await screen.findByText("이번 달 AI 크레딧 2,340 남음", {}, WAIT)).toBeInTheDocument();
     fireEvent.change(await screen.findByLabelText("내용", {}, WAIT), { target: { value: "원문 그대로" } });
-    fireEvent.click(screen.getByRole("button", { name: "다듬기" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI 다듬기" }));
     expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("이번 달 AI 크레딧을 다 썼어요. 적은 내용은 그대로예요.");
     expect(await screen.findByText("이번 달 AI 크레딧을 다 썼어요. 1월 1일에 다시 채워져요.", {}, WAIT)).toBeInTheDocument();
     expect(fields().body.value).toBe("원문 그대로");

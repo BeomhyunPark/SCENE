@@ -40,6 +40,7 @@ import { getMe } from "../api/session";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
 import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
+import { useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
 import { Select, type SelectOption } from "./Select";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
@@ -245,6 +246,7 @@ function Board({
   const [conflict, setConflict] = useState<ConflictReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [autoRunning, setAutoRunning] = useState(false);
+  const refreshCredits = useRefreshAiCredits(eventId);
   const [newName, setNewName] = useState("");
   // The group as it was when 이름 바꾸기 opened (#732). The board may be read again meanwhile, so saving
   // keeps this version and gets "먼저 바꿔서". A conflict moves it to the latest; the typed name stays.
@@ -338,6 +340,7 @@ function Board({
             : "나누지 못했어요. 다시 시도해 주세요.",
     );
     setAutoRunning(false);
+    refreshCredits();
   }
 
   /** Shows the plan at once; the reload after the request puts the board back if the server refused it. */
@@ -848,6 +851,7 @@ function Board({
             running={autoRunning}
             disabled={busy}
             onRun={() => void autoAssign()}
+            eventId={eventId}
           />
         ) : null}
         <Filters filters={filters} options={options} onChange={setFilters} />
