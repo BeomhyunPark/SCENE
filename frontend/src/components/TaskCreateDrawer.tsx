@@ -8,8 +8,8 @@ import { Button } from "./Button";
 import { AssigneePicker } from "./AssigneePicker";
 import { Select } from "./Select";
 import { taskFieldCopy } from "./taskCopy";
-import { TaskSchedule } from "./TaskSchedule";
-import { scheduleProblem } from "./taskMonth";
+import { AllDayCheck, TaskSchedule } from "./TaskSchedule";
+import { scheduleProblem, withAllDay } from "./taskMonth";
 import "./OperationDrawer.css";
 import "./TaskCreateDrawer.css";
 
@@ -33,6 +33,7 @@ export function TaskCreateDrawer({
   const nameId = useId();
   const assigneeId = useId();
   const scheduleId = useId();
+  const allDayId = useId();
   const secondaryId = useId();
   const descriptionId = useId();
   const errorId = useId();
@@ -44,6 +45,7 @@ export function TaskCreateDrawer({
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
   const [startTime, setStartTime] = useState("");
   const [dueTime, setDueTime] = useState("");
+  const [allDay, setAllDay] = useState(true);
   const [description, setDescription] = useState("");
   const [fieldError, setFieldError] = useState("");
   const [formError, setFormError] = useState("");
@@ -102,7 +104,7 @@ export function TaskCreateDrawer({
       nameInput.current?.focus();
       return;
     }
-    const problem = scheduleProblem({ startDate: startDate || null, dueDate: dueDate || null, startTime: startTime || null, dueTime: dueTime || null });
+    const problem = scheduleProblem({ startDate: startDate || null, dueDate: dueDate || null, startTime: allDay ? null : startTime || null, dueTime: allDay ? null : dueTime || null });
     if (problem) {
       setFieldError(taskFieldCopy[problem]);
       return;
@@ -115,8 +117,8 @@ export function TaskCreateDrawer({
         secondaryAssigneeUserIds: primary ? secondaries : [],
         startDate: startDate || null,
         dueDate: dueDate || null,
-        startTime: startTime || null,
-        dueTime: dueTime || null,
+        startTime: allDay ? null : startTime || null,
+        dueTime: allDay ? null : dueTime || null,
         description,
       });
       await onCreated();
@@ -191,10 +193,23 @@ export function TaskCreateDrawer({
               </div>
             ) : null}
             <div className="task-create__field">
-              <span className="task-create__label">기간</span>
+              <div className="task-create__label-row">
+                <span className="task-create__label">기간</span>
+                <AllDayCheck
+                  id={allDayId}
+                  checked={allDay}
+                  onChange={(next) => {
+                    const draft = withAllDay({ startDate, dueDate, startTime, dueTime }, next);
+                    setAllDay(next);
+                    setStartTime(draft.startTime);
+                    setDueTime(draft.dueTime);
+                  }}
+                />
+              </div>
               <TaskSchedule
                 idPrefix={scheduleId}
                 value={{ startDate, dueDate, startTime, dueTime }}
+                allDay={allDay}
                 onChange={(next) => {
                   setStartDate(next.startDate);
                   setDueDate(next.dueDate);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
@@ -29,8 +29,8 @@ import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import { blockedCopy, taskFieldCopy, taskStatusLabel } from "./taskCopy";
-import { TaskSchedule } from "./TaskSchedule";
-import { scheduleProblem, scheduleText } from "./taskMonth";
+import { AllDayCheck, TaskSchedule } from "./TaskSchedule";
+import { scheduleProblem, withAllDay, scheduleText } from "./taskMonth";
 import "./TaskDetail.css";
 import { RetryButton } from "./RetryButton";
 import { Select } from "./Select";
@@ -97,8 +97,12 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   const [dueDate, setDueDate] = useState(task.data?.dueDate ?? "");
   const [startTime, setStartTime] = useState(task.data?.startTime ?? "");
   const [dueTime, setDueTime] = useState(task.data?.dueTime ?? "");
+  // 종일: 서버에 시각이 하나도 없으면 켜진 상태다. 서버 값이 바뀌면 다시 따른다.
+  const [allDay, setAllDay] = useState(!task.data?.startTime && !task.data?.dueTime);
+  const allDayId = useId();
   if (serverDates !== datesSource) {
     setDatesSource(serverDates);
+    setAllDay(!task.data?.startTime && !task.data?.dueTime);
     setStartDate(task.data?.startDate ?? "");
     setDueDate(task.data?.dueDate ?? "");
     setStartTime(task.data?.startTime ?? "");
@@ -406,10 +410,25 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
           ) : null}
           {canWrite ? (
             <div className="task-detail__prop">
-              <span className="task-detail__label">기간</span>
+              <div className="task-detail__label-row">
+                <span className="task-detail__label">기간</span>
+                <AllDayCheck
+                  id={allDayId}
+                  checked={allDay}
+                  onChange={(next) => {
+                    const draft = withAllDay({ startDate, dueDate, startTime, dueTime }, next);
+                    setAllDay(next);
+                    setStartTime(draft.startTime);
+                    setDueTime(draft.dueTime);
+                    // 바로 저장한다(시각 칸과 같다). 종일을 켜면 시각을 지운다.
+                    saveDates({ startTime: draft.startTime, dueTime: draft.dueTime });
+                  }}
+                />
+              </div>
               <TaskSchedule
                 idPrefix="task-detail"
                 value={{ startDate, dueDate, startTime, dueTime }}
+                allDay={allDay}
                 onChange={(next) => {
                   setStartDate(next.startDate);
                   setDueDate(next.dueDate);
@@ -430,7 +449,21 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
             </div>
           ) : body.dueDate ? (
             <div className="task-detail__prop">
-              <span className="task-detail__label">기간</span>
+              <div className="task-detail__label-row">
+                <span className="task-detail__label">기간</span>
+                <AllDayCheck
+                  id={allDayId}
+                  checked={allDay}
+                  onChange={(next) => {
+                    const draft = withAllDay({ startDate, dueDate, startTime, dueTime }, next);
+                    setAllDay(next);
+                    setStartTime(draft.startTime);
+                    setDueTime(draft.dueTime);
+                    // 바로 저장한다(시각 칸과 같다). 종일을 켜면 시각을 지운다.
+                    saveDates({ startTime: draft.startTime, dueTime: draft.dueTime });
+                  }}
+                />
+              </div>
               <span className="task-detail__value task-detail__period">{scheduleText(body)}</span>
             </div>
           ) : null}

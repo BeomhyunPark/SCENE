@@ -30,8 +30,5 @@ export const taskFieldCopy: Record<string, string> = {
   dueTime: "마감 시각을 확인해 주세요. 같은 날이면 시작 시각과 같거나 뒤여야 해요.",
 };
 
-/** 시각 칸의 선택지 (#833): 10분 단위, 비우면 하루 종일. */
-export const taskTimeOptions: readonly { value: string; label: string }[] = [
-  { value: "", label: "시각 없음" },
-  ...TASK_TIMES.map((time) => ({ value: time, label: clockText(time) })),
-];
+/** 시각 칸의 선택지 (#833): 10분 단위. 시각이 없는 업무는 종일 체크로 정한다. */
+export const taskClockOptions: readonly { value: string; label: string }[] = TASK_TIMES.map((time) => ({ value: time, label: clockText(time) }));

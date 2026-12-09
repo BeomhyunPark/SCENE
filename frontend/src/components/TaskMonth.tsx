@@ -4,6 +4,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "./Icon";
 import { IconButton } from "./IconButton";
 import { Button } from "./Button";
 import { taskStatusLabel } from "./taskCopy";
+import { TaskDayMore } from "./TaskDayMore";
 import {
   addMonths,
   barPart,
@@ -59,7 +60,11 @@ export function TaskMonth({
 }) {
   const [ownMonth, setOwnMonth] = useState<Month>(() => monthOf(today));
   const month = shownMonth ?? ownMonth;
+  // "+N개"로 연 날: 그날 업무 목록 창 (구글 캘린더의 더보기처럼). 달을 넘기면 닫는다.
+  const [more, setMore] = useState<{ date: string; trigger: HTMLElement } | null>(null);
+  const [section, setSection] = useState<HTMLElement | null>(null);
   const setMonth = (next: Month) => {
+    setMore(null);
     setOwnMonth(next);
     onMonthChange?.(next);
   };
@@ -73,11 +78,12 @@ export function TaskMonth({
     setDrag(null);
   };
 
-  const bar = (task: TaskListItem, date: string, compact: boolean) => {
+  const bar = (task: TaskListItem, date: string, compact: boolean, named = false) => {
     const classes = [
       "task-month__task",
       `task-month__task--${compact ? barPart(task, date) : "single"}`,
     ];
+    if (named) classes.push("task-month__task--named");
     if (overdue(task, today)) classes.push("task-month__task--overdue");
     if (task.status === "DONE" || task.status === "CANCELLED")
       classes.push("task-month__task--closed");
@@ -99,7 +105,7 @@ export function TaskMonth({
   };
 
   return (
-    <section className="task-month" aria-label="월 달력">
+    <section ref={setSection} className="task-month" aria-label="월 달력">
       <div className="task-month__bar">
         <h3 className="task-month__title">{monthLabel(month)}</h3>
         <div className="task-month__nav">
@@ -185,6 +191,7 @@ export function TaskMonth({
                     <div
                       key={date}
                       role="gridcell"
+                      data-date={date}
                       aria-label={`${dayLabel(date)}${dayTasks.length > 0 ? ` 업무 ${dayTasks.length}개` : ""}`}
                       className={classes.join(" ")}
                       onPointerDown={
@@ -213,7 +220,22 @@ export function TaskMonth({
                           ),
                         )}
                         {hidden > 0 ? (
-                          <span className="task-month__more">+{hidden}개</span>
+                          <button
+                            type="button"
+                            className="task-month__more"
+                            aria-haspopup="dialog"
+                            aria-expanded={more?.date === date}
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onPointerUp={(event) => event.stopPropagation()}
+                            onClick={(event) => {
+                              // 날짜 칸의 만들기 동작과 함께 일어나지 않게 한다.
+                              event.stopPropagation();
+                              const trigger = event.currentTarget;
+                              setMore(more?.date === date ? null : { date, trigger });
+                            }}
+                          >
+                            +{hidden}개
+                          </button>
                         ) : null}
                       </div>
                     </div>
@@ -233,6 +255,14 @@ export function TaskMonth({
           onPick={onPick}
         />
       )}
+      {more ? (
+        <TaskDayMore date={more.date} trigger={more.trigger} container={section} onClose={() => setMore(null)}>
+          {byTimeOn(
+            dated.filter((task) => covers(task, more.date)),
+            more.date,
+          ).map((task) => bar(task, more.date, true, true))}
+        </TaskDayMore>
+      ) : null}
     </section>
   );
 }
