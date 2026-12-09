@@ -34,7 +34,7 @@ import { RosterList } from "./RosterList";
 import { ListIcon, TableIcon } from "../Icon";
 import { readLayout, writeLayout, type RosterLayout } from "./rosterLayout";
 import { FIELD_STATE_LABELS } from "../fieldState";
-import { linkTabs, operatorColumns, operatorKey, participantKey, placeOperatorColumns, ROSTER_TAB, Workbook, type SheetRowRef } from "./sheet";
+import { linkTabs, operatorColumns, operatorKey, participantKey, placeOperatorColumns, ROSTER_TAB, tabWorkbook, Workbook, type SheetRowRef } from "./sheet";
 import { ROSTER_TAB_NAME, type SheetTab } from "../../api/rosterSheet";
 import { ROSTER_TAB_KEY, SheetTabs } from "./SheetTabs";
 import { tabEditor } from "./tabEditor";
@@ -130,13 +130,7 @@ export function ApplicantTable({
     workbook = new Workbook(doc, all, order, [...participants, ...operatorRefs]);
     // Free tabs (#855): each a workbook of its own rows and columns, all linked by tab name so a
     // formula in one can read another (참가자!C:C).
-    const tabSheets = doc.tabs.map((tab): TabSheet => {
-      let tabBook: Workbook | null = null;
-      const tabColumns = operatorColumns(tab, () => tabBook!);
-      const tabRows: SheetRowRef[] = tab.rows.map((row, index) => ({ kind: "operator", key: operatorKey(row.id), id: row.id, number: index + 1 }));
-      tabBook = new Workbook(tab, tabColumns, tabColumns.map((column) => column.id), tabRows);
-      return { tab, book: tabBook, columns: tabColumns, rows: tabRows };
-    });
+    const tabSheets = doc.tabs.map((tab): TabSheet => ({ tab, ...tabWorkbook(tab) }));
     linkTabs([{ id: ROSTER_TAB, name: ROSTER_TAB_NAME, book: workbook }, ...tabSheets.map(({ tab, book: tabBook }) => ({ id: tab.id, name: tab.name, book: tabBook }))]);
     return { columns: all, book: workbook, shownIds: ids, operatorRows: operatorRefs, tabSheets };
   }, [base, doc, view.visible, view.hidden, table.rows]);

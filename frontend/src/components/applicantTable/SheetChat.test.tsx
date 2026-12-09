@@ -8,6 +8,7 @@ import { localEvent, localUsers } from "../../mocks/fixtures/seed";
 import { lastSheetChatRequest } from "../../mocks/handlers/sheetChat";
 import { tableApplications } from "../../mocks/participantStore";
 import { readRosterSheet } from "../../mocks/rosterSheetStore";
+import { publishDeskRooms } from "../../mocks/deskRooms";
 
 const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
@@ -101,7 +102,7 @@ describe("시트 AI 채팅 (#856)", () => {
     await login({ userId: OWNER });
     const panel = await openChat();
     ask(panel, "필터로 참가자 골라줘");
-    expect(await within(panel).findByText("참가자 수를 셉니다.")).toBeInTheDocument();
+    expect(await within(panel).findByText("참가자 수를 세요.")).toBeInTheDocument();
     expect(lastSheetChatRequest!.retry).toContain("지원하지 않는 함수 FILTER");
     expect(within(panel).getByRole("table", { name: "미리보기" })).toHaveTextContent("4");
 
@@ -161,5 +162,65 @@ describe("시트 AI 채팅 (#856)", () => {
     ask(panel, "실패하는 부탁");
     expect(await within(panel).findByRole("alert")).toHaveTextContent("답을 받지 못했어요.");
     expect(sheetDoc().rows).toHaveLength(0);
+  });
+
+  it("keeps the conversation: recommends a tab, answers, rewrites the same tab and styles it (#869)", async () => {
+    seedDemoRoster(9);
+    const people = tableApplications(EVENT);
+    // Rooms are published for some: the summary lists them with UNIQUE.
+    const r301 = { roomId: "r301", name: "301호", locationNote: null };
+    const r302 = { roomId: "r302", name: "302호", locationNote: null };
+    publishDeskRooms(EVENT, Object.fromEntries(people.slice(0, 5).map((row, index) => [row.participantId, index < 3 ? r301 : r302])));
+    await login({ userId: OWNER });
+    const panel = await openChat();
+
+    // 1. A recommended summary tab: 방 spills from UNIQUE, every 현재 상태 is counted.
+    ask(panel, "새 탭 만들어서 뭔가 추리고 싶은데 뭘 만들지 추천해줘");
+    expect(await within(panel).findByText("새 탭 · 참가 현황 요약")).toBeInTheDocument();
+    expect(lastSheetChatRequest!.history).toEqual([]);
+    const status = lastSheetChatRequest!.sheet.columns.find((column) => column.type === "status");
+    expect(status?.options).toEqual(["미도착", "도착 예정", "도착"]);
+    const preview = within(panel).getByRole("table", { name: "미리보기" });
+    expect(preview).toHaveTextContent("301호");
+    expect(preview).toHaveTextContent("302호");
+    expect(preview).toHaveTextContent("도착 예정");
+    fireEvent.click(within(panel).getByRole("button", { name: "적용" }));
+    await waitFor(() => expect(sheetDoc().tabs.map((tab) => tab.name)).toEqual(["참가 현황 요약"]));
+
+    // 2. A question gets words, with the earlier turn and the tab sent along; nothing to apply.
+    ask(panel, "참가자 늘어날 때마다 자동 갱신되는 거 맞지?");
+    expect(await within(panel).findByText(/새 참가자도 자동으로 들어가요/)).toBeInTheDocument();
+    expect(lastSheetChatRequest!.history).toEqual([
+      expect.objectContaining({ kind: "TAB", tabName: "참가 현황 요약", applied: true }),
+    ]);
+    expect(lastSheetChatRequest!.tabs?.map((tab) => tab.name)).toEqual(["참가 현황 요약"]);
+    expect(within(panel).queryAllByRole("button", { name: "적용" })).toHaveLength(0);
+
+    // 3. "그렇게 바꿔줘" changes the same tab instead of making another.
+    ask(panel, "그럼 그렇게 바꿔줘");
+    expect(await within(panel).findByText("탭 고치기 · 참가 현황 요약")).toBeInTheDocument();
+    expect(lastSheetChatRequest!.history?.map((turn) => turn.kind)).toEqual(["TAB", "ANSWER"]);
+    let buttons = within(panel).getAllByRole("button", { name: "적용" });
+    fireEvent.click(buttons[buttons.length - 1]);
+    expect(await within(panel).findByText("탭을 고쳤어요.")).toBeInTheDocument();
+    await waitFor(() => expect(Object.values(sheetDoc().tabs[0].cells).filter((cell) => cell.v?.startsWith("=UNIQUE("))).toHaveLength(2));
+    expect(sheetDoc().tabs).toHaveLength(1);
+
+    // 4. "예쁘게" styles it with the sheet's own formats.
+    ask(panel, "디자인도 예쁘게 해줄 수 있어?");
+    expect(await within(panel).findByText(/머리행은 굵게/)).toBeInTheDocument();
+    buttons = within(panel).getAllByRole("button", { name: "적용" });
+    fireEvent.click(buttons[buttons.length - 1]);
+    await waitFor(() => expect(sheetDoc().tabs[0].cells["r:1|c:1"]?.f).toMatchObject({ b: true, fill: "#e8f0fe" }));
+    expect(sheetDoc().tabs[0].rules).toHaveLength(1);
+
+    // Nothing read from the sheet went out with the conversation.
+    const sent = JSON.stringify({ history: lastSheetChatRequest!.history, tabs: lastSheetChatRequest!.tabs });
+    for (const row of people) {
+      for (const answer of Object.values(row.answers)) {
+        const value = (answer as { text?: unknown }).text;
+        if (typeof value === "string" && value.trim().length >= 2 && !/^[0-9]+$/.test(value.trim())) expect(sent).not.toContain(value.trim());
+      }
+    }
   });
 });
