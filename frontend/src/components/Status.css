@@ -1,0 +1,49 @@
+/* SCENE DS Status (Figma 23:240): radius full, 1px 테두리, 4px 10px, 지시 아이콘 14px + 6px, 12/16 Medium. */
+.scene-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--status-border);
+  border-radius: 999px;
+  background: var(--status-bg);
+  color: var(--status-fg);
+  font: 500 12px/16px "Noto Sans KR", sans-serif;
+  white-space: nowrap;
+}
+
+.scene-status__indicator {
+  flex: none;
+}
+
+/* 테두리는 같은 tone의 글자색을 배경에 섞어 만든다(새 색을 두지 않는다). */
+.scene-status--neutral {
+  --status-bg: var(--color-bg-subtle);
+  --status-fg: var(--color-text-secondary);
+  --status-border: var(--color-border-default);
+}
+
+.scene-status--info {
+  --status-bg: var(--color-info-bg);
+  --status-fg: var(--color-info-fg);
+  --status-border: color-mix(in srgb, var(--color-info-fg) 28%, var(--color-info-bg));
+}
+
+.scene-status--success {
+  --status-bg: var(--color-success-bg);
+  --status-fg: var(--color-success-fg);
+  --status-border: color-mix(in srgb, var(--color-success-fg) 28%, var(--color-success-bg));
+}
+
+.scene-status--warning {
+  --status-bg: var(--color-warning-bg);
+  --status-fg: var(--color-warning-fg);
+  --status-border: color-mix(in srgb, var(--color-warning-fg) 28%, var(--color-warning-bg));
+}
+
+.scene-status--danger {
+  --status-bg: var(--color-danger-bg);
+  --status-fg: var(--color-danger-fg);
+  --status-border: color-mix(in srgb, var(--color-danger-fg) 28%, var(--color-danger-bg));
+}

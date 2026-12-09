@@ -1,0 +1,16 @@
+/* SCENE DS Tag Small (Figma 23:255): 흰 배경, border-default, radius full, 3px 8px, 12/16 Regular secondary. */
+.scene-tag {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 3px 8px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 999px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  font: 400 12px/16px "Noto Sans KR", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
