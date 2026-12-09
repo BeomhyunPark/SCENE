@@ -61,7 +61,7 @@ function PlanBody({ spaceId }: { spaceId: string }) {
     <>
       {current ? <CurrentPlan plan={plan.data} current={current} /> : null}
       <ComparePlans plan={plan.data} onChoose={() => setPending("plans")} pending={pending === "plans"} />
-      <section className="space-settings__card" aria-labelledby="space-plan-payment">
+      <section className="space-settings__card space-plan__section" aria-labelledby="space-plan-payment">
         <h2 id="space-plan-payment" className="space-settings__title">
           결제 수단
         </h2>
@@ -75,7 +75,7 @@ function PlanBody({ spaceId }: { spaceId: string }) {
           </p>
         ) : null}
       </section>
-      <section className="space-settings__card" aria-labelledby="space-plan-invoices">
+      <section className="space-settings__card space-plan__section" aria-labelledby="space-plan-invoices">
         <h2 id="space-plan-invoices" className="space-settings__title">
           청구 내역
         </h2>
@@ -88,7 +88,7 @@ function PlanBody({ spaceId }: { spaceId: string }) {
 function CurrentPlan({ plan, current }: { plan: SpacePlan; current: PlanItem }) {
   const limit = plan.limitEnforced ? current.activeEventLimit : null;
   return (
-    <section className="space-settings__card" aria-labelledby="space-plan-current">
+    <section className="space-settings__card space-plan__section" aria-labelledby="space-plan-current">
       <h2 id="space-plan-current" className="space-settings__title">
         현재 플랜
       </h2>
@@ -112,7 +112,7 @@ function CurrentPlan({ plan, current }: { plan: SpacePlan; current: PlanItem }) 
 function ComparePlans({ plan, onChoose, pending }: { plan: SpacePlan; onChoose: () => void; pending: boolean }) {
   const [yearly, setYearly] = useState(false);
   return (
-    <section className="space-settings__card space-plan__compare" aria-labelledby="space-plan-compare">
+    <section className="space-settings__card space-plan__section space-plan__compare" aria-labelledby="space-plan-compare">
       <div className="space-plan__compare-head">
         <h2 id="space-plan-compare" className="space-settings__title">
           플랜 비교

@@ -34,7 +34,8 @@
   border-radius: 4px;
 }
 
-.space-settings__card.space-plan__compare {
+/* All four cards share one width, set here, so their right edges line up (#889). */
+.space-settings__card.space-plan__section {
   width: min(960px, 100%);
 }
 
