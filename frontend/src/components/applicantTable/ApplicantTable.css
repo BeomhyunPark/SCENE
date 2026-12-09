@@ -450,11 +450,6 @@ th[aria-sort="descending"] .roster__arrow {
   font-weight: 700;
 }
 
-.roster__tag--done {
-  background: var(--color-success-bg);
-  color: var(--color-success-fg);
-}
-
 .roster__muted {
   color: var(--color-text-tertiary);
 }
@@ -583,6 +578,41 @@ th[aria-sort="descending"] .roster__arrow {
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+/* 보기 방식 (#842): Figma Venture "Tab / Outline Tabs" — 16px 안쪽 여백, 20px 아이콘 + 8px, 14 Medium, 고른 탭은 아래 2px 선. */
+.roster__view-tabs {
+  display: flex;
+  align-self: stretch;
+}
+
+.roster__view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -1px;
+  padding: 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-secondary);
+  font: 500 14px/21px "Noto Sans KR", sans-serif;
+  cursor: pointer;
+}
+
+.roster__view-tab[aria-checked="true"] {
+  border-bottom-color: var(--color-text-primary);
+  color: var(--color-text-primary);
+}
+
+.roster__view-tab:hover {
+  color: var(--color-text-primary);
+}
+
+.roster__view-tab:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
 }
 
 .roster__field--inline {
@@ -818,4 +848,5 @@ th[aria-sort="descending"] .roster__arrow {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
+  padding: 8px 0;
 }
