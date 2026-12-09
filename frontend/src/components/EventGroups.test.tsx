@@ -182,14 +182,16 @@ describe("group board (#301)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "조 추가" }, WAIT));
     await findCard("1조");
     await idle();
-    fireEvent.change(screen.getByLabelText("새 조 이름"), { target: { value: "  찬양조 " } });
+    // No name field next to 조 추가 (#890): it makes the next numbered group, renamed from the group menu.
+    expect(screen.queryByLabelText("새 조 이름")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "조 추가" }));
-    await findCard("찬양조");
+    await findCard("2조");
     await idle();
-
-    fireEvent.change(screen.getByLabelText("새 조 이름"), { target: { value: "1조" } });
-    fireEvent.click(screen.getByRole("button", { name: "조 추가" }));
-    expect(await screen.findByText("같은 이름의 조가 있어요. 다른 이름을 써 주세요.", {}, WAIT)).toBeInTheDocument();
+    menu("2조");
+    fireEvent.click(screen.getByRole("button", { name: "2조 이름 바꾸기" }));
+    fireEvent.change(screen.getByLabelText("2조 새 이름"), { target: { value: "  찬양조 " } });
+    fireEvent.click(within(card("2조")).getByRole("button", { name: "저장" }));
+    await findCard("찬양조");
     await idle();
 
     menu("찬양조");

@@ -1,7 +1,6 @@
 import {
   useState,
   useSyncExternalStore,
-  type FormEvent,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -243,7 +242,6 @@ function Board({
   const [busy, setBusy] = useState(false);
   const [autoRunning, setAutoRunning] = useState(false);
   const refreshCredits = useRefreshAiCredits(eventId);
-  const [newName, setNewName] = useState("");
   // The group as it was when 이름 바꾸기 opened (#732). The board may be read again meanwhile, so saving
   // keeps this version and gets "먼저 바꿔서". A conflict moves it to the latest; the typed name stays.
   const [renaming, setRenaming] = useState<Group | null>(null);
@@ -419,24 +417,18 @@ function Board({
     setBusy(false);
   }
 
-  function create(submit: FormEvent) {
-    submit.preventDefault();
-    const name = newName.trim() || nextGroupName(board.groups);
-    if ([...name].length > GROUP_NAME_MAX) {
-      setNotice({ tone: "error", text: `조 이름은 ${GROUP_NAME_MAX}자까지예요.` });
-      return;
-    }
+  function create() {
+    const name = nextGroupName(board.groups);
     void write(
       async () => {
         const result = await createGroup(eventId, name);
-        setNewName("");
         return `${withJosa(result.group.name, "을/를")} 만들었어요.`;
       },
       (error) =>
         isApiError(error, "CONFLICT")
           ? board.groups.length >= 100
             ? "조는 100개까지 만들 수 있어요."
-            : "같은 이름의 조가 있어요. 다른 이름을 써 주세요."
+            : "조 목록이 바뀌었어요. 다시 눌러 주세요."
           : "조를 만들지 못했어요.",
     );
   }
@@ -734,22 +726,10 @@ function Board({
               </div>
             ) : null}
             {editable ? (
-              <form className="event-groups__create" onSubmit={create}>
-                <label className="event-groups__visually-hidden" htmlFor="groups-new-name">
-                  새 조 이름
-                </label>
-                <input
-                  id="groups-new-name"
-                  className="event-groups__input"
-                  value={newName}
-                  maxLength={GROUP_NAME_MAX}
-                  placeholder={nextGroupName(board.groups)}
-                  onChange={(change) => setNewName(change.target.value)}
-                />
-                <LeadingIconButton type="submit" icon={<PlusIcon />} aria-label="조 추가" disabled={busy}>
-                  조 추가
-                </LeadingIconButton>
-              </form>
+              // 조 추가는 다음 번호 조를 바로 만든다. 이름 칸을 버튼 옆에 두지 않고, 이름은 조 메뉴의 이름 바꾸기로 고친다 (#890).
+              <LeadingIconButton type="button" icon={<PlusIcon />} aria-label="조 추가" disabled={busy} onClick={create}>
+                조 추가
+              </LeadingIconButton>
             ) : null}
           </div>
         </div>
