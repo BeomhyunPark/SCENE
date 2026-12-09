@@ -1,22 +1,67 @@
 /* 업무 기간·시각 한 줄 (#833): [시작일] [시작 시각] – [마감 시각] [마감일]. */
+/* A size container has no intrinsic width, so it always takes its column's full width. */
 .task-schedule {
+  container-type: inline-size;
+  align-self: stretch;
+  width: 100%;
+}
+
+/* 넓으면 한 줄: [시작일 ⟷] [시작 시각] – [마감 시각] [마감일 ⟷]. 날짜가 남는 폭을 나눠 가진다. */
+.task-schedule__row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .task-schedule__side {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: flex;
+  flex: 1 1 0;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
+}
+
+.task-schedule__side .task-schedule__date {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.task-schedule .task-schedule__side .task-schedule__chip:not(.task-schedule__date) {
+  flex: none;
+  justify-content: center;
+  width: 112px;
 }
 
 .task-schedule__dash {
   color: var(--color-text-secondary);
   font: var(--scene-body-m);
+}
+
+.task-schedule__word {
+  display: none;
+  flex: none;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+/* 한 줄에 다 들어가지 않으면 두 줄: [시작일 ⟷][시작 시각] 부터 / [마감일 ⟷][마감 시각] 까지. */
+@container (max-width: 600px) {
+  .task-schedule__row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .task-schedule__dash {
+    display: none;
+  }
+
+  .task-schedule__word {
+    display: inline;
+  }
+
+  .task-schedule__side--due .task-schedule__date {
+    order: -1;
+  }
 }
 
 /* 칩은 다른 입력 칸(업무 제목·담당자)과 같은 흰 바탕·테두리·높이를 쓴다. 폭만 내용에 맞춘다. */
@@ -86,4 +131,20 @@
   margin: 0;
   padding: 0;
   cursor: pointer;
+}
+
+.task-schedule__date > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 상세 옆 칸처럼 아주 좁으면 연도를 빼고(행사 업무는 거의 같은 해다) 시각 칸을 줄여 한 줄에 둔다. */
+@container (max-width: 320px) {
+  .task-schedule__year {
+    display: none;
+  }
+
+  .task-schedule .task-schedule__side .task-schedule__chip:not(.task-schedule__date) {
+    width: 100px;
+  }
 }

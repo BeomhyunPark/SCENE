@@ -8,7 +8,8 @@ export type ScheduleDraft = { startDate: string; dueDate: string; startTime: str
 
 /**
  * 업무 기간과 시각을 한 줄로 (#833): `[시작일] [시작 시각] – [마감 시각] [마감일]`, 구글 캘린더처럼.
- * 시각 칩은 그 날짜가 있을 때만 보이고, 날짜를 지우면 그 시각도 비운다. 좁으면 "–" 뒤에서 줄이 바뀐다.
+ * 시각 칩은 그 날짜가 있을 때만 보이고, 날짜를 지우면 그 시각도 비운다. 칸 폭을 꽉 채우고, 한 줄에 다 들어가지
+ * 않는 칸(서랍·상세·휴대폰)에서는 `[날짜][시각] 부터` / `[날짜][시각] 까지` 두 줄로 날짜·시각 열을 맞춘다.
  */
 export function TaskSchedule({
   value,
@@ -32,8 +33,9 @@ export function TaskSchedule({
     onTimeChange?.(next);
   };
   return (
-    <div className="task-schedule" role="group" aria-label="기간" onBlur={onBlur} onKeyDown={onKeyDown}>
-      <span className="task-schedule__side">
+    <div className="task-schedule">
+      <div className="task-schedule__row" role="group" aria-label="기간" onBlur={onBlur} onKeyDown={onKeyDown}>
+      <span className="task-schedule__side task-schedule__side--start">
         <DateChip
           id={`${idPrefix}-start`}
           label="시작일"
@@ -52,11 +54,14 @@ export function TaskSchedule({
             onChange={(time) => setTime("startTime", time)}
           />
         ) : null}
+        <span className="task-schedule__word" aria-hidden="true">
+          부터
+        </span>
       </span>
       <span className="task-schedule__dash" aria-hidden="true">
         –
       </span>
-      <span className="task-schedule__side">
+      <span className="task-schedule__side task-schedule__side--due">
         {value.dueDate ? (
           <Select
             id={`${idPrefix}-due-time`}
@@ -75,7 +80,11 @@ export function TaskSchedule({
           min={value.startDate}
           onChange={(date) => onChange({ ...value, dueDate: date, dueTime: date ? value.dueTime : "" })}
         />
+        <span className="task-schedule__word" aria-hidden="true">
+          까지
+        </span>
       </span>
+      </div>
     </div>
   );
 }
@@ -101,7 +110,16 @@ function DateChip({
   const input = useRef<HTMLInputElement>(null);
   return (
     <span className={`task-schedule__chip task-schedule__date${value ? "" : " task-schedule__chip--empty"}`}>
-      <span aria-hidden="true">{value ? longDate(value) : empty}</span>
+      <span aria-hidden="true">
+        {value ? (
+          <>
+            <span className="task-schedule__year">{longDate(value).split(" ")[0]} </span>
+            {longDate(value).split(" ").slice(1).join(" ")}
+          </>
+        ) : (
+          empty
+        )}
+      </span>
       <input
         ref={input}
         id={id}
