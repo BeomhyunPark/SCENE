@@ -383,6 +383,46 @@ export function useRosterSheet({
     [doc.rules, structural],
   );
 
+  // --- free tabs (#855) ---
+
+  /** Adds a blank tab at the end and returns its id. */
+  const addTab = useCallback(
+    (name: string): string => {
+      const id = newSheetId();
+      structural([{ op: "addTab", id, name: name.trim() }], [{ op: "deleteTab", id }]);
+      return id;
+    },
+    [structural],
+  );
+
+  const renameTab = useCallback(
+    (id: string, name: string) => {
+      const before = doc.tabs.find((tab) => tab.id === id);
+      if (!before || before.name === name.trim()) return;
+      structural([{ op: "renameTab", id, name: name.trim() }], [{ op: "renameTab", id, name: before.name }]);
+    },
+    [doc.tabs, structural],
+  );
+
+  const moveTab = useCallback(
+    (id: string, index: number) => {
+      const from = doc.tabs.findIndex((tab) => tab.id === id);
+      if (from < 0 || from === index || index < 0 || index >= doc.tabs.length) return;
+      structural([{ op: "moveTab", id, index }], [{ op: "moveTab", id, index: from }]);
+    },
+    [doc.tabs, structural],
+  );
+
+  /** Deletes a tab and its cells. It cannot be undone, so earlier steps are forgotten too. */
+  const deleteTab = useCallback(
+    (id: string) => {
+      if (!mayWrite || !doc.tabs.some((tab) => tab.id === id)) return;
+      sendOps([{ op: "deleteTab", id }]);
+      setHistory({ undo: [], redo: [] });
+    },
+    [doc.tabs, mayWrite, sendOps],
+  );
+
   return {
     doc,
     loading: sheet.isPending,
@@ -406,8 +446,11 @@ export function useRosterSheet({
     deleteRows,
     setRules,
     choicesFor,
-    /** Operations with their undo, as one step of the undo history (시트 AI 채팅 "적용", #856). */
-    applyOps: structural,
+    change: structural,
+    addTab,
+    renameTab,
+    moveTab,
+    deleteTab,
   };
 }
 

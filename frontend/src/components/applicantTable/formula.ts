@@ -1,8 +1,9 @@
 /**
  * Formulas of the 참가 현황 sheet (#509). A small spreadsheet language in A1 notation: numbers,
  * "text", TRUE/FALSE, cell refs (A1, $A$1), ranges (A1:B9) and whole columns (C:C), the operators
- * + - * / ^ & = <> < > <= >= and unary -, %, and the functions in FUNCTIONS. Evaluation goes
- * through a resolver, so this file knows nothing about applicants.
+ * + - * / ^ & = <> < > <= >= and unary -, %, and the functions in FUNCTIONS. A reference may name
+ * another tab (#855): 참가자!C:C, '차량 배정'!A1:B9. Evaluation goes through a resolver, so this file
+ * knows nothing about applicants or tabs.
  */
 
 export type ErrorValue = { error: "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#N/A" | "#NUM!" | "#CIRC!" | "#ERROR!" };
@@ -44,8 +45,8 @@ type Token =
   | { t: "num"; v: number }
   | { t: "str"; v: string }
   | { t: "bool"; v: boolean }
-  | { t: "ref"; col: number; row: number; absCol: boolean; absRow: boolean; text: string }
-  | { t: "colref"; col: number; absCol: boolean; text: string }
+  | { t: "ref"; col: number; row: number; absCol: boolean; absRow: boolean; text: string; sheet?: string; prefix: string }
+  | { t: "colref"; col: number; absCol: boolean; text: string; sheet?: string; prefix: string }
   | { t: "err"; v: ErrorValue["error"] }
   | { t: "name"; v: string }
   | { t: "op"; v: string }
@@ -57,6 +58,15 @@ type Token =
 const REF = /^(\$?)([A-Za-z]{1,3})(\$?)([0-9]+)(?![A-Za-z0-9_(])/;
 const COLREF = /^(\$?)([A-Za-z]{1,3})(?=\s*:\s*\$?[A-Za-z]{1,3}(?![A-Za-z0-9]))/;
 const COLREF_END = /^(\$?)([A-Za-z]{1,3})(?![A-Za-z0-9_(])/;
+/** A tab name before a reference: 'any name'! or a plain name!. */
+const SHEET = /^(?:'((?:[^']|'')+)'|([A-Za-z_가-힣][A-Za-z0-9_.가-힣]*))!/;
+const PLAIN_SHEET = /^[A-Za-z_가-힣][A-Za-z0-9_.가-힣]*$/;
+
+/** A tab name as a formula writes it: quoted unless it is a plain name that cannot be read as a cell. */
+export function quoteSheet(name: string): string {
+  if (PLAIN_SHEET.test(name) && !/^[A-Za-z]{1,3}[0-9]+$/.test(name) && !/^(TRUE|FALSE)$/i.test(name)) return name;
+  return `'${name.replace(/'/g, "''")}'`;
+}
 
 /** Tokens of the text after "=". Keeps source spans so refs can be rewritten in place. */
 export function tokenize(source: string): { tokens: Token[]; spans: [number, number][] } {
@@ -107,12 +117,24 @@ export function tokenize(source: string): { tokens: Token[]; spans: [number, num
       push({ t: "err", v: match[0] as ErrorValue["error"] }, start);
       continue;
     }
-    const rest = source.slice(i);
+    let rest = source.slice(i);
+    // A tab name belongs to the reference after it; the end of a range inherits it.
+    let sheet: string | undefined;
+    let prefix = "";
+    const named = SHEET.exec(rest);
+    if (named) {
+      sheet = named[1] !== undefined ? named[1].replace(/''/g, "'") : named[2];
+      prefix = named[0];
+      rest = rest.slice(prefix.length);
+    } else {
+      const before = tokens[tokens.length - 2];
+      if (tokens[tokens.length - 1]?.t === ":" && (before?.t === "ref" || before?.t === "colref")) sheet = before.sheet;
+    }
     const ref = REF.exec(rest);
     if (ref) {
-      i += ref[0].length;
+      i += prefix.length + ref[0].length;
       push(
-        { t: "ref", col: columnIndex(ref[2]), row: Number(ref[4]) - 1, absCol: ref[1] === "$", absRow: ref[3] === "$", text: ref[0] },
+        { t: "ref", col: columnIndex(ref[2]), row: Number(ref[4]) - 1, absCol: ref[1] === "$", absRow: ref[3] === "$", text: ref[0], sheet, prefix },
         start,
       );
       continue;
@@ -120,10 +142,11 @@ export function tokenize(source: string): { tokens: Token[]; spans: [number, num
     const previousColon = tokens.length > 0 && tokens[tokens.length - 1].t === ":" && tokens[tokens.length - 2]?.t === "colref";
     const colref = COLREF.exec(rest) ?? (previousColon ? COLREF_END.exec(rest) : null);
     if (colref) {
-      i += colref[0].length;
-      push({ t: "colref", col: columnIndex(colref[2]), absCol: colref[1] === "$", text: colref[0] }, start);
+      i += prefix.length + colref[0].length;
+      push({ t: "colref", col: columnIndex(colref[2]), absCol: colref[1] === "$", text: colref[0], sheet, prefix }, start);
       continue;
     }
+    if (named) throw new SyntaxError("sheet reference");
     if (/[A-Za-z_가-힣]/.test(ch)) {
       const match = /^[A-Za-z_가-힣][A-Za-z0-9_.가-힣]*/.exec(rest)!;
       i += match[0].length;
@@ -157,12 +180,14 @@ export function tokenize(source: string): { tokens: Token[]; spans: [number, num
 
 export type Node =
   | { k: "lit"; v: Scalar }
-  | { k: "ref"; col: number; row: number }
-  | { k: "range"; c1: number; r1: number; c2: number; r2: number }
-  | { k: "cols"; c1: number; c2: number }
+  | { k: "ref"; col: number; row: number; sheet?: string }
+  | { k: "range"; c1: number; r1: number; c2: number; r2: number; sheet?: string }
+  | { k: "cols"; c1: number; c2: number; sheet?: string }
   | { k: "un"; op: string; a: Node }
   | { k: "bin"; op: string; a: Node; b: Node }
   | { k: "call"; name: string; args: Node[] };
+
+const sameSheet = (a: string | undefined, b: string | undefined) => (a ?? "").toLowerCase() === (b ?? "").toLowerCase();
 
 const PRECEDENCE: Record<string, number> = { "=": 1, "<>": 1, "<": 1, ">": 1, "<=": 1, ">=": 1, "&": 2, "+": 3, "-": 3, "*": 4, "/": 4, "^": 5 };
 
@@ -188,16 +213,16 @@ export function parse(source: string): Node {
         if (peek()?.t === ":") {
           next();
           const end = next();
-          if (end?.t !== "ref") throw new SyntaxError("range");
-          return { k: "range", c1: Math.min(token.col, end.col), r1: Math.min(token.row, end.row), c2: Math.max(token.col, end.col), r2: Math.max(token.row, end.row) };
+          if (end?.t !== "ref" || !sameSheet(token.sheet, end.sheet)) throw new SyntaxError("range");
+          return { k: "range", c1: Math.min(token.col, end.col), r1: Math.min(token.row, end.row), c2: Math.max(token.col, end.col), r2: Math.max(token.row, end.row), sheet: token.sheet };
         }
-        return { k: "ref", col: token.col, row: token.row };
+        return { k: "ref", col: token.col, row: token.row, sheet: token.sheet };
       }
       case "colref": {
         if (next()?.t !== ":") throw new SyntaxError("column range");
         const end = next();
-        if (end?.t !== "colref") throw new SyntaxError("column range");
-        return { k: "cols", c1: Math.min(token.col, end.col), c2: Math.max(token.col, end.col) };
+        if (end?.t !== "colref" || !sameSheet(token.sheet, end.sheet)) throw new SyntaxError("column range");
+        return { k: "cols", c1: Math.min(token.col, end.col), c2: Math.max(token.col, end.col), sheet: token.sheet };
       }
       case "name": {
         if (peek()?.t !== "(") return { k: "lit", v: err("#NAME?") };
@@ -269,7 +294,15 @@ export type Resolver = {
   cell: (col: number, row: number, inRange?: boolean) => Scalar;
   rowCount: number;
   colCount: number;
+  /** Another tab by the name a formula wrote; null when there is no such tab (#REF!). */
+  sheet?: (name: string) => Resolver | null;
 };
+
+/** The resolver a reference reads: its own, or the tab it names. */
+function on(node: { sheet?: string }, resolver: Resolver): Resolver | ErrorValue {
+  if (node.sheet === undefined) return resolver;
+  return resolver.sheet?.(node.sheet) ?? err("#REF!");
+}
 
 export function evaluate(source: string, resolver: Resolver): Scalar {
   let node: Node;
@@ -302,13 +335,20 @@ function run(node: Node, resolver: Resolver): Value {
   switch (node.k) {
     case "lit":
       return node.v;
-    case "ref":
-      if (node.col >= resolver.colCount || node.row >= resolver.rowCount) return err("#REF!");
-      return resolver.cell(node.col, node.row);
-    case "range":
-      return grid(resolver, node.c1, node.r1, node.c2, node.r2);
-    case "cols":
-      return grid(resolver, node.c1, 0, node.c2, resolver.rowCount - 1);
+    case "ref": {
+      const target = on(node, resolver);
+      if (isError(target)) return target;
+      if (node.col >= target.colCount || node.row >= target.rowCount) return err("#REF!");
+      return target.cell(node.col, node.row);
+    }
+    case "range": {
+      const target = on(node, resolver);
+      return isError(target) ? target : grid(target, node.c1, node.r1, node.c2, node.r2);
+    }
+    case "cols": {
+      const target = on(node, resolver);
+      return isError(target) ? target : grid(target, node.c1, 0, node.c2, target.rowCount - 1);
+    }
     case "un": {
       const a = scalar(run(node.a, resolver));
       if (isError(a)) return a;
@@ -731,12 +771,13 @@ export const FUNCTION_NAMES = Object.keys(FUNCTIONS).sort();
 /**
  * Rewrites every reference of `source` (the text after "=") with `map`. Used to move a formula with
  * the fill handle and to turn A1 text into stored ids and back. `map` returns the new text of a
- * reference, or null for #REF!.
+ * reference, or null for #REF!. `sheet` is the tab the reference names (also the inherited one at
+ * the end of a range); `prefix` is the tab text written before it ("" when inherited or none), which
+ * the new text replaces too.
  */
-export function rewriteRefs(
-  source: string,
-  map: (ref: { col: number; row: number | null; absCol: boolean; absRow: boolean }) => string | null,
-): string {
+export type RefParts = { col: number; row: number | null; absCol: boolean; absRow: boolean; sheet: string | null; prefix: string };
+
+export function rewriteRefs(source: string, map: (ref: RefParts) => string | null): string {
   let tokens: Token[];
   let spans: [number, number][];
   try {
@@ -749,10 +790,11 @@ export function rewriteRefs(
   tokens.forEach((token, index) => {
     if (token.t !== "ref" && token.t !== "colref") return;
     const [start, end] = spans[index];
+    const sheet = token.sheet ?? null;
     const replaced =
       token.t === "ref"
-        ? map({ col: token.col, row: token.row, absCol: token.absCol, absRow: token.absRow })
-        : map({ col: token.col, row: null, absCol: token.absCol, absRow: false });
+        ? map({ col: token.col, row: token.row, absCol: token.absCol, absRow: token.absRow, sheet, prefix: token.prefix })
+        : map({ col: token.col, row: null, absCol: token.absCol, absRow: false, sheet, prefix: token.prefix });
     out += source.slice(last, start) + (replaced ?? "#REF!");
     last = end;
   });
@@ -764,13 +806,13 @@ export function shiftFormula(formula: string, dCol: number, dRow: number): strin
   if (!formula.startsWith("=")) return formula;
   return (
     "=" +
-    rewriteRefs(formula.slice(1), ({ col, row, absCol, absRow }) => {
+    rewriteRefs(formula.slice(1), ({ col, row, absCol, absRow, prefix }) => {
       const c = absCol ? col : col + dCol;
       if (c < 0) return null;
-      if (row === null) return `${absCol ? "$" : ""}${columnLetter(c)}`;
+      if (row === null) return `${prefix}${absCol ? "$" : ""}${columnLetter(c)}`;
       const r = absRow ? row : row + dRow;
       if (r < 0) return null;
-      return `${absCol ? "$" : ""}${columnLetter(c)}${absRow ? "$" : ""}${r + 1}`;
+      return `${prefix}${absCol ? "$" : ""}${columnLetter(c)}${absRow ? "$" : ""}${r + 1}`;
     })
   );
 }

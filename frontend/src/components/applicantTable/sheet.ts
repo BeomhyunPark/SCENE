@@ -5,10 +5,10 @@ import {
   OPERATOR_ROW,
   PARTICIPANT_ROW,
   type CellFormat,
-  type SheetDoc,
+  type SheetBody,
   type SheetRule,
 } from "../../api/rosterSheet";
-import { columnIndex, columnLetter, evaluate, formatNumber, isError, parseNumber, rewriteRefs, toText, type Scalar } from "./formula";
+import { columnIndex, columnLetter, evaluate, formatNumber, isError, parseNumber, quoteSheet, rewriteRefs, toText, type Resolver, type Scalar } from "./formula";
 import type { ColumnDef } from "./model";
 
 /**
@@ -20,7 +20,13 @@ import type { ColumnDef } from "./model";
  * - Column letters follow the reader's column order: the shown columns, then the hidden ones.
  * - Row numbers are fixed: participants in submission order, then the operator rows. Sorting and
  *   filtering only change which rows are drawn where, as in a Sheets filter view.
+ * - A reference to another tab (#855) is stored with the tab's id: `[[tabId!colId@rowKey]]`, so a
+ *   renamed tab keeps its formulas and a deleted one reads #REF!. The participant sheet's id is
+ *   ROSTER_TAB.
  */
+
+/** The participant sheet's id in stored references to it from other tabs. */
+export const ROSTER_TAB = "roster";
 
 export type SheetRowRef =
   | { kind: "participant"; key: string; row: TableRow; number: number }
@@ -35,7 +41,14 @@ export type Layout = {
   rowKeys: string[];
   colAt: Map<string, number>;
   rowAt: Map<string, number>;
+  /** This sheet's tab id and the other tabs, set when the tabs are linked. */
+  tab?: string;
+  tabs?: Tabs;
 };
+
+/** The tabs of one workbook, found by the name a formula writes or by the id it stores. */
+export type TabLink = { id: string; name: string; book: Workbook };
+export type Tabs = { byName: (name: string) => TabLink | null; byId: (id: string) => TabLink | null };
 
 export function layoutOf(colIds: string[], rowKeys: string[]): Layout {
   return {
@@ -46,36 +59,76 @@ export function layoutOf(colIds: string[], rowKeys: string[]): Layout {
   };
 }
 
-const STORED = /\[\[(\$?)([^@\]]+?)(?:@(\$?)([^\]]+))?\]\]/g;
+/** Joins the participant sheet and the free tabs so formulas can name each other (#855). */
+export function linkTabs(links: readonly TabLink[]): Tabs {
+  const byId = new Map(links.map((link) => [link.id, link]));
+  const byName = new Map(links.map((link) => [link.name.toLowerCase(), link]));
+  const tabs: Tabs = {
+    byName: (name) => byName.get(name.trim().toLowerCase()) ?? null,
+    byId: (id) => byId.get(id) ?? null,
+  };
+  for (const link of links) {
+    link.book.layout.tab = link.id;
+    link.book.layout.tabs = tabs;
+  }
+  return tabs;
+}
+
+const STORED = /\[\[(?:([A-Za-z0-9_-]+)!)?(\$?)([^@\]!]+?)(?:@(\$?)([^\]]+))?\]\]/g;
+// "P!A1:P!B9" → "P!A1:B9": the end of a range on the same tab does not repeat its name.
+const REPEATED_TAB = /((?:'(?:[^']|'')+'|[A-Za-z_가-힣][A-Za-z0-9_.가-힣]*)!)(\$?[A-Z]+\$?[0-9]*):\1/g;
+
+// A range whose both ends are gone is one #REF!, so the formula still reads as a #REF! value.
+const BROKEN_RANGE = /#REF!:#REF!/g;
 
 /** "=SUM(B2:B9)" as the reader typed it → stored with ids. Text that is not a formula is kept. */
 export function toStored(raw: string, layout: Layout): string {
   if (!raw.startsWith("=")) return raw;
   return (
     "=" +
-    rewriteRefs(raw.slice(1), ({ col, row, absCol, absRow }) => {
-      const colId = layout.colIds[col];
+    rewriteRefs(raw.slice(1), ({ col, row, absCol, absRow, sheet }) => {
+      let target = layout;
+      let tab = "";
+      if (sheet !== null) {
+        const link = layout.tabs?.byName(sheet);
+        if (!link) return null;
+        target = link.book.layout;
+        tab = `${link.id}!`;
+      }
+      const colId = target.colIds[col];
       if (colId === undefined) return null;
-      if (row === null) return `[[${absCol ? "$" : ""}${colId}]]`;
-      const rowKey = layout.rowKeys[row];
+      if (row === null) return `[[${tab}${absCol ? "$" : ""}${colId}]]`;
+      const rowKey = target.rowKeys[row];
       if (rowKey === undefined) return null;
-      return `[[${absCol ? "$" : ""}${colId}@${absRow ? "$" : ""}${rowKey}]]`;
-    })
+      return `[[${tab}${absCol ? "$" : ""}${colId}@${absRow ? "$" : ""}${rowKey}]]`;
+    }).replace(BROKEN_RANGE, "#REF!")
   );
 }
 
-/** Stored formula → A1 text in the reader's layout. A column or row that is gone reads #REF!. */
+/** Stored formula → A1 text in the reader's layout. A column, row or tab that is gone reads #REF!. */
 export function toA1(stored: string, layout: Layout): string {
   if (!stored.startsWith("=") || !stored.includes("[[")) return stored;
-  return stored.replace(STORED, (_all, absCol: string, colId: string, absRow: string | undefined, rowKey: string | undefined) => {
-    const col = layout.colAt.get(colId);
-    if (col === undefined) return "#REF!";
-    const letter = `${absCol}${columnLetter(col)}`;
-    if (rowKey === undefined) return letter;
-    const row = layout.rowAt.get(rowKey);
-    if (row === undefined) return "#REF!";
-    return `${letter}${absRow ?? ""}${row + 1}`;
-  });
+  const out = stored.replace(
+    STORED,
+    (_all, tab: string | undefined, absCol: string, colId: string, absRow: string | undefined, rowKey: string | undefined) => {
+      let target = layout;
+      let prefix = "";
+      if (tab !== undefined) {
+        const link = layout.tabs?.byId(tab);
+        if (!link) return "#REF!";
+        target = link.book.layout;
+        prefix = `${quoteSheet(link.name)}!`;
+      }
+      const col = target.colAt.get(colId);
+      if (col === undefined) return "#REF!";
+      const letter = `${prefix}${absCol}${columnLetter(col)}`;
+      if (rowKey === undefined) return letter;
+      const row = target.rowAt.get(rowKey);
+      if (row === undefined) return "#REF!";
+      return `${letter}${absRow ?? ""}${row + 1}`;
+    },
+  );
+  return out.includes("!") ? out.replace(BROKEN_RANGE, "#REF!").replace(REPEATED_TAB, "$1$2:") : out;
 }
 
 /** A typed value: numbers become numbers, the rest stays text. */
@@ -96,7 +149,8 @@ export class Workbook {
   private readonly busy = new Set<string>();
 
   constructor(
-    readonly doc: SheetDoc,
+    /** The participant sheet's document, or a free tab's. */
+    readonly doc: SheetBody,
     columns: readonly ColumnDef[],
     /** Column ids in letter order. */
     colOrder: readonly string[],
@@ -143,11 +197,7 @@ export class Workbook {
     if (holds) {
       const stored = this.stored(rowKey, colId);
       if (!stored.startsWith("=")) return literal(stored);
-      return evaluate(toA1(stored, this.layout).slice(1), {
-        rowCount: this.layout.rowKeys.length,
-        colCount: this.layout.colIds.length,
-        cell: (c, r, inRange) => this.value(this.layout.rowKeys[r], this.layout.colIds[c], inRange),
-      });
+      return evaluate(toA1(stored, this.layout).slice(1), this.resolver());
     }
     const row = this.rowByKey.get(rowKey);
     const column = this.byId.get(colId);
@@ -157,6 +207,16 @@ export class Workbook {
     const text = column.text(row);
     if (column.type === "status" || column.type === "group" || column.type === "room") return text || null;
     return literal(text);
+  }
+
+  /** How formulas read this sheet, from this tab or from another. */
+  resolver(): Resolver {
+    return {
+      rowCount: this.layout.rowKeys.length,
+      colCount: this.layout.colIds.length,
+      cell: (c, r, inRange) => this.value(this.layout.rowKeys[r], this.layout.colIds[c], inRange),
+      sheet: (name) => this.layout.tabs?.byName(name)?.book.resolver() ?? null,
+    };
   }
 
   display(rowKey: string, colId: string): string {
@@ -222,7 +282,7 @@ export const RULE_LABELS: Record<SheetRule["op"], string> = {
 };
 
 /** The operator columns as table columns, so filters, sorting, counting and copy treat them alike. */
-export function operatorColumns(doc: SheetDoc, book: () => Workbook): ColumnDef[] {
+export function operatorColumns(doc: SheetBody, book: () => Workbook): ColumnDef[] {
   return doc.columns.map((column) => {
     const id = OPERATOR_COLUMN + column.id;
     const value = (row: TableRow) => book().value(participantKey(row), id);
@@ -257,7 +317,7 @@ export function operatorColumns(doc: SheetDoc, book: () => Workbook): ColumnDef[
  * by dragging) stays where it is; any other goes right after the column it was added next to
  * (`after`), or at the end when that column is not shown. `hidden` columns stay out.
  */
-export function placeOperatorColumns(shown: readonly string[], doc: SheetDoc, hidden: readonly string[] = []): string[] {
+export function placeOperatorColumns(shown: readonly string[], doc: SheetBody, hidden: readonly string[] = []): string[] {
   const known = new Set(doc.columns.map((column) => OPERATOR_COLUMN + column.id));
   const out = shown.filter((id) => !isOperatorColumn(id) || (known.has(id) && !hidden.includes(id)));
   const pending = doc.columns

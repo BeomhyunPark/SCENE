@@ -103,7 +103,7 @@ export function SheetChatPanel({
     const plan = planOf(proposal, book, lastShown);
     if (!plan) return;
     const frozen = { preview: previewOf(proposal, book), formulas: formulasOf(proposal, book) };
-    editor.applyOps(plan.forward, plan.backward);
+    editor.change(plan.forward, plan.backward);
     update(turn.id, { state: "applied", frozen });
   }
 
