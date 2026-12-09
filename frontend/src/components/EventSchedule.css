@@ -472,8 +472,8 @@ a.event-schedule__row:hover {
 }
 
 .event-schedule__tag--next {
-  background: var(--color-info-bg);
-  color: var(--color-info-fg);
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-brand);
 }
 
 .event-schedule__column-count {

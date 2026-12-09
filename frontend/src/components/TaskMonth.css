@@ -138,8 +138,8 @@
   overflow: hidden;
   border: 0;
   border-radius: 4px;
-  background: var(--color-info-bg);
-  color: var(--color-info-fg);
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-brand);
   font: var(--scene-label-s);
   text-align: left;
   text-overflow: ellipsis;
