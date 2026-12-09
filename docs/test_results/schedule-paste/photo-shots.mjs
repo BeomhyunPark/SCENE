@@ -1,7 +1,8 @@
 // 일정표 붙여넣기 사진 (#884, DEC-104 Follow-up 2026-12-09) against Vite with VITE_API_MOCK=1. The mock
-// reads no photo: photo N stands for day N of a fixed timetable. What this checks is the screen: choosing
-// photos, thumbnails and removing one, the photos being shrunk to 1,568px JPEG in the real browser, and
-// the table that comes back. Usage: NODE_PATH=<playwright> node photo-shots.mjs <appUrl> <outDir>
+// reads no photo: photo N stands for day N of a fixed timetable. What this checks is the screen, in the
+// real browser: choosing photos, the on-device text reader (served by Vite from /ocr) painting the phone
+// number black, the large view where a box is added by dragging, the 1,568px JPEG that is sent (saved as
+// sent-photo-1.jpg), removing a photo, and the table that comes back. Usage: NODE_PATH=<playwright> node photo-shots.mjs <appUrl> <outDir>
 import { createRequire } from "node:module";
 import { mkdirSync, writeFileSync } from "node:fs";
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -92,12 +93,35 @@ for (const size of ["390", "1440"]) {
   // The button opens the hidden input; Playwright answers the file chooser.
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "사진 고르기" }).click()]);
   mark(`[${size}] 파일 선택: 여러 장 ${chooser.isMultiple()}`);
+  const started = Date.now();
   await chooser.setFiles(photos);
   const thumbs = page.getByRole("list", { name: "고른 사진" });
-  await thumbs.getByRole("img").nth(2).waitFor();
+  await thumbs.getByRole("img").nth(2).waitFor({ timeout: 120000 });
+  mark(`[${size}] 사진 3장 줄이기+글자 읽기+가리기: ${((Date.now() - started) / 1000).toFixed(1)}초(처음 불러오기 포함, 이 컨테이너 CPU·로컬망)`);
   await page.waitForTimeout(300);
   mark(`[${size}] 썸네일 ${await thumbs.getByRole("img").count()}장, 가로 넘침 ${await overflow(page)}`);
   await page.screenshot({ path: `${outDir}/${size}-08-photos.png` });
+
+  // Large view: the reader's box over the phone number; drag one more box over the title.
+  await page.getByRole("button", { name: "사진 1 크게 보기" }).click();
+  const dialog = page.getByRole("dialog", { name: "사진 1" });
+  const canvas = dialog.getByRole("img");
+  mark(`[${size}] 크게 보기: ${await canvas.getAttribute("aria-label")}`);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${outDir}/${size}-10-mask-auto.png` });
+  const box = await canvas.boundingBox();
+  await page.mouse.move(box.x + box.width * 0.08, box.y + box.height * 0.1);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.19, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  mark(`[${size}] 끌어서 한 칸 더: ${await canvas.getAttribute("aria-label")}`);
+  await page.screenshot({ path: `${outDir}/${size}-11-mask-drawn.png` });
+  // A tap on the new box takes it away again, then 완료.
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.15);
+  await page.waitForTimeout(200);
+  mark(`[${size}] 상자를 눌러 지움: ${await canvas.getAttribute("aria-label")}`);
+  await dialog.getByRole("button", { name: "완료" }).click();
 
   await page.getByRole("button", { name: "사진 3 빼기" }).click();
   mark(`[${size}] "사진 3 빼기" 뒤 썸네일 ${await thumbs.getByRole("img").count()}장`);
@@ -120,6 +144,7 @@ for (const size of ["390", "1440"]) {
     body.images,
   );
   mark(`[${size}] 보낸 것: text ${JSON.stringify(body.text)}, 사진 ${sizesSent.join(", ")} (원본 2400x1800 PNG)`);
+  if (size === "390") writeFileSync(`${outDir}/sent-photo-1.jpg`, Buffer.from(body.images[0].data, "base64"));
 
   const rows = page.getByRole("list", { name: "붙여 넣은 일정" });
   await rows.waitFor();
