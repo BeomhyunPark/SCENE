@@ -236,3 +236,8 @@ input.task-detail__title:focus-visible {
     gap: 10px;
   }
 }
+
+/* 기간 한 줄(#833)은 옆 칸의 다른 입력과 같은 40px 높이. */
+.task-detail__prop .task-schedule {
+  --task-schedule-height: 40px;
+}

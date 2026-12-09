@@ -19,6 +19,7 @@
   font: var(--scene-body-m);
 }
 
+/* 칩은 다른 입력 칸(업무 제목·담당자)과 같은 흰 바탕·테두리·높이를 쓴다. 폭만 내용에 맞춘다. */
 .task-schedule .task-schedule__chip,
 .task-schedule .scene-select .task-schedule__chip {
   position: relative;
@@ -26,12 +27,12 @@
   display: inline-flex;
   align-items: center;
   width: auto;
-  min-height: 40px;
-  height: 40px;
-  padding: 0 11px;
-  border: 0;
+  min-height: var(--task-schedule-height, 42px);
+  height: var(--task-schedule-height, 42px);
+  padding: 0 12px;
+  border: 1px solid var(--color-border-control);
   border-radius: 8px;
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font: var(--scene-body-m);
   font-variant-numeric: tabular-nums;
@@ -46,14 +47,19 @@
   color: var(--color-text-tertiary);
 }
 
-.task-schedule .task-schedule__chip:hover {
-  filter: brightness(0.97);
+.task-schedule .task-schedule__date:hover,
+.task-schedule .scene-select .task-schedule__chip:hover:not(:disabled) {
+  border-color: var(--color-text-secondary);
+}
+
+.task-schedule .scene-select .task-schedule__chip[aria-expanded="true"] {
+  border-color: var(--color-border-selected);
 }
 
 .task-schedule__date:has(.task-schedule__picker:focus-visible),
 .task-schedule .scene-select .task-schedule__chip:focus-visible {
   outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 
 /* 날짜 입력은 칩 전체를 투명하게 덮어 누르는 자리를 받는다(#771). */
