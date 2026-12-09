@@ -7,7 +7,6 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 import { useParams } from "react-router";
-import { BackLink } from "./BackLink";
 import searchIcon from "../assets/icon-search.svg";
 import {
   CANCEL_REASON_MAX,
@@ -294,9 +293,6 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventName={event.name}
       eventHref={eventHref}
       framed
-      leading={
-        <BackLink to={eventHref} label="행사 홈" />
-      }
     >
       <div className="event-field">
         {/* OM01 622:12·622:13 and the "확인 14:50" chip (622:10): the time of the last read, tap to read now (#408). */}
