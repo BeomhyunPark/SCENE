@@ -194,9 +194,14 @@ export function scheduleText(task: TaskDates & Partial<TaskTimes>): string {
   return `${short(start)}${startTime ? ` ${startTime}` : ""}–${short(task.dueDate)}${dueTime ? ` ${dueTime}` : ""}`;
 }
 
-/** "2027년 1월 12일" for the schedule chips (#833). */
+/** "2027년 1월 12일". */
 export function longDate(date: string): string {
   return `${Number(date.slice(0, 4))}년 ${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`;
+}
+
+/** "1월 12일" for the schedule chips: same on every width, like the rest of the task screens. */
+export function monthDay(date: string): string {
+  return `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`;
 }
 
 /** "오전 10:00", "오후 2:30", "오전 12:00" (midnight), "오후 12:00" (noon) from "HH:mm". */
