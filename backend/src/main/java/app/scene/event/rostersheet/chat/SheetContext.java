@@ -79,8 +79,23 @@ final class SheetContext {
 
   record Value(String value, int count) {}
 
+  /**
+   * {@code options}: every value the column can take when the app fixes them (현재 상태's 미도착 · 도착 예정 ·
+   * 도착, a choice question's options; #869), so a count by value misses none. Null when none or when
+   * the column's values do not go out.
+   */
   record Column(
-      String letter, String label, String type, List<Value> values, int blank, int distinct) {
+      String letter,
+      String label,
+      String type,
+      List<Value> values,
+      int blank,
+      int distinct,
+      List<String> options) {
+
+    Column(String letter, String label, String type, List<Value> values, int blank, int distinct) {
+      this(letter, label, type, values, blank, distinct, null);
+    }
 
     boolean valuesKept() {
       return values != null;
@@ -186,7 +201,37 @@ final class SheetContext {
             && !("sheet".equals(type)
                 && (distinct > SHEET_DISTINCT_MAX || values.size() > SHEET_DISTINCT_MAX))
             && values.stream().allMatch(v -> v.value().length() <= VALUE_LENGTH_MAX);
-    return new Column(letter, label, type, keep ? List.copyOf(values) : null, blank, distinct);
+    List<String> options = options(item.get("options"));
+    boolean keepOptions =
+        options != null
+            && !options.isEmpty()
+            && !PRIVATE_TYPES.contains(type)
+            && !"sheet".equals(type)
+            && !privateLabel(label);
+    return new Column(
+        letter,
+        label,
+        type,
+        keep ? List.copyOf(values) : null,
+        blank,
+        distinct,
+        keepOptions ? options : null);
+  }
+
+  /** The fixed values; too many or too long ones are left out as a whole. */
+  private static List<String> options(JsonNode node) {
+    if (node == null || node.isNull()) return null;
+    if (!node.isArray()) throw invalid();
+    if (node.size() > VALUES_MAX) return null;
+    List<String> out = new ArrayList<>();
+    for (JsonNode item : node) {
+      String value = text(item);
+      if (value == null) throw invalid();
+      if (value.isBlank() || value.length() > VALUE_LENGTH_MAX) return null;
+      if (OTHER_TEXT.matcher(value).matches()) value = OTHER;
+      if (!out.contains(value)) out.add(value);
+    }
+    return List.copyOf(out);
   }
 
   private static List<Value> values(JsonNode node) {
@@ -264,7 +309,11 @@ final class SheetContext {
       } else {
         out.append("값 비공개, 서로 다른 값 ").append(column.distinct()).append("개");
       }
-      out.append(" / 빈칸 ").append(column.blank()).append("\n");
+      out.append(" / 빈칸 ").append(column.blank());
+      if (column.options() != null) {
+        out.append(" / 고를 수 있는 값: ").append(String.join(", ", column.options()));
+      }
+      out.append("\n");
     }
     out.append("탭: 이 시트는 다른 탭의 수식에서 \"참가자\"로 부른다. 다른 탭: ")
         .append(tabs.isEmpty() ? "없음" : String.join(", ", tabs))

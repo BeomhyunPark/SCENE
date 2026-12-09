@@ -1,5 +1,4 @@
 import { useNavigate, useParams } from "react-router";
-import { BackLink } from "./BackLink";
 import type { EventDetail } from "../api/events";
 import { ButtonLink } from "./ButtonLink";
 import { Button } from "./Button";
@@ -31,9 +30,6 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
       eventName={event.name}
       eventHref={`/events/${event.eventId}`}
       framed
-      leading={
-        <BackLink to={`/events/${event.eventId}`} label="행사 홈" />
-      }
     >
       <div className="event-flow">
         <EventInfoForm event={event} />

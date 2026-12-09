@@ -1,10 +1,29 @@
 import type { ApplicationTable } from "../../api/applications";
-import { newSheetId, OPERATOR_COLUMN, OPERATOR_ROW, ROSTER_TAB_NAME, TAB_COLUMNS_DEFAULT, TAB_ROWS_DEFAULT, tabNameProblem, TABS_MAX, type SheetOp, type SheetTab } from "../../api/rosterSheet";
-import type { ChatColumn, ChatProposal, ChatSheet } from "../../api/sheetChat";
+import {
+  applyOps,
+  cellKey,
+  cleanFormat,
+  newSheetId,
+  OPERATOR_COLUMN,
+  OPERATOR_ROW,
+  ROSTER_TAB_NAME,
+  TAB_COLUMNS_DEFAULT,
+  TAB_ROWS_DEFAULT,
+  tabNameProblem,
+  TABS_MAX,
+  type CellFormat,
+  type SheetBody,
+  type SheetOp,
+  type SheetRule,
+  type SheetRuleOp,
+  type SheetTab,
+} from "../../api/rosterSheet";
+import type { ChatColumn, ChatFormat, ChatMadeTab, ChatProposal, ChatRule, ChatSheet, ChatTurn } from "../../api/sheetChat";
 import { findingsFor } from "../../ai/fieldPrivacy/localRules";
-import { address, columnLetter, evaluate, formatNumber, FUNCTIONS, parse, rewriteRefs, shiftFormula, tokenize, toText, type Resolver, type Scalar } from "./formula";
+import { address, columnIndex, columnLetter, formatNumber, FUNCTIONS, parse, rewriteRefs, shiftFormula, tokenize, toText, type Scalar } from "./formula";
 import type { ColumnDef } from "./model";
-import { layoutOf, toStored, type Workbook } from "./sheet";
+import { layoutOf, operatorKey, ROSTER_TAB, tabWorkbook, toStored, type Layout, type SheetRowRef, type Tabs, type Workbook } from "./sheet";
+import { FILL_COLORS, TEXT_COLORS } from "./sheetPalette";
 
 /**
  * 시트 AI 채팅 (#856): what goes to the model, the check of what comes back, and the operations
@@ -63,6 +82,20 @@ function partsOf(column: ColumnDef, text: string, table: ApplicationTable): stri
 
 export const OTHER = "기타";
 
+/**
+ * Every value a column may hold when the app fixes them (#869): 현재 상태's three words (the column's
+ * own options, FIELD_STATE_LABELS) and a choice question's options. Groups, rooms and typed answers
+ * grow as operators add them, so they have none: the model lists those with UNIQUE.
+ */
+function optionsOf(column: ColumnDef, table: ApplicationTable): string[] | null {
+  if (column.type === "status") return column.options?.map((option) => option.label) ?? null;
+  if (column.type !== "choice" && column.type !== "multi") return null;
+  const question = table.columns.find((item) => item.fieldId === column.id);
+  const labels = question?.config.options?.map((option) => option.label) ?? [];
+  if (labels.length === 0 || labels.length > VALUES_MAX || labels.some((label) => label.length > VALUE_LENGTH_MAX)) return null;
+  return labels;
+}
+
 /** The sheet as the model may see it, in the reader's letter order. */
 export function chatSheetOf(book: Workbook, columns: readonly ColumnDef[], table: ApplicationTable, tabs: readonly SheetTab[] = []): ChatSheet {
   const byId = new Map(columns.map((column) => [column.id, column]));
@@ -91,7 +124,8 @@ export function chatSheetOf(book: Workbook, columns: readonly ColumnDef[], table
       values.length <= (type === "sheet" ? SHEET_DISTINCT_MAX : VALUES_MAX) &&
       values.every((item) => item.value.length <= VALUE_LENGTH_MAX);
     if (keep) kept.set(id, new Set(values.map((item) => item.value)));
-    out.push({ letter: columnLetter(index), label, type, values: keep ? values : null, blank, distinct: values.length });
+    const options = column && !privateColumn(column, table) ? optionsOf(column, table) : null;
+    out.push({ letter: columnLetter(index), label, type, values: keep ? values : null, blank, distinct: values.length, options });
   }
   const samples = participantKeys.slice(0, SAMPLES_MAX).map((key, row) =>
     ordered.map(({ id, column }) => {
@@ -126,29 +160,111 @@ export function rebase(proposal: ChatProposal, from: number, to: number): ChatPr
   return { ...proposal, cells: proposal.cells.map((row) => row.map(move)) };
 }
 
+
+/** The proposals that write in a tab: a new one, or one that is there (#869). */
+type TabProposal = Extract<ChatProposal, { kind: "TAB" | "EDIT_TAB" }>;
+
+const isTabProposal = (proposal: ChatProposal): proposal is TabProposal => proposal.kind === "TAB" || proposal.kind === "EDIT_TAB";
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The tab an EDIT_TAB names, by its name now (any case), or null. */
+export function editedTab(proposal: ChatProposal, tabs: readonly SheetTab[]): SheetTab | null {
+  if (proposal.kind !== "EDIT_TAB") return null;
+  return tabs.find((tab) => sameName(tab.name, proposal.tabName)) ?? null;
+}
+
+/** The name a tab proposal leaves the tab with. */
+export function tabNameOf(proposal: ChatProposal, tabs: readonly SheetTab[]): string {
+  if (proposal.kind === "TAB") return newTabName(proposal.tabName, tabs);
+  if (proposal.kind !== "EDIT_TAB") return "";
+  const tab = editedTab(proposal, tabs);
+  const renamed = proposal.newTabName.trim();
+  if (!tab) return proposal.tabName;
+  return renamed && !sameName(renamed, tab.name) ? newTabName(renamed, tabs.filter((other) => other.id !== tab.id)) : tab.name;
+}
+
 /** Every formula of the proposal with the address it lands on. */
 export function formulasOf(proposal: ChatProposal, book: Workbook): { at: string; formula: string }[] {
   if (proposal.kind === "COLUMN") return [{ at: "1", formula: proposal.formula }];
-  if (proposal.kind !== "CELLS" && proposal.kind !== "TAB") return [];
-  // A table goes under the sheet; a new tab starts at its own A1.
-  const base = proposal.kind === "TAB" ? 0 : book.layout.rowKeys.length;
+  if (proposal.kind !== "CELLS" && !isTabProposal(proposal)) return [];
+  // A table goes under the sheet; a tab starts at its own A1.
+  const base = proposal.kind === "CELLS" ? book.layout.rowKeys.length : 0;
   return proposal.cells.flatMap((row, r) =>
     row.flatMap((text, c) => (text.startsWith("=") ? [{ at: address(c, base + r), formula: text }] : [])),
   );
 }
 
 /**
+ * Ranges over the participants as whole columns (#869): 참가자!H1:H40 misses the next participant,
+ * 참가자!H:H does not. In a tab every range on 참가자 becomes its columns; in a table under the sheet,
+ * a range from row 1 to the last participant (or below) does, unless the table writes text in that
+ * column (its own labels would be counted).
+ */
+export function wholeColumns(proposal: ChatProposal, book: Workbook): ChatProposal {
+  if (proposal.kind !== "CELLS" && !isTabProposal(proposal)) return proposal;
+  const participants = book.layout.rowKeys.filter((key) => !key.startsWith(OPERATOR_ROW)).length;
+  const sheetRows = book.layout.rowKeys.length;
+  const labelled = new Set<number>();
+  if (proposal.kind === "CELLS") proposal.cells.forEach((row) => row.forEach((text, c) => text && !text.startsWith("=") && labelled.add(c)));
+  const fix = (text: string): string => {
+    if (!text.startsWith("=")) return text;
+    const source = text.slice(1);
+    let found: ReturnType<typeof tokenize>;
+    try {
+      found = tokenize(source);
+    } catch {
+      return text;
+    }
+    const { tokens, spans } = found;
+    let out = "";
+    let last = 0;
+    for (let i = 0; i + 2 < tokens.length; i++) {
+      const a = tokens[i];
+      const b = tokens[i + 2];
+      if (a.t !== "ref" || tokens[i + 1].t !== ":" || b.t !== "ref") continue;
+      const roster = a.sheet !== undefined && sameName(a.sheet, ROSTER_TAB_NAME);
+      const c1 = Math.min(a.col, b.col);
+      const c2 = Math.max(a.col, b.col);
+      let whole = roster;
+      if (proposal.kind === "CELLS") {
+        const bottom = Math.max(a.row, b.row);
+        const crossesLabels = Array.from({ length: c2 - c1 + 1 }, (_, k) => c1 + k).some((c) => labelled.has(c));
+        whole =
+          (a.sheet === undefined || roster) && participants > 0 && Math.min(a.row, b.row) === 0 && bottom >= participants - 1 && bottom < sheetRows && !crossesLabels;
+      }
+      if (!whole) continue;
+      out += source.slice(last, spans[i][0]) + `${a.prefix}${a.absCol ? "$" : ""}${columnLetter(c1)}:${b.absCol ? "$" : ""}${columnLetter(c2)}`;
+      last = spans[i + 2][1];
+      i += 2;
+    }
+    return last === 0 ? text : "=" + out + source.slice(last);
+  };
+  return { ...proposal, cells: proposal.cells.map((row) => row.map(fix)) };
+}
+
+/**
  * Why the proposal cannot go on this sheet, or null. Every formula must parse in formula.ts, name
- * only its functions and point at columns that exist.
+ * only its functions and point at columns that exist; an EDIT_TAB names a tab that is there and fits it.
  */
 export function proposalProblem(proposal: ChatProposal, book: Workbook): string | null {
+  if (proposal.kind === "ANSWER" || proposal.kind === "NONE") return null;
   const colCount = book.layout.colIds.length;
   if (proposal.kind === "CELLS" && proposal.cells.some((row) => row.length > colCount)) return "표가 시트보다 넓어요.";
   if (proposal.kind === "TAB" && (proposal.cells.length > TAB_ROWS_DEFAULT || proposal.cells.some((row) => row.length > TAB_COLUMNS_DEFAULT))) {
     return `새 탭은 ${TAB_COLUMNS_DEFAULT}열 ${TAB_ROWS_DEFAULT}행까지예요.`;
   }
-  // Columns a reference without a tab name may point at: the sheet, or the new tab's own.
-  const ownColumns = proposal.kind === "TAB" ? TAB_COLUMNS_DEFAULT : colCount;
+  // Columns a reference without a tab name may point at: the sheet, or the tab's own.
+  let ownColumns = proposal.kind === "TAB" ? TAB_COLUMNS_DEFAULT : colCount;
+  if (proposal.kind === "EDIT_TAB") {
+    const link = book.layout.tabs?.byName(proposal.tabName);
+    if (!link || link.id === ROSTER_TAB) return `없는 탭 ${proposal.tabName}`;
+    const { colIds, rowKeys } = link.book.layout;
+    if (proposal.cells.length > rowKeys.length || proposal.cells.some((row) => row.length > colIds.length)) {
+      return `${link.name} 탭은 ${colIds.length}열 ${rowKeys.length}행이에요.`;
+    }
+    ownColumns = colIds.length;
+  }
   for (const { at, formula } of formulasOf(proposal, book)) {
     const source = formula.slice(1);
     let tokens: ReturnType<typeof tokenize>["tokens"];
@@ -167,7 +283,7 @@ export function proposalProblem(proposal: ChatProposal, book: Workbook): string 
       if (token.t !== "ref" && token.t !== "colref") continue;
       let limit = ownColumns;
       if (token.sheet !== undefined) {
-        const link = book.layout.tabs?.byName(token.sheet) ?? (token.sheet.trim() === ROSTER_TAB_NAME ? { book } : null);
+        const link = book.layout.tabs?.byName(token.sheet) ?? (sameName(token.sheet, ROSTER_TAB_NAME) ? { book } : null);
         if (!link) return `${at} ${formula}: 없는 탭 ${token.sheet}`;
         limit = link.book.layout.colIds.length;
       }
@@ -188,66 +304,132 @@ export function newTabName(name: string, tabs: readonly SheetTab[]): string {
   return clean;
 }
 
-export type PreviewCell = { text: string; formula: boolean };
+/** The linked tabs as a tab sees them, with `self` (a tab not linked yet) and 참가자 always found. */
+function linkedTabs(book: Workbook, self?: { id: string; name: string; book: Workbook }): Tabs {
+  const roster = { id: ROSTER_TAB, name: ROSTER_TAB_NAME, book };
+  return {
+    byName: (name) =>
+      self && sameName(name, self.name) ? self : (book.layout.tabs?.byName(name) ?? (sameName(name, ROSTER_TAB_NAME) ? roster : null)),
+    byId: (id) => (self && id === self.id ? self : (book.layout.tabs?.byId(id) ?? (id === ROSTER_TAB ? roster : null))),
+  };
+}
 
-/** The proposal's values on the real data, before anything is written. */
-export function previewOf(proposal: ChatProposal, book: Workbook, sampleRows = 3): PreviewCell[][] {
-  const display = (value: Scalar) => (typeof value === "number" ? formatNumber(value) : toText(value));
-  const rowKeys = book.layout.rowKeys;
-  const colIds = book.layout.colIds;
-  if (proposal.kind === "COLUMN") {
-    const participants = rowKeys.filter((key) => !key.startsWith(OPERATOR_ROW)).length;
-    const resolver: Resolver = {
-      rowCount: rowKeys.length,
-      colCount: colIds.length,
-      cell: (c, r, inRange) => book.value(rowKeys[r], colIds[c], inRange),
-    };
-    return Array.from({ length: Math.min(sampleRows, participants) }, (_, row) => [
-      { text: `${row + 1}행`, formula: false },
-      { text: display(evaluate(shiftFormula(proposal.formula, 0, row).slice(1), resolver)), formula: true },
-    ]);
-  }
-  if (proposal.kind !== "CELLS" && proposal.kind !== "TAB") return [];
-  const tab = proposal.kind === "TAB";
-  const cells = proposal.cells;
-  // A table reads the sheet above it; a new tab is a sheet of its own that reads others by name.
-  const base = tab ? 0 : rowKeys.length;
-  const cache = new Map<string, Scalar>();
-  const busy = new Set<string>();
-  const sheet = (name: string): Resolver | null => {
-    if (name.trim().toLowerCase() === ROSTER_TAB_NAME.toLowerCase()) return book.resolver();
-    return book.layout.tabs?.byName(name)?.book.resolver() ?? null;
+const RULE_OPS = new Set<SheetRuleOp>(["empty", "notEmpty", "eq", "neq", "contains", "notContains", "gt", "gte", "lt", "lte"]);
+const RANGE = /^([A-Z]{1,2})([0-9]{1,3})(?::([A-Z]{1,2})([0-9]{1,3}))?$/;
+const palette = (value: string, colors: readonly string[]) => (colors.includes(value.trim().toLowerCase()) ? value.trim().toLowerCase() : "");
+
+/** A chat format as the sheet's own, over what the cell had; only the sheet's colours (#869). */
+function formatOver(before: CellFormat | null | undefined, format: ChatFormat): CellFormat | null {
+  const fill = palette(format.fill, FILL_COLORS);
+  const color = palette(format.color, TEXT_COLORS);
+  const align = format.align === "left" || format.align === "center" || format.align === "right" ? format.align : undefined;
+  return cleanFormat({ ...before, ...(format.bold ? { b: true } : {}), ...(fill ? { fill } : {}), ...(color ? { color } : {}), ...(align ? { align } : {}) });
+}
+
+/**
+ * The cell, format and rule operations a TAB or EDIT_TAB makes in `tab` (#869), with their undo.
+ * Content rewrites the rectangle the proposal fills, and clears what this conversation wrote there
+ * before (`previous`) outside it; anything else in the tab stays. Formats lay over the cells' own.
+ */
+function tabWrites(
+  tab: SheetTab,
+  proposal: TabProposal,
+  layout: Layout,
+  previous: readonly (readonly string[])[] = [],
+): { forward: SheetOp[]; backward: SheetOp[] } {
+  type Write = { row: string; col: string; value?: string | null; format?: CellFormat | null };
+  const writes = new Map<string, Write>();
+  const touch = (r: number, c: number): Write | null => {
+    if (r < 0 || c < 0 || r >= tab.rows.length || c >= tab.columns.length) return null;
+    const row = OPERATOR_ROW + tab.rows[r].id;
+    const col = OPERATOR_COLUMN + tab.columns[c].id;
+    const key = cellKey(row, col);
+    let write = writes.get(key);
+    if (!write) writes.set(key, (write = { row, col }));
+    return write;
   };
-  const resolver: Resolver = {
-    rowCount: base + cells.length,
-    colCount: tab ? TAB_COLUMNS_DEFAULT : colIds.length,
-    cell: (c, r, inRange) => (r < base ? book.value(rowKeys[r], colIds[c], inRange) : blockValue(r - base, c, inRange)),
-    sheet,
-  };
-  function blockValue(r: number, c: number, inRange = false): Scalar {
-    const key = `${r}:${c}`;
-    if (cache.has(key)) return cache.get(key)!;
-    if (busy.has(key)) return inRange ? null : { error: "#CIRC!" };
-    const text = cells[r]?.[c] ?? "";
-    busy.add(key);
-    const value: Scalar = text.startsWith("=") ? evaluate(text.slice(1), resolver) : text || null;
-    busy.delete(key);
-    cache.set(key, value);
-    return value;
+  const { cells } = proposal;
+  if (cells.length > 0) {
+    const width = Math.max(...cells.map((row) => row.length));
+    for (let r = 0; r < cells.length; r++) {
+      for (let c = 0; c < width; c++) {
+        const write = touch(r, c);
+        if (write) write.value = toStored(cells[r][c] ?? "", layout) || null;
+      }
+    }
+    previous.forEach((row, r) =>
+      row.forEach((_text, c) => {
+        if (r < cells.length && c < width) return;
+        const write = touch(r, c);
+        if (write && tab.cells[cellKey(write.row, write.col)]?.v) write.value = null;
+      }),
+    );
   }
-  return cells.map((row, r) => row.map((text, c) => ({ text: display(blockValue(r, c)), formula: text.startsWith("=") })));
+  for (const format of proposal.formats) {
+    const match = RANGE.exec(format.range.trim().toUpperCase());
+    if (!match) continue;
+    const [c1, c2] = [columnIndex(match[1]), columnIndex(match[3] ?? match[1])].sort((a, b) => a - b);
+    const [r1, r2] = [Number(match[2]) - 1, Number(match[4] ?? match[2]) - 1].sort((a, b) => a - b);
+    for (let r = r1; r <= Math.min(r2, tab.rows.length - 1); r++) {
+      for (let c = c1; c <= Math.min(c2, tab.columns.length - 1); c++) {
+        const write = touch(r, c);
+        if (!write) continue;
+        const before = write.format !== undefined ? write.format : tab.cells[cellKey(write.row, write.col)]?.f;
+        write.format = formatOver(before, format);
+      }
+    }
+  }
+  const at = { tab: tab.id };
+  const forward: SheetOp[] = [];
+  const backward: SheetOp[] = [];
+  for (const [key, write] of writes) {
+    const before = tab.cells[key];
+    const value = "value" in write ? { value: write.value } : {};
+    const format = "format" in write ? { format: write.format } : {};
+    if ((write.value ?? null) === (before?.v ?? null) && !("format" in write)) continue;
+    forward.push({ op: "setCell", ...at, row: write.row, col: write.col, ...value, ...format });
+    backward.push({ op: "setCell", ...at, row: write.row, col: write.col, value: before?.v ?? null, format: before?.f ?? null });
+  }
+  const rules = proposal.rules.flatMap((rule: ChatRule): SheetRule[] => {
+    const c = /^[A-Z]{1,2}$/i.test(rule.column.trim()) ? columnIndex(rule.column.trim()) : -1;
+    if (c < 0 || c >= tab.columns.length || !RULE_OPS.has(rule.op as SheetRuleOp)) return [];
+    const fill = palette(rule.fill, FILL_COLORS);
+    const color = palette(rule.color, TEXT_COLORS);
+    if (!fill && !color && !rule.bold) return [];
+    return [
+      {
+        id: newSheetId(),
+        col: OPERATOR_COLUMN + tab.columns[c].id,
+        op: rule.op as SheetRuleOp,
+        value: rule.value.slice(0, 200),
+        ...(fill ? { fill } : {}),
+        ...(color ? { color } : {}),
+        ...(rule.bold ? { b: true } : {}),
+      },
+    ];
+  });
+  if (rules.length > 0) {
+    const ruled = new Set(rules.map((rule) => rule.col));
+    forward.push({ op: "setRules", ...at, rules: [...tab.rules.filter((rule) => !ruled.has(rule.col)), ...rules] });
+    backward.push({ op: "setRules", ...at, rules: tab.rules });
+  }
+  return { forward, backward };
 }
 
 /**
  * The operations of "적용" and their undo. CELLS: new operator rows under the sheet, the table from
  * column A. COLUMN: a new operator column after the last shown one, the formula moved down to every
- * participant row. Formulas are stored with ids, as when the operator types them.
+ * participant row. TAB: a new tab filled from A1 (#855). EDIT_TAB: the tab it names rewritten,
+ * restyled or renamed (#869); `previous` is what this conversation last wrote there. Formulas are
+ * stored with ids, as when the operator types them. Null when it cannot go on: a 21st tab, or a tab
+ * that is gone.
  */
 export function planOf(
   proposal: ChatProposal,
   book: Workbook,
   lastShown: string | null,
   tabs: readonly SheetTab[] = [],
+  previous?: readonly (readonly string[])[],
 ): { forward: SheetOp[]; backward: SheetOp[]; tabId?: string } | null {
   const { colIds, rowKeys } = book.layout;
   if (proposal.kind === "TAB") {
@@ -256,19 +438,34 @@ export function planOf(
     const id = newSheetId();
     const width = Math.max(TAB_COLUMNS_DEFAULT, ...proposal.cells.map((row) => row.length));
     const height = Math.max(TAB_ROWS_DEFAULT, proposal.cells.length);
-    const own = layoutOf(
-      Array.from({ length: width }, (_, i) => OPERATOR_COLUMN + (i + 1)),
-      Array.from({ length: height }, (_, i) => OPERATOR_ROW + (i + 1)),
-    );
-    own.tabs = book.layout.tabs;
-    const forward: SheetOp[] = [{ op: "addTab", id, name: newTabName(proposal.tabName, tabs), columns: width, rows: height }];
-    proposal.cells.forEach((row, r) =>
-      row.forEach((text, c) => {
-        if (!text) return;
-        forward.push({ op: "setCell", tab: id, row: own.rowKeys[r], col: own.colIds[c], value: toStored(text, own) });
-      }),
-    );
-    return { forward, backward: [{ op: "deleteTab", id }], tabId: id };
+    const name = newTabName(proposal.tabName, tabs);
+    const tab: SheetTab = {
+      id,
+      name,
+      columns: Array.from({ length: width }, (_, i) => ({ id: String(i + 1), label: "", after: null })),
+      rows: Array.from({ length: height }, (_, i) => ({ id: String(i + 1) })),
+      cells: {},
+      rules: [],
+    };
+    const own = tabWorkbook(tab).book;
+    own.layout.tab = id;
+    own.layout.tabs = linkedTabs(book, { id, name, book: own });
+    const { forward } = tabWrites(tab, proposal, own.layout);
+    return { forward: [{ op: "addTab", id, name, columns: width, rows: height }, ...forward], backward: [{ op: "deleteTab", id }], tabId: id };
+  }
+  if (proposal.kind === "EDIT_TAB") {
+    const tab = editedTab(proposal, tabs);
+    if (!tab) return null;
+    const own = tabWorkbook(tab).book;
+    own.layout.tab = tab.id;
+    own.layout.tabs = linkedTabs(book, { id: tab.id, name: tab.name, book: own });
+    const { forward, backward } = tabWrites(tab, proposal, own.layout, previous);
+    const name = tabNameOf(proposal, tabs);
+    if (name !== tab.name) {
+      forward.push({ op: "renameTab", id: tab.id, name });
+      backward.unshift({ op: "renameTab", id: tab.id, name: tab.name });
+    }
+    return { forward, backward, tabId: tab.id };
   }
   if (proposal.kind === "CELLS") {
     const ids = proposal.cells.map(() => newSheetId());
@@ -292,4 +489,106 @@ export function planOf(
     return { forward, backward: [{ op: "deleteColumn", id }] };
   }
   return null;
+}
+
+export type PreviewCell = { text: string; formula: boolean; format?: CellFormat };
+
+/** Rows of a tab a preview shows at most. */
+export const PREVIEW_ROWS_MAX = 40;
+
+const display = (value: Scalar) => (typeof value === "number" ? formatNumber(value) : toText(value));
+
+/**
+ * The proposal's values on the real data, before anything is written: its operations run on a copy
+ * of the sheet, read as the sheet will read them (lists spill, tabs show their formats). A tab shows
+ * every row and column that holds something, up to PREVIEW_ROWS_MAX rows.
+ */
+export function previewOf(
+  proposal: ChatProposal,
+  book: Workbook,
+  tabs: readonly SheetTab[] = [],
+  previous?: readonly (readonly string[])[],
+  sampleRows = 3,
+): PreviewCell[][] {
+  const plan = planOf(proposal, book, null, tabs, previous);
+  if (!plan) return [];
+  const main: SheetBody = book.doc;
+  let after: ReturnType<typeof applyOps>;
+  try {
+    after = applyOps({ columns: main.columns, rows: main.rows, cells: main.cells, rules: main.rules, tabs: [...tabs] }, plan.forward);
+  } catch {
+    return [];
+  }
+  const { colIds, rowKeys } = book.layout;
+  if (proposal.kind === "COLUMN") {
+    const add = plan.forward[0];
+    const colId = OPERATOR_COLUMN + (add.op === "addColumn" ? add.id : "");
+    const next = book.withDoc(after, [...colIds, colId], book.rows);
+    const participants = rowKeys.filter((key) => !key.startsWith(OPERATOR_ROW));
+    return participants.slice(0, sampleRows).map((key, row) => [
+      { text: `${row + 1}행`, formula: false },
+      { text: display(next.value(key, colId)), formula: true },
+    ]);
+  }
+  if (proposal.kind === "CELLS") {
+    const added: SheetRowRef[] = plan.forward.flatMap((op, index) =>
+      op.op === "addRow" ? [{ kind: "operator" as const, key: operatorKey(op.id), id: op.id, number: rowKeys.length + index + 1 }] : [],
+    );
+    const next = book.withDoc(after, colIds, [...book.rows, ...added]);
+    return proposal.cells.map((row, r) => row.map((text, c) => ({ text: display(next.value(added[r].key, colIds[c])), formula: text.startsWith("=") })));
+  }
+  const tab = after.tabs.find((item) => item.id === plan.tabId);
+  if (!tab) return [];
+  const own = tabWorkbook(tab).book;
+  own.layout.tab = tab.id;
+  own.layout.tabs = linkedTabs(book, { id: tab.id, name: tab.name, book: own });
+  const grid = own.layout.rowKeys.slice(0, PREVIEW_ROWS_MAX).map((key) =>
+    own.layout.colIds.map((id): PreviewCell => {
+      const text = display(own.value(key, id));
+      const format = own.format(key, id);
+      return { text, formula: own.isFormula(key, id) || (text !== "" && own.raw(key, id) === ""), ...(format ? { format } : {}) };
+    }),
+  );
+  const filled = (cell: PreviewCell) => cell.text !== "";
+  const height = grid.reduce((last, row, r) => (row.some(filled) ? r + 1 : last), 0);
+  const width = grid.reduce((last, row) => Math.max(last, row.reduce((end, cell, c) => (filled(cell) ? c + 1 : end), 0)), 0);
+  return grid.slice(0, height).map((row) => row.slice(0, width));
+}
+
+/** Earlier turns sent with an ask (#869); the server shortens the older ones further. */
+export const HISTORY_SENT = 20;
+/** Tabs this conversation made or changed whose cells go with an ask (#869). */
+export const MADE_TABS_SENT = 5;
+
+/** A turn of the panel as the history reads it. */
+export type AskedTurn = { message: string; state: string; proposal?: ChatProposal; tabName?: string };
+
+/**
+ * The earlier turns that came back (#869): the ask, what kind of answer, its words and the tab it
+ * named. Nothing read from the sheet goes in.
+ */
+export function historyOf(turns: readonly AskedTurn[], tabs: readonly SheetTab[]): ChatTurn[] {
+  return turns
+    .filter((turn) => turn.proposal && (turn.state === "ready" || turn.state === "applied"))
+    .slice(-HISTORY_SENT)
+    .map((turn) => {
+      const proposal = turn.proposal!;
+      return {
+        ask: turn.message,
+        kind: proposal.kind,
+        summary: proposal.summary,
+        tabName: turn.tabName ?? tabNameOf(proposal, tabs),
+        applied: turn.state === "applied",
+      };
+    });
+}
+
+/** The tabs this conversation made or changed that are still there, under their names now. */
+export function madeTabsOf(made: ReadonlyMap<string, string[][]>, tabs: readonly SheetTab[]): ChatMadeTab[] {
+  return [...made]
+    .flatMap(([id, cells]) => {
+      const tab = tabs.find((item) => item.id === id);
+      return tab ? [{ name: tab.name, cells }] : [];
+    })
+    .slice(-MADE_TABS_SENT);
 }

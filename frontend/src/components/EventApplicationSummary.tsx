@@ -336,7 +336,7 @@ const CHURCH_VEHICLES = ["opt_group", "opt_shuttle"];
 type Row = { key: string; label: string; hidden: boolean; count: number; detail?: string };
 
 /**
- * Rows in option order. With `joinCar`, 자차 (직접 운전) and 자차 합승 (#324) read as one 자차 row
+ * Rows in option order. With `joinCar`, 자차 (직접 운전) and 카풀 (#324) read as one 자차 row
  * with the split under it, so the two are not mistaken for each other.
  */
 function rowsOf(choice: SummaryChoice, joinCar: boolean): Row[] {
@@ -352,7 +352,7 @@ function rowsOf(choice: SummaryChoice, joinCar: boolean): Row[] {
         label: "자차",
         hidden: drive.hidden && ride.hidden,
         count: drive.count + ride.count,
-        detail: `직접 운전 ${drive.count} · 합승 ${ride.count}`,
+        detail: `직접 운전 ${drive.count} · 카풀 ${ride.count}`,
       });
       continue;
     }
@@ -442,7 +442,7 @@ function Transport({
       {transport ? (
         <p className="app-summary__hint">
           {riding
-            ? "가는 길에 자차(직접 운전·합승)를 고른 사람은 오는 길도 같은 방법으로 셌어요."
+            ? "가는 길에 자차(직접 운전·카풀)를 고른 사람은 오는 길도 같은 방법으로 셌어요."
             : "가는 길에 자차를 고른 사람은 오는 길도 자차로 셌어요."}
         </p>
       ) : null}

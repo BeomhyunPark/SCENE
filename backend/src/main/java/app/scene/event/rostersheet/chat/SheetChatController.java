@@ -19,7 +19,10 @@ import tools.jackson.databind.JsonNode;
  * <ul>
  *   <li>{@code GET /api/v1/operator/sheet-chat}: {@code {available}}; {@code false} without a key.
  *   <li>{@code POST /api/v1/operator/events/{eventId}/roster-sheet/chat}: {@code {message, sheet,
- *       retry?}} → {@code {kind, summary, columnLabel, formula, cells}}.
+ *       retry?, history?, tabs?}} → {@code {kind, summary, columnLabel, formula, tabName,
+ *       newTabName, cells, formats, rules}}. {@code history} is the panel's earlier turns ({@code
+ *       {ask, kind, summary, tabName, applied}}), {@code tabs} the tabs it made or changed with the
+ *       cells the model wrote there ({@code {name, cells}}; #869).
  * </ul>
  */
 @RestController

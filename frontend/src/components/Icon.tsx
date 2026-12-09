@@ -32,6 +32,24 @@ export function PlusIcon(props: IconProps) {
   return <Svg {...props} d="M10 4.5V15.5M4.5 10H15.5" />;
 }
 
+/**
+ * 압정: 공지 고정. `filled`면 고정된 상태라 속을 채운다. 비어 있으면 아직 고정하지 않은 공지다.
+ */
+export function PinIcon({ size = 20, filled = false }: IconProps & { filled?: boolean }) {
+  return (
+    <svg className="scene-icon" width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
+      <path
+        d="M6.5 3H13.5M8 3V8L5 11.5H15L12 8V3M10 11.5V17.5"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {filled ? <path d="M8 3H12V8L15 11.5H5L8 8V3Z" fill="currentColor" /> : null}
+    </svg>
+  );
+}
+
 /** 톱니바퀴: 행사 설정으로 가는 버튼. 왼쪽 메뉴 "설정"의 gear.svg와 같은 모양을 버튼 글자색으로 그린다. */
 export function SettingsIcon(props: IconProps) {
   return (

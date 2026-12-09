@@ -10,6 +10,7 @@ import {
   inPeriod,
   leadTime,
   longDate,
+  monthDay,
   monthGrid,
   overdue,
   periodText,
@@ -141,6 +142,7 @@ describe("task times (#833)", () => {
 describe("schedule chips (#833)", () => {
   it("writes dates and 12-hour times like a calendar app", () => {
     expect(longDate("2027-01-12")).toBe("2027년 1월 12일");
+    expect(monthDay("2027-01-12")).toBe("1월 12일");
     expect(clockText("10:00")).toBe("오전 10:00");
     expect(clockText("14:30")).toBe("오후 2:30");
     expect(clockText("00:00")).toBe("오전 12:00");

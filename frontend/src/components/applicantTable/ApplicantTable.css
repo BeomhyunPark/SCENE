@@ -624,7 +624,7 @@ th[aria-sort="descending"] .roster__arrow {
 
 .roster__field--inline .scene-select__trigger {
   box-sizing: border-box;
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 8px;
   border: 1px solid var(--color-border-control);
   border-radius: 6px;
@@ -633,7 +633,9 @@ th[aria-sort="descending"] .roster__arrow {
   font: var(--scene-body-m);
 }
 
+/* 옆 선택 칸·AI 버튼과 같은 높이(40)·글자(body-m): 바깥 테두리 2 + 안쪽 여백 4 + 버튼 34. */
 .roster__segmented {
+  box-sizing: border-box;
   display: inline-flex;
   padding: 2px;
   border: 1px solid var(--color-border-default);
@@ -642,13 +644,13 @@ th[aria-sort="descending"] .roster__arrow {
 }
 
 .roster__segmented button {
-  min-height: 32px;
+  min-height: 34px;
   padding: 0 12px;
   border: 0;
   border-radius: 6px;
   background: none;
   color: var(--color-text-secondary);
-  font: var(--scene-label-s);
+  font: var(--scene-body-m);
   cursor: pointer;
 }
 
@@ -842,7 +844,7 @@ th[aria-sort="descending"] .roster__arrow {
   }
 }
 
-/* 묶어 보기 · 줄 간격 belong to the sheet (#842); they sit right of the 보기 방식 switch. */
+/* 분류 기준 · 줄 간격 belong to the sheet (#842); they sit right of the 보기 방식 switch. */
 .roster__layout-tools {
   display: flex;
   flex-wrap: wrap;

@@ -276,9 +276,14 @@ function SpaceInvitations({
   });
   const pending = resend.isPending || revoke.isPending;
   const count = invitations.data?.page.totalItems ?? 0;
+  // 빈 상태는 박스 없이 한 줄이다 (#485). 운영자 화면과 같다.
+  const empty = invitations.data !== undefined && invitations.data.items.length === 0 && !issued;
 
   return (
-    <section className="space-settings__card event-home__apply" aria-labelledby="space-pending-title">
+    <section
+      className={`${empty ? "" : "space-settings__card "}event-home__apply`}
+      aria-labelledby="space-pending-title"
+    >
       <IssuedInvitationNotice issued={issued} />
       <div className="event-home__applicants-head">
         <h2 id="space-pending-title" className="space-settings__title">

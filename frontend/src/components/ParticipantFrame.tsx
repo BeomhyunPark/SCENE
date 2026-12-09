@@ -8,7 +8,7 @@ export function ParticipantFrame({ title, children }: { title: string; children?
     <div className="participant-gate">
       <header className="participant-gate__header">
         <Link className="participant-gate__brand" to="/">
-          <img src={symbol} alt="" width={36} height={36} aria-hidden="true" />
+          <img src={symbol} alt="" width={32} height={32} aria-hidden="true" />
           <span className="scene-wordmark">SCENE</span>
         </Link>
       </header>

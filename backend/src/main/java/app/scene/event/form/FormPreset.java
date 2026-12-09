@@ -489,7 +489,7 @@ public final class FormPreset {
     in.add(option(GROUP_BUS, "단체 이동 차량", null, !setup.groupBus(), busIn));
     in.add(option(SHUTTLE, "집회 차량", null, !shuttle, shuttleIn));
     in.add(option(CAR, "자차 (직접 운전)", null, !setup.car(), null));
-    in.add(option(RIDE, "자차 합승 (다른 사람 차를 타요)", null, !setup.car(), null));
+    in.add(option(RIDE, "카풀 (다른 사람 차를 타요)", null, !setup.car(), null));
     in.add(option(PUBLIC, "대중교통", null, !setup.publicTransit(), null));
     in.add(option(SUPPORT, "이동 지원 요청", null, !setup.support(), null));
     out.add(

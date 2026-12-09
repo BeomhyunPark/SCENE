@@ -83,7 +83,7 @@ describe("a new tab (#855)", () => {
     const { planOf, newTabName, rebase: move } = await import("./sheetChat");
     linkTabs([{ id: ROSTER_TAB, name: "참가자", book }]);
     const plan = planOf(
-      { kind: "TAB", summary: "", tabName: "차량!배정", cells: [["차량", "=COUNTIF(참가자!C:C,\"탐\")"], ["합", "=B1*2"]] },
+      { kind: "TAB", summary: "", tabName: "차량!배정", cells: [["차량", "=COUNTIF(참가자!C:C,\"탐\")"], ["합", "=B1*2"]], formats: [], rules: [] },
       book,
       null,
       [],

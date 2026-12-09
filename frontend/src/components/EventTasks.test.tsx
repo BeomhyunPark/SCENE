@@ -304,7 +304,7 @@ describe("task month (#475)", () => {
     // One row like a calendar app: [시작일] [시작 시각] – [마감 시각] [마감일]. A time chip shows once its date is set.
     expect(within(drawer).queryByRole("combobox", { name: "마감 시각" })).not.toBeInTheDocument();
     fireEvent.change(within(drawer).getByLabelText("마감일"), { target: { value: "2027-01-12" } });
-    expect(within(drawer).getByRole("group", { name: "기간" })).toHaveTextContent("2027년 1월 12일");
+    expect(within(drawer).getByRole("group", { name: "기간" })).toHaveTextContent("1월 12일");
     // 종일이 켜진 채로 시작해 날짜 칸만 보인다. 끄면 날짜가 있는 쪽에만 시각 칸이 나온다.
     expect(within(drawer).getByRole("checkbox", { name: "종일" })).toBeChecked();
     expect(within(drawer).queryByRole("combobox", { name: "마감 시각" })).not.toBeInTheDocument();

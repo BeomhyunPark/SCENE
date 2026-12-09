@@ -368,12 +368,8 @@
 
 .event-groups__card-empty {
   margin: 0;
-  padding: 16px 12px;
-  border: 1px dashed var(--color-drop-rest-border);
-  border-radius: 8px;
-  color: var(--color-drop-rest-text);
+  color: var(--color-text-secondary);
   font: var(--scene-body-s);
-  text-align: center;
 }
 
 .event-groups__members {
@@ -418,9 +414,6 @@
 }
 
 .event-groups__member-lead input {
-  flex: none;
-  width: 16px;
-  height: 16px;
   margin: 0 2px 0 4px;
 }
 
@@ -919,7 +912,7 @@ body.event-groups--dragging {
 .event-groups__check-all {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--choice-gap);
   min-height: 32px;
   margin-left: auto;
   color: var(--color-text-secondary);
