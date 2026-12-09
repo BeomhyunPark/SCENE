@@ -100,7 +100,12 @@ public class SchedulePaste {
           (reply.rows() == null ? List.<PasteModel.Row>of() : reply.rows())
               .stream()
                   .limit(ROWS_MAX)
-                  .map(row -> PasteRows.check(unmasked(row, mask), start, dayCount))
+                  .map(
+                      row ->
+                          PasteRows.check(
+                              unmasked(images.isEmpty() ? row : stripped(row), mask),
+                              start,
+                              dayCount))
                   .toList();
       long problems = rows.stream().filter(r -> !r.problems().isEmpty()).count();
       log.info(
@@ -127,6 +132,21 @@ public class SchedulePaste {
           millis(started));
       throw new SceneException(ErrorCode.AI_FAILED);
     }
+  }
+
+  /**
+   * With photos, a phone number or email the model wrote in the title or the place came from a
+   * photo (the pasted text's own ones are placeholders by now): it is taken out, not put back. The
+   * screen paints contacts over before sending; this is the second net for what the reader missed.
+   */
+  private static PasteModel.Row stripped(PasteModel.Row row) {
+    return new PasteModel.Row(
+        row.day(),
+        row.startTime(),
+        row.endTime(),
+        row.title() == null ? null : ContactMask.strip(row.title()),
+        row.place() == null ? null : ContactMask.strip(row.place()),
+        row.category());
   }
 
   /** Placeholders go back to the real values in the title and the place. */

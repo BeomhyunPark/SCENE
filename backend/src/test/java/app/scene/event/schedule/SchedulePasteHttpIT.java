@@ -204,11 +204,23 @@ class SchedulePasteHttpIT {
         .containsExactly("image/jpeg", "image/png");
     assertThat(sent.images().getFirst().base64()).isEqualTo(JPEG);
 
-    // Text and photos together: the text is still masked; the photo is not (it cannot be).
+    // Text and photos together: the text is still masked. A number the model read off a photo (the
+    // screen missed it) is taken out of the title and place; the text's own number comes back.
+    model.answer =
+        r ->
+            new PasteModel.Reply(
+                List.of(
+                    row("1", "10:00", "", "문의 010-9999-8888 총무", "본당 staff@church.org"),
+                    row("1", "11:00", "", "연락 " + r.text().substring(r.text().indexOf('[')), "")),
+                1,
+                1);
     photos(
             w.owner,
             Map.of("text", "문의 010-2222-3333", "images", List.of(image("image/jpeg", JPEG))))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].title").value("문의 총무"))
+        .andExpect(jsonPath("$.items[0].place").value("본당"))
+        .andExpect(jsonPath("$.items[1].title").value("연락 010-2222-3333"));
     assertThat(model.requests.get(1).text()).contains("[연락처1]").doesNotContain("010-2222-3333");
     assertThat(model.requests.get(1).images()).hasSize(1);
 
