@@ -196,6 +196,34 @@ describe("operator notices", () => {
     expect(await within(alert).findByRole("link", { name: "고정 하나" }, WAIT)).toBeInTheDocument();
   });
 
+  it("pins and unpins right from the list, and stops at three", async () => {
+    seed({ title: "고정 하나", pinned: true });
+    seed({ title: "고정 둘", pinned: true });
+    seed({ title: "목록에서 고정" });
+    await open(`/events/${EVENT}/notices`);
+    fireEvent.click(await screen.findByRole("button", { name: "목록에서 고정 고정" }, WAIT));
+    expect(await screen.findByText("고정했어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("고정 3/3", {}, WAIT)).toBeInTheDocument();
+    seed({ title: "넷째" });
+    fireEvent.click(await screen.findByRole("button", { name: "목록에서 고정 고정 풀기" }, WAIT));
+    expect(await screen.findByText("고정을 풀었어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("고정 2/3", {}, WAIT)).toBeInTheDocument();
+  });
+
+  it("disables 고정 on the list when three are pinned, and hides it from a reader", async () => {
+    seed({ title: "고정 하나", pinned: true });
+    seed({ title: "고정 둘", pinned: true });
+    seed({ title: "고정 셋", pinned: true });
+    seed({ title: "넷째" });
+    const view = await open(`/events/${EVENT}/notices`);
+    expect(await screen.findByRole("button", { name: "넷째 고정" }, WAIT)).toBeDisabled();
+    expect(screen.getByRole("button", { name: "고정 하나 고정 풀기" })).toBeEnabled();
+    view.unmount();
+    await open(`/events/${EVENT}/notices`, 2);
+    expect(await screen.findByText("넷째", {}, WAIT)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "넷째 고정" })).not.toBeInTheDocument();
+  });
+
   it("archives, hides from the published list, and unarchives", async () => {
     const notice = seed({ title: "보관할 공지" });
     await open(`/events/${EVENT}/notices/${notice.noticeId}`);
