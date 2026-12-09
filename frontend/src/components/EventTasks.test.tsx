@@ -50,6 +50,20 @@ describe("event tasks", () => {
     expect(created?.body).toEqual({ title: "간식 구매" });
   });
 
+  it("sends the description from the create drawer and keeps it off the list", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderTasks();
+    fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }, { timeout: 4000 }));
+    const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
+    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: "현수막 주문" } });
+    fireEvent.change(within(drawer).getByRole("textbox", { name: /내용/ }), { target: { value: "시안 확인\n수량 2개" } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
+    expect(await screen.findByRole("link", { name: /현수막 주문/ })).toBeInTheDocument();
+    const created = operatorRequests.find((request) => request.method === "POST" && request.url.endsWith("/tasks"));
+    expect(created?.body).toEqual({ title: "현수막 주문", description: "시안 확인\n수량 2개" });
+    expect(screen.queryByText(/수량 2개/)).not.toBeInTheDocument();
+  });
+
   it("hides the add button when the operator cannot write tasks", async () => {
     await login({ userId: localUsers[2].userId });
     renderTasks();

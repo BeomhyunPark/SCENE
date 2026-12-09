@@ -46,6 +46,39 @@ input.task-detail__title:focus-visible {
   outline-offset: 1px;
 }
 
+.task-detail__description {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-control);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  resize: vertical;
+}
+
+.task-detail__description::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.task-detail__description:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* 읽기만 할 때: 줄바꿈을 그대로 보여 주는 글. */
+.task-detail__description--read {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .task-detail__notice,
 .task-detail__alert,
 .task-detail__hint {

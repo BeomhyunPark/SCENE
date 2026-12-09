@@ -4,9 +4,9 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Title, status, and dates written together; assignees are their own rows (#834). {@code
- * versionDelta} is 0 when the write does not change task state (title or dates only), and 1 when
- * assignee or status does.
+ * Title, status, dates, and description written together; assignees are their own rows (#834).
+ * {@code versionDelta} is 0 when the write does not change task state (title, dates, or description
+ * only), and 1 when assignee or status does.
  */
 public final class TaskFieldUpdate {
 
@@ -17,6 +17,7 @@ public final class TaskFieldUpdate {
   private final String status;
   private final LocalDate startDate;
   private final LocalDate dueDate;
+  private final String description;
   private final int versionDelta;
 
   private TaskFieldUpdate(
@@ -27,6 +28,7 @@ public final class TaskFieldUpdate {
       String status,
       LocalDate startDate,
       LocalDate dueDate,
+      String description,
       int versionDelta) {
     this.spaceId = spaceId;
     this.eventId = eventId;
@@ -35,6 +37,7 @@ public final class TaskFieldUpdate {
     this.status = status;
     this.startDate = startDate;
     this.dueDate = dueDate;
+    this.description = description;
     this.versionDelta = versionDelta;
   }
 
@@ -46,9 +49,10 @@ public final class TaskFieldUpdate {
       String status,
       LocalDate startDate,
       LocalDate dueDate,
+      String description,
       int versionDelta) {
     return new TaskFieldUpdate(
-        spaceId, eventId, taskId, title, status, startDate, dueDate, versionDelta);
+        spaceId, eventId, taskId, title, status, startDate, dueDate, description, versionDelta);
   }
 
   public UUID getSpaceId() {
@@ -77,6 +81,10 @@ public final class TaskFieldUpdate {
 
   public LocalDate getDueDate() {
     return dueDate;
+  }
+
+  public String getDescription() {
+    return description;
   }
 
   public int getVersionDelta() {

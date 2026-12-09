@@ -69,6 +69,7 @@ public class TaskCommandService {
       List<UUID> secondaryAssigneeUserIds,
       LocalDate startDate,
       LocalDate dueDate,
+      String description,
       List<String> checklist,
       OperatorActor actor) {
     EventRow event = events.getForUpdate(spaceId, eventId);
@@ -82,7 +83,7 @@ public class TaskCommandService {
     requireAssignees(spaceId, eventId, primary, secondaries);
     requireDateRange(startDate, dueDate);
     UUID id = UUID.randomUUID();
-    if (tasks.insert(id, spaceId, eventId, title, startDate, dueDate) != 1) {
+    if (tasks.insert(id, spaceId, eventId, title, startDate, dueDate, description) != 1) {
       throw new IllegalStateException("task insert did not write a row");
     }
     tasks.replaceAssignees(spaceId, eventId, id, primary, secondaries);
@@ -152,7 +153,13 @@ public class TaskCommandService {
     requireDateRange(nextStart, nextDue);
     boolean datesChanged =
         !Objects.equals(nextStart, task.startDate()) || !Objects.equals(nextDue, task.dueDate());
-    if (!titleChanged && !assigneeChanged && !statusChanged && !datesChanged) {
+    String nextDescription = patch.descriptionPresent() ? patch.description() : task.description();
+    boolean descriptionChanged = !Objects.equals(nextDescription, task.description());
+    if (!titleChanged
+        && !assigneeChanged
+        && !statusChanged
+        && !datesChanged
+        && !descriptionChanged) {
       return;
     }
     // #695: a cancelled task is read-only. Only a same-value cancel (above) is a no-op.
@@ -161,7 +168,15 @@ public class TaskCommandService {
     }
     int versionDelta = assigneeChanged || statusChanged ? 1 : 0;
     if (tasks.updateFields(
-            spaceId, eventId, taskId, nextTitle, nextStatus, nextStart, nextDue, versionDelta)
+            spaceId,
+            eventId,
+            taskId,
+            nextTitle,
+            nextStatus,
+            nextStart,
+            nextDue,
+            nextDescription,
+            versionDelta)
         != 1) {
       throw new IllegalStateException("task disappeared after it was locked");
     }

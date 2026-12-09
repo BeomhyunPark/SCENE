@@ -78,7 +78,10 @@ export type TaskProgress = {
 /** Optional period (#475): "YYYY-MM-DD". A due date alone is a one-day task; a start needs a due. */
 export type TaskDates = { startDate: string | null; dueDate: string | null };
 
-export type TaskDetail = TaskProgress & { title: string } & TaskDates;
+/** Free multi-line text up to {@link TASK_DESCRIPTION_MAX}. Null when empty. Detail only; the list does not carry it. */
+export const TASK_DESCRIPTION_MAX = 2000;
+
+export type TaskDetail = TaskProgress & { title: string; description: string | null } & TaskDates;
 
 export type TaskListItem = {
   taskId: string;
@@ -107,6 +110,7 @@ export function createTask(
     secondaryAssigneeUserIds?: string[];
     startDate?: string | null;
     dueDate?: string | null;
+    description?: string;
     /** Unchecked items created with the task (DEC-100). */
     checklist?: string[];
   },
@@ -117,6 +121,7 @@ export function createTask(
     secondaryAssigneeUserIds?: string[];
     startDate?: string | null;
     dueDate?: string | null;
+    description?: string;
     checklist?: string[];
   } = { title: input.title };
   if (input.checklist && input.checklist.length > 0) body.checklist = input.checklist;
@@ -129,6 +134,7 @@ export function createTask(
   // Dates go only when set, so a plain create keeps its old body.
   if (input.startDate) body.startDate = input.startDate;
   if (input.dueDate) body.dueDate = input.dueDate;
+  if (input.description?.trim()) body.description = input.description;
   return apiRequest(`/api/v1/operator/events/${eventId}/tasks`, { method: "POST", body });
 }
 
@@ -147,6 +153,7 @@ export function patchTask(
     status?: "CANCELLED";
     startDate?: string | null;
     dueDate?: string | null;
+    description?: string | null;
   },
 ): Promise<TaskDetail> {
   return apiRequest(`/api/v1/operator/events/${eventId}/tasks/${taskId}`, {

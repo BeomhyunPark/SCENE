@@ -77,8 +77,15 @@ public class TaskRepository {
 
   @Transactional
   public int insert(
-      UUID id, UUID spaceId, UUID eventId, String title, LocalDate startDate, LocalDate dueDate) {
-    return tasks.insert(TaskInsert.of(id, spaceId, eventId, title, startDate, dueDate));
+      UUID id,
+      UUID spaceId,
+      UUID eventId,
+      String title,
+      LocalDate startDate,
+      LocalDate dueDate,
+      String description) {
+    return tasks.insert(
+        TaskInsert.of(id, spaceId, eventId, title, startDate, dueDate, description));
   }
 
   /** Assignees of one task by name (#834). Empty when nobody is assigned. */
@@ -135,10 +142,19 @@ public class TaskRepository {
       String status,
       LocalDate startDate,
       LocalDate dueDate,
+      String description,
       int versionDelta) {
     return tasks.updateFields(
         TaskFieldUpdate.of(
-            spaceId, eventId, taskId, title, status, startDate, dueDate, versionDelta));
+            spaceId,
+            eventId,
+            taskId,
+            title,
+            status,
+            startDate,
+            dueDate,
+            description,
+            versionDelta));
   }
 
   @Transactional
