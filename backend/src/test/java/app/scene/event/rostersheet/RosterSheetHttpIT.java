@@ -277,8 +277,7 @@ class RosterSheetHttpIT {
             + UUID.randomUUID()
             + "\",\"col\":\"c:1\",\"value\":\"1\"}]}";
     problem(raw(o, id, participantRow, "t-p"), 404, MISSING, "t-p");
-    String unknownTab =
-        "{\"ops\":[{\"op\":\"addRow\",\"tab\":\"nope\",\"id\":\"a\"}]}";
+    String unknownTab = "{\"ops\":[{\"op\":\"addRow\",\"tab\":\"nope\",\"id\":\"a\"}]}";
     problem(raw(o, id, unknownTab, "t-tab"), 404, MISSING, "t-tab");
 
     String delete = "{\"ops\":[{\"op\":\"deleteTab\",\"id\":\"cars\"}]}";

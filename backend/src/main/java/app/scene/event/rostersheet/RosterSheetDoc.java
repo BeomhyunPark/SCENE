@@ -32,11 +32,11 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>Free tabs (#855) sit under the participant sheet, which is the fixed first tab 참가자 and is not
  * in {@code tabs}. A free tab has the same columns, rows, cells and rules but no participant rows:
- * every cell takes a value and a column's place is its position in {@code columns}. {@code
- * addTab}, {@code renameTab}, {@code moveTab} and {@code deleteTab} change the tabs; any other
- * operation with {@code "tab": id} applies inside that tab. {@code addTab} may take {@code
- * columns} and {@code rows} counts; their ids are {@code "1"}, {@code "2"}, …, so one request can add
- * a tab and fill it ({@code r:1|c:1} is A1).
+ * every cell takes a value and a column's place is its position in {@code columns}. {@code addTab},
+ * {@code renameTab}, {@code moveTab} and {@code deleteTab} change the tabs; any other operation
+ * with {@code "tab": id} applies inside that tab. {@code addTab} may take {@code columns} and
+ * {@code rows} counts; their ids are {@code "1"}, {@code "2"}, …, so one request can add a tab and
+ * fill it ({@code r:1|c:1} is A1).
  */
 final class RosterSheetDoc {
 
@@ -51,8 +51,10 @@ final class RosterSheetDoc {
   static final int TAB_NAME_MAX = 50;
   static final int TAB_COLUMNS_DEFAULT = 26;
   static final int TAB_ROWS_DEFAULT = 100;
+
   /** The column of event_roster_sheets.doc holds at most 4,000,000 bytes. */
   static final int DOC_BYTES_MAX = 4_000_000;
+
   /** The participant sheet's tab name; formulas name it as {@code 참가자!C:C}. */
   static final String ROSTER_TAB_NAME = "참가자";
 
@@ -332,8 +334,7 @@ final class RosterSheetDoc {
     if (!ROW_KEY.matcher(row).matches()) throw invalid("row");
     if (!COL_KEY.matcher(col).matches()) throw invalid("col");
     if (row.startsWith("r:") && indexOf(rows(sheet), row.substring(2)) < 0) throw missing();
-    boolean operatorColumn =
-        col.startsWith("c:") && indexOf(columns(sheet), col.substring(2)) >= 0;
+    boolean operatorColumn = col.startsWith("c:") && indexOf(columns(sheet), col.substring(2)) >= 0;
     // A free tab has its own rows and columns only.
     if (free && (!row.startsWith("r:") || !operatorColumn)) throw missing();
     String key = row + "|" + col;
