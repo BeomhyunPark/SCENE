@@ -1740,6 +1740,7 @@ function DataCell({
           tabIndex={-1}
           draggable={false}
           to={`/events/${eventId}/participants/${row.applicationId}`}
+          className={row.group?.leader ? "roster__name--leader" : undefined}
           onClick={(event) => {
             // Shift+click extends the range instead of opening a new window.
             if (event.shiftKey) event.preventDefault();
@@ -1747,6 +1748,7 @@ function DataCell({
         >
           {text}
         </Link>
+        {row.group?.leader ? <LeaderMark /> : null}
         {isEdited(row) ? (
           <span className="roster__tag roster__tag--edited" title={editedText(row)}>
             수정됨
@@ -1757,6 +1759,21 @@ function DataCell({
             직접 추가
           </span>
         ) : null}
+        {fillHandle}
+      </td>
+    );
+  }
+  if (column.type === "group" && row) {
+    return (
+      <td {...common}>
+        {row.group ? (
+          <>
+            <span className="roster__tag roster__tag--group">{row.group.name}</span>
+            {row.group.leader ? <LeaderMark /> : null}
+          </>
+        ) : (
+          text || (operator ? "" : "–")
+        )}
         {fillHandle}
       </td>
     );
@@ -1774,5 +1791,20 @@ function DataCell({
       {text || (operator || isOperatorColumn(column.id) ? "" : "–")}
       {fillHandle}
     </td>
+  );
+}
+
+/** 조장 mark: a small star, spoken as "조장" (the group cell's text reads "2조 · 조장" for copy and search). */
+function LeaderMark() {
+  return (
+    <svg className="roster__leader" role="img" aria-label="조장" width="14" height="14" viewBox="0 0 20 20" focusable="false">
+      <path
+        d="M10 2.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 7.8l5-.7L10 2.5z"
+        fill="currentColor"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

@@ -153,7 +153,8 @@ describe("columns", () => {
   it("puts the design's columns first and every other question after, hidden by default", () => {
     expect(COLS.map((item) => item.label)).toEqual([
       "참가자",
-      "소속",
+      "중그룹",
+      "셀",
       "연락처",
       "현재 상태",
       "조 배정",
@@ -161,8 +162,6 @@ describe("columns", () => {
       "참석 범위",
       "또래",
       "성별",
-      "중그룹",
-      "셀",
       "식사",
       "나이",
       "도착일",
@@ -174,7 +173,8 @@ describe("columns", () => {
     ]);
     expect(visibleColumns(COLS, null).map((item) => item.id)).toEqual([
       "person",
-      "affiliation",
+      "middle",
+      "cell",
       "phone",
       "status",
       "group",
@@ -187,7 +187,7 @@ describe("columns", () => {
       presetKey: "MIDDLE_GROUP",
       config: { options: [option("opt_mg_1", "1중그룹"), option("opt_newcomer", "처음 왔어요")] },
     });
-    const affiliation = buildColumns({ ...TABLE, columns: [middle] }).find((item) => item.id === "affiliation")!;
+    const affiliation = buildColumns({ ...TABLE, columns: [middle] }).find((item) => item.id === "middle")!;
     expect(affiliation.text(row("a", { middle: { optionId: "opt_newcomer" } }))).toBe("처음 왔어요");
     expect(affiliation.text(row("b", { middle: { optionId: "opt_mg_1" } }))).toBe("1중그룹");
     expect(affiliation.text(row("c", {}))).toBe("");
@@ -195,9 +195,11 @@ describe("columns", () => {
 
   it("names a person as 또래 then 이름, joins 소속, and shows group, arrival and options as text", () => {
     expect(col("person").text(ROWS[0])).toBe("94 김하나");
-    expect(col("affiliation").text(ROWS[0])).toBe("청년2부 · 소망셀");
-    expect(col("affiliation").text(ROWS[1])).toBe("청년2부");
+    expect(col("middle").text(ROWS[0])).toBe("청년2부");
+    expect(col("cell").text(ROWS[0])).toBe("소망셀");
+    expect(col("cell").text(ROWS[1])).toBe("");
     expect(col("group").text(ROWS[0])).toBe("2조 · 조장");
+    expect(col("middle").affiliation && col("cell").affiliation).toBe(true);
     expect(col("group").text(ROWS[1])).toBe("미배정");
     expect(col("status").text(ROWS[0])).toBe("도착");
     expect(col("meals").text(ROWS[1])).toBe("1일차 저녁, 기타: 간식");
@@ -273,6 +275,41 @@ describe("filters", () => {
     expect(names(applyFilters(ROWS, COLS, {}, "소망", "phone"))).toEqual(["김하나"]);
     expect(names(applyFilters(ROWS, COLS, {}, "6666", "phone"))).toEqual(["이셋"]);
     expect(names(applyFilters(ROWS, COLS, {}, "6666", null))).toEqual([]);
+  });
+});
+
+describe("가는 편 / 오는 편", () => {
+  const way = (id: string, preset: string, position: number) =>
+    column(id, id, "SINGLE_CHOICE", {
+      presetKey: preset,
+      position,
+      config: {
+        options: [option("opt_shuttle", "셔틀"), option("opt_car", "자차"), option("opt_public", "대중교통")],
+      },
+    });
+  const shuttle = column("shuttleIn", "셔틀 회차", "MULTI_CHOICE", {
+    presetKey: "SHUTTLE_IN",
+    position: 12,
+    config: { options: [option("opt_s1", "금 집회 후"), option("opt_s2", "금 저녁 후")] },
+  });
+  const table = { ...TABLE, columns: [...COLUMNS, way("in", "TRANSPORT_IN", 10), way("out", "TRANSPORT_OUT", 11), shuttle] };
+  const cols = buildColumns(table);
+  const find = (id: string) => cols.find((item) => item.id === id)!;
+
+  it("reads both columns from the preset questions, once, and shows them by default", () => {
+    expect(cols.filter((item) => item.label === "가는 편" || item.label === "오는 편").map((item) => item.defaultVisible)).toEqual([true, true]);
+    expect(cols.map((item) => item.id).filter((id) => id === "in" || id === "out")).toEqual([]);
+  });
+
+  it("adds the shuttle rounds, and a driver comes back the way they went", () => {
+    const shuttleRow = row("s", { in: { optionId: "opt_shuttle" }, shuttleIn: { optionIds: ["opt_s1"] }, out: { optionId: "opt_public" } });
+    expect(find("transportIn").text(shuttleRow)).toBe("셔틀 · 금 집회 후");
+    expect(find("transportOut").text(shuttleRow)).toBe("대중교통");
+    const driver = row("d", { in: { optionId: "opt_car" } });
+    expect(find("transportOut").text(driver)).toBe("자차");
+    expect(find("transportOut").buckets(driver)).toEqual(["opt_car"]);
+    expect(find("transportIn").text(row("n", {}))).toBe("");
+    expect(find("transportIn").buckets(row("n", {}))).toEqual([]);
   });
 });
 
