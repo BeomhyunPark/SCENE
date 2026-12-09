@@ -32,6 +32,14 @@ export function PlusIcon(props: IconProps) {
   return <Svg {...props} d="M10 4.5V15.5M4.5 10H15.5" />;
 }
 
+/**
+ * 반짝이: 크레딧을 쓰는 AI 기능 표시. 앱 로고 심볼 모양 마스크를 씌운 칸이라 색은 CSS가 칠한다
+ * (홀로그램 그라데이션, AiButton.css). 뜻은 버튼 이름의 "AI"가 전하므로 아이콘은 숨긴다.
+ */
+export function SparkleIcon({ size = 20 }: IconProps) {
+  return <span className="scene-icon scene-sparkle" style={{ width: size, height: size }} aria-hidden="true" />;
+}
+
 /** 톱니바퀴: 행사 설정으로 가는 버튼. 왼쪽 메뉴 "설정"의 gear.svg와 같은 모양을 버튼 글자색으로 그린다. */
 export function SettingsIcon(props: IconProps) {
   return (
