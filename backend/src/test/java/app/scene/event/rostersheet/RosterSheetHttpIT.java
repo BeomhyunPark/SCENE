@@ -202,6 +202,118 @@ class RosterSheetHttpIT {
     assertThat(kept.get("doc").get("columns").get(0).get("label").asString()).isEqualTo("열");
   }
 
+  @Test
+  void freeTabsAreAddedFilledRenamedMovedAndDeleted() throws Exception {
+    Held e = openEvent("Owner");
+    Cookie o = e.owner;
+    UUID id = e.eventId;
+    int audits = auditCount(id);
+
+    // One request adds a tab and fills it: ids "1", "2", … make r:1|c:1 the cell A1 (#856).
+    String create =
+        """
+        {"ops":[
+          {"op":"addTab","id":"cars","name":"차량 배정","columns":3,"rows":5},
+          {"op":"setCell","tab":"cars","row":"r:1","col":"c:1","value":"차량"},
+          {"op":"setCell","tab":"cars","row":"r:2","col":"c:2","value":"=COUNTA([[roster!status]])"},
+          {"op":"addTab","id":"money","name":"예산"}
+        ]}
+        """;
+    JsonNode created = json.readTree(ok(raw(o, id, create, "t-create")));
+    assertThat(created.get("version").asInt()).isEqualTo(1);
+    JsonNode tabs = created.get("doc").get("tabs");
+    assertThat(tabs.size()).isEqualTo(2);
+    JsonNode cars = tabs.get(0);
+    assertThat(cars.get("name").asString()).isEqualTo("차량 배정");
+    assertThat(cars.get("columns").size()).isEqualTo(3);
+    assertThat(cars.get("columns").get(2).get("id").asString()).isEqualTo("3");
+    assertThat(cars.get("columns").get(0).get("label").asString()).isEmpty();
+    assertThat(cars.get("rows").size()).isEqualTo(5);
+    assertThat(cars.get("cells").get("r:1|c:1").get("v").asString()).isEqualTo("차량");
+    assertThat(tabs.get(1).get("columns").size()).isEqualTo(26);
+    assertThat(tabs.get(1).get("rows").size()).isEqualTo(100);
+    // The participant sheet is not a tab and is untouched.
+    assertThat(created.get("doc").get("columns").isEmpty()).isTrue();
+    assertThat(auditCount(id)).isEqualTo(audits + 1);
+
+    // Columns go in letter order inside a tab; rows, formats and rules work as in the sheet.
+    String edit =
+        """
+        {"ops":[
+          {"op":"addColumn","tab":"cars","id":"mid","after":"c:1"},
+          {"op":"addColumn","tab":"cars","id":"first","after":null},
+          {"op":"addRow","tab":"cars","id":"top","index":0},
+          {"op":"deleteRow","tab":"cars","id":"2"},
+          {"op":"setCell","tab":"cars","row":"r:top","col":"c:mid","format":{"b":true}},
+          {"op":"renameTab","id":"cars","name":"셔틀"},
+          {"op":"moveTab","id":"money","index":0}
+        ]}
+        """;
+    JsonNode edited = json.readTree(ok(raw(o, id, edit, "t-edit"))).get("doc");
+    JsonNode shuttle = edited.get("tabs").get(1);
+    assertThat(edited.get("tabs").get(0).get("id").asString()).isEqualTo("money");
+    assertThat(shuttle.get("name").asString()).isEqualTo("셔틀");
+    assertThat(shuttle.get("columns").findValuesAsString("id"))
+        .containsExactly("first", "1", "mid", "2", "3");
+    assertThat(shuttle.get("rows").get(0).get("id").asString()).isEqualTo("top");
+    assertThat(shuttle.get("cells").has("r:2|c:2")).isFalse();
+    assertThat(shuttle.get("cells").get("r:top|c:mid").get("f").get("b").asBoolean()).isTrue();
+
+    // Names are unique, never 참가자, and quotable; cells stay inside the tab.
+    String[] refused = {
+      "{\"ops\":[{\"op\":\"addTab\",\"id\":\"x\",\"name\":\"참가자\"}]}",
+      "{\"ops\":[{\"op\":\"addTab\",\"id\":\"x\",\"name\":\"예산\"}]}",
+      "{\"ops\":[{\"op\":\"addTab\",\"id\":\"x\",\"name\":\"a'b\"}]}",
+      "{\"ops\":[{\"op\":\"renameTab\",\"id\":\"cars\",\"name\":\" \"}]}",
+      "{\"ops\":[{\"op\":\"addTab\",\"id\":\"cars\",\"name\":\"새 탭\"}]}",
+      "{\"ops\":[{\"op\":\"addTab\",\"id\":\"x\",\"name\":\"큰 탭\",\"rows\":5000}]}",
+      "{\"ops\":[{\"op\":\"moveTab\",\"id\":\"cars\",\"index\":2}]}",
+    };
+    for (int i = 0; i < refused.length; i++) {
+      problem(raw(o, id, refused[i], "t-bad-" + i), 400, BAD, "t-bad-" + i);
+    }
+    String participantRow =
+        "{\"ops\":[{\"op\":\"setCell\",\"tab\":\"cars\",\"row\":\"p:"
+            + UUID.randomUUID()
+            + "\",\"col\":\"c:1\",\"value\":\"1\"}]}";
+    problem(raw(o, id, participantRow, "t-p"), 404, MISSING, "t-p");
+    String unknownTab =
+        "{\"ops\":[{\"op\":\"addRow\",\"tab\":\"nope\",\"id\":\"a\"}]}";
+    problem(raw(o, id, unknownTab, "t-tab"), 404, MISSING, "t-tab");
+
+    String delete = "{\"ops\":[{\"op\":\"deleteTab\",\"id\":\"cars\"}]}";
+    JsonNode deleted = json.readTree(ok(raw(o, id, delete, "t-delete")));
+    assertThat(deleted.get("doc").get("tabs").size()).isEqualTo(1);
+    assertThat(json.readTree(lastAuditDetail(id)).propertyNames())
+        .containsExactlyInAnyOrder("version", "ops");
+    assertThat(auditText(id)).doesNotContain("차량").doesNotContain("셔틀");
+
+    // Tabs follow the event's write window (#802).
+    lifecycle(id, "ENDED");
+    String later = "{\"ops\":[{\"op\":\"addTab\",\"id\":\"late\",\"name\":\"늦은 탭\"}]}";
+    problem(raw(o, id, later, "t-ended"), 409, "EVENT_ENDED", "t-ended");
+  }
+
+  @Test
+  void aSheetSavedBeforeTabsReadsWithNoTabs() throws Exception {
+    Held e = openEvent("Owner");
+    jdbc.update(
+        """
+        INSERT INTO event_roster_sheets (event_id, space_id, doc, version, updated_by, updated_at)
+        VALUES (?, ?, '{"columns":[],"rows":[{"id":"a"}],"cells":{},"rules":[]}'::jsonb, 1, ?, now())
+        """,
+        e.eventId,
+        e.spaceId,
+        e.ownerId);
+    JsonNode read = json.readTree(ok(get(path(e.eventId)).cookie(e.owner)));
+    assertThat(read.get("doc").get("tabs").isEmpty()).isTrue();
+    String add = "{\"ops\":[{\"op\":\"addTab\",\"id\":\"t\",\"name\":\"메모\"}]}";
+    JsonNode saved = json.readTree(ok(raw(e.owner, e.eventId, add, "t-old")));
+    assertThat(saved.get("version").asInt()).isEqualTo(2);
+    assertThat(saved.get("doc").get("rows").get(0).get("id").asString()).isEqualTo("a");
+    assertThat(saved.get("doc").get("tabs").get(0).get("name").asString()).isEqualTo("메모");
+  }
+
   private MockHttpServletRequestBuilder raw(
       Cookie session, UUID eventId, String body, String requestId) {
     return post(path(eventId) + "/ops")
