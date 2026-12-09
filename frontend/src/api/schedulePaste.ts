@@ -45,8 +45,12 @@ export function getSchedulePasteAvailable(signal?: AbortSignal): Promise<boolean
   });
 }
 
-export function readSchedulePaste(eventId: string, text: string): Promise<PasteDraftRow[]> {
-  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/schedule-paste`, { method: "POST", body: { text } }).then((value) => {
+/** One photo as the server takes it (DEC-104 Follow-up 2026-12-09): JPEG·PNG·WebP, base64. */
+export type PasteImage = { mediaType: "image/jpeg" | "image/png" | "image/webp"; data: string };
+
+export function readSchedulePaste(eventId: string, text: string, images: PasteImage[] = []): Promise<PasteDraftRow[]> {
+  const body = images.length > 0 ? { text, images } : { text };
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/schedule-paste`, { method: "POST", body }).then((value) => {
     const items = (value as { items?: unknown } | null)?.items;
     if (!Array.isArray(items)) throw new ApiError({ status: 200, code: "UNEXPECTED" });
     return items.map(parseRow);

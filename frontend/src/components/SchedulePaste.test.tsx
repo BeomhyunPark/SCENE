@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { login } from "../api/session";
 import type { ScheduleItem } from "../api/schedule";
@@ -11,6 +11,34 @@ import { readScheduleBoard, seedScheduleItem, setSchedulePeriod } from "../mocks
 import { server } from "../mocks/server";
 import { chooseOption } from "../test/select";
 import { existingMatch, rowOf, rowProblems } from "./schedulePasteRows";
+import { contactBoxes, fitLongSide, type OcrWord } from "./schedulePastePhotos";
+
+// jsdom has no canvas and no text reader: a "painted" photo is its file name and box count as data.
+vi.mock("./schedulePastePhotos", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./schedulePastePhotos")>();
+  const painted = (name: string, boxes: unknown[]) => ({ data: btoa(`${name}:${boxes.length}`), url: `blob:${name}:${boxes.length}` });
+  return {
+    ...actual,
+    warmTextReader: () => undefined,
+    preparePhoto: async (file: File, key: string) => {
+      if (file.name.endsWith(".bad")) throw new Error("unreadable");
+      const source = Object.assign(document.createElement("canvas"), { id: file.name });
+      const boxes = [{ x: 10, y: 10, w: 100, h: 20 }];
+      return { key, source, boxes, mediaType: "image/jpeg", ...painted(file.name, boxes) };
+    },
+    repaint: async (photo: { source: HTMLCanvasElement }, boxes: unknown[]) => ({ ...photo, boxes, ...painted(photo.source.id, boxes) }),
+  };
+});
+
+function photoFiles(...names: string[]) {
+  return names.map((name) => new File(["x"], name, { type: "image/jpeg" }));
+}
+
+function choose(files: File[]) {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!input) throw new Error("no file input");
+  fireEvent.change(input, { target: { files } });
+}
 
 const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
@@ -38,7 +66,7 @@ describe("일정표 붙여넣기 (DEC-104)", () => {
     seedScheduleItem(EVENT, { day: 1, startTime: "18:00", title: "저녁", category: "MEAL" });
     await open();
     fireEvent.click(await screen.findByRole("link", { name: "붙여넣기" }, WAIT));
-    fireEvent.change(await screen.findByLabelText("한글·엑셀·카톡에서 복사한 일정표", {}, WAIT), { target: { value: PASTED } });
+    fireEvent.change(await screen.findByLabelText("복사한 일정표나 사진", {}, WAIT), { target: { value: PASTED } });
     fireEvent.click(screen.getByRole("button", { name: "표로 만들기" }));
 
     const rows = await screen.findByRole("list", { name: "붙여 넣은 일정" }, WAIT);
@@ -64,7 +92,7 @@ describe("일정표 붙여넣기 (DEC-104)", () => {
 
   it("keeps the pasted text and says one line when the model fails", async () => {
     await open(`/events/${EVENT}/schedule/paste`);
-    const text = await screen.findByLabelText("한글·엑셀·카톡에서 복사한 일정표", {}, WAIT);
+    const text = await screen.findByLabelText("복사한 일정표나 사진", {}, WAIT);
     fireEvent.change(text, { target: { value: "실패할 일정표" } });
     fireEvent.click(screen.getByRole("button", { name: "표로 만들기" }));
     expect(await screen.findByText("표로 만들지 못했어요. 붙여 넣은 글은 그대로예요.", {}, WAIT)).toBeInTheDocument();
@@ -105,5 +133,87 @@ describe("붙여넣기 줄 검사", () => {
     expect(existingMatch(base, [item({ day: 2 })])).toBeNull();
     expect(existingMatch({ ...base, category: "PROGRAM", title: "특강", startTime: "10:00" }, [item({ category: "PROGRAM", title: "특강", startTime: "10:00" })])).not.toBeNull();
     expect(existingMatch({ ...base, category: "PROGRAM", title: "특강", startTime: "10:00" }, [item({ category: "PROGRAM", title: "찬양", startTime: "10:00" })])).toBeNull();
+  });
+
+  it("reads chosen photos into the same table; a photo can be taken out first", async () => {
+    let sent: { text?: string; images?: { mediaType: string; data: string }[] } | null = null;
+    server.events.on("request:start", async ({ request }) => {
+      if (request.method === "POST" && request.url.endsWith("/schedule-paste")) sent = await request.clone().json();
+    });
+    await open(`/events/${EVENT}/schedule/paste`);
+    const pick = await screen.findByRole("button", { name: "사진 고르기" }, WAIT);
+    expect(screen.getByRole("button", { name: "표로 만들기" })).toBeDisabled();
+
+    choose(photoFiles("day1.jpg", "day2.jpg", "day3.jpg"));
+    const thumbs = await screen.findByRole("list", { name: "고른 사진" }, WAIT);
+    expect(within(thumbs).getAllByRole("img")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "사진 3 빼기" }));
+    expect(within(thumbs).getAllByRole("img")).toHaveLength(2);
+    expect(pick).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "표로 만들기" }));
+    const rows = await screen.findByRole("list", { name: "붙여 넣은 일정" }, WAIT);
+    expect(within(rows).getAllByRole("listitem").length).toBeGreaterThan(1);
+    // Only the painted copies go out.
+    expect(sent).toEqual({ text: "", images: [{ mediaType: "image/jpeg", data: btoa("day1.jpg:1") }, { mediaType: "image/jpeg", data: btoa("day2.jpg:1") }] });
+    server.events.removeAllListeners();
+  });
+
+  it("takes five photos at most and says one line for more or for a file it cannot read", async () => {
+    await open(`/events/${EVENT}/schedule/paste`);
+    await screen.findByRole("button", { name: "사진 고르기" }, WAIT);
+    choose(photoFiles("1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg", "6.jpg"));
+    expect(await screen.findByText("사진은 5장까지예요.", {}, WAIT)).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "고른 사진" })).getAllByRole("img")).toHaveLength(5);
+    expect(screen.getByRole("button", { name: "사진 고르기" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "사진 1 빼기" }));
+    choose(photoFiles("photo.bad"));
+    expect(await screen.findByText("읽을 수 없는 사진이에요.", {}, WAIT)).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "고른 사진" })).getAllByRole("img")).toHaveLength(4);
+  });
+
+  it("shrinks only photos longer than 1,568px on the long side", () => {
+    expect(fitLongSide(4032, 3024)).toEqual({ width: 1568, height: 1176 });
+    expect(fitLongSide(1170, 2532)).toEqual({ width: 725, height: 1568 });
+    expect(fitLongSide(800, 600)).toEqual({ width: 800, height: 600 });
+  });
+
+  it("opens a photo large to check its boxes; 완료 repaints the copy that is sent, 취소 keeps it", async () => {
+    await open(`/events/${EVENT}/schedule/paste`);
+    await screen.findByRole("button", { name: "사진 고르기" }, WAIT);
+    choose(photoFiles("day1.jpg"));
+    fireEvent.click(await screen.findByRole("button", { name: "사진 1 크게 보기" }, WAIT));
+    const dialog = await screen.findByRole("dialog", { name: "사진 1" }, WAIT);
+    expect(within(dialog).getByRole("img", { name: "사진 1, 가린 곳 1군데" })).toBeInTheDocument();
+    expect(within(dialog).getByText("끌어서 가리고, 상자를 누르면 지워요.")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "사진 1" })).toHaveAttribute("src", "blob:day1.jpg:1");
+
+    fireEvent.click(screen.getByRole("button", { name: "사진 1 크게 보기" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "사진 1" }, WAIT)).getByRole("button", { name: "완료" }));
+    expect(await screen.findByRole("img", { name: "사진 1" }, WAIT)).toHaveAttribute("src", "blob:day1.jpg:1");
+  });
+});
+
+describe("contact boxes on a photo (#884)", () => {
+  const word = (text: string, x0: number, x1: number, y0 = 100): OcrWord => ({ text, bbox: { x0, y0, x1, y1: y0 + 20 } });
+
+  it("covers phone numbers and emails, also split over words or misread, and nothing else", () => {
+    const lines = [
+      [word("문의:", 0, 40), word("총무", 50, 90), word("010-1234-5678", 100, 260)],
+      [word("14:00~15:00", 0, 120, 200), word("개회예배", 130, 200, 200)],
+      [word("010", 0, 40, 300), word("1234", 50, 100, 300), word("5678", 110, 160, 300)],
+      [word("0l0—I234—5678", 0, 160, 400)],
+      [word("mail:", 0, 50, 500), word("staff@church.org", 60, 220, 500)],
+      [word("2027-02-26", 0, 120, 600), word("(금)", 130, 160, 600)],
+    ];
+    expect(contactBoxes(lines, 1000, 800)).toEqual([
+      { x: 96, y: 96, w: 168, h: 28 },
+      { x: 0, y: 296, w: 164, h: 28 },
+      { x: 0, y: 396, w: 164, h: 28 },
+      { x: 56, y: 496, w: 168, h: 28 },
+    ]);
   });
 });

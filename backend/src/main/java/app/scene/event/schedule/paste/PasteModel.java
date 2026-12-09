@@ -9,10 +9,32 @@ import java.util.List;
 public interface PasteModel {
 
   /**
-   * What goes out: the event name, the period as one line per day ({@code 1일차 2027-02-26 (금)}), and
-   * the pasted text with phone numbers and email addresses already replaced by placeholders.
+   * What goes out: the event name, the period as one line per day ({@code 1일차 2027-02-26 (금)}), the
+   * pasted text with phone numbers and email addresses already replaced by placeholders (may be
+   * empty when only photos came), and the photos as they came (DEC-104 Follow-up 2026-12-09: a
+   * photo cannot be masked).
    */
-  record Request(String eventName, List<String> days, String text) {}
+  record Request(String eventName, List<String> days, String text, List<Image> images) {
+    public Request {
+      images = images == null ? List.of() : List.copyOf(images);
+    }
+
+    public Request(String eventName, List<String> days, String text) {
+      this(eventName, days, text, List.of());
+    }
+  }
+
+  /**
+   * One photo: {@code image/jpeg}, {@code image/png} or {@code image/webp}, and its bytes as
+   * base64. Held only for the one call. {@link #toString()} never carries the data, so a log line
+   * that prints a request cannot hold the photo.
+   */
+  record Image(String mediaType, String base64, int bytes) {
+    @Override
+    public String toString() {
+      return "Image[" + mediaType + ", " + bytes + " bytes]";
+    }
+  }
 
   /**
    * One row as the model wrote it. Every field is text: the code reads the day and the times and

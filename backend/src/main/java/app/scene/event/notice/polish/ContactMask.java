@@ -55,6 +55,15 @@ public final class ContactMask {
     return out.toString();
   }
 
+  /**
+   * Takes out every phone number and email address, for text the model read where nothing was
+   * masked first (일정표 사진, DEC-104 Follow-up 2026-12-09). Placeholders this mask made are left
+   * alone, so {@link #unmask} can still put the pasted text's values back afterwards.
+   */
+  public static String strip(String text) {
+    return CONTACT.matcher(text).replaceAll("").replaceAll("[ \t]{2,}", " ").strip();
+  }
+
   /** Whether every placeholder this mask made is in {@code text} (a dropped phone is a failure). */
   public boolean keepsAll(String text) {
     return byToken.keySet().stream().allMatch(text::contains);

@@ -1,0 +1,194 @@
+import { OCR_BASE } from "../ocrBase";
+
+/**
+ * Photos for 일정표 붙여넣기 (DEC-104 Follow-up 2026-12-09, #884). Each chosen photo is drawn onto a
+ * canvas no longer than {@link PHOTO_LONG_SIDE} on its long side (the size Claude reads photos at). The
+ * text on it is read on this device (Tesseract, English data from our own server, loaded only when a
+ * photo is chosen), and every phone number or email address is painted over with a black box, by the
+ * same rules as the server's `ContactMask`. Only that painted copy, as JPEG, ever leaves the device; the
+ * unpainted canvas stays in memory so the operator can add or take away boxes before sending.
+ */
+export const PASTE_PHOTOS_MAX = 5;
+export const PHOTO_LONG_SIDE = 1568;
+const JPEG_QUALITY = 0.9;
+/** Pixels added around a word box, so the edges of the digits do not show. */
+const BOX_PAD = 4;
+
+export type MaskBox = { x: number; y: number; w: number; h: number };
+
+export type PastePhoto = {
+  key: string;
+  /** The shrunk photo before painting. Never sent; kept to repaint when boxes change. */
+  source: HTMLCanvasElement;
+  boxes: MaskBox[];
+  mediaType: "image/jpeg";
+  /** The painted copy as base64 without the `data:` prefix: what is sent. */
+  data: string;
+  /** Object URL of the painted copy, for the thumbnail. Revoke when the photo is replaced or removed. */
+  url: string;
+};
+
+/** The shrunk size of a `width` × `height` picture: never larger than it was. */
+export function fitLongSide(width: number, height: number, longSide = PHOTO_LONG_SIDE): { width: number; height: number } {
+  const scale = Math.min(1, longSide / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/**
+ * Phone numbers and email addresses: the server's `ContactMask` pattern, plus any run of 9 or more
+ * digits with dashes, dots or spaces between them (what a misread number looks like).
+ */
+const CONTACT =
+  /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+|(?<![0-9])(?:\+82[- .]?)?0?1[016789][- .]?[0-9]{3,4}[- .]?[0-9]{4}(?![0-9])|(?<![0-9])0[2-6][0-9]?[- .)]?[0-9]{3,4}[- .]?[0-9]{4}(?![0-9])|(?<![0-9])1[5-9][0-9]{2}[- .]?[0-9]{4}(?![0-9])|(?<![0-9])[0-9](?:[- .]?[0-9]){8,}(?![0-9])/g;
+
+/**
+ * Letters text readers mistake for digits, and dashes they read as other marks, one character for one
+ * so positions stay put. Used only to decide what to paint, never to change what is sent.
+ */
+function forMatching(text: string): string {
+  return text.replace(/[Oo]/g, "0").replace(/[lI|]/g, "1").replace(/[–—−~_]/g, "-");
+}
+
+export type OcrWord = { text: string; bbox: { x0: number; y0: number; x1: number; y1: number } };
+
+/** Boxes over the words of each line that a contact match touches. A line's words are joined by spaces. */
+export function contactBoxes(lines: OcrWord[][], width: number, height: number): MaskBox[] {
+  const boxes: MaskBox[] = [];
+  for (const words of lines) {
+    let text = "";
+    const spans = words.map((word) => {
+      const start = text.length;
+      text += word.text + " ";
+      return { word, start, end: start + word.text.length };
+    });
+    for (const match of forMatching(text).matchAll(CONTACT)) {
+      const from = match.index;
+      const to = from + match[0].length;
+      const hit = spans.filter((span) => span.start < to && span.end > from);
+      if (hit.length === 0) continue;
+      const x0 = Math.max(0, Math.min(...hit.map((span) => span.word.bbox.x0)) - BOX_PAD);
+      const y0 = Math.max(0, Math.min(...hit.map((span) => span.word.bbox.y0)) - BOX_PAD);
+      const x1 = Math.min(width, Math.max(...hit.map((span) => span.word.bbox.x1)) + BOX_PAD);
+      const y1 = Math.min(height, Math.max(...hit.map((span) => span.word.bbox.y1)) + BOX_PAD);
+      boxes.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    }
+  }
+  return boxes;
+}
+
+type Reader = { recognize: (image: HTMLCanvasElement) => Promise<OcrWord[][]> };
+let reader: Promise<Reader> | null = null;
+
+/** One reader for the page, made on first use. A failed start is forgotten so the next photo tries again. */
+function textReader(): Promise<Reader> {
+  reader ??= (async () => {
+    const { createWorker } = await import("tesseract.js");
+    const worker = await createWorker("eng", 1, {
+      workerPath: `${OCR_BASE}/worker.min.js`,
+      corePath: `${OCR_BASE}/core`,
+      langPath: `${OCR_BASE}/lang`,
+      gzip: true,
+    });
+    return {
+      async recognize(image: HTMLCanvasElement) {
+        const result = await worker.recognize(image, {}, { blocks: true });
+        const lines: OcrWord[][] = [];
+        for (const block of result.data.blocks ?? []) {
+          for (const paragraph of block.paragraphs) {
+            for (const line of paragraph.lines) lines.push(line.words.map((word) => ({ text: word.text, bbox: word.bbox })));
+          }
+        }
+        return lines;
+      },
+    };
+  })();
+  reader.catch(() => {
+    reader = null;
+  });
+  return reader;
+}
+
+/** Starts loading the reader early (when the operator opens the chooser), so the first photo waits less. */
+export function warmTextReader(): void {
+  void textReader().catch(() => undefined);
+}
+
+/** Shrinks, reads and paints one photo. Throws when the browser cannot draw it or the text cannot be read. */
+export async function preparePhoto(file: File, key: string): Promise<PastePhoto> {
+  const source = await shrink(file);
+  const lines = await (await textReader()).recognize(source);
+  const boxes = contactBoxes(lines, source.width, source.height);
+  return { key, source, boxes, mediaType: "image/jpeg", ...(await paint(source, boxes)) };
+}
+
+/** The same photo with other boxes: a new painted copy and thumbnail. The caller revokes the old URL. */
+export async function repaint(photo: PastePhoto, boxes: MaskBox[]): Promise<PastePhoto> {
+  return { ...photo, boxes, ...(await paint(photo.source, boxes)) };
+}
+
+/** Draws the source with the boxes filled black onto `canvas` (also used by the editor's preview). */
+export function drawMasked(canvas: HTMLCanvasElement, source: HTMLCanvasElement, boxes: MaskBox[]): void {
+  canvas.width = source.width;
+  canvas.height = source.height;
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  context.drawImage(source, 0, 0);
+  context.fillStyle = "#000";
+  for (const box of boxes) context.fillRect(box.x, box.y, box.w, box.h);
+}
+
+async function paint(source: HTMLCanvasElement, boxes: MaskBox[]): Promise<{ data: string; url: string }> {
+  const canvas = document.createElement("canvas");
+  drawMasked(canvas, source, boxes);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY));
+  if (!blob) throw new Error("no jpeg");
+  return { data: await base64(blob), url: URL.createObjectURL(blob) };
+}
+
+async function shrink(file: File): Promise<HTMLCanvasElement> {
+  const drawn = await draw(file);
+  const size = fitLongSide(drawn.width, drawn.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("no canvas");
+  // White under transparent PNG screenshots, so JPEG does not turn them black.
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, size.width, size.height);
+  context.drawImage(drawn.image, 0, 0, size.width, size.height);
+  drawn.close();
+  return canvas;
+}
+
+type Drawn = { image: CanvasImageSource; width: number; height: number; close: () => void };
+
+async function draw(file: File): Promise<Drawn> {
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      return { image: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
+    } catch {
+      // Safari draws some files (HEIC) through <img> only.
+    }
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return { image, width: image.naturalWidth, height: image.naturalHeight, close: () => URL.revokeObjectURL(url) };
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    throw error;
+  }
+}
+
+function base64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
