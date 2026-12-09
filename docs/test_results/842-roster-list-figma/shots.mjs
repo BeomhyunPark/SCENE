@@ -57,4 +57,19 @@ await ctx.close();
 const mobile = await open({ width: 390, height: 844 }, "list");
 await mobile.page.screenshot({ path: `${outDir}/6-list-390.png` });
 await mobile.ctx.close();
+
+
+// 스프레드시트 '현재 상태'도 같은 Status (#858 후속): 줄 간격 두 가지 모두.
+{
+  const sheet = await open({ width: 1440, height: 1100 }, "sheet");
+  const grid = sheet.page.getByRole("grid", { name: "신청자 명단" });
+  await grid.waitFor();
+  await sheet.page.mouse.move(0, 0);
+  await sheet.page.screenshot({ path: `${outDir}/7-sheet-status-comfortable.png` });
+  await sheet.page.getByRole("radio", { name: "촘촘하게" }).click();
+  await sheet.page.waitForSelector(".roster__table--compact");
+  await sheet.page.mouse.move(0, 0);
+  await sheet.page.screenshot({ path: `${outDir}/8-sheet-status-compact.png` });
+  await sheet.ctx.close();
+}
 await browser.close();
