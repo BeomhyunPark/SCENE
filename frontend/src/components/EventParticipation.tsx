@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
-import { BackLink } from "./BackLink";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
 import { ButtonLink } from "./ButtonLink";
 import { OperatorShell } from "./OperatorShell";
@@ -154,10 +153,6 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
       eventHref={eventId ? `/events/${eventId}` : undefined}
       framed
       wide
-      leading={
-        // "←" goes up one level, to the event home; the event list is in the event switcher (#609).
-        <BackLink to={`/events/${eventId}`} label="행사 홈" />
-      }
       action={
         <EventSettingsLink eventId={eventId} />
       }

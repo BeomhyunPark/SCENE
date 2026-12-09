@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { BackLink } from "./BackLink";
 import type { EventDetail } from "../api/events";
 import { getMyPermissions } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
@@ -102,9 +101,6 @@ function TaskList({
       eventName={event.name}
       eventHref={`/events/${eventId}`}
       framed
-      leading={
-        <BackLink to={`/events/${eventId}`} label="행사 홈" />
-      }
     >
       <div className="event-tasks">
         <p className="event-tasks__support">행사 준비에 필요한 업무와 담당자, 마감 상태를 확인해요.</p>

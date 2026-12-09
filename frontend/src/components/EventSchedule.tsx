@@ -57,7 +57,8 @@ export function ScheduleShell({
 }: {
   event: EventDetail;
   spaceName?: string;
-  back: string;
+  /** Where ← goes; none on the timetable itself, a sidebar menu (#873). */
+  back?: string;
   /** The timetable itself, which may use the full width on desktop. */
   board?: boolean;
   children: ReactNode;
@@ -70,9 +71,7 @@ export function ScheduleShell({
       eventName={event.name}
       eventHref={eventHref}
       framed
-      leading={
-        <BackLink to={back} label={back === eventHref ? "행사 홈" : "일정표"} />
-      }
+      leading={back ? <BackLink to={back} label="일정표" /> : undefined}
     >
       <div className={`event-schedule${board ? " event-schedule--board" : ""}`}>{children}</div>
     </OperatorShell>
@@ -83,7 +82,7 @@ function ScheduleFrame({ event, spaceName }: { event: EventDetail; spaceName?: s
   const board = useScheduleBoard(event.eventId);
   const context = [eventContext(event), spaceName ?? ""].filter((part) => part.length > 0).join(" · ");
   return (
-    <ScheduleShell event={event} spaceName={spaceName} back={`/events/${event.eventId}`} board>
+    <ScheduleShell event={event} spaceName={spaceName} board>
       {board.data ? (
         <Board eventId={event.eventId} context={context} board={board.data} fetching={board.isFetching} />
       ) : (
