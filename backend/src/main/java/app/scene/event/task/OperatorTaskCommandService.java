@@ -477,8 +477,8 @@ public class OperatorTaskCommandService {
   }
 
   /**
-   * First failing field wins: title, assignee, status, startDate, dueDate, then description. {@code version} is
-   * ignored. The date range is checked after merging with the stored row.
+   * First failing field wins: title, assignee, status, startDate, dueDate, then description. {@code
+   * version} is ignored. The date range is checked after merging with the stored row.
    */
   private static TaskPatch parsePatch(JsonNode body) {
     if (body == null || !body.isObject()) {

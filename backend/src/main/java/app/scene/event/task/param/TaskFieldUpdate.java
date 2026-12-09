@@ -4,8 +4,9 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Title, assignee, status, dates, and description written together. {@code versionDelta} is 0 when the write
- * does not change task state (title, dates, or description only), and 1 when assignee or status does.
+ * Title, assignee, status, dates, and description written together. {@code versionDelta} is 0 when
+ * the write does not change task state (title, dates, or description only), and 1 when assignee or
+ * status does.
  */
 public final class TaskFieldUpdate {
 

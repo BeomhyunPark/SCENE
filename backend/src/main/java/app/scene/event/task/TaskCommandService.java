@@ -21,9 +21,10 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * DEC-062 task create, patch, and delete. Create, patch, and delete require effective {@code
  * TASK_WRITE}. The assignee exception on check, complete, and reopen does not apply. Version is not
- * checked here. A title-only, dates-only, or description-only change does not increment it. Assignee set or clear, and
- * a real change to {@code CANCELLED}, increment it once. No audit action is written, and the description text is never recorded anywhere but the row. The task date
- * range (#475) is checked here after merging a patch with the locked row.
+ * checked here. A title-only, dates-only, or description-only change does not increment it.
+ * Assignee set or clear, and a real change to {@code CANCELLED}, increment it once. No audit action
+ * is written, and the description text is never recorded anywhere but the row. The task date range
+ * (#475) is checked here after merging a patch with the locked row.
  */
 @Service
 public class TaskCommandService {
@@ -69,8 +70,7 @@ public class TaskCommandService {
     }
     requireDateRange(startDate, dueDate);
     UUID id = UUID.randomUUID();
-    if (tasks.insert(
-            id, spaceId, eventId, title, assigneeUserId, startDate, dueDate, description)
+    if (tasks.insert(id, spaceId, eventId, title, assigneeUserId, startDate, dueDate, description)
         != 1) {
       throw new IllegalStateException("task insert did not write a row");
     }

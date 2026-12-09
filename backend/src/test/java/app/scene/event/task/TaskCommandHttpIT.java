@@ -1377,7 +1377,12 @@ class TaskCommandHttpIT {
     assertThat(cleared.get("description").isNull()).isTrue();
     assertThat(taskDescription(taskId)).isNull();
 
-    ok(write(patch(taskPath(fx.eventId, taskId)), owner, "{\"description\":\"다시\"}", "req-desc-again"));
+    ok(
+        write(
+            patch(taskPath(fx.eventId, taskId)),
+            owner,
+            "{\"description\":\"다시\"}",
+            "req-desc-again"));
     JsonNode nulled =
         json.readTree(
             ok(
@@ -1391,8 +1396,7 @@ class TaskCommandHttpIT {
     assertThat(auditCount(fx)).isEqualTo(auditBefore);
     assertThat(
             jdbc.queryForObject(
-                "SELECT count(*) FROM audit_logs WHERE detail::text LIKE '%테이프%'",
-                Integer.class))
+                "SELECT count(*) FROM audit_logs WHERE detail::text LIKE '%테이프%'", Integer.class))
         .isZero();
   }
 
@@ -1412,8 +1416,7 @@ class TaskCommandHttpIT {
   }
 
   private String taskDescription(UUID taskId) {
-    return jdbc.queryForObject(
-        "SELECT description FROM tasks WHERE id = ?", String.class, taskId);
+    return jdbc.queryForObject("SELECT description FROM tasks WHERE id = ?", String.class, taskId);
   }
 
   private int auditCount(Fixture fx) {
