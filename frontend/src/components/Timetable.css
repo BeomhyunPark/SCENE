@@ -308,16 +308,15 @@
   background: var(--color-danger-fg);
 }
 
-/* Several days side by side (#873): reaching left into the gutter would cross the day before, and under the
-   blocks the line broke into pieces. Here it spans today's column alone, over the blocks, as one line;
-   hovered or opened blocks (z-index 5+) still rise above it. */
+/* Several days side by side (#873): reaching left into the gutter would cross the day before. Here it spans
+   today's column alone, still under the blocks. */
 .timetable--multi .timetable__now {
   left: 0;
-  z-index: 2;
 }
 
+/* The dot sits in the 8px gap before the column, so a block at the column's left edge does not hide it. */
 .timetable--multi .timetable__now::before {
-  left: -5px;
+  left: -9px;
 }
 
 /* Free time can be tapped or dragged to add an item. */
