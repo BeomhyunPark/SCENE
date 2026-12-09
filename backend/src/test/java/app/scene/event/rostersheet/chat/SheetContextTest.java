@@ -21,7 +21,7 @@ class SheetContextTest {
          "values":[{"value":"김철수","count":1}]},
         {"letter":"B","label":"휴대폰","type":"choice","distinct":3,"blank":0,
          "values":[{"value":"010-1234-5678","count":1}]},
-        {"letter":"C","label":"또래","type":"choice","distinct":2,"blank":0,
+        {"letter":"C","label":"또래","type":"category","distinct":2,"blank":0,
          "values":[{"value":"중1","count":2},{"value":"중2","count":1}]},
         {"letter":"D","label":"하고 싶은 말","type":"text","distinct":3,"blank":0,
          "values":[{"value":"비밀 고민","count":1}]},
@@ -47,7 +47,7 @@ class SheetContextTest {
 
     assertThat(text)
         .contains("A 이름 [person]")
-        .contains("C 또래 [choice] 값: \"중1\" 2, \"중2\" 1")
+        .contains("C 또래 [category] 값: \"중1\" 2, \"중2\" 1")
         .contains("G 셔틀 [multi]")
         .contains("1~3행은 참가자")
         .contains("4~4행은 운영자가 만든 행")

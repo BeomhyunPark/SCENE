@@ -1,0 +1,185 @@
+/*
+ * 시트 AI 채팅 (#856): SCENE DS 23 FEEDBACK · Drawer Mode=Side (40:167). A 480px side drawer over the
+ * right edge of the sheet; the sheet stays usable beside it. Header 20px with a 44px close, content
+ * 20px sides and 12px gaps, footer 16px. Full width on phones.
+ */
+.sheet-chat {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(480px, 100%);
+  border: 1px solid var(--color-border-default);
+  background: var(--color-bg-surface);
+  box-shadow: 0 12px 32px -8px var(--color-shadow-dialog);
+  color: var(--color-text-primary);
+}
+
+.sheet-chat__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px;
+}
+
+.sheet-chat__title {
+  margin: 0;
+  font: 500 16px/24px "Noto Sans KR", sans-serif;
+}
+
+.sheet-chat__close.scene-icon-button {
+  width: 44px;
+  height: 44px;
+  margin: -12px -12px -12px 0;
+}
+
+.sheet-chat__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 20px;
+}
+
+.sheet-chat__note,
+.sheet-chat__hint,
+.sheet-chat__muted {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: 400 13px/18px "Noto Sans KR", sans-serif;
+}
+
+.sheet-chat__hint {
+  color: var(--color-text-tertiary);
+}
+
+.sheet-chat__turns {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet-chat__turn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sheet-chat__ask {
+  align-self: flex-end;
+  max-width: 85%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+  font: 400 14px/20px "Noto Sans KR", sans-serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sheet-chat__answer,
+.sheet-chat__label {
+  margin: 0;
+  font: 400 14px/20px "Noto Sans KR", sans-serif;
+}
+
+.sheet-chat__label {
+  font-weight: 500;
+}
+
+.sheet-chat__alert {
+  margin: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font: 400 13px/18px "Noto Sans KR", sans-serif;
+}
+
+.sheet-chat__proposal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sheet-chat__preview {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 13px/18px "Noto Sans KR", sans-serif;
+}
+
+.sheet-chat__preview td {
+  padding: 6px 8px;
+  border: 1px solid var(--color-border-default);
+  overflow-wrap: anywhere;
+}
+
+.sheet-chat__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.sheet-chat__formulas {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-secondary);
+  font: 400 12px/17px "Noto Sans KR", sans-serif;
+}
+
+.sheet-chat__formulas code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+
+.sheet-chat__at {
+  color: var(--color-text-tertiary);
+}
+
+.sheet-chat__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.sheet-chat__done {
+  color: var(--color-success-fg);
+  font: 400 13px/18px "Noto Sans KR", sans-serif;
+}
+
+.sheet-chat__foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 16px;
+}
+
+.sheet-chat__input {
+  flex: 1;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid var(--color-border-control);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: 400 14px/20px "Noto Sans KR", sans-serif;
+  resize: none;
+}
+
+.sheet-chat__input:focus {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}

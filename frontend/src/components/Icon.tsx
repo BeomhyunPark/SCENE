@@ -103,3 +103,8 @@ export function SortableIcon() {
 export function SortDirectionIcon({ dir }: { dir: "asc" | "desc" }) {
   return <Glyph size={16} width={1.75} paths={[dir === "asc" ? "M6 12L10 8L14 12" : "M6 8L10 12L14 8"]} />;
 }
+
+/** ×: 패널·서랍을 닫는 버튼. */
+export function CloseIcon(props: IconProps) {
+  return <Svg {...props} d="M5 5L15 15M15 5L5 15" />;
+}

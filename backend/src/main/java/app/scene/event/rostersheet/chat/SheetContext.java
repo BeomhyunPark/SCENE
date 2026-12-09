@@ -47,8 +47,19 @@ final class SheetContext {
 
   static final Set<String> TYPES =
       Set.of(
-          "person", "choice", "multi", "text", "number", "date", "group", "room", "status", "memo",
-          "sheet", "edited");
+          "person",
+          "choice",
+          "multi",
+          "text",
+          "category",
+          "number",
+          "date",
+          "group",
+          "room",
+          "status",
+          "memo",
+          "sheet",
+          "edited");
 
   /**
    * Labels that name personal or sensitive information: names, contacts, addresses, birth dates,

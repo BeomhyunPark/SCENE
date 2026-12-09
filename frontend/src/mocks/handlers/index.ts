@@ -14,6 +14,7 @@ import { rosterSheetHandlers } from "./rosterSheet";
 import { roomBoardHandlers } from "./roomBoard";
 import { scheduleHandlers } from "./schedule";
 import { schedulePasteHandlers } from "./schedulePaste";
+import { sheetChatHandlers } from "./sheetChat";
 import { noticeHandlers } from "./notices";
 import { noticePolishHandlers } from "./noticePolish";
 import { groupAutoAssignHandlers } from "./groupAutoAssign";
@@ -64,6 +65,7 @@ export const handlers = [
   ...roomBoardHandlers,
   ...scheduleHandlers,
   ...schedulePasteHandlers,
+  ...sheetChatHandlers,
   ...notificationHandlers,
   ...historyHandlers,
 ];

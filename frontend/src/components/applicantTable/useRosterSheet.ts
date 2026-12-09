@@ -406,6 +406,8 @@ export function useRosterSheet({
     deleteRows,
     setRules,
     choicesFor,
+    /** Operations with their undo, as one step of the undo history (시트 AI 채팅 "적용", #856). */
+    applyOps: structural,
   };
 }
 

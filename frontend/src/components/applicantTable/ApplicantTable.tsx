@@ -1,6 +1,10 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import type { ApplicationTable, TableRow } from "../../api/applications";
+import { queryKeys } from "../../api/queryKeys";
+import { getSheetChatAvailable } from "../../api/sheetChat";
+import { Button } from "../Button";
 import { Select } from "../Select";
 import {
   EDITED,
@@ -25,6 +29,7 @@ import {
 } from "./model";
 import { SheetGrid } from "./SheetGrid";
 import { RulesPanel } from "./RulesPanel";
+import { SheetChatPanel } from "./SheetChatPanel";
 import { RosterList } from "./RosterList";
 import { ListIcon, TableIcon } from "../Icon";
 import { readLayout, writeLayout, type RosterLayout } from "./rosterLayout";
@@ -38,7 +43,7 @@ import "./ApplicantTable.css";
 /** A text column offers value checkboxes when it has at most this many distinct answers (또래, 셀). */
 const VALUE_LIST_MAX = 40;
 
-type Panel = "filter" | "withdrawn" | "rules" | null;
+type Panel = "filter" | "withdrawn" | "rules" | "chat" | null;
 
 /**
  * 참가 현황 (#308, Figma P03-01 1325:5059). One table of every applicant: filter by any question,
@@ -82,6 +87,15 @@ export function ApplicantTable({
     [table.rows],
   );
   const editor = useRosterSheet({ eventId, table, mayWrite, findRow });
+  // 시트 AI 채팅 (#856): only with a server key and for an operator who may change the sheet.
+  const chatAvailable = useQuery({
+    queryKey: queryKeys.sheetChat,
+    queryFn: ({ signal }) => getSheetChatAvailable(signal),
+    staleTime: 5 * 60_000,
+    retry: false,
+    enabled: mayWrite,
+  });
+  const mayChat = mayWrite && chatAvailable.data === true;
   const doc = editor.doc;
   // The sheet (#509): operator columns read their values from the workbook, and the workbook reads
   // every column, so both are made together. Letters follow the reader's columns; row numbers are fixed.
@@ -295,6 +309,17 @@ export function ApplicantTable({
                     </button>
                   ))}
                 </div>
+                {mayChat ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size={32}
+                    aria-expanded={panel === "chat"}
+                    onClick={() => setPanel(panel === "chat" ? null : "chat")}
+                  >
+                    AI에게 부탁하기
+                  </Button>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -309,6 +334,17 @@ export function ApplicantTable({
             />
           ) : (
             <>
+              {panel === "chat" && mayChat ? (
+                <SheetChatPanel
+                  eventId={eventId}
+                  table={table}
+                  book={book}
+                  columns={columns}
+                  lastShown={shownIds[shownIds.length - 1] ?? null}
+                  editor={editor}
+                  onClose={() => setPanel(null)}
+                />
+              ) : null}
               {panel === "rules" ? (
                 <RulesPanel
                   columns={shown}
