@@ -6,7 +6,7 @@ import type { EventDetail } from "../api/events";
 import { getMyPermissions } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
-import { listTasks, type TaskListItem } from "../api/tasks";
+import { assigneeSummary, listTasks, type TaskListItem } from "../api/tasks";
 import { taskSuggester as defaultSuggester } from "../ai/taskSuggestions";
 import type { TaskSuggester } from "../ai/taskSuggestions";
 import { Button } from "./Button";
@@ -193,7 +193,7 @@ function TaskRows({ tasks, eventId, back }: { tasks: readonly TaskListItem[]; ev
               {task.title}
             </span>
             <span className="event-tasks__badge">{taskStatusLabel(task.status)}</span>
-            <span className="event-tasks__meta">{task.assigneeDisplayName ?? "담당 없음"}</span>
+            <span className="event-tasks__meta">{assigneeSummary(task.assignees) ?? "담당 없음"}</span>
             {task.dueDate ? <span className="event-tasks__period">{periodText(task)}</span> : null}
             {task.checklist.total > 0 ? (
               <span className="event-tasks__meta">

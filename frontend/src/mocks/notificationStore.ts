@@ -1,4 +1,4 @@
-import { eventOperatorIds, permissionsFor } from "./taskStore";
+import { eventOperatorIds, onTaskAssigned, operatorName, permissionsFor } from "./taskStore";
 
 /**
  * Operator notifications in the mock (DEC-080 §7, #436), shaped like the server's `notifications`
@@ -73,6 +73,16 @@ export function notifyOperators(
     });
   }
 }
+
+// #834 TaskAssignNotices: new assignees other than the actor hear who assigned them.
+onTaskAssigned((task, role, userIds, actorId) => {
+  notifyOperators(task.eventId, userIds, {
+    kind: "TASK_ASSIGNED",
+    target: { type: "TASK", id: task.taskId },
+    title: `${operatorName(task.eventId, actorId)?.trim() || "운영자"}님이 나를 ${role === "primary" ? "주 담당자" : "부담당자"}로 지정했어요`,
+    body: task.title,
+  });
+});
 
 /** Every notification pointing at one of `fromIds` now points at `toId` (a new revision). */
 export function retargetNotifications(eventId: string, type: string, fromIds: string[], toId: string): void {

@@ -37,13 +37,37 @@ export type TaskActions = {
   blockedReason: BlockedReason;
 };
 
+/**
+ * One assignee of a task (#834): at most one 주 담당자 (`primary`) listed first, then 부담당자 by
+ * name. Nobody assigned is an empty list.
+ */
+export type TaskAssignee = { userId: string; displayName: string; primary: boolean };
+
+export function primaryAssignee(assignees: readonly TaskAssignee[]): TaskAssignee | null {
+  return assignees.find((assignee) => assignee.primary) ?? null;
+}
+
+export function secondaryAssignees(assignees: readonly TaskAssignee[]): TaskAssignee[] {
+  return assignees.filter((assignee) => !assignee.primary);
+}
+
+/**
+ * One short line for lists: "김하나", "김하나 외 2명". When the primary left and only 부담당자 remain,
+ * "부담당자 2명". Null when nobody is assigned.
+ */
+export function assigneeSummary(assignees: readonly TaskAssignee[]): string | null {
+  const primary = primaryAssignee(assignees);
+  const others = secondaryAssignees(assignees).length;
+  if (primary) return others > 0 ? `${primary.displayName} 외 ${others}명` : primary.displayName;
+  return others > 0 ? `부담당자 ${others}명` : null;
+}
+
 export type TaskProgress = {
   taskId: string;
   status: TaskStatus;
   version: number;
   checklist: { done: number; total: number; items: ChecklistItem[] };
-  assigneeUserId: string | null;
-  assigneeDisplayName: string | null;
+  assignees: TaskAssignee[];
   completedByUserId: string | null;
   completedByDisplayName: string | null;
   completedAt: string | null;
@@ -60,14 +84,16 @@ export type TaskDates = { startDate: string | null; dueDate: string | null };
  */
 export type TaskTimes = { startTime: string | null; dueTime: string | null };
 
-export type TaskDetail = TaskProgress & { title: string } & TaskDates & TaskTimes;
+/** Free multi-line text up to {@link TASK_DESCRIPTION_MAX}. Null when empty. Detail only; the list does not carry it. */
+export const TASK_DESCRIPTION_MAX = 2000;
+
+export type TaskDetail = TaskProgress & { title: string; description: string | null } & TaskDates & TaskTimes;
 
 export type TaskListItem = {
   taskId: string;
   title: string;
   status: TaskStatus;
-  assigneeUserId: string | null;
-  assigneeDisplayName: string | null;
+  assignees: TaskAssignee[];
   checklist: { done: number; total: number };
   version: number;
 } & TaskDates &
@@ -86,32 +112,43 @@ export function createTask(
   eventId: string,
   input: {
     title: string;
-    assigneeUserId?: string | null;
+    /** 주 담당자 (#834). 부담당자 need one. */
+    primaryAssigneeUserId?: string | null;
+    secondaryAssigneeUserIds?: string[];
     startDate?: string | null;
     dueDate?: string | null;
     startTime?: string | null;
     dueTime?: string | null;
+    description?: string;
     /** Unchecked items created with the task (DEC-100). */
     checklist?: string[];
   },
 ): Promise<TaskDetail> {
   const body: {
     title: string;
-    assigneeUserId?: string | null;
+    primaryAssigneeUserId?: string;
+    secondaryAssigneeUserIds?: string[];
     startDate?: string | null;
     dueDate?: string | null;
     startTime?: string | null;
     dueTime?: string | null;
+    description?: string;
     checklist?: string[];
   } = { title: input.title };
   if (input.checklist && input.checklist.length > 0) body.checklist = input.checklist;
-  if (input.assigneeUserId !== undefined) body.assigneeUserId = input.assigneeUserId;
+  if (input.primaryAssigneeUserId) {
+    body.primaryAssigneeUserId = input.primaryAssigneeUserId;
+    if (input.secondaryAssigneeUserIds && input.secondaryAssigneeUserIds.length > 0) {
+      body.secondaryAssigneeUserIds = input.secondaryAssigneeUserIds;
+    }
+  }
   // Dates go only when set, so a plain create keeps its old body.
   if (input.startDate) body.startDate = input.startDate;
   if (input.dueDate) body.dueDate = input.dueDate;
   // A time goes only with its date (#833).
   if (input.startDate && input.startTime) body.startTime = input.startTime;
   if (input.dueDate && input.dueTime) body.dueTime = input.dueTime;
+  if (input.description?.trim()) body.description = input.description;
   return apiRequest(`/api/v1/operator/events/${eventId}/tasks`, { method: "POST", body });
 }
 
@@ -122,12 +159,15 @@ export function getTask(eventId: string, taskId: string): Promise<TaskDetail> {
 export function patchTask(
   eventId: string,
   taskId: string,
+  /** #834: `primaryAssigneeUserId: null` also clears 부담당자; `secondaryAssigneeUserIds` replaces them. */
   input: {
     title?: string;
-    assigneeUserId?: string | null;
+    primaryAssigneeUserId?: string | null;
+    secondaryAssigneeUserIds?: string[];
     status?: "CANCELLED";
     startDate?: string | null;
     dueDate?: string | null;
+    description?: string | null;
     startTime?: string | null;
     dueTime?: string | null;
   },

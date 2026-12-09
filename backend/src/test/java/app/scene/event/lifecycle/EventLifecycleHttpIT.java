@@ -615,14 +615,20 @@ class EventLifecycleHttpIT {
     UUID taskId = UUID.randomUUID();
     jdbc.update(
         """
-        INSERT INTO tasks (id, space_id, event_id, title, status, assignee_user_id)
-        VALUES (?, ?, ?, 'task', ?, ?)
+        INSERT INTO tasks (id, space_id, event_id, title, status)
+        VALUES (?, ?, ?, 'task', ?)
         """,
         taskId,
         fx.spaceId,
         fx.eventId,
-        status,
-        fx.staffId);
+        status);
+    if (fx.staffId != null) {
+      jdbc.update(
+          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+              + " SELECT space_id, event_id, id, ?, true FROM tasks WHERE id = ?",
+          fx.staffId,
+          taskId);
+    }
     return taskId;
   }
 

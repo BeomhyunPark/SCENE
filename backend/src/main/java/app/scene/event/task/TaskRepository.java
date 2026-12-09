@@ -18,7 +18,11 @@ import app.scene.event.task.param.TaskStatusUpdate;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -78,14 +82,59 @@ public class TaskRepository {
       UUID spaceId,
       UUID eventId,
       String title,
-      UUID assigneeUserId,
       LocalDate startDate,
       LocalDate dueDate,
       LocalTime startTime,
-      LocalTime dueTime) {
+      LocalTime dueTime,
+      String description) {
     return tasks.insert(
         TaskInsert.of(
-            id, spaceId, eventId, title, assigneeUserId, startDate, dueDate, startTime, dueTime));
+            id, spaceId, eventId, title, startDate, dueDate, startTime, dueTime, description));
+  }
+
+  /** Assignees of one task by name (#834). Empty when nobody is assigned. */
+  public List<TaskAssignee> assignees(UUID spaceId, UUID eventId, UUID taskId) {
+    return assignees(spaceId, eventId, List.of(taskId)).getOrDefault(taskId, List.of());
+  }
+
+  /** Assignees of each given task by name, in one statement. A task nobody has is missing. */
+  public Map<UUID, List<TaskAssignee>> assignees(
+      UUID spaceId, UUID eventId, Collection<UUID> taskIds) {
+    if (taskIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<UUID, List<TaskAssignee>> out = new HashMap<>();
+    for (TaskAssigneeRow row : queries.findAssignees(spaceId, eventId, taskIds)) {
+      out.computeIfAbsent(row.taskId(), key -> new ArrayList<>())
+          .add(new TaskAssignee(row.userId(), row.displayName(), row.primary()));
+    }
+    return out;
+  }
+
+  /** Whether the person is one of the task's assignees (the check/complete/reopen exception). */
+  public boolean isAssignee(UUID spaceId, UUID eventId, UUID taskId, UUID userId) {
+    for (TaskAssignee assignee : assignees(spaceId, eventId, taskId)) {
+      if (assignee.userId().equals(userId)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Replaces the task's assignees: {@code primary} (may be null) and {@code secondaries}, which has
+   * no duplicates and does not hold the primary.
+   */
+  @Transactional
+  public void replaceAssignees(
+      UUID spaceId, UUID eventId, UUID taskId, UUID primary, List<UUID> secondaries) {
+    tasks.deleteAssignees(TaskKey.of(spaceId, eventId, taskId));
+    if (primary != null) {
+      tasks.insertAssignees(spaceId, eventId, taskId, List.of(primary), true);
+    }
+    if (!secondaries.isEmpty()) {
+      tasks.insertAssignees(spaceId, eventId, taskId, secondaries, false);
+    }
   }
 
   @Transactional
@@ -94,12 +143,12 @@ public class TaskRepository {
       UUID eventId,
       UUID taskId,
       String title,
-      UUID assigneeUserId,
       String status,
       LocalDate startDate,
       LocalDate dueDate,
       LocalTime startTime,
       LocalTime dueTime,
+      String description,
       int versionDelta) {
     return tasks.updateFields(
         TaskFieldUpdate.of(
@@ -107,17 +156,18 @@ public class TaskRepository {
             eventId,
             taskId,
             title,
-            assigneeUserId,
             status,
             startDate,
             dueDate,
             startTime,
             dueTime,
+            description,
             versionDelta));
   }
 
   @Transactional
   public int delete(UUID spaceId, UUID eventId, UUID taskId) {
+    tasks.deleteAssignees(TaskKey.of(spaceId, eventId, taskId));
     return tasks.delete(TaskKey.of(spaceId, eventId, taskId));
   }
 

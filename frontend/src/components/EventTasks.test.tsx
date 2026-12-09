@@ -50,6 +50,20 @@ describe("event tasks", () => {
     expect(created?.body).toEqual({ title: "간식 구매" });
   });
 
+  it("sends the description from the create drawer and keeps it off the list", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderTasks();
+    fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }, { timeout: 4000 }));
+    const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
+    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: "현수막 주문" } });
+    fireEvent.change(within(drawer).getByRole("textbox", { name: /내용/ }), { target: { value: "시안 확인\n수량 2개" } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
+    expect(await screen.findByRole("link", { name: /현수막 주문/ })).toBeInTheDocument();
+    const created = operatorRequests.find((request) => request.method === "POST" && request.url.endsWith("/tasks"));
+    expect(created?.body).toEqual({ title: "현수막 주문", description: "시안 확인\n수량 2개" });
+    expect(screen.queryByText(/수량 2개/)).not.toBeInTheDocument();
+  });
+
   it("hides the add button when the operator cannot write tasks", async () => {
     await login({ userId: localUsers[2].userId });
     renderTasks();
@@ -61,19 +75,33 @@ describe("event tasks", () => {
     expect(screen.queryByRole("button", { name: /선택한 업무 추가/ })).not.toBeInTheDocument();
   });
 
-  it("creates a task with an assignee picked in the drawer", async () => {
+  it("creates a task with a primary assignee and secondaries picked in the drawer (#834)", async () => {
     await login({ userId: localUsers[0].userId });
     renderTasks();
     fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }, { timeout: 4000 }));
     const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
     fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: "현수막 주문" } });
-    const assignee = within(drawer).getByRole("combobox", { name: "담당자" });
-    fireEvent.click(assignee);
+    // 부담당자는 주 담당자를 고른 뒤에 열린다.
+    expect(within(drawer).queryByRole("group", { name: "부담당자" })).not.toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole("combobox", { name: "주 담당자" }));
     fireEvent.click(await screen.findByRole("option", { name: "Local manager" }));
+    const secondaries = await within(drawer).findByRole("group", { name: "부담당자" });
+    expect(within(secondaries).queryByRole("button", { name: "Local manager" })).not.toBeInTheDocument();
+    const staff = within(secondaries).getByRole("button", { name: "Local staff" });
+    fireEvent.click(staff);
+    fireEvent.click(within(secondaries).getByRole("button", { name: "Local owner" }));
+    // 다시 누르면 빠진다.
+    fireEvent.click(within(secondaries).getByRole("button", { name: "Local owner" }));
+    expect(staff).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
-    expect(await screen.findByRole("link", { name: /현수막 주문/ })).toBeInTheDocument();
+    const row = await screen.findByRole("link", { name: /현수막 주문/ });
+    expect(row).toHaveTextContent("Local manager 외 1명");
     const created = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/tasks")).at(-1);
-    expect(created?.body).toEqual({ title: "현수막 주문", assigneeUserId: localUsers[1].userId });
+    expect(created?.body).toEqual({
+      title: "현수막 주문",
+      primaryAssigneeUserId: localUsers[1].userId,
+      secondaryAssigneeUserIds: [localUsers[2].userId],
+    });
   });
 
   it("asks for a title, then closes with Esc or 취소 without creating", async () => {
