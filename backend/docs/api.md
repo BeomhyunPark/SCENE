@@ -4251,10 +4251,11 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 ```
 
 - `message` 1–500자. `retry`(선택, 2,000자까지)는 화면이 앞 제안을 formula.ts로 읽지 못했을 때 그 이유를 붙여 한 번 더 물을 때 쓴다.
-- `kind`: `CELLS`(시트 아래 새 운영자 행에 A열부터 넣을 작은 표, 60행·10열·시트 열 수까지), `COLUMN`(새 운영자 열, `formula`는 1행 수식이고 화면이 참가자 행마다 행 번호를 옮겨 채운다), `NONE`(`summary`에 이유).
+- `kind`: `CELLS`(시트 아래 새 운영자 행에 A열부터 넣을 작은 표, 60행·10열·시트 열 수까지), `COLUMN`(새 운영자 열, `formula`는 1행 수식이고 화면이 참가자 행마다 행 번호를 옮겨 채운다), `TAB`(#855 새 자유 탭: `tabName`(50자, `! ' [ ]` 없이)과 A1부터 채울 `cells`, 100행·26열까지. 참가자 시트는 `참가자!C:C`로 가리킨다), `NONE`(`summary`에 이유). 응답에는 `tabName`도 있다(`TAB`이 아니면 `null`).
+- `sheet.tabs`(선택): 기존 자유 탭 이름 목록(20개, 50자까지). 새 탭이 다른 이름을 갖게 모델에 알려 준다. 화면은 그래도 겹치면 " 2"를 붙이고, '적용'은 `addTab`+`setCell`(`tab`) 한 번으로 쓴다.
 - 밖으로 가는 것: 부탁 글과 `sheet`를 서버가 다시 거른 글(열 글자·이름·종류, 값 요약, 가명 샘플 5줄). 서버도 같은 규칙을 다시 건다: `person`·`text`·`memo` 열과 라벨이 이름·연락처·주소·생년월일·메모·fieldPrivacy 키워드에 걸리는 열은 값을 보내지 않는다. 또래·중그룹·셀은 화면이 `category`로 보내 요약을 허용한다. `sheet`(운영자 열)는 서로 다른 값 10개까지만, 다른 열은 30개·40자까지만 값을 보낸다. 선택 답의 "기타: …"는 "기타"로만 간다. 샘플 칸은 보낸 요약에 있는 값만 남고 나머지는 `(비공개)`, 이름은 `참가자N`.
 - 수식은 모델이 쓰고 계산은 화면이 실제 값으로 한다.
-- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 운영 시트 변경과 같은 `404`·`403 FORBIDDEN`(`PARTICIPANT_WRITE`)·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`message`·`retry`·`sheet`) → `429 AI_DAILY_LIMIT` → `502 AI_FAILED`.
-- 하루 상한은 공지 다듬기와 같은 설정값을 기능 `SHEET_CHAT`으로 따로 센다. 호출은 공통 `AnthropicClients`를 거친다(공간별 크레딧 집계 #857이 이 지점을 센다).
-- `502 AI_FAILED`: API 오류·시간 초과, 거절·출력 잘림, 알 수 없는 `kind`, 너무 큰 표, `=`로 시작하지 않는 열 수식.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 운영 시트 변경과 같은 `404`·`403 FORBIDDEN`(`PARTICIPANT_WRITE`)·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`message`·`retry`·`sheet`) → `429 AI_CREDITS_EXHAUSTED` → `429 AI_DAILY_LIMIT` → `502 AI_FAILED`.
+- 하루 상한은 공지 다듬기와 같은 설정값을 기능 `SHEET_CHAT`으로 따로 센다. 모델을 부르기 전에 공간의 이번 달 [AI 크레딧](#ai-크레딧)을 확인하고(`429 AI_CREDITS_EXHAUSTED`), 답을 받으면 그 토큰을 `SHEET_CHAT`으로 차감한다(답을 쓰지 못해도 차감).
+- `502 AI_FAILED`: API 오류·시간 초과, 거절·출력 잘림, 알 수 없는 `kind`, 너무 큰 표, `=`로 시작하지 않는 열 수식, 쓸 수 없는 탭 이름.
 - 로그에는 행사 id·모델·`kind`·재시도 여부·토큰 수·걸린 시간만 남는다. 부탁 글과 시트는 남기지 않는다.

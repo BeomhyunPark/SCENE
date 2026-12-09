@@ -37,7 +37,7 @@ await button.click();
 const panel = page.getByRole("complementary", { name: "AI에게 부탁하기" });
 await panel.waitFor();
 await page.screenshot({ path: `${outDir}/1440-01-panel.png` });
-mark("2. 'AI에게 부탁하기' 클릭 → 오른쪽 패널, 보내는 내용 한 줄 안내");
+mark("2. 'AI에게 부탁하기' 클릭 → 오른쪽 패널, 보내는 내용 한 줄 안내, 아래 이번 달 크레딧 한 줄");
 
 const input = panel.getByRole("textbox", { name: "부탁할 내용" });
 await input.fill("도착 예정 중 셔틀 타는 사람 수");
@@ -61,11 +61,25 @@ await page.waitForTimeout(300);
 await page.screenshot({ path: `${outDir}/1440-04-applied.png` });
 mark("5. 적용 → 시트 맨 아래 운영자 행에 표가 들어감");
 
+await sheet.evaluate((el) => { el.scrollTop = 0; });
+await input.fill("차량 배정표 탭 만들어줘");
+await input.press("Enter");
+await panel.getByText("새 탭 · 차량 배정표").waitFor();
+await page.waitForTimeout(300);
+await page.screenshot({ path: `${outDir}/1440-05-tab-proposal.png` });
+mark("6. '차량 배정표 탭 만들어줘' → 새 탭 이름과 표(참가자!S:S 참조) 미리보기, 탭은 아직 없음");
+
+await panel.getByRole("button", { name: "적용" }).last().click();
+await page.getByRole("grid", { name: "차량 배정표" }).waitFor();
+await page.waitForTimeout(400);
+await page.screenshot({ path: `${outDir}/1440-06-tab-applied.png` });
+mark("7. 적용 → 아래 탭 줄에 '차량 배정표' 탭이 생기고 열림, 수식 값이 실제 명단으로 계산됨");
+
 await input.fill("실패하는 부탁");
 await input.press("Enter");
 await panel.getByRole("alert").waitFor();
-await page.screenshot({ path: `${outDir}/1440-05-failed.png` });
-mark("6. 모델 실패 → 경고 상자, 시트는 그대로");
+await page.screenshot({ path: `${outDir}/1440-07-failed.png` });
+mark("8. 모델 실패 → 경고 상자, 시트는 그대로. 아래 '이번 달 AI 크레딧 N 남음' 한 줄은 항상 보임");
 
 writeFileSync(`${outDir}/click-log.txt`, log.join("\n") + "\n");
 await browser.close();
