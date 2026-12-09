@@ -33,10 +33,6 @@
 
 .operator-permissions__item input {
   grid-area: check;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--color-accent);
 }
 
 .operator-permissions__label {

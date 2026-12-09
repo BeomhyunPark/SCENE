@@ -1,0 +1,97 @@
+/*
+ * 체크박스·라디오 공용 모양 (Figma SCENE Design System Checkbox 35:62, Radio 35:89).
+ * 네이티브 input을 그대로 두고 appearance:none + CSS로만 그려, 키보드·스크린리더 동작은 브라우저 기본 그대로다.
+ * 크기·모서리·색은 여기서만 정한다. 화면별 CSS는 배치(여백·정렬)만 맡는다.
+ */
+input[type="checkbox"],
+input[type="radio"] {
+  appearance: none;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  vertical-align: middle;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--color-border-control);
+  background: var(--color-bg-surface);
+  cursor: pointer;
+}
+
+input[type="checkbox"] {
+  border-radius: 4px;
+}
+
+input[type="radio"] {
+  border-radius: 50%;
+}
+
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+input[type="checkbox"]:checked,
+input[type="checkbox"]:indeterminate {
+  border-color: var(--color-selected-indicator);
+  background: var(--color-selected-indicator);
+}
+
+input[type="checkbox"]:checked::after {
+  content: "";
+  width: 9px;
+  height: 5px;
+  border-bottom: 2px solid var(--color-text-on-accent);
+  border-left: 2px solid var(--color-text-on-accent);
+  transform: translateY(-1px) rotate(-45deg);
+}
+
+input[type="checkbox"]:indeterminate::after {
+  content: "";
+  width: 10px;
+  height: 2px;
+  background: var(--color-text-on-accent);
+}
+
+input[type="radio"]:checked {
+  border-color: var(--color-selected-indicator);
+}
+
+input[type="radio"]:checked::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-selected-indicator);
+}
+
+input[type="checkbox"]:disabled,
+input[type="radio"]:disabled {
+  border-color: var(--color-border-default);
+  background: var(--color-action-primary-bg-disabled);
+  cursor: not-allowed;
+}
+
+input[type="checkbox"]:disabled:checked,
+input[type="checkbox"]:disabled:indeterminate {
+  border-color: var(--color-action-primary-on-disabled);
+  background: var(--color-action-primary-on-disabled);
+}
+
+input[type="checkbox"]:disabled:checked::after {
+  border-color: var(--color-bg-surface);
+}
+
+input[type="checkbox"]:disabled:indeterminate::after {
+  background: var(--color-bg-surface);
+}
+
+input[type="radio"]:disabled:checked {
+  border-color: var(--color-action-primary-on-disabled);
+}
+
+input[type="radio"]:disabled:checked::after {
+  background: var(--color-action-primary-on-disabled);
+}

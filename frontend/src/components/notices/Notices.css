@@ -85,11 +85,6 @@
   color: var(--color-chip-selected-text);
 }
 
-.notice-form__choice input {
-  margin: 0;
-  accent-color: var(--color-accent);
-}
-
 .notice-form__pinned {
   box-sizing: border-box;
   width: 100%;
@@ -355,10 +350,7 @@
 }
 
 .notice-form__toggle input {
-  width: 20px;
-  height: 20px;
   margin: 2px 0 0;
-  accent-color: var(--color-accent);
 }
 
 .notice-form__toggle > span {

@@ -418,9 +418,6 @@
 }
 
 .event-groups__member-lead input {
-  flex: none;
-  width: 16px;
-  height: 16px;
   margin: 0 2px 0 4px;
 }
 
