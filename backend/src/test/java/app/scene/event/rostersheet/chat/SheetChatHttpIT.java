@@ -211,6 +211,49 @@ class SheetChatHttpIT {
   }
 
   @Test
+  void theConversationGoesOutAndAnEditOfATabComesBackStyled() throws Exception {
+    Held e = openEvent();
+    model.answer =
+        r ->
+            new SheetChatModel.Reply(
+                new SheetChatModel.Proposal(
+                    "EDIT_TAB",
+                    "머리행을 굵게 했어요.",
+                    "",
+                    "",
+                    "요약",
+                    "",
+                    List.of(List.of("구분", "인원"), List.of("전체", "=COUNTA(참가자!A:A)")),
+                    List.of(new SheetChatModel.Format("A1:B1", true, "#e8f0fe", "", "")),
+                    List.of()),
+                900,
+                120);
+    String sheet = SheetContextTest.LEAKY.strip();
+    String withTabs = sheet.substring(0, sheet.length() - 1) + ",\"tabs\":[\"요약\"]}";
+    String body =
+        "{\"message\":\"디자인도 예쁘게\",\"sheet\":"
+            + withTabs
+            + ",\"history\":[{\"ask\":\"요약 탭 추천해줘\",\"kind\":\"TAB\",\"summary\":\"요약 탭이에요.\","
+            + "\"tabName\":\"요약\",\"applied\":true}],"
+            + "\"tabs\":[{\"name\":\"요약\",\"cells\":[[\"구분\",\"인원\"]]}]}";
+
+    ask(e.owner, e.eventId, body)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.kind").value("EDIT_TAB"))
+        .andExpect(jsonPath("$.tabName").value("요약"))
+        .andExpect(jsonPath("$.formats[0].range").value("A1:B1"))
+        .andExpect(jsonPath("$.formats[0].fill").value("#e8f0fe"));
+    SheetChatModel.Request sent = model.requests.getFirst();
+    assertThat(sent.history()).hasSize(1);
+    assertThat(sent.history().getFirst().applied()).isTrue();
+    assertThat(sent.tabs().getFirst().name()).isEqualTo("요약");
+
+    ask(e.owner, e.eventId, body.replace("\"kind\":\"TAB\"", "\"kind\":\"DROP\""))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("history"));
+  }
+
+  @Test
   void aTabProposalComesBackNamedAndUsedUpCreditsStopTheCall() throws Exception {
     Held e = openEvent();
     model.answer =
