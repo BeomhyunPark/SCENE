@@ -308,7 +308,7 @@ export function generatePreset(
           option("opt_group", "단체 이동 차량", { hidden: !transport.groupBus, showWhen: busIn }),
           option("opt_shuttle", "집회 차량", { hidden: !shuttle, showWhen: shuttleIn }),
           option("opt_car", "자차 (직접 운전)", { hidden: !transport.car }),
-          option("opt_ride", "자차 합승 (다른 사람 차를 타요)", { hidden: !transport.car }),
+          option("opt_ride", "카풀 (다른 사람 차를 타요)", { hidden: !transport.car }),
           option("opt_public", "대중교통", { hidden: !transport.publicTransit }),
           option("opt_support", "이동 지원 요청", { hidden: !transport.support }),
         ],

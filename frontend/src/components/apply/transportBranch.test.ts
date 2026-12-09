@@ -96,7 +96,7 @@ describe("transport branches by arrival and departure (#324, #328)", () => {
     expect(ride).not.toContain("CARPOOL_OFFER");
     expect(ride).not.toContain("TRANSPORT_OUT");
     expect(fieldOf(fields, id("TRANSPORT_IN")).config.options?.find((o) => o.optionId === "opt_ride")?.label).toBe(
-      "자차 합승 (다른 사람 차를 타요)",
+      "카풀 (다른 사람 차를 타요)",
     );
   });
 

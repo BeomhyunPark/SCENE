@@ -842,7 +842,7 @@ th[aria-sort="descending"] .roster__arrow {
   }
 }
 
-/* 묶어 보기 · 줄 간격 belong to the sheet (#842); they sit right of the 보기 방식 switch. */
+/* 분류 기준 · 줄 간격 belong to the sheet (#842); they sit right of the 보기 방식 switch. */
 .roster__layout-tools {
   display: flex;
   flex-wrap: wrap;
