@@ -19,7 +19,7 @@ import { TaskSuggestionPanel } from "./TaskSuggestionPanel";
 import { taskStatusLabel } from "./taskCopy";
 import { TaskCreateDrawer } from "./TaskCreateDrawer";
 import { TaskMonth } from "./TaskMonth";
-import { periodText } from "./taskMonth";
+import { byDateTime, leadTime, periodText } from "./taskMonth";
 import { localDate } from "./participant/scheduleNow";
 import "./EventTasks.css";
 import { RetryButton } from "./RetryButton";
@@ -161,7 +161,7 @@ function TaskList({
           </>
         ) : null}
         {tasks.data && view === "list" && tasks.data.items.length > 0 ? (
-          <TaskRows tasks={tasks.data.items} eventId={eventId} back={location.search} />
+          <TaskRows tasks={byDateTime(tasks.data.items)} eventId={eventId} back={location.search} />
         ) : null}
         {/* 업무를 만들 권한이 없으면 추천 목록도 보이지 않는다: 체크해도 추가할 수 없기 때문이다 (#667). */}
         {!canWrite ? null : open ? (
@@ -183,10 +183,15 @@ function TaskList({
 function TaskRows({ tasks, eventId, back }: { tasks: readonly TaskListItem[]; eventId: string; back: string }) {
   return (
     <ul className="event-tasks__rows">
-      {tasks.map((task) => (
+      {tasks.map((task) => {
+        const time = leadTime(task);
+        return (
         <li key={task.taskId}>
           <Link className="scene-press scene-press--card" to={`/events/${eventId}/tasks/${task.taskId}`} state={{ back }}>
-            <span className="event-tasks__title">{task.title}</span>
+            <span className="event-tasks__title">
+              {time ? <span className="event-tasks__time">{time}</span> : null}
+              {task.title}
+            </span>
             <span className="event-tasks__badge">{taskStatusLabel(task.status)}</span>
             <span className="event-tasks__meta">{assigneeSummary(task.assignees) ?? "담당 없음"}</span>
             {task.dueDate ? <span className="event-tasks__period">{periodText(task)}</span> : null}
@@ -198,7 +203,8 @@ function TaskRows({ tasks, eventId, back }: { tasks: readonly TaskListItem[]; ev
             <span className="scene-chevron scene-chevron--end" aria-hidden="true" />
           </Link>
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }

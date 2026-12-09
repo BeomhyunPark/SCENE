@@ -1,6 +1,8 @@
 package app.scene.event.task;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -13,7 +15,9 @@ public record TaskListItem(
     Checklist checklist,
     int version,
     LocalDate startDate,
-    LocalDate dueDate) {
+    LocalDate dueDate,
+    @JsonFormat(pattern = "HH:mm") LocalTime startTime,
+    @JsonFormat(pattern = "HH:mm") LocalTime dueTime) {
 
   public record Checklist(int done, int total) {}
 }

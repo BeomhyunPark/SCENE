@@ -72,6 +72,13 @@
   font: var(--scene-label-m);
 }
 
+/* #833: a timed task's time before its title. */
+.event-tasks__time {
+  margin-right: 6px;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 .event-tasks__meta {
   color: var(--color-text-secondary);
   font: var(--scene-caption-m);

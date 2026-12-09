@@ -911,7 +911,18 @@ curl -sS \
 
 체크 항목은 업무를 만들 때 `checklist`로만 넣는다(아래 `POST …/tasks`). 만든 뒤에 항목을 더하거나 바꾸는 HTTP는 없다. 항목 행이 없으면 `checklist.total`은 0이고, 0건은 완료 조건의 "모두 체크됨"을 만족한다.
 
-업무 목록의 `sort`는 받지 않는다. `sort`를 주면 `400`이다. 순서는 `taskId` 오름차순이다. `assignee`와 `status` 필터는 적용하지 않는다.
+업무 목록의 `sort`는 받지 않는다. `sort`를 주면 `400`이다. 순서는 `taskId` 오름차순이다. `assignee`와 `status` 필터는 적용하지 않는다. 달력·목록의 날짜·시각 순서는 화면이 정한다.
+
+#### 날짜와 시각
+
+업무의 날짜와 시각은 모두 선택이다(#475, #833). 행사와 같은 기준인 `Asia/Seoul`의 벽시계 값이고, 시간대나 오프셋은 붙이지 않는다.
+
+| 필드 | 규칙 |
+| --- | --- |
+| `startDate`, `dueDate` | `YYYY-MM-DD` 또는 `null`. 마감일만 있으면 하루짜리 업무다. 시작일이 있으면 마감일이 있어야 하고 시작일이 마감일보다 늦으면 안 된다. 어긋나면 필드는 `dueDate`다 |
+| `startTime`, `dueTime` | `HH:mm` 또는 `null`. 분은 `00`·`10`·`20`·`30`·`40`·`50`만 받는다. 초가 붙거나(`14:00:00`), 한 자리 시(`9:00`), 다른 분, 문자열이 아닌 값은 `400`이고 필드는 그 키다. 시각은 같은 쪽 날짜가 있을 때만 정할 수 있다(`startTime`은 `startDate`, `dueTime`은 `dueDate`). 없으면 그 날 하루 종일이다 |
+
+시작일과 마감일이 같고 두 시각이 모두 있으면 시작 시각이 마감 시각보다 늦을 수 없다(같은 시각은 된다). 어긋나면 필드는 `dueTime`이다. 날이 다르면 시각끼리 비교하지 않는다. 한쪽 시각만 있으면 다른 쪽은 하루 종일로 보아 어긋나지 않는다. DB 검사 `tasks_date_range`, `tasks_start_time_date`, `tasks_due_time_date`, `tasks_time_step`, `tasks_time_range`가 같은 규칙을 지킨다.
 
 ### `GET /api/v1/operator/events/{eventId}/tasks`
 
@@ -927,7 +938,11 @@ curl -sS \
     { "userId": "…", "displayName": "이두리", "primary": false }
   ],
   "checklist": { "done": 0, "total": 0 },
-  "version": 0
+  "version": 0,
+  "startDate": null,
+  "dueDate": "2027-01-10",
+  "startTime": null,
+  "dueTime": "14:00"
 }
 ```
 
@@ -939,9 +954,13 @@ curl -sS \
   "primaryAssigneeUserId": "…",
   "secondaryAssigneeUserIds": ["…"],
   "description": "인쇄소에 전화\n오후 3시 전 수령",
-  "checklist": ["출력", "배포"]
+  "checklist": ["출력", "배포"],
+  "dueDate": "2027-01-10",
+  "dueTime": "14:00"
 }
 ```
+
+`startDate`·`dueDate`·`startTime`·`dueTime`은 선택이다. 규칙은 위 [날짜와 시각](#날짜와-시각)을 따른다.
 
 `checklist`는 선택이다(DEC-100). 문자열 배열이고 최대 20개, 각 1~200자이며 앞뒤 공백은 잘린다. 순서대로 `position` 0부터 체크 안 된 항목이 업무와 같은 트랜잭션에서 만들어진다. 어긋나면 `400`이고 필드는 `checklist`다.
 
@@ -990,7 +1009,9 @@ curl -sS \
   },
   "outcome": null,
   "startDate": null,
-  "dueDate": null,
+  "dueDate": "2027-01-10",
+  "startTime": null,
+  "dueTime": "14:00",
   "description": null
 }
 ```
@@ -1009,9 +1030,10 @@ curl -sS \
 | `primaryAssigneeUserId` | UUID면 주 담당자를 바꾼다(부담당자였던 사람이면 부담당자에서 빠진다). `null`이면 주 담당자를 지우고, `secondaryAssigneeUserIds`를 함께 보내지 않으면 부담당자도 지운다. 생략하면 그대로다 |
 | `secondaryAssigneeUserIds` | 부담당자 전체를 이 배열로 바꾼다(순서·중복은 상관없다). `[]`이나 `null`이면 모두 지운다. 생략하면 그대로다. 합친 결과에 주 담당자가 없으면 `400` |
 | `status` | 문자열 `CANCELLED`만 받는다. 다른 상태로 바꾸는 값은 `400`이다 |
+| `startDate`, `dueDate`, `startTime`, `dueTime` | 값이면 바꾸고 `null`이면 지운다. 생략하면 그대로다. 저장된 값과 합친 뒤 [날짜와 시각](#날짜와-시각) 규칙을 본다. 날짜를 지우면서 그 시각을 보내지 않으면 시각도 함께 지운다 |
 | `description` | 생성과 같은 규칙(2000자, 줄바꿈 유지). 빈 문자열·공백뿐·`null`이면 내용을 지운다. 생략하면 그대로다 |
 
-제목이나 내용만 바뀌면 `version`은 그대로다. 주 담당자나 부담당자가 실제로 바뀌거나 실제로 `CANCELLED`로 바뀌면 `version`이 1 증가한다. 새 주 담당자(부담당자에서 올라온 사람 포함)와 원래 담당자가 아니던 새 부담당자에게 운영자 알림 `TASK_ASSIGNED`가 간다. 바꾼 본인과, 주 담당자에서 부담당자로 내려간 사람에게는 가지 않는다. 이미 취소된 업무에 다시 `CANCELLED`를 주면 상태 변화로 세지 않는다. 바뀌는 값이 없으면 저장하지 않고 현재 상세를 `200`으로 돌려준다.
+제목·내용·날짜·시각만 바뀌면 `version`은 그대로다. 주 담당자나 부담당자가 실제로 바뀌거나 실제로 `CANCELLED`로 바뀌면 `version`이 1 증가한다. 새 주 담당자(부담당자에서 올라온 사람 포함)와 원래 담당자가 아니던 새 부담당자에게 운영자 알림 `TASK_ASSIGNED`가 간다. 바꾼 본인과, 주 담당자에서 부담당자로 내려간 사람에게는 가지 않는다. 이미 취소된 업무에 다시 `CANCELLED`를 주면 상태 변화로 세지 않는다. 바뀌는 값이 없으면 저장하지 않고 현재 상세를 `200`으로 돌려준다.
 
 보관된 행사는 `409 EVENT_ARCHIVED`다. 이 409에는 `eventStatus`와 `task`가 있다. `task`는 상세에서 `title`과 `outcome`을 뺀 모양이다.
 

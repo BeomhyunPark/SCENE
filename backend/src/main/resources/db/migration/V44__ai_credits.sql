@@ -2,7 +2,7 @@
 -- call's input and output tokens weighted per model (scene.ai.credits). Months are Korean calendar
 -- months, kept as their first day, so a new month starts from zero with no job. Additive.
 --
--- V44 leaves V43 to #853, open at the time; V42 is #840.
+-- V42 is #840, V43 is #853.
 
 -- What each space has used in a month. One row per space and month; the charge is one atomic
 -- upsert, so calls at the same time never lose each other's credits.

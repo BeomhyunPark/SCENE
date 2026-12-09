@@ -17,6 +17,7 @@ import app.scene.event.task.param.TaskReopenUpdate;
 import app.scene.event.task.param.TaskStatusUpdate;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -83,9 +84,12 @@ public class TaskRepository {
       String title,
       LocalDate startDate,
       LocalDate dueDate,
+      LocalTime startTime,
+      LocalTime dueTime,
       String description) {
     return tasks.insert(
-        TaskInsert.of(id, spaceId, eventId, title, startDate, dueDate, description));
+        TaskInsert.of(
+            id, spaceId, eventId, title, startDate, dueDate, startTime, dueTime, description));
   }
 
   /** Assignees of one task by name (#834). Empty when nobody is assigned. */
@@ -142,6 +146,8 @@ public class TaskRepository {
       String status,
       LocalDate startDate,
       LocalDate dueDate,
+      LocalTime startTime,
+      LocalTime dueTime,
       String description,
       int versionDelta) {
     return tasks.updateFields(
@@ -153,6 +159,8 @@ public class TaskRepository {
             status,
             startDate,
             dueDate,
+            startTime,
+            dueTime,
             description,
             versionDelta));
   }

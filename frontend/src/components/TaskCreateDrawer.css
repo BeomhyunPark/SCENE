@@ -113,3 +113,8 @@
     padding: 16px;
   }
 }
+
+.task-create__label {
+  color: var(--color-text-primary);
+  font: var(--scene-body-s-strong);
+}

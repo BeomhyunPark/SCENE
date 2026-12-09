@@ -43,6 +43,32 @@ describe("mock patchTask on a cancelled task (#740)", () => {
   });
 });
 
+describe("mock task times (#833)", () => {
+  beforeEach(() => resetTaskStore());
+
+  it("rejects times the server rejects, on the same field", () => {
+    const create = (body: Record<string, unknown>) => createTask(EVENT, OWNER, { title: "시각", ...body });
+    expect(create({ dueDate: "2027-01-10", dueTime: "14:05" })).toMatchObject({ errors: [{ field: "dueTime" }] });
+    expect(create({ dueDate: "2027-01-10", dueTime: "14:00:00" })).toMatchObject({ errors: [{ field: "dueTime" }] });
+    expect(create({ dueTime: "14:00" })).toMatchObject({ errors: [{ field: "dueTime" }] });
+    expect(create({ startTime: "09:00", dueDate: "2027-01-10" })).toMatchObject({ errors: [{ field: "startTime" }] });
+    expect(create({ startDate: "2027-01-10", startTime: "15:00", dueDate: "2027-01-10", dueTime: "14:50" })).toMatchObject({
+      errors: [{ field: "dueTime" }],
+    });
+    expect(create({ startDate: "2027-01-10", startTime: "15:00", dueDate: "2027-01-11", dueTime: "08:00" })).toMatchObject({
+      startTime: "15:00",
+      dueTime: "08:00",
+    });
+  });
+
+  it("clears a time with its date and keeps the version on a time-only change", () => {
+    const created = createTask(EVENT, OWNER, { title: "시각", dueDate: "2027-01-10", dueTime: "14:00" });
+    if ("code" in created) throw new Error(created.code);
+    expect(patchTask(EVENT, created.taskId, OWNER, { dueTime: "16:40" })).toMatchObject({ dueTime: "16:40", version: 0 });
+    expect(patchTask(EVENT, created.taskId, OWNER, { dueDate: null })).toMatchObject({ dueDate: null, dueTime: null });
+  });
+});
+
 describe("mock assignees (#834)", () => {
   beforeEach(() => resetTaskStore());
   const MANAGER = localUsers[1].userId;

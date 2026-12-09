@@ -78,10 +78,16 @@ export type TaskProgress = {
 /** Optional period (#475): "YYYY-MM-DD". A due date alone is a one-day task; a start needs a due. */
 export type TaskDates = { startDate: string | null; dueDate: string | null };
 
+/**
+ * Optional times on those dates (#833): "HH:mm" on a 10-minute step, Asia/Seoul wall clock like the dates.
+ * A time needs its date; null is all day.
+ */
+export type TaskTimes = { startTime: string | null; dueTime: string | null };
+
 /** Free multi-line text up to {@link TASK_DESCRIPTION_MAX}. Null when empty. Detail only; the list does not carry it. */
 export const TASK_DESCRIPTION_MAX = 2000;
 
-export type TaskDetail = TaskProgress & { title: string; description: string | null } & TaskDates;
+export type TaskDetail = TaskProgress & { title: string; description: string | null } & TaskDates & TaskTimes;
 
 export type TaskListItem = {
   taskId: string;
@@ -90,7 +96,8 @@ export type TaskListItem = {
   assignees: TaskAssignee[];
   checklist: { done: number; total: number };
   version: number;
-} & TaskDates;
+} & TaskDates &
+  TaskTimes;
 
 export function listTasks(
   eventId: string,
@@ -110,6 +117,8 @@ export function createTask(
     secondaryAssigneeUserIds?: string[];
     startDate?: string | null;
     dueDate?: string | null;
+    startTime?: string | null;
+    dueTime?: string | null;
     description?: string;
     /** Unchecked items created with the task (DEC-100). */
     checklist?: string[];
@@ -121,6 +130,8 @@ export function createTask(
     secondaryAssigneeUserIds?: string[];
     startDate?: string | null;
     dueDate?: string | null;
+    startTime?: string | null;
+    dueTime?: string | null;
     description?: string;
     checklist?: string[];
   } = { title: input.title };
@@ -134,6 +145,9 @@ export function createTask(
   // Dates go only when set, so a plain create keeps its old body.
   if (input.startDate) body.startDate = input.startDate;
   if (input.dueDate) body.dueDate = input.dueDate;
+  // A time goes only with its date (#833).
+  if (input.startDate && input.startTime) body.startTime = input.startTime;
+  if (input.dueDate && input.dueTime) body.dueTime = input.dueTime;
   if (input.description?.trim()) body.description = input.description;
   return apiRequest(`/api/v1/operator/events/${eventId}/tasks`, { method: "POST", body });
 }
@@ -154,6 +168,8 @@ export function patchTask(
     startDate?: string | null;
     dueDate?: string | null;
     description?: string | null;
+    startTime?: string | null;
+    dueTime?: string | null;
   },
 ): Promise<TaskDetail> {
   return apiRequest(`/api/v1/operator/events/${eventId}/tasks/${taskId}`, {
