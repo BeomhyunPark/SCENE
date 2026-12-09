@@ -3,6 +3,17 @@
  * 네이티브 input을 그대로 두고 appearance:none + CSS로만 그려, 키보드·스크린리더 동작은 브라우저 기본 그대로다.
  * 크기·모서리·색은 여기서만 정한다. 화면별 CSS는 배치(여백·정렬)만 맡는다.
  */
+/*
+ * --choice-gap: 상자와 라벨 사이는 어디서나 8px.
+ * --choice-first-line: 라벨이 여러 줄이라 align-items:flex-start로 둘 때, 상자를 라벨 첫 줄의 가운데에 맞추는 위쪽 여백.
+ * 입력이 받은 글자 크기·줄 높이(1lh)에서 계산하므로 휴대폰 16px에서도 맞는다.
+ */
+:root {
+  --choice-size: 20px;
+  --choice-gap: 8px;
+  --choice-first-line: calc((1lh - var(--choice-size)) / 2);
+}
+
 input[type="checkbox"],
 input[type="radio"] {
   appearance: none;
@@ -11,8 +22,8 @@ input[type="radio"] {
   place-items: center;
   flex: none;
   vertical-align: middle;
-  width: 20px;
-  height: 20px;
+  width: var(--choice-size);
+  height: var(--choice-size);
   margin: 0;
   border: 1px solid var(--color-border-control);
   background: var(--color-bg-surface);
