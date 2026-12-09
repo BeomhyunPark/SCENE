@@ -24,6 +24,7 @@ import app.scene.event.lifecycle.OperatedEventRow;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
 import app.scene.space.notification.SpaceNotifications;
+import app.scene.space.plan.SpacePlans;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -63,6 +64,7 @@ public class OperatorEventCommandService {
   private final FormRepository formRows;
   private final OperatorFormService forms;
   private final SpaceNotifications spaceNotifications;
+  private final SpacePlans plans;
 
   public OperatorEventCommandService(
       OperatorAccess access,
@@ -73,7 +75,8 @@ public class OperatorEventCommandService {
       ParticipantFeedVersions feedVersions,
       FormRepository formRows,
       OperatorFormService forms,
-      SpaceNotifications spaceNotifications) {
+      SpaceNotifications spaceNotifications,
+      SpacePlans plans) {
     this.access = access;
     this.gate = gate;
     this.events = events;
@@ -83,6 +86,7 @@ public class OperatorEventCommandService {
     this.formRows = formRows;
     this.forms = forms;
     this.spaceNotifications = spaceNotifications;
+    this.plans = plans;
   }
 
   @Transactional
@@ -91,6 +95,7 @@ public class OperatorEventCommandService {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     ParsedCreate parsed = parseCreate(body);
+    plans.ensureCanCreateEvent(spaceId);
     UUID eventId = UUID.randomUUID();
     if (events.save(
             eventId,
