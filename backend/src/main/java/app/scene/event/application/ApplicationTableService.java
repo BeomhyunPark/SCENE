@@ -46,6 +46,8 @@ import tools.jackson.databind.json.JsonMapper;
  *       ADMIN. Others get no group.
  *   <li>Check-in is the arrival time, readable with the same access as the roster (DEC-071).
  *   <li>The operator memo (#335, DEC-075) is readable by every table reader.
+ *   <li>{@code seenRevision} is the reader's own: the revision they last opened on the detail
+ *       (#844).
  *   <li>Room is the latest room publication's (G5 #460, DEC-085 §10) from {@link RoomDesk},
  *       readable by every table reader like the published group the participants see.
  * </ul>
@@ -64,6 +66,7 @@ public class ApplicationTableService {
   private final ApplicationStatusChanges statuses;
   private final RoomDesk roomDesk;
   private final ArrivalRoster arrivals;
+  private final ApplicationSeenRevisions seen;
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
   private final JsonMapper json;
@@ -78,6 +81,7 @@ public class ApplicationTableService {
       ApplicationStatusChanges statuses,
       RoomDesk roomDesk,
       ArrivalRoster arrivals,
+      ApplicationSeenRevisions seen,
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
       JsonMapper json,
@@ -90,6 +94,7 @@ public class ApplicationTableService {
     this.statuses = statuses;
     this.roomDesk = roomDesk;
     this.arrivals = arrivals;
+    this.seen = seen;
     this.permissions = permissions;
     this.auditLogs = auditLogs;
     this.json = json;
@@ -161,6 +166,7 @@ public class ApplicationTableService {
     // The 현장 운영 roster's standing, read to the second like the roster (DEC-091 Follow-up 3).
     ArrivalRoster.Snapshot arrival =
         arrivals.read(spaceId, eventId, clock.instant().truncatedTo(ChronoUnit.SECONDS));
+    Map<UUID, Integer> seenRevisions = seen.byParticipant(spaceId, eventId, actorId);
     List<ApplicationTable.Row> rows = new ArrayList<>();
     for (ApplicationRow row : applications.listSubmitted(spaceId, eventId)) {
       ApplicationTableState state = states.get(row.applicationId());
@@ -181,6 +187,7 @@ public class ApplicationTableService {
               stored.getOrDefault(row.applicationId(), ApplicationOperation.empty()),
               state == null ? 1 : state.revision(),
               state == null ? null : state.revisedBy(),
+              state == null ? 0 : seenRevisions.getOrDefault(state.participantId(), 0),
               state != null && state.addedByOperator(),
               stay.room() == null
                   ? null

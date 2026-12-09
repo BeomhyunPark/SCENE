@@ -1329,6 +1329,8 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 참가 현황 표의 행에는 `revisedBy`도 있다(#437). 지금 revision을 누가 저장했는지이고 참가자가 첫 신청을 냈으면(`revision` 1) `null`, 참가자가 고쳤으면 `PARTICIPANT`, 운영자가 고쳤으면 `OPERATOR`다. `addedByOperator`는 그 참가자의 첫 revision을 운영자가 저장했으면(직접 추가, [DEC-088](../../docs/product/PRODUCT_DECISIONS.md) §3) 고친 뒤에도 `true`다. 화면은 `revision`이 1보다 크면 "수정됨", `addedByOperator`면 "직접 추가"를 함께 그린다(#699). 그 행의 `submittedAt`은 마지막 수정 시각이다.
 
+`seenRevision`은 읽는 운영자 자신이 신청 한 건 조회(`GET …/applications/{applicationId}`)로 열어 본 그 참가자의 가장 높은 revision이고, 연 적이 없으면 `0`이다(#844). 한 건 조회가 열 때마다 기록하며 낮은 revision을 열어도 내려가지 않는다. 화면은 `revision > 1`이고 `revision > seenRevision`일 때만 "수정됨"을 그리고 "수정" 열의 거르기·세기·정렬도 같은 기준이다. 운영자마다 따로이고, 행사 데이터가 아닌 읽음 표시라 끝난·보관된 행사에서도 기록하며(#802 쓰기 제한 밖) 감사 기록과 내보내기(CSV)에 넣지 않는다.
+
 한 건 조회의 `withdrawal`은 그 신청이 참가자의 마지막 revision이고 `WITHDRAWN`일 때 `{ "withdrawnAt", "withdrawnBy", "withdrawnByDisplayName", "reason", "reapplyBlocked" }`이고, 아니면 `null`이다([신청 취소와 되돌리기](#신청-취소와-되돌리기)). `reason`은 운영자 화면에만 보인다.
 
 ### `GET /api/v1/operator/events/{eventId}/applications/{applicationId}/revisions`

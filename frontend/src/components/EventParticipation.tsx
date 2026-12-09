@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { BackLink } from "./BackLink";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
-import { ApplicantsExport } from "./ApplicantsExport";
 import { ButtonLink } from "./ButtonLink";
 import { OperatorShell } from "./OperatorShell";
 import { getApplicationTable, type TableRow } from "../api/applications";
@@ -35,10 +34,12 @@ export function EventParticipation() {
 
 function Applicants({
   eventId,
+  eventName,
   eventStatus,
   empty,
 }: {
   eventId: string;
+  eventName: string;
   eventStatus: LifecycleStatus;
   empty: ReactNode;
 }) {
@@ -75,12 +76,7 @@ function Applicants({
   }
   const total = table.data.rows.length;
   if (total === 0 && table.data.withdrawn.length === 0) {
-    return (
-      <>
-        {empty}
-        <ApplicantsExport eventId={eventId} total={0} />
-      </>
-    );
+    return <>{empty}</>;
   }
   // 수정 (#337) shows for anyone who can change something in the drawer: the memo or the group.
   const effective = permissions.data?.effective ?? [];
@@ -98,6 +94,7 @@ function Applicants({
         eventId={eventId}
         table={table.data}
         mayWrite={effective.includes("PARTICIPANT_WRITE") && eventStatus !== "ENDED" && eventStatus !== "ARCHIVED"}
+        exportXlsx={effective.includes("DATA_EXPORT") ? { eventName } : undefined}
         onEdit={mayEdit ? (row: TableRow) => setEditing(row.applicationId) : undefined}
         withdrawnPanel={
           <WithdrawnList
@@ -115,7 +112,6 @@ function Applicants({
             >
               신청서 설정
             </Link>
-            <ApplicantsExport eventId={eventId} total={total} />
             {/* 신청 주소·참가자 주소와 QR (#497): behind one button instead of under the roster. */}
             <AddressButton eventId={eventId} />
             {/* 참가자 직접 추가 (DEC-088 §3): also after applications close and at the 현장 desk. */}
@@ -176,6 +172,7 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
             The "참가자를 받는 방법" cards are gone (#656): they all led to the same 신청서 설정. */}
         <Applicants
           eventId={eventId}
+          eventName={event.name}
           eventStatus={event.lifecycleStatus}
           empty={
             <>
