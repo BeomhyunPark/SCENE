@@ -28,6 +28,7 @@ export function ConfirmDialog({
   onClose,
   touch = false,
   scroll = false,
+  portrait = false,
 }: {
   title: string;
   children: ReactNode;
@@ -41,6 +42,8 @@ export function ConfirmDialog({
   touch?: boolean;
   /** Long bodies scroll inside the panel so the footer stays reachable on a phone. */
   scroll?: boolean;
+  /** A 3:4 portrait panel for one roster seen large, such as a group on 조 편성. */
+  portrait?: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -90,7 +93,7 @@ export function ConfirmDialog({
     <div className="confirm-dialog">
       <div
         ref={dialogRef}
-        className={scroll ? "confirm-dialog__panel confirm-dialog__panel--scroll" : "confirm-dialog__panel"}
+        className={`confirm-dialog__panel${scroll ? " confirm-dialog__panel--scroll" : ""}${portrait ? " confirm-dialog__panel--portrait" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"

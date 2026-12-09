@@ -59,7 +59,7 @@ async function openAs(userIndex: number, status: "DRAFT" | "ACTIVE" | "ENDED" | 
       <App />
     </MemoryRouter>,
   );
-  await screen.findByText(/^배정 \d/, {}, WAIT);
+  await screen.findByText(/^전체 \d+ · 배정 \d/, {}, WAIT);
 }
 
 function card(name: string): HTMLElement {
@@ -92,7 +92,7 @@ async function idle() {
 }
 
 function summary(): string {
-  return within(screen.getByRole("region", { name: "편성 현황" })).getByText(/^배정 \d/).textContent ?? "";
+  return within(screen.getByRole("region", { name: "편성 현황" })).getByText(/^전체 \d+ · 배정 \d/).textContent ?? "";
 }
 
 describe("group board (#301)", () => {
@@ -105,8 +105,7 @@ describe("group board (#301)", () => {
 
     expect(summary()).toContain("배정 3 · 미배정 7");
     const group = await findCard("1조");
-    expect(within(group).getByText("3명")).toBeInTheDocument();
-    expect(within(group).getByText("성별 남 1 · 여 1 · 응답 없음 1")).toBeInTheDocument();
+    expect(within(group).getByText("3명 · 남 1 · 여 1 · 응답 없음 1")).toBeInTheDocument();
     expect(within(group).getByText("전체 참석 2")).toBeInTheDocument();
     expect(within(group).getByText("또래 94 1 · 95 2")).toBeInTheDocument();
     expect(within(group).getByText("부분 참석 1")).toBeInTheDocument();
@@ -119,6 +118,15 @@ describe("group board (#301)", () => {
     ]);
     expect(within(members[1]).getByRole("button", { name: "95 김하람 조장 해제" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("♥ = 조장 · 이름 칸 색: 남 파랑, 여 분홍")).toBeInTheDocument();
+
+    // 크게 보기: the same members in a dialog, with 조장 and each person's 소속, then closed again.
+    fireEvent.click(within(group).getByRole("button", { name: "1조 크게 보기" }));
+    const large = screen.getByRole("dialog", { name: "1조" });
+    const rows = within(within(large).getByRole("list", { name: "1조 조원" })).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[1]).getByRole("img", { name: "조장" })).toBeInTheDocument();
+    fireEvent.click(within(large).getByRole("button", { name: "닫기" }));
+    expect(screen.queryByRole("dialog", { name: "1조" })).not.toBeInTheDocument();
 
     expect(screen.getByRole("heading", { name: "미배정 참가자 7명" })).toBeInTheDocument();
     expect(within(pool()).getByText("96 박서준")).toBeInTheDocument();
@@ -433,7 +441,7 @@ describe("group board (#301)", () => {
     const heading = screen.getByRole("heading", { name: /^미배정 참가자 \d+명$/ });
     const count = Number(heading.textContent!.match(/(\d+)명/)![1]);
     expect(count).toBeGreaterThan(5);
-    fireEvent.click(screen.getByRole("checkbox", { name: "보이는 사람 모두 고르기" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "전체 선택" }));
     fireEvent.click(within(card("3조")).getByRole("button", { name: `고른 ${count}명 이 조로 보내기` }));
     expect(await screen.findByText(`${count}명을 3조로 보냈어요.`, {}, WAIT)).toBeInTheDocument();
     await waitFor(() => expect(summary()).toContain(`배정 ${count}`), WAIT);
@@ -495,7 +503,7 @@ describe("group publish (#302)", () => {
     fireEvent.click(publishButton());
     expect(within(dialog()).getByText("바뀐 내용 없음")).toBeInTheDocument();
     fireEvent.click(within(dialog()).getByRole("button", { name: "공개" }));
-    expect(await screen.findByText("참가자에게 보이는 조 편성과 같아서 새로 공개하지 않았어요.", {}, WAIT)).toHaveAttribute("role", "status");
+    expect((await screen.findByText("참가자에게 보이는 조 편성과 같아서 새로 공개하지 않았어요.", {}, WAIT)).closest("p")).toHaveAttribute("role", "status");
   });
 
   it("publishes at once when everyone is assigned", async () => {

@@ -182,3 +182,8 @@ export function RowsComfortableIcon(props: IconProps) {
 export function RowsCompactIcon(props: IconProps) {
   return <Svg {...props} d="M3.5 4H16.5M3.5 7H16.5M3.5 10H16.5M3.5 13H16.5M3.5 16H16.5" />;
 }
+
+/** 바깥 두 모서리 화살표: 조 카드를 크게 보기. */
+export function ExpandIcon(props: IconProps) {
+  return <Svg {...props} d="M11.75 3.75H16.25V8.25M16.25 3.75L11 9M8.25 16.25H3.75V11.75M3.75 16.25L9 11" />;
+}

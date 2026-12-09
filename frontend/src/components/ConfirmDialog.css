@@ -17,6 +17,19 @@
   background: var(--color-bg-surface);
 }
 
+/* 3:4 세로 비율. 창이 낮으면 높이에 맞춰 폭도 함께 줄어 비율을 지킨다. */
+.confirm-dialog__panel--portrait {
+  box-sizing: border-box;
+  width: min(600px, 100%, calc((100dvh - 48px) * 3 / 4));
+  aspect-ratio: 3 / 4;
+  max-height: calc(100dvh - 48px);
+}
+
+/* 본문이 남는 높이를 채워 닫기 버튼은 늘 창 맨 아래에 놓인다. */
+.confirm-dialog__panel--portrait .confirm-dialog__body {
+  flex: 1 1 auto;
+}
+
 .confirm-dialog__panel--scroll {
   display: flex;
   flex-direction: column;
