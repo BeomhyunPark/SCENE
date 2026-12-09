@@ -318,11 +318,11 @@ export function ApplicantTable({
             {layout === "sheet" && !openTab ? (
               <div className="roster__layout-tools">
                 <label className="roster__field roster__field--inline">
-                  묶어 보기
+                  분류 기준
                   <Select
                     value={groupBy?.id ?? ""}
                     options={[
-                      { value: "", label: "묶지 않음" },
+                      { value: "", label: "없음" },
                       ...columns.filter((column) => column.countable).map((column) => ({ value: column.id, label: column.label })),
                     ]}
                     onChange={(value) => update({ groupBy: value || null })}
