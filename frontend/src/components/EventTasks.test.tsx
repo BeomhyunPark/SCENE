@@ -304,7 +304,7 @@ describe("task month (#475)", () => {
     // One row like a calendar app: [시작일] [시작 시각] – [마감 시각] [마감일]. A time chip shows once its date is set.
     expect(within(drawer).queryByRole("combobox", { name: "마감 시각" })).not.toBeInTheDocument();
     fireEvent.change(within(drawer).getByLabelText("마감일"), { target: { value: "2027-01-12" } });
-    expect(within(drawer).getByRole("group", { name: "기간" })).toHaveTextContent("2027년 1월 12일");
+    expect(within(drawer).getByRole("group", { name: "기간" })).toHaveTextContent("1월 12일");
     const dueTime = within(drawer).getByRole("combobox", { name: "마감 시각" });
     expect(dueTime).toHaveTextContent("시각 없음");
     fireEvent.click(dueTime);

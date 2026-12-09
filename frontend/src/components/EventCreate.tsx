@@ -269,7 +269,7 @@ export function DateField({
           id={id}
           readOnly
           value={value ? formatSceneDate(value) : ""}
-          placeholder="2026. 10. 24"
+          placeholder="YYYY. M. D"
           onClick={open}
           onKeyDown={openFromKey}
         />
