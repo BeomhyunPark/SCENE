@@ -210,3 +210,20 @@ export function clockText(time: string): string {
   const half = hour < 12 ? "오전" : "오후";
   return `${half} ${hour % 12 === 0 ? 12 : hour % 12}:${time.slice(3, 5)}`;
 }
+
+/** 날짜와 시각을 글자로 든 입력 값 (비어 있으면 ""). */
+export type ScheduleTimes = { startDate: string; dueDate: string; startTime: string; dueTime: string };
+
+/** 종일을 끌 때 시각 칸이 처음 갖는 값. 시각이 비어 있는 채로는 보이지 않으므로 날짜가 있는 쪽에만 채운다. */
+export const DEFAULT_START_TIME = "09:00";
+export const DEFAULT_DUE_TIME = "10:00";
+
+/** 종일을 끈 때의 시각: 날짜가 있는 쪽에 비어 있는 시각을 채운다. 종일이면 시각을 모두 비운다. */
+export function withAllDay(value: ScheduleTimes, allDay: boolean): ScheduleTimes {
+  if (allDay) return { ...value, startTime: "", dueTime: "" };
+  return {
+    ...value,
+    startTime: value.startDate ? value.startTime || DEFAULT_START_TIME : "",
+    dueTime: value.dueDate ? value.dueTime || DEFAULT_DUE_TIME : "",
+  };
+}

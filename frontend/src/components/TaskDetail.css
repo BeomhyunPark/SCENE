@@ -267,3 +267,9 @@ input.task-detail__title:focus-visible {
 .task-detail__prop .task-schedule {
   --task-schedule-height: 40px;
 }
+
+.task-detail__label-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}

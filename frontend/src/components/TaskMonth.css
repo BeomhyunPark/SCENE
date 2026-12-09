@@ -1,6 +1,7 @@
 /* 준비 업무 월 달력 (#475), after Venture Calendar Monthly (853:86993) in SCENE tokens: grey weekday
    bar, bordered six-week grid, task bars on the days they cover. Colour is state only (SCENE DS 65:25). */
 .task-month {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -205,9 +206,25 @@
 }
 
 .task-month__more {
-  margin: 0 8px;
+  align-self: flex-start;
+  margin: 0 6px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
   color: var(--color-text-secondary);
   font: var(--scene-caption-m);
+  cursor: pointer;
+}
+
+.task-month__more:hover {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}
+
+.task-month__more:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
 }
 
 /* Phones: the month as a list by day. */

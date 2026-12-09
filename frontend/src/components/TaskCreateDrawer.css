@@ -118,3 +118,9 @@
   color: var(--color-text-primary);
   font: var(--scene-body-s-strong);
 }
+
+.task-create__label-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}

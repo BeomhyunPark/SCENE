@@ -304,10 +304,21 @@ describe("task detail", () => {
     fireEvent.change(due, { target: { value: "2027-01-13" } });
     fireEvent.blur(due, { relatedTarget: null });
     expect(await screen.findByRole("status")).toHaveTextContent("기간을 저장했어요.");
-    fireEvent.click(screen.getByRole("combobox", { name: "마감 시각" }));
+    // 종일을 끄면 시각 칸이 나오고 바로 저장된다. 켜면 시각을 지운다.
+    expect(screen.getByRole("checkbox", { name: "종일" })).toBeChecked();
+    expect(screen.queryByRole("combobox", { name: "마감 시각" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "종일" }));
+    await waitFor(() => expect(operatorRequests.filter((request) => request.method === "PATCH").at(-1)?.body).toEqual({ startDate: null, dueDate: "2027-01-13", dueTime: "10:00" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "마감 시각" }));
     fireEvent.click(screen.getByRole("option", { name: "오후 2:00" }));
     await waitFor(() => expect(operatorRequests.filter((request) => request.method === "PATCH").at(-1)?.body).toEqual({ startDate: null, dueDate: "2027-01-13", dueTime: "14:00" }));
     await waitFor(() => expect(screen.getByRole("combobox", { name: "마감 시각" })).toHaveTextContent("오후 2:00"));
+    // 시각이 있는 업무는 종일이 꺼져 있고, 다시 켜면 시각을 지운다 (시각이 null이면 종일).
+    expect(screen.getByRole("checkbox", { name: "종일" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "종일" }));
+    await waitFor(() => expect(operatorRequests.filter((request) => request.method === "PATCH").at(-1)?.body).toEqual({ startDate: null, dueDate: "2027-01-13", dueTime: null }));
+    await waitFor(() => expect(screen.queryByRole("combobox", { name: "마감 시각" })).not.toBeInTheDocument());
+    expect(screen.getByRole("checkbox", { name: "종일" })).toBeChecked();
   });
 
   it("saves the period when both date fields are left, and waits for a due date after a start", async () => {

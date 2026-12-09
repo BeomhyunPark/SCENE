@@ -144,3 +144,22 @@
     width: 100px;
   }
 }
+
+/* "기간" 제목 옆의 종일 체크박스. 서랍의 `.task-create__field input`(칸 폭·높이)보다 세게 적어 체크박스는 작게 둔다. */
+.task-schedule__allday {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-primary);
+  font: var(--scene-body-s);
+  cursor: pointer;
+}
+
+.task-schedule__allday input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-bg-brand, currentColor);
+  cursor: pointer;
+}
