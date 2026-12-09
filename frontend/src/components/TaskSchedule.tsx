@@ -1,7 +1,7 @@
 import { useRef, type FocusEvent, type KeyboardEvent } from "react";
 import { Select } from "./Select";
 import { taskTimeOptions } from "./taskCopy";
-import { longDate } from "./taskMonth";
+import { monthDay } from "./taskMonth";
 import "./TaskSchedule.css";
 
 export type ScheduleDraft = { startDate: string; dueDate: string; startTime: string; dueTime: string };
@@ -111,14 +111,7 @@ function DateChip({
   return (
     <span className={`task-schedule__chip task-schedule__date${value ? "" : " task-schedule__chip--empty"}`}>
       <span aria-hidden="true">
-        {value ? (
-          <>
-            <span className="task-schedule__year">{longDate(value).split(" ")[0]} </span>
-            {longDate(value).split(" ").slice(1).join(" ")}
-          </>
-        ) : (
-          empty
-        )}
+        {value ? monthDay(value) : empty}
       </span>
       <input
         ref={input}

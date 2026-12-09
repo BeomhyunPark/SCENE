@@ -49,6 +49,8 @@ describe("조직 알림 (#604)", () => {
     await login({ userId: OWNER });
     openApp("/notifications");
     expect(await screen.findByText(/아직 알림이 없어요/, undefined, WAIT)).toBeInTheDocument();
+    // 읽을 알림이 없으면 회색 비활성 버튼을 남기지 않는다 (#871).
+    expect(screen.queryByRole("button", { name: "모두 읽음" })).not.toBeInTheDocument();
   });
 
   it("is for the OWNER only: an ADMIN has no 알림 menu and the address says why", async () => {

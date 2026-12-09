@@ -238,13 +238,13 @@
 .setup-card__check {
   display: inline-flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--choice-gap);
   font: var(--scene-body-m);
   letter-spacing: 0;
 }
 
 .setup-card__check input {
-  margin-top: 4px;
+  margin-top: var(--choice-first-line);
 }
 
 .setup-card__check small {

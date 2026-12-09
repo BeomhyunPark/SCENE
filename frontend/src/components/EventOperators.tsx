@@ -1,4 +1,3 @@
-import { BackLink } from "./BackLink";
 import { withJosa } from "./josa";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -79,9 +78,6 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
       eventName={event.name}
       eventHref={`/events/${eventId}`}
       framed
-      leading={
-        <BackLink to={`/events/${eventId}`} label="행사로" />
-      }
     >
       <div className="event-home">
         <section className="event-home__applicants" aria-labelledby="operators-title">

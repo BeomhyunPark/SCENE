@@ -24,7 +24,7 @@ const FILTERS: { status: NoticeStatus; label: string; empty: string }[] = [
   { status: "ARCHIVED", label: "보관", empty: "보관한 공지가 없어요." },
 ];
 
-/** The operator frame every notice screen shares: the event menus and a back arrow. */
+/** The operator frame every notice screen shares: the event menus and, below the list, a back arrow. */
 export function NoticeShell({
   event,
   spaceName,
@@ -36,8 +36,9 @@ export function NoticeShell({
   event: EventDetail;
   spaceName?: string;
   title: string;
-  back: string;
-  backLabel: string;
+  /** Where ← goes and what it reads; none on the notice list, a sidebar menu (#873). */
+  back?: string;
+  backLabel?: string;
   children: ReactNode;
 }) {
   const eventHref = `/events/${event.eventId}`;
@@ -48,9 +49,7 @@ export function NoticeShell({
       eventName={event.name}
       eventHref={eventHref}
       framed
-      leading={
-        <BackLink to={back} label={backLabel} />
-      }
+      leading={back && backLabel ? <BackLink to={back} label={backLabel} /> : undefined}
     >
       {children}
     </OperatorShell>
@@ -108,7 +107,7 @@ function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: stri
   const pinnable = access.canWrite && filter.status === "PUBLISHED";
 
   return (
-    <NoticeShell event={event} spaceName={spaceName} title="공지" back={`/events/${eventId}`} backLabel="행사 홈">
+    <NoticeShell event={event} spaceName={spaceName} title="공지">
       <div className="notices">
         <div className="notices__head">
           {/* Only the pinned count; who sees a notice is chosen per notice (#495). */}

@@ -26,17 +26,13 @@
     "check label tag"
     ". hint hint";
   align-items: center;
-  column-gap: 10px;
+  column-gap: var(--choice-gap);
   padding: 8px 0;
   border-bottom: 1px solid var(--color-border-default);
 }
 
 .operator-permissions__item input {
   grid-area: check;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--color-accent);
 }
 
 .operator-permissions__label {

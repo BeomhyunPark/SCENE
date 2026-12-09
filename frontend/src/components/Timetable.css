@@ -308,6 +308,17 @@
   background: var(--color-danger-fg);
 }
 
+/* Several days side by side (#873): reaching left into the gutter would cross the day before. Here it spans
+   today's column alone, still under the blocks. */
+.timetable--multi .timetable__now {
+  left: 0;
+}
+
+/* The dot sits in the 8px gap before the column, so a block at the column's left edge does not hide it. */
+.timetable--multi .timetable__now::before {
+  left: -9px;
+}
+
 /* Free time can be tapped or dragged to add an item. */
 .timetable__column--pick {
   cursor: cell;

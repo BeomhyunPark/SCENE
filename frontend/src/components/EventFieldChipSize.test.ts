@@ -19,7 +19,7 @@ describe("현장 운영 칩의 누르는 자리 (#706)", () => {
     expect(phoneRule(".event-field__filters")).toMatch(/gap:\s*8px/);
   });
 
-  it("휴대폰에서 '확인 HH:MM' 칩은 줄 높이 16px에 위아래 12px로 40px이다", () => {
+  it("휴대폰에서 'HH:MM 기준' 글자 버튼은 줄 높이 16px에 위아래 12px로 40px이다", () => {
     expect(phoneRule(".event-field__read")).toMatch(/padding:\s*12px 10px/);
     expect(css).toMatch(/\.event-field__read \{[^}]*font:[^;]*\/16px/);
   });

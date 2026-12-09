@@ -253,12 +253,8 @@
 }
 
 .event-home__count {
-  padding: 4px 6px;
-  border-radius: 4px;
-  background: var(--color-bg-subtle);
   color: var(--color-text-secondary);
-  font: var(--scene-label-s);
-  letter-spacing: 0;
+  font: var(--scene-label-m);
 }
 
 .event-home__applicant-rows {

@@ -7,7 +7,6 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 import { useParams } from "react-router";
-import { BackLink } from "./BackLink";
 import searchIcon from "../assets/icon-search.svg";
 import {
   CANCEL_REASON_MAX,
@@ -260,7 +259,10 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
 
   const items = roster.data?.pages.flatMap((page) => page.items) ?? [];
   const total = roster.data?.pages[0]?.page.totalItems ?? 0;
-  const context = [spaceName ?? "", eventContext(event)].filter(Boolean).join(" · ");
+  // 한 날짜("2027년 1월 24일")는 줄이 바뀌어도 가운데서 꺾이지 않게 붙여 둔다.
+  const context = [spaceName ?? "", eventContext(event).replace(/(\d+년) (\d+월) (\d+일)/g, "$1\u00a0$2\u00a0$3")]
+    .filter(Boolean)
+    .join(" · ");
 
   // TL01 (desktop): the card picked in the queue, else the first one on screen.
   const queueItems = groupsReadable ? (rosterAll.data ?? []) : items;
@@ -294,9 +296,6 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventName={event.name}
       eventHref={eventHref}
       framed
-      leading={
-        <BackLink to={eventHref} label="행사 홈" />
-      }
     >
       <div className="event-field">
         {/* OM01 622:12·622:13 and the "확인 14:50" chip (622:10): the time of the last read, tap to read now (#408). */}

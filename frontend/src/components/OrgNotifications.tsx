@@ -69,12 +69,12 @@ export function OrgNotifications() {
       spaceName={space?.name}
       framed
       action={
-        owner ? (
+        owner && unread > 0 ? (
           <Button
             type="button"
             variant="secondary"
             size={40}
-            disabled={unread === 0 || read.isPending || items.length === 0}
+            disabled={read.isPending || items.length === 0}
             onClick={() => read.mutate({ upToSeq: items[0].seq })}
           >
             모두 읽음

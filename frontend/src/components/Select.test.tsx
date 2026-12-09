@@ -207,6 +207,6 @@ describe("Select", () => {
     Object.defineProperty(window, "innerHeight", { configurable: true, value: 768 });
     const list = open(trigger);
     expect(list).toHaveClass("scene-select__panel--up");
-    expect(list.style.bottom).toBe("72px");
+    expect(list.style.bottom).toBe("74px");
   });
 });

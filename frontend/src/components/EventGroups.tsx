@@ -6,7 +6,6 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { BackLink } from "./BackLink";
 import { withJosa } from "./josa";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
@@ -134,9 +133,6 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
       eventName={event.name}
       eventHref={eventHref}
       framed
-      leading={
-        <BackLink to={eventHref} label="행사 홈" />
-      }
     >
       <div className="event-groups">
         {board.data ? (

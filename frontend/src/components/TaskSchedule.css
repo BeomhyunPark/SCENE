@@ -138,12 +138,8 @@
   text-overflow: ellipsis;
 }
 
-/* 상세 옆 칸처럼 아주 좁으면 연도를 빼고(행사 업무는 거의 같은 해다) 시각 칸을 줄여 한 줄에 둔다. */
+/* 상세 옆 칸처럼 아주 좁으면 시각 칸을 줄여 한 줄에 둔다. */
 @container (max-width: 320px) {
-  .task-schedule__year {
-    display: none;
-  }
-
   .task-schedule .task-schedule__side .task-schedule__chip:not(.task-schedule__date) {
     width: 100px;
   }
