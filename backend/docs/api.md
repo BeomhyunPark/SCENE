@@ -4007,14 +4007,22 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 }
 ```
 
-- `text` 1–6,000자(앞뒤 공백은 자른다). 결과는 앞에서 100줄까지. 0줄일 수 있다.
-- 밖으로 가는 것: 행사 이름, 행사 기간(일차마다 `N일차 YYYY-MM-DD M월 D일 (요일)`), 붙여 넣은 글. 글의 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 결과의 제목·장소에서 되돌린다.
+사진으로 받은 일정표(DEC-104 Follow-up 2026-12-09, #884):
+
+```json
+{ "text": "", "images": [ { "mediaType": "image/jpeg", "data": "/9j/4AAQSkZJRg…" } ] }
+```
+
+- `text` 0–6,000자(앞뒤 공백은 자른다), `images` 0–5장. **둘 중 하나는 있어야 한다**(둘 다 없으면 `400`, `field: text`). 함께 보내도 된다. 결과는 앞에서 100줄까지. 0줄일 수 있다.
+- `images[]`: `mediaType`은 `image/jpeg`·`image/png`·`image/webp`, `data`는 base64(앞에 `data:` 없음). 한 장 디코딩 뒤 3MB까지, 첫 바이트가 `mediaType`과 맞아야 한다. 어긋나면 `400 VALIDATION_FAILED`(`errors[0].field: images`)이고 모델을 부르지 않으며 하루 상한도 세지 않는다. 화면은 긴 변 1,568px JPEG로 줄여 보낸다. nginx는 이 주소만 본문 21MB·대기 120초다.
+- 사진은 저장하지 않는다. 이 요청 동안만 메모리에 있고 Messages API image 블록으로 한 번 보낸 뒤 버린다.
+- 밖으로 가는 것: 행사 이름, 행사 기간(일차마다 `N일차 YYYY-MM-DD M월 D일 (요일)`), 붙여 넣은 글, 사진. 글의 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 결과의 제목·장소에서 되돌린다. **사진 속 연락처는 가릴 수 없어 그대로 나간다.**
 - `day`·`startTime`·`endTime`은 서버 코드가 모델의 글자를 읽어 정한 값이다(DEC-104 §3). 읽지 못했거나 기간 밖이면 `null`이고 `problems`에 이유가 있다. `original`은 모델이 쓴 글자 그대로다.
 - `problems`: `DAY_UNKNOWN`, `DAY_OUT_OF_PERIOD`, `START_UNKNOWN`, `END_UNKNOWN`, `END_NOT_AFTER_START`(끝이 시작과 같거나 빠름), `TITLE_REQUIRED`, `TITLE_TOO_LONG`(100자), `PLACE_TOO_LONG`(100자). `category`는 일곱 분류 중 하나(모르면 `OTHER`).
 - 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 일정 쓰기와 같은 `404`·`403 FORBIDDEN`(`SCHEDULE_WRITE`)·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED`·`409 CONFLICT`(`reason: EVENT_PERIOD_REQUIRED`) → `400 VALIDATION_FAILED`(`errors[0].field: text`) → `429 AI_DAILY_LIMIT`(`scope`) → `502 AI_FAILED`.
-- 하루 상한은 공지 다듬기와 같은 설정값(행사 30·공간 100번)을 기능 `SCHEDULE_PASTE`로 따로 센다. 모델을 부르기 전에 센다(실패도 센다).
+- 하루 상한은 공지 다듬기와 같은 설정값(행사 30·공간 100번)을 기능 `SCHEDULE_PASTE`로 따로 센다. 모델을 부르기 전에 센다(실패도 센다). 사진 장수와 관계없이 한 번이 1회다.
 - `502 AI_FAILED`: 시간 초과(90초), API 오류, 거절·출력 잘림, 읽을 수 없는 출력.
-- 로그에는 행사 id·모델·결과·줄 수·문제 줄 수·토큰 수·걸린 시간만 남는다. 글은 남기지 않는다.
+- 로그에는 행사 id·모델·사진 장수와 바이트 수·결과·줄 수·문제 줄 수·토큰 수·걸린 시간만 남는다. 글과 사진은 남기지 않는다.
 
 ## 회고
 
