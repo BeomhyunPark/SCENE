@@ -3,10 +3,18 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="app.scene.space.mapper.TaskAssigneeMapper">
 
+  <!-- #834: takes one person off every task of the event. Other assignees stay. Each task that
+       lost them gets one version bump. Returns the tasks changed. -->
   <update id="updateCleared">
+    WITH removed AS (
+      DELETE FROM task_assignees
+      WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+      RETURNING task_id
+    )
     UPDATE tasks
-    SET assignee_user_id = NULL, version = version + 1
-    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND assignee_user_id = #{userId}
+    SET version = version + 1
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+      AND id IN (SELECT task_id FROM removed)
   </update>
 
 </mapper>

@@ -1956,6 +1956,17 @@ DEC-054~059와 [#12 사용자 답변](https://github.com/BeomhyunPark/SCENE/issu
 
 [#31 계약 초안](https://github.com/BeomhyunPark/SCENE/issues/31#issuecomment-5946042935), [#31 결정 기록 (10/2 현)](https://github.com/BeomhyunPark/SCENE/issues/31#issuecomment-5946079736), [#30 정합 메모](https://github.com/BeomhyunPark/SCENE/issues/31#issuecomment-5946074503).
 
+### Follow-up (2026-12-08): 업무 담당자는 주 담당자 한 명과 부담당자 여러 명, 지정되면 알림 (#834)
+
+사용자 결정(2026-12-08): 처음엔 "여러 명"이었고, 같은 날 "주 담당자 1명 밑에 부담당자 여러 명"으로 정했다. 아래 네 가지는 사용자가 추천안을 골랐다.
+
+- 저장은 `task_assignees`(업무·운영자 한 쌍에 한 행, `is_primary`로 주 담당자 표시, 업무당 주 담당자 하나). 예전 `tasks.assignee_user_id`는 주 담당자로 옮긴 뒤 지웠다. API는 요청 `primaryAssigneeUserId`·`secondaryAssigneeUserIds`, 응답 `assignees`([api.md 업무](../../backend/docs/api.md#업무)).
+- 부담당자는 주 담당자가 있을 때만 둔다. 주 담당자를 비우면 부담당자도 같이 비운다.
+- 주 담당자가 운영자에서 빠지거나 공간을 떠나면 주 담당자 칸만 빈다. 부담당자를 자동으로 올리지 않는다. 누구를 올릴지는 운영자가 정한다.
+- 체크·완료·다시 열기의 담당자 예외는 주·부 상관없이 담당자면 된다. 탈퇴 막기(`RESPONSIBILITY`)도 주·부 상관없이 열린 업무 담당이면 막는다. 회고 초안 숫자는 업무 수라서 담당자 수와 상관없다. `TASK_ASSIGNEE_CLEARED`는 업무마다 한 줄이고 detail에 `primary`를 더했다.
+- 지정 알림은 행사 운영자 알림(DEC-080 §7)의 `TASK_ASSIGNED`. "…님이 나를 주 담당자로 지정했어요" / "…부담당자로 지정했어요" · 업무 제목. 지정한 본인, 이미 담당자인 사람(주 담당자에서 부담당자로 내려간 사람 포함)에게는 없다. 부담당자에서 주 담당자로 올라간 사람은 받는다. 휴대폰 푸시·이메일은 없다. 조직 알림(DEC-102)이 아니라 행사 알림에 둔 이유: 조직 알림은 조직 `OWNER`만 받아 담당자 대부분에게 닿지 않는다.
+- 목록·행사 홈은 "김하나 외 2명"(주 담당자가 빠져 부담당자만 남으면 "부담당자 2명"). 상세는 주 담당자 선택 칸과 부담당자 칩.
+
 ---
 
 ## DEC-063 — 행사 lifecycle command는 다섯 전이만 쓰고 보관 중 접근 추가는 막는다

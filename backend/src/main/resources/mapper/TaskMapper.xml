@@ -5,17 +5,29 @@
 
   <insert id="insert">
     INSERT INTO tasks (
-      id, space_id, event_id, title, status, version, assignee_user_id, start_date, due_date,
-      description)
+      id, space_id, event_id, title, status, version, start_date, due_date, description)
     VALUES (
-      #{id}, #{spaceId}, #{eventId}, #{title}, 'TODO', 0, #{assigneeUserId},
-      #{startDate}, #{dueDate}, #{description})
+      #{id}, #{spaceId}, #{eventId}, #{title}, 'TODO', 0, #{startDate}, #{dueDate}, #{description})
   </insert>
+
+  <!-- #834: one row per assignee, all primary or all secondary. A non-empty list without
+       duplicates. -->
+  <insert id="insertAssignees">
+    INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)
+    VALUES
+    <foreach collection="userIds" item="userId" separator=",">
+      (#{spaceId}, #{eventId}, #{taskId}, #{userId}, #{primary})
+    </foreach>
+  </insert>
+
+  <delete id="deleteAssignees">
+    DELETE FROM task_assignees
+    WHERE task_id = #{taskId} AND space_id = #{spaceId} AND event_id = #{eventId}
+  </delete>
 
   <update id="updateFields">
     UPDATE tasks
     SET title = #{title},
-        assignee_user_id = #{assigneeUserId},
         status = #{status},
         start_date = #{startDate},
         due_date = #{dueDate},

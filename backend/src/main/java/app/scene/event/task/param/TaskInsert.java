@@ -10,7 +10,6 @@ public final class TaskInsert {
   private final UUID spaceId;
   private final UUID eventId;
   private final String title;
-  private final UUID assigneeUserId;
   private final LocalDate startDate;
   private final LocalDate dueDate;
   private final String description;
@@ -20,7 +19,6 @@ public final class TaskInsert {
       UUID spaceId,
       UUID eventId,
       String title,
-      UUID assigneeUserId,
       LocalDate startDate,
       LocalDate dueDate,
       String description) {
@@ -28,7 +26,6 @@ public final class TaskInsert {
     this.spaceId = spaceId;
     this.eventId = eventId;
     this.title = title;
-    this.assigneeUserId = assigneeUserId;
     this.startDate = startDate;
     this.dueDate = dueDate;
     this.description = description;
@@ -39,12 +36,10 @@ public final class TaskInsert {
       UUID spaceId,
       UUID eventId,
       String title,
-      UUID assigneeUserId,
       LocalDate startDate,
       LocalDate dueDate,
       String description) {
-    return new TaskInsert(
-        id, spaceId, eventId, title, assigneeUserId, startDate, dueDate, description);
+    return new TaskInsert(id, spaceId, eventId, title, startDate, dueDate, description);
   }
 
   public UUID getId() {
@@ -61,10 +56,6 @@ public final class TaskInsert {
 
   public String getTitle() {
     return title;
-  }
-
-  public UUID getAssigneeUserId() {
-    return assigneeUserId;
   }
 
   public LocalDate getStartDate() {

@@ -54,7 +54,8 @@
   min-width: 0;
 }
 
-.task-create__field label {
+.task-create__field label,
+.task-create__label {
   color: var(--color-text-primary);
   font: var(--scene-body-s-strong);
 }

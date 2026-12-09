@@ -10,7 +10,6 @@ public record TaskRow(
     String title,
     String status,
     int version,
-    UUID assigneeUserId,
     UUID completedByUserId,
     Instant completedAt,
     String lifecycleStatus,
