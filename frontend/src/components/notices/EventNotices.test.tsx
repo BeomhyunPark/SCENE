@@ -204,6 +204,8 @@ describe("operator notices", () => {
     fireEvent.click(await screen.findByRole("button", { name: "목록에서 고정 고정" }, WAIT));
     expect(await screen.findByText("고정했어요.", {}, WAIT)).toBeInTheDocument();
     expect(await screen.findByText("고정 3/3", {}, WAIT)).toBeInTheDocument();
+    // The pin says it: no 고정 badge next to it.
+    expect(screen.queryByText("고정")).not.toBeInTheDocument();
     seed({ title: "넷째" });
     fireEvent.click(await screen.findByRole("button", { name: "목록에서 고정 고정 풀기" }, WAIT));
     expect(await screen.findByText("고정을 풀었어요.", {}, WAIT)).toBeInTheDocument();
@@ -222,6 +224,8 @@ describe("operator notices", () => {
     await open(`/events/${EVENT}/notices`, 2);
     expect(await screen.findByText("넷째", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "넷째 고정" })).not.toBeInTheDocument();
+    // No pin button for a reader, so the badge still tells what is pinned.
+    expect(screen.getAllByText("고정")).toHaveLength(3);
   });
 
   it("archives, hides from the published list, and unarchives", async () => {

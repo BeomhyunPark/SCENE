@@ -152,7 +152,7 @@ function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: stri
           <ul className="notices__rows">
             {items.map((notice) => (
               <li key={notice.noticeId} className={pinnable ? "notices__row--pinnable" : undefined}>
-                <NoticeRow eventId={eventId} notice={notice} />
+                <NoticeRow eventId={eventId} notice={notice} pinShown={pinnable} />
                 {pinnable ? (
                   <IconButton
                     className={`notice-row__pin${notice.pinned ? " notice-row__pin--on" : ""}`}
@@ -176,10 +176,17 @@ function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: stri
   );
 }
 
-export function NoticeBadges({ notice }: { notice: Pick<OperatorNotice, "pinned" | "important" | "audience" | "status"> }) {
+export function NoticeBadges({
+  notice,
+  pinShown = false,
+}: {
+  notice: Pick<OperatorNotice, "pinned" | "important" | "audience" | "status">;
+  /** The row already shows the pin button, so the 고정 badge would say it twice. */
+  pinShown?: boolean;
+}) {
   return (
     <span className="notice-badges">
-      {notice.pinned && notice.status === "PUBLISHED" ? <span className="notice-badge notice-badge--pin">고정</span> : null}
+      {notice.pinned && notice.status === "PUBLISHED" && !pinShown ? <span className="notice-badge notice-badge--pin">고정</span> : null}
       {notice.important ? <span className="notice-badge notice-badge--important">중요</span> : null}
       {/* 기본 대상(전체)은 붙이지 않는다: 제목 앞 "전체"가 "전체 첫째 날 …"처럼 읽혔다(#483). */}
       {notice.audience !== "ALL" ? <span className="notice-badge notice-badge--audience">{AUDIENCE_LABEL[notice.audience]}</span> : null}
@@ -189,7 +196,7 @@ export function NoticeBadges({ notice }: { notice: Pick<OperatorNotice, "pinned"
   );
 }
 
-function NoticeRow({ eventId, notice }: { eventId: string; notice: OperatorNotice }) {
+function NoticeRow({ eventId, notice, pinShown }: { eventId: string; notice: OperatorNotice; pinShown: boolean }) {
   const when =
     notice.status === "DRAFT"
       ? `저장 ${noticeStamp(notice.updatedAt)}`
@@ -198,7 +205,7 @@ function NoticeRow({ eventId, notice }: { eventId: string; notice: OperatorNotic
         : `보관 ${noticeStamp(notice.archivedAt)}`;
   return (
     <Link className={`notice-row scene-press scene-press--row${notice.important ? " notice-row--important" : ""}`} to={noticesHref(eventId, notice.noticeId)}>
-      <NoticeBadges notice={notice} />
+      <NoticeBadges notice={notice} pinShown={pinShown} />
       <span className="notice-row__title">{notice.title}</span>
       <span className="notice-row__preview">{notice.body}</span>
       <span className="notice-row__meta">
