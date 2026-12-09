@@ -179,9 +179,11 @@ export const applicationHandlers = [
     const perms = permissionsFor(eventId, operator.userId, operator.userId);
     const contactVisible = ("effective" in perms ? perms.effective : []).includes("PARTICIPANT_CONTACT_READ");
     // #844: opening the detail hides 수정됨 for this operator until the next revision.
-    markSeenRevision(eventId, operator.userId, detail.participantId, detail.revision);
+    // #859: the revision seen before this read lets the detail highlight what changed since.
+    const previousSeenRevision = markSeenRevision(eventId, operator.userId, detail.participantId, detail.revision);
     return HttpResponse.json({
       ...detail,
+      previousSeenRevision,
       contactVisible,
       operation: operationOf(detail.applicationId),
       withdrawal: withdrawalOf(eventId, detail.applicationId),
