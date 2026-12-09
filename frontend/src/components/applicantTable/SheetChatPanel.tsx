@@ -2,12 +2,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ApplicationTable } from "../../api/applications";
 import { isApiError } from "../../api/errors";
 import { askSheetChat, type ChatProposal } from "../../api/sheetChat";
+import { AiCreditLine } from "../AiCreditLine";
+import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "../aiCredits";
 import { Button } from "../Button";
 import { CloseIcon } from "../Icon";
 import { IconButton } from "../IconButton";
 import type { ColumnDef } from "./model";
 import type { Workbook } from "./sheet";
-import { chatSheetOf, formulasOf, planOf, previewOf, proposalProblem, rebase, type PreviewCell } from "./sheetChat";
+import { chatSheetOf, formulasOf, newTabName, planOf, previewOf, proposalProblem, rebase, type PreviewCell } from "./sheetChat";
 import type { SheetEditor } from "./useRosterSheet";
 import "./SheetChatPanel.css";
 
@@ -40,6 +42,7 @@ export function SheetChatPanel({
   columns,
   lastShown,
   editor,
+  onOpenTab,
   onClose,
 }: {
   eventId: string;
@@ -50,12 +53,16 @@ export function SheetChatPanel({
   /** The last shown column: a new column goes after it. */
   lastShown: string | null;
   editor: SheetEditor;
+  /** Opens a tab "적용" made (#855). */
+  onOpenTab?: (tabId: string) => void;
   onClose: () => void;
 }) {
   const titleId = useId();
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const next = useRef(1);
+  const refreshCredits = useRefreshAiCredits(eventId);
+  const tabs = editor.doc.tabs;
   const asking = turns.some((turn) => turn.state === "asking");
   const body = useRef<HTMLDivElement>(null);
   const last = turns[turns.length - 1];
@@ -75,7 +82,7 @@ export function SheetChatPanel({
     const id = next.current++;
     setTurns((before) => [...before, { id, message, state: "asking" }]);
     setText("");
-    const sheet = chatSheetOf(book, columns, table);
+    const sheet = chatSheetOf(book, columns, table, tabs);
     const base = book.layout.rowKeys.length;
     try {
       let proposal = await askSheetChat(eventId, { message, sheet });
@@ -89,8 +96,14 @@ export function SheetChatPanel({
     } catch (error) {
       update(id, {
         state: "failed",
-        failure: isApiError(error, "AI_DAILY_LIMIT") ? "오늘은 더 부탁할 수 없어요." : "답을 받지 못했어요. 잠시 뒤 다시 해 주세요.",
+        failure: isApiError(error, "AI_CREDITS_EXHAUSTED")
+          ? AI_CREDITS_EXHAUSTED_TEXT
+          : isApiError(error, "AI_DAILY_LIMIT")
+            ? "오늘은 더 부탁할 수 없어요."
+            : "답을 받지 못했어요. 잠시 뒤 다시 해 주세요.",
       });
+    } finally {
+      refreshCredits();
     }
   }
 
@@ -100,11 +113,15 @@ export function SheetChatPanel({
   function apply(turn: Turn) {
     if (!turn.proposal) return;
     const proposal = placed(turn);
-    const plan = planOf(proposal, book, lastShown);
-    if (!plan) return;
+    const plan = planOf(proposal, book, lastShown, tabs);
+    if (!plan) {
+      update(turn.id, { state: "failed", failure: "탭은 20개까지 만들 수 있어요." });
+      return;
+    }
     const frozen = { preview: previewOf(proposal, book), formulas: formulasOf(proposal, book) };
     editor.change(plan.forward, plan.backward);
     update(turn.id, { state: "applied", frozen });
+    if (plan.tabId) onOpenTab?.(plan.tabId);
   }
 
   return (
@@ -131,6 +148,7 @@ export function SheetChatPanel({
               {turn.proposal && (turn.state === "ready" || turn.state === "applied") ? (
                 <Proposal
                   proposal={turn.proposal}
+                  tabName={turn.proposal.kind === "TAB" ? newTabName(turn.proposal.tabName, turn.state === "applied" ? [] : tabs) : ""}
                   shown={turn.frozen ?? { preview: previewOf(placed(turn), book), formulas: formulasOf(placed(turn), book) }}
                   applied={turn.state === "applied"}
                   mayWrite={editor.mayWrite}
@@ -166,18 +184,24 @@ export function SheetChatPanel({
           보내기
         </Button>
       </form>
+      <div className="sheet-chat__credits">
+        <AiCreditLine eventId={eventId} />
+      </div>
     </aside>
   );
 }
 
 function Proposal({
   proposal,
+  tabName,
   shown,
   applied,
   mayWrite,
   onApply,
 }: {
   proposal: ChatProposal;
+  /** The name a TAB proposal takes on this sheet. */
+  tabName: string;
   shown: Shown;
   applied: boolean;
   mayWrite: boolean;
@@ -189,6 +213,7 @@ function Proposal({
     <div className="sheet-chat__proposal">
       {proposal.summary ? <p className="sheet-chat__answer">{proposal.summary}</p> : null}
       {proposal.kind === "COLUMN" ? <p className="sheet-chat__label">새 열 · {proposal.columnLabel}</p> : null}
+      {proposal.kind === "TAB" ? <p className="sheet-chat__label">새 탭 · {tabName}</p> : null}
       <table className="sheet-chat__preview" aria-label="미리보기">
         <tbody>
           {preview.map((row, r) => (
@@ -212,7 +237,7 @@ function Proposal({
       <div className="sheet-chat__actions">
         {applied ? (
           <span className="sheet-chat__done" role="status">
-            시트에 넣었어요.
+            {proposal.kind === "TAB" ? "탭을 만들었어요." : "시트에 넣었어요."}
           </span>
         ) : (
           <Button type="button" variant="secondary" size={32} disabled={!mayWrite} onClick={onApply}>

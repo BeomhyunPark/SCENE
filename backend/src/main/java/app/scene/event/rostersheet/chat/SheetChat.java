@@ -33,12 +33,23 @@ public class SheetChat {
   static final int CELL_MAX = 1000;
   static final int LABEL_MAX = 100;
   static final int SUMMARY_MAX = 300;
+  static final int TAB_NAME_MAX = 50;
+  static final int TAB_ROWS_MAX = 100;
+  static final int TAB_COLS_MAX = 26;
+
+  private static final java.util.regex.Pattern TAB_NAME_FORBIDDEN =
+      java.util.regex.Pattern.compile("[!'\\[\\]\\p{Cntrl}]");
 
   private static final Logger log = LoggerFactory.getLogger(SheetChat.class);
 
   /** What the screen gets: the model's proposal, checked for shape (the screen parses formulas). */
   public record Result(
-      String kind, String summary, String columnLabel, String formula, List<List<String>> cells) {}
+      String kind,
+      String summary,
+      String columnLabel,
+      String formula,
+      String tabName,
+      List<List<String>> cells) {}
 
   private final AiProperties properties;
   private final SheetChatModel model;
@@ -82,6 +93,8 @@ public class SheetChat {
     long started = System.nanoTime();
     try {
       SheetChatModel.Reply reply = model.propose(request);
+      // Charged as soon as it answers, also when the answer is then refused (#857).
+      daily.used(FEATURE, spaceId, eventId, reply.inputTokens(), reply.outputTokens());
       Result result = checked(reply.proposal(), context.columns().size());
       log.info(
           "sheet chat ok event={} model={} kind={} retry={} inputTokens={} outputTokens={} ms={}",
@@ -112,7 +125,7 @@ public class SheetChat {
     String summary = clip(proposal.summary(), SUMMARY_MAX);
     switch (kind) {
       case "NONE" -> {
-        return new Result("NONE", summary, null, null, List.of());
+        return new Result("NONE", summary, null, null, null, List.of());
       }
       case "COLUMN" -> {
         String label = clip(proposal.columnLabel(), LABEL_MAX);
@@ -121,9 +134,14 @@ public class SheetChat {
         if (!formula.startsWith("=") || formula.length() > CELL_MAX) {
           throw new SheetChatModel.Failure("bad formula");
         }
-        return new Result("COLUMN", summary, label, formula, List.of());
+        return new Result("COLUMN", summary, label, formula, null, List.of());
       }
-      case "CELLS" -> {
+      case "CELLS", "TAB" -> {
+        boolean tab = "TAB".equals(kind);
+        String tabName = tab ? clip(proposal.tabName(), TAB_NAME_MAX) : null;
+        if (tab && (tabName.isEmpty() || TAB_NAME_FORBIDDEN.matcher(tabName).find())) {
+          throw new SheetChatModel.Failure("tab name");
+        }
         List<List<String>> rows = new ArrayList<>();
         int widest = 0;
         for (List<String> row :
@@ -140,10 +158,12 @@ public class SheetChat {
         }
         while (!rows.isEmpty() && rows.getLast().isEmpty()) rows.removeLast();
         if (rows.isEmpty()) throw new SheetChatModel.Failure("no cells");
-        if (rows.size() > CELL_ROWS_MAX || widest > Math.min(CELL_COLS_MAX, columnCount)) {
+        int rowsMax = tab ? TAB_ROWS_MAX : CELL_ROWS_MAX;
+        int colsMax = tab ? TAB_COLS_MAX : Math.min(CELL_COLS_MAX, columnCount);
+        if (rows.size() > rowsMax || widest > colsMax) {
           throw new SheetChatModel.Failure("too large");
         }
-        return new Result("CELLS", summary, null, null, List.copyOf(rows));
+        return new Result(kind, summary, null, null, tabName, List.copyOf(rows));
       }
       default -> throw new SheetChatModel.Failure("kind");
     }

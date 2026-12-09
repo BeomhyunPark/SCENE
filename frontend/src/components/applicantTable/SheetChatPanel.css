@@ -183,3 +183,11 @@
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 1px;
 }
+
+.sheet-chat__credits {
+  padding: 0 16px 16px;
+}
+
+.sheet-chat__credits .ai-credit-line {
+  margin: 0;
+}

@@ -25,11 +25,15 @@ export type ChatSheet = {
   columns: ChatColumn[];
   /** One list per sample row, in `columns` order. */
   samples: string[][];
+  /** The free tabs' names (#855), so a new tab gets a name of its own. */
+  tabs: string[];
 };
 
 export type ChatProposal =
   | { kind: "CELLS"; summary: string; cells: string[][] }
   | { kind: "COLUMN"; summary: string; columnLabel: string; formula: string }
+  /** A new free tab (#855) filled from its A1. */
+  | { kind: "TAB"; summary: string; tabName: string; cells: string[][] }
   | { kind: "NONE"; summary: string };
 
 export function getSheetChatAvailable(signal?: AbortSignal): Promise<boolean> {
@@ -48,18 +52,17 @@ export function askSheetChat(
 }
 
 function parseProposal(value: unknown): ChatProposal {
-  const raw = value as { kind?: unknown; summary?: unknown; columnLabel?: unknown; formula?: unknown; cells?: unknown } | null;
+  const raw = value as { kind?: unknown; summary?: unknown; columnLabel?: unknown; formula?: unknown; tabName?: unknown; cells?: unknown } | null;
   const summary = typeof raw?.summary === "string" ? raw.summary : "";
   if (raw?.kind === "NONE") return { kind: "NONE", summary };
   if (raw?.kind === "COLUMN" && typeof raw.columnLabel === "string" && typeof raw.formula === "string") {
     return { kind: "COLUMN", summary, columnLabel: raw.columnLabel, formula: raw.formula };
   }
-  if (
-    raw?.kind === "CELLS" &&
-    Array.isArray(raw.cells) &&
-    raw.cells.every((row) => Array.isArray(row) && row.every((cell) => typeof cell === "string"))
-  ) {
-    return { kind: "CELLS", summary, cells: raw.cells as string[][] };
-  }
+  const cells =
+    Array.isArray(raw?.cells) && raw.cells.every((row) => Array.isArray(row) && row.every((cell) => typeof cell === "string"))
+      ? (raw.cells as string[][])
+      : null;
+  if (raw?.kind === "CELLS" && cells) return { kind: "CELLS", summary, cells };
+  if (raw?.kind === "TAB" && cells && typeof raw.tabName === "string") return { kind: "TAB", summary, tabName: raw.tabName, cells };
   throw new ApiError({ status: 200, code: "UNEXPECTED" });
 }

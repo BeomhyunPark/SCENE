@@ -355,6 +355,18 @@ export function ApplicantTable({
               </div>
             ) : null}
           </div>
+          {panel === "chat" && mayChat && layout === "sheet" ? (
+            <SheetChatPanel
+              eventId={eventId}
+              table={table}
+              book={book}
+              columns={columns}
+              lastShown={shownIds[shownIds.length - 1] ?? null}
+              editor={editor}
+              onOpenTab={setSheetTab}
+              onClose={() => setPanel(null)}
+            />
+          ) : null}
           {layout === "list" ? (
             <RosterList
               eventId={eventId}
@@ -395,17 +407,6 @@ export function ApplicantTable({
             />
           ) : (
             <>
-              {panel === "chat" && mayChat ? (
-                <SheetChatPanel
-                  eventId={eventId}
-                  table={table}
-                  book={book}
-                  columns={columns}
-                  lastShown={shownIds[shownIds.length - 1] ?? null}
-                  editor={editor}
-                  onClose={() => setPanel(null)}
-                />
-              ) : null}
               {panel === "rules" ? (
                 <RulesPanel
                   columns={shown}

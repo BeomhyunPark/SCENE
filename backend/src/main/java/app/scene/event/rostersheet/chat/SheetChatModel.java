@@ -17,11 +17,17 @@ public interface SheetChatModel {
 
   /**
    * What the model proposes. {@code kind} is {@code CELLS} (a small table under the sheet), {@code
-   * COLUMN} (a new operator column with one formula per participant row), or {@code NONE} (it
-   * cannot help; {@code summary} says why). Every cell is text: the screen parses the formulas.
+   * COLUMN} (a new operator column with one formula per participant row), {@code TAB} (a new free
+   * tab named {@code tabName}, {@code cells} from its A1; #855), or {@code NONE} (it cannot help;
+   * {@code summary} says why). Every cell is text: the screen parses the formulas.
    */
   record Proposal(
-      String kind, String summary, String columnLabel, String formula, List<List<String>> cells) {}
+      String kind,
+      String summary,
+      String columnLabel,
+      String formula,
+      String tabName,
+      List<List<String>> cells) {}
 
   record Reply(Proposal proposal, long inputTokens, long outputTokens) {}
 

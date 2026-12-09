@@ -45,6 +45,9 @@ class AnthropicSheetChatModel implements SheetChatModel {
         표의 첫 행은 <sheet>에 적힌 '새로 넣는 표' 행 번호에 들어간다. 표 안의 칸을 가리키는 수식(합계 등)은 그 행 번호로 쓴다.
         열 전체 참조(D:D)는 이 표의 행도 포함하므로, 표에서 글자를 넣는 열(A열 등)을 세는 범위로 쓰지 않는다. 참가자만 셀 때는 1행~참가자 마지막 행 범위를 써도 된다.
       - COLUMN: 참가자마다 값을 보여 줄 새 열. columnLabel은 열 이름, formula는 1행(첫 참가자)에 들어갈 수식. 다른 행은 행 번호만 바뀌어 채워진다.
+      - TAB: 새 탭을 만들 때("차량 배정표 탭 만들어줘"). tabName은 탭 이름(50자 안, ! ' [ ] 없이, <sheet>의 기존 탭·"참가자"와 다르게),
+        cells는 새 탭 A1부터 채울 행 목록(머리행 포함). 새 탭에서 참가자 시트는 참가자!C:C, 참가자!A1처럼 이름을 붙여 가리키고,
+        새 탭 안의 칸은 이름 없이(A1, B2:B9) 쓴다. 참가자 시트 행 번호는 <sheet>의 행 설명을 따른다.
       - NONE: 이 시트와 문법으로 할 수 없거나 부탁이 수식과 관계없을 때. summary에 이유를 짧게.
       summary: 무엇을 세거나 보여 주는지 한 문장. 짧게, 존댓말("~를 셉니다").
       쓰지 않는 칸은 빈 문자열이나 빈 목록으로 둔다.
@@ -56,7 +59,8 @@ class AnthropicSheetChatModel implements SheetChatModel {
       @JsonPropertyDescription("무엇을 하는지 한 문장") String summary,
       @JsonPropertyDescription("COLUMN일 때 새 열 이름") String columnLabel,
       @JsonPropertyDescription("COLUMN일 때 1행 수식") String formula,
-      @JsonPropertyDescription("CELLS일 때 행 목록") List<DraftRow> rows) {}
+      @JsonPropertyDescription("TAB일 때 새 탭 이름") String tabName,
+      @JsonPropertyDescription("CELLS·TAB일 때 행 목록") List<DraftRow> rows) {}
 
   record DraftRow(@JsonPropertyDescription("A열부터 칸 글자") List<String> cells) {}
 
@@ -90,7 +94,13 @@ class AnthropicSheetChatModel implements SheetChatModel {
                   .map(row -> row == null || row.cells() == null ? List.<String>of() : row.cells())
                   .toList();
       return new Reply(
-          new Proposal(draft.kind(), draft.summary(), draft.columnLabel(), draft.formula(), cells),
+          new Proposal(
+              draft.kind(),
+              draft.summary(),
+              draft.columnLabel(),
+              draft.formula(),
+              draft.tabName(),
+              cells),
           message.usage().inputTokens(),
           message.usage().outputTokens());
     } catch (AnthropicException e) {

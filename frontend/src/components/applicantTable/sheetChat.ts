@@ -1,5 +1,5 @@
 import type { ApplicationTable } from "../../api/applications";
-import { newSheetId, OPERATOR_COLUMN, OPERATOR_ROW, type SheetOp } from "../../api/rosterSheet";
+import { newSheetId, OPERATOR_COLUMN, OPERATOR_ROW, ROSTER_TAB_NAME, TAB_COLUMNS_DEFAULT, TAB_ROWS_DEFAULT, tabNameProblem, TABS_MAX, type SheetOp, type SheetTab } from "../../api/rosterSheet";
 import type { ChatColumn, ChatProposal, ChatSheet } from "../../api/sheetChat";
 import { findingsFor } from "../../ai/fieldPrivacy/localRules";
 import { address, columnLetter, evaluate, formatNumber, FUNCTIONS, parse, rewriteRefs, shiftFormula, tokenize, toText, type Resolver, type Scalar } from "./formula";
@@ -64,7 +64,7 @@ function partsOf(column: ColumnDef, text: string, table: ApplicationTable): stri
 export const OTHER = "기타";
 
 /** The sheet as the model may see it, in the reader's letter order. */
-export function chatSheetOf(book: Workbook, columns: readonly ColumnDef[], table: ApplicationTable): ChatSheet {
+export function chatSheetOf(book: Workbook, columns: readonly ColumnDef[], table: ApplicationTable, tabs: readonly SheetTab[] = []): ChatSheet {
   const byId = new Map(columns.map((column) => [column.id, column]));
   const participantKeys = book.layout.rowKeys.filter((key) => !key.startsWith(OPERATOR_ROW));
   const operatorRows = book.layout.rowKeys.length - participantKeys.length;
@@ -104,7 +104,7 @@ export function chatSheetOf(book: Workbook, columns: readonly ColumnDef[], table
       return shown.every((part) => allowed.has(part)) ? shown.join(", ") : HIDDEN;
     }),
   );
-  return { participantRows: participantKeys.length, operatorRows, columns: out, samples };
+  return { participantRows: participantKeys.length, operatorRows, columns: out, samples, tabs: tabs.map((tab) => tab.name) };
 }
 
 /**
@@ -116,10 +116,11 @@ export function rebase(proposal: ChatProposal, from: number, to: number): ChatPr
   const move = (text: string) =>
     text.startsWith("=")
       ? "=" +
-        rewriteRefs(text.slice(1), ({ col, row, absCol, absRow }) => {
-          const letter = `${absCol ? "$" : ""}${columnLetter(col)}`;
+        rewriteRefs(text.slice(1), ({ col, row, absCol, absRow, sheet, prefix }) => {
+          const letter = `${prefix}${absCol ? "$" : ""}${columnLetter(col)}`;
           if (row === null) return letter;
-          return `${letter}${absRow ? "$" : ""}${(row >= from ? row + to - from : row) + 1}`;
+          const own = sheet === null || sheet.trim().toLowerCase() === ROSTER_TAB_NAME.toLowerCase();
+          return `${letter}${absRow ? "$" : ""}${(own && row >= from ? row + to - from : row) + 1}`;
         })
       : text;
   return { ...proposal, cells: proposal.cells.map((row) => row.map(move)) };
@@ -128,8 +129,9 @@ export function rebase(proposal: ChatProposal, from: number, to: number): ChatPr
 /** Every formula of the proposal with the address it lands on. */
 export function formulasOf(proposal: ChatProposal, book: Workbook): { at: string; formula: string }[] {
   if (proposal.kind === "COLUMN") return [{ at: "1", formula: proposal.formula }];
-  if (proposal.kind !== "CELLS") return [];
-  const base = book.layout.rowKeys.length;
+  if (proposal.kind !== "CELLS" && proposal.kind !== "TAB") return [];
+  // A table goes under the sheet; a new tab starts at its own A1.
+  const base = proposal.kind === "TAB" ? 0 : book.layout.rowKeys.length;
   return proposal.cells.flatMap((row, r) =>
     row.flatMap((text, c) => (text.startsWith("=") ? [{ at: address(c, base + r), formula: text }] : [])),
   );
@@ -142,6 +144,11 @@ export function formulasOf(proposal: ChatProposal, book: Workbook): { at: string
 export function proposalProblem(proposal: ChatProposal, book: Workbook): string | null {
   const colCount = book.layout.colIds.length;
   if (proposal.kind === "CELLS" && proposal.cells.some((row) => row.length > colCount)) return "표가 시트보다 넓어요.";
+  if (proposal.kind === "TAB" && (proposal.cells.length > TAB_ROWS_DEFAULT || proposal.cells.some((row) => row.length > TAB_COLUMNS_DEFAULT))) {
+    return `새 탭은 ${TAB_COLUMNS_DEFAULT}열 ${TAB_ROWS_DEFAULT}행까지예요.`;
+  }
+  // Columns a reference without a tab name may point at: the sheet, or the new tab's own.
+  const ownColumns = proposal.kind === "TAB" ? TAB_COLUMNS_DEFAULT : colCount;
   for (const { at, formula } of formulasOf(proposal, book)) {
     const source = formula.slice(1);
     let tokens: ReturnType<typeof tokenize>["tokens"];
@@ -157,10 +164,28 @@ export function proposalProblem(proposal: ChatProposal, book: Workbook): string 
         if (tokens[i + 1]?.t !== "(") return `${at} ${formula}: 모르는 이름 ${token.v}`;
         if (!FUNCTIONS[token.v]) return `${at} ${formula}: 지원하지 않는 함수 ${token.v}`;
       }
-      if ((token.t === "ref" || token.t === "colref") && token.col >= colCount) return `${at} ${formula}: 없는 열 ${columnLetter(token.col)}`;
+      if (token.t !== "ref" && token.t !== "colref") continue;
+      let limit = ownColumns;
+      if (token.sheet !== undefined) {
+        const link = book.layout.tabs?.byName(token.sheet) ?? (token.sheet.trim() === ROSTER_TAB_NAME ? { book } : null);
+        if (!link) return `${at} ${formula}: 없는 탭 ${token.sheet}`;
+        limit = link.book.layout.colIds.length;
+      }
+      if (token.col >= limit) return `${at} ${formula}: 없는 열 ${columnLetter(token.col)}`;
     }
   }
   return null;
+}
+
+/** The name a new tab takes: the proposed one, or with " 2", " 3"… when the sheet already has it. */
+export function newTabName(name: string, tabs: readonly SheetTab[]): string {
+  const clean = name.replace(/[!'[\]\p{Cc}]/gu, "").trim().slice(0, 40) || "새 탭";
+  if (!tabNameProblem(clean, tabs)) return clean;
+  for (let n = 2; n < 100; n++) {
+    const next = `${clean} ${n}`;
+    if (!tabNameProblem(next, tabs)) return next;
+  }
+  return clean;
 }
 
 export type PreviewCell = { text: string; formula: boolean };
@@ -182,27 +207,35 @@ export function previewOf(proposal: ChatProposal, book: Workbook, sampleRows = 3
       { text: display(evaluate(shiftFormula(proposal.formula, 0, row).slice(1), resolver)), formula: true },
     ]);
   }
-  if (proposal.kind !== "CELLS") return [];
-  const base = rowKeys.length;
+  if (proposal.kind !== "CELLS" && proposal.kind !== "TAB") return [];
+  const tab = proposal.kind === "TAB";
+  const cells = proposal.cells;
+  // A table reads the sheet above it; a new tab is a sheet of its own that reads others by name.
+  const base = tab ? 0 : rowKeys.length;
   const cache = new Map<string, Scalar>();
   const busy = new Set<string>();
+  const sheet = (name: string): Resolver | null => {
+    if (name.trim().toLowerCase() === ROSTER_TAB_NAME.toLowerCase()) return book.resolver();
+    return book.layout.tabs?.byName(name)?.book.resolver() ?? null;
+  };
   const resolver: Resolver = {
-    rowCount: base + proposal.cells.length,
-    colCount: colIds.length,
+    rowCount: base + cells.length,
+    colCount: tab ? TAB_COLUMNS_DEFAULT : colIds.length,
     cell: (c, r, inRange) => (r < base ? book.value(rowKeys[r], colIds[c], inRange) : blockValue(r - base, c, inRange)),
+    sheet,
   };
   function blockValue(r: number, c: number, inRange = false): Scalar {
     const key = `${r}:${c}`;
     if (cache.has(key)) return cache.get(key)!;
     if (busy.has(key)) return inRange ? null : { error: "#CIRC!" };
-    const text = proposal.kind === "CELLS" ? (proposal.cells[r]?.[c] ?? "") : "";
+    const text = cells[r]?.[c] ?? "";
     busy.add(key);
     const value: Scalar = text.startsWith("=") ? evaluate(text.slice(1), resolver) : text || null;
     busy.delete(key);
     cache.set(key, value);
     return value;
   }
-  return proposal.cells.map((row, r) => row.map((text, c) => ({ text: display(blockValue(r, c)), formula: text.startsWith("=") })));
+  return cells.map((row, r) => row.map((text, c) => ({ text: display(blockValue(r, c)), formula: text.startsWith("=") })));
 }
 
 /**
@@ -214,8 +247,29 @@ export function planOf(
   proposal: ChatProposal,
   book: Workbook,
   lastShown: string | null,
-): { forward: SheetOp[]; backward: SheetOp[] } | null {
+  tabs: readonly SheetTab[] = [],
+): { forward: SheetOp[]; backward: SheetOp[]; tabId?: string } | null {
   const { colIds, rowKeys } = book.layout;
+  if (proposal.kind === "TAB") {
+    if (tabs.length >= TABS_MAX) return null;
+    // A blank tab whose column and row ids are "1", "2", …: the same request fills it (#855).
+    const id = newSheetId();
+    const width = Math.max(TAB_COLUMNS_DEFAULT, ...proposal.cells.map((row) => row.length));
+    const height = Math.max(TAB_ROWS_DEFAULT, proposal.cells.length);
+    const own = layoutOf(
+      Array.from({ length: width }, (_, i) => OPERATOR_COLUMN + (i + 1)),
+      Array.from({ length: height }, (_, i) => OPERATOR_ROW + (i + 1)),
+    );
+    own.tabs = book.layout.tabs;
+    const forward: SheetOp[] = [{ op: "addTab", id, name: newTabName(proposal.tabName, tabs), columns: width, rows: height }];
+    proposal.cells.forEach((row, r) =>
+      row.forEach((text, c) => {
+        if (!text) return;
+        forward.push({ op: "setCell", tab: id, row: own.rowKeys[r], col: own.colIds[c], value: toStored(text, own) });
+      }),
+    );
+    return { forward, backward: [{ op: "deleteTab", id }], tabId: id };
+  }
   if (proposal.kind === "CELLS") {
     const ids = proposal.cells.map(() => newSheetId());
     const layout = layoutOf([...colIds], [...rowKeys, ...ids.map((id) => OPERATOR_ROW + id)]);

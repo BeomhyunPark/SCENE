@@ -40,6 +40,8 @@ final class SheetContext {
   static final int SAMPLES_MAX = 5;
   static final int LABEL_MAX = 100;
   static final int ROWS_MAX = 100_000;
+  static final int TABS_MAX = 20;
+  static final int TAB_NAME_MAX = 50;
 
   static final String HIDDEN = "(비공개)";
   static final String OTHER = "기타";
@@ -89,13 +91,24 @@ final class SheetContext {
   private final int operatorRows;
   private final List<Column> columns;
   private final List<List<String>> samples;
+  private final List<String> tabs;
 
   private SheetContext(
-      int participantRows, int operatorRows, List<Column> columns, List<List<String>> samples) {
+      int participantRows,
+      int operatorRows,
+      List<Column> columns,
+      List<List<String>> samples,
+      List<String> tabs) {
     this.participantRows = participantRows;
     this.operatorRows = operatorRows;
     this.columns = columns;
     this.samples = samples;
+    this.tabs = tabs;
+  }
+
+  /** The free tabs' names (#855): operator-chosen labels, so a new tab gets a name of its own. */
+  List<String> tabs() {
+    return tabs;
   }
 
   List<Column> columns() {
@@ -138,7 +151,17 @@ final class SheetContext {
         samples.add(cells);
       }
     }
-    return new SheetContext(participants, operators, columns, samples);
+    List<String> tabs = new ArrayList<>();
+    JsonNode names = sheet.get("tabs");
+    if (names != null && !names.isNull()) {
+      if (!names.isArray() || names.size() > TABS_MAX) throw invalid();
+      for (JsonNode name : names) {
+        String text = text(name);
+        if (text == null || text.isBlank() || text.length() > TAB_NAME_MAX) throw invalid();
+        tabs.add(text.strip());
+      }
+    }
+    return new SheetContext(participants, operators, columns, samples, List.copyOf(tabs));
   }
 
   private static Column column(JsonNode item) {
@@ -243,6 +266,9 @@ final class SheetContext {
       }
       out.append(" / 빈칸 ").append(column.blank()).append("\n");
     }
+    out.append("탭: 이 시트는 다른 탭의 수식에서 \"참가자\"로 부른다. 다른 탭: ")
+        .append(tabs.isEmpty() ? "없음" : String.join(", ", tabs))
+        .append("\n");
     if (!samples.isEmpty()) {
       out.append("샘플(가명, 실제 행 아님):\n");
       for (List<String> row : samples) {

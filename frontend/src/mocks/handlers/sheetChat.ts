@@ -7,7 +7,7 @@ import { currentOperator } from "./session";
 /**
  * Shaped like SheetChatController (#856). The mock calls no AI: it reads the ask for a few words
  * and writes a proposal from the sheet shape it was sent, so the panel can be seen and tested.
- * "실패" answers 502 AI_FAILED. The last request is kept for tests that check what goes out.
+ * "실패" answers 502 AI_FAILED, "크레딧" 429 AI_CREDITS_EXHAUSTED. The last request is kept for tests that check what goes out.
  */
 export let lastSheetChatRequest: { message: string; sheet: ChatSheet; retry?: string } | null = null;
 
@@ -24,6 +24,7 @@ export const sheetChatHandlers = [
     if (!message || message.length > 500 || !input?.sheet) return problem(400, "VALIDATION_FAILED");
     lastSheetChatRequest = input;
     if (message.includes("실패")) return problem(502, "AI_FAILED");
+    if (message.includes("크레딧")) return problem(429, "AI_CREDITS_EXHAUSTED");
     return HttpResponse.json(mockProposal(message, input.sheet, input.retry));
   }),
 ];
@@ -38,6 +39,24 @@ function mockProposal(message: string, sheet: ChatSheet, retry?: string) {
   const start = sheet.participantRows + sheet.operatorRows + 1;
   const shown = sheet.columns.filter((column) => column.values !== null);
   const named = shown.find((column) => message.includes(column.label.replace(/\s+/g, "").slice(0, 2)));
+  if (message.includes("탭")) {
+    const source =
+      shown.find((item) => /차량|편/.test(item.label) && (item.values?.length ?? 0) > 1) ?? shown.find((item) => item.type === "category");
+    if (source?.values) {
+      const values = source.values.slice(0, 12);
+      const name = message.replace(/\s*탭.*$/, "").trim() || "새 탭";
+      return {
+        kind: "TAB",
+        summary: `${source.label}별 인원 표를 새 탭에 만듭니다.`,
+        tabName: name,
+        cells: [
+          [source.label, "인원", "배정 차량"],
+          ...values.map((value) => [value.value, `=COUNTIF(참가자!${source.letter}:${source.letter},"${value.value}")`, ""]),
+          ["합계", `=SUM(B2:B${values.length + 1})`, ""],
+        ],
+      };
+    }
+  }
   if (message.includes("셔틀")) {
     const ride = shown.find((item) => /셔틀|차량/.test(item.label));
     if (ride) {

@@ -116,6 +116,44 @@ describe("시트 AI 채팅 (#856)", () => {
     expect(written.every(([, cell]) => cell.v?.startsWith("=IF([["))).toBe(true);
   });
 
+  it("makes a new tab that reads 참가자 by name, opens it, and is undone as one step (#855)", async () => {
+    seedDemoRoster(10);
+    await login({ userId: OWNER });
+    const panel = await openChat();
+    ask(panel, "차량 배정표 탭 만들어줘");
+    expect(await within(panel).findByText("새 탭 · 차량 배정표")).toBeInTheDocument();
+    const preview = within(panel).getByRole("table", { name: "미리보기" });
+    const rows = within(preview).getAllByRole("row");
+    const total = rows[rows.length - 1];
+    expect(total).toHaveTextContent("합계");
+    const counted = rows.slice(1, -1).reduce((sum, row) => sum + Number(row.children[1]?.textContent ?? 0), 0);
+    expect(counted).toBeGreaterThan(0);
+    expect(total.children[1]).toHaveTextContent(String(counted));
+    expect(sheetDoc().tabs).toHaveLength(0);
+
+    fireEvent.click(within(panel).getByRole("button", { name: "적용" }));
+    expect(await within(panel).findByText("탭을 만들었어요.")).toBeInTheDocument();
+    await waitFor(() => expect(sheetDoc().tabs.map((tab) => tab.name)).toEqual(["차량 배정표"]));
+    const tab = sheetDoc().tabs[0];
+    expect(Object.values(tab.cells).some((cell) => cell.v?.startsWith("=COUNTIF([[roster!"))).toBe(true);
+    // The new tab is open beside the panel.
+    expect(await screen.findByRole("grid", { name: "차량 배정표" })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "AI에게 부탁하기" })).toBeInTheDocument();
+
+    // Asked again, the same name gets " 2".
+    ask(panel, "차량 배정표 탭 만들어줘");
+    expect(await within(panel).findByText("새 탭 · 차량 배정표 2")).toBeInTheDocument();
+  });
+
+  it("shows this month's credits and says so when they are used up (#857)", async () => {
+    seedDemoRoster(3);
+    await login({ userId: OWNER });
+    const panel = await openChat();
+    expect(await within(panel).findByText(/이번 달 AI 크레딧 .* 남음/)).toBeInTheDocument();
+    ask(panel, "크레딧 다 쓴 부탁");
+    expect(await within(panel).findByRole("alert")).toHaveTextContent("이번 달 AI 크레딧을 다 썼어요.");
+  });
+
   it("says so when the model fails, and keeps the sheet as it was", async () => {
     seedDemoRoster(3);
     await login({ userId: OWNER });

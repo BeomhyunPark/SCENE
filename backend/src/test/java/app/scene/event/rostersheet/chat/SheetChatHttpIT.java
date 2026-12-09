@@ -73,7 +73,7 @@ class SheetChatHttpIT {
 
   static SheetChatModel.Reply cells(List<List<String>> rows) {
     return new SheetChatModel.Reply(
-        new SheetChatModel.Proposal("CELLS", "셔틀 타는 사람을 셉니다.", "", "", rows), 900, 120);
+        new SheetChatModel.Proposal("CELLS", "셔틀 타는 사람을 셉니다.", "", "", null, rows), 900, 120);
   }
 
   ResultActions ask(Cookie by, UUID eventId, String body) throws Exception {
@@ -117,6 +117,13 @@ class SheetChatHttpIT {
     for (String secret : List.of("김철수", "이영희", "010-1234-5678", "비밀 고민", "회비 미납", "땅콩", "서울시")) {
       assertThat(outgoing).doesNotContain(secret);
     }
+    // The answer is charged to the space's monthly credits (#857), with no text.
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT input_tokens FROM ai_usage WHERE event_id = ? AND feature = 'SHEET_CHAT'",
+                Long.class,
+                e.eventId))
+        .isEqualTo(900L);
     // Nothing is saved, and neither the ask nor the sheet is logged.
     assertThat(
             jdbc.queryForObject(
@@ -137,7 +144,8 @@ class SheetChatHttpIT {
     model.answer =
         r ->
             new SheetChatModel.Reply(
-                new SheetChatModel.Proposal("COLUMN", "탐", "셔틀", "=IF(G1=\"\",\"\",\"O\")", null),
+                new SheetChatModel.Proposal(
+                    "COLUMN", "탐", "셔틀", "=IF(G1=\"\",\"\",\"O\")", null, null),
                 1,
                 1);
     ask(e.owner, e.eventId, body("열로"))
@@ -173,7 +181,9 @@ class SheetChatHttpIT {
         .andExpect(status().isBadGateway())
         .andExpect(jsonPath("$.code").value("AI_FAILED"));
     model.answer =
-        r -> new SheetChatModel.Reply(new SheetChatModel.Proposal("SHEET", "", "", "", null), 1, 1);
+        r ->
+            new SheetChatModel.Reply(
+                new SheetChatModel.Proposal("SHEET", "", "", "", null, null), 1, 1);
     ask(e.owner, e.eventId, body("x")).andExpect(status().isBadGateway());
     model.answer =
         r -> {
@@ -183,7 +193,7 @@ class SheetChatHttpIT {
     model.answer =
         r ->
             new SheetChatModel.Reply(
-                new SheetChatModel.Proposal("none", "수식으로 할 수 없어요.", null, null, null), 1, 1);
+                new SheetChatModel.Proposal("none", "수식으로 할 수 없어요.", null, null, null, null), 1, 1);
     ask(
             e.owner,
             e.eventId,
@@ -198,6 +208,49 @@ class SheetChatHttpIT {
         .andExpect(status().isTooManyRequests())
         .andExpect(jsonPath("$.code").value("AI_DAILY_LIMIT"));
     assertThat(model.requests).hasSize(4);
+  }
+
+  @Test
+  void aTabProposalComesBackNamedAndUsedUpCreditsStopTheCall() throws Exception {
+    Held e = openEvent();
+    model.answer =
+        r ->
+            new SheetChatModel.Reply(
+                new SheetChatModel.Proposal(
+                    "TAB",
+                    "차량 배정표를 만듭니다.",
+                    null,
+                    null,
+                    " 차량 배정 ",
+                    List.of(List.of("차량", "인원"), List.of("1호차", "=COUNTIF(참가자!G:G,\"1호차\")"))),
+                10,
+                10);
+    String body =
+        "{\"message\":\"차량 배정표 탭 만들어줘\",\"sheet\":"
+            + SheetContextTest.LEAKY.replace("\"samples\"", "\"tabs\":[\"예산\"],\"samples\"")
+            + "}";
+    ask(e.owner, e.eventId, body)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.kind").value("TAB"))
+        .andExpect(jsonPath("$.tabName").value("차량 배정"))
+        .andExpect(jsonPath("$.cells[1][1]").value("=COUNTIF(참가자!G:G,\"1호차\")"));
+    assertThat(model.requests.getLast().sheet()).contains("다른 탭: 예산");
+
+    model.answer =
+        r ->
+            new SheetChatModel.Reply(
+                new SheetChatModel.Proposal("TAB", "", null, null, "a!b", List.of(List.of("x"))),
+                1,
+                1);
+    ask(e.owner, e.eventId, body).andExpect(status().isBadGateway());
+
+    jdbc.update(
+        "INSERT INTO ai_credit_limits (space_id, monthly_credits) VALUES (?, 0)", e.spaceId);
+    int asked = model.requests.size();
+    ask(e.owner, e.eventId, body)
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("AI_CREDITS_EXHAUSTED"));
+    assertThat(model.requests).hasSize(asked);
   }
 
   // --- fixture ---

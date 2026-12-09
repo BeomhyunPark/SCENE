@@ -76,3 +76,31 @@ describe("a table asked for before the sheet grew (#856)", () => {
     ]);
   });
 });
+
+describe("a new tab (#855)", () => {
+  it("plans addTab and cells stored with tab ids, its own cells unprefixed; undone by deleting the tab", async () => {
+    const { linkTabs, ROSTER_TAB } = await import("./sheet");
+    const { planOf, newTabName, rebase: move } = await import("./sheetChat");
+    linkTabs([{ id: ROSTER_TAB, name: "참가자", book }]);
+    const plan = planOf(
+      { kind: "TAB", summary: "", tabName: "차량!배정", cells: [["차량", "=COUNTIF(참가자!C:C,\"탐\")"], ["합", "=B1*2"]] },
+      book,
+      null,
+      [],
+    )!;
+    const add = plan.forward[0];
+    expect(add).toMatchObject({ op: "addTab", name: "차량배정", columns: 26, rows: 100 });
+    const values = plan.forward.slice(1).map((op) => (op.op === "setCell" ? [op.tab, op.row, op.col, op.value] : null));
+    expect(values).toEqual([
+      [plan.tabId, "r:1", "c:1", "차량"],
+      [plan.tabId, "r:1", "c:2", '=COUNTIF([[roster!f2]]:[[roster!f2]],"탐")'],
+      [plan.tabId, "r:2", "c:1", "합"],
+      [plan.tabId, "r:2", "c:2", "=[[c:2@r:1]]*2"],
+    ]);
+    expect(plan.backward).toEqual([{ op: "deleteTab", id: plan.tabId }]);
+    expect(newTabName("예산", [{ id: "t", name: "예산", columns: [], rows: [], cells: {}, rules: [] }])).toBe("예산 2");
+    // A table's references to another tab never move with it.
+    const moved = move({ kind: "CELLS", summary: "", cells: [["x", "=SUM(B3:B3)+예산!B3"]] }, 2, 4);
+    expect(moved.kind === "CELLS" && moved.cells[0][1]).toBe("=SUM(B5:B5)+예산!B3");
+  });
+});
