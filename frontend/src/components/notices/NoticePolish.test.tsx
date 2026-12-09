@@ -154,4 +154,23 @@ describe("notice 다듬기 (DEC-099)", () => {
       write.mockRestore();
     }
   });
+  it("shows what is left this month under the button, and a used-up month refuses with when it refills (#857)", async () => {
+    let remaining = 2340;
+    server.use(
+      http.get("/api/v1/operator/events/:eventId/ai-credits", () =>
+        HttpResponse.json({ limit: 3000, used: 3000 - remaining, remaining, resetsOn: "2027-01-01" }),
+      ),
+      http.post("/api/v1/operator/events/:eventId/notice-polish", () => {
+        remaining = 0;
+        return problem(429, "AI_CREDITS_EXHAUSTED");
+      }),
+    );
+    await open();
+    expect(await screen.findByText("이번 달 AI 크레딧 2,340 남음", {}, WAIT)).toBeInTheDocument();
+    fireEvent.change(await screen.findByLabelText("내용", {}, WAIT), { target: { value: "원문 그대로" } });
+    fireEvent.click(screen.getByRole("button", { name: "다듬기" }));
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("이번 달 AI 크레딧을 다 썼어요. 적은 내용은 그대로예요.");
+    expect(await screen.findByText("이번 달 AI 크레딧을 다 썼어요. 1월 1일에 다시 채워져요.", {}, WAIT)).toBeInTheDocument();
+    expect(fields().body.value).toBe("원문 그대로");
+  });
 });
