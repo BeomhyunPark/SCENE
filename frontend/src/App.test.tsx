@@ -38,7 +38,7 @@ describe("public shell", () => {
         name: /행사 준비에 필요한 일을\s*SCENE이 알려드려요\./,
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText("SCENE은 교회 공동체의 행사 준비와 운영을 돕는 서비스예요.")).toBeInTheDocument();
+    expect(screen.getByText("교회 공동체의 행사 준비와 운영, SCENE이 AI와 함께 도와요.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "계정 만들기" })).toBeNull();
     expect(document.querySelector('a[href="/signup"]')).toBeNull();
 
