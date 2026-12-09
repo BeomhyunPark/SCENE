@@ -38,9 +38,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * #834: several assignees on one task, and the "나를 담당자로 지정했어요" operator notification. The
- * single-assignee rules of DEC-062 carry over: a change to the set bumps the version once, removal
- * and leave take one person off, and any assignee may check, complete, and reopen.
+ * #834: one primary assignee (주 담당자) and secondaries (부담당자) on a task, and the "나를 … 담당자로 지정했어요"
+ * operator notification. The single-assignee rules of DEC-062 carry over: a change bumps the
+ * version once, removal and leave take one person off, and any assignee may check and complete.
  */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
@@ -71,7 +71,7 @@ class TaskAssigneesHttpIT {
   }
 
   @Test
-  void createListAndDetailShowEveryAssigneeByName() throws Exception {
+  void createListAndDetailShowThePrimaryFirstThenSecondariesByName() throws Exception {
     Fixture fx = seed();
     Cookie owner = login(fx.ownerId);
 
@@ -80,28 +80,31 @@ class TaskAssigneesHttpIT {
             send(
                 post(tasks(fx.eventId)),
                 owner,
-                "{\"title\":\"안내 데스크\",\"assigneeUserIds\":[\""
+                "{\"title\":\"안내 데스크\",\"primaryAssigneeUserId\":\""
                     + fx.staffId
-                    + "\",\""
+                    + "\",\"secondaryAssigneeUserIds\":[\""
                     + fx.managerId
                     + "\",\""
                     + fx.staffId
+                    + "\",\""
+                    + fx.managerId
                     + "\"]}",
                 201));
     UUID taskId = UUID.fromString(created.get("taskId").asString());
     assertThat(created.get("version").asInt()).isZero();
-    assertThat(names(created.get("assignees"))).containsExactly("Event Manager", "Event Staff");
+    assertThat(names(created.get("assignees"))).containsExactly("Event Staff*", "Event Manager");
     assertThat(created.get("assignees").get(0).propertyNames())
-        .containsExactly("userId", "displayName");
+        .containsExactly("userId", "displayName", "primary");
+    assertThat(primaryOf(taskId)).isEqualTo(fx.staffId);
     assertThat(assignees(taskId)).containsExactlyInAnyOrder(fx.managerId, fx.staffId);
 
     JsonNode list = json.readTree(read(owner, tasks(fx.eventId)));
     assertThat(names(list.get("items").get(0).get("assignees")))
-        .containsExactly("Event Manager", "Event Staff");
+        .containsExactly("Event Staff*", "Event Manager");
     assertThat(list.get("items").get(0).has("assigneeUserId")).isFalse();
 
     JsonNode detail = json.readTree(read(owner, taskPath(fx.eventId, taskId)));
-    assertThat(names(detail.get("assignees"))).containsExactly("Event Manager", "Event Staff");
+    assertThat(names(detail.get("assignees"))).containsExactly("Event Staff*", "Event Manager");
 
     JsonNode none = json.readTree(send(post(tasks(fx.eventId)), owner, "{\"title\":\"혼자\"}", 201));
     assertThat(none.get("assignees").isArray()).isTrue();
@@ -109,75 +112,105 @@ class TaskAssigneesHttpIT {
   }
 
   @Test
-  void patchReplacesTheSetAndBumpsTheVersionOnlyWhenItChanges() throws Exception {
+  void patchChangesRolesAndBumpsTheVersionOnlyWhenSomethingChanges() throws Exception {
     Fixture fx = seed();
     Cookie owner = login(fx.ownerId);
     UUID taskId = task(fx, "TODO", fx.managerId);
 
-    JsonNode both = patchAssignees(owner, fx, taskId, fx.managerId, fx.staffId);
+    JsonNode both =
+        patchAssignees(
+            owner, fx, taskId, "{\"secondaryAssigneeUserIds\":[\"" + fx.staffId + "\"]}");
     assertThat(both.get("version").asInt()).isEqualTo(1);
-    assertThat(names(both.get("assignees"))).containsExactly("Event Manager", "Event Staff");
+    assertThat(names(both.get("assignees"))).containsExactly("Event Manager*", "Event Staff");
 
-    JsonNode reordered = patchAssignees(owner, fx, taskId, fx.staffId, fx.managerId);
-    assertThat(reordered.get("version").asInt()).as("same set, other order").isEqualTo(1);
+    JsonNode same =
+        patchAssignees(
+            owner,
+            fx,
+            taskId,
+            "{\"primaryAssigneeUserId\":\""
+                + fx.managerId
+                + "\",\"secondaryAssigneeUserIds\":[\""
+                + fx.staffId
+                + "\"]}");
+    assertThat(same.get("version").asInt()).as("nothing changed").isEqualTo(1);
 
-    JsonNode one = patchAssignees(owner, fx, taskId, fx.staffId);
-    assertThat(one.get("version").asInt()).isEqualTo(2);
-    assertThat(assignees(taskId)).containsExactly(fx.staffId);
+    // Promoting a secondary drops them from the secondaries.
+    JsonNode promoted =
+        patchAssignees(owner, fx, taskId, "{\"primaryAssigneeUserId\":\"" + fx.staffId + "\"}");
+    assertThat(promoted.get("version").asInt()).isEqualTo(2);
+    assertThat(names(promoted.get("assignees"))).containsExactly("Event Staff*");
 
-    JsonNode cleared =
-        json.readTree(
-            send(patch(taskPath(fx.eventId, taskId)), owner, "{\"assigneeUserIds\":[]}", 200));
+    JsonNode withSecondary =
+        patchAssignees(
+            owner, fx, taskId, "{\"secondaryAssigneeUserIds\":[\"" + fx.managerId + "\"]}");
+    assertThat(names(withSecondary.get("assignees")))
+        .containsExactly("Event Staff*", "Event Manager");
+
+    // Clearing the primary clears the secondaries too.
+    JsonNode cleared = patchAssignees(owner, fx, taskId, "{\"primaryAssigneeUserId\":null}");
     assertThat(cleared.get("assignees").isEmpty()).isTrue();
-    assertThat(cleared.get("version").asInt()).isEqualTo(3);
+    assertThat(cleared.get("version").asInt()).isEqualTo(4);
     assertThat(assignees(taskId)).isEmpty();
     assertThat(auditCount(fx.eventId, AuditActions.TASK_ASSIGNEE_CLEARED)).isZero();
   }
 
   @Test
-  void badAssigneeListsAreRejectedOnTheField() throws Exception {
+  void badAssigneesAreRejectedOnTheirField() throws Exception {
     Fixture fx = seed();
     Cookie owner = login(fx.ownerId);
     UUID taskId = task(fx, "TODO", fx.managerId);
     UUID outsider = user("Outsider");
 
-    List<String> bodies = new ArrayList<>();
-    bodies.add("{\"assigneeUserIds\":\"" + fx.staffId + "\"}");
-    bodies.add("{\"assigneeUserIds\":[\"" + fx.staffId + "\",\"" + outsider + "\"]}");
-    bodies.add("{\"assigneeUserIds\":[1]}");
-    bodies.add("{\"assigneeUserId\":\"" + fx.staffId + "\"}");
-    StringBuilder many = new StringBuilder("{\"assigneeUserIds\":[");
+    record Case(String body, String field) {}
+    List<Case> cases = new ArrayList<>();
+    cases.add(
+        new Case(
+            "{\"secondaryAssigneeUserIds\":\"" + fx.staffId + "\"}", "secondaryAssigneeUserIds"));
+    cases.add(
+        new Case(
+            "{\"secondaryAssigneeUserIds\":[\"" + fx.staffId + "\",\"" + outsider + "\"]}",
+            "secondaryAssigneeUserIds"));
+    cases.add(new Case("{\"secondaryAssigneeUserIds\":[1]}", "secondaryAssigneeUserIds"));
+    cases.add(
+        new Case("{\"primaryAssigneeUserId\":\"" + outsider + "\"}", "primaryAssigneeUserId"));
+    cases.add(
+        new Case("{\"primaryAssigneeUserId\":[\"" + fx.staffId + "\"]}", "primaryAssigneeUserId"));
+    cases.add(new Case("{\"assigneeUserId\":\"" + fx.staffId + "\"}", "primaryAssigneeUserId"));
+    cases.add(
+        new Case(
+            "{\"primaryAssigneeUserId\":null,\"secondaryAssigneeUserIds\":[\""
+                + fx.staffId
+                + "\"]}",
+            "secondaryAssigneeUserIds"));
+    StringBuilder many = new StringBuilder("{\"secondaryAssigneeUserIds\":[");
     for (int i = 0; i < 21; i++) {
       many.append(i == 0 ? "" : ",").append('"').append(UUID.randomUUID()).append('"');
     }
-    bodies.add(many.append("]}").toString());
-    for (String body : bodies) {
-      mvc.perform(write(patch(taskPath(fx.eventId, taskId)), owner, body))
+    cases.add(new Case(many.append("]}").toString(), "secondaryAssigneeUserIds"));
+    for (Case one : cases) {
+      mvc.perform(write(patch(taskPath(fx.eventId, taskId)), owner, one.body()))
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-          .andExpect(jsonPath("$.errors[0].field").value("assigneeUserIds"));
+          .andExpect(jsonPath("$.errors[0].field").value(one.field()));
     }
+    // A secondary without a primary on create.
     mvc.perform(
             write(
                 post(tasks(fx.eventId)),
                 owner,
-                "{\"title\":\"x\",\"assigneeUserId\":\"" + fx.staffId + "\"}"))
+                "{\"title\":\"x\",\"secondaryAssigneeUserIds\":[\"" + fx.staffId + "\"]}"))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errors[0].field").value("assigneeUserIds"));
+        .andExpect(jsonPath("$.errors[0].field").value("secondaryAssigneeUserIds"));
     assertThat(assignees(taskId)).containsExactly(fx.managerId);
     assertThat(taskVersion(taskId)).isZero();
   }
 
   @Test
-  void anyAssigneeMayCheckAndComplete() throws Exception {
+  void aSecondaryMayCheckAndComplete() throws Exception {
     Fixture fx = seed();
     UUID taskId = task(fx, "TODO", fx.managerId);
-    jdbc.update(
-        "INSERT INTO task_assignees (space_id, event_id, task_id, user_id) VALUES (?, ?, ?, ?)",
-        fx.spaceId,
-        fx.eventId,
-        taskId,
-        fx.staffId);
+    secondary(fx, taskId, fx.staffId);
     UUID itemId = item(fx, taskId);
     Cookie staff = login(fx.staffId);
 
@@ -193,11 +226,11 @@ class TaskAssigneesHttpIT {
                 "{\"version\":" + taskVersion(taskId) + "}",
                 200));
     assertThat(done.get("status").asString()).isEqualTo("DONE");
-    assertThat(names(done.get("assignees"))).containsExactly("Event Manager", "Event Staff");
+    assertThat(names(done.get("assignees"))).containsExactly("Event Manager*", "Event Staff");
   }
 
   @Test
-  void newAssigneesOtherThanTheActorGetOneNotification() throws Exception {
+  void newAssigneesOtherThanTheActorAreToldTheirRole() throws Exception {
     Fixture fx = seed();
     Cookie owner = login(fx.ownerId);
 
@@ -206,10 +239,10 @@ class TaskAssigneesHttpIT {
             send(
                 post(tasks(fx.eventId)),
                 owner,
-                "{\"title\":\"명찰 인쇄\",\"assigneeUserIds\":[\""
-                    + fx.ownerId
-                    + "\",\""
+                "{\"title\":\"명찰 인쇄\",\"primaryAssigneeUserId\":\""
                     + fx.managerId
+                    + "\",\"secondaryAssigneeUserIds\":[\""
+                    + fx.ownerId
                     + "\"]}",
                 201));
     UUID taskId = UUID.fromString(created.get("taskId").asString());
@@ -220,55 +253,52 @@ class TaskAssigneesHttpIT {
     assertThat(row.get("kind").asString()).isEqualTo("TASK_ASSIGNED");
     assertThat(row.get("target").get("type").asString()).isEqualTo("TASK");
     assertThat(row.get("target").get("id").asString()).isEqualTo(taskId.toString());
-    assertThat(row.get("title").asString()).isEqualTo("Event Owner님이 나를 담당자로 지정했어요");
+    assertThat(row.get("title").asString()).isEqualTo("Event Owner님이 나를 주 담당자로 지정했어요");
     assertThat(row.get("body").asString()).isEqualTo("명찰 인쇄");
     assertThat(row.get("important").asBoolean()).isFalse();
     assertThat(notificationCount(fx.eventId, fx.ownerId)).as("the actor").isZero();
-    assertThat(notificationCount(fx.eventId, fx.staffId)).as("not assigned").isZero();
 
-    // Already an assignee: nothing new. Only the person added now is told.
-    patchAssignees(owner, fx, taskId, fx.ownerId, fx.managerId, fx.staffId);
+    // A new secondary is told as such; the primary, already assigned, gets nothing new.
+    patchAssignees(
+        owner,
+        fx,
+        taskId,
+        "{\"secondaryAssigneeUserIds\":[\"" + fx.ownerId + "\",\"" + fx.staffId + "\"]}");
+    assertThat(titles(fx.eventId, fx.staffId)).containsExactly("Event Owner님이 나를 부담당자로 지정했어요");
     assertThat(notificationCount(fx.eventId, fx.managerId)).isEqualTo(1);
-    assertThat(notificationCount(fx.eventId, fx.staffId)).isEqualTo(1);
 
     // A title change alone is no assignment.
     send(patch(taskPath(fx.eventId, taskId)), owner, "{\"title\":\"명찰 인쇄·배부\"}", 200);
     assertThat(notificationCount(fx.eventId, fx.staffId)).isEqualTo(1);
 
+    // Moving a secondary up to primary tells them (the unread row merges, count 2).
+    patchAssignees(
+        login(fx.managerId),
+        fx,
+        taskId,
+        "{\"primaryAssigneeUserId\":\""
+            + fx.staffId
+            + "\",\"secondaryAssigneeUserIds\":[\""
+            + fx.managerId
+            + "\"]}");
+    assertThat(titles(fx.eventId, fx.staffId)).containsExactly("Event Manager님이 나를 주 담당자로 지정했어요");
+    // The primary moved down to secondary is not told.
+    assertThat(notificationCount(fx.eventId, fx.managerId)).isEqualTo(1);
+
     // Assigning yourself makes nothing.
-    Cookie staff = login(fx.staffId);
     grantTaskWrite(fx, fx.staffId);
     UUID own = task(fx, "TODO", null);
-    send(
-        patch(taskPath(fx.eventId, own)),
-        staff,
-        "{\"assigneeUserIds\":[\"" + fx.staffId + "\"]}",
-        200);
-    assertThat(notificationCount(fx.eventId, fx.staffId)).isEqualTo(1);
-
-    // Another operator assigning: the staff member is told who did it.
-    send(
-        patch(taskPath(fx.eventId, own)),
-        login(fx.managerId),
-        "{\"assigneeUserIds\":[\"" + fx.staffId + "\",\"" + fx.ownerId + "\"]}",
-        200);
-    JsonNode ownerList = notifications(owner, fx.eventId);
-    assertThat(ownerList.get("items").get(0).get("title").asString())
-        .isEqualTo("Event Manager님이 나를 담당자로 지정했어요");
+    patchAssignees(
+        login(fx.staffId), fx, own, "{\"primaryAssigneeUserId\":\"" + fx.staffId + "\"}");
     assertThat(notificationCount(fx.eventId, fx.staffId)).isEqualTo(1);
   }
 
   @Test
-  void removingAnOperatorKeepsTheOtherAssignees() throws Exception {
+  void removingThePrimaryEmptiesTheirSlotAndKeepsTheSecondaries() throws Exception {
     Fixture fx = seed();
     Cookie owner = login(fx.ownerId);
     UUID shared = task(fx, "DONE", fx.managerId);
-    jdbc.update(
-        "INSERT INTO task_assignees (space_id, event_id, task_id, user_id) VALUES (?, ?, ?, ?)",
-        fx.spaceId,
-        fx.eventId,
-        shared,
-        fx.staffId);
+    secondary(fx, shared, fx.staffId);
     UUID solo = task(fx, "TODO", fx.managerId);
     UUID other = task(fx, "TODO", fx.staffId);
 
@@ -279,6 +309,7 @@ class TaskAssigneesHttpIT {
         .andExpect(status().isOk());
 
     assertThat(assignees(shared)).containsExactly(fx.staffId);
+    assertThat(primaryOf(shared)).as("the slot stays empty").isNull();
     assertThat(assignees(solo)).isEmpty();
     assertThat(assignees(other)).containsExactly(fx.staffId);
     assertThat(taskVersion(shared)).isEqualTo(1);
@@ -288,25 +319,21 @@ class TaskAssigneesHttpIT {
     assertThat(details).hasSize(2);
     assertThat(String.join("", details))
         .contains(shared.toString(), solo.toString(), fx.managerId.toString(), "운영자 제거")
+        .contains("\"primary\": true")
         .doesNotContain(other.toString());
+
+    // The list still shows the secondary; a title change leaves them as they are.
+    JsonNode detail =
+        json.readTree(send(patch(taskPath(fx.eventId, shared)), owner, "{\"title\":\"정리\"}", 200));
+    assertThat(names(detail.get("assignees"))).containsExactly("Event Staff");
   }
 
   @Test
   void anOpenSharedTaskBlocksLeaveAndRetroCountsItOnce() throws Exception {
     Fixture fx = seed();
     UUID shared = task(fx, "DOING", fx.ownerId);
-    jdbc.update(
-        "INSERT INTO task_assignees (space_id, event_id, task_id, user_id) VALUES (?, ?, ?, ?)",
-        fx.spaceId,
-        fx.eventId,
-        shared,
-        fx.staffId);
-    jdbc.update(
-        "INSERT INTO task_assignees (space_id, event_id, task_id, user_id) VALUES (?, ?, ?, ?)",
-        fx.spaceId,
-        fx.eventId,
-        shared,
-        fx.managerId);
+    secondary(fx, shared, fx.staffId);
+    secondary(fx, shared, fx.managerId);
 
     assertThat(leave.leavePreview(fx.spaceId, fx.staffId)).isEqualTo(ErrorCode.RESPONSIBILITY);
 
@@ -315,14 +342,36 @@ class TaskAssigneesHttpIT {
     assertThat(counts.tasksDoing()).isEqualTo(1);
   }
 
-  private JsonNode patchAssignees(Cookie session, Fixture fx, UUID taskId, UUID... userIds)
+  private JsonNode patchAssignees(Cookie session, Fixture fx, UUID taskId, String body)
       throws Exception {
-    StringBuilder body = new StringBuilder("{\"assigneeUserIds\":[");
-    for (int i = 0; i < userIds.length; i++) {
-      body.append(i == 0 ? "" : ",").append('"').append(userIds[i]).append('"');
-    }
-    return json.readTree(
-        send(patch(taskPath(fx.eventId, taskId)), session, body.append("]}").toString(), 200));
+    return json.readTree(send(patch(taskPath(fx.eventId, taskId)), session, body, 200));
+  }
+
+  private List<String> titles(UUID eventId, UUID userId) {
+    return jdbc.queryForList(
+        "SELECT title FROM notifications WHERE event_id = ? AND recipient_user_id = ?"
+            + " AND kind = 'TASK_ASSIGNED' ORDER BY seq",
+        String.class,
+        eventId,
+        userId);
+  }
+
+  private UUID primaryOf(UUID taskId) {
+    List<UUID> rows =
+        jdbc.queryForList(
+            "SELECT user_id FROM task_assignees WHERE task_id = ? AND is_primary",
+            UUID.class,
+            taskId);
+    return rows.isEmpty() ? null : rows.getFirst();
+  }
+
+  private void secondary(Fixture fx, UUID taskId, UUID userId) {
+    jdbc.update(
+        "INSERT INTO task_assignees (space_id, event_id, task_id, user_id) VALUES (?, ?, ?, ?)",
+        fx.spaceId,
+        fx.eventId,
+        taskId,
+        userId);
   }
 
   private JsonNode notifications(Cookie session, UUID eventId) throws Exception {
@@ -341,7 +390,7 @@ class TaskAssigneesHttpIT {
   private static List<String> names(JsonNode assignees) {
     List<String> out = new ArrayList<>();
     for (JsonNode one : assignees) {
-      out.add(one.get("displayName").asString());
+      out.add(one.get("displayName").asString() + (one.get("primary").asBoolean() ? "*" : ""));
     }
     return out;
   }
@@ -475,7 +524,8 @@ class TaskAssigneesHttpIT {
         status);
     if (assignee != null) {
       jdbc.update(
-          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id) VALUES (?, ?, ?, ?)",
+          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+              + " VALUES (?, ?, ?, ?, true)",
           fx.spaceId,
           fx.eventId,
           taskId,

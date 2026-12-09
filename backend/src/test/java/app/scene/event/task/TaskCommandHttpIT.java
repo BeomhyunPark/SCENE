@@ -127,7 +127,7 @@ class TaskCommandHttpIT {
             write(
                     post(tasks(fx.eventId)),
                     owner,
-                    "{\"title\":\"둘째\",\"assigneeUserIds\":null}",
+                    "{\"title\":\"둘째\",\"primaryAssigneeUserId\":null}",
                     "req-create-2")
                 .header("Idempotency-Key", "same-key"));
     assertThat(json.readTree(again).get("taskId").asString()).isNotEqualTo(taskId.toString());
@@ -138,7 +138,7 @@ class TaskCommandHttpIT {
             write(
                 post(tasks(fx.eventId)),
                 owner,
-                "{\"title\":\"담당\",\"assigneeUserIds\":[\"" + fx.managerId + "\"]}",
+                "{\"title\":\"담당\",\"primaryAssigneeUserId\":\"" + fx.managerId + "\"}",
                 "req-create-assignee"));
     JsonNode withAssignee = json.readTree(assigned);
     assertThat(withAssignee.get("status").asString()).isEqualTo("TODO");
@@ -234,7 +234,7 @@ class TaskCommandHttpIT {
             write(
                 post(tasks(fx.eventId)),
                 owner,
-                "{\"assigneeUserIds\":[\"not-a-uuid\"]}",
+                "{\"primaryAssigneeUserId\":\"not-a-uuid\"}",
                 "req-title-wins"),
             400,
             "VALIDATION_FAILED",
@@ -246,24 +246,24 @@ class TaskCommandHttpIT {
             write(
                 post(tasks(fx.eventId)),
                 owner,
-                "{\"title\":\" outsider \",\"assigneeUserIds\":[\"" + outsider + "\"]}",
+                "{\"title\":\" outsider \",\"primaryAssigneeUserId\":\"" + outsider + "\"}",
                 "req-outsider"),
             400,
             "VALIDATION_FAILED",
             "req-outsider"),
-        "assigneeUserIds");
+        "primaryAssigneeUserId");
     assertField(
         "other-event",
         problem(
             write(
                 post(tasks(fx.eventId)),
                 owner,
-                "{\"title\":\"other\",\"assigneeUserIds\":[\"" + otherOperator + "\"]}",
+                "{\"title\":\"other\",\"primaryAssigneeUserId\":\"" + otherOperator + "\"}",
                 "req-other-operator"),
             400,
             "VALIDATION_FAILED",
             "req-other-operator"),
-        "assigneeUserIds");
+        "primaryAssigneeUserId");
     assertThat(taskCount(fx.eventId)).isZero();
 
     String boundary = "나".repeat(200);
@@ -428,7 +428,7 @@ class TaskCommandHttpIT {
             write(
                 patch(taskPath(fx.eventId, todo)),
                 owner,
-                "{\"title\":\"\",\"assigneeUserIds\":[\"nope\"],\"status\":\"DONE\"}",
+                "{\"title\":\"\",\"primaryAssigneeUserId\":\"nope\",\"status\":\"DONE\"}",
                 "req-title-first"),
             400,
             "VALIDATION_FAILED",
@@ -440,12 +440,12 @@ class TaskCommandHttpIT {
             write(
                 patch(taskPath(fx.eventId, todo)),
                 owner,
-                "{\"title\":\"괜찮음\",\"assigneeUserIds\":[\"nope\"],\"status\":\"DONE\"}",
+                "{\"title\":\"괜찮음\",\"primaryAssigneeUserId\":\"nope\",\"status\":\"DONE\"}",
                 "req-assignee-next"),
             400,
             "VALIDATION_FAILED",
             "req-assignee-next"),
-        "assigneeUserIds");
+        "primaryAssigneeUserId");
     assertThat(taskTitle(todo)).isEqualTo("할 일");
     assertThat(assignee(todo)).isEqualTo(fx.ownerId);
     problem(
@@ -467,7 +467,7 @@ class TaskCommandHttpIT {
 
     String[] bodies = {
       "{\"title\":\"새 제목\"}",
-      "{\"assigneeUserIds\":[\"" + fx.staffId + "\"]}",
+      "{\"primaryAssigneeUserId\":\"" + fx.staffId + "\"}",
       "{\"dueDate\":\"2027-01-10\"}"
     };
     for (int i = 0; i < bodies.length; i++) {
@@ -608,7 +608,7 @@ class TaskCommandHttpIT {
             write(
                 patch(taskPath(fx.eventId, taskId)),
                 owner,
-                "{\"assigneeUserIds\":[\"" + fx.managerId + "\"]}",
+                "{\"primaryAssigneeUserId\":\"" + fx.managerId + "\"}",
                 "req-assignee"));
     assertThat(json.readTree(assigned).get("assignees").get(0).get("userId").asString())
         .isEqualTo(fx.managerId.toString());
@@ -624,7 +624,7 @@ class TaskCommandHttpIT {
             write(
                 patch(taskPath(fx.eventId, taskId)),
                 owner,
-                "{\"assigneeUserIds\":[\"" + fx.managerId + "\"]}",
+                "{\"primaryAssigneeUserId\":\"" + fx.managerId + "\"}",
                 "req-assignee-same"));
     assertThat(json.readTree(sameAssignee).get("version").asInt()).isEqualTo(1);
 
@@ -633,7 +633,7 @@ class TaskCommandHttpIT {
             write(
                 patch(taskPath(fx.eventId, taskId)),
                 owner,
-                "{\"assigneeUserIds\":null}",
+                "{\"primaryAssigneeUserId\":null}",
                 "req-clear"));
     assertThat(json.readTree(cleared).get("assignees").isEmpty()).isTrue();
     assertThat(json.readTree(cleared).get("version").asInt()).isEqualTo(2);
@@ -645,9 +645,9 @@ class TaskCommandHttpIT {
             write(
                 patch(taskPath(fx.eventId, taskId)),
                 owner,
-                "{\"title\":\"함께\",\"assigneeUserIds\":[\""
+                "{\"title\":\"함께\",\"primaryAssigneeUserId\":\""
                     + fx.ownerId
-                    + "\"],\"status\":\"CANCELLED\"}",
+                    + "\",\"status\":\"CANCELLED\"}",
                 "req-both"));
     assertThat(json.readTree(both).get("title").asString()).isEqualTo("함께");
     assertThat(json.readTree(both).get("status").asString()).isEqualTo("CANCELLED");
@@ -659,7 +659,7 @@ class TaskCommandHttpIT {
         write(
             patch(taskPath(fx.eventId, taskId)),
             owner,
-            "{\"assigneeUserIds\":[\"" + UUID.randomUUID() + "\"]}",
+            "{\"primaryAssigneeUserId\":\"" + UUID.randomUUID() + "\"}",
             "req-bad-assignee"),
         400,
         "VALIDATION_FAILED",
@@ -1212,7 +1212,9 @@ class TaskCommandHttpIT {
                 write(
                     patch(taskPath(fx.eventId, taskId)),
                     owner,
-                    "{\"dueDate\":\"2026-12-20\",\"assigneeUserIds\":[\"" + fx.managerId + "\"]}",
+                    "{\"dueDate\":\"2026-12-20\",\"primaryAssigneeUserId\":\""
+                        + fx.managerId
+                        + "\"}",
                     "req-patch-due-assignee")));
     assertThat(withAssignee.get("dueDate").asString()).isEqualTo("2026-12-20");
     assertThat(withAssignee.get("version").asInt()).isEqualTo(1);
@@ -1423,8 +1425,8 @@ class TaskCommandHttpIT {
         status);
     if (assignee != null) {
       jdbc.update(
-          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id)"
-              + " SELECT space_id, event_id, id, ? FROM tasks WHERE id = ?",
+          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+              + " SELECT space_id, event_id, id, ?, true FROM tasks WHERE id = ?",
           assignee,
           taskId);
     }

@@ -26,7 +26,7 @@ class TaskAssigneesMigrationIT {
   private static final String DESCRIPTION = "task assignees";
 
   @Test
-  void theOldAssigneeBecomesTheOnlyRowAndTheColumnIsGone() throws Exception {
+  void theOldAssigneeBecomesThePrimaryAndTheColumnIsGone() throws Exception {
     try (PostgreSQLContainer db = new PostgreSQLContainer(PostgresTestcontainer.POSTGRES_IMAGE)) {
       db.start();
       flyway(db, versionBefore(flyway(db, null))).migrate();
@@ -69,8 +69,8 @@ class TaskAssigneesMigrationIT {
       flyway(db, null).migrate();
 
       try (Connection c = connect(db)) {
-        assertThat(rows(c, "SELECT task_id, user_id FROM task_assignees"))
-            .containsExactly(assigned + " " + ownerId);
+        assertThat(rows(c, "SELECT task_id, user_id, is_primary FROM task_assignees"))
+            .containsExactly(assigned + " " + ownerId + " t");
         assertThat(rows(c, "SELECT id || ' ' || version FROM tasks WHERE id = '" + assigned + "'"))
             .as("version is not bumped by the move")
             .containsExactly(assigned + " 3");

@@ -797,8 +797,8 @@ class ServerContractRegressionIT {
   private void reassign(UUID userId, UUID taskId) {
     jdbc.update("DELETE FROM task_assignees WHERE task_id = ?", taskId);
     jdbc.update(
-        "INSERT INTO task_assignees (space_id, event_id, task_id, user_id)"
-            + " SELECT space_id, event_id, id, ? FROM tasks WHERE id = ?",
+        "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+            + " SELECT space_id, event_id, id, ?, true FROM tasks WHERE id = ?",
         userId,
         taskId);
   }

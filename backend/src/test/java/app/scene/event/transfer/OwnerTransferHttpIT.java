@@ -381,8 +381,8 @@ class OwnerTransferHttpIT {
         fx.eventId);
     if (fx.managerId != null) {
       jdbc.update(
-          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id)"
-              + " SELECT space_id, event_id, id, ? FROM tasks WHERE id = ?",
+          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+              + " SELECT space_id, event_id, id, ?, true FROM tasks WHERE id = ?",
           fx.managerId,
           taskId);
     }
