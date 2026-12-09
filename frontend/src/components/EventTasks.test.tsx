@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../api/queryClient";
 import { login } from "../api/session";
@@ -108,7 +109,7 @@ describe("task month (#475)", () => {
     fireEvent.change(within(drawer).getByLabelText("시작일"), { target: { value: startDate } });
     fireEvent.change(within(drawer).getByLabelText("마감일"), { target: { value: dueDate } });
     fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
-    await screen.findByRole("link", { name: new RegExp(title) });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "새 업무 만들기" })).not.toBeInTheDocument());
   }
 
   it("adds a task with a period and shows it across its days in the month, with the event period and undated tasks", async () => {
@@ -121,7 +122,8 @@ describe("task month (#475)", () => {
     await addDated("숙소 확정", "2027-01-11", "2027-01-13");
     const created = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/tasks")).at(-1);
     expect(created?.body).toEqual({ title: "숙소 확정", startDate: "2027-01-11", dueDate: "2027-01-13" });
-    expect(screen.getByText("1/11–1/13")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "목록" }));
+    expect(await screen.findByText("1/11–1/13")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "월" }));
     const grid = screen.getByRole("grid", { name: "2027년 1월" });
@@ -158,6 +160,57 @@ describe("task month (#475)", () => {
     fireEvent.click(within(screen.getByRole("grid", { name: "2027년 2월" })).getAllByRole("button", { name: "숙소 확정" })[0]);
     fireEvent.click(await screen.findByRole("link", { name: "업무 목록" }, { timeout: 4000 }));
     expect(await screen.findByRole("grid", { name: "2027년 2월" })).toBeInTheDocument();
+  });
+
+  it("opens on the month, lists the tabs as 월 / 목록, and keeps the list in the address (#832)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
+    wideScreen();
+    await login({ userId: localUsers[0].userId });
+    renderTasks();
+    expect(await screen.findByRole("grid", { name: "2027년 1월" }, { timeout: 4000 })).toBeInTheDocument();
+    const tabs = within(screen.getByRole("group", { name: "보기" })).getAllByRole("button");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["월", "목록"]);
+    expect(tabs[0]).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "목록" }));
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /안내문 출력/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "목록" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "월" }));
+    expect(await screen.findByRole("grid", { name: "2027년 1월" })).toBeInTheDocument();
+  });
+
+  it("keeps the month and the month being viewed after deleting an undated task (#832)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
+    wideScreen();
+    await login({ userId: localUsers[0].userId });
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter initialEntries={[`/events/${localEvent.eventId}/tasks`]}>
+          <Routes>
+            <Route path="/events/:eventId/tasks" element={<EventTasks />} />
+            <Route path="/events/:eventId/tasks/:taskId" element={<TaskDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("grid", { name: "2027년 1월" }, { timeout: 4000 });
+    fireEvent.click(screen.getByRole("button", { name: "다음 달" }));
+    fireEvent.click(await screen.findByRole("link", { name: /안내문 출력/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "업무 삭제" }, { timeout: 4000 }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "삭제" }));
+    expect(await screen.findByRole("grid", { name: "2027년 2월" }, { timeout: 4000 })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("link", { name: /안내문 출력/ })).not.toBeInTheDocument());
+  });
+
+  it("strikes a finished task on every day of its period, not only the first (#832)", () => {
+    const css = readFileSync("src/components/TaskMonth.css", "utf8");
+    // The strike is a line across the whole bar; no rule may turn it off for the days after the first.
+    const line = /\.task-month__task--closed::after\s*{([^}]*)}/s.exec(css)?.[1] ?? "";
+    expect(line).toMatch(/left:\s*0/);
+    expect(line).toMatch(/right:\s*0/);
+    expect(css).not.toMatch(/--closed\s*{[^}]*text-decoration:\s*none/s);
   });
 
   it("opens the create drawer with the period when days are pressed on the month", async () => {
