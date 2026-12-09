@@ -1,6 +1,7 @@
 package app.scene.event.task.param;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.UUID;
 
 /** Values for one new task row. Status and version are fixed in the statement. */
@@ -12,6 +13,8 @@ public final class TaskInsert {
   private final String title;
   private final LocalDate startDate;
   private final LocalDate dueDate;
+  private final LocalTime startTime;
+  private final LocalTime dueTime;
   private final String description;
 
   private TaskInsert(
@@ -21,6 +24,8 @@ public final class TaskInsert {
       String title,
       LocalDate startDate,
       LocalDate dueDate,
+      LocalTime startTime,
+      LocalTime dueTime,
       String description) {
     this.id = id;
     this.spaceId = spaceId;
@@ -28,6 +33,8 @@ public final class TaskInsert {
     this.title = title;
     this.startDate = startDate;
     this.dueDate = dueDate;
+    this.startTime = startTime;
+    this.dueTime = dueTime;
     this.description = description;
   }
 
@@ -38,8 +45,11 @@ public final class TaskInsert {
       String title,
       LocalDate startDate,
       LocalDate dueDate,
+      LocalTime startTime,
+      LocalTime dueTime,
       String description) {
-    return new TaskInsert(id, spaceId, eventId, title, startDate, dueDate, description);
+    return new TaskInsert(
+        id, spaceId, eventId, title, startDate, dueDate, startTime, dueTime, description);
   }
 
   public UUID getId() {
@@ -64,6 +74,14 @@ public final class TaskInsert {
 
   public LocalDate getDueDate() {
     return dueDate;
+  }
+
+  public LocalTime getStartTime() {
+    return startTime;
+  }
+
+  public LocalTime getDueTime() {
+    return dueTime;
   }
 
   public String getDescription() {

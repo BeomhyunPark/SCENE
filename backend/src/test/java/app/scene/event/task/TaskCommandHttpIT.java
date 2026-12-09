@@ -99,6 +99,8 @@ class TaskCommandHttpIT {
             "outcome",
             "startDate",
             "dueDate",
+            "startTime",
+            "dueTime",
             "description");
     UUID taskId = UUID.fromString(body.get("taskId").asString());
     assertThat(body.get("title").asString()).isEqualTo("안내");
@@ -904,7 +906,9 @@ class TaskCommandHttpIT {
             "checklist",
             "version",
             "startDate",
-            "dueDate");
+            "dueDate",
+            "startTime",
+            "dueTime");
     assertThat(item.get("checklist").propertyNames()).containsExactly("done", "total");
     assertThat(listed).doesNotContain("itemId", "email", "token", "session");
     List<UUID> ordered = orderedIds(fx.eventId);
@@ -1425,6 +1429,244 @@ class TaskCommandHttpIT {
   private int auditCount(Fixture fx) {
     return jdbc.queryForObject(
         "SELECT count(*) FROM audit_logs WHERE event_id = ?", Integer.class, fx.eventId);
+  }
+
+  /** #833. Create takes optional HH:mm times on the dates. The list and detail show them. */
+  @Test
+  void createStoresTimesAndListShowsThem() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    Cookie owner = login(fx.ownerId);
+
+    JsonNode timed =
+        json.readTree(
+            created(
+                write(
+                    post(tasks(fx.eventId)),
+                    owner,
+                    "{\"title\":\"리허설\",\"startDate\":\"2026-12-11\",\"startTime\":\"09:30\","
+                        + "\"dueDate\":\"2026-12-11\",\"dueTime\":\"14:00\"}",
+                    "req-times-create")));
+    assertThat(timed.get("startTime").asString()).isEqualTo("09:30");
+    assertThat(timed.get("dueTime").asString()).isEqualTo("14:00");
+    UUID timedId = UUID.fromString(timed.get("taskId").asString());
+    assertThat(taskDate(timedId, "start_time")).isEqualTo("09:30:00");
+    assertThat(taskDate(timedId, "due_time")).isEqualTo("14:00:00");
+
+    JsonNode dueOnly =
+        json.readTree(
+            created(
+                write(
+                    post(tasks(fx.eventId)),
+                    owner,
+                    "{\"title\":\"마감만\",\"dueDate\":\"2026-12-10\",\"dueTime\":\"18:50\"}",
+                    "req-times-due-only")));
+    assertThat(dueOnly.get("startTime").isNull()).isTrue();
+    assertThat(dueOnly.get("dueTime").asString()).isEqualTo("18:50");
+
+    JsonNode allDay =
+        json.readTree(
+            created(
+                write(
+                    post(tasks(fx.eventId)),
+                    owner,
+                    "{\"title\":\"종일\",\"dueDate\":\"2026-12-10\",\"dueTime\":null}",
+                    "req-times-all-day")));
+    assertThat(allDay.get("startTime").isNull()).isTrue();
+    assertThat(allDay.get("dueTime").isNull()).isTrue();
+
+    // Same day and the same minute is not "start after due".
+    created(
+        write(
+            post(tasks(fx.eventId)),
+            owner,
+            "{\"title\":\"순간\",\"startDate\":\"2026-12-12\",\"startTime\":\"10:00\","
+                + "\"dueDate\":\"2026-12-12\",\"dueTime\":\"10:00\"}",
+            "req-times-same-minute"));
+    // On different days the start time may be later in the day than the due time.
+    created(
+        write(
+            post(tasks(fx.eventId)),
+            owner,
+            "{\"title\":\"이틀\",\"startDate\":\"2026-12-12\",\"startTime\":\"20:00\","
+                + "\"dueDate\":\"2026-12-13\",\"dueTime\":\"08:00\"}",
+            "req-times-next-day"));
+
+    JsonNode detail = json.readTree(ok(read(owner, taskPath(fx.eventId, timedId), "req-td")));
+    assertThat(detail.get("startTime").asString()).isEqualTo("09:30");
+    assertThat(detail.get("dueTime").asString()).isEqualTo("14:00");
+
+    JsonNode listed = json.readTree(ok(read(owner, tasks(fx.eventId), "req-times-list")));
+    assertThat(listed.get("items")).hasSize(5);
+    for (JsonNode item : listed.get("items")) {
+      UUID id = UUID.fromString(item.get("taskId").asString());
+      if (id.equals(timedId)) {
+        assertThat(item.get("startTime").asString()).isEqualTo("09:30");
+        assertThat(item.get("dueTime").asString()).isEqualTo("14:00");
+      }
+    }
+  }
+
+  /**
+   * #833. A time off the 10-minute step, a time in another shape, a time without its date, and a
+   * start time after the due time on one day are rejected.
+   */
+  @Test
+  void createRejectsBadTimes() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    Cookie owner = login(fx.ownerId);
+
+    assertRejectedCreate(
+        fx, owner, "{\"title\":\"a\",\"dueDate\":\"2026-12-01\",\"dueTime\":\"14:05\"}", "dueTime");
+    assertRejectedCreate(
+        fx,
+        owner,
+        "{\"title\":\"a\",\"dueDate\":\"2026-12-01\",\"dueTime\":\"14:00:00\"}",
+        "dueTime");
+    assertRejectedCreate(
+        fx, owner, "{\"title\":\"a\",\"dueDate\":\"2026-12-01\",\"dueTime\":\"9:00\"}", "dueTime");
+    assertRejectedCreate(
+        fx, owner, "{\"title\":\"a\",\"dueDate\":\"2026-12-01\",\"dueTime\":\"24:00\"}", "dueTime");
+    assertRejectedCreate(
+        fx, owner, "{\"title\":\"a\",\"dueDate\":\"2026-12-01\",\"dueTime\":1400}", "dueTime");
+    assertRejectedCreate(fx, owner, "{\"title\":\"a\",\"dueTime\":\"14:00\"}", "dueTime");
+    assertRejectedCreate(
+        fx,
+        owner,
+        "{\"title\":\"a\",\"startTime\":\"09:00\",\"dueDate\":\"2026-12-01\"}",
+        "startTime");
+    assertRejectedCreate(
+        fx,
+        owner,
+        "{\"title\":\"a\",\"startDate\":\"2026-12-01\",\"startTime\":\"09:15\","
+            + "\"dueDate\":\"2026-12-02\"}",
+        "startTime");
+    assertRejectedCreate(
+        fx,
+        owner,
+        "{\"title\":\"a\",\"startDate\":\"2026-12-01\",\"startTime\":\"15:00\","
+            + "\"dueDate\":\"2026-12-01\",\"dueTime\":\"14:50\"}",
+        "dueTime");
+    assertThat(taskCount(fx.eventId)).isZero();
+  }
+
+  /**
+   * #833. PATCH times use presence semantics like the dates. A times-only change does not increment
+   * version. Clearing a date clears its time unless the time is sent too.
+   */
+  @Test
+  void patchSetsAndClearsTimes() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    UUID taskId = task(fx, "안내", "TODO", null);
+    Cookie owner = login(fx.ownerId);
+
+    JsonNode set =
+        json.readTree(
+            ok(
+                write(
+                    patch(taskPath(fx.eventId, taskId)),
+                    owner,
+                    "{\"startDate\":\"2026-12-05\",\"startTime\":\"10:00\","
+                        + "\"dueDate\":\"2026-12-05\",\"dueTime\":\"12:00\"}",
+                    "req-patch-times")));
+    assertThat(set.get("startTime").asString()).isEqualTo("10:00");
+    assertThat(set.get("dueTime").asString()).isEqualTo("12:00");
+    assertThat(set.get("version").asInt()).isZero();
+
+    JsonNode moved =
+        json.readTree(
+            ok(
+                write(
+                    patch(taskPath(fx.eventId, taskId)),
+                    owner,
+                    "{\"dueTime\":\"16:40\"}",
+                    "req-patch-due-time")));
+    assertThat(moved.get("startTime").asString()).isEqualTo("10:00");
+    assertThat(moved.get("dueTime").asString()).isEqualTo("16:40");
+    assertThat(taskVersion(taskId)).isZero();
+
+    problem(
+        write(
+            patch(taskPath(fx.eventId, taskId)),
+            owner,
+            "{\"startTime\":\"17:00\"}",
+            "req-patch-start-after-due-time"),
+        400,
+        "VALIDATION_FAILED",
+        "req-patch-start-after-due-time");
+    assertField("start time after stored due time", lastProblem, "dueTime");
+    problem(
+        write(
+            patch(taskPath(fx.eventId, taskId)),
+            owner,
+            "{\"dueTime\":\"16:45\"}",
+            "req-patch-off-step"),
+        400,
+        "VALIDATION_FAILED",
+        "req-patch-off-step");
+    assertField("off step", lastProblem, "dueTime");
+
+    JsonNode allDay =
+        json.readTree(
+            ok(
+                write(
+                    patch(taskPath(fx.eventId, taskId)),
+                    owner,
+                    "{\"startTime\":null}",
+                    "req-patch-clear-start-time")));
+    assertThat(allDay.get("startTime").isNull()).isTrue();
+    assertThat(allDay.get("dueTime").asString()).isEqualTo("16:40");
+
+    JsonNode cleared =
+        json.readTree(
+            ok(
+                write(
+                    patch(taskPath(fx.eventId, taskId)),
+                    owner,
+                    "{\"startDate\":null,\"dueDate\":null}",
+                    "req-patch-clear-dates-and-times")));
+    assertThat(cleared.get("dueDate").isNull()).isTrue();
+    assertThat(cleared.get("dueTime").isNull()).isTrue();
+    assertThat(taskDate(taskId, "due_time")).isNull();
+
+    problem(
+        write(
+            patch(taskPath(fx.eventId, taskId)),
+            owner,
+            "{\"dueTime\":\"09:00\"}",
+            "req-patch-time-no-date"),
+        400,
+        "VALIDATION_FAILED",
+        "req-patch-time-no-date");
+    assertField("time without date", lastProblem, "dueTime");
+  }
+
+  /** #833. The database checks back the service rules for times. */
+  @Test
+  void databaseRejectsBadTimes() {
+    Fixture fx = seed("ACTIVE");
+    UUID taskId = task(fx, "안내", "TODO", null);
+    assertThatThrownBy(
+            () -> jdbc.update("UPDATE tasks SET due_time = TIME '10:00' WHERE id = ?", taskId))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    "UPDATE tasks SET due_date = DATE '2026-12-01', due_time = TIME '10:05'"
+                        + " WHERE id = ?",
+                    taskId))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    "UPDATE tasks SET start_date = DATE '2026-12-01', start_time = TIME '11:00',"
+                        + " due_date = DATE '2026-12-01', due_time = TIME '10:00' WHERE id = ?",
+                    taskId))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    jdbc.update(
+        "UPDATE tasks SET start_date = DATE '2026-12-01', start_time = TIME '11:00',"
+            + " due_date = DATE '2026-12-02', due_time = TIME '10:00' WHERE id = ?",
+        taskId);
+    assertThat(taskDate(taskId, "start_time")).isEqualTo("11:00:00");
   }
 
   private void assertRejectedCreate(Fixture fx, Cookie owner, String body, String field)

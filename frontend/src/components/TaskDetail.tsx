@@ -29,7 +29,8 @@ import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import { blockedCopy, taskFieldCopy, taskStatusLabel } from "./taskCopy";
-import { periodText } from "./taskMonth";
+import { TaskSchedule } from "./TaskSchedule";
+import { scheduleProblem, scheduleText } from "./taskMonth";
 import "./TaskDetail.css";
 import { RetryButton } from "./RetryButton";
 import { Select } from "./Select";
@@ -89,15 +90,19 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
     setDescriptionSource(serverDescription);
     setDescription(serverDescription);
   }
-  // 기간 (#475): kept as typed until saved, reset when the server's dates change.
-  const serverDates = `${task.data?.startDate ?? ""}|${task.data?.dueDate ?? ""}`;
+  // 기간 (#475)과 시각 (#833): kept as typed until saved, reset when the server's values change.
+  const serverDates = `${task.data?.startDate ?? ""}|${task.data?.dueDate ?? ""}|${task.data?.startTime ?? ""}|${task.data?.dueTime ?? ""}`;
   const [datesSource, setDatesSource] = useState(serverDates);
   const [startDate, setStartDate] = useState(task.data?.startDate ?? "");
   const [dueDate, setDueDate] = useState(task.data?.dueDate ?? "");
+  const [startTime, setStartTime] = useState(task.data?.startTime ?? "");
+  const [dueTime, setDueTime] = useState(task.data?.dueTime ?? "");
   if (serverDates !== datesSource) {
     setDatesSource(serverDates);
     setStartDate(task.data?.startDate ?? "");
     setDueDate(task.data?.dueDate ?? "");
+    setStartTime(task.data?.startTime ?? "");
+    setDueTime(task.data?.dueTime ?? "");
   }
 
   // 바뀌면 바로 저장 (#493, Figma P07-D01에는 저장 버튼이 없다): 제목은 칸을 떠나거나 Enter, 기간은 두 날짜 칸을 떠날 때.
@@ -116,13 +121,27 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
     void run(() => patchTask(eventId, taskId, { description: description.trim() || null }));
   }
 
-  function saveDates() {
-    if (`${startDate}|${dueDate}` === serverDates) return;
-    if ((startDate && !dueDate) || (startDate && dueDate && startDate > dueDate)) {
-      setField(taskFieldCopy.dueDate);
+  // 시각은 고르는 즉시 저장한다(담당자처럼). 날짜 칸에 아직 저장하지 않은 값이 있으면 함께 저장한다.
+  function saveDates(times: { startTime?: string; dueTime?: string } = {}) {
+    const next = {
+      startDate: startDate || null,
+      dueDate: dueDate || null,
+      startTime: (times.startTime ?? startTime) || null,
+      dueTime: (times.dueTime ?? dueTime) || null,
+    };
+    if (!next.startDate) next.startTime = null;
+    if (!next.dueDate) next.dueTime = null;
+    if (`${next.startDate ?? ""}|${next.dueDate ?? ""}|${next.startTime ?? ""}|${next.dueTime ?? ""}` === serverDates) return;
+    const problem = scheduleProblem(next);
+    if (problem) {
+      setField(taskFieldCopy[problem]);
       return;
     }
-    void run(() => patchTask(eventId, taskId, { startDate: startDate || null, dueDate: dueDate || null }), "기간을 저장했어요.");
+    // 날짜는 지금처럼 함께 보내고, 시각은 바뀐 쪽만 보낸다. 날짜를 지우면 서버가 그 시각도 지운다.
+    const patch: Parameters<typeof patchTask>[2] = { startDate: next.startDate, dueDate: next.dueDate };
+    if (next.startTime !== (task.data?.startTime ?? null) && (next.startDate || next.startTime)) patch.startTime = next.startTime;
+    if (next.dueTime !== (task.data?.dueTime ?? null) && (next.dueDate || next.dueTime)) patch.dueTime = next.dueTime;
+    void run(() => patchTask(eventId, taskId, patch), "기간을 저장했어요.");
   }
 
   function merge(progress: TaskProgress) {
@@ -386,51 +405,33 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
             </div>
           ) : null}
           {canWrite ? (
-            <div
-              className="task-detail__dates"
-              role="group"
-              aria-label="기간"
-              onBlur={(blur) => {
-                if (!blur.currentTarget.contains(blur.relatedTarget as Node | null)) saveDates();
-              }}
-              onKeyDown={(key) => {
-                if (key.key === "Enter") {
-                  key.preventDefault();
-                  saveDates();
-                }
-              }}
-            >
-              <div className="task-detail__prop">
-                <label className="task-detail__label" htmlFor="task-detail-start">
-                  시작일
-                </label>
-                <input
-                  id="task-detail-start"
-                  className="task-detail__control"
-                  type="date"
-                  value={startDate}
-                  max={dueDate || undefined}
-                  onChange={(change) => setStartDate(change.target.value)}
-                />
-              </div>
-              <div className="task-detail__prop">
-                <label className="task-detail__label" htmlFor="task-detail-due">
-                  마감일
-                </label>
-                <input
-                  id="task-detail-due"
-                  className="task-detail__control"
-                  type="date"
-                  value={dueDate}
-                  min={startDate || undefined}
-                  onChange={(change) => setDueDate(change.target.value)}
-                />
-              </div>
+            <div className="task-detail__prop">
+              <span className="task-detail__label">기간</span>
+              <TaskSchedule
+                idPrefix="task-detail"
+                value={{ startDate, dueDate, startTime, dueTime }}
+                onChange={(next) => {
+                  setStartDate(next.startDate);
+                  setDueDate(next.dueDate);
+                  setStartTime(next.startTime);
+                  setDueTime(next.dueTime);
+                }}
+                onTimeChange={(next) => saveDates({ startTime: next.startTime, dueTime: next.dueTime })}
+                onBlur={(blur) => {
+                  if (!blur.currentTarget.contains(blur.relatedTarget as Node | null)) saveDates();
+                }}
+                onKeyDown={(key) => {
+                  if (key.key === "Enter" && key.target instanceof HTMLInputElement) {
+                    key.preventDefault();
+                    saveDates();
+                  }
+                }}
+              />
             </div>
           ) : body.dueDate ? (
             <div className="task-detail__prop">
               <span className="task-detail__label">기간</span>
-              <span className="task-detail__value task-detail__period">{periodText(body)}</span>
+              <span className="task-detail__value task-detail__period">{scheduleText(body)}</span>
             </div>
           ) : null}
           {!readOnly ? (

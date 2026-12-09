@@ -10,6 +10,7 @@ import app.scene.event.lifecycle.OperatorActor;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -35,6 +36,7 @@ public class TaskCommandService {
 
   private static final String ARCHIVED = "ARCHIVED";
   private static final String CANCELLED = "CANCELLED";
+  static final int TIME_STEP_MINUTES = 10;
   static final String PRIMARY = "primaryAssigneeUserId";
   static final String SECONDARIES = "secondaryAssigneeUserIds";
 
@@ -69,6 +71,8 @@ public class TaskCommandService {
       List<UUID> secondaryAssigneeUserIds,
       LocalDate startDate,
       LocalDate dueDate,
+      LocalTime startTime,
+      LocalTime dueTime,
       String description,
       List<String> checklist,
       OperatorActor actor) {
@@ -81,9 +85,11 @@ public class TaskCommandService {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", SECONDARIES));
     }
     requireAssignees(spaceId, eventId, primary, secondaries);
-    requireDateRange(startDate, dueDate);
+    requireSchedule(startDate, startTime, dueDate, dueTime);
     UUID id = UUID.randomUUID();
-    if (tasks.insert(id, spaceId, eventId, title, startDate, dueDate, description) != 1) {
+    if (tasks.insert(
+            id, spaceId, eventId, title, startDate, dueDate, startTime, dueTime, description)
+        != 1) {
       throw new IllegalStateException("task insert did not write a row");
     }
     tasks.replaceAssignees(spaceId, eventId, id, primary, secondaries);
@@ -150,9 +156,17 @@ public class TaskCommandService {
     }
     LocalDate nextStart = patch.startDatePresent() ? patch.startDate() : task.startDate();
     LocalDate nextDue = patch.dueDatePresent() ? patch.dueDate() : task.dueDate();
-    requireDateRange(nextStart, nextDue);
+    // A cleared date takes its time with it unless the patch names that time (#833).
+    LocalTime nextStartTime =
+        patch.startTimePresent() ? patch.startTime() : nextStart == null ? null : task.startTime();
+    LocalTime nextDueTime =
+        patch.dueTimePresent() ? patch.dueTime() : nextDue == null ? null : task.dueTime();
+    requireSchedule(nextStart, nextStartTime, nextDue, nextDueTime);
     boolean datesChanged =
-        !Objects.equals(nextStart, task.startDate()) || !Objects.equals(nextDue, task.dueDate());
+        !Objects.equals(nextStart, task.startDate())
+            || !Objects.equals(nextDue, task.dueDate())
+            || !Objects.equals(nextStartTime, task.startTime())
+            || !Objects.equals(nextDueTime, task.dueTime());
     String nextDescription = patch.descriptionPresent() ? patch.description() : task.description();
     boolean descriptionChanged = !Objects.equals(nextDescription, task.description());
     if (!titleChanged
@@ -175,6 +189,8 @@ public class TaskCommandService {
             nextStatus,
             nextStart,
             nextDue,
+            nextStartTime,
+            nextDueTime,
             nextDescription,
             versionDelta)
         != 1) {
@@ -271,6 +287,35 @@ public class TaskCommandService {
     if (dueDate == null || startDate.isAfter(dueDate)) {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "dueDate"));
     }
+  }
+
+  /**
+   * The date range first, then the times (#833). A time needs its date, sits on a 10-minute step,
+   * and on one day the start time must not be after the due time. A missing time is all day, so a
+   * start time alone or a due time alone never conflicts. Matches the {@code tasks_time_*} checks.
+   */
+  static void requireSchedule(
+      LocalDate startDate, LocalTime startTime, LocalDate dueDate, LocalTime dueTime) {
+    requireDateRange(startDate, dueDate);
+    if (startTime != null && (startDate == null || !onStep(startTime))) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "startTime"));
+    }
+    if (dueTime != null && (dueDate == null || !onStep(dueTime))) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "dueTime"));
+    }
+    if (startTime != null
+        && dueTime != null
+        && startDate.equals(dueDate)
+        && startTime.isAfter(dueTime)) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "dueTime"));
+    }
+  }
+
+  /** Minutes 00, 10, 20, 30, 40, or 50 and no seconds. */
+  static boolean onStep(LocalTime time) {
+    return time.getMinute() % TIME_STEP_MINUTES == 0
+        && time.getSecond() == 0
+        && time.getNano() == 0;
   }
 
   private static void requireWritable(EventRow event) {
