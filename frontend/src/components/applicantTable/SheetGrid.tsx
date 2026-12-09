@@ -12,6 +12,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { StateStatus } from "./StateStatus";
 import { Link } from "react-router";
 import type { TableRow } from "../../api/applications";
 import { cellKey, type CellFormat } from "../../api/rosterSheet";
@@ -1781,7 +1782,7 @@ function DataCell({
   if (column.type === "status" && row) {
     return (
       <td {...common}>
-        <span className={row.checkedInAt ? "roster__tag roster__tag--done" : "roster__tag"}>{text}</span>
+        <StateStatus row={row} label={text} />
         {fillHandle}
       </td>
     );

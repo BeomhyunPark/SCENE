@@ -24,8 +24,9 @@
   border-radius: 4px;
 }
 
+/* SCENE DS Table / Header Row(25:250) surface-subtle: 앱 토큰 중 중립 회색인 canvas 배경. */
 .roster-list__head {
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-canvas);
 }
 
 .roster-list__th {

@@ -2,10 +2,10 @@ import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router";
 import type { TableRow } from "../../api/applications";
 import { PhoneIcon, SortableIcon, SortDirectionIcon } from "../Icon";
-import { Status, type StatusTone } from "../Status";
 import { Tag } from "../Tag";
-import { rowState, editedText, isAdded, isEdited, type ColumnDef, type Sort } from "./model";
+import { editedText, isAdded, isEdited, type ColumnDef, type Sort } from "./model";
 import { LeaderMark } from "./SheetGrid";
+import { StateStatus } from "./StateStatus";
 import "./RosterList.css";
 
 /**
@@ -88,13 +88,6 @@ function listWidth(column: ColumnDef): number {
   return 160;
 }
 
-/** 현장 운영과 같은 tone (DEC-091): 도착은 성공, 미도착은 중립, 도착 예정은 아직 늦지 않아 지시 아이콘 없이 중립. */
-const STATE_TONE: Record<string, { tone: StatusTone; indicator: boolean }> = {
-  arrived: { tone: "success", indicator: true },
-  absent: { tone: "neutral", indicator: true },
-  expected: { tone: "neutral", indicator: false },
-};
-
 function cell(column: ColumnDef, row: TableRow, eventId: string): ReactNode {
   const text = column.text(row).trim();
   if (column.type === "person") {
@@ -125,8 +118,7 @@ function cell(column: ColumnDef, row: TableRow, eventId: string): ReactNode {
     );
   }
   if (column.type === "status") {
-    const { tone, indicator } = STATE_TONE[rowState(row)];
-    return <Status tone={tone} indicator={indicator} label={text} />;
+    return <StateStatus row={row} label={text} />;
   }
   if (column.type === "group") {
     return row.group ? (

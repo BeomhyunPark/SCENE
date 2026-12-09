@@ -77,5 +77,7 @@ describe("명단 보기 방식 (#842)", () => {
     fireEvent.click(screen.getByRole("radio", { name: "스프레드시트" }));
     const grid = await screen.findByRole("grid", { name: "신청자 명단" });
     expect(within(grid).getByRole("columnheader", { name: /현재 상태/ })).toHaveAttribute("aria-sort", "descending");
+    // The sheet's 현재 상태 is the same Status in the same tone.
+    expect(grid.querySelector(".scene-status--success")).toHaveTextContent("도착");
   });
 });

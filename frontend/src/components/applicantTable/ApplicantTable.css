@@ -450,11 +450,6 @@ th[aria-sort="descending"] .roster__arrow {
   font-weight: 700;
 }
 
-.roster__tag--done {
-  background: var(--color-success-bg);
-  color: var(--color-success-fg);
-}
-
 .roster__muted {
   color: var(--color-text-tertiary);
 }
