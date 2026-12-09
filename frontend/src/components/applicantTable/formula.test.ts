@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnIndex, columnLetter, criterion, evaluate, shiftFormula, type Scalar } from "./formula";
+import { columnIndex, columnLetter, criterion, evaluate, quoteSheet, shiftFormula, type Scalar } from "./formula";
 
 /** A 3×4 sheet: A = name, B = number, C = paid. */
 const cells: Scalar[][] = [
@@ -72,5 +72,40 @@ describe("sheet formulas", () => {
     expect(criterion("")(null)).toBe(true);
     expect(criterion(">5")("12")).toBe(true);
     expect(criterion(5)(5)).toBe(true);
+  });
+});
+
+describe("references to other tabs (#855)", () => {
+  const other: Scalar[][] = [
+    ["1호차", 4],
+    ["2호차", 5],
+  ];
+  const otherResolver = { rowCount: 2, colCount: 2, cell: (c: number, r: number) => other[r]?.[c] ?? null };
+  const linked = { ...resolver, sheet: (name: string) => (name === "차량 배정" || name === "참가자" ? otherResolver : null) };
+  const run2 = (source: string) => evaluate(source, linked);
+
+  it("reads a quoted or plain tab name, single cells, ranges and whole columns", () => {
+    expect(run2("'차량 배정'!B1")).toBe(4);
+    expect(run2("SUM('차량 배정'!B1:B2)")).toBe(9);
+    expect(run2("SUM(참가자!B:B)+B1")).toBe(19);
+    expect(run2("COUNTA(참가자!A:A)")).toBe(2);
+  });
+
+  it("is #REF! for a tab that does not exist, and an error for a range across two tabs", () => {
+    expect(run2("SUM(없는탭!A:A)")).toEqual({ error: "#REF!" });
+    expect(run("참가자!A1")).toEqual({ error: "#REF!" });
+    expect(run2("SUM(참가자!A1:'차량 배정'!B2)")).toEqual({ error: "#ERROR!" });
+  });
+
+  it("keeps the tab name when a formula moves", () => {
+    expect(shiftFormula("='차량 배정'!A1+참가자!C:C+B2", 1, 1)).toBe("='차량 배정'!B2+참가자!D:D+C3");
+    expect(shiftFormula("=SUM('차량 배정'!A1:B2)", 0, 1)).toBe("=SUM('차량 배정'!A2:B3)");
+  });
+
+  it("quotes names that need it", () => {
+    expect(quoteSheet("참가자")).toBe("참가자");
+    expect(quoteSheet("차량 배정")).toBe("'차량 배정'");
+    expect(quoteSheet("A1")).toBe("'A1'");
+    expect(quoteSheet("2일차")).toBe("'2일차'");
   });
 });
