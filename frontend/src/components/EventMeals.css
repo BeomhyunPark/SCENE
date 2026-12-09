@@ -7,6 +7,13 @@
   gap: 16px;
 }
 
+/* 다음 식사 박스·날짜별 표·기준/새로 고침 줄은 같은 최대 폭에 맞춘다. 휴대폰은 전체 폭. */
+.meals > * {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 640px;
+}
+
 .meals h2,
 .meals h3,
 .meals p {
@@ -157,11 +164,11 @@
   }
 
   .meals__day thead th:first-child {
-    width: 24%;
+    width: 40%;
   }
 
-  /* 시각 and 식사 완료 go under the meal's name. */
-  .meals__row-time {
+  /* 끼니 이름 아래 한 줄에 시각과 식사 완료를 둔다(지난 끼니도 두 줄이라 행 높이가 같다). */
+  .meals__row-name {
     display: block;
   }
 }
