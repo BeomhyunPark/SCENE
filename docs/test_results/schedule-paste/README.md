@@ -23,3 +23,24 @@
 
 화면 테스트로만 확인한 것: 키가 없으면(`available: false`) "붙여넣기"가 없다.
 알아 둘 것: 일정표는 돌아오면 시간표 쪽으로 스스로 스크롤한다(항목 저장 뒤와 같은 기존 동작). `05-added`는 위로 올려 찍었다.
+
+## 사진 올리기 (#884, DEC-104 Follow-up 2026-12-09)
+
+- 날짜: 2026-12-09, 클라우드 세션. 브랜치 `feat/884-schedule-paste-photos`
+- 방법: **저장된 프로토타입(mock) 연결 검증.** `VITE_API_MOCK=1 pnpm dev` + Playwright Chromium, deviceScaleFactor 2([photo-shots.mjs](photo-shots.mjs), [photo-click-log.txt](photo-click-log.txt)). 사진은 인쇄된 일차별 일정표를 2,400×1,800 PNG로 찍은 듯 만든 것([sample-photo-1~3](sample-photo-1.png)). mock은 사진을 읽지 않고 "N번째 사진 = N일차" 고정 일정표로 답한다. 줄이기(캔버스 → JPEG)는 실제 Chromium에서 돌았다.
+- **실제 Claude API로 사진을 읽는 확인·실제 휴대폰(카메라·HEIC) 확인·nginx 설정 확인은 하지 않았다.** 홈서버 키로 남는다.
+
+| 구분 | 무엇 | 결과 |
+|---|---|---|
+| 서버 단위 | `AnthropicPasteModelTest` +1(사진이 글보다 먼저 base64 image 블록, 요청을 찍어도 사진 데이터 없음) | 로컬 통과 |
+| 서버 HTTP | `SchedulePasteHttpIT` +2(사진만·글+사진, 글만 가림, 로그에 장수·바이트만 / 형식·첫 바이트·base64·빈 값·6장·3MB 초과는 `400 images`, 모델·상한 안 씀) | 로컬 PostgreSQL 16으로 7건 모두 통과(Testcontainers 대신 이번 실행에만 바꿔 끼움, 커밋 안 함) |
+| 화면 테스트 | `SchedulePaste.test.tsx` +3(사진 고르기·빼기·보낸 본문, 5장 상한·못 읽는 파일, 긴 변 계산) | typecheck·lint 통과, 전체 159파일 1,229개 통과 |
+| mock 클릭 | 아래 표 | 통과 |
+
+| 캡처 (390 / 1440) | 확인 |
+|---|---|
+| `*-07-photo-empty.png` | 글 칸 아래 "사진 고르기" 하나. 설명 문단 없음 |
+| `*-08-photos.png` | 사진 3장 썸네일(64px)과 빼기(×), 가로 넘침 없음 |
+| `*-09-photo-table.png` | 셋째 사진을 빼고 2장으로 "표로 만들기": 보낸 것은 `image/jpeg 1568x1176` 약 90KB 두 장(원본 2,400×1,800 PNG), 표 6줄, 기존 "19:30 집회"와 겹친 줄은 "이미 있음"으로 빠짐, "작업본에 추가 5건" |
+
+"글 고치기"로 돌아가면 고른 사진 2장이 그대로다(click log).
