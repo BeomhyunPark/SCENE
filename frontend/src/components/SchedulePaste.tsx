@@ -203,7 +203,7 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
       {rows === null ? (
         <>
           <label className="event-schedule__field">
-            <span className="event-schedule__label">한글·엑셀·카톡에서 복사한 일정표</span>
+            <span className="event-schedule__label">복사한 일정표나 사진</span>
             <textarea
               className="event-schedule__input event-schedule__textarea schedule-paste__text"
               rows={12}

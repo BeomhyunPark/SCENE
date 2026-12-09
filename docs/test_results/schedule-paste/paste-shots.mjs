@@ -109,7 +109,7 @@ for (const size of ["390", "1440"]) {
     await page.screenshot({ path: `${outDir}/${size}-01-board.png` });
 
     await page.getByRole("link", { name: "붙여넣기" }).click();
-    const text = page.getByLabel("한글·엑셀·카톡에서 복사한 일정표");
+    const text = page.getByLabel("복사한 일정표나 사진");
     await text.fill(PASTED);
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${outDir}/${size}-02-pasted.png` });
@@ -144,12 +144,12 @@ for (const size of ["390", "1440"]) {
   {
     const { ctx, page } = await open(size);
     await go(page, `/events/${EVENT}/schedule/paste`);
-    await enterIfAsked(page, page.getByLabel("한글·엑셀·카톡에서 복사한 일정표"));
+    await enterIfAsked(page, page.getByLabel("복사한 일정표나 사진"));
     const failing = "1일차\n14:00 개회예배 (실패 확인용)";
-    await page.getByLabel("한글·엑셀·카톡에서 복사한 일정표").fill(failing);
+    await page.getByLabel("복사한 일정표나 사진").fill(failing);
     await page.getByRole("button", { name: "표로 만들기" }).click();
     await page.getByRole("alert").waitFor();
-    mark(`[${size}] 실패 줄: "${await page.getByRole("alert").innerText()}", 글 그대로: ${(await page.getByLabel("한글·엑셀·카톡에서 복사한 일정표").inputValue()) === failing}`);
+    mark(`[${size}] 실패 줄: "${await page.getByRole("alert").innerText()}", 글 그대로: ${(await page.getByLabel("복사한 일정표나 사진").inputValue()) === failing}`);
     await page.screenshot({ path: `${outDir}/${size}-06-failed.png` });
     await ctx.close();
   }
