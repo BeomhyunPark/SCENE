@@ -2,6 +2,7 @@ export const queryKeys = {
   me: ["operator", "me"] as const,
   spaces: ["operator", "spaces"] as const,
   events: (spaceId: string, page: number) => ["spaces", spaceId, "events", page] as const,
+  eventTrash: (spaceId: string) => ["spaces", spaceId, "event-trash"] as const,
   /** Events I operate in any organization (#387). Under "operator" so a login clear resets it. */
   operatedEvents: (page: number) => ["operator", "operated-events", page] as const,
   allOperatedEvents: ["operator", "operated-events"] as const,

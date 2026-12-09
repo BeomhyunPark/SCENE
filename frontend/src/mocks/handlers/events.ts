@@ -10,8 +10,12 @@ import {
   isEventType,
   isMemberOf,
   operatorRequests,
+  restoreEvent,
   spaceNameOf,
   spacesFor,
+  trashedEvent,
+  trashEvent,
+  trashIn,
   type StoredEvent,
 } from "../operatorStore";
 import { addOperator, eventRoleOf, eventsOperatedBy, permissionsFor } from "../taskStore";
@@ -151,6 +155,46 @@ export const eventHandlers = [
     return HttpResponse.json(toDetail(event));
   }),
 
+  // #888: an organization OWNER or ADMIN moves an ended event to the trash, as EventTrashService.
+  http.delete("/api/v1/operator/events/:eventId", ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    operatorRequests.push({ method: "DELETE", url: new URL(request.url).pathname });
+    const event = eventById(String(params.eventId));
+    if (!event) return problem(404, "RESOURCE_NOT_FOUND");
+    const refused = refuseNonAdmin(operator.userId, event.spaceId);
+    if (refused) return refused;
+    if (event.lifecycleStatus !== "ENDED" && event.lifecycleStatus !== "ARCHIVED") {
+      return problem(409, "INVALID_STATE_TRANSITION");
+    }
+    trashEvent(event.eventId);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post("/api/v1/operator/events/:eventId/restore", ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    operatorRequests.push({ method: "POST", url: new URL(request.url).pathname });
+    const event = trashedEvent(String(params.eventId));
+    if (!event) return problem(404, "RESOURCE_NOT_FOUND");
+    const refused = refuseNonAdmin(operator.userId, event.spaceId);
+    if (refused) return refused;
+    restoreEvent(event.eventId);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get("/api/v1/operator/spaces/:spaceId/events/trash", ({ request, params }) => {
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    operatorRequests.push({ method: "GET", url: new URL(request.url).pathname });
+    const spaceId = String(params.spaceId);
+    const refused = refuseNonAdmin(operator.userId, spaceId);
+    if (refused) return refused;
+    return HttpResponse.json({ items: trashIn(spaceId) });
+  }),
+
   // DEC-092: name, period, and place. Same order as OperatorEventCommandService#patch.
   http.patch("/api/v1/operator/events/:eventId", async ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
@@ -242,4 +286,12 @@ async function readJson(request: Request): Promise<unknown> {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Trash, restore and the trash list are for an active organization OWNER or ADMIN only (#888). */
+function refuseNonAdmin(userId: string, spaceId: string) {
+  const role = spacesFor(userId).find((space) => space.spaceId === spaceId)?.role;
+  if (!role) return problem(404, "RESOURCE_NOT_FOUND");
+  if (role !== "OWNER" && role !== "ADMIN") return problem(403, "FORBIDDEN");
+  return undefined;
 }
