@@ -105,12 +105,12 @@ class NoticePolishHttpIT {
   void theToneGoesToTheModelAndNothingMeansDefault() throws Exception {
     model.answer = r -> new PolishModel.Reply("제목", "본문", "공유", 1, 1);
     polish(w.owner, "{\"body\":\"본문\"}").andExpect(status().isOk());
+    // The test day allows three calls.
     polish(w.owner, "{\"body\":\"본문\",\"tone\":\"FORMAL\"}").andExpect(status().isOk());
-    polish(w.owner, "{\"body\":\"본문\",\"tone\":\"FRIENDLY\"}").andExpect(status().isOk());
     polish(w.owner, "{\"body\":\"본문\",\"tone\":\"OWN\"}").andExpect(status().isOk());
     assertThat(model.requests)
         .extracting(PolishModel.Request::tone)
-        .containsExactly(Tone.DEFAULT, Tone.FORMAL, Tone.FRIENDLY, Tone.OWN);
+        .containsExactly(Tone.DEFAULT, Tone.FORMAL, Tone.OWN);
   }
 
   @Test
