@@ -339,7 +339,7 @@ export function ApplicantTable({
                   <Button
                     type="button"
                     variant="secondary"
-                    size={32}
+                    size={40}
                     aria-expanded={panel === "chat"}
                     onClick={() => setPanel(panel === "chat" ? null : "chat")}
                   >
