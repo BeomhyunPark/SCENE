@@ -18,7 +18,7 @@ const TRANSPORTS: { key: TransportKey; label: string; hint?: string }[] = [
   {
     key: "car",
     label: "자차 (카풀)",
-    hint: "'자차 (직접 운전)'과 '자차 합승'을 따로 보여요. 직접 운전하는 사람에게만 동승 가능 여부와 인원, 동네를 물어요.",
+    hint: "'자차 (직접 운전)'과 '카풀'을 따로 보여요. 직접 운전하는 사람에게만 동승 가능 여부와 인원, 동네를 물어요.",
   },
   { key: "publicTransit", label: "대중교통" },
   { key: "support", label: "이동 지원 요청", hint: "편한 동네를 묻고, 매칭이 보장되지 않는다고 안내해요." },
@@ -27,7 +27,7 @@ const TRANSPORTS: { key: TransportKey; label: string; hint?: string }[] = [
 const VEHICLE_SHORT: Record<TransportKey, string> = {
   groupBus: "단체 이동 차량",
   worshipShuttle: "집회 차량",
-  car: "자차 · 합승",
+  car: "자차 · 카풀",
   publicTransit: "대중교통",
   support: "이동 지원",
 };

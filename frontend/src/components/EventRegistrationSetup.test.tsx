@@ -546,7 +546,7 @@ describe("event registration setup", () => {
     fireEvent.click(preview.getByRole("radio", { name: "1월 23일 (토) 점심부터" }));
     expect(preview.queryByRole("radio", { name: "단체 이동 차량" })).not.toBeInTheDocument();
     expect(preview.getByText(/첫 일정부터 오는 분만 단체 이동 차량을 탈 수 있어요/)).toBeInTheDocument();
-    expect(preview.getByRole("radio", { name: "자차 합승 (다른 사람 차를 타요)" })).toBeInTheDocument();
+    expect(preview.getByRole("radio", { name: "카풀 (다른 사람 차를 타요)" })).toBeInTheDocument();
 
     markSubmitted(retreat.eventId, created.formId);
     cleanup();
