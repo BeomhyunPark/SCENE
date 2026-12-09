@@ -50,6 +50,11 @@ class AnthropicPolishModelTest {
     assertThat(AnthropicPolishModel.system(Tone.BRIEF))
         .contains("[변경] 저녁 18:10 · 본관 식당")
         .doesNotContain("청년부");
+    assertThat(AnthropicPolishModel.system(Tone.OWN))
+        .contains("운영자가 쓴 말투를 그대로 살린다")
+        .contains("글 전체 3~6개")
+        .doesNotContain("이모지는 쓰지 않는다")
+        .doesNotContain("청년부");
     for (Tone tone : Tone.values()) {
       assertThat(AnthropicPolishModel.system(tone)).doesNotContain("%s");
     }
