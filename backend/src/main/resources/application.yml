@@ -77,6 +77,10 @@ scene:
     model: ${SCENE_AI_MODEL:claude-opus-5-5}
     event-daily-limit: ${SCENE_AI_EVENTDAILYLIMIT:30}
     space-daily-limit: ${SCENE_AI_SPACEDAILYLIMIT:100}
+    # AI credits (#857): what one space may use per Korean calendar month, all AI features together.
+    # Rates (credits per million tokens) per model id default to input 1000 / output 5000.
+    credits:
+      monthly-limit: ${SCENE_AI_CREDITS_MONTHLYLIMIT:3000}
   mail:
     enabled: ${SCENE_MAIL_ENABLED:false}
     from: ${SCENE_MAIL_FROM:}

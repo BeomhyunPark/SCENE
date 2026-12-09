@@ -25,3 +25,10 @@ export function notificationHref(eventId: string, item: OperatorNotification): s
   if (!route || !item.target.id) return null;
   return route(eventId, item.target.id);
 }
+
+/** Navigation state of a notification opened from 알림 (#859): the 신청 상세 scrolls to what changed. */
+export const FROM_NOTIFICATION = { notification: true } as const;
+
+export function cameFromNotification(state: unknown): boolean {
+  return typeof state === "object" && state !== null && (state as { notification?: unknown }).notification === true;
+}

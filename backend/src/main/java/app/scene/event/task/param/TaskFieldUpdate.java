@@ -1,6 +1,7 @@
 package app.scene.event.task.param;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.UUID;
 
 /**
@@ -17,6 +18,8 @@ public final class TaskFieldUpdate {
   private final String status;
   private final LocalDate startDate;
   private final LocalDate dueDate;
+  private final LocalTime startTime;
+  private final LocalTime dueTime;
   private final String description;
   private final int versionDelta;
 
@@ -28,6 +31,8 @@ public final class TaskFieldUpdate {
       String status,
       LocalDate startDate,
       LocalDate dueDate,
+      LocalTime startTime,
+      LocalTime dueTime,
       String description,
       int versionDelta) {
     this.spaceId = spaceId;
@@ -37,6 +42,8 @@ public final class TaskFieldUpdate {
     this.status = status;
     this.startDate = startDate;
     this.dueDate = dueDate;
+    this.startTime = startTime;
+    this.dueTime = dueTime;
     this.description = description;
     this.versionDelta = versionDelta;
   }
@@ -49,10 +56,22 @@ public final class TaskFieldUpdate {
       String status,
       LocalDate startDate,
       LocalDate dueDate,
+      LocalTime startTime,
+      LocalTime dueTime,
       String description,
       int versionDelta) {
     return new TaskFieldUpdate(
-        spaceId, eventId, taskId, title, status, startDate, dueDate, description, versionDelta);
+        spaceId,
+        eventId,
+        taskId,
+        title,
+        status,
+        startDate,
+        dueDate,
+        startTime,
+        dueTime,
+        description,
+        versionDelta);
   }
 
   public UUID getSpaceId() {
@@ -81,6 +100,14 @@ public final class TaskFieldUpdate {
 
   public LocalDate getDueDate() {
     return dueDate;
+  }
+
+  public LocalTime getStartTime() {
+    return startTime;
+  }
+
+  public LocalTime getDueTime() {
+    return dueTime;
   }
 
   public String getDescription() {

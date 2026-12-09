@@ -138,7 +138,8 @@ class ApplicationReadHttpIT {
             "operation",
             "participantId",
             "revision",
-            "withdrawal");
+            "withdrawal",
+            "previousSeenRevision");
     assertThat(body.get("withdrawal").isNull()).isTrue();
     assertThat(body.get("contactVisible").asBoolean()).isTrue();
     assertThat(body.get("answers")).hasSize(5);

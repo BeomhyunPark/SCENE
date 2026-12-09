@@ -1,0 +1,135 @@
+/*
+ * Tab bar under the sheet (#855). Design system Tab / Item (Figma 52:20, 52:21): 40px items, 4px
+ * side padding, 20px between items, 14px medium label, secondary text; the open tab has primary text
+ * and a 2px underline. No sheet-tab pattern exists in Figma, so the bar reuses that component.
+ */
+.sheet-tabs {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  min-height: 41px;
+  padding: 0 12px;
+  border-top: 1px solid var(--color-border-default);
+  background: var(--color-bg-canvas);
+}
+
+.sheet-tabs__add {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text-secondary);
+  font: 400 20px/1 var(--font-family-sans, "Noto Sans KR", sans-serif);
+  cursor: pointer;
+}
+
+.sheet-tabs__add:hover:not(:disabled) {
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+}
+
+.sheet-tabs__add:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.sheet-tabs__list {
+  display: flex;
+  gap: 20px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.sheet-tabs__item {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 4px;
+  border-bottom: 2px solid transparent;
+}
+
+.sheet-tabs__item.is-active {
+  border-bottom-color: var(--color-action-primary-bg);
+}
+
+.sheet-tabs__item.is-dragging {
+  opacity: 0.5;
+}
+
+.sheet-tabs__item.is-drop {
+  box-shadow: inset 2px 0 0 var(--color-action-primary-bg);
+}
+
+.sheet-tabs__tab {
+  height: 38px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sheet-tabs__item.is-active .sheet-tabs__tab {
+  color: var(--color-text-primary);
+}
+
+.sheet-tabs__more {
+  width: 20px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.sheet-tabs__more:hover {
+  background: var(--color-bg-surface);
+}
+
+.sheet-tabs__tab:focus-visible,
+.sheet-tabs__more:focus-visible,
+.sheet-tabs__add:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.sheet-tabs__rename {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--color-border-selected);
+  border-radius: 4px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+}
+
+.sheet-tabs__rename[aria-invalid="true"] {
+  border-color: var(--color-danger, #b00020);
+}
+
+.sheet-tabs__problem {
+  align-self: center;
+  margin: 0;
+  color: var(--color-danger, #b00020);
+  font: var(--scene-caption-m);
+}
+
+.sheet-tabs__menu {
+  position: fixed;
+  top: auto;
+}

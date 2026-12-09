@@ -1,6 +1,7 @@
 package app.scene.event.task;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,5 +25,9 @@ public record TaskPatch(
     LocalDate startDate,
     boolean dueDatePresent,
     LocalDate dueDate,
+    boolean startTimePresent,
+    LocalTime startTime,
+    boolean dueTimePresent,
+    LocalTime dueTime,
     boolean descriptionPresent,
     String description) {}

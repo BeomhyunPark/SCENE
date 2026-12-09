@@ -1,7 +1,9 @@
 package app.scene.event.task;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -25,4 +27,6 @@ public record TaskCommandResponse(
     String outcome,
     LocalDate startDate,
     LocalDate dueDate,
+    @JsonFormat(pattern = "HH:mm") LocalTime startTime,
+    @JsonFormat(pattern = "HH:mm") LocalTime dueTime,
     String description) {}

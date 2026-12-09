@@ -16,6 +16,7 @@ export const queryKeys = {
   /** Whether the server has an AI key (DEC-099). Not per event. */
   noticePolish: ["notice-polish"] as const,
   retrospectiveDraft: ["retrospective-draft"] as const,
+  aiCredits: (eventId: string) => ["events", eventId, "ai-credits"] as const,
   taskSuggest: ["task-suggest"] as const,
   retrospective: (eventId: string) => ["events", eventId, "retrospective"] as const,
   /** Every task list and detail of an event, e.g. after an operator removal clears assignees. */
@@ -41,6 +42,7 @@ export const queryKeys = {
   /** Schedule working copy (C4). The editor reads the same entry for days, slots and the item. */
   scheduleBoard: (eventId: string) => ["events", eventId, "schedule"] as const,
   schedulePaste: ["schedule-paste"] as const,
+  sheetChat: ["sheet-chat"] as const,
   forms: (eventId: string, page: number) => ["events", eventId, "forms", page] as const,
   form: (eventId: string, formId: string) => ["events", eventId, "forms", formId] as const,
   applications: (eventId: string, page: number) => ["events", eventId, "applications", page] as const,

@@ -31,6 +31,8 @@ type TaskRow = {
   items: ItemRow[];
   startDate?: string | null;
   dueDate?: string | null;
+  startTime?: string | null;
+  dueTime?: string | null;
   description?: string | null;
 };
 
@@ -165,7 +167,7 @@ export function createTask(
   if (read === null) return field("secondaryAssigneeUserIds");
   const secondaries = read.filter((id) => id !== primary);
   if (!primary && secondaries.length > 0) return field("secondaryAssigneeUserIds");
-  const dates = readDates(body, { startDate: null, dueDate: null });
+  const dates = readDates(body, { startDate: null, dueDate: null, startTime: null, dueTime: null });
   if ("field" in dates) return field(dates.field);
   const description = "description" in body ? readDescription(body.description) : null;
   if (description === undefined) return field("description");
@@ -303,12 +305,16 @@ export function patchTask(
       assigneesChanged = true;
     }
   }
-  if ("startDate" in body || "dueDate" in body) {
-    // Like the title: a date-only change keeps the version (#475).
-    const dates = readDates(body, { startDate: task.startDate ?? null, dueDate: task.dueDate ?? null });
+  if ("startDate" in body || "dueDate" in body || "startTime" in body || "dueTime" in body) {
+    // Like the title: a date- or time-only change keeps the version (#475, #833).
+    const dates = readDates(body, {
+      startDate: task.startDate ?? null,
+      dueDate: task.dueDate ?? null,
+      startTime: task.startTime ?? null,
+      dueTime: task.dueTime ?? null,
+    });
     if ("field" in dates) return field(dates.field);
-    task.startDate = dates.startDate;
-    task.dueDate = dates.dueDate;
+    Object.assign(task, dates);
   }
   if ("description" in body) {
     const description = readDescription(body.description);
@@ -330,6 +336,8 @@ export function patchTask(
       assigneesChanged ||
       task.startDate !== before.startDate ||
       task.dueDate !== before.dueDate ||
+      task.startTime !== before.startTime ||
+      task.dueTime !== before.dueTime ||
       (task.description ?? null) !== (before.description ?? null);
     if (changed) {
       Object.assign(task, before);
@@ -724,7 +732,15 @@ function toProgress(task: TaskRow, actorId: string, outcome: TaskOutcome): TaskP
 }
 
 function toDetail(task: TaskRow, actorId: string, outcome: TaskOutcome): TaskDetail {
-  return { ...toProgress(task, actorId, outcome), title: task.title, startDate: task.startDate ?? null, dueDate: task.dueDate ?? null, description: task.description ?? null };
+  return {
+    ...toProgress(task, actorId, outcome),
+    title: task.title,
+    startDate: task.startDate ?? null,
+    dueDate: task.dueDate ?? null,
+    startTime: task.startTime ?? null,
+    dueTime: task.dueTime ?? null,
+    description: task.description ?? null,
+  };
 }
 
 /** `description` as the server reads it: trimmed, at most 2000 characters, blank or null = none. undefined = invalid. */
@@ -737,12 +753,16 @@ function readDescription(value: unknown): string | null | undefined {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const STEP_TIME = /^([01]\d|2[0-3]):[0-5]0$/;
 
-/** startDate/dueDate as the server reads them (#475): present null clears; a start needs a due on or after it. */
-function readDates(
-  body: Record<string, unknown>,
-  current: { startDate: string | null; dueDate: string | null },
-): { startDate: string | null; dueDate: string | null } | { field: string } {
+type Schedule = { startDate: string | null; dueDate: string | null; startTime: string | null; dueTime: string | null };
+
+/**
+ * Dates and times as the server reads them (#475, #833): present null clears; a start needs a due on or
+ * after it; a time is "HH:mm" on a 10-minute step and needs its date; a cleared date takes its time with
+ * it unless the time is sent; on one day the start time is not after the due time.
+ */
+function readDates(body: Record<string, unknown>, current: Schedule): Schedule | { field: string } {
   const next = { ...current };
   for (const key of ["startDate", "dueDate"] as const) {
     if (!(key in body)) continue;
@@ -751,8 +771,22 @@ function readDates(
     else if (typeof value === "string" && ISO_DATE.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))) next[key] = value;
     else return { field: key };
   }
+  for (const key of ["startTime", "dueTime"] as const) {
+    if (!(key in body)) continue;
+    const value = body[key];
+    if (value === null) next[key] = null;
+    else if (typeof value === "string" && STEP_TIME.test(value)) next[key] = value;
+    else return { field: key };
+  }
+  if (next.startDate === null && !("startTime" in body)) next.startTime = null;
+  if (next.dueDate === null && !("dueTime" in body)) next.dueTime = null;
   // The server names dueDate for both (TaskCommandService.requireDateRange).
   if (next.startDate !== null && (next.dueDate === null || next.startDate > next.dueDate)) return { field: "dueDate" };
+  if (next.startTime !== null && next.startDate === null) return { field: "startTime" };
+  if (next.dueTime !== null && next.dueDate === null) return { field: "dueTime" };
+  if (next.startTime !== null && next.dueTime !== null && next.startDate === next.dueDate && next.startTime > next.dueTime) {
+    return { field: "dueTime" };
+  }
   return next;
 }
 
@@ -767,6 +801,8 @@ function toListItem(task: TaskRow): TaskListItem {
     version: task.version,
     startDate: task.startDate ?? null,
     dueDate: task.dueDate ?? null,
+    startTime: task.startTime ?? null,
+    dueTime: task.dueTime ?? null,
   };
 }
 
