@@ -21,24 +21,24 @@
   margin-inline-start: -1px;
 }
 
-.scene-button-group .scene-button {
+.scene-button-group :is(.scene-button, .scene-icon-button) {
   flex: 1 1 auto;
   min-width: 0;
   border-radius: 0;
   box-shadow: none;
 }
 
-.scene-button-group__item:first-child .scene-button {
+.scene-button-group__item:first-child :is(.scene-button, .scene-icon-button) {
   border-start-start-radius: 8px;
   border-end-start-radius: 8px;
 }
 
-.scene-button-group__item:last-child .scene-button {
+.scene-button-group__item:last-child :is(.scene-button, .scene-icon-button) {
   border-start-end-radius: 8px;
   border-end-end-radius: 8px;
 }
 
-.scene-button-group .scene-button:is(:hover, :active, :focus-visible) {
+.scene-button-group :is(.scene-button, .scene-icon-button):is(:hover, :active, :focus-visible) {
   position: relative;
   z-index: 1;
 }

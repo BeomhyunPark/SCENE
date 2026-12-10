@@ -187,6 +187,11 @@
   gap: 12px;
 }
 
+/* #957: 되돌리기 어려운 초기화(빨간 글자)와 도구 묶음 사이를 조금 더 벌려 한 덩어리로 읽히지 않게 한다. */
+.event-groups__board-tools > .scene-button-group {
+  margin-inline-start: 8px;
+}
+
 .event-groups__pager {
   display: contents;
 }

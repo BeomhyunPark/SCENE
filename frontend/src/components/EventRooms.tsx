@@ -36,9 +36,10 @@ import {
 } from "../api/rooms";
 import { getMe } from "../api/session";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, ShuffleIcon } from "./Icon";
 import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { Button } from "./Button";
+import { ButtonGroup } from "./ButtonGroup";
 import { Select, type SelectOption } from "./Select";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
@@ -599,15 +600,18 @@ function Board({
                 배정 초기화
               </Button>
             ) : null}
-            {editable && board.rooms.length > 0 ? (
-              <Button type="button" variant="secondary" size={32} disabled={busy || board.publication.unassignedCount === 0} onClick={autoAssign}>
-                자동 배정
-              </Button>
-            ) : null}
+            {/* 도구 묶음 (#957): 참가 현황 툴바와 같은 모양. 위험 동작인 배정 초기화는 묶음 밖에 둔다. */}
             {editable ? (
-              <LeadingIconButton icon={<PlusIcon />} aria-label="방 추가" disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
-                방 추가
-              </LeadingIconButton>
+              <ButtonGroup label="방 도구">
+                {board.rooms.length > 0 ? (
+                  <LeadingIconButton icon={<ShuffleIcon />} disabled={busy || board.publication.unassignedCount === 0} onClick={autoAssign}>
+                    자동 배정
+                  </LeadingIconButton>
+                ) : null}
+                <LeadingIconButton icon={<PlusIcon />} aria-label="방 추가" disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
+                  방 추가
+                </LeadingIconButton>
+              </ButtonGroup>
             ) : null}
           </div>
         </div>

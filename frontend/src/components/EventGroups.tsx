@@ -37,10 +37,11 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExpandIcon, PlusIcon } from "./Icon";
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExpandIcon, LeaderIcon, PlusIcon } from "./Icon";
 import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
+import { ButtonGroup } from "./ButtonGroup";
 import { Select, type SelectOption } from "./Select";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
@@ -786,18 +787,18 @@ function Board({
                 편성 초기화
               </Button>
             ) : null}
+            {/* 도구 묶음 (#957): 참가 현황 툴바와 같은 모양. 위험 동작인 편성 초기화는 묶음 밖에 둔다. */}
             {editable ? (
-              // 조장 정하기 (DEC-112): 조장을 여러 명 임명하면 조가 하나씩 생긴다. 조장·부조장은 여기서만 바꾼다.
-              // 구역 머리줄 버튼은 작게(28) 둔다(#913, 사용자 결정): 같은 줄의 조 추가와 같은 높이.
-              <Button type="button" variant="secondary" size={32} disabled={busy} onClick={() => setLeaderSheet(true)}>
-                조장 정하기
-              </Button>
-            ) : null}
-            {editable ? (
-              // 조 추가는 다음 번호 조를 바로 만든다. 이름 칸을 버튼 옆에 두지 않고, 이름은 조 메뉴의 이름 바꾸기로 고친다 (#890).
-              <LeadingIconButton type="button" icon={<PlusIcon />} aria-label="조 추가" disabled={busy} onClick={create}>
-                조 추가
-              </LeadingIconButton>
+              <ButtonGroup label="조 도구">
+                {/* 조장 정하기 (DEC-112): 조장을 여러 명 임명하면 조가 하나씩 생긴다. 조장·부조장은 여기서만 바꾼다. */}
+                <LeadingIconButton type="button" icon={<LeaderIcon />} disabled={busy} onClick={() => setLeaderSheet(true)}>
+                  조장 정하기
+                </LeadingIconButton>
+                {/* 조 추가는 다음 번호 조를 바로 만든다. 이름은 조 메뉴의 이름 바꾸기로 고친다 (#890). */}
+                <LeadingIconButton type="button" icon={<PlusIcon />} aria-label="조 추가" disabled={busy} onClick={create}>
+                  조 추가
+                </LeadingIconButton>
+              </ButtonGroup>
             ) : null}
           </div>
         </div>
