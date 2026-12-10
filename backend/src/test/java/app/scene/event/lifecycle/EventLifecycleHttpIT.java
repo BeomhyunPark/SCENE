@@ -575,8 +575,8 @@ class EventLifecycleHttpIT {
     member(fx.spaceId, fx.staffId, "MEMBER");
     jdbc.update(
         """
-        INSERT INTO events (id, space_id, name, lifecycle_status, lifecycle_version)
-        VALUES (?, ?, 'event', ?, 0)
+        INSERT INTO events (id, space_id, name, lifecycle_status, lifecycle_version, start_date)
+        VALUES (?, ?, 'event', ?, 0, (now() AT TIME ZONE 'Asia/Seoul')::date)
         """,
         fx.eventId,
         fx.spaceId,

@@ -19,6 +19,7 @@ import app.scene.event.form.FormPreset;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
 import app.scene.event.form.OperatorFormService;
+import app.scene.event.lifecycle.DraftReturn;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
@@ -71,6 +72,7 @@ public class EventDateShiftService {
   private final OperatorFormService formService;
   private final EventDateShiftMapper shifts;
   private final CheckInReset checkInReset;
+  private final DraftReturn draftReturn;
   private final ParticipantFeedVersions feedVersions;
   private final ParticipantAudience audiences;
   private final Notifications notifications;
@@ -86,6 +88,7 @@ public class EventDateShiftService {
       OperatorFormService formService,
       EventDateShiftMapper shifts,
       CheckInReset checkInReset,
+      DraftReturn draftReturn,
       ParticipantFeedVersions feedVersions,
       ParticipantAudience audiences,
       Notifications notifications,
@@ -99,6 +102,7 @@ public class EventDateShiftService {
     this.formService = formService;
     this.shifts = shifts;
     this.checkInReset = checkInReset;
+    this.draftReturn = draftReturn;
     this.feedVersions = feedVersions;
     this.audiences = audiences;
     this.notifications = notifications;
@@ -154,9 +158,16 @@ public class EventDateShiftService {
     if (events.updateDetails(spaceId, eventId, current.name(), start, end, current.place()) != 1) {
       throw new IllegalStateException("event period was not stored");
     }
+    // DEC-111 §7: an ACTIVE event whose first day moves past today goes back to DRAFT. The
+    // confirmation above already covers its check-ins, which DraftReturn cancels.
+    int cancelled = 0;
+    if (DraftReturn.returns(current.lifecycleStatus(), fromStart, start, now)) {
+      cancelled +=
+          draftReturn.apply(
+              spaceId, eventId, actorId, current.lifecycleVersion(), fromStart, start, now);
+    }
     // An arrival recorded for the old dates no longer stands (user decision 2026-12-10).
-    int cancelled =
-        checkInReset.cancelAll(spaceId, eventId, actorId, CheckInReset.DATES_CHANGED, now);
+    cancelled += checkInReset.cancelAll(spaceId, eventId, actorId, CheckInReset.DATES_CHANGED, now);
     int moved = 0;
     if (form != null) {
       formService.followShift(spaceId, eventId, actorId, start, end);

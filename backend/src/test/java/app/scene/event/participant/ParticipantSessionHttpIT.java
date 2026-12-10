@@ -755,12 +755,6 @@ class ParticipantSessionHttpIT {
     UUID formId = UUID.fromString(body.get("formId").asString());
     mvc.perform(
             write(
-                post("/api/v1/operator/events/" + event.eventId + "/activate"),
-                event.owner,
-                "{\"expectedLifecycleVersion\":0}"))
-        .andExpect(status().isOk());
-    mvc.perform(
-            write(
                 patch("/api/v1/operator/events/" + event.eventId + "/forms/" + formId),
                 event.owner,
                 "{\"acceptingApplications\":true}"))

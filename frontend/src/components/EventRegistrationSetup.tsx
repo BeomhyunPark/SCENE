@@ -18,7 +18,6 @@ import {
   setPeriod,
   updateField,
 } from "../api/forms";
-import { activateEvent } from "../api/lifecycle";
 import { conflictReason } from "../api/schedule";
 import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
@@ -127,7 +126,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   /** The question whose 사용 switch is saving, so only its switch spins. */
   const [saving, setSaving] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | "open" | { remove: FormField }>(null);
-  // A period saved on a DRAFT event waits here while the operator confirms starting the event.
+  // A period saved on a DRAFT event waits here while the operator confirms opening (#907 line).
   const [pendingPeriod, setPendingPeriod] = useState<Period | null>(null);
   // Unsaved completion notice text, so the preview follows the editor. Null until it is edited.
   const [noticeDraft, setNoticeDraft] = useState<string | null>(null);
@@ -151,8 +150,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     });
   }
 
-  async function afterFailure(caught: unknown, action: "write" | "activate", inEditor = false) {
-    const copy = failureCopy(caught, action);
+  async function afterFailure(caught: unknown, inEditor = false) {
+    const copy = failureCopy(caught);
     if (inEditor) setFieldError(copy);
     else setBanner(copy);
     if (isApiError(caught, "INVALID_STATE_TRANSITION") || isApiError(caught, "CONCURRENT_MODIFICATION")) {
@@ -175,7 +174,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         await reloadQuery(forms);
         return;
       }
-      await afterFailure(caught, "write");
+      await afterFailure(caught);
     } finally {
       setPending(false);
     }
@@ -195,7 +194,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       );
       setEditing(null);
     } catch (caught) {
-      await afterFailure(caught, "write", true);
+      await afterFailure(caught, true);
     } finally {
       setPending(false);
     }
@@ -239,7 +238,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       remember(await updateField(eventId, form.data.formId, field.fieldId, changes));
       setEditing(null);
     } catch (caught) {
-      await afterFailure(caught, "write", true);
+      await afterFailure(caught, true);
     } finally {
       setPending(false);
     }
@@ -253,7 +252,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     try {
       remember(await updateField(eventId, form.data.formId, field.fieldId, { hidden }));
     } catch (caught) {
-      await afterFailure(caught, "write");
+      await afterFailure(caught);
     } finally {
       setPending(false);
       setSaving(null);
@@ -276,7 +275,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       remember(await updateField(eventId, before.formId, field.fieldId, { hidden: !on }));
     } catch (caught) {
       queryClient.setQueryData(queryKeys.form(eventId, before.formId), before);
-      await afterFailure(caught, "write");
+      await afterFailure(caught);
     }
   }
 
@@ -295,7 +294,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     try {
       remember(await reorderFields(eventId, form.data.formId, ids));
     } catch (caught) {
-      await afterFailure(caught, "write");
+      await afterFailure(caught);
     } finally {
       setPending(false);
     }
@@ -311,15 +310,15 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       await deleteField(eventId, form.data.formId, field.fieldId);
       await reloadQuery(form);
     } catch (caught) {
-      await afterFailure(caught, "write");
+      await afterFailure(caught);
     } finally {
       setPending(false);
     }
   }
 
   /**
-   * 신청 열기, or saving a period (DEC-095), which turns the switch on too. Both need an ACTIVE
-   * event, so a DRAFT event is started first after the operator confirms.
+   * 신청 열기, or saving a period (DEC-095), which turns the switch on too. A DRAFT event opens
+   * applications as it is (DEC-111 §2); starting the event is a separate step on its first day.
    */
   async function openApplications(period: Period | null = null): Promise<boolean> {
     if (!form.data) return false;
@@ -329,20 +328,6 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     setFieldError("");
     setPending(true);
     try {
-      if (event.lifecycleStatus === "DRAFT") {
-        try {
-          const result = await activateEvent(eventId, event.lifecycleVersion);
-          queryClient.setQueryData<EventDetail>(queryKeys.event(eventId), (current) =>
-            current
-              ? { ...current, lifecycleStatus: result.lifecycleStatus, lifecycleVersion: result.lifecycleVersion }
-              : current,
-          );
-          await queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) });
-        } catch (caught) {
-          await afterFailure(caught, "activate");
-          return false;
-        }
-      }
       remember(
         period
           ? await setPeriod(eventId, form.data.formId, period.opensAt, period.closesAt)
@@ -350,7 +335,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       );
       return true;
     } catch (caught) {
-      await afterFailure(caught, "write");
+      await afterFailure(caught);
       return false;
     } finally {
       setPending(false);
@@ -376,7 +361,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       remember(await setPeriod(eventId, form.data.formId, null, null));
       return true;
     } catch (caught) {
-      await afterFailure(caught, "write");
+      await afterFailure(caught);
       return false;
     } finally {
       setPending(false);
@@ -391,7 +376,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     try {
       remember(await setAccepting(eventId, form.data.formId, false));
     } catch (caught) {
-      await afterFailure(caught, "write");
+      await afterFailure(caught);
     } finally {
       setPending(false);
     }
@@ -684,7 +669,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       </div>
       {dialog === "open" ? (
         <ConfirmDialog
-          title="행사를 시작할까요?"
+          title="신청을 열까요?"
           onClose={() => {
             setDialog(null);
             setPendingPeriod(null);
@@ -693,12 +678,11 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           actions={
             <>
               <DialogAction variant="primary" onClick={() => void openApplications(pendingPeriod)}>
-                시작하기
+                신청 열기
               </DialogAction>
             </>
           }
         >
-          <p>행사를 시작해야 신청을 열 수 있어요. 지금 시작할까요?</p>
           <p>신청이 들어오면 행사 기간을 바꿀 수 없어요.</p>
         </ConfirmDialog>
       ) : null}
@@ -792,10 +776,8 @@ function setupFailureCopy(caught: unknown, reason: LockReason): string {
   return "설정을 저장하지 못했어요. 다시 시도해 주세요.";
 }
 
-function failureCopy(caught: unknown, action: "write" | "activate"): string {
-  if (isApiError(caught, "FORBIDDEN", "OVERRIDE_REQUIRED")) {
-    return action === "activate" ? "행사 Owner만 시작할 수 있어요." : "신청서를 바꿀 권한이 없어요.";
-  }
+function failureCopy(caught: unknown): string {
+  if (isApiError(caught, "FORBIDDEN", "OVERRIDE_REQUIRED")) return "신청서를 바꿀 권한이 없어요.";
   if (isApiError(caught, "VALIDATION_FAILED")) {
     const field = caught.errors?.[0]?.field;
     if (field === "label" || field === "customLabel") return LENGTH_COPY;
@@ -811,7 +793,7 @@ function failureCopy(caught: unknown, action: "write" | "activate"): string {
   if (isApiError(caught, "CONFLICT")) {
     return "지금은 이렇게 바꿀 수 없어요. 다른 질문의 표시 조건에 쓰이는 질문이거나, 신청서 설정을 따르는 질문이에요.";
   }
-  if (isApiError(caught, "INVALID_STATE_TRANSITION")) return "진행 중인 행사에서만 신청을 열 수 있어요.";
+  if (isApiError(caught, "INVALID_STATE_TRANSITION")) return "끝난 행사에서는 신청을 열 수 없어요.";
   if (isApiError(caught, "CONCURRENT_MODIFICATION")) return "다른 변경이 먼저 반영됐어요. 다시 확인해 주세요.";
   if (isMissing(caught)) return "신청서를 찾을 수 없어요.";
   return "저장하지 못했어요. 다시 시도해 주세요.";

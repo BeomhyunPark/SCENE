@@ -125,7 +125,7 @@ function ReopenBody({
   return shell(
     <>
       <h2 className="event-flow__title">행사를 다시 열까요?</h2>
-      <p className="event-flow__body">다시 열면 체크인·조·일정을 다시 고칠 수 있어요. 신청 받기는 켜지 않아요.</p>
+      <p className="event-flow__body">다시 열면 체크인·조·일정을 다시 고칠 수 있어요. 행사 첫날 전이면 준비 중으로 돌아가요. 신청 받기는 켜지 않아요.</p>
       <label className="event-flow__body" htmlFor="reopen-reason">
         다시 여는 이유
       </label>

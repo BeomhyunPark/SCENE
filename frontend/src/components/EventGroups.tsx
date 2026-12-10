@@ -65,6 +65,7 @@ import {
 } from "./groupBoardView";
 import { applyPlan, draggedPeople, planDrop, planGroupOrder, stepPlan, type DropPlan, type DropTarget } from "./groupDrop";
 import { GroupRosterSwitch } from "./GroupRosterSwitch";
+import { useGroupsView, type GroupsView } from "./groupsView";
 import { GroupAutoAssign } from "./GroupAutoAssign";
 import { GroupLeaderSheet } from "./GroupLeaderSheet";
 import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
@@ -256,6 +257,8 @@ function Board({
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [leaderSheet, setLeaderSheet] = useState(false);
+  const [view, setView] = useGroupsView();
+  const overview = view === "overview";
   const pageSize = usePageSize();
 
   // 알림은 화면 아래에 떠서 잠시 뒤 사라진다. 줄을 끼워 넣지 않으니 조장 표시·옮기기 때 화면이 밀리지 않는다.
@@ -646,13 +649,23 @@ function Board({
   const rangeText =
     board.groups.length === 0
       ? "아직 조가 없어요"
-      : `전체 ${board.groups.length}개 조 중 ${
+      : overview
+        ? `전체 ${board.groups.length}개 조`
+        : `전체 ${board.groups.length}개 조 중 ${
           shown.length === 1 ? current * pageSize + 1 : `${current * pageSize + 1}–${current * pageSize + shown.length}`
         }번째${
           hiddenGroups > 0 ? ` · 나머지 ${hiddenGroups}개 조에 ${hiddenAssigned}명 배정` : ""
         }`;
 
+  /** 보기를 바꾸면 고른 사람은 풀어 둔다: 한눈에 보기에는 체크 칸이 없어 고른 줄 모르고 함께 끌게 된다. */
+  function changeView(next: GroupsView) {
+    if (next === view) return;
+    setSelected(new Set());
+    setView(next);
+  }
+
   function onCarouselKey(key: KeyboardEvent<HTMLElement>) {
+    if (overview) return;
     if (key.target !== key.currentTarget) return;
     if (key.key === "ArrowRight" && current < pages - 1) setPage(current + 1);
     if (key.key === "ArrowLeft" && current > 0) setPage(current - 1);
@@ -732,16 +745,37 @@ function Board({
       <section
         className="event-groups__board"
         aria-labelledby="groups-board-title"
-        aria-roledescription="carousel"
+        aria-roledescription={overview ? undefined : "carousel"}
         tabIndex={-1}
         onKeyDown={onCarouselKey}
       >
         <div className="event-groups__board-head">
-          <h2 id="groups-board-title" className="event-groups__range">
-            {rangeText}
-          </h2>
+          <div className="event-groups__board-title">
+            {/* 보기 전환 (#942): 같은 편성판을 카드로 보거나, 모든 조를 한 화면에 훑는다. 브라우저에 기억한다. */}
+            <div className="event-groups__views" role="group" aria-label="편성판 보기">
+              {(
+                [
+                  ["cards", "조별 카드"],
+                  ["overview", "한눈에 보기"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="event-groups__view scene-press scene-press--quiet"
+                  aria-pressed={view === value}
+                  onClick={() => changeView(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <h2 id="groups-board-title" className="event-groups__range">
+              {rangeText}
+            </h2>
+          </div>
           <div className="event-groups__board-tools">
-            {board.groups.length > pageSize ? (
+            {!overview && board.groups.length > pageSize ? (
               <span className="event-groups__pager-page" aria-live="polite">
                 {current + 1} / {pages}
               </span>
@@ -767,11 +801,29 @@ function Board({
             ) : null}
           </div>
         </div>
-        {board.groups.length > 0 ? <SlotLegend slots={board.slots} /> : null}
+        {board.groups.length > 0 && !overview ? <SlotLegend slots={board.slots} /> : null}
         {board.groups.length === 0 ? (
           <p className="event-groups__empty">
             {editable ? "조장 정하기로 조장을 임명하면 조가 생겨요." : "아직 만든 조가 없어요."}
           </p>
+        ) : overview ? (
+          <ol className="event-groups__overview" aria-label="모든 조">
+            {board.groups.map((group, index) => (
+              <li key={group.groupId}>
+                <OverviewCard
+                  group={group}
+                  nextGroupId={board.groups[index + 1]?.groupId ?? null}
+                  members={membersOf(people, group.groupId)}
+                  genderOrder={options.gender}
+                  editable={editable}
+                  drag={drag?.item ?? null}
+                  over={over}
+                  onStartPerson={startPerson}
+                  onStartGroup={(event) => startGroup(event, group, false)}
+                />
+              </li>
+            ))}
+          </ol>
         ) : (
           <div className="event-groups__grid-wrap">
           {/* 조 넘기기는 카드 양옆에 뜬 화살표로 한다(다른 편성 앱처럼). 끌고 있을 때는 그 자리가 넘김 칸이 된다. */}
@@ -850,82 +902,99 @@ function Board({
           </ol>
           </div>
         )}
-        {board.groups.length > 0 ? <p className="event-groups__legend">이름 칸 색: 남 파랑, 여 분홍</p> : null}
+        {board.groups.length > 0 ? (
+          <p className="event-groups__legend">
+            이름 칸 색: 남 파랑, 여 분홍
+            {overview && people.some((person) => person.groupId !== null && person.attendance !== "FULL") ? (
+              <>
+                {" · "}
+                <span className="event-groups__overview-partial" aria-hidden="true" />{" "}
+                {people.some((person) => person.attendance === "WORSHIP_ONLY") ? "부분 참석·집회만" : "부분 참석"}
+              </>
+            ) : null}
+          </p>
+        ) : null}
       </section>
 
-      <section
-        className={`event-groups__pool${drag?.item.kind === "people" ? " event-groups__pool--target" : ""}${over?.kind === "pool" ? " event-groups__pool--over" : ""}`}
-        aria-labelledby="groups-pool-title"
-        data-drop="pool"
-      >
-        <div className="event-groups__pool-head">
-          <h2 id="groups-pool-title" className="event-groups__pool-title">
-            {poolTitle(filters.assignment)} <span className="event-groups__pool-count">{pool.length.toLocaleString("ko-KR")}명</span>
-          </h2>
-          {editable ? (
-            <span className="event-groups__pool-hint">
-              {drag?.item.kind === "people" ? "여기에 놓으면 미배정으로 빠져요" : "조로 끌어 놓거나, 이름을 눌러 고른 뒤 조로 보내요"}
-            </span>
-          ) : null}
-          {editable && pool.length > 0 ? (
-            <label className="event-groups__check-all">
-              <input
-                type="checkbox"
-                checked={pool.every((person) => selected.has(person.participantId))}
-                onChange={(change) => selectAll(pool.map((person) => person.participantId), change.target.checked)}
-              />
-              전체 선택
-            </label>
-          ) : null}
-        </div>
-        {editable && assigned < people.length ? (
-          <GroupAutoAssign
-            ready={leadersReady(board.groups, people)}
-            running={autoRunning}
-            disabled={busy}
-            onRun={() => void autoAssign()}
-            eventId={eventId}
-          />
-        ) : null}
-        <Filters filters={filters} options={options} onChange={setFilters} />
-        {pool.length === 0 ? (
-          <p className="event-groups__muted">{poolEmpty(filters, people.length)}</p>
-        ) : (
-          <ul className="event-groups__people event-groups__people--cards" aria-label={poolTitle(filters.assignment)}>
-            {pool.map((person) => (
-              <li key={person.participantId}>
-                <PoolCard
-                  person={person}
-                  slots={board.slots}
-                  groups={board.groups}
-                  showGroup={filters.assignment !== "unassigned"}
-                  selectable={editable}
-                  checked={selected.has(person.participantId)}
-                  dragging={drag?.item.kind === "people" && drag.item.ids.includes(person.participantId)}
-                  onToggle={() => toggle(person.participantId)}
-                  onStart={(event, fromGrip) => startPerson(event, person, fromGrip)}
+      {overview ? (
+        <p className="event-groups__overview-pool">
+          미배정 {(people.length - assigned).toLocaleString("ko-KR")}명
+        </p>
+      ) : (
+        <section
+          className={`event-groups__pool${drag?.item.kind === "people" ? " event-groups__pool--target" : ""}${over?.kind === "pool" ? " event-groups__pool--over" : ""}`}
+          aria-labelledby="groups-pool-title"
+          data-drop="pool"
+        >
+          <div className="event-groups__pool-head">
+            <h2 id="groups-pool-title" className="event-groups__pool-title">
+              {poolTitle(filters.assignment)} <span className="event-groups__pool-count">{pool.length.toLocaleString("ko-KR")}명</span>
+            </h2>
+            {editable ? (
+              <span className="event-groups__pool-hint">
+                {drag?.item.kind === "people" ? "여기에 놓으면 미배정으로 빠져요" : "조로 끌어 놓거나, 이름을 눌러 고른 뒤 조로 보내요"}
+              </span>
+            ) : null}
+            {editable && pool.length > 0 ? (
+              <label className="event-groups__check-all">
+                <input
+                  type="checkbox"
+                  checked={pool.every((person) => selected.has(person.participantId))}
+                  onChange={(change) => selectAll(pool.map((person) => person.participantId), change.target.checked)}
                 />
-              </li>
-            ))}
-          </ul>
-        )}
-        {board.withdrawn.length > 0 ? (
-          <div className="event-groups__withdrawn">
-            <h3 className="event-groups__subtitle">신청 취소 · 이전 조 {board.withdrawn.length}명</h3>
-            <p className="event-groups__muted">신청을 취소해 조별 인원에서 빠진 사람이에요. 다른 조로는 옮길 수 없어요.</p>
-            <ul className="event-groups__withdrawn-list" aria-label="신청 취소">
-              {board.withdrawn.map((person) => (
-                <li key={person.participantId} className="event-groups__withdrawn-row">
-                  <span>
-                    {person.name}
-                    <span className="event-groups__meta"> · 이전 조 {groupName(board.groups, person.groupId)}</span>
-                  </span>
+                전체 선택
+              </label>
+            ) : null}
+          </div>
+          {editable && assigned < people.length ? (
+            <GroupAutoAssign
+              ready={leadersReady(board.groups, people)}
+              running={autoRunning}
+              disabled={busy}
+              onRun={() => void autoAssign()}
+              eventId={eventId}
+            />
+          ) : null}
+          <Filters filters={filters} options={options} onChange={setFilters} />
+          {pool.length === 0 ? (
+            <p className="event-groups__muted">{poolEmpty(filters, people.length)}</p>
+          ) : (
+            <ul className="event-groups__people event-groups__people--cards" aria-label={poolTitle(filters.assignment)}>
+              {pool.map((person) => (
+                <li key={person.participantId}>
+                  <PoolCard
+                    person={person}
+                    slots={board.slots}
+                    groups={board.groups}
+                    showGroup={filters.assignment !== "unassigned"}
+                    selectable={editable}
+                    checked={selected.has(person.participantId)}
+                    dragging={drag?.item.kind === "people" && drag.item.ids.includes(person.participantId)}
+                    onToggle={() => toggle(person.participantId)}
+                    onStart={(event, fromGrip) => startPerson(event, person, fromGrip)}
+                  />
                 </li>
               ))}
             </ul>
-          </div>
-        ) : null}
-      </section>
+          )}
+          {board.withdrawn.length > 0 ? (
+            <div className="event-groups__withdrawn">
+              <h3 className="event-groups__subtitle">신청 취소 · 이전 조 {board.withdrawn.length}명</h3>
+              <p className="event-groups__muted">신청을 취소해 조별 인원에서 빠진 사람이에요. 다른 조로는 옮길 수 없어요.</p>
+              <ul className="event-groups__withdrawn-list" aria-label="신청 취소">
+                {board.withdrawn.map((person) => (
+                  <li key={person.participantId} className="event-groups__withdrawn-row">
+                    <span>
+                      {person.name}
+                      <span className="event-groups__meta"> · 이전 조 {groupName(board.groups, person.groupId)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </section>
+      )}
 
       {editable && chosen.length > 0 ? (
         <div className="event-groups__bar event-groups__bar--float" role="region" aria-label="고른 사람 옮기기">
@@ -1346,6 +1415,98 @@ function GroupDetailDialog({
         )}
       </div>
     </ConfirmDialog>
+  );
+}
+
+/**
+ * 한눈에 보기 (#942)의 조 한 칸: 조 이름, 인원·성별, 조원 이름. 이름에는 조장·부조장 배지와, 전체 참석이
+ * 아니면 주황 점만 붙는다. 참석 막대·시간대별 인원·또래·크게 보기는 조별 카드에서 본다. 마우스로 이름을
+ * 끌어 다른 조나 같은 조의 다른 자리에 놓고, 조 이름 줄을 끌어 조 순서를 바꾼다 (조별 카드와 같은 drop 규칙).
+ */
+function OverviewCard({
+  group,
+  nextGroupId,
+  members,
+  genderOrder,
+  editable,
+  drag,
+  over,
+  onStartPerson,
+  onStartGroup,
+}: {
+  group: Group;
+  nextGroupId: string | null;
+  members: BoardParticipant[];
+  genderOrder: { value: string; label: string; count: number }[];
+  editable: boolean;
+  drag: DragItem | null;
+  over: DragOver;
+  onStartPerson: (event: ReactPointerEvent<HTMLElement>, person: BoardParticipant, fromGrip: boolean) => void;
+  onStartGroup: (event: ReactPointerEvent<HTMLElement>) => void;
+}) {
+  const headingId = `overview-${group.groupId}`;
+  const gender = genderSummary(members, genderOrder);
+  const overHere = over?.kind === "group" && over.groupId === group.groupId;
+  const groupSlot = drag?.kind === "group" && over?.kind === "group-slot" ? over.beforeGroupId : undefined;
+  const cardClass = [
+    "event-groups__overview-card",
+    drag?.kind === "people" ? "event-groups__card--target" : "",
+    overHere ? "event-groups__card--over" : "",
+    drag?.kind === "group" && drag.groupId === group.groupId ? "event-groups__card--dragging" : "",
+    groupSlot === group.groupId ? "event-groups__card--slot-before" : "",
+    groupSlot === null && nextGroupId === null ? "event-groups__card--slot-after" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <article
+      className={cardClass}
+      aria-labelledby={headingId}
+      data-drop="group"
+      data-group-card=""
+      data-group-id={group.groupId}
+      data-next-group-id={nextGroupId ?? ""}
+    >
+      <header
+        className={`event-groups__overview-head${editable ? " event-groups__overview-head--drag" : ""}`}
+        onPointerDown={editable ? onStartGroup : undefined}
+      >
+        <h3 id={headingId} className="event-groups__overview-title">
+          {group.name}
+        </h3>
+        <span className="event-groups__overview-size">{[`${members.length}명`, gender].filter(Boolean).join(" · ")}</span>
+      </header>
+      {members.length > 0 ? (
+        <ul className="event-groups__overview-members" aria-label={`${group.name} 조원`}>
+          {members.map((person, index) => {
+            const moving = drag?.kind === "people" && drag.ids.includes(person.participantId);
+            const dropBefore = overHere && over.beforeId === person.participantId;
+            return (
+              <li
+                key={person.participantId}
+                className={`event-groups__overview-member${moving ? " event-groups__member--dragging" : ""}${dropBefore ? " event-groups__member--drop-before" : ""}`}
+                data-drop="member"
+                data-group-id={group.groupId}
+                data-participant-id={person.participantId}
+                data-next-id={members[index + 1]?.participantId ?? ""}
+                title={`${ATTENDANCE_LABEL[person.attendance]}${person.gender ? ` · ${person.gender.label}` : ""}`}
+                onPointerDown={editable ? (event) => onStartPerson(event, person, false) : undefined}
+              >
+                <RoleBadge person={person} />
+                <NamePill person={person} compact link={!editable} />
+                {person.attendance !== "FULL" ? (
+                  <span className="event-groups__overview-partial">
+                    <span className="event-groups__visually-hidden">{ATTENDANCE_LABEL[person.attendance]}</span>
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="event-groups__overview-empty">조원 없음</p>
+      )}
+    </article>
   );
 }
 

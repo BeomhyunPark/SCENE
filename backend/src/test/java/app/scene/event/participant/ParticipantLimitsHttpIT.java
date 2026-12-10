@@ -189,12 +189,6 @@ class ParticipantLimitsHttpIT {
         200);
     body(
         write(
-            post("/api/v1/operator/events/" + eventId + "/activate"),
-            owner,
-            "{\"expectedLifecycleVersion\":0}"),
-        200);
-    body(
-        write(
             patch("/api/v1/operator/events/" + eventId + "/forms/" + formId),
             owner,
             "{\"acceptingApplications\":true}"),

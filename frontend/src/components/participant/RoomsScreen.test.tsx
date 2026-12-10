@@ -54,7 +54,7 @@ function shell(rooms: unknown | (() => unknown), updates: () => Record<string, u
     http.get("/api/v1/participant/updates", () => HttpResponse.json(updates())),
     http.get("/api/v1/participant/schedule", () => HttpResponse.json(SCHEDULE_NOT_PUBLISHED)),
     EMPTY_NOTICES,
-    http.get("/api/v1/participant/check-in", () => HttpResponse.json({ status: "NOT_STARTED", code: null, checkedIn: false, checkedInAt: null })),
+    http.get("/api/v1/participant/check-in", () => HttpResponse.json({ status: "ENDED", code: null, checkedIn: false, checkedInAt: null })),
     http.get("/api/v1/participant/group", () =>
       HttpResponse.json({ status: "NOT_PUBLISHED", publishedAt: null, group: null, leader: false, members: null }),
     ),

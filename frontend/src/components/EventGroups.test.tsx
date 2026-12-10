@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../App";
@@ -761,6 +761,124 @@ describe("attendance bars (#318)", () => {
       expect(groupAssignmentLogs(EVENT)).toHaveLength(logs);
     } finally {
       document.elementFromPoint = original;
+    }
+  });
+});
+
+describe("한눈에 보기 (#942)", () => {
+  it("shows every group on one screen with names, roles and a dot for partial attendance, and remembers the choice", async () => {
+    seedLargeGroupBoard(EVENT, 150, 15);
+    try {
+      await openAs(0);
+      await findCard("4조");
+      fireEvent.click(screen.getByRole("button", { name: "한눈에 보기" }));
+      expect(screen.getByRole("button", { name: "한눈에 보기" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("heading", { name: "전체 15개 조" })).toBeInTheDocument();
+      for (let index = 1; index <= 15; index += 1) expect(card(`${index}조`)).toBeInTheDocument();
+      // No pages, bars, slot tables, 또래 line or 크게 보기 here; the pool is one line.
+      expect(screen.queryByRole("button", { name: "다음 조" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("img", { name: /참석/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("table", { name: "시간대별 인원" })).not.toBeInTheDocument();
+      expect(screen.queryByText(/^또래 /)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /크게 보기$/ })).not.toBeInTheDocument();
+      expect(screen.getByText("미배정 150명")).toBeInTheDocument();
+      expect(screen.queryByRole("list", { name: /참가자$/ })).not.toBeInTheDocument();
+      expect(localStorage.getItem("scene.groups.view")).toBe("overview");
+
+      // The choice survives a new visit; 조별 카드 brings the pages back.
+      cleanup();
+      render(
+        <MemoryRouter initialEntries={[`/events/${EVENT}/groups`]}>
+          <App />
+        </MemoryRouter>,
+      );
+      expect(await screen.findByRole("heading", { name: "전체 15개 조" }, WAIT)).toBeInTheDocument();
+      expect(await findCard("15조")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "조별 카드" }));
+      expect(screen.getByRole("heading", { name: /^전체 15개 조 중 1–/ })).toBeInTheDocument();
+      expect(localStorage.getItem("scene.groups.view")).toBeNull();
+    } finally {
+      localStorage.removeItem("scene.groups.view");
+    }
+  }, 15_000);
+
+  it("lists members with the role badge and marks only people not attending the whole time", async () => {
+    const one = seedGroup(EVENT, "1조");
+    moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one);
+    moveAsOtherOperator(EVENT, person("95 김하람").participantId, one, true);
+    moveAsOtherOperator(EVENT, person("95 한지우").participantId, one);
+    localStorage.setItem("scene.groups.view", "overview");
+    try {
+      await openAs(0);
+      const group = await findCard("1조");
+      expect(within(group).getByText("3명 · 남 1 · 여 1 · 응답 없음 1")).toBeInTheDocument();
+      const members = within(within(group).getByRole("list", { name: "1조 조원" })).getAllByRole("listitem");
+      expect(members.map((item) => item.querySelector(".event-groups__name")?.textContent)).toEqual(["94 김하늘", "95 김하람", "95 한지우"]);
+      expect(within(members[1]).getByText("조장")).toBeInTheDocument();
+      // Same counts as the card's pills: two 전체 참석, one 부분 참석 (a dot, named for screen readers).
+      expect(within(group).getAllByText("부분 참석")).toHaveLength(1);
+      expect(group.querySelectorAll(".event-groups__overview-partial")).toHaveLength(1);
+      expect(screen.getByText("미배정 7명")).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem("scene.groups.view");
+    }
+  });
+
+  it("moves people between groups and within a group by dragging names with the mouse (same drop rule as the cards)", async () => {
+    const one = seedGroup(EVENT, "1조");
+    const two = seedGroup(EVENT, "2조");
+    for (const label of ["94 김하늘", "95 김하람"]) moveAsOtherOperator(EVENT, person(label).participantId, one);
+    moveAsOtherOperator(EVENT, person("96 박서준").participantId, two);
+    localStorage.setItem("scene.groups.view", "overview");
+    const original = document.elementFromPoint;
+    let under: Element | null = null;
+    document.elementFromPoint = () => under;
+    try {
+      await openAs(0);
+      await findCard("2조");
+      const rows = (name: string) => within(within(card(name)).getByRole("list", { name: `${name} 조원` })).getAllByRole("listitem");
+      const names = (name: string) => rows(name).map((item) => item.querySelector(".event-groups__name")?.textContent);
+
+      // 96 박서준 onto the upper half of 95 김하람: lands in 1조 in front of 김하람.
+      const target = rows("1조")[1];
+      target.getBoundingClientRect = () => ({ top: 100, height: 20, left: 0, width: 160, bottom: 120, right: 160, x: 0, y: 100, toJSON: () => ({}) });
+      under = target;
+      fireEvent.pointerDown(rows("2조")[0], { pointerId: 11, button: 0, pointerType: "mouse", clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(window, { pointerId: 11, clientX: 40, clientY: 104 });
+      expect(target).toHaveClass("event-groups__member--drop-before");
+      fireEvent.pointerUp(window, { pointerId: 11, clientX: 40, clientY: 104 });
+      expect(await screen.findByText("1명을 1조로 보냈어요.", {}, WAIT)).toBeInTheDocument();
+      await waitFor(() => expect(names("1조")).toEqual(["94 김하늘", "96 박서준", "95 김하람"]), WAIT);
+      expect(within(card("2조")).getByText("조원 없음")).toBeInTheDocument();
+      await idle();
+
+      // Onto the empty 2조 card: moves there.
+      under = card("2조");
+      fireEvent.pointerDown(rows("1조")[0], { pointerId: 12, button: 0, pointerType: "mouse", clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(window, { pointerId: 12, clientX: 60, clientY: 60 });
+      fireEvent.pointerUp(window, { pointerId: 12, clientX: 60, clientY: 60 });
+      expect(await screen.findByText("1명을 2조로 보냈어요.", {}, WAIT)).toBeInTheDocument();
+      await waitFor(() => expect(names("2조")).toEqual(["94 김하늘"]), WAIT);
+    } finally {
+      document.elementFromPoint = original;
+      localStorage.removeItem("scene.groups.view");
+    }
+  });
+
+  it("is read only for an ended event: dragging a name does nothing", async () => {
+    const one = seedGroup(EVENT, "1조");
+    moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one);
+    localStorage.setItem("scene.groups.view", "overview");
+    try {
+      await openAs(0, "ENDED");
+      const group = await findCard("1조");
+      const row = within(within(group).getByRole("list", { name: "1조 조원" })).getAllByRole("listitem")[0];
+      fireEvent.pointerDown(row, { pointerId: 13, button: 0, pointerType: "mouse", clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(window, { pointerId: 13, clientX: 60, clientY: 60 });
+      expect(document.querySelector(".event-groups__ghost")).toBeNull();
+      fireEvent.pointerUp(window, { pointerId: 13, clientX: 60, clientY: 60 });
+    } finally {
+      localStorage.removeItem("scene.groups.view");
     }
   });
 });

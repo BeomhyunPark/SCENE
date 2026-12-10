@@ -79,12 +79,6 @@ class PublicFormReadHttpIT {
 
     ok(
         write(
-            post("/api/v1/operator/events/" + form.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}",
-            "req-activate"));
-    ok(
-        write(
             patch("/api/v1/operator/events/" + form.eventId + "/forms/" + form.formId),
             event.owner,
             "{\"acceptingApplications\":true}",
@@ -132,12 +126,6 @@ class PublicFormReadHttpIT {
     Opened form = createForm(event);
     ok(
         write(
-            post("/api/v1/operator/events/" + form.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}",
-            "req-end-activate"));
-    ok(
-        write(
             patch("/api/v1/operator/events/" + form.eventId + "/forms/" + form.formId),
             event.owner,
             "{\"acceptingApplications\":true}",
@@ -147,7 +135,7 @@ class PublicFormReadHttpIT {
         write(
             post("/api/v1/operator/events/" + form.eventId + "/end"),
             event.owner,
-            "{\"expectedLifecycleVersion\":1}",
+            "{\"expectedLifecycleVersion\":0}",
             "req-end"));
 
     String refusedRead =

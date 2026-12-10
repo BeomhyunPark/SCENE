@@ -7,12 +7,14 @@ import app.scene.common.error.SceneException;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.FormRepository;
+import app.scene.event.form.RegistrationWindow;
 import app.scene.event.notification.NotificationDraft;
 import app.scene.event.notification.Notifications;
 import app.scene.event.notification.OperatorRecipients;
 import app.scene.event.task.TaskRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,17 +114,24 @@ public class EventLifecycleService {
       throw new SceneException(
           ErrorCode.VALIDATION_FAILED, Map.of("field", "expectedLifecycleVersion"));
     }
-    if (row.lifecycleStatus().equals(command.toStatus())) {
+    Instant now = clock.instant();
+    String target = target(command, row, now);
+    if (row.lifecycleStatus().equals(target)) {
       return new LifecycleResult(
           "ALREADY_IN_STATE", row.lifecycleStatus(), row.lifecycleVersion(), actedAs);
     }
-    if (row.lifecycleVersion() != expectedVersion) {
-      throw concurrent(spaceId, eventId, row);
-    }
-    if (!row.lifecycleStatus().equals(command.fromStatus())) {
-      throw new SceneException(
-          ErrorCode.INVALID_STATE_TRANSITION,
-          Map.of("currentStatus", row.lifecycleStatus(), "command", command.name()));
+    if (command == LifecycleCommand.ACTIVATE) {
+      // DEC-111 §3: state, then the event day, then the version.
+      requireStartsFrom(command, row);
+      requireEventDay(row, now);
+      if (row.lifecycleVersion() != expectedVersion) {
+        throw concurrent(spaceId, eventId, row);
+      }
+    } else {
+      if (row.lifecycleVersion() != expectedVersion) {
+        throw concurrent(spaceId, eventId, row);
+      }
+      requireStartsFrom(command, row);
     }
     int openTasks = tasks.countOpen(spaceId, eventId);
     Map<String, Object> warnings = warningCounts(openTasks);
@@ -131,8 +140,7 @@ public class EventLifecycleService {
         && !Boolean.TRUE.equals(request.acknowledgeWarnings())) {
       throw new SceneException(ErrorCode.CONFIRMATION_REQUIRED, Map.of("warnings", warnings));
     }
-    Instant now = clock.instant();
-    int updated = events.updateStatus(spaceId, eventId, expectedVersion, command.toStatus());
+    int updated = events.updateStatus(spaceId, eventId, expectedVersion, target);
     if (updated != 1) {
       throw concurrent(spaceId, eventId, row);
     }
@@ -142,7 +150,7 @@ public class EventLifecycleService {
         eventId,
         command.name(),
         row.lifecycleStatus(),
-        command.toStatus(),
+        target,
         actor.userId(),
         actedAs,
         reason,
@@ -166,8 +174,53 @@ public class EventLifecycleService {
         action(command),
         json.writeValueAsString(auditDetail(actedAs, request.overrideReason(), registrationClosed)),
         now);
-    return new LifecycleResult(
-        "TRANSITIONED", command.toStatus(), row.lifecycleVersion() + 1, actedAs);
+    return new LifecycleResult("TRANSITIONED", target, row.lifecycleVersion() + 1, actedAs);
+  }
+
+  /**
+   * The state the command leads to. REOPEN goes back to ACTIVE once the first event day has come
+   * and to DRAFT before it or with no start date (DEC-111 §5).
+   */
+  private static String target(LifecycleCommand command, EventRow row, Instant now) {
+    if (command == LifecycleCommand.REOPEN && !eventDayCame(row.startDate(), now)) {
+      return "DRAFT";
+    }
+    return command.toStatus();
+  }
+
+  private static boolean eventDayCame(LocalDate startDate, Instant now) {
+    return startDate != null
+        && !LocalDate.ofInstant(now, RegistrationWindow.ZONE).isBefore(startDate);
+  }
+
+  private static void requireStartsFrom(LifecycleCommand command, EventRow row) {
+    if (!command.startsFrom(row.lifecycleStatus())) {
+      throw new SceneException(
+          ErrorCode.INVALID_STATE_TRANSITION,
+          Map.of("currentStatus", row.lifecycleStatus(), "command", command.name()));
+    }
+  }
+
+  /**
+   * "행사 운영 시작" opens on the first event day and closes after the last one (DEC-111 §3), with the
+   * same reasons and edges check-in uses ({@code CheckInDay}). No end date never closes.
+   */
+  private static void requireEventDay(EventRow row, Instant now) {
+    Map<String, Object> details = new LinkedHashMap<>();
+    details.put("currentStatus", row.lifecycleStatus());
+    details.put("command", LifecycleCommand.ACTIVATE.name());
+    if (row.startDate() == null) {
+      details.put("reason", "NO_START_DATE");
+    } else if (!eventDayCame(row.startDate(), now)) {
+      details.put("reason", "BEFORE_START_DATE");
+      details.put("startDate", row.startDate().toString());
+    } else if (RegistrationWindow.pastEndDate(row.endDate(), now)) {
+      details.put("reason", "AFTER_END_DATE");
+      details.put("endDate", row.endDate().toString());
+    } else {
+      return;
+    }
+    throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION, details);
   }
 
   /**
@@ -195,7 +248,7 @@ public class EventLifecycleService {
 
   private static String overrideBody(LifecycleCommand command) {
     return switch (command) {
-      case ACTIVATE -> "행사를 시작했어요";
+      case ACTIVATE -> "행사 운영을 시작했어요";
       case END -> "행사를 종료했어요";
       case REOPEN -> "행사를 다시 열었어요";
       case ARCHIVE -> "행사를 보관했어요";

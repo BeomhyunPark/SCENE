@@ -3,7 +3,7 @@ import { QR_CAMERA_FILE } from "../playwright.config";
 import { api, desktop, phone, seoulDay, signInOperator, withCsrf, writeQrCamera } from "./support";
 
 /**
- * J5 (#593): 신청 → 다시 들어오기 → 수정 → QR → 체크인 → 조 공개 → 일정·공지 공개 → 참가자 확인.
+ * J5 (#593): 신청 → 다시 들어오기 → 수정 → QR(준비 중) → 운영 시작 → 체크인 → 조 공개 → 일정·공지 공개 → 참가자 확인.
  *
  * Who is on screen: one participant on two phones (A applies, B signs in again), the operator at a
  * desk (1440px) and the operator at the 접수대 on a phone. Only the event and its form are made
@@ -34,8 +34,7 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
   });
   const ev = `/api/v1/operator/events/${eventId}`;
   const { formId } = await api<{ formId: string }>(operator.request, "POST", `${ev}/forms`, {});
-  const { lifecycleVersion } = await api<{ lifecycleVersion: number }>(operator.request, "GET", ev);
-  await api(operator.request, "POST", `${ev}/activate`, { expectedLifecycleVersion: lifecycleVersion });
+  // DEC-111: applications open while the event is still 준비 중; the Owner starts it on the first day (step 5).
   await api(operator.request, "PATCH", `${ev}/forms/${formId}`, { acceptingApplications: true });
 
   const phoneA = await (await withCsrf(await browser.newContext(phone), base)).newPage();
@@ -82,7 +81,18 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
     await writeQrCamera(phoneB, 'section[aria-label="도착 확인"] svg[role="img"]', QR_CAMERA_FILE);
   });
 
-  await test.step("5. 체크인: 접수대 휴대폰이 카메라로 QR을 읽어 체크인한다", async () => {
+  await test.step("5. 운영 시작: 행사 Owner가 첫날 행사 홈의 안내에서 행사 운영을 시작한다", async () => {
+    const page = await operator.newPage();
+    await page.goto(`/events/${eventId}`);
+    const start = page.getByRole("region", { name: "오늘 행사 첫날이에요" });
+    await start.getByRole("button", { name: "행사 운영 시작" }).click();
+    await page.getByRole("dialog", { name: "행사 운영을 시작할까요?" }).getByRole("button", { name: "운영 시작" }).click();
+    await expect(start).toBeHidden();
+    await expect(page.getByRole("region", { name: "운영 요약" }).getByRole("link", { name: /^현장 운영/ })).toBeVisible();
+    await page.close();
+  });
+
+  await test.step("6. 체크인: 접수대 휴대폰이 카메라로 QR을 읽어 체크인한다", async () => {
     const desk = await browser.newContext({ ...phone, permissions: ["camera"] });
     await signInOperator(desk, base);
     const field = await desk.newPage();
@@ -98,7 +108,7 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
     await desk.close();
   });
 
-  await test.step("6. 조 공개: 운영자가 1조를 만들어 배정하고 공개한다", async () => {
+  await test.step("7. 조 공개: 운영자가 1조를 만들어 배정하고 공개한다", async () => {
     const page = await operator.newPage();
     await page.goto(`/events/${eventId}/groups`);
     // 조 추가는 이름 칸 없이 다음 번호 조를 만든다(#890). 첫 조라 1조다.
@@ -113,7 +123,7 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
     await page.close();
   });
 
-  await test.step("7. 일정·공지 공개: 운영자가 일정을 저장하고 바로 공개하고, 공지를 발행한다", async () => {
+  await test.step("8. 일정·공지 공개: 운영자가 일정을 저장하고 바로 공개하고, 공지를 발행한다", async () => {
     const page = await operator.newPage();
     await page.goto(`/events/${eventId}/schedule/new?day=1`);
     const form = page.getByRole("form", { name: "일정 추가" });
@@ -133,7 +143,7 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
     await page.close();
   });
 
-  await test.step("8. 참가자 확인: 휴대폰 A 홈에 도착·조·일정·공지가 보인다", async () => {
+  await test.step("9. 참가자 확인: 휴대폰 A 홈에 도착·조·일정·공지가 보인다", async () => {
     await phoneA.goto(`/participate/${eventId}`);
     await expect(phoneA.getByRole("region", { name: "도착 확인" })).toContainText("도착 확인됨");
     await expect(phoneA.getByRole("region", { name: "내 조" })).toContainText(GROUP);

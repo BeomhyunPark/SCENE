@@ -7,6 +7,10 @@ import { ApiError } from "./errors";
  * Only the participant offline copy (B6 #549, `components/participant/offlineSnapshot.ts`) writes it to
  * web storage, and removes it on logout, a lost session or another sign-in. Nothing else stores it.
  */
+/**
+ * `NOT_STARTED` is no longer sent (DEC-111: the QR shows in DRAFT too). It stays readable only for an
+ * offline copy saved before, which shows the plain "보여 줄 수 없어요" line until the next read.
+ */
 export type ParticipantCheckInStatus = "AVAILABLE" | "NOT_STARTED" | "ENDED" | "NOT_ELIGIBLE";
 
 export type ParticipantCheckIn = {
