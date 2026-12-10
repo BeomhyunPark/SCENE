@@ -99,7 +99,8 @@
 }
 
 .roster__chip {
-  min-height: 36px;
+  /* 칩은 32 (#913). */
+  min-height: 32px;
   padding: 0 12px;
   border: 0;
   border-radius: 999px;
@@ -160,24 +161,18 @@
   font: var(--scene-label-s);
 }
 
+/* 필터·정렬 패널의 선택 칸·입력 칸: 운영 데스크톱 40·둥글기 8, 휴대폰 48 (#913). */
 .roster__field .scene-select__trigger,
 .roster__panel .scene-select__trigger,
 .roster__panel input:not([type="checkbox"]) {
   box-sizing: border-box;
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 8px;
   border: 1px solid var(--color-border-field);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font: var(--scene-body-m);
-}
-
-/* 필터·정렬 패널의 선택 칸은 다른 선택 칸처럼 40px·둥글기 8 (#913). */
-.roster__field .scene-select__trigger,
-.roster__panel .scene-select__trigger {
-  min-height: 40px;
-  border-radius: 8px;
 }
 
 .roster__sort-list {
@@ -860,9 +855,15 @@ th[aria-sort="descending"] .roster__arrow {
 }
 
 @media (max-width: 639px) {
-  /* 휴대폰에서 공용 Select 터치 대상은 40px 이상 */
+  /* 휴대폰: 패널의 선택 칸·입력 칸과 검색 칸은 손가락 화면 48 (#913). */
   .roster__field .scene-select__trigger,
   .roster__panel .scene-select__trigger,
+  .roster__panel input:not([type="checkbox"]),
+  .roster__search {
+    min-height: 48px;
+  }
+
+  /* 시트 위 줄(분류 기준·줄 간격·AI)은 한 줄에 나란히 놓여 모두 40으로 맞춘다. */
   .roster__field--inline .scene-select__trigger {
     min-height: 40px;
   }

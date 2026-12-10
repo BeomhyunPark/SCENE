@@ -44,3 +44,18 @@
   letter-spacing: 0.2em;
   font-variant-numeric: tabular-nums;
 }
+
+/*
+ * 운영자가 참가자 답을 넣는 화면(참가자 추가·신청 고치기)은 참가자 입력 칸 모양을 빌려 쓰지만 운영 화면이다 (#913):
+ * 데스크톱에서는 40(7 + 줄 24 + 7 + 테두리 2), 손가락 화면(639px 이하)에서는 참가자 화면과 같은 48.
+ */
+@media (min-width: 640px) {
+  .operator-answers .participant-gate__input:not(textarea) {
+    min-height: 40px;
+    padding-block: 7px;
+  }
+
+  .operator-answers .participant-gate__choice {
+    min-height: 40px;
+  }
+}

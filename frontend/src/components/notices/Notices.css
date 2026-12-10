@@ -315,7 +315,8 @@
 }
 
 .notice-form__field input:not([type]) {
-  height: 44px;
+  /* 운영 데스크톱 40, 손가락 화면 48 (#913). */
+  height: 40px;
 }
 
 .notice-form__field textarea {
@@ -488,4 +489,10 @@
   margin: 0;
   color: var(--color-text-secondary);
   font: var(--scene-label-m);
+}
+
+@media (max-width: 639px) {
+  .notice-form__field input:not([type]) {
+    height: 48px;
+  }
 }

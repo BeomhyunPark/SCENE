@@ -273,3 +273,14 @@ input.task-detail__title:focus-visible {
   align-items: center;
   gap: 16px;
 }
+
+/* 손가락 화면 입력 칸·선택 칸 48 (#913). */
+@media (max-width: 639px) {
+  .task-detail__control {
+    height: 48px;
+  }
+
+  .task-detail__prop .task-schedule {
+    --task-schedule-height: 48px;
+  }
+}

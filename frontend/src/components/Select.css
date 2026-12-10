@@ -165,10 +165,10 @@
 }
 
 @media (max-width: 639px) {
-  /* 휴대폰: 터치 대상 44px. 화면이 정한 높이(40 이상)가 있으면 그쪽을 따른다. */
+  /* 휴대폰: 손가락 화면 입력 칸과 같은 48px (#913). 화면이 정한 높이가 있으면 그쪽을 따른다. */
   @layer components {
     .scene-select__trigger {
-      min-height: 44px;
+      min-height: 48px;
     }
   }
 

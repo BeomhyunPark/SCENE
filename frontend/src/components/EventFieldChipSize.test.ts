@@ -14,8 +14,9 @@ function phoneRule(selector: string): string {
 }
 
 describe("현장 운영 칩의 누르는 자리 (#706)", () => {
-  it("휴대폰에서 거르기 칩은 높이 40px 이상이고 칩 사이가 8px이다", () => {
-    expect(phoneRule(".event-field__filter")).toMatch(/min-height:\s*40px/);
+  it("휴대폰에서 거르기 칩은 보이는 높이 32px(#913)에 누르는 자리 40px이고 칩 사이가 8px이다", () => {
+    expect(phoneRule(".event-field__filter")).toMatch(/min-height:\s*32px/);
+    expect(phoneRule(".event-field__filter::after")).toMatch(/inset:\s*-4px -3px/);
     expect(phoneRule(".event-field__filters")).toMatch(/gap:\s*8px/);
   });
 
@@ -24,8 +25,8 @@ describe("현장 운영 칩의 누르는 자리 (#706)", () => {
     expect(css).toMatch(/\.event-field__read \{[^}]*font:[^;]*\/16px/);
   });
 
-  it("보이지 않는 누르는 영역이 옆 줄 칩과 겹치도록 위아래로 넓히지 않는다", () => {
-    expect(phoneRule(".event-field__filter::after")).toMatch(/inset:\s*0 -3px/);
+  it("보이지 않는 누르는 영역이 옆 줄 칩과 겹치지 않는다: 위아래 4px씩만 넓혀 줄 사이 8px 안에 머문다", () => {
+    expect(phoneRule(".event-field__filters")).toMatch(/gap:\s*8px/);
     expect(phoneRule(".event-field__read::after")).toMatch(/inset:\s*0 -4px/);
   });
 });

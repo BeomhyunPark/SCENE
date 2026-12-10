@@ -89,14 +89,16 @@
 .participant-gate__input {
   box-sizing: border-box;
   width: 100%;
-  padding: 12px 14px;
+  /* 손가락 화면 입력 칸 48·둥글기 8 (#913): 11 + 줄 24 + 11 + 테두리 2. 여러 줄 칸은 아래에서 더 높다. */
+  min-height: 48px;
+  padding: 11px 14px;
   color: var(--color-text-primary);
   /* 16px on phones: iOS zooms the page into any field under 16px. */
   font: var(--scene-body-l);
   background: var(--color-bg-surface);
-  /* fe-handoff §2: every interactive outline at rest is border/control. */
+  /* fe-handoff §2: resting outline of text fields is border/field (#913). */
   border: 1px solid var(--color-border-field);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .participant-gate__input::placeholder {
@@ -196,7 +198,7 @@ input.participant-gate__input[readonly] {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 12px;
   border: 1px solid var(--color-border-field);
   border-radius: 8px;
