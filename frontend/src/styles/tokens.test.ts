@@ -98,6 +98,22 @@ const colorTokens = [
   "drop-empty-group-icon",
   "drop-rest-text",
   "drop-empty-group-text",
+  "task-owner-1-bg",
+  "task-owner-1-fg",
+  "task-owner-2-bg",
+  "task-owner-2-fg",
+  "task-owner-3-bg",
+  "task-owner-3-fg",
+  "task-owner-4-bg",
+  "task-owner-4-fg",
+  "task-owner-5-bg",
+  "task-owner-5-fg",
+  "task-owner-6-bg",
+  "task-owner-6-fg",
+  "task-owner-7-bg",
+  "task-owner-7-fg",
+  "task-owner-none-bg",
+  "task-owner-none-fg",
   "drop-over-capacity-border",
   "drop-over-capacity-bg",
   "group-over-capacity-border",
@@ -144,7 +160,7 @@ describe("tokens", () => {
 
     expect(declarations(light).sort()).toEqual([...colorTokens].sort());
     expect(declarations(dark).sort()).toEqual([...colorTokens].sort());
-    expect(colorTokens).toHaveLength(96);
+    expect(colorTokens).toHaveLength(112);
 
     for (const style of sceneStyles) {
       expect(light).toContain(`--scene-${style}:`);
