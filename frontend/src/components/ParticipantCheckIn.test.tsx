@@ -78,7 +78,8 @@ describe("participant arrival QR", () => {
   });
 
   it.each([
-    ["NOT_STARTED", "행사가 시작되면 열려요."],
+    // DEC-111: no longer sent; an offline copy saved before reads as the plain line until the next read.
+    ["NOT_STARTED", "도착 QR을 보여 줄 수 없어요."],
     ["ENDED", "행사가 끝났어요."],
     ["NOT_ELIGIBLE", "신청이 취소되어 도착 QR이 없어요. 접수처에 이름을 말해 주세요."],
   ])("explains %s without a QR", async (status, text) => {
@@ -152,6 +153,29 @@ describe("participant arrival QR", () => {
     expect(await screen.findByText("도착 확인됨", {}, { timeout: WATCH_MS + 2000 })).toBeInTheDocument();
     const after = reads;
     await new Promise((resolve) => setTimeout(resolve, WATCH_MS + 500));
+    expect(reads).toBe(after);
+  }, 15_000);
+
+  it("shows the QR in a DRAFT event but does not read it every second (DEC-111 §8)", async () => {
+    let reads = 0;
+    server.use(
+      http.get("/api/v1/participant/me", () =>
+        HttpResponse.json({ participantId: "person-1", eventId: EVENT, spaceId: "space-1", name: "김" }),
+      ),
+      http.get("/api/v1/participant/group", () =>
+        HttpResponse.json({ status: "NOT_PUBLISHED", publishedAt: null, group: null, leader: false, members: null }),
+      ),
+      ...participantHomeHandlers({ event: { status: "DRAFT" } }),
+      http.get("/api/v1/participant/check-in", () => {
+        reads += 1;
+        return HttpResponse.json({ status: "AVAILABLE", code: CODE, checkedIn: false, checkedInAt: null });
+      }),
+    );
+    openApp();
+    await screen.findByRole("img", { name: "도착 QR" });
+    expect(screen.getByText(/접수처에 이 QR을 보여 주세요/)).toBeInTheDocument();
+    const after = reads;
+    await new Promise((resolve) => setTimeout(resolve, WATCH_MS * 2 + 500));
     expect(reads).toBe(after);
   }, 15_000);
 

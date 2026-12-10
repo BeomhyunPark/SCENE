@@ -75,7 +75,7 @@ export function participantCardHandlers() {
   return [
     ...participantHomeHandlers(),
     http.get("/api/v1/participant/check-in", () =>
-      HttpResponse.json({ status: "NOT_STARTED", code: null, checkedIn: false, checkedInAt: null }),
+      HttpResponse.json({ status: "ENDED", code: null, checkedIn: false, checkedInAt: null }),
     ),
     http.get("/api/v1/participant/group", () =>
       HttpResponse.json({ status: "NOT_PUBLISHED", publishedAt: null, group: null, leader: false, members: null }),

@@ -40,7 +40,7 @@ function signedIn() {
       HttpResponse.json({ participantId: "person-1", eventId: EVENT, spaceId: "space-1", name: "김민수" }),
     ),
     http.get("/api/v1/participant/check-in", () =>
-      HttpResponse.json({ status: "NOT_STARTED", code: null, checkedIn: false, checkedInAt: null }),
+      HttpResponse.json({ status: "ENDED", code: null, checkedIn: false, checkedInAt: null }),
     ),
     ...participantHomeHandlers(),
   ];
@@ -383,7 +383,7 @@ describe("participant group", () => {
     server.use(...signedIn(), group({ status: "NOT_ELIGIBLE", publishedAt: null, group: null }));
     openApp(`/participate/${EVENT}`);
     await screen.findByRole("region", { name: "도착 확인" });
-    await screen.findByText("행사가 시작되면 열려요.");
+    await screen.findByText("행사가 끝났어요.");
     await vi.waitFor(() => expect(screen.queryByText("내 조를 불러오는 중이에요.")).not.toBeInTheDocument());
     expect(screen.queryByRole("region", { name: "내 조" })).not.toBeInTheDocument();
   });
