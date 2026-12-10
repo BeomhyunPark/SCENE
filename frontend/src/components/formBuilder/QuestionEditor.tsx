@@ -17,9 +17,8 @@ import {
   type QuestionDraft,
 } from "./questionDraft";
 
-const LOCKED_TYPE = "신청이 들어와서 유형은 바꿀 수 없어요.";
-const LOCKED_OPTION = "신청이 들어와서 지울 수 없어요. 숨기기를 써 주세요.";
-const LOCKED_CONDITION = "신청이 들어와서 표시 조건은 바꿀 수 없어요.";
+/** "신청이" for the registration form, "응답이" for the survey: the same lock, said in the form's own words. */
+type Incoming = "신청" | "응답";
 
 /**
  * Add or edit one CUSTOM question. `targets` are the questions before it that a condition may
@@ -29,6 +28,7 @@ export function QuestionEditor({
   initial,
   isNew,
   locked,
+  incoming = "신청",
   period,
   targets,
   pending,
@@ -39,6 +39,8 @@ export function QuestionEditor({
   initial: QuestionDraft;
   isNew: boolean;
   locked: boolean;
+  /** What arrived and locked the form: 신청 (default) or 응답 for the survey. */
+  incoming?: Incoming;
   period: EventPeriod;
   targets: FormField[];
   pending: boolean;
@@ -51,6 +53,9 @@ export function QuestionEditor({
   const [checked, setChecked] = useState(false);
   const problem = checked ? (draftProblem(draft) ?? "") : "";
   const lockExisting = locked && !isNew;
+  const lockedType = `${incoming}이 들어와서 유형은 바꿀 수 없어요.`;
+  const lockedOption = `${incoming}이 들어와서 지울 수 없어요. 숨기기를 써 주세요.`;
+  const lockedCondition = `${incoming}이 들어와서 표시 조건은 바꿀 수 없어요.`;
   const set = <K extends keyof QuestionDraft>(key: K, value: QuestionDraft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
   const idBase = isNew ? "new-question" : "edit-question";
@@ -102,7 +107,7 @@ export function QuestionEditor({
             id={`${idBase}-type`}
             value={draft.answerType}
             disabled={lockExisting}
-            title={lockExisting ? LOCKED_TYPE : undefined}
+            title={lockExisting ? lockedType : undefined}
             options={TYPE_ORDER.map((type) => ({ value: type, label: TYPE_LABELS[type] }))}
             onChange={(value) => changeType(value as AnswerType)}
           />
@@ -112,7 +117,7 @@ export function QuestionEditor({
           필수
         </label>
       </div>
-      {lockExisting ? <p className="question-editor__hint">{LOCKED_TYPE}</p> : null}
+      {lockExisting ? <p className="question-editor__hint">{lockedType}</p> : null}
 
       <TypeSettings draft={draft} idBase={idBase} set={set} />
 
@@ -149,7 +154,7 @@ export function QuestionEditor({
                   variant="tertiary"
                   size={32}
                   disabled={locked && stored}
-                  title={locked && stored ? LOCKED_OPTION : undefined}
+                  title={locked && stored ? lockedOption : undefined}
                   aria-label={`보기 ${index + 1} 지우기`}
                   onClick={() =>
                     setDraft((current) => ({
@@ -174,7 +179,7 @@ export function QuestionEditor({
               </div>
             );
           })}
-          {locked ? <p className="question-editor__hint">{LOCKED_OPTION}</p> : null}
+          {locked ? <p className="question-editor__hint">{lockedOption}</p> : null}
           <Button
             type="button"
             variant="secondary"
@@ -196,7 +201,7 @@ export function QuestionEditor({
             disabled={lockExisting}
             onChange={(next) => set("showWhen", next)}
           />
-          {lockExisting ? <p className="question-editor__hint">{LOCKED_CONDITION}</p> : null}
+          {lockExisting ? <p className="question-editor__hint">{lockedCondition}</p> : null}
         </>
       ) : null}
 
@@ -322,7 +327,7 @@ function TypeSettings({
               id={`${idBase}-style`}
               value={draft.style}
               options={[
-                { value: "YES_NO", label: "예/아니오" },
+                { value: "YES_NO", label: "예/아니요" },
                 { value: "CONSENT", label: "동의 체크" },
               ]}
               onChange={(value) => set("style", value as QuestionDraft["style"])}
@@ -331,7 +336,7 @@ function TypeSettings({
           {draft.style === "YES_NO" ? (
             <>
               {field("yesLabel", "'예' 문구")}
-              {field("noLabel", "'아니오' 문구")}
+              {field("noLabel", "'아니요' 문구")}
             </>
           ) : (
             <p className="question-editor__hint">필수로 두면 체크해야 신청할 수 있어요.</p>
