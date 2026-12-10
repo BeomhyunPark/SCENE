@@ -31,4 +31,8 @@ public interface FormQueryMapper {
   int countSubmitted(FormKey key);
 
   Integer maxPosition(FormKey key);
+
+  Integer lockForUpdate(FormKey key);
+
+  Integer lockForShare(FormKey key);
 }

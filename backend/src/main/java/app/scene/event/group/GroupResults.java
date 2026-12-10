@@ -26,4 +26,10 @@ public final class GroupResults {
 
   /** Leaders appointed at once: the new groups in board order (DEC-112). */
   public record Appointed(List<Group> groups, long boardVersion) {}
+
+  /**
+   * Reset of the working copy. {@code unassigned} is the people taken out of a group, {@code
+   * deletedGroups} the groups removed.
+   */
+  public record Reset(int unassigned, int deletedGroups, long boardVersion) {}
 }

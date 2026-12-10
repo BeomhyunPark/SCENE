@@ -11,6 +11,7 @@ import {
   renameGroup,
   reorderGroups,
   reorderMembers,
+  resetGroups,
   setLeaders,
   type GroupFailure,
 } from "../groupStore";
@@ -56,6 +57,12 @@ export const groupHandlers = [
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     return reply(publish(String(params.eventId), operator.userId, await readJson(request)));
+  }),
+  http.post(`${base}/groups/reset`, async ({ params, request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    return reply(resetGroups(String(params.eventId), operator.userId, await readJson(request)));
   }),
   http.put(`${base}/groups/order`, async ({ params, request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");

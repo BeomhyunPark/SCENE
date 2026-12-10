@@ -91,7 +91,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `VALIDATION_FAILED` | 400 | 본문, 쿼리, 경로 형식이 계약과 다르다 |
 | `APPLICATION_VALIDATION_FAILED` | 400 | 공개 신청 답변이 계약과 다르다 |
 | `FIELD_LOCKED` | 409 | 신청이 들어온 신청서에서 질문 유형·보기 제거·표시 조건·질문 삭제를 막는다 (DEC-068) |
-| `EVENT_PERIOD_LOCKED` | 409 | 신청이 들어온 행사의 기간을 바꾸려 한다 (DEC-092) |
+| `EVENT_PERIOD_LOCKED` | 409 | 신청이 들어온 행사의 기간을 바꾸려 한다 (DEC-092). 날짜 옮기기는 `reason`(`NO_PERIOD`·`DAYS_CHANGED`)을 붙인다 (#916) |
 | `PARTICIPANT_LOGIN_FAILED` | 401 | 참가자의 이름·전화번호·숫자 6자리가 맞지 않는다. 무엇이 틀렸는지 구분하지 않는다 (DEC-078) |
 | `PARTICIPANT_LOGIN_LOCKED` | 429 | 그 전화번호로 연속 5번 틀려 잠겼다. `retryAfterSeconds` |
 | `PARTICIPANT_PIN_WEAK` | 400 | 숫자 6자리가 아니거나 받지 않는 번호다 |
@@ -109,7 +109,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `INVITATION_SUPERSEDED` | 410 | 다시 보낸 초대로 이전 토큰은 쓸 수 없다 |
 | `CONCURRENT_MODIFICATION` | 409 | `expectedLifecycleVersion`·`expectedVersion`이 현재와 다르거나, 조 배정의 `fromGroupId`가 지금 조와 다르다 |
 | `INVALID_STATE_TRANSITION` | 409 | 현재 행사 상태에서 그 전이를 할 수 없다 |
-| `CONFIRMATION_REQUIRED` | 409 | 종료나 보관 전, 미배정자가 있는 조 공개 전, 다른 미공개 변경이 있는 일정 저장하고 바로 공개 전에 경고 확인이 필요하다 |
+| `CONFIRMATION_REQUIRED` | 409 | 종료나 보관 전, 미배정자가 있는 조 공개 전, 다른 미공개 변경이 있는 일정 저장하고 바로 공개 전, 체크인이 있는 행사의 날짜 옮기기 전(#916)에 경고 확인이 필요하다 |
 | `EVENT_ARCHIVED` | 409 | 보관된 행사에서는 그 변경을 할 수 없다 |
 | `INVITATION_ALREADY_ACCEPTED` | 409 | 다른 사용자가 이미 초대를 수락했다 |
 | `TASK_VERSION_CONFLICT` | 409 | 완료·다시 열기에서 `version`이 현재와 다르다 |
@@ -341,11 +341,47 @@ curl -sS \
 
 **기간이 바뀔 때**(지금 기간과 다를 때만):
 
-- 그 행사 신청서에 `SUBMITTED`·`WITHDRAWN` 신청이 있으면(DEC-068 잠금과 같은 기준) `409 EVENT_PERIOD_LOCKED`이고 아무것도 저장하지 않는다. 같은 기간을 다시 보내거나 이름·장소만 바꾸는 것은 된다. 예외(#907): 시작일·종료일이 **둘 다 비어 있는** 행사에 **처음** 날짜를 넣는 것은 신청이 있어도 저장한다. 신청서에 설정이 이미 있거나 날짜가 하나만 있으면 그대로 잠긴다. 신청을 받던 도중 처음 넣은 기간부터는 다시 잠긴다.
+- 그 행사 신청서에 `SUBMITTED`·`WITHDRAWN` 신청이 있으면(DEC-068 잠금과 같은 기준) `409 EVENT_PERIOD_LOCKED`이고 아무것도 저장하지 않는다. 같은 기간을 다시 보내거나 이름·장소만 바꾸는 것은 된다. 예외(#907): 시작일·종료일이 **둘 다 비어 있는** 행사에 **처음** 날짜를 넣는 것은 신청이 있어도 저장한다. 신청서에 설정이 이미 있거나 날짜가 하나만 있으면 그대로 잠긴다. 신청을 받던 도중 처음 넣은 기간부터는 다시 잠긴다. 일수가 같은 이동은 `POST …/shift-dates`로 한다(#916).
 - 신청서 설정이 있으면 새 기간이 10일 이하여야 한다(`400`, 필드 `endDate`).
 - 같은 트랜잭션에서 신청서 설정을 새 기간으로 다시 저장한다(`PUT …/forms/{formId}/setup`과 같은 규칙, 권한은 `EVENT_UPDATE`로 충분하다). 저장된 선택은 그대로이고 일차 표만 새 일수에 맞춘다: 첫날·마지막 날은 그대로, 가운데 날은 자리대로, 새 가운데 날은 마지막 가운데 날을 따른다(없으면 세 끼와 집회). 하루짜리로 줄거나 하루짜리에서 늘면 추천 표에서 시작한다. `setup.generatedFor`가 새 기간이 되고, 자동 질문과 일정표 식사·집회 칸이 DEC-070 §2·DEC-090대로 따라온다.
 - 일정표 항목은 일차로 저장돼 있어 날짜만 옮겨 간다. 새 마지막 날 뒤의 운영자 항목은 `outOfPeriod: true`이고, 그대로면 공개가 `409 CONFLICT`(`ITEMS_OUT_OF_PERIOD`)다.
 - 참가자 피드 버전 `schedule`이 오른다. 이름·기간·장소 중 무엇이 바뀌어도 `home`이 오른다.
+
+### `POST /api/v1/operator/events/{eventId}/shift-dates`
+
+신청이 들어온 뒤에도 일수가 같으면 행사 날짜를 통째로 옮긴다(#916, DEC-092 Follow-up 2026-12-10). 유효한 `EVENT_UPDATE`가 필요하다. 신청이 없는 행사에도 쓸 수 있다.
+
+```json
+{ "startDate": "2027-02-26" }
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| `startDate` | 필수. `YYYY-MM-DD`. 없거나 형식이 틀리면 `400`, 필드 `startDate` |
+| `confirmCheckInReset` | 선택 불리언(없으면 `false`). 지금 체크인된 사람이 있으면 `true`여야 한다. 불리언이 아니면 `400`, 필드 `confirmCheckInReset` |
+| `endDate` | 선택. 보내면 `startDate`와 지금 일수로 계산한 종료일과 같아야 한다. 다르면 `409 EVENT_PERIOD_LOCKED`, `reason: "DAYS_CHANGED"`. 형식이 틀리면 `400`, 필드 `endDate` |
+| 그 밖의 키 | `400`이고 필드는 그 키다 |
+
+성공 `200`은 행사 상세(`GET …/events/{eventId}`)와 같다. 종료일은 `startDate` + (지금 일수 − 1)일이다. 같은 시작일이면 아무것도 바꾸지 않고 `200`이다.
+
+거절(아무것도 저장하지 않는다):
+
+| 경우 | 응답 |
+| --- | --- |
+| 행사가 `ENDED`·`ARCHIVED` | `409 EVENT_ENDED`·`EVENT_ARCHIVED` |
+| 지금 시작일이나 종료일이 없다 | `409 EVENT_PERIOD_LOCKED`, `reason: "NO_PERIOD"`. 처음 날짜는 `PATCH`로 넣는다 |
+| `endDate`가 같은 일수가 아니다 | `409 EVENT_PERIOD_LOCKED`, `reason: "DAYS_CHANGED"` |
+| 지금 체크인된 사람이 있고 `confirmCheckInReset`이 `true`가 아니다 | `409 CONFIRMATION_REQUIRED`, 확장 필드 `checkedInCount` |
+
+한 트랜잭션에서 아래를 모두 하거나 하나도 하지 않는다. 행사 행과 신청서 행을 잠근다. 공개 신청·재신청·참가자 수정은 신청서 행을 공유 잠금으로 잡아 이동과 겹치지 않는다.
+
+- 행사 기간을 새 기간으로 저장한다.
+- 신청서 설정이 있으면 일차 표를 그대로 두고 새 기간으로 다시 저장한다(`PATCH` 기간 변경과 같은 길, 신청이 있어도 된다). `setup.generatedFor`, 자동 질문의 날짜 문구·보기 이름·묶음, 도착·출발 시각 질문의 `min`·`max`가 새 날짜가 된다. 운영자가 고친 글은 그대로다. 일정표 항목·식사·집회 칸·일차 답(`opt_d{n}…`, `opt_n{n}`)은 일차로 저장돼 그대로다.
+- 지금 `CHECKED_IN`인 체크인을 모두 데스크 취소와 같은 방식으로 취소한다: 사유 "행사 날짜 변경", `checkin_logs` `CANCELLED`(키 `reset:<uuid>`), 감사 `CHECKIN_CANCELLED`. 지우지 않는다. 새 날짜에 다시 체크인할 수 있다.
+- 현재 신청(`SUBMITTED`·`WITHDRAWN`)의 자동 질문 `ARRIVAL_AT`·`DEPARTURE_AT` 답 `dateTime`을 같은 일수만큼 옮긴다(시각은 그대로). 지난 판(`SUPERSEDED`)의 답, 수정 이력, 직접 만든 날짜 질문의 답과 범위, 신청 기간(`opensAt`·`closesAt`), 준비 업무 날짜는 옮기지 않는다. 종료일 뒤 신청·수정 닫힘, 참가자 세션 끝, 체크인 창은 종료일에서 계산되어 저절로 따라간다.
+- `SUBMITTED` 신청이 있는 참가자에게 알림 `SCHEDULE_CHANGED`(대상 `SCHEDULE`) "행사 날짜가 바뀌었어요" · "2월 26일 (금) ~ 2월 28일 (일)"을 만든다. 웹 푸시도 이 종류를 따른다.
+- 참가자 피드 `home`·`schedule`이 오른다.
+- 감사 로그 `EVENT_DATES_SHIFTED`: `fromStartDate`, `fromEndDate`, `startDate`, `endDate`, `shiftDays`(옮긴 날 수, 당기면 음수), `movedAnswers`, `notified`, `cancelledCheckIns`. 행사 기록(`GET …/history`)에 `kind: "EVENT_DATES_SHIFTED"`, 묶음 `PUBLICATION`, `changedFields: ["2027-01-22~2027-01-24", "2027-02-26~2027-02-28"]`(전, 후)로 한 줄 보인다.
 
 ### 행사 휴지통 (#888)
 
@@ -2370,6 +2406,24 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 빈 제목·본문, 길이 초과(제목 100·본문 5,000·공유 문구 1,000자), 자리표시가 빠진 응답.
 - 로그에는 행사 id·모델·결과·토큰 수·걸린 시간만 남는다. 제목·본문은 남기지 않는다.
 
+### `POST /api/v1/operator/events/{eventId}/groups/reset`
+
+"편성 초기화". 작업본을 한 번에 비운다. 운영자가 자동 편성을 다시 돌리거나 처음부터 다시 짤 때 쓴다. 컨트롤러는 `event/group/GroupController`다. 권한·행사 상태는 조 쓰기와 같다(`GROUP_WRITE`, `DRAFT`·`ACTIVE`).
+
+```json
+{ "expectedBoardVersion": 8, "scope": "PEOPLE", "keepLeaders": true }
+```
+
+```json
+{ "unassigned": 180, "deletedGroups": 0, "boardVersion": 9 }
+```
+
+- `scope`: `PEOPLE`(조는 두고 사람만 모두 미배정), `ALL`(사람을 빼고 조도 모두 삭제). 다른 값이면 `400 VALIDATION_FAILED`(`scope`).
+- `keepLeaders`(생략하면 `false`): `PEOPLE`일 때 조장과 부조장을 그 조에 남긴다(자동 편성은 조마다 조장이 필요하다, 부조장 DEC-112). 남은 조장이 조의 맨 앞, 부조장이 그다음이다. `false`면 조장·부조장도 표시와 함께 미배정이 된다. `ALL`에서는 쓰지 않는다. 불리언이 아니면 `400`(`keepLeaders`).
+- 판정 순서: `404`·`403 FORBIDDEN` → `400 VALIDATION_FAILED`(`expectedBoardVersion`·`scope`·`keepLeaders`) → `409 EVENT_ENDED`·`EVENT_ARCHIVED` → `409 CONCURRENT_MODIFICATION`(`boardVersion`)이고 이때 아무것도 저장하지 않는다.
+- 사람마다 `group_assignment_logs` 한 줄(`PEOPLE`은 `MOVE`, `ALL`은 `GROUP_DELETED`), `boardVersion`은 한 번 오른다. 조장이 빠진 조는 `version`도 오른다. 뺀 사람도 지운 조도 없으면 `boardVersion`이 그대로다.
+- 공개본·`updates.groups`·알림·audit는 바뀌지 않는다. 참가자 화면은 운영자가 다시 공개해야 바뀐다.
+
 ## 조 자동 편성
 
 [DEC-103](../../docs/product/PRODUCT_DECISIONS.md), #629. 운영자 세션 쿠키, CSRF. 컨트롤러는 `event/group/auto/GroupAutoAssignController`다.
@@ -3542,6 +3596,23 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 { "assigned": 42, "noRoom": 3, "noGender": 1, "boardVersion": 19 }
 ```
 
+### `POST /api/v1/operator/events/{eventId}/room-assignments/reset`
+
+"배정 초기화". 작업본을 한 번에 비운다. 권한·행사 상태는 배정과 같다(`ROOM_WRITE`, `DRAFT`·`ACTIVE`).
+
+```json
+{ "expectedBoardVersion": 19, "scope": "PEOPLE" }
+```
+
+```json
+{ "unassigned": 42, "deletedRooms": 0, "boardVersion": 20 }
+```
+
+- `scope`: `PEOPLE`(방은 두고 사람만 모두 미배정, 철회자 행 포함), `ALL`(사람을 빼고 방도 모두 삭제). 다른 값이면 `400 VALIDATION_FAILED`(`scope`).
+- `expectedBoardVersion`이 없거나 음수면 `400`, 지금 값과 다르면 `409 CONCURRENT_MODIFICATION`(`boardVersion`)이고 아무것도 저장하지 않는다.
+- 사람마다 `room_assignment_logs` 한 줄(`PEOPLE`은 `MOVE`, `ALL`은 `ROOM_DELETED`), `boardVersion`은 한 번 오른다. 뺀 사람도 지운 방도 없으면 그대로다.
+- 공개본·`updates.rooms`·알림·audit는 바뀌지 않는다(공개는 기존 흐름).
+
 ### `POST /api/v1/operator/events/{eventId}/rooms/publish`
 
 ```json
@@ -4235,6 +4306,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 | | `ROOM_DELETED` | 〃 `ROOM_DELETED` | `participant` |
 | `PUBLICATION` | `GROUPS_PUBLISHED`, `ROOMS_PUBLISHED`, `SCHEDULE_PUBLISHED` | `audit_logs` | — |
 | | `NOTICE_PUBLISHED`, `NOTICE_UPDATED`, `NOTICE_ARCHIVED`, `NOTICE_UNARCHIVED` | `audit_logs` | `notice`(`noticeId`, 지금 `title`; 지운 초안이면 `title: null`) |
+| | `EVENT_DATES_SHIFTED` | `audit_logs` | `changedFields`(옮기기 전·뒤 기간 `YYYY-MM-DD~YYYY-MM-DD` 두 개, #916) |
 | `APPLICATION` | `APPLICATION_REVISED` | `applications` revision 2 이상 | `participant`, `changedFields`(바뀐 질문 제목, 저장 당시 제목) |
 | | `PARTICIPANT_ADDED` | `applications` revision 1 `OPERATOR` | `participant` |
 | | `APPLICATION_WITHDRAWN`, `APPLICATION_RESTORED` | `application_status_logs` | `participant` |

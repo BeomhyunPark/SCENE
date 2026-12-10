@@ -794,6 +794,46 @@ export function deleteGroup(eventId: string, groupId: string, actorId: string, u
   return { unassignedCount, boardVersion: board.version };
 }
 
+/**
+ * 편성 초기화 (api.md "편성 초기화"): `PEOPLE` takes everyone out (leaders and deputies stay with `keepLeaders`, DEC-112); `ALL` deletes the
+ * groups too. One board version; a leader who leaves bumps the group version.
+ */
+export function resetGroups(eventId: string, actorId: string, body: unknown) {
+  const gate = writeGate(eventId, actorId);
+  if (gate) return gate;
+  const expected = isRecord(body) ? body.expectedBoardVersion : undefined;
+  if (!isCount(expected)) return field("expectedBoardVersion");
+  const scope = isRecord(body) ? body.scope : undefined;
+  if (scope !== "PEOPLE" && scope !== "ALL") return field("scope");
+  const keepRaw = isRecord(body) ? body.keepLeaders : undefined;
+  if (keepRaw !== undefined && keepRaw !== null && typeof keepRaw !== "boolean") return field("keepLeaders");
+  const keepLeaders = scope === "PEOPLE" && keepRaw === true;
+  const state = stateGate(eventId);
+  if (state) return state;
+  const board = boardOf(eventId);
+  if (board.version !== expected) return { status: 409, code: "CONCURRENT_MODIFICATION", boardVersion: board.version };
+  let unassigned = 0;
+  for (const [participantId, assignment] of board.assignments) {
+    if (assignment.groupId === null) continue;
+    if (keepLeaders && (assignment.leader || assignment.deputy)) {
+      board.assignments.set(participantId, { ...assignment, position: assignment.leader ? 0 : 1 });
+      continue;
+    }
+    if (assignment.leader || assignment.deputy) {
+      const group = board.groups.find((row) => row.groupId === assignment.groupId);
+      if (group) group.version += 1;
+    }
+    board.assignments.set(participantId, { groupId: null, leader: false });
+    board.logs.push({ participantId, from: assignment.groupId, to: null, cause: scope === "ALL" ? "GROUP_DELETED" : "MOVE", actorId });
+    unassigned += 1;
+  }
+  const deletedGroups = scope === "ALL" ? board.groups.length : 0;
+  if (scope === "ALL") board.groups = [];
+  if (unassigned === 0 && deletedGroups === 0) return { unassigned, deletedGroups, boardVersion: board.version };
+  board.version += 1;
+  return { unassigned, deletedGroups, boardVersion: board.version };
+}
+
 export function reorderGroups(eventId: string, actorId: string, body: unknown) {
   const gate = writeGate(eventId, actorId);
   if (gate) return gate;

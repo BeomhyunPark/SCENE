@@ -173,6 +173,23 @@ export function deleteGroup(
 }
 
 /** Must list every group of the event exactly once, or the server answers 409 CONFLICT. */
+/** "편성 초기화" scope: `PEOPLE` takes everyone out and keeps the groups; `ALL` deletes the groups too. */
+export type ResetScope = "PEOPLE" | "ALL";
+
+/**
+ * 편성 초기화: empties the working copy in one request. `keepLeaders` (with `PEOPLE`) leaves each leader in their
+ * group. 409 CONCURRENT_MODIFICATION when `expectedBoardVersion` is stale; nothing is published.
+ */
+export function resetGroups(
+  eventId: string,
+  body: { expectedBoardVersion: number; scope: ResetScope; keepLeaders: boolean },
+): Promise<{ unassigned: number; deletedGroups: number; boardVersion: number }> {
+  return apiRequest<unknown>(`${base(eventId)}/groups/reset`, { method: "POST", body }).then((value) => {
+    if (!isRecord(value) || !isCount(value.unassigned) || !isCount(value.deletedGroups) || !isCount(value.boardVersion)) unexpected();
+    return { unassigned: value.unassigned, deletedGroups: value.deletedGroups, boardVersion: value.boardVersion };
+  });
+}
+
 export function reorderGroups(eventId: string, groupIds: string[]): Promise<{ boardVersion: number }> {
   return apiRequest<unknown>(`${base(eventId)}/groups/order`, { method: "PUT", body: { groupIds } }).then((value) => {
     if (!isRecord(value) || !isCount(value.boardVersion)) unexpected();

@@ -28,6 +28,7 @@ export function problem(
     status?: string;
     plan?: string;
     limit?: number;
+    checkedInCount?: number;
   },
 ): Response {
   return HttpResponse.json(

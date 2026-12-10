@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../App";
@@ -6,6 +6,7 @@ import { createEvent } from "../api/events";
 import { createForm, putSetup, type FormSetup } from "../api/forms";
 import { login } from "../api/session";
 import { localSpace, localUsers } from "../mocks/fixtures/seed";
+import { checkedInCount, seedCheckIn, seededParticipants } from "../mocks/checkInStore";
 import { eventFormDetail, markSubmitted } from "../mocks/formStore";
 import { eventById, operatorRequests } from "../mocks/operatorStore";
 import { revokePermissions } from "../mocks/taskStore";
@@ -95,13 +96,79 @@ describe("event settings: 행사 정보 (DEC-092)", () => {
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("신청이 들어와서 기간을 바꿀 수 없어요.");
     expect(eventById(eventId)?.endDate).toBe("2027-01-25");
+    // The card reads the lock again and offers the date shift instead of a new end date (#916).
+    expect(await screen.findByRole("button", { name: "날짜 옮기기" })).toBeDisabled();
+    expect(screen.getByLabelText("종료일")).toBeDisabled();
 
     // The place still changes.
-    pick("event-info-end", "2027-01-25");
     fireEvent.change(screen.getByLabelText("장소"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(await screen.findByRole("status")).toHaveTextContent("저장했어요.");
     expect(eventById(eventId)?.place).toBeNull();
+  });
+
+  it("moves a locked event to a new start date of the same length after a confirm (#916)", async () => {
+    const eventId = await retreat();
+    const form = await createForm(eventId);
+    await putSetup(eventId, form.formId, SETUP);
+    markSubmitted(eventId, form.formId);
+    openSettings(eventId);
+
+    const move = await screen.findByRole("button", { name: "날짜 옮기기" }, { timeout: 4000 });
+    expect(move).toBeDisabled();
+    expect(screen.queryByLabelText("종료일 선택")).not.toBeInTheDocument();
+    pick("event-info-start", "2027-02-26");
+    expect(screen.getByLabelText("종료일")).toHaveValue("2027. 2. 28");
+    // The place save stays for the place alone.
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    fireEvent.click(move);
+
+    const dialog = await screen.findByRole("dialog", { name: "날짜 옮기기" });
+    expect(dialog).toHaveTextContent("1월 22일 (금) ~ 1월 24일 (일)→ 2월 26일 (금) ~ 2월 28일 (일)");
+    expect(dialog).toHaveTextContent("일정·신청 답이 함께 옮겨지고 참가자에게 알림이 가요.");
+    expect(dialog).not.toHaveTextContent("체크인");
+    const go = within(dialog).getByRole("button", { name: "옮기기" });
+    await waitFor(() => expect(go).toBeEnabled());
+    fireEvent.click(go);
+
+    expect(await screen.findByRole("status")).toHaveTextContent("날짜를 옮겼어요.");
+    const sent = operatorRequests.filter((request) => request.method === "POST").at(-1);
+    expect(sent).toMatchObject({ url: `/api/v1/operator/events/${eventId}/shift-dates`, body: { startDate: "2027-02-26", confirmCheckInReset: false } });
+    expect(eventById(eventId)).toMatchObject({ startDate: "2027-02-26", endDate: "2027-02-28" });
+    expect(eventFormDetail(eventId)?.setup).toMatchObject({
+      generatedFor: { startDate: "2027-02-26", endDate: "2027-02-28" },
+      schedule: [ARRIVE, FULL, LEAVE],
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "날짜 옮기기" })).toBeDisabled();
+  });
+
+  it("says how many check-ins are cancelled and cancels them with the move", async () => {
+    const eventId = await retreat();
+    const form = await createForm(eventId);
+    await putSetup(eventId, form.formId, SETUP);
+    markSubmitted(eventId, form.formId);
+    seedCheckIn(eventId, seededParticipants()[0].participantId);
+    openSettings(eventId);
+
+    await screen.findByRole("button", { name: "날짜 옮기기" }, { timeout: 4000 });
+    pick("event-info-start", "2027-02-26");
+    fireEvent.click(screen.getByRole("button", { name: "날짜 옮기기" }));
+    const dialog = await screen.findByRole("dialog", { name: "날짜 옮기기" });
+    const go = within(dialog).getByRole("button", { name: "옮기기" });
+    await waitFor(() => expect(go).toBeEnabled());
+    // The mock's summary does not count this seeded person, so the server's answer brings the count:
+    // the first click is refused with CONFIRMATION_REQUIRED and the dialog asks once more.
+    fireEvent.click(go);
+    expect(await within(dialog).findByText("체크인 1명이 취소돼요.")).toBeInTheDocument();
+    expect(eventById(eventId)?.startDate).toBe("2027-01-22");
+    fireEvent.click(within(dialog).getByRole("button", { name: "옮기기" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("날짜를 옮겼어요.");
+    const sent = operatorRequests.filter((request) => request.method === "POST").at(-1);
+    expect(sent?.body).toEqual({ startDate: "2027-02-26", confirmCheckInReset: true });
+    expect(eventById(eventId)?.startDate).toBe("2027-02-26");
+    expect(checkedInCount(eventId)).toBe(0);
   });
 
   it("shows the period and place as text with a one-line notice to an operator without EVENT_UPDATE", async () => {
