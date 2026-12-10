@@ -421,8 +421,21 @@
   --member-lead: 128px;
 }
 
-.event-groups__card:has(.event-groups__heart:not(.event-groups__heart--static)) {
-  --member-lead: 168px;
+/* 조장·부조장 배지(DEC-112)와 고르기·끌기 손잡이가 있으면 이름이 잘리지 않게 넓힌다. */
+.event-groups__card:has(.event-groups__grip) {
+  --member-lead: 148px;
+}
+
+.event-groups__card:has(.event-groups__member .event-groups__role) {
+  --member-lead: 172px;
+}
+
+.event-groups__card:has(.event-groups__grip):has(.event-groups__member .event-groups__role) {
+  --member-lead: 192px;
+}
+
+.event-groups__member-lead .event-groups__role {
+  margin-right: 2px;
 }
 
 .event-groups__member {
@@ -1365,8 +1378,8 @@ body.event-groups--dragging {
 .event-groups__detail-heart {
   display: inline-flex;
   flex: none;
-  justify-content: center;
-  width: 24px;
+  justify-content: flex-start;
+  width: 48px;
 }
 
 /* 이름 칸은 글자 길이만큼만: 이름 칸 색이 줄마다 다른 폭으로 늘어나지 않게. */

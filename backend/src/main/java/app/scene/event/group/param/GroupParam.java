@@ -15,11 +15,14 @@ public final class GroupParam {
   private UUID participantId;
   private List<UUID> participantIds;
   private boolean leader;
+  private boolean deputy;
   private UUID logId;
   private UUID fromGroupId;
   private UUID toGroupId;
   private boolean leaderBefore;
   private boolean leaderAfter;
+  private boolean deputyBefore;
+  private boolean deputyAfter;
   private String cause;
   private UUID actorUserId;
   private Instant at;
@@ -63,6 +66,18 @@ public final class GroupParam {
 
   public GroupParam leader(boolean value) {
     this.leader = value;
+    return this;
+  }
+
+  public GroupParam deputy(boolean value) {
+    this.deputy = value;
+    return this;
+  }
+
+  /** The deputy mark before and after, for a history row (false when the row is not about it). */
+  public GroupParam deputyChange(boolean before, boolean after) {
+    this.deputyBefore = before;
+    this.deputyAfter = after;
     return this;
   }
 
@@ -125,6 +140,18 @@ public final class GroupParam {
 
   public boolean isLeader() {
     return leader;
+  }
+
+  public boolean isDeputy() {
+    return deputy;
+  }
+
+  public boolean isDeputyBefore() {
+    return deputyBefore;
+  }
+
+  public boolean isDeputyAfter() {
+    return deputyAfter;
   }
 
   public UUID getLogId() {

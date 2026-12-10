@@ -91,13 +91,13 @@ export function FieldGroups({
               </button>
               {expanded ? (
                 <ul className="event-field__list field-groups__members" id={panelId} aria-label={`${group.name} 조원`}>
-                  {group.members.map(({ item, leader }) => {
+                  {group.members.map(({ item, leader, deputy }) => {
                     const request = pendingFor(item, pendingByTarget);
                     return (
                       <FieldRosterRow
                         key={item.participantId}
                         item={item}
-                        note={leader ? "조장" : undefined}
+                        note={leader ? "조장" : deputy ? "부조장" : undefined}
                         disabled={disabled}
                         request={request}
                         onCheckIn={() => onCheckIn(item)}

@@ -13,10 +13,11 @@ import java.util.UUID;
 
 /**
  * Working copy against the latest publication (api.md group-board {@code publication}). {@code
- * changedParticipants} counts active participants whose group or leader mark differs; {@code
- * groupChanges} counts groups added, deleted, renamed, or moved in order. With no publication the
- * snapshot is empty, so every assigned participant and every group is a change. A group whose
- * members present on both sides come in a different order also counts in {@code groupChanges}.
+ * changedParticipants} counts active participants whose group, leader or deputy mark differs;
+ * {@code groupChanges} counts groups added, deleted, renamed, or moved in order. With no
+ * publication the snapshot is empty, so every assigned participant and every group is a change. A
+ * group whose members present on both sides come in a different order also counts in {@code
+ * groupChanges}.
  */
 record PublicationDiff(long changedParticipants, long groupChanges) {
 
@@ -31,8 +32,10 @@ record PublicationDiff(long changedParticipants, long groupChanges) {
       Placement placement = placements.get(participant.participantId());
       UUID publishedGroupId = placement == null ? null : placement.group().groupId();
       boolean publishedLeader = placement != null && placement.leader();
+      boolean publishedDeputy = placement != null && placement.deputy();
       if (!Objects.equals(participant.groupId(), publishedGroupId)
-          || participant.leader() != publishedLeader) {
+          || participant.leader() != publishedLeader
+          || participant.deputy() != publishedDeputy) {
         changed++;
       }
     }
