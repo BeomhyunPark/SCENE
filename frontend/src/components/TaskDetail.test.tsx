@@ -380,3 +380,116 @@ describe("task detail", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
+
+describe("task detail checklist editing (#1000)", () => {
+  function itemRequests(method: string) {
+    return operatorRequests.filter((request) => request.method === method && request.url.includes("/items"));
+  }
+
+  it("adds items with Enter, keeps the field for the next one, and leaves on Escape", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    expect(await screen.findByText("1/2 완료")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "항목 추가" }));
+    const field = screen.getByRole("textbox", { name: "새 체크리스트 항목" });
+    expect(field).toHaveFocus();
+    fireEvent.change(field, { target: { value: "  현수막 " } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(await screen.findByRole("checkbox", { name: "현수막" })).not.toBeChecked();
+    expect(screen.getByText("1/3 완료")).toBeInTheDocument();
+    expect(itemRequests("POST").at(-1)?.body).toEqual({ label: "현수막" });
+    const next = screen.getByRole("textbox", { name: "새 체크리스트 항목" });
+    expect(next).toHaveValue("");
+    fireEvent.keyDown(next, { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "새 체크리스트 항목" })).not.toBeInTheDocument();
+    expect(itemRequests("POST")).toHaveLength(1);
+  });
+
+  it("renames an item from its menu and deletes another", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    fireEvent.click(await screen.findByRole("button", { name: "출력 메뉴" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "이름 바꾸기" }));
+    const name = screen.getByRole("textbox", { name: "출력 이름" });
+    fireEvent.change(name, { target: { value: "안내문 출력" } });
+    fireEvent.keyDown(name, { key: "Enter" });
+    expect(await screen.findByRole("checkbox", { name: "안내문 출력" })).toBeInTheDocument();
+    expect(itemRequests("PATCH").at(-1)?.body).toEqual({ label: "안내문 출력" });
+
+    fireEvent.click(screen.getByRole("button", { name: "배포 메뉴" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "삭제" }));
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: "배포" })).not.toBeInTheDocument());
+    expect(screen.getByText("0/1 완료")).toBeInTheDocument();
+    expect(itemRequests("DELETE")).toHaveLength(1);
+  });
+
+  it("does not save an unchanged or emptied name", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    fireEvent.click(await screen.findByRole("button", { name: "출력 메뉴" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "이름 바꾸기" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "출력 이름" }), { target: { value: "  " } });
+    fireEvent.blur(screen.getByRole("textbox", { name: "출력 이름" }));
+    expect(await screen.findByRole("checkbox", { name: "출력" })).toBeInTheDocument();
+    expect(itemRequests("PATCH")).toHaveLength(0);
+  });
+
+  it("lets an assignee without TASK_WRITE edit items, but not the title (#999)", async () => {
+    // localUsers[2] is STAFF, which has no TASK_WRITE by default.
+    const staff = localUsers[2].userId;
+    server.use(
+      http.get("/api/v1/operator/events/:eventId/tasks/:taskId", () =>
+        HttpResponse.json({
+          ...progress({
+            checklist: {
+              done: 0,
+              total: 1,
+              items: [{ itemId: "00000000-0000-4000-8000-000000000041", label: "출력", position: 0, checked: false, checkedByUserId: null, checkedByDisplayName: null, checkedAt: null }],
+            },
+            actions: { canCheck: true, canComplete: false, canReopen: false, blockedReason: "CHECKLIST_INCOMPLETE" },
+          }),
+          title: "안내문 출력",
+          description: null,
+          startDate: null,
+          dueDate: null,
+          startTime: null,
+          dueTime: null,
+          assignees: [{ userId: staff, displayName: localUsers[2].displayName, primary: true }],
+        }),
+      ),
+    );
+    await login({ userId: staff });
+    renderDetail();
+    expect(await screen.findByRole("button", { name: "항목 추가" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "출력 메뉴" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "업무 제목" })).not.toBeInTheDocument();
+  });
+
+  it("locks the items of a done task until it is reopened", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    await enableComplete();
+    expect(screen.getByRole("button", { name: "항목 추가" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
+    expect(await screen.findByRole("button", { name: "다시 진행" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "항목 추가" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "출력 메뉴" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "다시 진행" }));
+    expect(await screen.findByRole("button", { name: "항목 추가" })).toBeInTheDocument();
+  });
+
+  it("reports a full checklist from the server", async () => {
+    server.use(
+      http.post("/api/v1/operator/events/:eventId/tasks/:taskId/items", () =>
+        problem(400, "VALIDATION_FAILED", { errors: [{ field: "checklist" }] }),
+      ),
+    );
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    fireEvent.click(await screen.findByRole("button", { name: "항목 추가" }));
+    const field = screen.getByRole("textbox", { name: "새 체크리스트 항목" });
+    fireEvent.change(field, { target: { value: "하나 더" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("체크리스트는 20개까지 넣을 수 있어요.");
+  });
+});

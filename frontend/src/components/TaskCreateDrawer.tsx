@@ -3,9 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { isApiError } from "../api/errors";
 import { listOperators } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
-import { TASK_DESCRIPTION_MAX, createTask } from "../api/tasks";
+import { CHECKLIST_LABEL_MAX, CHECKLIST_MAX, TASK_DESCRIPTION_MAX, createTask } from "../api/tasks";
 import { Button } from "./Button";
 import { AssigneePicker } from "./AssigneePicker";
+import { PlusIcon } from "./Icon";
+import { RowMenu } from "./RowMenu";
 import { Select } from "./Select";
 import { taskFieldCopy } from "./taskCopy";
 import { AllDayCheck, TaskSchedule } from "./TaskSchedule";
@@ -15,7 +17,7 @@ import "./TaskCreateDrawer.css";
 
 /**
  * 새 업무 만들기 (#493, Figma P07-D02 264:26418): 오른쪽에서 열리는 520px 서랍, 휴대폰에선 화면 전체.
- * 서버가 받는 칸(업무 제목·담당자·기간·내용)만 둔다. 담당자는 주 담당자 한 명과, 주 담당자를 고르면 열리는 부담당자 여러 명이다(#834). 기간은 `[날짜][시각] 부터 / [날짜][시각] 까지`이고, 시각은 10분 단위로 날짜가 있을 때만 고른다(#833). 내용은 Figma의 "설명" 칸이다. 라벨은 Figma의 "업무명" 대신 "업무 제목"(#656). Figma의 분류·체크리스트·첨부파일은 서버에 없어 넣지 않았다.
+ * 서버가 받는 칸(업무 제목·담당자·기간·내용)만 둔다. 담당자는 주 담당자 한 명과, 주 담당자를 고르면 열리는 부담당자 여러 명이다(#834). 기간은 `[날짜][시각] 부터 / [날짜][시각] 까지`이고, 시각은 10분 단위로 날짜가 있을 때만 고른다(#833). 내용은 Figma의 "설명" 칸이다. 라벨은 Figma의 "업무명" 대신 "업무 제목"(#656). 체크리스트는 Figma의 줄 입력과 "+ 체크리스트 추가"(#1000)이고 빈 줄은 보내지 않는다. Figma의 분류·첨부파일은 서버에 없어 넣지 않았다.
  * 월 달력에서 날짜를 골라 열면(#475) 기간이 채워진 채로 열린다.
  */
 export function TaskCreateDrawer({
@@ -36,6 +38,7 @@ export function TaskCreateDrawer({
   const allDayId = useId();
   const secondaryId = useId();
   const descriptionId = useId();
+  const checklistId = useId();
   const errorId = useId();
   const operators = useQuery({ queryKey: queryKeys.operators(eventId), queryFn: () => listOperators(eventId) });
   const [title, setTitle] = useState("");
@@ -47,6 +50,11 @@ export function TaskCreateDrawer({
   const [dueTime, setDueTime] = useState("");
   const [allDay, setAllDay] = useState(true);
   const [description, setDescription] = useState("");
+  // 체크리스트 줄 (#1000): key는 줄을 지워도 입력 칸이 섞이지 않게 둔다.
+  const [checklist, setChecklist] = useState<{ key: number; label: string }[]>([{ key: 0, label: "" }]);
+  const nextKey = useRef(1);
+  const focusKey = useRef<number | null>(null);
+  const checklistRef = useRef<HTMLDivElement>(null);
   const [fieldError, setFieldError] = useState("");
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
@@ -94,6 +102,22 @@ export function TaskCreateDrawer({
     };
   }, []);
 
+  useEffect(() => {
+    if (focusKey.current === null) return;
+    checklistRef.current?.querySelector<HTMLInputElement>(`[data-key="${focusKey.current}"]`)?.focus();
+    focusKey.current = null;
+  }, [checklist]);
+
+  function addChecklistRow(after?: number) {
+    const key = nextKey.current++;
+    focusKey.current = key;
+    setChecklist((rows) => {
+      if (rows.length >= CHECKLIST_MAX) return rows;
+      const at = after === undefined ? rows.length : rows.findIndex((row) => row.key === after) + 1;
+      return [...rows.slice(0, at), { key, label: "" }, ...rows.slice(at)];
+    });
+  }
+
   async function submit(form: FormEvent<HTMLFormElement>) {
     form.preventDefault();
     const trimmed = title.trim();
@@ -120,6 +144,7 @@ export function TaskCreateDrawer({
         startTime: allDay ? null : startTime || null,
         dueTime: allDay ? null : dueTime || null,
         description,
+        checklist: checklist.map((row) => row.label.trim()).filter((label) => label.length > 0),
       });
       await onCreated();
       onClose();
@@ -227,6 +252,52 @@ export function TaskCreateDrawer({
                 placeholder="업무의 목적과 필요한 내용을 입력해 주세요."
                 onChange={(change) => setDescription(change.target.value)}
               />
+            </div>
+            <div className="task-create__field">
+              <span id={checklistId} className="task-create__label">
+                체크리스트 (선택)
+              </span>
+              <div ref={checklistRef} className="task-create__checklist" role="group" aria-labelledby={checklistId}>
+                {checklist.map((row, index) => (
+                  <div key={row.key} className="task-create__check-row">
+                    <span className="task-create__check-box" aria-hidden="true" />
+                    <input
+                      data-key={row.key}
+                      value={row.label}
+                      maxLength={CHECKLIST_LABEL_MAX}
+                      placeholder="체크리스트 항목 입력"
+                      aria-label={`체크리스트 항목 ${index + 1}`}
+                      onChange={(change) => {
+                        const label = change.target.value;
+                        setChecklist((rows) => rows.map((item) => (item.key === row.key ? { ...item, label } : item)));
+                      }}
+                      onKeyDown={(key) => {
+                        // Enter는 업무를 만들지 않고 아래에 새 줄을 연다.
+                        if (key.key === "Enter" && !key.nativeEvent.isComposing) {
+                          key.preventDefault();
+                          if (row.label.trim()) addChecklistRow(row.key);
+                        }
+                      }}
+                    />
+                    <RowMenu
+                      label={`체크리스트 항목 ${index + 1} 메뉴`}
+                      items={[
+                        {
+                          label: "삭제",
+                          danger: true,
+                          onSelect: () => setChecklist((rows) => rows.filter((item) => item.key !== row.key)),
+                        },
+                      ]}
+                    />
+                  </div>
+                ))}
+              </div>
+              {checklist.length < CHECKLIST_MAX ? (
+                <button type="button" className="task-create__check-add scene-press scene-press--quiet" onClick={() => addChecklistRow()}>
+                  <PlusIcon size={16} />
+                  체크리스트 추가
+                </button>
+              ) : null}
             </div>
             {fieldError ? (
               <p id={errorId} className="task-create__error" role="alert">

@@ -124,3 +124,60 @@
   align-items: center;
   gap: 16px;
 }
+
+/* 체크리스트 줄 (#1000, Figma P07-D02 "체크리스트"): 빈 네모 + 입력 + 줄 메뉴, 아래 "+ 체크리스트 추가". */
+.task-create__checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.task-create__check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+}
+
+.task-create__check-row:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.task-create__check-box {
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--color-border-field);
+  border-radius: 4px;
+}
+
+.task-create__field .task-create__check-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.task-create__field .task-create__check-row input:focus-visible {
+  outline: none;
+}
+
+.task-create__check-add {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text-brand);
+  font: var(--scene-label-s);
+}

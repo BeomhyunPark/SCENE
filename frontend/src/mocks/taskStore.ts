@@ -393,6 +393,89 @@ export function setChecked(
   return toProgress(task, actorId, "UPDATED");
 }
 
+/** #999 label: 1-200 characters after trimming, like a `checklist` entry. null = invalid. */
+function readLabel(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const label = value.trim();
+  return label.length >= 1 && label.length <= 200 ? label : null;
+}
+
+/** Archived, then done, then cancelled, like a check (#999). */
+function editBlocked(eventId: string, actorId: string, task: TaskRow): TaskFailure | null {
+  const archived = archivedFailure(eventId, actorId, task);
+  if (archived) return archived;
+  if (task.status === "DONE") return invalid(actorId, task, "TASK_DONE");
+  if (task.status === "CANCELLED") return invalid(actorId, task, "TASK_CANCELLED");
+  return null;
+}
+
+/** `POST …/items` (#999): TASK_WRITE or an assignee, up to 20 items, version +1. */
+export function addItem(eventId: string, taskId: string, actorId: string, rawLabel: unknown): TaskProgress | TaskFailure {
+  const missing = missingTask(eventId, taskId);
+  if (missing) return missing;
+  const task = taskRow(eventId, taskId)!;
+  const gate = open(eventId, actorId) ?? requireProgress(eventId, actorId, task);
+  if (gate) return gate;
+  const label = readLabel(rawLabel);
+  if (label === null) return field("label");
+  const blocked = editBlocked(eventId, actorId, task);
+  if (blocked) return blocked;
+  if (task.items.length >= 20) return field("checklist");
+  const position = task.items.reduce((max, item) => Math.max(max, item.position + 1), 0);
+  task.items.push({
+    itemId: crypto.randomUUID(),
+    label,
+    position,
+    checked: false,
+    checkedByUserId: null,
+    checkedByDisplayName: null,
+    checkedAt: null,
+  });
+  task.version += 1;
+  return toProgress(task, actorId, "ADDED");
+}
+
+/** `PATCH …/items/{itemId}` (#999): same label is NO_CHANGE; the version stays. */
+export function renameItem(
+  eventId: string,
+  taskId: string,
+  itemId: string,
+  actorId: string,
+  rawLabel: unknown,
+): TaskProgress | TaskFailure {
+  const missing = missingTask(eventId, taskId);
+  if (missing) return missing;
+  const task = taskRow(eventId, taskId)!;
+  const item = task.items.find((row) => row.itemId === itemId);
+  if (!item) return { status: 404, code: "RESOURCE_NOT_FOUND" };
+  const gate = open(eventId, actorId) ?? requireProgress(eventId, actorId, task);
+  if (gate) return gate;
+  const label = readLabel(rawLabel);
+  if (label === null) return field("label");
+  const archived = archivedFailure(eventId, actorId, task);
+  if (archived) return archived;
+  if (item.label === label) return toProgress(task, actorId, "NO_CHANGE");
+  const blocked = editBlocked(eventId, actorId, task);
+  if (blocked) return blocked;
+  item.label = label;
+  return toProgress(task, actorId, "UPDATED");
+}
+
+/** `DELETE …/items/{itemId}` (#999): checked or not, version +1, never completes the task. */
+export function deleteItem(eventId: string, taskId: string, itemId: string, actorId: string): TaskProgress | TaskFailure {
+  const missing = missingTask(eventId, taskId);
+  if (missing) return missing;
+  const task = taskRow(eventId, taskId)!;
+  if (!task.items.some((row) => row.itemId === itemId)) return { status: 404, code: "RESOURCE_NOT_FOUND" };
+  const gate = open(eventId, actorId) ?? requireProgress(eventId, actorId, task);
+  if (gate) return gate;
+  const blocked = editBlocked(eventId, actorId, task);
+  if (blocked) return blocked;
+  task.items = task.items.filter((row) => row.itemId !== itemId);
+  task.version += 1;
+  return toProgress(task, actorId, "DELETED");
+}
+
 export function completeTask(
   eventId: string,
   taskId: string,
@@ -815,8 +898,8 @@ function seedOperators(): OperatorRow[] {
 }
 
 function seedChecklistTask(): TaskRow {
-  // The live server adds checklist rows only when a task is created (`POST /tasks` `checklist`,
-  // DEC-100). This seed task has two, so the progress screens have something to check.
+  // Checklist rows come with `POST /tasks` `checklist` (DEC-100) or `POST …/items` (#999).
+  // This seed task has two, so the progress screens have something to check.
   return {
     eventId: localEvent.eventId,
     taskId: "00000000-0000-4000-8000-000000000040",

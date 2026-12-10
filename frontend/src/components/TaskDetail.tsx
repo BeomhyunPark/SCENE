@@ -8,11 +8,16 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import {
+  addChecklistItem,
+  CHECKLIST_LABEL_MAX,
+  CHECKLIST_MAX,
   completeTask,
+  deleteChecklistItem,
   deleteTask,
   getTask,
   patchTask,
   primaryAssignee,
+  renameChecklistItem,
   reopenTask,
   secondaryAssignees,
   setItemChecked,
@@ -28,6 +33,8 @@ import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
+import { PlusIcon } from "./Icon";
+import { RowMenu } from "./RowMenu";
 import { blockedCopy, taskFieldCopy, taskStatusLabel } from "./taskCopy";
 import { AllDayCheck, TaskSchedule } from "./TaskSchedule";
 import { scheduleProblem, withAllDay, scheduleText } from "./taskMonth";
@@ -74,6 +81,9 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   const [readOnly, setReadOnly] = useState(event.lifecycleStatus === "ARCHIVED");
   const [confirm, setConfirm] = useState<"cancel" | "delete" | null>(null);
   const [pending, setPending] = useState(false);
+  // 체크리스트 편집 (#1000): 이름을 고치는 항목 하나와, 새 항목 입력 칸.
+  const [editing, setEditing] = useState<{ itemId: string; label: string } | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
   const mayWrite = !readOnly && (permissions.data?.effective.includes("TASK_WRITE") ?? false);
   // #695: a cancelled task keeps its fields read-only; only delete stays.
   const cancelled = task.data?.status === "CANCELLED";
@@ -146,6 +156,25 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
     if (next.startTime !== (task.data?.startTime ?? null) && (next.startDate || next.startTime)) patch.startTime = next.startTime;
     if (next.dueTime !== (task.data?.dueTime ?? null) && (next.dueDate || next.dueTime)) patch.dueTime = next.dueTime;
     void run(() => patchTask(eventId, taskId, patch), "기간을 저장했어요.");
+  }
+
+  function saveRename() {
+    if (!editing) return;
+    const current = task.data?.checklist.items.find((item) => item.itemId === editing.itemId);
+    const label = editing.label.trim();
+    setEditing(null);
+    if (!current || !label || label === current.label) return;
+    void run(() => renameChecklistItem(eventId, taskId, editing.itemId, label));
+  }
+
+  async function saveNewItem(keepOpen: boolean) {
+    const label = (adding ?? "").trim();
+    if (!label) {
+      setAdding(null);
+      return;
+    }
+    setAdding(keepOpen ? "" : null);
+    await run(() => addChecklistItem(eventId, taskId, label));
   }
 
   function merge(progress: TaskProgress) {
@@ -260,6 +289,8 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   const primary = primaryAssignee(body.assignees);
   const secondaries = secondaryAssignees(body.assignees);
   const reasonText = blockedCopy(body.actions.blockedReason);
+  // 항목 추가·이름·삭제는 체크와 같은 사람·같은 때다 (#999): 완료·취소된 업무와 보관된 행사는 막힌다.
+  const canEditItems = body.actions.canCheck && !readOnly;
 
   return (
     <OperatorShell
@@ -308,52 +339,117 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
           {notice ? <p className="task-detail__notice" role="status">{notice}</p> : null}
           {alert ? <p className="task-detail__alert" role="alert">{alert}</p> : null}
           {field ? <p className="task-detail__alert" role="alert">{field}</p> : null}
-          {body.checklist.items.length > 0 ? (
+          {body.checklist.items.length > 0 || canEditItems ? (
             <section className="task-detail__checklist" aria-labelledby="task-detail-checklist">
               <div className="task-detail__section-head">
                 <h3 id="task-detail-checklist">체크리스트</h3>
-                <span>
-                  {body.checklist.done}/{body.checklist.total} 완료
-                </span>
+                {body.checklist.total > 0 ? (
+                  <span>
+                    {body.checklist.done}/{body.checklist.total} 완료
+                  </span>
+                ) : null}
               </div>
               <ul className="task-detail__items">
                 {body.checklist.items.map((item) => (
-                  <li key={item.itemId}>
-                    <label>
+                  <li key={item.itemId} className="task-detail__item">
+                    {editing?.itemId === item.itemId ? (
                       <input
-                        type="checkbox"
-                        aria-label={item.label}
-                        checked={item.checked}
-                        disabled={!body.actions.canCheck || readOnly}
-                        onChange={(event) => {
-                          event.currentTarget.checked = item.checked;
-                          const previous = queryClient.getQueryData<TaskBody>(queryKeys.task(eventId, taskId));
-                          if (previous) {
-                            queryClient.setQueryData<TaskBody>(queryKeys.task(eventId, taskId), {
-                              ...previous,
-                              checklist: {
-                                ...previous.checklist,
-                                items: previous.checklist.items.map((row) =>
-                                  row.itemId === item.itemId ? { ...row, checked: !row.checked } : row,
-                                ),
-                              },
-                            });
+                        className="task-detail__item-input"
+                        aria-label={`${item.label} 이름`}
+                        autoFocus
+                        value={editing.label}
+                        maxLength={CHECKLIST_LABEL_MAX}
+                        onChange={(change) => setEditing({ itemId: item.itemId, label: change.target.value })}
+                        onBlur={saveRename}
+                        onKeyDown={(key) => {
+                          if (key.key === "Enter" && !key.nativeEvent.isComposing) {
+                            key.preventDefault();
+                            saveRename();
                           }
-                          void run(async () => {
-                            try {
-                              return await setItemChecked(eventId, taskId, item.itemId, !item.checked);
-                            } catch (caught) {
-                              if (previous) queryClient.setQueryData(queryKeys.task(eventId, taskId), previous);
-                              throw caught;
-                            }
-                          });
+                          if (key.key === "Escape") setEditing(null);
                         }}
                       />
-                      <span>{item.label}</span>
-                    </label>
+                    ) : (
+                      <label>
+                        <input
+                          type="checkbox"
+                          aria-label={item.label}
+                          checked={item.checked}
+                          disabled={!body.actions.canCheck || readOnly}
+                          onChange={(event) => {
+                            event.currentTarget.checked = item.checked;
+                            const previous = queryClient.getQueryData<TaskBody>(queryKeys.task(eventId, taskId));
+                            if (previous) {
+                              queryClient.setQueryData<TaskBody>(queryKeys.task(eventId, taskId), {
+                                ...previous,
+                                checklist: {
+                                  ...previous.checklist,
+                                  items: previous.checklist.items.map((row) =>
+                                    row.itemId === item.itemId ? { ...row, checked: !row.checked } : row,
+                                  ),
+                                },
+                              });
+                            }
+                            void run(async () => {
+                              try {
+                                return await setItemChecked(eventId, taskId, item.itemId, !item.checked);
+                              } catch (caught) {
+                                if (previous) queryClient.setQueryData(queryKeys.task(eventId, taskId), previous);
+                                throw caught;
+                              }
+                            });
+                          }}
+                        />
+                        <span>{item.label}</span>
+                      </label>
+                    )}
+                    {canEditItems && editing?.itemId !== item.itemId ? (
+                      <RowMenu
+                        label={`${item.label} 메뉴`}
+                        disabled={pending}
+                        items={[
+                          { label: "이름 바꾸기", onSelect: () => setEditing({ itemId: item.itemId, label: item.label }) },
+                          {
+                            label: "삭제",
+                            danger: true,
+                            onSelect: () => void run(() => deleteChecklistItem(eventId, taskId, item.itemId)),
+                          },
+                        ]}
+                      />
+                    ) : null}
                   </li>
                 ))}
               </ul>
+              {canEditItems && adding !== null ? (
+                <div className="task-detail__item task-detail__item--new">
+                  <span className="task-detail__item-box" aria-hidden="true" />
+                  <input
+                    className="task-detail__item-input"
+                    aria-label="새 체크리스트 항목"
+                    autoFocus
+                    value={adding}
+                    maxLength={CHECKLIST_LABEL_MAX}
+                    placeholder="체크리스트 항목 입력"
+                    disabled={pending}
+                    onChange={(change) => setAdding(change.target.value)}
+                    onBlur={() => void saveNewItem(false)}
+                    onKeyDown={(key) => {
+                      // Enter는 저장하고 다음 항목을 이어서 적게 칸을 남긴다.
+                      if (key.key === "Enter" && !key.nativeEvent.isComposing) {
+                        key.preventDefault();
+                        void saveNewItem(body.checklist.total + 1 < CHECKLIST_MAX);
+                      }
+                      if (key.key === "Escape") setAdding(null);
+                    }}
+                  />
+                </div>
+              ) : null}
+              {canEditItems && adding === null && body.checklist.total < CHECKLIST_MAX ? (
+                <button type="button" className="task-detail__item-add scene-press scene-press--quiet" disabled={pending} onClick={() => setAdding("")}>
+                  <PlusIcon size={16} />
+                  항목 추가
+                </button>
+              ) : null}
             </section>
           ) : null}
         </div>
