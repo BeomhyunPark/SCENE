@@ -105,8 +105,9 @@ export function parseHome(value: unknown): ParticipantHome {
       notices: features.notices === true,
       groups: features.groups === true,
       rooms: features.rooms === true,
-      checkin: features.checkin === true,
-      wrapup: features.wrapup === true,
+      // A missing key reads as on: only an explicit false hides the card (#1028).
+      checkin: features.checkin !== false,
+      wrapup: features.wrapup !== false,
       ...(features.rides === true ? { rides: true } : {}),
     },
     updates: parseUpdates(value.updates),

@@ -58,6 +58,8 @@ export function readFeatures(eventId: string) {
     groups: all || publicationCount(eventId) > 0,
     // On once a room publication exists (participant-home-contract §2.3): the server reads `updates.rooms` > 0.
     rooms: all || rowOf(eventId).rooms > 0,
+    checkin: true,
+    wrapup: true,
   };
 }
 
