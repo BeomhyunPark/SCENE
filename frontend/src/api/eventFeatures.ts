@@ -24,11 +24,10 @@ export function enabledFeatures(event: Pick<EventDetail, "features"> | undefined
 /**
  * Features worth suggesting for an event type (#1007). A suggestion only: a new event starts with every
  * feature off, and the event OWNER turns on what it needs in 기능 더하기. The server never turns anything
- * on by type (DEC-003), so the table lives here alone. Types without a common set suggest nothing.
+ * on by type (DEC-003), so the table lives here alone. Only 수련회 has a set for now (사용자 2026-12-10); other types suggest nothing until their own work is built.
  */
 const RECOMMENDED: Partial<Record<EventType, readonly EventFeature[]>> = {
   RETREAT: ["groups", "rooms", "meals", "checkin"],
-  CAMP: ["groups", "rooms", "meals", "checkin"],
 };
 
 export function recommendedFeatures(type: EventType | null | undefined): readonly EventFeature[] {
