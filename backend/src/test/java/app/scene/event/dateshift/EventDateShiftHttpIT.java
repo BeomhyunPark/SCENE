@@ -237,7 +237,7 @@ class EventDateShiftHttpIT {
   }
 
   @Test
-  void aDifferentLengthACheckInAnEndedEventOrNoPeriodChangesNothing() throws Exception {
+  void aDifferentLengthAnEndedEventOrNoPeriodChangesNothing() throws Exception {
     Form f = openForm("Refused owner");
     f.submit("가람", 1, values("ATTENDANCE", opt("opt_full")));
     String before = f.detail().toString();
@@ -256,25 +256,6 @@ class EventDateShiftHttpIT {
                         "{\"startDate\":\"2027-02-26\",\"endDate\":\"2027-02-28\"}"))
                 .andExpect(status().isConflict()));
     assertThat(patched.get("code").asString()).isEqualTo("EVENT_PERIOD_LOCKED");
-
-    UUID participantId =
-        jdbc.queryForObject(
-            "SELECT id FROM participants WHERE event_id = ?", UUID.class, f.event.eventId);
-    jdbc.update(
-        """
-        INSERT INTO checkins (id, space_id, event_id, participant_id, status, method,
-          checked_in_at, checked_in_by, cancelled_at, cancelled_by)
-        VALUES (?, ?, ?, ?, 'CANCELLED', 'MANUAL', now(), ?, now(), ?)
-        """,
-        UUID.randomUUID(),
-        f.event.spaceId,
-        f.event.eventId,
-        participantId,
-        f.event.ownerId,
-        f.event.ownerId);
-    JsonNode checkedIn = shift(f.event, "{\"startDate\":\"2027-02-26\"}", 409);
-    assertThat(checkedIn.get("reason").asString()).isEqualTo("CHECKED_IN");
-    jdbc.update("DELETE FROM checkins WHERE event_id = ?", f.event.eventId);
 
     jdbc.update("UPDATE events SET lifecycle_status = 'ENDED' WHERE id = ?", f.event.eventId);
     assertThat(shift(f.event, "{\"startDate\":\"2027-02-26\"}", 409).get("code").asString())
@@ -314,6 +295,80 @@ class EventDateShiftHttpIT {
     Held empty = openEvent("No period owner");
     JsonNode noPeriod = shift(empty, "{\"startDate\":\"2027-02-26\"}", 409);
     assertThat(noPeriod.get("reason").asString()).isEqualTo("NO_PERIOD");
+  }
+
+  @Test
+  void currentCheckInsAreCancelledWithTheMoveOnlyAfterAConfirm() throws Exception {
+    Form f = openForm("Check-in owner");
+    f.submit("가람", 1, values("ATTENDANCE", opt("opt_full")));
+    f.submit("보라", 2, values("ATTENDANCE", opt("opt_full")));
+    f.submit("다솜", 3, values("ATTENDANCE", opt("opt_full")));
+    UUID garam = participant(f, "가람");
+    UUID bora = participant(f, "보라");
+    UUID dasom = participant(f, "다솜");
+    checkIn(f, garam);
+    checkIn(f, bora);
+    // A check-in the desk already cancelled is not counted again.
+    String dasomCheckIn = checkIn(f, dasom);
+    ok(
+        write(
+                post(eventPath(f.event, "/check-ins/" + dasomCheckIn + "/cancel")),
+                f.event.owner,
+                "{\"reason\":\"잘못 찍음\"}")
+            .header("Idempotency-Key", "cancel-" + UUID.randomUUID()));
+
+    JsonNode refused = shift(f.event, "{\"startDate\":\"2027-02-26\"}", 409);
+    assertThat(refused.get("code").asString()).isEqualTo("CONFIRMATION_REQUIRED");
+    assertThat(refused.get("checkedInCount").asInt()).isEqualTo(2);
+    assertThat(storedStart(f.event)).isEqualTo(LocalDate.parse("2027-01-22"));
+    assertThat(checkInStatus(f, garam)).isEqualTo("CHECKED_IN");
+    shift(f.event, "{\"startDate\":\"2027-02-26\",\"confirmCheckInReset\":\"yes\"}", 400);
+
+    shift(f.event, "{\"startDate\":\"2027-02-26\",\"confirmCheckInReset\":true}", 200);
+
+    // Cancelled the way the desk cancels: the row, a log with the reason, an audit line each.
+    assertThat(checkInStatus(f, garam)).isEqualTo("CANCELLED");
+    assertThat(checkInStatus(f, bora)).isEqualTo("CANCELLED");
+    assertThat(
+            jdbc.queryForList(
+                "SELECT cancel_reason FROM checkins WHERE event_id = ? AND participant_id IN (?, ?)",
+                String.class,
+                f.event.eventId,
+                garam,
+                bora))
+        .containsOnly("행사 날짜 변경");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM checkin_logs WHERE event_id = ? AND action = 'CANCELLED'"
+                    + " AND reason = '행사 날짜 변경' AND idempotency_key LIKE 'reset:%'",
+                Long.class, f.event.eventId))
+        .isEqualTo(2);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE event_id = ? AND action = 'CHECKIN_CANCELLED'"
+                    + " AND detail ->> 'reason' = '행사 날짜 변경'",
+                Long.class,
+                f.event.eventId))
+        .isEqualTo(2);
+    JsonNode detail =
+        json.readTree(
+            jdbc.queryForObject(
+                "SELECT detail::text FROM audit_logs WHERE event_id = ?"
+                    + " AND action = 'EVENT_DATES_SHIFTED'",
+                String.class,
+                f.event.eventId));
+    assertThat(detail.get("cancelledCheckIns").asInt()).isEqualTo(2);
+    assertThat(f.operatorRead("/check-ins/summary").get("checkedIn").asInt()).isZero();
+    // The history shows each cancel with the move.
+    List<String> kinds = new ArrayList<>();
+    for (JsonNode line : f.operatorRead("/history").get("items")) {
+      kinds.add(line.get("kind").asString());
+    }
+    assertThat(kinds).containsSubsequence("EVENT_DATES_SHIFTED", "CHECKIN_CANCELLED");
+
+    // People arrive again on the new dates.
+    checkIn(f, garam);
+    assertThat(checkInStatus(f, garam)).isEqualTo("CHECKED_IN");
   }
 
   @Test
@@ -358,6 +413,43 @@ class EventDateShiftHttpIT {
   }
 
   // ------------------------------------------------------------------ helpers
+
+  /** Manual check-in at the desk; returns the check-in id. */
+  private String checkIn(Form f, UUID participantId) throws Exception {
+    MvcResult result =
+        mvc.perform(
+                write(
+                        post(eventPath(f.event, "/check-ins")),
+                        f.event.owner,
+                        "{\"mode\":\"MANUAL\",\"participantId\":\"" + participantId + "\"}")
+                    .header("Idempotency-Key", "in-" + UUID.randomUUID()))
+            .andReturn();
+    assertThat(result.getResponse().getStatus())
+        .as(result.getResponse().getContentAsString())
+        .isIn(200, 201);
+    return jdbc.queryForObject(
+            "SELECT id FROM checkins WHERE event_id = ? AND participant_id = ?",
+            UUID.class,
+            f.event.eventId,
+            participantId)
+        .toString();
+  }
+
+  private String checkInStatus(Form f, UUID participantId) {
+    return jdbc.queryForObject(
+        "SELECT status FROM checkins WHERE event_id = ? AND participant_id = ?",
+        String.class,
+        f.event.eventId,
+        participantId);
+  }
+
+  private UUID participant(Form f, String name) {
+    return jdbc.queryForObject(
+        "SELECT id FROM participants WHERE event_id = ? AND name = ?",
+        UUID.class,
+        f.event.eventId,
+        name);
+  }
 
   private JsonNode shift(Held event, String body, int expected) throws Exception {
     MvcResult result =
