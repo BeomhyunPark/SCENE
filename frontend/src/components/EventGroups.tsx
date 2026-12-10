@@ -748,7 +748,7 @@ function Board({
             ) : null}
             {editable && (assigned > 0 || board.groups.length > 0) ? (
               // 위험 동작이라 빨간 글자로 조용히 둔다(docs/design/danger-and-dialog-buttons.md).
-              <Button type="button" variant="danger-text" size={32} disabled={busy} onClick={() => setResetting(true)}>
+              <Button type="button" variant="danger-text" size={40} disabled={busy} onClick={() => setResetting(true)}>
                 편성 초기화
               </Button>
             ) : null}
@@ -760,7 +760,7 @@ function Board({
             ) : null}
             {editable ? (
               // 조 추가는 다음 번호 조를 바로 만든다. 이름 칸을 버튼 옆에 두지 않고, 이름은 조 메뉴의 이름 바꾸기로 고친다 (#890).
-              <LeadingIconButton type="button" icon={<PlusIcon />} aria-label="조 추가" disabled={busy} onClick={create}>
+              <LeadingIconButton type="button" icon={<PlusIcon />} size={40} aria-label="조 추가" disabled={busy} onClick={create}>
                 조 추가
               </LeadingIconButton>
             ) : null}
