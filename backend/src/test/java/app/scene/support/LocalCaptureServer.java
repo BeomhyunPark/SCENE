@@ -77,17 +77,17 @@ public final class LocalCaptureServer {
         List.of(
             new NameTagModel.Element(
                 "image", 0, 0, width, height, "", "", 0, 400, "", 0, "", false, "background", ""),
-            text(9, 6, "지구촌교회 청년2부 DREAM 공동체", "gothic", 9, 700, navy, 0, false, 90),
-            text(15, 6, "2026 겨울수련회", "gothic", 9, 700, navy, 0, false, 90),
-            text(23, 17, "OVERCOME", "myeongjo", 34, 700, navy, 0.04, false, 95),
+            text(9, 6, "새빛교회 청년부", "gothic", 9, 700, navy, 0, false, 90),
+            text(15, 6, "2027 겨울수련회", "gothic", 9, 700, navy, 0, false, 90),
+            text(23, 17, "TOGETHER", "myeongjo", 34, 700, navy, 0.04, false, 95),
             new NameTagModel.Element(
                 "line", 12, 44, 81, 0.6, "", "", 0, 400, navy, 0, "", false, "", ""),
             text(48, 11, "{조 역할}", "gothic", 18, 900, "#111111", 0, false, 90),
             text(60, 32, "{이름}", "gothic", 72, 900, "#111111", 0.35, true, 88),
             new NameTagModel.Element(
                 "line", 12, 96, 81, 0.6, "", "", 0, 400, navy, 0, "", false, "", ""),
-            text(100, 6, "우리는 우리를 사랑하신 하나님을 힘입어", "gothic", 9.5, 400, navy, 0, false, 92),
-            text(106, 6, "이 모든 것을 이기고도 남습니다", "gothic", 9.5, 400, navy, 0, false, 92),
+            text(100, 6, "함께 걷는 길 위에서", "gothic", 9.5, 400, navy, 0, false, 92),
+            text(106, 6, "서로의 빛이 되어", "gothic", 9.5, 400, navy, 0, false, 92),
             new NameTagModel.Element(
                 "image", 40, 124, 25, 16, "", "", 0, 400, "", 0, "", false, "logo", ""));
     List<NameTagModel.Element> back =

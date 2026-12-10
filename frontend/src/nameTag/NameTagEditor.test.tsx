@@ -6,7 +6,7 @@ import { emptyTemplate, valuesOf, type SideKey, type Template, type TextElement 
 import { useTemplateHistory } from "./useTemplateHistory";
 import { useEffect, useState } from "react";
 
-const values = valuesOf({ name: "박병인", cohort: "94", group: { groupId: "g", name: "11조" }, role: "LEADER" }, "겨울수련회", "드림");
+const values = valuesOf({ name: "김하늘", cohort: "94", group: { groupId: "g", name: "11조" }, role: "LEADER" }, "겨울수련회", "드림");
 const timetable = { days: [], items: [] };
 const seen: Template[] = [];
 
@@ -40,7 +40,7 @@ describe("명찰 편집기", () => {
     expect(canvas()).toHaveTextContent("11조 조장");
     const area = screen.getByLabelText("내용");
     fireEvent.change(area, { target: { value: "{이름} 님" } });
-    expect(canvas()).toHaveTextContent("박병인 님");
+    expect(canvas()).toHaveTextContent("김하늘 님");
     fireEvent.click(screen.getByRole("checkbox", { name: "폭에 맞추기" }));
     expect(texts()[0].fit).toBe(true);
     expect(screen.getByLabelText("크기(pt)")).toBeDisabled();

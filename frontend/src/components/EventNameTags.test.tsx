@@ -172,7 +172,7 @@ describe("명찰 편집기 screen", () => {
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
     const dialog = screen.getByRole("dialog", { name: "AI로 명찰 만들기" });
-    fireEvent.change(within(dialog).getByLabelText("테마(선택)"), { target: { value: "OVERCOME" } });
+    fireEvent.change(within(dialog).getByLabelText("테마(선택)"), { target: { value: "TOGETHER" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "AI로 초안 만들기" }));
     fireEvent.click(await within(dialog).findByRole("button", { name: /굵은 포스터/ }, WAIT));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

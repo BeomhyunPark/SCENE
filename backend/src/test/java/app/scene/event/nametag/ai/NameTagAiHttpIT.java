@@ -106,7 +106,7 @@ class NameTagAiHttpIT {
                                 text(5, 50, 95, 10, "{조 역할}"),
                                 text(5, 62, 95, 30, "{이름}"),
                                 // off the card, an unknown variable, a made-up type: all dropped
-                                text(90, 62, 95, 30, "OVERCOME"),
+                                text(90, 62, 95, 30, "TOGETHER"),
                                 text(5, 100, 95, 10, "{전화번호}"),
                                 new NameTagModel.Element(
                                     "star", 1, 1, 5, 5, "", "", 0, 400, "", 0, "", false, "", ""))),
@@ -161,7 +161,7 @@ class NameTagAiHttpIT {
         """
         INSERT INTO participants (
           id, space_id, event_id, name, phone, phone_hash, phone_last4, created_at, updated_at)
-        VALUES (gen_random_uuid(), ?, ?, '박병인', '010-1111-2222', ?, '2222', now(), now())
+        VALUES (gen_random_uuid(), ?, ?, '김하늘', '010-1111-2222', ?, '2222', now(), now())
         """,
         w.spaceId,
         w.eventId,
@@ -178,7 +178,7 @@ class NameTagAiHttpIT {
             new NameTagModel.Side("#ffffff", List.of()));
     model.answer = r -> new NameTagModel.Reply(List.of(one, empty, one, one, one), 100, 100);
 
-    suggest(w.owner, "{\"theme\":\"OVERCOME\",\"phrase\":\"이기고도 남습니다\"," + CARD + "}")
+    suggest(w.owner, "{\"theme\":\"TOGETHER\",\"phrase\":\"서로의 빛이 되어\"," + CARD + "}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.drafts.length()").value(3))
         .andExpect(jsonPath("$.drafts[0].name").value("차분한 명조"));
@@ -186,8 +186,8 @@ class NameTagAiHttpIT {
     NameTagModel.SuggestRequest sent = model.suggests.getFirst();
     assertThat(sent.eventName()).isEqualTo("겨울수련회");
     assertThat(sent.spaceName()).isEqualTo("드림교회");
-    assertThat(sent.theme()).isEqualTo("OVERCOME");
-    assertThat(sent.toString()).doesNotContain("박병인").doesNotContain("010");
+    assertThat(sent.theme()).isEqualTo("TOGETHER");
+    assertThat(sent.toString()).doesNotContain("김하늘").doesNotContain("010");
   }
 
   @Test

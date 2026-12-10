@@ -48,7 +48,7 @@ class NameTagTemplateHttpIT {
         {"schema":1,"card":{"widthMm":105,"heightMm":148},
          "front":{"background":"#FFFFFF","elements":[
            {"id":"bg","type":"image","x":0,"y":0,"w":105,"h":148,"src":null,"role":"background","fit":"cover","opacity":1},
-           {"id":"title","type":"text","x":5,"y":20,"w":95,"h":20,"text":"OVERCOME","font":"myeongjo","size":40,"weight":700,
+           {"id":"title","type":"text","x":5,"y":20,"w":95,"h":20,"text":"TOGETHER","font":"myeongjo","size":40,"weight":700,
             "color":"#1f2a5a","letterSpacing":0.05,"lineHeight":1.2,"align":"center","fit":false},
            {"id":"role","type":"text","x":5,"y":50,"w":95,"h":10,"text":"{조 역할}","font":"gothic","size":16,"weight":900,
             "color":"#111111","letterSpacing":0,"lineHeight":1.2,"align":"center","fit":false},
@@ -101,7 +101,7 @@ class NameTagTemplateHttpIT {
                 + " 'NAME_TAG_TEMPLATE_UPDATED' ORDER BY occurred_at DESC LIMIT 1",
             String.class,
             w.eventId);
-    assertThat(detail).isEqualTo("{\"version\": 2}").doesNotContain("OVERCOME");
+    assertThat(detail).isEqualTo("{\"version\": 2}").doesNotContain("TOGETHER");
   }
 
   @Test

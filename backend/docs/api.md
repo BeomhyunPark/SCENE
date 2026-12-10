@@ -2942,7 +2942,7 @@ CSRF가 필요하다.
   "items": [
     {
       "participantId": "…",
-      "name": "박병인",
+      "name": "김하늘",
       "cohort": "94",
       "group": { "groupId": "…", "name": "11조" },
       "role": "LEADER"
@@ -3019,7 +3019,7 @@ CSRF가 필요하다. `{ "template": {…}, "expectedVersion": 3 }`. 처음은 `
 
 - `GET /api/v1/operator/name-tag-ai`: `{ "available": false }`면 서버에 키가 없다. 화면은 AI 버튼을 비활성으로 두고 한 줄 안내한다.
 - `POST /api/v1/operator/events/{eventId}/name-tag-template/ai/reference`: `{ "images": [{ "mediaType": "image/jpeg", "data": "<base64>" }], "card": { "widthMm": 105, "heightMm": 148 } }`. 사진 1–2장(앞면, 뒷면), JPEG·PNG·WebP, 한 장 3MB 이하. 초안 1개.
-- `POST /api/v1/operator/events/{eventId}/name-tag-template/ai/suggest`: `{ "theme": "OVERCOME", "phrase": "…", "card": {…} }`. `theme` 40자·`phrase` 120자 이하, 둘 다 선택. 서버가 행사 이름·조직 이름을 더해 보낸다. 초안 최대 3개.
+- `POST /api/v1/operator/events/{eventId}/name-tag-template/ai/suggest`: `{ "theme": "TOGETHER", "phrase": "…", "card": {…} }`. `theme` 40자·`phrase` 120자 이하, 둘 다 선택. 서버가 행사 이름·조직 이름을 더해 보낸다. 초안 최대 3개.
 
 하루 상한은 기능 이름 `NAME_TAG_REFERENCE`·`NAME_TAG_SUGGEST`로 따로 센다(모델을 부르기 전에 센다). 한 번 최대 120초(`scene.ai.timeout`이 더 길면 그 값).
 

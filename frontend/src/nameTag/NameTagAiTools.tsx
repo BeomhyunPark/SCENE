@@ -200,7 +200,7 @@ function SuggestDialog({
         <>
           <label className="nta__field">
             <span>테마(선택)</span>
-            <input value={theme} maxLength={40} onChange={(event) => setTheme(event.target.value)} placeholder="OVERCOME" />
+            <input value={theme} maxLength={40} onChange={(event) => setTheme(event.target.value)} placeholder="TOGETHER" />
           </label>
           <label className="nta__field">
             <span>문구(선택)</span>

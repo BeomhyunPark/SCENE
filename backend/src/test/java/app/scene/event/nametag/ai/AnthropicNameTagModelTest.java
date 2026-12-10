@@ -35,11 +35,11 @@ class AnthropicNameTagModelTest {
   void suggestSendsTheEventWordsMarkedAsMaterial() {
     String text =
         AnthropicNameTagModel.suggestText(
-            new NameTagModel.SuggestRequest("2026 겨울수련회", "지구촌교회 청년2부", "OVERCOME", "", 90, 55));
+            new NameTagModel.SuggestRequest("2027 겨울수련회", "새빛교회 청년부", "TOGETHER", "", 90, 55));
     assertThat(text)
-        .contains("행사 이름: 2026 겨울수련회")
-        .contains("조직 이름: 지구촌교회 청년2부")
-        .contains("<theme>OVERCOME</theme>")
+        .contains("행사 이름: 2027 겨울수련회")
+        .contains("조직 이름: 새빛교회 청년부")
+        .contains("<theme>TOGETHER</theme>")
         .doesNotContain("</phrase>")
         .contains("폭 90.0mm");
     MessageCreateParams params =

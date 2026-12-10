@@ -109,8 +109,8 @@ describe("snap", () => {
 
 describe("template", () => {
   it("fills variables from a participant and leaves roles empty for others", () => {
-    const leader = valuesOf({ name: "박병인", cohort: "94", group: { groupId: "g", name: "11조" }, role: "LEADER" }, "겨울수련회", "드림");
-    expect(fill("{조 역할} {이름}", leader)).toBe("11조 조장 박병인");
+    const leader = valuesOf({ name: "김하늘", cohort: "94", group: { groupId: "g", name: "11조" }, role: "LEADER" }, "겨울수련회", "드림");
+    expect(fill("{조 역할} {이름}", leader)).toBe("11조 조장 김하늘");
     const member = valuesOf({ name: "김", cohort: null, group: { groupId: "g", name: "3조" }, role: null }, "e", "s");
     expect(fill("{조 역할}|{역할}|{또래}", member)).toBe("3조||");
     expect(fill("{주소}", member)).toBe("{주소}");
