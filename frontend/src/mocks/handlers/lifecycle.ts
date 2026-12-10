@@ -48,6 +48,10 @@ function fail(failure: FormFailure): Response {
     lifecycleVersion: failure.lifecycleVersion,
     currentStatus: failure.currentStatus,
     warnings: failure.warnings,
+    command: failure.command,
+    reason: failure.reason,
+    startDate: failure.startDate,
+    endDate: failure.endDate,
     detail: "hidden",
   });
 }

@@ -11,6 +11,7 @@ import {
   isMemberOf,
   operatorRequests,
   restoreEvent,
+  setLifecycle,
   spaceNameOf,
   spacesFor,
   trashedEvent,
@@ -21,6 +22,7 @@ import {
 import { addOperator, eventRoleOf, eventsOperatedBy, permissionsFor } from "../taskStore";
 import { eventHasSetup, eventPeriodLocked, followEventPeriod } from "../formStore";
 import { eventDays } from "../formPreset";
+import { cancelAllCheckIns, checkedInCount } from "../checkInStore";
 import { fillScheduleSlots } from "../scheduleStore";
 import { bumpFeed } from "../participantFeedStore";
 import { notifyOwners } from "../spaceNotificationStore";
@@ -209,8 +211,11 @@ export const eventHandlers = [
     if (!perms.effective.includes("EVENT_UPDATE")) return problem(403, "FORBIDDEN");
     const fieldError = (field: string) => problem(400, "VALIDATION_FAILED", { errors: [{ field }] });
     if (!isRecord(body) || Object.keys(body).length === 0) return fieldError("name");
-    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "place"].includes(key));
+    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "place", "confirmCheckInReset"].includes(key));
     if (unknown) return fieldError(unknown);
+    if ("confirmCheckInReset" in body && body.confirmCheckInReset !== null && typeof body.confirmCheckInReset !== "boolean") {
+      return fieldError("confirmCheckInReset");
+    }
     if ("name" in body && (typeof body.name !== "string" || body.name.trim().length === 0)) return fieldError("name");
     let startDate = event.startDate;
     let endDate = event.endDate;
@@ -228,10 +233,24 @@ export const eventHandlers = [
       if (eventPeriodLocked(event.eventId)) return problem(409, "EVENT_PERIOD_LOCKED");
       if (eventHasSetup(event.eventId) && eventDays(startDate!, endDate!) > 10) return fieldError("endDate");
     }
+    // DEC-111 §7, like DraftReturn: an ACTIVE event whose start moves past today goes back to DRAFT and its
+    // check-ins are cancelled, after a confirmation while there are any.
+    const returning =
+      event.lifecycleStatus === "ACTIVE" && startDate !== event.startDate && (!startDate || startDate > seoulToday());
+    if (returning) {
+      const checkedIn = checkedInCount(event.eventId);
+      if (checkedIn > 0 && body.confirmCheckInReset !== true) {
+        return problem(409, "CONFIRMATION_REQUIRED", { checkedInCount: checkedIn });
+      }
+    }
     if (typeof body.name === "string") event.name = body.name.trim();
     if ("place" in body) event.place = typeof body.place === "string" && body.place.trim() ? body.place.trim() : null;
     event.startDate = startDate;
     event.endDate = endDate;
+    if (returning) {
+      setLifecycle(event.eventId, "DRAFT", event.lifecycleVersion + 1);
+      cancelAllCheckIns(event.eventId, operator.userId, "행사 날짜 변경");
+    }
     if (periodChanged) {
       followEventPeriod(event.eventId);
       fillScheduleSlots(event.eventId, operator.userId);
@@ -294,4 +313,9 @@ function refuseNonAdmin(userId: string, spaceId: string) {
   if (!role) return problem(404, "RESOURCE_NOT_FOUND");
   if (role !== "OWNER" && role !== "ADMIN") return problem(403, "FORBIDDEN");
   return undefined;
+}
+
+/** Today in Korea, `YYYY-MM-DD`. */
+function seoulToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }

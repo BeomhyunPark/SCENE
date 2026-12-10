@@ -191,9 +191,12 @@ describe("participant check-in mock", () => {
   const participant = seededParticipants()[0].participantId;
 
   it("follows the event state and signs a SCENE-CI1. value", async () => {
-    expect(await readParticipantCheckIn(EVENT, participant)).toMatchObject({ status: "NOT_STARTED", code: null });
+    // DEC-111 §2: a DRAFT event shows the same QR; only the desk waits for the event to start.
+    const draft = await readParticipantCheckIn(EVENT, participant);
+    expect(draft).toMatchObject({ status: "AVAILABLE", checkedIn: false });
     setLifecycle(EVENT, "ACTIVE", 2);
     const active = await readParticipantCheckIn(EVENT, participant);
+    expect("code" in draft ? draft.code : null).toBe("code" in active ? active.code : undefined);
     expect(active).toMatchObject({ status: "AVAILABLE", checkedIn: false, checkedInAt: null });
     const code = "code" in active ? active.code! : "";
     expect(code).toMatch(/^SCENE-CI1\.[A-Za-z0-9_-]{43}$/);

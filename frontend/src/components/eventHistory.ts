@@ -49,6 +49,8 @@ export function historyAction(entry: HistoryEntry): string {
       return titled("공지 보관");
     case "NOTICE_UNARCHIVED":
       return titled("공지 보관 해제");
+    case "EVENT_RETURNED_TO_DRAFT":
+      return "준비 중으로 돌아감";
     case "APPLICATION_REVISED":
       return entry.changedFields.length > 0 ? `신청 수정 · ${entry.changedFields.join(", ")}` : "신청 수정";
     case "PARTICIPANT_ADDED":
