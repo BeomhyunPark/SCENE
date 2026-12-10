@@ -31,7 +31,7 @@ public class ArrivalRoster {
   public record Arrival(ArrivalStatus status, Slot slot) {}
 
   /**
-   * An early leaver's last attended slot (#964, DEC-113): the person's attended slots end before
+   * An early leaver's last attended slot (#964, DEC-117): the person's attended slots end before
    * the event's last slot. {@code date} is that slot's day, for "오늘 떠날 예정".
    */
   public record Leave(Slot slot, LocalDate date) {}

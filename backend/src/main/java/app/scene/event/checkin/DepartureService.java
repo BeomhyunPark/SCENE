@@ -17,7 +17,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Departure check (#964, DEC-113, api.md "떠남"): the second check point after the arrival (roadmap
+ * Departure check (#964, DEC-117, api.md "떠남"): the second check point after the arrival (roadmap
  * §3 structure 7). It takes the arrival's QR, request body, {@code Idempotency-Key}, permission
  * ({@code CHECKIN_WRITE}), event state and date rule and order from {@link CheckInService}: 404 →
  * 403 → 400 → 409 state → 404 target → same key → 409 eligibility → result. Only a person with a

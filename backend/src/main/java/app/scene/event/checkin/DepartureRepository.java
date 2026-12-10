@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
-/** {@code departures} current rows and {@code departure_logs} history (#964, DEC-113). */
+/** {@code departures} current rows and {@code departure_logs} history (#964, DEC-117). */
 @Component
 public class DepartureRepository {
 

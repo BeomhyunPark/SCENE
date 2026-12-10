@@ -108,7 +108,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [view, setView] = useState<View>("all");
-  /** 도착 or 떠남 (#964, DEC-113): one switch for the QR scan and the row buttons, so a repeat arrival scan never records a departure. */
+  /** 도착 or 떠남 (#964, DEC-117): one switch for the QR scan and the row buttons, so a repeat arrival scan never records a departure. */
   const [mode, setMode] = useState<DeskMode>("arrival");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [cancelling, setCancelling] = useState<RosterItem | null>(null);

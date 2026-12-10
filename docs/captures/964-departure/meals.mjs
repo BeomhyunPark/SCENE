@@ -1,4 +1,4 @@
-// 식수 현황 캡처 (#964, DEC-113 §7). 실제 로컬 서버. 사용: node meals.mjs <out.png>
+// 식수 현황 캡처 (#964, DEC-117 §7). 실제 로컬 서버. 사용: node meals.mjs <out.png>
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");

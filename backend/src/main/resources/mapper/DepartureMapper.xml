@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- Departure check (#964, DEC-113). checkInId in the param is the departure id. -->
+<!-- Departure check (#964, DEC-117). checkInId in the param is the departure id. -->
 <mapper namespace="app.scene.event.checkin.mapper.DepartureMapper">
 
   <sql id="departureColumns">

@@ -194,7 +194,7 @@ export function RowAction({
     );
   }
   if (mode === "departure") {
-    // Only someone who arrived can leave (DEC-113); the others have no button in this mode.
+    // Only someone who arrived can leave (DEC-117); the others have no button in this mode.
     if (!done) return null;
     const left = item?.departure?.status === "DEPARTED";
     return (

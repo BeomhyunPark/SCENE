@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * The departure part of a roster item (#964, DEC-113). {@code status} is {@code DEPARTED} (a
+ * The departure part of a roster item (#964, DEC-117). {@code status} is {@code DEPARTED} (a
  * current departure record), {@code DUE} (checked in, leaves before the event's last slot, the
  * leave day is today or past, and no record yet) or {@code LEAVING} (checked in, leaves early on a
  * later day). {@code slot} is the last attended slot from the application, null when the person

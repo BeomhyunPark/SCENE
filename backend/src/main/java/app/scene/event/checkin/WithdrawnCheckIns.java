@@ -69,7 +69,7 @@ public class WithdrawnCheckIns {
       return Optional.empty();
     }
     UUID checkInId = current.checkInId();
-    // A departure never outlives its arrival (#964, DEC-113): it goes first, with the same reason.
+    // A departure never outlives its arrival (#964, DEC-117): it goes first, with the same reason.
     departures.cancelWithArrival(spaceId, eventId, participantId, actorId, at, reason, keyPrefix);
     if (!checkIns.markCancelled(spaceId, eventId, checkInId, reason, actorId, at)) {
       throw new IllegalStateException("locked check-in row changed");

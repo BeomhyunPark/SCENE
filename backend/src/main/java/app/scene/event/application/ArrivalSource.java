@@ -78,7 +78,7 @@ class ArrivalSource {
             .put(answer.fieldId(), json.readTree(answer.value()));
       }
     }
-    // Recorded departures (#964, DEC-113 §7): the meal counts drop the person from later slots.
+    // Recorded departures (#964, DEC-117 §7): the meal counts drop the person from later slots.
     Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId);
     List<Person> people = new ArrayList<>();
     for (ApplicationTableState state : states) {

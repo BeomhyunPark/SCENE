@@ -48,7 +48,7 @@ export function FieldScan({
   cancelled,
 }: {
   /**
-   * 떠남 (#964, DEC-113): the same QR records a departure. The page remounts the scanner when this changes,
+   * 떠남 (#964, DEC-117): the same QR records a departure. The page remounts the scanner when this changes,
    * so a read in flight never lands on the other point.
    */
   mode?: DeskMode;

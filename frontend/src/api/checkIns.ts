@@ -38,7 +38,7 @@ export type SummaryArrival = {
 export type CheckInDateBlock = "BEFORE_START_DATE" | "NO_START_DATE" | "AFTER_END_DATE";
 
 /**
- * 떠남 (#964, DEC-113) on a roster item: DEPARTED is a desk record now; DUE is checked in, leaving before the
+ * 떠남 (#964, DEC-117) on a roster item: DEPARTED is a desk record now; DUE is checked in, leaving before the
  * event's last slot from today or earlier, no record yet ("떠날 예정"); LEAVING is the same on a later day.
  * `slot` is the last attended slot from the application. The record fields are set only while DEPARTED.
  */

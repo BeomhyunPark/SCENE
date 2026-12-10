@@ -38,7 +38,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 떠남 (#964, DEC-113, api.md "떠남"): record, replay, cancel, the arrival rule, the roster's {@code
+ * 떠남 (#964, DEC-117, api.md "떠남"): record, replay, cancel, the arrival rule, the roster's {@code
  * departure} and the summary's numbers, and a withdraw taking the departure with the arrival. The
  * event starts today, so day 1 is today and day 2 tomorrow.
  */
@@ -223,7 +223,7 @@ class DepartureHttpIT {
   }
 
   /**
-   * DEC-113 §7 (user decision 2026-12-10): the meal counts' 도착 drops a departed person from every
+   * DEC-117 §7 (user decision 2026-12-10): the meal counts' 도착 drops a departed person from every
    * slot that starts at or after the departure; 예정 stays on the application. A cancel puts the
    * person back.
    */

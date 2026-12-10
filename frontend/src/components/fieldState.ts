@@ -8,7 +8,7 @@ import type { CheckInSummary, RosterArrival, RosterItem } from "../api/checkIns"
  */
 export type FieldState = "arrived" | "absent" | "expected";
 
-/** Which check point the desk is on (#964, DEC-113): the arrival, or 떠남. */
+/** Which check point the desk is on (#964, DEC-117): the arrival, or 떠남. */
 export type DeskMode = "arrival" | "departure";
 
 export function fieldState(item: RosterItem): FieldState {

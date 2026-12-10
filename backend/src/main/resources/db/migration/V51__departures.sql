@@ -1,4 +1,4 @@
--- Departure check (#964, DEC-113): the second check point after the arrival check-in (roadmap §3
+-- Departure check (#964, DEC-117): the second check point after the arrival check-in (roadmap §3
 -- structure 7). Same shape as checkins/checkin_logs (V12): one current row per participant and an
 -- append-only history. Cancelling changes the current row and adds a history row; recording again
 -- reuses the same row. Kept in its own tables so every arrival read (counts, groups, meal counts,

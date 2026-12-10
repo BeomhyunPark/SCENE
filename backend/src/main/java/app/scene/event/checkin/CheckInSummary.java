@@ -26,7 +26,7 @@ public record CheckInSummary(
     Departure departure) {
 
   /**
-   * Departure (#964, DEC-113) over the people checked in now: {@code departed} have a departure
+   * Departure (#964, DEC-117) over the people checked in now: {@code departed} have a departure
    * record, {@code due} leave early, their leave day is today or past, and have none yet.
    */
   public record Departure(long departed, long due) {}

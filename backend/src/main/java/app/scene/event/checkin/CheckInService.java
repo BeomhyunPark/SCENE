@@ -322,7 +322,7 @@ public class CheckInService {
     if (!existing.checkedIn()) {
       return new CancelResult("ALREADY_CANCELLED", existing);
     }
-    // A departure never outlives its arrival (#964, DEC-113): the desk cancels the departure first.
+    // A departure never outlives its arrival (#964, DEC-117): the desk cancels the departure first.
     if (departures
         .findByParticipant(spaceId, eventId, existing.participantId())
         .map(Departure::departed)
@@ -452,7 +452,7 @@ public class CheckInService {
         now);
   }
 
-  /** {@code departed} and {@code due} over the people checked in now (#964, DEC-113 §4). */
+  /** {@code departed} and {@code due} over the people checked in now (#964, DEC-117 §4). */
   private CheckInSummary.Departure departureCounts(
       UUID spaceId, UUID eventId, ArrivalRoster.Snapshot snapshot) {
     Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId);

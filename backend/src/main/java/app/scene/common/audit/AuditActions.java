@@ -87,7 +87,7 @@ public final class AuditActions {
   public static final String CHECKIN_CANCELLED = "CHECKIN_CANCELLED";
 
   /**
-   * Departure record and cancel (#964, DEC-113). Details are {@code departureId}, {@code
+   * Departure record and cancel (#964, DEC-117). Details are {@code departureId}, {@code
    * participantId}, {@code method} (null on cancel), and {@code reason} (null on record).
    */
   public static final String DEPARTURE_RECORDED = "DEPARTURE_RECORDED";

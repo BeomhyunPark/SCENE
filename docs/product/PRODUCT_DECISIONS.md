@@ -5860,7 +5860,7 @@ DEC-103 §2·3은 운영자가 조를 만들고 조마다 조장을 한 명씩 �
 
 ### Decision
 
-1. **떠남은 도착 다음의 두 번째 지점이다.** 대상은 참가자, 행사당 현재 상태 하나(`DEPARTED`·`CANCELLED`)와 이력이다. 저장은 `departures`·`departure_logs`(V49)로 도착과 같은 모양이고 테이블만 따로다. 도착 테이블에 지점 열을 더하면 도착을 읽는 모든 곳(식수 현황, 참가 현황 표, 조 편성, 홈·갱신)에 거르기가 필요해 따로 둔다.
+1. **떠남은 도착 다음의 두 번째 지점이다.** 대상은 참가자, 행사당 현재 상태 하나(`DEPARTED`·`CANCELLED`)와 이력이다. 저장은 `departures`·`departure_logs`(V51)로 도착과 같은 모양이고 테이블만 따로다. 도착 테이블에 지점 열을 더하면 도착을 읽는 모든 곳(식수 현황, 참가 현황 표, 조 편성, 홈·갱신)에 거르기가 필요해 따로 둔다.
 2. **같은 QR·본문·키 규칙·권한·상태 판정.** QR은 도착 QR(`SCENE-CI1.`) 그대로이고, 본문(`mode`·`code`·`participantId`), `Idempotency-Key`(행사 안 유일, 재전송은 같은 결과, 다른 대상·동작이면 `409 CONFLICT`), 권한 `CHECKIN_WRITE`, 행사 `ACTIVE`·행사 기간 안(#901)도 같다. 새 권한 키·ErrorCode는 없다.
 3. **도착한 사람만 떠난다.** 지금 `CHECKED_IN`이 아니면 `409 INVALID_STATE_TRANSITION`, `reason: NOT_CHECKED_IN`. 일찍 떠나는 사람만이 아니라 도착한 누구나 기록할 수 있다(급한 귀가). 같은 사람을 다시 기록하면 오류가 아니라 `ALREADY_DEPARTED`다. 떠남이 있는 동안 도착 취소는 `reason: DEPARTED`로 막고, 서버가 도착을 함께 취소할 때(신청 취소·체크인 초기화)는 떠남도 먼저 취소한다. 떠남은 도착 없이 남지 않는다.
 4. **"떠날 예정"은 신청 답으로 정한다.** 사람마다 마지막 참석 칸(`AttendedSlots`, 식수와 같은 계산)이 행사의 마지막 칸보다 앞이면 일찍 떠나는 사람이다. 도착했고 기록이 없으며 그 칸의 날짜가 오늘(Asia/Seoul)이거나 지났으면 `DUE`, 아직이면 `LEAVING`이다. 마지막 날 모두 떠나는 것은 표시하지 않는다(소음). 시각이 아니라 날짜로 본다.
@@ -5886,7 +5886,7 @@ DEC-103 §2·3은 운영자가 조를 만들고 조마다 조장을 한 명씩 �
 ### Consequence
 
 - 식수: `ArrivalSource`가 떠남 기록 시각을 읽고 `MealTally.Person.goneBy`(칸 시작 ≥ 떠남 시각)로 `arrived`에서 뺀다. `MealTallyTest`·`DepartureHttpIT`.
-- 서버: `V49__departures.sql`, `event/checkin/Departure*`(서비스·컨트롤러·저장소·매퍼), `ArrivalRoster.Leave`, 현황·명단 `departure`, `WithdrawnCheckIns`가 떠남도 취소, 조장 `checkIn.departedAt`, `EventPurge`.
+- 서버: `V51__departures.sql`, `event/checkin/Departure*`(서비스·컨트롤러·저장소·매퍼), `ArrivalRoster.Leave`, 현황·명단 `departure`, `WithdrawnCheckIns`가 떠남도 취소, 조장 `checkIn.departedAt`, `EventPurge`.
 - 화면: `EventField` 도착·떠남 전환, `FieldRosterRow`·`EventFieldScan` 모드, `ParticipantGroup` 조원 현황.
 - 계약: [backend/docs/api.md](../../backend/docs/api.md) "떠남".
 - Figma 시안 없음. 기존 보기 탭·칩·버튼을 그대로 썼다.

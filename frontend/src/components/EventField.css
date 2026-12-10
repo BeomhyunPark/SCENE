@@ -974,7 +974,7 @@ button.event-field__row-main {
 }
 
 
-/* 떠남 (#964, DEC-113): left the event, so quieter than 도착; 떠날 예정 is a dashed outline, not late. */
+/* 떠남 (#964, DEC-117): left the event, so quieter than 도착; 떠날 예정 is a dashed outline, not late. */
 .event-field__badge--departed {
   background: var(--color-bg-subtle);
   color: var(--color-text-secondary);

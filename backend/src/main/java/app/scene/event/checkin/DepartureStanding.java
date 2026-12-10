@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * The departure part of a person on the roster (#964, DEC-113 §4), apart from reading. Only a
+ * The departure part of a person on the roster (#964, DEC-117 §4), apart from reading. Only a
  * checked-in person has one: a departure without the arrival is not shown. A current record is
  * {@code DEPARTED}. Without one, a person whose attended slots end before the event's last slot is
  * {@code DUE} from the leave day (event zone) on, {@code LEAVING} before it. Everyone else is null.

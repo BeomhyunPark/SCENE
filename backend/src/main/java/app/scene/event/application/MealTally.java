@@ -31,7 +31,7 @@ final class MealTally {
 
   /**
    * {@code attended} is {@link AttendedSlots#of}: slot ids in order, or null when unknown. {@code
-   * departedAt} (#964, DEC-113 §7) is when the desk recorded the arrived person leaving, or null.
+   * departedAt} (#964, DEC-117 §7) is when the desk recorded the arrived person leaving, or null.
    */
   record Person(List<String> attended, boolean arrived, Instant departedAt) {
 
@@ -40,7 +40,7 @@ final class MealTally {
     }
 
     /**
-     * Gone for a slot that starts at or after the recorded departure (DEC-113 §7): a person who
+     * Gone for a slot that starts at or after the recorded departure (DEC-117 §7): a person who
      * leaves during lunch still ate that lunch; the dinner after is without them.
      */
     boolean goneBy(Instant slotStart) {
@@ -152,7 +152,7 @@ final class MealTally {
     Map<String, Boolean> passed = times.passed();
     int cursor = times.cursor();
 
-    // arrived, coming, missing; planned also holds people who left (DEC-113 §7)
+    // arrived, coming, missing; planned also holds people who left (DEC-117 §7)
     Map<String, long[]> counts = new HashMap<>();
     Map<String, Long> planned = new HashMap<>();
     long unknown = 0;
@@ -170,7 +170,7 @@ final class MealTally {
         long[] count = counts.computeIfAbsent(id, key -> new long[3]);
         planned.merge(id, 1L, Long::sum);
         if (person.goneBy(times.startsAt().get(id))) {
-          // Left before this slot (DEC-113 §7): still planned, no longer arrived or reflected.
+          // Left before this slot (DEC-117 §7): still planned, no longer arrived or reflected.
           continue;
         }
         if (person.arrived()) {
