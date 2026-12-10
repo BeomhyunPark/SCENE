@@ -3045,7 +3045,7 @@ CSRF가 필요하다.
 - `image`: `src`는 `null`(자리만) 또는 `data:image/png|jpeg|webp;base64,…` 1.5MB 이하이고 앞부분 바이트가 그 형식이어야 한다(SVG 불가). 템플릿 전체에 8장까지. `role` `background`·`logo`·`image`, `fit` `cover`·`contain`, `opacity` 0–1.
 - `line`: `color`, `thickness` 0.1–5(mm). 폭이 높이보다 크면 가로선, 아니면 세로선.
 - `rect`: `fill`·`stroke`는 `#rrggbb` 또는 `none`, `strokeWidth` 0–5, `radius` 0–50(mm).
-- `timetable`: `size` 4–20(pt), `color`(글자색), `startHour` 0–23, `endHour` `startHour`+1–30(26 = 다음 날 02:00). 선택 키 `fill`(일정 칸 색), `headFill`(날짜 머리줄 바탕), `stroke`(선 색)는 `#rrggbb`이고(2026-12-10, [#1013](https://github.com/BeomhyunPark/SCENE/issues/1013)) 없거나 `null`이면 저장하지 않으며 화면이 기본값 `#f3f3f3`·`#eeeeee`·`#999999`로 그린다. 그 전에 저장한 템플릿은 그대로 읽힌다(마이그레이션 없음). AI 초안은 `fill`(칸 색)만 정할 수 있다.
+- `timetable`: `size` 4–20(pt), `color`(글자색), `startHour` 0–23, `endHour` `startHour`+1–30(26 = 다음 날 02:00). 선택 키 `fill`(일정 칸 색), `headFill`(날짜 머리줄 바탕), `headColor`(날짜 머리줄 글자색), `stroke`(선 색)는 `#rrggbb`이고(2026-12-10, [#1013](https://github.com/BeomhyunPark/SCENE/issues/1013)) 없거나 `null`이면 저장하지 않으며 화면이 기본값 `#f3f3f3`·`#eeeeee`·`#999999`(날짜 글자색은 `color`와 같게)로 그린다. 그 전에 저장한 템플릿은 그대로 읽힌다(마이그레이션 없음). AI 초안은 `fill`(칸 색)만 정할 수 있다.
 - `image`·`rect`의 선택 키 `lockRatio`(불리언, 2026-12-10 #1013): 크기를 바꿀 때 폭:높이를 지킨다. 없으면 저장하지 않고 화면 기본값을 쓴다(로고·이미지는 켬, 배경·사각형은 끔). 다른 종류에 붙이면 `400`(그 키). 내용은 화면이 [공개된 일정표](#get-apiv1operatoreventseventidschedulepublished)에서 대상이 `ALL`인 항목만 그린다(운영진 전용·조장 전용 제외).
 
 #### `GET /api/v1/operator/events/{eventId}/name-tag-template`
