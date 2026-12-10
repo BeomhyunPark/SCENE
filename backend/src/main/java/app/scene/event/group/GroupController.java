@@ -1,5 +1,6 @@
 package app.scene.event.group;
 
+import app.scene.event.group.GroupResults.Appointed;
 import app.scene.event.group.GroupResults.Assigned;
 import app.scene.event.group.GroupResults.BoardVersion;
 import app.scene.event.group.GroupResults.GroupDeleted;
@@ -66,6 +67,13 @@ public class GroupController {
       @PathVariable UUID groupId,
       @RequestParam(required = false) String expectedVersion) {
     return groups.delete(actor(), eventId, groupId, expectedVersion);
+  }
+
+  /** 조장 정하기 (DEC-112): one new group per appointed leader. */
+  @PostMapping(BASE + "/groups/leaders")
+  ResponseEntity<Appointed> appoint(
+      @PathVariable UUID eventId, @RequestBody(required = false) JsonNode body) {
+    return ResponseEntity.status(HttpStatus.CREATED).body(groups.appoint(actor(), eventId, body));
   }
 
   @PutMapping(BASE + "/groups/{groupId}/leaders")

@@ -22,6 +22,7 @@ public class GroupRepository {
 
   static final String MOVE = "MOVE";
   static final String LEADER = "LEADER";
+  static final String DEPUTY = "DEPUTY";
   static final String GROUP_DELETED = "GROUP_DELETED";
   static final String WITHDRAWN = "WITHDRAWN";
 
@@ -165,6 +166,24 @@ public class GroupRepository {
                 .actor(actorId, at)));
   }
 
+  public void deputy(
+      UUID spaceId,
+      UUID eventId,
+      UUID groupId,
+      UUID participantId,
+      boolean deputy,
+      UUID actorId,
+      Instant at) {
+    requireOne(
+        groups.updateDeputy(
+            GroupParam.of(spaceId, eventId)
+                .group(groupId)
+                .participant(participantId)
+                .deputy(deputy)
+                .actor(actorId, at)));
+  }
+
+  /** A history row; the deputy mark is false before and after. */
   public void log(
       UUID spaceId,
       UUID eventId,
@@ -176,11 +195,48 @@ public class GroupRepository {
       String cause,
       UUID actorId,
       Instant at) {
+    log(
+        spaceId,
+        eventId,
+        participantId,
+        fromGroupId,
+        toGroupId,
+        new Marks(leaderBefore, false),
+        new Marks(leaderAfter, false),
+        cause,
+        actorId,
+        at);
+  }
+
+  /** A history row with the leader and deputy marks before and after (DEC-112). */
+  public void log(
+      UUID spaceId,
+      UUID eventId,
+      UUID participantId,
+      UUID fromGroupId,
+      UUID toGroupId,
+      Marks before,
+      Marks after,
+      String cause,
+      UUID actorId,
+      Instant at) {
     groups.insertLog(
         GroupParam.of(spaceId, eventId)
             .participant(participantId)
-            .log(UUID.randomUUID(), fromGroupId, toGroupId, leaderBefore, leaderAfter, cause)
+            .log(UUID.randomUUID(), fromGroupId, toGroupId, before.leader(), after.leader(), cause)
+            .deputyChange(before.deputy(), after.deputy())
             .actor(actorId, at));
+  }
+
+  /** Leader and deputy marks of one assignment. */
+  public record Marks(boolean leader, boolean deputy) {
+    static final Marks NONE = new Marks(false, false);
+
+    static Marks of(Assignment assignment) {
+      return assignment == null || assignment.groupId() == null
+          ? NONE
+          : new Marks(assignment.leader(), assignment.deputy());
+    }
   }
 
   /** Every active participant of the event by name, then id. */

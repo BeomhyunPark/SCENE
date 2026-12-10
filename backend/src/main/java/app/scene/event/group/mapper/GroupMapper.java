@@ -55,6 +55,8 @@ public interface GroupMapper {
 
   int updateLeader(GroupParam param);
 
+  int updateDeputy(GroupParam param);
+
   int insertLog(GroupParam param);
 
   List<ActiveParticipant> findActive(GroupParam param);

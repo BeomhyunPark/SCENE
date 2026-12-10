@@ -32,12 +32,14 @@ public record ParticipantGroup(
     return new ParticipantGroup(status, publishedAt, null, false, false, null, null);
   }
 
-  public record MyGroup(String name, List<LeaderName> leaders) {}
+  /** {@code deputies} is the 부조장 (DEC-112), names only and 0–1 like {@code leaders}. */
+  public record MyGroup(String name, List<LeaderName> leaders, List<LeaderName> deputies) {}
 
   public record LeaderName(String name) {}
 
-  /** A roster entry: these five keys only (DEC-083 §1). */
-  public record Mate(String name, String cohort, String gender, boolean leader, boolean me) {}
+  /** A roster entry: these keys only (DEC-083 §1, {@code deputy} DEC-112). */
+  public record Mate(
+      String name, String cohort, String gender, boolean leader, boolean deputy, boolean me) {}
 
   /**
    * What a leader sees of their group. {@code slots} is the group board's slot list, or null when
@@ -56,6 +58,7 @@ public record ParticipantGroup(
       String cohort,
       String gender,
       boolean leader,
+      boolean deputy,
       CheckInState checkIn,
       Attendance attendance,
       Room room,

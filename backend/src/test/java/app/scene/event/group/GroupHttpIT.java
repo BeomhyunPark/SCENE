@@ -142,9 +142,11 @@ class GroupHttpIT {
             "newcomer",
             "groupId",
             "leader",
+            "deputy",
             "position",
             "publishedGroupId",
             "publishedLeader",
+            "publishedDeputy",
             "slotIds");
     assertThat(first.get("slotIds").isNull()).isTrue();
     assertThat(first.get("cohort").asString()).isEqualTo("94");
@@ -556,7 +558,8 @@ class GroupHttpIT {
     long version = boardVersion(w);
 
     JsonNode set = json.readTree(ok(leaders(w, g1, 0, a)));
-    assertThat(set.propertyNames()).containsExactly("group", "leaderIds", "boardVersion");
+    assertThat(set.propertyNames())
+        .containsExactly("group", "leaderIds", "deputyIds", "boardVersion");
     assertThat(set.get("group").get("version").asInt()).isEqualTo(1);
     assertThat(set.get("leaderIds").size()).isEqualTo(1);
     assertThat(set.get("leaderIds").get(0).asString()).isEqualTo(a.toString());
@@ -574,11 +577,10 @@ class GroupHttpIT {
     problem(write(put(groupPath(w, g1) + "/leaders"), w.owner, "{\"participantIds\":[]}"), 400, BAD)
         .andExpect(jsonPath("$.errors[0].field").value("expectedVersion"));
     problem(leaders(w, g1, 0, c), 409, STALE).andExpect(jsonPath("$.version").value(1));
-    problem(leaders(w, g1, 1, outsider), 409, "CONFLICT")
+    problem(leaders(w, g1, 1, UUID.randomUUID()), 404, MISSING);
+    problem(leaders(w, g1, 1, gone), 409, "CONFLICT")
         .andExpect(jsonPath("$.reason").value("LEADER_NOT_MEMBER"))
         .andExpect(jsonPath("$.participantIds.length()").value(1));
-    problem(leaders(w, g1, 1, gone), 409, "CONFLICT")
-        .andExpect(jsonPath("$.reason").value("LEADER_NOT_MEMBER"));
     problem(leaders(w, UUID.randomUUID().toString(), 0, a), 404, MISSING);
 
     // Naming someone else in one request clears the old leader.
@@ -610,6 +612,172 @@ class GroupHttpIT {
                 Integer.class,
                 w.eventId))
         .isEqualTo(1);
+  }
+
+  @Test
+  void appointingLeadersMakesANumberedGroupForEachInOneRequest() throws Exception {
+    World w = world();
+    String g1 = createGroup(w, "1조");
+    createGroup(w, "청년부");
+    UUID a = w.participant("가", "010-6100-0001", "94");
+    UUID b = w.participant("나", "010-6100-0002", "95");
+    UUID c = w.participant("다", "010-6100-0003", "96");
+    UUID d = w.participant("라", "010-6100-0004", "97");
+    UUID gone = w.participant("바", "010-6100-0006", "99");
+    assign(w, change(b, null, g1), change(d, null, g1));
+    ok(leaders(w, g1, 0, d));
+    ok(deputy(w, g1, 1, d, b));
+    w.withdraw(gone);
+    long version = boardVersion(w);
+
+    // Validation, then a stale board, then the people.
+    problem(appoint(w, version), 400, BAD)
+        .andExpect(jsonPath("$.errors[0].field").value("participantIds"));
+    problem(appoint(w, version, a, a), 400, BAD)
+        .andExpect(jsonPath("$.errors[0].field").value("participantIds"));
+    problem(write(post(groupsPath(w) + "/leaders"), w.owner, "{\"participantIds\":[]}"), 400, BAD);
+    problem(appoint(w, version - 1, a), 409, STALE)
+        .andExpect(jsonPath("$.boardVersion").value(version));
+    problem(appoint(w, version, a, UUID.randomUUID()), 404, MISSING);
+    problem(appoint(w, version, a, gone), 409, "INVALID_STATE_TRANSITION")
+        .andExpect(jsonPath("$.reason").value("APPLICATION_NOT_SUBMITTED"));
+    problem(appoint(w, version, a, d), 409, "CONFLICT")
+        .andExpect(jsonPath("$.reason").value("ALREADY_LEADER"))
+        .andExpect(jsonPath("$.participantIds[0]").value(d.toString()));
+    assertThat(boardVersion(w)).isEqualTo(version);
+
+    // a was unassigned, b was the deputy of 1조, c too: three groups, one board version.
+    JsonNode result = json.readTree(created(appoint(w, version, a, b, c)));
+    assertThat(result.propertyNames()).containsExactly("groups", "boardVersion");
+    assertThat(result.get("boardVersion").asLong()).isEqualTo(version + 1);
+    List<String> names = new ArrayList<>();
+    for (JsonNode group : result.get("groups")) {
+      names.add(group.get("name").asString());
+    }
+    // Two groups exist ("1조", "청년부"), so numbering goes on from 3.
+    assertThat(names).containsExactly("3조", "4조", "5조");
+
+    JsonNode after = board(w);
+    assertThat(after.get("groups").size()).isEqualTo(5);
+    for (int i = 0; i < 3; i++) {
+      String groupId = result.get("groups").get(i).get("groupId").asString();
+      UUID leader = List.of(a, b, c).get(i);
+      JsonNode person = item(after.get("participants"), leader);
+      assertThat(person.get("groupId").asString()).isEqualTo(groupId);
+      assertThat(person.get("leader").asBoolean()).isTrue();
+      assertThat(person.get("deputy").asBoolean()).isFalse();
+      assertThat(members(after, groupId)).containsExactly(leader);
+    }
+    // 1조 keeps its leader and loses the deputy who left; its version moved.
+    assertThat(item(after.get("participants"), d).get("leader").asBoolean()).isTrue();
+    assertThat(members(after, g1)).containsExactly(d);
+    assertThat(groupVersion(w, g1)).isEqualTo(3);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT cause FROM group_assignment_logs WHERE event_id = ? AND participant_id = ?"
+                    + " ORDER BY seq",
+                String.class,
+                w.eventId,
+                b))
+        .containsExactly("MOVE", "DEPUTY", "MOVE", "LEADER");
+    // Auto assignment is now possible (every group has a leader): "청년부" still has none.
+    assertThat(after.get("groups").get(1).get("name").asString()).isEqualTo("청년부");
+  }
+
+  @Test
+  void appointedGroupsAreCappedAtTheGroupLimit() throws Exception {
+    World w = world();
+    for (int i = 0; i < GroupService.GROUPS_MAX - 1; i++) {
+      createGroup(w, "조" + i);
+    }
+    UUID a = w.participant("가", "010-6200-0001", "94");
+    UUID b = w.participant("나", "010-6200-0002", "95");
+    long version = boardVersion(w);
+    problem(appoint(w, version, a, b), 409, "CONFLICT")
+        .andExpect(jsonPath("$.reason").value("GROUPS_MAX"));
+    created(appoint(w, version, a));
+  }
+
+  @Test
+  void aLeaderFromOutsideMovesInAndTheDeputyIsAnOptionalMember() throws Exception {
+    World w = world();
+    String g1 = createGroup(w, "1조");
+    String g2 = createGroup(w, "2조");
+    UUID a = w.participant("가", "010-6300-0001", "94");
+    UUID b = w.participant("나", "010-6300-0002", "95");
+    UUID c = w.participant("다", "010-6300-0003", "96");
+    UUID e = w.participant("마", "010-6300-0005", "98");
+    UUID f = w.participant("바", "010-6300-0006", "99");
+    assign(w, change(a, null, g1), change(b, null, g1), change(e, null, g2));
+    ok(leaders(w, g2, 0, e));
+
+    // A non-member leader moves to the front of the group; a leader of another group cannot.
+    JsonNode moved = json.readTree(ok(leaders(w, g1, 0, c)));
+    assertThat(moved.get("leaderIds").get(0).asString()).isEqualTo(c.toString());
+    assertThat(moved.get("deputyIds").size()).isZero();
+    JsonNode board = board(w);
+    assertThat(members(board, g1)).containsExactly(c, a, b);
+    assertThat(item(board.get("participants"), c).get("leader").asBoolean()).isTrue();
+    problem(leaders(w, g1, 1, e), 409, "CONFLICT")
+        .andExpect(jsonPath("$.reason").value("ALREADY_LEADER"));
+
+    // Deputy: a member, not the leader, at most one.
+    problem(deputy(w, g1, 1, c, f), 409, "CONFLICT")
+        .andExpect(jsonPath("$.reason").value("DEPUTY_NOT_MEMBER"));
+    problem(deputy(w, g1, 1, c, c), 400, BAD)
+        .andExpect(jsonPath("$.errors[0].field").value("deputyIds"));
+    problem(
+            write(
+                put(groupPath(w, g1) + "/leaders"),
+                w.owner,
+                json.writeValueAsString(
+                    Map.of(
+                        "participantIds", List.of(c.toString()),
+                        "deputyIds", List.of(a.toString(), b.toString()),
+                        "expectedVersion", 1))),
+            400,
+            BAD)
+        .andExpect(jsonPath("$.errors[0].field").value("deputyIds"));
+    JsonNode withDeputy = json.readTree(ok(deputy(w, g1, 1, c, a)));
+    assertThat(withDeputy.get("deputyIds").get(0).asString()).isEqualTo(a.toString());
+    assertThat(withDeputy.get("group").get("version").asInt()).isEqualTo(2);
+
+    // Without deputyIds the deputy stays; releasing the leader keeps the group and its members.
+    JsonNode released = json.readTree(ok(leaders(w, g1, 2)));
+    assertThat(released.get("leaderIds").size()).isZero();
+    assertThat(released.get("deputyIds").get(0).asString()).isEqualTo(a.toString());
+    board = board(w);
+    assertThat(members(board, g1)).containsExactly(c, a, b);
+    assertThat(item(board.get("participants"), a).get("deputy").asBoolean()).isTrue();
+
+    // The deputy made leader loses the deputy mark in the same request; swap works both ways.
+    ok(leaders(w, g1, 3, a));
+    board = board(w);
+    assertThat(item(board.get("participants"), a).get("leader").asBoolean()).isTrue();
+    assertThat(item(board.get("participants"), a).get("deputy").asBoolean()).isFalse();
+    ok(deputy(w, g1, 4, a, c));
+    ok(deputy(w, g1, 5, c, a));
+    board = board(w);
+    assertThat(item(board.get("participants"), c).get("leader").asBoolean()).isTrue();
+    assertThat(item(board.get("participants"), a).get("deputy").asBoolean()).isTrue();
+
+    // Moving the deputy out clears the mark, like the leader.
+    assign(w, change(a, g1, g2));
+    board = board(w);
+    assertThat(item(board.get("participants"), a).get("deputy").asBoolean()).isFalse();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM group_assignments WHERE event_id = ? AND deputy",
+                Integer.class,
+                w.eventId))
+        .isZero();
+    List<Map<String, Object>> history =
+        jdbc.queryForList(
+            "SELECT deputy_before, deputy_after FROM group_assignment_logs"
+                + " WHERE event_id = ? AND participant_id = ? AND cause = 'MOVE' ORDER BY seq",
+            w.eventId,
+            a);
+    assertThat(history.get(history.size() - 1).get("deputy_before")).isEqualTo(true);
   }
 
   @Test
@@ -966,6 +1134,31 @@ class GroupHttpIT {
     String body =
         json.writeValueAsString(Map.of("participantIds", list, "expectedVersion", version));
     return write(put(groupPath(w, groupId) + "/leaders"), session, body);
+  }
+
+  private MockHttpServletRequestBuilder deputy(
+      World w, String groupId, int version, UUID leader, UUID deputy) {
+    String body =
+        json.writeValueAsString(
+            Map.of(
+                "participantIds",
+                List.of(leader.toString()),
+                "deputyIds",
+                List.of(deputy.toString()),
+                "expectedVersion",
+                version));
+    return write(put(groupPath(w, groupId) + "/leaders"), w.owner, body);
+  }
+
+  private MockHttpServletRequestBuilder appoint(World w, long boardVersion, UUID... ids) {
+    List<String> list = new ArrayList<>();
+    for (UUID id : ids) {
+      list.add(id.toString());
+    }
+    String body =
+        json.writeValueAsString(
+            Map.of("participantIds", list, "expectedBoardVersion", boardVersion));
+    return write(post(groupsPath(w) + "/leaders"), w.owner, body);
   }
 
   private MockHttpServletRequestBuilder memberOrder(World w, String groupId, UUID... ids) {

@@ -20,6 +20,10 @@ public final class GroupResults {
   /** Assignment changes. */
   public record Assigned(int changed, int alreadyApplied, long boardVersion) {}
 
-  /** Leader replacement. */
-  public record LeadersWritten(Group group, List<UUID> leaderIds, long boardVersion) {}
+  /** Leader and deputy replacement. {@code deputyIds} holds 0–1 ids (DEC-112). */
+  public record LeadersWritten(
+      Group group, List<UUID> leaderIds, List<UUID> deputyIds, long boardVersion) {}
+
+  /** Leaders appointed at once: the new groups in board order (DEC-112). */
+  public record Appointed(List<Group> groups, long boardVersion) {}
 }

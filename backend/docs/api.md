@@ -2937,9 +2937,11 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
       "newcomer": true,
       "groupId": "…",
       "leader": false,
+      "deputy": false,
       "position": 2,
       "publishedGroupId": "…",
       "publishedLeader": false,
+      "publishedDeputy": false,
       "slotIds": ["opt_d1_dinner", "opt_d1_worship", "opt_d2_breakfast"]
     }
   ],
@@ -2969,9 +2971,9 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 - `cohort`는 `SUBMITTED` 신청의 `COHORT` 답 `value.text`(앞뒤 공백 자름)다. `middleGroup`·`cell`은 `MIDDLE_GROUP`·`CELL` 답이 자유 입력이면 `value.text`(앞뒤 공백 자름), 목록 보기면 고른 보기의 지금 문구다(새가족이면 `"새가족 (등반X)"` 또는 운영자가 고친 문구). `gender`는 `GENDER` 답의 보기 id와 지금 보기 문구다. 답이 없거나 질문이 없거나 꺼져 있으면 `null`이다.
 - `newcomer`는 새가족 보기(`opt_newcomer`)를 가진 보이는 질문(중그룹이 가지면 중그룹, 아니면 셀)의 답으로 정한다: 그 보기를 골랐으면 `true`, 다른 보기면 `false`, 답이 없거나 그런 질문이 없으면 `null`이고 화면은 "응답 없음"으로 묶는다. 예전 `NEWCOMER` 예/아니오 답은 읽지 않는다. 돌봄 관련 정보라 편성판에만 값으로 있다. 참가자의 내 조 명단과 운영자 공개본 조회에는 없다. 조장은 [조원 상세](#get-apiv1participantgroupmembersparticipantid)의 중그룹·셀 답으로 새가족 보기를 본다(DEC-083 §5). `newcomer` 값은 참가자 응답에 없다.
 - `attendance`는 `ATTENDANCE` 답의 `opt_full`·`opt_partial`·`opt_worship`을 `FULL`·`PARTIAL`·`WORSHIP_ONLY`로 바꾼 값이다. 질문이 없거나 꺼져 있으면 `FULL`이다(DEC-070 §3). 질문이 켜진 뒤 들어온 신청이 아니라서 답이 없을 때도 `FULL`이다. `null`이 아니다.
-- `groupId`가 `null`이면 미배정이다. `position`([#343](https://github.com/BeomhyunPark/SCENE/issues/343))은 조 안 순서로, 작은 값이 앞이고 같으면 참가자 id 순이다. 값이 0부터 이어진다는 보장은 없다(빠진 번호가 있을 수 있다). 미배정이면 `null`이다. 화면은 조원을 이 순서로 그린다. `publishedGroupId`·`publishedLeader`는 가장 최근 공개본의 값이고, 공개한 적이 없거나 그 공개본에 없으면 `null`·`false`다.
+- `groupId`가 `null`이면 미배정이다. `position`([#343](https://github.com/BeomhyunPark/SCENE/issues/343))은 조 안 순서로, 작은 값이 앞이고 같으면 참가자 id 순이다. 값이 0부터 이어진다는 보장은 없다(빠진 번호가 있을 수 있다). 미배정이면 `null`이다. 화면은 조원을 이 순서로 그린다. `publishedGroupId`·`publishedLeader`는 가장 최근 공개본의 값이고, 공개한 적이 없거나 그 공개본에 없으면 `null`·`false`다. `deputy`·`publishedDeputy`는 부조장 표시다([DEC-112](../../docs/product/PRODUCT_DECISIONS.md), 더하기만). 조마다 최대 1명이고 조장과 같은 사람일 수 없다. 부조장도 조를 옮기거나 미배정이 되면 풀린다. DEC-112 전 공개본에는 부조장 값이 없어 `false`로 읽는다.
 - `withdrawn`은 `SUBMITTED` 신청이 없는(취소된) 사람 가운데 이전 조가 있는 사람이다. 이전 조는 남은 배정 행(DEC-084 전에 SQL로 철회된 기록)이거나, 취소가 배정을 지우며 남긴 `group_assignment_logs`의 마지막 `WITHDRAWN` 기록이다. `groupId`는 참고값이고 조가 지워졌을 수 있다. 조별 인원·미배정 수에 넣지 않는다.
-- `publication`: 공개한 적이 없으면 `lastPublished…`가 `null`이다. `lastPublishedBoardVersion`은 그 공개 때의 `boardVersion`이다. `changedParticipantCount`는 활성 참가자 중 작업본과 최근 공개본의 조 또는 조장 표시가 다른 사람 수다(처음 공개 전에는 배정된 사람 수). `groupChanges`는 작업본과 최근 공개본 사이에 추가·삭제됐거나 이름 또는 `sortOrder` 값이 다른 조, 또는 양쪽에 다 있는 조원끼리의 순서가 다른 조의 수다(처음 공개 전에는 조 수). 순서만 바꿔도 미공개 변경이다(#343). 비교는 내용으로 한다. 옮겼다가 되돌려 내용이 같으면 `boardVersion`이 올라도 변경이 없다. 되돌린 사람은 조의 맨 뒤로 가므로, 원래 맨 뒤가 아니었다면 순서 변경으로 센다. `hasUnpublishedChanges`는 둘 중 하나라도 0이 아니면 `true`다. 화면은 이 값으로 "미공개 변경 있음"을 보여 준다(DEC-040).
+- `publication`: 공개한 적이 없으면 `lastPublished…`가 `null`이다. `lastPublishedBoardVersion`은 그 공개 때의 `boardVersion`이다. `changedParticipantCount`는 활성 참가자 중 작업본과 최근 공개본의 조, 조장 표시 또는 부조장 표시가 다른 사람 수다(처음 공개 전에는 배정된 사람 수). `groupChanges`는 작업본과 최근 공개본 사이에 추가·삭제됐거나 이름 또는 `sortOrder` 값이 다른 조, 또는 양쪽에 다 있는 조원끼리의 순서가 다른 조의 수다(처음 공개 전에는 조 수). 순서만 바꿔도 미공개 변경이다(#343). 비교는 내용으로 한다. 옮겼다가 되돌려 내용이 같으면 `boardVersion`이 올라도 변경이 없다. 되돌린 사람은 조의 맨 뒤로 가므로, 원래 맨 뒤가 아니었다면 순서 변경으로 센다. `hasUnpublishedChanges`는 둘 중 하나라도 0이 아니면 `true`다. 화면은 이 값으로 "미공개 변경 있음"을 보여 준다(DEC-040).
 - `slots`·`slotIds`([#315](https://github.com/BeomhyunPark/SCENE/issues/315))는 각 사람이 언제 있는지를 막대로 보여 주기 위한 **참석 칸**이다. 칸은 신청서 설정의 일차별 식사·집회 표(DEC-070, 자동 질문 `MEALS`)이고, [신청 집계](#get-apiv1operatoreventseventidapplicationssummary)의 `meals.days[].slots[]`와 같은 칸·같은 순서·같은 규칙이다(서버는 같은 코드 `MealSlots`로 읽는다).
   - `slots`는 칸 정의를 일차 순, 하루 안에서는 아침 → 점심 → 저녁 → 집회 순으로 펼친 목록이다. `slotId`는 집계의 `optionId`(`MEALS` 보기 id, `opt_d<일차>_<칸>`)와 같다. `meal`은 `BREAKFAST`·`LUNCH`·`DINNER`·`WORSHIP`, `label`은 `MEALS` 보기의 지금 문구(질문이 꺼져도 그 문구, 보기가 없으면 기본 문구), `dayLabel`은 `1월 22일 (금)` 꼴, `sortOrder`는 목록 안 0부터의 위치다. 칸이 없는 날은 빠진다.
   - **`slots`가 `null`인 경우:** 신청서가 없거나 설정 카드로 만들지 않은 신청서(`fromSetup: false`), 또는 설정의 일정표에 식사·집회 칸이 하나도 없을 때. 이때 모든 참가자의 `slotIds`도 `null`이다. 빈 배열은 내지 않는다.
@@ -3036,11 +3038,34 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 바뀐 사람이 없으면 `boardVersion`을 올리지 않는다. 바뀐 사람마다 `group_assignment_logs`에 한 줄 남긴다.
 
+### `POST /api/v1/operator/events/{eventId}/groups/leaders`
+
+조장 정하기([DEC-112](../../docs/product/PRODUCT_DECISIONS.md), #929). 여러 사람을 한 요청으로 조장에 임명하고, 사람마다 조를 하나씩 만든다.
+
+```json
+{ "participantIds": ["…", "…"], "expectedBoardVersion": 45 }
+```
+
+- `participantIds`는 1–100명이고 겹치면 `400 VALIDATION_FAILED`(필드 `participantIds`). `expectedBoardVersion`이 없거나 0 이상 정수가 아니면 `400`(필드 `expectedBoardVersion`).
+- 판정 순서: `404`·`403`(`GROUP_WRITE`) → `409 EVENT_ENDED`·`EVENT_ARCHIVED` → `400` → `409 CONCURRENT_MODIFICATION`(`boardVersion`; 편성판이 바뀜) → `404 RESOURCE_NOT_FOUND`(그 행사의 참가자가 아님) → `409 INVALID_STATE_TRANSITION`(`reason: APPLICATION_NOT_SUBMITTED`, `participantIds`) → `409 CONFLICT`(`reason: ALREADY_LEADER`, `participantIds`; 이미 어느 조의 조장) → `409 CONFLICT`(`reason: GROUPS_MAX`; 조가 100개를 넘게 됨). 하나라도 걸리면 아무것도 만들지 않는다.
+- 사람마다 조를 맨 뒤에 하나 만들고, 그 사람을 첫 조원(`position` 0)·조장으로 넣는다. 이름은 "N조"이고 N은 지금 조 수와 이미 있는 "숫자+조" 이름 가운데 큰 수의 다음부터, 있는 이름은 건너뛴다(예: "1조"·"청년부"가 있으면 "3조"부터). 요청 순서대로 만든다.
+- 다른 조에 있던 사람은 그 조에서 빠진다(부조장이었으면 표시가 풀리고 그 조 `version`이 오른다). 사람마다 `MOVE`와 `LEADER` 이력을 남긴다.
+- `boardVersion`은 요청 하나에 1 오른다. 새 조의 `version`은 1이다.
+
+`201` 본문은 `{ "groups": [{ 조 객체 }, …], "boardVersion" }`다. `groups`는 만든 조를 요청 순서로 담는다.
+
 ### `PUT /api/v1/operator/events/{eventId}/groups/{groupId}/leaders`
 
-본문은 `{ "participantIds": ["…"], "expectedVersion": 3 }`다. 그 조의 조장 전체를 이 목록으로 바꾼다. **조장은 조당 최대 1명이다**(사용자 결정 2026-11-17, #343). 목록은 0–1명이고 2명 이상이면 `400 VALIDATION_FAILED`(필드 `participantIds`)다. 다른 사람 한 명을 보내면 기존 조장은 같은 요청에서 풀린다(화면의 ♥를 다른 사람에게 누르는 동작이 요청 하나다). DB에도 조당 조장 1명 색인이 있다. 버전 처리는 조 `PATCH`와 같다. 지금 그 조의 활성 조원이 아닌 사람이 있으면 `409 CONFLICT`이고 확장 필드 `reason`은 `LEADER_NOT_MEMBER`, `participantIds`가 그 사람들이다. 목록이 그대로면 아무것도 바꾸지 않는다.
+본문은 `{ "participantIds": ["…"], "deputyIds": ["…"], "expectedVersion": 3 }`다. 그 조의 조장과 부조장을 정한다. **조장은 조당 최대 1명이다**(사용자 결정 2026-11-17, #343). 부조장도 0–1명이다(DEC-112). 화면은 "조장 정하기"에서만 이 요청을 보낸다.
 
-`200` 본문은 `{ "group", "leaderIds": ["…"], "boardVersion" }`다. `leaderIds`는 0–1개 배열이다. 조장 표시가 바뀐 사람마다 이력을 남긴다(교체면 풀린 사람, 지정된 사람 순).
+- `participantIds`는 0–1명이고 2명 이상이거나 겹치면 `400 VALIDATION_FAILED`(필드 `participantIds`)다. 빈 배열은 조장 해제다: 조와 조원은 그대로이고 조장 자리만 빈다.
+- `deputyIds`는 선택이다. 없으면 부조장을 그대로 둔다(그 부조장을 조장으로 정하면 같은 요청에서 부조장 표시가 풀린다). 있으면 0–1명으로 바꾸고, 2명 이상이거나 조장과 같은 사람이면 `400`(필드 `deputyIds`).
+- 버전 처리는 조 `PATCH`와 같다.
+- 조장이 그 조의 조원이 아니면 그 조의 **맨 앞**으로 옮겨 온다(`MOVE` 이력, 떠난 조에서 부조장이었으면 표시가 풀린다). 그 행사의 참가자가 아니면 `404`, 신청이 없으면 `409 INVALID_STATE_TRANSITION`(`reason: APPLICATION_NOT_SUBMITTED`), 다른 조의 조장이면 `409 CONFLICT`(`reason: ALREADY_LEADER`)다. 그 조에 남은 철회자를 조장으로 고르면 `409 CONFLICT`(`reason: LEADER_NOT_MEMBER`).
+- 부조장은 그 조의 활성 조원이어야 한다. 아니면 `409 CONFLICT`(`reason: DEPUTY_NOT_MEMBER`, `participantIds`).
+- 다른 사람을 보내면 기존 조장·부조장은 같은 요청에서 풀린다. DB에도 조당 조장 1명·부조장 1명 색인과 "조장이면서 부조장" 금지 제약이 있다. 둘 다 그대로면 아무것도 바꾸지 않는다.
+
+`200` 본문은 `{ "group", "leaderIds": ["…"], "deputyIds": ["…"], "boardVersion" }`다. 두 배열은 0–1개다. 표시가 바뀐 사람마다 이력을 남긴다(풀린 사람 먼저, 원인 `LEADER`·`DEPUTY`).
 
 ### `PUT /api/v1/operator/events/{eventId}/groups/{groupId}/members/order`
 
@@ -3096,14 +3121,15 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
       "groupId": "…",
       "name": "1조",
       "leaders": [{ "participantId": "…", "name": "박" }],
-      "members": [{ "participantId": "…", "name": "김", "cohort": "94", "leader": false }]
+      "deputies": [],
+      "members": [{ "participantId": "…", "name": "김", "cohort": "94", "leader": false, "deputy": false }]
     }
   ],
   "unassigned": [{ "participantId": "…", "name": "최", "cohort": "01" }]
 }
 ```
 
-공개한 적이 없으면 `{ "publishedAt": null, "groups": [], "unassigned": [] }`다. `404`가 아니다. 철회자는 빠진다. 공개 뒤 새로 신청한 활성 참가자는 `unassigned`에 들어간다. 조 안의 순서는 공개본에 담긴 운영자 순서다(#343. 그 전 공개본은 참가자 id 순으로 담겨 있다). `leaders`는 0–1개다. 체크인 조별 보기도 이 순서를 쓴다.
+공개한 적이 없으면 `{ "publishedAt": null, "groups": [], "unassigned": [] }`다. `404`가 아니다. 철회자는 빠진다. 공개 뒤 새로 신청한 활성 참가자는 `unassigned`에 들어간다. 조 안의 순서는 공개본에 담긴 운영자 순서다(#343. 그 전 공개본은 참가자 id 순으로 담겨 있다). `leaders`·`deputies`는 0–1개다(부조장 DEC-112). 체크인 조별 보기도 이 순서를 쓴다.
 
 ### `GET /api/v1/participant/group`
 
@@ -3127,12 +3153,12 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 {
   "status": "ASSIGNED",
   "publishedAt": "2026-12-20T09:00:00Z",
-  "group": { "name": "1조", "leaders": [{ "name": "박" }] },
+  "group": { "name": "1조", "leaders": [{ "name": "박" }], "deputies": [] },
   "leader": false,
   "rosterVisible": true,
   "members": [
-    { "name": "박", "cohort": "95", "gender": "남", "leader": true, "me": false },
-    { "name": "김", "cohort": "94", "gender": "여", "leader": false, "me": true }
+    { "name": "박", "cohort": "95", "gender": "남", "leader": true, "deputy": false, "me": false },
+    { "name": "김", "cohort": "94", "gender": "여", "leader": false, "deputy": false, "me": true }
   ],
   "leaderView": null
 }
@@ -3144,10 +3170,10 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 {
   "status": "ASSIGNED",
   "publishedAt": "2026-12-20T09:00:00Z",
-  "group": { "name": "1조", "leaders": [{ "name": "박" }] },
+  "group": { "name": "1조", "leaders": [{ "name": "박" }], "deputies": [] },
   "leader": true,
   "rosterVisible": true,
-  "members": [{ "name": "박", "cohort": "95", "gender": "남", "leader": true, "me": true }],
+  "members": [{ "name": "박", "cohort": "95", "gender": "남", "leader": true, "deputy": false, "me": true }],
   "leaderView": {
     "activeCount": 9,
     "checkedInCount": 6,
@@ -3161,6 +3187,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
         "cohort": "94",
         "gender": "여",
         "leader": false,
+        "deputy": false,
         "checkIn": { "checkedIn": true, "checkedInAt": "2027-01-22T08:12:00Z" },
         "attendance": {
           "type": "PARTIAL",
@@ -3188,16 +3215,16 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 - 신청을 먼저 본다. 신청이 없으면 공개 여부와 상관없이 `NOT_ELIGIBLE`이다. 신청을 취소하면 세션도 끝나므로(DEC-084 §4) 실제로는 `401`이 먼저 온다.
 - 그다음 도착 체크인을 본다(DEC-110). 지금 체크인 상태가 `CHECKED_IN`(QR·수동 같음)이 아니면, 가장 최근 공개본의 조장만 아래대로 받고 나머지는 공개 여부와 상관없이 `BEFORE_CHECK_IN`이다. 운영자가 체크인을 취소하면 다시 `BEFORE_CHECK_IN`이다. 체크인 전 조장의 `leaderView.members[].room`은 모두 `null`이다(숙소는 조장도 체크인 뒤).
 - `publishedAt`은 가장 최근 공개 시각이다(`NOT_PUBLISHED`·`NOT_ELIGIBLE`·`BEFORE_CHECK_IN`은 `null`). 화면은 "마지막 갱신"으로 보여 준다(DEC-043).
-- `group.leaders`는 이름만이고 0–1개다(조장 1명, #343). 철회한 조장은 빠진다.
+- `group.leaders`는 이름만이고 0–1개다(조장 1명, #343). 철회한 조장은 빠진다. `group.deputies`(DEC-112)는 부조장으로 같은 모양이다.
 - `leader`는 공개본에서 내가 그 조의 조장인지다.
 - `rosterVisible`은 이 응답을 받는 사람이 조원 명단을 보는지다. 조장이면 늘 `true`, 일반 조원은 행사 스위치 [`groupRosterVisibleToMembers`](#get-apiv1operatoreventseventidparticipant-settings) 값이다. `ASSIGNED`가 아니면 `false`다.
-- `members`는 `rosterVisible`이 `true`일 때 그 조의 활성 조원(나 포함)을 공개본의 운영자 순서로 담고, 아니면 `null`이다. 항목은 **`name`·`cohort`·`gender`·`leader`·`me`만** 있다. 참가자 id·전화·답·도착·칸·방은 없다.
+- `members`는 `rosterVisible`이 `true`일 때 그 조의 활성 조원(나 포함)을 공개본의 운영자 순서로 담고, 아니면 `null`이다. 항목은 **`name`·`cohort`·`gender`·`leader`·`deputy`·`me`만** 있다. 참가자 id·전화·답·도착·칸·방은 없다.
   - `cohort`는 `COHORT` 답(앞뒤 공백 자름)이고, 또래 질문이 꺼졌거나 답이 없으면 `null`이다.
   - `gender`는 `GENDER` 답의 지금 보기 문구다. 성별 질문이 없거나 꺼진 행사, 답이 없는 사람, 고른 보기가 숨겨진 경우(DEC-073 §6)는 `null`이다. 화면은 빈칸으로 둔다.
 - `leaderView`는 `leader`가 `true`일 때만 있고 그 밖에는 `null`이다.
   - `activeCount`·`checkedInCount`: 조의 활성 조원 수(조장 포함)와 그중 지금 `CHECKED_IN`인 수.
   - `slots`: 편성판 `slots`와 같은 칸 정의(`MealSlots`). 신청서 설정이 없으면 `null`이고 그때 `attendance.slotIds`도 `null`이다.
-  - `members[]`: 공개본의 운영자 순서. `checkIn`은 [체크인](#get-apiv1participantcheck-in)의 `checkedIn`·`checkedInAt`과 같은 뜻이다(취소된 체크인은 `false`·`null`).
+  - `members[]`: 공개본의 운영자 순서. `deputy`는 부조장 표시다(DEC-112). 부조장은 표시뿐이라 `leaderView`·조원 상세를 받지 않는다. `checkIn`은 [체크인](#get-apiv1participantcheck-in)의 `checkedIn`·`checkedInAt`과 같은 뜻이다(취소된 체크인은 `false`·`null`).
   - `attendance.type`은 편성판 `attendance`와 같다(`FULL`·`PARTIAL`·`WORSHIP_ONLY`, 질문이 없으면 `FULL`). `arrivalSlotId`·`departureSlotId`는 `RANGE`(DEC-074)의 `PARTIAL`일 때만 답의 칸 id이고(답이 없으면 그쪽만 `null`) 그 밖에는 `null`이다. `slotIds`는 편성판 `slotIds`와 같은 규칙이다(`null`은 모름).
   - `attendance.lodgingNights`는 그 사람이 자는 밤 번호(1부터, 밤 `n`은 `n`일째 저녁)다. 신청 집계의 숙박 행과 같은 함수(`MealSlots.lodgingNights`, DEC-085 §6)로 계산한다: 전체 참석은 모든 밤, 집회만은 없음, `NO_LODGING`을 고른 사람은 없음, `RANGE`의 부분 참석은 도착·출발 칸 사이의 밤, 그 밖의 부분 참석은 `LODGING` 답(답이 없으면 없음). 신청서에 기간이 없거나, 부분 참석인데 `LODGING` 질문이 꺼졌거나 도착·출발 답이 모자라면 `null`(모름)이다. 숙박하지 않으면 `[]`다.
   - `room`은 **가장 최근 숙소 공개본**에서 그 조원의 방 `{ "name", "locationNote" }`이다(DEC-085 §10, #457). 숙소 공개 전이거나 공개본에 방이 없으면 `null`이다. `roomRosterScope`와 상관없이 보이고, 작업본·방 id·같은 방 사람·정원은 없다. 숙소 공개는 `updates.group`이 아니라 `updates.rooms`를 올리므로 조장 화면은 `updates.rooms`가 바뀌어도 이 응답을 다시 읽는다.
@@ -3221,6 +3248,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
   "cohort": "94",
   "gender": "여",
   "leader": false,
+  "deputy": false,
   "phone": "010-1234-5678",
   "checkIn": { "checkedIn": true, "checkedInAt": "2027-01-22T08:12:00Z" },
   "attendance": { "type": "FULL", "arrivalSlotId": null, "departureSlotId": null, "slotIds": ["…"], "lodgingNights": [1, 2] },
@@ -3237,7 +3265,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 }
 ```
 
-- `name`·`cohort`·`gender`·`leader`·`checkIn`·`attendance`·`room`은 `leaderView.members[]`와 같다.
+- `name`·`cohort`·`gender`·`leader`·`deputy`·`checkIn`·`attendance`·`room`은 `leaderView.members[]`와 같다.
 - `phone`은 신청 전화(`participants.phone`) 전체다. 비어 있으면 `null`이다.
 - `application.submittedAt`은 처음 제출 시각, `revisedAt`은 지금 revision이 저장된 시각(revision 1이면 `null`), `revisedByOperator`는 지금 revision을 운영자가 고쳐 저장했는지다(revision 2 이상. 운영자가 직접 추가한 첫 revision은 `false`, DEC-088 §7).
 - `answers`는 지금 `SUBMITTED` 신청의 답을 신청서 질문 순서로 담는다.
@@ -3292,7 +3320,7 @@ CSRF가 필요하다. 권한은 유효한 `EVENT_UPDATE`(행사 OWNER 기본)다
 
 ### 이력과 감사 로그
 
-`group_assignment_logs`: 참가자, 이전 조, 새 조, 조장 전후, 처리자 `users.id`, 시각, 원인(`MOVE`·`LEADER`·`GROUP_DELETED`). 1차에 읽는 URL은 없다.
+`group_assignment_logs`: 참가자, 이전 조, 새 조, 조장 전후, 부조장 전후(DEC-112), 처리자 `users.id`, 시각, 원인(`MOVE`·`LEADER`·`DEPUTY`·`GROUP_DELETED`·`WITHDRAWN`). 1차에 읽는 URL은 없다.
 
 audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCount`, `unassignedCount`, `changedParticipantCount`다. `ALREADY_PUBLISHED`는 남기지 않는다. 조·배정 편집은 audit 대신 위 이력에 남긴다.
 
@@ -4201,6 +4229,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 | `CHECKIN` | `CHECKED_IN`, `CHECKIN_CANCELLED` | `checkin_logs` | `participant` |
 | `GROUP` | `GROUP_MOVED` | `group_assignment_logs` `MOVE` | `participant`, `from`·`to`(조 이름, `null`은 미배정) |
 | | `GROUP_LEADER_SET`, `GROUP_LEADER_CLEARED` | 〃 `LEADER` | `participant`, `to`(지정) 또는 `from`(해제) |
+| | `GROUP_DEPUTY_SET`, `GROUP_DEPUTY_CLEARED` | 〃 `DEPUTY`(DEC-112) | `participant`, `to`(지정) 또는 `from`(해제) |
 | | `GROUP_DELETED` | 〃 `GROUP_DELETED` | `participant`(조가 지워져 미배정이 된 사람) |
 | `ROOM` | `ROOM_MOVED` | `room_assignment_logs` `MOVE` | `participant`, `from`·`to`(방 이름) |
 | | `ROOM_DELETED` | 〃 `ROOM_DELETED` | `participant` |
