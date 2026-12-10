@@ -241,7 +241,8 @@ describe("참가 현황 table at retreat size", () => {
     expect(start).toHaveAttribute("tabindex", "0");
     fireEvent.keyDown(start, { key: "ArrowDown" });
     expect(cellAt(grid, 1, 0)).toHaveAttribute("tabindex", "0");
-    expect(cellAt(grid, 1, 0)).toHaveFocus();
+    // The cell's hidden field holds the focus, so an IME can compose there (#IME).
+    expect(cellAt(grid, 1, 0)).toContainElement(document.activeElement as HTMLElement);
     fireEvent.keyDown(cellAt(grid, 1, 0), { key: "ArrowRight", shiftKey: true });
     fireEvent.keyDown(cellAt(grid, 1, 1), { key: "ArrowDown", shiftKey: true });
     expect(cellAt(grid, 2, 1)).toHaveAttribute("aria-selected", "true");

@@ -173,6 +173,16 @@ export function PasteIcon(props: IconProps) {
   return <Svg {...props} d="M7.25 4H5.75C5.2 4 4.75 4.45 4.75 5V16.25C4.75 16.8 5.2 17.25 5.75 17.25H14.25C14.8 17.25 15.25 16.8 15.25 16.25V5C15.25 4.45 14.8 4 14.25 4H12.75M7.25 2.75H12.75V5.25H7.25ZM10 8.5V14M7.75 11.75L10 14L12.25 11.75" />;
 }
 
+/** 별: 조장을 정하는 버튼. */
+export function LeaderIcon(props: IconProps) {
+  return <Svg {...props} d="M10 2.75L12.2 7.4L17.25 8.05L13.55 11.55L14.5 16.6L10 14.1L5.5 16.6L6.45 11.55L2.75 8.05L7.8 7.4Z" />;
+}
+
+/** 엇갈린 화살표: 남은 사람을 알아서 나눠 넣는 자동 배정. */
+export function ShuffleIcon(props: IconProps) {
+  return <Svg {...props} d="M3.5 6H6C8.5 6 9.4 8.2 10 10C10.6 11.8 11.5 14 14 14H16.5M14 11.5L16.5 14L14 16.5M3.5 14H6C6.9 14 7.6 13.6 8.1 13M11.9 7C12.4 6.4 13.1 6 14 6H16.5M14 3.5L16.5 6L14 8.5" />;
+}
+
 /** 줄 간격 넉넉하게: 줄 셋. */
 export function RowsComfortableIcon(props: IconProps) {
   return <Svg {...props} d="M3.5 4.5H16.5M3.5 10H16.5M3.5 15.5H16.5" />;

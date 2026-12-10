@@ -159,7 +159,7 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
     expect(screen.getByRole("button", { name: "조건부 서식" })).toBeEnabled();
     fireEvent.mouseDown(cellAt(grid, 0, 0));
     fireEvent.keyDown(cellAt(grid, 0, 0), { key: "가" });
-    expect(within(grid).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(within(grid).queryByRole("textbox", { name: /고치기$/ })).not.toBeInTheDocument();
     expect(await screen.findByText("운영 정보를 고칠 권한이 없어요.")).toBeInTheDocument();
   });
 
@@ -260,7 +260,7 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
     // After a typed value a click leaves the formula, as in Sheets.
     fireEvent.change(editor(), { target: { value: "=G:G+C1*2" } });
     fireEvent.mouseDown(cellAt(grid, 5, 5));
-    expect(within(grid).queryByRole("textbox")).toBeNull();
+    expect(within(grid).queryByRole("textbox", { name: /고치기$/ })).toBeNull();
     await waitFor(() => expect(sheetDoc().tabs[0].cells["r:1|c:1"]?.v).toBe("=[[c:7]]:[[c:7]]+[[c:3@r:1]]*2"));
     expect(grid.querySelector(".sheet-ref")).toBeNull();
   });

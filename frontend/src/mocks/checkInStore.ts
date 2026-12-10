@@ -66,7 +66,23 @@ let participants = new Map<string, Participant[]>();
 let rows = new Map<string, Row[]>();
 let logs = new Map<string, Log[]>();
 
+/** 떠남 (#964): one current row per participant and the keys already used, like `departures`·`departure_logs`. */
+type DepartureRow = {
+  departureId: string;
+  participantId: string;
+  status: "DEPARTED" | "CANCELLED";
+  method: "QR" | "MANUAL";
+  departedAt: string;
+  departedBy: string;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+};
+let departures = new Map<string, DepartureRow[]>();
+let departureKeys = new Map<string, { key: string; participantId: string; action: "DEPARTED" | "CANCELLED" }[]>();
+
 export function resetCheckInStore(): void {
+  departures = new Map();
+  departureKeys = new Map();
   participants = new Map([[localEvent.eventId, seedParticipants()]]);
   rows = new Map();
   logs = new Map();
@@ -146,6 +162,12 @@ export function readSummary(eventId: string, actorId: string) {
     checkedIn,
     notCheckedIn: eligible.length - checkedIn,
     arrival,
+    departure: {
+      departed: departuresOf(eventId).filter(
+        (row) => row.status === "DEPARTED" && currentRow(eventId, row.participantId)?.status === "CHECKED_IN",
+      ).length,
+      due: 0,
+    },
   };
 }
 
@@ -161,6 +183,8 @@ export function readRoster(eventId: string, actorId: string, url: URL) {
   }
   const rawChecked = url.searchParams.get("checkedIn");
   if (rawChecked !== null && rawChecked !== "true" && rawChecked !== "false") return field("checkedIn");
+  const rawDeparture = url.searchParams.get("departure");
+  if (rawDeparture !== null && !["DEPARTED", "DUE", "LEAVING"].includes(rawDeparture)) return field("departure");
   const rawArrival = url.searchParams.get("arrival");
   if (rawArrival !== null && !ARRIVAL_STATUSES.includes(rawArrival)) return field("arrival");
   const standings = arrivalStandings(eventId);
@@ -185,6 +209,7 @@ export function readRoster(eventId: string, actorId: string, url: URL) {
       return rawChecked === "true" ? checked : !checked;
     })
     .filter((item) => rawArrival === null || standings.byParticipant.get(item.participantId)?.status === rawArrival)
+    .filter((item) => rawDeparture === null || rosterDeparture(eventId, item.participantId)?.status === rawDeparture)
     .sort((a, b) => a.name.localeCompare(b.name, "ko") || a.participantId.localeCompare(b.participantId));
   const items = matches.slice(page * size, page * size + size).map((item) => {
     const row = currentRow(eventId, item.participantId);
@@ -204,6 +229,7 @@ export function readRoster(eventId: string, actorId: string, url: URL) {
           }
         : null,
       arrival: standings.byParticipant.get(item.participantId) ?? null,
+      departure: rosterDeparture(eventId, item.participantId),
     };
   });
   return {
@@ -276,6 +302,9 @@ export function cancel(eventId: string, checkInId: string, actorId: string, key:
   const replay = sameKey(eventId, key!, row.participantId, "CANCELLED");
   if (replay) return replay === "conflict" ? { status: 409, code: "CONFLICT" } : { result: "CANCELLED", checkIn: full(row) };
   if (row.status === "CANCELLED") return { result: "ALREADY_CANCELLED", checkIn: full(row) };
+  if (departuresOf(eventId).some((item) => item.participantId === row.participantId && item.status === "DEPARTED")) {
+    return { status: 409, code: "INVALID_STATE_TRANSITION", reason: "DEPARTED" };
+  }
   const cancelledAt = new Date().toISOString();
   Object.assign(row, { status: "CANCELLED", cancelledAt, cancelledBy: actorId, cancelReason: reason });
   logsOf(eventId).push({
@@ -527,4 +556,113 @@ function fromBase64url(value: string): Uint8Array | null {
   } catch {
     return null;
   }
+}
+
+/** 떠남 (#964): the departure part of a roster item. The mock only knows recorded departures, not 떠날 예정. */
+function rosterDeparture(eventId: string, participantId: string) {
+  if (currentRow(eventId, participantId)?.status !== "CHECKED_IN") return null;
+  const row = departuresOf(eventId).find((item) => item.participantId === participantId);
+  if (row?.status !== "DEPARTED") return null;
+  return {
+    status: "DEPARTED",
+    slot: null,
+    departureId: row.departureId,
+    method: row.method,
+    departedAt: row.departedAt,
+    departedByDisplayName: displayName(row.departedBy),
+  };
+}
+
+function departuresOf(eventId: string): DepartureRow[] {
+  let list = departures.get(eventId);
+  if (!list) departures.set(eventId, (list = []));
+  return list;
+}
+
+function departureKeysOf(eventId: string) {
+  let list = departureKeys.get(eventId);
+  if (!list) departureKeys.set(eventId, (list = []));
+  return list;
+}
+
+function departureBody(row: DepartureRow) {
+  return {
+    departureId: row.departureId,
+    participantId: row.participantId,
+    status: row.status,
+    method: row.method,
+    departedAt: row.departedAt,
+    departedByUserId: row.departedBy,
+    departedByDisplayName: displayName(row.departedBy),
+    cancelledAt: row.cancelledAt,
+    cancelledByUserId: null,
+    cancelledByDisplayName: null,
+    cancelReason: row.cancelReason,
+  };
+}
+
+/** Shaped like DepartureService (#964): the arrival's gates and target, then a current arrival is required. */
+export function depart(eventId: string, actorId: string, key: string | null, body: unknown) {
+  const gate = writeGate(eventId, actorId, key);
+  if (gate) return gate;
+  const record = isRecord(body) ? body : null;
+  const mode = record?.mode;
+  if (mode !== "MANUAL" && mode !== "QR") return field("mode");
+  if (mode === "QR" && (typeof record?.code !== "string" || record.code.length === 0)) return field("code");
+  if (mode === "MANUAL" && (typeof record?.participantId !== "string" || !UUID.test(record.participantId))) {
+    return field("participantId");
+  }
+  const state = stateGate(eventId);
+  if (state) return state;
+  const participantId = mode === "QR" ? participantFromCode(eventId, record!.code as string) : (record!.participantId as string);
+  const target = participantId ? participantsOf(eventId).find((item) => item.participantId === participantId) : undefined;
+  if (!target) return { status: 404, code: "RESOURCE_NOT_FOUND" };
+  const participant = { participantId: target.participantId, name: target.name, cohort: target.cohort };
+  const used = departureKeysOf(eventId).find((item) => item.key === key);
+  const existing = departuresOf(eventId).find((item) => item.participantId === target.participantId);
+  if (used) {
+    if (used.participantId !== target.participantId || used.action !== "DEPARTED") return { status: 409, code: "CONFLICT" };
+    return { result: "DEPARTED", participant, departure: departureBody(existing!) };
+  }
+  if (!target.submitted) return { status: 409, code: "INVALID_STATE_TRANSITION", reason: "APPLICATION_NOT_SUBMITTED" };
+  if (existing?.status === "DEPARTED") return { result: "ALREADY_DEPARTED", participant, departure: departureBody(existing) };
+  if (currentRow(eventId, target.participantId)?.status !== "CHECKED_IN") {
+    return { status: 409, code: "INVALID_STATE_TRANSITION", reason: "NOT_CHECKED_IN" };
+  }
+  const now = new Date().toISOString();
+  const row: DepartureRow = existing ?? {
+    departureId: crypto.randomUUID(),
+    participantId: target.participantId,
+    status: "DEPARTED",
+    method: mode,
+    departedAt: now,
+    departedBy: actorId,
+    cancelledAt: null,
+    cancelReason: null,
+  };
+  Object.assign(row, { status: "DEPARTED", method: mode, departedAt: now, departedBy: actorId, cancelledAt: null, cancelReason: null });
+  if (!existing) departuresOf(eventId).push(row);
+  departureKeysOf(eventId).push({ key: key!, participantId: target.participantId, action: "DEPARTED" });
+  return { result: "DEPARTED", participant, departure: departureBody(row) };
+}
+
+export function cancelDeparture(eventId: string, departureId: string, actorId: string, key: string | null, body: unknown) {
+  const gate = writeGate(eventId, actorId, key);
+  if (gate) return gate;
+  const record = isRecord(body) ? body : {};
+  const reason = typeof record.reason === "string" && record.reason.trim().length > 0 ? record.reason.trim() : null;
+  if (reason !== null && [...reason].length > MAX_REASON) return field("reason");
+  const state = stateGate(eventId);
+  if (state) return state;
+  const row = departuresOf(eventId).find((item) => item.departureId === departureId);
+  if (!row) return { status: 404, code: "RESOURCE_NOT_FOUND" };
+  const used = departureKeysOf(eventId).find((item) => item.key === key);
+  if (used) {
+    if (used.participantId !== row.participantId || used.action !== "CANCELLED") return { status: 409, code: "CONFLICT" };
+    return { result: "CANCELLED", departure: departureBody(row) };
+  }
+  if (row.status === "CANCELLED") return { result: "ALREADY_CANCELLED", departure: departureBody(row) };
+  Object.assign(row, { status: "CANCELLED", cancelledAt: new Date().toISOString(), cancelReason: reason });
+  departureKeysOf(eventId).push({ key: key!, participantId: row.participantId, action: "CANCELLED" });
+  return { result: "CANCELLED", departure: departureBody(row) };
 }

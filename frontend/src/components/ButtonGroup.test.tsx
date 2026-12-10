@@ -33,8 +33,8 @@ describe("ButtonGroup", () => {
     const items = group.querySelectorAll(":scope > .scene-button-group__item");
     expect(items).toHaveLength(3);
     expect(items[2]).toContainElement(screen.getByRole("button", { name: "엑셀로 내려받기" }));
-    expect(groupCss).toMatch(/\.scene-button-group__item:first-child \.scene-button\s*\{[^}]*border-start-start-radius:\s*8px;/);
-    expect(groupCss).toMatch(/\.scene-button-group__item:last-child \.scene-button\s*\{[^}]*border-end-end-radius:\s*8px;/);
+    expect(groupCss).toMatch(/\.scene-button-group__item:first-child :is\(\.scene-button, \.scene-icon-button\)\s*\{[^}]*border-start-start-radius:\s*8px;/);
+    expect(groupCss).toMatch(/\.scene-button-group__item:last-child :is\(\.scene-button, \.scene-icon-button\)\s*\{[^}]*border-end-end-radius:\s*8px;/);
   });
 
   it("renders nothing without tools and a single rounded slot with one", () => {

@@ -612,6 +612,9 @@ class ParticipantGroupRosterHttpIT {
     w.checkIn(mate.id, "CHECKED_IN");
     w.checkIn(third.id, "CANCELLED");
     UUID revised = w.revise(mate.id, "OPERATOR");
+    // The desk recorded 나조원 leaving (#964); 다조원 has a departure row but no arrival now.
+    w.depart(mate.id);
+    w.depart(third.id);
 
     JsonNode view = myGroup(lead).get("leaderView");
     assertThat(view.get("activeCount").asLong()).isEqualTo(3);
@@ -623,9 +626,12 @@ class ParticipantGroupRosterHttpIT {
     JsonNode thirdItem = view.get("members").get(2);
     assertThat(thirdItem.get("checkIn").get("checkedIn").asBoolean()).isFalse();
     assertThat(thirdItem.get("checkIn").get("checkedInAt").isNull()).isTrue();
+    assertThat(mateItem.get("checkIn").get("departedAt").isString()).isTrue();
+    assertThat(thirdItem.get("checkIn").get("departedAt").isNull()).isTrue();
 
     JsonNode member = json.readTree(ok(detail(lead, mate.id)));
     assertThat(member.get("checkIn").get("checkedIn").asBoolean()).isTrue();
+    assertThat(member.get("checkIn").get("departedAt").isString()).isTrue();
     JsonNode application = member.get("application");
     assertThat(application.get("revisedAt").asString())
         .isEqualTo(mateItem.get("applicationRevisedAt").asString());
@@ -1068,6 +1074,23 @@ class ParticipantGroupRosterHttpIT {
     /** Arrival check-in: members see their group only after it (DEC-110). */
     void arrive(UUID... participantIds) {
       CheckIns.arrive(jdbc, spaceId, eventId, participantIds);
+    }
+
+    /** A departure row as the desk writes it (#964). */
+    void depart(UUID participantId) {
+      jdbc.update(
+          """
+          INSERT INTO departures (
+            id, space_id, event_id, participant_id, status, method, departed_at, departed_by)
+          VALUES (?, ?, ?, ?, 'DEPARTED', 'MANUAL', now(),
+                  (SELECT user_id FROM members WHERE space_id = ? ORDER BY role = 'OWNER' DESC
+                   LIMIT 1))
+          """,
+          UUID.randomUUID(),
+          spaceId,
+          eventId,
+          participantId,
+          spaceId);
     }
 
     void checkIn(UUID participantId, String status) {

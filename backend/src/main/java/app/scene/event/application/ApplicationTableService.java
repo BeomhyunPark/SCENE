@@ -14,6 +14,7 @@ import app.scene.event.form.FormRow;
 import app.scene.event.form.MealSlots;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
+import app.scene.event.ride.PublishedRides;
 import app.scene.event.room.RoomDesk;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
@@ -65,6 +66,7 @@ public class ApplicationTableService {
   private final ApplicationOperationRepository operations;
   private final ApplicationStatusChanges statuses;
   private final RoomDesk roomDesk;
+  private final PublishedRides publishedRides;
   private final ArrivalRoster arrivals;
   private final ApplicationSeenRevisions seen;
   private final EventUserPermissionRepository permissions;
@@ -80,6 +82,7 @@ public class ApplicationTableService {
       ApplicationOperationRepository operations,
       ApplicationStatusChanges statuses,
       RoomDesk roomDesk,
+      PublishedRides publishedRides,
       ArrivalRoster arrivals,
       ApplicationSeenRevisions seen,
       EventUserPermissionRepository permissions,
@@ -93,6 +96,7 @@ public class ApplicationTableService {
     this.operations = operations;
     this.statuses = statuses;
     this.roomDesk = roomDesk;
+    this.publishedRides = publishedRides;
     this.arrivals = arrivals;
     this.seen = seen;
     this.permissions = permissions;
@@ -163,6 +167,7 @@ public class ApplicationTableService {
 
     Map<UUID, ApplicationOperation> stored = operations.byApplication(spaceId, eventId);
     RoomDesk.Stays stays = roomDesk.all(spaceId, eventId);
+    PublishedRides.Placements riders = publishedRides.placements(spaceId, eventId);
     // The 현장 운영 roster's standing, read to the second like the roster (DEC-091 Follow-up 3).
     ArrivalRoster.Snapshot arrival =
         arrivals.read(spaceId, eventId, clock.instant().truncatedTo(ChronoUnit.SECONDS));
@@ -193,7 +198,8 @@ public class ApplicationTableService {
                   ? null
                   : new ApplicationTable.Room(stay.room().roomId(), stay.room().name()),
               stay.lodging(),
-              state == null ? null : arrival.of(state.participantId())));
+              state == null ? null : arrival.of(state.participantId()),
+              ride(riders.of(state == null ? null : state.participantId()))));
     }
 
     if (anyContact && !rows.isEmpty()) {
@@ -225,7 +231,8 @@ public class ApplicationTableService {
         rows,
         slots(attended.days()),
         withdrawn,
-        stays.publishedAt());
+        stays.publishedAt(),
+        riders.publishedAt());
   }
 
   private static List<ApplicationTable.Slot> slots(List<MealSlots.Day> days) {
@@ -276,5 +283,9 @@ public class ApplicationTableService {
             .orElse(null);
     return PermissionEvaluator.allows(
         permission, opened.eventRole(), opened.authorityEnded(), effect);
+  }
+
+  private static ApplicationTable.Ride ride(PublishedRides.PublishedRide ride) {
+    return ride == null ? null : new ApplicationTable.Ride(ride.rideId(), ride.name());
   }
 }

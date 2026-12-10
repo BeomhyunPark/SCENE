@@ -1,0 +1,5 @@
+09-none-participant-home.png: 차량 글자 없음
+10-none-participant-me.png: 차량 글자 있음 — 신청서 이동 수단 답 "단체 이동 차량"(기존 내 신청 표시). 차량 기능의 카드·문구는 없음
+11-none-participant-inbox.png: 차량 글자 없음
+12-none-operator-table.png: 차량 열 없음
+행사 홈 본문: 차량 글자 없음

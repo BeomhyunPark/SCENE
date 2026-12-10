@@ -143,6 +143,11 @@ export function publishedRoomOf(eventId: string, participantId: string): { name:
   return room ? { name: room.name, locationNote: room.locationNote ?? null } : null;
 }
 
+/** The latest published rooms of an event (the print sheets' mock), or null before the first publication. */
+export function publishedRoomsOf(eventId: string): Publication | null {
+  return publications.get(eventId) ?? null;
+}
+
 /** Name, then id (api.md "숙소"). */
 function byName(members: PublishedRoomMember[]): PublishedRoomMember[] {
   return [...members].sort((a, b) => a.name.localeCompare(b.name, "ko") || a.participantId.localeCompare(b.participantId));

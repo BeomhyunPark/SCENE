@@ -53,7 +53,14 @@ public class MealCountService {
     if (!reads.mayRead(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
-    UUID spaceId = opened.location().spaceId();
+    return count(opened.location().spaceId(), eventId);
+  }
+
+  /**
+   * The same numbers without an access check, for a caller that has already checked one (개인정보 삭제
+   * keeps them as anonymous numbers, DEC-113). Must run inside the caller's transaction.
+   */
+  public MealCounts count(UUID spaceId, UUID eventId) {
     Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
     String eventStatus = events.find(spaceId, eventId).map(EventRow::lifecycleStatus).orElse(null);
 
@@ -73,7 +80,7 @@ public class MealCountService {
 
     List<MealTally.Person> tallied = new ArrayList<>();
     for (ArrivalSource.Person person : people) {
-      tallied.add(new MealTally.Person(person.attended(), person.arrived()));
+      tallied.add(new MealTally.Person(person.attended(), person.arrived(), person.departedAt()));
     }
     MealTally.Result result =
         MealTally.count(loaded.days(), loaded.scheduled(), tallied, now, loaded.zone());

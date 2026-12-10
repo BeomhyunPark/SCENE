@@ -1,0 +1,20 @@
+/* 차량 (DEC-118). 숙소 화면(EventRooms.css)의 카드·목록을 그대로 쓰고, 출발·탑승 장소 한 줄과 운영자 메모만 더한다. */
+.event-rides__line {
+  margin: 2px 0 0;
+  color: var(--color-text-primary);
+  font: var(--scene-body-s);
+  overflow-wrap: anywhere;
+}
+
+.event-rides__note {
+  margin: 2px 0 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  overflow-wrap: anywhere;
+}
+
+/* 단체 이동 차량이 아닌 사람(자차·대중교통 등)을 태웠을 때 이름 옆에 이동 수단을 보인다. */
+.event-rides__tag {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+}

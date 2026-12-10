@@ -1329,6 +1329,40 @@ public class GroupService {
     return clock.instant().truncatedTo(ChronoUnit.MICROS);
   }
 
+  /**
+   * One active participant's application phone for the board's 인적사항 (#956). The board sends no
+   * phone, so the screen asks for one person only when the popup opens. Board access (as {@link
+   * #board}) plus effective {@code PARTICIPANT_CONTACT_READ}, the applicant table's rule (#308,
+   * #332); without it {@code 403 FORBIDDEN}. Someone who is not an active participant of the event
+   * is {@code 404 RESOURCE_NOT_FOUND}. A phone sent writes one {@code APPLICANT_CONTACTS_VIEWED}
+   * audit row ({@code count: 1}, {@code participantId}), as the applicant detail does. It does not
+   * mark the application as seen: that stays with opening 신청 상세 (#844).
+   */
+  @Transactional
+  public GroupResults.Contact contact(UUID actorId, UUID eventId, UUID participantId) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    if (!mayReadBoard(opened, actorId)
+        || !allows(opened, actorId, Permission.PARTICIPANT_CONTACT_READ)) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    UUID spaceId = opened.location().spaceId();
+    MemberRow row =
+        groups.memberRows(spaceId, eventId, List.of(participantId)).stream()
+            .findFirst()
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    String phone = row.phone() == null || row.phone().isBlank() ? null : row.phone();
+    if (phone != null) {
+      auditLogs.save(
+          spaceId,
+          eventId,
+          actorId,
+          AuditActions.APPLICANT_CONTACTS_VIEWED,
+          "{\"count\":1,\"participantId\":\"" + participantId + "\"}",
+          clock.instant());
+    }
+    return new GroupResults.Contact(phone);
+  }
+
   private boolean mayReadBoard(EventAccessGate.Opened opened, UUID actorId) {
     if (allows(opened, actorId, Permission.GROUP_WRITE)) {
       return true;

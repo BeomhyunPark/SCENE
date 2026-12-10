@@ -1,0 +1,69 @@
+.survey__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.survey__results,
+.survey__texts,
+.survey__bars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.survey__results {
+  display: grid;
+  gap: 16px;
+}
+
+.survey__question {
+  margin: 0 0 8px;
+  font: var(--scene-label-m);
+  color: var(--color-text-primary);
+}
+
+.survey__bars {
+  display: grid;
+  gap: 4px;
+}
+
+.survey__bar {
+  display: grid;
+  grid-template-columns: minmax(2.5rem, max-content) 1fr 2.5rem;
+  align-items: center;
+  gap: 8px;
+}
+
+.survey__bar-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-bg-subtle);
+  overflow: hidden;
+}
+
+.survey__bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+}
+
+.survey__bar-count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.survey__texts {
+  display: grid;
+  gap: 4px;
+}
+
+.survey__texts li {
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--color-bg-subtle);
+  font: var(--scene-body-m);
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+}

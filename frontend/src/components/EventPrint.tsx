@@ -1,0 +1,215 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useParams } from "react-router";
+import { isApiError } from "../api/errors";
+import type { EventDetail } from "../api/events";
+import { getPrintout, type PrintGroup, type PrintRoom } from "../api/printout";
+import { reloadQuery } from "../api/queryClient";
+import { queryKeys } from "../api/queryKeys";
+import { getPublishedSchedule, type PublishedSchedule } from "../api/schedule";
+import { BackLink } from "./BackLink";
+import { Button } from "./Button";
+import { EventScreen } from "./EventScreen";
+import { OperatorShell } from "./OperatorShell";
+import { RetryButton } from "./RetryButton";
+import { SegmentedControl } from "./SegmentedControl";
+import "./EventHome.css";
+import "./EventPrint.css";
+import "./printSheets.css";
+
+export type PrintSheet = "groups" | "rooms" | "schedule";
+
+/**
+ * 전날 인쇄본 (J11 #960): the published groups, rooms and schedule on paper, for the front desk and the group
+ * leaders if the server stops on the day. One sheet at a time; 인쇄 opens the browser's print dialog. Only the
+ * latest publications are read, never the working copy. No Figma frame (제품 UI 파일 80. REFERENCES에 인쇄 화면이
+ * 없다): existing tokens and the table look of 식수 현황. Print rules are in printSheets.css.
+ */
+export function EventPrint() {
+  const { eventId = "" } = useParams();
+  return <EventScreen eventId={eventId}>{(event, spaceName) => <PrintBody event={event} spaceName={spaceName} />}</EventScreen>;
+}
+
+function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
+  const eventId = event.eventId;
+  const eventHref = `/events/${eventId}`;
+  const [sheet, setSheet] = useState<PrintSheet>("groups");
+  const printout = useQuery({ queryKey: queryKeys.printout(eventId), queryFn: ({ signal }) => getPrintout(eventId, signal) });
+  const schedule = useQuery({
+    queryKey: queryKeys.publishedSchedulePrint(eventId),
+    queryFn: ({ signal }) => getPublishedSchedule(eventId, signal),
+  });
+  const current = sheet === "schedule" ? schedule : printout;
+
+  return (
+    <OperatorShell
+      title="인쇄본"
+      spaceName={spaceName}
+      eventName={event.name}
+      eventHref={eventHref}
+      framed
+      leading={<BackLink to={`${eventHref}/field`} label="현장 운영" />}
+    >
+      <div className="print-sheets event-home">
+        <div className="print-sheets__bar">
+          <SegmentedControl
+            label="인쇄본 종류"
+            value={sheet}
+            onChange={setSheet}
+            options={[
+              { value: "groups", label: "조별" },
+              { value: "rooms", label: "방별" },
+              { value: "schedule", label: "일정표" },
+            ]}
+          />
+          <Button variant="primary" size={40} disabled={!current.data} onClick={() => window.print()}>
+            인쇄
+          </Button>
+        </div>
+        {current.isPending ? <p role="status">불러오는 중이에요.</p> : null}
+        {current.isError ? (
+          isApiError(current.error) && current.error.status === 403 ? (
+            <p role="alert">인쇄본을 볼 권한이 없어요. 행사 Owner에게 요청해 주세요.</p>
+          ) : (
+            <div className="print-sheets__error">
+              <p role="alert">불러오지 못했어요.</p>
+              <RetryButton onClick={() => reloadQuery(current)}>다시 시도</RetryButton>
+            </div>
+          )
+        ) : null}
+        {sheet === "groups" && printout.data ? (
+          printout.data.groups.groups.length === 0 ? (
+            <p role="status">공개한 조가 없어요.</p>
+          ) : (
+            <GroupSheets groups={printout.data.groups.groups} contact={printout.data.groups.contactIncluded} />
+          )
+        ) : null}
+        {sheet === "rooms" && printout.data ? (
+          printout.data.rooms.rooms.length === 0 ? (
+            <p role="status">공개한 방이 없어요.</p>
+          ) : (
+            <RoomSheets rooms={printout.data.rooms.rooms} />
+          )
+        ) : null}
+        {sheet === "schedule" && schedule.data ? <ScheduleSheets schedule={schedule.data} /> : null}
+      </div>
+    </OperatorShell>
+  );
+}
+
+function GroupSheets({ groups, contact }: { groups: PrintGroup[]; contact: boolean }) {
+  return (
+    <div className="print-sheets__list">
+      {groups.map((group) => {
+        const leaders = group.members.filter((member) => member.leader).map((member) => member.name);
+        return (
+          <section key={group.groupId} className="print-block" aria-label={group.name}>
+            <h2>
+              {group.name}
+              {leaders.length > 0 ? <span className="print-block__sub"> · 조장 {leaders.join(", ")}</span> : null}
+            </h2>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">이름</th>
+                  <th scope="col">또래</th>
+                  <th scope="col">성별</th>
+                  <th scope="col">방</th>
+                  {contact ? <th scope="col">전화</th> : null}
+                  <th scope="col" className="print-block__check">
+                    확인
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {group.members.map((member) => (
+                  <tr key={member.participantId}>
+                    <td>{member.name}</td>
+                    <td>{member.cohort ?? ""}</td>
+                    <td>{member.gender ?? ""}</td>
+                    <td>{member.room ?? ""}</td>
+                    {contact ? <td>{member.phoneLast4 ?? ""}</td> : null}
+                    <td className="print-block__check">
+                      <span className="print-box" aria-hidden="true" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function RoomSheets({ rooms }: { rooms: PrintRoom[] }) {
+  return (
+    <div className="print-sheets__list">
+      {rooms.map((room) => (
+        <section key={room.roomId} className="print-block" aria-label={room.name}>
+          <h2>
+            {room.name}
+            {room.locationNote ? <span className="print-block__sub"> · {room.locationNote}</span> : null}
+          </h2>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">이름</th>
+                <th scope="col">조</th>
+              </tr>
+            </thead>
+            <tbody>
+              {room.members.map((member) => (
+                <tr key={member.participantId}>
+                  <td>{member.name}</td>
+                  <td>{member.group ?? ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function ScheduleSheets({ schedule }: { schedule: PublishedSchedule }) {
+  if (schedule.status === "NOT_PUBLISHED") return <p role="status">공개한 일정표가 없어요.</p>;
+  return (
+    <div className="print-sheets__list">
+      {schedule.days.map((day) => {
+        const items = schedule.items.filter((item) => item.day === day.day);
+        if (items.length === 0) return null;
+        return (
+          <section key={day.day} className="print-block print-block--day" aria-label={`${day.day}일차`}>
+            <h2>
+              {day.day}일차<span className="print-block__sub"> · {day.dayLabel}</span>
+            </h2>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">시간</th>
+                  <th scope="col">일정</th>
+                  <th scope="col">장소</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.itemId}>
+                    <td className="print-block__time">
+                      {item.startTime}
+                      {item.endTime ? `–${item.endTime}` : ""}
+                    </td>
+                    <td>{item.title}</td>
+                    <td>{item.place ?? ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
