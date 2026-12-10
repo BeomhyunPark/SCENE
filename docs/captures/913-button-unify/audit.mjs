@@ -2,7 +2,7 @@
 // button, input, select, textarea, [role=button], [role=tab], 공용 Select 트리거의 높이·둥글기를 모으고 규칙에서 벗어난 것을 센다.
 // 사용: node audit.mjs <appUrl> <out.json>   (VITE_API_MOCK=1 목업 위에서만)
 //
-// 규칙(2026-12-10 사용자 결정): 모든 화면·크기에서 컨트롤 높이는 기본 36 · 촘촘한 자리 28 두 단계, 둥글기 8(칩 999).
+// 규칙(2026-12-10 사용자 결정): 모든 화면·크기에서 컨트롤 높이는 기본 32 · 촘촘한 자리 28 두 단계, 둥글기 8(칩 999).
 // 한 줄에 나란히 놓인 컨트롤은 같은 높이여야 한다(세로 가운데가 4px 안, 가로 간격 24px 안인 이웃).
 // "컨트롤처럼 보이는 것"만 잰다: 테두리나 바탕이 있는 버튼, 글자 입력 칸, 선택 칸.
 import { createRequire } from "node:module";
@@ -69,7 +69,7 @@ for (const [sz, opts] of Object.entries({ d: { viewport: { width: 1440, height: 
   const go = (to) => page.evaluate((p) => { history.pushState({}, "", p); dispatchEvent(new PopStateEvent("popstate")); }, to);
   const visit = async (name, path) => { await go(path); await page.waitForTimeout(1000); result[`${name}@${sz}`] = await page.evaluate(collect); };
   await page.goto(`${APP}/login`);
-  await page.waitForFunction(() => window.sceneMock?.schedule);
+  await page.waitForFunction(() => window.sceneMock?.schedule && navigator.serviceWorker?.controller, null, { timeout: 20000 });
   await visit("login", "/login");
   const ids = await page.evaluate(async ({ EVENT, OWNER }) => {
     const { schedule, operator, demo } = window.sceneMock;
@@ -117,7 +117,7 @@ for (const [key, items] of Object.entries(result)) {
   // 한 줄 비교에는 도구 묶음 안 버튼도 넣는다(묶음 높이 = 버튼 높이).
   const rowItems = items.filter((it) => it.kind !== "textarea" && (!it.inner || /scene-button/.test(it.cls)));
   for (const it of live) {
-    const want = it.kind === "chip" ? [28] : [36, 28];
+    const want = it.kind === "chip" ? [28] : [32, 28];
     const badH = !want.includes(it.h);
     const badR = !(it.r === 8 || it.r >= 100 || (it.kind === "chip" && it.r >= 14));
     if (badH || badR) off.push({ screen: key, ...it, want: want.join("/"), why: [badH ? `h${it.h}` : "", badR ? `r${it.r}` : ""].filter(Boolean).join(" ") });

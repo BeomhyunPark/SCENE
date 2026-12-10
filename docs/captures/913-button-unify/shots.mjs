@@ -53,7 +53,7 @@ for (const [sz, opts] of Object.entries(sizes)) {
     await page.screenshot({ path: `${outDir}/${name}-${theme}-${sz}.png`, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(height, full) } });
   };
   await page.goto(`${APP}/login`);
-  await page.waitForFunction(() => window.sceneMock?.schedule);
+  await page.waitForFunction(() => window.sceneMock?.schedule && navigator.serviceWorker?.controller, null, { timeout: 20000 });
   if (want("login")) await shot("login");
   const itemId = await page.evaluate(async ({ EVENT, OWNER }) => {
     const { schedule, operator, demo } = window.sceneMock;
