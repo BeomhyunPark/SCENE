@@ -40,6 +40,13 @@ public final class AuditActions {
    */
   public static final String EVENT_DATES_SHIFTED = "EVENT_DATES_SHIFTED";
 
+  /**
+   * A new event was made from a past event's settings (#965, DEC-113). Written on the new event.
+   * Details are {@code sourceEventId} and the copied counts {@code fields}, {@code scheduleItems},
+   * {@code tasks}, {@code groups} and {@code rooms}.
+   */
+  public static final String EVENT_COPIED = "EVENT_COPIED";
+
   /** Details carry the new version only. The retrospective text is never audited. */
   public static final String EVENT_RETROSPECTIVE_UPDATED = "EVENT_RETROSPECTIVE_UPDATED";
 

@@ -393,6 +393,40 @@ curl -sS \
 - `ACTIVE` 행사의 새 시작일이 오늘(Asia/Seoul)보다 뒤면 `DRAFT`로 돌아가고 `lifecycleVersion`이 1 오르며 audit `EVENT_RETURNED_TO_DRAFT`가 남는다([행사 `PATCH`](#patch-apiv1operatoreventseventid)의 "진행 중 행사의 시작일을 미룰 때"와 같다, DEC-111 §7). 응답의 `lifecycleStatus`가 새 값이다. 체크인 확인은 위의 `confirmCheckInReset` 하나다.
 - 감사 로그 `EVENT_DATES_SHIFTED`: `fromStartDate`, `fromEndDate`, `startDate`, `endDate`, `shiftDays`(옮긴 날 수, 당기면 음수), `movedAnswers`, `notified`, `cancelledCheckIns`. 행사 기록(`GET …/history`)에 `kind: "EVENT_DATES_SHIFTED"`, 묶음 `PUBLICATION`, `changedFields: ["2027-01-22~2027-01-24", "2027-02-26~2027-02-28"]`(전, 후)로 한 줄 보인다.
 
+### `POST /api/v1/operator/events/{eventId}/copies`
+
+지난 행사(`{eventId}`, 원본)의 설정을 가져와 같은 조직에 새 행사를 만든다(#965, DEC-113). 새 행사는 `DRAFT`이고 신청을 받지 않는 상태로 시작한다.
+
+```json
+{ "name": "2028 겨울 수련회", "startDate": "2028-01-21", "endDate": "2028-01-23", "place": "새 수련원", "eventType": "RETREAT", "groups": true, "rooms": false }
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| `name` | 필수. 행사 만들기와 같다(1–200자) |
+| `startDate`, `endDate` | 필수 `YYYY-MM-DD`. 가져온 날짜가 이 기간으로 옮겨 가므로 비울 수 없다. 없거나 형식이 틀리면 `400`(필드 그 키), 종료일이 시작일보다 앞이면 `400`(필드 `endDate`). 원본에 신청서 설정이 있고 새 기간이 설정 카드 한도(DEC-070, 최대 일수)를 넘으면 `400`(필드 `endDate`) |
+| `place`, `eventType` | 선택. 행사 만들기와 같다. 원본 값을 저절로 쓰지 않는다(화면이 원본 값으로 채워 보낸다) |
+| `groups`, `rooms` | 선택 불리언(없으면 `false`). `true`면 조 이름·순서, 방(이름·위치·정원·성별)을 가져온다. 배정은 가져오지 않는다 |
+| 그 밖의 키 | `400`이고 필드는 그 키다 |
+
+권한: 원본을 읽을 수 있고(유효한 `EVENT_READ`, 또는 조직의 모든 행사를 보는 OWNER·ADMIN) 그 조직에서 행사를 만들 수 있는 사람(활성 조직 OWNER·ADMIN, DEC-077). 원본을 볼 수 없으면 `404 RESOURCE_NOT_FOUND`(휴지통 행사 포함), 볼 수 있지만 행사를 만들 수 없으면 `403 FORBIDDEN`. 플랜 한도는 행사 만들기와 같다(`PLAN_LIMIT_REACHED`). 원본의 상태는 묻지 않는다(`ENDED`·`ARCHIVED`도 된다). 원본의 개인정보가 지워졌어도 설정은 가져온다(설정 표만 읽는다).
+
+성공 `201`은 새 행사의 상세(`GET …/events/{eventId}`와 같은 모양)다. `Location` 헤더는 없다. 만든 사람이 새 행사의 OWNER가 되고 조직 알림 "행사를 만들었어요"가 행사 만들기와 같이 남는다.
+
+한 트랜잭션에서 아래를 모두 하거나 하나도 하지 않는다. 원본은 바뀌지 않는다.
+
+| 가져오는 것 | 방법 |
+| --- | --- |
+| 신청서 | 설정 카드, 질문 전부(시스템·자동·직접 만든 질문, 9종, 보기, 조건부 표시, 숨김, 순서), 완료 안내. 질문은 새 id를 받고 `showWhen`(질문·보기)의 `fieldId`도 새 id를 가리킨다. 그 뒤 설정을 새 기간으로 다시 저장한다(`PATCH` 기간 변경과 같은 길): 일차 표가 새 일수에 맞춰지고 날짜 문구·묶음·`generatedFor`·도착 시각 범위가 새 날짜가 된다. `acceptingApplications`는 `false`, `acceptingEdits`는 기본값, 신청 기간(`opensAt`·`closesAt`)은 비운다 |
+| 일정표 작업본 | 항목은 일차로 저장되므로 그대로 새 기간에 놓인다. 새 기간보다 뒤 일차의 항목은 가져오지 않는다. 신청서 설정을 다시 저장할 때 식사·집회 칸이 설정 저장과 같이 맞춰진다(DEC-090). 직접 지운 식사·집회 칸 기록도 가져온다. 항목 `version`은 1, 작성자는 복사한 사람이다. 공개본은 가져오지 않는다(새 행사에는 공개가 없다) |
+| 준비 업무 | 취소(`CANCELLED`)를 뺀 업무의 제목·설명·날짜·시각과 체크 항목. 상태는 `TODO`, 담당자·완료 정보는 비우고 체크 항목은 모두 풀린다. 날짜는 두 시작일의 차이만큼 옮긴다. 원본에 시작일이 없으면 날짜·시각을 비운다 |
+| 조(선택) | 이름과 순서. 조원·조장·공개본은 없다 |
+| 방(선택) | 이름·위치·정원·성별 보기와 순서. 배정·공개본은 없다 |
+
+가져오지 않는 것: 참가자·참가자 세션·입장 코드, 신청·답·운영 메모, 체크인, 조·방 배정과 공개본, 일정 공개본, 공지, 알림, 회고, 감사 로그·행사 기록, 운영 멤버·초대·개인 권한, 참가 현황 시트, 참가자 화면 설정(`event_participant_settings`).
+
+감사 로그 `EVENT_COPIED`(새 행사): `sourceEventId`, `fields`, `scheduleItems`, `tasks`, `groups`, `rooms`(가져온 수). 행사 기록(`GET …/history`)에는 보이지 않는다.
+
 ### 행사 휴지통 (#888)
 
 조직 OWNER·ADMIN(행사를 만들 수 있는 사람)만 쓴다. 조직에 없는 사람은 404 `RESOURCE_NOT_FOUND`, 떠난 멤버는 403 `NOT_A_MEMBER`, 그 밖의 멤버(행사 OWNER 포함)는 403 `FORBIDDEN`이다. 휴지통에 든 행사는 목록·상세·하위 경로·참가자 경로·입장 코드에서 모두 404로 빠진다.
