@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type ClipboardEvent as ReactClipboardEvent,
+  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -16,7 +17,8 @@ import { StateStatus } from "./StateStatus";
 import { Link } from "react-router";
 import type { TableRow } from "../../api/applications";
 import { cellKey, type CellFormat } from "../../api/rosterSheet";
-import { address, columnLetter, FUNCTION_NAMES, shiftFormula } from "./formula";
+import { address, columnLetter, formulaRefs, FUNCTION_NAMES, pointRef, quoteSheet, REF_COLORS, refColorIndexes, shiftFormula, type RefMark } from "./formula";
+import type { FormulaDraft, Point, PointFrom, Pointing } from "./pointing";
 import {
   editedText,
   isAdded,
@@ -40,7 +42,10 @@ type Range = { top: number; bottom: number; left: number; right: number };
 /** One line of the grid body: a group header or a sheet row at flat index `index`. */
 type Line = { kind: "group"; key: string; label: string; count: number; open: boolean } | { kind: "row"; ref: SheetRowRef; index: number };
 
-type Editing = { r: number; c: number; text: string; bar: boolean; start: string };
+type Editing = { r: number; c: number; text: string; bar: boolean; start: string; point?: Point | null };
+/** A reference of the formula being typed, drawn on one row of the sheet (#946). */
+type CellMark = { c1: number; c2: number; top: boolean; bottom: boolean; color: string; pointing: boolean };
+const NO_MARKS: CellMark[] = [];
 type Menu = { x: number; y: number; kind: "column" | "row" | "cell"; c: number; r: number } | null;
 
 export type Freeze = { cols: number; rows: number };
@@ -89,6 +94,7 @@ export function SheetGrid({
   onRules,
   free = false,
   label = "신청자 명단",
+  pointing,
 }: {
   eventId: string;
   columns: ColumnDef[];
@@ -126,6 +132,8 @@ export function SheetGrid({
   free?: boolean;
   /** The grid's name for screen readers. */
   label?: string;
+  /** Clicking cells into formulas, also from another tab (#946). */
+  pointing?: Pointing;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [active, setActive] = useState<Cell>({ r: 0, c: 0 });
@@ -141,6 +149,9 @@ export function SheetGrid({
   const sheet = useRef<HTMLDivElement>(null);
   const focusAfterMove = useRef(false);
   const clip = useRef<{ text: string; raw: string[][]; origin: Cell } | null>(null);
+  const barInput = useRef<HTMLInputElement>(null);
+  /** Where the caret goes in the editor after a reference was clicked into it. */
+  const caretAfter = useRef<number | null>(null);
   const [port, setPort] = useState({ top: 0, height: 0 });
   const [headH, setHeadH] = useState(36);
 
@@ -651,17 +662,225 @@ export function SheetGrid({
     window.addEventListener("mouseup", onUp);
   }
 
+  // --- Pointing (#946): clicking cells, ranges and columns into the formula being typed. ---
+
+  /** The formula typed on another tab while this one is open, shown in this tab's formula bar. */
+  const remote = pointing?.draft && pointing.draft.home !== pointing.tabKey ? pointing.draft : null;
+  const tabKey = pointing?.tabKey ?? "";
+  /** The formula being typed that this sheet points into, if any. */
+  const live = editing?.text.startsWith("=") ? { text: editing.text, point: editing.point ?? null } : remote ? { text: remote.text, point: remote.point } : null;
+  const latest = useRef({ editing, remote });
+  const gone = useRef(false);
+  useLayoutEffect(() => {
+    latest.current = { editing, remote };
+  });
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
+
+  /** The caret in the editor the formula is typed in. */
+  function caretIn(text: string): number {
+    const el = document.activeElement;
+    if ((el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) && el.matches(".sheet-editor, .sheet-bar__input")) return el.selectionStart ?? text.length;
+    return text.length;
+  }
+
+  /** The reference from one cell (or column) to another, with this tab's name when the formula is another tab's. */
+  function refText(from: PointFrom, to: PointFrom): string {
+    const prefix = remote && pointing ? `${quoteSheet(pointing.tabName)}!` : "";
+    const left = Math.min(from.c, to.c);
+    const right = Math.max(from.c, to.c);
+    if (from.r === null || to.r === null) return `${prefix}${columnLetter(left)}:${columnLetter(right)}`;
+    if (from.r === to.r && from.c === to.c) return prefix + address(to.c, rowNumber(to.r));
+    const a = rowNumber(from.r);
+    const b = rowNumber(to.r);
+    return `${prefix}${address(left, Math.min(a, b))}:${address(right, Math.max(a, b))}`;
+  }
+
+  /**
+   * Puts the reference from `from` to `to` into the formula being typed: in place of the one a
+   * click just put there, or at the caret where a reference can go. `drag` replaces the pointed
+   * reference whatever the caret, while a range is dragged out. False when nothing went in.
+   */
+  function pointTo(from: PointFrom, to: PointFrom, drag = false): boolean {
+    const { editing: typed, remote: away } = latest.current;
+    const base = typed ?? away;
+    if (!base || !base.text.startsWith("=")) return false;
+    const point = base.point ?? null;
+    // A reference put in a moment ago, before the editor drew it, counts with its caret after it.
+    const caret = drag && point ? point.end : (caretAfter.current ?? caretIn(base.text));
+    const next = pointRef(base.text, caret, refText(from, to), point);
+    if (!next) return false;
+    const pointed: Point = { ...next.pointed, from, tab: tabKey };
+    caretAfter.current = pointed.end;
+    if (typed) {
+      const after = { ...typed, text: next.text, point: pointed };
+      latest.current = { editing: after, remote: null };
+      setEditing(after);
+    } else if (away && pointing) {
+      const after = { ...away, text: next.text, point: pointed, caret: pointed.end };
+      latest.current = { editing: null, remote: after };
+      pointing.setDraft(after);
+    }
+    return true;
+  }
+
+  /** Where a shift+click stretches the pointed reference from. */
+  function pointStart(to: PointFrom, extend: boolean): PointFrom {
+    const point = (latest.current.editing ?? latest.current.remote)?.point;
+    if (extend && point && point.tab === tabKey && (point.from.r === null) === (to.r === null)) return point.from;
+    return to;
+  }
+
+  /** Dragging after clicking a cell into a formula stretches the reference to a range (D9:D12). */
+  function startPointDrag(start: Cell) {
+    let last = start;
+    const onMoveEvent = (moveEvent: MouseEvent) => {
+      if ((moveEvent.buttons & 1) === 0) {
+        onUp();
+        return;
+      }
+      const el = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)?.closest<HTMLElement>("tbody [data-r]");
+      if (!el || !sheet.current?.contains(el)) return;
+      const r = Number(el.dataset.r);
+      const c = Number(el.dataset.c);
+      if (r === last.r && c === last.c) return;
+      last = { r, c };
+      pointTo(start, { r, c }, true);
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMoveEvent);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMoveEvent);
+    window.addEventListener("mouseup", onUp);
+  }
+
+  // The caret goes right after a reference clicked into the editor, which keeps the focus.
+  useLayoutEffect(() => {
+    const at = caretAfter.current;
+    if (at === null) return;
+    if (!editing && !remote) {
+      caretAfter.current = null;
+      return;
+    }
+    const el = editing && !editing.bar ? sheet.current?.querySelector<HTMLTextAreaElement>(".sheet-editor") : barInput.current;
+    if (!el) return;
+    caretAfter.current = null;
+    if (document.activeElement !== el) el.focus({ preventScroll: true });
+    el.setSelectionRange(at, at);
+  });
+
+  // A formula typed on another tab is typed on in this tab's formula bar.
+  const remoteOn = !!remote;
+  useLayoutEffect(() => {
+    if (!remoteOn || !latest.current.remote) return;
+    caretAfter.current = latest.current.remote.caret;
+    barInput.current?.focus({ preventScroll: true });
+    barInput.current?.setSelectionRange(caretAfter.current, caretAfter.current);
+    caretAfter.current = null;
+  }, [remoteOn]);
+
+  function restoreDraft(r: number, c: number, draft: FormulaDraft) {
+    if (draft.end === "commit") move({ r: r + 1, c }, false);
+    else if (draft.end === "cancel") move({ r, c }, false);
+    else {
+      setAnchor(null);
+      setActive({ r, c });
+      setEditing({ r, c, text: draft.text, bar: draft.bar, start: draft.start, point: draft.point });
+    }
+  }
+
+  // Back on the tab of a formula typed elsewhere: it goes back in its cell, saved or dropped if asked.
+  const homeDraft = pointing?.draft && pointing.draft.home === pointing.tabKey ? pointing.draft : null;
+  useLayoutEffect(() => {
+    if (!homeDraft || !pointing) return;
+    pointing.setDraft(null);
+    const r = flat.findIndex((ref) => ref.key === homeDraft.rowKey);
+    const c = columns.findIndex((column) => column.id === homeDraft.colId);
+    if (r < 0 || c < 0) return;
+    if (homeDraft.end === "commit" && homeDraft.text !== rawOf(r, c)) editor.commit([{ ...keyOf(r, c), text: homeDraft.text }], book);
+    if (!homeDraft.end) caretAfter.current = homeDraft.caret;
+    // The draft comes back once, from another tab's event; its cell is found only now that this tab is drawn.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    restoreDraft(r, c, homeDraft);
+    // Only when a draft comes back; the rest is read as it is then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [homeDraft]);
+
+  // The formula typed here right now, for the tab bar to carry over to another tab.
+  useLayoutEffect(() => {
+    if (!pointing) return;
+    pointing.offer(
+      editing && editing.text.startsWith("=") && flat[editing.r] && columns[editing.c]
+        ? {
+            home: tabKey,
+            rowKey: flat[editing.r].key,
+            colId: columns[editing.c].id,
+            text: editing.text,
+            start: editing.start,
+            bar: editing.bar,
+            caret: editing.text.length,
+            point: editing.point ?? null,
+          }
+        : null,
+    );
+  });
+
+  // The references of the formula being typed, coloured, drawn on the cells of this tab (#946).
+  const refMarks = useMemo(() => {
+    if (!live) return null;
+    const marks = formulaRefs(live.text);
+    return marks.length > 0 ? { marks, colors: refColorIndexes(marks) } : null;
+  }, [live?.text]); // eslint-disable-line react-hooks/exhaustive-deps
+  const livePoint = live?.point ?? null;
+  const rowMarks = useMemo(() => {
+    const out = new Map<number, CellMark[]>();
+    if (!refMarks || flat.length === 0) return out;
+    const tabName = (pointing?.tabName ?? "").toLowerCase();
+    refMarks.marks.forEach((mark: RefMark, at) => {
+      const here = mark.sheet === undefined ? !remote : mark.sheet.toLowerCase() === tabName;
+      if (!here || mark.c1 > columns.length - 1) return;
+      const color = REF_COLORS[refMarks.colors[at]];
+      const isPointed = !!livePoint && livePoint.start === mark.start && livePoint.end === mark.end;
+      const c2 = Math.min(mark.c2, columns.length - 1);
+      flat.forEach((ref, index) => {
+        const n = ref.number - 1;
+        if (mark.r1 !== null && (n < mark.r1 || n > mark.r2!)) return;
+        const cell: CellMark = {
+          c1: mark.c1,
+          c2,
+          top: mark.r1 === null ? index === 0 : n === mark.r1,
+          bottom: mark.r1 === null ? index === flat.length - 1 : n === mark.r2,
+          color,
+          pointing: isPointed,
+        };
+        const list = out.get(index);
+        if (list) list.push(cell);
+        else out.set(index, [cell]);
+      });
+    });
+    return out;
+  }, [refMarks, livePoint, flat, columns.length, remote, pointing?.tabName]);
+
   // Stable handlers so a memoized row re-renders only when its own cells change.
   type Handlers = { pick: (r: number, c: number, extend: boolean, event: ReactMouseEvent) => void; open: (r: number, c: number) => void };
   const handlers = useRef<Handlers>({ pick: () => {}, open: () => {} });
   useLayoutEffect(() => {
     handlers.current.pick = (r, c, extend, event) => {
-      // While a formula is typed, a click puts the cell's address in it.
-      if (editing && editing.text.startsWith("=") && (editing.r !== r || editing.c !== c)) {
+      // While a formula is typed, a click puts the cell's address in it, or moves the one it just put there (#946).
+      if ((editing || remote) && !(editing && editing.r === r && editing.c === c) && pointTo(pointStart({ r, c }, extend), { r, c })) {
         event.preventDefault();
-        setEditing({ ...editing, text: editing.text + address(c, rowNumber(r)) });
+        if (event.type === "mousedown") {
+          swallowNextClick();
+          if (!extend && (event.currentTarget as HTMLElement).dataset.r !== undefined) startPointDrag({ r, c });
+        }
         return;
       }
+      if (remote) pointing?.commitDraft();
       if (editing) commitEdit();
       setMenu(null);
       if (extend) setAnchor((before) => before ?? cur);
@@ -671,6 +890,8 @@ export function SheetGrid({
       if (!extend && event.type === "mousedown" && (event.currentTarget as HTMLElement).dataset.r !== undefined) startDrag({ r, c });
     };
     handlers.current.open = (r, c) => {
+      // A double click while pointing is two clicks into the formula, not a new edit.
+      if (remote || editing?.text.startsWith("=")) return;
       if (!lockOf(r, c)) {
         startEdit(r, c);
         return;
@@ -700,8 +921,9 @@ export function SheetGrid({
   const total = GUTTER + columns.reduce((sum, column) => sum + width(column), 0);
   const activeRef = flat[cur.r];
   const activeColumn = columns[cur.c];
-  const barText = editing ? editing.text : flat.length > 0 && activeColumn ? rawOf(cur.r, cur.c) : "";
-  const barLocked = flat.length === 0 || !activeColumn ? "칸을 골라 주세요." : lockOf(cur.r, cur.c);
+  const barText = editing ? editing.text : remote ? remote.text : flat.length > 0 && activeColumn ? rawOf(cur.r, cur.c) : "";
+  const barLocked = remote ? null : flat.length === 0 || !activeColumn ? "칸을 골라 주세요." : lockOf(cur.r, cur.c);
+  const barColors = refMarks && (remote || editing?.bar) ? refMarks : null;
   const shownNotice = editor.notice || notice;
 
   const fillArea = fill ?? null;
@@ -729,11 +951,13 @@ export function SheetGrid({
         handleC={!editing && editor.mayWrite && index === range.bottom ? range.right : -1}
         editing={editing && editing.r === index && !editing.bar ? editing : null}
         choices={editing && editing.r === index ? editor.choicesFor(columns[editing.c]) : null}
+        marks={rowMarks.get(index) ?? NO_MARKS}
+        colors={editing && editing.r === index && !editing.bar ? refMarks : null}
         onPick={pick}
         onOpen={open}
         onMenu={menuAt}
         onFillStart={startFill}
-        onEditChange={(text) => setEditing((before) => (before ? { ...before, text } : before))}
+        onEditChange={(text) => setEditing((before) => (before ? { ...before, text, point: null } : before))}
         onEditKey={(event) => {
           if (event.key === "Enter" && !event.altKey) {
             event.preventDefault();
@@ -749,7 +973,7 @@ export function SheetGrid({
         onEditBlur={() => {
           // A click on another cell commits through pick; a click elsewhere commits here.
           setTimeout(() => {
-            if (!sheet.current?.contains(document.activeElement)) commitEdit();
+            if (!gone.current && !sheet.current?.contains(document.activeElement)) commitEdit();
           }, 0);
         }}
         onChoose={(text) => {
@@ -853,31 +1077,48 @@ export function SheetGrid({
         <span className="sheet-bar__fx" aria-hidden="true">
           fx
         </span>
-        <input
-          className="sheet-bar__input"
-          aria-label="수식 입력줄"
-          value={barText}
-          readOnly={!!barLocked}
-          title={barLocked ?? undefined}
-          onFocus={() => {
-            if (!barLocked && !editing) setEditing({ r: cur.r, c: cur.c, text: rawOf(cur.r, cur.c), bar: true, start: rawOf(cur.r, cur.c) });
-          }}
-          onChange={(event) => setEditing((before) => (before ? { ...before, text: event.target.value } : before))}
-          onKeyDown={(event) => {
-            if (!editing) return;
-            if (event.key === "Enter") {
-              event.preventDefault();
-              commitEdit({ r: cur.r + 1, c: cur.c });
-            } else if (event.key === "Escape") {
-              event.preventDefault();
-              cancelEdit();
-            } else if (event.key === "Tab") {
-              event.preventDefault();
-              commitEdit({ r: cur.r, c: cur.c + 1 });
-            }
-          }}
-          onBlur={() => editing?.bar && commitEdit()}
-        />
+        <span className="sheet-bar__field">
+          <input
+            ref={barInput}
+            className={barColors ? "sheet-bar__input has-colors" : "sheet-bar__input"}
+            aria-label="수식 입력줄"
+            value={barText}
+            readOnly={!!barLocked}
+            title={barLocked ?? undefined}
+            data-point-end={(editing?.bar ? editing.point : remote?.point)?.end}
+            onFocus={() => {
+              if (!barLocked && !editing && !remote) setEditing({ r: cur.r, c: cur.c, text: rawOf(cur.r, cur.c), bar: true, start: rawOf(cur.r, cur.c) });
+            }}
+            onChange={(event) => {
+              const text = event.target.value;
+              if (remote && pointing) pointing.setDraft({ ...remote, text, point: null, caret: event.target.selectionStart ?? text.length });
+              else setEditing((before) => (before ? { ...before, text, point: null } : before));
+            }}
+            onKeyDown={(event) => {
+              if (remote && pointing) {
+                // A formula from another tab is saved, or dropped, back on its own tab.
+                if (event.key === "Enter" || event.key === "Tab" || event.key === "Escape") {
+                  event.preventDefault();
+                  pointing.endDraft(event.key === "Escape" ? "cancel" : "commit");
+                }
+                return;
+              }
+              if (!editing) return;
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commitEdit({ r: cur.r + 1, c: cur.c });
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                cancelEdit();
+              } else if (event.key === "Tab") {
+                event.preventDefault();
+                commitEdit({ r: cur.r, c: cur.c + 1 });
+              }
+            }}
+            onBlur={() => editing?.bar && commitEdit()}
+          />
+          {barColors ? <FormulaColors text={barText} marks={barColors.marks} colors={barColors.colors} className="sheet-colors sheet-colors--bar" /> : null}
+        </span>
       </div>
 
       <div ref={sheet} className={`roster__sheet roster__sheet--${density} sheet-scroll`}>
@@ -921,6 +1162,7 @@ export function SheetGrid({
                   selected={c >= range.left && c <= range.right && range.top === 0 && range.bottom === lastRow}
                   dragging={dragColumn === column.id}
                   onSort={(add) => onSort(column.id, add)}
+                  onPoint={(extend) => (editing || remote ? pointTo(pointStart({ r: null, c }, extend), { r: null, c }) : false)}
                   onSelect={(extend) => {
                     if (extend) setAnchor((before) => before ?? { r: 0, c: cur.c });
                     else setAnchor({ r: 0, c });
@@ -1044,6 +1286,66 @@ export function SheetGrid({
         {shownNotice}
       </p>
     </div>
+  );
+}
+
+/**
+ * The formula being typed with each reference in its colour (#946), laid over the editor whose own
+ * text is see-through, and scrolled with it.
+ */
+function FormulaColors({ text, marks, colors, className }: { text: string; marks: RefMark[]; colors: number[]; className: string }) {
+  const mirror = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = mirror.current;
+    const input = el?.previousElementSibling;
+    if (!el || !(input instanceof HTMLElement)) return;
+    const sync = () => {
+      el.scrollLeft = input.scrollLeft;
+      el.scrollTop = input.scrollTop;
+    };
+    sync();
+    const events = ["scroll", "input", "keyup", "keydown", "select", "mouseup", "focus"];
+    events.forEach((name) => input.addEventListener(name, sync));
+    return () => events.forEach((name) => input.removeEventListener(name, sync));
+  }, []);
+  useLayoutEffect(() => {
+    const el = mirror.current;
+    const input = el?.previousElementSibling;
+    if (el && input instanceof HTMLElement) el.scrollLeft = input.scrollLeft;
+  });
+  const parts: ReactNode[] = [];
+  let at = 0;
+  marks.forEach((mark, i) => {
+    if (mark.start > at) parts.push(text.slice(at, mark.start));
+    parts.push(
+      <span key={i} style={{ color: REF_COLORS[colors[i]] }}>
+        {text.slice(mark.start, mark.end)}
+      </span>,
+    );
+    at = mark.end;
+  });
+  if (at < text.length) parts.push(text.slice(at));
+  return (
+    <span ref={mirror} className={className} aria-hidden="true">
+      {parts}
+      {"\u200b"}
+    </span>
+  );
+}
+
+/** The click that ends a press used for pointing does not also press what is under it. */
+function swallowNextClick() {
+  const swallow = (click: MouseEvent) => {
+    click.preventDefault();
+    click.stopPropagation();
+  };
+  window.addEventListener(
+    "mouseup",
+    () => {
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
+    },
+    { once: true },
   );
 }
 
@@ -1370,6 +1672,8 @@ const SheetLine = memo(function SheetLine({
   handleC,
   editing,
   choices,
+  marks,
+  colors,
   onPick,
   onOpen,
   onMenu,
@@ -1397,6 +1701,10 @@ const SheetLine = memo(function SheetLine({
   handleC: number;
   editing: Editing | null;
   choices: string[] | null;
+  /** References of the formula being typed that fall on this row. */
+  marks: CellMark[];
+  /** The references of the formula typed in a cell of this row, to colour its text. */
+  colors: { marks: RefMark[]; colors: number[] } | null;
   onPick: (r: number, c: number, extend: boolean, event: ReactMouseEvent) => void;
   onOpen: (r: number, c: number) => void;
   onMenu: (kind: "row" | "cell", r: number, c: number, event: ReactMouseEvent) => void;
@@ -1459,6 +1767,8 @@ const SheetLine = memo(function SheetLine({
             handle={handleC === c}
             editing={editing && editing.c === c ? editing : null}
             choices={editing && editing.c === c ? choices : null}
+            marks={marks.length > 0 ? marks.filter((mark) => c >= mark.c1 && c <= mark.c2) : NO_MARKS}
+            colors={editing && editing.c === c ? colors : null}
             onPick={onPick}
             onOpen={onOpen}
             onMenu={onMenu}
@@ -1487,6 +1797,7 @@ function HeaderCell({
   selected,
   dragging,
   onSort,
+  onPoint,
   onSelect,
   onMenu,
   onResizeStart,
@@ -1507,6 +1818,8 @@ function HeaderCell({
   selected: boolean;
   dragging: boolean;
   onSort: (add: boolean) => void;
+  /** While a formula is typed, a press on the column puts it in (C:C); false when it did not. */
+  onPoint: (extend: boolean) => boolean;
   onSelect: (extend: boolean) => void;
   onMenu: (event: ReactMouseEvent) => void;
   onResizeStart: (event: ReactPointerEvent<HTMLSpanElement>) => void;
@@ -1529,6 +1842,13 @@ function HeaderCell({
         .join(" ") || undefined}
       style={frozen ? { left } : undefined}
       draggable={!free && column.id !== "person"}
+      onMouseDownCapture={(event) => {
+        if (event.button !== 0 || (event.target as HTMLElement).closest(".roster__resize")) return;
+        if (!onPoint(event.shiftKey)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        swallowNextClick();
+      }}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", column.id);
@@ -1620,6 +1940,8 @@ function DataCell({
   handle,
   editing,
   choices,
+  marks,
+  colors,
   onPick,
   onOpen,
   onMenu,
@@ -1650,6 +1972,8 @@ function DataCell({
   handle: boolean;
   editing: Editing | null;
   choices: string[] | null;
+  marks: CellMark[];
+  colors: { marks: RefMark[]; colors: number[] } | null;
   onPick: (r: number, c: number, extend: boolean, event: ReactMouseEvent) => void;
   onOpen: (r: number, c: number) => void;
   onMenu: (kind: "row" | "cell", r: number, c: number, event: ReactMouseEvent) => void;
@@ -1707,7 +2031,28 @@ function DataCell({
     },
     onDoubleClick: () => onOpen(r, c),
   };
-  const fillHandle = handle ? <span className="sheet-handle" aria-hidden="true" onPointerDown={onFillStart} /> : null;
+  const fillHandle = (
+    <>
+      {handle ? <span className="sheet-handle" aria-hidden="true" onPointerDown={onFillStart} /> : null}
+      {marks.map((mark, at) => (
+        <span
+          key={at}
+          aria-hidden="true"
+          className={[
+            "sheet-ref",
+            mark.pointing ? "is-pointing" : "",
+            mark.top ? "sheet-ref--t" : "",
+            mark.bottom ? "sheet-ref--b" : "",
+            c === mark.c1 ? "sheet-ref--l" : "",
+            c === mark.c2 ? "sheet-ref--r" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          style={{ "--ref": mark.color } as CSSProperties}
+        />
+      ))}
+    </>
+  );
   if (editing) {
     // Every option at first, as a dropdown; then the ones that match what is typed.
     const typed = editing.text === editing.start ? "" : editing.text.toLowerCase();
@@ -1717,8 +2062,9 @@ function DataCell({
     return (
       <td {...common} title={undefined}>
         <textarea
-          className="sheet-editor"
+          className={colors ? "sheet-editor has-colors" : "sheet-editor"}
           aria-label={`${column.label} 고치기`}
+          data-point-end={editing.point?.end}
           autoFocus
           rows={1}
           value={editing.text}
@@ -1742,6 +2088,7 @@ function DataCell({
             event.currentTarget.setSelectionRange(length, length);
           }}
         />
+        {colors ? <FormulaColors text={editing.text} marks={colors.marks} colors={colors.colors} className="sheet-colors sheet-colors--cell" /> : null}
         {filtered && filtered.length > 0 ? (
           <span className="sheet-choices" role="listbox" aria-label="보기">
             {filtered.map((choice) => (

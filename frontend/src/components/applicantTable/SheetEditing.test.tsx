@@ -220,4 +220,82 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
     expect(text.split("\n")).toHaveLength(3);
     expect(text.split("\n").every((line) => line.split("\t").length === 2)).toBe(true);
   });
+
+  it("moves the reference a click put into a formula instead of adding more, and marks the references (#946)", async () => {
+    seedDemoRoster(3);
+    await login({ userId: OWNER });
+    openApp();
+    await screen.findByRole("grid", { name: "신청자 명단" });
+    fireEvent.click(screen.getByRole("button", { name: "시트 추가" }));
+    const grid = await screen.findByRole("grid", { name: "시트1" });
+    const editor = () => within(grid).getByRole("textbox") as HTMLTextAreaElement;
+
+    fireEvent.mouseDown(cellAt(grid, 0, 0));
+    fireEvent.keyDown(cellAt(grid, 0, 0), { key: "=" });
+    expect(editor()).toHaveValue("=");
+    // Clicking around moves the one reference.
+    for (const [r, c] of [[1, 1], [2, 2], [8, 5]]) fireEvent.mouseDown(cellAt(grid, r, c));
+    expect(editor()).toHaveValue("=F9");
+    // Shift+click stretches it to a range, a column letter puts in the column.
+    fireEvent.mouseDown(cellAt(grid, 11, 3), { shiftKey: true });
+    expect(editor()).toHaveValue("=D9:F12");
+    expect(cellAt(grid, 8, 3).querySelector(".sheet-ref")).toHaveClass("is-pointing", "sheet-ref--t", "sheet-ref--l");
+    expect(cellAt(grid, 11, 5).querySelector(".sheet-ref")).toHaveClass("sheet-ref--b", "sheet-ref--r");
+    expect(cellAt(grid, 12, 3).querySelector(".sheet-ref")).toBeNull();
+    fireEvent.mouseDown(within(grid).getByRole("button", { name: "G열 선택" }));
+    fireEvent.mouseUp(window);
+    expect(editor()).toHaveValue("=G:G");
+
+    // After typing an operator the next click adds a reference; the earlier one stays, solid.
+    fireEvent.change(editor(), { target: { value: "=G:G+" } });
+    fireEvent.mouseDown(cellAt(grid, 0, 2));
+    expect(editor()).toHaveValue("=G:G+C1");
+    expect(cellAt(grid, 4, 6).querySelector(".sheet-ref")).not.toHaveClass("is-pointing");
+    expect(cellAt(grid, 0, 2).querySelector(".sheet-ref")).toHaveClass("is-pointing");
+    // The text shows each reference in its colour.
+    const colored = [...grid.querySelectorAll<HTMLElement>(".sheet-colors span")];
+    expect(colored.map((span) => span.textContent)).toEqual(["G:G", "C1"]);
+    expect(colored[0].style.color).not.toBe(colored[1].style.color);
+
+    // After a typed value a click leaves the formula, as in Sheets.
+    fireEvent.change(editor(), { target: { value: "=G:G+C1*2" } });
+    fireEvent.mouseDown(cellAt(grid, 5, 5));
+    expect(within(grid).queryByRole("textbox")).toBeNull();
+    await waitFor(() => expect(sheetDoc().tabs[0].cells["r:1|c:1"]?.v).toBe("=[[c:7]]:[[c:7]]+[[c:3@r:1]]*2"));
+    expect(grid.querySelector(".sheet-ref")).toBeNull();
+  });
+
+  it("points at another tab's cells mid-formula and saves the formula back in its cell (#946)", async () => {
+    seedDemoRoster(3);
+    await login({ userId: OWNER });
+    openApp();
+    await screen.findByRole("grid", { name: "신청자 명단" });
+    const tabs = screen.getByRole("tablist", { name: "시트" });
+    fireEvent.click(screen.getByRole("button", { name: "시트 추가" }));
+    let grid = await screen.findByRole("grid", { name: "시트1" });
+
+    fireEvent.mouseDown(cellAt(grid, 0, 0));
+    fireEvent.keyDown(cellAt(grid, 0, 0), { key: "=" });
+    fireEvent.change(within(grid).getByRole("textbox"), { target: { value: "=COUNTA(" } });
+    const roster = within(tabs).getByRole("tab", { name: "참가자" });
+    fireEvent.mouseDown(roster);
+    fireEvent.click(roster);
+    grid = await screen.findByRole("grid", { name: "신청자 명단" });
+    const bar = screen.getByRole("textbox", { name: "수식 입력줄" });
+    expect(bar).toHaveValue("=COUNTA(");
+    fireEvent.mouseDown(cellAt(grid, 0, 0));
+    fireEvent.mouseDown(cellAt(grid, 1, 0));
+    expect(bar).toHaveValue("=COUNTA(참가자!A2");
+    // Another tab's reference is drawn on that tab.
+    expect(cellAt(grid, 1, 0).querySelector(".sheet-ref")).toHaveClass("is-pointing");
+    fireEvent.mouseDown(within(grid).getByRole("button", { name: "A열 선택" }));
+    fireEvent.mouseUp(window);
+    expect(bar).toHaveValue("=COUNTA(참가자!A:A");
+    fireEvent.change(bar, { target: { value: "=COUNTA(참가자!A:A)" } });
+    fireEvent.keyDown(bar, { key: "Enter" });
+
+    grid = await screen.findByRole("grid", { name: "시트1" });
+    expect(cellAt(grid, 0, 0)).toHaveTextContent("3");
+    await waitFor(() => expect(sheetDoc().tabs[0].cells["r:1|c:1"]?.v).toBe("=COUNTA([[roster!person]]:[[roster!person]])"));
+  });
 });
