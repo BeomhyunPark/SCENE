@@ -105,6 +105,20 @@ export function updateEvent(eventId: string, input: UpdateEventInput): Promise<E
   return apiRequest<EventDetail>(`/api/v1/operator/events/${eventId}`, { method: "PATCH", body: input });
 }
 
+/**
+ * POST /api/v1/operator/events/{eventId}/shift-dates (#916). Moves the whole period to a new start and
+ * keeps its length, also after applications came in; the server moves the setup, the arrival and
+ * departure answers, and tells participants. Current check-ins are cancelled with the move and need
+ * `confirmCheckInReset`; without it the answer is `409 CONFIRMATION_REQUIRED` with `checkedInCount`.
+ * `409 EVENT_PERIOD_LOCKED` carries `reason` (`NO_PERIOD`, `DAYS_CHANGED`).
+ */
+export function shiftEventDates(eventId: string, startDate: string, confirmCheckInReset: boolean): Promise<EventDetail> {
+  return apiRequest<EventDetail>(`/api/v1/operator/events/${eventId}/shift-dates`, {
+    method: "POST",
+    body: { startDate, confirmCheckInReset },
+  });
+}
+
 /** One line of the organization's event trash (#888). */
 export type TrashedEvent = {
   eventId: string;

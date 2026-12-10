@@ -67,6 +67,23 @@
       AND status IN ('SUBMITTED', 'WITHDRAWN')
   </select>
 
+  <!--
+    #916: the date shift holds the form row for update; a participant's submit or edit holds it for
+    share before reading the questions, so the two never overlap. Participants do not wait on each
+    other.
+  -->
+  <select id="lockForUpdate" resultType="java.lang.Integer">
+    SELECT 1 FROM forms
+    WHERE id = #{formId} AND space_id = #{spaceId} AND event_id = #{eventId}
+    FOR UPDATE
+  </select>
+
+  <select id="lockForShare" resultType="java.lang.Integer">
+    SELECT 1 FROM forms
+    WHERE id = #{formId} AND space_id = #{spaceId} AND event_id = #{eventId}
+    FOR SHARE
+  </select>
+
   <select id="maxPosition" resultType="int">
     SELECT COALESCE(MAX(position), -1)
     FROM fields

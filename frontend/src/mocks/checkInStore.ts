@@ -417,6 +417,29 @@ function logsOf(eventId: string): Log[] {
 }
 
 /** Arrival time of a participant for the 참가 현황 table (#308), or null when not checked in. */
+/** People checked in now; a date shift cancels them after a confirm (#916). */
+export function checkedInCount(eventId: string): number {
+  return rowsOf(eventId).filter((row) => row.status === "CHECKED_IN").length;
+}
+
+/** Cancels every current check-in with `reason`, like `CheckInReset.cancelAll` (#916). */
+export function cancelAllCheckIns(eventId: string, actorId: string, reason: string): number {
+  const at = new Date().toISOString();
+  const current = rowsOf(eventId).filter((row) => row.status === "CHECKED_IN");
+  for (const row of current) {
+    Object.assign(row, { status: "CANCELLED", cancelledAt: at, cancelledBy: actorId, cancelReason: reason });
+    logsOf(eventId).push({
+      key: `reset:${crypto.randomUUID()}`,
+      checkInId: row.checkInId,
+      participantId: row.participantId,
+      action: "CANCELLED",
+      actorId,
+      at,
+    });
+  }
+  return current.length;
+}
+
 export function checkedInAtOf(eventId: string, participantId: string): string | null {
   const row = currentRow(eventId, participantId);
   return row?.status === "CHECKED_IN" ? row.checkedInAt : null;
