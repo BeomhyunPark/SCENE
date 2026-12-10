@@ -1,6 +1,7 @@
 import { CheckInCard } from "./cards/CheckInCard";
 import { EventHeadCard } from "./cards/EventHeadCard";
 import { GroupCard } from "./cards/GroupCard";
+import { InstallHint } from "./InstallHint";
 import { LatestNoticesCard } from "./cards/LatestNoticesCard";
 import { NowNextCard } from "./cards/NowNextCard";
 import { RoomCard } from "./cards/RoomCard";
@@ -16,6 +17,7 @@ export function HomeTab() {
   const { features } = useParticipantFeed();
   return (
     <div className="participant-home">
+      <InstallHint />
       <EventHeadCard />
       {features?.schedule ? <NowNextCard /> : null}
       {features?.notices ? <LatestNoticesCard /> : null}
