@@ -46,6 +46,10 @@ public class OperatorLeaveService {
       item.put("eventId", event.eventId());
       item.put("isOwner", event.owner());
       item.put("handoverAccepted", event.handoverAccepted());
+      // The event that makes LAST_OWNER: no other OWNER to hand it to yet, so the screen can name it.
+      item.put(
+          "lastOwner",
+          event.owner() && !event.handoverAccepted() && event.otherOwners() == 0);
       item.put("openTasks", event.openTasks());
       events.add(item);
     }

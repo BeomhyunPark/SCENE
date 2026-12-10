@@ -6,6 +6,8 @@ export type LeaveEvent = {
   eventId: string;
   isOwner: boolean;
   handoverAccepted: boolean;
+  /** OWNER with no other OWNER and no accepted handover: the event behind `LAST_OWNER`. */
+  lastOwner: boolean;
   openTasks: number;
 };
 
@@ -82,6 +84,7 @@ function parseEvent(value: unknown): LeaveEvent {
     eventId: value.eventId,
     isOwner: value.isOwner,
     handoverAccepted: value.handoverAccepted,
+    lastOwner: value.lastOwner === true,
     openTasks: value.openTasks,
   };
 }
