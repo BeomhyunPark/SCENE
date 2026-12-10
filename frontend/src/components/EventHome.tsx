@@ -1,3 +1,4 @@
+import { enabledFeatures } from "../api/eventFeatures";
 import { useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
@@ -49,6 +50,8 @@ function EventHomeBody({
   const context = eventContext(event);
   const status = event.lifecycleStatus;
   const closed = status === "ENDED" || status === "ARCHIVED";
+  // Cards follow the features on for this event (#1005), like the menu.
+  const features = enabledFeatures(event);
 
   return (
     <OperatorShell
@@ -68,7 +71,7 @@ function EventHomeBody({
           {context ? <p className="event-home__facts">{context}</p> : null}
           <span className="event-home__badge">{lifecycleLabel(status)}</span>
         </div>
-        {closed ? (
+        {closed && features.has("wrapup") ? (
           <section className="event-home__ended">
             <div>
               <h2 className="event-home__section-title">{status === "ARCHIVED" ? "보관된 행사예요" : "행사가 종료됐어요"}</h2>
@@ -82,7 +85,7 @@ function EventHomeBody({
         {/* One strip of counts that are also the ways in: the sidebar hides under 1024px (#286, C4). */}
         <SummaryCards event={event} />
         <div className="event-home__columns">
-          {closed ? null : <NowTasks eventId={eventId} />}
+          {closed || !features.has("tasks") ? null : <NowTasks eventId={eventId} />}
           {closed ? null : <UpcomingSchedule eventId={eventId} />}
           {/* 운영진 공지 (DEC-082 §5): every state, an archived event reads. */}
           <StaffNoticesCard eventId={eventId} />
@@ -141,7 +144,8 @@ const LOADING = "불러오는 중";
 
 function SummaryCards({ event }: { event: EventDetail }) {
   const eventId = event.eventId;
-  const checkInsOpen = event.lifecycleStatus === "ACTIVE";
+  const features = enabledFeatures(event);
+  const checkInsOpen = event.lifecycleStatus === "ACTIVE" && features.has("checkin");
   const applications = useQuery({
     queryKey: queryKeys.applicationSummary(eventId),
     queryFn: ({ signal }) => getApplicationSummary(eventId, signal),
@@ -151,7 +155,7 @@ function SummaryCards({ event }: { event: EventDetail }) {
     queryFn: ({ signal }) => getCheckInSummary(eventId, signal),
     enabled: checkInsOpen,
   });
-  const tasks = useTasks(eventId);
+  const tasks = useTasks(eventId, features.has("tasks"));
   const schedule = useSchedule(eventId);
   const notifications = useQuery({
     queryKey: [...queryKeys.operatorNotifications(eventId), "home"],
@@ -208,7 +212,7 @@ function SummaryCards({ event }: { event: EventDetail }) {
   }
 
   // 도착 counts sit on the 현장 운영 cell, so 참가자 keeps the attendance split and no number shows twice.
-  const active = event.lifecycleStatus === "ACTIVE";
+  const active = checkInsOpen;
   let field = { value: EMPTY, detail: LOADING };
   if (checkIns.isError) field = { value: EMPTY, detail: FAILED };
   else if (checkIns.data?.dateBlock) {
@@ -221,7 +225,7 @@ function SummaryCards({ event }: { event: EventDetail }) {
   } else if (checkIns.data) {
     field = { value: `${checkIns.data.checkedIn} / ${checkIns.data.total}`, detail: `미도착 ${checkIns.data.notCheckedIn}` };
   }
-  const cells = active ? 5 : 4;
+  const cells = 3 + (active ? 1 : 0) + (features.has("tasks") ? 1 : 0);
 
   return (
     <section className="event-home__stats" aria-label="운영 요약" style={{ "--cells": cells } as CSSProperties}>
@@ -233,7 +237,7 @@ function SummaryCards({ event }: { event: EventDetail }) {
         </Link>
       </div>
       {active ? <SummaryLink to={`/events/${eventId}/field`} label="현장 운영" {...field} /> : null}
-      <SummaryLink to={`/events/${eventId}/tasks`} label="준비 업무" {...work} />
+      {features.has("tasks") ? <SummaryLink to={`/events/${eventId}/tasks`} label="준비 업무" {...work} /> : null}
       <SummaryLink to={`/events/${eventId}/schedule`} label="일정표" {...plan} />
       <SummaryLink to={`/events/${eventId}/notifications`} label="변경 요청" {...changes} />
     </section>
@@ -241,10 +245,11 @@ function SummaryCards({ event }: { event: EventDetail }) {
 }
 
 /** Same request and cache entry as the 준비 업무 screen's first page. */
-function useTasks(eventId: string) {
+function useTasks(eventId: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.tasks(eventId, 0),
     queryFn: () => listTasks(eventId, { page: 0, size: 50 }),
+    enabled,
   });
 }
 

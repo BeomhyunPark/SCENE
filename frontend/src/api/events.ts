@@ -28,6 +28,11 @@ export type EventDetail = EventListItem & {
   /** The organization that runs the event (#387). An event-only collaborator sees it too. */
   spaceId: string;
   spaceName: string;
+  /**
+   * Features turned on for this event (#1003). Absent until the server stores them: read it only
+   * through `enabledFeatures()` in eventFeatures.ts, which treats absent as all on.
+   */
+  features?: string[];
 };
 
 export type OperatorEventRole = "OWNER" | "MANAGER" | "STAFF";

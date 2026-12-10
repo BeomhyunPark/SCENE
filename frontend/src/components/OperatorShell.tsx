@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
+import { useQuery } from "@tanstack/react-query";
 import symbol from "../assets/scene-symbol-header.svg";
 import caret from "../assets/event-nav/caret.svg";
 import { OperatorBottomNav } from "./OperatorBottomNav";
@@ -8,6 +9,10 @@ import { OperatorNav } from "./OperatorNav";
 import { badgeText } from "../api/operatorNotifications";
 import { useOperatorUpdatesPolling, useOperatorUpdatesValue } from "./useOperatorUpdates";
 import { useOrgNotifications } from "./useOrgNotifications";
+import { FeatureOff } from "./FeatureOff";
+import { enabledFeatures, featureOfPath } from "../api/eventFeatures";
+import { getEvent } from "../api/events";
+import { queryKeys } from "../api/queryKeys";
 import "./OperatorShell.css";
 
 // The start-up from /login/done plays once per history entry, even if the shell mounts again
@@ -74,7 +79,18 @@ export function OperatorShell({
   const notificationsBadge = updates ? badgeText(updates.notifications.unreadCount) : null;
   // Outside an event an organization OWNER also gets 알림 with the organization's unread count (#604).
   const orgNotifications = useOrgNotifications(!eventName);
-  const menu = { eventName, eventHref, spaceName, notificationsBadge, orgNotifications };
+  // Features on for this event (#1005): the page has usually loaded the event already, so this reads the
+  // cache. Until it answers every feature counts as on, so nothing flickers out for an existing event.
+  const eventQuery = useQuery({
+    queryKey: queryKeys.event(eventId ?? ""),
+    queryFn: () => getEvent(eventId ?? ""),
+    enabled: Boolean(eventId),
+  });
+  const features = eventId && eventQuery.data ? enabledFeatures(eventQuery.data) : undefined;
+  const { pathname } = useLocation();
+  const offFeature = eventHref && features ? featureOfPath(eventHref, pathname) : null;
+  const showOff = offFeature !== null && features !== undefined && !features.has(offFeature);
+  const menu = { eventName, eventHref, spaceName, notificationsBadge, orgNotifications, features };
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const boot = useBootEntrance();
   const drawerId = useId();
@@ -148,9 +164,9 @@ export function OperatorShell({
               {eventName ? <p className="operator-shell__event">{eventName}</p> : null}
             </div>
           </div>
-          {action}
+          {showOff ? null : action}
         </header>
-        {children}
+        {showOff && eventId && offFeature ? <FeatureOff eventId={eventId} feature={offFeature} /> : children}
       </main>
       <OperatorBottomNav menu={menu} drawerId={drawerId} menuOpen={menuOpen} onOpenMenu={openMenu} />
       <OperatorMenuDrawer id={drawerId} open={menuOpen} onClose={() => setMenuOpen(false)} menu={menu} />
