@@ -9,6 +9,7 @@ import {
   type InvitationAcceptance,
   type InvitationPreview,
 } from "../api/invitations";
+import { chooseSpace } from "../api/currentSpace";
 import { reloadQuery } from "../api/queryClient";
 import {
   acceptSpaceInvitation,
@@ -100,8 +101,12 @@ function InvitationSession({ token }: { token: string }) {
       setAcceptFailure(null);
       setAccepted(result.outcome);
       setAcceptance(result);
-      // The new membership changes the space list that /events and /settings read.
-      if (space) void queryClient.invalidateQueries({ queryKey: queryKeys.spaces });
+      if (space) {
+        // Open the organization just joined, not the one picked before or the operator's own.
+        if ("spaceId" in result && typeof result.spaceId === "string") chooseSpace(result.spaceId);
+        // The new membership changes the space list that /events and /settings read.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.spaces });
+      }
       // The event now appears under 협력 중인 행사 on /events (#387).
       else void queryClient.invalidateQueries({ queryKey: queryKeys.allOperatedEvents });
     },
