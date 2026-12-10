@@ -523,7 +523,7 @@
   color: var(--color-text-primary);
   font: var(--scene-body-m);
   background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border-field);
   border-radius: 8px;
 }
 
@@ -558,7 +558,7 @@
 
 .event-home__invite .event-home__address {
   width: 100%;
-  border-color: var(--color-border-control);
+  border-color: var(--color-border-field);
   border-radius: 8px;
 }
 

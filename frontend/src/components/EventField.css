@@ -125,7 +125,7 @@
   width: 100%;
   height: 52px;
   padding: 0 14px 0 46px;
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border-field);
   border-radius: 10px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
@@ -598,7 +598,7 @@ button.event-field__row-main {
   width: 100%;
   margin-top: 6px;
   padding: 10px 12px;
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border-field);
   border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);

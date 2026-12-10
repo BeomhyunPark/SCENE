@@ -333,7 +333,7 @@
 
 .setup-card__sample-chip {
   padding: 4px 10px;
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border-field);
   border-radius: 8px;
   background: var(--color-bg-surface);
 }
@@ -355,7 +355,7 @@
   width: 100%;
   box-sizing: border-box;
   padding: 8px 10px;
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border-field);
   border-radius: 8px;
   font: var(--scene-body-m);
   letter-spacing: 0;
@@ -372,7 +372,7 @@
   width: 100%;
   box-sizing: border-box;
   padding: 8px 10px;
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border-field);
   border-radius: 8px;
   font: var(--scene-body-m);
   letter-spacing: 0;
