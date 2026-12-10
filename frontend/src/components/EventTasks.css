@@ -114,6 +114,21 @@
   font-variant-numeric: tabular-nums;
 }
 
+.event-tasks__assignee {
+  display: flex;
+}
+
+.event-tasks__assignee-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.event-tasks__assignee-more {
+  flex: none;
+  white-space: pre;
+}
+
 .event-tasks__meta {
   min-width: 0;
   overflow: hidden;
