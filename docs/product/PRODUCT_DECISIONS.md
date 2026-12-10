@@ -4526,7 +4526,7 @@ main 병합 뒤 캡처와 화면 요소 목록을 본 사용자 결정(조율 �
 | 숙소 배정 근거 `room_assignments.basis`(밤 번호·칸 id), 조·숙소 공개본 | 번호 | 그대로 |
 | 준비 업무 `tasks.start_date`·`due_date`·시각 | 절대 날짜 | 그대로. 행사 기간과 따로 정한 날이다(DEC-092 표) |
 | 명단 시트 `event_roster_sheets.doc` | 운영자가 쓴 글 | 그대로 |
-| 체크인 `checkins`·`checkin_logs` | 일어난 시각 | 기록이 있으면 옮기지 않는다(아래 2) |
+| 체크인 `checkins`·`checkin_logs` | 일어난 시각 | 지금 체크인된 것을 모두 취소한다(아래 2-1). 지운 것은 없다 |
 | 공지·알림·감사·기록·세션·초대 등의 시각 | 일어난 때 | 그대로 |
 
 #### Decision
@@ -4536,13 +4536,13 @@ main 병합 뒤 캡처와 화면 요소 목록을 본 사용자 결정(조율 �
    - 행사가 `ENDED`·`ARCHIVED`: `409 EVENT_ENDED`·`EVENT_ARCHIVED`(#802 쓰기 잠금과 같다). `DRAFT`·`ACTIVE`에서만 옮긴다.
    - 지금 시작일이나 종료일이 없음: `409 EVENT_PERIOD_LOCKED`, `reason: "NO_PERIOD"`. 처음 날짜를 넣는 것은 `PATCH`가 맡는다(#907).
    - 함께 보낸 `endDate`가 같은 일수가 아님: `409 EVENT_PERIOD_LOCKED`, `reason: "DAYS_CHANGED"`.
-   - 체크인 기록이 하나라도 있음(취소된 것 포함): `409 EVENT_PERIOD_LOCKED`, `reason: "CHECKED_IN"`. 행사가 이미 시작된 것이다.
    - 같은 시작일: `200`이고 아무것도 바뀌지 않는다(알림·기록 없음).
+2-1. **체크인은 막지 않고 초기화한다(사용자 결정 2026-12-10, 조정 세션 전달).** 날짜가 옮겨지면 그 전의 도착 확인은 무효다. 지금 `CHECKED_IN`인 사람이 한 명이라도 있으면 요청에 `"confirmCheckInReset": true`가 있어야 하고, 없으면 `409 CONFIRMATION_REQUIRED`와 `checkedInCount`다(조·숙소 공개의 `confirmUnassigned` 관례). 확인이 있으면 같은 트랜잭션에서 모두 취소한다. 취소는 데스크 취소와 같은 방식(DEC-071 §4)이다: `checkins`가 `CANCELLED`(사유 "행사 날짜 변경"), `checkin_logs` `CANCELLED` 행(서버 키 `reset:<uuid>`), 감사 `CHECKIN_CANCELLED`. 이미 취소된 것은 세지 않는다. 로직은 `CheckInReset` 한 곳에 두어 시작일을 미루는 상태 전이(DEC-111, #919)가 다시 쓴다. #916은 상태 전이를 만들지 않는다. 참가자별 취소(#915 `WithdrawnCheckIns`)와는 다른 진입점이다.
 3. **한 트랜잭션에서 모두 옮기거나 하나도 옮기지 않는다.** 행사 행 → 신청서 행 순서로 잠근다(`FOR UPDATE`). 운영자 신청 수정·직접 추가·취소, 체크인, 설정 저장은 이미 행사 행을 잠근다. 참가자 쪽 신청·재신청·수정은 질문을 읽기 전에 신청서 행을 공유 잠금(`FOR SHARE`)으로 잡아, 이동이 끝난 뒤 새 범위로 검사받거나 이동보다 먼저 끝나 함께 옮겨진다. 참가자끼리는 서로 기다리지 않는다(위 결정 표 3의 "같은 순간 신청 하나가 옛 기간 답으로 남는" 경합을 이 명령에서는 닫는다).
 4. **옮기는 순서.** 행사 기간을 저장하고, 신청서 설정이 있으면 일차 표를 그대로 둔 채 설정 저장을 한 번 더 한다(§3과 같은 길, 잠긴 신청서여도 일수가 같아 질문 유형·조건·보기 id가 바뀌지 않는다). 그다음 현재 신청(`SUBMITTED`·`WITHDRAWN`)의 도착·출발 시각 답을 옮긴다. 취소된 신청도 다시 신청하면 그 답이 돌아오므로 현재 답으로 본다.
 5. **알림.** 기존 `SCHEDULE_CHANGED`(일정 화면으로 감, 웹 푸시 대상)를 다시 쓴다. 제목 "행사 날짜가 바뀌었어요", 본문 "2월 26일 (금) ~ 2월 28일 (일)". 받는 사람은 `SUBMITTED` 신청이 있는 참가자 전부(공지 대상 "전체"와 같다). 참가자 피드 `home`·`schedule`이 오른다. 공개된 일정은 다시 공개하지 않아도 새 날짜로 보인다(§7).
 6. **이력.** 감사 기록 `EVENT_DATES_SHIFTED`에 옮긴 사람·시각(행의 열), 전후 기간, 일수 차이, 옮긴 답 수, 알림 수를 남긴다. 행사 "기록"(DEC-094)에 한 줄 "행사 날짜 이동 · 1/22~1/24 → 2/26~2/28"이 "공개" 묶음으로 보인다. 참가자 답에는 새 판을 만들지 않는다(참가자가 고친 것이 아니고, 판이 늘면 "신청 수정" 알림·기록이 사람 수만큼 생긴다).
-7. **화면.** 신청서가 잠긴(신청이 들어온) 행사의 행사 정보에서 기간 칸은 시작일 하나와 "날짜 옮기기" 버튼이다. 시작일을 고르면 종료일이 같은 일수로 따라 보인다. 버튼은 확인 창을 열고, 창에는 "1월 22일 (금) ~ 1월 24일 (일) → 2월 26일 (금) ~ 2월 28일 (일)"과 "일정·신청 답이 함께 옮겨지고 참가자에게 알림이 가요." 한 줄, "옮기기"·"취소"다. 체크인이 시작된 행사는 "체크인이 시작돼서 날짜를 옮길 수 없어요."를 보인다. 장소는 지금처럼 "저장"으로 따로 저장한다. 신청이 없는 행사는 지금 화면 그대로다.
+7. **화면.** 신청서가 잠긴(신청이 들어온) 행사의 행사 정보에서 기간 칸은 시작일 하나와 "날짜 옮기기" 버튼이다. 시작일을 고르면 종료일이 같은 일수로 따라 보인다. 버튼은 확인 창을 열고, 창에는 "1월 22일 (금) ~ 1월 24일 (일) → 2월 26일 (금) ~ 2월 28일 (일)"과 "일정·신청 답이 함께 옮겨지고 참가자에게 알림이 가요." 한 줄, 체크인된 사람이 있으면 "체크인 N명이 취소돼요." 한 줄, "옮기기"·"취소"다. 장소는 지금처럼 "저장"으로 따로 저장한다. 신청이 없는 행사는 지금 화면 그대로다.
 
 #### 판단 (가장 작고 안전한 쪽, PR에서 확인)
 
@@ -4552,11 +4552,11 @@ main 병합 뒤 캡처와 화면 요소 목록을 본 사용자 결정(조율 �
 | 2 | 지난 판 답과 수정 이력 | 그대로, 이동은 기록 한 줄 | 모두 옮김 | 참가자 상세의 지난 판은 옛 날짜로 보인다(그때 받은 답) |
 | 3 | 직접 만든 날짜 질문 | 그대로 | 범위 안이면 옮김 | 행사 일정과 관련된 직접 질문이면 운영자가 범위를 고쳐야 한다 |
 | 4 | 알림 종류 | `SCHEDULE_CHANGED` 재사용 | 새 종류 `EVENT_DATES_CHANGED` | 새 종류는 화면 이동·푸시 목록·DB 값이 함께 늘어난다 |
-| 5 | 체크인 기록 기준 | 취소된 것 포함 하나라도 | 지금 체크인된 사람만 | 시험 체크인을 취소해도 막힌다. 행사 전 리허설 데이터는 신청 전에 지운다(운영 기준) |
+| 5 | 체크인 기록이 있을 때 | ~~막음~~ → 확인 후 모두 취소(사용자 결정 2026-12-10) | 막음 | 이미 도착한 사람은 새 날짜에 다시 체크인한다. 이력은 남는다 |
 
 #### Consequence
 
-서버 `EventDateShiftService`(새), `OperatorFormService.followShift`, `FormRepository.lockForUpdate`·`lockForShare`, `PublicApplicationService.submit`·`ParticipantApplicationService.edit`의 공유 잠금, `AnswerMapper.shiftDates`, `AuditActions.EVENT_DATES_SHIFTED`, 기록 `HistoryQueryMapper`. 계약 [backend/docs/api.md](../../backend/docs/api.md) "`POST …/shift-dates`". 화면 `EventInfoForm`(날짜 옮기기·확인 창), `eventHistory.ts`. 테스트 `EventDateShiftHttpIT`, `EventInfoForm.test.tsx`.
+서버 `EventDateShiftService`(새), `CheckInReset`(새), `OperatorFormService.followShift`, `FormRepository.lockForUpdate`·`lockForShare`, `PublicApplicationService.submit`·`ParticipantApplicationService.edit`의 공유 잠금, `AnswerMapper.shiftDates`, `AuditActions.EVENT_DATES_SHIFTED`, 기록 `HistoryQueryMapper`. 계약 [backend/docs/api.md](../../backend/docs/api.md) "`POST …/shift-dates`". 화면 `EventInfoForm`(날짜 옮기기·확인 창), `eventHistory.ts`. 테스트 `EventDateShiftHttpIT`, `EventInfoForm.test.tsx`.
 
 ## DEC-093 — 참가자 화면은 홈 화면에 추가할 수 있고, 서버에 닿지 않으면 이 휴대폰이 마지막으로 받은 홈·일정·공지·도착 QR을 보인다
 
