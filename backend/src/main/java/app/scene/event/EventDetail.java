@@ -7,7 +7,7 @@ import java.util.UUID;
 /**
  * Event read and name-patch body. Contact stays off. Absent period, place, and type are null. The
  * space id and name tell an event-only collaborator which organization runs it (#387). {@code
- * features} are the keys of the features that are on (DEC-119, #1003).
+ * features} are the keys of the features that are on (DEC-120, #1003).
  */
 public record EventDetail(
     UUID eventId,

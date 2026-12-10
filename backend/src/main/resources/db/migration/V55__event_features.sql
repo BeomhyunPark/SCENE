@@ -1,4 +1,4 @@
--- DEC-119 (#1003, #1004): the features each event uses. A row means the feature is on; turning it
+-- DEC-120 (#1003, #1004): the features each event uses. A row means the feature is on; turning it
 -- off deletes the row and keeps the feature's own data. The base menus (home, participation,
 -- notices, schedule, operators, settings) are not features and have no row.
 

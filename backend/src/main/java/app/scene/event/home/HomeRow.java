@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /**
  * Event, form notice, whether the participant has a SUBMITTED application, and the event's features
- * that are on as comma-separated keys, or null when none is (DEC-119).
+ * that are on as comma-separated keys, or null when none is (DEC-120).
  */
 public record HomeRow(
     UUID eventId,

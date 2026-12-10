@@ -142,7 +142,7 @@ public class EventCopyService {
       throw new IllegalStateException("event owner was not stored");
     }
     Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
-    // DEC-119: the new event uses the same features as the source.
+    // DEC-120: the new event uses the same features as the source.
     features.copy(spaceId, sourceEventId, eventId, actorId, now);
 
     int fields = 0;

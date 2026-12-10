@@ -279,11 +279,11 @@ curl -sS \
 
 없는 기간·장소·유형은 `null`이다. `spaceId`·`spaceName`은 그 행사를 운영하는 조직이다(#387). 조직 멤버가 아닌 협력자도 어느 조직 행사인지 알 수 있게 둔다. 멤버·다른 행사·연락처는 없다(DEC-060). 감사 로그와 권한 override는 만들지 않는다.
 
-`features`는 그 행사에서 켠 기능의 키다([행사 기능](#행사-기능), DEC-119). 순서는 늘 `groups`, `rooms`, `meals`, `rides`, `checkin`, `tasks`, `wrapup`이고 꺼진 것은 빠진다. 지금은 새 행사가 일곱 기능을 모두 켠 채 만들어진다(#1007에서 유형 추천으로 바뀐다). 복제한 행사는 원래 행사의 기능을 가져온다. 상세·수정·날짜 옮기기·복제 응답이 모두 이 필드를 갖는다.
+`features`는 그 행사에서 켠 기능의 키다([행사 기능](#행사-기능), DEC-120). 순서는 늘 `groups`, `rooms`, `meals`, `rides`, `checkin`, `tasks`, `wrapup`이고 꺼진 것은 빠진다. 지금은 새 행사가 일곱 기능을 모두 켠 채 만들어진다(#1007에서 유형 추천으로 바뀐다). 복제한 행사는 원래 행사의 기능을 가져온다. 상세·수정·날짜 옮기기·복제 응답이 모두 이 필드를 갖는다.
 
 ### 행사 기능
 
-행사마다 켠 기능이다(DEC-119, #1003). 뼈대 메뉴(홈·참가 현황·공지·일정표·운영자·설정)는 기능이 아니라 늘 있다. 키는 `groups`(조 편성), `rooms`(숙소), `meals`(식수 현황), `rides`(차량), `checkin`(현장 체크인·떠남·귀가 확인), `tasks`(준비 업무), `wrapup`(설문·회고)이다.
+행사마다 켠 기능이다(DEC-120, #1003). 뼈대 메뉴(홈·참가 현황·공지·일정표·운영자·설정)는 기능이 아니라 늘 있다. 키는 `groups`(조 편성), `rooms`(숙소), `meals`(식수 현황), `rides`(차량), `checkin`(현장 체크인·떠남·귀가 확인), `tasks`(준비 업무), `wrapup`(설문·회고)이다.
 
 | 경로 | 뜻 |
 | --- | --- |
@@ -2160,7 +2160,7 @@ CSRF가 필요하다.
 - `event.status`는 `DRAFT`·`ACTIVE`·`ENDED`·`ARCHIVED`다. `startDate`·`endDate`·`place`는 없으면 `null`이다. `timeZone`은 설정 `scene.participant.zone`(기본 `Asia/Seoul`)이다.
 - `participant.name`은 지금 이름이다. `applicationStatus`는 `SUBMITTED` 또는 `NONE`(지금 `SUBMITTED` 신청이 없음)이다. 실제로는 `SUBMITTED` 신청이 없으면 세션 조회가 먼저 `401`이므로(DEC-084 §4) `NONE`은 나오지 않는다.
 - `completionNotice`는 신청서(행사당 하나)의 **지금** 완료 안내 문자열이고 없으면 `null`이다. 모양은 [`PUT …/completion-notice`](#put-apiv1operatoreventseventidformsformidcompletion-notice)와 같고 글자 그대로 그린다.
-- `features`: 행사 유형이 `RETREAT`·`CAMP`면 `schedule`·`notices`·`groups`·`rooms`, 그 밖과 유형 없음은 `schedule`·`notices`만 켠다. `mealOrder`는 유형 기본값으로 켜지 않는다: 식사 순서는 1월 범위 밖이라(DEC-086 보류, 2026-11-20) **1월에는 쓰지 않는다. 키는 응답에 남는다**(늘 `false`). 그와 상관없이 그 영역의 갱신 값(아래 `participant_feed_versions`)이 0보다 크면(무엇이든 공개된 적이 있으면) 켠다. 다만 운영자가 [행사 기능](#행사-기능)에서 `groups`·`rooms`·`rides`를 끄면 그 영역은 위 규칙과 상관없이 꺼진다(DEC-119). #1003 전에 있던 행사는 모든 기능이 켜져 있어 응답이 전과 같다.
+- `features`: 행사 유형이 `RETREAT`·`CAMP`면 `schedule`·`notices`·`groups`·`rooms`, 그 밖과 유형 없음은 `schedule`·`notices`만 켠다. `mealOrder`는 유형 기본값으로 켜지 않는다: 식사 순서는 1월 범위 밖이라(DEC-086 보류, 2026-11-20) **1월에는 쓰지 않는다. 키는 응답에 남는다**(늘 `false`). 그와 상관없이 그 영역의 갱신 값(아래 `participant_feed_versions`)이 0보다 크면(무엇이든 공개된 적이 있으면) 켠다. 다만 운영자가 [행사 기능](#행사-기능)에서 `groups`·`rooms`·`rides`를 끄면 그 영역은 위 규칙과 상관없이 꺼진다(DEC-120). #1003 전에 있던 행사는 모든 기능이 켜져 있어 응답이 전과 같다.
 - 전화·숫자 6자리·접근 키·다른 참가자 정보는 없다.
 
 ### `GET /api/v1/participant/updates`
@@ -2948,6 +2948,108 @@ CSRF가 필요하다.
 | `UNKNOWN` | 체크인 없음, 참석 칸을 모른다(식수 현황의 `unknown`에서 도착한 사람을 뺀 수) | `null` |
 
 `arrival` 거르기는 서버가 맞는 사람을 모두 읽은 뒤 메모리에서 쪽을 나눈다(행사 한 개 수백 명 기준).
+
+### `GET /api/v1/operator/events/{eventId}/name-tags`
+
+명찰([#963](https://github.com/BeomhyunPark/SCENE/issues/963), 명찰 편집기 [#990](https://github.com/BeomhyunPark/SCENE/issues/990), [DEC-119](../../docs/product/PRODUCT_DECISIONS.md) Follow-up)이다. 편집기 미리보기와 인쇄가 한 번에 읽는다. 쪽 나누기가 없다. 새 테이블이 없다.
+
+권한은 유효 `PARTICIPANT_READ`(OWNER·MANAGER 기본)이거나 조직 OWNER·ADMIN이다. 아니면 `403 FORBIDDEN`이다. 다른 행사·없는 행사는 `404 RESOURCE_NOT_FOUND`다. 행사 상태와 상관없이 읽는다.
+
+`200`, `Cache-Control: no-store`
+
+```json
+{
+  "groupsPublishedAt": "2026-12-20T09:00:00Z",
+  "groups": [{ "groupId": "…", "name": "11조", "count": 4 }],
+  "items": [
+    {
+      "participantId": "…",
+      "name": "김하늘",
+      "cohort": "94",
+      "group": { "groupId": "…", "name": "11조" },
+      "role": "LEADER"
+    }
+  ]
+}
+```
+
+- `items`는 `SUBMITTED` 신청이 있는 참가자다([체크인 명단](#get-apiv1operatoreventseventidcheck-in-roster)과 같은 대상. 취소된 신청은 없다). 순서는 가장 최근 조 공개본의 조 순서, 조 안은 이름순, 조가 없는 사람은 맨 뒤이고 거기서도 이름순이다.
+- `group`은 가장 최근 조 공개본의 조다. 작업본은 읽지 않는다. 공개한 적이 없거나 배정되지 않았으면 `null`이고, 공개한 적이 없으면 `groupsPublishedAt`도 `null`이다.
+- `role`은 그 공개본의 조장(`LEADER`)·부조장(`DEPUTY`, DEC-112)이고 아니면 `null`이다.
+- QR 값과 방은 담지 않는다(사용자 결정 2026-12-10). 전화번호·신청 답·운영 메모도 없다.
+- `groups`는 `items`에 한 명 이상 있는 공개본의 조를 공개본 순서로 담는다. "조 하나만" 거르기에 쓴다.
+
+열 때마다 audit `NAME_TAGS_READ`(detail `count`, 이름 없음)가 한 줄 남는다. 거부된 요청은 남기지 않는다.
+
+### 명찰 템플릿
+
+행사마다 명찰 디자인 하나([#990](https://github.com/BeomhyunPark/SCENE/issues/990), DEC-119 Follow-up). 화면이 이 JSON 하나로 편집·미리보기·인쇄를 그린다. 참가자 정보는 담지 않는다(그릴 때 `GET …/name-tags`로 변수를 채운다). 저장은 낙관적 버전이다. 테이블 `name_tag_templates`(V54).
+
+권한은 읽기·쓰기 모두 `GET …/name-tags`와 같다(유효 `PARTICIPANT_READ` 또는 조직 OWNER·ADMIN). 다른 행사·없는 행사는 `404`.
+
+**복제 대상 후보:** 지난 행사에서 설정을 가져오는 기능([#965](https://github.com/BeomhyunPark/SCENE/issues/965), PR #976)이 이 템플릿을 통째로 복사하면 된다(참가자 정보와 행사 날짜를 담지 않고, 이미지도 JSON 안에 있다). 이번 변경에서는 잇지 않았다.
+
+#### 템플릿 모양
+
+```json
+{
+  "schema": 1,
+  "card": { "widthMm": 105, "heightMm": 148 },
+  "front": {
+    "background": "#ffffff",
+    "elements": [
+      { "id": "bg", "type": "image", "x": 0, "y": 0, "w": 105, "h": 148, "src": "data:image/jpeg;base64,…", "role": "background", "fit": "cover", "opacity": 1 },
+      { "id": "name", "type": "text", "x": 6, "y": 60, "w": 93, "h": 32, "text": "{이름}", "font": "gothic", "size": 40, "weight": 900,
+        "color": "#111111", "letterSpacing": 0.45, "lineHeight": 1.2, "align": "center", "fit": true },
+      { "id": "rule", "type": "line", "x": 15, "y": 44, "w": 75, "h": 1, "color": "#1f3a6e", "thickness": 0.5 },
+      { "id": "box", "type": "rect", "x": 1, "y": 1, "w": 103, "h": 146, "fill": "none", "stroke": "#cccccc", "strokeWidth": 0.2, "radius": 2 }
+    ]
+  },
+  "back": {
+    "background": "#ffffff",
+    "elements": [{ "id": "tt", "type": "timetable", "x": 4, "y": 4, "w": 97, "h": 140, "size": 6.5, "color": "#000000", "startHour": 7, "endHour": 26 }]
+  }
+}
+```
+
+서버가 검사하는 것(`NameTagTemplateSchema`). 어긋나면 `400 VALIDATION_FAILED`이고 `errors[0].field`가 `template.front.elements[2].x`처럼 경로를 말한다. 알려진 키만 받고 숫자는 소수 둘째 자리로 저장한다.
+
+- `schema`는 `1`. `card.widthMm`·`heightMm`는 30–200(mm).
+- 면마다 `background`(`#rrggbb`)와 `elements`(0–60개, 배열 순서가 아래→위). `id`는 `[A-Za-z0-9_-]{1,40}`이고 한 면에서 겹치지 않는다.
+- 위치는 카드 왼쪽 위에서 mm다. `x`·`y` ≥ 0, `w` ≥ 0.5, `h` ≥ 0.1이고 요소는 카드 안에 있어야 한다(0.5mm 여유).
+- `text`: `text` 300자 이하. 변수는 `{이름} {조} {역할} {조 역할} {또래} {행사 이름} {조직 이름}`뿐이고 그 밖의 `{…}`는 거부한다. `font`는 `gothic`(Noto Sans KR)·`myeongjo`(Noto Serif KR)·`display`(Black Han Sans), `size` 4–200(pt), `weight` 400·700·900, `color` `#rrggbb`, `letterSpacing` -0.2–2(em), `lineHeight` 0.8–3, `align` `left`·`center`·`right`, `fit`(참이면 글자 크기를 상자 폭에 맞춘다; 이름 길이와 상관없이 폭을 채운다).
+- `image`: `src`는 `null`(자리만) 또는 `data:image/png|jpeg|webp;base64,…` 1.5MB 이하이고 앞부분 바이트가 그 형식이어야 한다(SVG 불가). 템플릿 전체에 8장까지. `role` `background`·`logo`·`image`, `fit` `cover`·`contain`, `opacity` 0–1.
+- `line`: `color`, `thickness` 0.1–5(mm). 폭이 높이보다 크면 가로선, 아니면 세로선.
+- `rect`: `fill`·`stroke`는 `#rrggbb` 또는 `none`, `strokeWidth` 0–5, `radius` 0–50(mm).
+- `timetable`: `size` 4–20(pt), `color`, `startHour` 0–23, `endHour` `startHour`+1–30(26 = 다음 날 02:00). 내용은 화면이 [공개된 일정표](#get-apiv1operatoreventseventidschedulepublished)에서 대상이 `ALL`인 항목만 그린다(운영진 전용·조장 전용 제외).
+
+#### `GET /api/v1/operator/events/{eventId}/name-tag-template`
+
+`200`, `Cache-Control: no-store`. 저장한 적이 없으면 `template: null`, `version: 0`.
+
+```json
+{ "template": { "schema": 1, "…": "…" }, "version": 3, "updatedAt": "2026-12-10T09:00:00Z", "updatedByDisplayName": "김운영" }
+```
+
+#### `PUT /api/v1/operator/events/{eventId}/name-tag-template`
+
+CSRF가 필요하다. `{ "template": {…}, "expectedVersion": 3 }`. 처음은 `expectedVersion: 0`. 판정 순서는 404 → 403 → 400(`template.…`, `expectedVersion`) → `409 EVENT_ARCHIVED`(보관된 행사) → 버전이 다르면 `409 CONCURRENT_MODIFICATION`(확장 필드 `version`: 지금 버전). 성공하면 `200`에 GET과 같은 본문이고 버전이 1 오른다. audit `NAME_TAG_TEMPLATE_UPDATED`(detail `version`만, 템플릿 없음).
+
+### 명찰 템플릿 AI
+
+공통 AI 규칙(DEC-099 키·하루 횟수, #857 크레딧)을 따른다. 저장하지 않으므로 audit가 없다. 참가자 이름 등 명단 데이터는 요청에 넣지 않는다. 결과는 위 템플릿 검사를 통과한 초안이다: 모델이 쓴 요소 중 카드 밖·모르는 변수·모르는 종류·범위 밖 값은 버리고 그 수를 `dropped`로 준다. 남은 요소가 없는 초안은 빼고, 초안이 하나도 없으면 `502 AI_FAILED`다. 이미지 자리는 항상 `src: null`이다(그림은 만들지 않는다).
+
+- `GET /api/v1/operator/name-tag-ai`: `{ "available": false }`면 서버에 키가 없다. 화면은 AI 버튼을 비활성으로 두고 한 줄 안내한다.
+- `POST /api/v1/operator/events/{eventId}/name-tag-template/ai/reference`: `{ "images": [{ "mediaType": "image/jpeg", "data": "<base64>" }], "card": { "widthMm": 105, "heightMm": 148 } }`. 사진 1–2장(앞면, 뒷면), JPEG·PNG·WebP, 한 장 3MB 이하. 초안 1개.
+- `POST /api/v1/operator/events/{eventId}/name-tag-template/ai/suggest`: `{ "theme": "TOGETHER", "phrase": "…", "card": {…} }`. `theme` 40자·`phrase` 120자 이하, 둘 다 선택. 서버가 행사 이름·조직 이름을 더해 보낸다. 초안 최대 3개.
+
+하루 상한은 기능 이름 `NAME_TAG_REFERENCE`·`NAME_TAG_SUGGEST`로 따로 센다(모델을 부르기 전에 센다). 한 번 최대 120초(`scene.ai.timeout`이 더 길면 그 값).
+
+판정 순서: 키 없음 `404` → 404/403(템플릿 읽기와 같다)·`409 EVENT_ARCHIVED` → `400`(`images`, `card`, `theme`, `phrase`) → `429 AI_CREDITS_EXHAUSTED`·`AI_DAILY_LIMIT` → `502 AI_FAILED` → `200`.
+
+```json
+{ "drafts": [{ "name": "레퍼런스 따라 만들기", "dropped": 0, "template": { "schema": 1, "…": "…" } }] }
+```
 
 ### `POST /api/v1/operator/events/{eventId}/check-ins`
 

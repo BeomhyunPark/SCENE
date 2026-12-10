@@ -64,6 +64,8 @@ final class PrivacyCleanupTables {
           "event_privacy_cleanups",
           "event_retrospectives",
           "event_surveys",
+          // 명찰 템플릿(#990, DEC-119): the design only, never a participant's name.
+          "name_tag_templates",
           "event_user_permissions",
           "event_users",
           "fields",

@@ -1,0 +1,123 @@
+/*
+ * 명찰 (#990). No Figma frame (시안 없음): SCENE tokens and components; the tag itself follows the user's reference.
+ * Screen only; the printing rules are in nameTag/nameTagPrint.css.
+ */
+.name-tags {
+  gap: 16px;
+}
+
+.name-tags p,
+.name-tags h2 {
+  margin: 0;
+}
+
+.name-tags__bar,
+.name-tags__options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.name-tags__spacer {
+  flex: 1;
+}
+
+.name-tags__hint,
+.name-tags__muted,
+.name-tags__count,
+.name-tags__status {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.name-tags__status--error {
+  color: var(--color-danger-fg);
+}
+
+.name-tags__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-brand);
+  font: var(--scene-body-m-strong);
+  cursor: pointer;
+}
+
+.name-tags__ai-note {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--color-info-bg);
+  color: var(--color-info-fg);
+  font: var(--scene-body-m);
+}
+
+.name-tags__select {
+  min-width: 120px;
+}
+
+.name-tags__count {
+  margin-left: auto;
+}
+
+.name-tags__notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 20px;
+  border-radius: 8px;
+  background: var(--color-bg-brand-subtle);
+  font: var(--scene-body-m);
+}
+
+.name-tags__flip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.name-tags__who {
+  min-width: 120px;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m-strong);
+  text-align: center;
+}
+
+.name-tags__print {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.name-tags__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+}
+
+.name-tags__preview-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.name-tags__mini {
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgb(11 26 30 / 16%);
+}
+
+@media (max-width: 480px) {
+  .name-tags__count {
+    margin-left: 0;
+  }
+
+  .name-tags__options > .scene-button {
+    width: 100%;
+  }
+}

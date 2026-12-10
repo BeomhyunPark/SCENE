@@ -127,7 +127,7 @@ public class OperatorEventCommandService {
     if (eventUsers.saveOwner(spaceId, eventId, actorId) != 1) {
       throw new IllegalStateException("event owner was not stored");
     }
-    // DEC-119: until 기능 더하기 (#1006) and type suggestions (#1007), a new event starts with every
+    // DEC-120: until 기능 더하기 (#1006) and type suggestions (#1007), a new event starts with every
     // feature on, as every menu showed before.
     features.enableAll(
         spaceId, eventId, EnumSet.allOf(EventFeature.class), actorId, clock.instant());
@@ -328,7 +328,7 @@ public class OperatorEventCommandService {
   }
 
   /**
-   * The read body of a stored event with its features (DEC-119), also used by the date shift (#916)
+   * The read body of a stored event with its features (DEC-120), also used by the date shift (#916)
    * and the copy (DEC-115).
    */
   public static EventDetail detail(EventProfile profile, EventFeatureRepository features) {

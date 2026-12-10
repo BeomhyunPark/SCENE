@@ -3,7 +3,7 @@ package app.scene.event.feature;
 import java.util.Optional;
 
 /**
- * Features an operator turns on per event (DEC-119, #1003). The base menus (home, participation,
+ * Features an operator turns on per event (DEC-120, #1003). The base menus (home, participation,
  * notices, schedule, operators, settings) are not features: every event has them. Turning a feature
  * off hides it and keeps its data, so turning it on again brings the work back.
  */

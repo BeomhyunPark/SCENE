@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Turns one event's features on and off (DEC-119, #1003). Read needs effective {@code EVENT_READ}
+ * Turns one event's features on and off (DEC-120, #1003). Read needs effective {@code EVENT_READ}
  * or an active space owner or admin. A change needs effective {@code EVENT_LIFECYCLE}, which only
  * the event OWNER holds, and an event that is not ARCHIVED; an ENDED event may still turn on 설문·회고.
  * The order is 404 → 403 → 400 (unknown feature) → 409 state. Turning on what is on, or off what is

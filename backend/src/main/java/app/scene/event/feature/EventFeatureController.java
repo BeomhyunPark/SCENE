@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Event features read, turn on ({@code PUT}) and turn off ({@code DELETE}) (DEC-119, #1003). No
+ * Event features read, turn on ({@code PUT}) and turn off ({@code DELETE}) (DEC-120, #1003). No
  * body. {@code Idempotency-Key} is not read; both writes are idempotent.
  */
 @RestController

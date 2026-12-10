@@ -425,6 +425,11 @@ function newRow(participantId: string, method: Row["method"], actorId: string, a
   };
 }
 
+/** The submitted people of an event with their 또래, for the name tags (#963). */
+export function checkInTargets(eventId: string): readonly { participantId: string; name: string; cohort: string | null }[] {
+  return participantsOf(eventId).filter((item) => item.submitted);
+}
+
 function participantsOf(eventId: string): Participant[] {
   const seeded = participants.get(eventId) ?? [];
   const applied = checkInCandidates(eventId)

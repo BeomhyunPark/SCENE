@@ -8,12 +8,18 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/black-han-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/geist-sans':
         specifier: ^5.3.0
         version: 5.3.0
       '@fontsource/noto-sans-kr':
         specifier: ^5.3.0
         version: 5.3.0
+      '@fontsource/noto-serif-kr':
+        specifier: ^5.3.2
+        version: 5.3.2
       '@tanstack/react-query':
         specifier: ^5.104.1
         version: 5.104.1(react@19.3.0)
@@ -284,11 +290,17 @@ packages:
       '@noble/hashes':
         optional: true
 
+  '@fontsource/black-han-sans@5.3.1':
+    resolution: {integrity: sha512-r7N4JnFJOYI1hVV/94w0qwfd2/jVlOHho17d89sy/houc6xxYMvhUs7lLiMruw3MoYV56aysHhqptdzXP4Hfyg==}
+
   '@fontsource/geist-sans@5.3.0':
     resolution: {integrity: sha512-AmG7cE1AvE4NHROPaOl1sN+a02cB5xy6pA/ZV76HXqWTCsJTV2SCBc9DTFHfJqnVOODm7HhXIYtUIb75NP5QXQ==}
 
   '@fontsource/noto-sans-kr@5.3.0':
     resolution: {integrity: sha512-/JnpTjaCOXW7xUoqOyCVYSr05VOkDy5Yla9O+WAEiS7u+yYLsmHoqj6v1W0bf91G8G3XA2+NnRS3CX2Tf/FVZg==}
+
+  '@fontsource/noto-serif-kr@5.3.2':
+    resolution: {integrity: sha512-Pn8CYcIFEA6LWzTlCobFuG2S50Ok4zVigM33DGl8Eo9FRSQQLaXRlj0DvjJyLkMOrsPshJr9VRn2Msa05iZYig==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2123,9 +2135,13 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
+  '@fontsource/black-han-sans@5.3.1': {}
+
   '@fontsource/geist-sans@5.3.0': {}
 
   '@fontsource/noto-sans-kr@5.3.0': {}
+
+  '@fontsource/noto-serif-kr@5.3.2': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

@@ -7,7 +7,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Set;
 
 /**
- * Which participant areas are on (DEC-080 §2, DEC-119). The operator's stored feature comes first:
+ * Which participant areas are on (DEC-080 §2, DEC-120). The operator's stored feature comes first:
  * a feature that is off ({@code event_features}) hides its area, whatever is published. A feature
  * that is on shows its area by the two rules below, as before #1003:
  *

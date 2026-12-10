@@ -26,7 +26,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Event features (DEC-119, #1003): stored per event, turned on and off by the OWNER, data kept, and
+ * Event features (DEC-120, #1003): stored per event, turned on and off by the OWNER, data kept, and
  * read by the participant home. Lives next to the participant home tests for their fixture.
  */
 @SpringBootTest
