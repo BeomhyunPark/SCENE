@@ -7,17 +7,17 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * Participant sign-in limits (DEC-078). Provisional numbers. The per-phone lock is the guard
  * against guessing; the address limits are loose abuse caps that 200 people behind one Wi-Fi
- * address do not reach. {@code lockFailures} consecutive failures on one phone lock it; a lock that
- * starts within {@code lockEscalationWindow} after the previous one ended is one stage higher, and
- * stage n lasts {@code lockDurations[n-1]} (5m, 30m, 24h, 72h, 7d; the last repeats, #1021). More
- * than {@code ipFailureLimit} failures from one address inside {@code ipFailureWindow} answer 429.
- * More than {@code submitIpLimit} public submits from one address inside {@code submitIpWindow}
- * answer 429. Sessions end {@code sessionDaysAfterEnd} days after the day after the event's end
- * date, at midnight in {@code zone}. The cookie lives as long; for an event with no end date it
- * lives {@code cookieMaxAgeWithoutEnd} (the server still decides). {@code pollAfterSeconds} is the
- * participant screen's refresh interval sent in {@code GET /participant/updates} (DEC-080 §4,
- * default 25 so ±20% stays within 30 s, kept within 10–300 so a typo in {@code .env} cannot stop
- * the server during the deploy freeze).
+ * address do not reach. Every {@code lockFailures}-th failure a phone keeps locks it one stage
+ * higher; stage n lasts {@code lockDurations[n-1]} (5m, 30m, 24h, 72h, 7d; the last repeats). The
+ * phone keeps its failures and stage until {@code lockEscalationWindow} (14 days) passes with no
+ * failure and no lock (#1021). More than {@code ipFailureLimit} failures from one address inside
+ * {@code ipFailureWindow} answer 429. More than {@code submitIpLimit} public submits from one
+ * address inside {@code submitIpWindow} answer 429. Sessions end {@code sessionDaysAfterEnd} days
+ * after the day after the event's end date, at midnight in {@code zone}. The cookie lives as long;
+ * for an event with no end date it lives {@code cookieMaxAgeWithoutEnd} (the server still decides).
+ * {@code pollAfterSeconds} is the participant screen's refresh interval sent in {@code GET
+ * /participant/updates} (DEC-080 §4, default 25 so ±20% stays within 30 s, kept within 10–300 so a
+ * typo in {@code .env} cannot stop the server during the deploy freeze).
  */
 @ConfigurationProperties("scene.participant")
 public record ParticipantProperties(
@@ -51,7 +51,7 @@ public record ParticipantProperties(
                 Duration.ofDays(7))
             : List.copyOf(lockDurations);
     lockEscalationWindow =
-        lockEscalationWindow == null ? Duration.ofHours(24) : lockEscalationWindow;
+        lockEscalationWindow == null ? Duration.ofDays(14) : lockEscalationWindow;
     ipFailureLimit = ipFailureLimit == null ? 300 : ipFailureLimit;
     ipFailureWindow = ipFailureWindow == null ? Duration.ofMinutes(10) : ipFailureWindow;
     submitIpLimit = submitIpLimit == null ? 1000 : submitIpLimit;

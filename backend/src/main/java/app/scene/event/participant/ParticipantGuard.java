@@ -18,17 +18,20 @@ import org.springframework.stereotype.Component;
  * consecutive failures whether or not it has an application, so the lock does not tell anyone that
  * a phone applied. Address limits count failures only for sign-in, so many people behind one
  * retreat Wi-Fi address are not blocked by their successes, and count every public submit. The
- * phone lock escalates (5m, 30m, 24h, 72h, 7d) and a phone that keeps failing stays at its stage
- * from day to day, so after about fifteen guesses on the first day a phone gets five more every few
- * days (#1021). The owner's sign-in clears only the failures in a row, not the stage; an operator
- * setting the birth date clears both. A phone locked at the third stage or later and an address
- * over its limit log one warning with the event id and counts only: no phone, name, number or
- * address.
+ * phone lock escalates with every five failures the phone keeps (5m, 30m, 24h, 72h, 7d) and the
+ * phone keeps them until 14 days pass with no failure and no lock, so guessing slowly adds up like
+ * guessing fast: in 45 days at most about 70 guesses whatever the pace (#1021). The right birth
+ * date clears only the failures of the last ten minutes; an operator setting the birth date clears
+ * everything. A phone locked at the third stage or later and an address over its limit log one
+ * warning with the event id and counts only: no phone, name, number or address.
  */
 @Component
 public class ParticipantGuard {
 
   private static final Logger log = LoggerFactory.getLogger(ParticipantGuard.class);
+
+  /** Failures this recent are taken as the typos of the person who then got it right. */
+  static final Duration OWN_TYPOS = Duration.ofMinutes(10);
 
   /** The stage from which a lock logs a warning: the third, 24 hours by default (DEC-078). */
   private static final int WARN_STAGE = 3;
@@ -84,9 +87,13 @@ public class ParticipantGuard {
     limiter.acquire(addressKey(address), properties.ipFailureWindow());
   }
 
-  /** The right birth date: clears the failures in a row and keeps the lock stage (#1021). */
+  /**
+   * The right birth date. Clears only the failures of the last {@link #OWN_TYPOS} (the person's own
+   * typos just before); older failures and the lock stage stay, because they may be someone else's
+   * guesses (#1021).
+   */
   public void succeeded(UUID eventId, String phoneKey) {
-    lockout.succeeded(phoneLockKey(eventId, phoneKey));
+    lockout.succeeded(phoneLockKey(eventId, phoneKey), OWN_TYPOS);
   }
 
   /** An operator set the birth date (DEC-121 §8): the phone starts over. */
