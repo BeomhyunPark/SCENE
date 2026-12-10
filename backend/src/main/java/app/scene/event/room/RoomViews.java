@@ -126,6 +126,12 @@ public final class RoomViews {
       int changed, int alreadyApplied, long boardVersion, List<RoomState> rooms) {}
 
   /**
+   * "배정 초기화". {@code unassigned} is the people taken out of a room, {@code deletedRooms} the rooms
+   * removed.
+   */
+  public record Reset(int unassigned, int deletedRooms, long boardVersion) {}
+
+  /**
    * {@code POST …/room-assignments/auto} (DEC-105): how many people were put in a room, how many
    * found no free bed, how many were left out for having no gender (placed by hand), and the board
    * version after the change (unchanged when nobody was placed).

@@ -1239,6 +1239,65 @@ class RoomHttpIT {
     assertThat(myRooms(a).get("rooms")).isEmpty();
   }
 
+  @Test
+  void resetEmptiesRoomsOrDeletesThemInOneWriteAndLeavesThePublication() throws Exception {
+    World w = world();
+    w.lodgingQuestions();
+    Person a = w.participant("가람", "010-9050-0001", "90", FULL);
+    Person b = w.participant("나래", "010-9050-0002", "91", FULL);
+    String r1 = createRoom(w, "301호", null, null);
+    String r2 = createRoom(w, "302호", null, null);
+    assign(w, change(a.id, null, r1), change(b.id, null, r2));
+    publish(w, false, false);
+    long updates = updatesRooms(a);
+
+    problem(resetRequest(w, "{\"expectedBoardVersion\":0}"), 400, "VALIDATION_FAILED");
+    long version = board(w).get("boardVersion").asLong();
+    problem(resetRequest(w, resetBody(version - 1, "PEOPLE")), 409, "CONCURRENT_MODIFICATION")
+        .andExpect(jsonPath("$.boardVersion").value(version));
+    assertThat(roomOf(w, a.id)).isEqualTo(r1);
+
+    JsonNode people = json.readTree(ok(resetRequest(w, resetBody(version, "PEOPLE"))));
+    assertThat(people.propertyNames())
+        .containsExactly("unassigned", "deletedRooms", "boardVersion");
+    assertThat(people.get("unassigned").asInt()).isEqualTo(2);
+    assertThat(people.get("deletedRooms").asInt()).isZero();
+    assertThat(people.get("boardVersion").asLong()).isEqualTo(version + 1);
+    assertThat(roomOf(w, a.id)).isNull();
+    assertThat(roomOf(w, b.id)).isNull();
+    assertThat(board(w).get("rooms").size()).isEqualTo(2);
+    assertThat(
+            count(
+                "SELECT count(*) FROM room_assignment_logs WHERE event_id = ?"
+                    + " AND cause = 'MOVE' AND to_room_id IS NULL",
+                w.eventId))
+        .isEqualTo(2);
+    // Participants keep the published room until the next publication.
+    assertThat(myRooms(a).get("myRoom").get("name").asString()).isEqualTo("301호");
+    assertThat(updatesRooms(a)).isEqualTo(updates);
+
+    JsonNode none = json.readTree(ok(resetRequest(w, resetBody(version + 1, "PEOPLE"))));
+    assertThat(none.get("unassigned").asInt()).isZero();
+    assertThat(none.get("boardVersion").asLong()).isEqualTo(version + 1);
+
+    assign(w, change(a.id, null, r2));
+    long before = board(w).get("boardVersion").asLong();
+    JsonNode all = json.readTree(ok(resetRequest(w, resetBody(before, "ALL"))));
+    assertThat(all.get("unassigned").asInt()).isEqualTo(1);
+    assertThat(all.get("deletedRooms").asInt()).isEqualTo(2);
+    assertThat(board(w).get("rooms").size()).isZero();
+    assertThat(
+            count(
+                "SELECT count(*) FROM room_assignment_logs WHERE event_id = ?"
+                    + " AND cause = 'ROOM_DELETED'",
+                w.eventId))
+        .isEqualTo(1);
+    assertThat(myRooms(a).get("myRoom").get("name").asString()).isEqualTo("301호");
+
+    lifecycle(w.eventId, "ENDED");
+    problem(resetRequest(w, resetBody(before + 1, "PEOPLE")), 409, "EVENT_ENDED");
+  }
+
   /**
    * §15.13: the first publication tells everyone with a room; later ones only people whose room
    * changed and people whose room was renamed or moved; {@code notify: false} tells nobody.
@@ -1375,6 +1434,14 @@ class RoomHttpIT {
 
   private static String autoPath(World w) {
     return assignPath(w) + "/auto";
+  }
+
+  private MockHttpServletRequestBuilder resetRequest(World w, String body) {
+    return write(post(assignPath(w) + "/reset"), w.owner, body);
+  }
+
+  private static String resetBody(long expectedBoardVersion, String scope) {
+    return "{\"expectedBoardVersion\":" + expectedBoardVersion + ",\"scope\":\"" + scope + "\"}";
   }
 
   private MockHttpServletRequestBuilder reviewRequest(World w, String body) {
