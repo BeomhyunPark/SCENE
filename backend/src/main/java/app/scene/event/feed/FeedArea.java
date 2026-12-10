@@ -15,7 +15,7 @@ package app.scene.event.feed;
  *       published, edited, archived, unarchived or (un)pinned (notices, D)
  *   <li>{@code ROOMS}: room assignment published (G1)
  *   <li>{@code RIDES}: ride (vehicle) publication {@code PUBLISHED}, a withdraw of someone in the
- *       latest publication, a restore while a publication exists (DEC-113)
+ *       latest publication, a restore while a publication exists (DEC-118)
  *   <li>{@code MEAL_ORDER}: meal order published (H1)
  * </ul>
  */

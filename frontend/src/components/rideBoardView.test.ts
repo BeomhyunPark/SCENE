@@ -21,7 +21,7 @@ const CAR = person("나", { transport: { optionId: "opt_car", label: "자차" },
 const NONE = person("다", { transport: null, wantsRide: false });
 const RIDING = person("라", { rideId: "v1", group: { groupId: "g1", name: "1조" } });
 
-describe("ride board filters (DEC-113 §4)", () => {
+describe("ride board filters (DEC-118 §4)", () => {
   it("starts with unassigned people who need a ride", () => {
     expect([BUS, CAR, NONE, RIDING].filter((p) => matchesRideFilters(p, EMPTY_RIDE_FILTERS)).map((p) => p.name)).toEqual(["가"]);
   });

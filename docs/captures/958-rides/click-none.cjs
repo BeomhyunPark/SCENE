@@ -1,4 +1,4 @@
-// Usage: node click-none.cjs (after `python3 -I setup.py --no-rides`). The "차량 없음" event (DEC-113 §15):
+// Usage: node click-none.cjs (after `python3 -I setup.py --no-rides`). The "차량 없음" event (DEC-118 §15):
 // no vehicle anywhere on the participant home, 내 정보 and 알림함 (390), and no 차량 column on 참가 현황 (1440).
 const { chromium } = require("playwright");
 const fs = require("fs");

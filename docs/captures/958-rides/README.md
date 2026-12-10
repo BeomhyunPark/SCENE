@@ -1,4 +1,4 @@
-# 차량 탑승 명단 (DEC-113, #958) 캡처
+# 차량 탑승 명단 (DEC-118, #958) 캡처
 
 2026-12-10. 로컬 실제 서버(백엔드 `local` 프로파일, PostgreSQL 17 Docker) + 프런트 `pnpm dev`(mock 끔), Playwright Chromium. 작업 브랜치 `claude/ride-roster`.
 
@@ -15,7 +15,7 @@
 | 07-participant-home-ride-card.png | 참가자 390 · 홈 | 체크인 전에 "내 차량" 카드(1호차, 교회 앞 주차장, 1월 22일 (금) 07:30). 운행 메모 없음. 가로 넘침 없음(scrollWidth 390) |
 | 08-participant-inbox.png | 참가자 390 · 알림함 | "차량이 정해졌어요" |
 
-## 차량을 쓰지 않는 행사 (DEC-113 §15)
+## 차량을 쓰지 않는 행사 (DEC-118 §15)
 
 `python3 -I setup.py --no-rides`로 차량을 하나도 만들지 않은 행사를 시드하고 `click-none.cjs`로 찍었다. 기록은 [click-none-log.txt](click-none-log.txt).
 

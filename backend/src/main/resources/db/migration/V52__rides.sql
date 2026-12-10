@@ -1,4 +1,4 @@
--- DEC-113 (#961): vehicles, the per-person vehicle assignment, its history and publications, and
+-- DEC-118 (#961): vehicles, the per-person vehicle assignment, its history and publications, and
 -- the participants' rides refresh value. Additive only. Separate from groups and rooms (data-model
 -- "no generic assignments table"). leg is the direction: January uses OUTBOUND ("갈 때") only;
 -- RETURN ("올 때") is the same column later.

@@ -1,4 +1,4 @@
-/* 차량 (DEC-113). 숙소 화면(EventRooms.css)의 카드·목록을 그대로 쓰고, 출발·탑승 장소 한 줄과 운영자 메모만 더한다. */
+/* 차량 (DEC-118). 숙소 화면(EventRooms.css)의 카드·목록을 그대로 쓰고, 출발·탑승 장소 한 줄과 운영자 메모만 더한다. */
 .event-rides__line {
   margin: 2px 0 0;
   color: var(--color-text-primary);

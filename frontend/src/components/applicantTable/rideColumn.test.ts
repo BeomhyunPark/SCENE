@@ -33,7 +33,7 @@ const table = (ridePublishedAt: string | null | undefined): ApplicationTable => 
   ridePublishedAt,
 });
 
-describe("차량 column (DEC-113 §12, §15)", () => {
+describe("차량 column (DEC-118 §12, §15)", () => {
   it("is not there at all before vehicles are published or from an older server", () => {
     expect(buildColumns(table(null)).some((column) => column.id === "ride")).toBe(false);
     expect(buildColumns(table(undefined)).some((column) => column.id === "ride")).toBe(false);

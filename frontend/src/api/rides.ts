@@ -3,7 +3,7 @@ import { ApiError, isApiError } from "./errors";
 import type { LifecycleStatus } from "./events";
 
 /**
- * Operator ride board (DEC-113, backend/docs/api.md "차량"). Same shape as the room board: a working copy (vehicles +
+ * Operator ride board (DEC-118, backend/docs/api.md "차량"). Same shape as the room board: a working copy (vehicles +
  * one vehicle per person on the way there) and a publication participants see. The board is read with RIDE_WRITE or an
  * active space OWNER·ADMIN; every write needs RIDE_WRITE and a DRAFT or ACTIVE event. Capacity only warns; anyone
  * active can ride. `wantsRide` (단체 이동 차량, or no 이동 수단 question) decides who counts as 미배정.

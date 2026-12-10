@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { departureText, parseParticipantRides } from "./participantRides";
 
-describe("participant rides (DEC-113 §8)", () => {
+describe("participant rides (DEC-118 §8)", () => {
   it("keeps only the card's keys", () => {
     const parsed = parseParticipantRides({
       status: "ASSIGNED",

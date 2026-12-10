@@ -60,7 +60,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Vehicle working copy and publication (#961, DEC-113, api.md "차량"). The same shape as rooms
+ * Vehicle working copy and publication (#961, DEC-118, api.md "차량"). The same shape as rooms
  * (DEC-085) without gender, lodging, review or auto assignment. The board read needs effective
  * {@code RIDE_WRITE} or an active space owner or admin; every write and the publication need
  * effective {@code RIDE_WRITE}. Writes run 404 → 403 → 400 → 409 state → 404 target → 409 version
@@ -69,7 +69,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Capacity is never blocked; it comes back as a warning. Anyone active can ride; "차량 필요" only
  * decides who counts as unassigned. A publication writes audit {@code RIDES_PUBLISHED}, raises
  * {@code participant_feed_versions.rides} and makes {@code RIDE_PUBLISHED} notifications in the
- * same transaction. Unlike rooms, vehicles show before check-in (DEC-113 §9).
+ * same transaction. Unlike rooms, vehicles show before check-in (DEC-118 §9).
  */
 @Service
 public class RideService {

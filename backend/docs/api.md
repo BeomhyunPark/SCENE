@@ -3000,7 +3000,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 ## 떠남
 
-[#964](https://github.com/BeomhyunPark/SCENE/issues/964), [DEC-117](../../docs/product/PRODUCT_DECISIONS.md). 도착 다음의 두 번째 체크 지점이다(로드맵 §3 구조 7). **같은 QR 값, 같은 요청 본문, 같은 `Idempotency-Key` 규칙, 같은 권한(`CHECKIN_WRITE`)과 같은 행사 상태·날짜 판정**(위 체크인 §6, #901)을 쓰고, 경로와 저장(`departures`·`departure_logs`, V49)만 따로다. 도착 체크인의 기존 응답·집계(식수 현황, 참가 현황 표, 조 편성)는 바뀌지 않는다.
+[#964](https://github.com/BeomhyunPark/SCENE/issues/964), [DEC-117](../../docs/product/PRODUCT_DECISIONS.md). 도착 다음의 두 번째 체크 지점이다(로드맵 §3 구조 7). **같은 QR 값, 같은 요청 본문, 같은 `Idempotency-Key` 규칙, 같은 권한(`CHECKIN_WRITE`)과 같은 행사 상태·날짜 판정**(위 체크인 §6, #901)을 쓰고, 경로와 저장(`departures`·`departure_logs`, V51)만 따로다. 도착 체크인의 기존 응답·집계(식수 현황, 참가 현황 표, 조 편성)는 바뀌지 않는다.
 
 판정 순서는 체크인과 같다: `404`·`403 NOT_A_MEMBER` → `403 FORBIDDEN` → `400`(`Idempotency-Key`·본문) → `409` 행사 상태·날짜 → `404` 대상 → 같은 키 → `409` 대상 자격 → 결과.
 
@@ -3929,7 +3929,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 ## 차량
 
-> [#958](https://github.com/BeomhyunPark/SCENE/issues/958)(정책 #959, 서버 #961, 화면 #962). 컨트롤러 `event/ride/RideController`·`ParticipantRideController`, 스키마 `V49__rides.sql`. 정책은 [DEC-113](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면 `/events/{eventId}/rides`, 참가자는 홈 "내 차량" 카드.
+> [#958](https://github.com/BeomhyunPark/SCENE/issues/958)(정책 #959, 서버 #961, 화면 #962). 컨트롤러 `event/ride/RideController`·`ParticipantRideController`, 스키마 `V52__rides.sql`. 정책은 [DEC-118](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면 `/events/{eventId}/rides`, 참가자는 홈 "내 차량" 카드.
 
 [숙소](#숙소)와 같은 모양이다. 작업본(`rides`, `ride_assignments`)과 공개할 때 찍는 공개본(`ride_publications` 스냅샷)이 따로 있고, 참가자·참가 현황 표·CSV는 가장 최근 공개본만 본다. 1월에는 **"갈 때"(`leg = OUTBOUND`) 하나에 참가자당 차량 하나**다. 차량 행·배정 행에 `leg`가 있고 "올 때"(`RETURN`)는 같은 열 값으로 더한다. 지금 API는 `leg`를 받지 않고 응답의 차량마다 `"leg": "OUTBOUND"`를 준다. 성별·숙박·"다시 볼 것"·자동 배정은 없다.
 
@@ -4050,7 +4050,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 ### `GET /api/v1/participant/rides`
 
-참가자 세션. `Cache-Control: no-store`. 행사 상태와 체크인으로 막지 않는다(DEC-113 §9).
+참가자 세션. `Cache-Control: no-store`. 행사 상태와 체크인으로 막지 않는다(DEC-118 §9).
 
 ```json
 {
@@ -4068,7 +4068,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 ### 갱신 값
 
-`participant_feed_versions.rides`(`updates.rides`)는 공개 `PUBLISHED`, 가장 최근 공개본에 있던 사람의 신청 취소, 공개본이 있는 행사의 신청 되돌리기에서 오른다. `features.rides`는 이 값이 0보다 크면 `true`로 응답에 **나타나고**, 그 전에는 키가 없다(행사 유형 기본값으로 켜지 않는다. DEC-113 §15 "쓰지 않으면 흔적 없음"). 화면은 `updates.rides`가 바뀌면 홈도 다시 읽어 카드를 켠다.
+`participant_feed_versions.rides`(`updates.rides`)는 공개 `PUBLISHED`, 가장 최근 공개본에 있던 사람의 신청 취소, 공개본이 있는 행사의 신청 되돌리기에서 오른다. `features.rides`는 이 값이 0보다 크면 `true`로 응답에 **나타나고**, 그 전에는 키가 없다(행사 유형 기본값으로 켜지 않는다. DEC-118 §15 "쓰지 않으면 흔적 없음"). 화면은 `updates.rides`가 바뀌면 홈도 다시 읽어 카드를 켠다.
 
 ### 표·CSV
 

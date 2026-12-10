@@ -4,7 +4,7 @@ import { useParticipantFeed } from "../participantFeed";
 import { useParticipantRidesQuery } from "../rideQuery";
 
 /**
- * 내 차량 (DEC-113 §8·§10, api.md "차량" `GET /participant/rides`): the vehicle name, where to board and when it
+ * 내 차량 (DEC-118 §8·§10, api.md "차량" `GET /participant/rides`): the vehicle name, where to board and when it
  * leaves. The card shows only once a ride publication exists (`features.rides`) and before the arrival check-in
  * too (§9). `NOT_ELIGIBLE` has no card; someone without a vehicle sees one line.
  */

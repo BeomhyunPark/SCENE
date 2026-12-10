@@ -153,7 +153,7 @@ public class ApplicationExportService {
     header.add(ROOM);
     RoomDesk.Stays stays = roomDesk.all(spaceId, eventId);
     PublishedRides.Placements riders = publishedRides.placements(spaceId, eventId);
-    // DEC-113 §15: an event that never published vehicles has no 차량 column at all.
+    // DEC-118 §15: an event that never published vehicles has no 차량 column at all.
     boolean rideColumn = riders.publishedAt() != null;
     if (rideColumn) {
       header.add(RIDE);

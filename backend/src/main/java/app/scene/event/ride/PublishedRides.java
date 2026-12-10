@@ -9,7 +9,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * The one read of "which vehicle is this participant in" by the latest ride publication (DEC-113
+ * The one read of "which vehicle is this participant in" by the latest ride publication (DEC-118
  * §12), for the 참가 현황 table and CSV. The working copy is never read here. People a withdraw removed
  * after the publication are already left out.
  */

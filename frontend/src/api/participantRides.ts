@@ -2,7 +2,7 @@ import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
 /**
- * The participant's vehicle from the latest ride publication (api.md "차량" `GET /participant/rides`, DEC-113 §8).
+ * The participant's vehicle from the latest ride publication (api.md "차량" `GET /participant/rides`, DEC-118 §8).
  * Shown before the arrival check-in (§9). The parser keeps only the keys listed here, so a rider list or a driver
  * note the server might add never reaches the screen.
  */

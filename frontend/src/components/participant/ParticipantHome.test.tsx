@@ -77,7 +77,7 @@ describe("participant home (#425)", () => {
     expect(screen.queryByText("행사가 끝났어요")).not.toBeInTheDocument();
   });
 
-  it("shows 내 차량 before the arrival QR once vehicles are published (DEC-113)", async () => {
+  it("shows 내 차량 before the arrival QR once vehicles are published (DEC-118)", async () => {
     server.use(
       me(),
       home({ features: { rides: true } }),

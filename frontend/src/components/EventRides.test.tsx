@@ -140,7 +140,7 @@ async function settled() {
   await waitFor(() => expect(screen.getByRole("button", { name: "참가자에게 공개" })).toBeEnabled(), { timeout: 8000 });
 }
 
-describe("차량 (DEC-113)", () => {
+describe("차량 (DEC-118)", () => {
   beforeEach(() => {
     rides = [];
     version = 0;

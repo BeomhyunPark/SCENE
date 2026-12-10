@@ -36,9 +36,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Vehicles (#961, DEC-113). Each test names the 시험 조건 of api.md "차량" it covers. The form is stored
+ * Vehicles (#961, DEC-118). Each test names the 시험 조건 of api.md "차량" it covers. The form is stored
  * by SQL so each case controls whether TRANSPORT_IN exists. The event runs 2027-01-22 to 01-24.
- * Participants are not checked in: vehicles show before arrival (DEC-113 §9).
+ * Participants are not checked in: vehicles show before arrival (DEC-118 §9).
  */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
@@ -242,7 +242,7 @@ class RideHttpIT {
     Person late = w.participant("나늦음", "010-7200-0002", GROUP);
     Person car = w.participant("다자차", "010-7200-0003", CAR);
     JsonNode home = json.readTree(ok(get("/api/v1/participant/home").cookie(bus.session)));
-    // DEC-113 §15: no publication, no rides key at all.
+    // DEC-118 §15: no publication, no rides key at all.
     assertThat(home.get("features").has("rides")).isFalse();
     long updates = updatesRides(bus);
     assertThat(myRides(bus).get("status").asString()).isEqualTo("NOT_PUBLISHED");
@@ -337,7 +337,7 @@ class RideHttpIT {
 
     JsonNode table = json.readTree(ok(get(eventPath(w) + "/applications/table").cookie(w.owner)));
     assertThat(table.get("ridePublishedAt").isNull()).isTrue();
-    // DEC-113 §15: no publication, no 차량 column in the CSV.
+    // DEC-118 §15: no publication, no 차량 column in the CSV.
     assertThat(csv(w).split("\r?\n")[0]).endsWith(",방");
     assertThat(table.get("rows").get(0).get("ride").isNull()).isTrue();
 

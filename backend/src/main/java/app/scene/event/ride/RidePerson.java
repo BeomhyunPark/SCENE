@@ -22,7 +22,7 @@ public record RidePerson(
   /** The 단체 이동 차량 option of {@code FormPreset}. */
   public static final String GROUP_BUS = "opt_group";
 
-  /** "차량 필요" (DEC-113 §4): chose 단체 이동 차량, or the form does not ask how they come. */
+  /** "차량 필요" (DEC-118 §4): chose 단체 이동 차량, or the form does not ask how they come. */
   public boolean wantsRide() {
     return !transportAsked || GROUP_BUS.equals(transportOptionId);
   }

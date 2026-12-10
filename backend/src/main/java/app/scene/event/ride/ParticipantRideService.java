@@ -11,9 +11,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The signed-in participant's vehicle in the latest ride publication (api.md "차량", DEC-113). Reads
+ * The signed-in participant's vehicle in the latest ride publication (api.md "차량", DEC-118). Reads
  * only the session's event and participant and only the latest publication; neither the event state
- * nor the check-in matters (DEC-113 §9). Reads write no audit row.
+ * nor the check-in matters (DEC-118 §9). Reads write no audit row.
  */
 @Service
 public class ParticipantRideService {

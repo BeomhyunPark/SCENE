@@ -358,7 +358,7 @@
   border-radius: 8px;
 }
 
-/* 내 차량 (DEC-113): 탑승 장소·출발 두 줄. 이름표는 보조 글자색, 값은 본문색. */
+/* 내 차량 (DEC-118): 탑승 장소·출발 두 줄. 이름표는 보조 글자색, 값은 본문색. */
 .participant-ride {
   display: grid;
   gap: 4px;

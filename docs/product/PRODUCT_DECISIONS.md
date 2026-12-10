@@ -5725,6 +5725,8 @@ DEC-103 §2·3은 운영자가 조를 만들고 조마다 조장을 한 명씩 �
 
 ## DEC-114 — 전날 인쇄본은 공개본의 조별·방별 명단과 일정표를 한 화면에서 고르고, 브라우저 인쇄로 뽑는다
 
+> 2026-12-10 메모: 작업 중에는 DEC-113으로 불렀다. 병렬 PR 여섯 개(#974~#976, #983~#985)가 모두 DEC-113을 써서 통합 순서대로 DEC-114으로 바꿨다. PR #975의 본문·커밋 메시지에 남은 DEC-113은 이 결정을 가리킨다.
+
 **Date:** 2026-12-10
 
 **Status:** PROPOSED (로드맵 J11, [#960](https://github.com/BeomhyunPark/SCENE/issues/960), 상위 [#230](https://github.com/BeomhyunPark/SCENE/issues/230). 아래 "결정 대기"는 추천안으로 만들었다.)
@@ -5763,6 +5765,8 @@ DEC-103 §2·3은 운영자가 조를 만들고 조마다 조장을 한 명씩 �
 - 문서: home-server.md 6절 "전날 인쇄본 뽑기".
 
 ## DEC-115 — 새 행사를 만들 때 지난 행사를 골라 신청서·일정표·준비 업무(선택으로 조 이름·방)를 가져온다. 사람과 일어난 일은 가져오지 않는다
+
+> 2026-12-10 메모: 작업 중에는 DEC-113으로 불렀다. 병렬 PR 여섯 개(#974~#976, #983~#985)가 모두 DEC-113을 써서 통합 순서대로 DEC-115으로 바꿨다. PR #976의 본문·커밋 메시지에 남은 DEC-113은 이 결정을 가리킨다.
 
 **Date:** 2026-12-10
 
@@ -5806,6 +5810,8 @@ DEC-103 §2·3은 운영자가 조를 만들고 조마다 조장을 한 명씩 �
 
 ## DEC-116 — 행사가 끝나면 운영자가 짧은 만족도 설문을 열고, 참가자는 홈 카드와 알림 한 번으로 답하며, 운영자는 이름 없이 결과를 회고 화면에서 본다
 
+> 2026-12-10 메모: 작업 중에는 DEC-113으로 불렀다. 병렬 PR 여섯 개(#974~#976, #983~#985)가 모두 DEC-113을 써서 통합 순서대로 DEC-116으로 바꿨다. PR #983의 본문·커밋 메시지에 남은 DEC-113은 이 결정을 가리킨다.
+
 **Date:** 2026-12-10
 
 **Status:** PROPOSED (조정 세션이 맡긴 기능, 상위 [#230](https://github.com/BeomhyunPark/SCENE/issues/230) · [#979](https://github.com/BeomhyunPark/SCENE/issues/979), 정책 #980, 서버 #981, 화면 #982. 세부는 추천안으로 만들었고 PR 검토에서 확인받는다. 번호는 DEC-112 다음을 썼다. 병렬 세션과 겹치면 병합 순서대로 다시 매긴다)
@@ -5847,6 +5853,8 @@ DEC-103 §2·3은 운영자가 조를 만들고 조마다 조장을 한 명씩 �
 - 마이그레이션 번호는 병렬 PR 통합(2026-12-10)에서 V50으로 정했다.
 
 ## DEC-117 — 떠남은 도착 다음의 두 번째 체크 지점이고, 같은 QR·같은 스캔 화면·같은 재전송 규칙에 "도착/떠남" 전환으로 기록하며, 식수 현황의 도착은 떠남 시각 이후 끼니부터 그 사람을 뺀다
+
+> 2026-12-10 메모: 작업 중에는 DEC-113으로 불렀다. 병렬 PR 여섯 개(#974~#976, #983~#985)가 모두 DEC-113을 써서 통합 순서대로 DEC-117으로 바꿨다. PR #984의 본문·커밋 메시지에 남은 DEC-113은 이 결정을 가리킨다.
 
 **Date:** 2026-12-10
 
@@ -5894,6 +5902,8 @@ DEC-103 §2·3은 운영자가 조를 만들고 조마다 조장을 한 명씩 �
 ---
 
 ## DEC-118 — 차량 탑승 명단은 숙소와 같은 작업본·공개본 계약으로 "갈 때" 차량에 참가자를 한 대씩 배정하고, 참가자는 홈에서 내 차량·탑승 장소·출발 시각을 체크인 전에 본다
+
+> 2026-12-10 메모: 작업 중에는 DEC-113으로 불렀다. 병렬 PR 여섯 개(#974~#976, #983~#985)가 모두 DEC-113을 써서 통합 순서대로 DEC-118으로 바꿨다. PR #985의 본문·커밋 메시지에 남은 DEC-113은 이 결정을 가리킨다.
 
 **Date:** 2026-12-10
 
@@ -5953,6 +5963,6 @@ DEC-103 §2·3은 운영자가 조를 만들고 조마다 조장을 한 명씩 �
 
 ### Consequences
 
-- 서버(#961): Flyway `V49__rides.sql`(`ride_boards`·`rides`·`ride_assignments`·`ride_assignment_logs`·`ride_publications`, `participant_feed_versions.rides`), `event/ride` 패키지(`RideController`·`ParticipantRideController`·`RideService`·`RideDesk`), `FeedArea.RIDES`, `features.rides`·`updates.rides`, audit `RIDES_PUBLISHED`, 참가 현황 표 `rows[].ride`·`ridePublishedAt`, CSV `차량`, 신청 취소·되돌리기, 행사 영구 삭제 목록.
+- 서버(#961): Flyway `V52__rides.sql`(`ride_boards`·`rides`·`ride_assignments`·`ride_assignment_logs`·`ride_publications`, `participant_feed_versions.rides`), `event/ride` 패키지(`RideController`·`ParticipantRideController`·`RideService`·`RideDesk`), `FeedArea.RIDES`, `features.rides`·`updates.rides`, audit `RIDES_PUBLISHED`, 참가 현황 표 `rows[].ride`·`ridePublishedAt`, CSV `차량`, 신청 취소·되돌리기, 행사 영구 삭제 목록.
 - 화면(#962): 운영자 `/events/{eventId}/rides`(메뉴 "차량", 숙소 다음), 참가자 홈 "내 차량" 카드, 알림 → 홈, 참가 현황 `차량` 열, 권한 화면 "차량 배정".
-- 마이그레이션 번호 V49는 병렬 세션(퇴장 체크, 설문, 행사 복제, 개인정보 삭제)과 겹칠 수 있다. 병합 순서대로 번호를 다시 매긴다.
+- 마이그레이션 번호는 병렬 PR 통합(2026-12-10)에서 V52로 정했다.

@@ -1,6 +1,6 @@
 import type { Ride, RideBoard, RideParticipant } from "../api/rides";
 
-/** 차량 배정판의 거르기·이름·출발 문구 (DEC-113). 화면과 시험이 같은 규칙을 쓴다. */
+/** 차량 배정판의 거르기·이름·출발 문구 (DEC-118). 화면과 시험이 같은 규칙을 쓴다. */
 export const ANY = "any";
 /** 이동 수단 거르기: 차량이 필요한 사람(단체 이동 차량, 또는 이동 수단 질문이 없는 행사). */
 export const WANTS = "wants";

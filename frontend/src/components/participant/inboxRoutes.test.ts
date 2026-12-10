@@ -27,7 +27,7 @@ describe("inboxHref (B5 #463)", () => {
     expect(inboxHref("e1", item("RIDE_PUBLISHED", "RIDE", "v1"), ALL)).toBeNull();
   });
 
-  it("opens 내 차량 on the home tab (DEC-113)", () => {
+  it("opens 내 차량 on the home tab (DEC-118)", () => {
     expect(inboxHref("e1", item("RIDE_PUBLISHED", "RIDE", "v1"), { ...ALL, rides: true })).toBe("/participate/e1");
   });
 });

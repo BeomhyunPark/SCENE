@@ -58,7 +58,7 @@ type Notice = { tone: "success" | "info" | "error"; text: string };
 type Publishing = { unassigned: number | null; stale: boolean; notify: boolean };
 
 /**
- * 차량 (DEC-113, api.md "차량"). The 숙소 screen's parts (filters, pick-then-send bar, pointer drag `useBoardDrag`,
+ * 차량 (DEC-118, api.md "차량"). The 숙소 screen's parts (filters, pick-then-send bar, pointer drag `useBoardDrag`,
  * 조 단위로 넣기, confirm dialogs) on vehicles: each card has 출발·탑승 장소·정원 and the operator-only 운행 메모, the
  * 미배정 list below shows each person's 이동 수단, and 공개 is the primary button. Only the way there for now. Capacity
  * never blocks; publishing asks again only for people who chose 단체 이동 차량 and have no vehicle. No Figma frame: the

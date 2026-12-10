@@ -2,8 +2,8 @@ import type { ApplicationTable, TableRow } from "../../api/applications";
 import type { ColumnDef } from "./model";
 
 /**
- * 차량 column of 참가 현황 (DEC-113 §12): the vehicle of the latest ride publication, never the working copy. Filter keys
- * are ride ids and 차량 없음 (no key). The table adds it only once vehicles are published (DEC-113 §15), so an event
+ * 차량 column of 참가 현황 (DEC-118 §12): the vehicle of the latest ride publication, never the working copy. Filter keys
+ * are ride ids and 차량 없음 (no key). The table adds it only once vehicles are published (DEC-118 §15), so an event
  * that does not use vehicles has no trace of them.
  */
 export const RIDE = "ride";
@@ -21,7 +21,7 @@ export function rideColumn(table: ApplicationTable): ColumnDef {
     type: "ride",
     defaultVisible: true,
     countable: true,
-    // Without a vehicle the cell stays blank: someone who drives there is not 미배정 (DEC-113 §4).
+    // Without a vehicle the cell stays blank: someone who drives there is not 미배정 (DEC-118 §4).
     options: [...options, { key: NONE, label: "차량 없음" }],
     text: (row) => row.ride?.name ?? "",
     buckets: (row) => (row.ride ? [row.ride.rideId] : []),

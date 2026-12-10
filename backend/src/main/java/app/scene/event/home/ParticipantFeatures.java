@@ -18,7 +18,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  *       it stays off; the key stays in the answer so screens need no change when it comes back.
  * </ol>
  *
- * Rides (DEC-113 §10, §15) follow rule 2 only, and the key is left out until a publication exists,
+ * Rides (DEC-118 §10, §15) follow rule 2 only, and the key is left out until a publication exists,
  * so an event that does not use vehicles has no trace of them.
  *
  * <p>I5 adds the operator's stored choice in front of rule 1; the answer shape stays.

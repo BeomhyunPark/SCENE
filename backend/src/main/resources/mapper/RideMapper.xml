@@ -4,7 +4,7 @@
 <mapper namespace="app.scene.event.ride.mapper.RideMapper">
 
   <!--
-    Vehicles (DEC-113, api.md "차량"). Active = a SUBMITTED application, the same rule as RoomMapper.
+    Vehicles (DEC-118, api.md "차량"). Active = a SUBMITTED application, the same rule as RoomMapper.
     Names order by code point (COLLATE "C"). January reads and writes leg OUTBOUND only (leg is
     always 'OUTBOUND' in the parameter).
   -->

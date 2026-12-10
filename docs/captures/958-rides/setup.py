@@ -1,9 +1,9 @@
 """Usage: python3 -I setup.py (local server on :8080, Docker container scene-pg).
 
-Seeds a local retreat for the 차량 (DEC-113) captures: event via API, the 이동 수단 question and 40 applications via
+Seeds a local retreat for the 차량 (DEC-118) captures: event via API, the 이동 수단 question and 40 applications via
 SQL, three groups published via API, two vehicles with people via the ride API, and one participant session.
 Writes seed.json with the event id and the participant cookie. With --no-rides, makes no vehicle (the "차량 없음"
-event of DEC-113 §15) and writes seed-none.json.
+event of DEC-118 §15) and writes seed-none.json.
 """
 import hashlib, json, subprocess, sys, urllib.request, uuid
 

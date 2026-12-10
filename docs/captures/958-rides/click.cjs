@@ -1,5 +1,5 @@
 // Usage: node click.cjs (after setup.py; backend :8080, frontend pnpm dev :5173 with the mock off).
-// Operator 1440×900 and participant 390 captures for 차량 (DEC-113). Writes PNGs next to this file.
+// Operator 1440×900 and participant 390 captures for 차량 (DEC-118). Writes PNGs next to this file.
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");

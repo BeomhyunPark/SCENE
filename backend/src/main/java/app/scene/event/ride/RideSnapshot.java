@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Stored content of one ride publication (DEC-113, api.md "차량"): vehicles in board order with the
+ * Stored content of one ride publication (DEC-118, api.md "차량"): vehicles in board order with the
  * ids of their active riders at publication time. {@code departureTime} is {@code HH:mm}. No driver
  * note; people are ids only.
  */

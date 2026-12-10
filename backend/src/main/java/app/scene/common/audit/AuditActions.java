@@ -123,7 +123,7 @@ public final class AuditActions {
   public static final String ROOMS_PUBLISHED = "ROOMS_PUBLISHED";
 
   /**
-   * A ride (vehicle) publication {@code PUBLISHED} (DEC-113): counts only. Assignment edits go to
+   * A ride (vehicle) publication {@code PUBLISHED} (DEC-118): counts only. Assignment edits go to
    * {@code ride_assignment_logs}. No name or phone.
    */
   public static final String RIDES_PUBLISHED = "RIDES_PUBLISHED";

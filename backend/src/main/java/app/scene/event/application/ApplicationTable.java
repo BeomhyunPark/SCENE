@@ -19,7 +19,7 @@ import tools.jackson.databind.JsonNode;
  * <p>{@code roomPublishedAt} is the latest room publication's time (G5 #460, DEC-085 §10), or null
  * before the first one; each row's {@code room} is from that publication, never the working copy.
  *
- * <p>{@code ridePublishedAt} is the latest ride publication's time (DEC-113 §12), or null; each
+ * <p>{@code ridePublishedAt} is the latest ride publication's time (DEC-118 §12), or null; each
  * row's {@code ride} is from that publication.
  *
  * <p>{@code withdrawn} lists the withdrawn applicants apart from {@code rows} (DEC-084 §9), so no
@@ -111,7 +111,7 @@ public record ApplicationTable(
   /** A room of the latest room publication (DEC-085 §10). */
   public record Room(UUID roomId, String name) {}
 
-  /** A vehicle of the latest ride publication (DEC-113 §12). */
+  /** A vehicle of the latest ride publication (DEC-118 §12). */
   public record Ride(UUID rideId, String name) {}
 
   /**
