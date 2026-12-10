@@ -1,0 +1,141 @@
+/*
+ * 명찰 렌더러 (#990). Real millimetres and points, so the screen, the PDF and the paper agree. The editor zooms the
+ * whole card with a transform; nothing here depends on the zoom.
+ */
+.ntc {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  box-sizing: border-box;
+  color: #111111;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ntc__el {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.ntc__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ntc__placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: 0.4mm dashed #8fa3a8;
+  background: rgb(143 163 168 / 10%);
+  color: #59696d;
+  font: 500 9pt/1.3 "Noto Sans KR", sans-serif;
+  text-align: center;
+}
+
+/* A background place covers the card: its hint sits on the top edge, clear of the name. */
+.ntc__placeholder--background {
+  align-items: flex-start;
+  padding-top: 1.5mm;
+  font-size: 7.5pt;
+}
+
+.ntc__line-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.ntc__rect {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.ntc__text {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* 시간표: a plain table — one thin grey line everywhere, items filled light grey, the head row shaded. */
+.ntc-tt {
+  --tt-time: 3.4em;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border-style: solid;
+  font-family: "Noto Sans KR", sans-serif;
+  line-height: 1.2;
+  background: #ffffff;
+}
+
+.ntc-tt--empty {
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  color: #59696d;
+}
+
+.ntc-tt__head {
+  display: flex;
+  flex: none;
+  height: 2.2em;
+  background: #eeeeee;
+  font-weight: 700;
+}
+
+.ntc-tt__corner {
+  flex: none;
+  width: var(--tt-time);
+}
+
+.ntc-tt__day {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.ntc-tt__body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ntc-tt__hour {
+  position: absolute;
+  left: 0;
+  width: var(--tt-time);
+  box-sizing: border-box;
+  padding-top: 0.2em;
+  font-size: 0.8em;
+  text-align: center;
+  color: #555555;
+}
+
+.ntc-tt__block {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0 0.2em;
+  overflow: hidden;
+  background: #f3f3f3;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}

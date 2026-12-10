@@ -10,6 +10,7 @@ import { EventPrivacyCleanup } from "./components/EventPrivacyCleanup";
 import { EventField } from "./components/EventField";
 import { EventPrint } from "./components/EventPrint";
 import { EventMeals } from "./components/EventMeals";
+import { EventNameTags } from "./components/EventNameTags";
 import { EventHistory } from "./components/EventHistory";
 import { EventNotifications } from "./components/EventNotifications";
 import { OrgNotifications } from "./components/OrgNotifications";
@@ -146,6 +147,7 @@ export function App() {
           <Route path="/events/:eventId/notices/:noticeId/edit" element={<NoticeEditor />} />
           <Route path="/events/:eventId/notices/:noticeId" element={<NoticeDetail />} />
           <Route path="/events/:eventId/participants/new" element={<EventParticipantAdd />} />
+          <Route path="/events/:eventId/participants/name-tags" element={<EventNameTags />} />
           <Route path="/events/:eventId/participants/:applicationId/edit" element={<EventApplicationEdit />} />
           <Route path="/events/:eventId/participants/:applicationId" element={<EventApplication />} />
           <Route path="/events/:eventId/participants" element={<EventParticipation />} />

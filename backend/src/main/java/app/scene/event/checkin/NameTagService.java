@@ -1,0 +1,141 @@
+package app.scene.event.checkin;
+
+import app.scene.common.audit.AuditActions;
+import app.scene.common.audit.AuditLogRepository;
+import app.scene.common.error.ErrorCode;
+import app.scene.common.error.SceneException;
+import app.scene.common.permission.Permission;
+import app.scene.common.permission.PermissionEvaluator;
+import app.scene.event.group.GroupRepository;
+import app.scene.event.group.Publication;
+import app.scene.event.group.Snapshot;
+import app.scene.event.lifecycle.EventAccessGate;
+import app.scene.event.lifecycle.EventLocation;
+import app.scene.space.EventUserPermissionRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Name tags to print (명찰 인쇄, #963, 명찰 편집기 #990, DEC-119 Follow-up). Needs effective {@code
+ * PARTICIPANT_READ} or an active space owner or admin: the answer lists every participant's name
+ * and 또래. Rows are the submitted applications of the check-in roster (withdrawn people are not
+ * there); the group and the 조장·부조장 mark come from the latest publication. There is no QR (user
+ * decision 2026-12-10). Nothing is stored. One audit row {@code NAME_TAGS_READ} records the count,
+ * no name.
+ */
+@Service
+public class NameTagService {
+
+  private final EventAccessGate gate;
+  private final CheckInRepository checkIns;
+  private final GroupRepository groups;
+  private final EventUserPermissionRepository permissions;
+  private final AuditLogRepository auditLogs;
+  private final Clock clock;
+
+  public NameTagService(
+      EventAccessGate gate,
+      CheckInRepository checkIns,
+      GroupRepository groups,
+      EventUserPermissionRepository permissions,
+      AuditLogRepository auditLogs,
+      Clock clock) {
+    this.gate = gate;
+    this.checkIns = checkIns;
+    this.groups = groups;
+    this.permissions = permissions;
+    this.auditLogs = auditLogs;
+    this.clock = clock;
+  }
+
+  @Transactional
+  public NameTags read(UUID actorId, UUID eventId) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    if (!mayRead(opened, actorId)) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    UUID spaceId = opened.location().spaceId();
+
+    List<RosterRow> people = checkIns.rosterAll(spaceId, eventId, null, false, null);
+    Publication latest = groups.latestPublication(spaceId, eventId).orElse(null);
+    Map<UUID, Snapshot.Placement> placed =
+        latest == null ? Map.of() : latest.snapshot().placements();
+    Map<UUID, Integer> order = new HashMap<>();
+    Map<UUID, NameTags.GroupRef> refs = new LinkedHashMap<>();
+    if (latest != null) {
+      for (Snapshot.SnapshotGroup group : latest.snapshot().groups()) {
+        order.put(group.groupId(), order.size());
+        refs.put(group.groupId(), new NameTags.GroupRef(group.groupId(), group.name()));
+      }
+    }
+
+    List<NameTags.Item> items = new ArrayList<>();
+    for (RosterRow person : people) {
+      Snapshot.Placement placement = placed.get(person.participantId());
+      NameTags.GroupRef group = placement == null ? null : refs.get(placement.group().groupId());
+      String role =
+          group == null
+              ? null
+              : placement.leader() ? "LEADER" : placement.deputy() ? "DEPUTY" : null;
+      items.add(
+          new NameTags.Item(person.participantId(), person.name(), person.cohort(), group, role));
+    }
+    // Print order: group in board order, unassigned last; the roster is already by name.
+    items.sort(
+        Comparator.comparingInt(
+            item -> item.group() == null ? Integer.MAX_VALUE : order.get(item.group().groupId())));
+
+    Map<UUID, Integer> counts = new HashMap<>();
+    for (NameTags.Item item : items) {
+      if (item.group() != null) {
+        counts.merge(item.group().groupId(), 1, Integer::sum);
+      }
+    }
+    List<NameTags.GroupCount> listed = new ArrayList<>();
+    for (NameTags.GroupRef ref : refs.values()) {
+      int count = counts.getOrDefault(ref.groupId(), 0);
+      if (count > 0) {
+        listed.add(new NameTags.GroupCount(ref.groupId(), ref.name(), count));
+      }
+    }
+
+    auditLogs.save(
+        spaceId,
+        eventId,
+        actorId,
+        AuditActions.NAME_TAGS_READ,
+        "{\"count\":" + items.size() + "}",
+        clock.instant());
+    Instant groupsAt = latest == null ? null : latest.publishedAt();
+    return new NameTags(groupsAt, listed, items);
+  }
+
+  /**
+   * {@code PARTICIPANT_READ} or an active space owner or admin; the template (#990) uses it too.
+   */
+  public boolean mayRead(EventAccessGate.Opened opened, UUID actorId) {
+    if (opened.membership().seesEveryEvent()) {
+      return true;
+    }
+    if (opened.eventRole() == null) {
+      return false;
+    }
+    EventLocation location = opened.location();
+    String effect =
+        permissions
+            .findEffect(
+                location.spaceId(), location.id(), actorId, Permission.PARTICIPANT_READ.name())
+            .orElse(null);
+    return PermissionEvaluator.allows(
+        Permission.PARTICIPANT_READ, opened.eventRole(), opened.authorityEnded(), effect);
+  }
+}
