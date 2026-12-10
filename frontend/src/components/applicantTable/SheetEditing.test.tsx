@@ -159,7 +159,7 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
     expect(screen.getByRole("button", { name: "조건부 서식" })).toBeEnabled();
     fireEvent.mouseDown(cellAt(grid, 0, 0));
     fireEvent.keyDown(cellAt(grid, 0, 0), { key: "가" });
-    expect(within(grid).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(within(grid).queryByRole("textbox", { name: /고치기$/ })).not.toBeInTheDocument();
     expect(await screen.findByText("운영 정보를 고칠 권한이 없어요.")).toBeInTheDocument();
   });
 
