@@ -62,6 +62,7 @@ for (const [sz, opts] of Object.entries(sizes)) {
     schedule.setSchedulePeriod(EVENT, "2027-01-15", "2027-01-17");
     const id = schedule.seedScheduleItem(EVENT, { day: 1, startTime: "18:00", title: "저녁", category: "MEAL" });
     schedule.seedScheduleItem(EVENT, { day: 1, startTime: "19:30", title: "집회", category: "WORSHIP" });
+    try { schedule.publishAsOtherOperator(EVENT); } catch (e) { console.log(e); }
     await fetch("/api/v1/operator/auth/login", { method: "POST", headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": "dev-csrf" }, body: JSON.stringify({ userId: OWNER }) });
     return id;
   }, { EVENT, OWNER });
@@ -76,7 +77,25 @@ for (const [sz, opts] of Object.entries(sizes)) {
     await go(path);
     await shot(name);
   }
-  // 참가 현황 필터 패널(선택 칸 40·둥글기 8 확인): 첫 열 머리 메뉴를 연다.
+  // 숙소: 방 추가 칸을 연 모습, 그리고 방이 있을 때의 머리줄(자동 배정·방 추가)과 "조 기준/조/방/넣기" 줄.
+  if (want("rooms-add")) {
+    await go(`/events/${EVENT}/rooms`);
+    await page.waitForTimeout(900);
+    const add = page.getByRole("button", { name: "방 추가" }).first();
+    if (await add.count()) await add.click();
+    await shot("rooms-add");
+  }
+  if (want("rooms-filled")) {
+    await page.evaluate(async (E) => {
+      const h = { "Content-Type": "application/json", "X-XSRF-TOKEN": "dev-csrf" };
+      for (let i = 1; i <= 4; i += 1) await fetch(`/api/v1/operator/events/${E}/rooms`, { method: "POST", headers: h, body: JSON.stringify({ name: `${100 + i}호`, capacity: 6 }) });
+    }, EVENT);
+    await go(`/events/${EVENT}/groups`);
+    await page.waitForTimeout(300);
+    await go(`/events/${EVENT}/rooms`);
+    await shot("rooms-filled");
+  }
+  // 참가 현황 필터 패널(선택 칸 확인): 첫 열 머리 메뉴를 연다.
   if (want("participants-filter")) {
     await go(`/events/${EVENT}/participants`);
     await page.waitForTimeout(900);
@@ -90,7 +109,7 @@ for (const [sz, opts] of Object.entries(sizes)) {
     await shot("participants-filter");
   }
   // 공개 신청서(/apply)와 참가자 입구(/participate): 입력 칸만 함께 바뀌고 버튼 모양은 그대로.
-  if (want("apply") || want("participate")) {
+  if (want("apply") || want("participate") || want("p-schedule") || want("p-me")) {
     const formId = await page.evaluate(async (EVENT) => {
       const h = { "content-type": "application/json", "X-XSRF-TOKEN": "dev-csrf" };
       const list = await (await fetch(`/api/v1/operator/events/${EVENT}/forms`)).json();
@@ -101,6 +120,19 @@ for (const [sz, opts] of Object.entries(sizes)) {
     }, EVENT);
     if (want("apply")) { await go(`/apply/${EVENT}/${formId}`); await shot("apply"); }
     if (want("participate")) { await go("/participate"); await shot("participate"); }
+    // 참가자 화면: 공개 신청 한 번으로 참가자 세션에 들어간다.
+    if (want("p-schedule") || want("p-me")) {
+      await page.evaluate(async ({ EVENT, form }) => {
+        const h = { "content-type": "application/json", "X-XSRF-TOKEN": "dev-csrf" };
+        const detail = await (await fetch(`/api/v1/operator/events/${EVENT}/forms/${form}`)).json();
+        const f = Object.fromEntries(detail.fields.map((x) => [x.presetKey ?? x.systemKey, x.fieldId]));
+        const answers = [{ fieldId: f.NAME, text: "김가람" }, { fieldId: f.PHONE, text: "010-2222-3300" }];
+        if (f.COHORT) answers.push({ fieldId: f.COHORT, text: "95" });
+        await fetch(`/api/v1/public/events/${EVENT}/forms/${form}/applications`, { method: "POST", headers: h, body: JSON.stringify({ pin: "730914", answers }) });
+      }, { EVENT, form: formId });
+      if (want("p-schedule")) { await go(`/participate/${EVENT}/schedule`); await shot("p-schedule"); }
+      if (want("p-me")) { await go(`/participate/${EVENT}/me`); await shot("p-me"); }
+    }
   }
   await ctx.close();
 }

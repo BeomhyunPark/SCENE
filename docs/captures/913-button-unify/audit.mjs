@@ -2,8 +2,8 @@
 // button, input, select, textarea, [role=button], [role=tab], 공용 Select 트리거의 높이·둥글기를 모으고 규칙에서 벗어난 것을 센다.
 // 사용: node audit.mjs <appUrl> <out.json>   (VITE_API_MOCK=1 목업 위에서만)
 //
-// 규칙(2026-12-10 사용자 결정): 운영 데스크톱 입력·선택·검색 칸과 그 옆 버튼 40 · 촘촘한 자리 32 ·
-// 손가락 화면(390, 현장 운영, 참가자·공개 화면) 입력 칸·주 버튼 48 · 둥글기 8 · 칩 32/999.
+// 규칙(2026-12-10 사용자 결정): 모든 화면·크기에서 컨트롤 높이는 기본 36 · 촘촘한 자리 28 두 단계, 둥글기 8(칩 999).
+// 한 줄에 나란히 놓인 컨트롤은 같은 높이여야 한다(세로 가운데가 4px 안, 가로 간격 24px 안인 이웃).
 // "컨트롤처럼 보이는 것"만 잰다: 테두리나 바탕이 있는 버튼, 글자 입력 칸, 선택 칸.
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
@@ -55,7 +55,7 @@ const collect = () => {
     const radius = Math.round(parseFloat(bcs.borderTopLeftRadius));
     // 바깥 틀이 크기를 맞추는 안쪽 칸: 월/목록·줄 간격 토글, 도구 묶음, 행사 만들기 바깥 상자 안의 선택 칸.
     const inner = Boolean(el.closest(".scene-segmented, .roster__segmented, .scene-button-group, .event-create__control"));
-    out.push({ kind, cls, inner, h: Math.round(br.height), r: radius, t: (el.getAttribute("aria-label") || el.textContent || el.getAttribute("placeholder") || "").replace(/\s+/g, " ").trim().slice(0, 24) });
+    out.push({ kind, cls, inner, x: Math.round(br.left), y: Math.round(br.top), w: Math.round(br.width), h: Math.round(br.height), r: radius, t: (el.getAttribute("aria-label") || el.textContent || el.getAttribute("placeholder") || "").replace(/\s+/g, " ").trim().slice(0, 24) });
   }
   return out;
 };
@@ -109,23 +109,28 @@ for (const [sz, opts] of Object.entries({ d: { viewport: { width: 1440, height: 
 }
 await browser.close();
 
-// 규칙: 손가락 화면은 390 전체, 현장 운영, 공개·참가자 화면.
-const touch = (key) => key.endsWith("@m") || /^(field|login|apply|participate-entry|p-)/.test(key);
-// 이어 붙인 칸(도구 묶음 가운데·끝)과 바깥 틀 안의 칸(월/목록 전환, 줄 간격 토글)은 틀이 40·8을 맞추므로 안쪽 값은 보지 않는다.
 const nested = (it) => it.inner;
 const off = [];
+const rows = [];
 for (const [key, items] of Object.entries(result)) {
-  for (const it of items) {
-    if (nested(it)) continue;
-    let want;
-    if (it.kind === "chip") want = [32];
-    else if (it.kind === "textarea") want = null;
-    else if (it.kind === "input" || it.kind === "select") want = touch(key) ? [48] : [40, 32];
-    else want = touch(key) ? [32, 40, 48] : [32, 40];
-    const badH = want && !want.includes(it.h);
-    const badR = !(it.r === 8 || it.r >= 100 || (it.kind === "chip" && it.r >= 16));
-    if (badH || badR) off.push({ screen: key, ...it, want: want ? want.join("/") : "-", why: [badH ? `h${it.h}` : "", badR ? `r${it.r}` : ""].filter(Boolean).join(" ") });
+  const live = items.filter((it) => !it.inner && it.kind !== "textarea");
+  // 한 줄 비교에는 도구 묶음 안 버튼도 넣는다(묶음 높이 = 버튼 높이).
+  const rowItems = items.filter((it) => it.kind !== "textarea" && (!it.inner || /scene-button/.test(it.cls)));
+  for (const it of live) {
+    const want = it.kind === "chip" ? [28] : [36, 28];
+    const badH = !want.includes(it.h);
+    const badR = !(it.r === 8 || it.r >= 100 || (it.kind === "chip" && it.r >= 14));
+    if (badH || badR) off.push({ screen: key, ...it, want: want.join("/"), why: [badH ? `h${it.h}` : "", badR ? `r${it.r}` : ""].filter(Boolean).join(" ") });
+  }
+  // 한 줄 이웃: 세로 가운데가 4px 안이고 가로 간격이 24px 안.
+  for (let a = 0; a < rowItems.length; a += 1) {
+    for (let b = a + 1; b < rowItems.length; b += 1) {
+      const p = rowItems[a], q = rowItems[b];
+      const cy = Math.abs(p.y + p.h / 2 - (q.y + q.h / 2));
+      const gap = Math.max(p.x, q.x) - Math.min(p.x + p.w, q.x + q.w);
+      if (cy <= 4 && gap >= 0 && gap <= 24 && p.h !== q.h) rows.push({ screen: key, a: `${p.kind} ${p.cls} "${p.t}" ${p.h}`, b: `${q.kind} ${q.cls} "${q.t}" ${q.h}` });
+    }
   }
 }
-writeFileSync(OUT, JSON.stringify({ result, off }, null, 1));
-console.log(`screens ${Object.keys(result).length}, controls ${Object.values(result).reduce((n, a) => n + a.length, 0)}, off-rule ${off.length}`);
+writeFileSync(OUT, JSON.stringify({ result, off, rows }, null, 1));
+console.log(`screens ${Object.keys(result).length}, controls ${Object.values(result).reduce((n, a) => n + a.length, 0)}, off-rule ${off.length}, row mismatches ${rows.length}`);
