@@ -86,7 +86,7 @@ function EventHomeBody({
         {closed || features.size > 0 ? null : <PickFeatures event={event} />}
         {/* One strip of counts that are also the ways in: the sidebar hides under 1024px (#286, C4). */}
         <SummaryCards event={event} />
-        <div className="event-home__columns">
+        <div className={`event-home__columns event-home__columns--${closed ? 1 : features.has("tasks") ? 3 : 2}`}>
           {closed || !features.has("tasks") ? null : <NowTasks eventId={eventId} />}
           {closed ? null : <UpcomingSchedule eventId={eventId} />}
           {/* 운영진 공지 (DEC-082 §5): every state, an archived event reads. */}
