@@ -42,6 +42,11 @@ describe("sheet layout", () => {
     expect(fillSeries(["1", "2"], 3)).toEqual(["3", "4", "5"]);
     expect(fillSeries(["입금"], 2)).toEqual(["입금", "입금"]);
     expect(fillSeries(["a", "b"], 3)).toEqual(["a", "b", "a"]);
+    expect(fillSeries(["1일차", "2일차"], 2)).toEqual(["3일차", "4일차"]);
+    expect(fillSeries(["10%", "20%"], 2)).toEqual(["30%", "40%"]);
+    expect(fillSeries(["1조", "3조"], 1)).toEqual(["5조"]);
+    expect(fillSeries(["1일차", "2명"], 2)).toEqual(["1일차", "2명"]);
+    expect(fillSeries(["2027-01-05", "2027-01-06"], 1)).toEqual(["2027-01-05"]);
   });
 });
 

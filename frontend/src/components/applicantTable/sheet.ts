@@ -470,6 +470,14 @@ export function fillSeries(source: readonly string[], count: number): string[] {
     const step = list[list.length - 1] - list[list.length - 2];
     return Array.from({ length: count }, (_, i) => formatNumber(list[list.length - 1] + step * (i + 1)));
   }
+  // "1일차, 2일차" or "10%, 20%": the same words around a whole number that steps.
+  const parts = source.map((text) => /^(\D*?)(\d+)(\D*)$/.exec(text));
+  if (source.length >= 2 && parts.every((m) => m && m[1] === parts[0]![1] && m[3] === parts[0]![3] && !m[1].startsWith("="))) {
+    const [, before, , after] = parts[0]!;
+    const last = Number(parts[parts.length - 1]![2]);
+    const step = last - Number(parts[parts.length - 2]![2]);
+    return Array.from({ length: count }, (_, i) => `${before}${last + step * (i + 1)}${after}`);
+  }
   return Array.from({ length: count }, (_, i) => source[i % source.length]);
 }
 

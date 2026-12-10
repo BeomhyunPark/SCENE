@@ -38,6 +38,7 @@ import { linkTabs, operatorColumns, operatorKey, participantKey, placeOperatorCo
 import { ROSTER_TAB_NAME, type SheetTab } from "../../api/rosterSheet";
 import { ROSTER_TAB_KEY, SheetTabs } from "./SheetTabs";
 import { tabEditor } from "./tabEditor";
+import { applyTabView, dataRegion, EMPTY_TAB_VIEW, readTabView, tabFilterModel, writeTabView, type TabView } from "./tabFilter";
 import type { Freeze } from "./SheetGrid";
 import { useRosterSheet } from "./useRosterSheet";
 import { XlsxExportButton } from "./XlsxExportButton";
@@ -51,8 +52,8 @@ const VALUE_LIST_MAX = 40;
 type Panel = "filter" | "withdrawn" | "rules" | "chat" | null;
 
 const NO_ROWS: TableRow[] = [];
+const NO_ROWS_REF: SheetRowRef[] = [];
 const NO_COLUMNS: ColumnDef[] = [];
-const NO_IDS: ReadonlySet<string> = new Set();
 const noop = () => {};
 
 /** A free tab's columns, rows and workbook (#855). */
@@ -141,9 +142,33 @@ export function ApplicantTable({
   // The open tab; a tab another operator deleted falls back to 참가자.
   const [sheetTab, setSheetTab] = useState(ROSTER_TAB_KEY);
   const [tabWidths, setTabWidths] = useState<Record<string, Record<string, number>>>({});
+  const [tabHeights, setTabHeights] = useState<Record<string, Record<string, number>>>({});
   const [tabFreeze, setTabFreeze] = useState<Record<string, Freeze>>({});
   const openTab = view.tab === "list" && layout === "sheet" ? (tabSheets.find((item) => item.tab.id === sheetTab) ?? null) : null;
   const openEditor = useMemo(() => (openTab ? tabEditor(editor, openTab.tab) : null), [editor, openTab]);
+  // Filters and sorting of the open tab (#855): kept per tab in this browser, so a reload keeps them.
+  const [tabViews, setTabViews] = useState<Record<string, TabView>>({});
+  const tabView = openTab ? (tabViews[openTab.tab.id] ?? readTabView(eventId, openTab.tab.id)) : EMPTY_TAB_VIEW;
+  const tabModel = useMemo(() => {
+    if (!openTab) return null;
+    const region = dataRegion(openTab.book, openTab.rows, openTab.columns);
+    return { region, ...tabFilterModel(openTab.book, openTab.rows, openTab.columns, region) };
+  }, [openTab]);
+  const tabRows = useMemo(
+    () => (openTab && tabModel ? applyTabView(openTab.rows, tabModel.region, tabModel, tabView) : NO_ROWS_REF),
+    [openTab, tabModel, tabView],
+  );
+  function changeTabView(next: TabView) {
+    if (!openTab) return;
+    writeTabView(eventId, openTab.tab.id, next);
+    setTabViews((before) => ({ ...before, [openTab.tab.id]: next }));
+  }
+  function setTabFilter(id: string, filter: Filter | null) {
+    const filters = { ...tabView.filters };
+    if (filter) filters[id] = filter;
+    else delete filters[id];
+    changeTabView({ ...tabView, filters });
+  }
   const phoneId = table.contactVisible ? (table.columns.find((column) => column.systemKey === "PHONE")?.fieldId ?? null) : null;
   // A shared address can name a question that is gone or that this reader cannot see; ignore it.
   const filters = useMemo(
@@ -379,7 +404,28 @@ export function ApplicantTable({
               onSort={(id) => update({ sorts: toggleSort(view.sorts, id, false) })}
               onOpen={(row) => navigate(`/events/${eventId}/participants/${row.applicationId}`)}
             />
-          ) : openTab && openEditor ? (
+          ) : openTab && openEditor && tabModel ? (
+            <>
+            {panel === "filter" ? (
+              <FilterPanel
+                key={`${openTab.tab.id}:${filterFor ?? ""}`}
+                columns={tabModel.columns}
+                rows={tabModel.body}
+                filters={tabView.filters}
+                initial={filterFor}
+                onChange={setTabFilter}
+                onClear={() => changeTabView({ ...tabView, filters: {} })}
+                onClose={() => setPanel(null)}
+              />
+            ) : null}
+            {tabRows.length !== openTab.rows.length ? (
+              <div className="roster__summary" aria-live="polite">
+                <span>필터로 {openTab.rows.length - tabRows.length}행을 숨겼어요</span>
+                <button type="button" className="roster__link scene-press scene-press--text" onClick={() => changeTabView({ ...tabView, filters: {} })}>
+                  필터 모두 해제
+                </button>
+              </div>
+            ) : null}
             <SheetGrid
               key={openTab.tab.id}
               eventId={eventId}
@@ -387,27 +433,43 @@ export function ApplicantTable({
               label={openTab.tab.name}
               columns={openTab.columns}
               rows={NO_ROWS}
-              operatorRows={openTab.rows}
+              operatorRows={tabRows}
               book={openTab.book}
               editor={openEditor}
               summaryRows={NO_ROWS}
-              sorts={[]}
+              sorts={tabView.sorts}
               widths={tabWidths[openTab.tab.id] ?? {}}
+              heights={tabHeights[openTab.tab.id] ?? {}}
               density={view.density}
               groupBy={null}
               freeze={tabFreeze[openTab.tab.id] ?? { cols: 0, rows: 0 }}
               onFreeze={(freeze) => setTabFreeze((before) => ({ ...before, [openTab.tab.id]: freeze }))}
-              onSort={noop}
+              onSort={(id, _add, dir) =>
+                changeTabView({
+                  ...tabView,
+                  sorts: dir ? [{ id, dir }] : tabView.sorts.filter((sort) => sort.id !== id),
+                })
+              }
               onResize={(id, width) => setTabWidths((before) => ({ ...before, [openTab.tab.id]: { ...before[openTab.tab.id], [id]: width } }))}
+              onResizeColumns={(next) => setTabWidths((before) => ({ ...before, [openTab.tab.id]: { ...before[openTab.tab.id], ...next } }))}
+              onResizeRows={(next) => setTabHeights((before) => ({ ...before, [openTab.tab.id]: { ...before[openTab.tab.id], ...next } }))}
               onOpen={noop}
               onHide={noop}
               onMove={noop}
-              filtered={NO_IDS}
+              filtered={new Set(Object.keys(tabView.filters).filter((id) => isActive(tabView.filters[id])))}
               hiddenColumns={NO_COLUMNS}
               onShow={noop}
-              onFilter={noop}
+              onFilter={(id, clear) => {
+                if (clear) {
+                  setTabFilter(id, null);
+                  return;
+                }
+                setFilterFor(id);
+                setPanel("filter");
+              }}
               onRules={noop}
             />
+            </>
           ) : (
             <>
               {panel === "rules" ? (
@@ -431,6 +493,7 @@ export function ApplicantTable({
                 summaryRows={filtered}
                 sorts={view.sorts}
                 widths={view.widths}
+                heights={view.heights}
                 density={view.density}
                 groupBy={groupBy}
                 freeze={view.freeze}
@@ -439,6 +502,8 @@ export function ApplicantTable({
                   update({ sorts: dir ? [{ id, dir }] : dir === null ? view.sorts.filter((sort) => sort.id !== id) : toggleSort(view.sorts, id, add) })
                 }
                 onResize={(id, width) => update({ widths: { ...view.widths, [id]: width } })}
+                onResizeColumns={(next) => update({ widths: { ...view.widths, ...next } })}
+                onResizeRows={(next) => update({ heights: { ...view.heights, ...next } })}
                 onOpen={(row) => navigate(`/events/${eventId}/participants/${row.applicationId}`)}
                 onHide={(id) => {
                   const visible = shown.map((column) => column.id).filter((item) => item !== id);
@@ -477,7 +542,10 @@ export function ApplicantTable({
               tabs={doc.tabs}
               active={openTab?.tab.id ?? ROSTER_TAB_KEY}
               mayWrite={editor.mayWrite}
-              onPick={setSheetTab}
+              onPick={(id) => {
+                setSheetTab(id);
+                setPanel((before) => (before === "filter" ? null : before));
+              }}
               onAdd={editor.addTab}
               onRename={editor.renameTab}
               onMove={editor.moveTab}

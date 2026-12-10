@@ -103,6 +103,8 @@ export type ViewState = {
   countB: string | null;
   /** Column widths in px the operator dragged; others use the type's default. */
   widths: Record<string, number>;
+  /** Row heights in px the operator dragged, by row key; other rows use the density's height. */
+  heights: Record<string, number>;
   /** "comfortable" is the design's row cards; "compact" is sheet-like 36px lines. */
   density: Density;
   /** Rows grouped by this column, or null. */
@@ -121,6 +123,7 @@ export const EMPTY_VIEW: ViewState = {
   countA: null,
   countB: null,
   widths: {},
+  heights: {},
   density: "comfortable",
   groupBy: null,
   hidden: [],
@@ -799,6 +802,13 @@ export function clampWidth(width: number): number {
   return Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width)));
 }
 
+export const MIN_HEIGHT = 24;
+export const MAX_HEIGHT = 400;
+
+export function clampHeight(height: number): number {
+  return Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, height)));
+}
+
 // --- address ---
 
 /**
@@ -832,6 +842,12 @@ export function readView(params: URLSearchParams): ViewState {
     const width = Number(px);
     if (id && Number.isFinite(width)) widths[id] = clampWidth(width);
   }
+  const heights: Record<string, number> = {};
+  for (const part of (params.get("rh") ?? "").split(",")) {
+    const at = part.lastIndexOf(":");
+    const height = Number(part.slice(at + 1));
+    if (at > 0 && Number.isFinite(height)) heights[part.slice(0, at)] = clampHeight(height);
+  }
   return {
     filters,
     sorts,
@@ -840,6 +856,7 @@ export function readView(params: URLSearchParams): ViewState {
     countA: params.get("a"),
     countB: params.get("b"),
     widths,
+    heights,
     density: params.get("density") === "compact" ? "compact" : "comfortable",
     groupBy: params.get("group"),
     hidden: (params.get("hide") ?? "").split(",").filter(Boolean),
@@ -861,6 +878,8 @@ export function writeView(view: ViewState): URLSearchParams {
   if (view.countB) params.set("b", view.countB);
   const widths = Object.entries(view.widths ?? {});
   if (widths.length > 0) params.set("w", widths.map(([id, px]) => `${id}:${px}`).join(","));
+  const heights = Object.entries(view.heights ?? {});
+  if (heights.length > 0) params.set("rh", heights.map(([key, px]) => `${key}:${px}`).join(","));
   if (view.density === "compact") params.set("density", "compact");
   if (view.groupBy) params.set("group", view.groupBy);
   if (view.hidden?.length) params.set("hide", view.hidden.join(","));

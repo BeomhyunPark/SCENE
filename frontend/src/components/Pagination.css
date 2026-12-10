@@ -10,8 +10,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 32px;
-  min-height: 32px;
+  min-width: var(--scene-control-height-s);
+  min-height: var(--scene-control-height-s);
   margin: 0;
   padding: 0 8px;
   border: 1px solid transparent;
