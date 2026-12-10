@@ -36,30 +36,25 @@ describe("Button", () => {
     expect(button.querySelector(".scene-button__spinner")).not.toBeNull();
   });
 
-  it("fills the row with the size-48 look on a phone only when block", () => {
+  it("fills the row on a phone only when block, keeping the control height", () => {
     const { rerender } = render(<Button>신청하기</Button>);
     expect(screen.getByRole("button", { name: "신청하기" })).not.toHaveClass("scene-button--block");
     rerender(<Button block>신청하기</Button>);
     const button = screen.getByRole("button", { name: "신청하기" });
     expect(button).toHaveClass("scene-button--block");
     expect(button).toHaveClass("scene-button--size-40");
-    expect(buttonCss).toMatch(
-      /@media \(max-width: 480px\)\s*\{\s*\.scene-button--block\s*\{[^}]*width:\s*100%;[^}]*min-height:\s*48px;[^}]*font:\s*var\(--scene-title\);/,
-    );
+    // 휴대폰에서 폭만 채우고 높이는 컨트롤 높이 그대로 (#913).
+    expect(buttonCss).toMatch(/@media \(max-width: 480px\)\s*\{\s*\.scene-button--block\s*\{\s*width:\s*100%;\s*\}/);
   });
 
-  it("draws each size at exactly its height with a minimum width (#913)", () => {
-    // min-height only and no vertical padding, so 40 stays 40 next to IconButton and Select (was 43).
+  it("draws only two control heights from the size tokens, with a minimum width (#913)", () => {
     expect(buttonCss).toMatch(/\.scene-button\s*\{[^}]*font:\s*var\(--scene-body-m-strong\);/);
-    for (const [size, width, pad] of [
-      [48, 88, 20],
-      [40, 72, 16],
-      [32, 56, 12],
-    ]) {
-      expect(buttonCss).toMatch(
-        new RegExp(`\\.scene-button--size-${size}\\s*\\{[^}]*min-width:\\s*${width}px;[^}]*min-height:\\s*${size}px;[^}]*padding:\\s*0 ${pad}px;`),
-      );
-    }
+    // size 48·40 → 기본(36), size 32 → 작게(28). 숫자는 tokens.css 한 곳에만 있다.
+    expect(buttonCss).toMatch(
+      /\.scene-button--size-48,\s*\.scene-button--size-40\s*\{[^}]*min-width:\s*64px;[^}]*height:\s*var\(--scene-control-height\);/,
+    );
+    expect(buttonCss).toMatch(/\.scene-button--size-32\s*\{[^}]*min-width:\s*48px;[^}]*height:\s*var\(--scene-control-height-s\);/);
+    expect(buttonCss).not.toMatch(/min-height:\s*(32|40|48)px/);
   });
 
   it("gives secondary the light teal outline, shadow and accent icon (#913 A-2)", () => {

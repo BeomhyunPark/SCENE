@@ -21,14 +21,15 @@
   flex: none;
 }
 
+/* 높이 두 단계 (#913): size 40 → 기본(36), size 32 → 작게(28). 값은 tokens.css. */
 .scene-icon-button--size-32 {
-  width: 32px;
-  height: 32px;
+  width: var(--scene-control-height-s);
+  height: var(--scene-control-height-s);
 }
 
 .scene-icon-button--size-40 {
-  width: 40px;
-  height: 40px;
+  width: var(--scene-control-height);
+  height: var(--scene-control-height);
 }
 
 .scene-icon-button--with-text {
@@ -39,11 +40,11 @@
 }
 
 .scene-icon-button--with-text.scene-icon-button--size-32 {
-  padding: 0 12px 0 8px;
+  padding: 0 10px 0 6px;
 }
 
 .scene-icon-button--with-text.scene-icon-button--size-40 {
-  padding: 0 16px 0 12px;
+  padding: 0 14px 0 10px;
 }
 
 .scene-icon-button:focus {
