@@ -1,6 +1,7 @@
 package app.scene.space.plan;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -70,6 +71,20 @@ final class PlanHttpSupport {
             .header("X-XSRF-TOKEN", CSRF)
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"name\":\"" + name + "\"}"));
+  }
+
+  ResultActions trash(UUID userId, UUID eventId) throws Exception {
+    return mvc.perform(
+        delete("/api/v1/operator/events/" + eventId)
+            .cookie(login(userId), new Cookie("XSRF-TOKEN", CSRF))
+            .header("X-XSRF-TOKEN", CSRF));
+  }
+
+  ResultActions restore(UUID userId, UUID eventId) throws Exception {
+    return mvc.perform(
+        post("/api/v1/operator/events/" + eventId + "/restore")
+            .cookie(login(userId), new Cookie("XSRF-TOKEN", CSRF))
+            .header("X-XSRF-TOKEN", CSRF));
   }
 
   private Cookie login(UUID userId) throws Exception {

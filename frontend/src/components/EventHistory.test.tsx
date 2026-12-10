@@ -7,7 +7,7 @@ import { login } from "../api/session";
 import { cancel, checkIn } from "../mocks/checkInStore";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../mocks/formStore";
-import { setLifecycle } from "../mocks/operatorStore";
+import { DAY_REACHED, setLifecycle, setStartDate } from "../mocks/operatorStore";
 import { checkInCandidates, submitPublicApplication } from "../mocks/participantStore";
 import { historyAction, historyActor, historyHref } from "./eventHistory";
 
@@ -30,6 +30,7 @@ function applied(name: string): { participantId: string; applicationId: string }
   const form = createForm(EVENT, OWNER, {});
   if ("code" in form) throw new Error(form.code);
   setLifecycle(EVENT, "ACTIVE", 1);
+  setStartDate(EVENT, DAY_REACHED);
   const opened = setAccepting(EVENT, form.formId, OWNER, { acceptingApplications: true });
   if ("code" in opened) throw new Error(opened.code);
   const nameField = form.fields.find((field) => field.label === "이름")!;

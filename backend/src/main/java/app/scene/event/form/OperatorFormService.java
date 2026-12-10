@@ -176,6 +176,9 @@ public class OperatorFormService {
     if (opening && !ACTIVE.equals(opened.location().lifecycleStatus())) {
       throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION);
     }
+    if (Boolean.TRUE.equals(accepting)) {
+      requirePeriodToOpen(spaceId, eventId, current);
+    }
     if (forms.updateAccepting(spaceId, eventId, formId, accepting, edits) != 1) {
       throw new IllegalStateException("form acceptance was not stored");
     }
@@ -185,6 +188,24 @@ public class OperatorFormService {
       cancelOpening(current);
     }
     return detail(spaceId, eventId, formId);
+  }
+
+  /**
+   * Opening applications needs the event's start and end date (#907): the period locks once an
+   * application is in (DEC-092 §5), so it is fixed before the first one. A form that is open right
+   * now (one that took applications before this rule) is not closed by it, so its own saves go on.
+   */
+  private void requirePeriodToOpen(UUID spaceId, UUID eventId, FormRow current) {
+    if (RegistrationWindow.open(current, clock.instant())) {
+      return;
+    }
+    EventProfile profile =
+        events
+            .findProfile(eventId)
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    if (profile.startDate() == null || profile.endDate() == null) {
+      throw new SceneException(ErrorCode.CONFLICT, Map.of("reason", "EVENT_PERIOD_REQUIRED"));
+    }
   }
 
   /**
@@ -251,6 +272,7 @@ public class OperatorFormService {
       if (!ACTIVE.equals(opened.location().lifecycleStatus())) {
         throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION);
       }
+      requirePeriodToOpen(current.spaceId(), current.eventId(), current);
       accepting = true;
     }
     UUID spaceId = current.spaceId();

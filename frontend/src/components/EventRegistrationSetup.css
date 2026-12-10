@@ -102,6 +102,14 @@
   letter-spacing: 0;
 }
 
+.registration-setup__need-dates {
+  margin: 0;
+  padding: 0 20px 18px 82px;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+}
+
 @media (max-width: 1023px) {
   .registration-setup__grid {
     grid-template-columns: 1fr;

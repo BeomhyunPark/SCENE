@@ -202,7 +202,7 @@ public class OperatorEventCommandService {
     boolean periodChanged =
         !Objects.equals(start, current.startDate()) || !Objects.equals(end, current.endDate());
     if (periodChanged) {
-      requirePeriodOpen(spaceId, eventId, start, end);
+      requirePeriodOpen(spaceId, eventId, current, start, end);
     }
     if (events.updateDetails(spaceId, eventId, name, start, end, place) != 1) {
       throw new IllegalStateException("event details were not stored");
@@ -227,14 +227,20 @@ public class OperatorEventCommandService {
 
   /**
    * A new period needs no submitted application, and fits the form setup when there is one
-   * (DEC-070: at most {@link FormSetup#DAYS_MAX} days).
+   * (DEC-070: at most {@link FormSetup#DAYS_MAX} days). The first period of an event that has none
+   * is the exception (#907, DEC-092 §5): applications taken without dates hold no answer that
+   * depends on a period, so it is stored whatever the form has. Both dates must be empty and the
+   * form must have no setup; a period with one date, or a setup that exists anyway, stays locked.
    */
-  private void requirePeriodOpen(UUID spaceId, UUID eventId, LocalDate start, LocalDate end) {
+  private void requirePeriodOpen(
+      UUID spaceId, UUID eventId, EventProfile current, LocalDate start, LocalDate end) {
     FormRow form = formRows.findByEvent(spaceId, eventId).orElse(null);
     if (form == null) {
       return;
     }
-    if (formRows.countSubmitted(spaceId, eventId, form.id()) > 0) {
+    boolean firstPeriod =
+        current.startDate() == null && current.endDate() == null && form.setup() == null;
+    if (!firstPeriod && formRows.countSubmitted(spaceId, eventId, form.id()) > 0) {
       throw new SceneException(ErrorCode.EVENT_PERIOD_LOCKED);
     }
     if (form.setup() != null && FormSetup.days(start, end) > FormSetup.DAYS_MAX) {

@@ -518,6 +518,29 @@ class ParticipantSessionHttpIT {
   }
 
   @Test
+  void signInAfterTheSessionWindowIsRefusedOnlyWithRightCredentials() throws Exception {
+    Held event = openEvent("Window owner");
+    Opened form = acceptingForm(event);
+    submitResult(form, "마", "010-7878-9090", PIN, 201);
+    jdbc.update(
+        "UPDATE events SET end_date = (now() AT TIME ZONE 'Asia/Seoul')::date - 7 WHERE id = ?",
+        form.eventId);
+    issue(form.eventId, signIn("마", "010-7878-9090", PIN));
+    jdbc.update(
+        "UPDATE events SET end_date = (now() AT TIME ZONE 'Asia/Seoul')::date - 8 WHERE id = ?",
+        form.eventId);
+    int before = jdbc.queryForObject("SELECT count(*) FROM participant_sessions", Integer.class);
+    // Wrong credentials keep the old answer, so the event's state does not leak.
+    failed(form.eventId, signIn("마", "010-7878-9090", "482915"));
+    problem(
+        issueRequest(form.eventId, signIn("마", "010-7878-9090", PIN), "req-ended"),
+        409,
+        "EVENT_ENDED");
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM participant_sessions", Integer.class))
+        .isEqualTo(before);
+  }
+
+  @Test
   void routesStayInsideThisSlice() {
     boolean sessionPost = false;
     boolean me = false;
@@ -742,6 +765,10 @@ class ParticipantSessionHttpIT {
                 event.owner,
                 "{\"acceptingApplications\":true}"))
         .andExpect(status().isOk());
+    // Opening needs the event dates (#907). These cases are about the participant session and
+    // not the period, so the event goes back to the shape of one that took applications without
+    // dates; the session then lasts until its default limit.
+    jdbc.update("UPDATE events SET start_date = NULL, end_date = NULL WHERE id = ?", event.eventId);
     return new Opened(
         event.eventId,
         formId,
@@ -773,7 +800,7 @@ class ParticipantSessionHttpIT {
                 write(
                     post("/api/v1/operator/spaces/" + spaceId + "/events"),
                     owner,
-                    "{\"name\":\"행사\"}"))
+                    "{\"name\":\"행사\",\"startDate\":\"2060-03-01\",\"endDate\":\"2060-03-03\"}"))
             .andExpect(status().isCreated())
             .andReturn()
             .getResponse()

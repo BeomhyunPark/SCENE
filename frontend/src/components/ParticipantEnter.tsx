@@ -256,6 +256,7 @@ function signInFailure(error: unknown): string {
   if (isApiError(error, "PARTICIPANT_LOGIN_LOCKED")) {
     return `여러 번 틀려서 잠겼어요. ${lockWait(error.extensions.retryAfterSeconds)} 뒤에 다시 해 주세요. 숫자 6자리를 잊었다면 운영진에게 초기화를 부탁해 주세요.`;
   }
+  if (isApiError(error, "EVENT_ENDED")) return "행사가 끝나 더 들어올 수 없어요.";
   if (isApiError(error, "RATE_LIMITED")) return "시도가 너무 많아요. 잠시 후 다시 시도해 주세요.";
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "행사를 찾을 수 없어요. 주소를 다시 확인해 주세요.";
   return "들어가지 못했어요. 잠시 후 다시 시도해 주세요.";

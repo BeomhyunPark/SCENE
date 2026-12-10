@@ -95,6 +95,10 @@ public class ParticipantSessionService {
       throw new SceneException(ErrorCode.PARTICIPANT_LOGIN_FAILED);
     }
     guard.succeeded(eventId, phoneKey);
+    // Only after the credentials are right, so a wrong guess never learns the event is past.
+    if (!sessions.isWithinSessionWindow(location.spaceId(), eventId, clock.instant())) {
+      throw new SceneException(ErrorCode.EVENT_ENDED);
+    }
     return open(location.spaceId(), eventId, participant.id());
   }
 

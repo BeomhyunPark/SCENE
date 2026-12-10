@@ -7,6 +7,7 @@ import app.scene.common.error.SceneException;
 import app.scene.common.tenant.OperatorAccess;
 import app.scene.common.tenant.SpaceMembership;
 import app.scene.event.trash.mapper.EventTrashMapper;
+import app.scene.space.plan.SpacePlans;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -19,9 +20,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Trash, restore, list and purge (#888). Only an active organization owner or admin, the people who
- * may create events, may trash or restore, and only an ended or archived event goes to the trash. A
- * stranger to the organization gets 404, a member who left {@code NOT_A_MEMBER}, any other member
- * {@code FORBIDDEN}, and an event still running or being prepared {@code INVALID_STATE_TRANSITION}.
+ * may create events, may trash or restore, and only a prepared (DRAFT), ended or archived event
+ * goes to the trash (#905). A stranger to the organization gets 404, a member who left {@code
+ * NOT_A_MEMBER}, any other member {@code FORBIDDEN}, and an event still running {@code
+ * INVALID_STATE_TRANSITION}.
  */
 @Service
 public class EventTrashService {
@@ -34,18 +36,21 @@ public class EventTrashService {
   private final AuditLogRepository auditLogs;
   private final JsonMapper json;
   private final Clock clock;
+  private final SpacePlans plans;
 
   public EventTrashService(
       EventTrashMapper trash,
       OperatorAccess access,
       AuditLogRepository auditLogs,
       JsonMapper json,
-      Clock clock) {
+      Clock clock,
+      SpacePlans plans) {
     this.trash = trash;
     this.access = access;
     this.auditLogs = auditLogs;
     this.json = json;
     this.clock = clock;
+    this.plans = plans;
   }
 
   @Transactional
@@ -55,7 +60,7 @@ public class EventTrashService {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     requireAdmin(actorId, row.spaceId());
-    if (!"ENDED".equals(row.lifecycleStatus()) && !"ARCHIVED".equals(row.lifecycleStatus())) {
+    if ("ACTIVE".equals(row.lifecycleStatus())) {
       throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION);
     }
     Instant now = clock.instant();
@@ -72,6 +77,10 @@ public class EventTrashService {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     requireAdmin(actorId, row.spaceId());
+    // A prepared event counts toward the plan again once it is back, as a new one would (#905).
+    if ("DRAFT".equals(row.lifecycleStatus())) {
+      plans.ensureCanCreateEvent(row.spaceId());
+    }
     if (trash.restore(row.spaceId(), eventId) != 1) {
       throw new SceneException(ErrorCode.CONCURRENT_MODIFICATION);
     }

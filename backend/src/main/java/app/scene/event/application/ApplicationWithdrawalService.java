@@ -7,6 +7,7 @@ import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
 import app.scene.event.checkin.CheckInRepository;
+import app.scene.event.checkin.WithdrawnCheckIns;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
 import app.scene.event.form.RegistrationWindow;
@@ -46,10 +47,11 @@ import tools.jackson.databind.JsonNode;
  * the same transaction, removes the working-copy group assignment and room assignment with a {@code
  * WITHDRAWN} history row each (DEC-072 §5, api.md "숙소"), ends every session of the participant,
  * optionally makes the six-digit number unusable ({@code blockReapply}), stores the history row
- * with the optional reason, and writes {@code APPLICATION_WITHDRAWN} without the reason. Every
+ * with the optional reason, and writes {@code APPLICATION_WITHDRAWN} without the reason. An
+ * operator withdraw also cancels the arrival check-in ({@link WithdrawnCheckIns}, #915). Every
  * reader that keeps to {@code SUBMITTED} drops the person at once. A restore flips the same row
- * back; the group and the room do not come back and the previous group is returned as a reference
- * (DEC-044).
+ * back; the group, the room and the check-in do not come back and the previous group is returned as
+ * a reference (DEC-044).
  *
  * <p>The path's application id is the expected value: a row already in the target state answers
  * {@code ALREADY_…} with no new rows, and a row the participant has since replaced ({@code
@@ -71,6 +73,7 @@ public class ApplicationWithdrawalService {
   private final ApplicationRevisions revisions;
   private final FormRepository forms;
   private final CheckInRepository checkIns;
+  private final WithdrawnCheckIns withdrawnCheckIns;
   private final ApplicationStatusChanges statuses;
   private final GroupService groups;
   private final RoomService rooms;
@@ -89,6 +92,7 @@ public class ApplicationWithdrawalService {
       ApplicationRevisions revisions,
       FormRepository forms,
       CheckInRepository checkIns,
+      WithdrawnCheckIns withdrawnCheckIns,
       ApplicationStatusChanges statuses,
       GroupService groups,
       RoomService rooms,
@@ -104,6 +108,7 @@ public class ApplicationWithdrawalService {
     this.revisions = revisions;
     this.forms = forms;
     this.checkIns = checkIns;
+    this.withdrawnCheckIns = withdrawnCheckIns;
     this.statuses = statuses;
     this.groups = groups;
     this.rooms = rooms;
@@ -121,7 +126,8 @@ public class ApplicationWithdrawalService {
   /**
    * {@code result} is {@code WITHDRAWN} or {@code ALREADY_WITHDRAWN}. {@code removedGroup} is the
    * assignment this request removed, null when there was none or nothing was done. {@code
-   * checkedInAt} is the kept arrival check-in, which no longer counts.
+   * checkedInAt} is the arrival check-in this request cancelled with the withdraw (#915), null when
+   * there was none or nothing was done.
    */
   public record WithdrawResult(
       String result,
@@ -134,7 +140,9 @@ public class ApplicationWithdrawalService {
   /**
    * {@code result} is {@code RESTORED} or {@code ALREADY_SUBMITTED}. {@code previousGroup} is the
    * group of the last withdraw when it still exists; it is not restored. {@code reapplyBlocked}
-   * tells that the number was made unusable, so the person needs a number reset to sign in.
+   * tells that the number was made unusable, so the person needs a number reset to sign in. {@code
+   * checkedInAt} is a check-in still in place, which an operator withdraw no longer leaves (#915),
+   * so it is null; the check-in is not restored.
    */
   public record RestoreResult(
       String result,
@@ -156,12 +164,7 @@ public class ApplicationWithdrawalService {
     if (WITHDRAWN.equals(target.status()) && latest.applicationId().equals(applicationId)) {
       WithdrawnRow row = statuses.withdrawn(spaceId, eventId, applicationId).orElseThrow();
       return new WithdrawResult(
-          "ALREADY_WITHDRAWN",
-          applicationId,
-          participantId,
-          row.withdrawal(),
-          null,
-          row.checkedInAt());
+          "ALREADY_WITHDRAWN", applicationId, participantId, row.withdrawal(), null, null);
     }
     if (!SUBMITTED.equals(target.status())) {
       throw stale(latest);
@@ -180,6 +183,8 @@ public class ApplicationWithdrawalService {
                 now),
             reason,
             blockReapply);
+    Optional<Instant> cancelledCheckIn =
+        withdrawnCheckIns.cancel(spaceId, eventId, participantId, actorId, now);
     auditLogs.save(
         spaceId,
         eventId,
@@ -206,7 +211,7 @@ public class ApplicationWithdrawalService {
         removed
             .map(group -> new RemovedGroup(group.groupId(), group.groupName(), group.leader()))
             .orElse(null),
-        row.checkedInAt());
+        cancelledCheckIn.orElse(null));
   }
 
   /**

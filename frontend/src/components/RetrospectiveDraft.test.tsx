@@ -36,12 +36,12 @@ function answer(response: () => Response) {
   return () => calls;
 }
 
-describe("retrospective 초안 받기 (DEC-101)", () => {
+describe("retrospective AI로 초안 생성 (DEC-101)", () => {
   it("fills an empty editor without asking, saves nothing, and the operator saves as usual", async () => {
     const calls = answer(() => HttpResponse.json({ text: DRAFT }));
     await open();
     const box = await screen.findByLabelText(LABEL, {}, WAIT);
-    fireEvent.click(await screen.findByRole("button", { name: "AI 초안 받기" }, WAIT));
+    fireEvent.click(await screen.findByRole("button", { name: "AI로 초안 생성" }, WAIT));
 
     expect(await screen.findByText("초안을 채웠어요. 고쳐서 저장해 주세요.", { exact: false }, WAIT)).toBeInTheDocument();
     expect(box).toHaveValue(DRAFT);
@@ -62,13 +62,13 @@ describe("retrospective 초안 받기 (DEC-101)", () => {
     await open();
     const box = await screen.findByDisplayValue("운영자가 먼저 쓴 회고", {}, WAIT);
 
-    fireEvent.click(await screen.findByRole("button", { name: "AI 초안 받기" }, WAIT));
+    fireEvent.click(await screen.findByRole("button", { name: "AI로 초안 생성" }, WAIT));
     expect(screen.getByRole("dialog")).toHaveTextContent("지금 글을 초안으로 바꿀까요?");
     fireEvent.click(screen.getByRole("button", { name: "취소" }));
     expect(calls()).toBe(0);
     expect(box).toHaveValue("운영자가 먼저 쓴 회고");
 
-    fireEvent.click(screen.getByRole("button", { name: "AI 초안 받기" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI로 초안 생성" }));
     fireEvent.click(screen.getByRole("button", { name: "바꾸기" }));
     await waitFor(() => expect(box).toHaveValue(DRAFT), WAIT);
     expect(calls()).toBe(1);
@@ -83,12 +83,12 @@ describe("retrospective 초안 받기 (DEC-101)", () => {
     await open();
     const box = await screen.findByLabelText(LABEL, {}, WAIT);
     fireEvent.change(box, { target: { value: "" } });
-    fireEvent.click(await screen.findByRole("button", { name: "AI 초안 받기" }, WAIT));
+    fireEvent.click(await screen.findByRole("button", { name: "AI로 초안 생성" }, WAIT));
     expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("초안을 받지 못했어요. 적은 내용은 그대로예요.");
     expect(box).toHaveValue("");
 
     answer(() => problem(429, "AI_DAILY_LIMIT"));
-    fireEvent.click(screen.getByRole("button", { name: "AI 초안 받기" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI로 초안 생성" }));
     expect(await screen.findByText("오늘은 더 받을 수 없어요. 적은 내용은 그대로예요.", {}, WAIT)).toBeInTheDocument();
     expect(box).toHaveValue("");
   });
@@ -97,12 +97,12 @@ describe("retrospective 초안 받기 (DEC-101)", () => {
     server.use(http.get("/api/v1/operator/retrospective-draft", () => HttpResponse.json({ available: false })));
     await open();
     await screen.findByLabelText(LABEL, {}, WAIT);
-    expect(screen.queryByRole("button", { name: "AI 초안 받기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "AI로 초안 생성" })).not.toBeInTheDocument();
   });
 
   it("has no button while the event is still open", async () => {
     await open("ACTIVE");
     expect(await screen.findByText("행사를 종료한 뒤에 회고를 쓸 수 있어요.", {}, WAIT)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "AI 초안 받기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "AI로 초안 생성" })).not.toBeInTheDocument();
   });
 });

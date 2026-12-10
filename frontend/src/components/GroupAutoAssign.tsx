@@ -2,13 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { getTaskSuggestAvailable } from "../api/taskSuggest";
 import { queryKeys } from "../api/queryKeys";
 import { AiButton } from "./AiButton";
+import { Button } from "./Button";
 import { AiCreditLine } from "./AiCreditLine";
 
 /**
  * "자동 편성" (DEC-103): under the 미배정 heading. Disabled with one line while a group has no leader.
- * The board runs the request and shows the outcome in its notice line. The credit line shows only
- * when the server has an AI key (the same switch as the other AI buttons); without it the server
- * still distributes by rule.
+ * The board runs the request and shows the outcome in its notice line. With an AI key on the server the
+ * button is the AI one ("AI로 자동 편성") with the credit line; without it the server still distributes
+ * by rule, so the button is a plain "자동 편성" with no sparkle or border.
  */
 export function GroupAutoAssign({
   ready,
@@ -29,19 +30,22 @@ export function GroupAutoAssign({
     staleTime: 5 * 60_000,
     retry: false,
   });
+  const buttonProps = {
+    type: "button" as const,
+    variant: "secondary" as const,
+    size: 32 as const,
+    loading: running,
+    disabled: disabled || !ready,
+    "aria-describedby": ready ? undefined : "groups-auto-hint",
+    onClick: onRun,
+  };
   return (
     <div className="event-groups__auto">
-      <AiButton
-        type="button"
-        variant="secondary"
-        size={32}
-        loading={running}
-        disabled={disabled || !ready}
-        aria-describedby={ready ? undefined : "groups-auto-hint"}
-        onClick={onRun}
-      >
-        자동 편성
-      </AiButton>
+      {aiAvailable.data === true ? (
+        <AiButton {...buttonProps}>AI로 자동 편성</AiButton>
+      ) : (
+        <Button {...buttonProps}>자동 편성</Button>
+      )}
       {ready ? null : (
         <span className="event-groups__auto-hint" id="groups-auto-hint">
           조마다 조장을 먼저 정해 주세요.

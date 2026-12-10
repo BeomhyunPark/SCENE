@@ -1,0 +1,46 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it } from "vitest";
+import { App } from "../App";
+import { createEvent } from "../api/events";
+import { createForm } from "../api/forms";
+import { login } from "../api/session";
+import { localSpace, localUsers } from "../mocks/fixtures/seed";
+import { markSubmitted } from "../mocks/formStore";
+import { eventById } from "../mocks/operatorStore";
+
+function pick(id: string, value: string) {
+  fireEvent.change(document.getElementById(`${id}-picker`)!, { target: { value } });
+}
+
+/** An event made without dates and a form that already has an application (#907). */
+async function appliedWithoutDates(): Promise<string> {
+  await login({ userId: localUsers[0].userId });
+  const event = await createEvent(localSpace.spaceId, { name: "날짜 없는 행사" });
+  const form = await createForm(event.eventId);
+  markSubmitted(event.eventId, form.formId);
+  return event.eventId;
+}
+
+describe("행사 정보: 처음 정하는 기간 (#907)", () => {
+  it("saves the first dates even though an application is in, and locks them after that", async () => {
+    const eventId = await appliedWithoutDates();
+    render(
+      <MemoryRouter initialEntries={[`/events/${eventId}/settings`]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole("button", { name: "저장" }, { timeout: 4000 });
+    pick("event-info-start", "2027-03-05");
+    pick("event-info-end", "2027-03-07");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("저장했어요.");
+    expect(eventById(eventId)).toMatchObject({ startDate: "2027-03-05", endDate: "2027-03-07" });
+
+    pick("event-info-end", "2027-03-08");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("신청이 들어와서 기간을 바꿀 수 없어요.");
+    expect(eventById(eventId)?.endDate).toBe("2027-03-07");
+  });
+});

@@ -189,6 +189,16 @@ export function setLifecycle(eventId: string, lifecycleStatus: LifecycleStatus, 
   event.lifecycleVersion = lifecycleVersion;
 }
 
+/** Check-in opens on the first event day (#901). A first day already reached, for tests that check in. */
+export const DAY_REACHED = "2026-01-01";
+
+export function setStartDate(eventId: string, startDate: string | null, endDate?: string | null): void {
+  const event = events.find((item) => item.eventId === eventId);
+  if (!event) return;
+  event.startDate = startDate;
+  if (endDate !== undefined) event.endDate = endDate;
+}
+
 export function isEventType(value: unknown): value is EventType {
   return typeof value === "string" && (EVENT_TYPES as readonly string[]).includes(value);
 }
@@ -200,8 +210,8 @@ function seedEvent(): StoredEvent {
     name: localEvent.name,
     lifecycleStatus: localEvent.lifecycleStatus as LifecycleStatus,
     lifecycleVersion: 0,
-    startDate: null,
-    endDate: null,
+    startDate: "2060-03-01",
+    endDate: "2060-03-03",
     place: null,
     eventType: null,
   };

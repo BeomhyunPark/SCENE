@@ -321,6 +321,20 @@ describe("participant apply", () => {
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 
+  it("tells a participant with the right details that the event is over", async () => {
+    server.use(
+      http.get("/api/v1/participant/me", () => problem(401, "AUTHENTICATION_REQUIRED")),
+      http.post("/api/v1/public/events/:eventId/participant-sessions", () => problem(409, "EVENT_ENDED")),
+    );
+    await openApp(`/participate/${EVENT}`);
+    fireEvent.change(await screen.findByLabelText("이름"), { target: { value: "김" } });
+    fireEvent.change(screen.getByLabelText("전화번호"), { target: { value: "010-1234-5678" } });
+    fireEvent.change(screen.getByLabelText("숫자 6자리"), { target: { value: "730914" } });
+    fireEvent.click(screen.getByRole("button", { name: "들어가기" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("행사가 끝나 더 들어올 수 없어요.");
+    expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
+  });
+
   it("makes a temporary-number session set a new number before the participant home", async () => {
     const posted: unknown[] = [];
     let temporary = true;

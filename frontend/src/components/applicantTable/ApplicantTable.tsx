@@ -346,7 +346,6 @@ export function ApplicantTable({
                     type="button"
                     variant="secondary"
                     size={40}
-                    holoBorder
                     aria-expanded={panel === "chat"}
                     onClick={() => setPanel(panel === "chat" ? null : "chat")}
                   >

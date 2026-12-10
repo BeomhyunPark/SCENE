@@ -12,7 +12,7 @@ import { formatPublishedAt } from "./eventFormat";
  * show to participants, next to the button that publishes them. Leaders always see their members.
  * Saving sends the version this screen read; a `409 CONCURRENT_MODIFICATION` reads the setting again
  * and says so, without saving. `EVENT_UPDATE` writes; without it the state shows without the button.
- * An archived event is read-only. A change shows on participant phones through `updates.group`.
+ * An ended or archived event is read-only (#802, #906). A change shows on participant phones through `updates.group`.
  */
 export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: string; canWrite: boolean; status: string }) {
   const queryClient = useQueryClient();
@@ -24,7 +24,9 @@ export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: stri
   });
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ tone: "error" | "info"; text: string } | null>(null);
+  const ended = status === "ENDED";
   const archived = status === "ARCHIVED";
+  const closed = ended || archived;
 
   if (settings.isError && isApiError(settings.error) && settings.error.status === 403) return null;
 
@@ -76,7 +78,7 @@ export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: stri
         <h3 id="groups-roster-switch-title">조원 명단 공개</h3>
         {state}
       </div>
-      {data && canWrite && !archived ? (
+      {data && canWrite && !closed ? (
         <Switch
           aria-labelledby="groups-roster-switch-title"
           checked={data.groupRosterVisibleToMembers}
@@ -84,7 +86,7 @@ export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: stri
           onChange={(next) => void change(data, next)}
         />
       ) : null}
-      {data && archived ? <p className="event-groups__muted">보관된 행사라 바꿀 수 없어요.</p> : null}
+      {data && closed ? <p className="event-groups__muted">{ended ? "종료된 행사라 바꿀 수 없어요." : "보관된 행사라 바꿀 수 없어요."}</p> : null}
       {message ? (
         <p className={`event-groups__notice event-groups__notice--${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>
           {message.text}
@@ -96,6 +98,7 @@ export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: stri
 
 function failure(caught: unknown): string {
   if (isApiError(caught, "FORBIDDEN")) return "행사 정보를 바꿀 권한이 없어 저장하지 않았어요.";
+  if (isApiError(caught, "EVENT_ENDED")) return "종료된 행사라 저장하지 않았어요.";
   if (isApiError(caught, "EVENT_ARCHIVED")) return "보관된 행사라 저장하지 않았어요.";
   return "저장하지 못했어요. 다시 시도해 주세요.";
 }

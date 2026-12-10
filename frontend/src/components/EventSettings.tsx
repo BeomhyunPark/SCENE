@@ -62,7 +62,19 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
           <p className="event-flow__body">진행 중인 행사만 종료할 수 있어요.</p>
         ) : null}
         {!owner.isPending && !owner.isError && status === "ENDED" ? (
-          <p className="event-flow__body">이미 종료된 행사예요.</p>
+          <p className="event-flow__body">
+            {owner.isOwner ? "이미 종료된 행사예요." : "이미 종료된 행사예요. 행사 Owner만 다시 열 수 있어요."}
+          </p>
+        ) : null}
+        {!owner.isPending && !owner.isError && status === "ENDED" && owner.isOwner ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size={40}
+            onClick={() => navigate(`/events/${event.eventId}/reopen`, { state: { from: "settings" } })}
+          >
+            행사 다시 열기
+          </Button>
         ) : null}
         {!owner.isPending && !owner.isError && status === "ARCHIVED" ? (
           <p className="event-flow__body">보관된 행사예요. 읽을 수만 있어요.</p>

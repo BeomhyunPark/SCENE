@@ -943,6 +943,10 @@ class RoomHttpIT {
             "{}"));
     assertThat(roomOf(w, quit.id)).isNull();
     Cookie again = ParticipantSessions.open(jdbc, w.spaceId, w.eventId, quit.id);
+    // The withdraw cancelled the check-in and the restore does not bring it back (#915).
+    assertThat(json.readTree(ok(get(MY_ROOMS).cookie(again))).get("status").asString())
+        .isEqualTo("BEFORE_CHECK_IN");
+    CheckIns.arrive(jdbc, w.spaceId, w.eventId, quit.id);
     assertThat(json.readTree(ok(get(MY_ROOMS).cookie(again))).get("status").asString())
         .isEqualTo("UNASSIGNED");
   }
