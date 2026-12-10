@@ -24,5 +24,10 @@ describe("inboxHref (B5 #463)", () => {
     expect(inboxHref("e1", item("NOTICE_PUBLISHED", "NOTICE", null), ALL)).toBeNull();
     expect(inboxHref("e1", item("ROOM_PUBLISHED", "ROOM", "r1"), { ...ALL, rooms: false })).toBeNull();
     expect(inboxHref("e1", item("GROUP_PUBLISHED", "GROUP", "g1"), null)).toBeNull();
+    expect(inboxHref("e1", item("RIDE_PUBLISHED", "RIDE", "v1"), ALL)).toBeNull();
+  });
+
+  it("opens 내 차량 on the home tab (DEC-113)", () => {
+    expect(inboxHref("e1", item("RIDE_PUBLISHED", "RIDE", "v1"), { ...ALL, rides: true })).toBe("/participate/e1");
   });
 });

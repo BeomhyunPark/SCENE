@@ -3,6 +3,7 @@ package app.scene.event.application;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.group.GroupRepository;
+import app.scene.event.ride.RideRepository;
 import app.scene.event.room.RoomRepository;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -22,12 +23,17 @@ public class RestoredFeedRefresh {
 
   private final GroupRepository groups;
   private final RoomRepository rooms;
+  private final RideRepository rides;
   private final ParticipantFeedVersions feedVersions;
 
   public RestoredFeedRefresh(
-      GroupRepository groups, RoomRepository rooms, ParticipantFeedVersions feedVersions) {
+      GroupRepository groups,
+      RoomRepository rooms,
+      RideRepository rides,
+      ParticipantFeedVersions feedVersions) {
     this.groups = groups;
     this.rooms = rooms;
+    this.rides = rides;
     this.feedVersions = feedVersions;
   }
 
@@ -41,6 +47,9 @@ public class RestoredFeedRefresh {
     }
     if (rooms.published(change.spaceId(), change.eventId())) {
       feedVersions.bump(change.spaceId(), change.eventId(), FeedArea.ROOMS);
+    }
+    if (rides.published(change.spaceId(), change.eventId())) {
+      feedVersions.bump(change.spaceId(), change.eventId(), FeedArea.RIDES);
     }
   }
 }

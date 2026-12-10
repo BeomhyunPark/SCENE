@@ -3,6 +3,7 @@ import { EventHeadCard } from "./cards/EventHeadCard";
 import { GroupCard } from "./cards/GroupCard";
 import { LatestNoticesCard } from "./cards/LatestNoticesCard";
 import { NowNextCard } from "./cards/NowNextCard";
+import { RideCard } from "./cards/RideCard";
 import { RoomCard } from "./cards/RoomCard";
 import { SurveyCard } from "./cards/SurveyCard";
 import { useParticipantFeed } from "./participantFeed";
@@ -22,6 +23,7 @@ export function HomeTab() {
       <SurveyCard />
       {features?.schedule ? <NowNextCard /> : null}
       {features?.notices ? <LatestNoticesCard /> : null}
+      {features?.rides ? <RideCard /> : null}
       <CheckInCard />
       {features?.groups ? <GroupCard /> : null}
       {features?.rooms ? <RoomCard /> : null}

@@ -16,6 +16,7 @@ import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.ride.PublishedRides;
 import app.scene.event.room.Lodging;
 import app.scene.event.room.RoomDesk;
 import app.scene.space.EventUserPermissionRepository;
@@ -62,6 +63,8 @@ public class ApplicationExportService {
    */
   static final String ROOM = "방";
 
+  static final String RIDE = "차량";
+
   static final String NOT_LODGING = "숙박 안 함";
 
   private static final DateTimeFormatter SUBMITTED_FORMAT =
@@ -76,6 +79,7 @@ public class ApplicationExportService {
   private final ApplicationRepository applications;
   private final ApplicationTableMapper tables;
   private final RoomDesk roomDesk;
+  private final PublishedRides publishedRides;
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
   private final JsonMapper json;
@@ -88,6 +92,7 @@ public class ApplicationExportService {
       ApplicationRepository applications,
       ApplicationTableMapper tables,
       RoomDesk roomDesk,
+      PublishedRides publishedRides,
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
       JsonMapper json,
@@ -98,6 +103,7 @@ public class ApplicationExportService {
     this.applications = applications;
     this.tables = tables;
     this.roomDesk = roomDesk;
+    this.publishedRides = publishedRides;
     this.permissions = permissions;
     this.auditLogs = auditLogs;
     this.json = json;
@@ -146,6 +152,12 @@ public class ApplicationExportService {
     }
     header.add(ROOM);
     RoomDesk.Stays stays = roomDesk.all(spaceId, eventId);
+    PublishedRides.Placements riders = publishedRides.placements(spaceId, eventId);
+    // DEC-113 §15: an event that never published vehicles has no 차량 column at all.
+    boolean rideColumn = riders.publishedAt() != null;
+    if (rideColumn) {
+      header.add(RIDE);
+    }
     Map<UUID, UUID> participants = new HashMap<>();
     for (ApplicationTableState state :
         tables.findStates(EventApplicationKey.of(spaceId, eventId))) {
@@ -172,6 +184,10 @@ public class ApplicationExportService {
         line.add(ids == null ? "" : String.join(", ", ids.stream().map(slotLabels::get).toList()));
       }
       line.add(roomCell(stays.of(participants.get(row.applicationId()))));
+      if (rideColumn) {
+        PublishedRides.PublishedRide ride = riders.of(participants.get(row.applicationId()));
+        line.add(ride == null ? "" : ride.name());
+      }
       table.add(line);
     }
 

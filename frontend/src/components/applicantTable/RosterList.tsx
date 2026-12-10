@@ -82,6 +82,7 @@ function listWidth(column: ColumnDef): number {
   if (column.type === "status") return 128;
   if (column.type === "group") return 112;
   if (column.type === "room") return 160;
+  if (column.type === "ride") return 120;
   if (column.type === "choice") return 140;
   if (column.type === "multi" || column.type === "memo") return 220;
   if (column.type === "date") return 200;

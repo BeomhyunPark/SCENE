@@ -14,6 +14,7 @@ import { EventHistory } from "./components/EventHistory";
 import { EventNotifications } from "./components/EventNotifications";
 import { OrgNotifications } from "./components/OrgNotifications";
 import { EventGroups } from "./components/EventGroups";
+import { EventRides } from "./components/EventRides";
 import { EventRooms } from "./components/EventRooms";
 import { EventHome } from "./components/EventHome";
 import { EventRetrospective } from "./components/EventRetrospective";
@@ -126,6 +127,7 @@ export function App() {
           <Route path="/events/:eventId/history" element={<EventHistory />} />
           <Route path="/events/:eventId/groups" element={<EventGroups />} />
           <Route path="/events/:eventId/rooms" element={<EventRooms />} />
+          <Route path="/events/:eventId/rides" element={<EventRides />} />
           <Route path="/events/:eventId/schedule" element={<EventSchedule />} />
           <Route path="/events/:eventId/schedule/paste" element={<SchedulePaste />} />
           <Route path="/events/:eventId/schedule/:itemId" element={<EventScheduleItem />} />

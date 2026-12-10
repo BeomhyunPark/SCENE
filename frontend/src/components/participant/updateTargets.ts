@@ -32,6 +32,8 @@ export const UPDATE_TARGETS: Record<
     queryKeys.participantRooms(eventId),
     queryKeys.participantGroup(eventId),
   ],
+  // 내 차량 (DEC-113): the first publication turns `features.rides` on, so home is read again with the card.
+  rides: (eventId) => [queryKeys.participantRides(eventId), queryKeys.participantHome(eventId)],
   // A check-in or its cancel opens or closes 내 조·숙소 (DEC-110).
   checkIn: (eventId) => [
     queryKeys.participantCheckIn(eventId),
