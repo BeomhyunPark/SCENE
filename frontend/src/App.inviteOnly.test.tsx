@@ -76,10 +76,16 @@ describe("invitation notice in a production build", () => {
     renderAt("/events");
 
     expect(await screen.findByText("아직 들어간 조직이 없어요")).toBeInTheDocument();
-    expect(screen.getByText("운영진에게 받은 초대 링크로 들어와 주세요.")).toBeInTheDocument();
+    // Same lines and buttons as the notice on /find-organization (checklist 12-10 로그인-20).
+    expect(screen.getByText(/조직 검색과 가입 요청은 아직 준비 중이에요/)).toBeInTheDocument();
+    expect(screen.getByText(/운영진에게 초대 링크를 받아 그 링크에서 Google로 로그인해 주세요\./)).toBeInTheDocument();
+    expect(screen.getByText(/행사 참가자라면 운영진이 보낸 행사 주소로 들어와 주세요\./)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "조직 찾기" })).toBeNull();
     expect(screen.getByRole("link", { name: "새 교회·단체 등록" })).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: /^계정과 조직/ })[0]);
     expect(screen.getByRole("menuitem", { name: "로그아웃" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "로그아웃" }));
+    expect(await screen.findByRole("heading", { name: "SCENE 시작하기" })).toBeInTheDocument();
   });
 });

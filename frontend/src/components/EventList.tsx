@@ -19,6 +19,7 @@ import { prototypeScreensEnabled } from "../prototypeScreens";
 import { Button } from "./Button";
 import { ButtonLink } from "./ButtonLink";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
+import { INVITE_ONLY_LINES, signOutFailed, useInviteOnlySignOut } from "./inviteOnly";
 import { PlusIcon, RestoreIcon } from "./Icon";
 import { pickJosa } from "./josa";
 import { Pagination } from "./Pagination";
@@ -101,8 +102,12 @@ export function EventList() {
   );
 }
 
-/** No organization and no event: come in by an invitation link, or register one (DEC-097). */
+/**
+ * No organization and no event: come in by an invitation link, or register one (DEC-097). Same
+ * lines and buttons as the invitation notice on /find-organization.
+ */
 function NoOrganization() {
+  const signingOut = useInviteOnlySignOut();
   return (
     <OperatorShell title="행사" framed>
       <div className="event-list__body">
@@ -111,11 +116,17 @@ function NoOrganization() {
           {prototypeScreensEnabled() ? (
             <Link to="/find-organization">조직 찾기</Link>
           ) : (
-            <p className="event-list__empty-copy">운영진에게 받은 초대 링크로 들어와 주세요.</p>
+            <p className="event-list__empty-copy event-list__empty-copy--lines">{INVITE_ONLY_LINES.join("\n")}</p>
           )}
-          <ButtonLink variant="primary" size={40} to="/register-organization">
-            새 교회·단체 등록
-          </ButtonLink>
+          {signOutFailed(signingOut) ? <p role="alert">로그아웃하지 못했어요. 다시 시도해 주세요.</p> : null}
+          <div className="event-list__empty-actions">
+            <ButtonLink variant="secondary" size={40} to="/register-organization">
+              새 교회·단체 등록
+            </ButtonLink>
+            <Button type="button" variant="primary" size={40} disabled={signingOut.isPending} onClick={() => signingOut.mutate()}>
+              로그아웃
+            </Button>
+          </div>
         </section>
       </div>
     </OperatorShell>

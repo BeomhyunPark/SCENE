@@ -67,6 +67,19 @@
   white-space: nowrap;
 }
 
+/* The invitation lines, one per line like the notice on /find-organization. */
+.event-list__empty-copy.event-list__empty-copy--lines {
+  max-width: none;
+  white-space: pre-line;
+}
+
+.event-list__empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
 /* One bound list: a single border and fill, rows split by hairlines, no gap between them. */
 .event-list__rows {
   display: flex;
