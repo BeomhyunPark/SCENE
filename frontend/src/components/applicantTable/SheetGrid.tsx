@@ -18,7 +18,7 @@ import { StateStatus } from "./StateStatus";
 import { Link } from "react-router";
 import type { TableRow } from "../../api/applications";
 import { cellKey, type CellFormat } from "../../api/rosterSheet";
-import { address, columnLetter, formulaRefs, FUNCTION_NAMES, pointRef, quoteSheet, REF_COLORS, refColorIndexes, shiftFormula, type RefMark } from "./formula";
+import { address, closeParens, columnLetter, formulaRefs, FUNCTION_NAMES, pointRef, quoteSheet, REF_COLORS, refColorIndexes, shiftFormula, type RefMark } from "./formula";
 import type { FormulaDraft, Point, PointFrom, Pointing } from "./pointing";
 import { fitHeight, fitWidth, textMeasure } from "./fitSize";
 import {
@@ -358,7 +358,8 @@ export function SheetGrid({
 
   function commitEdit(next?: Cell) {
     if (!editing) return;
-    const { r, c, text } = editing;
+    const { r, c } = editing;
+    const text = closeParens(editing.text);
     setEditing(null);
     const before = rawOf(r, c);
     if (text !== before) editor.commit([{ ...keyOf(r, c), text }], book);
@@ -1033,7 +1034,8 @@ export function SheetGrid({
     const r = flat.findIndex((ref) => ref.key === homeDraft.rowKey);
     const c = columns.findIndex((column) => column.id === homeDraft.colId);
     if (r < 0 || c < 0) return;
-    if (homeDraft.end === "commit" && homeDraft.text !== rawOf(r, c)) editor.commit([{ ...keyOf(r, c), text: homeDraft.text }], book);
+    const saved = closeParens(homeDraft.text);
+    if (homeDraft.end === "commit" && saved !== rawOf(r, c)) editor.commit([{ ...keyOf(r, c), text: saved }], book);
     if (!homeDraft.end) caretAfter.current = homeDraft.caret;
     // The draft comes back once, from another tab's event; its cell is found only now that this tab is drawn.
     // eslint-disable-next-line react-hooks/set-state-in-effect

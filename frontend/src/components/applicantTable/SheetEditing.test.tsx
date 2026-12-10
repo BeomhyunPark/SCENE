@@ -224,6 +224,21 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
     expect(text.split("\n").every((line) => line.split("\t").length === 2)).toBe(true);
   });
 
+  it("closes the brackets a formula was saved with left open", async () => {
+    seedDemoRoster(3);
+    await login({ userId: OWNER });
+    openApp();
+    await screen.findByRole("grid", { name: "신청자 명단" });
+    fireEvent.click(screen.getByRole("button", { name: "시트 추가" }));
+    const grid = await screen.findByRole("grid", { name: "시트1" });
+    type(grid, 0, 0, "2");
+    type(grid, 1, 0, "3");
+    type(grid, 2, 0, "=SUM(A1:A2");
+    await waitFor(() => expect(cellAt(grid, 2, 0)).toHaveTextContent("5"));
+    fireEvent.mouseDown(cellAt(grid, 2, 0));
+    expect(screen.getByRole("textbox", { name: "수식 입력줄" })).toHaveValue("=SUM(A1:A2)");
+  });
+
   it("moves the reference a click put into a formula instead of adding more, and marks the references (#946)", async () => {
     seedDemoRoster(3);
     await login({ userId: OWNER });
