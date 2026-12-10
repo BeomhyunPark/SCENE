@@ -749,7 +749,8 @@ class EventCommandHttpIT {
       "place",
       "eventType",
       "spaceId",
-      "spaceName"
+      "spaceName",
+      "features"
     };
   }
 

@@ -63,7 +63,7 @@ public class ParticipantHomeService {
         new ParticipantHome.HomeParticipant(
             self.name(), row.submitted() ? ParticipantHome.SUBMITTED : ParticipantHome.NONE),
         row.completionNotice(),
-        ParticipantFeatures.of(row.eventType(), versions),
+        ParticipantFeatures.of(row.eventType(), versions, row.featureSet()),
         updates(self, versions));
   }
 

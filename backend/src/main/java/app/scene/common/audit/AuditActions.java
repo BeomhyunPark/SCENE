@@ -62,6 +62,15 @@ public final class AuditActions {
   public static final String EVENT_SURVEY_CLOSED = "EVENT_SURVEY_CLOSED";
   public static final String EVENT_SURVEY_EXPORTED = "EVENT_SURVEY_EXPORTED";
 
+  /** A feature was turned on for the event (DEC-120, #1003). Details are {@code feature}. */
+  public static final String EVENT_FEATURE_ENABLED = "EVENT_FEATURE_ENABLED";
+
+  /**
+   * A feature was turned off for the event (DEC-120, #1003). Details are {@code feature}. Its data
+   * stays.
+   */
+  public static final String EVENT_FEATURE_DISABLED = "EVENT_FEATURE_DISABLED";
+
   /**
    * Event participant settings changed (#452, DEC-083 §2). Details are {@code fields}, the changed
    * setting names, and the new {@code version}. Not written when nothing changed.
