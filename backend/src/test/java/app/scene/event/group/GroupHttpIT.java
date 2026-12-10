@@ -655,8 +655,8 @@ class GroupHttpIT {
     for (JsonNode group : result.get("groups")) {
       names.add(group.get("name").asString());
     }
-    // Two groups exist ("1조", "청년부"), so numbering goes on from 3.
-    assertThat(names).containsExactly("3조", "4조", "5조");
+    // Two groups exist ("1조", "청년부"): the smallest unused numbers are taken in order.
+    assertThat(names).containsExactly("2조", "3조", "4조");
 
     JsonNode after = board(w);
     assertThat(after.get("groups").size()).isEqualTo(5);
