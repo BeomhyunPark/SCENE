@@ -1,4 +1,5 @@
-import { enabledFeatures } from "../api/eventFeatures";
+import { enabledFeatures, FEATURE_LABEL, recommendedFeatures } from "../api/eventFeatures";
+import { eventTypeLabel } from "../api/eventTypes";
 import { useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
@@ -82,6 +83,7 @@ function EventHomeBody({
             </ButtonLink>
           </section>
         ) : null}
+        {closed || features.size > 0 ? null : <PickFeatures event={event} />}
         {/* One strip of counts that are also the ways in: the sidebar hides under 1024px (#286, C4). */}
         <SummaryCards event={event} />
         <div className="event-home__columns">
@@ -92,6 +94,34 @@ function EventHomeBody({
         </div>
       </div>
     </OperatorShell>
+  );
+}
+
+/**
+ * A new event has its skeleton menus only (#1007): while no feature is on, the event Owner gets one card
+ * pointing to 기능 더하기, naming what this type of event usually turns on. Gone once anything is on.
+ */
+function PickFeatures({ event }: { event: EventDetail }) {
+  const owner = useEventOwner(event.eventId);
+  if (owner.isPending || owner.isError || !owner.isOwner) return null;
+  const suggested = recommendedFeatures(event.eventType);
+  const typeLabel = eventTypeLabel(event.eventType);
+  return (
+    <section className="event-home__pick" aria-labelledby="event-home-pick">
+      <div>
+        <h2 id="event-home-pick" className="event-home__start-title">
+          {suggested.length > 0 && typeLabel ? `${typeLabel}에 쓸 기능을 골라 보세요` : "필요한 기능만 켜서 쓰세요"}
+        </h2>
+        <p className="event-home__support">
+          {suggested.length > 0
+            ? `${suggested.map((key) => FEATURE_LABEL[key]).join("·")}을 많이 켜요.`
+            : "조 편성·숙소·차량 같은 기능은 필요할 때 켤 수 있어요."}
+        </p>
+      </div>
+      <ButtonLink variant="primary" size={40} to={`/events/${event.eventId}/features`}>
+        기능 더하기
+      </ButtonLink>
+    </section>
   );
 }
 

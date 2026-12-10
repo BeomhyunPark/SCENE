@@ -34,6 +34,8 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
     place: "양평 수양관",
   });
   const ev = `/api/v1/operator/events/${eventId}`;
+  // A new event starts with every feature off (#1007); the Owner turns on what this retreat uses.
+  for (const feature of ["groups", "checkin"]) await api(operator.request, "PUT", `${ev}/features/${feature}`);
   const { formId } = await api<{ formId: string }>(operator.request, "POST", `${ev}/forms`, {});
   // DEC-111: applications open while the event is still 준비 중; the Owner starts it on the first day (step 5).
   await api(operator.request, "PATCH", `${ev}/forms/${formId}`, { acceptingApplications: true });

@@ -142,6 +142,8 @@ export const eventHandlers = [
       eventType: isEventType(body.eventType) ? body.eventType : null,
     };
     addEvent(event);
+    // A new event starts with every feature off (#1007, DEC-120 §8); the type only suggests.
+    offFeatures.set(event.eventId, new Set(EVENT_FEATURES));
     // The creator becomes the event OWNER, like OperatorEventCommandService#create.
     addOperator(event.eventId, operator.userId, operator.displayName, "OWNER");
     notifyOwners(event.spaceId, operator.userId, {
@@ -186,6 +188,8 @@ export const eventHandlers = [
       eventType: isEventType(body.eventType) ? body.eventType : null,
     };
     addEvent(event);
+    // DEC-120 §7: a copy keeps the source's features.
+    offFeatures.set(event.eventId, new Set(offFeatures.get(source.eventId) ?? []));
     addOperator(event.eventId, operator.userId, operator.displayName, "OWNER");
     const detail = toDetail(event);
     operatorRequests[operatorRequests.length - 1].response = detail;
@@ -370,8 +374,8 @@ function toDetail(event: StoredEvent) {
 }
 
 /**
- * Features on per event (#1003, as EventFeatureService): every event starts with all on, like the
- * server's migration (#1004); turning one off only hides it.
+ * Features on per event (#1003, as EventFeatureService): seeded events have all on, like the server's
+ * migration (#1004); an event made here starts with all off (#1007); turning one off only hides it.
  */
 const offFeatures = new Map<string, Set<string>>();
 function featuresOf(eventId: string): string[] {

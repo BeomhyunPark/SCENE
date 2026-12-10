@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import { login } from "../api/session";
-import { getEvent } from "../api/events";
+import { createEvent, getEvent } from "../api/events";
 import { setFeature } from "../api/eventFeatures";
-import { localEvent, localUsers } from "../mocks/fixtures/seed";
+import { localEvent, localSpace, localUsers } from "../mocks/fixtures/seed";
 
 function open(path = `/events/${localEvent.eventId}/features`) {
   return render(
@@ -70,5 +70,50 @@ describe("기능 더하기 (#1006)", () => {
     await login({ userId: localUsers[0].userId });
     open(`/events/${localEvent.eventId}/areas`);
     expect(await screen.findByRole("heading", { level: 1, name: "기능 더하기" })).toBeInTheDocument();
+  });
+});
+
+describe("새 행사는 기능이 꺼진 채 시작하고 유형별로 추천한다 (#1007)", () => {
+  it("suggests a retreat's usual features, all off, and turns them on together", async () => {
+    await login({ userId: localUsers[0].userId });
+    const created = await createEvent(localSpace.spaceId, { name: "겨울 수련회", eventType: "RETREAT" });
+    expect(created.features).toEqual([]);
+    open(`/events/${created.eventId}/features`);
+    const suggested = (await screen.findByRole("heading", { name: "수련회에 추천해요" })).closest("section") as HTMLElement;
+    await screen.findByRole("button", { name: "추천 기능 모두 켜기" });
+    for (const name of ["조 편성", "숙소", "식수 현황", "현장 운영"]) {
+      expect(within(suggested).getByRole("heading", { level: 3, name })).toBeInTheDocument();
+      expect(within(card(name)).getByText("추천")).toBeInTheDocument();
+      expect(within(card(name)).getByRole("switch")).toHaveAttribute("aria-checked", "false");
+    }
+    expect(screen.getByRole("heading", { name: "그 밖의 기능" })).toBeInTheDocument();
+    expect(within(card("차량")).queryByText("추천")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "추천 기능 모두 켜기" }));
+    await waitFor(() => expect(screen.getAllByRole("switch", { checked: true })).toHaveLength(4));
+    expect((await getEvent(created.eventId)).features).toEqual(["groups", "rooms", "meals", "checkin"]);
+    expect(screen.queryByRole("heading", { name: "수련회에 추천해요" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["VISION_TRIP", "여름 비전트립"],
+    ["CAMP", "겨울 캠프"],
+  ] as const)("suggests nothing for %s and leaves every feature to add", async (eventType, name) => {
+    await login({ userId: localUsers[0].userId });
+    const created = await createEvent(localSpace.spaceId, { name, eventType });
+    open(`/events/${created.eventId}/features`);
+    expect(await screen.findByRole("heading", { name: "더할 수 있는 기능" })).toBeInTheDocument();
+    expect(screen.queryByText("추천")).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { checked: true })).not.toBeInTheDocument();
+  });
+
+  it("points the new event's home to 기능 더하기 until something is on", async () => {
+    await login({ userId: localUsers[0].userId });
+    const created = await createEvent(localSpace.spaceId, { name: "겨울 수련회", eventType: "RETREAT" });
+    open(`/events/${created.eventId}`);
+    expect(await screen.findByRole("heading", { name: "수련회에 쓸 기능을 골라 보세요" })).toBeInTheDocument();
+    const pick = screen.getByRole("heading", { name: "수련회에 쓸 기능을 골라 보세요" }).closest("section") as HTMLElement;
+    expect(within(pick).getByText("조 편성·숙소·식수 현황·현장 운영을 많이 켜요.")).toBeInTheDocument();
+    expect(within(pick).getByRole("link", { name: "기능 더하기" })).toHaveAttribute("href", `/events/${created.eventId}/features`);
   });
 });

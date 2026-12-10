@@ -1,5 +1,5 @@
 import { apiRequest } from "./client";
-import type { EventDetail } from "./events";
+import type { EventDetail, EventType } from "./events";
 
 /**
  * Features an event can turn on (#1003, #1005). 홈·참가·공지·일정표·운영자·설정 are the skeleton every
@@ -19,6 +19,19 @@ export function enabledFeatures(event: Pick<EventDetail, "features"> | undefined
   const stored = event?.features;
   if (!stored) return new Set(EVENT_FEATURES);
   return new Set(stored.filter((feature): feature is EventFeature => (EVENT_FEATURES as readonly string[]).includes(feature)));
+}
+
+/**
+ * Features worth suggesting for an event type (#1007). A suggestion only: a new event starts with every
+ * feature off, and the event OWNER turns on what it needs in 기능 더하기. The server never turns anything
+ * on by type (DEC-003), so the table lives here alone. Only 수련회 has a set for now (사용자 2026-12-10); other types suggest nothing until their own work is built.
+ */
+const RECOMMENDED: Partial<Record<EventType, readonly EventFeature[]>> = {
+  RETREAT: ["groups", "rooms", "meals", "checkin"],
+};
+
+export function recommendedFeatures(type: EventType | null | undefined): readonly EventFeature[] {
+  return (type && RECOMMENDED[type]) || [];
 }
 
 /** The feature an address inside an event belongs to, or null for the skeleton. */

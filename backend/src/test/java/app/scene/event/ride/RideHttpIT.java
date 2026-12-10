@@ -583,6 +583,12 @@ class RideHttpIT {
       jdbc.update(
           "INSERT INTO forms (id, space_id, event_id) VALUES (?, ?, ?)", formId, spaceId, eventId);
     }
+    // A new event starts with every feature off (#1007): this one uses 차량.
+    jdbc.update(
+        "INSERT INTO event_features (space_id, event_id, feature, enabled_at)"
+            + " VALUES (?, ?, 'rides', now())",
+        spaceId,
+        eventId);
     return new World(spaceId, eventId, formId, owner, ownerId);
   }
 

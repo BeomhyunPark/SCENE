@@ -922,3 +922,20 @@
     font: var(--scene-heading-m);
   }
 }
+
+/* 기능 고르기 (#1007): the new event's first step, quieter than the start-today band. */
+.event-home__pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 20px 24px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+}
+
+.event-home__pick .event-home__support {
+  margin-top: 4px;
+}

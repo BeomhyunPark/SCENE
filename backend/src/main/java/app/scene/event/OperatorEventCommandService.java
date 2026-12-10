@@ -9,7 +9,6 @@ import app.scene.common.tenant.SpaceMembership;
 import app.scene.common.web.ItemPage;
 import app.scene.common.web.PageRequest;
 import app.scene.common.web.Sorts;
-import app.scene.event.feature.EventFeature;
 import app.scene.event.feature.EventFeatureRepository;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
@@ -33,7 +32,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -127,10 +125,9 @@ public class OperatorEventCommandService {
     if (eventUsers.saveOwner(spaceId, eventId, actorId) != 1) {
       throw new IllegalStateException("event owner was not stored");
     }
-    // DEC-120: until 기능 더하기 (#1006) and type suggestions (#1007), a new event starts with every
-    // feature on, as every menu showed before.
-    features.enableAll(
-        spaceId, eventId, EnumSet.allOf(EventFeature.class), actorId, clock.instant());
+    // DEC-120 §8 (#1007): a new event starts with its skeleton menus only, every feature off. The
+    // operator turns on what the event needs in 기능 더하기, where the screen suggests features by
+    // event type; the type never turns anything on here (DEC-003).
     spaceNotifications.eventCreated(spaceId, actorId, eventId, parsed.name());
     return storedDetail(eventId, "event disappeared after it was stored");
   }
