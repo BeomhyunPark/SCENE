@@ -49,6 +49,7 @@ class DraftMaterialsTest {
             LocalDate.parse("2026-12-26"),
             LocalDate.parse("2026-12-28"),
             counts(40, 37, 1),
+            false,
             publications,
             List.of(
                 new DraftNoticeRow(
@@ -94,6 +95,7 @@ class DraftMaterialsTest {
             null,
             null,
             new DraftCounts(0, 0, 0, 0, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0, 0),
+            false,
             many,
             notices);
 
