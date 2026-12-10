@@ -29,8 +29,24 @@ final class MealTally {
 
   private MealTally() {}
 
-  /** {@code attended} is {@link AttendedSlots#of}: slot ids in order, or null when unknown. */
-  record Person(List<String> attended, boolean arrived) {}
+  /**
+   * {@code attended} is {@link AttendedSlots#of}: slot ids in order, or null when unknown. {@code
+   * departedAt} (#964, DEC-113 §7) is when the desk recorded the arrived person leaving, or null.
+   */
+  record Person(List<String> attended, boolean arrived, Instant departedAt) {
+
+    Person(List<String> attended, boolean arrived) {
+      this(attended, arrived, null);
+    }
+
+    /**
+     * Gone for a slot that starts at or after the recorded departure (DEC-113 §7): a person who
+     * leaves during lunch still ate that lunch; the dinner after is without them.
+     */
+    boolean goneBy(Instant slotStart) {
+      return arrived && departedAt != null && !slotStart.isBefore(departedAt);
+    }
+  }
 
   record Result(String nextSlotId, MealCounts.Unknown unknown, List<MealCounts.Day> days) {}
 
@@ -39,13 +55,18 @@ final class MealTally {
    * of the first slot that has not passed, worship included, or {@link Integer#MAX_VALUE} when all
    * have passed.
    */
-  record Times(Map<String, LocalTime> starts, Map<String, Boolean> passed, int cursor) {}
+  record Times(
+      Map<String, LocalTime> starts,
+      Map<String, Boolean> passed,
+      int cursor,
+      Map<String, Instant> startsAt) {}
 
   /** {@code scheduled} is the {@code HH:mm} start time by slot id from the schedule. */
   static Times times(
       List<MealSlots.Day> days, Map<String, String> scheduled, Instant now, ZoneId zone) {
     Map<String, LocalTime> starts = new HashMap<>();
     Map<String, Boolean> passed = new HashMap<>();
+    Map<String, Instant> startsAt = new HashMap<>();
     int cursor = Integer.MAX_VALUE;
     for (MealSlots.Day day : days) {
       for (MealSlots.Slot slot : day.slots()) {
@@ -54,7 +75,9 @@ final class MealTally {
         LocalTime start =
             LocalTime.parse(time == null ? MealSlots.defaultStart(slot.meal()) : time);
         starts.put(slot.optionId(), start);
-        Instant over = day.date().atTime(start).atZone(zone).toInstant().plus(GRACE);
+        Instant begins = day.date().atTime(start).atZone(zone).toInstant();
+        startsAt.put(slot.optionId(), begins);
+        Instant over = begins.plus(GRACE);
         boolean gone = !now.isBefore(over);
         passed.put(slot.optionId(), gone);
         if (!gone && cursor == Integer.MAX_VALUE) {
@@ -62,7 +85,7 @@ final class MealTally {
         }
       }
     }
-    return new Times(starts, passed, cursor);
+    return new Times(starts, passed, cursor, startsAt);
   }
 
   /** The next meal: the first meal slot at the cursor or after, or null when none is left. */
@@ -129,8 +152,9 @@ final class MealTally {
     Map<String, Boolean> passed = times.passed();
     int cursor = times.cursor();
 
-    // arrived, coming, missing
+    // arrived, coming, missing; planned also holds people who left (DEC-113 §7)
     Map<String, long[]> counts = new HashMap<>();
+    Map<String, Long> planned = new HashMap<>();
     long unknown = 0;
     long unknownArrived = 0;
     for (Person person : people) {
@@ -144,6 +168,11 @@ final class MealTally {
       }
       for (String id : ids) {
         long[] count = counts.computeIfAbsent(id, key -> new long[3]);
+        planned.merge(id, 1L, Long::sum);
+        if (person.goneBy(times.startsAt().get(id))) {
+          // Left before this slot (DEC-113 §7): still planned, no longer arrived or reflected.
+          continue;
+        }
         if (person.arrived()) {
           count[0]++;
         } else if (MealSlots.order(ArrivalSlots.dueSlot(days, ids, id)) >= cursor) {
@@ -175,7 +204,7 @@ final class MealTally {
                 starts.get(id).toString(),
                 scheduled.containsKey(id),
                 passed.get(id),
-                count[0] + count[1] + count[2],
+                planned.getOrDefault(id, 0L),
                 count[0],
                 count[1],
                 count[2],

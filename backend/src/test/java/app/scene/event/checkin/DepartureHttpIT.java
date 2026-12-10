@@ -222,6 +222,65 @@ class DepartureHttpIT {
         .isEqualTo(WithdrawnCheckIns.REASON);
   }
 
+  /**
+   * DEC-113 §7 (user decision 2026-12-10): the meal counts' 도착 drops a departed person from every
+   * slot that starts at or after the departure; 예정 stays on the application. A cancel puts the
+   * person back.
+   */
+  @Test
+  void aDepartureLeavesTheLaterMealsArrivedAndACancelBringsItBack() throws Exception {
+    LocalDate first = LocalDate.of(2027, 1, 22);
+    Held event = openEvent("Meal owner", first);
+    Form form = setupForm(event);
+    String garam = form.submit("가람", 1, values("ATTENDANCE", opt("opt_full")));
+    String bada = form.submit("바다", 2, values("ATTENDANCE", opt("opt_full")));
+    // Day 2, 13:00 Seoul: lunch (12:00) has started, dinner (18:00) has not.
+    clock.now = MovableClock.startOf(first.plusDays(1)).plus(java.time.Duration.ofHours(13));
+    checkIn(event, garam);
+    checkIn(event, bada);
+    JsonNode before = mealCounts(event);
+    assertThat(mealSlot(before, "opt_d2_lunch").get("arrived").asLong()).isEqualTo(2);
+    assertThat(mealSlot(before, "opt_d2_dinner").get("arrived").asLong()).isEqualTo(2);
+
+    String departureId =
+        json.readTree(ok(depart(event, manual(garam), "meal-1")))
+            .get("departure")
+            .get("departureId")
+            .asString();
+    JsonNode after = mealCounts(event);
+    // Lunch had started before the departure: 가람 ate it.
+    assertThat(mealSlot(after, "opt_d2_lunch").get("arrived").asLong()).isEqualTo(2);
+    JsonNode dinner = mealSlot(after, "opt_d2_dinner");
+    assertThat(dinner.get("planned").asLong()).isEqualTo(2);
+    assertThat(dinner.get("arrived").asLong()).isEqualTo(1);
+    assertThat(dinner.get("reflected").asLong()).isEqualTo(1);
+    assertThat(dinner.get("missing").asLong()).isZero();
+    assertThat(mealSlot(after, "opt_d3_breakfast").get("arrived").asLong()).isEqualTo(1);
+    assertThat(mealSlot(after, "opt_d3_breakfast").get("planned").asLong()).isEqualTo(2);
+    // The arrival roster still reads 가람 as arrived: leaving is not "아직 안 옴".
+    assertThat(summary(event).get("arrival").get("overdue").asLong()).isZero();
+
+    ok(cancelDeparture(event, departureId, "meal-2", "{}"));
+    JsonNode back = mealCounts(event);
+    assertThat(mealSlot(back, "opt_d2_dinner").get("arrived").asLong()).isEqualTo(2);
+    assertThat(mealSlot(back, "opt_d3_breakfast").get("arrived").asLong()).isEqualTo(2);
+  }
+
+  private JsonNode mealCounts(Held event) throws Exception {
+    return json.readTree(ok(get(base(event) + "/meal-counts").cookie(event.owner)));
+  }
+
+  private static JsonNode mealSlot(JsonNode counts, String id) {
+    for (JsonNode day : counts.get("days")) {
+      for (JsonNode slot : day.get("slots")) {
+        if (id.equals(slot.get("slotId").asString())) {
+          return slot;
+        }
+      }
+    }
+    throw new AssertionError("no slot " + id);
+  }
+
   @Test
   void outsideTheEventDaysAndWithoutThePermissionNothingIsRecorded() throws Exception {
     Held event = openEvent("Closed owner", LocalDate.now(ZoneId.of("Asia/Seoul")));

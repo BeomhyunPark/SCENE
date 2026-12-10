@@ -73,7 +73,7 @@ public class MealCountService {
 
     List<MealTally.Person> tallied = new ArrayList<>();
     for (ArrivalSource.Person person : people) {
-      tallied.add(new MealTally.Person(person.attended(), person.arrived()));
+      tallied.add(new MealTally.Person(person.attended(), person.arrived(), person.departedAt()));
     }
     MealTally.Result result =
         MealTally.count(loaded.days(), loaded.scheduled(), tallied, now, loaded.zone());
