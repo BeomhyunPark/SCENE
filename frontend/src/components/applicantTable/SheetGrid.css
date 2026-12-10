@@ -596,3 +596,39 @@
   top: 3px;
   right: 6px;
 }
+
+/* A row the operator resized (or fit to its content): its own height, and its text wraps. */
+.sheet .sheet-table tbody tr.sheet-row--sized > td,
+.sheet .sheet-table tbody tr.sheet-row--sized > th {
+  height: var(--row-h);
+}
+
+.sheet .sheet-table tbody tr.sheet-row--sized > td {
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The lower edge of a row number: drag to set the row's height, double click to fit it. */
+.sheet-row-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  height: 6px;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.sheet-row-resize:hover {
+  background: var(--color-accent);
+  opacity: 0.5;
+}
+
+/* A selected row's number is marked like a selected column letter. */
+.sheet .sheet-table tbody th.sheet-gutter.is-selected {
+  background: var(--color-bg-selected) !important;
+  color: var(--color-selected-indicator);
+  font-weight: 600;
+}
