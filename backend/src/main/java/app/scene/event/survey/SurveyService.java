@@ -20,6 +20,7 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
 import app.scene.event.notification.NotificationDraft;
 import app.scene.event.notification.Notifications;
+import app.scene.event.participant.ParticipantSessionRepository;
 import app.scene.event.survey.mapper.SurveyMapper;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
@@ -58,6 +59,7 @@ public class SurveyService {
   private final SurveyMapper surveys;
   private final EventUserPermissionRepository permissions;
   private final ParticipantAudience audience;
+  private final ParticipantSessionRepository sessions;
   private final Notifications notifications;
   private final ParticipantFeedVersions feedVersions;
   private final AuditLogRepository auditLogs;
@@ -70,6 +72,7 @@ public class SurveyService {
       SurveyMapper surveys,
       EventUserPermissionRepository permissions,
       ParticipantAudience audience,
+      ParticipantSessionRepository sessions,
       Notifications notifications,
       ParticipantFeedVersions feedVersions,
       AuditLogRepository auditLogs,
@@ -80,6 +83,7 @@ public class SurveyService {
     this.surveys = surveys;
     this.permissions = permissions;
     this.audience = audience;
+    this.sessions = sessions;
     this.notifications = notifications;
     this.feedVersions = feedVersions;
     this.auditLogs = auditLogs;
@@ -130,7 +134,8 @@ public class SurveyService {
 
   /**
    * Opens the survey to participants. Only an ENDED event. Saves the recommended questions first
-   * when nothing is saved. The first opening sends one {@code SURVEY_OPENED} notification to every
+   * when nothing is saved. Refused with {@code EVENT_ENDED} once participant sessions are gone
+   * (nobody could answer). The first opening sends one {@code SURVEY_OPENED} notification to every
    * active participant; opening again after closing sends none. Already open is answered as is.
    */
   @Transactional
@@ -152,6 +157,10 @@ public class SurveyService {
     }
     if (OPEN.equals(row.status())) {
       return view(spaceId, eventId, event.lifecycleStatus());
+    }
+    // Nobody can answer once participant sessions are gone, so do not open (nor notify).
+    if (!sessions.isWithinSessionWindow(spaceId, eventId, now)) {
+      throw new SceneException(ErrorCode.EVENT_ENDED, Map.of("reason", "SESSION_WINDOW_PASSED"));
     }
     boolean first = row.notifiedAt() == null;
     surveys.updateStatus(spaceId, eventId, OPEN, actorId, now);

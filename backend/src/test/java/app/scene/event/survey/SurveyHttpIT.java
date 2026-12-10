@@ -160,6 +160,34 @@ class SurveyHttpIT {
   }
 
   @Test
+  void surveyIsNotOpenedAfterParticipantSessionsAreGone() throws Exception {
+    Held e = openEvent();
+    e.participant("김참가", "010-1111-0001");
+    lifecycle(e.eventId, "ENDED");
+    // Sessions last until end date + 1 + 7 days; 20 days after the end nobody can answer or sign
+    // in.
+    jdbc.update(
+        "UPDATE events SET end_date = current_date - 20, start_date = current_date - 22"
+            + " WHERE id = ?",
+        e.eventId);
+
+    problem(op(post(path(e, "/open")), e.owner), 409, "EVENT_ENDED");
+
+    assertThat(surveyNotifications(e.eventId)).isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM event_surveys WHERE event_id = ? AND status = 'OPEN'",
+                Integer.class,
+                e.eventId))
+        .isZero();
+
+    // Still inside the window: opens as before.
+    jdbc.update("UPDATE events SET end_date = current_date - 2 WHERE id = ?", e.eventId);
+    ok(op(post(path(e, "/open")), e.owner));
+    assertThat(surveyNotifications(e.eventId)).isEqualTo(1);
+  }
+
+  @Test
   void questionsSaveWithVersionAndLockOnceAnswered() throws Exception {
     Held e = openEvent();
     Cookie kim = e.participant("김참가", "010-2222-0001");
