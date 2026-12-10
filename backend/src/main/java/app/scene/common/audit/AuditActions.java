@@ -74,6 +74,12 @@ public final class AuditActions {
   public static final String APPLICATIONS_EXPORTED = "APPLICATIONS_EXPORTED";
 
   /**
+   * Name tags opened for printing (#963, DEC-113). Detail is {@code count}, the number of tags the
+   * answer carried (each with that participant's arrival QR value). No name and no QR value.
+   */
+  public static final String NAME_TAGS_READ = "NAME_TAGS_READ";
+
+  /**
    * The applicant table sent phone answers (#308). Detail is {@code count}, the number of applicant
    * rows. No number or name. Stand-in for the {@code CONTACT_VIEW} privacy log until it is built.
    */

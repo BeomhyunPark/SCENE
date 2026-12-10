@@ -2891,6 +2891,41 @@ CSRF가 필요하다.
 
 `arrival` 거르기는 서버가 맞는 사람을 모두 읽은 뒤 메모리에서 쪽을 나눈다(행사 한 개 수백 명 기준).
 
+### `GET /api/v1/operator/events/{eventId}/name-tags`
+
+명찰 인쇄([#963](https://github.com/BeomhyunPark/SCENE/issues/963), [DEC-113](../../docs/product/PRODUCT_DECISIONS.md))다. 인쇄 화면이 한 번에 읽는다. 쪽 나누기가 없다. 새 테이블·마이그레이션이 없다.
+
+권한은 유효 `PARTICIPANT_READ`(OWNER·MANAGER 기본)이거나 조직 OWNER·ADMIN이다. 아니면 `403 FORBIDDEN`이다. 응답이 모든 참가자의 도착 QR 값을 담아 `EVENT_READ`만 있는 STAFF 기본으로는 열리지 않는다. 다른 행사·없는 행사는 `404 RESOURCE_NOT_FOUND`다. `scene.checkin.code-secret`(`SCENE_CHECKIN_CODE_SECRET`)이 비어 있으면 QR을 만들 수 없어 `404 RESOURCE_NOT_FOUND`다([QR 값](#qr-값)). 행사 상태와 상관없이 읽는다.
+
+`200`, `Cache-Control: no-store`
+
+```json
+{
+  "groupsPublishedAt": "2026-12-20T09:00:00Z",
+  "roomsPublishedAt": "2026-12-21T09:00:00Z",
+  "groups": [{ "groupId": "…", "name": "1조", "count": 12 }],
+  "items": [
+    {
+      "participantId": "…",
+      "name": "김",
+      "cohort": "94",
+      "group": { "groupId": "…", "name": "1조" },
+      "room": { "name": "청년관 301" },
+      "code": "SCENE-CI1.…"
+    }
+  ]
+}
+```
+
+- `items`는 `SUBMITTED` 신청이 있는 참가자다([체크인 명단](#get-apiv1operatoreventseventidcheck-in-roster)과 같은 대상. 취소된 신청은 없다). 순서는 인쇄 순서다: 가장 최근 조 공개본의 조 순서, 조 안은 이름순, 조가 없는 사람은 맨 뒤이고 거기서도 이름순이다.
+- `group`은 가장 최근 조 공개본의 조이고, `room`은 가장 최근 방 공개본의 방이다. 작업본은 읽지 않는다. 공개한 적이 없거나 배정되지 않았으면 `null`이다. 이때 `groupsPublishedAt`·`roomsPublishedAt`도 공개한 적이 없으면 `null`이다. 방의 위치 메모는 담지 않는다.
+- `cohort`는 체크인 명단과 같다(SYSTEM `COHORT` 답, 없거나 꺼져 있으면 `null`).
+- `code`는 그 참가자의 [QR 값](#qr-값)이고 [참가자 QR](#get-apiv1participantcheck-in)이 보여 주는 값과 같다. 접수대 스캔이 그대로 받는다.
+- `groups`는 `items`에 한 명 이상 있는 공개본의 조를 공개본 순서로 담고 `count`는 그 조의 명찰 수다. "조 하나만" 거르기에 쓴다. 조가 없으면 빈 배열이다.
+- 전화번호·신청 답·운영 메모는 담지 않는다.
+
+열 때마다 audit `NAME_TAGS_READ`(detail `count`, 이름·QR 값 없음)가 한 줄 남는다. 거부된 요청은 남기지 않는다. `code`를 로그에 남기지 않는다.
+
 ### `POST /api/v1/operator/events/{eventId}/check-ins`
 
 CSRF와 `Idempotency-Key` 헤더(1–100자)가 필요하다. 헤더가 없거나 길이가 틀리면 `400 VALIDATION_FAILED`이고 필드는 `Idempotency-Key`다.
