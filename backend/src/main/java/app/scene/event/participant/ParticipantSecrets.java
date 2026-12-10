@@ -8,7 +8,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
 
 /**
- * The secret of the exception path (DEC-120 §5): the birth date of a participant who applies and
+ * The secret of the exception path (DEC-121 §5): the birth date of a participant who applies and
  * signs in without Kakao. Only the bcrypt hash is stored. The raw value never goes to a response, a
  * log, or audit. Also the phone key and name folding that identify a participant (DEC-078 §1).
  */

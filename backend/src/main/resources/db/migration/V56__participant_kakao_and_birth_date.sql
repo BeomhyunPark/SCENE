@@ -1,4 +1,4 @@
--- DEC-120 (#822). Participants apply and sign in with Kakao; the exception path is name + phone +
+-- DEC-121 (#822). Participants apply and sign in with Kakao; the exception path is name + phone +
 -- birth date. Additive only, so the previous code still runs on this schema.
 
 -- Kakao member number (ID token sub). One Kakao account is one participant in an event.

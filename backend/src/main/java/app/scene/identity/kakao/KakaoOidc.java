@@ -3,7 +3,7 @@ package app.scene.identity.kakao;
 import java.net.URI;
 
 /**
- * Kakao Login with OpenID Connect, authorization code flow (DEC-120 §6). The caller keeps {@code
+ * Kakao Login with OpenID Connect, authorization code flow (DEC-121 §6). The caller keeps {@code
  * state} and {@code nonce}, sends the browser to {@link #authorizationUri}, and on the way back
  * trades the code for the verified Kakao member number. Kakao's access and refresh tokens are not
  * kept.

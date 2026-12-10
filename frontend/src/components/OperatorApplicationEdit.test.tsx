@@ -105,7 +105,7 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     fireEvent.click(await screen.findByRole("link", { name: "참가자 추가" }, WAIT));
     fireEvent.change(await screen.findByLabelText(/^이름/, {}, WAIT), { target: { value: "현장손님" } });
     fireEvent.change(screen.getByLabelText(/^전화/), { target: { value: "010-2222-3333" } });
-    // DEC-120 §8: the birth date is optional and checked before sending.
+    // DEC-121 §8: the birth date is optional and checked before sending.
     fireEvent.change(screen.getByLabelText(/^생년월일/), { target: { value: "2010-02-30" } });
     fireEvent.click(screen.getByRole("button", { name: "참가자 추가" }));
     expect(await screen.findByText("생년월일을 다시 확인해 주세요.")).toBeInTheDocument();

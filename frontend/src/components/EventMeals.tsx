@@ -1,3 +1,4 @@
+import { enabledFeatures } from "../api/eventFeatures";
 import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { readAtLabel } from "./eventFormat";
@@ -46,7 +47,8 @@ function MealsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventHref={eventHref}
       framed
       leading={
-        <BackLink to={`${eventHref}/field`} label="현장 운영" />
+        // 현장 운영 off (#1005): 식수 현황 is a menu of its own, so there is nothing to go back to.
+        enabledFeatures(event).has("checkin") ? <BackLink to={`${eventHref}/field`} label="현장 운영" /> : undefined
       }
     >
       <div className="event-home meals">

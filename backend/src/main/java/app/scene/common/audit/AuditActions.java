@@ -62,6 +62,15 @@ public final class AuditActions {
   public static final String EVENT_SURVEY_CLOSED = "EVENT_SURVEY_CLOSED";
   public static final String EVENT_SURVEY_EXPORTED = "EVENT_SURVEY_EXPORTED";
 
+  /** A feature was turned on for the event (DEC-120, #1003). Details are {@code feature}. */
+  public static final String EVENT_FEATURE_ENABLED = "EVENT_FEATURE_ENABLED";
+
+  /**
+   * A feature was turned off for the event (DEC-120, #1003). Details are {@code feature}. Its data
+   * stays.
+   */
+  public static final String EVENT_FEATURE_DISABLED = "EVENT_FEATURE_DISABLED";
+
   /**
    * Event participant settings changed (#452, DEC-083 §2). Details are {@code fields}, the changed
    * setting names, and the new {@code version}. Not written when nothing changed.
@@ -188,10 +197,10 @@ public final class AuditActions {
 
   public static final String NOTICE_UNARCHIVED = "NOTICE_UNARCHIVED";
 
-  /** Old records only: the six-digit reset before DEC-120. No longer written. */
+  /** Old records only: the six-digit reset before DEC-121. No longer written. */
   public static final String PARTICIPANT_PIN_RESET = "PARTICIPANT_PIN_RESET";
 
-  /** An operator set a participant's birth date and cleared the Kakao link (DEC-120 §8). */
+  /** An operator set a participant's birth date and cleared the Kakao link (DEC-121 §8). */
   public static final String PARTICIPANT_SIGN_IN_RESET = "PARTICIPANT_SIGN_IN_RESET";
 
   /** An operator withdrew an application (DEC-084). Details carry ids and flags, not the reason. */

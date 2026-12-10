@@ -37,7 +37,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Participant Kakao sign-in through the fake Kakao of the {@code test} profile (DEC-120). The fake
+ * Participant Kakao sign-in through the fake Kakao of the {@code test} profile (DEC-121). The fake
  * signs a real ID token that goes through the same check as Kakao's, so state, nonce, issuer and
  * audience are exercised on every trip. Covers: Kakao → apply form → submit with the ticket; the
  * same Kakao again → home; one Kakao account and one phone are one participant; a withdrawn Kakao

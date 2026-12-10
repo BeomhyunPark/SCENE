@@ -12,7 +12,7 @@ import { api, desktop, phone, seoulDay, signInOperator, withCsrf, writeQrCamera 
  */
 const NAME = "김하늘";
 const PHONE = "010-3300-0001";
-/** The `local` profile has no Kakao keys, so the fake Kakao page stands in (DEC-120 §6). */
+/** The `local` profile has no Kakao keys, so the fake Kakao page stands in (DEC-121 §6). */
 const KAKAO_MEMBER = `e2e-${Date.now()}`;
 const GROUP = "1조";
 const SCHEDULE_TITLE = "저녁 집회";

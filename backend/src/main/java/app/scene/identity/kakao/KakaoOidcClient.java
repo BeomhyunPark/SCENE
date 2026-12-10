@@ -14,7 +14,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * Real Kakao (DEC-120 §6). The code goes to Kakao's token address with the REST API key, the client
+ * Real Kakao (DEC-121 §6). The code goes to Kakao's token address with the REST API key, the client
  * secret and the registered redirect address; the ID token is checked against Kakao's published
  * keys. Only {@code sub} is kept.
  */

@@ -654,7 +654,7 @@ class ApplicationWithdrawalHttpIT {
     assertThat(statusOf(garam)).isEqualTo("SUPERSEDED");
     assertThat(table(form).get("rows").size()).isEqualTo(2);
 
-    // Blocking reapply clears the birth date (DEC-120 §7) until an operator sets the owner's.
+    // Blocking reapply clears the birth date (DEC-121 §7) until an operator sets the owner's.
     ok(form.owner(post(withdrawPath(form, narae)), "{\"blockReapply\":true}"));
     form.submitAgain("나래", 2, full("opt_group"), PIN, 409);
     assertThat(

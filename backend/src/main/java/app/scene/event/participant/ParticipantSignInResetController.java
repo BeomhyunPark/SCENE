@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
-/** "생년월일로 들어오게 하기" (DEC-120 §8). */
+/** "생년월일로 들어오게 하기" (DEC-121 §8). */
 @RestController
 public class ParticipantSignInResetController {
 

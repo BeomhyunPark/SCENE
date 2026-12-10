@@ -7,7 +7,7 @@ import { birthDateProblem } from "./apply/signInRules";
 import { Button } from "./Button";
 
 /**
- * "생년월일로 들어오게 하기" (DEC-120 §8) in the 수정 서랍. Effective `PARTICIPANT_WRITE` only. For
+ * "생년월일로 들어오게 하기" (DEC-121 §8) in the 수정 서랍. Effective `PARTICIPANT_WRITE` only. For
  * someone whose Kakao does not work, who mistyped their birth date, or the real owner of a phone
  * after a prank application. The operator types the birth date the person told them; the server
  * keeps only its hash, clears the Kakao link and ends the person's sessions. The box empties after

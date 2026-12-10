@@ -90,7 +90,7 @@ async function openDrawer(name: string) {
 }
 
 describe("현재 운영 정보 수정 drawer (#337)", () => {
-  it("lets the person in with the birth date the operator enters (DEC-120 §8)", async () => {
+  it("lets the person in with the birth date the operator enters (DEC-121 §8)", async () => {
     seed(["김하나"]);
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/participants`);

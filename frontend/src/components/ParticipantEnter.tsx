@@ -18,7 +18,7 @@ import type { LeaveKind } from "./participant/leaveKind";
 
 /**
  * The event's one participant address (DEC-078 §8). Without a session the person signs in with
- * Kakao, or with name, phone and birth date under "카카오 없이 들어가기" (DEC-120 §3); right after
+ * Kakao, or with name, phone and birth date under "카카오 없이 들어가기" (DEC-121 §3); right after
  * applying they are already in. Inside, the participant home (#425) has five tabs with their own
  * addresses under `/participate/{eventId}/…`.
  */
@@ -97,7 +97,7 @@ export function ParticipantEnter() {
 }
 
 function SignIn({ eventId, left, onSignedIn }: { eventId: string; left: LeaveKind; onSignedIn: () => void }) {
-  // Back from Kakao without a session (DEC-120 §6): `?kakao=not_found|cancelled|failed|unavailable`.
+  // Back from Kakao without a session (DEC-121 §6): `?kakao=not_found|cancelled|failed|unavailable`.
   const [search] = useSearchParams();
   const kakao = search.get("kakao");
   const [withoutKakao, setWithoutKakao] = useState(kakao === "unavailable");

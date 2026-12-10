@@ -40,9 +40,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Participant session without Kakao: name, phone and birth date (DEC-078, DEC-120 §5). The first
+ * Participant session without Kakao: name, phone and birth date (DEC-078, DEC-121 §5). The first
  * submit opens a session. Wrong parts share one body; a phone locks after five failures in a row;
- * an operator sets the birth date (DEC-120 §8). Other participant paths stay unauthenticated.
+ * an operator sets the birth date (DEC-121 §8). Other participant paths stay unauthenticated.
  */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
@@ -278,7 +278,7 @@ class ParticipantSessionHttpIT {
             .getContentAsString();
     assertThat(json.readTree(missing).get("errors").get(0).get("field").asString())
         .isEqualTo("birthDate");
-    // The six-digit number is gone (DEC-120 §7): an old body is an unknown key.
+    // The six-digit number is gone (DEC-121 §7): an old body is an unknown key.
     String old =
         answersWithoutPin(form, "강", "010-7391-4826").replaceFirst("^\\{", "{\"pin\":\"730914\",");
     mvc.perform(submitRequest(form, old))
@@ -292,7 +292,7 @@ class ParticipantSessionHttpIT {
   }
 
   /**
-   * Setting the birth date (DEC-120 §8) changes a participant's sign-in: closed once the event is
+   * Setting the birth date (DEC-121 §8) changes a participant's sign-in: closed once the event is
    * ENDED or ARCHIVED (#802).
    */
   @Test
@@ -501,7 +501,7 @@ class ParticipantSessionHttpIT {
           assertThat(info.getMethodsCondition().getMethods()).containsExactly(RequestMethod.POST);
           logout = true;
         }
-        // DEC-120 §7: no number to change, no temporary number to hand out.
+        // DEC-121 §7: no number to change, no temporary number to hand out.
         assertThat(pattern).doesNotContain("/pin");
       }
     }

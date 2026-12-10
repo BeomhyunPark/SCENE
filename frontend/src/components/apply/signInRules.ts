@@ -1,5 +1,5 @@
 /**
- * The birth date of the exception path (DEC-120 §5): eight digits `YYYYMMDD` of a real day from
+ * The birth date of the exception path (DEC-121 §5): eight digits `YYYYMMDD` of a real day from
  * 1900-01-01 to today. The server checks the same and answers `VALIDATION_FAILED` (`birthDate`);
  * this copy only lets the screen say why before sending.
  */

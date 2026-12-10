@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Kakao start and callback for participants (DEC-120 §6). Page moves, not JSON: every answer is a
+ * Kakao start and callback for participants (DEC-121 §6). Page moves, not JSON: every answer is a
  * {@code 302} with a path on this site, and {@code Cache-Control: no-store}.
  */
 @RestController

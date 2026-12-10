@@ -1,0 +1,45 @@
+package app.scene.event.feature;
+
+import java.util.Optional;
+
+/**
+ * Features an operator turns on per event (DEC-120, #1003). The base menus (home, participation,
+ * notices, schedule, operators, settings) are not features: every event has them. Turning a feature
+ * off hides it and keeps its data, so turning it on again brings the work back.
+ */
+public enum EventFeature {
+  /** 조 편성. */
+  GROUPS("groups"),
+  /** 숙소. */
+  ROOMS("rooms"),
+  /** 식수 현황. */
+  MEALS("meals"),
+  /** 차량. */
+  RIDES("rides"),
+  /** 현장 체크인·떠남·귀가 확인. */
+  CHECKIN("checkin"),
+  /** 준비 업무. */
+  TASKS("tasks"),
+  /** 설문·회고. */
+  WRAPUP("wrapup");
+
+  private final String key;
+
+  EventFeature(String key) {
+    this.key = key;
+  }
+
+  /** The key in API bodies and in {@code event_features.feature}. */
+  public String key() {
+    return key;
+  }
+
+  public static Optional<EventFeature> find(String key) {
+    for (EventFeature feature : values()) {
+      if (feature.key.equals(key)) {
+        return Optional.of(feature);
+      }
+    }
+    return Optional.empty();
+  }
+}

@@ -37,7 +37,7 @@ function enterBirth(value: string) {
   fireEvent.change(screen.getByLabelText(/^생년월일/), { target: { value } });
 }
 
-/** DEC-120 §2: the form opens after "카카오 없이 신청하기" on the start screen. */
+/** DEC-121 §2: the form opens after "카카오 없이 신청하기" on the start screen. */
 async function withoutKakao() {
   fireEvent.click(await screen.findByRole("button", { name: "카카오 없이 신청하기" }));
 }

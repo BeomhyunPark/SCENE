@@ -31,7 +31,7 @@ export function PublicApply() {
   // Came through the short address (#555): show that one after submit, not the long one. The trip to
   // Kakao drops the page state, so the code also waits in this tab's session storage.
   const entryCode = rememberedEntry(eventId, (useLocation().state as { entryCode?: string } | null)?.entryCode ?? null);
-  // DEC-120 §2: back from Kakao the server sends `?kakao=1`; otherwise the person picks first.
+  // DEC-121 §2: back from Kakao the server sends `?kakao=1`; otherwise the person picks first.
   const [search] = useSearchParams();
   const [mode, setMode] = useState<ApplyMode>(search.get("kakao") === "1" ? "kakao" : "choose");
 
@@ -75,7 +75,7 @@ export function PublicApply() {
 type ApplyMode = "choose" | "kakao" | "birth";
 
 /**
- * Kakao first (DEC-120 §2): one Kakao button, then small "카카오 없이 신청하기" and the link for people
+ * Kakao first (DEC-121 §2): one Kakao button, then small "카카오 없이 신청하기" and the link for people
  * who already applied. The server sends someone who already applied with this Kakao to their home.
  */
 function ApplyStart({ eventId, formId, onWithoutKakao }: { eventId: string; formId: string; onWithoutKakao: () => void }) {
@@ -200,7 +200,7 @@ function ApplyForm({
 /**
  * After submit the person is already signed in: the response set the participant session cookie
  * (DEC-078). Next time they come back through the event's address with Kakao, or with name, phone
- * and birth date when they applied without Kakao (DEC-120).
+ * and birth date when they applied without Kakao (DEC-121).
  */
 function ApplyDone({
   eventId,

@@ -3,7 +3,7 @@ package app.scene.identity.kakao;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Kakao Login settings (DEC-120 §6). {@code clientId} is the app's REST API key, {@code
+ * Kakao Login settings (DEC-121 §6). {@code clientId} is the app's REST API key, {@code
  * clientSecret} the client secret code, {@code redirectUri} the address registered with Kakao. A
  * blank client id means Kakao is not set up. The Kakao addresses have defaults and are settings
  * only so a test can point elsewhere.

@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 /**
- * The ID token check (DEC-120 §6): signature, issuer, audience, expiry, nonce, then {@code sub}.
+ * The ID token check (DEC-121 §6): signature, issuer, audience, expiry, nonce, then {@code sub}.
  */
 class KakaoIdTokensTest {
 

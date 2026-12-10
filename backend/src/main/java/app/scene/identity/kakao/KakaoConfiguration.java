@@ -10,7 +10,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 
 /**
- * Picks the Kakao the server talks to (DEC-120 §6): real Kakao when {@code scene.kakao.client-id}
+ * Picks the Kakao the server talks to (DEC-121 §6): real Kakao when {@code scene.kakao.client-id}
  * and {@code redirect-uri} are set; otherwise the fake in {@code local} and {@code test}; otherwise
  * none, and the Kakao button answers "not available".
  */

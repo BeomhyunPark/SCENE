@@ -290,7 +290,7 @@ public class ApplicationWithdrawalService {
     rides.removeWithdrawn(spaceId, eventId, participantId, change.actorUserId(), now);
     sessions.deleteByParticipant(spaceId, eventId, participantId, null);
     if (blockReapply) {
-      // DEC-120 §7: no Kakao link and no birth date, so nobody comes back as this participant.
+      // DEC-121 §7: no Kakao link and no birth date, so nobody comes back as this participant.
       participants.updateSignIn(spaceId, eventId, participantId, null, now);
     }
     statuses.record(change, reason, blockReapply);

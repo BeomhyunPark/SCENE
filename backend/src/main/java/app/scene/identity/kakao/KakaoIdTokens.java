@@ -12,7 +12,7 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 /**
- * Checks a Kakao ID token (DEC-120 §6): the signature with the given decoder's keys (Kakao's JWKS,
+ * Checks a Kakao ID token (DEC-121 §6): the signature with the given decoder's keys (Kakao's JWKS,
  * or the fake's key), then issuer, expiry, audience = our client id, and the nonce we sent. Returns
  * {@code sub}, the Kakao member number.
  */

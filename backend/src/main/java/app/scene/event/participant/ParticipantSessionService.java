@@ -21,8 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Participant sessions (DEC-078 §3). Kakao sign-in opens one through {@link #open} (DEC-120). The
- * exception path signs in with name, phone and birth date (DEC-120 §5). Any wrong part, a phone
+ * Participant sessions (DEC-078 §3). Kakao sign-in opens one through {@link #open} (DEC-121). The
+ * exception path signs in with name, phone and birth date (DEC-121 §5). Any wrong part, a phone
  * with no application, and a participant who applied with Kakao are the same {@code
  * PARTICIPANT_LOGIN_FAILED}. {@link ParticipantGuard} locks a phone after consecutive failures and
  * limits failing addresses. A session ends at logout, when an operator sets the birth date, at a

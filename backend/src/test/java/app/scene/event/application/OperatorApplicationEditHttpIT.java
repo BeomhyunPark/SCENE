@@ -264,7 +264,7 @@ class OperatorApplicationEditHttpIT {
 
   /**
    * Direct add (현장 등록): only the name and phone are required, consent stays empty, the first
-   * revision keeps the operator, the optional birth date is stored as a hash only (DEC-120 §8), and
+   * revision keeps the operator, the optional birth date is stored as a hash only (DEC-121 §8), and
    * the phone stays one participant (an existing or withdrawn one is pointed at, never duplicated).
    */
   @Test

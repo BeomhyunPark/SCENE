@@ -12,7 +12,7 @@ import org.springframework.web.util.HtmlUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * The fake Kakao consent page ({@code local}, {@code test}, DEC-120 §6). The tester types a member
+ * The fake Kakao consent page ({@code local}, {@code test}, DEC-121 §6). The tester types a member
  * number; the same number is the same Kakao account. "동의하고 계속하기" returns to the callback with a
  * code, "취소" with {@code error=access_denied}, as Kakao does. 404 when real Kakao is set up.
  */

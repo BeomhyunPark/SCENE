@@ -60,6 +60,7 @@ final class PrivacyCleanupTables {
           "event_invitations",
           "event_lifecycle_transitions",
           "event_participant_settings",
+          "event_features",
           "event_privacy_cleanups",
           "event_retrospectives",
           "event_surveys",

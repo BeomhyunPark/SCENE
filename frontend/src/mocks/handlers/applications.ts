@@ -195,7 +195,7 @@ export const applicationHandlers = [
     });
   }),
 
-  // 생년월일로 들어오게 하기 (DEC-120 §8), shaped like ParticipantSignInResetController: 404 → 403 → 400 → 409 archived.
+  // 생년월일로 들어오게 하기 (DEC-121 §8), shaped like ParticipantSignInResetController: 404 → 403 → 400 → 409 archived.
   http.put("/api/v1/operator/events/:eventId/participants/:participantId/sign-in", async ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
     const operator = currentOperator();

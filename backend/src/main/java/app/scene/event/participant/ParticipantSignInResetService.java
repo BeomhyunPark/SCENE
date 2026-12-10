@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /**
- * "생년월일로 들어오게 하기" (DEC-120 §8). The operator enters the birth date the person told them. Needs
+ * "생년월일로 들어오게 하기" (DEC-121 §8). The operator enters the birth date the person told them. Needs
  * effective {@code PARTICIPANT_WRITE}. The order is 404 (event, participant) → 403 → 400 → 409
  * {@code EVENT_ENDED} or {@code EVENT_ARCHIVED} (EventWriteGuard). Stores the hash, clears the
  * Kakao link, ends every session of the participant, unlocks the phone, and writes {@code

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { birthDateInput, birthDateProblem, lockWait } from "./signInRules";
 
-describe("birth date rules (DEC-120 §5)", () => {
+describe("birth date rules (DEC-121 §5)", () => {
   const today = new Date(2026, 11, 8);
 
   it("takes eight digits of a real past day like the server", () => {

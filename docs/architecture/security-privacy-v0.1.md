@@ -54,7 +54,7 @@
 
 ## 3. Participant Access
 
-현 기준은 [DEC-120](../product/PRODUCT_DECISIONS.md)(2026-12-08)이다. DEC-078(이름·전화번호·숫자 6자리)의 본인 확인 방식을 바꿨고, 세션·revision·잠금 숫자는 DEC-078을 잇는다. 계약은 [backend/docs/api.md](../../backend/docs/api.md)의 카카오 로그인·참가자 세션 절이다.
+현 기준은 [DEC-121](../product/PRODUCT_DECISIONS.md)(2026-12-08)이다. DEC-078(이름·전화번호·숫자 6자리)의 본인 확인 방식을 바꿨고, 세션·revision·잠금 숫자는 DEC-078을 잇는다. 계약은 [backend/docs/api.md](../../backend/docs/api.md)의 카카오 로그인·참가자 세션 절이다.
 
 - 참가자는 **카카오 로그인**(OpenID Connect 인가 코드 방식)으로 신청하고 들어온다. 카카오에서는 회원번호(ID 토큰 `sub`)만 받고, access·refresh token은 저장하지 않는다. `state`(쿠키 `SCENE_KAKAO_STATE`와 같은 값인지 확인)와 `nonce`로 다른 브라우저에서 시작한 로그인과 되풀이를 막고, ID 토큰은 카카오 JWKS 서명·`iss`·`aud`·`exp`·`nonce`를 검사한다. 코드 교환에는 client secret을 쓴다. 카카오 응답 본문은 화면·로그에 남기지 않는다.
 - 카카오 회원번호는 `participants.kakao_user_id`에 저장하고 행사별 유일 제약을 둔다(카카오 계정 하나 = 참가자 한 명). 운영자 화면·CSV·로그·audit·참가자 응답에 나오지 않는다.

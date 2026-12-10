@@ -336,7 +336,7 @@ input.participant-gate__input[readonly] {
   letter-spacing: 4px;
 }
 
-/* DEC-120: Kakao login button. Kakao's colours: container #FEE500, label black at 85%. */
+/* DEC-121: Kakao login button. Kakao's colours: container #FEE500, label black at 85%. */
 .kakao-button {
   box-sizing: border-box;
   display: flex;

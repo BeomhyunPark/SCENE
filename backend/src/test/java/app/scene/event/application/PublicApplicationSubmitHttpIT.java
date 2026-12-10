@@ -143,7 +143,7 @@ class PublicApplicationSubmitHttpIT {
     assertThat(answers.get(1).get("value").get("text").asString()).isEqualTo("010-1234-5678");
     assertThat(detail).doesNotContain(accessKey);
 
-    // DEC-078, DEC-120: the same phone and birth date are the same participant; same answers change
+    // DEC-078, DEC-121: the same phone and birth date are the same participant; same answers change
     // nothing.
     String again = ok(publicSubmit(form.eventId, form.formId, body, "req-again"));
     assertThat(participantCount(form.eventId)).isEqualTo(1);

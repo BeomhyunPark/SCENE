@@ -1,4 +1,4 @@
-// Real click check for #822 (DEC-120) against a local backend (local profile, fake Kakao because
+// Real click check for #822 (DEC-121) against a local backend (local profile, fake Kakao because
 // scene.kakao.* is empty) and Vite with VITE_API_MOCK=0. The event and form are made through the
 // HTTP API; the participant's Kakao apply, Kakao sign-in on another browser, the path without Kakao,
 // the withdraw text and the operator's birth-date reset are clicked. Every screenshot is 390 wide.

@@ -8,11 +8,11 @@ export type ParticipantMe = {
   name: string;
 };
 
-/** Sign-in without Kakao (DEC-120 §5): name, phone and birth date `YYYYMMDD`. */
+/** Sign-in without Kakao (DEC-121 §5): name, phone and birth date `YYYYMMDD`. */
 export type ParticipantSignIn = { name: string; phone: string; birthDate: string };
 
 /**
- * The Kakao button's address (DEC-120 §6): a page move, not a fetch. The server sends the browser to
+ * The Kakao button's address (DEC-121 §6): a page move, not a fetch. The server sends the browser to
  * Kakao and back to the home, the apply form, or the sign-in with `?kakao=`.
  */
 export function kakaoStartUrl(eventId: string): string {
@@ -36,7 +36,7 @@ export function logoutParticipant(): Promise<void> {
 }
 
 /**
- * "생년월일로 들어오게 하기" (DEC-120 §8). The operator enters the birth date the person told them;
+ * "생년월일로 들어오게 하기" (DEC-121 §8). The operator enters the birth date the person told them;
  * the Kakao link is cleared and the person's sessions end. Nothing comes back.
  */
 export function setParticipantBirthDate(eventId: string, participantId: string, birthDate: string): Promise<void> {
