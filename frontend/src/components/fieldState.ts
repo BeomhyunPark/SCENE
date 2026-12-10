@@ -8,6 +8,9 @@ import type { CheckInSummary, RosterArrival, RosterItem } from "../api/checkIns"
  */
 export type FieldState = "arrived" | "absent" | "expected";
 
+/** Which check point the desk is on (#964, DEC-113): the arrival, or 떠남. */
+export type DeskMode = "arrival" | "departure";
+
 export function fieldState(item: RosterItem): FieldState {
   return arrivalState(item.checkIn?.status === "CHECKED_IN", item.arrival);
 }
@@ -29,6 +32,13 @@ export const FIELD_STATE_LABELS: readonly (readonly [FieldState, string])[] = [
 export function expectedWhen(item: RosterItem): string | null {
   const slot = item.arrival?.slot;
   return fieldState(item) === "expected" && slot ? `${slot.day}일차 ${slot.label}` : null;
+}
+
+/** "1일차 집회까지": when an early leaver leaves, from the application; null for someone who stays or has left. */
+export function leavingWhen(item: RosterItem): string | null {
+  const departure = item.departure;
+  if (!departure || departure.status === "DEPARTED" || !departure.slot) return null;
+  return `${departure.slot.day}일차 ${departure.slot.label}까지`;
 }
 
 export type FieldCounts = { all: number; absent: number; expected: number; arrived: number };

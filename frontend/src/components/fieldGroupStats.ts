@@ -82,6 +82,15 @@ export function pendingFor(item: RosterItem, byTarget: Map<string, PendingReques
     }),
   );
   if (manual) return manual;
+  const depart = byTarget.get(targetOf({ kind: "depart", mode: "MANUAL", participantId: item.participantId, name: "" }));
+  if (depart) return depart;
+  const departureId = item.departure?.departureId;
+  if (departureId) {
+    const undo = byTarget.get(
+      targetOf({ kind: "cancel-departure", departureId, participantId: item.participantId, name: "", reason: "" }),
+    );
+    if (undo) return undo;
+  }
   if (!item.checkIn) return undefined;
   return byTarget.get(
     targetOf({

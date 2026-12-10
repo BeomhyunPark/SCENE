@@ -972,3 +972,31 @@ button.event-field__row-main {
   min-width: 50%;
 }
 
+
+/* 떠남 (#964, DEC-113): left the event, so quieter than 도착; 떠날 예정 is a dashed outline, not late. */
+.event-field__badge--departed {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+}
+
+.event-field__badge--due {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border-selected);
+  color: var(--color-text-primary);
+}
+
+/* 도착 · 떠남: the check point the desk is on, beside the view tabs. */
+.event-field__view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: -4px;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.event-field__view-bar .event-field__views {
+  margin-top: 0;
+  border-bottom: 0;
+}

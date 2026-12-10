@@ -44,7 +44,8 @@ export type GroupAttendance = {
   lodgingNights: number[] | null;
 };
 
-export type GroupCheckIn = { checkedIn: boolean; checkedInAt: string | null };
+/** `departedAt` (#964): when the desk recorded the member leaving; null otherwise or from an older server. */
+export type GroupCheckIn = { checkedIn: boolean; checkedInAt: string | null; departedAt?: string | null };
 
 /** The member's room in the latest room publication (G2 #457); null before one or without a room. */
 export type GroupRoom = { name: string; locationNote: string | null };
@@ -246,9 +247,13 @@ function parseSlots(value: unknown): GroupSlot[] | null {
 }
 
 function parseCheckIn(value: unknown): GroupCheckIn {
-  if (!isRecord(value)) return { checkedIn: false, checkedInAt: null };
+  if (!isRecord(value)) return { checkedIn: false, checkedInAt: null, departedAt: null };
   const checkedIn = value.checkedIn === true;
-  return { checkedIn, checkedInAt: checkedIn && typeof value.checkedInAt === "string" ? value.checkedInAt : null };
+  return {
+    checkedIn,
+    checkedInAt: checkedIn && typeof value.checkedInAt === "string" ? value.checkedInAt : null,
+    departedAt: checkedIn && typeof value.departedAt === "string" ? value.departedAt : null,
+  };
 }
 
 function parseAttendance(value: unknown): GroupAttendance {
