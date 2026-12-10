@@ -10,7 +10,7 @@ import { getMe } from "../api/session";
 import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { DateField } from "./EventCreate";
-import { formatSceneDate } from "./eventFormat";
+import { formatKoreanDate, formatSceneDate } from "./eventFormat";
 import { localDate } from "./participant/scheduleNow";
 import { dayLabel } from "./taskMonth";
 import "./EventCreate.css";
@@ -189,11 +189,11 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
         <dl className="event-info__values">
           <div>
             <dt>시작일</dt>
-            <dd>{event.startDate || "-"}</dd>
+            <dd>{event.startDate ? formatKoreanDate(event.startDate) : "-"}</dd>
           </div>
           <div>
             <dt>종료일</dt>
-            <dd>{event.endDate || "-"}</dd>
+            <dd>{event.endDate ? formatKoreanDate(event.endDate) : "-"}</dd>
           </div>
           <div>
             <dt>장소</dt>

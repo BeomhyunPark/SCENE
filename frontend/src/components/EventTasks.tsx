@@ -5,7 +5,7 @@ import type { EventDetail } from "../api/events";
 import { getMyPermissions, listOperators } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
-import { assigneeSummary, listTasks, type TaskListItem } from "../api/tasks";
+import { listTasks, primaryAssignee, secondaryAssignees, type TaskAssignee, type TaskListItem } from "../api/tasks";
 import { taskSuggester as defaultSuggester } from "../ai/taskSuggestions";
 import type { TaskSuggester } from "../ai/taskSuggestions";
 import { Button } from "./Button";
@@ -197,7 +197,7 @@ function TaskRows({ tasks, eventId, back }: { tasks: readonly TaskListItem[]; ev
                 {taskStatusLabel(task.status)}
               </span>
             </span>
-            <span className="event-tasks__meta event-tasks__assignee">{assigneeSummary(task.assignees) ?? "담당 없음"}</span>
+            <AssigneeCell assignees={task.assignees} />
             <span className="event-tasks__meta event-tasks__period">{task.dueDate ? periodText(task) : ""}</span>
             <span className="event-tasks__meta event-tasks__count">
               {task.checklist.total > 0 ? `${task.checklist.done}/${task.checklist.total}` : ""}
@@ -208,5 +208,19 @@ function TaskRows({ tasks, eventId, back }: { tasks: readonly TaskListItem[]; ev
         );
       })}
     </ul>
+  );
+}
+
+/** 담당 칸: 칸이 좁으면 주 담당자 이름을 줄이고 "외 N명"은 남긴다. */
+function AssigneeCell({ assignees }: { assignees: readonly TaskAssignee[] }) {
+  const primary = primaryAssignee(assignees);
+  const others = secondaryAssignees(assignees).length;
+  const name = primary ? primary.displayName : others > 0 ? `부담당자 ${others}명` : "담당 없음";
+  const more = primary && others > 0 ? ` 외 ${others}명` : "";
+  return (
+    <span className="event-tasks__meta event-tasks__assignee" title={`${name}${more}`}>
+      <span className="event-tasks__assignee-name">{name}</span>
+      {more ? <span className="event-tasks__assignee-more">{more}</span> : null}
+    </span>
   );
 }
