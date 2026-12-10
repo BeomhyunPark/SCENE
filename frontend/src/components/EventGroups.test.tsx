@@ -765,24 +765,25 @@ describe("attendance bars (#318)", () => {
   });
 });
 
-describe("한눈에 보기 (#942)", () => {
-  it("shows every group on one screen with names, roles and a dot for partial attendance, and remembers the choice", async () => {
+describe("간단히 보기 (#942, #956)", () => {
+  it("shows every group on one screen under the name 간단히 보기 and remembers the choice in the same stored value", async () => {
     seedLargeGroupBoard(EVENT, 150, 15);
     try {
       await openAs(0);
       await findCard("4조");
-      fireEvent.click(screen.getByRole("button", { name: "한눈에 보기" }));
-      expect(screen.getByRole("button", { name: "한눈에 보기" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.queryByRole("button", { name: "한눈에 보기" })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "간단히 보기" }));
+      expect(screen.getByRole("button", { name: "간단히 보기" })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByRole("heading", { name: "전체 15개 조" })).toBeInTheDocument();
       for (let index = 1; index <= 15; index += 1) expect(card(`${index}조`)).toBeInTheDocument();
-      // No pages, bars, slot tables, 또래 line or 크게 보기 here; the pool is one line.
+      // No pages, bars, slot tables, 또래 line or 크게 보기 here; the pool is a list of names.
       expect(screen.queryByRole("button", { name: "다음 조" })).not.toBeInTheDocument();
       expect(screen.queryByRole("img", { name: /참석/ })).not.toBeInTheDocument();
       expect(screen.queryByRole("table", { name: "시간대별 인원" })).not.toBeInTheDocument();
       expect(screen.queryByText(/^또래 /)).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /크게 보기$/ })).not.toBeInTheDocument();
-      expect(screen.getByText("미배정 150명")).toBeInTheDocument();
-      expect(screen.queryByRole("list", { name: /참가자$/ })).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "미배정 참가자 150명" })).toBeInTheDocument();
+      expect(within(screen.getByRole("list", { name: "미배정 참가자" })).getAllByRole("listitem")).toHaveLength(150);
       expect(localStorage.getItem("scene.groups.view")).toBe("overview");
 
       // The choice survives a new visit; 조별 카드 brings the pages back.
@@ -802,7 +803,7 @@ describe("한눈에 보기 (#942)", () => {
     }
   }, 15_000);
 
-  it("lists members with the role badge and marks only people not attending the whole time", async () => {
+  it("lists the leader and deputy first with badges and marks only people not attending the whole time", async () => {
     const one = seedGroup(EVENT, "1조");
     moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one);
     moveAsOtherOperator(EVENT, person("95 김하람").participantId, one, true);
@@ -813,12 +814,67 @@ describe("한눈에 보기 (#942)", () => {
       const group = await findCard("1조");
       expect(within(group).getByText("3명 · 남 1 · 여 1 · 응답 없음 1")).toBeInTheDocument();
       const members = within(within(group).getByRole("list", { name: "1조 조원" })).getAllByRole("listitem");
-      expect(members.map((item) => item.querySelector(".event-groups__name")?.textContent)).toEqual(["94 김하늘", "95 김하람", "95 한지우"]);
-      expect(within(members[1]).getByText("조장")).toBeInTheDocument();
-      // Same counts as the card's pills: two 전체 참석, one 부분 참석 (a dot, named for screen readers).
-      expect(within(group).getAllByText("부분 참석")).toHaveLength(1);
-      expect(group.querySelectorAll(".event-groups__overview-partial")).toHaveLength(1);
-      expect(screen.getByText("미배정 7명")).toBeInTheDocument();
+      // 조장 95 김하람 is second in the saved order but shown first.
+      expect(members.map((item) => item.querySelector(".event-groups__name")?.textContent)).toEqual(["95 김하람", "94 김하늘", "95 한지우"]);
+      expect(within(members[0]).getByText("조장")).toBeInTheDocument();
+      // Same counts as the card's pills: one person is not 전체 참석 and gets a small pill.
+      expect(group.querySelectorAll(".event-groups__simple-attendance")).toHaveLength(1);
+      expect(screen.getByRole("heading", { name: "미배정 참가자 7명" })).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem("scene.groups.view");
+    }
+  });
+
+  it("lists the unassigned people below the board and hides the list when everyone has a group", async () => {
+    const one = seedGroup(EVENT, "1조");
+    localStorage.setItem("scene.groups.view", "overview");
+    try {
+      await openAs(0);
+      await findCard("1조");
+      const pool = screen.getByRole("list", { name: "미배정 참가자" });
+      expect(within(pool).getAllByRole("listitem")).toHaveLength(10);
+      expect(within(pool).getByText("94 김하늘")).toBeInTheDocument();
+      for (const participant of groupPeople(EVENT)) moveAsOtherOperator(EVENT, participant.participantId, one);
+      cleanup();
+      await openAs(0);
+      await findCard("1조");
+      expect(screen.queryByRole("list", { name: "미배정 참가자" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: /^미배정 참가자/ })).not.toBeInTheDocument();
+    } finally {
+      localStorage.removeItem("scene.groups.view");
+    }
+  });
+
+  it("opens a person's details on click or Enter and closes them with Escape, a click outside or 닫기", async () => {
+    const one = seedGroup(EVENT, "1조");
+    moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one, true);
+    localStorage.setItem("scene.groups.view", "overview");
+    try {
+      await openAs(0);
+      const group = await findCard("1조");
+      const trigger = within(group).getByRole("button", { name: /94 김하늘/ });
+      fireEvent.click(trigger);
+      const dialog = screen.getByRole("dialog", { name: "김하늘" });
+      expect(within(dialog).getByText("1조 · 조장")).toBeInTheDocument();
+      expect(within(dialog).getByText("조 배정")).toBeInTheDocument();
+      // 신청 보기 appears only with an application id; these seeded people have none (same as the cards).
+      expect(within(dialog).queryByRole("link", { name: "신청 보기" })).not.toBeInTheDocument();
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(trigger).toHaveFocus();
+
+      // Enter opens it from the keyboard; a press outside closes it.
+      fireEvent.keyDown(trigger, { key: "Enter" });
+      expect(screen.getByRole("dialog", { name: "김하늘" })).toBeInTheDocument();
+      fireEvent.pointerDown(document.body);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+      // An unassigned person opens the same details with 미배정; 닫기 closes them.
+      fireEvent.click(within(screen.getByRole("list", { name: "미배정 참가자" })).getByRole("button", { name: /95 김하람/ }));
+      const other = screen.getByRole("dialog", { name: "김하람" });
+      expect(within(other).getByText("미배정")).toBeInTheDocument();
+      fireEvent.click(within(other).getByRole("button", { name: "닫기" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     } finally {
       localStorage.removeItem("scene.groups.view");
     }
