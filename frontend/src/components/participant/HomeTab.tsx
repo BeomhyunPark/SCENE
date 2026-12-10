@@ -1,6 +1,7 @@
 import { CheckInCard } from "./cards/CheckInCard";
 import { EventHeadCard } from "./cards/EventHeadCard";
 import { GroupCard } from "./cards/GroupCard";
+import { InstallHint } from "./InstallHint";
 import { LatestNoticesCard } from "./cards/LatestNoticesCard";
 import { NowNextCard } from "./cards/NowNextCard";
 import { RideCard } from "./cards/RideCard";
@@ -18,6 +19,7 @@ export function HomeTab() {
   const { features } = useParticipantFeed();
   return (
     <div className="participant-home">
+      <InstallHint />
       <EventHeadCard />
       {/* DEC-116: after the event, the open survey comes first. */}
       <SurveyCard />
