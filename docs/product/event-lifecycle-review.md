@@ -60,9 +60,9 @@ ARCHIVED → 보관 해제 → ENDED → 재개 → ACTIVE의 두 행동을 분�
 ## 2026-12-10 Follow-up: 신청 열기와 행사 운영 시작 분리 (#917, DEC-111)
 
 - 신청 열기는 활성화와 떨어져 준비 중에도 한다(`FORM_WRITE`, 행사 기간 필요). "신청 받는 중"은 상태가 아니라 신청서의 신청 상태다.
-- 활성화("행사 운영 시작")는 Event Owner가 행사 첫날(Asia/Seoul)부터 누른다. 시작일이 없거나 첫날 전이면 `409 INVALID_STATE_TRANSITION`(`reason`).
+- 활성화("행사 운영 시작")는 Event Owner가 행사 기간 안(시작일 ≤ 오늘 ≤ 종료일, Asia/Seoul)에 누른다. 시작일이 없거나 기간 밖이면 `409 INVALID_STATE_TRANSITION`(`reason`).
 - 종료는 DRAFT에서도 된다(신청만 받다가 취소된 행사). 재개는 첫날 이후면 ACTIVE, 전이면 DRAFT로 돌아간다. 위 "재개"의 ENDED → ACTIVE는 이 조건으로 읽는다.
-- ACTIVE에서 시작일을 오늘 뒤로 미루면 DRAFT로 돌아간다(체크인 기록이 있으면 막는다).
+- ACTIVE에서 시작일을 오늘 뒤로 미루면 DRAFT로 돌아가고, 체크인은 명시적 확인 뒤 모두 취소된다(사유 "행사 날짜 변경").
 - 이미 ACTIVE인데 첫날 전(또는 시작일 없음)이고 체크인 기록이 없는 행사는 마이그레이션으로 DRAFT가 된다. 신청 스위치는 그대로다.
 - 상태별 전체 규칙 표와 전수 조사는 [DEC-111](PRODUCT_DECISIONS.md)에 있다.
 
