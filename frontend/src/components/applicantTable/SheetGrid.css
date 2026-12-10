@@ -142,12 +142,21 @@
   flex: 1;
   min-width: 0;
   height: 100%;
+  box-sizing: border-box;
   padding: 0 8px;
+  overflow: hidden;
+  resize: none;
+  white-space: pre;
   border: 0;
   border-left: 1px solid var(--color-border-default);
   background: none;
   color: var(--color-text-primary);
   font: var(--scene-body-s, 14px/1.4 sans-serif);
+}
+
+/* One line shows; the rest of a cell with line breaks waits for the cell itself. */
+textarea.sheet-bar__input {
+  line-height: 32px;
 }
 
 .sheet-bar__name:focus,
@@ -428,6 +437,7 @@
   outline: none;
   overflow: hidden;
   white-space: pre;
+  line-height: 20px;
 }
 
 .sheet-choices {
