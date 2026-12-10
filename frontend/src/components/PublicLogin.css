@@ -4,7 +4,8 @@
   justify-content: center;
   gap: 10px;
   width: 100%;
-  min-height: 52px;
+  /* 손가락 화면 주 버튼 48 (#913). */
+  min-height: 48px;
   padding: 0 20px;
   border: 0;
   border-radius: 999px;

@@ -289,7 +289,7 @@ class GroupPublicationHttpIT {
     String plainBody = myGroupBody(mate);
     JsonNode plain = json.readTree(plainBody);
     assertThat(plain.get("status").asString()).isEqualTo("ASSIGNED");
-    assertThat(plain.get("group").propertyNames()).containsExactly("name", "leaders");
+    assertThat(plain.get("group").propertyNames()).containsExactly("name", "leaders", "deputies");
     assertThat(plain.get("group").get("name").asString()).isEqualTo("1조");
     assertThat(names(plain.get("group").get("leaders"))).containsExactly("가조장");
     assertThat(plain.get("group").get("leaders").get(0).propertyNames()).containsExactly("name");
@@ -314,7 +314,7 @@ class GroupPublicationHttpIT {
     JsonNode members = leader.get("members");
     assertThat(names(members)).containsExactly("가조장", "나조원");
     assertThat(members.get(0).propertyNames())
-        .containsExactly("name", "cohort", "gender", "leader", "me");
+        .containsExactly("name", "cohort", "gender", "leader", "deputy", "me");
     assertThat(members.get(0).get("leader").asBoolean()).isTrue();
     assertThat(members.get(1).get("cohort").asString()).isEqualTo("91");
     assertThat(members.get(1).get("leader").asBoolean()).isFalse();
@@ -341,14 +341,15 @@ class GroupPublicationHttpIT {
     // The operator view leaves withdrawn people out and lists leaders first, then names.
     JsonNode view = published(w);
     JsonNode first = view.get("groups").get(0);
-    assertThat(first.propertyNames()).containsExactly("groupId", "name", "leaders", "members");
+    assertThat(first.propertyNames())
+        .containsExactly("groupId", "name", "leaders", "deputies", "members");
     assertThat(first.get("groupId").asString()).isEqualTo(g1);
     assertThat(names(first.get("leaders"))).containsExactly("가조장");
     assertThat(first.get("leaders").get(0).propertyNames())
         .containsExactly("participantId", "name");
     assertThat(names(first.get("members"))).containsExactly("가조장", "나조원");
     assertThat(first.get("members").get(0).propertyNames())
-        .containsExactly("participantId", "name", "cohort", "leader");
+        .containsExactly("participantId", "name", "cohort", "leader", "deputy");
     JsonNode second = view.get("groups").get(1);
     assertThat(names(second.get("members"))).containsExactly("바남조장", "사남조원");
     assertThat(view.get("unassigned").size()).isZero();
@@ -393,6 +394,51 @@ class GroupPublicationHttpIT {
   }
 
   @Test
+  void theDeputyIsPublishedAndADeputyOnlyChangeIsUnpublished() throws Exception {
+    World w = world();
+    Person lead = w.participant("가조장", "010-4200-0001", "90");
+    Person deputy = w.participant("나부조장", "010-4200-0002", "91");
+    Person mate = w.participant("다조원", "010-4200-0003", "92");
+    String g1 = createGroup(w, "1조");
+    assign(w, change(lead.id, null, g1), change(deputy.id, null, g1), change(mate.id, null, g1));
+    ok(leaders(w, g1, 0, lead.id));
+    ok(withDeputy(w, g1, 1, lead.id, deputy.id));
+    publish(w, boardVersion(w), false);
+
+    JsonNode view = published(w).get("groups").get(0);
+    assertThat(names(view.get("deputies"))).containsExactly("나부조장");
+    assertThat(item(view.get("members"), deputy.id).get("deputy").asBoolean()).isTrue();
+    JsonNode mine = myGroup(mate);
+    assertThat(names(mine.get("group").get("deputies"))).containsExactly("나부조장");
+    JsonNode roster = mine.get("members");
+    assertThat(roster.get(1).get("deputy").asBoolean()).isTrue();
+    assertThat(roster.get(0).get("deputy").asBoolean()).isFalse();
+    // The deputy is a mark only: no leader view (DEC-112 §7).
+    JsonNode deputySees = myGroup(deputy);
+    assertThat(deputySees.get("leader").asBoolean()).isFalse();
+    assertThat(deputySees.get("leaderView").isNull()).isTrue();
+    JsonNode leaderSees = myGroup(lead).get("leaderView").get("members");
+    assertThat(item(leaderSees, deputy.id).get("deputy").asBoolean()).isTrue();
+
+    // Clearing only the deputy is an unpublished change of that person.
+    ok(withDeputy(w, g1, 2, lead.id, null));
+    JsonNode summary = board(w).get("publication");
+    assertThat(summary.get("changedParticipantCount").asLong()).isEqualTo(1);
+    assertThat(summary.get("hasUnpublishedChanges").asBoolean()).isTrue();
+    assertThat(item(board(w).get("participants"), deputy.id).get("publishedDeputy").asBoolean())
+        .isTrue();
+
+    // A publication stored before DEC-112 has no deputy key and reads as no deputy.
+    jdbc.update(
+        "UPDATE group_publications SET snapshot = jsonb_set(snapshot, '{groups,0,members}',"
+            + " (SELECT jsonb_agg(m - 'deputy') FROM jsonb_array_elements(snapshot"
+            + " -> 'groups' -> 0 -> 'members') m)) WHERE event_id = ?",
+        w.eventId);
+    assertThat(published(w).get("groups").get(0).get("deputies").size()).isZero();
+    assertThat(myGroup(mate).get("group").get("deputies").size()).isZero();
+  }
+
+  @Test
   void newcomerAnswersStayOnTheBoardAndNeverReachParticipantReads() throws Exception {
     World w = world();
     UUID newcomer =
@@ -416,7 +462,7 @@ class GroupPublicationHttpIT {
     assertThat(plainBody).doesNotContain("newcomer").doesNotContain("처음이에요");
     assertThat(leadBody).doesNotContain("newcomer").doesNotContain("처음이에요").contains("나새가족");
     assertThat(json.readTree(leadBody).get("members").get(1).propertyNames())
-        .containsExactly("name", "cohort", "gender", "leader", "me");
+        .containsExactly("name", "cohort", "gender", "leader", "deputy", "me");
     // The operator's published view (EVENT_READ) does not carry it either.
     assertThat(published(w).toString()).doesNotContain("newcomer");
   }
@@ -668,6 +714,20 @@ class GroupPublicationHttpIT {
     String body =
         json.writeValueAsString(Map.of("participantIds", list, "expectedVersion", version));
     return write(put(groupPath(w, groupId) + "/leaders"), session, body);
+  }
+
+  private MockHttpServletRequestBuilder withDeputy(
+      World w, String groupId, int version, UUID leader, UUID deputy) {
+    String body =
+        json.writeValueAsString(
+            Map.of(
+                "participantIds",
+                List.of(leader.toString()),
+                "deputyIds",
+                deputy == null ? List.of() : List.of(deputy.toString()),
+                "expectedVersion",
+                version));
+    return write(put(groupPath(w, groupId) + "/leaders"), w.owner, body);
   }
 
   private MockHttpServletRequestBuilder memberOrder(World w, String groupId, UUID... ids) {

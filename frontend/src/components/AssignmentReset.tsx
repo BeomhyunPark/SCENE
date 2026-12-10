@@ -12,7 +12,7 @@ const WORDS = {
 /**
  * "편성 초기화"·"배정 초기화": the operator empties the working copy in one go before running 자동 편성/배정 again
  * or starting over. One line says what empties, then the scope, then the confirm. `leaders` is set on 조 편성 only:
- * the leaders can stay in their groups when only people are taken out.
+ * the leaders and deputies can stay in their groups when only people are taken out.
  */
 export function AssignmentResetDialog({
   kind,
@@ -28,7 +28,7 @@ export function AssignmentResetDialog({
   assigned: number;
   /** Groups or rooms. */
   containers: number;
-  /** Leaders now in a group (조 편성 only). */
+  /** Leaders and deputies now in a group (조 편성 only, DEC-112). */
   leaders?: number;
   busy: boolean;
   onCancel: () => void;
@@ -76,7 +76,7 @@ export function AssignmentResetDialog({
       {leaderOption ? (
         <label className="assignment-reset__option assignment-reset__keep">
           <input type="checkbox" checked={keepLeaders} onChange={(change) => setKeepLeaders(change.target.checked)} />
-          조장은 남기기
+          조장·부조장은 남기기
         </label>
       ) : null}
     </ConfirmDialog>
