@@ -38,6 +38,7 @@ class AnthropicAssignModel implements AssignModel {
       새가족은 새가족·기존·-(모름), 참석은 FULL(전체)·PARTIAL(일부)·WORSHIP_ONLY(예배만)이다.
 
       지킬 것
+      - 조장·부조장과 이미 조에 있는 사람은 그 조에 고정이다. 옮기거나 역할을 바꾸지 않고 <people>만 나눈다.
       - <people>의 모든 번호를 정확히 한 조에 한 번씩 넣는다. 없는 번호나 없는 조 번호를 쓰지 않는다.
       - 조마다 인원(조장 포함)을 고르게 한다.
       - 조마다 남녀 비율을 고르게 한다.

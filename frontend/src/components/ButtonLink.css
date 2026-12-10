@@ -16,6 +16,11 @@
   background: var(--color-bg-subtle);
   border-color: var(--color-border-default);
   color: var(--color-text-disabled);
+  box-shadow: none;
+}
+
+.scene-button-link.scene-button--secondary[aria-disabled="true"] .scene-icon {
+  color: inherit;
 }
 
 .scene-button-link.scene-button--tertiary[aria-disabled="true"] {

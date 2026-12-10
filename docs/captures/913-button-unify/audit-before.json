@@ -1,0 +1,7307 @@
+{
+ "result": {
+  "login@d": [
+   {
+    "kind": "button",
+    "cls": "public-login__google",
+    "inner": false,
+    "h": 52,
+    "r": 999,
+    "t": "Google 계정으로 계속하기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "행사로 가기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "로그아웃"
+   }
+  ],
+  "home@d": [],
+  "tasks@d": [
+   {
+    "kind": "chip",
+    "cls": "scene-segmented__item",
+    "inner": true,
+    "h": 31,
+    "r": 8,
+    "t": "월"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "업무 추가"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-icon-button.scene-icon-button--secondary",
+    "inner": false,
+    "h": 32,
+    "r": 8,
+    "t": "이전 달"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "오늘"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-icon-button.scene-icon-button--secondary",
+    "inner": false,
+    "h": 32,
+    "r": 8,
+    "t": "다음 달"
+   }
+  ],
+  "task-detail@d": [
+   {
+    "kind": "input",
+    "cls": "task-detail__title",
+    "inner": false,
+    "h": 38,
+    "r": 8,
+    "t": "업무 제목"
+   },
+   {
+    "kind": "textarea",
+    "cls": "task-detail__description",
+    "inner": false,
+    "h": 96,
+    "r": 8,
+    "t": "내용"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.task-detail__control",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "담당 없음"
+   },
+   {
+    "kind": "input",
+    "cls": "task-schedule__chip.task-schedule__date",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "시작일"
+   },
+   {
+    "kind": "input",
+    "cls": "task-schedule__chip.task-schedule__date",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "마감일"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "업무 완료"
+   }
+  ],
+  "participants@d": [
+   {
+    "kind": "input",
+    "cls": "roster__search",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "이름, 연락처, 소속, 메모 검색"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button-link",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "참가자 추가"
+   },
+   {
+    "kind": "chip",
+    "cls": "roster__chip",
+    "inner": false,
+    "h": 36,
+    "r": 999,
+    "t": "전체 참가자 40"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger",
+    "inner": false,
+    "h": 40,
+    "r": 6,
+    "t": "없음"
+   },
+   {
+    "kind": "button",
+    "cls": "",
+    "inner": true,
+    "h": 34,
+    "r": 6,
+    "t": "넉넉하게"
+   },
+   {
+    "kind": "input",
+    "cls": "sheet-bar",
+    "inner": false,
+    "h": 34,
+    "r": 0,
+    "t": "칸 주소"
+   },
+   {
+    "kind": "input",
+    "cls": "sheet-bar",
+    "inner": false,
+    "h": 34,
+    "r": 0,
+    "t": "수식 입력줄"
+   }
+  ],
+  "participant-new@d": [
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": "예: 94"
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": "골라 주세요"
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input.participant-gate__number",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "participant-gate__input.participant-gate__textarea",
+    "inner": false,
+    "h": 96,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "participant-gate__input.participant-gate__textarea",
+    "inner": false,
+    "h": 96,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "참가자 추가"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "그만두기"
+   }
+  ],
+  "setup@d": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "신청 닫기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "기간 정하기"
+   },
+   {
+    "kind": "textarea",
+    "cls": "",
+    "inner": false,
+    "h": 102,
+    "r": 8,
+    "t": "한 줄에 하나씩 적어 주세요 예) 1중그룹 "
+   },
+   {
+    "kind": "textarea",
+    "cls": "",
+    "inner": false,
+    "h": 102,
+    "r": 8,
+    "t": "한 줄에 하나씩 적어 주세요 예) 1셀 2셀"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "설정 저장"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "이름 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "전화 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "또래 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "성별 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "중그룹 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "셀 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "참석 방식 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "수련회장에 언제 도착할 예정인가요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "수련회장에서 언제 출발할 예정인가요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "숙박하는 밤을 모두 골라주세요 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "참석할 프로그램과 식사를 선택해주세요 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "운영진이 알아야 할 부분 참석 메모가 있나요"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "수련회장에 어떻게 가세요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "가는 집회 차량은 언제 타세요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "동승자를 태울 수 있어요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "몇 명까지 태울 수 있어요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "어느 동네에서 태울 수 있어요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "경유할 수 있는 지역이나 전할 말이 있나요?"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "갈 때 어느 동네에서 타면 편해요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "수련회장에서 어떻게 돌아가세요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "오는 집회 차량은 언제 타세요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "올 때 어느 동네에서 내리면 편해요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "개인정보 수집·이용에 동의합니다 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "보호자 연락처 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "보호자 연락처 삭제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "티셔츠 크기 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "티셔츠 크기 삭제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "섬기고 싶은 곳 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "섬기고 싶은 곳 삭제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "첫 수련회인가요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "첫 수련회인가요? 삭제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "나이 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "나이 삭제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "알레르기·건강 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "알레르기·건강 삭제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "기도 제목 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "기도 제목 삭제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "옛 질문 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "옛 질문 삭제"
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": "예: 94"
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": "골라 주세요"
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input.participant-gate__number",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "participant-gate__input.participant-gate__textarea",
+    "inner": false,
+    "h": 96,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "participant-gate__input.participant-gate__textarea",
+    "inner": false,
+    "h": 96,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "",
+    "inner": false,
+    "h": 144,
+    "r": 8,
+    "t": "완료 안내 문구"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "안내 저장"
+   }
+  ],
+  "summary@d": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "인쇄"
+   }
+  ],
+  "schedule@d": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "일정 추가"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "붙여넣기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "공개"
+   },
+   {
+    "kind": "chip",
+    "cls": "scene-segmented__item",
+    "inner": true,
+    "h": 31,
+    "r": 8,
+    "t": "행사 전체"
+   }
+  ],
+  "schedule-item@d": [
+   {
+    "kind": "input",
+    "cls": "event-schedule__input",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "event-schedule__input",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "10분 당기기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "10분 미루기"
+   },
+   {
+    "kind": "input",
+    "cls": "event-schedule__input",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "event-schedule__input",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-schedule__input",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "식사"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-schedule__input",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "연결 안 함"
+   },
+   {
+    "kind": "textarea",
+    "cls": "event-schedule__input.event-schedule__textarea",
+    "inner": false,
+    "h": 85,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "이 일정 지우기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "저장하고 바로 공개"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "저장만"
+   }
+  ],
+  "schedule-paste@d": [
+   {
+    "kind": "textarea",
+    "cls": "event-schedule__input.event-schedule__textarea",
+    "inner": false,
+    "h": 310,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "사진 고르기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "AI로 표 만들기"
+   }
+  ],
+  "groups@d": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "참가자에게 공개"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-icon-button.scene-icon-button--with-text",
+    "inner": false,
+    "h": 32,
+    "r": 8,
+    "t": "조 추가"
+   },
+   {
+    "kind": "button",
+    "cls": "event-groups__side-arrow.event-groups__side-arrow--next",
+    "inner": false,
+    "h": 40,
+    "r": 999,
+    "t": "다음 조"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "AI로 자동 편성"
+   },
+   {
+    "kind": "input",
+    "cls": "event-groups__input",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "예: 김하늘, 94"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "미배정"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "전체"
+   }
+  ],
+  "rooms@d": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "참가자에게 공개"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-icon-button.scene-icon-button--with-text",
+    "inner": false,
+    "h": 32,
+    "r": 8,
+    "t": "방 추가"
+   },
+   {
+    "kind": "input",
+    "cls": "event-groups__input",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "예: 김하늘, 94"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "미배정"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "전체"
+   }
+  ],
+  "meals@d": [],
+  "field@d": [
+   {
+    "kind": "input",
+    "cls": "event-field__search-input",
+    "inner": false,
+    "h": 52,
+    "r": 10,
+    "t": "이름 또는 전화 끝 4자리"
+   },
+   {
+    "kind": "button",
+    "cls": "event-field__scan-open",
+    "inner": false,
+    "h": 52,
+    "r": 8,
+    "t": "QR 스캔"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-field__filter",
+    "inner": false,
+    "h": 28,
+    "r": 999,
+    "t": "전체 48명"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-field__filter",
+    "inner": false,
+    "h": 28,
+    "r": 999,
+    "t": "미도착 8명"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-field__filter",
+    "inner": false,
+    "h": 28,
+    "r": 999,
+    "t": "도착 예정 27명"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-field__filter",
+    "inner": false,
+    "h": 28,
+    "r": 999,
+    "t": "도착 13명"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "95 강하은 체크인"
+   }
+  ],
+  "notices@d": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button-link",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "공지 쓰기"
+   },
+   {
+    "kind": "chip",
+    "cls": "notices__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "발행"
+   },
+   {
+    "kind": "chip",
+    "cls": "notices__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "초안"
+   },
+   {
+    "kind": "chip",
+    "cls": "notices__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "보관"
+   }
+  ],
+  "notice-new@d": [
+   {
+    "kind": "input",
+    "cls": "",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "",
+    "inner": false,
+    "h": 169,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "chip",
+    "cls": "scene-chips__chip",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "기본"
+   },
+   {
+    "kind": "chip",
+    "cls": "scene-chips__chip",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "격식 있게"
+   },
+   {
+    "kind": "chip",
+    "cls": "scene-chips__chip",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "친근하게"
+   },
+   {
+    "kind": "chip",
+    "cls": "scene-chips__chip",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "짧고 굵게"
+   },
+   {
+    "kind": "chip",
+    "cls": "scene-chips__chip",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "내 말투 + 이모지"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "AI로 다듬기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "발행"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "초안으로 저장"
+   }
+  ],
+  "notifications@d": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "모두 읽음"
+   }
+  ],
+  "operators@d": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "운영자 추가"
+   }
+  ],
+  "history@d": [
+   {
+    "kind": "chip",
+    "cls": "event-history__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "전체"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-history__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "체크인"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-history__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "조"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-history__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "방"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-history__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "공개"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-history__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "신청"
+   }
+  ],
+  "event-settings@d": [
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": "YYYY. M. D"
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": "YYYY. M. D"
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": ""
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "저장"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "행사 종료"
+   }
+  ],
+  "events@d": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button-link",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "새 행사"
+   }
+  ],
+  "event-new@d": [
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": "2026 가을 공동체 행사"
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": "YYYY. M. D"
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": "YYYY. M. D"
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": "드림공동체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-create__select",
+    "inner": true,
+    "h": 21,
+    "r": 8,
+    "t": "선택하지 않음"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "취소"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "행사 만들기"
+   }
+  ],
+  "org@d": [
+   {
+    "kind": "input",
+    "cls": "space-profile__control",
+    "inner": false,
+    "h": 43,
+    "r": 4,
+    "t": "교회·단체명을 입력해 주세요"
+   },
+   {
+    "kind": "input",
+    "cls": "space-profile__control",
+    "inner": false,
+    "h": 43,
+    "r": 4,
+    "t": "지역을 입력해 주세요"
+   },
+   {
+    "kind": "input",
+    "cls": "space-profile__control",
+    "inner": false,
+    "h": 43,
+    "r": 4,
+    "t": "연락처를 입력해 주세요"
+   },
+   {
+    "kind": "input",
+    "cls": "space-profile__control",
+    "inner": false,
+    "h": 43,
+    "r": 4,
+    "t": "성명을 입력해 주세요"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "저장"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "조직에서 나가기"
+   }
+  ],
+  "org-members@d": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "멤버 초대"
+   }
+  ],
+  "org-plan@d": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "월 결제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "연 결제 · 17% 할인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "지금 쓰는 플랜"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "스탠다드로 바꾸기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "프로로 바꾸기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "결제 수단 등록"
+   }
+  ],
+  "apply@d": [
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": "예: 94"
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": "골라 주세요"
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input.participant-gate__number",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "participant-gate__input.participant-gate__textarea",
+    "inner": false,
+    "h": 96,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "participant-gate__input.participant-gate__textarea",
+    "inner": false,
+    "h": 96,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "신청하기"
+   }
+  ],
+  "participate-entry@d": [],
+  "p-home@d": [],
+  "p-schedule@d": [],
+  "p-me@d": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "숫자 6자리 바꾸기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "로그아웃"
+   }
+  ],
+  "p-notices@d": [],
+  "login@m": [
+   {
+    "kind": "button",
+    "cls": "public-login__google",
+    "inner": false,
+    "h": 52,
+    "r": 999,
+    "t": "Google 계정으로 계속하기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "행사로 가기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "로그아웃"
+   }
+  ],
+  "home@m": [],
+  "tasks@m": [
+   {
+    "kind": "chip",
+    "cls": "scene-segmented__item",
+    "inner": true,
+    "h": 31,
+    "r": 8,
+    "t": "월"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "업무 추가"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-icon-button.scene-icon-button--secondary",
+    "inner": false,
+    "h": 32,
+    "r": 8,
+    "t": "이전 달"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "오늘"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-icon-button.scene-icon-button--secondary",
+    "inner": false,
+    "h": 32,
+    "r": 8,
+    "t": "다음 달"
+   },
+   {
+    "kind": "button",
+    "cls": "task-month__add",
+    "inner": false,
+    "h": 32,
+    "r": 8,
+    "t": "+ 업무"
+   }
+  ],
+  "task-detail@m": [
+   {
+    "kind": "input",
+    "cls": "task-detail__title",
+    "inner": false,
+    "h": 38,
+    "r": 8,
+    "t": "업무 제목"
+   },
+   {
+    "kind": "textarea",
+    "cls": "task-detail__description",
+    "inner": false,
+    "h": 96,
+    "r": 8,
+    "t": "내용"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.task-detail__control",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": "담당 없음"
+   },
+   {
+    "kind": "input",
+    "cls": "task-schedule__chip.task-schedule__date",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "시작일"
+   },
+   {
+    "kind": "input",
+    "cls": "task-schedule__chip.task-schedule__date",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "마감일"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "업무 완료"
+   }
+  ],
+  "participants@m": [
+   {
+    "kind": "input",
+    "cls": "roster__search",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "이름, 연락처, 소속, 메모 검색"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button-link",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "참가자 추가"
+   },
+   {
+    "kind": "chip",
+    "cls": "roster__chip",
+    "inner": false,
+    "h": 36,
+    "r": 999,
+    "t": "전체 참가자 40"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger",
+    "inner": false,
+    "h": 40,
+    "r": 6,
+    "t": "없음"
+   },
+   {
+    "kind": "button",
+    "cls": "",
+    "inner": true,
+    "h": 34,
+    "r": 6,
+    "t": "넉넉하게"
+   },
+   {
+    "kind": "input",
+    "cls": "sheet-bar",
+    "inner": false,
+    "h": 34,
+    "r": 0,
+    "t": "칸 주소"
+   },
+   {
+    "kind": "input",
+    "cls": "sheet-bar",
+    "inner": false,
+    "h": 34,
+    "r": 0,
+    "t": "수식 입력줄"
+   }
+  ],
+  "participant-new@m": [
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": "예: 94"
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": "골라 주세요"
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input.participant-gate__number",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "participant-gate__input.participant-gate__textarea",
+    "inner": false,
+    "h": 96,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "participant-gate__input.participant-gate__textarea",
+    "inner": false,
+    "h": 96,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "참가자 추가"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "그만두기"
+   }
+  ],
+  "setup@m": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "신청 닫기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "기간 정하기"
+   },
+   {
+    "kind": "textarea",
+    "cls": "",
+    "inner": false,
+    "h": 102,
+    "r": 8,
+    "t": "한 줄에 하나씩 적어 주세요 예) 1중그룹 "
+   },
+   {
+    "kind": "textarea",
+    "cls": "",
+    "inner": false,
+    "h": 102,
+    "r": 8,
+    "t": "한 줄에 하나씩 적어 주세요 예) 1셀 2셀"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "설정 저장"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "이름 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "전화 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "또래 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "성별 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "중그룹 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "셀 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "참석 방식 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "수련회장에 언제 도착할 예정인가요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "수련회장에서 언제 출발할 예정인가요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "숙박하는 밤을 모두 골라주세요 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "참석할 프로그램과 식사를 선택해주세요 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "운영진이 알아야 할 부분 참석 메모가 있나요"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "수련회장에 어떻게 가세요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "가는 집회 차량은 언제 타세요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "동승자를 태울 수 있어요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "몇 명까지 태울 수 있어요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "어느 동네에서 태울 수 있어요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "경유할 수 있는 지역이나 전할 말이 있나요?"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "갈 때 어느 동네에서 타면 편해요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "수련회장에서 어떻게 돌아가세요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "오는 집회 차량은 언제 타세요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "올 때 어느 동네에서 내리면 편해요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "개인정보 수집·이용에 동의합니다 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "보호자 연락처 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "보호자 연락처 삭제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "티셔츠 크기 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "티셔츠 크기 삭제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "섬기고 싶은 곳 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "섬기고 싶은 곳 삭제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "첫 수련회인가요? 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "첫 수련회인가요? 삭제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "나이 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "나이 삭제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "알레르기·건강 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "알레르기·건강 삭제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "기도 제목 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "기도 제목 삭제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "옛 질문 수정"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "옛 질문 삭제"
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": "예: 94"
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": "골라 주세요"
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input.participant-gate__number",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "participant-gate__input.participant-gate__textarea",
+    "inner": false,
+    "h": 96,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "participant-gate__input.participant-gate__textarea",
+    "inner": false,
+    "h": 96,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "",
+    "inner": false,
+    "h": 144,
+    "r": 8,
+    "t": "완료 안내 문구"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "안내 저장"
+   }
+  ],
+  "summary@m": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "인쇄"
+   }
+  ],
+  "schedule@m": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "일정 추가"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "붙여넣기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "공개"
+   },
+   {
+    "kind": "button",
+    "cls": "event-schedule__day.event-schedule__day--current",
+    "inner": false,
+    "h": 61,
+    "r": 10,
+    "t": "1일차 11월 15일 (금)"
+   },
+   {
+    "kind": "button",
+    "cls": "event-schedule__day",
+    "inner": false,
+    "h": 61,
+    "r": 10,
+    "t": "2일차 01월 16일 (토)"
+   },
+   {
+    "kind": "button",
+    "cls": "event-schedule__day",
+    "inner": false,
+    "h": 61,
+    "r": 10,
+    "t": "3일차 01월 17일 (일)"
+   }
+  ],
+  "schedule-item@m": [
+   {
+    "kind": "input",
+    "cls": "event-schedule__input",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "event-schedule__input",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "10분 당기기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "10분 미루기"
+   },
+   {
+    "kind": "input",
+    "cls": "event-schedule__input",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "event-schedule__input",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-schedule__input",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "식사"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-schedule__input",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "연결 안 함"
+   },
+   {
+    "kind": "textarea",
+    "cls": "event-schedule__input.event-schedule__textarea",
+    "inner": false,
+    "h": 85,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "이 일정 지우기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "저장하고 바로 공개"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "저장만"
+   }
+  ],
+  "schedule-paste@m": [
+   {
+    "kind": "textarea",
+    "cls": "event-schedule__input.event-schedule__textarea",
+    "inner": false,
+    "h": 310,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "사진 고르기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "AI로 표 만들기"
+   }
+  ],
+  "groups@m": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "참가자에게 공개"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-icon-button.scene-icon-button--with-text",
+    "inner": false,
+    "h": 32,
+    "r": 8,
+    "t": "조 추가"
+   },
+   {
+    "kind": "button",
+    "cls": "event-groups__side-arrow.event-groups__side-arrow--next",
+    "inner": false,
+    "h": 40,
+    "r": 999,
+    "t": "다음 조"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "AI로 자동 편성"
+   },
+   {
+    "kind": "input",
+    "cls": "event-groups__input",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "예: 김하늘, 94"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": "미배정"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": "전체"
+   }
+  ],
+  "rooms@m": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "참가자에게 공개"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-icon-button.scene-icon-button--with-text",
+    "inner": false,
+    "h": 32,
+    "r": 8,
+    "t": "방 추가"
+   },
+   {
+    "kind": "input",
+    "cls": "event-groups__input",
+    "inner": false,
+    "h": 40,
+    "r": 8,
+    "t": "예: 김하늘, 94"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": "미배정"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": "전체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-groups__select",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": "전체"
+   }
+  ],
+  "meals@m": [],
+  "field@m": [
+   {
+    "kind": "input",
+    "cls": "event-field__search-input",
+    "inner": false,
+    "h": 52,
+    "r": 10,
+    "t": "이름 또는 전화 끝 4자리"
+   },
+   {
+    "kind": "button",
+    "cls": "event-field__scan-open",
+    "inner": false,
+    "h": 52,
+    "r": 8,
+    "t": "QR 스캔"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-field__filter",
+    "inner": false,
+    "h": 40,
+    "r": 999,
+    "t": "전체 48명"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-field__filter",
+    "inner": false,
+    "h": 40,
+    "r": 999,
+    "t": "미도착 8명"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-field__filter",
+    "inner": false,
+    "h": 40,
+    "r": 999,
+    "t": "도착 예정 27명"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-field__filter",
+    "inner": false,
+    "h": 40,
+    "r": 999,
+    "t": "도착 13명"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "95 강하은 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "94 강하은 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "93 강하은 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "88 권준서 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "94 김하늘 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "89 김하늘 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "88 김하늘 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "95 김하람 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "96 박서준 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "90 박지호 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "92 박지호 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "01 서수아 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "88 신서연 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "01 신서연 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "99 오민준 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "96 윤도윤 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "95 윤도윤 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "94 이수아 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "97 이수아 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "90 이예린 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "91 이예린 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "89 이예린 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "97 장다은 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "96 장다은 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "정민호 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "94 정유나 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "96 조현우 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "95 조현우 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "94 조현우 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "91 최시우 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "93 최시우 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "92 최시우 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "98 최예린 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "99 한건우 체크인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "95 한지우 체크인"
+   }
+  ],
+  "notices@m": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button-link",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "공지 쓰기"
+   },
+   {
+    "kind": "chip",
+    "cls": "notices__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "발행"
+   },
+   {
+    "kind": "chip",
+    "cls": "notices__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "초안"
+   },
+   {
+    "kind": "chip",
+    "cls": "notices__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "보관"
+   }
+  ],
+  "notice-new@m": [
+   {
+    "kind": "input",
+    "cls": "",
+    "inner": false,
+    "h": 44,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "",
+    "inner": false,
+    "h": 169,
+    "r": 8,
+    "t": ""
+   },
+   {
+    "kind": "chip",
+    "cls": "scene-chips__chip",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "기본"
+   },
+   {
+    "kind": "chip",
+    "cls": "scene-chips__chip",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "격식 있게"
+   },
+   {
+    "kind": "chip",
+    "cls": "scene-chips__chip",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "친근하게"
+   },
+   {
+    "kind": "chip",
+    "cls": "scene-chips__chip",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "짧고 굵게"
+   },
+   {
+    "kind": "chip",
+    "cls": "scene-chips__chip",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "내 말투 + 이모지"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "AI로 다듬기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "발행"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "초안으로 저장"
+   }
+  ],
+  "notifications@m": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "모두 읽음"
+   }
+  ],
+  "operators@m": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "운영자 추가"
+   }
+  ],
+  "history@m": [
+   {
+    "kind": "chip",
+    "cls": "event-history__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "전체"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-history__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "체크인"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-history__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "조"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-history__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "방"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-history__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "공개"
+   },
+   {
+    "kind": "chip",
+    "cls": "event-history__filter",
+    "inner": false,
+    "h": 32,
+    "r": 999,
+    "t": "신청"
+   }
+  ],
+  "event-settings@m": [
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": "YYYY. M. D"
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": "YYYY. M. D"
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": ""
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "저장"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "행사 종료"
+   }
+  ],
+  "events@m": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button-link",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "새 행사"
+   }
+  ],
+  "event-new@m": [
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": "2026 가을 공동체 행사"
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": "YYYY. M. D"
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": "YYYY. M. D"
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "event-create__control",
+    "inner": true,
+    "h": 43,
+    "r": 4,
+    "t": "드림공동체"
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.event-create__select",
+    "inner": true,
+    "h": 21,
+    "r": 8,
+    "t": "선택하지 않음"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "취소"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "행사 만들기"
+   }
+  ],
+  "org@m": [
+   {
+    "kind": "input",
+    "cls": "space-profile__control",
+    "inner": false,
+    "h": 43,
+    "r": 4,
+    "t": "교회·단체명을 입력해 주세요"
+   },
+   {
+    "kind": "input",
+    "cls": "space-profile__control",
+    "inner": false,
+    "h": 43,
+    "r": 4,
+    "t": "지역을 입력해 주세요"
+   },
+   {
+    "kind": "input",
+    "cls": "space-profile__control",
+    "inner": false,
+    "h": 43,
+    "r": 4,
+    "t": "연락처를 입력해 주세요"
+   },
+   {
+    "kind": "input",
+    "cls": "space-profile__control",
+    "inner": false,
+    "h": 43,
+    "r": 4,
+    "t": "성명을 입력해 주세요"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "저장"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--danger-outline",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "조직에서 나가기"
+   }
+  ],
+  "org-members@m": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "멤버 초대"
+   }
+  ],
+  "org-plan@m": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "월 결제"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 35,
+    "r": 8,
+    "t": "연 결제 · 17% 할인"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "지금 쓰는 플랜"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "스탠다드로 바꾸기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "프로로 바꾸기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "결제 수단 등록"
+   }
+  ],
+  "apply@m": [
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": "예: 94"
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "select",
+    "cls": "scene-select__trigger.participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": "골라 주세요"
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input.participant-gate__number",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "participant-gate__input.participant-gate__textarea",
+    "inner": false,
+    "h": 96,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "textarea",
+    "cls": "participant-gate__input.participant-gate__textarea",
+    "inner": false,
+    "h": 96,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "input",
+    "cls": "participant-gate__input",
+    "inner": false,
+    "h": 50,
+    "r": 12,
+    "t": ""
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--primary",
+    "inner": false,
+    "h": 48,
+    "r": 8,
+    "t": "신청하기"
+   }
+  ],
+  "participate-entry@m": [],
+  "p-home@m": [],
+  "p-schedule@m": [],
+  "p-me@m": [
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "숫자 6자리 바꾸기"
+   },
+   {
+    "kind": "button",
+    "cls": "scene-button.scene-button--secondary",
+    "inner": false,
+    "h": 43,
+    "r": 8,
+    "t": "로그아웃"
+   }
+  ],
+  "p-notices@m": []
+ },
+ "off": [
+  {
+   "screen": "login@d",
+   "kind": "button",
+   "cls": "public-login__google",
+   "inner": false,
+   "h": 52,
+   "r": 999,
+   "t": "Google 계정으로 계속하기",
+   "want": "32/40/48",
+   "why": "h52"
+  },
+  {
+   "screen": "login@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "행사로 가기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "login@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "로그아웃",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "tasks@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "업무 추가",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "tasks@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "오늘",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "task-detail@d",
+   "kind": "input",
+   "cls": "task-detail__title",
+   "inner": false,
+   "h": 38,
+   "r": 8,
+   "t": "업무 제목",
+   "want": "40/32",
+   "why": "h38"
+  },
+  {
+   "screen": "task-detail@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "업무 완료",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "participants@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button-link",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "참가자 추가",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "participants@d",
+   "kind": "chip",
+   "cls": "roster__chip",
+   "inner": false,
+   "h": 36,
+   "r": 999,
+   "t": "전체 참가자 40",
+   "want": "32",
+   "why": "h36"
+  },
+  {
+   "screen": "participants@d",
+   "kind": "select",
+   "cls": "scene-select__trigger",
+   "inner": false,
+   "h": 40,
+   "r": 6,
+   "t": "없음",
+   "want": "40/32",
+   "why": "r6"
+  },
+  {
+   "screen": "participants@d",
+   "kind": "input",
+   "cls": "sheet-bar",
+   "inner": false,
+   "h": 34,
+   "r": 0,
+   "t": "칸 주소",
+   "want": "40/32",
+   "why": "h34 r0"
+  },
+  {
+   "screen": "participants@d",
+   "kind": "input",
+   "cls": "sheet-bar",
+   "inner": false,
+   "h": 34,
+   "r": 0,
+   "t": "수식 입력줄",
+   "want": "40/32",
+   "why": "h34 r0"
+  },
+  {
+   "screen": "participant-new@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "예: 94",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@d",
+   "kind": "select",
+   "cls": "scene-select__trigger.participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "골라 주세요",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@d",
+   "kind": "input",
+   "cls": "participant-gate__input.participant-gate__number",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@d",
+   "kind": "textarea",
+   "cls": "participant-gate__input.participant-gate__textarea",
+   "inner": false,
+   "h": 96,
+   "r": 12,
+   "t": "",
+   "want": "-",
+   "why": "r12"
+  },
+  {
+   "screen": "participant-new@d",
+   "kind": "textarea",
+   "cls": "participant-gate__input.participant-gate__textarea",
+   "inner": false,
+   "h": 96,
+   "r": 12,
+   "t": "",
+   "want": "-",
+   "why": "r12"
+  },
+  {
+   "screen": "participant-new@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "참가자 추가",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "participant-new@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "그만두기",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "신청 닫기",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "기간 정하기",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "설정 저장",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "이름 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "전화 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "또래 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "성별 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "중그룹 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "셀 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "참석 방식 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "수련회장에 언제 도착할 예정인가요? 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "수련회장에서 언제 출발할 예정인가요? 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "숙박하는 밤을 모두 골라주세요 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "참석할 프로그램과 식사를 선택해주세요 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "운영진이 알아야 할 부분 참석 메모가 있나요",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "수련회장에 어떻게 가세요? 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "가는 집회 차량은 언제 타세요? 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "동승자를 태울 수 있어요? 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "몇 명까지 태울 수 있어요? 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "어느 동네에서 태울 수 있어요? 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "경유할 수 있는 지역이나 전할 말이 있나요?",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "갈 때 어느 동네에서 타면 편해요? 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "수련회장에서 어떻게 돌아가세요? 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "오는 집회 차량은 언제 타세요? 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "올 때 어느 동네에서 내리면 편해요? 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "개인정보 수집·이용에 동의합니다 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "보호자 연락처 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "보호자 연락처 삭제",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "티셔츠 크기 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "티셔츠 크기 삭제",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "섬기고 싶은 곳 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "섬기고 싶은 곳 삭제",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "첫 수련회인가요? 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "첫 수련회인가요? 삭제",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "나이 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "나이 삭제",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "알레르기·건강 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "알레르기·건강 삭제",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "기도 제목 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "기도 제목 삭제",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "옛 질문 수정",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "옛 질문 삭제",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "예: 94",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "select",
+   "cls": "scene-select__trigger.participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "골라 주세요",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "input",
+   "cls": "participant-gate__input.participant-gate__number",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "40/32",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "textarea",
+   "cls": "participant-gate__input.participant-gate__textarea",
+   "inner": false,
+   "h": 96,
+   "r": 12,
+   "t": "",
+   "want": "-",
+   "why": "r12"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "textarea",
+   "cls": "participant-gate__input.participant-gate__textarea",
+   "inner": false,
+   "h": 96,
+   "r": 12,
+   "t": "",
+   "want": "-",
+   "why": "r12"
+  },
+  {
+   "screen": "setup@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "안내 저장",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "summary@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "인쇄",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "일정 추가",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "붙여넣기",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "공개",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule-item@d",
+   "kind": "input",
+   "cls": "event-schedule__input",
+   "inner": false,
+   "h": 48,
+   "r": 8,
+   "t": "",
+   "want": "40/32",
+   "why": "h48"
+  },
+  {
+   "screen": "schedule-item@d",
+   "kind": "input",
+   "cls": "event-schedule__input",
+   "inner": false,
+   "h": 48,
+   "r": 8,
+   "t": "",
+   "want": "40/32",
+   "why": "h48"
+  },
+  {
+   "screen": "schedule-item@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "10분 당기기",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule-item@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "10분 미루기",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule-item@d",
+   "kind": "input",
+   "cls": "event-schedule__input",
+   "inner": false,
+   "h": 48,
+   "r": 8,
+   "t": "",
+   "want": "40/32",
+   "why": "h48"
+  },
+  {
+   "screen": "schedule-item@d",
+   "kind": "input",
+   "cls": "event-schedule__input",
+   "inner": false,
+   "h": 48,
+   "r": 8,
+   "t": "",
+   "want": "40/32",
+   "why": "h48"
+  },
+  {
+   "screen": "schedule-item@d",
+   "kind": "select",
+   "cls": "scene-select__trigger.event-schedule__input",
+   "inner": false,
+   "h": 48,
+   "r": 8,
+   "t": "식사",
+   "want": "40/32",
+   "why": "h48"
+  },
+  {
+   "screen": "schedule-item@d",
+   "kind": "select",
+   "cls": "scene-select__trigger.event-schedule__input",
+   "inner": false,
+   "h": 48,
+   "r": 8,
+   "t": "연결 안 함",
+   "want": "40/32",
+   "why": "h48"
+  },
+  {
+   "screen": "schedule-item@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "이 일정 지우기",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule-item@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 48,
+   "r": 8,
+   "t": "저장하고 바로 공개",
+   "want": "32/40",
+   "why": "h48"
+  },
+  {
+   "screen": "schedule-item@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 48,
+   "r": 8,
+   "t": "저장만",
+   "want": "32/40",
+   "why": "h48"
+  },
+  {
+   "screen": "schedule-paste@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "사진 고르기",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule-paste@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 48,
+   "r": 8,
+   "t": "AI로 표 만들기",
+   "want": "32/40",
+   "why": "h48"
+  },
+  {
+   "screen": "groups@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "참가자에게 공개",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "groups@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "AI로 자동 편성",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "rooms@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "참가자에게 공개",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "field@d",
+   "kind": "input",
+   "cls": "event-field__search-input",
+   "inner": false,
+   "h": 52,
+   "r": 10,
+   "t": "이름 또는 전화 끝 4자리",
+   "want": "48",
+   "why": "h52 r10"
+  },
+  {
+   "screen": "field@d",
+   "kind": "button",
+   "cls": "event-field__scan-open",
+   "inner": false,
+   "h": 52,
+   "r": 8,
+   "t": "QR 스캔",
+   "want": "32/40/48",
+   "why": "h52"
+  },
+  {
+   "screen": "field@d",
+   "kind": "chip",
+   "cls": "event-field__filter",
+   "inner": false,
+   "h": 28,
+   "r": 999,
+   "t": "전체 48명",
+   "want": "32",
+   "why": "h28"
+  },
+  {
+   "screen": "field@d",
+   "kind": "chip",
+   "cls": "event-field__filter",
+   "inner": false,
+   "h": 28,
+   "r": 999,
+   "t": "미도착 8명",
+   "want": "32",
+   "why": "h28"
+  },
+  {
+   "screen": "field@d",
+   "kind": "chip",
+   "cls": "event-field__filter",
+   "inner": false,
+   "h": 28,
+   "r": 999,
+   "t": "도착 예정 27명",
+   "want": "32",
+   "why": "h28"
+  },
+  {
+   "screen": "field@d",
+   "kind": "chip",
+   "cls": "event-field__filter",
+   "inner": false,
+   "h": 28,
+   "r": 999,
+   "t": "도착 13명",
+   "want": "32",
+   "why": "h28"
+  },
+  {
+   "screen": "field@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "95 강하은 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "notices@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button-link",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "공지 쓰기",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "notice-new@d",
+   "kind": "input",
+   "cls": "",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "",
+   "want": "40/32",
+   "why": "h44"
+  },
+  {
+   "screen": "notice-new@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "AI로 다듬기",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "notice-new@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 48,
+   "r": 8,
+   "t": "발행",
+   "want": "32/40",
+   "why": "h48"
+  },
+  {
+   "screen": "notice-new@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 48,
+   "r": 8,
+   "t": "초안으로 저장",
+   "want": "32/40",
+   "why": "h48"
+  },
+  {
+   "screen": "notifications@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "모두 읽음",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "operators@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "운영자 추가",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "event-settings@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "저장",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "event-settings@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "행사 종료",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "events@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button-link",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "새 행사",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "event-new@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "취소",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "event-new@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "행사 만들기",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "org@d",
+   "kind": "input",
+   "cls": "space-profile__control",
+   "inner": false,
+   "h": 43,
+   "r": 4,
+   "t": "교회·단체명을 입력해 주세요",
+   "want": "40/32",
+   "why": "h43 r4"
+  },
+  {
+   "screen": "org@d",
+   "kind": "input",
+   "cls": "space-profile__control",
+   "inner": false,
+   "h": 43,
+   "r": 4,
+   "t": "지역을 입력해 주세요",
+   "want": "40/32",
+   "why": "h43 r4"
+  },
+  {
+   "screen": "org@d",
+   "kind": "input",
+   "cls": "space-profile__control",
+   "inner": false,
+   "h": 43,
+   "r": 4,
+   "t": "연락처를 입력해 주세요",
+   "want": "40/32",
+   "why": "h43 r4"
+  },
+  {
+   "screen": "org@d",
+   "kind": "input",
+   "cls": "space-profile__control",
+   "inner": false,
+   "h": 43,
+   "r": 4,
+   "t": "성명을 입력해 주세요",
+   "want": "40/32",
+   "why": "h43 r4"
+  },
+  {
+   "screen": "org@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "저장",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "org@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "조직에서 나가기",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "org-members@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "멤버 초대",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "org-plan@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "월 결제",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "org-plan@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "연 결제 · 17% 할인",
+   "want": "32/40",
+   "why": "h35"
+  },
+  {
+   "screen": "org-plan@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "지금 쓰는 플랜",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "org-plan@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "스탠다드로 바꾸기",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "org-plan@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "프로로 바꾸기",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "org-plan@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "결제 수단 등록",
+   "want": "32/40",
+   "why": "h43"
+  },
+  {
+   "screen": "apply@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "예: 94",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@d",
+   "kind": "select",
+   "cls": "scene-select__trigger.participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "골라 주세요",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@d",
+   "kind": "input",
+   "cls": "participant-gate__input.participant-gate__number",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@d",
+   "kind": "textarea",
+   "cls": "participant-gate__input.participant-gate__textarea",
+   "inner": false,
+   "h": 96,
+   "r": 12,
+   "t": "",
+   "want": "-",
+   "why": "r12"
+  },
+  {
+   "screen": "apply@d",
+   "kind": "textarea",
+   "cls": "participant-gate__input.participant-gate__textarea",
+   "inner": false,
+   "h": 96,
+   "r": 12,
+   "t": "",
+   "want": "-",
+   "why": "r12"
+  },
+  {
+   "screen": "apply@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@d",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "신청하기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "p-me@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "숫자 6자리 바꾸기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "p-me@d",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "로그아웃",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "login@m",
+   "kind": "button",
+   "cls": "public-login__google",
+   "inner": false,
+   "h": 52,
+   "r": 999,
+   "t": "Google 계정으로 계속하기",
+   "want": "32/40/48",
+   "why": "h52"
+  },
+  {
+   "screen": "login@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "행사로 가기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "login@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "로그아웃",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "tasks@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "업무 추가",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "tasks@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "오늘",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "task-detail@m",
+   "kind": "input",
+   "cls": "task-detail__title",
+   "inner": false,
+   "h": 38,
+   "r": 8,
+   "t": "업무 제목",
+   "want": "48",
+   "why": "h38"
+  },
+  {
+   "screen": "task-detail@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.task-detail__control",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "담당 없음",
+   "want": "48",
+   "why": "h44"
+  },
+  {
+   "screen": "task-detail@m",
+   "kind": "input",
+   "cls": "task-schedule__chip.task-schedule__date",
+   "inner": false,
+   "h": 40,
+   "r": 8,
+   "t": "시작일",
+   "want": "48",
+   "why": "h40"
+  },
+  {
+   "screen": "task-detail@m",
+   "kind": "input",
+   "cls": "task-schedule__chip.task-schedule__date",
+   "inner": false,
+   "h": 40,
+   "r": 8,
+   "t": "마감일",
+   "want": "48",
+   "why": "h40"
+  },
+  {
+   "screen": "task-detail@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "업무 완료",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "participants@m",
+   "kind": "input",
+   "cls": "roster__search",
+   "inner": false,
+   "h": 40,
+   "r": 8,
+   "t": "이름, 연락처, 소속, 메모 검색",
+   "want": "48",
+   "why": "h40"
+  },
+  {
+   "screen": "participants@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button-link",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "참가자 추가",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "participants@m",
+   "kind": "chip",
+   "cls": "roster__chip",
+   "inner": false,
+   "h": 36,
+   "r": 999,
+   "t": "전체 참가자 40",
+   "want": "32",
+   "why": "h36"
+  },
+  {
+   "screen": "participants@m",
+   "kind": "select",
+   "cls": "scene-select__trigger",
+   "inner": false,
+   "h": 40,
+   "r": 6,
+   "t": "없음",
+   "want": "48",
+   "why": "h40 r6"
+  },
+  {
+   "screen": "participants@m",
+   "kind": "input",
+   "cls": "sheet-bar",
+   "inner": false,
+   "h": 34,
+   "r": 0,
+   "t": "칸 주소",
+   "want": "48",
+   "why": "h34 r0"
+  },
+  {
+   "screen": "participants@m",
+   "kind": "input",
+   "cls": "sheet-bar",
+   "inner": false,
+   "h": 34,
+   "r": 0,
+   "t": "수식 입력줄",
+   "want": "48",
+   "why": "h34 r0"
+  },
+  {
+   "screen": "participant-new@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "예: 94",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "골라 주세요",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@m",
+   "kind": "input",
+   "cls": "participant-gate__input.participant-gate__number",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "participant-new@m",
+   "kind": "textarea",
+   "cls": "participant-gate__input.participant-gate__textarea",
+   "inner": false,
+   "h": 96,
+   "r": 12,
+   "t": "",
+   "want": "-",
+   "why": "r12"
+  },
+  {
+   "screen": "participant-new@m",
+   "kind": "textarea",
+   "cls": "participant-gate__input.participant-gate__textarea",
+   "inner": false,
+   "h": 96,
+   "r": 12,
+   "t": "",
+   "want": "-",
+   "why": "r12"
+  },
+  {
+   "screen": "participant-new@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "참가자 추가",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "participant-new@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "그만두기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "신청 닫기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "기간 정하기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "설정 저장",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "이름 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "전화 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "또래 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "성별 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "중그룹 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "셀 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "참석 방식 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "수련회장에 언제 도착할 예정인가요? 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "수련회장에서 언제 출발할 예정인가요? 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "숙박하는 밤을 모두 골라주세요 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "참석할 프로그램과 식사를 선택해주세요 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "운영진이 알아야 할 부분 참석 메모가 있나요",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "수련회장에 어떻게 가세요? 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "가는 집회 차량은 언제 타세요? 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "동승자를 태울 수 있어요? 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "몇 명까지 태울 수 있어요? 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "어느 동네에서 태울 수 있어요? 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "경유할 수 있는 지역이나 전할 말이 있나요?",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "갈 때 어느 동네에서 타면 편해요? 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "수련회장에서 어떻게 돌아가세요? 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "오는 집회 차량은 언제 타세요? 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "올 때 어느 동네에서 내리면 편해요? 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "개인정보 수집·이용에 동의합니다 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "보호자 연락처 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "보호자 연락처 삭제",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "티셔츠 크기 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "티셔츠 크기 삭제",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "섬기고 싶은 곳 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "섬기고 싶은 곳 삭제",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "첫 수련회인가요? 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "첫 수련회인가요? 삭제",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "나이 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "나이 삭제",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "알레르기·건강 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "알레르기·건강 삭제",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "기도 제목 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "기도 제목 삭제",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "옛 질문 수정",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "옛 질문 삭제",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "예: 94",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "골라 주세요",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "input",
+   "cls": "participant-gate__input.participant-gate__number",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "textarea",
+   "cls": "participant-gate__input.participant-gate__textarea",
+   "inner": false,
+   "h": 96,
+   "r": 12,
+   "t": "",
+   "want": "-",
+   "why": "r12"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "textarea",
+   "cls": "participant-gate__input.participant-gate__textarea",
+   "inner": false,
+   "h": 96,
+   "r": 12,
+   "t": "",
+   "want": "-",
+   "why": "r12"
+  },
+  {
+   "screen": "setup@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "안내 저장",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "summary@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "인쇄",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "일정 추가",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "붙여넣기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "공개",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule@m",
+   "kind": "button",
+   "cls": "event-schedule__day.event-schedule__day--current",
+   "inner": false,
+   "h": 61,
+   "r": 10,
+   "t": "1일차 11월 15일 (금)",
+   "want": "32/40/48",
+   "why": "h61 r10"
+  },
+  {
+   "screen": "schedule@m",
+   "kind": "button",
+   "cls": "event-schedule__day",
+   "inner": false,
+   "h": 61,
+   "r": 10,
+   "t": "2일차 01월 16일 (토)",
+   "want": "32/40/48",
+   "why": "h61 r10"
+  },
+  {
+   "screen": "schedule@m",
+   "kind": "button",
+   "cls": "event-schedule__day",
+   "inner": false,
+   "h": 61,
+   "r": 10,
+   "t": "3일차 01월 17일 (일)",
+   "want": "32/40/48",
+   "why": "h61 r10"
+  },
+  {
+   "screen": "schedule-item@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "10분 당기기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule-item@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "10분 미루기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule-item@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "이 일정 지우기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "schedule-paste@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "사진 고르기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "groups@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "참가자에게 공개",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "groups@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "AI로 자동 편성",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "groups@m",
+   "kind": "input",
+   "cls": "event-groups__input",
+   "inner": false,
+   "h": 40,
+   "r": 8,
+   "t": "예: 김하늘, 94",
+   "want": "48",
+   "why": "h40"
+  },
+  {
+   "screen": "groups@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.event-groups__select",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "미배정",
+   "want": "48",
+   "why": "h44"
+  },
+  {
+   "screen": "groups@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.event-groups__select",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "전체",
+   "want": "48",
+   "why": "h44"
+  },
+  {
+   "screen": "groups@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.event-groups__select",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "전체",
+   "want": "48",
+   "why": "h44"
+  },
+  {
+   "screen": "groups@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.event-groups__select",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "전체",
+   "want": "48",
+   "why": "h44"
+  },
+  {
+   "screen": "groups@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.event-groups__select",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "전체",
+   "want": "48",
+   "why": "h44"
+  },
+  {
+   "screen": "groups@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.event-groups__select",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "전체",
+   "want": "48",
+   "why": "h44"
+  },
+  {
+   "screen": "groups@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.event-groups__select",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "전체",
+   "want": "48",
+   "why": "h44"
+  },
+  {
+   "screen": "rooms@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "참가자에게 공개",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "rooms@m",
+   "kind": "input",
+   "cls": "event-groups__input",
+   "inner": false,
+   "h": 40,
+   "r": 8,
+   "t": "예: 김하늘, 94",
+   "want": "48",
+   "why": "h40"
+  },
+  {
+   "screen": "rooms@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.event-groups__select",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "미배정",
+   "want": "48",
+   "why": "h44"
+  },
+  {
+   "screen": "rooms@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.event-groups__select",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "전체",
+   "want": "48",
+   "why": "h44"
+  },
+  {
+   "screen": "rooms@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.event-groups__select",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "전체",
+   "want": "48",
+   "why": "h44"
+  },
+  {
+   "screen": "rooms@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.event-groups__select",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "전체",
+   "want": "48",
+   "why": "h44"
+  },
+  {
+   "screen": "rooms@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.event-groups__select",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "전체",
+   "want": "48",
+   "why": "h44"
+  },
+  {
+   "screen": "field@m",
+   "kind": "input",
+   "cls": "event-field__search-input",
+   "inner": false,
+   "h": 52,
+   "r": 10,
+   "t": "이름 또는 전화 끝 4자리",
+   "want": "48",
+   "why": "h52 r10"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "event-field__scan-open",
+   "inner": false,
+   "h": 52,
+   "r": 8,
+   "t": "QR 스캔",
+   "want": "32/40/48",
+   "why": "h52"
+  },
+  {
+   "screen": "field@m",
+   "kind": "chip",
+   "cls": "event-field__filter",
+   "inner": false,
+   "h": 40,
+   "r": 999,
+   "t": "전체 48명",
+   "want": "32",
+   "why": "h40"
+  },
+  {
+   "screen": "field@m",
+   "kind": "chip",
+   "cls": "event-field__filter",
+   "inner": false,
+   "h": 40,
+   "r": 999,
+   "t": "미도착 8명",
+   "want": "32",
+   "why": "h40"
+  },
+  {
+   "screen": "field@m",
+   "kind": "chip",
+   "cls": "event-field__filter",
+   "inner": false,
+   "h": 40,
+   "r": 999,
+   "t": "도착 예정 27명",
+   "want": "32",
+   "why": "h40"
+  },
+  {
+   "screen": "field@m",
+   "kind": "chip",
+   "cls": "event-field__filter",
+   "inner": false,
+   "h": 40,
+   "r": 999,
+   "t": "도착 13명",
+   "want": "32",
+   "why": "h40"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "95 강하은 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "94 강하은 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "93 강하은 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "88 권준서 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "94 김하늘 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "89 김하늘 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "88 김하늘 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "95 김하람 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "96 박서준 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "90 박지호 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "92 박지호 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "01 서수아 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "88 신서연 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "01 신서연 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "99 오민준 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "96 윤도윤 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "95 윤도윤 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "94 이수아 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "97 이수아 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "90 이예린 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "91 이예린 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "89 이예린 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "97 장다은 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "96 장다은 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "정민호 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "94 정유나 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "96 조현우 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "95 조현우 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "94 조현우 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "91 최시우 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "93 최시우 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "92 최시우 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "98 최예린 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "99 한건우 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "field@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "95 한지우 체크인",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "notices@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button-link",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "공지 쓰기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "notice-new@m",
+   "kind": "input",
+   "cls": "",
+   "inner": false,
+   "h": 44,
+   "r": 8,
+   "t": "",
+   "want": "48",
+   "why": "h44"
+  },
+  {
+   "screen": "notice-new@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "AI로 다듬기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "notifications@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "모두 읽음",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "operators@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "운영자 추가",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "event-settings@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "저장",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "event-settings@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "행사 종료",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "events@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button-link",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "새 행사",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "event-new@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "취소",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "event-new@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "행사 만들기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "org@m",
+   "kind": "input",
+   "cls": "space-profile__control",
+   "inner": false,
+   "h": 43,
+   "r": 4,
+   "t": "교회·단체명을 입력해 주세요",
+   "want": "48",
+   "why": "h43 r4"
+  },
+  {
+   "screen": "org@m",
+   "kind": "input",
+   "cls": "space-profile__control",
+   "inner": false,
+   "h": 43,
+   "r": 4,
+   "t": "지역을 입력해 주세요",
+   "want": "48",
+   "why": "h43 r4"
+  },
+  {
+   "screen": "org@m",
+   "kind": "input",
+   "cls": "space-profile__control",
+   "inner": false,
+   "h": 43,
+   "r": 4,
+   "t": "연락처를 입력해 주세요",
+   "want": "48",
+   "why": "h43 r4"
+  },
+  {
+   "screen": "org@m",
+   "kind": "input",
+   "cls": "space-profile__control",
+   "inner": false,
+   "h": 43,
+   "r": 4,
+   "t": "성명을 입력해 주세요",
+   "want": "48",
+   "why": "h43 r4"
+  },
+  {
+   "screen": "org@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "저장",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "org@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--danger-outline",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "조직에서 나가기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "org-members@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "멤버 초대",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "org-plan@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "월 결제",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "org-plan@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 35,
+   "r": 8,
+   "t": "연 결제 · 17% 할인",
+   "want": "32/40/48",
+   "why": "h35"
+  },
+  {
+   "screen": "org-plan@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "지금 쓰는 플랜",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "org-plan@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "스탠다드로 바꾸기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "org-plan@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--primary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "프로로 바꾸기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "org-plan@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "결제 수단 등록",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "apply@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "예: 94",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@m",
+   "kind": "select",
+   "cls": "scene-select__trigger.participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "골라 주세요",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@m",
+   "kind": "input",
+   "cls": "participant-gate__input.participant-gate__number",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@m",
+   "kind": "textarea",
+   "cls": "participant-gate__input.participant-gate__textarea",
+   "inner": false,
+   "h": 96,
+   "r": 12,
+   "t": "",
+   "want": "-",
+   "why": "r12"
+  },
+  {
+   "screen": "apply@m",
+   "kind": "textarea",
+   "cls": "participant-gate__input.participant-gate__textarea",
+   "inner": false,
+   "h": 96,
+   "r": 12,
+   "t": "",
+   "want": "-",
+   "why": "r12"
+  },
+  {
+   "screen": "apply@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "apply@m",
+   "kind": "input",
+   "cls": "participant-gate__input",
+   "inner": false,
+   "h": 50,
+   "r": 12,
+   "t": "",
+   "want": "48",
+   "why": "h50 r12"
+  },
+  {
+   "screen": "p-me@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "숫자 6자리 바꾸기",
+   "want": "32/40/48",
+   "why": "h43"
+  },
+  {
+   "screen": "p-me@m",
+   "kind": "button",
+   "cls": "scene-button.scene-button--secondary",
+   "inner": false,
+   "h": 43,
+   "r": 8,
+   "t": "로그아웃",
+   "want": "32/40/48",
+   "why": "h43"
+  }
+ ]
+}

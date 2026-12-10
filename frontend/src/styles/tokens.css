@@ -23,6 +23,17 @@
   --color-border-selected: #0e6a7a;
   --color-border-raised: #dae2e4;
   --color-border-hover-row: #b9c6c9;
+  /* 버튼·선택 칸 (#913, 2026-12-10 사용자 결정 A-2): 보조 버튼은 청록 기운의 옅은 테두리·옅은 그림자, hover는 accent 테두리 + 옅은 청록 바탕.
+     입력 칸·선택 칸·칩의 기본 테두리는 border-field 하나로 옅게(같은 날 사용자 결정). 체크박스·라디오·스위치처럼 테두리가
+     유일한 윤곽인 작은 컨트롤만 border-control을 쓴다. */
+  --color-border-button: #b7d3d8;
+  --color-bg-button-hover: #f1f8f9;
+  --color-border-button-danger: #f0b8b2;
+  --color-border-field: #c9d3d6;
+  --color-border-field-hover: #9fb0b4;
+  --color-shadow-button: rgb(14 106 122 / 10%);
+  --color-shadow-button-primary: rgb(8 70 82 / 35%);
+  --color-shadow-button-danger: rgb(11 26 30 / 6%);
   /* 목록 끝 "더 보기" 점선 (#556). */
   --color-load-more-border: #b9c6c9;
 
@@ -66,10 +77,10 @@
   --color-badge-new-family-bg: #e4f1f3;
 
   --color-chip-default-bg: #ffffff;
-  --color-chip-default-border: #6f8185;
+  --color-chip-default-border: #c9d3d6;
   --color-chip-default-text: #4a5b5f;
   --color-chip-hover-bg: #edf2f3;
-  --color-chip-hover-border: #6f8185;
+  --color-chip-hover-border: #0e6a7a;
   --color-chip-hover-text: #132125;
   --color-chip-selected-bg: #e4f1f3;
   --color-chip-selected-border: #0e6a7a;
@@ -99,6 +110,24 @@
   --color-drop-over-capacity-bg: #fbe3e0;
   --color-group-over-capacity-border: #b42318;
   --color-group-over-capacity-count: #b42318;
+
+  /* 준비 업무 막대의 주 담당자 색 (#936). 행사 기간 틴트(bg-brand-subtle)·위험 색과 구분되는 7색과 담당자 없음. */
+  --color-task-owner-1-bg: #e3ecfc;
+  --color-task-owner-1-fg: #2a55b0;
+  --color-task-owner-2-bg: #efe7fb;
+  --color-task-owner-2-fg: #6a3fb5;
+  --color-task-owner-3-bg: #fbe6f1;
+  --color-task-owner-3-fg: #a3306e;
+  --color-task-owner-4-bg: #fde8d8;
+  --color-task-owner-4-fg: #a14a0c;
+  --color-task-owner-5-bg: #faefb8;
+  --color-task-owner-5-fg: #7d6200;
+  --color-task-owner-6-bg: #e2f3e1;
+  --color-task-owner-6-fg: #2b6b2f;
+  --color-task-owner-7-bg: #ece4de;
+  --color-task-owner-7-fg: #5e4636;
+  --color-task-owner-none-bg: #e2e8ea;
+  --color-task-owner-none-fg: #52646a;
 
   --color-overlay-scrim: rgb(11 26 30 / 48%);
   --color-shadow-raised-sm: rgb(11 26 30 / 8%);
@@ -150,6 +179,15 @@
   --color-border-selected: #4db3c3;
   --color-border-raised: #4e5d62;
   --color-border-hover-row: #4e5d62;
+  /* 다크: 테두리는 표면(#182226)·기본 테두리(#374246)보다 밝은 청록 회색으로 구분되게, 그림자는 검정 계열. */
+  --color-border-button: #3f6168;
+  --color-bg-button-hover: #1e3338;
+  --color-border-button-danger: #7a3530;
+  --color-border-field: #4d5d61;
+  --color-border-field-hover: #71858a;
+  --color-shadow-button: rgb(0 0 0 / 30%);
+  --color-shadow-button-primary: rgb(0 0 0 / 45%);
+  --color-shadow-button-danger: rgb(0 0 0 / 30%);
   --color-load-more-border: #4e5d62;
 
   --color-accent: #4db3c3;
@@ -192,10 +230,10 @@
   --color-badge-new-family-bg: #123a41;
 
   --color-chip-default-bg: #182226;
-  --color-chip-default-border: #7a8d92;
+  --color-chip-default-border: #4d5d61;
   --color-chip-default-text: #a9b8bb;
   --color-chip-hover-bg: #2c383c;
-  --color-chip-hover-border: #71858a;
+  --color-chip-hover-border: #4db3c3;
   --color-chip-hover-text: #e6eeef;
   --color-chip-selected-bg: #123a41;
   --color-chip-selected-border: #4db3c3;
@@ -224,6 +262,24 @@
   --color-drop-over-capacity-bg: #42201c;
   --color-group-over-capacity-border: #ff8a7f;
   --color-group-over-capacity-count: #ff8a7f;
+
+  /* 준비 업무 막대의 주 담당자 색 (#936). */
+  --color-task-owner-1-bg: #1c2a46;
+  --color-task-owner-1-fg: #9db8ff;
+  --color-task-owner-2-bg: #2c2142;
+  --color-task-owner-2-fg: #c4a6f5;
+  --color-task-owner-3-bg: #3b1f30;
+  --color-task-owner-3-fg: #f29bc8;
+  --color-task-owner-4-bg: #3d2414;
+  --color-task-owner-4-fg: #f5a86b;
+  --color-task-owner-5-bg: #352c0e;
+  --color-task-owner-5-fg: #e6c25a;
+  --color-task-owner-6-bg: #15301a;
+  --color-task-owner-6-fg: #7fcf86;
+  --color-task-owner-7-bg: #33271d;
+  --color-task-owner-7-fg: #d4b08c;
+  --color-task-owner-none-bg: #2c383c;
+  --color-task-owner-none-fg: #a9b8bb;
 
   --color-overlay-scrim: rgb(0 0 0 / 60%);
   --color-shadow-raised-sm: rgb(0 0 0 / 30%);

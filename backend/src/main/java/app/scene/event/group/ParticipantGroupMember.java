@@ -19,6 +19,7 @@ public record ParticipantGroupMember(
     String cohort,
     String gender,
     boolean leader,
+    boolean deputy,
     String phone,
     CheckInState checkIn,
     Attendance attendance,

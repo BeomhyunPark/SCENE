@@ -202,11 +202,11 @@
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 1px solid var(--color-border-default);
-  border-radius: 999px;
+  border: 1px solid var(--color-border-button);
+  border-radius: 8px;
   background: var(--color-bg-raised);
   box-shadow: 0 2px 10px var(--color-shadow-sticky);
-  color: var(--color-text-primary);
+  color: var(--color-accent);
   cursor: pointer;
   transform: translateY(-50%);
 }
@@ -220,7 +220,8 @@
 }
 
 .event-groups__side-arrow:hover:not(:disabled) {
-  background: var(--color-bg-hover-row);
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-button-hover);
 }
 
 .event-groups__side-arrow:focus-visible {
@@ -245,7 +246,7 @@
   height: 40px;
   min-width: 0;
   padding: 0 10px;
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border-field);
   border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
@@ -326,7 +327,7 @@
   min-width: 32px;
   min-height: 32px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   color: var(--color-text-secondary);
   font: var(--scene-label-m);
@@ -421,8 +422,21 @@
   --member-lead: 128px;
 }
 
-.event-groups__card:has(.event-groups__heart:not(.event-groups__heart--static)) {
-  --member-lead: 168px;
+/* 조장·부조장 배지(DEC-112)와 고르기·끌기 손잡이가 있으면 이름이 잘리지 않게 넓힌다. */
+.event-groups__card:has(.event-groups__grip) {
+  --member-lead: 148px;
+}
+
+.event-groups__card:has(.event-groups__member .event-groups__role) {
+  --member-lead: 172px;
+}
+
+.event-groups__card:has(.event-groups__grip):has(.event-groups__member .event-groups__role) {
+  --member-lead: 192px;
+}
+
+.event-groups__member-lead .event-groups__role {
+  margin-right: 2px;
 }
 
 .event-groups__member {
@@ -552,7 +566,8 @@
   width: 12px;
   height: 12px;
   padding: 2px;
-  border: 1px solid var(--color-border-control);
+  /* 꺼진 체크박스와 같은 border/field-hover (#913). */
+  border: 1px solid var(--color-border-field-hover);
   border-radius: 999px;
   background: var(--color-bg-surface);
 }
@@ -1365,8 +1380,8 @@ body.event-groups--dragging {
 .event-groups__detail-heart {
   display: inline-flex;
   flex: none;
-  justify-content: center;
-  width: 24px;
+  justify-content: flex-start;
+  width: 48px;
 }
 
 /* 이름 칸은 글자 길이만큼만: 이름 칸 색이 줄마다 다른 폭으로 늘어나지 않게. */
@@ -1417,5 +1432,13 @@ body.event-groups--dragging {
 
   .event-groups__people--cards > li > .event-groups__pool-card.event-groups__pool-card--card {
     padding: 8px 10px;
+  }
+}
+
+/* 손가락 화면 입력 칸·선택 칸 48 (#913). */
+@media (max-width: 639px) {
+  .event-groups__input,
+  .event-groups__select {
+    height: 48px;
   }
 }

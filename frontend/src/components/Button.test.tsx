@@ -44,8 +44,33 @@ describe("Button", () => {
     expect(button).toHaveClass("scene-button--block");
     expect(button).toHaveClass("scene-button--size-40");
     expect(buttonCss).toMatch(
-      /@media \(max-width: 480px\)\s*\{\s*\.scene-button--block\s*\{[^}]*width:\s*100%;[^}]*min-height:\s*48px;[^}]*font:\s*var\(--scene-body-l-strong\);/,
+      /@media \(max-width: 480px\)\s*\{\s*\.scene-button--block\s*\{[^}]*width:\s*100%;[^}]*min-height:\s*48px;[^}]*font:\s*var\(--scene-title\);/,
     );
+  });
+
+  it("draws each size at exactly its height with a minimum width (#913)", () => {
+    // min-height only and no vertical padding, so 40 stays 40 next to IconButton and Select (was 43).
+    expect(buttonCss).toMatch(/\.scene-button\s*\{[^}]*font:\s*var\(--scene-body-m-strong\);/);
+    for (const [size, width, pad] of [
+      [48, 88, 20],
+      [40, 72, 16],
+      [32, 56, 12],
+    ]) {
+      expect(buttonCss).toMatch(
+        new RegExp(`\\.scene-button--size-${size}\\s*\\{[^}]*min-width:\\s*${width}px;[^}]*min-height:\\s*${size}px;[^}]*padding:\\s*0 ${pad}px;`),
+      );
+    }
+  });
+
+  it("gives secondary the light teal outline, shadow and accent icon (#913 A-2)", () => {
+    expect(buttonCss).toMatch(
+      /\.scene-button--secondary\s*\{[^}]*border-color:\s*var\(--color-border-button\);[^}]*box-shadow:\s*0 1px 2px var\(--color-shadow-button\);/,
+    );
+    expect(buttonCss).toMatch(/\.scene-button--secondary \.scene-icon\s*\{[^}]*color:\s*var\(--color-accent\);/);
+    expect(buttonCss).toMatch(
+      /\.scene-button--secondary:hover:not\(:disabled\)\s*\{[^}]*border-color:\s*var\(--color-border-selected\);[^}]*background:\s*var\(--color-bg-button-hover\);/,
+    );
+    expect(buttonCss).not.toContain("--color-border-control");
   });
 
   it("uses disabled tokens when disabled", () => {

@@ -29,6 +29,7 @@ function member(id: string, slotIds: string[] | null, extra: Partial<GroupAttend
     cohort: null,
     gender: null,
     leader: false,
+    deputy: false,
     checkIn: { checkedIn: false, checkedInAt: null },
     attendance: attendance(slotIds, extra),
     room: null,

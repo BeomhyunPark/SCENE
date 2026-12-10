@@ -54,9 +54,10 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border-control);
-  border-radius: 4px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
   background: var(--color-bg-surface);
 }
 
@@ -211,5 +212,12 @@
 
   .event-create__dates {
     grid-template-columns: 1fr;
+  }
+}
+
+/* 입력 칸 높이 (#913): 운영 데스크톱 40, 손가락 화면 48. 둥글기 8. */
+@media (max-width: 639px) {
+  .event-create__control {
+    min-height: 48px;
   }
 }
