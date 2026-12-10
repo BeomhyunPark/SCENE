@@ -300,6 +300,14 @@ class EventDateShiftHttpIT {
   @Test
   void currentCheckInsAreCancelledWithTheMoveOnlyAfterAConfirm() throws Exception {
     Form f = openForm("Check-in owner");
+    // Check-in takes place only on the event days (#901): yesterday to tomorrow, moved a day later.
+    LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+    jdbc.update(
+        "UPDATE events SET start_date = ?, end_date = ? WHERE id = ?",
+        today.minusDays(1),
+        today.plusDays(1),
+        f.event.eventId);
+    String moved = "\"startDate\":\"" + today + "\"";
     f.submit("가람", 1, values("ATTENDANCE", opt("opt_full")));
     f.submit("보라", 2, values("ATTENDANCE", opt("opt_full")));
     f.submit("다솜", 3, values("ATTENDANCE", opt("opt_full")));
@@ -317,14 +325,15 @@ class EventDateShiftHttpIT {
                 "{\"reason\":\"잘못 찍음\"}")
             .header("Idempotency-Key", "cancel-" + UUID.randomUUID()));
 
-    JsonNode refused = shift(f.event, "{\"startDate\":\"2027-02-26\"}", 409);
+    JsonNode refused = shift(f.event, "{" + moved + "}", 409);
     assertThat(refused.get("code").asString()).isEqualTo("CONFIRMATION_REQUIRED");
     assertThat(refused.get("checkedInCount").asInt()).isEqualTo(2);
-    assertThat(storedStart(f.event)).isEqualTo(LocalDate.parse("2027-01-22"));
+    assertThat(storedStart(f.event)).isEqualTo(today.minusDays(1));
     assertThat(checkInStatus(f, garam)).isEqualTo("CHECKED_IN");
-    shift(f.event, "{\"startDate\":\"2027-02-26\",\"confirmCheckInReset\":\"yes\"}", 400);
+    shift(f.event, "{" + moved + ",\"confirmCheckInReset\":\"yes\"}", 400);
 
-    shift(f.event, "{\"startDate\":\"2027-02-26\",\"confirmCheckInReset\":true}", 200);
+    shift(f.event, "{" + moved + ",\"confirmCheckInReset\":true}", 200);
+    assertThat(storedStart(f.event)).isEqualTo(today);
 
     // Cancelled the way the desk cancels: the row, a log with the reason, an audit line each.
     assertThat(checkInStatus(f, garam)).isEqualTo("CANCELLED");
