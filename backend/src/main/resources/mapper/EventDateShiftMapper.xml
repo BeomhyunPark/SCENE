@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  Date shift (#916, DEC-092 Follow-up 2026-12-10). Everything else that holds a date is stored by
+  day number or computed from events.start_date / end_date and needs no write here.
+-->
+<mapper namespace="app.scene.event.dateshift.mapper.EventDateShiftMapper">
+
+  <select id="countCheckIns" resultType="long">
+    SELECT count(*) FROM checkins WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <!--
+    Only the current answers move. SUPERSEDED rows are earlier revisions and keep what was given
+    then. Hand-made date questions are not touched: their meaning (a birthday, another date) is
+    unknown. The value keeps its shape {"dateTime": "YYYY-MM-DDTHH:mm"}; the time stays.
+  -->
+  <update id="shiftArrivalAnswers">
+    UPDATE answers a
+    SET value = jsonb_set(
+      a.value, '{dateTime}',
+      to_jsonb(to_char((a.value ->> 'dateTime')::timestamp + make_interval(days => #{days}),
+                       'YYYY-MM-DD"T"HH24:MI')))
+    FROM applications ap, fields f
+    WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId}
+      AND ap.space_id = a.space_id AND ap.event_id = a.event_id AND ap.id = a.application_id
+      AND ap.form_id = #{formId} AND ap.status IN ('SUBMITTED', 'WITHDRAWN')
+      AND f.space_id = a.space_id AND f.event_id = a.event_id AND f.id = a.field_id
+      AND f.form_id = #{formId} AND f.preset_key IN ('ARRIVAL_AT', 'DEPARTURE_AT')
+      AND jsonb_typeof(a.value -> 'dateTime') = 'string'
+  </update>
+
+</mapper>

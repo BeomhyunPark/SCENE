@@ -287,7 +287,8 @@ public class OperatorEventCommandService {
         events.findProfile(eventId).orElseThrow(() -> new IllegalStateException(missing)));
   }
 
-  private static EventDetail detail(EventProfile profile) {
+  /** The read body of a stored event, also used by the date shift (#916). */
+  public static EventDetail detail(EventProfile profile) {
     return new EventDetail(
         profile.eventId(),
         profile.name(),

@@ -577,6 +577,29 @@ public class OperatorFormService {
     saveSetup(spaceId, eventId, form.id(), actorId, body, start, end);
   }
 
+  /**
+   * Fits the form setup to a period of the same length at new dates (#916, DEC-092 Follow-up
+   * 2026-12-10), in the caller's transaction. The caller holds the event and form row locks and has
+   * checked {@code EVENT_UPDATE}. Unlike {@link #followPeriod} the form may hold applications: the
+   * day table, the question types, their conditions and option ids stay as they are, so the DEC-068
+   * lock is not touched; only the dated wording, the date and time ranges and {@code generatedFor}
+   * follow the new dates. A form without a setup, or no form, is left alone.
+   */
+  public void followShift(
+      UUID spaceId, UUID eventId, UUID actorId, LocalDate start, LocalDate end) {
+    FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
+    if (form == null || form.setup() == null) {
+      return;
+    }
+    JsonNode stored = json.readTree(form.setup());
+    int days = FormSetup.days(start, end);
+    if (stored.path("schedule").size() != days) {
+      throw new IllegalStateException("date shift changed the day count");
+    }
+    saveSetup(
+        spaceId, eventId, form.id(), actorId, FormSetup.fitSchedule(stored, days), start, end);
+  }
+
   private void saveSetup(
       UUID spaceId,
       UUID eventId,
