@@ -36,9 +36,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Applicant list as one CSV file (#233). Only effective {@code DATA_EXPORT} on the event downloads
- * (DEC-054): the event OWNER by default, or an operator with a personal GRANT. {@code EVENT_READ}
- * alone, and a space OWNER or ADMIN without that key, get {@code 403 FORBIDDEN}. Every lifecycle
- * state downloads, ARCHIVED included (DEC-061).
+ * (DEC-054): the event OWNER and MANAGER by default, or an operator with a personal GRANT. Phone
+ * questions are in the file only with effective {@code PARTICIPANT_CONTACT_READ} (#1019). {@code
+ * EVENT_READ} alone, and a space OWNER or ADMIN without that key, get {@code 403 FORBIDDEN}. Every
+ * lifecycle state downloads, ARCHIVED included (DEC-061).
  *
  * <p>The file is built and sent in the same request, so the permission is checked at each download.
  * The separate create job, purpose choice, re-authentication and expiring link of #12 are not
@@ -121,9 +122,22 @@ public class ApplicationExportService {
     }
     UUID spaceId = opened.location().spaceId();
     FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
-    List<FormFieldRow> fields =
+    List<FormFieldRow> allFields =
         form == null ? List.of() : forms.findFields(spaceId, eventId, form.id());
-    AttendedSlots attended = AttendedSlots.of(form == null ? null : form.setup(), fields, json);
+    AttendedSlots attended = AttendedSlots.of(form == null ? null : form.setup(), allFields, json);
+    // #1019: without effective PARTICIPANT_CONTACT_READ the phone questions are left out, as in the
+    // applicant table.
+    boolean contactVisible = allows(opened, actorId, Permission.PARTICIPANT_CONTACT_READ);
+    List<FormFieldRow> fields = new ArrayList<>();
+    List<JsonNode> configs = new ArrayList<>();
+    for (FormFieldRow field : allFields) {
+      JsonNode config = field.config() == null ? null : json.readTree(field.config());
+      if (!contactVisible && ApplicationTableService.isPhone(field, config)) {
+        continue;
+      }
+      fields.add(field);
+      configs.add(config);
+    }
     // DEC-074: in RANGE mode the attended slots are not one answer, so they get their own column.
     boolean slotColumn = attended.range() && !attended.days().isEmpty();
     Map<String, String> slotLabels = new HashMap<>();
@@ -140,12 +154,10 @@ public class ApplicationExportService {
           .put(answer.fieldId(), answer.value());
     }
 
-    List<JsonNode> configs = new ArrayList<>();
     List<String> header = new ArrayList<>();
     header.add(SUBMITTED_AT);
     for (FormFieldRow field : fields) {
       header.add(AnswerText.label(field.label(), field.hidden()));
-      configs.add(field.config() == null ? null : json.readTree(field.config()));
     }
     if (slotColumn) {
       header.add(SLOTS);
