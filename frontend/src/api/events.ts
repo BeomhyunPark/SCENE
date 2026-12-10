@@ -95,6 +95,8 @@ export type UpdateEventInput = {
   startDate?: string;
   endDate?: string;
   place?: string | null;
+  /** DEC-111 §7: an ACTIVE event's start moved past today cancels its check-ins; this confirms it. */
+  confirmCheckInReset?: boolean;
 };
 
 /**

@@ -11,6 +11,7 @@ import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { DateField } from "./EventCreate";
 import { formatSceneDate } from "./eventFormat";
+import { localDate } from "./participant/scheduleNow";
 import { dayLabel } from "./taskMonth";
 import "./EventCreate.css";
 import "./EventInfoForm.css";
@@ -54,6 +55,9 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const [place, setPlace] = useState(event.place ?? "");
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // DEC-111 §7: the PATCH refused with CONFIRMATION_REQUIRED (check-ins of an ACTIVE event whose start moves later).
+  const [resetCount, setResetCount] = useState<number | null>(null);
+  const [today] = useState(() => localDate(Date.now()));
 
   // The form is locked once an application is in (DEC-068): then the period only moves (#916).
   const forms = useQuery({
@@ -87,13 +91,19 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const save = useMutation({
     mutationFn: (input: UpdateEventInput) => updateEvent(event.eventId, input),
     onSuccess: async (saved) => {
+      setResetCount(null);
       queryClient.setQueryData(queryKeys.event(event.eventId), saved);
       setPlace(saved.place ?? "");
-      setMessage({ text: "저장했어요.", error: false });
+      setMessage({ text: savedText("저장했어요.", saved), error: false });
       // The form setup, its questions, and the schedule follow a new period on the server.
       await queryClient.invalidateQueries({ predicate: (query) => query.queryKey.includes(event.eventId) });
     },
     onError: (error) => {
+      if (isApiError(error, "CONFIRMATION_REQUIRED") && typeof error.extensions.checkedInCount === "number") {
+        setResetCount(error.extensions.checkedInCount);
+        return;
+      }
+      setResetCount(null);
       if (isApiError(error, "EVENT_PERIOD_LOCKED")) {
         setMessage({ text: "신청이 들어와서 기간을 바꿀 수 없어요.", error: true });
         // The form became locked since it was read: show the date shift instead.
@@ -125,7 +135,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       queryClient.setQueryData(queryKeys.event(event.eventId), saved);
       setStart(saved.startDate ?? "");
       setEnd(saved.endDate ?? "");
-      setMessage({ text: "날짜를 옮겼어요.", error: false });
+      setMessage({ text: savedText("날짜를 옮겼어요.", saved), error: false });
       await queryClient.invalidateQueries({ predicate: (query) => query.queryKey.includes(event.eventId) });
     },
     onError: (error) => {
@@ -158,8 +168,17 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
     }
     if (placeChanged) input.place = place.trim() || null;
     setMessage(null);
+    setResetCount(null);
     save.mutate(input);
   }
+
+  /** "저장했어요." and, when the save moved an ACTIVE event back to 준비 중 (DEC-111 §7), that too. */
+  function savedText(done: string, saved: EventDetail): string {
+    return event.lifecycleStatus === "ACTIVE" && saved.lifecycleStatus === "DRAFT" ? `${done} 행사가 준비 중으로 돌아갔어요.` : done;
+  }
+
+  // The shift dialog says ahead that an ACTIVE event goes back to 준비 중; the server decides (DEC-111 §7).
+  const shiftReturns = event.lifecycleStatus === "ACTIVE" && start > today;
 
   if (readOnly) {
     return (
@@ -306,9 +325,36 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             <br />→ {periodLabel(start, shiftedEnd)}
           </p>
           <p className="event-info__saved">일정·신청 답이 함께 옮겨지고 참가자에게 알림이 가요.</p>
-          {checkedIn > 0 ? <p className="event-info__saved">체크인 {checkedIn}명이 취소돼요.</p> : null}
+          <ResetLine returns={shiftReturns} checkedIn={checkedIn} />
+        </ConfirmDialog>
+      ) : null}
+      {resetCount !== null ? (
+        <ConfirmDialog
+          title="행사 시작일 미루기"
+          dismiss="취소"
+          dismissDisabled={save.isPending}
+          onClose={() => setResetCount(null)}
+          actions={
+            <DialogAction
+              variant="danger"
+              loading={save.isPending}
+              onClick={() => save.mutate({ ...save.variables, confirmCheckInReset: true })}
+            >
+              저장
+            </DialogAction>
+          }
+        >
+          <ResetLine returns checkedIn={resetCount} />
         </ConfirmDialog>
       ) : null}
     </form>
   );
+}
+
+/** DEC-111 §7 in one line: back to 준비 중, and how many check-ins are cancelled with it. */
+function ResetLine({ returns, checkedIn }: { returns: boolean; checkedIn: number }) {
+  const parts = [];
+  if (returns) parts.push("행사 시작일이 미뤄져 준비 중으로 돌아가요.");
+  if (checkedIn > 0) parts.push(`체크인 ${checkedIn}명이 취소돼요.`);
+  return parts.length > 0 ? <p className="event-info__saved">{parts.join(" ")}</p> : null;
 }
