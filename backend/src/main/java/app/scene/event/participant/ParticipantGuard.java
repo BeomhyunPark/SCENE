@@ -101,8 +101,29 @@ public class ParticipantGuard {
     lockout.reset(phoneLockKey(eventId, phoneKey));
   }
 
-  /** Records one public submit and answers 429 past the address limit (#401). */
+  /**
+   * Records one "already applied" (409) answer for the address (#1033). Those answers are what
+   * tells a stranger that a phone applied, so they get a lower limit than submits as a whole.
+   */
+  public void alreadyApplied(String address) {
+    limiter.acquire(alreadyAppliedKey(address), properties.submitIpWindow());
+  }
+
+  /**
+   * Records one public submit and answers 429 past the address limit (#401), or when the address
+   * already got too many "already applied" answers (#1033). Normal submits are not counted by the
+   * second limit, so many people behind one Wi-Fi address can still apply.
+   */
   public void submitted(UUID eventId, String address) {
+    int already = limiter.count(alreadyAppliedKey(address), properties.submitIpWindow());
+    if (already >= properties.alreadyAppliedIpLimit()) {
+      log.warn(
+          "public submit address over already-applied limit event={} answers={} window={}",
+          eventId,
+          already,
+          properties.submitIpWindow());
+      throw new SceneException(ErrorCode.RATE_LIMITED);
+    }
     int hits =
         limiter.acquire("participant-submit-ip:" + normalize(address), properties.submitIpWindow());
     if (hits > properties.submitIpLimit()) {
@@ -141,6 +162,10 @@ public class ParticipantGuard {
 
   private static String phoneLockKey(UUID eventId, String phoneKey) {
     return "participant-phone:" + eventId + ":" + phoneKey;
+  }
+
+  private static String alreadyAppliedKey(String address) {
+    return "participant-applied-ip:" + normalize(address);
   }
 
   private static String addressKey(String address) {

@@ -2052,6 +2052,8 @@ CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다.
 
 **요청 제한(#401).** 같은 IP의 신청 POST가 10분에 1,000번을 넘으면 `429 RATE_LIMITED`다. 성공·실패를 모두 센다. 한 IP 뒤에 200명이 있어도 걸리지 않는 남용 방지선이다. IP는 nginx가 넘기는 `X-Forwarded-For`(Cloudflare의 `CF-Connecting-IP`)다. 숫자는 `scene.participant.*` 설정이다. 숫자는 홈서버 `.env`의 `SCENE_PARTICIPANT_*`로 배포 없이 바꾼다([홈서버 운영](../../docs/devops/home-server.md)).
 
+같은 IP에서 `409 APPLICATION_ALREADY_EXISTS` 응답이 한도(`scene.participant.already-applied-ip-limit`, 같은 10분 구간)에 닿으면 그 IP의 다음 신청 POST도 `429 RATE_LIMITED`다. 새 신청과 본인 수정은 이 한도에 세지 않는다. 숫자는 위와 같이 `.env`로 바꾼다.
+
 ## 참가자 세션
 
 ### `POST /api/v1/public/events/{eventId}/participant-sessions`

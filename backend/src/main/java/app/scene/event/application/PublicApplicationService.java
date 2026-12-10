@@ -143,19 +143,19 @@ public class PublicApplicationService {
       if (byKakao.isPresent()) {
         // DEC-121 §4: the same Kakao account again, only with the phone it applied with.
         if (byPhone.isEmpty() || !byPhone.get().id().equals(byKakao.get().id())) {
-          throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
+          throw alreadyApplied(address);
         }
         return consumed(again(location, form, fields, answers, byKakao.get()), kakaoTicket);
       }
       if (byPhone.isPresent()) {
-        throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
+        throw alreadyApplied(address);
       }
     } else if (byPhone.isPresent()) {
       ParticipantIdentity participant = byPhone.get();
       guard.requirePhoneOpen(eventId, phoneKey);
       if (!secrets.matches(person.birthDate(), participant.birthDateHash())) {
         guard.failed(eventId, phoneKey, address);
-        throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
+        throw alreadyApplied(address);
       }
       guard.succeeded(eventId, phoneKey);
       return again(location, form, fields, answers, participant);
@@ -180,7 +180,7 @@ public class PublicApplicationService {
               now,
               now));
     } catch (DuplicateKeyException exception) {
-      throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
+      throw alreadyApplied(address);
     }
     List<AnswerInsert> rows = new ArrayList<>();
     for (AnswerEvaluator.Answer answer : answers) {
@@ -206,6 +206,12 @@ public class PublicApplicationService {
             true,
             false);
     return person.kakaoUserId() == null ? created : consumed(created, kakaoTicket);
+  }
+
+  /** Counts one "already applied" answer for the address (#1033), then builds the 409. */
+  private SceneException alreadyApplied(String address) {
+    guard.alreadyApplied(address);
+    return new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
   }
 
   /** The Kakao ticket is used up by a successful submit. */

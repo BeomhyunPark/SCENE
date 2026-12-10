@@ -12,12 +12,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * phone keeps its failures and stage until {@code lockEscalationWindow} (14 days) passes with no
  * failure and no lock (#1021). More than {@code ipFailureLimit} failures from one address inside
  * {@code ipFailureWindow} answer 429. More than {@code submitIpLimit} public submits from one
- * address inside {@code submitIpWindow} answer 429. Sessions end {@code sessionDaysAfterEnd} days
- * after the day after the event's end date, at midnight in {@code zone}. The cookie lives as long;
- * for an event with no end date it lives {@code cookieMaxAgeWithoutEnd} (the server still decides).
- * {@code pollAfterSeconds} is the participant screen's refresh interval sent in {@code GET
- * /participant/updates} (DEC-080 §4, default 25 so ±20% stays within 30 s, kept within 10–300 so a
- * typo in {@code .env} cannot stop the server during the deploy freeze).
+ * address inside {@code submitIpWindow} answer 429, and so do submits from an address that already
+ * got {@code alreadyAppliedIpLimit} "already applied" (409) answers inside {@code submitIpWindow}
+ * (#1033). Sessions end {@code sessionDaysAfterEnd} days after the day after the event's end date,
+ * at midnight in {@code zone}. The cookie lives as long; for an event with no end date it lives
+ * {@code cookieMaxAgeWithoutEnd} (the server still decides). {@code pollAfterSeconds} is the
+ * participant screen's refresh interval sent in {@code GET /participant/updates} (DEC-080 §4,
+ * default 25 so ±20% stays within 30 s, kept within 10–300 so a typo in {@code .env} cannot stop
+ * the server during the deploy freeze).
  */
 @ConfigurationProperties("scene.participant")
 public record ParticipantProperties(
@@ -28,6 +30,7 @@ public record ParticipantProperties(
     Duration ipFailureWindow,
     Integer submitIpLimit,
     Duration submitIpWindow,
+    Integer alreadyAppliedIpLimit,
     Integer sessionDaysAfterEnd,
     String zone,
     Integer bcryptStrength,
@@ -56,6 +59,7 @@ public record ParticipantProperties(
     ipFailureWindow = ipFailureWindow == null ? Duration.ofMinutes(10) : ipFailureWindow;
     submitIpLimit = submitIpLimit == null ? 1000 : submitIpLimit;
     submitIpWindow = submitIpWindow == null ? Duration.ofMinutes(10) : submitIpWindow;
+    alreadyAppliedIpLimit = alreadyAppliedIpLimit == null ? 30 : alreadyAppliedIpLimit;
     sessionDaysAfterEnd = sessionDaysAfterEnd == null ? 7 : sessionDaysAfterEnd;
     zone = zone == null || zone.isBlank() ? "Asia/Seoul" : zone;
     bcryptStrength = bcryptStrength == null ? 10 : bcryptStrength;
