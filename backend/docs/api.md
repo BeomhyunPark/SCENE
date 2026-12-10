@@ -91,7 +91,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `VALIDATION_FAILED` | 400 | 본문, 쿼리, 경로 형식이 계약과 다르다 |
 | `APPLICATION_VALIDATION_FAILED` | 400 | 공개 신청 답변이 계약과 다르다 |
 | `FIELD_LOCKED` | 409 | 신청이 들어온 신청서에서 질문 유형·보기 제거·표시 조건·질문 삭제를 막는다 (DEC-068) |
-| `EVENT_PERIOD_LOCKED` | 409 | 신청이 들어온 행사의 기간을 바꾸려 한다 (DEC-092) |
+| `EVENT_PERIOD_LOCKED` | 409 | 신청이 들어온 행사의 기간을 바꾸려 한다 (DEC-092). 날짜 옮기기는 `reason`(`NO_PERIOD`·`DAYS_CHANGED`·`CHECKED_IN`)을 붙인다 (#916) |
 | `PARTICIPANT_LOGIN_FAILED` | 401 | 참가자의 이름·전화번호·숫자 6자리가 맞지 않는다. 무엇이 틀렸는지 구분하지 않는다 (DEC-078) |
 | `PARTICIPANT_LOGIN_LOCKED` | 429 | 그 전화번호로 연속 5번 틀려 잠겼다. `retryAfterSeconds` |
 | `PARTICIPANT_PIN_WEAK` | 400 | 숫자 6자리가 아니거나 받지 않는 번호다 |
@@ -341,11 +341,45 @@ curl -sS \
 
 **기간이 바뀔 때**(지금 기간과 다를 때만):
 
-- 그 행사 신청서에 `SUBMITTED`·`WITHDRAWN` 신청이 있으면(DEC-068 잠금과 같은 기준) `409 EVENT_PERIOD_LOCKED`이고 아무것도 저장하지 않는다. 같은 기간을 다시 보내거나 이름·장소만 바꾸는 것은 된다.
+- 그 행사 신청서에 `SUBMITTED`·`WITHDRAWN` 신청이 있으면(DEC-068 잠금과 같은 기준) `409 EVENT_PERIOD_LOCKED`이고 아무것도 저장하지 않는다. 같은 기간을 다시 보내거나 이름·장소만 바꾸는 것은 된다. 일수가 같은 이동은 `POST …/shift-dates`로 한다.
 - 신청서 설정이 있으면 새 기간이 10일 이하여야 한다(`400`, 필드 `endDate`).
 - 같은 트랜잭션에서 신청서 설정을 새 기간으로 다시 저장한다(`PUT …/forms/{formId}/setup`과 같은 규칙, 권한은 `EVENT_UPDATE`로 충분하다). 저장된 선택은 그대로이고 일차 표만 새 일수에 맞춘다: 첫날·마지막 날은 그대로, 가운데 날은 자리대로, 새 가운데 날은 마지막 가운데 날을 따른다(없으면 세 끼와 집회). 하루짜리로 줄거나 하루짜리에서 늘면 추천 표에서 시작한다. `setup.generatedFor`가 새 기간이 되고, 자동 질문과 일정표 식사·집회 칸이 DEC-070 §2·DEC-090대로 따라온다.
 - 일정표 항목은 일차로 저장돼 있어 날짜만 옮겨 간다. 새 마지막 날 뒤의 운영자 항목은 `outOfPeriod: true`이고, 그대로면 공개가 `409 CONFLICT`(`ITEMS_OUT_OF_PERIOD`)다.
 - 참가자 피드 버전 `schedule`이 오른다. 이름·기간·장소 중 무엇이 바뀌어도 `home`이 오른다.
+
+### `POST /api/v1/operator/events/{eventId}/shift-dates`
+
+신청이 들어온 뒤에도 일수가 같으면 행사 날짜를 통째로 옮긴다(#916, DEC-092 Follow-up 2026-12-10). 유효한 `EVENT_UPDATE`가 필요하다. 신청이 없는 행사에도 쓸 수 있다.
+
+```json
+{ "startDate": "2027-02-26" }
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| `startDate` | 필수. `YYYY-MM-DD`. 없거나 형식이 틀리면 `400`, 필드 `startDate` |
+| `endDate` | 선택. 보내면 `startDate`와 지금 일수로 계산한 종료일과 같아야 한다. 다르면 `409 EVENT_PERIOD_LOCKED`, `reason: "DAYS_CHANGED"`. 형식이 틀리면 `400`, 필드 `endDate` |
+| 그 밖의 키 | `400`이고 필드는 그 키다 |
+
+성공 `200`은 행사 상세(`GET …/events/{eventId}`)와 같다. 종료일은 `startDate` + (지금 일수 − 1)일이다. 같은 시작일이면 아무것도 바꾸지 않고 `200`이다.
+
+거절(아무것도 저장하지 않는다):
+
+| 경우 | 응답 |
+| --- | --- |
+| 행사가 `ENDED`·`ARCHIVED` | `409 EVENT_ENDED`·`EVENT_ARCHIVED` |
+| 지금 시작일이나 종료일이 없다 | `409 EVENT_PERIOD_LOCKED`, `reason: "NO_PERIOD"`. 처음 날짜는 `PATCH`로 넣는다 |
+| `endDate`가 같은 일수가 아니다 | `409 EVENT_PERIOD_LOCKED`, `reason: "DAYS_CHANGED"` |
+| 체크인 기록이 하나라도 있다(취소 포함) | `409 EVENT_PERIOD_LOCKED`, `reason: "CHECKED_IN"` |
+
+한 트랜잭션에서 아래를 모두 하거나 하나도 하지 않는다. 행사 행과 신청서 행을 잠근다. 공개 신청·재신청·참가자 수정은 신청서 행을 공유 잠금으로 잡아 이동과 겹치지 않는다.
+
+- 행사 기간을 새 기간으로 저장한다.
+- 신청서 설정이 있으면 일차 표를 그대로 두고 새 기간으로 다시 저장한다(`PATCH` 기간 변경과 같은 길, 신청이 있어도 된다). `setup.generatedFor`, 자동 질문의 날짜 문구·보기 이름·묶음, 도착·출발 시각 질문의 `min`·`max`가 새 날짜가 된다. 운영자가 고친 글은 그대로다. 일정표 항목·식사·집회 칸·일차 답(`opt_d{n}…`, `opt_n{n}`)은 일차로 저장돼 그대로다.
+- 현재 신청(`SUBMITTED`·`WITHDRAWN`)의 자동 질문 `ARRIVAL_AT`·`DEPARTURE_AT` 답 `dateTime`을 같은 일수만큼 옮긴다(시각은 그대로). 지난 판(`SUPERSEDED`)의 답, 수정 이력, 직접 만든 날짜 질문의 답과 범위, 신청 기간(`opensAt`·`closesAt`), 준비 업무 날짜는 옮기지 않는다. 종료일 뒤 신청·수정 닫힘, 참가자 세션 끝, 체크인 창은 종료일에서 계산되어 저절로 따라간다.
+- `SUBMITTED` 신청이 있는 참가자에게 알림 `SCHEDULE_CHANGED`(대상 `SCHEDULE`) "행사 날짜가 바뀌었어요" · "2월 26일 (금) ~ 2월 28일 (일)"을 만든다. 웹 푸시도 이 종류를 따른다.
+- 참가자 피드 `home`·`schedule`이 오른다.
+- 감사 로그 `EVENT_DATES_SHIFTED`: `fromStartDate`, `fromEndDate`, `startDate`, `endDate`, `shiftDays`(옮긴 날 수, 당기면 음수), `movedAnswers`, `notified`. 행사 기록(`GET …/history`)에 `kind: "EVENT_DATES_SHIFTED"`, 묶음 `PUBLICATION`, `changedFields: ["2027-01-22~2027-01-24", "2027-02-26~2027-02-28"]`(전, 후)로 한 줄 보인다.
 
 ### 행사 휴지통 (#888)
 
@@ -4186,6 +4220,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 | | `ROOM_DELETED` | 〃 `ROOM_DELETED` | `participant` |
 | `PUBLICATION` | `GROUPS_PUBLISHED`, `ROOMS_PUBLISHED`, `SCHEDULE_PUBLISHED` | `audit_logs` | — |
 | | `NOTICE_PUBLISHED`, `NOTICE_UPDATED`, `NOTICE_ARCHIVED`, `NOTICE_UNARCHIVED` | `audit_logs` | `notice`(`noticeId`, 지금 `title`; 지운 초안이면 `title: null`) |
+| | `EVENT_DATES_SHIFTED` | `audit_logs` | `changedFields`(옮기기 전·뒤 기간 `YYYY-MM-DD~YYYY-MM-DD` 두 개, #916) |
 | `APPLICATION` | `APPLICATION_REVISED` | `applications` revision 2 이상 | `participant`, `changedFields`(바뀐 질문 제목, 저장 당시 제목) |
 | | `PARTICIPANT_ADDED` | `applications` revision 1 `OPERATOR` | `participant` |
 | | `APPLICATION_WITHDRAWN`, `APPLICATION_RESTORED` | `application_status_logs` | `participant` |

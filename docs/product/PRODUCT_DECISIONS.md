@@ -4500,6 +4500,64 @@ main 병합 뒤 캡처와 화면 요소 목록을 본 사용자 결정(조율 �
 
 서버 `OperatorEventCommandService.patch`, `OperatorFormService.followPeriod`, `FormSetup.fitSchedule`, `ErrorCode.EVENT_PERIOD_LOCKED`, `EventMapper.updateDetails`. 계약은 [backend/docs/api.md](../../backend/docs/api.md) "행사". 화면 `EventSettings`(행사 정보), `SetupCard`의 일차 표 맞추기. 테스트 `EventPeriodPatchHttpIT`, `EventCommandHttpIT`, `FormSetupFitTest`, `EventSettings.test.tsx`.
 
+### Follow-up (2026-12-10): 신청이 들어온 뒤에도 일수가 같으면 행사 날짜를 통째로 옮긴다 (#916)
+
+**Status:** 사용자 요청(2026-12-10, [#916](https://github.com/BeomhyunPark/SCENE/issues/916), #907의 (b)). 위 결정 표 1에서 "열어야 하면 답"으로 적어 둔 "일수 같고 날짜만 옮기기"를 연다. §5(신청 뒤 기간 잠금)는 일수가 달라지는 변경과 `PATCH`에 그대로 남는다. 아래 "판단" 표는 PR 검토에서 사용자가 확인한다.
+
+**누가 언제:** 행사 정보를 고칠 수 있는 운영자(유효한 `EVENT_UPDATE`, 기본 OWNER·MANAGER)가 신청을 받던 중 행사가 통째로 밀리거나 당겨졌을 때, 행사 설정의 행사 정보에서 새 시작일을 고른다.
+
+#### 날짜를 가진 곳 전수 조사 (2026-12-10, V1~V45 마이그레이션과 매퍼·서비스)
+
+| 곳 | 저장 방식 | 날짜를 옮기면 |
+|---|---|---|
+| 행사 기간 `events.start_date`·`end_date` | 절대 날짜 | 새 시작일, 종료일은 같은 일수로 |
+| 일정표 작업본 `schedule_items.day`, 공개본 `schedule_publications.snapshot`·`changes` | 일차 | 그대로. 날짜는 시작일 + 일차로 계산돼 저절로 옮겨 간다(DEC-081) |
+| 일정표 식사·집회 칸 `schedule_items.slot_id`, `schedule_slot_dismissals.slot_id` | 일차(`opt_d{n}_…`) | 그대로 |
+| 신청서 설정 일차 표 `forms.setup.schedule` | 일차 | 그대로 |
+| 신청서 설정이 만든 기간 `forms.setup.generatedFor` | 절대 날짜 | 새 기간. 식수 현황·도착 명단·숙박 줄·참가자 일정의 날짜가 이것과 행사 기간을 읽는다 |
+| 자동 질문 문구·보기 이름·묶음(`fields.label`, `config.options[].label`·`group`, 예: "1월 22일 (금) 저녁", "첫째 밤 (1월 22일 (금))") | 날짜가 든 글 | 새 날짜로 다시 만든다. 운영자가 고친 글은 그대로다(DEC-070 §2) |
+| 도착·출발 시각 질문(`ARRIVAL_AT`·`DEPARTURE_AT`)의 범위 `fields.config.min`·`max` | 절대 날짜 | 새 기간 |
+| 식사·집회·숙박 밤·도착/출발 칸·집회 차량 답(`answers.value`의 `opt_d{n}…`, `opt_n{n}`) | 일차·번호 | 그대로 |
+| 도착·출발 시각 답(`ARRIVAL_AT`·`DEPARTURE_AT`의 `answers.value.dateTime`) | 절대 날짜 | **현재 답만** 같은 일수만큼 옮긴다. 시각(시·분)은 그대로 |
+| 지난 판 답(`SUPERSEDED` 신청의 `answers`)과 수정 이력 `applications.changes` | 절대 날짜 | 그대로. 그때 받은 기록이다 |
+| 운영자가 직접 만든 날짜·기간 질문의 답과 범위 | 절대 날짜 | 그대로. 뜻(생일, 다른 일정 등)을 서버가 알 수 없다 |
+| 신청 기간 `forms.opens_at`·`closes_at`(DEC-095) | 절대 시각 | 그대로. 신청을 받는 때는 행사 날짜와 따로 정한다 |
+| 종료일 다음 날의 신청·수정 닫힘(DEC-109), 참가자 세션 끝(종료일 + 8일, DEC-078 §3), 체크인 창(#901) | 종료일에서 그때그때 계산 | 저절로 새 종료일을 따른다 |
+| 숙소 배정 근거 `room_assignments.basis`(밤 번호·칸 id), 조·숙소 공개본 | 번호 | 그대로 |
+| 준비 업무 `tasks.start_date`·`due_date`·시각 | 절대 날짜 | 그대로. 행사 기간과 따로 정한 날이다(DEC-092 표) |
+| 명단 시트 `event_roster_sheets.doc` | 운영자가 쓴 글 | 그대로 |
+| 체크인 `checkins`·`checkin_logs` | 일어난 시각 | 기록이 있으면 옮기지 않는다(아래 2) |
+| 공지·알림·감사·기록·세션·초대 등의 시각 | 일어난 때 | 그대로 |
+
+#### Decision
+
+1. **별도 명령 하나.** `POST /operator/events/{eventId}/shift-dates`에 새 시작일만 보낸다(`{"startDate": "2027-02-26"}`). 종료일은 서버가 같은 일수로 정한다. 행사 상태 동작(`activate`·`end`)처럼 무엇이 함께 바뀌는지가 분명한 동사 명령으로 두고, `PATCH`의 계약(다른 기간은 신청이 있으면 `409 EVENT_PERIOD_LOCKED`)은 바꾸지 않는다. 신청이 없어도 쓸 수 있고, 그때는 옮길 답이 없을 뿐 결과가 같다.
+2. **막는 때.** 모두 아무것도 저장하지 않는다.
+   - 행사가 `ENDED`·`ARCHIVED`: `409 EVENT_ENDED`·`EVENT_ARCHIVED`(#802 쓰기 잠금과 같다). `DRAFT`·`ACTIVE`에서만 옮긴다.
+   - 지금 시작일이나 종료일이 없음: `409 EVENT_PERIOD_LOCKED`, `reason: "NO_PERIOD"`. 처음 날짜를 넣는 것은 `PATCH`가 맡는다(#907).
+   - 함께 보낸 `endDate`가 같은 일수가 아님: `409 EVENT_PERIOD_LOCKED`, `reason: "DAYS_CHANGED"`.
+   - 체크인 기록이 하나라도 있음(취소된 것 포함): `409 EVENT_PERIOD_LOCKED`, `reason: "CHECKED_IN"`. 행사가 이미 시작된 것이다.
+   - 같은 시작일: `200`이고 아무것도 바뀌지 않는다(알림·기록 없음).
+3. **한 트랜잭션에서 모두 옮기거나 하나도 옮기지 않는다.** 행사 행 → 신청서 행 순서로 잠근다(`FOR UPDATE`). 운영자 신청 수정·직접 추가·취소, 체크인, 설정 저장은 이미 행사 행을 잠근다. 참가자 쪽 신청·재신청·수정은 질문을 읽기 전에 신청서 행을 공유 잠금(`FOR SHARE`)으로 잡아, 이동이 끝난 뒤 새 범위로 검사받거나 이동보다 먼저 끝나 함께 옮겨진다. 참가자끼리는 서로 기다리지 않는다(위 결정 표 3의 "같은 순간 신청 하나가 옛 기간 답으로 남는" 경합을 이 명령에서는 닫는다).
+4. **옮기는 순서.** 행사 기간을 저장하고, 신청서 설정이 있으면 일차 표를 그대로 둔 채 설정 저장을 한 번 더 한다(§3과 같은 길, 잠긴 신청서여도 일수가 같아 질문 유형·조건·보기 id가 바뀌지 않는다). 그다음 현재 신청(`SUBMITTED`·`WITHDRAWN`)의 도착·출발 시각 답을 옮긴다. 취소된 신청도 다시 신청하면 그 답이 돌아오므로 현재 답으로 본다.
+5. **알림.** 기존 `SCHEDULE_CHANGED`(일정 화면으로 감, 웹 푸시 대상)를 다시 쓴다. 제목 "행사 날짜가 바뀌었어요", 본문 "2월 26일 (금) ~ 2월 28일 (일)". 받는 사람은 `SUBMITTED` 신청이 있는 참가자 전부(공지 대상 "전체"와 같다). 참가자 피드 `home`·`schedule`이 오른다. 공개된 일정은 다시 공개하지 않아도 새 날짜로 보인다(§7).
+6. **이력.** 감사 기록 `EVENT_DATES_SHIFTED`에 옮긴 사람·시각(행의 열), 전후 기간, 일수 차이, 옮긴 답 수, 알림 수를 남긴다. 행사 "기록"(DEC-094)에 한 줄 "행사 날짜 이동 · 1/22~1/24 → 2/26~2/28"이 "공개" 묶음으로 보인다. 참가자 답에는 새 판을 만들지 않는다(참가자가 고친 것이 아니고, 판이 늘면 "신청 수정" 알림·기록이 사람 수만큼 생긴다).
+7. **화면.** 신청서가 잠긴(신청이 들어온) 행사의 행사 정보에서 기간 칸은 시작일 하나와 "날짜 옮기기" 버튼이다. 시작일을 고르면 종료일이 같은 일수로 따라 보인다. 버튼은 확인 창을 열고, 창에는 "1월 22일 (금) ~ 1월 24일 (일) → 2월 26일 (금) ~ 2월 28일 (일)"과 "일정·신청 답이 함께 옮겨지고 참가자에게 알림이 가요." 한 줄, "옮기기"·"취소"다. 체크인이 시작된 행사는 "체크인이 시작돼서 날짜를 옮길 수 없어요."를 보인다. 장소는 지금처럼 "저장"으로 따로 저장한다. 신청이 없는 행사는 지금 화면 그대로다.
+
+#### 판단 (가장 작고 안전한 쪽, PR에서 확인)
+
+| # | 질문 | 고른 것 | 다른 선택지 | 영향 |
+|---|---|---|---|---|
+| 1 | 신청 기간(여는·닫는 시각)도 옮기나 | 그대로 | 같은 일수만큼 옮김 | 여는 시각이 지난 신청을 옮기면 다시 "예약"이 되어 받던 신청이 멈출 수 있다. 종료일 기준 닫힘은 저절로 따라간다. 필요하면 운영자가 신청 설정에서 고친다 |
+| 2 | 지난 판 답과 수정 이력 | 그대로, 이동은 기록 한 줄 | 모두 옮김 | 참가자 상세의 지난 판은 옛 날짜로 보인다(그때 받은 답) |
+| 3 | 직접 만든 날짜 질문 | 그대로 | 범위 안이면 옮김 | 행사 일정과 관련된 직접 질문이면 운영자가 범위를 고쳐야 한다 |
+| 4 | 알림 종류 | `SCHEDULE_CHANGED` 재사용 | 새 종류 `EVENT_DATES_CHANGED` | 새 종류는 화면 이동·푸시 목록·DB 값이 함께 늘어난다 |
+| 5 | 체크인 기록 기준 | 취소된 것 포함 하나라도 | 지금 체크인된 사람만 | 시험 체크인을 취소해도 막힌다. 행사 전 리허설 데이터는 신청 전에 지운다(운영 기준) |
+
+#### Consequence
+
+서버 `EventDateShiftService`(새), `OperatorFormService.followShift`, `FormRepository.lockForUpdate`·`lockForShare`, `PublicApplicationService.submit`·`ParticipantApplicationService.edit`의 공유 잠금, `AnswerMapper.shiftDates`, `AuditActions.EVENT_DATES_SHIFTED`, 기록 `HistoryQueryMapper`. 계약 [backend/docs/api.md](../../backend/docs/api.md) "`POST …/shift-dates`". 화면 `EventInfoForm`(날짜 옮기기·확인 창), `eventHistory.ts`. 테스트 `EventDateShiftHttpIT`, `EventInfoForm.test.tsx`.
+
 ## DEC-093 — 참가자 화면은 홈 화면에 추가할 수 있고, 서버에 닿지 않으면 이 휴대폰이 마지막으로 받은 홈·일정·공지·도착 QR을 보인다
 
 **Date:** 2026-12-03
