@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
+import { chooseSpace } from "../api/currentSpace";
 import { createQueryClient } from "../api/queryClient";
 import { login, logout } from "../api/session";
 import { INVITATION_STORAGE_KEY, resetInvitationCaptureState, storedInvitationToken } from "../invitationToken";
@@ -76,6 +77,18 @@ describe("space invitation accept", () => {
     ]);
     fireEvent.click(screen.getByRole("link", { name: "행사 목록" }));
     expect(await screen.findByText("행사 목록 화면")).toBeInTheDocument();
+  });
+
+  it("opens the organization just joined instead of the one picked before", async () => {
+    chooseSpace("space-picked-before");
+    const token = seedSpaceInvitation(SPACE, GUEST_EMAIL);
+    await login({ userId: GUEST, email: GUEST_EMAIL });
+    seedToken(token);
+    renderInvite();
+
+    fireEvent.click(await screen.findByRole("button", { name: "초대 수락" }, { timeout: 4000 }));
+    await screen.findByRole("heading", { name: "Local space 조직의 멤버가 됐어요" });
+    expect(localStorage.getItem("scene.currentSpace")).toBe(SPACE);
   });
 
   it("tells an active member they are already in and clears the token", async () => {
