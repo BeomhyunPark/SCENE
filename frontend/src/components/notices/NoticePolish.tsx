@@ -21,7 +21,7 @@ import { noticeShareText } from "./noticeCopy";
 type Text = { title: string; body: string };
 
 /**
- * "다듬기" under the notice body (DEC-099). One press sends the title and body, puts the draft in the
+ * "AI로 다듬기" under the notice body (DEC-099). One press sends the title and body, puts the draft in the
  * fields and shows the group chat text. "되돌리기" brings back what was there before the press.
  * Nothing is saved here: the operator still presses 발행 or 초안으로 저장. No key on the server: no
  * button, nothing else changes.
@@ -100,7 +100,7 @@ export function NoticePolish({
         disabled={disabled || pending || value.body.trim().length === 0}
         onClick={() => void run()}
       >
-        다듬기
+        AI로 다듬기
       </AiButton>
       <AiCreditLine eventId={eventId} />
       {failure ? (

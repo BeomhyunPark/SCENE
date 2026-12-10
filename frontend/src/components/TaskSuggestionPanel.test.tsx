@@ -219,7 +219,7 @@ describe("task suggestions", () => {
   });
 });
 
-describe("추천 받기 (DEC-100)", () => {
+describe("AI에게 추천받기 (DEC-100)", () => {
   const aiAnswer = {
     suggestions: [
       { title: "숙소 예약 확인", checklist: ["인원 전달", "식사 시간"], dueDate: "2027-01-06" },
@@ -234,7 +234,7 @@ describe("추천 받기 (DEC-100)", () => {
     renderTasks(spySuggester(sample).suggester);
     await openPanel();
     await screen.findByRole("checkbox", { name: /차량 배차/ });
-    expect(screen.queryByRole("button", { name: "AI 추천 받기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "AI에게 추천받기" })).not.toBeInTheDocument();
   });
 
   it("fills the list with the answer and creates only the picked ones with checklist and date", async () => {
@@ -242,7 +242,7 @@ describe("추천 받기 (DEC-100)", () => {
     await login({ userId: localUsers[0].userId });
     renderTasks(spySuggester(sample).suggester);
     await openPanel();
-    fireEvent.click(await screen.findByRole("button", { name: "AI 추천 받기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "AI에게 추천받기" }));
     expect(await screen.findByRole("checkbox", { name: /숙소 예약 확인/ })).not.toBeChecked();
     expect(screen.getByText(/1월 6일까지/)).toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: /차량 배차/ })).not.toBeInTheDocument();
@@ -266,11 +266,11 @@ describe("추천 받기 (DEC-100)", () => {
     await login({ userId: localUsers[0].userId });
     renderTasks(spySuggester(sample).suggester);
     await openPanel();
-    fireEvent.click(await screen.findByRole("button", { name: "AI 추천 받기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "AI에게 추천받기" }));
     expect(await screen.findByText("추천을 받지 못했어요. 직접 추가해 주세요.")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /차량 배차/ })).toBeInTheDocument();
     server.use(http.post("/api/v1/operator/events/:eventId/task-suggest", () => HttpResponse.json({ code: "AI_DAILY_LIMIT" }, { status: 429 })));
-    fireEvent.click(screen.getByRole("button", { name: "AI 추천 받기" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI에게 추천받기" }));
     expect(await screen.findByText("오늘은 더 추천받을 수 없어요.")).toBeInTheDocument();
   });
 });

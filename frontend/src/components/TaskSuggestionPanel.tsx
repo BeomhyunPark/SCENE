@@ -57,7 +57,7 @@ export function TaskSuggestionPanel({
   const [added, setAdded] = useState(0);
   const [missed, setMissed] = useState(0);
   const [pending, setPending] = useState(false);
-  // 추천 받기 (DEC-100): a button, only when the server has a key. Its answer takes the list's place.
+  // "AI에게 추천받기" (DEC-100): a button, only when the server has a key. Its answer takes the list's place.
   const aiAvailable = useQuery({
     queryKey: queryKeys.taskSuggest,
     queryFn: ({ signal }) => getTaskSuggestAvailable(signal),
@@ -244,7 +244,7 @@ export function TaskSuggestionPanel({
         </Button>
         {aiAvailable.data === true ? (
           <AiButton type="button" variant="secondary" size={40} loading={asking} disabled={asking} onClick={() => void ask()}>
-            추천 받기
+            AI에게 추천받기
           </AiButton>
         ) : null}
         <Button type="button" variant="tertiary" size={40} onClick={() => setMore((open) => !open)}>
