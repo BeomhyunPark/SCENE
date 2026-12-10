@@ -44,12 +44,27 @@ public class WithdrawnCheckIns {
    */
   public Optional<Instant> cancel(
       UUID spaceId, UUID eventId, UUID participantId, UUID actorId, Instant at) {
+    return cancel(spaceId, eventId, participantId, actorId, at, REASON, KEY_PREFIX);
+  }
+
+  /**
+   * The same cancel with another {@code reason} and server key prefix, for other server-side
+   * cancels such as {@link CheckInReset} (#916). The caller holds the event row lock.
+   */
+  public Optional<Instant> cancel(
+      UUID spaceId,
+      UUID eventId,
+      UUID participantId,
+      UUID actorId,
+      Instant at,
+      String reason,
+      String keyPrefix) {
     CheckIn current = checkIns.findByParticipant(spaceId, eventId, participantId).orElse(null);
     if (current == null || !current.checkedIn()) {
       return Optional.empty();
     }
     UUID checkInId = current.checkInId();
-    if (!checkIns.markCancelled(spaceId, eventId, checkInId, REASON, actorId, at)) {
+    if (!checkIns.markCancelled(spaceId, eventId, checkInId, reason, actorId, at)) {
       throw new IllegalStateException("locked check-in row changed");
     }
     checkIns.saveLog(
@@ -59,15 +74,15 @@ public class WithdrawnCheckIns {
         participantId,
         CheckIn.CANCELLED,
         null,
-        REASON,
-        KEY_PREFIX + UUID.randomUUID(),
+        reason,
+        keyPrefix + UUID.randomUUID(),
         actorId,
         at);
     Map<String, Object> detail = new LinkedHashMap<>();
     detail.put("checkInId", checkInId.toString());
     detail.put("participantId", participantId.toString());
     detail.put("method", null);
-    detail.put("reason", REASON);
+    detail.put("reason", reason);
     auditLogs.save(
         spaceId,
         eventId,

@@ -6,6 +6,7 @@ import app.scene.event.room.RoomViews.Board;
 import app.scene.event.room.RoomViews.BoardVersion;
 import app.scene.event.room.RoomViews.PublishResult;
 import app.scene.event.room.RoomViews.Published;
+import app.scene.event.room.RoomViews.Reset;
 import app.scene.event.room.RoomViews.Reviewed;
 import app.scene.event.room.RoomViews.RoomDeleted;
 import app.scene.event.room.RoomViews.RoomWritten;
@@ -81,6 +82,11 @@ public class RoomController {
   AutoAssigned autoAssign(
       @PathVariable UUID eventId, @RequestBody(required = false) JsonNode body) {
     return rooms.autoAssign(actor(), eventId, body);
+  }
+
+  @PostMapping(BASE + "/room-assignments/reset")
+  Reset reset(@PathVariable UUID eventId, @RequestBody(required = false) JsonNode body) {
+    return rooms.reset(actor(), eventId, body);
   }
 
   @PostMapping(BASE + "/room-assignments/review")

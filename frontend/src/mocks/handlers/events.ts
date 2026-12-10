@@ -22,9 +22,9 @@ import {
 import { addOperator, eventRoleOf, eventsOperatedBy, permissionsFor } from "../taskStore";
 import { eventHasSetup, eventPeriodLocked, followEventPeriod } from "../formStore";
 import { eventDays } from "../formPreset";
-import { cancelAllCheckIns, checkedInCount } from "../checkInStore";
 import { fillScheduleSlots } from "../scheduleStore";
 import { bumpFeed } from "../participantFeedStore";
+import { cancelAllCheckIns, checkedInCount } from "../checkInStore";
 import { notifyOwners } from "../spaceNotificationStore";
 
 const PAGE_SIZE = 50;
@@ -254,6 +254,41 @@ export const eventHandlers = [
     if (periodChanged) {
       followEventPeriod(event.eventId);
       fillScheduleSlots(event.eventId, operator.userId);
+      bumpFeed(event.eventId, "schedule");
+    }
+    return HttpResponse.json(toDetail(event));
+  }),
+  /** Same days at new dates (#916). The mock moves the period and the setup; answers stay as stored. */
+  http.post("/api/v1/operator/events/:eventId/shift-dates", async ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const body = await readJson(request);
+    operatorRequests.push({ method: "POST", url: new URL(request.url).pathname, body });
+    const event = eventById(String(params.eventId));
+    if (!event) return problem(404, "RESOURCE_NOT_FOUND");
+    const perms = permissionsFor(event.eventId, operator.userId, operator.userId);
+    if ("status" in perms) return problem(perms.status, perms.code);
+    if (!perms.effective.includes("EVENT_UPDATE")) return problem(403, "FORBIDDEN");
+    if (!isRecord(body) || !isDate(body.startDate)) return problem(400, "VALIDATION_FAILED", { errors: [{ field: "startDate" }] });
+    if (event.lifecycleStatus === "ENDED") return problem(409, "EVENT_ENDED");
+    if (event.lifecycleStatus === "ARCHIVED") return problem(409, "EVENT_ARCHIVED");
+    if (!event.startDate || !event.endDate) return problem(409, "EVENT_PERIOD_LOCKED", { reason: "NO_PERIOD" });
+    const length = eventDays(event.startDate, event.endDate);
+    if (body.startDate !== event.startDate) {
+      const checkedIn = checkedInCount(event.eventId);
+      if (checkedIn > 0 && body.confirmCheckInReset !== true) {
+        return problem(409, "CONFIRMATION_REQUIRED", { checkedInCount: checkedIn });
+      }
+      cancelAllCheckIns(event.eventId, operator.userId, "행사 날짜 변경");
+      // DEC-111 §7, like DraftReturn: an ACTIVE event whose first day moves past today goes back to DRAFT.
+      if (event.lifecycleStatus === "ACTIVE" && body.startDate > seoulToday()) {
+        setLifecycle(event.eventId, "DRAFT", event.lifecycleVersion + 1);
+      }
+      event.startDate = body.startDate;
+      event.endDate = new Date(Date.parse(body.startDate) + (length - 1) * 86_400_000).toISOString().slice(0, 10);
+      followEventPeriod(event.eventId);
+      bumpFeed(event.eventId, "home");
       bumpFeed(event.eventId, "schedule");
     }
     return HttpResponse.json(toDetail(event));

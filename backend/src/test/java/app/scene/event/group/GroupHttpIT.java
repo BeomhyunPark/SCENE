@@ -757,6 +757,111 @@ class GroupHttpIT {
    * with a personal REVOKE, do not.
    */
   @Test
+  void resetEmptiesTheWorkingCopyInOneWriteAndMayKeepLeadersOrDeleteGroups() throws Exception {
+    World w = world();
+    String g1 = createGroup(w, "1조");
+    String g2 = createGroup(w, "2조");
+    UUID a = w.participant("가", "010-3100-0001", "94");
+    UUID b = w.participant("나", "010-3100-0002", "95");
+    UUID c = w.participant("다", "010-3100-0003", "96");
+    UUID d = w.participant("라", "010-3100-0004", "97");
+    assign(w, change(a, null, g1), change(b, null, g1), change(c, null, g2), change(d, null, g2));
+    ok(leaders(w, g1, 0, b));
+    ok(leaders(w, g2, 0, c));
+    int g1Version = groupVersion(w, g1);
+    int logs = logCount(w);
+
+    // Body first, then a stale board saves nothing.
+    problem(reset(w, "{\"expectedBoardVersion\":0}"), 400, BAD);
+    problem(reset(w, "{\"expectedBoardVersion\":0,\"scope\":\"EVERYTHING\"}"), 400, BAD);
+    problem(
+        reset(w, "{\"expectedBoardVersion\":0,\"scope\":\"PEOPLE\",\"keepLeaders\":\"yes\"}"),
+        400,
+        BAD);
+    long version = boardVersion(w);
+    problem(reset(w, resetBody(version - 1, "PEOPLE", true)), 409, STALE)
+        .andExpect(jsonPath("$.boardVersion").value(version));
+    assertThat(assignmentRows(w)).isEqualTo(4);
+
+    // People only, leaders kept: each group keeps its leader at the top.
+    JsonNode kept = json.readTree(ok(reset(w, resetBody(version, "PEOPLE", true))));
+    assertThat(kept.propertyNames()).containsExactly("unassigned", "deletedGroups", "boardVersion");
+    assertThat(kept.get("unassigned").asInt()).isEqualTo(2);
+    assertThat(kept.get("deletedGroups").asInt()).isZero();
+    assertThat(kept.get("boardVersion").asLong()).isEqualTo(version + 1);
+    JsonNode b1 = board(w);
+    assertThat(groupIds(b1)).containsExactly(g1, g2);
+    assertThat(members(b1, g1)).containsExactly(b);
+    assertThat(members(b1, g2)).containsExactly(c);
+    assertThat(item(b1.get("participants"), b).get("leader").asBoolean()).isTrue();
+    assertThat(item(b1.get("participants"), b).get("position").asInt()).isZero();
+    assertThat(item(b1.get("participants"), a).get("groupId").isNull()).isTrue();
+    assertThat(groupVersion(w, g1)).isEqualTo(g1Version);
+    assertThat(logCount(w)).isEqualTo(logs + 2);
+
+    // Nothing left to take out: no write, same version.
+    JsonNode again = json.readTree(ok(reset(w, resetBody(version + 1, "PEOPLE", true))));
+    assertThat(again.get("unassigned").asInt()).isZero();
+    assertThat(again.get("boardVersion").asLong()).isEqualTo(version + 1);
+
+    // People only, leaders too: groups stay, nobody is in them.
+    JsonNode cleared = json.readTree(ok(reset(w, resetBody(version + 1, "PEOPLE", false))));
+    assertThat(cleared.get("unassigned").asInt()).isEqualTo(2);
+    assertThat(assignmentRows(w)).isZero();
+    assertThat(groupIds(board(w))).containsExactly(g1, g2);
+    assertThat(groupVersion(w, g1)).isEqualTo(g1Version + 1);
+    Map<String, Object> log =
+        jdbc.queryForMap(
+            "SELECT from_group_id, to_group_id, leader_before, cause FROM group_assignment_logs"
+                + " WHERE event_id = ? AND participant_id = ? ORDER BY seq DESC LIMIT 1",
+            w.eventId,
+            b);
+    assertThat(log.get("from_group_id").toString()).isEqualTo(g1);
+    assertThat(log.get("to_group_id")).isNull();
+    assertThat(log.get("leader_before")).isEqualTo(true);
+    assertThat(log.get("cause")).isEqualTo("MOVE");
+
+    // Groups too: keepLeaders does not apply.
+    assign(w, change(a, null, g1), change(c, null, g2));
+    long before = boardVersion(w);
+    JsonNode all = json.readTree(ok(reset(w, resetBody(before, "ALL", true))));
+    assertThat(all.get("unassigned").asInt()).isEqualTo(2);
+    assertThat(all.get("deletedGroups").asInt()).isEqualTo(2);
+    assertThat(all.get("boardVersion").asLong()).isEqualTo(before + 1);
+    assertThat(board(w).get("groups").size()).isZero();
+    assertThat(assignmentRows(w)).isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM group_assignment_logs WHERE event_id = ?"
+                    + " AND cause = 'GROUP_DELETED'",
+                Integer.class,
+                w.eventId))
+        .isEqualTo(2);
+
+    lifecycle(w.eventId, "ENDED");
+    problem(reset(w, resetBody(before + 1, "ALL", false)), 409, "EVENT_ENDED");
+  }
+
+  @Test
+  void resetLeavesTheLatestPublicationUntilTheNextOne() throws Exception {
+    World w = world();
+    String g1 = createGroup(w, "1조");
+    UUID a = w.participant("가", "010-3200-0001", "94");
+    assign(w, change(a, null, g1));
+    ok(
+        write(
+            post(groupsPath(w) + "/publish"),
+            w.owner,
+            "{\"expectedBoardVersion\":" + boardVersion(w) + ",\"confirmUnassigned\":true}"));
+
+    ok(reset(w, resetBody(boardVersion(w), "ALL", false)));
+
+    JsonNode published = json.readTree(ok(get(groupsPath(w) + "/published").cookie(w.owner)));
+    assertThat(published.get("groups").size()).isEqualTo(1);
+    assertThat(board(w).get("publication").get("hasUnpublishedChanges").asBoolean()).isTrue();
+  }
+
+  @Test
   void groupWriteIsOwnerAndManagerByDefaultAndSpaceOwnerOrAdminMayRead() throws Exception {
     World w = world();
     String g1 = createGroup(w, "1조");
@@ -993,6 +1098,20 @@ class GroupHttpIT {
       out.add(UUID.fromString(p.get("participantId").asString()));
     }
     return out;
+  }
+
+  private MockHttpServletRequestBuilder reset(World w, String body) {
+    return write(post(groupsPath(w) + "/reset"), w.owner, body);
+  }
+
+  private static String resetBody(long boardVersion, String scope, boolean keepLeaders) {
+    return "{\"expectedBoardVersion\":"
+        + boardVersion
+        + ",\"scope\":\""
+        + scope
+        + "\",\"keepLeaders\":"
+        + keepLeaders
+        + "}";
   }
 
   private JsonNode assign(World w, String... changes) throws Exception {

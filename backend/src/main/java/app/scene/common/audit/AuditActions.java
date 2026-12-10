@@ -32,6 +32,14 @@ public final class AuditActions {
    */
   public static final String EVENT_RETURNED_TO_DRAFT = "EVENT_RETURNED_TO_DRAFT";
 
+  /**
+   * The event moved to new dates of the same length (#916, DEC-092 Follow-up 2026-12-10). Details
+   * are {@code fromStartDate}, {@code fromEndDate}, {@code startDate}, {@code endDate}, {@code
+   * shiftDays} (negative when moved earlier), {@code movedAnswers} and {@code notified}. Shown in
+   * the event history.
+   */
+  public static final String EVENT_DATES_SHIFTED = "EVENT_DATES_SHIFTED";
+
   /** Details carry the new version only. The retrospective text is never audited. */
   public static final String EVENT_RETROSPECTIVE_UPDATED = "EVENT_RETROSPECTIVE_UPDATED";
 

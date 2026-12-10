@@ -101,6 +101,8 @@ public class PublicApplicationService {
             .findLocation(eventId)
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
     UUID spaceId = location.spaceId();
+    // #916: a date shift moves the questions' ranges and the answers; wait for it to finish.
+    forms.lockForShare(spaceId, eventId, formId);
     FormRow form =
         forms
             .find(spaceId, eventId, formId)

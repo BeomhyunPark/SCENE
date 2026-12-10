@@ -55,6 +55,22 @@ public class FormRepository {
     return Optional.ofNullable(queries.find(FormKey.of(spaceId, eventId, formId)));
   }
 
+  /**
+   * Locks the form row for the date shift (#916). A participant's submit or edit waits for it in
+   * {@link #lockForShare}. Does nothing when there is no such form.
+   */
+  public void lockForUpdate(UUID spaceId, UUID eventId, UUID formId) {
+    queries.lockForUpdate(FormKey.of(spaceId, eventId, formId));
+  }
+
+  /**
+   * Holds the form row for share before a participant's answers are read against the questions
+   * (#916), so a date shift is never half seen. Participants do not wait on each other.
+   */
+  public void lockForShare(UUID spaceId, UUID eventId, UUID formId) {
+    queries.lockForShare(FormKey.of(spaceId, eventId, formId));
+  }
+
   public long count(UUID spaceId, UUID eventId) {
     return queries.countByEvent(EventFormKey.of(spaceId, eventId));
   }

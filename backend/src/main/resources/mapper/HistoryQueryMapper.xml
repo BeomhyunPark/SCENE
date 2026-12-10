@@ -69,12 +69,18 @@
               CASE WHEN l.action LIKE 'NOTICE\_%'
                         AND l.detail->>'noticeId' ~ '^[0-9a-fA-F-]{36}$'
                    THEN (l.detail->>'noticeId')::uuid END,
-              NULL
+              -- #916: the periods before and after, as the two "changed" labels.
+              CASE WHEN l.action = 'EVENT_DATES_SHIFTED' THEN jsonb_build_array(
+                     jsonb_build_object('label',
+                       (l.detail->>'fromStartDate') || '~' || (l.detail->>'fromEndDate')),
+                     jsonb_build_object('label',
+                       (l.detail->>'startDate') || '~' || (l.detail->>'endDate'))) END
        FROM audit_logs l
        WHERE l.event_id = #{eventId} AND l.space_id = #{spaceId}
          AND l.action IN ('GROUPS_PUBLISHED', 'ROOMS_PUBLISHED', 'SCHEDULE_PUBLISHED',
                           'NOTICE_PUBLISHED', 'NOTICE_UPDATED', 'NOTICE_ARCHIVED',
-                          'NOTICE_UNARCHIVED', 'EVENT_RETURNED_TO_DRAFT')
+                          'NOTICE_UNARCHIVED', 'EVENT_DATES_SHIFTED',
+                          'EVENT_RETURNED_TO_DRAFT')
          <include refid="before"><property name="at" value="l.occurred_at"/><property name="id" value="l.id"/></include>
        ORDER BY l.occurred_at DESC, l.id DESC
        LIMIT #{limit})

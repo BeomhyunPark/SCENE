@@ -394,6 +394,64 @@ class LifecycleSplitHttpIT {
     assertThat(kinds).contains("EVENT_RETURNED_TO_DRAFT", "CHECKIN_CANCELLED");
   }
 
+  // §7 on the #916 날짜 옮기기 path: the same return to DRAFT, with the shift's own confirmation.
+  @Test
+  void shiftingAnActiveEventPastTodayReturnsItToDraftToo() throws Exception {
+    on(START);
+    World w = world(START, END);
+    Form form = form(w);
+    ok(activate(w, 0));
+    UUID first = w.applicant(form, "김하늘", "010-1111-2222");
+    UUID second = w.applicant(form, "박하늘", "010-3333-4444");
+    CheckIns.arrive(jdbc, w.spaceId, w.eventId, first, second);
+
+    // Moving earlier keeps the first day behind today: still ACTIVE (check-ins still reset, #916).
+    JsonNode earlier =
+        json.readTree(
+            ok(
+                shift(
+                    w,
+                    "{\"startDate\":\""
+                        + START.minusDays(1)
+                        + "\",\"confirmCheckInReset\":true}")));
+    assertThat(earlier.get("lifecycleStatus").asString()).isEqualTo("ACTIVE");
+    assertThat(lifecycleOf(w)).isEqualTo("ACTIVE");
+    CheckIns.arrive(jdbc, w.spaceId, w.eventId, first, second);
+
+    String later = "{\"startDate\":\"" + START.plusDays(7) + "\"}";
+    JsonNode asked = json.readTree(problem(shift(w, later), 409, "CONFIRMATION_REQUIRED"));
+    assertThat(asked.get("checkedInCount").asInt()).isEqualTo(2);
+    assertThat(lifecycleOf(w)).isEqualTo("ACTIVE");
+
+    JsonNode moved =
+        json.readTree(
+            ok(
+                shift(
+                    w,
+                    "{\"startDate\":\"" + START.plusDays(7) + "\",\"confirmCheckInReset\":true}")));
+    assertThat(moved.get("lifecycleStatus").asString()).isEqualTo("DRAFT");
+    assertThat(moved.get("lifecycleVersion").asInt()).isEqualTo(2);
+    assertThat(checkedIn(w)).isZero();
+    JsonNode audit = returnedAudit(w);
+    assertThat(audit.get("cause").asString()).isEqualTo("START_DATE_MOVED");
+    assertThat(audit.get("startDate").get("to").asString()).isEqualTo(START.plusDays(7).toString());
+    assertThat(audit.get("checkInsCancelled").asInt()).isEqualTo(2);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT (detail->>'cancelledCheckIns')::int FROM audit_logs WHERE event_id = ?"
+                    + " AND action = 'EVENT_DATES_SHIFTED' ORDER BY occurred_at DESC LIMIT 1",
+                Integer.class,
+                w.eventId))
+        .as("the shift's own line counts the same cancels once")
+        .isEqualTo(2);
+    assertThat(
+            count(
+                "SELECT count(*) FROM checkin_logs WHERE event_id = ? AND action = 'CANCELLED'",
+                w.eventId))
+        .as("two from the first shift, two from this one, none twice")
+        .isEqualTo(4);
+  }
+
   private void assertRefused(
       MockHttpServletRequestBuilder request, String reason, String dateKey, String date)
       throws Exception {
@@ -474,6 +532,10 @@ class LifecycleSplitHttpIT {
   private MockHttpServletRequestBuilder command(
       World w, Cookie actor, String command, String body) {
     return write(post("/api/v1/operator/events/" + w.eventId + "/" + command), actor, body);
+  }
+
+  private MockHttpServletRequestBuilder shift(World w, String body) {
+    return write(post("/api/v1/operator/events/" + w.eventId + "/shift-dates"), w.owner, body);
   }
 
   private MockHttpServletRequestBuilder patchEvent(World w, String body) {

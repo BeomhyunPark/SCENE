@@ -38,9 +38,10 @@ describe("행사 정보: 처음 정하는 기간 (#907)", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("저장했어요.");
     expect(eventById(eventId)).toMatchObject({ startDate: "2027-03-05", endDate: "2027-03-07" });
 
-    pick("event-info-end", "2027-03-08");
-    fireEvent.click(screen.getByRole("button", { name: "저장" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("신청이 들어와서 기간을 바꿀 수 없어요.");
+    // From now on the period keeps its length: only the whole period moves (#916).
+    expect(await screen.findByRole("button", { name: "날짜 옮기기" }, { timeout: 4000 })).toBeDisabled();
+    expect(screen.getByLabelText("종료일")).toBeDisabled();
+    expect(document.getElementById("event-info-end-picker")).toBeNull();
     expect(eventById(eventId)?.endDate).toBe("2027-03-07");
   });
 });
