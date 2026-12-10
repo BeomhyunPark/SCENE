@@ -8,6 +8,7 @@ import { historyHandlers } from "./history";
 import { invitationHandlers } from "./invitations";
 import { lifecycleHandlers } from "./lifecycle";
 import { mealCountHandlers } from "./mealCounts";
+import { nameTagHandlers } from "./nameTags";
 import { notificationHandlers } from "./notifications";
 import { retrospectiveHandlers } from "./retrospective";
 import { rosterSheetHandlers } from "./rosterSheet";
@@ -53,6 +54,7 @@ export const handlers = [
   ...participantRoomHandlers,
   ...applicationHandlers,
   ...mealCountHandlers,
+  ...nameTagHandlers,
   ...lifecycleHandlers,
   ...retrospectiveHandlers,
   ...rosterSheetHandlers,

@@ -1,0 +1,140 @@
+/*
+ * 명찰 인쇄 (#963, DEC-113). No dedicated Figma frame (시안 없음). Screen only; print rules are in nameTagPrint.css.
+ * Tokens and the shell are 식수 현황's. The sheets are drawn like the paper: A4 ratio, 2 × 3 tags.
+ */
+
+.name-tags {
+  gap: 16px;
+}
+
+.name-tags p,
+.name-tags h2 {
+  margin: 0;
+}
+
+.name-tags__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.name-tags__select {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+}
+
+.name-tags__count {
+  margin-right: auto;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.name-tags__notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 20px;
+  border-radius: 8px;
+  background: var(--color-bg-brand-subtle);
+  font: var(--scene-body-m);
+}
+
+.name-tags__empty {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.name-tags__sheets {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* One A4 sheet: 2 columns × 3 rows. Phones show one column, the sheet grows downward. */
+.name-tags__sheet {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  width: 100%;
+  max-width: 794px;
+  padding: 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+@media (min-width: 640px) {
+  .name-tags__sheet {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(3, 1fr);
+    aspect-ratio: 210 / 297;
+  }
+}
+
+.name-tag {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 16px;
+  border: 1px dashed var(--color-border-default);
+  background: #ffffff;
+  color: #000000;
+  break-inside: avoid;
+}
+
+.name-tag__text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: center;
+}
+
+.name-tag__name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font: var(--scene-display);
+  font-size: 36px;
+  line-height: 1.15;
+}
+
+.name-tag__facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  margin: 0;
+  font: var(--scene-body-m);
+}
+
+.name-tag__fact {
+  display: flex;
+  gap: 6px;
+}
+
+.name-tag__fact dt {
+  color: #555555;
+}
+
+.name-tag__fact dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.name-tag__qr {
+  width: 112px;
+  height: 112px;
+  flex: none;
+}

@@ -54,6 +54,7 @@ export const queryKeys = {
   rosterSheet: (eventId: string) => ["events", eventId, "roster-sheet"] as const,
   /** 식수 현황 (#454): read again every 10 seconds while visible. */
   mealCounts: (eventId: string) => ["events", eventId, "meal-counts"] as const,
+  nameTags: (eventId: string) => ["events", eventId, "name-tags"] as const,
   application: (eventId: string, applicationId: string) =>
     ["events", eventId, "applications", "detail", applicationId] as const,
   /** Every notice list and detail of an event: one invalidation after any notice write (D3). */

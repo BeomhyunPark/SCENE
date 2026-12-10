@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
 import { ButtonLink } from "./ButtonLink";
-import { FormIcon, PlusIcon } from "./Icon";
+import { FormIcon, PlusIcon, PrintIcon } from "./Icon";
 import { OperatorShell } from "./OperatorShell";
 import { getApplicationTable, type TableRow } from "../api/applications";
 import type { LifecycleStatus } from "../api/events";
@@ -113,6 +113,13 @@ function Applicants({
             </ButtonLink>
             {/* 신청 주소·참가자 주소와 QR (#497): behind one button instead of under the roster. */}
             <AddressButton eventId={eventId} variant="secondary" />
+            {/* 명찰 인쇄 (#963, DEC-113): the printed tags carry every arrival QR, so it needs PARTICIPANT_READ. */}
+            {effective.includes("PARTICIPANT_READ") ? (
+              <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/participants/name-tags`}>
+                <PrintIcon />
+                명찰 인쇄
+              </ButtonLink>
+            ) : null}
           </>
         }
         addAction={
