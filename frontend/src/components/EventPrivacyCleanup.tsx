@@ -41,6 +41,8 @@ function CleanupBody({ event, spaceName, fromSettings }: { event: EventDetail; s
   const state = useQuery({
     queryKey: queryKeys.privacyCleanup(event.eventId),
     queryFn: ({ signal }) => getPrivacyCleanup(event.eventId, signal),
+    // Only the Owner may read it (a Manager gets 403); a Manager sees the Owner notice, not a failed load.
+    enabled: owner.isOwner,
   });
   const [typed, setTyped] = useState("");
   const [failed, setFailed] = useState<string | null>(null);
@@ -82,18 +84,21 @@ function CleanupBody({ event, spaceName, fromSettings }: { event: EventDetail; s
     </OperatorShell>
   );
 
-  if (owner.isPending || state.isPending) return shell(<p className="event-flow__body">불러오는 중이에요.</p>);
-  if (owner.isError || state.isError) {
-    return shell(
-      <>
-        <h2 className="event-flow__title">불러오지 못했어요</h2>
-        <RetryButton onClick={() => Promise.all([owner.reload(), reloadQuery(state)])}>다시 시도</RetryButton>
-      </>,
-    );
-  }
-  if (!owner.isOwner || failed === "forbidden") {
+  const loading = shell(<p className="event-flow__body">불러오는 중이에요.</p>);
+  const loadFailed = shell(
+    <>
+      <h2 className="event-flow__title">불러오지 못했어요</h2>
+      <RetryButton onClick={() => Promise.all([owner.reload(), reloadQuery(state)])}>다시 시도</RetryButton>
+    </>,
+  );
+  if (owner.isPending) return loading;
+  if (owner.isError) return loadFailed;
+  const forbidden = isApiError(state.error) && state.error.status === 403;
+  if (!owner.isOwner || failed === "forbidden" || forbidden) {
     return shell(<p className="event-flow__body">행사 Owner만 지울 수 있어요.</p>);
   }
+  if (state.isPending) return loading;
+  if (state.isError) return loadFailed;
   if (!fromSettings || state.data.participants === 0) return <Navigate to={settings} replace />;
   if (event.lifecycleStatus !== "ENDED" && event.lifecycleStatus !== "ARCHIVED") {
     return shell(<p className="event-flow__body">종료된 행사만 지울 수 있어요.</p>);

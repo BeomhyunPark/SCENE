@@ -494,6 +494,8 @@ describe("group board (#301)", () => {
     seedGroup(EVENT, "1조");
     await openAs(0, "ENDED");
     expect(await screen.findByText("종료된 행사라 조 편성을 바꿀 수 없어요. 편성판은 볼 수 있어요.", {}, WAIT)).toBeInTheDocument();
+    // 공개 is off on an ended event, so the head does not ask for it.
+    expect(screen.queryByText("참가자에게 아직 공개하지 않은 변경이 있어요.")).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "조 추가" })).not.toBeInTheDocument();
   });

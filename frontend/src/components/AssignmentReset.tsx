@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
+import { withJosa } from "./josa";
 import "./AssignmentReset.css";
 
 export type ResetChoice = { scope: "PEOPLE" | "ALL"; keepLeaders: boolean };
@@ -61,7 +62,7 @@ export function AssignmentResetDialog({
       }
     >
       <p className="assignment-reset__summary">
-        {summary} {words.published}은 다시 공개하기 전까지 그대로 보여요.
+        {summary} {withJosa(words.published, "은/는")} 다시 공개하기 전까지 그대로 보여요.
       </p>
       <div className="assignment-reset__options" role="radiogroup" aria-label="초기화 범위">
         <label className="assignment-reset__option">
