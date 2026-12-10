@@ -68,18 +68,30 @@ public class OwnerTransferService {
 
   /**
    * Opens one {@code PENDING} row. The recipient's role and overrides stay as they are. A second
-   * pending row from the same sender fails on {@code owner_transfers_one_pending}.
+   * pending row from the same sender fails on {@code owner_transfers_one_pending}. The sender
+   * cannot be the recipient, and no request opens while the event has a {@code HANDOVER}: either
+   * would let the handover end leave the event without an owner (#1022).
    */
   @Transactional
   public UUID request(UUID spaceId, UUID eventId, UUID fromUserId, UUID toUserId) {
-    if (members.countActive(spaceId, toUserId) == 0) {
+    if (fromUserId.equals(toUserId) || members.countActive(spaceId, toUserId) == 0) {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "toUserId"));
+    }
+    transfers.lockEvent(spaceId, eventId);
+    if (transfers.hasHandover(spaceId, eventId)) {
+      throw new SceneException(ErrorCode.TRANSFER_NOT_PENDING);
     }
     UUID transferId = UUID.randomUUID();
     transfers.insertPending(transferId, spaceId, eventId, fromUserId, toUserId);
     return transferId;
   }
 
+  /**
+   * A {@code PENDING} row is accepted only while its sender is still an event owner and the event
+   * has no running {@code HANDOVER}. A handover past its end does not block (decision D1).
+   * Otherwise it fails as {@code TRANSFER_NOT_PENDING} and stays stored for the sender to cancel or
+   * the recipient to decline (#1022).
+   */
   @Transactional
   public TransferAcceptResult accept(UUID spaceId, UUID transferId, UUID actorUserId) {
     TransferRow row =
@@ -100,6 +112,12 @@ public class OwnerTransferService {
     }
     if (members.countActive(spaceId, actorUserId) == 0) {
       throw new SceneException(ErrorCode.NOT_A_MEMBER);
+    }
+    transfers.lockEvent(spaceId, row.eventId());
+    String senderRole =
+        eventUsers.findRoleForUpdate(spaceId, row.eventId(), row.fromUserId()).orElse(null);
+    if (!OWNER.equals(senderRole) || transfers.hasRunningHandover(spaceId, row.eventId())) {
+      throw new SceneException(ErrorCode.TRANSFER_NOT_PENDING);
     }
     String prior =
         eventUsers.findRoleForUpdate(spaceId, row.eventId(), row.toUserId()).orElse(null);
