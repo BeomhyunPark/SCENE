@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.feature.mapper.EventFeatureMapper">
+
+  <select id="findKeys" resultType="string">
+    SELECT feature
+    FROM event_features
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <insert id="insert">
+    INSERT INTO event_features (space_id, event_id, feature, enabled_by, enabled_at)
+    VALUES (#{spaceId}, #{eventId}, #{feature}, #{enabledBy}, #{enabledAt})
+    ON CONFLICT (space_id, event_id, feature) DO NOTHING
+  </insert>
+
+  <delete id="delete">
+    DELETE FROM event_features
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND feature = #{feature}
+  </delete>
+
+  <insert id="copy">
+    INSERT INTO event_features (space_id, event_id, feature, enabled_by, enabled_at)
+    SELECT space_id, #{eventId}, feature, #{enabledBy}, #{enabledAt}
+    FROM event_features
+    WHERE space_id = #{spaceId} AND event_id = #{sourceEventId}
+  </insert>
+
+</mapper>
