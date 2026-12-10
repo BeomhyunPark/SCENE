@@ -14,6 +14,7 @@ import {
   OPERATOR_COLUMN,
   OPERATOR_ROW,
   type CellFormat,
+  type RosterSheet,
   type SheetDoc,
   type SheetOp,
   type SheetRule,
@@ -53,7 +54,13 @@ export function useRosterSheet({
   const queryClient = useQueryClient();
   const sheet = useQuery({
     queryKey: queryKeys.rosterSheet(eventId),
-    queryFn: ({ signal }) => getRosterSheet(eventId, signal),
+    // A read that started before a save can answer after it (#1030): an older version than the one
+    // shown would bring back cells already saved over, so it is dropped until the next read.
+    queryFn: async ({ signal }) => {
+      const read = await getRosterSheet(eventId, signal);
+      const shown = queryClient.getQueryData<RosterSheet>(queryKeys.rosterSheet(eventId));
+      return shown && shown.version > read.version ? shown : read;
+    },
     enabled: eventId.length > 0,
     // Other operators' cells show up without a reload.
     refetchInterval: 20_000,

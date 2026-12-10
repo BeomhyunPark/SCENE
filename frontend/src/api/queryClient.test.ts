@@ -18,7 +18,7 @@ describe("createQueryClient retries (#1030)", () => {
     const save = new MutationObserver(client, {
       mutationFn: async () => {
         calls += 1;
-        throw new ApiError({ status, code: status === 0 ? "NETWORK_ERROR" : "INTERNAL_ERROR" });
+        throw new ApiError({ status, code: status === 0 ? "NETWORK_ERROR" : "UNEXPECTED" });
       },
     });
 
