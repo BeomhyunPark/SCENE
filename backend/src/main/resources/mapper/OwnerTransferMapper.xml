@@ -44,6 +44,19 @@
     WHERE t.id = #{id} AND t.space_id = #{spaceId} AND t.event_id IS NOT NULL
   </select>
 
+  <!-- Serializes request and accept on one event. Trashed events are locked too. -->
+  <select id="lockEvent" resultType="java.util.UUID">
+    SELECT id FROM events
+    WHERE id = #{eventId} AND space_id = #{spaceId}
+    FOR UPDATE
+  </select>
+
+  <select id="countHandover" resultType="int">
+    SELECT count(*) FROM owner_transfers
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND status = #{handoverStatus}
+    <if test="runningOnly">AND handover_ends_at &gt; now()</if>
+  </select>
+
   <insert id="insertPending">
     INSERT INTO owner_transfers (
       id, space_id, event_id, from_user_id, to_user_id, status, permission_snapshot)
