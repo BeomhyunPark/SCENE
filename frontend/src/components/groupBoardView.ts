@@ -100,7 +100,7 @@ export function filterOptions(participants: BoardParticipant[]) {
     cell: optionsOf(participants, (person) => (person.cell ? { value: person.cell, label: person.cell } : null)),
     newcomer: [
       { value: "yes", label: "예", count: participants.filter((person) => person.newcomer === true).length },
-      { value: "no", label: "아니오", count: participants.filter((person) => person.newcomer === false).length },
+      { value: "no", label: "아니요", count: participants.filter((person) => person.newcomer === false).length },
       { value: NO_ANSWER, label: NO_ANSWER_LABEL, count: participants.filter((person) => person.newcomer === null).length },
     ].filter((option) => option.count > 0),
   };
