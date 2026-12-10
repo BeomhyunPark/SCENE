@@ -614,7 +614,7 @@ class OperatorNotificationHttpIT {
                 write(
                     post("/api/v1/operator/spaces/" + spaceId + "/events"),
                     owner,
-                    "{\"name\":\"수련회\"}")));
+                    "{\"name\":\"수련회\",\"startDate\":\"2060-03-01\",\"endDate\":\"2060-03-03\"}")));
     w.eventId = UUID.fromString(event.get("eventId").asString());
     JsonNode form =
         json.readTree(ok(write(post(w.path("/forms")), owner, "{\"customLabel\":\"식사\"}")));

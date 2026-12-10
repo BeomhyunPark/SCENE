@@ -143,6 +143,61 @@ class EventPeriodPatchHttpIT {
   }
 
   @Test
+  void theFirstPeriodOfAnEventWithoutDatesIsStoredEvenWithApplicationsAndThenLocks()
+      throws Exception {
+    World w = f.world();
+    clearPeriod(w);
+    w.participant("가람");
+    w.participant("나래");
+
+    JsonNode event = ok(w, "{\"startDate\":\"2027-03-05\",\"endDate\":\"2027-03-07\"}");
+
+    assertThat(event.get("startDate").asString()).isEqualTo("2027-03-05");
+    assertThat(storedStart(w)).isEqualTo(LocalDate.parse("2027-03-05"));
+    // The schedule reads its days from the new period.
+    assertThat(w.board().get("startDate").asString()).isEqualTo("2027-03-05");
+    // From now on the dates are the ones the applications were taken under.
+    JsonNode locked =
+        f.body(
+            patchRaw(w, "{\"startDate\":\"2027-03-12\",\"endDate\":\"2027-03-14\"}")
+                .andExpect(status().isConflict()));
+    assertThat(locked.get("code").asString()).isEqualTo("EVENT_PERIOD_LOCKED");
+    assertThat(storedStart(w)).isEqualTo(LocalDate.parse("2027-03-05"));
+  }
+
+  @Test
+  void aPeriodWithOneDateOrAnExistingSetupStaysLockedOnceAnApplicationIsIn() throws Exception {
+    World w = f.world();
+    w.participant("가람");
+    jdbc.update("UPDATE events SET end_date = NULL WHERE id = ?", w.eventId);
+
+    // One date is not "no period": a stored start date may be what the applications went by.
+    patchRaw(w, "{\"startDate\":\"2027-03-05\",\"endDate\":\"2027-03-07\"}")
+        .andExpect(status().isConflict());
+    assertThat(storedStart(w)).isEqualTo(LocalDate.parse("2027-01-22"));
+
+    // No dates but a setup (which only exists for a period) is the same.
+    jdbc.update("UPDATE events SET end_date = DATE '2027-01-24' WHERE id = ?", w.eventId);
+    saveSetup(w, SCHEDULE);
+    clearPeriod(w);
+    patchRaw(w, "{\"startDate\":\"2027-03-05\",\"endDate\":\"2027-03-07\"}")
+        .andExpect(status().isConflict());
+  }
+
+  @Test
+  void theFirstPeriodOfAnEventWithoutApplicationsIsStoredAsBefore() throws Exception {
+    World w = f.world();
+    clearPeriod(w);
+    // No application and no setup: the same save as before this change.
+    ok(w, "{\"startDate\":\"2027-03-05\",\"endDate\":\"2027-03-07\"}");
+    assertThat(storedStart(w)).isEqualTo(LocalDate.parse("2027-03-05"));
+  }
+
+  private void clearPeriod(World w) {
+    jdbc.update("UPDATE events SET start_date = NULL, end_date = NULL WHERE id = ?", w.eventId);
+  }
+
+  @Test
   void aSetupNeedsAtMostTenDaysAndAStaffMemberCannotChangeThePeriod() throws Exception {
     World w = f.world();
     JsonNode longWithoutSetup = ok(w, "{\"startDate\":\"2027-02-01\",\"endDate\":\"2027-02-15\"}");

@@ -210,8 +210,8 @@ function seedEvent(): StoredEvent {
     name: localEvent.name,
     lifecycleStatus: localEvent.lifecycleStatus as LifecycleStatus,
     lifecycleVersion: 0,
-    startDate: null,
-    endDate: null,
+    startDate: "2060-03-01",
+    endDate: "2060-03-03",
     place: null,
     eventType: null,
   };

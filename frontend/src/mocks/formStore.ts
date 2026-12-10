@@ -67,6 +67,7 @@ export type FormFailure = {
   currentStatus?: string;
   warnings?: { openTasks: number };
   opensAt?: string;
+  reason?: string;
 };
 
 let forms: StoredForm[] = [];
@@ -167,6 +168,16 @@ export function readForm(eventId: string, formId: string, actorId: string): Form
   return toDetail(found);
 }
 
+/** #907: opening applications needs both event dates, unless the form is open already (it is not closed by this rule). */
+function needsPeriod(form: StoredForm, event: { startDate: string | null; endDate: string | null } | undefined): boolean {
+  if (registrationOf(form) === "OPEN") return false;
+  return !event?.startDate || !event.endDate;
+}
+
+function periodRequired(): FormFailure {
+  return { status: 409, code: "CONFLICT", reason: "EVENT_PERIOD_REQUIRED" };
+}
+
 export function setAccepting(
   eventId: string,
   formId: string,
@@ -183,6 +194,7 @@ export function setAccepting(
   const event = eventById(eventId);
   const opening = accepting.acceptingApplications === true || accepting.acceptingEdits === true;
   if (opening && event?.lifecycleStatus !== "ACTIVE") return { status: 409, code: "INVALID_STATE_TRANSITION" };
+  if (accepting.acceptingApplications === true && needsPeriod(found, event)) return periodRequired();
   if (accepting.acceptingApplications !== undefined) found.acceptingApplications = accepting.acceptingApplications;
   if (accepting.acceptingEdits !== undefined) found.acceptingEdits = accepting.acceptingEdits;
   if (accepting.acceptingApplications === true) {
@@ -245,7 +257,9 @@ function savePeriod(found: StoredForm, body: Record<string, unknown>): FormDetai
   if (opensAt === null && closesAt === null) {
     found.acceptingApplications = registrationOf(found) === "OPEN";
   } else {
-    if (eventById(found.eventId)?.lifecycleStatus !== "ACTIVE") return { status: 409, code: "INVALID_STATE_TRANSITION" };
+    const event = eventById(found.eventId);
+    if (event?.lifecycleStatus !== "ACTIVE") return { status: 409, code: "INVALID_STATE_TRANSITION" };
+    if (needsPeriod(found, event)) return periodRequired();
     found.acceptingApplications = true;
   }
   found.opensAt = seoul(opensAt);
@@ -398,6 +412,9 @@ export function followEventPeriod(eventId: string): void {
 
 /** Whether the event's form has an application, which locks its period (DEC-068, DEC-092). */
 export function eventPeriodLocked(eventId: string): boolean {
+  // #907: the first period of an event with no dates and no setup is stored whatever the form has.
+  const event = eventById(eventId);
+  if (event && !event.startDate && !event.endDate && !eventHasSetup(eventId)) return false;
   return forms.some((form) => form.eventId === eventId && form.submitted > 0);
 }
 
