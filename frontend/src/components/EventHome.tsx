@@ -18,6 +18,7 @@ import { OperatorShell } from "./OperatorShell";
 import { eventContext, lifecycleLabel } from "./eventFormat";
 import { StaffNoticesCard } from "./notices/StaffNoticesCard";
 import { EventStartButton } from "./EventStartButton";
+import { fieldCounts } from "./fieldState";
 import { predictActivationBlock } from "./eventStart";
 import { localDate } from "./participant/scheduleNow";
 import { useEventOwner } from "./useEventOwner";
@@ -253,7 +254,10 @@ function SummaryCards({ event }: { event: EventDetail }) {
     else if (block === "BEFORE_START_DATE" && startDate) field = { value: `${monthDay(startDate)}부터`, detail: "체크인할 수 있어요" };
     else field = { value: "날짜 없음", detail: "날짜를 정하면 체크인할 수 있어요" };
   } else if (checkIns.data) {
-    field = { value: `${checkIns.data.checkedIn} / ${checkIns.data.total}`, detail: `미도착 ${checkIns.data.notCheckedIn}` };
+    // The 현장 운영 chips' split (fieldCounts), so 미도착 is the same number on both screens.
+    const counts = fieldCounts(checkIns.data);
+    const detail = `미도착 ${counts.absent}${counts.expected > 0 ? ` · 도착 예정 ${counts.expected}` : ""}`;
+    field = { value: `${counts.arrived} / ${counts.all}`, detail };
   }
   const cells = 3 + (active ? 1 : 0) + (features.has("tasks") ? 1 : 0);
 
