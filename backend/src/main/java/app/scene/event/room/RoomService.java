@@ -589,12 +589,17 @@ public class RoomService {
     }
 
     Map<UUID, List<String>> members = new HashMap<>();
+    Map<UUID, Set<UUID>> memberGroups = new HashMap<>();
     List<RoomAutoPlan.Person> candidates = new ArrayList<>();
     Map<UUID, Facts> byId = new HashMap<>();
     for (Facts person : active) {
       PersonRow row = person.row();
       if (row.roomId() != null) {
         members.computeIfAbsent(row.roomId(), id -> new ArrayList<>()).add(person.genderId());
+        UUID memberGroup = groupOf.get(row.participantId());
+        if (memberGroup != null) {
+          memberGroups.computeIfAbsent(row.roomId(), id -> new HashSet<>()).add(memberGroup);
+        }
       } else if (person.lodging() != Lodging.NOT_LODGING) {
         UUID groupId = groupOf.get(row.participantId());
         candidates.add(
@@ -615,7 +620,8 @@ public class RoomService {
               room.sortOrder(),
               room.capacity(),
               room.genderOptionId(),
-              members.getOrDefault(room.roomId(), List.of())));
+              members.getOrDefault(room.roomId(), List.of()),
+              memberGroups.getOrDefault(room.roomId(), Set.of())));
     }
     RoomAutoPlan.Result plan = RoomAutoPlan.plan(plannedRooms, candidates);
     if (plan.placements().isEmpty()) {
