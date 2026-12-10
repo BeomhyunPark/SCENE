@@ -3,6 +3,7 @@ import { currentOperator } from "./session";
 import { csrfMatches } from "../csrf";
 import { problem } from "../problem";
 import type { EventListItem } from "../../api/events";
+import { EVENT_FEATURES } from "../../api/eventFeatures";
 import {
   addEvent,
   eventById,
@@ -43,6 +44,16 @@ function byListOrder(
 }
 
 export const eventHandlers = [
+  http.get("/api/v1/operator/events/:eventId/features", ({ params }) => {
+    if (!currentOperator()) return problem(401, "AUTHENTICATION_REQUIRED");
+    return HttpResponse.json({ features: featuresOf(String(params.eventId)) });
+  }),
+  http.put("/api/v1/operator/events/:eventId/features/:feature", ({ request, params, cookies }) =>
+    featureRoute(request, params, cookies, true),
+  ),
+  http.delete("/api/v1/operator/events/:eventId/features/:feature", ({ request, params, cookies }) =>
+    featureRoute(request, params, cookies, false),
+  ),
   http.get("/api/v1/operator/spaces/:spaceId/events", ({ request, params }) => {
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
@@ -354,7 +365,38 @@ function toDetail(event: StoredEvent) {
     lifecycleVersion: event.lifecycleVersion,
     spaceId: event.spaceId,
     spaceName: spaceNameOf(event.spaceId),
+    features: featuresOf(event.eventId),
   };
+}
+
+/**
+ * Features on per event (#1003, as EventFeatureService): every event starts with all on, like the
+ * server's migration (#1004); turning one off only hides it.
+ */
+const offFeatures = new Map<string, Set<string>>();
+function featuresOf(eventId: string): string[] {
+  const off = offFeatures.get(eventId);
+  return EVENT_FEATURES.filter((feature) => !off?.has(feature));
+}
+export function resetEventFeatures(): void {
+  offFeatures.clear();
+}
+function featureRoute(request: Request, params: Record<string, unknown>, cookies: Record<string, string>, on: boolean) {
+  if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+  const operator = currentOperator();
+  if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+  const eventId = String(params.eventId);
+  const event = eventById(eventId);
+  if (!event) return problem(404, "RESOURCE_NOT_FOUND");
+  if (eventRoleOf(eventId, operator.userId) !== "OWNER") return problem(403, "FORBIDDEN");
+  if (event.lifecycleStatus === "ARCHIVED") return problem(409, "EVENT_ARCHIVED");
+  const feature = String(params.feature);
+  if (!(EVENT_FEATURES as readonly string[]).includes(feature)) return problem(400, "VALIDATION_FAILED");
+  const off = offFeatures.get(eventId) ?? new Set<string>();
+  if (on) off.delete(feature);
+  else off.add(feature);
+  offFeatures.set(eventId, off);
+  return HttpResponse.json({ features: featuresOf(eventId) });
 }
 
 function numberParam(url: URL, name: string): number {

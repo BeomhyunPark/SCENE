@@ -503,3 +503,100 @@ describe("logo goes home", () => {
     expect(event).toHaveTextContent("Local event");
   });
 });
+
+describe("event features (#1005)", () => {
+  const ALL = ["groups", "rooms", "meals", "rides", "checkin", "tasks", "wrapup"];
+
+  /** An event shell whose event answer is already cached with these features on. */
+  function renderEventWith(path: string, features: string[], title = "Local event") {
+    const client = createQueryClient();
+    client.setQueryData(queryKeys.spaces, {
+      items: [{ spaceId: SPACE, name: "Local space", role: "OWNER" }],
+      page: { number: 0, size: 20, totalItems: 1, totalPages: 1 },
+    });
+    client.setQueryData(queryKeys.event("e1"), {
+      eventId: "e1",
+      name: "Local event",
+      lifecycleStatus: "DRAFT",
+      startDate: null,
+      endDate: null,
+      place: null,
+      eventType: null,
+      lifecycleVersion: 0,
+      spaceId: SPACE,
+      spaceName: "Local space",
+      features,
+    });
+    return render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route
+              path="*"
+              element={
+                <OperatorShell title={title} spaceName="Local space" eventName="Local event" eventHref="/events/e1">
+                  <p>본문</p>
+                </OperatorShell>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  }
+
+  function menuLabels() {
+    return sidebar()
+      .getAllByRole("link")
+      .map((link) => link.textContent?.trim())
+      .filter((label) => label && label !== "SCENE");
+  }
+
+  it("shows only the skeleton menus when no feature is on", () => {
+    renderEventWith("/events/e1", []);
+    for (const label of ["홈", "알림", "참가 현황", "일정표", "공지", "운영자", "기록", "설정"]) {
+      expect(sidebar().getByRole("link", { name: label })).toBeInTheDocument();
+    }
+    for (const label of ["준비 업무", "현장 운영", "식수 현황", "조 편성", "숙소", "차량"]) {
+      expect(sidebar().queryByRole("link", { name: label })).not.toBeInTheDocument();
+    }
+  });
+
+  it("keeps every menu, in the same order, when every feature is on (1월 수련회)", () => {
+    renderEventWith("/events/e1", ALL);
+    const all = menuLabels();
+    cleanup();
+    renderAt("/events/e1");
+    expect(menuLabels()).toEqual(all);
+    expect(all).toEqual(expect.arrayContaining(["준비 업무", "현장 운영", "식수 현황", "조 편성", "숙소", "차량"]));
+  });
+
+  it("shows a menu once its feature is on", () => {
+    renderEventWith("/events/e1", ["rooms"]);
+    expect(sidebar().getByRole("link", { name: "숙소" })).toHaveAttribute("href", "/events/e1/rooms");
+    expect(sidebar().queryByRole("link", { name: "조 편성" })).not.toBeInTheDocument();
+  });
+
+  it("puts 일정표 in the phone bar when 현장 운영 is off", () => {
+    renderEventWith("/events/e1", []);
+    const bar = within(screen.getByRole("navigation", { name: "주요 메뉴" }));
+    expect(bar.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["홈", "/events/e1"],
+      ["일정표", "/events/e1/schedule"],
+      ["참가 현황", "/events/e1/participants"],
+      ["알림", "/events/e1/notifications"],
+    ]);
+  });
+
+  it("tells a typed address of a feature that is off, instead of its page", () => {
+    renderEventWith("/events/e1/groups", ["rooms"], "조 편성");
+    expect(screen.getByRole("heading", { name: "조 편성 기능은 꺼져 있어요" })).toBeInTheDocument();
+    expect(screen.queryByText("본문")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "행사로 돌아가기" })).toHaveAttribute("href", "/events/e1");
+  });
+
+  it("opens the page as before when its feature is on", () => {
+    renderEventWith("/events/e1/groups", ["groups"], "조 편성");
+    expect(screen.getByText("본문")).toBeInTheDocument();
+  });
+});

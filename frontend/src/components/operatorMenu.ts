@@ -13,6 +13,7 @@ import gear from "../assets/event-nav/gear.svg";
 import bed from "../assets/event-nav/bed.svg";
 import bus from "../assets/event-nav/bus.svg";
 import clockCounter from "../assets/event-nav/clock-counter.svg";
+import type { EventFeature } from "../api/eventFeatures";
 
 export function matchesPath(pathname: string, href?: string): boolean {
   if (!href) return false;
@@ -70,6 +71,11 @@ export type OperatorMenu = {
    * only role that receives them, so the menu shows 알림 for them alone; `badge` is the unread count.
    */
   orgNotifications?: { badge: string | null };
+  /**
+   * Features turned on for this event (#1005). Menus of a feature that is off are left out; the
+   * skeleton (홈·참가 현황·일정표·공지·운영자·설정, with 알림·기록) always shows. Absent means all on.
+   */
+  features?: ReadonlySet<EventFeature>;
 };
 
 /** Stable keys let the phone bottom bar (#368) pick its shortcuts out of the same menu. */
@@ -141,18 +147,21 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
     },
   ];
   if (eventHref) {
+    // 뼈대 6메뉴 (#1005): every event has 참가 현황·일정표·공지·운영자 (with 홈 and 설정); the rest show
+    // only when that feature is on, in the order they had before so a fully on event looks the same.
+    const on = (feature: EventFeature) => !menu.features || menu.features.has(feature);
+    const optional = (feature: EventFeature, entry: MenuItem) => (on(feature) ? [entry] : []);
     sections.push({
       label: "행사 운영",
       items: [
-        // 준비 업무·참가 현황 always show (#517): the menu is the same in every tab, device and screen.
-        item("tasks", "준비 업무", clipboard, `${eventHref}/tasks`),
+        ...optional("tasks", item("tasks", "준비 업무", clipboard, `${eventHref}/tasks`)),
         item("participants", "참가 현황", address, `${eventHref}/participants`),
-        item("field", "현장 운영", chartLine, `${eventHref}/field`),
+        ...optional("checkin", item("field", "현장 운영", chartLine, `${eventHref}/field`)),
         // 식수 현황 (#454, DEC-089 §11): its own page next to 현장 운영, read on a phone before each meal.
-        item("meals", "식수 현황", note, `${eventHref}/meals`),
-        item("groups", "조 편성", people, `${eventHref}/groups`),
-        item("rooms", "숙소", bed, `${eventHref}/rooms`),
-        item("rides", "차량", bus, `${eventHref}/rides`),
+        ...optional("meals", item("meals", "식수 현황", note, `${eventHref}/meals`)),
+        ...optional("groups", item("groups", "조 편성", people, `${eventHref}/groups`)),
+        ...optional("rooms", item("rooms", "숙소", bed, `${eventHref}/rooms`)),
+        ...optional("rides", item("rides", "차량", bus, `${eventHref}/rides`)),
         item("schedule", "일정표", calendar, `${eventHref}/schedule`),
         item("notices", "공지", envelope, `${eventHref}/notices`),
         item("operators", "운영자", briefcase, `${eventHref}/operators`),
@@ -176,7 +185,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
  * Phone bottom bar shortcuts (#368): what operators check most, picked from the same menu so labels,
  * addresses and the current page match the sidebar. Outside an event only organization menus
  * (행사 · 알림 · 조직, #376, #625; 알림 only for an OWNER, #604); inside an event 홈 · 현장 운영 · 참가
- * 현황 · 알림. Inside an event 알림 is that event's list with the unread badge (#436). Everything else
+ * 현황 · 알림, with 일정표 in place of 현장 운영 when that feature is off (#1005). Inside an event 알림 is that event's list with the unread badge (#436). Everything else
  * is in 전체 메뉴.
  */
 export function bottomNavItems(menu: OperatorMenu, pathname: string): MenuItem[] {
@@ -187,5 +196,7 @@ export function bottomNavItems(menu: OperatorMenu, pathname: string): MenuItem[]
       return found ? [found] : [];
     });
   if (!menu.eventName) return pick(["events", "notifications", "organization"]);
-  return pick(["event", "field", "participants", "notifications"]);
+  // 현장 운영 off (#1005): 일정표 takes its place, so the bar keeps four shortcuts.
+  const second = all.some((item) => item.key === "field") ? "field" : "schedule";
+  return pick(["event", second, "participants", "notifications"]);
 }

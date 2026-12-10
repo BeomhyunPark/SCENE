@@ -1,3 +1,4 @@
+import { enabledFeatures } from "../api/eventFeatures";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import type { EventDetail } from "../api/events";
@@ -87,7 +88,7 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
         {!owner.isPending && !owner.isError && status === "ARCHIVED" ? (
           <p className="event-flow__body">보관된 행사예요. 읽을 수만 있어요.</p>
         ) : null}
-        {status === "ENDED" || status === "ARCHIVED" ? (
+        {(status === "ENDED" || status === "ARCHIVED") && enabledFeatures(event).has("wrapup") ? (
           <ButtonLink variant="secondary" size={40} to={`/events/${event.eventId}/retrospective`}>
             회고 보기
           </ButtonLink>
