@@ -431,7 +431,7 @@
   background: var(--color-bg-canvas);
 }
 
-/* "다듬기" (DEC-099): one button under the body, one result line, the group chat text. */
+/* "AI로 다듬기" (DEC-099): one button under the body, one result line, the group chat text. */
 .notice-polish {
   display: flex;
   flex-direction: column;
