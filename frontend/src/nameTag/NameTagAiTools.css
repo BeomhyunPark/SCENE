@@ -1,0 +1,136 @@
+/* AI 명찰 대화 상자 (#990). */
+.nta__off {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--scene-body-s);
+}
+
+.nta__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(11 26 30 / 40%);
+}
+
+.nta__dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(560px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 24px;
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 8px 32px rgb(11 26 30 / 24%);
+}
+
+.nta__title {
+  margin: 0;
+  font: var(--scene-title);
+}
+
+.nta__photos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.nta__photo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  cursor: pointer;
+}
+
+.nta__photo img,
+.nta__photo-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 200px;
+  border: 1px dashed var(--color-border-field-hover);
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+  object-fit: contain;
+  color: var(--color-text-brand);
+}
+
+.nta__photo input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.nta__photo:focus-within img,
+.nta__photo:focus-within .nta__photo-empty {
+  outline: 2px solid var(--color-focus-ring);
+}
+
+.nta__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.nta__field input {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+}
+
+.nta__error {
+  margin: 0;
+  color: var(--color-danger-fg);
+  font: var(--scene-body-m);
+}
+
+.nta__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.nta__drafts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.nta__draft {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-s);
+  cursor: pointer;
+}
+
+.nta__draft:hover {
+  border-color: var(--color-border-selected);
+}
+
+.nta__thumb {
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+}

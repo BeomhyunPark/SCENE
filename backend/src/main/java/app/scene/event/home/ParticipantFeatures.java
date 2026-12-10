@@ -1,11 +1,15 @@
 package app.scene.event.home;
 
 import app.scene.event.EventType;
+import app.scene.event.feature.EventFeature;
 import app.scene.event.feed.FeedVersions;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.Set;
 
 /**
- * Which participant areas are on (DEC-080 §2). Before I5 ({@code event_features}) two rules decide:
+ * Which participant areas are on (DEC-080 §2, DEC-120). The operator's stored feature comes first:
+ * a feature that is off ({@code event_features}) hides its area, whatever is published. A feature
+ * that is on shows its area by the two rules below, as before #1003:
  *
  * <ol>
  *   <li>Event type default: {@code RETREAT} and {@code CAMP} turn {@code groups} and {@code rooms}
@@ -21,7 +25,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * Rides (DEC-118 §10, §15) follow rule 2 only, and the key is left out until a publication exists,
  * so an event that does not use vehicles has no trace of them.
  *
- * <p>I5 adds the operator's stored choice in front of rule 1; the answer shape stays.
+ * <p>Every event that existed before #1003 has every feature on (#1004), so its answer is the same
+ * as before. #1007 replaces rule 1 with the stored feature alone. The answer shape stays.
  */
 public record ParticipantFeatures(
     boolean schedule,
@@ -31,15 +36,16 @@ public record ParticipantFeatures(
     @JsonInclude(JsonInclude.Include.NON_NULL) Boolean rides,
     boolean mealOrder) {
 
-  public static ParticipantFeatures of(String eventType, FeedVersions versions) {
+  public static ParticipantFeatures of(
+      String eventType, FeedVersions versions, Set<EventFeature> on) {
     boolean all =
         EventType.RETREAT.name().equals(eventType) || EventType.CAMP.name().equals(eventType);
     return new ParticipantFeatures(
         true,
         true,
-        all || versions.groups() > 0,
-        all || versions.rooms() > 0,
-        versions.rides() > 0 ? Boolean.TRUE : null,
+        on.contains(EventFeature.GROUPS) && (all || versions.groups() > 0),
+        on.contains(EventFeature.ROOMS) && (all || versions.rooms() > 0),
+        on.contains(EventFeature.RIDES) && versions.rides() > 0 ? Boolean.TRUE : null,
         versions.mealOrder() > 0);
   }
 }

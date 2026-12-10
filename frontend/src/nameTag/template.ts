@@ -1,0 +1,172 @@
+/**
+ * 명찰 템플릿 (#990, DEC-119 Follow-up, backend/docs/api.md "명찰 템플릿"). The same shape the server checks
+ * (`NameTagTemplateSchema`): mm from the card's top left corner, two sides, five element types, and text with
+ * known variables only. One renderer (`NameTagCard`) draws it for the editor, the preview and the print.
+ */
+import type { NameTag } from "../api/nameTags";
+
+export type FontKey = "gothic" | "myeongjo" | "display";
+export type Align = "left" | "center" | "right";
+export type ImageRole = "background" | "logo" | "image";
+
+type Box = { id: string; x: number; y: number; w: number; h: number };
+
+export type TextElement = Box & {
+  type: "text";
+  text: string;
+  font: FontKey;
+  size: number;
+  weight: 400 | 700 | 900;
+  color: string;
+  letterSpacing: number;
+  lineHeight: number;
+  align: Align;
+  fit: boolean;
+};
+export type ImageElement = Box & { type: "image"; src: string | null; role: ImageRole; fit: "cover" | "contain"; opacity: number };
+export type LineElement = Box & { type: "line"; color: string; thickness: number };
+export type RectElement = Box & { type: "rect"; fill: string; stroke: string; strokeWidth: number; radius: number };
+export type TimetableElement = Box & { type: "timetable"; size: number; color: string; startHour: number; endHour: number };
+export type Element = TextElement | ImageElement | LineElement | RectElement | TimetableElement;
+export type ElementType = Element["type"];
+
+export type Side = { background: string; elements: Element[] };
+export type SideKey = "front" | "back";
+export type Template = { schema: 1; card: { widthMm: number; heightMm: number }; front: Side; back: Side };
+
+export const CARD_MIN = 30;
+export const CARD_MAX = 200;
+export const ELEMENTS_MAX = 60;
+export const TEXT_MAX = 300;
+export const IMAGE_BYTES_MAX = 1_500_000;
+
+export const FONT_FAMILY: Record<FontKey, string> = {
+  gothic: "'Noto Sans KR', sans-serif",
+  myeongjo: "'Noto Serif KR', serif",
+  display: "'Black Han Sans', 'Noto Sans KR', sans-serif",
+};
+export const FONT_LABEL: Record<FontKey, string> = { gothic: "고딕", myeongjo: "명조", display: "굵은 제목" };
+
+export type CardPreset = { key: string; label: string; widthMm: number; heightMm: number };
+export const CARD_PRESETS: readonly CardPreset[] = [
+  { key: "a6", label: "A6 세로 105×148", widthMm: 105, heightMm: 148 },
+  { key: "card", label: "명함 90×55", widthMm: 90, heightMm: 55 },
+  { key: "wide", label: "가로 100×70", widthMm: 100, heightMm: 70 },
+];
+
+/** The variables a text may hold, in the order the editor offers them. */
+export const VARIABLES = ["이름", "조", "역할", "조 역할", "또래", "행사 이름", "조직 이름"] as const;
+export type Variable = (typeof VARIABLES)[number];
+
+export type TagValues = Record<Variable, string>;
+
+const ROLE_LABEL: Record<string, string> = { LEADER: "조장", DEPUTY: "부조장" };
+
+/** What the variables say for one participant (or a made-up one in the editor). */
+export function valuesOf(tag: Pick<NameTag, "name" | "cohort" | "group" | "role">, eventName: string, spaceName: string): TagValues {
+  const group = tag.group?.name ?? "";
+  const role = tag.role ? (ROLE_LABEL[tag.role] ?? "") : "";
+  return {
+    이름: tag.name,
+    조: group,
+    역할: role,
+    "조 역할": [group, role].filter(Boolean).join(" "),
+    또래: tag.cohort ?? "",
+    "행사 이름": eventName,
+    "조직 이름": spaceName,
+  };
+}
+
+const VARIABLE = /\{([^{}]*)\}/g;
+
+/** Fills `{이름}` and the like. An unknown `{…}` stays as typed (the server refuses to save it). */
+export function fill(text: string, values: TagValues | null): string {
+  if (!values) return text;
+  return text.replace(VARIABLE, (whole, name: string) => (name in values ? values[name as Variable] : whole));
+}
+
+export function unknownVariables(text: string): string[] {
+  return [...text.matchAll(VARIABLE)].map((m) => m[1]).filter((name) => !(VARIABLES as readonly string[]).includes(name));
+}
+
+export function emptyTemplate(widthMm = 105, heightMm = 148): Template {
+  return { schema: 1, card: { widthMm, heightMm }, front: { background: "#ffffff", elements: [] }, back: { background: "#ffffff", elements: [] } };
+}
+
+let counter = 0;
+export function newId(prefix = "e"): string {
+  counter += 1;
+  return `${prefix}${Date.now().toString(36).slice(-4)}${counter.toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+}
+
+/** A new element of `type`, centred on a card of the given size. */
+export function createElement(type: ElementType, card: Template["card"], extra: Partial<Element> = {}): Element {
+  const W = card.widthMm;
+  const H = card.heightMm;
+  const centred = (w: number, h: number) => ({ x: round((W - w) / 2), y: round((H - h) / 2), w, h });
+  const id = newId();
+  switch (type) {
+    case "text":
+      return { id, type, ...centred(Math.min(60, W - 10), 12), text: "글자", font: "gothic", size: 16, weight: 700, color: "#111111", letterSpacing: 0, lineHeight: 1.2, align: "center", fit: false, ...(extra as Partial<TextElement>) };
+    case "image":
+      return { id, type, ...centred(Math.min(30, W - 10), Math.min(20, H - 10)), src: null, role: "image", fit: "contain", opacity: 1, ...(extra as Partial<ImageElement>) };
+    case "line":
+      return { id, type, ...centred(Math.min(70, W - 10), 1), color: "#1f2a5a", thickness: 0.4, ...(extra as Partial<LineElement>) };
+    case "rect":
+      return { id, type, ...centred(Math.min(40, W - 10), Math.min(25, H - 10)), fill: "#e8f1f8", stroke: "none", strokeWidth: 0, radius: 2, ...(extra as Partial<RectElement>) };
+    case "timetable":
+      return { id, type, x: 3, y: 3, w: round(W - 6), h: round(H - 6), size: 6, color: "#000000", startHour: 7, endHour: 26, ...(extra as Partial<TimetableElement>) };
+  }
+}
+
+export function round(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/** Keeps a box inside the card (the server refuses one outside). */
+export function fitInside<T extends Element>(element: T, card: Template["card"]): T {
+  const w = clamp(element.w, 0.5, card.widthMm);
+  const h = clamp(element.h, 0.1, card.heightMm);
+  return { ...element, w: round(w), h: round(h), x: round(clamp(element.x, 0, card.widthMm - w)), y: round(clamp(element.y, 0, card.heightMm - h)) };
+}
+
+/** A new card size: every element is pulled inside (and shrunk if it no longer fits). */
+export function resizeCard(template: Template, widthMm: number, heightMm: number): Template {
+  const card = { widthMm: round(clamp(widthMm, CARD_MIN, CARD_MAX)), heightMm: round(clamp(heightMm, CARD_MIN, CARD_MAX)) };
+  const side = (s: Side): Side => ({ ...s, elements: s.elements.map((e) => fitInside(e, card)) });
+  return { ...template, card, front: side(template.front), back: side(template.back) };
+}
+
+/** Reads what the server sent (already checked there). Anything off is dropped, never thrown. */
+export function parseTemplate(value: unknown): Template | null {
+  if (!isRecord(value) || value.schema !== 1 || !isRecord(value.card)) return null;
+  const width = num(value.card.widthMm);
+  const height = num(value.card.heightMm);
+  if (width === null || height === null) return null;
+  const side = (raw: unknown): Side => {
+    const s = isRecord(raw) ? raw : {};
+    const elements = Array.isArray(s.elements) ? s.elements.filter((e): e is Element => isRecord(e) && typeof e.id === "string" && typeof e.type === "string") : [];
+    return { background: typeof s.background === "string" ? s.background : "#ffffff", elements };
+  };
+  return { schema: 1, card: { widthMm: width, heightMm: height }, front: side(value.front), back: side(value.back) };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function num(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** The made-up person the editor shows before any participant exists. */
+export const SAMPLE_TAG: Pick<NameTag, "name" | "cohort" | "group" | "role"> = {
+  name: "홍길동",
+  cohort: "00",
+  group: { groupId: "sample", name: "1조" },
+  role: "LEADER",
+};

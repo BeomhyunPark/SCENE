@@ -13,6 +13,7 @@ import app.scene.event.audience.AudienceType;
 import app.scene.event.audience.ParticipantAudience;
 import app.scene.event.checkin.CheckInReset;
 import app.scene.event.dateshift.mapper.EventDateShiftMapper;
+import app.scene.event.feature.EventFeatureRepository;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.FormPreset;
@@ -78,6 +79,7 @@ public class EventDateShiftService {
   private final Notifications notifications;
   private final AuditLogRepository audit;
   private final JsonMapper json;
+  private final EventFeatureRepository features;
   private final Clock clock;
 
   public EventDateShiftService(
@@ -94,6 +96,7 @@ public class EventDateShiftService {
       Notifications notifications,
       AuditLogRepository audit,
       JsonMapper json,
+      EventFeatureRepository features,
       Clock clock) {
     this.gate = gate;
     this.permissions = permissions;
@@ -108,6 +111,7 @@ public class EventDateShiftService {
     this.notifications = notifications;
     this.audit = audit;
     this.json = json;
+    this.features = features;
     this.clock = clock;
   }
 
@@ -146,7 +150,7 @@ public class EventDateShiftService {
       forms.lockForUpdate(spaceId, eventId, form.id());
     }
     if (shiftDays == 0) {
-      return OperatorEventCommandService.detail(current);
+      return OperatorEventCommandService.detail(current, features);
     }
     int checkedIn = checkInReset.countCheckedIn(spaceId, eventId);
     if (checkedIn > 0 && !parsed.confirmCheckInReset()) {
@@ -207,7 +211,7 @@ public class EventDateShiftService {
         events
             .findProfile(eventId)
             .orElseThrow(() -> new IllegalStateException("event disappeared after the shift"));
-    return OperatorEventCommandService.detail(stored);
+    return OperatorEventCommandService.detail(stored, features);
   }
 
   /** {@code 2월 26일 (금) ~ 2월 28일 (일)}, or one day. */
