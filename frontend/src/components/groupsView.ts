@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-/** 조 편성 보기 (#942): 조별 카드(기존) · 한눈에 보기. 브라우저마다 마지막 선택을 기억한다. */
+/** 조 편성 보기 (#942): 조별 카드(기존) · 간단히 보기(#956에서 "한눈에 보기"를 바꾼 이름, 저장 값 "overview"는 그대로). 브라우저마다 마지막 선택을 기억한다. */
 export type GroupsView = "cards" | "overview";
 
 export const GROUPS_VIEW_KEY = "scene.groups.view";

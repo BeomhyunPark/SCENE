@@ -1479,10 +1479,11 @@ body.event-groups--dragging {
   outline-offset: 2px;
 }
 
+/* 간단히 보기 (#942, #956): 조 열(Figma 272:1053)의 흰 카드·머리 위계를 작게 줄였다. 1440px에서 16개 조가 세 줄. */
 .event-groups__overview {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1491,13 +1492,12 @@ body.event-groups--dragging {
 .event-groups__overview-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   height: 100%;
   box-sizing: border-box;
-  padding: 8px 8px 10px;
   border: 1px solid var(--color-border-default);
   border-radius: 8px;
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-surface);
+  box-shadow: 0 1px 2px var(--color-shadow-raised-sm);
 }
 
 .event-groups__overview-head {
@@ -1505,7 +1505,8 @@ body.event-groups--dragging {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 8px;
-  padding: 0 2px;
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid var(--color-border-default);
   touch-action: pan-y;
 }
 
@@ -1516,77 +1517,219 @@ body.event-groups--dragging {
 .event-groups__overview-title {
   margin: 0;
   color: var(--color-text-primary);
-  font: var(--scene-label-m);
-  font-weight: 700;
+  font: var(--scene-body-m-strong);
 }
 
 .event-groups__overview-size {
-  color: var(--color-text-secondary);
+  color: var(--color-text-tertiary);
   font: var(--scene-caption-s);
 }
 
 .event-groups__overview-members {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 0;
   margin: 0;
-  padding: 0;
+  padding: 4px 6px 6px;
   list-style: none;
 }
 
 .event-groups__overview-member {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 3px;
   min-width: 0;
 }
 
-.event-groups__overview-member .event-groups__role {
+/* 사람 한 줄(조원·미배정 같은 모양): 누르면 인적사항. 배지 → 이름 칸 → 새 → 참석 pill. */
+.event-groups__simple-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 1px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.event-groups__overview-head--drag ~ .event-groups__overview-members .event-groups__simple-person {
+  cursor: grab;
+}
+
+.event-groups__simple-person:hover {
+  background: var(--color-bg-hover-row);
+}
+
+.event-groups__simple-person:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 0;
+}
+
+.event-groups__simple-person .event-groups__role {
   flex: none;
 }
 
 /* 이름은 자르지 않는다: 칸이 좁으면 줄을 바꾼다. */
-.event-groups__overview-member .event-groups__pill-name {
-  padding: 0 4px;
+.event-groups__simple-person .event-groups__pill-name {
+  padding: 0 5px;
 }
 
-.event-groups__overview-member .event-groups__pill-name .event-groups__name {
+.event-groups__simple-person .event-groups__pill-name .event-groups__name {
   overflow: visible;
   font: var(--scene-body-s);
-  line-height: 18px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.event-groups__overview-member.event-groups__member--drop-before::before {
-  top: -3px;
+.event-groups__simple-person .event-groups__newcomer {
+  padding: 0 4px;
 }
 
-/* 부분 참석: 참석 막대의 부분 참석 색(SlotLegend)과 같은 점. */
-.event-groups__overview-partial {
-  display: inline-block;
+.event-groups__simple-attendance {
   flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-attendance-partial);
-  vertical-align: middle;
+  padding: 0 5px;
+  font-size: 10px;
+  line-height: 16px;
 }
 
-.event-groups__legend .event-groups__overview-partial {
-  margin-right: 2px;
+.event-groups__overview-member.event-groups__member--drop-before::before {
+  top: -2px;
 }
 
 .event-groups__overview-empty {
   margin: 0;
-  padding: 0 2px;
+  padding: 10px 12px;
   color: var(--color-text-tertiary);
-  font: var(--scene-caption-s);
+  font: var(--scene-caption-m);
 }
 
-.event-groups__overview-pool {
+/* 미배정 참가자 (Figma 272:1153 트레이의 제목·흰 칸을 이름만 남겨 줄였다). */
+.event-groups__simple-pool {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.event-groups__simple-pool-title {
   margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m-strong);
+}
+
+.event-groups__simple-pool-count {
+  margin-left: 4px;
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}
+
+.event-groups__simple-pool-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-groups__simple-pool-item {
+  padding: 4px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 1px 2px var(--color-shadow-raised-sm);
+}
+
+/* 인적사항 (Figma 272:953 Drawer를 작게): 이름 굵게, 또래·성별 한 줄, pill, 가는 선 아래 라벨·값. */
+.event-groups__person {
+  position: absolute;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 280px;
+  box-sizing: border-box;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 10px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 8px 24px var(--color-shadow-popover);
+}
+
+.event-groups__person:focus {
+  outline: none;
+}
+
+.event-groups__person-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.event-groups__person-head .event-groups__toast-close {
+  margin: -2px -6px 0 0;
   color: var(--color-text-secondary);
-  font: var(--scene-body-m);
+}
+
+.event-groups__person-name {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-heading-s);
+}
+
+.event-groups__person-sub {
+  margin: -6px 0 0;
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}
+
+.event-groups__person-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.event-groups__person-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-default);
+}
+
+.event-groups__person-facts > div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.event-groups__person-facts dt {
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}
+
+.event-groups__person-facts dd {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-body-s-strong);
+  overflow-wrap: anywhere;
+}
+
+.event-groups__person-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.event-groups__person-runs {
+  color: var(--color-text-secondary);
+  font: var(--scene-caption-m);
+}
+
+.event-groups__person-foot {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-default);
+  font: var(--scene-body-s);
 }
