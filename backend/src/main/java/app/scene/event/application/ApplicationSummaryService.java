@@ -44,8 +44,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Operator summary of the event's {@code SUBMITTED} applications (#251, DEC-073). Read access is
- * the same as the application reads: effective {@code EVENT_READ}, or an active space owner or
- * admin. Every lifecycle state reads. No audit row is written, as for the other reads.
+ * effective {@code EVENT_READ}, or an active space owner or admin: counts only, so it does not need
+ * the applicant reads' {@code PARTICIPANT_READ} (#1033). Every lifecycle state reads. No audit row
+ * is written, as for the other reads.
  *
  * <p>Answers are found by the fixed preset keys and option ids (DEC-070). A turned-off question
  * ({@code hidden}) reads as no answer, as on the group board (DEC-072). Missing answers count as

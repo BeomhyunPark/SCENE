@@ -236,11 +236,31 @@ class ApplicationReadHttpIT {
     UUID staffId = user("Plain staff");
     member(event.spaceId, staffId, "MEMBER");
     operator(event.spaceId, event.eventId, staffId, "STAFF");
+    jdbc.update(
+        """
+        INSERT INTO event_user_permissions (
+          space_id, event_id, user_id, permission, effect, granted_by, granted_at)
+        VALUES (?, ?, ?, 'PARTICIPANT_READ', 'GRANT', ?, now())
+        """,
+        event.spaceId,
+        event.eventId,
+        staffId,
+        staffId);
     UUID adminId = user("Contact admin");
     member(event.spaceId, adminId, "ADMIN");
     UUID contactId = user("Contact staff");
     member(event.spaceId, contactId, "MEMBER");
     operator(event.spaceId, event.eventId, contactId, "STAFF");
+    jdbc.update(
+        """
+        INSERT INTO event_user_permissions (
+          space_id, event_id, user_id, permission, effect, granted_by, granted_at)
+        VALUES (?, ?, ?, 'PARTICIPANT_READ', 'GRANT', ?, now())
+        """,
+        event.spaceId,
+        event.eventId,
+        contactId,
+        contactId);
     jdbc.update(
         """
         INSERT INTO event_user_permissions (
@@ -425,6 +445,16 @@ class ApplicationReadHttpIT {
     UUID readerId = user("Memo reader");
     member(event.spaceId, readerId, "MEMBER");
     operator(event.spaceId, event.eventId, readerId, "STAFF");
+    jdbc.update(
+        """
+        INSERT INTO event_user_permissions (
+          space_id, event_id, user_id, permission, effect, granted_by, granted_at)
+        VALUES (?, ?, ?, 'PARTICIPANT_READ', 'GRANT', ?, now())
+        """,
+        event.spaceId,
+        event.eventId,
+        readerId,
+        readerId);
     JsonNode read = json.readTree(ok(read(login(readerId), path, "req-reader")));
     assertThat(read.get("operation").get("memo").asString()).isEqualTo("매니저 메모");
 

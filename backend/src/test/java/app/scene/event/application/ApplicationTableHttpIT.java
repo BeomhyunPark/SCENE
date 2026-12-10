@@ -197,16 +197,19 @@ class ApplicationTableHttpIT {
     UUID staffId = user("Staff");
     member(event.spaceId, staffId, "MEMBER");
     operator(event.spaceId, event.eventId, staffId, "STAFF");
+    effect(event, staffId, "PARTICIPANT_READ", "GRANT");
     UUID adminId = user("Space admin");
     member(event.spaceId, adminId, "ADMIN");
     UUID contactId = user("Contact staff");
     member(event.spaceId, contactId, "MEMBER");
     operator(event.spaceId, event.eventId, contactId, "STAFF");
     effect(event, contactId, "PARTICIPANT_CONTACT_READ", "GRANT");
+    effect(event, contactId, "PARTICIPANT_READ", "GRANT");
     UUID grouperId = user("Group staff");
     member(event.spaceId, grouperId, "MEMBER");
     operator(event.spaceId, event.eventId, grouperId, "STAFF");
     effect(event, grouperId, "GROUP_WRITE", "GRANT");
+    effect(event, grouperId, "PARTICIPANT_READ", "GRANT");
     int audits = auditCount(event.eventId, "APPLICANT_CONTACTS_VIEWED");
 
     JsonNode staff = table(login(staffId), event.eventId);
@@ -314,8 +317,9 @@ class ApplicationTableHttpIT {
       }
     }
     Cookie staff = login(staffId);
-    assertThat(at(staff, "/api/v1/operator/events/" + event.eventId + "/check-in-roster?q=김")
-            .getStatus())
+    assertThat(
+            at(staff, "/api/v1/operator/events/" + event.eventId + "/check-in-roster?q=김")
+                .getStatus())
         .isEqualTo(200);
     assertThat(at(staff, base + "/summary").getStatus()).isEqualTo(200);
 
@@ -354,6 +358,7 @@ class ApplicationTableHttpIT {
     UUID staffId = user("Seen staff");
     member(event.spaceId, staffId, "MEMBER");
     operator(event.spaceId, event.eventId, staffId, "STAFF");
+    effect(event, staffId, "PARTICIPANT_READ", "GRANT");
     Cookie staff = login(staffId);
 
     JsonNode before = table(event.owner, event.eventId).get("rows").get(0);
@@ -390,6 +395,7 @@ class ApplicationTableHttpIT {
     UUID staffId = user("Highlight staff");
     member(event.spaceId, staffId, "MEMBER");
     operator(event.spaceId, event.eventId, staffId, "STAFF");
+    effect(event, staffId, "PARTICIPANT_READ", "GRANT");
     Cookie staff = login(staffId);
 
     // Never opened: 0 (a first application, revision 1, is not an edit and is not highlighted).

@@ -24,16 +24,16 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Operator reads of submitted application source. §7 names {@code APPLICATION_READ} for these
- * routes. That key is already in the permission catalog and is not checked here. Both reads use
- * effective {@code EVENT_READ}, the same allowance as form read. Public submit, revision, and
- * withdraw are elsewhere ({@link ApplicationWithdrawalService}). {@code FORM_CLOSED} and {@code
- * APPLICATION_CLOSED} are not returned. The list writes nothing. The detail sends phone answers
- * only with effective {@code PARTICIPANT_CONTACT_READ}, the applicant table's rule (#308, #332),
- * and then writes one {@code APPLICANT_CONTACTS_VIEWED} audit row ({@code count: 1}, {@code
- * applicationId}) as the stand-in for the {@code CONTACT_VIEW} privacy log. The detail also records
- * the revision the operator opened, so the table's "수정됨" goes away for them (#844). {@code
- * Idempotency-Key} is not read.
+ * Operator reads of submitted application source. The list, the detail and its revisions need
+ * effective {@code PARTICIPANT_READ}, or an active space owner or admin: the key the name tags and
+ * print sheets already use (#1033). {@code APPLICATION_READ} stays in the catalog and is not
+ * checked. Public submit, revision, and withdraw are elsewhere ({@link
+ * ApplicationWithdrawalService}). {@code FORM_CLOSED} and {@code APPLICATION_CLOSED} are not
+ * returned. The list writes nothing. The detail sends phone answers only with effective {@code
+ * PARTICIPANT_CONTACT_READ}, the applicant table's rule (#308, #332), and then writes one {@code
+ * APPLICANT_CONTACTS_VIEWED} audit row ({@code count: 1}, {@code applicationId}) as the stand-in
+ * for the {@code CONTACT_VIEW} privacy log. The detail also records the revision the operator
+ * opened, so the table's "수정됨" goes away for them (#844). {@code Idempotency-Key} is not read.
  */
 @Service
 public class OperatorApplicationService {
@@ -82,7 +82,7 @@ public class OperatorApplicationService {
       List<String> sort,
       List<String> status) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!mayRead(opened, actorId)) {
+    if (!mayReadApplicants(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     PageRequest request = PageRequest.of(page, size);
@@ -104,7 +104,7 @@ public class OperatorApplicationService {
     if (applications.find(spaceId, eventId, applicationId).isEmpty()) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
-    if (!mayRead(opened, actorId)) {
+    if (!mayReadApplicants(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     boolean contactVisible = allows(opened, actorId, Permission.PARTICIPANT_CONTACT_READ);
@@ -180,7 +180,7 @@ public class OperatorApplicationService {
     if (applications.find(spaceId, eventId, applicationId).isEmpty()) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
-    if (!mayRead(opened, actorId)) {
+    if (!mayReadApplicants(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     List<ApplicationRevisionList.Item> items = new ArrayList<>();
@@ -206,9 +206,19 @@ public class OperatorApplicationService {
   }
 
   /**
+   * Effective {@code PARTICIPANT_READ}, or an active space owner or admin (#1033): the table, the
+   * list, the detail and the revisions carry the answers, so they follow the name tags' rule.
+   */
+  boolean mayReadApplicants(EventAccessGate.Opened opened, UUID actorId) {
+    if (allows(opened, actorId, Permission.PARTICIPANT_READ)) {
+      return true;
+    }
+    return opened.membership().seesEveryEvent();
+  }
+
+  /**
    * Effective {@code EVENT_READ}, or an active space owner or admin. This does not insert an
-   * operator row and does not check {@code APPLICATION_READ}. The summary (#251) uses the same
-   * check.
+   * operator row. The counts of the summary (#251) and the meals use it: they carry no answers.
    */
   boolean mayRead(EventAccessGate.Opened opened, UUID actorId) {
     if (allows(opened, actorId, Permission.EVENT_READ)) {
