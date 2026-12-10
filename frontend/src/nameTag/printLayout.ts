@@ -42,11 +42,51 @@ export function printPages<T>(items: readonly T[], card: { widthMm: number; heig
   return pages;
 }
 
-/** The cut lines of a page: every card edge, running the whole page so the marks show in the margin. */
-export function cutLines(grid: Grid, card: { widthMm: number; heightMm: number }): { vertical: number[]; horizontal: number[] } {
-  const vertical: number[] = [];
-  const horizontal: number[] = [];
-  for (let c = 0; c <= grid.cols; c += 1) vertical.push(grid.offsetX + c * card.widthMm);
-  for (let r = 0; r <= grid.rows; r += 1) horizontal.push(grid.offsetY + r * card.heightMm);
-  return { vertical, horizontal };
+export type Segment = { x1: number; y1: number; x2: number; y2: number };
+
+/** How far a crop mark stays off the cards, and its longest length (mm). */
+export const MARK_GAP = 1.5;
+export const MARK_MAX = 6;
+/** A margin narrower than this gets no crop marks: the cards fill the sheet there. */
+const MARK_MIN_ROOM = 3;
+
+/**
+ * The cut guides of a front page (2026-12-10): a faint line along every card edge, inside the block of cards only,
+ * and crop marks in the paper margin around it, in line with each cut. A side where the cards reach the paper's
+ * edge (A6 2 × 2 fills A4) gets no marks, only the lines.
+ */
+export function cutGuides(grid: Grid, card: { widthMm: number; heightMm: number }): { lines: Segment[]; marks: Segment[] } {
+  const left = grid.offsetX;
+  const top = grid.offsetY;
+  const right = left + grid.cols * card.widthMm;
+  const bottom = top + grid.rows * card.heightMm;
+  const xs = Array.from({ length: grid.cols + 1 }, (_, c) => round2(left + c * card.widthMm));
+  const ys = Array.from({ length: grid.rows + 1 }, (_, r) => round2(top + r * card.heightMm));
+  const lines: Segment[] = [
+    ...xs.map((x) => ({ x1: x, y1: top, x2: x, y2: bottom })),
+    ...ys.map((y) => ({ x1: left, y1: y, x2: right, y2: y })),
+  ];
+  const marks: Segment[] = [];
+  // Room between the cards and the paper edge, above/below (for vertical cuts) and beside (for horizontal cuts).
+  const roomY = top;
+  const roomX = left;
+  if (roomY >= MARK_MIN_ROOM) {
+    const length = Math.min(MARK_MAX, roomY - MARK_GAP);
+    for (const x of xs) {
+      marks.push({ x1: x, y1: round2(top - MARK_GAP - length), x2: x, y2: round2(top - MARK_GAP) });
+      marks.push({ x1: x, y1: round2(bottom + MARK_GAP), x2: x, y2: round2(bottom + MARK_GAP + length) });
+    }
+  }
+  if (roomX >= MARK_MIN_ROOM) {
+    const length = Math.min(MARK_MAX, roomX - MARK_GAP);
+    for (const y of ys) {
+      marks.push({ x1: round2(left - MARK_GAP - length), y1: y, x2: round2(left - MARK_GAP), y2: y });
+      marks.push({ x1: round2(right + MARK_GAP), y1: y, x2: round2(right + MARK_GAP + length), y2: y });
+    }
+  }
+  return { lines, marks };
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
 }

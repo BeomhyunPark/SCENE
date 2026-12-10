@@ -26,7 +26,18 @@ export type TextElement = Box & {
 export type ImageElement = Box & { type: "image"; src: string | null; role: ImageRole; fit: "cover" | "contain"; opacity: number };
 export type LineElement = Box & { type: "line"; color: string; thickness: number };
 export type RectElement = Box & { type: "rect"; fill: string; stroke: string; strokeWidth: number; radius: number };
-export type TimetableElement = Box & { type: "timetable"; size: number; color: string; startHour: number; endHour: number };
+/** `fill`·`headFill`·`stroke` came later (2026-12-10); a saved timetable without them reads as the defaults below. */
+export type TimetableElement = Box & {
+  type: "timetable";
+  size: number;
+  color: string;
+  startHour: number;
+  endHour: number;
+  fill: string;
+  headFill: string;
+  stroke: string;
+};
+export const TIMETABLE_COLORS = { fill: "#f3f3f3", headFill: "#eeeeee", stroke: "#999999" } as const;
 export type Element = TextElement | ImageElement | LineElement | RectElement | TimetableElement;
 export type ElementType = Element["type"];
 
@@ -107,7 +118,7 @@ export function createElement(type: ElementType, card: Template["card"], extra: 
   const id = newId();
   switch (type) {
     case "text":
-      return { id, type, ...centred(Math.min(60, W - 10), 12), text: "글자", font: "gothic", size: 16, weight: 700, color: "#111111", letterSpacing: 0, lineHeight: 1.2, align: "center", fit: false, ...(extra as Partial<TextElement>) };
+      return { id, type, ...centred(Math.min(60, W - 10), 12), text: "텍스트", font: "gothic", size: 16, weight: 700, color: "#111111", letterSpacing: 0, lineHeight: 1.2, align: "center", fit: false, ...(extra as Partial<TextElement>) };
     case "image":
       return { id, type, ...centred(Math.min(30, W - 10), Math.min(20, H - 10)), src: null, role: "image", fit: "contain", opacity: 1, ...(extra as Partial<ImageElement>) };
     case "line":
@@ -115,7 +126,7 @@ export function createElement(type: ElementType, card: Template["card"], extra: 
     case "rect":
       return { id, type, ...centred(Math.min(40, W - 10), Math.min(25, H - 10)), fill: "#e8f1f8", stroke: "none", strokeWidth: 0, radius: 2, ...(extra as Partial<RectElement>) };
     case "timetable":
-      return { id, type, x: 3, y: 3, w: round(W - 6), h: round(H - 6), size: 6, color: "#000000", startHour: 7, endHour: 26, ...(extra as Partial<TimetableElement>) };
+      return { id, type, x: 3, y: 3, w: round(W - 6), h: round(H - 6), size: 6, color: "#000000", startHour: 7, endHour: 26, ...TIMETABLE_COLORS, ...(extra as Partial<TimetableElement>) };
   }
 }
 
@@ -149,11 +160,27 @@ export function parseTemplate(value: unknown): Template | null {
   if (width === null || height === null) return null;
   const side = (raw: unknown): Side => {
     const s = isRecord(raw) ? raw : {};
-    const elements = Array.isArray(s.elements) ? s.elements.filter((e): e is Element => isRecord(e) && typeof e.id === "string" && typeof e.type === "string") : [];
+    const elements = Array.isArray(s.elements)
+      ? s.elements.filter((e): e is Element => isRecord(e) && typeof e.id === "string" && typeof e.type === "string").map(withDefaults)
+      : [];
     return { background: typeof s.background === "string" ? s.background : "#ffffff", elements };
   };
   return { schema: 1, card: { widthMm: width, heightMm: height }, front: side(value.front), back: side(value.back) };
 }
+
+/** Fields added after a template was saved get their defaults (no migration). */
+function withDefaults(element: Element): Element {
+  if (element.type !== "timetable") return element;
+  const color = (value: unknown, fallback: string) => (typeof value === "string" && HEX.test(value) ? value : fallback);
+  return {
+    ...element,
+    fill: color(element.fill, TIMETABLE_COLORS.fill),
+    headFill: color(element.headFill, TIMETABLE_COLORS.headFill),
+    stroke: color(element.stroke, TIMETABLE_COLORS.stroke),
+  };
+}
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

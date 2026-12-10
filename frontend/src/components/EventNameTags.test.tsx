@@ -98,7 +98,8 @@ describe("명찰 편집기 screen", () => {
 
     await screen.findByTestId("name-tag-canvas", {}, WAIT);
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
-    chooseOption(screen.getByRole("combobox", { name: "변수 글자" }), "이름");
+    fireEvent.click(screen.getByRole("button", { name: "참가자 정보" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "이름" }));
     expect(canvasText()).toContain("이수아");
     expect(screen.getByText("저장 안 됨")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
@@ -137,6 +138,12 @@ describe("명찰 편집기 screen", () => {
     expect(await screen.findByText(`${total}장 · A4 ${sheets * 2}쪽`)).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "1쪽 앞면" })).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "1쪽 뒷면" })).getAllByRole("img")).toHaveLength(4);
+    // 자르는 선: on the front only, and off with the switch.
+    expect(within(screen.getByRole("region", { name: "1쪽 앞면" })).getByTestId("cut-guides")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "1쪽 뒷면" })).queryByTestId("cut-guides")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "자르는 선" }));
+    expect(screen.queryByTestId("cut-guides")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "자르는 선" }));
 
     expect(optionLabels(screen.getByRole("combobox", { name: "조" }))).toEqual(["전체 조", "1조 2명", "2조 3명"]);
     chooseOption(screen.getByRole("combobox", { name: "조" }), "00000000-0000-4000-8000-00000000a002");

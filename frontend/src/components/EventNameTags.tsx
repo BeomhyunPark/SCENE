@@ -24,6 +24,7 @@ import { ChevronLeftIcon, ChevronRightIcon, PrintIcon } from "./Icon";
 import { OperatorShell } from "./OperatorShell";
 import { RetryButton } from "./RetryButton";
 import { SegmentedControl } from "./SegmentedControl";
+import { Switch } from "./Switch";
 import { Select } from "./Select";
 import "./EventHome.css";
 import "./EventNameTags.css";
@@ -287,6 +288,7 @@ function PrintView({
   const [duplex, setDuplex] = useState<"front" | "both">("both");
   const [groupId, setGroupId] = useState("");
   const [order, setOrder] = useState<Order>("group");
+  const [guides, setGuides] = useState(true);
   const shown = useMemo<PrintTag[]>(() => {
     const list = groupId ? tags.filter((tag) => tag.group?.groupId === groupId) : [...tags];
     if (order === "name") list.sort((a, b) => a.name.localeCompare(b.name, "ko") || a.participantId.localeCompare(b.participantId));
@@ -332,6 +334,7 @@ function PrintView({
             { value: "name", label: "이름순" },
           ]}
         />
+        <Switch checked={guides} onChange={setGuides} label="자르는 선" aria-label="자르는 선" size="s" />
         <span className="name-tags__count">
           {shown.length}장 · A4 {duplex === "both" ? sheets * 2 : sheets}쪽
         </span>
@@ -342,7 +345,7 @@ function PrintView({
       </div>
       {duplex === "both" ? <p className="name-tags__muted ntp-no-print">양면 인쇄는 긴 쪽 넘김으로 하세요.</p> : null}
       {shown.length === 0 ? <p className="name-tags__muted ntp-no-print">인쇄할 참가자가 없어요.</p> : null}
-      <NameTagPrintSheets template={template} tags={shown} duplex={duplex === "both"} timetable={timetable} />
+      <NameTagPrintSheets template={template} tags={shown} duplex={duplex === "both"} timetable={timetable} cutGuides={guides} />
     </div>
   );
 }

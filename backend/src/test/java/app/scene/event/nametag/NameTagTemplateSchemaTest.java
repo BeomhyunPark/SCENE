@@ -55,4 +55,30 @@ class NameTagTemplateSchemaTest {
     }
     assertThatThrownBy(() -> NameTagTemplateSchema.check(many)).hasMessage("back.elements");
   }
+
+  @Test
+  void timetableColoursAreOptionalColours() {
+    // Saved before the colours existed: still valid, and nothing is added (the screen draws the
+    // defaults).
+    ObjectNode old = NameTagTemplateSchema.check(json.readTree(NameTagTemplateHttpIT.template()));
+    var oldTt = old.get("back").get("elements").get(0);
+    assertThat(oldTt.has("fill")).isFalse();
+    assertThat(oldTt.has("headFill")).isFalse();
+    assertThat(oldTt.has("stroke")).isFalse();
+
+    ObjectNode coloured = (ObjectNode) json.readTree(NameTagTemplateHttpIT.template());
+    ObjectNode tt = (ObjectNode) coloured.get("back").get("elements").get(0);
+    tt.put("fill", "#FDE2E4").put("headFill", "#1f2a5a").put("stroke", "#333333");
+    var checked = NameTagTemplateSchema.check(coloured).get("back").get("elements").get(0);
+    assertThat(checked.get("headFill").asString()).isEqualTo("#1f2a5a");
+    assertThat(checked.get("stroke").asString()).isEqualTo("#333333");
+    assertThat(checked.get("fill").asString()).isEqualTo("#fde2e4");
+
+    tt.put("fill", "red");
+    assertThatThrownBy(() -> NameTagTemplateSchema.check(coloured))
+        .hasMessage("back.elements[0].fill");
+    tt.put("fill", "#ffffff").put("stroke", "none");
+    assertThatThrownBy(() -> NameTagTemplateSchema.check(coloured))
+        .hasMessage("back.elements[0].stroke");
+  }
 }

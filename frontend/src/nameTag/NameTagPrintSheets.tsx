@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { NameTagCard } from "./NameTagCard";
-import { A4, cutLines, gridFor, printPages } from "./printLayout";
+import { A4, cutGuides, gridFor, printPages } from "./printLayout";
 import type { TagValues, Template } from "./template";
 import type { TimetableData } from "./timetableLayout";
 import "./nameTagPrint.css";
@@ -10,22 +10,25 @@ export type PrintTag = { key: string; values: TagValues };
 /**
  * 인쇄할 A4 쪽들 (#990). The pages are real A4 in millimetres; on screen they are scaled down to the column width
  * (the print ignores the scale). With `duplex`, every front page is followed by its back page, cards mirrored for a
- * long-edge flip. Cut lines are drawn on the front pages only.
+ * long-edge flip. With `cutGuides`, the front pages get faint cut lines along the card edges and crop marks in the
+ * margin; back pages never do (a line printed on the back would show where the cut misses it).
  */
 export function NameTagPrintSheets({
   template,
   tags,
   duplex,
   timetable,
+  cutGuides: showGuides = true,
 }: {
   template: Template;
   tags: readonly PrintTag[];
   duplex: boolean;
   timetable: TimetableData;
+  cutGuides?: boolean;
 }) {
   const grid = gridFor(template.card);
   const pages = printPages(tags, template.card, duplex);
-  const lines = cutLines(grid, template.card);
+  const guides = cutGuides(grid, template.card);
   const frame = useRef<HTMLDivElement | null>(null);
   const scale = useScaleToWidth(frame);
   const pageWidth = (A4.widthMm * 96) / 25.4;
@@ -50,15 +53,15 @@ export function NameTagPrintSheets({
                 />
               </div>
             ))}
-            {page.side === "front" ? (
-              <>
-                {lines.vertical.map((x) => (
-                  <div key={`v${x}`} className="ntp__cut ntp__cut--v" style={{ left: `${x}mm` }} />
+            {showGuides && page.side === "front" ? (
+              <svg className="ntp__guides" viewBox={`0 0 ${A4.widthMm} ${A4.heightMm}`} aria-hidden="true" data-testid="cut-guides">
+                {guides.lines.map((l) => (
+                  <line key={`l${l.x1},${l.y1},${l.x2},${l.y2}`} className="ntp__cut" x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />
                 ))}
-                {lines.horizontal.map((y) => (
-                  <div key={`h${y}`} className="ntp__cut ntp__cut--h" style={{ top: `${y}mm` }} />
+                {guides.marks.map((m) => (
+                  <line key={`m${m.x1},${m.y1},${m.x2},${m.y2}`} className="ntp__mark" x1={m.x1} y1={m.y1} x2={m.x2} y2={m.y2} />
                 ))}
-              </>
+              </svg>
             ) : null}
           </section>
         </div>

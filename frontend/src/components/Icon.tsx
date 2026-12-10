@@ -197,3 +197,42 @@ export function RowsCompactIcon(props: IconProps) {
 export function ExpandIcon(props: IconProps) {
   return <Svg {...props} d="M11.75 3.75H16.25V8.25M16.25 3.75L11 9M8.25 16.25H3.75V11.75M3.75 16.25L9 11" />;
 }
+
+/*
+ * 명찰 편집기 요소 타일 (2026-12-10). 같은 20×20 격자, 1.8 선. 뜻은 타일 이름이 전한다.
+ */
+
+/** T: 텍스트. */
+export function TextIcon(props: IconProps) {
+  return <Svg {...props} d="M4.5 4.75H15.5M10 4.75V16.25M7.75 16.25H12.25" />;
+}
+
+/** 사람: 참가자 정보(이름·조·역할 등). */
+export function PersonIcon(props: IconProps) {
+  return <Svg {...props} d="M10 9.75C11.6569 9.75 13 8.40685 13 6.75C13 5.09315 11.6569 3.75 10 3.75C8.34315 3.75 7 5.09315 7 6.75C7 8.40685 8.34315 9.75 10 9.75ZM4.5 16.5C5.1 13.6 7.3 12 10 12C12.7 12 14.9 13.6 15.5 16.5" />;
+}
+
+/** 빗금 친 틀: 카드 전체를 덮는 배경. */
+export function BackgroundIcon(props: IconProps) {
+  return <Svg {...props} d="M3.5 3.5H16.5V16.5H3.5ZM3.5 8.5L8.5 3.5M3.5 13.5L13.5 3.5M6.5 16.5L16.5 6.5M11.5 16.5L16.5 11.5" />;
+}
+
+/** 산과 해: 이미지(로고 등). */
+export function ImageIcon(props: IconProps) {
+  return <Svg {...props} d="M3.5 4.5H16.5V15.5H3.5ZM3.5 13L7.5 9L11 12.5L13 10.5L16.5 14M13 7.25V7.26" />;
+}
+
+/** 사선: 선. */
+export function LineIcon(props: IconProps) {
+  return <Svg {...props} d="M4.5 15.5L15.5 4.5" />;
+}
+
+/** 네모: 사각형. */
+export function RectIcon(props: IconProps) {
+  return <Svg {...props} d="M4 5.5H16V14.5H4Z" />;
+}
+
+/** 칸 나뉜 달력: 시간표. */
+export function TimetableIcon(props: IconProps) {
+  return <Svg {...props} d="M3.5 4.5H16.5V16.25H3.5ZM3.5 8.25H16.5M7 2.75V5.75M13 2.75V5.75M7.75 8.25V16.25M12.25 8.25V16.25M3.5 12.25H16.5" />;
+}

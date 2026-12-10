@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { FONT_FAMILY, fill, type Element, type Side, type TagValues, type Template, type TextElement, type TimetableElement } from "./template";
+import { FONT_FAMILY, TIMETABLE_COLORS, fill, type Element, type Side, type TagValues, type Template, type TextElement, type TimetableElement } from "./template";
 import { hourLabels, layoutTimetable, visibleHours, type TimetableData } from "./timetableLayout";
 import "./NameTagCard.css";
 
@@ -167,7 +167,6 @@ function fitSize(probe: TextElement): number {
 
 /** Every line of the timetable: one thin solid line, the same everywhere (about 0.3 pt). */
 const TT_LINE = "0.1mm";
-const TT_LINE_COLOR = "#999999";
 
 /**
  * 시간표: a plain table. One grid of thin lines; each item is a light fill laid on it with its own edges drawn on the
@@ -178,7 +177,11 @@ function TimetableView({ element, data }: { element: TimetableElement; data: Tim
   const [from, to] = useMemo(() => visibleHours(data, element.startHour, element.endHour), [data, element.startHour, element.endHour]);
   const columns = useMemo(() => layoutTimetable(data, from, to), [data, from, to]);
   const hours = hourLabels(from, to);
-  const style = { fontSize: `${element.size}pt`, color: element.color, borderColor: TT_LINE_COLOR, borderWidth: TT_LINE } as CSSProperties;
+  // Colours a template saved before they existed fall back to the defaults.
+  const lineColor = element.stroke ?? TIMETABLE_COLORS.stroke;
+  const cellFill = element.fill ?? TIMETABLE_COLORS.fill;
+  const headFill = element.headFill ?? TIMETABLE_COLORS.headFill;
+  const style = { fontSize: `${element.size}pt`, color: element.color, borderColor: lineColor, borderWidth: TT_LINE } as CSSProperties;
   if (columns.length === 0) {
     return (
       <div className="ntc-tt ntc-tt--empty" style={style}>
@@ -190,13 +193,13 @@ function TimetableView({ element, data }: { element: TimetableElement; data: Tim
   // x of the left edge of day column `k` (k may be fractional for lanes), as CSS.
   const x = (k: number) => `calc(var(--tt-time) + (100% - var(--tt-time)) * ${k / n})`;
   const w = (k: number) => `calc((100% - var(--tt-time)) * ${k / n})`;
-  const line = (extra: CSSProperties): CSSProperties => ({ position: "absolute", background: TT_LINE_COLOR, ...extra });
+  const line = (extra: CSSProperties): CSSProperties => ({ position: "absolute", background: lineColor, ...extra });
   return (
     <div className="ntc-tt" style={style}>
-      <div className="ntc-tt__head" style={{ borderBottom: `${TT_LINE} solid ${TT_LINE_COLOR}` }}>
+      <div className="ntc-tt__head" style={{ background: headFill, borderBottom: `${TT_LINE} solid ${lineColor}` }}>
         <div className="ntc-tt__corner" />
         {columns.map((column) => (
-          <div key={column.day} className="ntc-tt__day" style={{ borderLeft: `${TT_LINE} solid ${TT_LINE_COLOR}` }}>
+          <div key={column.day} className="ntc-tt__day" style={{ borderLeft: `${TT_LINE} solid ${lineColor}` }}>
             {column.label}
           </div>
         ))}
@@ -220,7 +223,7 @@ function TimetableView({ element, data }: { element: TimetableElement; data: Tim
               <div
                 key={`${column.day}-${block.key}`}
                 className="ntc-tt__block"
-                style={{ left, width, top, height: `${block.height * 100}%` }}
+                style={{ left, width, top, height: `${block.height * 100}%`, background: cellFill }}
               >
                 <span>{block.title}</span>
               </div>,

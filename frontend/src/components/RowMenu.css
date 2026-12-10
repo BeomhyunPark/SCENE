@@ -46,6 +46,12 @@
   box-shadow: 0 4px 12px -4px var(--color-shadow-popover);
 }
 
+.row-menu__menu--start {
+  right: auto;
+  left: 0;
+  width: 180px;
+}
+
 .row-menu__item {
   display: flex;
   align-items: center;

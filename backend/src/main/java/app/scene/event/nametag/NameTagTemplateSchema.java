@@ -219,9 +219,17 @@ public final class NameTagTemplateSchema {
         out.put("radius", round(number(element.get("radius"), path + ".radius", 0, 50)));
       }
       case "timetable" -> {
-        keys.addAll(List.of("size", "color", "startHour", "endHour"));
+        keys.addAll(List.of("size", "color", "startHour", "endHour", "fill", "headFill", "stroke"));
         out.put("size", round(number(element.get("size"), path + ".size", 4, 20)));
         out.put("color", color(element.get("color"), path + ".color"));
+        // Cell, date-row and line colours (2026-12-10). Optional: a template saved before them has
+        // none and the screen draws the defaults (#f3f3f3, #eeeeee, #999999), so no migration.
+        for (String key : List.of("fill", "headFill", "stroke")) {
+          JsonNode given = element.get(key);
+          if (given != null && !given.isNull()) {
+            out.put(key, color(given, path + "." + key));
+          }
+        }
         int start = integer(element.get("startHour"), path + ".startHour", 0, 23);
         int end = integer(element.get("endHour"), path + ".endHour", start + 1, 30);
         out.put("startHour", start);

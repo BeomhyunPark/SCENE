@@ -30,13 +30,37 @@ function texts(): TextElement[] {
   return latestOf().front.elements.filter((e): e is TextElement => e.type === "text");
 }
 
+/** 참가자 정보 tile → its menu → one value. */
+function addInfo(label: string) {
+  fireEvent.click(screen.getByRole("button", { name: "참가자 정보" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: label }));
+}
+
 /** The editor zooms 1.5× in jsdom (nothing to measure): 1 mm is 1.5 × 96 / 25.4 px. */
 const PX = (1.5 * 96) / 25.4;
 
 describe("명찰 편집기", () => {
+  it("offers the elements as named tiles and the participant values in a menu, without saying 변수", () => {
+    render(<Host />);
+    const tools = screen.getByRole("complementary", { name: "요소" });
+    expect(within(tools).getAllByRole("button").map((b) => b.textContent)).toEqual(["텍스트", "참가자 정보", "배경", "이미지", "선", "사각형", "시간표"]);
+    fireEvent.click(within(tools).getByRole("button", { name: "참가자 정보" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["이름", "조", "역할", "조와 역할", "또래", "행사 이름", "조직 이름"]);
+    expect(document.body.textContent).not.toMatch(/변수|넣기/);
+  });
+
+  it("changes the timetable's cell, date row and line colours from its panel", () => {
+    render(<Host />);
+    fireEvent.click(screen.getByRole("button", { name: "시간표" }));
+    fireEvent.input(screen.getByLabelText("칸 색"), { target: { value: "#fde2e4" } });
+    fireEvent.input(screen.getByLabelText("날짜 줄 색"), { target: { value: "#1f2a5a" } });
+    fireEvent.input(screen.getByLabelText("선 색"), { target: { value: "#333333" } });
+    expect(latestOf().front.elements[0]).toMatchObject({ type: "timetable", fill: "#fde2e4", headFill: "#1f2a5a", stroke: "#333333", color: "#000000" });
+  });
+
   it("adds a variable text filled with the previewed person and edits it from the panel", () => {
     render(<Host />);
-    chooseOption(screen.getByRole("combobox", { name: "변수 글자" }), "조 역할");
+    addInfo("조와 역할");
     expect(canvas()).toHaveTextContent("11조 조장");
     const area = screen.getByLabelText("내용");
     fireEvent.change(area, { target: { value: "{이름} 님" } });
@@ -48,7 +72,7 @@ describe("명찰 편집기", () => {
 
   it("gives a new name box side margins of about 8% and shows a 3 mm safe area only in the editor", () => {
     render(<Host />);
-    chooseOption(screen.getByRole("combobox", { name: "변수 글자" }), "이름");
+    addInfo("이름");
     const name = texts()[0];
     expect(name).toMatchObject({ text: "{이름}", fit: true, x: 8.4, w: 88.2 });
     const safe = canvas().querySelector(".nte-overlay__safe") as HTMLElement;
@@ -58,7 +82,7 @@ describe("명찰 편집기", () => {
 
   it("moves with the keyboard, undoes and redoes, duplicates and deletes", () => {
     render(<Host />);
-    fireEvent.click(screen.getByRole("button", { name: "글자" }));
+    fireEvent.click(screen.getByRole("button", { name: "텍스트" }));
     const start = texts()[0];
     const editor = canvas().closest(".nte") as HTMLElement;
     fireEvent.keyDown(editor, { key: "ArrowRight" });
@@ -79,9 +103,9 @@ describe("명찰 편집기", () => {
 
   it("drags an element, snaps its centre to the card centre, and makes it one undo step", () => {
     render(<Host />);
-    fireEvent.click(screen.getByRole("button", { name: "글자" }));
+    fireEvent.click(screen.getByRole("button", { name: "텍스트" }));
     const start = texts()[0];
-    const hit = within(canvas()).getByLabelText("글자 글자");
+    const hit = within(canvas()).getByLabelText("텍스트 텍스트");
     fireEvent.pointerDown(hit, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
     fireEvent.pointerMove(hit, { clientX: 100 + 20 * PX, clientY: 100 + 10 * PX, pointerId: 1 });
     fireEvent.pointerMove(hit, { clientX: 100 + 30 * PX + 0.5, clientY: 100 + 10 * PX, pointerId: 1 });
@@ -114,7 +138,7 @@ describe("명찰 편집기", () => {
   it("changes layer order and keeps the front and the back apart", () => {
     render(<Host />);
     fireEvent.click(screen.getByRole("button", { name: "사각형" }));
-    fireEvent.click(screen.getByRole("button", { name: "글자" }));
+    fireEvent.click(screen.getByRole("button", { name: "텍스트" }));
     expect(latestOf().front.elements.map((e) => e.type)).toEqual(["rect", "text"]);
     fireEvent.click(screen.getByRole("button", { name: "맨 뒤" }));
     expect(latestOf().front.elements.map((e) => e.type)).toEqual(["text", "rect"]);

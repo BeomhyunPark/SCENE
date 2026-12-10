@@ -1,5 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { Button } from "../components/Button";
+import { BackgroundIcon, ImageIcon, LineIcon, PersonIcon, RectIcon, TextIcon, TimetableIcon } from "../components/Icon";
+import { RowMenu } from "../components/RowMenu";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { Select } from "../components/Select";
 import { NameTagCard } from "./NameTagCard";
@@ -255,34 +257,20 @@ export function NameTagEditor({
 
   return (
     <div className="nte" ref={root} tabIndex={-1} onKeyDown={onKeyDown}>
-      <aside className="nte__tools" aria-label="넣기">
-        <p className="nte__heading">넣기</p>
-        <Button type="button" variant="secondary" size={40} onClick={() => addText("글자")}>
-          글자
-        </Button>
-        <Select
-          aria-label="변수 글자"
-          className="nte__select"
-          value=""
-          placeholder="변수 글자"
-          options={VARIABLES.map((name) => ({ value: name, label: `{${name}}` }))}
-          onChange={(name) => addText(`{${name}}`, name === "이름" ? nameBox(template.card) : {})}
-        />
-        <Button type="button" variant="secondary" size={40} onClick={() => pickImage("background")}>
-          배경 이미지
-        </Button>
-        <Button type="button" variant="secondary" size={40} onClick={() => pickImage("logo")}>
-          로고·이미지
-        </Button>
-        <Button type="button" variant="secondary" size={40} onClick={() => add(createElement("line", template.card))}>
-          선
-        </Button>
-        <Button type="button" variant="secondary" size={40} onClick={() => add(createElement("rect", template.card))}>
-          사각형
-        </Button>
-        <Button type="button" variant="secondary" size={40} onClick={() => add(createElement("timetable", template.card))}>
-          시간표
-        </Button>
+      <aside className="nte__tools" aria-label="요소">
+        <div className="nte__tiles">
+          <Tile icon={<TextIcon />} label="텍스트" onClick={() => addText("텍스트")} />
+          <RowMenu
+            label="참가자 정보"
+            trigger={{ className: "nte-tile scene-press scene-press--quiet", content: <TileFace icon={<PersonIcon />} label="참가자 정보" /> }}
+            items={VARIABLES.map((name) => ({ label: VARIABLE_LABEL[name], onSelect: () => addText(`{${name}}`, name === "이름" ? nameBox(template.card) : {}) }))}
+          />
+          <Tile icon={<BackgroundIcon />} label="배경" onClick={() => pickImage("background")} />
+          <Tile icon={<ImageIcon />} label="이미지" onClick={() => pickImage("logo")} />
+          <Tile icon={<LineIcon />} label="선" onClick={() => add(createElement("line", template.card))} />
+          <Tile icon={<RectIcon />} label="사각형" onClick={() => add(createElement("rect", template.card))} />
+          <Tile icon={<TimetableIcon />} label="시간표" onClick={() => add(createElement("timetable", template.card))} />
+        </div>
         {aiTools ? <div className="nte__ai">{aiTools}</div> : null}
       </aside>
 
@@ -357,6 +345,34 @@ export function NameTagEditor({
         )}
       </aside>
     </div>
+  );
+}
+
+/** What the 참가자 정보 menu calls each value (the text it puts in is still `{이름}` and the like). */
+const VARIABLE_LABEL: Record<(typeof VARIABLES)[number], string> = {
+  이름: "이름",
+  조: "조",
+  역할: "역할",
+  "조 역할": "조와 역할",
+  또래: "또래",
+  "행사 이름": "행사 이름",
+  "조직 이름": "조직 이름",
+};
+
+function TileFace({ icon, label }: { icon: ReactNode; label: string }) {
+  return (
+    <>
+      {icon}
+      <span className="nte-tile__label">{label}</span>
+    </>
+  );
+}
+
+function Tile({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="nte-tile scene-press scene-press--quiet" onClick={onClick}>
+      <TileFace icon={icon} label={label} />
+    </button>
   );
 }
 
@@ -438,9 +454,9 @@ function Overlay({ elements, selectedId, guides, card, zoom }: { elements: Eleme
 function hitLabel(element: Element): string {
   switch (element.type) {
     case "text":
-      return `글자 ${element.text}`;
+      return `텍스트 ${element.text}`;
     case "image":
-      return element.role === "background" ? "배경 이미지" : element.role === "logo" ? "로고" : "이미지";
+      return element.role === "background" ? "배경" : element.role === "logo" ? "로고" : "이미지";
     case "line":
       return "선";
     case "rect":
@@ -523,7 +539,7 @@ function ElementPanel({
               onChange={(event) => update({ text: event.target.value } as Partial<TextElement>, `text-${element.id}`)}
             />
           </label>
-          <div className="nte-chips" aria-label="변수 넣기">
+          <div className="nte-chips" aria-label="참가자 정보 넣기">
             {VARIABLES.map((name) => (
               <button key={name} type="button" className="nte-chip" onClick={() => insert(name)}>
                 {`{${name}}`}
@@ -606,8 +622,11 @@ function ElementPanel({
       ) : null}
       {element.type === "timetable" ? (
         <>
-          <NumberField label="글자(pt)" value={element.size} min={4} max={20} step={0.5} onChange={(size) => update({ size } as never, `size-${element.id}`)} />
-          <ColorField label="색" value={element.color} onChange={(color) => update({ color } as never, `color-${element.id}`)} />
+          <NumberField label="크기(pt)" value={element.size} min={4} max={20} step={0.5} onChange={(size) => update({ size } as never, `size-${element.id}`)} />
+          <ColorField label="글자색" value={element.color} onChange={(color) => update({ color } as never, `color-${element.id}`)} />
+          <ColorField label="칸 색" value={element.fill} onChange={(fill) => update({ fill } as never, `fill-${element.id}`)} />
+          <ColorField label="날짜 줄 색" value={element.headFill} onChange={(headFill) => update({ headFill } as never, `head-${element.id}`)} />
+          <ColorField label="선 색" value={element.stroke} onChange={(stroke) => update({ stroke } as never, `stroke-${element.id}`)} />
           <NumberField label="시작 시" value={element.startHour} min={0} max={23} step={1} onChange={(startHour) => update({ startHour, endHour: Math.max(element.endHour, startHour + 1) } as never)} />
           <NumberField label="끝 시" value={element.endHour} min={element.startHour + 1} max={30} step={1} onChange={(endHour) => update({ endHour } as never)} />
         </>

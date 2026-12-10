@@ -1,6 +1,6 @@
 /*
  * 명찰 편집기 (#990). No Figma frame: SCENE tokens, buttons 48/40/32, the shared Select. Desktop only (≥1024px).
- * Left: what to add. Middle: the card on a grey stage. Right: settings of the selected element or of the card.
+ * Left: what to add (icon tiles, 2 columns, like Canva's elements). Middle: the card on a grey stage. Right: settings of the selected element or of the card.
  */
 .nte {
   display: grid;
@@ -28,8 +28,43 @@
   gap: 8px;
 }
 
-.nte__tools > .scene-button {
-  justify-content: flex-start;
+.nte__tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* An element tile: icon over a short name, 48px like the large button. */
+.nte-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+}
+
+.nte-tile[aria-expanded="true"] {
+  background: var(--color-bg-brand-subtle, var(--color-bg-subtle));
+}
+
+.nte__tiles .row-menu {
+  min-width: 0;
+}
+
+.nte-tile__label {
+  overflow: hidden;
+  max-width: 100%;
+  font: var(--scene-label-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nte__ai {

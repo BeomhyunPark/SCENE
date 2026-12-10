@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { cutLines, gridFor, printPages, slotFor } from "./printLayout";
+import { cutGuides, gridFor, printPages, slotFor } from "./printLayout";
 import { snapMove, snapResize } from "./snap";
-import { createElement, emptyTemplate, fill, fitInside, resizeCard, unknownVariables, valuesOf } from "./template";
+import { createElement, emptyTemplate, fill, fitInside, parseTemplate, resizeCard, unknownVariables, valuesOf } from "./template";
 import { dayLabel, hourLabels, layoutTimetable, timetableFrom, visibleHours } from "./timetableLayout";
 
 describe("timetable layout", () => {
@@ -95,7 +95,43 @@ describe("print layout", () => {
     const pages = printPages(["a", "b", "c", "d", "e"], { widthMm: 105, heightMm: 148 }, true);
     expect(pages.map((p) => `${p.side}:${p.items.map((i) => i.item).join("")}`)).toEqual(["front:abcd", "back:abcd", "front:e", "back:e"]);
     expect(printPages(["a"], card, false)).toHaveLength(1);
-    expect(cutLines(grid, card).vertical).toEqual([15, 105, 195]);
+    const guides = cutGuides(grid, card);
+    expect(guides.lines.filter((l) => l.x1 === l.x2).map((l) => l.x1)).toEqual([15, 105, 195]);
+  });
+
+  it("draws cut lines inside the block of cards and crop marks in the margin, none where the cards reach the edge", () => {
+    const card = { widthMm: 90, heightMm: 55 };
+    const { lines, marks } = cutGuides(gridFor(card), card);
+    // 3 vertical + 6 horizontal lines, each only across the cards (15–195 × 11–286).
+    expect(lines).toHaveLength(9);
+    expect(lines[0]).toEqual({ x1: 15, y1: 11, x2: 15, y2: 286 });
+    expect(lines[3]).toEqual({ x1: 15, y1: 11, x2: 195, y2: 11 });
+    // One mark above and below each vertical cut, one left and right of each horizontal cut, off the cards by 1.5 mm.
+    expect(marks).toHaveLength(3 * 2 + 6 * 2);
+    expect(marks[0]).toEqual({ x1: 15, y1: 3.5, x2: 15, y2: 9.5 });
+    expect(marks.every((m) => m.x1 >= 0 && m.y1 >= 0 && m.x2 <= 210 && m.y2 <= 297)).toBe(true);
+    for (const m of marks) expect(m.x1 < 15 || m.x1 > 195 || m.y2 < 11 || m.y1 > 286).toBe(true);
+
+    const a6 = { widthMm: 105, heightMm: 148 };
+    const full = cutGuides(gridFor(a6), a6);
+    expect(full.marks).toEqual([]);
+    expect(full.lines).toHaveLength(6);
+  });
+});
+
+describe("template parse", () => {
+  it("reads a timetable saved before its colours existed with the default colours", () => {
+    const saved = {
+      schema: 1,
+      card: { widthMm: 105, heightMm: 148 },
+      front: { background: "#ffffff", elements: [] },
+      back: { background: "#ffffff", elements: [{ id: "t1", type: "timetable", x: 3, y: 3, w: 99, h: 142, size: 6, color: "#000000", startHour: 7, endHour: 26 }] },
+    };
+    const [tt] = parseTemplate(saved)!.back.elements;
+    expect(tt).toMatchObject({ fill: "#f3f3f3", headFill: "#eeeeee", stroke: "#999999" });
+    const coloured = { ...saved, back: { ...saved.back, elements: [{ ...saved.back.elements[0], fill: "#fde2e4", headFill: "#1f2a5a", stroke: "#333333" }] } };
+    expect(parseTemplate(coloured)!.back.elements[0]).toMatchObject({ fill: "#fde2e4", headFill: "#1f2a5a", stroke: "#333333" });
+    expect(createElement("timetable", saved.card)).toMatchObject({ fill: "#f3f3f3", headFill: "#eeeeee", stroke: "#999999" });
   });
 });
 
