@@ -261,6 +261,11 @@ class RestoredPublishedPlacementHttpIT {
     assertThat(notificationTitles(garam)).last().isEqualTo("숙소가 바뀌었어요");
     assertThat(roomNotifications(narae)).isEqualTo(naraeRoomNotices);
     assertThat(notificationTitles(narae)).doesNotContain("숙소 배정이 바뀌었어요");
+
+    // 나래 gets a room again: she had none since the restore, so "정해졌어요" (#805).
+    roomAssign(form, roomChange(narae, null, r2));
+    publishRooms(form);
+    assertThat(notificationTitles(narae)).last().isEqualTo("숙소가 정해졌어요");
   }
 
   // ---- scenario helpers ----

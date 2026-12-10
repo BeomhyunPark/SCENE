@@ -922,9 +922,10 @@ public class RoomService {
   /**
    * {@code ROOM_PUBLISHED} (api.md "숙소"). The first publication tells everyone with a room; later
    * ones tell people whose room changed (new, other, or taken out) and people whose room was
-   * renamed or got another location note. Texts carry the reader's own room only, never another
-   * participant's name. Only checked-in people get one (DEC-110); the rest are skipped and see
-   * their room when they check in.
+   * renamed or got another location note. Someone with no room in the previous publication (late
+   * applicant, or restored after a withdraw, #805) gets "숙소가 정해졌어요" like the group notice does.
+   * Texts carry the reader's own room only, never another participant's name. Only checked-in
+   * people get one (DEC-110); the rest are skipped and see their room when they check in.
    */
   private long notifyParticipants(
       UUID spaceId,
@@ -954,7 +955,7 @@ public class RoomService {
             to == null
                 ? new NotificationDraft(
                     ROOM_PUBLISHED, TARGET_ROOM, null, "숙소 배정이 바뀌었어요", "숙소 화면에서 확인해 주세요", false)
-                : draft(to, "숙소가 바뀌었어요");
+                : draft(to, from == null ? "숙소가 정해졌어요" : "숙소가 바뀌었어요");
       } else if (to != null
           && (!to.name().equals(from.name())
               || !Objects.equals(to.locationNote(), from.locationNote()))) {
