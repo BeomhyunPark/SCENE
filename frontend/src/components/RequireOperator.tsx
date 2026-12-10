@@ -29,7 +29,8 @@ export function RequireOperator() {
     const next = `${location.pathname}${location.search}`;
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
   }
-  if (me.isError) {
+  // #1024: a failed background refetch keeps the screen (and its unsaved state) while data is held.
+  if (me.isError && !me.data) {
     return (
       <OperatorStatus
         message="불러오지 못했어요."
