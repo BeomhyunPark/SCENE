@@ -185,11 +185,33 @@ export function fitInside<T extends Element>(element: T, card: Template["card"])
   return { ...element, w: round(w), h: round(h), x: round(clamp(element.x, 0, card.widthMm - w)), y: round(clamp(element.y, 0, card.heightMm - h)) };
 }
 
-/** A new card size: every element is pulled inside (and shrunk if it no longer fits). */
+/**
+ * A new card size: every element follows the card in proportion, so the layout keeps its place and stays on the card.
+ * Areas (a background, a rectangle, a line, the timetable) stretch with the card; a logo or image that keeps its ratio
+ * scales by the smaller factor around its own centre; a text box stretches and its letters scale by the smaller factor.
+ */
 export function resizeCard(template: Template, widthMm: number, heightMm: number): Template {
   const card = { widthMm: round(clamp(widthMm, CARD_MIN, CARD_MAX)), heightMm: round(clamp(heightMm, CARD_MIN, CARD_MAX)) };
-  const side = (s: Side): Side => ({ ...s, elements: s.elements.map((e) => fitInside(e, card)) });
+  const kx = card.widthMm / template.card.widthMm;
+  const ky = card.heightMm / template.card.heightMm;
+  const side = (s: Side): Side => ({ ...s, elements: s.elements.map((e) => fitInside(scaleElement(e, kx, ky), card)) });
   return { ...template, card, front: side(template.front), back: side(template.back) };
+}
+
+const TEXT_SIZE_MIN = 4;
+const TEXT_SIZE_MAX = 200;
+
+function scaleElement(element: Element, kx: number, ky: number): Element {
+  if (kx === 1 && ky === 1) return element;
+  const k = Math.min(kx, ky);
+  if (ratioLocked(element)) {
+    const w = element.w * k;
+    const h = element.h * k;
+    return { ...element, x: round((element.x + element.w / 2) * kx - w / 2), y: round((element.y + element.h / 2) * ky - h / 2), w: round(w), h: round(h) };
+  }
+  const box = { x: round(element.x * kx), y: round(element.y * ky), w: round(element.w * kx), h: round(element.h * ky) };
+  if (element.type === "text") return { ...element, ...box, size: round(clamp(element.size * k, TEXT_SIZE_MIN, TEXT_SIZE_MAX)) };
+  return { ...element, ...box };
 }
 
 /** Reads what the server sent (already checked there). Anything off is dropped, never thrown. */

@@ -183,6 +183,16 @@ describe("차량 (DEC-118)", () => {
     expect(screen.getByText("배정 2 · 미배정 0")).toBeInTheDocument();
   });
 
+  it("shows the empty-name message on the screen instead of the browser bubble", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "차량 추가" }));
+    const form = screen.getByRole("form", { name: "차량 추가" });
+    expect(form).toHaveAttribute("novalidate");
+    fireEvent.change(within(form).getByLabelText("차량 이름"), { target: { value: " " } });
+    fireEvent.click(within(form).getByRole("button", { name: "추가" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("차량 이름은 1–50자로 써 주세요.");
+  });
+
   it("asks before publishing with people who need a ride and have none", async () => {
     rides = [{ rideId: "v1", name: "1호차", meetingPoint: null, departureDay: null, departureTime: null, capacity: null, driverNote: "기사 김", sortOrder: 0, version: 0, memberCount: 0, warnings: [] }];
     people[0].rideId = "v1";
