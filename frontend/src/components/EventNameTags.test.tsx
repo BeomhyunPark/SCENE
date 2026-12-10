@@ -251,7 +251,8 @@ describe("참가 현황의 명찰 버튼", () => {
     revokePermissions(EVENT, OWNER, ["PARTICIPANT_READ"]);
     await login({ userId: OWNER });
     openTable();
-    const group = await screen.findByRole("group", { name: "명단 도구" }, WAIT);
-    expect(within(group).queryByRole("link", { name: "명찰 만들기" })).not.toBeInTheDocument();
+    // #1033: the table needs PARTICIPANT_READ too, so the whole roster says so instead.
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("참가자 명단을 볼 권한이 없어요.");
+    expect(screen.queryByRole("link", { name: "명찰 만들기" })).not.toBeInTheDocument();
   });
 });

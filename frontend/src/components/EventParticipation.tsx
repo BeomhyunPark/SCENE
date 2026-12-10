@@ -6,6 +6,7 @@ import { ButtonLink } from "./ButtonLink";
 import { FormIcon, PlusIcon, PrintIcon } from "./Icon";
 import { OperatorShell } from "./OperatorShell";
 import { getApplicationTable, type TableRow } from "../api/applications";
+import { isApiError } from "../api/errors";
 import type { LifecycleStatus } from "../api/events";
 import { getMyPermissions } from "../api/operators";
 import { getMe } from "../api/session";
@@ -61,6 +62,14 @@ function Applicants({
     return (
       <section className="event-home__applicants">
         <p>불러오는 중이에요.</p>
+      </section>
+    );
+  }
+  if (table.isError && isApiError(table.error) && table.error.status === 403) {
+    // #1033: the table carries the answers, so it needs PARTICIPANT_READ like the name tags and print sheets.
+    return (
+      <section className="event-home__applicants">
+        <p role="alert">참가자 명단을 볼 권한이 없어요. 행사 Owner에게 요청해 주세요.</p>
       </section>
     );
   }

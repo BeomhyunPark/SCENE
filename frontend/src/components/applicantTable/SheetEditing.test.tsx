@@ -7,6 +7,7 @@ import { seedDemoRoster } from "../../mocks/fixtures/demoRoster";
 import { localEvent, localUsers } from "../../mocks/fixtures/seed";
 import { readRosterSheet } from "../../mocks/rosterSheetStore";
 import { tableApplications } from "../../mocks/participantStore";
+import { grantPermissions } from "../../mocks/taskStore";
 
 const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
@@ -148,6 +149,8 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
 
   it("keeps cells read-only for an operator who cannot change participants", async () => {
     seedDemoRoster(3);
+    // #1033: a read-only reader is STAFF with PARTICIPANT_READ; default STAFF cannot open the table.
+    grantPermissions(EVENT, localUsers[2].userId, ["PARTICIPANT_READ"]);
     await login({ userId: localUsers[2].userId });
     openApp();
     const grid = await screen.findByRole("grid", { name: "신청자 명단" });
@@ -165,6 +168,8 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
 
   it("does nothing for a format shortcut when the operator cannot change participants (#761)", async () => {
     seedDemoRoster(3);
+    // #1033: a read-only reader is STAFF with PARTICIPANT_READ; default STAFF cannot open the table.
+    grantPermissions(EVENT, localUsers[2].userId, ["PARTICIPANT_READ"]);
     await login({ userId: localUsers[2].userId });
     openApp();
     const grid = await screen.findByRole("grid", { name: "신청자 명단" });

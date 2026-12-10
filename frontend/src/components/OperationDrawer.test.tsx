@@ -15,7 +15,7 @@ import {
   submitPublicApplication,
   withdrawParticipantApplication,
 } from "../mocks/participantStore";
-import { revokePermissions } from "../mocks/taskStore";
+import { grantPermissions, revokePermissions } from "../mocks/taskStore";
 import { server } from "../mocks/server";
 import { chooseOption, findOptionLabel, selectValue } from "../test/select";
 
@@ -196,6 +196,8 @@ describe("현재 운영 정보 수정 drawer (#337)", () => {
 
   it("offers no 운영 정보 수정 in the cell menu when the operator can change nothing", async () => {
     seed(["김하나"]);
+    // #1033: a read-only reader is STAFF with PARTICIPANT_READ; default STAFF cannot open the table.
+    grantPermissions(EVENT, localUsers[2].userId, ["PARTICIPANT_READ"]);
     await login({ userId: localUsers[2].userId });
     openApp(`/events/${EVENT}/participants`);
     await screen.findByRole("grid", { name: "신청자 명단" }, WAIT);

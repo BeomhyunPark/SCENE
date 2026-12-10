@@ -8,6 +8,7 @@ import { localEvent, localUsers } from "../../mocks/fixtures/seed";
 import { tableApplications } from "../../mocks/participantStore";
 import { workingGroupOf } from "../../mocks/groupStore";
 import { chooseOption } from "../../test/select";
+import { grantPermissions } from "../../mocks/taskStore";
 
 const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
@@ -261,6 +262,8 @@ describe("참가 현황 table at retreat size", () => {
       configurable: true,
       value: { writeText: (text: string) => (writes.push(text), Promise.resolve()) },
     });
+    // #1033: a read-only reader is STAFF with PARTICIPANT_READ; default STAFF cannot open the table.
+    grantPermissions(EVENT, localUsers[2].userId, ["PARTICIPANT_READ"]);
     await login({ userId: localUsers[2].userId });
     openApp();
     const grid = await screen.findByRole("grid", { name: "신청자 명단" });
