@@ -508,7 +508,8 @@ class SpaceInvitationIT {
     JsonNode items = json.readTree(asMember).get("items");
     assertThat(items).hasSize(3);
     for (JsonNode item : items) {
-      assertThat(item.propertyNames()).containsExactlyInAnyOrder("userId", "displayName", "role");
+      assertThat(item.propertyNames())
+          .containsExactlyInAnyOrder("userId", "displayName", "role", "lastActiveAt");
     }
     assertThat(asMember).doesNotContain("@example.com");
 
