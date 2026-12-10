@@ -1722,6 +1722,18 @@ body.event-groups--dragging {
   gap: 4px;
 }
 
+.event-groups__person-phone {
+  color: var(--color-text-primary);
+  font: var(--scene-body-s-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.event-groups__person-pending {
+  color: var(--color-text-tertiary);
+  font: var(--scene-body-s);
+}
+
 .event-groups__person-runs {
   color: var(--color-text-secondary);
   font: var(--scene-caption-m);

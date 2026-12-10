@@ -22,6 +22,7 @@ import {
   createGroup,
   deleteGroup,
   getGroupBoard,
+  getGroupContact,
   publishGroups,
   problemCount,
   problemParticipantIds,
@@ -132,6 +133,8 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
   });
   const mayWrite = permissions.data?.effective.includes("GROUP_WRITE") ?? false;
   const mayUpdateEvent = permissions.data?.effective.includes("EVENT_UPDATE") ?? false;
+  // 참가 현황 전화 열과 같은 권한 (#956): 없으면 인적사항에 연락처 줄이 없고 묻지도 않는다.
+  const mayReadContact = permissions.data?.effective.includes("PARTICIPANT_CONTACT_READ") ?? false;
   const context = [eventContext(event), spaceName ?? ""].filter((part) => part.length > 0).join(" · ");
 
   return (
@@ -152,6 +155,7 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
             fetching={board.isFetching}
             mayWrite={mayWrite}
             mayUpdateEvent={mayUpdateEvent}
+            mayReadContact={mayReadContact}
             permissionsPending={permissions.isPending && Boolean(me.data?.userId)}
           />
         ) : (
@@ -233,6 +237,7 @@ function Board({
   fetching,
   mayWrite,
   mayUpdateEvent,
+  mayReadContact,
   permissionsPending,
 }: {
   eventId: string;
@@ -241,6 +246,7 @@ function Board({
   fetching: boolean;
   mayWrite: boolean;
   mayUpdateEvent: boolean;
+  mayReadContact: boolean;
   permissionsPending: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -1068,6 +1074,8 @@ function Board({
 
       {overview && personCard && byId.has(personCard.participantId) ? (
         <PersonPopover
+          eventId={eventId}
+          mayReadContact={mayReadContact}
           person={byId.get(personCard.participantId)!}
           groups={board.groups}
           slots={board.slots}
@@ -1578,22 +1586,37 @@ function SimplePool({ people, onOpenPerson }: { people: BoardParticipant[]; onOp
 
 /**
  * 간단히 보기에서 누른 사람의 인적사항 (#956). Figma 참가자 상세 Drawer(272:953)의 머리(이름 굵게, 또래·성별
- * 한 줄, 상태 pill)와 라벨·값 줄을 작게 줄였다. 편성판이 이미 가진 것만 보인다: 연락처·제출 시각은 편성판에
- * 없어 신청 보기에서 본다. 누른 이름 옆에 뜨고, Esc·바깥 누르기·닫기로 닫히며 닫으면 누른 이름으로 돌아간다.
+ * 한 줄, 상태 pill)와 라벨·값 줄을 작게 줄였다. 편성판이 가진 것에 더해 연락처만 창을 열 때 그 한 사람 것을
+ * 묻는다(편성판은 전화를 싣지 않는다). 연락처를 볼 권한이 없으면 묻지 않고 줄도 없다. 불러오는 중에는 그 줄만
+ * "…", 실패하거나 번호가 없으면 줄을 뺀다. 누른 이름 옆에 뜨고, Esc·바깥 누르기·닫기로 닫히며 닫으면 누른 이름으로 돌아간다.
  */
 function PersonPopover({
+  eventId,
+  mayReadContact,
   person,
   groups,
   slots,
   anchor,
   onClose,
 }: {
+  eventId: string;
+  mayReadContact: boolean;
   person: BoardParticipant;
   groups: Group[];
   slots: AttendanceSlot[] | null;
   anchor: HTMLElement;
   onClose: () => void;
 }) {
+  const contact = useQuery({
+    queryKey: queryKeys.groupContact(eventId, person.participantId),
+    queryFn: ({ signal }) => getGroupContact(eventId, person.participantId, signal),
+    enabled: mayReadContact,
+    retry: false,
+    // 같은 사람을 다시 열 때마다 서버가 감사 기록을 남기지 않게 잠시 그대로 쓴다.
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+  const phone = contact.data?.phone ?? null;
   const panelRef = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const onCloseRef = useRef(onClose);
@@ -1613,7 +1636,7 @@ function PersonPopover({
     if (left + width > room - gap) left = Math.max(gap, rect.left - width - gap);
     const top = Math.max(gap, Math.min(rect.top, window.innerHeight - height - gap));
     setPlace({ left: left + window.scrollX, top: top + window.scrollY });
-  }, [anchor, person.participantId]);
+  }, [anchor, person.participantId, contact.isPending, phone]);
 
   useEffect(() => {
     panelRef.current?.focus();
@@ -1670,6 +1693,20 @@ function PersonPopover({
           <div>
             <dt>소속</dt>
             <dd>{belong}</dd>
+          </div>
+        ) : null}
+        {mayReadContact && (contact.isPending || phone) ? (
+          <div>
+            <dt>연락처</dt>
+            <dd aria-busy={contact.isPending || undefined}>
+              {phone ? (
+                <a className="event-groups__person-phone" href={`tel:${phone.replace(/[^0-9+]/g, "")}`}>
+                  {phone}
+                </a>
+              ) : (
+                <span className="event-groups__person-pending">…</span>
+              )}
+            </dd>
           </div>
         ) : null}
         {slots && slots.length > 0 ? (

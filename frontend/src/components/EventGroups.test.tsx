@@ -7,6 +7,7 @@ import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { revokePermissions } from "../mocks/taskStore";
 import {
   groupAssignmentLogs,
+  groupContactReads,
   groupPeople,
   clearBoardSlots,
   moveAsOtherOperator,
@@ -875,6 +876,55 @@ describe("간단히 보기 (#942, #956)", () => {
       expect(within(other).getByText("미배정")).toBeInTheDocument();
       fireEvent.click(within(other).getByRole("button", { name: "닫기" }));
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    } finally {
+      localStorage.removeItem("scene.groups.view");
+    }
+  });
+
+  it("asks for one person's phone only when the details open and shows it as a call link (#956)", async () => {
+    const one = seedGroup(EVENT, "1조");
+    moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one);
+    localStorage.setItem("scene.groups.view", "overview");
+    try {
+      await openAs(0);
+      const group = await findCard("1조");
+      // The board alone reads no phone.
+      const before = groupContactReads(EVENT).length;
+      const trigger = within(group).getByRole("button", { name: /94 김하늘/ });
+      fireEvent.click(trigger);
+      const dialog = screen.getByRole("dialog", { name: "김하늘" });
+      const call = await within(dialog).findByRole("link", { name: /^010-/ }, WAIT);
+      expect(within(dialog).getByText("연락처")).toBeInTheDocument();
+      expect(call.getAttribute("href")).toMatch(/^tel:010\d{7,8}$/);
+      expect(groupContactReads(EVENT)).toHaveLength(before + 1);
+      expect(groupContactReads(EVENT).at(-1)?.participantId).toBe(person("94 김하늘").participantId);
+
+      // Opening the same person again uses what was read; another person is read once.
+      fireEvent.keyDown(document, { key: "Escape" });
+      fireEvent.click(trigger);
+      expect(await within(screen.getByRole("dialog", { name: "김하늘" })).findByRole("link", { name: /^010-/ }, WAIT)).toBeInTheDocument();
+      expect(groupContactReads(EVENT)).toHaveLength(before + 1);
+    } finally {
+      localStorage.removeItem("scene.groups.view");
+    }
+  });
+
+  it("leaves the phone row out and reads nothing without contact permission", async () => {
+    const one = seedGroup(EVENT, "1조");
+    moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one);
+    revokePermissions(EVENT, localUsers[1].userId, ["PARTICIPANT_CONTACT_READ"]);
+    localStorage.setItem("scene.groups.view", "overview");
+    try {
+      await openAs(1);
+      const group = await findCard("1조");
+      const before = groupContactReads(EVENT).length;
+      fireEvent.click(within(group).getByRole("button", { name: /94 김하늘/ }));
+      const dialog = screen.getByRole("dialog", { name: "김하늘" });
+      expect(within(dialog).getByText("조 배정")).toBeInTheDocument();
+      await idle();
+      expect(within(dialog).queryByText("연락처")).not.toBeInTheDocument();
+      expect(within(dialog).queryByRole("link", { name: /^010-/ })).not.toBeInTheDocument();
+      expect(groupContactReads(EVENT)).toHaveLength(before);
     } finally {
       localStorage.removeItem("scene.groups.view");
     }

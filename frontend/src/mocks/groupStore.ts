@@ -1061,6 +1061,29 @@ function isIdList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((id) => typeof id === "string") && new Set(value).size === value.length;
 }
 
+const contactReads: { eventId: string; actorId: string; participantId: string }[] = [];
+
+/**
+ * 간단히 보기 인적사항의 연락처 (#956), shaped like GroupService.contact: board access plus
+ * PARTICIPANT_CONTACT_READ, only an active participant, one read recorded per phone sent.
+ */
+export function readContact(eventId: string, actorId: string, participantId: string) {
+  const gate = readGate(eventId, actorId);
+  if (gate) return gate;
+  const perms = permissionsFor(eventId, actorId, actorId);
+  if ("status" in perms || !perms.effective.includes("PARTICIPANT_CONTACT_READ")) return { status: 403, code: "FORBIDDEN" } as GroupFailure;
+  const person = peopleOf(eventId).find((item) => item.participantId === participantId && item.submitted);
+  if (!person) return { status: 404, code: "RESOURCE_NOT_FOUND" } as GroupFailure;
+  const phone = person.phone ?? null;
+  if (phone) contactReads.push({ eventId, actorId, participantId });
+  return { phone };
+}
+
+/** Contact reads recorded by readContact, standing in for the APPLICANT_CONTACTS_VIEWED audit rows. */
+export function groupContactReads(eventId: string) {
+  return contactReads.filter((read) => read.eventId === eventId).map((read) => ({ ...read }));
+}
+
 function readGate(eventId: string, actorId: string): GroupFailure | null {
   const event = eventById(eventId);
   if (!event) return { status: 404, code: "RESOURCE_NOT_FOUND" };
