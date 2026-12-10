@@ -5,7 +5,7 @@ import { App } from "../App";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../mocks/formStore";
-import { operatorRequests, setLifecycle } from "../mocks/operatorStore";
+import { eventById, operatorRequests, setLifecycle } from "../mocks/operatorStore";
 import { applicationRevisions, openParticipantSession, operatorReviseApplication, submitPublicApplication, tableApplications } from "../mocks/participantStore";
 import { revokePermissions } from "../mocks/taskStore";
 import { operatorFields } from "./operatorAnswers";
@@ -78,6 +78,17 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
   it("says the operator can still edit once the participant's edits are closed (#497)", async () => {
     const { form, people } = seed(["김하나"]);
     setAccepting(EVENT, form.formId, OWNER, { acceptingEdits: false });
+    await login({ userId: OWNER });
+    openApp(`/events/${EVENT}/participants/${people[0].applicationId}/edit`);
+
+    await screen.findByLabelText(/^이름/, {}, WAIT);
+    expect(screen.getByText("신청·수정을 닫은 뒤에도 고칠 수 있어요.")).toBeInTheDocument();
+    expect(screen.queryByText("참가자가 직접 고칠 수 있으면 참가자에게 맡겨 주세요.")).not.toBeInTheDocument();
+  });
+
+  it("does not ask to leave the edit to the participant once the event's last day is over (#906)", async () => {
+    const { people } = seed(["김하나"]);
+    eventById(EVENT)!.endDate = "2020-01-01";
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/participants/${people[0].applicationId}/edit`);
 

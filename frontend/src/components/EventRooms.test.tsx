@@ -272,6 +272,14 @@ describe("room board (G3 #458)", () => {
     expect(within(dialog).getByText("바뀐 내용 없음")).toBeInTheDocument();
   });
 
+  it("shows 참가자가 보는 범위 read-only on an ended event (#906)", async () => {
+    seedRooms(EVENT, 2, 4);
+    await open(0, "ENDED");
+    const scope = await screen.findByRole("radiogroup", { name: "방 배정표 공개 범위" }, WAIT);
+    for (const radio of within(scope).getAllByRole("radio")) expect(radio).toBeDisabled();
+    expect(screen.getByText("종료된 행사라 바꿀 수 없어요.")).toBeInTheDocument();
+  });
+
   it("sets 참가자가 보는 범위 and edits, reorders and deletes rooms", async () => {
     seedRooms(EVENT, 2, 4);
     placeAsOtherOperator(EVENT, person("94 김하늘").participantId, null);
