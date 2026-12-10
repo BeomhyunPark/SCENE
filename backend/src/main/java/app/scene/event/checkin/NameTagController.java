@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Operator name-tag route (명찰 인쇄, #963, api.md "명찰"). The answer holds every participant's arrival
- * QR value, so it is {@code Cache-Control: no-store}.
+ * Operator name-tag route (명찰 인쇄, #963, #990, api.md "명찰"). The answer lists every participant's
+ * name, so it is {@code Cache-Control: no-store}.
  */
 @RestController
 public class NameTagController {

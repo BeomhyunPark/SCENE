@@ -25,13 +25,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Name tags to print (명찰 인쇄, #963, DEC-113). Needs effective {@code PARTICIPANT_READ} or an active
- * space owner or admin. The answer carries every participant's arrival QR value, so it is not open
- * to the {@code EVENT_READ}-only STAFF default. Rows are the submitted applications of the check-in
- * roster (withdrawn people are not there); the group comes from the latest publication. Nothing is
- * stored. One audit row {@code NAME_TAGS_READ} records the count, no name and no QR value. Without
- * {@code scene.checkin.code-secret} no QR value can be made, so the answer is {@code 404} like the
- * operator QR check-in.
+ * Name tags to print (명찰 인쇄, #963, 명찰 편집기 #990, DEC-113 Follow-up). Needs effective {@code
+ * PARTICIPANT_READ} or an active space owner or admin: the answer lists every participant's name
+ * and 또래. Rows are the submitted applications of the check-in roster (withdrawn people are not
+ * there); the group and the 조장·부조장 mark come from the latest publication. There is no QR (user
+ * decision 2026-12-10). Nothing is stored. One audit row {@code NAME_TAGS_READ} records the count,
+ * no name.
  */
 @Service
 public class NameTagService {
@@ -39,7 +38,6 @@ public class NameTagService {
   private final EventAccessGate gate;
   private final CheckInRepository checkIns;
   private final GroupRepository groups;
-  private final CheckInCodes codes;
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
   private final Clock clock;
@@ -48,14 +46,12 @@ public class NameTagService {
       EventAccessGate gate,
       CheckInRepository checkIns,
       GroupRepository groups,
-      CheckInCodes codes,
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
       Clock clock) {
     this.gate = gate;
     this.checkIns = checkIns;
     this.groups = groups;
-    this.codes = codes;
     this.permissions = permissions;
     this.auditLogs = auditLogs;
     this.clock = clock;
@@ -66,9 +62,6 @@ public class NameTagService {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     if (!mayRead(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
-    }
-    if (!codes.configured()) {
-      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     UUID spaceId = opened.location().spaceId();
 
@@ -89,9 +82,12 @@ public class NameTagService {
     for (RosterRow person : people) {
       Snapshot.Placement placement = placed.get(person.participantId());
       NameTags.GroupRef group = placement == null ? null : refs.get(placement.group().groupId());
-      String code = codes.issue(eventId, person.participantId()).orElseThrow();
+      String role =
+          group == null
+              ? null
+              : placement.leader() ? "LEADER" : placement.deputy() ? "DEPUTY" : null;
       items.add(
-          new NameTags.Item(person.participantId(), person.name(), person.cohort(), group, code));
+          new NameTags.Item(person.participantId(), person.name(), person.cohort(), group, role));
     }
     // Print order: group in board order, unassigned last; the roster is already by name.
     items.sort(
@@ -123,7 +119,10 @@ public class NameTagService {
     return new NameTags(groupsAt, listed, items);
   }
 
-  private boolean mayRead(EventAccessGate.Opened opened, UUID actorId) {
+  /**
+   * {@code PARTICIPANT_READ} or an active space owner or admin; the template (#990) uses it too.
+   */
+  public boolean mayRead(EventAccessGate.Opened opened, UUID actorId) {
     if (opened.membership().seesEveryEvent()) {
       return true;
     }

@@ -29,7 +29,7 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Name tags to print (명찰 인쇄, #963, DEC-113, api.md "명찰"). */
+/** Name tags to print (명찰 인쇄, #963, 명찰 편집기 #990, DEC-113, api.md "명찰"). */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
 class NameTagHttpIT {
@@ -43,7 +43,6 @@ class NameTagHttpIT {
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
-  @Autowired CheckInCodes codes;
 
   MockMvc mvc;
 
@@ -59,8 +58,7 @@ class NameTagHttpIT {
   }
 
   @Test
-  void tagsCarryTheSameQrAsTheParticipantAndFollowPublishedGroupInPrintOrderWithNoRoom()
-      throws Exception {
+  void tagsFollowPublishedGroupAndLeaderMarksInPrintOrderWithNoRoomAndNoQr() throws Exception {
     World w = world();
     UUID cho = w.participant("조은비", "94");
     UUID ga = w.participant("가온", "95");
@@ -71,8 +69,11 @@ class NameTagHttpIT {
     w.withdraw(gone);
     UUID g1 = UUID.randomUUID();
     UUID g2 = UUID.randomUUID();
+    // 조은비 leads 2조, 가온 is its deputy (DEC-112); 1조 has no leader mark.
     w.publishGroups(
-        List.of(new Placed(g2, "2조", List.of(cho, ga)), new Placed(g1, "1조", List.of(da, gone))));
+        List.of(new Placed(g2, "2조", List.of(cho, ga)), new Placed(g1, "1조", List.of(da, gone))),
+        cho,
+        ga);
     // A room publication exists but the tag has no room (user decision 2026-12-10): nothing of it
     // is sent.
     w.publishRooms(UUID.randomUUID(), "청년관 301", List.of(ga, da));
@@ -96,26 +97,25 @@ class NameTagHttpIT {
     assertThat(names(items, "name")).containsExactly("가온", "조은비", "다솜", "나래", "마루");
     JsonNode first = items.get(0);
     assertThat(first.propertyNames())
-        .containsExactly("participantId", "name", "cohort", "group", "code");
+        .containsExactly("participantId", "name", "cohort", "group", "role");
     assertThat(first.get("group").get("name").asString()).isEqualTo("2조");
     assertThat(first.get("cohort").asString()).isEqualTo("95");
     assertThat(items.get(3).get("group").isNull()).isTrue();
     assertThat(items.get(3).get("cohort").isNull()).isTrue();
     assertThat(items.get(4).get("group").isNull()).isTrue();
 
-    // the QR is the participant's own value, so the desk scanner accepts it
-    for (JsonNode item : items) {
-      UUID id = UUID.fromString(item.get("participantId").asString());
-      assertThat(item.get("code").asString())
-          .isEqualTo(codes.issue(w.eventId, id).orElseThrow())
-          .startsWith("SCENE-CI1.");
-    }
+    assertThat(first.get("role").asString()).isEqualTo("DEPUTY");
+    assertThat(items.get(1).get("role").asString()).isEqualTo("LEADER");
+    assertThat(items.get(2).get("role").isNull()).isTrue();
+    assertThat(items.get(3).get("role").isNull()).isTrue();
     assertThat(body.toString())
         .doesNotContain(PHONE)
         .doesNotContain("5432")
         .doesNotContain("바다")
         .doesNotContain("청년관")
-        .doesNotContain("room");
+        .doesNotContain("room")
+        .doesNotContain("SCENE-CI1")
+        .doesNotContain("code");
   }
 
   @Test
@@ -399,6 +399,10 @@ class NameTagHttpIT {
     }
 
     void publishGroups(List<Placed> groups) {
+      publishGroups(groups, null, null);
+    }
+
+    void publishGroups(List<Placed> groups, UUID leader, UUID deputy) {
       StringBuilder snapshot = new StringBuilder("{\"groups\":[");
       for (int i = 0; i < groups.size(); i++) {
         Placed group = groups.get(i);
@@ -420,7 +424,11 @@ class NameTagHttpIT {
           snapshot
               .append("{\"participantId\":\"")
               .append(group.members().get(m))
-              .append("\",\"leader\":false,\"deputy\":false}");
+              .append("\",\"leader\":")
+              .append(group.members().get(m).equals(leader))
+              .append(",\"deputy\":")
+              .append(group.members().get(m).equals(deputy))
+              .append('}');
         }
         snapshot.append("]}");
       }

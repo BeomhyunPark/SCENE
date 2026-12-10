@@ -55,6 +55,7 @@ final class EventPurge {
           "event_participant_settings",
           "event_retrospectives",
           "event_roster_sheets",
+          "name_tag_templates",
           "notice_boards",
           "notices",
           "operator_notices",

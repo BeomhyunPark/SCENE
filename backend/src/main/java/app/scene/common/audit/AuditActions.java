@@ -74,10 +74,16 @@ public final class AuditActions {
   public static final String APPLICATIONS_EXPORTED = "APPLICATIONS_EXPORTED";
 
   /**
-   * Name tags opened for printing (#963, DEC-113). Detail is {@code count}, the number of tags the
-   * answer carried (each with that participant's arrival QR value). No name and no QR value.
+   * Name tags opened for printing (#963, #990, DEC-113). Detail is {@code count}, the number of
+   * tags the answer carried. No name.
    */
   public static final String NAME_TAGS_READ = "NAME_TAGS_READ";
+
+  /**
+   * The event's name-tag template saved (#990, DEC-113 Follow-up). Detail is {@code version}, the
+   * new version. Not the template.
+   */
+  public static final String NAME_TAG_TEMPLATE_UPDATED = "NAME_TAG_TEMPLATE_UPDATED";
 
   /**
    * The applicant table sent phone answers (#308). Detail is {@code count}, the number of applicant
