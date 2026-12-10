@@ -1,5 +1,6 @@
 /* 준비 업무 월 달력 (#475), after Venture Calendar Monthly (853:86993) in SCENE tokens: grey weekday
-   bar, bordered six-week grid, task bars on the days they cover. Colour is state only (SCENE DS 65:25). */
+   bar, bordered six-week grid, task bars on the days they cover. A bar is its 주 담당자's colour (#936);
+   past due and done are drawn on top of that. */
 .task-month {
   position: relative;
   display: flex;
@@ -27,12 +28,29 @@
 }
 
 .task-month__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-caption-m);
+  list-style: none;
+}
+
+.task-month__legend-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
-  color: var(--color-text-secondary);
-  font: var(--scene-caption-m);
+}
+
+/* 담당자 색 점: 막대 글자색(진한 쪽)으로 칠해 연한 배경보다 잘 보인다. */
+.task-month__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--task-fg);
 }
 
 /* The same tint as event days in the grid, as a short bar (not a box that reads as a checkbox). */
@@ -41,7 +59,6 @@
   height: 10px;
   border-radius: 2px;
   background: var(--color-bg-brand-subtle);
-  box-shadow: inset 0 -2px 0 var(--color-border-selected);
 }
 
 .task-month__grid {
@@ -139,8 +156,8 @@
   overflow: hidden;
   border: 0;
   border-radius: 4px;
-  background: var(--color-bg-brand-subtle);
-  color: var(--color-text-brand);
+  background: var(--task-bg);
+  color: var(--task-fg);
   font: var(--scene-label-s);
   text-align: left;
   text-overflow: ellipsis;
@@ -157,19 +174,22 @@
   margin-right: -1px;
   margin-left: 0;
   border-radius: 0;
-  color: transparent;
 }
 
 .task-month__task--end {
   margin-left: 0;
   border-radius: 0 4px 4px 0;
+}
+
+/* The title is written once per week: on the first day, and again on Sunday when the bar continues. */
+.task-month__task.task-month__task--middle,
+.task-month__task.task-month__task--end {
   color: transparent;
 }
 
-/* A bar that continues into a new week names the task again on Sunday. */
 .task-month__week .task-month__day:first-child .task-month__task--middle,
 .task-month__week .task-month__day:first-child .task-month__task--end {
-  color: inherit;
+  color: var(--task-fg);
 }
 
 /* #833: the time before the title, as short as the title row allows. */
@@ -178,15 +198,79 @@
   font-variant-numeric: tabular-nums;
 }
 
-.task-month__task--overdue {
-  background: var(--color-danger-bg);
-  color: var(--color-danger-fg);
+/* 담당자 색 (#936): 배경은 연하게, 글자는 읽히게. 주 담당자가 없으면 중립 회색. */
+.task-month__task--unowned {
+  --task-bg: var(--color-task-owner-none-bg);
+  --task-fg: var(--color-task-owner-none-fg);
 }
 
-.task-month__task--closed {
+.task-month__task--owner-1 {
+  --task-bg: var(--color-task-owner-1-bg);
+  --task-fg: var(--color-task-owner-1-fg);
+}
+
+.task-month__task--owner-2 {
+  --task-bg: var(--color-task-owner-2-bg);
+  --task-fg: var(--color-task-owner-2-fg);
+}
+
+.task-month__task--owner-3 {
+  --task-bg: var(--color-task-owner-3-bg);
+  --task-fg: var(--color-task-owner-3-fg);
+}
+
+.task-month__task--owner-4 {
+  --task-bg: var(--color-task-owner-4-bg);
+  --task-fg: var(--color-task-owner-4-fg);
+}
+
+.task-month__task--owner-5 {
+  --task-bg: var(--color-task-owner-5-bg);
+  --task-fg: var(--color-task-owner-5-fg);
+}
+
+.task-month__task--owner-6 {
+  --task-bg: var(--color-task-owner-6-bg);
+  --task-fg: var(--color-task-owner-6-fg);
+}
+
+.task-month__task--owner-7 {
+  --task-bg: var(--color-task-owner-7-bg);
+  --task-fg: var(--color-task-owner-7-fg);
+}
+
+
+/* 기한 지남: 담당자 색은 두고 글자를 위험 색으로, 막대 위아래(와 양 끝)에 위험 색 선. */
+.task-month__task.task-month__task--overdue {
+  --task-fg: var(--color-danger-fg);
+  box-shadow:
+    inset 0 1px 0 var(--color-danger-fg),
+    inset 0 -1px 0 var(--color-danger-fg);
+}
+
+.task-month__task--overdue.task-month__task--single {
+  box-shadow: inset 0 0 0 1px var(--color-danger-fg);
+}
+
+.task-month__task--overdue.task-month__task--start {
+  box-shadow:
+    inset 1px 0 0 var(--color-danger-fg),
+    inset 0 1px 0 var(--color-danger-fg),
+    inset 0 -1px 0 var(--color-danger-fg);
+}
+
+.task-month__task--overdue.task-month__task--end {
+  box-shadow:
+    inset -1px 0 0 var(--color-danger-fg),
+    inset 0 1px 0 var(--color-danger-fg),
+    inset 0 -1px 0 var(--color-danger-fg);
+}
+
+/* 완료·취소: 담당자 색 대신 흐린 회색과 취소선. */
+.task-month__task.task-month__task--closed {
+  --task-bg: var(--color-bg-subtle);
+  --task-fg: var(--color-text-tertiary);
   position: relative;
-  background: var(--color-bg-subtle);
-  color: var(--color-text-tertiary);
 }
 
 /* The strike runs across the whole bar so every day of a period reads as done, not only the first. */
