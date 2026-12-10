@@ -213,7 +213,13 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
                 <span className="participant-group__member-gender">{member.gender ?? ""}</span>
                 <Marks leader={member.leader} deputy={member.deputy} me={isMe(member)} revised={member.applicationRevisedAt !== null} />
                 <span
-                  className={`participant-group__arrived${member.checkIn.checkedIn && !member.checkIn.departedAt ? "" : " participant-group__arrived--absent"}`}
+                  className={`participant-group__arrived${
+                    member.checkIn.departedAt
+                      ? " participant-group__arrived--departed"
+                      : member.checkIn.checkedIn
+                        ? ""
+                        : " participant-group__arrived--absent"
+                  }`}
                 >
                   {member.checkIn.departedAt
                     ? timeText("떠남", member.checkIn.departedAt)
