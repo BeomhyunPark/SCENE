@@ -10,7 +10,7 @@ spotless = "8.12.0"
 #   (gjf 1.37.0 turned JavaFormatterOptions$Style from an enum into a record; Spotless calls Style.valueOf(String)).
 google-java-format = "1.36.1"
 # Anthropic Java SDK for notice polish (DEC-099). Pinned to a release at least two weeks old.
-anthropic-java = "3.10.0"
+anthropic-java = "3.15.0"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
