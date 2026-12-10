@@ -136,7 +136,7 @@
 }
 
 .schedule-paste__row .event-schedule__input {
-  min-height: 44px;
+  min-height: var(--scene-control-height);
   padding: 8px 10px;
 }
 
@@ -241,7 +241,7 @@
   }
 
   .schedule-paste__row .event-schedule__input {
-    min-height: 40px;
+    min-height: var(--scene-control-height);
   }
 
   .schedule-paste__note:empty {

@@ -123,7 +123,7 @@
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 40px;
+  min-height: var(--scene-control-height);
   padding: 0 12px;
   border: 1px solid var(--color-border-field);
   border-radius: 8px;
@@ -240,11 +240,4 @@
 .space-settings__facts dd {
   margin: 0;
   font-weight: 600;
-}
-
-/* 입력 칸 높이 (#913): 운영 데스크톱 40, 손가락 화면 48. 둥글기 8. */
-@media (max-width: 639px) {
-  .space-profile__control {
-    min-height: 48px;
-  }
 }

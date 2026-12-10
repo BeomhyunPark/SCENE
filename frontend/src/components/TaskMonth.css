@@ -365,7 +365,7 @@
 }
 
 .task-month__add {
-  min-height: 32px;
+  min-height: var(--scene-control-height-s);
   margin-left: auto;
   padding: 0 10px;
   border: 1px solid var(--color-border-button);

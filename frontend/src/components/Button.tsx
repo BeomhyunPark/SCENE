@@ -16,15 +16,10 @@ export type ButtonProps = {
   size?: ButtonSize;
   loading?: boolean;
   /**
-   * The screen's one main action on a phone: at 480px and below it fills the row and takes the
-   * size-48 height and text. Wider screens keep the given size and width.
+   * The screen's one main action on a phone: at 480px and below it fills the row. The height stays
+   * the control height (#913).
    */
   block?: boolean;
-  /**
-   * A form's main action (#913): `size` on a desktop and this height on a phone (639px and below),
-   * keeping its width. Desktop operator screens are 40; finger screens are 48.
-   */
-  touchSize?: 48;
   children: ReactNode;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children">;
 
@@ -53,7 +48,6 @@ export function Button({
   size = 40,
   loading = false,
   block = false,
-  touchSize,
   disabled = false,
   children,
   className,
@@ -66,7 +60,6 @@ export function Button({
     `scene-button--${variant}`,
     `scene-button--size-${size}`,
     block ? "scene-button--block" : "",
-    touchSize ? `scene-button--touch-${touchSize}` : "",
     loading ? "scene-button--loading" : "",
     className,
   ]

@@ -548,10 +548,10 @@ function ItemForm({
       {readOnly ? null : (
         <div className="event-schedule__actions">
           <div className="event-schedule__buttons">
-            <Button type="button" variant="primary" size={40} touchSize={48} disabled={busy} onClick={() => void write("publish")}>
+            <Button type="button" variant="primary" size={40} disabled={busy} onClick={() => void write("publish")}>
               {busy ? "보내는 중" : "저장하고 바로 공개"}
             </Button>
-            <Button type="button" variant="secondary" size={40} touchSize={48} disabled={busy} onClick={() => void write("save")}>
+            <Button type="button" variant="secondary" size={40} disabled={busy} onClick={() => void write("save")}>
               저장만
             </Button>
           </div>

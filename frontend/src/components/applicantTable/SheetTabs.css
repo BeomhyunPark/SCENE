@@ -17,7 +17,7 @@
 .sheet-tabs__add {
   flex: none;
   width: 32px;
-  height: 32px;
+  height: var(--scene-control-height-s);
   margin-bottom: 4px;
   padding: 0;
   border: 0;
