@@ -141,7 +141,7 @@ function SummaryContent({ eventId, data }: { eventId: string; data: ApplicationS
           <Meals meals={data.meals} />
           <Lodging lodging={data.lodging} />
           <Transport transport={data.transport} shuttle={data.shuttle} />
-          <Rides carpool={data.carpool} mobility={data.mobility} />
+          <Rides carpool={data.carpool} mobility={data.mobility} peopleVisible={data.peopleVisible} />
         </>
       ) : null}
     </>
@@ -473,13 +473,20 @@ function PersonLink({ person }: { person: { applicationId: string; name: string 
 function Rides({
   carpool,
   mobility,
+  peopleVisible,
 }: {
   carpool: ApplicationSummary["carpool"];
   mobility: ApplicationSummary["mobility"];
+  peopleVisible: boolean;
 }) {
   return (
     <Card id="summary-rides" title="카풀·이동 지원">
-      <p className="app-summary__hint">자동으로 짝을 맞추지 않아요. 이름을 누르면 신청 내용을 볼 수 있어요.</p>
+      {/* #1033: the names need PARTICIPANT_READ like the 참가 현황 table; the counts stay. */}
+      <p className="app-summary__hint">
+        {peopleVisible
+          ? "자동으로 짝을 맞추지 않아요. 이름을 누르면 신청 내용을 볼 수 있어요."
+          : "이름은 참가자 명단을 볼 수 있는 운영자에게만 보여요."}
+      </p>
       <div className="app-summary__pair">
         <div className="app-summary__group">
           <h4>카풀 제공</h4>
@@ -488,7 +495,7 @@ function Rides({
               <p className="app-summary__totals">
                 운전자 <Count value={carpool.offerCount} /> · 좌석 <Count value={carpool.seatTotal} unit="석" />
               </p>
-              {carpool.offers.length === 0 ? (
+              {!peopleVisible ? null : carpool.offers.length === 0 ? (
                 <p className="app-summary__hint">아직 없어요.</p>
               ) : (
                 <ul className="app-summary__people">
@@ -504,7 +511,7 @@ function Rides({
         </div>
         <div className="app-summary__group">
           <h4>이동 지원 요청</h4>
-          {mobility ? (
+          {mobility && !peopleVisible ? null : mobility ? (
             <>
               <RequestList title="가는 길" requests={mobility.in} />
               <RequestList title="오는 길" requests={mobility.out} />

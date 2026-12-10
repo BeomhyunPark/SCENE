@@ -34,8 +34,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Applicant table, the 참가 현황 screen (#308). Who reads it is the same as the list and the detail:
- * effective {@code EVENT_READ}, or an active space OWNER or ADMIN. It writes no file, so it is not
- * an export and does not need {@code DATA_EXPORT}; the CSV still does (DEC-054).
+ * effective {@code PARTICIPANT_READ}, or an active space OWNER or ADMIN (#1033). Default STAFF does
+ * not; it works the desk with the check-in roster. It writes no file, so it is not an export and
+ * does not need {@code DATA_EXPORT}; the CSV still does (DEC-054).
  *
  * <ul>
  *   <li>Phone questions (SYSTEM {@code PHONE}, or a text question with {@code format: PHONE}) are
@@ -109,7 +110,7 @@ public class ApplicationTableService {
   public ApplicationTable read(UUID actorId, UUID eventId) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     boolean spaceAdmin = opened.membership().seesEveryEvent();
-    if (!allows(opened, actorId, Permission.EVENT_READ) && !spaceAdmin) {
+    if (!allows(opened, actorId, Permission.PARTICIPANT_READ) && !spaceAdmin) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     boolean contactVisible = allows(opened, actorId, Permission.PARTICIPANT_CONTACT_READ);
