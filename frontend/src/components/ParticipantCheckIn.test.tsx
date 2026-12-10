@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { checkIn as operatorCheckIn, seedCheckIn, seededParticipants } from "../mocks/checkInStore";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
-import { setLifecycle } from "../mocks/operatorStore";
+import { DAY_REACHED, setLifecycle, setStartDate } from "../mocks/operatorStore";
 import { readParticipantCheckIn, setParticipantCheckInSecret } from "../mocks/participantCheckInStore";
 import { server } from "../mocks/server";
 import { participantHomeHandlers } from "../mocks/participantHomeTestHandlers";
@@ -209,8 +209,18 @@ describe("participant check-in mock", () => {
 
   it("shows a value the operator mock scan accepts", async () => {
     setLifecycle(EVENT, "ACTIVE", 2);
+    // #901: the QR shows ahead of the event day (#549); only the scan waits for the day.
+    setStartDate(EVENT, "2999-01-22");
     const shown = await readParticipantCheckIn(EVENT, participant);
+    expect(shown).toMatchObject({ status: "AVAILABLE" });
     const code = "code" in shown ? shown.code! : "";
+    expect(operatorCheckIn(EVENT, localUsers[0].userId, "scan-0", { mode: "QR", code })).toMatchObject({
+      status: 409,
+      code: "INVALID_STATE_TRANSITION",
+      reason: "BEFORE_START_DATE",
+      startDate: "2999-01-22",
+    });
+    setStartDate(EVENT, DAY_REACHED);
     const scanned = operatorCheckIn(EVENT, localUsers[0].userId, "scan-1", { mode: "QR", code });
     expect(scanned).toMatchObject({ result: "CHECKED_IN", participant: { participantId: participant } });
     expect(await readParticipantCheckIn(EVENT, participant)).toMatchObject({ checkedIn: true });

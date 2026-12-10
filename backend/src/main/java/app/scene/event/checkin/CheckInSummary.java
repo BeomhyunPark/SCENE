@@ -2,15 +2,26 @@ package app.scene.event.checkin;
 
 import app.scene.event.application.ArrivalRoster;
 import java.time.Instant;
+import java.time.LocalDate;
 
 /**
  * {@code total} counts participants with a SUBMITTED application. A cancelled check-in is open.
  * {@code arrival} (E4 #456) is null when the form has no slot; otherwise the not-checked-in people
  * by standing at {@code asOf}. {@code overdue} equals the meal counts' {@code missing} for {@code
  * nextMeal}, and {@code overdue + coming + passed + unknown = notCheckedIn}.
+ *
+ * <p>{@code dateBlock} (#901) is {@link CheckInDay#block}: why an ACTIVE event refuses check-ins
+ * today ({@code BEFORE_START_DATE}, {@code NO_START_DATE} or {@code AFTER_END_DATE}), or null. It
+ * is the same value the write path refuses with, so the screen does not judge the date itself.
  */
 public record CheckInSummary(
-    String eventStatus, long total, long checkedIn, long notCheckedIn, Arrival arrival) {
+    String eventStatus,
+    LocalDate startDate,
+    String dateBlock,
+    long total,
+    long checkedIn,
+    long notCheckedIn,
+    Arrival arrival) {
 
   public record Arrival(
       Instant asOf,

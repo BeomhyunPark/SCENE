@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
+import app.scene.support.CheckIns;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.sql.Timestamp;
@@ -388,6 +389,7 @@ class HistoryHttpIT {
             .getContentAsString();
     UUID eventId = UUID.fromString(json.readTree(created).get("eventId").asString());
     jdbc.update("UPDATE events SET lifecycle_status = 'ACTIVE' WHERE id = ?", eventId);
+    CheckIns.dayReached(jdbc, eventId);
     UUID formId =
         jdbc.queryForList("SELECT id FROM forms WHERE event_id = ?", UUID.class, eventId).stream()
             .findFirst()

@@ -2664,16 +2664,26 @@ CSRF가 필요하다.
 
 참가자는 행사당 한 번 도착 체크인한다. 대상은 그 행사에 `SUBMITTED` 신청이 있는 참가자다. 읽기(현황·명단)는 유효한 `EVENT_READ`, 또는 활성 공간 `OWNER`·`ADMIN`이다. 쓰기(체크인·취소)와 이력은 유효한 `CHECKIN_WRITE`다. 공간 역할만으로는 쓰지 못한다. 기본 역할은 `OWNER`·`MANAGER`·`STAFF` 모두 `CHECKIN_WRITE`를 갖는다.
 
-판정 순서는 행사 없음·멤버 아님(`404`·`403 NOT_A_MEMBER`) → 권한(`403 FORBIDDEN`) → `Idempotency-Key`·본문(`400`) → 행사 상태(`409`) → 대상 찾기(`404`) → [같은 키](#같은-idempotency-key) → 참가 자격(`409`) → 결과(`200`)다. 같은 키를 다시 보내도 행사 상태와 대상은 다시 본다. 그래서 종료된 행사에 같은 키를 보내면 `409 EVENT_ENDED`다. 읽기는 행사 상태로 막지 않는다.
+판정 순서는 행사 없음·멤버 아님(`404`·`403 NOT_A_MEMBER`) → 권한(`403 FORBIDDEN`) → `Idempotency-Key`·본문(`400`) → 행사 상태와 행사일(`409`) → 대상 찾기(`404`) → [같은 키](#같은-idempotency-key) → 참가 자격(`409`) → 결과(`200`)다. 같은 키를 다시 보내도 행사 상태와 대상은 다시 본다. 그래서 종료된 행사에 같은 키를 보내면 `409 EVENT_ENDED`다. 읽기는 행사 상태로 막지 않는다.
 
 체크인·취소는 행사 행을 잠그고 처리한다. 같은 행사의 쓰기는 차례로 커밋된다.
 
 | 행사 상태 | 체크인·취소 |
 |---|---|
 | `DRAFT` | `409 INVALID_STATE_TRANSITION`, 확장 필드 `eventStatus` |
-| `ACTIVE` | 가능 |
+| `ACTIVE` | 행사 기간 안에서만 가능(아래) |
 | `ENDED` | `409 EVENT_ENDED` |
 | `ARCHIVED` | `409 EVENT_ARCHIVED` |
+
+**행사 기간 안에서만 ([#901](https://github.com/BeomhyunPark/SCENE/issues/901), DEC-071 Follow-up 2026-12-09).** `ACTIVE`여도 오늘(Asia/Seoul)이 행사 시작일(`startDate`) 전이거나 종료일(`endDate`)이 지났으면 체크인·취소는 `409 INVALID_STATE_TRANSITION`이다. 시작일 자정(행사 시간대)부터 열리고 종료일 다음 날 자정에 닫힌다(신청서의 종료일 경계와 같다). 종료일이 없으면 종료 쪽 제한은 없다. 상태 검사 바로 다음, 같은 "행사 상태" 자리에서 본다.
+
+| 경우 | 확장 필드 |
+|---|---|
+| 시작일 전 | `reason: BEFORE_START_DATE`, `startDate: "2027-01-22"` |
+| 시작일 없음 | `reason: NO_START_DATE` |
+| 종료일 지남 | `reason: AFTER_END_DATE`, `endDate: "2027-01-24"` |
+
+판정은 `event/checkin/CheckInDay` 한 곳이다. [현황](#get-apiv1operatoreventseventidcheck-inssummary)의 `dateBlock`이 같은 값이라 화면은 날짜를 따로 계산하지 않는다. 참가자 QR(`GET /api/v1/participant/check-in`)은 바뀌지 않는다. `ACTIVE`면 행사일 전에도 `AVAILABLE`이다(#549, 미리 받아 두기).
 
 `EVENT_ENDED`의 `detail`은 "종료된 행사에서는 이 작업을 할 수 없습니다."다(#282에서 신청 전용 문장을 바꿨다). 클라이언트는 `code`로 분기한다.
 
@@ -2731,16 +2741,22 @@ CSRF가 필요하다.
 ### `GET /api/v1/operator/events/{eventId}/check-ins/summary`
 
 ```json
-{ "eventStatus": "ACTIVE", "total": 120, "checkedIn": 87, "notCheckedIn": 33 }
+{
+  "eventStatus": "ACTIVE", "startDate": "2027-01-22", "dateBlock": null,
+  "total": 120, "checkedIn": 87, "notCheckedIn": 33
+}
 ```
 
 `total`은 `SUBMITTED` 신청이 있는 참가자 수다. `checkedIn`은 그중 `CHECKED_IN`인 수다. 취소는 미완료다.
+
+`startDate`는 행사 시작일(없으면 `null`)이다. `dateBlock`(#901)은 `ACTIVE` 행사가 날짜 때문에 지금 체크인을 받지 않는 이유 `BEFORE_START_DATE`·`NO_START_DATE`·`AFTER_END_DATE`이고, 받으면 `null`이다. 체크인·취소가 돌려줄 `409`의 `reason`과 같은 값이다. `ACTIVE`가 아니면 늘 `null`이고 그때는 `eventStatus`를 본다. 화면은 `BEFORE_START_DATE`면 `startDate`로 "○월 ○일부터 체크인할 수 있어요"를, `AFTER_END_DATE`면 "행사 기간이 끝나 체크인할 수 없어요"를 보인다.
 
 **도착 예정 (E4 [#456](https://github.com/BeomhyunPark/SCENE/issues/456), DEC-089 Follow-up, 더하기만).** 응답에 `arrival`이 더해진다. 현장 운영 화면(2026-11-26부터, DEC-089 Follow-up 현장 운영)은 `coming`으로 "도착 예정" 수를, 명단 항목의 `arrival.status`(`COMING`이면 도착 예정, 그 밖의 미체크인은 미도착)와 `slot`(도착 예정 줄의 "2일차 저녁")을 쓰고, 도착 예정 거르기에 `arrival=COMING` 쿼리를 쓴다. `nextMeal`·`overdue`·`passed`·`unknown`은 화면이 쓰지 않는다.
 
 ```json
 {
-  "eventStatus": "ACTIVE", "total": 120, "checkedIn": 87, "notCheckedIn": 33,
+  "eventStatus": "ACTIVE", "startDate": "2027-01-22", "dateBlock": null,
+  "total": 120, "checkedIn": 87, "notCheckedIn": 33,
   "arrival": {
     "asOf": "2027-01-23T05:10:00Z",
     "nextMeal": { "slotId": "opt_d2_lunch", "day": 2, "dayLabel": "1월 23일 (토)", "label": "점심" },

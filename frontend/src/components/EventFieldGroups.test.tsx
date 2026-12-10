@@ -7,7 +7,7 @@ import { login } from "../api/session";
 import { checkInCodeFor, seedCheckIn, seededParticipants } from "../mocks/checkInStore";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { publish, readBoard, seedAssignment } from "../mocks/groupStore";
-import { setLifecycle } from "../mocks/operatorStore";
+import { DAY_REACHED, setLifecycle, setStartDate } from "../mocks/operatorStore";
 import { problem } from "../mocks/problem";
 import { server } from "../mocks/server";
 import { revokePermissions } from "../mocks/taskStore";
@@ -56,6 +56,7 @@ function seedPublished() {
 
 async function openField(userIndex = 2) {
   setLifecycle(EVENT, "ACTIVE", 2);
+  setStartDate(EVENT, DAY_REACHED);
   await login({ userId: localUsers[userIndex].userId });
   return render(
     <MemoryRouter initialEntries={[`/events/${EVENT}/field`]}>

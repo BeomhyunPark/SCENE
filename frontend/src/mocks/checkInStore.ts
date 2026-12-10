@@ -50,6 +50,8 @@ export type CheckInFailure = {
   errors?: { field: string }[];
   eventStatus?: string;
   reason?: string;
+  startDate?: string;
+  endDate?: string;
 };
 
 const MAX_KEY = 100;
@@ -137,6 +139,8 @@ export function readSummary(eventId: string, actorId: string) {
     : null;
   return {
     eventStatus: event.lifecycleStatus,
+    startDate: event.startDate ?? null,
+    dateBlock: dateBlock(event.lifecycleStatus, event.startDate ?? null, event.endDate ?? null),
     total: eligible.length,
     checkedIn,
     notCheckedIn: eligible.length - checkedIn,
@@ -294,10 +298,30 @@ function writeGate(eventId: string, actorId: string, key: string | null): CheckI
 }
 
 function stateGate(eventId: string): CheckInFailure | null {
-  const status = eventById(eventId)!.lifecycleStatus;
+  const event = eventById(eventId)!;
+  const status = event.lifecycleStatus;
   if (status === "DRAFT") return { status: 409, code: "INVALID_STATE_TRANSITION", eventStatus: status };
   if (status === "ENDED") return { status: 409, code: "EVENT_ENDED" };
   if (status === "ARCHIVED") return { status: 409, code: "EVENT_ARCHIVED" };
+  const block = dateBlock(status, event.startDate ?? null, event.endDate ?? null);
+  if (block === "BEFORE_START_DATE") return { status: 409, code: "INVALID_STATE_TRANSITION", reason: block, startDate: event.startDate! };
+  if (block === "AFTER_END_DATE") return { status: 409, code: "INVALID_STATE_TRANSITION", reason: block, endDate: event.endDate! };
+  if (block) return { status: 409, code: "INVALID_STATE_TRANSITION", reason: block };
+  return null;
+}
+
+/** Like CheckInDay (#901): an ACTIVE event takes check-ins from its first day through its last (Korea time). */
+function dateBlock(
+  status: string,
+  startDate: string | null,
+  endDate: string | null,
+  now: Date = new Date(),
+): "BEFORE_START_DATE" | "NO_START_DATE" | "AFTER_END_DATE" | null {
+  if (status !== "ACTIVE") return null;
+  if (!startDate) return "NO_START_DATE";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  if (today < startDate) return "BEFORE_START_DATE";
+  if (endDate && today > endDate) return "AFTER_END_DATE";
   return null;
 }
 
