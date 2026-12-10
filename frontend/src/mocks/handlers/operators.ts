@@ -3,6 +3,7 @@ import { currentOperator } from "./session";
 import { csrfMatches } from "../csrf";
 import { problem } from "../problem";
 import { operatorRequests } from "../operatorStore";
+import { lastActiveOf, touchLastActive } from "../lastActiveStore";
 import {
   addOperatorByOwner,
   changeRoleByOwner,
@@ -22,9 +23,15 @@ export const operatorHandlers = [
     if (url.searchParams.has("sort")) {
       return problem(400, "VALIDATION_FAILED", { errors: [{ field: "sort" }], detail: "hidden" });
     }
+    touchLastActive(operator.userId);
     const rows = operatorsFor(String(params.eventId), operator.userId);
     if (isFailure(rows)) return fail(rows);
-    const items = rows.map((row) => ({ userId: row.userId, displayName: row.displayName, role: row.role }));
+    const items = rows.map((row) => ({
+      userId: row.userId,
+      displayName: row.displayName,
+      role: row.role,
+      lastActiveAt: lastActiveOf(row.userId),
+    }));
     return HttpResponse.json({
       items,
       page: { number: 0, size: 50, totalItems: items.length, totalPages: items.length === 0 ? 0 : 1 },

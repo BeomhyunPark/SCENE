@@ -105,7 +105,11 @@ public class OperatorPermissionService {
       OperatorPermissions permissions = view(location.spaceId(), eventId, row.userId(), row.role());
       detailed.add(
           new OperatorListItem(
-              row.userId(), row.displayName(), row.role(), permissions.effective()));
+              row.userId(),
+              row.displayName(),
+              row.role(),
+              row.lastActiveAt(),
+              permissions.effective()));
     }
     return ItemPage.of(detailed, request, total);
   }
