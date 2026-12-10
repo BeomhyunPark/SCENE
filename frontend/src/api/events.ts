@@ -85,6 +85,38 @@ export function createEvent(spaceId: string, input: CreateEventInput): Promise<E
   });
 }
 
+/** What a copy takes along besides the form, the schedule working copy and the tasks (DEC-115). */
+export type CopyEventInput = {
+  name: string;
+  startDate: string;
+  endDate: string;
+  place?: string;
+  eventType?: EventType;
+  groups: boolean;
+  rooms: boolean;
+};
+
+/**
+ * POST /api/v1/operator/events/{sourceEventId}/copies (#965, DEC-115). A new DRAFT event in the
+ * source's organization with the source's form, schedule working copy and tasks, and optionally its
+ * group names and rooms. No participant, application or assignment crosses over.
+ */
+export function copyEvent(sourceEventId: string, input: CopyEventInput): Promise<EventDetail> {
+  const body: Record<string, string | boolean> = {
+    name: input.name,
+    startDate: input.startDate,
+    endDate: input.endDate,
+    groups: input.groups,
+    rooms: input.rooms,
+  };
+  if (input.place) body.place = input.place;
+  if (input.eventType) body.eventType = input.eventType;
+  return apiRequest<EventDetail>(`/api/v1/operator/events/${sourceEventId}/copies`, {
+    method: "POST",
+    body,
+  });
+}
+
 export function getEvent(eventId: string): Promise<EventDetail> {
   return apiRequest<EventDetail>(`/api/v1/operator/events/${eventId}`);
 }

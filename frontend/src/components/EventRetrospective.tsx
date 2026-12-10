@@ -16,6 +16,7 @@ import { OperatorShell } from "./OperatorShell";
 import "./EventFlow.css";
 import { RetrospectiveDraft } from "./RetrospectiveDraft";
 import { RetryButton } from "./RetryButton";
+import { SurveyLink } from "./SurveyLink";
 
 type Failure = "conflict" | "state" | "forbidden" | "length" | "retry";
 
@@ -100,6 +101,7 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
       }
     >
       <div className="event-flow">
+        <SurveyLink eventId={eventId} />
         {retrospective.isPending ? <p className="event-flow__body">불러오는 중이에요.</p> : null}
         {retrospective.isError ? (
           <>

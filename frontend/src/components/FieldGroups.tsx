@@ -22,8 +22,11 @@ export function FieldGroups({
   onRetry,
   selectedId,
   onSelect,
+  mode,
 }: {
   stats: GroupStat[];
+  /** 떠남 (#964): the rows' buttons record departures. */
+  mode?: import("./fieldState").DeskMode;
   pendingByTarget: Map<string, PendingRequest>;
   disabled: boolean;
   onCheckIn: (item: RosterItem) => void;
@@ -105,6 +108,7 @@ export function FieldGroups({
                         onRetry={() => request && onRetry(request)}
                         selected={onSelect ? selectedId === item.participantId : undefined}
                         onSelect={onSelect ? () => onSelect(item) : undefined}
+                        mode={mode}
                       />
                     );
                   })}

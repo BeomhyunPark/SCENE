@@ -32,7 +32,7 @@ import "./EventNameTags.css";
 const DESKTOP_QUERY = "(min-width: 1024px)";
 
 /**
- * 명찰 (#990, replaces the fixed layout of #963; DEC-113 Follow-up): before the retreat the operators design the tag
+ * 명찰 (#990, replaces the fixed layout of #963; DEC-119 Follow-up): before the retreat the operators design the tag
  * (front and back) and print every participant's tag at once, double-sided. The template is saved per event with a
  * version; names, 조 and 조장·부조장 come from `GET …/name-tags` and fill the variables when it draws. No Figma frame:
  * the user's reference tag is the target, the editor follows SCENE tokens and components.

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- Departure check (#964, DEC-117). checkInId in the param is the departure id. -->
+<mapper namespace="app.scene.event.checkin.mapper.DepartureMapper">
+
+  <sql id="departureColumns">
+    SELECT d.id AS departure_id, d.participant_id, d.status, d.method,
+           d.departed_at, d.departed_by AS departed_by_user_id,
+           ud.display_name AS departed_by_display_name,
+           d.cancelled_at, d.cancelled_by AS cancelled_by_user_id,
+           uc.display_name AS cancelled_by_display_name, d.cancel_reason
+    FROM departures d
+    JOIN users ud ON ud.id = d.departed_by
+    LEFT JOIN users uc ON uc.id = d.cancelled_by
+  </sql>
+
+  <select id="findDeparture" resultType="app.scene.event.checkin.Departure">
+    <include refid="departureColumns"/>
+    WHERE d.space_id = #{spaceId} AND d.event_id = #{eventId}
+    <if test="checkInId != null">AND d.id = #{checkInId}</if>
+    <if test="participantId != null">AND d.participant_id = #{participantId}</if>
+  </select>
+
+  <!-- Every current row of the event, or of one participant. -->
+  <select id="findDepartures" resultType="app.scene.event.checkin.Departure">
+    <include refid="departureColumns"/>
+    WHERE d.space_id = #{spaceId} AND d.event_id = #{eventId}
+    <if test="participantId != null">AND d.participant_id = #{participantId}</if>
+  </select>
+
+  <select id="findKeyedLog" resultType="app.scene.event.checkin.KeyedLog">
+    SELECT departure_id AS check_in_id, participant_id, action
+    FROM departure_logs
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND idempotency_key = #{idempotencyKey}
+  </select>
+
+  <insert id="insertDeparture">
+    INSERT INTO departures (
+      id, space_id, event_id, participant_id, status, method, departed_at, departed_by)
+    VALUES (
+      #{checkInId}, #{spaceId}, #{eventId}, #{participantId}, 'DEPARTED', #{method},
+      #{at}, #{actorUserId})
+  </insert>
+
+  <update id="updateDeparted">
+    UPDATE departures
+    SET status = 'DEPARTED', method = #{method}, departed_at = #{at},
+        departed_by = #{actorUserId}, cancelled_at = NULL, cancelled_by = NULL,
+        cancel_reason = NULL
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{checkInId}
+      AND status = 'CANCELLED'
+  </update>
+
+  <update id="updateCancelled">
+    UPDATE departures
+    SET status = 'CANCELLED', cancelled_at = #{at}, cancelled_by = #{actorUserId},
+        cancel_reason = #{reason}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{checkInId}
+      AND status = 'DEPARTED'
+  </update>
+
+  <insert id="insertLog">
+    INSERT INTO departure_logs (
+      id, space_id, event_id, departure_id, participant_id, action, method, actor_user_id,
+      reason, idempotency_key, created_at)
+    VALUES (
+      #{logId}, #{spaceId}, #{eventId}, #{checkInId}, #{participantId}, #{action}, #{method},
+      #{actorUserId}, #{reason}, #{idempotencyKey}, #{at})
+  </insert>
+
+</mapper>

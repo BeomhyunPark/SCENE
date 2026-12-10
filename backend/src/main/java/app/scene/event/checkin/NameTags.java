@@ -8,7 +8,7 @@ import java.util.UUID;
  * {@code GET …/name-tags} (명찰 인쇄, #963, 명찰 편집기 #990): what one printed name tag needs, from data
  * that already exists. The group is the latest publication's (never the working copy). {@code
  * groupsPublishedAt} is null before the first publication, and then every {@code group} is null.
- * There is no room: the user decided the tag needs none (2026-12-10, DEC-113). {@code groups} lists
+ * There is no room: the user decided the tag needs none (2026-12-10, DEC-119). {@code groups} lists
  * the published groups that have at least one tag, in board order, so the screen can offer "조 하나만".
  * {@code items} are already in print order: by group in board order, unassigned last, then by name.
  */

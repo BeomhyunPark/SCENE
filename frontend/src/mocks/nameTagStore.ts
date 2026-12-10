@@ -7,7 +7,7 @@ import { permissionsFor } from "./taskStore";
 type Failure = { status: number; code: string };
 
 /**
- * GET …/name-tags (#963, DEC-113), shaped like NameTagService: submitted people from the check-in roster, the latest
+ * GET …/name-tags (#963, DEC-119), shaped like NameTagService: submitted people from the check-in roster, the latest
  * latest group publication with its 조장·부조장 marks (no QR, #990). Needs PARTICIPANT_READ, or an organization OWNER/ADMIN.
  */
 export function readNameTags(eventId: string, actorId: string): NameTags | Failure {

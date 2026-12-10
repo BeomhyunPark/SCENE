@@ -103,6 +103,14 @@
   pointer-events: none;
 }
 
+/* 안전 여백 3mm: editor only (the overlay is never printed). */
+.nte-overlay__safe {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px dashed rgb(229 51 122 / 45%);
+  pointer-events: none;
+}
+
 .nte-overlay__hit {
   position: absolute;
   pointer-events: auto;

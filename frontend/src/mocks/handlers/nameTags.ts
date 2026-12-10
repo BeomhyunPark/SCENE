@@ -56,9 +56,9 @@ function mockDraft(width: number, height: number, variant: number) {
   const text = (id: string, y: number, h: number, value: string, size: number, fit = false) => ({
     id,
     type: "text",
-    x: 5,
+    x: fit ? width * 0.08 : 5,
     y,
-    w: width - 10,
+    w: fit ? width * 0.84 : width - 10,
     h,
     text: value,
     font,

@@ -6,7 +6,7 @@ import { checkedInAtOf } from "./checkInStore";
 import { notifyParticipants, type ParticipantNotificationDraft } from "./participantNotificationStore";
 import { checkInCandidates, submittedApplicationIdOf } from "./participantStore";
 import { groupRosterVisible } from "./participantSettingsStore";
-import { publishedRoomOf } from "./participantRoomStore";
+import { publishedRoomOf, publishedRoomsOf } from "./participantRoomStore";
 import { permissionsFor } from "./taskStore";
 
 /** The 새가족 option label (DEC-070 Follow-up 2026-11-17). The board shows it as the middle group. */
@@ -627,6 +627,57 @@ export function readPublishedGroups(eventId: string, actorId: string) {
   return { publishedAt: publication.publishedAt, groups, unassigned };
 }
 
+/**
+ * GET …/printout (J11 #960): the latest group and room publications for paper. Like the server, withdrawn
+ * people drop out and the working copy is never read. The mock operator always holds the contact key.
+ */
+export function readPrintout(eventId: string, actorId: string) {
+  const gate = requireEventRead(eventId, actorId);
+  if (gate) return gate;
+  const active = new Map(activePeople(eventId).map((person) => [person.participantId, person]));
+  const publication = boardOf(eventId).publications.at(-1);
+  const groupOf = new Map<string, string>();
+  const groups = [...(publication?.groups ?? [])]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((group) => ({
+      groupId: group.groupId,
+      name: group.name,
+      members: group.members.flatMap((member) => {
+        const person = active.get(member.participantId);
+        if (!person) return [];
+        groupOf.set(person.participantId, group.name);
+        const digits = (person.phone ?? "").replace(/\D/g, "");
+        return [
+          {
+            participantId: person.participantId,
+            name: person.name,
+            cohort: person.cohort,
+            gender: person.gender?.label ?? null,
+            room: publishedRoomOf(eventId, person.participantId)?.name ?? null,
+            phoneLast4: digits.length >= 4 ? digits.slice(-4) : null,
+            leader: member.leader,
+            deputy: Boolean(member.deputy),
+          },
+        ];
+      }),
+    }));
+  const rooms = publishedRoomsOf(eventId);
+  return {
+    groups: { publishedAt: publication?.publishedAt ?? null, contactIncluded: true, groups },
+    rooms: {
+      publishedAt: rooms?.publishedAt ?? null,
+      rooms: (rooms?.rooms ?? []).map((room) => ({
+        roomId: room.roomId,
+        name: room.name,
+        locationNote: room.locationNote ?? null,
+        members: room.members
+          .filter((member) => active.has(member.participantId))
+          .map((member) => ({ participantId: member.participantId, name: member.name, group: groupOf.get(member.participantId) ?? null })),
+      })),
+    },
+  };
+}
+
 /** Working-copy group of one person, for the 참가 현황 table's group column (#308). */
 export function workingGroupOf(eventId: string, participantId: string): { groupId: string; name: string; leader: boolean } | null {
   const board = boardOf(eventId);
@@ -1059,6 +1110,29 @@ export function appointLeaders(eventId: string, actorId: string, body: unknown) 
 
 function isIdList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((id) => typeof id === "string") && new Set(value).size === value.length;
+}
+
+const contactReads: { eventId: string; actorId: string; participantId: string }[] = [];
+
+/**
+ * 간단히 보기 인적사항의 연락처 (#956), shaped like GroupService.contact: board access plus
+ * PARTICIPANT_CONTACT_READ, only an active participant, one read recorded per phone sent.
+ */
+export function readContact(eventId: string, actorId: string, participantId: string) {
+  const gate = readGate(eventId, actorId);
+  if (gate) return gate;
+  const perms = permissionsFor(eventId, actorId, actorId);
+  if ("status" in perms || !perms.effective.includes("PARTICIPANT_CONTACT_READ")) return { status: 403, code: "FORBIDDEN" } as GroupFailure;
+  const person = peopleOf(eventId).find((item) => item.participantId === participantId && item.submitted);
+  if (!person) return { status: 404, code: "RESOURCE_NOT_FOUND" } as GroupFailure;
+  const phone = person.phone ?? null;
+  if (phone) contactReads.push({ eventId, actorId, participantId });
+  return { phone };
+}
+
+/** Contact reads recorded by readContact, standing in for the APPLICANT_CONTACTS_VIEWED audit rows. */
+export function groupContactReads(eventId: string) {
+  return contactReads.filter((read) => read.eventId === eventId).map((read) => ({ ...read }));
 }
 
 function readGate(eventId: string, actorId: string): GroupFailure | null {

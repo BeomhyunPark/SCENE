@@ -29,7 +29,7 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Name tags to print (명찰 인쇄, #963, 명찰 편집기 #990, DEC-113, api.md "명찰"). */
+/** Name tags to print (명찰 인쇄, #963, 명찰 편집기 #990, DEC-119, api.md "명찰"). */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
 class NameTagHttpIT {

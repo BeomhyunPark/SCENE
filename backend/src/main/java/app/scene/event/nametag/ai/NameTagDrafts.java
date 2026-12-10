@@ -8,7 +8,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The code's check of what the model drew (DEC-113 Follow-up §6). Each element the model wrote is
+ * The code's check of what the model drew (DEC-119 Follow-up §6). Each element the model wrote is
  * turned into the template shape with only the fields its type uses, and the whole side goes
  * through {@link NameTagTemplateSchema}: an element outside the card, with an unknown variable, or
  * with any other value out of range is dropped and counted. A draft left with no element on either

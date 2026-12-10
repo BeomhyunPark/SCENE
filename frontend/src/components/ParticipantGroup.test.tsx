@@ -313,6 +313,21 @@ describe("participant group", () => {
     expect(within(list).getAllByText(/^방 /)).toHaveLength(1);
   });
 
+  it("shows a member the desk recorded as left with the time, instead of the arrival (#964)", async () => {
+    const members = LEADER.leaderView.members.map((member, index) =>
+      index === 0
+        ? { ...member, checkIn: { checkedIn: true, checkedInAt: "2027-01-22T08:12:00Z", departedAt: "2027-01-23T04:05:00Z" } }
+        : member,
+    );
+    server.use(...signedIn(), group({ ...LEADER, leaderView: { ...LEADER.leaderView, members } }));
+    openApp();
+    const list = await screen.findByRole("list", { name: "우리 조 조원" });
+    const row = within(list).getAllByRole("listitem").find((item) => item.textContent?.includes("김민수"))!;
+    expect(within(row).getByText("떠남 13:05")).toBeInTheDocument();
+    expect(within(row).queryByText(/^도착/)).not.toBeInTheDocument();
+    expect(within(list).getAllByText(/^떠남 /)).toHaveLength(1);
+  });
+
   it("shows the room only when the server sends one", async () => {
     server.use(
       ...signedIn(),

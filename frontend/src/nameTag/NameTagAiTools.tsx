@@ -13,7 +13,7 @@ import type { TimetableData } from "./timetableLayout";
 import "./NameTagAiTools.css";
 
 /**
- * AI 명찰 (#990, DEC-113 Follow-up §6). Two buttons with the shared AI look (#902) and the credit line (#857):
+ * AI 명찰 (#990, DEC-119 Follow-up §6). Two buttons with the shared AI look (#902) and the credit line (#857):
  * "AI로 레퍼런스 따라 만들기" reads photos of an existing tag; "AI로 명찰 만들기" proposes layouts from the event's words.
  * A draft opens in the editor (undoable) and is not saved until 저장. Participant data never goes into a request.
  * Without a server key both buttons are disabled with one line.

@@ -11,6 +11,7 @@ import briefcase from "../assets/event-nav/briefcase.svg";
 import squares from "../assets/event-nav/squares.svg";
 import gear from "../assets/event-nav/gear.svg";
 import bed from "../assets/event-nav/bed.svg";
+import bus from "../assets/event-nav/bus.svg";
 import clockCounter from "../assets/event-nav/clock-counter.svg";
 
 export function matchesPath(pathname: string, href?: string): boolean {
@@ -89,6 +90,7 @@ export type MenuKey =
   | "event"
   | "groups"
   | "rooms"
+  | "rides"
   | "notices"
   | "areas";
 
@@ -150,6 +152,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
         item("meals", "식수 현황", note, `${eventHref}/meals`),
         item("groups", "조 편성", people, `${eventHref}/groups`),
         item("rooms", "숙소", bed, `${eventHref}/rooms`),
+        item("rides", "차량", bus, `${eventHref}/rides`),
         item("schedule", "일정표", calendar, `${eventHref}/schedule`),
         item("notices", "공지", envelope, `${eventHref}/notices`),
         item("operators", "운영자", briefcase, `${eventHref}/operators`),

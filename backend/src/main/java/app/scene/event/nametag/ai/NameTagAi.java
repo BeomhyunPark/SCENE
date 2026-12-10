@@ -19,7 +19,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * AI name-tag drafts (명찰 편집기 #990, DEC-113 Follow-up §6). "AI로 레퍼런스 따라 만들기" sends one or two photos
+ * AI name-tag drafts (명찰 편집기 #990, DEC-119 Follow-up §6). "AI로 레퍼런스 따라 만들기" sends one or two photos
  * of an existing tag; "AI로 명찰 만들기" sends the event name, the organization name and the theme and
  * phrase the operator typed. No participant data goes out. What comes back passes the template
  * schema ({@link NameTagDrafts}) and is returned, never saved: the editor opens it as a draft and

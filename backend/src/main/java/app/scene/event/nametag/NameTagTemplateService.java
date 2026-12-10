@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The event's name-tag template (명찰 편집기 #990, DEC-113 Follow-up, api.md "명찰 템플릿"). Read and write
+ * The event's name-tag template (명찰 편집기 #990, DEC-119 Follow-up, api.md "명찰 템플릿"). Read and write
  * need what the name tags need ({@link NameTagService#mayRead}: effective {@code PARTICIPANT_READ},
  * or an active space owner or admin), because the editor shows real names in its preview. Write
  * order: 404 → 403 → 400 → 409 archived → 409 version. Each save is one audit row with the new

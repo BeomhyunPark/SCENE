@@ -152,6 +152,30 @@ class MealTallyTest {
         DAYS, scheduled, PEOPLE, Instant.from(java.time.OffsetDateTime.parse(at)), SEOUL);
   }
 
+  /** DEC-117 §7: gone from a slot that starts at or after the departure, never from one before. */
+  @Test
+  void aDepartureAtASlotStartLeavesThatSlotAndTheRest() {
+    Instant atDinner = LocalDate.of(2027, 1, 23).atTime(18, 0).atZone(SEOUL).toInstant();
+    MealTally.Result result =
+        MealTally.count(
+            DAYS,
+            Map.of(),
+            List.of(new MealTally.Person(ALL, true, atDinner), new MealTally.Person(ALL, true)),
+            atDinner,
+            SEOUL);
+    assertThat(slot(result, "opt_d2_lunch").arrived()).isEqualTo(2);
+    assertThat(slot(result, "opt_d2_dinner").arrived()).isEqualTo(1);
+    assertThat(slot(result, "opt_d2_dinner").planned()).isEqualTo(2);
+    assertThat(slot(result, "opt_d2_dinner").reflected()).isEqualTo(1);
+    assertThat(slot(result, "opt_d3_breakfast").arrived()).isEqualTo(1);
+    // Not arrived, a departure does not apply (the desk cannot record one, DEC-117 §3).
+    MealTally.Result absent =
+        MealTally.count(
+            DAYS, Map.of(), List.of(new MealTally.Person(ALL, false, atDinner)), atDinner, SEOUL);
+    assertThat(slot(absent, "opt_d3_breakfast").planned()).isEqualTo(1);
+    assertThat(slot(absent, "opt_d3_breakfast").missing()).isEqualTo(1);
+  }
+
   private static MealCounts.Slot slot(MealTally.Result result, String slotId) {
     return result.days().stream()
         .flatMap(day -> day.slots().stream())

@@ -46,6 +46,16 @@ describe("명찰 편집기", () => {
     expect(screen.getByLabelText("크기(pt)")).toBeDisabled();
   });
 
+  it("gives a new name box side margins of about 8% and shows a 3 mm safe area only in the editor", () => {
+    render(<Host />);
+    chooseOption(screen.getByRole("combobox", { name: "변수 글자" }), "이름");
+    const name = texts()[0];
+    expect(name).toMatchObject({ text: "{이름}", fit: true, x: 8.4, w: 88.2 });
+    const safe = canvas().querySelector(".nte-overlay__safe") as HTMLElement;
+    expect(safe.style.left).toBe("3mm");
+    expect(safe.style.width).toBe("99mm");
+  });
+
   it("moves with the keyboard, undoes and redoes, duplicates and deletes", () => {
     render(<Host />);
     fireEvent.click(screen.getByRole("button", { name: "글자" }));

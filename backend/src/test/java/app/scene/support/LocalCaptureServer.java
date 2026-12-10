@@ -83,7 +83,7 @@ public final class LocalCaptureServer {
             new NameTagModel.Element(
                 "line", 12, 44, 81, 0.6, "", "", 0, 400, navy, 0, "", false, "", ""),
             text(48, 11, "{조 역할}", "gothic", 18, 900, "#111111", 0, false, 90),
-            text(60, 32, "{이름}", "gothic", 72, 900, "#111111", 0.35, true, 95),
+            text(60, 32, "{이름}", "gothic", 72, 900, "#111111", 0.35, true, 88),
             new NameTagModel.Element(
                 "line", 12, 96, 81, 0.6, "", "", 0, 400, navy, 0, "", false, "", ""),
             text(100, 6, "우리는 우리를 사랑하신 하나님을 힘입어", "gothic", 9.5, 400, navy, 0, false, 92),

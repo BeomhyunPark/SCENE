@@ -1,0 +1,64 @@
+/*
+ * 전날 인쇄본 paper rules (J11 #960). Kept in its own file, scoped by `body:has(.print-sheets)`, so another print
+ * screen (명찰) can add its own file without the two touching each other's rules.
+ */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body:has(.print-sheets) .operator-shell__sidebar,
+  body:has(.print-sheets) .operator-shell__header,
+  body:has(.print-sheets) .operator-bottom-nav,
+  body:has(.print-sheets) .print-sheets__bar {
+    display: none !important;
+  }
+
+  body:has(.print-sheets),
+  body:has(.print-sheets) .operator-shell,
+  body:has(.print-sheets) .operator-shell__main {
+    display: block;
+    height: auto;
+    overflow: visible;
+    background: #fff;
+    color: #000;
+  }
+
+  .print-sheets {
+    padding: 0;
+    background: #fff;
+  }
+
+  .print-sheets__list {
+    max-width: none;
+    gap: 0;
+  }
+
+  /* A group, a room or a day never breaks across pages. */
+  .print-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 8mm;
+  }
+
+  .print-block--day + .print-block--day {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .print-block table {
+    font-size: 11pt;
+  }
+
+  .print-block th,
+  .print-block td {
+    padding: 2.5mm 3mm 2.5mm 0;
+    border-bottom-color: #888;
+  }
+
+  .print-block__sub,
+  .print-block th {
+    color: #333;
+  }
+}

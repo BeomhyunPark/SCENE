@@ -1,0 +1,9 @@
+01 board: 배정 26 · 미배정 4
+02 send: 4명을 2호차에 태웠어요.
+04 publish: 참가자에게 차량을 공개했어요. 차량이 바뀐 사람 30명 · 알림 30명
+console error: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version. .1
+console error: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version. .1
+06 table: 차량 column shown
+07 participant: 내 차량 /  / 1호차 /  / 탑승 장소 / 교회 앞 주차장 / 출발 / 1월 22일 (금) 07:30
+07 scrollWidth: 390
+08 inbox: 차량이 정해졌어요

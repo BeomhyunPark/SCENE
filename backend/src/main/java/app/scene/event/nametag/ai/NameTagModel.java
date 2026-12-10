@@ -3,7 +3,7 @@ package app.scene.event.nametag.ai;
 import java.util.List;
 
 /**
- * One call to the model that drafts name-tag layouts (명찰 편집기 #990, DEC-113 Follow-up §6). The real
+ * One call to the model that drafts name-tag layouts (명찰 편집기 #990, DEC-119 Follow-up §6). The real
  * one is {@link AnthropicNameTagModel}; tests replace it, so no test reaches the Anthropic API.
  *
  * <p>No participant data ever goes out: a reference request carries only the photos the operator

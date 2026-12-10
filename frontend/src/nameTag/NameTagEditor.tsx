@@ -266,9 +266,7 @@ export function NameTagEditor({
           value=""
           placeholder="변수 글자"
           options={VARIABLES.map((name) => ({ value: name, label: `{${name}}` }))}
-          onChange={(name) =>
-            addText(`{${name}}`, name === "이름" ? { size: 40, weight: 900, fit: true, h: 24, w: Math.min(90, template.card.widthMm - 10), x: round((template.card.widthMm - Math.min(90, template.card.widthMm - 10)) / 2) } : {})
-          }
+          onChange={(name) => addText(`{${name}}`, name === "이름" ? nameBox(template.card) : {})}
         />
         <Button type="button" variant="secondary" size={40} onClick={() => pickImage("background")}>
           배경 이미지
@@ -362,6 +360,20 @@ export function NameTagEditor({
   );
 }
 
+/**
+ * A new {이름} box: big, fitted to the width, with about 8% of the card's width left free on each side (the
+ * reference tag), so a fitted name never runs to the cut edge.
+ */
+const NAME_SIDE_MARGIN = 0.08;
+function nameBox(card: Template["card"]): Partial<TextElement> {
+  const x = round(card.widthMm * NAME_SIDE_MARGIN);
+  const h = round(Math.min(30, card.heightMm * 0.22));
+  return { size: 40, weight: 900, fit: true, letterSpacing: 0.3, x, w: round(card.widthMm - 2 * x), h, y: round((card.heightMm - h) / 2) };
+}
+
+/** The safe area shown in the editor only: keep text this far from the edge, for cutting error. */
+const SAFE_MM = 3;
+
 /** The card fills the middle column; it never grows past 3× and never below 0.5×. */
 function useFitZoom(stage: RefObject<HTMLDivElement | null>, widthMm: number, heightMm: number): number {
   const [zoom, setZoom] = useState(1.5);
@@ -389,6 +401,11 @@ function Overlay({ elements, selectedId, guides, card, zoom }: { elements: Eleme
   const handle = `${10 / zoom}px`;
   return (
     <div className="nte-overlay">
+      <div
+        className="nte-overlay__safe"
+        aria-hidden="true"
+        style={{ left: `${SAFE_MM}mm`, top: `${SAFE_MM}mm`, width: `${card.widthMm - 2 * SAFE_MM}mm`, height: `${card.heightMm - 2 * SAFE_MM}mm`, borderWidth: `${1 / zoom}px` }}
+      />
       {elements.map((element) => (
         <div
           key={element.id}

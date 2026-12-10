@@ -1,5 +1,5 @@
 /**
- * 명찰 템플릿 (#990, DEC-113 Follow-up, backend/docs/api.md "명찰 템플릿"). The same shape the server checks
+ * 명찰 템플릿 (#990, DEC-119 Follow-up, backend/docs/api.md "명찰 템플릿"). The same shape the server checks
  * (`NameTagTemplateSchema`): mm from the card's top left corner, two sides, five element types, and text with
  * known variables only. One renderer (`NameTagCard`) draws it for the editor, the preview and the print.
  */

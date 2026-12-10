@@ -21,7 +21,9 @@ final class EventPurge {
           "applications",
           "fields",
           "forms",
-          // Check-in, groups, rooms.
+          // Check-in, departure, groups, rooms, rides.
+          "departure_logs",
+          "departures",
           "checkin_logs",
           "checkins",
           "group_assignment_logs",
@@ -34,6 +36,11 @@ final class EventPurge {
           "rooms",
           "room_boards",
           "room_publications",
+          "ride_assignment_logs",
+          "ride_assignments",
+          "rides",
+          "ride_boards",
+          "ride_publications",
           // Tasks before the operators they are assigned to.
           "task_assignees",
           "task_checklist_items",
@@ -43,6 +50,8 @@ final class EventPurge {
           "event_invitations",
           "owner_transfers",
           // Participants and what points at them.
+          "event_survey_responses",
+          "event_surveys",
           "notifications",
           "privacy_logs",
           "participant_push_subscriptions",
@@ -53,6 +62,7 @@ final class EventPurge {
           "event_entry_codes",
           "event_lifecycle_transitions",
           "event_participant_settings",
+          "event_privacy_cleanups",
           "event_retrospectives",
           "event_roster_sheets",
           "name_tag_templates",

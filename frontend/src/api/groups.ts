@@ -136,6 +136,16 @@ export function getGroupBoard(eventId: string, signal?: AbortSignal): Promise<Gr
   return apiRequest<unknown>(`${base(eventId)}/group-board`, { signal }).then(parseBoard);
 }
 
+/**
+ * One participant's phone for the 간단히 보기 인적사항 (#956). Needs board access and
+ * `PARTICIPANT_CONTACT_READ` (else 403); the server writes one contact audit row per phone sent.
+ */
+export function getGroupContact(eventId: string, participantId: string, signal?: AbortSignal): Promise<{ phone: string | null }> {
+  return apiRequest<{ phone?: unknown }>(`${base(eventId)}/group-board/participants/${participantId}/contact`, { signal }).then((body) => ({
+    phone: typeof body.phone === "string" && body.phone.trim() ? body.phone : null,
+  }));
+}
+
 export function getPublishedGroups(eventId: string, signal?: AbortSignal): Promise<PublishedGroups> {
   return apiRequest<unknown>(`${base(eventId)}/groups/published`, { signal }).then(parsePublished);
 }

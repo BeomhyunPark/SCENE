@@ -24,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * 명찰 템플릿 저장 (#990, DEC-113 Follow-up, api.md "명찰 템플릿"): version, schema check, who may, archived,
+ * 명찰 템플릿 저장 (#990, DEC-119 Follow-up, api.md "명찰 템플릿"): version, schema check, who may, archived,
  * audit. Without an AI key the AI routes say unavailable and answer 404.
  */
 @SpringBootTest

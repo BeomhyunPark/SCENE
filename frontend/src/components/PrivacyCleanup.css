@@ -1,0 +1,32 @@
+/* Destructive zone (Venture DS "42. PATTERNS — SETTINGS / 04 Destructive Zone"): after the ordinary
+   settings, impact stated before the control. */
+.privacy-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(640px, 100%);
+  padding: 20px;
+  border: 1px solid var(--color-danger-fg);
+  border-radius: 8px;
+  background: var(--color-danger-bg);
+}
+
+.privacy-zone__title {
+  margin: 0;
+  color: var(--color-danger-fg);
+  font: var(--scene-heading-s);
+  letter-spacing: 0;
+}
+
+.privacy-zone__body {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+}
+
+.privacy-cleanup__name {
+  width: min(640px, 100%);
+}

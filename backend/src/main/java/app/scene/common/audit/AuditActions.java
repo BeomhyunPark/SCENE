@@ -40,8 +40,27 @@ public final class AuditActions {
    */
   public static final String EVENT_DATES_SHIFTED = "EVENT_DATES_SHIFTED";
 
+  /**
+   * Participant personal data of an ended event deleted (DEC-113, #970). Details are {@code
+   * participants} (people removed) and {@code rows} (rows removed in all tables). Never a name,
+   * phone or answer.
+   */
+  public static final String EVENT_PRIVACY_CLEANED = "EVENT_PRIVACY_CLEANED";
+
+  /**
+   * A new event was made from a past event's settings (#965, DEC-115). Written on the new event.
+   * Details are {@code sourceEventId} and the copied counts {@code fields}, {@code scheduleItems},
+   * {@code tasks}, {@code groups} and {@code rooms}.
+   */
+  public static final String EVENT_COPIED = "EVENT_COPIED";
+
   /** Details carry the new version only. The retrospective text is never audited. */
   public static final String EVENT_RETROSPECTIVE_UPDATED = "EVENT_RETROSPECTIVE_UPDATED";
+
+  public static final String EVENT_SURVEY_UPDATED = "EVENT_SURVEY_UPDATED";
+  public static final String EVENT_SURVEY_OPENED = "EVENT_SURVEY_OPENED";
+  public static final String EVENT_SURVEY_CLOSED = "EVENT_SURVEY_CLOSED";
+  public static final String EVENT_SURVEY_EXPORTED = "EVENT_SURVEY_EXPORTED";
 
   /**
    * Event participant settings changed (#452, DEC-083 §2). Details are {@code fields}, the changed
@@ -68,19 +87,27 @@ public final class AuditActions {
   public static final String CHECKIN_CANCELLED = "CHECKIN_CANCELLED";
 
   /**
+   * Departure record and cancel (#964, DEC-117). Details are {@code departureId}, {@code
+   * participantId}, {@code method} (null on cancel), and {@code reason} (null on record).
+   */
+  public static final String DEPARTURE_RECORDED = "DEPARTURE_RECORDED";
+
+  public static final String DEPARTURE_CANCELLED = "DEPARTURE_CANCELLED";
+
+  /**
    * Applicant CSV download (#233). Detail is {@code count}, the number of applicant rows. The event
    * and actor are the row's own columns. No answer, name or phone (DEC-055).
    */
   public static final String APPLICATIONS_EXPORTED = "APPLICATIONS_EXPORTED";
 
   /**
-   * Name tags opened for printing (#963, #990, DEC-113). Detail is {@code count}, the number of
+   * Name tags opened for printing (#963, #990, DEC-119). Detail is {@code count}, the number of
    * tags the answer carried. No name.
    */
   public static final String NAME_TAGS_READ = "NAME_TAGS_READ";
 
   /**
-   * The event's name-tag template saved (#990, DEC-113 Follow-up). Detail is {@code version}, the
+   * The event's name-tag template saved (#990, DEC-119 Follow-up). Detail is {@code version}, the
    * new version. Not the template.
    */
   public static final String NAME_TAG_TEMPLATE_UPDATED = "NAME_TAG_TEMPLATE_UPDATED";
@@ -106,6 +133,12 @@ public final class AuditActions {
    * room_assignment_logs}). No name or phone.
    */
   public static final String ROOMS_PUBLISHED = "ROOMS_PUBLISHED";
+
+  /**
+   * A ride (vehicle) publication {@code PUBLISHED} (DEC-118): counts only. Assignment edits go to
+   * {@code ride_assignment_logs}. No name or phone.
+   */
+  public static final String RIDES_PUBLISHED = "RIDES_PUBLISHED";
 
   /**
    * Schedule publication (#435, DEC-081). Details are {@code publicationId}, {@code boardVersion},

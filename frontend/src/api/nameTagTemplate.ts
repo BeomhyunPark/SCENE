@@ -3,7 +3,7 @@ import { ApiError } from "./errors";
 import { parseTemplate, type Template } from "../nameTag/template";
 
 /**
- * 명찰 템플릿 (#990, DEC-113 Follow-up, backend/docs/api.md "명찰 템플릿"). One template per event, saved with an
+ * 명찰 템플릿 (#990, DEC-119 Follow-up, backend/docs/api.md "명찰 템플릿"). One template per event, saved with an
  * optimistic version: `expectedVersion` 0 is the first save; a stale one is `409 CONFLICT` with the current
  * `version`. The AI routes return drafts that already passed the server's template check; nothing is saved until
  * the operator presses 저장.

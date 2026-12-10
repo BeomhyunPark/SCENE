@@ -14,7 +14,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The name-tag template shape (명찰 편집기 #990, DEC-113 Follow-up, api.md "명찰 템플릿"). Both the
+ * The name-tag template shape (명찰 편집기 #990, DEC-119 Follow-up, api.md "명찰 템플릿"). Both the
  * operator's save and every AI draft pass {@link #check}: the answer is a new node holding only the
  * known keys, with every number and word inside its range. Anything else is {@link Invalid} with a
  * path such as {@code front.elements[2].x}. Positions are millimetres from the card's top left
@@ -34,7 +34,7 @@ public final class NameTagTemplateSchema {
   /** Slack for rounding on the card edge (mm). */
   static final double EDGE = 0.5;
 
-  /** The variables a text may hold (DEC-113 Follow-up §3). */
+  /** The variables a text may hold (DEC-119 Follow-up §3). */
   public static final List<String> VARIABLES =
       List.of("이름", "조", "역할", "조 역할", "또래", "행사 이름", "조직 이름");
 
@@ -90,7 +90,7 @@ public final class NameTagTemplateSchema {
 
   /**
    * One side. With {@code lenient}, an element outside the shape is dropped instead of refusing the
-   * side (AI drafts, DEC-113 Follow-up §6); {@code dropped[0]} counts them.
+   * side (AI drafts, DEC-119 Follow-up §6); {@code dropped[0]} counts them.
    */
   static ObjectNode side(JsonNode value, String path, double width, double height, int[] images) {
     return side(value, path, width, height, images, false, new int[1]);

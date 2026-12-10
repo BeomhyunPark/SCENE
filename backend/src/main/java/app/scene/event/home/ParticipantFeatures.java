@@ -2,6 +2,7 @@ package app.scene.event.home;
 
 import app.scene.event.EventType;
 import app.scene.event.feed.FeedVersions;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * Which participant areas are on (DEC-080 §2). Before I5 ({@code event_features}) two rules decide:
@@ -17,10 +18,18 @@ import app.scene.event.feed.FeedVersions;
  *       it stays off; the key stays in the answer so screens need no change when it comes back.
  * </ol>
  *
- * I5 adds the operator's stored choice in front of rule 1; the answer shape stays.
+ * Rides (DEC-118 §10, §15) follow rule 2 only, and the key is left out until a publication exists,
+ * so an event that does not use vehicles has no trace of them.
+ *
+ * <p>I5 adds the operator's stored choice in front of rule 1; the answer shape stays.
  */
 public record ParticipantFeatures(
-    boolean schedule, boolean notices, boolean groups, boolean rooms, boolean mealOrder) {
+    boolean schedule,
+    boolean notices,
+    boolean groups,
+    boolean rooms,
+    @JsonInclude(JsonInclude.Include.NON_NULL) Boolean rides,
+    boolean mealOrder) {
 
   public static ParticipantFeatures of(String eventType, FeedVersions versions) {
     boolean all =
@@ -30,6 +39,7 @@ public record ParticipantFeatures(
         true,
         all || versions.groups() > 0,
         all || versions.rooms() > 0,
+        versions.rides() > 0 ? Boolean.TRUE : null,
         versions.mealOrder() > 0);
   }
 }

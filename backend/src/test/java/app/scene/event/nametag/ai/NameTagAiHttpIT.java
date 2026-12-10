@@ -32,7 +32,7 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * AI 명찰 초안 (#990, DEC-113 Follow-up §6) with a key set and a fake model: what goes out (no
+ * AI 명찰 초안 (#990, DEC-119 Follow-up §6) with a key set and a fake model: what goes out (no
  * participant data), the schema check of what comes back, who may ask, the daily limit, failures.
  * No test reaches the API.
  */

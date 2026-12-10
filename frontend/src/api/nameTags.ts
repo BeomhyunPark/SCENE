@@ -2,7 +2,7 @@ import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
 /**
- * 명찰 (#963, 명찰 편집기 #990, DEC-113): what one printed name tag needs. Contract: backend/docs/api.md "명찰".
+ * 명찰 (#963, 명찰 편집기 #990, DEC-119): what one printed name tag needs. Contract: backend/docs/api.md "명찰".
  * `items` come in print order (조 순서, 이름순, 조 없는 사람은 맨 뒤). `role` is the latest group publication's 조장
  * (`LEADER`) or 부조장 (`DEPUTY`, DEC-112). There is no QR (user decision 2026-12-10).
  */

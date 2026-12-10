@@ -2,7 +2,7 @@
  * 시간표 블록 (#990): the published schedule as the reference tag's back shows it. Columns are the days, rows are
  * hours from `startHour` to `endHour` (26 = 02:00 the next morning), each item stretches from its start to its end,
  * and items at the same time share their column side by side. Only items for every participant (`ALL`) are printed:
- * 운영진 전용(`STAFF`) and 조장 전용(`LEADERS`) items are left out (DEC-113 Follow-up §4).
+ * 운영진 전용(`STAFF`) and 조장 전용(`LEADERS`) items are left out (DEC-119 Follow-up §4).
  */
 import type { PublishedSchedule } from "../api/schedule";
 

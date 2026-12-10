@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Name tags to print (명찰 인쇄, #963, 명찰 편집기 #990, DEC-113 Follow-up). Needs effective {@code
+ * Name tags to print (명찰 인쇄, #963, 명찰 편집기 #990, DEC-119 Follow-up). Needs effective {@code
  * PARTICIPANT_READ} or an active space owner or admin: the answer lists every participant's name
  * and 또래. Rows are the submitted applications of the check-in roster (withdrawn people are not
  * there); the group and the 조장·부조장 mark come from the latest publication. There is no QR (user

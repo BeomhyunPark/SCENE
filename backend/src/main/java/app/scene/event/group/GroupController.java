@@ -43,6 +43,12 @@ public class GroupController {
     return groups.board(actor(), eventId);
   }
 
+  /** 간단히 보기 인적사항의 연락처 (#956): one person, only when the popup opens. */
+  @GetMapping(BASE + "/group-board/participants/{participantId}/contact")
+  GroupResults.Contact contact(@PathVariable UUID eventId, @PathVariable UUID participantId) {
+    return groups.contact(actor(), eventId, participantId);
+  }
+
   @PostMapping(BASE + "/groups")
   ResponseEntity<GroupWritten> create(
       @PathVariable UUID eventId, @RequestBody(required = false) JsonNode body) {
