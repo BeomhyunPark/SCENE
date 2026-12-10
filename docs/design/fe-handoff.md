@@ -53,7 +53,9 @@
 | Token | Light | Dark | Use |
 |---|---|---|---|
 | `border/default` | #DAE2E4 | #374246 | Hairlines, card borders, **read-only** fields (also SF, for 1px dividers) |
-| `border/control` | #6F8185 | #7A8D92 | **Every interactive outline at rest** (see rules) |
+| `border/control` | #6F8185 | #7A8D92 | Outline of small controls whose border is their only edge: checkbox, radio, switch track (see rules) |
+| `border/field` | #C9D3D6 | #4D5D61 | Resting outline of text inputs, textareas, selects, steppers and chips (2026-12-10, #913) |
+| `border/field-hover` | #9FB0B4 | #71858A | Hover outline of selects (2026-12-10, #913) |
 | `border/strong` | #6F8185 | #71858A | Non-interactive strong dividers and drop-zone rest borders only |
 | `border/selected` | #0E6A7A | #4DB3C3 | Selected outline, active tab underline |
 | `border/raised` | #DAE2E4 | #4E5D62 | Popover border (kept in Dark) |
@@ -137,7 +139,7 @@ There are no `raised-md` or `shadow/overlay` tokens.
 | Rule | Detail |
 |---|---|
 | **Parent-surface rule** | An element on the canvas uses `bg/surface`. An element on a surface uses `bg/subtle`. `bg/canvas` is only for page backgrounds. A borderless pill on the canvas gets `bg/surface` plus a `border/default` stroke. |
-| **Interactive outlines** | At rest, every interactive outline uses `border/control`: inputs, selects, steppers, chips, Secondary and row buttons. Read-only display fields keep `border/default`, so you can see they can't be edited. `border/strong` is only for non-interactive strong dividers and the resting border of drop zones. When a border is the only edge of an interactive or draggable element (for example participant cards or picker options), use `border/control`, because `border/default` is under 3:1 in Dark. Danger popovers use `danger/fg` on the stroke. Static dividers and card edges that also have a surface step stay on `border/default`. Toggle slots (for example the partial-attendance slot selector) use `border/control` on each slot; the group frame stays on `border/default`. |
+| **Interactive outlines** | **Changed 2026-12-10 (사용자 결정, #913):** at rest, text inputs, textareas, selects, steppers and chips use the lighter `border/field`; Secondary buttons use `border/button` (§4.1). `border/control` stays only on small controls whose border is their only edge (checkbox, radio, switch). Focus, selected and error outlines are unchanged. Read-only display fields keep `border/default`. Because `border/default` is now close to `border/field`, a read-only field also needs a fill (`bg/subtle` or `bg/canvas`) to read as not editable. The 참가자 입구 and the 운영 서랍 already have one; the address box `event-home__address` does not yet (proposal in the #913 PR). `border/strong` is only for non-interactive strong dividers and the resting border of drop zones. When a border is the only edge of an interactive or draggable element (for example participant cards or picker options), use `border/control`, because `border/default` is under 3:1 in Dark. Danger popovers use `danger/fg` on the stroke. Static dividers and card edges that also have a surface step stay on `border/default`. Toggle slots (for example the partial-attendance slot selector) use `border/control` on each slot; the group frame stays on `border/default`. |
 | **Dark primary buttons** | Dark text (`text/on-accent` #05252B) on light teal (#4DB3C3). **This is intended.** |
 | `text/disabled` | Only on disabled controls (2.51:1 on white). Placeholders use `text/tertiary`. |
 | `text/on-danger` | On solid danger fills. Don't reuse `text/on-accent`. |
@@ -213,10 +215,11 @@ There are no `raised-md` or `shadow/overlay` tokens.
 - **Label Bold 700:** `--scene-body-m-strong` (14/21, SCENE/Body/M-Strong) at 40/32 and `--scene-title` (16/24, SCENE/Title) at 48, instead of Medium 500. The comparison mock-up said 600, but only Noto Sans KR 400/500/700 are loaded, so what the owner saw and chose was 700.
 - **Secondary:** border `border/button` (light teal, not `border/control`), shadow `0 1px 2px shadow/button`, icon `accent`, label `text/primary`. Hover: border `border/selected` + fill `bg/button-hover`; Pressed: `border/selected` + `bg/brand-subtle`. Disabled drops the shadow. `IconButton` Secondary is the same.
 - **Primary** adds `0 1px 3px shadow/button-primary` when enabled. **Danger Outline** uses `border/button-danger` (light red) with a light shadow; Hover keeps the `danger/fg` stroke.
-- **Select trigger:** `border/select` (lighter than `border/control`), Hover `border/select-hover`, radius 8. Text inputs, checkboxes and chips other than the filter chips keep `border/control`.
-- **Chips** keep radius 999 and take the button border colours through `chip/default-border` and `chip/hover-border`.
+- **Inputs, selects and chips:** resting outline `border/field` (lighter than `border/control`), select Hover `border/field-hover`, select radius 8 (참가 현황 필터 패널 included, 40px). Checkbox, radio and switch keep `border/control` (§2 Interactive outlines).
+- **Not in scope:** the borderless spreadsheet toolbar tools stay 30px with radius 4.
+- **Chips** keep radius 999; `chip/default-border` = `border/field` values, `chip/hover-border` = `accent`.
 - **Tool bundle (`ButtonGroup`)** on the 참가 현황 toolbar only: see `docs/design/button-icons.md`.
-- Tokens (light / dark): `border/button` #B7D3D8 / #3F6168, `bg/button-hover` #F1F8F9 / #1E3338, `border/button-danger` #F0B8B2 / #7A3530, `border/select` #C9D3D6 / #4D5D61, `border/select-hover` #9FB0B4 / #71858A, `shadow/button` 14 106 122 @10% / black 30%, `shadow/button-primary` 8 70 82 @35% / black 45%, `shadow/button-danger` 11 26 30 @6% / black 30%. `border/select*` and `shadow/*` are code names not yet in Figma. In dark the teal-tinted shadows would vanish on the dark canvas, so the three shadows use black at 30–45% like the other dark shadow tokens. Dark borders are lighter than `border/default` (#374246) so the outline stays visible on `bg/surface`.
+- Tokens (light / dark): `border/button` #B7D3D8 / #3F6168, `bg/button-hover` #F1F8F9 / #1E3338, `border/button-danger` #F0B8B2 / #7A3530, `border/field` #C9D3D6 / #4D5D61, `border/field-hover` #9FB0B4 / #71858A, `shadow/button` 14 106 122 @10% / black 30%, `shadow/button-primary` 8 70 82 @35% / black 45%, `shadow/button-danger` 11 26 30 @6% / black 30%. `border/field*` and `shadow/*` are code names not yet in Figma. In dark the teal-tinted shadows would vanish on the dark canvas, so the three shadows use black at 30–45% like the other dark shadow tokens. Dark borders are lighter than `border/default` (#374246) so the outline stays visible on `bg/surface`.
 
 The Secondary and Danger Outline rows in the table below are the earlier master; the code and the 2026-12-10 master follow the list above.
 
