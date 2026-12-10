@@ -60,7 +60,7 @@
   align-items: center;
   position: relative;
   gap: var(--choice-gap);
-  min-height: 32px;
+  min-height: var(--scene-control-height-s);
   padding: 0 12px;
   border: 1px solid var(--color-chip-default-border);
   border-radius: 999px;
@@ -315,8 +315,8 @@
 }
 
 .notice-form__field input:not([type]) {
-  /* 운영 데스크톱 40, 손가락 화면 48 (#913). */
-  height: 40px;
+  /* 컨트롤 높이 (#913). */
+  height: var(--scene-control-height);
 }
 
 .notice-form__field textarea {
@@ -489,10 +489,4 @@
   margin: 0;
   color: var(--color-text-secondary);
   font: var(--scene-label-m);
-}
-
-@media (max-width: 639px) {
-  .notice-form__field input:not([type]) {
-    height: 48px;
-  }
 }
