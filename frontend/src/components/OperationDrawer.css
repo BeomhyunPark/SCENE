@@ -89,9 +89,9 @@
 .operation-drawer__control {
   box-sizing: border-box;
   width: 100%;
-  min-height: 40px;
+  min-height: var(--scene-control-height);
   margin: 0;
-  padding: 9px 12px;
+  padding: 6px 12px;
   border: 1px solid var(--color-border-field);
   border-radius: 8px;
   background: var(--color-bg-surface);

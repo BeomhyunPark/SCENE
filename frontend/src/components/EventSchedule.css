@@ -279,9 +279,9 @@ a.event-schedule__row:hover {
 .event-schedule__input {
   box-sizing: border-box;
   width: 100%;
-  /* 운영 데스크톱 40, 손가락 화면 48 (#913). 8 + 줄 21 + 8 + 테두리 2 = 39라 높이는 min-height가 정한다. */
-  min-height: 40px;
-  padding: 8px 12px;
+  /* 컨트롤 높이 (#913): 6 + 줄 21 + 6 + 테두리 2 = 35라 높이는 min-height가 정한다. */
+  min-height: var(--scene-control-height);
+  padding: 6px 12px;
   border: 1px solid var(--color-border-field);
   border-radius: 8px;
   background: var(--color-bg-surface);
@@ -330,7 +330,7 @@ a.event-schedule__row:hover {
   align-items: center;
   justify-content: center;
   min-width: 80px;
-  min-height: 48px;
+  min-height: var(--scene-control-height);
   padding: 6px 10px;
   border: 1px solid var(--color-chip-default-border);
   border-radius: 10px;
@@ -515,17 +515,7 @@ a.event-schedule__row:hover {
   font: var(--scene-body-s);
 }
 
-/* 한 줄 입력 칸은 날짜·시각 칸처럼 브라우저 안쪽 버튼이 있어도 높이를 정확히 맞춘다. */
+/* 한 줄 입력 칸은 날짜·시각 칸처럼 브라우저 안쪽 버튼이 있어도 컨트롤 높이에 정확히 맞춘다 (#913). */
 input.event-schedule__input {
-  height: 40px;
-}
-
-@media (max-width: 639px) {
-  .event-schedule__input {
-    min-height: 48px;
-  }
-
-  input.event-schedule__input {
-    height: 48px;
-  }
+  height: var(--scene-control-height);
 }
