@@ -18,3 +18,17 @@
   background: var(--color-warning-bg);
   color: var(--color-warning-fg);
 }
+
+/* 이동 수단 꼬리표가 길어도 이름은 잘리지 않는다. 한 줄에 다 들어가지 않으면 꼬리표가 다음 줄로 내려간다. */
+.event-rides__members > .event-rooms__member {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.event-rides__members > .event-rooms__member > .event-groups__pill-name {
+  flex: 0 0 auto;
+}
+
+.event-rides__members > .event-rooms__member > .event-rooms__member-meta {
+  margin-left: auto;
+}
