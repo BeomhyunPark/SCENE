@@ -371,6 +371,11 @@ function logsOf(eventId: string): Log[] {
 }
 
 /** Arrival time of a participant for the 참가 현황 table (#308), or null when not checked in. */
+/** Whether the event has any check-in row, cancelled ones included (the date shift refuses then, #916). */
+export function hasCheckIns(eventId: string): boolean {
+  return rowsOf(eventId).length > 0;
+}
+
 export function checkedInAtOf(eventId: string, participantId: string): string | null {
   const row = currentRow(eventId, participantId);
   return row?.status === "CHECKED_IN" ? row.checkedInAt : null;
