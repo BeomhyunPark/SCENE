@@ -5550,3 +5550,10 @@ PR #921 "확인할 것" 세 가지에 사용자가 답했다(조정 세션 전�
 1. **준비 중에도 "행사 종료"를 허용한다** (DRAFT → ENDED, §4). 추천안 그대로.
 2. **"행사 운영 시작"은 행사 종료일까지만 된다** (§3). 추천안(막지 않음)에서 바뀌었다. 종료일 뒤에는 체크인이 막혀(#912) 시작해도 할 현장 작업이 없다. `reason: AFTER_END_DATE`로 구분한다.
 3. **진행 중에 시작일을 미루면 준비 중으로 돌아가고, 체크인이 있어도 막지 않고 모두 취소한다** (§7). 추천안(체크인 있으면 막음)에서 바뀌었다. 취소는 기존 체크인 취소와 같은 이력을 남기고 명시적 확인을 받는다. #916에도 같다.
+
+### Follow-up (2026-12-10): 서버 구현 (#919)
+
+- 이름 확정: 확인 플래그 `confirmCheckInReset`, 거절 `409 CONFIRMATION_REQUIRED` 확장 필드 `checkedInCount`(#916과 같다). 체크인 취소 사유 글은 #916과 같은 "행사 날짜 변경"(`CheckInReset.DATES_CHANGED`, 이 결정의 `EVENT_DATE_CHANGED`), `checkin_logs.idempotency_key`는 `reset:<uuid>`.
+- §7의 판정·전이는 `event/lifecycle/DraftReturn` 한 곳이고, 체크인 취소는 #916의 `event/checkin/CheckInReset`을 그대로 쓴다. 행사 기간 `PATCH`는 기간을 지울 수 없어 "시작일을 지우는" 경로는 없다. 신청이 들어온 행사는 기간이 잠기므로(DEC-092 §5) 체크인이 있는 `PATCH`는 #907의 첫 기간 저장뿐이고, 실제 경로는 #916 날짜 옮기기다.
+- §9 마이그레이션은 `V47__active_before_first_day_to_draft.sql`이다(main에 `V46`(#915)이 먼저 들어갔다). 제외된 행사 id와 옮긴 수는 Flyway 로그에 `NOTICE`로 남는다. 감사 기록 실행자를 찾을 수 없는 행사(전이 기록도 Owner도 없음)는 `ACTIVE`로 남기고 로그에 적는다.
+- §2 표 밖이던 "날짜 없는 행사의 신청 열기 거절"(#907)은 그대로 신청 열기의 조건이다. `ParticipantCheckIn.NOT_STARTED`는 지웠다.
