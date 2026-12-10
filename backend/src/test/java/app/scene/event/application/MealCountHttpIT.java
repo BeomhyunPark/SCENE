@@ -555,13 +555,13 @@ class MealCountHttpIT {
   }
 
   private Form open(Held event, String formId) throws Exception {
-    ok(
-        write(
-            post("/api/v1/operator/events/" + event.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}"));
     String path = forms(event) + "/" + formId;
     ok(write(patch(path), event.owner, "{\"acceptingApplications\":true}"));
+    // These cases check people in, which needs an ACTIVE event; opening no longer starts it
+    // (DEC-111), so the event is put where the old activate left it.
+    jdbc.update(
+        "UPDATE events SET lifecycle_status = 'ACTIVE', lifecycle_version = 1 WHERE id = ?",
+        event.eventId);
     return new Form(event, formId, json.readTree(ok(get(path).cookie(event.owner))));
   }
 

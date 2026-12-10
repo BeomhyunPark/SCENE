@@ -652,11 +652,6 @@ class FormSetupHttpIT {
         "UPDATE events SET start_date = COALESCE(start_date, DATE '2060-03-01'),"
             + " end_date = COALESCE(end_date, DATE '2060-03-03') WHERE id = ?",
         event.eventId);
-    ok(
-        write(
-            post("/api/v1/operator/events/" + event.eventId + "/activate"),
-            event,
-            "{\"expectedLifecycleVersion\":0}"));
     ok(write(patch(formPath), event, "{\"acceptingApplications\":true}"));
   }
 
