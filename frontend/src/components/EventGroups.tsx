@@ -893,7 +893,7 @@ function Board({
                     onStep={step}
                     group={group}
                     slots={board.slots}
-                    members={membersOf(people, group.groupId)}
+                    members={leadersFirst(membersOf(people, group.groupId))}
                     genderOrder={options.gender}
                     first={index === 0}
                     last={index === board.groups.length - 1}
@@ -1053,7 +1053,7 @@ function Board({
           <GroupDetailDialog
             group={group}
             slots={board.slots}
-            members={membersOf(people, group.groupId)}
+            members={leadersFirst(membersOf(people, group.groupId))}
             genderOrder={options.gender}
             onClose={() => setExpanded(null)}
           />
@@ -1634,9 +1634,20 @@ function PersonPopover({
     const height = panel.offsetHeight;
     const gap = 8;
     const room = document.documentElement.clientWidth;
+    // 휴대폰 하단 메뉴 막대: 창이 그 위로 겹치지 않게 아래쪽 한계를 올린다.
+    const navSpace = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--operator-bottom-nav-space")) || 0;
+    const floor = window.innerHeight - navSpace - gap;
     let left = rect.right + gap;
-    if (left + width > room - gap) left = Math.max(gap, rect.left - width - gap);
-    const top = Math.max(gap, Math.min(rect.top, window.innerHeight - height - gap));
+    let top = Math.max(gap, Math.min(rect.top, floor - height));
+    if (left + width > room - gap) {
+      left = rect.left - width - gap;
+      if (left < gap) {
+        // 옆에 둘 자리가 없으면(휴대폰) 이름 아래, 모자라면 위에 띄워 이름이 가려지지 않게 한다.
+        left = Math.max(gap, Math.min(rect.left, room - width - gap));
+        if (rect.bottom + gap + height <= floor) top = rect.bottom + gap;
+        else top = Math.max(gap, rect.top - gap - height);
+      }
+    }
     setPlace({ left: left + window.scrollX, top: top + window.scrollY });
   }, [anchor, person.participantId, contact.isPending, phone]);
 
