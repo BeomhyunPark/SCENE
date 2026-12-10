@@ -41,23 +41,24 @@
   position: absolute;
 }
 
-.ntp__cut {
+/* 자르는 선 (2026-12-10): light grey, but dark enough to survive a printer; faint so a slightly missed cut does not leave a dark edge. Drawn in mm (the svg's units). */
+.ntp__guides {
   position: absolute;
-  background: #9aa5a8;
+  inset: 0;
+  width: 210mm;
+  height: 297mm;
+  pointer-events: none;
 }
 
-.ntp__cut--v {
-  top: 0;
-  bottom: 0;
-  width: 0.1mm;
-  margin-left: -0.05mm;
+.ntp__cut {
+  stroke: #b0b0b0;
+  stroke-width: 0.2;
+  stroke-dasharray: 1 1;
 }
 
-.ntp__cut--h {
-  left: 0;
-  right: 0;
-  height: 0.1mm;
-  margin-top: -0.05mm;
+.ntp__mark {
+  stroke: #999999;
+  stroke-width: 0.25;
 }
 
 @media print {

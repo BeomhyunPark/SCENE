@@ -50,6 +50,7 @@ class AnthropicNameTagModel implements NameTagModel {
       - line: 가로선이면 h를 0.3~1로 작게, 세로선이면 w를 작게. color가 선 색이다.
       - rect: 사각형. fill은 #rrggbb 또는 none, color가 테두리 색이다.
       - timetable: 뒷면에 쓰는 행사 시간표 격자(날짜별 열, 한 시간 칸). 상자만 정하면 내용은 프로그램이 채운다.
+        color가 글자색, fill이 일정 칸 색(#rrggbb, 비우면 옅은 회색)이다. 칸 색은 글자가 잘 읽히는 옅은 색으로.
       - 쓰지 않는 필드는 빈 문자열이나 0, false로 둔다.
 
       변수
@@ -114,7 +115,8 @@ class AnthropicNameTagModel implements NameTagModel {
       @JsonPropertyDescription("left, center, right") String align,
       @JsonPropertyDescription("상자 폭에 맞추기") boolean fit,
       @JsonPropertyDescription("background, logo, image") String imageRole,
-      @JsonPropertyDescription("사각형 채우기 #rrggbb 또는 none") String fill) {}
+      @JsonPropertyDescription("rect의 채우기 #rrggbb 또는 none, timetable의 일정 칸 색 #rrggbb")
+          String fill) {}
 
   private final AiProperties properties;
   private final AnthropicClients clients;

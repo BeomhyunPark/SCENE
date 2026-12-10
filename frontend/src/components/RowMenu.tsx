@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import "./RowMenu.css";
 
 export type RowMenuItem = {
@@ -13,7 +13,18 @@ export type RowMenuItem = {
  * or a click outside. Choosing an item puts focus back on the trigger first, so a dialog opened from
  * the item returns focus there when it closes. Danger items sit after a divider.
  */
-export function RowMenu({ label, items, disabled = false }: { label: string; items: RowMenuItem[]; disabled?: boolean }) {
+export function RowMenu({
+  label,
+  items,
+  disabled = false,
+  trigger,
+}: {
+  label: string;
+  items: RowMenuItem[];
+  disabled?: boolean;
+  /** A trigger other than "⋯" (the 명찰 편집기's 참가자 정보 tile); the menu then opens under its left edge. */
+  trigger?: { className: string; content: ReactNode };
+}) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -79,8 +90,8 @@ export function RowMenu({ label, items, disabled = false }: { label: string; ite
       <button
         ref={triggerRef}
         type="button"
-        className="row-menu__trigger scene-press scene-press--quiet"
-        aria-label={label}
+        className={trigger ? trigger.className : "row-menu__trigger scene-press scene-press--quiet"}
+        aria-label={trigger ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -93,14 +104,18 @@ export function RowMenu({ label, items, disabled = false }: { label: string; ite
           }
         }}
       >
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-          <circle cx="4.5" cy="10" r="1.5" fill="currentColor" />
-          <circle cx="10" cy="10" r="1.5" fill="currentColor" />
-          <circle cx="15.5" cy="10" r="1.5" fill="currentColor" />
-        </svg>
+        {trigger ? (
+          trigger.content
+        ) : (
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="4.5" cy="10" r="1.5" fill="currentColor" />
+            <circle cx="10" cy="10" r="1.5" fill="currentColor" />
+            <circle cx="15.5" cy="10" r="1.5" fill="currentColor" />
+          </svg>
+        )}
       </button>
       {open ? (
-        <div ref={menuRef} id={menuId} className="row-menu__menu" role="menu" aria-label={label} onKeyDown={onMenuKey}>
+        <div ref={menuRef} id={menuId} className={trigger ? "row-menu__menu row-menu__menu--start" : "row-menu__menu"} role="menu" aria-label={label} onKeyDown={onMenuKey}>
           {plain.map(render)}
           {plain.length > 0 && danger.length > 0 ? <div className="row-menu__divider" role="separator" /> : null}
           {danger.map(render)}

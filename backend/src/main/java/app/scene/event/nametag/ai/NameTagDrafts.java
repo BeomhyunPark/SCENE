@@ -125,6 +125,10 @@ public final class NameTagDrafts {
       case "timetable" -> {
         out.put("size", e.size() >= 4 && e.size() <= 20 ? e.size() : 6.0);
         out.put("color", color);
+        // fill is the schedule cells' colour here; blank keeps the default grey.
+        if (e.fill() != null && !e.fill().isBlank() && !"none".equals(e.fill().strip())) {
+          out.put("fill", e.fill().strip());
+        }
         out.put("startHour", 7);
         out.put("endHour", 26);
       }
