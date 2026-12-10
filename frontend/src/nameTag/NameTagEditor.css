@@ -324,3 +324,19 @@
   flex-wrap: wrap;
   gap: 4px;
 }
+
+.nte-panel__size-head {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.nte-panel__size-head .nte__heading {
+  margin: 0;
+}
+
+.nte-panel__size-head [aria-pressed="true"] {
+  color: var(--color-text-brand);
+}

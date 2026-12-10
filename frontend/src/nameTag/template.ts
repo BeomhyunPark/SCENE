@@ -23,9 +23,10 @@ export type TextElement = Box & {
   align: Align;
   fit: boolean;
 };
-export type ImageElement = Box & { type: "image"; src: string | null; role: ImageRole; fit: "cover" | "contain"; opacity: number };
+/** `lockRatio` (2026-12-10, optional): resize keeping the width:height. Unset means the default of {@link ratioLocked}. */
+export type ImageElement = Box & { type: "image"; src: string | null; role: ImageRole; fit: "cover" | "contain"; opacity: number; lockRatio?: boolean };
 export type LineElement = Box & { type: "line"; color: string; thickness: number };
-export type RectElement = Box & { type: "rect"; fill: string; stroke: string; strokeWidth: number; radius: number };
+export type RectElement = Box & { type: "rect"; fill: string; stroke: string; strokeWidth: number; radius: number; lockRatio?: boolean };
 /** `fill`·`headFill`·`stroke` came later (2026-12-10); a saved timetable without them reads as the defaults below. */
 export type TimetableElement = Box & {
   type: "timetable";
@@ -128,6 +129,43 @@ export function createElement(type: ElementType, card: Template["card"], extra: 
     case "timetable":
       return { id, type, x: 3, y: 3, w: round(W - 6), h: round(H - 6), size: 6, color: "#000000", startHour: 7, endHour: 26, ...TIMETABLE_COLORS, ...(extra as Partial<TimetableElement>) };
   }
+}
+
+/** Images and rectangles can keep their width:height when resized. */
+export function canLockRatio(element: Element): element is ImageElement | RectElement {
+  return element.type === "image" || element.type === "rect";
+}
+
+/** Whether resizing keeps the ratio: as set, else on for a logo or image and off for a background or a rectangle. */
+export function ratioLocked(element: Element): boolean {
+  if (!canLockRatio(element)) return false;
+  if (typeof element.lockRatio === "boolean") return element.lockRatio;
+  return element.type === "image" && element.role !== "background";
+}
+
+type Rect = { x: number; y: number; w: number; h: number };
+
+/**
+ * A corner drag that keeps the start box's width:height. The opposite corner stays put; the size follows whichever
+ * axis moved further and stops at the card's edge and at `min` mm.
+ */
+export function ratioResize(start: Rect, corner: { left: boolean; top: boolean }, dx: number, dy: number, card: Template["card"], min: number): Rect {
+  const kw = (start.w + (corner.left ? -dx : dx)) / start.w;
+  const kh = (start.h + (corner.top ? -dy : dy)) / start.h;
+  let k = Math.abs(kw - 1) >= Math.abs(kh - 1) ? kw : kh;
+  const roomW = corner.left ? start.x + start.w : card.widthMm - start.x;
+  const roomH = corner.top ? start.y + start.h : card.heightMm - start.y;
+  k = clamp(k, Math.max(min / start.w, min / start.h), Math.min(roomW / start.w, roomH / start.h));
+  const w = start.w * k;
+  const h = start.h * k;
+  return { x: corner.left ? start.x + start.w - w : start.x, y: corner.top ? start.y + start.h - h : start.y, w, h };
+}
+
+/** A typed width or height with the ratio kept: the other side follows, and both stop at the card's edge. */
+export function scaleTo(element: Rect, card: Template["card"], size: { w?: number; h?: number }): Rect {
+  let k = size.w !== undefined ? size.w / element.w : (size.h ?? element.h) / element.h;
+  k = Math.min(k, (card.widthMm - element.x) / element.w, (card.heightMm - element.y) / element.h);
+  return { ...element, w: round(element.w * k), h: round(element.h * k) };
 }
 
 export function round(value: number): number {

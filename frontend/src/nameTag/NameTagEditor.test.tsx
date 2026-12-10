@@ -135,6 +135,38 @@ describe("명찰 편집기", () => {
     expect(out.h).toBeCloseTo(start.h + 7);
   });
 
+  it("keeps a rectangle's ratio with Shift or the lock, also for a typed width", () => {
+    render(<Host />);
+    fireEvent.click(screen.getByRole("button", { name: "사각형" }));
+    const start = latestOf().front.elements[0]; // 40 × 25
+    const drag = (dx: number, dy: number, shiftKey: boolean) => {
+      const handle = canvas().querySelector('[data-handle="se"]') as HTMLElement;
+      fireEvent.pointerDown(handle, { button: 0, clientX: 0, clientY: 0, pointerId: 3 });
+      fireEvent.pointerMove(handle, { clientX: dx * PX, clientY: dy * PX, pointerId: 3, shiftKey });
+      fireEvent.pointerUp(handle, { pointerId: 3 });
+      return latestOf().front.elements[0];
+    };
+    const free = drag(10, 0, false);
+    expect(free.w / free.h).not.toBeCloseTo(start.w / start.h, 2);
+    fireEvent.click(screen.getByRole("button", { name: "되돌리기" }));
+    const kept = drag(10, 0, true);
+    expect(kept.w).toBeCloseTo(start.w + 10, 1);
+    expect(kept.w / kept.h).toBeCloseTo(start.w / start.h, 2);
+
+    const lock = screen.getByRole("button", { name: "비율 고정" });
+    expect(lock).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(lock);
+    expect(screen.getByRole("button", { name: "비율 고정" })).toHaveAttribute("aria-pressed", "true");
+    expect(latestOf().front.elements[0]).toMatchObject({ lockRatio: true });
+    fireEvent.change(screen.getByLabelText("폭"), { target: { value: "25" } });
+    const typed = latestOf().front.elements[0];
+    expect(typed.w).toBe(25);
+    expect(typed.w / typed.h).toBeCloseTo(start.w / start.h, 2);
+    // Locked, Shift frees it.
+    const freed = drag(0, 10, true);
+    expect(freed.w).toBe(25);
+  });
+
   it("changes layer order and keeps the front and the back apart", () => {
     render(<Host />);
     fireEvent.click(screen.getByRole("button", { name: "사각형" }));

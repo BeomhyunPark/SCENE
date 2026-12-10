@@ -191,7 +191,8 @@ public final class NameTagTemplateSchema {
         out.put("fit", bool(element.get("fit"), path + ".fit"));
       }
       case "image" -> {
-        keys.addAll(List.of("src", "role", "fit", "opacity"));
+        keys.addAll(List.of("src", "role", "fit", "opacity", "lockRatio"));
+        lockRatio(element, out, path);
         JsonNode src = element.get("src");
         if (src == null || src.isNull()) {
           out.putNull("src");
@@ -211,7 +212,8 @@ public final class NameTagTemplateSchema {
         out.put("thickness", round(number(element.get("thickness"), path + ".thickness", 0.1, 5)));
       }
       case "rect" -> {
-        keys.addAll(List.of("fill", "stroke", "strokeWidth", "radius"));
+        keys.addAll(List.of("fill", "stroke", "strokeWidth", "radius", "lockRatio"));
+        lockRatio(element, out, path);
         out.put("fill", colorOrNone(element.get("fill"), path + ".fill"));
         out.put("stroke", colorOrNone(element.get("stroke"), path + ".stroke"));
         out.put(
@@ -243,6 +245,17 @@ public final class NameTagTemplateSchema {
       }
     }
     return out;
+  }
+
+  /**
+   * Optional "keep the width:height when resizing" (2026-12-10). Absent means the screen's default
+   * (on for a logo or image, off for a background or a rectangle), so older templates need nothing.
+   */
+  private static void lockRatio(JsonNode element, ObjectNode out, String path) {
+    JsonNode given = element.get("lockRatio");
+    if (given != null && !given.isNull()) {
+      out.put("lockRatio", bool(given, path + ".lockRatio"));
+    }
   }
 
   /** Every {@code {…}} in {@code text} is a known variable. */

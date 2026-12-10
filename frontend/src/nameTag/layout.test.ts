@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cutGuides, gridFor, printPages, slotFor } from "./printLayout";
 import { snapMove, snapResize } from "./snap";
-import { createElement, emptyTemplate, fill, fitInside, parseTemplate, resizeCard, unknownVariables, valuesOf } from "./template";
+import { createElement, emptyTemplate, fill, fitInside, parseTemplate, ratioLocked, ratioResize, scaleTo, resizeCard, unknownVariables, valuesOf } from "./template";
 import { dayLabel, hourLabels, layoutTimetable, timetableFrom, visibleHours } from "./timetableLayout";
 
 describe("timetable layout", () => {
@@ -132,6 +132,32 @@ describe("template parse", () => {
     const coloured = { ...saved, back: { ...saved.back, elements: [{ ...saved.back.elements[0], fill: "#fde2e4", headFill: "#1f2a5a", stroke: "#333333" }] } };
     expect(parseTemplate(coloured)!.back.elements[0]).toMatchObject({ fill: "#fde2e4", headFill: "#1f2a5a", stroke: "#333333" });
     expect(createElement("timetable", saved.card)).toMatchObject({ fill: "#f3f3f3", headFill: "#eeeeee", stroke: "#999999" });
+  });
+});
+
+describe("비율 고정", () => {
+  const card = { widthMm: 105, heightMm: 148 };
+  it("is on for logos and images, off for backgrounds and rectangles, unless set", () => {
+    expect(ratioLocked(createElement("image", card, { role: "logo" }))).toBe(true);
+    expect(ratioLocked(createElement("image", card, { role: "image" }))).toBe(true);
+    expect(ratioLocked(createElement("image", card, { role: "background" }))).toBe(false);
+    expect(ratioLocked(createElement("rect", card))).toBe(false);
+    expect(ratioLocked(createElement("rect", card, { lockRatio: true }))).toBe(true);
+    expect(ratioLocked(createElement("image", card, { role: "logo", lockRatio: false }))).toBe(false);
+    expect(ratioLocked(createElement("text", card))).toBe(false);
+  });
+
+  it("follows the axis that moved further, keeps the opposite corner, and stops at the card edge", () => {
+    const box = { x: 10, y: 10, w: 40, h: 20 };
+    expect(ratioResize(box, { left: false, top: false }, 20, 2, card, 2)).toEqual({ x: 10, y: 10, w: 60, h: 30 });
+    const nw = ratioResize(box, { left: true, top: true }, -2, -4, card, 2); // height grew more: 20 → 24
+    expect(nw).toEqual({ x: 2, y: 6, w: 48, h: 24 });
+    // x would go below 0: the room on the left (50 mm) limits it instead.
+    const limited = ratioResize(box, { left: true, top: false }, -100, 0, card, 2);
+    expect(limited).toMatchObject({ x: 0, w: 50, h: 25 });
+    expect(ratioResize(box, { left: false, top: false }, -100, -100, card, 2)).toMatchObject({ w: 4, h: 2 });
+    expect(scaleTo(box, card, { w: 80 })).toMatchObject({ w: 80, h: 40 });
+    expect(scaleTo(box, card, { w: 200 })).toMatchObject({ w: 95, h: 47.5 });
   });
 });
 

@@ -81,4 +81,37 @@ class NameTagTemplateSchemaTest {
     assertThatThrownBy(() -> NameTagTemplateSchema.check(coloured))
         .hasMessage("back.elements[0].stroke");
   }
+
+  @Test
+  void lockRatioIsAnOptionalBooleanOnImagesAndRectangles() {
+    ObjectNode t = (ObjectNode) json.readTree(NameTagTemplateHttpIT.template());
+    var front = (tools.jackson.databind.node.ArrayNode) t.get("front").get("elements");
+    ObjectNode rect = json.createObjectNode();
+    rect.put("id", "square")
+        .put("type", "rect")
+        .put("x", 10)
+        .put("y", 10)
+        .put("w", 20)
+        .put("h", 20);
+    rect.put("fill", "#e8f1f8").put("stroke", "none").put("strokeWidth", 0).put("radius", 10);
+    front.add(rect);
+    assertThat(NameTagTemplateSchema.check(t).get("front").get("elements").get(6).has("lockRatio"))
+        .isFalse();
+    rect.put("lockRatio", true);
+    assertThat(
+            NameTagTemplateSchema.check(t)
+                .get("front")
+                .get("elements")
+                .get(6)
+                .get("lockRatio")
+                .asBoolean())
+        .isTrue();
+    rect.put("lockRatio", "yes");
+    assertThatThrownBy(() -> NameTagTemplateSchema.check(t))
+        .hasMessage("front.elements[6].lockRatio");
+    rect.remove("lockRatio");
+    ((ObjectNode) t.get("back").get("elements").get(0)).put("lockRatio", true);
+    assertThatThrownBy(() -> NameTagTemplateSchema.check(t))
+        .hasMessage("back.elements[0].lockRatio");
+  }
 }

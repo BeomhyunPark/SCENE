@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { Button } from "../components/Button";
-import { BackgroundIcon, ImageIcon, LineIcon, PersonIcon, RectIcon, TextIcon, TimetableIcon } from "../components/Icon";
+import { BackgroundIcon, ImageIcon, LineIcon, LockIcon, PersonIcon, RectIcon, TextIcon, TimetableIcon } from "../components/Icon";
+import { IconButton } from "../components/IconButton";
 import { RowMenu } from "../components/RowMenu";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { Select } from "../components/Select";
@@ -14,12 +15,16 @@ import {
   ELEMENTS_MAX,
   FONT_LABEL,
   VARIABLES,
+  canLockRatio,
   clamp,
   createElement,
   fitInside,
   newId,
+  ratioLocked,
+  ratioResize,
   resizeCard,
   round,
+  scaleTo,
   type Element,
   type FontKey,
   type ImageElement,
@@ -213,6 +218,10 @@ export function NameTagEditor({
     if (current.kind === "move") {
       rect = { ...rect, x: s.x + dx, y: s.y + dy };
       if (!event.altKey) ({ rect, guides: found } = snapMove(rect, card, others));
+    } else if (current.corner && ratioLocked(s) !== (event.shiftKey && canLockRatio(s))) {
+      // Ratio kept (an image by default, anything lockable with Shift; Shift frees a locked one). No snapping: it
+      // would bend the ratio.
+      rect = ratioResize(s, current.corner, dx, dy, card, 2);
     } else if (current.corner) {
       const min = s.type === "line" ? 0.5 : 2;
       const left = current.corner.left;
@@ -516,6 +525,7 @@ function ElementPanel({
   card: Template["card"];
 }) {
   const text = useRef<HTMLTextAreaElement | null>(null);
+  const locked = ratioLocked(element);
   const insert = (name: string) => {
     if (element.type !== "text") return;
     const area = text.current;
@@ -631,11 +641,23 @@ function ElementPanel({
           <NumberField label="끝 시" value={element.endHour} min={element.startHour + 1} max={30} step={1} onChange={(endHour) => update({ endHour } as never)} />
         </>
       ) : null}
-      <p className="nte__heading">위치·크기(mm)</p>
+      <div className="nte-panel__size-head">
+        <p className="nte__heading">위치·크기(mm)</p>
+        {canLockRatio(element) ? (
+          <IconButton
+            label="비율 고정"
+            variant="tertiary"
+            size={32}
+            aria-pressed={locked}
+            icon={<LockIcon open={!locked} />}
+            onClick={() => update({ lockRatio: !locked } as Partial<Element>)}
+          />
+        ) : null}
+      </div>
       <NumberField label="X" value={element.x} min={0} max={card.widthMm} step={0.5} onChange={(x) => update({ x }, `x-${element.id}`)} />
       <NumberField label="Y" value={element.y} min={0} max={card.heightMm} step={0.5} onChange={(y) => update({ y }, `y-${element.id}`)} />
-      <NumberField label="폭" value={element.w} min={0.5} max={card.widthMm} step={0.5} onChange={(w) => update({ w }, `w-${element.id}`)} />
-      <NumberField label="높이" value={element.h} min={0.1} max={card.heightMm} step={0.5} onChange={(h) => update({ h }, `h-${element.id}`)} />
+      <NumberField label="폭" value={element.w} min={0.5} max={card.widthMm} step={0.5} onChange={(w) => update(locked ? scaleTo(element, card, { w }) : { w }, `w-${element.id}`)} />
+      <NumberField label="높이" value={element.h} min={0.1} max={card.heightMm} step={0.5} onChange={(h) => update(locked ? scaleTo(element, card, { h }) : { h }, `h-${element.id}`)} />
       <div className="nte-panel__row nte-field--full">
         <Button type="button" variant="secondary" size={32} onClick={() => update({ x: round((card.widthMm - element.w) / 2) })}>
           가로 가운데
