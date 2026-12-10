@@ -23,7 +23,7 @@ import { INVITE_ONLY_LINES, signOutFailed, useInviteOnlySignOut } from "./invite
 import { PlusIcon, RestoreIcon } from "./Icon";
 import { pickJosa } from "./josa";
 import { Pagination } from "./Pagination";
-import { eventDateRange, lifecycleClosed, lifecycleLabel, lifecycleTone, operatorRoleLabel } from "./eventFormat";
+import { eventDateRange, lifecycleClosed, trashDaysLeft, lifecycleLabel, lifecycleTone, operatorRoleLabel } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import "./EventList.css";
@@ -419,8 +419,6 @@ function EventRows({
   );
 }
 
-const DAY = 86_400_000;
-
 /** "휴지통 (N)" under the list (#888): each trashed event, the days left, and 되살리기. Hidden while empty. */
 function Trash({
   items,
@@ -431,7 +429,8 @@ function Trash({
   restoring?: string;
   onRestore: (eventId: string) => void;
 }) {
-  // Whole days only, so the moment the list opened is close enough.
+  // Whole days only, so the moment the list opened is close enough. An event trashed after that
+  // counts from its own deletion, so it reads the full retention like the delete dialog says.
   const [now] = useState(() => Date.now());
   return (
     <details className="event-list__trash">
@@ -441,7 +440,7 @@ function Trash({
           <li key={item.eventId} className="event-list__trash-row">
             <span className="event-list__trash-name">{item.name}</span>
             <span className="event-list__trash-days">
-              {Math.max(1, Math.ceil((Date.parse(item.purgeAt) - now) / DAY))}일 뒤 삭제
+              {trashDaysLeft(item, now)}일 뒤 삭제
             </span>
             <Button
               variant="secondary"
