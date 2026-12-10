@@ -168,7 +168,7 @@ describe("tokens", () => {
 
     expect(declarations(light).sort()).toEqual([...colorTokens].sort());
     expect(declarations(dark).sort()).toEqual([...colorTokens].sort());
-    expect(colorTokens).toHaveLength(112);
+    expect(colorTokens).toHaveLength(120);
 
     for (const style of sceneStyles) {
       expect(light).toContain(`--scene-${style}:`);
