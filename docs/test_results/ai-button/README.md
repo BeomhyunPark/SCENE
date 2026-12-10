@@ -7,8 +7,8 @@
 
 | # | 화면 | 캡처 |
 |---|---|---|
-| 1 | 업무 추천 「AI로 추천 받기」 | `1-task-suggest-*.png` |
-| 2 | 회고 초안 「AI로 초안 받기」 | `2-retrospective-*.png` |
+| 1 | 업무 추천 「AI에게 추천받기」 | `1-task-suggest-*.png` |
+| 2 | 회고 초안 「AI로 초안 생성」 | `2-retrospective-*.png` |
 | 3 | 공지 「AI로 다듬기」 | `3-notice-polish-*.png` |
 | 4 | 일정표 붙여넣기 「AI로 표 만들기」 (primary) | `4-schedule-paste-*.png`, hover `4b-schedule-paste-hover-*.png` |
 | 5 | 시트 채팅 패널 머리 (변경 없음) | `5-sheet-chat-*.png` |

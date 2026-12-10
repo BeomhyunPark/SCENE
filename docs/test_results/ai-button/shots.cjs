@@ -61,7 +61,7 @@ async function run(browser, viewport, suffix) {
   // 1. 업무 추천
   await go(`/events/${eventId}/tasks`);
   await page.getByRole("button", { name: /추천 업무 보기/ }).click().catch(() => {});
-  await page.getByRole("button", { name: /AI로 추천 받기/ }).waitFor();
+  await page.getByRole("button", { name: /AI에게 추천받기/ }).waitFor();
   // 모바일 하단 메뉴가 줄을 가리므로 이 캡처에서만 숨긴다.
   await page.addStyleTag({ content: "nav[aria-label], .app-bottom-nav, [class*='bottom-nav'] { visibility: hidden !important; }" });
   await shot("1-task-suggest", page.locator(".task-suggest"));
@@ -69,7 +69,7 @@ async function run(browser, viewport, suffix) {
   // 2. 회고 초안
   await page.evaluate(async (id) => { (await import("/src/mocks/operatorStore.ts")).setLifecycle(id, "ENDED", 4); }, eventId);
   await go(`/events/${eventId}/retrospective`);
-  await page.getByRole("button", { name: /AI로 초안 받기/ }).waitFor();
+  await page.getByRole("button", { name: /AI로 초안 생성/ }).waitFor();
   await shot("2-retrospective", page.locator(".retro-draft"));
 
   await page.evaluate(async (id) => { (await import("/src/mocks/operatorStore.ts")).setLifecycle(id, "ACTIVE", 5); }, eventId);
