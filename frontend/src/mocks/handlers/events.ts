@@ -144,7 +144,7 @@ export const eventHandlers = [
     return HttpResponse.json(detail, { status: 201 });
   }),
 
-  // #965, DEC-113: a new DRAFT event from a past one's settings. The mock makes the event only; the
+  // #965, DEC-115: a new DRAFT event from a past one's settings. The mock makes the event only; the
   // server copies the form, the schedule working copy, the tasks and, if asked, groups and rooms.
   http.post("/api/v1/operator/events/:eventId/copies", async ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");

@@ -12,7 +12,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 /**
- * Reads the settings of a source event and writes them to a new event (#965, DEC-113). Only
+ * Reads the settings of a source event and writes them to a new event (#965, DEC-115). Only
  * settings tables are read here: no participant, application, answer, check-in, assignment, notice,
  * notification, retrospective or audit row.
  */

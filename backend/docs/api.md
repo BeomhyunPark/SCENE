@@ -395,7 +395,7 @@ curl -sS \
 
 ### `POST /api/v1/operator/events/{eventId}/copies`
 
-지난 행사(`{eventId}`, 원본)의 설정을 가져와 같은 조직에 새 행사를 만든다(#965, DEC-113). 새 행사는 `DRAFT`이고 신청을 받지 않는 상태로 시작한다.
+지난 행사(`{eventId}`, 원본)의 설정을 가져와 같은 조직에 새 행사를 만든다(#965, DEC-115). 새 행사는 `DRAFT`이고 신청을 받지 않는 상태로 시작한다.
 
 ```json
 { "name": "2028 겨울 수련회", "startDate": "2028-01-21", "endDate": "2028-01-23", "place": "새 수련원", "eventType": "RETREAT", "groups": true, "rooms": false }

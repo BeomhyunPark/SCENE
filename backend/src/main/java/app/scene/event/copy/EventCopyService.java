@@ -37,7 +37,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Makes a new DRAFT event from the settings of a past one (#965, DEC-113), in one transaction.
+ * Makes a new DRAFT event from the settings of a past one (#965, DEC-115), in one transaction.
  *
  * <p>Copied: the form (setup card, every question with its type, options and conditions, the
  * completion notice), the schedule working copy (stored by day, so it fits the new period; days

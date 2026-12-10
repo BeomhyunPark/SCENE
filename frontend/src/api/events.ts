@@ -85,7 +85,7 @@ export function createEvent(spaceId: string, input: CreateEventInput): Promise<E
   });
 }
 
-/** What a copy takes along besides the form, the schedule working copy and the tasks (DEC-113). */
+/** What a copy takes along besides the form, the schedule working copy and the tasks (DEC-115). */
 export type CopyEventInput = {
   name: string;
   startDate: string;
@@ -97,7 +97,7 @@ export type CopyEventInput = {
 };
 
 /**
- * POST /api/v1/operator/events/{sourceEventId}/copies (#965, DEC-113). A new DRAFT event in the
+ * POST /api/v1/operator/events/{sourceEventId}/copies (#965, DEC-115). A new DRAFT event in the
  * source's organization with the source's form, schedule working copy and tasks, and optionally its
  * group names and rooms. No participant, application or assignment crosses over.
  */

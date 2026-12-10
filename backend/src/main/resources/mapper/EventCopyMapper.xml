@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <!--
-  Copy of a past event's settings (#965, DEC-113). Reads settings tables of the source event only.
+  Copy of a past event's settings (#965, DEC-115). Reads settings tables of the source event only.
   Every copied row gets a new id; the new event's own space is the source's.
 -->
 <mapper namespace="app.scene.event.copy.mapper.EventCopyMapper">

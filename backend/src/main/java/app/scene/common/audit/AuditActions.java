@@ -48,7 +48,7 @@ public final class AuditActions {
   public static final String EVENT_PRIVACY_CLEANED = "EVENT_PRIVACY_CLEANED";
 
   /**
-   * A new event was made from a past event's settings (#965, DEC-113). Written on the new event.
+   * A new event was made from a past event's settings (#965, DEC-115). Written on the new event.
    * Details are {@code sourceEventId} and the copied counts {@code fields}, {@code scheduleItems},
    * {@code tasks}, {@code groups} and {@code rooms}.
    */

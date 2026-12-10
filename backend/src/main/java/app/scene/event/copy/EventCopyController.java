@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
-/** A new event from a past event's settings (#965, DEC-113). 201 with the new event's detail. */
+/** A new event from a past event's settings (#965, DEC-115). 201 with the new event's detail. */
 @RestController
 public class EventCopyController {
 

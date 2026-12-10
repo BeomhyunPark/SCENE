@@ -34,7 +34,7 @@ export function EventCreate() {
   const [end, setEnd] = useState("");
   const [place, setPlace] = useState("");
   const [kind, setKind] = useState("");
-  // A past event to take the settings from (#965, DEC-113). Empty is a plain new event.
+  // A past event to take the settings from (#965, DEC-115). Empty is a plain new event.
   const [sourceId, setSourceId] = useState("");
   const [copyGroups, setCopyGroups] = useState(false);
   const [copyRooms, setCopyRooms] = useState(false);

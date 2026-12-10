@@ -30,7 +30,7 @@ function sourceValue(trigger: HTMLElement): string {
   return option?.dataset.value ?? "";
 }
 
-describe("새 행사 만들기 — 지난 행사에서 가져오기 (#965, DEC-113)", () => {
+describe("새 행사 만들기 — 지난 행사에서 가져오기 (#965, DEC-115)", () => {
   it("takes the settings of a past event into a new period, with the chosen extras", async () => {
     await openCreate();
     const source = await screen.findByRole("combobox", { name: "지난 행사에서 가져오기 (선택)" });
