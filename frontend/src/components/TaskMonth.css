@@ -192,6 +192,11 @@
   color: var(--task-fg);
 }
 
+/* 마감일 칸은 제목이 투명이어도 마감 시각은 보인다. */
+.task-month__task--end .task-month__time {
+  color: var(--task-fg);
+}
+
 /* #833: the time before the title, as short as the title row allows. */
 .task-month__time {
   margin-right: 4px;
