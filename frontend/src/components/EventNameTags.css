@@ -1,8 +1,7 @@
 /*
- * 명찰 인쇄 (#963, DEC-113). No dedicated Figma frame (시안 없음). Screen only; print rules are in nameTagPrint.css.
- * Tokens and the shell are 식수 현황's. The sheets are drawn like the paper: A4 ratio, 2 × 3 tags.
+ * 명찰 (#990). No Figma frame (시안 없음): SCENE tokens and components; the tag itself follows the user's reference.
+ * Screen only; the printing rules are in nameTag/nameTagPrint.css.
  */
-
 .name-tags {
   gap: 16px;
 }
@@ -12,27 +11,53 @@
   margin: 0;
 }
 
-.name-tags__bar {
+.name-tags__bar,
+.name-tags__options {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
+}
+
+.name-tags__spacer {
+  flex: 1;
+}
+
+.name-tags__hint,
+.name-tags__muted,
+.name-tags__count,
+.name-tags__status {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.name-tags__status--error {
+  color: var(--color-danger-fg);
+}
+
+.name-tags__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-brand);
+  font: var(--scene-body-m-strong);
+  cursor: pointer;
+}
+
+.name-tags__ai-note {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--color-info-bg);
+  color: var(--color-info-fg);
+  font: var(--scene-body-m);
 }
 
 .name-tags__select {
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 8px;
-  background: var(--color-bg-surface);
-  color: var(--color-text-primary);
-  font: var(--scene-body-m);
+  min-width: 120px;
 }
 
 .name-tags__count {
-  margin-right: auto;
-  color: var(--color-text-secondary);
-  font: var(--scene-body-m);
+  margin-left: auto;
 }
 
 .name-tags__notice {
@@ -46,95 +71,53 @@
   font: var(--scene-body-m);
 }
 
-.name-tags__empty {
-  color: var(--color-text-secondary);
-  font: var(--scene-body-m);
+.name-tags__flip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
-.name-tags__sheets {
+.name-tags__who {
+  min-width: 120px;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m-strong);
+  text-align: center;
+}
+
+.name-tags__print {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-/* One A4 sheet: 2 columns × 3 rows. Phones show one column, the sheet grows downward. */
-.name-tags__sheet {
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px;
-  width: 100%;
-  max-width: 794px;
-  padding: 12px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 8px;
-  background: #ffffff;
-}
-
-@media (min-width: 640px) {
-  .name-tags__sheet {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: repeat(3, 1fr);
-    aspect-ratio: 210 / 297;
-  }
-}
-
-.name-tag {
-  box-sizing: border-box;
+.name-tags__preview {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
+  gap: 12px;
   padding: 16px;
-  border: 1px dashed var(--color-border-default);
-  background: #ffffff;
-  color: #000000;
-  break-inside: avoid;
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
 }
 
-.name-tag__text {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  text-align: center;
-}
-
-.name-tag__name {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  font: var(--scene-display);
-  font-size: 36px;
-  line-height: 1.15;
-}
-
-.name-tag__facts {
+.name-tags__preview-cards {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 4px 16px;
-  margin: 0;
-  font: var(--scene-body-m);
+  gap: 12px;
 }
 
-.name-tag__fact {
-  display: flex;
-  gap: 6px;
+.name-tags__mini {
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgb(11 26 30 / 16%);
 }
 
-.name-tag__fact dt {
-  color: #555555;
-}
+@media (max-width: 480px) {
+  .name-tags__count {
+    margin-left: 0;
+  }
 
-.name-tag__fact dd {
-  margin: 0;
-  font-weight: 700;
-}
-
-.name-tag__qr {
-  width: 112px;
-  height: 112px;
-  flex: none;
+  .name-tags__options > .scene-button {
+    width: 100%;
+  }
 }

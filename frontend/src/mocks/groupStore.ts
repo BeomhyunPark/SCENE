@@ -639,13 +639,13 @@ export function workingGroupOf(eventId: string, participantId: string): { groupI
 export function seedAssignment(
   eventId: string,
   participantId: string,
-  group: { groupId: string; name: string; leader: boolean } | null,
+  group: { groupId: string; name: string; leader: boolean; deputy?: boolean } | null,
 ): void {
   const board = boardOf(eventId);
   if (group && !board.groups.some((row) => row.groupId === group.groupId)) {
     board.groups.push({ groupId: group.groupId, name: group.name, sortOrder: board.groups.length, version: 0 });
   }
-  board.assignments.set(participantId, { groupId: group?.groupId ?? null, leader: Boolean(group?.leader) });
+  board.assignments.set(participantId, { groupId: group?.groupId ?? null, leader: Boolean(group?.leader), deputy: Boolean(group?.deputy) });
   board.version += 1;
 }
 

@@ -2,9 +2,9 @@ import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
 /**
- * 명찰 인쇄 (#963, DEC-113): what one printed name tag needs. Contract: backend/docs/api.md "명찰".
- * `items` come in print order (조 순서, 이름순, 조 없는 사람은 맨 뒤). `code` is the participant's own arrival QR value,
- * so it is only drawn on the print screen and never stored or logged. 404 means the server has no QR secret.
+ * 명찰 (#963, 명찰 편집기 #990, DEC-113): what one printed name tag needs. Contract: backend/docs/api.md "명찰".
+ * `items` come in print order (조 순서, 이름순, 조 없는 사람은 맨 뒤). `role` is the latest group publication's 조장
+ * (`LEADER`) or 부조장 (`DEPUTY`, DEC-112). There is no QR (user decision 2026-12-10).
  */
 export type NameTagGroup = { groupId: string; name: string };
 export type NameTagGroupCount = NameTagGroup & { count: number };
@@ -13,8 +13,9 @@ export type NameTag = {
   name: string;
   cohort: string | null;
   group: NameTagGroup | null;
-  code: string;
+  role: NameTagRole | null;
 };
+export type NameTagRole = "LEADER" | "DEPUTY";
 export type NameTags = {
   groupsPublishedAt: string | null;
   groups: NameTagGroupCount[];
@@ -68,7 +69,7 @@ export function parseNameTags(value: unknown): NameTags {
           name: str(i.name),
           cohort: nullableStr(i.cohort),
           group: i.group === null || i.group === undefined ? null : group(i.group),
-          code: str(i.code),
+          role: i.role === "LEADER" || i.role === "DEPUTY" ? i.role : null,
         };
       }),
     };

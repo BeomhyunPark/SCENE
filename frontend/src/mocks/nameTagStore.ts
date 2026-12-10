@@ -1,5 +1,5 @@
 import type { NameTags } from "../api/nameTags";
-import { checkInCodeFor, checkInTargets } from "./checkInStore";
+import { checkInTargets } from "./checkInStore";
 import { readPublishedGroups } from "./groupStore";
 import { eventById, spacesFor } from "./operatorStore";
 import { permissionsFor } from "./taskStore";
@@ -8,7 +8,7 @@ type Failure = { status: number; code: string };
 
 /**
  * GET …/name-tags (#963, DEC-113), shaped like NameTagService: submitted people from the check-in roster, the latest
- * latest group publication, the participant's own QR value. Needs PARTICIPANT_READ, or an organization OWNER/ADMIN.
+ * latest group publication with its 조장·부조장 marks (no QR, #990). Needs PARTICIPANT_READ, or an organization OWNER/ADMIN.
  */
 export function readNameTags(eventId: string, actorId: string): NameTags | Failure {
   const event = eventById(eventId);
@@ -24,6 +24,7 @@ export function readNameTags(eventId: string, actorId: string): NameTags | Failu
   if ("status" in published) return published;
   const order = new Map(published.groups.map((group, index) => [group.groupId, index]));
   const placed = new Map(published.groups.flatMap((group) => group.members.map((member) => [member.participantId, group] as const)));
+  const marks = new Map(published.groups.flatMap((group) => group.members.map((member) => [member.participantId, member] as const)));
   const items = checkInTargets(eventId)
     .map((person) => {
       const group = placed.get(person.participantId);
@@ -32,7 +33,7 @@ export function readNameTags(eventId: string, actorId: string): NameTags | Failu
         name: person.name,
         cohort: person.cohort,
         group: group ? { groupId: group.groupId, name: group.name } : null,
-        code: checkInCodeFor(eventId, person.participantId),
+        role: marks.get(person.participantId)?.leader ? ("LEADER" as const) : marks.get(person.participantId)?.deputy ? ("DEPUTY" as const) : null,
       };
     })
     .sort(

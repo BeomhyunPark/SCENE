@@ -113,11 +113,11 @@ function Applicants({
             </ButtonLink>
             {/* 신청 주소·참가자 주소와 QR (#497): behind one button instead of under the roster. */}
             <AddressButton eventId={eventId} variant="secondary" />
-            {/* 명찰 인쇄 (#963, DEC-113): the printed tags carry every arrival QR, so it needs PARTICIPANT_READ. */}
+            {/* 명찰 (#963, #990, DEC-113): the editor previews real names, so it needs PARTICIPANT_READ. */}
             {effective.includes("PARTICIPANT_READ") ? (
               <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/participants/name-tags`}>
                 <PrintIcon />
-                명찰 인쇄
+                명찰 만들기
               </ButtonLink>
             ) : null}
           </>

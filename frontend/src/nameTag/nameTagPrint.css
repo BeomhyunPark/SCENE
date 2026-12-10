@@ -1,0 +1,116 @@
+/*
+ * 명찰 인쇄 (#990). A named page ("name-tags") so this A4, no-margin page never touches other screens' print rules
+ * (the 조별·방별 인쇄 명단 has its own). Only the pages print; the shell and the controls are hidden. Choose "여백 없음"
+ * or "기본" in the print dialog; the cards are centred, so the few millimetres a printer cannot reach fall on the
+ * paper's edge, not on a card (except for cards that fill the sheet, like A6 2 × 2).
+ */
+@page name-tags {
+  size: A4 portrait;
+  margin: 0;
+}
+
+.ntp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.ntp__frame {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  box-shadow:
+    0 1px 2px rgb(11 26 30 / 12%),
+    0 4px 16px rgb(11 26 30 / 10%);
+}
+
+.ntp__page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  background: #ffffff;
+  transform-origin: 0 0;
+}
+
+.ntp__slot {
+  position: absolute;
+}
+
+.ntp__cut {
+  position: absolute;
+  background: #9aa5a8;
+}
+
+.ntp__cut--v {
+  top: 0;
+  bottom: 0;
+  width: 0.1mm;
+  margin-left: -0.05mm;
+}
+
+.ntp__cut--h {
+  left: 0;
+  right: 0;
+  height: 0.1mm;
+  margin-top: -0.05mm;
+}
+
+@media print {
+  body:has(.ntp-print-root) .operator-shell__sidebar,
+  body:has(.ntp-print-root) .operator-shell__header,
+  body:has(.ntp-print-root) .operator-bottom-nav,
+  .ntp-print-root .ntp-no-print {
+    display: none !important;
+  }
+
+  body:has(.ntp-print-root),
+  body:has(.ntp-print-root) .operator-shell,
+  body:has(.ntp-print-root) .operator-shell__main,
+  body:has(.ntp-print-root) .operator-shell__content,
+  body:has(.ntp-print-root) .ntp-print-root {
+    display: block;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    background: #ffffff;
+    border: 0;
+    box-shadow: none;
+    max-width: none;
+    width: auto;
+  }
+
+  body:has(.ntp-print-root) .operator-shell__main > * {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .ntp {
+    display: block;
+    gap: 0;
+  }
+
+  .ntp__frame {
+    width: 210mm !important;
+    height: 297mm !important;
+    overflow: hidden;
+    box-shadow: none;
+    page: name-tags;
+    break-after: page;
+  }
+
+  .ntp__frame:last-child {
+    break-after: auto;
+  }
+
+  .ntp__page {
+    position: relative;
+    transform: none !important;
+  }
+}

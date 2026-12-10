@@ -1,0 +1,168 @@
+/*
+ * 명찰 렌더러 (#990). Real millimetres and points, so the screen, the PDF and the paper agree. The editor zooms the
+ * whole card with a transform; nothing here depends on the zoom.
+ */
+.ntc {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  box-sizing: border-box;
+  color: #111111;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ntc__el {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.ntc__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ntc__placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: 0.4mm dashed #8fa3a8;
+  background: rgb(143 163 168 / 10%);
+  color: #59696d;
+  font: 500 9pt/1.3 "Noto Sans KR", sans-serif;
+  text-align: center;
+}
+
+/* A background place covers the card: its hint sits on the top edge, clear of the name. */
+.ntc__placeholder--background {
+  align-items: flex-start;
+  padding-top: 1.5mm;
+  font-size: 7.5pt;
+}
+
+.ntc__line-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.ntc__rect {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.ntc__text {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* 시간표: black lines on white, like the reference back. */
+.ntc-tt {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: 0.25mm solid;
+  font-family: "Noto Sans KR", sans-serif;
+  line-height: 1.15;
+}
+
+.ntc-tt--empty {
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  color: #59696d;
+}
+
+.ntc-tt__head {
+  display: flex;
+  flex: none;
+  height: 2.4em;
+  border-bottom: 0.25mm solid;
+  font-weight: 700;
+}
+
+.ntc-tt__head:last-child {
+  border-top: 0.25mm solid;
+  border-bottom: 0;
+}
+
+.ntc-tt__corner,
+.ntc-tt__hours {
+  flex: none;
+  width: 3.6em;
+}
+
+.ntc-tt__day {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  border-left: 0.25mm solid;
+}
+
+.ntc-tt__body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ntc-tt__hours {
+  display: flex;
+  flex-direction: column;
+}
+
+.ntc-tt__hour {
+  flex: 1 1 0;
+  min-height: 0;
+  padding-top: 0.15em;
+  border-bottom: 0.1mm solid;
+  text-align: center;
+  font-size: 0.85em;
+}
+
+.ntc-tt__hour:last-child,
+.ntc-tt__line:last-of-type {
+  border-bottom: 0;
+}
+
+.ntc-tt__col {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  border-left: 0.25mm solid;
+}
+
+.ntc-tt__line {
+  flex: 1 1 0;
+  min-height: 0;
+  border-bottom: 0.1mm dotted;
+}
+
+.ntc-tt__block {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0 0.2em;
+  overflow: hidden;
+  border: 0.25mm solid;
+  background: #ffffff;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
