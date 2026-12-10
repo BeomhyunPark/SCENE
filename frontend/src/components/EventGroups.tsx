@@ -26,7 +26,6 @@ import {
   renameGroup,
   reorderGroupMembers,
   reorderGroups,
-  setGroupLeaders,
   type AttendanceSlot,
   type BoardParticipant,
   type Group,
@@ -66,6 +65,7 @@ import {
 import { applyPlan, draggedPeople, planDrop, planGroupOrder, stepPlan, type DropPlan, type DropTarget } from "./groupDrop";
 import { GroupRosterSwitch } from "./GroupRosterSwitch";
 import { GroupAutoAssign } from "./GroupAutoAssign";
+import { GroupLeaderSheet } from "./GroupLeaderSheet";
 import { autoAssignGroups, autoAssignMessage, leadersReady } from "../api/groupAutoAssign";
 import { OperatorShell } from "./OperatorShell";
 import { useBoardDrag, type DragItem, type DragOver } from "./useBoardDrag";
@@ -94,8 +94,8 @@ type ConflictReport = {
  * card or its end zone, onto the 미배정 area to unassign; checked people move together; group cards drag by
  * their grip to reorder; the edge zones turn pages while dragging) or by pick-then-send (press names, then
  * "이 조로 보내기" or the bar at the bottom). The grip also moves a member up and down with the arrow keys.
- * A move shows at once and is undone if the server refuses. ♥ marks the one leader of a group; another
- * person's ♥ replaces them. Each move sends what this screen saw (`fromGroupId`); if anyone changed in
+ * A move shows at once and is undone if the server refuses. Leaders and deputies are set only in "조장 정하기"
+ * (DEC-112, GroupLeaderSheet); the cards show them as badges. Each move sends what this screen saw (`fromGroupId`); if anyone changed in
  * between, nothing is saved, the board is read again and the differences are listed. Attendance shows
  * the ATTENDANCE tag and, when the board has 참석 칸 (#315), a bar per person and 시간대별 인원 (GroupAttendance, #318).
  * 공개 (#302) is the primary button: a confirmation shows what goes out (people whose group changes, groups
@@ -252,6 +252,7 @@ function Board({
   const [publishing, setPublishing] = useState<Publishing | null>(null);
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [leaderSheet, setLeaderSheet] = useState(false);
   const pageSize = usePageSize();
 
   // 알림은 화면 아래에 떠서 잠시 뒤 사라진다. 줄을 끼워 넣지 않으니 조장 표시·옮기기 때 화면이 밀리지 않는다.
@@ -511,29 +512,6 @@ function Board({
     );
   }
 
-  /** One leader per group (#343): ♥ on another member replaces the leader in one request. */
-  function toggleLeader(group: Group, person: BoardParticipant) {
-    const previous = people.find((item) => item.groupId === group.groupId && item.leader && item.participantId !== person.participantId);
-    const next = person.leader ? [] : [person.participantId];
-    void write(
-      async () => {
-        await setGroupLeaders(eventId, group.groupId, next, group.version);
-        if (person.leader) return `${participantLabel(person)}의 조장 표시를 뺐어요.`;
-        return previous
-          ? `${group.name} 조장을 ${participantLabel(previous)}에서 ${withJosa(participantLabel(person), "으로/로")} 바꿨어요.`
-          : `${withJosa(participantLabel(person), "을/를")} ${group.name} 조장으로 정했어요.`;
-      },
-      (error) =>
-        isApiError(error, "CONCURRENT_MODIFICATION")
-          ? "다른 운영자가 이 조를 먼저 바꿔서 저장하지 않았어요. 최신 상태를 불러왔으니 다시 확인해 주세요."
-          : isApiError(error, "CONFLICT") && problemReason(error) === "LEADER_NOT_MEMBER"
-            ? "조장은 그 조의 조원만 될 수 있어요. 그사이 조를 옮긴 사람이 있어 저장하지 않았어요."
-            : isApiError(error, "VALIDATION_FAILED")
-              ? "조장은 조마다 1명이에요."
-              : "조장을 바꾸지 못했어요.",
-    );
-  }
-
   /** Saves one group's member order; shown first, put back by the reload when someone changed the group meanwhile. */
   function reorder(plan: Extract<DropPlan, { kind: "reorder" }>, text: string) {
     void write(
@@ -745,6 +723,12 @@ function Board({
               </span>
             ) : null}
             {editable ? (
+              // 조장 정하기 (DEC-112): 조장을 여러 명 임명하면 조가 하나씩 생긴다. 조장·부조장은 여기서만 바꾼다.
+              <Button type="button" variant="secondary" size={40} disabled={busy} onClick={() => setLeaderSheet(true)}>
+                조장 정하기
+              </Button>
+            ) : null}
+            {editable ? (
               // 조 추가는 다음 번호 조를 바로 만든다. 이름 칸을 버튼 옆에 두지 않고, 이름은 조 메뉴의 이름 바꾸기로 고친다 (#890).
               <LeadingIconButton type="button" icon={<PlusIcon />} aria-label="조 추가" disabled={busy} onClick={create}>
                 조 추가
@@ -755,7 +739,7 @@ function Board({
         {board.groups.length > 0 ? <SlotLegend slots={board.slots} /> : null}
         {board.groups.length === 0 ? (
           <p className="event-groups__empty">
-            {editable ? "+ 조 추가로 조를 만들어 주세요." : "아직 만든 조가 없어요."}
+            {editable ? "조장 정하기로 조장을 임명하면 조가 생겨요." : "아직 만든 조가 없어요."}
           </p>
         ) : (
           <div className="event-groups__grid-wrap">
@@ -827,7 +811,6 @@ function Board({
                       if (Math.floor(moved / pageSize) !== current) setPage(Math.floor(moved / pageSize));
                     }}
                     onDelete={() => setDeleting(group)}
-                    onLeader={(person) => toggleLeader(group, person)}
                     onExpand={() => setExpanded(group.groupId)}
                   />
                 </li>
@@ -836,7 +819,7 @@ function Board({
           </ol>
           </div>
         )}
-        {board.groups.length > 0 ? <p className="event-groups__legend">♥ = 조장 · 이름 칸 색: 남 파랑, 여 분홍</p> : null}
+        {board.groups.length > 0 ? <p className="event-groups__legend">이름 칸 색: 남 파랑, 여 분홍</p> : null}
       </section>
 
       <section
@@ -966,6 +949,10 @@ function Board({
         ) : null;
       })()}
 
+      {leaderSheet ? (
+        <GroupLeaderSheet eventId={eventId} board={board} onChanged={reload} onClose={() => setLeaderSheet(false)} />
+      ) : null}
+
       {publishing ? (
         <PublishDialog
           board={board}
@@ -992,7 +979,7 @@ function Board({
           <p>
             {(() => {
               const count = people.filter((person) => person.groupId === deleting.groupId).length;
-              return count > 0 ? `조원 ${count}명은 미배정이 되고 조장 표시도 풀려요.` : "조원이 없는 조예요.";
+              return count > 0 ? `조원 ${count}명은 미배정이 되고 조장·부조장 표시도 풀려요.` : "조원이 없는 조예요.";
             })()}{" "}
             이미 공개한 편성은 다시 공개하기 전까지 그대로 보여요.
           </p>
@@ -1132,19 +1119,11 @@ function NamePill({ person, compact = false, link = true }: { person: BoardParti
   );
 }
 
-/** ♥: filled for the leader, an outline otherwise, so the state is not colour alone. */
-function Heart({ filled }: { filled: boolean }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path
-        d="M12 20.5 4.6 13.3a4.9 4.9 0 0 1 0-7 4.8 4.8 0 0 1 6.9 0l.5.5.5-.5a4.8 4.8 0 0 1 6.9 0 4.9 4.9 0 0 1 0 7Z"
-        fill={filled ? "currentColor" : "none"}
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+/** 조장 · 부조장 (DEC-112): a fixed badge, set only in 조장 정하기. Nothing for other members. */
+function RoleBadge({ person }: { person: BoardParticipant }) {
+  if (person.leader) return <span className="event-groups__role event-groups__role--leader">조장</span>;
+  if (person.deputy) return <span className="event-groups__role">부조장</span>;
+  return null;
 }
 
 /** Drag handle: touch and pen drag only from here; it is a button so the keyboard can reach it. */
@@ -1264,7 +1243,7 @@ function PoolCard({
 
 /**
  * 조 크게 보기: 카드가 좁아 잘리는 이름·소속과 날짜별 참석 막대, 시간대별 인원을 한 창에 넓게 보여 준다.
- * 보기만 한다. 옮기기·조장 지정은 편성판에서 한다.
+ * 보기만 한다. 옮기기는 편성판, 조장·부조장은 조장 정하기에서 한다.
  */
 function GroupDetailDialog({
   group,
@@ -1305,13 +1284,9 @@ function GroupDetailDialog({
                 return (
                   <li key={person.participantId} className={`event-groups__member${person.leader ? " event-groups__member--leader" : ""}`}>
                     <span className="event-groups__member-lead event-groups__detail-lead">
-                      {/* 하트 칸은 조장이 아니어도 비워 둔다: 모든 이름이 같은 세로줄에서 시작한다. */}
+                      {/* 배지 칸은 조장·부조장이 아니어도 비워 둔다: 모든 이름이 같은 세로줄에서 시작한다. */}
                       <span className="event-groups__detail-heart">
-                        {person.leader ? (
-                          <span className="event-groups__heart event-groups__heart--static" role="img" aria-label="조장">
-                            <Heart filled />
-                          </span>
-                        ) : null}
+                        <RoleBadge person={person} />
                       </span>
                       <span className="event-groups__detail-name">
                         <NamePill person={person} compact />
@@ -1357,7 +1332,6 @@ function GroupCard({
   onRename,
   onShift,
   onDelete,
-  onLeader,
   onExpand,
 }: {
   group: Group;
@@ -1379,7 +1353,6 @@ function GroupCard({
   onRename: (name: string) => void;
   onShift: (by: -1 | 1) => void;
   onDelete: () => void;
-  onLeader: (person: BoardParticipant) => void;
   onExpand: () => void;
   nextGroupId: string | null;
   drag: DragItem | null;
@@ -1572,23 +1545,7 @@ function GroupCard({
                       }}
                     />
                   ) : null}
-                  {editable ? (
-                    <button
-                      type="button"
-                      className="event-groups__heart scene-press scene-press--quiet"
-                      aria-pressed={person.leader}
-                      disabled={busy}
-                      title={person.leader ? "조장 해제" : "조장으로 지정"}
-                      aria-label={person.leader ? `${label} 조장 해제` : `${label} 조장으로 지정`}
-                      onClick={() => onLeader(person)}
-                    >
-                      <Heart filled={person.leader} />
-                    </button>
-                  ) : person.leader ? (
-                    <span className="event-groups__heart event-groups__heart--static" role="img" aria-label="조장">
-                      <Heart filled />
-                    </span>
-                  ) : null}
+                  <RoleBadge person={person} />
                   <NamePill person={person} compact />
                 </span>
                 {slots && slots.length > 0 ? <AttendanceBar slots={slots} person={person} /> : <AttendanceTag person={person} />}

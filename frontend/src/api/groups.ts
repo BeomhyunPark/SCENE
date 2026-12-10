@@ -28,10 +28,13 @@ export type BoardParticipant = {
   /** null is 미배정. */
   groupId: string | null;
   leader: boolean;
+  /** 부조장 (DEC-112): 0–1 per group, a member and never the leader. */
+  deputy: boolean;
   /** Order within the group (#343): smaller first, ties by participantId. Not consecutive. null when unassigned. */
   position: number | null;
   publishedGroupId: string | null;
   publishedLeader: boolean;
+  publishedDeputy: boolean;
   /**
    * Attendance slots (#315) in `slots` order. FULL is every slot. null is "모름" (PARTIAL·WORSHIP_ONLY with no
    * MEALS answer), which is not the same as [] (no slot). Always null when the board has no `slots`.
@@ -103,6 +106,8 @@ export type AssignmentConflict = { participantId: string; currentGroupId: string
 export const GROUP_NAME_MAX = 50;
 /** One leader per group (사용자 결정 2026-11-17, #343). Naming another member replaces the leader. */
 export const GROUP_LEADERS_MAX = 1;
+/** Groups per event (api.md): appointing more leaders than this allows is refused as a whole. */
+export const GROUPS_MAX = 100;
 export const ASSIGNMENT_CHANGES_MAX = 200;
 
 /**
@@ -110,11 +115,13 @@ export const ASSIGNMENT_CHANGES_MAX = 200;
  * publish `publishedAt` is null and both lists are empty (not 404). Withdrawn people are left out; people
  * who applied after the publish are in `unassigned`. Members come in the operator order of the publication (#343).
  */
-export type PublishedMember = { participantId: string; name: string; cohort: string | null; leader: boolean };
+export type PublishedMember = { participantId: string; name: string; cohort: string | null; leader: boolean; deputy: boolean };
 export type PublishedGroup = {
   groupId: string;
   name: string;
   leaders: { participantId: string; name: string }[];
+  /** 부조장 (DEC-112), 0–1. */
+  deputies: { participantId: string; name: string }[];
   members: PublishedMember[];
 };
 export type PublishedGroups = {
@@ -203,22 +210,44 @@ export function reorderGroupMembers(
   });
 }
 
-/** Replaces the group's leader (0–1, a member of that group). One id replaces the current leader in one request. */
+/**
+ * 조장 정하기 (DEC-112): one group's leader (0–1) and, when `deputyIds` is given, its deputy (0–1). An empty
+ * leader list releases the leader and keeps the group. A leader who is not a member moves in at the front;
+ * the deputy must be a member. Without `deputyIds` the deputy stays.
+ */
 export function setGroupLeaders(
   eventId: string,
   groupId: string,
   participantIds: string[],
   expectedVersion: number,
-): Promise<{ group: Group; leaderIds: string[]; boardVersion: number }> {
+  deputyIds?: string[],
+): Promise<{ group: Group; leaderIds: string[]; deputyIds: string[]; boardVersion: number }> {
   return apiRequest<unknown>(`${base(eventId)}/groups/${groupId}/leaders`, {
     method: "PUT",
-    body: { participantIds, expectedVersion },
+    body: deputyIds ? { participantIds, deputyIds, expectedVersion } : { participantIds, expectedVersion },
   }).then((value) => {
-    if (!isRecord(value) || !Array.isArray(value.leaderIds) || !value.leaderIds.every((id) => typeof id === "string")) {
-      unexpected();
-    }
+    if (!isRecord(value) || !isIdList(value.leaderIds)) unexpected();
     const { group, boardVersion } = parseGroupResult(value);
-    return { group, leaderIds: value.leaderIds as string[], boardVersion };
+    return { group, leaderIds: value.leaderIds, deputyIds: isIdList(value.deputyIds) ? value.deputyIds : [], boardVersion };
+  });
+}
+
+/**
+ * 조장 임명 (DEC-112): several people at once, one new "N조" each with that person as its first member and leader.
+ * All or nothing: a stale board (409 CONCURRENT_MODIFICATION), a current leader (409 CONFLICT `ALREADY_LEADER`),
+ * a withdrawn person (409 INVALID_STATE_TRANSITION) or too many groups (409 CONFLICT `GROUPS_MAX`) makes none.
+ */
+export function appointLeaders(
+  eventId: string,
+  participantIds: string[],
+  expectedBoardVersion: number,
+): Promise<{ groups: Group[]; boardVersion: number }> {
+  return apiRequest<unknown>(`${base(eventId)}/groups/leaders`, {
+    method: "POST",
+    body: { participantIds, expectedBoardVersion },
+  }).then((value) => {
+    if (!isRecord(value) || !Array.isArray(value.groups) || !isCount(value.boardVersion)) unexpected();
+    return { groups: value.groups.map(parseGroup), boardVersion: value.boardVersion };
   });
 }
 
@@ -306,9 +335,14 @@ function parsePublished(value: unknown): PublishedGroups {
     groups: value.groups.map((group) => {
       if (!isRecord(group) || typeof group.groupId !== "string" || typeof group.name !== "string") unexpected();
       if (!Array.isArray(group.members)) unexpected();
-      const members = group.members.map((item) => ({ ...person(item), leader: isRecord(item) && item.leader === true }));
+      const members = group.members.map((item) => ({
+        ...person(item),
+        leader: isRecord(item) && item.leader === true,
+        deputy: isRecord(item) && item.deputy === true,
+      }));
       const leaders = members.filter((member) => member.leader).map(({ participantId, name }) => ({ participantId, name }));
-      return { groupId: group.groupId, name: group.name, leaders, members };
+      const deputies = members.filter((member) => member.deputy).map(({ participantId, name }) => ({ participantId, name }));
+      return { groupId: group.groupId, name: group.name, leaders, deputies, members };
     }),
     unassigned: value.unassigned.map(person),
   };
@@ -378,9 +412,11 @@ function parseParticipant(value: unknown): BoardParticipant {
     newcomer: typeof value.newcomer === "boolean" ? value.newcomer : null,
     groupId: (value.groupId as string | null | undefined) ?? null,
     leader: value.leader === true,
+    deputy: value.deputy === true && value.leader !== true,
     position: isCount(value.position) ? value.position : null,
     publishedGroupId: typeof value.publishedGroupId === "string" ? value.publishedGroupId : null,
     publishedLeader: value.publishedLeader === true,
+    publishedDeputy: value.publishedDeputy === true,
     slotIds: Array.isArray(value.slotIds) ? value.slotIds.filter((id): id is string => typeof id === "string") : null,
   };
 }
@@ -451,6 +487,10 @@ function isLifecycleStatus(value: unknown): value is LifecycleStatus {
 
 function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function isIdList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((id) => typeof id === "string");
 }
 
 function isNullableString(value: unknown): value is string | null {

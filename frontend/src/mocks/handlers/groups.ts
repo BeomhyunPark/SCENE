@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { csrfMatches } from "../csrf";
 import {
+  appointLeaders,
   assign,
   createGroup,
   deleteGroup,
@@ -79,6 +80,12 @@ export const groupHandlers = [
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     return reply(reorderMembers(String(params.eventId), String(params.groupId), operator.userId, await readJson(request)));
+  }),
+  http.post(`${base}/groups/leaders`, async ({ params, request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    return reply(appointLeaders(String(params.eventId), operator.userId, await readJson(request)), 201);
   }),
   http.put(`${base}/groups/:groupId/leaders`, async ({ params, request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");

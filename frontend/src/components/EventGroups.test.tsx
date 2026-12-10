@@ -116,15 +116,17 @@ describe("group board (#301)", () => {
       expect.stringContaining("95 김하람"),
       expect.stringContaining("95 한지우"),
     ]);
-    expect(within(members[1]).getByRole("button", { name: "95 김하람 조장 해제" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("♥ = 조장 · 이름 칸 색: 남 파랑, 여 분홍")).toBeInTheDocument();
+    // DEC-112: the leader is a fixed badge; there is no ♥ toggle on the card.
+    expect(within(members[1]).getByText("조장")).toBeInTheDocument();
+    expect(within(group).queryByRole("button", { name: /조장으로 지정|조장 해제/ })).not.toBeInTheDocument();
+    expect(screen.getByText("이름 칸 색: 남 파랑, 여 분홍")).toBeInTheDocument();
 
     // 크게 보기: the same members in a dialog, with 조장 and each person's 소속, then closed again.
     fireEvent.click(within(group).getByRole("button", { name: "1조 크게 보기" }));
     const large = screen.getByRole("dialog", { name: "1조" });
     const rows = within(within(large).getByRole("list", { name: "1조 조원" })).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
-    expect(within(rows[1]).getByRole("img", { name: "조장" })).toBeInTheDocument();
+    expect(within(rows[1]).getByText("조장")).toBeInTheDocument();
     fireEvent.click(within(large).getByRole("button", { name: "닫기" }));
     expect(screen.queryByRole("dialog", { name: "1조" })).not.toBeInTheDocument();
 
@@ -287,32 +289,47 @@ describe("group board (#301)", () => {
     expect(groupAssignmentLogs(EVENT).map((log) => log.to)).toEqual([two, two]);
   });
 
-  it("keeps one leader per group: ♥ on another member replaces the leader, and moving the leader clears the mark", async () => {
+  it("조장 정하기 appoints several people at once, one new numbered group each, and sets or clears seats per group (DEC-112)", async () => {
     const one = seedGroup(EVENT, "1조");
-    seedGroup(EVENT, "2조");
-    for (const label of ["94 김하늘", "95 김하람", "96 박서준"]) {
-      moveAsOtherOperator(EVENT, person(label).participantId, one);
-    }
+    for (const label of ["94 김하늘", "95 김하람"]) moveAsOtherOperator(EVENT, person(label).participantId, one);
     await openAs(0);
     await findCard("1조");
 
-    fireEvent.click(within(card("1조")).getByRole("button", { name: "94 김하늘 조장으로 지정" }));
-    await waitFor(() => expect(within(card("1조")).getByRole("button", { name: "94 김하늘 조장 해제" })).toBeEnabled(), WAIT);
-    await idle();
+    fireEvent.click(screen.getByRole("button", { name: "조장 정하기" }));
+    const sheet = screen.getByRole("dialog", { name: "조장 정하기" });
+    expect(within(sheet).getByRole("button", { name: "임명" })).toBeDisabled();
+    fireEvent.change(within(sheet).getByRole("searchbox"), { target: { value: "박서" } });
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: "96 박서준 고르기" }));
+    fireEvent.change(within(sheet).getByRole("searchbox"), { target: { value: "" } });
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: "정민호 고르기" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "2명 임명" }));
 
-    // Another person's ♥ replaces the leader in one request.
-    fireEvent.click(within(card("1조")).getByRole("button", { name: "95 김하람 조장으로 지정" }));
-    await waitFor(() => expect(within(card("1조")).getByRole("button", { name: "95 김하람 조장 해제" })).toBeEnabled(), WAIT);
-    await idle();
-    expect(within(card("1조")).getByRole("button", { name: "94 김하늘 조장으로 지정" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText("1조 조장을 94 김하늘에서 95 김하람으로 바꿨어요.")).toBeInTheDocument();
-    expect(within(card("1조")).getAllByRole("button", { pressed: true })).toHaveLength(1);
+    // One request, one group each, numbered after 1조; each leader is the first member with a badge.
+    expect(await within(sheet).findByText("2조–3조를 만들었어요.", {}, WAIT)).toBeInTheDocument();
+    expect(within(card("2조")).getByText("96 박서준")).toBeInTheDocument();
+    expect(within(card("2조")).getByText("조장")).toBeInTheDocument();
+    expect(within(card("3조")).getByText("정민호")).toBeInTheDocument();
+    expect(groupAssignmentLogs(EVENT).filter((log) => log.cause === "LEADER")).toHaveLength(2);
+    // Leaders are no longer candidates.
+    expect(within(sheet).queryByRole("checkbox", { name: "96 박서준 고르기" })).not.toBeInTheDocument();
 
-    // A leader moved to 2조 is no longer a leader.
-    fireEvent.click(within(card("1조")).getByRole("checkbox", { name: "95 김하람 고르기" }));
-    fireEvent.click(within(card("2조")).getByRole("button", { name: "고른 1명 이 조로 보내기" }));
-    await waitFor(() => expect(within(card("2조")).getByText("95 김하람")).toBeInTheDocument(), WAIT);
-    expect(within(card("2조")).getByRole("button", { name: "95 김하람 조장으로 지정" })).toHaveAttribute("aria-pressed", "false");
+    // 1조 has no leader yet: pick one of its members, then a deputy.
+    chooseOptionByLabel(within(sheet).getByRole("combobox", { name: "1조 조장" }), "94 김하늘");
+    expect(await within(sheet).findByText("1조 조장을 정했어요.", {}, WAIT)).toBeInTheDocument();
+    await waitFor(() => expect(within(card("1조")).getByText("조장")).toBeInTheDocument(), WAIT);
+    chooseOptionByLabel(within(sheet).getByRole("combobox", { name: "1조 부조장" }), "95 김하람");
+    expect(await within(sheet).findByText("1조 부조장을 정했어요.", {}, WAIT)).toBeInTheDocument();
+    await waitFor(() => expect(within(card("1조")).getByText("부조장")).toBeInTheDocument(), WAIT);
+
+    // 해제 empties the seat and keeps the group and its members; the deputy stays.
+    fireEvent.click(within(sheet).getByRole("button", { name: "1조 조장 94 김하늘 해제" }));
+    expect(await within(sheet).findByText("1조 조장을 비웠어요.", {}, WAIT)).toBeInTheDocument();
+    await waitFor(() => expect(within(card("1조")).queryByText("조장")).not.toBeInTheDocument(), WAIT);
+    expect(within(card("1조")).getByText("94 김하늘")).toBeInTheDocument();
+    expect(within(card("1조")).getByText("부조장")).toBeInTheDocument();
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "닫기" }));
+    expect(screen.queryByRole("dialog", { name: "조장 정하기" })).not.toBeInTheDocument();
   });
 
   it("keeps the version 이름 바꾸기 opened with after the board is read again (#732)", async () => {
@@ -343,9 +360,24 @@ describe("group board (#301)", () => {
     moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one);
     await openAs(0);
     await findCard("1조");
+    fireEvent.click(screen.getByRole("button", { name: "조장 정하기" }));
+    const sheet = screen.getByRole("dialog", { name: "조장 정하기" });
     renameAsOtherOperator(EVENT, one, "1조");
-    fireEvent.click(within(card("1조")).getByRole("button", { name: "94 김하늘 조장으로 지정" }));
-    expect(await screen.findByText(/다른 운영자가 이 조를 먼저 바꿔서 저장하지 않았어요/, {}, WAIT)).toBeInTheDocument();
+    chooseOptionByLabel(within(sheet).getByRole("combobox", { name: "1조 조장" }), "94 김하늘");
+    expect(await within(sheet).findByText("다른 운영자가 이 조를 먼저 바꿨어요. 다시 골라 주세요.", {}, WAIT)).toBeInTheDocument();
+  });
+
+  it("appoints nobody when the board changed meanwhile (DEC-112)", async () => {
+    seedGroup(EVENT, "1조");
+    await openAs(0);
+    await findCard("1조");
+    fireEvent.click(screen.getByRole("button", { name: "조장 정하기" }));
+    const sheet = screen.getByRole("dialog", { name: "조장 정하기" });
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: "96 박서준 고르기" }));
+    seedGroup(EVENT, "새조");
+    fireEvent.click(within(sheet).getByRole("button", { name: "1명 임명" }));
+    expect(await within(sheet).findByText("다른 운영자가 편성판을 바꿨어요. 다시 눌러 주세요.", {}, WAIT)).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: "3조" })).not.toBeInTheDocument();
   });
 
   it("refuses to move someone whose application was withdrawn and lists them under 철회됨", async () => {

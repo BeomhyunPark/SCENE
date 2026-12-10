@@ -29,6 +29,10 @@ export function historyAction(entry: HistoryEntry): string {
       return entry.to ? `${entry.to} 조장 지정` : "조장 지정";
     case "GROUP_LEADER_CLEARED":
       return entry.from ? `${entry.from} 조장 해제` : "조장 해제";
+    case "GROUP_DEPUTY_SET":
+      return entry.to ? `${entry.to} 부조장 지정` : "부조장 지정";
+    case "GROUP_DEPUTY_CLEARED":
+      return entry.from ? `${entry.from} 부조장 해제` : "부조장 해제";
     case "GROUP_DELETED":
       return "조가 지워져 미배정";
     case "ROOM_MOVED":
