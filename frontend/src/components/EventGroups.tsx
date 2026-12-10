@@ -37,7 +37,7 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExpandIcon, PlusIcon } from "./Icon";
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExpandIcon, LeaderIcon, PlusIcon } from "./Icon";
 import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
@@ -791,9 +791,9 @@ function Board({
             {editable ? (
               <ButtonGroup label="조 도구">
                 {/* 조장 정하기 (DEC-112): 조장을 여러 명 임명하면 조가 하나씩 생긴다. 조장·부조장은 여기서만 바꾼다. */}
-                <Button type="button" variant="secondary" size={32} disabled={busy} onClick={() => setLeaderSheet(true)}>
+                <LeadingIconButton type="button" icon={<LeaderIcon />} disabled={busy} onClick={() => setLeaderSheet(true)}>
                   조장 정하기
-                </Button>
+                </LeadingIconButton>
                 {/* 조 추가는 다음 번호 조를 바로 만든다. 이름은 조 메뉴의 이름 바꾸기로 고친다 (#890). */}
                 <LeadingIconButton type="button" icon={<PlusIcon />} aria-label="조 추가" disabled={busy} onClick={create}>
                   조 추가

@@ -36,7 +36,7 @@ import {
 } from "../api/rooms";
 import { getMe } from "../api/session";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, ShuffleIcon } from "./Icon";
 import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { Button } from "./Button";
 import { ButtonGroup } from "./ButtonGroup";
@@ -604,9 +604,9 @@ function Board({
             {editable ? (
               <ButtonGroup label="방 도구">
                 {board.rooms.length > 0 ? (
-                  <Button type="button" variant="secondary" size={32} disabled={busy || board.publication.unassignedCount === 0} onClick={autoAssign}>
+                  <LeadingIconButton icon={<ShuffleIcon />} disabled={busy || board.publication.unassignedCount === 0} onClick={autoAssign}>
                     자동 배정
-                  </Button>
+                  </LeadingIconButton>
                 ) : null}
                 <LeadingIconButton icon={<PlusIcon />} aria-label="방 추가" disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
                   방 추가
