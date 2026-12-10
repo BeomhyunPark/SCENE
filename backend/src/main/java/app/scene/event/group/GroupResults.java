@@ -20,6 +20,12 @@ public final class GroupResults {
   /** Assignment changes. */
   public record Assigned(int changed, int alreadyApplied, long boardVersion) {}
 
+  /**
+   * Reset of the working copy. {@code unassigned} is the people taken out of a group, {@code
+   * deletedGroups} the groups removed.
+   */
+  public record Reset(int unassigned, int deletedGroups, long boardVersion) {}
+
   /** Leader replacement. */
   public record LeadersWritten(Group group, List<UUID> leaderIds, long boardVersion) {}
 }

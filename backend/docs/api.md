@@ -2406,6 +2406,24 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 빈 제목·본문, 길이 초과(제목 100·본문 5,000·공유 문구 1,000자), 자리표시가 빠진 응답.
 - 로그에는 행사 id·모델·결과·토큰 수·걸린 시간만 남는다. 제목·본문은 남기지 않는다.
 
+### `POST /api/v1/operator/events/{eventId}/groups/reset`
+
+"편성 초기화". 작업본을 한 번에 비운다. 운영자가 자동 편성을 다시 돌리거나 처음부터 다시 짤 때 쓴다. 컨트롤러는 `event/group/GroupController`다. 권한·행사 상태는 조 쓰기와 같다(`GROUP_WRITE`, `DRAFT`·`ACTIVE`).
+
+```json
+{ "expectedBoardVersion": 8, "scope": "PEOPLE", "keepLeaders": true }
+```
+
+```json
+{ "unassigned": 180, "deletedGroups": 0, "boardVersion": 9 }
+```
+
+- `scope`: `PEOPLE`(조는 두고 사람만 모두 미배정), `ALL`(사람을 빼고 조도 모두 삭제). 다른 값이면 `400 VALIDATION_FAILED`(`scope`).
+- `keepLeaders`(생략하면 `false`): `PEOPLE`일 때 조장을 그 조에 남긴다(자동 편성은 조마다 조장이 필요하다). 남은 조장은 조의 맨 앞에 선다. `ALL`에서는 쓰지 않는다. 불리언이 아니면 `400`(`keepLeaders`).
+- 판정 순서: `404`·`403 FORBIDDEN` → `400 VALIDATION_FAILED`(`expectedBoardVersion`·`scope`·`keepLeaders`) → `409 EVENT_ENDED`·`EVENT_ARCHIVED` → `409 CONCURRENT_MODIFICATION`(`boardVersion`)이고 이때 아무것도 저장하지 않는다.
+- 사람마다 `group_assignment_logs` 한 줄(`PEOPLE`은 `MOVE`, `ALL`은 `GROUP_DELETED`), `boardVersion`은 한 번 오른다. 조장이 빠진 조는 `version`도 오른다. 뺀 사람도 지운 조도 없으면 `boardVersion`이 그대로다.
+- 공개본·`updates.groups`·알림·audit는 바뀌지 않는다. 참가자 화면은 운영자가 다시 공개해야 바뀐다.
+
 ## 조 자동 편성
 
 [DEC-103](../../docs/product/PRODUCT_DECISIONS.md), #629. 운영자 세션 쿠키, CSRF. 컨트롤러는 `event/group/auto/GroupAutoAssignController`다.
@@ -3549,6 +3567,23 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 ```json
 { "assigned": 42, "noRoom": 3, "noGender": 1, "boardVersion": 19 }
 ```
+
+### `POST /api/v1/operator/events/{eventId}/room-assignments/reset`
+
+"배정 초기화". 작업본을 한 번에 비운다. 권한·행사 상태는 배정과 같다(`ROOM_WRITE`, `DRAFT`·`ACTIVE`).
+
+```json
+{ "expectedBoardVersion": 19, "scope": "PEOPLE" }
+```
+
+```json
+{ "unassigned": 42, "deletedRooms": 0, "boardVersion": 20 }
+```
+
+- `scope`: `PEOPLE`(방은 두고 사람만 모두 미배정, 철회자 행 포함), `ALL`(사람을 빼고 방도 모두 삭제). 다른 값이면 `400 VALIDATION_FAILED`(`scope`).
+- `expectedBoardVersion`이 없거나 음수면 `400`, 지금 값과 다르면 `409 CONCURRENT_MODIFICATION`(`boardVersion`)이고 아무것도 저장하지 않는다.
+- 사람마다 `room_assignment_logs` 한 줄(`PEOPLE`은 `MOVE`, `ALL`은 `ROOM_DELETED`), `boardVersion`은 한 번 오른다. 뺀 사람도 지운 방도 없으면 그대로다.
+- 공개본·`updates.rooms`·알림·audit는 바뀌지 않는다(공개는 기존 흐름).
 
 ### `POST /api/v1/operator/events/{eventId}/rooms/publish`
 

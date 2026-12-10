@@ -203,6 +203,20 @@ export function autoAssignRooms(
   });
 }
 
+/**
+ * 배정 초기화: empties the working copy in one request. `PEOPLE` takes everyone out and keeps the rooms; `ALL` deletes
+ * the rooms too. 409 CONCURRENT_MODIFICATION when `expectedBoardVersion` is stale; nothing is published.
+ */
+export function resetRooms(
+  eventId: string,
+  body: { expectedBoardVersion: number; scope: "PEOPLE" | "ALL" },
+): Promise<{ unassigned: number; deletedRooms: number; boardVersion: number }> {
+  return apiRequest<unknown>(`${base(eventId)}/room-assignments/reset`, { method: "POST", body }).then((value) => {
+    if (!isRecord(value) || !isCount(value.unassigned) || !isCount(value.deletedRooms) || !isCount(value.boardVersion)) unexpected();
+    return { unassigned: value.unassigned, deletedRooms: value.deletedRooms, boardVersion: value.boardVersion };
+  });
+}
+
 export function confirmRoomReview(
   eventId: string,
   participantIds: string[],

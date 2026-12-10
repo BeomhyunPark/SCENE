@@ -19,6 +19,7 @@ import app.scene.event.group.GroupResults.BoardVersion;
 import app.scene.event.group.GroupResults.GroupDeleted;
 import app.scene.event.group.GroupResults.GroupWritten;
 import app.scene.event.group.GroupResults.LeadersWritten;
+import app.scene.event.group.GroupResults.Reset;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
@@ -514,6 +515,85 @@ public class GroupService {
     List<Change> changes = changes(body);
     lockWritable(spaceId, eventId);
     return apply(actorId, spaceId, eventId, changes);
+  }
+
+  /**
+   * "편성 초기화": empties the working copy in one write, so the operator can run 자동 편성 again or start
+   * over. {@code scope} {@code PEOPLE} takes everyone out of their group and keeps the groups; with
+   * {@code keepLeaders} each group keeps its leader (자동 편성 needs one per group). {@code ALL} also
+   * deletes every group. Under the event lock the board must still be at {@code
+   * expectedBoardVersion}, otherwise nothing is written ({@code 409 CONCURRENT_MODIFICATION} with
+   * {@code boardVersion}). Each person gets a history row like a manual move or a group deletion.
+   * The latest publication is unchanged until the next one.
+   */
+  @Transactional
+  public Reset reset(UUID actorId, UUID eventId, JsonNode body) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
+    boolean deleteGroups = resetScope(field(body, "scope"));
+    boolean keepLeaders = !deleteGroups && flag(field(body, "keepLeaders"), "keepLeaders");
+    lockWritable(spaceId, eventId);
+    long current = groups.boardVersion(spaceId, eventId);
+    if (current != expected) {
+      throw new SceneException(ErrorCode.CONCURRENT_MODIFICATION, Map.of("boardVersion", current));
+    }
+
+    Instant now = now();
+    int unassigned = 0;
+    int deleted = 0;
+    for (Group group : groups.groups(spaceId, eventId)) {
+      UUID groupId = group.groupId();
+      List<Assignment> members = groups.members(spaceId, eventId, groupId);
+      if (deleteGroups) {
+        for (Assignment member : members) {
+          groups.log(
+              spaceId,
+              eventId,
+              member.participantId(),
+              groupId,
+              null,
+              member.leader(),
+              false,
+              GroupRepository.GROUP_DELETED,
+              actorId,
+              now);
+        }
+        groups.delete(spaceId, eventId, groupId);
+        unassigned += members.size();
+        deleted++;
+        continue;
+      }
+      boolean leaderLeft = false;
+      for (Assignment member : members) {
+        if (keepLeaders && member.leader()) {
+          if (!Objects.equals(member.position(), 0)) {
+            groups.position(spaceId, eventId, groupId, member.participantId(), 0);
+          }
+          continue;
+        }
+        groups.log(
+            spaceId,
+            eventId,
+            member.participantId(),
+            groupId,
+            null,
+            member.leader(),
+            false,
+            GroupRepository.MOVE,
+            actorId,
+            now);
+        groups.assign(spaceId, eventId, member.participantId(), null, 0, actorId, now);
+        leaderLeft |= member.leader();
+        unassigned++;
+      }
+      if (leaderLeft) {
+        groups.bumpGroupVersion(spaceId, eventId, groupId, now);
+      }
+    }
+    if (unassigned == 0 && deleted == 0) {
+      return new Reset(0, 0, current);
+    }
+    return new Reset(unassigned, deleted, groups.bumpBoardVersion(spaceId, eventId, now));
   }
 
   /**
@@ -1045,6 +1125,32 @@ public class GroupService {
     }
     if (!node.isBoolean()) {
       throw invalid("confirmUnassigned");
+    }
+    return node.asBoolean();
+  }
+
+  /** {@code PEOPLE} → false, {@code ALL} → true. */
+  private static boolean resetScope(JsonNode node) {
+    if (node != null && node.isString()) {
+      switch (node.asString()) {
+        case "PEOPLE" -> {
+          return false;
+        }
+        case "ALL" -> {
+          return true;
+        }
+        default -> {}
+      }
+    }
+    throw invalid("scope");
+  }
+
+  private static boolean flag(JsonNode node, String fieldName) {
+    if (node == null || node.isNull()) {
+      return false;
+    }
+    if (!node.isBoolean()) {
+      throw invalid(fieldName);
     }
     return node.asBoolean();
   }

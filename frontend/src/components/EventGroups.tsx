@@ -26,6 +26,7 @@ import {
   renameGroup,
   reorderGroupMembers,
   reorderGroups,
+  resetGroups,
   setGroupLeaders,
   type AttendanceSlot,
   type BoardParticipant,
@@ -66,6 +67,7 @@ import {
 import { applyPlan, draggedPeople, planDrop, planGroupOrder, stepPlan, type DropPlan, type DropTarget } from "./groupDrop";
 import { GroupRosterSwitch } from "./GroupRosterSwitch";
 import { GroupAutoAssign } from "./GroupAutoAssign";
+import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
 import { autoAssignGroups, autoAssignMessage, leadersReady } from "../api/groupAutoAssign";
 import { OperatorShell } from "./OperatorShell";
 import { useBoardDrag, type DragItem, type DragOver } from "./useBoardDrag";
@@ -250,6 +252,7 @@ function Board({
   const [renaming, setRenaming] = useState<Group | null>(null);
   const [deleting, setDeleting] = useState<Group | null>(null);
   const [publishing, setPublishing] = useState<Publishing | null>(null);
+  const [resetting, setResetting] = useState(false);
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState<string | null>(null);
   const pageSize = usePageSize();
@@ -270,6 +273,7 @@ function Board({
   const pool = people.filter((person) => matchesFilters(person, filters));
   const dimming = hasAnswerFilter(filters);
   const assigned = people.filter((person) => person.groupId !== null).length;
+  const leaderCount = people.filter((person) => person.leader && person.groupId !== null).length;
 
   const pages = Math.max(1, Math.ceil(board.groups.length / pageSize));
   const current = Math.min(page, pages - 1);
@@ -330,6 +334,25 @@ function Board({
     await reload();
     setNotice(outcome);
     setBusy(false);
+  }
+
+  /** 편성 초기화: empties the working copy in one request; the result is one line in the notice slot. */
+  async function reset(choice: ResetChoice) {
+    setSelected(new Set());
+    await write(
+      async () => {
+        const result = await resetGroups(eventId, { expectedBoardVersion: board.boardVersion, ...choice });
+        if (result.unassigned === 0 && result.deletedGroups === 0) return { tone: "info", text: "비울 것이 없어요." };
+        const people = result.unassigned > 0 ? `${result.unassigned.toLocaleString("ko-KR")}명을 미배정으로 뺐어요.` : null;
+        const groups = result.deletedGroups > 0 ? `조 ${result.deletedGroups.toLocaleString("ko-KR")}개를 지웠어요.` : null;
+        return [people, groups].filter(Boolean).join(" ");
+      },
+      (error) =>
+        isApiError(error, "CONCURRENT_MODIFICATION")
+          ? "다른 운영자가 먼저 바꿔서 초기화하지 않았어요. 최신 상태로 다시 눌러 주세요."
+          : "초기화하지 못했어요. 다시 시도해 주세요.",
+    );
+    setResetting(false);
   }
 
   /** 자동 편성 (DEC-103): fills the working copy; the operator edits and publishes as before. */
@@ -744,6 +767,12 @@ function Board({
                 {current + 1} / {pages}
               </span>
             ) : null}
+            {editable && (assigned > 0 || board.groups.length > 0) ? (
+              // 위험 동작이라 빨간 글자로 조용히 둔다(docs/design/danger-and-dialog-buttons.md).
+              <Button type="button" variant="danger-text" size={32} disabled={busy} onClick={() => setResetting(true)}>
+                편성 초기화
+              </Button>
+            ) : null}
             {editable ? (
               // 조 추가는 다음 번호 조를 바로 만든다. 이름 칸을 버튼 옆에 두지 않고, 이름은 조 메뉴의 이름 바꾸기로 고친다 (#890).
               <LeadingIconButton type="button" icon={<PlusIcon />} aria-label="조 추가" disabled={busy} onClick={create}>
@@ -973,6 +1002,18 @@ function Board({
           busy={busy}
           onCancel={() => setPublishing(null)}
           onConfirm={() => publish(publishing.unassigned !== null)}
+        />
+      ) : null}
+
+      {resetting ? (
+        <AssignmentResetDialog
+          kind="group"
+          assigned={assigned}
+          containers={board.groups.length}
+          leaders={leaderCount}
+          busy={busy}
+          onCancel={() => setResetting(false)}
+          onConfirm={(choice) => void reset(choice)}
         />
       ) : null}
 

@@ -35,6 +35,7 @@ import app.scene.event.room.RoomViews.GroupRef;
 import app.scene.event.room.RoomViews.PublicationSummary;
 import app.scene.event.room.RoomViews.PublishResult;
 import app.scene.event.room.RoomViews.Published;
+import app.scene.event.room.RoomViews.Reset;
 import app.scene.event.room.RoomViews.Review;
 import app.scene.event.room.RoomViews.Reviewed;
 import app.scene.event.room.RoomViews.RoomDeleted;
@@ -646,6 +647,70 @@ public class RoomService {
         plan.noRoom(),
         plan.noGender(),
         rooms.bumpBoardVersion(spaceId, eventId, at));
+  }
+
+  /**
+   * "배정 초기화": empties the working copy in one write, so the operator can run 자동 배정 again or start
+   * over. {@code scope} {@code PEOPLE} takes everyone (withdrawn people included) out of their room
+   * and keeps the rooms; {@code ALL} also deletes every room. A stale {@code expectedBoardVersion}
+   * is {@code 409 CONCURRENT_MODIFICATION} and stores nothing. Each person gets a history row like
+   * a manual move or a room deletion. The latest publication is unchanged until the next one.
+   */
+  @Transactional
+  public Reset reset(UUID actorId, UUID eventId, JsonNode body) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
+    boolean deleteRooms = resetScope(field(body, "scope"));
+    lockWritable(spaceId, eventId);
+    long boardVersion = rooms.boardVersion(spaceId, eventId);
+    if (boardVersion != expected) {
+      throw new SceneException(
+          ErrorCode.CONCURRENT_MODIFICATION, Map.of("boardVersion", boardVersion));
+    }
+
+    Instant at = now();
+    int unassigned = 0;
+    int deleted = 0;
+    if (deleteRooms) {
+      for (RoomRow room : rooms.rooms(spaceId, eventId)) {
+        List<UUID> members = rooms.memberIds(spaceId, eventId, room.roomId());
+        for (UUID participantId : members) {
+          rooms.log(
+              spaceId,
+              eventId,
+              participantId,
+              room.roomId(),
+              null,
+              RoomRepository.ROOM_DELETED,
+              actorId,
+              at);
+        }
+        rooms.delete(spaceId, eventId, room.roomId());
+        unassigned += members.size();
+        deleted++;
+      }
+    } else {
+      for (PersonRow person : rooms.people(spaceId, eventId)) {
+        if (person.roomId() == null) {
+          continue;
+        }
+        rooms.log(
+            spaceId,
+            eventId,
+            person.participantId(),
+            person.roomId(),
+            null,
+            RoomRepository.MOVE,
+            actorId,
+            at);
+        rooms.assign(spaceId, eventId, person.participantId(), null, null, actorId, at);
+        unassigned++;
+      }
+    }
+    if (unassigned == 0 && deleted == 0) {
+      return new Reset(0, 0, boardVersion);
+    }
+    return new Reset(unassigned, deleted, rooms.bumpBoardVersion(spaceId, eventId, at));
   }
 
   // ---- review again (A11) ----
@@ -1338,6 +1403,22 @@ public class RoomService {
       throw invalid("expectedBoardVersion");
     }
     return node.asLong();
+  }
+
+  /** {@code PEOPLE} → false, {@code ALL} → true. */
+  private static boolean resetScope(JsonNode node) {
+    if (node != null && node.isString()) {
+      switch (node.asString()) {
+        case "PEOPLE" -> {
+          return false;
+        }
+        case "ALL" -> {
+          return true;
+        }
+        default -> {}
+      }
+    }
+    throw invalid("scope");
   }
 
   private static boolean optionalFlag(JsonNode node, String fieldName) {
