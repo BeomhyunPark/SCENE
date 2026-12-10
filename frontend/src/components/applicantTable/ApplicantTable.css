@@ -63,11 +63,20 @@
   font: var(--scene-caption-m);
 }
 
-.roster__divider {
-  width: 1px;
-  height: 24px;
-  margin: 0 4px;
-  background: var(--color-border-default);
+/* 참가자 추가 (#913 A-3): 옆 도구 묶음과 구분되게 옅은 청록 채움. 이 툴바에서만. */
+.roster__tools > .roster__add.scene-button--secondary {
+  border-color: transparent;
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-brand);
+  box-shadow: none;
+}
+
+.roster__tools > .roster__add.scene-button--secondary:hover {
+  border-color: var(--color-accent);
+}
+
+.roster__tools > .roster__add.scene-button--secondary .scene-icon {
+  color: inherit;
 }
 
 .roster__search {
@@ -76,7 +85,7 @@
   max-width: 100%;
   height: 40px;
   padding: 0 12px;
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border-select);
   border-radius: 8px;
   color: var(--color-text-primary);
   font: var(--scene-body-m);
@@ -555,19 +564,23 @@ th[aria-sort="descending"] .roster__arrow {
     width: auto;
   }
 
-  /* #497: with 신청서 설정·주소·QR the actions wrap; each row fills the width so no button is left alone. */
-  .roster__divider {
-    display: none;
+  /* #497: the tools wrap under the search; the bundle and the add button each fill their row so nothing is left alone. */
+  .roster__tools > .scene-button-group,
+  .roster__tools > .scene-button {
+    flex: 1 1 auto;
   }
 
-  .roster__tools > .scene-button {
+  .roster__tool-group .scene-button-group__item {
     flex: 1 1 auto;
   }
 }
 
-/* No CSV button without DATA_EXPORT: drop the divider that would precede it. */
-.roster__divider:last-child {
-  display: none;
+/* 휴대폰: 묶음의 세 도구가 한 줄에 들어가도록 칸 안쪽 여백만 줄인다(높이 40 그대로). */
+@media (max-width: 480px) {
+  .roster__tool-group .scene-button {
+    gap: 4px;
+    padding-inline: 8px;
+  }
 }
 
 /* --- 2단계: sheet --- */
@@ -626,8 +639,8 @@ th[aria-sort="descending"] .roster__arrow {
   box-sizing: border-box;
   min-height: 40px;
   padding: 0 8px;
-  border: 1px solid var(--color-border-control);
-  border-radius: 6px;
+  border: 1px solid var(--color-border-select);
+  border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font: var(--scene-body-m);

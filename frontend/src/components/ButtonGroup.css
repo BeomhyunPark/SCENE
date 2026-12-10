@@ -1,0 +1,44 @@
+/*
+ * 도구 묶음 (#913, A-3). 안의 버튼은 Secondary 그대로이고, 묶음은 모서리·이웃 테두리·그림자만 정한다.
+ * 이웃한 칸은 테두리 1px을 겹쳐 한 줄로 보이게 하고, hover·포커스된 칸을 위로 올려 네 변 테두리가 다 보이게 한다.
+ */
+.scene-button-group {
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  max-width: 100%;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px var(--color-shadow-button);
+}
+
+.scene-button-group__item {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.scene-button-group__item + .scene-button-group__item {
+  margin-inline-start: -1px;
+}
+
+.scene-button-group .scene-button {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.scene-button-group__item:first-child .scene-button {
+  border-start-start-radius: 8px;
+  border-end-start-radius: 8px;
+}
+
+.scene-button-group__item:last-child .scene-button {
+  border-start-end-radius: 8px;
+  border-end-end-radius: 8px;
+}
+
+.scene-button-group .scene-button:is(:hover, :active, :focus-visible) {
+  position: relative;
+  z-index: 1;
+}
