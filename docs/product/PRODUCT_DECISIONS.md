@@ -2003,6 +2003,10 @@ DEC-054~059와 [#12 사용자 답변](https://github.com/BeomhyunPark/SCENE/issu
 
 [#30 결정 기록 (10/2 현)](https://github.com/BeomhyunPark/SCENE/issues/30#issuecomment-5946089035), [#30 계약 초안](https://github.com/BeomhyunPark/SCENE/issues/30#issuecomment-5946067458).
 
+### Follow-up (2026-12-10)
+
+- 방치된 DRAFT를 "삭제 요청으로 정리한다"(위 Consequence)는 #888 휴지통이 ENDED·ARCHIVED만 받아 실제로는 길이 없었다. #905에서 DRAFT도 휴지통으로 보내게 했다(ACTIVE만 409 `INVALID_STATE_TRANSITION`). 되살리면 DRAFT 그대로 돌아오고, 휴지통에 든 행사는 플랜의 진행 행사 수에서 빠진다. 무료 플랜 한도에 이미 찼으면 준비 중 행사를 되살릴 때 409 `PLAN_LIMIT_REACHED`다.
+
 ---
 
 ## DEC-064 — MVP 참여자 인증은 링크 접근 키 하나로 한다
