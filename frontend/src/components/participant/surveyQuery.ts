@@ -5,7 +5,7 @@ import { getParticipantSurvey } from "../../api/survey";
 import { participantCardQuery } from "./updateTargets";
 
 /**
- * `GET /participant/survey` (DEC-113). Under the home key, so opening or closing (`updates.home`)
+ * `GET /participant/survey` (DEC-116). Under the home key, so opening or closing (`updates.home`)
  * reloads it. `404` means there is no survey to show; the card hides and is not an error. A lost
  * session is left to the other cards' guard, so a survey read never signs the person out by itself.
  */

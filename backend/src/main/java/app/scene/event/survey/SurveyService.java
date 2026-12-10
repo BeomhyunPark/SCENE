@@ -34,7 +34,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Operator side of the post-event survey (DEC-113). Read, results and export need effective {@code
+ * Operator side of the post-event survey (DEC-116). Read, results and export need effective {@code
  * EVENT_READ} or an active space owner or admin, like the retrospective. Writing questions, opening
  * and closing need effective {@code EVENT_UPDATE}. Order: 404 → 403 → 400 → 409 state → 409
  * version/lock. Audit rows carry the version or a count only, never question or answer text.
@@ -48,7 +48,7 @@ public class SurveyService {
   static final String ENDED = "ENDED";
   static final String ARCHIVED = "ARCHIVED";
 
-  /** The participant notification made once, on the first opening (DEC-113 §4). */
+  /** The participant notification made once, on the first opening (DEC-116 §4). */
   public static final String OPENED_KIND = "SURVEY_OPENED";
 
   public static final String TARGET_TYPE = "SURVEY";
@@ -189,7 +189,7 @@ public class SurveyService {
     return view(spaceId, eventId, event.lifecycleStatus());
   }
 
-  /** Counts and texts without names (DEC-113 §5). */
+  /** Counts and texts without names (DEC-116 §5). */
   @Transactional(readOnly = true)
   public SurveyResults results(UUID actorId, UUID eventId) {
     EventAccessGate.Opened opened = openForRead(actorId, eventId);
@@ -205,7 +205,7 @@ public class SurveyService {
   }
 
   /**
-   * One row per response, one column per question, no name, phone or time (DEC-113 §5). Rows are in
+   * One row per response, one column per question, no name, phone or time (DEC-116 §5). Rows are in
    * random id order. Each download stores one audit row with the count only.
    */
   @Transactional

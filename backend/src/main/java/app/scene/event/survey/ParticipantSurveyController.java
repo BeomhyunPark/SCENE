@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
-/** The participant's survey and their own answers (DEC-113 §4). Participant session cookie. */
+/** The participant's survey and their own answers (DEC-116 §4). Participant session cookie. */
 @RestController
 public class ParticipantSurveyController {
 

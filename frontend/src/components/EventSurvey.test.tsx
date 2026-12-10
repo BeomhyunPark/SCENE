@@ -21,7 +21,7 @@ async function openAs(userIndex: number, status: "DRAFT" | "ACTIVE" | "ENDED" | 
   );
 }
 
-describe("event survey (DEC-113)", () => {
+describe("event survey (DEC-116)", () => {
   it("shows the recommended questions and opens only after the event ends", async () => {
     await openAs(0, "ACTIVE");
     const list = await screen.findByRole("region", { name: /문항/ }, { timeout: 4000 });

@@ -3,7 +3,7 @@ import type { AnswerItem } from "./applications";
 import type { FormField } from "./forms";
 
 /**
- * Post-event survey (DEC-113, api.md "설문"). Questions have the registration form's field shape, so
+ * Post-event survey (DEC-116, api.md "설문"). Questions have the registration form's field shape, so
  * the form's question editor and answer inputs are reused. The operator's results carry no names.
  */
 export type SurveyStatus = "DRAFT" | "OPEN" | "CLOSED";

@@ -149,7 +149,7 @@ function Feed({
           <Route path="rooms/*" element={area("rooms", <RoomsScreen />)} />
           {/* 알림함 (B5 #463): opened from the header bell, under the 홈 tab like 숙소. */}
           <Route path="inbox/*" element={<InboxScreen />} />
-          {/* 설문 (DEC-113): opened from its home card or the inbox, under the 홈 tab. */}
+          {/* 설문 (DEC-116): opened from its home card or the inbox, under the 홈 tab. */}
           <Route path="survey" element={<SurveyScreen />} />
           <Route path="me/*" element={<MeTab onLeave={onLeave} />} />
           <Route path="*" element={<Navigate to={participantPath(eventId, "home")} replace />} />

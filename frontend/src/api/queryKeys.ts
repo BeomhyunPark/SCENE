@@ -98,7 +98,7 @@ export const queryKeys = {
    * invalidation from `participant/updateTargets.ts` reloads all of them.
    */
   participantHome: (eventId: string) => ["participant", "home", eventId] as const,
-  /** DEC-113: under `participantHome`, so `updates.home` (open/close) reloads it. */
+  /** DEC-116: under `participantHome`, so `updates.home` (open/close) reloads it. */
   participantSurvey: (eventId: string) => ["participant", "home", eventId, "survey"] as const,
   participantSchedule: (eventId: string) => ["participant", "schedule", eventId] as const,
   participantNotices: (eventId: string) => ["participant", "notices", eventId] as const,

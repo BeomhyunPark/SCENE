@@ -12,7 +12,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Results and CSV rows from stored responses (DEC-113 §5). Reads the stored answer shapes of the
+ * Results and CSV rows from stored responses (DEC-116 §5). Reads the stored answer shapes of the
  * registration form: {@code text}, {@code optionId}/{@code optionIds} with {@code other}, {@code
  * date}/{@code dateTime}, {@code start}/{@code end}, {@code number}, {@code value}.
  */

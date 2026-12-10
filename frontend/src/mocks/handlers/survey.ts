@@ -12,7 +12,7 @@ import {
   writeSurveyQuestions,
 } from "../surveyStore";
 
-/** Shaped like SurveyController and ParticipantSurveyController (DEC-113). */
+/** Shaped like SurveyController and ParticipantSurveyController (DEC-116). */
 export const surveyHandlers = [
   http.get("/api/v1/operator/events/:eventId/survey", ({ params }) => {
     const operator = currentOperator();

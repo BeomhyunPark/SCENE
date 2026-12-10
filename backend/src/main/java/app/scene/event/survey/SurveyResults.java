@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Survey results without names (DEC-113 §5). Per question: how many answered, then counts for
+ * Survey results without names (DEC-116 §5). Per question: how many answered, then counts for
  * choice ({@code options}) and yes/no ({@code yes}, {@code no}) questions, and the typed texts
  * ({@code texts}: text, number and date answers, and the 기타 text of a choice) in random order.
  */

@@ -36,7 +36,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Post-event survey: operator questions, open and close, participant answers, results (DEC-113).
+ * Post-event survey: operator questions, open and close, participant answers, results (DEC-116).
  */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)

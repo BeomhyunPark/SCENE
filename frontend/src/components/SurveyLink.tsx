@@ -5,7 +5,7 @@ import { getSurvey } from "../api/survey";
 import "./EventSurvey.css";
 
 /**
- * The survey on the retrospective screen (DEC-113): how many answered, and the way to the questions
+ * The survey on the retrospective screen (DEC-116): how many answered, and the way to the questions
  * and results. Operators read the results while writing the retrospective.
  */
 export function SurveyLink({ eventId }: { eventId: string }) {

@@ -5820,7 +5820,7 @@ DEC-103 §2·3은 운영자가 조를 만들고 조마다 조장을 한 명씩 �
 3. **응답이 들어오면 신청서와 같은 잠금.** 유형 변경, 있던 보기 삭제, 표시 조건 변경, 문항 삭제는 `409 FIELD_LOCKED`다. 문구·필수·순서·새 문항·새 보기는 된다.
 4. **열기·닫기.** 여는 것은 ENDED 행사에서만이다. 처음 열 때 신청이 `SUBMITTED`인 모든 참가자에게 알림(`SURVEY_OPENED`) 한 번을 보낸다. 닫았다 다시 열어도 다시 보내지 않는다. 웹 푸시는 보내지 않는다(DEC-098의 보내는 종류에 없다). 참가자는 설문이 열려 있고 행사가 ENDED인 동안 답하고, **닫히기 전까지 자기 답을 고칠 수 있다**(한 사람 한 응답). 행사를 다시 열면(ACTIVE·DRAFT) 참가자에게 설문이 보이지 않는다. 보관하면 읽기만 된다.
 5. **익명으로 보인다.** 운영자 결과와 CSV에는 이름·전화·응답 시각이 없다. 객관식·예/아니요는 수, 서술형은 글 목록(무작위 순서)이다. 서버는 "한 사람 한 응답"과 고치기를 위해 응답에 참가자 id를 두지만 운영자 경로로는 읽지 않는다. 응답이 적으면 서술형 내용으로 사람이 짐작될 수 있다는 점은 화면에 따로 적지 않는다(결정 대기 3).
-6. **보관·삭제.** 설문 응답은 참가자 개인정보와 같은 등급이다. ① 참가자 행이 지워지면 그 사람의 응답도 함께 지워진다(`ON DELETE CASCADE`). ② 개인정보 일괄 삭제(병렬 세션)는 행사의 `event_survey_responses`를 모두 지운다. 서술형에는 이름·연락처가 들어 있을 수 있어 "이름만 떼고 남기기"는 하지 않는다. 문항(`event_surveys`)과 회고 글은 개인정보가 아니므로 남긴다. ③ 행사 영구 삭제(휴지통 비우기, `EventPurge`)는 둘 다 지운다. ④ 집계 숫자를 따로 저장하지 않는다. 삭제 뒤 결과는 0건이 된다. 회고에 남길 숫자는 운영자가 회고 글에 옮겨 적는다.
+6. **보관·삭제.** 설문 응답은 참가자 개인정보와 같은 등급이다. ① 참가자 행이 지워지면 그 사람의 응답도 함께 지워진다(`ON DELETE CASCADE`). ② 개인정보 일괄 삭제(DEC-113)는 행사의 `event_survey_responses`를 모두 지운다. 서술형에는 이름·연락처가 들어 있을 수 있어 "이름만 떼고 남기기"는 하지 않는다. 문항(`event_surveys`)과 회고 글은 개인정보가 아니므로 남긴다. ③ 행사 영구 삭제(휴지통 비우기, `EventPurge`)는 둘 다 지운다. ④ 집계 숫자를 따로 저장하지 않는다. 삭제 뒤 결과는 0건이 된다. 회고에 남길 숫자는 운영자가 회고 글에 옮겨 적는다.
 7. **권한.** 읽기·결과·CSV는 회고 읽기와 같다(유효 `EVENT_READ` 또는 공간 `OWNER`·`ADMIN`). 문항 저장·열기·닫기는 회고 쓰기와 같다(`EVENT_UPDATE`). CSV 다운로드는 감사 기록(`EVENT_SURVEY_EXPORTED`, 건수만)을 남긴다. 문항 저장·열기·닫기도 감사 기록(version만)을 남긴다. 문항과 답의 글은 감사·로그에 넣지 않는다.
 8. **회고 초안(#613)과의 관계.** 이번에는 AI 초안 재료에 설문을 넣지 않는다. 결과 계산(`SurveyService.results`)이 한 곳에 있어 나중에 `DraftMaterials`가 숫자(응답 수·평균 만족도·예/아니요 수)만 더할 수 있다. 서술형 글은 보내지 않는 것을 기본으로 한다.
 
@@ -5841,6 +5841,6 @@ DEC-103 §2·3은 운영자가 조를 만들고 조마다 조장을 한 명씩 �
 
 ### Consequences
 
-- 서버: `V49__event_surveys.sql`(`event_surveys`, `event_survey_responses`), `event/survey`. 운영자 `GET …/survey`, `PUT …/survey/questions`, `POST …/survey/open`·`close`, `GET …/survey/results`, `POST …/survey/export`. 참가자 `GET /participant/survey`, `PUT /participant/survey/response`. 계약은 [api.md "설문"](../../backend/docs/api.md).
+- 서버: `V50__event_surveys.sql`(`event_surveys`, `event_survey_responses`), `event/survey`. 운영자 `GET …/survey`, `PUT …/survey/questions`, `POST …/survey/open`·`close`, `GET …/survey/results`, `POST …/survey/export`. 참가자 `GET /participant/survey`, `PUT /participant/survey/response`. 계약은 [api.md "설문"](../../backend/docs/api.md).
 - 화면: 운영자 `/events/{eventId}/survey`(문항·열기/닫기·결과·CSV), 회고 화면의 설문 결과 요약과 링크, 참가자 홈 설문 카드와 `/participate/{eventId}/survey`, 알림함의 `SURVEY_OPENED`.
-- 마이그레이션 번호 V49는 병렬 세션(차량 배차, 퇴장 체크, 행사 복제, 개인정보 삭제)과 겹칠 수 있다.
+- 마이그레이션 번호는 병렬 PR 통합(2026-12-10)에서 V50으로 정했다.

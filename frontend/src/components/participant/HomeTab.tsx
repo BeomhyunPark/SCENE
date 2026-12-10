@@ -18,7 +18,7 @@ export function HomeTab() {
   return (
     <div className="participant-home">
       <EventHeadCard />
-      {/* DEC-113: after the event, the open survey comes first. */}
+      {/* DEC-116: after the event, the open survey comes first. */}
       <SurveyCard />
       {features?.schedule ? <NowNextCard /> : null}
       {features?.notices ? <LatestNoticesCard /> : null}

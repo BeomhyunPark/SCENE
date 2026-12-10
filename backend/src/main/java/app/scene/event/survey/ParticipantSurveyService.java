@@ -22,7 +22,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Participant side of the survey (DEC-113 §4). A survey shows once it was opened (stored {@code
+ * Participant side of the survey (DEC-116 §4). A survey shows once it was opened (stored {@code
  * OPEN} or {@code CLOSED}) and the event is ENDED or ARCHIVED; otherwise {@code 404}. Answers are
  * accepted while it is open and the event is ENDED, and may be changed until it closes. The form's
  * evaluator checks them: hidden questions are dropped, anything else wrong is {@code 400

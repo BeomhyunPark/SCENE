@@ -14,7 +14,7 @@ import { participantPath } from "./participantTabs";
 import { useParticipantSurveyQuery } from "./surveyQuery";
 
 /**
- * Answer the survey (DEC-113 §4) with the registration form's inputs and checks. A closed survey shows
+ * Answer the survey (DEC-116 §4) with the registration form's inputs and checks. A closed survey shows
  * the person's own answers read-only; there is nothing else to see.
  */
 export function SurveyScreen() {

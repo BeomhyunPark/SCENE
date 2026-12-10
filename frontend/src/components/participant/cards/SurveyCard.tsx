@@ -4,7 +4,7 @@ import { useParticipantFeed } from "../participantFeed";
 import { surveyPath, useParticipantSurveyQuery } from "../surveyQuery";
 
 /**
- * 설문 (DEC-113): only while the survey is open. Before answering it offers "답하기", after it "고치기"
+ * 설문 (DEC-116): only while the survey is open. Before answering it offers "답하기", after it "고치기"
  * (answers can change until the survey closes). No survey, or a closed one, has no card.
  */
 export function SurveyCard() {

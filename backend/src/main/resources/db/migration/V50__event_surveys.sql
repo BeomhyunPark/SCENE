@@ -1,7 +1,7 @@
--- Post-event participant survey (DEC-113). One survey per event; the question list is one JSON
+-- Post-event participant survey (DEC-116). One survey per event; the question list is one JSON
 -- array with the same per-question shape as form_fields (answer type, config, showWhen), so the
 -- form question rules and the answer evaluator are reused. Responses are personal data: one row
--- per participant, removed with the participant (DEC-113 §6).
+-- per participant, removed with the participant (DEC-116 §6).
 CREATE TABLE event_surveys (
   event_id uuid PRIMARY KEY,
   space_id uuid NOT NULL,

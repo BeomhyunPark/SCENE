@@ -90,7 +90,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `INVITATION_EMAIL_MISMATCH` | 403 | 검증된 세션 이메일과 초대 이메일이 다르다 |
 | `VALIDATION_FAILED` | 400 | 본문, 쿼리, 경로 형식이 계약과 다르다 |
 | `APPLICATION_VALIDATION_FAILED` | 400 | 공개 신청 답변이 계약과 다르다 |
-| `SURVEY_CLOSED` | 409 | 열려 있지 않은 설문에 참가자가 답을 낼 때 (DEC-113) |
+| `SURVEY_CLOSED` | 409 | 열려 있지 않은 설문에 참가자가 답을 낼 때 (DEC-116) |
 | `FIELD_LOCKED` | 409 | 신청이 들어온 신청서에서 질문 유형·보기 제거·표시 조건·질문 삭제를 막는다 (DEC-068) |
 | `EVENT_PERIOD_LOCKED` | 409 | 신청이 들어온 행사의 기간을 바꾸려 한다 (DEC-092). 날짜 옮기기는 `reason`(`NO_PERIOD`·`DAYS_CHANGED`)을 붙인다 (#916) |
 | `PARTICIPANT_LOGIN_FAILED` | 401 | 참가자의 이름·전화번호·숫자 6자리가 맞지 않는다. 무엇이 틀렸는지 구분하지 않는다 (DEC-078) |
@@ -4370,7 +4370,7 @@ CSRF가 필요하다. 행사가 `ENDED`·`ARCHIVED`일 때만 실행한다. 아�
 
 ## 설문
 
-행사 뒤 참가자 만족도 설문이다([DEC-113](../../docs/product/PRODUCT_DECISIONS.md)). 행사당 하나다. 컨트롤러는 `event/survey/SurveyController`(운영자)와 `ParticipantSurveyController`(참가자)다. 문항 하나의 모양은 신청서 필드([필드 객체](#post-apiv1operatoreventseventidformsformidfields))와 같고 `kind`는 늘 `CUSTOM`, `hidden`은 늘 `false`다. 검사도 신청서와 같다(`FieldRules`, `AnswerEvaluator`).
+행사 뒤 참가자 만족도 설문이다([DEC-116](../../docs/product/PRODUCT_DECISIONS.md)). 행사당 하나다. 컨트롤러는 `event/survey/SurveyController`(운영자)와 `ParticipantSurveyController`(참가자)다. 문항 하나의 모양은 신청서 필드([필드 객체](#post-apiv1operatoreventseventidformsformidfields))와 같고 `kind`는 늘 `CUSTOM`, `hidden`은 늘 `false`다. 검사도 신청서와 같다(`FieldRules`, `AnswerEvaluator`).
 
 운영자 판정 순서는 회고와 같다: 행사 없음·멤버 아님(`404`·`403 NOT_A_MEMBER`) → 권한(`403 FORBIDDEN`) → 본문(`400`) → 행사 상태(`409`) → version·잠금(`409`). 읽기·결과·CSV는 유효 `EVENT_READ` 또는 활성 공간 `OWNER`·`ADMIN`, 문항 저장·열기·닫기는 유효 `EVENT_UPDATE`다.
 
@@ -4464,7 +4464,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 
 ### 저장과 삭제
 
-`V49__event_surveys.sql`. `event_surveys`(행사당 한 행, `questions` jsonb, `status`, `version`, `opened_at`·`closed_at`·`notified_at`), `event_survey_responses`(`(event_id, participant_id)` 유일, `answers` jsonb). 참가자 행이 지워지면 응답도 지워진다(`ON DELETE CASCADE`). 행사 영구 삭제(`EventPurge`)는 둘 다 지운다. 개인정보 일괄 삭제는 응답을 모두 지운다(DEC-113 §6).
+`V50__event_surveys.sql`. `event_surveys`(행사당 한 행, `questions` jsonb, `status`, `version`, `opened_at`·`closed_at`·`notified_at`), `event_survey_responses`(`(event_id, participant_id)` 유일, `answers` jsonb). 참가자 행이 지워지면 응답도 지워진다(`ON DELETE CASCADE`). 행사 영구 삭제(`EventPurge`)는 둘 다 지운다. 개인정보 일괄 삭제는 응답을 모두 지운다(DEC-116 §6).
 
 ## 식수 현황
 

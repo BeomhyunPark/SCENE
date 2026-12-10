@@ -66,7 +66,7 @@ function openApp(path = `/participate/${EVENT}`) {
   );
 }
 
-describe("설문 card and screen (DEC-113)", () => {
+describe("설문 card and screen (DEC-116)", () => {
   it("asks on the home card, answers with the form inputs and then offers 고치기", async () => {
     let response: unknown = null;
     let sent: unknown = null;

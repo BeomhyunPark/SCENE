@@ -7,7 +7,7 @@ import { checkInCandidates } from "./participantStore";
 import { permissionsFor } from "./taskStore";
 
 /**
- * Shaped like SurveyService and ParticipantSurveyService (DEC-113). Answers are checked only for
+ * Shaped like SurveyService and ParticipantSurveyService (DEC-116). Answers are checked only for
  * required questions; the server runs the form's full evaluator.
  */
 type Question = {

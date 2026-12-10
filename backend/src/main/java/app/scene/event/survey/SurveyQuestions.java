@@ -21,7 +21,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Survey questions as form fields (DEC-113 §2). Each question is a CUSTOM {@link FieldDefinition}
+ * Survey questions as form fields (DEC-116 §2). Each question is a CUSTOM {@link FieldDefinition}
  * checked by {@link FieldRules}, so the nine types, their settings and {@code showWhen} work as on
  * the registration form. Hiding is not used: before any response a question is deleted instead.
  */
@@ -35,7 +35,7 @@ public final class SurveyQuestions {
   private SurveyQuestions() {}
 
   /**
-   * The recommended set (DEC-113 §2): overall satisfaction 1–5, the best part, what fell short, and
+   * The recommended set (DEC-116 §2): overall satisfaction 1–5, the best part, what fell short, and
    * whether they would come again. Ids are derived from the event, so every read of an unsaved
    * survey shows the same ids and a first save may keep them.
    */

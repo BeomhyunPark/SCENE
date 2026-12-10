@@ -6,7 +6,7 @@ import java.util.List;
 import tools.jackson.databind.JsonNode;
 
 /**
- * What a participant sees (DEC-113 §4): the questions, whether answering is open now, and their own
+ * What a participant sees (DEC-116 §4): the questions, whether answering is open now, and their own
  * answers ({@code null} before the first submit). Nothing about other participants.
  */
 public record ParticipantSurvey(boolean open, List<FormFieldView> questions, MyResponse response) {

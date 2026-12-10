@@ -45,7 +45,7 @@ export function EventSurvey() {
 const STATUS_LABEL: Record<Survey["status"], string> = { DRAFT: "준비 중", OPEN: "받는 중", CLOSED: "닫힘" };
 
 /**
- * Post-event survey (DEC-113). The questions reuse the form's editor; each save sends the whole list
+ * Post-event survey (DEC-116). The questions reuse the form's editor; each save sends the whole list
  * with the version it started from. Opening needs an ENDED event; results carry no names.
  */
 function SurveyBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
@@ -311,7 +311,7 @@ function SurveyBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
   );
 }
 
-/** Counts and texts per question, no names (DEC-113 §5). */
+/** Counts and texts per question, no names (DEC-116 §5). */
 export function SurveyResultList({ questions }: { questions: SurveyQuestionResult[] }) {
   return (
     <ol className="survey__results">
