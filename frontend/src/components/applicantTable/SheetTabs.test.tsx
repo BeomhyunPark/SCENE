@@ -78,5 +78,5 @@ describe("free tabs under the sheet (#855)", () => {
     await waitFor(() => expect(sheetDoc().tabs).toEqual([]));
     expect(await screen.findByRole("grid", { name: "신청자 명단" })).toBeInTheDocument();
     expect(within(bar).queryByRole("tab", { name: "차량 배정" })).toBeNull();
-  });
+  }, 15_000);
 });

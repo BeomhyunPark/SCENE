@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import type { ApplicationTable, TableRow } from "../../api/applications";
@@ -40,6 +40,7 @@ import { ROSTER_TAB_KEY, SheetTabs } from "./SheetTabs";
 import { tabEditor } from "./tabEditor";
 import { applyTabView, dataRegion, EMPTY_TAB_VIEW, readTabView, tabFilterModel, writeTabView, type TabView } from "./tabFilter";
 import type { Freeze } from "./SheetGrid";
+import { isPointing, type FormulaDraft, type Pointing } from "./pointing";
 import { useRosterSheet } from "./useRosterSheet";
 import { XlsxExportButton } from "./XlsxExportButton";
 import { ButtonGroup } from "../ButtonGroup";
@@ -146,6 +147,44 @@ export function ApplicantTable({
   const [tabFreeze, setTabFreeze] = useState<Record<string, Freeze>>({});
   const openTab = view.tab === "list" && layout === "sheet" ? (tabSheets.find((item) => item.tab.id === sheetTab) ?? null) : null;
   const openEditor = useMemo(() => (openTab ? tabEditor(editor, openTab.tab) : null), [editor, openTab]);
+  // A formula typed on one tab while cells of another are clicked into it (#946).
+  const [formulaDraft, setFormulaDraft] = useState<FormulaDraft | null>(null);
+  const handoff = useRef<FormulaDraft | null>(null);
+  const offer = useCallback((offered: FormulaDraft | null) => {
+    handoff.current = offered;
+  }, []);
+  // A draft whose tab another operator deleted is gone with it.
+  const draft = formulaDraft && (formulaDraft.home === ROSTER_TAB_KEY || tabSheets.some((item) => item.tab.id === formulaDraft.home)) ? formulaDraft : null;
+  function pickTab(id: string) {
+    if (id === sheetTab) return;
+    // Mid-formula, another tab opens with the formula kept, to click its cells into it, as in Sheets.
+    const focused = document.activeElement;
+    if (!draft && handoff.current && isPointing(focused)) {
+      const caret = (focused as HTMLInputElement).selectionStart ?? handoff.current.caret;
+      setFormulaDraft({ ...handoff.current, caret });
+    }
+    setSheetTab(id);
+  }
+  const pointingFor = (tabKey: string, tabName: string): Pointing => ({
+    tabKey,
+    tabName,
+    draft,
+    setDraft: setFormulaDraft,
+    offer,
+    endDraft: (how) => {
+      if (!draft) return;
+      setFormulaDraft({ ...draft, end: how });
+      setSheetTab(draft.home);
+    },
+    commitDraft: () => {
+      if (!draft) return;
+      setFormulaDraft(null);
+      const home = draft.home === ROSTER_TAB_KEY ? { editor, book } : tabSheets.find((item) => item.tab.id === draft.home);
+      if (!home || draft.text === draft.start) return;
+      const homeEditor = "tab" in home ? tabEditor(editor, home.tab) : home.editor;
+      homeEditor.commit([{ rowKey: draft.rowKey, colId: draft.colId, text: draft.text }], home.book);
+    },
+  });
   // Filters and sorting of the open tab (#855): kept per tab in this browser, so a reload keeps them.
   const [tabViews, setTabViews] = useState<Record<string, TabView>>({});
   const tabView = openTab ? (tabViews[openTab.tab.id] ?? readTabView(eventId, openTab.tab.id)) : EMPTY_TAB_VIEW;
@@ -431,6 +470,7 @@ export function ApplicantTable({
               eventId={eventId}
               free
               label={openTab.tab.name}
+              pointing={pointingFor(openTab.tab.id, openTab.tab.name)}
               columns={openTab.columns}
               rows={NO_ROWS}
               operatorRows={tabRows}
@@ -485,6 +525,7 @@ export function ApplicantTable({
               <SheetGrid
                 eventId={eventId}
                 onEdit={onEdit}
+                pointing={pointingFor(ROSTER_TAB_KEY, ROSTER_TAB_NAME)}
                 columns={shown}
                 rows={sorted}
                 operatorRows={operatorRows}
@@ -543,7 +584,7 @@ export function ApplicantTable({
               active={openTab?.tab.id ?? ROSTER_TAB_KEY}
               mayWrite={editor.mayWrite}
               onPick={(id) => {
-                setSheetTab(id);
+                pickTab(id);
                 setPanel((before) => (before === "filter" ? null : before));
               }}
               onAdd={editor.addTab}
