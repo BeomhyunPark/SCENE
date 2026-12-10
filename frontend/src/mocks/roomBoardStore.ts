@@ -341,6 +341,32 @@ export function assignRooms(eventId: string, actorId: string, body: unknown) {
  * rooms with a capacity, the same published group and gender together, biggest group first, the fullest room that
  * still fits (rooms already of that gender first), otherwise the room with most free beds; no group last.
  */
+/** 배정 초기화 (api.md "배정 초기화"): `PEOPLE` empties every room; `ALL` deletes the rooms too. One board version. */
+export function resetRoomAssignments(eventId: string, actorId: string, body: unknown) {
+  const gate = writeGate(eventId, actorId);
+  if (gate) return gate;
+  const expected = isRecord(body) ? body.expectedBoardVersion : undefined;
+  if (!isCount(expected)) return field("expectedBoardVersion");
+  const scope = isRecord(body) ? body.scope : undefined;
+  if (scope !== "PEOPLE" && scope !== "ALL") return field("scope");
+  const state = stateGate(eventId);
+  if (state) return state;
+  const board = boardOf(eventId);
+  if (board.version !== expected) return { status: 409, code: "CONCURRENT_MODIFICATION", boardVersion: board.version };
+  const cause = scope === "ALL" ? "ROOM_DELETED" : "MOVE";
+  let unassigned = 0;
+  for (const [participantId, assignment] of [...board.assignments]) {
+    board.assignments.delete(participantId);
+    board.logs.push({ participantId, from: assignment.roomId, to: null, cause });
+    unassigned += 1;
+  }
+  const deletedRooms = scope === "ALL" ? board.rooms.length : 0;
+  if (scope === "ALL") board.rooms = [];
+  if (unassigned === 0 && deletedRooms === 0) return { unassigned, deletedRooms, boardVersion: board.version };
+  board.version += 1;
+  return { unassigned, deletedRooms, boardVersion: board.version };
+}
+
 export function autoAssign(eventId: string, actorId: string, body: unknown) {
   const gate = writeGate(eventId, actorId);
   if (gate) return gate;

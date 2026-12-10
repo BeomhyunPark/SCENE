@@ -215,6 +215,52 @@ describe("room board (G3 #458)", () => {
     expect(await findNotice("더 넣을 수 있는 사람이 없어요. 1명은 성별이 없어 직접 배정해요.")).toBeInTheDocument();
   });
 
+  it("배정 초기화 empties the rooms or deletes them in one request and leaves the publication until 공개", async () => {
+    const [r301, r302] = seedRooms(EVENT, 2, 4);
+    placeAsOtherOperator(EVENT, person("94 김하늘").participantId, r301);
+    placeAsOtherOperator(EVENT, person("97 윤가은").participantId, r302);
+    await open();
+    await idle();
+
+    const entry = screen.getByRole("button", { name: "배정 초기화" });
+    expect(entry).toHaveClass("scene-button--danger-text");
+    fireEvent.click(entry);
+    let dialog = screen.getByRole("dialog", { name: "배정을 초기화할까요?" });
+    expect(within(dialog).getByRole("radio", { name: "사람만 빼기" })).toBeChecked();
+    // Rooms have no leaders: no leader choice here.
+    expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(dialog).toHaveTextContent("2명이 미배정이 돼요.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "초기화" }));
+    expect(await findNotice("2명을 미배정으로 뺐어요.")).toBeInTheDocument();
+    expect(roomOf(EVENT, person("94 김하늘").participantId)).toBeNull();
+    expect(roomOf(EVENT, person("97 윤가은").participantId)).toBeNull();
+    expect(roomPublications(EVENT)).toHaveLength(0);
+    await idle();
+    expect(card("301호")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "배정 초기화" }));
+    dialog = screen.getByRole("dialog", { name: "배정을 초기화할까요?" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "방까지 삭제" }));
+    expect(dialog).toHaveTextContent("방 2개가 지워져요.");
+    expect(dialog).not.toHaveTextContent("0명");
+    fireEvent.click(within(dialog).getByRole("button", { name: "초기화" }));
+    expect(await findNotice("방 2개를 지웠어요.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "아직 방이 없어요" })).toBeInTheDocument(), WAIT);
+  });
+
+  it("배정 초기화 saves nothing when another operator changed the board after it loaded", async () => {
+    const [r301] = seedRooms(EVENT, 1, 4);
+    placeAsOtherOperator(EVENT, person("94 김하늘").participantId, r301);
+    await open();
+    await idle();
+    fireEvent.click(screen.getByRole("button", { name: "배정 초기화" }));
+    placeAsOtherOperator(EVENT, person("96 박서준").participantId, r301);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "배정을 초기화할까요?" })).getByRole("button", { name: "초기화" }));
+    expect(await findNotice("다른 운영자가 먼저 바꿔서 초기화하지 않았어요. 최신 상태로 다시 눌러 주세요.")).toBeInTheDocument();
+    expect(roomOf(EVENT, person("94 김하늘").participantId)).toBe(r301);
+    expect(roomOf(EVENT, person("96 박서준").participantId)).toBe(r301);
+  });
+
   it("marks 다시 볼 것 after an application edit and clears it on 확인 without moving anyone (A11)", async () => {
     const [r1] = seedRooms(EVENT, 1, 6);
     const 하늘 = person("94 김하늘").participantId;

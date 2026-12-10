@@ -261,6 +261,63 @@ describe("group board (#301)", () => {
     expect(within(pool()).getByText("96 박서준")).toBeInTheDocument();
   });
 
+  it("편성 초기화 takes people out in one go, keeps leaders when asked, and can delete the groups too", async () => {
+    const one = seedGroup(EVENT, "1조");
+    const two = seedGroup(EVENT, "2조");
+    moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one, true);
+    moveAsOtherOperator(EVENT, person("96 박서준").participantId, one);
+    moveAsOtherOperator(EVENT, person("97 윤가은").participantId, two, true);
+    moveAsOtherOperator(EVENT, person("95 김하람").participantId, two);
+    await openAs(0);
+    await findCard("2조");
+
+    // A quiet red-text entry next to the board tools, apart from the filter's 초기화.
+    const entry = screen.getByRole("button", { name: "편성 초기화" });
+    expect(entry).toHaveClass("scene-button--danger-text");
+    fireEvent.click(entry);
+    let dialog = screen.getByRole("dialog", { name: "편성을 초기화할까요?" });
+    expect(within(dialog).getByRole("radio", { name: "사람만 빼기" })).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: "조장은 남기기" })).toBeChecked();
+    expect(dialog).toHaveTextContent("2명이 미배정이 돼요.");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "조장은 남기기" }));
+    expect(dialog).toHaveTextContent("4명이 미배정이 돼요.");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "조장은 남기기" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "초기화" }));
+
+    expect(await screen.findByText("2명을 미배정으로 뺐어요.", {}, WAIT)).toBeInTheDocument();
+    await waitFor(() => expect(within(card("1조")).getByText("94 김하늘")).toBeInTheDocument(), WAIT);
+    expect(within(card("1조")).queryByText("96 박서준")).not.toBeInTheDocument();
+    expect(within(card("2조")).getByText("97 윤가은")).toBeInTheDocument();
+    expect(within(pool()).getByText("96 박서준")).toBeInTheDocument();
+    expect(groupAssignmentLogs(EVENT).map((log) => log.cause)).toEqual(["MOVE", "MOVE"]);
+    await idle();
+
+    fireEvent.click(screen.getByRole("button", { name: "편성 초기화" }));
+    dialog = screen.getByRole("dialog", { name: "편성을 초기화할까요?" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "조까지 삭제" }));
+    // Deleting the groups takes the leaders out too, so the leader choice goes away.
+    expect(within(dialog).queryByRole("checkbox", { name: "조장은 남기기" })).not.toBeInTheDocument();
+    expect(dialog).toHaveTextContent("2명이 미배정이 되고 조 2개가 지워져요.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "초기화" }));
+    expect(await screen.findByText("2명을 미배정으로 뺐어요. 조 2개를 지웠어요.", {}, WAIT)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("article", { name: "1조" })).not.toBeInTheDocument(), WAIT);
+    expect(screen.getByText("+ 조 추가로 조를 만들어 주세요.")).toBeInTheDocument();
+  });
+
+  it("편성 초기화 saves nothing when another operator changed the board after it loaded", async () => {
+    const one = seedGroup(EVENT, "1조");
+    moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one);
+    await openAs(0);
+    await findCard("1조");
+    fireEvent.click(screen.getByRole("button", { name: "편성 초기화" }));
+    moveAsOtherOperator(EVENT, person("96 박서준").participantId, one);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "편성을 초기화할까요?" })).getByRole("button", { name: "초기화" }));
+    expect(await screen.findByText("다른 운영자가 먼저 바꿔서 초기화하지 않았어요. 최신 상태로 다시 눌러 주세요.", {}, WAIT)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "편성을 초기화할까요?" })).not.toBeInTheDocument();
+    await waitFor(() => expect(within(card("1조")).getByText("96 박서준")).toBeInTheDocument(), WAIT);
+    expect(within(card("1조")).getByText("94 김하늘")).toBeInTheDocument();
+  });
+
   it("saves nothing on a conflict, reloads the board, lists what changed and can resend on the latest state", async () => {
     const one = seedGroup(EVENT, "1조");
     const two = seedGroup(EVENT, "2조");

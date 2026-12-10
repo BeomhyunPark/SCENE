@@ -16,6 +16,7 @@ import {
   ROOMS_MAX,
   assignRooms,
   autoAssignRooms,
+  resetRooms,
   confirmRoomReview,
   createRoom,
   deleteRoom,
@@ -40,6 +41,7 @@ import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { Button } from "./Button";
 import { Select, type SelectOption } from "./Select";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
+import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
 import { AttendanceBar, SlotLegend } from "./GroupAttendance";
@@ -198,6 +200,7 @@ function Board({
   const [deleting, setDeleting] = useState<Room | null>(null);
   const [publishing, setPublishing] = useState<Publishing | null>(null);
   const [adding, setAdding] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   const blocked = blockedReason(board.eventStatus, mayWrite, permissionsPending);
   const editable = !blocked && mayWrite;
@@ -213,6 +216,7 @@ function Board({
   const reviews = people.filter((person) => person.review !== null);
   const notLodging = people.filter((person) => person.lodging === "NOT_LODGING");
   const assigned = board.publication.assignedCount;
+  const assignedNow = people.filter((person) => person.roomId !== null).length;
 
   function reload() {
     return queryClient.invalidateQueries({ queryKey: queryKeys.roomBoard(eventId) });
@@ -427,6 +431,25 @@ function Board({
     );
   }
 
+  /** 배정 초기화: empties the working copy in one request; the result is one line in the notice slot. */
+  async function reset(choice: ResetChoice) {
+    setSelected(new Set());
+    await write(
+      async () => {
+        const result = await resetRooms(eventId, { expectedBoardVersion: board.boardVersion, scope: choice.scope });
+        if (result.unassigned === 0 && result.deletedRooms === 0) return { tone: "info", text: "비울 것이 없어요." };
+        const people = result.unassigned > 0 ? `${count(result.unassigned)}명을 미배정으로 뺐어요.` : null;
+        const rooms = result.deletedRooms > 0 ? `방 ${count(result.deletedRooms)}개를 지웠어요.` : null;
+        return [people, rooms].filter(Boolean).join(" ");
+      },
+      (error) =>
+        isApiError(error, "CONCURRENT_MODIFICATION")
+          ? "다른 운영자가 먼저 바꿔서 초기화하지 않았어요. 최신 상태로 다시 눌러 주세요."
+          : "초기화하지 못했어요. 다시 시도해 주세요.",
+    );
+    setResetting(false);
+  }
+
   function shift(room: Room, by: -1 | 1) {
     const ids = board.rooms.map((item) => item.roomId);
     const from = ids.indexOf(room.roomId);
@@ -570,6 +593,12 @@ function Board({
             {board.rooms.length === 0 ? "아직 방이 없어요" : `방 ${board.rooms.length}개 · 정원 ${count(totalCapacity(board.rooms))}명`}
           </h2>
           <div className="event-groups__board-tools">
+            {editable && (assignedNow > 0 || board.rooms.length > 0) ? (
+              // 위험 동작이라 빨간 글자로 조용히 둔다(docs/design/danger-and-dialog-buttons.md).
+              <Button type="button" variant="danger-text" size={32} disabled={busy} onClick={() => setResetting(true)}>
+                배정 초기화
+              </Button>
+            ) : null}
             {editable && board.rooms.length > 0 ? (
               <Button type="button" variant="secondary" size={32} disabled={busy || board.publication.unassignedCount === 0} onClick={autoAssign}>
                 자동 배정
@@ -780,6 +809,17 @@ function Board({
           onNotify={(notify) => setPublishing({ ...publishing, notify })}
           onCancel={() => setPublishing(null)}
           onConfirm={() => publish(publishing)}
+        />
+      ) : null}
+
+      {resetting ? (
+        <AssignmentResetDialog
+          kind="room"
+          assigned={assignedNow}
+          containers={board.rooms.length}
+          busy={busy}
+          onCancel={() => setResetting(false)}
+          onConfirm={(choice) => void reset(choice)}
         />
       ) : null}
 
