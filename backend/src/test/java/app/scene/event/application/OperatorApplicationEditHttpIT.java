@@ -1010,6 +1010,51 @@ class OperatorApplicationEditHttpIT {
   }
 
   /**
+   * #1018: after applications, turning a date question's time on or off, or turning 기타 off, would
+   * leave stored answers the question no longer accepts, so it is locked like a type change.
+   * Turning 기타 on stays open.
+   */
+  @Test
+  void answerShapeSettingsLockOnceApplicationsArrive() throws Exception {
+    Form form = openForm("형식 owner");
+    JsonNode day =
+        addField(
+            form,
+            "{\"label\":\"도착일\",\"answerType\":\"DATE\"," + "\"config\":{\"includeTime\":false}}");
+    JsonNode size =
+        addField(
+            form,
+            "{\"label\":\"티셔츠\",\"answerType\":\"SINGLE_CHOICE\","
+                + "\"config\":{\"options\":[{\"label\":\"S\"}],\"allowOther\":true}}");
+    JsonNode menu =
+        addField(
+            form,
+            "{\"label\":\"메뉴\",\"answerType\":\"SINGLE_CHOICE\","
+                + "\"config\":{\"options\":[{\"label\":\"A\"}]}}");
+    String dayPath = formPath(form) + "/fields/" + day.get("fieldId").asString();
+    String sizePath = formPath(form) + "/fields/" + size.get("fieldId").asString();
+    String menuPath = formPath(form) + "/fields/" + menu.get("fieldId").asString();
+    form.submit("가람", 1, full());
+
+    problem(form.owner(patch(dayPath), "{\"config\":{\"includeTime\":true}}"), 409, "FIELD_LOCKED");
+    problem(
+        form.owner(
+            patch(sizePath),
+            "{\"config\":{\"options\":[{\"optionId\":\""
+                + optionId(size, 0)
+                + "\",\"label\":\"S\"}],\"allowOther\":false}}"),
+        409,
+        "FIELD_LOCKED");
+    ok(
+        form.owner(
+            patch(menuPath),
+            "{\"config\":{\"options\":[{\"optionId\":\""
+                + optionId(menu, 0)
+                + "\",\"label\":\"A\"}],\"allowOther\":true}}"));
+    ok(form.owner(patch(dayPath), "{\"label\":\"도착하는 날\"}"));
+  }
+
+  /**
    * #1018: a question shown only when the participant checked a consent question keeps its answer
    * when an operator edits something else. The operator does not answer consent, so the stored
    * consent decides the condition: a value sent from the sheet is checked and stored, and the edit

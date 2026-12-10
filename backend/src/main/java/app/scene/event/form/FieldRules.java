@@ -362,6 +362,22 @@ public final class FieldRules {
     return false;
   }
 
+  /**
+   * True when stored answers would no longer fit (#1018): a date question's time turned on or off
+   * changes the answer's key, and 기타 turned off refuses a stored 기타 answer.
+   */
+  public static boolean refusesStoredShape(FieldDefinition before, ObjectNode after) {
+    ObjectNode was = before.config();
+    if (was == null) {
+      return false;
+    }
+    if (was.has("includeTime")
+        && was.path("includeTime").booleanValue() != after.path("includeTime").booleanValue()) {
+      return true;
+    }
+    return was.path("allowOther").booleanValue() && !after.path("allowOther").booleanValue();
+  }
+
   /** Option ids in {@code before} that {@code after} no longer lists. */
   public static boolean removesOption(FieldDefinition before, ObjectNode after) {
     Set<String> kept = new HashSet<>();
