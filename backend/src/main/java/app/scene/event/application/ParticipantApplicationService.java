@@ -99,7 +99,11 @@ public class ParticipantApplicationService {
           ErrorCode.CONCURRENT_MODIFICATION, Map.of("revision", current.revision()));
     }
     List<FieldDefinition> fields = fields(self, current.formId());
-    List<AnswerEvaluator.Answer> answers = AnswerEvaluator.evaluate(answersOnly(body), fields);
+    List<AnswerEvaluator.Answer> answers =
+        AnswerEvaluator.evaluate(
+            answersOnly(body),
+            fields,
+            revisions.answers(self.spaceId(), self.eventId(), current.applicationId()));
     ParticipantIdentity participant =
         participants
             .findById(self.spaceId(), self.eventId(), self.participantId())
