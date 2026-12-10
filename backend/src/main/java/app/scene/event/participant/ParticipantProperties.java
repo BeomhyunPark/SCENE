@@ -7,8 +7,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * Participant sign-in limits (DEC-078). Provisional numbers. The per-phone lock is the guard
  * against guessing; the address limits are loose abuse caps that 200 people behind one Wi-Fi
- * address do not reach. {@code lockFailures} consecutive failures on one phone lock it; the n-th
- * lock inside {@code lockEscalationWindow} lasts {@code lockDurations[n-1]} (5m, 30m, 24h). More
+ * address do not reach. {@code lockFailures} consecutive failures on one phone lock it; a lock that
+ * starts within {@code lockEscalationWindow} after the previous one ended is one stage higher, and
+ * stage n lasts {@code lockDurations[n-1]} (5m, 30m, 24h, 72h, 7d; the last repeats, #1021). More
  * than {@code ipFailureLimit} failures from one address inside {@code ipFailureWindow} answer 429.
  * More than {@code submitIpLimit} public submits from one address inside {@code submitIpWindow}
  * answer 429. Sessions end {@code sessionDaysAfterEnd} days after the day after the event's end
@@ -42,7 +43,12 @@ public record ParticipantProperties(
     lockFailures = lockFailures == null ? 5 : lockFailures;
     lockDurations =
         lockDurations == null || lockDurations.isEmpty()
-            ? List.of(Duration.ofMinutes(5), Duration.ofMinutes(30), Duration.ofHours(24))
+            ? List.of(
+                Duration.ofMinutes(5),
+                Duration.ofMinutes(30),
+                Duration.ofHours(24),
+                Duration.ofHours(72),
+                Duration.ofDays(7))
             : List.copyOf(lockDurations);
     lockEscalationWindow =
         lockEscalationWindow == null ? Duration.ofHours(24) : lockEscalationWindow;

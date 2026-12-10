@@ -73,6 +73,38 @@ class FailureLockoutTest {
   }
 
   @Test
+  void aKeyThatKeepsFailingStaysAtItsStageTheNextDay() {
+    failFive();
+    clock.advance(Duration.ofMinutes(5));
+    failFive();
+    clock.advance(Duration.ofMinutes(30));
+    failFive();
+    clock.advance(Duration.ofHours(24));
+    // #1021: the earlier locks started more than a day ago, but the last one only just ended.
+    assertThat(failFive()).isEqualTo(4);
+    assertThat(lockout.lockedFor(KEY)).contains(Duration.ofHours(24));
+    clock.advance(Duration.ofHours(24).plus(WINDOW));
+    assertThat(failFive()).isEqualTo(1);
+  }
+
+  @Test
+  void successClearsTheFailuresInARowButKeepsTheStage() {
+    failFive();
+    clock.advance(Duration.ofMinutes(5));
+    for (int i = 0; i < 4; i++) {
+      lockout.fail(KEY, 5, STAGES, WINDOW);
+    }
+    lockout.succeeded(KEY);
+    // Four failures before the success no longer count; five after it lock at stage 2, not 1.
+    for (int i = 0; i < 4; i++) {
+      assertThat(lockout.fail(KEY, 5, STAGES, WINDOW)).isZero();
+    }
+    assertThat(lockout.fail(KEY, 5, STAGES, WINDOW)).isEqualTo(2);
+    lockout.succeeded("never-failed");
+    assertThat(lockout.size()).isEqualTo(1);
+  }
+
+  @Test
   void resetStartsOverAndFewerFailuresDoNotLock() {
     failFive();
     clock.advance(Duration.ofMinutes(5));

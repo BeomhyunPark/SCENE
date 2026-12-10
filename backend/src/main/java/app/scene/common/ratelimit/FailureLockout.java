@@ -3,7 +3,6 @@ package app.scene.common.ratelimit;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,17 +11,20 @@ import org.springframework.stereotype.Component;
 
 /**
  * Process-local consecutive-failure lock that escalates. A key locks once it fails {@code limit}
- * times in a row. The n-th lock inside {@code window} lasts {@code durations[n-1]} (the last one is
- * reused past the end). Success or {@link #reset} clears the failures and the lock history. State
- * lives in memory and starts from zero after a restart (DEC-078). {@link #clear()} exists for
- * tests.
+ * times in a row. A lock that starts less than {@code window} after the previous lock ended is one
+ * stage higher; stage n lasts {@code durations[n-1]} (the last one is reused past the end). So a
+ * key that keeps failing stays at its stage from one day to the next and only starts over after
+ * {@code window} without a lock (#1021). {@link #succeeded} clears the failures in a row but keeps
+ * the stage, so the owner's sign-in does not give someone guessing a fresh start; {@link #reset}
+ * clears everything. State lives in memory and starts from zero after a restart (DEC-078). {@link
+ * #clear()} exists for tests.
  *
- * <p>A key is forgotten once it has nothing left to remember: its lock is over, its last lock is
- * older than {@code window} and its last failure is older than {@code window} (#418). Forgetting
- * then changes nothing a caller can see, except that failures that did not reach a lock stop
- * counting after a day without failures, which leaves fewer guesses than the lock stages allow. A
- * sweep removes such keys at most once every {@link #SWEEP_INTERVAL}, from inside {@link #fail}, so
- * keys stop piling up during a deployment freeze when nothing restarts.
+ * <p>A key is forgotten once it has nothing left to remember: its lock ended more than {@code
+ * window} ago and its last failure is older than {@code window} (#418). Forgetting then changes
+ * nothing a caller can see, except that failures that did not reach a lock stop counting after a
+ * day without failures, which leaves fewer guesses than the lock stages allow. A sweep removes such
+ * keys at most once every {@link #SWEEP_INTERVAL}, from inside {@link #fail}, so keys stop piling
+ * up during a deployment freeze when nothing restarts.
  */
 @Component
 public class FailureLockout {
@@ -71,19 +73,24 @@ public class FailureLockout {
       return 0;
     }
     entry.failures = 0;
-    Instant cutoff = now.minus(window);
-    while (!entry.locks.isEmpty() && !entry.locks.peekFirst().isAfter(cutoff)) {
-      entry.locks.removeFirst();
-    }
-    entry.locks.addLast(now);
-    int stage = entry.locks.size();
-    Duration duration = durations.get(Math.min(stage, durations.size()) - 1);
+    boolean chained = entry.lastLockEnd != null && now.isBefore(entry.lastLockEnd.plus(window));
+    entry.stage = chained ? entry.stage + 1 : 1;
+    Duration duration = durations.get(Math.min(entry.stage, durations.size()) - 1);
     entry.lockedUntil = now.plus(duration);
-    entry.keepUntil(entry.lockedUntil);
-    return stage;
+    entry.lastLockEnd = entry.lockedUntil;
+    entry.keepUntil(entry.lastLockEnd.plus(window));
+    return entry.stage;
   }
 
-  /** Forgets the key: failures, lock and lock history. */
+  /** A success: clears the failures in a row, keeps the lock stage. */
+  public synchronized void succeeded(String key) {
+    Entry entry = entries.get(key);
+    if (entry != null) {
+      entry.failures = 0;
+    }
+  }
+
+  /** Forgets the key: failures, lock and lock stage. */
   public synchronized void reset(String key) {
     entries.remove(key);
   }
@@ -113,9 +120,10 @@ public class FailureLockout {
   private static final class Entry {
     private int failures;
     private Instant lockedUntil;
-    private final ArrayDeque<Instant> locks = new ArrayDeque<>(4);
+    private int stage;
+    private Instant lastLockEnd;
 
-    /** The latest of: lock end, last lock + window, last failure + window. */
+    /** The latest of: last lock end + window, last failure + window. */
     private Instant expiresAt = Instant.MIN;
 
     private void keepUntil(Instant until) {
