@@ -12,7 +12,8 @@ import { api, desktop, phone, seoulDay, signInOperator, withCsrf, writeQrCamera 
  */
 const NAME = "김하늘";
 const PHONE = "010-3300-0001";
-const PIN = "730914";
+/** The `local` profile has no Kakao keys, so the fake Kakao page stands in (DEC-120 §6). */
+const KAKAO_MEMBER = `e2e-${Date.now()}`;
 const GROUP = "1조";
 const SCHEDULE_TITLE = "저녁 집회";
 const NOTICE_TITLE = "첫날 저녁 안내";
@@ -40,26 +41,25 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
   const phoneA = await (await withCsrf(await browser.newContext(phone), base)).newPage();
   const phoneB = await (await withCsrf(await browser.newContext(phone), base)).newPage();
 
-  await test.step("1. 신청: 휴대폰 A에서 신청서를 내고 바로 홈으로 들어간다", async () => {
+  await test.step("1. 신청: 휴대폰 A에서 카카오로 확인하고 신청서를 내면 바로 홈으로 들어간다", async () => {
     await phoneA.goto(`/apply/${eventId}/${formId}`);
+    await phoneA.getByRole("link", { name: "카카오로 신청하기" }).click();
+    await kakao(phoneA);
     await phoneA.getByLabel("이름 (필수)").fill(NAME);
     await phoneA.getByLabel("전화 (필수)").fill(PHONE);
     await phoneA.getByLabel("또래 (필수)").fill("94");
-    await phoneA.getByLabel("숫자 6자리").fill(PIN);
-    await phoneA.getByLabel("한 번 더").fill(PIN);
+    await expect(phoneA.getByLabel(/^생년월일/)).toHaveCount(0);
     await phoneA.getByRole("button", { name: "신청하기" }).click();
     await expect(phoneA.getByRole("heading", { name: "신청했어요", level: 1 })).toBeVisible();
     await phoneA.getByRole("link", { name: "내 신청 보기" }).click();
     await expect(phoneA.getByText(`${NAME}님, 참가 신청이 됐어요.`)).toBeVisible();
   });
 
-  await test.step("2. 다시 들어오기: 휴대폰 B에서 이름·전화·6자리로 들어온다", async () => {
+  await test.step("2. 다시 들어오기: 휴대폰 B에서 같은 카카오로 바로 홈에 들어온다", async () => {
     await phoneB.goto(`/participate/${eventId}`);
     await expect(phoneB.getByRole("heading", { name: "들어가기", level: 1 })).toBeVisible();
-    await phoneB.getByLabel("이름").fill(NAME);
-    await phoneB.getByLabel("전화번호").fill(PHONE.replaceAll("-", ""));
-    await phoneB.getByLabel("숫자 6자리").fill(PIN);
-    await phoneB.getByRole("button", { name: "들어가기" }).click();
+    await phoneB.getByRole("link", { name: "카카오로 들어가기" }).click();
+    await kakao(phoneB);
     await expect(phoneB.getByText(`${NAME}님, 참가 신청이 됐어요.`)).toBeVisible();
   });
 
@@ -166,4 +166,11 @@ async function confirmDialog(page: Page): Promise<void> {
   }
   await dialog.getByRole("button").filter({ hasNotText: /취소|닫기/ }).last().click();
   await expect(dialog).toBeHidden();
+}
+
+/** The fake Kakao consent page of the `local` profile: the same member number is the same account. */
+async function kakao(page: Page) {
+  await expect(page.getByRole("heading", { name: "가짜 카카오 (개발용)" })).toBeVisible();
+  await page.getByLabel("카카오 회원번호").fill(KAKAO_MEMBER);
+  await page.getByRole("button", { name: "동의하고 계속하기" }).click();
 }
