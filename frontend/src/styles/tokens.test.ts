@@ -34,6 +34,14 @@ const colorTokens = [
   "border-selected",
   "border-raised",
   "border-hover-row",
+  "border-button",
+  "bg-button-hover",
+  "border-button-danger",
+  "border-select",
+  "border-select-hover",
+  "shadow-button",
+  "shadow-button-primary",
+  "shadow-button-danger",
   "load-more-border",
   "accent",
   "action-primary-bg",
@@ -144,7 +152,7 @@ describe("tokens", () => {
 
     expect(declarations(light).sort()).toEqual([...colorTokens].sort());
     expect(declarations(dark).sort()).toEqual([...colorTokens].sort());
-    expect(colorTokens).toHaveLength(96);
+    expect(colorTokens).toHaveLength(104);
 
     for (const style of sceneStyles) {
       expect(light).toContain(`--scene-${style}:`);
