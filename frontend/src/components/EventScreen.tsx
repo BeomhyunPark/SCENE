@@ -56,7 +56,8 @@ export function EventScreen({
       </OperatorShell>
     );
   }
-  if (event.isError || !event.data) {
+  // #1024: keep the screen on a failed background refetch; 403/404 above still win.
+  if (!event.data) {
     return (
       <OperatorStatus
         message="불러오지 못했어요."
