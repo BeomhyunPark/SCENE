@@ -1,0 +1,132 @@
+.event-features {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  flex: 1;
+  box-sizing: border-box;
+  padding: 28px 32px 32px;
+  background: var(--color-bg-surface);
+  word-break: keep-all;
+}
+
+/* Figma A02 "이번 행사에서 무엇을 해야 하나요?" band: one subtle box on top. */
+.event-features__intro {
+  padding: 20px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+}
+
+.event-features__intro h2 {
+  margin: 0;
+  font: var(--scene-heading-s);
+  letter-spacing: 0;
+}
+
+.event-features__intro p {
+  margin: 6px 0 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+}
+
+.event-features__note,
+.event-features__empty {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.event-features__alert {
+  margin: 0;
+  color: var(--color-danger-fg);
+  font: var(--scene-body-m);
+}
+
+.event-features__group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.event-features__group-title {
+  margin: 0;
+  font: var(--scene-heading-s);
+  letter-spacing: 0;
+}
+
+.event-features__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-features__card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  box-sizing: border-box;
+  padding: 18px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 4px;
+  background: var(--color-bg-surface);
+}
+
+.event-features__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.event-features__name {
+  margin: 0;
+  font: var(--scene-body-l-strong);
+  letter-spacing: 0;
+}
+
+.event-features__does {
+  margin: 0;
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+}
+
+.event-features__participants {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  letter-spacing: 0;
+}
+
+.event-features__side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.event-features__state {
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+}
+
+.event-features__open {
+  color: var(--color-text-brand);
+  font: var(--scene-label-m);
+  text-decoration: none;
+}
+
+@media (max-width: 767px) {
+  .event-features {
+    padding: 20px 16px 24px;
+  }
+
+  .event-features__list {
+    grid-template-columns: 1fr;
+  }
+}

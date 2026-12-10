@@ -15,7 +15,7 @@ function GoTo({ to }: { to: string }) {
 }
 
 describe("event sidebar pending menus", () => {
-  it("hides 다른 기능 시작 but still explains its address inside the event and links back to it", async () => {
+  it("shows 기능 더하기 in the event menu and opens it from the old 다른 기능 시작 address (#1006)", async () => {
     render(
       <MemoryRouter initialEntries={["/login"]}>
         <App />
@@ -25,14 +25,12 @@ describe("event sidebar pending menus", () => {
     fireEvent.click(await screen.findByRole("button", { name: "들어가기" }));
     fireEvent.click(await screen.findByRole("link", { name: /Local event/ }));
     await screen.findAllByRole("link", { name: "현장 운영" });
-    expect(screen.queryByRole("link", { name: "다른 기능 시작" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "주소로 열기" }));
-    expect(await screen.findByRole("heading", { name: "아직 준비 중이에요" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: "다른 기능 시작" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "행사로 돌아가기" })).toHaveAttribute(
+    expect(screen.getAllByRole("link", { name: "기능 더하기" })[0]).toHaveAttribute(
       "href",
-      `/events/${localEvent.eventId}`,
+      `/events/${localEvent.eventId}/features`,
     );
+    fireEvent.click(screen.getByRole("button", { name: "주소로 열기" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "기능 더하기" })).toBeInTheDocument();
   });
 
   it("opens the 현장 운영 check-in screen inside the event", async () => {

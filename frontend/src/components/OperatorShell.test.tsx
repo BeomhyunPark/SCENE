@@ -193,18 +193,17 @@ describe("operator shell", () => {
     }
   });
 
-  it("links the event sidebar's 설정 to this event and hides 다른 기능 시작 until it is ready (#495)", () => {
+  it("links the event sidebar's 설정 and 기능 더하기 to this event (#1006)", () => {
     renderAt("/events/e1");
-    expect(sidebar().queryByRole("link", { name: "다른 기능 시작" })).not.toBeInTheDocument();
+    expect(sidebar().getByRole("link", { name: "기능 더하기" })).toHaveAttribute("href", "/events/e1/features");
     expect(sidebar().getByRole("link", { name: "설정" })).toHaveAttribute("href", "/events/e1/settings");
     cleanup();
     renderAt("/events/e1/settings");
     expect(sidebar().getByRole("link", { name: "설정" })).toHaveAttribute("aria-current", "page");
     expect(sidebar().getByRole("link", { name: "홈" })).not.toHaveAttribute("aria-current");
     cleanup();
-    renderAt("/events/e1/areas");
-    expect(sidebar().queryByRole("link", { name: "다른 기능 시작" })).not.toBeInTheDocument();
-    expect(sidebar().getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page")).toHaveLength(0);
+    renderAt("/events/e1/features");
+    expect(sidebar().getByRole("link", { name: "기능 더하기" })).toHaveAttribute("aria-current", "page");
   });
 
   it("offers 로그아웃 from the account menu in the organization and event sidebars (#606)", () => {
