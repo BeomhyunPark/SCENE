@@ -262,16 +262,18 @@ export function buildColumns(table: ApplicationTable): ColumnDef[] {
     buckets: (row) => (row.operation.memo.trim() ? [HAS_MEMO] : []),
     sortValue: (row) => row.operation.memo.trim() || null,
   });
-  // 수정 (#437): shown on the person cell anyway; this column filters, counts and sorts by it.
+  // 수정됨 표시 (#437): shown on the person cell anyway; this column filters, counts and sorts by it.
+  // It follows the mark, which goes once this operator opens the application (#844), so its values
+  // say "not yet read", not "never changed" (checklist 12-10).
   columns.push({
     id: EDITED,
-    label: "수정",
+    label: "수정됨 표시",
     type: "choice",
     defaultVisible: false,
     countable: true,
     options: [
-      { key: EDITED_KEY, label: "수정됨" },
-      { key: NONE, label: "처음 그대로" },
+      { key: EDITED_KEY, label: "안 읽은 수정" },
+      { key: NONE, label: "없음" },
     ],
     text: editedText,
     buckets: (row) => (isEdited(row) ? [EDITED_KEY] : []),

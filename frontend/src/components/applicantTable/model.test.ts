@@ -173,7 +173,7 @@ describe("columns", () => {
       "동의",
       "메모 (숨김)",
       "운영 메모",
-      "수정",
+      "수정됨 표시",
       "제출 시각",
     ]);
     expect(visibleColumns(COLS, null).map((item) => item.id)).toEqual([
