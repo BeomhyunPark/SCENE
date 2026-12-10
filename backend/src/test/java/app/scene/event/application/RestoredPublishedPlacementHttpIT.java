@@ -119,6 +119,14 @@ class RestoredPublishedPlacementHttpIT {
     ok(form.owner(post(restorePath(form, narae)), null));
     assertThat(feed(form, "groups")).isEqualTo(groupsFeed + 1);
     Cookie naraeSession = signIn(form, "나래", 2);
+    // The withdraw cancelled the arrival check-in and the restore does not bring it back (#915),
+    // so the card waits for the check-in (DEC-110) until the desk checks the person in again.
+    assertThat(
+            json.readTree(ok(get("/api/v1/participant/group").cookie(naraeSession)))
+                .get("status")
+                .asString())
+        .isEqualTo("BEFORE_CHECK_IN");
+    CheckIns.arrive(jdbc, form.spaceId, form.eventId, narae.participantId);
 
     // Participant: the group card, member detail and the LEADERS audience.
     JsonNode card = json.readTree(ok(get("/api/v1/participant/group").cookie(naraeSession)));
