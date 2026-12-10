@@ -4783,7 +4783,7 @@ CSRF가 필요하다. 행사가 `ENDED`·`ARCHIVED`일 때만 실행한다. 아�
 ```
 
 - `status`는 저장된 상태 `DRAFT`·`OPEN`·`CLOSED`다. `open`은 지금 참가자가 답할 수 있는지(`OPEN`이고 행사가 `ENDED`)다.
-- 저장한 적이 없으면 `version` 0, `status` `DRAFT`, 추천 문항 4개(전체 만족도 1–5 버튼·좋았던 순서·아쉬운 점·다음에도 참여할까요?)다. 추천 문항의 `fieldId`는 행사마다 고정이라 처음 저장할 때 그대로 보낸다.
+- 저장한 적이 없으면 `version` 0, `status` `DRAFT`, 추천 문항 4개(전체 만족도 1–5 버튼·좋았던 프로그램·아쉬운 점·다음에도 참여할까요?)다. 추천 문항의 `fieldId`는 행사마다 고정이라 처음 저장할 때 그대로 보낸다.
 - `participantCount`는 지금 `SUBMITTED` 신청이 있는 참가자 수, `locked`는 응답이 하나라도 있는지다.
 
 ### `GET /api/v1/operator/events/{eventId}/survey`
