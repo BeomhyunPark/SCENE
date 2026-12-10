@@ -38,8 +38,8 @@ public class OperatorTaskCommandService {
 
   private static final int TITLE_MAX = 200;
   static final int DESCRIPTION_MAX = 2000;
-  private static final int LABEL_MAX = 200;
-  private static final int CHECKLIST_MAX = 20;
+  private static final int LABEL_MAX = TaskProgressService.LABEL_MAX;
+  private static final int CHECKLIST_MAX = TaskProgressService.CHECKLIST_MAX;
   private static final int ASSIGNEE_MAX = 20;
   private static final String CANCELLED = "CANCELLED";
   private static final String PRIMARY = TaskCommandService.PRIMARY;

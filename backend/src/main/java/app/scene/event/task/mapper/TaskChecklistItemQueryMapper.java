@@ -12,6 +12,10 @@ public interface TaskChecklistItemQueryMapper {
 
   Boolean findChecked(ChecklistItemKey key);
 
+  String findLabel(ChecklistItemKey key);
+
+  Integer nextPosition(TaskKey key);
+
   List<ChecklistItemRow> findAll(TaskKey key);
 
   ChecklistCounts count(TaskKey key);

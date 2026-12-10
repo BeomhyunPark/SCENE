@@ -17,6 +17,19 @@
     VALUES (#{id}, #{spaceId}, #{eventId}, #{taskId}, #{label}, false, #{position})
   </insert>
 
+  <update id="updateLabel">
+    UPDATE task_checklist_items
+    SET label = #{label}
+    WHERE id = #{itemId} AND task_id = #{taskId}
+      AND space_id = #{spaceId} AND event_id = #{eventId}
+  </update>
+
+  <delete id="deleteOne">
+    DELETE FROM task_checklist_items
+    WHERE id = #{itemId} AND task_id = #{taskId}
+      AND space_id = #{spaceId} AND event_id = #{eventId}
+  </delete>
+
   <delete id="deleteByTask">
     DELETE FROM task_checklist_items
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND task_id = #{taskId}

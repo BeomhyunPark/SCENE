@@ -27,6 +27,8 @@ public class TaskProgressService {
 
   private static final String TASK_WRITE = "TASK_WRITE";
   private static final int REASON_MAX = 500;
+  static final int CHECKLIST_MAX = 20;
+  static final int LABEL_MAX = 200;
 
   private final TaskRepository tasks;
   private final TaskChecklistItemRepository items;
@@ -222,6 +224,107 @@ public class TaskProgressService {
         statusDetail(taskId, task.status(), task.version(), "DOING", nextVersion, reason),
         now);
     return result("REOPENED", "DOING", nextVersion, counts);
+  }
+
+  /**
+   * #999: adds one unchecked item after the last. Same people as a check (TASK_WRITE or an
+   * assignee). A done or cancelled task is locked. Up to {@link #CHECKLIST_MAX} items per task. The
+   * request carries no version; the version goes up by one because the progress count changed.
+   */
+  @Transactional
+  public TaskWriteResult addItem(
+      UUID spaceId,
+      UUID eventId,
+      UUID taskId,
+      String label,
+      String invalidField,
+      OperatorActor actor) {
+    TaskRow task = tasks.getForUpdate(spaceId, eventId, taskId);
+    authorize(spaceId, eventId, task, actor);
+    rejectRequest(invalidField);
+    if (label == null) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "label"));
+    }
+    requireEditable(task);
+    if (items.count(spaceId, eventId, taskId).total() >= CHECKLIST_MAX) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "checklist"));
+    }
+    items.insertLast(spaceId, eventId, taskId, label);
+    return bumped(spaceId, eventId, task, "ADDED");
+  }
+
+  /** #999: renames one item. A same label is {@code NO_CHANGE}. The version does not change. */
+  @Transactional
+  public TaskWriteResult renameItem(
+      UUID spaceId,
+      UUID eventId,
+      UUID taskId,
+      UUID itemId,
+      String label,
+      String invalidField,
+      OperatorActor actor) {
+    TaskRow task = tasks.getForUpdate(spaceId, eventId, taskId);
+    Optional<String> stored = items.findLabel(spaceId, eventId, taskId, itemId);
+    if (stored.isEmpty()) {
+      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
+    }
+    authorize(spaceId, eventId, task, actor);
+    rejectRequest(invalidField);
+    if (label == null) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "label"));
+    }
+    if ("ARCHIVED".equals(task.lifecycleStatus())) {
+      throw new SceneException(ErrorCode.EVENT_ARCHIVED);
+    }
+    ChecklistCounts counts = items.count(spaceId, eventId, taskId);
+    if (stored.get().equals(label)) {
+      return result("NO_CHANGE", task.status(), task.version(), counts);
+    }
+    requireEditable(task);
+    if (items.updateLabel(spaceId, eventId, taskId, itemId, label) != 1) {
+      throw new IllegalStateException("checklist item disappeared after it was loaded");
+    }
+    return result("UPDATED", task.status(), task.version(), counts);
+  }
+
+  /**
+   * #999: removes one item, checked or not. The status stays as it is: removing the last open item
+   * does not complete the task. The version goes up by one.
+   */
+  @Transactional
+  public TaskWriteResult deleteItem(
+      UUID spaceId, UUID eventId, UUID taskId, UUID itemId, OperatorActor actor) {
+    TaskRow task = tasks.getForUpdate(spaceId, eventId, taskId);
+    if (items.findChecked(spaceId, eventId, taskId, itemId).isEmpty()) {
+      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
+    }
+    authorize(spaceId, eventId, task, actor);
+    requireEditable(task);
+    if (items.deleteOne(spaceId, eventId, taskId, itemId) != 1) {
+      throw new IllegalStateException("checklist item disappeared after it was loaded");
+    }
+    return bumped(spaceId, eventId, task, "DELETED");
+  }
+
+  /** Archived, then done, then cancelled: the same order as a check. */
+  private static void requireEditable(TaskRow task) {
+    if ("ARCHIVED".equals(task.lifecycleStatus())) {
+      throw new SceneException(ErrorCode.EVENT_ARCHIVED);
+    }
+    if ("DONE".equals(task.status())) {
+      throw invalid("TASK_DONE");
+    }
+    if ("CANCELLED".equals(task.status())) {
+      throw invalid("TASK_CANCELLED");
+    }
+  }
+
+  private TaskWriteResult bumped(UUID spaceId, UUID eventId, TaskRow task, String outcome) {
+    if (tasks.updateStatus(spaceId, eventId, task.id(), task.status()) != 1) {
+      throw new IllegalStateException("task disappeared after it was locked");
+    }
+    return result(
+        outcome, task.status(), task.version() + 1, items.count(spaceId, eventId, task.id()));
   }
 
   /** Reads role and TASK_WRITE in this transaction. The actor's role is not trusted. */

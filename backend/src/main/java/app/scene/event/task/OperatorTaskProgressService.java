@@ -107,6 +107,54 @@ public class OperatorTaskProgressService {
                 gate.actor(actorId, opened)));
   }
 
+  /** #999. The new item is the last one in {@code checklist.items}. */
+  public TaskStateResponse addItem(UUID actorId, UUID eventId, UUID taskId, JsonNode body) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    ParsedLabel parsed = parseLabel(body);
+    return run(
+        opened,
+        actorId,
+        taskId,
+        () ->
+            progress.addItem(
+                opened.location().spaceId(),
+                eventId,
+                taskId,
+                parsed.label(),
+                parsed.invalidField(),
+                gate.actor(actorId, opened)));
+  }
+
+  public TaskStateResponse renameItem(
+      UUID actorId, UUID eventId, UUID taskId, UUID itemId, JsonNode body) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    ParsedLabel parsed = parseLabel(body);
+    return run(
+        opened,
+        actorId,
+        taskId,
+        () ->
+            progress.renameItem(
+                opened.location().spaceId(),
+                eventId,
+                taskId,
+                itemId,
+                parsed.label(),
+                parsed.invalidField(),
+                gate.actor(actorId, opened)));
+  }
+
+  public TaskStateResponse deleteItem(UUID actorId, UUID eventId, UUID taskId, UUID itemId) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    return run(
+        opened,
+        actorId,
+        taskId,
+        () ->
+            progress.deleteItem(
+                opened.location().spaceId(), eventId, taskId, itemId, gate.actor(actorId, opened)));
+  }
+
   private TaskStateResponse run(
       EventAccessGate.Opened opened, UUID actorId, UUID taskId, Supplier<TaskWriteResult> command) {
     UUID spaceId = opened.location().spaceId();
@@ -302,6 +350,31 @@ public class OperatorTaskProgressService {
     return new ParsedCheck(checked.booleanValue(), null);
   }
 
+  /**
+   * {@code label}: a string of 1-200 characters after trimming, like a {@code checklist} entry on
+   * create. Missing is a null label; a wrong type or length is an invalid field.
+   */
+  private static ParsedLabel parseLabel(JsonNode body) {
+    if (body == null || body.isNull()) {
+      return new ParsedLabel(null, null);
+    }
+    if (!body.isObject()) {
+      return new ParsedLabel(null, "label");
+    }
+    JsonNode node = body.get("label");
+    if (node == null || node.isNull()) {
+      return new ParsedLabel(null, null);
+    }
+    if (!node.isString()) {
+      return new ParsedLabel(null, "label");
+    }
+    String label = node.asString().strip();
+    if (label.isEmpty() || label.length() > TaskProgressService.LABEL_MAX) {
+      return new ParsedLabel(null, "label");
+    }
+    return new ParsedLabel(label, null);
+  }
+
   /** {@code reason} is read only for reopen. The first type error wins, version then reason. */
   private static ParsedCommand parseCommand(JsonNode body, boolean withReason) {
     if (body == null || body.isNull()) {
@@ -337,6 +410,8 @@ public class OperatorTaskProgressService {
   }
 
   private record TaskView(TaskStateResponse response, String lifecycleStatus) {}
+
+  private record ParsedLabel(String label, String invalidField) {}
 
   private record ParsedCheck(Boolean checked, String invalidField) {}
 

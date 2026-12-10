@@ -29,6 +29,11 @@ public class TaskChecklistItemRepository {
         queries.findChecked(ChecklistItemKey.of(spaceId, eventId, taskId, itemId)));
   }
 
+  public Optional<String> findLabel(UUID spaceId, UUID eventId, UUID taskId, UUID itemId) {
+    return Optional.ofNullable(
+        queries.findLabel(ChecklistItemKey.of(spaceId, eventId, taskId, itemId)));
+  }
+
   public List<ChecklistItemRow> findAll(UUID spaceId, UUID eventId, UUID taskId) {
     return queries.findAll(TaskKey.of(spaceId, eventId, taskId));
   }
@@ -43,6 +48,25 @@ public class TaskChecklistItemRepository {
     for (int position = 0; position < labels.size(); position++) {
       items.insert(UUID.randomUUID(), spaceId, eventId, taskId, labels.get(position), position);
     }
+  }
+
+  /** Adds one unchecked item after the last one. The caller holds the task lock. */
+  @Transactional
+  public UUID insertLast(UUID spaceId, UUID eventId, UUID taskId, String label) {
+    UUID id = UUID.randomUUID();
+    int position = queries.nextPosition(TaskKey.of(spaceId, eventId, taskId));
+    items.insert(id, spaceId, eventId, taskId, label, position);
+    return id;
+  }
+
+  @Transactional
+  public int updateLabel(UUID spaceId, UUID eventId, UUID taskId, UUID itemId, String label) {
+    return items.updateLabel(spaceId, eventId, taskId, itemId, label);
+  }
+
+  @Transactional
+  public int deleteOne(UUID spaceId, UUID eventId, UUID taskId, UUID itemId) {
+    return items.deleteOne(ChecklistItemKey.of(spaceId, eventId, taskId, itemId));
   }
 
   @Transactional
