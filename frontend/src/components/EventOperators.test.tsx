@@ -8,6 +8,7 @@ import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { createInvitation } from "../mocks/invitationStore";
 import { mailedLinks, setMockMailDelivery } from "../mocks/mailOutbox";
 import { setLifecycle } from "../mocks/operatorStore";
+import { setMockLastActive } from "../mocks/lastActiveStore";
 import { chooseOption } from "../test/select";
 import { problem } from "../mocks/problem";
 import { server } from "../mocks/server";
@@ -79,6 +80,30 @@ describe("event operators and invitations", () => {
     expect(pending.textContent ?? "").not.toContain(token);
     const stored = setItem.mock.calls.map((call: unknown[]) => String(call[1])).join(" ");
     expect(stored).not.toContain(token);
+  });
+
+  it("shows each operator's last activity and reads the list again on the updates pace (#955)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "setInterval", "clearTimeout", "clearInterval", "Date"] });
+    try {
+      const staff = localUsers[2].userId;
+      setMockLastActive(staff, new Date(Date.now() - 2 * 60_000).toISOString());
+      await login({ userId: OWNER });
+      openApp(`/events/${EVENT}/operators`);
+
+      const operators = await screen.findByRole("region", { name: "운영자" });
+      const rowOf = async (name: string) => (await within(operators).findByText(name)).closest("li") as HTMLElement;
+      expect(await rowOf("Local owner")).toHaveTextContent("접속 중");
+      expect(await rowOf("Local manager")).toHaveTextContent("12분 전");
+      expect(await rowOf("Local staff")).toHaveTextContent("접속 중");
+      expect((await rowOf("Local staff")).querySelector(".last-active__dot")).not.toBeNull();
+
+      // Staff goes quiet; the open screen reads the list again and the minute clock moves on.
+      await vi.advanceTimersByTimeAsync(6 * 60_000);
+      await waitFor(async () => expect(await rowOf("Local staff")).toHaveTextContent("8분 전"));
+      expect((await rowOf("Local staff")).querySelector(".last-active__dot")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows the link once when mail is off on the server", async () => {

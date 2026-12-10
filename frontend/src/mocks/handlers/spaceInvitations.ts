@@ -2,6 +2,7 @@ import { http, HttpResponse } from "msw";
 import { currentOperator, currentSessionEmail } from "./session";
 import { csrfMatches } from "../csrf";
 import { operatorRequests } from "../operatorStore";
+import { touchLastActive } from "../lastActiveStore";
 import { deliver } from "../mailOutbox";
 import { problem } from "../problem";
 import {
@@ -28,6 +29,7 @@ export const spaceInvitationHandlers = [
     const url = new URL(request.url);
     operatorRequests.push({ method: "GET", url: url.pathname + url.search });
     if (url.searchParams.has("sort")) return problem(400, "VALIDATION_FAILED", { errors: [{ field: "sort" }] });
+    touchLastActive(operator.userId);
     const rows = spaceMembers(String(params.spaceId), operator.userId);
     if (!Array.isArray(rows)) return fail(rows);
     return page(url, rows);

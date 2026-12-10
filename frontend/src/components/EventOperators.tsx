@@ -40,6 +40,11 @@ import { useEventOwner } from "./useEventOwner";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
 import { PlusIcon } from "./Icon";
+import { LastActive } from "./LastActive";
+import { useOperatorUpdatesValue } from "./useOperatorUpdates";
+
+/** Operator list refresh when the updates value has not arrived yet (its own fallback is 15s). */
+const FALLBACK_POLL_SECONDS = 15;
 
 /**
  * Event operators and, for the event owner, a direct add of organization members (DEC-076) and
@@ -61,9 +66,12 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
   const eventId = event.eventId;
   const owner = useEventOwner(eventId);
   const queryClient = useQueryClient();
+  const updates = useOperatorUpdatesValue(eventId);
   const operators = useQuery({
     queryKey: queryKeys.operators(eventId),
     queryFn: () => listOperators(eventId),
+    // Last activity (#955): read again at the operator updates pace (useOperatorUpdatesPolling).
+    refetchInterval: (updates?.pollAfterSeconds ?? FALLBACK_POLL_SECONDS) * 1000,
   });
   const archived = event.lifecycleStatus === "ARCHIVED";
   const [adding, setAdding] = useState(false);
@@ -280,7 +288,10 @@ function OperatorRows({
         {items.map((item) => (
           <li key={item.userId} className="event-home__member">
             <span className="event-home__member-main">
-              <span className="event-home__applicant-name">{item.displayName}</span>
+              <span className="event-home__member-name-line">
+                <span className="event-home__applicant-name">{item.displayName}</span>
+                <LastActive at={item.lastActiveAt} />
+              </span>
               {manage && item.role !== "OWNER" ? <PermissionSummary eventId={eventId} userId={item.userId} /> : null}
             </span>
             <span className="event-home__member-role">{operatorRoleLabel(item.role)}</span>

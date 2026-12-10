@@ -1,0 +1,30 @@
+/* Last activity caption on operator and member rows (#955). */
+.last-active {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+  white-space: nowrap;
+}
+
+.last-active--online {
+  color: var(--color-success-fg);
+}
+
+.last-active__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-success-fg);
+}
+
+/* Operator rows keep the permission summary on its own line, so the status sits beside the name. */
+.event-home__member-name-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-width: 0;
+}

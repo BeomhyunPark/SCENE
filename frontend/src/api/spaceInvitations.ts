@@ -38,6 +38,8 @@ export type SpaceMember = {
   role: string;
   /** Only when the viewer is an active OWNER or ADMIN, and only for members with a Google login. */
   email?: string;
+  /** Last authenticated operator request, about a minute accurate. Null when there is none (#955). */
+  lastActiveAt: string | null;
 };
 
 export function previewSpaceInvitation(token: string, signal?: AbortSignal): Promise<SpaceInvitationPreview> {
@@ -101,11 +103,17 @@ function parseMemberPage(value: unknown): ItemPage<SpaceMember> {
       typeof item.userId !== "string" ||
       typeof item.displayName !== "string" ||
       typeof item.role !== "string" ||
-      (item.email !== undefined && item.email !== null && typeof item.email !== "string")
+      (item.email !== undefined && item.email !== null && typeof item.email !== "string") ||
+      (item.lastActiveAt !== undefined && item.lastActiveAt !== null && typeof item.lastActiveAt !== "string")
     ) {
       throw new ApiError({ status: 200, code: "UNEXPECTED" });
     }
-    const member: SpaceMember = { userId: item.userId, displayName: item.displayName, role: item.role };
+    const member: SpaceMember = {
+      userId: item.userId,
+      displayName: item.displayName,
+      role: item.role,
+      lastActiveAt: typeof item.lastActiveAt === "string" ? item.lastActiveAt : null,
+    };
     if (typeof item.email === "string" && item.email.length > 0) member.email = item.email;
     items.push(member);
   }
