@@ -202,7 +202,7 @@ public class EventInvitationService {
   }
 
   private IssuedInvitation issue(EventLocation location, UUID actorId, String email, String role) {
-    sendLimit.acquire(actorId, location.id().toString(), email);
+    sendLimit.acquire(location.id().toString(), email);
     Instant now = clock.instant();
     invitations.supersedePending(location.spaceId(), location.id(), email, now);
     InvitationTokens.Issued issued = InvitationTokens.issue("");

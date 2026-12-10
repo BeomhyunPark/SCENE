@@ -452,7 +452,7 @@ class EventInvitationIT {
   }
 
   @Test
-  void theSameAddressCannotBeMailedWithoutEndOnTheSameEvent() throws Exception {
+  void theSameAddressCannotBeMailedRepeatedlyOnTheSameEvent() throws Exception {
     Fixture fx = seed("ACTIVE");
     Cookie owner = login(fx.ownerId);
     String first = created(owner, fx.eventId, "victim@example.com", "STAFF");
@@ -490,23 +490,13 @@ class EventInvitationIT {
   }
 
   @Test
-  void oneAccountHasADailyCeilingAcrossAddresses() throws Exception {
+  void manyDifferentAddressesAreNotLimitedPerAccount() throws Exception {
     Fixture fx = seed("ACTIVE");
     Cookie owner = login(fx.ownerId);
-    for (int i = 0; i < 100; i++) {
+    for (int i = 0; i < 120; i++) {
       created(owner, fx.eventId, "person" + i + "@example.com", "STAFF");
     }
-    problem(
-        write(
-            post(collection(fx.eventId))
-                .cookie(owner, csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(invite("one-more@example.com", "STAFF")),
-            "req-daily"),
-        429,
-        "RATE_LIMITED",
-        "req-daily");
-    assertThat(mailer.sent()).hasSize(100);
+    assertThat(mailer.sent()).hasSize(120);
   }
 
   private UUID pendingId(UUID eventId, String email) {

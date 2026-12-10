@@ -232,7 +232,7 @@ public class SpaceInvitationService {
   }
 
   private IssuedSpaceInvitation issue(UUID spaceId, UUID actorId, String email, String role) {
-    sendLimit.acquire(actorId, spaceId.toString(), email);
+    sendLimit.acquire(spaceId.toString(), email);
     Instant now = clock.instant();
     invitations.supersedePending(spaceId, email, now);
     InvitationTokens.Issued issued = InvitationTokens.issue(InvitationTokens.SPACE_MARKER);
