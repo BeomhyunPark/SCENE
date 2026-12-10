@@ -28,6 +28,7 @@ COMPOSE_DIR="$REPO_DIR/deploy/home"
 STATE_DIR="${SCENE_DEPLOY_STATE_DIR:-$HOME/.local/state/scene-deploy}"
 BACKUP_DIR="${SCENE_DEPLOY_BACKUP_DIR:-$HOME/scene-backups}"
 KEEP_BACKUPS="${SCENE_DEPLOY_KEEP_BACKUPS:-10}"
+KEEP_DUMP_DAYS="${SCENE_DEPLOY_KEEP_DUMP_DAYS:-30}"
 GH_REPO="${SCENE_DEPLOY_GH_REPO:-BeomhyunPark/SCENE}"
 BRANCH=main
 REQUIRED_CHECKS=(ci-ok docs-check)
@@ -39,6 +40,8 @@ FREEZE_TRAILER='^Deploy-During-Freeze:[[:space:]]*yes[[:space:]]*$'
 
 # shellcheck source=notify.sh
 source "$COMPOSE_DIR/notify.sh"
+# shellcheck source=local-dumps.sh
+source "$COMPOSE_DIR/local-dumps.sh"
 
 log() { printf '%s [auto-deploy] %s\n' "$(date --iso-8601=seconds)" "$*"; }
 
@@ -96,7 +99,9 @@ backup() {
     return 1
   fi
   log "pre-deploy dump: $file"
-  # Keep only the newest dumps; they hold personal data.
+  # Keep only the newest dumps, and none older than KEEP_DUMP_DAYS; they hold personal data.
+  # backup.sh runs the same age cleanup daily, so it also happens while deploys are stopped.
+  scene_prune_predeploy_dumps "$BACKUP_DIR" "$KEEP_DUMP_DAYS"
   find "$BACKUP_DIR" -maxdepth 1 -name 'pre-deploy-*.sql.gz' -printf '%T@ %p\n' \
     | sort -rn | tail -n +"$((KEEP_BACKUPS + 1))" | cut -d' ' -f2- | xargs -r rm -f --
 }
