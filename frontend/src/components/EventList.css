@@ -305,13 +305,14 @@
     align-self: center;
   }
 
+  /* The dates always show in full; a long place gives way and ends in an ellipsis. */
   .event-list__row-date {
-    min-width: 0;
+    flex: none;
   }
 
   .event-list__row-place:not(:empty) {
-    flex: none;
-    max-width: 50%;
+    flex: 0 1 auto;
+    min-width: 0;
   }
 
   .event-list__row-date:not(:empty) + .event-list__row-place:not(:empty)::before {
