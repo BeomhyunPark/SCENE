@@ -99,9 +99,10 @@
   font: var(--scene-body-m);
 }
 
+/* 읽기 전용 표시 칸은 어디서나 border/default + bg/subtle (#913). */
 .operation-drawer__value {
   border-color: var(--color-border-default);
-  background: var(--color-bg-canvas);
+  background: var(--color-bg-subtle);
 }
 
 .operation-drawer__sub {
