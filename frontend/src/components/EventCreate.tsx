@@ -1,8 +1,8 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import calendar from "../assets/event-create/calendar.svg";
-import { createEvent, type EventType } from "../api/events";
+import { copyEvent, createEvent, listEvents, type EventDetail, type EventType } from "../api/events";
 import { EVENT_TYPE_OPTIONS } from "../api/eventTypes";
 import { isApiError } from "../api/errors";
 import { queryKeys } from "../api/queryKeys";
@@ -14,7 +14,7 @@ import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
-import { formatSceneDate } from "./eventFormat";
+import { eventDateRange, formatSceneDate } from "./eventFormat";
 import "./EventCreate.css";
 
 const fieldMessage: Record<string, string> = {
@@ -34,12 +34,25 @@ export function EventCreate() {
   const [end, setEnd] = useState("");
   const [place, setPlace] = useState("");
   const [kind, setKind] = useState("");
+  // A past event to take the settings from (#965, DEC-113). Empty is a plain new event.
+  const [sourceId, setSourceId] = useState("");
+  const [copyGroups, setCopyGroups] = useState(false);
+  const [copyRooms, setCopyRooms] = useState(false);
+  const [periodMissing, setPeriodMissing] = useState(false);
   const [nameMissing, setNameMissing] = useState(false);
   const [fieldError, setFieldError] = useState("");
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
   // The plan's limit of events in progress, when the server refused for it (#889).
   const [planLimit, setPlanLimit] = useState<number | null>(null);
+  const spaceId = spaces.space?.spaceId ?? "";
+  const mayCreate = spaces.space ? mayCreateEvents(spaces.space.role) : false;
+  const past = useQuery({
+    queryKey: queryKeys.events(spaceId, 0),
+    queryFn: () => listEvents(spaceId, { page: 0, size: 100 }),
+    enabled: mayCreate,
+  });
+  const pastEvents = past.data?.items ?? [];
 
   if (spaces.isPending) return <OperatorStatus title="새 행사 만들기" busy message="불러오는 중이에요." />;
   if (!spaces.space) {
@@ -67,15 +80,29 @@ export function EventCreate() {
       return;
     }
     if (start && end && end < start) return;
+    if (sourceId && (!start || !end)) {
+      setPeriodMissing(true);
+      return;
+    }
     setPending(true);
     try {
-      const created = await createEvent(space.spaceId, {
-        name: trimmed,
-        startDate: start || undefined,
-        endDate: end || undefined,
-        place: place.trim() || undefined,
-        eventType: kind ? (kind as EventType) : undefined,
-      });
+      const created: EventDetail = sourceId
+        ? await copyEvent(sourceId, {
+            name: trimmed,
+            startDate: start,
+            endDate: end,
+            place: place.trim() || undefined,
+            eventType: kind ? (kind as EventType) : undefined,
+            groups: copyGroups,
+            rooms: copyRooms,
+          })
+        : await createEvent(space.spaceId, {
+            name: trimmed,
+            startDate: start || undefined,
+            endDate: end || undefined,
+            place: place.trim() || undefined,
+            eventType: kind ? (kind as EventType) : undefined,
+          });
       queryClient.setQueryData(queryKeys.event(created.eventId), created);
       await queryClient.invalidateQueries({ queryKey: ["spaces", space.spaceId, "events"] });
       navigate(`/events/${created.eventId}`);
@@ -93,6 +120,10 @@ export function EventCreate() {
       }
       if (isApiError(caught, "FORBIDDEN")) {
         setFormError("행사는 조직 관리자만 만들 수 있어요.");
+        return;
+      }
+      if (sourceId && isApiError(caught) && caught.status === 404) {
+        setFormError("가져올 행사를 찾지 못했어요.");
         return;
       }
       if (isApiError(caught, "NOT_A_MEMBER") || (isApiError(caught) && caught.status === 404)) {
@@ -118,6 +149,49 @@ export function EventCreate() {
           <h2 className="event-create__title">기본 정보</h2>
         </div>
         <form className="event-create__form" onSubmit={create}>
+          {pastEvents.length > 0 ? (
+            <div className="event-create__field">
+              <label className="event-create__label" id="event-source-label" htmlFor="event-source">
+                지난 행사에서 가져오기 (선택)
+              </label>
+              <span className="event-create__control">
+                <Select
+                  id="event-source"
+                  aria-labelledby="event-source-label"
+                  className={sourceId === "" ? "event-create__select event-create__select--empty" : "event-create__select"}
+                  value={sourceId}
+                  options={[
+                    { value: "", label: "가져오지 않음" },
+                    ...pastEvents.map((item) => {
+                      const dates = eventDateRange(item);
+                      return { value: item.eventId, label: dates ? `${item.name} · ${dates}` : item.name };
+                    }),
+                  ]}
+                  onChange={(value) => {
+                    setSourceId(value);
+                    setPeriodMissing(false);
+                    const source = pastEvents.find((item) => item.eventId === value);
+                    if (source) {
+                      setPlace(source.place ?? "");
+                      setKind(source.eventType ?? "");
+                    }
+                  }}
+                />
+              </span>
+              {sourceId ? (
+                <div className="event-create__copy-options" role="group" aria-label="함께 가져올 것">
+                  <label className="event-create__check">
+                    <input type="checkbox" checked={copyGroups} onChange={(event) => setCopyGroups(event.target.checked)} />
+                    조 이름
+                  </label>
+                  <label className="event-create__check">
+                    <input type="checkbox" checked={copyRooms} onChange={(event) => setCopyRooms(event.target.checked)} />
+                    방 목록
+                  </label>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <div className="event-create__field">
             <label className="event-create__label" htmlFor="event-name">
               행사명
@@ -155,6 +229,7 @@ export function EventCreate() {
               onChange={(value) => {
                 if (end && value > end) return;
                 setStart(value);
+                setPeriodMissing(false);
               }}
             />
             <DateField
@@ -165,9 +240,15 @@ export function EventCreate() {
               onChange={(value) => {
                 if (start && value < start) return;
                 setEnd(value);
+                setPeriodMissing(false);
               }}
             />
           </div>
+          {periodMissing ? (
+            <p className="event-create__error" role="alert">
+              기간을 넣어 주세요.
+            </p>
+          ) : null}
           {fieldError === "startDate" ? (
             <p className="event-create__error" role="alert">
               {fieldMessage.startDate}
