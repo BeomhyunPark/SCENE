@@ -15,6 +15,7 @@ import { EventGroups } from "./components/EventGroups";
 import { EventRooms } from "./components/EventRooms";
 import { EventHome } from "./components/EventHome";
 import { EventRetrospective } from "./components/EventRetrospective";
+import { EventSurvey } from "./components/EventSurvey";
 import { EventSchedule } from "./components/EventSchedule";
 import { EventScheduleItem } from "./components/EventScheduleItem";
 import { SchedulePaste } from "./components/SchedulePaste";
@@ -128,6 +129,7 @@ export function App() {
           <Route path="/events/:eventId/end" element={<EventEnd />} />
           <Route path="/events/:eventId/reopen" element={<EventReopen />} />
           <Route path="/events/:eventId/retrospective" element={<EventRetrospective />} />
+          <Route path="/events/:eventId/survey" element={<EventSurvey />} />
           <Route path="/events/:eventId/tasks/:taskId" element={<TaskDetail />} />
           <Route path="/events/:eventId/tasks" element={<EventTasks />} />
           <Route path="/events/:eventId/participants/setup" element={<EventRegistrationSetup />} />

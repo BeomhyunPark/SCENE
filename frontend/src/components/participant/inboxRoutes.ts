@@ -19,6 +19,8 @@ const ROUTES: Record<string, Route> = {
   // G4's screen (#459) shows the person's room, or that they have none.
   ROOM_PUBLISHED: { feature: "rooms", needsId: false, href: (eventId) => `/participate/${eventId}/rooms` },
   // A12 (#462): the operator changed my application; 내 정보 shows it.
+  // DEC-113: the survey opened; its screen shows the questions, or that it has closed.
+  SURVEY_OPENED: { feature: null, needsId: false, href: (eventId) => `/participate/${eventId}/survey` },
   APPLICATION_UPDATED_BY_OPERATOR: { feature: null, needsId: false, href: (eventId) => participantPath(eventId, "me") },
 };
 

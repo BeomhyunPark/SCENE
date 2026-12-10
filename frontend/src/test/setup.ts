@@ -18,6 +18,7 @@ import { resetParticipantFeedStore } from "../mocks/participantFeedStore";
 import { resetParticipantRoomStore } from "../mocks/participantRoomStore";
 import { resetParticipantCheckInStore } from "../mocks/participantCheckInStore";
 import { resetRetrospectiveStore } from "../mocks/retrospectiveStore";
+import { resetSurveyStore } from "../mocks/surveyStore";
 import { resetRosterSheetStore } from "../mocks/rosterSheetStore";
 import { resetOperationStore } from "../mocks/operationStore";
 import { resetCheckInStore } from "../mocks/checkInStore";
@@ -49,6 +50,7 @@ afterEach(() => {
   resetOperatorStore();
   resetTaskStore();
   resetRetrospectiveStore();
+  resetSurveyStore();
   resetEntryStore();
   resetRosterSheetStore();
   resetOperationStore();
