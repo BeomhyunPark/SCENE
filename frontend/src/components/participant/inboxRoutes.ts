@@ -18,6 +18,8 @@ const ROUTES: Record<string, Route> = {
   GROUP_PUBLISHED: { feature: "groups", needsId: false, href: (eventId) => participantPath(eventId, "group") },
   // G4's screen (#459) shows the person's room, or that they have none.
   ROOM_PUBLISHED: { feature: "rooms", needsId: false, href: (eventId) => `/participate/${eventId}/rooms` },
+  // DEC-113: the vehicle card is on the home tab.
+  RIDE_PUBLISHED: { feature: "rides", needsId: false, href: (eventId) => participantPath(eventId, "home") },
   // A12 (#462): the operator changed my application; 내 정보 shows it.
   APPLICATION_UPDATED_BY_OPERATOR: { feature: null, needsId: false, href: (eventId) => participantPath(eventId, "me") },
 };

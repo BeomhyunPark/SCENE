@@ -243,6 +243,8 @@ export type TableRow = {
   addedByOperator: boolean;
   /** Room of the latest room publication (G5 #460, DEC-085 §10). Null before it or when unassigned. */
   room: TableRoom | null;
+  /** Vehicle of the latest ride publication (DEC-113 §12). Null before it, when unassigned, or from an older server. */
+  ride: { rideId: string; name: string } | null;
   /** Lodging state now, so a blank room can read as 숙박 안 함; null from an older server. */
   lodging: Lodging | null;
   /** The 현장 운영 roster's arrival standing (DEC-091 Follow-up 3); null without slots or from an older server. */
@@ -288,6 +290,8 @@ export type ApplicationTable = {
   withdrawn: WithdrawnApplicant[];
   /** Latest room publication time; null before the first one (every `room` is then null). */
   roomPublishedAt: string | null;
+  /** Latest ride publication time; null before the first one. */
+  ridePublishedAt: string | null;
 };
 
 /**
@@ -677,6 +681,7 @@ function parseTable(value: unknown): ApplicationTable {
       seenRevision: typeof row.seenRevision === "number" ? row.seenRevision : 0,
       addedByOperator: row.addedByOperator === true,
       room: parseTableRoom(row.room),
+      ride: parseTableRide(row.ride),
       lodging: parseLodging(row.lodging),
       arrival: row.arrival === null || row.arrival === undefined ? null : parseRosterArrival(row.arrival),
     });
@@ -690,6 +695,7 @@ function parseTable(value: unknown): ApplicationTable {
     slots: parseSlots(value.slots),
     withdrawn: parseWithdrawn(value.withdrawn),
     roomPublishedAt: typeof value.roomPublishedAt === "string" ? value.roomPublishedAt : null,
+    ridePublishedAt: typeof value.ridePublishedAt === "string" ? value.ridePublishedAt : null,
   };
 }
 
@@ -753,4 +759,10 @@ function withDefaults(field: FormField): FormField {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function parseTableRide(value: unknown): { rideId: string; name: string } | null {
+  if (typeof value !== "object" || value === null) return null;
+  const ride = value as Record<string, unknown>;
+  return typeof ride.rideId === "string" && typeof ride.name === "string" ? { rideId: ride.rideId, name: ride.name } : null;
 }

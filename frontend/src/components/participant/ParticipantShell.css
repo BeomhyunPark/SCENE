@@ -357,3 +357,30 @@
   margin-left: -12px;
   border-radius: 8px;
 }
+
+/* 내 차량 (DEC-113): 탑승 장소·출발 두 줄. 이름표는 보조 글자색, 값은 본문색. */
+.participant-ride {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.participant-ride__row {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+}
+
+.participant-ride__row dt {
+  flex: 0 0 auto;
+  min-width: 56px;
+  color: var(--color-text-secondary);
+}
+
+.participant-ride__row dd {
+  margin: 0;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}

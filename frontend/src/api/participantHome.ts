@@ -6,7 +6,7 @@ import { ApiError } from "./errors";
  * The screen decides tabs and cards from `features` and `updates` only, never from the event type.
  */
 /** `mealOrder` is not read: meal order is out of the January scope (user decision 2026-11-20). */
-export type ParticipantFeatureKey = "schedule" | "notices" | "groups" | "rooms";
+export type ParticipantFeatureKey = "schedule" | "notices" | "groups" | "rooms" | "rides";
 export type ParticipantFeatures = Record<ParticipantFeatureKey, boolean>;
 
 export type ParticipantEventStatus = "DRAFT" | "ACTIVE" | "ENDED" | "ARCHIVED";
@@ -21,6 +21,7 @@ export const FEED_KEYS = [
   "notices",
   "group",
   "rooms",
+  "rides",
   "checkIn",
   "application",
 ] as const;
@@ -95,6 +96,7 @@ export function parseHome(value: unknown): ParticipantHome {
       notices: features.notices === true,
       groups: features.groups === true,
       rooms: features.rooms === true,
+      rides: features.rides === true,
     },
     updates: parseUpdates(value.updates),
   };
