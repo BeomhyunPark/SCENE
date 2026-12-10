@@ -3009,6 +3009,8 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 ### 명단·현황의 `departure` (더하기만)
 
+[식수 현황](#get-apiv1operatoreventseventidmeal-counts)의 `arrived`는 떠남 시각 이후에 시작하는 칸에서 그 사람을 뺀다(DEC-113 §7).
+
 [현황](#get-apiv1operatoreventseventidcheck-inssummary)에 `"departure": { "departed": 3, "due": 2 }`가 붙는다. 둘 다 **지금 도착한 사람** 가운데 센다. `departed`는 떠남 기록이 있는 수, `due`는 아래 `DUE`인 수다. 늘 있다(0일 수 있다).
 
 [명단](#get-apiv1operatoreventseventidcheck-in-roster) 항목에 `departure`가 붙는다. 도착하지 않은 사람, 끝까지 있는 사람은 `null`이다.
@@ -4357,6 +4359,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 - **도착:** 현재 `CHECKED_IN`인 체크인(`checkedIn`). 취소한 체크인은 안 온 사람이다.
 - **시각:** `startTime`은 일정표 작업본에서 그 `slotId`를 가진 항목의 시작 시각이고(`timeFromSchedule: true`), 없으면 기본 시각(아침 `08:00`, 점심 `12:00`, 저녁 `18:00`, 집회 `19:30`)이다. 시각의 출처는 일정표 하나다(DEC-090 §3): 설정을 저장하면 칸마다 항목이 저절로 생기므로([식사·집회 칸](#식사집회-칸)) 보통 `timeFromSchedule: true`이고, 운영자가 일정표에서 저녁을 `18:30`으로 고치면 여기도 `18:30`이다. `false`(기본 시각)는 운영자가 그 칸의 항목을 지웠거나 연결을 끊었을 때다. 응답 모양은 같다. 행사 시간대(Asia/Seoul) 기준이다. 칸은 시작 1시간 뒤에 `passed: true`가 된다. 지나지 않은 첫 칸(집회 포함)이 지금 칸이고, `nextSlotId`는 지금 칸이거나 그 뒤인 첫 식사 칸이다. 모두 지났으면 `null`이다. `asOf`는 서버가 계산한 시각이다.
 - **칸의 숫자:** 그 칸에 참석하는 사람(`planned`)을 나눈다. 도착했으면 `arrived`. 안 왔고 그 칸의 도착 예정 칸(그 칸을 포함하는 연속 참석 칸 묶음의 첫 칸, `ArrivalSlots.dueSlot`)이 지금 칸이거나 그 뒤면 `coming`, 이미 지났으면 `missing`. `reflected` = `arrived` + `coming`(도착 반영 식수), `planned` = `arrived` + `coming` + `missing`이다.
+- **떠남 (#964, DEC-113 §7, 2026-12-10 사용자 결정).** 도착한 사람에게 [떠남](#떠남) 기록이 있으면, **떠남 기록 시각 이후에 시작하는 칸**(시작 시각 ≥ 떠남 시각, 시작 시각은 위와 같이 일정표 작업본 또는 기본 시각)에서 그 사람을 `arrived`에서 뺀다. `planned`는 그대로(신청 기준)라서 그 칸은 `planned` = `arrived` + `coming` + `missing` + (떠난 사람)이다. 떠난 사람 수는 따로 주지 않는다(화면에 새 숫자 없음). 떠남을 취소하면 다시 `arrived`에 든다. 체크인 명단의 도착 상태(`arrival`)는 바뀌지 않는다(떠난 사람은 `ARRIVED`).
 - **`unknown`:** 참석 칸을 모르는 신청(답 없음·꺼진 질문·거꾸로 된 범위). 어느 칸에도 세지 않는다(신청 집계 `meals.unanswered`와 같은 수). `arrived`는 그중 도착한 수다.
 - 주방에 보낼 글을 복사하는 기능(DEC-089 §9)은 만들었다가 사용자 결정으로 뺐다(2026-11-25). 응답은 바뀌지 않았다.
 - 화면(2026-11-25부터)은 식사마다 `planned`(예정)·`arrived`(도착)와 `passed`(지난 식사에만 "식사 완료"), 그리고 `nextSlotId`·`label`·`startTime`만 쓴다. `coming`·`missing`·`reflected`·`timeFromSchedule`·`unknown`·`submitted`·`checkedIn`은 응답에 남아 있고 E4(`missing`과 "왔어야 함"이 같은 수)와 시험이 쓴다.
