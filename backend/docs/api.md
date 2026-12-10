@@ -3102,7 +3102,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 - `participantIds`는 1–100명이고 겹치면 `400 VALIDATION_FAILED`(필드 `participantIds`). `expectedBoardVersion`이 없거나 0 이상 정수가 아니면 `400`(필드 `expectedBoardVersion`).
 - 판정 순서: `404`·`403`(`GROUP_WRITE`) → `409 EVENT_ENDED`·`EVENT_ARCHIVED` → `400` → `409 CONCURRENT_MODIFICATION`(`boardVersion`; 편성판이 바뀜) → `404 RESOURCE_NOT_FOUND`(그 행사의 참가자가 아님) → `409 INVALID_STATE_TRANSITION`(`reason: APPLICATION_NOT_SUBMITTED`, `participantIds`) → `409 CONFLICT`(`reason: ALREADY_LEADER`, `participantIds`; 이미 어느 조의 조장) → `409 CONFLICT`(`reason: GROUPS_MAX`; 조가 100개를 넘게 됨). 하나라도 걸리면 아무것도 만들지 않는다.
-- 사람마다 조를 맨 뒤에 하나 만들고, 그 사람을 첫 조원(`position` 0)·조장으로 넣는다. 이름은 "N조"이고 N은 지금 조 수와 이미 있는 "숫자+조" 이름 가운데 큰 수의 다음부터, 있는 이름은 건너뛴다(예: "1조"·"청년부"가 있으면 "3조"부터). 요청 순서대로 만든다.
+- 사람마다 조를 맨 뒤에 하나 만들고, 그 사람을 첫 조원(`position` 0)·조장으로 넣는다. 이름은 "N조"이고 N은 쓰이지 않는 가장 작은 수(1부터)다. 기존 이름은 바꾸지 않고, 고친 이름은 무시한다(예: "1조"·"청년부"가 있으면 "2조"부터, 1~15조에서 8조가 없으면 "8조" 다음 "16조"). 요청 순서대로 만든다.
 - 다른 조에 있던 사람은 그 조에서 빠진다(부조장이었으면 표시가 풀리고 그 조 `version`이 오른다). 사람마다 `MOVE`와 `LEADER` 이력을 남긴다.
 - `boardVersion`은 요청 하나에 1 오른다. 새 조의 `version`은 1이다.
 
