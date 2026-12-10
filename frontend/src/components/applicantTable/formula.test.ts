@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnIndex, columnLetter, criterion, evaluate, quoteSheet, shiftFormula, type Scalar } from "./formula";
+import { columnIndex, columnLetter, criterion, evaluate, formulaRefs, pointRef, quoteSheet, refColorIndexes, refSlot, shiftFormula, type Scalar } from "./formula";
 
 /** A 3×4 sheet: A = name, B = number, C = paid. */
 const cells: Scalar[][] = [
@@ -158,5 +158,53 @@ describe("UNIQUE (#869)", () => {
 
   it("reads #SPILL! as an error literal", () => {
     expect(evaluate("#SPILL!", sheet)).toEqual({ error: "#SPILL!" });
+  });
+});
+
+describe("pointing at cells while a formula is typed (#946)", () => {
+  it("takes a reference only where one can go", () => {
+    expect(refSlot("=", 1)).toBe(true);
+    expect(refSlot("=SUM(", 5)).toBe(true);
+    expect(refSlot("=A1+", 4)).toBe(true);
+    expect(refSlot("=IF(D9=", 7)).toBe(true);
+    expect(refSlot("=A1:", 4)).toBe(true);
+    expect(refSlot("=A1, ", 5)).toBe(true);
+    expect(refSlot("=A1", 3)).toBe(false);
+    expect(refSlot("=SUM(A1)", 8)).toBe(false);
+    expect(refSlot('=IF(D9="', 8)).toBe(false);
+    expect(refSlot("text", 4)).toBe(false);
+  });
+
+  it("replaces the reference a click just put in instead of adding more", () => {
+    const start = '=IF(D9="","",COUNTIF(참가자!G:G,';
+    let state = pointRef(start, start.length, "D9", null)!;
+    expect(state.text).toBe('=IF(D9="","",COUNTIF(참가자!G:G,D9');
+    for (const ref of ["F9", "F10", "F8", "G8"]) state = pointRef(state.text, state.pointed.end, ref, state.pointed)!;
+    expect(state.text).toBe('=IF(D9="","",COUNTIF(참가자!G:G,G8');
+    // A range and another tab's column go in the same place.
+    state = pointRef(state.text, state.pointed.end, "D9:D12", state.pointed)!;
+    state = pointRef(state.text, state.pointed.end, "참가자!G:G", state.pointed)!;
+    expect(state.text).toBe('=IF(D9="","",COUNTIF(참가자!G:G,참가자!G:G');
+  });
+
+  it("adds a new reference after an operator is typed, and refuses after a typed value", () => {
+    const first = pointRef("=", 1, "A1", null)!;
+    const typed = first.text + "+";
+    expect(pointRef(typed, typed.length, "B2", null)?.text).toBe("=A1+B2");
+    // The caret moved away from the pointed reference: no replacing it.
+    expect(pointRef("=A1+5", 5, "B2", { start: 1, end: 3 })).toBeNull();
+    // Inserted in the middle, where the caret is.
+    expect(pointRef("=SUM()", 5, "C3", null)?.text).toBe("=SUM(C3)");
+  });
+
+  it("finds the references of a half-typed formula, with their tabs and colours", () => {
+    const text = `=IF(D9="","",COUNTIF(참가자!G:G,D9))+'차량 배정'!A1:B2+LOG10(5)+"E5"+$c$3`;
+    const marks = formulaRefs(text);
+    expect(marks.map((mark) => text.slice(mark.start, mark.end))).toEqual(["D9", "참가자!G:G", "D9", "'차량 배정'!A1:B2", "$c$3"]);
+    expect(marks[1]).toMatchObject({ sheet: "참가자", c1: 6, c2: 6, r1: null });
+    expect(marks[3]).toMatchObject({ sheet: "차량 배정", c1: 0, c2: 1, r1: 0, r2: 1 });
+    expect(refColorIndexes(marks)).toEqual([0, 1, 0, 2, 3]);
+    expect(formulaRefs('=SUM(A1:A3)+"unclosed B2')).toHaveLength(1);
+    expect(formulaRefs("A1")).toEqual([]);
   });
 });

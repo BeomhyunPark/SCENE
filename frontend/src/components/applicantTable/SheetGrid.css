@@ -628,6 +628,106 @@ textarea.sheet-bar__input {
   pointer-events: none;
 }
 
+/* Pointing (#946): the references of the formula being typed, each in its colour, on the sheet and
+   in the text. The one just clicked in moves along a dashed line until something is typed after it. */
+.sheet-bar__field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.sheet-ref {
+  --ant-t: transparent;
+  --ant-b: transparent;
+  --ant-l: transparent;
+  --ant-r: transparent;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border: 0 solid var(--ref);
+  background-color: color-mix(in srgb, var(--ref) 10%, transparent);
+  pointer-events: none;
+}
+
+.sheet-ref.sheet-ref--t {
+  --ant-t: var(--ref);
+  border-top-width: 2px;
+}
+
+.sheet-ref.sheet-ref--b {
+  --ant-b: var(--ref);
+  border-bottom-width: 2px;
+}
+
+.sheet-ref.sheet-ref--l {
+  --ant-l: var(--ref);
+  border-left-width: 2px;
+}
+
+.sheet-ref.sheet-ref--r {
+  --ant-r: var(--ref);
+  border-right-width: 2px;
+}
+
+.sheet-ref.is-pointing {
+  border-width: 0;
+  background-image:
+    linear-gradient(90deg, var(--ant-t) 50%, transparent 50%),
+    linear-gradient(90deg, var(--ant-b) 50%, transparent 50%),
+    linear-gradient(0deg, var(--ant-l) 50%, transparent 50%),
+    linear-gradient(0deg, var(--ant-r) 50%, transparent 50%);
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-position: 0 0, 0 100%, 0 0, 100% 0;
+  background-size: 8px 2px, 8px 2px, 2px 8px, 2px 8px;
+  animation: sheet-ants 0.6s linear infinite;
+}
+
+@keyframes sheet-ants {
+  to {
+    background-position: 8px 0, 8px 100%, 0 8px, 100% 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-ref.is-pointing {
+    animation: none;
+  }
+}
+
+.sheet-editor.has-colors,
+.sheet-bar__input.has-colors {
+  color: transparent;
+  caret-color: var(--color-text-primary);
+}
+
+.sheet-colors {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  white-space: pre;
+  pointer-events: none;
+}
+
+.sheet-colors--cell {
+  padding: 0 8px;
+  border: 2px solid transparent;
+  font: inherit;
+  /* Matches .sheet-editor, whose line height is the last one it sets. */
+  line-height: 20px;
+}
+
+.sheet-colors--bar {
+  padding: 0 8px;
+  border-left: 1px solid transparent;
+  font: var(--scene-body-s, 14px/1.4 sans-serif);
+  line-height: 32px;
+}
+
 /* A row the operator resized (or fit to its content): its own height, and its text wraps. */
 .sheet .sheet-table tbody tr.sheet-row--sized > td,
 .sheet .sheet-table tbody tr.sheet-row--sized > th {

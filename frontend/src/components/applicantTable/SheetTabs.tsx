@@ -1,6 +1,7 @@
 import { useEffect, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { ROSTER_TAB_NAME, TAB_NAME_MAX, TABS_MAX, tabNameProblem, type SheetTab } from "../../api/rosterSheet";
 import { ConfirmDialog, DialogAction } from "../ConfirmDialog";
+import { isPointing } from "./pointing";
 import "./SheetTabs.css";
 
 /** The participant sheet's place in the tab bar. */
@@ -174,6 +175,10 @@ export function SheetTabs({
           aria-selected={selected}
           tabIndex={selected ? 0 : -1}
           title={free && mayWrite ? "두 번 눌러 이름 바꾸기" : undefined}
+          onMouseDown={(event) => {
+            // Mid-formula the editor keeps the focus, so the formula goes along to this tab (#946).
+            if (isPointing(document.activeElement)) event.preventDefault();
+          }}
           onClick={() => onPick(id)}
           onDoubleClick={() => free && mayWrite && setRenaming({ id, text: name })}
           onKeyDown={(event) => onTabKey(id, event)}
