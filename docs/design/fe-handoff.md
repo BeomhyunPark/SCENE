@@ -197,7 +197,7 @@ There are no `raised-md` or `shadow/overlay` tokens.
 
 **Measured:** radius 8 everywhere. Padding and gap: 48 → 10/18, gap 8, `SCENE/Label/L` · 40 → 10/16, gap 8, `SCENE/Label/M` · 32 → 6/12, gap 6, `SCENE/Label/M`. Icon only is square with padding 0.
 
-**Code differs from the master on size 48 (2026-11-25):** the label is `--scene-body-l-strong` (Medium 16/24), not `SCENE/Label/L` 18, after the owner reported 18px button text as too large. The Venture library button (`2yztLB533ohOebuAKuwZr0`) is also 18 at 48 (Extra Large) and 16 at 40 (Large), 14 at 37, 12 at 32; SCENE keeps 14 at 40/32. Chips and filter chips (공지 발행/초안/보관, 받는 사람) use `SCENE/Label/M` 14 at a 32px visual height with a 40px touch area; the product chips on TL01 use 11–12.
+**Code differs from the master on size 48 (2026-11-25, superseded on 2026-12-10 by the Bold 700 rule above):** the label was `--scene-body-l-strong` (Medium 16/24), not `SCENE/Label/L` 18, after the owner reported 18px button text as too large. The Venture library button (`2yztLB533ohOebuAKuwZr0`) is also 18 at 48 (Extra Large) and 16 at 40 (Large), 14 at 37, 12 at 32; SCENE keeps 14 at 40/32. Chips and filter chips (공지 발행/초안/보관, 받는 사람) use `SCENE/Label/M` 14 at a 32px visual height with a 40px touch area; the product chips on TL01 use 11–12.
 
 | Type | Default | Hover | Pressed | Disabled | Selected (icon) |
 |---|---|---|---|---|---|
@@ -207,18 +207,18 @@ There are no `raised-md` or `shadow/overlay` tokens.
 | Danger | `danger/fg` + `text/on-danger` | `danger-hover` | `danger-pressed` | as Primary | – |
 | Danger Outline | `bg/surface`, `danger/fg` stroke + label | `danger/bg` | `danger/bg` | `bg/surface`, `border/default`, `text/disabled` | – |
 
-**Code differs from the master (2026-12-10 사용자 결정, #913).** The owner found the dark-grey Secondary outline heavy and the button heights uneven, compared overrides on the running app and chose A-2 (teal accent) everywhere plus A-3 (tool bundle) on the 참가 현황 toolbar only. The Figma master (560:3875) is unchanged; updating it is a separate task.
+**Buttons changed in code and in the Figma master together (2026-12-10 사용자 결정, #913).** The owner found the dark-grey Secondary outline heavy and the button heights uneven, compared overrides on the running app and chose A-2 (teal accent) everywhere plus A-3 (tool bundle) on the 참가 현황 toolbar only. The Figma master (560:3875) was updated the same day (2026-12-10) to match; token names below are the Figma variable names.
 - **Height is the size name.** 48/40/32 are drawn exactly: `min-height` only, no vertical padding, 20px line height. The master's 10/16 and 6/12 padding with a 21px line made code buttons 43 and 35 tall, so they did not line up with `IconButton` (32/40) and `Select` (40) — e.g. 준비 업무 `‹ 오늘 ›`. Horizontal padding: 48 → 20, 40 → 16, 32 → 12.
 - **Minimum width:** 48 → 88, 40 → 72, 32 → 56, so one-word labels (저장, 삭제) are not narrow pills. Icon-only buttons stay square.
-- **Label weight 600** (14px at 40/32, 16px at 48) instead of Medium 500.
-- **Secondary:** border `border/button` (light teal, not `border/control`), shadow `0 1px 2px shadow/button`, icon `accent`, label `text/primary`. Hover and Pressed: border `accent`, fill `bg/button-hover` / `bg/brand-subtle`. Disabled drops the shadow. `IconButton` Secondary is the same.
+- **Label Bold 700:** `--scene-body-m-strong` (14/21, SCENE/Body/M-Strong) at 40/32 and `--scene-title` (16/24, SCENE/Title) at 48, instead of Medium 500. The comparison mock-up said 600, but only Noto Sans KR 400/500/700 are loaded, so what the owner saw and chose was 700.
+- **Secondary:** border `border/button` (light teal, not `border/control`), shadow `0 1px 2px shadow/button`, icon `accent`, label `text/primary`. Hover: border `border/selected` + fill `bg/button-hover`; Pressed: `border/selected` + `bg/brand-subtle`. Disabled drops the shadow. `IconButton` Secondary is the same.
 - **Primary** adds `0 1px 3px shadow/button-primary` when enabled. **Danger Outline** uses `border/button-danger` (light red) with a light shadow; Hover keeps the `danger/fg` stroke.
 - **Select trigger:** `border/select` (lighter than `border/control`), Hover `border/select-hover`, radius 8. Text inputs, checkboxes and chips other than the filter chips keep `border/control`.
 - **Chips** keep radius 999 and take the button border colours through `chip/default-border` and `chip/hover-border`.
 - **Tool bundle (`ButtonGroup`)** on the 참가 현황 toolbar only: see `docs/design/button-icons.md`.
-- Tokens (light / dark): `border/button` #B7D3D8 / #3F6A72, `bg/button-hover` #F1F8F9 / #1C3439, `border/button-danger` #F0B8B2 / #7A3A34, `border/select` #C9D3D6 / #4D5D61, `border/select-hover` #9FB0B4 / #71858A, `shadow/button` 14 106 122 @10% / black 30%, `shadow/button-primary` 8 70 82 @35% / black 45%, `shadow/button-danger` 11 26 30 @6% / black 30%. Dark borders are lighter than `border/default` (#374246) so the outline stays visible on `bg/surface`.
+- Tokens (light / dark): `border/button` #B7D3D8 / #3F6168, `bg/button-hover` #F1F8F9 / #1E3338, `border/button-danger` #F0B8B2 / #7A3530, `border/select` #C9D3D6 / #4D5D61, `border/select-hover` #9FB0B4 / #71858A, `shadow/button` 14 106 122 @10% / black 30%, `shadow/button-primary` 8 70 82 @35% / black 45%, `shadow/button-danger` 11 26 30 @6% / black 30%. `border/select*` and `shadow/*` are code names not yet in Figma. In dark the teal-tinted shadows would vanish on the dark canvas, so the three shadows use black at 30–45% like the other dark shadow tokens. Dark borders are lighter than `border/default` (#374246) so the outline stays visible on `bg/surface`.
 
-The Secondary and Danger Outline rows in the table below are the Figma master; the code follows the list above.
+The Secondary and Danger Outline rows in the table below are the earlier master; the code and the 2026-12-10 master follow the list above.
 
 **Destructive rule:** the final confirm of a destructive action in a dialog (삭제, 나가기 confirm and the like) is `danger` (filled, `text/on-danger`). `danger-outline` is for non-final or secondary destructive actions.
 

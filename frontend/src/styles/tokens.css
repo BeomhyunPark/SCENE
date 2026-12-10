@@ -161,9 +161,9 @@
   --color-border-raised: #4e5d62;
   --color-border-hover-row: #4e5d62;
   /* 다크: 테두리는 표면(#182226)·기본 테두리(#374246)보다 밝은 청록 회색으로 구분되게, 그림자는 검정 계열. */
-  --color-border-button: #3f6a72;
-  --color-bg-button-hover: #1c3439;
-  --color-border-button-danger: #7a3a34;
+  --color-border-button: #3f6168;
+  --color-bg-button-hover: #1e3338;
+  --color-border-button-danger: #7a3530;
   --color-border-select: #4d5d61;
   --color-border-select-hover: #71858a;
   --color-shadow-button: rgb(0 0 0 / 30%);
@@ -211,7 +211,7 @@
   --color-badge-new-family-bg: #123a41;
 
   --color-chip-default-bg: #182226;
-  --color-chip-default-border: #3f6a72;
+  --color-chip-default-border: #3f6168;
   --color-chip-default-text: #a9b8bb;
   --color-chip-hover-bg: #2c383c;
   --color-chip-hover-border: #4db3c3;

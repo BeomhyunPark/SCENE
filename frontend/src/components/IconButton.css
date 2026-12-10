@@ -12,9 +12,7 @@
   background: transparent;
   color: var(--color-text-primary);
   cursor: pointer;
-  font: var(--scene-label-m);
-  font-weight: 600;
-  line-height: 20px;
+  font: var(--scene-body-m-strong);
   letter-spacing: 0;
 }
 
@@ -75,12 +73,12 @@
 }
 
 .scene-icon-button--secondary:hover:not(:disabled) {
-  border-color: var(--color-accent);
+  border-color: var(--color-border-selected);
   background: var(--color-bg-button-hover);
 }
 
 .scene-icon-button--secondary:active:not(:disabled) {
-  border-color: var(--color-accent);
+  border-color: var(--color-border-selected);
   background: var(--color-bg-brand-subtle);
 }
 

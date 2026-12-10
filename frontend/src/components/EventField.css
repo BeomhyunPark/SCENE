@@ -166,7 +166,7 @@
   box-shadow: 0 1px 2px var(--color-shadow-button);
   color: var(--color-text-primary);
   font: var(--scene-label-m);
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -177,13 +177,13 @@
 }
 
 .event-field__scan-open:hover:not(:disabled) {
-  border-color: var(--color-accent);
+  border-color: var(--color-border-selected);
   background: var(--color-bg-button-hover);
 }
 
 /* Filter Trigger "Active": darker outline on a subtle fill. */
 .event-field__scan-open[aria-expanded="true"] {
-  border-color: var(--color-accent);
+  border-color: var(--color-border-selected);
   background: var(--color-bg-brand-subtle);
 }
 

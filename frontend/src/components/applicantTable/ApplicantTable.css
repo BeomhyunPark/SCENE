@@ -72,7 +72,7 @@
 }
 
 .roster__tools > .roster__add.scene-button--secondary:hover {
-  border-color: var(--color-accent);
+  border-color: var(--color-border-selected);
 }
 
 .roster__tools > .roster__add.scene-button--secondary .scene-icon {

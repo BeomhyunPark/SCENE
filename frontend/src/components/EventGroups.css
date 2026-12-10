@@ -220,7 +220,7 @@
 }
 
 .event-groups__side-arrow:hover:not(:disabled) {
-  border-color: var(--color-accent);
+  border-color: var(--color-border-selected);
   background: var(--color-bg-button-hover);
 }
 
