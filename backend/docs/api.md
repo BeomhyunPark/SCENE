@@ -296,7 +296,7 @@ curl -sS \
 - `ARCHIVED` 행사는 `409 EVENT_ARCHIVED`다. `ENDED` 행사는 바꿀 수 있다(끝난 뒤 설문·회고를 켠다).
 - 끄는 것은 켬 표시만 지운다. 조·방·배정·공개본·업무 같은 그 기능의 데이터는 그대로이고 다시 켜면 돌아온다.
 - 이미 켠 것을 켜거나 꺼진 것을 끄면 아무것도 바뀌지 않고 `200`이다. 바뀌면 같은 트랜잭션에서 audit `EVENT_FEATURE_ENABLED`·`EVENT_FEATURE_DISABLED`(`{"feature":"groups"}`)를 남기고 참가자 피드 `home`을 올린다.
-- 참가자 홈 `features.groups`·`rooms`·`rides`는 그 기능이 꺼져 있으면 공개본이 있어도 꺼진다([참가자 홈](#참가자-홈갱신-확인알림)).
+- 참가자 홈 `features.groups`·`rooms`·`rides`는 그 기능이 꺼져 있으면 공개본이 있어도 꺼진다. `features.checkin`(도착 QR)·`wrapup`(설문 카드)은 규칙 없이 그 기능을 켰는지 그대로다(#1028)([참가자 홈](#참가자-홈갱신-확인알림)).
 
 ### `GET /api/v1/operator/spaces/{spaceId}/events`
 
@@ -726,7 +726,7 @@ curl -sS \
 | 필드 | 규칙 |
 | --- | --- |
 | `expectedLifecycleVersion` | 필수 정수. 현재 `lifecycleVersion`과 같아야 한다 |
-| `acknowledgeWarnings` | `end`와 `archive`에서 열린 업무가 1건 이상이면 `true`여야 한다 |
+| `acknowledgeWarnings` | `end`와 `archive`에서 열린 업무가 1건 이상이면 `true`여야 한다. 준비 업무(`tasks`) 기능을 끈 행사는 열린 업무를 세지 않는다(`warnings.openTasks`는 0, #1028) |
 | `reason` | `reopen`에서 필수. 공백만인 값은 거절한다. 500자를 넘기면 거절한다 |
 | `override.reason` | 공간 소유자가 활성화·종료·다시 열기를 대신할 때 필수. 1–500자 |
 
@@ -777,7 +777,7 @@ curl -sS \
 
 ### `POST /api/v1/operator/events/{eventId}/reopen`
 
-`ENDED`를 다시 연다. 오늘(Asia/Seoul) ≥ 시작일이면 `ACTIVE`, 시작일 전이거나 시작일이 없으면 `DRAFT`로 간다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §5. 종료일이 지난 뒤에도 `ACTIVE`, DEC-052의 정산·정정 목적). 응답의 `lifecycleStatus`와 `event_lifecycle_transitions.to_status`가 실제로 간 상태다. 이미 그 상태이면 `ALREADY_IN_STATE`다. `reason`이 필수다. 신청서 스위치는 다시 켜지 않는다(꺼진 채다, DEC-109). 운영자가 신청서 `PATCH`로 직접 켠다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
+`ENDED`를 다시 연다. 오늘(Asia/Seoul) ≥ 시작일이면 `ACTIVE`, 시작일 전이거나 시작일이 없으면 `DRAFT`로 간다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §5. 종료일이 지난 뒤에도 `ACTIVE`, DEC-052의 정산·정정 목적). 다시 열면 `DRAFT`·`ACTIVE` 어느 쪽이든 진행 중 행사가 하나 느는 것이라, 플랜 한도를 켠 조직이 한도에 차 있으면 `409 PLAN_LIMIT_REACHED`다(#1028, 행사 만들기와 같다). 응답의 `lifecycleStatus`와 `event_lifecycle_transitions.to_status`가 실제로 간 상태다. 이미 그 상태이면 `ALREADY_IN_STATE`다. `reason`이 필수다. 신청서 스위치는 다시 켜지 않는다(꺼진 채다, DEC-109). 운영자가 신청서 `PATCH`로 직접 켠다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/archive`
 
@@ -2178,7 +2178,7 @@ CSRF가 필요하다.
   },
   "participant": { "name": "김", "applicationStatus": "SUBMITTED" },
   "completionNotice": "참가비 계좌: …\n문의: …",
-  "features": { "schedule": true, "notices": true, "groups": true, "rooms": true, "mealOrder": false },
+  "features": { "schedule": true, "notices": true, "groups": true, "rooms": true, "mealOrder": false, "checkin": true, "wrapup": true },
   "updates": { "…": "아래 updates와 같은 객체" }
 }
 ```
