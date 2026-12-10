@@ -177,6 +177,37 @@ class RetrospectiveDraftHttpIT {
   }
 
   @Test
+  void afterPrivacyCleanupTheMaterialSaysNothingOfPeopleInsteadOfZeroes() throws Exception {
+    World w = world();
+    UUID managerId = w.operator(OPERATOR, "MANAGER");
+    Person a = w.participant(PERSON, PHONE);
+    w.checkIn(a, managerId);
+    UUID group = w.group(GROUP);
+    w.assign(a, group, true);
+    w.groupPublication();
+    w.end();
+    mvc.perform(
+            post("/api/v1/operator/events/" + w.eventId + "/privacy-cleanup")
+                .cookie(w.owner, csrf())
+                .header(CSRF_HEADER, CSRF)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"eventName\":\"수련회\"}"))
+        .andExpect(status().isOk());
+    model.answer = m -> new DraftModel.Reply(List.of("좋아요"), List.of("아쉬워요"), List.of("다음에"), 1, 1);
+
+    draft(w, w.owner).andExpect(status().isOk());
+
+    String sent = model.materials.getFirst();
+    assertThat(sent)
+        .doesNotContain("신청: 0명")
+        .doesNotContain("도착 체크인: 0명")
+        .doesNotContain("배정 0명")
+        .doesNotContain("공개 0번")
+        .contains("개인정보 삭제 후라 인원 수 없음")
+        .contains("조 편성: 조 1개");
+  }
+
+  @Test
   void onlyWhoMayWriteTheRetrospectiveAndOnlyWhenEnded() throws Exception {
     World w = world();
     UUID staffId = w.operator("Staff", "STAFF");

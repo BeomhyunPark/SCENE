@@ -2572,6 +2572,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 
 - 밖으로 가는 것: 서버가 센 행사 요약 한 덩어리(행사 이름·종류·기간, 신청·취소·도착·조 편성 숫자, 일정 공개 횟수와 다시 공개한 회의 일차·시각·종류·바뀐 칸, 공지 제목·처음 발행 시각, 준비 업무 개수). 공지 제목의 전화번호·이메일은 `[연락처N]`으로 바꿔 보낸다. 참가자·운영자 이름, 전화, 신청 답, 메모, 일정·업무 제목은 보내지 않는다.
 - 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 회고 저장과 같은 `404`·`403 FORBIDDEN`(`EVENT_UPDATE`)·`409 EVENT_ARCHIVED`·`409 INVALID_STATE_TRANSITION`(ENDED가 아님) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
+- 개인정보 삭제를 한 행사는 신청·체크인·조 배정 숫자가 지워져 있으므로 재료에 `인원: 개인정보 삭제 후라 인원 수 없음`과 조 개수만 싣는다(0명으로 보내지 않는다).
 - 하루 상한은 공지 다듬기와 같은 숫자(행사 30번·공간 100번)를 기능별로 센다(`ai_daily_calls.feature = RETRO_DRAFT`).
 - `502 AI_FAILED`: 시간 초과, API 오류, 거절·출력 잘림, 세 목록이 모두 빔, 회고 글 상한(10,000자) 초과.
 - 로그에는 행사 id·모델·결과·토큰 수·걸린 시간만 남는다. 재료와 초안 글은 남기지 않는다.
@@ -4807,6 +4808,7 @@ CSRF가 필요하다.
 ### `POST /api/v1/operator/events/{eventId}/survey/open`
 
 CSRF가 필요하다. 본문 없음. 행사가 `ENDED`일 때만(`ARCHIVED`는 `409 EVENT_ARCHIVED`, 그 밖은 `409 INVALID_STATE_TRANSITION`과 `eventStatus`). 저장한 적이 없으면 추천 문항을 저장하고 연다. 이미 열려 있으면 그대로 `200`.
+참가자 세션 창(종료일+1+`sessionDaysAfterEnd`일)이 지났으면 아무도 답할 수 없으므로 열지 않고 알림도 보내지 않는다: `409 EVENT_ENDED`(`reason` `SESSION_WINDOW_PASSED`). 이미 열려 있으면 이 검사 없이 그대로 `200`.
 
 - **처음 열 때만** 지금 `SUBMITTED` 참가자 모두에게 알림 `SURVEY_OPENED`(`target` `{ "type": "SURVEY", "id": 행사 id }`, 제목 "설문이 열렸어요", 본문 없음)를 넣는다. 다시 열어도 넣지 않는다. 웹 푸시는 없다.
 - 참가자 `updates.home`이 오른다. 감사 `EVENT_SURVEY_OPENED`.

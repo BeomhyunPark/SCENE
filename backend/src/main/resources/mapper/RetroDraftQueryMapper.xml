@@ -49,6 +49,12 @@
     ) t
   </select>
 
+  <select id="privacyCleaned" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM event_privacy_cleanups c
+      WHERE c.space_id = #{spaceId} AND c.event_id = #{eventId})
+  </select>
+
   <select id="publications" resultType="app.scene.event.retrospective.draft.DraftPublicationRow">
     SELECT published_at, snapshot::text AS snapshot, changes::text AS changes
     FROM schedule_publications
