@@ -221,8 +221,8 @@ export function buildColumns(table: ApplicationTable): ColumnDef[] {
   }
   // 방 (G5 #460): the published room, right after the group.
   columns.push(roomColumn(table));
-  // 차량 (DEC-113): the published vehicle, after the room.
-  columns.push(rideColumn(table));
+  // 차량 (DEC-113): the published vehicle, after the room. No ride publication, no column (§15).
+  if (table.ridePublishedAt) columns.push(rideColumn(table));
   if (attendance) columns.push({ ...questionColumn(attendance), label: "참석 범위", defaultVisible: true });
   if (table.slots) columns.push(slotColumn(table.slots));
   const wayIn = byPreset("TRANSPORT_IN");

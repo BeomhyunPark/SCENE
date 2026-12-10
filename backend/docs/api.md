@@ -2095,7 +2095,7 @@ CSRF가 필요하다.
   },
   "participant": { "name": "김", "applicationStatus": "SUBMITTED" },
   "completionNotice": "참가비 계좌: …\n문의: …",
-  "features": { "schedule": true, "notices": true, "groups": true, "rooms": true, "rides": false, "mealOrder": false },
+  "features": { "schedule": true, "notices": true, "groups": true, "rooms": true, "mealOrder": false },
   "updates": { "…": "아래 updates와 같은 객체" }
 }
 ```
@@ -3946,11 +3946,11 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 ### 갱신 값
 
-`participant_feed_versions.rides`(`updates.rides`)는 공개 `PUBLISHED`, 가장 최근 공개본에 있던 사람의 신청 취소, 공개본이 있는 행사의 신청 되돌리기에서 오른다. `features.rides`는 이 값이 0보다 크면 켠다(행사 유형 기본값으로 켜지 않는다).
+`participant_feed_versions.rides`(`updates.rides`)는 공개 `PUBLISHED`, 가장 최근 공개본에 있던 사람의 신청 취소, 공개본이 있는 행사의 신청 되돌리기에서 오른다. `features.rides`는 이 값이 0보다 크면 `true`로 응답에 **나타나고**, 그 전에는 키가 없다(행사 유형 기본값으로 켜지 않는다. DEC-113 §15 "쓰지 않으면 흔적 없음"). 화면은 `updates.rides`가 바뀌면 홈도 다시 읽어 카드를 켠다.
 
 ### 표·CSV
 
-[참가 현황 표](#get-apiv1operatoreventseventidapplicationstable)의 `rows[].ride`는 공개본 기준 `{rideId, name}` 또는 `null`, 응답 `ridePublishedAt`은 마지막 차량 공개 시각 또는 `null`이다. [신청자 CSV](#post-apiv1operatoreventseventidapplicationsexport)는 `방` 뒤에 `차량` 열이 늘 있다(공개 전·미배정은 빈칸).
+[참가 현황 표](#get-apiv1operatoreventseventidapplicationstable)의 `rows[].ride`는 공개본 기준 `{rideId, name}` 또는 `null`, 응답 `ridePublishedAt`은 마지막 차량 공개 시각 또는 `null`이다. 화면은 `ridePublishedAt`이 있을 때만 `차량` 열을 만든다. [신청자 CSV](#post-apiv1operatoreventseventidapplicationsexport)는 **차량 공개본이 있을 때만** `방` 뒤에 `차량` 열이 있다(차량이 없는 사람은 빈칸). 공개본이 없으면 열 구성은 차량 기능 전과 같다.
 
 ### 이력과 감사 로그
 
@@ -3963,10 +3963,10 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 3. 배정·이동·빼기가 한 트랜잭션이고, `fromRideId`가 다르면 아무것도 저장하지 않는다.
 4. 정원 초과는 저장되고 경고로 돌아온다.
 5. 미배정이 있으면 확인을 받고, 같은 내용은 `ALREADY_PUBLISHED`다.
-6. 공개가 `updates.rides`·`features.rides`를 켜고 알림을 만든다. 운행 메모는 참가자 응답에 없다.
+6. 공개가 `updates.rides`를 올리고 `features.rides`를 나타나게 하며 알림을 만든다. 공개 전에는 `features.rides` 키가 없다. 운행 메모는 참가자 응답에 없다.
 7. 참가자는 체크인 전에 내 차량을 본다.
 8. `RIDE_WRITE`가 없으면 쓰기가 `403`이다.
-9. 신청을 취소하면 배정 행이 빠지고, 표·CSV는 공개본 기준이다.
+9. 신청을 취소하면 배정 행이 빠지고, 표·CSV는 공개본 기준이며 공개 전 CSV에는 `차량` 열이 없다.
 
 ## 일정표
 

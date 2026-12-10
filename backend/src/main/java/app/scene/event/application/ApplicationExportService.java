@@ -151,9 +151,13 @@ public class ApplicationExportService {
       header.add(SLOTS);
     }
     header.add(ROOM);
-    header.add(RIDE);
     RoomDesk.Stays stays = roomDesk.all(spaceId, eventId);
     PublishedRides.Placements riders = publishedRides.placements(spaceId, eventId);
+    // DEC-113 §15: an event that never published vehicles has no 차량 column at all.
+    boolean rideColumn = riders.publishedAt() != null;
+    if (rideColumn) {
+      header.add(RIDE);
+    }
     Map<UUID, UUID> participants = new HashMap<>();
     for (ApplicationTableState state :
         tables.findStates(EventApplicationKey.of(spaceId, eventId))) {
@@ -180,8 +184,10 @@ public class ApplicationExportService {
         line.add(ids == null ? "" : String.join(", ", ids.stream().map(slotLabels::get).toList()));
       }
       line.add(roomCell(stays.of(participants.get(row.applicationId()))));
-      PublishedRides.PublishedRide ride = riders.of(participants.get(row.applicationId()));
-      line.add(ride == null ? "" : ride.name());
+      if (rideColumn) {
+        PublishedRides.PublishedRide ride = riders.of(participants.get(row.applicationId()));
+        line.add(ride == null ? "" : ride.name());
+      }
       table.add(line);
     }
 

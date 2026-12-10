@@ -98,7 +98,6 @@ function row(id: string, answers: Record<string, Record<string, unknown>>, extra
     seenRevision: 0,
     addedByOperator: false,
     room: null,
-    ride: null,
     lodging: null,
     arrival: null,
     ...extra,
@@ -150,7 +149,6 @@ const TABLE: ApplicationTable = {
   slots: null,
   withdrawn: [],
   roomPublishedAt: null,
-  ridePublishedAt: null,
 };
 const COLS = buildColumns(TABLE);
 const col = (id: string): ColumnDef => COLS.find((item) => item.id === id)!;
@@ -166,7 +164,6 @@ describe("columns", () => {
       "현재 상태",
       "조 배정",
       "방",
-      "차량",
       "참석 범위",
       "또래",
       "성별",

@@ -3,14 +3,13 @@ import type { ColumnDef } from "./model";
 
 /**
  * 차량 column of 참가 현황 (DEC-113 §12): the vehicle of the latest ride publication, never the working copy. Filter keys
- * are ride ids and 차량 없음 (no key). Shown by default once vehicles are published; before that it stays in the
- * 열 menu with blank cells.
+ * are ride ids and 차량 없음 (no key). The table adds it only once vehicles are published (DEC-113 §15), so an event
+ * that does not use vehicles has no trace of them.
  */
 export const RIDE = "ride";
 const NONE = "__none";
 
 export function rideColumn(table: ApplicationTable): ColumnDef {
-  const published = table.ridePublishedAt !== null;
   const rides = new Map<string, string>();
   for (const row of table.rows) if (row.ride) rides.set(row.ride.rideId, row.ride.name);
   const options = [...rides.entries()]
@@ -20,8 +19,8 @@ export function rideColumn(table: ApplicationTable): ColumnDef {
     id: RIDE,
     label: "차량",
     type: "ride",
-    defaultVisible: published,
-    countable: published,
+    defaultVisible: true,
+    countable: true,
     // Without a vehicle the cell stays blank: someone who drives there is not 미배정 (DEC-113 §4).
     options: [...options, { key: NONE, label: "차량 없음" }],
     text: (row) => row.ride?.name ?? "",

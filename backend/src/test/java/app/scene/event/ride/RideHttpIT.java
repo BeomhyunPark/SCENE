@@ -242,7 +242,8 @@ class RideHttpIT {
     Person late = w.participant("나늦음", "010-7200-0002", GROUP);
     Person car = w.participant("다자차", "010-7200-0003", CAR);
     JsonNode home = json.readTree(ok(get("/api/v1/participant/home").cookie(bus.session)));
-    assertThat(home.get("features").get("rides").asBoolean()).isFalse();
+    // DEC-113 §15: no publication, no rides key at all.
+    assertThat(home.get("features").has("rides")).isFalse();
     long updates = updatesRides(bus);
     assertThat(myRides(bus).get("status").asString()).isEqualTo("NOT_PUBLISHED");
 
@@ -336,6 +337,8 @@ class RideHttpIT {
 
     JsonNode table = json.readTree(ok(get(eventPath(w) + "/applications/table").cookie(w.owner)));
     assertThat(table.get("ridePublishedAt").isNull()).isTrue();
+    // DEC-113 §15: no publication, no 차량 column in the CSV.
+    assertThat(csv(w).split("\r?\n")[0]).endsWith(",방");
     assertThat(table.get("rows").get(0).get("ride").isNull()).isTrue();
 
     json.readTree(ok(publishRequest(w, true, false)));
@@ -369,6 +372,15 @@ class RideHttpIT {
   }
 
   // ---- helpers ----
+
+  private String csv(World w) throws Exception {
+    return mvc.perform(write(post(eventPath(w) + "/applications/export"), w.owner, null))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8)
+        .replace("\uFEFF", "");
+  }
 
   private String createRide(World w, String name) throws Exception {
     return createRide(w, name, null);

@@ -7,7 +7,11 @@ import { ApiError } from "./errors";
  */
 /** `mealOrder` is not read: meal order is out of the January scope (user decision 2026-11-20). */
 export type ParticipantFeatureKey = "schedule" | "notices" | "groups" | "rooms" | "rides";
-export type ParticipantFeatures = Record<ParticipantFeatureKey, boolean>;
+/**
+ * `rides` (DEC-113) is present only when vehicles were published: an event that does not use them has no key and no
+ * trace on any participant screen (§15).
+ */
+export type ParticipantFeatures = Record<Exclude<ParticipantFeatureKey, "rides">, boolean> & { rides?: boolean };
 
 export type ParticipantEventStatus = "DRAFT" | "ACTIVE" | "ENDED" | "ARCHIVED";
 
@@ -96,7 +100,7 @@ export function parseHome(value: unknown): ParticipantHome {
       notices: features.notices === true,
       groups: features.groups === true,
       rooms: features.rooms === true,
-      rides: features.rides === true,
+      ...(features.rides === true ? { rides: true } : {}),
     },
     updates: parseUpdates(value.updates),
   };

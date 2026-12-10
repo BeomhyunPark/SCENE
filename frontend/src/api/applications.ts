@@ -244,7 +244,7 @@ export type TableRow = {
   /** Room of the latest room publication (G5 #460, DEC-085 §10). Null before it or when unassigned. */
   room: TableRoom | null;
   /** Vehicle of the latest ride publication (DEC-113 §12). Null before it, when unassigned, or from an older server. */
-  ride: { rideId: string; name: string } | null;
+  ride?: { rideId: string; name: string } | null;
   /** Lodging state now, so a blank room can read as 숙박 안 함; null from an older server. */
   lodging: Lodging | null;
   /** The 현장 운영 roster's arrival standing (DEC-091 Follow-up 3); null without slots or from an older server. */
@@ -291,7 +291,7 @@ export type ApplicationTable = {
   /** Latest room publication time; null before the first one (every `room` is then null). */
   roomPublishedAt: string | null;
   /** Latest ride publication time; null before the first one. */
-  ridePublishedAt: string | null;
+  ridePublishedAt?: string | null;
 };
 
 /**

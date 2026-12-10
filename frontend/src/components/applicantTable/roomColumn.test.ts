@@ -18,7 +18,6 @@ function row(id: string, extra: Partial<TableRow>): TableRow {
     seenRevision: 0,
     addedByOperator: false,
     room: null,
-    ride: null,
     lodging: "LODGING",
     arrival: null,
     ...extra,
@@ -56,7 +55,6 @@ function table(published: boolean): ApplicationTable {
     slots: null,
     withdrawn: [],
     roomPublishedAt: published ? "2027-01-20T03:00:00Z" : null,
-    ridePublishedAt: null,
   };
 }
 

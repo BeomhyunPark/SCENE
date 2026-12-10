@@ -15,6 +15,19 @@
 | 07-participant-home-ride-card.png | 참가자 390 · 홈 | 체크인 전에 "내 차량" 카드(1호차, 교회 앞 주차장, 1월 22일 (금) 07:30). 운행 메모 없음. 가로 넘침 없음(scrollWidth 390) |
 | 08-participant-inbox.png | 참가자 390 · 알림함 | "차량이 정해졌어요" |
 
+## 차량을 쓰지 않는 행사 (DEC-113 §15)
+
+`python3 -I setup.py --no-rides`로 차량을 하나도 만들지 않은 행사를 시드하고 `click-none.cjs`로 찍었다. 기록은 [click-none-log.txt](click-none-log.txt).
+
+| 파일 | 화면 | 확인한 것 |
+|---|---|---|
+| 09-none-participant-home.png | 참가자 390 · 홈 | "내 차량" 카드·빈 상태 문구 없음(`features.rides` 키도 없음) |
+| 10-none-participant-me.png | 참가자 390 · 내 정보 | 차량 관련 카드 없음. 보이는 "단체 이동 차량"은 본인 신청서 답(기존 화면) |
+| 11-none-participant-inbox.png | 참가자 390 · 알림함 | 차량 알림 없음 |
+| 12-none-operator-table.png | 참가 현황 1440 | `차량` 열 없음(CSV도 열 없음은 `RideHttpIT`) |
+
+운영자 행사 홈 본문에도 "차량" 글자가 없다(메뉴 한 줄만).
+
 ## 콘솔
 
 참가 현황 표에서 React "same key" 경고 2줄이 나온다. 차량 열을 빼고 다시 열어도 같은 경고가 나와 이 변경과 상관없는 기존 경고다.

@@ -2,9 +2,12 @@
 
 Seeds a local retreat for the 차량 (DEC-113) captures: event via API, the 이동 수단 question and 40 applications via
 SQL, three groups published via API, two vehicles with people via the ride API, and one participant session.
-Writes seed.json with the event id and the participant cookie.
+Writes seed.json with the event id and the participant cookie. With --no-rides, makes no vehicle (the "차량 없음"
+event of DEC-113 §15) and writes seed-none.json.
 """
-import hashlib, json, subprocess, urllib.request, uuid
+import hashlib, json, subprocess, sys, urllib.request, uuid
+
+NO_RIDES = "--no-rides" in sys.argv
 
 API = "http://localhost:8080"
 SPACE = "00000000-0000-4000-8000-000000000010"
@@ -100,6 +103,15 @@ changes = [{"participantId": p["id"], "fromGroupId": None, "toGroupId": groups[i
 call("POST", f"{base}/group-assignments", {"changes": changes}, cookie)
 board, _ = call("GET", f"{base}/group-board", None, cookie)
 call("POST", f"{base}/groups/publish", {"expectedBoardVersion": board["boardVersion"], "confirmUnassigned": True}, cookie)
+
+riders = [p for p in people if p["way"] == "opt_group"]
+if NO_RIDES:
+    token = uuid.uuid4().hex + "0" * 32
+    sql(f"""INSERT INTO participant_sessions (id, space_id, event_id, participant_id, token_hash, created_at)
+      VALUES ('{uuid.uuid4()}', '{SPACE}', '{event_id}', '{riders[0]["id"]}', '{hashlib.sha256(token.encode()).hexdigest()}', now());""")
+    json.dump({"eventId": event_id, "participantCookie": token, "participant": riders[0]["name"]}, open("seed-none.json", "w"), ensure_ascii=False)
+    print(json.dumps({"eventId": event_id, "rides": 0}, ensure_ascii=False))
+    sys.exit(0)
 
 r1, _ = call("POST", f"{base}/rides", {"name": "1호차", "meetingPoint": "교회 앞 주차장", "departureDay": 1, "departureTime": "07:30", "capacity": 15, "driverNote": "기사 김○○ · 인솔 박하람"}, cookie)
 r2, _ = call("POST", f"{base}/rides", {"name": "2호차", "meetingPoint": "강남역 11번 출구", "departureDay": 1, "departureTime": "08:00", "capacity": 15}, cookie)
