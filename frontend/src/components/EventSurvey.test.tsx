@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as surveyApi from "../api/survey";
+import { ApiError } from "../api/errors";
 import { App } from "../App";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
@@ -71,5 +73,25 @@ describe("event survey (DEC-116)", () => {
     expect(await screen.findByText("전체 만족도", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "설문 열기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /수정/ })).not.toBeInTheDocument();
+  });
+
+  it("says the participant window has passed when opening is refused", async () => {
+    const open = vi.spyOn(surveyApi, "openSurvey").mockRejectedValueOnce(new ApiError({ status: 409, code: "EVENT_ENDED" }));
+    await openAs(0, "ENDED");
+    fireEvent.click(await screen.findByRole("button", { name: "설문 열기" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "열기" }));
+    expect(await screen.findByText("참가자 접속 기간이 지나 설문을 열 수 없어요")).toBeInTheDocument();
+    expect(screen.queryByText("저장하지 못했어요. 잠시 후 다시 시도해 주세요.")).not.toBeInTheDocument();
+    open.mockRestore();
+  });
+
+  it("keeps the generic text for other failures when opening", async () => {
+    const open = vi.spyOn(surveyApi, "openSurvey").mockRejectedValue(new ApiError({ status: 409, code: "CONFLICT" }));
+    await openAs(0, "ENDED");
+    fireEvent.click(await screen.findByRole("button", { name: "설문 열기" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "열기" }));
+    expect(await screen.findByText("저장하지 못했어요. 잠시 후 다시 시도해 주세요.")).toBeInTheDocument();
+    expect(screen.queryByText("참가자 접속 기간이 지나 설문을 열 수 없어요")).not.toBeInTheDocument();
+    open.mockRestore();
   });
 });
