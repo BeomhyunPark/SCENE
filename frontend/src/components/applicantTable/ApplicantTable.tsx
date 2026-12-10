@@ -41,6 +41,7 @@ import { tabEditor } from "./tabEditor";
 import type { Freeze } from "./SheetGrid";
 import { useRosterSheet } from "./useRosterSheet";
 import { XlsxExportButton } from "./XlsxExportButton";
+import { ButtonGroup } from "../ButtonGroup";
 import { buildSheetData } from "./xlsxSheet";
 import "./ApplicantTable.css";
 
@@ -217,15 +218,17 @@ export function ApplicantTable({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-          {actions || exportXlsx || addAction ? <span className="roster__divider" aria-hidden="true" /> : null}
-          {actions}
-          {exportXlsx ? (
-            <XlsxExportButton
-              eventName={exportXlsx.eventName}
-              count={filtered.length}
-              read={() => buildSheetData({ columns: shown, sorted, groupBy, operatorRows, book })}
-            />
-          ) : null}
+          {/* 도구 묶음 (#913 A-3): 신청서 설정·주소·QR·엑셀로 내려받기를 한 덩어리로. 권한에 따라 1~3개. */}
+          <ButtonGroup label="명단 도구" className="roster__tool-group">
+            {actions}
+            {exportXlsx ? (
+              <XlsxExportButton
+                eventName={exportXlsx.eventName}
+                count={filtered.length}
+                read={() => buildSheetData({ columns: shown, sorted, groupBy, operatorRows, book })}
+              />
+            ) : null}
+          </ButtonGroup>
           {addAction}
         </div>
       </div>

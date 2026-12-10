@@ -286,8 +286,10 @@ class GroupAutoAssignTest {
         null,
         groupId,
         leader,
+        false,
         groupId == null ? null : 0,
         null,
+        false,
         false,
         null);
   }

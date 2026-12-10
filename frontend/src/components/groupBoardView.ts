@@ -177,9 +177,18 @@ export function groupName(groups: Group[], groupId: string | null, fallback = "�
 }
 
 /** Next free default name: "n조" with the smallest n not taken. */
+/**
+ * "N조" after the larger of the group count and the highest "숫자조" name, skipping names in use. The server
+ * names appointed leaders' groups the same way (DEC-112 §2).
+ */
 export function nextGroupName(groups: Group[]): string {
   const taken = new Set(groups.map((group) => group.name));
-  for (let index = groups.length + 1; ; index += 1) {
+  let start = groups.length;
+  for (const group of groups) {
+    const numbered = /^([1-9][0-9]{0,5})조$/.exec(group.name);
+    if (numbered) start = Math.max(start, Number(numbered[1]));
+  }
+  for (let index = start + 1; ; index += 1) {
     if (!taken.has(`${index}조`)) return `${index}조`;
   }
 }

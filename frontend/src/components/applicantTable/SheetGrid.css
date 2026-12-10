@@ -22,6 +22,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* 테두리 없는 시트 도구는 버튼 통일(#913)에서 뺀다: 30px·둥글기 4 그대로(32px이면 390px 툴바가 6px 더 높아진다). */
   min-width: 30px;
   height: 30px;
   padding: 0 6px;
@@ -530,7 +531,7 @@
   min-width: 0;
   height: 30px;
   padding: 0 8px;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--color-border-field);
   border-radius: 4px;
   font: inherit;
 }
@@ -553,7 +554,7 @@
   width: 140px;
   height: 36px;
   padding: 0 8px;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--color-border-field);
   border-radius: 6px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);

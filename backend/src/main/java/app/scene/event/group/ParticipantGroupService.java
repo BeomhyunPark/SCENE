@@ -109,9 +109,13 @@ public class ParticipantGroupService {
 
     List<Member> members = activeMembers(spaceId, eventId, mine);
     List<LeaderName> leaders = new ArrayList<>();
+    List<LeaderName> deputies = new ArrayList<>();
     for (Member member : members) {
       if (member.leader()) {
         leaders.add(new LeaderName(member.row().name()));
+      }
+      if (member.deputy()) {
+        deputies.add(new LeaderName(member.row().name()));
       }
     }
     boolean rosterVisible = mine.leader() || settings.groupRosterVisibleToMembers(spaceId, eventId);
@@ -125,6 +129,7 @@ public class ParticipantGroupService {
                 member.row().cohort(),
                 member.row().genderLabel(),
                 member.leader(),
+                member.deputy(),
                 member.row().participantId().equals(selfId)));
       }
     }
@@ -135,7 +140,7 @@ public class ParticipantGroupService {
     return new ParticipantGroup(
         ParticipantGroup.ASSIGNED,
         publication.publishedAt(),
-        new MyGroup(mine.group().name(), leaders),
+        new MyGroup(mine.group().name(), leaders, deputies),
         mine.leader(),
         rosterVisible,
         mates,
@@ -219,6 +224,7 @@ public class ParticipantGroupService {
         row.cohort(),
         row.genderLabel(),
         theirs.leader(),
+        theirs.deputy(),
         phone ? row.phone() : null,
         checkIn(row),
         attendance(row, setup, days),
@@ -230,7 +236,7 @@ public class ParticipantGroupService {
             answers));
   }
 
-  private record Member(MemberRow row, boolean leader) {}
+  private record Member(MemberRow row, boolean leader, boolean deputy) {}
 
   /** Active members of the placement's group in the publication's (operator's) order. */
   private List<Member> activeMembers(UUID spaceId, UUID eventId, Placement placement) {
@@ -246,7 +252,7 @@ public class ParticipantGroupService {
     for (SnapshotMember member : placement.group().members()) {
       MemberRow row = current.get(member.participantId());
       if (row != null) {
-        members.add(new Member(row, member.leader()));
+        members.add(new Member(row, member.leader(), member.deputy()));
       }
     }
     return members;
@@ -272,6 +278,7 @@ public class ParticipantGroupService {
               row.cohort(),
               row.genderLabel(),
               member.leader(),
+              member.deputy(),
               checkIn(row),
               attendance(row, setup, days),
               placements == null ? null : room(placements.of(row.participantId())),

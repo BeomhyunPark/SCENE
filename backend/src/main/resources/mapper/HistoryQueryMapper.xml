@@ -39,11 +39,21 @@
                 WHEN l.cause = 'GROUP_DELETED' THEN 'GROUP_DELETED'
                 WHEN l.cause = 'LEADER' AND l.leader_after THEN 'GROUP_LEADER_SET'
                 WHEN l.cause = 'LEADER' THEN 'GROUP_LEADER_CLEARED'
+                WHEN l.cause = 'DEPUTY' AND l.deputy_after THEN 'GROUP_DEPUTY_SET'
+                WHEN l.cause = 'DEPUTY' THEN 'GROUP_DEPUTY_CLEARED'
                 ELSE 'GROUP_MOVED'
               END,
               'OPERATOR', l.actor_user_id, l.participant_id,
-              CASE WHEN l.cause = 'LEADER' AND l.leader_after THEN NULL ELSE l.from_group_id END,
-              CASE WHEN l.cause = 'LEADER' AND NOT l.leader_after THEN NULL ELSE l.to_group_id END,
+              CASE
+                WHEN l.cause = 'LEADER' AND l.leader_after THEN NULL
+                WHEN l.cause = 'DEPUTY' AND l.deputy_after THEN NULL
+                ELSE l.from_group_id
+              END,
+              CASE
+                WHEN l.cause = 'LEADER' AND NOT l.leader_after THEN NULL
+                WHEN l.cause = 'DEPUTY' AND NOT l.deputy_after THEN NULL
+                ELSE l.to_group_id
+              END,
               NULL, NULL
        FROM group_assignment_logs l
        WHERE l.space_id = #{spaceId} AND l.event_id = #{eventId} AND l.cause &lt;&gt; 'WITHDRAWN'

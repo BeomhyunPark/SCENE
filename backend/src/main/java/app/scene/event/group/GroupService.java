@@ -14,6 +14,7 @@ import app.scene.event.form.FormPreset;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
 import app.scene.event.form.MealSlots;
+import app.scene.event.group.GroupResults.Appointed;
 import app.scene.event.group.GroupResults.Assigned;
 import app.scene.event.group.GroupResults.BoardVersion;
 import app.scene.event.group.GroupResults.GroupDeleted;
@@ -35,7 +36,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -66,6 +66,7 @@ public class GroupService {
   public static final int GROUPS_MAX = 100;
   public static final int CHANGES_MAX = 200;
   public static final int LEADERS_MAX = 1;
+  public static final int DEPUTIES_MAX = 1;
 
   static final String FULL = "FULL";
 
@@ -141,7 +142,13 @@ public class GroupService {
       participants.add(participant(row, placements.get(row.participantId()), setup, days));
       active.add(
           new ActiveParticipant(
-              row.participantId(), null, null, row.groupId(), row.leader(), row.position()));
+              row.participantId(),
+              null,
+              null,
+              row.groupId(),
+              row.leader(),
+              row.deputy(),
+              row.position()));
     }
     long activeCount = participants.size();
     PublicationDiff diff = PublicationDiff.of(list, active, snapshot);
@@ -260,7 +267,9 @@ public class GroupService {
       if (participant.groupId() != null) {
         members
             .computeIfAbsent(participant.groupId(), id -> new ArrayList<>())
-            .add(new Snapshot.SnapshotMember(participant.participantId(), participant.leader()));
+            .add(
+                new Snapshot.SnapshotMember(
+                    participant.participantId(), participant.leader(), participant.deputy()));
       }
     }
     List<Snapshot.SnapshotGroup> snapshotGroups = new ArrayList<>();
@@ -304,12 +313,12 @@ public class GroupService {
   }
 
   /**
-   * {@code GROUP_PUBLISHED} for each active participant whose group or leader mark differs from the
-   * previous publication (DEC-080 §7.2, B5 #463), in the publication's transaction. The first
-   * publication ({@code before} null) reaches everyone assigned. The text holds only the person's
-   * own group name, never another participant's name. People with the same text share one insert.
-   * Only people who may see their group now get one (DEC-110): checked in, or a leader in this
-   * publication. Others are skipped, not sent an empty text; their screen opens at check-in.
+   * {@code GROUP_PUBLISHED} for each active participant whose group, leader or deputy mark differs
+   * from the previous publication (DEC-080 §7.2, B5 #463), in the publication's transaction. The
+   * first publication ({@code before} null) reaches everyone assigned. The text holds only the
+   * person's own group name, never another participant's name. People with the same text share one
+   * insert. Only people who may see their group now get one (DEC-110): checked in, or a leader in
+   * this publication. Others are skipped, not sent an empty text; their screen opens at check-in.
    */
   private void notifyParticipants(
       UUID spaceId,
@@ -331,19 +340,25 @@ public class GroupService {
       Snapshot.Placement from = was.get(person.participantId());
       UUID fromGroup = from == null ? null : from.group().groupId();
       boolean fromLeader = from != null && from.leader();
+      boolean fromDeputy = from != null && from.deputy();
       UUID to = person.groupId();
-      if (Objects.equals(fromGroup, to) && fromLeader == person.leader()) {
+      if (Objects.equals(fromGroup, to)
+          && fromLeader == person.leader()
+          && fromDeputy == person.deputy()) {
         continue;
       }
+      String role = person.leader() ? " · 조장" : person.deputy() ? " · 부조장" : "";
       String title;
       if (to == null) {
         title = "조 배정이 바뀌었어요";
       } else if (fromGroup == null) {
-        title = person.leader() ? "내 조가 정해졌어요 · 조장" : "내 조가 정해졌어요";
+        title = "내 조가 정해졌어요" + role;
       } else if (!fromGroup.equals(to)) {
-        title = person.leader() ? "내 조가 바뀌었어요 · 조장" : "내 조가 바뀌었어요";
-      } else {
+        title = "내 조가 바뀌었어요" + role;
+      } else if (fromLeader != person.leader()) {
         title = person.leader() ? "조장으로 정해졌어요" : "조장 표시가 바뀌었어요";
+      } else {
+        title = person.deputy() ? "부조장으로 정해졌어요" : "부조장 표시가 바뀌었어요";
       }
       String body = to == null ? "내 조 화면에서 확인해 주세요" : names.get(to);
       NotificationDraft draft =
@@ -384,20 +399,27 @@ public class GroupService {
         ActiveParticipant current = byId.get(member.participantId());
         if (current != null) {
           placed.add(member.participantId());
-          members.add(new PublishedMember(current, member.leader()));
+          members.add(new PublishedMember(current, member.leader(), member.deputy()));
         }
       }
       List<PublishedGroups.Leader> leaders = new ArrayList<>();
+      List<PublishedGroups.Leader> deputies = new ArrayList<>();
       List<PublishedGroups.Member> items = new ArrayList<>();
       for (PublishedMember member : members) {
         ActiveParticipant p = member.participant();
         if (member.leader()) {
           leaders.add(new PublishedGroups.Leader(p.participantId(), p.name()));
         }
+        if (member.deputy()) {
+          deputies.add(new PublishedGroups.Leader(p.participantId(), p.name()));
+        }
         items.add(
-            new PublishedGroups.Member(p.participantId(), p.name(), p.cohort(), member.leader()));
+            new PublishedGroups.Member(
+                p.participantId(), p.name(), p.cohort(), member.leader(), member.deputy()));
       }
-      out.add(new PublishedGroups.PublishedGroup(group.groupId(), group.name(), leaders, items));
+      out.add(
+          new PublishedGroups.PublishedGroup(
+              group.groupId(), group.name(), leaders, deputies, items));
     }
     List<PublishedGroups.Unassigned> unassigned = new ArrayList<>();
     for (ActiveParticipant participant : active) {
@@ -465,8 +487,8 @@ public class GroupService {
           member.participantId(),
           groupId,
           null,
-          member.leader(),
-          false,
+          GroupRepository.Marks.of(member),
+          GroupRepository.Marks.NONE,
           GroupRepository.GROUP_DELETED,
           actorId,
           now);
@@ -520,11 +542,12 @@ public class GroupService {
   /**
    * "편성 초기화": empties the working copy in one write, so the operator can run 자동 편성 again or start
    * over. {@code scope} {@code PEOPLE} takes everyone out of their group and keeps the groups; with
-   * {@code keepLeaders} each group keeps its leader (자동 편성 needs one per group). {@code ALL} also
-   * deletes every group. Under the event lock the board must still be at {@code
-   * expectedBoardVersion}, otherwise nothing is written ({@code 409 CONCURRENT_MODIFICATION} with
-   * {@code boardVersion}). Each person gets a history row like a manual move or a group deletion.
-   * The latest publication is unchanged until the next one.
+   * {@code keepLeaders} each group keeps its leader and deputy (자동 편성 needs a leader per group;
+   * DEC-112), otherwise both marks go with the people. {@code ALL} also deletes every group. Under
+   * the event lock the board must still be at {@code expectedBoardVersion}, otherwise nothing is
+   * written ({@code 409 CONCURRENT_MODIFICATION} with {@code boardVersion}). Each person gets a
+   * history row like a manual move or a group deletion. The latest publication is unchanged until
+   * the next one.
    */
   @Transactional
   public Reset reset(UUID actorId, UUID eventId, JsonNode body) {
@@ -552,8 +575,8 @@ public class GroupService {
               member.participantId(),
               groupId,
               null,
-              member.leader(),
-              false,
+              GroupRepository.Marks.of(member),
+              GroupRepository.Marks.NONE,
               GroupRepository.GROUP_DELETED,
               actorId,
               now);
@@ -564,11 +587,24 @@ public class GroupService {
         continue;
       }
       boolean leaderLeft = false;
+      // Kept leaders first, then kept deputies (DEC-112): both stay with their marks.
+      int keptPosition = 0;
+      List<Assignment> kept = new ArrayList<>();
       for (Assignment member : members) {
         if (keepLeaders && member.leader()) {
-          if (!Objects.equals(member.position(), 0)) {
-            groups.position(spaceId, eventId, groupId, member.participantId(), 0);
-          }
+          kept.add(0, member);
+        } else if (keepLeaders && member.deputy()) {
+          kept.add(member);
+        }
+      }
+      for (Assignment member : kept) {
+        if (!Objects.equals(member.position(), keptPosition)) {
+          groups.position(spaceId, eventId, groupId, member.participantId(), keptPosition);
+        }
+        keptPosition++;
+      }
+      for (Assignment member : members) {
+        if (kept.contains(member)) {
           continue;
         }
         groups.log(
@@ -577,13 +613,13 @@ public class GroupService {
             member.participantId(),
             groupId,
             null,
-            member.leader(),
-            false,
+            GroupRepository.Marks.of(member),
+            GroupRepository.Marks.NONE,
             GroupRepository.MOVE,
             actorId,
             now);
         groups.assign(spaceId, eventId, member.participantId(), null, 0, actorId, now);
-        leaderLeft |= member.leader();
+        leaderLeft |= member.leader() || member.deputy();
         unassigned++;
       }
       if (leaderLeft) {
@@ -615,6 +651,8 @@ public class GroupService {
    * Puts unassigned people into groups in one write (DEC-103 §8): under the event lock the board
    * must still be at {@code expectedBoardVersion}, otherwise nothing is written ({@code 409
    * CONCURRENT_MODIFICATION} with {@code boardVersion}). Each move is logged like a manual one.
+   * People already in a group (leaders and deputies included) are left out of the plan, so their
+   * group and role never change here.
    */
   @Transactional
   public Assigned placeUnassigned(
@@ -625,12 +663,25 @@ public class GroupService {
     if (current != expectedBoardVersion) {
       throw new SceneException(ErrorCode.CONCURRENT_MODIFICATION, Map.of("boardVersion", current));
     }
-    if (placements.isEmpty()) {
+    // Only people unassigned right now are placed (DEC-112 §6): anyone already in a group, leaders
+    // and deputies above all, keeps their group and role whatever the plan says.
+    Map<UUID, UUID> open = new LinkedHashMap<>();
+    if (!placements.isEmpty()) {
+      for (Assignment assignment :
+          groups.assignments(spaceId, eventId, new ArrayList<>(placements.keySet()))) {
+        if (assignment.groupId() == null) {
+          open.put(assignment.participantId(), placements.get(assignment.participantId()));
+        }
+      }
+    }
+    if (open.isEmpty()) {
       return new Assigned(0, 0, current);
     }
     List<Change> changes = new ArrayList<>();
     for (Map.Entry<UUID, UUID> entry : placements.entrySet()) {
-      changes.add(new Change(entry.getKey(), null, entry.getValue(), null));
+      if (open.containsKey(entry.getKey())) {
+        changes.add(new Change(entry.getKey(), null, entry.getValue(), null));
+      }
     }
     return apply(actorId, spaceId, eventId, changes);
   }
@@ -751,8 +802,8 @@ public class GroupService {
           change.participantId(),
           before.groupId(),
           change.toGroupId(),
-          before.leader(),
-          false,
+          GroupRepository.Marks.of(before),
+          GroupRepository.Marks.NONE,
           GroupRepository.MOVE,
           actorId,
           at);
@@ -844,66 +895,286 @@ public class GroupService {
     return new BoardVersion(groups.bumpBoardVersion(spaceId, eventId, now()));
   }
 
+  /**
+   * Appoints several leaders at once (DEC-112, api.md {@code POST …/groups/leaders}). Each person
+   * gets a new group at the end named "N조" (see {@link #nextGroupName}) and becomes its first
+   * member and leader, leaving any group they were in. The board must still be at {@code
+   * expectedBoardVersion}; a withdrawn person or one who already leads a group stops the whole
+   * request.
+   */
+  @Transactional
+  public Appointed appoint(UUID actorId, UUID eventId, JsonNode body) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    List<UUID> ids = uuidList(field(body, "participantIds"), "participantIds", GROUPS_MAX);
+    if (ids.isEmpty() || new HashSet<>(ids).size() != ids.size()) {
+      throw invalid("participantIds");
+    }
+    long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
+    lockWritable(spaceId, eventId);
+
+    long boardVersion = groups.boardVersion(spaceId, eventId);
+    if (boardVersion != expected) {
+      throw new SceneException(
+          ErrorCode.CONCURRENT_MODIFICATION, Map.of("boardVersion", boardVersion));
+    }
+    Map<UUID, Assignment> current = new HashMap<>();
+    for (Assignment assignment : groups.assignments(spaceId, eventId, ids)) {
+      current.put(assignment.participantId(), assignment);
+    }
+    if (current.size() != ids.size()) {
+      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
+    }
+    requireSubmitted(ids, current);
+    List<String> leading = new ArrayList<>();
+    for (UUID id : ids) {
+      if (current.get(id).leader()) {
+        leading.add(id.toString());
+      }
+    }
+    if (!leading.isEmpty()) {
+      throw new SceneException(
+          ErrorCode.CONFLICT, Map.of("reason", "ALREADY_LEADER", "participantIds", leading));
+    }
+    List<Group> existing = groups.groups(spaceId, eventId);
+    if (existing.size() + ids.size() > GROUPS_MAX) {
+      throw new SceneException(ErrorCode.CONFLICT, Map.of("reason", "GROUPS_MAX"));
+    }
+    List<String> names = new ArrayList<>();
+    for (Group group : existing) {
+      names.add(group.name());
+    }
+    Instant now = now();
+    List<UUID> created = new ArrayList<>();
+    for (UUID id : ids) {
+      String name = nextGroupName(names);
+      names.add(name);
+      UUID groupId = UUID.randomUUID();
+      groups.insert(spaceId, eventId, groupId, name, actorId, now);
+      created.add(groupId);
+      Assignment before = current.get(id);
+      groups.assign(spaceId, eventId, id, groupId, 0, actorId, now);
+      groups.log(
+          spaceId,
+          eventId,
+          id,
+          before.groupId(),
+          groupId,
+          GroupRepository.Marks.of(before),
+          GroupRepository.Marks.NONE,
+          GroupRepository.MOVE,
+          actorId,
+          now);
+      if (before.deputy()) {
+        groups.bumpGroupVersion(spaceId, eventId, before.groupId(), now);
+      }
+      groups.leader(spaceId, eventId, groupId, id, true, actorId, now);
+      groups.log(
+          spaceId,
+          eventId,
+          id,
+          groupId,
+          groupId,
+          false,
+          true,
+          GroupRepository.LEADER,
+          actorId,
+          now);
+      groups.bumpGroupVersion(spaceId, eventId, groupId, now);
+    }
+    long next = groups.bumpBoardVersion(spaceId, eventId, now);
+    List<Group> out = new ArrayList<>();
+    for (UUID groupId : created) {
+      out.add(group(spaceId, eventId, groupId));
+    }
+    return new Appointed(out, next);
+  }
+
+  /**
+   * "N조" after the larger of the group count and the highest "숫자조" name, skipping names in use
+   * (DEC-112 §2). The board's "조 추가" uses the same rule.
+   */
+  static String nextGroupName(List<String> names) {
+    Set<String> taken = new HashSet<>(names);
+    long start = names.size();
+    for (String name : names) {
+      java.util.regex.Matcher numbered = NUMBERED.matcher(name);
+      if (numbered.matches()) {
+        start = Math.max(start, Long.parseLong(numbered.group(1)));
+      }
+    }
+    for (long index = start + 1; ; index++) {
+      String name = index + "조";
+      if (!taken.contains(name)) {
+        return name;
+      }
+    }
+  }
+
+  private static final java.util.regex.Pattern NUMBERED =
+      java.util.regex.Pattern.compile("([1-9][0-9]{0,5})조");
+
+  /**
+   * The leader and, when {@code deputyIds} is present, the deputy of one group (DEC-112, api.md
+   * {@code PUT …/groups/{groupId}/leaders}). Each list holds 0–1 people. A leader who is not a
+   * member moves into the group at the front; a leader of another group is refused. The deputy must
+   * be a member and not the leader. Without {@code deputyIds} the deputy stays, unless they become
+   * the leader. Releasing the leader keeps the group and its members.
+   */
   @Transactional
   public LeadersWritten leaders(UUID actorId, UUID eventId, UUID groupId, JsonNode body) {
     UUID spaceId = openForWrite(actorId, eventId);
     List<UUID> leaderIds = uuidList(field(body, "participantIds"), "participantIds", LEADERS_MAX);
-    if (new HashSet<>(leaderIds).size() != leaderIds.size()) {
-      throw invalid("participantIds");
+    JsonNode deputyNode = field(body, "deputyIds");
+    List<UUID> deputyIds =
+        deputyNode == null ? null : uuidList(deputyNode, "deputyIds", DEPUTIES_MAX);
+    if (deputyIds != null && !deputyIds.isEmpty() && leaderIds.contains(deputyIds.get(0))) {
+      throw invalid("deputyIds");
     }
     int expectedVersion = requiredVersion(field(body, "expectedVersion"));
     lockWritable(spaceId, eventId);
 
     Group group = target(spaceId, eventId, groupId);
     requireVersion(group, expectedVersion);
-    Map<UUID, Assignment> members = new LinkedHashMap<>();
-    for (Assignment member : groups.members(spaceId, eventId, groupId)) {
-      members.put(member.participantId(), member);
-    }
-    List<String> notMembers = new ArrayList<>();
-    for (UUID id : leaderIds) {
-      Assignment member = members.get(id);
-      if (member == null || !member.submitted()) {
-        notMembers.add(id.toString());
+    List<Assignment> members = groups.members(spaceId, eventId, groupId);
+    Assignment currentLeader = null;
+    Assignment currentDeputy = null;
+    Map<UUID, Assignment> byId = new HashMap<>();
+    for (Assignment member : members) {
+      byId.put(member.participantId(), member);
+      if (member.leader()) {
+        currentLeader = member;
+      }
+      if (member.deputy()) {
+        currentDeputy = member;
       }
     }
-    if (!notMembers.isEmpty()) {
-      Map<String, Object> details = new LinkedHashMap<>();
-      details.put("reason", "LEADER_NOT_MEMBER");
-      details.put("participantIds", notMembers);
-      throw new SceneException(ErrorCode.CONFLICT, details);
+    UUID wantedLeader = leaderIds.isEmpty() ? null : leaderIds.get(0);
+    UUID keptDeputy = currentDeputy == null ? null : currentDeputy.participantId();
+    UUID wantedDeputy;
+    if (deputyIds == null) {
+      wantedDeputy = Objects.equals(keptDeputy, wantedLeader) ? null : keptDeputy;
+    } else {
+      wantedDeputy = deputyIds.isEmpty() ? null : deputyIds.get(0);
     }
-    Set<UUID> wanted = new LinkedHashSet<>(leaderIds);
-    List<Assignment> flips = new ArrayList<>();
-    for (Assignment member : members.values()) {
-      if (member.leader() != wanted.contains(member.participantId())) {
-        flips.add(member);
+
+    Assignment incoming = null;
+    if (wantedLeader != null && !byId.containsKey(wantedLeader)) {
+      incoming =
+          groups.assignments(spaceId, eventId, List.of(wantedLeader)).stream()
+              .findFirst()
+              .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+      requireSubmitted(List.of(wantedLeader), Map.of(wantedLeader, incoming));
+      if (incoming.leader()) {
+        throw new SceneException(
+            ErrorCode.CONFLICT,
+            Map.of("reason", "ALREADY_LEADER", "participantIds", List.of(wantedLeader.toString())));
+      }
+    } else if (wantedLeader != null && !byId.get(wantedLeader).submitted()) {
+      throw notMember("LEADER_NOT_MEMBER", wantedLeader);
+    }
+    if (wantedDeputy != null) {
+      Assignment deputy = byId.get(wantedDeputy);
+      if (deputy == null || !deputy.submitted()) {
+        throw notMember("DEPUTY_NOT_MEMBER", wantedDeputy);
       }
     }
-    if (flips.isEmpty()) {
-      return new LeadersWritten(group, leaderIds, groups.boardVersion(spaceId, eventId));
+    UUID leaderNow = currentLeader == null ? null : currentLeader.participantId();
+    if (Objects.equals(leaderNow, wantedLeader) && Objects.equals(keptDeputy, wantedDeputy)) {
+      return new LeadersWritten(
+          group, leaderIds, ids(wantedDeputy), groups.boardVersion(spaceId, eventId));
     }
-    // Clear the old leader before marking the new one: at most one leader row per group.
-    flips.sort(Comparator.comparing(Assignment::leader).reversed());
+
     Instant now = now();
-    for (Assignment member : flips) {
-      boolean after = !member.leader();
-      groups.leader(spaceId, eventId, groupId, member.participantId(), after, actorId, now);
+    if (incoming != null) {
+      // In at the front: the leader comes first in a group made for them, and here too.
+      groups.assign(spaceId, eventId, wantedLeader, groupId, 0, actorId, now);
       groups.log(
           spaceId,
           eventId,
-          member.participantId(),
+          wantedLeader,
+          incoming.groupId(),
           groupId,
-          groupId,
-          member.leader(),
-          after,
-          GroupRepository.LEADER,
+          GroupRepository.Marks.of(incoming),
+          GroupRepository.Marks.NONE,
+          GroupRepository.MOVE,
           actorId,
           now);
+      if (incoming.deputy()) {
+        groups.bumpGroupVersion(spaceId, eventId, incoming.groupId(), now);
+      }
+      for (int i = 0; i < members.size(); i++) {
+        Assignment member = members.get(i);
+        if (!Objects.equals(member.position(), i + 1)) {
+          groups.position(spaceId, eventId, groupId, member.participantId(), i + 1);
+        }
+      }
+    }
+    // Clear before marking: at most one leader and one deputy row per group, never both on a row.
+    if (leaderNow != null && !leaderNow.equals(wantedLeader)) {
+      mark(spaceId, eventId, groupId, leaderNow, GroupRepository.LEADER, false, actorId, now);
+    }
+    if (keptDeputy != null && !keptDeputy.equals(wantedDeputy)) {
+      mark(spaceId, eventId, groupId, keptDeputy, GroupRepository.DEPUTY, false, actorId, now);
+    }
+    if (wantedLeader != null && !wantedLeader.equals(leaderNow)) {
+      mark(spaceId, eventId, groupId, wantedLeader, GroupRepository.LEADER, true, actorId, now);
+    }
+    if (wantedDeputy != null && !wantedDeputy.equals(keptDeputy)) {
+      mark(spaceId, eventId, groupId, wantedDeputy, GroupRepository.DEPUTY, true, actorId, now);
     }
     groups.bumpGroupVersion(spaceId, eventId, groupId, now);
     long boardVersion = groups.bumpBoardVersion(spaceId, eventId, now);
-    return new LeadersWritten(group(spaceId, eventId, groupId), leaderIds, boardVersion);
+    return new LeadersWritten(
+        group(spaceId, eventId, groupId), leaderIds, ids(wantedDeputy), boardVersion);
+  }
+
+  /** Sets or clears one mark of a member and logs it. */
+  private void mark(
+      UUID spaceId,
+      UUID eventId,
+      UUID groupId,
+      UUID participantId,
+      String cause,
+      boolean on,
+      UUID actorId,
+      Instant at) {
+    boolean leader = GroupRepository.LEADER.equals(cause);
+    if (leader) {
+      groups.leader(spaceId, eventId, groupId, participantId, on, actorId, at);
+    } else {
+      groups.deputy(spaceId, eventId, groupId, participantId, on, actorId, at);
+    }
+    GroupRepository.Marks before = new GroupRepository.Marks(leader && !on, !leader && !on);
+    GroupRepository.Marks after = new GroupRepository.Marks(leader && on, !leader && on);
+    groups.log(
+        spaceId, eventId, participantId, groupId, groupId, before, after, cause, actorId, at);
+  }
+
+  private static List<UUID> ids(UUID id) {
+    return id == null ? List.of() : List.of(id);
+  }
+
+  private static SceneException notMember(String reason, UUID participantId) {
+    Map<String, Object> details = new LinkedHashMap<>();
+    details.put("reason", reason);
+    details.put("participantIds", List.of(participantId.toString()));
+    return new SceneException(ErrorCode.CONFLICT, details);
+  }
+
+  /** 409 {@code APPLICATION_NOT_SUBMITTED} when any of {@code ids} has no SUBMITTED application. */
+  private static void requireSubmitted(List<UUID> ids, Map<UUID, Assignment> current) {
+    List<String> notActive = new ArrayList<>();
+    for (UUID id : ids) {
+      if (!current.get(id).submitted()) {
+        notActive.add(id.toString());
+      }
+    }
+    if (!notActive.isEmpty()) {
+      Map<String, Object> details = new LinkedHashMap<>();
+      details.put("reason", "APPLICATION_NOT_SUBMITTED");
+      details.put("participantIds", notActive);
+      throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION, details);
+    }
   }
 
   /** The assignment a withdraw removed (DEC-084 §4). */
@@ -944,13 +1215,13 @@ public class GroupService {
         participantId,
         current.groupId(),
         null,
-        current.leader(),
-        false,
+        GroupRepository.Marks.of(current),
+        GroupRepository.Marks.NONE,
         GroupRepository.WITHDRAWN,
         actorId,
         at);
     groups.assign(spaceId, eventId, participantId, null, 0, actorId, at);
-    if (current.leader()) {
+    if (current.leader() || current.deputy()) {
       groups.bumpGroupVersion(spaceId, eventId, current.groupId(), at);
     }
     groups.bumpBoardVersion(spaceId, eventId, at);
@@ -989,9 +1260,11 @@ public class GroupService {
             tree(row.cellAnswer())),
         row.groupId(),
         row.leader(),
+        row.deputy(),
         row.position(),
         published == null ? null : published.group().groupId(),
         published != null && published.leader(),
+        published != null && published.deputy(),
         days.isEmpty()
             ? null
             : MealSlots.attended(
@@ -1246,5 +1519,5 @@ public class GroupService {
           .thenComparing(ActiveParticipant::participantId);
 
   /** A published member with the current values, in the publication's member order. */
-  record PublishedMember(ActiveParticipant participant, boolean leader) {}
+  record PublishedMember(ActiveParticipant participant, boolean leader, boolean deputy) {}
 }

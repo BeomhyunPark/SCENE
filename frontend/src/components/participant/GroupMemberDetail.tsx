@@ -45,7 +45,7 @@ export function GroupMemberDetail({ eventId, participantId }: { eventId: string;
         <div className="participant-member__head">
           <p className="participant-member__name">{participantLabel(member)}</p>
           <p className="participant-member__meta">
-            {[member.gender, member.leader ? "조장" : null].filter(Boolean).join(" · ")}
+            {[member.gender, member.leader ? "조장" : member.deputy ? "부조장" : null].filter(Boolean).join(" · ")}
             {revisedAt ? <span className="participant-group__badge participant-group__badge--revised">최근 수정 {revisedAt}</span> : null}
           </p>
         </div>
