@@ -451,6 +451,63 @@ class EventInvitationIT {
     assertThat(mailer.sent()).isEmpty();
   }
 
+  @Test
+  void theSameAddressCannotBeMailedRepeatedlyOnTheSameEvent() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    Cookie owner = login(fx.ownerId);
+    String first = created(owner, fx.eventId, "victim@example.com", "STAFF");
+    UUID id = idOf(first);
+    for (int i = 1; i < 5; i++) {
+      created(owner, fx.eventId, "victim@example.com", "STAFF");
+    }
+    assertThat(mailer.sent()).hasSize(5);
+
+    problem(
+        write(
+            post(collection(fx.eventId))
+                .cookie(owner, csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(invite("victim@example.com", "STAFF")),
+            "req-same-create"),
+        429,
+        "RATE_LIMITED",
+        "req-same-create");
+    assertThat(mailer.sent()).hasSize(5);
+    assertThat(count(fx.eventId, "PENDING")).isEqualTo(1);
+
+    UUID pending = pendingId(fx.eventId, "victim@example.com");
+    problem(
+        write(post(one(fx.eventId, pending) + "/resend").cookie(owner, csrf()), "req-same-resend"),
+        429,
+        "RATE_LIMITED",
+        "req-same-resend");
+    assertThat(mailer.sent()).hasSize(5);
+    assertThat(id).isNotEqualTo(pending);
+
+    // Another address on the same event is not held back by it.
+    created(owner, fx.eventId, "other@example.com", "STAFF");
+    assertThat(mailer.sent()).hasSize(6);
+  }
+
+  @Test
+  void manyDifferentAddressesAreNotLimitedPerAccount() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    Cookie owner = login(fx.ownerId);
+    for (int i = 0; i < 120; i++) {
+      created(owner, fx.eventId, "person" + i + "@example.com", "STAFF");
+    }
+    assertThat(mailer.sent()).hasSize(120);
+  }
+
+  private UUID pendingId(UUID eventId, String email) {
+    return jdbc.queryForObject(
+        "SELECT id FROM event_invitations WHERE event_id = ? AND email_normalized = ?"
+            + " AND status = 'PENDING'",
+        UUID.class,
+        eventId,
+        email);
+  }
+
   private String created(Cookie owner, UUID eventId, String email, String role) throws Exception {
     return mvc.perform(
             post(collection(eventId))
