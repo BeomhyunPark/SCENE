@@ -892,6 +892,194 @@ class OperatorApplicationEditHttpIT {
     }
   }
 
+  /**
+   * #1018: an option the operator hid after applications keeps the picks already stored. An edit
+   * that changes only the name, from the sheet (every answer sent back), from the edit screen or
+   * from the participant's own form (the hidden pick left out), keeps the single pick and the
+   * multiple picks; a multiple choice is not refused for its minimum because of them. A new pick of
+   * a hidden option is still dropped.
+   */
+  @Test
+  void hiddenOptionPicksSurviveAnUnrelatedEdit() throws Exception {
+    Form form = openForm("숨긴 보기 owner");
+    JsonNode size =
+        addField(
+            form,
+            "{\"label\":\"티셔츠\",\"answerType\":\"SINGLE_CHOICE\","
+                + "\"config\":{\"options\":[{\"label\":\"S\"},{\"label\":\"M\"}]}}");
+    JsonNode likes =
+        addField(
+            form,
+            "{\"label\":\"관심\",\"answerType\":\"MULTI_CHOICE\",\"config\":{\"options\":"
+                + "[{\"label\":\"찬양\"},{\"label\":\"기도\"},{\"label\":\"봉사\"}],"
+                + "\"minSelect\":2}}");
+    String sizeId = size.get("fieldId").asString();
+    String likesId = likes.get("fieldId").asString();
+    String small = optionId(size, 0);
+    String medium = optionId(size, 1);
+    String praise = optionId(likes, 0);
+    String prayer = optionId(likes, 1);
+    String serve = optionId(likes, 2);
+    form.fieldIds.put("SIZE", sizeId);
+    form.fieldIds.put("LIKES", likesId);
+    Map<String, String> picks = full();
+    picks.put("SIZE", opt(small));
+    picks.put("LIKES", "{\"optionIds\":[\"" + praise + "\",\"" + prayer + "\"]}");
+    Person garam = form.submit("가람", 1, picks);
+
+    // S and 찬양 are retired after applications: they stay, hidden.
+    ok(
+        form.owner(
+            patch(formPath(form) + "/fields/" + sizeId),
+            "{\"config\":{\"options\":[{\"optionId\":\""
+                + small
+                + "\",\"label\":\"S\",\"hidden\":true},{\"optionId\":\""
+                + medium
+                + "\",\"label\":\"M\"}]}}"));
+    ok(
+        form.owner(
+            patch(formPath(form) + "/fields/" + likesId),
+            "{\"config\":{\"options\":[{\"optionId\":\""
+                + praise
+                + "\",\"label\":\"찬양\",\"hidden\":true},{\"optionId\":\""
+                + prayer
+                + "\",\"label\":\"기도\"},{\"optionId\":\""
+                + serve
+                + "\",\"label\":\"봉사\"}],\"minSelect\":2}}"));
+
+    // The sheet sends every answer back with a new name.
+    JsonNode sheet =
+        json.readTree(
+            ok(
+                form.owner(
+                    put(answersPath(form, garam.applicationId)), form.body(1, "가람이", 1, picks))));
+    assertThat(sheet.get("revised").asBoolean()).isTrue();
+    String current = sheet.get("applicationId").asString();
+    assertThat(answerText(current, sizeId)).contains(small);
+    assertThat(answerText(current, likesId)).contains(praise, prayer);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT changes::text FROM applications WHERE id = ?::uuid", String.class, current))
+        .doesNotContain("티셔츠", "관심");
+
+    // The edit screen and the participant's form leave the hidden picks out.
+    Map<String, String> pruned = full();
+    pruned.put("LIKES", "{\"optionIds\":[\"" + prayer + "\"]}");
+    JsonNode edited =
+        json.readTree(
+            ok(form.owner(put(answersPath(form, current)), form.body(2, "가람", 1, pruned))));
+    current = edited.get("applicationId").asString();
+    assertThat(answerText(current, sizeId)).contains(small);
+    assertThat(answerText(current, likesId)).contains(praise, prayer);
+    JsonNode own =
+        json.readTree(
+            ok(
+                write(
+                    put("/api/v1/participant/application"),
+                    garam.session,
+                    form.body(3, "가람이", 1, pruned))));
+    assertThat(own.get("revision").asInt()).isEqualTo(4);
+    current = own.get("applicationId").asString();
+    assertThat(answerText(current, sizeId)).contains(small);
+    assertThat(answerText(current, likesId)).contains(praise, prayer);
+
+    // Another pick replaces the hidden one; a new pick of a hidden option is still dropped.
+    Map<String, String> moved = full();
+    moved.put("SIZE", opt(medium));
+    moved.put("LIKES", "{\"optionIds\":[\"" + prayer + "\",\"" + serve + "\"]}");
+    current =
+        json.readTree(ok(form.owner(put(answersPath(form, current)), form.body(4, "가람", 1, moved))))
+            .get("applicationId")
+            .asString();
+    assertThat(answerText(current, sizeId)).contains(medium).doesNotContain(small);
+    assertThat(answerText(current, likesId)).contains(praise, prayer, serve);
+    Map<String, String> fresh = full();
+    fresh.put("SIZE", opt(small));
+    fresh.put("LIKES", "{\"optionIds\":[\"" + praise + "\",\"" + prayer + "\",\"" + serve + "\"]}");
+    Person narae = form.submit("나래", 2, fresh);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM answers WHERE application_id = ?::uuid AND field_id = ?::uuid",
+                Long.class,
+                narae.applicationId,
+                sizeId))
+        .isZero();
+    assertThat(answerText(narae.applicationId, likesId))
+        .contains(prayer, serve)
+        .doesNotContain(praise);
+  }
+
+  /**
+   * #1018: a question shown only when the participant checked a consent question keeps its answer
+   * when an operator edits something else. The operator does not answer consent, so the stored
+   * consent decides the condition: a value sent from the sheet is checked and stored, and the edit
+   * screen, which does not show the question, leaves the stored answer as it was.
+   */
+  @Test
+  void answerBehindAConsentQuestionSurvivesAnOperatorEdit() throws Exception {
+    Form form = openForm("동의 조건 owner");
+    JsonNode photo =
+        addField(
+            form,
+            "{\"label\":\"사진 촬영에 동의해요\",\"answerType\":\"YES_NO\","
+                + "\"config\":{\"style\":\"CONSENT\"}}");
+    String photoId = photo.get("fieldId").asString();
+    JsonNode where =
+        addField(
+            form,
+            "{\"label\":\"사진을 받을 곳\",\"answerType\":\"SHORT_TEXT\","
+                + "\"showWhen\":{\"fieldId\":\""
+                + photoId
+                + "\",\"equals\":true}}");
+    String whereId = where.get("fieldId").asString();
+    form.fieldIds.put("PHOTO", photoId);
+    form.fieldIds.put("WHERE", whereId);
+    Map<String, String> agreed = full();
+    agreed.put("PHOTO", "{\"value\":true}");
+    agreed.put("WHERE", "{\"text\":\"메일\"}");
+    Person garam = form.submit("가람", 1, agreed);
+
+    // The sheet sends every answer back with a new name.
+    String current =
+        json.readTree(
+                ok(
+                    form.owner(
+                        put(answersPath(form, garam.applicationId)),
+                        form.body(1, "가람이", 1, agreed))))
+            .get("applicationId")
+            .asString();
+    assertThat(answerText(current, photoId)).contains("true");
+    assertThat(answerText(current, whereId)).contains("메일");
+
+    // The sheet changes the answer itself.
+    agreed.put("WHERE", "{\"text\":\"문자\"}");
+    current =
+        json.readTree(
+                ok(form.owner(put(answersPath(form, current)), form.body(2, "가람이", 1, agreed))))
+            .get("applicationId")
+            .asString();
+    assertThat(answerText(current, whereId)).contains("문자");
+
+    // The edit screen leaves both out.
+    current =
+        json.readTree(
+                ok(form.owner(put(answersPath(form, current)), form.body(3, "가람", 1, full()))))
+            .get("applicationId")
+            .asString();
+    assertThat(answerText(current, photoId)).contains("true");
+    assertThat(answerText(current, whereId)).contains("문자");
+  }
+
+  private JsonNode addField(Form form, String body) throws Exception {
+    JsonNode fields =
+        json.readTree(created(form.owner(post(formPath(form) + "/fields"), body))).get("fields");
+    return fields.get(fields.size() - 1);
+  }
+
+  private static String optionId(JsonNode field, int index) {
+    return field.get("config").get("options").get(index).get("optionId").asString();
+  }
+
   private record Person(UUID participantId, String applicationId, Cookie session) {
     String id() {
       return participantId.toString();
