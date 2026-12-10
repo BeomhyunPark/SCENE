@@ -4500,6 +4500,15 @@ main 병합 뒤 캡처와 화면 요소 목록을 본 사용자 결정(조율 �
 
 서버 `OperatorEventCommandService.patch`, `OperatorFormService.followPeriod`, `FormSetup.fitSchedule`, `ErrorCode.EVENT_PERIOD_LOCKED`, `EventMapper.updateDetails`. 계약은 [backend/docs/api.md](../../backend/docs/api.md) "행사". 화면 `EventSettings`(행사 정보), `SetupCard`의 일차 표 맞추기. 테스트 `EventPeriodPatchHttpIT`, `EventCommandHttpIT`, `FormSetupFitTest`, `EventSettings.test.tsx`.
 
+### Follow-up (2026-12-10): 날짜 없는 행사는 신청을 열 수 없고, 처음 넣는 기간은 신청이 있어도 저장된다 (#907)
+
+2026-12-09 모순 점검에서 찾은 문제다. 신청이 한 건이라도 들어오면 기간이 잠기는데(§5), 날짜 없이 신청을 받은 행사는 그 뒤 날짜를 넣을 수 없어 일정표(`EVENT_PERIOD_REQUIRED`)와 신청서 설정 카드를 영영 못 쓴다. 사용자가 추천안 (c)+(a)로 정했다(이슈 댓글 2026-12-10). (b) 일수가 같은 날짜 이동은 범위 밖이고, 실제로 날짜가 밀릴 때 따로 정한다.
+
+- **(c) 신청 열기는 날짜가 둘 다 있어야 한다.** 날짜가 하나라도 없으면 신청 열기와 열림 예약(기간 저장)은 `409 CONFLICT`·`reason: EVENT_PERIOD_REQUIRED`다. 화면은 "신청 열기"를 막고 "행사 날짜를 먼저 정해 주세요"와 행사 설정 링크를 한 줄로 보이며 신청 기간 카드는 날짜가 생길 때까지 감춘다. 행사를 시작하는 확인 창에는 "신청이 들어오면 행사 기간을 바꿀 수 없어요."를 한 줄 더한다. 행사 시작(`activate`) 자체는 막지 않는다(신청서 없는 행사도 시작한다). 화면이 날짜 없이는 시작 확인 창까지 가지 않는다.
+- **(a) 처음 넣는 기간은 신청이 있어도 저장한다.** 조건은 행사의 시작일·종료일이 **둘 다 비어 있고 신청서에 설정(setup)이 없을 때**다. 날짜가 하나만 있는 행사(만들 때 한쪽만 넣을 수 있다)는 그 날짜가 신청의 기준이었을 수 있어 잠긴 채로 둔다. 설정은 기간이 있어야 저장되고 기간은 지울 수 없으므로 "날짜 없음 + 설정 있음"은 정상 경로로는 생기지 않지만, 방어로 잠긴 채로 둔다. 날짜 기반 답(도착·출발 `ARRIVAL_AT`)은 설정이 만드는 질문이라 이 조건에서는 없다. 직접 만든 날짜 질문의 답은 기간과 묶여 있지 않아 옮길 것이 없다. 저장 뒤에는 기존 기간 변경 경로가 그대로 돌아 일정표 날짜와 참가자 일정·홈 피드 버전이 따라오고(설정이 없어 신청서 쪽 재생성은 할 일이 없다), 그다음부터는 §5대로 잠긴다.
+- **이미 날짜 없이 신청을 받는 행사는 닫지 않는다.** 열려 있는 신청서는 닫는 시각 저장·수정 받기·닫기가 그대로 되고, 닫은 뒤 다시 열 때부터 날짜가 필요하다. 이런 행사는 (a)로 날짜를 넣는다.
+- 오류 코드는 일정표가 쓰는 `EVENT_PERIOD_REQUIRED`를 재사용했다(새 코드 없음). 계약은 [backend/docs/api.md](../../backend/docs/api.md) "행사"·"신청서". 서버 `OperatorEventCommandService.requirePeriodOpen`, `OperatorFormService.requirePeriodToOpen`, 화면 `EventRegistrationSetup`, 테스트 `ApplicationsNeedPeriodHttpIT`, `EventPeriodPatchHttpIT`, `EventInfoForm.test.tsx`.
+
 ## DEC-093 — 참가자 화면은 홈 화면에 추가할 수 있고, 서버에 닿지 않으면 이 휴대폰이 마지막으로 받은 홈·일정·공지·도착 QR을 보인다
 
 **Date:** 2026-12-03
