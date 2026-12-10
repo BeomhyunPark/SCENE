@@ -37,9 +37,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Public first submit. The form is opened with the existing activate command. A repeated phone
- * creates another participant. A missing event on the session route follows the public
- * event-missing code.
+ * Public first submit. The form is opened in a DRAFT event (DEC-111 §2). A repeated phone creates
+ * another participant. A missing event on the session route follows the public event-missing code.
  */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
@@ -95,12 +94,6 @@ class PublicApplicationSubmitHttpIT {
   void openSubmitStoresSourceAndTheSamePhoneIsTheSameParticipant() throws Exception {
     Held event = openEvent("Open owner");
     Opened form = createForm(event);
-    ok(
-        write(
-            post("/api/v1/operator/events/" + form.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}",
-            "req-activate"));
     ok(
         write(
             patch("/api/v1/operator/events/" + form.eventId + "/forms/" + form.formId),
@@ -243,12 +236,6 @@ class PublicApplicationSubmitHttpIT {
         400,
         "VALIDATION_FAILED");
 
-    ok(
-        write(
-            post("/api/v1/operator/events/" + form.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}",
-            "req-activate"));
     ok(
         write(
             patch("/api/v1/operator/events/" + form.eventId + "/forms/" + form.formId),
@@ -444,12 +431,6 @@ class PublicApplicationSubmitHttpIT {
     Opened form = createForm(event);
     String formPath = "/api/v1/operator/events/" + form.eventId + "/forms/" + form.formId;
     String noticePath = formPath + "/completion-notice";
-    ok(
-        write(
-            post("/api/v1/operator/events/" + form.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}",
-            "req-notice-activate"));
     ok(write(patch(formPath), event.owner, "{\"acceptingApplications\":true}", "req-notice-open"));
 
     String saved =

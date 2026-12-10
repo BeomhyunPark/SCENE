@@ -10,7 +10,6 @@ public record ParticipantCheckIn(
     String status, String code, boolean checkedIn, Instant checkedInAt) {
 
   static final String AVAILABLE = "AVAILABLE";
-  static final String NOT_STARTED = "NOT_STARTED";
   static final String ENDED = "ENDED";
   static final String NOT_ELIGIBLE = "NOT_ELIGIBLE";
 }

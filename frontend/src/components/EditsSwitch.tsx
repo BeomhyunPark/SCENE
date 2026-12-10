@@ -6,7 +6,7 @@ import { Switch } from "./Switch";
 /**
  * "신청 수정 받기" (DEC-078 §6, #427): whether participants may still change what they submitted,
  * apart from taking new applications. Closing applications keeps edits open; closing edits makes the
- * participant's 내 정보 read-only. Opening needs an ACTIVE event; an ended event takes no edits at all.
+ * participant's 내 정보 read-only. Opening needs an event that has not ended (DRAFT or ACTIVE, DEC-111).
  * Without `FORM_WRITE` the state is shown without the button. It sits under the 신청 열기·닫기 row in
  * the same block, divided by a line (#498).
  */
@@ -30,7 +30,6 @@ export function EditsSwitch({
   const [error, setError] = useState("");
   const ended = status === "ENDED" || status === "ARCHIVED" || pastEnd;
   const on = form.acceptingEdits && !ended;
-  const canOpen = status === "ACTIVE";
 
   async function change(next: boolean) {
     setError("");
@@ -62,12 +61,8 @@ export function EditsSwitch({
           aria-labelledby="registration-edits-title"
           checked={on}
           pending={pending}
-          disabled={!on && !canOpen}
           onChange={(next) => void change(next)}
         />
-      ) : null}
-      {canWrite && !ended && !on && !canOpen ? (
-        <p className="registration-setup__note">행사를 시작하면 수정을 받을 수 있어요.</p>
       ) : null}
       {error ? (
         <p className="registration-setup__alert" role="alert">
@@ -80,7 +75,7 @@ export function EditsSwitch({
 
 function failure(caught: unknown): string {
   if (isApiError(caught, "FORBIDDEN", "OVERRIDE_REQUIRED")) return "신청서를 바꿀 권한이 없어요.";
-  if (isApiError(caught, "INVALID_STATE_TRANSITION")) return "진행 중인 행사에서만 수정을 받을 수 있어요.";
+  if (isApiError(caught, "INVALID_STATE_TRANSITION")) return "끝난 행사에서는 수정을 받을 수 없어요.";
   if (isApiError(caught) && (caught.code === "RESOURCE_NOT_FOUND" || caught.status === 404)) return "신청서를 찾을 수 없어요.";
   return "저장하지 못했어요. 다시 시도해 주세요.";
 }

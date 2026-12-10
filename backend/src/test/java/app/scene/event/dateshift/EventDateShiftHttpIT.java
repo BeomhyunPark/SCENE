@@ -180,8 +180,18 @@ class EventDateShiftHttpIT {
     assertThat(detail.get("shiftDays").asInt()).isEqualTo(35);
     assertThat(detail.get("movedAnswers").asInt()).isEqualTo(2);
     assertThat(detail.get("notified").asInt()).isEqualTo(2);
-    JsonNode line = f.operatorRead("/history").get("items").get(0);
-    assertThat(line.get("kind").asString()).isEqualTo("EVENT_DATES_SHIFTED");
+    // The ACTIVE event also went back to DRAFT (DEC-111 §7) in the same save, so two lines share
+    // the instant; each is found by its kind.
+    JsonNode line = null;
+    List<String> kinds = new ArrayList<>();
+    for (JsonNode item : f.operatorRead("/history").get("items")) {
+      kinds.add(item.get("kind").asString());
+      if (line == null && "EVENT_DATES_SHIFTED".equals(item.get("kind").asString())) {
+        line = item;
+      }
+    }
+    assertThat(kinds).contains("EVENT_DATES_SHIFTED", "EVENT_RETURNED_TO_DRAFT");
+    assertThat(line).isNotNull();
     assertThat(line.get("category").asString()).isEqualTo("PUBLICATION");
     assertThat(line.get("changedFields").toString())
         .isEqualTo("[\"2027-01-22~2027-01-24\",\"2027-02-26~2027-02-28\"]");
@@ -609,7 +619,7 @@ class EventDateShiftHttpIT {
     }
   }
 
-  /** An event of 2027-01-22..24 with the setup saved, started, and taking applications. */
+  /** An event of 2027-01-22..24 with the setup saved, ACTIVE, and taking applications. */
   private Form openForm(String ownerName) throws Exception {
     Held event = openEvent(ownerName);
     jdbc.update(
@@ -621,8 +631,12 @@ class EventDateShiftHttpIT {
     String formId =
         json.readTree(created(write(post(forms), event.owner, "{}"))).get("formId").asString();
     ok(write(put(forms + "/" + formId + "/setup"), event.owner, SETUP));
-    ok(write(post(eventPath(event, "/activate")), event.owner, "{\"expectedLifecycleVersion\":0}"));
     ok(write(patch(forms + "/" + formId), event.owner, "{\"acceptingApplications\":true}"));
+    // Opening no longer starts the event (DEC-111); the check-in case needs it ACTIVE, as the old
+    // activate left it.
+    jdbc.update(
+        "UPDATE events SET lifecycle_status = 'ACTIVE', lifecycle_version = 1 WHERE id = ?",
+        event.eventId);
     return new Form(
         event, formId, json.readTree(ok(get(forms + "/" + formId).cookie(event.owner))));
   }

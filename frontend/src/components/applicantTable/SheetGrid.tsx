@@ -19,10 +19,12 @@ import type { TableRow } from "../../api/applications";
 import { cellKey, type CellFormat } from "../../api/rosterSheet";
 import { address, columnLetter, formulaRefs, FUNCTION_NAMES, pointRef, quoteSheet, REF_COLORS, refColorIndexes, shiftFormula, type RefMark } from "./formula";
 import type { FormulaDraft, Point, PointFrom, Pointing } from "./pointing";
+import { fitHeight, fitWidth, textMeasure } from "./fitSize";
 import {
   editedText,
   isAdded,
   isEdited,
+  clampHeight,
   clampWidth,
   defaultWidth,
   groupRows,
@@ -31,7 +33,7 @@ import {
   type Density,
   type Sort,
 } from "./model";
-import { fillSeries, isOperatorColumn, parseAddress, parseClipboard, participantKey, type SheetRowRef, type Workbook } from "./sheet";
+import { fillSeries, isOperatorColumn, operatorKey, parseAddress, parseClipboard, participantKey, type SheetRowRef, type Workbook } from "./sheet";
 import type { CellWrite, SheetEditor } from "./useRosterSheet";
 import { FILL_COLORS, TEXT_COLORS } from "./sheetPalette";
 import "./SheetGrid.css";
@@ -76,6 +78,7 @@ export function SheetGrid({
   summaryRows,
   sorts,
   widths,
+  heights,
   density,
   groupBy,
   freeze,
@@ -83,6 +86,8 @@ export function SheetGrid({
   onFreeze,
   onSort,
   onResize,
+  onResizeColumns,
+  onResizeRows,
   onOpen,
   onEdit,
   onHide,
@@ -105,6 +110,8 @@ export function SheetGrid({
   summaryRows: TableRow[];
   sorts: Sort[];
   widths: Record<string, number>;
+  /** Row heights in px by row key; a row not listed has the density's height. */
+  heights: Record<string, number>;
   density: Density;
   groupBy: ColumnDef | null;
   freeze: Freeze;
@@ -112,6 +119,10 @@ export function SheetGrid({
   onFreeze: (freeze: Freeze) => void;
   onSort: (id: string, add: boolean, dir?: "asc" | "desc" | null) => void;
   onResize: (id: string, width: number) => void;
+  /** Several column widths at once (fit to content, or one drag over a selection). */
+  onResizeColumns: (widths: Record<string, number>) => void;
+  /** Several row heights at once, by row key. */
+  onResizeRows: (heights: Record<string, number>) => void;
   onOpen: (row: TableRow) => void;
   onEdit?: (row: TableRow) => void;
   onHide: (id: string) => void;
@@ -126,8 +137,9 @@ export function SheetGrid({
   onRules: (colId: string | null) => void;
   /**
    * A free tab (#855): only its own rows and columns, every cell typed into. Column headers are
-   * letters; sorting, filters, hidden columns, conditional formats and the totals line belong to the
-   * participant sheet and are left out.
+   * letters; hidden columns, conditional formats and the totals line belong to the participant
+   * sheet and are left out. Sorting and filters are the tab's own (tabFilter.ts) and only change
+   * which of `operatorRows` are drawn where.
    */
   free?: boolean;
   /** The grid's name for screen readers. */
@@ -143,13 +155,14 @@ export function SheetGrid({
   const [menu, setMenu] = useState<Menu>(null);
   const [notice, setNotice] = useState("");
   const [dragWidths, setDragWidths] = useState<Record<string, number>>({});
+  const [dragHeights, setDragHeights] = useState<Record<string, number>>({});
   const [dragColumn, setDragColumn] = useState<string | null>(null);
   const body = useRef<HTMLTableSectionElement>(null);
   const head = useRef<HTMLTableSectionElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const focusAfterMove = useRef(false);
-  const clip = useRef<{ text: string; raw: string[][]; origin: Cell } | null>(null);
-  const barInput = useRef<HTMLInputElement>(null);
+  const clip = useRef<{ text: string; raw: string[][]; origin: Cell; cut: boolean } | null>(null);
+  const barInput = useRef<HTMLTextAreaElement>(null);
   /** Where the caret goes in the editor after a reference was clicked into it. */
   const caretAfter = useRef<number | null>(null);
   const [port, setPort] = useState({ top: 0, height: 0 });
@@ -182,6 +195,14 @@ export function SheetGrid({
   const [rangeRows, setRangeRows] = useState(rows);
   if (rangeRows !== rows) {
     setRangeRows(rows);
+    // The same rows in a new array (a width or height was saved to the address) keep the selection.
+    if (rangeRows.length !== rows.length || rangeRows.some((row, i) => row !== rows[i])) setAnchor(null);
+  }
+  // A free tab (#855) has no participant rows: its range follows which tab rows are drawn in what order.
+  const shownOrder = free ? flat.map((ref) => ref.key).join("|") : "";
+  const [rangeOrder, setRangeOrder] = useState(shownOrder);
+  if (rangeOrder !== shownOrder) {
+    setRangeOrder(shownOrder);
     setAnchor(null);
   }
 
@@ -194,11 +215,11 @@ export function SheetGrid({
     let y = 0;
     for (const line of lines) {
       out.push(y);
-      y += line.kind === "group" ? GROUP_H : rowH;
+      y += line.kind === "group" ? GROUP_H : (dragHeights[line.ref.key] ?? heights[line.ref.key] ?? rowH);
     }
     out.push(y);
     return out;
-  }, [lines, rowH]);
+  }, [lines, rowH, heights, dragHeights]);
   const lineOfRow = useMemo(() => {
     const map: number[] = [];
     lines.forEach((line, at) => {
@@ -351,14 +372,14 @@ export function SheetGrid({
       const shown: string[] = [];
       const typed: string[] = [];
       for (let c = range.left; c <= range.right; c++) {
-        shown.push(displayOf(r, c).replace(/[\t\r\n]+/g, " "));
+        shown.push(clipboardCell(displayOf(r, c)));
         typed.push(rawOf(r, c));
       }
       lines.push(shown.join("\t"));
       raw.push(typed);
     }
     const text = lines.join("\n");
-    clip.current = { text, raw, origin: { r: range.top, c: range.left } };
+    clip.current = { text, raw, origin: { r: range.top, c: range.left }, cut };
     try {
       await navigator.clipboard.writeText(text);
       const size = `${range.bottom - range.top + 1}행 ${range.right - range.left + 1}열`;
@@ -387,12 +408,12 @@ export function SheetGrid({
 
   function paste(text: string) {
     let grid = parseClipboard(text);
-    // Our own copy keeps formulas, moved to where they land.
+    // Our own copy keeps formulas, moved to where they land; a cut keeps its references, as in Sheets.
     if (clip.current && clip.current.text === text) {
-      const { raw, origin } = clip.current;
+      const { raw, origin, cut } = clip.current;
       grid = raw.map((line, dr) =>
         line.map((value, dc) => {
-          if (!value.startsWith("=")) return value;
+          if (cut || !value.startsWith("=")) return value;
           const from = { r: origin.r + dr, c: origin.c + dc };
           return shiftFormula(value, cur.c + dc - from.c, rowNumber(cur.r + dr) - rowNumber(from.r));
         }),
@@ -473,6 +494,30 @@ export function SheetGrid({
     formatRange({ [flag]: !activeFormat?.[flag] });
   }
 
+  /**
+   * Ctrl+arrow, as in Sheets: inside a run of filled cells to its last one, otherwise to the next
+   * filled cell, or to the edge of the sheet when there is none.
+   */
+  function jump(dr: number, dc: number): Cell {
+    const filled = (r: number, c: number) => displayOf(r, c).trim() !== "";
+    const inside = (r: number, c: number) => r >= 0 && r <= lastRow && c >= 0 && c <= lastCol;
+    let r = cur.r + dr;
+    let c = cur.c + dc;
+    if (!inside(r, c)) return cur;
+    if (filled(cur.r, cur.c) && filled(r, c)) {
+      while (inside(r + dr, c + dc) && filled(r + dr, c + dc)) {
+        r += dr;
+        c += dc;
+      }
+      return { r, c };
+    }
+    while (inside(r + dr, c + dc) && !filled(r, c)) {
+      r += dr;
+      c += dc;
+    }
+    return { r, c };
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (flat.length === 0 || columns.length === 0) return;
     // Keys belong to the cells; the toolbar, the formula bar, headers and the editor handle their own.
@@ -482,10 +527,10 @@ export function SheetGrid({
     const extend = event.shiftKey;
     const key = event.key;
     const keys: Record<string, () => void> = {
-      ArrowUp: () => move({ r: ctrl ? 0 : cur.r - 1, c: cur.c }, extend),
-      ArrowDown: () => move({ r: ctrl ? lastRow : cur.r + 1, c: cur.c }, extend),
-      ArrowLeft: () => move({ r: cur.r, c: ctrl ? 0 : cur.c - 1 }, extend),
-      ArrowRight: () => move({ r: cur.r, c: ctrl ? lastCol : cur.c + 1 }, extend),
+      ArrowUp: () => move(ctrl ? jump(-1, 0) : { r: cur.r - 1, c: cur.c }, extend),
+      ArrowDown: () => move(ctrl ? jump(1, 0) : { r: cur.r + 1, c: cur.c }, extend),
+      ArrowLeft: () => move(ctrl ? jump(0, -1) : { r: cur.r, c: cur.c - 1 }, extend),
+      ArrowRight: () => move(ctrl ? jump(0, 1) : { r: cur.r, c: cur.c + 1 }, extend),
       PageUp: () => move({ r: cur.r - PAGE_STEP, c: cur.c }, extend),
       PageDown: () => move({ r: cur.r + PAGE_STEP, c: cur.c }, extend),
       Home: () => move({ r: ctrl ? 0 : cur.r, c: 0 }, extend),
@@ -569,28 +614,101 @@ export function SheetGrid({
     return dragWidths[column.id] ?? widths[column.id] ?? defaultWidth(column);
   }
 
+  /** The columns a size change on `column` covers: the selected whole columns when it is one of them. */
+  function columnsFor(column: ColumnDef): ColumnDef[] {
+    const c = columns.indexOf(column);
+    const whole = range.top === 0 && range.bottom === lastRow;
+    return whole && c >= range.left && c <= range.right ? columns.slice(range.left, range.right + 1) : [column];
+  }
+
+  /** The rows a size change on row `index` covers: the selected whole rows when it is one of them. */
+  function rowsFor(index: number): SheetRowRef[] {
+    const whole = range.left === 0 && range.right === lastCol;
+    const at = whole && index >= range.top && index <= range.bottom ? range_(range.top, range.bottom) : [index];
+    return at.map((i) => flat[i]).filter(Boolean);
+  }
+
+  function rowHeight(ref: SheetRowRef): number {
+    return dragHeights[ref.key] ?? heights[ref.key] ?? rowH;
+  }
+
   function startResize(column: ColumnDef, event: ReactPointerEvent<HTMLSpanElement>) {
     event.preventDefault();
     event.stopPropagation();
     const startX = event.clientX;
     const startWidth = width(column);
+    const targets = columnsFor(column);
     let latest = startWidth;
     const onMoveEvent = (moveEvent: PointerEvent) => {
       latest = clampWidth(startWidth + moveEvent.clientX - startX);
-      setDragWidths((before) => ({ ...before, [column.id]: latest }));
+      setDragWidths((before) => ({ ...before, ...Object.fromEntries(targets.map((target) => [target.id, latest])) }));
     };
     const onUp = () => {
       window.removeEventListener("pointermove", onMoveEvent);
       window.removeEventListener("pointerup", onUp);
       setDragWidths((before) => {
         const next = { ...before };
-        delete next[column.id];
+        for (const target of targets) delete next[target.id];
         return next;
       });
-      if (latest !== startWidth) onResize(column.id, latest);
+      if (latest === startWidth) return;
+      if (targets.length === 1) onResize(column.id, latest);
+      else onResizeColumns(Object.fromEntries(targets.map((target) => [target.id, latest])));
     };
     window.addEventListener("pointermove", onMoveEvent);
     window.addEventListener("pointerup", onUp);
+  }
+
+  /** Dragging a row number's lower edge sets that row, or every selected row, to one height. */
+  function startRowResize(index: number, event: ReactPointerEvent<HTMLSpanElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    const ref = flat[index];
+    if (!ref) return;
+    const startY = event.clientY;
+    const startHeight = rowHeight(ref);
+    const targets = rowsFor(index);
+    let latest = startHeight;
+    const onMoveEvent = (moveEvent: PointerEvent) => {
+      latest = clampHeight(startHeight + moveEvent.clientY - startY);
+      setDragHeights((before) => ({ ...before, ...Object.fromEntries(targets.map((target) => [target.key, latest])) }));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMoveEvent);
+      window.removeEventListener("pointerup", onUp);
+      setDragHeights((before) => {
+        const next = { ...before };
+        for (const target of targets) delete next[target.key];
+        return next;
+      });
+      if (latest !== startHeight) onResizeRows(Object.fromEntries(targets.map((target) => [target.key, latest])));
+    };
+    window.addEventListener("pointermove", onMoveEvent);
+    window.addEventListener("pointerup", onUp);
+  }
+
+  /** Double click on a column edge: as wide as the longest cell or header, for every selected column. */
+  function fitColumns(column: ColumnDef) {
+    const measure = textMeasure(sheet.current?.querySelector("tbody td") ?? sheet.current);
+    const next: Record<string, number> = {};
+    for (const target of columnsFor(column)) {
+      const texts = flat.map((ref) => shownText(book, ref, target));
+      next[target.id] = fitWidth(texts, free ? columnLetter(columns.indexOf(target)) : target.label, measure, target.type === "person" ? 44 : 0);
+    }
+    onResizeColumns(next);
+  }
+
+  /** Double click on a row number's lower edge: tall enough for its lines, for every selected row. */
+  function fitRows(index: number) {
+    const measure = textMeasure(sheet.current?.querySelector("tbody td") ?? sheet.current);
+    const next: Record<string, number> = {};
+    for (const ref of rowsFor(index)) {
+      next[ref.key] = fitHeight(
+        columns.map((column) => ({ text: shownText(book, ref, column), width: width(column) })),
+        measure,
+      );
+    }
+    onResizeRows(next);
   }
 
   function startFill(event: ReactPointerEvent<HTMLSpanElement>) {
@@ -759,6 +877,32 @@ export function SheetGrid({
     window.addEventListener("mouseup", onUp);
   }
 
+  /** Dragging from a row number selects whole rows down or up to the row under the pointer. */
+  function startRowDrag(start: number) {
+    const onMoveEvent = (moveEvent: MouseEvent) => {
+      if ((moveEvent.buttons & 1) === 0) {
+        onUp();
+        return;
+      }
+      const scroller = sheet.current;
+      if (!scroller) return;
+      const box = scroller.getBoundingClientRect();
+      if (moveEvent.clientY > box.bottom - 16) scroller.scrollTop += 24;
+      else if (moveEvent.clientY < box.top + headH) scroller.scrollTop -= 24;
+      const el = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)?.closest<HTMLElement>("tbody tr[data-row]");
+      if (!el || !scroller.contains(el)) return;
+      const r = Number(el.dataset.row);
+      setAnchor({ r: start, c: 0 });
+      setActive({ r, c: lastCol });
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMoveEvent);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMoveEvent);
+    window.addEventListener("mouseup", onUp);
+  }
+
   // The caret goes right after a reference clicked into the editor, which keeps the focus.
   useLayoutEffect(() => {
     const at = caretAfter.current;
@@ -867,8 +1011,12 @@ export function SheetGrid({
   }, [refMarks, livePoint, flat, columns.length, remote, pointing?.tabName]);
 
   // Stable handlers so a memoized row re-renders only when its own cells change.
-  type Handlers = { pick: (r: number, c: number, extend: boolean, event: ReactMouseEvent) => void; open: (r: number, c: number) => void };
-  const handlers = useRef<Handlers>({ pick: () => {}, open: () => {} });
+  type Handlers = {
+    pick: (r: number, c: number, extend: boolean, event: ReactMouseEvent) => void;
+    pickRow: (index: number, extend: boolean) => void;
+    open: (r: number, c: number) => void;
+  };
+  const handlers = useRef<Handlers>({ pick: () => {}, pickRow: () => {}, open: () => {} });
   useLayoutEffect(() => {
     handlers.current.pick = (r, c, extend, event) => {
       // While a formula is typed, a click puts the cell's address in it, or moves the one it just put there (#946).
@@ -889,6 +1037,15 @@ export function SheetGrid({
       // A press on a cell (not on the row numbers, not a right click) drags out a range.
       if (!extend && event.type === "mousedown" && (event.currentTarget as HTMLElement).dataset.r !== undefined) startDrag({ r, c });
     };
+    // A row number selects the whole row; Shift extends from the row where the last selection began.
+    handlers.current.pickRow = (index, extend) => {
+      if (editing) commitEdit();
+      setMenu(null);
+      const wholeRows = !!anchor && anchor.c === 0 && cur.c === lastCol;
+      setAnchor({ r: extend ? (wholeRows ? anchor.r : cur.r) : index, c: 0 });
+      setActive({ r: index, c: lastCol });
+      if (!extend) startRowDrag(index);
+    };
     handlers.current.open = (r, c) => {
       // A double click while pointing is two clicks into the formula, not a new edit.
       if (remote || editing?.text.startsWith("=")) return;
@@ -901,6 +1058,7 @@ export function SheetGrid({
     };
   });
   const pick = useCallback((r: number, c: number, extend: boolean, event: ReactMouseEvent) => handlers.current.pick(r, c, extend, event), []);
+  const pickRow = useCallback((index: number, extend: boolean) => handlers.current.pickRow(index, extend), []);
   const open = useCallback((r: number, c: number) => handlers.current.open(r, c), []);
   const menuAt = useCallback((kind: "row" | "cell", r: number, c: number, event: ReactMouseEvent) => {
     event.preventDefault();
@@ -917,6 +1075,7 @@ export function SheetGrid({
     });
   }
   const frozenStyle = (c: number) => (c < frozenCols ? { left: lefts[c] } : undefined);
+  const frozenRight = frozenCols > 0 ? lefts[frozenCols - 1] + width(columns[frozenCols - 1]) : GUTTER;
 
   const total = GUTTER + columns.reduce((sum, column) => sum + width(column), 0);
   const activeRef = flat[cur.r];
@@ -942,7 +1101,8 @@ export function SheetGrid({
         overlay={editor.overlay}
         lefts={lefts}
         frozenCols={frozenCols}
-        stickyTop={frozenAt === null ? null : headH + frozenAt * rowH}
+        height={dragHeights[ref.key] ?? heights[ref.key] ?? null}
+        stickyTop={frozenAt === null ? null : headH + offsets[frozenAt]}
         activeC={cur.r === index ? cur.c : -1}
         selLeft={(multi || fillArea) && inRange ? range.left : -1}
         selRight={(multi || fillArea) && inRange ? range.right : -1}
@@ -954,6 +1114,9 @@ export function SheetGrid({
         marks={rowMarks.get(index) ?? NO_MARKS}
         colors={editing && editing.r === index && !editing.bar ? refMarks : null}
         onPick={pick}
+        onPickRow={pickRow}
+        onRowResize={startRowResize}
+        onRowFit={fitRows}
         onOpen={open}
         onMenu={menuAt}
         onFillStart={startFill}
@@ -1078,10 +1241,12 @@ export function SheetGrid({
           fx
         </span>
         <span className="sheet-bar__field">
-          <input
+          {/* A textarea, so line breaks in a cell survive an edit here (Alt+Enter adds one). */}
+          <textarea
             ref={barInput}
             className={barColors ? "sheet-bar__input has-colors" : "sheet-bar__input"}
             aria-label="수식 입력줄"
+            rows={1}
             value={barText}
             readOnly={!!barLocked}
             title={barLocked ?? undefined}
@@ -1097,14 +1262,18 @@ export function SheetGrid({
             onKeyDown={(event) => {
               if (remote && pointing) {
                 // A formula from another tab is saved, or dropped, back on its own tab.
-                if (event.key === "Enter" || event.key === "Tab" || event.key === "Escape") {
+                if ((event.key === "Enter" && !event.altKey) || event.key === "Tab" || event.key === "Escape") {
                   event.preventDefault();
                   pointing.endDraft(event.key === "Escape" ? "cancel" : "commit");
                 }
                 return;
               }
               if (!editing) return;
-              if (event.key === "Enter") {
+              if (event.key === "Enter" && event.altKey) {
+                event.preventDefault();
+                const text = breakAtCaret(event.currentTarget);
+                setEditing((before) => (before ? { ...before, text, point: null } : before));
+              } else if (event.key === "Enter") {
                 event.preventDefault();
                 commitEdit({ r: cur.r + 1, c: cur.c });
               } else if (event.key === "Escape") {
@@ -1121,7 +1290,12 @@ export function SheetGrid({
         </span>
       </div>
 
-      <div ref={sheet} className={`roster__sheet roster__sheet--${density} sheet-scroll`}>
+      <div
+        ref={sheet}
+        className={`roster__sheet roster__sheet--${density} sheet-scroll`}
+        // A cell moved to by keys scrolls clear of the frozen header, rows and columns.
+        style={{ scrollPaddingTop: headH + frozenRows * rowH, scrollPaddingLeft: frozenRight }}
+      >
         <table
           className={`roster__table roster__table--${density} sheet-table`}
           role="grid"
@@ -1173,6 +1347,7 @@ export function SheetGrid({
                     setMenu({ kind: "column", c, r: cur.r, x: event.clientX, y: event.clientY });
                   }}
                   onResizeStart={(event) => startResize(column, event)}
+                  onResizeFit={() => fitColumns(column)}
                   onResizeKey={(delta) => onResize(column.id, clampWidth(width(column) + delta))}
                   onDragStart={() => setDragColumn(column.id)}
                   onDragEnd={() => setDragColumn(null)}
@@ -1278,7 +1453,10 @@ export function SheetGrid({
           onCopy={() => void copy()}
           onCut={() => void copy(true)}
           onClear={clearValues}
-          operatorIndex={(id) => operatorRows.findIndex((ref) => ref.kind === "operator" && ref.id === id)}
+          operatorIndex={(id) =>
+            // A free tab's rows can be filtered or sorted: a new row goes by the row's place in the tab itself.
+            free ? (book.layout.rowAt.get(operatorKey(id)) ?? -1) : operatorRows.findIndex((ref) => ref.kind === "operator" && ref.id === id)
+          }
         />
       ) : null}
 
@@ -1347,6 +1525,12 @@ function swallowNextClick() {
     },
     { once: true },
   );
+}
+
+/** The text a cell shows, for measuring it when a column or row is fit to its content. */
+function shownText(book: Workbook, ref: SheetRowRef, column: ColumnDef): string {
+  if (ref.kind === "operator" || isOperatorColumn(column.id)) return book.display(ref.key, column.id);
+  return ref.kind === "participant" ? column.text(ref.row) : "";
 }
 
 function range_(a: number, b: number): number[] {
@@ -1566,6 +1750,12 @@ function SheetMenu({
           {item("왼쪽에 열 삽입", () => editor.addColumn(leftOf(column.id)), !may)}
           {item("오른쪽에 열 삽입", () => editor.addColumn(column.id), !may)}
           <hr />
+          {item("오름차순 정렬 (가→하)", () => onSort("asc"))}
+          {item("내림차순 정렬 (하→가)", () => onSort("desc"))}
+          {sorted ? item("정렬 해제", () => onSort(null)) : null}
+          {item("필터", () => onFilter())}
+          {filtered ? item("필터 해제", () => onFilter(true)) : null}
+          <hr />
           {item(`${letter}열 삭제`, () => {
             if (window.confirm(`${letter}열과 그 안의 값을 지울까요? Ctrl+Z로 되돌릴 수 있어요.`)) editor.deleteColumn(column.id);
           }, !may)}
@@ -1663,6 +1853,7 @@ const SheetLine = memo(function SheetLine({
   overlay,
   lefts,
   frozenCols,
+  height,
   stickyTop,
   activeC,
   selLeft,
@@ -1675,6 +1866,9 @@ const SheetLine = memo(function SheetLine({
   marks,
   colors,
   onPick,
+  onPickRow,
+  onRowResize,
+  onRowFit,
   onOpen,
   onMenu,
   onFillStart,
@@ -1691,6 +1885,8 @@ const SheetLine = memo(function SheetLine({
   overlay: Map<string, string>;
   lefts: number[];
   frozenCols: number;
+  /** The row's own height when it was resized. */
+  height: number | null;
   stickyTop: number | null;
   activeC: number;
   selLeft: number;
@@ -1706,6 +1902,9 @@ const SheetLine = memo(function SheetLine({
   /** The references of the formula typed in a cell of this row, to colour its text. */
   colors: { marks: RefMark[]; colors: number[] } | null;
   onPick: (r: number, c: number, extend: boolean, event: ReactMouseEvent) => void;
+  onPickRow: (index: number, extend: boolean) => void;
+  onRowResize: (index: number, event: ReactPointerEvent<HTMLSpanElement>) => void;
+  onRowFit: (index: number) => void;
   onOpen: (r: number, c: number) => void;
   onMenu: (kind: "row" | "cell", r: number, c: number, event: ReactMouseEvent) => void;
   onFillStart: (event: ReactPointerEvent<HTMLSpanElement>) => void;
@@ -1719,23 +1918,37 @@ const SheetLine = memo(function SheetLine({
   return (
     <tr
       data-line
+      data-row={index}
       aria-rowindex={index + 2}
       aria-selected={selLeft >= 0 ? true : undefined}
-      className={[refRow.kind === "operator" ? "sheet-row--operator" : "", stickyTop !== null ? "sheet-row--frozen" : ""].filter(Boolean).join(" ") || undefined}
+      className={
+        [refRow.kind === "operator" ? "sheet-row--operator" : "", stickyTop !== null ? "sheet-row--frozen" : "", height !== null ? "sheet-row--sized" : ""]
+          .filter(Boolean)
+          .join(" ") || undefined
+      }
+      style={height !== null ? ({ "--row-h": `${height}px` } as CSSProperties) : undefined}
     >
       <th
         scope="row"
-        className="sheet-gutter roster__sticky"
+        className={selLeft === 0 && selRight === columns.length - 1 ? "sheet-gutter roster__sticky is-selected" : "sheet-gutter roster__sticky"}
         style={top !== undefined ? { top } : undefined}
         onMouseDown={(event) => {
           if (event.button !== 0) return;
-          onPick(index, 0, false, event);
-          onPick(index, columns.length - 1, true, event);
+          onPickRow(index, event.shiftKey);
         }}
         onContextMenu={(event) => onMenu("row", index, 0, event)}
         title={refRow.kind === "operator" ? "운영 줄: 운영자만 보는 행" : undefined}
       >
         {refRow.number}
+        <span
+          className="sheet-row-resize"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label={`${refRow.number}행 높이`}
+          onMouseDown={(event) => event.stopPropagation()}
+          onPointerDown={(event) => onRowResize(index, event)}
+          onDoubleClick={() => onRowFit(index)}
+        />
       </th>
       {columns.map((column, c) => {
         const key = cellKey(refRow.key, column.id);
@@ -1801,6 +2014,7 @@ function HeaderCell({
   onSelect,
   onMenu,
   onResizeStart,
+  onResizeFit,
   onResizeKey,
   onDragStart,
   onDragEnd,
@@ -1823,6 +2037,7 @@ function HeaderCell({
   onSelect: (extend: boolean) => void;
   onMenu: (event: ReactMouseEvent) => void;
   onResizeStart: (event: ReactPointerEvent<HTMLSpanElement>) => void;
+  onResizeFit: () => void;
   onResizeKey: (delta: number) => void;
   onDragStart: () => void;
   onDragEnd: () => void;
@@ -1871,9 +2086,21 @@ function HeaderCell({
         {letter}
       </button>
       {free ? (
-        <button type="button" className="sheet-head__menu" aria-label={`${letter}열 메뉴`} onClick={onMenu}>
-          ▾
-        </button>
+        <>
+          {sort || filtered ? (
+            <span className="sheet-head__marks">
+              {sort ? <span aria-label={sort.dir === "asc" ? "오름차순" : "내림차순"}>{sort.dir === "asc" ? "▲" : "▼"}</span> : null}
+              {filtered ? (
+                <svg className="sheet-head__filtered" viewBox="0 0 12 12" width="12" height="12" role="img" aria-label="필터 걸림">
+                  <path d="M1 2h10L7 6.5V10L5 11V6.5z" fill="currentColor" />
+                </svg>
+              ) : null}
+            </span>
+          ) : null}
+          <button type="button" className="sheet-head__menu" aria-label={`${letter}열 메뉴`} onClick={onMenu}>
+            ▾
+          </button>
+        </>
       ) : (
       <span className="sheet-head__main">
         <button
@@ -1908,6 +2135,7 @@ function HeaderCell({
         aria-valuemax={640}
         tabIndex={0}
         onPointerDown={onResizeStart}
+        onDoubleClick={onResizeFit}
         onKeyDown={(event) => {
           if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
             event.preventDefault();
@@ -2031,9 +2259,11 @@ function DataCell({
     },
     onDoubleClick: () => onOpen(r, c),
   };
-  const fillHandle = (
+  const handleBox = handle ? <span className="sheet-handle" aria-hidden="true" onPointerDown={onFillStart} /> : null;
+  // Most cells carry neither: no extra nodes for them.
+  const fillHandle = marks.length === 0 ? handleBox : (
     <>
-      {handle ? <span className="sheet-handle" aria-hidden="true" onPointerDown={onFillStart} /> : null}
+      {handleBox}
       {marks.map((mark, at) => (
         <span
           key={at}
@@ -2077,7 +2307,7 @@ function DataCell({
             }
             if (event.key === "Enter" && event.altKey) {
               event.preventDefault();
-              onEditChange(editing.text + "\n");
+              onEditChange(breakAtCaret(event.currentTarget));
               return;
             }
             onEditKey(event);
@@ -2179,6 +2409,19 @@ function DataCell({
       {fillHandle}
     </td>
   );
+}
+
+/** A cell for the clipboard: with a tab or line break it is quoted, so Sheets and Excel keep it one cell. */
+function clipboardCell(text: string): string {
+  return /[\t\r\n]/.test(text) || text.startsWith('"') ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** Puts a line break at the caret of a cell editor and returns the new text; the caret follows it. */
+function breakAtCaret(field: HTMLTextAreaElement): string {
+  const { value, selectionStart, selectionEnd } = field;
+  const at = selectionStart + 1;
+  requestAnimationFrame(() => field.setSelectionRange(at, at));
+  return value.slice(0, selectionStart) + "\n" + value.slice(selectionEnd);
 }
 
 /** 조장 mark: a small star, spoken as "조장" (the group cell's text reads "2조 · 조장" for copy and search). */

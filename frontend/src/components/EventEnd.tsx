@@ -117,15 +117,6 @@ function EndBody({
   if (!fromSettings) {
     return <Navigate to={`/events/${event.eventId}/settings`} replace />;
   }
-  if (event.lifecycleStatus !== "ACTIVE") {
-    return shell(
-      <>
-        <h2 className="event-flow__title">지금은 종료할 수 없어요</h2>
-        <p className="event-flow__body">진행 중인 행사만 종료할 수 있어요.</p>
-      </>,
-      <BackLink to={`/events/${event.eventId}/settings`} label="행사 설정" />,
-    );
-  }
   if (failed === "conflict") {
     return shell(
       <>
@@ -164,7 +155,7 @@ function EndBody({
           {warning === null ? "행사 종료" : "그래도 종료"}
         </Button>
         <Button type="button" variant="secondary" size={40} onClick={stay}>
-          계속 운영하기
+          {event.lifecycleStatus === "DRAFT" ? "그대로 두기" : "계속 운영하기"}
         </Button>
       </div>
     </>,

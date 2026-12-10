@@ -138,6 +138,13 @@
   --color-shadow-sticky: rgb(11 26 30 / 10%);
   --color-shadow-color: #0b1a1e;
 
+  /* 컨트롤 높이 (#913, 2026-12-10 사용자 결정): 버튼·아이콘 버튼·입력 칸·검색 칸·선택 칸·스테퍼·날짜 칸은 기본,
+     표·목록 행 안의 버튼·칩·전환 안쪽 칸·시트 툴바 같은 촘촘한 자리는 작게. 둥글기는 --scene-control-radius.
+     높이를 바꾸려면 여기 한 줄만 고친다. 손가락 화면도 보이는 높이는 같고 누르는 자리만 넓힌다. */
+  --scene-control-height: 32px;
+  --scene-control-height-s: 28px;
+  --scene-control-radius: 8px;
+
   --scene-display: 700 28px/36px "Noto Sans KR", sans-serif;
   --scene-heading-l: 700 24px/32px "Noto Sans KR", sans-serif;
   --scene-heading-m: 700 20px/28px "Noto Sans KR", sans-serif;

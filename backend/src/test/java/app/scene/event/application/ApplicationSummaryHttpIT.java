@@ -178,7 +178,7 @@ class ApplicationSummaryHttpIT {
             "shuttle",
             "carpool",
             "mobility");
-    assertThat(s.get("eventStatus").asString()).isEqualTo("ACTIVE");
+    assertThat(s.get("eventStatus").asString()).isEqualTo("DRAFT");
     assertThat(s.get("formId").asString()).isEqualTo(form.formId);
     assertThat(s.get("fromSetup").booleanValue()).isTrue();
     assertThat(s.get("total").asLong()).isEqualTo(6);
@@ -537,11 +537,6 @@ class ApplicationSummaryHttpIT {
   }
 
   private Form open(Held event, String formId) throws Exception {
-    ok(
-        write(
-            post("/api/v1/operator/events/" + event.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}"));
     String path = forms(event) + "/" + formId;
     ok(write(patch(path), event.owner, "{\"acceptingApplications\":true}"));
     return new Form(

@@ -457,8 +457,8 @@
   flex: 1 0 auto;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
-  padding: 6px 12px;
+  min-height: var(--scene-control-height);
+  padding: 0 12px;
   border: 1px solid var(--color-chip-default-border);
   border-radius: 8px;
   background: var(--color-chip-default-bg);
@@ -520,7 +520,7 @@
 
 .event-home__select {
   box-sizing: border-box;
-  height: 44px;
+  height: var(--scene-control-height);
   padding: 0 12px;
   color: var(--color-text-primary);
   font: var(--scene-body-m);
@@ -829,6 +829,63 @@
   padding: 16px 20px;
   border-radius: 8px;
   background: var(--color-bg-brand-subtle);
+}
+
+/* 행사 운영 시작 on the first day (DEC-111 §8): the one large thing on top of the home, for the event Owner. */
+.event-home__start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 24px;
+  border: 1px solid var(--color-border-selected);
+  border-radius: 8px;
+  background: var(--color-bg-brand-subtle);
+}
+
+.event-home__start-title {
+  margin: 0;
+  font: var(--scene-heading-s);
+  letter-spacing: 0;
+}
+
+.event-home__start .event-home__support {
+  margin-top: 4px;
+}
+
+.event-home__start-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.event-home__start-error {
+  margin: 0;
+  color: var(--color-danger-fg);
+  font: var(--scene-body-s);
+}
+
+.event-home__start-note {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  letter-spacing: 0;
+}
+
+@media (max-width: 560px) {
+  .event-home__start {
+    padding: 20px;
+  }
+
+  .event-home__start-action {
+    width: 100%;
+    align-items: stretch;
+  }
 }
 
 .event-home__ended .event-home__support {

@@ -72,8 +72,8 @@ function Edit({ event, spaceName, applicationId }: { event: EventDetail; spaceNa
         event={event}
         application={application.data}
         formFields={form.data.fields}
-        // Participants can edit only while the event is ACTIVE, the form takes edits and its last day is not over (RegistrationWindow.editsOpen).
-        participantCanEdit={form.data.acceptingEdits && event.lifecycleStatus === "ACTIVE" && !pastEndDate(event.endDate)}
+        // Participants can edit while the event has not ended (DRAFT or ACTIVE, DEC-111), the form takes edits and its last day is not over (RegistrationWindow.editsOpen).
+        participantCanEdit={form.data.acceptingEdits && (event.lifecycleStatus === "DRAFT" || event.lifecycleStatus === "ACTIVE") && !pastEndDate(event.endDate)}
       />
     );
   }

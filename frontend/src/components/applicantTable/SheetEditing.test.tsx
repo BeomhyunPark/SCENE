@@ -299,3 +299,76 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
     await waitFor(() => expect(sheetDoc().tabs[0].cells["r:1|c:1"]?.v).toBe("=COUNTA([[roster!person]]:[[roster!person]])"));
   });
 });
+
+describe("sheet keys and clipboard as in Sheets", () => {
+  async function newColumn() {
+    seedDemoRoster(5);
+    await login({ userId: OWNER });
+    openApp();
+    const grid = await screen.findByRole("grid", { name: "신청자 명단" });
+    fireEvent.click(screen.getByRole("button", { name: "+ 열" }));
+    await waitFor(() => expect(headers(grid)).toContain("새 열"));
+    const c = headers(grid).indexOf("새 열");
+    return { grid, c, letter: String.fromCharCode(65 + c) };
+  }
+  const nameBox = () => screen.getByRole("textbox", { name: "칸 주소" }) as HTMLInputElement;
+
+  it("jumps with Ctrl+arrow to the edge of the filled cells, then to the next filled one", async () => {
+    const { grid, c, letter } = await newColumn();
+    type(grid, 0, c, "a");
+    type(grid, 1, c, "b");
+    type(grid, 3, c, "d");
+    const down = () => fireEvent.keyDown(document.activeElement ?? cellAt(grid, 0, c), { key: "ArrowDown", ctrlKey: true });
+    fireEvent.mouseDown(cellAt(grid, 0, c));
+    fireEvent.keyDown(cellAt(grid, 0, c), { key: "ArrowDown", ctrlKey: true });
+    await waitFor(() => expect(nameBox().value).toBe(`${letter}2`));
+    down();
+    await waitFor(() => expect(nameBox().value).toBe(`${letter}4`));
+    down();
+    await waitFor(() => expect(nameBox().value).toBe(`${letter}5`));
+  });
+
+  it("keeps a cut formula's references where it is pasted, and moves a copied one", async () => {
+    const { grid, c, letter } = await newColumn();
+    if (!navigator.clipboard) Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn() } });
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    type(grid, 0, c, "1");
+    type(grid, 1, c, "2");
+    type(grid, 2, c, `=${letter}1+${letter}2`);
+    const bar = () => (screen.getByRole("textbox", { name: "수식 입력줄" }) as HTMLTextAreaElement).value;
+
+    fireEvent.mouseDown(cellAt(grid, 2, c));
+    fireEvent.keyDown(cellAt(grid, 2, c), { key: "c", ctrlKey: true });
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    fireEvent.mouseDown(cellAt(grid, 3, c));
+    fireEvent.paste(cellAt(grid, 3, c), { clipboardData: { getData: () => write.mock.calls[0][0] } });
+    await waitFor(() => expect(bar()).toBe(`=${letter}2+${letter}3`));
+
+    fireEvent.mouseDown(cellAt(grid, 2, c));
+    fireEvent.keyDown(cellAt(grid, 2, c), { key: "x", ctrlKey: true });
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(2));
+    fireEvent.mouseDown(cellAt(grid, 4, c));
+    fireEvent.paste(cellAt(grid, 4, c), { clipboardData: { getData: () => write.mock.calls[1][0] } });
+    await waitFor(() => expect(bar()).toBe(`=${letter}1+${letter}2`));
+  });
+
+  it("breaks a line at the caret with Alt+Enter, keeps it in the formula bar and quotes it when copied", async () => {
+    const { grid, c } = await newColumn();
+    if (!navigator.clipboard) Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn() } });
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    fireEvent.mouseDown(cellAt(grid, 0, c));
+    fireEvent.keyDown(cellAt(grid, 0, c), { key: "Enter" });
+    const editor = within(grid).getByRole("textbox") as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: "abcd" } });
+    editor.setSelectionRange(2, 2);
+    fireEvent.keyDown(editor, { key: "Enter", altKey: true });
+    expect(editor.value).toBe("ab\ncd");
+    fireEvent.keyDown(editor, { key: "Enter" });
+
+    fireEvent.mouseDown(cellAt(grid, 0, c));
+    expect((screen.getByRole("textbox", { name: "수식 입력줄" }) as HTMLTextAreaElement).value).toBe("ab\ncd");
+    fireEvent.keyDown(cellAt(grid, 0, c), { key: "c", ctrlKey: true });
+    await waitFor(() => expect(write).toHaveBeenCalled());
+    expect(write.mock.calls[0][0]).toBe('"ab\ncd"');
+  });
+});

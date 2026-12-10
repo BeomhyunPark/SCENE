@@ -199,8 +199,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: var(--scene-control-height);
+  height: var(--scene-control-height);
   padding: 0;
   border: 1px solid var(--color-border-button);
   border-radius: 8px;
@@ -243,7 +243,7 @@
 .event-groups__input,
 .event-groups__select {
   box-sizing: border-box;
-  height: 40px;
+  height: var(--scene-control-height);
   min-width: 0;
   padding: 0 10px;
   border: 1px solid var(--color-border-field);
@@ -324,8 +324,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 32px;
-  min-height: 32px;
+  min-width: var(--scene-control-height-s);
+  min-height: var(--scene-control-height-s);
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -1323,10 +1323,19 @@ body.event-groups--dragging {
   border-color: var(--color-border-selected);
 }
 
+/* 좁은 카드에서 이름·새가족 배지와 참석 라벨·메모·손잡이가 겹치지 않게: 자리가 모자라면 오른쪽 묶음이 다음 줄로
+   내려간다(이름은 자르지 않는다). 이름 칸은 글자 길이만큼 지키고 줄어들지 않는다. */
 .event-groups__pool-card--card .event-groups__card-name {
+  flex-wrap: wrap;
   width: 100%;
-  gap: 6px;
+  gap: 4px 6px;
   min-width: 0;
+}
+
+.event-groups__pool-card--card .event-groups__pill-name {
+  flex: 0 0 auto;
+  min-width: auto;
+  max-width: 100%;
 }
 
 .event-groups__pool-card--card .event-groups__grip {
@@ -1336,6 +1345,7 @@ body.event-groups--dragging {
 .event-groups__card-tools {
   display: inline-flex;
   flex: none;
+  white-space: nowrap;
   align-items: center;
   gap: 2px;
   margin-left: auto;
@@ -1425,20 +1435,158 @@ body.event-groups--dragging {
     gap: 8px;
   }
 
-  .event-groups__pool-card--card .event-groups__card-name {
-    flex-wrap: wrap;
-    row-gap: 4px;
-  }
-
   .event-groups__people--cards > li > .event-groups__pool-card.event-groups__pool-card--card {
     padding: 8px 10px;
   }
 }
 
-/* 손가락 화면 입력 칸·선택 칸 48 (#913). */
-@media (max-width: 639px) {
-  .event-groups__input,
-  .event-groups__select {
-    height: 48px;
-  }
+/* ── 한눈에 보기 (#942) ─────────────────────────────────────────────────────────────────────────
+   조별 카드(기존)와 같은 편성판을 페이지 없이 촘촘한 칸으로 훑는다. 참석은 전체가 아닌 사람에게만 주황 점. */
+.event-groups__board-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+/* 보기 전환: 현장 화면의 전체/조별 명단 탭(event-field__views)과 같은 글자 탭. */
+.event-groups__views {
+  display: flex;
+  gap: 16px;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.event-groups__view {
+  min-height: 40px;
+  margin-bottom: -1px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  cursor: pointer;
+}
+
+.event-groups__view[aria-pressed="true"] {
+  border-bottom-color: var(--color-border-selected);
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
+.event-groups__view:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.event-groups__overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-groups__overview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 8px 8px 10px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+}
+
+.event-groups__overview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 0 2px;
+  touch-action: pan-y;
+}
+
+.event-groups__overview-head--drag {
+  cursor: grab;
+}
+
+.event-groups__overview-title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+  font-weight: 700;
+}
+
+.event-groups__overview-size {
+  color: var(--color-text-secondary);
+  font: var(--scene-caption-s);
+}
+
+.event-groups__overview-members {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-groups__overview-member {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.event-groups__overview-member .event-groups__role {
+  flex: none;
+}
+
+/* 이름은 자르지 않는다: 칸이 좁으면 줄을 바꾼다. */
+.event-groups__overview-member .event-groups__pill-name {
+  padding: 0 4px;
+}
+
+.event-groups__overview-member .event-groups__pill-name .event-groups__name {
+  overflow: visible;
+  font: var(--scene-body-s);
+  line-height: 18px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.event-groups__overview-member.event-groups__member--drop-before::before {
+  top: -3px;
+}
+
+/* 부분 참석: 참석 막대의 부분 참석 색(SlotLegend)과 같은 점. */
+.event-groups__overview-partial {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-attendance-partial);
+  vertical-align: middle;
+}
+
+.event-groups__legend .event-groups__overview-partial {
+  margin-right: 2px;
+}
+
+.event-groups__overview-empty {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-s);
+}
+
+.event-groups__overview-pool {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
 }

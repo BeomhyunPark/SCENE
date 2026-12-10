@@ -961,12 +961,12 @@ class ApplicationWithdrawalHttpIT {
     String formId =
         json.readTree(created(write(post(forms), owner, "{}"))).get("formId").asString();
     ok(write(put(forms + "/" + formId + "/setup"), owner, SETUP));
-    ok(
-        write(
-            post("/api/v1/operator/events/" + eventId + "/activate"),
-            owner,
-            "{\"expectedLifecycleVersion\":0}"));
     ok(write(patch(forms + "/" + formId), owner, "{\"acceptingApplications\":true}"));
+    // These cases check people in, which needs an ACTIVE event; opening no longer starts it
+    // (DEC-111), so the event is put where the old activate left it.
+    jdbc.update(
+        "UPDATE events SET lifecycle_status = 'ACTIVE', lifecycle_version = 1 WHERE id = ?",
+        eventId);
     JsonNode detail = json.readTree(ok(get(forms + "/" + formId).cookie(owner)));
     return new Form(spaceId, eventId, formId, owner, detail);
   }

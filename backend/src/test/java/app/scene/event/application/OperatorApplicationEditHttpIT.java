@@ -946,11 +946,6 @@ class OperatorApplicationEditHttpIT {
     String formId =
         json.readTree(created(write(post(forms), owner, "{}"))).get("formId").asString();
     ok(write(put(forms + "/" + formId + "/setup"), owner, setup));
-    ok(
-        write(
-            post("/api/v1/operator/events/" + eventId + "/activate"),
-            owner,
-            "{\"expectedLifecycleVersion\":0}"));
     ok(write(patch(forms + "/" + formId), owner, "{\"acceptingApplications\":true}"));
     JsonNode detail = json.readTree(ok(get(forms + "/" + formId).cookie(owner)));
     return new Form(spaceId, eventId, ownerId, formId, owner, detail);

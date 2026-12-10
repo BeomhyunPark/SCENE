@@ -3,7 +3,7 @@
   display: inline-flex;
   align-items: stretch;
   gap: 2px;
-  padding: 2px;
+  padding: 1px;
   border: 1px solid var(--color-border-default);
   border-radius: 8px;
   background: var(--color-bg-subtle);
@@ -15,8 +15,8 @@
   align-items: center;
   justify-content: center;
   min-width: 56px;
-  /* 바깥 테두리 2 + 안쪽 여백 4 + 칸 34 = 40: 옆 40 버튼·참가 현황 줄 간격 토글과 같은 높이 (#913). */
-  min-height: 34px;
+  /* 바깥 테두리 2 + 안쪽 여백 2 + 칸 28 = 32: 옆 버튼·참가 현황 줄 간격 토글과 같은 컨트롤 높이 (#913). */
+  min-height: var(--scene-control-height-s);
   margin: 0;
   padding: 0 12px;
   border: 1px solid transparent;

@@ -2,7 +2,7 @@
 
 병합 전에 CI가 실제 브라우저로 한 흐름을 처음부터 끝까지 누른다. 스테이징이 없어 main 병합이 곧 홈 서버 배포이기 때문이다.
 
-**신청 → 다시 들어오기 → 수정 → QR → 체크인 → 조 공개 → 일정·공지 공개 → 참가자 확인** ([tests/retreat-flow.spec.ts](tests/retreat-flow.spec.ts))
+**신청 → 다시 들어오기 → 수정 → QR(준비 중) → 운영 시작 → 체크인 → 조 공개 → 일정·공지 공개 → 참가자 확인** ([tests/retreat-flow.spec.ts](tests/retreat-flow.spec.ts))
 
 | 화면 | 누가 |
 |---|---|

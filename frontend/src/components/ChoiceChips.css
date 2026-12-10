@@ -9,7 +9,7 @@
   display: inline-flex;
   align-items: center;
   position: relative;
-  min-height: 32px;
+  min-height: var(--scene-control-height-s);
   margin: 0;
   padding: 0 12px;
   border: 1px solid var(--color-chip-default-border);

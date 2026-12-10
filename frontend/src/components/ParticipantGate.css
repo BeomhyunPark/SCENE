@@ -89,9 +89,9 @@
 .participant-gate__input {
   box-sizing: border-box;
   width: 100%;
-  /* 손가락 화면 입력 칸 48·둥글기 8 (#913): 11 + 줄 24 + 11 + 테두리 2. 여러 줄 칸은 아래에서 더 높다. */
-  min-height: 48px;
-  padding: 11px 14px;
+  /* 컨트롤 높이·둥글기 8 (#913): 3 + 줄 24 + 3 + 테두리 2 = 32. 여러 줄 칸은 아래에서 더 높다. */
+  min-height: var(--scene-control-height);
+  padding: 3px 12px;
   color: var(--color-text-primary);
   /* 16px on phones: iOS zooms the page into any field under 16px. */
   font: var(--scene-body-l);
@@ -179,7 +179,7 @@ input.participant-gate__input[readonly] {
 
 .participant-gate__textarea {
   min-height: 96px;
-  padding-top: 10px;
+  padding-block: 8px;
   resize: vertical;
 }
 
@@ -198,7 +198,7 @@ input.participant-gate__input[readonly] {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 48px;
+  min-height: var(--scene-control-height);
   padding: 0 12px;
   border: 1px solid var(--color-border-field);
   border-radius: 8px;
