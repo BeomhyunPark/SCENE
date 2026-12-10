@@ -34,10 +34,11 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Arrival check-in (#282, DEC-071, api.md "체크인"). Reads need effective {@code EVENT_READ} or an
  * active space owner or admin. Check-in, cancel, and one participant's history need effective
- * {@code CHECKIN_WRITE}. The order is 404 → 403 → 400 → 409 state → 404 target → same key → 409
- * eligibility → result. Writes lock the event row, so two operators on the same participant
- * serialize and the later one sees {@code ALREADY_CHECKED_IN}. Each write adds a history row and an
- * audit row in the same transaction. Names, phones, and the QR value never go to audit or logs.
+ * {@code CHECKIN_WRITE}. The order is 404 → 403 → 400 → 409 state (status, then the event day,
+ * #901) → 404 target → same key → 409 eligibility → result. Writes lock the event row, so two
+ * operators on the same participant serialize and the later one sees {@code ALREADY_CHECKED_IN}.
+ * Each write adds a history row and an audit row in the same transaction. Names, phones, and the QR
+ * value never go to audit or logs.
  *
  * <p>The summary and every roster item carry the arrival standing (E4 #456, DEC-089 Follow-up) from
  * {@link ArrivalRoster}: the meal counts' inputs and cursor, so {@code OVERDUE} is the next meal's
@@ -115,6 +116,8 @@ public class CheckInService {
             : null;
     return new CheckInSummary(
         event.lifecycleStatus(),
+        event.startDate(),
+        CheckInDay.block(event.lifecycleStatus(), event.startDate(), clock.instant()),
         counts.total(),
         counts.checkedIn(),
         counts.total() - counts.checkedIn(),
@@ -387,7 +390,11 @@ public class CheckInService {
     auditLogs.save(spaceId, eventId, actorId, action, json.writeValueAsString(detail), at);
   }
 
-  private static void requireWritable(EventRow event) {
+  /**
+   * ACTIVE, and the first event day has come (#901). Refused like a withdrawn applicant: {@code 409
+   * INVALID_STATE_TRANSITION} with a {@code reason}, plus the start date the screen names.
+   */
+  private void requireWritable(EventRow event) {
     switch (event.lifecycleStatus()) {
       case "ACTIVE" -> {}
       case "ENDED" -> throw new SceneException(ErrorCode.EVENT_ENDED);
@@ -396,6 +403,16 @@ public class CheckInService {
           throw new SceneException(
               ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", event.lifecycleStatus()));
     }
+    String block = CheckInDay.block(event.lifecycleStatus(), event.startDate(), clock.instant());
+    if (block == null) {
+      return;
+    }
+    Map<String, Object> details = new LinkedHashMap<>();
+    details.put("reason", block);
+    if (event.startDate() != null) {
+      details.put("startDate", event.startDate().toString());
+    }
+    throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION, details);
   }
 
   /** Read time for the arrival standing, to the second like the meal counts. */

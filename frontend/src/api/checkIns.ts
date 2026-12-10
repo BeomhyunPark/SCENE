@@ -34,8 +34,15 @@ export type SummaryArrival = {
   unknown: number;
 };
 
+/** Why an ACTIVE event takes no check-in yet for its date (#901); null when it does. Judged by the server. */
+export type CheckInDateBlock = "BEFORE_START_DATE" | "NO_START_DATE";
+
 export type CheckInSummary = {
   eventStatus: LifecycleStatus;
+  /** "2027-01-22", or null when the event has no start date. */
+  startDate: string | null;
+  /** The same value check-in and cancel refuse with (409 `reason`); null on an older server. */
+  dateBlock: CheckInDateBlock | null;
   total: number;
   checkedIn: number;
   notCheckedIn: number;
@@ -201,11 +208,17 @@ function parseSummary(value: unknown): CheckInSummary {
   }
   return {
     eventStatus: value.eventStatus,
+    startDate: typeof value.startDate === "string" ? value.startDate : null,
+    dateBlock: isDateBlock(value.dateBlock) ? value.dateBlock : null,
     total: value.total,
     checkedIn: value.checkedIn,
     notCheckedIn: value.notCheckedIn,
     arrival: value.arrival === null || value.arrival === undefined ? null : parseSummaryArrival(value.arrival),
   };
+}
+
+function isDateBlock(value: unknown): value is CheckInDateBlock {
+  return value === "BEFORE_START_DATE" || value === "NO_START_DATE";
 }
 
 function parseSummaryArrival(value: unknown): SummaryArrival {

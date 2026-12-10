@@ -10,13 +10,13 @@
   </select>
 
   <select id="find" resultType="app.scene.event.lifecycle.EventRow">
-    SELECT id, space_id, lifecycle_status, lifecycle_version
+    SELECT id, space_id, lifecycle_status, lifecycle_version, start_date
     FROM events
     WHERE id = #{eventId} AND space_id = #{spaceId} AND deleted_at IS NULL
   </select>
 
   <select id="findForUpdate" resultType="app.scene.event.lifecycle.EventRow">
-    SELECT id, space_id, lifecycle_status, lifecycle_version
+    SELECT id, space_id, lifecycle_status, lifecycle_version, start_date
     FROM events
     WHERE id = #{eventId} AND space_id = #{spaceId} AND deleted_at IS NULL
     FOR UPDATE

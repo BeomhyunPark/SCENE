@@ -41,6 +41,7 @@ function reply(result: object): Response {
       errors: result.errors,
       eventStatus: result.eventStatus,
       reason: result.reason,
+      startDate: result.startDate,
       detail: "hidden",
     });
   }

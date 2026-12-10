@@ -21,6 +21,7 @@ export function problem(
     applicationStatus?: string;
     retryAfterSeconds?: number;
     opensAt?: string;
+    startDate?: string;
     revision?: number;
     applicationId?: string;
     status?: string;

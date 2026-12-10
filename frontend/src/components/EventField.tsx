@@ -50,6 +50,7 @@ import {
   type PendingRequest,
   type Settled,
 } from "./useCheckInQueue";
+import { monthDay } from "./taskMonth";
 import { useWideField } from "./useWideField";
 import "./EventField.css";
 import { expectedWhen, FIELD_STATE_LABELS, fieldCounts, fieldState, type FieldCounts } from "./fieldState";
@@ -67,8 +68,8 @@ type Notice = { tone: "success" | "info" | "error"; text: string };
 
 /**
  * 현장 운영 (#285): arrival check-in by name or phone last 4 (DEC-071). Reads need EVENT_READ; check-in
- * and cancel need CHECKIN_WRITE and an ACTIVE event. ALREADY_CHECKED_IN·ALREADY_CANCELLED read as notices,
- * not errors. "QR 스캔" opens the rear camera (#286, EventFieldScan); it is blocked for the same reasons as
+ * and cancel need CHECKIN_WRITE and an ACTIVE event whose first day has come (#901, the summary's `dateBlock`).
+ * ALREADY_CHECKED_IN·ALREADY_CANCELLED read as notices, not errors. "QR 스캔" opens the rear camera (#286, EventFieldScan); it is blocked for the same reasons as
  * check-in. Requests go through useCheckInQueue (#287): one Idempotency-Key per action, short automatic
  * retries, then "확인 안 됨" with "다시 시도"; offline is shown, and coming back online resends and reloads.
  * A request whose result is unknown is never shown as done. "조별" (#288) groups the roster by the latest
@@ -154,7 +155,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
 
   const status: LifecycleStatus = summary.data?.eventStatus ?? event.lifecycleStatus;
   const mayWrite = permissions.data?.effective.includes("CHECKIN_WRITE") ?? false;
-  const blocked = blockedReason(status, mayWrite, permissions.isPending);
+  const blocked = blockedReason(status, summary.data ?? null, mayWrite, permissions.isPending);
   const scanOpen = scanning && !blocked && mayWrite;
 
   // Fetch the QR decoder while online, so "QR 스캔" still opens after the connection drops (#671).
@@ -814,13 +815,25 @@ function lastReadAt(summaryAt: number, listAt: number | undefined): number | nul
   return reads.length === 2 ? Math.min(...reads) : null;
 }
 
-function blockedReason(status: LifecycleStatus, mayWrite: boolean, permissionsPending: boolean): string | null {
+function blockedReason(
+  status: LifecycleStatus,
+  summary: Pick<CheckInSummary, "dateBlock" | "startDate"> | null,
+  mayWrite: boolean,
+  permissionsPending: boolean,
+): string | null {
   if (status === "DRAFT") return "행사를 시작하면 체크인할 수 있어요. 지금은 명단만 볼 수 있어요.";
   if (status === "ENDED") return "종료된 행사라 체크인과 취소를 할 수 없어요.";
   if (status === "ARCHIVED") return "보관된 행사라 체크인과 취소를 할 수 없어요.";
+  // 행사 첫날부터 (#901): the server judges the date; the screen only names it.
+  if (summary?.dateBlock) return dateBlockCopy(summary.dateBlock, summary.startDate);
   if (permissionsPending) return null;
   if (!mayWrite) return "체크인 권한이 없어 명단만 볼 수 있어요. 행사 Owner에게 권한을 요청해 주세요.";
   return null;
+}
+
+function dateBlockCopy(block: string, startDate: unknown): string {
+  if (block === "BEFORE_START_DATE" && typeof startDate === "string") return `${monthDay(startDate)}부터 체크인할 수 있어요.`;
+  return "행사 날짜를 정하면 그날부터 체크인할 수 있어요.";
 }
 
 function actionName(action: CheckInAction): string {
@@ -892,6 +905,10 @@ function failureCopy(error: unknown, name: string): string {
   if (isApiError(error, "INVALID_STATE_TRANSITION")) {
     if (error.extensions.reason === "APPLICATION_NOT_SUBMITTED") {
       return `${name} 님은 신청을 취소해서 체크인할 수 없어요.`;
+    }
+    const reason = error.extensions.reason;
+    if (reason === "BEFORE_START_DATE" || reason === "NO_START_DATE") {
+      return dateBlockCopy(reason, error.extensions.startDate);
     }
     return "행사를 시작하면 체크인할 수 있어요.";
   }
