@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import type { EventDetail } from "../api/events";
-import { getMyPermissions } from "../api/operators";
+import { getMyPermissions, listOperators } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { assigneeSummary, listTasks, type TaskListItem } from "../api/tasks";
@@ -70,6 +70,8 @@ function TaskList({
     queryKey: queryKeys.tasks(eventId, 0),
     queryFn: () => listTasks(eventId, { page: 0, size: 50 }),
   });
+  // 담당자 색을 운영자끼리 겹치지 않게 나눈다 (#936). 업무 만들기 서랍과 같은 목록을 쓴다.
+  const operators = useQuery({ queryKey: queryKeys.operators(eventId), queryFn: () => listOperators(eventId) });
   // 보던 보기와 달은 주소에 둔다(#694): 상세에서 돌아와도 월·보던 달 그대로.
   const [params, setParams] = useSearchParams();
   const view: View = params.get("view") === "list" ? "list" : "month";
@@ -141,6 +143,7 @@ function TaskList({
               wide={wide}
               month={shownMonth}
               onMonthChange={setMonth}
+              operatorIds={operators.data?.items.map((operator) => operator.userId)}
               onOpen={openTask}
               onPick={
                 canWrite

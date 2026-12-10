@@ -282,7 +282,7 @@ class LifecycleSplitHttpIT {
     assertThat(audit.get("startDate").get("from").asString())
         .isEqualTo(START.minusDays(1).toString());
     assertThat(audit.get("startDate").get("to").asString()).isEqualTo(START.plusDays(7).toString());
-    assertThat(audit.get("checkInsCancelled").asInt()).isZero();
+    assertThat(audit.get("cancelledCheckIns").asInt()).isZero();
 
     // A DRAFT event that moves is not touched again.
     ok(patchEvent(w, period(START.plusDays(8), END.plusDays(8))));
@@ -370,7 +370,7 @@ class LifecycleSplitHttpIT {
     JsonNode audit = returnedAudit(w);
     assertThat(audit.get("cause").asString()).isEqualTo("START_DATE_MOVED");
     assertThat(audit.get("startDate").get("from").isNull()).isTrue();
-    assertThat(audit.get("checkInsCancelled").asInt()).isEqualTo(2);
+    assertThat(audit.get("cancelledCheckIns").asInt()).isEqualTo(2);
 
     // DEC-110: back to before check-in, so group and rooms wait again.
     assertThat(placement(session, "/api/v1/participant/group")).isEqualTo("BEFORE_CHECK_IN");
@@ -435,7 +435,7 @@ class LifecycleSplitHttpIT {
     JsonNode audit = returnedAudit(w);
     assertThat(audit.get("cause").asString()).isEqualTo("START_DATE_MOVED");
     assertThat(audit.get("startDate").get("to").asString()).isEqualTo(START.plusDays(7).toString());
-    assertThat(audit.get("checkInsCancelled").asInt()).isEqualTo(2);
+    assertThat(audit.get("cancelledCheckIns").asInt()).isEqualTo(2);
     assertThat(
             jdbc.queryForObject(
                 "SELECT (detail->>'cancelledCheckIns')::int FROM audit_logs WHERE event_id = ?"

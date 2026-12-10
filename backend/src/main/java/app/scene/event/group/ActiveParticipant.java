@@ -13,4 +13,5 @@ public record ActiveParticipant(
     String cohort,
     UUID groupId,
     boolean leader,
+    boolean deputy,
     Integer position) {}

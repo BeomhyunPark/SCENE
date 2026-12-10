@@ -29,10 +29,10 @@ BEGIN
       AND EXISTS (SELECT 1 FROM checkins c WHERE c.event_id = e.id)
     ORDER BY e.id
   LOOP
-    RAISE NOTICE 'V47 #917: event % stays ACTIVE (has check-in rows)', skipped.id;
+    RAISE NOTICE 'V48 #917: event % stays ACTIVE (has check-in rows)', skipped.id;
   END LOOP;
 
-  CREATE TEMPORARY TABLE v47_targets ON COMMIT DROP AS
+  CREATE TEMPORARY TABLE v48_targets ON COMMIT DROP AS
   SELECT e.id, e.space_id,
          COALESCE(
            (SELECT t.actor_user_id FROM event_lifecycle_transitions t
@@ -49,21 +49,21 @@ BEGIN
     AND (e.start_date IS NULL OR e.start_date > today)
     AND NOT EXISTS (SELECT 1 FROM checkins c WHERE c.event_id = e.id);
 
-  FOR skipped IN SELECT id FROM v47_targets WHERE actor_user_id IS NULL ORDER BY id LOOP
-    RAISE NOTICE 'V47 #917: event % stays ACTIVE (no actor for the audit row)', skipped.id;
+  FOR skipped IN SELECT id FROM v48_targets WHERE actor_user_id IS NULL ORDER BY id LOOP
+    RAISE NOTICE 'V48 #917: event % stays ACTIVE (no actor for the audit row)', skipped.id;
   END LOOP;
-  DELETE FROM v47_targets WHERE actor_user_id IS NULL;
+  DELETE FROM v48_targets WHERE actor_user_id IS NULL;
 
   UPDATE events e
   SET lifecycle_status = 'DRAFT', lifecycle_version = e.lifecycle_version + 1
-  FROM v47_targets t
+  FROM v48_targets t
   WHERE e.id = t.id AND e.lifecycle_status = 'ACTIVE';
   GET DIAGNOSTICS moved = ROW_COUNT;
 
   INSERT INTO audit_logs (id, space_id, event_id, actor_user_id, action, detail, occurred_at)
   SELECT gen_random_uuid(), t.space_id, t.id, t.actor_user_id, 'EVENT_RETURNED_TO_DRAFT',
          jsonb_build_object('cause', 'MIGRATION_917', 'from', 'ACTIVE', 'to', 'DRAFT'), now()
-  FROM v47_targets t;
+  FROM v48_targets t;
 
-  RAISE NOTICE 'V47 #917: % event(s) returned to DRAFT', moved;
+  RAISE NOTICE 'V48 #917: % event(s) returned to DRAFT', moved;
 END $$;

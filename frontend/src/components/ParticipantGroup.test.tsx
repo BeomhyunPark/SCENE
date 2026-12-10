@@ -367,6 +367,36 @@ describe("participant group", () => {
     expect(within(groupRegion()).queryByText(/기준$/)).not.toBeInTheDocument();
   });
 
+  it("shows the deputy next to the leader on the card, the tab and the roster (DEC-112)", async () => {
+    server.use(
+      ...signedIn(),
+      group({
+        status: "ASSIGNED",
+        group: { name: "1조", leaders: [{ name: "김하늘" }], deputies: [{ name: "박지훈" }] },
+        leader: false,
+        rosterVisible: true,
+        members: [
+          { name: "김하늘", cohort: "94", gender: "여", leader: true, deputy: false, me: false },
+          { name: "김민수", cohort: "95", gender: "남", leader: false, deputy: false, me: true },
+          { name: "박지훈", cohort: null, gender: null, leader: false, deputy: true, me: false },
+        ],
+        leaderView: null,
+      }),
+    );
+    openApp(`/participate/${EVENT}`);
+    const card = await screen.findByRole("region", { name: "내 조" });
+    expect(await within(card).findByText("조장 김하늘 · 부조장 박지훈")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("link", { name: "내 조 자세히 보기" }));
+    const list = await screen.findByRole("list", { name: "우리 조 조원" });
+    expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "94 김하늘여조장",
+      "95 김민수남나",
+      "박지훈부조장",
+    ]);
+    const lines = [...groupRegion().querySelectorAll(".participant-group__leaders")].map((line) => line.textContent);
+    expect(lines).toEqual(["조장김하늘", "부조장박지훈"]);
+  });
+
   it("shows the summary card after the arrival QR on home and opens the 내 조 tab", async () => {
     server.use(...signedIn(), group(ASSIGNED));
     openApp(`/participate/${EVENT}`);

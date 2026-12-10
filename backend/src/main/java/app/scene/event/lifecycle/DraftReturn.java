@@ -95,7 +95,7 @@ public class DraftReturn {
     Map<String, Object> detail = new LinkedHashMap<>();
     detail.put("cause", START_DATE_MOVED);
     detail.put("startDate", startDate);
-    detail.put("checkInsCancelled", cancelled);
+    detail.put("cancelledCheckIns", cancelled);
     auditLogs.save(
         spaceId,
         eventId,

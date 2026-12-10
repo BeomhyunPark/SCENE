@@ -26,7 +26,7 @@ public final class AuditActions {
   /**
    * An ACTIVE event went back to DRAFT without a lifecycle command (DEC-111, #919): its start date
    * moved past today ({@code cause} {@code START_DATE_MOVED}, {@code startDate} {@code from}/{@code
-   * to}, {@code checkInsCancelled}), or the #917 migration put back an event whose first day had
+   * to}, {@code cancelledCheckIns}), or the #917 migration put back an event whose first day had
    * not come ({@code cause} {@code MIGRATION_917}, {@code from}, {@code to}). Shown in the event
    * history.
    */
