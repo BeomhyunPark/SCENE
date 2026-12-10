@@ -1115,6 +1115,88 @@ class OperatorApplicationEditHttpIT {
     assertThat(answerText(current, whereId)).contains("문자");
   }
 
+  /**
+   * #1018 (review): a question shown only for an option the operator hid since keeps its answer
+   * with the pick. The edit screens prune both, since neither is on screen, so an edit of anything
+   * else keeps them, and a required one does not refuse the participant's edit.
+   */
+  @Test
+  void answerBehindAHiddenOptionSurvivesAnEdit() throws Exception {
+    Form form = openForm("숨긴 보기 조건 owner");
+    JsonNode room =
+        addField(
+            form,
+            "{\"label\":\"방\",\"answerType\":\"SINGLE_CHOICE\","
+                + "\"config\":{\"options\":[{\"label\":\"독방\"},{\"label\":\"함께\"}]}}");
+    String roomId = room.get("fieldId").asString();
+    String single = optionId(room, 0);
+    String shared = optionId(room, 1);
+    JsonNode why =
+        addField(
+            form,
+            "{\"label\":\"독방이 필요한 이유\",\"answerType\":\"SHORT_TEXT\",\"required\":true,"
+                + "\"showWhen\":{\"fieldId\":\""
+                + roomId
+                + "\",\"optionIds\":[\""
+                + single
+                + "\"]}}");
+    String whyId = why.get("fieldId").asString();
+    form.fieldIds.put("ROOM", roomId);
+    form.fieldIds.put("WHY", whyId);
+    Map<String, String> asked = full();
+    asked.put("ROOM", opt(single));
+    asked.put("WHY", "{\"text\":\"코골이\"}");
+    Person garam = form.submit("가람", 1, asked);
+
+    ok(
+        form.owner(
+            patch(formPath(form) + "/fields/" + roomId),
+            "{\"config\":{\"options\":[{\"optionId\":\""
+                + single
+                + "\",\"label\":\"독방\",\"hidden\":true},{\"optionId\":\""
+                + shared
+                + "\",\"label\":\"함께\"}]}}"));
+
+    // The operator's edit screen leaves out the hidden pick and the question behind it.
+    String current =
+        json.readTree(
+                ok(
+                    form.owner(
+                        put(answersPath(form, garam.applicationId)),
+                        form.body(1, "가람이", 1, full()))))
+            .get("applicationId")
+            .asString();
+    assertThat(answerText(current, roomId)).contains(single);
+    assertThat(answerText(current, whyId)).contains("코골이");
+
+    // So does the participant's own form; the required question off screen does not refuse it.
+    JsonNode own =
+        json.readTree(
+            ok(
+                write(
+                    put("/api/v1/participant/application"),
+                    garam.session,
+                    form.body(2, "가람", 1, full()))));
+    current = own.get("applicationId").asString();
+    assertThat(answerText(current, roomId)).contains(single);
+    assertThat(answerText(current, whyId)).contains("코골이");
+
+    // Another pick closes the question, and its answer goes.
+    Map<String, String> moved = full();
+    moved.put("ROOM", opt(shared));
+    current =
+        json.readTree(ok(form.owner(put(answersPath(form, current)), form.body(3, "가람", 1, moved))))
+            .get("applicationId")
+            .asString();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM answers WHERE application_id = ?::uuid AND field_id = ?::uuid",
+                Long.class,
+                current,
+                whyId))
+        .isZero();
+  }
+
   private JsonNode addField(Form form, String body) throws Exception {
     JsonNode fields =
         json.readTree(created(form.owner(post(formPath(form) + "/fields"), body))).get("fields");

@@ -28,7 +28,8 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>An edit passes the previous revision's answers (#1018). A pick of an option the operator hid
  * after it was chosen stays: it is kept when sent back or left out, and only a new pick of a hidden
  * option is dropped. For an operator, a stored consent answer decides the conditions that point at
- * it, and a question behind it that the operator leaves out keeps its stored answer.
+ * it. A question shown only through such a pick or consent is not on the edit screen, so when it is
+ * left out it keeps its stored answer.
  */
 public final class AnswerEvaluator {
 
@@ -89,17 +90,16 @@ public final class AnswerEvaluator {
     Map<UUID, JsonNode> submitted = read(body);
     Map<UUID, ObjectNode> kept = new LinkedHashMap<>();
     List<Answer> answers = new ArrayList<>();
-    // Consent questions and the questions whose condition points at one (an operator's edit).
-    Set<UUID> behindConsent = new HashSet<>();
+    // The answers as the edit screen had them: no stored picks of hidden options, no consent for
+    // an operator, nothing behind those. A question shown only through them was not on screen.
+    Map<UUID, ObjectNode> onScreen = new LinkedHashMap<>();
     for (FieldDefinition field : fields) {
       JsonNode raw = submitted.remove(field.fieldId());
       ObjectNode before = stored(previous.get(field.fieldId()));
-      if (operator && (isConsent(field) || pointsAt(field.showWhen(), behindConsent))) {
-        behindConsent.add(field.fieldId());
-      }
       if (field.hidden() || !holds(field.showWhen(), kept)) {
         continue;
       }
+      boolean offScreen = !holds(field.showWhen(), onScreen);
       if (operator && isConsent(field)) {
         // The participant's stored consent still opens the questions behind it (#1018).
         if (before != null) {
@@ -110,7 +110,7 @@ public final class AnswerEvaluator {
       ObjectNode value;
       if (raw != null) {
         value = normalize(field, raw, kept, before);
-      } else if (behindConsent.contains(field.fieldId())) {
+      } else if (offScreen) {
         value = before;
       } else {
         value = retired(field, before);
@@ -123,6 +123,9 @@ public final class AnswerEvaluator {
       }
       kept.put(field.fieldId(), value);
       answers.add(new Answer(field.fieldId(), field.systemKey(), value));
+      if (!offScreen) {
+        onScreen.put(field.fieldId(), withoutRetired(field, value));
+      }
     }
     if (!submitted.isEmpty()) {
       throw invalid();
@@ -208,16 +211,24 @@ public final class AnswerEvaluator {
     return value instanceof ObjectNode object ? object.deepCopy() : null;
   }
 
-  private static boolean pointsAt(JsonNode condition, Set<UUID> targets) {
-    if (condition == null || targets.isEmpty()) {
-      return false;
+  /** The answer without picks of hidden options, as an edit screen shows it. */
+  private static ObjectNode withoutRetired(FieldDefinition field, ObjectNode value) {
+    ObjectNode out = value.deepCopy();
+    FieldDefinition.Option single =
+        value.path("optionId").isString() ? field.option(value.get("optionId").asString()) : null;
+    if (single != null && single.hidden()) {
+      out.remove("optionId");
     }
-    for (JsonNode clause : FieldRules.clauses(condition)) {
-      if (targets.contains(UUID.fromString(clause.get("fieldId").asString()))) {
-        return true;
+    if (value.get("optionIds") instanceof ArrayNode ids) {
+      ArrayNode shown = out.putArray("optionIds");
+      for (JsonNode id : ids) {
+        FieldDefinition.Option option = field.option(id.asString());
+        if (option == null || !option.hidden()) {
+          shown.add(id);
+        }
       }
     }
-    return false;
+    return out;
   }
 
   /** The stored picks of options the operator has hidden since (#1018). */
