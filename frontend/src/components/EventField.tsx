@@ -28,6 +28,7 @@ import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { ApplicantLink } from "./ApplicantLink";
 import { Button } from "./Button";
+import { ButtonLink } from "./ButtonLink";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { FieldScan } from "./EventFieldScan";
 import { preloadQrScanner } from "./qrCamera";
@@ -304,6 +305,10 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           <div className="event-field__titles">
             {context ? <p className="event-field__context">{context}</p> : null}
           </div>
+          {/* 전날 인쇄본 (J11 #960): the one entry to the print sheets. */}
+          <ButtonLink variant="secondary" size={32} to={`${eventHref}/print`}>
+            인쇄본
+          </ButtonLink>
           <button
             type="button"
             className="event-field__read"

@@ -4174,6 +4174,45 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 - `V23__schedule.sql`: `schedule_boards`(행사당 `version`), `schedule_items`(작업본. `day`·`start_time`·`end_time time`·`audience jsonb`·`slot_id`는 `(space_id, event_id, slot_id)` 유일), `schedule_publications`(공개마다 한 행. `snapshot`에 항목 내용 전체·항목별 `change`·`removedItems`(대상 포함), `changes`에 공개 요약). 개인정보는 없다. 모두 DB에만 있고 서버 메모리에 두는 값은 없다.
 - 운영자 화면의 주기 확인(`GET …/events/{eventId}/updates`의 `schedule`, I3)은 `ScheduleBoards.boardVersion`(작업본 `boardVersion`)을 쓴다.
 
+## 인쇄본
+
+[DEC-113](../../docs/product/PRODUCT_DECISIONS.md), [#960](https://github.com/BeomhyunPark/SCENE/issues/960)(로드맵 J11). 운영자 세션 쿠키. 새 테이블이 없고 쓰는 것도 없다. 컨트롤러는 `event/printout/PrintoutController`다. 일정표는 이 경로가 아니라 기존 [`GET …/schedule/published`](#일정표)를 쓴다.
+
+### GET /api/v1/operator/events/{eventId}/printout
+
+가장 최근 **조 편성 공개본**과 **숙소 공개본**을 종이에 맞게 한 번에 읽는다. 작업본은 읽지 않는다. 신청을 취소한 사람은 읽을 때마다 빠진다. 행사 상태로 막지 않는다. 감사·개인정보 기록은 없다.
+
+- 권한: 유효한 `PARTICIPANT_READ`, 또는 활성 공간 `OWNER`·`ADMIN`. 없으면 `403 FORBIDDEN`. 전화 끝 4자리(`phoneLast4`)는 유효한 `PARTICIPANT_CONTACT_READ`(또는 공간 `OWNER`·`ADMIN`)가 있을 때만 채워지고, 없으면 모든 `null`이며 `contactIncluded`가 `false`다. 전화 전체는 어느 경우에도 나가지 않는다.
+
+```json
+{
+  "groups": {
+    "publishedAt": "2027-01-20T12:00:00Z",
+    "contactIncluded": true,
+    "groups": [
+      {
+        "groupId": "…", "name": "1조",
+        "members": [
+          { "participantId": "…", "name": "가조장", "cohort": "94", "gender": "여", "room": "301호",
+            "phoneLast4": "2001", "leader": true, "deputy": false }
+        ]
+      }
+    ]
+  },
+  "rooms": {
+    "publishedAt": "2027-01-20T12:10:00Z",
+    "rooms": [
+      { "roomId": "…", "name": "301호", "locationNote": "본관 3층",
+        "members": [ { "participantId": "…", "name": "가조장", "group": "1조" } ] }
+    ]
+  }
+}
+```
+
+- 공개한 적이 없으면 `publishedAt: null`과 빈 목록이다(404가 아니다).
+- 조·방·조원 순서는 공개본 그대로다. `gender`는 성별 질문의 현재 선택지 이름, 없으면 `null`. `room`·`group`은 상대 공개본의 이름이고 없으면 `null`.
+- 조에 못 든 사람(미배정)과 숙박하지 않아 방이 없는 사람은 목록에 없다.
+
 ## 일정표 붙여넣기
 
 [DEC-104](../../docs/product/PRODUCT_DECISIONS.md), #623. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 읽기(`schedule-paste`)는 저장하는 것이 없고, 저장은 아래 [`POST …/schedule/items/batch`](#post-apiv1operatoreventseventidscheduleitemsbatch)다. 감사 기록은 없다. 컨트롤러는 `event/schedule/paste/SchedulePasteController`다.
