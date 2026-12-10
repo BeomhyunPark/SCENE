@@ -13,6 +13,7 @@ import java.time.LocalDate;
  * <p>{@code dateBlock} (#901) is {@link CheckInDay#block}: why an ACTIVE event refuses check-ins
  * today ({@code BEFORE_START_DATE}, {@code NO_START_DATE} or {@code AFTER_END_DATE}), or null. It
  * is the same value the write path refuses with, so the screen does not judge the date itself.
+ * {@code departure} (#964) is never null.
  */
 public record CheckInSummary(
     String eventStatus,
@@ -21,7 +22,14 @@ public record CheckInSummary(
     long total,
     long checkedIn,
     long notCheckedIn,
-    Arrival arrival) {
+    Arrival arrival,
+    Departure departure) {
+
+  /**
+   * Departure (#964, DEC-113) over the people checked in now: {@code departed} have a departure
+   * record, {@code due} leave early, their leave day is today or past, and have none yet.
+   */
+  public record Departure(long departed, long due) {}
 
   public record Arrival(
       Instant asOf,

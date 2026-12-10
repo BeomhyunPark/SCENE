@@ -196,7 +196,7 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
         <div className="participant-group__block">
           <h4 className="participant-group__block-title">오늘 ({movements.dayLabel})</h4>
           <MovementList title="오는 사람" items={movements.coming} suffix="부터" />
-          <MovementList title="가는 사람" items={movements.going} suffix="까지" />
+          <MovementList title="가는 사람" items={movements.going} suffix="까지" showLeft />
           {movements.unknown.length > 0 ? (
             <p className="participant-group__muted">참석 칸을 모르는 조원 {movements.unknown.length}명은 세지 않았어요.</p>
           ) : null}
@@ -213,9 +213,13 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
                 <span className="participant-group__member-gender">{member.gender ?? ""}</span>
                 <Marks leader={member.leader} deputy={member.deputy} me={isMe(member)} revised={member.applicationRevisedAt !== null} />
                 <span
-                  className={`participant-group__arrived${member.checkIn.checkedIn ? "" : " participant-group__arrived--absent"}`}
+                  className={`participant-group__arrived${member.checkIn.checkedIn && !member.checkIn.departedAt ? "" : " participant-group__arrived--absent"}`}
                 >
-                  {member.checkIn.checkedIn ? arrivedText(member.checkIn.checkedInAt) : "미도착"}
+                  {member.checkIn.departedAt
+                    ? timeText("떠남", member.checkIn.departedAt)
+                    : member.checkIn.checkedIn
+                      ? arrivedText(member.checkIn.checkedInAt)
+                      : "미도착"}
                 </span>
                 {member.room ? <span className="participant-group__member-note">방 {member.room.name}</span> : null}
               </Link>
@@ -244,7 +248,18 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
   );
 }
 
-function MovementList({ title, items, suffix }: { title: string; items: Movement[]; suffix: string }) {
+function MovementList({
+  title,
+  items,
+  suffix,
+  showLeft = false,
+}: {
+  title: string;
+  items: Movement[];
+  suffix: string;
+  /** 가는 사람 only (#964): "· 떠남" once the desk recorded the member leaving. */
+  showLeft?: boolean;
+}) {
   return (
     <div className="participant-group__movement">
       <p className="participant-group__movement-title">
@@ -256,6 +271,7 @@ function MovementList({ title, items, suffix }: { title: string; items: Movement
             <li key={member.participantId}>
               {participantLabel(member)} · {slot.label}
               {suffix}
+              {showLeft && member.checkIn.departedAt ? " · 떠남" : ""}
             </li>
           ))}
         </ul>
@@ -265,8 +281,13 @@ function MovementList({ title, items, suffix }: { title: string; items: Movement
 }
 
 function arrivedText(at: string | null): string {
+  return timeText("도착", at);
+}
+
+/** "도착 10:42" or "떠남 13:05" (#964): the word and the time of day only. */
+function timeText(word: string, at: string | null): string {
   const text = at ? formatPublishedAt(at) : "";
-  return text ? `도착 ${text.split(" ").at(-1)}` : "도착";
+  return text ? `${word} ${text.split(" ").at(-1)}` : word;
 }
 
 function Notice({ title, body }: { title: string; body?: string }) {

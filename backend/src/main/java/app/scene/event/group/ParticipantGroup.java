@@ -64,8 +64,12 @@ public record ParticipantGroup(
       Room room,
       Instant applicationRevisedAt) {}
 
-  /** The same meaning as the participant check-in screen's {@code checkedIn} and time. */
-  public record CheckInState(boolean checkedIn, Instant checkedInAt) {}
+  /**
+   * The same meaning as the participant check-in screen's {@code checkedIn} and time. {@code
+   * departedAt} (#964, DEC-113) is when the desk recorded the member leaving, null while checked
+   * out of nothing: not checked in, or no current departure record.
+   */
+  public record CheckInState(boolean checkedIn, Instant checkedInAt, Instant departedAt) {}
 
   /**
    * {@code type} is FULL, PARTIAL or WORSHIP_ONLY. {@code arrivalSlotId} and {@code

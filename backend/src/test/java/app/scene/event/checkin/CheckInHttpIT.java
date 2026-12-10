@@ -462,7 +462,8 @@ class CheckInHttpIT {
             "checkIn",
             "room",
             "lodging",
-            "arrival");
+            "arrival",
+            "departure");
     JsonNode byDigits =
         json.readTree(ok(get(rosterPath(w.eventId)).param("q", " 5432 ").cookie(login(staffId))));
     assertThat(byDigits.get("items").size()).isEqualTo(1);
@@ -552,7 +553,8 @@ class CheckInHttpIT {
             "total",
             "checkedIn",
             "notCheckedIn",
-            "arrival");
+            "arrival",
+            "departure");
     assertThat(summary.get("eventStatus").asString()).isEqualTo("ACTIVE");
     assertThat(summary.get("total").asLong()).isEqualTo(3);
     assertThat(summary.get("checkedIn").asLong()).isEqualTo(1);

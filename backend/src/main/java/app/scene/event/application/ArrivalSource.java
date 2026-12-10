@@ -2,12 +2,15 @@ package app.scene.event.application;
 
 import app.scene.event.application.mapper.ApplicationTableMapper;
 import app.scene.event.application.param.EventApplicationKey;
+import app.scene.event.checkin.Departure;
+import app.scene.event.checkin.DepartureRepository;
 import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
 import app.scene.event.form.MealSlots;
 import app.scene.event.participant.ParticipantProperties;
 import app.scene.event.schedule.ScheduleSlotTimes;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -31,6 +34,7 @@ class ArrivalSource {
   private final ApplicationTableMapper tables;
   private final ScheduleSlotTimes slotTimes;
   private final ParticipantProperties properties;
+  private final DepartureRepository departures;
   private final JsonMapper json;
 
   ArrivalSource(
@@ -39,17 +43,19 @@ class ArrivalSource {
       ApplicationTableMapper tables,
       ScheduleSlotTimes slotTimes,
       ParticipantProperties properties,
+      DepartureRepository departures,
       JsonMapper json) {
     this.forms = forms;
     this.applications = applications;
     this.tables = tables;
     this.slotTimes = slotTimes;
     this.properties = properties;
+    this.departures = departures;
     this.json = json;
   }
 
   /** One submitted participant. {@code attended} is null when unknown or without slots. */
-  record Person(UUID participantId, List<String> attended, boolean arrived) {}
+  record Person(UUID participantId, List<String> attended, boolean arrived, Instant departedAt) {}
 
   /** {@code scheduled} is the {@code HH:mm} start time by slot id from the working schedule. */
   record Loaded(
@@ -72,16 +78,27 @@ class ArrivalSource {
             .put(answer.fieldId(), json.readTree(answer.value()));
       }
     }
+    // Recorded departures (#964, DEC-113 §7): the meal counts drop the person from later slots.
+    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId);
     List<Person> people = new ArrayList<>();
     for (ApplicationTableState state : states) {
       people.add(
           new Person(
               state.participantId(),
               attended.of(answers.getOrDefault(state.applicationId(), Map.of())),
-              state.checkedInAt() != null));
+              state.checkedInAt() != null,
+              state.checkedInAt() == null
+                  ? null
+                  : departedAt(departed.get(state.participantId()))));
     }
     Map<String, String> scheduled =
         days.isEmpty() ? Map.of() : slotTimes.startTimes(spaceId, eventId);
     return new Loaded(days, scheduled, people, ZoneId.of(properties.zone()));
+  }
+
+  private static Instant departedAt(Departure departure) {
+    return departure != null && "DEPARTED".equals(departure.status())
+        ? departure.departedAt()
+        : null;
   }
 }
