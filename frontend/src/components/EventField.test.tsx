@@ -229,10 +229,11 @@ describe("field check-in", () => {
   it.each([
     ["2999-01-22", "1월 22일부터 체크인할 수 있어요."],
     [null, "행사 날짜를 정하면 그날부터 체크인할 수 있어요."],
-  ] as const)("blocks check-in and the scan before the event day (start %s) and keeps the roster (#901)", async (startDate, copy) => {
+    ["2026-01-01", "행사 기간이 끝나 체크인할 수 없어요.", "2026-01-03"],
+  ] as const)("blocks check-in and the scan outside the event days (start %s) and keeps the roster (#901)", async (startDate, copy, endDate?: string) => {
     seedCheckIn(EVENT, participant("박서준").participantId);
     setLifecycle(EVENT, "ACTIVE", 2);
-    setStartDate(EVENT, startDate);
+    setStartDate(EVENT, startDate, endDate ?? null);
     await login({ userId: localUsers[0].userId });
     render(
       <MemoryRouter initialEntries={[`/events/${EVENT}/field`]}>

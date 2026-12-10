@@ -36,8 +36,9 @@ describe("event home shortcut to 현장 운영", () => {
   it.each([
     ["2999-01-22", /^현장 운영\s*1월 22일부터\s*체크인할 수 있어요$/],
     [null, /^현장 운영\s*날짜 없음\s*날짜를 정하면 체크인할 수 있어요$/],
-  ] as const)("says when check-in opens instead of an arrival count before the event day (start %s, #901)", async (startDate, name) => {
-    setStartDate(EVENT, startDate);
+    ["2026-01-01", /^현장 운영\s*기간 끝남\s*체크인할 수 없어요$/, "2026-01-03"],
+  ] as const)("says why check-in is closed instead of an arrival count outside the event days (start %s, #901)", async (startDate, name, endDate?: string) => {
+    setStartDate(EVENT, startDate, endDate ?? null);
     await openHome("ACTIVE");
     const link = await screen.findByRole("link", { name }, WAIT);
     expect(link).toHaveAttribute("href", `/events/${EVENT}/field`);

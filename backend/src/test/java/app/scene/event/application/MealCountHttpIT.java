@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
+import app.scene.support.CheckIns;
 import app.scene.support.MovableClock;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
@@ -205,12 +206,8 @@ class MealCountHttpIT {
     String garam = form.submit("가람", 1, values("ATTENDANCE", opt("opt_full")));
     form.submit("나래", 2, values("ATTENDANCE", opt("opt_full")));
     period(event, 2020);
-    ok(
-        write(
-                post(base(event) + "/check-ins"),
-                event.owner,
-                "{\"mode\":\"MANUAL\",\"participantId\":\"" + garam + "\"}")
-            .header("Idempotency-Key", "past-" + garam));
+    // 가람 arrived during the event; check-in closes once the end date passes (#901).
+    CheckIns.arrive(jdbc, event.spaceId, event.eventId, UUID.fromString(garam));
 
     JsonNode counts = counts(event);
     assertThat(counts.get("nextSlotId").isNull()).isTrue();

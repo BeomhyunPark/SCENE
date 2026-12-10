@@ -88,9 +88,13 @@ class CheckInHttpIT {
   }
 
   @Test
-  void writesOpenFromMidnightOfTheFirstEventDay() throws Exception {
+  void writesOpenOnlyFromMidnightOfTheFirstDayToMidnightAfterTheLast() throws Exception {
     World w = world();
-    jdbc.update("UPDATE events SET start_date = ? WHERE id = ?", EVENT_DAY, w.eventId);
+    jdbc.update(
+        "UPDATE events SET start_date = ?, end_date = ? WHERE id = ?",
+        EVENT_DAY,
+        EVENT_DAY.plusDays(2),
+        w.eventId);
     UUID p = w.participant(NAME, PHONE, "94");
     UUID other = w.participant("다른 사람", "010-1111-2222", "95");
     // An arrival recorded before #901, so there is something to cancel ahead of the day.
@@ -133,9 +137,52 @@ class CheckInHttpIT {
                 .get("result")
                 .asString())
         .isEqualTo("CANCELLED");
-    // Later days stay open; the end date is out of scope here.
-    clock.now = MovableClock.startOf(EVENT_DAY.plusDays(30));
+    // The last event day stays open to its last second.
+    clock.now = MovableClock.startOf(EVENT_DAY.plusDays(3)).minus(Duration.ofSeconds(1));
     assertThat(json.readTree(ok(manual(w.owner, w.eventId, other, "d-5"))).get("result").asString())
+        .isEqualTo("CHECKED_IN");
+    String lastDay =
+        json.readTree(ok(manual(w.owner, w.eventId, p, "d-6")))
+            .get("checkIn")
+            .get("checkInId")
+            .asString();
+
+    // From midnight after the last day, like RegistrationWindow.pastEndDate.
+    clock.now = MovableClock.startOf(EVENT_DAY.plusDays(3));
+    int closedAudits = auditCount(w.eventId);
+    int closedLogs = logCount(w.eventId);
+    JsonNode after = json.readTree(ok(get(summaryPath(w.eventId)).cookie(w.owner)));
+    assertThat(after.get("dateBlock").asString()).isEqualTo("AFTER_END_DATE");
+    assertThat(after.get("eventStatus").asString()).isEqualTo("ACTIVE");
+    problem(cancel(w.owner, w.eventId, early, "d-7", null), 409, "INVALID_STATE_TRANSITION")
+        .andExpect(jsonPath("$.reason").value("AFTER_END_DATE"))
+        .andExpect(jsonPath("$.endDate").value("2027-01-24"))
+        .andExpect(jsonPath("$.startDate").doesNotExist());
+    problem(cancel(w.owner, w.eventId, lastDay, "d-8", null), 409, "INVALID_STATE_TRANSITION")
+        .andExpect(jsonPath("$.reason").value("AFTER_END_DATE"));
+    problem(
+            qr(w.owner, w.eventId, codes.issue(w.eventId, p).orElseThrow(), "d-9"),
+            409,
+            "INVALID_STATE_TRANSITION")
+        .andExpect(jsonPath("$.reason").value("AFTER_END_DATE"));
+    assertThat(logCount(w.eventId)).isEqualTo(closedLogs);
+    assertThat(auditCount(w.eventId)).isEqualTo(closedAudits);
+    ok(get(rosterPath(w.eventId)).cookie(w.owner));
+  }
+
+  @Test
+  void anEventWithNoEndDateDoesNotCloseByDate() throws Exception {
+    World w = world();
+    UUID p = w.participant(NAME, PHONE, "94");
+    jdbc.update(
+        "UPDATE events SET start_date = ?, end_date = NULL WHERE id = ?", EVENT_DAY, w.eventId);
+    clock.now = MovableClock.startOf(EVENT_DAY.plusYears(1));
+    assertThat(
+            json.readTree(ok(get(summaryPath(w.eventId)).cookie(w.owner)))
+                .get("dateBlock")
+                .isNull())
+        .isTrue();
+    assertThat(json.readTree(ok(manual(w.owner, w.eventId, p, "e-1"))).get("result").asString())
         .isEqualTo("CHECKED_IN");
   }
 
