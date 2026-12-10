@@ -371,13 +371,13 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
       <div className="notice-form__actions">
         {!notice || notice.status === "DRAFT" ? (
           <>
-            <Button type="submit" variant="primary" size={40} touchSize={48} loading={pending === "publish"} disabled={pending !== null}>
+            <Button type="submit" variant="primary" size={40} loading={pending === "publish"} disabled={pending !== null}>
               발행
             </Button>
             <Button
               type="button"
               variant="secondary"
-              size={40} touchSize={48}
+              size={40}
               loading={pending === "save"}
               disabled={pending !== null}
               onClick={() => void submit("save")}
@@ -386,7 +386,7 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
             </Button>
           </>
         ) : (
-          <Button type="submit" variant="primary" size={40} touchSize={48} loading={pending === "save"} disabled={pending !== null}>
+          <Button type="submit" variant="primary" size={40} loading={pending === "save"} disabled={pending !== null}>
             저장
           </Button>
         )}

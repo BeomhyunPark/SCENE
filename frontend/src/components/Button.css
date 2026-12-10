@@ -35,52 +35,46 @@
 }
 
 /*
- * 높이는 크기 이름 그대로 48/40/32 (#913). 세로 여백 없이 min-height로만 높이를 정한다.
- * 글자는 굵게(700): 40/32는 body-m-strong 14/21, 48은 title 16/24. Noto Sans KR은 400/500/700만 불러온다.
- * 예전에는 세로 여백 + 21px 줄 + 테두리가 min-height를 넘어 40이 43px, 32가 35px로 그려져 IconButton·Select와 어긋났다.
- * 최소 폭은 짧은 낱말("저장", "삭제") 버튼이 너무 좁아 보이지 않게 한다.
+ * 컨트롤 높이는 두 단계뿐이다 (#913, 2026-12-10 사용자 결정): 기본 --scene-control-height(36), 촘촘한 자리
+ * --scene-control-height-s(28). 값은 tokens.css 한 곳에서 바꾼다. 세로 여백 없이 높이로만 정한다.
+ * `size` prop은 그대로 두고 48·40 → 기본, 32 → 작게로 그린다. 글자는 어느 크기나 14px 굵게(body-m-strong).
+ * 손가락 화면에서도 보이는 크기는 같고, 누르는 자리만 아래 pointer: coarse 규칙으로 넓힌다.
  */
-.scene-button--size-48 {
-  min-width: 88px;
-  min-height: 48px;
-  padding: 0 20px;
-  gap: 8px;
-  font: var(--scene-title);
-}
-
+.scene-button--size-48,
 .scene-button--size-40 {
-  min-width: 72px;
-  min-height: 40px;
-  padding: 0 16px;
-  gap: 8px;
-}
-
-.scene-button--size-32 {
-  min-width: 56px;
-  min-height: 32px;
-  padding: 0 12px;
+  min-width: 64px;
+  height: var(--scene-control-height);
+  min-height: var(--scene-control-height);
+  padding: 0 14px;
   gap: 6px;
 }
 
-/* `touchSize={48}`: 40 on a desktop, the size-48 look on a phone (#913). Width stays as laid out. */
-@media (max-width: 639px) {
-  .scene-button--touch-48 {
-    min-width: 88px;
-    min-height: 48px;
-    padding: 0 20px;
-    gap: 8px;
-    font: var(--scene-title);
-  }
+.scene-button--size-32 {
+  min-width: 48px;
+  height: var(--scene-control-height-s);
+  min-height: var(--scene-control-height-s);
+  padding: 0 10px;
+  gap: 4px;
 }
 
-/* `block`: the screen's one main action fills the row with the size-48 look on a phone. */
+/* `block`: 휴대폰에서 화면의 주 동작 하나가 줄을 채운다. 높이는 그대로. */
 @media (max-width: 480px) {
   .scene-button--block {
     width: 100%;
-    min-height: 48px;
-    padding: 0 20px;
-    gap: 8px;
-    font: var(--scene-title);
+  }
+}
+
+/* 손가락 화면: 보이는 크기는 그대로 두고 누르는 자리만 위아래 4px씩 넓힌다(IconButton과 같은 방식).
+   위아래만 넓혀 옆 버튼과 겹치지 않고, 위아래로 8px 이상 떨어진 버튼끼리도 겹치지 않는다. */
+@media (pointer: coarse) {
+  .scene-button {
+    position: relative;
+  }
+
+  .scene-button::after {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
   }
 }
 

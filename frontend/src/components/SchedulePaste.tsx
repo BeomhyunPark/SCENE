@@ -284,7 +284,7 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
             </p>
           ) : null}
           <div className="schedule-paste__bar">
-            <AiButton type="button" variant="primary" size={40} touchSize={48} loading={reading} disabled={reading || shrinking || !hasInput || tooLong} onClick={() => void read()}>
+            <AiButton type="button" variant="primary" size={40} loading={reading} disabled={reading || shrinking || !hasInput || tooLong} onClick={() => void read()}>
               AI로 표 만들기
             </AiButton>
           </div>
@@ -313,10 +313,10 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
           ) : null}
           <div className="schedule-paste__bar event-schedule__actions">
             <div className="event-schedule__buttons">
-              <Button type="button" variant="primary" size={40} touchSize={48} loading={adding} disabled={adding || chosen.length === 0} onClick={() => void add()}>
+              <Button type="button" variant="primary" size={40} loading={adding} disabled={adding || chosen.length === 0} onClick={() => void add()}>
                 작업본에 추가 {chosen.length}건
               </Button>
-              <Button type="button" variant="secondary" size={40} touchSize={48} disabled={adding} onClick={() => setRows(null)}>
+              <Button type="button" variant="secondary" size={40} disabled={adding} onClick={() => setRows(null)}>
                 글 고치기
               </Button>
             </div>
