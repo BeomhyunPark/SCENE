@@ -270,8 +270,7 @@ class EventCopyHttpIT {
                 + " AND slot_id IS NOT NULL ORDER BY start_time DESC LIMIT 1",
             UUID.class,
             s.event.eventId);
-    jdbc.update(
-        "UPDATE schedule_items SET title = '운영자가 고친 저녁', version = 2 WHERE id = ?", itemId);
+    jdbc.update("UPDATE schedule_items SET title = '운영자가 고친 저녁', version = 2 WHERE id = ?", itemId);
 
     // Two days: the new last day follows the source's last day (breakfast only), so day 2's
     // dinner and worship slots are no longer in the setup.
@@ -285,7 +284,8 @@ class EventCopyHttpIT {
 
     assertThat(
             jdbc.queryForList(
-                "SELECT title FROM schedule_items WHERE event_id = ? AND day = 2", String.class,
+                "SELECT title FROM schedule_items WHERE event_id = ? AND day = 2",
+                String.class,
                 eventId))
         .contains("운영자가 고친 저녁");
   }
