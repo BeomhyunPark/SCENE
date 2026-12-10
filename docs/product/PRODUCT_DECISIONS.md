@@ -1645,7 +1645,7 @@ Export·보존·삭제·복구를 검토했다.
 
 - 참가 현황 표, 신청 목록, 신청 상세, 수정 이력은 유효한 `PARTICIPANT_READ` 또는 활성 공간 `OWNER`·`ADMIN`이 본다. 명찰·인쇄본과 같은 키다. `APPLICATION_READ`는 쓰지 않는다.
 - 기본 STAFF(`EVENT_READ`·`CHECKIN_WRITE`)는 이 화면에서 `403 FORBIDDEN`을 받는다. 현장 체크인(명단·이름 검색·도착 처리)은 `EVENT_READ`·`CHECKIN_WRITE`인 체크인 명단으로 하므로 그대로다. 표가 필요한 STAFF는 개인별 GRANT로 받는다.
-- 숫자만 내는 신청 집계와 식수는 `EVENT_READ` 그대로다.
+- 신청 집계와 식수는 `EVENT_READ` 그대로다. 다만 집계의 카풀 제공자·이동 지원 요청 목록은 이름·동네·메모를 담으므로 `PARTICIPANT_READ`(또는 활성 공간 `OWNER`·`ADMIN`)가 있을 때만 채운다(`peopleVisible`). 없으면 목록은 비고 운전자 수·좌석 수는 그대로 보인다.
 - 역할 기본값과 저장된 권한은 바꾸지 않는다. 마이그레이션은 없다.
 
 ### Follow-up (2026-11-20): MANAGER는 기본으로 명단을 내려받고 연락처를 본다 (I2)
