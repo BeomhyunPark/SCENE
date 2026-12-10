@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { columnIndex, columnLetter, criterion, evaluate, formulaRefs, pointRef, quoteSheet, refColorIndexes, refSlot, shiftFormula, type Scalar } from "./formula";
 
 /** A 3×4 sheet: A = name, B = number, C = paid. */
@@ -206,5 +206,17 @@ describe("pointing at cells while a formula is typed (#946)", () => {
     expect(refColorIndexes(marks)).toEqual([0, 1, 0, 2, 3]);
     expect(formulaRefs('=SUM(A1:A3)+"unclosed B2')).toHaveLength(1);
     expect(formulaRefs("A1")).toEqual([]);
+  });
+
+  it("gives TODAY as the Seoul date, even before 09:00 KST when UTC is still the day before (#1029)", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-09T23:00:00Z")); // 2026-12-10 08:00 KST
+      expect(run("TODAY()")).toBe("2026-12-10");
+      vi.setSystemTime(new Date("2026-12-10T14:59:00Z")); // 2026-12-10 23:59 KST
+      expect(run("TODAY()")).toBe("2026-12-10");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
