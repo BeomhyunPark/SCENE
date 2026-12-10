@@ -34,6 +34,8 @@ const SCREENS = [
   ["org-plan", `/organization/plan`],
   ["org-members", `/organization/members`],
   ["history", `/events/${EVENT}/history`],
+  ["participant-new", `/events/${EVENT}/participants/new`],
+  ["org", "/organization"],
 ];
 const setTheme = (page) => page.evaluate((t) => { if (t === "dark") document.documentElement.setAttribute("data-theme", "dark"); }, theme);
 const want = (name) => !only || only.split(",").includes(name);

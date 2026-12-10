@@ -28,6 +28,8 @@
 | 참가 현황 필터 패널(첫 열 머리 메뉴 → 필터) | `participants-filter` |
 | 공개 신청서 `/apply` | `apply` |
 | 참가자 입구 `/participate` | `participate` |
+| 참가자 추가 | `participant-new` |
+| 조직 설정 | `org` |
 
 ## 먼저 볼 곳
 
@@ -39,6 +41,7 @@
 - `apply-*`, `participate-*`, `login-*`: 입력 칸 테두리만 옅어지고 버튼 모양은 그대로.
 - `groups-*`, `rooms-*`, `apply-*`: 꺼진 체크박스·라디오도 옅은 테두리.
 - `participants-filter-*`: 필터 패널의 "질문 고르기" 선택 칸이 40px·둥글기 8, 390px에서도 패널 안에 들어간다.
+- 컨트롤 크기 통일(데스크톱 40·손가락 화면 48·둥글기 8): `event-new-*`, `event-settings-*`, `org-*`(입력 칸 43/4 → 40/8, 390에서 48), `participant-new-*`(50/12 → 데스크톱 40·390 48), `apply-*`(50/12 → 48/8), `field-*`(검색 칸·QR 52 → 48, 필터 칩 390에서 40 → 32), `notice-new-*`·`schedule-item-*`(데스크톱 48 버튼·칸 → 40, 390에서 48), `participants-*`(상태 칩 36 → 32, 390 검색 칸 48). 전후 실측 표는 [audit.md](audit.md).
 - 시트 툴바(`participants-*-m`): 30px로 되돌려 main과 같다. main에서도 390px에서 3줄(103px)이다.
 
 ## 잰 값 (measure.mjs, 목업, 19개 화면 × 1440·390)
