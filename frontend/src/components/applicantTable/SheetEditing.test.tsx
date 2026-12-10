@@ -202,6 +202,8 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
     fireEvent.mouseDown(cellAt(grid, 0, 0));
     fireEvent.mouseMove(window, { buttons: 1, clientX: 10, clientY: 10 });
     fireEvent.mouseUp(window);
+    // The focus stays in the sheet, on the cell the drag ended on, so Ctrl+C reaches it.
+    expect(cellAt(grid, 2, 1)).toContainElement(document.activeElement as HTMLElement);
 
     for (let r = 0; r <= 2; r++) for (let c = 0; c <= 1; c++) expect(cellAt(grid, r, c)).toHaveClass("is-selected");
     expect(cellAt(grid, 0, 2)).not.toHaveClass("is-selected");
@@ -214,8 +216,9 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
     fireEvent.mouseMove(window, { buttons: 0 });
     expect(cellAt(grid, 0, 2)).not.toHaveClass("is-selected");
 
-    fireEvent.keyDown(cellAt(grid, 2, 1), { key: "c", ctrlKey: true });
+    fireEvent.keyDown(document.activeElement!, { key: "c", ctrlKey: true });
     await waitFor(() => expect(write).toHaveBeenCalled());
+    expect(await screen.findByText("3행 2열을 복사했어요.")).toBeInTheDocument();
     const text = write.mock.calls[0][0] as string;
     expect(text.split("\n")).toHaveLength(3);
     expect(text.split("\n").every((line) => line.split("\t").length === 2)).toBe(true);

@@ -786,6 +786,9 @@ export function SheetGrid({
       moved = true;
       setAnchor(r === start.r && c === start.c ? null : start);
       setActive({ r, c });
+      // The typing field lives in the active cell, so it moves with the pointer; the focus follows it
+      // or it would drop to the page and Ctrl+C would never reach the sheet.
+      focusAfterMove.current = true;
     };
     const onUp = () => {
       window.removeEventListener("mousemove", onMoveEvent);
