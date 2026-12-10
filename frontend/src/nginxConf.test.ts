@@ -53,3 +53,43 @@ describe("nginx.conf manifests", () => {
     });
   }
 });
+
+// #1020: the backend trusts Forwarded over X-Forwarded-For, so every proxy block that reaches it must
+// drop the client's Forwarded header; otherwise per-address limits can be sidestepped.
+describe("nginx.conf backend proxy blocks", () => {
+  const all = locations(readFileSync(NGINX_CONF, "utf8")).filter((l) => /proxy_pass/.test(l.body));
+
+  it("finds the proxy blocks", () => {
+    expect(all.length).toBeGreaterThanOrEqual(4);
+  });
+
+  for (const loc of all) {
+    it(`location ${loc.head} drops the client Forwarded header`, () => {
+      expect(loc.body).toContain('proxy_set_header Forwarded "";');
+    });
+  }
+});
+
+// #1020: name-tag template save (8 images x 1.5 MB as base64, about 17 MB) and the AI calls (a photo
+// up to 3 MB each, and a model wait up to 90 s) need more than the 1 MB / 30 s of the general /api/.
+describe("nginx.conf name-tag template", () => {
+  const loc = locations(readFileSync(NGINX_CONF, "utf8")).find((l) =>
+    l.head.includes("name-tag-template"),
+  );
+
+  it("has its own location for save and AI", () => {
+    expect(loc).toBeDefined();
+    for (const p of ["name-tag-template", "suggest", "reference"]) expect(loc?.head).toContain(p);
+  });
+
+  it("allows the saved template size", () => {
+    const m = /client_max_body_size (\d+)m;/.exec(loc?.body ?? "");
+    expect(Number(m?.[1])).toBeGreaterThanOrEqual(18);
+  });
+
+  it("waits longer than the 90 s model call but under Cloudflare's 100 s", () => {
+    const m = /proxy_read_timeout (\d+)s;/.exec(loc?.body ?? "");
+    expect(Number(m?.[1])).toBeGreaterThan(90);
+    expect(Number(m?.[1])).toBeLessThanOrEqual(100);
+  });
+});
