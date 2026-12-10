@@ -261,6 +261,36 @@ class EventCopyHttpIT {
   }
 
   @Test
+  void anAutoScheduleTheOperatorEditedSurvivesACopyThatTurnsItsMealOff() throws Exception {
+    Source s = pastRetreat("Edited owner");
+    // The 2nd-day dinner was filled from the setup, then the operator reworded it (version 2).
+    UUID itemId =
+        jdbc.queryForObject(
+            "SELECT id FROM schedule_items WHERE event_id = ? AND day = 2 AND auto_filled"
+                + " AND slot_id IS NOT NULL ORDER BY start_time DESC LIMIT 1",
+            UUID.class,
+            s.event.eventId);
+    jdbc.update(
+        "UPDATE schedule_items SET title = '운영자가 고친 저녁', version = 2 WHERE id = ?", itemId);
+
+    // Two days: the new last day follows the source's last day (breakfast only), so day 2's
+    // dinner and worship slots are no longer in the setup.
+    JsonNode created =
+        copy(
+            s.event,
+            s.event.owner,
+            "{\"name\":\"이틀 모임\",\"startDate\":\"2028-03-04\",\"endDate\":\"2028-03-05\"}",
+            201);
+    UUID eventId = UUID.fromString(created.get("eventId").asString());
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT title FROM schedule_items WHERE event_id = ? AND day = 2", String.class,
+                eventId))
+        .contains("운영자가 고친 저녁");
+  }
+
+  @Test
   void aSourceWithoutDatesClearsTheTaskDatesAndAnArchivedSourceCanBeCopied() throws Exception {
     Held event = openEvent("Plain owner");
     UUID taskId = UUID.randomUUID();
