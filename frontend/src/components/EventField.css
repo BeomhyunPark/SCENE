@@ -100,7 +100,7 @@
   min-width: 0;
 }
 
-/* OM01 Quick Search 622:14, 14px placeholder, no visible label. 높이 48·둥글기 8로 손가락 화면 규칙을 따른다 (#913, 원래 52·10). */
+/* OM01 Quick Search 622:14, 14px placeholder, no visible label. 컨트롤 높이·둥글기 8 (#913, 원래 52·10). */
 .event-field__tools {
   display: flex;
   justify-content: flex-end;
@@ -115,7 +115,8 @@
 
 .event-field__search-icon {
   position: absolute;
-  top: 14px;
+  /* 칸 높이에 맞춰 세로 가운데 (#913). */
+  top: calc((var(--scene-control-height) - 20px) / 2);
   left: 14px;
   pointer-events: none;
 }
@@ -123,7 +124,7 @@
 .event-field__search-input {
   box-sizing: border-box;
   width: 100%;
-  height: 48px;
+  height: var(--scene-control-height);
   padding: 0 14px 0 46px;
   border: 1px solid var(--color-border-field);
   border-radius: 8px;
@@ -158,7 +159,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 48px;
+  height: var(--scene-control-height);
   padding: 0 14px;
   border: 1px solid var(--color-border-button);
   border-radius: 8px;
@@ -213,7 +214,7 @@
 
 .event-field__filter {
   position: relative;
-  min-height: 32px;
+  min-height: var(--scene-control-height-s);
   padding: 0 11px;
   border: 1px solid var(--color-chip-default-border);
   border-radius: 999px;
@@ -253,7 +254,7 @@
 }
 
 /* 휴대폰 (#706): 거르기 칩과 "확인 HH:MM" 칩의 누르는 자리를 40px 이상으로 키운다. 현장 운영 화면 안에서만 적용한다.
-   칩은 어디서나 보이는 높이 32 (#913): 누르는 자리는 보이지 않는 ::after를 위아래 4px씩 넓혀 40으로 만든다.
+   칩은 어디서나 보이는 높이 28 (#913): 누르는 자리는 보이지 않는 ::after를 위아래 4px씩 넓혀 36으로 만든다.
    줄 사이가 8px이라 옆 줄 칩의 누르는 자리와 겹치지 않는다. */
 @media (max-width: 600px) {
   .event-field__filters {
@@ -261,7 +262,7 @@
   }
 
   .event-field__filter {
-    min-height: 32px;
+    min-height: var(--scene-control-height-s);
   }
 
   .event-field__filter--static {

@@ -1331,7 +1331,9 @@ class LifecycleAndTaskIT {
         fx.spaceId,
         fx.managerId);
     jdbc.update(
-        "INSERT INTO events (id, space_id, name, lifecycle_status, lifecycle_version) VALUES (?, ?, 'event', ?, 0)",
+        // The first event day is today (Asia/Seoul), so ACTIVATE and REOPEN go to ACTIVE (DEC-111).
+        "INSERT INTO events (id, space_id, name, lifecycle_status, lifecycle_version, start_date)"
+            + " VALUES (?, ?, 'event', ?, 0, (now() AT TIME ZONE 'Asia/Seoul')::date)",
         fx.eventId,
         fx.spaceId,
         lifecycle);

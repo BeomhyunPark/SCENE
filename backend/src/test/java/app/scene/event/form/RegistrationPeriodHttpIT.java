@@ -72,11 +72,7 @@ class RegistrationPeriodHttpIT {
     String closes = NOW.plusDays(10).toString();
     String period = "{\"opensAt\":\"" + opens + "\",\"closesAt\":\"" + closes + "\"}";
 
-    // A reservation turns the switch on, so it needs an ACTIVE event like 신청 열기.
-    problem(patchForm(form, event, period, "req-draft"), 409, "INVALID_STATE_TRANSITION");
-    assertThat(stored(form, "opens_at")).isNull();
-    activate(event);
-
+    // A reservation turns the switch on; a DRAFT event takes it like 신청 열기 (DEC-111 §2).
     JsonNode scheduled = json.readTree(ok(patchForm(form, event, period, "req-period")));
     assertThat(scheduled.get("acceptingApplications").booleanValue()).isTrue();
     assertThat(scheduled.get("registration").asString()).isEqualTo("SCHEDULED");
@@ -139,7 +135,6 @@ class RegistrationPeriodHttpIT {
   void switchWinsAndClearingKeepsTheCurrentState() throws Exception {
     Held event = openEvent("Switch owner");
     Opened form = createForm(event);
-    activate(event);
     String later = "{\"opensAt\":\"" + NOW.plusDays(1) + "\",\"closesAt\":null}";
 
     ok(patchForm(form, event, later, "req-reserve"));
@@ -184,7 +179,6 @@ class RegistrationPeriodHttpIT {
   void cancellingClearsTheOpeningTimeAndKeepsTheClosingTimeShown() throws Exception {
     Held event = openEvent("Cancel owner");
     Opened form = createForm(event);
-    activate(event);
     String period =
         "{\"opensAt\":\"" + NOW.plusDays(1) + "\",\"closesAt\":\"" + NOW.plusDays(5) + "\"}";
     ok(patchForm(form, event, period, "req-reserve"));
@@ -217,7 +211,6 @@ class RegistrationPeriodHttpIT {
   void periodBodyIsChecked() throws Exception {
     Held event = openEvent("Check owner");
     Opened form = createForm(event);
-    activate(event);
     String future = "\"" + NOW.plusDays(2) + "\"";
     String past = "\"" + NOW.minusMinutes(5) + "\"";
 
@@ -288,15 +281,6 @@ class RegistrationPeriodHttpIT {
         .header("X-Request-Id", requestId)
         .contentType(MediaType.APPLICATION_JSON)
         .content(answers(form.nameId, name, form.phoneId, phone));
-  }
-
-  private void activate(Held event) throws Exception {
-    ok(
-        write(
-            post("/api/v1/operator/events/" + event.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}",
-            "req-activate"));
   }
 
   private MockHttpServletRequestBuilder publicForm(UUID eventId, UUID formId, String requestId) {

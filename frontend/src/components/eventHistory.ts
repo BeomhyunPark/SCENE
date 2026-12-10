@@ -53,6 +53,8 @@ export function historyAction(entry: HistoryEntry): string {
       return titled("공지 보관");
     case "NOTICE_UNARCHIVED":
       return titled("공지 보관 해제");
+    case "EVENT_RETURNED_TO_DRAFT":
+      return "준비 중으로 돌아감";
     case "EVENT_DATES_SHIFTED":
       return entry.changedFields.length === 2
         ? `행사 날짜 이동 · ${entry.changedFields.map(shortPeriod).join(" → ")}`

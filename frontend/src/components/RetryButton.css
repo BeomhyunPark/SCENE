@@ -26,14 +26,14 @@
  * hover 바탕만 문구보다 왼쪽으로 조금 나온다.
  */
 .scene-retry--size-40 {
-  min-height: 40px;
-  padding: 8px 12px 8px 10px;
+  min-height: var(--scene-control-height);
+  padding: 0 12px 0 10px;
   margin-inline-start: -10px;
 }
 
 .scene-retry--size-32 {
-  min-height: 32px;
-  padding: 4px 10px 4px 8px;
+  min-height: var(--scene-control-height-s);
+  padding: 0 10px 0 8px;
   margin-inline-start: -8px;
 }
 

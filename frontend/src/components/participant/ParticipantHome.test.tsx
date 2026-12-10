@@ -23,7 +23,7 @@ function me() {
 function cards() {
   return [
     http.get("/api/v1/participant/check-in", () =>
-      HttpResponse.json({ status: "NOT_STARTED", code: null, checkedIn: false, checkedInAt: null }),
+      HttpResponse.json({ status: "ENDED", code: null, checkedIn: false, checkedInAt: null }),
     ),
     http.get("/api/v1/participant/group", () =>
       HttpResponse.json({ status: "ASSIGNED", publishedAt: null, group: { name: "1조", leaders: [{ name: "김하늘" }] }, leader: false, members: null }),
@@ -139,7 +139,7 @@ describe("participant home (#425)", () => {
     expect(await within(card).findByText("갱신 실패", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(within(card).getByText("1조")).toBeInTheDocument();
     expect(screen.getAllByText("갱신 실패")).toHaveLength(1);
-    expect(screen.getByText("행사가 시작되면 열려요.")).toBeInTheDocument();
+    expect(screen.getByText("행사가 끝났어요.")).toBeInTheDocument();
   });
 
   it("still shows the always-on tabs and cards when home fails", async () => {

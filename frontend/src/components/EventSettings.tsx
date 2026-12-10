@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import type { EventDetail } from "../api/events";
 import { ButtonLink } from "./ButtonLink";
@@ -8,6 +9,9 @@ import { OperatorShell } from "./OperatorShell";
 import { useEventOwner } from "./useEventOwner";
 import "./EventFlow.css";
 import { RetryButton } from "./RetryButton";
+import { EventStartButton } from "./EventStartButton";
+import { activationBlockText, predictActivationBlock } from "./eventStart";
+import { localDate } from "./participant/scheduleNow";
 
 export function EventSettings() {
   const { eventId = "" } = useParams();
@@ -58,8 +62,11 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
         {!owner.isPending && !owner.isError && status === "ACTIVE" && !owner.isOwner ? (
           <p className="event-flow__body">행사 Owner만 종료할 수 있어요.</p>
         ) : null}
-        {!owner.isPending && !owner.isError && status === "DRAFT" ? (
-          <p className="event-flow__body">진행 중인 행사만 종료할 수 있어요.</p>
+        {!owner.isPending && !owner.isError && status === "DRAFT" && owner.isOwner ? (
+          <DraftControls event={event} />
+        ) : null}
+        {!owner.isPending && !owner.isError && status === "DRAFT" && !owner.isOwner ? (
+          <p className="event-flow__body">행사 Owner만 운영을 시작·종료할 수 있어요.</p>
         ) : null}
         {!owner.isPending && !owner.isError && status === "ENDED" ? (
           <p className="event-flow__body">
@@ -86,5 +93,31 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
         ) : null}
       </div>
     </OperatorShell>
+  );
+}
+
+/**
+ * 준비 중, event Owner (DEC-111 §3·§4·§8): 행사 운영 시작 from the first event day, and 행사 종료. Before the
+ * first day or without dates the start is off with one line; after the last day only 행사 종료 is left.
+ */
+function DraftControls({ event }: { event: EventDetail }) {
+  const navigate = useNavigate();
+  const [today] = useState(() => localDate(Date.now()));
+  const block = predictActivationBlock(event, today);
+  return (
+    <>
+      {block?.reason === "AFTER_END_DATE" ? null : (
+        <EventStartButton event={event} disabled={block !== null} errorClassName="event-flow__body" />
+      )}
+      {block ? <p className="event-flow__body">{activationBlockText(block)}</p> : null}
+      <Button
+        type="button"
+        variant="danger-outline"
+        size={40}
+        onClick={() => navigate(`/events/${event.eventId}/end`, { state: { from: "settings" } })}
+      >
+        행사 종료
+      </Button>
+    </>
   );
 }

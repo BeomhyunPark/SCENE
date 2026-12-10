@@ -32,7 +32,7 @@ import {
   type Density,
   type Sort,
 } from "./model";
-import { fillSeries, isOperatorColumn, parseAddress, parseClipboard, participantKey, type SheetRowRef, type Workbook } from "./sheet";
+import { fillSeries, isOperatorColumn, operatorKey, parseAddress, parseClipboard, participantKey, type SheetRowRef, type Workbook } from "./sheet";
 import type { CellWrite, SheetEditor } from "./useRosterSheet";
 import { FILL_COLORS, TEXT_COLORS } from "./sheetPalette";
 import "./SheetGrid.css";
@@ -132,8 +132,9 @@ export function SheetGrid({
   onRules: (colId: string | null) => void;
   /**
    * A free tab (#855): only its own rows and columns, every cell typed into. Column headers are
-   * letters; sorting, filters, hidden columns, conditional formats and the totals line belong to the
-   * participant sheet and are left out.
+   * letters; hidden columns, conditional formats and the totals line belong to the participant
+   * sheet and are left out. Sorting and filters are the tab's own (tabFilter.ts) and only change
+   * which of `operatorRows` are drawn where.
    */
   free?: boolean;
   /** The grid's name for screen readers. */
@@ -186,6 +187,13 @@ export function SheetGrid({
     setRangeRows(rows);
     // The same rows in a new array (a width or height was saved to the address) keep the selection.
     if (rangeRows.length !== rows.length || rangeRows.some((row, i) => row !== rows[i])) setAnchor(null);
+  }
+  // A free tab (#855) has no participant rows: its range follows which tab rows are drawn in what order.
+  const shownOrder = free ? flat.map((ref) => ref.key).join("|") : "";
+  const [rangeOrder, setRangeOrder] = useState(shownOrder);
+  if (rangeOrder !== shownOrder) {
+    setRangeOrder(shownOrder);
+    setAnchor(null);
   }
 
   const rowH = ROW_H[density];
@@ -1168,7 +1176,10 @@ export function SheetGrid({
           onCopy={() => void copy()}
           onCut={() => void copy(true)}
           onClear={clearValues}
-          operatorIndex={(id) => operatorRows.findIndex((ref) => ref.kind === "operator" && ref.id === id)}
+          operatorIndex={(id) =>
+            // A free tab's rows can be filtered or sorted: a new row goes by the row's place in the tab itself.
+            free ? (book.layout.rowAt.get(operatorKey(id)) ?? -1) : operatorRows.findIndex((ref) => ref.kind === "operator" && ref.id === id)
+          }
         />
       ) : null}
 
@@ -1401,6 +1412,12 @@ function SheetMenu({
         <>
           {item("왼쪽에 열 삽입", () => editor.addColumn(leftOf(column.id)), !may)}
           {item("오른쪽에 열 삽입", () => editor.addColumn(column.id), !may)}
+          <hr />
+          {item("오름차순 정렬 (가→하)", () => onSort("asc"))}
+          {item("내림차순 정렬 (하→가)", () => onSort("desc"))}
+          {sorted ? item("정렬 해제", () => onSort(null)) : null}
+          {item("필터", () => onFilter())}
+          {filtered ? item("필터 해제", () => onFilter(true)) : null}
           <hr />
           {item(`${letter}열 삭제`, () => {
             if (window.confirm(`${letter}열과 그 안의 값을 지울까요? Ctrl+Z로 되돌릴 수 있어요.`)) editor.deleteColumn(column.id);
@@ -1714,9 +1731,21 @@ function HeaderCell({
         {letter}
       </button>
       {free ? (
-        <button type="button" className="sheet-head__menu" aria-label={`${letter}열 메뉴`} onClick={onMenu}>
-          ▾
-        </button>
+        <>
+          {sort || filtered ? (
+            <span className="sheet-head__marks">
+              {sort ? <span aria-label={sort.dir === "asc" ? "오름차순" : "내림차순"}>{sort.dir === "asc" ? "▲" : "▼"}</span> : null}
+              {filtered ? (
+                <svg className="sheet-head__filtered" viewBox="0 0 12 12" width="12" height="12" role="img" aria-label="필터 걸림">
+                  <path d="M1 2h10L7 6.5V10L5 11V6.5z" fill="currentColor" />
+                </svg>
+              ) : null}
+            </span>
+          ) : null}
+          <button type="button" className="sheet-head__menu" aria-label={`${letter}열 메뉴`} onClick={onMenu}>
+            ▾
+          </button>
+        </>
       ) : (
       <span className="sheet-head__main">
         <button

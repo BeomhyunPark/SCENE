@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import caretIcon from "../assets/event-nav/caret.svg";
@@ -15,6 +15,10 @@ import { EventSettingsLink } from "./EventSettingsLink";
 import { OperatorShell } from "./OperatorShell";
 import { eventContext, lifecycleLabel } from "./eventFormat";
 import { StaffNoticesCard } from "./notices/StaffNoticesCard";
+import { EventStartButton } from "./EventStartButton";
+import { predictActivationBlock } from "./eventStart";
+import { localDate } from "./participant/scheduleNow";
+import { useEventOwner } from "./useEventOwner";
 import { taskStatusLabel } from "./taskCopy";
 import { monthDay } from "./taskMonth";
 import "./EventHome.css";
@@ -58,6 +62,7 @@ function EventHomeBody({
       }
     >
       <div className="event-home event-home--dashboard">
+        {status === "DRAFT" ? <StartToday event={event} /> : null}
         {/* Only as tall as its content (#786): with no dates or place the badge alone sits just above the first card. */}
         <div className={context ? "event-home__context" : "event-home__context event-home__context--badge-only"}>
           {context ? <p className="event-home__facts">{context}</p> : null}
@@ -84,6 +89,32 @@ function EventHomeBody({
         </div>
       </div>
     </OperatorShell>
+  );
+}
+
+/**
+ * 행사 기간인데 아직 준비 중 (DEC-111 §8): the event Owner gets the start on top of the home, large; other
+ * operators one line saying who starts it. Nothing outside the event days.
+ */
+function StartToday({ event }: { event: EventDetail }) {
+  const [today] = useState(() => localDate(Date.now()));
+  const owner = useEventOwner(event.eventId);
+  if (predictActivationBlock(event, today) !== null || owner.isPending || owner.isError) return null;
+  if (!owner.isOwner) {
+    return <p className="event-home__start-note">행사 Owner가 운영을 시작하면 체크인할 수 있어요.</p>;
+  }
+  return (
+    <section className="event-home__start" aria-labelledby="event-home-start">
+      <div>
+        <h2 id="event-home-start" className="event-home__start-title">
+          {today === event.startDate ? "오늘 행사 첫날이에요" : "행사 기간이에요"}
+        </h2>
+        <p className="event-home__support">행사 운영을 시작하면 체크인을 받을 수 있어요.</p>
+      </div>
+      <div className="event-home__start-action">
+        <EventStartButton event={event} size={48} errorClassName="event-home__start-error" />
+      </div>
+    </section>
   );
 }
 
