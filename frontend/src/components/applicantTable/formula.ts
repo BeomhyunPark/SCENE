@@ -874,3 +874,114 @@ export function shiftFormula(formula: string, dCol: number, dRow: number): strin
     })
   );
 }
+
+// --- pointing (#946): clicking cells while a formula is typed, and the references it shows ---
+
+/** The reference a click last put into the formula being typed: its place in the text. */
+export type Pointed = { start: number; end: number };
+
+/** Whether the text before `caret` is inside a "string". */
+function inString(text: string, caret: number): boolean {
+  let quotes = 0;
+  for (let i = 0; i < caret && i < text.length; i++) if (text[i] === '"') quotes++;
+  return quotes % 2 === 1;
+}
+
+/**
+ * Whether a clicked cell can go into the formula at `caret`, as in Sheets: right after the "=", an
+ * operator, a comma, an opening bracket or the ":" of a range. After a value or a reference that was
+ * typed, a click leaves the formula instead.
+ */
+export function refSlot(text: string, caret: number): boolean {
+  if (!text.startsWith("=") || caret < 1 || caret > text.length || inString(text, caret)) return false;
+  let i = caret - 1;
+  while (i > 0 && /\s/.test(text[i])) i--;
+  return i === 0 || "=(,;:+-*/&^<>".includes(text[i]);
+}
+
+/**
+ * Puts `ref` into the formula at `caret`. A reference a click just put there (`pointed`, with the
+ * caret still right after it) is replaced, so clicking around moves it instead of adding more;
+ * otherwise it goes in only where a reference can (`refSlot`). Null when it cannot go in.
+ */
+export function pointRef(text: string, caret: number, ref: string, pointed: Pointed | null): { text: string; pointed: Pointed } | null {
+  if (pointed && pointed.end === caret && pointed.start < pointed.end && pointed.end <= text.length) {
+    return { text: text.slice(0, pointed.start) + ref + text.slice(pointed.end), pointed: { start: pointed.start, end: pointed.start + ref.length } };
+  }
+  if (!refSlot(text, caret)) return null;
+  return { text: text.slice(0, caret) + ref + text.slice(caret), pointed: { start: caret, end: caret + ref.length } };
+}
+
+/** A reference written in a formula: its place in the text, its tab, and the cells (r1/r2 null for whole columns). */
+export type RefMark = { start: number; end: number; key: string; sheet?: string; c1: number; c2: number; r1: number | null; r2: number | null };
+
+const MARK_SHEET = /^(?:'((?:[^']|'')+)'|([A-Za-z_가-힣][A-Za-z0-9_.가-힣]*))!/;
+const MARK_CELLS = /^\$?([A-Za-z]{1,3})\$?([0-9]+)(?::\$?([A-Za-z]{1,3})\$?([0-9]+))?(?![A-Za-z0-9_(])/;
+const MARK_COLUMNS = /^\$?([A-Za-z]{1,3}):\$?([A-Za-z]{1,3})(?![A-Za-z0-9_(])/;
+const WORD = /[A-Za-z0-9_.가-힣$'!]/;
+
+/**
+ * The references in a formula being typed, in order, for drawing them on the sheet and colouring
+ * them in the text. Reads half-typed formulas too: an unclosed "string" or bracket is not an error.
+ * `key` is the same for the same cells written twice, so both take one colour.
+ */
+export function formulaRefs(text: string): RefMark[] {
+  if (!text.startsWith("=")) return [];
+  const out: RefMark[] = [];
+  let i = 1;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '"') {
+      const close = text.indexOf('"', i + 1);
+      i = close < 0 ? text.length : close + 1;
+      continue;
+    }
+    if (WORD.test(text[i - 1])) {
+      i++;
+      continue;
+    }
+    let rest = text.slice(i);
+    let sheet: string | undefined;
+    const named = MARK_SHEET.exec(rest);
+    if (named) {
+      sheet = named[1] !== undefined ? named[1].replace(/''/g, "'") : named[2];
+      rest = rest.slice(named[0].length);
+    }
+    const prefix = named ? named[0].length : 0;
+    const cells = MARK_CELLS.exec(rest);
+    const columns = cells ? null : MARK_COLUMNS.exec(rest);
+    if (cells || columns) {
+      const length = prefix + (cells ?? columns)![0].length;
+      let mark: RefMark;
+      if (cells) {
+        const a = { c: columnIndex(cells[1]), r: Number(cells[2]) - 1 };
+        const b = cells[3] ? { c: columnIndex(cells[3]), r: Number(cells[4]) - 1 } : a;
+        mark = { start: i, end: i + length, key: "", sheet, c1: Math.min(a.c, b.c), c2: Math.max(a.c, b.c), r1: Math.min(a.r, b.r), r2: Math.max(a.r, b.r) };
+      } else {
+        const a = columnIndex(columns![1]);
+        const b = columnIndex(columns![2]);
+        mark = { start: i, end: i + length, key: "", sheet, c1: Math.min(a, b), c2: Math.max(a, b), r1: null, r2: null };
+      }
+      mark.key = `${(sheet ?? "").toLowerCase()}!${mark.c1}:${mark.r1}:${mark.c2}:${mark.r2}`;
+      out.push(mark);
+      i += length;
+      continue;
+    }
+    // Skip the rest of a name so that the letters inside it are not read as a reference.
+    const word = named ? named[0].length : (/^[A-Za-z_가-힣][A-Za-z0-9_.가-힣]*/.exec(rest)?.[0].length ?? 1);
+    i += word;
+  }
+  return out;
+}
+
+/** Colours of the references in a formula being typed, one per different reference, in order. */
+export const REF_COLORS = ["#1a73e8", "#e8710a", "#9334e6", "#188038", "#d93025", "#00838f", "#c2185b", "#7c5a00"];
+
+/** The colour index of each mark: the same cells share one. */
+export function refColorIndexes(marks: RefMark[]): number[] {
+  const seen = new Map<string, number>();
+  return marks.map((mark) => {
+    if (!seen.has(mark.key)) seen.set(mark.key, seen.size % REF_COLORS.length);
+    return seen.get(mark.key)!;
+  });
+}
