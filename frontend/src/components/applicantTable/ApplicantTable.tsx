@@ -142,6 +142,7 @@ export function ApplicantTable({
   // The open tab; a tab another operator deleted falls back to 참가자.
   const [sheetTab, setSheetTab] = useState(ROSTER_TAB_KEY);
   const [tabWidths, setTabWidths] = useState<Record<string, Record<string, number>>>({});
+  const [tabHeights, setTabHeights] = useState<Record<string, Record<string, number>>>({});
   const [tabFreeze, setTabFreeze] = useState<Record<string, Freeze>>({});
   const openTab = view.tab === "list" && layout === "sheet" ? (tabSheets.find((item) => item.tab.id === sheetTab) ?? null) : null;
   const openEditor = useMemo(() => (openTab ? tabEditor(editor, openTab.tab) : null), [editor, openTab]);
@@ -438,6 +439,7 @@ export function ApplicantTable({
               summaryRows={NO_ROWS}
               sorts={tabView.sorts}
               widths={tabWidths[openTab.tab.id] ?? {}}
+              heights={tabHeights[openTab.tab.id] ?? {}}
               density={view.density}
               groupBy={null}
               freeze={tabFreeze[openTab.tab.id] ?? { cols: 0, rows: 0 }}
@@ -449,6 +451,8 @@ export function ApplicantTable({
                 })
               }
               onResize={(id, width) => setTabWidths((before) => ({ ...before, [openTab.tab.id]: { ...before[openTab.tab.id], [id]: width } }))}
+              onResizeColumns={(next) => setTabWidths((before) => ({ ...before, [openTab.tab.id]: { ...before[openTab.tab.id], ...next } }))}
+              onResizeRows={(next) => setTabHeights((before) => ({ ...before, [openTab.tab.id]: { ...before[openTab.tab.id], ...next } }))}
               onOpen={noop}
               onHide={noop}
               onMove={noop}
@@ -489,6 +493,7 @@ export function ApplicantTable({
                 summaryRows={filtered}
                 sorts={view.sorts}
                 widths={view.widths}
+                heights={view.heights}
                 density={view.density}
                 groupBy={groupBy}
                 freeze={view.freeze}
@@ -497,6 +502,8 @@ export function ApplicantTable({
                   update({ sorts: dir ? [{ id, dir }] : dir === null ? view.sorts.filter((sort) => sort.id !== id) : toggleSort(view.sorts, id, add) })
                 }
                 onResize={(id, width) => update({ widths: { ...view.widths, [id]: width } })}
+                onResizeColumns={(next) => update({ widths: { ...view.widths, ...next } })}
+                onResizeRows={(next) => update({ heights: { ...view.heights, ...next } })}
                 onOpen={(row) => navigate(`/events/${eventId}/participants/${row.applicationId}`)}
                 onHide={(id) => {
                   const visible = shown.map((column) => column.id).filter((item) => item !== id);
