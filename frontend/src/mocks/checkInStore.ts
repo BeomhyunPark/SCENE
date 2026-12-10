@@ -54,6 +54,7 @@ export type CheckInFailure = {
 
 const MAX_KEY = 100;
 const MAX_REASON = 200;
+const WITHDRAW_REASON = "신청 취소로 함께 취소";
 const MAX_Q = 50;
 const QR_PREFIX = "SCENE-CI1.";
 const ARRIVAL_STATUSES = ["ARRIVED", "OVERDUE", "COMING", "PASSED", "UNKNOWN"];
@@ -282,6 +283,27 @@ export function cancel(eventId: string, checkInId: string, actorId: string, key:
     at: cancelledAt,
   });
   return { result: "CANCELLED", checkIn: full(row) };
+}
+
+/**
+ * An operator withdraw cancels the arrival check-in in the same request (#915), like
+ * `WithdrawnCheckIns`: no event state check, the fixed reason and a server key. Returns the arrival
+ * time it cancelled, or null when there was nothing to cancel.
+ */
+export function cancelForWithdraw(eventId: string, participantId: string, actorId: string): string | null {
+  const row = currentRow(eventId, participantId);
+  if (row?.status !== "CHECKED_IN") return null;
+  const cancelledAt = new Date().toISOString();
+  Object.assign(row, { status: "CANCELLED", cancelledAt, cancelledBy: actorId, cancelReason: WITHDRAW_REASON });
+  logsOf(eventId).push({
+    key: `withdraw:${crypto.randomUUID()}`,
+    checkInId: row.checkInId,
+    participantId,
+    action: "CANCELLED",
+    actorId,
+    at: cancelledAt,
+  });
+  return row.checkedInAt;
 }
 
 function writeGate(eventId: string, actorId: string, key: string | null): CheckInFailure | null {
