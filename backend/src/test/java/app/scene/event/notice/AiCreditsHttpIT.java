@@ -12,11 +12,9 @@ import app.scene.event.notice.NoticeFixture.Operator;
 import app.scene.event.notice.NoticeFixture.World;
 import app.scene.event.notice.NoticePolishHttpIT.FakeModel;
 import app.scene.event.notice.polish.PolishModel;
+import app.scene.support.MovableClock;
 import app.scene.support.PostgresTestcontainer;
-import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -29,10 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.context.WebApplicationContext;
@@ -53,7 +48,7 @@ import tools.jackson.databind.json.JsonMapper;
       "scene.ai.credits.rates[claude-opus-5-5].input=1000",
       "scene.ai.credits.rates[claude-opus-5-5].output=5000"
     })
-@Import({PostgresTestcontainer.class, NoticePolishHttpIT.Fake.class, AiCreditsHttpIT.Clocks.class})
+@Import({PostgresTestcontainer.class, NoticePolishHttpIT.Fake.class, MovableClock.Config.class})
 class AiCreditsHttpIT {
 
   /** 2026-12-31 23:30 in Seoul. */
@@ -225,51 +220,5 @@ class AiCreditsHttpIT {
 
   private tools.jackson.databind.JsonNode balance(Operator by) throws Exception {
     return f.read(w.path("/ai-credits"), by.session());
-  }
-
-  /** The application clock, moved by the test; the real one when {@code now} is null. */
-  static class MovableClock extends Clock {
-    volatile Instant now;
-
-    @Override
-    public ZoneId getZone() {
-      return ZoneOffset.UTC;
-    }
-
-    @Override
-    public Clock withZone(ZoneId zone) {
-      MovableClock self = this;
-      return new Clock() {
-        @Override
-        public ZoneId getZone() {
-          return zone;
-        }
-
-        @Override
-        public Clock withZone(ZoneId other) {
-          return self.withZone(other);
-        }
-
-        @Override
-        public Instant instant() {
-          return self.instant();
-        }
-      };
-    }
-
-    @Override
-    public Instant instant() {
-      Instant current = now;
-      return current == null ? Instant.now() : current;
-    }
-  }
-
-  @TestConfiguration(proxyBeanMethods = false)
-  static class Clocks {
-    @Bean
-    @Primary
-    MovableClock movableClock() {
-      return new MovableClock();
-    }
   }
 }

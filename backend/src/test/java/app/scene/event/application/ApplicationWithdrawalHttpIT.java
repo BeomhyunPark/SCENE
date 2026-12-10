@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.scene.common.web.RequestIdFilter;
 import app.scene.event.audience.ParticipantAudience;
+import app.scene.support.MovableClock;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,7 +47,7 @@ import tools.jackson.databind.json.JsonMapper;
  * without the group. New readers that keep to {@code SUBMITTED} add a line here.
  */
 @SpringBootTest
-@Import(PostgresTestcontainer.class)
+@Import({PostgresTestcontainer.class, MovableClock.Config.class})
 class ApplicationWithdrawalHttpIT {
 
   private static final String OPERATOR_COOKIE = "SCENE_SESSION";
@@ -70,12 +72,15 @@ class ApplicationWithdrawalHttpIT {
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
+  @Autowired MovableClock clock;
   @Autowired ParticipantAudience audience;
 
   MockMvc mvc;
 
   @BeforeEach
   void mockMvc() {
+    // Check-in opens on the first event day (#901): the tests run on 2027-01-22, the event's.
+    clock.travelTo(MovableClock.startOf(LocalDate.of(2027, 1, 22)));
     mvc =
         MockMvcBuilders.webAppContextSetup(context)
             .addFilters(
@@ -83,6 +88,11 @@ class ApplicationWithdrawalHttpIT {
                 context.getBean(SessionRepositoryFilter.class))
             .apply(SecurityMockMvcConfigurers.springSecurity())
             .build();
+  }
+
+  @AfterEach
+  void realClock() {
+    clock.reset();
   }
 
   @Test

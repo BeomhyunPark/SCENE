@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.scene.common.web.RequestIdFilter;
 import app.scene.event.checkin.CheckInCodes;
+import app.scene.support.CheckIns;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
@@ -396,6 +397,7 @@ class RoomDeskHttpIT {
                 "{\"name\":\"수련회\"}"));
     UUID eventId = UUID.fromString(json.readTree(created).get("eventId").asString());
     jdbc.update("UPDATE events SET lifecycle_status = 'ACTIVE' WHERE id = ?", eventId);
+    CheckIns.dayReached(jdbc, eventId);
     UUID formId =
         jdbc.queryForList("SELECT id FROM forms WHERE event_id = ?", UUID.class, eventId).stream()
             .findFirst()

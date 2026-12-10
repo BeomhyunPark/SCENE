@@ -13,6 +13,7 @@ import app.scene.event.audience.Audience;
 import app.scene.event.audience.AudienceType;
 import app.scene.event.audience.ParticipantAudience;
 import app.scene.support.CheckIns;
+import app.scene.support.MovableClock;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
@@ -21,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,7 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
  * publication tells them nothing unless they were placed again.
  */
 @SpringBootTest
-@Import(PostgresTestcontainer.class)
+@Import({PostgresTestcontainer.class, MovableClock.Config.class})
 class RestoredPublishedPlacementHttpIT {
 
   private static final String OPERATOR_COOKIE = "SCENE_SESSION";
@@ -73,12 +75,15 @@ class RestoredPublishedPlacementHttpIT {
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
+  @Autowired MovableClock clock;
   @Autowired ParticipantAudience audience;
 
   MockMvc mvc;
 
   @BeforeEach
   void mockMvc() {
+    // Check-in opens on the first event day (#901): the tests run on 2027-01-22, the event's.
+    clock.travelTo(MovableClock.startOf(LocalDate.of(2027, 1, 22)));
     mvc =
         MockMvcBuilders.webAppContextSetup(context)
             .addFilters(
@@ -92,6 +97,11 @@ class RestoredPublishedPlacementHttpIT {
    * Operator restore of a leader the operator had already moved out of the working copy before the
    * withdraw, so no group history row was written for the withdraw.
    */
+  @AfterEach
+  void realClock() {
+    clock.reset();
+  }
+
   @Test
   void restoredLeaderIsUnassignedAndNotALeaderUntilTheNextPublication() throws Exception {
     Form form = openForm("복구 owner");

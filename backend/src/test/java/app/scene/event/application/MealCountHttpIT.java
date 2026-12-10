@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
+import app.scene.support.MovableClock;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
@@ -17,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,7 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
  * every slot passed.
  */
 @SpringBootTest
-@Import(PostgresTestcontainer.class)
+@Import({PostgresTestcontainer.class, MovableClock.Config.class})
 class MealCountHttpIT {
 
   private static final String OPERATOR_COOKIE = "SCENE_SESSION";
@@ -61,6 +63,7 @@ class MealCountHttpIT {
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
+  @Autowired MovableClock clock;
 
   MockMvc mvc;
 
@@ -75,10 +78,17 @@ class MealCountHttpIT {
             .build();
   }
 
+  @AfterEach
+  void realClock() {
+    clock.reset();
+  }
+
   @Test
   void aheadOfTheEventEveryoneIsComingAndArrivalsEditsAndWithdrawalsMoveTheNumbers()
       throws Exception {
     Held event = openEvent("Meal owner", 2030);
+    // Check-in opens on the first event day (#901): midnight of day 1, before any slot.
+    clock.travelTo(MovableClock.startOf(LocalDate.of(2030, 1, 22)));
     Form form = setupForm(event);
     String garam = form.submit("가람", 1, values("ATTENDANCE", opt("opt_full")));
     form.submit(

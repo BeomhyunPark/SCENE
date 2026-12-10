@@ -13,6 +13,7 @@ import app.scene.common.error.SceneException;
 import app.scene.common.web.RequestIdFilter;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.participant.ParticipantSelf;
+import app.scene.support.CheckIns;
 import app.scene.support.ParticipantSessions;
 import app.scene.support.PostgresTestcontainer;
 import ch.qos.logback.classic.Logger;
@@ -341,6 +342,7 @@ class ParticipantCheckInHttpIT {
             .getContentAsString();
     UUID eventId = UUID.fromString(json.readTree(created).get("eventId").asString());
     lifecycle(eventId, "ACTIVE");
+    CheckIns.dayReached(jdbc, eventId);
     UUID formId =
         jdbc.queryForList("SELECT id FROM forms WHERE event_id = ?", UUID.class, eventId).stream()
             .findFirst()

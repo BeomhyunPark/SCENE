@@ -6,7 +6,7 @@ import { App } from "../App";
 import { login } from "../api/session";
 import { checkIn, checkInLogsOf, seedCheckIn, seededParticipants } from "../mocks/checkInStore";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
-import { setLifecycle } from "../mocks/operatorStore";
+import { DAY_REACHED, setLifecycle, setStartDate } from "../mocks/operatorStore";
 import { server } from "../mocks/server";
 
 /** 현장 운영 over a weak connection (#287): same Idempotency-Key on resend, "확인 안 됨", offline. */
@@ -30,6 +30,7 @@ function postKeys(path: "/check-ins" | "/cancel" = "/check-ins"): string[] {
 
 async function openField() {
   setLifecycle(EVENT, "ACTIVE", 2);
+  setStartDate(EVENT, DAY_REACHED);
   await login({ userId: STAFF });
   render(
     <MemoryRouter initialEntries={[`/events/${EVENT}/field`]}>
