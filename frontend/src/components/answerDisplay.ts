@@ -70,7 +70,7 @@ function otherText(text: string): string {
 function yesNoText(answer: ApplicationAnswer, yes: boolean): string {
   const consent = answer.config.style === "CONSENT";
   if (yes) return answer.config.yesLabel || (consent ? "동의함" : "예");
-  return answer.config.noLabel || (consent ? "동의 안 함" : "아니오");
+  return answer.config.noLabel || (consent ? "동의 안 함" : "아니요");
 }
 
 /** Text answers, and any stored shape the type does not expect. */

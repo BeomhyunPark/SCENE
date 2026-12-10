@@ -123,7 +123,7 @@ final class AnswerText {
       return label != null ? label : consent ? "동의함" : "예";
     }
     String label = text(config, "noLabel");
-    return label != null ? label : consent ? "동의 안 함" : "아니오";
+    return label != null ? label : consent ? "동의 안 함" : "아니요";
   }
 
   /** Text answers, and any stored shape the type does not expect. */
