@@ -2962,6 +2962,81 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 `CHECKIN_CREATED`, `CHECKIN_CANCELLED`. detail은 `checkInId`, `participantId`, `method`(취소는 `null`), `reason`(체크인은 `null`)이다. actor는 처리한 운영자다. `ALREADY_…` 결과는 남기지 않는다.
 
+## 떠남
+
+[#964](https://github.com/BeomhyunPark/SCENE/issues/964), [DEC-113](../../docs/product/PRODUCT_DECISIONS.md). 도착 다음의 두 번째 체크 지점이다(로드맵 §3 구조 7). **같은 QR 값, 같은 요청 본문, 같은 `Idempotency-Key` 규칙, 같은 권한(`CHECKIN_WRITE`)과 같은 행사 상태·날짜 판정**(위 체크인 §6, #901)을 쓰고, 경로와 저장(`departures`·`departure_logs`, V49)만 따로다. 도착 체크인의 기존 응답·집계(식수 현황, 참가 현황 표, 조 편성)는 바뀌지 않는다.
+
+판정 순서는 체크인과 같다: `404`·`403 NOT_A_MEMBER` → `403 FORBIDDEN` → `400`(`Idempotency-Key`·본문) → `409` 행사 상태·날짜 → `404` 대상 → 같은 키 → `409` 대상 자격 → 결과.
+
+### `POST /api/v1/operator/events/{eventId}/departures`
+
+본문은 [체크인](#post-apiv1operatoreventseventidcheck-ins)과 같다: `{ "mode": "QR", "code": "SCENE-CI1.…" }` 또는 `{ "mode": "MANUAL", "participantId": "…" }`.
+
+- `SUBMITTED` 신청이 없으면 `409 INVALID_STATE_TRANSITION`, `reason: APPLICATION_NOT_SUBMITTED`.
+- **지금 도착 체크인(`CHECKED_IN`)이 없으면 `409 INVALID_STATE_TRANSITION`, `reason: NOT_CHECKED_IN`.** 떠나는 칸이 남은 사람만이 아니라 도착한 누구나 떠남을 기록할 수 있다(급한 귀가).
+
+`200`
+
+```json
+{
+  "result": "DEPARTED",
+  "participant": { "participantId": "…", "name": "김", "cohort": "94" },
+  "departure": {
+    "departureId": "…", "participantId": "…", "status": "DEPARTED", "method": "QR",
+    "departedAt": "…", "departedByUserId": "…", "departedByDisplayName": "김OO",
+    "cancelledAt": null, "cancelledByUserId": null, "cancelledByDisplayName": null, "cancelReason": null
+  }
+}
+```
+
+| `result` | 경우 | 기록 |
+|---|---|---|
+| `DEPARTED` | 떠남 기록이 없거나 `CANCELLED`였다 | `departures` 생성·갱신, `departure_logs` `DEPARTED`, audit `DEPARTURE_RECORDED` |
+| `ALREADY_DEPARTED` | 이미 `DEPARTED`다 | 없음. `departure`는 처음 기록 그대로 |
+
+### `POST /api/v1/operator/events/{eventId}/departures/{departureId}/cancel`
+
+본문·`reason`·응답 모양은 [체크인 취소](#post-apiv1operatoreventseventidcheck-inscheckinidcancel)와 같고 `checkIn` 자리에 `departure`가 온다. `result`는 `CANCELLED`(기록 `departure_logs` `CANCELLED`, audit `DEPARTURE_CANCELLED`) 또는 `ALREADY_CANCELLED`다. 그 행사의 떠남 기록이 아니면 `404 RESOURCE_NOT_FOUND`다.
+
+### 도착 취소와의 관계
+
+- 떠남이 `DEPARTED`인 사람의 [체크인 취소](#post-apiv1operatoreventseventidcheck-inscheckinidcancel)는 `409 INVALID_STATE_TRANSITION`, `reason: DEPARTED`다. 떠남을 먼저 취소한다.
+- 서버가 도착을 함께 취소할 때(신청 취소 #915, 행사 날짜 변경의 체크인 초기화 #916)는 떠남도 먼저 같은 사유·같은 키 접두어로 취소한다(`WithdrawnCheckIns`). 떠남은 도착 없이 남지 않는다.
+
+### 같은 `Idempotency-Key`
+
+키는 행사 안에서 `departure_logs`에 남긴다. 체크인의 키와 따로다(같은 문자열을 써도 충돌하지 않는다). 규칙은 [체크인](#같은-idempotency-key)과 같다.
+
+### 명단·현황의 `departure` (더하기만)
+
+[현황](#get-apiv1operatoreventseventidcheck-inssummary)에 `"departure": { "departed": 3, "due": 2 }`가 붙는다. 둘 다 **지금 도착한 사람** 가운데 센다. `departed`는 떠남 기록이 있는 수, `due`는 아래 `DUE`인 수다. 늘 있다(0일 수 있다).
+
+[명단](#get-apiv1operatoreventseventidcheck-in-roster) 항목에 `departure`가 붙는다. 도착하지 않은 사람, 끝까지 있는 사람은 `null`이다.
+
+```json
+{
+  "status": "DUE",
+  "slot": { "slotId": "opt_d2_lunch", "day": 2, "dayLabel": "1월 23일 (토)", "label": "점심" },
+  "departureId": null, "method": null, "departedAt": null, "departedByDisplayName": null
+}
+```
+
+| `status` | 뜻 |
+| --- | --- |
+| `DEPARTED` | 도착했고 떠남 기록이 있다. 기록 필드가 채워진다 |
+| `DUE` | 도착했고 기록이 없으며, 참석 칸이 행사의 마지막 칸보다 먼저 끝나고(일찍 떠나는 사람), 그 마지막 참석 칸의 날짜가 오늘(행사 시간대)이거나 지났다 — 화면의 "떠날 예정" |
+| `LEAVING` | `DUE`와 같지만 그 날짜가 아직 오지 않았다 |
+
+`slot`은 신청 답으로 정한 마지막 참석 칸(`AttendedSlots`, 식수 현황과 같은 계산)이고 끝까지 있는 사람·모르는 사람은 `null`이다. 명단 쿼리 `departure`(`DEPARTED`·`DUE`·`LEAVING`, 대문자, 그 밖은 `400` 필드 `departure`)로 거르고, `arrival`처럼 메모리에서 쪽을 나눈다.
+
+### 조장 조원 현황
+
+[참가자 내 조](#get-apiv1participantgroup)의 `leaderView.members[].checkIn`과 조원 상세의 `checkIn`에 `departedAt`이 붙는다(더하기만). 도착했고 떠남 기록이 있으면 그 시각, 아니면 `null`이다.
+
+### 감사 로그
+
+`DEPARTURE_RECORDED`, `DEPARTURE_CANCELLED`. detail은 `departureId`, `participantId`, `method`(취소는 `null`), `reason`(기록은 `null`)이다. 이름·전화·QR 값은 남기지 않는다. 행사 "기록"(DEC-094) 화면에는 아직 나오지 않는다(후속).
+
 ## 조 편성
 
 > 작업본(편성판, 조, 배정, 조장)은 [#299](https://github.com/BeomhyunPark/SCENE/issues/299), 공개·공개본 조회·참가자 내 조는 [#300](https://github.com/BeomhyunPark/SCENE/issues/300), 조원 명단·조장 보기·조원 상세·참가자 설정은 [#452](https://github.com/BeomhyunPark/SCENE/issues/452)에서 서버에 열었다(컨트롤러 `event/group/GroupController`·`ParticipantGroupController`, `event/participantsettings/ParticipantSettingsController`, 스키마 `V13__groups.sql`·`V14__group_publications.sql`·`V26__participant_settings_and_privacy_logs.sql`). 정책은 [DEC-072](../../docs/product/PRODUCT_DECISIONS.md)·DEC-083과 DEC-040~048이다.
