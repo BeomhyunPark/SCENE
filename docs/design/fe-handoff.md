@@ -199,7 +199,7 @@ There are no `raised-md` or `shadow/overlay` tokens.
 
 **Measured:** radius 8 everywhere. Padding and gap: 48 → 10/18, gap 8, `SCENE/Label/L` · 40 → 10/16, gap 8, `SCENE/Label/M` · 32 → 6/12, gap 6, `SCENE/Label/M`. Icon only is square with padding 0.
 
-**Code differs from the master on size 48 (2026-11-25, superseded on 2026-12-10 by the Bold 700 rule above):** the label was `--scene-body-l-strong` (Medium 16/24), not `SCENE/Label/L` 18, after the owner reported 18px button text as too large. The Venture library button (`2yztLB533ohOebuAKuwZr0`) is also 18 at 48 (Extra Large) and 16 at 40 (Large), 14 at 37, 12 at 32; SCENE keeps 14 at 40/32. Chips and filter chips (공지 발행/초안/보관, 받는 사람) use `SCENE/Label/M` 14 at a 32px visual height with a 40px touch area; the product chips on TL01 use 11–12.
+**Code differs from the master on size 48 (2026-11-25, superseded on 2026-12-10 by the Bold 700 and control size rules above):** the label was `--scene-body-l-strong` (Medium 16/24), not `SCENE/Label/L` 18, after the owner reported 18px button text as too large. The Venture library button (`2yztLB533ohOebuAKuwZr0`) is also 18 at 48 (Extra Large) and 16 at 40 (Large), 14 at 37, 12 at 32; SCENE keeps 14 at 40/32. Chips and filter chips (공지 발행/초안/보관, 받는 사람) use `SCENE/Label/M` 14 at a 32px visual height with a 40px touch area; the product chips on TL01 use 11–12.
 
 | Type | Default | Hover | Pressed | Disabled | Selected (icon) |
 |---|---|---|---|---|---|
@@ -210,13 +210,13 @@ There are no `raised-md` or `shadow/overlay` tokens.
 | Danger Outline | `bg/surface`, `danger/fg` stroke + label | `danger/bg` | `danger/bg` | `bg/surface`, `border/default`, `text/disabled` | – |
 
 **Buttons changed in code and in the Figma master together (2026-12-10 사용자 결정, #913).** The owner found the dark-grey Secondary outline heavy and the button heights uneven, compared overrides on the running app and chose A-2 (teal accent) everywhere plus A-3 (tool bundle) on the 참가 현황 toolbar only. The Figma master (560:3875) was updated the same day (2026-12-10) to match; token names below are the Figma variable names.
-- **Height is the size name.** 48/40/32 are drawn exactly: `min-height` only, no vertical padding, 20px line height. The master's 10/16 and 6/12 padding with a 21px line made code buttons 43 and 35 tall, so they did not line up with `IconButton` (32/40) and `Select` (40) — e.g. 준비 업무 `‹ 오늘 ›`. Horizontal padding: 48 → 20, 40 → 16, 32 → 12.
-- **Minimum width:** 48 → 88, 40 → 72, 32 → 56, so one-word labels (저장, 삭제) are not narrow pills. Icon-only buttons stay square.
-- **Label Bold 700:** `--scene-body-m-strong` (14/21, SCENE/Body/M-Strong) at 40/32 and `--scene-title` (16/24, SCENE/Title) at 48, instead of Medium 500. The comparison mock-up said 600, but only Noto Sans KR 400/500/700 are loaded, so what the owner saw and chose was 700.
+- **Height: two control heights only (2026-12-10 사용자 결정, #913).** `--scene-control-height` 36 and `--scene-control-height-s` 28 in `tokens.css`; see the control size rule below. `Button size` keeps its values: 48 and 40 draw 36, 32 draws 28. Height comes from `height`/`min-height` only, no vertical padding, so `Button`, `IconButton` and `Select` line up (the old master padding made code buttons 43 and 35 tall — e.g. 준비 업무 `‹ 오늘 ›`). Horizontal padding: 36 → 14, 28 → 10.
+- **Minimum width:** 64 at 36, 48 at 28, so one-word labels (저장, 삭제) are not narrow pills. Icon-only buttons stay square (36×36, 28×28).
+- **Label Bold 700:** `--scene-body-m-strong` (14/21, SCENE/Body/M-Strong) at every size, instead of Medium 500. The comparison mock-up said 600, but only Noto Sans KR 400/500/700 are loaded, so what the owner saw and chose was 700.
 - **Secondary:** border `border/button` (light teal, not `border/control`), shadow `0 1px 2px shadow/button`, icon `accent`, label `text/primary`. Hover: border `border/selected` + fill `bg/button-hover`; Pressed: `border/selected` + `bg/brand-subtle`. Disabled drops the shadow. `IconButton` Secondary is the same.
 - **Primary** adds `0 1px 3px shadow/button-primary` when enabled. **Danger Outline** uses `border/button-danger` (light red) with a light shadow; Hover keeps the `danger/fg` stroke.
 - **Inputs, selects and chips:** resting outline `border/field` (lighter than `border/control`), select Hover `border/field-hover`, select radius 8 (참가 현황 필터 패널 included, 40px). Unchecked checkbox, radio and the off switch use `border/field-hover` (§2 Interactive outlines).
-- **Not in scope:** the borderless spreadsheet toolbar tools stay 30px with radius 4.
+- **Spreadsheet toolbar** tools are 28 with radius 8 like other dense controls.
 - **Chips** keep radius 999; `chip/default-border` = `border/field` values, `chip/hover-border` = `accent`.
 - **Tool bundle (`ButtonGroup`)** on the 참가 현황 toolbar only: see `docs/design/button-icons.md`.
 - Tokens (light / dark): `border/button` #B7D3D8 / #3F6168, `bg/button-hover` #F1F8F9 / #1E3338, `border/button-danger` #F0B8B2 / #7A3530, `border/field` #C9D3D6 / #4D5D61, `border/field-hover` #9FB0B4 / #71858A, `shadow/button` 14 106 122 @10% / black 30%, `shadow/button-primary` 8 70 82 @35% / black 45%, `shadow/button-danger` 11 26 30 @6% / black 30%. `border/field*` and `shadow/*` are code names not yet in Figma. In dark the teal-tinted shadows would vanish on the dark canvas, so the three shadows use black at 30–45% like the other dark shadow tokens. Dark borders are lighter than `border/default` (#374246) so the outline stays visible on `bg/surface`.
@@ -230,18 +230,19 @@ Secondary Pressed uses `border/control`, following the outline rule in §2. The 
 **States with no design:** Hover, Pressed, Focus and Loading on size-32 Label buttons, and Hover, Focus and Loading on Icon-only buttons. **Derive them from the same Type's size-40 state:** same bg, border and text tokens; focus ring `focus/ring` 2px with a 2px offset; Loading replaces the label or icon with the spinner and keeps the button width.
 
 **Layout rules**
-- **Control size rule (2026-12-10 사용자 결정, #913) — buttons, text inputs, selects, search fields and steppers alike, on every screen:**
+- **Control size rule (2026-12-10 사용자 결정, #913) — one rule on every screen (operator, 현장, public, participant; desktop and phone):**
 
-  | Where | Height | Radius |
+  | Token | Value | Where |
   | --- | --- | --- |
-  | Operator desktop: inputs, selects, search fields and the buttons beside them | 40 | 8 |
-  | Dense spots (tables, sheets, toolbars): small buttons | 32 | 8 |
-  | Finger screens (639px and below, 현장 운영, public and participant screens): inputs and main buttons | 48 | 8 |
-  | Chips and filter chips | 32 visible (touch area may extend invisibly) | 999 |
+  | `--scene-control-height` | 36px | Every button (primary, secondary, danger, text), icon button, text input, search field, select, stepper, date field |
+  | `--scene-control-height-s` | 28px | Dense spots: buttons inside table and list rows, chips and filter chips, the inner cells of 월/목록 and the row-density toggle, spreadsheet toolbar, 조 card menu |
+  | `--scene-control-radius` | 8px | Radius (chips 999) |
 
-  Controls side by side in one row (search + button, select + toggle, 월/목록) are the same height. Code: `Button size={40} touchSize={48}` for a form's main action that is 40 on a desktop and 48 on a phone; `Select` is 40, 48 at 639px and below. Exceptions kept on purpose: the borderless spreadsheet toolbar (30/4), the sheet's formula bar, inline title editors (업무 제목), the 신청서 설정 preview (shows the participant size 48), the 참가 현황 sheet row at 390 (select kept at 40 beside the 40 toggle and AI button) and the two-line 일정표 day cards. Measured before/after in `docs/captures/913-button-unify/audit.md`.
-- **Sizes:** 48 on mobile, 40 on desktop and in all dialog footers, 32 in dense tables and toolbars. Mobile back '‹' buttons are 44×48 Tertiary.
-- **Dialogs:** 32px padding (24 on mobile), left-aligned title and body, right-aligned footer with a 12px gap. Mobile footers stack full-width at 48.
+  No other heights: the former 48 (phones, `block`, 공지 쓰기, 일정 상세), 52 (현장 운영 search and QR), 50 (참가자 입구), 44 and 43 are gone; `block` only fills the width on a phone. Controls side by side in one row are the same height. To change the size, edit the token line in `tokens.css`. Label 14px Bold 700; side padding about 14px; minimum width 64 (28: 48).
+  **Touch:** the visible size stays the same on a phone; under `@media (pointer: coarse)` buttons and selects extend their hit area 4px up and down with an invisible `::after` (chips by 4px too, so rows 8px apart do not overlap; icon buttons keep their 44px area).
+  **Not covered:** textarea, the checkbox/radio/switch glyphs, table cells, tab bars, the sidebar and bottom navigation, card-type choices (일정표 day cards), inline title editors (업무 제목), the sheet formula bar, and the public landing hero button (`PublicHome`, pinned by its own test). Measured before/after in `docs/captures/913-button-unify/audit.md`.
+- **Sizes (superseded 2026-12-10 by the rule above):** dialog footers use the same 36.
+- **Dialogs:** 32px padding (24 on mobile), left-aligned title and body, right-aligned footer with a 12px gap. Mobile footers stack full-width (control height 36, #913).
 - **3-button footer:** primary on the right, secondary to its left, the tertiary text action on the left, with a spacer between (e.g. 638:36465, 816:44664).
 - **Icon-only buttons need an `aria-label`.** Never ship the master default '버튼'. Names already used: 조 메뉴, 이전 달 / 다음 달, 이전 페이지 / 다음 페이지, 닫기.
 - **Selected** is a persistent open or active state (e.g. column menu open, 1799:87479); **Pressed** is transient press feedback.
