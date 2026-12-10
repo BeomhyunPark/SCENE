@@ -14,8 +14,6 @@ class ErrorCodeTest {
     assertThat(ErrorCode.PARTICIPANT_LOGIN_FAILED.type())
         .hasToString("urn:scene:problem:participant-login-failed");
     assertThat(ErrorCode.PARTICIPANT_LOGIN_LOCKED.httpStatus()).isEqualTo(429);
-    assertThat(ErrorCode.PARTICIPANT_PIN_WEAK.httpStatus()).isEqualTo(400);
-    assertThat(ErrorCode.PARTICIPANT_PIN_CHANGE_REQUIRED.httpStatus()).isEqualTo(403);
     assertThat(ErrorCode.APPLICATION_ALREADY_EXISTS.httpStatus()).isEqualTo(409);
     assertThat(ErrorCode.EDITS_CLOSED.httpStatus()).isEqualTo(409);
     assertThat(ErrorCode.VALIDATION_FAILED.httpStatus()).isEqualTo(400);

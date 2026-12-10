@@ -58,7 +58,7 @@ class RestoredPublishedPlacementHttpIT {
   private static final String CSRF_COOKIE = "XSRF-TOKEN";
   private static final String CSRF_HEADER = "X-XSRF-TOKEN";
   private static final String CSRF = "csrf-token";
-  private static final String PIN = "730914";
+  private static final String PIN = "20050315";
 
   private static final String SCHEDULE =
       "[{\"breakfast\":false,\"lunch\":false,\"dinner\":true,\"worship\":true},"
@@ -313,7 +313,7 @@ class RestoredPublishedPlacementHttpIT {
                             + name
                             + "\",\"phone\":\""
                             + phone(number)
-                            + "\",\"pin\":\""
+                            + "\",\"birthDate\":\""
                             + PIN
                             + "\"}"))
             .andExpect(status().isNoContent())
@@ -432,7 +432,7 @@ class RestoredPublishedPlacementHttpIT {
                       .header(CSRF_HEADER, CSRF)
                       .contentType(MediaType.APPLICATION_JSON)
                       .content(
-                          "{\"pin\":\""
+                          "{\"birthDate\":\""
                               + pin
                               + "\",\"answers\":["
                               + String.join(",", answers)

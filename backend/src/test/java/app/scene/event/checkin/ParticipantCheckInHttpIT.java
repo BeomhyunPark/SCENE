@@ -209,7 +209,7 @@ class ParticipantCheckInHttpIT {
   void blankSecretAnswersNotFoundOnlyWhereAValueWouldBeShown() throws Exception {
     World w = world();
     Held p = w.participant(NAME, PHONE);
-    ParticipantSelf self = new ParticipantSelf(p.participantId, w.eventId, w.spaceId, NAME, false);
+    ParticipantSelf self = new ParticipantSelf(p.participantId, w.eventId, w.spaceId, NAME);
     for (String blank : new String[] {null, "", "   "}) {
       ParticipantCheckInService unsigned =
           new ParticipantCheckInService(

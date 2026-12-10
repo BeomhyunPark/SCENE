@@ -193,7 +193,7 @@ class EventEndRegistrationHttpIT {
                             + name
                             + "\",\"phone\":\""
                             + phone
-                            + "\",\"pin\":\"730914\"}"))
+                            + "\",\"birthDate\":\"20050315\"}"))
             .andExpect(status().isNoContent())
             .andReturn()
             .getResponse()
@@ -287,7 +287,7 @@ class EventEndRegistrationHttpIT {
   }
 
   private String answers(UUID nameId, String name, UUID phoneId, String phone) {
-    return "{\"pin\":\"730914\",\"answers\":["
+    return "{\"birthDate\":\"20050315\",\"answers\":["
         + "{\"fieldId\":\""
         + nameId
         + "\",\"text\":\""

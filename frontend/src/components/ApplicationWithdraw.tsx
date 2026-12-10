@@ -138,8 +138,8 @@ export function WithdrawApplication({
             <span>
               다시 신청 막기
               <span className="withdraw__meta">
-                장난 신청일 때 골라요. 숫자 6자리가 무효가 되어 같은 전화번호로 다시 신청해도 돌아오지 못해요. 고르지 않으면 본인이 같은
-                번호·6자리로 다시 신청해 돌아올 수 있어요.
+                장난 신청일 때 골라요. 카카오 연결과 생년월일이 지워져 다시 신청해도 돌아오지 못해요. 고르지 않으면 본인이 다시 신청해
+                돌아올 수 있어요.
               </span>
             </span>
           </label>
@@ -264,9 +264,11 @@ export function WithdrawnList({
               조는 돌아오지 않아요. 미배정으로 들어가니 조 편성에서 다시 정해 주세요
               {asking.previousGroup ? ` (이전 조: ${asking.previousGroup.name})` : ""}.
             </li>
-            <li>참가자는 이름·전화번호·숫자 6자리로 다시 들어와요.</li>
+            <li>참가자는 카카오(또는 이름·전화번호·생년월일)로 다시 들어와요.</li>
             {asking.withdrawal.reapplyBlocked ? (
-              <li className="withdraw__warn">취소할 때 다시 신청을 막아서 숫자 6자리를 쓸 수 없어요. 되돌린 뒤 수정 서랍에서 6자리를 초기화해 주세요.</li>
+              <li className="withdraw__warn">
+                취소할 때 다시 신청을 막아서 카카오 연결과 생년월일이 지워졌어요. 되돌린 뒤 수정 서랍에서 생년월일로 들어오게 해 주세요.
+              </li>
             ) : null}
           </ul>
         </ConfirmDialog>
@@ -278,8 +280,8 @@ export function WithdrawnList({
 function restoredMessage(name: string, result: RestoreResult): string {
   if (result.result === "ALREADY_SUBMITTED") return `${name}님의 신청은 이미 접수 상태예요.`;
   const group = result.previousGroup ? ` 이전 조는 ${result.previousGroup.name}였어요.` : "";
-  const pin = result.reapplyBlocked ? " 6자리를 초기화해야 들어올 수 있어요." : "";
-  return `${name}님의 신청을 되돌렸어요. 조는 미배정이에요.${group}${pin}`;
+  const signIn = result.reapplyBlocked ? " 생년월일로 들어오게 해야 들어올 수 있어요." : "";
+  return `${name}님의 신청을 되돌렸어요. 조는 미배정이에요.${group}${signIn}`;
 }
 
 function withdrawFailure(error: unknown): string {

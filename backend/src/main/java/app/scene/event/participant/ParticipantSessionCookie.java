@@ -50,20 +50,8 @@ public class ParticipantSessionCookie {
         .toString();
   }
 
-  /**
-   * The signed-in participant, or 401. A session opened with a temporary number is {@code
-   * PARTICIPANT_PIN_CHANGE_REQUIRED} until a new number is set (DEC-078 §2).
-   */
+  /** The signed-in participant, or 401. */
   public ParticipantSelf require(HttpServletRequest request) {
-    ParticipantSelf self = requireAny(request);
-    if (self.pinChangeRequired()) {
-      throw new SceneException(ErrorCode.PARTICIPANT_PIN_CHANGE_REQUIRED);
-    }
-    return self;
-  }
-
-  /** The signed-in participant, also a temporary-number session, or 401. */
-  public ParticipantSelf requireAny(HttpServletRequest request) {
     return sessions
         .current(token(request))
         .orElseThrow(() -> new SceneException(ErrorCode.AUTHENTICATION_REQUIRED));

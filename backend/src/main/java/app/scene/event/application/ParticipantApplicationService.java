@@ -11,8 +11,8 @@ import app.scene.event.form.RegistrationWindow;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.participant.ParticipantIdentity;
-import app.scene.event.participant.ParticipantPins;
 import app.scene.event.participant.ParticipantRepository;
+import app.scene.event.participant.ParticipantSecrets;
 import app.scene.event.participant.ParticipantSelf;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -106,8 +106,8 @@ public class ParticipantApplicationService {
             .orElseThrow(() -> new SceneException(ErrorCode.AUTHENTICATION_REQUIRED));
     for (AnswerEvaluator.Answer answer : answers) {
       if (PHONE.equals(answer.systemKey())
-          && !ParticipantPins.digits(answer.text())
-              .equals(ParticipantPins.digits(participant.phone()))) {
+          && !ParticipantSecrets.digits(answer.text())
+              .equals(ParticipantSecrets.digits(participant.phone()))) {
         throw new SceneException(ErrorCode.APPLICATION_VALIDATION_FAILED);
       }
     }

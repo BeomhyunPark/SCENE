@@ -21,23 +21,24 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Participant sessions (DEC-078 §3). A participant signs in with name, phone and the six-digit
- * number they chose. Any wrong part, and a phone with no application, is the same {@code
+ * Participant sessions (DEC-078 §3). Kakao sign-in opens one through {@link #open} (DEC-121). The
+ * exception path signs in with name, phone and birth date (DEC-121 §5). Any wrong part, a phone
+ * with no application, and a participant who applied with Kakao are the same {@code
  * PARTICIPANT_LOGIN_FAILED}. {@link ParticipantGuard} locks a phone after consecutive failures and
- * limits failing addresses. A session ends at logout, at a number reset, or after the event's end
- * limit. The number never leaves this class except as a bcrypt hash.
+ * limits failing addresses. A session ends at logout, when an operator sets the birth date, at a
+ * withdrawal, or after the event's end limit. The birth date never leaves this class except as a
+ * bcrypt hash.
  */
 @Service
 public class ParticipantSessionService {
 
   private static final int TOKEN_BYTES = 32;
-  private static final Set<String> SIGN_IN_KEYS = Set.of("name", "phone", "pin");
-  private static final Set<String> PIN_KEYS = Set.of("currentPin", "newPin");
+  private static final Set<String> SIGN_IN_KEYS = Set.of("name", "phone", "birthDate");
 
   private final EventRepository events;
   private final ParticipantRepository participants;
   private final ParticipantSessionRepository sessions;
-  private final ParticipantPins pins;
+  private final ParticipantSecrets secrets;
   private final ParticipantGuard guard;
   private final ParticipantProperties properties;
   private final Clock clock;
@@ -47,7 +48,7 @@ public class ParticipantSessionService {
       EventRepository events,
       ParticipantRepository participants,
       ParticipantSessionRepository sessions,
-      ParticipantPins pins,
+      ParticipantSecrets secrets,
       ParticipantGuard guard,
       ParticipantProperties properties,
       Clock clock) {
@@ -55,7 +56,7 @@ public class ParticipantSessionService {
     this.events = events;
     this.participants = participants;
     this.sessions = sessions;
-    this.pins = pins;
+    this.secrets = secrets;
     this.guard = guard;
     this.clock = clock;
   }
@@ -76,20 +77,25 @@ public class ParticipantSessionService {
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
     String name = text(body, "name", SIGN_IN_KEYS);
     String phone = text(body, "phone", SIGN_IN_KEYS);
-    String pin = text(body, "pin", SIGN_IN_KEYS);
+    String birthDate =
+        ParticipantSecrets.birthDate(
+                text(body, "birthDate", SIGN_IN_KEYS),
+                LocalDate.ofInstant(clock.instant(), ZoneId.of(properties.zone())))
+            .orElseThrow(() -> field("birthDate"));
     guard.requireAddressOpen(eventId, address);
-    String phoneKey = ParticipantPins.phoneKey(phone);
+    String phoneKey = ParticipantSecrets.phoneKey(phone);
     guard.requirePhoneOpen(eventId, phoneKey);
     Optional<ParticipantIdentity> found =
         participants.findByPhoneKey(location.spaceId(), eventId, phoneKey);
     ParticipantIdentity participant = found.orElse(null);
-    boolean pinMatches = pins.matches(pin, participant == null ? null : participant.pinHash());
+    boolean dateMatches =
+        secrets.matches(birthDate, participant == null ? null : participant.birthDateHash());
     boolean ok =
         participant != null
-            && pinMatches
+            && dateMatches
             && participant.applicationId() != null
-            && ParticipantPins.normalizeName(participant.name())
-                .equals(ParticipantPins.normalizeName(name));
+            && ParticipantSecrets.normalizeName(participant.name())
+                .equals(ParticipantSecrets.normalizeName(name));
     if (!ok) {
       guard.failed(eventId, phoneKey, address);
       throw new SceneException(ErrorCode.PARTICIPANT_LOGIN_FAILED);
@@ -130,42 +136,6 @@ public class ParticipantSessionService {
             .toInstant();
     Duration left = Duration.between(clock.instant(), until);
     return left.isNegative() ? Duration.ZERO : left;
-  }
-
-  /**
-   * Sets a new number. A temporary-number session needs no {@code currentPin}; others must give it,
-   * and a wrong one counts as a failure for the phone. Other sessions of the participant end.
-   */
-  @Transactional
-  public void changePin(ParticipantSelf self, String rawToken, JsonNode body, String address) {
-    ParticipantIdentity participant =
-        participants
-            .findById(self.spaceId(), self.eventId(), self.participantId())
-            .orElseThrow(() -> new SceneException(ErrorCode.AUTHENTICATION_REQUIRED));
-    String newPin = text(body, "newPin", PIN_KEYS);
-    String phoneKey = ParticipantPins.phoneKey(participant.phone());
-    if (!participant.pinTemporary()) {
-      String current = text(body, "currentPin", PIN_KEYS);
-      guard.requireAddressOpen(self.eventId(), address);
-      guard.requirePhoneOpen(self.eventId(), phoneKey);
-      if (!pins.matches(current, participant.pinHash())) {
-        guard.failed(self.eventId(), phoneKey, address);
-        throw new SceneException(ErrorCode.PARTICIPANT_LOGIN_FAILED);
-      }
-    } else if (body != null && body.has("currentPin") && !body.get("currentPin").isString()) {
-      throw field("currentPin");
-    }
-    ParticipantPins.requireAccepted(newPin, ParticipantPins.digits(participant.phone()));
-    participants.updatePin(
-        self.spaceId(),
-        self.eventId(),
-        self.participantId(),
-        pins.hash(newPin),
-        false,
-        clock.instant());
-    guard.succeeded(self.eventId(), phoneKey);
-    sessions.deleteByParticipant(
-        self.spaceId(), self.eventId(), self.participantId(), Digests.sha256Hex(rawToken));
   }
 
   public Optional<ParticipantSelf> current(String rawToken) {

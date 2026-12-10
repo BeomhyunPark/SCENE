@@ -93,11 +93,9 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `SURVEY_CLOSED` | 409 | 열려 있지 않은 설문에 참가자가 답을 낼 때 (DEC-116) |
 | `FIELD_LOCKED` | 409 | 신청이 들어온 신청서에서 질문 유형·보기 제거·표시 조건·질문 삭제를 막는다 (DEC-068) |
 | `EVENT_PERIOD_LOCKED` | 409 | 신청이 들어온 행사의 기간을 바꾸려 한다 (DEC-092). 날짜 옮기기는 `reason`(`NO_PERIOD`·`DAYS_CHANGED`)을 붙인다 (#916) |
-| `PARTICIPANT_LOGIN_FAILED` | 401 | 참가자의 이름·전화번호·숫자 6자리가 맞지 않는다. 무엇이 틀렸는지 구분하지 않는다 (DEC-078) |
+| `PARTICIPANT_LOGIN_FAILED` | 401 | 참가자의 이름·전화번호·생년월일이 맞지 않는다. 무엇이 틀렸는지 구분하지 않는다 (DEC-078, DEC-121) |
 | `PARTICIPANT_LOGIN_LOCKED` | 429 | 그 전화번호로 연속 5번 틀려 잠겼다. `retryAfterSeconds` |
-| `PARTICIPANT_PIN_WEAK` | 400 | 숫자 6자리가 아니거나 받지 않는 번호다 |
-| `PARTICIPANT_PIN_CHANGE_REQUIRED` | 403 | 임시 번호로 들어온 세션이 새 번호를 정하기 전에 다른 참가자 경로를 불렀다 |
-| `APPLICATION_ALREADY_EXISTS` | 409 | 같은 전화번호의 신청이 이미 있고 숫자 6자리가 맞지 않는다 |
+| `APPLICATION_ALREADY_EXISTS` | 409 | 같은 전화번호의 신청이 이미 있고 생년월일이 맞지 않거나, 다른 카카오·생년월일로 낸 신청이다 (DEC-121 §4) |
 | `EDITS_CLOSED` | 409 | 신청 수정을 받지 않는다(스위치가 꺼졌거나, 행사가 끝났거나(`ENDED`·`ARCHIVED`), 행사 종료일이 지났다, DEC-109·DEC-111) |
 | `PAGE_SIZE_EXCEEDED` | 400 | `size`가 100을 넘는다 |
 | `RESOURCE_NOT_FOUND` | 404 | 행사가 없거나, 테넌트 밖에 있거나, 그 사람에게 존재를 보여 주지 않는다 |
@@ -1206,6 +1204,31 @@ curl -sS \
 
 `200`의 `outcome`은 `REOPENED` 또는 `ALREADY_OPEN`이다. `TODO`나 `DOING`이면 `ALREADY_OPEN`이다. 다시 열리면 상태는 `DOING`, `version`은 1 증가, 완료자와 완료 시각은 비운다. `CANCELLED`는 `409 INVALID_TASK_STATE`이고 `reason`은 `TASK_CANCELLED`다. 버전 불일치는 `409 TASK_VERSION_CONFLICT`다.
 
+## 카카오 로그인
+
+참가자 신청·들어오기([DEC-121](../../docs/product/PRODUCT_DECISIONS.md)). 브라우저가 페이지째 이동하는 경로라 JSON API가 아니다. 카카오 OpenID Connect 인가 코드 방식이고, 카카오와 말하는 부분은 `identity/kakao`, 참가자 흐름은 `event/participant/kakao`다.
+
+### `GET /api/v1/public/events/{eventId}/kakao`
+
+카카오 인가 주소로 `302`(`response_type=code`, `scope=openid`, `client_id`, `redirect_uri`, `state`, `nonce`). `state`·`nonce`는 서버 메모리에 10분 두고, 쿠키 `SCENE_KAKAO_STATE`(HttpOnly, Secure, SameSite=Lax, 경로 `/api/v1/public/kakao`, `Max-Age` 600, 값 `{eventId}.{state}`)를 준다. 같은 IP의 시작이 10분에 1,000번을 넘으면(공개 신청과 같은 설정) `302 /participate/{eventId}?kakao=failed`. 카카오 설정(`scene.kakao.client-id`)이 비어 있고 `local`·`test`가 아니면 `302 /participate/{eventId}?kakao=unavailable`. 없는 행사도 `?kakao=failed`로 보낸다(행사 유무를 따로 알리지 않는다).
+
+### `GET /api/v1/public/kakao/callback`
+
+카카오가 돌려보내는 주소(Redirect URI)다. `code`·`state`(또는 `error`·`state`)를 받는다. 쿠키 `SCENE_KAKAO_STATE`를 지운다.
+
+1. 쿠키 값과 `state`가 같고 서버에 그 `state`가 있어야 한다(10분, 한 번만 쓴다). 아니면 실패.
+2. `error=access_denied`(동의 취소)면 `302 /participate/{eventId}?kakao=cancelled`.
+3. 토큰 주소(`https://kauth.kakao.com/oauth/token`)에 `grant_type=authorization_code`, `client_id`, `client_secret`, `redirect_uri`, `code`를 보낸다. 받은 `id_token`의 서명을 카카오 JWKS로 확인하고 `iss`=`https://kauth.kakao.com`, `aud`=`client_id`, `exp`, `nonce`를 검사한다. `sub`(회원번호)만 쓴다. access·refresh token은 버린다.
+4. 그 행사에서 이 회원번호의 참가자를 찾는다.
+   - `SUBMITTED` 신청이 있다 → 세션을 열고(`Set-Cookie SCENE_PSESSION`, [참가자 세션](#참가자-세션)과 같은 쿠키) `302 /participate/{eventId}`.
+   - 없고 신청을 받는 중이다(공개 신청서를 열 수 있는 때, DEC-095·DEC-109) → 확인 기록(이 행사·회원번호, 60분)을 서버 메모리에 두고 쿠키 `SCENE_KAKAO`(HttpOnly, Secure, SameSite=Lax, 경로 `/api/v1/public`, `Max-Age` 3600, 값은 난수)를 준 뒤 `302 /apply/{eventId}/{formId}?kakao=1`.
+   - 그 밖 → `302 /participate/{eventId}?kakao=not_found`.
+5. 1·3에서 틀리면 `302 /participate/{eventId}?kakao=failed`(행사를 모르면 `/participate?kakao=failed`). 카카오의 오류 내용은 화면·로그에 남기지 않는다(로그에는 실패 종류 한 단어).
+
+설정: `scene.kakao.client-id`(REST API 키), `scene.kakao.client-secret`, `scene.kakao.redirect-uri`(`https://<host>/api/v1/public/kakao/callback`). 홈서버 `.env`의 `SCENE_KAKAO_CLIENT_ID`·`SCENE_KAKAO_CLIENT_SECRET`·`SCENE_KAKAO_REDIRECT_URI`다([카카오 로그인 설정](../../docs/devops/kakao-login.md)).
+
+**가짜 카카오(`local`·`test`).** 카카오 설정이 비어 있으면 시작이 `GET /api/v1/public/dev-kakao/authorize`(작은 HTML: 회원번호 칸과 "동의하고 계속하기")로 보내고, 돌아오기는 서버 안에서 만든 RSA 키로 서명한 ID 토큰을 같은 검사(서명·`iss`·`aud`·`exp`·`nonce`)로 확인한다. 다른 프로필에는 이 경로가 없다.
+
 ## Google 로그인
 
 [DEC-069](../../docs/product/PRODUCT_DECISIONS.md). 브라우저가 페이지째 이동하는 경로라 JSON API가 아니다. 컨트롤러 대신 `identity/GoogleLoginSecurity`의 보안 체인이 처리한다. 운영자 세션 저장소(`SCENE_SESSION`)를 함께 쓴다.
@@ -1522,17 +1545,17 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 `revisedBy`는 첫 신청이면 `null`, 참가자가 고쳤으면 `PARTICIPANT`, 운영자가 고쳤으면 `OPERATOR`다. 운영자가 직접 추가한 첫 revision도 `OPERATOR`다(DEC-088 §3). `revisedByDisplayName`은 `OPERATOR`일 때 그 운영자의 표시 이름이다(탈퇴 등으로 없으면 `null`). `changes`는 바뀐 질문을 그 revision을 저장할 때의 질문 제목으로 담는다. 이름이 바뀌었으면 `key: NAME`이다. 답 값은 없다. 변경 전후 값은 각 `applicationId`의 한 건 조회로 읽는다(연락처 규칙도 그대로). 신청 상세 화면은 revision을 펼칠 때 그 revision과 바로 앞 revision을 한 건씩 읽어 `changes`의 질문만 비교한다(#437).
 
-### `POST /api/v1/operator/events/{eventId}/participants/{participantId}/pin-reset`
+### `PUT /api/v1/operator/events/{eventId}/participants/{participantId}/sign-in`
 
-참가자의 숫자 6자리를 초기화한다([DEC-078](../../docs/product/PRODUCT_DECISIONS.md) §2). 본문은 없다(`{}`도 된다). CSRF가 필요하다. effective `PARTICIPANT_WRITE`가 필요하다. 판정은 404(행사·참가자) → 403 → 409 `EVENT_ARCHIVED`다.
-
-`200`, `Cache-Control: no-store`
+"생년월일로 들어오게 하기"([DEC-121](../../docs/product/PRODUCT_DECISIONS.md) §8). 운영자가 본인에게 들은 생년월일을 넣는다. CSRF가 필요하다. effective `PARTICIPANT_WRITE`가 필요하다.
 
 ```json
-{ "temporaryPin": "583920" }
+{ "birthDate": "20050315" }
 ```
 
-임시 번호는 이 응답에서 한 번만 나온다. 서버는 해시만 저장한다. 같은 transaction에서 그 참가자의 세션을 모두 지우고, 그 전화의 잠금을 푼다. audit `PARTICIPANT_PIN_RESET`(detail `{ "participantId" }`)을 남긴다. 번호는 audit·로그에 없다. 참가자는 이름·전화번호·임시 번호로 들어와 새 번호를 정한다(`pinChangeRequired`).
+`birthDate` 하나만 받는다. 8자리 숫자 `YYYYMMDD`이고 실제 날짜, 1900-01-01 이후, 오늘 이전이어야 한다. 아니면 `400 VALIDATION_FAILED`(`errors[0].field` = `birthDate`). 판정은 404(행사·참가자) → 403 → 400 → 409 `EVENT_ENDED`·`EVENT_ARCHIVED`(끝나거나 보관된 행사, `EventWriteGuard`)다.
+
+`204`. 같은 transaction에서 생년월일 해시를 바꾸고, 카카오 연결(`kakao_user_id`)을 지우고, 그 참가자의 세션을 모두 지운다. 그 전화의 잠금도 푼다. audit `PARTICIPANT_SIGN_IN_RESET`(detail `{ "participantId", "kakaoUnlinked" }`)을 남긴다. 생년월일은 audit·로그·응답에 없다. 참가자는 이름·전화번호·이 생년월일로 들어온다.
 
 ### `PUT /api/v1/operator/events/{eventId}/applications/{applicationId}/operation`
 
@@ -1561,7 +1584,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 운영자가 신청을 취소(`WITHDRAWN`)하고 되돌린다([DEC-084](../../docs/product/PRODUCT_DECISIONS.md)). 컨트롤러는 `ApplicationWithdrawalController`, 서비스는 `ApplicationWithdrawalService`다. 둘 다 CSRF가 필요하고 `Idempotency-Key`는 읽지 않는다(다시 보내도 `ALREADY_…`로 끝난다).
 
-- 권한은 effective `PARTICIPANT_WRITE`다(운영 메모·6자리 초기화와 같다). 조 배정을 지우지만 `GROUP_WRITE`는 보지 않는다.
+- 권한은 effective `PARTICIPANT_WRITE`다(운영 메모·생년월일로 들어오게 하기와 같다). 조 배정을 지우지만 `GROUP_WRITE`는 보지 않는다.
 - 판정 순서는 404(행사·신청) → 403 → 400 → 409 행사 상태 → 409 신청 상태다.
 - 행사가 `DRAFT`·`ACTIVE`일 때만 된다. `ENDED`는 `409 EVENT_ENDED`, `ARCHIVED`는 `409 EVENT_ARCHIVED`다.
 - 경로의 `applicationId`가 기대값이다. 그 사이 참가자가 고쳐 그 행이 `SUPERSEDED`가 됐으면 `409 CONCURRENT_MODIFICATION`이고 확장 필드 `applicationId`·`status`·`revision`이 그 참가자의 지금(마지막) revision이다.
@@ -1579,7 +1602,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 1. 참가자의 지금 `SUBMITTED` 행을 `WITHDRAWN`으로 바꾼다. 새 revision은 없다. 답·이전 revision·운영 메모는 그대로다.
 2. 작업본 조 배정 행을 지우고 `group_assignment_logs`에 cause `WITHDRAWN`을 남긴다. `boardVersion`이 오르고, 조장이었으면 그 조의 `version`도 오른다. 공개본은 그대로이고 읽을 때 빠진다. 그 사람이 가장 최근 공개본에 있었으면 참가자 갱신 값 `updates.group`(DEC-080 §4)이 오른다(다른 조원의 조장 이름·명단이 바뀌므로). 숙소도 같다: 작업본 방 배정 행을 지우고 `room_assignment_logs`에 `WITHDRAWN`을 남기며 숙소 `boardVersion`이 오르고, 가장 최근 숙소 공개본에 있었으면 `updates.rooms`가 오른다([숙소](#숙소), #457). 되돌려도 방은 돌아오지 않는다.
 3. 그 참가자의 세션을 모두 지운다.
-4. `blockReapply: true`면 6자리를 아무도 모르는 값으로 바꾼다(같은 전화의 재신청이 6자리로 돌아오지 못한다).
+4. `blockReapply: true`면 카카오 연결과 생년월일 해시를 지운다(같은 카카오로도, 같은 전화·생년월일로도 재신청해 돌아오지 못한다, DEC-121 §7).
 5. `application_status_logs`에 `WITHDRAWN`(사유, 처리자, 시각, `block_reapply`)을 남긴다.
 6. 도착 체크인이 `CHECKED_IN`이면 함께 취소한다([#915](https://github.com/BeomhyunPark/SCENE/issues/915), DEC-084·DEC-071 Follow-up 2026-12-10). [체크인 취소](#post-apiv1operatoreventseventidcheck-inscheckinidcancel)와 같은 기록이다: `checkins` `CANCELLED`, `checkin_logs` `CANCELLED`, audit `CHECKIN_CANCELLED`(detail `checkInId`, `participantId`, `method: null`, `reason`). 처리자는 취소한 운영자, 사유는 고정 문장 `신청 취소로 함께 취소`(신청 취소 사유는 옮기지 않는다), 키는 서버가 만든 `withdraw:<uuid>`다. 행사 상태는 이 취소의 판정(`DRAFT`·`ACTIVE`)을 따르고 체크인 경로의 상태 표를 거치지 않는다. 새 `checkin_logs` 행이 운영자 갱신 값 `checkIns`와 참가자 갱신 값 `checkIn`을 올린다.
 7. audit `APPLICATION_WITHDRAWN`, detail `{ "applicationId", "participantId", "groupRemoved", "reasonGiven", "blockReapply" }`. **사유 본문은 audit·로그·오류 본문에 없다.**
@@ -1625,7 +1648,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 - **조 배정은 돌아오지 않는다**(DEC-044). 되돌린 사람은 미배정이다. `previousGroup`은 마지막 취소 때의 조이고, 그 조가 지워졌으면 `null`이다. 참고로만 보여 준다.
 - 공개본도 마찬가지다. 공개본을 읽는 모든 곳(운영자 조·방 공개본, 참가자 내 조·조장 이름·조원·조원 상세, 참가자 숙소, 데스크 방 안내, 편성판의 공개 비교와 공개 알림, `LEADERS` 대상 판정)은 그 공개 뒤에 신청이 취소된 사람(`application_status_logs` `WITHDRAWN`, 공개 시각 이후)을 스냅샷에서 뺀다. 취소 때 작업본 배정이 없었어도 같다. 되돌린 사람과 다시 신청한 사람은 다음 공개 전까지 공개본의 `unassigned`이고 내 조·숙소는 `UNASSIGNED`, 조장이 아니다. 되돌리기와 다시 신청은 공개본이 있는 참가자 갱신 값 `groups`·`rooms`를 올린다(#805).
 - **체크인은 돌아오지 않는다**(#915). 취소 때 함께 취소됐으므로 되돌린 사람은 미도착이고(`checkedInAt`은 `null`), 다시 도착하면 데스크가 다시 체크인한다(같은 `checkInId`가 다시 `CHECKED_IN`). 그때까지 내 조·숙소는 `BEFORE_CHECK_IN`이다(DEC-110).
-- 세션은 돌아오지 않는다. 참가자는 이름·전화번호·6자리로 다시 들어온다. `reapplyBlocked`가 `true`면 6자리가 무효이므로 [6자리 초기화](#post-apiv1operatoreventseventidparticipantsparticipantidpin-reset)를 해 줘야 들어온다.
+- 세션은 돌아오지 않는다. 참가자는 카카오(또는 이름·전화번호·생년월일)로 다시 들어온다. `reapplyBlocked`가 `true`면 카카오 연결과 생년월일이 지워졌으므로 [생년월일로 들어오게 하기](#put-apiv1operatoreventseventidparticipantsparticipantidsign-in)를 해 줘야 들어온다.
 
 #### 운영자 알림이 붙을 자리 (I3)
 
@@ -1654,7 +1677,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 - 판정 순서: 404(행사·신청) → 403 → 400(`expectedRevision`: 1 이상 정수) → 409 행사 상태 → 409 신청 상태·revision → 400 답 → 409 전화번호.
 - 행사가 `DRAFT`·`ACTIVE`·`ENDED`일 때 된다(ENDED는 기록 정정). `ARCHIVED`는 `409 EVENT_ARCHIVED`.
 - 경로의 `applicationId`가 참가자의 지금 `SUBMITTED` 신청이 아니거나 `expectedRevision`이 지금 revision과 다르면 `409 CONCURRENT_MODIFICATION`(확장 필드 `applicationId`·`status`·`revision` = 지금 마지막 revision). 마지막 revision이 `WITHDRAWN`이면 `409 INVALID_STATE_TRANSITION`(`applicationStatus: WITHDRAWN`) — 먼저 되돌린다.
-- 전화번호를 바꿀 수 있다. 같은 행사의 다른 참가자 번호면 `409 APPLICATION_ALREADY_EXISTS`. 바꿔도 세션·숫자 6자리·잠금은 그대로다. 이름을 바꾸면 참가자 이름도 바뀐다.
+- 전화번호를 바꿀 수 있다. 같은 행사의 다른 참가자 번호면 `409 APPLICATION_ALREADY_EXISTS`. 바꿔도 세션·카카오 연결·생년월일·잠금은 그대로다. 이름을 바꾸면 참가자 이름도 바뀐다.
 - effective `PARTICIPANT_CONTACT_READ`가 없는 운영자(연락처 보기를 뺀 Manager 등)가 보내면 연락처 답(시스템 `PHONE`, `format: PHONE`인 글 질문)은 보낸 값을 버리고 저장된 값을 그대로 둔다(#662). 보내지 않아도 된다. 다른 답은 고쳐진다. 보지 못한 번호를 덮어써 참가자가 못 들어오는 일을 막는다.
 - 바뀐 것이 없으면 revision을 만들지 않고 `revised: false`로 지금 신청을 돌려준다(audit·알림 없음).
 
@@ -1692,10 +1715,10 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 `201`, `Cache-Control: no-store`
 
 ```json
-{ "applicationId": "…", "participantId": "…", "revision": 1, "temporaryPin": "583920" }
+{ "applicationId": "…", "participantId": "…", "revision": 1 }
 ```
 
-- 임시 번호는 이 응답에서 한 번만 나온다(6자리 초기화와 같은 규칙: 해시만 저장, `pin_temporary`, 로그·audit에 없음). 참가자는 이름·전화번호·임시 번호로 들어와 새 번호를 정한다(`pinChangeRequired`). 세션은 만들지 않는다.
+- 본문에 `birthDate`(선택, 8자리 `YYYYMMDD`, [생년월일로 들어오게 하기](#put-apiv1operatoreventseventidparticipantsparticipantidsign-in)와 같은 검사)를 함께 보낼 수 있다(DEC-121 §8). 넣으면 해시만 저장하고 그 사람은 이름·전화번호·생년월일로 들어온다. 비우면 들어올 수 없고 나중에 생년월일로 들어오게 하기로 넣는다. 세션은 만들지 않는다. 임시 번호(`temporaryPin`)는 없앴다.
 - 첫 revision은 `revision: 1`, `revisedBy: OPERATOR`, `revisedByUserId` = 추가한 운영자, `changes: []`다(V28).
 - audit `PARTICIPANT_ADDED` — details `{ "participantId", "applicationId" }`.
 - `PARTICIPANT_READ`를 가진 다른 운영자에게 알림 `APPLICATION_ADDED`(제목 "OO님을 운영자가 직접 추가했어요"). 참가자 알림은 없다.
@@ -1980,7 +2003,7 @@ CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다.
 }
 ```
 
-`answers`와 `pin`만 받는다(아래). 각 항목은 `fieldId`와 `text` 또는 `value` 중 하나다. `text`는 글 질문의 줄임으로 `value: { "text" }`와 같다. 유형별 `value`는 다음과 같고, 저장되는 답 값(`answers.value`)도 같은 모양이다.
+`answers`와 `kakao` 또는 `birthDate`만 받는다(아래). 각 항목은 `fieldId`와 `text` 또는 `value` 중 하나다. `text`는 글 질문의 줄임으로 `value: { "text" }`와 같다. 유형별 `value`는 다음과 같고, 저장되는 답 값(`answers.value`)도 같은 모양이다.
 
 | 유형 | `value` |
 |---|---|
@@ -1994,11 +2017,12 @@ CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다.
 
 서버는 position 순서로 `showWhen`을 다시 계산한다. 화면이 보낸 표시 여부를 믿지 않는다. 숨겨진 질문(숨김이거나 조건이 거짓)은 필수 검사를 하지 않고, 그 답은 거절하지 않고 저장하지 않는다. 숨겨진 보기를 고른 답도 그 보기를 빼고 본다. 빈 글은 답이 없는 것으로 본다. 보이는 필수 질문에 답이 없거나, 모르는 `fieldId`, 겹친 `fieldId`, 유형과 다른 값, 범위 밖 값, 출발 칸(`DEPARTURE_SLOT`)이 도착 칸(`ARRIVAL_SLOT`)보다 앞인 답(같은 칸은 된다, DEC-074)은 `400 APPLICATION_VALIDATION_FAILED`다. `NAME`과 `PHONE`은 늘 필수다. `COHORT`는 켜져 있으면(`hidden`이 아니면) 필수다. `errors`는 없다. 닫힌 신청서(신청 기간 밖 포함, 위와 같은 판단)는 `409 FORM_CLOSED`다. 없는 신청서는 `404 FORM_NOT_FOUND`다. 없는 행사는 `404 RESOURCE_NOT_FOUND`다.
 
-`pin`은 참가자가 정한 숫자 6자리다([DEC-078](../../docs/product/PRODUCT_DECISIONS.md)). 화면이 두 번 받아 비교하고 서버에는 한 값을 보낸다. 숫자 6개가 아니거나, 같은 숫자 반복(`000000`), 1씩 오르거나 내리는 숫자(`123456`, `654321`), 이 신청의 전화번호 숫자에 들어 있는 6자리면 `400 PARTICIPANT_PIN_WEAK`다. 답 검사가 먼저이고, 답이 맞을 때 번호를 본다. 서버는 bcrypt 해시만 저장한다. `pin`은 응답·로그·오류 본문에 다시 나오지 않는다.
+본인 확인은 둘 중 하나다([DEC-121](../../docs/product/PRODUCT_DECISIONS.md)).
 
-```json
-{ "answers": [ … ], "pin": "730914" }
-```
+- **카카오** `{ "answers": [ … ], "kakao": true }`: [카카오 로그인](#카카오-로그인)에서 돌아온 브라우저의 `SCENE_KAKAO` 쿠키가 가리키는 확인 기록(이 행사, 60분)을 쓴다. 쿠키가 없거나 기록이 끝났거나 다른 행사의 것이면 `401 AUTHENTICATION_REQUIRED`다(화면은 카카오로 다시 확인하게 한다). 성공하면 기록을 지우고 `Set-Cookie`로 `SCENE_KAKAO`도 지운다.
+- **생년월일** `{ "answers": [ … ], "birthDate": "20050315" }`: 8자리 숫자 `YYYYMMDD`. 실제 날짜, 1900-01-01 이후, 오늘 이전이 아니면 `400 VALIDATION_FAILED`(`errors[0].field` = `birthDate`). 서버는 bcrypt 해시만 저장하고 응답·로그·오류 본문에 다시 나오지 않는다.
+
+`kakao: true`도 `birthDate`도 없으면 `400 VALIDATION_FAILED`(`errors[0].field` = `birthDate`)다. 답 검사가 먼저이고, 답이 맞을 때 본인 확인을 본다. 예전 `pin`은 받지 않는다(`400 APPLICATION_VALIDATION_FAILED`, 모르는 키).
 
 **처음 신청**이면 `201`이다. `Location` 헤더는 없다.
 
@@ -2008,9 +2032,21 @@ CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다.
 
 `completionNotice`는 제출한 순간의 완료 안내다(없으면 `null`). 신청 완료 화면이 글자 그대로 보인다. **공개 신청서 `GET`에는 싣지 않는다.** 신청을 마친 사람만 보게 하려는 것이다(#406). 재신청(수정) 응답에도 같은 값이 있다.
 
-**같은 전화번호의 신청이 이미 있으면**(전화번호의 숫자만 비교한다) 번호가 맞을 때만 그 신청의 수정이 된다(새 revision, [참가자 신청](#참가자-신청)과 같은 저장). `200`이고 `revised: true`다. 이름이 달라도 수정이다. 수정이 닫혀 있으면 `409 EDITS_CLOSED`다. 번호가 틀리면 `409 APPLICATION_ALREADY_EXISTS`이고 이전 답은 본문에 없다. 이 실패는 그 전화의 [잠금](#post-apiv1publiceventseventidparticipant-sessions) 횟수에 들어가고, 잠겨 있으면 `429 PARTICIPANT_LOGIN_LOCKED`다. 바뀐 답이 없으면 revision을 만들지 않고 지금 신청을 돌려준다.
+**같은 사람의 신청이 이미 있으면** 그 신청의 수정이 된다(새 revision, [참가자 신청](#참가자-신청)과 같은 저장). `200`이고 `revised: true`다. 이름이 달라도 수정이다. 수정이 닫혀 있으면 `409 EDITS_CLOSED`다. 바뀐 답이 없으면 revision을 만들지 않고 지금 신청을 돌려준다. "같은 사람"은 다음과 같다(DEC-121 §4·§5).
 
-**그 전화의 신청이 취소돼 있으면**([DEC-084](../../docs/product/PRODUCT_DECISIONS.md) §5) 번호가 맞을 때 다시 신청한 것으로 돌아온다. `200`이고 `revised: true`, `restored: true`다. 답이 바뀌었으면 새 revision을 만들고 취소된 행은 `SUPERSEDED`가 된다. 답이 같으면 취소된 행이 다시 `SUBMITTED`가 된다. 신청 받기(`acceptingApplications`)만 보고 신청 수정 스위치는 보지 않는다. 조 배정은 돌아오지 않는다. `application_status_logs`에 `RESTORED`(처리자 `PARTICIPANT`)가 남고 audit는 없다. 번호가 틀리면(운영자가 "다시 신청 막기"로 취소한 경우 포함) 위와 같은 `409 APPLICATION_ALREADY_EXISTS`다. 응답의 `restored`는 그 밖에는 `false`다.
+| 본인 확인 | 이 카카오의 참가자 | 이 전화번호의 참가자(숫자만 비교) | 결과 |
+|---|---|---|---|
+| 카카오 | 없음 | 없음 | 처음 신청 `201`(카카오 연결) |
+| 카카오 | 없음 | 있음 | `409 APPLICATION_ALREADY_EXISTS` |
+| 카카오 | 있음 | 같은 참가자 | 같은 사람 |
+| 카카오 | 있음 | 다른 참가자·없음 | `409 APPLICATION_ALREADY_EXISTS` |
+| 생년월일 | — | 없음 | 처음 신청 `201` |
+| 생년월일 | — | 있고 생년월일이 맞다 | 같은 사람 |
+| 생년월일 | — | 있고 생년월일이 틀리거나 저장된 생년월일이 없다(카카오로 신청한 사람) | `409 APPLICATION_ALREADY_EXISTS`. 그 전화의 [잠금](#post-apiv1publiceventseventidparticipant-sessions) 횟수에 들어가고, 잠겨 있으면 `429 PARTICIPANT_LOGIN_LOCKED`다 |
+
+`409 APPLICATION_ALREADY_EXISTS`의 본문에 이전 답은 없다.
+
+**같은 사람의 신청이 취소돼 있으면**([DEC-084](../../docs/product/PRODUCT_DECISIONS.md) §5) 다시 신청한 것으로 돌아온다. `200`이고 `revised: true`, `restored: true`다. 답이 바뀌었으면 새 revision을 만들고 취소된 행은 `SUPERSEDED`가 된다. 답이 같으면 취소된 행이 다시 `SUBMITTED`가 된다. 신청 받기(`acceptingApplications`)만 보고 신청 수정 스위치는 보지 않는다. 조 배정은 돌아오지 않는다. `application_status_logs`에 `RESTORED`(처리자 `PARTICIPANT`)가 남고 audit는 없다. 같은 사람이 아니면(운영자가 "다시 신청 막기"로 취소해 카카오 연결·생년월일이 지워진 경우 포함) 위와 같은 `409 APPLICATION_ALREADY_EXISTS`다. 응답의 `restored`는 그 밖에는 `false`다.
 
 두 경우 모두 `Set-Cookie`로 참가자 세션(`SCENE_PSESSION`)이 열린다. 신청 직후 화면은 바로 들어간 상태다. 접근 키는 더 만들지 않는다.
 
@@ -2023,20 +2059,20 @@ CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다.
 CSRF가 필요하다.
 
 ```json
-{ "name": "김하늘", "phone": "010-1234-5678", "pin": "730914" }
+{ "name": "김하늘", "phone": "010-1234-5678", "birthDate": "20050315" }
 ```
 
-세 키만 받는다. 다른 키나 문자열이 아닌 값은 `400 VALIDATION_FAILED`다. 이름은 앞뒤 공백을 자르고 가운데 공백을 하나로 모아 지금 이름(마지막 revision의 이름)과 비교한다. 전화번호는 숫자만 비교한다. 행사가 없으면 `404 RESOURCE_NOT_FOUND`다.
+카카오 없이 들어오는 길이다(DEC-121 §5). 세 키만 받는다. 다른 키나 문자열이 아닌 값, 8자리 날짜가 아닌 `birthDate`는 `400 VALIDATION_FAILED`다. 이름은 앞뒤 공백을 자르고 가운데 공백을 하나로 모아 지금 이름(마지막 revision의 이름)과 비교한다. 전화번호는 숫자만 비교한다. 행사가 없으면 `404 RESOURCE_NOT_FOUND`다.
 
 | 경우 | 응답 |
 | --- | --- |
 | 세 값이 맞고 그 참가자에게 `SUBMITTED` 신청이 있다 | `204`. `Set-Cookie` `SCENE_PSESSION` |
 | 세 값이 맞지만 행사 끝 날짜+8일 0시(Asia/Seoul)가 지났다 | `409 EVENT_ENDED`. 세션 행도 쿠키도 만들지 않는다. 세 값이 맞은 뒤에만 이 응답을 주므로, 틀린 값에는 행사가 끝났는지 알려 주지 않는다(아래 줄). 화면은 "행사가 끝나 더 들어올 수 없어요."를 보인다(#904) |
-| 이름·전화번호·번호 중 하나라도 틀리거나, 그 전화의 신청이 없다 | `401 PARTICIPANT_LOGIN_FAILED`. 무엇이 틀렸는지 구분하지 않는다 |
-| 그 전화번호로 연속 5번 틀렸다(신청이 없는 번호도 똑같이 센다) | 잠금 동안 `429 PARTICIPANT_LOGIN_LOCKED`. 본문 `retryAfterSeconds`. 24시간 안의 첫 잠금 5분, 두 번째 30분, 세 번째부터 24시간. 맞히거나 운영자가 6자리를 초기화하면 처음으로 돌아간다. 맞히면 0으로 돌아간다 |
+| 이름·전화번호·생년월일 중 하나라도 틀리거나, 그 전화의 신청이 없거나, 그 사람이 카카오로 신청했다(생년월일이 없다) | `401 PARTICIPANT_LOGIN_FAILED`. 무엇이 틀렸는지 구분하지 않는다 |
+| 그 전화번호로 연속 5번 틀렸다(신청이 없는 번호도 똑같이 센다) | 잠금 동안 `429 PARTICIPANT_LOGIN_LOCKED`. 본문 `retryAfterSeconds`. 24시간 안의 첫 잠금 5분, 두 번째 30분, 세 번째부터 24시간. 맞히거나 운영자가 생년월일로 들어오게 하기를 하면 처음으로 돌아간다. 맞히면 0으로 돌아간다 |
 | 같은 IP의 실패가 10분에 300번을 넘었다 | `429 RATE_LIMITED` |
 
-쿠키는 `HttpOnly`, `Secure`, `SameSite=Lax`, 경로 `/api/v1/participant`이고 `Max-Age`가 있다(브라우저를 닫아도 남는다). `Max-Age`는 아래 세션 끝 시각까지이고, 행사 끝 날짜가 없으면 180일이다(`scene.participant.cookie-max-age-without-end`). 실제로 세션이 끝났는지는 서버가 판정한다. 첫 신청·재신청 응답의 쿠키도 같다. 값은 세션 토큰이고 서버는 해시만 저장한다. 세션은 로그아웃, 6자리 초기화, 또는 **행사 끝 날짜+8일 0시(Asia/Seoul)**에 끝난다. 끝 날짜가 없는 행사는 로그아웃까지다. 끝난 세션은 `401 AUTHENTICATION_REQUIRED`다. 이 시각 판정은 세션 조회와 들어오기가 매퍼의 같은 조건(`withinSessionWindow`)을 쓴다. **세션은 그 참가자에게 `SUBMITTED` 신청이 있는 동안만 유효하다**(DEC-084 §4). 신청이 취소되면 세션 행도 지우지만, 조회 자체가 이것을 함께 보므로 모든 참가자 경로(`ParticipantSessionCookie.require()`·`requireAny()`)가 한곳에서 `401`로 끝난다.
+쿠키는 `HttpOnly`, `Secure`, `SameSite=Lax`, 경로 `/api/v1/participant`이고 `Max-Age`가 있다(브라우저를 닫아도 남는다). `Max-Age`는 아래 세션 끝 시각까지이고, 행사 끝 날짜가 없으면 180일이다(`scene.participant.cookie-max-age-without-end`). 실제로 세션이 끝났는지는 서버가 판정한다. 첫 신청·재신청 응답의 쿠키도 같다. 값은 세션 토큰이고 서버는 해시만 저장한다. 세션은 로그아웃, 생년월일로 들어오게 하기, 신청 취소, 또는 **행사 끝 날짜+8일 0시(Asia/Seoul)**에 끝난다. 끝 날짜가 없는 행사는 로그아웃까지다. 끝난 세션은 `401 AUTHENTICATION_REQUIRED`다. 이 시각 판정은 세션 조회와 들어오기가 매퍼의 같은 조건(`withinSessionWindow`)을 쓴다. **세션은 그 참가자에게 `SUBMITTED` 신청이 있는 동안만 유효하다**(DEC-084 §4). 신청이 취소되면 세션 행도 지우지만, 조회 자체가 이것을 함께 보므로 모든 참가자 경로(`ParticipantSessionCookie.require()`)가 한곳에서 `401`로 끝난다.
 
 시도 횟수와 잠금은 서버 메모리에 있다. 서버가 다시 뜨면 0부터 센다. 예전 `{ "accessKey" }` 본문은 받지 않는다(`400 VALIDATION_FAILED`, DEC-078 §7).
 
@@ -2047,22 +2083,10 @@ CSRF가 필요하다.
 `200`
 
 ```json
-{ "participantId": "…", "eventId": "…", "spaceId": "…", "name": "김", "pinChangeRequired": false }
+{ "participantId": "…", "eventId": "…", "spaceId": "…", "name": "김" }
 ```
 
-`pinChangeRequired`가 `true`면 운영자가 초기화한 임시 번호로 들어온 세션이다. 이때는 이 경로, [번호 정하기](#put-apiv1participantpin), 로그아웃만 되고 다른 참가자 경로는 `403 PARTICIPANT_PIN_CHANGE_REQUIRED`다.
-
-쿠키가 없거나 저장된 세션이 아니면 `401 AUTHENTICATION_REQUIRED`다. 운영자 세션 쿠키로는 열리지 않는다. 전화와 번호는 없다.
-
-### `PUT /api/v1/participant/pin`
-
-CSRF가 필요하다. 새 번호를 정한다.
-
-```json
-{ "currentPin": "730914", "newPin": "481207" }
-```
-
-임시 번호로 들어온 세션(`pinChangeRequired: true`)은 `currentPin`을 생략한다. 그 밖에는 필수이고, 틀리면 `401 PARTICIPANT_LOGIN_FAILED`이며 잠금 횟수에 들어간다. `newPin`은 신청 때와 같은 규칙이다(`400 PARTICIPANT_PIN_WEAK`). 성공은 `204`다. 그 참가자의 다른 세션은 끊고 이 세션은 남긴다.
+쿠키가 없거나 저장된 세션이 아니면 `401 AUTHENTICATION_REQUIRED`다. 운영자 세션 쿠키로는 열리지 않는다. 전화·카카오 회원번호·생년월일은 없다.
 
 ### 참가자 세션으로 완료 안내 읽기
 
@@ -2119,13 +2143,13 @@ CSRF가 필요하다.
 
 판정 순서는 401(세션) → 400 → 409 수정 기간 → 409 체크인이다.
 
-- 세션이 없거나 끝났으면 `401 AUTHENTICATION_REQUIRED`, 임시 번호 세션은 `403 PARTICIPANT_PIN_CHANGE_REQUIRED`다.
+- 세션이 없거나 끝났으면 `401 AUTHENTICATION_REQUIRED`다.
 - 신청 고치기와 같은 기간(끝나지 않은 행사 `DRAFT`·`ACTIVE`, 종료일 전, 신청서 `acceptingEdits`)에만 된다. 아니면 `409 EDITS_CLOSED`다. 끝난·보관된 행사도 같다.
 - 도착 체크인이 `CHECKED_IN`이면 `409 INVALID_STATE_TRANSITION`, 확장 필드 `reason: CHECKED_IN`이다. 운영자 취소는 그대로 되고 체크인도 함께 취소한다(#915).
 
-같은 transaction에서 [운영자 취소](#post-apiv1operatoreventseventidapplicationsapplicationidwithdraw)의 1–3·5와 같은 일을 같은 함수(`ApplicationWithdrawalService`)로 한다: `WITHDRAWN`, 조 배정 삭제(`group_assignment_logs` cause `WITHDRAWN`, 처리자 없음), 방 배정 삭제(`room_assignment_logs` `WITHDRAWN`), 그 참가자의 세션 모두 삭제, `application_status_logs`(`actor_kind: PARTICIPANT`, `actor_user_id` 없음, 사유). 6자리는 그대로다. audit은 쓰지 않는다. `ApplicationStatusChanged`가 운영자 알림 `APPLICATION_CANCELLED`를 받는 사람 전원(effective `PARTICIPANT_READ`)에게 만든다(본문에 사유 없음).
+같은 transaction에서 [운영자 취소](#post-apiv1operatoreventseventidapplicationsapplicationidwithdraw)의 1–3·5와 같은 일을 같은 함수(`ApplicationWithdrawalService`)로 한다: `WITHDRAWN`, 조 배정 삭제(`group_assignment_logs` cause `WITHDRAWN`, 처리자 없음), 방 배정 삭제(`room_assignment_logs` `WITHDRAWN`), 그 참가자의 세션 모두 삭제, `application_status_logs`(`actor_kind: PARTICIPANT`, `actor_user_id` 없음, 사유). 카카오 연결·생년월일은 그대로다. audit은 쓰지 않는다. `ApplicationStatusChanged`가 운영자 알림 `APPLICATION_CANCELLED`를 받는 사람 전원(effective `PARTICIPANT_READ`)에게 만든다(본문에 사유 없음).
 
-`204`, 본문 없음. 로그아웃과 같은 `Set-Cookie`(`Max-Age=0`)로 쿠키를 지운다. 같은 요청을 다시 보내면 세션이 없으므로 `401`이다. 다시 오려면 공개 신청서를 같은 전화·6자리로 다시 낸다(운영자 취소 뒤 재신청과 같다).
+`204`, 본문 없음. 로그아웃과 같은 `Set-Cookie`(`Max-Age=0`)로 쿠키를 지운다. 같은 요청을 다시 보내면 세션이 없으므로 `401`이다. 다시 오려면 공개 신청서를 같은 카카오(또는 같은 전화·생년월일)로 다시 낸다(운영자 취소 뒤 재신청과 같다).
 
 운영자 쪽에서는 신청 상세·참가 현황 `withdrawn[]`의 `withdrawal.withdrawnBy`가 `PARTICIPANT`이고 `withdrawnByDisplayName`은 `null`이다. 행사 기록(DEC-094)에는 처리자 `PARTICIPANT`로 나온다.
 
@@ -2133,7 +2157,7 @@ CSRF가 필요하다.
 
 참가자 화면의 홈 머리, 주기 확인, 화면 안 알림이다([DEC-080](../../docs/product/PRODUCT_DECISIONS.md), [#423](https://github.com/BeomhyunPark/SCENE/issues/423)). 화면 규칙(탭·카드·확인 주기·지금·다음 일정 계산)은 [계약 초안](../../docs/architecture/participant-home-contract.md) §1·§2·§5·§6에 있다.
 
-네 경로 모두 참가자 세션 쿠키가 필요하다. 없거나 저장된 세션이 아니면 `401 AUTHENTICATION_REQUIRED`, 임시 번호 세션은 `403 PARTICIPANT_PIN_CHANGE_REQUIRED`다. 대상은 세션의 행사·참가자뿐이다. 응답은 `Cache-Control: no-store`이고 audit을 남기지 않는다. 행사 상태로 막지 않는다. 컨트롤러는 `event/home/ParticipantHomeController`, `event/notification/ParticipantNotificationController`다.
+네 경로 모두 참가자 세션 쿠키가 필요하다. 없거나 저장된 세션이 아니면 `401 AUTHENTICATION_REQUIRED`. 대상은 세션의 행사·참가자뿐이다. 응답은 `Cache-Control: no-store`이고 audit을 남기지 않는다. 행사 상태로 막지 않는다. 컨트롤러는 `event/home/ParticipantHomeController`, `event/notification/ParticipantNotificationController`다.
 
 ### `GET /api/v1/participant/home`
 
@@ -2161,7 +2185,7 @@ CSRF가 필요하다.
 - `participant.name`은 지금 이름이다. `applicationStatus`는 `SUBMITTED` 또는 `NONE`(지금 `SUBMITTED` 신청이 없음)이다. 실제로는 `SUBMITTED` 신청이 없으면 세션 조회가 먼저 `401`이므로(DEC-084 §4) `NONE`은 나오지 않는다.
 - `completionNotice`는 신청서(행사당 하나)의 **지금** 완료 안내 문자열이고 없으면 `null`이다. 모양은 [`PUT …/completion-notice`](#put-apiv1operatoreventseventidformsformidcompletion-notice)와 같고 글자 그대로 그린다.
 - `features`: 행사 유형이 `RETREAT`·`CAMP`면 `schedule`·`notices`·`groups`·`rooms`, 그 밖과 유형 없음은 `schedule`·`notices`만 켠다. `mealOrder`는 유형 기본값으로 켜지 않는다: 식사 순서는 1월 범위 밖이라(DEC-086 보류, 2026-11-20) **1월에는 쓰지 않는다. 키는 응답에 남는다**(늘 `false`). 그와 상관없이 그 영역의 갱신 값(아래 `participant_feed_versions`)이 0보다 크면(무엇이든 공개된 적이 있으면) 켠다. 다만 운영자가 [행사 기능](#행사-기능)에서 `groups`·`rooms`·`rides`를 끄면 그 영역은 위 규칙과 상관없이 꺼진다(DEC-120). #1003 전에 있던 행사는 모든 기능이 켜져 있어 응답이 전과 같다.
-- 전화·숫자 6자리·접근 키·다른 참가자 정보는 없다.
+- 전화·카카오 회원번호·생년월일·접근 키·다른 참가자 정보는 없다.
 
 ### `GET /api/v1/participant/updates`
 
@@ -2255,7 +2279,7 @@ CSRF가 필요하다. 본문은 셋 중 정확히 하나다.
 
 ## 참가자 웹 푸시
 
-D7(#582, [DEC-098](../../docs/product/PRODUCT_DECISIONS.md)). 참가자 세션 쿠키. `PUT`·`DELETE`는 CSRF가 필요하다. 응답은 `Cache-Control: no-store`이고 감사 기록은 없다. 임시 번호 세션은 `403 PARTICIPANT_PIN_CHANGE_REQUIRED`다.
+D7(#582, [DEC-098](../../docs/product/PRODUCT_DECISIONS.md)). 참가자 세션 쿠키. `PUT`·`DELETE`는 CSRF가 필요하다. 응답은 `Cache-Control: no-store`이고 감사 기록은 없다.
 
 ### `GET /api/v1/participant/push`
 
@@ -2298,7 +2322,7 @@ D7(#582, [DEC-098](../../docs/product/PRODUCT_DECISIONS.md)). 참가자 세션 �
 
 ### 저장
 
-`V35__participant_push_subscriptions.sql`. `participant_push_subscriptions`(`endpoint` 유일, `p256dh`, `auth`, `participant_id`, `session_id`, `created_at`). `session_id`는 `participant_sessions`를 `ON DELETE CASCADE`로 가리켜 로그아웃·6자리 초기화로 세션이 지워지면 구독도 지워진다.
+`V35__participant_push_subscriptions.sql`. `participant_push_subscriptions`(`endpoint` 유일, `p256dh`, `auth`, `participant_id`, `session_id`, `created_at`). `session_id`는 `participant_sessions`를 `ON DELETE CASCADE`로 가리켜 로그아웃·생년월일로 들어오게 하기·신청 취소로 세션이 지워지면 구독도 지워진다.
 
 ## 운영자 알림·갱신 확인
 
@@ -2346,7 +2370,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `kind` | `target` | 받는 사람 | 만드는 때 | 제목·본문 |
 | --- | --- | --- | --- | --- |
 | `APPLICATION_REVISED` | `APPLICATION`, 지금 신청 id | 만드는 순간 그 행사에서 유효한 `PARTICIPANT_READ`를 가진 운영자 | 참가자가 신청을 고쳐 새 revision이 생길 때(`PUT /participant/application`) | "김OO님이 신청 내역을 수정했어요" · 바뀐 질문 제목("참석 방식, 이동 수단") |
-| `APPLICATION_RESUBMITTED` | 같음 | 같음 | 같은 전화·맞는 6자리로 다시 신청해 수정이 될 때(공개 신청 `200`) | "김OO님이 다시 신청해 내용을 바꿨어요" · 바뀐 질문 제목 |
+| `APPLICATION_RESUBMITTED` | 같음 | 같음 | 같은 사람(같은 카카오, 또는 같은 전화·맞는 생년월일)이 다시 신청해 수정이 될 때(공개 신청 `200`) | "김OO님이 다시 신청해 내용을 바꿨어요" · 바뀐 질문 제목 |
 | `APPLICATION_CANCELLED` | `APPLICATION`, 취소된 신청 id | 같음. 취소한 운영자는 뺀다 | 신청 취소(DEC-084) | "김OO님의 신청이 취소됐어요" (본문 없음, 사유 없음) |
 | `APPLICATION_RESTORED` | `APPLICATION`, 지금 신청 id | 같음. 되돌린 운영자는 뺀다 | 운영자 되돌리기, 취소된 사람의 다시 신청(DEC-084 §5) | "김OO님의 신청 취소를 되돌렸어요" / "김OO님이 취소된 신청으로 다시 신청했어요" |
 | `APPLICATION_REVISED`(운영자 수정) | 같음 | 같음. 고친 운영자는 뺀다 | 운영자가 신청을 고쳐 새 revision이 생길 때(DEC-088) | "박운영님이 김OO님의 신청 내역을 수정했어요"(고친 운영자 표시 이름) · 바뀐 질문 제목 |
@@ -2355,8 +2379,8 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `TASK_ASSIGNED` | `TASK`, 업무 id | 새 주 담당자(부담당자에서 올라온 사람 포함), 원래 담당자가 아니던 새 부담당자. 지정한 본인은 뺀다 | 업무 만들기·수정(#834). 푸시·이메일은 없다 | "박운영님이 나를 주 담당자로 지정했어요" / "…나를 부담당자로 지정했어요"(지정한 운영자 표시 이름) · 업무 제목. 누르면 업무 상세(`/events/{eventId}/tasks/{taskId}`) |
 
 - 유효 권한은 `PermissionEvaluator`(역할 기본값 + 사람별 `GRANT` − `REVOKE`, 넘긴 OWNER는 저장된 GRANT만)다. 기본값으로는 OWNER·MANAGER가 받고, STAFF는 `GRANT`를 받아야, MANAGER도 `REVOKE`되면 받지 않는다. 운영자에서 제거됐거나 공간을 떠나 `event_users` 행이 없는 사람은 받지 않는다. 받는 사람 계산은 그 행사 운영자 수와 상관없이 SQL 한 문장(`event_users` + 그 권한의 override)이다.
-- **바뀐 답이 없어 revision이 생기지 않으면** 알림도 없다. 6자리가 틀린 재신청(`409`)도 없다. 알림은 revision·상태 변경과 **같은 트랜잭션**에서 넣는다. 변경이 실패하면 알림도 없다.
-- 제목·본문에는 이름과 바뀐 질문 제목까지만 넣는다. 답의 내용·전화번호·숫자 6자리·취소 사유는 넣지 않는다. 신청 상세에서 권한대로 본다.
+- **바뀐 답이 없어 revision이 생기지 않으면** 알림도 없다. 같은 사람이 아닌 재신청(`409`)도 없다. 알림은 revision·상태 변경과 **같은 트랜잭션**에서 넣는다. 변경이 실패하면 알림도 없다.
+- 제목·본문에는 이름과 바뀐 질문 제목까지만 넣는다. 답의 내용·전화번호·생년월일·카카오 회원번호·취소 사유는 넣지 않는다. 신청 상세에서 권한대로 본다.
 - revision마다 `applications` 행이 새로 생기므로, 새 알림을 넣기 전에 그 참가자의 모든 revision을 가리키던 알림(읽은 것 포함)의 `target.id`를 지금 신청 id로 옮긴다. 그래서 같은 참가자가 다섯 번 고치면 읽지 않은 알림이 한 줄(`count` 5)이고, 어느 알림을 눌러도 지금 신청 상세(`/events/{eventId}/participants/{applicationId}`)로 간다. 변경 이력은 상세의 revision 목록에서 본다.
 - 공지 서버(D2)는 `STAFF_NOTICE_PUBLISHED`(`NOTICE`)를 같은 목록에 만든다. 화면은 모르는 `kind`나 아직 화면이 없는 대상을 누를 수 없게 그린다.
 
@@ -2728,7 +2752,7 @@ CSRF가 필요하다.
 
 ### `GET /api/v1/participant/notices?before=&limit=`
 
-참가자 세션 쿠키가 필요하다. 없거나 저장된 세션이 아니면 `401 AUTHENTICATION_REQUIRED`(운영자 쿠키로는 열리지 않는다), 임시 번호 세션은 `403 PARTICIPANT_PIN_CHANGE_REQUIRED`다. 응답은 `Cache-Control: no-store`, audit 없음, 행사 상태로 막지 않는다.
+참가자 세션 쿠키가 필요하다. 없거나 저장된 세션이 아니면 `401 AUTHENTICATION_REQUIRED`(운영자 쿠키로는 열리지 않는다). 응답은 `Cache-Control: no-store`, audit 없음, 행사 상태로 막지 않는다.
 
 `PUBLISHED`이고 내가 대상에 드는 공지만 준다: `ALL`은 활성 참가자, `LEADERS`는 가장 최근 조 편성 공개본의 활성 조장, `STAFF`는 아무도 아니다. 판정은 읽을 때마다 한다. 신청이 취소된 사람의 남은 쿠키는 [DEC-084](#참가자-세션)대로 `401`이고, 세션이 있더라도 대상 판정에서 빠진다.
 
@@ -3470,7 +3494,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 | 조원 이름·또래·성별·조장 표시 | ✔ (스위치가 켜졌을 때) | ✔ (늘) | ✘ |
 | 조원 참가자 id, 도착 여부·시각, 참석 방식·구간·칸·숙박 밤, 방, 최근 수정 시각 | ✘ | ✔ (`leaderView`) | ✘ |
 | 보이는 질문의 신청 답, 전화번호(신청 전화·전화 형식 답) | ✘ | ✔ ([조원 상세](#get-apiv1participantgroupmembersparticipantid), 열람 기록) | ✘ |
-| 운영 메모(DEC-075), 숫자 6자리·해시, 세션, 숨긴 질문의 답, 동의 답 | ✘ | ✘ | ✘ |
+| 운영 메모(DEC-075), 생년월일 해시·카카오 회원번호·옛 6자리 해시, 세션, 숨긴 질문의 답, 동의 답 | ✘ | ✘ | ✘ |
 
 "조장"은 공개본에서 그 조의 조장이고 지금 활성 참가자인 사람이다(조당 최대 1명). 조장이 운영자이기도 해도 두 신원은 연결하지 않는다.
 
@@ -3596,7 +3620,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 - `phone`은 신청 전화(`participants.phone`) 전체다. 비어 있으면 `null`이다.
 - `application.submittedAt`은 처음 제출 시각, `revisedAt`은 지금 revision이 저장된 시각(revision 1이면 `null`), `revisedByOperator`는 지금 revision을 운영자가 고쳐 저장했는지다(revision 2 이상. 운영자가 직접 추가한 첫 revision은 `false`, DEC-088 §7).
 - `answers`는 지금 `SUBMITTED` 신청의 답을 신청서 질문 순서로 담는다.
-  - **빼는 것:** SYSTEM 이름·전화(위 필드에 있다), 숨긴 질문(`hidden`)의 답, 개인정보 동의(`YES_NO`의 `style: CONSENT`). 숨긴 질문 때문에 버려진 답과 숫자 6자리는 애초에 저장된 답이 아니다.
+  - **빼는 것:** SYSTEM 이름·전화(위 필드에 있다), 숨긴 질문(`hidden`)의 답, 개인정보 동의(`YES_NO`의 `style: CONSENT`). 숨긴 질문 때문에 버려진 답과 생년월일은 애초에 저장된 답이 아니다.
   - **넣는 것:** 그 밖의 보이는 질문 전부(또래 포함). 새가족 보기를 고른 중그룹·셀 답도 그대로 들어간다(DEC-083 §5).
   - `display`는 운영자 참가 현황 표·CSV와 같은 읽기용 글자다(`AnswerText`): 글은 그대로, 선택은 지금 보기 문구(묶음이 있으면 묶음 먼저, 복수는 `, `), 숨긴 보기는 문구 뒤에 ` (숨김)`, 기타는 `기타: …`, 날짜는 `2027. 1. 22.`·`2027. 1. 22. 14:30`, 숫자는 단위와 함께, 예/아니오는 `yesLabel`·`noLabel`(없으면 "예"·"아니오").
   - `value`는 저장된 답 원본 모양(DEC-068 §1)이다.
@@ -3754,7 +3778,7 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 ```
 
 - `rooms`는 방 순서(`sortOrder`, 그다음 id)다. `gender`는 방의 성별 구분이고 `null`은 구분 없음이다. `label`은 지금 `GENDER` 질문의 보기 문구이고 보기를 찾을 수 없으면 `null`이다. `memberCount`는 활성 배정 인원이다.
-- `participants`는 **활성 참가자 전원**을 이름, 그다음 id 순으로 담는다. 페이지는 없다. 전화·접근 키·숫자 6자리·신청 답 원본·운영 메모는 없다. `applicationId`(I6, #348, 더하기만)는 가장 최근 `SUBMITTED` 신청의 id이고 현장 운영 명단·편성판의 값과 같다.
+- `participants`는 **활성 참가자 전원**을 이름, 그다음 id 순으로 담는다. 페이지는 없다. 전화·접근 키·카카오 회원번호·생년월일·신청 답 원본·운영 메모는 없다. `applicationId`(I6, #348, 더하기만)는 가장 최근 `SUBMITTED` 신청의 id이고 현장 운영 명단·편성판의 값과 같다.
 - `cohort`·`gender`·`attendance`·`slotIds`·`slots`는 [편성판](#get-apiv1operatoreventseventidgroup-board)과 같은 값·같은 규칙이다(`gender`는 숨긴 보기도 그대로 보인다. 경고에서는 성별 없음으로 본다).
 - `lodging`·`lodgingNights`는 위 표다. `lodgingNights`는 1부터의 밤 번호이고 `null`은 모름이다.
 - `group`은 **가장 최근 조 편성 공개본**의 조이고(공개 전이거나 공개본에 없으면 `null`), `groups`는 그 공개본의 조 목록이다. `draftGroupId`는 요청한 운영자에게 유효한 `GROUP_WRITE`가 있을 때만 조 편성 작업본의 조이고, 없으면 늘 `null`이다. 화면의 "조로 거르기"와 "조 단위 일괄 배정"이 쓴다. 서버에는 조를 받는 배정 경로가 없다(화면이 조원으로 `changes`를 만든다).
@@ -4502,7 +4526,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 ### `GET /api/v1/participant/schedule`
 
-참가자 세션 쿠키가 필요하다. CSRF는 필요 없다. 쿠키가 없거나 저장된 세션이 아니면 `401 AUTHENTICATION_REQUIRED`, 임시 번호 세션은 `403 PARTICIPANT_PIN_CHANGE_REQUIRED`다. 운영자 세션 쿠키로는 열리지 않는다(`401`). 대상은 세션의 행사·참가자뿐이고 가장 최근 공개본 하나만 읽는다. 행사 상태와 상관없이 같다. 응답은 `Cache-Control: no-store`이고 audit을 남기지 않는다. IP 제한이 없다.
+참가자 세션 쿠키가 필요하다. CSRF는 필요 없다. 쿠키가 없거나 저장된 세션이 아니면 `401 AUTHENTICATION_REQUIRED`. 운영자 세션 쿠키로는 열리지 않는다(`401`). 대상은 세션의 행사·참가자뿐이고 가장 최근 공개본 하나만 읽는다. 행사 상태와 상관없이 같다. 응답은 `Cache-Control: no-store`이고 audit을 남기지 않는다. IP 제한이 없다.
 
 200명이 공개 직후 한꺼번에 부르므로 한 요청이 SQL 세 문장(세션 확인, 활성·조장 판정, 행사 기간과 가장 최근 공개본 한 행)만 읽는다. 작업본 테이블은 읽지 않는다(`ParticipantScheduleCostIT`).
 
@@ -4961,7 +4985,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 | `TASK_COMPLETED` | 업무가 `DONE`이 될 때 |
 | `APPLICATION_OPERATION_UPDATED` | 신청의 운영 정보(운영 메모)를 저장할 때마다. details는 `applicationId`·`version`·`fields`뿐이고 메모 본문은 없다(#335) |
 | `TASK_REOPENED` | `DONE` 업무가 다시 열릴 때 |
-| `PARTICIPANT_PIN_RESET` | 운영자가 참가자의 숫자 6자리를 초기화할 때마다. detail은 `participantId`뿐이다(DEC-078) |
+| `PARTICIPANT_SIGN_IN_RESET` | 운영자가 "생년월일로 들어오게 하기"를 할 때마다. detail은 `participantId`·`kakaoUnlinked`(카카오 연결을 풀었는지)이고 생년월일은 없다(DEC-121). 예전 기록의 `PARTICIPANT_PIN_RESET`(6자리 초기화)은 그대로 남는다 |
 | `APPLICATION_WITHDRAWN` | 운영자가 신청을 취소할 때. detail은 `applicationId`·`participantId`·`groupRemoved`·`reasonGiven`·`blockReapply`이고 사유 본문은 없다(DEC-084) |
 | `APPLICATION_RESTORED` | 운영자가 취소한 신청을 되돌릴 때. detail은 `applicationId`·`participantId`(DEC-084). 참가자의 재신청 복귀는 audit 없이 `application_status_logs`에만 남는다 |
 | `APPLICATION_REVISED_BY_OPERATOR` | 운영자가 참가자 대신 신청을 고쳐 새 revision이 생길 때. detail은 `applicationId`·`previousApplicationId`·`participantId`·`revision`·`fieldIds`이고 답 값은 없다(DEC-088) |
@@ -5002,7 +5026,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 
 ## 결정 문서와 다른 점
 
-- [DEC-078](../../docs/product/PRODUCT_DECISIONS.md)이 DEC-064의 링크 접근 키를 이름·전화번호·숫자 6자리로 바꿨다. 이 서버와 맞는다. [API Architecture](../../docs/architecture/api-architecture-v0.1.md)의 DEC-064 절은 옛 계약이다.
+- [DEC-078](../../docs/product/PRODUCT_DECISIONS.md)이 DEC-064의 링크 접근 키를 이름·전화번호·숫자 6자리로 바꿨고, [DEC-121](../../docs/product/PRODUCT_DECISIONS.md)이 그것을 카카오 로그인(예외는 이름·전화번호·생년월일)으로 바꿨다. 이 서버와 맞는다. [API Architecture](../../docs/architecture/api-architecture-v0.1.md)의 DEC-064 절은 옛 계약이다.
 - [DEC-064](../../docs/product/PRODUCT_DECISIONS.md) Follow-up (2026-10-21)은 참가자 세션 발급, `GET /api/v1/participant/me`, `POST /api/v1/participant/auth/logout`를 Phase 3보다 앞서 MVP에 넣었다. 이 서버와 맞는다. [API Architecture](../../docs/architecture/api-architecture-v0.1.md)와 [Security](../../docs/architecture/security-privacy-v0.1.md)는 아직 Phase 3로 적는다.
 - [DEC-068](../../docs/product/PRODUCT_DECISIONS.md)의 질문 유형 9종, 질문·보기 표시 조건, 신청 접수 후 잠금, 숨겨진 답 버리기는 이 서버와 맞는다(#225). 운영자 빌더(#226)와 참가자 입력 화면(#227)도 이 계약을 쓴다. 서버는 예전 `{label}`·`{fieldId, text}` 요청도 그대로 받는다.
 - [DEC-067](../../docs/product/PRODUCT_DECISIONS.md)의 개발용 로그인 profile gate, 로그인 body `email`, `SCENE_SESSION`·`SCENE_PSESSION`, 로그인 시 `changeSessionId()`는 이 서버와 맞는다. `local`·`test` 밖에서는 로그인 경로가 404다. 세션에 검증된 이메일이 없으면 초대 미리보기·수락은 `403 EMAIL_NOT_VERIFIED`다.

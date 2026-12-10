@@ -19,12 +19,15 @@ import app.scene.event.lifecycle.EventRow;
 import app.scene.event.lifecycle.EventWriteGuard;
 import app.scene.event.participant.Digests;
 import app.scene.event.participant.ParticipantIdentity;
-import app.scene.event.participant.ParticipantPins;
+import app.scene.event.participant.ParticipantProperties;
 import app.scene.event.participant.ParticipantRepository;
+import app.scene.event.participant.ParticipantSecrets;
 import app.scene.event.participant.param.ParticipantInsert;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -66,7 +69,8 @@ public class OperatorApplicationEditService {
   private final ApplicationRepository applications;
   private final ApplicationRevisions revisions;
   private final ParticipantRepository participants;
-  private final ParticipantPins pins;
+  private final ParticipantSecrets secrets;
+  private final ParticipantProperties properties;
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
   private final ApplicationNotices notices;
@@ -80,7 +84,8 @@ public class OperatorApplicationEditService {
       ApplicationRepository applications,
       ApplicationRevisions revisions,
       ParticipantRepository participants,
-      ParticipantPins pins,
+      ParticipantSecrets secrets,
+      ParticipantProperties properties,
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
       ApplicationNotices notices,
@@ -92,7 +97,8 @@ public class OperatorApplicationEditService {
     this.applications = applications;
     this.revisions = revisions;
     this.participants = participants;
-    this.pins = pins;
+    this.secrets = secrets;
+    this.properties = properties;
     this.permissions = permissions;
     this.auditLogs = auditLogs;
     this.notices = notices;
@@ -103,8 +109,8 @@ public class OperatorApplicationEditService {
   /** The edit's answer: {@code revised} is false when nothing changed and no revision was made. */
   public record Revised(UUID applicationId, UUID participantId, int revision, boolean revised) {}
 
-  /** A participant an operator added. {@code temporaryPin} is shown once. */
-  public record Added(UUID applicationId, UUID participantId, int revision, String temporaryPin) {}
+  /** A participant an operator added (DEC-088 §3, DEC-121 §8). */
+  public record Added(UUID applicationId, UUID participantId, int revision) {}
 
   /**
    * {@code PUT …/applications/{applicationId}/answers}. Order: 404 → 403 → 400 {@code
@@ -149,10 +155,10 @@ public class OperatorApplicationEditService {
     String phone = required(answers, PHONE).text();
     Instant now = clock.instant();
     boolean phoneChanged =
-        !ParticipantPins.digits(phone).equals(ParticipantPins.digits(participant.phone()));
+        !ParticipantSecrets.digits(phone).equals(ParticipantSecrets.digits(participant.phone()));
     if (phoneChanged) {
       Optional<ParticipantIdentity> other =
-          participants.findByPhoneKey(spaceId, eventId, ParticipantPins.phoneKey(phone));
+          participants.findByPhoneKey(spaceId, eventId, ParticipantSecrets.phoneKey(phone));
       if (other.isPresent() && !other.get().id().equals(participantId)) {
         throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
       }
@@ -227,11 +233,13 @@ public class OperatorApplicationEditService {
               ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", event.lifecycleStatus()));
     }
     List<FieldDefinition> fields = fields(spaceId, eventId, formId);
-    List<AnswerEvaluator.Answer> answers =
-        AnswerEvaluator.evaluateForOperator(answersOnly(body), fields);
+    ObjectNode answerBody = (ObjectNode) answersOnly(body);
+    JsonNode birthDateNode = answerBody.remove("birthDate");
+    List<AnswerEvaluator.Answer> answers = AnswerEvaluator.evaluateForOperator(answerBody, fields);
+    String birthDateHash = birthDateHash(birthDateNode);
     String name = required(answers, NAME).text();
     String phone = required(answers, PHONE).text();
-    String phoneKey = ParticipantPins.phoneKey(phone);
+    String phoneKey = ParticipantSecrets.phoneKey(phone);
     Optional<ParticipantIdentity> existing =
         participants.findByPhoneKey(spaceId, eventId, phoneKey);
     if (existing.isPresent()) {
@@ -240,9 +248,7 @@ public class OperatorApplicationEditService {
     Instant now = clock.instant();
     UUID participantId = UUID.randomUUID();
     UUID applicationId = UUID.randomUUID();
-    String digits = ParticipantPins.digits(phone);
-    String temporary = pins.temporary(digits);
-    String temporaryHash = pins.hash(temporary);
+    String digits = ParticipantSecrets.digits(phone);
     try {
       participants.save(
           ParticipantInsert.of(
@@ -254,14 +260,13 @@ public class OperatorApplicationEditService {
               Digests.sha256Hex(phone),
               digits.substring(digits.length() - 4),
               phoneKey,
-              temporaryHash,
+              null,
+              birthDateHash,
               now,
               now));
     } catch (DuplicateKeyException exception) {
       throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
     }
-    // The insert stores a chosen number; mark it temporary so the participant must change it.
-    participants.updatePin(spaceId, eventId, participantId, temporaryHash, true, now);
     List<AnswerInsert> rows = new ArrayList<>();
     for (AnswerEvaluator.Answer answer : answers) {
       rows.add(
@@ -286,7 +291,7 @@ public class OperatorApplicationEditService {
         "{\"participantId\":\"" + participantId + "\",\"applicationId\":\"" + applicationId + "\"}",
         now);
     notices.operatorAdded(spaceId, eventId, applicationId, name, actorId);
-    return new Added(applicationId, participantId, 1, temporary);
+    return new Added(applicationId, participantId, 1);
   }
 
   private boolean allows(EventAccessGate.Opened opened, UUID actorId, Permission permission) {
@@ -381,6 +386,25 @@ public class OperatorApplicationEditService {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "formId"));
     }
     return id;
+  }
+
+  /**
+   * The optional birth date of an added participant (DEC-121 §8): absent, null or empty is none;
+   * anything else must be a real past day ({@code 400 birthDate}). Only its hash is kept.
+   */
+  private String birthDateHash(JsonNode node) {
+    if (node == null || node.isNull() || (node.isString() && node.asString().isBlank())) {
+      return null;
+    }
+    LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.of(properties.zone()));
+    String date =
+        node.isString()
+            ? ParticipantSecrets.birthDate(node.asString().strip(), today).orElse(null)
+            : null;
+    if (date == null) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "birthDate"));
+    }
+    return secrets.hash(date);
   }
 
   /** The body the evaluator reads: the same object without the routing keys. */

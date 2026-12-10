@@ -253,7 +253,7 @@ describe("숙소 on the mock server", () => {
       if (field.systemKey === "COHORT") return [{ fieldId: field.fieldId, text: "94" }];
       return [];
     });
-    const issued = submitPublicApplication(EVENT, form.formId, { answers, pin: "730914" });
+    const issued = submitPublicApplication(EVENT, form.formId, { answers, birthDate: "20050315" });
     if ("code" in issued) throw new Error(issued.code);
     // Arrived: the room shows only after the arrival check-in (DEC-110).
     seedCheckIn(EVENT, issued.participantId);

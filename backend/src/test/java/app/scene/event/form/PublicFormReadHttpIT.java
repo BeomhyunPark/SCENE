@@ -208,7 +208,7 @@ class PublicFormReadHttpIT {
   }
 
   private String answers(UUID nameId, String name, UUID phoneId, String phone) {
-    return "{\"pin\":\"730914\",\"answers\":["
+    return "{\"birthDate\":\"20050315\",\"answers\":["
         + "{\"fieldId\":\""
         + nameId
         + "\",\"text\":\""

@@ -50,7 +50,7 @@ function seedApplicants() {
     const answers = form.fields
       .filter((field) => text[field.label] !== undefined)
       .map((field) => ({ fieldId: field.fieldId, text: text[field.label] }));
-    const submitted = submitPublicApplication(EVENT, form.formId, { answers, pin: "730914" });
+    const submitted = submitPublicApplication(EVENT, form.formId, { answers, birthDate: "20050315" });
     if ("code" in submitted) throw new Error(submitted.code);
   }
 }

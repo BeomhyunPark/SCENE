@@ -62,7 +62,7 @@ export function seedRetreat(setup: FormSetup | null = RETREAT_SETUP) {
       const items = Object.entries({ PHONE: `010-0000-${String(seeded).padStart(4, "0")}`, ...answers }).map(([key, value]) =>
         typeof value === "string" ? { fieldId: idOf(key), text: value } : { fieldId: idOf(key), value },
       );
-      const submitted = submitPublicApplication(RETREAT, form.formId, { answers: items, pin: "730914" });
+      const submitted = submitPublicApplication(RETREAT, form.formId, { answers: items, birthDate: "20050315" });
       if ("code" in submitted) throw new Error(submitted.code);
       return submitted.applicationId;
     },

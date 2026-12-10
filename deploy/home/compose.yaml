@@ -34,6 +34,11 @@ services:
       # Google sign-in (#232, DEC-069)
       SCENE_GOOGLE_CLIENT_ID: ${SCENE_GOOGLE_CLIENT_ID:?set SCENE_GOOGLE_CLIENT_ID in .env}
       SCENE_GOOGLE_CLIENT_SECRET: ${SCENE_GOOGLE_CLIENT_SECRET:?set SCENE_GOOGLE_CLIENT_SECRET in .env}
+      # Participant Kakao sign-in (DEC-121, docs/devops/kakao-login.md). Empty: the Kakao button
+      # comes back with "not available" and the server starts as before.
+      SCENE_KAKAO_CLIENT_ID: ${SCENE_KAKAO_CLIENT_ID:-}
+      SCENE_KAKAO_CLIENT_SECRET: ${SCENE_KAKAO_CLIENT_SECRET:-}
+      SCENE_KAKAO_REDIRECT_URI: ${SCENE_KAKAO_REDIRECT_URI:-https://${SCENE_HOST}/api/v1/public/kakao/callback}
       SCENE_BOOTSTRAP_OWNER_EMAIL: ${SCENE_BOOTSTRAP_OWNER_EMAIL:-}
       SCENE_BOOTSTRAP_SPACE_NAME: ${SCENE_BOOTSTRAP_SPACE_NAME:-}
       # Check-in QR signing (#282, DEC-071). Required (#519): without it no participant sees a QR.

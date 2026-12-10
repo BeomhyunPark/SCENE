@@ -40,10 +40,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Participant session from name, phone and the six-digit number (DEC-078). The first submit opens a
- * session. Wrong parts share one body; a phone locks after five failures in a row; an operator
- * reset gives a temporary number that must be replaced. Other participant paths stay
- * unauthenticated.
+ * Participant session without Kakao: name, phone and birth date (DEC-078, DEC-121 §5). The first
+ * submit opens a session. Wrong parts share one body; a phone locks after five failures in a row;
+ * an operator sets the birth date (DEC-121 §8). Other participant paths stay unauthenticated.
  */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
@@ -78,7 +77,7 @@ class ParticipantSessionHttpIT {
             .build();
   }
 
-  private static final String PIN = "730914";
+  private static final String PIN = "20050315";
 
   @Test
   void submitOpensSessionAndNamePhoneNumberSignInAgain() throws Exception {
@@ -104,7 +103,8 @@ class ParticipantSessionHttpIT {
     assertThat(submitCookie)
         .contains("Max-Age=15552000", "HttpOnly", "Secure", "Path=/api/v1/participant");
     String stored =
-        jdbc.queryForObject("SELECT pin_hash FROM participants WHERE id = ?", String.class, first);
+        jdbc.queryForObject(
+            "SELECT birth_date_hash FROM participants WHERE id = ?", String.class, first);
     assertThat(stored).startsWith("$2").doesNotContain(PIN);
     Submitted second = submit(form, "이", "010-9999-0000");
     int audits = auditCount(form.eventId);
@@ -138,13 +138,11 @@ class ParticipantSessionHttpIT {
             .getResponse()
             .getContentAsString();
     JsonNode body = json.readTree(me);
-    assertThat(body.propertyNames())
-        .containsExactly("participantId", "eventId", "spaceId", "name", "pinChangeRequired");
+    assertThat(body.propertyNames()).containsExactly("participantId", "eventId", "spaceId", "name");
     assertThat(body.get("participantId").asString()).isEqualTo(first.toString());
     assertThat(body.get("eventId").asString()).isEqualTo(form.eventId.toString());
     assertThat(body.get("spaceId").asString()).isEqualTo(event.spaceId.toString());
-    assertThat(body.get("pinChangeRequired").asBoolean()).isFalse();
-    assertThat(me).doesNotContain("010-1234-5678", PIN, "pin_hash", "phone");
+    assertThat(me).doesNotContain("010-1234-5678", PIN, "birth", "kakao", "phone");
 
     Cookie session = new Cookie(PARTICIPANT_COOKIE, token);
     mvc.perform(get("/api/v1/participant/events").cookie(session))
@@ -194,7 +192,7 @@ class ParticipantSessionHttpIT {
     assertThat(missingEvent.get("type").asString())
         .isEqualTo("urn:scene:problem:resource-not-found");
 
-    JsonNode wrongPin = failed(form.eventId, signIn("박", "010-1111-2222", "482915"));
+    JsonNode wrongPin = failed(form.eventId, signIn("박", "010-1111-2222", "20050316"));
     JsonNode wrongName = failed(form.eventId, signIn("최", "010-1111-2222", PIN));
     JsonNode unknownPhone = failed(form.eventId, signIn("박", "010-1111-2223", PIN));
     JsonNode otherEvent = failed(other.eventId, signIn("박", "010-1111-2222", PIN));
@@ -205,7 +203,8 @@ class ParticipantSessionHttpIT {
       assertThat(problem.get("title").asString()).isEqualTo(wrongPin.get("title").asString());
     }
     for (JsonNode problem : List.of(wrongPin, wrongName, unknownPhone, otherEvent)) {
-      assertThat(problem.toString()).doesNotContain(PIN, "482915", "010-1111-2222", "pin_hash");
+      assertThat(problem.toString())
+          .doesNotContain(PIN, "20050316", "010-1111-2222", "birth_date_hash");
     }
 
     // Old access-key bodies and extra keys are request errors, not sign-in failures.
@@ -214,15 +213,15 @@ class ParticipantSessionHttpIT {
     problem(
         issueRequest(
             form.eventId,
-            "{\"name\":\"박\",\"phone\":\"010-1111-2222\",\"pin\":\"" + PIN + "\",\"x\":1}",
+            "{\"name\":\"박\",\"phone\":\"010-1111-2222\",\"birthDate\":\"" + PIN + "\",\"x\":1}",
             "req-extra"),
         400,
         "VALIDATION_FAILED");
 
     // Two failures so far on this phone (wrong number, wrong name). Three more lock it.
-    failed(form.eventId, signIn("박", "010-1111-2222", "482916"));
-    failed(form.eventId, signIn("박", "010-1111-2222", "482917"));
-    failed(form.eventId, signIn("박", "010-1111-2222", "482918"));
+    failed(form.eventId, signIn("박", "010-1111-2222", "20050317"));
+    failed(form.eventId, signIn("박", "010-1111-2222", "20050318"));
+    failed(form.eventId, signIn("박", "010-1111-2222", "20050319"));
     JsonNode locked =
         problem(
             issueRequest(form.eventId, signIn("박", "010-1111-2222", PIN), "req-locked"),
@@ -232,7 +231,7 @@ class ParticipantSessionHttpIT {
 
     // A phone without an application locks the same way, so the lock says nothing about it.
     for (int i = 0; i < 4; i++) {
-      failed(form.eventId, signIn("박", "010-1111-2223", "48291" + i));
+      failed(form.eventId, signIn("박", "010-1111-2223", "2005031" + i));
     }
     problem(
         issueRequest(form.eventId, signIn("박", "010-1111-2223", PIN), "req-locked-unknown"),
@@ -248,30 +247,28 @@ class ParticipantSessionHttpIT {
     Opened form = acceptingForm(event);
     submit(form, "하", "010-3131-2222");
     for (int i = 0; i < 4; i++) {
-      failed(form.eventId, signIn("하", "010-3131-2222", "58291" + i));
+      failed(form.eventId, signIn("하", "010-3131-2222", "2005031" + i));
     }
     issue(form.eventId, signIn("하", "010-3131-2222", PIN));
     for (int i = 0; i < 4; i++) {
-      failed(form.eventId, signIn("하", "010-3131-2222", "58291" + i));
+      failed(form.eventId, signIn("하", "010-3131-2222", "2005031" + i));
     }
     issue(form.eventId, signIn("하", "010-3131-2222", PIN));
   }
 
   @Test
-  void weakNumbersAreRejectedAndStoreNothing() throws Exception {
-    Held event = openEvent("Weak owner");
+  void birthDatesMustBeRealPastDaysAndStoreNothingOtherwise() throws Exception {
+    Held event = openEvent("Birth date owner");
     Opened form = acceptingForm(event);
     int before = participantCount(form.eventId);
-    for (String pin :
+    for (String date :
         new String[] {
-          "000000", "999999", "123456", "654321", "345678", "739148", "12345", "1234567", "73a914",
-          ""
+          "2005-03-15", "20050230", "21000101", "18991231", "2005031", "abcdefgh", ""
         }) {
-      MvcResult result = submitResult(form, "강", "010-7391-4826", pin, 400);
-      assertThat(json.readTree(result.getResponse().getContentAsString()).get("code").asString())
-          .isEqualTo("PARTICIPANT_PIN_WEAK");
-      assertThat(result.getResponse().getContentAsString())
-          .doesNotContain(pin.isEmpty() ? "@" : pin);
+      MvcResult result = submitResult(form, "강", "010-7391-4826", date, 400);
+      JsonNode problem = json.readTree(result.getResponse().getContentAsString());
+      assertThat(problem.get("code").asString()).isEqualTo("VALIDATION_FAILED");
+      assertThat(problem.get("errors").get(0).get("field").asString()).isEqualTo("birthDate");
     }
     String missing =
         mvc.perform(submitRequest(form, answersWithoutPin(form, "강", "010-7391-4826")))
@@ -279,12 +276,24 @@ class ParticipantSessionHttpIT {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    assertThat(json.readTree(missing).get("code").asString()).isEqualTo("PARTICIPANT_PIN_WEAK");
+    assertThat(json.readTree(missing).get("errors").get(0).get("field").asString())
+        .isEqualTo("birthDate");
+    // The six-digit number is gone (DEC-121 §7): an old body is an unknown key.
+    String old =
+        answersWithoutPin(form, "강", "010-7391-4826").replaceFirst("^\\{", "{\"pin\":\"730914\",");
+    mvc.perform(submitRequest(form, old))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("APPLICATION_VALIDATION_FAILED"));
     assertThat(participantCount(form.eventId)).isEqualTo(before);
+    problem(
+        issueRequest(form.eventId, signIn("강", "010-7391-4826", "2005-03-15"), "r"),
+        400,
+        "VALIDATION_FAILED");
   }
 
   /**
-   * PIN reset changes a participant's sign-in: closed once the event is ENDED or ARCHIVED (#802).
+   * Setting the birth date (DEC-121 §8) changes a participant's sign-in: closed once the event is
+   * ENDED or ARCHIVED (#802).
    */
   @Test
   void operatorResetIsRefusedOnceTheEventIsEndedOrArchived() throws Exception {
@@ -297,18 +306,19 @@ class ParticipantSessionHttpIT {
                 .get("participantId")
                 .asString());
     String path =
-        "/api/v1/operator/events/" + form.eventId + "/participants/" + participantId + "/pin-reset";
+        "/api/v1/operator/events/" + form.eventId + "/participants/" + participantId + "/sign-in";
+    String body = "{\"birthDate\":\"19990101\"}";
     int audits = auditCount(form.eventId);
     jdbc.update("UPDATE events SET lifecycle_status = 'ENDED' WHERE id = ?", form.eventId);
-    problem(write(post(path), event.owner, "{}"), 409, "EVENT_ENDED");
+    problem(write(put(path), event.owner, body), 409, "EVENT_ENDED");
     jdbc.update("UPDATE events SET lifecycle_status = 'ARCHIVED' WHERE id = ?", form.eventId);
-    problem(write(post(path), event.owner, "{}"), 409, "EVENT_ARCHIVED");
+    problem(write(put(path), event.owner, body), 409, "EVENT_ARCHIVED");
     assertThat(auditCount(form.eventId)).isEqualTo(audits);
   }
 
   @Test
-  void operatorResetGivesATemporaryNumberThatMustBeReplaced() throws Exception {
-    Held event = openEvent("Pin reset owner");
+  void operatorSetsTheBirthDateEndingSessionsAndTheLock() throws Exception {
+    Held event = openEvent("Birth reset owner");
     Opened form = acceptingForm(event);
     MvcResult submitted = submitResult(form, "윤", "010-4545-6767", PIN, 201);
     UUID participantId =
@@ -318,76 +328,43 @@ class ParticipantSessionHttpIT {
                 .asString());
     Cookie before = new Cookie(PARTICIPANT_COOKIE, cookieValue(participantCookieHeader(submitted)));
     for (int i = 0; i < 4; i++) {
-      failed(form.eventId, signIn("윤", "010-4545-6767", "68291" + i));
+      failed(form.eventId, signIn("윤", "010-4545-6767", "2005031" + i));
     }
     int audits = auditCount(form.eventId);
 
-    MvcResult reset =
-        mvc.perform(
-                write(
-                    post(
-                        "/api/v1/operator/events/"
-                            + form.eventId
-                            + "/participants/"
-                            + participantId
-                            + "/pin-reset"),
-                    event.owner,
-                    "{}"))
-            .andExpect(status().isOk())
-            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
-            .andReturn();
-    JsonNode resetBody = json.readTree(reset.getResponse().getContentAsString());
-    assertThat(resetBody.propertyNames()).containsExactly("temporaryPin");
-    String temporary = resetBody.get("temporaryPin").asString();
-    assertThat(temporary).matches("[0-9]{6}");
+    mvc.perform(
+            signInReset(form.eventId, participantId, event.owner, "{\"birthDate\":\"2005-3-15\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("birthDate"));
+    mvc.perform(
+            signInReset(
+                form.eventId, participantId, event.owner, "{\"birthDate\":\"19990101\",\"x\":1}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("x"));
+    mvc.perform(
+            signInReset(form.eventId, participantId, event.owner, "{\"birthDate\":\"19990101\"}"))
+        .andExpect(status().isNoContent())
+        .andExpect(content().string(""));
     assertThat(auditCount(form.eventId)).isEqualTo(audits + 1);
     String detail =
         jdbc.queryForObject(
-            "SELECT detail::text FROM audit_logs WHERE event_id = ? AND action = 'PARTICIPANT_PIN_RESET'",
+            "SELECT detail::text FROM audit_logs WHERE event_id = ? AND action = 'PARTICIPANT_SIGN_IN_RESET'",
             String.class,
             form.eventId);
-    assertThat(detail).contains(participantId.toString()).doesNotContain(temporary, PIN);
+    assertThat(detail)
+        .contains(participantId.toString(), "\"kakaoUnlinked\": false")
+        .doesNotContain("19990101", PIN);
     assertThat(sessionsFor(form.eventId)).isZero();
     mvc.perform(get("/api/v1/participant/me").cookie(before)).andExpect(status().isUnauthorized());
 
-    // The reset also cleared the four failures, and the old number no longer works.
+    // The reset also cleared the four failures, and the old date no longer works.
     failed(form.eventId, signIn("윤", "010-4545-6767", PIN));
-    Cookie temp =
-        new Cookie(
-            PARTICIPANT_COOKIE,
-            cookieValue(
-                participantCookieHeader(
-                    issue(form.eventId, signIn("윤", "010-4545-6767", temporary)))));
-    mvc.perform(get("/api/v1/participant/me").cookie(temp))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.pinChangeRequired").value(true));
-    mvc.perform(get("/api/v1/participant/check-in").cookie(temp))
-        .andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.code").value("PARTICIPANT_PIN_CHANGE_REQUIRED"));
-    mvc.perform(get("/api/v1/participant/application").cookie(temp))
-        .andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.code").value("PARTICIPANT_PIN_CHANGE_REQUIRED"));
-    mvc.perform(pin(temp, "{\"newPin\":\"456789\"}"))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("PARTICIPANT_PIN_WEAK"));
-    mvc.perform(pin(temp, "{\"newPin\":\"" + "904172" + "\"}")).andExpect(status().isNoContent());
-    mvc.perform(get("/api/v1/participant/me").cookie(temp))
-        .andExpect(jsonPath("$.pinChangeRequired").value(false));
-    mvc.perform(get("/api/v1/participant/application").cookie(temp)).andExpect(status().isOk());
-    failed(form.eventId, signIn("윤", "010-4545-6767", temporary));
-    issue(form.eventId, signIn("윤", "010-4545-6767", "904172"));
+    issue(form.eventId, signIn("윤", "010-4545-6767", "19990101"));
 
-    // A missing participant is 404; another event's participant is 404 too.
+    // A missing participant is 404.
     mvc.perform(
-            write(
-                post(
-                    "/api/v1/operator/events/"
-                        + form.eventId
-                        + "/participants/"
-                        + UUID.randomUUID()
-                        + "/pin-reset"),
-                event.owner,
-                "{}"))
+            signInReset(
+                form.eventId, UUID.randomUUID(), event.owner, "{\"birthDate\":\"19990101\"}"))
         .andExpect(status().isNotFound());
   }
 
@@ -396,6 +373,7 @@ class ParticipantSessionHttpIT {
     Held event = openEvent("Write owner");
     Opened form = acceptingForm(event);
     Submitted person = submit(form, "문", "010-8282-1212");
+    String hash = birthHash(person.participantId);
     UUID staffId = UUID.randomUUID();
     jdbc.update("INSERT INTO users (id, display_name) VALUES (?, ?)", staffId, "Staff");
     jdbc.update(
@@ -407,25 +385,12 @@ class ParticipantSessionHttpIT {
         event.spaceId,
         form.eventId,
         staffId);
-    Cookie staff = login(staffId);
     mvc.perform(
-            write(
-                post(
-                    "/api/v1/operator/events/"
-                        + form.eventId
-                        + "/participants/"
-                        + person.participantId
-                        + "/pin-reset"),
-                staff,
-                "{}"))
+            signInReset(
+                form.eventId, person.participantId, login(staffId), "{\"birthDate\":\"19990101\"}"))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT pin_temporary FROM participants WHERE id = ?",
-                Boolean.class,
-                person.participantId))
-        .isFalse();
+    assertThat(birthHash(person.participantId)).isEqualTo(hash);
   }
 
   /** DEC-079 Follow-up 2026-11-20: MANAGER holds PARTICIPANT_WRITE by default. */
@@ -445,47 +410,15 @@ class ParticipantSessionHttpIT {
         event.spaceId,
         form.eventId,
         managerId);
+    String hash = birthHash(person.participantId);
     mvc.perform(
-            write(
-                post(
-                    "/api/v1/operator/events/"
-                        + form.eventId
-                        + "/participants/"
-                        + person.participantId
-                        + "/pin-reset"),
+            signInReset(
+                form.eventId,
+                person.participantId,
                 login(managerId),
-                "{}"))
-        .andExpect(status().isOk());
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT pin_temporary FROM participants WHERE id = ?",
-                Boolean.class,
-                person.participantId))
-        .isTrue();
-  }
-
-  @Test
-  void changingTheNumberNeedsTheCurrentOneAndEndsOtherSessions() throws Exception {
-    Held event = openEvent("Change owner");
-    Opened form = acceptingForm(event);
-    MvcResult submitted = submitResult(form, "서", "010-6161-7171", PIN, 201);
-    Cookie first = new Cookie(PARTICIPANT_COOKIE, cookieValue(participantCookieHeader(submitted)));
-    Cookie second =
-        new Cookie(
-            PARTICIPANT_COOKIE,
-            cookieValue(
-                participantCookieHeader(issue(form.eventId, signIn("서", "010-6161-7171", PIN)))));
-    mvc.perform(pin(first, "{\"newPin\":\"904172\"}"))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
-    mvc.perform(pin(first, "{\"currentPin\":\"111112\",\"newPin\":\"904172\"}"))
-        .andExpect(status().isUnauthorized())
-        .andExpect(jsonPath("$.code").value("PARTICIPANT_LOGIN_FAILED"));
-    mvc.perform(pin(first, "{\"currentPin\":\"" + PIN + "\",\"newPin\":\"904172\"}"))
+                "{\"birthDate\":\"19990101\"}"))
         .andExpect(status().isNoContent());
-    mvc.perform(get("/api/v1/participant/me").cookie(first)).andExpect(status().isOk());
-    mvc.perform(get("/api/v1/participant/me").cookie(second)).andExpect(status().isUnauthorized());
-    issue(form.eventId, signIn("서", "010-6161-7171", "904172"));
+    assertThat(birthHash(person.participantId)).isNotEqualTo(hash);
   }
 
   @Test
@@ -531,7 +464,7 @@ class ParticipantSessionHttpIT {
         form.eventId);
     int before = jdbc.queryForObject("SELECT count(*) FROM participant_sessions", Integer.class);
     // Wrong credentials keep the old answer, so the event's state does not leak.
-    failed(form.eventId, signIn("마", "010-7878-9090", "482915"));
+    failed(form.eventId, signIn("마", "010-7878-9090", "20050316"));
     problem(
         issueRequest(form.eventId, signIn("마", "010-7878-9090", PIN), "req-ended"),
         409,
@@ -545,7 +478,6 @@ class ParticipantSessionHttpIT {
     boolean sessionPost = false;
     boolean me = false;
     boolean logout = false;
-    boolean pin = false;
     for (var entry : handlers.getHandlerMethods().entrySet()) {
       if (!entry
           .getValue()
@@ -569,17 +501,15 @@ class ParticipantSessionHttpIT {
           assertThat(info.getMethodsCondition().getMethods()).containsExactly(RequestMethod.POST);
           logout = true;
         }
-        if (pattern.equals("/api/v1/participant/pin")) {
-          assertThat(info.getMethodsCondition().getMethods()).containsExactly(RequestMethod.PUT);
-          pin = true;
-        }
+        // DEC-121 §7: no number to change, no temporary number to hand out.
+        assertThat(pattern).doesNotContain("/pin");
       }
     }
     assertThat(sessionPost).isTrue();
     assertThat(me).isTrue();
     assertThat(logout).isTrue();
-    assertThat(pin).isTrue();
-    assertThat(columns("participants")).contains("phone_key", "pin_hash", "pin_temporary");
+    assertThat(columns("participants"))
+        .contains("phone_key", "kakao_user_id", "birth_date_hash", "pin_hash", "pin_temporary");
     assertThat(columns("participants")).doesNotContain("pin");
   }
 
@@ -593,9 +523,6 @@ class ParticipantSessionHttpIT {
     mvc.perform(post("/api/v1/public/events/" + UUID.randomUUID() + "/participant-sessions"))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
-    mvc.perform(
-            put("/api/v1/participant/pin").contentType(MediaType.APPLICATION_JSON).content("{}"))
-        .andExpect(status().isForbidden());
     mvc.perform(get("/api/v1/participant/anywhere"))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
@@ -612,16 +539,27 @@ class ParticipantSessionHttpIT {
     return problem(issueRequest(eventId, body, "req-failed"), 401, "PARTICIPANT_LOGIN_FAILED");
   }
 
-  private static String signIn(String name, String phone, String pin) {
-    return "{\"name\":\"" + name + "\",\"phone\":\"" + phone + "\",\"pin\":\"" + pin + "\"}";
+  private static String signIn(String name, String phone, String birthDate) {
+    return "{\"name\":\""
+        + name
+        + "\",\"phone\":\""
+        + phone
+        + "\",\"birthDate\":\""
+        + birthDate
+        + "\"}";
   }
 
-  private static MockHttpServletRequestBuilder pin(Cookie session, String body) {
-    return put("/api/v1/participant/pin")
-        .cookie(session, csrf())
-        .header(CSRF_HEADER, CSRF)
-        .contentType(MediaType.APPLICATION_JSON)
-        .content(body);
+  private static MockHttpServletRequestBuilder signInReset(
+      UUID eventId, UUID participantId, Cookie operator, String body) {
+    return write(
+        put("/api/v1/operator/events/" + eventId + "/participants/" + participantId + "/sign-in"),
+        operator,
+        body);
+  }
+
+  private String birthHash(UUID participantId) {
+    return jdbc.queryForObject(
+        "SELECT birth_date_hash FROM participants WHERE id = ?", String.class, participantId);
   }
 
   private Cookie login(UUID userId) throws Exception {
@@ -701,7 +639,8 @@ class ParticipantSessionHttpIT {
   private MvcResult submitResult(Opened form, String name, String phone, String pin, int status)
       throws Exception {
     String body =
-        answersWithoutPin(form, name, phone).replaceFirst("^\\{", "{\"pin\":\"" + pin + "\",");
+        answersWithoutPin(form, name, phone)
+            .replaceFirst("^\\{", "{\"birthDate\":\"" + pin + "\",");
     return mvc.perform(submitRequest(form, body)).andExpect(status().is(status)).andReturn();
   }
 

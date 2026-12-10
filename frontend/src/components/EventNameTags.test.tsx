@@ -227,7 +227,7 @@ describe("참가 현황의 명찰 버튼", () => {
     const answers = form.fields
       .filter((field) => ["이름", "전화"].includes(field.label))
       .map((field) => ({ fieldId: field.fieldId, text: field.label === "이름" ? "김하나" : "010-1111-2222" }));
-    const submitted = submitPublicApplication(EVENT, form.formId, { answers, pin: "730914" });
+    const submitted = submitPublicApplication(EVENT, form.formId, { answers, birthDate: "20050315" });
     if ("code" in submitted) throw new Error(submitted.code);
   }
 

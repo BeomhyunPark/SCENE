@@ -94,6 +94,24 @@ public class ParticipantGuard {
     }
   }
 
+  /**
+   * Records one Kakao start and answers false past the address limit (DEC-121 §6). Uses the public
+   * submit numbers: one start per person, like one submit.
+   */
+  public boolean kakaoStarted(UUID eventId, String address) {
+    int hits =
+        limiter.acquire("participant-kakao-ip:" + normalize(address), properties.submitIpWindow());
+    if (hits > properties.submitIpLimit()) {
+      log.warn(
+          "kakao start address over limit event={} starts={} window={}",
+          eventId,
+          hits,
+          properties.submitIpWindow());
+      return false;
+    }
+    return true;
+  }
+
   private static SceneException locked(Duration left) {
     long seconds = Math.max(1, (left.toMillis() + 999) / 1000);
     return new SceneException(

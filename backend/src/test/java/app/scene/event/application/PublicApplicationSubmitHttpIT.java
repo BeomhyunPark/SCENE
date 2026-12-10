@@ -116,8 +116,8 @@ class PublicApplicationSubmitHttpIT {
     assertThat(response.get("completionNotice").isNull()).isTrue();
     UUID applicationId = UUID.fromString(response.get("applicationId").asString());
     UUID participantId = UUID.fromString(response.get("participantId").asString());
-    String accessKey = "730914";
-    assertThat(created).doesNotContain("key_hash", "phone_hash", "pin_hash", accessKey);
+    String accessKey = "20050315";
+    assertThat(created).doesNotContain("key_hash", "phone_hash", "birth_date_hash", accessKey);
 
     assertThat(statusOf(applicationId)).isEqualTo("SUBMITTED");
     assertThat(participantOf(applicationId)).isEqualTo(participantId);
@@ -143,7 +143,8 @@ class PublicApplicationSubmitHttpIT {
     assertThat(answers.get(1).get("value").get("text").asString()).isEqualTo("010-1234-5678");
     assertThat(detail).doesNotContain(accessKey);
 
-    // DEC-078: the same phone is the same participant. Same answers and number change nothing.
+    // DEC-078, DEC-121: the same phone and birth date are the same participant; same answers change
+    // nothing.
     String again = ok(publicSubmit(form.eventId, form.formId, body, "req-again"));
     assertThat(participantCount(form.eventId)).isEqualTo(1);
     assertThat(applicationCount(form.eventId)).isEqualTo(1);
@@ -151,9 +152,10 @@ class PublicApplicationSubmitHttpIT {
         .isEqualTo(participantId.toString());
     assertThat(json.readTree(again).get("revised").asBoolean()).isTrue();
     assertThat(json.readTree(again).get("revision").asInt()).isEqualTo(1);
-    // Another number on the same digits is "already applied" with nothing from the first answers.
+    // Another birth date on the same digits is "already applied" with nothing from the first
+    // answers.
     String other =
-        answers(form.nameId, "김", form.phoneId, "01012345678").replace("730914", "482915");
+        answers(form.nameId, "김", form.phoneId, "01012345678").replace("20050315", "20050316");
     JsonNode exists =
         problem(
             publicSubmit(form.eventId, form.formId, other, "req-exists"),
@@ -267,7 +269,7 @@ class PublicApplicationSubmitHttpIT {
         publicSubmit(
             form.eventId,
             form.formId,
-            "{\"pin\":\"730914\",\"answers\":[" + nameAndPhone + fullAttendance + "]}",
+            "{\"birthDate\":\"20050315\",\"answers\":[" + nameAndPhone + fullAttendance + "]}",
             "req-no-consent"),
         400,
         "APPLICATION_VALIDATION_FAILED");
@@ -278,7 +280,7 @@ class PublicApplicationSubmitHttpIT {
             publicSubmit(
                 form.eventId,
                 form.formId,
-                "{\"pin\":\"730914\",\"answers\":["
+                "{\"birthDate\":\"20050315\",\"answers\":["
                     + nameAndPhone
                     + fullAttendance
                     + staleCar
@@ -520,7 +522,7 @@ class PublicApplicationSubmitHttpIT {
   }
 
   private String answers(UUID nameId, String name, UUID phoneId, String phone) {
-    return "{\"pin\":\"730914\",\"answers\":["
+    return "{\"birthDate\":\"20050315\",\"answers\":["
         + "{\"fieldId\":\""
         + nameId
         + "\",\"text\":\""
@@ -534,7 +536,7 @@ class PublicApplicationSubmitHttpIT {
   }
 
   private String answers(UUID phoneId, String phone) {
-    return "{\"pin\":\"730914\",\"answers\":[{\"fieldId\":\""
+    return "{\"birthDate\":\"20050315\",\"answers\":[{\"fieldId\":\""
         + phoneId
         + "\",\"text\":\""
         + phone

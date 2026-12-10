@@ -12,8 +12,7 @@
      OR #{now} &lt; ((e.end_date + 1 + #{daysAfterEnd})::timestamp AT TIME ZONE #{zone}))
   </sql>
   <select id="findByTokenHash" resultType="app.scene.event.participant.ParticipantSelf">
-    SELECT s.participant_id, s.event_id, s.space_id, p.name,
-           p.pin_temporary AS pin_change_required
+    SELECT s.participant_id, s.event_id, s.space_id, p.name
     FROM participant_sessions s
     JOIN participants p
       ON p.space_id = s.space_id

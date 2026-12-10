@@ -495,7 +495,7 @@ describe("participant group mock", () => {
         if (field.systemKey === "PHONE") return [{ fieldId: field.fieldId, text: `010-1234-567${index}` }];
         return [];
       });
-      const issued = submitPublicApplication(EVENT, form.formId, { answers, pin: "730914" });
+      const issued = submitPublicApplication(EVENT, form.formId, { answers, birthDate: "20050315" });
       if ("code" in issued) throw new Error(issued.code);
       return issued.participantId;
     });

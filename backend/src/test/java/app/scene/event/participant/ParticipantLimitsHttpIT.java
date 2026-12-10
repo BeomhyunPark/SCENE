@@ -41,7 +41,7 @@ class ParticipantLimitsHttpIT {
   private static final String CSRF_COOKIE = "XSRF-TOKEN";
   private static final String CSRF_HEADER = "X-XSRF-TOKEN";
   private static final String CSRF = "csrf-token";
-  private static final String PIN = "730914";
+  private static final String PIN = "20050315";
 
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
@@ -100,7 +100,7 @@ class ParticipantLimitsHttpIT {
   private MockHttpServletRequestBuilder submit(
       Opened form, String name, String phone, String address) {
     String body =
-        "{\"pin\":\""
+        "{\"birthDate\":\""
             + PIN
             + "\",\"answers\":[{\"fieldId\":\""
             + form.nameId
@@ -134,7 +134,14 @@ class ParticipantLimitsHttpIT {
         .cookie(csrf())
         .header(CSRF_HEADER, CSRF)
         .contentType(MediaType.APPLICATION_JSON)
-        .content("{\"name\":\"" + name + "\",\"phone\":\"" + phone + "\",\"pin\":\"" + pin + "\"}");
+        .content(
+            "{\"name\":\""
+                + name
+                + "\",\"phone\":\""
+                + phone
+                + "\",\"birthDate\":\""
+                + pin
+                + "\"}");
   }
 
   private Opened acceptingForm() throws Exception {

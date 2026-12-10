@@ -9,9 +9,10 @@ type Issued = {
   participantId: string;
   /** Digits of the phone: one phone is one participant in an event (DEC-078 §1). */
   phoneKey: string;
-  /** Mock only: the number is kept in memory to compare. The server keeps a bcrypt hash. */
-  pin: string;
-  pinTemporary: boolean;
+  /** DEC-121: the Kakao member number of a Kakao applicant, else null. */
+  kakao: string | null;
+  /** Mock only: the birth date is kept in memory to compare. The server keeps a bcrypt hash. */
+  birthDate: string | null;
   revision: number;
   eventId: string;
   spaceId: string;
@@ -198,12 +199,12 @@ export function resetParticipantStore(): void {
 
 export type Submitted = { applicationId: string; participantId: string; revision: number; revised: boolean; restored?: boolean };
 
-/** DEC-078 §2: six digits, not one digit repeated, not a run up or down, not inside the phone. */
-export function pinAccepted(pin: unknown, phoneDigits: string): pin is string {
-  if (typeof pin !== "string" || !/^\d{6}$/.test(pin)) return false;
-  const steps = [...pin].slice(1).map((digit, index) => Number(digit) - Number(pin[index]));
-  if (steps.every((step) => step === 0) || steps.every((step) => step === 1) || steps.every((step) => step === -1)) return false;
-  return !phoneDigits.includes(pin);
+/** DEC-121 §5: eight digits of a real day from 1900-01-01 to today. */
+export function birthDateAccepted(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{8}$/.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  const date = new Date(Date.UTC(year, Number(value.slice(4, 6)) - 1, Number(value.slice(6, 8))));
+  return date.toISOString().slice(0, 10).replace(/-/g, "") === value && year >= 1900 && date.getTime() <= Date.now();
 }
 
 function lockKey(eventId: string, phoneKey: string): string {
@@ -255,18 +256,25 @@ export function submitPublicApplication(
     return { status: 400, code: "APPLICATION_VALIDATION_FAILED" };
   }
   const phoneKey = phone.replace(/\D/g, "");
-  const pin = isRecord(body) ? body.pin : undefined;
+  // DEC-121: the mock has no Kakao; `kakao: true` stands for one Kakao account per phone.
+  const kakao = isRecord(body) && body.kakao === true ? `mock-kakao-${phoneKey}` : null;
+  const birthDate = isRecord(body) ? body.birthDate : undefined;
+  if (!kakao && !birthDateAccepted(birthDate)) return { status: 400, code: "VALIDATION_FAILED" };
   const existing = issued.find((row) => row.eventId === eventId && row.phoneKey === phoneKey);
   if (existing) {
-    const locked = lockFailure(eventId, phoneKey);
-    if (locked) return locked;
-    if (pin !== existing.pin) {
-      failed(eventId, phoneKey);
-      return { status: 409, code: "APPLICATION_ALREADY_EXISTS" };
+    if (kakao) {
+      if (existing.kakao !== kakao) return { status: 409, code: "APPLICATION_ALREADY_EXISTS" };
+    } else {
+      const locked = lockFailure(eventId, phoneKey);
+      if (locked) return locked;
+      if (birthDate !== existing.birthDate) {
+        failed(eventId, phoneKey);
+        return { status: 409, code: "APPLICATION_ALREADY_EXISTS" };
+      }
+      succeeded(eventId, phoneKey);
     }
-    succeeded(eventId, phoneKey);
     if (existing.withdrawal) {
-      // DEC-084 §5: the matching number brings a withdrawn application back.
+      // DEC-084 §5: the same person brings a withdrawn application back.
       existing.withdrawal = null;
       revise(existing, answers, name, null);
       session = { participantId: existing.participantId, eventId };
@@ -277,13 +285,12 @@ export function submitPublicApplication(
     session = { participantId: existing.participantId, eventId };
     return { applicationId: existing.applicationId, participantId: existing.participantId, revision: existing.revision, revised: true };
   }
-  if (!pinAccepted(pin, phoneKey)) return { status: 400, code: "PARTICIPANT_PIN_WEAK" };
   const row: Issued = {
     applicationId: crypto.randomUUID(),
     participantId: crypto.randomUUID(),
     phoneKey,
-    pin,
-    pinTemporary: false,
+    kakao,
+    birthDate: kakao ? null : (birthDate as string),
     revision: 1,
     eventId,
     spaceId: event.spaceId,
@@ -330,18 +337,18 @@ function keepShown(fields: FormField[], answers: StoredAnswer[]): StoredAnswer[]
   return out;
 }
 
-/** DEC-078 §3: name, phone and number. Any wrong part is the same 401; five in a row lock the phone. */
+/** DEC-121 §5: name, phone and birth date. Any wrong part is the same 401; five in a row lock the phone. */
 export function openParticipantSession(eventId: string, body: unknown): ParticipantFailure | null {
   const event = eventById(eventId);
   if (!event) return { status: 404, code: "RESOURCE_NOT_FOUND" };
-  if (!isRecord(body) || typeof body.name !== "string" || typeof body.phone !== "string" || typeof body.pin !== "string") {
+  if (!isRecord(body) || typeof body.name !== "string" || typeof body.phone !== "string" || !birthDateAccepted(body.birthDate)) {
     return { status: 400, code: "VALIDATION_FAILED" };
   }
   const phoneKey = body.phone.replace(/\D/g, "");
   const locked = lockFailure(eventId, phoneKey);
   if (locked) return locked;
   const row = issued.find((item) => item.eventId === eventId && item.phoneKey === phoneKey);
-  if (!row || row.withdrawal || row.pin !== body.pin.trim() || foldName(row.name) !== foldName(body.name)) {
+  if (!row || row.withdrawal || !row.birthDate || row.birthDate !== body.birthDate || foldName(row.name) !== foldName(body.name)) {
     failed(eventId, phoneKey);
     return { status: 401, code: "PARTICIPANT_LOGIN_FAILED" };
   }
@@ -354,25 +361,6 @@ function foldName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
 }
 
-/** `PUT /participant/pin`. A temporary-number session needs no current number. */
-export function changeParticipantPin(body: unknown): ParticipantFailure | null {
-  const row = sessionRow();
-  if (!row) return { status: 401, code: "AUTHENTICATION_REQUIRED" };
-  if (!isRecord(body)) return { status: 400, code: "VALIDATION_FAILED" };
-  if (!row.pinTemporary) {
-    if (typeof body.currentPin !== "string") return { status: 400, code: "VALIDATION_FAILED" };
-    if (body.currentPin !== row.pin) {
-      failed(row.eventId, row.phoneKey);
-      return { status: 401, code: "PARTICIPANT_LOGIN_FAILED" };
-    }
-  }
-  if (!pinAccepted(body.newPin, row.phoneKey)) return { status: 400, code: "PARTICIPANT_PIN_WEAK" };
-  row.pin = body.newPin;
-  row.pinTemporary = false;
-  return null;
-}
-
-/** Operator reset (DEC-078 §2): a temporary number shown once; the participant's session ends. */
 /** The operator path's form check (DEC-088 §2): consent and hidden questions are not the operator's. */
 function operatorShown(fields: FormField[], answers: StoredAnswer[]): StoredAnswer[] | null {
   const consent = new Set(fields.filter((field) => field.answerType === "YES_NO" && field.config.style === "CONSENT").map((field) => field.fieldId));
@@ -446,7 +434,7 @@ export function operatorReviseApplication(
   return { applicationId: row.applicationId, participantId: row.participantId, revision: row.revision, revised };
 }
 
-export type OperatorAdded = { applicationId: string; participantId: string; revision: 1; temporaryPin: string };
+export type OperatorAdded = { applicationId: string; participantId: string; revision: 1 };
 
 /** 참가자 직접 추가 (DEC-088 §3), like `OperatorApplicationEditService.add`. */
 export function operatorAddParticipant(
@@ -472,6 +460,10 @@ export function operatorAddParticipant(
   if (detail && reversedRange(detail, new Map(answers.map((answer) => [answer.fieldId, answer.value])))) {
     return { status: 400, code: "APPLICATION_VALIDATION_FAILED" };
   }
+  const addBirth = isRecord(body) ? body.birthDate : undefined;
+  if (addBirth !== undefined && addBirth !== null && addBirth !== "" && !birthDateAccepted(addBirth)) {
+    return { status: 400, code: "VALIDATION_FAILED" };
+  }
   const phoneKey = phone.replace(/\D/g, "");
   const existing = issued.find((row) => row.eventId === eventId && row.phoneKey === phoneKey);
   if (existing) {
@@ -481,16 +473,12 @@ export function operatorAddParticipant(
       extensions: { applicationId: existing.applicationId, status: existing.withdrawal ? "WITHDRAWN" : "SUBMITTED" },
     };
   }
-  let pin = String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0");
-  while (!pinAccepted(pin, phoneKey)) {
-    pin = String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0");
-  }
   const row: Issued = {
     applicationId: crypto.randomUUID(),
     participantId: crypto.randomUUID(),
     phoneKey,
-    pin,
-    pinTemporary: true,
+    kakao: null,
+    birthDate: birthDateAccepted(addBirth) ? addBirth : null,
     revision: 1,
     eventId,
     spaceId: event.spaceId,
@@ -510,21 +498,18 @@ export function operatorAddParticipant(
     title: `${row.name || "참가자"}님을 운영자가 직접 추가했어요`,
     body: null,
   });
-  return { applicationId: row.applicationId, participantId: row.participantId, revision: 1, temporaryPin: pin };
+  return { applicationId: row.applicationId, participantId: row.participantId, revision: 1 };
 }
 
-export function resetParticipantPin(eventId: string, participantId: string): string | null {
+/** "생년월일로 들어오게 하기" (DEC-121 §8): the date replaces the Kakao link; the session ends. */
+export function setParticipantBirthDate(eventId: string, participantId: string, birthDate: string): boolean {
   const row = issued.find((item) => item.eventId === eventId && item.participantId === participantId);
-  if (!row) return null;
-  let pin = String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0");
-  while (!pinAccepted(pin, row.phoneKey)) {
-    pin = String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0");
-  }
-  row.pin = pin;
-  row.pinTemporary = true;
+  if (!row) return false;
+  row.birthDate = birthDate;
+  row.kakao = null;
   succeeded(eventId, row.phoneKey);
   if (session?.participantId === participantId) session = null;
-  return pin;
+  return true;
 }
 
 function sessionRow(): Issued | undefined {
@@ -546,7 +531,10 @@ export function withdrawParticipantApplication(
   if (!row) return null;
   if (row.withdrawal) return { participantId: row.participantId, already: true, withdrawal: row.withdrawal };
   row.withdrawal = withdrawal;
-  if (withdrawal.reapplyBlocked) row.pin = crypto.randomUUID();
+  if (withdrawal.reapplyBlocked) {
+    row.kakao = null;
+    row.birthDate = null;
+  }
   if (session?.participantId === row.participantId) session = null;
   return { participantId: row.participantId, already: false, withdrawal };
 }
@@ -735,8 +723,8 @@ export function seedApplication(
     applicationId: crypto.randomUUID(),
     participantId: crypto.randomUUID(),
     phoneKey: crypto.randomUUID(),
-    pin: "730914",
-    pinTemporary: false,
+    kakao: null,
+    birthDate: "20050315",
     revision: 1,
     eventId,
     spaceId: event?.spaceId ?? "",
@@ -759,8 +747,8 @@ export function seedApplicationWithoutName(eventId: string, formId: string, subm
     applicationId: crypto.randomUUID(),
     participantId: crypto.randomUUID(),
     phoneKey: crypto.randomUUID(),
-    pin: "730914",
-    pinTemporary: false,
+    kakao: null,
+    birthDate: "20050315",
     revision: 1,
     eventId,
     spaceId: event?.spaceId ?? "",
@@ -788,11 +776,10 @@ export function currentParticipant(): {
   eventId: string;
   spaceId: string;
   name: string;
-  pinChangeRequired: boolean;
 } | null {
   const row = sessionRow();
   if (!row) return null;
-  return { participantId: row.participantId, eventId: row.eventId, spaceId: row.spaceId, name: row.name, pinChangeRequired: row.pinTemporary };
+  return { participantId: row.participantId, eventId: row.eventId, spaceId: row.spaceId, name: row.name };
 }
 
 /** The current revision of a participant's application, or null without one (feed mock). */

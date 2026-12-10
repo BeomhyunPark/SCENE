@@ -125,7 +125,7 @@ export function useParticipantUpdates({
         }));
       } catch (error) {
         if (stopped) return;
-        if (isApiError(error, "AUTHENTICATION_REQUIRED", "PARTICIPANT_PIN_CHANGE_REQUIRED")) {
+        if (isApiError(error, "AUTHENTICATION_REQUIRED")) {
           stopped = true;
           clear();
           callbacks.current.onSessionLost();

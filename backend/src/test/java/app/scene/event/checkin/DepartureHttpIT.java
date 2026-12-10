@@ -458,7 +458,7 @@ class DepartureHttpIT {
       if (fieldIds.containsKey("CONSENT")) {
         answers.add("{\"fieldId\":\"" + fieldIds.get("CONSENT") + "\",\"value\":{\"value\":true}}");
       }
-      return "{\"pin\":\"730914\",\"answers\":[" + String.join(",", answers) + "]}";
+      return "{\"birthDate\":\"20050315\",\"answers\":[" + String.join(",", answers) + "]}";
     }
 
     void dropAnswer(String name, String key) {

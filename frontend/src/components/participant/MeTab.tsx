@@ -4,7 +4,7 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-r
 import type { ApplicationAnswer } from "../../api/applications";
 import { isApiError } from "../../api/errors";
 import type { FormField } from "../../api/forms";
-import { changeParticipantPin, logoutParticipant } from "../../api/participant";
+import { logoutParticipant } from "../../api/participant";
 import {
   getParticipantApplication,
   reviseParticipantApplication,
@@ -18,9 +18,7 @@ import { Button } from "../Button";
 import { ConfirmDialog, DialogAction } from "../ConfirmDialog";
 import { formatAnswer, NO_ANSWER } from "../answerDisplay";
 import { AnswerInput } from "../apply/AnswerInput";
-import { PinFields } from "../apply/PinFields";
 import { toAnswerItems, toRawAnswers, visibleFields } from "../apply/answerModel";
-import { lockWait, pinInput, pinProblem } from "../apply/pinRules";
 import { useAnswerDraft } from "../apply/useAnswerDraft";
 import { formatPublishedAt } from "../eventFormat";
 import { EmptyNote, HomeCard } from "./HomeCard";
@@ -81,7 +79,6 @@ function MyInfo({ onLeave }: { onLeave: (kind: LeaveKind) => void }) {
         </p>
       ) : null}
       <MyApplication onWithdrawn={() => onLeave("withdrawn")} onSessionLost={() => onLeave("lost")} />
-      <PinChange />
       <Logout onLeave={() => onLeave("logout")} />
     </div>
   );
@@ -468,115 +465,6 @@ function PhoneLocked({ field, value }: { field: FormField; value: string }) {
       </p>
     </div>
   );
-}
-
-function PinChange() {
-  const [open, setOpen] = useState(false);
-  const [current, setCurrent] = useState("");
-  const [pin, setPin] = useState("");
-  const [pinAgain, setPinAgain] = useState("");
-  const [tried, setTried] = useState(false);
-  const [done, setDone] = useState(false);
-  const change = useMutation({
-    mutationFn: () => changeParticipantPin({ currentPin: current, newPin: pin }),
-    onSuccess: () => {
-      setDone(true);
-      setOpen(false);
-      setCurrent("");
-      setPin("");
-      setPinAgain("");
-      setTried(false);
-    },
-  });
-  // The server also refuses digits inside the phone; the screen does not hold the phone here.
-  const pinError = pinProblem(pin, "");
-  const againError = pinAgain !== pin ? "두 번호가 달라요." : null;
-  const currentError = current.length === 6 ? null : "지금 쓰는 숫자 6자리를 넣어 주세요.";
-
-  return (
-    <HomeCard title="들어올 때 쓰는 숫자 6자리">
-      <EmptyNote>이름, 전화번호와 함께 넣어요. 남에게 알려 주지 마세요.</EmptyNote>
-      {done ? (
-        <p className="participant-tab__done" role="status">
-          번호를 바꿨어요. 다른 휴대폰에서는 새 번호로 다시 들어와 주세요.
-        </p>
-      ) : null}
-      {open ? (
-        <form
-          className="participant-gate__form"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (change.isPending) return;
-            setTried(true);
-            if (currentError || pinError || againError) return;
-            change.mutate();
-          }}
-        >
-          <div className="participant-gate__field">
-            <label className="participant-gate__label" htmlFor="me-current-pin">
-              지금 숫자 6자리
-            </label>
-            <input
-              id="me-current-pin"
-              className="participant-gate__input"
-              type="password"
-              inputMode="numeric"
-              autoComplete="current-password"
-              maxLength={6}
-              value={current}
-              onChange={(event) => setCurrent(pinInput(event.target.value))}
-            />
-            {tried && currentError ? <p className="participant-gate__error">{currentError}</p> : null}
-          </div>
-          <PinFields
-            title="새 숫자 6자리"
-            intro="다음부터 이 번호로 들어와요. 남에게 알려 주지 마세요."
-            pin={pin}
-            pinAgain={pinAgain}
-            pinError={tried || pin.length === 6 ? pinError : null}
-            againError={tried || pinAgain.length === 6 ? againError : null}
-            onPin={setPin}
-            onPinAgain={setPinAgain}
-          />
-          {change.isError ? (
-            <p className="participant-gate__error" role="alert">
-              {pinFailure(change.error)}
-            </p>
-          ) : null}
-          <div className="participant-gate__actions">
-            <Button type="submit" variant="primary" size={40} block loading={change.isPending}>
-              번호 바꾸기
-            </Button>
-            <Button type="button" variant="secondary" size={40} onClick={() => setOpen(false)}>
-              그만두기
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <Button
-          type="button"
-          variant="secondary"
-          size={40}
-          onClick={() => {
-            setDone(false);
-            setOpen(true);
-          }}
-        >
-          숫자 6자리 바꾸기
-        </Button>
-      )}
-    </HomeCard>
-  );
-}
-
-function pinFailure(error: unknown): string {
-  if (isApiError(error, "PARTICIPANT_LOGIN_FAILED")) return "지금 숫자 6자리가 맞지 않아요.";
-  if (isApiError(error, "PARTICIPANT_PIN_WEAK")) return "쓸 수 없는 번호예요. 다른 숫자 6자리를 정해 주세요.";
-  if (isApiError(error, "PARTICIPANT_LOGIN_LOCKED")) {
-    return `여러 번 틀려서 잠겼어요. ${lockWait(error.extensions.retryAfterSeconds)} 뒤에 다시 해 주세요.`;
-  }
-  return "바꾸지 못했어요. 잠시 후 다시 시도해 주세요.";
 }
 
 function Logout({ onLeave }: { onLeave: () => void }) {

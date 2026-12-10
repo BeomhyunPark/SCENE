@@ -197,7 +197,11 @@ public final class AuditActions {
 
   public static final String NOTICE_UNARCHIVED = "NOTICE_UNARCHIVED";
 
+  /** Old records only: the six-digit reset before DEC-121. No longer written. */
   public static final String PARTICIPANT_PIN_RESET = "PARTICIPANT_PIN_RESET";
+
+  /** An operator set a participant's birth date and cleared the Kakao link (DEC-121 §8). */
+  public static final String PARTICIPANT_SIGN_IN_RESET = "PARTICIPANT_SIGN_IN_RESET";
 
   /** An operator withdrew an application (DEC-084). Details carry ids and flags, not the reason. */
   public static final String APPLICATION_WITHDRAWN = "APPLICATION_WITHDRAWN";

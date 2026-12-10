@@ -3,7 +3,6 @@ import { csrfMatches } from "../csrf";
 import { completionNoticeOf, markSubmitted, publicForm } from "../formStore";
 import { eventById } from "../operatorStore";
 import {
-  changeParticipantPin,
   clearParticipant,
   currentParticipant,
   openParticipantSession,
@@ -39,12 +38,6 @@ export const participantHandlers = [
     const participant = currentParticipant();
     if (!participant) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
     return HttpResponse.json(participant);
-  }),
-  http.put("/api/v1/participant/pin", async ({ request, cookies }) => {
-    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });
-    const refused = changeParticipantPin(await readJson(request));
-    if (refused) return failure(refused);
-    return new HttpResponse(null, { status: 204 });
   }),
   http.post("/api/v1/participant/auth/logout", ({ request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });

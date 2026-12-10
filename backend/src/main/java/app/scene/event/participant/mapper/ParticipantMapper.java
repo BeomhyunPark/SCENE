@@ -16,17 +16,21 @@ public interface ParticipantMapper {
       @Param("eventId") UUID eventId,
       @Param("phoneKey") String phoneKey);
 
+  ParticipantIdentity findByKakaoUserId(
+      @Param("spaceId") UUID spaceId,
+      @Param("eventId") UUID eventId,
+      @Param("kakaoUserId") String kakaoUserId);
+
   ParticipantIdentity findById(
       @Param("spaceId") UUID spaceId,
       @Param("eventId") UUID eventId,
       @Param("participantId") UUID participantId);
 
-  int updatePin(
+  int updateSignIn(
       @Param("spaceId") UUID spaceId,
       @Param("eventId") UUID eventId,
       @Param("participantId") UUID participantId,
-      @Param("pinHash") String pinHash,
-      @Param("temporary") boolean temporary,
+      @Param("birthDateHash") String birthDateHash,
       @Param("now") java.time.Instant now);
 
   int updateName(

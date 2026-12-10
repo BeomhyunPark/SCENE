@@ -562,7 +562,7 @@ class LifecycleSplitHttpIT {
         .header("X-Request-Id", "req-apply")
         .contentType(MediaType.APPLICATION_JSON)
         .content(
-            "{\"pin\":\"730914\",\"answers\":[{\"fieldId\":\""
+            "{\"birthDate\":\"20050315\",\"answers\":[{\"fieldId\":\""
                 + form.nameId
                 + "\",\"text\":\""
                 + name
@@ -585,7 +585,7 @@ class LifecycleSplitHttpIT {
                             + name
                             + "\",\"phone\":\""
                             + phone
-                            + "\",\"pin\":\"730914\"}"))
+                            + "\",\"birthDate\":\"20050315\"}"))
             .andExpect(status().isNoContent())
             .andReturn()
             .getResponse()

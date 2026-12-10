@@ -50,7 +50,7 @@ class OperatorNotificationHttpIT {
   private static final String CSRF_COOKIE = "XSRF-TOKEN";
   private static final String CSRF_HEADER = "X-XSRF-TOKEN";
   private static final String CSRF = "csrf-token";
-  private static final String PIN = "730914";
+  private static final String PIN = "20050315";
   private static final String PHONE = "010-4321-8765";
 
   @Autowired WebApplicationContext context;
@@ -126,7 +126,7 @@ class OperatorNotificationHttpIT {
     assertThat(list(w.owner, w.eventId).get("items").get(0).get("seq").asLong()).isEqualTo(seq);
 
     // A resubmit with the right number is its own kind; a wrong number (409) makes nothing.
-    w.publicSubmit("김하나둘", "도보", "482915", 409);
+    w.publicSubmit("김하나둘", "도보", "20050316", 409);
     assertThat(recipients(w.eventId, "APPLICATION_RESUBMITTED")).isEmpty();
     String resubmitted = w.publicSubmit("김하나둘", "도보", PIN, 200);
     UUID fourth = UUID.fromString(json.readTree(resubmitted).get("applicationId").asString());
@@ -325,8 +325,7 @@ class OperatorNotificationHttpIT {
         json.readTree(
             w.answers("정넷", "자가용", null)
                 .replace("{\"answers\"", "{\"expectedRevision\":1,\"answers\""));
-    ParticipantSelf self =
-        new ParticipantSelf(applied.participantId, w.eventId, w.spaceId, "정넷", false);
+    ParticipantSelf self = new ParticipantSelf(applied.participantId, w.eventId, w.spaceId, "정넷");
 
     transactions.executeWithoutResult(
         tx -> {
@@ -402,7 +401,7 @@ class OperatorNotificationHttpIT {
     assertThat(text)
         .doesNotContain("버스", "자가용", "기차", "도보", "택시")
         .doesNotContain(PHONE, "01043218765", "8765")
-        .doesNotContain(PIN, "482915");
+        .doesNotContain(PIN, "20050316");
   }
 
   private int operatorRows(UUID eventId) {
@@ -535,7 +534,7 @@ class OperatorNotificationHttpIT {
 
     String answers(String name, String transport, String pin) {
       return "{"
-          + (pin == null ? "" : "\"pin\":\"" + pin + "\",")
+          + (pin == null ? "" : "\"birthDate\":\"" + pin + "\",")
           + "\"answers\":["
           + answer(nameId, name)
           + ","

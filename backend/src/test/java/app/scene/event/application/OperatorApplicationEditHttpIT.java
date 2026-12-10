@@ -51,7 +51,7 @@ class OperatorApplicationEditHttpIT {
   private static final String CSRF_COOKIE = "XSRF-TOKEN";
   private static final String CSRF_HEADER = "X-XSRF-TOKEN";
   private static final String CSRF = "csrf-token";
-  private static final String PIN = "730914";
+  private static final String PIN = "20050315";
 
   /** Friday to Sunday: dinner and worship, three meals and worship, breakfast. */
   private static final String SCHEDULE =
@@ -264,11 +264,11 @@ class OperatorApplicationEditHttpIT {
 
   /**
    * Direct add (현장 등록): only the name and phone are required, consent stays empty, the first
-   * revision keeps the operator, the temporary number is shown once and must be changed, and the
-   * phone stays one participant (an existing or withdrawn one is pointed at, never duplicated).
+   * revision keeps the operator, the optional birth date is stored as a hash only (DEC-121 §8), and
+   * the phone stays one participant (an existing or withdrawn one is pointed at, never duplicated).
    */
   @Test
-  void directAddGivesATemporaryNumberAndKeepsOnePhoneOneParticipant() throws Exception {
+  void directAddTakesAnOptionalBirthDateAndKeepsOnePhoneOneParticipant() throws Exception {
     Form form = openForm("추가 owner");
     Cookie manager = form.operator("추가 manager", "MANAGER");
     ok(form.owner(patch(formPath(form)), "{\"acceptingApplications\":false}"));
@@ -278,16 +278,15 @@ class OperatorApplicationEditHttpIT {
         mvc.perform(
                 form.owner(
                     post(eventPath(form) + "/applications"),
-                    form.addBody("현장", 7, Map.of("ATTENDANCE", opt("opt_worship")))))
+                    form.addBody("현장", 7, Map.of("ATTENDANCE", opt("opt_worship")))
+                        .replaceFirst("^\\{", "{\"birthDate\":\"20100704\",")))
             .andExpect(status().isCreated())
             .andReturn()
             .getResponse();
     assertThat(response.getHeader("Cache-Control")).contains("no-store");
     JsonNode added = json.readTree(response.getContentAsString());
-    assertThat(added.propertyNames())
-        .containsExactly("applicationId", "participantId", "revision", "temporaryPin");
-    String temporary = added.get("temporaryPin").asString();
-    assertThat(temporary).matches("\\d{6}");
+    assertThat(added.propertyNames()).containsExactly("applicationId", "participantId", "revision");
+    String temporary = "20100704";
     String applicationId = added.get("applicationId").asString();
     Map<String, Object> stored =
         jdbc.queryForMap(
@@ -308,10 +307,11 @@ class OperatorApplicationEditHttpIT {
         .isZero();
     assertThat(
             jdbc.queryForObject(
-                "SELECT pin_temporary FROM participants WHERE id = ?::uuid",
-                Boolean.class,
+                "SELECT birth_date_hash FROM participants WHERE id = ?::uuid",
+                String.class,
                 added.get("participantId").asString()))
-        .isTrue();
+        .startsWith("$2")
+        .doesNotContain(temporary);
 
     // The table shows a direct add; the summary counts the person.
     JsonNode row = tableRow(form, applicationId);
@@ -342,11 +342,32 @@ class OperatorApplicationEditHttpIT {
     assertThat(kinds(notifications(get(eventPath(form) + "/notifications").cookie(form.owner))))
         .doesNotContain("APPLICATION_ADDED");
 
-    // The participant signs in with the temporary number and must choose a new one.
+    // The participant signs in with name, phone and that birth date.
     Cookie temp = signIn(form, "현장", 7, temporary, 204).getCookie(PARTICIPANT_COOKIE);
     mvc.perform(get("/api/v1/participant/me").cookie(temp))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.pinChangeRequired").value(true));
+        .andExpect(jsonPath("$.name").value("현장"));
+    // A bad birth date is a field error and adds nobody; none at all is allowed.
+    problem(
+        form.owner(
+            post(eventPath(form) + "/applications"),
+            form.addBody("날짜", 8, Map.of()).replaceFirst("^\\{", "{\"birthDate\":\"2010-07-04\",")),
+        400,
+        "VALIDATION_FAILED");
+    MockHttpServletResponse none =
+        mvc.perform(
+                form.owner(
+                    post(eventPath(form) + "/applications"), form.addBody("없음", 8, Map.of())))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT birth_date_hash FROM participants WHERE id = ?::uuid",
+                String.class,
+                json.readTree(none.getContentAsString()).get("participantId").asString()))
+        .isNull();
+    signIn(form, "없음", 8, PIN, 401);
 
     // The same phone again: pointed at the existing application, nothing new.
     long participants = participantCount(form);
@@ -728,7 +749,7 @@ class OperatorApplicationEditHttpIT {
                 .header(CSRF_HEADER, CSRF)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"pin\":\""
+                    "{\"birthDate\":\""
                         + PIN
                         + "\",\"answers\":["
                         + String.join(
@@ -817,7 +838,7 @@ class OperatorApplicationEditHttpIT {
                       .header(CSRF_HEADER, CSRF)
                       .contentType(MediaType.APPLICATION_JSON)
                       .content(
-                          "{\"pin\":\""
+                          "{\"birthDate\":\""
                               + PIN
                               + "\",\"answers\":["
                               + String.join(",", answers(name, number, values, true))
@@ -1111,7 +1132,7 @@ class OperatorApplicationEditHttpIT {
                         + name
                         + "\",\"phone\":\""
                         + phone(number)
-                        + "\",\"pin\":\""
+                        + "\",\"birthDate\":\""
                         + pin
                         + "\"}"))
         .andExpect(status().is(httpStatus))

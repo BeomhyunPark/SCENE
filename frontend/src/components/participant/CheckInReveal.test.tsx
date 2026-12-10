@@ -129,7 +129,7 @@ describe("내 조·숙소 before the arrival check-in (DEC-110)", () => {
     client.setQueryData(queryKeys.participantHome(EVENT), { event: { endDate: "2099-01-01" } });
     client.setQueryData(queryKeys.participantGroup(EVENT), GROUP_OPEN);
     client.setQueryData(queryKeys.participantRooms(EVENT), ROOMS_OPEN);
-    const stop = startOfflineSaving(client, { participantId: "person-1", eventId: EVENT, spaceId: "space-1", name: "김", pinChangeRequired: false }, EVENT);
+    const stop = startOfflineSaving(client, { participantId: "person-1", eventId: EVENT, spaceId: "space-1", name: "김" }, EVENT);
     stop();
     const raw = localStorage.getItem(SNAPSHOT_KEY) ?? "";
     expect(raw).toContain(JSON.stringify(queryKeys.participantHome(EVENT)));

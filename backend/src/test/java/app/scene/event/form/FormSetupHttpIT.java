@@ -634,7 +634,7 @@ class FormSetupHttpIT {
                 .header(CSRF_HEADER, CSRF)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"pin\":\"730914\",\"answers\":["
+                    "{\"birthDate\":\"20050315\",\"answers\":["
                         + answers.replace("010-1234-5678", uniquePhone())
                         + "]}"))
         .andExpect(status().is(expected));

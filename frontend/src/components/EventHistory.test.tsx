@@ -40,7 +40,7 @@ function applied(name: string): { participantId: string; applicationId: string }
       { fieldId: nameField.fieldId, text: name },
       { fieldId: phoneField.fieldId, text: "010-1111-0000" },
     ],
-    pin: "730914",
+    birthDate: "20050315",
   });
   if ("code" in submitted) throw new Error(submitted.code);
   const participantId = checkInCandidates(EVENT).find((row) => row.name === name)!.participantId;

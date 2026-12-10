@@ -605,7 +605,7 @@ class EventDateShiftHttpIT {
           .cookie(csrf())
           .header(CSRF_HEADER, CSRF)
           .contentType(MediaType.APPLICATION_JSON)
-          .content("{\"pin\":\"730914\",\"answers\":[" + String.join(",", answers) + "]}");
+          .content("{\"birthDate\":\"20050315\",\"answers\":[" + String.join(",", answers) + "]}");
     }
 
     List<String> consent() {
