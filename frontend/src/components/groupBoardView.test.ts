@@ -26,9 +26,11 @@ function person(patch: Partial<BoardParticipant>): BoardParticipant {
     newcomer: null,
     groupId: null,
     leader: false,
+    deputy: false,
     position: null,
     publishedGroupId: null,
     publishedLeader: false,
+    publishedDeputy: false,
     slotIds: null,
     ...patch,
   };
@@ -67,6 +69,8 @@ describe("group board view", () => {
     expect(nextGroupName([])).toBe("1조");
     expect(nextGroupName([group("1조"), group("3조")])).toBe("4조");
     expect(nextGroupName([group("찬양조")])).toBe("2조");
+    // DEC-112: after the highest number, the same rule as appointed leaders' groups on the server.
+    expect(nextGroupName([group("1조"), group("5조")])).toBe("6조");
   });
 });
 

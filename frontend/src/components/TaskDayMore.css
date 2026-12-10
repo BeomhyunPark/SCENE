@@ -33,16 +33,9 @@
   margin: 0;
 }
 
-.task-day-more .task-month__task--named {
-  color: var(--color-info-fg);
-}
-
-.task-day-more .task-month__task--named.task-month__task--overdue {
-  color: var(--color-danger-fg);
-}
-
-.task-day-more .task-month__task--named.task-month__task--closed {
-  color: var(--color-text-tertiary);
+/* 이어지는 날에도 제목이 보이고, 색은 달력 막대와 같은 담당자 색이다 (#936). */
+.task-day-more .task-month__task.task-month__task--named {
+  color: var(--task-fg);
 }
 
 .task-day-more--popover {
@@ -81,4 +74,8 @@
   .task-day-more--sheet {
     animation: none;
   }
+}
+
+.task-day-more .task-month__task--named.task-month__task--overdue {
+  box-shadow: inset 0 0 0 1px var(--color-danger-fg);
 }

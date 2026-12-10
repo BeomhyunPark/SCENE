@@ -106,19 +106,19 @@ function Applicants({
         actions={
           <>
             {/* 신청서 설정 (#497): the way to open/close applications and edit questions, in sight on the toolbar.
-                Tools are quiet icon + text buttons so the one add action stands out (#890). */}
-            <ButtonLink variant="tertiary" size={40} to={`/events/${eventId}/participants/setup`}>
+                The tools sit in one bundle (#913 A-3) so the add action beside it still stands out (#890). */}
+            <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/participants/setup`}>
               <FormIcon />
               신청서 설정
             </ButtonLink>
             {/* 신청 주소·참가자 주소와 QR (#497): behind one button instead of under the roster. */}
-            <AddressButton eventId={eventId} variant="tertiary" />
+            <AddressButton eventId={eventId} variant="secondary" />
           </>
         }
         addAction={
           // 참가자 직접 추가 (DEC-088 §3): also after applications close and at the 현장 desk.
           effective.includes("PARTICIPANT_WRITE") && eventStatus !== "ENDED" && eventStatus !== "ARCHIVED" ? (
-            <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/participants/new`}>
+            <ButtonLink variant="secondary" size={40} className="roster__add" to={`/events/${eventId}/participants/new`}>
               <PlusIcon />
               참가자 추가
             </ButtonLink>

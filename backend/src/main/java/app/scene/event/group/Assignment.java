@@ -8,4 +8,9 @@ import java.util.UUID;
  * position} orders members within the group (smaller first) and is null when unassigned.
  */
 public record Assignment(
-    UUID participantId, UUID groupId, boolean leader, boolean submitted, Integer position) {}
+    UUID participantId,
+    UUID groupId,
+    boolean leader,
+    boolean deputy,
+    boolean submitted,
+    Integer position) {}
