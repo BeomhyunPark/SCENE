@@ -67,6 +67,8 @@ if (mode === "before") {
   const second = page.locator(".event-groups__overview-card").nth(5).getByRole("button").nth(1);
   await second.click();
   await page.getByRole("dialog").waitFor();
+  // 연락처는 창을 열 때 그 한 사람만 묻는다 (#956).
+  await page.getByRole("dialog").getByRole("link", { name: /^010-/ }).waitFor();
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${outDir}/2-person-popover-1440.png` });
 }
