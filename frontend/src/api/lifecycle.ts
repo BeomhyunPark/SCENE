@@ -28,6 +28,16 @@ export function endEvent(
   }).then(parseResult);
 }
 
+export function reopenEvent(
+  eventId: string,
+  body: { expectedLifecycleVersion: number; reason: string },
+): Promise<LifecycleResult> {
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/reopen`, {
+    method: "POST",
+    body,
+  }).then(parseResult);
+}
+
 function parseResult(value: unknown): LifecycleResult {
   if (
     !isRecord(value) ||
