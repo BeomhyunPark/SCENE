@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.ride.mapper.RideMapper">
+
+  <!--
+    Vehicles (DEC-113, api.md "차량"). Active = a SUBMITTED application, the same rule as RoomMapper.
+    Names order by code point (COLLATE "C"). January reads and writes leg OUTBOUND only (leg is
+    always 'OUTBOUND' in the parameter).
+  -->
+
+  <select id="findBoardVersion" resultType="java.lang.Long">
+    SELECT version FROM ride_boards WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <!-- The caller holds the event row lock, so the read-modify-write is serialized per event. -->
+  <select id="bumpBoardVersion" resultType="long" flushCache="true" useCache="false">
+    INSERT INTO ride_boards (space_id, event_id, version, updated_at)
+    VALUES (#{spaceId}, #{eventId}, 1, #{at})
+    ON CONFLICT (space_id, event_id)
+    DO UPDATE SET version = ride_boards.version + 1, updated_at = excluded.updated_at
+    RETURNING version
+  </select>
+
+  <select id="findRides" resultType="app.scene.event.ride.RideRow">
+    SELECT id AS ride_id, leg, name, meeting_point, departure_day::integer AS departure_day,
+           departure_time, capacity::integer AS capacity, driver_note, sort_order, version
+    FROM rides
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND leg = #{leg}
+    <if test="rideId != null">AND id = #{rideId}</if>
+    ORDER BY sort_order, id
+  </select>
+
+  <select id="existsName" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM rides
+      WHERE space_id = #{spaceId} AND event_id = #{eventId} AND leg = #{leg} AND name = #{name}
+      <if test="rideId != null">AND id &lt;&gt; #{rideId}</if>)
+  </select>
+
+  <insert id="insertRide">
+    INSERT INTO rides (
+      id, space_id, event_id, leg, name, meeting_point, departure_day, departure_time, capacity,
+      driver_note, sort_order, version, created_by, created_at, updated_at)
+    VALUES (
+      #{rideId}, #{spaceId}, #{eventId}, #{leg}, #{name}, #{meetingPoint}, #{departureDay},
+      #{departureTime}, #{capacity}, #{driverNote},
+      (SELECT coalesce(max(sort_order) + 1, 0) FROM rides
+       WHERE space_id = #{spaceId} AND event_id = #{eventId} AND leg = #{leg}),
+      0, #{actorUserId}, #{at}, #{at})
+  </insert>
+
+  <update id="updateRide">
+    UPDATE rides
+    SET name = #{name}, meeting_point = #{meetingPoint}, departure_day = #{departureDay},
+        departure_time = #{departureTime}, capacity = #{capacity}, driver_note = #{driverNote},
+        version = version + 1, updated_at = #{at}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{rideId}
+  </update>
+
+  <update id="updateSortOrder">
+    UPDATE rides SET sort_order = #{sortOrder}, updated_at = #{at}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{rideId}
+  </update>
+
+  <delete id="deleteRideAssignments">
+    DELETE FROM ride_assignments
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND ride_id = #{rideId}
+  </delete>
+
+  <delete id="deleteRide">
+    DELETE FROM rides WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{rideId}
+  </delete>
+
+  <!-- Every assignment row of one vehicle, withdrawn participants included. -->
+  <select id="findRideMemberIds" resultType="java.util.UUID">
+    SELECT participant_id
+    FROM ride_assignments
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND ride_id = #{rideId}
+    ORDER BY participant_id
+  </select>
+
+  <!--
+    Participants of the event (participantIds narrows them when set; it is never empty) with the
+    outbound vehicle and the TRANSPORT_IN answer of the latest SUBMITTED application. The answer's
+    option and label are given only while that option is shown. No phone.
+  -->
+  <select id="findPeople" resultType="app.scene.event.ride.RidePerson">
+    SELECT p.id AS participant_id, p.name,
+           (app.id IS NOT NULL) AS submitted,
+           app.id AS application_id,
+           nullif(btrim(coh.value ->> 'text'), '') AS cohort,
+           (EXISTS (
+             SELECT 1 FROM forms fo
+             JOIN fields f ON f.space_id = fo.space_id AND f.event_id = fo.event_id
+              AND f.form_id = fo.id
+             WHERE fo.space_id = p.space_id AND fo.event_id = p.event_id
+               AND f.preset_key = 'TRANSPORT_IN' AND NOT f.hidden)) AS transport_asked,
+           shown.option_id AS transport_option_id,
+           shown.label AS transport_label,
+           ra.ride_id
+    FROM participants p
+    LEFT JOIN LATERAL (
+      SELECT a.id, a.form_id
+      FROM applications a
+      WHERE a.space_id = p.space_id AND a.event_id = p.event_id AND a.participant_id = p.id
+        AND a.status = 'SUBMITTED'
+      ORDER BY a.submitted_at DESC, a.id
+      LIMIT 1) app ON true
+    LEFT JOIN LATERAL (
+      SELECT ans.value
+      FROM fields f
+      JOIN answers ans
+        ON ans.space_id = f.space_id AND ans.event_id = f.event_id AND ans.field_id = f.id
+       AND ans.application_id = app.id
+      WHERE f.space_id = p.space_id AND f.event_id = p.event_id AND f.form_id = app.form_id
+        AND f.system_key = 'COHORT' AND NOT f.hidden
+      LIMIT 1) coh ON true
+    LEFT JOIN LATERAL (
+      SELECT o ->> 'optionId' AS option_id, o ->> 'label' AS label
+      FROM fields f
+      JOIN answers ans
+        ON ans.space_id = f.space_id AND ans.event_id = f.event_id AND ans.field_id = f.id
+       AND ans.application_id = app.id
+      CROSS JOIN LATERAL jsonb_array_elements(f.config -> 'options') o
+      WHERE f.space_id = p.space_id AND f.event_id = p.event_id AND f.form_id = app.form_id
+        AND f.preset_key = 'TRANSPORT_IN' AND NOT f.hidden
+        AND o ->> 'optionId' = ans.value ->> 'optionId'
+        AND NOT coalesce((o ->> 'hidden')::boolean, false)
+      LIMIT 1) shown ON true
+    LEFT JOIN ride_assignments ra
+      ON ra.space_id = p.space_id AND ra.event_id = p.event_id AND ra.participant_id = p.id
+     AND ra.leg = #{leg}
+    WHERE p.space_id = #{spaceId} AND p.event_id = #{eventId}
+    <if test="participantIds != null">
+      AND p.id IN
+      <foreach collection="participantIds" item="id" open="(" separator="," close=")">
+        #{id}
+      </foreach>
+    </if>
+    ORDER BY p.name COLLATE "C", p.id
+  </select>
+
+  <insert id="upsertAssignment">
+    INSERT INTO ride_assignments (
+      space_id, event_id, participant_id, leg, ride_id, updated_by, updated_at)
+    VALUES (#{spaceId}, #{eventId}, #{participantId}, #{leg}, #{rideId}, #{actorUserId}, #{at})
+    ON CONFLICT (space_id, event_id, participant_id, leg)
+    DO UPDATE SET ride_id = excluded.ride_id, updated_by = excluded.updated_by,
+                  updated_at = excluded.updated_at
+  </insert>
+
+  <delete id="deleteAssignment">
+    DELETE FROM ride_assignments
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND participant_id = #{participantId}
+      AND leg = #{leg}
+  </delete>
+
+  <insert id="insertLog">
+    INSERT INTO ride_assignment_logs (
+      id, space_id, event_id, participant_id, leg, from_ride_id, to_ride_id, cause,
+      actor_user_id, created_at)
+    VALUES (
+      #{logId}, #{spaceId}, #{eventId}, #{participantId}, #{leg}, #{fromRideId}, #{toRideId},
+      #{cause}, #{actorUserId}, #{at})
+  </insert>
+
+  <select id="findLatestPublication" resultType="app.scene.event.ride.RidePublicationRow">
+    SELECT rp.id AS publication_id, rp.board_version, rp.snapshot::text AS snapshot,
+           rp.published_at, u.display_name AS published_by_display_name
+    FROM ride_publications rp
+    JOIN users u ON u.id = rp.published_by
+    WHERE rp.space_id = #{spaceId} AND rp.event_id = #{eventId}
+    ORDER BY rp.seq DESC
+    LIMIT 1
+  </select>
+
+  <select id="existsPublication" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM ride_publications WHERE space_id = #{spaceId} AND event_id = #{eventId})
+  </select>
+
+  <insert id="insertPublication">
+    INSERT INTO ride_publications (
+      id, space_id, event_id, board_version, snapshot, published_by, published_at)
+    VALUES (
+      #{publicationId}, #{spaceId}, #{eventId}, #{boardVersion}, CAST(#{snapshot} AS jsonb),
+      #{actorUserId}, #{at})
+  </insert>
+
+</mapper>

@@ -221,13 +221,15 @@ class ParticipantHomeHttpIT {
     assertThat(home.get("completionNotice").isNull()).isTrue();
     JsonNode features = home.get("features");
     assertThat(features.propertyNames())
-        .containsExactly("schedule", "notices", "groups", "rooms", "mealOrder");
+        .containsExactly("schedule", "notices", "groups", "rooms", "rides", "mealOrder");
     assertThat(features.get("schedule").asBoolean()).isTrue();
     assertThat(features.get("notices").asBoolean()).isTrue();
     assertThat(features.get("groups").asBoolean()).isTrue();
     assertThat(features.get("rooms").asBoolean()).isTrue();
     // Meal order is out of the January scope (DEC-086 on hold): never on by type default.
     assertThat(features.get("mealOrder").asBoolean()).isFalse();
+    // DEC-113 §10: no event type turns rides on before a publication.
+    assertThat(features.get("rides").asBoolean()).isFalse();
     assertThat(home.get("updates").propertyNames())
         .containsExactly(
             "home",
@@ -235,6 +237,7 @@ class ParticipantHomeHttpIT {
             "notices",
             "group",
             "rooms",
+            "rides",
             "mealOrder",
             "checkIn",
             "application",

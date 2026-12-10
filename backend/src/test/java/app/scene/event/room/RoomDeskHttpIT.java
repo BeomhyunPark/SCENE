@@ -252,12 +252,13 @@ class RoomDeskHttpIT {
       lines.add(Arrays.asList(line.split(",", -1)));
     }
     List<String> header = lines.get(0);
-    assertThat(header.get(header.size() - 1)).isEqualTo("방");
+    // The vehicle column (DEC-113) comes after the room column.
+    assertThat(header.get(header.size() - 2)).isEqualTo("방");
     int name = header.indexOf("이름");
     Map<String, String> out = new LinkedHashMap<>();
     for (List<String> line : lines.subList(1, lines.size())) {
       assertThat(line).hasSameSizeAs(header);
-      out.put(line.get(name), line.get(line.size() - 1));
+      out.put(line.get(name), line.get(line.size() - 2));
     }
     return out;
   }

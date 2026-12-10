@@ -1,0 +1,678 @@
+package app.scene.event.ride;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import app.scene.common.web.RequestIdFilter;
+import app.scene.support.ParticipantSessions;
+import app.scene.support.PostgresTestcontainer;
+import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
+import org.springframework.session.web.http.SessionRepositoryFilter;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Vehicles (#961, DEC-113). Each test names the 시험 조건 of api.md "차량" it covers. The form is stored
+ * by SQL so each case controls whether TRANSPORT_IN exists. The event runs 2027-01-22 to 01-24.
+ * Participants are not checked in: vehicles show before arrival (DEC-113 §9).
+ */
+@SpringBootTest
+@Import(PostgresTestcontainer.class)
+class RideHttpIT {
+
+  private static final String OPERATOR_COOKIE = "SCENE_SESSION";
+  private static final String CSRF_COOKIE = "XSRF-TOKEN";
+  private static final String CSRF_HEADER = "X-XSRF-TOKEN";
+  private static final String CSRF = "csrf-token";
+  private static final String MY_RIDES = "/api/v1/participant/rides";
+  private static final String TRANSPORT_OPTIONS =
+      "{\"options\":[{\"optionId\":\"opt_group\",\"label\":\"단체 이동 차량\",\"hidden\":false},"
+          + "{\"optionId\":\"opt_car\",\"label\":\"자차 (직접 운전)\",\"hidden\":false},"
+          + "{\"optionId\":\"opt_public\",\"label\":\"대중교통\",\"hidden\":true}]}";
+  private static final String GROUP = "{\"optionId\":\"opt_group\"}";
+  private static final String CAR = "{\"optionId\":\"opt_car\"}";
+  private static final String PUBLIC = "{\"optionId\":\"opt_public\"}";
+
+  @Autowired WebApplicationContext context;
+  @Autowired JdbcTemplate jdbc;
+  @Autowired JsonMapper json;
+
+  MockMvc mvc;
+
+  @BeforeEach
+  void mockMvc() {
+    mvc =
+        MockMvcBuilders.webAppContextSetup(context)
+            .addFilters(
+                context.getBean(RequestIdFilter.class),
+                context.getBean(SessionRepositoryFilter.class))
+            .apply(SecurityMockMvcConfigurers.springSecurity())
+            .build();
+  }
+
+  /** 시험 조건 1: vehicle fields, rules, order, and delete with history. */
+  @Test
+  void vehiclesAreCreatedEditedOrderedAndDeleted() throws Exception {
+    World w = world();
+    w.transport();
+    Person rider = w.participant("가", "010-7000-0001", GROUP);
+    JsonNode created =
+        json.readTree(
+            created(
+                write(
+                    post(ridesPath(w)),
+                    w.owner,
+                    "{\"name\":\" 1호차 \",\"meetingPoint\":\"교회 앞\",\"departureDay\":1,"
+                        + "\"departureTime\":\"07:30\",\"capacity\":45,"
+                        + "\"driverNote\":\"기사 010-0000-0000\"}")));
+    assertThat(created.propertyNames()).containsExactly("ride", "boardVersion");
+    JsonNode ride = created.get("ride");
+    assertThat(ride.propertyNames())
+        .containsExactly(
+            "rideId",
+            "leg",
+            "name",
+            "meetingPoint",
+            "departureDay",
+            "departureTime",
+            "capacity",
+            "driverNote",
+            "sortOrder",
+            "version",
+            "memberCount",
+            "warnings");
+    assertThat(ride.get("name").asString()).isEqualTo("1호차");
+    assertThat(ride.get("leg").asString()).isEqualTo("OUTBOUND");
+    assertThat(ride.get("departureTime").asString()).isEqualTo("07:30");
+    String r1 = ride.get("rideId").asString();
+    String r2 = createRide(w, "2호차");
+
+    problem(write(post(ridesPath(w)), w.owner, "{\"name\":\" \"}"), 400, "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("name"));
+    problem(
+            write(post(ridesPath(w)), w.owner, "{\"name\":\"A\",\"departureTime\":\"7:30\"}"),
+            400,
+            "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("departureTime"));
+    problem(
+            write(post(ridesPath(w)), w.owner, "{\"name\":\"A\",\"departureDay\":4}"),
+            400,
+            "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("departureDay"));
+    problem(
+            write(post(ridesPath(w)), w.owner, "{\"name\":\"A\",\"capacity\":101}"),
+            400,
+            "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("capacity"));
+    problem(
+            write(post(ridesPath(w)), w.owner, "{\"name\":\"A\",\"leg\":\"RETURN\"}"),
+            400,
+            "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("leg"));
+    problem(write(post(ridesPath(w)), w.owner, "{\"name\":\"1호차\"}"), 409, "CONFLICT");
+
+    JsonNode edited =
+        json.readTree(
+            ok(
+                write(
+                    patch(ridesPath(w) + "/" + r1),
+                    w.owner,
+                    "{\"departureTime\":null,\"meetingPoint\":\"정문\",\"expectedVersion\":0}")));
+    assertThat(edited.get("ride").get("departureTime").isNull()).isTrue();
+    assertThat(edited.get("ride").get("meetingPoint").asString()).isEqualTo("정문");
+    assertThat(edited.get("ride").get("capacity").asInt()).isEqualTo(45);
+    assertThat(edited.get("ride").get("version").asInt()).isEqualTo(1);
+    problem(
+            write(
+                patch(ridesPath(w) + "/" + r1), w.owner, "{\"capacity\":3,\"expectedVersion\":0}"),
+            409,
+            "CONCURRENT_MODIFICATION")
+        .andExpect(jsonPath("$.version").value(1));
+
+    ok(write(put(ridesPath(w) + "/order"), w.owner, ids("rideIds", r2, r1)));
+    assertThat(board(w).get("rides").get(0).get("rideId").asString()).isEqualTo(r2);
+    problem(write(put(ridesPath(w) + "/order"), w.owner, ids("rideIds", r2)), 409, "CONFLICT");
+
+    assign(w, change(rider.id, null, r1));
+    JsonNode deleted =
+        json.readTree(
+            ok(write(delete(ridesPath(w) + "/" + r1 + "?expectedVersion=1"), w.owner, null)));
+    assertThat(deleted.get("unassignedCount").asInt()).isEqualTo(1);
+    assertThat(
+            count(
+                "SELECT count(*) FROM ride_assignment_logs WHERE event_id = ? AND cause = 'RIDE_DELETED'",
+                w.eventId))
+        .isEqualTo(1);
+    assertThat(person(board(w), rider).get("rideId").isNull()).isTrue();
+  }
+
+  /**
+   * 시험 조건 2, 3, 4: "차량 필요" is opt_group (a hidden option reads as no answer), unassigned counts
+   * only those people, anyone active can ride, a stale fromRideId stores nothing, and capacity is a
+   * warning.
+   */
+  @Test
+  void wantsRideCountsAndAssignmentRules() throws Exception {
+    World w = world();
+    w.transport();
+    Person bus = w.participant("가버스", "010-7100-0001", GROUP);
+    Person car = w.participant("나자차", "010-7100-0002", CAR);
+    Person gone = w.participant("다숨김", "010-7100-0003", PUBLIC);
+    JsonNode board = board(w);
+    assertThat(board.get("transportAsked").asBoolean()).isTrue();
+    assertThat(person(board, bus).get("wantsRide").asBoolean()).isTrue();
+    assertThat(person(board, bus).get("transport").toString())
+        .isEqualTo("{\"optionId\":\"opt_group\",\"label\":\"단체 이동 차량\"}");
+    assertThat(person(board, car).get("wantsRide").asBoolean()).isFalse();
+    assertThat(person(board, gone).get("transport").isNull()).isTrue();
+    assertThat(person(board, gone).get("wantsRide").asBoolean()).isFalse();
+    assertThat(board.get("publication").get("eligibleCount").asLong()).isEqualTo(1);
+    assertThat(board.get("publication").get("unassignedCount").asLong()).isEqualTo(1);
+    assertThat(board.get("days")).hasSize(3);
+
+    String r1 = createRide(w, "1호차", 1);
+    JsonNode assigned = assign(w, change(bus.id, null, r1), change(car.id, null, r1));
+    assertThat(assigned.get("changed").asInt()).isEqualTo(2);
+    JsonNode state = assigned.get("rides").get(0);
+    assertThat(state.get("memberCount").asLong()).isEqualTo(2);
+    assertThat(state.get("warnings").toString())
+        .isEqualTo("[{\"code\":\"OVER_CAPACITY\",\"count\":2,\"capacity\":1}]");
+    board = board(w);
+    assertThat(board.get("publication").get("unassignedCount").asLong()).isZero();
+    assertThat(board.get("publication").get("assignedCount").asLong()).isEqualTo(2);
+
+    // Same destination again is applied; a stale fromRideId stores nothing.
+    assertThat(assign(w, change(bus.id, null, r1)).get("alreadyApplied").asInt()).isEqualTo(1);
+    String r2 = createRide(w, "2호차", null);
+    long before = board(w).get("boardVersion").asLong();
+    problem(
+            write(
+                post(assignPath(w)),
+                w.owner,
+                "{\"changes\":[" + change(car.id, r1, r2) + "," + change(gone.id, r1, r2) + "]}"),
+            409,
+            "CONCURRENT_MODIFICATION")
+        .andExpect(jsonPath("$.conflicts[0].participantId").value(gone.id.toString()));
+    assertThat(board(w).get("boardVersion").asLong()).isEqualTo(before);
+    assertThat(person(board(w), car).get("rideId").asString()).isEqualTo(r1);
+
+    // No TRANSPORT_IN question: everyone wants a ride.
+    World plain = world();
+    Person anyone = plain.participant("라", "010-7100-0004", null);
+    JsonNode open = board(plain);
+    assertThat(open.get("transportAsked").asBoolean()).isFalse();
+    assertThat(person(open, anyone).get("wantsRide").asBoolean()).isTrue();
+    assertThat(open.get("publication").get("unassignedCount").asLong()).isEqualTo(1);
+  }
+
+  /**
+   * 시험 조건 5, 6, 7: unassigned riders need confirmation, the same content is ALREADY_PUBLISHED,
+   * publication raises updates.rides and features.rides, notifies without check-in, and the
+   * participant sees their vehicle without the driver note.
+   */
+  @Test
+  void publicationShowsTheVehicleBeforeCheckIn() throws Exception {
+    World w = world();
+    w.transport();
+    Person bus = w.participant("가버스", "010-7200-0001", GROUP);
+    Person late = w.participant("나늦음", "010-7200-0002", GROUP);
+    Person car = w.participant("다자차", "010-7200-0003", CAR);
+    JsonNode home = json.readTree(ok(get("/api/v1/participant/home").cookie(bus.session)));
+    assertThat(home.get("features").get("rides").asBoolean()).isFalse();
+    long updates = updatesRides(bus);
+    assertThat(myRides(bus).get("status").asString()).isEqualTo("NOT_PUBLISHED");
+
+    String r1 =
+        json.readTree(
+                created(
+                    write(
+                        post(ridesPath(w)),
+                        w.owner,
+                        "{\"name\":\"1호차\",\"meetingPoint\":\"교회 앞\",\"departureDay\":1,"
+                            + "\"departureTime\":\"07:30\",\"driverNote\":\"기사 비밀\"}")))
+            .get("ride")
+            .get("rideId")
+            .asString();
+    assign(w, change(bus.id, null, r1));
+
+    problem(publishRequest(w, false, true), 409, "CONFIRMATION_REQUIRED")
+        .andExpect(jsonPath("$.unassignedCount").value(1));
+    JsonNode published = json.readTree(ok(publishRequest(w, true, true)));
+    assertThat(published.get("result").asString()).isEqualTo("PUBLISHED");
+    assertThat(published.get("notifiedCount").asLong()).isEqualTo(1);
+    assertThat(updatesRides(bus)).isEqualTo(updates + 1);
+    home = json.readTree(ok(get("/api/v1/participant/home").cookie(bus.session)));
+    assertThat(home.get("features").get("rides").asBoolean()).isTrue();
+
+    String mine = ok(get(MY_RIDES).cookie(bus.session));
+    assertThat(mine).doesNotContain("기사 비밀").doesNotContain(bus.id.toString());
+    JsonNode body = json.readTree(mine);
+    assertThat(body.get("status").asString()).isEqualTo("ASSIGNED");
+    assertThat(body.get("myRide").toString())
+        .isEqualTo(
+            "{\"name\":\"1호차\",\"meetingPoint\":\"교회 앞\",\"departureDay\":1,"
+                + "\"departureDate\":\"2027-01-22\",\"departureTime\":\"07:30\"}");
+    assertThat(myRides(late).get("status").asString()).isEqualTo("UNASSIGNED");
+    assertThat(myRides(car).get("myRide").isNull()).isTrue();
+    assertThat(notificationsOf(bus))
+        .containsExactly("차량이 정해졌어요|1호차 · 교회 앞 · 1월 22일 (금) 07:30|" + r1);
+    assertThat(notificationsOf(late)).isEmpty();
+    assertThat(auditCount(w, "RIDES_PUBLISHED")).isEqualTo(1);
+
+    JsonNode again = json.readTree(ok(publishRequest(w, true, true)));
+    assertThat(again.get("result").asString()).isEqualTo("ALREADY_PUBLISHED");
+    assertThat(updatesRides(bus)).isEqualTo(updates + 1);
+
+    // A later publication tells only people whose vehicle or its shown values changed.
+    ok(
+        write(
+            patch(ridesPath(w) + "/" + r1),
+            w.owner,
+            "{\"meetingPoint\":\"정문\",\"expectedVersion\":0}"));
+    assign(w, change(late.id, null, r1));
+    json.readTree(ok(publishRequest(w, false, true)));
+    // An unread notification of the same target is merged into one row (DEC-080 §7.3).
+    assertThat(notificationsOf(bus))
+        .containsExactly("차량 정보가 바뀌었어요|1호차 · 정문 · 1월 22일 (금) 07:30|" + r1);
+    assertThat(notificationsOf(late))
+        .containsExactly("차량이 바뀌었어요|1호차 · 정문 · 1월 22일 (금) 07:30|" + r1);
+    assertThat(notificationsOf(car)).isEmpty();
+  }
+
+  /** 시험 조건 8: no RIDE_WRITE, no write; the board needs it too. */
+  @Test
+  void writesNeedRideWrite() throws Exception {
+    World w = world();
+    UUID staffId = w.operator("Staff", "STAFF");
+    Cookie staff = login(staffId);
+    problem(write(post(ridesPath(w)), staff, "{\"name\":\"1호차\"}"), 403, "FORBIDDEN");
+    problem(write(get(eventPath(w) + "/ride-board"), staff, null), 403, "FORBIDDEN");
+    jdbc.update(
+        "INSERT INTO event_user_permissions"
+            + " (space_id, event_id, user_id, permission, effect, granted_by, granted_at)"
+            + " VALUES (?, ?, ?, 'RIDE_WRITE', 'GRANT', ?, now())",
+        w.spaceId,
+        w.eventId,
+        staffId,
+        w.ownerId);
+    created(write(post(ridesPath(w)), staff, "{\"name\":\"1호차\"}"));
+    lifecycle(w.eventId, "ENDED");
+    problem(write(post(ridesPath(w)), w.owner, "{\"name\":\"2호차\"}"), 409, "EVENT_ENDED");
+  }
+
+  /** 시험 조건 9: a withdraw takes the vehicle out; the table and the CSV read the publication. */
+  @Test
+  void withdrawAndTheTableFollowThePublication() throws Exception {
+    World w = world();
+    w.transport();
+    Person bus = w.participant("가버스", "010-7300-0001", GROUP);
+    Person other = w.participant("나버스", "010-7300-0002", GROUP);
+    String r1 = createRide(w, "1호차", null);
+    assign(w, change(bus.id, null, r1), change(other.id, null, r1));
+
+    JsonNode table = json.readTree(ok(get(eventPath(w) + "/applications/table").cookie(w.owner)));
+    assertThat(table.get("ridePublishedAt").isNull()).isTrue();
+    assertThat(table.get("rows").get(0).get("ride").isNull()).isTrue();
+
+    json.readTree(ok(publishRequest(w, true, false)));
+    table = json.readTree(ok(get(eventPath(w) + "/applications/table").cookie(w.owner)));
+    assertThat(table.get("ridePublishedAt").isNull()).isFalse();
+    assertThat(table.get("rows").get(0).get("ride").get("name").asString()).isEqualTo("1호차");
+    String csv =
+        mvc.perform(write(post(eventPath(w) + "/applications/export"), w.owner, null))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+    String[] lines = csv.replace("﻿", "").split("\r?\n");
+    assertThat(lines[0]).endsWith(",방,차량");
+    assertThat(lines[1]).endsWith(",1호차");
+
+    long updates = updatesRides(other);
+    ok(
+        write(
+            post(eventPath(w) + "/applications/" + w.applications.get(bus.id) + "/withdraw"),
+            w.owner,
+            "{\"reason\":\"취소\"}"));
+    assertThat(count("SELECT count(*) FROM ride_assignments WHERE participant_id = ?", bus.id))
+        .isZero();
+    assertThat(
+            count(
+                "SELECT count(*) FROM ride_assignment_logs WHERE participant_id = ? AND cause = 'WITHDRAWN'",
+                bus.id))
+        .isEqualTo(1);
+    assertThat(updatesRides(other)).isEqualTo(updates + 1);
+  }
+
+  // ---- helpers ----
+
+  private String createRide(World w, String name) throws Exception {
+    return createRide(w, name, null);
+  }
+
+  private String createRide(World w, String name, Integer capacity) throws Exception {
+    String body =
+        "{\"name\":\"" + name + "\"" + (capacity == null ? "" : ",\"capacity\":" + capacity) + "}";
+    return json.readTree(created(write(post(ridesPath(w)), w.owner, body)))
+        .get("ride")
+        .get("rideId")
+        .asString();
+  }
+
+  private JsonNode assign(World w, String... changes) throws Exception {
+    return json.readTree(
+        ok(
+            write(
+                post(assignPath(w)),
+                w.owner,
+                "{\"changes\":[" + String.join(",", changes) + "]}")));
+  }
+
+  private JsonNode board(World w) throws Exception {
+    return json.readTree(ok(get(eventPath(w) + "/ride-board").cookie(w.owner)));
+  }
+
+  private JsonNode myRides(Person p) throws Exception {
+    return json.readTree(ok(get(MY_RIDES).cookie(p.session)));
+  }
+
+  private long updatesRides(Person p) throws Exception {
+    return json.readTree(ok(get("/api/v1/participant/updates").cookie(p.session)))
+        .get("rides")
+        .asLong();
+  }
+
+  private static String change(UUID participantId, String from, String to) {
+    return "{\"participantId\":\""
+        + participantId
+        + "\",\"fromRideId\":"
+        + (from == null ? "null" : "\"" + from + "\"")
+        + ",\"toRideId\":"
+        + (to == null ? "null" : "\"" + to + "\"")
+        + "}";
+  }
+
+  private MockHttpServletRequestBuilder publishRequest(
+      World w, boolean confirmUnassigned, boolean notify) throws Exception {
+    long version = board(w).get("boardVersion").asLong();
+    return write(
+        post(ridesPath(w) + "/publish"),
+        w.owner,
+        "{\"expectedBoardVersion\":"
+            + version
+            + ",\"confirmUnassigned\":"
+            + confirmUnassigned
+            + ",\"notify\":"
+            + notify
+            + "}");
+  }
+
+  private String ids(String key, String... values) {
+    return json.writeValueAsString(Map.of(key, List.of(values)));
+  }
+
+  private static MockHttpServletRequestBuilder write(
+      MockHttpServletRequestBuilder request, Cookie session, String body) {
+    request.cookie(session, csrf()).header(CSRF_HEADER, CSRF);
+    if (body != null) {
+      request.contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+    return request;
+  }
+
+  private String ok(MockHttpServletRequestBuilder request) throws Exception {
+    return mvc.perform(request)
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+  }
+
+  private String created(MockHttpServletRequestBuilder request) throws Exception {
+    return mvc.perform(request)
+        .andExpect(status().isCreated())
+        .andReturn()
+        .getResponse()
+        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+  }
+
+  private ResultActions problem(MockHttpServletRequestBuilder request, int httpStatus, String code)
+      throws Exception {
+    return mvc.perform(request)
+        .andExpect(status().is(httpStatus))
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.code").value(code));
+  }
+
+  private static JsonNode person(JsonNode board, Person p) {
+    for (JsonNode item : board.get("participants")) {
+      if (item.get("participantId").asString().equals(p.id.toString())) {
+        return item;
+      }
+    }
+    throw new AssertionError("not on the board: " + p.id);
+  }
+
+  private List<String> notificationsOf(Person p) {
+    return jdbc.queryForList(
+        "SELECT title || '|' || coalesce(body, '') || '|' || coalesce(target_id::text, 'null')"
+            + " FROM notifications WHERE recipient_participant_id = ? AND kind = 'RIDE_PUBLISHED'"
+            + " ORDER BY seq",
+        String.class,
+        p.id);
+  }
+
+  private int auditCount(World w, String action) {
+    return count(
+        "SELECT count(*) FROM audit_logs WHERE event_id = ? AND action = ?", w.eventId, action);
+  }
+
+  private int count(String sql, Object... args) {
+    return jdbc.queryForObject(sql, Integer.class, args);
+  }
+
+  private Cookie login(UUID userId) throws Exception {
+    Cookie cookie =
+        mvc.perform(
+                post("/api/v1/operator/auth/login")
+                    .cookie(csrf())
+                    .header(CSRF_HEADER, CSRF)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"userId\":\"" + userId + "\"}"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getCookie(OPERATOR_COOKIE);
+    assertThat(cookie).isNotNull();
+    return cookie;
+  }
+
+  private static Cookie csrf() {
+    return new Cookie(CSRF_COOKIE, CSRF);
+  }
+
+  private void lifecycle(UUID eventId, String status) {
+    jdbc.update("UPDATE events SET lifecycle_status = ? WHERE id = ?", status, eventId);
+  }
+
+  private UUID user(String name) {
+    UUID id = UUID.randomUUID();
+    jdbc.update("INSERT INTO users (id, display_name) VALUES (?, ?)", id, name);
+    return id;
+  }
+
+  private void member(UUID spaceId, UUID userId, String role) {
+    jdbc.update(
+        "INSERT INTO members (space_id, user_id, role) VALUES (?, ?, ?)", spaceId, userId, role);
+  }
+
+  private static String eventPath(World w) {
+    return "/api/v1/operator/events/" + w.eventId;
+  }
+
+  private static String ridesPath(World w) {
+    return eventPath(w) + "/rides";
+  }
+
+  private static String assignPath(World w) {
+    return eventPath(w) + "/ride-assignments";
+  }
+
+  private record Person(UUID id, Cookie session) {}
+
+  /** A space with an ACTIVE 3-day event created by its owner, and its form. */
+  private World world() throws Exception {
+    UUID spaceId = UUID.randomUUID();
+    jdbc.update("INSERT INTO spaces (id, name) VALUES (?, 'Home')", spaceId);
+    UUID ownerId = user("Owner");
+    member(spaceId, ownerId, "OWNER");
+    Cookie owner = login(ownerId);
+    String created =
+        created(
+            write(
+                post("/api/v1/operator/spaces/" + spaceId + "/events"),
+                owner,
+                "{\"name\":\"수련회\"}"));
+    UUID eventId = UUID.fromString(json.readTree(created).get("eventId").asString());
+    lifecycle(eventId, "ACTIVE");
+    jdbc.update(
+        "UPDATE events SET start_date = DATE '2027-01-22', end_date = DATE '2027-01-24' WHERE id = ?",
+        eventId);
+    UUID formId =
+        jdbc.queryForList("SELECT id FROM forms WHERE event_id = ?", UUID.class, eventId).stream()
+            .findFirst()
+            .orElse(null);
+    if (formId == null) {
+      formId = UUID.randomUUID();
+      jdbc.update(
+          "INSERT INTO forms (id, space_id, event_id) VALUES (?, ?, ?)", formId, spaceId, eventId);
+    }
+    return new World(spaceId, eventId, formId, owner, ownerId);
+  }
+
+  private final class World {
+    final UUID spaceId;
+    final UUID eventId;
+    final UUID formId;
+    final Cookie owner;
+    final UUID ownerId;
+    final Map<UUID, UUID> applications = new java.util.LinkedHashMap<>();
+    UUID transportField;
+
+    World(UUID spaceId, UUID eventId, UUID formId, Cookie owner, UUID ownerId) {
+      this.ownerId = ownerId;
+      this.spaceId = spaceId;
+      this.eventId = eventId;
+      this.formId = formId;
+      this.owner = owner;
+    }
+
+    void transport() {
+      transportField = UUID.randomUUID();
+      jdbc.update(
+          """
+          INSERT INTO fields (
+            id, space_id, event_id, form_id, kind, label, position, answer_type, required,
+            config, preset_key, preset_state)
+          VALUES (?, ?, ?, ?, 'CUSTOM', '수련회장에 어떻게 가세요?',
+            (SELECT coalesce(max(position), -1) + 1 FROM fields WHERE form_id = ?),
+            'SINGLE_CHOICE', false, ?::jsonb, 'TRANSPORT_IN', '{"active": true}'::jsonb)
+          """,
+          transportField,
+          spaceId,
+          eventId,
+          formId,
+          formId,
+          TRANSPORT_OPTIONS);
+    }
+
+    UUID operator(String name, String role) {
+      UUID id = user(name);
+      member(spaceId, id, "MEMBER");
+      jdbc.update(
+          "INSERT INTO event_users (space_id, event_id, user_id, role) VALUES (?, ?, ?, ?)",
+          spaceId,
+          eventId,
+          id,
+          role);
+      return id;
+    }
+
+    /** A participant with one SUBMITTED application and a session; not checked in. */
+    Person participant(String name, String phone, String transport) {
+      UUID id = UUID.randomUUID();
+      String digits = phone.replaceAll("[^0-9]", "");
+      jdbc.update(
+          """
+          INSERT INTO participants (
+            id, space_id, event_id, name, phone, phone_hash, phone_last4, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, now(), now())
+          """,
+          id,
+          spaceId,
+          eventId,
+          name,
+          phone,
+          "h".repeat(64),
+          digits.substring(digits.length() - 4));
+      UUID applicationId = UUID.randomUUID();
+      jdbc.update(
+          """
+          INSERT INTO applications (
+            id, space_id, event_id, form_id, status, submitted_at, participant_id)
+          VALUES (?, ?, ?, ?, 'SUBMITTED', now(), ?)
+          """,
+          applicationId,
+          spaceId,
+          eventId,
+          formId,
+          id);
+      applications.put(id, applicationId);
+      if (transport != null) {
+        jdbc.update(
+            """
+            INSERT INTO answers (id, space_id, event_id, application_id, field_id, value)
+            VALUES (?, ?, ?, ?, ?, ?::jsonb)
+            """,
+            UUID.randomUUID(),
+            spaceId,
+            eventId,
+            applicationId,
+            transportField,
+            transport);
+      }
+      return new Person(id, ParticipantSessions.open(jdbc, spaceId, eventId, id));
+    }
+  }
+
+  @SuppressWarnings("unused")
+  private static List<String> names(JsonNode list) {
+    List<String> out = new ArrayList<>();
+    list.forEach(item -> out.add(item.get("name").asString()));
+    return out;
+  }
+}

@@ -15,6 +15,7 @@ public record ParticipantUpdates(
     long notices,
     long group,
     long rooms,
+    long rides,
     long mealOrder,
     long checkIn,
     long application,

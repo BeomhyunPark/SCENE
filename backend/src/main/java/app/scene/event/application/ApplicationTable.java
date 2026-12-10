@@ -19,6 +19,9 @@ import tools.jackson.databind.JsonNode;
  * <p>{@code roomPublishedAt} is the latest room publication's time (G5 #460, DEC-085 §10), or null
  * before the first one; each row's {@code room} is from that publication, never the working copy.
  *
+ * <p>{@code ridePublishedAt} is the latest ride publication's time (DEC-113 §12), or null; each
+ * row's {@code ride} is from that publication.
+ *
  * <p>{@code withdrawn} lists the withdrawn applicants apart from {@code rows} (DEC-084 §9), so no
  * count of the screen includes them; the screen hides them until asked.
  */
@@ -30,7 +33,8 @@ public record ApplicationTable(
     List<Row> rows,
     List<Slot> slots,
     List<Withdrawn> withdrawn,
-    Instant roomPublishedAt) {
+    Instant roomPublishedAt,
+    Instant ridePublishedAt) {
 
   /**
    * A participant whose latest revision is withdrawn, newest withdraw first. {@code previousGroup}
@@ -83,7 +87,8 @@ public record ApplicationTable(
    * state now ({@code LODGING}, {@code NOT_LODGING}, {@code UNKNOWN}, the room board's rule), so a
    * blank room can be told apart from "숙박 안 함". {@code arrival} is the arrival standing of the 현장
    * 운영 roster ({@link ArrivalRoster}, the same value as the roster item's), so the table says 도착,
-   * 미도착 or 도착 예정 like the roster; null when the form has no slots.
+   * 미도착 or 도착 예정 like the roster; null when the form has no slots. {@code ride} is the published
+   * vehicle, null before publication or when unassigned.
    */
   public record Row(
       UUID applicationId,
@@ -100,10 +105,14 @@ public record ApplicationTable(
       boolean addedByOperator,
       Room room,
       Lodging lodging,
-      ArrivalRoster.Arrival arrival) {}
+      ArrivalRoster.Arrival arrival,
+      Ride ride) {}
 
   /** A room of the latest room publication (DEC-085 §10). */
   public record Room(UUID roomId, String name) {}
+
+  /** A vehicle of the latest ride publication (DEC-113 §12). */
+  public record Ride(UUID rideId, String name) {}
 
   /**
    * One meal or worship slot of the form setup, the same as the group board's {@code slots[]} item

@@ -17,10 +17,17 @@ import app.scene.event.feed.FeedVersions;
  *       it stays off; the key stays in the answer so screens need no change when it comes back.
  * </ol>
  *
- * I5 adds the operator's stored choice in front of rule 1; the answer shape stays.
+ * Rides (DEC-113 §10) follow rule 2 only: no event type turns them on before a publication.
+ *
+ * <p>I5 adds the operator's stored choice in front of rule 1; the answer shape stays.
  */
 public record ParticipantFeatures(
-    boolean schedule, boolean notices, boolean groups, boolean rooms, boolean mealOrder) {
+    boolean schedule,
+    boolean notices,
+    boolean groups,
+    boolean rooms,
+    boolean rides,
+    boolean mealOrder) {
 
   public static ParticipantFeatures of(String eventType, FeedVersions versions) {
     boolean all =
@@ -30,6 +37,7 @@ public record ParticipantFeatures(
         true,
         all || versions.groups() > 0,
         all || versions.rooms() > 0,
+        versions.rides() > 0,
         versions.mealOrder() > 0);
   }
 }

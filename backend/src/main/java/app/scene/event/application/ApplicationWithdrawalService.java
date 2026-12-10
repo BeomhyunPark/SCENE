@@ -20,6 +20,7 @@ import app.scene.event.participant.ParticipantPins;
 import app.scene.event.participant.ParticipantRepository;
 import app.scene.event.participant.ParticipantSelf;
 import app.scene.event.participant.ParticipantSessionRepository;
+import app.scene.event.ride.RideService;
 import app.scene.event.room.RoomService;
 import app.scene.space.EventUserPermissionRepository;
 import java.security.SecureRandom;
@@ -77,6 +78,7 @@ public class ApplicationWithdrawalService {
   private final ApplicationStatusChanges statuses;
   private final GroupService groups;
   private final RoomService rooms;
+  private final RideService rides;
   private final ParticipantRepository participants;
   private final ParticipantSessionRepository sessions;
   private final ParticipantPins pins;
@@ -96,6 +98,7 @@ public class ApplicationWithdrawalService {
       ApplicationStatusChanges statuses,
       GroupService groups,
       RoomService rooms,
+      RideService rides,
       ParticipantRepository participants,
       ParticipantSessionRepository sessions,
       ParticipantPins pins,
@@ -112,6 +115,7 @@ public class ApplicationWithdrawalService {
     this.statuses = statuses;
     this.groups = groups;
     this.rooms = rooms;
+    this.rides = rides;
     this.participants = participants;
     this.sessions = sessions;
     this.pins = pins;
@@ -273,9 +277,9 @@ public class ApplicationWithdrawalService {
 
   /**
    * The side effects of a withdraw, the same for an operator and the participant (DEC-084 §4, §10):
-   * the status flip, the group and room assignments with a {@code WITHDRAWN} history row each,
-   * every session of the participant, the optional unusable number, and the history row with the
-   * event. The caller holds the event lock and the participant lock, and has checked the row is
+   * the status flip, the group, room and vehicle assignments with a {@code WITHDRAWN} history row
+   * each, every session of the participant, the optional unusable number, and the history row with
+   * the event. The caller holds the event lock and the participant lock, and has checked the row is
    * {@code SUBMITTED}. Returns the removed group assignment.
    */
   private Optional<GroupService.RemovedAssignment> apply(
@@ -290,6 +294,7 @@ public class ApplicationWithdrawalService {
     Optional<GroupService.RemovedAssignment> removed =
         groups.removeWithdrawn(spaceId, eventId, participantId, change.actorUserId(), now);
     rooms.removeWithdrawn(spaceId, eventId, participantId, change.actorUserId(), now);
+    rides.removeWithdrawn(spaceId, eventId, participantId, change.actorUserId(), now);
     sessions.deleteByParticipant(spaceId, eventId, participantId, null);
     if (blockReapply) {
       participants.updatePin(

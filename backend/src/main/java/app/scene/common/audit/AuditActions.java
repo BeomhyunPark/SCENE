@@ -96,6 +96,12 @@ public final class AuditActions {
   public static final String ROOMS_PUBLISHED = "ROOMS_PUBLISHED";
 
   /**
+   * A ride (vehicle) publication {@code PUBLISHED} (DEC-113): counts only. Assignment edits go to
+   * {@code ride_assignment_logs}. No name or phone.
+   */
+  public static final String RIDES_PUBLISHED = "RIDES_PUBLISHED";
+
+  /**
    * Schedule publication (#435, DEC-081). Details are {@code publicationId}, {@code boardVersion},
    * {@code added}, {@code changed}, {@code removed} (counts), {@code notify}, and {@code
    * notifiedCount}. Not written for {@code ALREADY_PUBLISHED}. Item edits are not audited.

@@ -159,7 +159,8 @@ class ApplicationExportHttpIT {
             "메모",
             "공식",
             "옛 질문 (숨김)",
-            "방");
+            "방",
+            "차량");
     assertThat(rows.get(1))
         .containsExactly(
             "2026. 12. 15. 12:00",
@@ -175,6 +176,7 @@ class ApplicationExportHttpIT {
             "첫 줄, 쉼표\n둘째 줄 \"따옴표\"",
             "'=HYPERLINK(\"http://x\",\"y\")",
             "숨긴답",
+            "",
             "");
     assertThat(rows.get(2))
         .containsExactly(
@@ -190,6 +192,7 @@ class ApplicationExportHttpIT {
             "동의 안 함",
             "",
             "'+82 @x",
+            "",
             "",
             "");
     assertThat(text).contains("\"첫 줄, 쉼표\n둘째 줄 \"\"따옴표\"\"\"");
@@ -309,7 +312,7 @@ class ApplicationExportHttpIT {
     Held formless = openEvent("Formless owner");
     MockHttpServletResponse none = download(formless.owner, formless.eventId, "req-formless");
     assertThat(none.getStatus()).isEqualTo(200);
-    assertThat(parse(csv(none))).containsExactly(List.of("제출 시각", "방"));
+    assertThat(parse(csv(none))).containsExactly(List.of("제출 시각", "방", "차량"));
   }
 
   @Test
