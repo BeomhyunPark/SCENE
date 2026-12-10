@@ -21,6 +21,8 @@ export const queryKeys = {
   aiCredits: (eventId: string) => ["events", eventId, "ai-credits"] as const,
   taskSuggest: ["task-suggest"] as const,
   retrospective: (eventId: string) => ["events", eventId, "retrospective"] as const,
+  /** 개인정보 삭제 state of an ended event (DEC-113). */
+  privacyCleanup: (eventId: string) => ["events", eventId, "privacy-cleanup"] as const,
   /** Every task list and detail of an event, e.g. after an operator removal clears assignees. */
   allTasks: (eventId: string) => ["events", eventId, "tasks"] as const,
   tasks: (eventId: string, page: number) => ["events", eventId, "tasks", page] as const,

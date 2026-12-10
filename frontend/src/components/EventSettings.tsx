@@ -7,6 +7,7 @@ import { EventInfoForm } from "./EventInfoForm";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { useEventOwner } from "./useEventOwner";
+import { PrivacyZone } from "./PrivacyZone";
 import "./EventFlow.css";
 import { RetryButton } from "./RetryButton";
 import { EventStartButton } from "./EventStartButton";
@@ -90,6 +91,9 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
           <ButtonLink variant="secondary" size={40} to={`/events/${event.eventId}/retrospective`}>
             회고 보기
           </ButtonLink>
+        ) : null}
+        {!owner.isPending && !owner.isError && owner.isOwner && (status === "ENDED" || status === "ARCHIVED") ? (
+          <PrivacyZone eventId={event.eventId} />
         ) : null}
       </div>
     </OperatorShell>
