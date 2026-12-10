@@ -52,12 +52,17 @@ export function useRosterSheet({
   findRow: (rowKey: string) => TableRow | undefined;
 }) {
   const queryClient = useQueryClient();
+  /** Saved sheets written into the cache so far: a read that sees this change was overtaken by a save. */
+  const saves = useRef(0);
   const sheet = useQuery({
     queryKey: queryKeys.rosterSheet(eventId),
-    // A read that started before a save can answer after it (#1030): an older version than the one
-    // shown would bring back cells already saved over, so it is dropped until the next read.
+    // A read that started before a save can answer after it (#1030) and would bring back cells already
+    // saved over. Only such a read is dropped, when it is older than the saved sheet; any other read is
+    // taken as is, so a sheet the privacy cleanup removed (version 0 again) shows empty.
     queryFn: async ({ signal }) => {
+      const savesBefore = saves.current;
       const read = await getRosterSheet(eventId, signal);
+      if (saves.current === savesBefore) return read;
       const shown = queryClient.getQueryData<RosterSheet>(queryKeys.rosterSheet(eventId));
       return shown && shown.version > read.version ? shown : read;
     },
@@ -105,6 +110,7 @@ export function useRosterSheet({
       void enqueue(async () => {
         try {
           const saved = await applyRosterSheetOps(eventId, ops);
+          saves.current += 1;
           queryClient.setQueryData(queryKeys.rosterSheet(eventId), saved);
         } catch (error) {
           setNotice(sheetFailure(error));

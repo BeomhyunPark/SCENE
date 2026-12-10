@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { ApplicationTable } from "../../api/applications";
 import { createQueryClient } from "../../api/queryClient";
 import { queryKeys } from "../../api/queryKeys";
+import { EMPTY_SHEET } from "../../api/rosterSheet";
 import { login } from "../../api/session";
 import { localEvent, localUsers } from "../../mocks/fixtures/seed";
 import { readRosterSheet } from "../../mocks/rosterSheetStore";
@@ -50,5 +51,25 @@ describe("useRosterSheet and the 20-second read (#1030)", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
     expect(result.current.doc.columns.map((column) => column.label)).toContain("입금");
+  });
+
+  it("shows the empty sheet the server reads after a privacy cleanup cleared it, even though its version is lower", async () => {
+    await login({ userId: OWNER });
+    const client = createQueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => useRosterSheet({ eventId: EVENT, table: TABLE, mayWrite: true, findRow: () => undefined }), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => {
+      result.current.addColumn(null, "메모");
+    });
+    await waitFor(() => expect(result.current.saving).toBe(false));
+    expect(result.current.doc.columns.map((column) => column.label)).toContain("메모");
+
+    // The cleanup removes the stored sheet: the next read is the empty sheet at version 0.
+    server.use(http.get("/api/v1/operator/events/:eventId/roster-sheet", () => HttpResponse.json(EMPTY_SHEET)));
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["events", EVENT] });
+    });
+    await waitFor(() => expect(result.current.doc.columns).toHaveLength(0));
   });
 });
