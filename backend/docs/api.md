@@ -4176,7 +4176,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 ## 인쇄본
 
-[DEC-113](../../docs/product/PRODUCT_DECISIONS.md), [#960](https://github.com/BeomhyunPark/SCENE/issues/960)(로드맵 J11). 운영자 세션 쿠키. 새 테이블이 없고 쓰는 것도 없다. 컨트롤러는 `event/printout/PrintoutController`다. 일정표는 이 경로가 아니라 기존 [`GET …/schedule/published`](#일정표)를 쓴다.
+[DEC-114](../../docs/product/PRODUCT_DECISIONS.md), [#960](https://github.com/BeomhyunPark/SCENE/issues/960)(로드맵 J11). 운영자 세션 쿠키. 새 테이블이 없고 쓰는 것도 없다. 컨트롤러는 `event/printout/PrintoutController`다. 일정표는 이 경로가 아니라 기존 [`GET …/schedule/published`](#일정표)를 쓴다.
 
 ### GET /api/v1/operator/events/{eventId}/printout
 
