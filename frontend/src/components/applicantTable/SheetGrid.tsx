@@ -2452,32 +2452,35 @@ function DataCell({
     return (
       <td {...common}>
         {input}
-        <span className="roster__avatar" aria-hidden="true">
-          {[...text.replace(/^\d+\s+/, "")][0] ?? "?"}
+        {/* In a narrow cell the name shortens, never the leader star or the 수정됨 / 직접 추가 tags. */}
+        <span className="sheet-person">
+          <span className="roster__avatar" aria-hidden="true">
+            {[...text.replace(/^\d+\s+/, "")][0] ?? "?"}
+          </span>
+          <Link
+            tabIndex={-1}
+            draggable={false}
+            to={`/events/${eventId}/participants/${row.applicationId}`}
+            className={row.group?.leader ? "roster__name--leader" : undefined}
+            onClick={(event) => {
+              // Shift+click extends the range instead of opening a new window.
+              if (event.shiftKey) event.preventDefault();
+            }}
+          >
+            {text}
+          </Link>
+          {row.group?.leader ? <LeaderMark /> : null}
+          {isEdited(row) ? (
+            <span className="roster__tag roster__tag--edited" title={editedText(row)}>
+              수정됨
+            </span>
+          ) : null}
+          {isAdded(row) ? (
+            <span className="roster__tag roster__tag--edited roster__tag--added" title="운영자가 직접 추가한 참가자">
+              직접 추가
+            </span>
+          ) : null}
         </span>
-        <Link
-          tabIndex={-1}
-          draggable={false}
-          to={`/events/${eventId}/participants/${row.applicationId}`}
-          className={row.group?.leader ? "roster__name--leader" : undefined}
-          onClick={(event) => {
-            // Shift+click extends the range instead of opening a new window.
-            if (event.shiftKey) event.preventDefault();
-          }}
-        >
-          {text}
-        </Link>
-        {row.group?.leader ? <LeaderMark /> : null}
-        {isEdited(row) ? (
-          <span className="roster__tag roster__tag--edited" title={editedText(row)}>
-            수정됨
-          </span>
-        ) : null}
-        {isAdded(row) ? (
-          <span className="roster__tag roster__tag--edited" title="운영자가 직접 추가한 참가자">
-            직접 추가
-          </span>
-        ) : null}
         {fillHandle}
       </td>
     );
