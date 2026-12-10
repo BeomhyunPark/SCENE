@@ -168,6 +168,7 @@ class ApplicationSummaryHttpIT {
             "eventStatus",
             "formId",
             "fromSetup",
+            "peopleVisible",
             "total",
             "attendance",
             "gender",

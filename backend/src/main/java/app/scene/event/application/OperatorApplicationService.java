@@ -218,7 +218,8 @@ public class OperatorApplicationService {
 
   /**
    * Effective {@code EVENT_READ}, or an active space owner or admin. This does not insert an
-   * operator row. The counts of the summary (#251) and the meals use it: they carry no answers.
+   * operator row. The summary (#251) and the meals use it; the summary's name lists also need
+   * {@link #mayReadApplicants}.
    */
   boolean mayRead(EventAccessGate.Opened opened, UUID actorId) {
     if (allows(opened, actorId, Permission.EVENT_READ)) {
