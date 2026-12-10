@@ -191,7 +191,7 @@ function GroupedRows<T extends { eventId: string; lifecycleStatus: string; name:
 }: {
   items: T[];
   row: (event: T) => ReactNode;
-  /** Organization admins only (#888): a "⋯" menu with 삭제 on each ended row. */
+  /** Organization admins only (#888): a "⋯" menu with 삭제 on each row that is not running: preparing (#905), ended or archived. */
   onDelete?: (event: T) => void;
 }) {
   const open = items.filter((event) => !lifecycleClosed(event.lifecycleStatus));
@@ -202,7 +202,7 @@ function GroupedRows<T extends { eventId: string; lifecycleStatus: string; name:
       {group.map((event) => (
         <li key={event.eventId} className="event-list__item">
           {row(event)}
-          {onDelete && lifecycleClosed(event.lifecycleStatus) ? (
+          {onDelete && event.lifecycleStatus !== "ACTIVE" ? (
             <span className="event-list__row-menu">
               <RowMenu label={`${event.name} 메뉴`} items={[{ label: "삭제", danger: true, onSelect: () => onDelete(event) }]} />
             </span>

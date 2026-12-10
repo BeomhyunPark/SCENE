@@ -2,9 +2,9 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="app.scene.space.plan.SpacePlanMapper">
-  <!-- #889. Ended and archived events do not count toward a plan. -->
+  <!-- #889. Ended, archived and trashed (#905) events do not count toward a plan. -->
   <select id="countActiveEvents" resultType="long">
     SELECT count(*) FROM events
-    WHERE space_id = #{spaceId} AND lifecycle_status IN ('DRAFT', 'ACTIVE')
+    WHERE space_id = #{spaceId} AND lifecycle_status IN ('DRAFT', 'ACTIVE') AND deleted_at IS NULL
   </select>
 </mapper>

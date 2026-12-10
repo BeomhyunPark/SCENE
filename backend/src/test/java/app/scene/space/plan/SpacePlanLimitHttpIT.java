@@ -56,6 +56,21 @@ class SpacePlanLimitHttpIT {
     s.create(s.owner, "둘째 행사").andExpect(status().isCreated());
   }
 
+  /** #905: a deleted preparing event frees the slot, and bringing it back needs the slot again. */
+  @Test
+  void aTrashedPreparingEventFreesTheSlotAndRestoreNeedsItAgain() throws Exception {
+    java.util.UUID draft = s.event("DRAFT");
+    s.create(s.owner, "둘째 행사").andExpect(status().isConflict());
+
+    s.trash(s.admin, draft).andExpect(status().isNoContent());
+    s.plan(s.owner).andExpect(jsonPath("$.activeEvents").value(0));
+    s.create(s.owner, "둘째 행사").andExpect(status().isCreated());
+
+    s.restore(s.admin, draft)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PLAN_LIMIT_REACHED"));
+  }
+
   @Test
   void badBodyIsReportedBeforeTheLimit() throws Exception {
     s.event("ACTIVE");

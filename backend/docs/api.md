@@ -351,8 +351,8 @@ curl -sS \
 
 조직 OWNER·ADMIN(행사를 만들 수 있는 사람)만 쓴다. 조직에 없는 사람은 404 `RESOURCE_NOT_FOUND`, 떠난 멤버는 403 `NOT_A_MEMBER`, 그 밖의 멤버(행사 OWNER 포함)는 403 `FORBIDDEN`이다. 휴지통에 든 행사는 목록·상세·하위 경로·참가자 경로·입장 코드에서 모두 404로 빠진다.
 
-- `DELETE /api/v1/operator/events/{eventId}`: 종료(`ENDED`)·보관(`ARCHIVED`) 행사만 휴지통으로 보낸다. 204, 본문 없음. 준비·진행 중이면 409 `INVALID_STATE_TRANSITION`. 감사 로그 `EVENT_TRASHED`.
-- `POST /api/v1/operator/events/{eventId}/restore`: 휴지통에서 되살린다. 204. 휴지통에 없으면 404. 감사 로그 `EVENT_RESTORED`.
+- `DELETE /api/v1/operator/events/{eventId}`: 준비 중(`DRAFT`, #905)·종료(`ENDED`)·보관(`ARCHIVED`) 행사를 휴지통으로 보낸다. 204, 본문 없음. 진행 중(`ACTIVE`)이면 409 `INVALID_STATE_TRANSITION`. 감사 로그 `EVENT_TRASHED`.
+- `POST /api/v1/operator/events/{eventId}/restore`: 휴지통에서 되살린다. 204. 휴지통에 없으면 404. 준비 중 행사는 준비 중으로 돌아오며, 플랜 한도를 켠 조직이 한도에 차 있으면 409 `PLAN_LIMIT_REACHED`. 휴지통의 행사는 플랜의 진행 행사 수에 들지 않는다. 감사 로그 `EVENT_RESTORED`.
 - `GET /api/v1/operator/spaces/{spaceId}/events/trash`: `{ "items": [{ "eventId", "name", "deletedAt", "purgeAt" }] }`, 넣은 순서. `purgeAt`은 `deletedAt` + 30일.
 
 30일이 지난 행사는 한 시간마다 도는 작업이 신청서·명단·조·방·업무 등 행사에 딸린 행과 함께 영구 삭제하고 감사 로그 `EVENT_PURGED`(행위자는 휴지통에 넣은 사람)를 남긴다. 감사 로그와 AI 사용량은 남긴다.

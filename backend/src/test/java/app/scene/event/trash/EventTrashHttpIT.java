@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.scene.common.audit.AuditActions;
 import app.scene.common.web.RequestIdFilter;
+import app.scene.space.plan.SpacePlanMapper;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.sql.Timestamp;
@@ -34,7 +35,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-/** #888: an ended event goes to the trash, comes back, and is deleted for good after 30 days. */
+/** #888, #905: a preparing or ended event goes to the trash, comes back, and is deleted for good after 30 days. */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
 class EventTrashHttpIT {
@@ -48,6 +49,7 @@ class EventTrashHttpIT {
   @Autowired JdbcTemplate jdbc;
   @Autowired EventPurgeJob job;
   @Autowired Clock clock;
+  @Autowired SpacePlanMapper plans;
 
   MockMvc mvc;
 
@@ -108,12 +110,47 @@ class EventTrashHttpIT {
   }
 
   @Test
-  void aRunningOrPreparingEventIsRefused() throws Exception {
-    for (String lifecycle : List.of("ACTIVE", "DRAFT")) {
-      Fixture fx = seed(lifecycle);
-      problem(write(delete(event(fx.eventId)), login(fx.adminId)), 409, "INVALID_STATE_TRANSITION");
-      assertThat(deletedBy(fx)).isNull();
-    }
+  void aRunningEventIsRefused() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    problem(write(delete(event(fx.eventId)), login(fx.adminId)), 409, "INVALID_STATE_TRANSITION");
+    assertThat(deletedBy(fx)).isNull();
+  }
+
+  /** #905: a mistaken preparing event can be deleted, comes back preparing, and frees its plan slot. */
+  @Test
+  void aPreparingEventGoesToTheTrashAndComesBackPreparing() throws Exception {
+    Fixture fx = seed("DRAFT");
+    Cookie admin = login(fx.adminId);
+    assertThat(planCount(fx)).isEqualTo(1);
+
+    mvc.perform(write(delete(event(fx.eventId)), admin)).andExpect(status().isNoContent());
+
+    assertThat(deletedBy(fx)).isEqualTo(fx.adminId);
+    assertThat(auditCount(fx, AuditActions.EVENT_TRASHED)).isEqualTo(1);
+    assertThat(planCount(fx)).isZero();
+    mvc.perform(get(event(fx.eventId)).cookie(admin)).andExpect(status().isNotFound());
+    mvc.perform(get(trash(fx.spaceId)).cookie(admin))
+        .andExpect(jsonPath("$.items.length()").value(1));
+
+    mvc.perform(write(post(event(fx.eventId) + "/restore"), admin))
+        .andExpect(status().isNoContent());
+
+    assertThat(deletedBy(fx)).isNull();
+    assertThat(planCount(fx)).isEqualTo(1);
+    mvc.perform(get(event(fx.eventId)).cookie(admin)).andExpect(status().isOk());
+    assertThat(lifecycle(fx)).isEqualTo("DRAFT");
+  }
+
+  @Test
+  void aTrashedPreparingEventIsDeletedForGoodAfterThirtyDays() throws Exception {
+    Fixture fx = seed("DRAFT");
+    mvc.perform(write(delete(event(fx.eventId)), login(fx.adminId))).andExpect(status().isNoContent());
+    trashedAt(fx, clock.instant().minus(Duration.ofDays(30)).minusSeconds(1));
+
+    job.purgeDue();
+
+    assertThat(eventCount(fx)).isZero();
+    assertThat(auditCount(fx, AuditActions.EVENT_PURGED)).isEqualTo(1);
   }
 
   @Test
@@ -329,6 +366,15 @@ class EventTrashHttpIT {
   private UUID deletedBy(Fixture fx) {
     return jdbc.queryForObject(
         "SELECT deleted_by FROM events WHERE id = ?", UUID.class, fx.eventId);
+  }
+
+  private long planCount(Fixture fx) {
+    return plans.countActiveEvents(fx.spaceId);
+  }
+
+  private String lifecycle(Fixture fx) {
+    return jdbc.queryForObject(
+        "SELECT lifecycle_status FROM events WHERE id = ?", String.class, fx.eventId);
   }
 
   private int eventCount(Fixture fx) {
