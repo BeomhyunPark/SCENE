@@ -75,7 +75,9 @@ describe("명찰 편집기", () => {
     render(<Host />);
     addInfo("이름");
     const name = texts()[0];
-    expect(name).toMatchObject({ text: "{이름}", fit: true, x: 8.4, w: 88.2 });
+    expect(name).toMatchObject({ text: "{이름}", fit: true, x: 8.4, w: 88.2, letterSpacing: 0.3, lineHeight: 1.2 });
+    // Tall enough that a two-letter name (about 2.1 em wide, lines 1.2 em) fills the width instead of stopping at the height.
+    expect(name.h).toBeCloseTo((88.2 / 2.1) * 1.2, 1);
     const safe = canvas().querySelector(".nte-overlay__safe") as HTMLElement;
     expect(safe.style.left).toBe("3mm");
     expect(safe.style.width).toBe("99mm");
@@ -191,5 +193,20 @@ describe("명찰 편집기", () => {
     const tt = latestOf().front.elements[0];
     expect(tt.x + tt.w).toBeLessThanOrEqual(90);
     expect(tt.y + tt.h).toBeLessThanOrEqual(55);
+  });
+
+  it("scales from the size before typing, so a passing small value does not squeeze the elements", () => {
+    render(<Host />);
+    addInfo("이름");
+    fireEvent.keyDown(canvas().closest(".nte") as HTMLElement, { key: "Escape" });
+    const before = texts()[0];
+    const width = screen.getByLabelText("폭(mm)");
+    // "1" → "12" → "120": the first two are pulled up to the 30 mm minimum on the way.
+    for (const typed of ["1", "12", "120"]) fireEvent.change(width, { target: { value: typed } });
+    fireEvent.blur(width);
+    const after = texts()[0];
+    expect(latestOf().card.widthMm).toBe(120);
+    expect(after.w).toBeCloseTo((before.w * 120) / 105, 1);
+    expect(after.size).toBe(before.size);
   });
 });

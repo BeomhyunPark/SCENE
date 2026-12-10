@@ -54,7 +54,7 @@ function MembersBody({ spaceId, spaceName, canInvite }: { spaceId: string; space
         spaceId={spaceId}
         action={
           canInvite ? (
-            <Button type="button" variant="primary" size={32} className="event-home__head-action" onClick={() => setInviting(true)}>
+            <Button type="button" variant="primary" size={40} className="event-home__head-action" onClick={() => setInviting(true)}>
               <PlusIcon />
               멤버 초대
             </Button>

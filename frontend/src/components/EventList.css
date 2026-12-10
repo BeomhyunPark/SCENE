@@ -67,6 +67,19 @@
   white-space: nowrap;
 }
 
+/* The invitation lines, one per line like the notice on /find-organization. */
+.event-list__empty-copy.event-list__empty-copy--lines {
+  max-width: none;
+  white-space: pre-line;
+}
+
+.event-list__empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
 /* One bound list: a single border and fill, rows split by hairlines, no gap between them. */
 .event-list__rows {
   display: flex;
@@ -292,13 +305,14 @@
     align-self: center;
   }
 
+  /* The dates always show in full; a long place gives way and ends in an ellipsis. */
   .event-list__row-date {
-    min-width: 0;
+    flex: none;
   }
 
   .event-list__row-place:not(:empty) {
-    flex: none;
-    max-width: 50%;
+    flex: 0 1 auto;
+    min-width: 0;
   }
 
   .event-list__row-date:not(:empty) + .event-list__row-place:not(:empty)::before {

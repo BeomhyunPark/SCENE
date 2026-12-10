@@ -229,7 +229,7 @@ describe("room board (G3 #458)", () => {
     expect(within(dialog).getByRole("radio", { name: "사람만 빼기" })).toBeChecked();
     // Rooms have no leaders: no leader choice here.
     expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(dialog).toHaveTextContent("2명이 미배정이 돼요.");
+    expect(dialog).toHaveTextContent("2명이 미배정이 돼요. 공개한 숙소는 다시 공개하기 전까지 그대로 보여요.");
     fireEvent.click(within(dialog).getByRole("button", { name: "초기화" }));
     expect(await findNotice("2명을 미배정으로 뺐어요.")).toBeInTheDocument();
     expect(roomOf(EVENT, person("94 김하늘").participantId)).toBeNull();

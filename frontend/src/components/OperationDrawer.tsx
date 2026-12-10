@@ -335,7 +335,7 @@ export function OperationDrawer({
                 {memoBlocked ??
                   (row.operation.version > 0 && row.operation.updatedAt
                     ? `마지막 저장 ${formatSubmittedAt(row.operation.updatedAt)}${row.operation.updatedByDisplayName ? ` · ${row.operation.updatedByDisplayName}` : ""}`
-                    : "운영자만 봐요. 참가자와 CSV에는 나가지 않아요.")}
+                    : "운영자만 봐요. 참가자에게는 보이지 않아요.")}
               </span>
               <span id={`${memoId}-count`}>
                 {memoLength.toLocaleString("ko-KR")} / {OPERATION_MEMO_MAX.toLocaleString("ko-KR")}자

@@ -72,7 +72,7 @@ export function ParticipantCheckIn({ eventId, watch }: { eventId: string; watch:
         <>
           <QrCode value={data.code} />
           <p className="participant-gate__body">
-            {data.checkedIn ? "다시 보여 줄 필요는 없어요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
+            {data.checkedIn ? "떠날 때 접수처에 이 QR을 다시 보여 주세요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
           </p>
         </>
       ) : (

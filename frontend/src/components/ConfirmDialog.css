@@ -21,6 +21,8 @@
 .confirm-dialog__panel--portrait {
   box-sizing: border-box;
   width: min(600px, 100%, calc((100dvh - 48px) * 3 / 4));
+  /* 안쪽이 넓어도 휴대폰 화면 밖으로 밀려 나가지 않게 (조 크게 보기). */
+  min-width: 0;
   aspect-ratio: 3 / 4;
   max-height: calc(100dvh - 48px);
 }

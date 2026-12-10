@@ -1254,6 +1254,13 @@ body.event-groups--dragging {
   bottom: calc(96px + var(--operator-bottom-nav-space, 0px));
 }
 
+/* 휴대폰: 고른 사람 막대가 두 줄로 접혀 더 높다. 알림은 그 위로 완전히 올라간다. */
+@media (max-width: 1023px) {
+  .event-groups__toast-dock--raised {
+    bottom: calc(148px + var(--operator-bottom-nav-space, 0px));
+  }
+}
+
 .event-groups__toast {
   display: flex;
   align-items: center;
@@ -1358,7 +1365,8 @@ body.event-groups--dragging {
 
 .event-groups__pool-card--card .event-groups__pill-name .event-groups__name {
   overflow: visible;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .event-groups__pool-card--card .event-groups__pool-slots {
@@ -1414,6 +1422,33 @@ body.event-groups--dragging {
 
 .event-groups__detail .event-groups__meta {
   padding-left: 5px;
+  overflow-wrap: anywhere;
+}
+
+/* 크게 보기: 긴 이름·소속은 자르지 않고 줄을 바꿔 모두 보인다. */
+.event-groups__detail .event-groups__pill-name {
+  max-width: 100%;
+}
+
+.event-groups__detail .event-groups__pill-name .event-groups__name {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* 휴대폰: 이름 줄 아래로 참석 막대를 내려 막대와 날짜 머리가 창 폭을 다 쓴다. */
+@media (max-width: 599px) {
+  .event-groups__detail-table {
+    --member-lead: 0px;
+  }
+
+  .event-groups__detail .event-groups__member {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .event-groups__detail .event-groups__member-lead {
+    align-items: flex-start;
+  }
 }
 
 .event-groups__detail .event-groups__slot-day-wide {

@@ -34,7 +34,7 @@ function findOption(options: readonly FieldOption[], text: string): FieldOption 
 export function answerChoices(column: TableColumn): string[] {
   if (column.answerType === "YES_NO") {
     const consent = column.config.style === "CONSENT";
-    return [column.config.yesLabel || (consent ? "동의함" : "예"), column.config.noLabel || (consent ? "동의 안 함" : "아니오")];
+    return [column.config.yesLabel || (consent ? "동의함" : "예"), column.config.noLabel || (consent ? "동의 안 함" : "아니요")];
   }
   return (column.config.options ?? []).filter((option) => !option.hidden).map(optionText);
 }

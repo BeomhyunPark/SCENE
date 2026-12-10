@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventDateRange, formatPublishedAt, lifecycleTone, readAtLabel } from "./eventFormat";
+import { eventDateRange, formatPublishedAt, lifecycleTone, readAtLabel, trashDaysLeft } from "./eventFormat";
 
 describe("eventDateRange", () => {
   it("writes a range the way Figma S13 does", () => {
@@ -41,5 +41,21 @@ describe("readAtLabel (#656)", () => {
   it("says the clock time the screen read, after midnight as 00", () => {
     const at = new Date(2026, 11, 7, 0, 2, 6).getTime();
     expect(readAtLabel(at)).toBe("00:02 기준");
+  });
+});
+
+describe("trashDaysLeft", () => {
+  const opened = Date.parse("2026-12-10T00:00:00Z");
+
+  it("counts whole days from when the list opened", () => {
+    expect(trashDaysLeft({ deletedAt: "2026-12-01T00:00:00Z", purgeAt: "2026-12-31T00:00:00Z" }, opened)).toBe(21);
+  });
+
+  it("reads 30 days for an event trashed after the list opened (#888)", () => {
+    expect(trashDaysLeft({ deletedAt: "2026-12-10T00:05:00Z", purgeAt: "2027-01-09T00:05:00Z" }, opened)).toBe(30);
+  });
+
+  it("never reads below one day", () => {
+    expect(trashDaysLeft({ deletedAt: "2026-11-10T00:00:00Z", purgeAt: "2026-12-09T23:00:00Z" }, opened)).toBe(1);
   });
 });

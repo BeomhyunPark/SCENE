@@ -1325,7 +1325,8 @@ class RoomHttpIT {
     assertThat(notificationsOf(d)).isEmpty();
     markAllRead(w);
 
-    // b moves to r2, c is taken out, d comes into r2, r1 is renamed; a only sees the rename.
+    // b moves to r2, c is taken out, d comes into r2 (first room: "정해졌어요", #805), r1 is renamed;
+    // a only sees the rename.
     assign(w, change(b.id, r1, r2), change(c.id, r2, null), change(d.id, null, r2));
     ok(
         write(
@@ -1335,7 +1336,7 @@ class RoomHttpIT {
     assertThat(notificationsOf(a)).containsExactly("숙소 정보가 바뀌었어요|301A호 · 본관 3층|" + r1);
     assertThat(notificationsOf(b)).containsExactly("숙소가 바뀌었어요|302호|" + r2);
     assertThat(notificationsOf(c)).containsExactly("숙소 배정이 바뀌었어요|숙소 화면에서 확인해 주세요|null");
-    assertThat(notificationsOf(d)).containsExactly("숙소가 바뀌었어요|302호|" + r2);
+    assertThat(notificationsOf(d)).containsExactly("숙소가 정해졌어요|302호|" + r2);
     markAllRead(w);
 
     // A capacity change alone notifies nobody; notify false notifies nobody at all.

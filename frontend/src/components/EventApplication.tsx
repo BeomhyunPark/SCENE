@@ -120,7 +120,7 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
         {notice ? (
           <p className="withdrawn__notice" role="status">
             {notice === "saved"
-              ? "고친 내용을 저장했어요. 참가자에게 알림이 갔어요. 집계·조 편성·식수·숙소·CSV가 고친 값을 따라가요."
+              ? "고친 내용을 저장했어요. 참가자에게 알림이 갔어요. 집계·조 편성·식수·숙소·엑셀 내려받기가 고친 값을 따라가요."
               : notice === "added"
                 ? "직접 추가한 참가자예요."
                 : "바뀐 답이 없어 그대로 두었어요."}
@@ -138,7 +138,7 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
             </p>
             <p className="withdrawn__reason">사유: {application.data.withdrawal?.reason ?? "사유 없음"}</p>
             <p className="withdrawn__lead">
-              집계·조 편성·체크인·CSV에서 빠져 있어요. 참가 현황의 "취소" 목록에서 되돌릴 수 있어요.
+              집계·조 편성·체크인·엑셀 내려받기에서 빠져 있어요. 참가 현황의 "취소" 목록에서 되돌릴 수 있어요.
             </p>
           </section>
         ) : null}

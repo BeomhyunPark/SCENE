@@ -6,6 +6,7 @@ import { login } from "../api/session";
 import { seedCheckIn } from "../mocks/checkInStore";
 import { localUsers } from "../mocks/fixtures/seed";
 import { setMealCountsNow } from "../mocks/mealCounts";
+import { DAY_REACHED, setStartDate } from "../mocks/operatorStore";
 import { tableApplications } from "../mocks/participantStore";
 import { RETREAT, seedRetreat } from "../test/summarySeed";
 
@@ -135,5 +136,23 @@ describe("현장 운영 도착 · 미도착 · 도착 예정", () => {
     await screen.findByRole("listitem", { name: "96 세찬" }, WAIT);
     await waitFor(() => expect(chips()).toEqual(["전체 3명", "미도착 2명", "도착 1명"]), WAIT);
     expect(badge("96 세찬")).toBe("미도착");
+  });
+});
+
+/** The event home's 현장 운영 cell says 미도착 with the chips' number, not every not-checked-in person. */
+describe("event home 현장 운영 cell", () => {
+  it("splits 도착 예정 out of 미도착 as the 현장 운영 chips do", async () => {
+    seedThree();
+    setMealCountsNow(new Date("2027-01-22T19:10:00+09:00"));
+    setStartDate(RETREAT, DAY_REACHED);
+    await login({ userId: OWNER });
+    render(
+      <MemoryRouter initialEntries={[`/events/${RETREAT}`]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    const cell = await screen.findByRole("link", { name: /^현장 운영.*미도착/ }, WAIT);
+    expect(cell).toHaveTextContent(/1 \/ 3\s*미도착 1 · 도착 예정 1$/);
   });
 });

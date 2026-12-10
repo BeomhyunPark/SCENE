@@ -24,8 +24,9 @@ export function dayLabel(date: string): string {
   return `${m}/${d}(${weekday})`;
 }
 
+/** Nothing before the schedule is published: the server sends the event's days even then, but there is no table yet. */
 export function timetableFrom(schedule: PublishedSchedule | null | undefined): TimetableData {
-  if (!schedule) return { days: [], items: [] };
+  if (!schedule || schedule.status !== "PUBLISHED") return { days: [], items: [] };
   return {
     days: schedule.days.map((day) => ({ day: day.day, label: dayLabel(day.date) })),
     items: schedule.items

@@ -451,18 +451,6 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
             <div className="task-detail__prop">
               <div className="task-detail__label-row">
                 <span className="task-detail__label">기간</span>
-                <AllDayCheck
-                  id={allDayId}
-                  checked={allDay}
-                  onChange={(next) => {
-                    const draft = withAllDay({ startDate, dueDate, startTime, dueTime }, next);
-                    setAllDay(next);
-                    setStartTime(draft.startTime);
-                    setDueTime(draft.dueTime);
-                    // 바로 저장한다(시각 칸과 같다). 종일을 켜면 시각을 지운다.
-                    saveDates({ startTime: draft.startTime, dueTime: draft.dueTime });
-                  }}
-                />
               </div>
               <span className="task-detail__value task-detail__period">{scheduleText(body)}</span>
             </div>

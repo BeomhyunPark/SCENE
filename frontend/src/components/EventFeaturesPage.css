@@ -142,6 +142,11 @@
 }
 
 .event-features__open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   color: var(--color-text-brand);
   font: var(--scene-label-m);
   text-decoration: none;

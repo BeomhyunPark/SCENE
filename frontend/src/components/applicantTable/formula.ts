@@ -177,6 +177,22 @@ export function tokenize(source: string): { tokens: Token[]; spans: [number, num
   return { tokens, spans };
 }
 
+/**
+ * A formula saved with brackets left open gets them closed, as spreadsheets do on Enter
+ * (`=SUM(J3:J5` → `=SUM(J3:J5)`). Anything else, or a formula with an open string, stays as typed.
+ */
+export function closeParens(text: string): string {
+  if (!text.startsWith("=")) return text;
+  let open = 0;
+  let quoted = false;
+  for (const ch of text.slice(1)) {
+    if (ch === '"') quoted = !quoted;
+    else if (!quoted && ch === "(") open++;
+    else if (!quoted && ch === ")") open = Math.max(0, open - 1);
+  }
+  return quoted || open === 0 ? text : text + ")".repeat(open);
+}
+
 // --- parser ---
 
 export type Node =

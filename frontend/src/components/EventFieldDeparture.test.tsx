@@ -116,10 +116,12 @@ describe("field 떠남 (#964)", () => {
     fireEvent.click(screen.getByRole("button", { name: "도착" }));
     const row = await rosterRow("95 한지우");
     await within(row).findByText("떠남", { selector: ".event-field__badge" }, WAIT);
-    fireEvent.click(within(row).getByRole("button", { name: "95 한지우 체크인 취소" }));
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "취소하기" }));
-    expect(await screen.findByText("95 한지우 님의 떠남을 먼저 취소해 주세요.", {}, WAIT)).toBeInTheDocument();
-    // A refusal about one person does not close the desk.
+    // The button is blocked before any dialog opens (#979).
+    const cancel = within(row).getByRole("button", { name: "95 한지우 체크인 취소" });
+    expect(cancel).toBeDisabled();
+    expect(cancel).toHaveAttribute("title", "떠남을 먼저 취소해 주세요.");
+    fireEvent.click(cancel);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "QR 스캔" })).toBeEnabled();
   });
 

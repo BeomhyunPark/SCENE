@@ -577,11 +577,60 @@ th[aria-sort="descending"] .roster__arrow {
   }
 }
 
-/* 휴대폰: 묶음의 세 도구가 한 줄에 들어가도록 칸 안쪽 여백만 줄인다(높이 40 그대로). */
+/*
+ * 휴대폰: 묶음의 도구(최대 4개)를 두 칸씩 두 줄로 놓아 이름이 잘리지 않게 한다(체크리스트 12-10 현황-68).
+ * 이웃 칸은 테두리 1px을 겹치고, 네 바깥 모서리만 둥글게 한다. 홀수 개면 마지막 칸이 한 줄을 채운다.
+ */
 @media (max-width: 480px) {
+  .roster__tool-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .roster__tool-group .scene-button-group__item + .scene-button-group__item {
+    margin-inline-start: 0;
+  }
+
+  .roster__tool-group .scene-button-group__item:nth-child(even) {
+    margin-inline-start: -1px;
+  }
+
+  .roster__tool-group .scene-button-group__item:nth-child(n + 3) {
+    margin-top: -1px;
+  }
+
+  .roster__tool-group .scene-button-group__item:nth-child(odd):last-child {
+    grid-column: 1 / -1;
+  }
+
   .roster__tool-group .scene-button {
     gap: 4px;
     padding-inline: 8px;
+  }
+
+  .roster__tool-group .scene-button-group__item :is(.scene-button, .scene-icon-button) {
+    border-radius: 0;
+  }
+
+  .roster__tool-group .scene-button-group__item:first-child :is(.scene-button, .scene-icon-button) {
+    border-start-start-radius: 8px;
+  }
+
+  .roster__tool-group .scene-button-group__item:nth-child(2) :is(.scene-button, .scene-icon-button),
+  .roster__tool-group .scene-button-group__item:only-child :is(.scene-button, .scene-icon-button) {
+    border-start-end-radius: 8px;
+  }
+
+  .roster__tool-group .scene-button-group__item:nth-child(odd):nth-last-child(-n + 2) :is(.scene-button, .scene-icon-button) {
+    border-end-start-radius: 8px;
+  }
+
+  .roster__tool-group .scene-button-group__item:last-child :is(.scene-button, .scene-icon-button) {
+    border-end-end-radius: 8px;
+  }
+
+  .roster__tool-group .scene-button-group__item:nth-child(odd):last-child :is(.scene-button, .scene-icon-button) {
+    border-end-start-radius: 8px;
   }
 }
 
