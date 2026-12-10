@@ -387,13 +387,19 @@ function Tile({ icon, label, onClick }: { icon: ReactNode; label: string; onClic
 
 /**
  * A new {이름} box: big, fitted to the width, with about 8% of the card's width left free on each side (the
- * reference tag), so a fitted name never runs to the cut edge.
+ * reference tag), so a fitted name never runs to the cut edge. It is tall enough for a two-letter name to fill the
+ * width too (two Hangul letters measure about 0.9 em each, so with the letter space about 2.1 em; a line is 1.2 em tall), as long as that stays under
+ * 40% of the card; on a flat card a short name is then held by the height and stays on the card.
  */
 const NAME_SIDE_MARGIN = 0.08;
+const NAME_LETTER_SPACING = 0.3;
+const NAME_LINE_HEIGHT = 1.2;
+const TWO_LETTERS_EM = 2 * 0.9 + NAME_LETTER_SPACING;
 function nameBox(card: Template["card"]): Partial<TextElement> {
   const x = round(card.widthMm * NAME_SIDE_MARGIN);
-  const h = round(Math.min(30, card.heightMm * 0.22));
-  return { size: 40, weight: 900, fit: true, letterSpacing: 0.3, x, w: round(card.widthMm - 2 * x), h, y: round((card.heightMm - h) / 2) };
+  const w = round(card.widthMm - 2 * x);
+  const h = round(Math.min((w / TWO_LETTERS_EM) * NAME_LINE_HEIGHT, card.heightMm * 0.4));
+  return { size: 40, weight: 900, fit: true, letterSpacing: NAME_LETTER_SPACING, lineHeight: NAME_LINE_HEIGHT, x, w, h, y: round((card.heightMm - h) / 2) };
 }
 
 /** The safe area shown in the editor only: keep text this far from the edge, for cutting error. */
@@ -693,6 +699,16 @@ function ElementPanel({
 
 function CardPanel({ template, side, onChange }: { template: Template; side: SideKey; onChange: (next: Template, merge?: string) => void }) {
   const preset = CARD_PRESETS.find((p) => p.widthMm === template.card.widthMm && p.heightMm === template.card.heightMm)?.key ?? "custom";
+  // While a size is being typed ("1" → "12" → "120"), every step scales from the card as it was before typing,
+  // so a passing small value does not squeeze the elements for good.
+  const typing = useRef<Template | null>(null);
+  const typed = (w: number | null, h: number | null) => {
+    const base = (typing.current ??= template);
+    return resizeCard(base, w ?? template.card.widthMm, h ?? template.card.heightMm);
+  };
+  const stopTyping = () => {
+    typing.current = null;
+  };
   return (
     <div className="nte-panel">
       <p className="nte__heading">카드</p>
@@ -708,8 +724,8 @@ function CardPanel({ template, side, onChange }: { template: Template; side: Sid
           }}
         />
       </Field>
-      <NumberField label="폭(mm)" value={template.card.widthMm} min={CARD_MIN} max={CARD_MAX} step={1} onChange={(w) => onChange(resizeCard(template, w, template.card.heightMm), "card-w")} />
-      <NumberField label="높이(mm)" value={template.card.heightMm} min={CARD_MIN} max={CARD_MAX} step={1} onChange={(h) => onChange(resizeCard(template, template.card.widthMm, h), "card-h")} />
+      <NumberField label="폭(mm)" value={template.card.widthMm} min={CARD_MIN} max={CARD_MAX} step={1} onBlur={stopTyping} onChange={(w) => onChange(typed(w, null), "card-w")} />
+      <NumberField label="높이(mm)" value={template.card.heightMm} min={CARD_MIN} max={CARD_MAX} step={1} onBlur={stopTyping} onChange={(h) => onChange(typed(null, h), "card-h")} />
       <ColorField
         label={side === "front" ? "앞면 바탕" : "뒷면 바탕"}
         value={template[side].background}
@@ -728,7 +744,7 @@ function Field({ label, full, children }: { label: string; full?: boolean; child
   );
 }
 
-function NumberField({ label, value, min, max, step, disabled, onChange }: { label: string; value: number; min: number; max: number; step: number; disabled?: boolean; onChange: (value: number) => void }) {
+function NumberField({ label, value, min, max, step, disabled, onChange, onBlur }: { label: string; value: number; min: number; max: number; step: number; disabled?: boolean; onChange: (value: number) => void; onBlur?: () => void }) {
   // What is being typed ("1." or "") while it still stands for the current value; otherwise the value itself.
   const [typed, setTyped] = useState<{ text: string; value: number } | null>(null);
   const draft = typed && typed.value === value ? typed.text : String(value);
@@ -750,7 +766,10 @@ function NumberField({ label, value, min, max, step, disabled, onChange }: { lab
           setTyped({ text: event.target.value, value: next });
           if (valid) onChange(next);
         }}
-        onBlur={() => setTyped(null)}
+        onBlur={() => {
+          setTyped(null);
+          onBlur?.();
+        }}
       />
     </label>
   );
