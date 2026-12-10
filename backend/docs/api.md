@@ -2095,7 +2095,7 @@ CSRF가 필요하다.
   },
   "participant": { "name": "김", "applicationStatus": "SUBMITTED" },
   "completionNotice": "참가비 계좌: …\n문의: …",
-  "features": { "schedule": true, "notices": true, "groups": true, "rooms": true, "mealOrder": false },
+  "features": { "schedule": true, "notices": true, "groups": true, "rooms": true, "rides": false, "mealOrder": false },
   "updates": { "…": "아래 updates와 같은 객체" }
 }
 ```
@@ -2114,7 +2114,7 @@ CSRF가 필요하다.
 
 ```json
 {
-  "home": 3, "schedule": 12, "notices": 7, "group": 2, "rooms": 0, "mealOrder": 0,
+  "home": 3, "schedule": 12, "notices": 7, "group": 2, "rooms": 0, "rides": 0, "mealOrder": 0,
   "checkIn": 1, "application": 2,
   "notifications": { "latestSeq": 5821, "unreadCount": 2 },
   "pollAfterSeconds": 25,
@@ -2129,6 +2129,7 @@ CSRF가 필요하다.
 | `schedule` | 행사 | 일정표 공개가 `PUBLISHED`일 때만(저장하고 바로 공개 포함. `ALREADY_PUBLISHED`·작업본 저장은 아님, [일정표](#일정표)) |
 | `notices` | 행사 | 참가자에게 보이는 공지의 발행·수정·고정·보관·보관 해제([공지](#공지)의 갱신 값 표). `DRAFT` 저장과 대상이 `STAFF`뿐인 공지는 오르지 않는다 |
 | `rooms` | 행사 | [숙소](#갱신-값) 공개 `PUBLISHED`, 공개본이 있을 때의 `roomRosterScope` 변경, 공개본에 있던 사람의 신청 취소 |
+| `rides` | 행사 | [차량](#차량) 공개 `PUBLISHED`, 공개본에 있던 사람의 신청 취소, 공개본이 있는 행사의 신청 되돌리기 |
 | `mealOrder` | 행사 | 아직 오르는 경로가 없다. 1월에는 쓰지 않는다(식사 순서 보류). 키는 남고 늘 0이다 |
 | `checkIn` | 참가자 | 내 `checkin_logs`의 최대 `seq`(체크인·취소). 없으면 0 |
 | `application` | 참가자 | 내 신청의 최대 `revision`. 없으면 0 |
@@ -3803,6 +3804,169 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 `room_assignments.basis`: 배정할 때의 판단 근거 `{ "genderOptionId", "lodgingNights", "slotIds" }`(보이는 성별 보기 id, 자는 밤, 참석 칸. 모르면 `null`). 이름·답 원문은 없다. 배정판 `review`가 읽고, 넣기·옮기기·확인이 다시 찍는다(`basis_at`). 확인은 이력을 남기지 않는다.
 
 audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCount`, `unassignedCount`, `changedParticipantCount`, `roomsWithWarnings`, `notify`, `notifiedCount`다. `ALREADY_PUBLISHED`는 남기지 않는다. 방·배정 편집은 audit 대신 위 이력에 남긴다. 이름·전화·답은 audit·이력·로그에 넣지 않는다.
+
+## 차량
+
+> [#958](https://github.com/BeomhyunPark/SCENE/issues/958)(정책 #959, 서버 #961, 화면 #962). 컨트롤러 `event/ride/RideController`·`ParticipantRideController`, 스키마 `V49__rides.sql`. 정책은 [DEC-113](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면 `/events/{eventId}/rides`, 참가자는 홈 "내 차량" 카드.
+
+[숙소](#숙소)와 같은 모양이다. 작업본(`rides`, `ride_assignments`)과 공개할 때 찍는 공개본(`ride_publications` 스냅샷)이 따로 있고, 참가자·참가 현황 표·CSV는 가장 최근 공개본만 본다. 1월에는 **"갈 때"(`leg = OUTBOUND`) 하나에 참가자당 차량 하나**다. 차량 행·배정 행에 `leg`가 있고 "올 때"(`RETURN`)는 같은 열 값으로 더한다. 지금 API는 `leg`를 받지 않고 응답의 차량마다 `"leg": "OUTBOUND"`를 준다. 성별·숙박·"다시 볼 것"·자동 배정은 없다.
+
+대상("활성 참가자")은 숙소와 같다: `SUBMITTED` 신청이 있는 참가자. 신청을 취소한 사람은 읽을 때마다 빠진다.
+
+| 동작 | 권한 |
+|---|---|
+| 배정판(작업본) 조회 | 유효한 `RIDE_WRITE`, 또는 활성 공간 `OWNER`·`ADMIN` |
+| 차량 만들기·고치기·지우기·순서, 배정, 공개 | 유효한 `RIDE_WRITE` |
+
+`RIDE_WRITE`는 `OWNER`와 `MANAGER`가 기본으로 갖는다. 판정 순서·행사 상태(`ENDED` `409 EVENT_ENDED`, `ARCHIVED` `409 EVENT_ARCHIVED`)·버전·충돌·`ALREADY_PUBLISHED`는 [숙소](#숙소)와 같다. 새 ErrorCode는 없다.
+
+### 이동 수단과 "차량 필요"
+
+배정판의 사람마다 `transport`는 신청서 `TRANSPORT_IN`(수련회장에 어떻게 가세요?) 답이다(`{optionId, label}`, 질문이 꺼졌거나 고른 보기가 숨겨졌으면 `null`). `wantsRide`는 답이 `opt_group`(단체 이동 차량)이거나, 행사에 보이는 `TRANSPORT_IN` 질문이 없을 때 `true`다. 미배정 수·공개 확인은 `wantsRide`인 사람만 센다. `wantsRide`가 `false`인 사람도 차량에 넣을 수 있다(거절·경고 없음).
+
+### 경고
+
+| `code` | 뜻 | 함께 주는 값 |
+|---|---|---|
+| `OVER_CAPACITY` | 활성 배정 인원 > `capacity` | `count`, `capacity` |
+
+### `GET /api/v1/operator/events/{eventId}/ride-board`
+
+`200`
+
+```json
+{
+  "eventStatus": "DRAFT",
+  "boardVersion": 7,
+  "transportAsked": true,
+  "rides": [
+    {
+      "rideId": "…", "leg": "OUTBOUND", "name": "1호차", "meetingPoint": "교회 앞 주차장",
+      "departureDay": 1, "departureTime": "07:30", "capacity": 45, "driverNote": "기사 김○○",
+      "sortOrder": 0, "version": 1, "memberCount": 46,
+      "warnings": [{ "code": "OVER_CAPACITY", "count": 46, "capacity": 45 }]
+    }
+  ],
+  "participants": [
+    {
+      "participantId": "…", "applicationId": "…", "name": "김", "cohort": "94",
+      "transport": { "optionId": "opt_group", "label": "단체 이동 차량" }, "wantsRide": true,
+      "group": { "groupId": "…", "name": "1조" }, "draftGroupId": null,
+      "rideId": "…", "publishedRideId": null
+    }
+  ],
+  "withdrawn": [{ "participantId": "…", "name": "박", "rideId": "…" }],
+  "publication": {
+    "lastPublishedAt": null, "lastPublishedByDisplayName": null, "lastPublishedBoardVersion": null,
+    "activeCount": 120, "eligibleCount": 98, "assignedCount": 96, "unassignedCount": 3,
+    "changedParticipantCount": 96, "rideChanges": 3, "hasUnpublishedChanges": true
+  },
+  "groups": [{ "groupId": "…", "name": "1조", "sortOrder": 0 }],
+  "days": [{ "day": 1, "date": "2027-01-22" }]
+}
+```
+
+- `participants`는 활성 참가자를 이름, 그다음 id 순으로. `group`은 조 편성 공개본의 조, `draftGroupId`는 요청자에게 `GROUP_WRITE`가 있을 때만 작업본 조 id다(숙소와 같다).
+- `eligibleCount`는 `wantsRide`인 사람 수, `unassignedCount`는 그중 차량이 없는 사람 수다. `assignedCount`는 차량이 있는 활성 참가자 수(`wantsRide`와 상관없음)다.
+- `days`는 행사 기간의 일차와 날짜다(기간이 없으면 빈 목록). 출발 일차를 고르는 데 쓴다.
+- `driverNote`는 운영자만 본다. 참가자 응답·알림·공개본 조회 어디에도 없다.
+
+### `POST /api/v1/operator/events/{eventId}/rides`
+
+`{ "name": "1호차", "meetingPoint": "교회 앞 주차장", "departureDay": 1, "departureTime": "07:30", "capacity": 45, "driverNote": null }` → `201 { "ride": { 배정판의 차량 객체 }, "boardVersion": 8 }`. `name`만 필수다. 끝에 붙는다.
+
+- 형식(`400 VALIDATION_FAILED`, `field`): `name` 1–50자, `meetingPoint` 0–100자(빈 글자는 `null`), `departureDay` 1–행사 일수(기간이 없으면 1–31), `departureTime` `HH:mm`(00:00–23:59), `capacity` 1–100, `driverNote` 0–200자.
+- 같은 이름이 있으면 `409 CONFLICT`, 100대를 넘으면 `409 CONFLICT`(`reason: RIDE_LIMIT`).
+
+### `PATCH /api/v1/operator/events/{eventId}/rides/{rideId}`
+
+`{ "expectedVersion": 1, …바꿀 키 }`. 넣지 않은 키는 그대로, `null`은 비운다(`name` 제외). 버전이 다르면 `409 CONCURRENT_MODIFICATION`(`version`). 같은 값이면 아무것도 바꾸지 않는다. `200 { ride, boardVersion }`.
+
+### `DELETE /api/v1/operator/events/{eventId}/rides/{rideId}?expectedVersion=1`
+
+탄 사람은 모두 미배정이 되고 사람마다 이력(`RIDE_DELETED`)이 남는다. 이미 공개한 명단은 다시 공개하기 전까지 그대로다. `200 { "unassignedCount": 12, "boardVersion": 9 }`.
+
+### `PUT /api/v1/operator/events/{eventId}/rides/order`
+
+`{ "rideIds": [...] }`(모든 차량을 한 번씩). 다르면 `409 CONFLICT`. `200 { "boardVersion": 10 }`.
+
+### `POST /api/v1/operator/events/{eventId}/ride-assignments`
+
+`{ "changes": [{ "participantId": "…", "fromRideId": null, "toRideId": "…" }] }`(1–200개, 사람 중복 없음, `toRideId: null`은 미배정으로 빼기).
+
+판정: 형식(`400`, `field: changes`) → 행사 상태 → 없는 차량·참가자(`404`) → 충돌(`409 CONCURRENT_MODIFICATION`, `conflicts[{participantId, currentRideId}]`, `boardVersion`) → 활성 아님(`409 INVALID_STATE_TRANSITION`, `reason: APPLICATION_NOT_SUBMITTED`, `participantIds`). 하나라도 걸리면 아무것도 저장하지 않는다. 미배정으로 빼기는 취소한 사람도 된다.
+
+`200 { "changed": 3, "alreadyApplied": 0, "boardVersion": 11, "rides": [{ "rideId": "…", "memberCount": 46, "warnings": [...] }] }` — `rides`는 이번에 사람이 드나든 차량만.
+
+### `POST /api/v1/operator/events/{eventId}/rides/publish`
+
+`{ "expectedBoardVersion": 11, "confirmUnassigned": false, "notify": true }`
+
+- `boardVersion`이 다르면 `409 CONCURRENT_MODIFICATION`(`boardVersion`).
+- 마지막 공개본과 같으면 저장하지 않고 `200 { "result": "ALREADY_PUBLISHED", … }`.
+- 차량이 필요한데 미배정인 사람이 있고 `confirmUnassigned`가 아니면 `409 CONFIRMATION_REQUIRED`(`unassignedCount`).
+- 공개하면 같은 트랜잭션에서 `participant_feed_versions.rides`를 올리고, `notify`가 `false`가 아니면 `RIDE_PUBLISHED` 알림을 만들며, audit `RIDES_PUBLISHED`(개수만)를 남긴다.
+
+`200`
+
+```json
+{
+  "result": "PUBLISHED", "publicationId": "…", "publishedAt": "2027-01-20T09:00:00Z",
+  "boardVersion": 11, "assignedCount": 96, "unassignedCount": 2,
+  "changedParticipantCount": 96, "ridesWithWarnings": 1, "notifiedCount": 96
+}
+```
+
+**알림 `RIDE_PUBLISHED`**(대상 `RIDE`, 대상 id는 차량 id 또는 `null`). 체크인과 상관없다.
+
+| 경우 | 받는 사람 | 제목 | 본문 |
+|---|---|---|---|
+| 첫 공개 | 차량이 있는 활성 참가자 | 차량이 정해졌어요 | `1호차 · 교회 앞 주차장 · 1월 22일 (금) 07:30`(없는 칸은 뺀다) |
+| 다시 공개, 차량이 바뀜 | 새 차량이 있음 | 차량이 바뀌었어요 | 위와 같다 |
+| 다시 공개, 빠짐 | 차량이 없어짐 | 차량 배정이 바뀌었어요 | 홈에서 확인해 주세요 |
+| 다시 공개, 같은 차량의 이름·장소·출발이 바뀜 | 그 차량의 사람 | 차량 정보가 바뀌었어요 | 위와 같다 |
+
+### `GET /api/v1/participant/rides`
+
+참가자 세션. `Cache-Control: no-store`. 행사 상태와 체크인으로 막지 않는다(DEC-113 §9).
+
+```json
+{
+  "status": "ASSIGNED",
+  "publishedAt": "2027-01-20T09:00:00Z",
+  "myRide": {
+    "name": "1호차", "meetingPoint": "교회 앞 주차장",
+    "departureDay": 1, "departureDate": "2027-01-22", "departureTime": "07:30"
+  }
+}
+```
+
+- `status`: `NOT_ELIGIBLE`(활성 신청 없음), `NOT_PUBLISHED`, `UNASSIGNED`, `ASSIGNED`. `myRide`는 `ASSIGNED`일 때만. `departureDate`는 행사 시작일 + (`departureDay` − 1)이고 시작일이나 일차가 없으면 `null`.
+- 같은 차 사람, 정원, 운행 메모, 다른 차량, 참가자 id는 없다.
+
+### 갱신 값
+
+`participant_feed_versions.rides`(`updates.rides`)는 공개 `PUBLISHED`, 가장 최근 공개본에 있던 사람의 신청 취소, 공개본이 있는 행사의 신청 되돌리기에서 오른다. `features.rides`는 이 값이 0보다 크면 켠다(행사 유형 기본값으로 켜지 않는다).
+
+### 표·CSV
+
+[참가 현황 표](#get-apiv1operatoreventseventidapplicationstable)의 `rows[].ride`는 공개본 기준 `{rideId, name}` 또는 `null`, 응답 `ridePublishedAt`은 마지막 차량 공개 시각 또는 `null`이다. [신청자 CSV](#post-apiv1operatoreventseventidapplicationsexport)는 `방` 뒤에 `차량` 열이 늘 있다(공개 전·미배정은 빈칸).
+
+### 이력과 감사 로그
+
+배정 변경은 `ride_assignment_logs`(`MOVE`·`RIDE_DELETED`·`WITHDRAWN`, 참가자 본인 취소는 `actor_user_id` 없음). 공개는 audit `RIDES_PUBLISHED`(`publicationId`, `boardVersion`, 개수, `notify`). 이름·전화·답은 없다.
+
+### 시험 조건 (`RideHttpIT`)
+
+1. 차량을 만들고 고치고 지우며, 지우면 탄 사람이 미배정이 되고 이력이 남는다.
+2. `wantsRide`는 `opt_group`과 질문 없는 행사에서 참이다. 미배정 수는 그 사람만 센다.
+3. 배정·이동·빼기가 한 트랜잭션이고, `fromRideId`가 다르면 아무것도 저장하지 않는다.
+4. 정원 초과는 저장되고 경고로 돌아온다.
+5. 미배정이 있으면 확인을 받고, 같은 내용은 `ALREADY_PUBLISHED`다.
+6. 공개가 `updates.rides`·`features.rides`를 켜고 알림을 만든다. 운행 메모는 참가자 응답에 없다.
+7. 참가자는 체크인 전에 내 차량을 본다.
+8. `RIDE_WRITE`가 없으면 쓰기가 `403`이다.
+9. 신청을 취소하면 배정 행이 빠지고, 표·CSV는 공개본 기준이다.
 
 ## 일정표
 
