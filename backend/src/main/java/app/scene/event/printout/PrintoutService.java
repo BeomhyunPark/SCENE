@@ -65,9 +65,7 @@ public class PrintoutService {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     UUID spaceId = opened.location().spaceId();
-    boolean contact =
-        allows(opened, actorId, Permission.PARTICIPANT_CONTACT_READ)
-            || opened.membership().seesEveryEvent();
+    boolean contact = allows(opened, actorId, Permission.PARTICIPANT_CONTACT_READ);
     Optional<Publication> groupPublication = groups.latestPublication(spaceId, eventId);
     Optional<RoomPublication> roomPublication = rooms.latestPublication(spaceId, eventId);
 
