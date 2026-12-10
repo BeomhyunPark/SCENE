@@ -4025,8 +4025,8 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 | `ROOMMATES` | 같은 방 활성 참가자 | `null` |
 | `MY_ROOM` | `null`(방 이름·위치 메모만) | `null` |
 
-- `myRoom.members[]` 키는 **`name`·`cohort`·`gender`·`me`만**이고 이름, 그다음 id 순이다. `gender`는 `GENDER` 답의 지금 보기 문구이고 질문이 꺼졌거나 답이 없거나 고른 보기가 숨겨졌으면 `null`이다.
-- `rooms[]`는 방 순서이고 `members[]` 키는 **`name`·`cohort`만**이다.
+- `myRoom.members[]` 키는 **`name`·`cohort`·`gender`·`me`만**이고 또래(없으면 뒤), 이름, id 순이다. 화면이 "95 박"처럼 또래를 앞에 쓰므로 그 순서를 따른다(체크리스트 12-10). `gender`는 `GENDER` 답의 지금 보기 문구이고 질문이 꺼졌거나 답이 없거나 고른 보기가 숨겨졌으면 `null`이다.
+- `rooms[]`는 방 순서이고 `members[]` 키는 **`name`·`cohort`만**이며 `myRoom.members[]`와 같은 순서다.
 - `genderLabel`은 방의 성별 구분 보기 문구(구분 없음이면 `null`)다. `roomId`는 방의 id라 개인정보가 아니고 화면이 전체 표에서 내 방을 강조하는 데 쓴다.
 - `notLodging`은 **나의** `lodging`이 `NOT_LODGING`인지다(`UNASSIGNED`일 때 "숙박하지 않는 것으로 신청했어요"). 배정한 뒤 숙박을 뺐는데 공개본에 방이 남은 사람은 `ASSIGNED`이고 `notLodging: true`다.
 - **없는 것:** 다른 참가자의 참가자 id, 전화, 신청 답, 숙박 밤·참석 칸, 정원, 다시 볼 것, 운영 메모, 미배정 명단.
