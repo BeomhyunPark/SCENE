@@ -5670,3 +5670,51 @@ DEC-103 §2·3은 운영자가 조를 만들고 조마다 조장을 한 명씩 �
 - 화면: `EventGroups`의 "조장 정하기" 창(`GroupLeaderSheet`), ♥ 제거와 조장·부조장 배지, 참가자 `GroupCard`·`ParticipantGroup`·`GroupMemberDetail`, 현장 조별 현황.
 - DEC-103 §2·3과 DEC-072 Follow-up(#343)에 이 결정을 잇는 메모를 더했다. 본문은 바꾸지 않았다.
 - 함께 진행 중인 "전체 초기화"(조장 남기기/빼기)는 "조장 빼기"가 부조장도 비우도록 맞춘다.
+
+## DEC-113 — 행사 OWNER는 끝난 행사의 참가자 개인정보를 행사 이름을 입력해 한 번에 지우고, 인원·식수·조·방 숫자만 익명으로 남는다
+
+**Date:** 2026-12-10
+
+**Status:** ACCEPTED (추천안으로 구현, "결정 대기" 표의 항목은 사용자 확인 필요. 로드맵 J12, 상위 [#12](https://github.com/BeomhyunPark/SCENE/issues/12), 정책 [#969](https://github.com/BeomhyunPark/SCENE/issues/969)·서버 [#970](https://github.com/BeomhyunPark/SCENE/issues/970)·화면 [#971](https://github.com/BeomhyunPark/SCENE/issues/971). 번호는 조정 세션 배정 없이 다음 번호를 썼다. 병렬 작업과 겹치면 조정 때 바꾼다)
+
+### Context
+
+수련회가 끝나고 한두 달 뒤, 행사 OWNER가 참가자 개인정보(이름, 전화번호, PIN, 신청 답—생년월일·자유서술 포함, 운영 메모)를 한 번에 지울 길이 없었다. #12 확정 코멘트(2026-09-30)는 "참가자 개인정보 정리는 Event Owner와 Organization Owner가 실행, 개인을 식별하지 않는 운영 기록은 유지, 자유서술·첨부·변경 이력도 범위"로 정했고, 2026-10-01 기술 계약 [DEC-061](#dec-061--보존은-정책표로-정리삭제export는-미리보기와-별도-작업으로-처리한다)은 실행권(Event OWNER·Space OWNER), ARCHIVED에서도 정리 가능, 미리보기·실행 분리, 삭제 원장 방식의 백업 재노출 방지를 정했다. 이 결정은 DEC-061의 "개인정보 정리"를 구체화한다. 보존 기간 값은 계속 미정이다([data-retention-export-review.md](data-retention-export-review.md)).
+
+### Decision
+
+1. **누가 언제.** 행사가 끝난(`ENDED`) 또는 보관된(`ARCHIVED`) 뒤, 그 행사의 `OWNER`(인계가 끝나지 않은)나 조직(공간) `OWNER`가 실행한다. `MANAGER`·`STAFF`·조직 `ADMIN`은 실행하지 못한다. 진행 중·준비 중 행사는 `409 INVALID_STATE_TRANSITION`이다. 화면은 행사 OWNER에게 행사 설정 맨 아래 위험 구역으로만 보인다.
+2. **지우는 것 (한 트랜잭션, 행 삭제).** 그 행사의 참가자 행과 사람에 붙은 모든 행을 지운다: `participants`(이름·전화·전화 키·PIN), `applications`(모든 revision과 변경 내역), `answers`(생년월일·자유서술 포함 모든 답), `application_operations`(운영 메모), `application_status_logs`(취소 사유), `application_seen_revisions`, `checkins`·`checkin_logs`, `group_assignments`·`group_assignment_logs`·`group_publications`, `room_assignments`·`room_assignment_logs`·`room_publications`, `privacy_logs`(연락처 열람 기록), `notifications`(행사 알림 전부—운영자 알림 제목에 이름이 들어갈 수 있다), `participant_sessions`·`participant_access`·`participant_push_subscriptions`, `event_roster_sheets`(운영자가 사람마다 적은 칸). 이름만 지우고 행을 남기는 가명 처리는 하지 않는다(DEC-054~059: 이름 제거만으로 익명화를 주장하지 않는다). Soft delete가 아니다.
+3. **나중에 생길 식별자도 포함.** 카카오 로그인(#822)이 참가자 식별 정보(카카오 회원번호 등)를 저장하면 이 삭제 대상에 넣는다. 참가자 행의 열이면 함께 지워지고, 별도 테이블이면 `PrivacyCleanupTables.CLEARED`에 더한다. `event_id`가 있는 새 테이블은 지움/남김 분류가 없으면 `PrivacyCleanupHttpIT`가 실패한다. `event_id`가 없는 테이블에 참가자 식별값을 두면 이 검사에 걸리지 않으므로 #822에서 직접 더한다.
+4. **남기는 것.** 행사 자체, 신청서 질문(답 없이), 조·방(이름·정원, 조원 없이), 일정표, 공지, 준비 업무, 운영자 명단, 회고, 종료 사유, audit 기록, AI 사용량. 그리고 실행 순간의 **익명 숫자**를 `event_privacy_cleanups.kept`에 한 번 적어 둔다: 신청 인원, 취소 인원, 도착 인원, 조 수, 방 수, 끼니(칸)마다 예정·도착 식수(식수 현황 DEC-089와 같은 계산). 이름·전화·답·참가자 id는 들어가지 않는다.
+5. **확인 절차.** 행사 설정 → "개인정보 삭제" → 확인 화면에서 행사 이름을 그대로 입력해야 삭제 버튼이 켜진다. 서버도 `eventName`이 행사 이름과 같은지 본다(앞뒤 공백만 무시, 다르면 `400 VALIDATION_FAILED`, 아무것도 지우지 않는다). 되돌릴 수 없고 일반 복구는 없다(#9 기준).
+6. **지우기 전 내려받기 권유.** 확인 화면 맨 위에 "명단 내려받기"(기존 신청자 CSV, `DATA_EXPORT`, 다운로드마다 audit `APPLICATIONS_EXPORTED`)를 둔다. 강제하지 않는다.
+7. **기록.** 실행마다 `event_privacy_cleanups` 한 줄(누가, 언제, 지운 사람 수·행 수·테이블별 행 수, 남긴 숫자)과 audit `EVENT_PRIVACY_CLEANED` 한 줄(detail `{participants, rows}`)을 남긴다. 이 기록은 행사 휴지통 영구 삭제 때 행사와 함께 지워지고 audit 줄은 남는다(DEC 휴지통 #888과 같다). audit의 다른 행에 남은 참가자 id(UUID)는 참가자 행이 없어 더는 사람과 이어지지 않는다.
+8. **백업 속 데이터.** 매일 03:30 age로 암호화한 DB 덤프가 R2에 `BACKUP_KEEP_DAYS`(기본 30일) 동안 남는다([home-server.md §4](../devops/home-server.md)). 그래서 지운 개인정보는 **최대 30일 동안 암호화 백업 안에** 남았다가 백업이 지워지며 사라진다. 배포 전 로컬 덤프(최근 10개)도 같은 기간 안에 밀려난다. 백업을 복구하면 `event_privacy_cleanups`에서 백업 시각 뒤에 실행된 행사를 찾아 서비스 재개 전에 삭제를 다시 실행한다(#12 삭제 원장 방식, 절차는 home-server.md 복구 절에 적었다).
+9. **다시 실행.** 한 번 지운 뒤에도 행사를 다시 열고 사람이 생기면 다시 지울 수 있다. 실행 기록은 줄마다 쌓이고 화면은 마지막 실행만 본다.
+
+### 결정 대기 (추천안으로 만듦)
+
+| # | 질문 | 선택지 | 추천안(지금 만든 것) | 영향 |
+|---|---|---|---|---|
+| 1 | 자동 삭제 기한 알림 | 없음 / 종료 N일 뒤 OWNER 알림 / 자동 삭제 | **없음**(이번 범위 밖). 후속 추천은 "종료 60일 뒤 OWNER 알림, 자동 삭제는 안 함" | 기간 값은 #12에서 근거로 정한다(임의 상수 금지). 알림은 조직 알림(DEC-102)에 붙이면 된다 |
+| 2 | 남긴 숫자를 어디서 보이나 | API만 / 회고 초안·식수 현황이 지운 뒤 이 숫자를 읽음 | **API만**(`GET …/privacy-cleanup`의 `lastRun.kept`) | 지운 뒤 회고 초안(DEC-101)·식수 현황은 0으로 센다. 회고 초안을 먼저 받고 지우거나, 후속에서 초안이 `kept`를 읽게 한다 |
+| 3 | 지운 뒤 행사 다시 열기 | 허용 / 막기 | **허용**(빈 명단으로 열림) | 실수로 다시 열어도 개인정보가 돌아오지 않는다 |
+| 4 | 운영자가 직접 쓴 글 속 이름 | 그대로 / 검색해 지움 | **그대로**(업무·공지·회고·종료 사유·조 이름) | 운영 기록 유지 원칙(#12). 이름을 적지 않도록 안내만 한다 |
+| 5 | 조직 OWNER 화면 | API만 / 화면도 | **API만**(화면은 행사 OWNER에게만 보임) | 조직 OWNER가 행사 운영자가 아니면 화면에서 버튼을 못 본다 |
+| 6 | 백업 보관 기간 | 30일 유지 / 줄임 | **30일 유지** | 지운 뒤 최대 30일 백업에 남는다는 점을 개인정보 안내에 적어야 한다 |
+| 7 | 삭제 원장을 DB 밖에도 둘지 | DB 안(`event_privacy_cleanups`)만 / 집 밖에도 한 줄 남김 | **DB 안만** | 운영 DB를 잃으면 마지막 백업 뒤(최대 하루)의 삭제 기록도 사라진다. 그때는 OWNER에게 다시 실행을 부탁한다(home-server.md §4) |
+
+### Alternatives
+
+- **가명 처리(이름·전화만 비우고 행 유지):** 답(생년월일·자유서술)과 조합해 재식별될 수 있고, "이름 제거만으로 익명화 완료를 주장하지 않는다"(DEC-054~059)와 어긋난다.
+- **비동기 작업(PENDING/RUNNING, DEC-061 §3):** 미리보기는 `GET`(남은 사람 수)으로 두고 실행은 동기로 바꿨다. 행사 하나의 참가자는 수백 명 규모라 한 트랜잭션이 충분하고, 부분 실패 상태를 화면에 둘 필요가 없다. 규모가 커지면 그때 바꾼다.
+- **행사 상태 enum에 `PRIVACY_CLEARED` 추가:** 행사 lifecycle과 데이터 처리를 섞지 않는다(#12).
+- **확인 창(Dialog) 하나로 끝내기:** 기존 "행사 종료·다시 열기"처럼 별도 확인 화면을 쓴다. 행사 이름 입력과 내려받기를 한 화면에 둔다.
+
+### Consequences
+
+- 서버: `V49__event_privacy_cleanups.sql`, `event/privacycleanup`(`PrivacyCleanupService`·`PrivacyCleanupTables`·`PrivacyCleanupController`), `MealCountService.count`(권한 검사 없는 같은 계산), audit `EVENT_PRIVACY_CLEANED`, `EventPurge.TABLES`에 `event_privacy_cleanups`. 계약은 [api.md "참가자 개인정보 삭제"](../../backend/docs/api.md).
+- 검증: `PrivacyCleanupHttpIT`가 실행 뒤 DB의 모든 테이블을 행 글자 그대로 뒤져 이름·전화·답·메모가 없음을 확인하고, `event_id`가 있는 모든 테이블이 지움/남김으로 분류됐는지 본다.
+- 화면: 행사 설정의 `PrivacyZone`(위험 구역, Venture DS "42. PATTERNS — SETTINGS / 04 Destructive Zone"), 확인 화면 `/events/{eventId}/privacy`. 이 동작의 Figma 확정 시안은 없다(제품 파일 P15 L09 "참가자 개인정보" 후보만 있음). 문구는 초안이다.
+- 문서: [data-retention-export-review.md](data-retention-export-review.md) "개인정보 정리 실행", [security-privacy-v0.1.md](../architecture/security-privacy-v0.1.md), [home-server.md §4](../devops/home-server.md).

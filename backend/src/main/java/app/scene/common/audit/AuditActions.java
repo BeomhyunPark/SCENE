@@ -40,6 +40,13 @@ public final class AuditActions {
    */
   public static final String EVENT_DATES_SHIFTED = "EVENT_DATES_SHIFTED";
 
+  /**
+   * Participant personal data of an ended event deleted (DEC-113, #970). Details are {@code
+   * participants} (people removed) and {@code rows} (rows removed in all tables). Never a name,
+   * phone or answer.
+   */
+  public static final String EVENT_PRIVACY_CLEANED = "EVENT_PRIVACY_CLEANED";
+
   /** Details carry the new version only. The retrospective text is never audited. */
   public static final String EVENT_RETROSPECTIVE_UPDATED = "EVENT_RETROSPECTIVE_UPDATED";
 

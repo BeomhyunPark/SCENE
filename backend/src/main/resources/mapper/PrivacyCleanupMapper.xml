@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.privacycleanup.mapper.PrivacyCleanupMapper">
+
+  <!-- DEC-113. Numbers only: no name, phone, answer or id leaves this query. -->
+  <select id="counts" resultType="app.scene.event.privacycleanup.PrivacyCleanupCounts">
+    SELECT
+      (SELECT count(*) FROM participants p
+        WHERE p.space_id = #{spaceId} AND p.event_id = #{eventId}) AS participants,
+      (SELECT count(*) FROM applications a
+        WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId} AND a.status = 'SUBMITTED')
+        AS submitted,
+      (SELECT count(DISTINCT w.participant_id) FROM applications w
+        WHERE w.space_id = #{spaceId} AND w.event_id = #{eventId} AND w.status = 'WITHDRAWN'
+          AND NOT EXISTS (
+            SELECT 1 FROM applications s
+            WHERE s.space_id = w.space_id AND s.event_id = w.event_id
+              AND s.participant_id = w.participant_id AND s.status = 'SUBMITTED'))
+        AS withdrawn,
+      (SELECT count(*) FROM checkins c
+        WHERE c.space_id = #{spaceId} AND c.event_id = #{eventId} AND c.status = 'CHECKED_IN')
+        AS checked_in,
+      (SELECT count(*) FROM groups g
+        WHERE g.space_id = #{spaceId} AND g.event_id = #{eventId}) AS groups,
+      (SELECT count(*) FROM rooms r
+        WHERE r.space_id = #{spaceId} AND r.event_id = #{eventId}) AS rooms
+  </select>
+
+  <select id="latest" resultType="app.scene.event.privacycleanup.PrivacyCleanupRow">
+    SELECT c.executed_at, u.display_name AS executed_by_display_name,
+           c.deleted::text AS deleted, c.kept::text AS kept
+    FROM event_privacy_cleanups c
+    JOIN users u ON u.id = c.executed_by
+    WHERE c.space_id = #{spaceId} AND c.event_id = #{eventId}
+    ORDER BY c.executed_at DESC, c.id DESC
+    LIMIT 1
+  </select>
+
+  <delete id="deleteEventRows">
+    DELETE FROM ${table} WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </delete>
+
+  <insert id="insert">
+    INSERT INTO event_privacy_cleanups (id, space_id, event_id, executed_by, executed_at, deleted, kept)
+    VALUES (#{id}, #{spaceId}, #{eventId}, #{executedBy}, #{executedAt},
+            CAST(#{deleted} AS jsonb), CAST(#{kept} AS jsonb))
+  </insert>
+
+</mapper>
