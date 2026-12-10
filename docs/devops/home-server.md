@@ -118,6 +118,12 @@ docker compose exec -T postgres createdb -U scene scene_restore
 age -d -i scene-backup.key scene-YYYYMMDD-HHMMSS.sql.gz.age | gunzip | docker compose exec -T postgres psql -U scene -d scene_restore
 ```
 
+**백업 속 개인정보와 복구 뒤 다시 지우기 (DEC-113):** 행사 OWNER가 참가자 개인정보를 지워도 그 전에 받은 백업에는 남아 있다. 백업은 `BACKUP_KEEP_DAYS`(기본 30일)가 지나면 `prune` 단계가 지우므로, 지운 개인정보는 **최대 30일** 동안 암호화 백업 안에 남는다. 배포 전 로컬 덤프(`pre-deploy-*`, 최근 10개)도 같다. 복구할 때:
+
+- 가장 최근 백업으로 복구하면 그 백업 전에 한 삭제는 이미 반영돼 있다.
+- 더 오래된 백업을 쓰거나 운영 DB가 살아 있으면, 덮어쓰기 전에 운영 DB에서 삭제 원장을 뽑아 둔다: `SELECT event_id, executed_at FROM event_privacy_cleanups ORDER BY executed_at;` 복구한 DB에서 그중 백업 시각 뒤에 실행된 행사를 서비스 재개 전에 다시 지운다(행사 설정 → 개인정보 삭제, 또는 `POST /api/v1/operator/events/{eventId}/privacy-cleanup`).
+- 운영 DB를 잃었으면 마지막 백업 뒤(최대 하루)의 삭제 기록도 함께 사라진다. 그 사이 삭제한 행사 OWNER에게 다시 실행을 부탁한다.
+
 **확인한 것 (2026-11-17, 서버 검증, 임시 키·`scene-test` 폴더):** cron과 같은 짧은 PATH로 `backup.sh` 실행 → R2 업로드 → 내려받아 복호화 → `scene_restore`에 복구 → 운영 DB와 사용자·조직·멤버·Flyway·테이블 수 일치. 확인 뒤 임시 키, 시험 백업, `scene_restore`는 지웠다. **실제 키로 한 백업과 복구 리허설은 아직 하지 않았다.**
 
 백업이 실패하면 알림이 오고, 백업이 아예 돌지 않으면 heartbeat가 끊겨 외부 서비스가 알린다(8절). 알림을 설정하기 전에는 `backup.log`나 버킷의 최신 파일 날짜를 가끔 본다.
