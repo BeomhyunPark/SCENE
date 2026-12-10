@@ -493,7 +493,12 @@ class FormCommandHttpIT {
     member(spaceId, memberId, "OWNER");
     Cookie owner = login(memberId);
     String created =
-        created(write(post(events(spaceId)), owner, "{\"name\":\"행사\",\"startDate\":\"2060-03-01\",\"endDate\":\"2060-03-03\"}", "req-" + memberName));
+        created(
+            write(
+                post(events(spaceId)),
+                owner,
+                "{\"name\":\"행사\",\"startDate\":\"2060-03-01\",\"endDate\":\"2060-03-03\"}",
+                "req-" + memberName));
     UUID eventId = UUID.fromString(json.readTree(created).get("eventId").asString());
     owners.put(eventId, memberId);
     return new Held(spaceId, eventId, owner);

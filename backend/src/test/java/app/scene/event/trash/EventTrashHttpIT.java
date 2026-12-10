@@ -18,7 +18,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,7 +34,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-/** #888, #905: a preparing or ended event goes to the trash, comes back, and is deleted for good after 30 days. */
+/**
+ * #888, #905: a preparing or ended event goes to the trash, comes back, and is deleted for good
+ * after 30 days.
+ */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
 class EventTrashHttpIT {
@@ -116,7 +118,9 @@ class EventTrashHttpIT {
     assertThat(deletedBy(fx)).isNull();
   }
 
-  /** #905: a mistaken preparing event can be deleted, comes back preparing, and frees its plan slot. */
+  /**
+   * #905: a mistaken preparing event can be deleted, comes back preparing, and frees its plan slot.
+   */
   @Test
   void aPreparingEventGoesToTheTrashAndComesBackPreparing() throws Exception {
     Fixture fx = seed("DRAFT");
@@ -144,7 +148,8 @@ class EventTrashHttpIT {
   @Test
   void aTrashedPreparingEventIsDeletedForGoodAfterThirtyDays() throws Exception {
     Fixture fx = seed("DRAFT");
-    mvc.perform(write(delete(event(fx.eventId)), login(fx.adminId))).andExpect(status().isNoContent());
+    mvc.perform(write(delete(event(fx.eventId)), login(fx.adminId)))
+        .andExpect(status().isNoContent());
     trashedAt(fx, clock.instant().minus(Duration.ofDays(30)).minusSeconds(1));
 
     job.purgeDue();

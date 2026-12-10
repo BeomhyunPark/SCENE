@@ -22,8 +22,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 신청 열기는 행사의 시작일·종료일이 둘 다 있어야 한다 (#907, DEC-092 후속 2026-12-10). 신청이 들어오면 기간을 바꿀 수 없으므로, 날짜는 첫 신청
- * 전에 정해진다. 이미 날짜 없이 신청을 받고 있는 행사는 이 규칙으로 닫히지 않는다.
+ * 신청 열기는 행사의 시작일·종료일이 둘 다 있어야 한다 (#907, DEC-092 후속 2026-12-10). 신청이 들어오면 기간을 바꿀 수 없으므로, 날짜는 첫 신청 전에
+ * 정해진다. 이미 날짜 없이 신청을 받고 있는 행사는 이 규칙으로 닫히지 않는다.
  */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
@@ -43,7 +43,8 @@ class ApplicationsNeedPeriodHttpIT {
   @Test
   void withoutBothDatesApplicationsCannotBeOpenedNorReserved() throws Exception {
     World w = f.world();
-    String future = OffsetDateTime.now(ZoneOffset.UTC).plusDays(2).truncatedTo(ChronoUnit.MINUTES).toString();
+    String future =
+        OffsetDateTime.now(ZoneOffset.UTC).plusDays(2).truncatedTo(ChronoUnit.MINUTES).toString();
 
     for (String dates :
         new String[] {
@@ -65,7 +66,8 @@ class ApplicationsNeedPeriodHttpIT {
     jdbc.update(
         "UPDATE events SET start_date = DATE '2027-01-22', end_date = DATE '2027-01-24' WHERE id = ?",
         w.eventId);
-    JsonNode opened = f.body(patchForm(w, "{\"acceptingApplications\":true}").andExpect(status().isOk()));
+    JsonNode opened =
+        f.body(patchForm(w, "{\"acceptingApplications\":true}").andExpect(status().isOk()));
     assertThat(opened.get("acceptingApplications").asBoolean()).isTrue();
   }
 
@@ -74,7 +76,8 @@ class ApplicationsNeedPeriodHttpIT {
     World w = f.world();
     jdbc.update("UPDATE events SET start_date = NULL, end_date = NULL WHERE id = ?", w.eventId);
     jdbc.update("UPDATE forms SET accepting_applications = true WHERE id = ?", w.formId);
-    String later = OffsetDateTime.now(ZoneOffset.UTC).plusDays(5).truncatedTo(ChronoUnit.MINUTES).toString();
+    String later =
+        OffsetDateTime.now(ZoneOffset.UTC).plusDays(5).truncatedTo(ChronoUnit.MINUTES).toString();
 
     // Saving a closing time, switching again, and closing all still work for this form.
     patchForm(w, "{\"opensAt\":null,\"closesAt\":\"" + later + "\"}").andExpect(status().isOk());

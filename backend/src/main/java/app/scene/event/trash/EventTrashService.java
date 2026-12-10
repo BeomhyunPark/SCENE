@@ -20,9 +20,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Trash, restore, list and purge (#888). Only an active organization owner or admin, the people who
- * may create events, may trash or restore, and only a prepared (DRAFT), ended or archived event goes to the trash (#905). A
- * stranger to the organization gets 404, a member who left {@code NOT_A_MEMBER}, any other member
- * {@code FORBIDDEN}, and an event still running {@code INVALID_STATE_TRANSITION}.
+ * may create events, may trash or restore, and only a prepared (DRAFT), ended or archived event
+ * goes to the trash (#905). A stranger to the organization gets 404, a member who left {@code
+ * NOT_A_MEMBER}, any other member {@code FORBIDDEN}, and an event still running {@code
+ * INVALID_STATE_TRANSITION}.
  */
 @Service
 public class EventTrashService {

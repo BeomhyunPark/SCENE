@@ -529,8 +529,7 @@ class ParticipantSessionHttpIT {
     jdbc.update(
         "UPDATE events SET end_date = (now() AT TIME ZONE 'Asia/Seoul')::date - 8 WHERE id = ?",
         form.eventId);
-    int before =
-        jdbc.queryForObject("SELECT count(*) FROM participant_sessions", Integer.class);
+    int before = jdbc.queryForObject("SELECT count(*) FROM participant_sessions", Integer.class);
     // Wrong credentials keep the old answer, so the event's state does not leak.
     failed(form.eventId, signIn("마", "010-7878-9090", "482915"));
     problem(
