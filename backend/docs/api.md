@@ -1460,12 +1460,13 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 같은 transaction에서:
 
-1. 참가자의 지금 `SUBMITTED` 행을 `WITHDRAWN`으로 바꾼다. 새 revision은 없다. 답·이전 revision·운영 메모·체크인 기록은 그대로다.
+1. 참가자의 지금 `SUBMITTED` 행을 `WITHDRAWN`으로 바꾼다. 새 revision은 없다. 답·이전 revision·운영 메모는 그대로다.
 2. 작업본 조 배정 행을 지우고 `group_assignment_logs`에 cause `WITHDRAWN`을 남긴다. `boardVersion`이 오르고, 조장이었으면 그 조의 `version`도 오른다. 공개본은 그대로이고 읽을 때 빠진다. 그 사람이 가장 최근 공개본에 있었으면 참가자 갱신 값 `updates.group`(DEC-080 §4)이 오른다(다른 조원의 조장 이름·명단이 바뀌므로). 숙소도 같다: 작업본 방 배정 행을 지우고 `room_assignment_logs`에 `WITHDRAWN`을 남기며 숙소 `boardVersion`이 오르고, 가장 최근 숙소 공개본에 있었으면 `updates.rooms`가 오른다([숙소](#숙소), #457). 되돌려도 방은 돌아오지 않는다.
 3. 그 참가자의 세션을 모두 지운다.
 4. `blockReapply: true`면 6자리를 아무도 모르는 값으로 바꾼다(같은 전화의 재신청이 6자리로 돌아오지 못한다).
 5. `application_status_logs`에 `WITHDRAWN`(사유, 처리자, 시각, `block_reapply`)을 남긴다.
-6. audit `APPLICATION_WITHDRAWN`, detail `{ "applicationId", "participantId", "groupRemoved", "reasonGiven", "blockReapply" }`. **사유 본문은 audit·로그·오류 본문에 없다.**
+6. 도착 체크인이 `CHECKED_IN`이면 함께 취소한다([#915](https://github.com/BeomhyunPark/SCENE/issues/915), DEC-084·DEC-071 Follow-up 2026-12-10). [체크인 취소](#post-apiv1operatoreventseventidcheck-inscheckinidcancel)와 같은 기록이다: `checkins` `CANCELLED`, `checkin_logs` `CANCELLED`, audit `CHECKIN_CANCELLED`(detail `checkInId`, `participantId`, `method: null`, `reason`). 처리자는 취소한 운영자, 사유는 고정 문장 `신청 취소로 함께 취소`(신청 취소 사유는 옮기지 않는다), 키는 서버가 만든 `withdraw:<uuid>`다. 행사 상태는 이 취소의 판정(`DRAFT`·`ACTIVE`)을 따르고 체크인 경로의 상태 표를 거치지 않는다. 새 `checkin_logs` 행이 운영자 갱신 값 `checkIns`와 참가자 갱신 값 `checkIn`을 올린다.
+7. audit `APPLICATION_WITHDRAWN`, detail `{ "applicationId", "participantId", "groupRemoved", "reasonGiven", "blockReapply" }`. **사유 본문은 audit·로그·오류 본문에 없다.**
 
 `200`
 
@@ -1482,7 +1483,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 - 이미 취소된 행이면 `result: ALREADY_WITHDRAWN`이고 아무것도 더하지 않는다(`removedGroup`은 `null`, `withdrawal`은 그때의 기록).
 - `removedGroup`은 이 요청이 지운 배정이다. 미배정이었으면 `null`이다.
-- `checkedInAt`은 남겨 둔 도착 체크인 시각이다(없으면 `null`). 현황·명단·QR·수동 체크인에서는 이미 빠졌다.
+- `checkedInAt`은 이 요청이 함께 취소한 도착 체크인 시각이다(#915). 체크인하지 않았거나 `ALREADY_WITHDRAWN`이면 `null`이다. 참가 현황 표의 `withdrawn[].checkedInAt`은 지금 살아 있는 체크인이라 운영자 취소 뒤에는 `null`이다.
 - `withdrawal.withdrawnBy`는 처리자 종류 `OPERATOR`·`PARTICIPANT`다(참가자가 [직접 취소](#post-apiv1participantapplicationwithdraw)했으면 `PARTICIPANT`이고 `withdrawnByDisplayName`은 `null`). 이력 테이블 전에 저장된 취소는 `null`이다.
 
 취소된 사람은 `SUBMITTED`만 읽는 모든 곳에서 바로 빠진다: 신청 집계(식수·숙박·이동), 조 편성판의 활성 명단·미배정 수(편성판 `withdrawn[]`에 "이전 조"와 함께 나온다), 공개본 조회·참가자 내 조·조장 이름, 체크인 현황·명단·QR·수동 체크인(`409 INVALID_STATE_TRANSITION`, `reason: APPLICATION_NOT_SUBMITTED`), CSV, 참가 현황 표의 `rows`(따로 `withdrawn[]`), 참가자 들어오기(`401 PARTICIPANT_LOGIN_FAILED`), 남은 참가자 쿠키(`401 AUTHENTICATION_REQUIRED`). 이 일치는 `ApplicationWithdrawalHttpIT`가 묶는다.
@@ -1507,7 +1508,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 - 이미 `SUBMITTED`면 `result: ALREADY_SUBMITTED`이고 다른 값은 `null`·`false`다.
 - **조 배정은 돌아오지 않는다**(DEC-044). 되돌린 사람은 미배정이다. `previousGroup`은 마지막 취소 때의 조이고, 그 조가 지워졌으면 `null`이다. 참고로만 보여 준다.
 - 공개본도 마찬가지다. 공개본을 읽는 모든 곳(운영자 조·방 공개본, 참가자 내 조·조장 이름·조원·조원 상세, 참가자 숙소, 데스크 방 안내, 편성판의 공개 비교와 공개 알림, `LEADERS` 대상 판정)은 그 공개 뒤에 신청이 취소된 사람(`application_status_logs` `WITHDRAWN`, 공개 시각 이후)을 스냅샷에서 뺀다. 취소 때 작업본 배정이 없었어도 같다. 되돌린 사람과 다시 신청한 사람은 다음 공개 전까지 공개본의 `unassigned`이고 내 조·숙소는 `UNASSIGNED`, 조장이 아니다. 되돌리기와 다시 신청은 공개본이 있는 참가자 갱신 값 `groups`·`rooms`를 올린다(#805).
-- 체크인 기록은 지우지 않았으므로 도착 체크인한 사람은 도착이 다시 센다.
+- **체크인은 돌아오지 않는다**(#915). 취소 때 함께 취소됐으므로 되돌린 사람은 미도착이고(`checkedInAt`은 `null`), 다시 도착하면 데스크가 다시 체크인한다(같은 `checkInId`가 다시 `CHECKED_IN`). 그때까지 내 조·숙소는 `BEFORE_CHECK_IN`이다(DEC-110).
 - 세션은 돌아오지 않는다. 참가자는 이름·전화번호·6자리로 다시 들어온다. `reapplyBlocked`가 `true`면 6자리가 무효이므로 [6자리 초기화](#post-apiv1operatoreventseventidparticipantsparticipantidpin-reset)를 해 줘야 들어온다.
 
 #### 운영자 알림이 붙을 자리 (I3)
@@ -2003,7 +2004,7 @@ CSRF가 필요하다.
 
 - 세션이 없거나 끝났으면 `401 AUTHENTICATION_REQUIRED`, 임시 번호 세션은 `403 PARTICIPANT_PIN_CHANGE_REQUIRED`다.
 - 신청 고치기와 같은 기간(행사 `ACTIVE`, 종료일 전, 신청서 `acceptingEdits`)에만 된다. 아니면 `409 EDITS_CLOSED`다. 끝난·보관된 행사도 같다.
-- 도착 체크인이 `CHECKED_IN`이면 `409 INVALID_STATE_TRANSITION`, 확장 필드 `reason: CHECKED_IN`이다. 운영자 취소는 그대로 된다.
+- 도착 체크인이 `CHECKED_IN`이면 `409 INVALID_STATE_TRANSITION`, 확장 필드 `reason: CHECKED_IN`이다. 운영자 취소는 그대로 되고 체크인도 함께 취소한다(#915).
 
 같은 transaction에서 [운영자 취소](#post-apiv1operatoreventseventidapplicationsapplicationidwithdraw)의 1–3·5와 같은 일을 같은 함수(`ApplicationWithdrawalService`)로 한다: `WITHDRAWN`, 조 배정 삭제(`group_assignment_logs` cause `WITHDRAWN`, 처리자 없음), 방 배정 삭제(`room_assignment_logs` `WITHDRAWN`), 그 참가자의 세션 모두 삭제, `application_status_logs`(`actor_kind: PARTICIPANT`, `actor_user_id` 없음, 사유). 6자리는 그대로다. audit은 쓰지 않는다. `ApplicationStatusChanged`가 운영자 알림 `APPLICATION_CANCELLED`를 받는 사람 전원(effective `PARTICIPANT_READ`)에게 만든다(본문에 사유 없음).
 
@@ -2865,6 +2866,8 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 |---|---|---|
 | `CANCELLED` | `CHECKED_IN`이었다 | `checkins` 갱신, `checkin_logs` `CANCELLED`, audit `CHECKIN_CANCELLED` |
 | `ALREADY_CANCELLED` | 이미 `CANCELLED`다 | 없음 |
+
+운영자가 [신청을 취소](#post-apiv1operatoreventseventidapplicationsapplicationidwithdraw)하면 같은 기록이 이 경로를 거치지 않고 남는다(#915). 처리자는 취소한 운영자, `reason`은 `신청 취소로 함께 취소`, 키는 `withdraw:<uuid>`다(`V46`이 이전 데이터를 정리할 때는 `migration-915:<checkInId>`).
 
 ### 같은 `Idempotency-Key`
 
