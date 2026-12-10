@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "../api/errors";
 import { shiftEventDates, updateEvent, type EventDetail, type UpdateEventInput } from "../api/events";
+import { getCheckInSummary } from "../api/checkIns";
 import { getForm, listForms } from "../api/forms";
 import { getMyPermissions } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
@@ -69,6 +70,17 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const shiftOnly = Boolean(form.data?.locked && event.startDate && event.endDate);
   const length = event.startDate && event.endDate ? days(event.startDate, event.endDate) : 1;
   const shiftedEnd = start ? addDays(start, length - 1) : "";
+  // Check-ins made for the old dates are cancelled with the move; the dialog says how many (#916).
+  const checkIns = useQuery({
+    queryKey: queryKeys.checkInSummary(event.eventId),
+    queryFn: ({ signal }) => getCheckInSummary(event.eventId, signal),
+    enabled: confirming,
+    staleTime: 0,
+    // Without the count the server still asks once more (CONFIRMATION_REQUIRED with the count).
+    retry: false,
+  });
+  const [serverCheckedIn, setServerCheckedIn] = useState<number | null>(null);
+  const checkedIn = serverCheckedIn ?? checkIns.data?.checkedIn ?? 0;
 
   const periodChanged = start !== (event.startDate ?? "") || end !== (event.endDate ?? "");
   const placeChanged = place.trim() !== (event.place ?? "");
@@ -107,7 +119,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   });
 
   const shift = useMutation({
-    mutationFn: () => shiftEventDates(event.eventId, start),
+    mutationFn: () => shiftEventDates(event.eventId, start, checkedIn > 0),
     onSuccess: async (saved) => {
       setConfirming(false);
       queryClient.setQueryData(queryKeys.event(event.eventId), saved);
@@ -117,10 +129,13 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       await queryClient.invalidateQueries({ predicate: (query) => query.queryKey.includes(event.eventId) });
     },
     onError: (error) => {
+      if (isApiError(error, "CONFIRMATION_REQUIRED") && typeof error.extensions.checkedInCount === "number") {
+        // Someone checked in since the dialog opened: show the count and ask once more.
+        setServerCheckedIn(error.extensions.checkedInCount);
+        return;
+      }
       setConfirming(false);
-      if (isApiError(error, "EVENT_PERIOD_LOCKED") && error.extensions.reason === "CHECKED_IN") {
-        setMessage({ text: "체크인이 시작돼서 날짜를 옮길 수 없어요.", error: true });
-      } else if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) {
+      if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) {
         setMessage({ text: "끝난 행사는 날짜를 옮길 수 없어요.", error: true });
       } else if (isApiError(error, "FORBIDDEN")) {
         setMessage({ text: "행사 정보를 고칠 권한이 없어요.", error: true });
@@ -206,6 +221,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
                 disabled={!start || start === event.startDate}
                 onClick={() => {
                   setMessage(null);
+                  setServerCheckedIn(null);
                   setConfirming(true);
                 }}
               >
@@ -280,7 +296,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
           dismissDisabled={shift.isPending}
           onClose={() => setConfirming(false)}
           actions={
-            <DialogAction variant="primary" loading={shift.isPending} onClick={() => shift.mutate()}>
+            <DialogAction variant="primary" loading={shift.isPending} disabled={checkIns.isPending} onClick={() => shift.mutate()}>
               옮기기
             </DialogAction>
           }
@@ -290,6 +306,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             <br />→ {periodLabel(start, shiftedEnd)}
           </p>
           <p className="event-info__saved">일정·신청 답이 함께 옮겨지고 참가자에게 알림이 가요.</p>
+          {checkedIn > 0 ? <p className="event-info__saved">체크인 {checkedIn}명이 취소돼요.</p> : null}
         </ConfirmDialog>
       ) : null}
     </form>

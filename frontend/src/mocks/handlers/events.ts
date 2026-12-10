@@ -23,7 +23,7 @@ import { eventHasSetup, eventPeriodLocked, followEventPeriod } from "../formStor
 import { eventDays } from "../formPreset";
 import { fillScheduleSlots } from "../scheduleStore";
 import { bumpFeed } from "../participantFeedStore";
-import { hasCheckIns } from "../checkInStore";
+import { cancelAllCheckIns, checkedInCount } from "../checkInStore";
 import { notifyOwners } from "../spaceNotificationStore";
 
 const PAGE_SIZE = 50;
@@ -256,9 +256,13 @@ export const eventHandlers = [
     if (event.lifecycleStatus === "ENDED") return problem(409, "EVENT_ENDED");
     if (event.lifecycleStatus === "ARCHIVED") return problem(409, "EVENT_ARCHIVED");
     if (!event.startDate || !event.endDate) return problem(409, "EVENT_PERIOD_LOCKED", { reason: "NO_PERIOD" });
-    if (hasCheckIns(event.eventId)) return problem(409, "EVENT_PERIOD_LOCKED", { reason: "CHECKED_IN" });
     const length = eventDays(event.startDate, event.endDate);
     if (body.startDate !== event.startDate) {
+      const checkedIn = checkedInCount(event.eventId);
+      if (checkedIn > 0 && body.confirmCheckInReset !== true) {
+        return problem(409, "CONFIRMATION_REQUIRED", { checkedInCount: checkedIn });
+      }
+      cancelAllCheckIns(event.eventId, operator.userId, "행사 날짜 변경");
       event.startDate = body.startDate;
       event.endDate = new Date(Date.parse(body.startDate) + (length - 1) * 86_400_000).toISOString().slice(0, 10);
       followEventPeriod(event.eventId);

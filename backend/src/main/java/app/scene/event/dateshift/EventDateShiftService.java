@@ -11,6 +11,7 @@ import app.scene.event.OperatorEventCommandService;
 import app.scene.event.audience.Audience;
 import app.scene.event.audience.AudienceType;
 import app.scene.event.audience.ParticipantAudience;
+import app.scene.event.checkin.CheckInReset;
 import app.scene.event.dateshift.mapper.EventDateShiftMapper;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
@@ -26,6 +27,7 @@ import app.scene.event.notification.NotificationDraft;
 import app.scene.event.notification.Notifications;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
@@ -60,7 +62,7 @@ public class EventDateShiftService {
 
   static final String TITLE = "행사 날짜가 바뀌었어요";
 
-  private static final Set<String> KEYS = Set.of("startDate", "endDate");
+  private static final Set<String> KEYS = Set.of("startDate", "endDate", "confirmCheckInReset");
 
   private final EventAccessGate gate;
   private final EventUserPermissionRepository permissions;
@@ -68,6 +70,7 @@ public class EventDateShiftService {
   private final FormRepository forms;
   private final OperatorFormService formService;
   private final EventDateShiftMapper shifts;
+  private final CheckInReset checkInReset;
   private final ParticipantFeedVersions feedVersions;
   private final ParticipantAudience audiences;
   private final Notifications notifications;
@@ -82,6 +85,7 @@ public class EventDateShiftService {
       FormRepository forms,
       OperatorFormService formService,
       EventDateShiftMapper shifts,
+      CheckInReset checkInReset,
       ParticipantFeedVersions feedVersions,
       ParticipantAudience audiences,
       Notifications notifications,
@@ -94,6 +98,7 @@ public class EventDateShiftService {
     this.forms = forms;
     this.formService = formService;
     this.shifts = shifts;
+    this.checkInReset = checkInReset;
     this.feedVersions = feedVersions;
     this.audiences = audiences;
     this.notifications = notifications;
@@ -105,8 +110,10 @@ public class EventDateShiftService {
   /**
    * {@code {"startDate"}} and an optional {@code endDate} that must keep the day count. Effective
    * {@code EVENT_UPDATE}. DRAFT and ACTIVE only. Refused as {@code EVENT_PERIOD_LOCKED} with a
-   * {@code reason} when the event has no period ({@code NO_PERIOD}), the end date changes the day
-   * count ({@code DAYS_CHANGED}), or a check-in row exists ({@code CHECKED_IN}).
+   * {@code reason} when the event has no period ({@code NO_PERIOD}) or the end date changes the day
+   * count ({@code DAYS_CHANGED}). Current check-ins are cancelled with the move ({@link
+   * CheckInReset}); while any exists the body needs {@code "confirmCheckInReset": true}, otherwise
+   * {@code CONFIRMATION_REQUIRED} with {@code checkedInCount}.
    */
   @Transactional
   public EventDetail shift(UUID actorId, UUID eventId, JsonNode body) {
@@ -134,16 +141,22 @@ public class EventDateShiftService {
     if (form != null) {
       forms.lockForUpdate(spaceId, eventId, form.id());
     }
-    if (shifts.countCheckIns(spaceId, eventId) > 0) {
-      throw locked("CHECKED_IN");
-    }
     if (shiftDays == 0) {
       return OperatorEventCommandService.detail(current);
     }
+    int checkedIn = checkInReset.countCheckedIn(spaceId, eventId);
+    if (checkedIn > 0 && !parsed.confirmCheckInReset()) {
+      throw new SceneException(
+          ErrorCode.CONFIRMATION_REQUIRED, Map.of("checkedInCount", checkedIn));
+    }
+    Instant now = clock.instant();
 
     if (events.updateDetails(spaceId, eventId, current.name(), start, end, current.place()) != 1) {
       throw new IllegalStateException("event period was not stored");
     }
+    // An arrival recorded for the old dates no longer stands (user decision 2026-12-10).
+    int cancelled =
+        checkInReset.cancelAll(spaceId, eventId, actorId, CheckInReset.DATES_CHANGED, now);
     int moved = 0;
     if (form != null) {
       formService.followShift(spaceId, eventId, actorId, start, end);
@@ -170,13 +183,14 @@ public class EventDateShiftService {
     detail.put("shiftDays", shiftDays);
     detail.put("movedAnswers", moved);
     detail.put("notified", notified);
+    detail.put("cancelledCheckIns", cancelled);
     audit.save(
         spaceId,
         eventId,
         actorId,
         AuditActions.EVENT_DATES_SHIFTED,
         json.writeValueAsString(detail),
-        clock.instant());
+        now);
 
     EventProfile stored =
         events
@@ -224,7 +238,12 @@ public class EventDateShiftService {
     if (start == null) {
       throw field("startDate");
     }
-    return new Parsed(start, date(body.get("endDate"), "endDate"));
+    JsonNode confirm = body.get("confirmCheckInReset");
+    if (confirm != null && !confirm.isNull() && !confirm.isBoolean()) {
+      throw field("confirmCheckInReset");
+    }
+    return new Parsed(
+        start, date(body.get("endDate"), "endDate"), confirm != null && confirm.booleanValue());
   }
 
   private static LocalDate date(JsonNode node, String name) {
@@ -249,5 +268,5 @@ public class EventDateShiftService {
     return new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", name));
   }
 
-  private record Parsed(LocalDate startDate, LocalDate endDate) {}
+  private record Parsed(LocalDate startDate, LocalDate endDate, boolean confirmCheckInReset) {}
 }

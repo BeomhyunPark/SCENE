@@ -7,10 +7,6 @@
 -->
 <mapper namespace="app.scene.event.dateshift.mapper.EventDateShiftMapper">
 
-  <select id="countCheckIns" resultType="long">
-    SELECT count(*) FROM checkins WHERE space_id = #{spaceId} AND event_id = #{eventId}
-  </select>
-
   <!--
     Only the current answers move. SUPERSEDED rows are earlier revisions and keep what was given
     then. Hand-made date questions are not touched: their meaning (a birthday, another date) is
