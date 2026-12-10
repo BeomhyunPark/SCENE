@@ -37,6 +37,25 @@ export type SummaryArrival = {
 /** Why an ACTIVE event takes no check-in today for its dates (#901); null when it does. Judged by the server. */
 export type CheckInDateBlock = "BEFORE_START_DATE" | "NO_START_DATE" | "AFTER_END_DATE";
 
+/**
+ * 떠남 (#964, DEC-117) on a roster item: DEPARTED is a desk record now; DUE is checked in, leaving before the
+ * event's last slot from today or earlier, no record yet ("떠날 예정"); LEAVING is the same on a later day.
+ * `slot` is the last attended slot from the application. The record fields are set only while DEPARTED.
+ */
+export type DepartureStatus = "DEPARTED" | "DUE" | "LEAVING";
+
+export type RosterDeparture = {
+  status: DepartureStatus;
+  slot: ArrivalSlot | null;
+  departureId: string | null;
+  method: CheckInMethod | null;
+  departedAt: string | null;
+  departedByDisplayName: string | null;
+};
+
+/** Over the people checked in now. */
+export type SummaryDeparture = { departed: number; due: number };
+
 export type CheckInSummary = {
   eventStatus: LifecycleStatus;
   /** "2027-01-22", or null when the event has no start date. */
@@ -48,6 +67,8 @@ export type CheckInSummary = {
   notCheckedIn: number;
   /** Null when the form has no slot (or an older server). */
   arrival: SummaryArrival | null;
+  /** Zeros from an older server. */
+  departure: SummaryDeparture;
 };
 
 export type RosterCheckIn = {
@@ -73,6 +94,8 @@ export type RosterItem = {
   checkIn: RosterCheckIn | null;
   /** Null when the form has no slot (or an older server). */
   arrival: RosterArrival | null;
+  /** Null when not checked in or nothing to say about leaving (or an older server). */
+  departure: RosterDeparture | null;
 };
 
 export type CheckIn = {
@@ -103,6 +126,25 @@ export type CancelResult = {
   checkIn: CheckIn;
 };
 
+export type Departure = {
+  departureId: string;
+  participantId: string;
+  status: "DEPARTED" | "CANCELLED";
+  method: CheckInMethod;
+  departedAt: string;
+  departedByDisplayName: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+};
+
+export type DepartureResult = {
+  result: "DEPARTED" | "ALREADY_DEPARTED";
+  participant: { participantId: string; name: string; cohort: string | null };
+  departure: Departure;
+};
+
+export type DepartureCancelResult = { result: "CANCELLED" | "ALREADY_CANCELLED"; departure: Departure };
+
 export const CANCEL_REASON_MAX = 200;
 /** Every SCENE check-in QR starts with this (backend/docs/api.md "QR 값"). Others never reach the server. */
 export const CHECK_IN_QR_PREFIX = "SCENE-CI1.";
@@ -119,7 +161,14 @@ export function getCheckInSummary(eventId: string, signal?: AbortSignal): Promis
 
 export function listCheckInRoster(
   eventId: string,
-  query: { q?: string; checkedIn?: boolean; arrival?: ArrivalStatus; page: number; size: number },
+  query: {
+    q?: string;
+    checkedIn?: boolean;
+    arrival?: ArrivalStatus;
+    departure?: DepartureStatus;
+    page: number;
+    size: number;
+  },
   signal?: AbortSignal,
 ): Promise<ItemPage<RosterItem>> {
   return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/check-in-roster`, {
@@ -127,6 +176,7 @@ export function listCheckInRoster(
       q: query.q && query.q.trim().length > 0 ? query.q.trim() : undefined,
       checkedIn: query.checkedIn,
       arrival: query.arrival,
+      departure: query.departure,
       page: query.page,
       size: query.size,
     },
@@ -192,6 +242,107 @@ export function cancelCheckIn(
   }).then(parseCancelResult);
 }
 
+/**
+ * 떠남 (#964): the same QR and body as the arrival, its own route. Needs a current arrival check-in (409
+ * `reason: NOT_CHECKED_IN`). A repeat is ALREADY_DEPARTED, not an error.
+ */
+export function recordDeparture(
+  eventId: string,
+  target: { mode: "MANUAL"; participantId: string } | { mode: "QR"; code: string },
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<DepartureResult> {
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/departures`, {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: target,
+    signal,
+  }).then(parseDepartureResult);
+}
+
+export function cancelDeparture(
+  eventId: string,
+  departureId: string,
+  input: { reason?: string },
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<DepartureCancelResult> {
+  const reason = input.reason?.trim();
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/departures/${departureId}/cancel`, {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: reason ? { reason } : {},
+    signal,
+  }).then((value) => {
+    if (!isRecord(value) || (value.result !== "CANCELLED" && value.result !== "ALREADY_CANCELLED")) unexpected();
+    return { result: value.result, departure: parseDeparture(value.departure) };
+  });
+}
+
+function parseDepartureResult(value: unknown): DepartureResult {
+  if (
+    !isRecord(value) ||
+    (value.result !== "DEPARTED" && value.result !== "ALREADY_DEPARTED") ||
+    !isRecord(value.participant) ||
+    typeof value.participant.participantId !== "string" ||
+    typeof value.participant.name !== "string"
+  ) {
+    unexpected();
+  }
+  return {
+    result: value.result,
+    participant: {
+      participantId: value.participant.participantId,
+      name: value.participant.name,
+      cohort: stringOrNull(value.participant.cohort),
+    },
+    departure: parseDeparture(value.departure),
+  };
+}
+
+function parseDeparture(value: unknown): Departure {
+  if (
+    !isRecord(value) ||
+    typeof value.departureId !== "string" ||
+    typeof value.participantId !== "string" ||
+    (value.status !== "DEPARTED" && value.status !== "CANCELLED") ||
+    !isMethod(value.method) ||
+    typeof value.departedAt !== "string"
+  ) {
+    unexpected();
+  }
+  return {
+    departureId: value.departureId,
+    participantId: value.participantId,
+    status: value.status,
+    method: value.method,
+    departedAt: value.departedAt,
+    departedByDisplayName: stringOrNull(value.departedByDisplayName),
+    cancelledAt: stringOrNull(value.cancelledAt),
+    cancelReason: stringOrNull(value.cancelReason),
+  };
+}
+
+const DEPARTURE_STATUSES: readonly DepartureStatus[] = ["DEPARTED", "DUE", "LEAVING"];
+
+function parseRosterDeparture(value: unknown): RosterDeparture | null {
+  if (value === null || value === undefined) return null;
+  if (!isRecord(value) || !DEPARTURE_STATUSES.includes(value.status as DepartureStatus)) unexpected();
+  return {
+    status: value.status as DepartureStatus,
+    slot: value.slot === null || value.slot === undefined ? null : parseArrivalSlot(value.slot),
+    departureId: stringOrNull(value.departureId),
+    method: isMethod(value.method) ? value.method : null,
+    departedAt: stringOrNull(value.departedAt),
+    departedByDisplayName: stringOrNull(value.departedByDisplayName),
+  };
+}
+
+function parseSummaryDeparture(value: unknown): SummaryDeparture {
+  if (!isRecord(value) || !isCount(value.departed) || !isCount(value.due)) return { departed: 0, due: 0 };
+  return { departed: value.departed, due: value.due };
+}
+
 function unexpected(): never {
   throw new ApiError({ status: 200, code: "UNEXPECTED" });
 }
@@ -214,6 +365,7 @@ function parseSummary(value: unknown): CheckInSummary {
     checkedIn: value.checkedIn,
     notCheckedIn: value.notCheckedIn,
     arrival: value.arrival === null || value.arrival === undefined ? null : parseSummaryArrival(value.arrival),
+    departure: parseSummaryDeparture(value.departure),
   };
 }
 
@@ -297,6 +449,7 @@ function parseRosterItem(value: unknown): RosterItem {
     phoneLast4: value.phoneLast4,
     checkIn: value.checkIn === null || value.checkIn === undefined ? null : parseRosterCheckIn(value.checkIn),
     arrival: value.arrival === null || value.arrival === undefined ? null : parseRosterArrival(value.arrival),
+    departure: parseRosterDeparture(value.departure),
   };
 }
 

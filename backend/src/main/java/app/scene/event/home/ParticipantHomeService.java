@@ -81,6 +81,7 @@ public class ParticipantHomeService {
         versions.notices(),
         versions.groups(),
         versions.rooms(),
+        versions.rides(),
         versions.mealOrder(),
         values == null || values.checkIn() == null ? 0 : values.checkIn(),
         values == null || values.application() == null ? 0 : values.application(),

@@ -14,10 +14,12 @@ import { resetMailOutbox } from "../mocks/mailOutbox";
 import { resetSpaceInvitationStore } from "../mocks/spaceInvitationStore";
 import { resetOperatorStore } from "../mocks/operatorStore";
 import { resetParticipantStore } from "../mocks/participantStore";
+import { resetPrivacyCleanups } from "../mocks/handlers/privacyCleanup";
 import { resetParticipantFeedStore } from "../mocks/participantFeedStore";
 import { resetParticipantRoomStore } from "../mocks/participantRoomStore";
 import { resetParticipantCheckInStore } from "../mocks/participantCheckInStore";
 import { resetRetrospectiveStore } from "../mocks/retrospectiveStore";
+import { resetSurveyStore } from "../mocks/surveyStore";
 import { resetRosterSheetStore } from "../mocks/rosterSheetStore";
 import { resetOperationStore } from "../mocks/operationStore";
 import { resetCheckInStore } from "../mocks/checkInStore";
@@ -49,6 +51,7 @@ afterEach(() => {
   resetOperatorStore();
   resetTaskStore();
   resetRetrospectiveStore();
+  resetSurveyStore();
   resetEntryStore();
   resetRosterSheetStore();
   resetOperationStore();
@@ -61,6 +64,7 @@ afterEach(() => {
   setMealCountsNow(null);
   resetNoticeStore();
   resetParticipantStore();
+  resetPrivacyCleanups();
   resetParticipantFeedStore();
   resetParticipantRoomStore();
   resetNotificationStore();

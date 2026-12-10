@@ -21,6 +21,10 @@ export const queryKeys = {
   aiCredits: (eventId: string) => ["events", eventId, "ai-credits"] as const,
   taskSuggest: ["task-suggest"] as const,
   retrospective: (eventId: string) => ["events", eventId, "retrospective"] as const,
+  /** 개인정보 삭제 state of an ended event (DEC-113). */
+  privacyCleanup: (eventId: string) => ["events", eventId, "privacy-cleanup"] as const,
+  survey: (eventId: string) => ["events", eventId, "survey"] as const,
+  surveyResults: (eventId: string) => ["events", eventId, "survey", "results"] as const,
   /** Every task list and detail of an event, e.g. after an operator removal clears assignees. */
   allTasks: (eventId: string) => ["events", eventId, "tasks"] as const,
   tasks: (eventId: string, page: number) => ["events", eventId, "tasks", page] as const,
@@ -31,16 +35,20 @@ export const queryKeys = {
     ["events", eventId, "operators", userId, "permissions"] as const,
   checkInSummary: (eventId: string) => ["events", eventId, "check-ins", "summary"] as const,
   checkIns: (eventId: string) => ["events", eventId, "check-ins"] as const,
-  checkInRoster: (eventId: string, query: { q: string; filter: string }) =>
+  checkInRoster: (eventId: string, query: { q: string; filter: string; mode?: string }) =>
     ["events", eventId, "check-ins", "roster", query] as const,
   /** Every roster page at once for the 조별 view (#288); under checkIns so a check-in reloads it. */
   checkInRosterAll: (eventId: string) => ["events", eventId, "check-ins", "roster-all"] as const,
+  /** 전날 인쇄본 (J11 #960): published groups and rooms for paper. */
+  printout: (eventId: string) => ["events", eventId, "printout"] as const,
+  publishedSchedulePrint: (eventId: string) => ["events", eventId, "printout", "schedule"] as const,
   publishedGroups: (eventId: string) => ["events", eventId, "groups", "published"] as const,
   groupBoard: (eventId: string) => ["events", eventId, "group-board"] as const,
   /** 간단히 보기 인적사항의 연락처 (#956): one person, read only when the popup opens. Not under group-board so a board reload does not read it again. */
   groupContact: (eventId: string, participantId: string) => ["events", eventId, "group-contact", participantId] as const,
   /** 숙소 배정판 (G3 #458). */
   roomBoard: (eventId: string) => ["events", eventId, "room-board"] as const,
+  rideBoard: (eventId: string) => ["events", eventId, "ride-board"] as const,
   /** 행사 참가자 설정 (DEC-083 §2): 조원 명단 스위치와 숙소 공개 범위. */
   participantSettings: (eventId: string) => ["events", eventId, "participant-settings"] as const,
   /** Schedule working copy (C4). The editor reads the same entry for days, slots and the item. */
@@ -91,9 +99,12 @@ export const queryKeys = {
    * invalidation from `participant/updateTargets.ts` reloads all of them.
    */
   participantHome: (eventId: string) => ["participant", "home", eventId] as const,
+  /** DEC-116: under `participantHome`, so `updates.home` (open/close) reloads it. */
+  participantSurvey: (eventId: string) => ["participant", "home", eventId, "survey"] as const,
   participantSchedule: (eventId: string) => ["participant", "schedule", eventId] as const,
   participantNotices: (eventId: string) => ["participant", "notices", eventId] as const,
   participantRooms: (eventId: string) => ["participant", "rooms", eventId] as const,
+  participantRides: (eventId: string) => ["participant", "rides", eventId] as const,
   participantApplication: (eventId: string) => ["participant", "application", eventId] as const,
   participantNotifications: (eventId: string) => ["participant", "notifications", eventId] as const,
   /** D7: whether the server sends web push, and its key. Under `participantAll`, so it leaves with the session. */

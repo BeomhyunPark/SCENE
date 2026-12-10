@@ -4,6 +4,7 @@ import type { AnswerType, FieldOption } from "../../api/forms";
 import { formatAnswer, HIDDEN_MARK } from "../answerDisplay";
 import { participantLabel } from "../participantLabel";
 import { arrivalState, FIELD_STATE_LABELS, type FieldState } from "../fieldState";
+import { rideColumn, summarizeRides } from "./rideColumn";
 import { roomColumn, summarizeRooms } from "./roomColumn";
 
 /**
@@ -25,6 +26,7 @@ export type ColumnType =
   | "date"
   | "group"
   | "room"
+  | "ride"
   | "status"
   | "memo"
   /** An operator column of the sheet (#509). */
@@ -219,6 +221,8 @@ export function buildColumns(table: ApplicationTable): ColumnDef[] {
   }
   // 방 (G5 #460): the published room, right after the group.
   columns.push(roomColumn(table));
+  // 차량 (DEC-118): the published vehicle, after the room. No ride publication, no column (§15).
+  if (table.ridePublishedAt) columns.push(rideColumn(table));
   if (attendance) columns.push({ ...questionColumn(attendance), label: "참석 범위", defaultVisible: true });
   if (table.slots) columns.push(slotColumn(table.slots));
   const wayIn = byPreset("TRANSPORT_IN");
@@ -725,6 +729,7 @@ export function summarize(rows: readonly TableRow[], column: ColumnDef): string 
   }
   if (column.type === "memo") return `메모 ${rows.filter((row) => row.operation.memo.trim()).length}`;
   if (column.type === "room") return summarizeRooms(rows);
+  if (column.type === "ride") return summarizeRides(rows);
   if (column.type === "group") {
     const groups = new Set(rows.flatMap((row) => (row.group ? [row.group.groupId] : [])));
     return `배정 ${rows.filter((row) => row.group).length} · ${groups.size}개 조`;
@@ -791,6 +796,7 @@ export function defaultWidth(column: ColumnDef): number {
   if (column.type === "group") return 120;
   // 방: room names are short, but the summary "배정 N · M개 방 · 숙박 안 함 K" needs room.
   if (column.type === "room") return 200;
+  if (column.type === "ride") return 140;
   if (column.type === "memo") return 220;
   if (column.type === "sheet") return 140;
   if (column.type === "date") return 150;

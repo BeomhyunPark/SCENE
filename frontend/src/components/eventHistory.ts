@@ -43,6 +43,8 @@ export function historyAction(entry: HistoryEntry): string {
       return "조 편성 공개";
     case "ROOMS_PUBLISHED":
       return "숙소 배정 공개";
+    case "RIDES_PUBLISHED":
+      return "차량 배정 공개";
     case "SCHEDULE_PUBLISHED":
       return "일정표 공개";
     case "NOTICE_PUBLISHED":
@@ -93,6 +95,7 @@ export function historyHref(eventId: string, entry: HistoryEntry): string | null
   if (entry.notice) return `${base}/notices/${entry.notice.noticeId}`;
   if (entry.kind === "GROUPS_PUBLISHED") return `${base}/groups`;
   if (entry.kind === "ROOMS_PUBLISHED") return `${base}/rooms`;
+  if (entry.kind === "RIDES_PUBLISHED") return `${base}/rides`;
   if (entry.kind === "SCHEDULE_PUBLISHED") return `${base}/schedule`;
   if (entry.kind === "EVENT_DATES_SHIFTED") return `${base}/settings`;
   return null;

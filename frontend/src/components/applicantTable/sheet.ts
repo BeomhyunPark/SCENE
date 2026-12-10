@@ -225,7 +225,7 @@ export class Workbook {
     const n = column.number?.(row);
     if (n !== undefined && n !== null) return n;
     const text = column.text(row);
-    if (column.type === "status" || column.type === "group" || column.type === "room") return text || null;
+    if (column.type === "status" || column.type === "group" || column.type === "room" || column.type === "ride") return text || null;
     return literal(text);
   }
 

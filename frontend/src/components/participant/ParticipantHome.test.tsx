@@ -77,6 +77,39 @@ describe("participant home (#425)", () => {
     expect(screen.queryByText("행사가 끝났어요")).not.toBeInTheDocument();
   });
 
+  it("shows 내 차량 before the arrival QR once vehicles are published (DEC-118)", async () => {
+    server.use(
+      me(),
+      home({ features: { rides: true } }),
+      ...cards(),
+      http.get("/api/v1/participant/rides", () =>
+        HttpResponse.json({
+          status: "ASSIGNED",
+          publishedAt: "2027-01-20T09:00:00Z",
+          myRide: { name: "1호차", meetingPoint: "교회 앞 주차장", departureDay: 1, departureDate: "2027-01-22", departureTime: "07:30", driverNote: "기사 비밀" },
+        }),
+      ),
+    );
+    openApp();
+    expect(await screen.findByText("1호차")).toBeInTheDocument();
+    expect(cardTitles()).toEqual(["행사", "지금·다음 일정", "최신 공지", "내 차량", "도착 QR", "내 조", "숙소"]);
+    const card = screen.getByRole("region", { name: "내 차량" });
+    expect(within(card).getByText("교회 앞 주차장")).toBeInTheDocument();
+    expect(within(card).getByText("1월 22일 (금) 07:30")).toBeInTheDocument();
+    expect(screen.queryByText("기사 비밀")).not.toBeInTheDocument();
+  });
+
+  it("says 배정된 차량이 없어요 to someone without a vehicle", async () => {
+    server.use(
+      me(),
+      home({ features: { rides: true } }),
+      ...cards(),
+      http.get("/api/v1/participant/rides", () => HttpResponse.json({ status: "UNASSIGNED", publishedAt: "2027-01-20T09:00:00Z", myRide: null })),
+    );
+    openApp();
+    expect(await screen.findByText("배정된 차량이 없어요.")).toBeInTheDocument();
+  });
+
   it("leaves out the tabs and cards of areas that are off", async () => {
     server.use(me(), home({ features: { groups: false, rooms: false, notices: false } }), ...cards());
     openApp();

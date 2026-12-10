@@ -11,7 +11,8 @@ import java.util.UUID;
  * are the room of the latest room publication (null before it or when unassigned) and the lodging
  * state now. {@code arrival} (E4 #456) is the arrival standing and its due slot, null when the form
  * has no slot. {@code applicationId} is the latest SUBMITTED application, so every screen opens the
- * same 신청 상세 (I6 #348).
+ * same 신청 상세 (I6 #348). {@code departure} (#964) is {@link RosterDeparture}, null for a person not
+ * checked in or with nothing to say about leaving.
  */
 public record RosterItem(
     UUID participantId,
@@ -22,7 +23,8 @@ public record RosterItem(
     Brief checkIn,
     CheckInRoom room,
     Lodging lodging,
-    ArrivalRoster.Arrival arrival) {
+    ArrivalRoster.Arrival arrival,
+    RosterDeparture departure) {
 
   public record Brief(
       UUID checkInId,

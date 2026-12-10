@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { isCheckInQr, type CheckInResult } from "../api/checkIns";
+import { isCheckInQr, type CheckInResult, type DepartureResult } from "../api/checkIns";
 import { deskRoomText } from "../api/deskRoom";
 import { isApiError } from "../api/errors";
 import { Button } from "./Button";
 import { participantLabel } from "./participantLabel";
 import { CameraError, startQrCamera, type CameraFailure } from "./qrCamera";
 import { isEventBlocked, type ActionDelivery, type CheckInAction } from "./useCheckInQueue";
+import type { DeskMode } from "./fieldState";
 import { RetryButton } from "./RetryButton";
 
 /** A just-handled QR read again within this window after "다음 스캔" is ignored (#286). */
@@ -22,8 +23,9 @@ const SUCCESS_VIBRATE_MS = 60;
 
 type Outcome =
   | { kind: "checked-in"; result: CheckInResult; already?: boolean }
+  | { kind: "departed"; result: DepartureResult; already?: boolean }
   | { kind: "offline"; code: string }
-  | { kind: "not-scene" | "not-event" | "withdrawn" | "forbidden" | "unconfirmed" | "failed" };
+  | { kind: "not-scene" | "not-event" | "withdrawn" | "not-arrived" | "forbidden" | "unconfirmed" | "failed" };
 
 type CameraState = "starting" | "live" | CameraFailure;
 
@@ -37,6 +39,7 @@ type CameraState = "starting" | "live" | CameraFailure;
  * new record and the screen treats it the same (#792); anything else stays until "다음 스캔". The camera stops when this unmounts. Copy is a draft.
  */
 export function FieldScan({
+  mode = "arrival",
   submit,
   groupOf,
   onClose,
@@ -44,6 +47,11 @@ export function FieldScan({
   onEventBlocked,
   cancelled,
 }: {
+  /**
+   * 떠남 (#964, DEC-117): the same QR records a departure. The page remounts the scanner when this changes,
+   * so a read in flight never lands on the other point.
+   */
+  mode?: DeskMode;
   /** The page's useCheckInQueue; it also reloads the summary and roster after an answer. */
   submit: (action: CheckInAction) => Promise<ActionDelivery>;
   /** Published group name (#288): a name, null for "조 없음"; absent before the first publish. */
@@ -79,6 +87,13 @@ export function FieldScan({
   /** Puts an answer for `code` on screen, unless "다음 스캔" or another read came since (`shown`). */
   function show(delivery: ActionDelivery, code: string, shown: number) {
     if (!mounted.current || shown !== round.current) return;
+    if (delivery.kind === "done" && mode === "departure") {
+      const result = delivery.value as DepartureResult;
+      last.current = { code, until: Date.now() + SUCCESS_REPEAT_MS, participantId: result.participant.participantId };
+      navigator.vibrate?.(SUCCESS_VIBRATE_MS);
+      setOutcome({ kind: "departed", result, already: result.result === "ALREADY_DEPARTED" });
+      return;
+    }
     if (delivery.kind === "done") {
       const result = delivery.value as CheckInResult;
       // CHECKED_IN and ALREADY_CHECKED_IN look and act the same (#792).
@@ -112,7 +127,7 @@ export function FieldScan({
       }
       setSending(true);
       const shown = ++round.current;
-      void submit({ kind: "check-in", mode: "QR", code }).then((delivery) => {
+      void submit(scanAction(mode, code)).then((delivery) => {
         if (!mounted.current) return;
         setSending(false);
         show(delivery, code, shown);
@@ -132,11 +147,11 @@ export function FieldScan({
     if (!offlineCode) return;
     const shown = round.current;
     const onOnline = () => {
-      void submit({ kind: "check-in", mode: "QR", code: offlineCode }).then((delivery) => answer.current(delivery, offlineCode, shown));
+      void submit(scanAction(mode, offlineCode)).then((delivery) => answer.current(delivery, offlineCode, shown));
     };
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
-  }, [offlineCode, submit]);
+  }, [offlineCode, submit, mode]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -162,9 +177,9 @@ export function FieldScan({
     busy.current = false;
   }
 
-  // 체크인됨 moves on by itself (#792); every other answer waits for "다음 스캔" so the operator reads it.
+  // 체크인됨 (and 떠남 기록됨) moves on by itself (#792); every other answer waits for "다음 스캔".
   useEffect(() => {
-    if (outcome?.kind !== "checked-in") return;
+    if (outcome?.kind !== "checked-in" && outcome?.kind !== "departed") return;
     const timer = window.setTimeout(next, AUTO_NEXT_MS);
     return () => window.clearTimeout(timer);
   }, [outcome]);
@@ -179,7 +194,7 @@ export function FieldScan({
   return (
     <section className="event-field__scan" aria-label="QR 스캔">
       <div className="event-field__scan-head">
-        <h2 className="event-field__scan-title">QR 스캔</h2>
+        <h2 className="event-field__scan-title">{mode === "departure" ? "떠남 QR 스캔" : "QR 스캔"}</h2>
         <Button type="button" variant="secondary" size={40} onClick={onClose}>
           스캔 닫기
         </Button>
@@ -240,6 +255,7 @@ function ScanOutcome({
     box.current?.querySelector<HTMLButtonElement>(".event-field__scan-next")?.focus();
   }, []);
   const person = outcome.kind === "checked-in" ? outcome.result : null;
+  const leaver = outcome.kind === "departed" ? outcome.result : null;
   const copy = outcomeCopy(outcome);
   const group = person && groupOf ? groupOf(person.participant.participantId) : undefined;
   return (
@@ -259,6 +275,17 @@ function ScanOutcome({
             </p>
           ) : null}
           <ScanRoom room={person.room} lodging={person.lodging} />
+        </>
+      ) : null}
+      {leaver ? (
+        <>
+          <p className="event-field__scan-name">{participantLabel(leaver.participant)}</p>
+          {outcome.kind === "departed" && outcome.already ? <p className="event-field__scan-already">이미 떠남</p> : null}
+          {groupOf ? (
+            <p className="event-field__scan-group">
+              <span className="event-field__scan-group-label">조</span> {groupOf(leaver.participant.participantId) ?? "없음"}
+            </p>
+          ) : null}
         </>
       ) : null}
       {copy.detail ? <p className="event-field__scan-detail">{copy.detail}</p> : null}
@@ -284,6 +311,10 @@ function outcomeCopy(outcome: Outcome): { tone: "success" | "info" | "error"; la
   switch (outcome.kind) {
     case "checked-in":
       return { tone: "success", label: "체크인됨", detail: "또래와 이름이 맞는지 확인해 주세요." };
+    case "departed":
+      return { tone: "success", label: "떠남 기록됨", detail: "또래와 이름이 맞는지 확인해 주세요." };
+    case "not-arrived":
+      return { tone: "error", label: "도착 체크인 전이에요", detail: "도착 체크인을 한 사람만 떠남을 기록할 수 있어요." };
     case "not-scene":
       return {
         tone: "error",
@@ -342,11 +373,16 @@ function cameraCopy(reason: CameraFailure): { title: string; detail: string } {
 
 function failureKind(
   error: unknown,
-): Exclude<Outcome["kind"], "checked-in" | "not-scene" | "unconfirmed" | "offline"> {
+): Exclude<Outcome["kind"], "checked-in" | "departed" | "not-scene" | "unconfirmed" | "offline"> {
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "not-event";
   if (isApiError(error, "INVALID_STATE_TRANSITION") && error.extensions.reason === "APPLICATION_NOT_SUBMITTED") {
     return "withdrawn";
   }
+  if (isApiError(error, "INVALID_STATE_TRANSITION") && error.extensions.reason === "NOT_CHECKED_IN") return "not-arrived";
   if (isApiError(error, "FORBIDDEN")) return "forbidden";
   return "failed";
+}
+
+function scanAction(mode: DeskMode, code: string): CheckInAction {
+  return mode === "departure" ? { kind: "depart", mode: "QR", code } : { kind: "check-in", mode: "QR", code };
 }
