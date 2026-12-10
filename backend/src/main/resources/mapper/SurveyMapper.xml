@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.survey.mapper.SurveyMapper">
+
+  <select id="find" resultType="app.scene.event.survey.SurveyRow">
+    SELECT s.status, s.questions::text AS questions, s.version, s.opened_at, s.closed_at,
+      s.notified_at, s.updated_at, u.display_name AS updated_by_display_name,
+      (SELECT count(*) FROM event_survey_responses r WHERE r.event_id = s.event_id)
+        AS response_count
+    FROM event_surveys s
+    JOIN users u ON u.id = s.updated_by
+    WHERE s.space_id = #{spaceId} AND s.event_id = #{eventId}
+  </select>
+
+  <insert id="insertFirst">
+    INSERT INTO event_surveys (
+      event_id, space_id, status, questions, version, updated_by, updated_at)
+    VALUES (
+      #{eventId}, #{spaceId}, 'DRAFT', CAST(#{questions} AS jsonb), 1, #{actorId}, #{at})
+    ON CONFLICT (event_id) DO NOTHING
+  </insert>
+
+  <update id="updateQuestions">
+    UPDATE event_surveys
+    SET questions = CAST(#{questions} AS jsonb), version = version + 1,
+      updated_by = #{actorId}, updated_at = #{at}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND version = #{expectedVersion}
+  </update>
+
+  <update id="updateStatus">
+    UPDATE event_surveys
+    SET status = #{status}, version = version + 1, updated_by = #{actorId}, updated_at = #{at},
+      opened_at = CASE WHEN #{status} = 'OPEN' THEN #{at} ELSE opened_at END,
+      closed_at = CASE WHEN #{status} = 'CLOSED' THEN #{at} ELSE closed_at END,
+      notified_at = CASE WHEN #{status} = 'OPEN' THEN coalesce(notified_at, #{at})
+        ELSE notified_at END
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </update>
+
+  <select id="findResponses" resultType="app.scene.event.survey.SurveyResponseRow">
+    SELECT r.id, r.answers::text AS answers, r.submitted_at, r.updated_at
+    FROM event_survey_responses r
+    WHERE r.space_id = #{spaceId} AND r.event_id = #{eventId}
+    ORDER BY r.id
+  </select>
+
+  <select id="findResponse" resultType="app.scene.event.survey.SurveyResponseRow">
+    SELECT r.id, r.answers::text AS answers, r.submitted_at, r.updated_at
+    FROM event_survey_responses r
+    WHERE r.space_id = #{spaceId} AND r.event_id = #{eventId}
+      AND r.participant_id = #{participantId}
+  </select>
+
+  <insert id="upsertResponse">
+    INSERT INTO event_survey_responses (
+      id, space_id, event_id, participant_id, answers, submitted_at, updated_at)
+    VALUES (
+      #{id}, #{spaceId}, #{eventId}, #{participantId}, CAST(#{answers} AS jsonb), #{at}, #{at})
+    ON CONFLICT (event_id, participant_id)
+    DO UPDATE SET answers = EXCLUDED.answers, updated_at = EXCLUDED.updated_at
+  </insert>
+
+</mapper>

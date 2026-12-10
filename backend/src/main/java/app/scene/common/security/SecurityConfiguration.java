@@ -137,6 +137,10 @@ class SecurityConfiguration {
                 .permitAll()
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/participant/push-subscription")
                 .permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/participant/survey")
+                .permitAll()
+                .requestMatchers(HttpMethod.PUT, "/api/v1/participant/survey/response")
+                .permitAll()
                 .anyRequest()
                 .authenticated());
     return http.build();
