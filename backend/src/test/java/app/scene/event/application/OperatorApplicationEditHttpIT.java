@@ -1055,6 +1055,82 @@ class OperatorApplicationEditHttpIT {
   }
 
   /**
+   * #1018 (decided 2026-12-10): after applications, narrowing what a question accepts would leave
+   * stored answers outside it, so it is locked too: a lower 글자 수, a higher minimum or lower
+   * maximum, a later first or earlier last date, a stricter format. Widening stays open. A
+   * generated question keeps its own answer: any structure change is a {@code CONFLICT}.
+   */
+  @Test
+  void narrowingSettingsLockOnceApplicationsArrive() throws Exception {
+    Form form = openForm("범위 owner", SETUP.replace("\"car\":false", "\"car\":true"));
+    String note =
+        fieldPath(
+            form,
+            addField(
+                form,
+                "{\"label\":\"메모\",\"answerType\":\"SHORT_TEXT\","
+                    + "\"config\":{\"maxLength\":100}}"));
+    String count =
+        fieldPath(
+            form,
+            addField(
+                form,
+                "{\"label\":\"인원\",\"answerType\":\"NUMBER\","
+                    + "\"config\":{\"min\":1,\"max\":10}}"));
+    String day =
+        fieldPath(
+            form,
+            addField(
+                form,
+                "{\"label\":\"도착일\",\"answerType\":\"DATE\",\"config\":"
+                    + "{\"min\":\"2027-01-22\",\"max\":\"2027-01-24\"}}"));
+    String stay =
+        fieldPath(form, addField(form, "{\"label\":\"머무는 기간\",\"answerType\":\"DATE_RANGE\"}"));
+    Map<String, String> byCar = full();
+    byCar.put("TRANSPORT_IN", opt("opt_car"));
+    byCar.put("CARPOOL_OFFER", "{\"value\":false}");
+    form.submit("가람", 1, byCar);
+
+    for (String narrower :
+        List.of(
+            "{\"maxLength\":50}",
+            "{\"maxLength\":100,\"format\":\"DIGITS\"}",
+            "{\"maxLength\":100,\"format\":\"PHONE\"}")) {
+      problem(form.owner(patch(note), "{\"config\":" + narrower + "}"), 409, "FIELD_LOCKED");
+    }
+    for (String narrower : List.of("{\"min\":2,\"max\":10}", "{\"min\":1,\"max\":9}")) {
+      problem(form.owner(patch(count), "{\"config\":" + narrower + "}"), 409, "FIELD_LOCKED");
+    }
+    for (String narrower :
+        List.of(
+            "{\"min\":\"2027-01-23\",\"max\":\"2027-01-24\"}",
+            "{\"min\":\"2027-01-22\",\"max\":\"2027-01-23\"}")) {
+      problem(form.owner(patch(day), "{\"config\":" + narrower + "}"), 409, "FIELD_LOCKED");
+    }
+    problem(form.owner(patch(stay), "{\"config\":{\"min\":\"2027-01-22\"}}"), 409, "FIELD_LOCKED");
+
+    // Widening and the same bounds stay open.
+    ok(form.owner(patch(note), "{\"config\":{\"maxLength\":200}}"));
+    ok(form.owner(patch(count), "{\"config\":{\"min\":0,\"max\":null}}"));
+    // A bound where there was none is narrower.
+    problem(form.owner(patch(count), "{\"config\":{\"min\":0,\"max\":20}}"), 409, "FIELD_LOCKED");
+    ok(form.owner(patch(day), "{\"config\":{\"min\":\"2027-01-21\",\"max\":\"2027-01-24\"}}"));
+    ok(form.owner(patch(day), "{\"label\":\"도착하는 날\"}"));
+
+    // A generated question's range is the setup's, as before.
+    problem(
+        form.owner(
+            patch(formPath(form) + "/fields/" + form.fieldIds.get("CARPOOL_SEATS")),
+            "{\"config\":{\"min\":1,\"max\":5,\"unit\":\"명\"}}"),
+        409,
+        "CONFLICT");
+  }
+
+  private static String fieldPath(Form form, JsonNode field) {
+    return formPath(form) + "/fields/" + field.get("fieldId").asString();
+  }
+
+  /**
    * #1018: a question shown only when the participant checked a consent question keeps its answer
    * when an operator edits something else. The operator does not answer consent, so the stored
    * consent decides the condition: a value sent from the sheet is checked and stored, and the edit

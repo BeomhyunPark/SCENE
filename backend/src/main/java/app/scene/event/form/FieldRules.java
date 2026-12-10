@@ -363,19 +363,58 @@ public final class FieldRules {
   }
 
   /**
-   * True when stored answers would no longer fit (#1018): a date question's time turned on or off
-   * changes the answer's key, and 기타 turned off refuses a stored 기타 answer.
+   * True when stored answers might no longer fit (#1018): a date question's time turned on or off
+   * changes the answer's key, 기타 turned off refuses a stored 기타 answer, and a narrower range (lower
+   * 글자 수, higher minimum, lower maximum, a stricter format) can leave a stored answer outside it.
+   * Widening is fine.
    */
-  public static boolean refusesStoredShape(FieldDefinition before, ObjectNode after) {
+  public static boolean narrowsStoredAnswers(FieldDefinition before, ObjectNode after) {
     ObjectNode was = before.config();
     if (was == null) {
       return false;
     }
-    if (was.has("includeTime")
-        && was.path("includeTime").booleanValue() != after.path("includeTime").booleanValue()) {
+    if (was.has("includeTime") && flagOf(was, "includeTime") != flagOf(after, "includeTime")) {
       return true;
     }
-    return was.path("allowOther").booleanValue() && !after.path("allowOther").booleanValue();
+    if (flagOf(was, "allowOther") && !flagOf(after, "allowOther")) {
+      return true;
+    }
+    if (was.path("maxLength").isNumber()
+        && after.path("maxLength").isNumber()
+        && after.get("maxLength").longValue() < was.get("maxLength").longValue()) {
+      return true;
+    }
+    if (was.has("format")
+        && !was.path("format").equals(after.path("format"))
+        && !"NONE".equals(after.path("format").asString(""))) {
+      return true;
+    }
+    return narrows(was.get("min"), after.get("min"), 1)
+        || narrows(was.get("max"), after.get("max"), -1);
+  }
+
+  private static boolean flagOf(ObjectNode config, String key) {
+    JsonNode node = config.get(key);
+    return node != null && node.isBoolean() && node.booleanValue();
+  }
+
+  /**
+   * Whether a bound moved inward: {@code inward} is 1 for a minimum (a later or higher one is
+   * narrower) and -1 for a maximum. A new bound where there was none is narrower; removing one is
+   * not. Numbers compare by value, dates as ISO text.
+   */
+  private static boolean narrows(JsonNode was, JsonNode next, int inward) {
+    if (next == null || next.isNull()) {
+      return false;
+    }
+    if (was == null || was.isNull()) {
+      return true;
+    }
+    int order =
+        next.isNumber() && was.isNumber()
+            ? Long.compare(next.longValue(), was.longValue())
+            : next.asString().compareTo(was.asString());
+    return Integer.signum(order) == inward;
   }
 
   /** Option ids in {@code before} that {@code after} no longer lists. */

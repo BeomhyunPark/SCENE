@@ -360,8 +360,9 @@ public class OperatorFormService {
    * {@code config.placeholder}; 또래 also takes {@code hidden} (DEC-070). A generated question takes
    * wording, {@code required}, and {@code hidden}; a change to its type, conditions, or option set
    * is a {@code CONFLICT}. Once the form has a submitted application, a type change, an option
-   * removal, any condition change, a date question's time turned on or off, and 기타 turned off are
-   * {@code FIELD_LOCKED} (DEC-068, #1018).
+   * removal, any condition change, and a change that narrows what the question accepts (its time
+   * turned on or off, 기타 off, a lower 글자 수, a tighter range or format) are {@code FIELD_LOCKED}
+   * (DEC-068, #1018). A generated question's own check stays a {@code CONFLICT}.
    */
   @Transactional
   public FormDetail patchField(
@@ -427,7 +428,7 @@ public class OperatorFormService {
       if (locked
           && (FieldRules.removesOption(before, config)
               || FieldRules.changesOptionCondition(before, config)
-              || FieldRules.refusesStoredShape(before, config))) {
+              || (!before.isPreset() && FieldRules.narrowsStoredAnswers(before, config)))) {
         throw new SceneException(ErrorCode.FIELD_LOCKED);
       }
     }
