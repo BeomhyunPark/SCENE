@@ -37,6 +37,8 @@ export const queryKeys = {
   checkInRosterAll: (eventId: string) => ["events", eventId, "check-ins", "roster-all"] as const,
   publishedGroups: (eventId: string) => ["events", eventId, "groups", "published"] as const,
   groupBoard: (eventId: string) => ["events", eventId, "group-board"] as const,
+  /** 간단히 보기 인적사항의 연락처 (#956): one person, read only when the popup opens. Not under group-board so a board reload does not read it again. */
+  groupContact: (eventId: string, participantId: string) => ["events", eventId, "group-contact", participantId] as const,
   /** 숙소 배정판 (G3 #458). */
   roomBoard: (eventId: string) => ["events", eventId, "room-board"] as const,
   /** 행사 참가자 설정 (DEC-083 §2): 조원 명단 스위치와 숙소 공개 범위. */

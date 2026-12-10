@@ -1,5 +1,7 @@
 import {
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type KeyboardEvent,
@@ -8,6 +10,7 @@ import {
 } from "react";
 import { withJosa } from "./josa";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createPortal } from "react-dom";
 import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail, LifecycleStatus } from "../api/events";
@@ -19,6 +22,7 @@ import {
   createGroup,
   deleteGroup,
   getGroupBoard,
+  getGroupContact,
   publishGroups,
   problemCount,
   problemParticipantIds,
@@ -61,6 +65,7 @@ import {
   matchesFilters,
   membersOf,
   nextGroupName,
+  slotRunsText,
   type AssignmentFilter,
   type GroupFilters,
 } from "./groupBoardView";
@@ -129,6 +134,8 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
   });
   const mayWrite = permissions.data?.effective.includes("GROUP_WRITE") ?? false;
   const mayUpdateEvent = permissions.data?.effective.includes("EVENT_UPDATE") ?? false;
+  // 참가 현황 전화 열과 같은 권한 (#956): 없으면 인적사항에 연락처 줄이 없고 묻지도 않는다.
+  const mayReadContact = permissions.data?.effective.includes("PARTICIPANT_CONTACT_READ") ?? false;
   const context = [eventContext(event), spaceName ?? ""].filter((part) => part.length > 0).join(" · ");
 
   return (
@@ -149,6 +156,7 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
             fetching={board.isFetching}
             mayWrite={mayWrite}
             mayUpdateEvent={mayUpdateEvent}
+            mayReadContact={mayReadContact}
             permissionsPending={permissions.isPending && Boolean(me.data?.userId)}
           />
         ) : (
@@ -230,6 +238,7 @@ function Board({
   fetching,
   mayWrite,
   mayUpdateEvent,
+  mayReadContact,
   permissionsPending,
 }: {
   eventId: string;
@@ -238,6 +247,7 @@ function Board({
   fetching: boolean;
   mayWrite: boolean;
   mayUpdateEvent: boolean;
+  mayReadContact: boolean;
   permissionsPending: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -260,6 +270,8 @@ function Board({
   const [leaderSheet, setLeaderSheet] = useState(false);
   const [view, setView] = useGroupsView();
   const overview = view === "overview";
+  // 간단히 보기에서 이름을 눌러 연 인적사항 (#956). 사람이 편성판에서 사라지면 닫힌다.
+  const [personCard, setPersonCard] = useState<{ participantId: string; anchor: HTMLElement } | null>(null);
   const pageSize = usePageSize();
 
   // 알림은 화면 아래에 떠서 잠시 뒤 사라진다. 줄을 끼워 넣지 않으니 조장 표시·옮기기 때 화면이 밀리지 않는다.
@@ -658,11 +670,16 @@ function Board({
           hiddenGroups > 0 ? ` · 나머지 ${hiddenGroups}개 조에 ${hiddenAssigned}명 배정` : ""
         }`;
 
-  /** 보기를 바꾸면 고른 사람은 풀어 둔다: 한눈에 보기에는 체크 칸이 없어 고른 줄 모르고 함께 끌게 된다. */
+  /** 보기를 바꾸면 고른 사람은 풀어 둔다: 간단히 보기에는 체크 칸이 없어 고른 줄 모르고 함께 끌게 된다. */
   function changeView(next: GroupsView) {
     if (next === view) return;
     setSelected(new Set());
     setView(next);
+  }
+
+  /** 같은 사람을 다시 누르면 닫는다. */
+  function openPerson(person: BoardParticipant, anchor: HTMLElement) {
+    setPersonCard((current) => (current?.participantId === person.participantId ? null : { participantId: person.participantId, anchor }));
   }
 
   function onCarouselKey(key: KeyboardEvent<HTMLElement>) {
@@ -752,12 +769,12 @@ function Board({
       >
         <div className="event-groups__board-head">
           <div className="event-groups__board-title">
-            {/* 보기 전환 (#942): 같은 편성판을 카드로 보거나, 모든 조를 한 화면에 훑는다. 브라우저에 기억한다. */}
+            {/* 보기 전환 (#942, #956): 같은 편성판을 카드로 보거나, 모든 조를 한 화면에 훑는다(간단히 보기). 브라우저에 기억한다. */}
             <div className="event-groups__views" role="group" aria-label="편성판 보기">
               {(
                 [
                   ["cards", "조별 카드"],
-                  ["overview", "한눈에 보기"],
+                  ["overview", "간단히 보기"],
                 ] as const
               ).map(([value, label]) => (
                 <button
@@ -821,6 +838,7 @@ function Board({
                   over={over}
                   onStartPerson={startPerson}
                   onStartGroup={(event) => startGroup(event, group, false)}
+                  onOpenPerson={openPerson}
                 />
               </li>
             ))}
@@ -906,21 +924,12 @@ function Board({
         {board.groups.length > 0 ? (
           <p className="event-groups__legend">
             이름 칸 색: 남 파랑, 여 분홍
-            {overview && people.some((person) => person.groupId !== null && person.attendance !== "FULL") ? (
-              <>
-                {" · "}
-                <span className="event-groups__overview-partial" aria-hidden="true" />{" "}
-                {people.some((person) => person.attendance === "WORSHIP_ONLY") ? "부분 참석·집회만" : "부분 참석"}
-              </>
-            ) : null}
           </p>
         ) : null}
       </section>
 
       {overview ? (
-        <p className="event-groups__overview-pool">
-          미배정 {(people.length - assigned).toLocaleString("ko-KR")}명
-        </p>
+        <SimplePool people={people.filter((person) => person.groupId === null)} onOpenPerson={openPerson} />
       ) : (
         <section
           className={`event-groups__pool${drag?.item.kind === "people" ? " event-groups__pool--target" : ""}${over?.kind === "pool" ? " event-groups__pool--over" : ""}`}
@@ -1061,6 +1070,18 @@ function Board({
           busy={busy}
           onCancel={() => setPublishing(null)}
           onConfirm={() => publish(publishing.unassigned !== null)}
+        />
+      ) : null}
+
+      {overview && personCard && byId.has(personCard.participantId) ? (
+        <PersonPopover
+          eventId={eventId}
+          mayReadContact={mayReadContact}
+          person={byId.get(personCard.participantId)!}
+          groups={board.groups}
+          slots={board.slots}
+          anchor={personCard.anchor}
+          onClose={() => setPersonCard(null)}
         />
       ) : null}
 
@@ -1420,9 +1441,10 @@ function GroupDetailDialog({
 }
 
 /**
- * 한눈에 보기 (#942)의 조 한 칸: 조 이름, 인원·성별, 조원 이름. 이름에는 조장·부조장 배지와, 전체 참석이
- * 아니면 주황 점만 붙는다. 참석 막대·시간대별 인원·또래·크게 보기는 조별 카드에서 본다. 마우스로 이름을
- * 끌어 다른 조나 같은 조의 다른 자리에 놓고, 조 이름 줄을 끌어 조 순서를 바꾼다 (조별 카드와 같은 drop 규칙).
+ * 간단히 보기 (#942, #956)의 조 한 칸: 흰 카드에 조 이름(굵게)과 인원·성별(회색), 그 아래 조원 한 줄씩.
+ * 조장·부조장은 맨 위에 둔다(보여 주는 순서만 바꾸고 저장된 순서는 그대로). 참석 막대·시간대별 인원·
+ * 또래·크게 보기는 조별 카드에서 본다. 마우스로 이름을 끌어 다른 조나 같은 조의 다른 자리에 놓고, 조 이름
+ * 줄을 끌어 조 순서를 바꾼다 (조별 카드와 같은 drop 규칙). 끌지 않고 누르면 인적사항이 뜬다.
  */
 function OverviewCard({
   group,
@@ -1434,6 +1456,7 @@ function OverviewCard({
   over,
   onStartPerson,
   onStartGroup,
+  onOpenPerson,
 }: {
   group: Group;
   nextGroupId: string | null;
@@ -1444,9 +1467,11 @@ function OverviewCard({
   over: DragOver;
   onStartPerson: (event: ReactPointerEvent<HTMLElement>, person: BoardParticipant, fromGrip: boolean) => void;
   onStartGroup: (event: ReactPointerEvent<HTMLElement>) => void;
+  onOpenPerson: (person: BoardParticipant, anchor: HTMLElement) => void;
 }) {
   const headingId = `overview-${group.groupId}`;
   const gender = genderSummary(members, genderOrder);
+  const shown = leadersFirst(members);
   const overHere = over?.kind === "group" && over.groupId === group.groupId;
   const groupSlot = drag?.kind === "group" && over?.kind === "group-slot" ? over.beforeGroupId : undefined;
   const cardClass = [
@@ -1477,9 +1502,9 @@ function OverviewCard({
         </h3>
         <span className="event-groups__overview-size">{[`${members.length}명`, gender].filter(Boolean).join(" · ")}</span>
       </header>
-      {members.length > 0 ? (
+      {shown.length > 0 ? (
         <ul className="event-groups__overview-members" aria-label={`${group.name} 조원`}>
-          {members.map((person, index) => {
+          {shown.map((person, index) => {
             const moving = drag?.kind === "people" && drag.ids.includes(person.participantId);
             const dropBefore = overHere && over.beforeId === person.participantId;
             return (
@@ -1489,17 +1514,10 @@ function OverviewCard({
                 data-drop="member"
                 data-group-id={group.groupId}
                 data-participant-id={person.participantId}
-                data-next-id={members[index + 1]?.participantId ?? ""}
-                title={`${ATTENDANCE_LABEL[person.attendance]}${person.gender ? ` · ${person.gender.label}` : ""}`}
+                data-next-id={shown[index + 1]?.participantId ?? ""}
                 onPointerDown={editable ? (event) => onStartPerson(event, person, false) : undefined}
               >
-                <RoleBadge person={person} />
-                <NamePill person={person} compact link={!editable} />
-                {person.attendance !== "FULL" ? (
-                  <span className="event-groups__overview-partial">
-                    <span className="event-groups__visually-hidden">{ATTENDANCE_LABEL[person.attendance]}</span>
-                  </span>
-                ) : null}
+                <SimplePerson person={person} onOpen={onOpenPerson} />
               </li>
             );
           })}
@@ -1508,6 +1526,211 @@ function OverviewCard({
         <p className="event-groups__overview-empty">조원 없음</p>
       )}
     </article>
+  );
+}
+
+/** 조장, 부조장, 나머지 순. 같은 무리 안에서는 저장된 순서를 지킨다. */
+function leadersFirst(members: BoardParticipant[]): BoardParticipant[] {
+  const rank = (person: BoardParticipant) => (person.leader ? 0 : person.deputy ? 1 : 2);
+  return members.map((person, index) => ({ person, index })).sort((a, b) => rank(a.person) - rank(b.person) || a.index - b.index).map((item) => item.person);
+}
+
+/**
+ * 간단히 보기의 사람 한 줄: 조장·부조장 배지, 이름 칸(성별 색), 새가족 '새', 전체 참석이 아니면 작은 참석 pill.
+ * 누르면(Enter·Space도) 인적사항이 뜬다. 진짜 button이 아니라 role=button인 것은, 마우스로 끌기가 button
+ * 위에서는 시작되지 않기 때문이다(useBoardDrag). 끌고 난 뒤의 click은 끌기가 삼킨다.
+ */
+function SimplePerson({ person, onOpen }: { person: BoardParticipant; onOpen: (person: BoardParticipant, anchor: HTMLElement) => void }) {
+  return (
+    <span
+      className="event-groups__simple-person scene-press scene-press--row"
+      role="button"
+      tabIndex={0}
+      aria-haspopup="dialog"
+      onClick={(event) => onOpen(person, event.currentTarget)}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        onOpen(person, event.currentTarget);
+      }}
+    >
+      <RoleBadge person={person} />
+      <NamePill person={person} compact link={false} />
+      {person.attendance !== "FULL" ? (
+        <span className={`event-groups__pill event-groups__pill--${person.attendance.toLowerCase()} event-groups__simple-attendance`}>
+          {person.attendance === "WORSHIP_ONLY" ? "집회만" : "부분"}
+          <span className="event-groups__visually-hidden"> 참석</span>
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** 간단히 보기의 미배정 참가자 (#956, Figma 272:1153 "미배정 참가자 N명"): 이름만 늘어놓는다. 0명이면 없다. */
+function SimplePool({ people, onOpenPerson }: { people: BoardParticipant[]; onOpenPerson: (person: BoardParticipant, anchor: HTMLElement) => void }) {
+  if (people.length === 0) return null;
+  return (
+    <section className="event-groups__simple-pool" aria-labelledby="groups-simple-pool-title">
+      <h2 id="groups-simple-pool-title" className="event-groups__simple-pool-title">
+        미배정 참가자 <span className="event-groups__simple-pool-count">{people.length.toLocaleString("ko-KR")}명</span>
+      </h2>
+      <ul className="event-groups__simple-pool-list" aria-label="미배정 참가자">
+        {people.map((person) => (
+          <li key={person.participantId} className="event-groups__simple-pool-item">
+            <SimplePerson person={person} onOpen={onOpenPerson} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * 간단히 보기에서 누른 사람의 인적사항 (#956). Figma 참가자 상세 Drawer(272:953)의 머리(이름 굵게, 또래·성별
+ * 한 줄, 상태 pill)와 라벨·값 줄을 작게 줄였다. 편성판이 가진 것에 더해 연락처만 창을 열 때 그 한 사람 것을
+ * 묻는다(편성판은 전화를 싣지 않는다). 연락처를 볼 권한이 없으면 묻지 않고 줄도 없다. 불러오는 중에는 그 줄만
+ * "…", 실패하거나 번호가 없으면 줄을 뺀다. 누른 이름 옆에 뜨고, Esc·바깥 누르기·닫기로 닫히며 닫으면 누른 이름으로 돌아간다.
+ */
+function PersonPopover({
+  eventId,
+  mayReadContact,
+  person,
+  groups,
+  slots,
+  anchor,
+  onClose,
+}: {
+  eventId: string;
+  mayReadContact: boolean;
+  person: BoardParticipant;
+  groups: Group[];
+  slots: AttendanceSlot[] | null;
+  anchor: HTMLElement;
+  onClose: () => void;
+}) {
+  const contact = useQuery({
+    queryKey: queryKeys.groupContact(eventId, person.participantId),
+    queryFn: ({ signal }) => getGroupContact(eventId, person.participantId, signal),
+    enabled: mayReadContact,
+    retry: false,
+    // 같은 사람을 다시 열 때마다 서버가 감사 기록을 남기지 않게 잠시 그대로 쓴다.
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+  const phone = contact.data?.phone ?? null;
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const rect = anchor.getBoundingClientRect();
+    const width = panel.offsetWidth;
+    const height = panel.offsetHeight;
+    const gap = 8;
+    const room = document.documentElement.clientWidth;
+    let left = rect.right + gap;
+    if (left + width > room - gap) left = Math.max(gap, rect.left - width - gap);
+    const top = Math.max(gap, Math.min(rect.top, window.innerHeight - height - gap));
+    setPlace({ left: left + window.scrollX, top: top + window.scrollY });
+  }, [anchor, person.participantId, contact.isPending, phone]);
+
+  useEffect(() => {
+    panelRef.current?.focus();
+    function onKey(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape") onCloseRef.current();
+    }
+    function onPointer(event: PointerEvent) {
+      const target = event.target as Node;
+      if (panelRef.current?.contains(target) || anchor.contains(target)) return;
+      onCloseRef.current();
+    }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+      if (anchor.isConnected) anchor.focus();
+    };
+  }, [anchor]);
+
+  const role = person.leader ? "조장" : person.deputy ? "부조장" : null;
+  const where = person.groupId === null ? "미배정" : [groupName(groups, person.groupId), role].filter(Boolean).join(" · ");
+  const belong = [person.middleGroup, person.cell].filter(Boolean).join(" · ");
+  const sub = [person.cohort, person.gender?.label].filter(Boolean).join(" · ");
+  const titleId = `person-${person.participantId}`;
+  return createPortal(
+    <div
+      ref={panelRef}
+      className="event-groups__person"
+      role="dialog"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      style={place ? { left: place.left, top: place.top } : { visibility: "hidden" }}
+    >
+      <div className="event-groups__person-head">
+        <h2 id={titleId} className="event-groups__person-name">
+          {person.name}
+        </h2>
+        <button type="button" className="event-groups__toast-close" aria-label="닫기" onClick={onClose}>
+          <CloseIcon size={16} />
+        </button>
+      </div>
+      {sub ? <p className="event-groups__person-sub">{sub}</p> : null}
+      <div className="event-groups__person-pills">
+        <span className={`event-groups__pill event-groups__pill--${person.attendance.toLowerCase()}`}>{ATTENDANCE_LABEL[person.attendance]}</span>
+        {person.newcomer ? <span className="event-groups__newcomer">새가족</span> : null}
+      </div>
+      <dl className="event-groups__person-facts">
+        <div>
+          <dt>조 배정</dt>
+          <dd>{where}</dd>
+        </div>
+        {belong ? (
+          <div>
+            <dt>소속</dt>
+            <dd>{belong}</dd>
+          </div>
+        ) : null}
+        {mayReadContact && (contact.isPending || phone) ? (
+          <div>
+            <dt>연락처</dt>
+            <dd aria-busy={contact.isPending || undefined}>
+              {phone ? (
+                <a className="event-groups__person-phone" href={`tel:${phone.replace(/[^0-9+]/g, "")}`}>
+                  {phone}
+                </a>
+              ) : (
+                <span className="event-groups__person-pending">…</span>
+              )}
+            </dd>
+          </div>
+        ) : null}
+        {slots && slots.length > 0 ? (
+          <div>
+            <dt>참석 범위</dt>
+            <dd className="event-groups__person-slots">
+              <AttendanceBar slots={slots} person={person} />
+              {person.attendance !== "FULL" && person.slotIds ? (
+                <span className="event-groups__person-runs">{slotRunsText(slots, person.slotIds).replace(/^참석 /, "")}</span>
+              ) : null}
+            </dd>
+          </div>
+        ) : null}
+      </dl>
+      {person.applicationId ? (
+        <p className="event-groups__person-foot">
+          <ApplicantLink applicationId={person.applicationId} className="event-groups__person-link">
+            신청 보기
+          </ApplicantLink>
+        </p>
+      ) : null}
+    </div>,
+    document.body,
   );
 }
 
