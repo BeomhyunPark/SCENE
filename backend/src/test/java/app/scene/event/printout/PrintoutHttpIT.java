@@ -30,9 +30,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The print sheets read (J11 #960, api.md "인쇄본"): only the published groups and rooms reach it,
- * a withdrawn person is left out, the phone is cut to four digits and only with the contact key,
- * and PARTICIPANT_READ opens it. The form is stored by SQL like {@link
+ * The print sheets read (J11 #960, api.md "인쇄본"): only the published groups and rooms reach it, a
+ * withdrawn person is left out, the phone is cut to four digits and only with the contact key, and
+ * PARTICIPANT_READ opens it. The form is stored by SQL like {@link
  * app.scene.event.room.RoomDeskHttpIT}.
  */
 @SpringBootTest
@@ -92,18 +92,23 @@ class PrintoutHttpIT {
     UUID late = w.participant("라나중", "010-1111-2004", FULL);
 
     String g1 = createGroup(w, "1조");
-    assign(w, "group-assignments", change(lead, "fromGroupId", null, "toGroupId", g1),
+    assign(
+        w,
+        "group-assignments",
+        change(lead, "fromGroupId", null, "toGroupId", g1),
         change(mate, "fromGroupId", null, "toGroupId", g1),
         change(gone, "fromGroupId", null, "toGroupId", g1));
     String r1 = createRoom(w, "301호", "본관 3층");
-    assign(w, "room-assignments", change(lead, "fromRoomId", null, "toRoomId", r1),
+    assign(
+        w,
+        "room-assignments",
+        change(lead, "fromRoomId", null, "toRoomId", r1),
         change(gone, "fromRoomId", null, "toRoomId", r1));
     publishGroups(w);
     publishRooms(w);
     // after the publication: a working-copy move that was never published, and a withdrawal.
     assign(w, "group-assignments", change(late, "fromGroupId", null, "toGroupId", g1));
-    jdbc.update(
-        "UPDATE applications SET status = 'WITHDRAWN' WHERE participant_id = ?", gone);
+    jdbc.update("UPDATE applications SET status = 'WITHDRAWN' WHERE participant_id = ?", gone);
 
     JsonNode sheet = printout(w, w.owner);
 
@@ -147,8 +152,14 @@ class PrintoutHttpIT {
 
     grant(w, reader, "PARTICIPANT_CONTACT_READ");
     JsonNode with = printout(w, login(reader));
-    assertThat(with.get("groups").get("groups").get(0).get("members").get(0).get("phoneLast4")
-            .asString())
+    assertThat(
+            with.get("groups")
+                .get("groups")
+                .get(0)
+                .get("members")
+                .get(0)
+                .get("phoneLast4")
+                .asString())
         .isEqualTo("2222");
     assertThat(with.toString()).doesNotContain("1111");
   }
@@ -185,14 +196,26 @@ class PrintoutHttpIT {
   }
 
   private void assign(World w, String path, String... changes) throws Exception {
-    ok(write(post(eventPath(w) + "/" + path), w.owner,
-        "{\"changes\":[" + String.join(",", changes) + "]}"));
+    ok(
+        write(
+            post(eventPath(w) + "/" + path),
+            w.owner,
+            "{\"changes\":[" + String.join(",", changes) + "]}"));
   }
 
-  private static String change(UUID participantId, String fromKey, String from, String toKey, String to) {
-    return "{\"participantId\":\"" + participantId + "\",\"" + fromKey + "\":"
-        + (from == null ? "null" : "\"" + from + "\"") + ",\"" + toKey + "\":"
-        + (to == null ? "null" : "\"" + to + "\"") + "}";
+  private static String change(
+      UUID participantId, String fromKey, String from, String toKey, String to) {
+    return "{\"participantId\":\""
+        + participantId
+        + "\",\""
+        + fromKey
+        + "\":"
+        + (from == null ? "null" : "\"" + from + "\"")
+        + ",\""
+        + toKey
+        + "\":"
+        + (to == null ? "null" : "\"" + to + "\"")
+        + "}";
   }
 
   private long version(World w, String board) throws Exception {
@@ -202,15 +225,23 @@ class PrintoutHttpIT {
   }
 
   private void publishGroups(World w) throws Exception {
-    ok(write(post(eventPath(w) + "/groups/publish"), w.owner,
-        "{\"expectedBoardVersion\":" + version(w, "group-board")
-            + ",\"confirmUnassigned\":true,\"notify\":false}"));
+    ok(
+        write(
+            post(eventPath(w) + "/groups/publish"),
+            w.owner,
+            "{\"expectedBoardVersion\":"
+                + version(w, "group-board")
+                + ",\"confirmUnassigned\":true,\"notify\":false}"));
   }
 
   private void publishRooms(World w) throws Exception {
-    ok(write(post(eventPath(w) + "/rooms/publish"), w.owner,
-        "{\"expectedBoardVersion\":" + version(w, "room-board")
-            + ",\"confirmUnassigned\":true,\"confirmNotLodging\":true,\"notify\":false}"));
+    ok(
+        write(
+            post(eventPath(w) + "/rooms/publish"),
+            w.owner,
+            "{\"expectedBoardVersion\":"
+                + version(w, "room-board")
+                + ",\"confirmUnassigned\":true,\"confirmNotLodging\":true,\"notify\":false}"));
   }
 
   private void grant(World w, UUID userId, String permission) {
@@ -220,7 +251,11 @@ class PrintoutHttpIT {
           space_id, event_id, user_id, permission, effect, granted_by, granted_at)
         VALUES (?, ?, ?, ?, 'GRANT', ?, now())
         """,
-        w.spaceId, w.eventId, userId, permission, w.ownerId);
+        w.spaceId,
+        w.eventId,
+        userId,
+        permission,
+        w.ownerId);
   }
 
   private static MockHttpServletRequestBuilder write(
@@ -233,13 +268,19 @@ class PrintoutHttpIT {
   }
 
   private String ok(MockHttpServletRequestBuilder request) throws Exception {
-    return mvc.perform(request).andExpect(status().isOk()).andReturn()
-        .getResponse().getContentAsString(StandardCharsets.UTF_8);
+    return mvc.perform(request)
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString(StandardCharsets.UTF_8);
   }
 
   private String created(MockHttpServletRequestBuilder request) throws Exception {
-    return mvc.perform(request).andExpect(status().isCreated()).andReturn()
-        .getResponse().getContentAsString(StandardCharsets.UTF_8);
+    return mvc.perform(request)
+        .andExpect(status().isCreated())
+        .andReturn()
+        .getResponse()
+        .getContentAsString(StandardCharsets.UTF_8);
   }
 
   private Cookie login(UUID userId) throws Exception {

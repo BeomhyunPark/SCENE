@@ -57,8 +57,8 @@ public class MealCountService {
   }
 
   /**
-   * The same numbers without an access check, for a caller that has already checked one (개인정보
-   * 삭제 keeps them as anonymous numbers, DEC-113). Must run inside the caller's transaction.
+   * The same numbers without an access check, for a caller that has already checked one (개인정보 삭제
+   * keeps them as anonymous numbers, DEC-113). Must run inside the caller's transaction.
    */
   public MealCounts count(UUID spaceId, UUID eventId) {
     Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);

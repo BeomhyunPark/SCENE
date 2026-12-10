@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * What 개인정보 삭제 (DEC-113) does to each table with an {@code event_id} column. Every such table
- * is in exactly one of {@link #CLEARED} or {@link #KEPT}; {@code PrivacyCleanupHttpIT} checks that
+ * What 개인정보 삭제 (DEC-113) does to each table with an {@code event_id} column. Every such table is in
+ * exactly one of {@link #CLEARED} or {@link #KEPT}; {@code PrivacyCleanupHttpIT} checks that
  * against the live schema so a new table cannot be forgotten.
  */
 final class PrivacyCleanupTables {

@@ -24,12 +24,8 @@ public record PrivacyCleanup(String eventStatus, long participants, Run lastRun)
    * slot, as 식수 현황 showed them at the moment of the run.
    */
   public record Kept(
-      long submitted,
-      long withdrawn,
-      long checkedIn,
-      long groups,
-      long rooms,
-      List<Meal> meals) {}
+      long submitted, long withdrawn, long checkedIn, long groups, long rooms, List<Meal> meals) {}
 
-  public record Meal(int day, String date, String slotId, String meal, long planned, long arrived) {}
+  public record Meal(
+      int day, String date, String slotId, String meal, long planned, long arrived) {}
 }

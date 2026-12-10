@@ -77,8 +77,7 @@ public class PrintoutService {
             p.snapshot()
                 .groups()
                 .forEach(g -> g.members().forEach(m -> ids.add(m.participantId()))));
-    roomPublication.ifPresent(
-        p -> p.snapshot().rooms().forEach(r -> ids.addAll(r.memberIds())));
+    roomPublication.ifPresent(p -> p.snapshot().rooms().forEach(r -> ids.addAll(r.memberIds())));
     Map<UUID, MemberRow> active = new HashMap<>();
     for (MemberRow row : groups.memberRows(spaceId, eventId, List.copyOf(ids))) {
       active.put(row.participantId(), row);

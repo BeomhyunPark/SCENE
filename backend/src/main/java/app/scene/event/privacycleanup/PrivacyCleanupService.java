@@ -25,11 +25,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 행사 후 참가자 개인정보 삭제 (DEC-113, #970). Only the event's OWNER (whose handover has not ended)
- * or an active organization OWNER, only on an ENDED or ARCHIVED event, and only with the event name
- * typed back. One transaction: the anonymous numbers are counted, every row in {@link
- * PrivacyCleanupTables#CLEARED} is deleted, one {@code event_privacy_cleanups} row and one audit row
- * are written. It cannot be undone. The order of checks is 404 → 403 → 409 state → 400 name.
+ * 행사 후 참가자 개인정보 삭제 (DEC-113, #970). Only the event's OWNER (whose handover has not ended) or an
+ * active organization OWNER, only on an ENDED or ARCHIVED event, and only with the event name typed
+ * back. One transaction: the anonymous numbers are counted, every row in {@link
+ * PrivacyCleanupTables#CLEARED} is deleted, one {@code event_privacy_cleanups} row and one audit
+ * row are written. It cannot be undone. The order of checks is 404 → 403 → 409 state → 400 name.
  */
 @Service
 public class PrivacyCleanupService {
@@ -138,7 +138,9 @@ public class PrivacyCleanupService {
             json.readValue(row.kept(), PrivacyCleanup.Kept.class)));
   }
 
-  /** Event OWNER whose handover has not ended, or an active organization OWNER. Returns the space. */
+  /**
+   * Event OWNER whose handover has not ended, or an active organization OWNER. Returns the space.
+   */
   private UUID requireOwner(UUID actorId, UUID eventId) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     boolean eventOwner = "OWNER".equals(opened.eventRole()) && !opened.authorityEnded();

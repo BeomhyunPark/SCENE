@@ -34,8 +34,8 @@ import org.springframework.web.context.WebApplicationContext;
 
 /**
  * DEC-113 (#970): the event OWNER deletes the participants' personal data of an ended event in one
- * go. Afterwards no table in the database holds the name, phone, answers, memo or notification text,
- * while the event, its groups, rooms and tasks and the anonymous numbers stay.
+ * go. Afterwards no table in the database holds the name, phone, answers, memo or notification
+ * text, while the event, its groups, rooms and tasks and the anonymous numbers stay.
  */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)

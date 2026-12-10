@@ -12,8 +12,7 @@ import java.util.UUID;
  */
 public record Printout(Groups groups, Rooms rooms) {
 
-  public record Groups(
-      Instant publishedAt, boolean contactIncluded, List<Group> groups) {}
+  public record Groups(Instant publishedAt, boolean contactIncluded, List<Group> groups) {}
 
   public record Group(UUID groupId, String name, List<Member> members) {}
 
