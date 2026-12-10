@@ -990,28 +990,19 @@ public class GroupService {
   }
 
   /**
-   * "N조" after the larger of the group count and the highest "숫자조" name, skipping names in use
-   * (DEC-112 §2). The board's "조 추가" uses the same rule.
+   * The smallest "N조" (N from 1) not in use, so a deleted middle group is refilled first (DEC-112
+   * §2). Existing names are never renumbered and renamed groups are ignored. The board's "조 추가"
+   * uses the same rule.
    */
   static String nextGroupName(List<String> names) {
     Set<String> taken = new HashSet<>(names);
-    long start = names.size();
-    for (String name : names) {
-      java.util.regex.Matcher numbered = NUMBERED.matcher(name);
-      if (numbered.matches()) {
-        start = Math.max(start, Long.parseLong(numbered.group(1)));
-      }
-    }
-    for (long index = start + 1; ; index++) {
+    for (long index = 1; ; index++) {
       String name = index + "조";
       if (!taken.contains(name)) {
         return name;
       }
     }
   }
-
-  private static final java.util.regex.Pattern NUMBERED =
-      java.util.regex.Pattern.compile("([1-9][0-9]{0,5})조");
 
   /**
    * The leader and, when {@code deputyIds} is present, the deputy of one group (DEC-112, api.md
