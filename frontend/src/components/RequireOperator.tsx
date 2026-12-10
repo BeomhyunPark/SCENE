@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { isApiError } from "../api/errors";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
+import { addOperatorManifest } from "../pwa/operatorPwa";
 import { OperatorShell } from "./OperatorShell";
 import { loadingTitle } from "./operatorMenu";
 import "./OperatorStatus.css";
@@ -16,6 +17,10 @@ export function RequireOperator() {
     queryKey: queryKeys.me,
     queryFn: getMe,
   });
+
+  const signedIn = me.isSuccess;
+  // #986: only a signed-in operator screen offers the PC install.
+  useEffect(() => (signedIn ? addOperatorManifest() : undefined), [signedIn]);
 
   if (me.isPending) {
     return <OperatorStatus busy message="불러오는 중이에요." />;

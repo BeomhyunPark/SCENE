@@ -9,6 +9,7 @@ import "@fontsource/noto-sans-kr/latin-500.css";
 import "@fontsource/noto-sans-kr/latin-700.css";
 import "./styles/global.css";
 import { App } from "./App";
+import { listenForInstallPrompt } from "./pwa/installPrompt";
 import { setUpParticipantPwa } from "./pwa/participantPwa";
 
 const root = document.getElementById("root");
@@ -22,6 +23,7 @@ async function start(appRoot: HTMLElement): Promise<void> {
     await worker.start({ onUnhandledFrame: "bypass" });
   }
 
+  listenForInstallPrompt();
   setUpParticipantPwa({ production: import.meta.env.PROD, pathname: window.location.pathname });
 
   createRoot(appRoot).render(

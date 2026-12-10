@@ -43,7 +43,11 @@ public class SpaceMemberService {
     for (SpaceMemberRow row : members.listActiveMembers(spaceId, request)) {
       items.add(
           new SpaceMemberItem(
-              row.userId(), row.displayName(), row.role(), emails ? row.email() : null));
+              row.userId(),
+              row.displayName(),
+              row.role(),
+              emails ? row.email() : null,
+              row.lastActiveAt()));
     }
     return ItemPage.of(items, request, total);
   }

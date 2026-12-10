@@ -39,3 +39,17 @@ describe("nginx.conf security headers", () => {
     });
   }
 });
+
+describe("nginx.conf manifests", () => {
+  const all = locations(readFileSync(NGINX_CONF, "utf8"));
+
+  // #986: the operator install manifest is served like the participant one (exact match, not index.html).
+  for (const name of ["/manifest.webmanifest", "/operator.webmanifest"]) {
+    it(`serves ${name} as a manifest, never cached`, () => {
+      const loc = all.find((l) => l.head === `= ${name}`);
+      expect(loc?.body).toContain("default_type application/manifest+json;");
+      expect(loc?.body).toContain('add_header Cache-Control "no-cache" always;');
+      expect(loc?.body).toContain("try_files $uri =404;");
+    });
+  }
+});

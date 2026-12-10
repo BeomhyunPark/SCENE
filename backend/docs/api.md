@@ -2961,7 +2961,7 @@ CSRF가 필요하다.
 
 ### 명찰 템플릿
 
-행사마다 명찰 디자인 하나([#990](https://github.com/BeomhyunPark/SCENE/issues/990), DEC-119 Follow-up). 화면이 이 JSON 하나로 편집·미리보기·인쇄를 그린다. 참가자 정보는 담지 않는다(그릴 때 `GET …/name-tags`로 변수를 채운다). 저장은 낙관적 버전이다. 테이블 `name_tag_templates`(V53).
+행사마다 명찰 디자인 하나([#990](https://github.com/BeomhyunPark/SCENE/issues/990), DEC-119 Follow-up). 화면이 이 JSON 하나로 편집·미리보기·인쇄를 그린다. 참가자 정보는 담지 않는다(그릴 때 `GET …/name-tags`로 변수를 채운다). 저장은 낙관적 버전이다. 테이블 `name_tag_templates`(V54).
 
 권한은 읽기·쓰기 모두 `GET …/name-tags`와 같다(유효 `PARTICIPANT_READ` 또는 조직 OWNER·ADMIN). 다른 행사·없는 행사는 `404`.
 

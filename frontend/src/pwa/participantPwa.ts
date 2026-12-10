@@ -1,7 +1,8 @@
 /**
  * B6 (#549): home-screen install and the offline shell, for participant pages only. Operator pages get
- * no manifest and no service worker. Production build only: the dev server's MSW mock worker
- * (`mockServiceWorker.js`, scope `/`) would lose `/participate/` pages to a narrower worker.
+ * no service worker; their own install manifest is `operatorPwa.ts` (#986). Production build only: the
+ * dev server's MSW mock worker (`mockServiceWorker.js`, scope `/`) would lose `/participate/` pages to
+ * a narrower worker.
  */
 export const PARTICIPANT_SCOPE = "/participate/";
 /**

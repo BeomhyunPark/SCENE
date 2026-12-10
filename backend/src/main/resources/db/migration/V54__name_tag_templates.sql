@@ -2,7 +2,7 @@
 -- checked template JSON (api.md "명찰 템플릿"): card size, the two sides and their elements, with
 -- uploaded background and logo images inline as data URLs. No participant data is stored here: the
 -- names are filled in on the screen when it prints. Writes compare the version.
--- V53: the integration PR #996 used V49–V52.
+-- V54: the integration PR #996 used V49–V52 and #973 used V53.
 CREATE TABLE name_tag_templates (
   event_id uuid PRIMARY KEY,
   space_id uuid NOT NULL,
