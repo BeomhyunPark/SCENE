@@ -141,12 +141,12 @@ age -d -i scene-backup.key scene-YYYYMMDD-HHMMSS.sql.gz.age | gunzip | docker co
 
 ### 공개 신청·참가자 들어오기 요청 제한 (#401, DEC-078)
 
-서버가 먼저 막는다(설정 `scene.participant.*`, 숫자는 잠정, 서버 메모리라 재시작하면 0부터). 배포 동결 중처럼 재시작이 없어도, 잠금이 끝나고 마지막 잠금·실패가 24시간 지난 전화번호와 창(10분)이 지난 IP 기록은 실패·신청 요청이 올 때 1분에 한 번 지운다. 잠금 중이거나 24시간 안 단계 기록이 남은 번호는 남는다(#418). 그래서 없는 번호로 틀린 시도가 계속 와도 백엔드 메모리는 하루치 남짓에서 멈춘다(한 IP당 약 13 MB).
+서버가 먼저 막는다(설정 `scene.participant.*`, 숫자는 잠정, 서버 메모리라 재시작하면 0부터). 배포 동결 중처럼 재시작이 없어도, 마지막 잠금이 끝나고 마지막 실패도 14일 지난 전화번호와 창(10분)이 지난 IP 기록은 실패·신청 요청이 올 때 1분에 한 번 지운다(#418, #1021). 그래서 없는 번호로 틀린 시도가 계속 와도 백엔드 메모리는 14일치에서 멈춘다(한 IP당 하루 약 13 MB, 최대 약 180 MB).
 
 | 대상 | 서버 제한 |
 |---|---|
 | 공개 신청 POST `/api/v1/public/events/*/forms/*/applications` | 같은 IP 10분 1,000번 초과 → `429 RATE_LIMITED` |
-| 참가자 들어오기 POST `/api/v1/public/events/*/participant-sessions` | 같은 IP 실패 10분 300번 초과 → `429`. 전화번호별 연속 5번 실패 → 잠금 5분·30분·24시간(24시간 안 단계, 운영자 초기화로 풀림). 마지막 단계·IP 초과는 백엔드 로그 경고(`docker compose logs backend | grep 'over limit\|last stage'`) |
+| 참가자 들어오기 POST `/api/v1/public/events/*/participant-sessions` | 같은 IP 실패 10분 300번 초과 → `429`. 전화번호별 실패 5번마다 → 잠금 5분·30분·24시간·72시간·7일(실패·단계는 14일 동안 조용해야 잊힘, 맞히면 최근 10분 실패만 지움, 운영자 "생년월일로 들어오게 하기"로 풀림, #1021). 세 번째 단계(24시간) 이상·IP 초과는 백엔드 로그 경고(`docker compose logs backend | grep 'over limit\|long stage'`) |
 
 **현장에서 한도 올리기(배포 없이).** 숫자는 `deploy/home/.env`의 `SCENE_PARTICIPANT_*`로 바꾼다(비우면 기본값). 수련회 당일 와이파이에서 여러 사람이 `429`("요청이 너무 많아요", "시도가 너무 많아요")를 보면 `.env`에 예를 들어 `SCENE_PARTICIPANT_IPFAILURELIMIT=1000`, `SCENE_PARTICIPANT_SUBMITIPLIMIT=5000`을 넣고 `cd ~/scene/deploy/home && docker compose up -d backend`를 실행한다. 백엔드만 다시 뜨고(약 1분) 코드는 바뀌지 않으므로 배포 동결 중에도 된다. 카운터와 잠금은 다시 뜨면서 모두 풀린다. 한 사람의 잠금만 풀려면 운영자가 참가 현황에서 "생년월일로 들어오게 하기"를 한다(DEC-121).
 
