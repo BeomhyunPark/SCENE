@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type ClipboardEvent as ReactClipboardEvent,
+  type FocusEvent as ReactFocusEvent,
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -44,7 +45,26 @@ type Range = { top: number; bottom: number; left: number; right: number };
 /** One line of the grid body: a group header or a sheet row at flat index `index`. */
 type Line = { kind: "group"; key: string; label: string; count: number; open: boolean } | { kind: "row"; ref: SheetRowRef; index: number };
 
-type Editing = { r: number; c: number; text: string; bar: boolean; start: string; point?: Point | null };
+/**
+ * `typed`: the edit began by typing into a selected cell, so the arrow keys commit and move as in
+ * Sheets; an edit opened with Enter, F2 or a double click keeps the arrows for the caret.
+ */
+type Editing = { r: number; c: number; text: string; bar: boolean; start: string; typed?: boolean; point?: Point | null };
+
+/** Keys the IME may swallow while a syllable is composed; replayed once it is committed. */
+type ImeKey = { name: string; shift: boolean };
+
+/** Whether a key press belongs to an IME composition (Hangul and friends) rather than to the sheet. */
+function composing(event: KeyboardEvent<HTMLElement>): boolean {
+  return event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+}
+
+/** Whether a moment taken with `performance.now()` was within the last 150 ms. */
+function justNow(at: number): boolean {
+  return performance.now() - at <= 150;
+}
+
+const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 /** A reference of the formula being typed, drawn on one row of the sheet (#946). */
 type CellMark = { c1: number; c2: number; top: boolean; bottom: boolean; color: string; pointing: boolean };
 const NO_MARKS: CellMark[] = [];
@@ -283,7 +303,8 @@ export function SheetGrid({
       return;
     }
     focusAfterMove.current = false;
-    cell.focus({ preventScroll: true });
+    // The cell's hidden field takes the focus so a Hangul syllable typed next is composed there.
+    (cell.querySelector<HTMLElement>(".sheet-catcher") ?? cell).focus({ preventScroll: true });
     cell.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   });
 
@@ -331,7 +352,7 @@ export function SheetGrid({
       return false;
     }
     const start = rawOf(r, c);
-    setEditing({ r, c, text: text ?? start, bar, start });
+    setEditing({ r, c, text: text ?? start, bar, start, typed: text !== undefined && !bar });
     return true;
   }
 
@@ -523,6 +544,8 @@ export function SheetGrid({
     // Keys belong to the cells; the toolbar, the formula bar, headers and the editor handle their own.
     const target = event.target as HTMLElement;
     if (!target.closest("tbody") || target.closest(".sheet-editor, .sheet-menu")) return;
+    // An IME key press (keyCode 229) starts a composition in the cell's field, which opens the editor.
+    if (composing(event) || echo(event)) return;
     const ctrl = event.ctrlKey || event.metaKey;
     const extend = event.shiftKey;
     const key = event.key;
@@ -780,6 +803,67 @@ export function SheetGrid({
     window.addEventListener("mouseup", onUp);
   }
 
+  /**
+   * The editor's keys. While a syllable is composed the IME owns Enter, Tab and the arrows; the key
+   * is remembered and replayed once the syllable is committed, and a second, plain copy of the same
+   * key that some browsers send right after is swallowed, so a key never commits or moves twice.
+   */
+  const ime = useRef<{ pending: ImeKey | null; done: { name: string; at: number } | null }>({ pending: null, done: null });
+  function editAction(name: string, shift: boolean, alt: boolean, ctrl: boolean): (() => void) | null {
+    if (!editing) return null;
+    if ((name === "Enter" || name === "NumpadEnter") && !alt) return () => commitEdit({ r: cur.r + (shift ? -1 : 1), c: cur.c });
+    if (name === "Tab") return () => commitEdit({ r: cur.r, c: cur.c + (shift ? -1 : 1) });
+    // Typed straight into a cell, the arrows commit and move; a formula keeps them for its text.
+    const step = ARROWS[name];
+    if (step && editing.typed && !editing.text.startsWith("=") && !shift && !alt && !ctrl) return () => commitEdit({ r: cur.r + step[0], c: cur.c + step[1] });
+    return null;
+  }
+  const replay = useRef<(key: ImeKey) => void>(() => {});
+  useLayoutEffect(() => {
+    replay.current = (key) => editAction(key.name, key.shift, false, false)?.();
+  });
+  /** The plain repeat of a key already replayed after a composition; it may land on the next cell. */
+  function echo(event: KeyboardEvent<HTMLElement>): boolean {
+    const done = ime.current.done;
+    ime.current.done = null;
+    if (!done || done.name !== event.key || !justNow(done.at)) return false;
+    event.preventDefault();
+    return true;
+  }
+  function editKey(event: KeyboardEvent<HTMLTextAreaElement>) {
+    const native = event.nativeEvent;
+    if (composing(event)) {
+      if (editAction(native.code, event.shiftKey, event.altKey, event.ctrlKey || event.metaKey)) ime.current.pending = { name: native.code, shift: event.shiftKey };
+      return;
+    }
+    if (echo(event)) return;
+    ime.current.pending = null;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cancelEdit();
+      return;
+    }
+    const action = editAction(event.key, event.shiftKey, event.altKey, event.ctrlKey || event.metaKey);
+    if (!action) return;
+    event.preventDefault();
+    action();
+  }
+  const onCompositionStart = useCallback(() => {
+    ime.current.pending = null;
+    ime.current.done = null;
+  }, []);
+  const onCompositionEnd = useCallback(() => {
+    const key = ime.current.pending;
+    if (!key) return;
+    // After the browser's last input event, so the committed syllable is in the text.
+    setTimeout(() => {
+      if (ime.current.pending !== key) return;
+      ime.current.pending = null;
+      replay.current(key);
+      ime.current.done = { name: key.name === "NumpadEnter" ? "Enter" : key.name, at: performance.now() };
+    }, 0);
+  }, []);
+
   // --- Pointing (#946): clicking cells, ranges and columns into the formula being typed. ---
 
   /** The formula typed on another tab while this one is open, shown in this tab's formula bar. */
@@ -1015,8 +1099,9 @@ export function SheetGrid({
     pick: (r: number, c: number, extend: boolean, event: ReactMouseEvent) => void;
     pickRow: (index: number, extend: boolean) => void;
     open: (r: number, c: number) => void;
+    type: (r: number, c: number, text: string) => void;
   };
-  const handlers = useRef<Handlers>({ pick: () => {}, pickRow: () => {}, open: () => {} });
+  const handlers = useRef<Handlers>({ pick: () => {}, pickRow: () => {}, open: () => {}, type: () => {} });
   useLayoutEffect(() => {
     handlers.current.pick = (r, c, extend, event) => {
       // While a formula is typed, a click puts the cell's address in it, or moves the one it just put there (#946).
@@ -1056,10 +1141,16 @@ export function SheetGrid({
       const ref = refAt(r);
       if (ref.kind === "participant") onOpen(ref.row);
     };
+    // Text arriving in a selected cell's field (an IME composition, or input no key press announced).
+    handlers.current.type = (r, c, text) => {
+      if (editing) return;
+      startEdit(r, c, text);
+    };
   });
   const pick = useCallback((r: number, c: number, extend: boolean, event: ReactMouseEvent) => handlers.current.pick(r, c, extend, event), []);
   const pickRow = useCallback((index: number, extend: boolean) => handlers.current.pickRow(index, extend), []);
   const open = useCallback((r: number, c: number) => handlers.current.open(r, c), []);
+  const type = useCallback((r: number, c: number, text: string) => handlers.current.type(r, c, text), []);
   const menuAt = useCallback((kind: "row" | "cell", r: number, c: number, event: ReactMouseEvent) => {
     event.preventDefault();
     setMenu({ kind, r, c, x: event.clientX, y: event.clientY });
@@ -1121,18 +1212,10 @@ export function SheetGrid({
         onMenu={menuAt}
         onFillStart={startFill}
         onEditChange={(text) => setEditing((before) => (before ? { ...before, text, point: null } : before))}
-        onEditKey={(event) => {
-          if (event.key === "Enter" && !event.altKey) {
-            event.preventDefault();
-            commitEdit({ r: cur.r + (event.shiftKey ? -1 : 1), c: cur.c });
-          } else if (event.key === "Tab") {
-            event.preventDefault();
-            commitEdit({ r: cur.r, c: cur.c + (event.shiftKey ? -1 : 1) });
-          } else if (event.key === "Escape") {
-            event.preventDefault();
-            cancelEdit();
-          }
-        }}
+        onType={type}
+        onCompositionStart={onCompositionStart}
+        onCompositionEnd={onCompositionEnd}
+        onEditKey={editKey}
         onEditBlur={() => {
           // A click on another cell commits through pick; a click elsewhere commits here.
           setTimeout(() => {
@@ -1872,6 +1955,9 @@ const SheetLine = memo(function SheetLine({
   onOpen,
   onMenu,
   onFillStart,
+  onType,
+  onCompositionStart,
+  onCompositionEnd,
   onEditChange,
   onEditKey,
   onEditBlur,
@@ -1908,6 +1994,9 @@ const SheetLine = memo(function SheetLine({
   onOpen: (r: number, c: number) => void;
   onMenu: (kind: "row" | "cell", r: number, c: number, event: ReactMouseEvent) => void;
   onFillStart: (event: ReactPointerEvent<HTMLSpanElement>) => void;
+  onType: (r: number, c: number, text: string) => void;
+  onCompositionStart: () => void;
+  onCompositionEnd: () => void;
   onEditChange: (text: string) => void;
   onEditKey: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onEditBlur: () => void;
@@ -1986,6 +2075,9 @@ const SheetLine = memo(function SheetLine({
             onOpen={onOpen}
             onMenu={onMenu}
             onFillStart={onFillStart}
+            onType={onType}
+            onCompositionStart={onCompositionStart}
+            onCompositionEnd={onCompositionEnd}
             onEditChange={onEditChange}
             onEditKey={onEditKey}
             onEditBlur={onEditBlur}
@@ -2174,6 +2266,9 @@ function DataCell({
   onOpen,
   onMenu,
   onFillStart,
+  onType,
+  onCompositionStart,
+  onCompositionEnd,
   onEditChange,
   onEditKey,
   onEditBlur,
@@ -2206,6 +2301,9 @@ function DataCell({
   onOpen: (r: number, c: number) => void;
   onMenu: (kind: "row" | "cell", r: number, c: number, event: ReactMouseEvent) => void;
   onFillStart: (event: ReactPointerEvent<HTMLSpanElement>) => void;
+  onType: (r: number, c: number, text: string) => void;
+  onCompositionStart: () => void;
+  onCompositionEnd: () => void;
   onEditChange: (text: string) => void;
   onEditKey: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onEditBlur: () => void;
@@ -2258,6 +2356,10 @@ function DataCell({
       onMenu("cell", r, c, event);
     },
     onDoubleClick: () => onOpen(r, c),
+    // A selected cell hands its focus to its field, the one place a keyboard (and an IME) types into.
+    onFocus: (event: ReactFocusEvent) => {
+      if (event.target === event.currentTarget) event.currentTarget.querySelector<HTMLElement>(".sheet-catcher")?.focus({ preventScroll: true });
+    },
   };
   const handleBox = handle ? <span className="sheet-handle" aria-hidden="true" onPointerDown={onFillStart} /> : null;
   // Most cells carry neither: no extra nodes for them.
@@ -2283,41 +2385,37 @@ function DataCell({
       ))}
     </>
   );
+
+  // Typed text goes into one field that lives in the selected cell before and during the edit,
+  // so a Hangul syllable begun on a selected cell is composed in the same element that edits it.
+  const typed = editing && editing.text !== editing.start ? editing.text.toLowerCase() : "";
+  const fnMatch = editing ? /(?:^=|[(,+\-*/&^=<>]\s*)([A-Za-z]{1,})$/.exec(editing.text) : null;
+  const functions = editing && editing.text.startsWith("=") && fnMatch ? FUNCTION_NAMES.filter((name) => name.startsWith(fnMatch[1].toUpperCase())).slice(0, 6) : [];
+  const input =
+    active || editing ? (
+      <CellField
+        key="field"
+        label={column.label}
+        text={text}
+        r={r}
+        c={c}
+        editing={editing}
+        colors={!!colors}
+        complete={functions.length > 0 && fnMatch ? (value) => value.slice(0, value.length - fnMatch[1].length) + functions[0] + "(" : null}
+        onType={onType}
+        onCompositionStart={onCompositionStart}
+        onCompositionEnd={onCompositionEnd}
+        onEditChange={onEditChange}
+        onEditKey={onEditKey}
+        onEditBlur={onEditBlur}
+      />
+    ) : null;
   if (editing) {
     // Every option at first, as a dropdown; then the ones that match what is typed.
-    const typed = editing.text === editing.start ? "" : editing.text.toLowerCase();
     const filtered = choices?.filter((choice) => !typed || choice.toLowerCase().includes(typed)) ?? null;
-    const fnMatch = /(?:^=|[(,+\-*/&^=<>]\s*)([A-Za-z]{1,})$/.exec(editing.text);
-    const functions = editing.text.startsWith("=") && fnMatch ? FUNCTION_NAMES.filter((name) => name.startsWith(fnMatch[1].toUpperCase())).slice(0, 6) : [];
     return (
       <td {...common} title={undefined}>
-        <textarea
-          className={colors ? "sheet-editor has-colors" : "sheet-editor"}
-          aria-label={`${column.label} 고치기`}
-          data-point-end={editing.point?.end}
-          autoFocus
-          rows={1}
-          value={editing.text}
-          onChange={(event) => onEditChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Tab" && functions.length > 0 && fnMatch) {
-              event.preventDefault();
-              onEditChange(editing.text.slice(0, editing.text.length - fnMatch[1].length) + functions[0] + "(");
-              return;
-            }
-            if (event.key === "Enter" && event.altKey) {
-              event.preventDefault();
-              onEditChange(breakAtCaret(event.currentTarget));
-              return;
-            }
-            onEditKey(event);
-          }}
-          onBlur={onEditBlur}
-          onFocus={(event) => {
-            const length = event.currentTarget.value.length;
-            event.currentTarget.setSelectionRange(length, length);
-          }}
-        />
+        {input}
         {colors ? <FormulaColors text={editing.text} marks={colors.marks} colors={colors.colors} className="sheet-colors sheet-colors--cell" /> : null}
         {filtered && filtered.length > 0 ? (
           <span className="sheet-choices" role="listbox" aria-label="보기">
@@ -2350,6 +2448,7 @@ function DataCell({
   if (column.type === "person" && row) {
     return (
       <td {...common}>
+        {input}
         <span className="roster__avatar" aria-hidden="true">
           {[...text.replace(/^\d+\s+/, "")][0] ?? "?"}
         </span>
@@ -2383,6 +2482,7 @@ function DataCell({
   if (column.type === "group" && row) {
     return (
       <td {...common}>
+        {input}
         {row.group ? (
           <>
             <span className="roster__tag roster__tag--group">{row.group.name}</span>
@@ -2398,6 +2498,7 @@ function DataCell({
   if (column.type === "status" && row) {
     return (
       <td {...common}>
+        {input}
         <StateStatus row={row} label={text} />
         {fillHandle}
       </td>
@@ -2405,6 +2506,7 @@ function DataCell({
   }
   return (
     <td {...common}>
+      {input}
       {text || (operator || isOperatorColumn(column.id) ? "" : "–")}
       {fillHandle}
     </td>
@@ -2422,6 +2524,92 @@ function breakAtCaret(field: HTMLTextAreaElement): string {
   const at = selectionStart + 1;
   requestAnimationFrame(() => field.setSelectionRange(at, at));
   return value.slice(0, selectionStart) + "\n" + value.slice(selectionEnd);
+}
+
+/**
+ * The selected cell's one text field: hidden while the cell is only selected, the editor once text
+ * arrives. Being the same element throughout, a Hangul syllable begun on a selected cell keeps
+ * composing in it. Only the selected (or edited) cell renders it.
+ */
+function CellField({
+  label,
+  text,
+  r,
+  c,
+  editing,
+  colors,
+  complete,
+  onType,
+  onCompositionStart,
+  onCompositionEnd,
+  onEditChange,
+  onEditKey,
+  onEditBlur,
+}: {
+  label: string;
+  text: string;
+  r: number;
+  c: number;
+  editing: Editing | null;
+  /** The formula's references are colored over the editor (#946). */
+  colors: boolean;
+  /** Tab's function-name completion of the text, when one is offered. */
+  complete: ((value: string) => string) | null;
+  onType: (r: number, c: number, text: string) => void;
+  onCompositionStart: () => void;
+  onCompositionEnd: () => void;
+  onEditChange: (text: string) => void;
+  onEditKey: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+  onEditBlur: () => void;
+}) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const on = editing !== null;
+  const opened = on && !editing.typed;
+  useLayoutEffect(() => {
+    // The editor has the focus (a composition is already in it, so this moves nothing then). Opened
+    // with Enter, F2 or a double click, the caret goes after the text; a typed edit is left alone,
+    // since moving the caret would break a syllable still being composed.
+    const el = field.current;
+    if (!on || !el) return;
+    if (document.activeElement !== el) el.focus({ preventScroll: true });
+    if (opened) el.setSelectionRange(el.value.length, el.value.length);
+  }, [on, opened]);
+  return (
+    <textarea
+      ref={field}
+      className={editing ? (colors ? "sheet-editor has-colors" : "sheet-editor") : "sheet-catcher"}
+      data-point-end={editing?.point?.end}
+      aria-label={editing ? `${label} 고치기` : `${label} ${text}`.trim()}
+      tabIndex={-1}
+      rows={1}
+      spellCheck={editing ? undefined : false}
+      value={editing ? editing.text : ""}
+      onChange={(event) => (editing ? onEditChange(event.target.value) : event.target.value && onType(r, c, event.target.value))}
+      onCompositionStart={() => {
+        onCompositionStart();
+        if (!editing) onType(r, c, "");
+      }}
+      onCompositionEnd={onCompositionEnd}
+      onKeyDown={
+        editing
+          ? (event) => {
+              if (!composing(event) && event.key === "Tab" && complete) {
+                event.preventDefault();
+                onEditChange(complete(editing.text));
+                return;
+              }
+              if (!composing(event) && event.key === "Enter" && event.altKey) {
+                event.preventDefault();
+                onEditChange(breakAtCaret(event.currentTarget));
+                return;
+              }
+              onEditKey(event);
+            }
+          : undefined
+      }
+      onBlur={editing ? onEditBlur : undefined}
+    />
+  );
 }
 
 /** 조장 mark: a small star, spoken as "조장" (the group cell's text reads "2조 · 조장" for copy and search). */
