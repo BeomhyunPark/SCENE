@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { FONT_FAMILY, fill, type Element, type Side, type TagValues, type Template, type TextElement, type TimetableElement } from "./template";
-import { hourLabels, layoutTimetable, type TimetableData } from "./timetableLayout";
+import { hourLabels, layoutTimetable, visibleHours, type TimetableData } from "./timetableLayout";
 import "./NameTagCard.css";
 
 /**
@@ -165,20 +165,20 @@ function fitSize(probe: TextElement): number {
   return Math.max(1, Math.round(next * 100) / 100);
 }
 
+/** Every line of the timetable: one thin solid line, the same everywhere (about 0.3 pt). */
+const TT_LINE = "0.1mm";
+const TT_LINE_COLOR = "#999999";
+
+/**
+ * 시간표: a plain table. One grid of thin lines; each item is a light fill laid on it with its own edges drawn on the
+ * same lines (where an edge meets a grid line they overlap into one line, like border-collapse). Hours with no item
+ * at the start or end are cut off so the table fills the box.
+ */
 function TimetableView({ element, data }: { element: TimetableElement; data: TimetableData }) {
-  const columns = useMemo(() => layoutTimetable(data, element.startHour, element.endHour), [data, element.startHour, element.endHour]);
-  const hours = hourLabels(element.startHour, element.endHour);
-  const style = { fontSize: `${element.size}pt`, color: element.color, borderColor: element.color } as CSSProperties;
-  const header = (
-    <div className="ntc-tt__head" style={{ borderColor: element.color }}>
-      <div className="ntc-tt__corner" />
-      {columns.map((column) => (
-        <div key={column.day} className="ntc-tt__day" style={{ borderColor: element.color }}>
-          {column.label}
-        </div>
-      ))}
-    </div>
-  );
+  const [from, to] = useMemo(() => visibleHours(data, element.startHour, element.endHour), [data, element.startHour, element.endHour]);
+  const columns = useMemo(() => layoutTimetable(data, from, to), [data, from, to]);
+  const hours = hourLabels(from, to);
+  const style = { fontSize: `${element.size}pt`, color: element.color, borderColor: TT_LINE_COLOR, borderWidth: TT_LINE } as CSSProperties;
   if (columns.length === 0) {
     return (
       <div className="ntc-tt ntc-tt--empty" style={style}>
@@ -186,41 +186,56 @@ function TimetableView({ element, data }: { element: TimetableElement; data: Tim
       </div>
     );
   }
+  const n = columns.length;
+  // x of the left edge of day column `k` (k may be fractional for lanes), as CSS.
+  const x = (k: number) => `calc(var(--tt-time) + (100% - var(--tt-time)) * ${k / n})`;
+  const w = (k: number) => `calc((100% - var(--tt-time)) * ${k / n})`;
+  const line = (extra: CSSProperties): CSSProperties => ({ position: "absolute", background: TT_LINE_COLOR, ...extra });
   return (
     <div className="ntc-tt" style={style}>
-      {header}
-      <div className="ntc-tt__body">
-        <div className="ntc-tt__hours">
-          {hours.map((hour) => (
-            <div key={hour} className="ntc-tt__hour" style={{ borderColor: element.color }}>
-              {hour}
-            </div>
-          ))}
-        </div>
+      <div className="ntc-tt__head" style={{ borderBottom: `${TT_LINE} solid ${TT_LINE_COLOR}` }}>
+        <div className="ntc-tt__corner" />
         {columns.map((column) => (
-          <div key={column.day} className="ntc-tt__col" style={{ borderColor: element.color }}>
-            {hours.map((hour) => (
-              <div key={hour} className="ntc-tt__line" style={{ borderColor: element.color }} />
-            ))}
-            {column.blocks.map((block) => (
-              <div
-                key={block.key}
-                className="ntc-tt__block"
-                style={{
-                  top: `${block.top * 100}%`,
-                  height: `${block.height * 100}%`,
-                  left: `${(block.lane / block.lanes) * 100}%`,
-                  width: `${100 / block.lanes}%`,
-                  borderColor: element.color,
-                }}
-              >
-                <span>{block.title}</span>
-              </div>
-            ))}
+          <div key={column.day} className="ntc-tt__day" style={{ borderLeft: `${TT_LINE} solid ${TT_LINE_COLOR}` }}>
+            {column.label}
           </div>
         ))}
       </div>
-      {header}
+      <div className="ntc-tt__body">
+        {hours.map((hour, h) => (
+          <div key={hour} className="ntc-tt__hour" style={{ top: `${(h / hours.length) * 100}%`, height: `${100 / hours.length}%` }}>
+            {hour}
+          </div>
+        ))}
+        {hours.slice(1).map((hour, h) => (
+          <div key={`l${hour}`} style={line({ left: 0, right: 0, top: `${((h + 1) / hours.length) * 100}%`, height: TT_LINE, marginTop: "-0.05mm" })} />
+        ))}
+        {columns.flatMap((column, c) =>
+          column.blocks.map((block) => {
+            const left = x(c + block.lane / block.lanes);
+            const width = w(1 / block.lanes);
+            const top = `${block.top * 100}%`;
+            const bottom = `${(block.top + block.height) * 100}%`;
+            return [
+              <div
+                key={`${column.day}-${block.key}`}
+                className="ntc-tt__block"
+                style={{ left, width, top, height: `${block.height * 100}%` }}
+              >
+                <span>{block.title}</span>
+              </div>,
+              <div key={`${column.day}-${block.key}-t`} style={line({ left, width, top, height: TT_LINE, marginTop: "-0.05mm", zIndex: 2 })} />,
+              <div key={`${column.day}-${block.key}-b`} style={line({ left, width, top: bottom, height: TT_LINE, marginTop: "-0.05mm", zIndex: 2 })} />,
+              block.lane > 0 ? (
+                <div key={`${column.day}-${block.key}-l`} style={line({ left, top, height: `${block.height * 100}%`, width: TT_LINE, marginLeft: "-0.05mm", zIndex: 2 })} />
+              ) : null,
+            ];
+          }),
+        )}
+        {columns.map((column, c) => (
+          <div key={`v${column.day}`} style={line({ left: x(c), top: 0, bottom: 0, width: TT_LINE, marginLeft: "-0.05mm", zIndex: 2 })} />
+        ))}
+      </div>
     </div>
   );
 }

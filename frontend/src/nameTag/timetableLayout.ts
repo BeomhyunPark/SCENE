@@ -102,6 +102,21 @@ function lanes(spans: { key: string; title: string; time: string; start: number;
   return out;
 }
 
+/**
+ * The hours to draw: the element's range, cut down to the first hour that holds an item and the last one, so empty
+ * hours at the start or the end do not leave the table half empty. With no item at all the range stays.
+ */
+export function visibleHours(data: TimetableData, startHour: number, endHour: number): [number, number] {
+  const placed = layoutTimetable(data, startHour, endHour).flatMap((column) => column.blocks);
+  if (placed.length === 0) return [startHour, endHour];
+  const span = endHour - startHour;
+  const first = Math.min(...placed.map((b) => b.top));
+  const last = Math.max(...placed.map((b) => b.top + b.height));
+  const from = startHour + Math.floor(first * span + 1e-6);
+  const to = startHour + Math.ceil(last * span - 1e-6);
+  return [from, Math.max(from + 1, to)];
+}
+
 /** "07:00" … "01:00": the label of each hour row. */
 export function hourLabels(startHour: number, endHour: number): string[] {
   const out: string[] = [];

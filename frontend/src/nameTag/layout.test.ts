@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cutLines, gridFor, printPages, slotFor } from "./printLayout";
 import { snapMove, snapResize } from "./snap";
 import { createElement, emptyTemplate, fill, fitInside, resizeCard, unknownVariables, valuesOf } from "./template";
-import { dayLabel, hourLabels, layoutTimetable, timetableFrom } from "./timetableLayout";
+import { dayLabel, hourLabels, layoutTimetable, timetableFrom, visibleHours } from "./timetableLayout";
 
 describe("timetable layout", () => {
   const days = [
@@ -67,6 +67,15 @@ describe("timetable layout", () => {
     expect(data.days[0].label).toBe("1/29(목)");
     expect(dayLabel("2026-01-31")).toBe("1/31(토)");
     expect(hourLabels(23, 26)).toEqual(["23:00", "00:00", "01:00"]);
+  });
+});
+
+describe("visible hours", () => {
+  const days = [{ day: 1, label: "1/28(목)" }];
+  it("cuts empty hours at the start and the end so the table fills the box", () => {
+    const data = { days, items: [{ day: 1, startTime: "08:30", endTime: "22:00", endsNextDay: false, title: "A" }] };
+    expect(visibleHours(data, 7, 26)).toEqual([8, 22]);
+    expect(visibleHours({ days, items: [] }, 7, 26)).toEqual([7, 26]);
   });
 });
 
