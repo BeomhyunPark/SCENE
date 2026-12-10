@@ -13,6 +13,8 @@
   color: var(--color-text-primary);
   cursor: pointer;
   font: var(--scene-label-m);
+  font-weight: 600;
+  line-height: 20px;
   letter-spacing: 0;
 }
 
@@ -61,19 +63,35 @@
   color: var(--color-text-disabled);
 }
 
+/* Secondary Button과 같은 A-2 모양 (#913). */
 .scene-icon-button--secondary {
-  border-color: var(--color-border-control);
+  border-color: var(--color-border-button);
   background: var(--color-bg-surface);
+  box-shadow: 0 1px 2px var(--color-shadow-button);
 }
 
-.scene-icon-button--secondary:hover:not(:disabled),
+.scene-icon-button--secondary .scene-icon {
+  color: var(--color-accent);
+}
+
+.scene-icon-button--secondary:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-bg-button-hover);
+}
+
 .scene-icon-button--secondary:active:not(:disabled) {
-  background: var(--color-bg-subtle);
+  border-color: var(--color-accent);
+  background: var(--color-bg-brand-subtle);
 }
 
 .scene-icon-button--secondary:disabled {
   border-color: var(--color-border-default);
   background: var(--color-bg-subtle);
+  box-shadow: none;
+}
+
+.scene-icon-button--secondary:disabled .scene-icon {
+  color: inherit;
 }
 
 .scene-icon-button--tertiary {
