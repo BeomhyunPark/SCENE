@@ -21,6 +21,10 @@ import { SpacePage } from "./SpacePage";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
 import { PlusIcon } from "./Icon";
+import { LastActive } from "./LastActive";
+
+/** The organization menu has no event updates loop, so the list reads itself again once a minute. */
+const MEMBER_REFRESH_MS = 60_000;
 
 /**
  * 조직 › 멤버 tab (#376, #625): the member list (#362) and, for OWNER and ADMIN, invitations. It is
@@ -82,6 +86,8 @@ function Members({ spaceId, action }: { spaceId: string; action: ReactNode }) {
   const members = useQuery({
     queryKey: queryKeys.spaceMembers(spaceId),
     queryFn: ({ signal }) => listSpaceMembers(spaceId, signal),
+    // Last activity (#955) on an open screen. Paused while the tab is hidden.
+    refetchInterval: MEMBER_REFRESH_MS,
   });
   return (
     <section className="space-settings__card event-home__applicants space-members" aria-label="멤버">
@@ -105,6 +111,7 @@ function Members({ spaceId, action }: { spaceId: string; action: ReactNode }) {
               <span className="event-home__member-main space-members__main">
                 <span className="event-home__applicant-name">{item.displayName}</span>
                 {item.email ? <span className="event-home__member-sub">{item.email}</span> : null}
+                <LastActive at={item.lastActiveAt} />
               </span>
               <span className="event-home__member-role space-members__role">{spaceRoleLabel(item.role)}</span>
             </li>

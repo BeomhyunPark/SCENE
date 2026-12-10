@@ -13,4 +13,10 @@
     WHERE id = #{id}
   </select>
 
+  <update id="touchLastActive">
+    UPDATE users
+    SET last_active_at = #{at}
+    WHERE id = #{id} AND (last_active_at IS NULL OR last_active_at &lt; #{at})
+  </update>
+
 </mapper>

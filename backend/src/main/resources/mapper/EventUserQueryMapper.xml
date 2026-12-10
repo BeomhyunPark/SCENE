@@ -50,7 +50,7 @@
   </select>
 
   <select id="findOperator" resultType="app.scene.space.ListedEventOperator">
-    SELECT eu.user_id, u.display_name, eu.role
+    SELECT eu.user_id, u.display_name, eu.role, u.last_active_at
     FROM event_users eu
     JOIN users u ON u.id = eu.user_id
     WHERE eu.space_id = #{spaceId} AND eu.event_id = #{eventId} AND eu.user_id = #{userId}
@@ -63,7 +63,7 @@
   </select>
 
   <select id="findOperators" resultType="app.scene.space.ListedEventOperator">
-    SELECT eu.user_id, u.display_name, eu.role
+    SELECT eu.user_id, u.display_name, eu.role, u.last_active_at
     FROM event_users eu
     JOIN users u ON u.id = eu.user_id
     WHERE eu.space_id = #{spaceId} AND eu.event_id = #{eventId}

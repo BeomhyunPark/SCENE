@@ -293,7 +293,17 @@ class EventOperatorIT {
             .getContentAsString();
     assertThat(listed).doesNotContain(contact, token, "permissions", "session");
     JsonNode first = json.readTree(listed).get("items").get(0);
-    assertThat(first.propertyNames()).containsExactlyInAnyOrder("userId", "displayName", "role");
+    assertThat(first.propertyNames())
+        .containsExactlyInAnyOrder("userId", "displayName", "role", "lastActiveAt");
+    // #955: the owner's own request is recorded before the list is read; the manager never signed
+    // in.
+    for (JsonNode item : json.readTree(listed).get("items")) {
+      if (item.get("userId").asString().equals(fx.ownerId.toString())) {
+        assertThat(item.get("lastActiveAt").isNull()).isFalse();
+      } else if (item.get("userId").asString().equals(fx.managerId.toString())) {
+        assertThat(item.get("lastActiveAt").isNull()).isTrue();
+      }
+    }
 
     String oneBody =
         mvc.perform(get(one(fx.eventId, fx.managerId)).cookie(owner))
@@ -304,7 +314,7 @@ class EventOperatorIT {
             .getContentAsString();
     assertThat(oneBody).doesNotContain(contact, token);
     assertThat(json.readTree(oneBody).propertyNames())
-        .containsExactlyInAnyOrder("userId", "displayName", "role");
+        .containsExactlyInAnyOrder("userId", "displayName", "role", "lastActiveAt");
 
     mvc.perform(
             delete(one(fx.eventId, fx.managerId)).cookie(owner, csrf()).header(CSRF_HEADER, CSRF))

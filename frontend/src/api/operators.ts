@@ -5,6 +5,8 @@ export type EventOperator = {
   userId: string;
   displayName: string;
   role: string;
+  /** Last authenticated operator request, about a minute accurate. Null when there is none (#955). */
+  lastActiveAt?: string | null;
 };
 
 export type PermissionBody = {

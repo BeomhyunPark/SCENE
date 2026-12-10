@@ -191,14 +191,17 @@ function TaskRows({ tasks, eventId, back }: { tasks: readonly TaskListItem[]; ev
               {time ? <span className="event-tasks__time">{time}</span> : null}
               {task.title}
             </span>
-            <span className="event-tasks__badge">{taskStatusLabel(task.status)}</span>
-            <span className="event-tasks__meta">{assigneeSummary(task.assignees) ?? "담당 없음"}</span>
-            {task.dueDate ? <span className="event-tasks__period">{periodText(task)}</span> : null}
-            {task.checklist.total > 0 ? (
-              <span className="event-tasks__meta">
-                {task.checklist.done}/{task.checklist.total}
+            <span className="event-tasks__status">
+              <span className={`event-tasks__badge event-tasks__badge--${task.status.toLowerCase()}`}>
+                <span className="event-tasks__badge-dot" aria-hidden="true" />
+                {taskStatusLabel(task.status)}
               </span>
-            ) : null}
+            </span>
+            <span className="event-tasks__meta event-tasks__assignee">{assigneeSummary(task.assignees) ?? "담당 없음"}</span>
+            <span className="event-tasks__meta event-tasks__period">{task.dueDate ? periodText(task) : ""}</span>
+            <span className="event-tasks__meta event-tasks__count">
+              {task.checklist.total > 0 ? `${task.checklist.done}/${task.checklist.total}` : ""}
+            </span>
             <span className="scene-chevron scene-chevron--end" aria-hidden="true" />
           </Link>
         </li>
