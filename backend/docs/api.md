@@ -3064,6 +3064,16 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
   - **조별 칸 인원은 서버가 따로 주지 않는다.** 화면이 `groupId`와 `slotIds`로 센다. 활성 참가자 전원이 편성판에 있으므로 모든 조의 같은 칸을 더하면(미배정 포함) 집계의 그 칸 `count`와 같다. 200명 × 10칸에서도 사람마다 짧은 id 몇 개라 응답이 수십 KB 안이다.
   - 참가자용 [`GET /api/v1/participant/group`](#get-apiv1participantgroup)은 조장의 `leaderView`에만 같은 `slots`·`slotIds`를 넣는다. 일반 조원 응답에는 칸 값이 없다.
 
+### `GET /api/v1/operator/events/{eventId}/group-board/participants/{participantId}/contact`
+
+조 편성 간단히 보기에서 사람을 눌러 연 인적사항의 연락처([#956](https://github.com/BeomhyunPark/SCENE/issues/956)). 편성판은 전화를 싣지 않으므로, 화면은 창을 열 때 그 한 사람만 묻는다.
+
+`200` 본문은 `{ "phone": "010-1234-5678" }`다. 신청에 전화가 없으면 `"phone": null`이다.
+
+- 권한은 편성판 읽기(`GROUP_WRITE` 또는 활성 공간 `OWNER`·`ADMIN`)와 실효 `PARTICIPANT_CONTACT_READ`(참가 현황 표의 전화 열과 같은 규칙, #308·#332)를 **둘 다** 요구한다. 하나라도 없으면 `403 FORBIDDEN`이다. 화면은 `PARTICIPANT_CONTACT_READ`가 없으면 묻지 않고 연락처 줄을 숨긴다.
+- 그 행사의 활성 참가자(`SUBMITTED` 신청이 있는 사람)가 아니면 `404 RESOURCE_NOT_FOUND`다. 취소된 사람도 404다.
+- 전화를 보내면 `APPLICANT_CONTACTS_VIEWED` 감사 기록 한 줄(`{"count": 1, "participantId": "…"}`)을 같은 트랜잭션에 쓴다. 전화가 없거나 403·404면 쓰지 않는다. 신청 상세와 달리 신청을 "본 것"으로 표시하지 않는다(참가 현황의 "수정됨"은 신청 상세를 열 때만 사라진다, #844).
+
 ### `POST /api/v1/operator/events/{eventId}/groups`
 
 본문은 `{ "name": "1조" }`다. `name`은 앞뒤 공백을 자르고 1–50자다. 아니면 `400 VALIDATION_FAILED`(필드 `name`). 같은 행사에 같은 이름의 조가 있으면 `409 CONFLICT`다. 조는 맨 뒤에 붙는다. 행사당 조는 100개까지(잠정)이고 넘으면 `409 CONFLICT`다.

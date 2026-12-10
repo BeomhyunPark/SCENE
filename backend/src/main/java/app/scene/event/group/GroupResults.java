@@ -32,4 +32,7 @@ public final class GroupResults {
    * deletedGroups} the groups removed.
    */
   public record Reset(int unassigned, int deletedGroups, long boardVersion) {}
+
+  /** One participant's application phone for the board's 인적사항 (#956); null when none. */
+  public record Contact(String phone) {}
 }

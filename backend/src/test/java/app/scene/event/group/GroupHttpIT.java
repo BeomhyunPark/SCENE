@@ -1194,6 +1194,57 @@ class GroupHttpIT {
         MISSING);
   }
 
+  /** 간단히 보기 인적사항의 연락처 (#956): one person, contact permission, one audit row. */
+  @Test
+  void contactSendsOnePhoneWithContactPermissionAndWritesOneAuditRow() throws Exception {
+    World w = world();
+    UUID p = w.participant("가나", PHONE, "94");
+    UUID withdrawn = w.participant("철회자", "010-1000-0009", "97");
+    w.withdraw(withdrawn);
+
+    // The board itself never carries a phone.
+    assertThat(ok(get(boardPath(w)).cookie(w.owner))).doesNotContain(PHONE);
+
+    int audits = contactAudits(w);
+    JsonNode read = json.readTree(ok(get(contactPath(w, p)).cookie(w.owner)));
+    assertThat(read.propertyNames()).containsExactly("phone");
+    assertThat(read.get("phone").asString()).isEqualTo(PHONE);
+    assertThat(contactAudits(w)).isEqualTo(audits + 1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT detail::text FROM audit_logs WHERE event_id = ?"
+                    + " AND action = 'APPLICANT_CONTACTS_VIEWED'"
+                    + " ORDER BY occurred_at DESC, id DESC LIMIT 1",
+                String.class,
+                w.eventId))
+        .contains("\"participantId\": \"" + p + "\"")
+        .doesNotContain(PHONE);
+
+    // Board access without contact permission: 403 and nothing written.
+    UUID staffId = w.operator("Staff", "STAFF");
+    grant(w, staffId, "GROUP_WRITE");
+    Cookie staff = login(staffId);
+    ok(get(boardPath(w)).cookie(staff));
+    problem(get(contactPath(w, p)).cookie(staff), 403, "FORBIDDEN");
+    assertThat(contactAudits(w)).isEqualTo(audits + 1);
+    grant(w, staffId, "PARTICIPANT_CONTACT_READ");
+    assertThat(json.readTree(ok(get(contactPath(w, p)).cookie(staff))).get("phone").asString())
+        .isEqualTo(PHONE);
+
+    // Contact permission without board access is not enough either.
+    UUID readerId = w.operator("Reader", "STAFF");
+    grant(w, readerId, "PARTICIPANT_CONTACT_READ");
+    problem(get(contactPath(w, p)).cookie(login(readerId)), 403, "FORBIDDEN");
+
+    // Withdrawn, unknown, or another event's person: 404.
+    problem(get(contactPath(w, withdrawn)).cookie(w.owner), 404, MISSING);
+    problem(get(contactPath(w, UUID.randomUUID())).cookie(w.owner), 404, MISSING);
+    World elsewhere = world();
+    UUID other = elsewhere.participant("다라", "010-2000-0001", "95");
+    problem(get(contactPath(w, other)).cookie(w.owner), 404, MISSING);
+    problem(get(contactPath(w, p)).cookie(elsewhere.owner), 404, MISSING);
+  }
+
   @Test
   void endedAndArchivedEventsBlockWritesButNotTheBoard() throws Exception {
     World w = world();
@@ -1655,6 +1706,17 @@ class GroupHttpIT {
 
   private static String boardPath(World w) {
     return "/api/v1/operator/events/" + w.eventId + "/group-board";
+  }
+
+  private static String contactPath(World w, UUID participantId) {
+    return boardPath(w) + "/participants/" + participantId + "/contact";
+  }
+
+  private int contactAudits(World w) {
+    return jdbc.queryForObject(
+        "SELECT count(*) FROM audit_logs WHERE event_id = ? AND action = 'APPLICANT_CONTACTS_VIEWED'",
+        Integer.class,
+        w.eventId);
   }
 
   private static String groupsPath(World w) {
