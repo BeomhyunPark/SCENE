@@ -68,7 +68,7 @@ type Notice = { tone: "success" | "info" | "error"; text: string };
 
 /**
  * 현장 운영 (#285): arrival check-in by name or phone last 4 (DEC-071). Reads need EVENT_READ; check-in
- * and cancel need CHECKIN_WRITE and an ACTIVE event whose first day has come (#901, the summary's `dateBlock`).
+ * and cancel need CHECKIN_WRITE and an ACTIVE event within its days (#901, the summary's `dateBlock`).
  * ALREADY_CHECKED_IN·ALREADY_CANCELLED read as notices, not errors. "QR 스캔" opens the rear camera (#286, EventFieldScan); it is blocked for the same reasons as
  * check-in. Requests go through useCheckInQueue (#287): one Idempotency-Key per action, short automatic
  * retries, then "확인 안 됨" with "다시 시도"; offline is shown, and coming back online resends and reloads.
@@ -832,6 +832,7 @@ function blockedReason(
 }
 
 function dateBlockCopy(block: string, startDate: unknown): string {
+  if (block === "AFTER_END_DATE") return "행사 기간이 끝나 체크인할 수 없어요.";
   if (block === "BEFORE_START_DATE" && typeof startDate === "string") return `${monthDay(startDate)}부터 체크인할 수 있어요.`;
   return "행사 날짜를 정하면 그날부터 체크인할 수 있어요.";
 }
@@ -907,7 +908,7 @@ function failureCopy(error: unknown, name: string): string {
       return `${name} 님은 신청을 취소해서 체크인할 수 없어요.`;
     }
     const reason = error.extensions.reason;
-    if (reason === "BEFORE_START_DATE" || reason === "NO_START_DATE") {
+    if (reason === "BEFORE_START_DATE" || reason === "NO_START_DATE" || reason === "AFTER_END_DATE") {
       return dateBlockCopy(reason, error.extensions.startDate);
     }
     return "행사를 시작하면 체크인할 수 있어요.";

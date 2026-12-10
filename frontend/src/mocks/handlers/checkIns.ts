@@ -42,6 +42,7 @@ function reply(result: object): Response {
       eventStatus: result.eventStatus,
       reason: result.reason,
       startDate: result.startDate,
+      endDate: result.endDate,
       detail: "hidden",
     });
   }

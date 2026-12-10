@@ -5,10 +5,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * The one place that decides whether an ACTIVE event takes check-ins yet (#901, DEC-071 Follow-up
- * 2026-12-09). Check-in and cancel open from midnight (event zone) of the first event day. An event
- * with no start date never reaches it. The write path refuses with the same reason the summary
- * reports, so the field screen never computes the date itself.
+ * The one place that decides whether an ACTIVE event takes check-ins today (#901, DEC-071 Follow-up
+ * 2026-12-09). Check-in and cancel open from midnight (event zone) of the first event day and close
+ * at midnight after the last one, the same edge as {@link RegistrationWindow#pastEndDate}. An event
+ * with no start date never opens; one with no end date never closes by date. The write path refuses
+ * with the same reason the summary reports, so the screens never compute the date themselves.
  */
 public final class CheckInDay {
 
@@ -18,13 +19,17 @@ public final class CheckInDay {
   /** The event has no start date, so its day never comes. */
   public static final String NO_START_DATE = "NO_START_DATE";
 
+  /** The last event day is over. */
+  public static final String AFTER_END_DATE = "AFTER_END_DATE";
+
   private CheckInDay() {}
 
   /**
-   * Why an event refuses check-ins for its date, or null. Only an ACTIVE event is judged here; the
+   * Why an event refuses check-ins for its dates, or null. Only an ACTIVE event is judged here; the
    * other states have their own answer (DEC-071 §6).
    */
-  public static String block(String lifecycleStatus, LocalDate startDate, Instant now) {
+  public static String block(
+      String lifecycleStatus, LocalDate startDate, LocalDate endDate, Instant now) {
     if (!"ACTIVE".equals(lifecycleStatus)) {
       return null;
     }
@@ -33,6 +38,9 @@ public final class CheckInDay {
     }
     if (now.isBefore(startDate.atStartOfDay(RegistrationWindow.ZONE).toInstant())) {
       return BEFORE_START_DATE;
+    }
+    if (RegistrationWindow.pastEndDate(endDate, now)) {
+      return AFTER_END_DATE;
     }
     return null;
   }

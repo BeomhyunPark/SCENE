@@ -11,8 +11,8 @@ import java.time.LocalDate;
  * nextMeal}, and {@code overdue + coming + passed + unknown = notCheckedIn}.
  *
  * <p>{@code dateBlock} (#901) is {@link CheckInDay#block}: why an ACTIVE event refuses check-ins
- * today ({@code BEFORE_START_DATE} or {@code NO_START_DATE}), or null. It is the same value the
- * write path refuses with, so the screen does not judge the date itself.
+ * today ({@code BEFORE_START_DATE}, {@code NO_START_DATE} or {@code AFTER_END_DATE}), or null. It
+ * is the same value the write path refuses with, so the screen does not judge the date itself.
  */
 public record CheckInSummary(
     String eventStatus,

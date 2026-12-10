@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Arrival check-in (#282, DEC-071, api.md "체크인"). Reads need effective {@code EVENT_READ} or an
  * active space owner or admin. Check-in, cancel, and one participant's history need effective
- * {@code CHECKIN_WRITE}. The order is 404 → 403 → 400 → 409 state (status, then the event day,
+ * {@code CHECKIN_WRITE}. The order is 404 → 403 → 400 → 409 state (status, then the event days,
  * #901) → 404 target → same key → 409 eligibility → result. Writes lock the event row, so two
  * operators on the same participant serialize and the later one sees {@code ALREADY_CHECKED_IN}.
  * Each write adds a history row and an audit row in the same transaction. Names, phones, and the QR
@@ -117,7 +117,8 @@ public class CheckInService {
     return new CheckInSummary(
         event.lifecycleStatus(),
         event.startDate(),
-        CheckInDay.block(event.lifecycleStatus(), event.startDate(), clock.instant()),
+        CheckInDay.block(
+            event.lifecycleStatus(), event.startDate(), event.endDate(), clock.instant()),
         counts.total(),
         counts.checkedIn(),
         counts.total() - counts.checkedIn(),
@@ -391,7 +392,7 @@ public class CheckInService {
   }
 
   /**
-   * ACTIVE, and the first event day has come (#901). Refused like a withdrawn applicant: {@code 409
+   * ACTIVE, and within the event days (#901). Refused like a withdrawn applicant: {@code 409
    * INVALID_STATE_TRANSITION} with a {@code reason}, plus the start date the screen names.
    */
   private void requireWritable(EventRow event) {
@@ -403,14 +404,18 @@ public class CheckInService {
           throw new SceneException(
               ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", event.lifecycleStatus()));
     }
-    String block = CheckInDay.block(event.lifecycleStatus(), event.startDate(), clock.instant());
+    String block =
+        CheckInDay.block(
+            event.lifecycleStatus(), event.startDate(), event.endDate(), clock.instant());
     if (block == null) {
       return;
     }
     Map<String, Object> details = new LinkedHashMap<>();
     details.put("reason", block);
-    if (event.startDate() != null) {
+    if (CheckInDay.BEFORE_START_DATE.equals(block)) {
       details.put("startDate", event.startDate().toString());
+    } else if (CheckInDay.AFTER_END_DATE.equals(block)) {
+      details.put("endDate", event.endDate().toString());
     }
     throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION, details);
   }

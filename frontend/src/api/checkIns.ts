@@ -34,8 +34,8 @@ export type SummaryArrival = {
   unknown: number;
 };
 
-/** Why an ACTIVE event takes no check-in yet for its date (#901); null when it does. Judged by the server. */
-export type CheckInDateBlock = "BEFORE_START_DATE" | "NO_START_DATE";
+/** Why an ACTIVE event takes no check-in today for its dates (#901); null when it does. Judged by the server. */
+export type CheckInDateBlock = "BEFORE_START_DATE" | "NO_START_DATE" | "AFTER_END_DATE";
 
 export type CheckInSummary = {
   eventStatus: LifecycleStatus;
@@ -218,7 +218,7 @@ function parseSummary(value: unknown): CheckInSummary {
 }
 
 function isDateBlock(value: unknown): value is CheckInDateBlock {
-  return value === "BEFORE_START_DATE" || value === "NO_START_DATE";
+  return value === "BEFORE_START_DATE" || value === "NO_START_DATE" || value === "AFTER_END_DATE";
 }
 
 function parseSummaryArrival(value: unknown): SummaryArrival {

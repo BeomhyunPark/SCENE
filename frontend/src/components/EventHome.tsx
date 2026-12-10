@@ -183,10 +183,10 @@ function SummaryCards({ event }: { event: EventDetail }) {
   else if (checkIns.data?.dateBlock) {
     // 행사 첫날부터 (#901): the server's answer, in the 현장 운영 screen's words, so it never reads as checking in.
     const { startDate } = checkIns.data;
-    field =
-      checkIns.data.dateBlock === "BEFORE_START_DATE" && startDate
-        ? { value: `${monthDay(startDate)}부터`, detail: "체크인할 수 있어요" }
-        : { value: "날짜 없음", detail: "날짜를 정하면 체크인할 수 있어요" };
+    const block = checkIns.data.dateBlock;
+    if (block === "AFTER_END_DATE") field = { value: "기간 끝남", detail: "체크인할 수 없어요" };
+    else if (block === "BEFORE_START_DATE" && startDate) field = { value: `${monthDay(startDate)}부터`, detail: "체크인할 수 있어요" };
+    else field = { value: "날짜 없음", detail: "날짜를 정하면 체크인할 수 있어요" };
   } else if (checkIns.data) {
     field = { value: `${checkIns.data.checkedIn} / ${checkIns.data.total}`, detail: `미도착 ${checkIns.data.notCheckedIn}` };
   }
