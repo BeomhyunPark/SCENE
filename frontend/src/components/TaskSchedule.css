@@ -75,7 +75,7 @@
   min-height: var(--task-schedule-height, 42px);
   height: var(--task-schedule-height, 42px);
   padding: 0 12px;
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border-field);
   border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);

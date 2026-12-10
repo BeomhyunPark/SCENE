@@ -1,0 +1,173 @@
+/* 조장 정하기 (DEC-112): search, a checklist of people, then one row per group. */
+.leader-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--color-text-primary);
+}
+
+.leader-sheet__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.leader-sheet__input,
+.leader-sheet__select {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-control);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+}
+
+.leader-sheet__select {
+  height: 32px;
+}
+
+.leader-sheet__input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.leader-sheet__people {
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.leader-sheet__people li + li {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.leader-sheet__person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.leader-sheet__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leader-sheet__meta,
+.leader-sheet__note,
+.leader-sheet__seat-empty,
+.leader-sheet__empty {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.leader-sheet__empty {
+  padding: 10px 12px;
+}
+
+.leader-sheet__note {
+  margin: 0;
+}
+
+.leader-sheet__groups {
+  margin-top: 8px;
+}
+
+.leader-sheet__subtitle {
+  margin: 0 0 8px;
+  font: var(--scene-body-m);
+  font-weight: 700;
+}
+
+.leader-sheet__group-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leader-sheet__group {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-border-default);
+}
+
+.leader-sheet__group-name {
+  grid-row: span 2;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leader-sheet__seat {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.leader-sheet__seat > .leader-sheet__select,
+.leader-sheet__seat > .leader-sheet__seat-empty {
+  grid-column: 2 / 4;
+}
+
+.leader-sheet__seat-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The same badges as the board cards (조장 · 부조장). */
+.leader-sheet__role,
+.event-groups__role {
+  justify-self: start;
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font: var(--scene-caption-s);
+  white-space: nowrap;
+}
+
+.leader-sheet__role--leader,
+.event-groups__role--leader {
+  background: var(--color-danger-bg);
+  color: var(--color-leader-heart);
+  font-weight: 700;
+}
+
+.leader-sheet__line {
+  min-height: 20px;
+  margin: 0;
+  font: var(--scene-body-s);
+}
+
+.leader-sheet__line--success {
+  color: var(--color-text-secondary);
+}
+
+.leader-sheet__line--error {
+  color: var(--color-danger-fg);
+}

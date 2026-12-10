@@ -16,9 +16,11 @@ function person(id: string, groupId: string | null, position: number | null, lea
     newcomer: null,
     groupId,
     leader,
+    deputy: false,
     position,
     publishedGroupId: null,
     publishedLeader: false,
+    publishedDeputy: false,
     slotIds: null,
   };
 }

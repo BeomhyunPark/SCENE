@@ -88,6 +88,8 @@ public class ParticipantApplicationService {
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
     ApplicationRevisionRow current =
         revisions.lockCurrent(self.spaceId(), self.eventId(), self.participantId());
+    // #916: a date shift moves the questions' ranges and the answers; wait for it to finish.
+    forms.lockForShare(self.spaceId(), self.eventId(), current.formId());
     FormRow form = form(self, current.formId());
     if (!editsOpen(location, form)) {
       throw new SceneException(ErrorCode.EDITS_CLOSED);

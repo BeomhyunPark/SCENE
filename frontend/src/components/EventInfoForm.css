@@ -44,6 +44,15 @@
   overflow-wrap: anywhere;
 }
 
+.event-info__shift {
+  display: flex;
+}
+
+.event-info__move {
+  margin: 0 0 8px;
+  font: var(--scene-body-m);
+}
+
 .event-info__saved {
   margin: 0;
   color: var(--color-text-secondary);

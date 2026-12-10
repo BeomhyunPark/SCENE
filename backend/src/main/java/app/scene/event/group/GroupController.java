@@ -1,10 +1,12 @@
 package app.scene.event.group;
 
+import app.scene.event.group.GroupResults.Appointed;
 import app.scene.event.group.GroupResults.Assigned;
 import app.scene.event.group.GroupResults.BoardVersion;
 import app.scene.event.group.GroupResults.GroupDeleted;
 import app.scene.event.group.GroupResults.GroupWritten;
 import app.scene.event.group.GroupResults.LeadersWritten;
+import app.scene.event.group.GroupResults.Reset;
 import app.scene.identity.OperatorPrincipal;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -68,6 +70,13 @@ public class GroupController {
     return groups.delete(actor(), eventId, groupId, expectedVersion);
   }
 
+  /** 조장 정하기 (DEC-112): one new group per appointed leader. */
+  @PostMapping(BASE + "/groups/leaders")
+  ResponseEntity<Appointed> appoint(
+      @PathVariable UUID eventId, @RequestBody(required = false) JsonNode body) {
+    return ResponseEntity.status(HttpStatus.CREATED).body(groups.appoint(actor(), eventId, body));
+  }
+
   @PutMapping(BASE + "/groups/{groupId}/leaders")
   LeadersWritten leaders(
       @PathVariable UUID eventId,
@@ -87,6 +96,11 @@ public class GroupController {
   @PostMapping(BASE + "/group-assignments")
   Assigned assign(@PathVariable UUID eventId, @RequestBody(required = false) JsonNode body) {
     return groups.assign(actor(), eventId, body);
+  }
+
+  @PostMapping(BASE + "/groups/reset")
+  Reset reset(@PathVariable UUID eventId, @RequestBody(required = false) JsonNode body) {
+    return groups.reset(actor(), eventId, body);
   }
 
   @PostMapping(BASE + "/groups/publish")

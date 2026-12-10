@@ -93,7 +93,9 @@ public class HistoryService {
     if (kind.startsWith("ROOM_")) {
       return HistoryCategory.ROOM;
     }
-    if (kind.endsWith("_PUBLISHED") || kind.startsWith("NOTICE_")) {
+    if (kind.endsWith("_PUBLISHED")
+        || kind.startsWith("NOTICE_")
+        || kind.equals("EVENT_DATES_SHIFTED")) {
       return HistoryCategory.PUBLICATION;
     }
     return HistoryCategory.APPLICATION;

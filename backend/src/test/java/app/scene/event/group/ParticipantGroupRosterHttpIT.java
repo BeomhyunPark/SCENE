@@ -114,7 +114,7 @@ class ParticipantGroupRosterHttpIT {
     assertThat(names(members)).containsExactly("가조장", "나조원");
     for (JsonNode member : members) {
       assertThat(member.propertyNames())
-          .containsExactly("name", "cohort", "gender", "leader", "me");
+          .containsExactly("name", "cohort", "gender", "leader", "deputy", "me");
     }
     assertThat(members.get(0).get("leader").asBoolean()).isTrue();
     assertThat(members.get(0).get("me").asBoolean()).isFalse();
@@ -152,6 +152,7 @@ class ParticipantGroupRosterHttpIT {
             "cohort",
             "gender",
             "leader",
+            "deputy",
             "checkIn",
             "attendance",
             "room",
@@ -237,6 +238,7 @@ class ParticipantGroupRosterHttpIT {
             "cohort",
             "gender",
             "leader",
+            "deputy",
             "phone",
             "checkIn",
             "attendance",

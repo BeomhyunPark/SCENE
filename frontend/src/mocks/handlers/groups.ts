@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { csrfMatches } from "../csrf";
 import {
+  appointLeaders,
   assign,
   createGroup,
   deleteGroup,
@@ -10,6 +11,7 @@ import {
   renameGroup,
   reorderGroups,
   reorderMembers,
+  resetGroups,
   setLeaders,
   type GroupFailure,
 } from "../groupStore";
@@ -56,6 +58,12 @@ export const groupHandlers = [
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     return reply(publish(String(params.eventId), operator.userId, await readJson(request)));
   }),
+  http.post(`${base}/groups/reset`, async ({ params, request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    return reply(resetGroups(String(params.eventId), operator.userId, await readJson(request)));
+  }),
   http.put(`${base}/groups/order`, async ({ params, request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
     const operator = currentOperator();
@@ -79,6 +87,12 @@ export const groupHandlers = [
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     return reply(reorderMembers(String(params.eventId), String(params.groupId), operator.userId, await readJson(request)));
+  }),
+  http.post(`${base}/groups/leaders`, async ({ params, request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    return reply(appointLeaders(String(params.eventId), operator.userId, await readJson(request)), 201);
   }),
   http.put(`${base}/groups/:groupId/leaders`, async ({ params, request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");

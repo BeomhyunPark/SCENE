@@ -25,7 +25,9 @@ input[type="radio"] {
   width: var(--choice-size);
   height: var(--choice-size);
   margin: 0;
-  border: 1px solid var(--color-border-control);
+  /* 꺼진 상자 테두리는 옅게 (#913, 2026-12-10 사용자 결정). 테두리가 유일한 윤곽이라 입력 칸(border/field)보다
+     한 단계 진한 border/field-hover를 쓴다(border/field는 흰 바탕에서 상자가 흐려진다). 선택·포커스·오류는 그대로. */
+  border: 1px solid var(--color-border-field-hover);
   background: var(--color-bg-surface);
   cursor: pointer;
 }

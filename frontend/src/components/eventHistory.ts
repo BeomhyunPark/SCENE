@@ -29,6 +29,10 @@ export function historyAction(entry: HistoryEntry): string {
       return entry.to ? `${entry.to} 조장 지정` : "조장 지정";
     case "GROUP_LEADER_CLEARED":
       return entry.from ? `${entry.from} 조장 해제` : "조장 해제";
+    case "GROUP_DEPUTY_SET":
+      return entry.to ? `${entry.to} 부조장 지정` : "부조장 지정";
+    case "GROUP_DEPUTY_CLEARED":
+      return entry.from ? `${entry.from} 부조장 해제` : "부조장 해제";
     case "GROUP_DELETED":
       return "조가 지워져 미배정";
     case "ROOM_MOVED":
@@ -49,6 +53,10 @@ export function historyAction(entry: HistoryEntry): string {
       return titled("공지 보관");
     case "NOTICE_UNARCHIVED":
       return titled("공지 보관 해제");
+    case "EVENT_DATES_SHIFTED":
+      return entry.changedFields.length === 2
+        ? `행사 날짜 이동 · ${entry.changedFields.map(shortPeriod).join(" → ")}`
+        : "행사 날짜 이동";
     case "APPLICATION_REVISED":
       return entry.changedFields.length > 0 ? `신청 수정 · ${entry.changedFields.join(", ")}` : "신청 수정";
     case "PARTICIPANT_ADDED":
@@ -60,6 +68,14 @@ export function historyAction(entry: HistoryEntry): string {
     default:
       return "변경";
   }
+}
+
+/** "2027-01-22~2027-01-24" as "1/22~1/24" (#916). */
+function shortPeriod(period: string): string {
+  const short = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+  const [start, end] = period.split("~");
+  if (!start || !end) return period;
+  return start === end ? short(start) : `${short(start)}~${short(end)}`;
 }
 
 /** Who did it: the operator's name, or 본인 when the participant did it themselves. */
@@ -76,5 +92,6 @@ export function historyHref(eventId: string, entry: HistoryEntry): string | null
   if (entry.kind === "GROUPS_PUBLISHED") return `${base}/groups`;
   if (entry.kind === "ROOMS_PUBLISHED") return `${base}/rooms`;
   if (entry.kind === "SCHEDULE_PUBLISHED") return `${base}/schedule`;
+  if (entry.kind === "EVENT_DATES_SHIFTED") return `${base}/settings`;
   return null;
 }
