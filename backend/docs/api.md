@@ -90,6 +90,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `INVITATION_EMAIL_MISMATCH` | 403 | 검증된 세션 이메일과 초대 이메일이 다르다 |
 | `VALIDATION_FAILED` | 400 | 본문, 쿼리, 경로 형식이 계약과 다르다 |
 | `APPLICATION_VALIDATION_FAILED` | 400 | 공개 신청 답변이 계약과 다르다 |
+| `SURVEY_CLOSED` | 409 | 열려 있지 않은 설문에 참가자가 답을 낼 때 (DEC-113) |
 | `FIELD_LOCKED` | 409 | 신청이 들어온 신청서에서 질문 유형·보기 제거·표시 조건·질문 삭제를 막는다 (DEC-068) |
 | `EVENT_PERIOD_LOCKED` | 409 | 신청이 들어온 행사의 기간을 바꾸려 한다 (DEC-092). 날짜 옮기기는 `reason`(`NO_PERIOD`·`DAYS_CHANGED`)을 붙인다 (#916) |
 | `PARTICIPANT_LOGIN_FAILED` | 401 | 참가자의 이름·전화번호·숫자 6자리가 맞지 않는다. 무엇이 틀렸는지 구분하지 않는다 (DEC-078) |
@@ -2167,7 +2168,7 @@ CSRF가 필요하다.
 
 - `seq` 내림차순이다. `before`(양의 정수)가 있으면 그보다 작은 `seq`만 준다. `limit`은 1–50, 기본 30. 벗어나거나 숫자가 아니면 `400 VALIDATION_FAILED`(필드 `before`·`limit`).
 - `nextBefore`는 더 있으면 다음 요청의 `before`, 없으면 `null`이다. `unreadCount`는 100에서 멈춘다. 조회만으로 읽음 처리하지 않는다.
-- `kind`·`target.type`의 값은 [계약 초안 §7.2](../../docs/architecture/participant-home-contract.md)다. 지금 서버에서 참가자 알림을 만드는 경로는 공지(`NOTICE_PUBLISHED`·`NOTICE_UPDATED`, [공지](#공지)), 일정표 공개(`SCHEDULE_PUBLISHED`·`SCHEDULE_CHANGED`, [일정표](#일정표)), 조 편성 공개(`GROUP_PUBLISHED`, B5 #463), 숙소 공개(`ROOM_PUBLISHED`, [숙소](#숙소))다. 운영자의 신청 수정(`APPLICATION_UPDATED_BY_OPERATOR`)은 A12(#462)가 더한다. 참가자 화면(알림함, B5)은 이 목록을 그대로 보이고, 조장·운영진 대상 공지는 만들 때 받는 사람에서 빠지므로 일반 참가자의 목록에 없다(`ParticipantInboxHttpIT`). 화면은 모르는 `kind`를 받으면 `title`·`body`만 보이고 누를 수 없게 한다.
+- `kind`·`target.type`의 값은 [계약 초안 §7.2](../../docs/architecture/participant-home-contract.md)다. 지금 서버에서 참가자 알림을 만드는 경로는 공지(`NOTICE_PUBLISHED`·`NOTICE_UPDATED`, [공지](#공지)), 일정표 공개(`SCHEDULE_PUBLISHED`·`SCHEDULE_CHANGED`, [일정표](#일정표)), 조 편성 공개(`GROUP_PUBLISHED`, B5 #463), 숙소 공개(`ROOM_PUBLISHED`, [숙소](#숙소)), 설문 처음 열기(`SURVEY_OPENED`, [설문](#설문))다. 운영자의 신청 수정(`APPLICATION_UPDATED_BY_OPERATOR`)은 A12(#462)가 더한다. 참가자 화면(알림함, B5)은 이 목록을 그대로 보이고, 조장·운영진 대상 공지는 만들 때 받는 사람에서 빠지므로 일반 참가자의 목록에 없다(`ParticipantInboxHttpIT`). 화면은 모르는 `kind`를 받으면 `title`·`body`만 보이고 누를 수 없게 한다.
 - `count`는 합쳐진 수다. 같은 받는 사람에게 같은 `kind`·같은 `target`의 읽지 않은 알림이 있으면 그 행을 지우고 새 행(`seq` 새로, `count` = 이전 + 1)을 넣는다. 읽은 알림은 합치지 않는다.
 
 ### `POST /api/v1/participant/notifications/read`
@@ -4240,6 +4241,104 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 행사가 `ENDED`일 때만 저장한다. `ARCHIVED`는 `409 EVENT_ARCHIVED`, `DRAFT`·`ACTIVE`는 `409 INVALID_STATE_TRANSITION`(`eventStatus`)이다. 저장된 version이 `expectedVersion`과 다르면 `409 CONCURRENT_MODIFICATION`이고 확장 필드 `version`이 지금 version이다. 처음 저장은 `expectedVersion: 0`이다.
 
 `200` 본문은 읽기와 같다. version이 1 오른다. 저장마다 audit `EVENT_RETROSPECTIVE_UPDATED` 한 줄을 남기고 details는 `{ "version" }`뿐이다. 본문은 audit·로그·오류 응답에 넣지 않는다.
+
+## 설문
+
+행사 뒤 참가자 만족도 설문이다([DEC-113](../../docs/product/PRODUCT_DECISIONS.md)). 행사당 하나다. 컨트롤러는 `event/survey/SurveyController`(운영자)와 `ParticipantSurveyController`(참가자)다. 문항 하나의 모양은 신청서 필드([필드 객체](#post-apiv1operatoreventseventidformsformidfields))와 같고 `kind`는 늘 `CUSTOM`, `hidden`은 늘 `false`다. 검사도 신청서와 같다(`FieldRules`, `AnswerEvaluator`).
+
+운영자 판정 순서는 회고와 같다: 행사 없음·멤버 아님(`404`·`403 NOT_A_MEMBER`) → 권한(`403 FORBIDDEN`) → 본문(`400`) → 행사 상태(`409`) → version·잠금(`409`). 읽기·결과·CSV는 유효 `EVENT_READ` 또는 활성 공간 `OWNER`·`ADMIN`, 문항 저장·열기·닫기는 유효 `EVENT_UPDATE`다.
+
+### 설문 객체 (운영자)
+
+```json
+{
+  "status": "OPEN",
+  "open": true,
+  "questions": [{ "fieldId": "…", "kind": "CUSTOM", "label": "전체 만족도", "answerType": "SINGLE_CHOICE", "required": true, "config": { "options": [{ "optionId": "opt_score1", "label": "1" }], "display": "BUTTONS" }, "showWhen": null, "hidden": false }],
+  "version": 3,
+  "openedAt": "2027-01-24T09:00:00Z",
+  "closedAt": null,
+  "updatedAt": "2027-01-24T09:00:00Z",
+  "updatedByDisplayName": "김OO",
+  "responseCount": 12,
+  "participantCount": 45,
+  "locked": true
+}
+```
+
+- `status`는 저장된 상태 `DRAFT`·`OPEN`·`CLOSED`다. `open`은 지금 참가자가 답할 수 있는지(`OPEN`이고 행사가 `ENDED`)다.
+- 저장한 적이 없으면 `version` 0, `status` `DRAFT`, 추천 문항 4개(전체 만족도 1–5 버튼·좋았던 순서·아쉬운 점·다음에도 참여할까요?)다. 추천 문항의 `fieldId`는 행사마다 고정이라 처음 저장할 때 그대로 보낸다.
+- `participantCount`는 지금 `SUBMITTED` 신청이 있는 참가자 수, `locked`는 응답이 하나라도 있는지다.
+
+### `GET /api/v1/operator/events/{eventId}/survey`
+
+`200` 설문 객체. 모든 행사 상태에서 읽는다.
+
+### `PUT /api/v1/operator/events/{eventId}/survey/questions`
+
+CSRF가 필요하다.
+
+```json
+{ "questions": [{ "fieldId": "…", "label": "…", "answerType": "LONG_TEXT", "required": false, "description": null, "config": {}, "showWhen": null }], "expectedVersion": 3 }
+```
+
+- 목록 전체를 바꾼다. 1–20개. `fieldId`가 있으면 지금 목록(저장 전이면 추천 문항)에 있는 문항이어야 하고, 없으면 새 문항이다. 보기 `optionId`도 신청서처럼 있던 것이거나 없어야 한다. 아니면 `400 VALIDATION_FAILED`(필드 `questions`·`config` 등 신청서와 같은 이름).
+- 처음 저장은 `expectedVersion: 0`. 다르면 `409 CONCURRENT_MODIFICATION`(확장 필드 `version`).
+- 응답이 있으면(`locked`) 유형 변경·있던 보기 삭제·표시 조건 변경·문항 삭제는 `409 FIELD_LOCKED`다.
+- 보관된 행사는 `409 EVENT_ARCHIVED`. 그 밖의 상태에서는 저장된다(미리 준비).
+- `200` 설문 객체. 감사 `EVENT_SURVEY_UPDATED`(`{"version"}`).
+
+### `POST /api/v1/operator/events/{eventId}/survey/open`
+
+CSRF가 필요하다. 본문 없음. 행사가 `ENDED`일 때만(`ARCHIVED`는 `409 EVENT_ARCHIVED`, 그 밖은 `409 INVALID_STATE_TRANSITION`과 `eventStatus`). 저장한 적이 없으면 추천 문항을 저장하고 연다. 이미 열려 있으면 그대로 `200`.
+
+- **처음 열 때만** 지금 `SUBMITTED` 참가자 모두에게 알림 `SURVEY_OPENED`(`target` `{ "type": "SURVEY", "id": 행사 id }`, 제목 "설문이 열렸어요", 본문 없음)를 넣는다. 다시 열어도 넣지 않는다. 웹 푸시는 없다.
+- 참가자 `updates.home`이 오른다. 감사 `EVENT_SURVEY_OPENED`.
+
+### `POST /api/v1/operator/events/{eventId}/survey/close`
+
+CSRF가 필요하다. 열려 있지 않으면 그대로 `200`. 응답은 남는다. 보관된 행사는 `409 EVENT_ARCHIVED`. `updates.home`이 오른다. 감사 `EVENT_SURVEY_CLOSED`.
+
+### `GET /api/v1/operator/events/{eventId}/survey/results`
+
+```json
+{
+  "responseCount": 12,
+  "participantCount": 45,
+  "questions": [
+    { "fieldId": "…", "label": "전체 만족도", "answerType": "SINGLE_CHOICE", "answered": 12,
+      "options": [{ "optionId": "opt_score5", "label": "5", "count": 7 }], "yes": null, "no": null, "texts": [] },
+    { "fieldId": "…", "label": "다음에도 참여할까요?", "answerType": "YES_NO", "answered": 12,
+      "options": null, "yes": 10, "no": 2, "texts": [] },
+    { "fieldId": "…", "label": "아쉬운 점", "answerType": "LONG_TEXT", "answered": 5,
+      "options": null, "yes": null, "no": null, "texts": ["…"] }
+  ]
+}
+```
+
+- **이름·전화·응답 시각·참가자 id는 없다.** `texts`는 서술형·숫자·날짜 답과 객관식의 기타 글이고 응답 id(무작위) 순이다. `Cache-Control: no-store`. 감사 없음.
+
+### `POST /api/v1/operator/events/{eventId}/survey/export`
+
+CSRF가 필요하다. `200 text/csv`(`survey.csv`, UTF-8 BOM, CRLF, 수식 문자 앞 `'`, 신청자 CSV와 같은 규칙). 첫 줄은 문항 제목, 한 줄에 응답 하나, 이름·시각 열은 없다. 예/아니요는 문항의 `yesLabel`·`noLabel` 또는 "예"·"아니요", 객관식은 보기 이름을 ", "로 잇는다. 헤더 `X-Export-Count`. 감사 `EVENT_SURVEY_EXPORTED`(`{"count"}`).
+
+### `GET /api/v1/participant/survey`
+
+참가자 세션 쿠키(없으면 `401`). 한 번이라도 열린 설문(`OPEN`·`CLOSED`)이고 행사가 `ENDED`·`ARCHIVED`일 때만 `200`, 아니면 `404 RESOURCE_NOT_FOUND`다. `Cache-Control: no-store`.
+
+```json
+{ "open": true, "questions": [ "…공개 필드 모양…" ], "response": { "answers": [{ "fieldId": "…", "value": { "optionId": "opt_score5" } }], "submittedAt": "…", "updatedAt": "…" } }
+```
+
+`response`는 아직 내지 않았으면 `null`이다. 내 답만 있다.
+
+### `PUT /api/v1/participant/survey/response`
+
+CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldId", "value" }] }`다. `open`이 아니면 `409 SURVEY_CLOSED`. 답은 신청서와 같이 검사하고(숨겨진 문항의 답은 버린다) 틀리면 `400 APPLICATION_VALIDATION_FAILED`다. 한 사람 한 응답이고 다시 내면 바꾼다. `200`은 `GET`과 같은 본문이다. 감사 없음.
+
+### 저장과 삭제
+
+`V49__event_surveys.sql`. `event_surveys`(행사당 한 행, `questions` jsonb, `status`, `version`, `opened_at`·`closed_at`·`notified_at`), `event_survey_responses`(`(event_id, participant_id)` 유일, `answers` jsonb). 참가자 행이 지워지면 응답도 지워진다(`ON DELETE CASCADE`). 행사 영구 삭제(`EventPurge`)는 둘 다 지운다. 개인정보 일괄 삭제는 응답을 모두 지운다(DEC-113 §6).
 
 ## 식수 현황
 
