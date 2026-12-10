@@ -164,6 +164,25 @@ class PrintoutHttpIT {
     assertThat(with.toString()).doesNotContain("1111");
   }
 
+  @Test
+  void spaceAdminWithoutAnOperatorRowSeesTheSheetButNotThePhone() throws Exception {
+    World w = world();
+    UUID p = w.participant("가조원", "010-1111-2222", FULL);
+    String g1 = createGroup(w, "1조");
+    assign(w, "group-assignments", change(p, "fromGroupId", null, "toGroupId", g1));
+    publishGroups(w);
+
+    UUID admin = user("Space Admin");
+    jdbc.update(
+        "INSERT INTO members (space_id, user_id, role) VALUES (?, ?, 'ADMIN')", w.spaceId, admin);
+    JsonNode sheet = printout(w, login(admin));
+    assertThat(sheet.get("groups").get("contactIncluded").asBoolean()).isFalse();
+    JsonNode member = sheet.get("groups").get("groups").get(0).get("members").get(0);
+    assertThat(member.get("name").asString()).isEqualTo("가조원");
+    assertThat(member.get("phoneLast4").isNull()).isTrue();
+    assertThat(sheet.toString()).doesNotContain("2222");
+  }
+
   private static java.util.List<String> names(JsonNode list, String field) {
     java.util.List<String> out = new java.util.ArrayList<>();
     list.forEach(n -> out.add(n.get(field).asString()));
