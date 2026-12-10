@@ -53,7 +53,7 @@
 | Token | Light | Dark | Use |
 |---|---|---|---|
 | `border/default` | #DAE2E4 | #374246 | Hairlines, card borders, **read-only** fields (also SF, for 1px dividers) |
-| `border/control` | #6F8185 | #7A8D92 | Kept for a few remaining outlines (참가자 일정 `오늘`, 신청자 행 카드, 조장 하트 고리); no longer the default for controls (2026-12-10, #913) |
+| `border/control` | #6F8185 | #7A8D92 | No longer used by any component (2026-12-10, #913). Kept as a token. |
 | `border/field` | #C9D3D6 | #4D5D61 | Resting outline of text inputs, textareas, selects, steppers and chips (2026-12-10, #913) |
 | `border/field-hover` | #9FB0B4 | #71858A | Hover outline of selects; resting outline of unchecked checkbox and radio and the off switch track, whose border is their only edge (2026-12-10, #913) |
 | `border/strong` | #6F8185 | #71858A | Non-interactive strong dividers and drop-zone rest borders only |
@@ -139,7 +139,7 @@ There are no `raised-md` or `shadow/overlay` tokens.
 | Rule | Detail |
 |---|---|
 | **Parent-surface rule** | An element on the canvas uses `bg/surface`. An element on a surface uses `bg/subtle`. `bg/canvas` is only for page backgrounds. A borderless pill on the canvas gets `bg/surface` plus a `border/default` stroke. |
-| **Interactive outlines** | **Changed 2026-12-10 (사용자 결정, #913):** at rest, text inputs, textareas, selects, steppers and chips use the lighter `border/field`; Secondary buttons use `border/button` (§4.1). Unchecked checkbox and radio outlines and the off switch track use one step darker `border/field-hover`, because their border is their only edge and `border/field` fades on white. Focus, selected and error outlines are unchanged. Read-only display fields keep `border/default`. Because `border/default` is now close to `border/field`, a read-only field also needs a fill (`bg/subtle` or `bg/canvas`) to read as not editable. The 참가자 입구 and the 운영 서랍 already have one; the address box `event-home__address` does not yet (proposal in the #913 PR). `border/strong` is only for non-interactive strong dividers and the resting border of drop zones. When a border is the only edge of an interactive or draggable element (for example participant cards or picker options), use `border/control`, because `border/default` is under 3:1 in Dark. Danger popovers use `danger/fg` on the stroke. Static dividers and card edges that also have a surface step stay on `border/default`. Toggle slots (for example the partial-attendance slot selector) use `border/control` on each slot; the group frame stays on `border/default`. |
+| **Interactive outlines** | **Changed 2026-12-10 (사용자 결정, #913):** at rest, text inputs, textareas, selects, steppers and chips use the lighter `border/field`; Secondary buttons use `border/button` (§4.1). Unchecked checkbox and radio outlines and the off switch track use one step darker `border/field-hover`, because their border is their only edge and `border/field` fades on white. Focus, selected and error outlines are unchanged. Read-only display fields keep `border/default`. Because `border/default` is now close to `border/field`, a read-only field also needs a fill (`bg/subtle` or `bg/canvas`) to read as not editable. All read-only display fields use `border/default` + `bg/subtle`: the 참가자 입구 read-only inputs, the 운영 서랍 values and the address box `event-home__address` (#913). `border/strong` is only for non-interactive strong dividers and the resting border of drop zones. When a border is the only edge of an interactive or draggable element (for example participant cards or picker options), use `border/control`, because `border/default` is under 3:1 in Dark. Danger popovers use `danger/fg` on the stroke. Static dividers and card edges that also have a surface step stay on `border/default`. Toggle slots (for example the partial-attendance slot selector) use `border/control` on each slot; the group frame stays on `border/default`. |
 | **Dark primary buttons** | Dark text (`text/on-accent` #05252B) on light teal (#4DB3C3). **This is intended.** |
 | `text/disabled` | Only on disabled controls (2.51:1 on white). Placeholders use `text/tertiary`. |
 | `text/on-danger` | On solid danger fills. Don't reuse `text/on-accent`. |
@@ -230,6 +230,16 @@ Secondary Pressed uses `border/control`, following the outline rule in §2. The 
 **States with no design:** Hover, Pressed, Focus and Loading on size-32 Label buttons, and Hover, Focus and Loading on Icon-only buttons. **Derive them from the same Type's size-40 state:** same bg, border and text tokens; focus ring `focus/ring` 2px with a 2px offset; Loading replaces the label or icon with the spinner and keeps the button width.
 
 **Layout rules**
+- **Control size rule (2026-12-10 사용자 결정, #913) — buttons, text inputs, selects, search fields and steppers alike, on every screen:**
+
+  | Where | Height | Radius |
+  | --- | --- | --- |
+  | Operator desktop: inputs, selects, search fields and the buttons beside them | 40 | 8 |
+  | Dense spots (tables, sheets, toolbars): small buttons | 32 | 8 |
+  | Finger screens (639px and below, 현장 운영, public and participant screens): inputs and main buttons | 48 | 8 |
+  | Chips and filter chips | 32 visible (touch area may extend invisibly) | 999 |
+
+  Controls side by side in one row (search + button, select + toggle, 월/목록) are the same height. Code: `Button size={40} touchSize={48}` for a form's main action that is 40 on a desktop and 48 on a phone; `Select` is 40, 48 at 639px and below. Exceptions kept on purpose: the borderless spreadsheet toolbar (30/4), the sheet's formula bar, inline title editors (업무 제목), the 신청서 설정 preview (shows the participant size 48), the 참가 현황 sheet row at 390 (select kept at 40 beside the 40 toggle and AI button) and the two-line 일정표 day cards. Measured before/after in `docs/captures/913-button-unify/audit.md`.
 - **Sizes:** 48 on mobile, 40 on desktop and in all dialog footers, 32 in dense tables and toolbars. Mobile back '‹' buttons are 44×48 Tertiary.
 - **Dialogs:** 32px padding (24 on mobile), left-aligned title and body, right-aligned footer with a 12px gap. Mobile footers stack full-width at 48.
 - **3-button footer:** primary on the right, secondary to its left, the tertiary text action on the left, with a spacer between (e.g. 638:36465, 816:44664).
