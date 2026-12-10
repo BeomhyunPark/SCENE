@@ -12,9 +12,10 @@ final class PrivacyCleanupTables {
 
   /**
    * Every row of the event is deleted, children before parents so no foreign key blocks a delete.
-   * These hold a person: name, phone, PIN, answers, memos, check-ins, group and room placement,
-   * per-person logs and notifications, sessions and push subscriptions, and the roster sheet whose
-   * cells operators typed per person.
+   * These hold a person: name, phone, PIN, answers, memos, check-ins and departures, group, room
+   * and ride placement and the published rosters that name them, survey responses, per-person logs
+   * and notifications, sessions and push subscriptions, and the roster sheet whose cells operators
+   * typed per person.
    */
   static final List<String> CLEARED =
       List.of(
@@ -26,12 +27,18 @@ final class PrivacyCleanupTables {
           "notifications",
           "checkin_logs",
           "checkins",
+          "departure_logs",
+          "departures",
           "group_assignment_logs",
           "group_assignments",
           "group_publications",
           "room_assignment_logs",
           "room_assignments",
           "room_publications",
+          "ride_assignment_logs",
+          "ride_assignments",
+          "ride_publications",
+          "event_survey_responses",
           "participant_push_subscriptions",
           "participant_sessions",
           "participant_access",
@@ -40,9 +47,10 @@ final class PrivacyCleanupTables {
           "event_roster_sheets");
 
   /**
-   * Left as they are: the event, its form questions, groups and rooms without members, schedule,
-   * notices, tasks, operators, retrospective, the anonymous numbers of the cleanup itself, and the
-   * audit trail (it never holds names or phone numbers).
+   * Left as they are: the event, its form questions, groups, rooms and rides without members, the
+   * survey questions without answers, schedule, notices, tasks, operators, retrospective, the
+   * anonymous numbers of the cleanup itself, and the audit trail (it never holds names or phone
+   * numbers).
    */
   static final Set<String> KEPT =
       Set.of(
@@ -54,6 +62,7 @@ final class PrivacyCleanupTables {
           "event_participant_settings",
           "event_privacy_cleanups",
           "event_retrospectives",
+          "event_surveys",
           "event_user_permissions",
           "event_users",
           "fields",
@@ -65,6 +74,8 @@ final class PrivacyCleanupTables {
           "operator_notices",
           "owner_transfers",
           "participant_feed_versions",
+          "ride_boards",
+          "rides",
           "room_boards",
           "rooms",
           "schedule_boards",

@@ -35,7 +35,8 @@ import org.springframework.web.context.WebApplicationContext;
 /**
  * DEC-113 (#970): the event OWNER deletes the participants' personal data of an ended event in one
  * go. Afterwards no table in the database holds the name, phone, answers, memo or notification
- * text, while the event, its groups, rooms and tasks and the anonymous numbers stay.
+ * text, survey answer, departure or ride placement, while the event, its groups, rooms, rides,
+ * survey questions and tasks and the anonymous numbers stay.
  */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
@@ -75,7 +76,7 @@ class PrivacyCleanupHttpIT {
   @Test
   void ownerDeletesEveryPersonalValueAndTheNumbersStay() throws Exception {
     Fixture fx = seed("ENDED");
-    person(fx, name, phone, true);
+    UUID everything = person(fx, name, phone, true);
     person(fx, "다른참가" + token, "011-" + token, false);
     Cookie owner = login(fx.ownerId);
 
@@ -98,13 +99,17 @@ class PrivacyCleanupHttpIT {
     for (String table : PrivacyCleanupTables.CLEARED) {
       assertThat(rows(table, fx)).as(table).isZero();
     }
-    for (String needle : List.of(name, phone, birth, memo, "다른참가" + token, "011-" + token)) {
+    for (String needle :
+        List.of(name, phone, birth, memo, "다른참가" + token, "011-" + token, everything.toString())) {
       assertThat(tablesHolding(needle)).as(needle).isEmpty();
     }
-    // What is not a person stays: the event, its questions, groups, rooms and tasks.
+    // What is not a person stays: the event, its questions, groups, rooms, rides, survey questions
+    // and tasks.
     assertThat(rows("fields", fx)).isEqualTo(1);
     assertThat(rows("groups", fx)).isEqualTo(1);
     assertThat(rows("rooms", fx)).isEqualTo(1);
+    assertThat(rows("rides", fx)).isEqualTo(1);
+    assertThat(rows("event_surveys", fx)).isEqualTo(1);
     assertThat(rows("tasks", fx)).isEqualTo(1);
     Map<String, Object> audit =
         jdbc.queryForMap(
@@ -220,7 +225,7 @@ class PrivacyCleanupHttpIT {
    * One person with everything that can point at them: application and answers, memo, check-in,
    * group and room, a phone view log, a notification, a session, and a roster sheet cell.
    */
-  private void person(Fixture fx, String who, String number, boolean everything) {
+  private UUID person(Fixture fx, String who, String number, boolean everything) {
     UUID participantId = UUID.randomUUID();
     UUID applicationId = UUID.randomUUID();
     Timestamp now = Timestamp.from(clock.instant());
@@ -263,7 +268,7 @@ class PrivacyCleanupHttpIT {
         fx.fieldId,
         who + " " + number + " " + birth);
     if (!everything) {
-      return;
+      return participantId;
     }
     jdbc.update(
         """
@@ -349,6 +354,88 @@ class PrivacyCleanupHttpIT {
         who + " " + memo,
         fx.ownerId,
         now);
+    // Survey answer (DEC-116), departure (DEC-117) and ride placement (DEC-118).
+    jdbc.update(
+        """
+        INSERT INTO event_survey_responses (id, space_id, event_id, participant_id, answers,
+                                            submitted_at, updated_at)
+        VALUES (?, ?, ?, ?, jsonb_build_array(jsonb_build_object('value', ?::text)), ?, ?)
+        """,
+        UUID.randomUUID(),
+        fx.spaceId,
+        fx.eventId,
+        participantId,
+        who + " " + memo,
+        now,
+        now);
+    UUID departureId = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO departures (id, space_id, event_id, participant_id, status, method,
+                                departed_at, departed_by)
+        VALUES (?, ?, ?, ?, 'DEPARTED', 'MANUAL', ?, ?)
+        """,
+        departureId,
+        fx.spaceId,
+        fx.eventId,
+        participantId,
+        now,
+        fx.ownerId);
+    jdbc.update(
+        """
+        INSERT INTO departure_logs (id, space_id, event_id, departure_id, participant_id, action,
+                                    method, actor_user_id, idempotency_key, created_at)
+        VALUES (?, ?, ?, ?, ?, 'DEPARTED', 'MANUAL', ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        fx.spaceId,
+        fx.eventId,
+        departureId,
+        participantId,
+        fx.ownerId,
+        "dep-" + participantId,
+        now);
+    jdbc.update(
+        """
+        INSERT INTO ride_assignments (space_id, event_id, participant_id, ride_id, updated_by,
+                                      updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        fx.spaceId,
+        fx.eventId,
+        participantId,
+        fx.rideId,
+        fx.ownerId,
+        now);
+    jdbc.update(
+        """
+        INSERT INTO ride_assignment_logs (id, space_id, event_id, participant_id, to_ride_id, cause,
+                                          actor_user_id, created_at)
+        VALUES (?, ?, ?, ?, ?, 'MOVE', ?, ?)
+        """,
+        UUID.randomUUID(),
+        fx.spaceId,
+        fx.eventId,
+        participantId,
+        fx.rideId,
+        fx.ownerId,
+        now);
+    jdbc.update(
+        """
+        INSERT INTO ride_publications (id, space_id, event_id, board_version, snapshot,
+                                       published_by, published_at)
+        VALUES (?, ?, ?, 1, jsonb_build_object('rides', jsonb_build_array(
+                  jsonb_build_object('rideId', ?::text, 'memberIds', jsonb_build_array(?::text)))),
+                ?, ?)
+        """,
+        UUID.randomUUID(),
+        fx.spaceId,
+        fx.eventId,
+        fx.rideId.toString(),
+        participantId.toString(),
+        fx.ownerId,
+        now);
+    return participantId;
   }
 
   private Fixture seed(String lifecycle) {
@@ -357,6 +444,7 @@ class PrivacyCleanupHttpIT {
             UUID.randomUUID(),
             UUID.randomUUID(),
             user("Owner"),
+            UUID.randomUUID(),
             UUID.randomUUID(),
             UUID.randomUUID(),
             UUID.randomUUID(),
@@ -418,6 +506,34 @@ class PrivacyCleanupHttpIT {
         UUID.randomUUID(),
         fx.spaceId,
         fx.eventId);
+    jdbc.update(
+        """
+        INSERT INTO event_surveys (event_id, space_id, status, questions, version, opened_at,
+                                   updated_by, updated_at)
+        VALUES (?, ?, 'OPEN', '[]'::jsonb, 1, ?, ?, ?)
+        """,
+        fx.eventId,
+        fx.spaceId,
+        now,
+        fx.ownerId,
+        now);
+    jdbc.update(
+        "INSERT INTO ride_boards (space_id, event_id, version, updated_at) VALUES (?, ?, 1, ?)",
+        fx.spaceId,
+        fx.eventId,
+        now);
+    jdbc.update(
+        """
+        INSERT INTO rides (id, space_id, event_id, name, sort_order, version, created_by,
+                           created_at, updated_at)
+        VALUES (?, ?, ?, '1호차', 0, 0, ?, ?, ?)
+        """,
+        fx.rideId,
+        fx.spaceId,
+        fx.eventId,
+        fx.ownerId,
+        now,
+        now);
     return fx;
   }
 
@@ -493,5 +609,6 @@ class PrivacyCleanupHttpIT {
       UUID formId,
       UUID fieldId,
       UUID groupId,
-      UUID roomId) {}
+      UUID roomId,
+      UUID rideId) {}
 }

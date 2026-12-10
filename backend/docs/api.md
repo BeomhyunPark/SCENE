@@ -424,7 +424,7 @@ curl -sS \
 | 조(선택) | 이름과 순서. 조원·조장·공개본은 없다 |
 | 방(선택) | 이름·위치·정원·성별 보기와 순서. 배정·공개본은 없다 |
 
-가져오지 않는 것: 참가자·참가자 세션·입장 코드, 신청·답·운영 메모, 체크인, 조·방 배정과 공개본, 일정 공개본, 공지, 알림, 회고, 감사 로그·행사 기록, 운영 멤버·초대·개인 권한, 참가 현황 시트, 참가자 화면 설정(`event_participant_settings`).
+가져오지 않는 것: 참가자·참가자 세션·입장 코드, 신청·답·운영 메모, 체크인, 조·방 배정과 공개본, 일정 공개본, 공지, 알림, 회고, 감사 로그·행사 기록, 운영 멤버·초대·개인 권한, 참가 현황 시트, 참가자 화면 설정(`event_participant_settings`). 차량(목록·배정·공개본)과 설문(문항·응답), 떠남 기록도 가져오지 않는다(DEC-115 §4).
 
 감사 로그 `EVENT_COPIED`(새 행사): `sourceEventId`, `fields`, `scheduleItems`, `tasks`, `groups`, `rooms`(가져온 수). 행사 기록(`GET …/history`)에는 보이지 않는다.
 
@@ -4605,7 +4605,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 CSRF가 필요하다. 행사가 `ENDED`·`ARCHIVED`일 때만 실행한다. 아니면 `409 INVALID_STATE_TRANSITION`(`eventStatus`)이다. `eventName`이 없거나 행사 이름과 다르면(앞뒤 공백만 무시) `400 VALIDATION_FAILED`, 필드 `eventName`이고 아무것도 지우지 않는다.
 
-한 트랜잭션에서 익명 숫자를 센 뒤 그 행사의 `answers`, `application_operations`, `application_status_logs`, `application_seen_revisions`, `privacy_logs`, `notifications`, `checkin_logs`, `checkins`, `group_assignment_logs`, `group_assignments`, `group_publications`, `room_assignment_logs`, `room_assignments`, `room_publications`, `participant_push_subscriptions`, `participant_sessions`, `participant_access`, `applications`, `participants`, `event_roster_sheets` 행을 모두 지운다. 행사·질문·조·방(조원 없이)·일정·공지·업무·운영자·회고·audit는 남는다. 목록은 `PrivacyCleanupTables`이고, `event_id`가 있는 테이블이 둘 중 어디에도 없으면 `PrivacyCleanupHttpIT`가 실패한다.
+한 트랜잭션에서 익명 숫자를 센 뒤 그 행사의 `answers`, `application_operations`, `application_status_logs`, `application_seen_revisions`, `privacy_logs`, `notifications`, `checkin_logs`, `checkins`, `group_assignment_logs`, `group_assignments`, `group_publications`, `room_assignment_logs`, `room_assignments`, `room_publications`, `participant_push_subscriptions`, `participant_sessions`, `participant_access`, `applications`, `participants`, `event_roster_sheets`, `event_survey_responses`, `departure_logs`, `departures`, `ride_assignment_logs`, `ride_assignments`, `ride_publications` 행을 모두 지운다. 행사·질문·조·방(조원 없이)·차량(탄 사람 없이)·설문 문항(응답 없이)·일정·공지·업무·운영자·회고·audit는 남는다. 목록은 `PrivacyCleanupTables`이고, `event_id`가 있는 테이블이 둘 중 어디에도 없으면 `PrivacyCleanupHttpIT`가 실패한다.
 
 `200` 본문은 읽기와 같다(`participants: 0`). 실행마다 `event_privacy_cleanups` 한 줄과 audit `EVENT_PRIVACY_CLEANED` 한 줄을 남기고, audit details는 `{ "participants", "rows" }`뿐이다. 되돌릴 수 없다. 다시 실행해도 된다(남은 사람이 없으면 0건을 지우고 기록만 남는다). 지운 뒤 조 편성·숙소·체크인·식수 현황·회고 초안·변경 기록은 사람이 없는 상태로 읽힌다.
 

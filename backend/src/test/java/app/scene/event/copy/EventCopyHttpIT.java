@@ -86,7 +86,19 @@ class EventCopyHttpIT {
           "task_assignees",
           "event_roster_sheets",
           "event_entry_codes",
-          "application_operations");
+          "application_operations",
+          // Added in the 2026-12-10 integration: rides and survey questions are not copied (no
+          // option), and a person's survey answer, departure or ride seat never is.
+          "event_surveys",
+          "event_survey_responses",
+          "departures",
+          "departure_logs",
+          "ride_boards",
+          "rides",
+          "ride_assignments",
+          "ride_assignment_logs",
+          "ride_publications",
+          "event_privacy_cleanups");
 
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
@@ -207,6 +219,9 @@ class EventCopyHttpIT {
       assertThat(count(table, eventId)).as(table).isZero();
     }
     assertThat(count("participants", s.event.eventId)).isEqualTo(1);
+    assertThat(count("event_survey_responses", s.event.eventId)).isEqualTo(1);
+    assertThat(count("departures", s.event.eventId)).isEqualTo(1);
+    assertThat(count("ride_assignments", s.event.eventId)).isEqualTo(1);
     assertThat(
             jdbc.queryForList(
                 "SELECT user_id FROM event_users WHERE event_id = ?", UUID.class, eventId))
@@ -466,6 +481,87 @@ class EventCopyHttpIT {
             + " updated_at) VALUES (?, ?, '좋았다', 1, ?, ?)",
         event.eventId,
         event.spaceId,
+        event.ownerId,
+        now);
+    // A survey with an answer (DEC-116), a departure (DEC-117) and a published ride seat (DEC-118).
+    jdbc.update(
+        "INSERT INTO event_surveys (event_id, space_id, status, questions, version, opened_at,"
+            + " updated_by, updated_at) VALUES (?, ?, 'OPEN', '[]'::jsonb, 1, ?, ?, ?)",
+        event.eventId,
+        event.spaceId,
+        now,
+        event.ownerId,
+        now);
+    jdbc.update(
+        "INSERT INTO event_survey_responses (id, space_id, event_id, participant_id, answers,"
+            + " submitted_at, updated_at) VALUES (?, ?, ?, ?, '[]'::jsonb, ?, ?)",
+        UUID.randomUUID(),
+        event.spaceId,
+        event.eventId,
+        participantId,
+        now,
+        now);
+    UUID departureId = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO departures (id, space_id, event_id, participant_id, status, method,"
+            + " departed_at, departed_by) VALUES (?, ?, ?, ?, 'DEPARTED', 'MANUAL', ?, ?)",
+        departureId,
+        event.spaceId,
+        event.eventId,
+        participantId,
+        now,
+        event.ownerId);
+    jdbc.update(
+        "INSERT INTO departure_logs (id, space_id, event_id, departure_id, participant_id, action,"
+            + " method, actor_user_id, idempotency_key, created_at)"
+            + " VALUES (?, ?, ?, ?, ?, 'DEPARTED', 'MANUAL', ?, 'copy-departure', ?)",
+        UUID.randomUUID(),
+        event.spaceId,
+        event.eventId,
+        departureId,
+        participantId,
+        event.ownerId,
+        now);
+    UUID rideId = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ride_boards (space_id, event_id, version, updated_at) VALUES (?, ?, 1, ?)",
+        event.spaceId,
+        event.eventId,
+        now);
+    jdbc.update(
+        "INSERT INTO rides (id, space_id, event_id, name, sort_order, version, created_by,"
+            + " created_at, updated_at) VALUES (?, ?, ?, '1호차', 0, 0, ?, ?, ?)",
+        rideId,
+        event.spaceId,
+        event.eventId,
+        event.ownerId,
+        now,
+        now);
+    jdbc.update(
+        "INSERT INTO ride_assignments (space_id, event_id, participant_id, ride_id, updated_by,"
+            + " updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+        event.spaceId,
+        event.eventId,
+        participantId,
+        rideId,
+        event.ownerId,
+        now);
+    jdbc.update(
+        "INSERT INTO ride_assignment_logs (id, space_id, event_id, participant_id, to_ride_id,"
+            + " cause, actor_user_id, created_at) VALUES (?, ?, ?, ?, ?, 'MOVE', ?, ?)",
+        UUID.randomUUID(),
+        event.spaceId,
+        event.eventId,
+        participantId,
+        rideId,
+        event.ownerId,
+        now);
+    jdbc.update(
+        "INSERT INTO ride_publications (id, space_id, event_id, board_version, snapshot,"
+            + " published_by, published_at) VALUES (?, ?, ?, 1, '{\"rides\":[]}'::jsonb, ?, ?)",
+        UUID.randomUUID(),
+        event.spaceId,
+        event.eventId,
         event.ownerId,
         now);
     jdbc.update(
