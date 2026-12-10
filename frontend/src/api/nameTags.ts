@@ -13,12 +13,10 @@ export type NameTag = {
   name: string;
   cohort: string | null;
   group: NameTagGroup | null;
-  room: { name: string } | null;
   code: string;
 };
 export type NameTags = {
   groupsPublishedAt: string | null;
-  roomsPublishedAt: string | null;
   groups: NameTagGroupCount[];
   items: NameTag[];
 };
@@ -59,7 +57,6 @@ export function parseNameTags(value: unknown): NameTags {
     const v = record(value);
     return {
       groupsPublishedAt: nullableStr(v.groupsPublishedAt),
-      roomsPublishedAt: nullableStr(v.roomsPublishedAt),
       groups: list(v.groups, (raw) => {
         const g = record(raw);
         return { ...group(g), count: typeof g.count === "number" ? g.count : fail() };
@@ -71,7 +68,6 @@ export function parseNameTags(value: unknown): NameTags {
           name: str(i.name),
           cohort: nullableStr(i.cohort),
           group: i.group === null || i.group === undefined ? null : group(i.group),
-          room: i.room === null || i.room === undefined ? null : { name: str(record(i.room).name) },
           code: str(i.code),
         };
       }),

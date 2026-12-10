@@ -1,6 +1,5 @@
 import type { NameTags } from "../api/nameTags";
 import { checkInCodeFor, checkInTargets } from "./checkInStore";
-import { deskStay, roomPublishedAt } from "./deskRooms";
 import { readPublishedGroups } from "./groupStore";
 import { eventById, spacesFor } from "./operatorStore";
 import { permissionsFor } from "./taskStore";
@@ -9,7 +8,7 @@ type Failure = { status: number; code: string };
 
 /**
  * GET …/name-tags (#963, DEC-113), shaped like NameTagService: submitted people from the check-in roster, the latest
- * group and room publications, the participant's own QR value. Needs PARTICIPANT_READ, or an organization OWNER/ADMIN.
+ * latest group publication, the participant's own QR value. Needs PARTICIPANT_READ, or an organization OWNER/ADMIN.
  */
 export function readNameTags(eventId: string, actorId: string): NameTags | Failure {
   const event = eventById(eventId);
@@ -28,13 +27,11 @@ export function readNameTags(eventId: string, actorId: string): NameTags | Failu
   const items = checkInTargets(eventId)
     .map((person) => {
       const group = placed.get(person.participantId);
-      const stay = deskStay(eventId, person.participantId);
       return {
         participantId: person.participantId,
         name: person.name,
         cohort: person.cohort,
         group: group ? { groupId: group.groupId, name: group.name } : null,
-        room: stay.room ? { name: stay.room.name } : null,
         code: checkInCodeFor(eventId, person.participantId),
       };
     })
@@ -49,7 +46,6 @@ export function readNameTags(eventId: string, actorId: string): NameTags | Failu
   for (const item of items) if (item.group) counts.set(item.group.groupId, (counts.get(item.group.groupId) ?? 0) + 1);
   return {
     groupsPublishedAt: published.publishedAt,
-    roomsPublishedAt: roomPublishedAt(eventId),
     groups: published.groups
       .filter((group) => (counts.get(group.groupId) ?? 0) > 0)
       .map((group) => ({ groupId: group.groupId, name: group.name, count: counts.get(group.groupId)! })),

@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { login } from "../api/session";
 import { checkInCodeFor, seededParticipants, withdrawParticipant } from "../mocks/checkInStore";
-import { publishDeskRooms } from "../mocks/deskRooms";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { publish, readBoard, seedAssignment } from "../mocks/groupStore";
 import { createForm, setAccepting } from "../mocks/formStore";
@@ -21,7 +20,7 @@ function id(name: string): string {
   return seededParticipants().find((item) => item.name === name)!.participantId;
 }
 
-/** 1조: 이수아(94, 조장)·최예린. 2조: 김하늘(조장)·김하람·박서준. The rest are in no group. 김하늘 sleeps in 청년관 301. */
+/** 1조: 이수아(94, 조장)·최예린. 2조: 김하늘(조장)·김하람·박서준. The rest are in no group. */
 function seedPublished() {
   const one = { groupId: "00000000-0000-4000-8000-00000000a001", name: "1조" };
   const two = { groupId: "00000000-0000-4000-8000-00000000a002", name: "2조" };
@@ -33,9 +32,6 @@ function seedPublished() {
   seedAssignment(EVENT, id("박서준"), { ...two, leader: false });
   const board = readBoard(EVENT, OWNER) as { boardVersion: number };
   publish(EVENT, OWNER, { expectedBoardVersion: board.boardVersion, confirmUnassigned: true });
-  publishDeskRooms(EVENT, {
-    [id("김하늘")]: { roomId: "00000000-0000-4000-8000-00000000b001", name: "청년관 301", locationNote: null },
-  });
 }
 
 function open() {
@@ -55,7 +51,7 @@ afterEach(() => {
 });
 
 describe("명찰 인쇄 screen", () => {
-  it("lists tags by group in published order then by name, each with 또래, 조, 방 and the participant's own QR", async () => {
+  it("lists tags by group in published order then by name, each with 또래, 조 and the participant's own QR, and no 방", async () => {
     seedPublished();
     await login({ userId: OWNER });
     open();
@@ -68,11 +64,9 @@ describe("명찰 인쇄 screen", () => {
 
     const sky = within(screen.getByRole("article", { name: "김하늘 명찰" }));
     expect(sky.getByText("2조")).toBeInTheDocument();
-    expect(sky.getByText("청년관 301")).toBeInTheDocument();
+    expect(sky.queryByText("방")).not.toBeInTheDocument();
     expect(sky.getByRole("img", { name: "김하늘 도착 QR" })).toBeInTheDocument();
-    // Someone without a room has no 방 line; labels are the table's words.
     const ye = within(screen.getByRole("article", { name: "최예린 명찰" }));
-    expect(ye.queryByText("방")).not.toBeInTheDocument();
     expect(ye.getByText("1조")).toBeInTheDocument();
     // Nobody in no group carries a 조 line.
     const noGroup = within(screen.getByRole("article", { name: "정민호 명찰" }));

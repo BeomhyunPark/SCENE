@@ -11,7 +11,6 @@ import app.scene.event.group.Publication;
 import app.scene.event.group.Snapshot;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
-import app.scene.event.room.RoomDesk;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -29,10 +28,10 @@ import org.springframework.transaction.annotation.Transactional;
  * Name tags to print (명찰 인쇄, #963, DEC-113). Needs effective {@code PARTICIPANT_READ} or an active
  * space owner or admin. The answer carries every participant's arrival QR value, so it is not open
  * to the {@code EVENT_READ}-only STAFF default. Rows are the submitted applications of the check-in
- * roster (withdrawn people are not there); group and room come from the latest publications.
- * Nothing is stored. One audit row {@code NAME_TAGS_READ} records the count, no name and no QR
- * value. Without {@code scene.checkin.code-secret} no QR value can be made, so the answer is {@code
- * 404} like the operator QR check-in.
+ * roster (withdrawn people are not there); the group comes from the latest publication. Nothing is
+ * stored. One audit row {@code NAME_TAGS_READ} records the count, no name and no QR value. Without
+ * {@code scene.checkin.code-secret} no QR value can be made, so the answer is {@code 404} like the
+ * operator QR check-in.
  */
 @Service
 public class NameTagService {
@@ -40,7 +39,6 @@ public class NameTagService {
   private final EventAccessGate gate;
   private final CheckInRepository checkIns;
   private final GroupRepository groups;
-  private final RoomDesk roomDesk;
   private final CheckInCodes codes;
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
@@ -50,7 +48,6 @@ public class NameTagService {
       EventAccessGate gate,
       CheckInRepository checkIns,
       GroupRepository groups,
-      RoomDesk roomDesk,
       CheckInCodes codes,
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
@@ -58,7 +55,6 @@ public class NameTagService {
     this.gate = gate;
     this.checkIns = checkIns;
     this.groups = groups;
-    this.roomDesk = roomDesk;
     this.codes = codes;
     this.permissions = permissions;
     this.auditLogs = auditLogs;
@@ -88,22 +84,14 @@ public class NameTagService {
         refs.put(group.groupId(), new NameTags.GroupRef(group.groupId(), group.name()));
       }
     }
-    RoomDesk.Stays stays = roomDesk.all(spaceId, eventId);
 
     List<NameTags.Item> items = new ArrayList<>();
     for (RosterRow person : people) {
       Snapshot.Placement placement = placed.get(person.participantId());
       NameTags.GroupRef group = placement == null ? null : refs.get(placement.group().groupId());
-      String roomName = stays.of(person.participantId()).roomName();
       String code = codes.issue(eventId, person.participantId()).orElseThrow();
       items.add(
-          new NameTags.Item(
-              person.participantId(),
-              person.name(),
-              person.cohort(),
-              group,
-              roomName == null ? null : new NameTags.Room(roomName),
-              code));
+          new NameTags.Item(person.participantId(), person.name(), person.cohort(), group, code));
     }
     // Print order: group in board order, unassigned last; the roster is already by name.
     items.sort(
@@ -132,7 +120,7 @@ public class NameTagService {
         "{\"count\":" + items.size() + "}",
         clock.instant());
     Instant groupsAt = latest == null ? null : latest.publishedAt();
-    return new NameTags(groupsAt, stays.publishedAt(), listed, items);
+    return new NameTags(groupsAt, listed, items);
   }
 
   private boolean mayRead(EventAccessGate.Opened opened, UUID actorId) {

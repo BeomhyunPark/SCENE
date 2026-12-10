@@ -22,8 +22,8 @@ export const TAGS_PER_SHEET = 6;
 
 /**
  * 명찰 인쇄 (#963, DEC-113): the day before the retreat the operators print every participant's name tag from here
- * (browser print, or save as PDF). One tag: 이름 (largest), 또래, 조, 방, and the participant's arrival QR. 조·방 are the
- * latest publications'; withdrawn applications are not here. The only choice is "조 하나만". No dedicated Figma frame
+ * (browser print, or save as PDF). One tag: 이름 (largest), 또래, 조, and the participant's arrival QR. 조 is the
+ * latest publication's; there is no 방 (user decision 2026-12-10); withdrawn applications are not here. The only choice is "조 하나만". No dedicated Figma frame
  * (시안 없음): the screen follows 식수 현황's shell, buttons and tokens; the printing rules are in `nameTagPrint.css`,
  * apart from the 조별·방별 인쇄 명단's.
  */
@@ -124,7 +124,6 @@ function Tag({ tag }: { tag: NameTag }) {
         <dl className="name-tag__facts">
           {tag.cohort ? <Fact label="또래" value={tag.cohort} /> : null}
           {tag.group ? <Fact label="조" value={tag.group.name} /> : null}
-          {tag.room ? <Fact label="방" value={tag.room.name} /> : null}
         </dl>
       </div>
       <svg

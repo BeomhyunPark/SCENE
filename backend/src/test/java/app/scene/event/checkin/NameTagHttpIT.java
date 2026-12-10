@@ -59,7 +59,7 @@ class NameTagHttpIT {
   }
 
   @Test
-  void tagsCarryTheSameQrAsTheParticipantAndFollowPublishedGroupAndRoomInPrintOrder()
+  void tagsCarryTheSameQrAsTheParticipantAndFollowPublishedGroupInPrintOrderWithNoRoom()
       throws Exception {
     World w = world();
     UUID cho = w.participant("조은비", "94");
@@ -73,8 +73,9 @@ class NameTagHttpIT {
     UUID g2 = UUID.randomUUID();
     w.publishGroups(
         List.of(new Placed(g2, "2조", List.of(cho, ga)), new Placed(g1, "1조", List.of(da, gone))));
-    UUID room = UUID.randomUUID();
-    w.publishRooms(room, "청년관 301", List.of(ga, da));
+    // A room publication exists but the tag has no room (user decision 2026-12-10): nothing of it
+    // is sent.
+    w.publishRooms(UUID.randomUUID(), "청년관 301", List.of(ga, da));
     assertThat(
             mvc.perform(get(path(w.eventId)).cookie(w.owner))
                 .andReturn()
@@ -82,10 +83,8 @@ class NameTagHttpIT {
                 .getHeader("Cache-Control"))
         .contains("no-store");
     JsonNode body = json.readTree(ok(get(path(w.eventId)).cookie(w.owner)));
-    assertThat(body.propertyNames())
-        .containsExactly("groupsPublishedAt", "roomsPublishedAt", "groups", "items");
+    assertThat(body.propertyNames()).containsExactly("groupsPublishedAt", "groups", "items");
     assertThat(body.get("groupsPublishedAt").isNull()).isFalse();
-    assertThat(body.get("roomsPublishedAt").isNull()).isFalse();
 
     // groups in published board order (2조 first), only with tags; the withdrawn one is not counted
     assertThat(names(body.get("groups"), "name")).containsExactly("2조", "1조");
@@ -97,11 +96,9 @@ class NameTagHttpIT {
     assertThat(names(items, "name")).containsExactly("가온", "조은비", "다솜", "나래", "마루");
     JsonNode first = items.get(0);
     assertThat(first.propertyNames())
-        .containsExactly("participantId", "name", "cohort", "group", "room", "code");
+        .containsExactly("participantId", "name", "cohort", "group", "code");
     assertThat(first.get("group").get("name").asString()).isEqualTo("2조");
-    assertThat(first.get("room").get("name").asString()).isEqualTo("청년관 301");
     assertThat(first.get("cohort").asString()).isEqualTo("95");
-    assertThat(items.get(1).get("room").isNull()).isTrue();
     assertThat(items.get(3).get("group").isNull()).isTrue();
     assertThat(items.get(3).get("cohort").isNull()).isTrue();
     assertThat(items.get(4).get("group").isNull()).isTrue();
@@ -113,7 +110,12 @@ class NameTagHttpIT {
           .isEqualTo(codes.issue(w.eventId, id).orElseThrow())
           .startsWith("SCENE-CI1.");
     }
-    assertThat(body.toString()).doesNotContain(PHONE).doesNotContain("5432").doesNotContain("바다");
+    assertThat(body.toString())
+        .doesNotContain(PHONE)
+        .doesNotContain("5432")
+        .doesNotContain("바다")
+        .doesNotContain("청년관")
+        .doesNotContain("room");
   }
 
   @Test
@@ -125,12 +127,10 @@ class NameTagHttpIT {
 
     JsonNode body = json.readTree(ok(get(path(w.eventId)).cookie(w.owner)));
     assertThat(body.get("groupsPublishedAt").isNull()).isTrue();
-    assertThat(body.get("roomsPublishedAt").isNull()).isTrue();
     assertThat(body.get("groups").size()).isZero();
     assertThat(body.get("items").size()).isEqualTo(2);
     for (JsonNode item : body.get("items")) {
       assertThat(item.get("group").isNull()).isTrue();
-      assertThat(item.get("room").isNull()).isTrue();
     }
 
     assertThat(audits(w.eventId, "NAME_TAGS_READ")).isEqualTo(before + 1);

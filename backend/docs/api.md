@@ -2902,7 +2902,6 @@ CSRF가 필요하다.
 ```json
 {
   "groupsPublishedAt": "2026-12-20T09:00:00Z",
-  "roomsPublishedAt": "2026-12-21T09:00:00Z",
   "groups": [{ "groupId": "…", "name": "1조", "count": 12 }],
   "items": [
     {
@@ -2910,7 +2909,6 @@ CSRF가 필요하다.
       "name": "김",
       "cohort": "94",
       "group": { "groupId": "…", "name": "1조" },
-      "room": { "name": "청년관 301" },
       "code": "SCENE-CI1.…"
     }
   ]
@@ -2918,7 +2916,7 @@ CSRF가 필요하다.
 ```
 
 - `items`는 `SUBMITTED` 신청이 있는 참가자다([체크인 명단](#get-apiv1operatoreventseventidcheck-in-roster)과 같은 대상. 취소된 신청은 없다). 순서는 인쇄 순서다: 가장 최근 조 공개본의 조 순서, 조 안은 이름순, 조가 없는 사람은 맨 뒤이고 거기서도 이름순이다.
-- `group`은 가장 최근 조 공개본의 조이고, `room`은 가장 최근 방 공개본의 방이다. 작업본은 읽지 않는다. 공개한 적이 없거나 배정되지 않았으면 `null`이다. 이때 `groupsPublishedAt`·`roomsPublishedAt`도 공개한 적이 없으면 `null`이다. 방의 위치 메모는 담지 않는다.
+- `group`은 가장 최근 조 공개본의 조다. 작업본은 읽지 않는다. 공개한 적이 없거나 배정되지 않았으면 `null`이고, 공개한 적이 없으면 `groupsPublishedAt`도 `null`이다. 방은 담지 않는다(사용자 결정 2026-12-10, 명찰에 방이 필요 없다).
 - `cohort`는 체크인 명단과 같다(SYSTEM `COHORT` 답, 없거나 꺼져 있으면 `null`).
 - `code`는 그 참가자의 [QR 값](#qr-값)이고 [참가자 QR](#get-apiv1participantcheck-in)이 보여 주는 값과 같다. 접수대 스캔이 그대로 받는다.
 - `groups`는 `items`에 한 명 이상 있는 공개본의 조를 공개본 순서로 담고 `count`는 그 조의 명찰 수다. "조 하나만" 거르기에 쓴다. 조가 없으면 빈 배열이다.
