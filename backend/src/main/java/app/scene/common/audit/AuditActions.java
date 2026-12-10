@@ -24,6 +24,15 @@ public final class AuditActions {
   public static final String EVENT_PURGED = "EVENT_PURGED";
 
   /**
+   * An ACTIVE event went back to DRAFT without a lifecycle command (DEC-111, #919): its start date
+   * moved past today ({@code cause} {@code START_DATE_MOVED}, {@code startDate} {@code from}/{@code
+   * to}, {@code cancelledCheckIns}), or the #917 migration put back an event whose first day had
+   * not come ({@code cause} {@code MIGRATION_917}, {@code from}, {@code to}). Shown in the event
+   * history.
+   */
+  public static final String EVENT_RETURNED_TO_DRAFT = "EVENT_RETURNED_TO_DRAFT";
+
+  /**
    * The event moved to new dates of the same length (#916, DEC-092 Follow-up 2026-12-10). Details
    * are {@code fromStartDate}, {@code fromEndDate}, {@code startDate}, {@code endDate}, {@code
    * shiftDays} (negative when moved earlier), {@code movedAnswers} and {@code notified}. Shown in

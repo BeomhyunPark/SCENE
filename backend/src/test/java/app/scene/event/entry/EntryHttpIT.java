@@ -96,11 +96,6 @@ class EntryHttpIT {
 
     UUID formId = createForm(event);
     assertThat(resolve(code).get("formId").isNull()).isTrue();
-    ok(
-        write(
-            post("/api/v1/operator/events/" + event.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}"));
     acceptApplications(event, formId, true);
     // Typed in lower case from a poster still opens it.
     assertThat(resolve(code.toLowerCase()).get("formId").asString()).isEqualTo(formId.toString());
@@ -116,11 +111,6 @@ class EntryHttpIT {
     Held event = openEvent("Entry period owner");
     String code = code(event);
     UUID formId = createForm(event);
-    ok(
-        write(
-            post("/api/v1/operator/events/" + event.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}"));
 
     // Taking applications: the form.
     acceptApplications(event, formId, true);
@@ -148,7 +138,7 @@ class EntryHttpIT {
         write(
             post("/api/v1/operator/events/" + event.eventId + "/end"),
             event.owner,
-            "{\"expectedLifecycleVersion\":1}"));
+            "{\"expectedLifecycleVersion\":0}"));
     assertThat(resolve(code).get("formId").isNull()).isTrue();
   }
 

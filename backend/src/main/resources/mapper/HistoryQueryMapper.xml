@@ -89,7 +89,8 @@
        WHERE l.event_id = #{eventId} AND l.space_id = #{spaceId}
          AND l.action IN ('GROUPS_PUBLISHED', 'ROOMS_PUBLISHED', 'SCHEDULE_PUBLISHED',
                           'NOTICE_PUBLISHED', 'NOTICE_UPDATED', 'NOTICE_ARCHIVED',
-                          'NOTICE_UNARCHIVED', 'EVENT_DATES_SHIFTED')
+                          'NOTICE_UNARCHIVED', 'EVENT_DATES_SHIFTED',
+                          'EVENT_RETURNED_TO_DRAFT')
          <include refid="before"><property name="at" value="l.occurred_at"/><property name="id" value="l.id"/></include>
        ORDER BY l.occurred_at DESC, l.id DESC
        LIMIT #{limit})

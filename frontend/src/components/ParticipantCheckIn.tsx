@@ -21,19 +21,21 @@ import { RetryButton } from "./RetryButton";
  *
  * While the QR is on screen and not yet checked in, it reads again every WATCH_MS (DEC-108, #793) so the
  * participant sees 도착 확인됨 a few seconds after the desk scans it. TanStack skips the interval while
- * the page is hidden; scrolled out of view, after the check-in or outside the event it stops.
+ * the page is hidden; scrolled out of view, after the check-in or outside the event it stops. The QR shows
+ * from the application on (DEC-111), but the desk can only scan once the event is ACTIVE, so `watch` (the
+ * home's event status) keeps the 1-second read to ACTIVE.
  *
  * When this read sees the check-in change, 내 조·숙소 read again at once (DEC-110: they open at check-in),
  * without waiting for the next `updates.checkIn`.
  */
-export function ParticipantCheckIn({ eventId }: { eventId: string }) {
+export function ParticipantCheckIn({ eventId, watch }: { eventId: string; watch: boolean }) {
   const [box, setBox] = useState<HTMLElement | null>(null);
   const onScreen = useOnScreen(box);
   const query = useQuery({
     queryKey: queryKeys.participantCheckIn(eventId),
     queryFn: ({ signal }) => getParticipantCheckIn(signal),
     ...participantCardQuery,
-    refetchInterval: (current) => (onScreen && waiting(current.state.data) ? WATCH_MS : false),
+    refetchInterval: (current) => (watch && onScreen && waiting(current.state.data) ? WATCH_MS : false),
     refetchIntervalInBackground: false,
   });
   useSessionGuard(query.error);
@@ -131,8 +133,6 @@ function QrCode({ value }: { value: string }) {
 
 function statusText(data: CheckInState): string {
   switch (data.status) {
-    case "NOT_STARTED":
-      return "행사가 시작되면 열려요.";
     case "ENDED":
       return "행사가 끝났어요.";
     case "NOT_ELIGIBLE":

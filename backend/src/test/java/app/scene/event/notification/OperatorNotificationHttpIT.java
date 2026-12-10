@@ -646,7 +646,6 @@ class OperatorNotificationHttpIT {
       }
     }
     assertThat(w.transportId).as(labels.toString()).isNotNull();
-    ok(write(post(w.path("/activate")), owner, "{\"expectedLifecycleVersion\":0}"));
     ok(write(patch(w.path("/forms/" + w.formId)), owner, "{\"acceptingApplications\":true}"));
     return w;
   }

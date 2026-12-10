@@ -97,7 +97,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `PARTICIPANT_PIN_WEAK` | 400 | 숫자 6자리가 아니거나 받지 않는 번호다 |
 | `PARTICIPANT_PIN_CHANGE_REQUIRED` | 403 | 임시 번호로 들어온 세션이 새 번호를 정하기 전에 다른 참가자 경로를 불렀다 |
 | `APPLICATION_ALREADY_EXISTS` | 409 | 같은 전화번호의 신청이 이미 있고 숫자 6자리가 맞지 않는다 |
-| `EDITS_CLOSED` | 409 | 신청 수정을 받지 않는다(스위치가 꺼졌거나, 행사가 `ACTIVE`가 아니거나, 행사 종료일이 지났다, DEC-109) |
+| `EDITS_CLOSED` | 409 | 신청 수정을 받지 않는다(스위치가 꺼졌거나, 행사가 끝났거나(`ENDED`·`ARCHIVED`), 행사 종료일이 지났다, DEC-109·DEC-111) |
 | `PAGE_SIZE_EXCEEDED` | 400 | `size`가 100을 넘는다 |
 | `RESOURCE_NOT_FOUND` | 404 | 행사가 없거나, 테넌트 밖에 있거나, 그 사람에게 존재를 보여 주지 않는다 |
 | `FORM_NOT_FOUND` | 404 | 그 행사의 신청서가 아니다 |
@@ -335,9 +335,10 @@ curl -sS \
 | `name` | 선택. 규칙은 만들기와 같다 |
 | `startDate`, `endDate` | 선택. 보낼 때는 둘 다 `YYYY-MM-DD`로 같이 보낸다. 하나만 있거나 `null`이거나 형식이 틀리면 `400`이고 필드는 그 키다(시작일이 없으면 `startDate`, 종료일이 없으면 `endDate`). 종료일이 시작일보다 앞이면 `endDate`. 기간은 지우지 않는다 |
 | `place` | 선택. 만들기와 같다. `null`이나 빈 글은 장소를 지운다 |
+| `confirmCheckInReset` | 선택 boolean. 아래 "진행 중 행사의 시작일을 미룰 때"의 확인이다. boolean이 아니면 `400`. 이것만 보내면 필드 `name`이다 |
 | 그 밖의 키 | `400`이고 필드는 그 키다. `eventType`, `lifecycleStatus`도 그렇다. 빈 본문 `{}`는 필드 `name`이다 |
 
-보내지 않은 값은 그대로다. 성공 `200`은 상세와 같다. 유형, `lifecycleStatus`, `lifecycleVersion`은 그대로다.
+보내지 않은 값은 그대로다. 성공 `200`은 상세와 같다. 유형은 그대로다. `lifecycleStatus`, `lifecycleVersion`은 아래 경우에만 바뀐다.
 
 **기간이 바뀔 때**(지금 기간과 다를 때만):
 
@@ -346,6 +347,14 @@ curl -sS \
 - 같은 트랜잭션에서 신청서 설정을 새 기간으로 다시 저장한다(`PUT …/forms/{formId}/setup`과 같은 규칙, 권한은 `EVENT_UPDATE`로 충분하다). 저장된 선택은 그대로이고 일차 표만 새 일수에 맞춘다: 첫날·마지막 날은 그대로, 가운데 날은 자리대로, 새 가운데 날은 마지막 가운데 날을 따른다(없으면 세 끼와 집회). 하루짜리로 줄거나 하루짜리에서 늘면 추천 표에서 시작한다. `setup.generatedFor`가 새 기간이 되고, 자동 질문과 일정표 식사·집회 칸이 DEC-070 §2·DEC-090대로 따라온다.
 - 일정표 항목은 일차로 저장돼 있어 날짜만 옮겨 간다. 새 마지막 날 뒤의 운영자 항목은 `outOfPeriod: true`이고, 그대로면 공개가 `409 CONFLICT`(`ITEMS_OUT_OF_PERIOD`)다.
 - 참가자 피드 버전 `schedule`이 오른다. 이름·기간·장소 중 무엇이 바뀌어도 `home`이 오른다.
+
+**진행 중 행사의 시작일을 미룰 때**([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §7, 사용자 결정 2026-12-10): `ACTIVE` 행사의 시작일이 바뀌고 새 시작일이 오늘(Asia/Seoul)보다 뒤면, 같은 트랜잭션에서
+
+- 상태가 `DRAFT`가 되고 `lifecycleVersion`이 1 오른다(응답의 `lifecycleStatus`·`lifecycleVersion`이 새 값). 신청서 스위치와 기간은 그대로다. 행사 첫날에 다시 [운영 시작](#post-apiv1operatoreventseventidactivate)을 누른다.
+- 그 행사의 체크인이 모두 취소된다([체크인](#post-apiv1operatoreventseventidcheck-ins) "행사 날짜가 바뀌어 모두 취소될 때"). 취소될 체크인이 1명 이상이면 본문에 `"confirmCheckInReset": true`가 있어야 하고, 없으면 아무것도 저장하지 않고 `409 CONFIRMATION_REQUIRED`, 확장 필드 `checkedInCount`다. 체크인이 없으면 확인 없이 저장된다.
+- audit `EVENT_RETURNED_TO_DRAFT`, detail `{"cause":"START_DATE_MOVED","startDate":{"from","to"},"cancelledCheckIns":N}`.
+
+종료일만 바꾸거나 시작일이 오늘 이하로 남는 저장, `DRAFT` 행사의 저장은 상태·체크인과 무관하다. 판정은 `event/lifecycle/DraftReturn` 한 곳이고 [날짜 옮기기](#post-apiv1operatoreventseventidshift-dates)도 같은 클래스를 부른다.
 
 ### `POST /api/v1/operator/events/{eventId}/shift-dates`
 
@@ -381,6 +390,7 @@ curl -sS \
 - 현재 신청(`SUBMITTED`·`WITHDRAWN`)의 자동 질문 `ARRIVAL_AT`·`DEPARTURE_AT` 답 `dateTime`을 같은 일수만큼 옮긴다(시각은 그대로). 지난 판(`SUPERSEDED`)의 답, 수정 이력, 직접 만든 날짜 질문의 답과 범위, 신청 기간(`opensAt`·`closesAt`), 준비 업무 날짜는 옮기지 않는다. 종료일 뒤 신청·수정 닫힘, 참가자 세션 끝, 체크인 창은 종료일에서 계산되어 저절로 따라간다.
 - `SUBMITTED` 신청이 있는 참가자에게 알림 `SCHEDULE_CHANGED`(대상 `SCHEDULE`) "행사 날짜가 바뀌었어요" · "2월 26일 (금) ~ 2월 28일 (일)"을 만든다. 웹 푸시도 이 종류를 따른다.
 - 참가자 피드 `home`·`schedule`이 오른다.
+- `ACTIVE` 행사의 새 시작일이 오늘(Asia/Seoul)보다 뒤면 `DRAFT`로 돌아가고 `lifecycleVersion`이 1 오르며 audit `EVENT_RETURNED_TO_DRAFT`가 남는다([행사 `PATCH`](#patch-apiv1operatoreventseventid)의 "진행 중 행사의 시작일을 미룰 때"와 같다, DEC-111 §7). 응답의 `lifecycleStatus`가 새 값이다. 체크인 확인은 위의 `confirmCheckInReset` 하나다.
 - 감사 로그 `EVENT_DATES_SHIFTED`: `fromStartDate`, `fromEndDate`, `startDate`, `endDate`, `shiftDays`(옮긴 날 수, 당기면 음수), `movedAnswers`, `notified`, `cancelledCheckIns`. 행사 기록(`GET …/history`)에 `kind: "EVENT_DATES_SHIFTED"`, 묶음 `PUBLICATION`, `changedFields: ["2027-01-22~2027-01-24", "2027-02-26~2027-02-28"]`(전, 후)로 한 줄 보인다.
 
 ### 행사 휴지통 (#888)
@@ -639,9 +649,11 @@ curl -sS \
 
 | 메서드와 경로 | 현재 | 다음 |
 | --- | --- | --- |
-| `POST …/events/{eventId}/activate` | `DRAFT` | `ACTIVE` |
-| `POST …/events/{eventId}/end` | `ACTIVE` | `ENDED` |
-| `POST …/events/{eventId}/reopen` | `ENDED` | `ACTIVE` |
+| `POST …/events/{eventId}/activate` | `DRAFT` | `ACTIVE`. 행사 첫날부터 종료일까지만(아래) |
+| `POST …/events/{eventId}/end` | `DRAFT`, `ACTIVE` | `ENDED` |
+| `POST …/events/{eventId}/reopen` | `ENDED` | 오늘 ≥ 시작일이면 `ACTIVE`, 아니면(시작일 없음 포함) `DRAFT` |
+
+`DRAFT`(준비 중)는 운영 시작 전 전부다. 신청을 열고 받고 고치고 취소한다. `ACTIVE`(진행 중)는 행사 Owner가 "행사 운영 시작"을 누른 뒤의 현장 운영 기간이고, `DRAFT`와 다른 것은 체크인 하나다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §1·§2).
 | `POST …/events/{eventId}/archive` | `ENDED` | `ARCHIVED` |
 | `POST …/events/{eventId}/unarchive` | `ARCHIVED` | `ENDED` |
 
@@ -684,6 +696,7 @@ curl -sS \
 | --- | --- | --- |
 | 버전이 다르다 | `409 CONCURRENT_MODIFICATION` | `lifecycleVersion`, `currentStatus`, `lastTransition` |
 | 현재 상태에서 그 명령이 아니다 | `409 INVALID_STATE_TRANSITION` | `currentStatus`, `command` |
+| `activate`인데 오늘이 행사 기간이 아니다 | `409 INVALID_STATE_TRANSITION` | `currentStatus`, `command`, `reason`(+ `startDate`·`endDate`, [아래](#post-apiv1operatoreventseventidactivate)) |
 | 종료·보관인데 열린 업무가 있고 확인이 없다 | `409 CONFIRMATION_REQUIRED` | `warnings` |
 | 필드 형식, 빠진 버전, 너무 긴 사유 | `400 VALIDATION_FAILED` | `errors[].field` |
 
@@ -691,15 +704,25 @@ curl -sS \
 
 ### `POST /api/v1/operator/events/{eventId}/activate`
 
-`DRAFT`를 `ACTIVE`로 옮긴다. 권한, 본문, `200`, 오류는 [상태 변경](#상태-변경)과 같다. 이미 `ACTIVE`이면 `outcome`은 `ALREADY_IN_STATE`다.
+"행사 운영 시작"([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §3). `DRAFT`를 `ACTIVE`로 옮긴다. 행사 Owner가 하고, 조직 Owner는 사유를 남기는 대행(`override.reason`)만 된다. MANAGER·STAFF는 `403 FORBIDDEN`이다.
+
+오늘(Asia/Seoul)이 행사 시작일 ≤ 오늘 ≤ 종료일이어야 한다. 종료일이 없으면 끝 쪽 제한은 없다. 경계는 체크인([#901](#post-apiv1operatoreventseventidcheck-ins))과 같다: 시작일 0시부터 종료일 다음 날 0시 전까지. 아니면 `409 INVALID_STATE_TRANSITION`에 `currentStatus: DRAFT`, `command: ACTIVATE`와 다음을 더한다. 새 ErrorCode는 없다.
+
+| 경우 | 확장 필드 |
+|---|---|
+| 시작일 없음 | `reason: NO_START_DATE` |
+| 시작일 전 | `reason: BEFORE_START_DATE`, `startDate: "2027-01-22"` |
+| 종료일 지남 | `reason: AFTER_END_DATE`, `endDate: "2027-01-24"` |
+
+판정 순서는 404 → 403 → 400 → 상태(`currentStatus`, `reason` 없음) → 날짜(`reason`) → 버전(`CONCURRENT_MODIFICATION`)이다. 이미 `ACTIVE`이면 날짜를 보지 않고 `ALREADY_IN_STATE`다. 신청서 스위치와 기간은 건드리지 않는다(열려 있으면 열린 채, 닫혀 있으면 닫힌 채). 자동 시작은 없다. 조직 Owner 대행 알림 본문은 "행사 운영을 시작했어요"다. 나머지는 [상태 변경](#상태-변경)과 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/end`
 
-`ACTIVE`를 `ENDED`로 옮긴다. 열린 업무가 있으면 `acknowledgeWarnings`가 `true`여야 한다. 같은 트랜잭션에서 그 행사 신청서의 `acceptingApplications`·`acceptingEdits`를 끈다([DEC-109](../../docs/product/PRODUCT_DECISIONS.md)). 실제로 꺼진 스위치가 있으면 `EVENT_END` audit detail에 `"registrationClosed": true`가 붙는다. 신청 기간은 남는다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
+`DRAFT`·`ACTIVE`를 `ENDED`로 옮긴다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §4: 신청만 받다가 취소된 행사도 닫는다). 열린 업무가 있으면 `acknowledgeWarnings`가 `true`여야 한다. 같은 트랜잭션에서 그 행사 신청서의 `acceptingApplications`·`acceptingEdits`를 끈다([DEC-109](../../docs/product/PRODUCT_DECISIONS.md)). 실제로 꺼진 스위치가 있으면 `EVENT_END` audit detail에 `"registrationClosed": true`가 붙는다. 신청 기간은 남는다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/reopen`
 
-`ENDED`를 `ACTIVE`로 옮긴다. `reason`이 필수다. 신청서 스위치는 다시 켜지 않는다(꺼진 채다, DEC-109). 운영자가 신청서 `PATCH`로 직접 켠다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
+`ENDED`를 다시 연다. 오늘(Asia/Seoul) ≥ 시작일이면 `ACTIVE`, 시작일 전이거나 시작일이 없으면 `DRAFT`로 간다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §5. 종료일이 지난 뒤에도 `ACTIVE`, DEC-052의 정산·정정 목적). 응답의 `lifecycleStatus`와 `event_lifecycle_transitions.to_status`가 실제로 간 상태다. 이미 그 상태이면 `ALREADY_IN_STATE`다. `reason`이 필수다. 신청서 스위치는 다시 켜지 않는다(꺼진 채다, DEC-109). 운영자가 신청서 `PATCH`로 직접 켠다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/archive`
 
@@ -1236,7 +1259,7 @@ curl -sS \
 { "acceptingApplications": true, "acceptingEdits": true }
 ```
 
-두 boolean 중 하나 이상을 받는다. 다른 키는 `400`이다. `acceptingApplications: true`는 **지금 연다**: 아직 오지 않은 `opensAt`과 이미 지난 `closesAt`을 지우고, 앞으로 올 `closesAt`은 남긴다. `false`는 스위치를 끄고 아직 오지 않은 `opensAt`을 지운다(예약 취소). `closesAt`은 남아 다음 `true`에서 그대로 쓰인다(#698). `acceptingApplications`는 신청 받기, `acceptingEdits`는 "신청 수정 받기"다([DEC-078](../../docs/product/PRODUCT_DECISIONS.md) §6, 기본 켜짐). `true`는 행사가 `ACTIVE`일 때만 된다. 아니면 `409 INVALID_STATE_TRANSITION`이다. `false`는 상태와 상관없이 된다. `200`은 상세다. 상세와 목록에도 `acceptingEdits`가 있다. 수정은 행사가 `ACTIVE`이고 `acceptingEdits`이고 행사 종료일 다음 날 0시(Asia/Seoul) 전일 때만 받는다(DEC-109). 행사가 끝나면 스위치와 상관없이 닫힌다. 신청 기간은 수정에 쓰이지 않는다(닫는 시각 뒤에도 `acceptingEdits`만 본다).
+두 boolean 중 하나 이상을 받는다. 다른 키는 `400`이다. `acceptingApplications: true`는 **지금 연다**: 아직 오지 않은 `opensAt`과 이미 지난 `closesAt`을 지우고, 앞으로 올 `closesAt`은 남긴다. `false`는 스위치를 끄고 아직 오지 않은 `opensAt`을 지운다(예약 취소). `closesAt`은 남아 다음 `true`에서 그대로 쓰인다(#698). `acceptingApplications`는 신청 받기, `acceptingEdits`는 "신청 수정 받기"다([DEC-078](../../docs/product/PRODUCT_DECISIONS.md) §6, 기본 켜짐). `true`는 끝나지 않은 행사(`DRAFT`·`ACTIVE`, [DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §2)에서 된다. 준비 중 행사도 바로 연다(행사 운영 시작과 무관). `ENDED`·`ARCHIVED`는 `409 INVALID_STATE_TRANSITION`이다. 신청 받기를 켜려면 행사 시작일·종료일이 있어야 한다(#907, `409 CONFLICT` `reason: EVENT_PERIOD_REQUIRED`). `false`는 상태와 상관없이 된다. `200`은 상세다. 상세와 목록에도 `acceptingEdits`가 있다. 수정은 행사가 `DRAFT`·`ACTIVE`이고 `acceptingEdits`이고 행사 종료일 다음 날 0시(Asia/Seoul) 전일 때만 받는다(DEC-109). 행사가 끝나면 스위치와 상관없이 닫힌다. 신청 기간은 수정에 쓰이지 않는다(닫는 시각 뒤에도 `acceptingEdits`만 본다).
 
 **신청 기간 저장**([DEC-095](../../docs/product/PRODUCT_DECISIONS.md)):
 
@@ -1246,7 +1269,7 @@ curl -sS \
 
 두 키를 함께 보내고, 이때 `acceptingApplications`·`acceptingEdits`는 같이 보내지 않는다(어기면 `400`, 필드는 빠진 키나 같이 온 키). 값은 offset이 있는 ISO-8601 시각 문자열이나 `null`이고, 초 아래는 버리고 분 단위로 저장한다. 형식이 틀리면 `400`이고 필드는 그 키다. 둘 다 있으면 `opensAt < closesAt`이어야 하고, `closesAt`은 지금보다 뒤여야 한다(아니면 `400`, 필드 `closesAt`).
 
-- 하나 이상이 시각이면 기간을 저장하고 **스위치를 켠다**(예약). 행사가 `ACTIVE`가 아니면 `409 INVALID_STATE_TRANSITION`이고 아무것도 저장하지 않는다. `opensAt`이 이미 지났으면 바로 `OPEN`이다.
+- 하나 이상이 시각이면 기간을 저장하고 **스위치를 켠다**(예약). `DRAFT`·`ACTIVE`에서 된다. 끝난 행사면 `409 INVALID_STATE_TRANSITION`, 날짜가 없으면 #907의 `EVENT_PERIOD_REQUIRED`이고 아무것도 저장하지 않는다. `opensAt`이 이미 지났으면 바로 `OPEN`이다.
 - 둘 다 `null`이면 기간을 지우고, 스위치는 지우기 직전의 `registration`이 `OPEN`이었는지로 둔다(열려 있으면 열린 채, 아니면 닫힌 채 수동으로 돌아간다). 상태와 상관없이 된다.
 - `200`은 상세다. audit는 남기지 않는다(스위치와 같다).
 
@@ -2040,7 +2063,7 @@ CSRF가 필요하다.
 판정 순서는 401(세션) → 400 → 409 수정 기간 → 409 체크인이다.
 
 - 세션이 없거나 끝났으면 `401 AUTHENTICATION_REQUIRED`, 임시 번호 세션은 `403 PARTICIPANT_PIN_CHANGE_REQUIRED`다.
-- 신청 고치기와 같은 기간(행사 `ACTIVE`, 종료일 전, 신청서 `acceptingEdits`)에만 된다. 아니면 `409 EDITS_CLOSED`다. 끝난·보관된 행사도 같다.
+- 신청 고치기와 같은 기간(끝나지 않은 행사 `DRAFT`·`ACTIVE`, 종료일 전, 신청서 `acceptingEdits`)에만 된다. 아니면 `409 EDITS_CLOSED`다. 끝난·보관된 행사도 같다.
 - 도착 체크인이 `CHECKED_IN`이면 `409 INVALID_STATE_TRANSITION`, 확장 필드 `reason: CHECKED_IN`이다. 운영자 취소는 그대로 되고 체크인도 함께 취소한다(#915).
 
 같은 transaction에서 [운영자 취소](#post-apiv1operatoreventseventidapplicationsapplicationidwithdraw)의 1–3·5와 같은 일을 같은 함수(`ApplicationWithdrawalService`)로 한다: `WITHDRAWN`, 조 배정 삭제(`group_assignment_logs` cause `WITHDRAWN`, 처리자 없음), 방 배정 삭제(`room_assignment_logs` `WITHDRAWN`), 그 참가자의 세션 모두 삭제, `application_status_logs`(`actor_kind: PARTICIPANT`, `actor_user_id` 없음, 사유). 6자리는 그대로다. audit은 쓰지 않는다. `ApplicationStatusChanged`가 운영자 알림 `APPLICATION_CANCELLED`를 받는 사람 전원(effective `PARTICIPANT_READ`)에게 만든다(본문에 사유 없음).
@@ -2739,7 +2762,11 @@ CSRF가 필요하다.
 | 시작일 없음 | `reason: NO_START_DATE` |
 | 종료일 지남 | `reason: AFTER_END_DATE`, `endDate: "2027-01-24"` |
 
-판정은 `event/checkin/CheckInDay` 한 곳이다. [현황](#get-apiv1operatoreventseventidcheck-inssummary)의 `dateBlock`이 같은 값이라 화면은 날짜를 따로 계산하지 않는다. 참가자 QR(`GET /api/v1/participant/check-in`)은 바뀌지 않는다. `ACTIVE`면 행사일 전에도 `AVAILABLE`이다(#549, 미리 받아 두기).
+판정은 `event/checkin/CheckInDay` 한 곳이다. [현황](#get-apiv1operatoreventseventidcheck-inssummary)의 `dateBlock`이 같은 값이라 화면은 날짜를 따로 계산하지 않는다. 참가자 QR(`GET /api/v1/participant/check-in`)은 바뀌지 않는다. `DRAFT`·`ACTIVE`면 행사일 전에도 `AVAILABLE`이다(#549, 미리 받아 두기).
+
+[DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §6 뒤로 **시작일 쪽(`BEFORE_START_DATE`·`NO_START_DATE`)은 안전장치**다. `ACTIVE`는 [행사 운영 시작](#post-apiv1operatoreventseventidactivate)이 첫날부터만 되므로 보통은 걸리지 않고, #917 마이그레이션에서 체크인 기록 때문에 `ACTIVE`로 남은 행사에만 걸린다. **종료일 쪽(`AFTER_END_DATE`)은 규칙이다.** 자동 종료가 없어 `ACTIVE`가 종료일 뒤에도 남을 수 있고, 그때 체크인을 막는 곳은 여기뿐이다.
+
+**행사 날짜가 바뀌어 모두 취소될 때**([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §7): `ACTIVE` 행사의 시작일이 오늘 뒤로 옮겨지면(행사 `PATCH`, #916 날짜 옮기기) 그 행사의 `CHECKED_IN` 체크인이 모두 데스크 취소와 같은 방식으로 `CANCELLED`가 된다. `checkin_logs` `CANCELLED` 행(`idempotency_key` `reset:<uuid>`)과 audit `CHECKIN_CANCELLED`가 한 사람씩 남고, 사유는 "행사 날짜 변경"(DEC-111의 `EVENT_DATE_CHANGED`), 처리자는 저장한 운영자다. 코드는 `event/checkin/CheckInReset`(#916과 같은 클래스)다.
 
 `EVENT_ENDED`의 `detail`은 "종료된 행사에서는 이 작업을 할 수 없습니다."다(#282에서 신청 전용 문장을 바꿨다). 클라이언트는 `code`로 분기한다.
 
@@ -2781,12 +2808,11 @@ CSRF가 필요하다.
 
 | `status` | 경우 | `code` |
 |---|---|---|
-| `AVAILABLE` | 행사 `ACTIVE`, `SUBMITTED` 신청 있음 | 값 |
-| `NOT_STARTED` | 행사 `DRAFT` | `null` |
+| `AVAILABLE` | 행사 `DRAFT`·`ACTIVE`, `SUBMITTED` 신청 있음 | 값 |
 | `ENDED` | 행사 `ENDED`·`ARCHIVED` | `null` |
 | `NOT_ELIGIBLE` | `SUBMITTED` 신청 없음(철회) | `null` |
 
-행사 상태를 먼저 본다. `DRAFT`·`ENDED`·`ARCHIVED`면 신청 상태와 상관없이 `NOT_STARTED`·`ENDED`다. `ACTIVE`일 때만 `SUBMITTED` 신청을 보고 `AVAILABLE`·`NOT_ELIGIBLE`을 가린다.
+행사 상태를 먼저 본다. `ENDED`·`ARCHIVED`면 신청 상태와 상관없이 `ENDED`다. `DRAFT`·`ACTIVE`면 `SUBMITTED` 신청을 보고 `AVAILABLE`·`NOT_ELIGIBLE`을 가린다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §2: 신청 직후부터 QR이 보이고, 찍는 쪽이 운영 시작 전에는 막혀 있다). `NOT_STARTED`는 더 내지 않는다(값 목록에서 지웠다).
 
 같은 참가자는 몇 번을 받아도, 세션을 새로 열어도 같은 `code`다. 값에는 이름·전화·접근 키·세션 토큰이 없다. `checkedIn`은 지금 체크인 행의 `status`가 `CHECKED_IN`인지이고, `checkedInAt`은 그때의 체크인 시각이다. 체크인한 적이 없거나 취소됐으면 `false`·`null`이다. 두 값은 `status`와 상관없이 채운다(끝난 행사에서도 도착 여부를 보여 준다).
 
@@ -4306,6 +4332,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 | | `ROOM_DELETED` | 〃 `ROOM_DELETED` | `participant` |
 | `PUBLICATION` | `GROUPS_PUBLISHED`, `ROOMS_PUBLISHED`, `SCHEDULE_PUBLISHED` | `audit_logs` | — |
 | | `NOTICE_PUBLISHED`, `NOTICE_UPDATED`, `NOTICE_ARCHIVED`, `NOTICE_UNARCHIVED` | `audit_logs` | `notice`(`noticeId`, 지금 `title`; 지운 초안이면 `title: null`) |
+| | `EVENT_RETURNED_TO_DRAFT`(준비 중으로 돌아감, DEC-111) | `audit_logs` | — |
 | | `EVENT_DATES_SHIFTED` | `audit_logs` | `changedFields`(옮기기 전·뒤 기간 `YYYY-MM-DD~YYYY-MM-DD` 두 개, #916) |
 | `APPLICATION` | `APPLICATION_REVISED` | `applications` revision 2 이상 | `participant`, `changedFields`(바뀐 질문 제목, 저장 당시 제목) |
 | | `PARTICIPANT_ADDED` | `applications` revision 1 `OPERATOR` | `participant` |
@@ -4328,6 +4355,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 | `action` | 언제 |
 | --- | --- |
 | `EVENT_ACTIVATE`, `EVENT_END`, `EVENT_REOPEN`, `EVENT_ARCHIVE`, `EVENT_UNARCHIVE` | 행사 상태가 실제로 옮겨질 때 |
+| `EVENT_RETURNED_TO_DRAFT` | 상태 명령 없이 `ACTIVE`가 `DRAFT`로 돌아갈 때([DEC-111](../../docs/product/PRODUCT_DECISIONS.md)). 시작일을 오늘 뒤로 옮긴 저장은 detail `{"cause":"START_DATE_MOVED","startDate":{"from","to"},"cancelledCheckIns":N}`, 저장한 운영자. #917 마이그레이션(`V48`)은 `{"cause":"MIGRATION_917","from":"ACTIVE","to":"DRAFT"}`, 마지막 `ACTIVATE`(없으면 `REOPEN`) 실행자, 없으면 그 행사 Owner. `event_lifecycle_transitions`에는 쓰지 않는다 |
 | `EVENT_USER_ROLE_CHANGED` | 운영자 역할을 다시 쓸 때 |
 | `EVENT_USER_PERMISSIONS_REPLACED` | 권한 override 내용이 바뀔 때 |
 | `CHECKIN_CREATED`, `CHECKIN_CANCELLED` | 체크인·취소가 기록을 만들 때. `ALREADY_…`와 같은 키 재전송은 남기지 않는다([체크인 감사 로그](#감사-로그)) |

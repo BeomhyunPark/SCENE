@@ -95,7 +95,8 @@ public class HistoryService {
     }
     if (kind.endsWith("_PUBLISHED")
         || kind.startsWith("NOTICE_")
-        || kind.equals("EVENT_DATES_SHIFTED")) {
+        || kind.equals("EVENT_DATES_SHIFTED")
+        || kind.equals("EVENT_RETURNED_TO_DRAFT")) {
       return HistoryCategory.PUBLICATION;
     }
     return HistoryCategory.APPLICATION;

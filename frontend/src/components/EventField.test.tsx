@@ -215,7 +215,7 @@ describe("field check-in", () => {
   it.each([
     ["ENDED", "종료된 행사라 체크인과 취소를 할 수 없어요."],
     ["ARCHIVED", "보관된 행사라 체크인과 취소를 할 수 없어요."],
-    ["DRAFT", "행사를 시작하면 체크인할 수 있어요."],
+    ["DRAFT", "행사 운영을 시작하면 체크인할 수 있어요."],
   ] as const)("blocks check-in on a %s event and says why", async (status, copy) => {
     seedCheckIn(EVENT, participant("박서준").participantId);
     await openAs(0, status);

@@ -268,34 +268,32 @@ describe("event registration setup", () => {
     expect((await getForm(localEvent.eventId, created.formId)).completionNotice).toBeNull();
   });
 
-  it("activates a draft before opening applications, then closes them", async () => {
+  it("opens applications in a DRAFT event without starting it, then closes them (DEC-111)", async () => {
     await login({ userId: localUsers[0].userId });
     renderSetup();
     fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
     expect(await screen.findByText("공개 전")).toBeInTheDocument();
     const mark = operatorRequests.length;
     fireEvent.click(await screen.findByRole("button", { name: "신청 열기" }));
-    expect(await screen.findByText("행사를 시작해야 신청을 열 수 있어요. 지금 시작할까요?")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "시작하기" }));
+    expect(await screen.findByText("신청이 들어오면 행사 기간을 바꿀 수 없어요.")).toBeInTheDocument();
+    expect(screen.queryByText(/행사를 시작/)).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "신청 열기" }));
     expect(await screen.findByText("신청 받는 중")).toBeInTheDocument();
     // While open, the screen no longer asks to prepare the form or shows 설정 중 (#498).
     expect(screen.queryByText("참가 신청을 준비해 보세요.")).not.toBeInTheDocument();
     expect(screen.queryByText("설정 중")).not.toBeInTheDocument();
     expect(screen.queryByText("공개 전")).not.toBeInTheDocument();
     const writes = operatorRequests.slice(mark).filter((request) => request.method === "POST" || request.method === "PATCH");
-    const activateAt = writes.findIndex((request) => request.url.endsWith("/activate"));
-    const acceptAt = writes.findIndex(
+    expect(writes.some((request) => request.url.endsWith("/activate"))).toBe(false);
+    const accept = writes.find(
       (request) => request.method === "PATCH" && request.url.includes("/forms/") && !request.url.includes("/fields"),
     );
-    expect(activateAt).toBeGreaterThanOrEqual(0);
-    expect(acceptAt).toBeGreaterThan(activateAt);
-    expect(writes[activateAt]?.body).toEqual({ expectedLifecycleVersion: 0 });
-    expect(writes[acceptAt]?.body).toEqual({ acceptingApplications: true });
+    expect(accept?.body).toEqual({ acceptingApplications: true });
     fireEvent.click(screen.getByRole("button", { name: "신청 닫기" }));
     expect(await screen.findByText("공개 전")).toBeInTheDocument();
   });
 
-  it("explains when applications cannot be opened yet", async () => {
+  it("explains when an ended event cannot open applications", async () => {
     await login({ userId: localUsers[0].userId });
     server.use(
       http.patch("/api/v1/operator/events/:eventId/forms/:formId", () =>
@@ -305,31 +303,26 @@ describe("event registration setup", () => {
     renderSetup();
     fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
     fireEvent.click(await screen.findByRole("button", { name: "신청 열기" }));
-    fireEvent.click(await screen.findByRole("button", { name: "시작하기" }));
-    expect(await screen.findByText("진행 중인 행사에서만 신청을 열 수 있어요.")).toBeInTheDocument();
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "신청 열기" }));
+    expect(await screen.findByText("끝난 행사에서는 신청을 열 수 없어요.")).toBeInTheDocument();
     expect(screen.queryByText("hidden from the screen")).not.toBeInTheDocument();
   });
 
-  it("explains a stale activation without retrying", async () => {
+  it("never starts the event from 신청 열기 (DEC-111)", async () => {
     let activations = 0;
     server.use(
       http.post("/api/v1/operator/events/:eventId/activate", () => {
         activations += 1;
-        return problem(409, "CONCURRENT_MODIFICATION", {
-          lifecycleVersion: 3,
-          currentStatus: "DRAFT",
-          detail: "server detail hidden",
-        });
+        return problem(409, "INVALID_STATE_TRANSITION", { reason: "BEFORE_START_DATE", startDate: "2060-03-01" });
       }),
     );
     await login({ userId: localUsers[0].userId });
     renderSetup();
     fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
     fireEvent.click(await screen.findByRole("button", { name: "신청 열기" }));
-    fireEvent.click(await screen.findByRole("button", { name: "시작하기" }));
-    expect(await screen.findByText("다른 변경이 먼저 반영됐어요. 다시 확인해 주세요.")).toBeInTheDocument();
-    expect(screen.queryByText("server detail hidden")).not.toBeInTheDocument();
-    expect(activations).toBe(1);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "신청 열기" }));
+    expect(await screen.findByText("신청 받는 중")).toBeInTheDocument();
+    expect(activations).toBe(0);
   });
 
   it("hides the open button after the event has ended", async () => {
@@ -776,7 +769,7 @@ describe("신청 수정 받기 (#427)", () => {
     expect((await getForm(localEvent.eventId, form.formId)).acceptingApplications).toBe(false);
   });
 
-  it("cannot open edits before the event starts", async () => {
+  it("opens edits in a DRAFT event (DEC-111)", async () => {
     await login({ userId: localUsers[0].userId });
     const form = await createForm(localEvent.eventId);
     storeSetAccepting(localEvent.eventId, form.formId, localUsers[0].userId, { acceptingEdits: false });
@@ -784,8 +777,9 @@ describe("신청 수정 받기 (#427)", () => {
     expect(await screen.findByText(/참가자는 낸 신청을 보기만 해요/)).toBeInTheDocument();
     const toggle = within(editsPanel()).getByRole("switch", { name: "신청 수정 받기" });
     expect(toggle).not.toBeChecked();
-    expect(toggle).toBeDisabled();
-    expect(within(editsPanel()).getByText("행사를 시작하면 수정을 받을 수 있어요.")).toBeInTheDocument();
+    expect(toggle).toBeEnabled();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(within(editsPanel()).getByRole("switch", { name: "신청 수정 받기" })).toBeChecked());
   });
 
   it("explains a refusal from the server without its detail", async () => {
@@ -799,7 +793,7 @@ describe("신청 수정 받기 (#427)", () => {
     );
     renderSetup();
     fireEvent.click(await within(await screen.findByRole("region", { name: "신청 수정 받기" })).findByRole("switch", { name: "신청 수정 받기" }));
-    expect(await screen.findByText("진행 중인 행사에서만 수정을 받을 수 있어요.")).toBeInTheDocument();
+    expect(await screen.findByText("끝난 행사에서는 수정을 받을 수 없어요.")).toBeInTheDocument();
     // The refusal leaves the switch where the saved setting is.
     expect(screen.getByRole("switch", { name: "신청 수정 받기" })).toBeChecked();
     expect(screen.queryByText("hidden from the screen")).not.toBeInTheDocument();
@@ -929,13 +923,13 @@ describe("신청 기간 (DEC-095, #574)", () => {
     expect(await screen.findByText("신청이 들어오면 행사 기간을 바꿀 수 없어요.")).toBeInTheDocument();
   });
 
-  it("starts a DRAFT event before saving the period, like 신청 열기", async () => {
+  it("saves the period of a DRAFT event after the same confirmation as 신청 열기", async () => {
     await login({ userId: localUsers[0].userId });
     await createForm(localEvent.eventId);
     renderSetup();
     await screen.findByRole("region", { name: "신청 기간" }, { timeout: 4000 });
     await fillPeriod("2099-12-15T09:00", "");
-    fireEvent.click(await screen.findByRole("button", { name: "시작하기" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "신청 열기" }));
     expect(await screen.findByRole("heading", { name: "12월 15일 (화) 오전 9:00에 열려요" })).toBeInTheDocument();
     expect(within(periodPanel()).getByText("12월 15일 (화) 오전 9:00부터")).toBeInTheDocument();
   });

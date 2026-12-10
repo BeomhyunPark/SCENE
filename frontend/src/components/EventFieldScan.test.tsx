@@ -433,7 +433,7 @@ describe("field QR scan", () => {
 
   it("blocks the scan before the event starts", async () => {
     await openField(0, "DRAFT");
-    expect(await screen.findByRole("note", {}, WAIT)).toHaveTextContent("행사를 시작하면 체크인할 수 있어요.");
+    expect(await screen.findByRole("note", {}, WAIT)).toHaveTextContent("행사 운영을 시작하면 체크인할 수 있어요.");
     expect(screen.getByRole("button", { name: "QR 스캔" })).toBeDisabled();
   });
 });

@@ -1444,6 +1444,9 @@ key·TTL·반영 확인·알림 추적·임시 보관 방식과 개인정보 처
 
 [이슈 #8 사용자 답변](https://github.com/BeomhyunPark/SCENE/issues/8#issuecomment-5903987318), [검토 결과](event-lifecycle-review.md).
 
+### Follow-up (2026-12-10): 신청 열기와 행사 운영 시작 분리 (#917, DEC-111)
+
+활성화("행사 운영 시작")는 행사 첫날부터 종료일까지(Asia/Seoul)만 된다. 실행자는 그대로 Event Owner, 조직 Owner는 사유를 남기는 대행이다. 신청 열기는 활성화와 떨어져 `FORM_WRITE`로 준비 중에도 한다(DEC-111 §3).
 
 ---
 
@@ -1477,6 +1480,9 @@ key·TTL·반영 확인·알림 추적·임시 보관 방식과 개인정보 처
 
 [이슈 #8 사용자 답변](https://github.com/BeomhyunPark/SCENE/issues/8#issuecomment-5903987318), [검토 결과](event-lifecycle-review.md).
 
+### Follow-up (2026-12-10): 신청 열기와 행사 운영 시작 분리 (#917, DEC-111)
+
+종료는 준비 중(DRAFT)에서도 된다. 경고·확인 방식은 같다(DEC-111 §4).
 
 ---
 
@@ -1543,6 +1549,9 @@ Event Owner는 ENDED → ACTIVE로 재개할 수 있다. 중단된 운영 기능
 
 [이슈 #8 사용자 답변](https://github.com/BeomhyunPark/SCENE/issues/8#issuecomment-5903987318), [검토 결과](event-lifecycle-review.md).
 
+### Follow-up (2026-12-10): 신청 열기와 행사 운영 시작 분리 (#917, DEC-111)
+
+재개는 오늘이 행사 시작일 이상이면 ACTIVE, 그 전이거나 시작일이 없으면 DRAFT로 돌아간다(DEC-111 §5).
 
 ---
 
@@ -1998,6 +2007,10 @@ DEC-054~059와 [#12 사용자 답변](https://github.com/BeomhyunPark/SCENE/issu
 ### Consequence
 
 상세 계약은 [API Architecture](../architecture/api-architecture-v0.1.md#2026-10-02-행사-lifecycle-command-30-dec-063), 저장은 [Data Model](../architecture/data-model-v0.1.md#2026-10-02-행사-lifecycle-30-dec-063), 권한은 [Security / Privacy](../architecture/security-privacy-v0.1.md#2026-10-02-개인별-권한-현-결정-dec-029-정합)의 DEC-063 항을 따른다. QA와 현이 이 계약과 DEC-062를 수락하기 전에는 lifecycle·업무 서버 코드를 시작하지 않는다. 알림 전달 채널은 OPEN이다.
+
+### Follow-up (2026-12-10): 신청 열기와 행사 운영 시작 분리 (#917, DEC-111)
+
+방치된 DRAFT를 삭제로만 정리한다는 전제는 DRAFT에서 신청을 받게 되며 바뀌었다. DRAFT → ENDED를 더한다(DEC-111 §4, 사용자 결정 2026-12-10). 다섯 전이는 그대로이고 END의 시작 상태만 DRAFT·ACTIVE 둘이다. REOPEN의 다음 상태는 날짜로 정한다(§5).
 
 ### Evidence
 
@@ -2613,6 +2626,10 @@ SYSTEM 이름·전화는 제목만 고칠 수 있었고 늘 맨 앞에 고정이
 - QR 재발급, 참가자 사진 대조
 - 완전 오프라인 체크인 대기열. 1월에는 같은 `Idempotency-Key`로 짧게 재시도한다([#287](https://github.com/BeomhyunPark/SCENE/issues/287)).
 - ENDED 기록 정정
+
+### Follow-up (2026-12-10): 신청 열기와 행사 운영 시작 분리 (#917, DEC-111)
+
+§6 표의 DRAFT 행 "참가자 QR 화면"은 "신청이 있으면 QR 표시"로 읽는다(`NOT_STARTED` 없음). 체크인·취소는 여전히 `ACTIVE`에서만이고, ACTIVE는 행사 첫날부터만 될 수 있으므로 2026-12-09 Follow-up(#901)의 날짜 조건은 안전장치로 남는다(DEC-111 §6).
 
 ### Alternatives
 
@@ -4560,6 +4577,10 @@ main 병합 뒤 캡처와 화면 요소 목록을 본 사용자 결정(조율 �
 - **이미 날짜 없이 신청을 받는 행사는 닫지 않는다.** 열려 있는 신청서는 닫는 시각 저장·수정 받기·닫기가 그대로 되고, 닫은 뒤 다시 열 때부터 날짜가 필요하다. 이런 행사는 (a)로 날짜를 넣는다.
 - 오류 코드는 일정표가 쓰는 `EVENT_PERIOD_REQUIRED`를 재사용했다(새 코드 없음). 계약은 [backend/docs/api.md](../../backend/docs/api.md) "행사"·"신청서". 서버 `OperatorEventCommandService.requirePeriodOpen`, `OperatorFormService.requirePeriodToOpen`, 화면 `EventRegistrationSetup`, 테스트 `ApplicationsNeedPeriodHttpIT`, `EventPeriodPatchHttpIT`, `EventInfoForm.test.tsx`.
 
+### Follow-up (2026-12-10): 신청 열기와 행사 운영 시작 분리 (#917, DEC-111)
+
+`ACTIVE` 행사의 시작일을 오늘 뒤로 옮기면 같은 저장에서 `DRAFT`로 돌아가고, 그 행사의 체크인은 모두 취소된다(명시적 확인 필요, DEC-111 §7).
+
 ### Follow-up (2026-12-10): 신청이 들어온 뒤에도 일수가 같으면 행사 날짜를 통째로 옮긴다 (#916)
 
 **Status:** 사용자 요청(2026-12-10, [#916](https://github.com/BeomhyunPark/SCENE/issues/916), #907의 (b)). 위 결정 표 1에서 "열어야 하면 답"으로 적어 둔 "일수 같고 날짜만 옮기기"를 연다. §5(신청 뒤 기간 잠금)는 일수가 달라지는 변경과 `PATCH`에 그대로 남는다. 아래 "판단" 표는 PR 검토에서 사용자가 확인한다.
@@ -4766,6 +4787,10 @@ main 병합 뒤 캡처와 화면 요소 목록을 본 사용자 결정(조율 �
 ### Consequence
 
 서버 `RegistrationWindow`(판단 한 곳), `OperatorFormService.updateAccepting`, `PublicFormService`, `PublicApplicationService.submit`, 마이그레이션 `forms.opens_at`·`closes_at`. 계약은 [backend/docs/api.md](../../backend/docs/api.md) "신청서"·"공개 신청서". 화면 `EventRegistrationSetup`(상태 블록·기간 한 줄), `RegistrationPeriod`, `EditsSwitch` 안내, `PublicApply`의 닫힘 문구.
+
+### Follow-up (2026-12-10): 신청 열기와 행사 운영 시작 분리 (#917, DEC-111)
+
+신청 열기·기간 저장은 `ACTIVE`가 아니라 끝나지 않은 행사(DRAFT·ACTIVE)에서 된다. 행사를 먼저 시작하지 않는다(DEC-111 §2·§8).
 
 ---
 
@@ -5349,6 +5374,11 @@ DEC-071의 QR 체크인은 운영자가 결과마다 "다음 스캔"을 눌러�
 - 화면: `qrCamera.ts`(`scanRegion`, 간격), `EventFieldScan.tsx`(`AUTO_NEXT_MS`, 반복 방지), `ParticipantCheckIn.tsx`(`WATCH_MS`). 되돌리기는 코드만 되돌리면 된다(DB·API 변경 없음).
 - 실기기 속도는 배포 후 확인한다.
 
+### Follow-up (2026-12-10): 신청 열기와 행사 운영 시작 분리 (#917, DEC-111)
+
+참가자 도착 QR은 준비 중에도 보이므로, 1초 다시 읽기는 행사가 `ACTIVE`일 때만 한다(DEC-111 §8).
+
+
 ## DEC-109 — 행사를 끝내면 신청 받기·신청 수정 받기가 꺼지고 다시 열어도 저절로 켜지지 않으며, 행사 종료일이 지나면 서버가 신청·수정을 닫힌 것으로 본다
 
 **Date:** 2026-12-08
@@ -5376,6 +5406,11 @@ DEC-095의 열림 판단(`RegistrationWindow`)은 "신청 받기" 스위치와 �
 ### Consequences
 
 서버 `RegistrationWindow`(종료일 포함 판단), `PublicFormService.requireOpen`, `PublicApplicationService`, `ParticipantApplicationService.editsOpen`, `OperatorFormService`의 `registration`, `EntryService`(공유 주소가 신청서 대신 들어오기로 보낸다), `EventLifecycleService`(END가 스위치를 끔). 데이터 변경 없음. 화면 `RegistrationPeriod`의 안내 한 줄.
+
+### Follow-up (2026-12-10): 신청 열기와 행사 운영 시작 분리 (#917, DEC-111)
+
+END는 DRAFT에서도 되고 같은 방식으로 스위치를 끈다. 참가자 고치기·취소의 `editsOpen`은 `ACTIVE`가 아니라 DRAFT·ACTIVE를 본다(DEC-111 §2·§4).
+
 
 ## DEC-110 — 참가자는 도착 체크인을 마친 뒤에 자기 조와 숙소를 본다. 조장은 체크인 전에도 자기 조를 보지만 숙소는 체크인 뒤다
 
@@ -5411,6 +5446,189 @@ DEC-095의 열림 판단(`RegistrationWindow`)은 "신청 받기" 스위치와 �
 - 화면: `GroupCard`·`RoomCard`·`ParticipantGroup`(내 조 탭)·`RoomsScreen`(문구는 `roomText.ts`), `updateTargets.ts`의 `checkIn`, `ParticipantCheckIn.tsx`의 체크인 변화 감지, 목업 핸들러.
 - 테스트: `CheckInRevealHttpIT`(체크인 전 일반·조장, 체크인·취소, 재공개 알림), 화면 `CheckInReveal.test.tsx`. 기존 조·방 통합 테스트는 참가자를 체크인시킨 뒤 읽는다(`support/CheckIns`).
 - 열린 PR #808(공개본에서 공개 뒤 취소한 사람 빼기)과 같은 영역이지만 다른 층이다. #808은 공개본을 읽는 저장소(`GroupRepository`·`RoomRepository`·`ParticipantAudience`)를 바꾸고, 이 결정은 그 결과를 참가자에게 보여 줄지(서비스)를 정한다. 두 판정은 차례로 적용된다(공개본에서 빠진 사람은 체크인해도 `UNASSIGNED`).
+
+## DEC-111 — 신청은 준비 중(DRAFT)에도 열고 받으며, 진행 중(ACTIVE)은 행사 Owner가 행사 첫날부터 누르는 "행사 운영 시작" 뒤의 현장 운영 기간이다
+
+**Date:** 2026-12-10
+
+**Status:** ACCEPTED (사용자 결정 2026-12-10 네 가지, 상위 [#917](https://github.com/BeomhyunPark/SCENE/issues/917)). 결정 네 가지로 정해지지 않는 세부는 가장 작은 변경·기존 결정과의 일관성으로 정했고, 사용자가 뒤집을 만한 셋은 PR #921에서 사용자가 2026-12-10에 답했다(맨 끝 "사용자 결정 2026-12-10", 조정 세션 전달). 정책 이슈 [#918](https://github.com/BeomhyunPark/SCENE/issues/918), 서버 [#919](https://github.com/BeomhyunPark/SCENE/issues/919), 화면 [#920](https://github.com/BeomhyunPark/SCENE/issues/920). 번호는 조정 세션 배정 없이 다음 번호를 썼다.
+
+### Context
+
+"행사 시작"(`ACTIVATE`, DRAFT → ACTIVE)이 "신청 열기" 안에만 있었다. 신청을 열거나 신청 기간을 저장하려면 행사가 `ACTIVE`여야 해서(`OperatorFormService`), 화면은 준비 중 행사에서 "신청 열기"를 누르면 "행사를 시작할까요?"를 먼저 물었다(`EventRegistrationSetup`). 그래서 `ACTIVE` 하나가 "신청을 받는다"와 "현장 운영을 한다"를 겸했다.
+
+- 2월 행사의 신청을 12월에 열면 그날부터 "진행 중"으로 보이고 체크인이 열렸다. #901(PR #912)이 체크인에만 날짜 조건을 덧댔다.
+- 신청서 없이 운영자가 직접 추가한 참가자만 있는 행사는 시작할 길이 없었다.
+- MANAGER에게도 "신청 열기"가 보이지만 준비 중 행사에서 누르면 항상 "행사 Owner만 시작할 수 있어요"였다.
+
+### 전수 조사 (2026-12-10, `main` c5f4688)
+
+서버 `backend/src/main/java/app/scene`과 화면 `frontend/src`에서 행사 상태(`lifecycleStatus`·`eventStatus`)를 조건으로 쓰는 곳 전부다. 공지 초안(`NoticeRow.DRAFT`)·멤버십 `ACTIVE`·신청 `SUBMITTED`(`AudienceQueryMapper.isActive`)처럼 이름만 같은 다른 상태는 뺐다. "그대로"는 이 결정으로 규칙이 바뀌지 않는다는 뜻이다.
+
+**서버**
+
+| 곳 | 지금 규칙 | 새 규칙 |
+|---|---|---|
+| `event/lifecycle/LifecycleCommand.java:4-8` | ACTIVATE DRAFT→ACTIVE, END ACTIVE→ENDED, REOPEN ENDED→ACTIVE | ACTIVATE에 날짜 조건(§3). END는 DRAFT에서도(§4). REOPEN은 날짜로 ACTIVE 또는 DRAFT(§5) |
+| `event/lifecycle/EventLifecycleService.java:95-170` | 상태·버전·권한만 본다. END가 신청 스위치 둘을 끈다(DEC-109) | ACTIVATE가 `start_date`를 본다. 신청 스위치는 ACTIVATE가 건드리지 않는다(지금도 안 건드림). END는 DRAFT에서도 스위치를 끈다 |
+| `event/form/OperatorFormService.java:176` | 신청 받기·수정 받기를 켜려면 `ACTIVE`, 아니면 `409 INVALID_STATE_TRANSITION` | DRAFT·ACTIVE에서 켠다. 행사 기간이 없으면 거절(#907). ENDED·ARCHIVED는 지금처럼 거절 |
+| `event/form/OperatorFormService.java:251` | 신청 기간 저장(예약)도 `ACTIVE` | 위와 같다 |
+| `event/form/RegistrationWindow.java:83` `editsOpen` | `ACTIVE` && 수정 받기 && 종료일 전 | **DRAFT 또는 ACTIVE** && 수정 받기 && 종료일 전 |
+| `event/form/RegistrationWindow.java:70` `ended`·`eventClosed` | ENDED·ARCHIVED·종료일 지남 → 닫힘 | 그대로 |
+| `event/form/PublicFormService.java:46-58` `requireOpen` | 상태는 ENDED·ARCHIVED만 본다. 나머지는 스위치·기간 | 그대로(DRAFT에서 스위치가 켜지면 바로 받는다) |
+| `event/application/PublicApplicationService.java:108,184` | 첫 신청은 `requireOpen`, 공개 제출로 고치기는 `editsOpen` | `editsOpen`을 따라 DRAFT에서도 고친다 |
+| `event/application/ParticipantApplicationService.java:92,157,163` | 참가자 고치기는 `editsOpen`(ACTIVE) | `editsOpen`을 따라 DRAFT에서도 |
+| `event/application/ApplicationWithdrawalService.java:241` | 참가자 취소는 `editsOpen`(ACTIVE) | `editsOpen`을 따라 DRAFT에서도 |
+| `event/application/ApplicationWithdrawalService.java:365`, `OperatorApplicationEditService.java:222`, `ApplicationOperationService.java:80`, `ParticipantPinResetService.java:77`, `OperatorEventCommandService.java:193` | 운영자 취소·되살리기·고치기·직접 추가·숫자 초기화·행사 정보 수정은 DRAFT·ACTIVE | 그대로 |
+| `event/checkin/CheckInService.java:392` `requireWritable` (+ PR #912 `CheckInDay`) | 체크인·취소는 `ACTIVE`만. #912가 `ACTIVE`에 "시작일 ≤ 오늘 ≤ 종료일"을 더함 | `ACTIVE`만 그대로. 시작일 쪽은 ACTIVATE로 옮겨 가 안전장치로 남고, 종료일 쪽(`AFTER_END_DATE`)은 그대로 규칙이다(§6) |
+| `event/checkin/ParticipantCheckInService.java:62-64` | DRAFT → `NOT_STARTED`(QR 값 없음), ACTIVE → 신청 있으면 `AVAILABLE`+QR | **DRAFT·ACTIVE** 모두 신청 있으면 `AVAILABLE`+QR, 없으면 `NOT_ELIGIBLE`. `NOT_STARTED`는 더 내지 않는다 |
+| `event/group/GroupService.java:956`, `event/room/RoomService.java:1210`, `event/schedule/ScheduleService.java:359,1061`, `ScheduleSlotFill.java:81`, `lifecycle/EventWriteGuard.java:24` | 조·숙소·일정 쓰기와 공개, 일정 칸 채우기, 데이터 쓰기는 DRAFT·ACTIVE | 그대로 |
+| `event/notice/NoticeService.java:645,689` | 공지 쓰기·발행은 DRAFT·ACTIVE·ENDED | 그대로 |
+| `event/checkin/PlacementReveal` (DEC-110) | 조·숙소 공개는 체크인한 사람(조장은 조만 먼저) | 그대로. DRAFT에서는 아무도 체크인할 수 없으므로 조장만 자기 조를 본다 |
+| `event/entry/EntryService.java:111` | 공유 주소: 행사가 닫혔거나 신청이 닫혔으면 들어오기로 | 그대로(DRAFT에서도 신청이 열려 있으면 신청서로) |
+| `event/participant/ParticipantSessionService`, `ParticipantSessionQueryMapper.xml:27` | 들어오기·세션은 상태를 보지 않고 종료일 + 7일만 본다 | 그대로 |
+| `event/home/ParticipantHomeService.java:58` | 홈이 상태를 그대로 내려 준다 | 그대로(값의 뜻만 바뀜) |
+| `event/lifecycle/EventRepository.java:37` | 목록 순서 ACTIVE → DRAFT → ENDED → 그 밖 | 그대로 |
+| `resources/mapper/SpacePlanMapper.xml:8` | 플랜 행사 수는 DRAFT·ACTIVE | 그대로(신청을 받는 준비 중 행사도 진행 행사로 센다) |
+| `event/trash/EventTrashService.java:58` (+ PR #910) | 휴지통은 ENDED·ARCHIVED, #910이 DRAFT를 더함 | #910 그대로. ACTIVE만 막는다 |
+| `event/application/ApplicationSummaryService.java:103`, `MealCountService.java:58` | 응답에 `eventStatus`를 실어 줄 뿐 | 그대로 |
+| `event/retrospective/RetrospectiveService`, `event/task/*`, 초대·권한·참가자 설정·명단 시트의 `ARCHIVED` 검사 | ENDED·ARCHIVED 기준 | 그대로 |
+| 알림(`notification`, 웹 푸시, `GROUP_PUBLISHED`·`ROOM_PUBLISHED`·공지·신청 알림) | 행사 상태를 보지 않는다(받는 사람은 DEC-110 등) | 그대로. `LIFECYCLE_OVERRIDE`("행사를 시작했어요")는 문구만 §8 |
+
+**화면**
+
+| 곳 | 지금 규칙 | 새 규칙 |
+|---|---|---|
+| `components/EventRegistrationSetup.tsx:323-360,445,676-690,785,801` | 준비 중이면 "행사를 시작할까요?" 뒤 `activateEvent` → 신청 열기. 실패 문구 "행사 Owner만 시작할 수 있어요", "진행 중인 행사에서만 신청을 열 수 있어요" | 시작 확인·`activateEvent` 호출을 뗀다. 준비 중에도 바로 연다. 실패 문구는 날짜 없음(#907)·끝난 행사 |
+| `components/EditsSwitch.tsx:33` | `canOpen = ACTIVE` | DRAFT·ACTIVE |
+| `components/EventApplicationEdit.tsx:75` | 참가자가 고칠 수 있음 = 수정 받기 && ACTIVE | 수정 받기 && DRAFT·ACTIVE |
+| `components/EventSettings.tsx:45-67` | ACTIVE+Owner "행사 종료", DRAFT "진행 중인 행사만 종료할 수 있어요" | DRAFT: Owner에게 "행사 운영 시작"(첫날부터, 그 전에는 날짜 한 줄)과 "행사 종료". ACTIVE: 지금처럼 |
+| `components/EventEnd.tsx:118` | ACTIVE가 아니면 종료 화면을 막음 | DRAFT·ACTIVE |
+| `components/EventHome.tsx:112,179` | 현장 운영 칸·체크인 현황은 ACTIVE만 | 그대로. 준비 중 + 오늘 ≥ 시작일 + Owner면 운영 시작 안내(§8) |
+| `components/EventField.tsx:155,818` | DRAFT "행사를 시작하면 체크인할 수 있어요…" | "행사 운영을 시작하면 체크인할 수 있어요…" |
+| `components/ParticipantCheckIn.tsx:134` (+ DEC-108 다시 읽기) | `NOT_STARTED` "행사가 시작되면 열려요" | QR을 보인다. 1초 다시 읽기는 행사가 ACTIVE일 때만(§5) |
+| `components/eventFormat.ts:41-58`, `EventList.tsx:197-271`, `eventSwitch.ts:38` | 배지 준비 중(청록)·진행 중(초록)·종료·보관 | 그대로(§8) |
+| `components/participant/cards/EventHeadCard.tsx:34` | ENDED·ARCHIVED만 본다 | 그대로 |
+| `components/EventInfoForm.tsx:37`, `operatorAnswers.ts:44,62`, `applicationStatus.ts:21`, `EventParticipation.tsx:96,120`, `OperationDrawer.tsx:98`, `PinReset.tsx:32`, `scheduleAccess.ts:66`, `EventGroups.tsx:1736`, `EventRooms.tsx:1794`, `EventRetrospective.tsx:74,185`, `EventOperators.tsx:68`, `notices/noticeAccess.ts:20`, `TaskDetail.tsx:74` | ENDED·ARCHIVED 기준 | 그대로 |
+
+### Decision
+
+1. **상태의 뜻.** `DRAFT`(준비 중)는 운영 시작 전 전부다. 신청을 열고 받고, 고치고, 취소하고, 조·숙소·일정·공지를 준비·공개한다. `ACTIVE`(진행 중)는 행사 Owner가 "행사 운영 시작"을 누른 뒤의 현장 운영 기간이고, DRAFT와 다른 것은 **체크인**(과 그 결과인 DEC-110 조·숙소 공개) 하나다. `ENDED`·`ARCHIVED`는 그대로다(DEC-051·053·109).
+
+2. **상태별 규칙.**
+
+   | 행동 | DRAFT | ACTIVE | ENDED | ARCHIVED |
+   |---|---|---|---|---|
+   | 신청 열기·기간 저장(`FORM_WRITE`) | 가능. 행사 기간이 있어야 한다(#907) | 가능(같은 조건) | `409 INVALID_STATE_TRANSITION` | 같다 |
+   | 공개 신청·재신청 | 스위치·기간대로(DEC-095), 종료일 지나면 `FORM_CLOSED`(DEC-109) | 같다 | `409 EVENT_ENDED` | 같다 |
+   | 참가자 고치기·취소 | "수정 받기"·종료일 전이면 가능 | 같다 | `409 EDITS_CLOSED` | 같다 |
+   | 운영자 고치기·취소·되살리기·직접 추가 | 가능 | 가능 | `409 EVENT_ENDED` | `409 EVENT_ARCHIVED` |
+   | 참가자 들어오기·홈·일정·공지 | 가능(종료일 + 7일까지, DEC-078) | 같다 | 같다 | 같다 |
+   | 참가자 도착 QR | **신청이 있으면 표시** | 표시 | "행사가 끝났어요"(값 없음) | 같다 |
+   | 체크인·체크인 취소 | `409 INVALID_STATE_TRANSITION` (`eventStatus: DRAFT`) | 종료일까지 가능(#912 `AFTER_END_DATE`) | `409 EVENT_ENDED` | `409 EVENT_ARCHIVED` |
+   | 조·숙소·일정 쓰기와 공개 | 가능 | 가능 | `409 EVENT_ENDED` | `409 EVENT_ARCHIVED` |
+   | 참가자에게 보이는 조·숙소 | 조장만 자기 조(DEC-110. 체크인할 수 없으므로) | 체크인한 사람, 조장은 조 먼저 | 마지막 공개본 기록 | 같다 |
+   | 공지 쓰기·발행 | 가능 | 가능 | 가능(후속 공지) | `409 EVENT_ARCHIVED` |
+   | 알림(신청·공지·일정·조·숙소) | 상태와 무관, 받는 사람 규칙대로 | 같다 | 같다 | 같다 |
+   | 행사 기간 바꾸기 | DEC-092·#916대로 | 시작일을 오늘 뒤로 옮기면 준비 중으로 돌아가고 체크인이 모두 취소된다(확인 필요, §7) | 막힘 | 막힘 |
+
+3. **행사 운영 시작(`ACTIVATE`).** 화면 이름은 "행사 운영 시작"이다(경로·명령 이름은 그대로).
+   - 실행자: 행사 Owner. 조직 Owner는 지금처럼 사유를 남기는 대행(`override.reason`, DEC-063)만 된다. MANAGER·STAFF는 `403 FORBIDDEN`.
+   - 조건: 행사가 `DRAFT`이고, 시작일(`events.start_date`)이 있고, **시작일 ≤ 오늘(Asia/Seoul) ≤ 종료일**이다. 종료일이 없으면 끝 쪽 제한은 없다.
+   - 시작일이 없으면 `409 INVALID_STATE_TRANSITION`, `reason: NO_START_DATE`. 시작일 전이면 `reason: BEFORE_START_DATE`, `startDate`. 종료일이 지났으면 `reason: AFTER_END_DATE`, `endDate`(종료일 다음 날 0시부터, `RegistrationWindow.pastEndDate`와 같은 경계). #901 Follow-up(DEC-071, PR #912)이 체크인에 쓴 모양·이름을 그대로 쓴다. 새 ErrorCode는 없다.
+   - 종료일이 지난 뒤에는 시작해도 할 수 있는 현장 작업이 없다(체크인이 종료일 뒤 막힘, #912). 그런 행사는 바로 종료한다(§4, 사용자 결정 2026-12-10).
+   - 판정 순서: 404 → 403 → 400 → 상태(`INVALID_STATE_TRANSITION` `currentStatus`) → 날짜(`reason`) → 버전(`CONCURRENT_MODIFICATION`). 이미 `ACTIVE`면 날짜를 보지 않고 `ALREADY_IN_STATE`다.
+   - 신청 스위치·기간은 건드리지 않는다. 열려 있으면 열린 채, 닫혀 있으면 닫힌 채다.
+   - 자동 시작(예약 작업)은 없다. 첫날이 되어도 Owner가 누를 때까지 `DRAFT`다(DEC-095·109와 같은 이유: 홈서버가 꺼져 있으면 놓치고, 운영자 모르게 상태가 바뀐다).
+
+4. **종료(`END`)는 DRAFT에서도 된다.** DRAFT → ENDED를 더한다. 신청만 받다가 취소된 행사를 닫는 길이다. 조건·확인·스위치 끄기(DEC-109)·감사 기록은 ACTIVE에서의 종료와 같다. DEC-063이 DRAFT→ENDED를 채택하지 않은 전제("방치된 DRAFT는 참가자가 없으니 삭제로 정리")는 DRAFT에서 신청을 받게 되면서 깨졌다. 삭제(#905 휴지통)는 참가자의 기록과 들어오기를 함께 없애고, 운영 시작은 첫날 전에는 누를 수 없어 끝낼 길이 없다.
+
+5. **다시 열기(`REOPEN`, #903)는 날짜로 돌아갈 상태를 정한다.** 오늘 ≥ 시작일이면 `ACTIVE`, 시작일 전이거나 시작일이 없으면 `DRAFT`. 종료일이 지난 뒤의 재개는 지금처럼 `ACTIVE`다(DEC-052의 정산·정정 목적. 체크인은 #912 `AFTER_END_DATE`로 막혀 있다). 사유 필수·스위치를 다시 켜지 않음(DEC-109)은 그대로다. 응답의 `lifecycleStatus`가 실제로 간 상태를 알린다. `event_lifecycle_transitions.to_status`도 그 값이다. DRAFT로 돌아간 행사는 첫날에 다시 운영 시작을 누른다.
+
+6. **체크인의 날짜 조건(#901, PR #912) 중 시작일 쪽은 운영 시작으로 옮겨 간다.** ACTIVE는 시작일이 지난 뒤에만 될 수 있으므로 "ACTIVE이고 오늘 ≥ 시작일"은 "ACTIVE"와 같아진다. `BEFORE_START_DATE`·`NO_START_DATE` 검사는 지우지 않고 안전장치로 남긴다: 마이그레이션에서 제외된 행사(§9)에만 걸린다. 현장 운영 화면의 "○월 ○일부터 체크인할 수 있어요" 한 줄도 그 경우에만 보인다. **종료일 쪽(`AFTER_END_DATE`)은 그대로 규칙이다.** 자동 종료가 없어 ACTIVE는 종료일 뒤에도 남을 수 있고, 그때 체크인을 막는 곳은 여기뿐이다. DRAFT의 현장 운영 화면은 "행사 운영을 시작하면 체크인할 수 있어요. 지금은 명단만 볼 수 있어요."다.
+
+7. **ACTIVE에서 시작일을 오늘 뒤로 옮기면 준비 중으로 돌아가고, 그 행사의 체크인은 모두 취소된다** (사용자 결정 2026-12-10: 날짜가 옮겨졌으면 그 전의 체크인은 무효다).
+   - 대상: 행사 기간 수정(DEC-092)과 같은 일수 날짜 이동(#916)이 `ACTIVE` 행사의 시작일을 오늘(Asia/Seoul)보다 뒤로 두거나 지우는 저장. 종료일만 바꾸거나 시작일이 오늘 이하로 남는 저장은 상태·체크인과 무관하다.
+   - 같은 트랜잭션에서: 상태 `DRAFT`, `lifecycle_version + 1`, audit `EVENT_RETURNED_TO_DRAFT`(detail `{"cause":"START_DATE_MOVED","startDate":{"from","to"},"cancelledCheckIns":N}`). 신청 스위치는 그대로다.
+   - **체크인 초기화:** 그 행사의 `CHECKED_IN` 체크인을 모두 `CANCELLED`로 바꾼다. 삭제가 아니라 기존 체크인 취소(DEC-071 §4)와 같은 방식이라 `checkin_logs`와 audit에 한 사람씩 취소가 남고, 사유는 "행사 날짜 변경"(코드 `EVENT_DATE_CHANGED`)이다. 처리자는 저장한 운영자다. 다시 체크인하면 새 체크인이다.
+   - **명시적 확인:** 취소될 체크인이 1명 이상이면 요청에 `confirmCheckInReset: true`가 있어야 한다. 없으면 `409 CONFIRMATION_REQUIRED`, 확장 필드 `checkedInCount`(조 공개의 `confirmUnassigned`·`unassignedCount` 관례, 이름은 #919에서 확정). 확인 창은 "행사 시작일이 미뤄져 준비 중으로 돌아가요. 체크인 N명이 취소돼요." 한 줄이다. 체크인이 없으면 확인 플래그 없이 저장된다(준비 중으로 돌아간다는 한 줄은 보인다).
+   - **DEC-110 영향:** 취소된 참가자는 체크인 전으로 돌아가 내 조·숙소가 다시 `BEFORE_CHECK_IN`이다(조장은 자기 조를 계속 보고 숙소만 가려진다). 공개본은 그대로이고 공개 알림을 새로 보내지 않는다. 참가자 화면은 `updates.checkIn`이 바뀌어 다시 읽는다. 새 날짜에 운영을 시작하고 다시 체크인하면 다시 보인다.
+   - 같은 규칙을 #916(같은 일수 날짜 이동)에도 적용한다. #916의 "체크인 기록이 있으면 이동을 막는다"는 ACTIVE에서 미루는 이동에 한해 이 확인·초기화로 바뀐다.
+
+8. **화면.**
+   - 상태 배지는 넷 그대로다: 준비 중·진행 중·종료·보관. "신청 받는 중"은 상태가 아니라 신청서 화면의 신청 상태(받기 전·받는 중·닫힘, DEC-095 §4)로만 보인다. 행사 목록·홈에 새 배지를 더하지 않는다.
+   - 신청서 화면: "신청 열기"는 준비 중에도 바로 연다. "행사를 시작할까요?" 확인을 지운다.
+   - 행사 홈: 준비 중이고 시작일 ≤ 오늘 ≤ 종료일이면 **행사 Owner에게만** 머리 아래 한 장 "오늘 행사 첫날이에요. 행사 운영을 시작하면 체크인을 받을 수 있어요." + "행사 운영 시작" 버튼을 크게 보인다. 누르면 확인 창 한 번 뒤 ACTIVATE. 다른 운영자에게는 보이지 않는다.
+   - 행사 설정: 준비 중이면 Owner에게 "행사 운영 시작"(첫날 전에는 비활성과 "○월 ○일부터 시작할 수 있어요" 한 줄, 날짜가 없으면 "행사 날짜를 먼저 정해 주세요", 종료일이 지났으면 버튼 없이 "행사 기간이 지났어요. 행사를 종료해 주세요.") 와 "행사 종료". Owner가 아니면 "행사 Owner만 운영을 시작·종료할 수 있어요" 한 줄.
+   - "오늘"의 판정은 화면이 Asia/Seoul로 계산해 버튼을 보이고, 최종 판정은 서버다(어긋나면 `reason`의 날짜로 한 줄을 보인다).
+   - 참가자 도착 QR 카드: 신청 직후부터 QR을 보인다. 문구는 더하지 않는다(찍는 쪽이 운영 시작 전에는 막혀 있다). DEC-108의 1초 다시 읽기는 홈의 행사 상태가 `ACTIVE`일 때만 한다.
+   - 조직 Owner 대행 알림 문구 "행사를 시작했어요"는 "행사 운영을 시작했어요"로 바꾼다.
+
+9. **기존 행사 마이그레이션.** Flyway 한 번(V45 다음 번호):
+   - 대상: `lifecycle_status = 'ACTIVE'`이고 (`start_date`가 없거나 `start_date` > 마이그레이션 시각의 Asia/Seoul 날짜)이며, 그 행사에 `checkins` 행이 **하나도 없는** 행사(삭제된 행사 포함).
+   - 바꾸는 것: `lifecycle_status = 'DRAFT'`, `lifecycle_version + 1`(열려 있던 화면은 다음 상태 명령에서 `CONCURRENT_MODIFICATION`을 받고 다시 읽는다). 신청서 스위치·기간은 **그대로**다(사용자 결정 3).
+   - 기록: 행사마다 `audit_logs` 한 줄, action `EVENT_RETURNED_TO_DRAFT`(§7과 같은 action), detail `{"cause":"MIGRATION_917","from":"ACTIVE","to":"DRAFT"}`. 행사 변경 이력 화면은 이 줄을 "준비 중으로 돌아감"으로 보인다. `actor_user_id`가 필수라 그 행사의 마지막 `ACTIVATE`(없으면 `REOPEN`) 전이의 실행자를 쓴다. 둘 다 없으면 그 행사의 현재 Owner 한 명. `event_lifecycle_transitions`의 `command` 제약은 넓히지 않는다(전이 명령이 아니라 데이터 정정이므로).
+   - 체크인 기록이 있는 대상(리허설 등)은 ACTIVE로 남기고 마이그레이션 로그에 행사 id를 적는다. 체크인은 §6 안전장치가 시작일 전까지 막는다.
+   - 참가자 홈 피드 버전은 마이그레이션에서 올리지 않는다(참가자 화면은 상태로 바뀌는 것이 QR 다시 읽기뿐이다).
+
+### Alternatives
+
+- **첫날에 서버가 자동으로 ACTIVE로 옮기기:** 사용자가 버튼으로 정했다. 예약 작업은 홈서버가 꺼져 있으면 놓친다(DEC-095·109와 같다).
+- **"신청 받는 중"을 다섯째 상태로 두기:** 신청 창은 스위치·기간이 이미 한 곳(`RegistrationWindow`)에서 정한다. 상태를 늘리면 같은 정보가 두 곳에 생긴다.
+- **체크인 날짜 조건(#912)을 지우기:** ACTIVE와 같아져 보통은 걸리지 않지만, 마이그레이션 제외 행사를 지킬 곳이 없어진다. 남기는 쪽이 작은 변경이다.
+- **DRAFT 종료 대신 휴지통만 쓰기(#905):** 신청자 기록·들어오기가 함께 사라지고 "행사가 취소됐다"는 공지를 남길 자리가 없다.
+- **REOPEN은 늘 ACTIVE:** 첫날 전에 종료를 잘못 누른 행사를 다시 열면 첫날 전 ACTIVE라는, 이번에 없애는 상태가 다시 생긴다.
+- **ACTIVE → DRAFT 되돌리기 명령(운영 시작 취소):** 전이를 하나 더 만든다. 첫날에 잘못 누르는 경우는 체크인을 안 하면 되고, 미뤄진 행사는 §7로 날짜를 옮기면 돌아간다.
+- **체크인 기록이 있으면 시작일 미루기를 막기:** 현장에서 몇 명 체크인한 뒤 행사가 미뤄지면 고칠 길이 없다. 사용자가 초기화로 정했다.
+- **종료일 뒤에도 운영 시작 허용:** 종료일 뒤에는 체크인이 막혀(#912) 시작해도 할 일이 없다.
+- **ACTIVE에서 시작일을 미루는 것을 막기:** 진행 중에 행사가 미뤄지면 고칠 길이 없다. 끝낸 행사는 날짜를 고칠 수 없고, 다시 열면 옛 날짜로 다시 ACTIVE가 된다.
+
+### Reason
+
+사용자 결정 네 가지. 체크인 하나만 ACTIVE에 묶으면 나머지 규칙(조·숙소·일정·공지·운영자 고치기)은 이미 DRAFT·ACTIVE를 같게 다루므로 손댈 곳이 신청·수정·QR·전이 넷으로 줄어든다. 날짜 조건을 "체크인 때마다"가 아니라 "운영 시작 때 한 번"으로 옮기면 체크인·QR·현장 화면이 상태 하나만 본다.
+
+### Consequence
+
+- **서버(#919):** `LifecycleCommand`(END from DRAFT·ACTIVE, REOPEN 목표 계산), `EventLifecycleService`(ACTIVATE 날짜 조건·`reason`, REOPEN 목표, DRAFT END의 스위치 끄기), `OperatorFormService`(ACTIVE 요구 → 끝나지 않은 행사 + #907 날짜 조건), `RegistrationWindow.editsOpen`(DRAFT 포함), `ParticipantCheckInService`(DRAFT에서도 QR), `OperatorEventCommandService`·#916 이동(ACTIVE에서 시작일을 미루면 DRAFT로 + 체크인 초기화·확인), 마이그레이션, 대행 알림 문구. 통합 테스트.
+- **화면(#920):** `EventRegistrationSetup`(시작 확인 제거), `EditsSwitch`, `EventApplicationEdit`, `EventSettings`(운영 시작·DRAFT 종료), `EventHome`(당일 안내), `EventEnd`(DRAFT 허용), `EventField`(문구), `ParticipantCheckIn`(QR·다시 읽기 조건), `api/lifecycle.ts`(`reason` 처리), 목업 핸들러. 캡처를 사용자에게 먼저 보인다.
+- **바뀔 API 계약(`backend/docs/api.md`, #919에서 고친다):**
+  1. 상태 변경 표: `activate` DRAFT→ACTIVE에 날짜 조건, `end` 현재 `DRAFT`·`ACTIVE`, `reopen` 다음 `ACTIVE` 또는 `DRAFT`.
+  2. `activate` 오류: `409 INVALID_STATE_TRANSITION` + `reason: NO_START_DATE` / `BEFORE_START_DATE` + `startDate` / `AFTER_END_DATE` + `endDate`.
+  3. 신청서 `PATCH`(스위치·기간): DRAFT에서도 받는다. 날짜 없음은 #907의 오류. 끝난 행사는 지금처럼 `INVALID_STATE_TRANSITION`.
+  4. 참가자 고치기·취소·공개 제출로 고치기: "ACTIVE" 조건 문구를 "끝나지 않은 행사"로.
+  5. `GET /participant/check-in`: DRAFT에서도 `AVAILABLE`+`code`. `NOT_STARTED`는 내지 않는다(값 목록에서 지운다).
+  6. 행사 기간 `PATCH`·날짜 이동(#916): ACTIVE에서 시작일을 오늘 뒤로 두면 응답의 `lifecycleStatus`가 `DRAFT`, 체크인이 있으면 `confirmCheckInReset` 필요(없으면 `409 CONFIRMATION_REQUIRED` + `checkedInCount`), 체크인 취소 사유 `EVENT_DATE_CHANGED`.
+  7. 체크인 절: 시작일 조건은 안전장치, 종료일 조건은 규칙이라는 설명. 체크인 취소 사유에 `EVENT_DATE_CHANGED`. audit 표에 `EVENT_RETURNED_TO_DRAFT`.
+- **동시 PR:** #912(체크인 날짜)는 그대로 병합해도 된다(§6, 종료일 쪽은 계속 규칙). #914(재개 화면)는 응답의 `lifecycleStatus`가 DRAFT일 수 있는 것을 #920에서 받는다. #910(DRAFT 휴지통)은 그대로. #916은 §7(ACTIVE에서 미루면 준비 중으로 + 체크인 초기화·확인)을 더한다. #907의 날짜 필요 조건은 신청 열기의 조건으로 그대로 쓴다.
+- 1월 수련회처럼 이미 신청을 연 행사는 마이그레이션으로 "준비 중"이 되고, 행사 첫날 Owner가 행사 홈의 안내에서 운영을 시작한다.
+
+### 사용자 결정 2026-12-10
+
+PR #921 "확인할 것" 세 가지에 사용자가 답했다(조정 세션 전달).
+
+1. **준비 중에도 "행사 종료"를 허용한다** (DRAFT → ENDED, §4). 추천안 그대로.
+2. **"행사 운영 시작"은 행사 종료일까지만 된다** (§3). 추천안(막지 않음)에서 바뀌었다. 종료일 뒤에는 체크인이 막혀(#912) 시작해도 할 현장 작업이 없다. `reason: AFTER_END_DATE`로 구분한다.
+3. **진행 중에 시작일을 미루면 준비 중으로 돌아가고, 체크인이 있어도 막지 않고 모두 취소한다** (§7). 추천안(체크인 있으면 막음)에서 바뀌었다. 취소는 기존 체크인 취소와 같은 이력을 남기고 명시적 확인을 받는다. #916에도 같다.
+
+### Follow-up (2026-12-10): 서버 구현 (#919)
+
+- 감사 기록의 취소 건수 키는 먼저 배포된 #916과 같은 `cancelledCheckIns`로 통일했다(§7의 처음 문구 `checkInsCancelled`를 바꿈, 조정 세션 2026-12-10).
+- 이름 확정: 확인 플래그 `confirmCheckInReset`, 거절 `409 CONFIRMATION_REQUIRED` 확장 필드 `checkedInCount`(#916과 같다). 체크인 취소 사유 글은 #916과 같은 "행사 날짜 변경"(`CheckInReset.DATES_CHANGED`, 이 결정의 `EVENT_DATE_CHANGED`), `checkin_logs.idempotency_key`는 `reset:<uuid>`.
+- §7의 판정·전이는 `event/lifecycle/DraftReturn` 한 곳이고, 체크인 취소는 #916의 `event/checkin/CheckInReset`을 그대로 쓴다. 행사 기간 `PATCH`와 #916 `POST …/shift-dates`(`EventDateShiftService`) 둘 다 이 클래스를 부른다. 날짜 옮기기는 자기 확인(`confirmCheckInReset`)을 그대로 쓰고, `EVENT_DATES_SHIFTED`의 `cancelledCheckIns`와 `EVENT_RETURNED_TO_DRAFT`의 `cancelledCheckIns`는 같은 취소를 한 번씩 센다. 행사 기간 `PATCH`는 기간을 지울 수 없어 "시작일을 지우는" 경로는 없다. 신청이 들어온 행사는 기간이 잠기므로(DEC-092 §5) 체크인이 있는 `PATCH`는 #907의 첫 기간 저장뿐이고, 실제 경로는 #916 날짜 옮기기다.
+- §9 마이그레이션은 `V48__active_before_first_day_to_draft.sql`이다(main에 `V46`(#915)·`V47`(#927 부조장)이 먼저 들어갔다). 제외된 행사 id와 옮긴 수는 Flyway 로그에 `NOTICE`로 남는다. 감사 기록 실행자를 찾을 수 없는 행사(전이 기록도 Owner도 없음)는 `ACTIVE`로 남기고 로그에 적는다.
+- §2 표 밖이던 "날짜 없는 행사의 신청 열기 거절"(#907)은 그대로 신청 열기의 조건이다. `ParticipantCheckIn.NOT_STARTED`는 지웠다.
+
+### Follow-up (2026-12-10): 화면 (#920)
+
+- **행사 운영 시작 버튼의 날짜 판단.** 행사 상세 응답에는 "오늘 시작할 수 있는가"가 없다. 화면은 §8대로 행사 시작일·종료일과 오늘(Asia/Seoul)로 버튼을 켜고 끄며(`eventStart.ts` 한 곳, 서버 `reason` 세 가지와 같은 판정), 누른 뒤의 최종 판정은 서버다. 서버가 거절하면 그 `reason`의 날짜로 한 줄을 보인다(`api/lifecycle.ts` `activationBlock`). 현장 운영의 `dateBlock`처럼 서버가 값을 내려 주면 화면 계산을 지울 수 있다(서버 몫, 열어 두기).
+- **행사 홈 안내.** 행사 Owner에게 "오늘 행사 첫날이에요" + "행사 운영 시작"을 맨 위에 크게 둔다. 첫날이 지난 뒤에도 준비 중이면 제목만 "행사 기간이에요"다. Owner가 아닌 운영자에게는 §8과 달리 "행사 Owner가 운영을 시작하면 체크인할 수 있어요." 한 줄을 둔다(조정 세션 전달, 현장 운영이 왜 안 열리는지 알 길이 없어서).
+- **행사 설정.** 준비 중 Owner: "행사 운영 시작"(첫날 전·날짜 없음은 비활성 + 한 줄, 종료일 지남은 버튼 없이 한 줄)과 "행사 종료". 종료 확인 화면의 머무는 버튼은 준비 중이면 "그대로 두기"다.
+- **다시 열기.** 확인 화면에 "행사 첫날 전이면 준비 중으로 돌아가요." 한 줄을 더하고, 결과는 응답의 `lifecycleStatus`를 그대로 쓴다.
+- **시작일 미루기(§7).** 행사 정보 `PATCH`가 `409 CONFIRMATION_REQUIRED`(`checkedInCount`)면 확인 창 "행사 시작일이 미뤄져 준비 중으로 돌아가요. 체크인 N명이 취소돼요."를 띄우고 확인하면 `confirmCheckInReset: true`로 다시 저장한다. #916 날짜 옮기기 확인 창도 같은 한 줄을 쓴다. 저장 뒤 실제로 준비 중이 됐으면 "저장했어요. 행사가 준비 중으로 돌아갔어요."다.
+- **참가자 QR.** 문구 변경 없음. 1초 다시 읽기는 홈의 행사 상태가 `ACTIVE`일 때만. 지난 오프라인 사본의 `NOT_STARTED`는 읽기만 하고 기본 문구로 보인다.
+- **상태 표시.** 행사 목록·홈 배지는 그대로(§8). 준비 중에 신청을 받고 있는지는 신청서 화면의 신청 상태로만 보이고, 새 배지를 더하지 않았다.
+
+---
 
 ## DEC-112 — 조장은 조 편성의 "조장 정하기"에서 여러 명을 한 번에 임명하고, 임명된 조장마다 조가 하나씩 생긴다. 부조장은 선택이다
 

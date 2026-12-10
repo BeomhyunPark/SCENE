@@ -821,7 +821,7 @@ function blockedReason(
   mayWrite: boolean,
   permissionsPending: boolean,
 ): string | null {
-  if (status === "DRAFT") return "행사를 시작하면 체크인할 수 있어요. 지금은 명단만 볼 수 있어요.";
+  if (status === "DRAFT") return "행사 운영을 시작하면 체크인할 수 있어요. 지금은 명단만 볼 수 있어요.";
   if (status === "ENDED") return "종료된 행사라 체크인과 취소를 할 수 없어요.";
   if (status === "ARCHIVED") return "보관된 행사라 체크인과 취소를 할 수 없어요.";
   // 행사 첫날부터 (#901): the server judges the date; the screen only names it.
@@ -911,7 +911,7 @@ function failureCopy(error: unknown, name: string): string {
     if (reason === "BEFORE_START_DATE" || reason === "NO_START_DATE" || reason === "AFTER_END_DATE") {
       return dateBlockCopy(reason, error.extensions.startDate);
     }
-    return "행사를 시작하면 체크인할 수 있어요.";
+    return "행사 운영을 시작하면 체크인할 수 있어요.";
   }
   if (isApiError(error, "FORBIDDEN")) return "체크인 권한이 없어요.";
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return `${name} 님을 명단에서 찾지 못했어요. 명단을 새로 불러왔어요.`;

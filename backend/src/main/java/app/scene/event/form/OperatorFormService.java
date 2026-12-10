@@ -50,7 +50,6 @@ import tools.jackson.databind.node.ObjectNode;
 public class OperatorFormService {
 
   private static final int LABEL_MAX = FieldRules.LABEL_MAX;
-  private static final String ACTIVE = "ACTIVE";
   private static final String NAME = "NAME";
   private static final String PHONE = "PHONE";
   private static final String COHORT = "COHORT";
@@ -173,7 +172,7 @@ public class OperatorFormService {
       throw field("acceptingApplications");
     }
     boolean opening = Boolean.TRUE.equals(accepting) || Boolean.TRUE.equals(edits);
-    if (opening && !ACTIVE.equals(opened.location().lifecycleStatus())) {
+    if (opening && RegistrationWindow.ended(opened.location().lifecycleStatus())) {
       throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION);
     }
     if (Boolean.TRUE.equals(accepting)) {
@@ -243,8 +242,9 @@ public class OperatorFormService {
 
   /**
    * Saving the registration period (DEC-095 §3). Both keys come together and without the switches.
-   * A time turns the switch on (a reservation) and needs an ACTIVE event. Two nulls clear the
-   * period and keep the form as open or closed as it is right now.
+   * A time turns the switch on (a reservation) and needs an event that has not ended (DRAFT or
+   * ACTIVE, DEC-111 §2). Two nulls clear the period and keep the form as open or closed as it is
+   * right now.
    */
   private FormDetail updatePeriod(EventAccessGate.Opened opened, FormRow current, JsonNode body) {
     for (String key : body.propertyNames()) {
@@ -269,7 +269,7 @@ public class OperatorFormService {
     if (opensAt == null && closesAt == null) {
       accepting = RegistrationWindow.open(current, now);
     } else {
-      if (!ACTIVE.equals(opened.location().lifecycleStatus())) {
+      if (RegistrationWindow.ended(opened.location().lifecycleStatus())) {
         throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION);
       }
       requirePeriodToOpen(current.spaceId(), current.eventId(), current);
