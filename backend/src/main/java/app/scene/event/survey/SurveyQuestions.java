@@ -57,7 +57,7 @@ public final class SurveyQuestions {
     out.add(
         question(
             id(eventId, "best"),
-            "좋았던 순서",
+            "좋았던 프로그램",
             1,
             AnswerType.LONG_TEXT,
             false,

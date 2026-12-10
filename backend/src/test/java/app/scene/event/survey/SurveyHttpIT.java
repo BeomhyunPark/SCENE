@@ -197,9 +197,9 @@ class SurveyHttpIT {
     removed.remove(4);
     problem(save(e, removed, version), 409, "FIELD_LOCKED");
     ArrayNode reworded = (ArrayNode) current.get("questions").deepCopy();
-    ((ObjectNode) reworded.get(1)).put("label", "가장 좋았던 순서");
+    ((ObjectNode) reworded.get(1)).put("label", "가장 좋았던 프로그램");
     JsonNode wording = ok(save(e, reworded, version));
-    assertThat(wording.get("questions").get(1).get("label").asString()).isEqualTo("가장 좋았던 순서");
+    assertThat(wording.get("questions").get(1).get("label").asString()).isEqualTo("가장 좋았던 프로그램");
   }
 
   @Test
