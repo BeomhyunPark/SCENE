@@ -9,6 +9,8 @@ import app.scene.common.tenant.SpaceMembership;
 import app.scene.common.web.ItemPage;
 import app.scene.common.web.PageRequest;
 import app.scene.common.web.Sorts;
+import app.scene.event.feature.EventFeature;
+import app.scene.event.feature.EventFeatureRepository;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.FormRepository;
@@ -31,6 +33,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -70,6 +73,7 @@ public class OperatorEventCommandService {
   private final SpaceNotifications spaceNotifications;
   private final SpacePlans plans;
   private final DraftReturn draftReturn;
+  private final EventFeatureRepository features;
   private final Clock clock;
 
   public OperatorEventCommandService(
@@ -84,6 +88,7 @@ public class OperatorEventCommandService {
       SpaceNotifications spaceNotifications,
       SpacePlans plans,
       DraftReturn draftReturn,
+      EventFeatureRepository features,
       Clock clock) {
     this.access = access;
     this.gate = gate;
@@ -96,6 +101,7 @@ public class OperatorEventCommandService {
     this.spaceNotifications = spaceNotifications;
     this.plans = plans;
     this.draftReturn = draftReturn;
+    this.features = features;
     this.clock = clock;
   }
 
@@ -121,6 +127,10 @@ public class OperatorEventCommandService {
     if (eventUsers.saveOwner(spaceId, eventId, actorId) != 1) {
       throw new IllegalStateException("event owner was not stored");
     }
+    // DEC-119: until 기능 더하기 (#1006) and type suggestions (#1007), a new event starts with every
+    // feature on, as every menu showed before.
+    features.enableAll(
+        spaceId, eventId, EnumSet.allOf(EventFeature.class), actorId, clock.instant());
     spaceNotifications.eventCreated(spaceId, actorId, eventId, parsed.name());
     return storedDetail(eventId, "event disappeared after it was stored");
   }
@@ -245,7 +255,7 @@ public class OperatorEventCommandService {
             || stored.lifecycleVersion() != current.lifecycleVersion())) {
       throw new IllegalStateException("patch changed the lifecycle");
     }
-    return detail(stored);
+    return detail(stored, features);
   }
 
   /**
@@ -313,11 +323,15 @@ public class OperatorEventCommandService {
 
   private EventDetail storedDetail(UUID eventId, String missing) {
     return detail(
-        events.findProfile(eventId).orElseThrow(() -> new IllegalStateException(missing)));
+        events.findProfile(eventId).orElseThrow(() -> new IllegalStateException(missing)),
+        features);
   }
 
-  /** The read body of a stored event, also used by the date shift (#916). */
-  public static EventDetail detail(EventProfile profile) {
+  /**
+   * The read body of a stored event with its features (DEC-119), also used by the date shift (#916)
+   * and the copy (DEC-115).
+   */
+  public static EventDetail detail(EventProfile profile, EventFeatureRepository features) {
     return new EventDetail(
         profile.eventId(),
         profile.name(),
@@ -328,7 +342,8 @@ public class OperatorEventCommandService {
         profile.place(),
         eventType(profile.eventType()),
         profile.spaceId(),
-        profile.spaceName());
+        profile.spaceName(),
+        EventFeatureRepository.keys(features.find(profile.spaceId(), profile.eventId())));
   }
 
   private static EventType eventType(String raw) {

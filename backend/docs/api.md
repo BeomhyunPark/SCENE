@@ -272,11 +272,33 @@ curl -sS \
   "place": "양평 수양관",
   "eventType": "RETREAT",
   "spaceId": "…",
-  "spaceName": "Local space"
+  "spaceName": "Local space",
+  "features": ["groups", "rooms", "meals", "rides", "checkin", "tasks", "wrapup"]
 }
 ```
 
 없는 기간·장소·유형은 `null`이다. `spaceId`·`spaceName`은 그 행사를 운영하는 조직이다(#387). 조직 멤버가 아닌 협력자도 어느 조직 행사인지 알 수 있게 둔다. 멤버·다른 행사·연락처는 없다(DEC-060). 감사 로그와 권한 override는 만들지 않는다.
+
+`features`는 그 행사에서 켠 기능의 키다([행사 기능](#행사-기능), DEC-119). 순서는 늘 `groups`, `rooms`, `meals`, `rides`, `checkin`, `tasks`, `wrapup`이고 꺼진 것은 빠진다. 지금은 새 행사가 일곱 기능을 모두 켠 채 만들어진다(#1007에서 유형 추천으로 바뀐다). 복제한 행사는 원래 행사의 기능을 가져온다. 상세·수정·날짜 옮기기·복제 응답이 모두 이 필드를 갖는다.
+
+### 행사 기능
+
+행사마다 켠 기능이다(DEC-119, #1003). 뼈대 메뉴(홈·참가 현황·공지·일정표·운영자·설정)는 기능이 아니라 늘 있다. 키는 `groups`(조 편성), `rooms`(숙소), `meals`(식수 현황), `rides`(차량), `checkin`(현장 체크인·떠남·귀가 확인), `tasks`(준비 업무), `wrapup`(설문·회고)이다.
+
+| 경로 | 뜻 |
+| --- | --- |
+| `GET /api/v1/operator/events/{eventId}/features` | 켠 기능. 유효한 `EVENT_READ` 또는 활성 공간 `OWNER`·`ADMIN` |
+| `PUT /api/v1/operator/events/{eventId}/features/{feature}` | 켠다. 본문 없음 |
+| `DELETE /api/v1/operator/events/{eventId}/features/{feature}` | 끈다. 본문 없음 |
+
+`200`은 세 경로 모두 `{ "features": ["groups", "rooms", …] }`(행사 상세의 `features`와 같은 값)이다.
+
+- 켜고 끄기는 유효한 `EVENT_LIFECYCLE`, 곧 행사 `OWNER`만 한다. 그 밖은 `403 FORBIDDEN`이다.
+- 모르는 키(`schedule`, `notices`, 대문자 포함)는 `400 VALIDATION_FAILED`, 필드 `feature`다.
+- `ARCHIVED` 행사는 `409 EVENT_ARCHIVED`다. `ENDED` 행사는 바꿀 수 있다(끝난 뒤 설문·회고를 켠다).
+- 끄는 것은 켬 표시만 지운다. 조·방·배정·공개본·업무 같은 그 기능의 데이터는 그대로이고 다시 켜면 돌아온다.
+- 이미 켠 것을 켜거나 꺼진 것을 끄면 아무것도 바뀌지 않고 `200`이다. 바뀌면 같은 트랜잭션에서 audit `EVENT_FEATURE_ENABLED`·`EVENT_FEATURE_DISABLED`(`{"feature":"groups"}`)를 남기고 참가자 피드 `home`을 올린다.
+- 참가자 홈 `features.groups`·`rooms`·`rides`는 그 기능이 꺼져 있으면 공개본이 있어도 꺼진다([참가자 홈](#참가자-홈갱신-확인알림)).
 
 ### `GET /api/v1/operator/spaces/{spaceId}/events`
 
@@ -2138,7 +2160,7 @@ CSRF가 필요하다.
 - `event.status`는 `DRAFT`·`ACTIVE`·`ENDED`·`ARCHIVED`다. `startDate`·`endDate`·`place`는 없으면 `null`이다. `timeZone`은 설정 `scene.participant.zone`(기본 `Asia/Seoul`)이다.
 - `participant.name`은 지금 이름이다. `applicationStatus`는 `SUBMITTED` 또는 `NONE`(지금 `SUBMITTED` 신청이 없음)이다. 실제로는 `SUBMITTED` 신청이 없으면 세션 조회가 먼저 `401`이므로(DEC-084 §4) `NONE`은 나오지 않는다.
 - `completionNotice`는 신청서(행사당 하나)의 **지금** 완료 안내 문자열이고 없으면 `null`이다. 모양은 [`PUT …/completion-notice`](#put-apiv1operatoreventseventidformsformidcompletion-notice)와 같고 글자 그대로 그린다.
-- `features`: 행사 유형이 `RETREAT`·`CAMP`면 `schedule`·`notices`·`groups`·`rooms`, 그 밖과 유형 없음은 `schedule`·`notices`만 켠다. `mealOrder`는 유형 기본값으로 켜지 않는다: 식사 순서는 1월 범위 밖이라(DEC-086 보류, 2026-11-20) **1월에는 쓰지 않는다. 키는 응답에 남는다**(늘 `false`). 그와 상관없이 그 영역의 갱신 값(아래 `participant_feed_versions`)이 0보다 크면(무엇이든 공개된 적이 있으면) 켠다. 운영자가 저장하는 값(I5)은 아직 없다.
+- `features`: 행사 유형이 `RETREAT`·`CAMP`면 `schedule`·`notices`·`groups`·`rooms`, 그 밖과 유형 없음은 `schedule`·`notices`만 켠다. `mealOrder`는 유형 기본값으로 켜지 않는다: 식사 순서는 1월 범위 밖이라(DEC-086 보류, 2026-11-20) **1월에는 쓰지 않는다. 키는 응답에 남는다**(늘 `false`). 그와 상관없이 그 영역의 갱신 값(아래 `participant_feed_versions`)이 0보다 크면(무엇이든 공개된 적이 있으면) 켠다. 다만 운영자가 [행사 기능](#행사-기능)에서 `groups`·`rooms`·`rides`를 끄면 그 영역은 위 규칙과 상관없이 꺼진다(DEC-119). #1003 전에 있던 행사는 모든 기능이 켜져 있어 응답이 전과 같다.
 - 전화·숫자 6자리·접근 키·다른 참가자 정보는 없다.
 
 ### `GET /api/v1/participant/updates`

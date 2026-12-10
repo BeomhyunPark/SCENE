@@ -11,6 +11,7 @@ import app.scene.event.EventDetail;
 import app.scene.event.EventType;
 import app.scene.event.OperatorEventCommandService;
 import app.scene.event.copy.mapper.EventCopyMapper;
+import app.scene.event.feature.EventFeatureRepository;
 import app.scene.event.form.FormSetup;
 import app.scene.event.form.OperatorFormService;
 import app.scene.event.lifecycle.EventAccessGate;
@@ -71,6 +72,7 @@ public class EventCopyService {
   private final SpacePlans plans;
   private final AuditLogRepository audit;
   private final JsonMapper json;
+  private final EventFeatureRepository features;
   private final Clock clock;
 
   public EventCopyService(
@@ -84,6 +86,7 @@ public class EventCopyService {
       SpacePlans plans,
       AuditLogRepository audit,
       JsonMapper json,
+      EventFeatureRepository features,
       Clock clock) {
     this.gate = gate;
     this.events = events;
@@ -95,6 +98,7 @@ public class EventCopyService {
     this.plans = plans;
     this.audit = audit;
     this.json = json;
+    this.features = features;
     this.clock = clock;
   }
 
@@ -138,6 +142,8 @@ public class EventCopyService {
       throw new IllegalStateException("event owner was not stored");
     }
     Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+    // DEC-119: the new event uses the same features as the source.
+    features.copy(spaceId, sourceEventId, eventId, actorId, now);
 
     int fields = 0;
     if (sourceForm != null) {
@@ -183,7 +189,8 @@ public class EventCopyService {
     return OperatorEventCommandService.detail(
         events
             .findProfile(eventId)
-            .orElseThrow(() -> new IllegalStateException("event disappeared after it was copied")));
+            .orElseThrow(() -> new IllegalStateException("event disappeared after it was copied")),
+        features);
   }
 
   /**
