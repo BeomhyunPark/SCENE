@@ -7,6 +7,7 @@ import {
   deleteGroup,
   publish,
   readBoard,
+  readPrintout,
   readPublishedGroups,
   renameGroup,
   reorderGroups,
@@ -39,6 +40,11 @@ export const groupHandlers = [
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     return reply(readBoard(String(params.eventId), operator.userId));
+  }),
+  http.get(`${base}/printout`, ({ params }) => {
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    return reply(readPrintout(String(params.eventId), operator.userId));
   }),
   http.get(`${base}/groups/published`, ({ params }) => {
     const operator = currentOperator();

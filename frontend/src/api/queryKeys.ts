@@ -35,6 +35,9 @@ export const queryKeys = {
     ["events", eventId, "check-ins", "roster", query] as const,
   /** Every roster page at once for the 조별 view (#288); under checkIns so a check-in reloads it. */
   checkInRosterAll: (eventId: string) => ["events", eventId, "check-ins", "roster-all"] as const,
+  /** 전날 인쇄본 (J11 #960): published groups and rooms for paper. */
+  printout: (eventId: string) => ["events", eventId, "printout"] as const,
+  publishedSchedulePrint: (eventId: string) => ["events", eventId, "printout", "schedule"] as const,
   publishedGroups: (eventId: string) => ["events", eventId, "groups", "published"] as const,
   groupBoard: (eventId: string) => ["events", eventId, "group-board"] as const,
   /** 숙소 배정판 (G3 #458). */

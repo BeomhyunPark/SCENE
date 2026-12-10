@@ -1,0 +1,87 @@
+/* 전날 인쇄본 (J11 #960) on screen. The paper rules are in printSheets.css. No Figma frame. */
+.print-sheets {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.print-sheets p {
+  margin: 0;
+}
+
+.print-sheets__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.print-sheets__error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.print-sheets__list {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 720px;
+}
+
+.print-block h2 {
+  margin: 0 0 8px;
+  font: var(--scene-heading-m);
+}
+
+.print-block__sub {
+  font: var(--scene-body-m);
+  color: var(--color-fg-muted);
+}
+
+.print-block table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font: var(--scene-body-m);
+}
+
+.print-block th,
+.print-block td {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--color-border-subtle, #e4e4e7);
+  text-align: left;
+  vertical-align: top;
+}
+
+.print-block th {
+  font: var(--scene-label-s);
+  color: var(--color-fg-muted);
+}
+
+.print-block__time {
+  width: 120px;
+  white-space: nowrap;
+}
+
+.print-block__check {
+  width: 48px;
+  text-align: center;
+}
+
+.print-box {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+@media (max-width: 560px) {
+  .print-block th,
+  .print-block td {
+    padding-right: 8px;
+  }
+}
