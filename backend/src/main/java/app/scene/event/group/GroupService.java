@@ -557,6 +557,8 @@ public class GroupService {
    * Puts unassigned people into groups in one write (DEC-103 §8): under the event lock the board
    * must still be at {@code expectedBoardVersion}, otherwise nothing is written ({@code 409
    * CONCURRENT_MODIFICATION} with {@code boardVersion}). Each move is logged like a manual one.
+   * People already in a group (leaders and deputies included) are left out of the plan, so their
+   * group and role never change here.
    */
   @Transactional
   public Assigned placeUnassigned(
@@ -567,12 +569,25 @@ public class GroupService {
     if (current != expectedBoardVersion) {
       throw new SceneException(ErrorCode.CONCURRENT_MODIFICATION, Map.of("boardVersion", current));
     }
-    if (placements.isEmpty()) {
+    // Only people unassigned right now are placed (DEC-112 §6): anyone already in a group, leaders
+    // and deputies above all, keeps their group and role whatever the plan says.
+    Map<UUID, UUID> open = new LinkedHashMap<>();
+    if (!placements.isEmpty()) {
+      for (Assignment assignment :
+          groups.assignments(spaceId, eventId, new ArrayList<>(placements.keySet()))) {
+        if (assignment.groupId() == null) {
+          open.put(assignment.participantId(), placements.get(assignment.participantId()));
+        }
+      }
+    }
+    if (open.isEmpty()) {
       return new Assigned(0, 0, current);
     }
     List<Change> changes = new ArrayList<>();
     for (Map.Entry<UUID, UUID> entry : placements.entrySet()) {
-      changes.add(new Change(entry.getKey(), null, entry.getValue(), null));
+      if (open.containsKey(entry.getKey())) {
+        changes.add(new Change(entry.getKey(), null, entry.getValue(), null));
+      }
     }
     return apply(actorId, spaceId, eventId, changes);
   }

@@ -67,6 +67,7 @@ class GroupHttpIT {
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
+  @Autowired GroupService service;
 
   MockMvc mvc;
 
@@ -682,6 +683,58 @@ class GroupHttpIT {
         .containsExactly("MOVE", "DEPUTY", "MOVE", "LEADER");
     // Auto assignment is now possible (every group has a leader): "청년부" still has none.
     assertThat(after.get("groups").get(1).get("name").asString()).isEqualTo("청년부");
+  }
+
+  @Test
+  void autoAssignNeverMovesOrChangesLeadersAndDeputies() throws Exception {
+    World w = world();
+    UUID l1 = w.participant("가", "010-6400-0001", "94");
+    UUID l2 = w.participant("나", "010-6400-0002", "95");
+    UUID d1 = w.participant("다", "010-6400-0003", "96");
+    UUID d2 = w.participant("라", "010-6400-0004", "97");
+    List<UUID> rest = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      rest.add(w.participant("조원" + i, "010-6400-01" + i + "0", "9" + i));
+    }
+    JsonNode made = json.readTree(created(appoint(w, boardVersion(w), l1, l2)));
+    String g1 = made.get("groups").get(0).get("groupId").asString();
+    String g2 = made.get("groups").get(1).get("groupId").asString();
+    assign(w, change(d1, null, g1), change(d2, null, g2));
+    ok(deputy(w, g1, 1, l1, d1));
+    ok(deputy(w, g2, 1, l2, d2));
+
+    // The screen's 자동 편성 (no AI key in tests: the rule distribution).
+    String body = json.writeValueAsString(Map.of("expectedBoardVersion", boardVersion(w)));
+    JsonNode result = json.readTree(ok(write(post(groupsPath(w) + "/auto-assign"), w.owner, body)));
+    assertThat(result.get("placed").asInt()).isEqualTo(6);
+    assertRoles(w, g1, g2, l1, l2, d1, d2);
+
+    // Even a plan that names them (as a bad model answer could) leaves them where they are.
+    UUID late = w.participant("늦은", "010-6400-0900", "99");
+    Map<UUID, UUID> plan = new java.util.LinkedHashMap<>();
+    plan.put(l1, UUID.fromString(g2));
+    plan.put(d2, UUID.fromString(g1));
+    plan.put(late, UUID.fromString(g1));
+    var written = service.placeUnassigned(w.ownerId, w.eventId, boardVersion(w), plan);
+    assertThat(written.changed()).isEqualTo(1);
+    assertRoles(w, g1, g2, l1, l2, d1, d2);
+    assertThat(item(board(w).get("participants"), late).get("groupId").asString()).isEqualTo(g1);
+  }
+
+  private void assertRoles(World w, String g1, String g2, UUID l1, UUID l2, UUID d1, UUID d2)
+      throws Exception {
+    JsonNode people = board(w).get("participants");
+    for (Object[] row :
+        List.of(
+            new Object[] {l1, g1, true, false},
+            new Object[] {l2, g2, true, false},
+            new Object[] {d1, g1, false, true},
+            new Object[] {d2, g2, false, true})) {
+      JsonNode person = item(people, (UUID) row[0]);
+      assertThat(person.get("groupId").asString()).isEqualTo(row[1]);
+      assertThat(person.get("leader").asBoolean()).isEqualTo(row[2]);
+      assertThat(person.get("deputy").asBoolean()).isEqualTo(row[3]);
+    }
   }
 
   @Test
