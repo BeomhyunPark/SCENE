@@ -5,6 +5,7 @@ import { createQueryClient } from "./api/queryClient";
 import { MockBanner } from "./components/MockBanner";
 import { EventCreate } from "./components/EventCreate";
 import { EventEnd } from "./components/EventEnd";
+import { EventReopen } from "./components/EventReopen";
 import { EventField } from "./components/EventField";
 import { EventMeals } from "./components/EventMeals";
 import { EventHistory } from "./components/EventHistory";
@@ -125,6 +126,7 @@ export function App() {
           <Route path="/events/:eventId/schedule/paste" element={<SchedulePaste />} />
           <Route path="/events/:eventId/schedule/:itemId" element={<EventScheduleItem />} />
           <Route path="/events/:eventId/end" element={<EventEnd />} />
+          <Route path="/events/:eventId/reopen" element={<EventReopen />} />
           <Route path="/events/:eventId/retrospective" element={<EventRetrospective />} />
           <Route path="/events/:eventId/tasks/:taskId" element={<TaskDetail />} />
           <Route path="/events/:eventId/tasks" element={<EventTasks />} />
