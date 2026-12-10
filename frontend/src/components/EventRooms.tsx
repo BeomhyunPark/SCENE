@@ -595,17 +595,17 @@ function Board({
           <div className="event-groups__board-tools">
             {editable && (assignedNow > 0 || board.rooms.length > 0) ? (
               // 위험 동작이라 빨간 글자로 조용히 둔다(docs/design/danger-and-dialog-buttons.md).
-              <Button type="button" variant="danger-text" size={40} disabled={busy} onClick={() => setResetting(true)}>
+              <Button type="button" variant="danger-text" size={32} disabled={busy} onClick={() => setResetting(true)}>
                 배정 초기화
               </Button>
             ) : null}
             {editable && board.rooms.length > 0 ? (
-              <Button type="button" variant="secondary" size={40} disabled={busy || board.publication.unassignedCount === 0} onClick={autoAssign}>
+              <Button type="button" variant="secondary" size={32} disabled={busy || board.publication.unassignedCount === 0} onClick={autoAssign}>
                 자동 배정
               </Button>
             ) : null}
             {editable ? (
-              <LeadingIconButton icon={<PlusIcon />} size={40} aria-label="방 추가" disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
+              <LeadingIconButton icon={<PlusIcon />} aria-label="방 추가" disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
                 방 추가
               </LeadingIconButton>
             ) : null}
