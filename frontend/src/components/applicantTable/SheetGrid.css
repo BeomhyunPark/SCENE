@@ -596,3 +596,15 @@
   top: 3px;
   right: 6px;
 }
+
+/* A free tab's column letters carry the sort arrow and the filter mark next to the menu button. */
+.sheet--free .sheet-table thead th .sheet-head__marks {
+  position: absolute;
+  top: 7px;
+  right: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  color: var(--color-accent);
+}
