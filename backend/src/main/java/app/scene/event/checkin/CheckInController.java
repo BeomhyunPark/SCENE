@@ -39,9 +39,10 @@ public class CheckInController {
       @RequestParam(required = false) String q,
       @RequestParam(required = false) String checkedIn,
       @RequestParam(required = false) String arrival,
+      @RequestParam(required = false) String departure,
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size) {
-    return checkIns.roster(actor(), eventId, q, checkedIn, arrival, page, size);
+    return checkIns.roster(actor(), eventId, q, checkedIn, arrival, departure, page, size);
   }
 
   @GetMapping(BASE + "/check-in-logs")

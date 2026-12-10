@@ -68,6 +68,14 @@ public final class AuditActions {
   public static final String CHECKIN_CANCELLED = "CHECKIN_CANCELLED";
 
   /**
+   * Departure record and cancel (#964, DEC-113). Details are {@code departureId}, {@code
+   * participantId}, {@code method} (null on cancel), and {@code reason} (null on record).
+   */
+  public static final String DEPARTURE_RECORDED = "DEPARTURE_RECORDED";
+
+  public static final String DEPARTURE_CANCELLED = "DEPARTURE_CANCELLED";
+
+  /**
    * Applicant CSV download (#233). Detail is {@code count}, the number of applicant rows. The event
    * and actor are the row's own columns. No answer, name or phone (DEC-055).
    */

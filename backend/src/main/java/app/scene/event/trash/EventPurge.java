@@ -21,7 +21,9 @@ final class EventPurge {
           "applications",
           "fields",
           "forms",
-          // Check-in, groups, rooms.
+          // Check-in, departure, groups, rooms.
+          "departure_logs",
+          "departures",
           "checkin_logs",
           "checkins",
           "group_assignment_logs",
