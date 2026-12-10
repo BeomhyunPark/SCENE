@@ -210,8 +210,8 @@ There are no `raised-md` or `shadow/overlay` tokens.
 | Danger Outline | `bg/surface`, `danger/fg` stroke + label | `danger/bg` | `danger/bg` | `bg/surface`, `border/default`, `text/disabled` | – |
 
 **Buttons changed in code and in the Figma master together (2026-12-10 사용자 결정, #913).** The owner found the dark-grey Secondary outline heavy and the button heights uneven, compared overrides on the running app and chose A-2 (teal accent) everywhere plus A-3 (tool bundle) on the 참가 현황 toolbar only. The Figma master (560:3875) was updated the same day (2026-12-10) to match; token names below are the Figma variable names.
-- **Height: two control heights only (2026-12-10 사용자 결정, #913).** `--scene-control-height` 36 and `--scene-control-height-s` 28 in `tokens.css`; see the control size rule below. `Button size` keeps its values: 48 and 40 draw 36, 32 draws 28. Height comes from `height`/`min-height` only, no vertical padding, so `Button`, `IconButton` and `Select` line up (the old master padding made code buttons 43 and 35 tall — e.g. 준비 업무 `‹ 오늘 ›`). Horizontal padding: 36 → 14, 28 → 10.
-- **Minimum width:** 64 at 36, 48 at 28, so one-word labels (저장, 삭제) are not narrow pills. Icon-only buttons stay square (36×36, 28×28).
+- **Height: two control heights only (2026-12-10 사용자 결정, #913).** `--scene-control-height` 32 and `--scene-control-height-s` 28 in `tokens.css`; see the control size rule below. `Button size` keeps its values: 48 and 40 draw 32 (the base), 32 draws 28. Height comes from `height`/`min-height` only, no vertical padding, so `Button`, `IconButton` and `Select` line up (the old master padding made code buttons 43 and 35 tall — e.g. 준비 업무 `‹ 오늘 ›`). Horizontal padding: 32 → 12, 28 → 10.
+- **Minimum width:** 56 at 32, 48 at 28, so one-word labels (저장, 삭제) are not narrow pills. Icon-only buttons stay square (32×32, 28×28).
 - **Label Bold 700:** `--scene-body-m-strong` (14/21, SCENE/Body/M-Strong) at every size, instead of Medium 500. The comparison mock-up said 600, but only Noto Sans KR 400/500/700 are loaded, so what the owner saw and chose was 700.
 - **Secondary:** border `border/button` (light teal, not `border/control`), shadow `0 1px 2px shadow/button`, icon `accent`, label `text/primary`. Hover: border `border/selected` + fill `bg/button-hover`; Pressed: `border/selected` + `bg/brand-subtle`. Disabled drops the shadow. `IconButton` Secondary is the same.
 - **Primary** adds `0 1px 3px shadow/button-primary` when enabled. **Danger Outline** uses `border/button-danger` (light red) with a light shadow; Hover keeps the `danger/fg` stroke.
@@ -230,19 +230,19 @@ Secondary Pressed uses `border/control`, following the outline rule in §2. The 
 **States with no design:** Hover, Pressed, Focus and Loading on size-32 Label buttons, and Hover, Focus and Loading on Icon-only buttons. **Derive them from the same Type's size-40 state:** same bg, border and text tokens; focus ring `focus/ring` 2px with a 2px offset; Loading replaces the label or icon with the spinner and keeps the button width.
 
 **Layout rules**
-- **Control size rule (2026-12-10 사용자 결정, #913) — one rule on every screen (operator, 현장, public, participant; desktop and phone):**
+- **Control size rule (2026-12-10 사용자 결정, #913) — one rule on every screen (operator, 현장, public, participant; desktop and phone). The base was 36 for a moment and was lowered to 32 the same day:**
 
   | Token | Value | Where |
   | --- | --- | --- |
-  | `--scene-control-height` | 36px | Every button (primary, secondary, danger, text), icon button, text input, search field, select, stepper, date field |
+  | `--scene-control-height` | 32px | Every button (primary, secondary, danger, text), icon button, text input, search field, select, stepper, date field |
   | `--scene-control-height-s` | 28px | Dense spots: buttons inside table and list rows, chips and filter chips, the inner cells of 월/목록 and the row-density toggle, spreadsheet toolbar, 조 card menu |
   | `--scene-control-radius` | 8px | Radius (chips 999) |
 
-  No other heights: the former 48 (phones, `block`, 공지 쓰기, 일정 상세), 52 (현장 운영 search and QR), 50 (참가자 입구), 44 and 43 are gone; `block` only fills the width on a phone. Controls side by side in one row are the same height. To change the size, edit the token line in `tokens.css`. Label 14px Bold 700; side padding about 14px; minimum width 64 (28: 48).
+  No other heights: the former 48 (phones, `block`, 공지 쓰기, 일정 상세), 52 (현장 운영 search and QR), 50 (참가자 입구), 44 and 43 are gone; `block` only fills the width on a phone. Controls side by side in one row are the same height. To change the size, edit the token line in `tokens.css`. Label 14px Bold 700; side padding about 12px; minimum width 56 (28: 48). Section-header buttons such as 숙소 자동 배정·방 추가 and 조 편성 조장 정하기·조 추가 stay small (28) by the owner's choice, and the buttons beside them in that row are 28 too.
   **Touch:** the visible size stays the same on a phone; under `@media (pointer: coarse)` buttons and selects extend their hit area 4px up and down with an invisible `::after` (chips by 4px too, so rows 8px apart do not overlap; icon buttons keep their 44px area).
   **Not covered:** textarea, the checkbox/radio/switch glyphs, table cells, tab bars, the sidebar and bottom navigation, card-type choices (일정표 day cards), inline title editors (업무 제목), the sheet formula bar, and the public landing hero button (`PublicHome`, pinned by its own test). Measured before/after in `docs/captures/913-button-unify/audit.md`.
-- **Sizes (superseded 2026-12-10 by the rule above):** dialog footers use the same 36.
-- **Dialogs:** 32px padding (24 on mobile), left-aligned title and body, right-aligned footer with a 12px gap. Mobile footers stack full-width (control height 36, #913).
+- **Sizes (superseded 2026-12-10 by the rule above):** dialog footers use the same 32.
+- **Dialogs:** 32px padding (24 on mobile), left-aligned title and body, right-aligned footer with a 12px gap. Mobile footers stack full-width (control height 32, #913).
 - **3-button footer:** primary on the right, secondary to its left, the tertiary text action on the left, with a spacer between (e.g. 638:36465, 816:44664).
 - **Icon-only buttons need an `aria-label`.** Never ship the master default '버튼'. Names already used: 조 메뉴, 이전 달 / 다음 달, 이전 페이지 / 다음 페이지, 닫기.
 - **Selected** is a persistent open or active state (e.g. column menu open, 1799:87479); **Pressed** is transient press feedback.
