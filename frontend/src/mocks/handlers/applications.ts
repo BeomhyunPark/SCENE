@@ -81,7 +81,8 @@ export const applicationHandlers = [
     if (!eventById(eventId)) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
     const gate = requireEventRead(eventId, operator.userId);
     if (gate) return problem(gate.status, gate.code, { detail: "hidden" });
-    return HttpResponse.json(applicationSummary(eventId));
+    // #1033: the counts for EVENT_READ, the carpool and mobility names only with PARTICIPANT_READ.
+    return HttpResponse.json(applicationSummary(eventId, requireApplicantRead(eventId, operator.userId) === null));
   }),
 
   // 참가 현황 table (#308), shaped like ApplicationTableController. EVENT_READ or a space
