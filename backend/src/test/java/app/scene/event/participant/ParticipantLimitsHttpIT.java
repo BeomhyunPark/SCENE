@@ -162,7 +162,7 @@ class ParticipantLimitsHttpIT {
                         write(
                             post("/api/v1/operator/spaces/" + spaceId + "/events"),
                             owner,
-                            "{\"name\":\"행사\"}"),
+                            "{\"name\":\"행사\",\"startDate\":\"2060-03-01\",\"endDate\":\"2060-03-03\"}"),
                         201))
                 .get("eventId")
                 .asString());

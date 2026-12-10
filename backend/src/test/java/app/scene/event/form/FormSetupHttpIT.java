@@ -647,6 +647,11 @@ class FormSetupHttpIT {
   }
 
   private void open(Held event, String formPath) throws Exception {
+    // Opening needs both event dates (#907). A case that set none gets a period here.
+    jdbc.update(
+        "UPDATE events SET start_date = COALESCE(start_date, DATE '2060-03-01'),"
+            + " end_date = COALESCE(end_date, DATE '2060-03-03') WHERE id = ?",
+        event.eventId);
     ok(
         write(
             post("/api/v1/operator/events/" + event.eventId + "/activate"),
