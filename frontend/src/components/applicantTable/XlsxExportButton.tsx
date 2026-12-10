@@ -42,7 +42,7 @@ export function XlsxExportButton({
     <>
       <Button
         type="button"
-        variant="tertiary"
+        variant="secondary"
         size={40}
         disabled={count === 0}
         onClick={() => {
