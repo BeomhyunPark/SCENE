@@ -754,7 +754,8 @@ function Board({
             ) : null}
             {editable ? (
               // 조장 정하기 (DEC-112): 조장을 여러 명 임명하면 조가 하나씩 생긴다. 조장·부조장은 여기서만 바꾼다.
-              <Button type="button" variant="secondary" size={40} disabled={busy} onClick={() => setLeaderSheet(true)}>
+              // 구역 머리줄 버튼은 작게(28) 둔다(#913, 사용자 결정): 같은 줄의 조 추가와 같은 높이.
+              <Button type="button" variant="secondary" size={32} disabled={busy} onClick={() => setLeaderSheet(true)}>
                 조장 정하기
               </Button>
             ) : null}

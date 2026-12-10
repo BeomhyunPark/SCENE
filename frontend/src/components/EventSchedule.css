@@ -279,9 +279,9 @@ a.event-schedule__row:hover {
 .event-schedule__input {
   box-sizing: border-box;
   width: 100%;
-  /* 컨트롤 높이 (#913): 6 + 줄 21 + 6 + 테두리 2 = 35라 높이는 min-height가 정한다. */
+  /* 컨트롤 높이 (#913): 4 + 줄 21 + 4 + 테두리 2 = 31이라 높이는 min-height가 정한다. */
   min-height: var(--scene-control-height);
-  padding: 6px 12px;
+  padding: 4px 12px;
   border: 1px solid var(--color-border-field);
   border-radius: 8px;
   background: var(--color-bg-surface);

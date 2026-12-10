@@ -162,7 +162,7 @@ describe("tokens", () => {
     }
 
     // 컨트롤 높이는 두 단계 토큰 (#913): 다크에서 바꾸지 않는다.
-    expect(light).toMatch(/--scene-control-height:\s*36px;/);
+    expect(light).toMatch(/--scene-control-height:\s*32px;/);
     expect(light).toMatch(/--scene-control-height-s:\s*28px;/);
     expect(dark).not.toContain("--scene-control-height");
 

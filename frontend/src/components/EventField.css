@@ -115,7 +115,8 @@
 
 .event-field__search-icon {
   position: absolute;
-  top: 8px;
+  /* 칸 높이에 맞춰 세로 가운데 (#913). */
+  top: calc((var(--scene-control-height) - 20px) / 2);
   left: 14px;
   pointer-events: none;
 }

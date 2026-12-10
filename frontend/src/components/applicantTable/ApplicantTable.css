@@ -648,11 +648,11 @@ th[aria-sort="descending"] .roster__arrow {
   font: var(--scene-body-m);
 }
 
-/* 옆 선택 칸·AI 버튼과 같은 높이(36)·글자(body-m): 바깥 테두리 2 + 안쪽 여백 6 + 칸 28 (#913). */
+/* 옆 선택 칸·AI 버튼과 같은 높이(32)·글자(body-m): 바깥 테두리 2 + 안쪽 여백 2 + 칸 28 (#913). */
 .roster__segmented {
   box-sizing: border-box;
   display: inline-flex;
-  padding: 3px;
+  padding: 1px;
   border: 1px solid var(--color-border-default);
   border-radius: 8px;
   background: var(--color-bg-canvas);

@@ -35,17 +35,17 @@
 }
 
 /*
- * 컨트롤 높이는 두 단계뿐이다 (#913, 2026-12-10 사용자 결정): 기본 --scene-control-height(36), 촘촘한 자리
+ * 컨트롤 높이는 두 단계뿐이다 (#913, 2026-12-10 사용자 결정): 기본 --scene-control-height(32), 촘촘한 자리
  * --scene-control-height-s(28). 값은 tokens.css 한 곳에서 바꾼다. 세로 여백 없이 높이로만 정한다.
  * `size` prop은 그대로 두고 48·40 → 기본, 32 → 작게로 그린다. 글자는 어느 크기나 14px 굵게(body-m-strong).
  * 손가락 화면에서도 보이는 크기는 같고, 누르는 자리만 아래 pointer: coarse 규칙으로 넓힌다.
  */
 .scene-button--size-48,
 .scene-button--size-40 {
-  min-width: 64px;
+  min-width: 56px;
   height: var(--scene-control-height);
   min-height: var(--scene-control-height);
-  padding: 0 14px;
+  padding: 0 12px;
   gap: 6px;
 }
 

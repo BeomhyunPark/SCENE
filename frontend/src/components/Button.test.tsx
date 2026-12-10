@@ -49,9 +49,9 @@ describe("Button", () => {
 
   it("draws only two control heights from the size tokens, with a minimum width (#913)", () => {
     expect(buttonCss).toMatch(/\.scene-button\s*\{[^}]*font:\s*var\(--scene-body-m-strong\);/);
-    // size 48·40 → 기본(36), size 32 → 작게(28). 숫자는 tokens.css 한 곳에만 있다.
+    // size 48·40 → 기본(32), size 32 → 작게(28). 숫자는 tokens.css 한 곳에만 있다.
     expect(buttonCss).toMatch(
-      /\.scene-button--size-48,\s*\.scene-button--size-40\s*\{[^}]*min-width:\s*64px;[^}]*height:\s*var\(--scene-control-height\);/,
+      /\.scene-button--size-48,\s*\.scene-button--size-40\s*\{[^}]*min-width:\s*56px;[^}]*height:\s*var\(--scene-control-height\);/,
     );
     expect(buttonCss).toMatch(/\.scene-button--size-32\s*\{[^}]*min-width:\s*48px;[^}]*height:\s*var\(--scene-control-height-s\);/);
     expect(buttonCss).not.toMatch(/min-height:\s*(32|40|48)px/);
