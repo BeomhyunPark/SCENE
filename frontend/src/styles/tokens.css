@@ -111,6 +111,24 @@
   --color-group-over-capacity-border: #b42318;
   --color-group-over-capacity-count: #b42318;
 
+  /* 준비 업무 막대의 주 담당자 색 (#936). 행사 기간 틴트(bg-brand-subtle)·위험 색과 구분되는 7색과 담당자 없음. */
+  --color-task-owner-1-bg: #e3ecfc;
+  --color-task-owner-1-fg: #2a55b0;
+  --color-task-owner-2-bg: #efe7fb;
+  --color-task-owner-2-fg: #6a3fb5;
+  --color-task-owner-3-bg: #fbe6f1;
+  --color-task-owner-3-fg: #a3306e;
+  --color-task-owner-4-bg: #fde8d8;
+  --color-task-owner-4-fg: #a14a0c;
+  --color-task-owner-5-bg: #faefb8;
+  --color-task-owner-5-fg: #7d6200;
+  --color-task-owner-6-bg: #e2f3e1;
+  --color-task-owner-6-fg: #2b6b2f;
+  --color-task-owner-7-bg: #ece4de;
+  --color-task-owner-7-fg: #5e4636;
+  --color-task-owner-none-bg: #e2e8ea;
+  --color-task-owner-none-fg: #52646a;
+
   --color-overlay-scrim: rgb(11 26 30 / 48%);
   --color-shadow-raised-sm: rgb(11 26 30 / 8%);
   --color-shadow-popover: rgb(11 26 30 / 14%);
@@ -244,6 +262,24 @@
   --color-drop-over-capacity-bg: #42201c;
   --color-group-over-capacity-border: #ff8a7f;
   --color-group-over-capacity-count: #ff8a7f;
+
+  /* 준비 업무 막대의 주 담당자 색 (#936). */
+  --color-task-owner-1-bg: #1c2a46;
+  --color-task-owner-1-fg: #9db8ff;
+  --color-task-owner-2-bg: #2c2142;
+  --color-task-owner-2-fg: #c4a6f5;
+  --color-task-owner-3-bg: #3b1f30;
+  --color-task-owner-3-fg: #f29bc8;
+  --color-task-owner-4-bg: #3d2414;
+  --color-task-owner-4-fg: #f5a86b;
+  --color-task-owner-5-bg: #352c0e;
+  --color-task-owner-5-fg: #e6c25a;
+  --color-task-owner-6-bg: #15301a;
+  --color-task-owner-6-fg: #7fcf86;
+  --color-task-owner-7-bg: #33271d;
+  --color-task-owner-7-fg: #d4b08c;
+  --color-task-owner-none-bg: #2c383c;
+  --color-task-owner-none-fg: #a9b8bb;
 
   --color-overlay-scrim: rgb(0 0 0 / 60%);
   --color-shadow-raised-sm: rgb(0 0 0 / 30%);
