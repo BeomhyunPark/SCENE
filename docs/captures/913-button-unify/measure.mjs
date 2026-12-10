@@ -14,7 +14,8 @@ const SCREENS = [
   ["notices", `/events/${EVENT}/notices`], ["notice-new", `/events/${EVENT}/notices/new`], ["event-new", "/events/new"],
   ["event-settings", `/events/${EVENT}/settings`], ["org-plan", "/organization/plan"], ["org-members", "/organization/members"],
   ["history", `/events/${EVENT}/history`], ["home", `/events/${EVENT}`], ["operators", `/events/${EVENT}/operators`],
-  ["meals", `/events/${EVENT}/meals`], ["events", "/events"],
+  ["meals", `/events/${EVENT}/meals`], ["events", "/events"], ["notice-new", `/events/${EVENT}/notices/new`],
+  ["task-new", `/events/${EVENT}/tasks?new=1`], ["participant-new", `/events/${EVENT}/participants/new`], ["participate", "/participate"],
 ];
 const browser = await pw.chromium.launch();
 const report = {};
@@ -56,7 +57,18 @@ for (const [sz, opts] of Object.entries({ m: { viewport: { width: 390, height: 8
         if (r.right > innerWidth + 1) problems.push(`offscreen: ${text}`);
       }
       if (document.documentElement.scrollWidth > innerWidth + 1) problems.push(`page scrolls sideways: ${document.documentElement.scrollWidth}`);
-      return { shapes, problems };
+      // 입력 칸·선택 칸·칩의 기본 테두리 색(포커스 없는 상태). 체크박스·라디오는 따로 센다.
+      const fields = {};
+      for (const el of document.querySelectorAll("input, textarea, .scene-select__trigger, [class*='chip'], [class*='__filter']")) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0 || el === document.activeElement) continue;
+        const cs = getComputedStyle(el);
+        if (cs.borderTopStyle === "none" || cs.borderTopWidth === "0px") continue;
+        const kind = el.type === "checkbox" || el.type === "radio" ? el.type : el.readOnly ? "readonly" : el.tagName === "INPUT" || el.tagName === "TEXTAREA" ? "input" : el.classList.contains("scene-select__trigger") ? "select" : "chip";
+        const key = `${kind} ${cs.borderTopColor} ${(el.className || "").toString().split(" ")[0]}`;
+        fields[key] = (fields[key] || 0) + 1;
+      }
+      return { shapes, problems, fields };
     });
   }
   await ctx.close();

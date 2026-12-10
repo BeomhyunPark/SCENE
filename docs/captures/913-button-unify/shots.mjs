@@ -67,11 +67,38 @@ for (const [sz, opts] of Object.entries(sizes)) {
   await page.locator("form button[type=submit]").last().click();
   await page.waitForURL(/\/events\//);
   await page.waitForTimeout(800);
+  const go = (to) => page.evaluate((path) => { history.pushState({}, "", path); dispatchEvent(new PopStateEvent("popstate")); }, to);
   for (const [name, p] of SCREENS) {
     if (!want(name)) continue;
     const path = p === "ITEM" ? `/events/${EVENT}/schedule/${itemId}` : p;
-    await page.evaluate((to) => { history.pushState({}, "", to); dispatchEvent(new PopStateEvent("popstate")); }, path);
+    await go(path);
     await shot(name);
+  }
+  // 참가 현황 필터 패널(선택 칸 40·둥글기 8 확인): 첫 열 머리 메뉴를 연다.
+  if (want("participants-filter")) {
+    await go(`/events/${EVENT}/participants`);
+    await page.waitForTimeout(900);
+    const menu = page.locator(".sheet-head__menu").first();
+    if (await menu.count()) {
+      await menu.click();
+      await page.waitForTimeout(400);
+      const filter = page.getByRole("menuitem", { name: /필터/ }).first();
+      if (await filter.count()) await filter.click();
+    }
+    await shot("participants-filter");
+  }
+  // 공개 신청서(/apply)와 참가자 입구(/participate): 입력 칸만 함께 바뀌고 버튼 모양은 그대로.
+  if (want("apply") || want("participate")) {
+    const formId = await page.evaluate(async (EVENT) => {
+      const h = { "content-type": "application/json", "X-XSRF-TOKEN": "dev-csrf" };
+      const list = await (await fetch(`/api/v1/operator/events/${EVENT}/forms`)).json();
+      let id = list.items?.[0]?.formId;
+      if (!id) id = (await (await fetch(`/api/v1/operator/events/${EVENT}/forms`, { method: "POST", headers: h, body: "{}" })).json()).formId;
+      await fetch(`/api/v1/operator/events/${EVENT}/forms/${id}`, { method: "PATCH", headers: h, body: JSON.stringify({ acceptingApplications: true }) });
+      return id;
+    }, EVENT);
+    if (want("apply")) { await go(`/apply/${EVENT}/${formId}`); await shot("apply"); }
+    if (want("participate")) { await go("/participate"); await shot("participate"); }
   }
   await ctx.close();
 }
