@@ -711,6 +711,12 @@ describe("조원 명단 공개 switch (F3 #453, DEC-083 §2)", () => {
     expect(within(roster()).queryByRole("switch")).not.toBeInTheDocument();
   });
 
+  it("is read-only on an ended event, as on an archived one (#906)", async () => {
+    await openAs(0, "ENDED");
+    expect(await within(roster()).findByText("종료된 행사라 바꿀 수 없어요.", {}, WAIT)).toBeInTheDocument();
+    expect(within(roster()).queryByRole("switch")).not.toBeInTheDocument();
+  });
+
   it("is read-only on an archived event", async () => {
     await openAs(0, "ARCHIVED");
     expect(await within(roster()).findByText("보관된 행사라 바꿀 수 없어요.", {}, WAIT)).toBeInTheDocument();
