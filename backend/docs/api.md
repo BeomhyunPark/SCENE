@@ -2671,16 +2671,17 @@ CSRF가 필요하다.
 | 행사 상태 | 체크인·취소 |
 |---|---|
 | `DRAFT` | `409 INVALID_STATE_TRANSITION`, 확장 필드 `eventStatus` |
-| `ACTIVE` | 행사 첫날부터 가능(아래) |
+| `ACTIVE` | 행사 기간 안에서만 가능(아래) |
 | `ENDED` | `409 EVENT_ENDED` |
 | `ARCHIVED` | `409 EVENT_ARCHIVED` |
 
-**행사 첫날부터 ([#901](https://github.com/BeomhyunPark/SCENE/issues/901), DEC-071 Follow-up 2026-12-09).** `ACTIVE`여도 오늘(Asia/Seoul)이 행사 시작일(`startDate`) 전이면 체크인·취소는 `409 INVALID_STATE_TRANSITION`이다. 시작일 자정(행사 시간대)부터 열린다. 상태 검사 바로 다음, 같은 "행사 상태" 자리에서 본다.
+**행사 기간 안에서만 ([#901](https://github.com/BeomhyunPark/SCENE/issues/901), DEC-071 Follow-up 2026-12-09).** `ACTIVE`여도 오늘(Asia/Seoul)이 행사 시작일(`startDate`) 전이거나 종료일(`endDate`)이 지났으면 체크인·취소는 `409 INVALID_STATE_TRANSITION`이다. 시작일 자정(행사 시간대)부터 열리고 종료일 다음 날 자정에 닫힌다(신청서의 종료일 경계와 같다). 종료일이 없으면 종료 쪽 제한은 없다. 상태 검사 바로 다음, 같은 "행사 상태" 자리에서 본다.
 
 | 경우 | 확장 필드 |
 |---|---|
 | 시작일 전 | `reason: BEFORE_START_DATE`, `startDate: "2027-01-22"` |
 | 시작일 없음 | `reason: NO_START_DATE` |
+| 종료일 지남 | `reason: AFTER_END_DATE`, `endDate: "2027-01-24"` |
 
 판정은 `event/checkin/CheckInDay` 한 곳이다. [현황](#get-apiv1operatoreventseventidcheck-inssummary)의 `dateBlock`이 같은 값이라 화면은 날짜를 따로 계산하지 않는다. 참가자 QR(`GET /api/v1/participant/check-in`)은 바뀌지 않는다. `ACTIVE`면 행사일 전에도 `AVAILABLE`이다(#549, 미리 받아 두기).
 
@@ -2748,7 +2749,7 @@ CSRF가 필요하다.
 
 `total`은 `SUBMITTED` 신청이 있는 참가자 수다. `checkedIn`은 그중 `CHECKED_IN`인 수다. 취소는 미완료다.
 
-`startDate`는 행사 시작일(없으면 `null`)이다. `dateBlock`(#901)은 `ACTIVE` 행사가 날짜 때문에 지금 체크인을 받지 않는 이유 `BEFORE_START_DATE`·`NO_START_DATE`이고, 받으면 `null`이다. 체크인·취소가 돌려줄 `409`의 `reason`과 같은 값이다. `ACTIVE`가 아니면 늘 `null`이고 그때는 `eventStatus`를 본다. 화면은 `BEFORE_START_DATE`면 `startDate`로 "○월 ○일부터 체크인할 수 있어요"를 보인다.
+`startDate`는 행사 시작일(없으면 `null`)이다. `dateBlock`(#901)은 `ACTIVE` 행사가 날짜 때문에 지금 체크인을 받지 않는 이유 `BEFORE_START_DATE`·`NO_START_DATE`·`AFTER_END_DATE`이고, 받으면 `null`이다. 체크인·취소가 돌려줄 `409`의 `reason`과 같은 값이다. `ACTIVE`가 아니면 늘 `null`이고 그때는 `eventStatus`를 본다. 화면은 `BEFORE_START_DATE`면 `startDate`로 "○월 ○일부터 체크인할 수 있어요"를, `AFTER_END_DATE`면 "행사 기간이 끝나 체크인할 수 없어요"를 보인다.
 
 **도착 예정 (E4 [#456](https://github.com/BeomhyunPark/SCENE/issues/456), DEC-089 Follow-up, 더하기만).** 응답에 `arrival`이 더해진다. 현장 운영 화면(2026-11-26부터, DEC-089 Follow-up 현장 운영)은 `coming`으로 "도착 예정" 수를, 명단 항목의 `arrival.status`(`COMING`이면 도착 예정, 그 밖의 미체크인은 미도착)와 `slot`(도착 예정 줄의 "2일차 저녁")을 쓰고, 도착 예정 거르기에 `arrival=COMING` 쿼리를 쓴다. `nextMeal`·`overdue`·`passed`·`unknown`은 화면이 쓰지 않는다.
 
