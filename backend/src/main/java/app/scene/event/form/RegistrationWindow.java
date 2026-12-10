@@ -76,13 +76,12 @@ public final class RegistrationWindow {
   }
 
   /**
-   * Applicants may change their application: an ACTIVE event before its end date passes, with the
-   * "신청 수정 받기" switch on. The registration period is not used (DEC-095 §6).
+   * Applicants may change their application: an event that has not ended (DRAFT or ACTIVE, DEC-111
+   * §2) before its end date passes, with the "신청 수정 받기" switch on. The registration period is not
+   * used (DEC-095 §6).
    */
   public static boolean editsOpen(EventLocation event, boolean acceptingEdits, Instant now) {
-    return "ACTIVE".equals(event.lifecycleStatus())
-        && acceptingEdits
-        && !pastEndDate(event.endDate(), now);
+    return !ended(event.lifecycleStatus()) && acceptingEdits && !pastEndDate(event.endDate(), now);
   }
 
   /** {@code +09:00} wire form, or null. */

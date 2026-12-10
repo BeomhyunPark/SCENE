@@ -13,12 +13,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The signed-in participant's QR value (#283, DEC-071). The event state decides first: {@code
- * DRAFT} is {@code NOT_STARTED}, {@code ENDED} and {@code ARCHIVED} are {@code ENDED}. In an {@code
- * ACTIVE} event a participant without a SUBMITTED application is {@code NOT_ELIGIBLE}. Only {@code
- * AVAILABLE} carries the value, recomputed by {@link CheckInCodes} and never stored. With no
- * configured secret an {@code AVAILABLE} answer would carry no usable value, so it is {@code 404
- * RESOURCE_NOT_FOUND}, the same answer operator QR check-in gives. Nothing here writes audit or
- * logs the value.
+ * ENDED} and {@code ARCHIVED} are {@code ENDED}. In a {@code DRAFT} or {@code ACTIVE} event
+ * (DEC-111 §2: the QR shows from the application on, scanning waits for the event to start) a
+ * participant without a SUBMITTED application is {@code NOT_ELIGIBLE}. Only {@code AVAILABLE}
+ * carries the value, recomputed by {@link CheckInCodes} and never stored. With no configured secret
+ * an {@code AVAILABLE} answer would carry no usable value, so it is {@code 404 RESOURCE_NOT_FOUND},
+ * the same answer operator QR check-in gives. Nothing here writes audit or logs the value.
  */
 @Service
 public class ParticipantCheckInService {
@@ -59,9 +59,9 @@ public class ParticipantCheckInService {
 
   private static String status(String lifecycle, boolean submitted) {
     return switch (lifecycle) {
-      case "DRAFT" -> ParticipantCheckIn.NOT_STARTED;
       case "ENDED", "ARCHIVED" -> ParticipantCheckIn.ENDED;
-      case "ACTIVE" -> submitted ? ParticipantCheckIn.AVAILABLE : ParticipantCheckIn.NOT_ELIGIBLE;
+      case "DRAFT", "ACTIVE" ->
+          submitted ? ParticipantCheckIn.AVAILABLE : ParticipantCheckIn.NOT_ELIGIBLE;
       default -> throw new IllegalStateException("unknown event status " + lifecycle);
     };
   }

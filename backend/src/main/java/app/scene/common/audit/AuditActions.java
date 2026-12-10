@@ -23,6 +23,15 @@ public final class AuditActions {
   public static final String EVENT_RESTORED = "EVENT_RESTORED";
   public static final String EVENT_PURGED = "EVENT_PURGED";
 
+  /**
+   * An ACTIVE event went back to DRAFT without a lifecycle command (DEC-111, #919): its start date
+   * moved past today ({@code cause} {@code START_DATE_MOVED}, {@code startDate} {@code from}/{@code
+   * to}, {@code checkInsCancelled}), or the #917 migration put back an event whose first day had
+   * not come ({@code cause} {@code MIGRATION_917}, {@code from}, {@code to}). Shown in the event
+   * history.
+   */
+  public static final String EVENT_RETURNED_TO_DRAFT = "EVENT_RETURNED_TO_DRAFT";
+
   /** Details carry the new version only. The retrospective text is never audited. */
   public static final String EVENT_RETROSPECTIVE_UPDATED = "EVENT_RETROSPECTIVE_UPDATED";
 
