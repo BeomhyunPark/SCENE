@@ -101,6 +101,18 @@ public final class AuditActions {
   public static final String APPLICATIONS_EXPORTED = "APPLICATIONS_EXPORTED";
 
   /**
+   * Name tags opened for printing (#963, #990, DEC-119). Detail is {@code count}, the number of
+   * tags the answer carried. No name.
+   */
+  public static final String NAME_TAGS_READ = "NAME_TAGS_READ";
+
+  /**
+   * The event's name-tag template saved (#990, DEC-119 Follow-up). Detail is {@code version}, the
+   * new version. Not the template.
+   */
+  public static final String NAME_TAG_TEMPLATE_UPDATED = "NAME_TAG_TEMPLATE_UPDATED";
+
+  /**
    * The applicant table sent phone answers (#308). Detail is {@code count}, the number of applicant
    * rows. No number or name. Stand-in for the {@code CONTACT_VIEW} privacy log until it is built.
    */
