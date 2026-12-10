@@ -6009,5 +6009,5 @@ SCENE의 원래 취지는 "행사에 필요한 최소 기능으로 시작해 필
 
 ### Consequences
 
-- 서버(#1003·#1004): Flyway `V53__event_features.sql`, `event/feature` 패키지(`GET·PUT·DELETE …/features`), 행사 상세 `features`, `ParticipantFeatures`가 저장값을 먼저 본다, 복제가 기능을 가져온다, 휴지통 영구 삭제 목록에 `event_features`.
+- 서버(#1003·#1004): Flyway `V54__event_features.sql`, `event/feature` 패키지(`GET·PUT·DELETE …/features`), 행사 상세 `features`, `ParticipantFeatures`가 저장값을 먼저 본다, 복제가 기능을 가져온다, 휴지통 영구 삭제 목록에 `event_features`.
 - 화면: #1005(메뉴 뼈대), #1006(기능 더하기), #1007(유형 추천).
