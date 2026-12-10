@@ -9,22 +9,27 @@ const ROW_PAD = 12;
 export type Measure = (text: string) => number;
 
 /**
- * Text width in px for the font of `el`. Canvas when the browser has one, else a rough
- * per-character estimate (wide letters count as a full em) so tests and old browsers still get a size.
+ * Text width in px for the font of `el`. A hidden element with that font when there is a page to
+ * lay it out on (canvas text came out a few px narrower than the web font drawn in the cells, so a
+ * fitted column still ended in "…"), else a rough per-character estimate (wide letters count as a
+ * full em) so tests still get a size. Measure synchronously: the element goes after this task.
  */
 export function textMeasure(el: Element | null): Measure {
   const style = el ? getComputedStyle(el) : null;
   const size = Number.parseFloat(style?.fontSize ?? "") || 14;
   const estimate: Measure = (text) => [...text].reduce((sum, ch) => sum + (/[ -~]/.test(ch) ? size * 0.55 : size), 0);
-  try {
-    if (!style || /jsdom/i.test(navigator.userAgent)) return estimate;
-    const context = document.createElement("canvas").getContext("2d");
-    if (!context) return estimate;
-    context.font = style.font;
-    return (text) => context.measureText(text).width;
-  } catch {
-    return estimate;
-  }
+  if (!style || /jsdom/i.test(navigator.userAgent)) return estimate;
+  const probe = document.createElement("span");
+  probe.setAttribute("aria-hidden", "true");
+  probe.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;";
+  probe.style.font = style.font;
+  probe.style.letterSpacing = style.letterSpacing;
+  document.body.appendChild(probe);
+  setTimeout(() => probe.remove(), 0);
+  return (text) => {
+    probe.textContent = text;
+    return probe.getBoundingClientRect().width;
+  };
 }
 
 /** Width that shows the longest cell line and the header label; `extra` is room a cell adds (avatar, tags). */

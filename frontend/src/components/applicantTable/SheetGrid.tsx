@@ -18,7 +18,7 @@ import { StateStatus } from "./StateStatus";
 import { Link } from "react-router";
 import type { TableRow } from "../../api/applications";
 import { cellKey, type CellFormat } from "../../api/rosterSheet";
-import { address, columnLetter, formulaRefs, FUNCTION_NAMES, pointRef, quoteSheet, REF_COLORS, refColorIndexes, shiftFormula, type RefMark } from "./formula";
+import { address, closeParens, columnLetter, formulaRefs, FUNCTION_NAMES, pointRef, quoteSheet, REF_COLORS, refColorIndexes, shiftFormula, type RefMark } from "./formula";
 import type { FormulaDraft, Point, PointFrom, Pointing } from "./pointing";
 import { fitHeight, fitWidth, textMeasure } from "./fitSize";
 import {
@@ -358,7 +358,8 @@ export function SheetGrid({
 
   function commitEdit(next?: Cell) {
     if (!editing) return;
-    const { r, c, text } = editing;
+    const { r, c } = editing;
+    const text = closeParens(editing.text);
     setEditing(null);
     const before = rawOf(r, c);
     if (text !== before) editor.commit([{ ...keyOf(r, c), text }], book);
@@ -786,6 +787,9 @@ export function SheetGrid({
       moved = true;
       setAnchor(r === start.r && c === start.c ? null : start);
       setActive({ r, c });
+      // The typing field lives in the active cell, so it moves with the pointer; the focus follows it
+      // or it would drop to the page and Ctrl+C would never reach the sheet.
+      focusAfterMove.current = true;
     };
     const onUp = () => {
       window.removeEventListener("mousemove", onMoveEvent);
@@ -1030,7 +1034,8 @@ export function SheetGrid({
     const r = flat.findIndex((ref) => ref.key === homeDraft.rowKey);
     const c = columns.findIndex((column) => column.id === homeDraft.colId);
     if (r < 0 || c < 0) return;
-    if (homeDraft.end === "commit" && homeDraft.text !== rawOf(r, c)) editor.commit([{ ...keyOf(r, c), text: homeDraft.text }], book);
+    const saved = closeParens(homeDraft.text);
+    if (homeDraft.end === "commit" && saved !== rawOf(r, c)) editor.commit([{ ...keyOf(r, c), text: saved }], book);
     if (!homeDraft.end) caretAfter.current = homeDraft.caret;
     // The draft comes back once, from another tab's event; its cell is found only now that this tab is drawn.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -2449,32 +2454,35 @@ function DataCell({
     return (
       <td {...common}>
         {input}
-        <span className="roster__avatar" aria-hidden="true">
-          {[...text.replace(/^\d+\s+/, "")][0] ?? "?"}
+        {/* In a narrow cell the name shortens, never the leader star or the 수정됨 / 직접 추가 tags. */}
+        <span className="sheet-person">
+          <span className="roster__avatar" aria-hidden="true">
+            {[...text.replace(/^\d+\s+/, "")][0] ?? "?"}
+          </span>
+          <Link
+            tabIndex={-1}
+            draggable={false}
+            to={`/events/${eventId}/participants/${row.applicationId}`}
+            className={row.group?.leader ? "roster__name--leader" : undefined}
+            onClick={(event) => {
+              // Shift+click extends the range instead of opening a new window.
+              if (event.shiftKey) event.preventDefault();
+            }}
+          >
+            {text}
+          </Link>
+          {row.group?.leader ? <LeaderMark /> : null}
+          {isEdited(row) ? (
+            <span className="roster__tag roster__tag--edited" title={editedText(row)}>
+              수정됨
+            </span>
+          ) : null}
+          {isAdded(row) ? (
+            <span className="roster__tag roster__tag--edited roster__tag--added" title="운영자가 직접 추가한 참가자">
+              직접 추가
+            </span>
+          ) : null}
         </span>
-        <Link
-          tabIndex={-1}
-          draggable={false}
-          to={`/events/${eventId}/participants/${row.applicationId}`}
-          className={row.group?.leader ? "roster__name--leader" : undefined}
-          onClick={(event) => {
-            // Shift+click extends the range instead of opening a new window.
-            if (event.shiftKey) event.preventDefault();
-          }}
-        >
-          {text}
-        </Link>
-        {row.group?.leader ? <LeaderMark /> : null}
-        {isEdited(row) ? (
-          <span className="roster__tag roster__tag--edited" title={editedText(row)}>
-            수정됨
-          </span>
-        ) : null}
-        {isAdded(row) ? (
-          <span className="roster__tag roster__tag--edited" title="운영자가 직접 추가한 참가자">
-            직접 추가
-          </span>
-        ) : null}
         {fillHandle}
       </td>
     );
