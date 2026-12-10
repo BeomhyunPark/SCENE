@@ -265,6 +265,11 @@ class EventLifecycleHttpIT {
   @Test
   void openTasksNeedAcknowledgementAndStayOpen() throws Exception {
     Fixture fx = seed("ACTIVE");
+    jdbc.update(
+        "INSERT INTO event_features (space_id, event_id, feature, enabled_at)"
+            + " VALUES (?, ?, 'tasks', now())",
+        fx.spaceId,
+        fx.eventId);
     UUID taskId = task(fx, "TODO");
     Cookie owner = login(fx.ownerId);
 
@@ -292,6 +297,17 @@ class EventLifecycleHttpIT {
     assertThat(taskStatus(taskId)).isEqualTo("TODO");
     assertThat(snapshot(fx)).contains("\"openTasks\": 1");
     assertThat(versionOf(fx)).isEqualTo(1);
+  }
+
+  /** #1028, DEC-120 §3: an event that does not use 준비 업무 is not stopped by tasks left over. */
+  @Test
+  void openTasksOfAnEventWithoutTheTasksFeatureDoNotNeedAcknowledgement() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    task(fx, "TODO");
+
+    String ended = ok(command(login(fx.ownerId), fx.eventId, "end", version(0), "req-off"));
+    assertThat(json.readTree(ended).get("lifecycleStatus").asString()).isEqualTo("ENDED");
+    assertThat(statusOf(fx)).isEqualTo("ENDED");
   }
 
   /** Row 8. The later owner is already in the target state, so the version is not a conflict. */

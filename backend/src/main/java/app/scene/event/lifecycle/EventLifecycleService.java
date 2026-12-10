@@ -6,12 +6,15 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
+import app.scene.event.feature.EventFeature;
+import app.scene.event.feature.EventFeatureRepository;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.RegistrationWindow;
 import app.scene.event.notification.NotificationDraft;
 import app.scene.event.notification.Notifications;
 import app.scene.event.notification.OperatorRecipients;
 import app.scene.event.task.TaskRepository;
+import app.scene.space.plan.SpacePlans;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -39,6 +42,8 @@ public class EventLifecycleService {
   private final Clock clock;
   private final ParticipantFeedVersions feedVersions;
   private final FormRepository forms;
+  private final EventFeatureRepository features;
+  private final SpacePlans plans;
 
   public EventLifecycleService(
       EventRepository events,
@@ -50,7 +55,9 @@ public class EventLifecycleService {
       JsonMapper json,
       Clock clock,
       ParticipantFeedVersions feedVersions,
-      FormRepository forms) {
+      FormRepository forms,
+      EventFeatureRepository features,
+      SpacePlans plans) {
     this.events = events;
     this.tasks = tasks;
     this.invitations = invitations;
@@ -61,6 +68,8 @@ public class EventLifecycleService {
     this.clock = clock;
     this.feedVersions = feedVersions;
     this.forms = forms;
+    this.features = features;
+    this.plans = plans;
   }
 
   @Transactional
@@ -133,7 +142,15 @@ public class EventLifecycleService {
       }
       requireStartsFrom(command, row);
     }
-    int openTasks = tasks.countOpen(spaceId, eventId);
+    if (command == LifecycleCommand.REOPEN) {
+      // #1028: a reopened event is in progress again (DRAFT or ACTIVE), so it takes a plan slot.
+      plans.ensureCanCreateEvent(spaceId);
+    }
+    // #1028, DEC-120 §3: leftover tasks only matter to an event that uses 준비 업무.
+    int openTasks =
+        features.find(spaceId, eventId).contains(EventFeature.TASKS)
+            ? tasks.countOpen(spaceId, eventId)
+            : 0;
     Map<String, Object> warnings = warningCounts(openTasks);
     if (command.needsWarningAck()
         && openTasks > 0

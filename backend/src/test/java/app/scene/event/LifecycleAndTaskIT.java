@@ -101,6 +101,7 @@ class LifecycleAndTaskIT {
   @Test
   void endWithOpenTasksRequiresAcknowledgementAndDoesNotCompleteThem() {
     Fixture fx = seed("ACTIVE");
+    enableTasks(fx);
     UUID taskId = insertTask(fx, "TODO");
     assertCode(
         ErrorCode.CONFIRMATION_REQUIRED,
@@ -1127,6 +1128,7 @@ class LifecycleAndTaskIT {
   void endWithoutAcknowledgementReturnsWarningCounts() {
     // lifecycle 회귀 #6
     Fixture fx = seed("ACTIVE");
+    enableTasks(fx);
     insertTask(fx, "TODO");
     assertThatThrownBy(() -> lifecycle.end(fx.spaceId, fx.eventId, req(0), fx.ownerActor()))
         .isInstanceOf(SceneException.class)
@@ -1309,6 +1311,15 @@ class LifecycleAndTaskIT {
               assertThat(scene.code()).isEqualTo(ErrorCode.VALIDATION_FAILED);
               assertThat(scene.details()).containsEntry("field", "override.reason");
             });
+  }
+
+  /** #1028: a new event starts with every feature off; open tasks only count once 준비 업무 is on. */
+  private void enableTasks(Fixture fx) {
+    jdbc.update(
+        "INSERT INTO event_features (space_id, event_id, feature, enabled_at)"
+            + " VALUES (?, ?, 'tasks', now())",
+        fx.spaceId,
+        fx.eventId);
   }
 
   private Fixture seed(String lifecycle) {

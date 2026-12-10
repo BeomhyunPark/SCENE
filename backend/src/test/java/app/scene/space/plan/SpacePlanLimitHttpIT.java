@@ -71,6 +71,19 @@ class SpacePlanLimitHttpIT {
         .andExpect(jsonPath("$.code").value("PLAN_LIMIT_REACHED"));
   }
 
+  /** #1028: reopening an ended event puts it back in progress, so it needs the slot again. */
+  @Test
+  void reopeningAnEndedEventNeedsTheSlotAgain() throws Exception {
+    java.util.UUID ended = s.event("ENDED");
+    s.operate(ended, s.owner);
+    s.create(s.owner, "둘째 행사").andExpect(status().isCreated());
+
+    s.reopen(s.owner, ended)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PLAN_LIMIT_REACHED"));
+    s.plan(s.owner).andExpect(jsonPath("$.activeEvents").value(1));
+  }
+
   @Test
   void badBodyIsReportedBeforeTheLimit() throws Exception {
     s.event("ACTIVE");
