@@ -1323,10 +1323,19 @@ body.event-groups--dragging {
   border-color: var(--color-border-selected);
 }
 
+/* 좁은 카드에서 이름·새가족 배지와 참석 라벨·메모·손잡이가 겹치지 않게: 자리가 모자라면 오른쪽 묶음이 다음 줄로
+   내려간다(이름은 자르지 않는다). 이름 칸은 글자 길이만큼 지키고 줄어들지 않는다. */
 .event-groups__pool-card--card .event-groups__card-name {
+  flex-wrap: wrap;
   width: 100%;
-  gap: 6px;
+  gap: 4px 6px;
   min-width: 0;
+}
+
+.event-groups__pool-card--card .event-groups__pill-name {
+  flex: 0 0 auto;
+  min-width: auto;
+  max-width: 100%;
 }
 
 .event-groups__pool-card--card .event-groups__grip {
@@ -1336,6 +1345,7 @@ body.event-groups--dragging {
 .event-groups__card-tools {
   display: inline-flex;
   flex: none;
+  white-space: nowrap;
   align-items: center;
   gap: 2px;
   margin-left: auto;
@@ -1423,11 +1433,6 @@ body.event-groups--dragging {
   .event-groups__people.event-groups__people--cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-  }
-
-  .event-groups__pool-card--card .event-groups__card-name {
-    flex-wrap: wrap;
-    row-gap: 4px;
   }
 
   .event-groups__people--cards > li > .event-groups__pool-card.event-groups__pool-card--card {
