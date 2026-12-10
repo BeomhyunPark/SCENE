@@ -54,3 +54,13 @@ export const FEATURE_LABEL: Record<EventFeature, string> = {
 export function turnOnFeature(eventId: string, feature: EventFeature): Promise<{ features: string[] }> {
   return apiRequest<{ features: string[] }>(`/api/v1/operator/events/${eventId}/features/${feature}`, { method: "PUT" });
 }
+
+/**
+ * Turns a feature on or off (#1003, event OWNER only; 403 FORBIDDEN otherwise, 409 EVENT_ARCHIVED). Off
+ * only hides it. The answer is the event's features after the change.
+ */
+export function setFeature(eventId: string, feature: EventFeature, on: boolean): Promise<{ features: string[] }> {
+  return apiRequest<{ features: string[] }>(`/api/v1/operator/events/${eventId}/features/${feature}`, {
+    method: on ? "PUT" : "DELETE",
+  });
+}

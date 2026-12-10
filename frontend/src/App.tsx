@@ -29,7 +29,7 @@ import { EventApplication } from "./components/EventApplication";
 import { EventApplicationEdit } from "./components/EventApplicationEdit";
 import { EventParticipantAdd } from "./components/EventParticipantAdd";
 import { EventApplicationSummary } from "./components/EventApplicationSummary";
-import { EventMenuPending } from "./components/EventMenuPending";
+import { EventFeaturesPage } from "./components/EventFeaturesPage";
 import { EventOperators } from "./components/EventOperators";
 import { EventParticipation } from "./components/EventParticipation";
 import { EventRegistrationSetup } from "./components/EventRegistrationSetup";
@@ -117,10 +117,9 @@ export function App() {
           <Route path="/spaces/:spaceId/leave" element={<SpaceLeave />} />
           <Route path="/events/new" element={<EventCreate />} />
           <Route path="/events/:eventId/settings" element={<EventSettings />} />
-          <Route
-            path="/events/:eventId/areas"
-            element={<EventMenuPending title="다른 기능 시작" message="이 행사에서 쓸 기능을 고르는 화면은 아직 만들고 있어요." />}
-          />
+          {/* 기능 더하기 (#1006), once 다른 기능 시작 at /areas (#266): a saved old address still opens it. */}
+          <Route path="/events/:eventId/features" element={<EventFeaturesPage />} />
+          <Route path="/events/:eventId/areas" element={<Navigate to="../features" relative="path" replace />} />
           <Route path="/events/:eventId/field" element={<EventField />} />
           <Route path="/events/:eventId/meals" element={<EventMeals />} />
           <Route path="/events/:eventId/print" element={<EventPrint />} />
