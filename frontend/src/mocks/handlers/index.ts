@@ -11,6 +11,7 @@ import { mealCountHandlers } from "./mealCounts";
 import { notificationHandlers } from "./notifications";
 import { retrospectiveHandlers } from "./retrospective";
 import { privacyCleanupHandlers } from "./privacyCleanup";
+import { surveyHandlers } from "./survey";
 import { rosterSheetHandlers } from "./rosterSheet";
 import { roomBoardHandlers } from "./roomBoard";
 import { scheduleHandlers } from "./schedule";
@@ -57,6 +58,7 @@ export const handlers = [
   ...lifecycleHandlers,
   ...retrospectiveHandlers,
   ...privacyCleanupHandlers,
+  ...surveyHandlers,
   ...rosterSheetHandlers,
   ...noticeHandlers,
   ...noticePolishHandlers,

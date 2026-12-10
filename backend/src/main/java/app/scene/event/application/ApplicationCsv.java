@@ -11,13 +11,13 @@ import java.util.List;
  * so a spreadsheet shows it as text and does not run it as a formula. Headers get the same
  * treatment because question titles are operator text.
  */
-final class ApplicationCsv {
+public final class ApplicationCsv {
 
   private static final byte[] BOM = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
 
   private ApplicationCsv() {}
 
-  static byte[] write(List<List<String>> rows) {
+  public static byte[] write(List<List<String>> rows) {
     StringBuilder out = new StringBuilder();
     for (List<String> row : rows) {
       for (int i = 0; i < row.size(); i++) {

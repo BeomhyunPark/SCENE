@@ -4,6 +4,7 @@ import { GroupCard } from "./cards/GroupCard";
 import { LatestNoticesCard } from "./cards/LatestNoticesCard";
 import { NowNextCard } from "./cards/NowNextCard";
 import { RoomCard } from "./cards/RoomCard";
+import { SurveyCard } from "./cards/SurveyCard";
 import { useParticipantFeed } from "./participantFeed";
 
 /**
@@ -17,6 +18,8 @@ export function HomeTab() {
   return (
     <div className="participant-home">
       <EventHeadCard />
+      {/* DEC-113: after the event, the open survey comes first. */}
+      <SurveyCard />
       {features?.schedule ? <NowNextCard /> : null}
       {features?.notices ? <LatestNoticesCard /> : null}
       <CheckInCard />

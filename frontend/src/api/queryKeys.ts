@@ -23,6 +23,8 @@ export const queryKeys = {
   retrospective: (eventId: string) => ["events", eventId, "retrospective"] as const,
   /** 개인정보 삭제 state of an ended event (DEC-113). */
   privacyCleanup: (eventId: string) => ["events", eventId, "privacy-cleanup"] as const,
+  survey: (eventId: string) => ["events", eventId, "survey"] as const,
+  surveyResults: (eventId: string) => ["events", eventId, "survey", "results"] as const,
   /** Every task list and detail of an event, e.g. after an operator removal clears assignees. */
   allTasks: (eventId: string) => ["events", eventId, "tasks"] as const,
   tasks: (eventId: string, page: number) => ["events", eventId, "tasks", page] as const,
@@ -96,6 +98,8 @@ export const queryKeys = {
    * invalidation from `participant/updateTargets.ts` reloads all of them.
    */
   participantHome: (eventId: string) => ["participant", "home", eventId] as const,
+  /** DEC-113: under `participantHome`, so `updates.home` (open/close) reloads it. */
+  participantSurvey: (eventId: string) => ["participant", "home", eventId, "survey"] as const,
   participantSchedule: (eventId: string) => ["participant", "schedule", eventId] as const,
   participantNotices: (eventId: string) => ["participant", "notices", eventId] as const,
   participantRooms: (eventId: string) => ["participant", "rooms", eventId] as const,

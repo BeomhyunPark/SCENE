@@ -57,6 +57,11 @@ public final class AuditActions {
   /** Details carry the new version only. The retrospective text is never audited. */
   public static final String EVENT_RETROSPECTIVE_UPDATED = "EVENT_RETROSPECTIVE_UPDATED";
 
+  public static final String EVENT_SURVEY_UPDATED = "EVENT_SURVEY_UPDATED";
+  public static final String EVENT_SURVEY_OPENED = "EVENT_SURVEY_OPENED";
+  public static final String EVENT_SURVEY_CLOSED = "EVENT_SURVEY_CLOSED";
+  public static final String EVENT_SURVEY_EXPORTED = "EVENT_SURVEY_EXPORTED";
+
   /**
    * Event participant settings changed (#452, DEC-083 §2). Details are {@code fields}, the changed
    * setting names, and the new {@code version}. Not written when nothing changed.
