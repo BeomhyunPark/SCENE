@@ -1,7 +1,13 @@
 import { QueryClient } from "@tanstack/react-query";
 import { isApiError } from "./errors";
 
-function retry(failureCount: number, error: unknown): boolean {
+/**
+ * Reads try once more after a lost answer or a 5xx. Saves do not by default (#1030): a save whose answer
+ * was lost may already be stored, and sending it again turns that success into a 409 (EDITS_CLOSED,
+ * a stale revision). A save that is the same however often it is sent may opt in with `retryRead`;
+ * check-ins carry their own Idempotency-Key queue (checkInDelivery.ts).
+ */
+export function retryRead(failureCount: number, error: unknown): boolean {
   if (isApiError(error) && error.status >= 400 && error.status < 500) {
     return false;
   }
@@ -24,8 +30,8 @@ export function pollQuery(query: { refetch: (options: { cancelRefetch: boolean }
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
-      queries: { retry },
-      mutations: { retry },
+      queries: { retry: retryRead },
+      mutations: { retry: false },
     },
   });
 }

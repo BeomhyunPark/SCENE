@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-q
 import { Link, useNavigate } from "react-router";
 import type { OperatorNotification } from "../api/operatorNotifications";
 import { isApiError } from "../api/errors";
-import { reloadQuery } from "../api/queryClient";
+import { reloadQuery, retryRead } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { listSpaceNotifications, markSpaceNotificationsRead, type SpaceNotificationReadBody } from "../api/spaceNotifications";
 import { useCurrentSpace } from "../api/useCurrentSpace";
@@ -50,6 +50,8 @@ export function OrgNotifications() {
 
   const read = useMutation({
     mutationFn: (body: SpaceNotificationReadBody) => markSpaceNotificationsRead(spaceId, body),
+    // Marking read again changes nothing, so a lost answer may be sent once more (#1030).
+    retry: retryRead,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.spaceNotifications(spaceId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.spaceNotificationsBadge(spaceId) });

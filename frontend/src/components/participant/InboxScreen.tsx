@@ -7,7 +7,7 @@ import {
   type ParticipantNotification,
   type ParticipantNotificationReadBody,
 } from "../../api/participantNotifications";
-import { reloadQuery } from "../../api/queryClient";
+import { reloadQuery, retryRead } from "../../api/queryClient";
 import { queryKeys } from "../../api/queryKeys";
 import { Button } from "../Button";
 import { noticeStamp } from "../notices/noticeCopy";
@@ -70,6 +70,8 @@ export function InboxScreen() {
 
   const read = useMutation({
     mutationFn: (body: ParticipantNotificationReadBody) => markParticipantNotificationsRead(body),
+    // Marking read again changes nothing, so a lost answer may be sent once more (#1030).
+    retry: retryRead,
     onSuccess: (count) => {
       reportUnread(count);
       void queryClient.invalidateQueries({ queryKey: queryKeys.participantNotifications(eventId) });
