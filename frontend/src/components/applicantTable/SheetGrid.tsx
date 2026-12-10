@@ -154,7 +154,7 @@ export function SheetGrid({
   const head = useRef<HTMLTableSectionElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const focusAfterMove = useRef(false);
-  const clip = useRef<{ text: string; raw: string[][]; origin: Cell } | null>(null);
+  const clip = useRef<{ text: string; raw: string[][]; origin: Cell; cut: boolean } | null>(null);
   const [port, setPort] = useState({ top: 0, height: 0 });
   const [headH, setHeadH] = useState(36);
 
@@ -362,14 +362,14 @@ export function SheetGrid({
       const shown: string[] = [];
       const typed: string[] = [];
       for (let c = range.left; c <= range.right; c++) {
-        shown.push(displayOf(r, c).replace(/[\t\r\n]+/g, " "));
+        shown.push(clipboardCell(displayOf(r, c)));
         typed.push(rawOf(r, c));
       }
       lines.push(shown.join("\t"));
       raw.push(typed);
     }
     const text = lines.join("\n");
-    clip.current = { text, raw, origin: { r: range.top, c: range.left } };
+    clip.current = { text, raw, origin: { r: range.top, c: range.left }, cut };
     try {
       await navigator.clipboard.writeText(text);
       const size = `${range.bottom - range.top + 1}행 ${range.right - range.left + 1}열`;
@@ -398,12 +398,12 @@ export function SheetGrid({
 
   function paste(text: string) {
     let grid = parseClipboard(text);
-    // Our own copy keeps formulas, moved to where they land.
+    // Our own copy keeps formulas, moved to where they land; a cut keeps its references, as in Sheets.
     if (clip.current && clip.current.text === text) {
-      const { raw, origin } = clip.current;
+      const { raw, origin, cut } = clip.current;
       grid = raw.map((line, dr) =>
         line.map((value, dc) => {
-          if (!value.startsWith("=")) return value;
+          if (cut || !value.startsWith("=")) return value;
           const from = { r: origin.r + dr, c: origin.c + dc };
           return shiftFormula(value, cur.c + dc - from.c, rowNumber(cur.r + dr) - rowNumber(from.r));
         }),
@@ -484,6 +484,30 @@ export function SheetGrid({
     formatRange({ [flag]: !activeFormat?.[flag] });
   }
 
+  /**
+   * Ctrl+arrow, as in Sheets: inside a run of filled cells to its last one, otherwise to the next
+   * filled cell, or to the edge of the sheet when there is none.
+   */
+  function jump(dr: number, dc: number): Cell {
+    const filled = (r: number, c: number) => displayOf(r, c).trim() !== "";
+    const inside = (r: number, c: number) => r >= 0 && r <= lastRow && c >= 0 && c <= lastCol;
+    let r = cur.r + dr;
+    let c = cur.c + dc;
+    if (!inside(r, c)) return cur;
+    if (filled(cur.r, cur.c) && filled(r, c)) {
+      while (inside(r + dr, c + dc) && filled(r + dr, c + dc)) {
+        r += dr;
+        c += dc;
+      }
+      return { r, c };
+    }
+    while (inside(r + dr, c + dc) && !filled(r, c)) {
+      r += dr;
+      c += dc;
+    }
+    return { r, c };
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (flat.length === 0 || columns.length === 0) return;
     // Keys belong to the cells; the toolbar, the formula bar, headers and the editor handle their own.
@@ -493,10 +517,10 @@ export function SheetGrid({
     const extend = event.shiftKey;
     const key = event.key;
     const keys: Record<string, () => void> = {
-      ArrowUp: () => move({ r: ctrl ? 0 : cur.r - 1, c: cur.c }, extend),
-      ArrowDown: () => move({ r: ctrl ? lastRow : cur.r + 1, c: cur.c }, extend),
-      ArrowLeft: () => move({ r: cur.r, c: ctrl ? 0 : cur.c - 1 }, extend),
-      ArrowRight: () => move({ r: cur.r, c: ctrl ? lastCol : cur.c + 1 }, extend),
+      ArrowUp: () => move(ctrl ? jump(-1, 0) : { r: cur.r - 1, c: cur.c }, extend),
+      ArrowDown: () => move(ctrl ? jump(1, 0) : { r: cur.r + 1, c: cur.c }, extend),
+      ArrowLeft: () => move(ctrl ? jump(0, -1) : { r: cur.r, c: cur.c - 1 }, extend),
+      ArrowRight: () => move(ctrl ? jump(0, 1) : { r: cur.r, c: cur.c + 1 }, extend),
       PageUp: () => move({ r: cur.r - PAGE_STEP, c: cur.c }, extend),
       PageDown: () => move({ r: cur.r + PAGE_STEP, c: cur.c }, extend),
       Home: () => move({ r: ctrl ? 0 : cur.r, c: 0 }, extend),
@@ -831,6 +855,7 @@ export function SheetGrid({
     });
   }
   const frozenStyle = (c: number) => (c < frozenCols ? { left: lefts[c] } : undefined);
+  const frozenRight = frozenCols > 0 ? lefts[frozenCols - 1] + width(columns[frozenCols - 1]) : GUTTER;
 
   const total = GUTTER + columns.reduce((sum, column) => sum + width(column), 0);
   const activeRef = flat[cur.r];
@@ -992,9 +1017,11 @@ export function SheetGrid({
         <span className="sheet-bar__fx" aria-hidden="true">
           fx
         </span>
-        <input
+        {/* A textarea, so line breaks in a cell survive an edit here (Alt+Enter adds one). */}
+        <textarea
           className="sheet-bar__input"
           aria-label="수식 입력줄"
+          rows={1}
           value={barText}
           readOnly={!!barLocked}
           title={barLocked ?? undefined}
@@ -1004,7 +1031,11 @@ export function SheetGrid({
           onChange={(event) => setEditing((before) => (before ? { ...before, text: event.target.value } : before))}
           onKeyDown={(event) => {
             if (!editing) return;
-            if (event.key === "Enter") {
+            if (event.key === "Enter" && event.altKey) {
+              event.preventDefault();
+              const text = breakAtCaret(event.currentTarget);
+              setEditing((before) => (before ? { ...before, text } : before));
+            } else if (event.key === "Enter") {
               event.preventDefault();
               commitEdit({ r: cur.r + 1, c: cur.c });
             } else if (event.key === "Escape") {
@@ -1019,7 +1050,12 @@ export function SheetGrid({
         />
       </div>
 
-      <div ref={sheet} className={`roster__sheet roster__sheet--${density} sheet-scroll`}>
+      <div
+        ref={sheet}
+        className={`roster__sheet roster__sheet--${density} sheet-scroll`}
+        // A cell moved to by keys scrolls clear of the frozen header, rows and columns.
+        style={{ scrollPaddingTop: headH + frozenRows * rowH, scrollPaddingLeft: frozenRight }}
+      >
         <table
           className={`roster__table roster__table--${density} sheet-table`}
           role="grid"
@@ -1924,7 +1960,7 @@ function DataCell({
             }
             if (event.key === "Enter" && event.altKey) {
               event.preventDefault();
-              onEditChange(editing.text + "\n");
+              onEditChange(breakAtCaret(event.currentTarget));
               return;
             }
             onEditKey(event);
@@ -2025,6 +2061,19 @@ function DataCell({
       {fillHandle}
     </td>
   );
+}
+
+/** A cell for the clipboard: with a tab or line break it is quoted, so Sheets and Excel keep it one cell. */
+function clipboardCell(text: string): string {
+  return /[\t\r\n]/.test(text) || text.startsWith('"') ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** Puts a line break at the caret of a cell editor and returns the new text; the caret follows it. */
+function breakAtCaret(field: HTMLTextAreaElement): string {
+  const { value, selectionStart, selectionEnd } = field;
+  const at = selectionStart + 1;
+  requestAnimationFrame(() => field.setSelectionRange(at, at));
+  return value.slice(0, selectionStart) + "\n" + value.slice(selectionEnd);
 }
 
 /** 조장 mark: a small star, spoken as "조장" (the group cell's text reads "2조 · 조장" for copy and search). */
