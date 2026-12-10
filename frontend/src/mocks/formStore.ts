@@ -67,6 +67,7 @@ export type FormFailure = {
   currentStatus?: string;
   warnings?: { openTasks: number };
   opensAt?: string;
+  reason?: string;
 };
 
 let forms: StoredForm[] = [];
@@ -167,6 +168,16 @@ export function readForm(eventId: string, formId: string, actorId: string): Form
   return toDetail(found);
 }
 
+/** #907: opening applications needs both event dates, unless the form is open already (it is not closed by this rule). */
+function needsPeriod(form: StoredForm, event: { startDate: string | null; endDate: string | null } | undefined): boolean {
+  if (registrationOf(form) === "OPEN") return false;
+  return !event?.startDate || !event.endDate;
+}
+
+function periodRequired(): FormFailure {
+  return { status: 409, code: "CONFLICT", reason: "EVENT_PERIOD_REQUIRED" };
+}
+
 export function setAccepting(
   eventId: string,
   formId: string,
@@ -183,6 +194,7 @@ export function setAccepting(
   const event = eventById(eventId);
   const opening = accepting.acceptingApplications === true || accepting.acceptingEdits === true;
   if (opening && event?.lifecycleStatus !== "ACTIVE") return { status: 409, code: "INVALID_STATE_TRANSITION" };
+  if (accepting.acceptingApplications === true && needsPeriod(found, event)) return periodRequired();
   if (accepting.acceptingApplications !== undefined) found.acceptingApplications = accepting.acceptingApplications;
   if (accepting.acceptingEdits !== undefined) found.acceptingEdits = accepting.acceptingEdits;
   if (accepting.acceptingApplications === true) {
@@ -245,7 +257,9 @@ function savePeriod(found: StoredForm, body: Record<string, unknown>): FormDetai
   if (opensAt === null && closesAt === null) {
     found.acceptingApplications = registrationOf(found) === "OPEN";
   } else {
-    if (eventById(found.eventId)?.lifecycleStatus !== "ACTIVE") return { status: 409, code: "INVALID_STATE_TRANSITION" };
+    const event = eventById(found.eventId);
+    if (event?.lifecycleStatus !== "ACTIVE") return { status: 409, code: "INVALID_STATE_TRANSITION" };
+    if (needsPeriod(found, event)) return periodRequired();
     found.acceptingApplications = true;
   }
   found.opensAt = seoul(opensAt);
@@ -398,6 +412,9 @@ export function followEventPeriod(eventId: string): void {
 
 /** Whether the event's form has an application, which locks its period (DEC-068, DEC-092). */
 export function eventPeriodLocked(eventId: string): boolean {
+  // #907: the first period of an event with no dates and no setup is stored whatever the form has.
+  const event = eventById(eventId);
+  if (event && !event.startDate && !event.endDate && !eventHasSetup(eventId)) return false;
   return forms.some((form) => form.eventId === eventId && form.submitted > 0);
 }
 
@@ -756,6 +773,36 @@ export function endEvent(
   const next = event.lifecycleVersion + 1;
   setLifecycle(eventId, "ENDED", next);
   return { outcome: "TRANSITIONED", lifecycleStatus: "ENDED", lifecycleVersion: next, actedAs: "EVENT_OWNER" };
+}
+
+/** Mock of POST /reopen: event OWNER only, ENDED → ACTIVE, reason required (1–500 chars). */
+export function reopenEvent(eventId: string, actorId: string, body: unknown): LifecycleResult | FormFailure {
+  const event = eventById(eventId);
+  if (!event) return { status: 404, code: "RESOURCE_NOT_FOUND" };
+  const perms = permissionsFor(eventId, actorId, actorId);
+  if ("status" in perms) return perms;
+  if (perms.role !== "OWNER") return { status: 403, code: "FORBIDDEN" };
+  if (!isRecord(body) || typeof body.expectedLifecycleVersion !== "number") {
+    return { status: 400, code: "VALIDATION_FAILED", errors: [{ field: "expectedLifecycleVersion" }] };
+  }
+  if (typeof body.reason !== "string" || body.reason.trim().length === 0 || body.reason.length > 500) {
+    return { status: 400, code: "VALIDATION_FAILED", errors: [{ field: "reason" }] };
+  }
+  if (event.lifecycleStatus === "ACTIVE") {
+    return { outcome: "ALREADY_IN_STATE", lifecycleStatus: "ACTIVE", lifecycleVersion: event.lifecycleVersion, actedAs: "EVENT_OWNER" };
+  }
+  if (event.lifecycleVersion !== body.expectedLifecycleVersion) {
+    return {
+      status: 409,
+      code: "CONCURRENT_MODIFICATION",
+      lifecycleVersion: event.lifecycleVersion,
+      currentStatus: event.lifecycleStatus,
+    };
+  }
+  if (event.lifecycleStatus !== "ENDED") return { status: 409, code: "INVALID_STATE_TRANSITION" };
+  const next = event.lifecycleVersion + 1;
+  setLifecycle(eventId, "ACTIVE", next);
+  return { outcome: "TRANSITIONED", lifecycleStatus: "ACTIVE", lifecycleVersion: next, actedAs: "EVENT_OWNER" };
 }
 
 function requireRead(eventId: string, actorId: string): FormFailure | null {

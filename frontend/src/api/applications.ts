@@ -375,8 +375,8 @@ export type WithdrawResult = {
 
 /**
  * 신청 취소 (DEC-084). Needs effective PARTICIPANT_WRITE; DRAFT and ACTIVE only. In one
- * transaction the server removes the working-copy group, ends the participant's sessions and keeps
- * the check-in record. A participant edit in between is `409 CONCURRENT_MODIFICATION`.
+ * transaction the server removes the working-copy group, ends the participant's sessions and cancels
+ * the arrival check-in (#915). A participant edit in between is `409 CONCURRENT_MODIFICATION`.
  */
 export function withdrawApplication(
   eventId: string,

@@ -98,7 +98,7 @@ describe("EventList (#610)", () => {
     );
 
     await screen.findByRole("link", { name: /가을 수련회/ });
-    // Only the ended row has a menu.
+    // Only the ended row has a menu (the running one is not deletable).
     expect(document.querySelectorAll(".event-list__rows .row-menu__trigger")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "여름 수련회 메뉴" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "삭제" }));
@@ -115,6 +115,34 @@ describe("EventList (#610)", () => {
     fireEvent.click(screen.getByRole("button", { name: "되살리기" }));
     expect(await screen.findByRole("link", { name: /여름 수련회/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText(/휴지통/)).toBeNull());
+  });
+
+  it("lets an organization admin delete a preparing event but not a running one (#905)", async () => {
+    seed("가을 수련회", "ACTIVE");
+    eventById(localEvent.eventId)!.lifecycleStatus = "DRAFT";
+    eventById(localEvent.eventId)!.name = "겨울 수련회";
+    await login({ userId: OWNER.userId });
+    render(
+      <MemoryRouter initialEntries={["/events"]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole("link", { name: /가을 수련회/ });
+    // The running row has no menu; the preparing one does.
+    expect(screen.queryByRole("button", { name: "가을 수련회 메뉴" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "겨울 수련회 메뉴" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "삭제" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "‘겨울 수련회’를 삭제할까요?" })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "삭제" }));
+
+    await waitFor(() => expect(screen.queryByRole("link", { name: /겨울 수련회/ })).toBeNull());
+    expect(await screen.findByText("휴지통 (1)")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "되살리기" }));
+    expect(await screen.findByRole("link", { name: /겨울 수련회/ })).toBeInTheDocument();
+    expect(eventById(localEvent.eventId)!.lifecycleStatus).toBe("DRAFT");
   });
 
   it("shows no menu and no trash to a member who is not an organization admin (#888)", async () => {

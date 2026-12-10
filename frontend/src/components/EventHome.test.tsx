@@ -5,7 +5,7 @@ import { App } from "../App";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../mocks/formStore";
-import { setLifecycle } from "../mocks/operatorStore";
+import { DAY_REACHED, setLifecycle, setStartDate } from "../mocks/operatorStore";
 import { reviseApplication, submitPublicApplication } from "../mocks/participantStore";
 
 const EVENT = localEvent.eventId;
@@ -24,12 +24,25 @@ describe("event home shortcut to 현장 운영", () => {
   }
 
   it("links an ACTIVE event home to 현장 운영", async () => {
+    setStartDate(EVENT, DAY_REACHED);
     await openHome("ACTIVE");
     // The 현장 운영 cell of the summary strip carries the arrival count (#485).
     const link = await screen.findByRole("link", { name: /^현장 운영.*미도착/ }, WAIT);
     expect(link).toHaveAttribute("href", `/events/${EVENT}/field`);
     fireEvent.click(link);
     expect(await screen.findByRole("button", { name: "QR 스캔" }, WAIT)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["2999-01-22", /^현장 운영\s*1월 22일부터\s*체크인할 수 있어요$/],
+    [null, /^현장 운영\s*날짜 없음\s*날짜를 정하면 체크인할 수 있어요$/],
+    ["2026-01-01", /^현장 운영\s*기간 끝남\s*체크인할 수 없어요$/, "2026-01-03"],
+  ] as const)("says why check-in is closed instead of an arrival count outside the event days (start %s, #901)", async (startDate, name, endDate?: string) => {
+    setStartDate(EVENT, startDate, endDate ?? null);
+    await openHome("ACTIVE");
+    const link = await screen.findByRole("link", { name }, WAIT);
+    expect(link).toHaveAttribute("href", `/events/${EVENT}/field`);
+    expect(link).not.toHaveTextContent(/미도착|\//);
   });
 
   it.each(["DRAFT", "ENDED"] as const)("has no shortcut on a %s event", async (status) => {

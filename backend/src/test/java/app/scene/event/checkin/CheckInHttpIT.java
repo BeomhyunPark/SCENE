@@ -9,11 +9,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
+import app.scene.support.CheckIns;
+import app.scene.support.MovableClock;
 import app.scene.support.PostgresTestcontainer;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import jakarta.servlet.http.Cookie;
+import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -24,6 +28,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -44,7 +49,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Operator check-in, cancel, roster, summary, and history (#282, DEC-071, api.md "체크인"). */
 @SpringBootTest
-@Import(PostgresTestcontainer.class)
+@Import({PostgresTestcontainer.class, MovableClock.Config.class})
 class CheckInHttpIT {
 
   private static final String OPERATOR_COOKIE = "SCENE_SESSION";
@@ -56,11 +61,13 @@ class CheckInHttpIT {
   private static final String MISSING = "RESOURCE_NOT_FOUND";
   private static final String NAME = "홍길동비밀이름";
   private static final String PHONE = "010-9876-5432";
+  private static final LocalDate EVENT_DAY = LocalDate.of(2027, 1, 22);
 
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
   @Autowired CheckInCodes codes;
+  @Autowired MovableClock clock;
 
   MockMvc mvc;
 
@@ -73,6 +80,135 @@ class CheckInHttpIT {
                 context.getBean(SessionRepositoryFilter.class))
             .apply(SecurityMockMvcConfigurers.springSecurity())
             .build();
+  }
+
+  @AfterEach
+  void realClock() {
+    clock.reset();
+  }
+
+  @Test
+  void writesOpenOnlyFromMidnightOfTheFirstDayToMidnightAfterTheLast() throws Exception {
+    World w = world();
+    jdbc.update(
+        "UPDATE events SET start_date = ?, end_date = ? WHERE id = ?",
+        EVENT_DAY,
+        EVENT_DAY.plusDays(2),
+        w.eventId);
+    UUID p = w.participant(NAME, PHONE, "94");
+    UUID other = w.participant("다른 사람", "010-1111-2222", "95");
+    // An arrival recorded before #901, so there is something to cancel ahead of the day.
+    CheckIns.arrive(jdbc, w.spaceId, w.eventId, other);
+    String early =
+        jdbc.queryForObject("SELECT id FROM checkins WHERE participant_id = ?", UUID.class, other)
+            .toString();
+    int audits = auditCount(w.eventId);
+
+    clock.now = MovableClock.startOf(EVENT_DAY).minus(Duration.ofSeconds(1));
+    JsonNode before = json.readTree(ok(get(summaryPath(w.eventId)).cookie(w.owner)));
+    assertThat(before.get("startDate").asString()).isEqualTo("2027-01-22");
+    assertThat(before.get("dateBlock").asString()).isEqualTo("BEFORE_START_DATE");
+    problem(manual(w.owner, w.eventId, p, "d-1"), 409, "INVALID_STATE_TRANSITION")
+        .andExpect(jsonPath("$.reason").value("BEFORE_START_DATE"))
+        .andExpect(jsonPath("$.startDate").value("2027-01-22"))
+        .andExpect(jsonPath("$.eventStatus").doesNotExist());
+    problem(
+            qr(w.owner, w.eventId, codes.issue(w.eventId, p).orElseThrow(), "d-2"),
+            409,
+            "INVALID_STATE_TRANSITION")
+        .andExpect(jsonPath("$.reason").value("BEFORE_START_DATE"));
+    problem(cancel(w.owner, w.eventId, early, "d-3", null), 409, "INVALID_STATE_TRANSITION")
+        .andExpect(jsonPath("$.reason").value("BEFORE_START_DATE"));
+    // The state comes before the target, as for DRAFT: an unknown participant is still 409.
+    problem(manual(w.owner, w.eventId, UUID.randomUUID(), "d-4"), 409, "INVALID_STATE_TRANSITION");
+    assertThat(logCount(w.eventId)).isZero();
+    assertThat(auditCount(w.eventId)).isEqualTo(audits);
+    // Reads stay open.
+    ok(get(rosterPath(w.eventId)).cookie(w.owner));
+    ok(get(logsPath(w.eventId, other)).cookie(w.owner));
+
+    clock.now = MovableClock.startOf(EVENT_DAY);
+    JsonNode on = json.readTree(ok(get(summaryPath(w.eventId)).cookie(w.owner)));
+    assertThat(on.get("dateBlock").isNull()).isTrue();
+    assertThat(json.readTree(ok(manual(w.owner, w.eventId, p, "d-1"))).get("result").asString())
+        .isEqualTo("CHECKED_IN");
+    assertThat(
+            json.readTree(ok(cancel(w.owner, w.eventId, early, "d-3", null)))
+                .get("result")
+                .asString())
+        .isEqualTo("CANCELLED");
+    // The last event day stays open to its last second.
+    clock.now = MovableClock.startOf(EVENT_DAY.plusDays(3)).minus(Duration.ofSeconds(1));
+    assertThat(json.readTree(ok(manual(w.owner, w.eventId, other, "d-5"))).get("result").asString())
+        .isEqualTo("CHECKED_IN");
+    String lastDay =
+        json.readTree(ok(manual(w.owner, w.eventId, p, "d-6")))
+            .get("checkIn")
+            .get("checkInId")
+            .asString();
+
+    // From midnight after the last day, like RegistrationWindow.pastEndDate.
+    clock.now = MovableClock.startOf(EVENT_DAY.plusDays(3));
+    int closedAudits = auditCount(w.eventId);
+    int closedLogs = logCount(w.eventId);
+    JsonNode after = json.readTree(ok(get(summaryPath(w.eventId)).cookie(w.owner)));
+    assertThat(after.get("dateBlock").asString()).isEqualTo("AFTER_END_DATE");
+    assertThat(after.get("eventStatus").asString()).isEqualTo("ACTIVE");
+    problem(cancel(w.owner, w.eventId, early, "d-7", null), 409, "INVALID_STATE_TRANSITION")
+        .andExpect(jsonPath("$.reason").value("AFTER_END_DATE"))
+        .andExpect(jsonPath("$.endDate").value("2027-01-24"))
+        .andExpect(jsonPath("$.startDate").doesNotExist());
+    problem(cancel(w.owner, w.eventId, lastDay, "d-8", null), 409, "INVALID_STATE_TRANSITION")
+        .andExpect(jsonPath("$.reason").value("AFTER_END_DATE"));
+    problem(
+            qr(w.owner, w.eventId, codes.issue(w.eventId, p).orElseThrow(), "d-9"),
+            409,
+            "INVALID_STATE_TRANSITION")
+        .andExpect(jsonPath("$.reason").value("AFTER_END_DATE"));
+    assertThat(logCount(w.eventId)).isEqualTo(closedLogs);
+    assertThat(auditCount(w.eventId)).isEqualTo(closedAudits);
+    ok(get(rosterPath(w.eventId)).cookie(w.owner));
+  }
+
+  @Test
+  void anEventWithNoEndDateDoesNotCloseByDate() throws Exception {
+    World w = world();
+    UUID p = w.participant(NAME, PHONE, "94");
+    jdbc.update(
+        "UPDATE events SET start_date = ?, end_date = NULL WHERE id = ?", EVENT_DAY, w.eventId);
+    clock.now = MovableClock.startOf(EVENT_DAY.plusYears(1));
+    assertThat(
+            json.readTree(ok(get(summaryPath(w.eventId)).cookie(w.owner)))
+                .get("dateBlock")
+                .isNull())
+        .isTrue();
+    assertThat(json.readTree(ok(manual(w.owner, w.eventId, p, "e-1"))).get("result").asString())
+        .isEqualTo("CHECKED_IN");
+  }
+
+  @Test
+  void anEventWithNoStartDateTakesNoCheckIn() throws Exception {
+    World w = world();
+    UUID p = w.participant(NAME, PHONE, "94");
+    jdbc.update("UPDATE events SET start_date = NULL WHERE id = ?", w.eventId);
+
+    JsonNode summary = json.readTree(ok(get(summaryPath(w.eventId)).cookie(w.owner)));
+    assertThat(summary.get("startDate").isNull()).isTrue();
+    assertThat(summary.get("dateBlock").asString()).isEqualTo("NO_START_DATE");
+    problem(manual(w.owner, w.eventId, p, "n-1"), 409, "INVALID_STATE_TRANSITION")
+        .andExpect(jsonPath("$.reason").value("NO_START_DATE"))
+        .andExpect(jsonPath("$.startDate").doesNotExist());
+    assertThat(checkInRows(w.eventId)).isZero();
+
+    // Only an ACTIVE event is judged by its date: the other states keep their own answer.
+    lifecycle(w.eventId, "DRAFT");
+    JsonNode draft = json.readTree(ok(get(summaryPath(w.eventId)).cookie(w.owner)));
+    assertThat(draft.get("dateBlock").isNull()).isTrue();
+    problem(manual(w.owner, w.eventId, p, "n-2"), 409, "INVALID_STATE_TRANSITION")
+        .andExpect(jsonPath("$.eventStatus").value("DRAFT"))
+        .andExpect(jsonPath("$.reason").doesNotExist());
+    lifecycle(w.eventId, "ENDED");
+    problem(manual(w.owner, w.eventId, p, "n-3"), 409, "EVENT_ENDED");
   }
 
   @Test
@@ -409,7 +545,14 @@ class CheckInHttpIT {
 
     JsonNode summary = json.readTree(ok(get(summaryPath(w.eventId)).cookie(w.owner)));
     assertThat(summary.propertyNames())
-        .containsExactly("eventStatus", "total", "checkedIn", "notCheckedIn", "arrival");
+        .containsExactly(
+            "eventStatus",
+            "startDate",
+            "dateBlock",
+            "total",
+            "checkedIn",
+            "notCheckedIn",
+            "arrival");
     assertThat(summary.get("eventStatus").asString()).isEqualTo("ACTIVE");
     assertThat(summary.get("total").asLong()).isEqualTo(3);
     assertThat(summary.get("checkedIn").asLong()).isEqualTo(1);
@@ -650,7 +793,10 @@ class CheckInHttpIT {
     return new Cookie(CSRF_COOKIE, CSRF);
   }
 
-  /** A space with an ACTIVE event created by its owner, plus a form with the 또래 question. */
+  /**
+   * A space with an ACTIVE event on {@link #EVENT_DAY} created by its owner, plus a form with the
+   * 또래 question.
+   */
   private World world() throws Exception {
     UUID spaceId = UUID.randomUUID();
     jdbc.update("INSERT INTO spaces (id, name) VALUES (?, 'Home')", spaceId);
@@ -670,6 +816,7 @@ class CheckInHttpIT {
             .getContentAsString();
     UUID eventId = UUID.fromString(json.readTree(created).get("eventId").asString());
     lifecycle(eventId, "ACTIVE");
+    CheckIns.dayReached(jdbc, eventId);
     UUID formId =
         jdbc.queryForList("SELECT id FROM forms WHERE event_id = ?", UUID.class, eventId).stream()
             .findFirst()

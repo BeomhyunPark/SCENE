@@ -155,7 +155,7 @@ export const eventHandlers = [
     return HttpResponse.json(toDetail(event));
   }),
 
-  // #888: an organization OWNER or ADMIN moves an ended event to the trash, as EventTrashService.
+  // #888: an organization OWNER or ADMIN moves a preparing, ended or archived event to the trash (#905), as EventTrashService.
   http.delete("/api/v1/operator/events/:eventId", ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
     const operator = currentOperator();
@@ -165,7 +165,7 @@ export const eventHandlers = [
     if (!event) return problem(404, "RESOURCE_NOT_FOUND");
     const refused = refuseNonAdmin(operator.userId, event.spaceId);
     if (refused) return refused;
-    if (event.lifecycleStatus !== "ENDED" && event.lifecycleStatus !== "ARCHIVED") {
+    if (event.lifecycleStatus === "ACTIVE") {
       return problem(409, "INVALID_STATE_TRANSITION");
     }
     trashEvent(event.eventId);

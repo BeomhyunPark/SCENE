@@ -341,7 +341,7 @@ curl -sS \
 
 **기간이 바뀔 때**(지금 기간과 다를 때만):
 
-- 그 행사 신청서에 `SUBMITTED`·`WITHDRAWN` 신청이 있으면(DEC-068 잠금과 같은 기준) `409 EVENT_PERIOD_LOCKED`이고 아무것도 저장하지 않는다. 같은 기간을 다시 보내거나 이름·장소만 바꾸는 것은 된다.
+- 그 행사 신청서에 `SUBMITTED`·`WITHDRAWN` 신청이 있으면(DEC-068 잠금과 같은 기준) `409 EVENT_PERIOD_LOCKED`이고 아무것도 저장하지 않는다. 같은 기간을 다시 보내거나 이름·장소만 바꾸는 것은 된다. 예외(#907): 시작일·종료일이 **둘 다 비어 있는** 행사에 **처음** 날짜를 넣는 것은 신청이 있어도 저장한다. 신청서에 설정이 이미 있거나 날짜가 하나만 있으면 그대로 잠긴다. 신청을 받던 도중 처음 넣은 기간부터는 다시 잠긴다.
 - 신청서 설정이 있으면 새 기간이 10일 이하여야 한다(`400`, 필드 `endDate`).
 - 같은 트랜잭션에서 신청서 설정을 새 기간으로 다시 저장한다(`PUT …/forms/{formId}/setup`과 같은 규칙, 권한은 `EVENT_UPDATE`로 충분하다). 저장된 선택은 그대로이고 일차 표만 새 일수에 맞춘다: 첫날·마지막 날은 그대로, 가운데 날은 자리대로, 새 가운데 날은 마지막 가운데 날을 따른다(없으면 세 끼와 집회). 하루짜리로 줄거나 하루짜리에서 늘면 추천 표에서 시작한다. `setup.generatedFor`가 새 기간이 되고, 자동 질문과 일정표 식사·집회 칸이 DEC-070 §2·DEC-090대로 따라온다.
 - 일정표 항목은 일차로 저장돼 있어 날짜만 옮겨 간다. 새 마지막 날 뒤의 운영자 항목은 `outOfPeriod: true`이고, 그대로면 공개가 `409 CONFLICT`(`ITEMS_OUT_OF_PERIOD`)다.
@@ -351,8 +351,8 @@ curl -sS \
 
 조직 OWNER·ADMIN(행사를 만들 수 있는 사람)만 쓴다. 조직에 없는 사람은 404 `RESOURCE_NOT_FOUND`, 떠난 멤버는 403 `NOT_A_MEMBER`, 그 밖의 멤버(행사 OWNER 포함)는 403 `FORBIDDEN`이다. 휴지통에 든 행사는 목록·상세·하위 경로·참가자 경로·입장 코드에서 모두 404로 빠진다.
 
-- `DELETE /api/v1/operator/events/{eventId}`: 종료(`ENDED`)·보관(`ARCHIVED`) 행사만 휴지통으로 보낸다. 204, 본문 없음. 준비·진행 중이면 409 `INVALID_STATE_TRANSITION`. 감사 로그 `EVENT_TRASHED`.
-- `POST /api/v1/operator/events/{eventId}/restore`: 휴지통에서 되살린다. 204. 휴지통에 없으면 404. 감사 로그 `EVENT_RESTORED`.
+- `DELETE /api/v1/operator/events/{eventId}`: 준비 중(`DRAFT`, #905)·종료(`ENDED`)·보관(`ARCHIVED`) 행사를 휴지통으로 보낸다. 204, 본문 없음. 진행 중(`ACTIVE`)이면 409 `INVALID_STATE_TRANSITION`. 감사 로그 `EVENT_TRASHED`.
+- `POST /api/v1/operator/events/{eventId}/restore`: 휴지통에서 되살린다. 204. 휴지통에 없으면 404. 준비 중 행사는 준비 중으로 돌아오며, 플랜 한도를 켠 조직이 한도에 차 있으면 409 `PLAN_LIMIT_REACHED`. 휴지통의 행사는 플랜의 진행 행사 수에 들지 않는다. 감사 로그 `EVENT_RESTORED`.
 - `GET /api/v1/operator/spaces/{spaceId}/events/trash`: `{ "items": [{ "eventId", "name", "deletedAt", "purgeAt" }] }`, 넣은 순서. `purgeAt`은 `deletedAt` + 30일.
 
 30일이 지난 행사는 한 시간마다 도는 작업이 신청서·명단·조·방·업무 등 행사에 딸린 행과 함께 영구 삭제하고 감사 로그 `EVENT_PURGED`(행위자는 휴지통에 넣은 사람)를 남긴다. 감사 로그와 AI 사용량은 남긴다.
@@ -1184,7 +1184,7 @@ curl -sS \
 }
 ```
 
-`acceptingApplications`는 저장된 "신청 받기" 스위치다. `opensAt`·`closesAt`은 신청 기간의 여는 시각·닫는 시각이고 `+09:00` 시각 문자열(예: `"2026-12-15T09:00:00+09:00"`) 또는 `null`이다. `registration`은 서버가 **요청 시점**에 계산한 열림 상태다([DEC-095](../../docs/product/PRODUCT_DECISIONS.md)): 스위치가 켜졌고 (`opensAt`이 없거나 지났고) (`closesAt`이 없거나 아직 안 왔으면) `OPEN`, 스위치가 켜졌고 `opensAt` 전이면 `SCHEDULED`, 그 밖은 `CLOSED`다. 행사가 `ENDED`·`ARCHIVED`이거나 행사 종료일 다음 날 0시(Asia/Seoul)가 지났으면 스위치와 기간과 상관없이 `CLOSED`다([DEC-109](../../docs/product/PRODUCT_DECISIONS.md)). 공개 신청서와 제출이 같은 판단을 쓴다.
+`acceptingApplications`는 저장된 "신청 받기" 스위치다. 신청 열기(`acceptingApplications: true`)와 열림 예약(`opensAt`·`closesAt` 저장)은 행사에 시작일·종료일이 **둘 다** 있어야 하고, 없으면 `409 CONFLICT`에 `reason: "EVENT_PERIOD_REQUIRED"`다(일정표와 같은 코드, #907). 이미 열려 있는 신청서(이 규칙 전에 날짜 없이 열린 것)는 닫히지 않고, 그 신청서의 닫는 시각 저장·수정 받기 스위치·닫기는 그대로 된다. `opensAt`·`closesAt`은 신청 기간의 여는 시각·닫는 시각이고 `+09:00` 시각 문자열(예: `"2026-12-15T09:00:00+09:00"`) 또는 `null`이다. `registration`은 서버가 **요청 시점**에 계산한 열림 상태다([DEC-095](../../docs/product/PRODUCT_DECISIONS.md)): 스위치가 켜졌고 (`opensAt`이 없거나 지났고) (`closesAt`이 없거나 아직 안 왔으면) `OPEN`, 스위치가 켜졌고 `opensAt` 전이면 `SCHEDULED`, 그 밖은 `CLOSED`다. 행사가 `ENDED`·`ARCHIVED`이거나 행사 종료일 다음 날 0시(Asia/Seoul)가 지났으면 스위치와 기간과 상관없이 `CLOSED`다([DEC-109](../../docs/product/PRODUCT_DECISIONS.md)). 공개 신청서와 제출이 같은 판단을 쓴다.
 
 `completionNotice`는 신청을 마친 사람에게 보이는 완료 안내다(참가비 계좌, 문의처, 다음에 할 일). 없으면 `null`이다. 아래 `PUT …/completion-notice`로 쓴다.
 
@@ -1460,12 +1460,13 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 같은 transaction에서:
 
-1. 참가자의 지금 `SUBMITTED` 행을 `WITHDRAWN`으로 바꾼다. 새 revision은 없다. 답·이전 revision·운영 메모·체크인 기록은 그대로다.
+1. 참가자의 지금 `SUBMITTED` 행을 `WITHDRAWN`으로 바꾼다. 새 revision은 없다. 답·이전 revision·운영 메모는 그대로다.
 2. 작업본 조 배정 행을 지우고 `group_assignment_logs`에 cause `WITHDRAWN`을 남긴다. `boardVersion`이 오르고, 조장이었으면 그 조의 `version`도 오른다. 공개본은 그대로이고 읽을 때 빠진다. 그 사람이 가장 최근 공개본에 있었으면 참가자 갱신 값 `updates.group`(DEC-080 §4)이 오른다(다른 조원의 조장 이름·명단이 바뀌므로). 숙소도 같다: 작업본 방 배정 행을 지우고 `room_assignment_logs`에 `WITHDRAWN`을 남기며 숙소 `boardVersion`이 오르고, 가장 최근 숙소 공개본에 있었으면 `updates.rooms`가 오른다([숙소](#숙소), #457). 되돌려도 방은 돌아오지 않는다.
 3. 그 참가자의 세션을 모두 지운다.
 4. `blockReapply: true`면 6자리를 아무도 모르는 값으로 바꾼다(같은 전화의 재신청이 6자리로 돌아오지 못한다).
 5. `application_status_logs`에 `WITHDRAWN`(사유, 처리자, 시각, `block_reapply`)을 남긴다.
-6. audit `APPLICATION_WITHDRAWN`, detail `{ "applicationId", "participantId", "groupRemoved", "reasonGiven", "blockReapply" }`. **사유 본문은 audit·로그·오류 본문에 없다.**
+6. 도착 체크인이 `CHECKED_IN`이면 함께 취소한다([#915](https://github.com/BeomhyunPark/SCENE/issues/915), DEC-084·DEC-071 Follow-up 2026-12-10). [체크인 취소](#post-apiv1operatoreventseventidcheck-inscheckinidcancel)와 같은 기록이다: `checkins` `CANCELLED`, `checkin_logs` `CANCELLED`, audit `CHECKIN_CANCELLED`(detail `checkInId`, `participantId`, `method: null`, `reason`). 처리자는 취소한 운영자, 사유는 고정 문장 `신청 취소로 함께 취소`(신청 취소 사유는 옮기지 않는다), 키는 서버가 만든 `withdraw:<uuid>`다. 행사 상태는 이 취소의 판정(`DRAFT`·`ACTIVE`)을 따르고 체크인 경로의 상태 표를 거치지 않는다. 새 `checkin_logs` 행이 운영자 갱신 값 `checkIns`와 참가자 갱신 값 `checkIn`을 올린다.
+7. audit `APPLICATION_WITHDRAWN`, detail `{ "applicationId", "participantId", "groupRemoved", "reasonGiven", "blockReapply" }`. **사유 본문은 audit·로그·오류 본문에 없다.**
 
 `200`
 
@@ -1482,7 +1483,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 - 이미 취소된 행이면 `result: ALREADY_WITHDRAWN`이고 아무것도 더하지 않는다(`removedGroup`은 `null`, `withdrawal`은 그때의 기록).
 - `removedGroup`은 이 요청이 지운 배정이다. 미배정이었으면 `null`이다.
-- `checkedInAt`은 남겨 둔 도착 체크인 시각이다(없으면 `null`). 현황·명단·QR·수동 체크인에서는 이미 빠졌다.
+- `checkedInAt`은 이 요청이 함께 취소한 도착 체크인 시각이다(#915). 체크인하지 않았거나 `ALREADY_WITHDRAWN`이면 `null`이다. 참가 현황 표의 `withdrawn[].checkedInAt`은 지금 살아 있는 체크인이라 운영자 취소 뒤에는 `null`이다.
 - `withdrawal.withdrawnBy`는 처리자 종류 `OPERATOR`·`PARTICIPANT`다(참가자가 [직접 취소](#post-apiv1participantapplicationwithdraw)했으면 `PARTICIPANT`이고 `withdrawnByDisplayName`은 `null`). 이력 테이블 전에 저장된 취소는 `null`이다.
 
 취소된 사람은 `SUBMITTED`만 읽는 모든 곳에서 바로 빠진다: 신청 집계(식수·숙박·이동), 조 편성판의 활성 명단·미배정 수(편성판 `withdrawn[]`에 "이전 조"와 함께 나온다), 공개본 조회·참가자 내 조·조장 이름, 체크인 현황·명단·QR·수동 체크인(`409 INVALID_STATE_TRANSITION`, `reason: APPLICATION_NOT_SUBMITTED`), CSV, 참가 현황 표의 `rows`(따로 `withdrawn[]`), 참가자 들어오기(`401 PARTICIPANT_LOGIN_FAILED`), 남은 참가자 쿠키(`401 AUTHENTICATION_REQUIRED`). 이 일치는 `ApplicationWithdrawalHttpIT`가 묶는다.
@@ -1507,7 +1508,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 - 이미 `SUBMITTED`면 `result: ALREADY_SUBMITTED`이고 다른 값은 `null`·`false`다.
 - **조 배정은 돌아오지 않는다**(DEC-044). 되돌린 사람은 미배정이다. `previousGroup`은 마지막 취소 때의 조이고, 그 조가 지워졌으면 `null`이다. 참고로만 보여 준다.
 - 공개본도 마찬가지다. 공개본을 읽는 모든 곳(운영자 조·방 공개본, 참가자 내 조·조장 이름·조원·조원 상세, 참가자 숙소, 데스크 방 안내, 편성판의 공개 비교와 공개 알림, `LEADERS` 대상 판정)은 그 공개 뒤에 신청이 취소된 사람(`application_status_logs` `WITHDRAWN`, 공개 시각 이후)을 스냅샷에서 뺀다. 취소 때 작업본 배정이 없었어도 같다. 되돌린 사람과 다시 신청한 사람은 다음 공개 전까지 공개본의 `unassigned`이고 내 조·숙소는 `UNASSIGNED`, 조장이 아니다. 되돌리기와 다시 신청은 공개본이 있는 참가자 갱신 값 `groups`·`rooms`를 올린다(#805).
-- 체크인 기록은 지우지 않았으므로 도착 체크인한 사람은 도착이 다시 센다.
+- **체크인은 돌아오지 않는다**(#915). 취소 때 함께 취소됐으므로 되돌린 사람은 미도착이고(`checkedInAt`은 `null`), 다시 도착하면 데스크가 다시 체크인한다(같은 `checkInId`가 다시 `CHECKED_IN`). 그때까지 내 조·숙소는 `BEFORE_CHECK_IN`이다(DEC-110).
 - 세션은 돌아오지 않는다. 참가자는 이름·전화번호·6자리로 다시 들어온다. `reapplyBlocked`가 `true`면 6자리가 무효이므로 [6자리 초기화](#post-apiv1operatoreventseventidparticipantsparticipantidpin-reset)를 해 줘야 들어온다.
 
 #### 운영자 알림이 붙을 자리 (I3)
@@ -1914,11 +1915,12 @@ CSRF가 필요하다.
 | 경우 | 응답 |
 | --- | --- |
 | 세 값이 맞고 그 참가자에게 `SUBMITTED` 신청이 있다 | `204`. `Set-Cookie` `SCENE_PSESSION` |
+| 세 값이 맞지만 행사 끝 날짜+8일 0시(Asia/Seoul)가 지났다 | `409 EVENT_ENDED`. 세션 행도 쿠키도 만들지 않는다. 세 값이 맞은 뒤에만 이 응답을 주므로, 틀린 값에는 행사가 끝났는지 알려 주지 않는다(아래 줄). 화면은 "행사가 끝나 더 들어올 수 없어요."를 보인다(#904) |
 | 이름·전화번호·번호 중 하나라도 틀리거나, 그 전화의 신청이 없다 | `401 PARTICIPANT_LOGIN_FAILED`. 무엇이 틀렸는지 구분하지 않는다 |
 | 그 전화번호로 연속 5번 틀렸다(신청이 없는 번호도 똑같이 센다) | 잠금 동안 `429 PARTICIPANT_LOGIN_LOCKED`. 본문 `retryAfterSeconds`. 24시간 안의 첫 잠금 5분, 두 번째 30분, 세 번째부터 24시간. 맞히거나 운영자가 6자리를 초기화하면 처음으로 돌아간다. 맞히면 0으로 돌아간다 |
 | 같은 IP의 실패가 10분에 300번을 넘었다 | `429 RATE_LIMITED` |
 
-쿠키는 `HttpOnly`, `Secure`, `SameSite=Lax`, 경로 `/api/v1/participant`이고 `Max-Age`가 있다(브라우저를 닫아도 남는다). `Max-Age`는 아래 세션 끝 시각까지이고, 행사 끝 날짜가 없으면 180일이다(`scene.participant.cookie-max-age-without-end`). 실제로 세션이 끝났는지는 서버가 판정한다. 첫 신청·재신청 응답의 쿠키도 같다. 값은 세션 토큰이고 서버는 해시만 저장한다. 세션은 로그아웃, 6자리 초기화, 또는 **행사 끝 날짜+8일 0시(Asia/Seoul)**에 끝난다. 끝 날짜가 없는 행사는 로그아웃까지다. 끝난 세션은 `401 AUTHENTICATION_REQUIRED`다. **세션은 그 참가자에게 `SUBMITTED` 신청이 있는 동안만 유효하다**(DEC-084 §4). 신청이 취소되면 세션 행도 지우지만, 조회 자체가 이것을 함께 보므로 모든 참가자 경로(`ParticipantSessionCookie.require()`·`requireAny()`)가 한곳에서 `401`로 끝난다.
+쿠키는 `HttpOnly`, `Secure`, `SameSite=Lax`, 경로 `/api/v1/participant`이고 `Max-Age`가 있다(브라우저를 닫아도 남는다). `Max-Age`는 아래 세션 끝 시각까지이고, 행사 끝 날짜가 없으면 180일이다(`scene.participant.cookie-max-age-without-end`). 실제로 세션이 끝났는지는 서버가 판정한다. 첫 신청·재신청 응답의 쿠키도 같다. 값은 세션 토큰이고 서버는 해시만 저장한다. 세션은 로그아웃, 6자리 초기화, 또는 **행사 끝 날짜+8일 0시(Asia/Seoul)**에 끝난다. 끝 날짜가 없는 행사는 로그아웃까지다. 끝난 세션은 `401 AUTHENTICATION_REQUIRED`다. 이 시각 판정은 세션 조회와 들어오기가 매퍼의 같은 조건(`withinSessionWindow`)을 쓴다. **세션은 그 참가자에게 `SUBMITTED` 신청이 있는 동안만 유효하다**(DEC-084 §4). 신청이 취소되면 세션 행도 지우지만, 조회 자체가 이것을 함께 보므로 모든 참가자 경로(`ParticipantSessionCookie.require()`·`requireAny()`)가 한곳에서 `401`로 끝난다.
 
 시도 횟수와 잠금은 서버 메모리에 있다. 서버가 다시 뜨면 0부터 센다. 예전 `{ "accessKey" }` 본문은 받지 않는다(`400 VALIDATION_FAILED`, DEC-078 §7).
 
@@ -2003,7 +2005,7 @@ CSRF가 필요하다.
 
 - 세션이 없거나 끝났으면 `401 AUTHENTICATION_REQUIRED`, 임시 번호 세션은 `403 PARTICIPANT_PIN_CHANGE_REQUIRED`다.
 - 신청 고치기와 같은 기간(행사 `ACTIVE`, 종료일 전, 신청서 `acceptingEdits`)에만 된다. 아니면 `409 EDITS_CLOSED`다. 끝난·보관된 행사도 같다.
-- 도착 체크인이 `CHECKED_IN`이면 `409 INVALID_STATE_TRANSITION`, 확장 필드 `reason: CHECKED_IN`이다. 운영자 취소는 그대로 된다.
+- 도착 체크인이 `CHECKED_IN`이면 `409 INVALID_STATE_TRANSITION`, 확장 필드 `reason: CHECKED_IN`이다. 운영자 취소는 그대로 되고 체크인도 함께 취소한다(#915).
 
 같은 transaction에서 [운영자 취소](#post-apiv1operatoreventseventidapplicationsapplicationidwithdraw)의 1–3·5와 같은 일을 같은 함수(`ApplicationWithdrawalService`)로 한다: `WITHDRAWN`, 조 배정 삭제(`group_assignment_logs` cause `WITHDRAWN`, 처리자 없음), 방 배정 삭제(`room_assignment_logs` `WITHDRAWN`), 그 참가자의 세션 모두 삭제, `application_status_logs`(`actor_kind: PARTICIPANT`, `actor_user_id` 없음, 사유). 6자리는 그대로다. audit은 쓰지 않는다. `ApplicationStatusChanged`가 운영자 알림 `APPLICATION_CANCELLED`를 받는 사람 전원(effective `PARTICIPANT_READ`)에게 만든다(본문에 사유 없음).
 
@@ -2664,16 +2666,26 @@ CSRF가 필요하다.
 
 참가자는 행사당 한 번 도착 체크인한다. 대상은 그 행사에 `SUBMITTED` 신청이 있는 참가자다. 읽기(현황·명단)는 유효한 `EVENT_READ`, 또는 활성 공간 `OWNER`·`ADMIN`이다. 쓰기(체크인·취소)와 이력은 유효한 `CHECKIN_WRITE`다. 공간 역할만으로는 쓰지 못한다. 기본 역할은 `OWNER`·`MANAGER`·`STAFF` 모두 `CHECKIN_WRITE`를 갖는다.
 
-판정 순서는 행사 없음·멤버 아님(`404`·`403 NOT_A_MEMBER`) → 권한(`403 FORBIDDEN`) → `Idempotency-Key`·본문(`400`) → 행사 상태(`409`) → 대상 찾기(`404`) → [같은 키](#같은-idempotency-key) → 참가 자격(`409`) → 결과(`200`)다. 같은 키를 다시 보내도 행사 상태와 대상은 다시 본다. 그래서 종료된 행사에 같은 키를 보내면 `409 EVENT_ENDED`다. 읽기는 행사 상태로 막지 않는다.
+판정 순서는 행사 없음·멤버 아님(`404`·`403 NOT_A_MEMBER`) → 권한(`403 FORBIDDEN`) → `Idempotency-Key`·본문(`400`) → 행사 상태와 행사일(`409`) → 대상 찾기(`404`) → [같은 키](#같은-idempotency-key) → 참가 자격(`409`) → 결과(`200`)다. 같은 키를 다시 보내도 행사 상태와 대상은 다시 본다. 그래서 종료된 행사에 같은 키를 보내면 `409 EVENT_ENDED`다. 읽기는 행사 상태로 막지 않는다.
 
 체크인·취소는 행사 행을 잠그고 처리한다. 같은 행사의 쓰기는 차례로 커밋된다.
 
 | 행사 상태 | 체크인·취소 |
 |---|---|
 | `DRAFT` | `409 INVALID_STATE_TRANSITION`, 확장 필드 `eventStatus` |
-| `ACTIVE` | 가능 |
+| `ACTIVE` | 행사 기간 안에서만 가능(아래) |
 | `ENDED` | `409 EVENT_ENDED` |
 | `ARCHIVED` | `409 EVENT_ARCHIVED` |
+
+**행사 기간 안에서만 ([#901](https://github.com/BeomhyunPark/SCENE/issues/901), DEC-071 Follow-up 2026-12-09).** `ACTIVE`여도 오늘(Asia/Seoul)이 행사 시작일(`startDate`) 전이거나 종료일(`endDate`)이 지났으면 체크인·취소는 `409 INVALID_STATE_TRANSITION`이다. 시작일 자정(행사 시간대)부터 열리고 종료일 다음 날 자정에 닫힌다(신청서의 종료일 경계와 같다). 종료일이 없으면 종료 쪽 제한은 없다. 상태 검사 바로 다음, 같은 "행사 상태" 자리에서 본다.
+
+| 경우 | 확장 필드 |
+|---|---|
+| 시작일 전 | `reason: BEFORE_START_DATE`, `startDate: "2027-01-22"` |
+| 시작일 없음 | `reason: NO_START_DATE` |
+| 종료일 지남 | `reason: AFTER_END_DATE`, `endDate: "2027-01-24"` |
+
+판정은 `event/checkin/CheckInDay` 한 곳이다. [현황](#get-apiv1operatoreventseventidcheck-inssummary)의 `dateBlock`이 같은 값이라 화면은 날짜를 따로 계산하지 않는다. 참가자 QR(`GET /api/v1/participant/check-in`)은 바뀌지 않는다. `ACTIVE`면 행사일 전에도 `AVAILABLE`이다(#549, 미리 받아 두기).
 
 `EVENT_ENDED`의 `detail`은 "종료된 행사에서는 이 작업을 할 수 없습니다."다(#282에서 신청 전용 문장을 바꿨다). 클라이언트는 `code`로 분기한다.
 
@@ -2731,16 +2743,22 @@ CSRF가 필요하다.
 ### `GET /api/v1/operator/events/{eventId}/check-ins/summary`
 
 ```json
-{ "eventStatus": "ACTIVE", "total": 120, "checkedIn": 87, "notCheckedIn": 33 }
+{
+  "eventStatus": "ACTIVE", "startDate": "2027-01-22", "dateBlock": null,
+  "total": 120, "checkedIn": 87, "notCheckedIn": 33
+}
 ```
 
 `total`은 `SUBMITTED` 신청이 있는 참가자 수다. `checkedIn`은 그중 `CHECKED_IN`인 수다. 취소는 미완료다.
+
+`startDate`는 행사 시작일(없으면 `null`)이다. `dateBlock`(#901)은 `ACTIVE` 행사가 날짜 때문에 지금 체크인을 받지 않는 이유 `BEFORE_START_DATE`·`NO_START_DATE`·`AFTER_END_DATE`이고, 받으면 `null`이다. 체크인·취소가 돌려줄 `409`의 `reason`과 같은 값이다. `ACTIVE`가 아니면 늘 `null`이고 그때는 `eventStatus`를 본다. 화면은 `BEFORE_START_DATE`면 `startDate`로 "○월 ○일부터 체크인할 수 있어요"를, `AFTER_END_DATE`면 "행사 기간이 끝나 체크인할 수 없어요"를 보인다.
 
 **도착 예정 (E4 [#456](https://github.com/BeomhyunPark/SCENE/issues/456), DEC-089 Follow-up, 더하기만).** 응답에 `arrival`이 더해진다. 현장 운영 화면(2026-11-26부터, DEC-089 Follow-up 현장 운영)은 `coming`으로 "도착 예정" 수를, 명단 항목의 `arrival.status`(`COMING`이면 도착 예정, 그 밖의 미체크인은 미도착)와 `slot`(도착 예정 줄의 "2일차 저녁")을 쓰고, 도착 예정 거르기에 `arrival=COMING` 쿼리를 쓴다. `nextMeal`·`overdue`·`passed`·`unknown`은 화면이 쓰지 않는다.
 
 ```json
 {
-  "eventStatus": "ACTIVE", "total": 120, "checkedIn": 87, "notCheckedIn": 33,
+  "eventStatus": "ACTIVE", "startDate": "2027-01-22", "dateBlock": null,
+  "total": 120, "checkedIn": 87, "notCheckedIn": 33,
   "arrival": {
     "asOf": "2027-01-23T05:10:00Z",
     "nextMeal": { "slotId": "opt_d2_lunch", "day": 2, "dayLabel": "1월 23일 (토)", "label": "점심" },
@@ -2849,6 +2867,8 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 |---|---|---|
 | `CANCELLED` | `CHECKED_IN`이었다 | `checkins` 갱신, `checkin_logs` `CANCELLED`, audit `CHECKIN_CANCELLED` |
 | `ALREADY_CANCELLED` | 이미 `CANCELLED`다 | 없음 |
+
+운영자가 [신청을 취소](#post-apiv1operatoreventseventidapplicationsapplicationidwithdraw)하면 같은 기록이 이 경로를 거치지 않고 남는다(#915). 처리자는 취소한 운영자, `reason`은 `신청 취소로 함께 취소`, 키는 `withdraw:<uuid>`다(`V46`이 이전 데이터를 정리할 때는 `migration-915:<checkInId>`).
 
 ### 같은 `Idempotency-Key`
 

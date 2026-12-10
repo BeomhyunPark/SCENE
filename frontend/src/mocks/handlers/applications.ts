@@ -20,7 +20,7 @@ import {
   withdrawnApplications,
   withdrawParticipantApplication,
 } from "../participantStore";
-import { checkedInAtOf } from "../checkInStore";
+import { cancelForWithdraw, checkedInAtOf } from "../checkInStore";
 import { previousGroupOf, restoreToBoard, withdrawFromBoard, workingGroupOf } from "../groupStore";
 import { localUsers } from "../fixtures/seed";
 import { problem } from "../problem";
@@ -243,13 +243,15 @@ export const applicationHandlers = [
     });
     if (!result || "stale" in result) return problem(409, "CONCURRENT_MODIFICATION", { detail: "hidden" });
     const removedGroup = result.already ? null : withdrawFromBoard(eventId, result.participantId);
+    // The check-in goes with the withdraw (#915); the response carries the time it cancelled.
+    const checkedInAt = result.already ? null : cancelForWithdraw(eventId, result.participantId, operator.userId);
     return HttpResponse.json({
       result: result.already ? "ALREADY_WITHDRAWN" : "WITHDRAWN",
       applicationId,
       participantId: result.participantId,
       withdrawal: result.withdrawal,
       removedGroup,
-      checkedInAt: checkedInAtOf(eventId, result.participantId),
+      checkedInAt,
     });
   }),
 

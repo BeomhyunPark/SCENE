@@ -35,8 +35,8 @@ public record ApplicationTable(
   /**
    * A participant whose latest revision is withdrawn, newest withdraw first. {@code previousGroup}
    * is the group the withdraw removed when it still exists, only with {@code groupVisible}; it is a
-   * reference and is not restored (DEC-044). {@code checkedInAt} is a kept arrival check-in that no
-   * longer counts.
+   * reference and is not restored (DEC-044). {@code checkedInAt} is a check-in still in place; an
+   * operator withdraw cancels it (#915), so it is null after a withdraw.
    */
   public record Withdrawn(
       UUID applicationId,

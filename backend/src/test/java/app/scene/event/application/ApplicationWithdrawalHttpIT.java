@@ -10,8 +10,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.scene.common.web.RequestIdFilter;
 import app.scene.event.audience.ParticipantAudience;
+import app.scene.support.MovableClock;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -19,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,8 +49,10 @@ import tools.jackson.databind.json.JsonMapper;
  * without the group. New readers that keep to {@code SUBMITTED} add a line here.
  */
 @SpringBootTest
-@Import(PostgresTestcontainer.class)
+@Import({PostgresTestcontainer.class, MovableClock.Config.class})
 class ApplicationWithdrawalHttpIT {
+
+  private static final String MIGRATION_915 = migration("V46__withdrawn_checkins_cancelled.sql");
 
   private static final String OPERATOR_COOKIE = "SCENE_SESSION";
   private static final String PARTICIPANT_COOKIE = "SCENE_PSESSION";
@@ -70,12 +76,15 @@ class ApplicationWithdrawalHttpIT {
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
+  @Autowired MovableClock clock;
   @Autowired ParticipantAudience audience;
 
   MockMvc mvc;
 
   @BeforeEach
   void mockMvc() {
+    // Check-in opens on the first event day (#901): the tests run on 2027-01-22, the event's.
+    clock.travelTo(MovableClock.startOf(LocalDate.of(2027, 1, 22)));
     mvc =
         MockMvcBuilders.webAppContextSetup(context)
             .addFilters(
@@ -83,6 +92,11 @@ class ApplicationWithdrawalHttpIT {
                 context.getBean(SessionRepositoryFilter.class))
             .apply(SecurityMockMvcConfigurers.springSecurity())
             .build();
+  }
+
+  @AfterEach
+  void realClock() {
+    clock.reset();
   }
 
   @Test
@@ -200,7 +214,7 @@ class ApplicationWithdrawalHttpIT {
                 "SELECT status FROM checkins WHERE participant_id = ?",
                 String.class,
                 narae.participantId))
-        .isEqualTo("CHECKED_IN");
+        .isEqualTo("CANCELLED");
 
     // CSV and the applicant table.
     MockHttpServletResponse csv = export(form);
@@ -222,6 +236,7 @@ class ApplicationWithdrawalHttpIT {
     assertThat(item.get("name").asString()).isEqualTo("나래");
     assertThat(item.get("withdrawal").get("reason").asString()).isEqualTo("가족 사정으로 못 와요");
     assertThat(item.get("previousGroup").get("name").asString()).isEqualTo("1조");
+    assertThat(item.get("checkedInAt").isNull()).isTrue();
     JsonNode detail = json.readTree(ok(get(applicationPath(form, narae)).cookie(form.owner)));
     assertThat(detail.get("status").asString()).isEqualTo("WITHDRAWN");
     assertThat(detail.get("withdrawal").get("reason").asString()).isEqualTo("가족 사정으로 못 와요");
@@ -316,7 +331,9 @@ class ApplicationWithdrawalHttpIT {
     assertThat(mineBack.get("group").get("leaders").size()).isZero();
     // Nor the LEADERS audience (DEC-084 §3, #805).
     assertThat(audience.viewer(form.spaceId, form.eventId, narae.participantId).leader()).isFalse();
-    assertThat(checkInSummary(form).get("checkedIn").asLong()).isEqualTo(2);
+    // The check-in the withdraw cancelled does not come back (#915).
+    assertThat(restored.get("checkedInAt").isNull()).isTrue();
+    assertThat(checkInSummary(form).get("checkedIn").asLong()).isEqualTo(1);
     assertThat(export(form).getHeader("X-Export-Count")).isEqualTo("3");
     JsonNode tableBack = table(form);
     assertThat(tableBack.get("rows").size()).isEqualTo(3);
@@ -328,6 +345,229 @@ class ApplicationWithdrawalHttpIT {
                 .asString())
         .isEqualTo("ALREADY_SUBMITTED");
     assertThat(historyCount(narae)).isEqualTo(2);
+  }
+
+  /**
+   * #915: an operator withdraw of a person who arrived cancels the check-in in the same
+   * transaction, with the history and audit of a desk cancel; the counts drop at once; a restore
+   * leaves the person not arrived and the desk can check them in again. A withdraw without a
+   * check-in adds no check-in rows.
+   */
+  @Test
+  void operatorWithdrawCancelsTheCheckInAndRestoreLeavesThePersonNotArrived() throws Exception {
+    Form form = openForm("도착 owner");
+    Person garam = form.submit("가람", 1, full("opt_group"));
+    Person narae = form.submit("나래", 2, full("opt_group"));
+    checkIn(form, "{\"mode\":\"MANUAL\",\"participantId\":\"" + narae.participantId + "\"}");
+    Map<String, Object> arrived =
+        jdbc.queryForMap(
+            "SELECT id::text AS id, checked_in_at FROM checkins WHERE participant_id = ?",
+            narae.participantId);
+    String checkInId = (String) arrived.get("id");
+    assertThat(checkInSummary(form).get("checkedIn").asLong()).isEqualTo(1);
+    long feed = operatorUpdates(form).get("checkIns").asLong();
+    int audits = auditCount(form.eventId);
+
+    JsonNode withdrawn =
+        json.readTree(ok(form.owner(post(withdrawPath(form, narae)), "{\"reason\":\"못 와요\"}")));
+    assertThat(withdrawn.get("result").asString()).isEqualTo("WITHDRAWN");
+    // The arrival time this request cancelled.
+    assertThat(withdrawn.get("checkedInAt").isNull()).isFalse();
+
+    // checkins: CANCELLED with the fixed reason, by the operator who withdrew.
+    Map<String, Object> row =
+        jdbc.queryForMap(
+            "SELECT status, cancel_reason, cancelled_by::text AS cancelled_by, cancelled_at"
+                + " FROM checkins WHERE participant_id = ?",
+            narae.participantId);
+    String operator =
+        jdbc.queryForObject(
+            "SELECT actor_user_id::text FROM application_status_logs WHERE participant_id = ?",
+            String.class,
+            narae.participantId);
+    assertThat(row.get("status")).isEqualTo("CANCELLED");
+    assertThat(row.get("cancel_reason")).isEqualTo("신청 취소로 함께 취소");
+    assertThat(row.get("cancelled_by")).isEqualTo(operator);
+    assertThat(row.get("cancelled_at")).isNotNull();
+    // checkin_logs: a CANCELLED row with a server key; never the withdraw's own reason.
+    Map<String, Object> log =
+        jdbc.queryForMap(
+            "SELECT action, method, reason, idempotency_key, actor_user_id::text AS actor"
+                + " FROM checkin_logs WHERE participant_id = ? ORDER BY seq DESC LIMIT 1",
+            narae.participantId);
+    assertThat(log.get("action")).isEqualTo("CANCELLED");
+    assertThat(log.get("method")).isNull();
+    assertThat(log.get("reason")).isEqualTo("신청 취소로 함께 취소");
+    assertThat((String) log.get("idempotency_key")).startsWith("withdraw:");
+    assertThat(log.get("actor")).isEqualTo(operator);
+    JsonNode logs =
+        json.readTree(
+            ok(
+                get(eventPath(form) + "/check-in-logs")
+                    .param("participantId", narae.id())
+                    .cookie(form.owner)));
+    assertThat(logs.get("items").get(0).get("action").asString()).isEqualTo("CANCELLED");
+    assertThat(logs.get("items").get(0).get("actorDisplayName").asString()).isEqualTo("도착 owner");
+    // audit: CHECKIN_CANCELLED in the shape of a desk cancel, plus APPLICATION_WITHDRAWN.
+    JsonNode audit =
+        json.readTree(
+            jdbc.queryForObject(
+                "SELECT detail FROM audit_logs WHERE event_id = ? AND action = 'CHECKIN_CANCELLED'",
+                String.class,
+                form.eventId));
+    assertThat(audit.propertyNames())
+        .containsExactlyInAnyOrder("checkInId", "participantId", "method", "reason");
+    assertThat(audit.get("checkInId").asString()).isEqualTo(checkInId);
+    assertThat(audit.get("participantId").asString()).isEqualTo(narae.id());
+    assertThat(audit.get("method").isNull()).isTrue();
+    assertThat(audit.get("reason").asString()).isEqualTo("신청 취소로 함께 취소");
+    assertThat(audit.toString()).doesNotContain("못 와요");
+    assertThat(auditCount(form.eventId)).isEqualTo(audits + 2);
+    // Counts and the desk feed move at once.
+    JsonNode counts = checkInSummary(form);
+    assertThat(counts.get("total").asLong()).isEqualTo(1);
+    assertThat(counts.get("checkedIn").asLong()).isZero();
+    assertThat(operatorUpdates(form).get("checkIns").asLong()).isGreaterThan(feed);
+
+    // The same withdraw again adds nothing.
+    JsonNode again = json.readTree(ok(form.owner(post(withdrawPath(form, narae)), "{}")));
+    assertThat(again.get("result").asString()).isEqualTo("ALREADY_WITHDRAWN");
+    assertThat(again.get("checkedInAt").isNull()).isTrue();
+    assertThat(checkInLogCount(narae)).isEqualTo(2);
+
+    // Restore: back in the roster, not arrived, and the participant reads the same.
+    JsonNode restored = json.readTree(ok(form.owner(post(restorePath(form, narae)), null)));
+    assertThat(restored.get("result").asString()).isEqualTo("RESTORED");
+    assertThat(restored.get("checkedInAt").isNull()).isTrue();
+    counts = checkInSummary(form);
+    assertThat(counts.get("total").asLong()).isEqualTo(2);
+    assertThat(counts.get("checkedIn").asLong()).isZero();
+    JsonNode roster =
+        json.readTree(
+            ok(get(eventPath(form) + "/check-in-roster").param("q", "나래").cookie(form.owner)));
+    assertThat(roster.get("items").get(0).get("checkIn").get("status").asString())
+        .isEqualTo("CANCELLED");
+    for (JsonNode tableRow : table(form).get("rows")) {
+      assertThat(tableRow.get("checkedInAt").isNull()).isTrue();
+    }
+    Cookie session = signedIn(form, "나래", 2);
+    JsonNode mine = json.readTree(ok(get("/api/v1/participant/check-in").cookie(session)));
+    assertThat(mine.get("checkedIn").asBoolean()).isFalse();
+    assertThat(mine.get("checkedInAt").isNull()).isTrue();
+
+    // Arriving again is a new check-in on the same row.
+    JsonNode again2 =
+        json.readTree(
+            ok(
+                checkInRequest(
+                    form,
+                    "{\"mode\":\"MANUAL\",\"participantId\":\"" + narae.participantId + "\"}")));
+    assertThat(again2.get("result").asString()).isEqualTo("CHECKED_IN");
+    assertThat(again2.get("checkIn").get("checkInId").asString()).isEqualTo(checkInId);
+    assertThat(checkInSummary(form).get("checkedIn").asLong()).isEqualTo(1);
+
+    // A withdraw without a check-in is as before: no check-in rows, no check-in audit.
+    int before = auditCount(form.eventId);
+    JsonNode plain = json.readTree(ok(form.owner(post(withdrawPath(form, garam)), "{}")));
+    assertThat(plain.get("checkedInAt").isNull()).isTrue();
+    assertThat(checkInLogCount(garam)).isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM checkins WHERE participant_id = ?",
+                Integer.class,
+                garam.participantId))
+        .isZero();
+    assertThat(auditCount(form.eventId)).isEqualTo(before + 1);
+  }
+
+  /**
+   * The cancel goes with the withdraw, not with the desk's rules: a DRAFT event, where the desk
+   * cannot cancel a check-in, still cancels it with the withdraw (#915).
+   */
+  @Test
+  void withdrawCancelsTheCheckInWhereverTheWithdrawIsAllowed() throws Exception {
+    Form form = openForm("초안 owner");
+    Person garam = form.submit("가람", 1, full("opt_group"));
+    checkIn(form, "{\"mode\":\"MANUAL\",\"participantId\":\"" + garam.participantId + "\"}");
+    lifecycle(form, "DRAFT");
+
+    ok(form.owner(post(withdrawPath(form, garam)), "{}"));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM checkins WHERE participant_id = ?",
+                String.class,
+                garam.participantId))
+        .isEqualTo("CANCELLED");
+    assertThat(checkInLogCount(garam)).isEqualTo(2);
+  }
+
+  /**
+   * V46 (#915) cleans a check-in an older withdraw left CHECKED_IN, with the same rows as the new
+   * code, and leaves everything else; a second run finds nothing.
+   */
+  @Test
+  void migrationCancelsCheckInsThatOlderWithdrawsLeft() throws Exception {
+    Form form = openForm("정리 owner");
+    Person garam = form.submit("가람", 1, full("opt_group"));
+    Person narae = form.submit("나래", 2, full("opt_group"));
+    checkIn(form, "{\"mode\":\"MANUAL\",\"participantId\":\"" + garam.participantId + "\"}");
+    checkIn(form, "{\"mode\":\"MANUAL\",\"participantId\":\"" + narae.participantId + "\"}");
+    ok(form.owner(post(withdrawPath(form, garam)), "{}"));
+    // The state an older withdraw left: withdrawn, still CHECKED_IN, no cancel rows.
+    jdbc.update(
+        "DELETE FROM checkin_logs WHERE participant_id = ? AND action = 'CANCELLED'",
+        garam.participantId);
+    jdbc.update(
+        "DELETE FROM audit_logs WHERE event_id = ? AND action = 'CHECKIN_CANCELLED'", form.eventId);
+    jdbc.update(
+        "UPDATE checkins SET status = 'CHECKED_IN', cancelled_at = NULL, cancelled_by = NULL,"
+            + " cancel_reason = NULL WHERE participant_id = ?",
+        garam.participantId);
+    String operator =
+        jdbc.queryForObject(
+            "SELECT actor_user_id::text FROM application_status_logs WHERE participant_id = ?",
+            String.class,
+            garam.participantId);
+
+    jdbc.execute(MIGRATION_915);
+
+    Map<String, Object> row =
+        jdbc.queryForMap(
+            "SELECT status, cancel_reason, cancelled_by::text AS cancelled_by FROM checkins"
+                + " WHERE participant_id = ?",
+            garam.participantId);
+    assertThat(row.get("status")).isEqualTo("CANCELLED");
+    assertThat(row.get("cancel_reason")).isEqualTo("신청 취소로 함께 취소");
+    assertThat(row.get("cancelled_by")).isEqualTo(operator);
+    Map<String, Object> log =
+        jdbc.queryForMap(
+            "SELECT action, reason, idempotency_key, actor_user_id::text AS actor FROM checkin_logs"
+                + " WHERE participant_id = ? ORDER BY seq DESC LIMIT 1",
+            garam.participantId);
+    assertThat(log.get("action")).isEqualTo("CANCELLED");
+    assertThat(log.get("reason")).isEqualTo("신청 취소로 함께 취소");
+    assertThat((String) log.get("idempotency_key")).startsWith("migration-915:");
+    assertThat(log.get("actor")).isEqualTo(operator);
+    JsonNode audit =
+        json.readTree(
+            jdbc.queryForObject(
+                "SELECT detail FROM audit_logs WHERE event_id = ? AND action = 'CHECKIN_CANCELLED'",
+                String.class,
+                form.eventId));
+    assertThat(audit.get("participantId").asString()).isEqualTo(garam.id());
+    assertThat(audit.get("method").isNull()).isTrue();
+    // The person who is still in keeps the check-in.
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM checkins WHERE participant_id = ?",
+                String.class,
+                narae.participantId))
+        .isEqualTo("CHECKED_IN");
+
+    int logs = checkInLogCount(garam);
+    jdbc.execute(MIGRATION_915);
+    assertThat(checkInLogCount(garam)).isEqualTo(logs);
   }
 
   @Test
@@ -922,6 +1162,50 @@ class ApplicationWithdrawalHttpIT {
         "SELECT count(*) FROM application_status_logs WHERE participant_id = ?",
         Integer.class,
         person.participantId);
+  }
+
+  private JsonNode operatorUpdates(Form form) throws Exception {
+    return json.readTree(ok(get(eventPath(form) + "/updates").cookie(form.owner)));
+  }
+
+  private int checkInLogCount(Person person) {
+    return jdbc.queryForObject(
+        "SELECT count(*) FROM checkin_logs WHERE participant_id = ?",
+        Integer.class,
+        person.participantId);
+  }
+
+  /** Signs in as the participant and returns the new session cookie. */
+  private Cookie signedIn(Form form, String name, int number) throws Exception {
+    Cookie session =
+        mvc.perform(
+                post("/api/v1/public/events/" + form.eventId + "/participant-sessions")
+                    .cookie(csrf())
+                    .header(CSRF_HEADER, CSRF)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"name\":\""
+                            + name
+                            + "\",\"phone\":\""
+                            + phone(number)
+                            + "\",\"pin\":\""
+                            + PIN
+                            + "\"}"))
+            .andExpect(status().isNoContent())
+            .andReturn()
+            .getResponse()
+            .getCookie(PARTICIPANT_COOKIE);
+    assertThat(session).isNotNull();
+    return session;
+  }
+
+  private static String migration(String name) {
+    try (InputStream in =
+        ApplicationWithdrawalHttpIT.class.getResourceAsStream("/db/migration/" + name)) {
+      return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    } catch (IOException exception) {
+      throw new IllegalStateException(exception);
+    }
   }
 
   private int auditCount(UUID eventId) {

@@ -10,7 +10,7 @@ import { markSubmitted, setAccepting as storeSetAccepting, setStoredPeriod } fro
 import { login } from "../api/session";
 import { localEvent, localSpace, localUsers } from "../mocks/fixtures/seed";
 import { revokePermissions } from "../mocks/taskStore";
-import { setLifecycle } from "../mocks/operatorStore";
+import { eventById, setLifecycle } from "../mocks/operatorStore";
 import { operatorRequests } from "../mocks/operatorStore";
 import { problem } from "../mocks/problem";
 import { server } from "../mocks/server";
@@ -63,6 +63,8 @@ describe("event registration setup", () => {
   });
 
   it("creates a form and shows the system fields", async () => {
+    // The seed event has dates (#907), so this case takes them off.
+    Object.assign(eventById(localEvent.eventId)!, { startDate: null, endDate: null });
     await login({ userId: localUsers[0].userId });
     renderSetup();
     fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
@@ -72,7 +74,7 @@ describe("event registration setup", () => {
     expect(list.getByText("또래")).toBeInTheDocument();
     expect(list.getAllByText("기본 항목")).toHaveLength(3);
     expect(list.getByText("3개")).toBeInTheDocument();
-    // The seed event has no dates, so the setup card explains why it cannot generate questions.
+    // The event has no dates here, so the setup card explains why it cannot generate questions.
     expect(screen.getByText(/이 행사에는 날짜가 없어서 자동 설정을 쓸 수 없어요/)).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "참가자 화면 미리보기" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "직접 질문 추가" })).toBeInTheDocument();
@@ -905,6 +907,26 @@ describe("신청 기간 (DEC-095, #574)", () => {
     expect(within(periodPanel()).getByRole("alert")).toHaveTextContent("닫는 시각은 지금보다 뒤여야 해요.");
     expect(screen.queryByRole("button", { name: "시작하기" })).not.toBeInTheDocument();
     expect(operatorRequests.slice(mark).filter((request) => request.method !== "GET")).toEqual([]);
+  });
+
+  it("keeps 신청 열기 off and points to 행사 설정 while the event has no dates (#907)", async () => {
+    Object.assign(eventById(localEvent.eventId)!, { startDate: null, endDate: null });
+    await login({ userId: localUsers[0].userId });
+    await createForm(localEvent.eventId);
+    renderSetup();
+    expect(await screen.findByText(/행사 날짜를 먼저 정해 주세요/, {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "신청 열기" })).toBeDisabled();
+    expect(screen.getAllByRole("link", { name: "행사 설정" }).some((link) => link.getAttribute("href") === `/events/${localEvent.eventId}/settings`)).toBe(true);
+    // A reservation would open applications too, so the period card waits for the dates as well.
+    expect(screen.queryByRole("region", { name: "신청 기간" })).not.toBeInTheDocument();
+  });
+
+  it("tells the operator that applications lock the period when asking to start the event (#907)", async () => {
+    await login({ userId: localUsers[0].userId });
+    await createForm(localEvent.eventId);
+    renderSetup();
+    fireEvent.click(await screen.findByRole("button", { name: "신청 열기" }, { timeout: 4000 }));
+    expect(await screen.findByText("신청이 들어오면 행사 기간을 바꿀 수 없어요.")).toBeInTheDocument();
   });
 
   it("starts a DRAFT event before saving the period, like 신청 열기", async () => {

@@ -165,6 +165,7 @@ function fail(failure: FormFailure): Response {
     errors: failure.errors,
     lifecycleVersion: failure.lifecycleVersion,
     currentStatus: failure.currentStatus,
+    reason: failure.reason,
     detail: "hidden",
   });
 }

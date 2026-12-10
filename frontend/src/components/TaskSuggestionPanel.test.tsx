@@ -7,7 +7,7 @@ import { createQueryClient } from "../api/queryClient";
 import { login } from "../api/session";
 import type { TaskSuggester, TaskSuggestion, TaskSuggestionInput } from "../ai/taskSuggestions";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
-import { operatorRequests } from "../mocks/operatorStore";
+import { eventById, operatorRequests } from "../mocks/operatorStore";
 import { server } from "../mocks/server";
 import { EventTasks } from "./EventTasks";
 
@@ -71,6 +71,8 @@ describe("task suggestions", () => {
 
   it("shows type chips when the server type is empty and does not patch the event", async () => {
     const getItem = vi.spyOn(Storage.prototype, "getItem");
+    // The seed event has dates (#907); this case is about an event with none.
+    Object.assign(eventById(localEvent.eventId)!, { startDate: null, endDate: null });
     await login({ userId: localUsers[0].userId });
     const spy = spySuggester(sample);
     renderTasks(spy.suggester);

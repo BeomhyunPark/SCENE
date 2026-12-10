@@ -730,7 +730,7 @@ function Board({
         ) : null}
       </section>
 
-      <RosterScope eventId={eventId} maySet={maySetScope && board.eventStatus !== "ARCHIVED"} published={board.publication.lastPublishedAt !== null} />
+      <RosterScope eventId={eventId} maySet={maySetScope && board.eventStatus !== "ENDED" && board.eventStatus !== "ARCHIVED"} status={board.eventStatus} published={board.publication.lastPublishedAt !== null} />
 
       {editable && chosen.length > 0 ? (
         <div className="event-groups__bar" role="region" aria-label="고른 사람 옮기기">
@@ -1401,7 +1401,7 @@ function GroupBatch({
   );
 }
 
-function RosterScope({ eventId, maySet, published }: { eventId: string; maySet: boolean; published: boolean }) {
+function RosterScope({ eventId, maySet, status, published }: { eventId: string; maySet: boolean; status: string; published: boolean }) {
   const queryClient = useQueryClient();
   const settings = useQuery({
     queryKey: queryKeys.participantSettings(eventId),
@@ -1424,7 +1424,11 @@ function RosterScope({ eventId, maySet, published }: { eventId: string; maySet: 
         tone: "error",
         text: isApiError(error, "CONCURRENT_MODIFICATION")
           ? "다른 운영자가 먼저 바꿨어요. 최신 값을 불러왔으니 다시 골라 주세요."
-          : isApiError(error, "FORBIDDEN")
+          : isApiError(error, "EVENT_ENDED")
+            ? "종료된 행사라 바꾸지 않았어요."
+            : isApiError(error, "EVENT_ARCHIVED")
+              ? "보관된 행사라 바꾸지 않았어요."
+              : isApiError(error, "FORBIDDEN")
             ? "행사 설정 권한이 없어 바꾸지 않았어요."
             : "공개 범위를 바꾸지 못했어요.",
       });
@@ -1454,7 +1458,15 @@ function RosterScope({ eventId, maySet, published }: { eventId: string; maySet: 
           </label>
         ))}
       </div>
-      {!maySet ? <p className="event-groups__muted">공개 범위는 행사 설정 권한이 있는 운영자가 바꿔요.</p> : null}
+      {!maySet ? (
+        <p className="event-groups__muted">
+          {status === "ENDED"
+            ? "종료된 행사라 바꿀 수 없어요."
+            : status === "ARCHIVED"
+              ? "보관된 행사라 바꿀 수 없어요."
+              : "공개 범위는 행사 설정 권한이 있는 운영자가 바꿔요."}
+        </p>
+      ) : null}
       {message ? (
         <p className={`event-groups__notice event-groups__notice--${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>
           {message.text}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { BackLink } from "./BackLink";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
 import type { EventDetail } from "../api/events";
@@ -19,6 +19,7 @@ import {
   updateField,
 } from "../api/forms";
 import { activateEvent } from "../api/lifecycle";
+import { conflictReason } from "../api/schedule";
 import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
@@ -109,6 +110,10 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   // DEC-109: past the last day the server takes no applications or edits, though the event still runs.
   const pastEnd = !ended && pastEndDate(event.endDate);
   const closedByEvent = ended || pastEnd;
+  // #907: the period locks once an application is in, so it is set before applications open. A form
+  // that is open already (it took applications without dates) is not closed by this.
+  const mustSetDates = !event.startDate || !event.endDate;
+  const needsDates = mustSetDates && form.data?.registration === "CLOSED" && !closedByEvent;
   const allFields = [...(form.data?.fields ?? [])].sort((left, right) => left.position - right.position);
   // A generated question the setup turned off stays stored but is not listed (DEC-070).
   const fields = allFields.filter((field) => field.presetActive !== false);
@@ -441,6 +446,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   variant="primary"
                   size={40}
                   loading={pending}
+                  disabled={needsDates}
                   onClick={() => {
                     if (event.lifecycleStatus === "DRAFT") setDialog("open");
                     else void openApplications();
@@ -451,7 +457,12 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               )
             ) : null}
           </section>
-          {form.data && !closedByEvent ? (
+          {needsDates && canWrite ? (
+            <p className="registration-setup__need-dates">
+              행사 날짜를 먼저 정해 주세요. <Link to={`/events/${eventId}/settings`}>행사 설정</Link>
+            </p>
+          ) : null}
+          {form.data && !closedByEvent && !needsDates ? (
             <RegistrationPeriod
               key={`${form.data.acceptingApplications}-${form.data.opensAt}-${form.data.closesAt}`}
               form={form.data}
@@ -688,6 +699,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           }
         >
           <p>행사를 시작해야 신청을 열 수 있어요. 지금 시작할까요?</p>
+          <p>신청이 들어오면 행사 기간을 바꿀 수 없어요.</p>
         </ConfirmDialog>
       ) : null}
       {dialog !== null && dialog !== "open" ? (
@@ -795,6 +807,7 @@ function failureCopy(caught: unknown, action: "write" | "activate"): string {
     if (field === "config") return "답변 설정을 확인해 주세요. 보기는 1–50개, 보기 문구는 1–100자, 안내 문구는 100자까지예요.";
   }
   if (isApiError(caught, "FIELD_LOCKED")) return LOCKED_COPY;
+  if (conflictReason(caught) === "EVENT_PERIOD_REQUIRED") return "행사 날짜를 먼저 정해 주세요.";
   if (isApiError(caught, "CONFLICT")) {
     return "지금은 이렇게 바꿀 수 없어요. 다른 질문의 표시 조건에 쓰이는 질문이거나, 신청서 설정을 따르는 질문이에요.";
   }
