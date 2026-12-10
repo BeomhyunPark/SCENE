@@ -16,6 +16,7 @@ import { OperatorShell } from "./OperatorShell";
 import { eventContext, lifecycleLabel } from "./eventFormat";
 import { StaffNoticesCard } from "./notices/StaffNoticesCard";
 import { taskStatusLabel } from "./taskCopy";
+import { monthDay } from "./taskMonth";
 import "./EventHome.css";
 
 /** Application changes a participant made after submitting: the "변경 요청" summary card (#467). */
@@ -179,7 +180,14 @@ function SummaryCards({ event }: { event: EventDetail }) {
   const active = event.lifecycleStatus === "ACTIVE";
   let field = { value: EMPTY, detail: LOADING };
   if (checkIns.isError) field = { value: EMPTY, detail: FAILED };
-  else if (checkIns.data) {
+  else if (checkIns.data?.dateBlock) {
+    // 행사 첫날부터 (#901): the server's answer, in the 현장 운영 screen's words, so it never reads as checking in.
+    const { startDate } = checkIns.data;
+    field =
+      checkIns.data.dateBlock === "BEFORE_START_DATE" && startDate
+        ? { value: `${monthDay(startDate)}부터`, detail: "체크인할 수 있어요" }
+        : { value: "날짜 없음", detail: "날짜를 정하면 체크인할 수 있어요" };
+  } else if (checkIns.data) {
     field = { value: `${checkIns.data.checkedIn} / ${checkIns.data.total}`, detail: `미도착 ${checkIns.data.notCheckedIn}` };
   }
   const cells = active ? 5 : 4;
