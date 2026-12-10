@@ -272,6 +272,63 @@ class ApplicationTableHttpIT {
     problem(read(login(memberId), event.eventId), 403, "FORBIDDEN");
   }
 
+  /**
+   * #1033: the table, the list, the detail and its revisions need effective {@code
+   * PARTICIPANT_READ}, the name tags' and print sheets' key. Default STAFF and a MANAGER whose key
+   * is revoked get 403 there, yet STAFF keeps the check-in roster it works the desk with.
+   */
+  @Test
+  void applicantReadsNeedParticipantReadButTheCheckInRosterStays() throws Exception {
+    Held event = openEvent("Participant read owner");
+    Form form = seedForm(event);
+    UUID applicationId =
+        application(
+            event,
+            form,
+            "SUBMITTED",
+            FIRST,
+            form.answers("{\"text\":\"김하나\"}", "{\"text\":\"" + LEAKED_PHONE + "\"}"));
+    UUID staffId = user("Default staff");
+    member(event.spaceId, staffId, "MEMBER");
+    operator(event.spaceId, event.eventId, staffId, "STAFF");
+    UUID managerId = user("Revoked manager");
+    member(event.spaceId, managerId, "MEMBER");
+    operator(event.spaceId, event.eventId, managerId, "MANAGER");
+    effect(event, managerId, "PARTICIPANT_READ", "REVOKE");
+    UUID grantedId = user("Granted staff");
+    member(event.spaceId, grantedId, "MEMBER");
+    operator(event.spaceId, event.eventId, grantedId, "STAFF");
+    effect(event, grantedId, "PARTICIPANT_READ", "GRANT");
+    String base = "/api/v1/operator/events/" + event.eventId + "/applications";
+    List<String> reads =
+        List.of(
+            base + "/table",
+            base,
+            base + "/" + applicationId,
+            base + "/" + applicationId + "/revisions");
+
+    for (UUID deniedId : List.of(staffId, managerId)) {
+      Cookie denied = login(deniedId);
+      for (String path : reads) {
+        problem(at(denied, path), 403, "FORBIDDEN");
+      }
+    }
+    Cookie staff = login(staffId);
+    assertThat(at(staff, "/api/v1/operator/events/" + event.eventId + "/check-in-roster?q=김")
+            .getStatus())
+        .isEqualTo(200);
+    assertThat(at(staff, base + "/summary").getStatus()).isEqualTo(200);
+
+    Cookie granted = login(grantedId);
+    for (String path : reads) {
+      assertThat(at(granted, path).getStatus()).as(path).isEqualTo(200);
+    }
+  }
+
+  private MockHttpServletResponse at(Cookie session, String path) throws Exception {
+    return mvc.perform(get(path).cookie(session)).andReturn().getResponse();
+  }
+
   @Test
   void anotherSpaceAndAMissingEventAreNotFound() throws Exception {
     Held event = openEvent("Home owner");
