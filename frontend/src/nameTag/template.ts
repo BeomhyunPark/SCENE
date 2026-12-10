@@ -36,6 +36,8 @@ export type TimetableElement = Box & {
   endHour: number;
   fill: string;
   headFill: string;
+  /** The date row's text colour; a template saved without it uses `color`. */
+  headColor: string;
   stroke: string;
 };
 export const TIMETABLE_COLORS = { fill: "#f3f3f3", headFill: "#eeeeee", stroke: "#999999" } as const;
@@ -127,7 +129,7 @@ export function createElement(type: ElementType, card: Template["card"], extra: 
     case "rect":
       return { id, type, ...centred(Math.min(40, W - 10), Math.min(25, H - 10)), fill: "#e8f1f8", stroke: "none", strokeWidth: 0, radius: 2, ...(extra as Partial<RectElement>) };
     case "timetable":
-      return { id, type, x: 3, y: 3, w: round(W - 6), h: round(H - 6), size: 6, color: "#000000", startHour: 7, endHour: 26, ...TIMETABLE_COLORS, ...(extra as Partial<TimetableElement>) };
+      return { id, type, x: 3, y: 3, w: round(W - 6), h: round(H - 6), size: 6, color: "#000000", startHour: 7, endHour: 26, ...TIMETABLE_COLORS, headColor: "#000000", ...(extra as Partial<TimetableElement>) };
   }
 }
 
@@ -214,6 +216,7 @@ function withDefaults(element: Element): Element {
     ...element,
     fill: color(element.fill, TIMETABLE_COLORS.fill),
     headFill: color(element.headFill, TIMETABLE_COLORS.headFill),
+    headColor: color(element.headColor, element.color),
     stroke: color(element.stroke, TIMETABLE_COLORS.stroke),
   };
 }

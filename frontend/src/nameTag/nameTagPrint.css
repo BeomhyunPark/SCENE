@@ -41,7 +41,7 @@
   position: absolute;
 }
 
-/* 자르는 선 (2026-12-10): faint so a slightly missed cut does not leave a dark edge. Drawn in mm (the svg's units). */
+/* 자르는 선 (2026-12-10): light grey, but dark enough to survive a printer; faint so a slightly missed cut does not leave a dark edge. Drawn in mm (the svg's units). */
 .ntp__guides {
   position: absolute;
   inset: 0;
@@ -51,14 +51,14 @@
 }
 
 .ntp__cut {
-  stroke: #cccccc;
-  stroke-width: 0.15;
+  stroke: #b0b0b0;
+  stroke-width: 0.2;
   stroke-dasharray: 1 1;
 }
 
 .ntp__mark {
-  stroke: #b3b3b3;
-  stroke-width: 0.2;
+  stroke: #999999;
+  stroke-width: 0.25;
 }
 
 @media print {

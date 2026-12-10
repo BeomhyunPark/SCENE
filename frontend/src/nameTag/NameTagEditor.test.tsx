@@ -54,8 +54,9 @@ describe("명찰 편집기", () => {
     fireEvent.click(screen.getByRole("button", { name: "시간표" }));
     fireEvent.input(screen.getByLabelText("칸 색"), { target: { value: "#fde2e4" } });
     fireEvent.input(screen.getByLabelText("날짜 줄 색"), { target: { value: "#1f2a5a" } });
+    fireEvent.input(screen.getByLabelText("날짜 글자색"), { target: { value: "#ffffff" } });
     fireEvent.input(screen.getByLabelText("선 색"), { target: { value: "#333333" } });
-    expect(latestOf().front.elements[0]).toMatchObject({ type: "timetable", fill: "#fde2e4", headFill: "#1f2a5a", stroke: "#333333", color: "#000000" });
+    expect(latestOf().front.elements[0]).toMatchObject({ type: "timetable", fill: "#fde2e4", headFill: "#1f2a5a", headColor: "#ffffff", stroke: "#333333", color: "#000000" });
   });
 
   it("adds a variable text filled with the previewed person and edits it from the panel", () => {

@@ -35,11 +35,12 @@ describe("시간표 블록", () => {
 
   it("paints the cells, the date row and the lines in the colours the operator chose", () => {
     const t = emptyTemplate();
-    const tt = { ...createElement("timetable", t.card), fill: "#fde2e4", headFill: "#1f2a5a", stroke: "#333333", color: "#ffffff" } as const;
+    const tt = { ...createElement("timetable", t.card), fill: "#fde2e4", headFill: "#1f2a5a", headColor: "#ffffff", stroke: "#333333", color: "#222222" } as const;
     const timetable = { days: [{ day: 1, label: "1/28(목)" }], items: [{ day: 1, startTime: "09:00", endTime: "10:00", endsNextDay: false, title: "아침" }] };
     const { container } = render(<NameTagCard template={t} side={{ background: "#fff", elements: [tt] }} values={null} timetable={timetable} />);
     expect(container.querySelector<HTMLElement>(".ntc-tt__block")!.style.background).toMatch(/#fde2e4|rgb\(253, 226, 228\)/);
     expect(container.querySelector<HTMLElement>(".ntc-tt__head")!.style.background).toMatch(/#1f2a5a|rgb\(31, 42, 90\)/);
+    expect(container.querySelector<HTMLElement>(".ntc-tt__head")!.style.color).toMatch(/#ffffff|rgb\(255, 255, 255\)/);
     for (const line of container.querySelectorAll<HTMLElement>(".ntc-tt__body > div:not([class])")) {
       expect(line.style.background).toMatch(/#333333|rgb\(51, 51, 51\)/);
     }

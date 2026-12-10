@@ -196,7 +196,7 @@ function TimetableView({ element, data }: { element: TimetableElement; data: Tim
   const line = (extra: CSSProperties): CSSProperties => ({ position: "absolute", background: lineColor, ...extra });
   return (
     <div className="ntc-tt" style={style}>
-      <div className="ntc-tt__head" style={{ background: headFill, borderBottom: `${TT_LINE} solid ${lineColor}` }}>
+      <div className="ntc-tt__head" style={{ background: headFill, color: element.headColor ?? element.color, borderBottom: `${TT_LINE} solid ${lineColor}` }}>
         <div className="ntc-tt__corner" />
         {columns.map((column) => (
           <div key={column.day} className="ntc-tt__day" style={{ borderLeft: `${TT_LINE} solid ${lineColor}` }}>

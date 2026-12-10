@@ -636,6 +636,7 @@ function ElementPanel({
           <ColorField label="글자색" value={element.color} onChange={(color) => update({ color } as never, `color-${element.id}`)} />
           <ColorField label="칸 색" value={element.fill} onChange={(fill) => update({ fill } as never, `fill-${element.id}`)} />
           <ColorField label="날짜 줄 색" value={element.headFill} onChange={(headFill) => update({ headFill } as never, `head-${element.id}`)} />
+          <ColorField label="날짜 글자색" value={element.headColor ?? element.color} onChange={(headColor) => update({ headColor } as never, `headc-${element.id}`)} />
           <ColorField label="선 색" value={element.stroke} onChange={(stroke) => update({ stroke } as never, `stroke-${element.id}`)} />
           <NumberField label="시작 시" value={element.startHour} min={0} max={23} step={1} onChange={(startHour) => update({ startHour, endHour: Math.max(element.endHour, startHour + 1) } as never)} />
           <NumberField label="끝 시" value={element.endHour} min={element.startHour + 1} max={30} step={1} onChange={(endHour) => update({ endHour } as never)} />

@@ -68,10 +68,12 @@ class NameTagTemplateSchemaTest {
 
     ObjectNode coloured = (ObjectNode) json.readTree(NameTagTemplateHttpIT.template());
     ObjectNode tt = (ObjectNode) coloured.get("back").get("elements").get(0);
-    tt.put("fill", "#FDE2E4").put("headFill", "#1f2a5a").put("stroke", "#333333");
+    tt.put("fill", "#FDE2E4").put("headFill", "#1f2a5a").put("headColor", "#FFFFFF");
+    tt.put("stroke", "#333333");
     var checked = NameTagTemplateSchema.check(coloured).get("back").get("elements").get(0);
     assertThat(checked.get("headFill").asString()).isEqualTo("#1f2a5a");
     assertThat(checked.get("stroke").asString()).isEqualTo("#333333");
+    assertThat(checked.get("headColor").asString()).isEqualTo("#ffffff");
     assertThat(checked.get("fill").asString()).isEqualTo("#fde2e4");
 
     tt.put("fill", "red");

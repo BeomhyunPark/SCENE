@@ -128,7 +128,7 @@ describe("template parse", () => {
       back: { background: "#ffffff", elements: [{ id: "t1", type: "timetable", x: 3, y: 3, w: 99, h: 142, size: 6, color: "#000000", startHour: 7, endHour: 26 }] },
     };
     const [tt] = parseTemplate(saved)!.back.elements;
-    expect(tt).toMatchObject({ fill: "#f3f3f3", headFill: "#eeeeee", stroke: "#999999" });
+    expect(tt).toMatchObject({ fill: "#f3f3f3", headFill: "#eeeeee", stroke: "#999999", headColor: "#000000" });
     const coloured = { ...saved, back: { ...saved.back, elements: [{ ...saved.back.elements[0], fill: "#fde2e4", headFill: "#1f2a5a", stroke: "#333333" }] } };
     expect(parseTemplate(coloured)!.back.elements[0]).toMatchObject({ fill: "#fde2e4", headFill: "#1f2a5a", stroke: "#333333" });
     expect(createElement("timetable", saved.card)).toMatchObject({ fill: "#f3f3f3", headFill: "#eeeeee", stroke: "#999999" });
