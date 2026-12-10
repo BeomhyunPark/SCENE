@@ -4,6 +4,7 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.invitation.InvitationMail;
 import app.scene.common.invitation.InvitationMailer;
+import app.scene.common.invitation.InvitationSendLimit;
 import app.scene.common.invitation.InvitationTokens;
 import app.scene.common.web.ItemPage;
 import app.scene.common.web.PageRequest;
@@ -50,6 +51,7 @@ public class EventInvitationService {
   private final OperatorAccountRepository accounts;
   private final OperatorPermissionService permissions;
   private final InvitationMailer mailer;
+  private final InvitationSendLimit sendLimit;
   private final Clock clock;
 
   public EventInvitationService(
@@ -59,6 +61,7 @@ public class EventInvitationService {
       OperatorAccountRepository accounts,
       OperatorPermissionService permissions,
       InvitationMailer mailer,
+      InvitationSendLimit sendLimit,
       Clock clock) {
     this.events = events;
     this.invitations = invitations;
@@ -66,6 +69,7 @@ public class EventInvitationService {
     this.accounts = accounts;
     this.permissions = permissions;
     this.mailer = mailer;
+    this.sendLimit = sendLimit;
     this.clock = clock;
   }
 
@@ -198,6 +202,7 @@ public class EventInvitationService {
   }
 
   private IssuedInvitation issue(EventLocation location, UUID actorId, String email, String role) {
+    sendLimit.acquire(actorId, location.id().toString(), email);
     Instant now = clock.instant();
     invitations.supersedePending(location.spaceId(), location.id(), email, now);
     InvitationTokens.Issued issued = InvitationTokens.issue("");
