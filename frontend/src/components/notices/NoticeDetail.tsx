@@ -218,12 +218,12 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
               />
             ) : null}
             {publishable ? (
-              <Button type="button" variant="primary" size={48} loading={pending === "publish"} disabled={pending !== null} onClick={() => void run("publish", current)}>
+              <Button type="button" variant="primary" size={40} loading={pending === "publish"} disabled={pending !== null} onClick={() => void run("publish", current)}>
                 발행
               </Button>
             ) : null}
             {unarchivable ? (
-              <Button type="button" variant="secondary" size={48} loading={pending === "unarchive"} disabled={pending !== null} onClick={() => void run("unarchive", current)}>
+              <Button type="button" variant="secondary" size={40} loading={pending === "unarchive"} disabled={pending !== null} onClick={() => void run("unarchive", current)}>
                 보관 해제
               </Button>
             ) : null}

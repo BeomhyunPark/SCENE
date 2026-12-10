@@ -1,5 +1,13 @@
 import { http, HttpResponse } from "msw";
-import { cancel, checkIn, readRoster, readSummary, type CheckInFailure } from "../checkInStore";
+import {
+  cancel,
+  cancelDeparture,
+  checkIn,
+  depart,
+  readRoster,
+  readSummary,
+  type CheckInFailure,
+} from "../checkInStore";
 import { csrfMatches } from "../csrf";
 import { deskStay } from "../deskRooms";
 import { problem } from "../problem";
@@ -33,6 +41,22 @@ export const checkInHandlers = [
       cancel(String(params.eventId), String(params.checkInId), operator.userId, key, await readJson(request)),
     );
   }),
+  http.post("/api/v1/operator/events/:eventId/departures", async ({ params, request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const key = request.headers.get("Idempotency-Key");
+    return reply(depart(String(params.eventId), operator.userId, key, await readJson(request)));
+  }),
+  http.post("/api/v1/operator/events/:eventId/departures/:departureId/cancel", async ({ params, request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const key = request.headers.get("Idempotency-Key");
+    return reply(
+      cancelDeparture(String(params.eventId), String(params.departureId), operator.userId, key, await readJson(request)),
+    );
+  }),
 ];
 
 function reply(result: object): Response {
@@ -41,6 +65,8 @@ function reply(result: object): Response {
       errors: result.errors,
       eventStatus: result.eventStatus,
       reason: result.reason,
+      startDate: result.startDate,
+      endDate: result.endDate,
       detail: "hidden",
     });
   }

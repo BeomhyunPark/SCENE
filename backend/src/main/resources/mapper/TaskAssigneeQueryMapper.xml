@@ -4,11 +4,13 @@
 <mapper namespace="app.scene.space.mapper.TaskAssigneeQueryMapper">
 
   <select id="findForUpdate" resultType="app.scene.space.AssignedTask">
-    SELECT id, version
-    FROM tasks
-    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND assignee_user_id = #{userId}
-    ORDER BY id
-    FOR UPDATE
+    SELECT t.id, t.version, a.is_primary AS "primary"
+    FROM tasks t
+    JOIN task_assignees a
+      ON a.space_id = t.space_id AND a.event_id = t.event_id AND a.task_id = t.id
+    WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId} AND a.user_id = #{userId}
+    ORDER BY t.id
+    FOR UPDATE OF t
   </select>
 
 </mapper>

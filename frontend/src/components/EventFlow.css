@@ -31,7 +31,7 @@
   color: var(--color-text-primary);
   font: var(--scene-body-m);
   background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--color-border-field);
   border-radius: 12px;
   resize: vertical;
 }
@@ -78,7 +78,7 @@
   overflow-wrap: anywhere;
 }
 
-/* 회고 "초안 받기" (DEC-101): one button and one line, like the notice "다듬기" (DEC-099). */
+/* 회고 "AI로 초안 생성" (DEC-101): one button and one line, like the notice "AI로 다듬기" (DEC-099). */
 .retro-draft {
   display: flex;
   flex-direction: column;

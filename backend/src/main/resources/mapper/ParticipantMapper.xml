@@ -34,7 +34,7 @@
     WHERE p.space_id = #{spaceId} AND p.event_id = #{eventId} AND p.id = #{participantId}
   </select>
 
-  <!-- DEC-111 §7·§8: the operator sets the birth date (Kakao link cleared), or "다시 신청 막기"
+  <!-- DEC-120 §7·§8: the operator sets the birth date (Kakao link cleared), or "다시 신청 막기"
        clears both so nobody can sign in or apply again as this participant. -->
   <update id="updateSignIn">
     UPDATE participants

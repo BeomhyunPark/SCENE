@@ -35,6 +35,7 @@
      AND o.user_id = #{userId}
     WHERE e.space_id = #{spaceId}
       AND e.id = #{eventId}
+      AND e.deleted_at IS NULL
   </select>
 
 </mapper>

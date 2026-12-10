@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
+import app.scene.support.MovableClock;
 import app.scene.support.ParticipantSessions;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
@@ -19,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,7 +45,7 @@ import tools.jackson.databind.json.JsonMapper;
  * attended slots for them.
  */
 @SpringBootTest
-@Import(PostgresTestcontainer.class)
+@Import({PostgresTestcontainer.class, MovableClock.Config.class})
 class AttendanceRangeHttpIT {
 
   private static final String OPERATOR_COOKIE = "SCENE_SESSION";
@@ -71,11 +73,14 @@ class AttendanceRangeHttpIT {
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
+  @Autowired MovableClock clock;
 
   MockMvc mvc;
 
   @BeforeEach
   void mockMvc() {
+    // Check-in opens on the first event day (#901): the tests run on 2027-01-22, the event's.
+    clock.travelTo(MovableClock.startOf(LocalDate.of(2027, 1, 22)));
     mvc =
         MockMvcBuilders.webAppContextSetup(context)
             .addFilters(
@@ -83,6 +88,11 @@ class AttendanceRangeHttpIT {
                 context.getBean(SessionRepositoryFilter.class))
             .apply(SecurityMockMvcConfigurers.springSecurity())
             .build();
+  }
+
+  @AfterEach
+  void realClock() {
+    clock.reset();
   }
 
   @Test
@@ -929,13 +939,13 @@ class AttendanceRangeHttpIT {
   }
 
   private Form open(Held event, String formId) throws Exception {
-    ok(
-        write(
-            post("/api/v1/operator/events/" + event.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}"));
     String path = forms(event) + "/" + formId;
     ok(write(patch(path), event.owner, "{\"acceptingApplications\":true}"));
+    // These cases check people in, which needs an ACTIVE event; opening no longer starts it
+    // (DEC-111), so the event is put where the old activate left it.
+    jdbc.update(
+        "UPDATE events SET lifecycle_status = 'ACTIVE', lifecycle_version = 1 WHERE id = ?",
+        event.eventId);
     return new Form(event, formId, json.readTree(ok(get(path).cookie(event.owner))));
   }
 

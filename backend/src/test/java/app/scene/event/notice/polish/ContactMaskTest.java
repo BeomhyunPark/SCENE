@@ -31,4 +31,12 @@ class ContactMaskTest {
     assertThat(mask.mask(text)).isEqualTo(text);
     assertThat(mask.size()).isZero();
   }
+
+  @Test
+  void stripTakesContactsOutAndLeavesPlaceholders() {
+    assertThat(ContactMask.strip("문의 010-9999-8888 총무")).isEqualTo("문의 총무");
+    assertThat(ContactMask.strip("본당 staff@church.org")).isEqualTo("본당");
+    assertThat(ContactMask.strip("연락 [연락처1]")).isEqualTo("연락 [연락처1]");
+    assertThat(ContactMask.strip("14:00 개회예배")).isEqualTo("14:00 개회예배");
+  }
 }

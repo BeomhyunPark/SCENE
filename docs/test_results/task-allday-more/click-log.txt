@@ -1,0 +1,14 @@
+login 200
+task 버스 계약 확인 201
+task 현수막 시안 받기 201
+task 참가자 안내 문자 201
+task 장비 최종 점검 201
+task 리허설 201
+task 정산 서류 201
+popover: 12월 9일 (수) | 참가자 안내 문자 | 리허설 | 현수막 시안 받기 | 버스 계약 확인 | 09:00정산 서류 | 10:00장비 최종 점검
+create drawer opened by +N개: 0
+box {"x":0,"y":648,"width":390,"height":196} vis true bd {"x":0,"y":0,"width":390,"height":844}
+after resize: dialog 1, modal true
+detail url http://127.0.0.1:5199/events/00000000-0000-4000-8000-000000000020/tasks/0a8fa554-1845-4c78-9aed-0742c5b21513
+back url http://127.0.0.1:5199/events/00000000-0000-4000-8000-000000000020/tasks?view=month&month=2026-12
+drawer 시각 없음 text: false

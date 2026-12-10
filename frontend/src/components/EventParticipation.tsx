@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
-import { BackLink } from "./BackLink";
+import { useParams } from "react-router";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
-import { ApplicantsExport } from "./ApplicantsExport";
 import { ButtonLink } from "./ButtonLink";
+import { FormIcon, PlusIcon } from "./Icon";
 import { OperatorShell } from "./OperatorShell";
 import { getApplicationTable, type TableRow } from "../api/applications";
 import type { LifecycleStatus } from "../api/events";
@@ -35,10 +34,12 @@ export function EventParticipation() {
 
 function Applicants({
   eventId,
+  eventName,
   eventStatus,
   empty,
 }: {
   eventId: string;
+  eventName: string;
   eventStatus: LifecycleStatus;
   empty: ReactNode;
 }) {
@@ -75,12 +76,7 @@ function Applicants({
   }
   const total = table.data.rows.length;
   if (total === 0 && table.data.withdrawn.length === 0) {
-    return (
-      <>
-        {empty}
-        <ApplicantsExport eventId={eventId} total={0} />
-      </>
-    );
+    return <>{empty}</>;
   }
   // 수정 (#337) shows for anyone who can change something in the drawer: the memo or the group.
   const effective = permissions.data?.effective ?? [];
@@ -98,6 +94,7 @@ function Applicants({
         eventId={eventId}
         table={table.data}
         mayWrite={effective.includes("PARTICIPANT_WRITE") && eventStatus !== "ENDED" && eventStatus !== "ARCHIVED"}
+        exportXlsx={effective.includes("DATA_EXPORT") ? { eventName } : undefined}
         onEdit={mayEdit ? (row: TableRow) => setEditing(row.applicationId) : undefined}
         withdrawnPanel={
           <WithdrawnList
@@ -108,26 +105,24 @@ function Applicants({
         }
         actions={
           <>
-            {/* 신청서 설정 (#497): the way to open/close applications and edit questions, in sight on the toolbar. */}
-            <Link
-              className="scene-button scene-button--secondary scene-button--size-40 event-home__summary-link"
-              to={`/events/${eventId}/participants/setup`}
-            >
+            {/* 신청서 설정 (#497): the way to open/close applications and edit questions, in sight on the toolbar.
+                The tools sit in one bundle (#913 A-3) so the add action beside it still stands out (#890). */}
+            <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/participants/setup`}>
+              <FormIcon />
               신청서 설정
-            </Link>
-            <ApplicantsExport eventId={eventId} total={total} />
+            </ButtonLink>
             {/* 신청 주소·참가자 주소와 QR (#497): behind one button instead of under the roster. */}
-            <AddressButton eventId={eventId} />
-            {/* 참가자 직접 추가 (DEC-088 §3): also after applications close and at the 현장 desk. */}
-            {effective.includes("PARTICIPANT_WRITE") && eventStatus !== "ENDED" && eventStatus !== "ARCHIVED" ? (
-              <Link
-                className="scene-button scene-button--secondary scene-button--size-40"
-                to={`/events/${eventId}/participants/new`}
-              >
-                참가자 추가
-              </Link>
-            ) : null}
+            <AddressButton eventId={eventId} variant="secondary" />
           </>
+        }
+        addAction={
+          // 참가자 직접 추가 (DEC-088 §3): also after applications close and at the 현장 desk.
+          effective.includes("PARTICIPANT_WRITE") && eventStatus !== "ENDED" && eventStatus !== "ARCHIVED" ? (
+            <ButtonLink variant="secondary" size={40} className="roster__add" to={`/events/${eventId}/participants/new`}>
+              <PlusIcon />
+              참가자 추가
+            </ButtonLink>
+          ) : null
         }
       />
       {editRow ? (
@@ -158,10 +153,6 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
       eventHref={eventId ? `/events/${eventId}` : undefined}
       framed
       wide
-      leading={
-        // "←" goes up one level, to the event home; the event list is in the event switcher (#609).
-        <BackLink to={`/events/${eventId}`} label="행사 홈" />
-      }
       action={
         <EventSettingsLink eventId={eventId} />
       }
@@ -176,6 +167,7 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
             The "참가자를 받는 방법" cards are gone (#656): they all led to the same 신청서 설정. */}
         <Applicants
           eventId={eventId}
+          eventName={event.name}
           eventStatus={event.lifecycleStatus}
           empty={
             <>

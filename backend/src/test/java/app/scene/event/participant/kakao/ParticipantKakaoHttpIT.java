@@ -37,7 +37,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Participant Kakao sign-in through the fake Kakao of the {@code test} profile (DEC-111). The fake
+ * Participant Kakao sign-in through the fake Kakao of the {@code test} profile (DEC-120). The fake
  * signs a real ID token that goes through the same check as Kakao's, so state, nonce, issuer and
  * audience are exercised on every trip. Covers: Kakao → apply form → submit with the ticket; the
  * same Kakao again → home; one Kakao account and one phone are one participant; a withdrawn Kakao
@@ -455,7 +455,7 @@ class ParticipantKakaoHttpIT {
                             write(
                                 post("/api/v1/operator/spaces/" + spaceId + "/events"),
                                 owner,
-                                "{\"name\":\"행사\"}"))
+                                "{\"name\":\"행사\",\"startDate\":\"2060-03-01\",\"endDate\":\"2060-03-03\"}"))
                         .andExpect(status().isCreated())
                         .andReturn()
                         .getResponse()
@@ -487,12 +487,7 @@ class ParticipantKakaoHttpIT {
                 owner,
                 "{\"hidden\":true}"))
         .andExpect(status().isOk());
-    mvc.perform(
-            write(
-                post("/api/v1/operator/events/" + eventId + "/activate"),
-                owner,
-                "{\"expectedLifecycleVersion\":0}"))
-        .andExpect(status().isOk());
+    // Applications open in a DRAFT event (DEC-111 §2); the event is not started.
     mvc.perform(
             write(
                 patch("/api/v1/operator/events/" + eventId + "/forms/" + formId),

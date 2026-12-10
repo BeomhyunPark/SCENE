@@ -95,7 +95,7 @@ public class ParticipantGuard {
   }
 
   /**
-   * Records one Kakao start and answers false past the address limit (DEC-111 §6). Uses the public
+   * Records one Kakao start and answers false past the address limit (DEC-120 §6). Uses the public
    * submit numbers: one start per person, like one submit.
    */
   public boolean kakaoStarted(UUID eventId, String address) {

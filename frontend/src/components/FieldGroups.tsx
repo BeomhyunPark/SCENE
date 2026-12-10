@@ -22,8 +22,11 @@ export function FieldGroups({
   onRetry,
   selectedId,
   onSelect,
+  mode,
 }: {
   stats: GroupStat[];
+  /** 떠남 (#964): the rows' buttons record departures. */
+  mode?: import("./fieldState").DeskMode;
   pendingByTarget: Map<string, PendingRequest>;
   disabled: boolean;
   onCheckIn: (item: RosterItem) => void;
@@ -91,13 +94,13 @@ export function FieldGroups({
               </button>
               {expanded ? (
                 <ul className="event-field__list field-groups__members" id={panelId} aria-label={`${group.name} 조원`}>
-                  {group.members.map(({ item, leader }) => {
+                  {group.members.map(({ item, leader, deputy }) => {
                     const request = pendingFor(item, pendingByTarget);
                     return (
                       <FieldRosterRow
                         key={item.participantId}
                         item={item}
-                        note={leader ? "조장" : undefined}
+                        note={leader ? "조장" : deputy ? "부조장" : undefined}
                         disabled={disabled}
                         request={request}
                         onCheckIn={() => onCheckIn(item)}
@@ -105,6 +108,7 @@ export function FieldGroups({
                         onRetry={() => request && onRetry(request)}
                         selected={onSelect ? selectedId === item.participantId : undefined}
                         onSelect={onSelect ? () => onSelect(item) : undefined}
+                        mode={mode}
                       />
                     );
                   })}

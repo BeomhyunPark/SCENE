@@ -39,11 +39,21 @@
                 WHEN l.cause = 'GROUP_DELETED' THEN 'GROUP_DELETED'
                 WHEN l.cause = 'LEADER' AND l.leader_after THEN 'GROUP_LEADER_SET'
                 WHEN l.cause = 'LEADER' THEN 'GROUP_LEADER_CLEARED'
+                WHEN l.cause = 'DEPUTY' AND l.deputy_after THEN 'GROUP_DEPUTY_SET'
+                WHEN l.cause = 'DEPUTY' THEN 'GROUP_DEPUTY_CLEARED'
                 ELSE 'GROUP_MOVED'
               END,
               'OPERATOR', l.actor_user_id, l.participant_id,
-              CASE WHEN l.cause = 'LEADER' AND l.leader_after THEN NULL ELSE l.from_group_id END,
-              CASE WHEN l.cause = 'LEADER' AND NOT l.leader_after THEN NULL ELSE l.to_group_id END,
+              CASE
+                WHEN l.cause = 'LEADER' AND l.leader_after THEN NULL
+                WHEN l.cause = 'DEPUTY' AND l.deputy_after THEN NULL
+                ELSE l.from_group_id
+              END,
+              CASE
+                WHEN l.cause = 'LEADER' AND NOT l.leader_after THEN NULL
+                WHEN l.cause = 'DEPUTY' AND NOT l.deputy_after THEN NULL
+                ELSE l.to_group_id
+              END,
               NULL, NULL
        FROM group_assignment_logs l
        WHERE l.space_id = #{spaceId} AND l.event_id = #{eventId} AND l.cause &lt;&gt; 'WITHDRAWN'
@@ -69,12 +79,19 @@
               CASE WHEN l.action LIKE 'NOTICE\_%'
                         AND l.detail->>'noticeId' ~ '^[0-9a-fA-F-]{36}$'
                    THEN (l.detail->>'noticeId')::uuid END,
-              NULL
+              -- #916: the periods before and after, as the two "changed" labels.
+              CASE WHEN l.action = 'EVENT_DATES_SHIFTED' THEN jsonb_build_array(
+                     jsonb_build_object('label',
+                       (l.detail->>'fromStartDate') || '~' || (l.detail->>'fromEndDate')),
+                     jsonb_build_object('label',
+                       (l.detail->>'startDate') || '~' || (l.detail->>'endDate'))) END
        FROM audit_logs l
        WHERE l.event_id = #{eventId} AND l.space_id = #{spaceId}
-         AND l.action IN ('GROUPS_PUBLISHED', 'ROOMS_PUBLISHED', 'SCHEDULE_PUBLISHED',
+         AND l.action IN ('GROUPS_PUBLISHED', 'ROOMS_PUBLISHED', 'RIDES_PUBLISHED',
+                          'SCHEDULE_PUBLISHED',
                           'NOTICE_PUBLISHED', 'NOTICE_UPDATED', 'NOTICE_ARCHIVED',
-                          'NOTICE_UNARCHIVED')
+                          'NOTICE_UNARCHIVED', 'EVENT_DATES_SHIFTED',
+                          'EVENT_RETURNED_TO_DRAFT')
          <include refid="before"><property name="at" value="l.occurred_at"/><property name="id" value="l.id"/></include>
        ORDER BY l.occurred_at DESC, l.id DESC
        LIMIT #{limit})

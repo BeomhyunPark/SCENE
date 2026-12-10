@@ -68,8 +68,59 @@ const FAQ = [
   { q: "운영자 계정은 어떻게 만드나요?", a: "Google 계정으로 처음 로그인하면 SCENE 계정이 만들어져요." },
 ];
 
+/** Stagger position of a revealed item, read by PublicHome.css as `--i`. */
+function order(index: number) {
+  return { "--i": index } as CSSProperties;
+}
+
+/** Section headings come in word by word, like the page title. */
+function words(text: string) {
+  return text.split(" ").map((word, index, all) => (
+    <span key={`${word}-${index}`}>
+      <span className="public-home__reveal-word" style={order(index)}>
+        {word}
+      </span>
+      {index < all.length - 1 ? " " : null}
+    </span>
+  ));
+}
+
+/**
+ * Plays each `[data-reveal]` block's entrance the first time it scrolls into view. Blocks are only
+ * hidden once this runs, so the page stays readable without IntersectionObserver or with reduced motion.
+ */
+function useScrollReveal() {
+  const root = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const node = root.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add("is-in");
+          observer.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.2, rootMargin: "0px 0px -8% 0px" },
+    );
+    node.classList.add("public-home--reveal");
+    for (const target of node.querySelectorAll("[data-reveal]:not(.is-in)")) observer.observe(target);
+    return () => {
+      observer.disconnect();
+      node.classList.remove("public-home--reveal");
+    };
+  }, []);
+
+  return root;
+}
+
 export function PublicHome() {
   const navigate = useNavigate();
+  const root = useScrollReveal();
   const [launch, setLaunch] = useState<{ x: number; y: number } | null>(null);
   const launched = useRef(false);
 
@@ -97,7 +148,7 @@ export function PublicHome() {
   }
 
   return (
-    <main className="public-home">
+    <main className="public-home" ref={root}>
       <div className="public-home__stack">
         <div className="public-home__copy">
           <svg className="public-home__symbol" viewBox="0 0 35.712 35.712" width="48" height="48" aria-hidden="true">
@@ -122,7 +173,7 @@ export function PublicHome() {
               </span>
             ))}
           </h1>
-          <p className="public-home__support public-home__enter" style={{ animationDelay: "850ms" }}>SCENE은 교회 공동체의 행사 준비와 운영을 돕는 서비스예요.</p>
+          <p className="public-home__support public-home__enter" style={{ animationDelay: "850ms" }}>교회 공동체의 행사 준비와 운영, SCENE이 AI와 함께 도와요.</p>
           <div className="public-home__actions public-home__enter" style={{ animationDelay: "950ms" }}>
             <button type="button" className="public-home__start" onClick={start} disabled={launch !== null}>
               시작하기
@@ -138,15 +189,15 @@ export function PublicHome() {
       </div>
 
       <section id="service" className="public-home__section" aria-labelledby="service-title">
-        <h2 id="service-title" className="public-home__section-title">
-          행사를 처음 운영해도 어려움 없이
+        <h2 id="service-title" className="public-home__section-title" data-reveal="title" aria-label="행사를 처음 운영해도 어려움 없이">
+          {words("행사를 처음 운영해도 어려움 없이")}
         </h2>
-        <p className="public-home__section-lead">
-          무엇부터 해야 할지 SCENE이 알려드려요. 명단과 업무도 SCENE에서 같이 관리해요.
+        <p className="public-home__section-lead" data-reveal="lead">
+          무엇부터 해야 할지 알려드리고, 번거로운 정리는 AI가 함께 해요.
         </p>
         <ul className="public-home__cards">
-          {SERVICE.map((item) => (
-            <li key={item.title} className="public-home__card">
+          {SERVICE.map((item, index) => (
+            <li key={item.title} className="public-home__card" data-reveal="swing" style={order(index % 2)}>
               <span className="public-home__tag">{item.tag}</span>
               <h3 className="public-home__card-title">{item.title}</h3>
               <p className="public-home__card-body">{item.body}</p>
@@ -156,18 +207,18 @@ export function PublicHome() {
       </section>
 
       <section id="how" className="public-home__section" aria-labelledby="how-title">
-        <h2 id="how-title" className="public-home__section-title">
-          행사 규모만큼 필요한 기능만
+        <h2 id="how-title" className="public-home__section-title" data-reveal="title" aria-label="행사 규모만큼 필요한 기능만">
+          {words("행사 규모만큼 필요한 기능만")}
         </h2>
-        <p className="public-home__section-lead">모든 기능을 다 쓰지 않아도 돼요. 행사에 필요한 것만 골라 시작하세요.</p>
+        <p className="public-home__section-lead" data-reveal="lead">모든 기능을 다 쓰지 않아도 돼요. 행사에 필요한 것만 골라 시작하세요.</p>
         <ul className="public-home__sizes">
-          {SIZES.map((size) => (
-            <li key={size.title} className="public-home__size">
+          {SIZES.map((size, index) => (
+            <li key={size.title} className="public-home__size" data-reveal="pop" style={order(index)}>
               <h3 className="public-home__card-title">{size.title}</h3>
               <p className="public-home__card-body">{size.example}</p>
               <ul className="public-home__uses" aria-label={`${size.title}에서 쓰는 기능`}>
-                {size.uses.map((use) => (
-                  <li key={use} className="public-home__tag">
+                {size.uses.map((use, useIndex) => (
+                  <li key={use} className="public-home__tag" style={{ "--t": useIndex } as CSSProperties}>
                     {use}
                   </li>
                 ))}
@@ -177,7 +228,7 @@ export function PublicHome() {
         </ul>
         <ol className="public-home__steps">
           {STEPS.map((step, index) => (
-            <li key={step.title} className="public-home__step">
+            <li key={step.title} className="public-home__step" data-reveal="drop" style={order(index)}>
               <span className="public-home__step-number" aria-hidden="true">
                 {index + 1}
               </span>
@@ -189,12 +240,12 @@ export function PublicHome() {
       </section>
 
       <section id="help" className="public-home__section" aria-labelledby="help-title">
-        <h2 id="help-title" className="public-home__section-title">
-          자주 묻는 질문
+        <h2 id="help-title" className="public-home__section-title" data-reveal="title" aria-label="자주 묻는 질문">
+          {words("자주 묻는 질문")}
         </h2>
         <dl className="public-home__faq">
-          {FAQ.map((item) => (
-            <div key={item.q} className="public-home__faq-item">
+          {FAQ.map((item, index) => (
+            <div key={item.q} className="public-home__faq-item" data-reveal="flip" style={order(index % 2)}>
               <dt className="public-home__card-title">{item.q}</dt>
               <dd className="public-home__card-body">{item.a}</dd>
             </div>

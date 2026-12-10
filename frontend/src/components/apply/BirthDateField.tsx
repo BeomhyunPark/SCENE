@@ -1,7 +1,7 @@
 import { birthDateInput } from "./signInRules";
 
 /**
- * The one birth-date box of the exception path (DEC-111 §5): eight digits, a number keypad, no
+ * The one birth-date box of the exception path (DEC-120 §5): eight digits, a number keypad, no
  * second box. Used on the apply form without Kakao, the sign-in without Kakao, and the operator's
  * "생년월일로 들어오게 하기". The value is sent once and never shown back.
  */

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
@@ -6,12 +6,17 @@ import type { EventDetail } from "../api/events";
 import { queryKeys } from "../api/queryKeys";
 import { CATEGORY_LABEL, conflictReason, SCHEDULE_CATEGORIES, type ScheduleBoard, type ScheduleCategory } from "../api/schedule";
 import { addScheduleItems, readSchedulePaste } from "../api/schedulePaste";
+import { AiCreditLine } from "./AiCreditLine";
+import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
+import { AiButton } from "./AiButton";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
 import { Select } from "./Select";
 import { ScheduleShell, type ScheduleNotice } from "./EventSchedule";
 import { commonFailure, useScheduleBoard, useSchedulePasteAvailable, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import { addItemOf, existingMatch, rowOf, rowProblems, type PasteRow } from "./schedulePasteRows";
+import { PhotoMaskEditor } from "./PhotoMaskEditor";
+import { PASTE_PHOTOS_MAX, preparePhoto, repaint, warmTextReader, type MaskBox, type PastePhoto } from "./schedulePastePhotos";
 import "./EventGroups.css";
 import "./EventSchedule.css";
 import "./SchedulePaste.css";
@@ -19,7 +24,7 @@ import "./SchedulePaste.css";
 export const PASTE_TEXT_MAX = 6000;
 
 /**
- * 일정표 붙여넣기 (DEC-104). The operator pastes a timetable from 한글·엑셀·카톡 and presses "표로 만들기";
+ * 일정표 붙여넣기 (DEC-104). The operator pastes a timetable from 한글·엑셀·카톡 and presses "AI로 표 만들기";
  * the server reads it once and checks each row's day and times. Rows the code marked, and rows that repeat
  * an item already on the board (식사·집회 above all, DEC-090), start unchecked. Only "작업본에 추가"
  * writes, all rows at once and without publishing; the board then says to publish as usual.
@@ -61,30 +66,84 @@ function PasteLoader({ event }: { event: EventDetail }) {
   return <PasteForm eventId={event.eventId} board={board.data} />;
 }
 
-type Failure = "failed" | "limit" | "empty";
+type Failure = "failed" | "limit" | "credits" | "empty";
 
 const FAILURE_TEXT: Record<Failure, string> = {
   failed: "표로 만들지 못했어요.",
   limit: "오늘은 더 만들 수 없어요.",
-  empty: "붙여 넣은 글에서 일정을 찾지 못했어요.",
+  credits: AI_CREDITS_EXHAUSTED_TEXT,
+  empty: "일정을 찾지 못했어요.",
 };
 
 function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [text, setText] = useState("");
+  const [photos, setPhotos] = useState<PastePhoto[]>([]);
+  const [photoNote, setPhotoNote] = useState<string | null>(null);
+  const [shrinking, setShrinking] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const photoUrls = useRef<string[]>([]);
   const [reading, setReading] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [rows, setRows] = useState<PasteRow[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  const refreshCredits = useRefreshAiCredits(eventId);
+
+  useEffect(() => {
+    photoUrls.current = photos.map((photo) => photo.url);
+  }, [photos]);
+  useEffect(() => () => photoUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
+
+  async function choosePhotos(files: File[]) {
+    const room = PASTE_PHOTOS_MAX - photos.length;
+    setPhotoNote(files.length > room ? `사진은 ${PASTE_PHOTOS_MAX}장까지예요.` : null);
+    if (room <= 0) return;
+    setShrinking(true);
+    const added: PastePhoto[] = [];
+    let unreadable = false;
+    for (const [index, file] of files.slice(0, room).entries()) {
+      try {
+        // Painted on this device before anything is sent (#884): a photo that cannot be read is not added.
+        added.push(await preparePhoto(file, `${Date.now()}-${index}`));
+      } catch {
+        unreadable = true;
+      }
+    }
+    if (unreadable) setPhotoNote("읽을 수 없는 사진이에요.");
+    setPhotos((current) => [...current, ...added]);
+    setShrinking(false);
+  }
+
+  async function saveBoxes(key: string, boxes: MaskBox[]) {
+    setEditing(null);
+    const photo = photos.find((p) => p.key === key);
+    if (!photo) return;
+    const next = await repaint(photo, boxes);
+    URL.revokeObjectURL(photo.url);
+    setPhotos((current) => current.map((p) => (p.key === key ? next : p)));
+  }
+
+  function removePhoto(key: string) {
+    setPhotos((current) => {
+      current.filter((photo) => photo.key === key).forEach((photo) => URL.revokeObjectURL(photo.url));
+      return current.filter((photo) => photo.key !== key);
+    });
+    setPhotoNote(null);
+  }
 
   async function read() {
     setReading(true);
     setFailure(null);
     setAddError(null);
     try {
-      const drafts = await readSchedulePaste(eventId, text.trim());
+      const drafts = await readSchedulePaste(
+        eventId,
+        text.trim(),
+        photos.map((photo) => ({ mediaType: photo.mediaType, data: photo.data })),
+      );
       if (drafts.length === 0) {
         setFailure("empty");
         return;
@@ -97,9 +156,10 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
         }),
       );
     } catch (error) {
-      setFailure(isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
+      setFailure(isApiError(error, "AI_CREDITS_EXHAUSTED") ? "credits" : isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
     } finally {
       setReading(false);
+      refreshCredits();
     }
   }
 
@@ -137,13 +197,14 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
   }
 
   const tooLong = text.length > PASTE_TEXT_MAX;
+  const hasInput = text.trim().length > 0 || photos.length > 0;
   return (
     <div className="schedule-paste">
       <h2 className="event-groups__title">일정표 붙여넣기</h2>
       {rows === null ? (
         <>
           <label className="event-schedule__field">
-            <span className="event-schedule__label">한글·엑셀·카톡에서 복사한 일정표</span>
+            <span className="event-schedule__label">복사한 일정표나 사진</span>
             <textarea
               className="event-schedule__input event-schedule__textarea schedule-paste__text"
               rows={12}
@@ -153,16 +214,81 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
             />
             {tooLong ? <span className="event-schedule__field-error">{PASTE_TEXT_MAX.toLocaleString()}자까지 붙여 넣을 수 있어요.</span> : null}
           </label>
+          <div className="schedule-paste__photos">
+            {photos.length > 0 ? (
+              <ul className="schedule-paste__thumbs" aria-label="고른 사진">
+                {photos.map((photo, index) => (
+                  <li key={photo.key} className="schedule-paste__thumb">
+                    <button
+                      type="button"
+                      className="schedule-paste__thumb-open scene-press"
+                      aria-label={`사진 ${index + 1} 크게 보기`}
+                      disabled={reading}
+                      onClick={() => setEditing(photo.key)}
+                    >
+                      <img src={photo.url} alt={`사진 ${index + 1}`} />
+                    </button>
+                    <button
+                      type="button"
+                      className="schedule-paste__thumb-remove scene-press"
+                      aria-label={`사진 ${index + 1} 빼기`}
+                      disabled={reading}
+                      onClick={() => removePhoto(photo.key)}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <input
+              ref={fileInput}
+              className="event-groups__visually-hidden"
+              type="file"
+              accept="image/*"
+              multiple
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(event) => {
+                const files = Array.from(event.target.files ?? []);
+                event.target.value = "";
+                if (files.length > 0) void choosePhotos(files);
+              }}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size={40}
+              loading={shrinking}
+              disabled={reading || shrinking || photos.length >= PASTE_PHOTOS_MAX}
+              onClick={() => {
+                warmTextReader();
+                fileInput.current?.click();
+              }}
+            >
+              사진 고르기
+            </Button>
+            {photoNote ? <span className="event-schedule__field-error">{photoNote}</span> : null}
+          </div>
+          {editing
+            ? (() => {
+                const index = photos.findIndex((p) => p.key === editing);
+                return index < 0 ? null : (
+                  <PhotoMaskEditor photo={photos[index]} index={index} onClose={() => setEditing(null)} onDone={(boxes) => void saveBoxes(editing, boxes)} />
+                );
+              })()
+            : null}
           {failure ? (
             <p className="event-groups__notice event-groups__notice--error" role="alert">
-              {FAILURE_TEXT[failure]} 붙여 넣은 글은 그대로예요.
+              {FAILURE_TEXT[failure]} {photos.length > 0 ? "글과 사진은 그대로예요." : "붙여 넣은 글은 그대로예요."}
             </p>
           ) : null}
           <div className="schedule-paste__bar">
-            <Button type="button" variant="primary" size={48} loading={reading} disabled={reading || text.trim().length === 0 || tooLong} onClick={() => void read()}>
-              표로 만들기
-            </Button>
+            <AiButton type="button" variant="primary" size={40} loading={reading} disabled={reading || shrinking || !hasInput || tooLong} onClick={() => void read()}>
+              AI로 표 만들기
+            </AiButton>
           </div>
+          <AiCreditLine eventId={eventId} />
         </>
       ) : (
         <>
@@ -187,10 +313,10 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
           ) : null}
           <div className="schedule-paste__bar event-schedule__actions">
             <div className="event-schedule__buttons">
-              <Button type="button" variant="primary" size={48} loading={adding} disabled={adding || chosen.length === 0} onClick={() => void add()}>
+              <Button type="button" variant="primary" size={40} loading={adding} disabled={adding || chosen.length === 0} onClick={() => void add()}>
                 작업본에 추가 {chosen.length}건
               </Button>
-              <Button type="button" variant="secondary" size={48} disabled={adding} onClick={() => setRows(null)}>
+              <Button type="button" variant="secondary" size={40} disabled={adding} onClick={() => setRows(null)}>
                 글 고치기
               </Button>
             </div>

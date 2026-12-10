@@ -4,6 +4,8 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.application.MemberApplicationReader;
 import app.scene.event.application.MemberApplicationReader.MemberApplication;
+import app.scene.event.checkin.Departure;
+import app.scene.event.checkin.DepartureRepository;
 import app.scene.event.checkin.PlacementReveal;
 import app.scene.event.form.FormSetup;
 import app.scene.event.form.MealSlots;
@@ -64,6 +66,7 @@ public class ParticipantGroupService {
   private final PrivacyLogs privacyLogs;
   private final PublishedRooms rooms;
   private final PlacementReveal reveal;
+  private final DepartureRepository departures;
   private final JsonMapper json;
 
   public ParticipantGroupService(
@@ -74,6 +77,7 @@ public class ParticipantGroupService {
       PrivacyLogs privacyLogs,
       PublishedRooms rooms,
       PlacementReveal reveal,
+      DepartureRepository departures,
       JsonMapper json) {
     this.groups = groups;
     this.board = board;
@@ -82,6 +86,7 @@ public class ParticipantGroupService {
     this.privacyLogs = privacyLogs;
     this.rooms = rooms;
     this.reveal = reveal;
+    this.departures = departures;
     this.json = json;
   }
 
@@ -109,9 +114,13 @@ public class ParticipantGroupService {
 
     List<Member> members = activeMembers(spaceId, eventId, mine);
     List<LeaderName> leaders = new ArrayList<>();
+    List<LeaderName> deputies = new ArrayList<>();
     for (Member member : members) {
       if (member.leader()) {
         leaders.add(new LeaderName(member.row().name()));
+      }
+      if (member.deputy()) {
+        deputies.add(new LeaderName(member.row().name()));
       }
     }
     boolean rosterVisible = mine.leader() || settings.groupRosterVisibleToMembers(spaceId, eventId);
@@ -125,6 +134,7 @@ public class ParticipantGroupService {
                 member.row().cohort(),
                 member.row().genderLabel(),
                 member.leader(),
+                member.deputy(),
                 member.row().participantId().equals(selfId)));
       }
     }
@@ -135,7 +145,7 @@ public class ParticipantGroupService {
     return new ParticipantGroup(
         ParticipantGroup.ASSIGNED,
         publication.publishedAt(),
-        new MyGroup(mine.group().name(), leaders),
+        new MyGroup(mine.group().name(), leaders, deputies),
         mine.leader(),
         rosterVisible,
         mates,
@@ -219,8 +229,9 @@ public class ParticipantGroupService {
         row.cohort(),
         row.genderLabel(),
         theirs.leader(),
+        theirs.deputy(),
         phone ? row.phone() : null,
-        checkIn(row),
+        checkIn(row, departures.findByParticipant(spaceId, eventId, targetId).orElse(null)),
         attendance(row, setup, days),
         roomsVisible ? room(rooms.placements(spaceId, eventId).of(targetId)) : null,
         new ParticipantGroupMember.Application(
@@ -230,7 +241,7 @@ public class ParticipantGroupService {
             answers));
   }
 
-  private record Member(MemberRow row, boolean leader) {}
+  private record Member(MemberRow row, boolean leader, boolean deputy) {}
 
   /** Active members of the placement's group in the publication's (operator's) order. */
   private List<Member> activeMembers(UUID spaceId, UUID eventId, Placement placement) {
@@ -246,7 +257,7 @@ public class ParticipantGroupService {
     for (SnapshotMember member : placement.group().members()) {
       MemberRow row = current.get(member.participantId());
       if (row != null) {
-        members.add(new Member(row, member.leader()));
+        members.add(new Member(row, member.leader(), member.deputy()));
       }
     }
     return members;
@@ -260,6 +271,7 @@ public class ParticipantGroupService {
     List<LeaderMember> out = new ArrayList<>();
     PublishedRooms.Placements placements = roomsVisible ? rooms.placements(spaceId, eventId) : null;
     long checkedIn = 0;
+    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId);
     for (Member member : members) {
       MemberRow row = member.row();
       if (row.checkedIn()) {
@@ -272,7 +284,8 @@ public class ParticipantGroupService {
               row.cohort(),
               row.genderLabel(),
               member.leader(),
-              checkIn(row),
+              member.deputy(),
+              checkIn(row, departed.get(row.participantId())),
               attendance(row, setup, days),
               placements == null ? null : room(placements.of(row.participantId())),
               revisedAt(row)));
@@ -288,8 +301,12 @@ public class ParticipantGroupService {
     return room == null ? null : new ParticipantGroup.Room(room.name(), room.locationNote());
   }
 
-  private static CheckInState checkIn(MemberRow row) {
-    return new CheckInState(row.checkedIn(), row.checkedIn() ? row.checkedInAt() : null);
+  private static CheckInState checkIn(MemberRow row, Departure departure) {
+    boolean gone = row.checkedIn() && departure != null && "DEPARTED".equals(departure.status());
+    return new CheckInState(
+        row.checkedIn(),
+        row.checkedIn() ? row.checkedInAt() : null,
+        gone ? departure.departedAt() : null);
   }
 
   /** When the current revision was stored, or null while it is the first submit. */

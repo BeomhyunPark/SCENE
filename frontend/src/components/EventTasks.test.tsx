@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../api/queryClient";
 import { login } from "../api/session";
@@ -49,6 +50,20 @@ describe("event tasks", () => {
     expect(created?.body).toEqual({ title: "간식 구매" });
   });
 
+  it("sends the description from the create drawer and keeps it off the list", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderTasks();
+    fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }, { timeout: 4000 }));
+    const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
+    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: "현수막 주문" } });
+    fireEvent.change(within(drawer).getByRole("textbox", { name: /내용/ }), { target: { value: "시안 확인\n수량 2개" } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
+    expect(await screen.findByRole("link", { name: /현수막 주문/ })).toBeInTheDocument();
+    const created = operatorRequests.find((request) => request.method === "POST" && request.url.endsWith("/tasks"));
+    expect(created?.body).toEqual({ title: "현수막 주문", description: "시안 확인\n수량 2개" });
+    expect(screen.queryByText(/수량 2개/)).not.toBeInTheDocument();
+  });
+
   it("hides the add button when the operator cannot write tasks", async () => {
     await login({ userId: localUsers[2].userId });
     renderTasks();
@@ -60,19 +75,33 @@ describe("event tasks", () => {
     expect(screen.queryByRole("button", { name: /선택한 업무 추가/ })).not.toBeInTheDocument();
   });
 
-  it("creates a task with an assignee picked in the drawer", async () => {
+  it("creates a task with a primary assignee and secondaries picked in the drawer (#834)", async () => {
     await login({ userId: localUsers[0].userId });
     renderTasks();
     fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }, { timeout: 4000 }));
     const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
     fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: "현수막 주문" } });
-    const assignee = within(drawer).getByRole("combobox", { name: "담당자" });
-    fireEvent.click(assignee);
+    // 부담당자는 주 담당자를 고른 뒤에 열린다.
+    expect(within(drawer).queryByRole("group", { name: "부담당자" })).not.toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole("combobox", { name: "주 담당자" }));
     fireEvent.click(await screen.findByRole("option", { name: "Local manager" }));
+    const secondaries = await within(drawer).findByRole("group", { name: "부담당자" });
+    expect(within(secondaries).queryByRole("button", { name: "Local manager" })).not.toBeInTheDocument();
+    const staff = within(secondaries).getByRole("button", { name: "Local staff" });
+    fireEvent.click(staff);
+    fireEvent.click(within(secondaries).getByRole("button", { name: "Local owner" }));
+    // 다시 누르면 빠진다.
+    fireEvent.click(within(secondaries).getByRole("button", { name: "Local owner" }));
+    expect(staff).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
-    expect(await screen.findByRole("link", { name: /현수막 주문/ })).toBeInTheDocument();
+    const row = await screen.findByRole("link", { name: /현수막 주문/ });
+    expect(row).toHaveTextContent("Local manager 외 1명");
     const created = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/tasks")).at(-1);
-    expect(created?.body).toEqual({ title: "현수막 주문", assigneeUserId: localUsers[1].userId });
+    expect(created?.body).toEqual({
+      title: "현수막 주문",
+      primaryAssigneeUserId: localUsers[1].userId,
+      secondaryAssigneeUserIds: [localUsers[2].userId],
+    });
   });
 
   it("asks for a title, then closes with Esc or 취소 without creating", async () => {
@@ -108,7 +137,7 @@ describe("task month (#475)", () => {
     fireEvent.change(within(drawer).getByLabelText("시작일"), { target: { value: startDate } });
     fireEvent.change(within(drawer).getByLabelText("마감일"), { target: { value: dueDate } });
     fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
-    await screen.findByRole("link", { name: new RegExp(title) });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "새 업무 만들기" })).not.toBeInTheDocument());
   }
 
   it("adds a task with a period and shows it across its days in the month, with the event period and undated tasks", async () => {
@@ -121,7 +150,8 @@ describe("task month (#475)", () => {
     await addDated("숙소 확정", "2027-01-11", "2027-01-13");
     const created = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/tasks")).at(-1);
     expect(created?.body).toEqual({ title: "숙소 확정", startDate: "2027-01-11", dueDate: "2027-01-13" });
-    expect(screen.getByText("1/11–1/13")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "목록" }));
+    expect(await screen.findByText("1/11–1/13")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "월" }));
     const grid = screen.getByRole("grid", { name: "2027년 1월" });
@@ -158,6 +188,57 @@ describe("task month (#475)", () => {
     fireEvent.click(within(screen.getByRole("grid", { name: "2027년 2월" })).getAllByRole("button", { name: "숙소 확정" })[0]);
     fireEvent.click(await screen.findByRole("link", { name: "업무 목록" }, { timeout: 4000 }));
     expect(await screen.findByRole("grid", { name: "2027년 2월" })).toBeInTheDocument();
+  });
+
+  it("opens on the month, lists the tabs as 월 / 목록, and keeps the list in the address (#832)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
+    wideScreen();
+    await login({ userId: localUsers[0].userId });
+    renderTasks();
+    expect(await screen.findByRole("grid", { name: "2027년 1월" }, { timeout: 4000 })).toBeInTheDocument();
+    const tabs = within(screen.getByRole("group", { name: "보기" })).getAllByRole("button");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["월", "목록"]);
+    expect(tabs[0]).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "목록" }));
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /안내문 출력/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "목록" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "월" }));
+    expect(await screen.findByRole("grid", { name: "2027년 1월" })).toBeInTheDocument();
+  });
+
+  it("keeps the month and the month being viewed after deleting an undated task (#832)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
+    wideScreen();
+    await login({ userId: localUsers[0].userId });
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter initialEntries={[`/events/${localEvent.eventId}/tasks`]}>
+          <Routes>
+            <Route path="/events/:eventId/tasks" element={<EventTasks />} />
+            <Route path="/events/:eventId/tasks/:taskId" element={<TaskDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("grid", { name: "2027년 1월" }, { timeout: 4000 });
+    fireEvent.click(screen.getByRole("button", { name: "다음 달" }));
+    fireEvent.click(await screen.findByRole("link", { name: /안내문 출력/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "업무 삭제" }, { timeout: 4000 }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "삭제" }));
+    expect(await screen.findByRole("grid", { name: "2027년 2월" }, { timeout: 4000 })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("link", { name: /안내문 출력/ })).not.toBeInTheDocument());
+  });
+
+  it("strikes a finished task on every day of its period, not only the first (#832)", () => {
+    const css = readFileSync("src/components/TaskMonth.css", "utf8");
+    // The strike is a line across the whole bar; no rule may turn it off for the days after the first.
+    const line = /\.task-month__task--closed::after\s*{([^}]*)}/s.exec(css)?.[1] ?? "";
+    expect(line).toMatch(/left:\s*0/);
+    expect(line).toMatch(/right:\s*0/);
+    expect(css).not.toMatch(/--closed\s*{[^}]*text-decoration:\s*none/s);
   });
 
   it("opens the create drawer with the period when days are pressed on the month", async () => {
@@ -207,6 +288,140 @@ describe("task month (#475)", () => {
     expect(within(drawer).getByLabelText("시작일")).toBeInvalid();
     fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
     expect(operatorRequests.some((request) => request.method === "POST" && (request.body as { title?: string } | undefined)?.title === "거꾸로")).toBe(false);
+  });
+
+  it("creates a task with a time picked on a 10-minute step and shows the time before the title, in time order (#833)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
+    wideScreen();
+    const owner = localUsers[0].userId;
+    createTaskInStore(localEvent.eventId, owner, { title: "오후 리허설", dueDate: "2027-01-12", dueTime: "15:00" });
+    await login({ userId: owner });
+    renderTasks();
+    fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }, { timeout: 4000 }));
+    const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
+    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: "장비 점검" } });
+    // One row like a calendar app: [시작일] [시작 시각] – [마감 시각] [마감일]. A time chip shows once its date is set.
+    expect(within(drawer).queryByRole("combobox", { name: "마감 시각" })).not.toBeInTheDocument();
+    fireEvent.change(within(drawer).getByLabelText("마감일"), { target: { value: "2027-01-12" } });
+    expect(within(drawer).getByRole("group", { name: "기간" })).toHaveTextContent("1월 12일");
+    // 종일이 켜진 채로 시작해 날짜 칸만 보인다. 끄면 날짜가 있는 쪽에만 시각 칸이 나온다.
+    expect(within(drawer).getByRole("checkbox", { name: "종일" })).toBeChecked();
+    expect(within(drawer).queryByRole("combobox", { name: "마감 시각" })).not.toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole("checkbox", { name: "종일" }));
+    expect(within(drawer).queryByRole("combobox", { name: "시작 시각" })).not.toBeInTheDocument();
+    expect(drawer).not.toHaveTextContent("시각 없음");
+    const dueTime = within(drawer).getByRole("combobox", { name: "마감 시각" });
+    fireEvent.click(dueTime);
+    expect(screen.queryByRole("option", { name: "오전 9:05" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("option", { name: "오전 9:30" }));
+    expect(dueTime).toHaveTextContent("오전 9:30");
+    fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "새 업무 만들기" })).not.toBeInTheDocument());
+    const created = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/tasks")).at(-1);
+    expect(created?.body).toEqual({ title: "장비 점검", dueDate: "2027-01-12", dueTime: "09:30" });
+    // The month opens first (#832); the list comes from its tab.
+    fireEvent.click(screen.getByRole("button", { name: "목록" }));
+    await screen.findByRole("link", { name: /장비 점검/ });
+
+    // The list: the time sits before the title, and 09:30 comes before 15:00 on the same day.
+    const titles = screen.getAllByRole("link").map((link) => link.querySelector(".event-tasks__title")?.textContent).filter(Boolean);
+    expect(titles.indexOf("09:30장비 점검")).toBeLessThan(titles.indexOf("15:00오후 리허설"));
+
+    fireEvent.click(screen.getByRole("button", { name: "월" }));
+    const cell = within(screen.getByRole("grid", { name: "2027년 1월" })).getByRole("gridcell", { name: /^1월 12일 .* 업무 2개$/ });
+    expect(within(cell).getAllByRole("button").map((button) => button.textContent)).toEqual(["09:30장비 점검", "15:00오후 리허설"]);
+  });
+
+  it("creates an all-day task without times, and drops times typed before 종일 is turned back on", async () => {
+    wideScreen();
+    await login({ userId: localUsers[0].userId });
+    renderTasks();
+    fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }, { timeout: 4000 }));
+    const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
+    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: "종일 점검" } });
+    fireEvent.change(within(drawer).getByLabelText("마감일"), { target: { value: "2027-01-14" } });
+    fireEvent.click(within(drawer).getByRole("checkbox", { name: "종일" }));
+    expect(within(drawer).getByRole("combobox", { name: "마감 시각" })).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole("checkbox", { name: "종일" }));
+    expect(within(drawer).queryByRole("combobox", { name: "마감 시각" })).not.toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "새 업무 만들기" })).not.toBeInTheDocument());
+    const created = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/tasks")).at(-1);
+    expect(created?.body).toEqual({ title: "종일 점검", dueDate: "2027-01-14" });
+  });
+
+  describe("+N개 (더보기)", () => {
+    function renderMonth() {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
+      return render(
+        <QueryClientProvider client={createQueryClient()}>
+          <MemoryRouter initialEntries={[`/events/${localEvent.eventId}/tasks`]}>
+            <Routes>
+              <Route path="/events/:eventId/tasks" element={<EventTasks />} />
+              <Route path="/events/:eventId/tasks/:taskId" element={<TaskDetail />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    }
+
+    function seedBusyDay() {
+      const owner = localUsers[0].userId;
+      createTaskInStore(localEvent.eventId, owner, { title: "오후 리허설", dueDate: "2027-01-12", dueTime: "15:00" });
+      createTaskInStore(localEvent.eventId, owner, { title: "하루 종일 A", dueDate: "2027-01-12" });
+      createTaskInStore(localEvent.eventId, owner, { title: "하루 종일 B", dueDate: "2027-01-12" });
+      createTaskInStore(localEvent.eventId, owner, { title: "하루 종일 C", dueDate: "2027-01-12" });
+      createTaskInStore(localEvent.eventId, owner, { title: "아침 점검", dueDate: "2027-01-12", dueTime: "08:00" });
+    }
+
+    it("opens the day's tasks (all-day first, then by time) without opening 새 업무 만들기, and closes on Esc", async () => {
+      wideScreen();
+      seedBusyDay();
+      await login({ userId: localUsers[0].userId });
+      renderMonth();
+      const grid = await screen.findByRole("grid", { name: "2027년 1월" }, { timeout: 4000 });
+      const more = within(grid).getByRole("button", { name: /^\+\d개$/ });
+      fireEvent.pointerDown(more);
+      fireEvent.pointerUp(more);
+      fireEvent.click(more);
+      expect(screen.queryByRole("dialog", { name: "새 업무 만들기" })).not.toBeInTheDocument();
+      const popover = screen.getByRole("dialog", { name: "1월 12일 (화)" });
+      expect(more).toHaveAttribute("aria-expanded", "true");
+      const names = within(popover).getAllByRole("button").map((button) => button.textContent);
+      expect(names.slice(0, 3).sort()).toEqual(["하루 종일 A", "하루 종일 B", "하루 종일 C"]);
+      expect(names.slice(3)).toEqual(["08:00아침 점검", "15:00오후 리허설"]);
+      expect(popover).toContainElement(document.activeElement as HTMLElement);
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.queryByRole("dialog", { name: "1월 12일 (화)" })).not.toBeInTheDocument();
+      expect(more).toHaveFocus();
+    });
+
+    it("closes on a press outside, and a task in it opens its detail", async () => {
+      wideScreen();
+      seedBusyDay();
+      await login({ userId: localUsers[0].userId });
+      renderMonth();
+      const grid = await screen.findByRole("grid", { name: "2027년 1월" }, { timeout: 4000 });
+      fireEvent.click(within(grid).getByRole("button", { name: /^\+\d개$/ }));
+      expect(screen.getByRole("dialog", { name: "1월 12일 (화)" })).toBeInTheDocument();
+      fireEvent.pointerDown(document.body);
+      expect(screen.queryByRole("dialog", { name: "1월 12일 (화)" })).not.toBeInTheDocument();
+      fireEvent.click(within(grid).getByRole("button", { name: /^\+\d개$/ }));
+      fireEvent.click(within(screen.getByRole("dialog", { name: "1월 12일 (화)" })).getByRole("button", { name: "08:00아침 점검" }));
+      expect(await screen.findByRole("textbox", { name: "업무 제목" })).toHaveValue("아침 점검");
+    });
+
+    it("is a bottom sheet on a phone", async () => {
+      vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width") || query.includes("max-width: 640"), media: query, addEventListener() {}, removeEventListener() {} }));
+      seedBusyDay();
+      await login({ userId: localUsers[0].userId });
+      renderMonth();
+      const grid = await screen.findByRole("grid", { name: "2027년 1월" }, { timeout: 4000 });
+      fireEvent.click(within(grid).getByRole("button", { name: /^\+\d개$/ }));
+      expect(screen.getByRole("dialog", { name: "1월 12일 (화)" })).toHaveAttribute("aria-modal", "true");
+    });
   });
 
   it("is refused by the server when a start comes without a due date or after it", () => {

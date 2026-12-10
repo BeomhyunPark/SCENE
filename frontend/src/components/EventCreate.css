@@ -54,9 +54,10 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border-control);
-  border-radius: 4px;
+  min-height: var(--scene-control-height);
+  padding: 0 12px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
   background: var(--color-bg-surface);
 }
 
@@ -212,4 +213,28 @@
   .event-create__dates {
     grid-template-columns: 1fr;
   }
+}
+
+/* 지난 행사에서 가져오기(#965): 고른 뒤 함께 가져올 것 두 가지. */
+.event-create__copy-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.event-create__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.event-create__check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-bg-brand, currentColor);
 }

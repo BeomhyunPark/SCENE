@@ -67,12 +67,11 @@ class EventEndRegistrationHttpIT {
   void endTurnsBothSwitchesOffAndReopenLeavesThemOff() throws Exception {
     Held event = openEvent("End owner");
     Opened form = createForm(event);
-    activate(event);
     ok(patchForm(form, event, "{\"acceptingApplications\":true}", "req-open"));
     applied(form, "김하늘", "010-1234-5678");
     Cookie participant = signIn(form, "김하늘", "010-1234-5678");
 
-    ok(lifecycle(event, "end", "{\"expectedLifecycleVersion\":1}"));
+    ok(lifecycle(event, "end", "{\"expectedLifecycleVersion\":0}"));
 
     // Both switches are off in the same transaction, and the end is audited with it.
     assertThat(stored(form, "accepting_applications")).isEqualTo(false);
@@ -93,7 +92,7 @@ class EventEndRegistrationHttpIT {
     assertThat(listedRegistration(form, event)).isEqualTo("CLOSED");
     jdbc.update("UPDATE forms SET accepting_applications = false WHERE id = ?", form.formId);
 
-    ok(lifecycle(event, "reopen", "{\"expectedLifecycleVersion\":2,\"reason\":\"정산 정리\"}"));
+    ok(lifecycle(event, "reopen", "{\"expectedLifecycleVersion\":1,\"reason\":\"정산 정리\"}"));
 
     // REOPEN does not quietly open applications or edits again.
     assertThat(stored(form, "accepting_applications")).isEqualTo(false);
@@ -122,10 +121,9 @@ class EventEndRegistrationHttpIT {
   void endWithBothSwitchesAlreadyOffAuditsNothingExtra() throws Exception {
     Held event = openEvent("Quiet owner");
     Opened form = createForm(event);
-    activate(event);
     ok(patchForm(form, event, "{\"acceptingEdits\":false}", "req-edits-off"));
 
-    ok(lifecycle(event, "end", "{\"expectedLifecycleVersion\":1}"));
+    ok(lifecycle(event, "end", "{\"expectedLifecycleVersion\":0}"));
 
     JsonNode detail =
         json.readTree(
@@ -140,7 +138,6 @@ class EventEndRegistrationHttpIT {
   void anActiveEventPastItsEndDateTakesNoApplicationsOrEdits() throws Exception {
     Held event = openEvent("Date owner");
     Opened form = createForm(event);
-    activate(event);
     ok(patchForm(form, event, "{\"acceptingApplications\":true}", "req-open"));
     LocalDate today = LocalDate.now(SEOUL);
 
@@ -151,12 +148,12 @@ class EventEndRegistrationHttpIT {
     Cookie participant = signIn(form, "김하늘", "010-1234-5678");
     assertThat(editsOpenFor(participant)).isTrue();
 
-    // From midnight after the last day: closed for everyone, though the event is still ACTIVE.
+    // From midnight after the last day: closed for everyone, though the event has not ended.
     endsOn(event, today.minusDays(1));
     assertThat(
             jdbc.queryForObject(
                 "SELECT lifecycle_status FROM events WHERE id = ?", String.class, event.eventId))
-        .isEqualTo("ACTIVE");
+        .isEqualTo("DRAFT");
     assertThat(registration(form, event)).isEqualTo("CLOSED");
     assertThat(listedRegistration(form, event)).isEqualTo("CLOSED");
     String closed = problem(publicForm(form, "req-past"), 409, "FORM_CLOSED");
@@ -289,15 +286,6 @@ class EventEndRegistrationHttpIT {
         .content(answers(form.nameId, name, form.phoneId, phone));
   }
 
-  private void activate(Held event) throws Exception {
-    ok(
-        write(
-            post("/api/v1/operator/events/" + event.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}",
-            "req-activate"));
-  }
-
   private String answers(UUID nameId, String name, UUID phoneId, String phone) {
     return "{\"birthDate\":\"20050315\",\"answers\":["
         + "{\"fieldId\":\""
@@ -399,7 +387,7 @@ class EventEndRegistrationHttpIT {
                 write(
                     post("/api/v1/operator/spaces/" + spaceId + "/events"),
                     owner,
-                    "{\"name\":\"행사\"}",
+                    "{\"name\":\"행사\",\"startDate\":\"2060-03-01\",\"endDate\":\"2060-03-03\"}",
                     "req-" + memberName))
             .andExpect(status().isCreated())
             .andReturn()

@@ -19,7 +19,7 @@
 /* Filter chips as on 공지 (fe-handoff §4: Label/M at a 32px visual height, 40px+ touch area). */
 .event-history__filter {
   position: relative;
-  min-height: 32px;
+  min-height: var(--scene-control-height-s);
   padding: 0 12px;
   border: 1px solid var(--color-chip-default-border);
   border-radius: 999px;

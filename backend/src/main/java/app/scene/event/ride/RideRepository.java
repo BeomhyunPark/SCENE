@@ -1,0 +1,225 @@
+package app.scene.event.ride;
+
+import app.scene.event.application.ApplicationStatusChanges;
+import app.scene.event.ride.mapper.RideMapper;
+import app.scene.event.ride.param.RideParam;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * {@code rides}, {@code ride_assignments}, {@code ride_boards}, {@code ride_assignment_logs} and
+ * {@code ride_publications}, scoped by space and event. Writers hold the event row lock. January
+ * reads and writes the outbound leg only.
+ */
+@Component
+public class RideRepository {
+
+  static final String MOVE = "MOVE";
+  static final String RIDE_DELETED = "RIDE_DELETED";
+  static final String WITHDRAWN = "WITHDRAWN";
+
+  private final RideMapper rides;
+  private final JsonMapper json;
+  private final ApplicationStatusChanges statuses;
+
+  public RideRepository(RideMapper rides, JsonMapper json, ApplicationStatusChanges statuses) {
+    this.rides = rides;
+    this.json = json;
+    this.statuses = statuses;
+  }
+
+  /** 0 before the first change. */
+  public long boardVersion(UUID spaceId, UUID eventId) {
+    Long version = rides.findBoardVersion(RideParam.of(spaceId, eventId));
+    return version == null ? 0 : version;
+  }
+
+  /** Adds 1 to the board version and returns the new value. */
+  public long bumpBoardVersion(UUID spaceId, UUID eventId, Instant at) {
+    return rides.bumpBoardVersion(RideParam.of(spaceId, eventId).at(at));
+  }
+
+  /** Every vehicle of the event in board order. */
+  public List<RideRow> rides(UUID spaceId, UUID eventId) {
+    return rides.findRides(RideParam.of(spaceId, eventId));
+  }
+
+  public Optional<RideRow> find(UUID spaceId, UUID eventId, UUID rideId) {
+    return rides.findRides(RideParam.of(spaceId, eventId).ride(rideId)).stream().findFirst();
+  }
+
+  /** Whether a vehicle other than {@code exceptRideId} has {@code name}. */
+  public boolean nameTaken(UUID spaceId, UUID eventId, String name, UUID exceptRideId) {
+    return rides.existsName(RideParam.of(spaceId, eventId).name(name).ride(exceptRideId));
+  }
+
+  /** The values of one vehicle as stored. */
+  public record Values(
+      String name,
+      String meetingPoint,
+      Integer departureDay,
+      LocalTime departureTime,
+      Integer capacity,
+      String driverNote) {}
+
+  /** Adds a vehicle at the end with version 0. */
+  public void insert(UUID spaceId, UUID eventId, UUID rideId, Values v, UUID actorId, Instant at) {
+    rides.insertRide(
+        RideParam.of(spaceId, eventId)
+            .ride(rideId)
+            .values(
+                v.name(),
+                v.meetingPoint(),
+                v.departureDay(),
+                v.departureTime(),
+                v.capacity(),
+                v.driverNote())
+            .actor(actorId, at));
+  }
+
+  /** Stores the vehicle's values and adds 1 to its version. */
+  public void update(UUID spaceId, UUID eventId, UUID rideId, Values v, Instant at) {
+    requireOne(
+        rides.updateRide(
+            RideParam.of(spaceId, eventId)
+                .ride(rideId)
+                .values(
+                    v.name(),
+                    v.meetingPoint(),
+                    v.departureDay(),
+                    v.departureTime(),
+                    v.capacity(),
+                    v.driverNote())
+                .at(at)));
+  }
+
+  public void sortOrder(UUID spaceId, UUID eventId, UUID rideId, int sortOrder, Instant at) {
+    requireOne(
+        rides.updateSortOrder(
+            RideParam.of(spaceId, eventId).ride(rideId).sortOrder(sortOrder).at(at)));
+  }
+
+  /** Every participant with an assignment row in the vehicle, withdrawn participants included. */
+  public List<UUID> memberIds(UUID spaceId, UUID eventId, UUID rideId) {
+    return rides.findRideMemberIds(RideParam.of(spaceId, eventId).ride(rideId));
+  }
+
+  /** Removes the vehicle's assignment rows, then the vehicle. */
+  public void delete(UUID spaceId, UUID eventId, UUID rideId) {
+    RideParam param = RideParam.of(spaceId, eventId).ride(rideId);
+    rides.deleteRideAssignments(param);
+    requireOne(rides.deleteRide(param));
+  }
+
+  /** Every participant of the event by name, then id, active or not. */
+  public List<RidePerson> people(UUID spaceId, UUID eventId) {
+    return rides.findPeople(RideParam.of(spaceId, eventId));
+  }
+
+  /** Participants of the event among {@code participantIds}. Unknown ids have no row. */
+  public List<RidePerson> people(UUID spaceId, UUID eventId, List<UUID> participantIds) {
+    if (participantIds.isEmpty()) {
+      return List.of();
+    }
+    return rides.findPeople(RideParam.of(spaceId, eventId).participants(participantIds));
+  }
+
+  /** Puts the participant in {@code rideId}, or unassigns on a null vehicle. */
+  public void assign(
+      UUID spaceId, UUID eventId, UUID participantId, UUID rideId, UUID actorId, Instant at) {
+    RideParam param =
+        RideParam.of(spaceId, eventId).participant(participantId).ride(rideId).actor(actorId, at);
+    if (rideId == null) {
+      rides.deleteAssignment(param);
+    } else {
+      rides.upsertAssignment(param);
+    }
+  }
+
+  /** One history row. {@code actorId} is null only for a withdraw by the participant. */
+  public void log(
+      UUID spaceId,
+      UUID eventId,
+      UUID participantId,
+      UUID fromRideId,
+      UUID toRideId,
+      String cause,
+      UUID actorId,
+      Instant at) {
+    rides.insertLog(
+        RideParam.of(spaceId, eventId)
+            .participant(participantId)
+            .log(UUID.randomUUID(), fromRideId, toRideId, cause)
+            .actor(actorId, at));
+  }
+
+  public boolean published(UUID spaceId, UUID eventId) {
+    return rides.existsPublication(RideParam.of(spaceId, eventId));
+  }
+
+  /**
+   * The latest publication, or empty before the first one. Members withdrawn after that publication
+   * are left out of the snapshot read back (DEC-084 §3, like rooms).
+   */
+  public Optional<RidePublication> latestPublication(UUID spaceId, UUID eventId) {
+    RidePublicationRow row = rides.findLatestPublication(RideParam.of(spaceId, eventId));
+    if (row == null) {
+      return Optional.empty();
+    }
+    RideSnapshot snapshot = json.readValue(row.snapshot(), RideSnapshot.class);
+    Set<UUID> removed = statuses.withdrawnSince(spaceId, eventId, row.publishedAt());
+    if (!removed.isEmpty()) {
+      List<RideSnapshot.SnapshotRide> kept = new ArrayList<>();
+      for (RideSnapshot.SnapshotRide ride : snapshot.rides()) {
+        List<UUID> members = new ArrayList<>(ride.memberIds());
+        members.removeIf(removed::contains);
+        kept.add(
+            new RideSnapshot.SnapshotRide(
+                ride.rideId(),
+                ride.leg(),
+                ride.name(),
+                ride.meetingPoint(),
+                ride.departureDay(),
+                ride.departureTime(),
+                ride.capacity(),
+                ride.sortOrder(),
+                members));
+      }
+      snapshot = new RideSnapshot(kept);
+    }
+    return Optional.of(
+        new RidePublication(
+            row.publicationId(),
+            row.boardVersion(),
+            row.publishedAt(),
+            row.publishedByDisplayName(),
+            snapshot));
+  }
+
+  public void insertPublication(
+      UUID spaceId,
+      UUID eventId,
+      UUID publicationId,
+      long boardVersion,
+      RideSnapshot snapshot,
+      UUID actorId,
+      Instant at) {
+    rides.insertPublication(
+        RideParam.of(spaceId, eventId)
+            .publication(publicationId, boardVersion, json.writeValueAsString(snapshot))
+            .actor(actorId, at));
+  }
+
+  private static void requireOne(int rows) {
+    if (rows != 1) {
+      throw new IllegalStateException("locked ride row changed");
+    }
+  }
+}

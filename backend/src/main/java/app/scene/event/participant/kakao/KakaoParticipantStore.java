@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
 /**
- * Process memory for Kakao sign-in (DEC-111 §6), like the sign-in limits (DEC-078). A flow is the
+ * Process memory for Kakao sign-in (DEC-120 §6), like the sign-in limits (DEC-078). A flow is the
  * {@code state} and {@code nonce} of one trip to Kakao (10 minutes, used once). A ticket is a
  * verified Kakao member number waiting for the apply form (60 minutes), found by the hash of a
  * random cookie value. Both are gone after a restart; the person presses the Kakao button again.

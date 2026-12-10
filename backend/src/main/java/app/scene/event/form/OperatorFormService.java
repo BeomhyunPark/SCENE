@@ -50,7 +50,6 @@ import tools.jackson.databind.node.ObjectNode;
 public class OperatorFormService {
 
   private static final int LABEL_MAX = FieldRules.LABEL_MAX;
-  private static final String ACTIVE = "ACTIVE";
   private static final String NAME = "NAME";
   private static final String PHONE = "PHONE";
   private static final String COHORT = "COHORT";
@@ -173,8 +172,11 @@ public class OperatorFormService {
       throw field("acceptingApplications");
     }
     boolean opening = Boolean.TRUE.equals(accepting) || Boolean.TRUE.equals(edits);
-    if (opening && !ACTIVE.equals(opened.location().lifecycleStatus())) {
+    if (opening && RegistrationWindow.ended(opened.location().lifecycleStatus())) {
       throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION);
+    }
+    if (Boolean.TRUE.equals(accepting)) {
+      requirePeriodToOpen(spaceId, eventId, current);
     }
     if (forms.updateAccepting(spaceId, eventId, formId, accepting, edits) != 1) {
       throw new IllegalStateException("form acceptance was not stored");
@@ -185,6 +187,24 @@ public class OperatorFormService {
       cancelOpening(current);
     }
     return detail(spaceId, eventId, formId);
+  }
+
+  /**
+   * Opening applications needs the event's start and end date (#907): the period locks once an
+   * application is in (DEC-092 §5), so it is fixed before the first one. A form that is open right
+   * now (one that took applications before this rule) is not closed by it, so its own saves go on.
+   */
+  private void requirePeriodToOpen(UUID spaceId, UUID eventId, FormRow current) {
+    if (RegistrationWindow.open(current, clock.instant())) {
+      return;
+    }
+    EventProfile profile =
+        events
+            .findProfile(eventId)
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    if (profile.startDate() == null || profile.endDate() == null) {
+      throw new SceneException(ErrorCode.CONFLICT, Map.of("reason", "EVENT_PERIOD_REQUIRED"));
+    }
   }
 
   /**
@@ -222,8 +242,9 @@ public class OperatorFormService {
 
   /**
    * Saving the registration period (DEC-095 §3). Both keys come together and without the switches.
-   * A time turns the switch on (a reservation) and needs an ACTIVE event. Two nulls clear the
-   * period and keep the form as open or closed as it is right now.
+   * A time turns the switch on (a reservation) and needs an event that has not ended (DRAFT or
+   * ACTIVE, DEC-111 §2). Two nulls clear the period and keep the form as open or closed as it is
+   * right now.
    */
   private FormDetail updatePeriod(EventAccessGate.Opened opened, FormRow current, JsonNode body) {
     for (String key : body.propertyNames()) {
@@ -248,9 +269,10 @@ public class OperatorFormService {
     if (opensAt == null && closesAt == null) {
       accepting = RegistrationWindow.open(current, now);
     } else {
-      if (!ACTIVE.equals(opened.location().lifecycleStatus())) {
+      if (RegistrationWindow.ended(opened.location().lifecycleStatus())) {
         throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION);
       }
+      requirePeriodToOpen(current.spaceId(), current.eventId(), current);
       accepting = true;
     }
     UUID spaceId = current.spaceId();
@@ -575,6 +597,29 @@ public class OperatorFormService {
     JsonNode stored = json.readTree(form.setup());
     ObjectNode body = FormSetup.fitSchedule(stored, FormSetup.days(start, end));
     saveSetup(spaceId, eventId, form.id(), actorId, body, start, end);
+  }
+
+  /**
+   * Fits the form setup to a period of the same length at new dates (#916, DEC-092 Follow-up
+   * 2026-12-10), in the caller's transaction. The caller holds the event and form row locks and has
+   * checked {@code EVENT_UPDATE}. Unlike {@link #followPeriod} the form may hold applications: the
+   * day table, the question types, their conditions and option ids stay as they are, so the DEC-068
+   * lock is not touched; only the dated wording, the date and time ranges and {@code generatedFor}
+   * follow the new dates. A form without a setup, or no form, is left alone.
+   */
+  public void followShift(
+      UUID spaceId, UUID eventId, UUID actorId, LocalDate start, LocalDate end) {
+    FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
+    if (form == null || form.setup() == null) {
+      return;
+    }
+    JsonNode stored = json.readTree(form.setup());
+    int days = FormSetup.days(start, end);
+    if (stored.path("schedule").size() != days) {
+      throw new IllegalStateException("date shift changed the day count");
+    }
+    saveSetup(
+        spaceId, eventId, form.id(), actorId, FormSetup.fitSchedule(stored, days), start, end);
   }
 
   private void saveSetup(

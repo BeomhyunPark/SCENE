@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
+import app.scene.support.CheckIns;
+import app.scene.support.MovableClock;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
@@ -17,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,7 +43,7 @@ import tools.jackson.databind.json.JsonMapper;
  * every slot passed.
  */
 @SpringBootTest
-@Import(PostgresTestcontainer.class)
+@Import({PostgresTestcontainer.class, MovableClock.Config.class})
 class MealCountHttpIT {
 
   private static final String OPERATOR_COOKIE = "SCENE_SESSION";
@@ -61,6 +64,7 @@ class MealCountHttpIT {
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
+  @Autowired MovableClock clock;
 
   MockMvc mvc;
 
@@ -75,10 +79,17 @@ class MealCountHttpIT {
             .build();
   }
 
+  @AfterEach
+  void realClock() {
+    clock.reset();
+  }
+
   @Test
   void aheadOfTheEventEveryoneIsComingAndArrivalsEditsAndWithdrawalsMoveTheNumbers()
       throws Exception {
     Held event = openEvent("Meal owner", 2030);
+    // Check-in opens on the first event day (#901): midnight of day 1, before any slot.
+    clock.travelTo(MovableClock.startOf(LocalDate.of(2030, 1, 22)));
     Form form = setupForm(event);
     String garam = form.submit("가람", 1, values("ATTENDANCE", opt("opt_full")));
     form.submit(
@@ -195,12 +206,8 @@ class MealCountHttpIT {
     String garam = form.submit("가람", 1, values("ATTENDANCE", opt("opt_full")));
     form.submit("나래", 2, values("ATTENDANCE", opt("opt_full")));
     period(event, 2020);
-    ok(
-        write(
-                post(base(event) + "/check-ins"),
-                event.owner,
-                "{\"mode\":\"MANUAL\",\"participantId\":\"" + garam + "\"}")
-            .header("Idempotency-Key", "past-" + garam));
+    // 가람 arrived during the event; check-in closes once the end date passes (#901).
+    CheckIns.arrive(jdbc, event.spaceId, event.eventId, UUID.fromString(garam));
 
     JsonNode counts = counts(event);
     assertThat(counts.get("nextSlotId").isNull()).isTrue();
@@ -548,13 +555,13 @@ class MealCountHttpIT {
   }
 
   private Form open(Held event, String formId) throws Exception {
-    ok(
-        write(
-            post("/api/v1/operator/events/" + event.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}"));
     String path = forms(event) + "/" + formId;
     ok(write(patch(path), event.owner, "{\"acceptingApplications\":true}"));
+    // These cases check people in, which needs an ACTIVE event; opening no longer starts it
+    // (DEC-111), so the event is put where the old activate left it.
+    jdbc.update(
+        "UPDATE events SET lifecycle_status = 'ACTIVE', lifecycle_version = 1 WHERE id = ?",
+        event.eventId);
     return new Form(event, formId, json.readTree(ok(get(path).cookie(event.owner))));
   }
 

@@ -22,7 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Participant Kakao sign-in (DEC-111 §2·§6). The start sends the browser to Kakao with a fresh
+ * Participant Kakao sign-in (DEC-120 §2·§6). The start sends the browser to Kakao with a fresh
  * {@code state} and {@code nonce}. The callback trades the code for the verified member number and
  * then: a participant of this event with a {@code SUBMITTED} application gets a session and the
  * home; otherwise, while applications are taken, a ticket and the apply form; otherwise the sign-in

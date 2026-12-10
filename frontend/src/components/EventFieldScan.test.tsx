@@ -13,7 +13,7 @@ import {
   withdrawParticipant,
 } from "../mocks/checkInStore";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
-import { setLifecycle } from "../mocks/operatorStore";
+import { DAY_REACHED, setLifecycle, setStartDate } from "../mocks/operatorStore";
 import { server } from "../mocks/server";
 import { revokePermissions } from "../mocks/taskStore";
 import { CameraError, type CameraFailure } from "./qrCamera";
@@ -69,6 +69,7 @@ function postKeys(): string[] {
 
 async function openField(userIndex = 2, status: "DRAFT" | "ACTIVE" | "ENDED" = "ACTIVE") {
   setLifecycle(EVENT, status, 2);
+  setStartDate(EVENT, DAY_REACHED);
   await login({ userId: localUsers[userIndex].userId });
   return render(
     <MemoryRouter initialEntries={[`/events/${EVENT}/field`]}>
@@ -405,7 +406,7 @@ describe("field QR scan", () => {
 
     await openScanner();
     expect(camera.stopped).toBeLessThan(camera.started);
-    fireEvent.click(screen.getByRole("link", { name: "행사 홈" }));
+    fireEvent.click(screen.getAllByRole("link", { name: "홈" })[0]);
     await screen.findByRole("link", { name: "행사 설정" }, WAIT);
     expect(camera.stopped).toBe(camera.started);
   });
@@ -419,9 +420,20 @@ describe("field QR scan", () => {
     expect(button).toHaveAccessibleDescription(/체크인 권한이 없어/);
   });
 
+  it("closes the scanner and says from which day when the server says the event day has not come (#901)", async () => {
+    await openField();
+    await openScanner();
+    setStartDate(EVENT, "2999-01-22");
+    read(codeOf("김하늘"));
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("1월 22일부터 체크인할 수 있어요.");
+    await waitFor(() => expect(screen.queryByRole("region", { name: "QR 스캔" })).not.toBeInTheDocument(), WAIT);
+    expect(screen.getByRole("button", { name: "QR 스캔" })).toBeDisabled();
+    expect(camera.stopped).toBe(camera.started);
+  });
+
   it("blocks the scan before the event starts", async () => {
     await openField(0, "DRAFT");
-    expect(await screen.findByRole("note", {}, WAIT)).toHaveTextContent("행사를 시작하면 체크인할 수 있어요.");
+    expect(await screen.findByRole("note", {}, WAIT)).toHaveTextContent("행사 운영을 시작하면 체크인할 수 있어요.");
     expect(screen.getByRole("button", { name: "QR 스캔" })).toBeDisabled();
   });
 });

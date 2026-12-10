@@ -1,6 +1,6 @@
-# 카카오 로그인 설정 (참가자, DEC-111)
+# 카카오 로그인 설정 (참가자, DEC-120)
 
-참가자는 카카오 로그인으로 신청하고 들어온다([DEC-111](../product/PRODUCT_DECISIONS.md), [#822](https://github.com/BeomhyunPark/SCENE/issues/822)). 이 문서는 사용자가 [카카오 developers](https://developers.kakao.com)에서 앱을 만들고 홈서버 `.env`에 값을 넣는 순서다. **이 설정을 마치고 운영 서버에서 카카오 로그인이 되는 것을 본 뒤에 PR을 병합하고 신청을 연다.**
+참가자는 카카오 로그인으로 신청하고 들어온다([DEC-120](../product/PRODUCT_DECISIONS.md), [#822](https://github.com/BeomhyunPark/SCENE/issues/822)). 이 문서는 사용자가 [카카오 developers](https://developers.kakao.com)에서 앱을 만들고 홈서버 `.env`에 값을 넣는 순서다. **이 설정을 마치고 운영 서버에서 카카오 로그인이 되는 것을 본 뒤에 PR을 병합하고 신청을 연다.**
 
 > 카카오 developers 콘솔은 2025년 무렵 화면이 바뀌었다는 안내가 있었고, 이 문서를 쓴 세션은 콘솔을 직접 열어 보지 못했다. 아래 메뉴 이름은 **확실하지 않다**. 이름이 다르면 같은 뜻의 메뉴를 찾는다(예: "내 애플리케이션" ↔ "앱", "제품 설정" ↔ "카카오 로그인"). 값의 이름(REST API 키, Redirect URI, Client Secret, OpenID Connect)은 카카오 문서의 용어라 바뀔 가능성이 적다.
 
@@ -20,7 +20,7 @@
 2. **REST API 키 복사.** 앱 → 앱 키(확실하지 않음, "앱 설정 > 앱 키" 또는 "플랫폼 키")의 **REST API 키**를 `SCENE_KAKAO_CLIENT_ID`에 넣는다. JavaScript 키·네이티브 앱 키·Admin 키는 쓰지 않는다. **Admin 키는 어디에도 넣지 않는다.**
 3. **웹 도메인 등록.** 앱 설정 → 플랫폼 → Web(확실하지 않음)에 사이트 도메인 `https://scene.greengroove.app`을 넣는다. 로컬 개발은 가짜 카카오를 쓰므로 `localhost`는 넣지 않아도 된다.
 4. **카카오 로그인 켜기.** 제품 설정 → 카카오 로그인(확실하지 않음)에서 **활성화 설정을 ON**으로 바꾼다.
-5. **Redirect URI 등록.** 같은 화면의 Redirect URI에 `https://scene.greengroove.app/api/v1/public/kakao/callback` 하나를 넣는다. 끝의 `/`, `http`/`https`, 대소문자가 다르면 카카오가 `KOE006` 같은 오류를 보인다. 나중에 운영자 카카오 로그인을 붙이면(DEC-111 §6) 그때 주소를 하나 더 넣는다.
+5. **Redirect URI 등록.** 같은 화면의 Redirect URI에 `https://scene.greengroove.app/api/v1/public/kakao/callback` 하나를 넣는다. 끝의 `/`, `http`/`https`, 대소문자가 다르면 카카오가 `KOE006` 같은 오류를 보인다. 나중에 운영자 카카오 로그인을 붙이면(DEC-120 §6) 그때 주소를 하나 더 넣는다.
 6. **동의항목은 고르지 않는다.** 제품 설정 → 카카오 로그인 → 동의항목에서 닉네임·프로필 사진·카카오계정(이메일)·전화번호 등 **아무것도 "필수/선택 동의"로 바꾸지 않는다.** SCENE은 회원번호만 쓰고, 회원번호는 동의항목 없이 늘 주어진다(카카오 문서 기준, 콘솔에서 직접 확인하지 못함). 그래서 비즈 앱 전환·검수가 필요 없다. 동의 화면에 "카카오계정 회원번호" 정도만 보이면 맞다.
 7. **Client Secret.** 제품 설정 → 카카오 로그인 → 보안(확실하지 않음, 새 콘솔에서는 "앱 키" 옆이라는 안내도 있음)에서 **Client Secret 코드를 만들고**(이미 있으면 그대로), **활성화 상태를 "사용함"**으로 둔다. 코드를 `SCENE_KAKAO_CLIENT_SECRET`에 넣는다. 새로 만든 앱은 처음부터 켜져 있을 수 있다(확실하지 않음). "사용함"인데 `.env`에 비어 있으면 토큰 교환이 실패한다.
 8. **OpenID Connect 켜기.** 제품 설정 → 카카오 로그인 → **OpenID Connect 활성화 설정을 ON**으로 바꾼다. 꺼져 있으면 카카오가 ID 토큰을 주지 않아 서버가 로그인을 실패로 본다(들어오기 화면에 "카카오 로그인을 마치지 못했어요").
@@ -61,4 +61,4 @@
 
 ## 운영자 카카오 로그인 (나중에)
 
-카카오와 말하는 부분은 `backend/src/main/java/app/scene/identity/kakao`에 참가자와 상관없이 있다(DEC-111 §6). 운영자 로그인을 붙일 때는 같은 앱에 Redirect URI를 하나 더 넣고, 필요하면 동의항목에 이메일을 더한다(이메일은 비즈 앱 검수가 필요할 수 있다, 확실하지 않음).
+카카오와 말하는 부분은 `backend/src/main/java/app/scene/identity/kakao`에 참가자와 상관없이 있다(DEC-120 §6). 운영자 로그인을 붙일 때는 같은 앱에 Redirect URI를 하나 더 넣고, 필요하면 동의항목에 이메일을 더한다(이메일은 비즈 앱 검수가 필요할 수 있다, 확실하지 않음).

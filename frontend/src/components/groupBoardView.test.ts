@@ -26,9 +26,11 @@ function person(patch: Partial<BoardParticipant>): BoardParticipant {
     newcomer: null,
     groupId: null,
     leader: false,
+    deputy: false,
     position: null,
     publishedGroupId: null,
     publishedLeader: false,
+    publishedDeputy: false,
     slotIds: null,
     ...patch,
   };
@@ -62,11 +64,17 @@ describe("group board view", () => {
     expect(matchesFilters(person({ cohort: "94", groupId: "g" }), { ...EMPTY_FILTERS, assignment: "assigned", q: "94 김" })).toBe(true);
   });
 
-  it("suggests the next free n조 name", () => {
+  it("suggests the smallest unused n조 name", () => {
     const group = (name: string) => ({ groupId: name, name, sortOrder: 0, version: 0 });
     expect(nextGroupName([])).toBe("1조");
-    expect(nextGroupName([group("1조"), group("3조")])).toBe("4조");
-    expect(nextGroupName([group("찬양조")])).toBe("2조");
+    expect(nextGroupName([group("1조"), group("3조")])).toBe("2조");
+    expect(nextGroupName([group("찬양조")])).toBe("1조");
+    expect(nextGroupName([group("청년1팀"), group("1조")])).toBe("2조");
+    expect(nextGroupName([group("1조"), group("5조")])).toBe("2조");
+    // 15 groups, the 8th deleted: it is refilled first, then the end follows.
+    const fifteen = Array.from({ length: 15 }, (_, i) => group(`${i + 1}조`)).filter((g) => g.name !== "8조");
+    expect(nextGroupName(fifteen)).toBe("8조");
+    expect(nextGroupName([...fifteen, group("8조")])).toBe("16조");
   });
 });
 

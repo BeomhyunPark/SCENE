@@ -5,6 +5,7 @@ import { App } from "../App";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../mocks/formStore";
+import { checkedInAtOf, checkInLogsOf, seedCheckIn } from "../mocks/checkInStore";
 import { moveAsOtherOperator, seedGroup, workingGroupOf } from "../mocks/groupStore";
 import { operationOf, seedOperationMemo } from "../mocks/operationStore";
 import { operatorRequests, setLifecycle } from "../mocks/operatorStore";
@@ -89,7 +90,7 @@ async function openDrawer(name: string) {
 }
 
 describe("현재 운영 정보 수정 drawer (#337)", () => {
-  it("lets the person in with the birth date the operator enters (DEC-111 §8)", async () => {
+  it("lets the person in with the birth date the operator enters (DEC-120 §8)", async () => {
     seed(["김하나"]);
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/participants`);
@@ -393,6 +394,33 @@ describe("신청 취소와 되돌리기 (DEC-084, #421)", () => {
     expect(within(list).getByText(/취소 · 본인$/)).toBeInTheDocument();
     expect(within(list).getByText("사유: 가족 일정")).toBeInTheDocument();
     expect(within(list).getByRole("button", { name: "되돌리기" })).toBeEnabled();
+  });
+
+  it("says the arrival check-in goes with the withdraw only for a person who arrived (#915)", async () => {
+    const [first] = seed(["김하나", "이둘"]);
+    seedCheckIn(EVENT, first.participantId);
+    await login({ userId: OWNER });
+    openApp(`/events/${EVENT}/participants`);
+
+    const plain = await openDrawer("이둘");
+    await waitFor(() => expect(within(plain).getByRole("button", { name: "신청 취소" })).toBeEnabled(), WAIT);
+    fireEvent.click(within(plain).getByRole("button", { name: "신청 취소" }));
+    const plainConfirm = await screen.findByRole("dialog", { name: "이둘님의 신청을 취소할까요?" });
+    expect(within(plainConfirm).queryByText(/도착 확인/)).not.toBeInTheDocument();
+    fireEvent.click(within(plainConfirm).getByRole("button", { name: "돌아가기" }));
+    fireEvent.keyDown(plain, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "현재 운영 정보 수정" })).not.toBeInTheDocument(), WAIT);
+
+    const drawer = await openDrawer("김하나");
+    await waitFor(() => expect(within(drawer).getByRole("button", { name: "신청 취소" })).toBeEnabled(), WAIT);
+    fireEvent.click(within(drawer).getByRole("button", { name: "신청 취소" }));
+    const confirm = await screen.findByRole("dialog", { name: "김하나님의 신청을 취소할까요?" });
+    expect(within(confirm).getByText("도착 확인도 함께 취소돼요.")).toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole("button", { name: "신청 취소하기" }));
+
+    expect(await screen.findByText(/김하나님의 신청을 취소했어요/, {}, WAIT)).toBeInTheDocument();
+    expect(checkedInAtOf(EVENT, first.participantId)).toBeNull();
+    expect(checkInLogsOf(EVENT)).toEqual([{ participantId: first.participantId, action: "CANCELLED" }]);
   });
 
   it("does not offer 신청 취소 in an ended event or without PARTICIPANT_WRITE", async () => {

@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
-/** DEC-111 §5 birth-date rules and the phone key (DEC-078 §1). */
+/** DEC-120 §5 birth-date rules and the phone key (DEC-078 §1). */
 class ParticipantSecretsTest {
 
   private static final LocalDate TODAY = LocalDate.of(2026, 12, 8);

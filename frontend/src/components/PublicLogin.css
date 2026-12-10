@@ -4,7 +4,8 @@
   justify-content: center;
   gap: 10px;
   width: 100%;
-  min-height: 52px;
+  /* 컨트롤 높이 (#913). */
+  min-height: var(--scene-control-height);
   padding: 0 20px;
   border: 0;
   border-radius: 999px;

@@ -1,5 +1,6 @@
 import { localUsers } from "./fixtures/seed";
 import { addMembership, membersOf, spacesFor } from "./operatorStore";
+import { lastActiveOf } from "./lastActiveStore";
 import { notifyOwners } from "./spaceNotificationStore";
 
 type Status = "PENDING" | "ACCEPTED" | "REVOKED" | "SUPERSEDED";
@@ -48,21 +49,24 @@ export function seedSpaceInvitation(spaceId: string, email: string, invitedBy: s
   return issue(spaceId, invitedBy, email, "MEMBER").link.slice(LINK_PREFIX.length);
 }
 
+type MockSpaceMember = { userId: string; displayName: string; role: string; email?: string; lastActiveAt: string | null };
+
 /** Active members, OWNER·ADMIN·MEMBER then name. Email only for OWNER·ADMIN viewers. */
 export function spaceMembers(
   spaceId: string,
   actorId: string,
-): { userId: string; displayName: string; role: string; email?: string }[] | SpaceInvitationFailure {
+): MockSpaceMember[] | SpaceInvitationFailure {
   const role = roleOf(spaceId, actorId);
   if (!role) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   const seesEmails = role === "OWNER" || role === "ADMIN";
   return membersOf(spaceId)
     .map((membership) => {
       const displayName = localUsers.find((user) => user.userId === membership.userId)?.displayName ?? "";
-      const item: { userId: string; displayName: string; role: string; email?: string } = {
+      const item: MockSpaceMember = {
         userId: membership.userId,
         displayName,
         role: membership.role,
+        lastActiveAt: lastActiveOf(membership.userId),
       };
       const email = emails.get(membership.userId);
       if (seesEmails && email) item.email = email;

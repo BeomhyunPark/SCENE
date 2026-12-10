@@ -18,7 +18,7 @@ import type { LeaveKind } from "./participant/leaveKind";
 
 /**
  * The event's one participant address (DEC-078 §8). Without a session the person signs in with
- * Kakao, or with name, phone and birth date under "카카오 없이 들어가기" (DEC-111 §3); right after
+ * Kakao, or with name, phone and birth date under "카카오 없이 들어가기" (DEC-120 §3); right after
  * applying they are already in. Inside, the participant home (#425) has five tabs with their own
  * addresses under `/participate/{eventId}/…`.
  */
@@ -97,7 +97,7 @@ export function ParticipantEnter() {
 }
 
 function SignIn({ eventId, left, onSignedIn }: { eventId: string; left: LeaveKind; onSignedIn: () => void }) {
-  // Back from Kakao without a session (DEC-111 §6): `?kakao=not_found|cancelled|failed|unavailable`.
+  // Back from Kakao without a session (DEC-120 §6): `?kakao=not_found|cancelled|failed|unavailable`.
   const [search] = useSearchParams();
   const kakao = search.get("kakao");
   const [withoutKakao, setWithoutKakao] = useState(kakao === "unavailable");
@@ -208,6 +208,7 @@ function signInFailure(error: unknown): string {
     return `여러 번 틀려서 잠겼어요. ${lockWait(error.extensions.retryAfterSeconds)} 뒤에 다시 해 주세요.`;
   }
   if (isApiError(error, "VALIDATION_FAILED")) return "생년월일을 다시 확인해 주세요.";
+  if (isApiError(error, "EVENT_ENDED")) return "행사가 끝나 더 들어올 수 없어요.";
   if (isApiError(error, "RATE_LIMITED")) return "시도가 너무 많아요. 잠시 후 다시 시도해 주세요.";
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "행사를 찾을 수 없어요. 주소를 다시 확인해 주세요.";
   return "들어가지 못했어요. 잠시 후 다시 시도해 주세요.";

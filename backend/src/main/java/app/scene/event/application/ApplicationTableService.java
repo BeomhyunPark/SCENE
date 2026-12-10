@@ -14,6 +14,7 @@ import app.scene.event.form.FormRow;
 import app.scene.event.form.MealSlots;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
+import app.scene.event.ride.PublishedRides;
 import app.scene.event.room.RoomDesk;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
@@ -46,6 +47,8 @@ import tools.jackson.databind.json.JsonMapper;
  *       ADMIN. Others get no group.
  *   <li>Check-in is the arrival time, readable with the same access as the roster (DEC-071).
  *   <li>The operator memo (#335, DEC-075) is readable by every table reader.
+ *   <li>{@code seenRevision} is the reader's own: the revision they last opened on the detail
+ *       (#844).
  *   <li>Room is the latest room publication's (G5 #460, DEC-085 §10) from {@link RoomDesk},
  *       readable by every table reader like the published group the participants see.
  * </ul>
@@ -63,7 +66,9 @@ public class ApplicationTableService {
   private final ApplicationOperationRepository operations;
   private final ApplicationStatusChanges statuses;
   private final RoomDesk roomDesk;
+  private final PublishedRides publishedRides;
   private final ArrivalRoster arrivals;
+  private final ApplicationSeenRevisions seen;
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
   private final JsonMapper json;
@@ -77,7 +82,9 @@ public class ApplicationTableService {
       ApplicationOperationRepository operations,
       ApplicationStatusChanges statuses,
       RoomDesk roomDesk,
+      PublishedRides publishedRides,
       ArrivalRoster arrivals,
+      ApplicationSeenRevisions seen,
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
       JsonMapper json,
@@ -89,7 +96,9 @@ public class ApplicationTableService {
     this.operations = operations;
     this.statuses = statuses;
     this.roomDesk = roomDesk;
+    this.publishedRides = publishedRides;
     this.arrivals = arrivals;
+    this.seen = seen;
     this.permissions = permissions;
     this.auditLogs = auditLogs;
     this.json = json;
@@ -158,9 +167,11 @@ public class ApplicationTableService {
 
     Map<UUID, ApplicationOperation> stored = operations.byApplication(spaceId, eventId);
     RoomDesk.Stays stays = roomDesk.all(spaceId, eventId);
+    PublishedRides.Placements riders = publishedRides.placements(spaceId, eventId);
     // The 현장 운영 roster's standing, read to the second like the roster (DEC-091 Follow-up 3).
     ArrivalRoster.Snapshot arrival =
         arrivals.read(spaceId, eventId, clock.instant().truncatedTo(ChronoUnit.SECONDS));
+    Map<UUID, Integer> seenRevisions = seen.byParticipant(spaceId, eventId, actorId);
     List<ApplicationTable.Row> rows = new ArrayList<>();
     for (ApplicationRow row : applications.listSubmitted(spaceId, eventId)) {
       ApplicationTableState state = states.get(row.applicationId());
@@ -181,12 +192,14 @@ public class ApplicationTableService {
               stored.getOrDefault(row.applicationId(), ApplicationOperation.empty()),
               state == null ? 1 : state.revision(),
               state == null ? null : state.revisedBy(),
+              state == null ? 0 : seenRevisions.getOrDefault(state.participantId(), 0),
               state != null && state.addedByOperator(),
               stay.room() == null
                   ? null
                   : new ApplicationTable.Room(stay.room().roomId(), stay.room().name()),
               stay.lodging(),
-              state == null ? null : arrival.of(state.participantId())));
+              state == null ? null : arrival.of(state.participantId()),
+              ride(riders.of(state == null ? null : state.participantId()))));
     }
 
     if (anyContact && !rows.isEmpty()) {
@@ -218,7 +231,8 @@ public class ApplicationTableService {
         rows,
         slots(attended.days()),
         withdrawn,
-        stays.publishedAt());
+        stays.publishedAt(),
+        riders.publishedAt());
   }
 
   private static List<ApplicationTable.Slot> slots(List<MealSlots.Day> days) {
@@ -269,5 +283,9 @@ public class ApplicationTableService {
             .orElse(null);
     return PermissionEvaluator.allows(
         permission, opened.eventRole(), opened.authorityEnded(), effect);
+  }
+
+  private static ApplicationTable.Ride ride(PublishedRides.PublishedRide ride) {
+    return ride == null ? null : new ApplicationTable.Ride(ride.rideId(), ride.name());
   }
 }

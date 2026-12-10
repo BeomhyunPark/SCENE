@@ -67,7 +67,31 @@ export type FormFailure = {
   currentStatus?: string;
   warnings?: { openTasks: number };
   opensAt?: string;
+  reason?: string;
+  command?: string;
+  startDate?: string;
+  endDate?: string;
 };
+
+/** Applications open in DRAFT and ACTIVE alike (DEC-111 §2). */
+function notEnded(status: string | undefined): boolean {
+  return status === "DRAFT" || status === "ACTIVE";
+}
+
+/** Today in Korea, `YYYY-MM-DD`. */
+function seoulToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** Like EventLifecycleService (DEC-111 §3): 행사 운영 시작 is open from the first event day through the last. */
+function eventDayBlock(startDate: string | null | undefined, endDate: string | null | undefined): FormFailure | null {
+  const base = { status: 409, code: "INVALID_STATE_TRANSITION", currentStatus: "DRAFT", command: "ACTIVATE" };
+  if (!startDate) return { ...base, reason: "NO_START_DATE" };
+  const today = seoulToday();
+  if (today < startDate) return { ...base, reason: "BEFORE_START_DATE", startDate };
+  if (endDate && today > endDate) return { ...base, reason: "AFTER_END_DATE", endDate };
+  return null;
+}
 
 let forms: StoredForm[] = [];
 
@@ -167,6 +191,16 @@ export function readForm(eventId: string, formId: string, actorId: string): Form
   return toDetail(found);
 }
 
+/** #907: opening applications needs both event dates, unless the form is open already (it is not closed by this rule). */
+function needsPeriod(form: StoredForm, event: { startDate: string | null; endDate: string | null } | undefined): boolean {
+  if (registrationOf(form) === "OPEN") return false;
+  return !event?.startDate || !event.endDate;
+}
+
+function periodRequired(): FormFailure {
+  return { status: 409, code: "CONFLICT", reason: "EVENT_PERIOD_REQUIRED" };
+}
+
 export function setAccepting(
   eventId: string,
   formId: string,
@@ -182,7 +216,8 @@ export function setAccepting(
   if (isFormFailure(accepting)) return accepting;
   const event = eventById(eventId);
   const opening = accepting.acceptingApplications === true || accepting.acceptingEdits === true;
-  if (opening && event?.lifecycleStatus !== "ACTIVE") return { status: 409, code: "INVALID_STATE_TRANSITION" };
+  if (opening && !notEnded(event?.lifecycleStatus)) return { status: 409, code: "INVALID_STATE_TRANSITION" };
+  if (accepting.acceptingApplications === true && needsPeriod(found, event)) return periodRequired();
   if (accepting.acceptingApplications !== undefined) found.acceptingApplications = accepting.acceptingApplications;
   if (accepting.acceptingEdits !== undefined) found.acceptingEdits = accepting.acceptingEdits;
   if (accepting.acceptingApplications === true) {
@@ -245,7 +280,9 @@ function savePeriod(found: StoredForm, body: Record<string, unknown>): FormDetai
   if (opensAt === null && closesAt === null) {
     found.acceptingApplications = registrationOf(found) === "OPEN";
   } else {
-    if (eventById(found.eventId)?.lifecycleStatus !== "ACTIVE") return { status: 409, code: "INVALID_STATE_TRANSITION" };
+    const event = eventById(found.eventId);
+    if (!notEnded(event?.lifecycleStatus)) return { status: 409, code: "INVALID_STATE_TRANSITION" };
+    if (needsPeriod(found, event)) return periodRequired();
     found.acceptingApplications = true;
   }
   found.opensAt = seoul(opensAt);
@@ -398,6 +435,9 @@ export function followEventPeriod(eventId: string): void {
 
 /** Whether the event's form has an application, which locks its period (DEC-068, DEC-092). */
 export function eventPeriodLocked(eventId: string): boolean {
+  // #907: the first period of an event with no dates and no setup is stored whatever the form has.
+  const event = eventById(eventId);
+  if (event && !event.startDate && !event.endDate && !eventHasSetup(eventId)) return false;
   return forms.some((form) => form.eventId === eventId && form.submitted > 0);
 }
 
@@ -709,6 +749,10 @@ export function activateEvent(eventId: string, actorId: string, body: unknown): 
       actedAs: "EVENT_OWNER",
     };
   }
+  // DEC-111 §3: state, then the event day, then the version.
+  if (event.lifecycleStatus !== "DRAFT") return { status: 409, code: "INVALID_STATE_TRANSITION" };
+  const blocked = eventDayBlock(event.startDate, event.endDate);
+  if (blocked) return blocked;
   if (event.lifecycleVersion !== expected) {
     return {
       status: 409,
@@ -717,13 +761,12 @@ export function activateEvent(eventId: string, actorId: string, body: unknown): 
       currentStatus: event.lifecycleStatus,
     };
   }
-  if (event.lifecycleStatus !== "DRAFT") return { status: 409, code: "INVALID_STATE_TRANSITION" };
   const next = expected + 1;
   setLifecycle(eventId, "ACTIVE", next);
   return { outcome: "TRANSITIONED", lifecycleStatus: "ACTIVE", lifecycleVersion: next, actedAs: "EVENT_OWNER" };
 }
 
-/** Mock of POST /end: event OWNER only, ACTIVE → ENDED, open tasks need acknowledgeWarnings. */
+/** Mock of POST /end: event OWNER only, DRAFT or ACTIVE → ENDED (DEC-111 §4), open tasks need acknowledgeWarnings. */
 export function endEvent(
   eventId: string,
   actorId: string,
@@ -749,13 +792,47 @@ export function endEvent(
       currentStatus: event.lifecycleStatus,
     };
   }
-  if (event.lifecycleStatus !== "ACTIVE") return { status: 409, code: "INVALID_STATE_TRANSITION" };
+  if (!notEnded(event.lifecycleStatus)) return { status: 409, code: "INVALID_STATE_TRANSITION" };
   if (openTasks > 0 && body.acknowledgeWarnings !== true) {
     return { status: 409, code: "CONFIRMATION_REQUIRED", warnings: { openTasks } };
   }
   const next = event.lifecycleVersion + 1;
   setLifecycle(eventId, "ENDED", next);
   return { outcome: "TRANSITIONED", lifecycleStatus: "ENDED", lifecycleVersion: next, actedAs: "EVENT_OWNER" };
+}
+
+/**
+ * Mock of POST /reopen: event OWNER only, reason required (1–500 chars). ENDED goes back to ACTIVE once the
+ * first event day has come, and to DRAFT before it or without a start date (DEC-111 §5).
+ */
+export function reopenEvent(eventId: string, actorId: string, body: unknown): LifecycleResult | FormFailure {
+  const event = eventById(eventId);
+  if (!event) return { status: 404, code: "RESOURCE_NOT_FOUND" };
+  const perms = permissionsFor(eventId, actorId, actorId);
+  if ("status" in perms) return perms;
+  if (perms.role !== "OWNER") return { status: 403, code: "FORBIDDEN" };
+  if (!isRecord(body) || typeof body.expectedLifecycleVersion !== "number") {
+    return { status: 400, code: "VALIDATION_FAILED", errors: [{ field: "expectedLifecycleVersion" }] };
+  }
+  if (typeof body.reason !== "string" || body.reason.trim().length === 0 || body.reason.length > 500) {
+    return { status: 400, code: "VALIDATION_FAILED", errors: [{ field: "reason" }] };
+  }
+  const target = event.startDate && seoulToday() >= event.startDate ? "ACTIVE" : "DRAFT";
+  if (event.lifecycleStatus === target) {
+    return { outcome: "ALREADY_IN_STATE", lifecycleStatus: target, lifecycleVersion: event.lifecycleVersion, actedAs: "EVENT_OWNER" };
+  }
+  if (event.lifecycleVersion !== body.expectedLifecycleVersion) {
+    return {
+      status: 409,
+      code: "CONCURRENT_MODIFICATION",
+      lifecycleVersion: event.lifecycleVersion,
+      currentStatus: event.lifecycleStatus,
+    };
+  }
+  if (event.lifecycleStatus !== "ENDED") return { status: 409, code: "INVALID_STATE_TRANSITION" };
+  const next = event.lifecycleVersion + 1;
+  setLifecycle(eventId, target, next);
+  return { outcome: "TRANSITIONED", lifecycleStatus: target, lifecycleVersion: next, actedAs: "EVENT_OWNER" };
 }
 
 function requireRead(eventId: string, actorId: string): FormFailure | null {

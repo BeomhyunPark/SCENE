@@ -7,8 +7,12 @@ import app.scene.event.notice.polish.AiProperties;
 import app.scene.event.notice.polish.ContactMask;
 import app.scene.event.schedule.ScheduleService;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,15 +22,24 @@ import tools.jackson.databind.JsonNode;
 /**
  * 일정표 "붙여넣기" (DEC-104): a timetable the operator pasted goes to the model once and comes back as
  * rows the code has checked. Nothing is saved: the screen shows the rows in a table, and only "작업본에
- * 추가" ({@code POST …/schedule/items/batch}) writes. Only the event name, the period and the pasted
- * text go out, with phone numbers and email addresses replaced by placeholders. Logs carry the
- * event, the outcome, the row count, tokens and time, never the text.
+ * 추가" ({@code POST …/schedule/items/batch}) writes. Only the event name, the period, the pasted
+ * text (phone numbers and email addresses replaced by placeholders) and up to five photos go out;
+ * photos go as they are and are kept nowhere (DEC-104 Follow-up 2026-12-09). Logs carry the event,
+ * the outcome, the photo count and bytes, the row count, tokens and time, never the text or photos.
  */
 @Service
 public class SchedulePaste {
 
   static final String FEATURE = "SCHEDULE_PASTE";
   static final int TEXT_MAX = 6000;
+
+  /**
+   * Photos per call, and each photo's size after base64 decoding (DEC-104 Follow-up 2026-12-09).
+   */
+  static final int IMAGES_MAX = 5;
+
+  public static final int IMAGE_BYTES_MAX = 3 * 1024 * 1024;
+  static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
   static final int ROWS_MAX = ScheduleService.ADD_ALL_MAX;
 
   private static final Logger log = LoggerFactory.getLogger(SchedulePaste.class);
@@ -62,7 +75,11 @@ public class SchedulePaste {
     }
     ScheduleService.PasteTarget target = schedule.openForPaste(actorId, eventId);
     String text = text(body);
-    if (text.isEmpty() || text.length() > TEXT_MAX) {
+    if (text.length() > TEXT_MAX) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "text"));
+    }
+    List<PasteModel.Image> images = images(body);
+    if (text.isEmpty() && images.isEmpty()) {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "text"));
     }
     daily.take(FEATURE, target.spaceId(), eventId);
@@ -70,24 +87,34 @@ public class SchedulePaste {
     ContactMask mask = new ContactMask();
     List<String> days =
         target.days().stream().map(d -> d.day() + "일차 " + d.date() + " " + d.dayLabel()).toList();
-    PasteModel.Request request = new PasteModel.Request(target.eventName(), days, mask.mask(text));
+    PasteModel.Request request =
+        new PasteModel.Request(target.eventName(), days, mask.mask(text), images);
+    int imageBytes = images.stream().mapToInt(PasteModel.Image::bytes).sum();
     LocalDate start = LocalDate.parse(target.days().getFirst().date());
     int dayCount = target.days().size();
     long started = System.nanoTime();
     try {
       PasteModel.Reply reply = model.read(request);
+      daily.used(FEATURE, target.spaceId(), eventId, reply.inputTokens(), reply.outputTokens());
       List<PasteRows.Draft> rows =
           (reply.rows() == null ? List.<PasteModel.Row>of() : reply.rows())
               .stream()
                   .limit(ROWS_MAX)
-                  .map(row -> PasteRows.check(unmasked(row, mask), start, dayCount))
+                  .map(
+                      row ->
+                          PasteRows.check(
+                              unmasked(images.isEmpty() ? row : stripped(row), mask),
+                              start,
+                              dayCount))
                   .toList();
       long problems = rows.stream().filter(r -> !r.problems().isEmpty()).count();
       log.info(
-          "schedule paste ok event={} model={} rows={} withProblems={} inputTokens={}"
-              + " outputTokens={} ms={}",
+          "schedule paste ok event={} model={} images={} imageBytes={} rows={} withProblems={}"
+              + " inputTokens={} outputTokens={} ms={}",
           eventId,
           properties.model(),
+          images.size(),
+          imageBytes,
           rows.size(),
           problems,
           reply.inputTokens(),
@@ -96,13 +123,30 @@ public class SchedulePaste {
       return new Result(rows);
     } catch (PasteModel.Failure e) {
       log.warn(
-          "schedule paste failed event={} model={} reason={} ms={}",
+          "schedule paste failed event={} model={} images={} imageBytes={} reason={} ms={}",
           eventId,
           properties.model(),
+          images.size(),
+          imageBytes,
           e.getMessage(),
           millis(started));
       throw new SceneException(ErrorCode.AI_FAILED);
     }
+  }
+
+  /**
+   * With photos, a phone number or email the model wrote in the title or the place came from a
+   * photo (the pasted text's own ones are placeholders by now): it is taken out, not put back. The
+   * screen paints contacts over before sending; this is the second net for what the reader missed.
+   */
+  private static PasteModel.Row stripped(PasteModel.Row row) {
+    return new PasteModel.Row(
+        row.day(),
+        row.startTime(),
+        row.endTime(),
+        row.title() == null ? null : ContactMask.strip(row.title()),
+        row.place() == null ? null : ContactMask.strip(row.place()),
+        row.category());
   }
 
   /** Placeholders go back to the real values in the title and the place. */
@@ -125,6 +169,77 @@ public class SchedulePaste {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "text"));
     }
     return value.asString().strip();
+  }
+
+  /**
+   * {@code images}: up to {@link #IMAGES_MAX} of {@code {mediaType, data}}, {@code data} base64 (no
+   * {@code data:} prefix). Each must decode, be at most {@link #IMAGE_BYTES_MAX} bytes, and start
+   * like the type it claims. Anything else is {@code 400} on {@code images}; the bytes are dropped
+   * when the request ends.
+   */
+  private static List<PasteModel.Image> images(JsonNode body) {
+    JsonNode value = body == null ? null : body.get("images");
+    if (value == null || value.isNull()) {
+      return List.of();
+    }
+    if (!value.isArray() || value.size() > IMAGES_MAX) {
+      throw imagesInvalid();
+    }
+    List<PasteModel.Image> images = new ArrayList<>();
+    for (JsonNode item : value) {
+      JsonNode type = item.get("mediaType");
+      JsonNode data = item.get("data");
+      if (type == null || !type.isString() || data == null || !data.isString()) {
+        throw imagesInvalid();
+      }
+      String mediaType = type.asString();
+      String base64 = data.asString();
+      // Cheap bound before decoding: base64 is 4 characters for 3 bytes.
+      if (!IMAGE_TYPES.contains(mediaType)
+          || base64.isEmpty()
+          || base64.length() > (IMAGE_BYTES_MAX / 3 + 1) * 4) {
+        throw imagesInvalid();
+      }
+      byte[] bytes;
+      try {
+        bytes = Base64.getDecoder().decode(base64);
+      } catch (IllegalArgumentException e) {
+        throw imagesInvalid();
+      }
+      if (bytes.length > IMAGE_BYTES_MAX || !looksLike(mediaType, bytes)) {
+        throw imagesInvalid();
+      }
+      images.add(new PasteModel.Image(mediaType, base64, bytes.length));
+    }
+    return List.copyOf(images);
+  }
+
+  /** The file's first bytes match the type it claims. */
+  static boolean looksLike(String mediaType, byte[] b) {
+    return switch (mediaType) {
+      case "image/jpeg" ->
+          b.length > 3 && (b[0] & 0xff) == 0xff && (b[1] & 0xff) == 0xd8 && (b[2] & 0xff) == 0xff;
+      case "image/png" ->
+          b.length > 8
+              && Arrays.equals(
+                  Arrays.copyOf(b, 8),
+                  new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'});
+      case "image/webp" ->
+          b.length > 12
+              && b[0] == 'R'
+              && b[1] == 'I'
+              && b[2] == 'F'
+              && b[3] == 'F'
+              && b[8] == 'W'
+              && b[9] == 'E'
+              && b[10] == 'B'
+              && b[11] == 'P';
+      default -> false;
+    };
+  }
+
+  private static SceneException imagesInvalid() {
+    return new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "images"));
   }
 
   private static long millis(long started) {

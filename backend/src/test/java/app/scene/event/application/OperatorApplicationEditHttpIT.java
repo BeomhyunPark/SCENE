@@ -264,7 +264,7 @@ class OperatorApplicationEditHttpIT {
 
   /**
    * Direct add (현장 등록): only the name and phone are required, consent stays empty, the first
-   * revision keeps the operator, the optional birth date is stored as a hash only (DEC-111 §8), and
+   * revision keeps the operator, the optional birth date is stored as a hash only (DEC-120 §8), and
    * the phone stays one participant (an existing or withdrawn one is pointed at, never duplicated).
    */
   @Test
@@ -967,11 +967,6 @@ class OperatorApplicationEditHttpIT {
     String formId =
         json.readTree(created(write(post(forms), owner, "{}"))).get("formId").asString();
     ok(write(put(forms + "/" + formId + "/setup"), owner, setup));
-    ok(
-        write(
-            post("/api/v1/operator/events/" + eventId + "/activate"),
-            owner,
-            "{\"expectedLifecycleVersion\":0}"));
     ok(write(patch(forms + "/" + formId), owner, "{\"acceptingApplications\":true}"));
     JsonNode detail = json.readTree(ok(get(forms + "/" + formId).cookie(owner)));
     return new Form(spaceId, eventId, ownerId, formId, owner, detail);

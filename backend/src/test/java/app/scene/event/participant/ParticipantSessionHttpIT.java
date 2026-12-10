@@ -40,9 +40,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Participant session without Kakao: name, phone and birth date (DEC-078, DEC-111 §5). The first
+ * Participant session without Kakao: name, phone and birth date (DEC-078, DEC-120 §5). The first
  * submit opens a session. Wrong parts share one body; a phone locks after five failures in a row;
- * an operator sets the birth date (DEC-111 §8). Other participant paths stay unauthenticated.
+ * an operator sets the birth date (DEC-120 §8). Other participant paths stay unauthenticated.
  */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
@@ -278,7 +278,7 @@ class ParticipantSessionHttpIT {
             .getContentAsString();
     assertThat(json.readTree(missing).get("errors").get(0).get("field").asString())
         .isEqualTo("birthDate");
-    // The six-digit number is gone (DEC-111 §7): an old body is an unknown key.
+    // The six-digit number is gone (DEC-120 §7): an old body is an unknown key.
     String old =
         answersWithoutPin(form, "강", "010-7391-4826").replaceFirst("^\\{", "{\"pin\":\"730914\",");
     mvc.perform(submitRequest(form, old))
@@ -292,7 +292,7 @@ class ParticipantSessionHttpIT {
   }
 
   /**
-   * Setting the birth date (DEC-111 §8) changes a participant's sign-in: closed once the event is
+   * Setting the birth date (DEC-120 §8) changes a participant's sign-in: closed once the event is
    * ENDED or ARCHIVED (#802).
    */
   @Test
@@ -451,6 +451,29 @@ class ParticipantSessionHttpIT {
   }
 
   @Test
+  void signInAfterTheSessionWindowIsRefusedOnlyWithRightCredentials() throws Exception {
+    Held event = openEvent("Window owner");
+    Opened form = acceptingForm(event);
+    submitResult(form, "마", "010-7878-9090", PIN, 201);
+    jdbc.update(
+        "UPDATE events SET end_date = (now() AT TIME ZONE 'Asia/Seoul')::date - 7 WHERE id = ?",
+        form.eventId);
+    issue(form.eventId, signIn("마", "010-7878-9090", PIN));
+    jdbc.update(
+        "UPDATE events SET end_date = (now() AT TIME ZONE 'Asia/Seoul')::date - 8 WHERE id = ?",
+        form.eventId);
+    int before = jdbc.queryForObject("SELECT count(*) FROM participant_sessions", Integer.class);
+    // Wrong credentials keep the old answer, so the event's state does not leak.
+    failed(form.eventId, signIn("마", "010-7878-9090", "20050316"));
+    problem(
+        issueRequest(form.eventId, signIn("마", "010-7878-9090", PIN), "req-ended"),
+        409,
+        "EVENT_ENDED");
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM participant_sessions", Integer.class))
+        .isEqualTo(before);
+  }
+
+  @Test
   void routesStayInsideThisSlice() {
     boolean sessionPost = false;
     boolean me = false;
@@ -478,7 +501,7 @@ class ParticipantSessionHttpIT {
           assertThat(info.getMethodsCondition().getMethods()).containsExactly(RequestMethod.POST);
           logout = true;
         }
-        // DEC-111 §7: no number to change, no temporary number to hand out.
+        // DEC-120 §7: no number to change, no temporary number to hand out.
         assertThat(pattern).doesNotContain("/pin");
       }
     }
@@ -671,16 +694,14 @@ class ParticipantSessionHttpIT {
     UUID formId = UUID.fromString(body.get("formId").asString());
     mvc.perform(
             write(
-                post("/api/v1/operator/events/" + event.eventId + "/activate"),
-                event.owner,
-                "{\"expectedLifecycleVersion\":0}"))
-        .andExpect(status().isOk());
-    mvc.perform(
-            write(
                 patch("/api/v1/operator/events/" + event.eventId + "/forms/" + formId),
                 event.owner,
                 "{\"acceptingApplications\":true}"))
         .andExpect(status().isOk());
+    // Opening needs the event dates (#907). These cases are about the participant session and
+    // not the period, so the event goes back to the shape of one that took applications without
+    // dates; the session then lasts until its default limit.
+    jdbc.update("UPDATE events SET start_date = NULL, end_date = NULL WHERE id = ?", event.eventId);
     return new Opened(
         event.eventId,
         formId,
@@ -712,7 +733,7 @@ class ParticipantSessionHttpIT {
                 write(
                     post("/api/v1/operator/spaces/" + spaceId + "/events"),
                     owner,
-                    "{\"name\":\"행사\"}"))
+                    "{\"name\":\"행사\",\"startDate\":\"2060-03-01\",\"endDate\":\"2060-03-03\"}"))
             .andExpect(status().isCreated())
             .andReturn()
             .getResponse()

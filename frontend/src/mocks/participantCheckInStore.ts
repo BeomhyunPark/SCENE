@@ -18,7 +18,7 @@ export function setParticipantCheckInSecret(next: string | null): void {
 }
 
 export type ParticipantCheckInResult =
-  | { status: "AVAILABLE" | "NOT_STARTED" | "ENDED" | "NOT_ELIGIBLE"; code: string | null; checkedIn: boolean; checkedInAt: string | null }
+  | { status: "AVAILABLE" | "ENDED" | "NOT_ELIGIBLE"; code: string | null; checkedIn: boolean; checkedInAt: string | null }
   | { failure: { status: number; code: string } };
 
 export async function readParticipantCheckIn(eventId: string, participantId: string): Promise<ParticipantCheckInResult> {
@@ -28,7 +28,7 @@ export async function readParticipantCheckIn(eventId: string, participantId: str
   const checkedIn = row?.checkIn?.status === "CHECKED_IN";
   const arrival = { checkedIn, checkedInAt: checkedIn ? row!.checkIn!.checkedInAt : null };
   const lifecycle = String(event.lifecycleStatus);
-  if (lifecycle === "DRAFT") return { status: "NOT_STARTED", code: null, ...arrival };
+  // DEC-111 §2: DRAFT shows the QR as ACTIVE does; only the desk waits for the event to start.
   if (lifecycle === "ENDED" || lifecycle === "ARCHIVED") return { status: "ENDED", code: null, ...arrival };
   if (!row) return { status: "NOT_ELIGIBLE", code: null, ...arrival };
   if (!hasSecret) return { failure: { status: 404, code: "RESOURCE_NOT_FOUND" } };

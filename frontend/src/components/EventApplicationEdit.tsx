@@ -16,6 +16,7 @@ import { editBlocked, hasConsent, lockedFields, operatorFields, useEffectivePerm
 import { OperatorShell } from "./OperatorShell";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
+import { pastEndDate } from "./registrationPeriod";
 
 /**
  * 신청 고치기 (DEC-088 §2, A12 #462, #339): an operator changes a participant's answers, also after
@@ -71,8 +72,8 @@ function Edit({ event, spaceName, applicationId }: { event: EventDetail; spaceNa
         event={event}
         application={application.data}
         formFields={form.data.fields}
-        // Participants can edit only while the event is ACTIVE and the form takes edits (participantApplication.ts).
-        participantCanEdit={form.data.acceptingEdits && event.lifecycleStatus === "ACTIVE"}
+        // Participants can edit while the event has not ended (DRAFT or ACTIVE, DEC-111), the form takes edits and its last day is not over (RegistrationWindow.editsOpen).
+        participantCanEdit={form.data.acceptingEdits && (event.lifecycleStatus === "DRAFT" || event.lifecycleStatus === "ACTIVE") && !pastEndDate(event.endDate)}
       />
     );
   }

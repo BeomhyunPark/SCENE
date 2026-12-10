@@ -8,9 +8,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.scene.event.schedule.ScheduleFixture.World;
 import app.scene.event.schedule.paste.PasteModel;
+import app.scene.event.schedule.paste.SchedulePaste;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -71,6 +73,23 @@ class SchedulePasteHttpIT {
   ResultActions batch(Cookie by, List<Map<String, Object>> items) throws Exception {
     return f.mvc.perform(
         write(post(w.path("/schedule/items/batch")), by).content(f.json(Map.of("items", items))));
+  }
+
+  ResultActions photos(Cookie by, Object body) throws Exception {
+    return f.mvc.perform(write(post(w.path("/schedule-paste")), by).content(f.json(body)));
+  }
+
+  /** A tiny valid-looking photo of each type (the first bytes are what the server checks). */
+  static final String JPEG =
+      Base64.getEncoder()
+          .encodeToString(new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 0x1, 0x2});
+
+  static final String PNG =
+      Base64.getEncoder()
+          .encodeToString(new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0});
+
+  static Map<String, String> image(String mediaType, String data) {
+    return Map.of("mediaType", mediaType, "data", data);
   }
 
   static PasteModel.Row row(String day, String start, String end, String title, String place) {
@@ -166,6 +185,94 @@ class SchedulePasteHttpIT {
         .andExpect(jsonPath("$.code").value("AI_DAILY_LIMIT"));
     assertThat(model.requests).hasSize(3);
     assertThat(output.getAll()).contains("schedule paste failed").doesNotContain("비밀일정");
+  }
+
+  @Test
+  void photosGoOutAsTheyCameAndReturnTheSameCheckedRows(CapturedOutput output) throws Exception {
+    model.answer =
+        r -> new PasteModel.Reply(List.of(row("2일차", "오후 7시", "", "저녁 집회", "본당")), 3000, 400);
+
+    photos(w.owner, Map.of("images", List.of(image("image/jpeg", JPEG), image("image/png", PNG))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].day").value(2))
+        .andExpect(jsonPath("$.items[0].startTime").value("19:00"))
+        .andExpect(jsonPath("$.items[0].problems.length()").value(0));
+    PasteModel.Request sent = model.requests.getFirst();
+    assertThat(sent.text()).isEmpty();
+    assertThat(sent.images())
+        .extracting(PasteModel.Image::mediaType)
+        .containsExactly("image/jpeg", "image/png");
+    assertThat(sent.images().getFirst().base64()).isEqualTo(JPEG);
+
+    // Text and photos together: the text is still masked. A number the model read off a photo (the
+    // screen missed it) is taken out of the title and place; the text's own number comes back.
+    model.answer =
+        r ->
+            new PasteModel.Reply(
+                List.of(
+                    row("1", "10:00", "", "문의 010-9999-8888 총무", "본당 staff@church.org"),
+                    row("1", "11:00", "", "연락 " + r.text().substring(r.text().indexOf('[')), "")),
+                1,
+                1);
+    photos(
+            w.owner,
+            Map.of("text", "문의 010-2222-3333", "images", List.of(image("image/jpeg", JPEG))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].title").value("문의 총무"))
+        .andExpect(jsonPath("$.items[0].place").value("본당"))
+        .andExpect(jsonPath("$.items[1].title").value("연락 010-2222-3333"));
+    assertThat(model.requests.get(1).text()).contains("[연락처1]").doesNotContain("010-2222-3333");
+    assertThat(model.requests.get(1).images()).hasSize(1);
+
+    // Nothing kept: no row, and the log has the count and size but never the data.
+    assertThat(w.count("SELECT count(*) FROM schedule_items WHERE event_id = ?")).isZero();
+    assertThat(output.getAll())
+        .contains("images=2 imageBytes=15")
+        .doesNotContain(JPEG)
+        .doesNotContain(PNG);
+  }
+
+  @Test
+  void badPhotosAre400AndNeverReachTheModelOrTheDailyLimit() throws Exception {
+    List<Object> bad =
+        List.of(
+            Map.of("images", List.of(image("image/heic", JPEG))),
+            Map.of("images", List.of(image("image/png", JPEG))), // says PNG, is JPEG
+            Map.of("images", List.of(image("image/jpeg", "not base64!"))),
+            Map.of("images", List.of(image("image/jpeg", ""))),
+            Map.of("images", List.of(Map.of("mediaType", "image/jpeg"))),
+            Map.of("images", "x"),
+            Map.of("images", Collections.nCopies(6, image("image/jpeg", JPEG))),
+            Map.of(
+                "images",
+                List.of(
+                    image(
+                        "image/jpeg",
+                        Base64.getEncoder()
+                            .encodeToString(bigJpeg(SchedulePaste.IMAGE_BYTES_MAX + 1))))));
+    for (Object body : bad) {
+      photos(w.owner, body)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("images"));
+    }
+    photos(w.owner, Map.of("images", List.of()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("text"));
+    assertThat(model.requests).isEmpty();
+    // Five is fine, and those failures did not use up the daily limit (3).
+    model.answer = r -> new PasteModel.Reply(List.of(), 1, 1);
+    for (int i = 0; i < 3; i++) {
+      photos(w.owner, Map.of("images", Collections.nCopies(5, image("image/jpeg", JPEG))))
+          .andExpect(status().isOk());
+    }
+  }
+
+  static byte[] bigJpeg(int size) {
+    byte[] bytes = new byte[size];
+    bytes[0] = (byte) 0xff;
+    bytes[1] = (byte) 0xd8;
+    bytes[2] = (byte) 0xff;
+    return bytes;
   }
 
   static Map<String, Object> item(int day, String start, String end, String title) {

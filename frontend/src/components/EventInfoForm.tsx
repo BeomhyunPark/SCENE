@@ -1,12 +1,18 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "../api/errors";
-import { updateEvent, type EventDetail, type UpdateEventInput } from "../api/events";
+import { shiftEventDates, updateEvent, type EventDetail, type UpdateEventInput } from "../api/events";
+import { getCheckInSummary } from "../api/checkIns";
+import { getForm, listForms } from "../api/forms";
 import { getMyPermissions } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { Button } from "./Button";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { DateField } from "./EventCreate";
+import { formatSceneDate } from "./eventFormat";
+import { localDate } from "./participant/scheduleNow";
+import { dayLabel } from "./taskMonth";
 import "./EventCreate.css";
 import "./EventInfoForm.css";
 
@@ -20,10 +26,15 @@ function addDays(iso: string, count: number): string {
   return new Date(Date.parse(iso) + count * DAY_MS).toISOString().slice(0, 10);
 }
 
+function periodLabel(start: string, end: string): string {
+  return start === end ? dayLabel(start) : `${dayLabel(start)} ~ ${dayLabel(end)}`;
+}
+
 /**
  * 행사 정보: the period and place of an event that already exists (DEC-092, #252). An operator with
  * EVENT_UPDATE changes them; the form setup, its questions, and the schedule's meal slots follow on
- * the server. Once an application is in, the server refuses another period.
+ * the server. Once an application is in, the period keeps its length: only a new start date is
+ * picked, and "날짜 옮기기" moves everything after a confirm (#916).
  */
 export function EventInfoForm({ event }: { event: EventDetail }) {
   const queryClient = useQueryClient();
@@ -43,21 +54,63 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const [end, setEnd] = useState(event.endDate ?? "");
   const [place, setPlace] = useState(event.place ?? "");
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  // DEC-111 §7: the PATCH refused with CONFIRMATION_REQUIRED (check-ins of an ACTIVE event whose start moves later).
+  const [resetCount, setResetCount] = useState<number | null>(null);
+  const [today] = useState(() => localDate(Date.now()));
+
+  // The form is locked once an application is in (DEC-068): then the period only moves (#916).
+  const forms = useQuery({
+    queryKey: queryKeys.forms(event.eventId, 0),
+    queryFn: () => listForms(event.eventId, { page: 0, size: 20 }),
+    enabled: mayUpdate,
+  });
+  const formId = forms.data?.items[0]?.formId ?? "";
+  const form = useQuery({
+    queryKey: queryKeys.form(event.eventId, formId),
+    queryFn: () => getForm(event.eventId, formId),
+    enabled: mayUpdate && Boolean(formId),
+  });
+  const shiftOnly = Boolean(form.data?.locked && event.startDate && event.endDate);
+  const length = event.startDate && event.endDate ? days(event.startDate, event.endDate) : 1;
+  const shiftedEnd = start ? addDays(start, length - 1) : "";
+  // Check-ins made for the old dates are cancelled with the move; the dialog says how many (#916).
+  const checkIns = useQuery({
+    queryKey: queryKeys.checkInSummary(event.eventId),
+    queryFn: ({ signal }) => getCheckInSummary(event.eventId, signal),
+    enabled: confirming,
+    staleTime: 0,
+    // Without the count the server still asks once more (CONFIRMATION_REQUIRED with the count).
+    retry: false,
+  });
+  const [serverCheckedIn, setServerCheckedIn] = useState<number | null>(null);
+  const checkedIn = serverCheckedIn ?? checkIns.data?.checkedIn ?? 0;
 
   const periodChanged = start !== (event.startDate ?? "") || end !== (event.endDate ?? "");
   const placeChanged = place.trim() !== (event.place ?? "");
   const save = useMutation({
     mutationFn: (input: UpdateEventInput) => updateEvent(event.eventId, input),
     onSuccess: async (saved) => {
+      setResetCount(null);
       queryClient.setQueryData(queryKeys.event(event.eventId), saved);
       setPlace(saved.place ?? "");
-      setMessage({ text: "저장했어요.", error: false });
+      setMessage({ text: savedText("저장했어요.", saved), error: false });
       // The form setup, its questions, and the schedule follow a new period on the server.
       await queryClient.invalidateQueries({ predicate: (query) => query.queryKey.includes(event.eventId) });
     },
     onError: (error) => {
+      if (isApiError(error, "CONFIRMATION_REQUIRED") && typeof error.extensions.checkedInCount === "number") {
+        setResetCount(error.extensions.checkedInCount);
+        return;
+      }
+      setResetCount(null);
       if (isApiError(error, "EVENT_PERIOD_LOCKED")) {
         setMessage({ text: "신청이 들어와서 기간을 바꿀 수 없어요.", error: true });
+        // The form became locked since it was read: show the date shift instead.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.forms(event.eventId, 0) });
+        if (formId) void queryClient.invalidateQueries({ queryKey: queryKeys.form(event.eventId, formId) });
+        setStart(event.startDate ?? "");
+        setEnd(event.endDate ?? "");
       } else if (isApiError(error, "VALIDATION_FAILED")) {
         const field = error.errors?.[0]?.field;
         if (field === "endDate" && start && end && days(start, end) > 10) {
@@ -75,6 +128,33 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
     },
   });
 
+  const shift = useMutation({
+    mutationFn: () => shiftEventDates(event.eventId, start, checkedIn > 0),
+    onSuccess: async (saved) => {
+      setConfirming(false);
+      queryClient.setQueryData(queryKeys.event(event.eventId), saved);
+      setStart(saved.startDate ?? "");
+      setEnd(saved.endDate ?? "");
+      setMessage({ text: savedText("날짜를 옮겼어요.", saved), error: false });
+      await queryClient.invalidateQueries({ predicate: (query) => query.queryKey.includes(event.eventId) });
+    },
+    onError: (error) => {
+      if (isApiError(error, "CONFIRMATION_REQUIRED") && typeof error.extensions.checkedInCount === "number") {
+        // Someone checked in since the dialog opened: show the count and ask once more.
+        setServerCheckedIn(error.extensions.checkedInCount);
+        return;
+      }
+      setConfirming(false);
+      if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) {
+        setMessage({ text: "끝난 행사는 날짜를 옮길 수 없어요.", error: true });
+      } else if (isApiError(error, "FORBIDDEN")) {
+        setMessage({ text: "행사 정보를 고칠 권한이 없어요.", error: true });
+      } else {
+        setMessage({ text: "날짜를 옮기지 못했어요. 다시 시도해 주세요.", error: true });
+      }
+    },
+  });
+
   function submit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
     if (periodChanged && (!start || !end)) {
@@ -82,14 +162,23 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       return;
     }
     const input: UpdateEventInput = {};
-    if (periodChanged) {
+    if (periodChanged && !shiftOnly) {
       input.startDate = start;
       input.endDate = end;
     }
     if (placeChanged) input.place = place.trim() || null;
     setMessage(null);
+    setResetCount(null);
     save.mutate(input);
   }
+
+  /** "저장했어요." and, when the save moved an ACTIVE event back to 준비 중 (DEC-111 §7), that too. */
+  function savedText(done: string, saved: EventDetail): string {
+    return event.lifecycleStatus === "ACTIVE" && saved.lifecycleStatus === "DRAFT" ? `${done} 행사가 준비 중으로 돌아갔어요.` : done;
+  }
+
+  // The shift dialog says ahead that an ACTIVE event goes back to 준비 중; the server decides (DEC-111 §7).
+  const shiftReturns = event.lifecycleStatus === "ACTIVE" && start > today;
 
   if (readOnly) {
     return (
@@ -122,29 +211,68 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
         행사 정보
       </h3>
       <fieldset className="event-info__fields" disabled={!mayUpdate}>
-        <div className="event-create__dates">
-          <DateField
-            label="시작일"
-            id="event-info-start"
-            value={start}
-            onChange={(value) => {
-              setMessage(null);
-              // Moving the start past the end moves the whole period and keeps its length.
-              if (end && value > end) setEnd(addDays(value, start ? days(start, end) - 1 : 0));
-              setStart(value);
-            }}
-          />
-          <DateField
-            label="종료일"
-            id="event-info-end"
-            value={end}
-            min={start}
-            onChange={(value) => {
-              setMessage(null);
-              setEnd(value);
-            }}
-          />
-        </div>
+        {shiftOnly ? (
+          <>
+            <div className="event-create__dates">
+              <DateField
+                label="시작일"
+                id="event-info-start"
+                value={start}
+                onChange={(value) => {
+                  setMessage(null);
+                  setStart(value);
+                }}
+              />
+              <div className="event-create__field">
+                <label className="event-create__label" htmlFor="event-info-end">
+                  종료일
+                </label>
+                <span className="event-create__control">
+                  <input id="event-info-end" readOnly disabled value={shiftedEnd ? formatSceneDate(shiftedEnd) : ""} />
+                </span>
+              </div>
+            </div>
+            <div className="event-info__shift">
+              <Button
+                type="button"
+                variant="secondary"
+                size={40}
+                disabled={!start || start === event.startDate}
+                onClick={() => {
+                  setMessage(null);
+                  setServerCheckedIn(null);
+                  setConfirming(true);
+                }}
+              >
+                날짜 옮기기
+              </Button>
+            </div>
+          </>
+        ) : (
+          <div className="event-create__dates">
+            <DateField
+              label="시작일"
+              id="event-info-start"
+              value={start}
+              onChange={(value) => {
+                setMessage(null);
+                // Moving the start past the end moves the whole period and keeps its length.
+                if (end && value > end) setEnd(addDays(value, start ? days(start, end) - 1 : 0));
+                setStart(value);
+              }}
+            />
+            <DateField
+              label="종료일"
+              id="event-info-end"
+              value={end}
+              min={start}
+              onChange={(value) => {
+                setMessage(null);
+                setEnd(value);
+              }}
+            />
+          </div>
+        )}
         <div className="event-create__field">
           <label className="event-create__label" htmlFor="event-info-place">
             장소
@@ -169,11 +297,64 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       ) : null}
       {mayUpdate ? (
         <div className="event-create__actions">
-          <Button type="submit" variant="primary" size={40} loading={save.isPending} disabled={!periodChanged && !placeChanged}>
+          <Button
+            type="submit"
+            variant="primary"
+            size={40}
+            loading={save.isPending}
+            disabled={shiftOnly ? !placeChanged : !periodChanged && !placeChanged}
+          >
             저장
           </Button>
         </div>
       ) : null}
+      {confirming && event.startDate && event.endDate ? (
+        <ConfirmDialog
+          title="날짜 옮기기"
+          dismiss="취소"
+          dismissDisabled={shift.isPending}
+          onClose={() => setConfirming(false)}
+          actions={
+            <DialogAction variant="primary" loading={shift.isPending} disabled={checkIns.isPending} onClick={() => shift.mutate()}>
+              옮기기
+            </DialogAction>
+          }
+        >
+          <p className="event-info__move">
+            {periodLabel(event.startDate, event.endDate)}
+            <br />→ {periodLabel(start, shiftedEnd)}
+          </p>
+          <p className="event-info__saved">일정·신청 답이 함께 옮겨지고 참가자에게 알림이 가요.</p>
+          <ResetLine returns={shiftReturns} checkedIn={checkedIn} />
+        </ConfirmDialog>
+      ) : null}
+      {resetCount !== null ? (
+        <ConfirmDialog
+          title="행사 시작일 미루기"
+          dismiss="취소"
+          dismissDisabled={save.isPending}
+          onClose={() => setResetCount(null)}
+          actions={
+            <DialogAction
+              variant="danger"
+              loading={save.isPending}
+              onClick={() => save.mutate({ ...save.variables, confirmCheckInReset: true })}
+            >
+              저장
+            </DialogAction>
+          }
+        >
+          <ResetLine returns checkedIn={resetCount} />
+        </ConfirmDialog>
+      ) : null}
     </form>
   );
+}
+
+/** DEC-111 §7 in one line: back to 준비 중, and how many check-ins are cancelled with it. */
+function ResetLine({ returns, checkedIn }: { returns: boolean; checkedIn: number }) {
+  const parts = [];
+  if (returns) parts.push("행사 시작일이 미뤄져 준비 중으로 돌아가요.");
+  if (checkedIn > 0) parts.push(`체크인 ${checkedIn}명이 취소돼요.`);
+  return parts.length > 0 ? <p className="event-info__saved">{parts.join(" ")}</p> : null;
 }

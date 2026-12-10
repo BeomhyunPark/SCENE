@@ -5,7 +5,7 @@ import { App } from "../App";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../mocks/formStore";
-import { operatorRequests, setLifecycle } from "../mocks/operatorStore";
+import { eventById, operatorRequests, setLifecycle } from "../mocks/operatorStore";
 import { applicationRevisions, openParticipantSession, operatorReviseApplication, submitPublicApplication, tableApplications } from "../mocks/participantStore";
 import { revokePermissions } from "../mocks/taskStore";
 import { operatorFields } from "./operatorAnswers";
@@ -86,6 +86,17 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     expect(screen.queryByText("참가자가 직접 고칠 수 있으면 참가자에게 맡겨 주세요.")).not.toBeInTheDocument();
   });
 
+  it("does not ask to leave the edit to the participant once the event's last day is over (#906)", async () => {
+    const { people } = seed(["김하나"]);
+    eventById(EVENT)!.endDate = "2020-01-01";
+    await login({ userId: OWNER });
+    openApp(`/events/${EVENT}/participants/${people[0].applicationId}/edit`);
+
+    await screen.findByLabelText(/^이름/, {}, WAIT);
+    expect(screen.getByText("신청·수정을 닫은 뒤에도 고칠 수 있어요.")).toBeInTheDocument();
+    expect(screen.queryByText("참가자가 직접 고칠 수 있으면 참가자에게 맡겨 주세요.")).not.toBeInTheDocument();
+  });
+
   it("adds a participant with an optional birth date and refuses a phone already used", async () => {
     const { form } = seed(["김하나"]);
     await login({ userId: OWNER });
@@ -94,7 +105,7 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     fireEvent.click(await screen.findByRole("link", { name: "참가자 추가" }, WAIT));
     fireEvent.change(await screen.findByLabelText(/^이름/, {}, WAIT), { target: { value: "현장손님" } });
     fireEvent.change(screen.getByLabelText(/^전화/), { target: { value: "010-2222-3333" } });
-    // DEC-111 §8: the birth date is optional and checked before sending.
+    // DEC-120 §8: the birth date is optional and checked before sending.
     fireEvent.change(screen.getByLabelText(/^생년월일/), { target: { value: "2010-02-30" } });
     fireEvent.click(screen.getByRole("button", { name: "참가자 추가" }));
     expect(await screen.findByText("생년월일을 다시 확인해 주세요.")).toBeInTheDocument();

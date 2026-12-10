@@ -7,7 +7,7 @@ import { login } from "../api/session";
 import { cancel, checkIn } from "../mocks/checkInStore";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../mocks/formStore";
-import { setLifecycle } from "../mocks/operatorStore";
+import { DAY_REACHED, setLifecycle, setStartDate } from "../mocks/operatorStore";
 import { checkInCandidates, submitPublicApplication } from "../mocks/participantStore";
 import { historyAction, historyActor, historyHref } from "./eventHistory";
 
@@ -30,6 +30,7 @@ function applied(name: string): { participantId: string; applicationId: string }
   const form = createForm(EVENT, OWNER, {});
   if ("code" in form) throw new Error(form.code);
   setLifecycle(EVENT, "ACTIVE", 1);
+  setStartDate(EVENT, DAY_REACHED);
   const opened = setAccepting(EVENT, form.formId, OWNER, { acceptingApplications: true });
   if ("code" in opened) throw new Error(opened.code);
   const nameField = form.fields.find((field) => field.label === "이름")!;
@@ -71,6 +72,15 @@ describe("history line text (I7 #280)", () => {
     expect(
       historyAction({ ...base, kind: "NOTICE_UPDATED", category: "PUBLICATION", participant: null, notice: { noticeId: "n", title: "버스" } }),
     ).toBe("공지 수정 · 버스");
+    expect(
+      historyAction({
+        ...base,
+        kind: "EVENT_DATES_SHIFTED",
+        category: "PUBLICATION",
+        participant: null,
+        changedFields: ["2027-01-22~2027-01-24", "2027-02-26~2027-02-28"],
+      }),
+    ).toBe("행사 날짜 이동 · 1/22~1/24 → 2/26~2/28");
     expect(historyAction({ ...base, kind: "SOMETHING_NEW" })).toBe("변경");
     expect(historyActor({ ...base, actor: { type: "PARTICIPANT", name: "김하나" } })).toBe("본인");
   });
@@ -82,6 +92,7 @@ describe("history line text (I7 #280)", () => {
     expect(historyHref("e", { ...none, kind: "GROUPS_PUBLISHED" })).toBe("/events/e/groups");
     expect(historyHref("e", { ...none, kind: "ROOMS_PUBLISHED" })).toBe("/events/e/rooms");
     expect(historyHref("e", { ...none, kind: "SCHEDULE_PUBLISHED" })).toBe("/events/e/schedule");
+    expect(historyHref("e", { ...none, kind: "EVENT_DATES_SHIFTED" })).toBe("/events/e/settings");
     expect(historyHref("e", { ...base, participant: { participantId: "p", applicationId: null, name: null } })).toBeNull();
   });
 });

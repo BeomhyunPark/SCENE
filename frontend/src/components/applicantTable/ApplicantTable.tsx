@@ -1,6 +1,10 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import type { ApplicationTable, TableRow } from "../../api/applications";
+import { queryKeys } from "../../api/queryKeys";
+import { getSheetChatAvailable } from "../../api/sheetChat";
+import { AiButton } from "../AiButton";
 import { Select } from "../Select";
 import {
   EDITED,
@@ -25,15 +29,36 @@ import {
 } from "./model";
 import { SheetGrid } from "./SheetGrid";
 import { RulesPanel } from "./RulesPanel";
+import { SheetChatPanel } from "./SheetChatPanel";
+import { RosterList } from "./RosterList";
+import { ListIcon, RowsComfortableIcon, RowsCompactIcon, TableIcon } from "../Icon";
+import { readLayout, writeLayout, type RosterLayout } from "./rosterLayout";
 import { FIELD_STATE_LABELS } from "../fieldState";
-import { operatorColumns, operatorKey, participantKey, placeOperatorColumns, Workbook, type SheetRowRef } from "./sheet";
+import { linkTabs, operatorColumns, operatorKey, participantKey, placeOperatorColumns, ROSTER_TAB, tabWorkbook, Workbook, type SheetRowRef } from "./sheet";
+import { ROSTER_TAB_NAME, type SheetTab } from "../../api/rosterSheet";
+import { ROSTER_TAB_KEY, SheetTabs } from "./SheetTabs";
+import { tabEditor } from "./tabEditor";
+import { applyTabView, dataRegion, EMPTY_TAB_VIEW, readTabView, tabFilterModel, writeTabView, type TabView } from "./tabFilter";
+import type { Freeze } from "./SheetGrid";
+import { isPointing, type FormulaDraft, type Pointing } from "./pointing";
 import { useRosterSheet } from "./useRosterSheet";
+import { XlsxExportButton } from "./XlsxExportButton";
+import { ButtonGroup } from "../ButtonGroup";
+import { buildSheetData } from "./xlsxSheet";
 import "./ApplicantTable.css";
 
 /** A text column offers value checkboxes when it has at most this many distinct answers (또래, 셀). */
 const VALUE_LIST_MAX = 40;
 
-type Panel = "filter" | "withdrawn" | "rules" | null;
+type Panel = "filter" | "withdrawn" | "rules" | "chat" | null;
+
+const NO_ROWS: TableRow[] = [];
+const NO_ROWS_REF: SheetRowRef[] = [];
+const NO_COLUMNS: ColumnDef[] = [];
+const noop = () => {};
+
+/** A free tab's columns, rows and workbook (#855). */
+type TabSheet = { tab: SheetTab; book: Workbook; columns: ColumnDef[]; rows: SheetRowRef[] };
 
 /**
  * 참가 현황 (#308, Figma P03-01 1325:5059). One table of every applicant: filter by any question,
@@ -44,15 +69,21 @@ export function ApplicantTable({
   eventId,
   table,
   actions,
+  addAction,
   onEdit,
   withdrawnPanel,
   mayWrite = false,
+  exportXlsx,
 }: {
   eventId: string;
+  /** 엑셀로 내려받기 (#846): pass it only for an operator with effective DATA_EXPORT. */
+  exportXlsx?: { eventName: string };
   table: ApplicationTable;
   /** Effective PARTICIPANT_WRITE on an event that is not archived: cells, columns and rows can change (#509). */
   mayWrite?: boolean;
   actions?: ReactNode;
+  /** The toolbar's one add action (참가자 추가), drawn last and bordered so it stands apart from the quiet tools (#890). */
+  addAction?: ReactNode;
   /** Opens the 현재 운영 정보 수정 drawer (#337). Without it the row has no 수정 button. */
   onEdit?: (row: TableRow) => void;
   /** 취소된 신청 (DEC-084 §9), opened by the "취소 N" chip; hidden by default and in no count. */
@@ -64,6 +95,7 @@ export function ApplicantTable({
   const [search, setSearch] = useState("");
   const [textFilters, setTextFilters] = useState<Record<string, Filter>>({});
   const [panel, setPanel] = useState<Panel>(null);
+  const [layout, setLayout] = useState<RosterLayout>(readLayout);
 
   const [rulesFor, setRulesFor] = useState<string | null>(null);
   const [filterFor, setFilterFor] = useState<string | null>(null);
@@ -73,10 +105,19 @@ export function ApplicantTable({
     [table.rows],
   );
   const editor = useRosterSheet({ eventId, table, mayWrite, findRow });
+  // 시트 AI 채팅 (#856): only with a server key and for an operator who may change the sheet.
+  const chatAvailable = useQuery({
+    queryKey: queryKeys.sheetChat,
+    queryFn: ({ signal }) => getSheetChatAvailable(signal),
+    staleTime: 5 * 60_000,
+    retry: false,
+    enabled: mayWrite,
+  });
+  const mayChat = mayWrite && chatAvailable.data === true;
   const doc = editor.doc;
   // The sheet (#509): operator columns read their values from the workbook, and the workbook reads
   // every column, so both are made together. Letters follow the reader's columns; row numbers are fixed.
-  const { columns, book, shownIds, operatorRows } = useMemo(() => {
+  const { columns, book, shownIds, operatorRows, tabSheets } = useMemo(() => {
     let workbook: Workbook | null = null;
     const operators = operatorColumns(doc, () => workbook!);
     const all = [...base, ...operators];
@@ -93,8 +134,80 @@ export function ApplicantTable({
       number: table.rows.length + index + 1,
     }));
     workbook = new Workbook(doc, all, order, [...participants, ...operatorRefs]);
-    return { columns: all, book: workbook, shownIds: ids, operatorRows: operatorRefs };
+    // Free tabs (#855): each a workbook of its own rows and columns, all linked by tab name so a
+    // formula in one can read another (참가자!C:C).
+    const tabSheets = doc.tabs.map((tab): TabSheet => ({ tab, ...tabWorkbook(tab) }));
+    linkTabs([{ id: ROSTER_TAB, name: ROSTER_TAB_NAME, book: workbook }, ...tabSheets.map(({ tab, book: tabBook }) => ({ id: tab.id, name: tab.name, book: tabBook }))]);
+    return { columns: all, book: workbook, shownIds: ids, operatorRows: operatorRefs, tabSheets };
   }, [base, doc, view.visible, view.hidden, table.rows]);
+  // The open tab; a tab another operator deleted falls back to 참가자.
+  const [sheetTab, setSheetTab] = useState(ROSTER_TAB_KEY);
+  const [tabWidths, setTabWidths] = useState<Record<string, Record<string, number>>>({});
+  const [tabHeights, setTabHeights] = useState<Record<string, Record<string, number>>>({});
+  const [tabFreeze, setTabFreeze] = useState<Record<string, Freeze>>({});
+  const openTab = view.tab === "list" && layout === "sheet" ? (tabSheets.find((item) => item.tab.id === sheetTab) ?? null) : null;
+  const openEditor = useMemo(() => (openTab ? tabEditor(editor, openTab.tab) : null), [editor, openTab]);
+  // A formula typed on one tab while cells of another are clicked into it (#946).
+  const [formulaDraft, setFormulaDraft] = useState<FormulaDraft | null>(null);
+  const handoff = useRef<FormulaDraft | null>(null);
+  const offer = useCallback((offered: FormulaDraft | null) => {
+    handoff.current = offered;
+  }, []);
+  // A draft whose tab another operator deleted is gone with it.
+  const draft = formulaDraft && (formulaDraft.home === ROSTER_TAB_KEY || tabSheets.some((item) => item.tab.id === formulaDraft.home)) ? formulaDraft : null;
+  function pickTab(id: string) {
+    if (id === sheetTab) return;
+    // Mid-formula, another tab opens with the formula kept, to click its cells into it, as in Sheets.
+    const focused = document.activeElement;
+    if (!draft && handoff.current && isPointing(focused)) {
+      const caret = (focused as HTMLInputElement).selectionStart ?? handoff.current.caret;
+      setFormulaDraft({ ...handoff.current, caret });
+    }
+    setSheetTab(id);
+  }
+  const pointingFor = (tabKey: string, tabName: string): Pointing => ({
+    tabKey,
+    tabName,
+    draft,
+    setDraft: setFormulaDraft,
+    offer,
+    endDraft: (how) => {
+      if (!draft) return;
+      setFormulaDraft({ ...draft, end: how });
+      setSheetTab(draft.home);
+    },
+    commitDraft: () => {
+      if (!draft) return;
+      setFormulaDraft(null);
+      const home = draft.home === ROSTER_TAB_KEY ? { editor, book } : tabSheets.find((item) => item.tab.id === draft.home);
+      if (!home || draft.text === draft.start) return;
+      const homeEditor = "tab" in home ? tabEditor(editor, home.tab) : home.editor;
+      homeEditor.commit([{ rowKey: draft.rowKey, colId: draft.colId, text: draft.text }], home.book);
+    },
+  });
+  // Filters and sorting of the open tab (#855): kept per tab in this browser, so a reload keeps them.
+  const [tabViews, setTabViews] = useState<Record<string, TabView>>({});
+  const tabView = openTab ? (tabViews[openTab.tab.id] ?? readTabView(eventId, openTab.tab.id)) : EMPTY_TAB_VIEW;
+  const tabModel = useMemo(() => {
+    if (!openTab) return null;
+    const region = dataRegion(openTab.book, openTab.rows, openTab.columns);
+    return { region, ...tabFilterModel(openTab.book, openTab.rows, openTab.columns, region) };
+  }, [openTab]);
+  const tabRows = useMemo(
+    () => (openTab && tabModel ? applyTabView(openTab.rows, tabModel.region, tabModel, tabView) : NO_ROWS_REF),
+    [openTab, tabModel, tabView],
+  );
+  function changeTabView(next: TabView) {
+    if (!openTab) return;
+    writeTabView(eventId, openTab.tab.id, next);
+    setTabViews((before) => ({ ...before, [openTab.tab.id]: next }));
+  }
+  function setTabFilter(id: string, filter: Filter | null) {
+    const filters = { ...tabView.filters };
+    if (filter) filters[id] = filter;
+    else delete filters[id];
+    changeTabView({ ...tabView, filters });
+  }
   const phoneId = table.contactVisible ? (table.columns.find((column) => column.systemKey === "PHONE")?.fieldId ?? null) : null;
   // A shared address can name a question that is gone or that this reader cannot see; ignore it.
   const filters = useMemo(
@@ -168,11 +281,23 @@ export function ApplicantTable({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-          {actions ? <span className="roster__divider" aria-hidden="true" /> : null}
-          {actions}
+          {/* 도구 묶음 (#913 A-3): 신청서 설정·주소·QR·엑셀로 내려받기를 한 덩어리로. 권한에 따라 1~3개. */}
+          <ButtonGroup label="명단 도구" className="roster__tool-group">
+            {actions}
+            {exportXlsx ? (
+              <XlsxExportButton
+                eventName={exportXlsx.eventName}
+                count={filtered.length}
+                read={() => buildSheetData({ columns: shown, sorted, groupBy, operatorRows, book })}
+              />
+            ) : null}
+          </ButtonGroup>
+          {addAction}
         </div>
       </div>
 
+      {openTab ? null : (
+      <>
       <div className="roster__chips">
         {statusChips.map((chip) => (
           <button
@@ -230,95 +355,244 @@ export function ApplicantTable({
           </button>
         ) : null}
       </div>
+      </>
+      )}
 
       {view.tab === "list" ? (
         <>
           <div className="roster__layout" role="group" aria-label="표 모양">
-            <label className="roster__field roster__field--inline">
-              묶어 보기
-              <Select
-                value={groupBy?.id ?? ""}
-                options={[
-                  { value: "", label: "묶지 않음" },
-                  ...columns.filter((column) => column.countable).map((column) => ({ value: column.id, label: column.label })),
-                ]}
-                onChange={(value) => update({ groupBy: value || null })}
-              />
-            </label>
-            <div className="roster__segmented" role="radiogroup" aria-label="줄 간격">
-              {(["comfortable", "compact"] as const).map((density) => (
+            {/* Figma Venture "Tab / Outline Tabs": 20px 아이콘 + 글자, 고른 탭은 아래 2px 선 (#842). */}
+            <div className="roster__view-tabs" role="radiogroup" aria-label="보기 방식">
+              {(["list", "sheet"] as const).map((item) => (
                 <button
-                  key={density}
+                  key={item}
                   type="button"
                   role="radio"
-                  aria-checked={view.density === density}
-                  onClick={() => update({ density })}
+                  className="roster__view-tab"
+                  aria-checked={layout === item}
+                  onClick={() => {
+                    setLayout(item);
+                    writeLayout(item);
+                  }}
                 >
-                  {density === "comfortable" ? "넉넉하게" : "촘촘하게"}
+                  {item === "list" ? <ListIcon /> : <TableIcon />}
+                  {item === "list" ? "목록" : "스프레드시트"}
                 </button>
               ))}
             </div>
+            {layout === "sheet" && !openTab ? (
+              <div className="roster__layout-tools">
+                <label className="roster__field roster__field--inline">
+                  분류 기준
+                  <Select
+                    value={groupBy?.id ?? ""}
+                    options={[
+                      { value: "", label: "없음" },
+                      ...columns.filter((column) => column.countable).map((column) => ({ value: column.id, label: column.label })),
+                    ]}
+                    onChange={(value) => update({ groupBy: value || null })}
+                  />
+                </label>
+                <div className="roster__segmented" role="radiogroup" aria-label="줄 간격">
+                  {(["comfortable", "compact"] as const).map((density) => (
+                    <button
+                      key={density}
+                      type="button"
+                      role="radio"
+                      aria-checked={view.density === density}
+                      aria-label={density === "comfortable" ? "넉넉하게" : "촘촘하게"}
+                      title={density === "comfortable" ? "줄 간격 넉넉하게" : "줄 간격 촘촘하게"}
+                      onClick={() => update({ density })}
+                    >
+                      {density === "comfortable" ? <RowsComfortableIcon /> : <RowsCompactIcon />}
+                    </button>
+                  ))}
+                </div>
+                {mayChat ? (
+                  <AiButton
+                    type="button"
+                    variant="secondary"
+                    size={40}
+                    aria-expanded={panel === "chat"}
+                    onClick={() => setPanel(panel === "chat" ? null : "chat")}
+                  >
+                    AI에게 부탁하기
+                  </AiButton>
+                ) : null}
+              </div>
+            ) : null}
           </div>
-          {panel === "rules" ? (
-            <RulesPanel
-              columns={shown}
-              rules={doc.rules}
-              initial={rulesFor}
-              mayWrite={editor.mayWrite}
-              onChange={editor.setRules}
+          {panel === "chat" && mayChat && layout === "sheet" ? (
+            <SheetChatPanel
+              eventId={eventId}
+              table={table}
+              book={book}
+              columns={columns}
+              lastShown={shownIds[shownIds.length - 1] ?? null}
+              editor={editor}
+              onOpenTab={setSheetTab}
               onClose={() => setPanel(null)}
             />
           ) : null}
-          <SheetGrid
-            eventId={eventId}
-            onEdit={onEdit}
-            columns={shown}
-            rows={sorted}
-            operatorRows={operatorRows}
-            book={book}
-            editor={editor}
-            summaryRows={filtered}
-            sorts={view.sorts}
-            widths={view.widths}
-            density={view.density}
-            groupBy={groupBy}
-            freeze={view.freeze}
-            onFreeze={(freeze) => update({ freeze })}
-            onSort={(id, add, dir) =>
-              update({ sorts: dir ? [{ id, dir }] : dir === null ? view.sorts.filter((sort) => sort.id !== id) : toggleSort(view.sorts, id, add) })
-            }
-            onResize={(id, width) => update({ widths: { ...view.widths, [id]: width } })}
-            onOpen={(row) => navigate(`/events/${eventId}/participants/${row.applicationId}`)}
-            onHide={(id) => {
-              const visible = shown.map((column) => column.id).filter((item) => item !== id);
-              update({ visible, hidden: id.startsWith("c:") ? [...view.hidden, id] : view.hidden });
-            }}
-            onMove={(id, before) => {
-              const visible = shown.map((column) => column.id).filter((item) => item !== id);
-              const at = before ? visible.indexOf(before) : visible.length;
-              visible.splice(at < 0 ? visible.length : at, 0, id);
-              update({ visible });
-            }}
-            filtered={new Set(Object.keys(filters).filter((id) => isActive(filters[id])))}
-            hiddenColumns={columns.filter((column) => column.type !== "person" && !shownIds.includes(column.id))}
-            onShow={(id, after) => {
-              const visible = shown.map((column) => column.id).filter((item) => item !== id);
-              visible.splice(visible.indexOf(after) + 1, 0, id);
-              update({ visible, hidden: view.hidden.filter((item) => item !== id) });
-            }}
-            onFilter={(id, clear) => {
-              if (clear) {
-                setFilter(id, null);
-                return;
+          {layout === "list" ? (
+            <RosterList
+              eventId={eventId}
+              columns={shown}
+              rows={sorted}
+              sorts={view.sorts}
+              onSort={(id) => update({ sorts: toggleSort(view.sorts, id, false) })}
+              onOpen={(row) => navigate(`/events/${eventId}/participants/${row.applicationId}`)}
+            />
+          ) : openTab && openEditor && tabModel ? (
+            <>
+            {panel === "filter" ? (
+              <FilterPanel
+                key={`${openTab.tab.id}:${filterFor ?? ""}`}
+                columns={tabModel.columns}
+                rows={tabModel.body}
+                filters={tabView.filters}
+                initial={filterFor}
+                onChange={setTabFilter}
+                onClear={() => changeTabView({ ...tabView, filters: {} })}
+                onClose={() => setPanel(null)}
+              />
+            ) : null}
+            {tabRows.length !== openTab.rows.length ? (
+              <div className="roster__summary" aria-live="polite">
+                <span>필터로 {openTab.rows.length - tabRows.length}행을 숨겼어요</span>
+                <button type="button" className="roster__link scene-press scene-press--text" onClick={() => changeTabView({ ...tabView, filters: {} })}>
+                  필터 모두 해제
+                </button>
+              </div>
+            ) : null}
+            <SheetGrid
+              key={openTab.tab.id}
+              eventId={eventId}
+              free
+              label={openTab.tab.name}
+              pointing={pointingFor(openTab.tab.id, openTab.tab.name)}
+              columns={openTab.columns}
+              rows={NO_ROWS}
+              operatorRows={tabRows}
+              book={openTab.book}
+              editor={openEditor}
+              summaryRows={NO_ROWS}
+              sorts={tabView.sorts}
+              widths={tabWidths[openTab.tab.id] ?? {}}
+              heights={tabHeights[openTab.tab.id] ?? {}}
+              density={view.density}
+              groupBy={null}
+              freeze={tabFreeze[openTab.tab.id] ?? { cols: 0, rows: 0 }}
+              onFreeze={(freeze) => setTabFreeze((before) => ({ ...before, [openTab.tab.id]: freeze }))}
+              onSort={(id, _add, dir) =>
+                changeTabView({
+                  ...tabView,
+                  sorts: dir ? [{ id, dir }] : tabView.sorts.filter((sort) => sort.id !== id),
+                })
               }
-              setFilterFor(id);
-              setPanel("filter");
-            }}
-            onRules={(colId) => {
-              setRulesFor(colId);
-              setPanel("rules");
-            }}
-          />
+              onResize={(id, width) => setTabWidths((before) => ({ ...before, [openTab.tab.id]: { ...before[openTab.tab.id], [id]: width } }))}
+              onResizeColumns={(next) => setTabWidths((before) => ({ ...before, [openTab.tab.id]: { ...before[openTab.tab.id], ...next } }))}
+              onResizeRows={(next) => setTabHeights((before) => ({ ...before, [openTab.tab.id]: { ...before[openTab.tab.id], ...next } }))}
+              onOpen={noop}
+              onHide={noop}
+              onMove={noop}
+              filtered={new Set(Object.keys(tabView.filters).filter((id) => isActive(tabView.filters[id])))}
+              hiddenColumns={NO_COLUMNS}
+              onShow={noop}
+              onFilter={(id, clear) => {
+                if (clear) {
+                  setTabFilter(id, null);
+                  return;
+                }
+                setFilterFor(id);
+                setPanel("filter");
+              }}
+              onRules={noop}
+            />
+            </>
+          ) : (
+            <>
+              {panel === "rules" ? (
+                <RulesPanel
+                  columns={shown}
+                  rules={doc.rules}
+                  initial={rulesFor}
+                  mayWrite={editor.mayWrite}
+                  onChange={editor.setRules}
+                  onClose={() => setPanel(null)}
+                />
+              ) : null}
+              <SheetGrid
+                eventId={eventId}
+                onEdit={onEdit}
+                pointing={pointingFor(ROSTER_TAB_KEY, ROSTER_TAB_NAME)}
+                columns={shown}
+                rows={sorted}
+                operatorRows={operatorRows}
+                book={book}
+                editor={editor}
+                summaryRows={filtered}
+                sorts={view.sorts}
+                widths={view.widths}
+                heights={view.heights}
+                density={view.density}
+                groupBy={groupBy}
+                freeze={view.freeze}
+                onFreeze={(freeze) => update({ freeze })}
+                onSort={(id, add, dir) =>
+                  update({ sorts: dir ? [{ id, dir }] : dir === null ? view.sorts.filter((sort) => sort.id !== id) : toggleSort(view.sorts, id, add) })
+                }
+                onResize={(id, width) => update({ widths: { ...view.widths, [id]: width } })}
+                onResizeColumns={(next) => update({ widths: { ...view.widths, ...next } })}
+                onResizeRows={(next) => update({ heights: { ...view.heights, ...next } })}
+                onOpen={(row) => navigate(`/events/${eventId}/participants/${row.applicationId}`)}
+                onHide={(id) => {
+                  const visible = shown.map((column) => column.id).filter((item) => item !== id);
+                  update({ visible, hidden: id.startsWith("c:") ? [...view.hidden, id] : view.hidden });
+                }}
+                onMove={(id, before) => {
+                  const visible = shown.map((column) => column.id).filter((item) => item !== id);
+                  const at = before ? visible.indexOf(before) : visible.length;
+                  visible.splice(at < 0 ? visible.length : at, 0, id);
+                  update({ visible });
+                }}
+                filtered={new Set(Object.keys(filters).filter((id) => isActive(filters[id])))}
+                hiddenColumns={columns.filter((column) => column.type !== "person" && !shownIds.includes(column.id))}
+                onShow={(id, after) => {
+                  const visible = shown.map((column) => column.id).filter((item) => item !== id);
+                  visible.splice(visible.indexOf(after) + 1, 0, id);
+                  update({ visible, hidden: view.hidden.filter((item) => item !== id) });
+                }}
+                onFilter={(id, clear) => {
+                  if (clear) {
+                    setFilter(id, null);
+                    return;
+                  }
+                  setFilterFor(id);
+                  setPanel("filter");
+                }}
+                onRules={(colId) => {
+                  setRulesFor(colId);
+                  setPanel("rules");
+                }}
+              />
+            </>
+          )}
+          {layout === "sheet" ? (
+            <SheetTabs
+              tabs={doc.tabs}
+              active={openTab?.tab.id ?? ROSTER_TAB_KEY}
+              mayWrite={editor.mayWrite}
+              onPick={(id) => {
+                pickTab(id);
+                setPanel((before) => (before === "filter" ? null : before));
+              }}
+              onAdd={editor.addTab}
+              onRename={editor.renameTab}
+              onMove={editor.moveTab}
+              onDelete={editor.deleteTab}
+            />
+          ) : null}
         </>
       ) : (
         <CountView

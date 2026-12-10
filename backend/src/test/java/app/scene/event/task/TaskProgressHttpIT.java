@@ -81,8 +81,7 @@ class TaskProgressHttpIT {
             "status",
             "version",
             "checklist",
-            "assigneeUserId",
-            "assigneeDisplayName",
+            "assignees",
             "completedByUserId",
             "completedByDisplayName",
             "completedAt",
@@ -91,8 +90,9 @@ class TaskProgressHttpIT {
     assertThat(body.get("outcome").asString()).isEqualTo("UPDATED");
     assertThat(body.get("status").asString()).isEqualTo("DOING");
     assertThat(body.get("version").asInt()).isEqualTo(1);
-    assertThat(body.get("assigneeUserId").asString()).isEqualTo(fx.staffId.toString());
-    assertThat(body.get("assigneeDisplayName").asString()).isEqualTo("Event Staff");
+    assertThat(body.get("assignees").get(0).get("userId").asString())
+        .isEqualTo(fx.staffId.toString());
+    assertThat(body.get("assignees").get(0).get("displayName").asString()).isEqualTo("Event Staff");
     assertThat(body.get("completedByUserId").isNull()).isTrue();
     assertThat(body.get("completedAt").isNull()).isTrue();
     assertThat(body.get("checklist").get("done").asInt()).isEqualTo(1);
@@ -774,15 +774,21 @@ class TaskProgressHttpIT {
     UUID taskId = UUID.randomUUID();
     jdbc.update(
         """
-        INSERT INTO tasks (id, space_id, event_id, title, status, assignee_user_id)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO tasks (id, space_id, event_id, title, status)
+        VALUES (?, ?, ?, ?, ?)
         """,
         taskId,
         fx.spaceId,
         fx.eventId,
         title,
-        status,
-        assignee);
+        status);
+    if (assignee != null) {
+      jdbc.update(
+          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+              + " SELECT space_id, event_id, id, ?, true FROM tasks WHERE id = ?",
+          assignee,
+          taskId);
+    }
     return taskId;
   }
 
@@ -814,7 +820,10 @@ class TaskProgressHttpIT {
 
   private UUID assignee(UUID taskId) {
     return jdbc.queryForObject(
-        "SELECT assignee_user_id FROM tasks WHERE id = ?", UUID.class, taskId);
+        "SELECT (SELECT min(a.user_id::text) FROM task_assignees a WHERE a.task_id = t.id)::uuid"
+            + " FROM tasks t WHERE t.id = ?",
+        UUID.class,
+        taskId);
   }
 
   private boolean checked(UUID itemId) {

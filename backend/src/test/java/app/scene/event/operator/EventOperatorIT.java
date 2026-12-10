@@ -293,7 +293,17 @@ class EventOperatorIT {
             .getContentAsString();
     assertThat(listed).doesNotContain(contact, token, "permissions", "session");
     JsonNode first = json.readTree(listed).get("items").get(0);
-    assertThat(first.propertyNames()).containsExactlyInAnyOrder("userId", "displayName", "role");
+    assertThat(first.propertyNames())
+        .containsExactlyInAnyOrder("userId", "displayName", "role", "lastActiveAt");
+    // #955: the owner's own request is recorded before the list is read; the manager never signed
+    // in.
+    for (JsonNode item : json.readTree(listed).get("items")) {
+      if (item.get("userId").asString().equals(fx.ownerId.toString())) {
+        assertThat(item.get("lastActiveAt").isNull()).isFalse();
+      } else if (item.get("userId").asString().equals(fx.managerId.toString())) {
+        assertThat(item.get("lastActiveAt").isNull()).isTrue();
+      }
+    }
 
     String oneBody =
         mvc.perform(get(one(fx.eventId, fx.managerId)).cookie(owner))
@@ -304,7 +314,7 @@ class EventOperatorIT {
             .getContentAsString();
     assertThat(oneBody).doesNotContain(contact, token);
     assertThat(json.readTree(oneBody).propertyNames())
-        .containsExactlyInAnyOrder("userId", "displayName", "role");
+        .containsExactlyInAnyOrder("userId", "displayName", "role", "lastActiveAt");
 
     mvc.perform(
             delete(one(fx.eventId, fx.managerId)).cookie(owner, csrf()).header(CSRF_HEADER, CSRF))
@@ -544,13 +554,19 @@ class EventOperatorIT {
     UUID taskId = UUID.randomUUID();
     jdbc.update(
         """
-        INSERT INTO tasks (id, space_id, event_id, title, status, assignee_user_id)
-        VALUES (?, ?, ?, 'task', 'TODO', ?)
+        INSERT INTO tasks (id, space_id, event_id, title, status)
+        VALUES (?, ?, ?, 'task', 'TODO')
         """,
         taskId,
         fx.spaceId,
-        fx.eventId,
-        assignee);
+        fx.eventId);
+    if (assignee != null) {
+      jdbc.update(
+          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+              + " SELECT space_id, event_id, id, ?, true FROM tasks WHERE id = ?",
+          assignee,
+          taskId);
+    }
     return taskId;
   }
 
@@ -616,7 +632,10 @@ class EventOperatorIT {
 
   private UUID assignee(UUID taskId) {
     return jdbc.queryForObject(
-        "SELECT assignee_user_id FROM tasks WHERE id = ?", UUID.class, taskId);
+        "SELECT (SELECT min(a.user_id::text) FROM task_assignees a WHERE a.task_id = t.id)::uuid"
+            + " FROM tasks t WHERE t.id = ?",
+        UUID.class,
+        taskId);
   }
 
   private record Fixture(UUID spaceId, UUID eventId, UUID ownerId, UUID managerId, UUID staffId) {

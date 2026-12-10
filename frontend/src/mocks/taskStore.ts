@@ -1,4 +1,4 @@
-import type { ChecklistItem, TaskActions, TaskDetail, TaskListItem, TaskOutcome, TaskProgress, TaskStatus } from "../api/tasks";
+import type { ChecklistItem, TaskActions, TaskAssignee, TaskDetail, TaskListItem, TaskOutcome, TaskProgress, TaskStatus } from "../api/tasks";
 import { eventById, isMemberOf } from "./operatorStore";
 import { localEvent, localUsers } from "./fixtures/seed";
 
@@ -22,13 +22,18 @@ type TaskRow = {
   title: string;
   status: TaskStatus;
   version: number;
-  assigneeUserId: string | null;
+  /** #834: one 주 담당자 (may be empty after removal) and 부담당자 without the primary. */
+  primaryUserId: string | null;
+  secondaryUserIds: string[];
   completedByUserId: string | null;
   completedByDisplayName: string | null;
   completedAt: string | null;
   items: ItemRow[];
   startDate?: string | null;
   dueDate?: string | null;
+  startTime?: string | null;
+  dueTime?: string | null;
+  description?: string | null;
 };
 
 export type TaskFailure = {
@@ -155,25 +160,29 @@ export function createTask(
   if (typeof body.title !== "string") return field("title");
   const title = body.title.trim();
   if (title.length < 1 || title.length > 200) return field("title");
-  let assignee: string | null = null;
-  if ("assigneeUserId" in body && body.assigneeUserId !== null) {
-    if (typeof body.assigneeUserId !== "string" || !operatorOn(eventId, body.assigneeUserId)) {
-      return field("assigneeUserId");
-    }
-    assignee = body.assigneeUserId;
-  }
-  const dates = readDates(body, { startDate: null, dueDate: null });
+  if ("assigneeUserId" in body) return field("primaryAssigneeUserId");
+  const primary = readPrimary(eventId, body.primaryAssigneeUserId);
+  if (primary === undefined) return field("primaryAssigneeUserId");
+  const read = readSecondaries(eventId, body.secondaryAssigneeUserIds);
+  if (read === null) return field("secondaryAssigneeUserIds");
+  const secondaries = read.filter((id) => id !== primary);
+  if (!primary && secondaries.length > 0) return field("secondaryAssigneeUserIds");
+  const dates = readDates(body, { startDate: null, dueDate: null, startTime: null, dueTime: null });
   if ("field" in dates) return field(dates.field);
+  const description = "description" in body ? readDescription(body.description) : null;
+  if (description === undefined) return field("description");
   const labels = readChecklist(body.checklist);
   if (labels === null) return field("checklist");
   const task: TaskRow = {
     ...dates,
+    description,
     eventId,
     taskId: crypto.randomUUID(),
     title,
     status: "TODO",
     version: 0,
-    assigneeUserId: assignee,
+    primaryUserId: primary,
+    secondaryUserIds: secondaries,
     completedByUserId: null,
     completedByDisplayName: null,
     completedAt: null,
@@ -188,7 +197,46 @@ export function createTask(
     })),
   };
   tasks.push(task);
+  announce(task, { primary: null, secondaries: [] }, actorId);
   return toDetail(task, actorId, null);
+}
+
+/** `primaryAssigneeUserId` (#834): null/absent = none, an operator id, undefined = invalid. */
+function readPrimary(eventId: string, value: unknown): string | null | undefined {
+  if (value === null || value === undefined) return null;
+  return typeof value === "string" && operatorOn(eventId, value) ? value : undefined;
+}
+
+/** `secondaryAssigneeUserIds` (#834): up to 20 operators of the event, repeats once. null = invalid. */
+function readSecondaries(eventId: string, value: unknown): string[] | null {
+  if (value === null || value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 20) return null;
+  const ids: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string" || !operatorOn(eventId, entry)) return null;
+    if (!ids.includes(entry)) ids.push(entry);
+  }
+  return ids;
+}
+
+type AssignedListener = (task: TaskRow, role: "primary" | "secondary", userIds: string[], actorId: string) => void;
+const assignedListeners: AssignedListener[] = [];
+
+/** The notification store hears who became an assignee (not the actor), like the server's TaskAssignNotices. */
+export function onTaskAssigned(listener: AssignedListener): void {
+  assignedListeners.push(listener);
+}
+
+/** New primary (also a promoted secondary) and new secondaries who were no assignee before; never the actor. */
+function announce(task: TaskRow, before: { primary: string | null; secondaries: string[] }, actorId: string): void {
+  const primary = task.primaryUserId && task.primaryUserId !== before.primary && task.primaryUserId !== actorId ? [task.primaryUserId] : [];
+  const secondaries = task.secondaryUserIds.filter(
+    (id) => !before.secondaries.includes(id) && id !== before.primary && id !== actorId,
+  );
+  for (const listener of assignedListeners) {
+    if (primary.length > 0) listener(task, "primary", primary, actorId);
+    if (secondaries.length > 0) listener(task, "secondary", secondaries, actorId);
+  }
 }
 
 /** `POST /tasks` `checklist` (DEC-100): up to 20 labels of 1-200 characters, trimmed. null = invalid. */
@@ -220,30 +268,58 @@ export function patchTask(
   const task = taskRow(eventId, taskId)!;
   const archived = archivedFailure(eventId, actorId, task);
   if (archived) return archived;
-  const before = { ...task };
+  const before = { ...task, secondaryUserIds: [...task.secondaryUserIds] };
+  let assigneesChanged = false;
   if ("title" in body) {
     if (typeof body.title !== "string") return field("title");
     const title = body.title.trim();
     if (title.length < 1 || title.length > 200) return field("title");
     task.title = title;
   }
-  if ("assigneeUserId" in body) {
-    if (body.assigneeUserId === null) {
-      task.assigneeUserId = null;
+  if ("assigneeUserId" in body) return field("primaryAssigneeUserId");
+  if ("primaryAssigneeUserId" in body || "secondaryAssigneeUserIds" in body) {
+    let primary = task.primaryUserId;
+    if ("primaryAssigneeUserId" in body) {
+      const read = readPrimary(eventId, body.primaryAssigneeUserId);
+      if (read === undefined) return field("primaryAssigneeUserId");
+      primary = read;
+    }
+    let secondaries = task.secondaryUserIds;
+    if ("secondaryAssigneeUserIds" in body) {
+      const read = readSecondaries(eventId, body.secondaryAssigneeUserIds);
+      if (read === null) return field("secondaryAssigneeUserIds");
+      secondaries = read;
+    } else if ("primaryAssigneeUserId" in body && primary === null) {
+      secondaries = [];
+    }
+    secondaries = secondaries.filter((id) => id !== primary);
+    if (!primary && secondaries.length > 0) return field("secondaryAssigneeUserIds");
+    const same =
+      primary === task.primaryUserId &&
+      secondaries.length === task.secondaryUserIds.length &&
+      secondaries.every((id) => task.secondaryUserIds.includes(id));
+    if (!same) {
+      task.primaryUserId = primary;
+      task.secondaryUserIds = secondaries;
       task.version += 1;
-    } else if (typeof body.assigneeUserId === "string" && operatorOn(eventId, body.assigneeUserId)) {
-      task.assigneeUserId = body.assigneeUserId;
-      task.version += 1;
-    } else {
-      return field("assigneeUserId");
+      assigneesChanged = true;
     }
   }
-  if ("startDate" in body || "dueDate" in body) {
-    // Like the title: a date-only change keeps the version (#475).
-    const dates = readDates(body, { startDate: task.startDate ?? null, dueDate: task.dueDate ?? null });
+  if ("startDate" in body || "dueDate" in body || "startTime" in body || "dueTime" in body) {
+    // Like the title: a date- or time-only change keeps the version (#475, #833).
+    const dates = readDates(body, {
+      startDate: task.startDate ?? null,
+      dueDate: task.dueDate ?? null,
+      startTime: task.startTime ?? null,
+      dueTime: task.dueTime ?? null,
+    });
     if ("field" in dates) return field(dates.field);
-    task.startDate = dates.startDate;
-    task.dueDate = dates.dueDate;
+    Object.assign(task, dates);
+  }
+  if ("description" in body) {
+    const description = readDescription(body.description);
+    if (description === undefined) return field("description");
+    task.description = description;
   }
   if ("status" in body) {
     if (body.status !== "CANCELLED") return field("status");
@@ -257,14 +333,18 @@ export function patchTask(
   if (before.status === "CANCELLED") {
     const changed =
       task.title !== before.title ||
-      task.assigneeUserId !== before.assigneeUserId ||
+      assigneesChanged ||
       task.startDate !== before.startDate ||
-      task.dueDate !== before.dueDate;
+      task.dueDate !== before.dueDate ||
+      task.startTime !== before.startTime ||
+      task.dueTime !== before.dueTime ||
+      (task.description ?? null) !== (before.description ?? null);
     if (changed) {
       Object.assign(task, before);
       return { status: 409, code: "INVALID_TASK_STATE", reason: "TASK_CANCELLED" };
     }
   }
+  if (assigneesChanged) announce(task, { primary: before.primaryUserId, secondaries: before.secondaryUserIds }, actorId);
   return toDetail(task, actorId, null);
 }
 
@@ -421,8 +501,10 @@ export function removeByOwner(eventId: string, actorId: string, userId: string):
   if (actor?.role !== "OWNER") return { status: 403, code: "FORBIDDEN" };
   if (!operatorOn(eventId, userId)) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   for (const task of tasks) {
-    if (task.eventId === eventId && task.assigneeUserId === userId) {
-      task.assigneeUserId = null;
+    if (task.eventId === eventId && (task.primaryUserId === userId || task.secondaryUserIds.includes(userId))) {
+      // #834: the primary slot stays empty; the other assignees stay.
+      if (task.primaryUserId === userId) task.primaryUserId = null;
+      task.secondaryUserIds = task.secondaryUserIds.filter((id) => id !== userId);
       task.version += 1;
     }
   }
@@ -524,7 +606,7 @@ function requireWrite(eventId: string, actorId: string): TaskFailure | null {
 
 function requireProgress(eventId: string, actorId: string, task: TaskRow): TaskFailure | null {
   const row = operators.find((operator) => operator.eventId === eventId && operator.userId === actorId);
-  const can = Boolean(row && (hasKey(row, "TASK_WRITE") || task.assigneeUserId === actorId));
+  const can = Boolean(row && (hasKey(row, "TASK_WRITE") || isAssignee(task, actorId)));
   if (!can) return { status: 403, code: "FORBIDDEN" };
   return null;
 }
@@ -585,7 +667,7 @@ function countsOf(task: TaskRow): { done: number; total: number } {
 function actionsFor(task: TaskRow, actorId: string): TaskActions {
   const event = eventById(task.eventId);
   const row = operators.find((operator) => operator.eventId === task.eventId && operator.userId === actorId);
-  const canWrite = Boolean(row && (hasKey(row, "TASK_WRITE") || task.assigneeUserId === actorId));
+  const canWrite = Boolean(row && (hasKey(row, "TASK_WRITE") || isAssignee(task, actorId)));
   const archived = event?.lifecycleStatus === "ARCHIVED";
   const cancelled = task.status === "CANCELLED";
   const done = task.status === "DONE";
@@ -610,6 +692,25 @@ function display(eventId: string, userId: string | null): string | null {
   return operators.find((row) => row.eventId === eventId && row.userId === userId)?.displayName ?? null;
 }
 
+/** An operator's display name on the event, for mock notification text. */
+export function operatorName(eventId: string, userId: string): string | null {
+  return display(eventId, userId);
+}
+
+function isAssignee(task: TaskRow, userId: string): boolean {
+  return task.primaryUserId === userId || task.secondaryUserIds.includes(userId);
+}
+
+/** The primary first, then 부담당자 by name, like the server's `assignees` (#834). */
+function assigneesOf(task: TaskRow): TaskAssignee[] {
+  const secondaries = task.secondaryUserIds
+    .map((userId) => ({ userId, displayName: display(task.eventId, userId) ?? "", primary: false }))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName) || a.userId.localeCompare(b.userId));
+  return task.primaryUserId
+    ? [{ userId: task.primaryUserId, displayName: display(task.eventId, task.primaryUserId) ?? "", primary: true }, ...secondaries]
+    : secondaries;
+}
+
 function toItems(task: TaskRow): ChecklistItem[] {
   return task.items.map((item) => ({ ...item }));
 }
@@ -621,8 +722,7 @@ function toProgress(task: TaskRow, actorId: string, outcome: TaskOutcome): TaskP
     status: task.status,
     version: task.version,
     checklist: { ...counts, items: toItems(task) },
-    assigneeUserId: task.assigneeUserId,
-    assigneeDisplayName: display(task.eventId, task.assigneeUserId),
+    assignees: assigneesOf(task),
     completedByUserId: task.completedByUserId,
     completedByDisplayName: task.completedByDisplayName,
     completedAt: task.completedAt,
@@ -632,16 +732,37 @@ function toProgress(task: TaskRow, actorId: string, outcome: TaskOutcome): TaskP
 }
 
 function toDetail(task: TaskRow, actorId: string, outcome: TaskOutcome): TaskDetail {
-  return { ...toProgress(task, actorId, outcome), title: task.title, startDate: task.startDate ?? null, dueDate: task.dueDate ?? null };
+  return {
+    ...toProgress(task, actorId, outcome),
+    title: task.title,
+    startDate: task.startDate ?? null,
+    dueDate: task.dueDate ?? null,
+    startTime: task.startTime ?? null,
+    dueTime: task.dueTime ?? null,
+    description: task.description ?? null,
+  };
+}
+
+/** `description` as the server reads it: trimmed, at most 2000 characters, blank or null = none. undefined = invalid. */
+function readDescription(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== "string") return undefined;
+  const text = value.trim();
+  if (text.length > 2000) return undefined;
+  return text === "" ? null : text;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const STEP_TIME = /^([01]\d|2[0-3]):[0-5]0$/;
 
-/** startDate/dueDate as the server reads them (#475): present null clears; a start needs a due on or after it. */
-function readDates(
-  body: Record<string, unknown>,
-  current: { startDate: string | null; dueDate: string | null },
-): { startDate: string | null; dueDate: string | null } | { field: string } {
+type Schedule = { startDate: string | null; dueDate: string | null; startTime: string | null; dueTime: string | null };
+
+/**
+ * Dates and times as the server reads them (#475, #833): present null clears; a start needs a due on or
+ * after it; a time is "HH:mm" on a 10-minute step and needs its date; a cleared date takes its time with
+ * it unless the time is sent; on one day the start time is not after the due time.
+ */
+function readDates(body: Record<string, unknown>, current: Schedule): Schedule | { field: string } {
   const next = { ...current };
   for (const key of ["startDate", "dueDate"] as const) {
     if (!(key in body)) continue;
@@ -650,8 +771,22 @@ function readDates(
     else if (typeof value === "string" && ISO_DATE.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))) next[key] = value;
     else return { field: key };
   }
+  for (const key of ["startTime", "dueTime"] as const) {
+    if (!(key in body)) continue;
+    const value = body[key];
+    if (value === null) next[key] = null;
+    else if (typeof value === "string" && STEP_TIME.test(value)) next[key] = value;
+    else return { field: key };
+  }
+  if (next.startDate === null && !("startTime" in body)) next.startTime = null;
+  if (next.dueDate === null && !("dueTime" in body)) next.dueTime = null;
   // The server names dueDate for both (TaskCommandService.requireDateRange).
   if (next.startDate !== null && (next.dueDate === null || next.startDate > next.dueDate)) return { field: "dueDate" };
+  if (next.startTime !== null && next.startDate === null) return { field: "startTime" };
+  if (next.dueTime !== null && next.dueDate === null) return { field: "dueTime" };
+  if (next.startTime !== null && next.dueTime !== null && next.startDate === next.dueDate && next.startTime > next.dueTime) {
+    return { field: "dueTime" };
+  }
   return next;
 }
 
@@ -661,12 +796,13 @@ function toListItem(task: TaskRow): TaskListItem {
     taskId: task.taskId,
     title: task.title,
     status: task.status,
-    assigneeUserId: task.assigneeUserId,
-    assigneeDisplayName: display(task.eventId, task.assigneeUserId),
+    assignees: assigneesOf(task),
     checklist: counts,
     version: task.version,
     startDate: task.startDate ?? null,
     dueDate: task.dueDate ?? null,
+    startTime: task.startTime ?? null,
+    dueTime: task.dueTime ?? null,
   };
 }
 
@@ -687,7 +823,8 @@ function seedChecklistTask(): TaskRow {
     title: "안내문 출력",
     status: "TODO",
     version: 0,
-    assigneeUserId: null,
+    primaryUserId: null,
+    secondaryUserIds: [],
     completedByUserId: null,
     completedByDisplayName: null,
     completedAt: null,

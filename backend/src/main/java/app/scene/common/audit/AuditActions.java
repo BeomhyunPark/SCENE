@@ -13,8 +13,54 @@ public final class AuditActions {
   public static final String EVENT_ARCHIVE = "EVENT_ARCHIVE";
   public static final String EVENT_UNARCHIVE = "EVENT_UNARCHIVE";
 
+  /**
+   * An ended event moved to the trash, restored from it, or deleted for good 30 days later (#888).
+   * Details are {@code name} only. The purge keeps this log and {@code ai_usage}; every other event
+   * row is deleted.
+   */
+  public static final String EVENT_TRASHED = "EVENT_TRASHED";
+
+  public static final String EVENT_RESTORED = "EVENT_RESTORED";
+  public static final String EVENT_PURGED = "EVENT_PURGED";
+
+  /**
+   * An ACTIVE event went back to DRAFT without a lifecycle command (DEC-111, #919): its start date
+   * moved past today ({@code cause} {@code START_DATE_MOVED}, {@code startDate} {@code from}/{@code
+   * to}, {@code cancelledCheckIns}), or the #917 migration put back an event whose first day had
+   * not come ({@code cause} {@code MIGRATION_917}, {@code from}, {@code to}). Shown in the event
+   * history.
+   */
+  public static final String EVENT_RETURNED_TO_DRAFT = "EVENT_RETURNED_TO_DRAFT";
+
+  /**
+   * The event moved to new dates of the same length (#916, DEC-092 Follow-up 2026-12-10). Details
+   * are {@code fromStartDate}, {@code fromEndDate}, {@code startDate}, {@code endDate}, {@code
+   * shiftDays} (negative when moved earlier), {@code movedAnswers} and {@code notified}. Shown in
+   * the event history.
+   */
+  public static final String EVENT_DATES_SHIFTED = "EVENT_DATES_SHIFTED";
+
+  /**
+   * Participant personal data of an ended event deleted (DEC-113, #970). Details are {@code
+   * participants} (people removed) and {@code rows} (rows removed in all tables). Never a name,
+   * phone or answer.
+   */
+  public static final String EVENT_PRIVACY_CLEANED = "EVENT_PRIVACY_CLEANED";
+
+  /**
+   * A new event was made from a past event's settings (#965, DEC-115). Written on the new event.
+   * Details are {@code sourceEventId} and the copied counts {@code fields}, {@code scheduleItems},
+   * {@code tasks}, {@code groups} and {@code rooms}.
+   */
+  public static final String EVENT_COPIED = "EVENT_COPIED";
+
   /** Details carry the new version only. The retrospective text is never audited. */
   public static final String EVENT_RETROSPECTIVE_UPDATED = "EVENT_RETROSPECTIVE_UPDATED";
+
+  public static final String EVENT_SURVEY_UPDATED = "EVENT_SURVEY_UPDATED";
+  public static final String EVENT_SURVEY_OPENED = "EVENT_SURVEY_OPENED";
+  public static final String EVENT_SURVEY_CLOSED = "EVENT_SURVEY_CLOSED";
+  public static final String EVENT_SURVEY_EXPORTED = "EVENT_SURVEY_EXPORTED";
 
   /**
    * Event participant settings changed (#452, DEC-083 §2). Details are {@code fields}, the changed
@@ -39,6 +85,14 @@ public final class AuditActions {
   public static final String CHECKIN_CREATED = "CHECKIN_CREATED";
 
   public static final String CHECKIN_CANCELLED = "CHECKIN_CANCELLED";
+
+  /**
+   * Departure record and cancel (#964, DEC-117). Details are {@code departureId}, {@code
+   * participantId}, {@code method} (null on cancel), and {@code reason} (null on record).
+   */
+  public static final String DEPARTURE_RECORDED = "DEPARTURE_RECORDED";
+
+  public static final String DEPARTURE_CANCELLED = "DEPARTURE_CANCELLED";
 
   /**
    * Applicant CSV download (#233). Detail is {@code count}, the number of applicant rows. The event
@@ -67,6 +121,12 @@ public final class AuditActions {
    * room_assignment_logs}). No name or phone.
    */
   public static final String ROOMS_PUBLISHED = "ROOMS_PUBLISHED";
+
+  /**
+   * A ride (vehicle) publication {@code PUBLISHED} (DEC-118): counts only. Assignment edits go to
+   * {@code ride_assignment_logs}. No name or phone.
+   */
+  public static final String RIDES_PUBLISHED = "RIDES_PUBLISHED";
 
   /**
    * Schedule publication (#435, DEC-081). Details are {@code publicationId}, {@code boardVersion},
@@ -116,10 +176,10 @@ public final class AuditActions {
 
   public static final String NOTICE_UNARCHIVED = "NOTICE_UNARCHIVED";
 
-  /** Old records only: the six-digit reset before DEC-111. No longer written. */
+  /** Old records only: the six-digit reset before DEC-120. No longer written. */
   public static final String PARTICIPANT_PIN_RESET = "PARTICIPANT_PIN_RESET";
 
-  /** An operator set a participant's birth date and cleared the Kakao link (DEC-111 §8). */
+  /** An operator set a participant's birth date and cleared the Kakao link (DEC-120 §8). */
   public static final String PARTICIPANT_SIGN_IN_RESET = "PARTICIPANT_SIGN_IN_RESET";
 
   /** An operator withdrew an application (DEC-084). Details carry ids and flags, not the reason. */

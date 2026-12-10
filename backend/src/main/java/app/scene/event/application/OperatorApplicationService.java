@@ -31,8 +31,9 @@ import tools.jackson.databind.json.JsonMapper;
  * APPLICATION_CLOSED} are not returned. The list writes nothing. The detail sends phone answers
  * only with effective {@code PARTICIPANT_CONTACT_READ}, the applicant table's rule (#308, #332),
  * and then writes one {@code APPLICANT_CONTACTS_VIEWED} audit row ({@code count: 1}, {@code
- * applicationId}) as the stand-in for the {@code CONTACT_VIEW} privacy log. {@code Idempotency-Key}
- * is not read.
+ * applicationId}) as the stand-in for the {@code CONTACT_VIEW} privacy log. The detail also records
+ * the revision the operator opened, so the table's "수정됨" goes away for them (#844). {@code
+ * Idempotency-Key} is not read.
  */
 @Service
 public class OperatorApplicationService {
@@ -48,6 +49,7 @@ public class OperatorApplicationService {
   private final Clock clock;
   private final ApplicationRevisions revisions;
   private final ApplicationStatusChanges statuses;
+  private final ApplicationSeenRevisions seen;
 
   public OperatorApplicationService(
       EventAccessGate gate,
@@ -58,7 +60,9 @@ public class OperatorApplicationService {
       JsonMapper json,
       Clock clock,
       ApplicationRevisions revisions,
-      ApplicationStatusChanges statuses) {
+      ApplicationStatusChanges statuses,
+      ApplicationSeenRevisions seen) {
+    this.seen = seen;
     this.revisions = revisions;
     this.statuses = statuses;
     this.gate = gate;
@@ -130,6 +134,16 @@ public class OperatorApplicationService {
               value,
               contact));
     }
+    // The table stops showing "수정됨" to this operator until the next revision (#844); the
+    // revision they had seen before lets this read highlight what changed since (#859).
+    int previousSeen =
+        seen.mark(
+            spaceId,
+            eventId,
+            revision.participantId(),
+            actorId,
+            revision.revision(),
+            clock.instant());
     if (contactSent) {
       auditLogs.save(
           spaceId,
@@ -152,7 +166,8 @@ public class OperatorApplicationService {
         statuses
             .withdrawn(spaceId, eventId, applicationId)
             .map(WithdrawnRow::withdrawal)
-            .orElse(null));
+            .orElse(null),
+        previousSeen);
   }
 
   /**

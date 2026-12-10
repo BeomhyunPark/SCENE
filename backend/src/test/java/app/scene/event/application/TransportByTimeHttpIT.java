@@ -345,11 +345,6 @@ class TransportByTimeHttpIT {
   }
 
   private Form open(Held event, String formId) throws Exception {
-    ok(
-        write(
-            post("/api/v1/operator/events/" + event.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}"));
     String path = forms(event) + "/" + formId;
     ok(write(patch(path), event.owner, "{\"acceptingApplications\":true}"));
     return new Form(

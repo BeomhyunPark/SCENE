@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App } from "../../App";
 import { login } from "../../api/session";
 import { seedDemoRoster } from "../../mocks/fixtures/demoRoster";
@@ -159,7 +159,7 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
     expect(screen.getByRole("button", { name: "조건부 서식" })).toBeEnabled();
     fireEvent.mouseDown(cellAt(grid, 0, 0));
     fireEvent.keyDown(cellAt(grid, 0, 0), { key: "가" });
-    expect(within(grid).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(within(grid).queryByRole("textbox", { name: /고치기$/ })).not.toBeInTheDocument();
     expect(await screen.findByText("운영 정보를 고칠 권한이 없어요.")).toBeInTheDocument();
   });
 
@@ -186,5 +186,189 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
     fireEvent.click(screen.getByRole("button", { name: "굵게 (Ctrl+B)" }));
     await waitFor(() => expect(Object.values(sheetDoc().cells).filter((cell) => cell.f?.b)).toHaveLength(2));
     expect(cellAt(grid, 1, 1)).toHaveStyle({ fontWeight: "700" });
+  });
+
+  it("drags out a range of cells, borders it, and copies it as tab-separated rows (#843)", async () => {
+    seedDemoRoster(3);
+    await login({ userId: OWNER });
+    openApp();
+    const grid = await screen.findByRole("grid", { name: "신청자 명단" });
+    if (!navigator.clipboard) Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn() } });
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    const under = cellAt(grid, 2, 1);
+    const fromPoint = vi.fn(() => under);
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: fromPoint });
+
+    fireEvent.mouseDown(cellAt(grid, 0, 0));
+    fireEvent.mouseMove(window, { buttons: 1, clientX: 10, clientY: 10 });
+    fireEvent.mouseUp(window);
+
+    for (let r = 0; r <= 2; r++) for (let c = 0; c <= 1; c++) expect(cellAt(grid, r, c)).toHaveClass("is-selected");
+    expect(cellAt(grid, 0, 2)).not.toHaveClass("is-selected");
+    expect(cellAt(grid, 0, 0)).toHaveClass("sel-top", "sel-left");
+    expect(cellAt(grid, 2, 1)).toHaveClass("sel-bottom", "sel-right");
+    expect(cellAt(grid, 1, 0)).not.toHaveClass("sel-top");
+
+    // Moving the mouse with the button up afterwards does not change the range.
+    fromPoint.mockReturnValue(cellAt(grid, 0, 2));
+    fireEvent.mouseMove(window, { buttons: 0 });
+    expect(cellAt(grid, 0, 2)).not.toHaveClass("is-selected");
+
+    fireEvent.keyDown(cellAt(grid, 2, 1), { key: "c", ctrlKey: true });
+    await waitFor(() => expect(write).toHaveBeenCalled());
+    const text = write.mock.calls[0][0] as string;
+    expect(text.split("\n")).toHaveLength(3);
+    expect(text.split("\n").every((line) => line.split("\t").length === 2)).toBe(true);
+  });
+
+  it("moves the reference a click put into a formula instead of adding more, and marks the references (#946)", async () => {
+    seedDemoRoster(3);
+    await login({ userId: OWNER });
+    openApp();
+    await screen.findByRole("grid", { name: "신청자 명단" });
+    fireEvent.click(screen.getByRole("button", { name: "시트 추가" }));
+    const grid = await screen.findByRole("grid", { name: "시트1" });
+    const editor = () => within(grid).getByRole("textbox") as HTMLTextAreaElement;
+
+    fireEvent.mouseDown(cellAt(grid, 0, 0));
+    fireEvent.keyDown(cellAt(grid, 0, 0), { key: "=" });
+    expect(editor()).toHaveValue("=");
+    // Clicking around moves the one reference.
+    for (const [r, c] of [[1, 1], [2, 2], [8, 5]]) fireEvent.mouseDown(cellAt(grid, r, c));
+    expect(editor()).toHaveValue("=F9");
+    // Shift+click stretches it to a range, a column letter puts in the column.
+    fireEvent.mouseDown(cellAt(grid, 11, 3), { shiftKey: true });
+    expect(editor()).toHaveValue("=D9:F12");
+    expect(cellAt(grid, 8, 3).querySelector(".sheet-ref")).toHaveClass("is-pointing", "sheet-ref--t", "sheet-ref--l");
+    expect(cellAt(grid, 11, 5).querySelector(".sheet-ref")).toHaveClass("sheet-ref--b", "sheet-ref--r");
+    expect(cellAt(grid, 12, 3).querySelector(".sheet-ref")).toBeNull();
+    fireEvent.mouseDown(within(grid).getByRole("button", { name: "G열 선택" }));
+    fireEvent.mouseUp(window);
+    expect(editor()).toHaveValue("=G:G");
+
+    // After typing an operator the next click adds a reference; the earlier one stays, solid.
+    fireEvent.change(editor(), { target: { value: "=G:G+" } });
+    fireEvent.mouseDown(cellAt(grid, 0, 2));
+    expect(editor()).toHaveValue("=G:G+C1");
+    expect(cellAt(grid, 4, 6).querySelector(".sheet-ref")).not.toHaveClass("is-pointing");
+    expect(cellAt(grid, 0, 2).querySelector(".sheet-ref")).toHaveClass("is-pointing");
+    // The text shows each reference in its colour.
+    const colored = [...grid.querySelectorAll<HTMLElement>(".sheet-colors span")];
+    expect(colored.map((span) => span.textContent)).toEqual(["G:G", "C1"]);
+    expect(colored[0].style.color).not.toBe(colored[1].style.color);
+
+    // After a typed value a click leaves the formula, as in Sheets.
+    fireEvent.change(editor(), { target: { value: "=G:G+C1*2" } });
+    fireEvent.mouseDown(cellAt(grid, 5, 5));
+    expect(within(grid).queryByRole("textbox", { name: /고치기$/ })).toBeNull();
+    await waitFor(() => expect(sheetDoc().tabs[0].cells["r:1|c:1"]?.v).toBe("=[[c:7]]:[[c:7]]+[[c:3@r:1]]*2"));
+    expect(grid.querySelector(".sheet-ref")).toBeNull();
+  });
+
+  it("points at another tab's cells mid-formula and saves the formula back in its cell (#946)", async () => {
+    seedDemoRoster(3);
+    await login({ userId: OWNER });
+    openApp();
+    await screen.findByRole("grid", { name: "신청자 명단" });
+    const tabs = screen.getByRole("tablist", { name: "시트" });
+    fireEvent.click(screen.getByRole("button", { name: "시트 추가" }));
+    let grid = await screen.findByRole("grid", { name: "시트1" });
+
+    fireEvent.mouseDown(cellAt(grid, 0, 0));
+    fireEvent.keyDown(cellAt(grid, 0, 0), { key: "=" });
+    fireEvent.change(within(grid).getByRole("textbox"), { target: { value: "=COUNTA(" } });
+    const roster = within(tabs).getByRole("tab", { name: "참가자" });
+    fireEvent.mouseDown(roster);
+    fireEvent.click(roster);
+    grid = await screen.findByRole("grid", { name: "신청자 명단" });
+    const bar = screen.getByRole("textbox", { name: "수식 입력줄" });
+    expect(bar).toHaveValue("=COUNTA(");
+    fireEvent.mouseDown(cellAt(grid, 0, 0));
+    fireEvent.mouseDown(cellAt(grid, 1, 0));
+    expect(bar).toHaveValue("=COUNTA(참가자!A2");
+    // Another tab's reference is drawn on that tab.
+    expect(cellAt(grid, 1, 0).querySelector(".sheet-ref")).toHaveClass("is-pointing");
+    fireEvent.mouseDown(within(grid).getByRole("button", { name: "A열 선택" }));
+    fireEvent.mouseUp(window);
+    expect(bar).toHaveValue("=COUNTA(참가자!A:A");
+    fireEvent.change(bar, { target: { value: "=COUNTA(참가자!A:A)" } });
+    fireEvent.keyDown(bar, { key: "Enter" });
+
+    grid = await screen.findByRole("grid", { name: "시트1" });
+    expect(cellAt(grid, 0, 0)).toHaveTextContent("3");
+    await waitFor(() => expect(sheetDoc().tabs[0].cells["r:1|c:1"]?.v).toBe("=COUNTA([[roster!person]]:[[roster!person]])"));
+  });
+});
+
+describe("sheet keys and clipboard as in Sheets", () => {
+  async function newColumn() {
+    seedDemoRoster(5);
+    await login({ userId: OWNER });
+    openApp();
+    const grid = await screen.findByRole("grid", { name: "신청자 명단" });
+    fireEvent.click(screen.getByRole("button", { name: "+ 열" }));
+    await waitFor(() => expect(headers(grid)).toContain("새 열"));
+    const c = headers(grid).indexOf("새 열");
+    return { grid, c, letter: String.fromCharCode(65 + c) };
+  }
+  const nameBox = () => screen.getByRole("textbox", { name: "칸 주소" }) as HTMLInputElement;
+
+  it("jumps with Ctrl+arrow to the edge of the filled cells, then to the next filled one", async () => {
+    const { grid, c, letter } = await newColumn();
+    type(grid, 0, c, "a");
+    type(grid, 1, c, "b");
+    type(grid, 3, c, "d");
+    const down = () => fireEvent.keyDown(document.activeElement ?? cellAt(grid, 0, c), { key: "ArrowDown", ctrlKey: true });
+    fireEvent.mouseDown(cellAt(grid, 0, c));
+    fireEvent.keyDown(cellAt(grid, 0, c), { key: "ArrowDown", ctrlKey: true });
+    await waitFor(() => expect(nameBox().value).toBe(`${letter}2`));
+    down();
+    await waitFor(() => expect(nameBox().value).toBe(`${letter}4`));
+    down();
+    await waitFor(() => expect(nameBox().value).toBe(`${letter}5`));
+  });
+
+  it("keeps a cut formula's references where it is pasted, and moves a copied one", async () => {
+    const { grid, c, letter } = await newColumn();
+    if (!navigator.clipboard) Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn() } });
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    type(grid, 0, c, "1");
+    type(grid, 1, c, "2");
+    type(grid, 2, c, `=${letter}1+${letter}2`);
+    const bar = () => (screen.getByRole("textbox", { name: "수식 입력줄" }) as HTMLTextAreaElement).value;
+
+    fireEvent.mouseDown(cellAt(grid, 2, c));
+    fireEvent.keyDown(cellAt(grid, 2, c), { key: "c", ctrlKey: true });
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    fireEvent.mouseDown(cellAt(grid, 3, c));
+    fireEvent.paste(cellAt(grid, 3, c), { clipboardData: { getData: () => write.mock.calls[0][0] } });
+    await waitFor(() => expect(bar()).toBe(`=${letter}2+${letter}3`));
+
+    fireEvent.mouseDown(cellAt(grid, 2, c));
+    fireEvent.keyDown(cellAt(grid, 2, c), { key: "x", ctrlKey: true });
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(2));
+    fireEvent.mouseDown(cellAt(grid, 4, c));
+    fireEvent.paste(cellAt(grid, 4, c), { clipboardData: { getData: () => write.mock.calls[1][0] } });
+    await waitFor(() => expect(bar()).toBe(`=${letter}1+${letter}2`));
+  });
+
+  it("breaks a line at the caret with Alt+Enter, keeps it in the formula bar and quotes it when copied", async () => {
+    const { grid, c } = await newColumn();
+    if (!navigator.clipboard) Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn() } });
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    fireEvent.mouseDown(cellAt(grid, 0, c));
+    fireEvent.keyDown(cellAt(grid, 0, c), { key: "Enter" });
+    const editor = within(grid).getByRole("textbox") as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: "abcd" } });
+    editor.setSelectionRange(2, 2);
+    fireEvent.keyDown(editor, { key: "Enter", altKey: true });
+    expect(editor.value).toBe("ab\ncd");
+    fireEvent.keyDown(editor, { key: "Enter" });
+
+    fireEvent.mouseDown(cellAt(grid, 0, c));
+    expect((screen.getByRole("textbox", { name: "수식 입력줄" }) as HTMLTextAreaElement).value).toBe("ab\ncd");
+    fireEvent.keyDown(cellAt(grid, 0, c), { key: "c", ctrlKey: true });
+    await waitFor(() => expect(write).toHaveBeenCalled());
+    expect(write.mock.calls[0][0]).toBe('"ab\ncd"');
   });
 });

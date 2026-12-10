@@ -13,6 +13,7 @@ import app.scene.common.error.SceneException;
 import app.scene.common.web.RequestIdFilter;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.participant.ParticipantSelf;
+import app.scene.support.CheckIns;
 import app.scene.support.ParticipantSessions;
 import app.scene.support.PostgresTestcontainer;
 import ch.qos.logback.classic.Logger;
@@ -144,8 +145,9 @@ class ParticipantCheckInHttpIT {
     qr(w, json.readTree(read(p.session)).get("code").asString(), "qr-state");
     assertStatus(p.session, "AVAILABLE", true);
 
+    // DEC-111 §2: a DRAFT event shows the QR too; only the desk waits for the event to start.
     lifecycle(w.eventId, "DRAFT");
-    assertStatus(p.session, "NOT_STARTED", true);
+    assertStatus(p.session, "AVAILABLE", true);
     lifecycle(w.eventId, "ENDED");
     assertStatus(p.session, "ENDED", true);
     lifecycle(w.eventId, "ARCHIVED");
@@ -216,10 +218,16 @@ class ParticipantCheckInHttpIT {
           .isInstanceOfSatisfying(
               SceneException.class,
               thrown -> assertThat(thrown.code()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND));
+      // A DRAFT event would show the value too (DEC-111 §2), so it is not found either.
       lifecycle(w.eventId, "DRAFT");
-      ParticipantCheckIn draft = unsigned.current(self);
-      assertThat(draft.status()).isEqualTo("NOT_STARTED");
-      assertThat(draft.code()).isNull();
+      assertThatThrownBy(() -> unsigned.current(self))
+          .isInstanceOfSatisfying(
+              SceneException.class,
+              thrown -> assertThat(thrown.code()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND));
+      lifecycle(w.eventId, "ENDED");
+      ParticipantCheckIn ended = unsigned.current(self);
+      assertThat(ended.status()).isEqualTo("ENDED");
+      assertThat(ended.code()).isNull();
       lifecycle(w.eventId, "ACTIVE");
     }
   }
@@ -341,6 +349,7 @@ class ParticipantCheckInHttpIT {
             .getContentAsString();
     UUID eventId = UUID.fromString(json.readTree(created).get("eventId").asString());
     lifecycle(eventId, "ACTIVE");
+    CheckIns.dayReached(jdbc, eventId);
     UUID formId =
         jdbc.queryForList("SELECT id FROM forms WHERE event_id = ?", UUID.class, eventId).stream()
             .findFirst()

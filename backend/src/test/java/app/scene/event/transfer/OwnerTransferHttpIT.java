@@ -373,13 +373,19 @@ class OwnerTransferHttpIT {
     UUID taskId = UUID.randomUUID();
     jdbc.update(
         """
-        INSERT INTO tasks (id, space_id, event_id, title, status, version, assignee_user_id)
-        VALUES (?, ?, ?, '안내', 'TODO', 0, ?)
+        INSERT INTO tasks (id, space_id, event_id, title, status, version)
+        VALUES (?, ?, ?, '안내', 'TODO', 0)
         """,
         taskId,
         fx.spaceId,
-        fx.eventId,
-        fx.managerId);
+        fx.eventId);
+    if (fx.managerId != null) {
+      jdbc.update(
+          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+              + " SELECT space_id, event_id, id, ?, true FROM tasks WHERE id = ?",
+          fx.managerId,
+          taskId);
+    }
 
     problem(
         command(post(transfer(transferId) + "/cancel"), login(fx.staffId), "req-restore-staff"),
@@ -824,7 +830,10 @@ class OwnerTransferHttpIT {
 
   private UUID assignee(UUID taskId) {
     return jdbc.queryForObject(
-        "SELECT assignee_user_id FROM tasks WHERE id = ?", UUID.class, taskId);
+        "SELECT (SELECT min(a.user_id::text) FROM task_assignees a WHERE a.task_id = t.id)::uuid"
+            + " FROM tasks t WHERE t.id = ?",
+        UUID.class,
+        taskId);
   }
 
   private record Fixture(UUID spaceId, UUID eventId, UUID ownerId, UUID managerId, UUID staffId) {

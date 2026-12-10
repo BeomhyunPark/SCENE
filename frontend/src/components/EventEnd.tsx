@@ -12,6 +12,7 @@ import { OperatorShell } from "./OperatorShell";
 import { useEventOwner } from "./useEventOwner";
 import "./EventFlow.css";
 import { RetryButton } from "./RetryButton";
+import { localDate } from "./participant/scheduleNow";
 
 export function EventEnd() {
   const { eventId = "" } = useParams();
@@ -40,6 +41,7 @@ function EndBody({
   const owner = useEventOwner(event.eventId);
   const [warning, setWarning] = useState<number | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [today] = useState(() => localDate(Date.now()));
   const end = useMutation({
     mutationFn: (acknowledgeWarnings: boolean) =>
       endEvent(event.eventId, {
@@ -115,15 +117,6 @@ function EndBody({
   if (!fromSettings) {
     return <Navigate to={`/events/${event.eventId}/settings`} replace />;
   }
-  if (event.lifecycleStatus !== "ACTIVE") {
-    return shell(
-      <>
-        <h2 className="event-flow__title">지금은 종료할 수 없어요</h2>
-        <p className="event-flow__body">진행 중인 행사만 종료할 수 있어요.</p>
-      </>,
-      <BackLink to={`/events/${event.eventId}/settings`} label="행사 설정" />,
-    );
-  }
   if (failed === "conflict") {
     return shell(
       <>
@@ -144,6 +137,8 @@ function EndBody({
     );
   }
 
+  const lastDay = event.endDate ?? event.startDate;
+  const beforeEnd = lastDay !== null && today < lastDay;
   const stay = () => navigate(`/events/${event.eventId}/settings`);
   return shell(
     <>
@@ -153,13 +148,14 @@ function EndBody({
           ? "종료하면 이 행사는 종료 상태가 돼요."
           : `열린 업무 ${warning}건이 남아 있어요. 종료해도 그 업무는 지워지지 않아요.`}
       </p>
+      {beforeEnd ? <p className="event-flow__body">아직 행사 기간이 끝나지 않았어요.</p> : null}
       {failed === "retry" ? <p className="event-flow__body">종료하지 못했어요. 잠시 후 다시 시도해 주세요.</p> : null}
       <div className="event-flow__actions">
         <Button type="button" variant="danger" size={40} onClick={() => end.mutate(warning !== null)}>
           {warning === null ? "행사 종료" : "그래도 종료"}
         </Button>
         <Button type="button" variant="secondary" size={40} onClick={stay}>
-          계속 운영하기
+          {event.lifecycleStatus === "DRAFT" ? "그대로 두기" : "계속 운영하기"}
         </Button>
       </div>
     </>,

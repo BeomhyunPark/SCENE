@@ -1,0 +1,153 @@
+/*
+ * 목록으로 보기 (#842). 열 구조는 Figma Venture Contacts List(20:3612): 정렬 머리행, 칸 10px 12px, 고정 열 너비,
+ * 한 줄 말줄임. 줄은 떨어진 상자가 아니라 한 표 안에 선으로 붙인다(사용자 결정 2026-12-09: 화면만 길어짐). 색·글자는 SCENE DS 참가 현황 표본(27:385):
+ * 머리 12/16 Medium secondary, 본문 14/20 Regular.
+ */
+.roster-list {
+  display: flex;
+  flex-direction: column;
+  overflow-x: auto;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  scrollbar-color: var(--color-border-hover-row) transparent;
+  scrollbar-width: thin;
+}
+
+/* 한 표 상자 안에 머리행과 줄을 붙이고, 줄 사이는 1px 선만 둔다 (SCENE DS 27:385 리듬, 줄 48px). */
+.roster-list__head,
+.roster-list__row {
+  display: grid;
+  flex: none;
+  grid-template-columns: var(--roster-list-columns);
+  box-sizing: border-box;
+  min-width: max-content;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.roster-list__row:last-child {
+  border-bottom: 0;
+}
+
+/* SCENE DS Table / Header Row(25:250) surface-subtle: 앱 토큰 중 중립 회색인 canvas 배경. */
+.roster-list__head {
+  background: var(--color-bg-canvas);
+}
+
+.roster-list__th {
+  display: flex;
+  min-width: 0;
+}
+
+.roster-list__sort {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font: 500 12px/16px "Noto Sans KR", sans-serif;
+  letter-spacing: 0.2px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.roster-list__sort:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.roster-list__sort .scene-icon {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+
+.roster-list__th[aria-sort="ascending"] .scene-icon,
+.roster-list__th[aria-sort="descending"] .scene-icon {
+  color: var(--color-text-brand);
+}
+
+.roster-list__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roster-list__row {
+  background: var(--color-bg-surface);
+  cursor: pointer;
+}
+
+.roster-list__row:hover {
+  background: var(--color-bg-hover-row);
+}
+
+.roster-list__cell {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 47px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  color: var(--color-text-secondary);
+  font: 400 14px/20px "Noto Sans KR", sans-serif;
+}
+
+.roster-list__who,
+.roster-list__inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.roster-list__who .roster__tag--edited,
+.roster-list__who .roster__leader,
+.roster-list__inline .roster__leader {
+  flex: none;
+  margin-left: 0;
+}
+
+.roster-list__avatar {
+  flex: none;
+  margin-right: 0;
+}
+
+.roster-list__name {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--color-text-primary);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roster-list__name:hover {
+  text-decoration: underline;
+}
+
+.roster-list__name:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.roster-list__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+
+.roster-list__text {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roster-list__text--muted {
+  color: var(--color-text-tertiary);
+}

@@ -12,7 +12,7 @@
   background: transparent;
   color: var(--color-text-primary);
   cursor: pointer;
-  font: var(--scene-label-m);
+  font: var(--scene-body-m-strong);
   letter-spacing: 0;
 }
 
@@ -21,14 +21,15 @@
   flex: none;
 }
 
+/* 높이 두 단계 (#913): size 40 → 기본(32), size 32 → 작게(28). 값은 tokens.css. */
 .scene-icon-button--size-32 {
-  width: 32px;
-  height: 32px;
+  width: var(--scene-control-height-s);
+  height: var(--scene-control-height-s);
 }
 
 .scene-icon-button--size-40 {
-  width: 40px;
-  height: 40px;
+  width: var(--scene-control-height);
+  height: var(--scene-control-height);
 }
 
 .scene-icon-button--with-text {
@@ -39,11 +40,11 @@
 }
 
 .scene-icon-button--with-text.scene-icon-button--size-32 {
-  padding: 0 12px 0 8px;
+  padding: 0 10px 0 6px;
 }
 
 .scene-icon-button--with-text.scene-icon-button--size-40 {
-  padding: 0 16px 0 12px;
+  padding: 0 12px 0 8px;
 }
 
 .scene-icon-button:focus {
@@ -61,19 +62,35 @@
   color: var(--color-text-disabled);
 }
 
+/* Secondary Button과 같은 A-2 모양 (#913). */
 .scene-icon-button--secondary {
-  border-color: var(--color-border-control);
+  border-color: var(--color-border-button);
   background: var(--color-bg-surface);
+  box-shadow: 0 1px 2px var(--color-shadow-button);
 }
 
-.scene-icon-button--secondary:hover:not(:disabled),
+.scene-icon-button--secondary .scene-icon {
+  color: var(--color-accent);
+}
+
+.scene-icon-button--secondary:hover:not(:disabled) {
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-button-hover);
+}
+
 .scene-icon-button--secondary:active:not(:disabled) {
-  background: var(--color-bg-subtle);
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-brand-subtle);
 }
 
 .scene-icon-button--secondary:disabled {
   border-color: var(--color-border-default);
   background: var(--color-bg-subtle);
+  box-shadow: none;
+}
+
+.scene-icon-button--secondary:disabled .scene-icon {
+  color: inherit;
 }
 
 .scene-icon-button--tertiary {

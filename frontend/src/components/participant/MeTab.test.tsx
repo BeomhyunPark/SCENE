@@ -170,7 +170,7 @@ describe("내 정보 (#427)", () => {
     expect(screen.getByRole("button", { name: "로그아웃" })).toBeInTheDocument();
   });
 
-  it("has no six-digit number to change (DEC-111)", async () => {
+  it("has no six-digit number to change (DEC-120)", async () => {
     applied();
     openApp();
     expect(await screen.findByRole("button", { name: "로그아웃" })).toBeInTheDocument();

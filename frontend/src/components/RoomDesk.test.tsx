@@ -7,7 +7,7 @@ import { checkInCodeFor, seededParticipants } from "../mocks/checkInStore";
 import { publishDeskRooms, resetDeskRooms, setDeskLodging } from "../mocks/deskRooms";
 import { seedDemoRoster } from "../mocks/fixtures/demoRoster";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
-import { setLifecycle } from "../mocks/operatorStore";
+import { DAY_REACHED, setLifecycle, setStartDate } from "../mocks/operatorStore";
 import { tableApplications } from "../mocks/participantStore";
 
 /** The camera is replaced: tests push decoded values through `read`, as the decoder would. */
@@ -34,6 +34,7 @@ function participant(name: string) {
 
 async function openField() {
   setLifecycle(EVENT, "ACTIVE", 2);
+  setStartDate(EVENT, DAY_REACHED);
   await login({ userId: localUsers[2].userId });
   return render(
     <MemoryRouter initialEntries={[`/events/${EVENT}/field`]}>

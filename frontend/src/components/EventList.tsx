@@ -1,21 +1,33 @@
 import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import calendarPlus from "../assets/event-nav/calendar-plus.svg";
-import plus from "../assets/event-nav/plus.svg";
-import { listEvents, listOperatedEvents, type OperatedEventItem } from "../api/events";
+import {
+  listEvents,
+  listOperatedEvents,
+  listTrashedEvents,
+  restoreEvent,
+  trashEvent,
+  type OperatedEventItem,
+  type TrashedEvent,
+} from "../api/events";
 import { mayCreateEvents } from "../api/spaces";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { useCurrentSpace } from "../api/useCurrentSpace";
 import { prototypeScreensEnabled } from "../prototypeScreens";
+import { Button } from "./Button";
 import { ButtonLink } from "./ButtonLink";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
+import { PlusIcon, RestoreIcon } from "./Icon";
+import { pickJosa } from "./josa";
 import { Pagination } from "./Pagination";
 import { eventDateRange, lifecycleClosed, lifecycleLabel, lifecycleTone, operatorRoleLabel } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import "./EventList.css";
 import { RetryButton } from "./RetryButton";
+import { RowMenu } from "./RowMenu";
 
 const PAGE_SIZE = 50;
 const OPERATED_PAGE_SIZE = 100;
@@ -172,12 +184,15 @@ function Collaborations({
  * Running and preparing events as one bound list, then ended ones as a second list under a small title. The server sends
  * them in that order (#610); grouping here keeps a page that holds both kinds split the same way.
  */
-function GroupedRows<T extends { eventId: string; lifecycleStatus: string }>({
+function GroupedRows<T extends { eventId: string; lifecycleStatus: string; name: string }>({
   items,
   row,
+  onDelete,
 }: {
   items: T[];
   row: (event: T) => ReactNode;
+  /** Organization admins only (#888): a "⋯" menu with 삭제 on each row that is not running: preparing (#905), ended or archived. */
+  onDelete?: (event: T) => void;
 }) {
   const open = items.filter((event) => !lifecycleClosed(event.lifecycleStatus));
   const closed = items.filter((event) => lifecycleClosed(event.lifecycleStatus));
@@ -185,12 +200,26 @@ function GroupedRows<T extends { eventId: string; lifecycleStatus: string }>({
   const renderRows = (group: T[], labelledBy?: string) => (
     <ul className="event-list__rows" aria-labelledby={labelledBy}>
       {group.map((event) => (
-        <li key={event.eventId}>{row(event)}</li>
+        <li key={event.eventId} className="event-list__item">
+          {row(event)}
+          {onDelete && event.lifecycleStatus !== "ACTIVE" ? (
+            <span className="event-list__row-menu">
+              <RowMenu label={`${event.name} 메뉴`} items={[{ label: "삭제", danger: true, onSelect: () => onDelete(event) }]} />
+            </span>
+          ) : null}
+        </li>
       ))}
     </ul>
   );
   return (
-    <>
+    <div className={onDelete ? "event-list__table event-list__table--menu" : "event-list__table"}>
+      {/* Venture Companies 머리줄(Figma 20:6821). 정렬은 없어 화살표를 두지 않고, 종료된 행사 묶음은 같은 열을 따른다(#888). */}
+      <div className="event-list__head" aria-hidden="true">
+        <span>행사</span>
+        <span>기간</span>
+        <span>장소</span>
+        <span>상태</span>
+      </div>
       {open.length > 0 ? renderRows(open) : null}
       {closed.length > 0 ? (
         <section className="event-list__closed">
@@ -200,7 +229,7 @@ function GroupedRows<T extends { eventId: string; lifecycleStatus: string }>({
           {renderRows(closed, `${titleId}-closed`)}
         </section>
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -261,10 +290,31 @@ function EventRows({
   extra?: ReactNode;
 }) {
   const [page, setPage] = useState(0);
+  const [deleting, setDeleting] = useState<{ eventId: string; name: string } | null>(null);
+  const queryClient = useQueryClient();
   const events = useQuery({
     queryKey: queryKeys.events(spaceId, page),
     queryFn: () => listEvents(spaceId, { page, size: PAGE_SIZE }),
   });
+  // Only an organization owner or admin, who may create events, may trash and restore them (#888).
+  const trash = useQuery({
+    queryKey: queryKeys.eventTrash(spaceId),
+    queryFn: ({ signal }) => listTrashedEvents(spaceId, signal),
+    enabled: mayCreate,
+  });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["spaces", spaceId] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.allOperatedEvents }),
+    ]);
+  const remove = useMutation({
+    mutationFn: (eventId: string) => trashEvent(eventId),
+    onSuccess: async () => {
+      setDeleting(null);
+      await refresh();
+    },
+  });
+  const restore = useMutation({ mutationFn: (eventId: string) => restoreEvent(eventId), onSuccess: refresh });
 
   return (
     <OperatorShell
@@ -273,8 +323,8 @@ function EventRows({
       framed
       action={
         mayCreate ? (
-          <ButtonLink variant="secondary" size={40} className="event-list__new" to="/events/new">
-            <img src={plus} alt="" />새 행사
+          <ButtonLink variant="primary" size={40} className="event-list__new" to="/events/new">
+            <PlusIcon size={16} />새 행사
           </ButtonLink>
         ) : undefined
       }
@@ -319,13 +369,83 @@ function EventRows({
           </section>
         ) : null}
         {events.data && events.data.items.length > 0 ? (
-          <GroupedRows items={events.data.items} row={(event) => <EventRow event={event} />} />
+          <GroupedRows
+            items={events.data.items}
+            row={(event) => <EventRow event={event} />}
+            onDelete={mayCreate ? (event) => setDeleting({ eventId: event.eventId, name: event.name }) : undefined}
+          />
         ) : null}
         {events.data ? (
           <Pagination className="event-list__pages" page={page} totalPages={events.data.page.totalPages} onPage={setPage} />
         ) : null}
+        {trash.data && trash.data.items.length > 0 ? (
+          <Trash items={trash.data.items} restoring={restore.isPending ? restore.variables : undefined} onRestore={(id) => restore.mutate(id)} />
+        ) : null}
         {extra}
       </div>
+      {deleting ? (
+        <ConfirmDialog
+          title={`‘${deleting.name}’${pickJosa(deleting.name, "을/를")} 삭제할까요?`}
+          dismiss="취소"
+          dismissDisabled={remove.isPending}
+          onClose={() => {
+            if (!remove.isPending) {
+              remove.reset();
+              setDeleting(null);
+            }
+          }}
+          actions={
+            <DialogAction variant="danger" loading={remove.isPending} onClick={() => remove.mutate(deleting.eventId)}>
+              삭제
+            </DialogAction>
+          }
+        >
+          <p className="event-list__dialog-copy">휴지통에서 30일 뒤 완전히 지워져요. 그 전에는 되살릴 수 있어요.</p>
+          {remove.isError ? <p className="event-list__dialog-error" role="alert">삭제하지 못했어요. 다시 시도해 주세요.</p> : null}
+        </ConfirmDialog>
+      ) : null}
     </OperatorShell>
+  );
+}
+
+const DAY = 86_400_000;
+
+/** "휴지통 (N)" under the list (#888): each trashed event, the days left, and 되살리기. Hidden while empty. */
+function Trash({
+  items,
+  restoring,
+  onRestore,
+}: {
+  items: TrashedEvent[];
+  restoring?: string;
+  onRestore: (eventId: string) => void;
+}) {
+  // Whole days only, so the moment the list opened is close enough.
+  const [now] = useState(() => Date.now());
+  return (
+    <details className="event-list__trash">
+      <summary className="event-list__group-title event-list__trash-title">휴지통 ({items.length})</summary>
+      <ul className="event-list__trash-rows">
+        {items.map((item) => (
+          <li key={item.eventId} className="event-list__trash-row">
+            <span className="event-list__trash-name">{item.name}</span>
+            <span className="event-list__trash-days">
+              {Math.max(1, Math.ceil((Date.parse(item.purgeAt) - now) / DAY))}일 뒤 삭제
+            </span>
+            <Button
+              variant="secondary"
+              size={32}
+              className="event-list__restore"
+              loading={restoring === item.eventId}
+              disabled={restoring != null && restoring !== item.eventId}
+              onClick={() => onRestore(item.eventId)}
+            >
+              <RestoreIcon />
+              되살리기
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

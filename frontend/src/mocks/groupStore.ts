@@ -1,3 +1,4 @@
+import { nextGroupName } from "../components/groupBoardView";
 import { localEvent, localUsers } from "./fixtures/seed";
 import { eventById, spacesFor } from "./operatorStore";
 import { requireEventRead } from "./formStore";
@@ -5,7 +6,7 @@ import { checkedInAtOf } from "./checkInStore";
 import { notifyParticipants, type ParticipantNotificationDraft } from "./participantNotificationStore";
 import { checkInCandidates, submittedApplicationIdOf } from "./participantStore";
 import { groupRosterVisible } from "./participantSettingsStore";
-import { publishedRoomOf } from "./participantRoomStore";
+import { publishedRoomOf, publishedRoomsOf } from "./participantRoomStore";
 import { permissionsFor } from "./taskStore";
 
 /** The 새가족 option label (DEC-070 Follow-up 2026-11-17). The board shows it as the middle group. */
@@ -42,10 +43,15 @@ type Slot = { slotId: string; day: number; date: string; dayLabel: string; meal:
 
 type GroupRow = { groupId: string; name: string; sortOrder: number; version: number };
 /** `position` orders members within a group (#343): smaller first, not consecutive. */
-type Assignment = { groupId: string | null; leader: boolean; position?: number };
-type Log = { participantId: string; from: string | null; to: string | null; cause: "MOVE" | "LEADER" | "GROUP_DELETED"; actorId: string };
+type Assignment = { groupId: string | null; leader: boolean; deputy?: boolean; position?: number };
+type Log = { participantId: string; from: string | null; to: string | null; cause: "MOVE" | "LEADER" | "DEPUTY" | "GROUP_DELETED"; actorId: string };
 
-type PublishedGroup = { groupId: string; name: string; sortOrder: number; members: { participantId: string; leader: boolean }[] };
+type PublishedGroup = {
+  groupId: string;
+  name: string;
+  sortOrder: number;
+  members: { participantId: string; leader: boolean; deputy?: boolean }[];
+};
 type Publication = {
   publicationId: string;
   publishedAt: string;
@@ -275,9 +281,11 @@ export function readBoard(eventId: string, actorId: string) {
         newcomer: person.newcomer,
         groupId: assignment.groupId,
         leader: assignment.leader,
+        deputy: Boolean(assignment.deputy),
         position: assignment.groupId === null ? null : positionOf(board, person.participantId),
         publishedGroupId: place?.groupId ?? null,
         publishedLeader: place?.leader ?? false,
+        publishedDeputy: place?.deputy ?? false,
         slotIds: slotIdsOf(board, person),
       };
     }),
@@ -358,7 +366,11 @@ export function publish(eventId: string, actorId: string, body: unknown, now = n
         sortOrder: group.sortOrder,
         members: memberIds(board, group.groupId)
           .filter((participantId) => activeIds.has(participantId))
-          .map((participantId) => ({ participantId, leader: assignmentOf(board, participantId).leader })),
+          .map((participantId) => ({
+            participantId,
+            leader: assignmentOf(board, participantId).leader,
+            deputy: Boolean(assignmentOf(board, participantId).deputy),
+          })),
       })),
   };
   board.publications.push(publication);
@@ -386,16 +398,26 @@ function notifyGroupChanges(eventId: string, before: Publication | null, after: 
   for (const person of activePeople(eventId)) {
     const from = was.get(person.participantId);
     const to = now.get(person.participantId);
-    if ((from?.groupId ?? null) === (to?.groupId ?? null) && (from?.leader ?? false) === (to?.leader ?? false)) continue;
+    if (
+      (from?.groupId ?? null) === (to?.groupId ?? null) &&
+      (from?.leader ?? false) === (to?.leader ?? false) &&
+      (from?.deputy ?? false) === (to?.deputy ?? false)
+    ) {
+      continue;
+    }
     const leader = to?.leader ?? false;
+    const deputy = to?.deputy ?? false;
     if (!leader && checkedInAtOf(eventId, person.participantId) === null) continue;
+    const role = leader ? " · 조장" : deputy ? " · 부조장" : "";
     const title = !to
       ? "조 배정이 바뀌었어요"
       : !from
-        ? leader ? "내 조가 정해졌어요 · 조장" : "내 조가 정해졌어요"
+        ? `내 조가 정해졌어요${role}`
         : from.groupId !== to.groupId
-          ? leader ? "내 조가 바뀌었어요 · 조장" : "내 조가 바뀌었어요"
-          : leader ? "조장으로 정해졌어요" : "조장 표시가 바뀌었어요";
+          ? `내 조가 바뀌었어요${role}`
+          : from.leader !== leader
+            ? leader ? "조장으로 정해졌어요" : "조장 표시가 바뀌었어요"
+            : deputy ? "부조장으로 정해졌어요" : "부조장 표시가 바뀌었어요";
     const draft: ParticipantNotificationDraft = {
       kind: "GROUP_PUBLISHED",
       target: { type: "GROUP", id: to?.groupId ?? null },
@@ -415,7 +437,7 @@ export function publicationCount(eventId: string): number {
   return boardOf(eventId).publications.length;
 }
 
-type RosterMember = { name: string; cohort: string | null; gender: string | null; leader: boolean; me: boolean };
+type RosterMember = { name: string; cohort: string | null; gender: string | null; leader: boolean; deputy: boolean; me: boolean };
 
 type LeaderMember = {
   participantId: string;
@@ -423,6 +445,7 @@ type LeaderMember = {
   cohort: string | null;
   gender: string | null;
   leader: boolean;
+  deputy: boolean;
   checkIn: { checkedIn: boolean; checkedInAt: string | null };
   attendance: {
     type: Attendance;
@@ -438,7 +461,7 @@ type LeaderMember = {
 export type ParticipantGroupBody = {
   status: "NOT_ELIGIBLE" | "BEFORE_CHECK_IN" | "NOT_PUBLISHED" | "UNASSIGNED" | "ASSIGNED";
   publishedAt: string | null;
-  group: { name: string; leaders: { name: string }[] } | null;
+  group: { name: string; leaders: { name: string }[]; deputies: { name: string }[] } | null;
   leader: boolean;
   rosterVisible: boolean;
   members: RosterMember[] | null;
@@ -461,24 +484,31 @@ export function readParticipantGroup(eventId: string, participantId: string): Pa
   if (!group) return { status: "UNASSIGNED", publishedAt: publication.publishedAt, ...none };
   const people = group.members.flatMap((member) => {
     const person = active.get(member.participantId);
-    return person ? [{ person, leader: member.leader }] : [];
+    return person ? [{ person, leader: member.leader, deputy: Boolean(member.deputy) }] : [];
   });
   const leader = people.some(({ person, leader: isLeader }) => person.participantId === participantId && isLeader);
   const rosterVisible = leader || groupRosterVisible(eventId);
   const board = boardOf(eventId);
-  const leaderMembers = leader ? people.map(({ person, leader: isLeader }) => leaderMember(eventId, board, person, isLeader)) : [];
+  const leaderMembers = leader
+    ? people.map(({ person, leader: isLeader, deputy }) => leaderMember(eventId, board, person, isLeader, deputy))
+    : [];
   return {
     status: "ASSIGNED",
     publishedAt: publication.publishedAt,
-    group: { name: group.name, leaders: people.filter((item) => item.leader).map(({ person }) => ({ name: person.name })) },
+    group: {
+      name: group.name,
+      leaders: people.filter((item) => item.leader).map(({ person }) => ({ name: person.name })),
+      deputies: people.filter((item) => item.deputy).map(({ person }) => ({ name: person.name })),
+    },
     leader,
     rosterVisible,
     members: rosterVisible
-      ? people.map(({ person, leader: isLeader }) => ({
+      ? people.map(({ person, leader: isLeader, deputy }) => ({
           name: person.name,
           cohort: person.cohort,
           gender: person.gender?.label ?? null,
           leader: isLeader,
+          deputy,
           me: person.participantId === participantId,
         }))
       : null,
@@ -526,7 +556,7 @@ export function readGroupMember(eventId: string, viewerId: string, participantId
 
 const ATTENDANCE_TEXT: Record<Attendance, string> = { FULL: "전체 참석", PARTIAL: "부분 참석", WORSHIP_ONLY: "집회만 참석" };
 
-function leaderMember(eventId: string, board: Board, person: Person, leader: boolean): LeaderMember {
+function leaderMember(eventId: string, board: Board, person: Person, leader: boolean, deputy: boolean): LeaderMember {
   const checkedInAt = checkedInAtOf(eventId, person.participantId);
   const slotIds = slotIdsOf(board, person);
   return {
@@ -535,6 +565,7 @@ function leaderMember(eventId: string, board: Board, person: Person, leader: boo
     cohort: person.cohort,
     gender: person.gender?.label ?? null,
     leader,
+    deputy,
     checkIn: { checkedIn: checkedInAt !== null, checkedInAt },
     attendance: { type: person.attendance, arrivalSlotId: null, departureSlotId: null, slotIds, lodgingNights: lodgingNightsOf(board, person, slotIds) },
     room: publishedRoomOf(eventId, person.participantId),
@@ -570,13 +601,22 @@ export function readPublishedGroups(eventId: string, actorId: string) {
           const person = active.get(member.participantId);
           if (!person) return [];
           placed.add(person.participantId);
-          return [{ participantId: person.participantId, name: person.name, cohort: person.cohort, leader: member.leader }];
+          return [
+            {
+              participantId: person.participantId,
+              name: person.name,
+              cohort: person.cohort,
+              leader: member.leader,
+              deputy: Boolean(member.deputy),
+            },
+          ];
         })
         ;
       return {
         groupId: group.groupId,
         name: group.name,
         leaders: members.filter((member) => member.leader).map(({ participantId, name }) => ({ participantId, name })),
+        deputies: members.filter((member) => member.deputy).map(({ participantId, name }) => ({ participantId, name })),
         members,
       };
     });
@@ -585,6 +625,57 @@ export function readPublishedGroups(eventId: string, actorId: string) {
     .sort((a, b) => a.name.localeCompare(b.name, "ko"))
     .map(({ participantId, name, cohort }) => ({ participantId, name, cohort }));
   return { publishedAt: publication.publishedAt, groups, unassigned };
+}
+
+/**
+ * GET …/printout (J11 #960): the latest group and room publications for paper. Like the server, withdrawn
+ * people drop out and the working copy is never read. The mock operator always holds the contact key.
+ */
+export function readPrintout(eventId: string, actorId: string) {
+  const gate = requireEventRead(eventId, actorId);
+  if (gate) return gate;
+  const active = new Map(activePeople(eventId).map((person) => [person.participantId, person]));
+  const publication = boardOf(eventId).publications.at(-1);
+  const groupOf = new Map<string, string>();
+  const groups = [...(publication?.groups ?? [])]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((group) => ({
+      groupId: group.groupId,
+      name: group.name,
+      members: group.members.flatMap((member) => {
+        const person = active.get(member.participantId);
+        if (!person) return [];
+        groupOf.set(person.participantId, group.name);
+        const digits = (person.phone ?? "").replace(/\D/g, "");
+        return [
+          {
+            participantId: person.participantId,
+            name: person.name,
+            cohort: person.cohort,
+            gender: person.gender?.label ?? null,
+            room: publishedRoomOf(eventId, person.participantId)?.name ?? null,
+            phoneLast4: digits.length >= 4 ? digits.slice(-4) : null,
+            leader: member.leader,
+            deputy: Boolean(member.deputy),
+          },
+        ];
+      }),
+    }));
+  const rooms = publishedRoomsOf(eventId);
+  return {
+    groups: { publishedAt: publication?.publishedAt ?? null, contactIncluded: true, groups },
+    rooms: {
+      publishedAt: rooms?.publishedAt ?? null,
+      rooms: (rooms?.rooms ?? []).map((room) => ({
+        roomId: room.roomId,
+        name: room.name,
+        locationNote: room.locationNote ?? null,
+        members: room.members
+          .filter((member) => active.has(member.participantId))
+          .map((member) => ({ participantId: member.participantId, name: member.name, group: groupOf.get(member.participantId) ?? null })),
+      })),
+    },
+  };
 }
 
 /** Working-copy group of one person, for the 참가 현황 table's group column (#308). */
@@ -648,10 +739,10 @@ function activePeople(eventId: string): Person[] {
   return peopleOf(eventId).filter((person) => person.submitted);
 }
 
-function publishedPlaces(publication: Publication | null): Map<string, { groupId: string; leader: boolean }> {
-  const places = new Map<string, { groupId: string; leader: boolean }>();
+function publishedPlaces(publication: Publication | null): Map<string, { groupId: string; leader: boolean; deputy: boolean }> {
+  const places = new Map<string, { groupId: string; leader: boolean; deputy: boolean }>();
   for (const group of publication?.groups ?? []) {
-    for (const member of group.members) places.set(member.participantId, { groupId: group.groupId, leader: member.leader });
+    for (const member of group.members) places.set(member.participantId, { groupId: group.groupId, leader: member.leader, deputy: Boolean(member.deputy) });
   }
   return places;
 }
@@ -667,8 +758,8 @@ function differences(board: Board, active: Person[], latest: Publication | null)
   const places = publishedPlaces(latest);
   const people = active.filter((person) => {
     const now = assignmentOf(board, person.participantId);
-    const then = places.get(person.participantId) ?? { groupId: null, leader: false };
-    return now.groupId !== then.groupId || now.leader !== then.leader;
+    const then = places.get(person.participantId) ?? { groupId: null, leader: false, deputy: false };
+    return now.groupId !== then.groupId || now.leader !== then.leader || Boolean(now.deputy) !== then.deputy;
   }).length;
   const ids = new Set([...board.groups.map((group) => group.groupId), ...latest.groups.map((group) => group.groupId)]);
   const groups = [...ids].filter((id) => {
@@ -752,6 +843,46 @@ export function deleteGroup(eventId: string, groupId: string, actorId: string, u
     .map((row, index) => ({ ...row, sortOrder: index }));
   board.version += 1;
   return { unassignedCount, boardVersion: board.version };
+}
+
+/**
+ * 편성 초기화 (api.md "편성 초기화"): `PEOPLE` takes everyone out (leaders and deputies stay with `keepLeaders`, DEC-112); `ALL` deletes the
+ * groups too. One board version; a leader who leaves bumps the group version.
+ */
+export function resetGroups(eventId: string, actorId: string, body: unknown) {
+  const gate = writeGate(eventId, actorId);
+  if (gate) return gate;
+  const expected = isRecord(body) ? body.expectedBoardVersion : undefined;
+  if (!isCount(expected)) return field("expectedBoardVersion");
+  const scope = isRecord(body) ? body.scope : undefined;
+  if (scope !== "PEOPLE" && scope !== "ALL") return field("scope");
+  const keepRaw = isRecord(body) ? body.keepLeaders : undefined;
+  if (keepRaw !== undefined && keepRaw !== null && typeof keepRaw !== "boolean") return field("keepLeaders");
+  const keepLeaders = scope === "PEOPLE" && keepRaw === true;
+  const state = stateGate(eventId);
+  if (state) return state;
+  const board = boardOf(eventId);
+  if (board.version !== expected) return { status: 409, code: "CONCURRENT_MODIFICATION", boardVersion: board.version };
+  let unassigned = 0;
+  for (const [participantId, assignment] of board.assignments) {
+    if (assignment.groupId === null) continue;
+    if (keepLeaders && (assignment.leader || assignment.deputy)) {
+      board.assignments.set(participantId, { ...assignment, position: assignment.leader ? 0 : 1 });
+      continue;
+    }
+    if (assignment.leader || assignment.deputy) {
+      const group = board.groups.find((row) => row.groupId === assignment.groupId);
+      if (group) group.version += 1;
+    }
+    board.assignments.set(participantId, { groupId: null, leader: false });
+    board.logs.push({ participantId, from: assignment.groupId, to: null, cause: scope === "ALL" ? "GROUP_DELETED" : "MOVE", actorId });
+    unassigned += 1;
+  }
+  const deletedGroups = scope === "ALL" ? board.groups.length : 0;
+  if (scope === "ALL") board.groups = [];
+  if (unassigned === 0 && deletedGroups === 0) return { unassigned, deletedGroups, boardVersion: board.version };
+  board.version += 1;
+  return { unassigned, deletedGroups, boardVersion: board.version };
 }
 
 export function reorderGroups(eventId: string, actorId: string, body: unknown) {
@@ -866,18 +997,19 @@ export function reorderMembers(eventId: string, groupId: string, actorId: string
   return { boardVersion: board.version };
 }
 
+/**
+ * PUT …/groups/{groupId}/leaders (DEC-112): leader 0–1 (a non-member moves in at the front, a leader of another
+ * group is refused) and, with `deputyIds`, deputy 0–1 (a member, not the leader). Without it the deputy stays.
+ */
 export function setLeaders(eventId: string, groupId: string, actorId: string, body: unknown) {
   const gate = writeGate(eventId, actorId);
   if (gate) return gate;
   const record = isRecord(body) ? body : {};
   const ids = record.participantIds;
-  if (
-    !Array.isArray(ids) ||
-    !ids.every((id) => typeof id === "string") ||
-    ids.length > LEADERS_MAX ||
-    new Set(ids).size !== ids.length
-  ) {
-    return field("participantIds");
+  if (!isIdList(ids) || ids.length > LEADERS_MAX) return field("participantIds");
+  const deputyIds = record.deputyIds;
+  if (deputyIds !== undefined && (!isIdList(deputyIds) || deputyIds.length > 1 || deputyIds.some((id) => ids.includes(id)))) {
+    return field("deputyIds");
   }
   if (!isCount(record.expectedVersion)) return field("expectedVersion");
   const state = stateGate(eventId);
@@ -889,28 +1021,118 @@ export function setLeaders(eventId: string, groupId: string, actorId: string, bo
     return { status: 409, code: "CONCURRENT_MODIFICATION", version: group.version };
   }
   const people = peopleOf(eventId);
-  const notMembers = (ids as string[]).filter((id) => {
-    const person = people.find((item) => item.participantId === id);
-    return !person || !person.submitted || assignmentOf(board, id).groupId !== groupId;
-  });
-  if (notMembers.length > 0) {
-    return { status: 409, code: "CONFLICT", reason: "LEADER_NOT_MEMBER", participantIds: notMembers };
-  }
-  const wanted = new Set(ids as string[]);
-  const members = [...board.assignments].filter(([, assignment]) => assignment.groupId === groupId);
-  const changed = members.filter(([participantId, assignment]) => assignment.leader !== wanted.has(participantId));
-  if (changed.length > 0) {
-    // Clear the old leader first (one leader per group, #343).
-    changed.sort(([, a], [, b]) => Number(b.leader) - Number(a.leader));
-    for (const [participantId, assignment] of changed) {
-      assignment.leader = wanted.has(participantId);
-      board.logs.push({ participantId, from: groupId, to: groupId, cause: "LEADER", actorId });
+  const submitted = (id: string) => people.find((item) => item.participantId === id)?.submitted ?? false;
+  const members = () => [...board.assignments].filter(([, assignment]) => assignment.groupId === groupId);
+  const currentLeader = members().find(([, assignment]) => assignment.leader)?.[0] ?? null;
+  const currentDeputy = members().find(([, assignment]) => assignment.deputy)?.[0] ?? null;
+  const wantedLeader = ids[0] ?? null;
+  const wantedDeputy = deputyIds === undefined ? (currentDeputy === wantedLeader ? null : currentDeputy) : (deputyIds[0] ?? null);
+  let incoming = false;
+  if (wantedLeader !== null) {
+    const person = people.find((item) => item.participantId === wantedLeader);
+    if (!person) return { status: 404, code: "RESOURCE_NOT_FOUND" };
+    const now = assignmentOf(board, wantedLeader);
+    if (now.groupId !== groupId) {
+      if (!person.submitted) {
+        return { status: 409, code: "INVALID_STATE_TRANSITION", reason: "APPLICATION_NOT_SUBMITTED", participantIds: [wantedLeader] };
+      }
+      if (now.leader) return { status: 409, code: "CONFLICT", reason: "ALREADY_LEADER", participantIds: [wantedLeader] };
+      incoming = true;
+    } else if (!person.submitted) {
+      return { status: 409, code: "CONFLICT", reason: "LEADER_NOT_MEMBER", participantIds: [wantedLeader] };
     }
-    group.version += 1;
-    board.version += 1;
   }
-  const leaderIds = members.filter(([, assignment]) => assignment.leader).map(([participantId]) => participantId);
-  return { group: { ...group }, leaderIds, boardVersion: board.version };
+  if (wantedDeputy !== null && (assignmentOf(board, wantedDeputy).groupId !== groupId || !submitted(wantedDeputy))) {
+    return { status: 409, code: "CONFLICT", reason: "DEPUTY_NOT_MEMBER", participantIds: [wantedDeputy] };
+  }
+  if (currentLeader === wantedLeader && currentDeputy === wantedDeputy) {
+    return { group: { ...group }, leaderIds: ids, deputyIds: wantedDeputy ? [wantedDeputy] : [], boardVersion: board.version };
+  }
+  if (incoming && wantedLeader !== null) {
+    const order = memberIds(board, groupId);
+    board.logs.push({ participantId: wantedLeader, from: assignmentOf(board, wantedLeader).groupId, to: groupId, cause: "MOVE", actorId });
+    board.assignments.set(wantedLeader, { groupId, leader: false, position: 0 });
+    order.forEach((id, index) => (board.assignments.get(id)!.position = index + 1));
+  }
+  for (const [participantId, assignment] of members()) {
+    const leader = participantId === wantedLeader;
+    const deputy = participantId === wantedDeputy;
+    if (assignment.leader !== leader) board.logs.push({ participantId, from: groupId, to: groupId, cause: "LEADER", actorId });
+    if (Boolean(assignment.deputy) !== deputy) board.logs.push({ participantId, from: groupId, to: groupId, cause: "DEPUTY", actorId });
+    assignment.leader = leader;
+    assignment.deputy = deputy;
+  }
+  group.version += 1;
+  board.version += 1;
+  return { group: { ...group }, leaderIds: ids, deputyIds: wantedDeputy ? [wantedDeputy] : [], boardVersion: board.version };
+}
+
+/** POST …/groups/leaders (DEC-112): one new "N조" per person, who becomes its first member and leader. */
+export function appointLeaders(eventId: string, actorId: string, body: unknown) {
+  const gate = writeGate(eventId, actorId);
+  if (gate) return gate;
+  const record = isRecord(body) ? body : {};
+  const ids = record.participantIds;
+  if (!isIdList(ids) || ids.length === 0 || ids.length > GROUPS_MAX) return field("participantIds");
+  if (!isCount(record.expectedBoardVersion)) return field("expectedBoardVersion");
+  const state = stateGate(eventId);
+  if (state) return state;
+  const board = boardOf(eventId);
+  if (board.version !== record.expectedBoardVersion) {
+    return { status: 409, code: "CONCURRENT_MODIFICATION", boardVersion: board.version };
+  }
+  const people = peopleOf(eventId);
+  if (!ids.every((id) => people.some((person) => person.participantId === id))) return { status: 404, code: "RESOURCE_NOT_FOUND" };
+  const withdrawn = ids.filter((id) => !people.find((person) => person.participantId === id)!.submitted);
+  if (withdrawn.length > 0) {
+    return { status: 409, code: "INVALID_STATE_TRANSITION", reason: "APPLICATION_NOT_SUBMITTED", participantIds: withdrawn };
+  }
+  const leading = ids.filter((id) => assignmentOf(board, id).leader);
+  if (leading.length > 0) return { status: 409, code: "CONFLICT", reason: "ALREADY_LEADER", participantIds: leading };
+  if (board.groups.length + ids.length > GROUPS_MAX) return { status: 409, code: "CONFLICT", reason: "GROUPS_MAX" };
+  const created: GroupRow[] = [];
+  for (const id of ids) {
+    const group = { groupId: crypto.randomUUID(), name: nextGroupName(board.groups), sortOrder: board.groups.length, version: 1 };
+    board.groups.push(group);
+    created.push(group);
+    const before = assignmentOf(board, id);
+    if (before.deputy && before.groupId) {
+      const left = board.groups.find((row) => row.groupId === before.groupId);
+      if (left) left.version += 1;
+    }
+    board.logs.push({ participantId: id, from: before.groupId, to: group.groupId, cause: "MOVE", actorId });
+    board.assignments.set(id, { groupId: group.groupId, leader: true, position: 0 });
+    board.logs.push({ participantId: id, from: group.groupId, to: group.groupId, cause: "LEADER", actorId });
+  }
+  board.version += 1;
+  return { groups: created.map((group) => ({ ...group })), boardVersion: board.version };
+}
+
+function isIdList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((id) => typeof id === "string") && new Set(value).size === value.length;
+}
+
+const contactReads: { eventId: string; actorId: string; participantId: string }[] = [];
+
+/**
+ * 간단히 보기 인적사항의 연락처 (#956), shaped like GroupService.contact: board access plus
+ * PARTICIPANT_CONTACT_READ, only an active participant, one read recorded per phone sent.
+ */
+export function readContact(eventId: string, actorId: string, participantId: string) {
+  const gate = readGate(eventId, actorId);
+  if (gate) return gate;
+  const perms = permissionsFor(eventId, actorId, actorId);
+  if ("status" in perms || !perms.effective.includes("PARTICIPANT_CONTACT_READ")) return { status: 403, code: "FORBIDDEN" } as GroupFailure;
+  const person = peopleOf(eventId).find((item) => item.participantId === participantId && item.submitted);
+  if (!person) return { status: 404, code: "RESOURCE_NOT_FOUND" } as GroupFailure;
+  const phone = person.phone ?? null;
+  if (phone) contactReads.push({ eventId, actorId, participantId });
+  return { phone };
+}
+
+/** Contact reads recorded by readContact, standing in for the APPLICANT_CONTACTS_VIEWED audit rows. */
+export function groupContactReads(eventId: string) {
+  return contactReads.filter((read) => read.eventId === eventId).map((read) => ({ ...read }));
 }
 
 function readGate(eventId: string, actorId: string): GroupFailure | null {

@@ -3,11 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { isApiError } from "../api/errors";
 import { queryKeys } from "../api/queryKeys";
 import { draftRetrospective, getRetrospectiveDraftAvailable } from "../api/retrospectiveDraft";
-import { Button } from "./Button";
+import { AiCreditLine } from "./AiCreditLine";
+import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
+import { AiButton } from "./AiButton";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 
 /**
- * "초안 받기" above the retrospective editor (DEC-101). One press puts a "잘된 점 / 아쉬운 점 / 다음에는"
+ * "AI로 초안 생성" above the retrospective editor (DEC-101). One press puts a "잘된 점 / 아쉬운 점 / 다음에는"
  * draft in the editor. When the editor already has text, a dialog asks first, and "되돌리기" brings back
  * what was there before the press. Nothing is saved here: the operator still presses 저장. No key
  * on the server: no button, nothing else changes. The parent remounts this (key = saved version) so
@@ -32,7 +34,8 @@ export function RetrospectiveDraft({
   });
   const [pending, setPending] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [failure, setFailure] = useState<"failed" | "limit" | null>(null);
+  const [failure, setFailure] = useState<"failed" | "limit" | "credits" | null>(null);
+  const refreshCredits = useRefreshAiCredits(eventId);
   const [before, setBefore] = useState<string | null>(null);
 
   if (available.data !== true) return null;
@@ -47,9 +50,10 @@ export function RetrospectiveDraft({
       onReplace(text);
       setBefore((earlier) => earlier ?? current);
     } catch (error) {
-      setFailure(isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
+      setFailure(isApiError(error, "AI_CREDITS_EXHAUSTED") ? "credits" : isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
     } finally {
       setPending(false);
+      refreshCredits();
     }
   }
 
@@ -66,12 +70,13 @@ export function RetrospectiveDraft({
 
   return (
     <div className="retro-draft">
-      <Button type="button" variant="secondary" size={40} loading={pending} disabled={disabled || pending} onClick={press}>
-        초안 받기
-      </Button>
+      <AiButton type="button" variant="secondary" size={40} loading={pending} disabled={disabled || pending} onClick={press}>
+        AI로 초안 생성
+      </AiButton>
+      <AiCreditLine eventId={eventId} />
       {failure ? (
         <p className="retro-draft__line" role="alert">
-          {failure === "limit" ? "오늘은 더 받을 수 없어요." : "초안을 받지 못했어요."} 적은 내용은 그대로예요.
+          {failure === "credits" ? AI_CREDITS_EXHAUSTED_TEXT : failure === "limit" ? "오늘은 더 받을 수 없어요." : "초안을 받지 못했어요."} 적은 내용은 그대로예요.
         </p>
       ) : null}
       {before !== null ? (

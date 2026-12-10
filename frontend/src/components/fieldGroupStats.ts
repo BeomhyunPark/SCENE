@@ -11,7 +11,8 @@ export type GroupStat = {
   name: string;
   /** "94 박범현" for each leader, from the publication. */
   leaders: string[];
-  members: { item: RosterItem; leader: boolean }[];
+  /** `deputy` is the 부조장 mark (DEC-112). */
+  members: { item: RosterItem; leader: boolean; deputy: boolean }[];
   arrived: number;
   /** 미도착: not checked in and not 도착 예정 (fieldState.ts). */
   missing: RosterItem[];
@@ -32,7 +33,7 @@ export function buildGroupStats(published: PublishedGroups, roster: RosterItem[]
       const item = byId.get(member.participantId);
       if (!item || placed.has(item.participantId)) return [];
       placed.add(item.participantId);
-      return [{ item, leader: member.leader }];
+      return [{ item, leader: member.leader, deputy: member.deputy }];
     });
     return stat(
       group.groupId,
@@ -45,7 +46,7 @@ export function buildGroupStats(published: PublishedGroups, roster: RosterItem[]
     ...stats.filter((group) => group.missing.length > 0),
     ...stats.filter((group) => group.missing.length === 0),
   ];
-  const rest = roster.filter((item) => !placed.has(item.participantId)).map((item) => ({ item, leader: false }));
+  const rest = roster.filter((item) => !placed.has(item.participantId)).map((item) => ({ item, leader: false, deputy: false }));
   if (rest.length > 0) ordered.push(stat(NO_GROUP, "조 없음", [], rest));
   return ordered;
 }
@@ -81,6 +82,15 @@ export function pendingFor(item: RosterItem, byTarget: Map<string, PendingReques
     }),
   );
   if (manual) return manual;
+  const depart = byTarget.get(targetOf({ kind: "depart", mode: "MANUAL", participantId: item.participantId, name: "" }));
+  if (depart) return depart;
+  const departureId = item.departure?.departureId;
+  if (departureId) {
+    const undo = byTarget.get(
+      targetOf({ kind: "cancel-departure", departureId, participantId: item.participantId, name: "", reason: "" }),
+    );
+    if (undo) return undo;
+  }
   if (!item.checkIn) return undefined;
   return byTarget.get(
     targetOf({

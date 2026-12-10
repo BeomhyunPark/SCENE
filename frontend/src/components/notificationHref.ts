@@ -15,6 +15,8 @@ const ROUTES: Record<string, (eventId: string, targetId: string) => string> = {
   LIFECYCLE_OVERRIDE: (eventId) => `/events/${eventId}`,
   STAFF_NOTICE_PUBLISHED: (eventId, id) => `/events/${eventId}/notices/${id}`,
   STAFF_NOTICE_UPDATED: (eventId, id) => `/events/${eventId}/notices/${id}`,
+  // #834: someone made me an assignee of this task.
+  TASK_ASSIGNED: (eventId, id) => `/events/${eventId}/tasks/${id}`,
 };
 
 /** Where a notification opens, or null when the screen cannot open it. */
@@ -22,4 +24,11 @@ export function notificationHref(eventId: string, item: OperatorNotification): s
   const route = Object.hasOwn(ROUTES, item.kind) ? ROUTES[item.kind] : undefined;
   if (!route || !item.target.id) return null;
   return route(eventId, item.target.id);
+}
+
+/** Navigation state of a notification opened from 알림 (#859): the 신청 상세 scrolls to what changed. */
+export const FROM_NOTIFICATION = { notification: true } as const;
+
+export function cameFromNotification(state: unknown): boolean {
+  return typeof state === "object" && state !== null && (state as { notification?: unknown }).notification === true;
 }

@@ -1,0 +1,84 @@
+package app.scene.event.trash;
+
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Tables cleared when a trashed event is deleted for good, children before parents so no foreign
+ * key blocks a delete. Every table with an {@code event_id} column is either here or in {@link
+ * #KEPT}; {@code EventTrashHttpIT} checks that against the live schema so a new table cannot be
+ * forgotten.
+ */
+final class EventPurge {
+
+  static final List<String> TABLES =
+      List.of(
+          // Applications and the form they answer.
+          "answers",
+          "application_operations",
+          "application_status_logs",
+          "application_seen_revisions",
+          "applications",
+          "fields",
+          "forms",
+          // Check-in, departure, groups, rooms, rides.
+          "departure_logs",
+          "departures",
+          "checkin_logs",
+          "checkins",
+          "group_assignment_logs",
+          "group_assignments",
+          "groups",
+          "group_boards",
+          "group_publications",
+          "room_assignment_logs",
+          "room_assignments",
+          "rooms",
+          "room_boards",
+          "room_publications",
+          "ride_assignment_logs",
+          "ride_assignments",
+          "rides",
+          "ride_boards",
+          "ride_publications",
+          // Tasks before the operators they are assigned to.
+          "task_assignees",
+          "task_checklist_items",
+          "tasks",
+          "event_user_permissions",
+          "event_users",
+          "event_invitations",
+          "owner_transfers",
+          // Participants and what points at them.
+          "event_survey_responses",
+          "event_surveys",
+          "notifications",
+          "privacy_logs",
+          "participant_push_subscriptions",
+          "participant_sessions",
+          "participant_access",
+          "participants",
+          // Everything else that hangs off the event.
+          "event_entry_codes",
+          "event_lifecycle_transitions",
+          "event_participant_settings",
+          "event_privacy_cleanups",
+          "event_retrospectives",
+          "event_roster_sheets",
+          "notice_boards",
+          "notices",
+          "operator_notices",
+          "participant_feed_versions",
+          "schedule_boards",
+          "schedule_items",
+          "schedule_publications",
+          "schedule_slot_dismissals");
+
+  /**
+   * Kept after the purge, with no foreign key to the event: the audit trail (it never holds names
+   * or phone numbers) and AI credit usage, which is billed to the organization.
+   */
+  static final Set<String> KEPT = Set.of("audit_logs", "ai_usage");
+
+  private EventPurge() {}
+}

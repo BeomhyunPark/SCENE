@@ -1,4 +1,4 @@
-// Real click check for #822 (DEC-111) against a local backend (local profile, fake Kakao because
+// Real click check for #822 (DEC-120) against a local backend (local profile, fake Kakao because
 // scene.kakao.* is empty) and Vite with VITE_API_MOCK=0. The event and form are made through the
 // HTTP API; the participant's Kakao apply, Kakao sign-in on another browser, the path without Kakao,
 // the withdraw text and the operator's birth-date reset are clicked. Every screenshot is 390 wide.
@@ -34,11 +34,9 @@ const op = await context();
 await api(op, "POST", "/api/v1/operator/auth/login", { userId: OWNER });
 const spaces = await api(op, "GET", "/api/v1/operator/spaces");
 const spaceId = (spaces.items ?? spaces)[0].spaceId;
-const { eventId } = await api(op, "POST", `/api/v1/operator/spaces/${spaceId}/events`, { name: "카카오 확인 수련회" });
-sql(`UPDATE events SET start_date = '2027-01-22', end_date = '2027-01-24' WHERE id = '${eventId}'`);
+const { eventId } = await api(op, "POST", `/api/v1/operator/spaces/${spaceId}/events`, { name: "카카오 확인 수련회", startDate: "2027-01-22", endDate: "2027-01-24" });
 const { formId } = await api(op, "POST", `/api/v1/operator/events/${eventId}/forms`, {});
-const lifecycle = await api(op, "GET", `/api/v1/operator/events/${eventId}/lifecycle`);
-await api(op, "POST", `/api/v1/operator/events/${eventId}/activate`, { expectedLifecycleVersion: lifecycle.lifecycleVersion ?? 0 });
+// Applications open in a DRAFT event (DEC-111 §2); the event is not started.
 await api(op, "PATCH", `/api/v1/operator/events/${eventId}/forms/${formId}`, { acceptingApplications: true, acceptingEdits: true });
 const { code } = await api(op, "GET", `/api/v1/operator/events/${eventId}/entry`);
 note(`event ${eventId} form ${formId} 짧은 주소 /e/${code}`);

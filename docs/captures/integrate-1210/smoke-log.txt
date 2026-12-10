@@ -1,0 +1,11 @@
+OK   현장 운영(도착) 열기 + 체크인
+OK   현장 운영 떠남 모드 + 떠남 기록
+OK   인쇄본(조별) 열기
+OK   차량 배정판 열기
+OK   새 행사 만들기에서 지난 행사 고르기
+OK   설문 열기(행사 종료 뒤)
+before: participants=1 event_survey_responses=1 departures=1 departure_logs=1 ride_assignments=1 checkins=1 event_surveys=1 rides=1
+OK   행사 설정 → 개인정보 삭제 실행
+after:  participants=0 event_survey_responses=0 departures=0 departure_logs=0 ride_assignments=0 checkins=0 event_surveys=1 rides=1
+OK   390 인쇄본·차량
+console/page/5xx errors: 0

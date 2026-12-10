@@ -9,7 +9,7 @@ type Issued = {
   participantId: string;
   /** Digits of the phone: one phone is one participant in an event (DEC-078 §1). */
   phoneKey: string;
-  /** DEC-111: the Kakao member number of a Kakao applicant, else null. */
+  /** DEC-120: the Kakao member number of a Kakao applicant, else null. */
   kakao: string | null;
   /** Mock only: the birth date is kept in memory to compare. The server keeps a bcrypt hash. */
   birthDate: string | null;
@@ -199,7 +199,7 @@ export function resetParticipantStore(): void {
 
 export type Submitted = { applicationId: string; participantId: string; revision: number; revised: boolean; restored?: boolean };
 
-/** DEC-111 §5: eight digits of a real day from 1900-01-01 to today. */
+/** DEC-120 §5: eight digits of a real day from 1900-01-01 to today. */
 export function birthDateAccepted(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{8}$/.test(value)) return false;
   const year = Number(value.slice(0, 4));
@@ -256,7 +256,7 @@ export function submitPublicApplication(
     return { status: 400, code: "APPLICATION_VALIDATION_FAILED" };
   }
   const phoneKey = phone.replace(/\D/g, "");
-  // DEC-111: the mock has no Kakao; `kakao: true` stands for one Kakao account per phone.
+  // DEC-120: the mock has no Kakao; `kakao: true` stands for one Kakao account per phone.
   const kakao = isRecord(body) && body.kakao === true ? `mock-kakao-${phoneKey}` : null;
   const birthDate = isRecord(body) ? body.birthDate : undefined;
   if (!kakao && !birthDateAccepted(birthDate)) return { status: 400, code: "VALIDATION_FAILED" };
@@ -337,7 +337,7 @@ function keepShown(fields: FormField[], answers: StoredAnswer[]): StoredAnswer[]
   return out;
 }
 
-/** DEC-111 §5: name, phone and birth date. Any wrong part is the same 401; five in a row lock the phone. */
+/** DEC-120 §5: name, phone and birth date. Any wrong part is the same 401; five in a row lock the phone. */
 export function openParticipantSession(eventId: string, body: unknown): ParticipantFailure | null {
   const event = eventById(eventId);
   if (!event) return { status: 404, code: "RESOURCE_NOT_FOUND" };
@@ -501,7 +501,7 @@ export function operatorAddParticipant(
   return { applicationId: row.applicationId, participantId: row.participantId, revision: 1 };
 }
 
-/** "생년월일로 들어오게 하기" (DEC-111 §8): the date replaces the Kakao link; the session ends. */
+/** "생년월일로 들어오게 하기" (DEC-120 §8): the date replaces the Kakao link; the session ends. */
 export function setParticipantBirthDate(eventId: string, participantId: string, birthDate: string): boolean {
   const row = issued.find((item) => item.eventId === eventId && item.participantId === participantId);
   if (!row) return false;

@@ -21,7 +21,7 @@ import { RetryButton } from "./RetryButton";
 
 /**
  * 참가자 직접 추가 (DEC-088 §3, A12 #462): an operator adds a person who did not apply, also after
- * applications close and at the 현장 desk. With a birth date (optional, DEC-111 §8) the person signs
+ * applications close and at the 현장 desk. With a birth date (optional, DEC-120 §8) the person signs
  * in at the event address with name, phone and that date; it is stored as a hash and never shown.
  */
 export function EventParticipantAdd() {
@@ -129,7 +129,7 @@ function AddForm({
       fields={fields}
       initial={{}}
       // One line, as O04-A01 (#497, #483 제안 16). (필수) on 이름·전화 says the rest may stay empty, and the
-      // consent line and the optional birth date (DEC-111 §8) sit under the questions.
+      // consent line and the optional birth date (DEC-120 §8) sit under the questions.
       lead={<p>신청하지 않은 사람을 운영자가 명단에 넣어요.</p>}
       after={
         <>

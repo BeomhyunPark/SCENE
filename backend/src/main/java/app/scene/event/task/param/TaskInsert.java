@@ -1,6 +1,7 @@
 package app.scene.event.task.param;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.UUID;
 
 /** Values for one new task row. Status and version are fixed in the statement. */
@@ -10,25 +11,31 @@ public final class TaskInsert {
   private final UUID spaceId;
   private final UUID eventId;
   private final String title;
-  private final UUID assigneeUserId;
   private final LocalDate startDate;
   private final LocalDate dueDate;
+  private final LocalTime startTime;
+  private final LocalTime dueTime;
+  private final String description;
 
   private TaskInsert(
       UUID id,
       UUID spaceId,
       UUID eventId,
       String title,
-      UUID assigneeUserId,
       LocalDate startDate,
-      LocalDate dueDate) {
+      LocalDate dueDate,
+      LocalTime startTime,
+      LocalTime dueTime,
+      String description) {
     this.id = id;
     this.spaceId = spaceId;
     this.eventId = eventId;
     this.title = title;
-    this.assigneeUserId = assigneeUserId;
     this.startDate = startDate;
     this.dueDate = dueDate;
+    this.startTime = startTime;
+    this.dueTime = dueTime;
+    this.description = description;
   }
 
   public static TaskInsert of(
@@ -36,10 +43,13 @@ public final class TaskInsert {
       UUID spaceId,
       UUID eventId,
       String title,
-      UUID assigneeUserId,
       LocalDate startDate,
-      LocalDate dueDate) {
-    return new TaskInsert(id, spaceId, eventId, title, assigneeUserId, startDate, dueDate);
+      LocalDate dueDate,
+      LocalTime startTime,
+      LocalTime dueTime,
+      String description) {
+    return new TaskInsert(
+        id, spaceId, eventId, title, startDate, dueDate, startTime, dueTime, description);
   }
 
   public UUID getId() {
@@ -58,15 +68,23 @@ public final class TaskInsert {
     return title;
   }
 
-  public UUID getAssigneeUserId() {
-    return assigneeUserId;
-  }
-
   public LocalDate getStartDate() {
     return startDate;
   }
 
   public LocalDate getDueDate() {
     return dueDate;
+  }
+
+  public LocalTime getStartTime() {
+    return startTime;
+  }
+
+  public LocalTime getDueTime() {
+    return dueTime;
+  }
+
+  public String getDescription() {
+    return description;
   }
 }

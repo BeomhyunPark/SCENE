@@ -96,6 +96,20 @@ public class RosterSheetService {
     return stored(spaceId, eventId);
   }
 
+  /**
+   * The checks of a change, without one (#856 시트 AI 채팅): 404 → 403 without {@code
+   * PARTICIPANT_WRITE} → 409 once the event is ENDED or ARCHIVED. Returns the space.
+   */
+  @Transactional(readOnly = true)
+  public UUID openForWrite(UUID actorId, UUID eventId) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    if (!allows(opened, actorId, Permission.PARTICIPANT_WRITE)) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    EventWriteGuard.requireDataOpen(opened.location().lifecycleStatus());
+    return opened.location().spaceId();
+  }
+
   private RosterSheet stored(UUID spaceId, UUID eventId) {
     RosterSheetRow row = sheets.find(spaceId, eventId).orElse(null);
     if (row == null) {

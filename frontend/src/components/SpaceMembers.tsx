@@ -20,6 +20,11 @@ import { formatSubmittedAt, spaceRoleLabel } from "./eventFormat";
 import { SpacePage } from "./SpacePage";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
+import { PlusIcon } from "./Icon";
+import { LastActive } from "./LastActive";
+
+/** The organization menu has no event updates loop, so the list reads itself again once a minute. */
+const MEMBER_REFRESH_MS = 60_000;
 
 /**
  * 조직 › 멤버 tab (#376, #625): the member list (#362) and, for OWNER and ADMIN, invitations. It is
@@ -50,6 +55,7 @@ function MembersBody({ spaceId, spaceName, canInvite }: { spaceId: string; space
         action={
           canInvite ? (
             <Button type="button" variant="primary" size={32} className="event-home__head-action" onClick={() => setInviting(true)}>
+              <PlusIcon />
               멤버 초대
             </Button>
           ) : null
@@ -80,6 +86,8 @@ function Members({ spaceId, action }: { spaceId: string; action: ReactNode }) {
   const members = useQuery({
     queryKey: queryKeys.spaceMembers(spaceId),
     queryFn: ({ signal }) => listSpaceMembers(spaceId, signal),
+    // Last activity (#955) on an open screen. Paused while the tab is hidden.
+    refetchInterval: MEMBER_REFRESH_MS,
   });
   return (
     <section className="space-settings__card event-home__applicants space-members" aria-label="멤버">
@@ -103,6 +111,7 @@ function Members({ spaceId, action }: { spaceId: string; action: ReactNode }) {
               <span className="event-home__member-main space-members__main">
                 <span className="event-home__applicant-name">{item.displayName}</span>
                 {item.email ? <span className="event-home__member-sub">{item.email}</span> : null}
+                <LastActive at={item.lastActiveAt} />
               </span>
               <span className="event-home__member-role space-members__role">{spaceRoleLabel(item.role)}</span>
             </li>
@@ -276,9 +285,14 @@ function SpaceInvitations({
   });
   const pending = resend.isPending || revoke.isPending;
   const count = invitations.data?.page.totalItems ?? 0;
+  // 빈 상태는 박스 없이 한 줄이다 (#485). 운영자 화면과 같다.
+  const empty = invitations.data !== undefined && invitations.data.items.length === 0 && !issued;
 
   return (
-    <section className="space-settings__card event-home__apply" aria-labelledby="space-pending-title">
+    <section
+      className={`${empty ? "" : "space-settings__card "}event-home__apply`}
+      aria-labelledby="space-pending-title"
+    >
       <IssuedInvitationNotice issued={issued} />
       <div className="event-home__applicants-head">
         <h2 id="space-pending-title" className="space-settings__title">

@@ -90,12 +90,13 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `INVITATION_EMAIL_MISMATCH` | 403 | 검증된 세션 이메일과 초대 이메일이 다르다 |
 | `VALIDATION_FAILED` | 400 | 본문, 쿼리, 경로 형식이 계약과 다르다 |
 | `APPLICATION_VALIDATION_FAILED` | 400 | 공개 신청 답변이 계약과 다르다 |
+| `SURVEY_CLOSED` | 409 | 열려 있지 않은 설문에 참가자가 답을 낼 때 (DEC-116) |
 | `FIELD_LOCKED` | 409 | 신청이 들어온 신청서에서 질문 유형·보기 제거·표시 조건·질문 삭제를 막는다 (DEC-068) |
-| `EVENT_PERIOD_LOCKED` | 409 | 신청이 들어온 행사의 기간을 바꾸려 한다 (DEC-092) |
-| `PARTICIPANT_LOGIN_FAILED` | 401 | 참가자의 이름·전화번호·생년월일이 맞지 않는다. 무엇이 틀렸는지 구분하지 않는다 (DEC-078, DEC-111) |
+| `EVENT_PERIOD_LOCKED` | 409 | 신청이 들어온 행사의 기간을 바꾸려 한다 (DEC-092). 날짜 옮기기는 `reason`(`NO_PERIOD`·`DAYS_CHANGED`)을 붙인다 (#916) |
+| `PARTICIPANT_LOGIN_FAILED` | 401 | 참가자의 이름·전화번호·생년월일이 맞지 않는다. 무엇이 틀렸는지 구분하지 않는다 (DEC-078, DEC-120) |
 | `PARTICIPANT_LOGIN_LOCKED` | 429 | 그 전화번호로 연속 5번 틀려 잠겼다. `retryAfterSeconds` |
-| `APPLICATION_ALREADY_EXISTS` | 409 | 같은 전화번호의 신청이 이미 있고 생년월일이 맞지 않거나, 다른 카카오·생년월일로 낸 신청이다 (DEC-111 §4) |
-| `EDITS_CLOSED` | 409 | 신청 수정을 받지 않는다(스위치가 꺼졌거나, 행사가 `ACTIVE`가 아니거나, 행사 종료일이 지났다, DEC-109) |
+| `APPLICATION_ALREADY_EXISTS` | 409 | 같은 전화번호의 신청이 이미 있고 생년월일이 맞지 않거나, 다른 카카오·생년월일로 낸 신청이다 (DEC-120 §4) |
+| `EDITS_CLOSED` | 409 | 신청 수정을 받지 않는다(스위치가 꺼졌거나, 행사가 끝났거나(`ENDED`·`ARCHIVED`), 행사 종료일이 지났다, DEC-109·DEC-111) |
 | `PAGE_SIZE_EXCEEDED` | 400 | `size`가 100을 넘는다 |
 | `RESOURCE_NOT_FOUND` | 404 | 행사가 없거나, 테넌트 밖에 있거나, 그 사람에게 존재를 보여 주지 않는다 |
 | `FORM_NOT_FOUND` | 404 | 그 행사의 신청서가 아니다 |
@@ -107,7 +108,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `INVITATION_SUPERSEDED` | 410 | 다시 보낸 초대로 이전 토큰은 쓸 수 없다 |
 | `CONCURRENT_MODIFICATION` | 409 | `expectedLifecycleVersion`·`expectedVersion`이 현재와 다르거나, 조 배정의 `fromGroupId`가 지금 조와 다르다 |
 | `INVALID_STATE_TRANSITION` | 409 | 현재 행사 상태에서 그 전이를 할 수 없다 |
-| `CONFIRMATION_REQUIRED` | 409 | 종료나 보관 전, 미배정자가 있는 조 공개 전, 다른 미공개 변경이 있는 일정 저장하고 바로 공개 전에 경고 확인이 필요하다 |
+| `CONFIRMATION_REQUIRED` | 409 | 종료나 보관 전, 미배정자가 있는 조 공개 전, 다른 미공개 변경이 있는 일정 저장하고 바로 공개 전, 체크인이 있는 행사의 날짜 옮기기 전(#916)에 경고 확인이 필요하다 |
 | `EVENT_ARCHIVED` | 409 | 보관된 행사에서는 그 변경을 할 수 없다 |
 | `INVITATION_ALREADY_ACCEPTED` | 409 | 다른 사용자가 이미 초대를 수락했다 |
 | `TASK_VERSION_CONFLICT` | 409 | 완료·다시 열기에서 `version`이 현재와 다르다 |
@@ -333,17 +334,107 @@ curl -sS \
 | `name` | 선택. 규칙은 만들기와 같다 |
 | `startDate`, `endDate` | 선택. 보낼 때는 둘 다 `YYYY-MM-DD`로 같이 보낸다. 하나만 있거나 `null`이거나 형식이 틀리면 `400`이고 필드는 그 키다(시작일이 없으면 `startDate`, 종료일이 없으면 `endDate`). 종료일이 시작일보다 앞이면 `endDate`. 기간은 지우지 않는다 |
 | `place` | 선택. 만들기와 같다. `null`이나 빈 글은 장소를 지운다 |
+| `confirmCheckInReset` | 선택 boolean. 아래 "진행 중 행사의 시작일을 미룰 때"의 확인이다. boolean이 아니면 `400`. 이것만 보내면 필드 `name`이다 |
 | 그 밖의 키 | `400`이고 필드는 그 키다. `eventType`, `lifecycleStatus`도 그렇다. 빈 본문 `{}`는 필드 `name`이다 |
 
-보내지 않은 값은 그대로다. 성공 `200`은 상세와 같다. 유형, `lifecycleStatus`, `lifecycleVersion`은 그대로다.
+보내지 않은 값은 그대로다. 성공 `200`은 상세와 같다. 유형은 그대로다. `lifecycleStatus`, `lifecycleVersion`은 아래 경우에만 바뀐다.
 
 **기간이 바뀔 때**(지금 기간과 다를 때만):
 
-- 그 행사 신청서에 `SUBMITTED`·`WITHDRAWN` 신청이 있으면(DEC-068 잠금과 같은 기준) `409 EVENT_PERIOD_LOCKED`이고 아무것도 저장하지 않는다. 같은 기간을 다시 보내거나 이름·장소만 바꾸는 것은 된다.
+- 그 행사 신청서에 `SUBMITTED`·`WITHDRAWN` 신청이 있으면(DEC-068 잠금과 같은 기준) `409 EVENT_PERIOD_LOCKED`이고 아무것도 저장하지 않는다. 같은 기간을 다시 보내거나 이름·장소만 바꾸는 것은 된다. 예외(#907): 시작일·종료일이 **둘 다 비어 있는** 행사에 **처음** 날짜를 넣는 것은 신청이 있어도 저장한다. 신청서에 설정이 이미 있거나 날짜가 하나만 있으면 그대로 잠긴다. 신청을 받던 도중 처음 넣은 기간부터는 다시 잠긴다. 일수가 같은 이동은 `POST …/shift-dates`로 한다(#916).
 - 신청서 설정이 있으면 새 기간이 10일 이하여야 한다(`400`, 필드 `endDate`).
 - 같은 트랜잭션에서 신청서 설정을 새 기간으로 다시 저장한다(`PUT …/forms/{formId}/setup`과 같은 규칙, 권한은 `EVENT_UPDATE`로 충분하다). 저장된 선택은 그대로이고 일차 표만 새 일수에 맞춘다: 첫날·마지막 날은 그대로, 가운데 날은 자리대로, 새 가운데 날은 마지막 가운데 날을 따른다(없으면 세 끼와 집회). 하루짜리로 줄거나 하루짜리에서 늘면 추천 표에서 시작한다. `setup.generatedFor`가 새 기간이 되고, 자동 질문과 일정표 식사·집회 칸이 DEC-070 §2·DEC-090대로 따라온다.
 - 일정표 항목은 일차로 저장돼 있어 날짜만 옮겨 간다. 새 마지막 날 뒤의 운영자 항목은 `outOfPeriod: true`이고, 그대로면 공개가 `409 CONFLICT`(`ITEMS_OUT_OF_PERIOD`)다.
 - 참가자 피드 버전 `schedule`이 오른다. 이름·기간·장소 중 무엇이 바뀌어도 `home`이 오른다.
+
+**진행 중 행사의 시작일을 미룰 때**([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §7, 사용자 결정 2026-12-10): `ACTIVE` 행사의 시작일이 바뀌고 새 시작일이 오늘(Asia/Seoul)보다 뒤면, 같은 트랜잭션에서
+
+- 상태가 `DRAFT`가 되고 `lifecycleVersion`이 1 오른다(응답의 `lifecycleStatus`·`lifecycleVersion`이 새 값). 신청서 스위치와 기간은 그대로다. 행사 첫날에 다시 [운영 시작](#post-apiv1operatoreventseventidactivate)을 누른다.
+- 그 행사의 체크인이 모두 취소된다([체크인](#post-apiv1operatoreventseventidcheck-ins) "행사 날짜가 바뀌어 모두 취소될 때"). 취소될 체크인이 1명 이상이면 본문에 `"confirmCheckInReset": true`가 있어야 하고, 없으면 아무것도 저장하지 않고 `409 CONFIRMATION_REQUIRED`, 확장 필드 `checkedInCount`다. 체크인이 없으면 확인 없이 저장된다.
+- audit `EVENT_RETURNED_TO_DRAFT`, detail `{"cause":"START_DATE_MOVED","startDate":{"from","to"},"cancelledCheckIns":N}`.
+
+종료일만 바꾸거나 시작일이 오늘 이하로 남는 저장, `DRAFT` 행사의 저장은 상태·체크인과 무관하다. 판정은 `event/lifecycle/DraftReturn` 한 곳이고 [날짜 옮기기](#post-apiv1operatoreventseventidshift-dates)도 같은 클래스를 부른다.
+
+### `POST /api/v1/operator/events/{eventId}/shift-dates`
+
+신청이 들어온 뒤에도 일수가 같으면 행사 날짜를 통째로 옮긴다(#916, DEC-092 Follow-up 2026-12-10). 유효한 `EVENT_UPDATE`가 필요하다. 신청이 없는 행사에도 쓸 수 있다.
+
+```json
+{ "startDate": "2027-02-26" }
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| `startDate` | 필수. `YYYY-MM-DD`. 없거나 형식이 틀리면 `400`, 필드 `startDate` |
+| `confirmCheckInReset` | 선택 불리언(없으면 `false`). 지금 체크인된 사람이 있으면 `true`여야 한다. 불리언이 아니면 `400`, 필드 `confirmCheckInReset` |
+| `endDate` | 선택. 보내면 `startDate`와 지금 일수로 계산한 종료일과 같아야 한다. 다르면 `409 EVENT_PERIOD_LOCKED`, `reason: "DAYS_CHANGED"`. 형식이 틀리면 `400`, 필드 `endDate` |
+| 그 밖의 키 | `400`이고 필드는 그 키다 |
+
+성공 `200`은 행사 상세(`GET …/events/{eventId}`)와 같다. 종료일은 `startDate` + (지금 일수 − 1)일이다. 같은 시작일이면 아무것도 바꾸지 않고 `200`이다.
+
+거절(아무것도 저장하지 않는다):
+
+| 경우 | 응답 |
+| --- | --- |
+| 행사가 `ENDED`·`ARCHIVED` | `409 EVENT_ENDED`·`EVENT_ARCHIVED` |
+| 지금 시작일이나 종료일이 없다 | `409 EVENT_PERIOD_LOCKED`, `reason: "NO_PERIOD"`. 처음 날짜는 `PATCH`로 넣는다 |
+| `endDate`가 같은 일수가 아니다 | `409 EVENT_PERIOD_LOCKED`, `reason: "DAYS_CHANGED"` |
+| 지금 체크인된 사람이 있고 `confirmCheckInReset`이 `true`가 아니다 | `409 CONFIRMATION_REQUIRED`, 확장 필드 `checkedInCount` |
+
+한 트랜잭션에서 아래를 모두 하거나 하나도 하지 않는다. 행사 행과 신청서 행을 잠근다. 공개 신청·재신청·참가자 수정은 신청서 행을 공유 잠금으로 잡아 이동과 겹치지 않는다.
+
+- 행사 기간을 새 기간으로 저장한다.
+- 신청서 설정이 있으면 일차 표를 그대로 두고 새 기간으로 다시 저장한다(`PATCH` 기간 변경과 같은 길, 신청이 있어도 된다). `setup.generatedFor`, 자동 질문의 날짜 문구·보기 이름·묶음, 도착·출발 시각 질문의 `min`·`max`가 새 날짜가 된다. 운영자가 고친 글은 그대로다. 일정표 항목·식사·집회 칸·일차 답(`opt_d{n}…`, `opt_n{n}`)은 일차로 저장돼 그대로다.
+- 지금 `CHECKED_IN`인 체크인을 모두 데스크 취소와 같은 방식으로 취소한다: 사유 "행사 날짜 변경", `checkin_logs` `CANCELLED`(키 `reset:<uuid>`), 감사 `CHECKIN_CANCELLED`. 지우지 않는다. 새 날짜에 다시 체크인할 수 있다.
+- 현재 신청(`SUBMITTED`·`WITHDRAWN`)의 자동 질문 `ARRIVAL_AT`·`DEPARTURE_AT` 답 `dateTime`을 같은 일수만큼 옮긴다(시각은 그대로). 지난 판(`SUPERSEDED`)의 답, 수정 이력, 직접 만든 날짜 질문의 답과 범위, 신청 기간(`opensAt`·`closesAt`), 준비 업무 날짜는 옮기지 않는다. 종료일 뒤 신청·수정 닫힘, 참가자 세션 끝, 체크인 창은 종료일에서 계산되어 저절로 따라간다.
+- `SUBMITTED` 신청이 있는 참가자에게 알림 `SCHEDULE_CHANGED`(대상 `SCHEDULE`) "행사 날짜가 바뀌었어요" · "2월 26일 (금) ~ 2월 28일 (일)"을 만든다. 웹 푸시도 이 종류를 따른다.
+- 참가자 피드 `home`·`schedule`이 오른다.
+- `ACTIVE` 행사의 새 시작일이 오늘(Asia/Seoul)보다 뒤면 `DRAFT`로 돌아가고 `lifecycleVersion`이 1 오르며 audit `EVENT_RETURNED_TO_DRAFT`가 남는다([행사 `PATCH`](#patch-apiv1operatoreventseventid)의 "진행 중 행사의 시작일을 미룰 때"와 같다, DEC-111 §7). 응답의 `lifecycleStatus`가 새 값이다. 체크인 확인은 위의 `confirmCheckInReset` 하나다.
+- 감사 로그 `EVENT_DATES_SHIFTED`: `fromStartDate`, `fromEndDate`, `startDate`, `endDate`, `shiftDays`(옮긴 날 수, 당기면 음수), `movedAnswers`, `notified`, `cancelledCheckIns`. 행사 기록(`GET …/history`)에 `kind: "EVENT_DATES_SHIFTED"`, 묶음 `PUBLICATION`, `changedFields: ["2027-01-22~2027-01-24", "2027-02-26~2027-02-28"]`(전, 후)로 한 줄 보인다.
+
+### `POST /api/v1/operator/events/{eventId}/copies`
+
+지난 행사(`{eventId}`, 원본)의 설정을 가져와 같은 조직에 새 행사를 만든다(#965, DEC-115). 새 행사는 `DRAFT`이고 신청을 받지 않는 상태로 시작한다.
+
+```json
+{ "name": "2028 겨울 수련회", "startDate": "2028-01-21", "endDate": "2028-01-23", "place": "새 수련원", "eventType": "RETREAT", "groups": true, "rooms": false }
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| `name` | 필수. 행사 만들기와 같다(1–200자) |
+| `startDate`, `endDate` | 필수 `YYYY-MM-DD`. 가져온 날짜가 이 기간으로 옮겨 가므로 비울 수 없다. 없거나 형식이 틀리면 `400`(필드 그 키), 종료일이 시작일보다 앞이면 `400`(필드 `endDate`). 원본에 신청서 설정이 있고 새 기간이 설정 카드 한도(DEC-070, 최대 일수)를 넘으면 `400`(필드 `endDate`) |
+| `place`, `eventType` | 선택. 행사 만들기와 같다. 원본 값을 저절로 쓰지 않는다(화면이 원본 값으로 채워 보낸다) |
+| `groups`, `rooms` | 선택 불리언(없으면 `false`). `true`면 조 이름·순서, 방(이름·위치·정원·성별)을 가져온다. 배정은 가져오지 않는다 |
+| 그 밖의 키 | `400`이고 필드는 그 키다 |
+
+권한: 원본을 읽을 수 있고(유효한 `EVENT_READ`, 또는 조직의 모든 행사를 보는 OWNER·ADMIN) 그 조직에서 행사를 만들 수 있는 사람(활성 조직 OWNER·ADMIN, DEC-077). 원본을 볼 수 없으면 `404 RESOURCE_NOT_FOUND`(휴지통 행사 포함), 볼 수 있지만 행사를 만들 수 없으면 `403 FORBIDDEN`. 플랜 한도는 행사 만들기와 같다(`PLAN_LIMIT_REACHED`). 원본의 상태는 묻지 않는다(`ENDED`·`ARCHIVED`도 된다). 원본의 개인정보가 지워졌어도 설정은 가져온다(설정 표만 읽는다).
+
+성공 `201`은 새 행사의 상세(`GET …/events/{eventId}`와 같은 모양)다. `Location` 헤더는 없다. 만든 사람이 새 행사의 OWNER가 되고 조직 알림 "행사를 만들었어요"가 행사 만들기와 같이 남는다.
+
+한 트랜잭션에서 아래를 모두 하거나 하나도 하지 않는다. 원본은 바뀌지 않는다.
+
+| 가져오는 것 | 방법 |
+| --- | --- |
+| 신청서 | 설정 카드, 질문 전부(시스템·자동·직접 만든 질문, 9종, 보기, 조건부 표시, 숨김, 순서), 완료 안내. 질문은 새 id를 받고 `showWhen`(질문·보기)의 `fieldId`도 새 id를 가리킨다. 그 뒤 설정을 새 기간으로 다시 저장한다(`PATCH` 기간 변경과 같은 길): 일차 표가 새 일수에 맞춰지고 날짜 문구·묶음·`generatedFor`·도착 시각 범위가 새 날짜가 된다. `acceptingApplications`는 `false`, `acceptingEdits`는 기본값, 신청 기간(`opensAt`·`closesAt`)은 비운다 |
+| 일정표 작업본 | 항목은 일차로 저장되므로 그대로 새 기간에 놓인다. 새 기간보다 뒤 일차의 항목은 가져오지 않는다. 신청서 설정을 다시 저장할 때 식사·집회 칸이 설정 저장과 같이 맞춰진다(DEC-090). 직접 지운 식사·집회 칸 기록도 가져온다. 항목 `version`은 1, 작성자는 복사한 사람이다. 공개본은 가져오지 않는다(새 행사에는 공개가 없다) |
+| 준비 업무 | 취소(`CANCELLED`)를 뺀 업무의 제목·설명·날짜·시각과 체크 항목. 상태는 `TODO`, 담당자·완료 정보는 비우고 체크 항목은 모두 풀린다. 날짜는 두 시작일의 차이만큼 옮긴다. 원본에 시작일이 없으면 날짜·시각을 비운다 |
+| 조(선택) | 이름과 순서. 조원·조장·공개본은 없다 |
+| 방(선택) | 이름·위치·정원·성별 보기와 순서. 배정·공개본은 없다 |
+
+가져오지 않는 것: 참가자·참가자 세션·입장 코드, 신청·답·운영 메모, 체크인, 조·방 배정과 공개본, 일정 공개본, 공지, 알림, 회고, 감사 로그·행사 기록, 운영 멤버·초대·개인 권한, 참가 현황 시트, 참가자 화면 설정(`event_participant_settings`). 차량(목록·배정·공개본)과 설문(문항·응답), 떠남 기록도 가져오지 않는다(DEC-115 §4).
+
+감사 로그 `EVENT_COPIED`(새 행사): `sourceEventId`, `fields`, `scheduleItems`, `tasks`, `groups`, `rooms`(가져온 수). 행사 기록(`GET …/history`)에는 보이지 않는다.
+
+### 행사 휴지통 (#888)
+
+조직 OWNER·ADMIN(행사를 만들 수 있는 사람)만 쓴다. 조직에 없는 사람은 404 `RESOURCE_NOT_FOUND`, 떠난 멤버는 403 `NOT_A_MEMBER`, 그 밖의 멤버(행사 OWNER 포함)는 403 `FORBIDDEN`이다. 휴지통에 든 행사는 목록·상세·하위 경로·참가자 경로·입장 코드에서 모두 404로 빠진다.
+
+- `DELETE /api/v1/operator/events/{eventId}`: 준비 중(`DRAFT`, #905)·종료(`ENDED`)·보관(`ARCHIVED`) 행사를 휴지통으로 보낸다. 204, 본문 없음. 진행 중(`ACTIVE`)이면 409 `INVALID_STATE_TRANSITION`. 감사 로그 `EVENT_TRASHED`.
+- `POST /api/v1/operator/events/{eventId}/restore`: 휴지통에서 되살린다. 204. 휴지통에 없으면 404. 준비 중 행사는 준비 중으로 돌아오며, 플랜 한도를 켠 조직이 한도에 차 있으면 409 `PLAN_LIMIT_REACHED`. 휴지통의 행사는 플랜의 진행 행사 수에 들지 않는다. 감사 로그 `EVENT_RESTORED`.
+- `GET /api/v1/operator/spaces/{spaceId}/events/trash`: `{ "items": [{ "eventId", "name", "deletedAt", "purgeAt" }] }`, 넣은 순서. `purgeAt`은 `deletedAt` + 30일.
+
+30일이 지난 행사는 한 시간마다 도는 작업이 신청서·명단·조·방·업무 등 행사에 딸린 행과 함께 영구 삭제하고 감사 로그 `EVENT_PURGED`(행위자는 휴지통에 넣은 사람)를 남긴다. 감사 로그와 AI 사용량은 남긴다.
 
 ## 조직 만들기와 조직 정보
 
@@ -430,7 +521,7 @@ curl -sS \
 2. 인수인계가 수락되지 않았고, 그 행사에 권한이 끝나지 않은 다른 소유자가 없으면 `409 LAST_OWNER`
 3. 공간의 활성 소유자가 그 사람뿐이면 `409 LAST_OWNER`
 4. 인수인계가 수락되지 않은 소유 행사가 있으면 `409 OWNER_ROLE_HELD`
-5. 그 사람이 담당인 `TODO` 또는 `DOING` 업무가 있으면 `409 RESPONSIBILITY`
+5. 그 사람이 담당자 중 한 명인 `TODO` 또는 `DOING` 업무가 있으면 `409 RESPONSIBILITY`(다른 담당자가 있어도 같다)
 
 이 판단은 `keepEventIds`보다 먼저다. 열린 업무가 있는 행사를 유지 목록에 넣어도 `RESPONSIBILITY`다. `DONE`과 `CANCELLED`는 열린 업무가 아니다. 보관된 행사는 `EVENT_ARCHIVED`로 탈퇴를 막지 않는다. 미리보기와 탈퇴는 호출 시점마다 이 순서를 다시 계산한다.
 
@@ -476,7 +567,7 @@ curl -sS \
 
 - `members.status`는 `LEFT`가 된다. 이후 공간 조회와 탈퇴 미리보기는 `403 NOT_A_MEMBER`다. 남긴 행사가 있어도 공간 조회는 열리지 않는다.
 - 남긴 행사의 `GET /spaces/{spaceId}/events/{eventId}`는 열린다. 그 행사에는 감사 로그가 없다.
-- 끊긴 행사는 운영자 행과 권한 override가 지워진다. 그 사람 담당 업무는 `DONE`과 `CANCELLED`를 포함해 담당이 비워지고 `version`이 1 증가한다. 이후 그 행사 조회는 `403 NOT_A_MEMBER`다.
+- 끊긴 행사는 운영자 행과 권한 override가 지워진다. 그 사람 담당 업무는 `DONE`과 `CANCELLED`를 포함해 그 사람만 담당자에서 빠지고(다른 담당자는 그대로) `version`이 1 증가한다. 이후 그 행사 조회는 `403 NOT_A_MEMBER`다.
 - `handoverAccepted`인 행사를 끊으면 그 인수인계 status는 `COMPLETED`가 된다.
 - 운영 행사가 없으면 멤버십만 `LEFT`가 된다.
 
@@ -591,9 +682,11 @@ curl -sS \
 
 | 메서드와 경로 | 현재 | 다음 |
 | --- | --- | --- |
-| `POST …/events/{eventId}/activate` | `DRAFT` | `ACTIVE` |
-| `POST …/events/{eventId}/end` | `ACTIVE` | `ENDED` |
-| `POST …/events/{eventId}/reopen` | `ENDED` | `ACTIVE` |
+| `POST …/events/{eventId}/activate` | `DRAFT` | `ACTIVE`. 행사 첫날부터 종료일까지만(아래) |
+| `POST …/events/{eventId}/end` | `DRAFT`, `ACTIVE` | `ENDED` |
+| `POST …/events/{eventId}/reopen` | `ENDED` | 오늘 ≥ 시작일이면 `ACTIVE`, 아니면(시작일 없음 포함) `DRAFT` |
+
+`DRAFT`(준비 중)는 운영 시작 전 전부다. 신청을 열고 받고 고치고 취소한다. `ACTIVE`(진행 중)는 행사 Owner가 "행사 운영 시작"을 누른 뒤의 현장 운영 기간이고, `DRAFT`와 다른 것은 체크인 하나다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §1·§2).
 | `POST …/events/{eventId}/archive` | `ENDED` | `ARCHIVED` |
 | `POST …/events/{eventId}/unarchive` | `ARCHIVED` | `ENDED` |
 
@@ -636,6 +729,7 @@ curl -sS \
 | --- | --- | --- |
 | 버전이 다르다 | `409 CONCURRENT_MODIFICATION` | `lifecycleVersion`, `currentStatus`, `lastTransition` |
 | 현재 상태에서 그 명령이 아니다 | `409 INVALID_STATE_TRANSITION` | `currentStatus`, `command` |
+| `activate`인데 오늘이 행사 기간이 아니다 | `409 INVALID_STATE_TRANSITION` | `currentStatus`, `command`, `reason`(+ `startDate`·`endDate`, [아래](#post-apiv1operatoreventseventidactivate)) |
 | 종료·보관인데 열린 업무가 있고 확인이 없다 | `409 CONFIRMATION_REQUIRED` | `warnings` |
 | 필드 형식, 빠진 버전, 너무 긴 사유 | `400 VALIDATION_FAILED` | `errors[].field` |
 
@@ -643,15 +737,25 @@ curl -sS \
 
 ### `POST /api/v1/operator/events/{eventId}/activate`
 
-`DRAFT`를 `ACTIVE`로 옮긴다. 권한, 본문, `200`, 오류는 [상태 변경](#상태-변경)과 같다. 이미 `ACTIVE`이면 `outcome`은 `ALREADY_IN_STATE`다.
+"행사 운영 시작"([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §3). `DRAFT`를 `ACTIVE`로 옮긴다. 행사 Owner가 하고, 조직 Owner는 사유를 남기는 대행(`override.reason`)만 된다. MANAGER·STAFF는 `403 FORBIDDEN`이다.
+
+오늘(Asia/Seoul)이 행사 시작일 ≤ 오늘 ≤ 종료일이어야 한다. 종료일이 없으면 끝 쪽 제한은 없다. 경계는 체크인([#901](#post-apiv1operatoreventseventidcheck-ins))과 같다: 시작일 0시부터 종료일 다음 날 0시 전까지. 아니면 `409 INVALID_STATE_TRANSITION`에 `currentStatus: DRAFT`, `command: ACTIVATE`와 다음을 더한다. 새 ErrorCode는 없다.
+
+| 경우 | 확장 필드 |
+|---|---|
+| 시작일 없음 | `reason: NO_START_DATE` |
+| 시작일 전 | `reason: BEFORE_START_DATE`, `startDate: "2027-01-22"` |
+| 종료일 지남 | `reason: AFTER_END_DATE`, `endDate: "2027-01-24"` |
+
+판정 순서는 404 → 403 → 400 → 상태(`currentStatus`, `reason` 없음) → 날짜(`reason`) → 버전(`CONCURRENT_MODIFICATION`)이다. 이미 `ACTIVE`이면 날짜를 보지 않고 `ALREADY_IN_STATE`다. 신청서 스위치와 기간은 건드리지 않는다(열려 있으면 열린 채, 닫혀 있으면 닫힌 채). 자동 시작은 없다. 조직 Owner 대행 알림 본문은 "행사 운영을 시작했어요"다. 나머지는 [상태 변경](#상태-변경)과 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/end`
 
-`ACTIVE`를 `ENDED`로 옮긴다. 열린 업무가 있으면 `acknowledgeWarnings`가 `true`여야 한다. 같은 트랜잭션에서 그 행사 신청서의 `acceptingApplications`·`acceptingEdits`를 끈다([DEC-109](../../docs/product/PRODUCT_DECISIONS.md)). 실제로 꺼진 스위치가 있으면 `EVENT_END` audit detail에 `"registrationClosed": true`가 붙는다. 신청 기간은 남는다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
+`DRAFT`·`ACTIVE`를 `ENDED`로 옮긴다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §4: 신청만 받다가 취소된 행사도 닫는다). 열린 업무가 있으면 `acknowledgeWarnings`가 `true`여야 한다. 같은 트랜잭션에서 그 행사 신청서의 `acceptingApplications`·`acceptingEdits`를 끈다([DEC-109](../../docs/product/PRODUCT_DECISIONS.md)). 실제로 꺼진 스위치가 있으면 `EVENT_END` audit detail에 `"registrationClosed": true`가 붙는다. 신청 기간은 남는다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/reopen`
 
-`ENDED`를 `ACTIVE`로 옮긴다. `reason`이 필수다. 신청서 스위치는 다시 켜지 않는다(꺼진 채다, DEC-109). 운영자가 신청서 `PATCH`로 직접 켠다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
+`ENDED`를 다시 연다. 오늘(Asia/Seoul) ≥ 시작일이면 `ACTIVE`, 시작일 전이거나 시작일이 없으면 `DRAFT`로 간다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §5. 종료일이 지난 뒤에도 `ACTIVE`, DEC-052의 정산·정정 목적). 응답의 `lifecycleStatus`와 `event_lifecycle_transitions.to_status`가 실제로 간 상태다. 이미 그 상태이면 `ALREADY_IN_STATE`다. `reason`이 필수다. 신청서 스위치는 다시 켜지 않는다(꺼진 채다, DEC-109). 운영자가 신청서 `PATCH`로 직접 켠다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/archive`
 
@@ -860,7 +964,7 @@ curl -sS \
 
 ### `DELETE /api/v1/operator/events/{eventId}/operators/{userId}`
 
-운영자 행을 제거한다. 성공은 `200`이고 본문이 없다. 그 사람이 담당인 업무의 `assigneeUserId`는 비워지고 업무 `version`이 1 증가한다. 없는 운영자는 `404`다. 대상이 행사 `OWNER`면 자기 자신이어도 `409 OWNER_ROLE_HELD`이고 행·업무·감사 기록을 바꾸지 않는다. 판정은 행 잠금 뒤 역할로 한다. Owner가 빠지는 길은 위임·인수인계(DEC-033)와 수락된 인수인계 뒤의 공간 탈퇴뿐이다.
+운영자 행을 제거한다. 성공은 `200`이고 본문이 없다. 그 사람이 담당인 업무마다 그 사람만 담당자에서 빠지고(주 담당자였으면 그 칸은 비고, 다른 담당자는 그대로) 업무 `version`이 1 증가한다. 없는 운영자는 `404`다. 대상이 행사 `OWNER`면 자기 자신이어도 `409 OWNER_ROLE_HELD`이고 행·업무·감사 기록을 바꾸지 않는다. 판정은 행 잠금 뒤 역할로 한다. Owner가 빠지는 길은 위임·인수인계(DEC-033)와 수락된 인수인계 뒤의 공간 탈퇴뿐이다.
 
 ### `GET /api/v1/operator/events/{eventId}/operators/{userId}/permissions`
 
@@ -901,11 +1005,26 @@ curl -sS \
 
 목록과 상세를 읽는 사람은 행사 `EVENT_READ`, 또는 활성 공간 `OWNER`·`ADMIN`이다. 만들기, 수정, 삭제는 `TASK_WRITE`다. 담당자라는 이유만으로 만들기·수정·삭제는 되지 않는다.
 
-체크, 완료, 다시 열기는 `TASK_WRITE` 또는 그 업무의 `assigneeUserId`다.
+체크, 완료, 다시 열기는 `TASK_WRITE` 또는 그 업무의 담당자 중 한 명이다.
+
+담당자는 주 담당자 한 명과 부담당자 여러 명이다(#834). 응답 `assignees`는 주 담당자를 먼저, 그다음 부담당자를 이름순으로 담은 배열이다(각 `userId`·`displayName`·`primary`). 아무도 없으면 `[]`다. 요청은 `primaryAssigneeUserId`(UUID 또는 `null`)와 `secondaryAssigneeUserIds`(UUID 배열, 최대 20개, 같은 id는 한 번, 주 담당자와 같은 id는 빠진다)다. 부담당자는 주 담당자가 있을 때만 둘 수 있다. 아니면 `400`이고 필드는 `secondaryAssigneeUserIds`다. 운영자가 아닌 id는 그 필드의 `400`이다. 예전의 `assigneeUserId`를 보내면 담당을 조용히 놓치지 않도록 `400`이고 필드는 `primaryAssigneeUserId`다.
+
+주 담당자가 운영자에서 빠지거나 공간을 떠나면 주 담당자 칸만 비고 부담당자는 남는다. 그 업무는 다음에 담당자를 고칠 때 주 담당자를 다시 정해야 부담당자를 바꿀 수 있다.
 
 체크 항목은 업무를 만들 때 `checklist`로만 넣는다(아래 `POST …/tasks`). 만든 뒤에 항목을 더하거나 바꾸는 HTTP는 없다. 항목 행이 없으면 `checklist.total`은 0이고, 0건은 완료 조건의 "모두 체크됨"을 만족한다.
 
-업무 목록의 `sort`는 받지 않는다. `sort`를 주면 `400`이다. 순서는 `taskId` 오름차순이다. `assignee`와 `status` 필터는 적용하지 않는다.
+업무 목록의 `sort`는 받지 않는다. `sort`를 주면 `400`이다. 순서는 `taskId` 오름차순이다. `assignee`와 `status` 필터는 적용하지 않는다. 달력·목록의 날짜·시각 순서는 화면이 정한다.
+
+#### 날짜와 시각
+
+업무의 날짜와 시각은 모두 선택이다(#475, #833). 행사와 같은 기준인 `Asia/Seoul`의 벽시계 값이고, 시간대나 오프셋은 붙이지 않는다.
+
+| 필드 | 규칙 |
+| --- | --- |
+| `startDate`, `dueDate` | `YYYY-MM-DD` 또는 `null`. 마감일만 있으면 하루짜리 업무다. 시작일이 있으면 마감일이 있어야 하고 시작일이 마감일보다 늦으면 안 된다. 어긋나면 필드는 `dueDate`다 |
+| `startTime`, `dueTime` | `HH:mm` 또는 `null`. 분은 `00`·`10`·`20`·`30`·`40`·`50`만 받는다. 초가 붙거나(`14:00:00`), 한 자리 시(`9:00`), 다른 분, 문자열이 아닌 값은 `400`이고 필드는 그 키다. 시각은 같은 쪽 날짜가 있을 때만 정할 수 있다(`startTime`은 `startDate`, `dueTime`은 `dueDate`). 없으면 그 날 하루 종일이다 |
+
+시작일과 마감일이 같고 두 시각이 모두 있으면 시작 시각이 마감 시각보다 늦을 수 없다(같은 시각은 된다). 어긋나면 필드는 `dueTime`이다. 날이 다르면 시각끼리 비교하지 않는다. 한쪽 시각만 있으면 다른 쪽은 하루 종일로 보아 어긋나지 않는다. DB 검사 `tasks_date_range`, `tasks_start_time_date`, `tasks_due_time_date`, `tasks_time_step`, `tasks_time_range`가 같은 규칙을 지킨다.
 
 ### `GET /api/v1/operator/events/{eventId}/tasks`
 
@@ -916,22 +1035,40 @@ curl -sS \
   "taskId": "…",
   "title": "안내문",
   "status": "TODO",
-  "assigneeUserId": null,
-  "assigneeDisplayName": null,
+  "assignees": [
+    { "userId": "…", "displayName": "김하나", "primary": true },
+    { "userId": "…", "displayName": "이두리", "primary": false }
+  ],
   "checklist": { "done": 0, "total": 0 },
-  "version": 0
+  "version": 0,
+  "startDate": null,
+  "dueDate": "2027-01-10",
+  "startTime": null,
+  "dueTime": "14:00"
 }
 ```
 
 ### `POST /api/v1/operator/events/{eventId}/tasks`
 
 ```json
-{ "title": "안내문", "assigneeUserId": null, "checklist": ["출력", "배포"] }
+{
+  "title": "안내문",
+  "primaryAssigneeUserId": "…",
+  "secondaryAssigneeUserIds": ["…"],
+  "description": "인쇄소에 전화\n오후 3시 전 수령",
+  "checklist": ["출력", "배포"],
+  "dueDate": "2027-01-10",
+  "dueTime": "14:00"
+}
 ```
+
+`startDate`·`dueDate`·`startTime`·`dueTime`은 선택이다. 규칙은 위 [날짜와 시각](#날짜와-시각)을 따른다.
 
 `checklist`는 선택이다(DEC-100). 문자열 배열이고 최대 20개, 각 1~200자이며 앞뒤 공백은 잘린다. 순서대로 `position` 0부터 체크 안 된 항목이 업무와 같은 트랜잭션에서 만들어진다. 어긋나면 `400`이고 필드는 `checklist`다.
 
-`title`은 필수다. 앞뒤 공백은 잘리고, 빈 문자열과 200자를 넘는 값은 `400`이다. `assigneeUserId`를 생략하거나 `null`이면 담당자가 없다. 넣으면 그 행사 운영자의 UUID여야 한다. 아니면 `400`이고 필드는 `assigneeUserId`다.
+`title`은 필수다. 앞뒤 공백은 잘리고, 빈 문자열과 200자를 넘는 값은 `400`이다. `primaryAssigneeUserId`를 생략하거나 `null`이면 담당자가 없다. 담당자 규칙은 위와 같다. 만든 사람이 아닌 담당자에게는 [운영자 알림](#운영자-알림갱신-확인) `TASK_ASSIGNED`가 간다.
+
+`description`은 선택이다. 여러 줄 문자열이고 줄바꿈은 그대로 둔다. 앞뒤 공백은 잘리고, 2000자를 넘거나 문자열이 아니면 `400`이고 필드는 `description`이다. 생략하거나 `null`이거나 공백뿐이면 내용이 없는 업무다.
 
 `201` 본문은 상세와 같다. `outcome`은 `null`이다. 새 업무 상태는 `TODO`, `version`은 0이다.
 
@@ -962,8 +1099,7 @@ curl -sS \
       }
     ]
   },
-  "assigneeUserId": null,
-  "assigneeDisplayName": null,
+  "assignees": [],
   "completedByUserId": null,
   "completedByDisplayName": null,
   "completedAt": null,
@@ -973,9 +1109,16 @@ curl -sS \
     "canReopen": false,
     "blockedReason": null
   },
-  "outcome": null
+  "outcome": null,
+  "startDate": null,
+  "dueDate": "2027-01-10",
+  "startTime": null,
+  "dueTime": "14:00",
+  "description": null
 }
 ```
+
+`description`은 업무 내용이다. 없으면 `null`이다. 목록에는 싣지 않는다.
 
 `actions`는 이 호출자에게 지금 가능한 진행 동작이다. `blockedReason`은 `FORBIDDEN`, `EVENT_ARCHIVED`, `TASK_CANCELLED`, `TASK_DONE`, `CHECKLIST_INCOMPLETE` 중 하나이거나 `null`이다. 쓸 수 없는 사람이 상세를 열면 본문은 `200`이고 `blockedReason`이 `FORBIDDEN`이다. 쓰기 요청 자체는 `403`이다.
 
@@ -986,10 +1129,13 @@ curl -sS \
 | 필드 | 규칙 |
 | --- | --- |
 | `title` | 생성과 같은 길이 규칙 |
-| `assigneeUserId` | UUID면 담당을 바꾼다. `null`이면 담당을 지운다. 생략하면 그대로다 |
+| `primaryAssigneeUserId` | UUID면 주 담당자를 바꾼다(부담당자였던 사람이면 부담당자에서 빠진다). `null`이면 주 담당자를 지우고, `secondaryAssigneeUserIds`를 함께 보내지 않으면 부담당자도 지운다. 생략하면 그대로다 |
+| `secondaryAssigneeUserIds` | 부담당자 전체를 이 배열로 바꾼다(순서·중복은 상관없다). `[]`이나 `null`이면 모두 지운다. 생략하면 그대로다. 합친 결과에 주 담당자가 없으면 `400` |
 | `status` | 문자열 `CANCELLED`만 받는다. 다른 상태로 바꾸는 값은 `400`이다 |
+| `startDate`, `dueDate`, `startTime`, `dueTime` | 값이면 바꾸고 `null`이면 지운다. 생략하면 그대로다. 저장된 값과 합친 뒤 [날짜와 시각](#날짜와-시각) 규칙을 본다. 날짜를 지우면서 그 시각을 보내지 않으면 시각도 함께 지운다 |
+| `description` | 생성과 같은 규칙(2000자, 줄바꿈 유지). 빈 문자열·공백뿐·`null`이면 내용을 지운다. 생략하면 그대로다 |
 
-제목만 바뀌면 `version`은 그대로다. 담당을 바꾸거나 실제로 `CANCELLED`로 바뀌면 `version`이 1 증가한다. 이미 취소된 업무에 다시 `CANCELLED`를 주면 상태 변화로 세지 않는다. 바뀌는 값이 없으면 저장하지 않고 현재 상세를 `200`으로 돌려준다.
+제목·내용·날짜·시각만 바뀌면 `version`은 그대로다. 주 담당자나 부담당자가 실제로 바뀌거나 실제로 `CANCELLED`로 바뀌면 `version`이 1 증가한다. 새 주 담당자(부담당자에서 올라온 사람 포함)와 원래 담당자가 아니던 새 부담당자에게 운영자 알림 `TASK_ASSIGNED`가 간다. 바꾼 본인과, 주 담당자에서 부담당자로 내려간 사람에게는 가지 않는다. 이미 취소된 업무에 다시 `CANCELLED`를 주면 상태 변화로 세지 않는다. 바뀌는 값이 없으면 저장하지 않고 현재 상세를 `200`으로 돌려준다.
 
 보관된 행사는 `409 EVENT_ARCHIVED`다. 이 409에는 `eventStatus`와 `task`가 있다. `task`는 상세에서 `title`과 `outcome`을 뺀 모양이다.
 
@@ -1038,7 +1184,7 @@ curl -sS \
 
 ## 카카오 로그인
 
-참가자 신청·들어오기([DEC-111](../../docs/product/PRODUCT_DECISIONS.md)). 브라우저가 페이지째 이동하는 경로라 JSON API가 아니다. 카카오 OpenID Connect 인가 코드 방식이고, 카카오와 말하는 부분은 `identity/kakao`, 참가자 흐름은 `event/participant/kakao`다.
+참가자 신청·들어오기([DEC-120](../../docs/product/PRODUCT_DECISIONS.md)). 브라우저가 페이지째 이동하는 경로라 JSON API가 아니다. 카카오 OpenID Connect 인가 코드 방식이고, 카카오와 말하는 부분은 `identity/kakao`, 참가자 흐름은 `event/participant/kakao`다.
 
 ### `GET /api/v1/public/events/{eventId}/kakao`
 
@@ -1155,7 +1301,7 @@ curl -sS \
 }
 ```
 
-`acceptingApplications`는 저장된 "신청 받기" 스위치다. `opensAt`·`closesAt`은 신청 기간의 여는 시각·닫는 시각이고 `+09:00` 시각 문자열(예: `"2026-12-15T09:00:00+09:00"`) 또는 `null`이다. `registration`은 서버가 **요청 시점**에 계산한 열림 상태다([DEC-095](../../docs/product/PRODUCT_DECISIONS.md)): 스위치가 켜졌고 (`opensAt`이 없거나 지났고) (`closesAt`이 없거나 아직 안 왔으면) `OPEN`, 스위치가 켜졌고 `opensAt` 전이면 `SCHEDULED`, 그 밖은 `CLOSED`다. 행사가 `ENDED`·`ARCHIVED`이거나 행사 종료일 다음 날 0시(Asia/Seoul)가 지났으면 스위치와 기간과 상관없이 `CLOSED`다([DEC-109](../../docs/product/PRODUCT_DECISIONS.md)). 공개 신청서와 제출이 같은 판단을 쓴다.
+`acceptingApplications`는 저장된 "신청 받기" 스위치다. 신청 열기(`acceptingApplications: true`)와 열림 예약(`opensAt`·`closesAt` 저장)은 행사에 시작일·종료일이 **둘 다** 있어야 하고, 없으면 `409 CONFLICT`에 `reason: "EVENT_PERIOD_REQUIRED"`다(일정표와 같은 코드, #907). 이미 열려 있는 신청서(이 규칙 전에 날짜 없이 열린 것)는 닫히지 않고, 그 신청서의 닫는 시각 저장·수정 받기 스위치·닫기는 그대로 된다. `opensAt`·`closesAt`은 신청 기간의 여는 시각·닫는 시각이고 `+09:00` 시각 문자열(예: `"2026-12-15T09:00:00+09:00"`) 또는 `null`이다. `registration`은 서버가 **요청 시점**에 계산한 열림 상태다([DEC-095](../../docs/product/PRODUCT_DECISIONS.md)): 스위치가 켜졌고 (`opensAt`이 없거나 지났고) (`closesAt`이 없거나 아직 안 왔으면) `OPEN`, 스위치가 켜졌고 `opensAt` 전이면 `SCHEDULED`, 그 밖은 `CLOSED`다. 행사가 `ENDED`·`ARCHIVED`이거나 행사 종료일 다음 날 0시(Asia/Seoul)가 지났으면 스위치와 기간과 상관없이 `CLOSED`다([DEC-109](../../docs/product/PRODUCT_DECISIONS.md)). 공개 신청서와 제출이 같은 판단을 쓴다.
 
 `completionNotice`는 신청을 마친 사람에게 보이는 완료 안내다(참가비 계좌, 문의처, 다음에 할 일). 없으면 `null`이다. 아래 `PUT …/completion-notice`로 쓴다.
 
@@ -1171,7 +1317,7 @@ curl -sS \
 { "acceptingApplications": true, "acceptingEdits": true }
 ```
 
-두 boolean 중 하나 이상을 받는다. 다른 키는 `400`이다. `acceptingApplications: true`는 **지금 연다**: 아직 오지 않은 `opensAt`과 이미 지난 `closesAt`을 지우고, 앞으로 올 `closesAt`은 남긴다. `false`는 스위치를 끄고 아직 오지 않은 `opensAt`을 지운다(예약 취소). `closesAt`은 남아 다음 `true`에서 그대로 쓰인다(#698). `acceptingApplications`는 신청 받기, `acceptingEdits`는 "신청 수정 받기"다([DEC-078](../../docs/product/PRODUCT_DECISIONS.md) §6, 기본 켜짐). `true`는 행사가 `ACTIVE`일 때만 된다. 아니면 `409 INVALID_STATE_TRANSITION`이다. `false`는 상태와 상관없이 된다. `200`은 상세다. 상세와 목록에도 `acceptingEdits`가 있다. 수정은 행사가 `ACTIVE`이고 `acceptingEdits`이고 행사 종료일 다음 날 0시(Asia/Seoul) 전일 때만 받는다(DEC-109). 행사가 끝나면 스위치와 상관없이 닫힌다. 신청 기간은 수정에 쓰이지 않는다(닫는 시각 뒤에도 `acceptingEdits`만 본다).
+두 boolean 중 하나 이상을 받는다. 다른 키는 `400`이다. `acceptingApplications: true`는 **지금 연다**: 아직 오지 않은 `opensAt`과 이미 지난 `closesAt`을 지우고, 앞으로 올 `closesAt`은 남긴다. `false`는 스위치를 끄고 아직 오지 않은 `opensAt`을 지운다(예약 취소). `closesAt`은 남아 다음 `true`에서 그대로 쓰인다(#698). `acceptingApplications`는 신청 받기, `acceptingEdits`는 "신청 수정 받기"다([DEC-078](../../docs/product/PRODUCT_DECISIONS.md) §6, 기본 켜짐). `true`는 끝나지 않은 행사(`DRAFT`·`ACTIVE`, [DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §2)에서 된다. 준비 중 행사도 바로 연다(행사 운영 시작과 무관). `ENDED`·`ARCHIVED`는 `409 INVALID_STATE_TRANSITION`이다. 신청 받기를 켜려면 행사 시작일·종료일이 있어야 한다(#907, `409 CONFLICT` `reason: EVENT_PERIOD_REQUIRED`). `false`는 상태와 상관없이 된다. `200`은 상세다. 상세와 목록에도 `acceptingEdits`가 있다. 수정은 행사가 `DRAFT`·`ACTIVE`이고 `acceptingEdits`이고 행사 종료일 다음 날 0시(Asia/Seoul) 전일 때만 받는다(DEC-109). 행사가 끝나면 스위치와 상관없이 닫힌다. 신청 기간은 수정에 쓰이지 않는다(닫는 시각 뒤에도 `acceptingEdits`만 본다).
 
 **신청 기간 저장**([DEC-095](../../docs/product/PRODUCT_DECISIONS.md)):
 
@@ -1181,7 +1327,7 @@ curl -sS \
 
 두 키를 함께 보내고, 이때 `acceptingApplications`·`acceptingEdits`는 같이 보내지 않는다(어기면 `400`, 필드는 빠진 키나 같이 온 키). 값은 offset이 있는 ISO-8601 시각 문자열이나 `null`이고, 초 아래는 버리고 분 단위로 저장한다. 형식이 틀리면 `400`이고 필드는 그 키다. 둘 다 있으면 `opensAt < closesAt`이어야 하고, `closesAt`은 지금보다 뒤여야 한다(아니면 `400`, 필드 `closesAt`).
 
-- 하나 이상이 시각이면 기간을 저장하고 **스위치를 켠다**(예약). 행사가 `ACTIVE`가 아니면 `409 INVALID_STATE_TRANSITION`이고 아무것도 저장하지 않는다. `opensAt`이 이미 지났으면 바로 `OPEN`이다.
+- 하나 이상이 시각이면 기간을 저장하고 **스위치를 켠다**(예약). `DRAFT`·`ACTIVE`에서 된다. 끝난 행사면 `409 INVALID_STATE_TRANSITION`, 날짜가 없으면 #907의 `EVENT_PERIOD_REQUIRED`이고 아무것도 저장하지 않는다. `opensAt`이 이미 지났으면 바로 `OPEN`이다.
 - 둘 다 `null`이면 기간을 지우고, 스위치는 지우기 직전의 `registration`이 `OPEN`이었는지로 둔다(열려 있으면 열린 채, 아니면 닫힌 채 수동으로 돌아간다). 상태와 상관없이 된다.
 - `200`은 상세다. audit는 남기지 않는다(스위치와 같다).
 
@@ -1275,10 +1421,10 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
   - `RANGE`: 부분 참석이 켜져 있고 일정표에 칸이 있으면 `ARRIVAL_SLOT`("수련회장에 언제 도착하나요?")·`DEPARTURE_SLOT`("수련회장에서 언제 출발하나요?")이 생긴다. 둘 다 `SINGLE_CHOICE`·`LIST`·필수이고 `ATTENDANCE = opt_partial`일 때만 보인다. 보기는 일정표의 칸을 칸 순서(일차, 아침 → 점심 → 저녁 → 집회)로 펼친 것이고, 보기 id는 칸 id(`opt_d<일차>_<칸>`, `MEALS` 보기 id와 같다), 문구는 `1월 22일 (금) 저녁부터` / `1월 22일 (금) 저녁까지` 꼴이다. 도착 칸부터 출발 칸까지(둘 다 포함) 모든 칸에 참석한 것으로 센다. `ARRIVAL_AT`·`DEPARTURE_AT`(날짜·시각)과 `LODGING`은 만들지 않는다. 숙박은 구간에서 계산한다. `MEALS`는 집회만 참석이 켜져 있고 집회 칸이 있을 때만 생기고, 제목 "참석할 집회를 선택해주세요", `ATTENDANCE = opt_worship`일 때만 보이며, 식사 보기는 숨긴(`hidden: true`) 채 집회 보기만 보인다. `PARTIAL_NOTE` 설명은 "중간에 나갔다가 다시 오거나 수련회장에서 자지 않는다면 적어 주세요."다.
   - `SLOTS`: 지금까지와 같다(`ARRIVAL_AT`·`DEPARTURE_AT`·`LODGING`·`MEALS`). `MEALS` 설명 기본 문구는 "참석하는 일정에 포함되는 식사와 프로그램을 모두 선택해 주세요. ※ 식사는 실제 식사 여부와 관계없이 참석 일정에 포함된 경우 신청 인원에 반영됩니다."다.
   - 신청이 들어온 신청서(`locked`)에서 저장된 방식과 다른 `mode`를 보내면 `409 FIELD_LOCKED`이고 아무것도 저장하지 않는다. 같은 방식이거나 키를 빼면 저장된다.
-- `transport`의 이동 보기(#324, DEC-070 Follow-up 2026-11-17 이동 수단 분기). `TRANSPORT_IN` 보기는 `opt_group`(단체 이동 차량), `opt_shuttle`(집회 차량), `opt_car`(자차 (직접 운전)), `opt_ride`(자차 합승 (다른 사람 차를 타요)), `opt_public`, `opt_support` 순서다. `opt_car`·`opt_ride`는 `car`로 같이 켜고 끈다. 동승 질문(`CARPOOL_*`)은 `opt_car`일 때만 묻는다. `TRANSPORT_OUT`은 가는 길이 `opt_car`·`opt_ride`면 묻지 않는다(조건은 전과 같은 `opt_group`·`opt_shuttle`·`opt_public`·`opt_support`).
+- `transport`의 이동 보기(#324, DEC-070 Follow-up 2026-11-17 이동 수단 분기). `TRANSPORT_IN` 보기는 `opt_group`(단체 이동 차량), `opt_shuttle`(집회 차량), `opt_car`(자차 (직접 운전)), `opt_ride`(카풀 (다른 사람 차를 타요)), `opt_public`, `opt_support` 순서다. `opt_car`·`opt_ride`는 `car`로 같이 켜고 끈다. 동승 질문(`CARPOOL_*`)은 `opt_car`일 때만 묻는다. `TRANSPORT_OUT`은 가는 길이 `opt_car`·`opt_ride`면 묻지 않는다(조건은 전과 같은 `opt_group`·`opt_shuttle`·`opt_public`·`opt_support`).
   - `partialByTime`(부분 참석자 차량을 도착·출발 시점에 맞춤)은 **없어도 된다**: 저장된 값을 쓰고, 저장된 값이 없으면(처음 저장, 또는 키가 생기기 전 설정) `false`다. 응답의 `setup.transport.partialByTime`에는 늘 있다.
   - `false`이거나 부분 참석이 꺼져 있거나 일정표에 칸이 없으면 지금까지와 같다: `opt_group`은 `ATTENDANCE ∈ {opt_full, opt_partial}`, `opt_shuttle`은 `ATTENDANCE ∈ {opt_partial, opt_worship}`(가는 길·오는 길 같음).
-  - `true`이고 `RANGE`면: 가는 길 `opt_group` = `anyOf[ATTENDANCE ∈ {opt_full}, ARRIVAL_SLOT ∈ {첫 칸}]`, `opt_shuttle` = `anyOf[ATTENDANCE ∈ {opt_worship}, ARRIVAL_SLOT ∈ {집회 칸 전부}]`. 오는 길은 `DEPARTURE_SLOT`과 마지막 칸·집회 칸으로 같다. 그래서 중간에 오는 부분 참석자에게는 자차·합승·대중교통·이동 지원만 보인다.
+  - `true`이고 `RANGE`면: 가는 길 `opt_group` = `anyOf[ATTENDANCE ∈ {opt_full}, ARRIVAL_SLOT ∈ {첫 칸}]`, `opt_shuttle` = `anyOf[ATTENDANCE ∈ {opt_worship}, ARRIVAL_SLOT ∈ {집회 칸 전부}]`. 오는 길은 `DEPARTURE_SLOT`과 마지막 칸·집회 칸으로 같다. 그래서 중간에 오는 부분 참석자에게는 자차·카풀·대중교통·이동 지원만 보인다.
   - `true`이고 `SLOTS`면: `opt_group`만 바뀐다. 가는 길 `anyOf[ATTENDANCE ∈ {opt_full}, MEALS ∈ {첫 칸}]`, 오는 길 `anyOf[ATTENDANCE ∈ {opt_full}, MEALS ∈ {마지막 칸}]`. `opt_shuttle`은 위의 기본 조건 그대로다.
   - 이 조건은 일정표의 첫·마지막·집회 칸에 따라 정해진다. 신청이 들어온 신청서에서 `partialByTime`을 바꾸거나, 켜진 상태에서 부분 참석을 켜고 끄거나, 첫·마지막·집회 칸이 바뀌는 일정 변경은 조건이 바뀌므로 `409 FIELD_LOCKED`다. 보기 켜고 끄기(`publicTransit` 등)는 보기를 숨길 뿐이라 된다.
 - `schedule`은 행사 기간의 하루마다 한 항목이고 날짜순이다. 항목 수가 행사 일수와 다르면 `400`이고 필드는 `schedule`이다.
@@ -1344,6 +1490,10 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 참가 현황 표의 행에는 `revisedBy`도 있다(#437). 지금 revision을 누가 저장했는지이고 참가자가 첫 신청을 냈으면(`revision` 1) `null`, 참가자가 고쳤으면 `PARTICIPANT`, 운영자가 고쳤으면 `OPERATOR`다. `addedByOperator`는 그 참가자의 첫 revision을 운영자가 저장했으면(직접 추가, [DEC-088](../../docs/product/PRODUCT_DECISIONS.md) §3) 고친 뒤에도 `true`다. 화면은 `revision`이 1보다 크면 "수정됨", `addedByOperator`면 "직접 추가"를 함께 그린다(#699). 그 행의 `submittedAt`은 마지막 수정 시각이다.
 
+`seenRevision`은 읽는 운영자 자신이 신청 한 건 조회(`GET …/applications/{applicationId}`)로 열어 본 그 참가자의 가장 높은 revision이고, 연 적이 없으면 `0`이다(#844). 한 건 조회가 열 때마다 기록하며 낮은 revision을 열어도 내려가지 않는다. 화면은 `revision > 1`이고 `revision > seenRevision`일 때만 "수정됨"을 그리고 "수정" 열의 거르기·세기·정렬도 같은 기준이다. 운영자마다 따로이고, 행사 데이터가 아닌 읽음 표시라 끝난·보관된 행사에서도 기록하며(#802 쓰기 제한 밖) 감사 기록과 내보내기(CSV)에 넣지 않는다.
+
+한 건 조회의 `previousSeenRevision`은 이번 조회가 기록되기 **전**에 읽는 운영자가 그 참가자의 신청을 열어 본 가장 높은 revision이고, 연 적이 없으면 `0`이다(#859). 이번 조회가 이미 `seenRevision`을 올렸으므로 같은 신청을 다시 열면 지금 revision이 온다. 같은 운영자가 같은 참가자를 동시에 두 번 열면 트랜잭션 잠금으로 차례대로 기록해 앞선 조회만 이전 값을 받는다. 화면은 지금(마지막) revision을 열었고 `revision > max(previousSeenRevision, 1)`일 때만 그 사이 revision들의 `changes`를 모아 `max(previousSeenRevision, 1)`번째 → 지금의 누적 차이로 바뀐 질문을 강조한다. 값은 두 revision의 한 건 조회에서 읽으므로 연락처 규칙(`contactVisible`)이 그대로 적용되고, 볼 수 없는 연락처는 강조하지 않는다.
+
 한 건 조회의 `withdrawal`은 그 신청이 참가자의 마지막 revision이고 `WITHDRAWN`일 때 `{ "withdrawnAt", "withdrawnBy", "withdrawnByDisplayName", "reason", "reapplyBlocked" }`이고, 아니면 `null`이다([신청 취소와 되돌리기](#신청-취소와-되돌리기)). `reason`은 운영자 화면에만 보인다.
 
 ### `GET /api/v1/operator/events/{eventId}/applications/{applicationId}/revisions`
@@ -1375,7 +1525,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 ### `PUT /api/v1/operator/events/{eventId}/participants/{participantId}/sign-in`
 
-"생년월일로 들어오게 하기"([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §8). 운영자가 본인에게 들은 생년월일을 넣는다. CSRF가 필요하다. effective `PARTICIPANT_WRITE`가 필요하다.
+"생년월일로 들어오게 하기"([DEC-120](../../docs/product/PRODUCT_DECISIONS.md) §8). 운영자가 본인에게 들은 생년월일을 넣는다. CSRF가 필요하다. effective `PARTICIPANT_WRITE`가 필요하다.
 
 ```json
 { "birthDate": "20050315" }
@@ -1427,12 +1577,13 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 같은 transaction에서:
 
-1. 참가자의 지금 `SUBMITTED` 행을 `WITHDRAWN`으로 바꾼다. 새 revision은 없다. 답·이전 revision·운영 메모·체크인 기록은 그대로다.
+1. 참가자의 지금 `SUBMITTED` 행을 `WITHDRAWN`으로 바꾼다. 새 revision은 없다. 답·이전 revision·운영 메모는 그대로다.
 2. 작업본 조 배정 행을 지우고 `group_assignment_logs`에 cause `WITHDRAWN`을 남긴다. `boardVersion`이 오르고, 조장이었으면 그 조의 `version`도 오른다. 공개본은 그대로이고 읽을 때 빠진다. 그 사람이 가장 최근 공개본에 있었으면 참가자 갱신 값 `updates.group`(DEC-080 §4)이 오른다(다른 조원의 조장 이름·명단이 바뀌므로). 숙소도 같다: 작업본 방 배정 행을 지우고 `room_assignment_logs`에 `WITHDRAWN`을 남기며 숙소 `boardVersion`이 오르고, 가장 최근 숙소 공개본에 있었으면 `updates.rooms`가 오른다([숙소](#숙소), #457). 되돌려도 방은 돌아오지 않는다.
 3. 그 참가자의 세션을 모두 지운다.
-4. `blockReapply: true`면 카카오 연결과 생년월일 해시를 지운다(같은 카카오로도, 같은 전화·생년월일로도 재신청해 돌아오지 못한다, DEC-111 §7).
+4. `blockReapply: true`면 카카오 연결과 생년월일 해시를 지운다(같은 카카오로도, 같은 전화·생년월일로도 재신청해 돌아오지 못한다, DEC-120 §7).
 5. `application_status_logs`에 `WITHDRAWN`(사유, 처리자, 시각, `block_reapply`)을 남긴다.
-6. audit `APPLICATION_WITHDRAWN`, detail `{ "applicationId", "participantId", "groupRemoved", "reasonGiven", "blockReapply" }`. **사유 본문은 audit·로그·오류 본문에 없다.**
+6. 도착 체크인이 `CHECKED_IN`이면 함께 취소한다([#915](https://github.com/BeomhyunPark/SCENE/issues/915), DEC-084·DEC-071 Follow-up 2026-12-10). [체크인 취소](#post-apiv1operatoreventseventidcheck-inscheckinidcancel)와 같은 기록이다: `checkins` `CANCELLED`, `checkin_logs` `CANCELLED`, audit `CHECKIN_CANCELLED`(detail `checkInId`, `participantId`, `method: null`, `reason`). 처리자는 취소한 운영자, 사유는 고정 문장 `신청 취소로 함께 취소`(신청 취소 사유는 옮기지 않는다), 키는 서버가 만든 `withdraw:<uuid>`다. 행사 상태는 이 취소의 판정(`DRAFT`·`ACTIVE`)을 따르고 체크인 경로의 상태 표를 거치지 않는다. 새 `checkin_logs` 행이 운영자 갱신 값 `checkIns`와 참가자 갱신 값 `checkIn`을 올린다.
+7. audit `APPLICATION_WITHDRAWN`, detail `{ "applicationId", "participantId", "groupRemoved", "reasonGiven", "blockReapply" }`. **사유 본문은 audit·로그·오류 본문에 없다.**
 
 `200`
 
@@ -1449,7 +1600,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 - 이미 취소된 행이면 `result: ALREADY_WITHDRAWN`이고 아무것도 더하지 않는다(`removedGroup`은 `null`, `withdrawal`은 그때의 기록).
 - `removedGroup`은 이 요청이 지운 배정이다. 미배정이었으면 `null`이다.
-- `checkedInAt`은 남겨 둔 도착 체크인 시각이다(없으면 `null`). 현황·명단·QR·수동 체크인에서는 이미 빠졌다.
+- `checkedInAt`은 이 요청이 함께 취소한 도착 체크인 시각이다(#915). 체크인하지 않았거나 `ALREADY_WITHDRAWN`이면 `null`이다. 참가 현황 표의 `withdrawn[].checkedInAt`은 지금 살아 있는 체크인이라 운영자 취소 뒤에는 `null`이다.
 - `withdrawal.withdrawnBy`는 처리자 종류 `OPERATOR`·`PARTICIPANT`다(참가자가 [직접 취소](#post-apiv1participantapplicationwithdraw)했으면 `PARTICIPANT`이고 `withdrawnByDisplayName`은 `null`). 이력 테이블 전에 저장된 취소는 `null`이다.
 
 취소된 사람은 `SUBMITTED`만 읽는 모든 곳에서 바로 빠진다: 신청 집계(식수·숙박·이동), 조 편성판의 활성 명단·미배정 수(편성판 `withdrawn[]`에 "이전 조"와 함께 나온다), 공개본 조회·참가자 내 조·조장 이름, 체크인 현황·명단·QR·수동 체크인(`409 INVALID_STATE_TRANSITION`, `reason: APPLICATION_NOT_SUBMITTED`), CSV, 참가 현황 표의 `rows`(따로 `withdrawn[]`), 참가자 들어오기(`401 PARTICIPANT_LOGIN_FAILED`), 남은 참가자 쿠키(`401 AUTHENTICATION_REQUIRED`). 이 일치는 `ApplicationWithdrawalHttpIT`가 묶는다.
@@ -1474,7 +1625,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 - 이미 `SUBMITTED`면 `result: ALREADY_SUBMITTED`이고 다른 값은 `null`·`false`다.
 - **조 배정은 돌아오지 않는다**(DEC-044). 되돌린 사람은 미배정이다. `previousGroup`은 마지막 취소 때의 조이고, 그 조가 지워졌으면 `null`이다. 참고로만 보여 준다.
 - 공개본도 마찬가지다. 공개본을 읽는 모든 곳(운영자 조·방 공개본, 참가자 내 조·조장 이름·조원·조원 상세, 참가자 숙소, 데스크 방 안내, 편성판의 공개 비교와 공개 알림, `LEADERS` 대상 판정)은 그 공개 뒤에 신청이 취소된 사람(`application_status_logs` `WITHDRAWN`, 공개 시각 이후)을 스냅샷에서 뺀다. 취소 때 작업본 배정이 없었어도 같다. 되돌린 사람과 다시 신청한 사람은 다음 공개 전까지 공개본의 `unassigned`이고 내 조·숙소는 `UNASSIGNED`, 조장이 아니다. 되돌리기와 다시 신청은 공개본이 있는 참가자 갱신 값 `groups`·`rooms`를 올린다(#805).
-- 체크인 기록은 지우지 않았으므로 도착 체크인한 사람은 도착이 다시 센다.
+- **체크인은 돌아오지 않는다**(#915). 취소 때 함께 취소됐으므로 되돌린 사람은 미도착이고(`checkedInAt`은 `null`), 다시 도착하면 데스크가 다시 체크인한다(같은 `checkInId`가 다시 `CHECKED_IN`). 그때까지 내 조·숙소는 `BEFORE_CHECK_IN`이다(DEC-110).
 - 세션은 돌아오지 않는다. 참가자는 카카오(또는 이름·전화번호·생년월일)로 다시 들어온다. `reapplyBlocked`가 `true`면 카카오 연결과 생년월일이 지워졌으므로 [생년월일로 들어오게 하기](#put-apiv1operatoreventseventidparticipantsparticipantidsign-in)를 해 줘야 들어온다.
 
 #### 운영자 알림이 붙을 자리 (I3)
@@ -1545,7 +1696,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 { "applicationId": "…", "participantId": "…", "revision": 1 }
 ```
 
-- 본문에 `birthDate`(선택, 8자리 `YYYYMMDD`, [생년월일로 들어오게 하기](#put-apiv1operatoreventseventidparticipantsparticipantidsign-in)와 같은 검사)를 함께 보낼 수 있다(DEC-111 §8). 넣으면 해시만 저장하고 그 사람은 이름·전화번호·생년월일로 들어온다. 비우면 들어올 수 없고 나중에 생년월일로 들어오게 하기로 넣는다. 세션은 만들지 않는다. 임시 번호(`temporaryPin`)는 없앴다.
+- 본문에 `birthDate`(선택, 8자리 `YYYYMMDD`, [생년월일로 들어오게 하기](#put-apiv1operatoreventseventidparticipantsparticipantidsign-in)와 같은 검사)를 함께 보낼 수 있다(DEC-120 §8). 넣으면 해시만 저장하고 그 사람은 이름·전화번호·생년월일로 들어온다. 비우면 들어올 수 없고 나중에 생년월일로 들어오게 하기로 넣는다. 세션은 만들지 않는다. 임시 번호(`temporaryPin`)는 없앴다.
 - 첫 revision은 `revision: 1`, `revisedBy: OPERATOR`, `revisedByUserId` = 추가한 운영자, `changes: []`다(V28).
 - audit `PARTICIPANT_ADDED` — details `{ "participantId", "applicationId" }`.
 - `PARTICIPANT_READ`를 가진 다른 운영자에게 알림 `APPLICATION_ADDED`(제목 "OO님을 운영자가 직접 추가했어요"). 참가자 알림은 없다.
@@ -1661,8 +1812,8 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
   - 보이는 `NO_LODGING`에서 `opt_no_lodging`을 체크한 전체·부분 참석자는 어느 밤에도 세지 않고 `unanswered`에도 넣지 않는다(DEC-074 Follow-up 2026-11-17).
 - `transport`: `TRANSPORT_IN`이 없거나 꺼졌으면 `null`이다.
   - `in`은 가는 길 보기 순서다.
-  - `out`도 같은 순서다. **가는 길이 자차(`opt_car`)·합승(`opt_ride`)이면 오는 길도 같은 보기로 센다**(DEC-070 §3). 이 두 행의 문구는 가는 길 질문의 것이고, 다른 행은 `TRANSPORT_OUT`의 것이다.
-  - `noAnswer`는 답이 없는 신청 수다. 오는 길에서는 가는 길 답이 없는 사람과, 자차·합승이 아니면서 오는 길 답이 없는 사람을 센다.
+  - `out`도 같은 순서다. **가는 길이 자차(`opt_car`)·카풀(`opt_ride`)이면 오는 길도 같은 보기로 센다**(DEC-070 §3). 이 두 행의 문구는 가는 길 질문의 것이고, 다른 행은 `TRANSPORT_OUT`의 것이다.
+  - `noAnswer`는 답이 없는 신청 수다. 오는 길에서는 가는 길 답이 없는 사람과, 자차·카풀이 아니면서 오는 길 답이 없는 사람을 센다.
 - `shuttle`: `in`·`out`은 각각 `SHUTTLE_IN`·`SHUTTLE_OUT` 회차별 인원이다. 질문이 없거나 꺼졌으면 그쪽만 `null`이고, 둘 다 `null`이면 `shuttle`이 `null`이다. 한 사람이 여러 회차를 고를 수 있어 합이 인원보다 클 수 있다. `noAnswer`는 집회 차량을 골랐는데 회차 답이 없는 사람이다.
 - `carpool`: `CARPOOL_OFFER`가 보일 때만 있다.
   - `offers`는 동승을 "예"라고 답한 사람을 이름순(같으면 `applicationId`순)으로 나열한다.
@@ -1844,7 +1995,7 @@ CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다.
 
 서버는 position 순서로 `showWhen`을 다시 계산한다. 화면이 보낸 표시 여부를 믿지 않는다. 숨겨진 질문(숨김이거나 조건이 거짓)은 필수 검사를 하지 않고, 그 답은 거절하지 않고 저장하지 않는다. 숨겨진 보기를 고른 답도 그 보기를 빼고 본다. 빈 글은 답이 없는 것으로 본다. 보이는 필수 질문에 답이 없거나, 모르는 `fieldId`, 겹친 `fieldId`, 유형과 다른 값, 범위 밖 값, 출발 칸(`DEPARTURE_SLOT`)이 도착 칸(`ARRIVAL_SLOT`)보다 앞인 답(같은 칸은 된다, DEC-074)은 `400 APPLICATION_VALIDATION_FAILED`다. `NAME`과 `PHONE`은 늘 필수다. `COHORT`는 켜져 있으면(`hidden`이 아니면) 필수다. `errors`는 없다. 닫힌 신청서(신청 기간 밖 포함, 위와 같은 판단)는 `409 FORM_CLOSED`다. 없는 신청서는 `404 FORM_NOT_FOUND`다. 없는 행사는 `404 RESOURCE_NOT_FOUND`다.
 
-본인 확인은 둘 중 하나다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md)).
+본인 확인은 둘 중 하나다([DEC-120](../../docs/product/PRODUCT_DECISIONS.md)).
 
 - **카카오** `{ "answers": [ … ], "kakao": true }`: [카카오 로그인](#카카오-로그인)에서 돌아온 브라우저의 `SCENE_KAKAO` 쿠키가 가리키는 확인 기록(이 행사, 60분)을 쓴다. 쿠키가 없거나 기록이 끝났거나 다른 행사의 것이면 `401 AUTHENTICATION_REQUIRED`다(화면은 카카오로 다시 확인하게 한다). 성공하면 기록을 지우고 `Set-Cookie`로 `SCENE_KAKAO`도 지운다.
 - **생년월일** `{ "answers": [ … ], "birthDate": "20050315" }`: 8자리 숫자 `YYYYMMDD`. 실제 날짜, 1900-01-01 이후, 오늘 이전이 아니면 `400 VALIDATION_FAILED`(`errors[0].field` = `birthDate`). 서버는 bcrypt 해시만 저장하고 응답·로그·오류 본문에 다시 나오지 않는다.
@@ -1859,7 +2010,7 @@ CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다.
 
 `completionNotice`는 제출한 순간의 완료 안내다(없으면 `null`). 신청 완료 화면이 글자 그대로 보인다. **공개 신청서 `GET`에는 싣지 않는다.** 신청을 마친 사람만 보게 하려는 것이다(#406). 재신청(수정) 응답에도 같은 값이 있다.
 
-**같은 사람의 신청이 이미 있으면** 그 신청의 수정이 된다(새 revision, [참가자 신청](#참가자-신청)과 같은 저장). `200`이고 `revised: true`다. 이름이 달라도 수정이다. 수정이 닫혀 있으면 `409 EDITS_CLOSED`다. 바뀐 답이 없으면 revision을 만들지 않고 지금 신청을 돌려준다. "같은 사람"은 다음과 같다(DEC-111 §4·§5).
+**같은 사람의 신청이 이미 있으면** 그 신청의 수정이 된다(새 revision, [참가자 신청](#참가자-신청)과 같은 저장). `200`이고 `revised: true`다. 이름이 달라도 수정이다. 수정이 닫혀 있으면 `409 EDITS_CLOSED`다. 바뀐 답이 없으면 revision을 만들지 않고 지금 신청을 돌려준다. "같은 사람"은 다음과 같다(DEC-120 §4·§5).
 
 | 본인 확인 | 이 카카오의 참가자 | 이 전화번호의 참가자(숫자만 비교) | 결과 |
 |---|---|---|---|
@@ -1889,16 +2040,17 @@ CSRF가 필요하다.
 { "name": "김하늘", "phone": "010-1234-5678", "birthDate": "20050315" }
 ```
 
-카카오 없이 들어오는 길이다(DEC-111 §5). 세 키만 받는다. 다른 키나 문자열이 아닌 값, 8자리 날짜가 아닌 `birthDate`는 `400 VALIDATION_FAILED`다. 이름은 앞뒤 공백을 자르고 가운데 공백을 하나로 모아 지금 이름(마지막 revision의 이름)과 비교한다. 전화번호는 숫자만 비교한다. 행사가 없으면 `404 RESOURCE_NOT_FOUND`다.
+카카오 없이 들어오는 길이다(DEC-120 §5). 세 키만 받는다. 다른 키나 문자열이 아닌 값, 8자리 날짜가 아닌 `birthDate`는 `400 VALIDATION_FAILED`다. 이름은 앞뒤 공백을 자르고 가운데 공백을 하나로 모아 지금 이름(마지막 revision의 이름)과 비교한다. 전화번호는 숫자만 비교한다. 행사가 없으면 `404 RESOURCE_NOT_FOUND`다.
 
 | 경우 | 응답 |
 | --- | --- |
 | 세 값이 맞고 그 참가자에게 `SUBMITTED` 신청이 있다 | `204`. `Set-Cookie` `SCENE_PSESSION` |
+| 세 값이 맞지만 행사 끝 날짜+8일 0시(Asia/Seoul)가 지났다 | `409 EVENT_ENDED`. 세션 행도 쿠키도 만들지 않는다. 세 값이 맞은 뒤에만 이 응답을 주므로, 틀린 값에는 행사가 끝났는지 알려 주지 않는다(아래 줄). 화면은 "행사가 끝나 더 들어올 수 없어요."를 보인다(#904) |
 | 이름·전화번호·생년월일 중 하나라도 틀리거나, 그 전화의 신청이 없거나, 그 사람이 카카오로 신청했다(생년월일이 없다) | `401 PARTICIPANT_LOGIN_FAILED`. 무엇이 틀렸는지 구분하지 않는다 |
 | 그 전화번호로 연속 5번 틀렸다(신청이 없는 번호도 똑같이 센다) | 잠금 동안 `429 PARTICIPANT_LOGIN_LOCKED`. 본문 `retryAfterSeconds`. 24시간 안의 첫 잠금 5분, 두 번째 30분, 세 번째부터 24시간. 맞히거나 운영자가 생년월일로 들어오게 하기를 하면 처음으로 돌아간다. 맞히면 0으로 돌아간다 |
 | 같은 IP의 실패가 10분에 300번을 넘었다 | `429 RATE_LIMITED` |
 
-쿠키는 `HttpOnly`, `Secure`, `SameSite=Lax`, 경로 `/api/v1/participant`이고 `Max-Age`가 있다(브라우저를 닫아도 남는다). `Max-Age`는 아래 세션 끝 시각까지이고, 행사 끝 날짜가 없으면 180일이다(`scene.participant.cookie-max-age-without-end`). 실제로 세션이 끝났는지는 서버가 판정한다. 첫 신청·재신청 응답의 쿠키도 같다. 값은 세션 토큰이고 서버는 해시만 저장한다. 세션은 로그아웃, 생년월일로 들어오게 하기, 신청 취소, 또는 **행사 끝 날짜+8일 0시(Asia/Seoul)**에 끝난다. 끝 날짜가 없는 행사는 로그아웃까지다. 끝난 세션은 `401 AUTHENTICATION_REQUIRED`다. **세션은 그 참가자에게 `SUBMITTED` 신청이 있는 동안만 유효하다**(DEC-084 §4). 신청이 취소되면 세션 행도 지우지만, 조회 자체가 이것을 함께 보므로 모든 참가자 경로(`ParticipantSessionCookie.require()`·`requireAny()`)가 한곳에서 `401`로 끝난다.
+쿠키는 `HttpOnly`, `Secure`, `SameSite=Lax`, 경로 `/api/v1/participant`이고 `Max-Age`가 있다(브라우저를 닫아도 남는다). `Max-Age`는 아래 세션 끝 시각까지이고, 행사 끝 날짜가 없으면 180일이다(`scene.participant.cookie-max-age-without-end`). 실제로 세션이 끝났는지는 서버가 판정한다. 첫 신청·재신청 응답의 쿠키도 같다. 값은 세션 토큰이고 서버는 해시만 저장한다. 세션은 로그아웃, 생년월일로 들어오게 하기, 신청 취소, 또는 **행사 끝 날짜+8일 0시(Asia/Seoul)**에 끝난다. 끝 날짜가 없는 행사는 로그아웃까지다. 끝난 세션은 `401 AUTHENTICATION_REQUIRED`다. 이 시각 판정은 세션 조회와 들어오기가 매퍼의 같은 조건(`withinSessionWindow`)을 쓴다. **세션은 그 참가자에게 `SUBMITTED` 신청이 있는 동안만 유효하다**(DEC-084 §4). 신청이 취소되면 세션 행도 지우지만, 조회 자체가 이것을 함께 보므로 모든 참가자 경로(`ParticipantSessionCookie.require()`)가 한곳에서 `401`로 끝난다.
 
 시도 횟수와 잠금은 서버 메모리에 있다. 서버가 다시 뜨면 0부터 센다. 예전 `{ "accessKey" }` 본문은 받지 않는다(`400 VALIDATION_FAILED`, DEC-078 §7).
 
@@ -1970,8 +2122,8 @@ CSRF가 필요하다.
 판정 순서는 401(세션) → 400 → 409 수정 기간 → 409 체크인이다.
 
 - 세션이 없거나 끝났으면 `401 AUTHENTICATION_REQUIRED`다.
-- 신청 고치기와 같은 기간(행사 `ACTIVE`, 종료일 전, 신청서 `acceptingEdits`)에만 된다. 아니면 `409 EDITS_CLOSED`다. 끝난·보관된 행사도 같다.
-- 도착 체크인이 `CHECKED_IN`이면 `409 INVALID_STATE_TRANSITION`, 확장 필드 `reason: CHECKED_IN`이다. 운영자 취소는 그대로 된다.
+- 신청 고치기와 같은 기간(끝나지 않은 행사 `DRAFT`·`ACTIVE`, 종료일 전, 신청서 `acceptingEdits`)에만 된다. 아니면 `409 EDITS_CLOSED`다. 끝난·보관된 행사도 같다.
+- 도착 체크인이 `CHECKED_IN`이면 `409 INVALID_STATE_TRANSITION`, 확장 필드 `reason: CHECKED_IN`이다. 운영자 취소는 그대로 되고 체크인도 함께 취소한다(#915).
 
 같은 transaction에서 [운영자 취소](#post-apiv1operatoreventseventidapplicationsapplicationidwithdraw)의 1–3·5와 같은 일을 같은 함수(`ApplicationWithdrawalService`)로 한다: `WITHDRAWN`, 조 배정 삭제(`group_assignment_logs` cause `WITHDRAWN`, 처리자 없음), 방 배정 삭제(`room_assignment_logs` `WITHDRAWN`), 그 참가자의 세션 모두 삭제, `application_status_logs`(`actor_kind: PARTICIPANT`, `actor_user_id` 없음, 사유). 카카오 연결·생년월일은 그대로다. audit은 쓰지 않는다. `ApplicationStatusChanged`가 운영자 알림 `APPLICATION_CANCELLED`를 받는 사람 전원(effective `PARTICIPANT_READ`)에게 만든다(본문에 사유 없음).
 
@@ -2021,7 +2173,7 @@ CSRF가 필요하다.
 
 ```json
 {
-  "home": 3, "schedule": 12, "notices": 7, "group": 2, "rooms": 0, "mealOrder": 0,
+  "home": 3, "schedule": 12, "notices": 7, "group": 2, "rooms": 0, "rides": 0, "mealOrder": 0,
   "checkIn": 1, "application": 2,
   "notifications": { "latestSeq": 5821, "unreadCount": 2 },
   "pollAfterSeconds": 25,
@@ -2036,6 +2188,7 @@ CSRF가 필요하다.
 | `schedule` | 행사 | 일정표 공개가 `PUBLISHED`일 때만(저장하고 바로 공개 포함. `ALREADY_PUBLISHED`·작업본 저장은 아님, [일정표](#일정표)) |
 | `notices` | 행사 | 참가자에게 보이는 공지의 발행·수정·고정·보관·보관 해제([공지](#공지)의 갱신 값 표). `DRAFT` 저장과 대상이 `STAFF`뿐인 공지는 오르지 않는다 |
 | `rooms` | 행사 | [숙소](#갱신-값) 공개 `PUBLISHED`, 공개본이 있을 때의 `roomRosterScope` 변경, 공개본에 있던 사람의 신청 취소 |
+| `rides` | 행사 | [차량](#차량) 공개 `PUBLISHED`, 공개본에 있던 사람의 신청 취소, 공개본이 있는 행사의 신청 되돌리기 |
 | `mealOrder` | 행사 | 아직 오르는 경로가 없다. 1월에는 쓰지 않는다(식사 순서 보류). 키는 남고 늘 0이다 |
 | `checkIn` | 참가자 | 내 `checkin_logs`의 최대 `seq`(체크인·취소). 없으면 0 |
 | `application` | 참가자 | 내 신청의 최대 `revision`. 없으면 0 |
@@ -2074,7 +2227,7 @@ CSRF가 필요하다.
 
 - `seq` 내림차순이다. `before`(양의 정수)가 있으면 그보다 작은 `seq`만 준다. `limit`은 1–50, 기본 30. 벗어나거나 숫자가 아니면 `400 VALIDATION_FAILED`(필드 `before`·`limit`).
 - `nextBefore`는 더 있으면 다음 요청의 `before`, 없으면 `null`이다. `unreadCount`는 100에서 멈춘다. 조회만으로 읽음 처리하지 않는다.
-- `kind`·`target.type`의 값은 [계약 초안 §7.2](../../docs/architecture/participant-home-contract.md)다. 지금 서버에서 참가자 알림을 만드는 경로는 공지(`NOTICE_PUBLISHED`·`NOTICE_UPDATED`, [공지](#공지)), 일정표 공개(`SCHEDULE_PUBLISHED`·`SCHEDULE_CHANGED`, [일정표](#일정표)), 조 편성 공개(`GROUP_PUBLISHED`, B5 #463), 숙소 공개(`ROOM_PUBLISHED`, [숙소](#숙소))다. 운영자의 신청 수정(`APPLICATION_UPDATED_BY_OPERATOR`)은 A12(#462)가 더한다. 참가자 화면(알림함, B5)은 이 목록을 그대로 보이고, 조장·운영진 대상 공지는 만들 때 받는 사람에서 빠지므로 일반 참가자의 목록에 없다(`ParticipantInboxHttpIT`). 화면은 모르는 `kind`를 받으면 `title`·`body`만 보이고 누를 수 없게 한다.
+- `kind`·`target.type`의 값은 [계약 초안 §7.2](../../docs/architecture/participant-home-contract.md)다. 지금 서버에서 참가자 알림을 만드는 경로는 공지(`NOTICE_PUBLISHED`·`NOTICE_UPDATED`, [공지](#공지)), 일정표 공개(`SCHEDULE_PUBLISHED`·`SCHEDULE_CHANGED`, [일정표](#일정표)), 조 편성 공개(`GROUP_PUBLISHED`, B5 #463), 숙소 공개(`ROOM_PUBLISHED`, [숙소](#숙소)), 설문 처음 열기(`SURVEY_OPENED`, [설문](#설문))다. 운영자의 신청 수정(`APPLICATION_UPDATED_BY_OPERATOR`)은 A12(#462)가 더한다. 참가자 화면(알림함, B5)은 이 목록을 그대로 보이고, 조장·운영진 대상 공지는 만들 때 받는 사람에서 빠지므로 일반 참가자의 목록에 없다(`ParticipantInboxHttpIT`). 화면은 모르는 `kind`를 받으면 `title`·`body`만 보이고 누를 수 없게 한다.
 - `count`는 합쳐진 수다. 같은 받는 사람에게 같은 `kind`·같은 `target`의 읽지 않은 알림이 있으면 그 행을 지우고 새 행(`seq` 새로, `count` = 이전 + 1)을 넣는다. 읽은 알림은 합치지 않는다.
 
 ### `POST /api/v1/participant/notifications/read`
@@ -2201,6 +2354,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `APPLICATION_REVISED`(운영자 수정) | 같음 | 같음. 고친 운영자는 뺀다 | 운영자가 신청을 고쳐 새 revision이 생길 때(DEC-088) | "박운영님이 김OO님의 신청 내역을 수정했어요"(고친 운영자 표시 이름) · 바뀐 질문 제목 |
 | `APPLICATION_ADDED` | `APPLICATION`, 새 신청 id | 같음. 추가한 운영자는 뺀다 | 운영자가 참가자를 직접 추가할 때(DEC-088) | "김OO님을 운영자가 직접 추가했어요" (본문 없음) |
 | `LIFECYCLE_OVERRIDE` | `EVENT`, 행사 id | 넘긴 소유 권한이 끝나지 않은 행사 `OWNER` | 공간 소유자가 대신 시작·종료·다시 열기 등을 할 때 | "행사 상태를 공간 소유자가 바꿨어요" · "행사를 종료했어요" 등 |
+| `TASK_ASSIGNED` | `TASK`, 업무 id | 새 주 담당자(부담당자에서 올라온 사람 포함), 원래 담당자가 아니던 새 부담당자. 지정한 본인은 뺀다 | 업무 만들기·수정(#834). 푸시·이메일은 없다 | "박운영님이 나를 주 담당자로 지정했어요" / "…나를 부담당자로 지정했어요"(지정한 운영자 표시 이름) · 업무 제목. 누르면 업무 상세(`/events/{eventId}/tasks/{taskId}`) |
 
 - 유효 권한은 `PermissionEvaluator`(역할 기본값 + 사람별 `GRANT` − `REVOKE`, 넘긴 OWNER는 저장된 GRANT만)다. 기본값으로는 OWNER·MANAGER가 받고, STAFF는 `GRANT`를 받아야, MANAGER도 `REVOKE`되면 받지 않는다. 운영자에서 제거됐거나 공간을 떠나 `event_users` 행이 없는 사람은 받지 않는다. 받는 사람 계산은 그 행사 운영자 수와 상관없이 SQL 한 문장(`event_users` + 그 권한의 override)이다.
 - **바뀐 답이 없어 revision이 생기지 않으면** 알림도 없다. 같은 사람이 아닌 재신청(`409`)도 없다. 알림은 revision·상태 변경과 **같은 트랜잭션**에서 넣는다. 변경이 실패하면 알림도 없다.
@@ -2254,6 +2408,57 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 후보가 하나도 없는 응답.
 - 로그에는 행사 id·모델·결과·후보 수·토큰 수·걸린 시간만 남는다. 장소·업무 제목·후보는 남기지 않는다.
 
+## AI 크레딧
+
+#857 (상위 #854). 운영자 세션 쿠키. 컨트롤러는 `ai/credit/AiCreditController`다.
+
+공간(교회·단체)마다 한국 달력 월 단위 크레딧 풀이 하나 있고, 모든 AI 기능(공지 다듬기·업무 추천·조 자동 편성·일정 붙여넣기·회고 초안, 앞으로의 시트 AI 채팅)이 같은 풀에서 쓴다.
+
+- 차감: 모델이 답한 뒤 실제 입력·출력 토큰 × 모델별 단가(`scene.ai.credits.rates.<모델>`, 100만 토큰당 크레딧, 기본 입력 1,000·출력 5,000)를 올림한 정수. 답을 쓰지 못해도(`502`) 답이 왔으면 차감한다. 기록은 `ai_usage`(기능·모델·토큰·크레딧, 글 없음)와 `ai_credit_months`(공간·월·사용량, 한 문장 upsert).
+- 한도: `ai_credit_limits`에 공간 행이 있으면 그 값, 없으면 `scene.ai.credits.monthly-limit`(`SCENE_AI_CREDITS_MONTHLYLIMIT`, 기본 3,000).
+- 매달 1일 0시(Asia/Seoul)에 새 달 행에서 0부터 다시 센다. 따로 도는 작업은 없다.
+- 모든 AI 요청은 하루 상한보다 먼저 남은 크레딧을 본다. 0 이하면 모델을 부르지 않고 하루 횟수도 세지 않은 채 `429 AI_CREDITS_EXHAUSTED`(`limit`, `resetsOn`)다. 조 자동 편성은 이때 기본 규칙(`method: RULE`)으로 나눈다.
+- 남은 양을 미리 보고 막는 방식이라, 이미 나간 호출이 동시에 끝나면 한도를 조금 넘을 수 있다. 다음 호출부터 막힌다.
+
+### `GET /api/v1/operator/events/{eventId}/ai-credits`
+
+```json
+{ "limit": 3000, "used": 660, "remaining": 2340, "resetsOn": "2027-01-01" }
+```
+
+- 행사가 속한 공간의 이번 달 값이다. 행사를 볼 수 있는 운영자(`EVENT_READ`)와 공간 소유자가 읽는다. 그 밖은 행사 읽기와 같은 `404`·`403`. 응답은 `Cache-Control: no-store`.
+
+## 조직 플랜
+
+#889. 운영자 세션 쿠키. 컨트롤러는 `space/plan/SpacePlanController`다. 결제는 아직 없어서(사업자 등록·PG 계약 뒤) 모든 조직이 `FREE`다. 플랜 값은 `space/plan/Plan`에 있다.
+
+| 코드 | 이름 | 월 | 연(10개월 값) | 진행 중인 행사 |
+| --- | --- | --- | --- | --- |
+| `FREE` | 무료 | 0 | 0 | 1개 |
+| `STANDARD` | 스탠다드 | 19,000 | 190,000 | 5개 |
+| `PRO` | 프로 | 49,000 | 490,000 | 제한 없음(`null`) |
+
+- 진행 중인 행사는 `lifecycle_status`가 `DRAFT`·`ACTIVE`인 행사다. 종료(`ENDED`)·보관(`ARCHIVED`)은 세지 않는다.
+- 한도는 `scene.plans.enforce-limits`(`SCENE_PLANS_ENFORCELIMITS`, 기본 `false`)가 `true`일 때만 지킨다. 그때 [행사 만들기](#post-apiv1operatorspacesspaceidevents)는 권한·본문 검사 뒤, 진행 중인 행사가 플랜 한도 이상이면 `409 PLAN_LIMIT_REACHED`(`plan`, `limit`)다. 동시에 만드는 요청은 서로를 보지 못해 한도를 하나 넘을 수 있다.
+
+### `GET /api/v1/operator/spaces/{spaceId}/plan`
+
+```json
+{
+  "current": "FREE",
+  "activeEvents": 2,
+  "limitEnforced": false,
+  "yearlyDiscountPercent": 17,
+  "plans": [
+    { "code": "FREE", "name": "무료", "monthlyPrice": 0, "yearlyPrice": 0, "activeEventLimit": 1 },
+    { "code": "STANDARD", "name": "스탠다드", "monthlyPrice": 19000, "yearlyPrice": 190000, "activeEventLimit": 5 },
+    { "code": "PRO", "name": "프로", "monthlyPrice": 49000, "yearlyPrice": 490000, "activeEventLimit": null }
+  ]
+}
+```
+
+- 조직의 활성 `OWNER`만 읽는다. 다른 역할은 `403 FORBIDDEN`, 멤버 행이 없으면 `404 RESOURCE_NOT_FOUND`, 떠난 멤버는 `403 NOT_A_MEMBER`. 응답은 `Cache-Control: no-store`.
+
 ## 공지 다듬기
 
 [DEC-099](../../docs/product/PRODUCT_DECISIONS.md), #598. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없어 감사 기록은 없다. 컨트롤러는 `event/notice/polish/NoticePolishController`다.
@@ -2277,12 +2482,30 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 ```
 
 - `title` 0–100자(비어도 된다), `body` 1–5,000자, `audience`는 `ALL`(기본)·`LEADERS`·`STAFF`. 앞뒤 공백은 자른다.
-- `tone`은 `DEFAULT`(기본)·`FORMAL`(격식 있게)·`FRIENDLY`(친근하게)·`BRIEF`(짧고 굵게)이고 없으면 `DEFAULT`다. 이 네 값 밖이면 `400 VALIDATION_FAILED`(`errors[0].field`는 `tone`)이고 모델을 부르지도, 하루 횟수에 세지도 않는다. 지시문에는 서버가 정한 말투 문장만 들어간다.
+- `tone`은 `DEFAULT`(기본)·`FORMAL`(격식 있게)·`FRIENDLY`(친근하게)·`BRIEF`(짧고 굵게)·`OWN`(내 말투 + 이모지)이고 없으면 `DEFAULT`다. 이 다섯 값 밖이면 `400 VALIDATION_FAILED`(`errors[0].field`는 `tone`)이고 모델을 부르지도, 하루 횟수에 세지도 않는다. 지시문에는 서버가 정한 말투 문장만 들어간다.
 - 밖으로 가는 것: 행사 이름, 받는 사람 이름(참가자 전체·조장·운영진), 제목·본문. 본문·제목의 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 응답에서 되돌린다.
-- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 공지 쓰기와 같은 `404`·`403 FORBIDDEN`(`NOTICE_WRITE`)·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`errors[0].field`) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 공지 쓰기와 같은 `404`·`403 FORBIDDEN`(`NOTICE_WRITE`)·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`errors[0].field`) → `429 AI_CREDITS_EXHAUSTED`([AI 크레딧](#ai-크레딧)) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
 - 하루 상한은 한국 날짜로 행사 30번·공간 100번(설정값)이고, 모델을 부르기 전에 센다(실패도 센다). 저장은 `ai_daily_calls`.
 - `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 빈 제목·본문, 길이 초과(제목 100·본문 5,000·공유 문구 1,000자), 자리표시가 빠진 응답.
 - 로그에는 행사 id·모델·결과·토큰 수·걸린 시간만 남는다. 제목·본문은 남기지 않는다.
+
+### `POST /api/v1/operator/events/{eventId}/groups/reset`
+
+"편성 초기화". 작업본을 한 번에 비운다. 운영자가 자동 편성을 다시 돌리거나 처음부터 다시 짤 때 쓴다. 컨트롤러는 `event/group/GroupController`다. 권한·행사 상태는 조 쓰기와 같다(`GROUP_WRITE`, `DRAFT`·`ACTIVE`).
+
+```json
+{ "expectedBoardVersion": 8, "scope": "PEOPLE", "keepLeaders": true }
+```
+
+```json
+{ "unassigned": 180, "deletedGroups": 0, "boardVersion": 9 }
+```
+
+- `scope`: `PEOPLE`(조는 두고 사람만 모두 미배정), `ALL`(사람을 빼고 조도 모두 삭제). 다른 값이면 `400 VALIDATION_FAILED`(`scope`).
+- `keepLeaders`(생략하면 `false`): `PEOPLE`일 때 조장과 부조장을 그 조에 남긴다(자동 편성은 조마다 조장이 필요하다, 부조장 DEC-112). 남은 조장이 조의 맨 앞, 부조장이 그다음이다. `false`면 조장·부조장도 표시와 함께 미배정이 된다. `ALL`에서는 쓰지 않는다. 불리언이 아니면 `400`(`keepLeaders`).
+- 판정 순서: `404`·`403 FORBIDDEN` → `400 VALIDATION_FAILED`(`expectedBoardVersion`·`scope`·`keepLeaders`) → `409 EVENT_ENDED`·`EVENT_ARCHIVED` → `409 CONCURRENT_MODIFICATION`(`boardVersion`)이고 이때 아무것도 저장하지 않는다.
+- 사람마다 `group_assignment_logs` 한 줄(`PEOPLE`은 `MOVE`, `ALL`은 `GROUP_DELETED`), `boardVersion`은 한 번 오른다. 조장이 빠진 조는 `version`도 오른다. 뺀 사람도 지운 조도 없으면 `boardVersion`이 그대로다.
+- 공개본·`updates.groups`·알림·audit는 바뀌지 않는다. 참가자 화면은 운영자가 다시 공개해야 바뀐다.
 
 ## 조 자동 편성
 
@@ -2580,16 +2803,30 @@ CSRF가 필요하다.
 
 참가자는 행사당 한 번 도착 체크인한다. 대상은 그 행사에 `SUBMITTED` 신청이 있는 참가자다. 읽기(현황·명단)는 유효한 `EVENT_READ`, 또는 활성 공간 `OWNER`·`ADMIN`이다. 쓰기(체크인·취소)와 이력은 유효한 `CHECKIN_WRITE`다. 공간 역할만으로는 쓰지 못한다. 기본 역할은 `OWNER`·`MANAGER`·`STAFF` 모두 `CHECKIN_WRITE`를 갖는다.
 
-판정 순서는 행사 없음·멤버 아님(`404`·`403 NOT_A_MEMBER`) → 권한(`403 FORBIDDEN`) → `Idempotency-Key`·본문(`400`) → 행사 상태(`409`) → 대상 찾기(`404`) → [같은 키](#같은-idempotency-key) → 참가 자격(`409`) → 결과(`200`)다. 같은 키를 다시 보내도 행사 상태와 대상은 다시 본다. 그래서 종료된 행사에 같은 키를 보내면 `409 EVENT_ENDED`다. 읽기는 행사 상태로 막지 않는다.
+판정 순서는 행사 없음·멤버 아님(`404`·`403 NOT_A_MEMBER`) → 권한(`403 FORBIDDEN`) → `Idempotency-Key`·본문(`400`) → 행사 상태와 행사일(`409`) → 대상 찾기(`404`) → [같은 키](#같은-idempotency-key) → 참가 자격(`409`) → 결과(`200`)다. 같은 키를 다시 보내도 행사 상태와 대상은 다시 본다. 그래서 종료된 행사에 같은 키를 보내면 `409 EVENT_ENDED`다. 읽기는 행사 상태로 막지 않는다.
 
 체크인·취소는 행사 행을 잠그고 처리한다. 같은 행사의 쓰기는 차례로 커밋된다.
 
 | 행사 상태 | 체크인·취소 |
 |---|---|
 | `DRAFT` | `409 INVALID_STATE_TRANSITION`, 확장 필드 `eventStatus` |
-| `ACTIVE` | 가능 |
+| `ACTIVE` | 행사 기간 안에서만 가능(아래) |
 | `ENDED` | `409 EVENT_ENDED` |
 | `ARCHIVED` | `409 EVENT_ARCHIVED` |
+
+**행사 기간 안에서만 ([#901](https://github.com/BeomhyunPark/SCENE/issues/901), DEC-071 Follow-up 2026-12-09).** `ACTIVE`여도 오늘(Asia/Seoul)이 행사 시작일(`startDate`) 전이거나 종료일(`endDate`)이 지났으면 체크인·취소는 `409 INVALID_STATE_TRANSITION`이다. 시작일 자정(행사 시간대)부터 열리고 종료일 다음 날 자정에 닫힌다(신청서의 종료일 경계와 같다). 종료일이 없으면 종료 쪽 제한은 없다. 상태 검사 바로 다음, 같은 "행사 상태" 자리에서 본다.
+
+| 경우 | 확장 필드 |
+|---|---|
+| 시작일 전 | `reason: BEFORE_START_DATE`, `startDate: "2027-01-22"` |
+| 시작일 없음 | `reason: NO_START_DATE` |
+| 종료일 지남 | `reason: AFTER_END_DATE`, `endDate: "2027-01-24"` |
+
+판정은 `event/checkin/CheckInDay` 한 곳이다. [현황](#get-apiv1operatoreventseventidcheck-inssummary)의 `dateBlock`이 같은 값이라 화면은 날짜를 따로 계산하지 않는다. 참가자 QR(`GET /api/v1/participant/check-in`)은 바뀌지 않는다. `DRAFT`·`ACTIVE`면 행사일 전에도 `AVAILABLE`이다(#549, 미리 받아 두기).
+
+[DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §6 뒤로 **시작일 쪽(`BEFORE_START_DATE`·`NO_START_DATE`)은 안전장치**다. `ACTIVE`는 [행사 운영 시작](#post-apiv1operatoreventseventidactivate)이 첫날부터만 되므로 보통은 걸리지 않고, #917 마이그레이션에서 체크인 기록 때문에 `ACTIVE`로 남은 행사에만 걸린다. **종료일 쪽(`AFTER_END_DATE`)은 규칙이다.** 자동 종료가 없어 `ACTIVE`가 종료일 뒤에도 남을 수 있고, 그때 체크인을 막는 곳은 여기뿐이다.
+
+**행사 날짜가 바뀌어 모두 취소될 때**([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §7): `ACTIVE` 행사의 시작일이 오늘 뒤로 옮겨지면(행사 `PATCH`, #916 날짜 옮기기) 그 행사의 `CHECKED_IN` 체크인이 모두 데스크 취소와 같은 방식으로 `CANCELLED`가 된다. `checkin_logs` `CANCELLED` 행(`idempotency_key` `reset:<uuid>`)과 audit `CHECKIN_CANCELLED`가 한 사람씩 남고, 사유는 "행사 날짜 변경"(DEC-111의 `EVENT_DATE_CHANGED`), 처리자는 저장한 운영자다. 코드는 `event/checkin/CheckInReset`(#916과 같은 클래스)다.
 
 `EVENT_ENDED`의 `detail`은 "종료된 행사에서는 이 작업을 할 수 없습니다."다(#282에서 신청 전용 문장을 바꿨다). 클라이언트는 `code`로 분기한다.
 
@@ -2631,12 +2868,11 @@ CSRF가 필요하다.
 
 | `status` | 경우 | `code` |
 |---|---|---|
-| `AVAILABLE` | 행사 `ACTIVE`, `SUBMITTED` 신청 있음 | 값 |
-| `NOT_STARTED` | 행사 `DRAFT` | `null` |
+| `AVAILABLE` | 행사 `DRAFT`·`ACTIVE`, `SUBMITTED` 신청 있음 | 값 |
 | `ENDED` | 행사 `ENDED`·`ARCHIVED` | `null` |
 | `NOT_ELIGIBLE` | `SUBMITTED` 신청 없음(철회) | `null` |
 
-행사 상태를 먼저 본다. `DRAFT`·`ENDED`·`ARCHIVED`면 신청 상태와 상관없이 `NOT_STARTED`·`ENDED`다. `ACTIVE`일 때만 `SUBMITTED` 신청을 보고 `AVAILABLE`·`NOT_ELIGIBLE`을 가린다.
+행사 상태를 먼저 본다. `ENDED`·`ARCHIVED`면 신청 상태와 상관없이 `ENDED`다. `DRAFT`·`ACTIVE`면 `SUBMITTED` 신청을 보고 `AVAILABLE`·`NOT_ELIGIBLE`을 가린다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §2: 신청 직후부터 QR이 보이고, 찍는 쪽이 운영 시작 전에는 막혀 있다). `NOT_STARTED`는 더 내지 않는다(값 목록에서 지웠다).
 
 같은 참가자는 몇 번을 받아도, 세션을 새로 열어도 같은 `code`다. 값에는 이름·전화·접근 키·세션 토큰이 없다. `checkedIn`은 지금 체크인 행의 `status`가 `CHECKED_IN`인지이고, `checkedInAt`은 그때의 체크인 시각이다. 체크인한 적이 없거나 취소됐으면 `false`·`null`이다. 두 값은 `status`와 상관없이 채운다(끝난 행사에서도 도착 여부를 보여 준다).
 
@@ -2647,16 +2883,22 @@ CSRF가 필요하다.
 ### `GET /api/v1/operator/events/{eventId}/check-ins/summary`
 
 ```json
-{ "eventStatus": "ACTIVE", "total": 120, "checkedIn": 87, "notCheckedIn": 33 }
+{
+  "eventStatus": "ACTIVE", "startDate": "2027-01-22", "dateBlock": null,
+  "total": 120, "checkedIn": 87, "notCheckedIn": 33
+}
 ```
 
 `total`은 `SUBMITTED` 신청이 있는 참가자 수다. `checkedIn`은 그중 `CHECKED_IN`인 수다. 취소는 미완료다.
+
+`startDate`는 행사 시작일(없으면 `null`)이다. `dateBlock`(#901)은 `ACTIVE` 행사가 날짜 때문에 지금 체크인을 받지 않는 이유 `BEFORE_START_DATE`·`NO_START_DATE`·`AFTER_END_DATE`이고, 받으면 `null`이다. 체크인·취소가 돌려줄 `409`의 `reason`과 같은 값이다. `ACTIVE`가 아니면 늘 `null`이고 그때는 `eventStatus`를 본다. 화면은 `BEFORE_START_DATE`면 `startDate`로 "○월 ○일부터 체크인할 수 있어요"를, `AFTER_END_DATE`면 "행사 기간이 끝나 체크인할 수 없어요"를 보인다.
 
 **도착 예정 (E4 [#456](https://github.com/BeomhyunPark/SCENE/issues/456), DEC-089 Follow-up, 더하기만).** 응답에 `arrival`이 더해진다. 현장 운영 화면(2026-11-26부터, DEC-089 Follow-up 현장 운영)은 `coming`으로 "도착 예정" 수를, 명단 항목의 `arrival.status`(`COMING`이면 도착 예정, 그 밖의 미체크인은 미도착)와 `slot`(도착 예정 줄의 "2일차 저녁")을 쓰고, 도착 예정 거르기에 `arrival=COMING` 쿼리를 쓴다. `nextMeal`·`overdue`·`passed`·`unknown`은 화면이 쓰지 않는다.
 
 ```json
 {
-  "eventStatus": "ACTIVE", "total": 120, "checkedIn": 87, "notCheckedIn": 33,
+  "eventStatus": "ACTIVE", "startDate": "2027-01-22", "dateBlock": null,
+  "total": 120, "checkedIn": 87, "notCheckedIn": 33,
   "arrival": {
     "asOf": "2027-01-23T05:10:00Z",
     "nextMeal": { "slotId": "opt_d2_lunch", "day": 2, "dayLabel": "1월 23일 (토)", "label": "점심" },
@@ -2766,6 +3008,8 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 | `CANCELLED` | `CHECKED_IN`이었다 | `checkins` 갱신, `checkin_logs` `CANCELLED`, audit `CHECKIN_CANCELLED` |
 | `ALREADY_CANCELLED` | 이미 `CANCELLED`다 | 없음 |
 
+운영자가 [신청을 취소](#post-apiv1operatoreventseventidapplicationsapplicationidwithdraw)하면 같은 기록이 이 경로를 거치지 않고 남는다(#915). 처리자는 취소한 운영자, `reason`은 `신청 취소로 함께 취소`, 키는 `withdraw:<uuid>`다(`V46`이 이전 데이터를 정리할 때는 `migration-915:<checkInId>`).
+
 ### 같은 `Idempotency-Key`
 
 키는 행사 안에서 `checkin_logs`에 남긴다. 같은 키가 이미 기록을 만들었으면 다시 처리하지 않고 그 기록의 결과(`CHECKED_IN`·`CANCELLED`)와 지금 체크인 객체를 돌려준다. 그 키가 다른 참가자나 다른 동작에 쓰였으면 `409 CONFLICT`다. 기록을 만들지 않은 결과(`ALREADY_…`)는 키를 남기지 않고 상태로 다시 판정한다.
@@ -2777,6 +3021,83 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 ### 감사 로그
 
 `CHECKIN_CREATED`, `CHECKIN_CANCELLED`. detail은 `checkInId`, `participantId`, `method`(취소는 `null`), `reason`(체크인은 `null`)이다. actor는 처리한 운영자다. `ALREADY_…` 결과는 남기지 않는다.
+
+## 떠남
+
+[#964](https://github.com/BeomhyunPark/SCENE/issues/964), [DEC-117](../../docs/product/PRODUCT_DECISIONS.md). 도착 다음의 두 번째 체크 지점이다(로드맵 §3 구조 7). **같은 QR 값, 같은 요청 본문, 같은 `Idempotency-Key` 규칙, 같은 권한(`CHECKIN_WRITE`)과 같은 행사 상태·날짜 판정**(위 체크인 §6, #901)을 쓰고, 경로와 저장(`departures`·`departure_logs`, V51)만 따로다. 도착 체크인의 기존 응답·집계(식수 현황, 참가 현황 표, 조 편성)는 바뀌지 않는다.
+
+판정 순서는 체크인과 같다: `404`·`403 NOT_A_MEMBER` → `403 FORBIDDEN` → `400`(`Idempotency-Key`·본문) → `409` 행사 상태·날짜 → `404` 대상 → 같은 키 → `409` 대상 자격 → 결과.
+
+### `POST /api/v1/operator/events/{eventId}/departures`
+
+본문은 [체크인](#post-apiv1operatoreventseventidcheck-ins)과 같다: `{ "mode": "QR", "code": "SCENE-CI1.…" }` 또는 `{ "mode": "MANUAL", "participantId": "…" }`.
+
+- `SUBMITTED` 신청이 없으면 `409 INVALID_STATE_TRANSITION`, `reason: APPLICATION_NOT_SUBMITTED`.
+- **지금 도착 체크인(`CHECKED_IN`)이 없으면 `409 INVALID_STATE_TRANSITION`, `reason: NOT_CHECKED_IN`.** 떠나는 칸이 남은 사람만이 아니라 도착한 누구나 떠남을 기록할 수 있다(급한 귀가).
+
+`200`
+
+```json
+{
+  "result": "DEPARTED",
+  "participant": { "participantId": "…", "name": "김", "cohort": "94" },
+  "departure": {
+    "departureId": "…", "participantId": "…", "status": "DEPARTED", "method": "QR",
+    "departedAt": "…", "departedByUserId": "…", "departedByDisplayName": "김OO",
+    "cancelledAt": null, "cancelledByUserId": null, "cancelledByDisplayName": null, "cancelReason": null
+  }
+}
+```
+
+| `result` | 경우 | 기록 |
+|---|---|---|
+| `DEPARTED` | 떠남 기록이 없거나 `CANCELLED`였다 | `departures` 생성·갱신, `departure_logs` `DEPARTED`, audit `DEPARTURE_RECORDED` |
+| `ALREADY_DEPARTED` | 이미 `DEPARTED`다 | 없음. `departure`는 처음 기록 그대로 |
+
+### `POST /api/v1/operator/events/{eventId}/departures/{departureId}/cancel`
+
+본문·`reason`·응답 모양은 [체크인 취소](#post-apiv1operatoreventseventidcheck-inscheckinidcancel)와 같고 `checkIn` 자리에 `departure`가 온다. `result`는 `CANCELLED`(기록 `departure_logs` `CANCELLED`, audit `DEPARTURE_CANCELLED`) 또는 `ALREADY_CANCELLED`다. 그 행사의 떠남 기록이 아니면 `404 RESOURCE_NOT_FOUND`다.
+
+### 도착 취소와의 관계
+
+- 떠남이 `DEPARTED`인 사람의 [체크인 취소](#post-apiv1operatoreventseventidcheck-inscheckinidcancel)는 `409 INVALID_STATE_TRANSITION`, `reason: DEPARTED`다. 떠남을 먼저 취소한다.
+- 서버가 도착을 함께 취소할 때(신청 취소 #915, 행사 날짜 변경의 체크인 초기화 #916)는 떠남도 먼저 같은 사유·같은 키 접두어로 취소한다(`WithdrawnCheckIns`). 떠남은 도착 없이 남지 않는다.
+
+### 같은 `Idempotency-Key`
+
+키는 행사 안에서 `departure_logs`에 남긴다. 체크인의 키와 따로다(같은 문자열을 써도 충돌하지 않는다). 규칙은 [체크인](#같은-idempotency-key)과 같다.
+
+### 명단·현황의 `departure` (더하기만)
+
+[식수 현황](#get-apiv1operatoreventseventidmeal-counts)의 `arrived`는 떠남 시각 이후에 시작하는 칸에서 그 사람을 뺀다(DEC-117 §7).
+
+[현황](#get-apiv1operatoreventseventidcheck-inssummary)에 `"departure": { "departed": 3, "due": 2 }`가 붙는다. 둘 다 **지금 도착한 사람** 가운데 센다. `departed`는 떠남 기록이 있는 수, `due`는 아래 `DUE`인 수다. 늘 있다(0일 수 있다).
+
+[명단](#get-apiv1operatoreventseventidcheck-in-roster) 항목에 `departure`가 붙는다. 도착하지 않은 사람, 끝까지 있는 사람은 `null`이다.
+
+```json
+{
+  "status": "DUE",
+  "slot": { "slotId": "opt_d2_lunch", "day": 2, "dayLabel": "1월 23일 (토)", "label": "점심" },
+  "departureId": null, "method": null, "departedAt": null, "departedByDisplayName": null
+}
+```
+
+| `status` | 뜻 |
+| --- | --- |
+| `DEPARTED` | 도착했고 떠남 기록이 있다. 기록 필드가 채워진다 |
+| `DUE` | 도착했고 기록이 없으며, 참석 칸이 행사의 마지막 칸보다 먼저 끝나고(일찍 떠나는 사람), 그 마지막 참석 칸의 날짜가 오늘(행사 시간대)이거나 지났다 — 화면의 "떠날 예정" |
+| `LEAVING` | `DUE`와 같지만 그 날짜가 아직 오지 않았다 |
+
+`slot`은 신청 답으로 정한 마지막 참석 칸(`AttendedSlots`, 식수 현황과 같은 계산)이고 끝까지 있는 사람·모르는 사람은 `null`이다. 명단 쿼리 `departure`(`DEPARTED`·`DUE`·`LEAVING`, 대문자, 그 밖은 `400` 필드 `departure`)로 거르고, `arrival`처럼 메모리에서 쪽을 나눈다.
+
+### 조장 조원 현황
+
+[참가자 내 조](#get-apiv1participantgroup)의 `leaderView.members[].checkIn`과 조원 상세의 `checkIn`에 `departedAt`이 붙는다(더하기만). 도착했고 떠남 기록이 있으면 그 시각, 아니면 `null`이다.
+
+### 감사 로그
+
+`DEPARTURE_RECORDED`, `DEPARTURE_CANCELLED`. detail은 `departureId`, `participantId`, `method`(취소는 `null`), `reason`(기록은 `null`)이다. 이름·전화·QR 값은 남기지 않는다. 행사 "기록"(DEC-094) 화면에는 아직 나오지 않는다(후속).
 
 ## 조 편성
 
@@ -2833,9 +3154,11 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
       "newcomer": true,
       "groupId": "…",
       "leader": false,
+      "deputy": false,
       "position": 2,
       "publishedGroupId": "…",
       "publishedLeader": false,
+      "publishedDeputy": false,
       "slotIds": ["opt_d1_dinner", "opt_d1_worship", "opt_d2_breakfast"]
     }
   ],
@@ -2865,9 +3188,9 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 - `cohort`는 `SUBMITTED` 신청의 `COHORT` 답 `value.text`(앞뒤 공백 자름)다. `middleGroup`·`cell`은 `MIDDLE_GROUP`·`CELL` 답이 자유 입력이면 `value.text`(앞뒤 공백 자름), 목록 보기면 고른 보기의 지금 문구다(새가족이면 `"새가족 (등반X)"` 또는 운영자가 고친 문구). `gender`는 `GENDER` 답의 보기 id와 지금 보기 문구다. 답이 없거나 질문이 없거나 꺼져 있으면 `null`이다.
 - `newcomer`는 새가족 보기(`opt_newcomer`)를 가진 보이는 질문(중그룹이 가지면 중그룹, 아니면 셀)의 답으로 정한다: 그 보기를 골랐으면 `true`, 다른 보기면 `false`, 답이 없거나 그런 질문이 없으면 `null`이고 화면은 "응답 없음"으로 묶는다. 예전 `NEWCOMER` 예/아니오 답은 읽지 않는다. 돌봄 관련 정보라 편성판에만 값으로 있다. 참가자의 내 조 명단과 운영자 공개본 조회에는 없다. 조장은 [조원 상세](#get-apiv1participantgroupmembersparticipantid)의 중그룹·셀 답으로 새가족 보기를 본다(DEC-083 §5). `newcomer` 값은 참가자 응답에 없다.
 - `attendance`는 `ATTENDANCE` 답의 `opt_full`·`opt_partial`·`opt_worship`을 `FULL`·`PARTIAL`·`WORSHIP_ONLY`로 바꾼 값이다. 질문이 없거나 꺼져 있으면 `FULL`이다(DEC-070 §3). 질문이 켜진 뒤 들어온 신청이 아니라서 답이 없을 때도 `FULL`이다. `null`이 아니다.
-- `groupId`가 `null`이면 미배정이다. `position`([#343](https://github.com/BeomhyunPark/SCENE/issues/343))은 조 안 순서로, 작은 값이 앞이고 같으면 참가자 id 순이다. 값이 0부터 이어진다는 보장은 없다(빠진 번호가 있을 수 있다). 미배정이면 `null`이다. 화면은 조원을 이 순서로 그린다. `publishedGroupId`·`publishedLeader`는 가장 최근 공개본의 값이고, 공개한 적이 없거나 그 공개본에 없으면 `null`·`false`다.
+- `groupId`가 `null`이면 미배정이다. `position`([#343](https://github.com/BeomhyunPark/SCENE/issues/343))은 조 안 순서로, 작은 값이 앞이고 같으면 참가자 id 순이다. 값이 0부터 이어진다는 보장은 없다(빠진 번호가 있을 수 있다). 미배정이면 `null`이다. 화면은 조원을 이 순서로 그린다. `publishedGroupId`·`publishedLeader`는 가장 최근 공개본의 값이고, 공개한 적이 없거나 그 공개본에 없으면 `null`·`false`다. `deputy`·`publishedDeputy`는 부조장 표시다([DEC-112](../../docs/product/PRODUCT_DECISIONS.md), 더하기만). 조마다 최대 1명이고 조장과 같은 사람일 수 없다. 부조장도 조를 옮기거나 미배정이 되면 풀린다. DEC-112 전 공개본에는 부조장 값이 없어 `false`로 읽는다.
 - `withdrawn`은 `SUBMITTED` 신청이 없는(취소된) 사람 가운데 이전 조가 있는 사람이다. 이전 조는 남은 배정 행(DEC-084 전에 SQL로 철회된 기록)이거나, 취소가 배정을 지우며 남긴 `group_assignment_logs`의 마지막 `WITHDRAWN` 기록이다. `groupId`는 참고값이고 조가 지워졌을 수 있다. 조별 인원·미배정 수에 넣지 않는다.
-- `publication`: 공개한 적이 없으면 `lastPublished…`가 `null`이다. `lastPublishedBoardVersion`은 그 공개 때의 `boardVersion`이다. `changedParticipantCount`는 활성 참가자 중 작업본과 최근 공개본의 조 또는 조장 표시가 다른 사람 수다(처음 공개 전에는 배정된 사람 수). `groupChanges`는 작업본과 최근 공개본 사이에 추가·삭제됐거나 이름 또는 `sortOrder` 값이 다른 조, 또는 양쪽에 다 있는 조원끼리의 순서가 다른 조의 수다(처음 공개 전에는 조 수). 순서만 바꿔도 미공개 변경이다(#343). 비교는 내용으로 한다. 옮겼다가 되돌려 내용이 같으면 `boardVersion`이 올라도 변경이 없다. 되돌린 사람은 조의 맨 뒤로 가므로, 원래 맨 뒤가 아니었다면 순서 변경으로 센다. `hasUnpublishedChanges`는 둘 중 하나라도 0이 아니면 `true`다. 화면은 이 값으로 "미공개 변경 있음"을 보여 준다(DEC-040).
+- `publication`: 공개한 적이 없으면 `lastPublished…`가 `null`이다. `lastPublishedBoardVersion`은 그 공개 때의 `boardVersion`이다. `changedParticipantCount`는 활성 참가자 중 작업본과 최근 공개본의 조, 조장 표시 또는 부조장 표시가 다른 사람 수다(처음 공개 전에는 배정된 사람 수). `groupChanges`는 작업본과 최근 공개본 사이에 추가·삭제됐거나 이름 또는 `sortOrder` 값이 다른 조, 또는 양쪽에 다 있는 조원끼리의 순서가 다른 조의 수다(처음 공개 전에는 조 수). 순서만 바꿔도 미공개 변경이다(#343). 비교는 내용으로 한다. 옮겼다가 되돌려 내용이 같으면 `boardVersion`이 올라도 변경이 없다. 되돌린 사람은 조의 맨 뒤로 가므로, 원래 맨 뒤가 아니었다면 순서 변경으로 센다. `hasUnpublishedChanges`는 둘 중 하나라도 0이 아니면 `true`다. 화면은 이 값으로 "미공개 변경 있음"을 보여 준다(DEC-040).
 - `slots`·`slotIds`([#315](https://github.com/BeomhyunPark/SCENE/issues/315))는 각 사람이 언제 있는지를 막대로 보여 주기 위한 **참석 칸**이다. 칸은 신청서 설정의 일차별 식사·집회 표(DEC-070, 자동 질문 `MEALS`)이고, [신청 집계](#get-apiv1operatoreventseventidapplicationssummary)의 `meals.days[].slots[]`와 같은 칸·같은 순서·같은 규칙이다(서버는 같은 코드 `MealSlots`로 읽는다).
   - `slots`는 칸 정의를 일차 순, 하루 안에서는 아침 → 점심 → 저녁 → 집회 순으로 펼친 목록이다. `slotId`는 집계의 `optionId`(`MEALS` 보기 id, `opt_d<일차>_<칸>`)와 같다. `meal`은 `BREAKFAST`·`LUNCH`·`DINNER`·`WORSHIP`, `label`은 `MEALS` 보기의 지금 문구(질문이 꺼져도 그 문구, 보기가 없으면 기본 문구), `dayLabel`은 `1월 22일 (금)` 꼴, `sortOrder`는 목록 안 0부터의 위치다. 칸이 없는 날은 빠진다.
   - **`slots`가 `null`인 경우:** 신청서가 없거나 설정 카드로 만들지 않은 신청서(`fromSetup: false`), 또는 설정의 일정표에 식사·집회 칸이 하나도 없을 때. 이때 모든 참가자의 `slotIds`도 `null`이다. 빈 배열은 내지 않는다.
@@ -2877,6 +3200,16 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
   - **`slotIds: null`은 "모름"이다.** `PARTIAL`·`WORSHIP_ONLY`인데 `MEALS` 답이 없을 때(질문이 꺼졌거나 질문이 생기기 전에 낸 신청)다. 빈 배열 `[]`은 "어느 칸에도 없음"으로 구분된다. 집계의 `meals.unanswered`가 이 사람 수와 같다.
   - **조별 칸 인원은 서버가 따로 주지 않는다.** 화면이 `groupId`와 `slotIds`로 센다. 활성 참가자 전원이 편성판에 있으므로 모든 조의 같은 칸을 더하면(미배정 포함) 집계의 그 칸 `count`와 같다. 200명 × 10칸에서도 사람마다 짧은 id 몇 개라 응답이 수십 KB 안이다.
   - 참가자용 [`GET /api/v1/participant/group`](#get-apiv1participantgroup)은 조장의 `leaderView`에만 같은 `slots`·`slotIds`를 넣는다. 일반 조원 응답에는 칸 값이 없다.
+
+### `GET /api/v1/operator/events/{eventId}/group-board/participants/{participantId}/contact`
+
+조 편성 간단히 보기에서 사람을 눌러 연 인적사항의 연락처([#956](https://github.com/BeomhyunPark/SCENE/issues/956)). 편성판은 전화를 싣지 않으므로, 화면은 창을 열 때 그 한 사람만 묻는다.
+
+`200` 본문은 `{ "phone": "010-1234-5678" }`다. 신청에 전화가 없으면 `"phone": null`이다.
+
+- 권한은 편성판 읽기(`GROUP_WRITE` 또는 활성 공간 `OWNER`·`ADMIN`)와 실효 `PARTICIPANT_CONTACT_READ`(참가 현황 표의 전화 열과 같은 규칙, #308·#332)를 **둘 다** 요구한다. 하나라도 없으면 `403 FORBIDDEN`이다. 화면은 `PARTICIPANT_CONTACT_READ`가 없으면 묻지 않고 연락처 줄을 숨긴다.
+- 그 행사의 활성 참가자(`SUBMITTED` 신청이 있는 사람)가 아니면 `404 RESOURCE_NOT_FOUND`다. 취소된 사람도 404다.
+- 전화를 보내면 `APPLICANT_CONTACTS_VIEWED` 감사 기록 한 줄(`{"count": 1, "participantId": "…"}`)을 같은 트랜잭션에 쓴다. 전화가 없거나 403·404면 쓰지 않는다. 신청 상세와 달리 신청을 "본 것"으로 표시하지 않는다(참가 현황의 "수정됨"은 신청 상세를 열 때만 사라진다, #844).
 
 ### `POST /api/v1/operator/events/{eventId}/groups`
 
@@ -2932,11 +3265,34 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 바뀐 사람이 없으면 `boardVersion`을 올리지 않는다. 바뀐 사람마다 `group_assignment_logs`에 한 줄 남긴다.
 
+### `POST /api/v1/operator/events/{eventId}/groups/leaders`
+
+조장 정하기([DEC-112](../../docs/product/PRODUCT_DECISIONS.md), #929). 여러 사람을 한 요청으로 조장에 임명하고, 사람마다 조를 하나씩 만든다.
+
+```json
+{ "participantIds": ["…", "…"], "expectedBoardVersion": 45 }
+```
+
+- `participantIds`는 1–100명이고 겹치면 `400 VALIDATION_FAILED`(필드 `participantIds`). `expectedBoardVersion`이 없거나 0 이상 정수가 아니면 `400`(필드 `expectedBoardVersion`).
+- 판정 순서: `404`·`403`(`GROUP_WRITE`) → `409 EVENT_ENDED`·`EVENT_ARCHIVED` → `400` → `409 CONCURRENT_MODIFICATION`(`boardVersion`; 편성판이 바뀜) → `404 RESOURCE_NOT_FOUND`(그 행사의 참가자가 아님) → `409 INVALID_STATE_TRANSITION`(`reason: APPLICATION_NOT_SUBMITTED`, `participantIds`) → `409 CONFLICT`(`reason: ALREADY_LEADER`, `participantIds`; 이미 어느 조의 조장) → `409 CONFLICT`(`reason: GROUPS_MAX`; 조가 100개를 넘게 됨). 하나라도 걸리면 아무것도 만들지 않는다.
+- 사람마다 조를 맨 뒤에 하나 만들고, 그 사람을 첫 조원(`position` 0)·조장으로 넣는다. 이름은 "N조"이고 N은 쓰이지 않는 가장 작은 수(1부터)다. 기존 이름은 바꾸지 않고, 고친 이름은 무시한다(예: "1조"·"청년부"가 있으면 "2조"부터, 1~15조에서 8조가 없으면 "8조" 다음 "16조"). 요청 순서대로 만든다.
+- 다른 조에 있던 사람은 그 조에서 빠진다(부조장이었으면 표시가 풀리고 그 조 `version`이 오른다). 사람마다 `MOVE`와 `LEADER` 이력을 남긴다.
+- `boardVersion`은 요청 하나에 1 오른다. 새 조의 `version`은 1이다.
+
+`201` 본문은 `{ "groups": [{ 조 객체 }, …], "boardVersion" }`다. `groups`는 만든 조를 요청 순서로 담는다.
+
 ### `PUT /api/v1/operator/events/{eventId}/groups/{groupId}/leaders`
 
-본문은 `{ "participantIds": ["…"], "expectedVersion": 3 }`다. 그 조의 조장 전체를 이 목록으로 바꾼다. **조장은 조당 최대 1명이다**(사용자 결정 2026-11-17, #343). 목록은 0–1명이고 2명 이상이면 `400 VALIDATION_FAILED`(필드 `participantIds`)다. 다른 사람 한 명을 보내면 기존 조장은 같은 요청에서 풀린다(화면의 ♥를 다른 사람에게 누르는 동작이 요청 하나다). DB에도 조당 조장 1명 색인이 있다. 버전 처리는 조 `PATCH`와 같다. 지금 그 조의 활성 조원이 아닌 사람이 있으면 `409 CONFLICT`이고 확장 필드 `reason`은 `LEADER_NOT_MEMBER`, `participantIds`가 그 사람들이다. 목록이 그대로면 아무것도 바꾸지 않는다.
+본문은 `{ "participantIds": ["…"], "deputyIds": ["…"], "expectedVersion": 3 }`다. 그 조의 조장과 부조장을 정한다. **조장은 조당 최대 1명이다**(사용자 결정 2026-11-17, #343). 부조장도 0–1명이다(DEC-112). 화면은 "조장 정하기"에서만 이 요청을 보낸다.
 
-`200` 본문은 `{ "group", "leaderIds": ["…"], "boardVersion" }`다. `leaderIds`는 0–1개 배열이다. 조장 표시가 바뀐 사람마다 이력을 남긴다(교체면 풀린 사람, 지정된 사람 순).
+- `participantIds`는 0–1명이고 2명 이상이거나 겹치면 `400 VALIDATION_FAILED`(필드 `participantIds`)다. 빈 배열은 조장 해제다: 조와 조원은 그대로이고 조장 자리만 빈다.
+- `deputyIds`는 선택이다. 없으면 부조장을 그대로 둔다(그 부조장을 조장으로 정하면 같은 요청에서 부조장 표시가 풀린다). 있으면 0–1명으로 바꾸고, 2명 이상이거나 조장과 같은 사람이면 `400`(필드 `deputyIds`).
+- 버전 처리는 조 `PATCH`와 같다.
+- 조장이 그 조의 조원이 아니면 그 조의 **맨 앞**으로 옮겨 온다(`MOVE` 이력, 떠난 조에서 부조장이었으면 표시가 풀린다). 그 행사의 참가자가 아니면 `404`, 신청이 없으면 `409 INVALID_STATE_TRANSITION`(`reason: APPLICATION_NOT_SUBMITTED`), 다른 조의 조장이면 `409 CONFLICT`(`reason: ALREADY_LEADER`)다. 그 조에 남은 철회자를 조장으로 고르면 `409 CONFLICT`(`reason: LEADER_NOT_MEMBER`).
+- 부조장은 그 조의 활성 조원이어야 한다. 아니면 `409 CONFLICT`(`reason: DEPUTY_NOT_MEMBER`, `participantIds`).
+- 다른 사람을 보내면 기존 조장·부조장은 같은 요청에서 풀린다. DB에도 조당 조장 1명·부조장 1명 색인과 "조장이면서 부조장" 금지 제약이 있다. 둘 다 그대로면 아무것도 바꾸지 않는다.
+
+`200` 본문은 `{ "group", "leaderIds": ["…"], "deputyIds": ["…"], "boardVersion" }`다. 두 배열은 0–1개다. 표시가 바뀐 사람마다 이력을 남긴다(풀린 사람 먼저, 원인 `LEADER`·`DEPUTY`).
 
 ### `PUT /api/v1/operator/events/{eventId}/groups/{groupId}/members/order`
 
@@ -2992,14 +3348,15 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
       "groupId": "…",
       "name": "1조",
       "leaders": [{ "participantId": "…", "name": "박" }],
-      "members": [{ "participantId": "…", "name": "김", "cohort": "94", "leader": false }]
+      "deputies": [],
+      "members": [{ "participantId": "…", "name": "김", "cohort": "94", "leader": false, "deputy": false }]
     }
   ],
   "unassigned": [{ "participantId": "…", "name": "최", "cohort": "01" }]
 }
 ```
 
-공개한 적이 없으면 `{ "publishedAt": null, "groups": [], "unassigned": [] }`다. `404`가 아니다. 철회자는 빠진다. 공개 뒤 새로 신청한 활성 참가자는 `unassigned`에 들어간다. 조 안의 순서는 공개본에 담긴 운영자 순서다(#343. 그 전 공개본은 참가자 id 순으로 담겨 있다). `leaders`는 0–1개다. 체크인 조별 보기도 이 순서를 쓴다.
+공개한 적이 없으면 `{ "publishedAt": null, "groups": [], "unassigned": [] }`다. `404`가 아니다. 철회자는 빠진다. 공개 뒤 새로 신청한 활성 참가자는 `unassigned`에 들어간다. 조 안의 순서는 공개본에 담긴 운영자 순서다(#343. 그 전 공개본은 참가자 id 순으로 담겨 있다). `leaders`·`deputies`는 0–1개다(부조장 DEC-112). 체크인 조별 보기도 이 순서를 쓴다.
 
 ### `GET /api/v1/participant/group`
 
@@ -3023,12 +3380,12 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 {
   "status": "ASSIGNED",
   "publishedAt": "2026-12-20T09:00:00Z",
-  "group": { "name": "1조", "leaders": [{ "name": "박" }] },
+  "group": { "name": "1조", "leaders": [{ "name": "박" }], "deputies": [] },
   "leader": false,
   "rosterVisible": true,
   "members": [
-    { "name": "박", "cohort": "95", "gender": "남", "leader": true, "me": false },
-    { "name": "김", "cohort": "94", "gender": "여", "leader": false, "me": true }
+    { "name": "박", "cohort": "95", "gender": "남", "leader": true, "deputy": false, "me": false },
+    { "name": "김", "cohort": "94", "gender": "여", "leader": false, "deputy": false, "me": true }
   ],
   "leaderView": null
 }
@@ -3040,10 +3397,10 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 {
   "status": "ASSIGNED",
   "publishedAt": "2026-12-20T09:00:00Z",
-  "group": { "name": "1조", "leaders": [{ "name": "박" }] },
+  "group": { "name": "1조", "leaders": [{ "name": "박" }], "deputies": [] },
   "leader": true,
   "rosterVisible": true,
-  "members": [{ "name": "박", "cohort": "95", "gender": "남", "leader": true, "me": true }],
+  "members": [{ "name": "박", "cohort": "95", "gender": "남", "leader": true, "deputy": false, "me": true }],
   "leaderView": {
     "activeCount": 9,
     "checkedInCount": 6,
@@ -3057,6 +3414,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
         "cohort": "94",
         "gender": "여",
         "leader": false,
+        "deputy": false,
         "checkIn": { "checkedIn": true, "checkedInAt": "2027-01-22T08:12:00Z" },
         "attendance": {
           "type": "PARTIAL",
@@ -3084,16 +3442,16 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 - 신청을 먼저 본다. 신청이 없으면 공개 여부와 상관없이 `NOT_ELIGIBLE`이다. 신청을 취소하면 세션도 끝나므로(DEC-084 §4) 실제로는 `401`이 먼저 온다.
 - 그다음 도착 체크인을 본다(DEC-110). 지금 체크인 상태가 `CHECKED_IN`(QR·수동 같음)이 아니면, 가장 최근 공개본의 조장만 아래대로 받고 나머지는 공개 여부와 상관없이 `BEFORE_CHECK_IN`이다. 운영자가 체크인을 취소하면 다시 `BEFORE_CHECK_IN`이다. 체크인 전 조장의 `leaderView.members[].room`은 모두 `null`이다(숙소는 조장도 체크인 뒤).
 - `publishedAt`은 가장 최근 공개 시각이다(`NOT_PUBLISHED`·`NOT_ELIGIBLE`·`BEFORE_CHECK_IN`은 `null`). 화면은 "마지막 갱신"으로 보여 준다(DEC-043).
-- `group.leaders`는 이름만이고 0–1개다(조장 1명, #343). 철회한 조장은 빠진다.
+- `group.leaders`는 이름만이고 0–1개다(조장 1명, #343). 철회한 조장은 빠진다. `group.deputies`(DEC-112)는 부조장으로 같은 모양이다.
 - `leader`는 공개본에서 내가 그 조의 조장인지다.
 - `rosterVisible`은 이 응답을 받는 사람이 조원 명단을 보는지다. 조장이면 늘 `true`, 일반 조원은 행사 스위치 [`groupRosterVisibleToMembers`](#get-apiv1operatoreventseventidparticipant-settings) 값이다. `ASSIGNED`가 아니면 `false`다.
-- `members`는 `rosterVisible`이 `true`일 때 그 조의 활성 조원(나 포함)을 공개본의 운영자 순서로 담고, 아니면 `null`이다. 항목은 **`name`·`cohort`·`gender`·`leader`·`me`만** 있다. 참가자 id·전화·답·도착·칸·방은 없다.
+- `members`는 `rosterVisible`이 `true`일 때 그 조의 활성 조원(나 포함)을 공개본의 운영자 순서로 담고, 아니면 `null`이다. 항목은 **`name`·`cohort`·`gender`·`leader`·`deputy`·`me`만** 있다. 참가자 id·전화·답·도착·칸·방은 없다.
   - `cohort`는 `COHORT` 답(앞뒤 공백 자름)이고, 또래 질문이 꺼졌거나 답이 없으면 `null`이다.
   - `gender`는 `GENDER` 답의 지금 보기 문구다. 성별 질문이 없거나 꺼진 행사, 답이 없는 사람, 고른 보기가 숨겨진 경우(DEC-073 §6)는 `null`이다. 화면은 빈칸으로 둔다.
 - `leaderView`는 `leader`가 `true`일 때만 있고 그 밖에는 `null`이다.
   - `activeCount`·`checkedInCount`: 조의 활성 조원 수(조장 포함)와 그중 지금 `CHECKED_IN`인 수.
   - `slots`: 편성판 `slots`와 같은 칸 정의(`MealSlots`). 신청서 설정이 없으면 `null`이고 그때 `attendance.slotIds`도 `null`이다.
-  - `members[]`: 공개본의 운영자 순서. `checkIn`은 [체크인](#get-apiv1participantcheck-in)의 `checkedIn`·`checkedInAt`과 같은 뜻이다(취소된 체크인은 `false`·`null`).
+  - `members[]`: 공개본의 운영자 순서. `deputy`는 부조장 표시다(DEC-112). 부조장은 표시뿐이라 `leaderView`·조원 상세를 받지 않는다. `checkIn`은 [체크인](#get-apiv1participantcheck-in)의 `checkedIn`·`checkedInAt`과 같은 뜻이다(취소된 체크인은 `false`·`null`).
   - `attendance.type`은 편성판 `attendance`와 같다(`FULL`·`PARTIAL`·`WORSHIP_ONLY`, 질문이 없으면 `FULL`). `arrivalSlotId`·`departureSlotId`는 `RANGE`(DEC-074)의 `PARTIAL`일 때만 답의 칸 id이고(답이 없으면 그쪽만 `null`) 그 밖에는 `null`이다. `slotIds`는 편성판 `slotIds`와 같은 규칙이다(`null`은 모름).
   - `attendance.lodgingNights`는 그 사람이 자는 밤 번호(1부터, 밤 `n`은 `n`일째 저녁)다. 신청 집계의 숙박 행과 같은 함수(`MealSlots.lodgingNights`, DEC-085 §6)로 계산한다: 전체 참석은 모든 밤, 집회만은 없음, `NO_LODGING`을 고른 사람은 없음, `RANGE`의 부분 참석은 도착·출발 칸 사이의 밤, 그 밖의 부분 참석은 `LODGING` 답(답이 없으면 없음). 신청서에 기간이 없거나, 부분 참석인데 `LODGING` 질문이 꺼졌거나 도착·출발 답이 모자라면 `null`(모름)이다. 숙박하지 않으면 `[]`다.
   - `room`은 **가장 최근 숙소 공개본**에서 그 조원의 방 `{ "name", "locationNote" }`이다(DEC-085 §10, #457). 숙소 공개 전이거나 공개본에 방이 없으면 `null`이다. `roomRosterScope`와 상관없이 보이고, 작업본·방 id·같은 방 사람·정원은 없다. 숙소 공개는 `updates.group`이 아니라 `updates.rooms`를 올리므로 조장 화면은 `updates.rooms`가 바뀌어도 이 응답을 다시 읽는다.
@@ -3117,6 +3475,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
   "cohort": "94",
   "gender": "여",
   "leader": false,
+  "deputy": false,
   "phone": "010-1234-5678",
   "checkIn": { "checkedIn": true, "checkedInAt": "2027-01-22T08:12:00Z" },
   "attendance": { "type": "FULL", "arrivalSlotId": null, "departureSlotId": null, "slotIds": ["…"], "lodgingNights": [1, 2] },
@@ -3133,7 +3492,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 }
 ```
 
-- `name`·`cohort`·`gender`·`leader`·`checkIn`·`attendance`·`room`은 `leaderView.members[]`와 같다.
+- `name`·`cohort`·`gender`·`leader`·`deputy`·`checkIn`·`attendance`·`room`은 `leaderView.members[]`와 같다.
 - `phone`은 신청 전화(`participants.phone`) 전체다. 비어 있으면 `null`이다.
 - `application.submittedAt`은 처음 제출 시각, `revisedAt`은 지금 revision이 저장된 시각(revision 1이면 `null`), `revisedByOperator`는 지금 revision을 운영자가 고쳐 저장했는지다(revision 2 이상. 운영자가 직접 추가한 첫 revision은 `false`, DEC-088 §7).
 - `answers`는 지금 `SUBMITTED` 신청의 답을 신청서 질문 순서로 담는다.
@@ -3188,7 +3547,7 @@ CSRF가 필요하다. 권한은 유효한 `EVENT_UPDATE`(행사 OWNER 기본)다
 
 ### 이력과 감사 로그
 
-`group_assignment_logs`: 참가자, 이전 조, 새 조, 조장 전후, 처리자 `users.id`, 시각, 원인(`MOVE`·`LEADER`·`GROUP_DELETED`). 1차에 읽는 URL은 없다.
+`group_assignment_logs`: 참가자, 이전 조, 새 조, 조장 전후, 부조장 전후(DEC-112), 처리자 `users.id`, 시각, 원인(`MOVE`·`LEADER`·`DEPUTY`·`GROUP_DELETED`·`WITHDRAWN`). 1차에 읽는 URL은 없다.
 
 audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCount`, `unassignedCount`, `changedParticipantCount`다. `ALREADY_PUBLISHED`는 남기지 않는다. 조·배정 편집은 audit 대신 위 이력에 남긴다.
 
@@ -3410,6 +3769,23 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 { "assigned": 42, "noRoom": 3, "noGender": 1, "boardVersion": 19 }
 ```
 
+### `POST /api/v1/operator/events/{eventId}/room-assignments/reset`
+
+"배정 초기화". 작업본을 한 번에 비운다. 권한·행사 상태는 배정과 같다(`ROOM_WRITE`, `DRAFT`·`ACTIVE`).
+
+```json
+{ "expectedBoardVersion": 19, "scope": "PEOPLE" }
+```
+
+```json
+{ "unassigned": 42, "deletedRooms": 0, "boardVersion": 20 }
+```
+
+- `scope`: `PEOPLE`(방은 두고 사람만 모두 미배정, 철회자 행 포함), `ALL`(사람을 빼고 방도 모두 삭제). 다른 값이면 `400 VALIDATION_FAILED`(`scope`).
+- `expectedBoardVersion`이 없거나 음수면 `400`, 지금 값과 다르면 `409 CONCURRENT_MODIFICATION`(`boardVersion`)이고 아무것도 저장하지 않는다.
+- 사람마다 `room_assignment_logs` 한 줄(`PEOPLE`은 `MOVE`, `ALL`은 `ROOM_DELETED`), `boardVersion`은 한 번 오른다. 뺀 사람도 지운 방도 없으면 그대로다.
+- 공개본·`updates.rooms`·알림·audit는 바뀌지 않는다(공개는 기존 흐름).
+
 ### `POST /api/v1/operator/events/{eventId}/rooms/publish`
 
 ```json
@@ -3574,6 +3950,169 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 `room_assignments.basis`: 배정할 때의 판단 근거 `{ "genderOptionId", "lodgingNights", "slotIds" }`(보이는 성별 보기 id, 자는 밤, 참석 칸. 모르면 `null`). 이름·답 원문은 없다. 배정판 `review`가 읽고, 넣기·옮기기·확인이 다시 찍는다(`basis_at`). 확인은 이력을 남기지 않는다.
 
 audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCount`, `unassignedCount`, `changedParticipantCount`, `roomsWithWarnings`, `notify`, `notifiedCount`다. `ALREADY_PUBLISHED`는 남기지 않는다. 방·배정 편집은 audit 대신 위 이력에 남긴다. 이름·전화·답은 audit·이력·로그에 넣지 않는다.
+
+## 차량
+
+> [#958](https://github.com/BeomhyunPark/SCENE/issues/958)(정책 #959, 서버 #961, 화면 #962). 컨트롤러 `event/ride/RideController`·`ParticipantRideController`, 스키마 `V52__rides.sql`. 정책은 [DEC-118](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면 `/events/{eventId}/rides`, 참가자는 홈 "내 차량" 카드.
+
+[숙소](#숙소)와 같은 모양이다. 작업본(`rides`, `ride_assignments`)과 공개할 때 찍는 공개본(`ride_publications` 스냅샷)이 따로 있고, 참가자·참가 현황 표·CSV는 가장 최근 공개본만 본다. 1월에는 **"갈 때"(`leg = OUTBOUND`) 하나에 참가자당 차량 하나**다. 차량 행·배정 행에 `leg`가 있고 "올 때"(`RETURN`)는 같은 열 값으로 더한다. 지금 API는 `leg`를 받지 않고 응답의 차량마다 `"leg": "OUTBOUND"`를 준다. 성별·숙박·"다시 볼 것"·자동 배정은 없다.
+
+대상("활성 참가자")은 숙소와 같다: `SUBMITTED` 신청이 있는 참가자. 신청을 취소한 사람은 읽을 때마다 빠진다.
+
+| 동작 | 권한 |
+|---|---|
+| 배정판(작업본) 조회 | 유효한 `RIDE_WRITE`, 또는 활성 공간 `OWNER`·`ADMIN` |
+| 차량 만들기·고치기·지우기·순서, 배정, 공개 | 유효한 `RIDE_WRITE` |
+
+`RIDE_WRITE`는 `OWNER`와 `MANAGER`가 기본으로 갖는다. 판정 순서·행사 상태(`ENDED` `409 EVENT_ENDED`, `ARCHIVED` `409 EVENT_ARCHIVED`)·버전·충돌·`ALREADY_PUBLISHED`는 [숙소](#숙소)와 같다. 새 ErrorCode는 없다.
+
+### 이동 수단과 "차량 필요"
+
+배정판의 사람마다 `transport`는 신청서 `TRANSPORT_IN`(수련회장에 어떻게 가세요?) 답이다(`{optionId, label}`, 질문이 꺼졌거나 고른 보기가 숨겨졌으면 `null`). `wantsRide`는 답이 `opt_group`(단체 이동 차량)이거나, 행사에 보이는 `TRANSPORT_IN` 질문이 없을 때 `true`다. 미배정 수·공개 확인은 `wantsRide`인 사람만 센다. `wantsRide`가 `false`인 사람도 차량에 넣을 수 있다(거절·경고 없음).
+
+### 경고
+
+| `code` | 뜻 | 함께 주는 값 |
+|---|---|---|
+| `OVER_CAPACITY` | 활성 배정 인원 > `capacity` | `count`, `capacity` |
+
+### `GET /api/v1/operator/events/{eventId}/ride-board`
+
+`200`
+
+```json
+{
+  "eventStatus": "DRAFT",
+  "boardVersion": 7,
+  "transportAsked": true,
+  "rides": [
+    {
+      "rideId": "…", "leg": "OUTBOUND", "name": "1호차", "meetingPoint": "교회 앞 주차장",
+      "departureDay": 1, "departureTime": "07:30", "capacity": 45, "driverNote": "기사 김○○",
+      "sortOrder": 0, "version": 1, "memberCount": 46,
+      "warnings": [{ "code": "OVER_CAPACITY", "count": 46, "capacity": 45 }]
+    }
+  ],
+  "participants": [
+    {
+      "participantId": "…", "applicationId": "…", "name": "김", "cohort": "94",
+      "transport": { "optionId": "opt_group", "label": "단체 이동 차량" }, "wantsRide": true,
+      "group": { "groupId": "…", "name": "1조" }, "draftGroupId": null,
+      "rideId": "…", "publishedRideId": null
+    }
+  ],
+  "withdrawn": [{ "participantId": "…", "name": "박", "rideId": "…" }],
+  "publication": {
+    "lastPublishedAt": null, "lastPublishedByDisplayName": null, "lastPublishedBoardVersion": null,
+    "activeCount": 120, "eligibleCount": 98, "assignedCount": 96, "unassignedCount": 3,
+    "changedParticipantCount": 96, "rideChanges": 3, "hasUnpublishedChanges": true
+  },
+  "groups": [{ "groupId": "…", "name": "1조", "sortOrder": 0 }],
+  "days": [{ "day": 1, "date": "2027-01-22" }]
+}
+```
+
+- `participants`는 활성 참가자를 이름, 그다음 id 순으로. `group`은 조 편성 공개본의 조, `draftGroupId`는 요청자에게 `GROUP_WRITE`가 있을 때만 작업본 조 id다(숙소와 같다).
+- `eligibleCount`는 `wantsRide`인 사람 수, `unassignedCount`는 그중 차량이 없는 사람 수다. `assignedCount`는 차량이 있는 활성 참가자 수(`wantsRide`와 상관없음)다.
+- `days`는 행사 기간의 일차와 날짜다(기간이 없으면 빈 목록). 출발 일차를 고르는 데 쓴다.
+- `driverNote`는 운영자만 본다. 참가자 응답·알림·공개본 조회 어디에도 없다.
+
+### `POST /api/v1/operator/events/{eventId}/rides`
+
+`{ "name": "1호차", "meetingPoint": "교회 앞 주차장", "departureDay": 1, "departureTime": "07:30", "capacity": 45, "driverNote": null }` → `201 { "ride": { 배정판의 차량 객체 }, "boardVersion": 8 }`. `name`만 필수다. 끝에 붙는다.
+
+- 형식(`400 VALIDATION_FAILED`, `field`): `name` 1–50자, `meetingPoint` 0–100자(빈 글자는 `null`), `departureDay` 1–행사 일수(기간이 없으면 1–31), `departureTime` `HH:mm`(00:00–23:59), `capacity` 1–100, `driverNote` 0–200자.
+- 같은 이름이 있으면 `409 CONFLICT`, 100대를 넘으면 `409 CONFLICT`(`reason: RIDE_LIMIT`).
+
+### `PATCH /api/v1/operator/events/{eventId}/rides/{rideId}`
+
+`{ "expectedVersion": 1, …바꿀 키 }`. 넣지 않은 키는 그대로, `null`은 비운다(`name` 제외). 버전이 다르면 `409 CONCURRENT_MODIFICATION`(`version`). 같은 값이면 아무것도 바꾸지 않는다. `200 { ride, boardVersion }`.
+
+### `DELETE /api/v1/operator/events/{eventId}/rides/{rideId}?expectedVersion=1`
+
+탄 사람은 모두 미배정이 되고 사람마다 이력(`RIDE_DELETED`)이 남는다. 이미 공개한 명단은 다시 공개하기 전까지 그대로다. `200 { "unassignedCount": 12, "boardVersion": 9 }`.
+
+### `PUT /api/v1/operator/events/{eventId}/rides/order`
+
+`{ "rideIds": [...] }`(모든 차량을 한 번씩). 다르면 `409 CONFLICT`. `200 { "boardVersion": 10 }`.
+
+### `POST /api/v1/operator/events/{eventId}/ride-assignments`
+
+`{ "changes": [{ "participantId": "…", "fromRideId": null, "toRideId": "…" }] }`(1–200개, 사람 중복 없음, `toRideId: null`은 미배정으로 빼기).
+
+판정: 형식(`400`, `field: changes`) → 행사 상태 → 없는 차량·참가자(`404`) → 충돌(`409 CONCURRENT_MODIFICATION`, `conflicts[{participantId, currentRideId}]`, `boardVersion`) → 활성 아님(`409 INVALID_STATE_TRANSITION`, `reason: APPLICATION_NOT_SUBMITTED`, `participantIds`). 하나라도 걸리면 아무것도 저장하지 않는다. 미배정으로 빼기는 취소한 사람도 된다.
+
+`200 { "changed": 3, "alreadyApplied": 0, "boardVersion": 11, "rides": [{ "rideId": "…", "memberCount": 46, "warnings": [...] }] }` — `rides`는 이번에 사람이 드나든 차량만.
+
+### `POST /api/v1/operator/events/{eventId}/rides/publish`
+
+`{ "expectedBoardVersion": 11, "confirmUnassigned": false, "notify": true }`
+
+- `boardVersion`이 다르면 `409 CONCURRENT_MODIFICATION`(`boardVersion`).
+- 마지막 공개본과 같으면 저장하지 않고 `200 { "result": "ALREADY_PUBLISHED", … }`.
+- 차량이 필요한데 미배정인 사람이 있고 `confirmUnassigned`가 아니면 `409 CONFIRMATION_REQUIRED`(`unassignedCount`).
+- 공개하면 같은 트랜잭션에서 `participant_feed_versions.rides`를 올리고, `notify`가 `false`가 아니면 `RIDE_PUBLISHED` 알림을 만들며, audit `RIDES_PUBLISHED`(개수만)를 남긴다.
+
+`200`
+
+```json
+{
+  "result": "PUBLISHED", "publicationId": "…", "publishedAt": "2027-01-20T09:00:00Z",
+  "boardVersion": 11, "assignedCount": 96, "unassignedCount": 2,
+  "changedParticipantCount": 96, "ridesWithWarnings": 1, "notifiedCount": 96
+}
+```
+
+**알림 `RIDE_PUBLISHED`**(대상 `RIDE`, 대상 id는 차량 id 또는 `null`). 체크인과 상관없다.
+
+| 경우 | 받는 사람 | 제목 | 본문 |
+|---|---|---|---|
+| 첫 공개 | 차량이 있는 활성 참가자 | 차량이 정해졌어요 | `1호차 · 교회 앞 주차장 · 1월 22일 (금) 07:30`(없는 칸은 뺀다) |
+| 다시 공개, 차량이 바뀜 | 새 차량이 있음 | 차량이 바뀌었어요 | 위와 같다 |
+| 다시 공개, 빠짐 | 차량이 없어짐 | 차량 배정이 바뀌었어요 | 홈에서 확인해 주세요 |
+| 다시 공개, 같은 차량의 이름·장소·출발이 바뀜 | 그 차량의 사람 | 차량 정보가 바뀌었어요 | 위와 같다 |
+
+### `GET /api/v1/participant/rides`
+
+참가자 세션. `Cache-Control: no-store`. 행사 상태와 체크인으로 막지 않는다(DEC-118 §9).
+
+```json
+{
+  "status": "ASSIGNED",
+  "publishedAt": "2027-01-20T09:00:00Z",
+  "myRide": {
+    "name": "1호차", "meetingPoint": "교회 앞 주차장",
+    "departureDay": 1, "departureDate": "2027-01-22", "departureTime": "07:30"
+  }
+}
+```
+
+- `status`: `NOT_ELIGIBLE`(활성 신청 없음), `NOT_PUBLISHED`, `UNASSIGNED`, `ASSIGNED`. `myRide`는 `ASSIGNED`일 때만. `departureDate`는 행사 시작일 + (`departureDay` − 1)이고 시작일이나 일차가 없으면 `null`.
+- 같은 차 사람, 정원, 운행 메모, 다른 차량, 참가자 id는 없다.
+
+### 갱신 값
+
+`participant_feed_versions.rides`(`updates.rides`)는 공개 `PUBLISHED`, 가장 최근 공개본에 있던 사람의 신청 취소, 공개본이 있는 행사의 신청 되돌리기에서 오른다. `features.rides`는 이 값이 0보다 크면 `true`로 응답에 **나타나고**, 그 전에는 키가 없다(행사 유형 기본값으로 켜지 않는다. DEC-118 §15 "쓰지 않으면 흔적 없음"). 화면은 `updates.rides`가 바뀌면 홈도 다시 읽어 카드를 켠다.
+
+### 표·CSV
+
+[참가 현황 표](#get-apiv1operatoreventseventidapplicationstable)의 `rows[].ride`는 공개본 기준 `{rideId, name}` 또는 `null`, 응답 `ridePublishedAt`은 마지막 차량 공개 시각 또는 `null`이다. 화면은 `ridePublishedAt`이 있을 때만 `차량` 열을 만든다. [신청자 CSV](#post-apiv1operatoreventseventidapplicationsexport)는 **차량 공개본이 있을 때만** `방` 뒤에 `차량` 열이 있다(차량이 없는 사람은 빈칸). 공개본이 없으면 열 구성은 차량 기능 전과 같다.
+
+### 이력과 감사 로그
+
+배정 변경은 `ride_assignment_logs`(`MOVE`·`RIDE_DELETED`·`WITHDRAWN`, 참가자 본인 취소는 `actor_user_id` 없음). 공개는 audit `RIDES_PUBLISHED`(`publicationId`, `boardVersion`, 개수, `notify`). 이름·전화·답은 없다.
+
+### 시험 조건 (`RideHttpIT`)
+
+1. 차량을 만들고 고치고 지우며, 지우면 탄 사람이 미배정이 되고 이력이 남는다.
+2. `wantsRide`는 `opt_group`과 질문 없는 행사에서 참이다. 미배정 수는 그 사람만 센다.
+3. 배정·이동·빼기가 한 트랜잭션이고, `fromRideId`가 다르면 아무것도 저장하지 않는다.
+4. 정원 초과는 저장되고 경고로 돌아온다.
+5. 미배정이 있으면 확인을 받고, 같은 내용은 `ALREADY_PUBLISHED`다.
+6. 공개가 `updates.rides`를 올리고 `features.rides`를 나타나게 하며 알림을 만든다. 공개 전에는 `features.rides` 키가 없다. 운행 메모는 참가자 응답에 없다.
+7. 참가자는 체크인 전에 내 차량을 본다.
+8. `RIDE_WRITE`가 없으면 쓰기가 `403`이다.
+9. 신청을 취소하면 배정 행이 빠지고, 표·CSV는 공개본 기준이며 공개 전 CSV에는 `차량` 열이 없다.
 
 ## 일정표
 
@@ -3935,6 +4474,45 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 - `V23__schedule.sql`: `schedule_boards`(행사당 `version`), `schedule_items`(작업본. `day`·`start_time`·`end_time time`·`audience jsonb`·`slot_id`는 `(space_id, event_id, slot_id)` 유일), `schedule_publications`(공개마다 한 행. `snapshot`에 항목 내용 전체·항목별 `change`·`removedItems`(대상 포함), `changes`에 공개 요약). 개인정보는 없다. 모두 DB에만 있고 서버 메모리에 두는 값은 없다.
 - 운영자 화면의 주기 확인(`GET …/events/{eventId}/updates`의 `schedule`, I3)은 `ScheduleBoards.boardVersion`(작업본 `boardVersion`)을 쓴다.
 
+## 인쇄본
+
+[DEC-114](../../docs/product/PRODUCT_DECISIONS.md), [#960](https://github.com/BeomhyunPark/SCENE/issues/960)(로드맵 J11). 운영자 세션 쿠키. 새 테이블이 없고 쓰는 것도 없다. 컨트롤러는 `event/printout/PrintoutController`다. 일정표는 이 경로가 아니라 기존 [`GET …/schedule/published`](#일정표)를 쓴다.
+
+### GET /api/v1/operator/events/{eventId}/printout
+
+가장 최근 **조 편성 공개본**과 **숙소 공개본**을 종이에 맞게 한 번에 읽는다. 작업본은 읽지 않는다. 신청을 취소한 사람은 읽을 때마다 빠진다. 행사 상태로 막지 않는다. 감사·개인정보 기록은 없다.
+
+- 권한: 유효한 `PARTICIPANT_READ`, 또는 활성 공간 `OWNER`·`ADMIN`. 없으면 `403 FORBIDDEN`. 전화 끝 4자리(`phoneLast4`)는 유효한 `PARTICIPANT_CONTACT_READ`(또는 공간 `OWNER`·`ADMIN`)가 있을 때만 채워지고, 없으면 모든 `null`이며 `contactIncluded`가 `false`다. 전화 전체는 어느 경우에도 나가지 않는다.
+
+```json
+{
+  "groups": {
+    "publishedAt": "2027-01-20T12:00:00Z",
+    "contactIncluded": true,
+    "groups": [
+      {
+        "groupId": "…", "name": "1조",
+        "members": [
+          { "participantId": "…", "name": "가조장", "cohort": "94", "gender": "여", "room": "301호",
+            "phoneLast4": "2001", "leader": true, "deputy": false }
+        ]
+      }
+    ]
+  },
+  "rooms": {
+    "publishedAt": "2027-01-20T12:10:00Z",
+    "rooms": [
+      { "roomId": "…", "name": "301호", "locationNote": "본관 3층",
+        "members": [ { "participantId": "…", "name": "가조장", "group": "1조" } ] }
+    ]
+  }
+}
+```
+
+- 공개한 적이 없으면 `publishedAt: null`과 빈 목록이다(404가 아니다).
+- 조·방·조원 순서는 공개본 그대로다. `gender`는 성별 질문의 현재 선택지 이름, 없으면 `null`. `room`·`group`은 상대 공개본의 이름이고 없으면 `null`.
+- 조에 못 든 사람(미배정)과 숙박하지 않아 방이 없는 사람은 목록에 없다.
+
 ## 일정표 붙여넣기
 
 [DEC-104](../../docs/product/PRODUCT_DECISIONS.md), #623. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 읽기(`schedule-paste`)는 저장하는 것이 없고, 저장은 아래 [`POST …/schedule/items/batch`](#post-apiv1operatoreventseventidscheduleitemsbatch)다. 감사 기록은 없다. 컨트롤러는 `event/schedule/paste/SchedulePasteController`다.
@@ -3964,14 +4542,23 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 }
 ```
 
-- `text` 1–6,000자(앞뒤 공백은 자른다). 결과는 앞에서 100줄까지. 0줄일 수 있다.
-- 밖으로 가는 것: 행사 이름, 행사 기간(일차마다 `N일차 YYYY-MM-DD M월 D일 (요일)`), 붙여 넣은 글. 글의 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 결과의 제목·장소에서 되돌린다.
+사진으로 받은 일정표(DEC-104 Follow-up 2026-12-09, #884):
+
+```json
+{ "text": "", "images": [ { "mediaType": "image/jpeg", "data": "/9j/4AAQSkZJRg…" } ] }
+```
+
+- `text` 0–6,000자(앞뒤 공백은 자른다), `images` 0–5장. **둘 중 하나는 있어야 한다**(둘 다 없으면 `400`, `field: text`). 함께 보내도 된다. 결과는 앞에서 100줄까지. 0줄일 수 있다.
+- `images[]`: `mediaType`은 `image/jpeg`·`image/png`·`image/webp`, `data`는 base64(앞에 `data:` 없음). 한 장 디코딩 뒤 3MB까지, 첫 바이트가 `mediaType`과 맞아야 한다. 어긋나면 `400 VALIDATION_FAILED`(`errors[0].field: images`)이고 모델을 부르지 않으며 하루 상한도 세지 않는다. 화면은 긴 변 1,568px JPEG로 줄여 보낸다. nginx는 이 주소만 본문 21MB·대기 120초다.
+- 화면은 사진 속 전화번호·이메일을 기기에서 검은 상자로 칠한 사본만 보낸다(원본은 보내지 않음). 서버는 사진이 있는 요청에서 모델이 쓴 제목·장소의 전화번호·이메일 모양을 지운다(글에서 온 연락처는 자리표시라 §2대로 되돌아온다).
+- 사진은 저장하지 않는다. 이 요청 동안만 메모리에 있고 Messages API image 블록으로 한 번 보낸 뒤 버린다.
+- 밖으로 가는 것: 행사 이름, 행사 기간(일차마다 `N일차 YYYY-MM-DD M월 D일 (요일)`), 붙여 넣은 글, 연락처를 칠한 사진. 글의 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 결과의 제목·장소에서 되돌린다. 사진 속 번호를 화면의 읽기 도구가 놓치고 운영자도 칠하지 않으면 그 번호는 사진에 남아 나간다(DEC-104 Follow-up 5의 한계).
 - `day`·`startTime`·`endTime`은 서버 코드가 모델의 글자를 읽어 정한 값이다(DEC-104 §3). 읽지 못했거나 기간 밖이면 `null`이고 `problems`에 이유가 있다. `original`은 모델이 쓴 글자 그대로다.
 - `problems`: `DAY_UNKNOWN`, `DAY_OUT_OF_PERIOD`, `START_UNKNOWN`, `END_UNKNOWN`, `END_NOT_AFTER_START`(끝이 시작과 같거나 빠름), `TITLE_REQUIRED`, `TITLE_TOO_LONG`(100자), `PLACE_TOO_LONG`(100자). `category`는 일곱 분류 중 하나(모르면 `OTHER`).
 - 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 일정 쓰기와 같은 `404`·`403 FORBIDDEN`(`SCHEDULE_WRITE`)·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED`·`409 CONFLICT`(`reason: EVENT_PERIOD_REQUIRED`) → `400 VALIDATION_FAILED`(`errors[0].field: text`) → `429 AI_DAILY_LIMIT`(`scope`) → `502 AI_FAILED`.
-- 하루 상한은 공지 다듬기와 같은 설정값(행사 30·공간 100번)을 기능 `SCHEDULE_PASTE`로 따로 센다. 모델을 부르기 전에 센다(실패도 센다).
+- 하루 상한은 공지 다듬기와 같은 설정값(행사 30·공간 100번)을 기능 `SCHEDULE_PASTE`로 따로 센다. 모델을 부르기 전에 센다(실패도 센다). 사진 장수와 관계없이 한 번이 1회다.
 - `502 AI_FAILED`: 시간 초과(90초), API 오류, 거절·출력 잘림, 읽을 수 없는 출력.
-- 로그에는 행사 id·모델·결과·줄 수·문제 줄 수·토큰 수·걸린 시간만 남는다. 글은 남기지 않는다.
+- 로그에는 행사 id·모델·사진 장수와 바이트 수·결과·줄 수·문제 줄 수·토큰 수·걸린 시간만 남는다. 글과 사진은 남기지 않는다.
 
 ## 회고
 
@@ -4002,6 +4589,147 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 행사가 `ENDED`일 때만 저장한다. `ARCHIVED`는 `409 EVENT_ARCHIVED`, `DRAFT`·`ACTIVE`는 `409 INVALID_STATE_TRANSITION`(`eventStatus`)이다. 저장된 version이 `expectedVersion`과 다르면 `409 CONCURRENT_MODIFICATION`이고 확장 필드 `version`이 지금 version이다. 처음 저장은 `expectedVersion: 0`이다.
 
 `200` 본문은 읽기와 같다. version이 1 오른다. 저장마다 audit `EVENT_RETROSPECTIVE_UPDATED` 한 줄을 남기고 details는 `{ "version" }`뿐이다. 본문은 audit·로그·오류 응답에 넣지 않는다.
+
+## 참가자 개인정보 삭제
+
+끝난 행사의 참가자 개인정보를 한 번에 지운다([DEC-113](../../docs/product/PRODUCT_DECISIONS.md), #12 J12, #970). 컨트롤러는 `event/privacycleanup/PrivacyCleanupController`, 서비스는 `PrivacyCleanupService`다. 스키마는 `V49__event_privacy_cleanups.sql`. `Idempotency-Key`는 읽지 않는다.
+
+권한은 그 행사의 `OWNER`(인계가 끝나지 않은)이거나 활성 공간 `OWNER`다. 권한 키를 보지 않는다. `MANAGER`·`STAFF`·행사 역할 없는 공간 `ADMIN`은 `403 FORBIDDEN`이다. 판정 순서는 행사 없음·멤버 아님(`404`·`403 NOT_A_MEMBER`) → 권한(`403`) → 행사 상태(`409`) → 본문(`400`)이다.
+
+### `GET /api/v1/operator/events/{eventId}/privacy-cleanup`
+
+모든 행사 상태에서 읽는다(미리보기).
+
+`200`
+
+```json
+{
+  "eventStatus": "ENDED",
+  "participants": 0,
+  "lastRun": {
+    "executedAt": "2027-03-02T01:00:00Z",
+    "executedByDisplayName": "Local owner",
+    "deletedParticipants": 120,
+    "deletedRows": 2140,
+    "kept": {
+      "submitted": 118, "withdrawn": 2, "checkedIn": 112, "groups": 12, "rooms": 20,
+      "meals": [ { "day": 1, "date": "2027-01-22", "slotId": "d1-dinner", "meal": "DINNER", "planned": 110, "arrived": 104 } ]
+    }
+  }
+}
+```
+
+`participants`는 지금 행사에 남은 참가자 행 수다. 한 번도 실행하지 않았으면 `lastRun`은 `null`이다. `kept`는 실행 순간의 익명 숫자이고 이름·전화·답·참가자 id는 없다. `meals`는 [식수 현황](#식수-현황)과 같은 계산이고 신청서에 끼니 칸이 없으면 빈 배열이다.
+
+### `POST /api/v1/operator/events/{eventId}/privacy-cleanup`
+
+```json
+{ "eventName": "2027 겨울 수련회" }
+```
+
+CSRF가 필요하다. 행사가 `ENDED`·`ARCHIVED`일 때만 실행한다. 아니면 `409 INVALID_STATE_TRANSITION`(`eventStatus`)이다. `eventName`이 없거나 행사 이름과 다르면(앞뒤 공백만 무시) `400 VALIDATION_FAILED`, 필드 `eventName`이고 아무것도 지우지 않는다.
+
+한 트랜잭션에서 익명 숫자를 센 뒤 그 행사의 `answers`, `application_operations`, `application_status_logs`, `application_seen_revisions`, `privacy_logs`, `notifications`, `checkin_logs`, `checkins`, `group_assignment_logs`, `group_assignments`, `group_publications`, `room_assignment_logs`, `room_assignments`, `room_publications`, `participant_push_subscriptions`, `participant_sessions`, `participant_access`, `applications`, `participants`, `event_roster_sheets`, `event_survey_responses`, `departure_logs`, `departures`, `ride_assignment_logs`, `ride_assignments`, `ride_publications` 행을 모두 지운다. 행사·질문·조·방(조원 없이)·차량(탄 사람 없이)·설문 문항(응답 없이)·일정·공지·업무·운영자·회고·audit는 남는다. 목록은 `PrivacyCleanupTables`이고, `event_id`가 있는 테이블이 둘 중 어디에도 없으면 `PrivacyCleanupHttpIT`가 실패한다.
+
+`200` 본문은 읽기와 같다(`participants: 0`). 실행마다 `event_privacy_cleanups` 한 줄과 audit `EVENT_PRIVACY_CLEANED` 한 줄을 남기고, audit details는 `{ "participants", "rows" }`뿐이다. 되돌릴 수 없다. 다시 실행해도 된다(남은 사람이 없으면 0건을 지우고 기록만 남는다). 지운 뒤 조 편성·숙소·체크인·식수 현황·회고 초안·변경 기록은 사람이 없는 상태로 읽힌다.
+
+## 설문
+
+행사 뒤 참가자 만족도 설문이다([DEC-116](../../docs/product/PRODUCT_DECISIONS.md)). 행사당 하나다. 컨트롤러는 `event/survey/SurveyController`(운영자)와 `ParticipantSurveyController`(참가자)다. 문항 하나의 모양은 신청서 필드([필드 객체](#post-apiv1operatoreventseventidformsformidfields))와 같고 `kind`는 늘 `CUSTOM`, `hidden`은 늘 `false`다. 검사도 신청서와 같다(`FieldRules`, `AnswerEvaluator`).
+
+운영자 판정 순서는 회고와 같다: 행사 없음·멤버 아님(`404`·`403 NOT_A_MEMBER`) → 권한(`403 FORBIDDEN`) → 본문(`400`) → 행사 상태(`409`) → version·잠금(`409`). 읽기·결과·CSV는 유효 `EVENT_READ` 또는 활성 공간 `OWNER`·`ADMIN`, 문항 저장·열기·닫기는 유효 `EVENT_UPDATE`다.
+
+### 설문 객체 (운영자)
+
+```json
+{
+  "status": "OPEN",
+  "open": true,
+  "questions": [{ "fieldId": "…", "kind": "CUSTOM", "label": "전체 만족도", "answerType": "SINGLE_CHOICE", "required": true, "config": { "options": [{ "optionId": "opt_score1", "label": "1" }], "display": "BUTTONS" }, "showWhen": null, "hidden": false }],
+  "version": 3,
+  "openedAt": "2027-01-24T09:00:00Z",
+  "closedAt": null,
+  "updatedAt": "2027-01-24T09:00:00Z",
+  "updatedByDisplayName": "김OO",
+  "responseCount": 12,
+  "participantCount": 45,
+  "locked": true
+}
+```
+
+- `status`는 저장된 상태 `DRAFT`·`OPEN`·`CLOSED`다. `open`은 지금 참가자가 답할 수 있는지(`OPEN`이고 행사가 `ENDED`)다.
+- 저장한 적이 없으면 `version` 0, `status` `DRAFT`, 추천 문항 4개(전체 만족도 1–5 버튼·좋았던 순서·아쉬운 점·다음에도 참여할까요?)다. 추천 문항의 `fieldId`는 행사마다 고정이라 처음 저장할 때 그대로 보낸다.
+- `participantCount`는 지금 `SUBMITTED` 신청이 있는 참가자 수, `locked`는 응답이 하나라도 있는지다.
+
+### `GET /api/v1/operator/events/{eventId}/survey`
+
+`200` 설문 객체. 모든 행사 상태에서 읽는다.
+
+### `PUT /api/v1/operator/events/{eventId}/survey/questions`
+
+CSRF가 필요하다.
+
+```json
+{ "questions": [{ "fieldId": "…", "label": "…", "answerType": "LONG_TEXT", "required": false, "description": null, "config": {}, "showWhen": null }], "expectedVersion": 3 }
+```
+
+- 목록 전체를 바꾼다. 1–20개. `fieldId`가 있으면 지금 목록(저장 전이면 추천 문항)에 있는 문항이어야 하고, 없으면 새 문항이다. 보기 `optionId`도 신청서처럼 있던 것이거나 없어야 한다. 아니면 `400 VALIDATION_FAILED`(필드 `questions`·`config` 등 신청서와 같은 이름).
+- 처음 저장은 `expectedVersion: 0`. 다르면 `409 CONCURRENT_MODIFICATION`(확장 필드 `version`).
+- 응답이 있으면(`locked`) 유형 변경·있던 보기 삭제·표시 조건 변경·문항 삭제는 `409 FIELD_LOCKED`다.
+- 보관된 행사는 `409 EVENT_ARCHIVED`. 그 밖의 상태에서는 저장된다(미리 준비).
+- `200` 설문 객체. 감사 `EVENT_SURVEY_UPDATED`(`{"version"}`).
+
+### `POST /api/v1/operator/events/{eventId}/survey/open`
+
+CSRF가 필요하다. 본문 없음. 행사가 `ENDED`일 때만(`ARCHIVED`는 `409 EVENT_ARCHIVED`, 그 밖은 `409 INVALID_STATE_TRANSITION`과 `eventStatus`). 저장한 적이 없으면 추천 문항을 저장하고 연다. 이미 열려 있으면 그대로 `200`.
+
+- **처음 열 때만** 지금 `SUBMITTED` 참가자 모두에게 알림 `SURVEY_OPENED`(`target` `{ "type": "SURVEY", "id": 행사 id }`, 제목 "설문이 열렸어요", 본문 없음)를 넣는다. 다시 열어도 넣지 않는다. 웹 푸시는 없다.
+- 참가자 `updates.home`이 오른다. 감사 `EVENT_SURVEY_OPENED`.
+
+### `POST /api/v1/operator/events/{eventId}/survey/close`
+
+CSRF가 필요하다. 열려 있지 않으면 그대로 `200`. 응답은 남는다. 보관된 행사는 `409 EVENT_ARCHIVED`. `updates.home`이 오른다. 감사 `EVENT_SURVEY_CLOSED`.
+
+### `GET /api/v1/operator/events/{eventId}/survey/results`
+
+```json
+{
+  "responseCount": 12,
+  "participantCount": 45,
+  "questions": [
+    { "fieldId": "…", "label": "전체 만족도", "answerType": "SINGLE_CHOICE", "answered": 12,
+      "options": [{ "optionId": "opt_score5", "label": "5", "count": 7 }], "yes": null, "no": null, "texts": [] },
+    { "fieldId": "…", "label": "다음에도 참여할까요?", "answerType": "YES_NO", "answered": 12,
+      "options": null, "yes": 10, "no": 2, "texts": [] },
+    { "fieldId": "…", "label": "아쉬운 점", "answerType": "LONG_TEXT", "answered": 5,
+      "options": null, "yes": null, "no": null, "texts": ["…"] }
+  ]
+}
+```
+
+- **이름·전화·응답 시각·참가자 id는 없다.** `texts`는 서술형·숫자·날짜 답과 객관식의 기타 글이고 응답 id(무작위) 순이다. `Cache-Control: no-store`. 감사 없음.
+
+### `POST /api/v1/operator/events/{eventId}/survey/export`
+
+CSRF가 필요하다. `200 text/csv`(`survey.csv`, UTF-8 BOM, CRLF, 수식 문자 앞 `'`, 신청자 CSV와 같은 규칙). 첫 줄은 문항 제목, 한 줄에 응답 하나, 이름·시각 열은 없다. 예/아니요는 문항의 `yesLabel`·`noLabel` 또는 "예"·"아니요", 객관식은 보기 이름을 ", "로 잇는다. 헤더 `X-Export-Count`. 감사 `EVENT_SURVEY_EXPORTED`(`{"count"}`).
+
+### `GET /api/v1/participant/survey`
+
+참가자 세션 쿠키(없으면 `401`). 한 번이라도 열린 설문(`OPEN`·`CLOSED`)이고 행사가 `ENDED`·`ARCHIVED`일 때만 `200`, 아니면 `404 RESOURCE_NOT_FOUND`다. `Cache-Control: no-store`.
+
+```json
+{ "open": true, "questions": [ "…공개 필드 모양…" ], "response": { "answers": [{ "fieldId": "…", "value": { "optionId": "opt_score5" } }], "submittedAt": "…", "updatedAt": "…" } }
+```
+
+`response`는 아직 내지 않았으면 `null`이다. 내 답만 있다.
+
+### `PUT /api/v1/participant/survey/response`
+
+CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldId", "value" }] }`다. `open`이 아니면 `409 SURVEY_CLOSED`. 답은 신청서와 같이 검사하고(숨겨진 문항의 답은 버린다) 틀리면 `400 APPLICATION_VALIDATION_FAILED`다. 한 사람 한 응답이고 다시 내면 바꾼다. `200`은 `GET`과 같은 본문이다. 감사 없음.
+
+### 저장과 삭제
+
+`V50__event_surveys.sql`. `event_surveys`(행사당 한 행, `questions` jsonb, `status`, `version`, `opened_at`·`closed_at`·`notified_at`), `event_survey_responses`(`(event_id, participant_id)` 유일, `answers` jsonb). 참가자 행이 지워지면 응답도 지워진다(`ON DELETE CASCADE`). 행사 영구 삭제(`EventPurge`)는 둘 다 지운다. 개인정보 일괄 삭제는 응답을 모두 지운다(DEC-116 §6).
 
 ## 식수 현황
 
@@ -4044,6 +4772,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 - **도착:** 현재 `CHECKED_IN`인 체크인(`checkedIn`). 취소한 체크인은 안 온 사람이다.
 - **시각:** `startTime`은 일정표 작업본에서 그 `slotId`를 가진 항목의 시작 시각이고(`timeFromSchedule: true`), 없으면 기본 시각(아침 `08:00`, 점심 `12:00`, 저녁 `18:00`, 집회 `19:30`)이다. 시각의 출처는 일정표 하나다(DEC-090 §3): 설정을 저장하면 칸마다 항목이 저절로 생기므로([식사·집회 칸](#식사집회-칸)) 보통 `timeFromSchedule: true`이고, 운영자가 일정표에서 저녁을 `18:30`으로 고치면 여기도 `18:30`이다. `false`(기본 시각)는 운영자가 그 칸의 항목을 지웠거나 연결을 끊었을 때다. 응답 모양은 같다. 행사 시간대(Asia/Seoul) 기준이다. 칸은 시작 1시간 뒤에 `passed: true`가 된다. 지나지 않은 첫 칸(집회 포함)이 지금 칸이고, `nextSlotId`는 지금 칸이거나 그 뒤인 첫 식사 칸이다. 모두 지났으면 `null`이다. `asOf`는 서버가 계산한 시각이다.
 - **칸의 숫자:** 그 칸에 참석하는 사람(`planned`)을 나눈다. 도착했으면 `arrived`. 안 왔고 그 칸의 도착 예정 칸(그 칸을 포함하는 연속 참석 칸 묶음의 첫 칸, `ArrivalSlots.dueSlot`)이 지금 칸이거나 그 뒤면 `coming`, 이미 지났으면 `missing`. `reflected` = `arrived` + `coming`(도착 반영 식수), `planned` = `arrived` + `coming` + `missing`이다.
+- **떠남 (#964, DEC-117 §7, 2026-12-10 사용자 결정).** 도착한 사람에게 [떠남](#떠남) 기록이 있으면, **떠남 기록 시각 이후에 시작하는 칸**(시작 시각 ≥ 떠남 시각, 시작 시각은 위와 같이 일정표 작업본 또는 기본 시각)에서 그 사람을 `arrived`에서 뺀다. `planned`는 그대로(신청 기준)라서 그 칸은 `planned` = `arrived` + `coming` + `missing` + (떠난 사람)이다. 떠난 사람 수는 따로 주지 않는다(화면에 새 숫자 없음). 떠남을 취소하면 다시 `arrived`에 든다. 체크인 명단의 도착 상태(`arrival`)는 바뀌지 않는다(떠난 사람은 `ARRIVED`).
 - **`unknown`:** 참석 칸을 모르는 신청(답 없음·꺼진 질문·거꾸로 된 범위). 어느 칸에도 세지 않는다(신청 집계 `meals.unanswered`와 같은 수). `arrived`는 그중 도착한 수다.
 - 주방에 보낼 글을 복사하는 기능(DEC-089 §9)은 만들었다가 사용자 결정으로 뺐다(2026-11-25). 응답은 바뀌지 않았다.
 - 화면(2026-11-25부터)은 식사마다 `planned`(예정)·`arrived`(도착)와 `passed`(지난 식사에만 "식사 완료"), 그리고 `nextSlotId`·`label`·`startTime`만 쓴다. `coming`·`missing`·`reflected`·`timeFromSchedule`·`unknown`·`submitted`·`checkedIn`은 응답에 남아 있고 E4(`missing`과 "왔어야 함"이 같은 수)와 시험이 쓴다.
@@ -4088,11 +4817,14 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 | `CHECKIN` | `CHECKED_IN`, `CHECKIN_CANCELLED` | `checkin_logs` | `participant` |
 | `GROUP` | `GROUP_MOVED` | `group_assignment_logs` `MOVE` | `participant`, `from`·`to`(조 이름, `null`은 미배정) |
 | | `GROUP_LEADER_SET`, `GROUP_LEADER_CLEARED` | 〃 `LEADER` | `participant`, `to`(지정) 또는 `from`(해제) |
+| | `GROUP_DEPUTY_SET`, `GROUP_DEPUTY_CLEARED` | 〃 `DEPUTY`(DEC-112) | `participant`, `to`(지정) 또는 `from`(해제) |
 | | `GROUP_DELETED` | 〃 `GROUP_DELETED` | `participant`(조가 지워져 미배정이 된 사람) |
 | `ROOM` | `ROOM_MOVED` | `room_assignment_logs` `MOVE` | `participant`, `from`·`to`(방 이름) |
 | | `ROOM_DELETED` | 〃 `ROOM_DELETED` | `participant` |
 | `PUBLICATION` | `GROUPS_PUBLISHED`, `ROOMS_PUBLISHED`, `SCHEDULE_PUBLISHED` | `audit_logs` | — |
 | | `NOTICE_PUBLISHED`, `NOTICE_UPDATED`, `NOTICE_ARCHIVED`, `NOTICE_UNARCHIVED` | `audit_logs` | `notice`(`noticeId`, 지금 `title`; 지운 초안이면 `title: null`) |
+| | `EVENT_RETURNED_TO_DRAFT`(준비 중으로 돌아감, DEC-111) | `audit_logs` | — |
+| | `EVENT_DATES_SHIFTED` | `audit_logs` | `changedFields`(옮기기 전·뒤 기간 `YYYY-MM-DD~YYYY-MM-DD` 두 개, #916) |
 | `APPLICATION` | `APPLICATION_REVISED` | `applications` revision 2 이상 | `participant`, `changedFields`(바뀐 질문 제목, 저장 당시 제목) |
 | | `PARTICIPANT_ADDED` | `applications` revision 1 `OPERATOR` | `participant` |
 | | `APPLICATION_WITHDRAWN`, `APPLICATION_RESTORED` | `application_status_logs` | `participant` |
@@ -4114,6 +4846,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 | `action` | 언제 |
 | --- | --- |
 | `EVENT_ACTIVATE`, `EVENT_END`, `EVENT_REOPEN`, `EVENT_ARCHIVE`, `EVENT_UNARCHIVE` | 행사 상태가 실제로 옮겨질 때 |
+| `EVENT_RETURNED_TO_DRAFT` | 상태 명령 없이 `ACTIVE`가 `DRAFT`로 돌아갈 때([DEC-111](../../docs/product/PRODUCT_DECISIONS.md)). 시작일을 오늘 뒤로 옮긴 저장은 detail `{"cause":"START_DATE_MOVED","startDate":{"from","to"},"cancelledCheckIns":N}`, 저장한 운영자. #917 마이그레이션(`V48`)은 `{"cause":"MIGRATION_917","from":"ACTIVE","to":"DRAFT"}`, 마지막 `ACTIVATE`(없으면 `REOPEN`) 실행자, 없으면 그 행사 Owner. `event_lifecycle_transitions`에는 쓰지 않는다 |
 | `EVENT_USER_ROLE_CHANGED` | 운영자 역할을 다시 쓸 때 |
 | `EVENT_USER_PERMISSIONS_REPLACED` | 권한 override 내용이 바뀔 때 |
 | `CHECKIN_CREATED`, `CHECKIN_CANCELLED` | 체크인·취소가 기록을 만들 때. `ALREADY_…`와 같은 키 재전송은 남기지 않는다([체크인 감사 로그](#감사-로그)) |
@@ -4123,12 +4856,12 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 | `APPLICATIONS_EXPORTED` | 신청자 CSV를 내려받을 때마다. detail은 `count`뿐이다([신청자 CSV](#post-apiv1operatoreventseventidapplicationsexport)) |
 | `OWNER_TRANSFER_ACCEPTED` | 소유권 이전을 처음 수락할 때. 다시 수락하면 더 쓰지 않는다 |
 | `EVENT_ACCESS_REVOKED` | 운영자 제거 또는 공간 탈퇴로 그 행사 접근이 끊길 때. 탈퇴에서 유지한 행사는 끊지 않는다 |
-| `TASK_ASSIGNEE_CLEARED` | 그 제거 또는 탈퇴가 업무 담당을 비울 때. `DONE`과 `CANCELLED`를 포함해 담당인 업무마다 한 줄 |
+| `TASK_ASSIGNEE_CLEARED` | 그 제거 또는 탈퇴가 그 사람을 업무 담당자에서 뺄 때. `DONE`과 `CANCELLED`를 포함해 담당인 업무마다 한 줄. 다른 담당자는 그대로다 |
 | `TASK_ITEM_CHECKED`, `TASK_ITEM_UNCHECKED` | 체크 값이 바뀔 때 |
 | `TASK_COMPLETED` | 업무가 `DONE`이 될 때 |
 | `APPLICATION_OPERATION_UPDATED` | 신청의 운영 정보(운영 메모)를 저장할 때마다. details는 `applicationId`·`version`·`fields`뿐이고 메모 본문은 없다(#335) |
 | `TASK_REOPENED` | `DONE` 업무가 다시 열릴 때 |
-| `PARTICIPANT_SIGN_IN_RESET` | 운영자가 "생년월일로 들어오게 하기"를 할 때마다. detail은 `participantId`·`kakaoUnlinked`(카카오 연결을 풀었는지)이고 생년월일은 없다(DEC-111). 예전 기록의 `PARTICIPANT_PIN_RESET`(6자리 초기화)은 그대로 남는다 |
+| `PARTICIPANT_SIGN_IN_RESET` | 운영자가 "생년월일로 들어오게 하기"를 할 때마다. detail은 `participantId`·`kakaoUnlinked`(카카오 연결을 풀었는지)이고 생년월일은 없다(DEC-120). 예전 기록의 `PARTICIPANT_PIN_RESET`(6자리 초기화)은 그대로 남는다 |
 | `APPLICATION_WITHDRAWN` | 운영자가 신청을 취소할 때. detail은 `applicationId`·`participantId`·`groupRemoved`·`reasonGiven`·`blockReapply`이고 사유 본문은 없다(DEC-084) |
 | `APPLICATION_RESTORED` | 운영자가 취소한 신청을 되돌릴 때. detail은 `applicationId`·`participantId`(DEC-084). 참가자의 재신청 복귀는 audit 없이 `application_status_logs`에만 남는다 |
 | `APPLICATION_REVISED_BY_OPERATOR` | 운영자가 참가자 대신 신청을 고쳐 새 revision이 생길 때. detail은 `applicationId`·`previousApplicationId`·`participantId`·`revision`·`fieldIds`이고 답 값은 없다(DEC-088) |
@@ -4139,9 +4872,9 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 이름 상수는 `common/audit/AuditActions`에 있다. 업무 진행의 네 이름은 그 클래스 밖에 있고, `TaskProgressService`가 문자열로 넣는다. `OWNER_TRANSFER_ACCEPTED`도 그 클래스 밖에 있고, `OwnerTransferService`가 문자열로 넣는다. detail은 `transferId`, `toUserId`, `recipientPriorRole`, `deletedOverrides`다. actor는 받는 사람이다.
 
-남기지 않는 명령: 공지 `DRAFT` 만들기·고치기·지우기와 고정만 바꾸기(공지 제목·본문은 어느 detail에도 없다), 로그인과 로그아웃, 초대 생성·재발송·취소·미리보기·수락, 업무 생성·수정·삭제, 탈퇴 미리보기, 막힌 탈퇴, 소유권 이전의 요청·거절·취소와 다시 수락. 업무 수정으로 `CANCELLED`가 되거나 담당이 바뀌어도 감사 로그는 없다.
+남기지 않는 명령: 공지 `DRAFT` 만들기·고치기·지우기와 고정만 바꾸기(공지 제목·본문은 어느 detail에도 없다), 로그인과 로그아웃, 초대 생성·재발송·취소·미리보기·수락, 업무 생성·수정·삭제(업무 `description` 본문은 어느 detail에도 없다), 탈퇴 미리보기, 막힌 탈퇴, 소유권 이전의 요청·거절·취소와 다시 수락. 업무 수정으로 `CANCELLED`가 되거나 담당이 바뀌어도 감사 로그는 없다.
 
-담당이 비워지며 로그가 남는 경우는 운영자 제거와 공간 탈퇴다. `TASK_ASSIGNEE_CLEARED`의 detail은 `taskId`, `previousAssigneeUserId`, `reason`, `version`이다. `version`은 비운 뒤의 값이다. `reason`은 제거면 `운영자 제거`, 탈퇴면 `이탈`이다. `EVENT_ACCESS_REVOKED`의 detail은 대상 `userId`와 지워진 override인 `deletedOverrides`다. 탈퇴의 actor는 떠나는 사람이고, 운영자 제거의 actor는 그 제거를 호출한 사람이다. 유지한 행사에는 두 `action`이 없다.
+담당이 비워지며 로그가 남는 경우는 운영자 제거와 공간 탈퇴다. `TASK_ASSIGNEE_CLEARED`의 detail은 `taskId`, `previousAssigneeUserId`, `primary`(주 담당자였는지, #834), `reason`, `version`이다. `version`은 비운 뒤의 값이다. `reason`은 제거면 `운영자 제거`, 탈퇴면 `이탈`이다. `EVENT_ACCESS_REVOKED`의 detail은 대상 `userId`와 지워진 override인 `deletedOverrides`다. 탈퇴의 actor는 떠나는 사람이고, 운영자 제거의 actor는 그 제거를 호출한 사람이다. 유지한 행사에는 두 `action`이 없다.
 
 ### `operator_notices`
 
@@ -4169,8 +4902,52 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 ## 결정 문서와 다른 점
 
-- [DEC-078](../../docs/product/PRODUCT_DECISIONS.md)이 DEC-064의 링크 접근 키를 이름·전화번호·숫자 6자리로 바꿨고, [DEC-111](../../docs/product/PRODUCT_DECISIONS.md)이 그것을 카카오 로그인(예외는 이름·전화번호·생년월일)으로 바꿨다. 이 서버와 맞는다. [API Architecture](../../docs/architecture/api-architecture-v0.1.md)의 DEC-064 절은 옛 계약이다.
+- [DEC-078](../../docs/product/PRODUCT_DECISIONS.md)이 DEC-064의 링크 접근 키를 이름·전화번호·숫자 6자리로 바꿨고, [DEC-120](../../docs/product/PRODUCT_DECISIONS.md)이 그것을 카카오 로그인(예외는 이름·전화번호·생년월일)으로 바꿨다. 이 서버와 맞는다. [API Architecture](../../docs/architecture/api-architecture-v0.1.md)의 DEC-064 절은 옛 계약이다.
 - [DEC-064](../../docs/product/PRODUCT_DECISIONS.md) Follow-up (2026-10-21)은 참가자 세션 발급, `GET /api/v1/participant/me`, `POST /api/v1/participant/auth/logout`를 Phase 3보다 앞서 MVP에 넣었다. 이 서버와 맞는다. [API Architecture](../../docs/architecture/api-architecture-v0.1.md)와 [Security](../../docs/architecture/security-privacy-v0.1.md)는 아직 Phase 3로 적는다.
 - [DEC-068](../../docs/product/PRODUCT_DECISIONS.md)의 질문 유형 9종, 질문·보기 표시 조건, 신청 접수 후 잠금, 숨겨진 답 버리기는 이 서버와 맞는다(#225). 운영자 빌더(#226)와 참가자 입력 화면(#227)도 이 계약을 쓴다. 서버는 예전 `{label}`·`{fieldId, text}` 요청도 그대로 받는다.
 - [DEC-067](../../docs/product/PRODUCT_DECISIONS.md)의 개발용 로그인 profile gate, 로그인 body `email`, `SCENE_SESSION`·`SCENE_PSESSION`, 로그인 시 `changeSessionId()`는 이 서버와 맞는다. `local`·`test` 밖에서는 로그인 경로가 404다. 세션에 검증된 이메일이 없으면 초대 미리보기·수락은 `403 EMAIL_NOT_VERIFIED`다.
 - DEC-064는 public 세션 POST의 CSRF를 구현 때 정할 메모로 둔다. 이 서버의 public 체인은 다른 변경 요청과 같이 CSRF 쿠키 `XSRF-TOKEN`과 헤더 `X-XSRF-TOKEN`을 요구한다.
+
+## 시트 AI 채팅
+
+#856(상위 #854). 참가 현황 스프레드시트 옆 패널에서 운영자가 말로 부탁하면 수식 제안을 돌려준다. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없다: "적용"은 화면이 [운영 시트](#운영-시트-참가-현황-스프레드시트) `roster-sheet/ops`로 쓴다(거기서 감사 기록). 컨트롤러는 `event/rostersheet/chat/SheetChatController`다.
+
+### `GET /api/v1/operator/sheet-chat`
+
+```json
+{ "available": true }
+```
+
+- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`다. 화면은 이때 "AI에게 부탁하기"를 보이지 않는다. `Cache-Control: no-store`.
+
+### `POST /api/v1/operator/events/{eventId}/roster-sheet/chat`
+
+```json
+{
+  "message": "도착 예정 중 셔틀 타는 사람 수",
+  "sheet": {
+    "participantRows": 40, "operatorRows": 0,
+    "columns": [
+      { "letter": "A", "label": "참가자", "type": "person", "values": null, "blank": 0, "distinct": 40 },
+      { "letter": "E", "label": "현재 상태", "type": "status", "values": [{ "value": "도착 예정", "count": 27 }, { "value": "도착", "count": 13 }], "blank": 0, "distinct": 2 }
+    ],
+    "samples": [["참가자1", "…", "도착 예정"]]
+  },
+  "retry": null
+}
+```
+
+```json
+{ "kind": "CELLS", "summary": "도착 예정이면서 셔틀을 타는 사람을 셉니다.", "columnLabel": null, "formula": null,
+  "cells": [["셔틀 타는 도착 예정", "=COUNTIFS(E:E,\"도착 예정\",S:S,\"<>\")"]] }
+```
+
+- `message` 1–500자. `retry`(선택, 2,000자까지)는 화면이 앞 제안을 formula.ts로 읽지 못했을 때 그 이유를 붙여 한 번 더 물을 때 쓴다.
+- `kind`: `CELLS`(시트 아래 새 운영자 행에 A열부터 넣을 작은 표, 60행·10열·시트 열 수까지), `COLUMN`(새 운영자 열, `formula`는 1행 수식이고 화면이 참가자 행마다 행 번호를 옮겨 채운다), `TAB`(#855 새 자유 탭: `tabName`(50자, `! ' [ ]` 없이)과 A1부터 채울 `cells`, 100행·26열까지. 참가자 시트는 `참가자!C:C`로 가리킨다), `NONE`(`summary`에 이유). 응답에는 `tabName`도 있다(`TAB`이 아니면 `null`).
+- `sheet.tabs`(선택): 기존 자유 탭 이름 목록(20개, 50자까지). 새 탭이 다른 이름을 갖게 모델에 알려 준다. 화면은 그래도 겹치면 " 2"를 붙이고, '적용'은 `addTab`+`setCell`(`tab`) 한 번으로 쓴다.
+- 밖으로 가는 것: 부탁 글과 `sheet`를 서버가 다시 거른 글(열 글자·이름·종류, 값 요약, 가명 샘플 5줄). 서버도 같은 규칙을 다시 건다: `person`·`text`·`memo` 열과 라벨이 이름·연락처·주소·생년월일·메모·fieldPrivacy 키워드에 걸리는 열은 값을 보내지 않는다. 또래·중그룹·셀은 화면이 `category`로 보내 요약을 허용한다. `sheet`(운영자 열)는 서로 다른 값 10개까지만, 다른 열은 30개·40자까지만 값을 보낸다. 선택 답의 "기타: …"는 "기타"로만 간다. 샘플 칸은 보낸 요약에 있는 값만 남고 나머지는 `(비공개)`, 이름은 `참가자N`.
+- 수식은 모델이 쓰고 계산은 화면이 실제 값으로 한다.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 운영 시트 변경과 같은 `404`·`403 FORBIDDEN`(`PARTICIPANT_WRITE`)·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`message`·`retry`·`sheet`) → `429 AI_CREDITS_EXHAUSTED` → `429 AI_DAILY_LIMIT` → `502 AI_FAILED`.
+- 하루 상한은 공지 다듬기와 같은 설정값을 기능 `SHEET_CHAT`으로 따로 센다. 모델을 부르기 전에 공간의 이번 달 [AI 크레딧](#ai-크레딧)을 확인하고(`429 AI_CREDITS_EXHAUSTED`), 답을 받으면 그 토큰을 `SHEET_CHAT`으로 차감한다(답을 쓰지 못해도 차감).
+- `502 AI_FAILED`: API 오류·시간 초과, 거절·출력 잘림, 알 수 없는 `kind`, 너무 큰 표, `=`로 시작하지 않는 열 수식, 쓸 수 없는 탭 이름.
+- 로그에는 행사 id·모델·`kind`·재시도 여부·토큰 수·걸린 시간만 남는다. 부탁 글과 시트는 남기지 않는다.

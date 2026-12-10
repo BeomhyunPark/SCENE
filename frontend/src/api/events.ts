@@ -85,6 +85,38 @@ export function createEvent(spaceId: string, input: CreateEventInput): Promise<E
   });
 }
 
+/** What a copy takes along besides the form, the schedule working copy and the tasks (DEC-115). */
+export type CopyEventInput = {
+  name: string;
+  startDate: string;
+  endDate: string;
+  place?: string;
+  eventType?: EventType;
+  groups: boolean;
+  rooms: boolean;
+};
+
+/**
+ * POST /api/v1/operator/events/{sourceEventId}/copies (#965, DEC-115). A new DRAFT event in the
+ * source's organization with the source's form, schedule working copy and tasks, and optionally its
+ * group names and rooms. No participant, application or assignment crosses over.
+ */
+export function copyEvent(sourceEventId: string, input: CopyEventInput): Promise<EventDetail> {
+  const body: Record<string, string | boolean> = {
+    name: input.name,
+    startDate: input.startDate,
+    endDate: input.endDate,
+    groups: input.groups,
+    rooms: input.rooms,
+  };
+  if (input.place) body.place = input.place;
+  if (input.eventType) body.eventType = input.eventType;
+  return apiRequest<EventDetail>(`/api/v1/operator/events/${sourceEventId}/copies`, {
+    method: "POST",
+    body,
+  });
+}
+
 export function getEvent(eventId: string): Promise<EventDetail> {
   return apiRequest<EventDetail>(`/api/v1/operator/events/${eventId}`);
 }
@@ -95,6 +127,8 @@ export type UpdateEventInput = {
   startDate?: string;
   endDate?: string;
   place?: string | null;
+  /** DEC-111 §7: an ACTIVE event's start moved past today cancels its check-ins; this confirms it. */
+  confirmCheckInReset?: boolean;
 };
 
 /**
@@ -103,4 +137,40 @@ export type UpdateEventInput = {
  */
 export function updateEvent(eventId: string, input: UpdateEventInput): Promise<EventDetail> {
   return apiRequest<EventDetail>(`/api/v1/operator/events/${eventId}`, { method: "PATCH", body: input });
+}
+
+/**
+ * POST /api/v1/operator/events/{eventId}/shift-dates (#916). Moves the whole period to a new start and
+ * keeps its length, also after applications came in; the server moves the setup, the arrival and
+ * departure answers, and tells participants. Current check-ins are cancelled with the move and need
+ * `confirmCheckInReset`; without it the answer is `409 CONFIRMATION_REQUIRED` with `checkedInCount`.
+ * `409 EVENT_PERIOD_LOCKED` carries `reason` (`NO_PERIOD`, `DAYS_CHANGED`).
+ */
+export function shiftEventDates(eventId: string, startDate: string, confirmCheckInReset: boolean): Promise<EventDetail> {
+  return apiRequest<EventDetail>(`/api/v1/operator/events/${eventId}/shift-dates`, {
+    method: "POST",
+    body: { startDate, confirmCheckInReset },
+  });
+}
+
+/** One line of the organization's event trash (#888). */
+export type TrashedEvent = {
+  eventId: string;
+  name: string;
+  deletedAt: string;
+  /** When the server deletes it for good, 30 days after it was trashed. */
+  purgeAt: string;
+};
+
+/** Organization OWNER or ADMIN only. An event not yet ended is `409 INVALID_STATE_TRANSITION`. */
+export function trashEvent(eventId: string): Promise<void> {
+  return apiRequest(`/api/v1/operator/events/${eventId}`, { method: "DELETE" });
+}
+
+export function restoreEvent(eventId: string): Promise<void> {
+  return apiRequest(`/api/v1/operator/events/${eventId}/restore`, { method: "POST" });
+}
+
+export function listTrashedEvents(spaceId: string, signal?: AbortSignal): Promise<{ items: TrashedEvent[] }> {
+  return apiRequest<{ items: TrashedEvent[] }>(`/api/v1/operator/spaces/${spaceId}/events/trash`, { signal });
 }

@@ -7,6 +7,7 @@ import { queryKeys } from "../api/queryKeys";
 import { listSpaceNotifications, markSpaceNotificationsRead, type SpaceNotificationReadBody } from "../api/spaceNotifications";
 import { useCurrentSpace } from "../api/useCurrentSpace";
 import { Button } from "./Button";
+import { FROM_NOTIFICATION } from "./notificationHref";
 import { NotificationRow } from "./EventNotifications";
 import { LoadMoreButton } from "./LoadMoreButton";
 import { OperatorShell } from "./OperatorShell";
@@ -58,7 +59,7 @@ export function OrgNotifications() {
   function open(item: OperatorNotification) {
     const href = hrefOf(item);
     if (item.readAt === null) read.mutate({ notificationIds: [item.notificationId] });
-    if (href) navigate(href);
+    if (href) navigate(href, { state: FROM_NOTIFICATION });
   }
 
   const forbidden = list.isError && isApiError(list.error) && list.error.status === 403;
@@ -68,12 +69,12 @@ export function OrgNotifications() {
       spaceName={space?.name}
       framed
       action={
-        owner ? (
+        owner && unread > 0 ? (
           <Button
             type="button"
             variant="secondary"
             size={40}
-            disabled={unread === 0 || read.isPending || items.length === 0}
+            disabled={read.isPending || items.length === 0}
             onClick={() => read.mutate({ upToSeq: items[0].seq })}
           >
             모두 읽음

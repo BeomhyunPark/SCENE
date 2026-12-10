@@ -89,6 +89,7 @@ function GroupBody({ eventId, data, name, now }: { eventId: string; data: GroupS
     );
   }
   const leaders = data.group.leaders.map((item) => item.name).filter((item) => item.trim().length > 0);
+  const deputies = data.group.deputies.map((item) => item.name).filter((item) => item.trim().length > 0);
   return (
     <>
       <div className={`participant-group__summary${data.leader ? " participant-group__summary--compact" : ""}`}>
@@ -104,6 +105,12 @@ function GroupBody({ eventId, data, name, now }: { eventId: string; data: GroupS
             "조장은 아직 정해지지 않았어요"
           )}
         </p>
+        {deputies.length > 0 ? (
+          <p className="participant-group__leaders">
+            부조장<span className="participant-group__gap" aria-hidden="true" />
+            {deputies.join(", ")}
+          </p>
+        ) : null}
       </div>
       {data.leader && data.leaderView ? (
         <LeaderStatus eventId={eventId} view={data.leaderView} today={koreaDate(now)} />
@@ -125,7 +132,7 @@ function Roster({ members }: { members: ParticipantGroupMember[] }) {
           <li key={`${index}-${member.name}`} className="participant-group__member">
             <span className="participant-group__member-name">{participantLabel(member)}</span>
             <span className="participant-group__member-gender">{member.gender ?? ""}</span>
-            <Marks leader={member.leader} me={member.me} />
+            <Marks leader={member.leader} deputy={member.deputy} me={member.me} />
           </li>
         ))}
       </ul>
@@ -133,10 +140,11 @@ function Roster({ members }: { members: ParticipantGroupMember[] }) {
   );
 }
 
-function Marks({ leader, me, revised }: { leader: boolean; me: boolean; revised?: boolean }) {
+function Marks({ leader, deputy = false, me, revised }: { leader: boolean; deputy?: boolean; me: boolean; revised?: boolean }) {
   return (
     <span className="participant-group__marks">
       {leader ? <span className="participant-group__badge">조장</span> : null}
+      {deputy ? <span className="participant-group__badge">부조장</span> : null}
       {me ? <span className="participant-group__badge participant-group__badge--me">나</span> : null}
       {revised ? <span className="participant-group__badge participant-group__badge--revised">최근 수정</span> : null}
     </span>
@@ -176,7 +184,7 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
                   <span className="participant-group__member-note">
                     {spanText(member.attendance, view.slots) ?? ""}
                   </span>
-                  <Marks leader={member.leader} me={isMe(member)} />
+                  <Marks leader={member.leader} deputy={member.deputy} me={isMe(member)} />
                 </Link>
               </li>
             ))}
@@ -188,7 +196,7 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
         <div className="participant-group__block">
           <h4 className="participant-group__block-title">오늘 ({movements.dayLabel})</h4>
           <MovementList title="오는 사람" items={movements.coming} suffix="부터" />
-          <MovementList title="가는 사람" items={movements.going} suffix="까지" />
+          <MovementList title="가는 사람" items={movements.going} suffix="까지" showLeft />
           {movements.unknown.length > 0 ? (
             <p className="participant-group__muted">참석 칸을 모르는 조원 {movements.unknown.length}명은 세지 않았어요.</p>
           ) : null}
@@ -203,11 +211,15 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
               <Link className="participant-group__member-link" to={href(member)}>
                 <span className="participant-group__member-name">{participantLabel(member)}</span>
                 <span className="participant-group__member-gender">{member.gender ?? ""}</span>
-                <Marks leader={member.leader} me={isMe(member)} revised={member.applicationRevisedAt !== null} />
+                <Marks leader={member.leader} deputy={member.deputy} me={isMe(member)} revised={member.applicationRevisedAt !== null} />
                 <span
-                  className={`participant-group__arrived${member.checkIn.checkedIn ? "" : " participant-group__arrived--absent"}`}
+                  className={`participant-group__arrived${member.checkIn.checkedIn && !member.checkIn.departedAt ? "" : " participant-group__arrived--absent"}`}
                 >
-                  {member.checkIn.checkedIn ? arrivedText(member.checkIn.checkedInAt) : "미도착"}
+                  {member.checkIn.departedAt
+                    ? timeText("떠남", member.checkIn.departedAt)
+                    : member.checkIn.checkedIn
+                      ? arrivedText(member.checkIn.checkedInAt)
+                      : "미도착"}
                 </span>
                 {member.room ? <span className="participant-group__member-note">방 {member.room.name}</span> : null}
               </Link>
@@ -236,7 +248,18 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
   );
 }
 
-function MovementList({ title, items, suffix }: { title: string; items: Movement[]; suffix: string }) {
+function MovementList({
+  title,
+  items,
+  suffix,
+  showLeft = false,
+}: {
+  title: string;
+  items: Movement[];
+  suffix: string;
+  /** 가는 사람 only (#964): "· 떠남" once the desk recorded the member leaving. */
+  showLeft?: boolean;
+}) {
   return (
     <div className="participant-group__movement">
       <p className="participant-group__movement-title">
@@ -248,6 +271,7 @@ function MovementList({ title, items, suffix }: { title: string; items: Movement
             <li key={member.participantId}>
               {participantLabel(member)} · {slot.label}
               {suffix}
+              {showLeft && member.checkIn.departedAt ? " · 떠남" : ""}
             </li>
           ))}
         </ul>
@@ -257,8 +281,13 @@ function MovementList({ title, items, suffix }: { title: string; items: Movement
 }
 
 function arrivedText(at: string | null): string {
+  return timeText("도착", at);
+}
+
+/** "도착 10:42" or "떠남 13:05" (#964): the word and the time of day only. */
+function timeText(word: string, at: string | null): string {
   const text = at ? formatPublishedAt(at) : "";
-  return text ? `도착 ${text.split(" ").at(-1)}` : "도착";
+  return text ? `${word} ${text.split(" ").at(-1)}` : word;
 }
 
 function Notice({ title, body }: { title: string; body?: string }) {

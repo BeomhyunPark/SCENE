@@ -34,10 +34,11 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Arrival check-in (#282, DEC-071, api.md "체크인"). Reads need effective {@code EVENT_READ} or an
  * active space owner or admin. Check-in, cancel, and one participant's history need effective
- * {@code CHECKIN_WRITE}. The order is 404 → 403 → 400 → 409 state → 404 target → same key → 409
- * eligibility → result. Writes lock the event row, so two operators on the same participant
- * serialize and the later one sees {@code ALREADY_CHECKED_IN}. Each write adds a history row and an
- * audit row in the same transaction. Names, phones, and the QR value never go to audit or logs.
+ * {@code CHECKIN_WRITE}. The order is 404 → 403 → 400 → 409 state (status, then the event days,
+ * #901) → 404 target → same key → 409 eligibility → result. Writes lock the event row, so two
+ * operators on the same participant serialize and the later one sees {@code ALREADY_CHECKED_IN}.
+ * Each write adds a history row and an audit row in the same transaction. Names, phones, and the QR
+ * value never go to audit or logs.
  *
  * <p>The summary and every roster item carry the arrival standing (E4 #456, DEC-089 Follow-up) from
  * {@link ArrivalRoster}: the meal counts' inputs and cursor, so {@code OVERDUE} is the next meal's
@@ -64,6 +65,7 @@ public class CheckInService {
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
   private final ArrivalRoster arrivals;
+  private final DepartureRepository departures;
   private final JsonMapper json;
   private final Clock clock;
 
@@ -76,6 +78,7 @@ public class CheckInService {
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
       ArrivalRoster arrivals,
+      DepartureRepository departures,
       JsonMapper json,
       Clock clock) {
     this.gate = gate;
@@ -86,6 +89,7 @@ public class CheckInService {
     this.permissions = permissions;
     this.auditLogs = auditLogs;
     this.arrivals = arrivals;
+    this.departures = departures;
     this.json = json;
     this.clock = clock;
   }
@@ -115,10 +119,14 @@ public class CheckInService {
             : null;
     return new CheckInSummary(
         event.lifecycleStatus(),
+        event.startDate(),
+        CheckInDay.block(
+            event.lifecycleStatus(), event.startDate(), event.endDate(), clock.instant()),
         counts.total(),
         counts.checkedIn(),
         counts.total() - counts.checkedIn(),
-        arrival);
+        arrival,
+        departureCounts(spaceId, eventId, snapshot));
   }
 
   @Transactional(readOnly = true)
@@ -128,6 +136,7 @@ public class CheckInService {
       String q,
       String checkedIn,
       String arrival,
+      String departure,
       Integer page,
       Integer size) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
@@ -138,23 +147,33 @@ public class CheckInService {
     String text = searchText(q);
     Boolean filter = checkedInFilter(checkedIn);
     ArrivalStatus wanted = arrivalFilter(arrival);
+    String leaving = departureFilter(departure);
     boolean phoneVisible = allows(opened, actorId, Permission.CHECKIN_WRITE);
     boolean byPhone = phoneVisible && text != null && PHONE_LAST4.matcher(text).matches();
     RoomDesk.Stays stays = roomDesk.all(opened.location().spaceId(), eventId);
     UUID spaceId = opened.location().spaceId();
     ArrivalRoster.Snapshot snapshot = arrivals.read(spaceId, eventId, readTime());
+    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId);
+    Instant at = clock.instant();
     long total;
     List<RosterRow> rows;
-    if (wanted == null) {
+    if (wanted == null && leaving == null) {
       total = checkIns.countRoster(spaceId, eventId, text, byPhone, filter);
       rows = checkIns.roster(spaceId, eventId, text, byPhone, filter, request);
     } else {
       List<RosterRow> matching = new ArrayList<>();
       for (RosterRow row : checkIns.rosterAll(spaceId, eventId, text, byPhone, filter)) {
         ArrivalRoster.Arrival standing = snapshot.of(row.participantId());
-        if (standing != null && standing.status() == wanted) {
-          matching.add(row);
+        if (wanted != null && (standing == null || standing.status() != wanted)) {
+          continue;
         }
+        if (leaving != null) {
+          RosterDeparture standingOut = departureOf(row, departed, snapshot, at);
+          if (standingOut == null || !leaving.equals(standingOut.status())) {
+            continue;
+          }
+        }
+        matching.add(row);
       }
       total = matching.size();
       int from = (int) Math.min(request.offset(), matching.size());
@@ -182,7 +201,8 @@ public class CheckInService {
               brief,
               CheckInRoom.of(stay),
               stay.lodging(),
-              snapshot.of(row.participantId())));
+              snapshot.of(row.participantId()),
+              departureOf(row, departed, snapshot, at)));
     }
     return ItemPage.of(items, request, total);
   }
@@ -302,6 +322,13 @@ public class CheckInService {
     if (!existing.checkedIn()) {
       return new CancelResult("ALREADY_CANCELLED", existing);
     }
+    // A departure never outlives its arrival (#964, DEC-117): the desk cancels the departure first.
+    if (departures
+        .findByParticipant(spaceId, eventId, existing.participantId())
+        .map(Departure::departed)
+        .orElse(false)) {
+      throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION, Map.of("reason", "DEPARTED"));
+    }
     Instant now = now();
     if (!checkIns.markCancelled(spaceId, eventId, checkInId, reason, actorId, now)) {
       throw new IllegalStateException("locked check-in row changed");
@@ -330,7 +357,7 @@ public class CheckInService {
     return new CancelResult(CheckIn.CANCELLED, current(spaceId, eventId, checkInId));
   }
 
-  private CheckInTarget target(UUID spaceId, UUID eventId, Request request) {
+  CheckInTarget target(UUID spaceId, UUID eventId, Request request) {
     if (MANUAL.equals(request.method())) {
       return checkIns
           .findTarget(spaceId, eventId, request.participantId())
@@ -387,7 +414,11 @@ public class CheckInService {
     auditLogs.save(spaceId, eventId, actorId, action, json.writeValueAsString(detail), at);
   }
 
-  private static void requireWritable(EventRow event) {
+  /**
+   * ACTIVE, and within the event days (#901). Refused like a withdrawn applicant: {@code 409
+   * INVALID_STATE_TRANSITION} with a {@code reason}, plus the start date the screen names.
+   */
+  void requireWritable(EventRow event) {
     switch (event.lifecycleStatus()) {
       case "ACTIVE" -> {}
       case "ENDED" -> throw new SceneException(ErrorCode.EVENT_ENDED);
@@ -396,25 +427,83 @@ public class CheckInService {
           throw new SceneException(
               ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", event.lifecycleStatus()));
     }
+    String block =
+        CheckInDay.block(
+            event.lifecycleStatus(), event.startDate(), event.endDate(), clock.instant());
+    if (block == null) {
+      return;
+    }
+    Map<String, Object> details = new LinkedHashMap<>();
+    details.put("reason", block);
+    if (CheckInDay.BEFORE_START_DATE.equals(block)) {
+      details.put("startDate", event.startDate().toString());
+    } else if (CheckInDay.AFTER_END_DATE.equals(block)) {
+      details.put("endDate", event.endDate().toString());
+    }
+    throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION, details);
+  }
+
+  private static RosterDeparture departureOf(
+      RosterRow row, Map<UUID, Departure> departed, ArrivalRoster.Snapshot snapshot, Instant now) {
+    return DepartureStanding.of(
+        CheckIn.CHECKED_IN.equals(row.status()),
+        departed.get(row.participantId()),
+        snapshot.leaveOf(row.participantId()),
+        now);
+  }
+
+  /** {@code departed} and {@code due} over the people checked in now (#964, DEC-117 §4). */
+  private CheckInSummary.Departure departureCounts(
+      UUID spaceId, UUID eventId, ArrivalRoster.Snapshot snapshot) {
+    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId);
+    Instant at = clock.instant();
+    long gone = 0;
+    long due = 0;
+    for (UUID participantId : checkIns.checkedInIds(spaceId, eventId, null)) {
+      RosterDeparture standing =
+          DepartureStanding.of(
+              true, departed.get(participantId), snapshot.leaveOf(participantId), at);
+      if (standing == null) {
+        continue;
+      }
+      if (RosterDeparture.DEPARTED.equals(standing.status())) {
+        gone++;
+      } else if (RosterDeparture.DUE.equals(standing.status())) {
+        due++;
+      }
+    }
+    return new CheckInSummary.Departure(gone, due);
+  }
+
+  private static String departureFilter(String value) {
+    if (value == null) {
+      return null;
+    }
+    if (RosterDeparture.DEPARTED.equals(value)
+        || RosterDeparture.DUE.equals(value)
+        || RosterDeparture.LEAVING.equals(value)) {
+      return value;
+    }
+    throw invalid("departure");
   }
 
   /** Read time for the arrival standing, to the second like the meal counts. */
-  private Instant readTime() {
+  Instant readTime() {
     return clock.instant().truncatedTo(ChronoUnit.SECONDS);
   }
 
-  private Instant now() {
+  Instant now() {
     return clock.instant().truncatedTo(ChronoUnit.MICROS);
   }
 
-  private boolean mayRead(EventAccessGate.Opened opened, UUID actorId) {
+  boolean mayRead(EventAccessGate.Opened opened, UUID actorId) {
     if (allows(opened, actorId, Permission.EVENT_READ)) {
       return true;
     }
     return opened.membership().seesEveryEvent();
   }
 
-  private boolean allows(EventAccessGate.Opened opened, UUID actorId, Permission permission) {
+  boolean allows(EventAccessGate.Opened opened, UUID actorId, Permission permission) {
     if (opened.eventRole() == null) {
       return false;
     }
@@ -427,14 +516,14 @@ public class CheckInService {
         permission, opened.eventRole(), opened.authorityEnded(), effect);
   }
 
-  private static String requiredKey(String key) {
+  static String requiredKey(String key) {
     if (key == null || key.isEmpty() || key.length() > KEY_MAX) {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", KEY_FIELD));
     }
     return key;
   }
 
-  private static Request checkInRequest(JsonNode body) {
+  static Request checkInRequest(JsonNode body) {
     JsonNode mode = field(body, "mode");
     if (mode == null || !mode.isString()) {
       throw invalid("mode");
@@ -456,7 +545,7 @@ public class CheckInService {
     throw invalid("mode");
   }
 
-  private static String optionalReason(JsonNode body) {
+  static String optionalReason(JsonNode body) {
     if (body == null || body.isNull() || body.isMissingNode()) {
       return null;
     }
@@ -535,5 +624,5 @@ public class CheckInService {
     return new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", fieldName));
   }
 
-  private record Request(String method, String code, UUID participantId) {}
+  record Request(String method, String code, UUID participantId) {}
 }

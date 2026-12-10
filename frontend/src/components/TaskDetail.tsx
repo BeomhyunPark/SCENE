@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
@@ -12,22 +12,28 @@ import {
   deleteTask,
   getTask,
   patchTask,
+  primaryAssignee,
   reopenTask,
+  secondaryAssignees,
   setItemChecked,
+  TASK_DESCRIPTION_MAX,
+  type TaskAssignee,
   type TaskDetail as TaskBody,
   type TaskProgress,
 } from "../api/tasks";
+import { AssigneePicker, type AssigneeOption } from "./AssigneePicker";
 import { BackLink } from "./BackLink";
 import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
-import { Select } from "./Select";
 import { blockedCopy, taskFieldCopy, taskStatusLabel } from "./taskCopy";
-import { periodText } from "./taskMonth";
+import { AllDayCheck, TaskSchedule } from "./TaskSchedule";
+import { scheduleProblem, withAllDay, scheduleText } from "./taskMonth";
 import "./TaskDetail.css";
 import { RetryButton } from "./RetryButton";
+import { Select } from "./Select";
 
 export function TaskDetail() {
   const { eventId = "", taskId = "" } = useParams();
@@ -76,15 +82,31 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
     setTitleSource(serverTitle);
     setTitle(serverTitle);
   }
-  // 기간 (#475): kept as typed until saved, reset when the server's dates change.
-  const serverDates = `${task.data?.startDate ?? ""}|${task.data?.dueDate ?? ""}`;
+  // 내용: 칸을 떠날 때 저장한다. 서버 값이 바뀌면 칸도 맞춘다.
+  const serverDescription = task.data?.description ?? "";
+  const [descriptionSource, setDescriptionSource] = useState(serverDescription);
+  const [description, setDescription] = useState(serverDescription);
+  if (serverDescription !== descriptionSource) {
+    setDescriptionSource(serverDescription);
+    setDescription(serverDescription);
+  }
+  // 기간 (#475)과 시각 (#833): kept as typed until saved, reset when the server's values change.
+  const serverDates = `${task.data?.startDate ?? ""}|${task.data?.dueDate ?? ""}|${task.data?.startTime ?? ""}|${task.data?.dueTime ?? ""}`;
   const [datesSource, setDatesSource] = useState(serverDates);
   const [startDate, setStartDate] = useState(task.data?.startDate ?? "");
   const [dueDate, setDueDate] = useState(task.data?.dueDate ?? "");
+  const [startTime, setStartTime] = useState(task.data?.startTime ?? "");
+  const [dueTime, setDueTime] = useState(task.data?.dueTime ?? "");
+  // 종일: 서버에 시각이 하나도 없으면 켜진 상태다. 서버 값이 바뀌면 다시 따른다.
+  const [allDay, setAllDay] = useState(!task.data?.startTime && !task.data?.dueTime);
+  const allDayId = useId();
   if (serverDates !== datesSource) {
     setDatesSource(serverDates);
+    setAllDay(!task.data?.startTime && !task.data?.dueTime);
     setStartDate(task.data?.startDate ?? "");
     setDueDate(task.data?.dueDate ?? "");
+    setStartTime(task.data?.startTime ?? "");
+    setDueTime(task.data?.dueTime ?? "");
   }
 
   // 바뀌면 바로 저장 (#493, Figma P07-D01에는 저장 버튼이 없다): 제목은 칸을 떠나거나 Enter, 기간은 두 날짜 칸을 떠날 때.
@@ -98,13 +120,32 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
     void run(() => patchTask(eventId, taskId, { title: trimmed }));
   }
 
-  function saveDates() {
-    if (`${startDate}|${dueDate}` === serverDates) return;
-    if ((startDate && !dueDate) || (startDate && dueDate && startDate > dueDate)) {
-      setField(taskFieldCopy.dueDate);
+  function saveDescription() {
+    if (description.trim() === serverDescription) return;
+    void run(() => patchTask(eventId, taskId, { description: description.trim() || null }));
+  }
+
+  // 시각은 고르는 즉시 저장한다(담당자처럼). 날짜 칸에 아직 저장하지 않은 값이 있으면 함께 저장한다.
+  function saveDates(times: { startTime?: string; dueTime?: string } = {}) {
+    const next = {
+      startDate: startDate || null,
+      dueDate: dueDate || null,
+      startTime: (times.startTime ?? startTime) || null,
+      dueTime: (times.dueTime ?? dueTime) || null,
+    };
+    if (!next.startDate) next.startTime = null;
+    if (!next.dueDate) next.dueTime = null;
+    if (`${next.startDate ?? ""}|${next.dueDate ?? ""}|${next.startTime ?? ""}|${next.dueTime ?? ""}` === serverDates) return;
+    const problem = scheduleProblem(next);
+    if (problem) {
+      setField(taskFieldCopy[problem]);
       return;
     }
-    void run(() => patchTask(eventId, taskId, { startDate: startDate || null, dueDate: dueDate || null }), "기간을 저장했어요.");
+    // 날짜는 지금처럼 함께 보내고, 시각은 바뀐 쪽만 보낸다. 날짜를 지우면 서버가 그 시각도 지운다.
+    const patch: Parameters<typeof patchTask>[2] = { startDate: next.startDate, dueDate: next.dueDate };
+    if (next.startTime !== (task.data?.startTime ?? null) && (next.startDate || next.startTime)) patch.startTime = next.startTime;
+    if (next.dueTime !== (task.data?.dueTime ?? null) && (next.dueDate || next.dueTime)) patch.dueTime = next.dueTime;
+    void run(() => patchTask(eventId, taskId, patch), "기간을 저장했어요.");
   }
 
   function merge(progress: TaskProgress) {
@@ -216,6 +257,8 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   }
 
   const body = task.data;
+  const primary = primaryAssignee(body.assignees);
+  const secondaries = secondaryAssignees(body.assignees);
   const reasonText = blockedCopy(body.actions.blockedReason);
 
   return (
@@ -249,6 +292,19 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
           ) : (
             <h2 className="task-detail__title">{body.title}</h2>
           )}
+          {canWrite ? (
+            <textarea
+              className="task-detail__description"
+              aria-label="내용"
+              value={description}
+              maxLength={TASK_DESCRIPTION_MAX}
+              placeholder="업무의 목적과 필요한 내용을 입력해 주세요."
+              onChange={(change) => setDescription(change.target.value)}
+              onBlur={saveDescription}
+            />
+          ) : body.description ? (
+            <p className="task-detail__description task-detail__description--read">{body.description}</p>
+          ) : null}
           {notice ? <p className="task-detail__notice" role="status">{notice}</p> : null}
           {alert ? <p className="task-detail__alert" role="alert">{alert}</p> : null}
           {field ? <p className="task-detail__alert" role="alert">{field}</p> : null}
@@ -308,71 +364,107 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
           </div>
           <div className="task-detail__prop">
             <label className="task-detail__label" htmlFor="task-detail-assignee">
-              담당자
+              주 담당자
             </label>
             {canWrite ? (
               <Select
                 id="task-detail-assignee"
                 className="task-detail__control"
-                value={body.assigneeUserId ?? ""}
+                value={primary?.userId ?? ""}
                 options={[
                   { value: "", label: "담당 없음" },
-                  ...(operators.data?.items.map((operator) => ({ value: operator.userId, label: operator.displayName })) ?? []),
+                  ...assigneeOptions(operators.data?.items ?? [], body.assignees).map((operator) => ({
+                    value: operator.userId,
+                    label: operator.displayName,
+                  })),
                 ]}
                 onChange={(value) => {
-                  void run(() => patchTask(eventId, taskId, { assigneeUserId: value === "" ? null : value }));
+                  void run(() => patchTask(eventId, taskId, { primaryAssigneeUserId: value === "" ? null : value }));
                 }}
               />
             ) : (
-              <span className="task-detail__value">{body.assigneeDisplayName ?? "담당 없음"}</span>
+              <span className="task-detail__value">{primary?.displayName ?? "담당 없음"}</span>
             )}
           </div>
+          {canWrite && primary ? (
+            <div className="task-detail__prop">
+              <span className="task-detail__label" id="task-detail-secondary">
+                부담당자
+              </span>
+              <AssigneePicker
+                aria-labelledby="task-detail-secondary"
+                options={assigneeOptions(operators.data?.items ?? [], secondaries).filter((operator) => operator.userId !== primary.userId)}
+                value={secondaries.map((assignee) => assignee.userId)}
+                disabled={pending}
+                onChange={(next) => {
+                  void run(() => patchTask(eventId, taskId, { secondaryAssigneeUserIds: next }));
+                }}
+              />
+            </div>
+          ) : secondaries.length > 0 ? (
+            // 읽기 전용이거나, 주 담당자가 빠져 부담당자만 남은 업무(#834).
+            <div className="task-detail__prop">
+              <span className="task-detail__label">부담당자</span>
+              <span className="task-detail__value">{secondaries.map((assignee) => assignee.displayName).join(", ")}</span>
+            </div>
+          ) : null}
           {canWrite ? (
-            <div
-              className="task-detail__dates"
-              role="group"
-              aria-label="기간"
-              onBlur={(blur) => {
-                if (!blur.currentTarget.contains(blur.relatedTarget as Node | null)) saveDates();
-              }}
-              onKeyDown={(key) => {
-                if (key.key === "Enter") {
-                  key.preventDefault();
-                  saveDates();
-                }
-              }}
-            >
-              <div className="task-detail__prop">
-                <label className="task-detail__label" htmlFor="task-detail-start">
-                  시작일
-                </label>
-                <input
-                  id="task-detail-start"
-                  className="task-detail__control"
-                  type="date"
-                  value={startDate}
-                  max={dueDate || undefined}
-                  onChange={(change) => setStartDate(change.target.value)}
+            <div className="task-detail__prop">
+              <div className="task-detail__label-row">
+                <span className="task-detail__label">기간</span>
+                <AllDayCheck
+                  id={allDayId}
+                  checked={allDay}
+                  onChange={(next) => {
+                    const draft = withAllDay({ startDate, dueDate, startTime, dueTime }, next);
+                    setAllDay(next);
+                    setStartTime(draft.startTime);
+                    setDueTime(draft.dueTime);
+                    // 바로 저장한다(시각 칸과 같다). 종일을 켜면 시각을 지운다.
+                    saveDates({ startTime: draft.startTime, dueTime: draft.dueTime });
+                  }}
                 />
               </div>
-              <div className="task-detail__prop">
-                <label className="task-detail__label" htmlFor="task-detail-due">
-                  마감일
-                </label>
-                <input
-                  id="task-detail-due"
-                  className="task-detail__control"
-                  type="date"
-                  value={dueDate}
-                  min={startDate || undefined}
-                  onChange={(change) => setDueDate(change.target.value)}
-                />
-              </div>
+              <TaskSchedule
+                idPrefix="task-detail"
+                value={{ startDate, dueDate, startTime, dueTime }}
+                allDay={allDay}
+                onChange={(next) => {
+                  setStartDate(next.startDate);
+                  setDueDate(next.dueDate);
+                  setStartTime(next.startTime);
+                  setDueTime(next.dueTime);
+                }}
+                onTimeChange={(next) => saveDates({ startTime: next.startTime, dueTime: next.dueTime })}
+                onBlur={(blur) => {
+                  if (!blur.currentTarget.contains(blur.relatedTarget as Node | null)) saveDates();
+                }}
+                onKeyDown={(key) => {
+                  if (key.key === "Enter" && key.target instanceof HTMLInputElement) {
+                    key.preventDefault();
+                    saveDates();
+                  }
+                }}
+              />
             </div>
           ) : body.dueDate ? (
             <div className="task-detail__prop">
-              <span className="task-detail__label">기간</span>
-              <span className="task-detail__value task-detail__period">{periodText(body)}</span>
+              <div className="task-detail__label-row">
+                <span className="task-detail__label">기간</span>
+                <AllDayCheck
+                  id={allDayId}
+                  checked={allDay}
+                  onChange={(next) => {
+                    const draft = withAllDay({ startDate, dueDate, startTime, dueTime }, next);
+                    setAllDay(next);
+                    setStartTime(draft.startTime);
+                    setDueTime(draft.dueTime);
+                    // 바로 저장한다(시각 칸과 같다). 종일을 켜면 시각을 지운다.
+                    saveDates({ startTime: draft.startTime, dueTime: draft.dueTime });
+                  }}
+                />
+              </div>
+              <span className="task-detail__value task-detail__period">{scheduleText(body)}</span>
             </div>
           ) : null}
           {!readOnly ? (
@@ -476,4 +568,10 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
 
 function isProgress(value: unknown): value is TaskProgress {
   return typeof value === "object" && value !== null && "taskId" in value && "version" in value && !("title" in value);
+}
+
+/** The event's operators, then any assignee no longer in that list, so they can still be taken off. */
+function assigneeOptions(operators: readonly AssigneeOption[], assignees: readonly TaskAssignee[]): AssigneeOption[] {
+  const known = new Set(operators.map((operator) => operator.userId));
+  return [...operators, ...assignees.filter((assignee) => !known.has(assignee.userId))];
 }

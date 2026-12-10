@@ -53,13 +53,16 @@ describe("organization members page (#376)", () => {
     const members = await screen.findByRole("list", { name: "멤버" });
     const rows = await within(members).findAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      "Local ownerowner@example.com대표 관리자",
-      "Local managermanager@example.com관리자",
+      // Last activity (#955): the viewer's own request makes them 접속 중; the seed spreads the rest.
+      "Local ownerowner@example.com접속 중대표 관리자",
+      "Local managermanager@example.com12분 전관리자",
       // Seed member who is not an operator of the seed event (#363).
-      "Local member멤버",
-      "Local staff멤버",
+      "Local member접속 기록 없음멤버",
+      "Local staff3시간 전멤버",
     ]);
-    expect(await screen.findByText("대기 중인 초대가 없어요.")).toBeInTheDocument();
+    const emptyNote = await screen.findByText("대기 중인 초대가 없어요.");
+    // 빈 상태는 박스 없이 한 줄이다 (#871).
+    expect(emptyNote.closest(".space-settings__card")).toBeNull();
     expect(screen.queryByLabelText("역할")).not.toBeInTheDocument();
 
     await invite("New@Example.com");

@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { BackLink } from "./BackLink";
 import type { EventDetail } from "../api/events";
-import { getMyPermissions } from "../api/operators";
+import { getMyPermissions, listOperators } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
-import { listTasks, type TaskListItem } from "../api/tasks";
+import { assigneeSummary, listTasks, type TaskListItem } from "../api/tasks";
 import { taskSuggester as defaultSuggester } from "../ai/taskSuggestions";
 import type { TaskSuggester } from "../ai/taskSuggestions";
 import { Button } from "./Button";
@@ -19,7 +18,7 @@ import { TaskSuggestionPanel } from "./TaskSuggestionPanel";
 import { taskStatusLabel } from "./taskCopy";
 import { TaskCreateDrawer } from "./TaskCreateDrawer";
 import { TaskMonth } from "./TaskMonth";
-import { periodText } from "./taskMonth";
+import { byDateTime, leadTime, periodText } from "./taskMonth";
 import { localDate } from "./participant/scheduleNow";
 import "./EventTasks.css";
 import { RetryButton } from "./RetryButton";
@@ -71,15 +70,17 @@ function TaskList({
     queryKey: queryKeys.tasks(eventId, 0),
     queryFn: () => listTasks(eventId, { page: 0, size: 50 }),
   });
+  // 담당자 색을 운영자끼리 겹치지 않게 나눈다 (#936). 업무 만들기 서랍과 같은 목록을 쓴다.
+  const operators = useQuery({ queryKey: queryKeys.operators(eventId), queryFn: () => listOperators(eventId) });
   // 보던 보기와 달은 주소에 둔다(#694): 상세에서 돌아와도 월·보던 달 그대로.
   const [params, setParams] = useSearchParams();
-  const view: View = params.get("view") === "month" ? "month" : "list";
+  const view: View = params.get("view") === "list" ? "list" : "month";
   const monthParam = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(params.get("month") ?? "");
   const shownMonth = monthParam ? { year: Number(monthParam[1]), month: Number(monthParam[2]) } : undefined;
   const setView = (next: View) =>
-    setParams(next === "month" ? { view: "month" } : {}, { replace: true });
+    setParams(next === "month" ? {} : { view: "list" }, { replace: true });
   const setMonth = (next: { year: number; month: number }) =>
-    setParams({ view: "month", month: `${next.year}-${String(next.month).padStart(2, "0")}` }, { replace: true });
+    setParams({ month: `${next.year}-${String(next.month).padStart(2, "0")}` }, { replace: true });
   const location = useLocation();
   const wide = useWideMonth();
   const [today] = useState(() => localDate(Date.now()));
@@ -102,9 +103,6 @@ function TaskList({
       eventName={event.name}
       eventHref={`/events/${eventId}`}
       framed
-      leading={
-        <BackLink to={`/events/${eventId}`} label="행사 홈" />
-      }
     >
       <div className="event-tasks">
         <p className="event-tasks__support">행사 준비에 필요한 업무와 담당자, 마감 상태를 확인해요.</p>
@@ -121,8 +119,8 @@ function TaskList({
               <SegmentedControl
                 label="보기"
                 options={[
-                  { value: "list", label: "목록" },
                   { value: "month", label: "월" },
+                  { value: "list", label: "목록" },
                 ]}
                 value={view}
                 onChange={setView}
@@ -145,6 +143,7 @@ function TaskList({
               wide={wide}
               month={shownMonth}
               onMonthChange={setMonth}
+              operatorIds={operators.data?.items.map((operator) => operator.userId)}
               onOpen={openTask}
               onPick={
                 canWrite
@@ -155,13 +154,13 @@ function TaskList({
             {tasks.data.items.some((task) => task.dueDate === null) ? (
               <section className="event-tasks__undated" aria-label="날짜 없는 업무">
                 <h3>날짜 없는 업무</h3>
-                <TaskRows tasks={tasks.data.items.filter((task) => task.dueDate === null)} eventId={eventId} />
+                <TaskRows tasks={tasks.data.items.filter((task) => task.dueDate === null)} eventId={eventId} back={location.search} />
               </section>
             ) : null}
           </>
         ) : null}
         {tasks.data && view === "list" && tasks.data.items.length > 0 ? (
-          <TaskRows tasks={tasks.data.items} eventId={eventId} />
+          <TaskRows tasks={byDateTime(tasks.data.items)} eventId={eventId} back={location.search} />
         ) : null}
         {/* 업무를 만들 권한이 없으면 추천 목록도 보이지 않는다: 체크해도 추가할 수 없기 때문이다 (#667). */}
         {!canWrite ? null : open ? (
@@ -180,25 +179,34 @@ function TaskList({
   );
 }
 
-function TaskRows({ tasks, eventId }: { tasks: readonly TaskListItem[]; eventId: string }) {
+function TaskRows({ tasks, eventId, back }: { tasks: readonly TaskListItem[]; eventId: string; back: string }) {
   return (
     <ul className="event-tasks__rows">
-      {tasks.map((task) => (
+      {tasks.map((task) => {
+        const time = leadTime(task);
+        return (
         <li key={task.taskId}>
-          <Link className="scene-press scene-press--card" to={`/events/${eventId}/tasks/${task.taskId}`}>
-            <span className="event-tasks__title">{task.title}</span>
-            <span className="event-tasks__badge">{taskStatusLabel(task.status)}</span>
-            <span className="event-tasks__meta">{task.assigneeDisplayName ?? "담당 없음"}</span>
-            {task.dueDate ? <span className="event-tasks__period">{periodText(task)}</span> : null}
-            {task.checklist.total > 0 ? (
-              <span className="event-tasks__meta">
-                {task.checklist.done}/{task.checklist.total}
+          <Link className="scene-press scene-press--card" to={`/events/${eventId}/tasks/${task.taskId}`} state={{ back }}>
+            <span className="event-tasks__title">
+              {time ? <span className="event-tasks__time">{time}</span> : null}
+              {task.title}
+            </span>
+            <span className="event-tasks__status">
+              <span className={`event-tasks__badge event-tasks__badge--${task.status.toLowerCase()}`}>
+                <span className="event-tasks__badge-dot" aria-hidden="true" />
+                {taskStatusLabel(task.status)}
               </span>
-            ) : null}
+            </span>
+            <span className="event-tasks__meta event-tasks__assignee">{assigneeSummary(task.assignees) ?? "담당 없음"}</span>
+            <span className="event-tasks__meta event-tasks__period">{task.dueDate ? periodText(task) : ""}</span>
+            <span className="event-tasks__meta event-tasks__count">
+              {task.checklist.total > 0 ? `${task.checklist.done}/${task.checklist.total}` : ""}
+            </span>
             <span className="scene-chevron scene-chevron--end" aria-hidden="true" />
           </Link>
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }

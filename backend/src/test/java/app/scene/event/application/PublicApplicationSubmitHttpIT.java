@@ -37,9 +37,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Public first submit. The form is opened with the existing activate command. A repeated phone
- * creates another participant. A missing event on the session route follows the public
- * event-missing code.
+ * Public first submit. The form is opened in a DRAFT event (DEC-111 §2). A repeated phone creates
+ * another participant. A missing event on the session route follows the public event-missing code.
  */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
@@ -97,12 +96,6 @@ class PublicApplicationSubmitHttpIT {
     Opened form = createForm(event);
     ok(
         write(
-            post("/api/v1/operator/events/" + form.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}",
-            "req-activate"));
-    ok(
-        write(
             patch("/api/v1/operator/events/" + form.eventId + "/forms/" + form.formId),
             event.owner,
             "{\"acceptingApplications\":true}",
@@ -150,7 +143,7 @@ class PublicApplicationSubmitHttpIT {
     assertThat(answers.get(1).get("value").get("text").asString()).isEqualTo("010-1234-5678");
     assertThat(detail).doesNotContain(accessKey);
 
-    // DEC-078, DEC-111: the same phone and birth date are the same participant; same answers change
+    // DEC-078, DEC-120: the same phone and birth date are the same participant; same answers change
     // nothing.
     String again = ok(publicSubmit(form.eventId, form.formId, body, "req-again"));
     assertThat(participantCount(form.eventId)).isEqualTo(1);
@@ -245,12 +238,6 @@ class PublicApplicationSubmitHttpIT {
         400,
         "VALIDATION_FAILED");
 
-    ok(
-        write(
-            post("/api/v1/operator/events/" + form.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}",
-            "req-activate"));
     ok(
         write(
             patch("/api/v1/operator/events/" + form.eventId + "/forms/" + form.formId),
@@ -446,12 +433,6 @@ class PublicApplicationSubmitHttpIT {
     Opened form = createForm(event);
     String formPath = "/api/v1/operator/events/" + form.eventId + "/forms/" + form.formId;
     String noticePath = formPath + "/completion-notice";
-    ok(
-        write(
-            post("/api/v1/operator/events/" + form.eventId + "/activate"),
-            event.owner,
-            "{\"expectedLifecycleVersion\":0}",
-            "req-notice-activate"));
     ok(write(patch(formPath), event.owner, "{\"acceptingApplications\":true}", "req-notice-open"));
 
     String saved =
@@ -671,7 +652,7 @@ class PublicApplicationSubmitHttpIT {
                 write(
                     post("/api/v1/operator/spaces/" + spaceId + "/events"),
                     owner,
-                    "{\"name\":\"행사\"}",
+                    "{\"name\":\"행사\",\"startDate\":\"2060-03-01\",\"endDate\":\"2060-03-03\"}",
                     "req-" + memberName))
             .andExpect(status().isCreated())
             .andReturn()

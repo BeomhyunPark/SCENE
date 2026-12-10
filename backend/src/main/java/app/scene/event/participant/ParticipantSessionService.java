@@ -21,8 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Participant sessions (DEC-078 §3). Kakao sign-in opens one through {@link #open} (DEC-111). The
- * exception path signs in with name, phone and birth date (DEC-111 §5). Any wrong part, a phone
+ * Participant sessions (DEC-078 §3). Kakao sign-in opens one through {@link #open} (DEC-120). The
+ * exception path signs in with name, phone and birth date (DEC-120 §5). Any wrong part, a phone
  * with no application, and a participant who applied with Kakao are the same {@code
  * PARTICIPANT_LOGIN_FAILED}. {@link ParticipantGuard} locks a phone after consecutive failures and
  * limits failing addresses. A session ends at logout, when an operator sets the birth date, at a
@@ -101,6 +101,10 @@ public class ParticipantSessionService {
       throw new SceneException(ErrorCode.PARTICIPANT_LOGIN_FAILED);
     }
     guard.succeeded(eventId, phoneKey);
+    // Only after the credentials are right, so a wrong guess never learns the event is past.
+    if (!sessions.isWithinSessionWindow(location.spaceId(), eventId, clock.instant())) {
+      throw new SceneException(ErrorCode.EVENT_ENDED);
+    }
     return open(location.spaceId(), eventId, participant.id());
   }
 

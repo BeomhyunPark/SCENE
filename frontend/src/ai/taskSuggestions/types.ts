@@ -12,7 +12,7 @@ export type TaskSuggestion = {
   title: string;
   checklist: string[];
   source: "TEMPLATE" | "AI";
-  /** Set by 추천 받기 (DEC-100): the server's date for "N days before the event". */
+  /** Set by AI에게 추천받기 (DEC-100): the server's date for "N days before the event". */
   dueDate?: string | null;
 };
 

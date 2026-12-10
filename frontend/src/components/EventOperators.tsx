@@ -1,4 +1,3 @@
-import { BackLink } from "./BackLink";
 import { withJosa } from "./josa";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -40,6 +39,12 @@ import { Select } from "./Select";
 import { useEventOwner } from "./useEventOwner";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
+import { PlusIcon } from "./Icon";
+import { LastActive } from "./LastActive";
+import { useOperatorUpdatesValue } from "./useOperatorUpdates";
+
+/** Operator list refresh when the updates value has not arrived yet (its own fallback is 15s). */
+const FALLBACK_POLL_SECONDS = 15;
 
 /**
  * Event operators and, for the event owner, a direct add of organization members (DEC-076) and
@@ -61,9 +66,12 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
   const eventId = event.eventId;
   const owner = useEventOwner(eventId);
   const queryClient = useQueryClient();
+  const updates = useOperatorUpdatesValue(eventId);
   const operators = useQuery({
     queryKey: queryKeys.operators(eventId),
     queryFn: () => listOperators(eventId),
+    // Last activity (#955): read again at the operator updates pace (useOperatorUpdatesPolling).
+    refetchInterval: (updates?.pollAfterSeconds ?? FALLBACK_POLL_SECONDS) * 1000,
   });
   const archived = event.lifecycleStatus === "ARCHIVED";
   const [adding, setAdding] = useState(false);
@@ -79,9 +87,6 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
       eventName={event.name}
       eventHref={`/events/${eventId}`}
       framed
-      leading={
-        <BackLink to={`/events/${eventId}`} label="행사로" />
-      }
     >
       <div className="event-home">
         <section className="event-home__applicants" aria-labelledby="operators-title">
@@ -96,6 +101,7 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
                 className="event-home__head-action"
                 onClick={() => setAdding(true)}
               >
+                <PlusIcon />
                 운영자 추가
               </Button>
             ) : null}
@@ -282,7 +288,10 @@ function OperatorRows({
         {items.map((item) => (
           <li key={item.userId} className="event-home__member">
             <span className="event-home__member-main">
-              <span className="event-home__applicant-name">{item.displayName}</span>
+              <span className="event-home__member-name-line">
+                <span className="event-home__applicant-name">{item.displayName}</span>
+                <LastActive at={item.lastActiveAt} />
+              </span>
               {manage && item.role !== "OWNER" ? <PermissionSummary eventId={eventId} userId={item.userId} /> : null}
             </span>
             <span className="event-home__member-role">{operatorRoleLabel(item.role)}</span>

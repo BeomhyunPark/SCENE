@@ -613,7 +613,7 @@ class OperatorNotificationHttpIT {
                 write(
                     post("/api/v1/operator/spaces/" + spaceId + "/events"),
                     owner,
-                    "{\"name\":\"수련회\"}")));
+                    "{\"name\":\"수련회\",\"startDate\":\"2060-03-01\",\"endDate\":\"2060-03-03\"}")));
     w.eventId = UUID.fromString(event.get("eventId").asString());
     JsonNode form =
         json.readTree(ok(write(post(w.path("/forms")), owner, "{\"customLabel\":\"식사\"}")));
@@ -645,7 +645,6 @@ class OperatorNotificationHttpIT {
       }
     }
     assertThat(w.transportId).as(labels.toString()).isNotNull();
-    ok(write(post(w.path("/activate")), owner, "{\"expectedLifecycleVersion\":0}"));
     ok(write(patch(w.path("/forms/" + w.formId)), owner, "{\"acceptingApplications\":true}"));
     return w;
   }

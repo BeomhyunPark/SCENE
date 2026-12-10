@@ -176,10 +176,14 @@ export function groupName(groups: Group[], groupId: string | null, fallback = "�
   return groups.find((group) => group.groupId === groupId)?.name ?? fallback;
 }
 
-/** Next free default name: "n조" with the smallest n not taken. */
+/**
+ * The smallest "N조" (N from 1) not in use, so a deleted middle group is refilled first. Existing names are never
+ * renumbered, and renamed groups ("청년1팀") are ignored. The server names appointed leaders' groups the same way
+ * (DEC-112 §2).
+ */
 export function nextGroupName(groups: Group[]): string {
   const taken = new Set(groups.map((group) => group.name));
-  for (let index = groups.length + 1; ; index += 1) {
+  for (let index = 1; ; index += 1) {
     if (!taken.has(`${index}조`)) return `${index}조`;
   }
 }

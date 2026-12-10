@@ -16,8 +16,8 @@ export type ButtonProps = {
   size?: ButtonSize;
   loading?: boolean;
   /**
-   * The screen's one main action on a phone: at 480px and below it fills the row and takes the
-   * size-48 height and text. Wider screens keep the given size and width.
+   * The screen's one main action on a phone: at 480px and below it fills the row. The height stays
+   * the control height (#913).
    */
   block?: boolean;
   children: ReactNode;

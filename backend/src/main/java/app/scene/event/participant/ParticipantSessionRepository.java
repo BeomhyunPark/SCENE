@@ -40,6 +40,12 @@ public class ParticipantSessionRepository {
             tokenHash, now, properties.zone(), properties.sessionDaysAfterEnd()));
   }
 
+  /** Whether the event still allows sessions: the same condition {@link #findByTokenHash} uses. */
+  public boolean isWithinSessionWindow(UUID spaceId, UUID eventId, Instant now) {
+    return queries.isWithinSessionWindow(
+        spaceId, eventId, now, properties.zone(), properties.sessionDaysAfterEnd());
+  }
+
   /** The event's end date, or null. */
   public java.time.LocalDate findEventEndDate(UUID spaceId, UUID eventId) {
     return queries.findEventEndDate(spaceId, eventId);

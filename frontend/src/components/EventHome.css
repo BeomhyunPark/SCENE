@@ -193,7 +193,8 @@
   padding: 12px 14px;
   color: var(--color-text-primary);
   font: var(--scene-body-m);
-  background: var(--color-bg-surface);
+  /* 읽기 전용 표시 칸 (#913): border/default + bg/subtle 바탕으로 옅어진 입력 칸(border/field)과 구분한다. */
+  background: var(--color-bg-subtle);
   border: 1px solid var(--color-border-default);
   border-radius: 12px;
 }
@@ -252,20 +253,9 @@
   margin: 0;
 }
 
-.event-home__export {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
 .event-home__count {
-  padding: 4px 6px;
-  border-radius: 4px;
-  background: var(--color-bg-subtle);
   color: var(--color-text-secondary);
-  font: var(--scene-label-s);
-  letter-spacing: 0;
+  font: var(--scene-label-m);
 }
 
 .event-home__applicant-rows {
@@ -285,8 +275,9 @@
   box-sizing: border-box;
   width: 100%;
   padding: 14px 18px;
-  border: 1px solid var(--color-border-control);
-  border-radius: 4px;
+  /* 다른 행·카드처럼 border/default·둥글기 8 (#913). hover는 border/hover-row. */
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   text-decoration: none;
@@ -466,8 +457,8 @@
   flex: 1 0 auto;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
-  padding: 6px 12px;
+  min-height: var(--scene-control-height);
+  padding: 0 12px;
   border: 1px solid var(--color-chip-default-border);
   border-radius: 8px;
   background: var(--color-chip-default-bg);
@@ -529,12 +520,12 @@
 
 .event-home__select {
   box-sizing: border-box;
-  height: 44px;
+  height: var(--scene-control-height);
   padding: 0 12px;
   color: var(--color-text-primary);
   font: var(--scene-body-m);
   background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border-field);
   border-radius: 8px;
 }
 
@@ -569,7 +560,7 @@
 
 .event-home__invite .event-home__address {
   width: 100%;
-  border-color: var(--color-border-control);
+  border-color: var(--color-border-default);
   border-radius: 8px;
 }
 
@@ -838,6 +829,63 @@
   padding: 16px 20px;
   border-radius: 8px;
   background: var(--color-bg-brand-subtle);
+}
+
+/* 행사 운영 시작 on the first day (DEC-111 §8): the one large thing on top of the home, for the event Owner. */
+.event-home__start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 24px;
+  border: 1px solid var(--color-border-selected);
+  border-radius: 8px;
+  background: var(--color-bg-brand-subtle);
+}
+
+.event-home__start-title {
+  margin: 0;
+  font: var(--scene-heading-s);
+  letter-spacing: 0;
+}
+
+.event-home__start .event-home__support {
+  margin-top: 4px;
+}
+
+.event-home__start-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.event-home__start-error {
+  margin: 0;
+  color: var(--color-danger-fg);
+  font: var(--scene-body-s);
+}
+
+.event-home__start-note {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  letter-spacing: 0;
+}
+
+@media (max-width: 560px) {
+  .event-home__start {
+    padding: 20px;
+  }
+
+  .event-home__start-action {
+    width: 100%;
+    align-items: stretch;
+  }
 }
 
 .event-home__ended .event-home__support {

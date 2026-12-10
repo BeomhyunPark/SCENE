@@ -175,22 +175,13 @@ class FormCommandHttpIT {
     assertThat(formCount(otherEvent)).isEqualTo(1);
   }
 
+  /** DEC-111 §2: a DRAFT event opens applications as it is; only an ended one refuses. */
   @Test
-  void acceptingApplicationsRequiresAnActiveEvent() throws Exception {
+  void acceptingApplicationsNeedsAnEventThatHasNotEnded() throws Exception {
     Held draft = openEvent("Draft owner");
     String created = created(write(post(forms(draft.eventId)), draft.owner, "{}", "req-form"));
     UUID formId = UUID.fromString(json.readTree(created).get("formId").asString());
 
-    problem(
-        write(
-            patch(formPath(draft.eventId, formId)),
-            draft.owner,
-            "{\"acceptingApplications\":true}",
-            "req-draft"),
-        409,
-        "INVALID_STATE_TRANSITION",
-        "req-draft");
-    assertThat(accepting(formId)).isFalse();
     problem(
         write(
             patch(formPath(draft.eventId, formId)),
@@ -201,14 +192,7 @@ class FormCommandHttpIT {
         "VALIDATION_FAILED",
         "req-status");
     assertThat(accepting(formId)).isFalse();
-    assertThat(lifecycle(draft.eventId)).isEqualTo("DRAFT");
 
-    ok(
-        write(
-            post(eventPath(draft.eventId) + "/activate"),
-            draft.owner,
-            "{\"expectedLifecycleVersion\":0}",
-            "req-activate"));
     String opened =
         ok(
             write(
@@ -218,19 +202,14 @@ class FormCommandHttpIT {
                 "req-open"));
     assertThat(json.readTree(opened).get("acceptingApplications").asBoolean()).isTrue();
     assertThat(accepting(formId)).isTrue();
+    assertThat(lifecycle(draft.eventId)).as("opening does not start the event").isEqualTo("DRAFT");
 
     Held ended = openEvent("Ended owner");
     ok(
         write(
-            post(eventPath(ended.eventId) + "/activate"),
-            ended.owner,
-            "{\"expectedLifecycleVersion\":0}",
-            "req-activate-ended"));
-    ok(
-        write(
             post(eventPath(ended.eventId) + "/end"),
             ended.owner,
-            "{\"expectedLifecycleVersion\":1}",
+            "{\"expectedLifecycleVersion\":0}",
             "req-end"));
     String endedForm =
         created(write(post(forms(ended.eventId)), ended.owner, "{}", "req-ended-form"));
@@ -493,7 +472,12 @@ class FormCommandHttpIT {
     member(spaceId, memberId, "OWNER");
     Cookie owner = login(memberId);
     String created =
-        created(write(post(events(spaceId)), owner, "{\"name\":\"행사\"}", "req-" + memberName));
+        created(
+            write(
+                post(events(spaceId)),
+                owner,
+                "{\"name\":\"행사\",\"startDate\":\"2060-03-01\",\"endDate\":\"2060-03-03\"}",
+                "req-" + memberName));
     UUID eventId = UUID.fromString(json.readTree(created).get("eventId").asString());
     owners.put(eventId, memberId);
     return new Held(spaceId, eventId, owner);

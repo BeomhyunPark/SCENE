@@ -279,9 +279,10 @@ a.event-schedule__row:hover {
 .event-schedule__input {
   box-sizing: border-box;
   width: 100%;
-  min-height: 48px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border-control);
+  /* 컨트롤 높이 (#913): 4 + 줄 21 + 4 + 테두리 2 = 31이라 높이는 min-height가 정한다. */
+  min-height: var(--scene-control-height);
+  padding: 4px 12px;
+  border: 1px solid var(--color-border-field);
   border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
@@ -329,7 +330,7 @@ a.event-schedule__row:hover {
   align-items: center;
   justify-content: center;
   min-width: 80px;
-  min-height: 48px;
+  min-height: var(--scene-control-height);
   padding: 6px 10px;
   border: 1px solid var(--color-chip-default-border);
   border-radius: 10px;
@@ -472,8 +473,8 @@ a.event-schedule__row:hover {
 }
 
 .event-schedule__tag--next {
-  background: var(--color-info-bg);
-  color: var(--color-info-fg);
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-brand);
 }
 
 .event-schedule__column-count {
@@ -512,4 +513,9 @@ a.event-schedule__row:hover {
   margin: 0;
   color: var(--color-text-secondary);
   font: var(--scene-body-s);
+}
+
+/* 한 줄 입력 칸은 날짜·시각 칸처럼 브라우저 안쪽 버튼이 있어도 컨트롤 높이에 정확히 맞춘다 (#913). */
+input.event-schedule__input {
+  height: var(--scene-control-height);
 }

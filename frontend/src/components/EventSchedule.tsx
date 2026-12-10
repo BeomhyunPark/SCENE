@@ -16,7 +16,7 @@ import {
   type ScheduleItem,
 } from "../api/schedule";
 import { Button } from "./Button";
-import { PlusIcon } from "./Icon";
+import { PasteIcon, PlusIcon } from "./Icon";
 import { SegmentedControl } from "./SegmentedControl";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
@@ -57,7 +57,8 @@ export function ScheduleShell({
 }: {
   event: EventDetail;
   spaceName?: string;
-  back: string;
+  /** Where ← goes; none on the timetable itself, a sidebar menu (#873). */
+  back?: string;
   /** The timetable itself, which may use the full width on desktop. */
   board?: boolean;
   children: ReactNode;
@@ -70,9 +71,7 @@ export function ScheduleShell({
       eventName={event.name}
       eventHref={eventHref}
       framed
-      leading={
-        <BackLink to={back} label={back === eventHref ? "행사 홈" : "일정표"} />
-      }
+      leading={back ? <BackLink to={back} label="일정표" /> : undefined}
     >
       <div className={`event-schedule${board ? " event-schedule--board" : ""}`}>{children}</div>
     </OperatorShell>
@@ -83,7 +82,7 @@ function ScheduleFrame({ event, spaceName }: { event: EventDetail; spaceName?: s
   const board = useScheduleBoard(event.eventId);
   const context = [eventContext(event), spaceName ?? ""].filter((part) => part.length > 0).join(" · ");
   return (
-    <ScheduleShell event={event} spaceName={spaceName} back={`/events/${event.eventId}`} board>
+    <ScheduleShell event={event} spaceName={spaceName} board>
       {board.data ? (
         <Board eventId={event.eventId} context={context} board={board.data} fetching={board.isFetching} />
       ) : (
@@ -249,7 +248,10 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
               </Link>
               {pasteAvailable ? (
                 <Link className="scene-button scene-button--secondary scene-button--size-40 event-schedule__add" to={`${eventHref}/schedule/paste`}>
-                  <span className="scene-button__label">붙여넣기</span>
+                  <span className="scene-button__label">
+                    <PasteIcon />
+                    붙여넣기
+                  </span>
                 </Link>
               ) : null}
               <Button type="button" variant="primary" size={40} disabled={busy} onClick={() => setPublishing({ stale: false, notify: true, notice: false })}>

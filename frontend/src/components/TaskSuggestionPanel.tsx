@@ -9,6 +9,9 @@ import { getTaskSuggestAvailable, requestTaskSuggestions } from "../api/taskSugg
 import { createTask } from "../api/tasks";
 import { taskSuggester as defaultSuggester, toDurationBucket } from "../ai/taskSuggestions";
 import type { TaskSuggester, TaskSuggestion } from "../ai/taskSuggestions";
+import { AiCreditLine } from "./AiCreditLine";
+import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
+import { AiButton } from "./AiButton";
 import { Button } from "./Button";
 import { ChoiceChips } from "./ChoiceChips";
 import "./TaskSuggestionPanel.css";
@@ -54,7 +57,7 @@ export function TaskSuggestionPanel({
   const [added, setAdded] = useState(0);
   const [missed, setMissed] = useState(0);
   const [pending, setPending] = useState(false);
-  // 추천 받기 (DEC-100): a button, only when the server has a key. Its answer takes the list's place.
+  // "AI에게 추천받기" (DEC-100): a button, only when the server has a key. Its answer takes the list's place.
   const aiAvailable = useQuery({
     queryKey: queryKeys.taskSuggest,
     queryFn: ({ signal }) => getTaskSuggestAvailable(signal),
@@ -63,7 +66,8 @@ export function TaskSuggestionPanel({
   });
   const [ai, setAi] = useState<TaskSuggestion[] | null>(null);
   const [asking, setAsking] = useState(false);
-  const [aiFailure, setAiFailure] = useState<"failed" | "limit" | null>(null);
+  const [aiFailure, setAiFailure] = useState<"failed" | "limit" | "credits" | null>(null);
+  const refreshCredits = useRefreshAiCredits(eventId);
 
   const serverType = event.data?.eventType ?? null;
   const eventType = picked === "COMMON" ? null : (picked ?? serverType);
@@ -124,9 +128,10 @@ export function TaskSuggestionPanel({
       );
       setSelected([]);
     } catch (error) {
-      setAiFailure(isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
+      setAiFailure(isApiError(error, "AI_CREDITS_EXHAUSTED") ? "credits" : isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
     } finally {
       setAsking(false);
+      refreshCredits();
     }
   }
 
@@ -217,7 +222,11 @@ export function TaskSuggestionPanel({
       {ai !== null && ai.length === 0 ? <p className="task-suggest__note">더 추천할 업무가 없어요.</p> : null}
       {aiFailure ? (
         <p role="alert">
-          {aiFailure === "limit" ? "오늘은 더 추천받을 수 없어요." : "추천을 받지 못했어요. 직접 추가해 주세요."}
+          {aiFailure === "credits"
+            ? `${AI_CREDITS_EXHAUSTED_TEXT} 직접 추가해 주세요.`
+            : aiFailure === "limit"
+              ? "오늘은 더 추천받을 수 없어요."
+              : "추천을 받지 못했어요. 직접 추가해 주세요."}
         </p>
       ) : null}
       {added > 0 ? <p role="status">업무 {added}개를 추가했어요.</p> : null}
@@ -234,14 +243,15 @@ export function TaskSuggestionPanel({
           선택한 업무 추가 ({selected.length})
         </Button>
         {aiAvailable.data === true ? (
-          <Button type="button" variant="secondary" size={40} loading={asking} disabled={asking} onClick={() => void ask()}>
-            추천 받기
-          </Button>
+          <AiButton type="button" variant="secondary" size={40} loading={asking} disabled={asking} onClick={() => void ask()}>
+            AI에게 추천받기
+          </AiButton>
         ) : null}
         <Button type="button" variant="tertiary" size={40} onClick={() => setMore((open) => !open)}>
           다른 추천도 보기
         </Button>
       </div>
+      {aiAvailable.data === true ? <AiCreditLine eventId={eventId} /> : null}
       {more ? (
         <ChoiceChips
           aria-label="다른 추천"

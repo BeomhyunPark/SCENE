@@ -8,7 +8,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Participant identity rows. Access keys and six-digit numbers are no longer issued (DEC-111). */
+/** Participant identity rows. Access keys and six-digit numbers are no longer issued (DEC-120). */
 @Component
 public class ParticipantRepository {
 
@@ -39,7 +39,7 @@ public class ParticipantRepository {
   }
 
   /**
-   * Sets how the participant signs in without Kakao and clears the Kakao link (DEC-111 §7·§8). A
+   * Sets how the participant signs in without Kakao and clears the Kakao link (DEC-120 §7·§8). A
    * null hash leaves no way in: "다시 신청 막기".
    */
   @Transactional

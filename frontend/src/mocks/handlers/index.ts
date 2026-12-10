@@ -10,15 +10,19 @@ import { lifecycleHandlers } from "./lifecycle";
 import { mealCountHandlers } from "./mealCounts";
 import { notificationHandlers } from "./notifications";
 import { retrospectiveHandlers } from "./retrospective";
+import { privacyCleanupHandlers } from "./privacyCleanup";
+import { surveyHandlers } from "./survey";
 import { rosterSheetHandlers } from "./rosterSheet";
 import { roomBoardHandlers } from "./roomBoard";
 import { scheduleHandlers } from "./schedule";
 import { schedulePasteHandlers } from "./schedulePaste";
+import { sheetChatHandlers } from "./sheetChat";
 import { noticeHandlers } from "./notices";
 import { noticePolishHandlers } from "./noticePolish";
 import { groupAutoAssignHandlers } from "./groupAutoAssign";
 import { retrospectiveDraftHandlers } from "./retrospectiveDraft";
 import { taskSuggestHandlers } from "./taskSuggest";
+import { aiCreditHandlers } from "./aiCredits";
 import { operatorHandlers } from "./operators";
 import { participantHandlers } from "./participant";
 import { participantCheckInHandlers } from "./participantCheckIn";
@@ -53,17 +57,21 @@ export const handlers = [
   ...mealCountHandlers,
   ...lifecycleHandlers,
   ...retrospectiveHandlers,
+  ...privacyCleanupHandlers,
+  ...surveyHandlers,
   ...rosterSheetHandlers,
   ...noticeHandlers,
   ...noticePolishHandlers,
   ...groupAutoAssignHandlers,
   ...retrospectiveDraftHandlers,
   ...taskSuggestHandlers,
+  ...aiCreditHandlers,
   ...checkInHandlers,
   ...groupHandlers,
   ...roomBoardHandlers,
   ...scheduleHandlers,
   ...schedulePasteHandlers,
+  ...sheetChatHandlers,
   ...notificationHandlers,
   ...historyHandlers,
 ];

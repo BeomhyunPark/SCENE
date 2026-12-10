@@ -21,7 +21,7 @@ import {
   withdrawnApplications,
   withdrawParticipantApplication,
 } from "../participantStore";
-import { checkedInAtOf } from "../checkInStore";
+import { cancelForWithdraw, checkedInAtOf } from "../checkInStore";
 import { previousGroupOf, restoreToBoard, withdrawFromBoard, workingGroupOf } from "../groupStore";
 import { localUsers } from "../fixtures/seed";
 import { problem } from "../problem";
@@ -29,6 +29,7 @@ import { csrfMatches } from "../csrf";
 import { operationOf, writeOperation } from "../operationStore";
 import { applicationSummary } from "../applicationSummary";
 import { roomCell, roomPublishedAt, tableStay } from "../deskRooms";
+import { markSeenRevision, seenRevisionOf } from "../seenRevisionStore";
 import { arrivalStandings } from "../mealCounts";
 
 const DEFAULT_SIZE = 50;
@@ -134,6 +135,7 @@ export const applicationHandlers = [
           operation: operationOf(row.applicationId),
           revision: row.revision,
           revisedBy: row.revisedBy,
+          seenRevision: seenRevisionOf(eventId, operator.userId, row.participantId),
           addedByOperator: row.addedByOperator,
           ...tableStay(eventId, row.participantId),
           arrival: standings.byParticipant.get(row.participantId) ?? null,
@@ -177,8 +179,12 @@ export const applicationHandlers = [
     // #332: phone answers only with PARTICIPANT_CONTACT_READ, the table's rule; otherwise value null.
     const perms = permissionsFor(eventId, operator.userId, operator.userId);
     const contactVisible = ("effective" in perms ? perms.effective : []).includes("PARTICIPANT_CONTACT_READ");
+    // #844: opening the detail hides 수정됨 for this operator until the next revision.
+    // #859: the revision seen before this read lets the detail highlight what changed since.
+    const previousSeenRevision = markSeenRevision(eventId, operator.userId, detail.participantId, detail.revision);
     return HttpResponse.json({
       ...detail,
+      previousSeenRevision,
       contactVisible,
       operation: operationOf(detail.applicationId),
       withdrawal: withdrawalOf(eventId, detail.applicationId),
@@ -189,7 +195,7 @@ export const applicationHandlers = [
     });
   }),
 
-  // 생년월일로 들어오게 하기 (DEC-111 §8), shaped like ParticipantSignInResetController: 404 → 403 → 400 → 409 archived.
+  // 생년월일로 들어오게 하기 (DEC-120 §8), shaped like ParticipantSignInResetController: 404 → 403 → 400 → 409 archived.
   http.put("/api/v1/operator/events/:eventId/participants/:participantId/sign-in", async ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
     const operator = currentOperator();
@@ -241,13 +247,15 @@ export const applicationHandlers = [
     });
     if (!result || "stale" in result) return problem(409, "CONCURRENT_MODIFICATION", { detail: "hidden" });
     const removedGroup = result.already ? null : withdrawFromBoard(eventId, result.participantId);
+    // The check-in goes with the withdraw (#915); the response carries the time it cancelled.
+    const checkedInAt = result.already ? null : cancelForWithdraw(eventId, result.participantId, operator.userId);
     return HttpResponse.json({
       result: result.already ? "ALREADY_WITHDRAWN" : "WITHDRAWN",
       applicationId,
       participantId: result.participantId,
       withdrawal: result.withdrawal,
       removedGroup,
-      checkedInAt: checkedInAtOf(eventId, result.participantId),
+      checkedInAt,
     });
   }),
 

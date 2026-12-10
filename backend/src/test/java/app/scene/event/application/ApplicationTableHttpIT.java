@@ -289,6 +289,103 @@ class ApplicationTableHttpIT {
   }
 
   @Test
+  void eachOperatorSeesEditedUntilTheyOpenTheDetailAndAgainAfterTheNextEdit() throws Exception {
+    Held event = openEvent("Seen owner");
+    Form form = seedForm(event);
+    UUID first = application(event, form, "SUBMITTED", FIRST, form.answers("{\"text\":\"김\"}"));
+    UUID second = revise(first);
+    UUID staffId = user("Seen staff");
+    member(event.spaceId, staffId, "MEMBER");
+    operator(event.spaceId, event.eventId, staffId, "STAFF");
+    Cookie staff = login(staffId);
+
+    JsonNode before = table(event.owner, event.eventId).get("rows").get(0);
+    assertThat(before.get("revision").asInt()).isEqualTo(2);
+    assertThat(before.get("seenRevision").asInt()).isZero();
+
+    detail(event.owner, event.eventId, second);
+    assertThat(table(event.owner, event.eventId).get("rows").get(0).get("seenRevision").asInt())
+        .isEqualTo(2);
+    // Another operator's mark is their own.
+    assertThat(table(staff, event.eventId).get("rows").get(0).get("seenRevision").asInt()).isZero();
+    // Opening an older revision never lowers it.
+    detail(event.owner, event.eventId, first);
+    assertThat(table(event.owner, event.eventId).get("rows").get(0).get("seenRevision").asInt())
+        .isEqualTo(2);
+
+    UUID third = revise(second);
+    JsonNode edited = table(event.owner, event.eventId).get("rows").get(0);
+    assertThat(edited.get("revision").asInt()).isEqualTo(3);
+    assertThat(edited.get("seenRevision").asInt()).isEqualTo(2);
+
+    // A read marker, not event data (#802): an archived event still records it.
+    jdbc.update("UPDATE events SET lifecycle_status = 'ARCHIVED' WHERE id = ?", event.eventId);
+    detail(staff, event.eventId, third);
+    assertThat(table(staff, event.eventId).get("rows").get(0).get("seenRevision").asInt())
+        .isEqualTo(3);
+  }
+
+  @Test
+  void detailSendsTheRevisionSeenBeforeThisReadSoOnlyTheFirstReadHighlights() throws Exception {
+    Held event = openEvent("Highlight owner");
+    Form form = seedForm(event);
+    UUID first = application(event, form, "SUBMITTED", FIRST, form.answers("{\"text\":\"김\"}"));
+    UUID staffId = user("Highlight staff");
+    member(event.spaceId, staffId, "MEMBER");
+    operator(event.spaceId, event.eventId, staffId, "STAFF");
+    Cookie staff = login(staffId);
+
+    // Never opened: 0 (a first application, revision 1, is not an edit and is not highlighted).
+    assertThat(detail(event.owner, event.eventId, first)).isZero();
+    UUID second = revise(first);
+    UUID third = revise(second);
+    // Edited twice since: the read sees 1, so the highlight is 1 → 3 at once.
+    assertThat(detail(event.owner, event.eventId, third)).isEqualTo(1);
+    // A refresh is a second read: nothing left to highlight.
+    assertThat(detail(event.owner, event.eventId, third)).isEqualTo(3);
+    // Another operator keeps their own: never opened.
+    assertThat(detail(staff, event.eventId, third)).isZero();
+    // Opening an older revision never lowers it, and the current one still reads as seen.
+    assertThat(detail(event.owner, event.eventId, first)).isEqualTo(3);
+    assertThat(detail(event.owner, event.eventId, third)).isEqualTo(3);
+    // The next edit: only what changed after 3.
+    UUID fourth = revise(third);
+    assertThat(detail(event.owner, event.eventId, fourth)).isEqualTo(3);
+    assertThat(detail(event.owner, event.eventId, fourth)).isEqualTo(4);
+  }
+
+  @Test
+  void twoReadsAtOnceGiveTheOlderRevisionToOnlyOne() throws Exception {
+    Held event = openEvent("Race owner");
+    Form form = seedForm(event);
+    UUID first = application(event, form, "SUBMITTED", FIRST, form.answers("{\"text\":\"김\"}"));
+    detail(event.owner, event.eventId, first);
+    UUID second = revise(first);
+
+    var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+    try {
+      var start = new java.util.concurrent.CountDownLatch(1);
+      List<java.util.concurrent.Future<Integer>> reads = new ArrayList<>();
+      for (int i = 0; i < 2; i++) {
+        reads.add(
+            pool.submit(
+                () -> {
+                  start.await();
+                  return detail(event.owner, event.eventId, second);
+                }));
+      }
+      start.countDown();
+      List<Integer> seen = new ArrayList<>();
+      for (var read : reads) {
+        seen.add(read.get(30, java.util.concurrent.TimeUnit.SECONDS));
+      }
+      assertThat(seen).containsExactlyInAnyOrder(1, 2);
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
   void noApplicationsGivesColumnsWithoutRowsAndNoAudit() throws Exception {
     Held event = openEvent("Empty owner");
     seedForm(event);
@@ -304,6 +401,40 @@ class ApplicationTableHttpIT {
     assertThat(none.get("contactVisible").asBoolean()).isFalse();
     assertThat(none.get("columns")).isEmpty();
     assertThat(none.get("rows")).isEmpty();
+  }
+
+  /** Opens the detail and returns the revision this operator had seen before it (#859). */
+  private int detail(Cookie session, UUID eventId, UUID applicationId) throws Exception {
+    String body =
+        mvc.perform(
+                get(
+                        "/api/v1/operator/events/{eventId}/applications/{applicationId}",
+                        eventId,
+                        applicationId)
+                    .cookie(session))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return json.readTree(body).get("previousSeenRevision").asInt();
+  }
+
+  /** A participant's edit: the current row is superseded by the next revision (DEC-078 §4). */
+  private UUID revise(UUID previousId) {
+    UUID id = UUID.randomUUID();
+    jdbc.update("UPDATE applications SET status = 'SUPERSEDED' WHERE id = ?", previousId);
+    jdbc.update(
+        """
+        INSERT INTO applications (
+          id, space_id, event_id, form_id, participant_id, status, submitted_at, revision,
+          previous_application_id, revised_by)
+        SELECT ?, space_id, event_id, form_id, participant_id, 'SUBMITTED', submitted_at,
+               revision + 1, id, 'PARTICIPANT'
+        FROM applications WHERE id = ?
+        """,
+        id,
+        previousId);
+    return id;
   }
 
   private JsonNode table(Cookie session, UUID eventId) throws Exception {

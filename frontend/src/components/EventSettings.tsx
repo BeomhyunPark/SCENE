@@ -1,5 +1,5 @@
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { BackLink } from "./BackLink";
 import type { EventDetail } from "../api/events";
 import { ButtonLink } from "./ButtonLink";
 import { Button } from "./Button";
@@ -7,8 +7,12 @@ import { EventInfoForm } from "./EventInfoForm";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { useEventOwner } from "./useEventOwner";
+import { PrivacyZone } from "./PrivacyZone";
 import "./EventFlow.css";
 import { RetryButton } from "./RetryButton";
+import { EventStartButton } from "./EventStartButton";
+import { activationBlockText, predictActivationBlock } from "./eventStart";
+import { localDate } from "./participant/scheduleNow";
 
 export function EventSettings() {
   const { eventId = "" } = useParams();
@@ -31,9 +35,6 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
       eventName={event.name}
       eventHref={`/events/${event.eventId}`}
       framed
-      leading={
-        <BackLink to={`/events/${event.eventId}`} label="행사 홈" />
-      }
     >
       <div className="event-flow">
         <EventInfoForm event={event} />
@@ -62,11 +63,26 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
         {!owner.isPending && !owner.isError && status === "ACTIVE" && !owner.isOwner ? (
           <p className="event-flow__body">행사 Owner만 종료할 수 있어요.</p>
         ) : null}
-        {!owner.isPending && !owner.isError && status === "DRAFT" ? (
-          <p className="event-flow__body">진행 중인 행사만 종료할 수 있어요.</p>
+        {!owner.isPending && !owner.isError && status === "DRAFT" && owner.isOwner ? (
+          <DraftControls event={event} />
+        ) : null}
+        {!owner.isPending && !owner.isError && status === "DRAFT" && !owner.isOwner ? (
+          <p className="event-flow__body">행사 Owner만 운영을 시작·종료할 수 있어요.</p>
         ) : null}
         {!owner.isPending && !owner.isError && status === "ENDED" ? (
-          <p className="event-flow__body">이미 종료된 행사예요.</p>
+          <p className="event-flow__body">
+            {owner.isOwner ? "이미 종료된 행사예요." : "이미 종료된 행사예요. 행사 Owner만 다시 열 수 있어요."}
+          </p>
+        ) : null}
+        {!owner.isPending && !owner.isError && status === "ENDED" && owner.isOwner ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size={40}
+            onClick={() => navigate(`/events/${event.eventId}/reopen`, { state: { from: "settings" } })}
+          >
+            행사 다시 열기
+          </Button>
         ) : null}
         {!owner.isPending && !owner.isError && status === "ARCHIVED" ? (
           <p className="event-flow__body">보관된 행사예요. 읽을 수만 있어요.</p>
@@ -76,7 +92,36 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
             회고 보기
           </ButtonLink>
         ) : null}
+        {!owner.isPending && !owner.isError && owner.isOwner && (status === "ENDED" || status === "ARCHIVED") ? (
+          <PrivacyZone eventId={event.eventId} />
+        ) : null}
       </div>
     </OperatorShell>
+  );
+}
+
+/**
+ * 준비 중, event Owner (DEC-111 §3·§4·§8): 행사 운영 시작 from the first event day, and 행사 종료. Before the
+ * first day or without dates the start is off with one line; after the last day only 행사 종료 is left.
+ */
+function DraftControls({ event }: { event: EventDetail }) {
+  const navigate = useNavigate();
+  const [today] = useState(() => localDate(Date.now()));
+  const block = predictActivationBlock(event, today);
+  return (
+    <>
+      {block?.reason === "AFTER_END_DATE" ? null : (
+        <EventStartButton event={event} disabled={block !== null} errorClassName="event-flow__body" />
+      )}
+      {block ? <p className="event-flow__body">{activationBlockText(block)}</p> : null}
+      <Button
+        type="button"
+        variant="danger-outline"
+        size={40}
+        onClick={() => navigate(`/events/${event.eventId}/end`, { state: { from: "settings" } })}
+      >
+        행사 종료
+      </Button>
+    </>
   );
 }

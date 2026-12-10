@@ -6,7 +6,7 @@ import { App } from "../App";
 import { login } from "../api/session";
 import { seedCheckIn, seededParticipants, withdrawParticipant } from "../mocks/checkInStore";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
-import { setLifecycle } from "../mocks/operatorStore";
+import { DAY_REACHED, setLifecycle, setStartDate } from "../mocks/operatorStore";
 import { server } from "../mocks/server";
 import { revokePermissions } from "../mocks/taskStore";
 
@@ -20,6 +20,7 @@ function participant(name: string) {
 
 async function openAs(userIndex: number, status: "DRAFT" | "ACTIVE" | "ENDED" | "ARCHIVED" = "ACTIVE") {
   setLifecycle(EVENT, status, 2);
+  setStartDate(EVENT, DAY_REACHED);
   await login({ userId: localUsers[userIndex].userId });
   return render(
     <MemoryRouter initialEntries={[`/events/${EVENT}/field`]}>
@@ -214,7 +215,7 @@ describe("field check-in", () => {
   it.each([
     ["ENDED", "종료된 행사라 체크인과 취소를 할 수 없어요."],
     ["ARCHIVED", "보관된 행사라 체크인과 취소를 할 수 없어요."],
-    ["DRAFT", "행사를 시작하면 체크인할 수 있어요."],
+    ["DRAFT", "행사 운영을 시작하면 체크인할 수 있어요."],
   ] as const)("blocks check-in on a %s event and says why", async (status, copy) => {
     seedCheckIn(EVENT, participant("박서준").participantId);
     await openAs(0, status);
@@ -223,6 +224,48 @@ describe("field check-in", () => {
     expect(within(row).getByRole("button", { name: "94 김하늘 체크인" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "96 박서준 체크인 취소" })).toBeDisabled();
     expect(summaryValue("도착")).toBe("1");
+  });
+
+  it.each([
+    ["2999-01-22", "1월 22일부터 체크인할 수 있어요."],
+    [null, "행사 날짜를 정하면 그날부터 체크인할 수 있어요."],
+    ["2026-01-01", "행사 기간이 끝나 체크인할 수 없어요.", "2026-01-03"],
+  ] as const)("blocks check-in and the scan outside the event days (start %s) and keeps the roster (#901)", async (startDate, copy, endDate?: string) => {
+    seedCheckIn(EVENT, participant("박서준").participantId);
+    setLifecycle(EVENT, "ACTIVE", 2);
+    setStartDate(EVENT, startDate, endDate ?? null);
+    await login({ userId: localUsers[0].userId });
+    render(
+      <MemoryRouter initialEntries={[`/events/${EVENT}/field`]}>
+        <App />
+      </MemoryRouter>,
+    );
+    const row = await rosterRow("94 김하늘");
+    const note = await screen.findByRole("note", {}, WAIT);
+    expect(note).toHaveTextContent(copy);
+    expect(note.textContent).toBe(copy);
+    expect(within(row).getByRole("button", { name: "94 김하늘 체크인" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "96 박서준 체크인 취소" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "QR 스캔" })).toBeDisabled();
+    expect(summaryValue("도착")).toBe("1");
+    expect(summaryValue("전체")).toBe("8");
+  });
+
+  it("says from which day when the server refuses a check-in before the event day", async () => {
+    await openAs(2);
+    const row = await rosterRow("94 김하늘");
+    let sent = 0;
+    server.events.on("request:start", ({ request }) => {
+      if (request.method === "POST" && request.url.endsWith("/check-ins")) sent += 1;
+    });
+    // The server's day has not come yet although the screen last read it open: its answer wins.
+    setStartDate(EVENT, "2999-01-22");
+    fireEvent.click(within(row).getByRole("button", { name: "94 김하늘 체크인" }));
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("1월 22일부터 체크인할 수 있어요.");
+    // Refused, not retried: one request, and the note follows the reloaded summary.
+    expect(await screen.findByRole("note", {}, WAIT)).toHaveTextContent("1월 22일부터 체크인할 수 있어요.");
+    expect(sent).toBe(1);
+    server.events.removeAllListeners();
   });
 
   it("says the event ended when the server refuses a check-in", async () => {

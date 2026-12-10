@@ -429,3 +429,128 @@ html {
     animation: none;
   }
 }
+
+/* 스크롤 등장. `--reveal`은 PublicHome이 IntersectionObserver를 쓸 수 있고 움직임 줄이기가 꺼져 있을 때만 붙인다. */
+.public-home--reveal [data-reveal] {
+  --d: calc(var(--i, 0) * 110ms);
+}
+
+.public-home--reveal [data-reveal]:not(.is-in) {
+  opacity: 0;
+}
+
+.public-home__reveal-word {
+  display: inline-block;
+  transform-origin: 50% 100%;
+}
+
+.public-home--reveal [data-reveal="title"].is-in .public-home__reveal-word {
+  animation: public-home-word 900ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 90ms) both;
+}
+
+.public-home--reveal [data-reveal="lead"].is-in {
+  animation: public-home-rise 800ms cubic-bezier(0.22, 1, 0.36, 1) 320ms both;
+}
+
+.public-home--reveal [data-reveal="swing"].is-in {
+  --from-x: -64px;
+  --from-turn: 22deg;
+  animation: public-home-swing 950ms cubic-bezier(0.22, 1, 0.36, 1) var(--d) both;
+}
+
+.public-home--reveal [data-reveal="swing"].is-in:nth-child(even) {
+  --from-x: 64px;
+  --from-turn: -22deg;
+}
+
+.public-home--reveal [data-reveal="pop"].is-in {
+  animation: public-home-pop 850ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--d) both;
+}
+
+.public-home--reveal [data-reveal="drop"].is-in {
+  animation: public-home-drop 800ms cubic-bezier(0.34, 1.4, 0.64, 1) var(--d) both;
+}
+
+.public-home--reveal [data-reveal="flip"].is-in {
+  transform-origin: 50% 0;
+  animation: public-home-flip 900ms cubic-bezier(0.22, 1, 0.36, 1) var(--d) both;
+}
+
+/* 카드가 자리를 잡은 뒤 안쪽 태그와 번호가 한 번 더 튀어나온다. */
+.public-home--reveal [data-reveal].is-in .public-home__tag {
+  animation: public-home-tag 520ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--d) + 380ms + var(--t, 0) * 80ms) both;
+}
+
+.public-home--reveal [data-reveal].is-in .public-home__step-number {
+  animation:
+    public-home-badge 700ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--d) + 260ms) both,
+    public-home-ring 900ms ease-out calc(var(--d) + 700ms);
+}
+
+@keyframes public-home-word {
+  from {
+    color: var(--color-accent);
+    opacity: 0;
+    filter: blur(8px);
+    transform: perspective(600px) translateY(0.7em) rotateX(-75deg);
+  }
+
+  55% {
+    color: var(--color-accent);
+  }
+}
+
+@keyframes public-home-swing {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: perspective(1000px) translateX(var(--from-x)) rotateY(var(--from-turn)) scale(0.9);
+  }
+}
+
+@keyframes public-home-pop {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(48px) scale(0.82);
+  }
+}
+
+@keyframes public-home-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-36px) rotate(-5deg) scale(0.9);
+  }
+}
+
+@keyframes public-home-flip {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: perspective(900px) translateY(36px) rotateX(-40deg);
+  }
+}
+
+@keyframes public-home-tag {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes public-home-badge {
+  from {
+    opacity: 0;
+    transform: scale(0) rotate(-200deg);
+  }
+}
+
+@keyframes public-home-ring {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 55%, transparent);
+  }
+
+  to {
+    box-shadow: 0 0 0 16px transparent;
+  }
+}

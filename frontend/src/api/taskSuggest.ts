@@ -2,7 +2,7 @@ import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
 /**
- * 준비 업무 "추천 받기" (DEC-100, api.md "준비 업무 추천"). `available` is false when the server has
+ * 준비 업무 "AI에게 추천받기" (DEC-100, api.md "준비 업무 추천"). `available` is false when the server has
  * no AI key; the panel then shows no button. Nothing is stored: the operator picks, and the picked
  * ones are created with the ordinary `createTask` (checklist and dueDate included).
  */

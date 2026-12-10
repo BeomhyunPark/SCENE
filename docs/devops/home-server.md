@@ -118,6 +118,12 @@ docker compose exec -T postgres createdb -U scene scene_restore
 age -d -i scene-backup.key scene-YYYYMMDD-HHMMSS.sql.gz.age | gunzip | docker compose exec -T postgres psql -U scene -d scene_restore
 ```
 
+**백업 속 개인정보와 복구 뒤 다시 지우기 (DEC-113):** 행사 OWNER가 참가자 개인정보를 지워도 그 전에 받은 백업에는 남아 있다. 백업은 `BACKUP_KEEP_DAYS`(기본 30일)가 지나면 `prune` 단계가 지우므로, 지운 개인정보는 **최대 30일** 동안 암호화 백업 안에 남는다. 배포 전 로컬 덤프(`pre-deploy-*`, 최근 10개)도 같다. 복구할 때:
+
+- 가장 최근 백업으로 복구하면 그 백업 전에 한 삭제는 이미 반영돼 있다.
+- 더 오래된 백업을 쓰거나 운영 DB가 살아 있으면, 덮어쓰기 전에 운영 DB에서 삭제 원장을 뽑아 둔다: `SELECT event_id, executed_at FROM event_privacy_cleanups ORDER BY executed_at;` 복구한 DB에서 그중 백업 시각 뒤에 실행된 행사를 서비스 재개 전에 다시 지운다(행사 설정 → 개인정보 삭제, 또는 `POST /api/v1/operator/events/{eventId}/privacy-cleanup`).
+- 운영 DB를 잃었으면 마지막 백업 뒤(최대 하루)의 삭제 기록도 함께 사라진다. 그 사이 삭제한 행사 OWNER에게 다시 실행을 부탁한다.
+
 **확인한 것 (2026-11-17, 서버 검증, 임시 키·`scene-test` 폴더):** cron과 같은 짧은 PATH로 `backup.sh` 실행 → R2 업로드 → 내려받아 복호화 → `scene_restore`에 복구 → 운영 DB와 사용자·조직·멤버·Flyway·테이블 수 일치. 확인 뒤 임시 키, 시험 백업, `scene_restore`는 지웠다. **실제 키로 한 백업과 복구 리허설은 아직 하지 않았다.**
 
 백업이 실패하면 알림이 오고, 백업이 아예 돌지 않으면 heartbeat가 끊겨 외부 서비스가 알린다(8절). 알림을 설정하기 전에는 `backup.log`나 버킷의 최신 파일 날짜를 가끔 본다.
@@ -125,7 +131,7 @@ age -d -i scene-backup.key scene-YYYYMMDD-HHMMSS.sql.gz.age | gunzip | docker co
 ## 5. 신청 시작 전 체크리스트 (12/15 전)
 
 - [ ] Google 로그인(#232): 첫 관리자 로그인 → 조직이 생겼는지 확인 → 행사 만들기 → 다른 운영진을 초대해 Google로 수락
-- [ ] 참가자 카카오 로그인(DEC-111, #822): [카카오 로그인 설정](kakao-login.md)대로 앱을 만들고 `.env`의 `SCENE_KAKAO_*`를 채운 뒤 카카오톡 안에서 신청·다른 브라우저에서 들어오기를 확인한다. **신청은 이것이 된 뒤에 연다**(12/15 고정 아님)
+- [ ] 참가자 카카오 로그인(DEC-120, #822): [카카오 로그인 설정](kakao-login.md)대로 앱을 만들고 `.env`의 `SCENE_KAKAO_*`를 채운 뒤 카카오톡 안에서 신청·다른 브라우저에서 들어오기를 확인한다. **신청은 이것이 된 뒤에 연다**(12/15 고정 아님)
 - [ ] 11/30까지 리허설: 운영자 로그인 → 신청서 구성 → 휴대폰으로 신청 → 명단 확인을 이 서버에서 한 번 끝까지 해 본다
 - [ ] 리허설로 만든 행사·신청 삭제 (또는 DB를 새로 만들기). 지우기 전에 백업 1회를 받아 둔다
 - [ ] 백업 자동 실행 + 복구 리허설 1회
@@ -142,7 +148,7 @@ age -d -i scene-backup.key scene-YYYYMMDD-HHMMSS.sql.gz.age | gunzip | docker co
 | 공개 신청 POST `/api/v1/public/events/*/forms/*/applications` | 같은 IP 10분 1,000번 초과 → `429 RATE_LIMITED` |
 | 참가자 들어오기 POST `/api/v1/public/events/*/participant-sessions` | 같은 IP 실패 10분 300번 초과 → `429`. 전화번호별 연속 5번 실패 → 잠금 5분·30분·24시간(24시간 안 단계, 운영자 초기화로 풀림). 마지막 단계·IP 초과는 백엔드 로그 경고(`docker compose logs backend | grep 'over limit\|last stage'`) |
 
-**현장에서 한도 올리기(배포 없이).** 숫자는 `deploy/home/.env`의 `SCENE_PARTICIPANT_*`로 바꾼다(비우면 기본값). 수련회 당일 와이파이에서 여러 사람이 `429`("요청이 너무 많아요", "시도가 너무 많아요")를 보면 `.env`에 예를 들어 `SCENE_PARTICIPANT_IPFAILURELIMIT=1000`, `SCENE_PARTICIPANT_SUBMITIPLIMIT=5000`을 넣고 `cd ~/scene/deploy/home && docker compose up -d backend`를 실행한다. 백엔드만 다시 뜨고(약 1분) 코드는 바뀌지 않으므로 배포 동결 중에도 된다. 카운터와 잠금은 다시 뜨면서 모두 풀린다. 한 사람의 잠금만 풀려면 운영자가 참가 현황에서 "생년월일로 들어오게 하기"를 한다(DEC-111).
+**현장에서 한도 올리기(배포 없이).** 숫자는 `deploy/home/.env`의 `SCENE_PARTICIPANT_*`로 바꾼다(비우면 기본값). 수련회 당일 와이파이에서 여러 사람이 `429`("요청이 너무 많아요", "시도가 너무 많아요")를 보면 `.env`에 예를 들어 `SCENE_PARTICIPANT_IPFAILURELIMIT=1000`, `SCENE_PARTICIPANT_SUBMITIPLIMIT=5000`을 넣고 `cd ~/scene/deploy/home && docker compose up -d backend`를 실행한다. 백엔드만 다시 뜨고(약 1분) 코드는 바뀌지 않으므로 배포 동결 중에도 된다. 카운터와 잠금은 다시 뜨면서 모두 풀린다. 한 사람의 잠금만 풀려면 운영자가 참가 현황에서 "생년월일로 들어오게 하기"를 한다(DEC-120).
 
 **참가자 화면 갱신 주기(배포 없이).** 참가자 화면은 `GET /api/v1/participant/updates`를 `pollAfterSeconds`(기본 25초, 화면이 ±20%로 불러 20–30초) 안팎마다 부른다(DEC-080, #423, #425). 서버가 느리면 `.env`에 `SCENE_PARTICIPANT_POLLAFTERSECONDS=60`처럼 넣고(10–300, 밖의 값은 가까운 끝으로 맞춘다) `docker compose up -d backend`를 실행한다. 화면은 다음 확인부터 새 주기를 쓴다. 참가자 조회 경로(`/api/v1/participant/**` GET)에는 IP 제한이 없다(서버·nginx·위 Cloudflare 규칙 모두). 200명이 같은 와이파이에서 25초 안팎마다 불러도(초당 8건 안팎) 막히지 않는다. 부하 확인 결과 25초 그대로가 권장이고, 열어 둔 화면 2,000개까지 오류가 없었다([부하 확인](load-check.md), J6).
 
@@ -196,6 +202,7 @@ IP는 nginx가 넘기는 `CF-Connecting-IP`(→ `X-Forwarded-For`, `SERVER_FORWA
 ## 6. 수련회 당일 (가장 큰 위험: 집 정전·인터넷 장애)
 
 - 전날 밤: 신청자 명단 CSV를 내려받아(#233) 운영진 휴대폰과 종이에 보관한다. 서버가 멈춰도 명단으로 체크인을 이어 간다.
+- **전날 인쇄본 뽑기 (J11, #960, DEC-114):** 조·방·일정표를 모두 공개한 뒤(공개하지 않은 작업본은 종이에 없다) 행사 → 현장 운영 → "인쇄본"을 연다. "조별"(조장에게 조별로), "방별"(접수대), "일정표"(접수대·조장)를 차례로 고르고 "인쇄"를 눌러 종이로 뽑거나 "PDF로 저장"해 USB·휴대폰에도 둔다. 확인: 조 하나·방 하나·하루가 쪽 중간에서 끊기지 않는지 미리보기로 본다. 전화 끝 4자리는 연락처 권한이 있는 계정에서만 나온다. 분실하지 않게 접수대·조장 외에는 나눠 주지 않고 행사 뒤 파쇄한다. 공개를 다시 하면 인쇄본도 다시 뽑는다.
 - 당일 아침: 집 밖 네트워크에서 접속을 확인한다. 집에 있는 사람이 재부팅할 수 있게 연락을 정해 둔다.
 - 서버가 멈추면: 가동 확인 알림(8절)이 먼저 온다. Surface 재부팅 → 재부팅 알림을 기다린다(9절). 모든 서비스가 `restart: unless-stopped`라서 부팅 후 자동으로 올라오고, `boot-check.sh`가 결과를 알린다. 알림이 없으면 `~/scene/deploy/home/boot-check.sh --report`.
 - 수련회 기간에는 배포 동결 중이다(10절). 급한 수정만 10.3의 순서로 배포한다.

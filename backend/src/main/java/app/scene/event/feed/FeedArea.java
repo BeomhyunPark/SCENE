@@ -14,6 +14,8 @@ package app.scene.event.feed;
  *   <li>{@code NOTICES}: a notice whose audience before or after includes participants is
  *       published, edited, archived, unarchived or (un)pinned (notices, D)
  *   <li>{@code ROOMS}: room assignment published (G1)
+ *   <li>{@code RIDES}: ride (vehicle) publication {@code PUBLISHED}, a withdraw of someone in the
+ *       latest publication, a restore while a publication exists (DEC-118)
  *   <li>{@code MEAL_ORDER}: meal order published (H1)
  * </ul>
  */
@@ -23,6 +25,7 @@ public enum FeedArea {
   NOTICES("notices"),
   GROUPS("groups"),
   ROOMS("rooms"),
+  RIDES("rides"),
   MEAL_ORDER("meal_order");
 
   private final String column;

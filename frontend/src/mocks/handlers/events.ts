@@ -10,8 +10,13 @@ import {
   isEventType,
   isMemberOf,
   operatorRequests,
+  restoreEvent,
+  setLifecycle,
   spaceNameOf,
   spacesFor,
+  trashedEvent,
+  trashEvent,
+  trashIn,
   type StoredEvent,
 } from "../operatorStore";
 import { addOperator, eventRoleOf, eventsOperatedBy, permissionsFor } from "../taskStore";
@@ -19,6 +24,7 @@ import { eventHasSetup, eventPeriodLocked, followEventPeriod } from "../formStor
 import { eventDays } from "../formPreset";
 import { fillScheduleSlots } from "../scheduleStore";
 import { bumpFeed } from "../participantFeedStore";
+import { cancelAllCheckIns, checkedInCount } from "../checkInStore";
 import { notifyOwners } from "../spaceNotificationStore";
 
 const PAGE_SIZE = 50;
@@ -138,6 +144,43 @@ export const eventHandlers = [
     return HttpResponse.json(detail, { status: 201 });
   }),
 
+  // #965, DEC-115: a new DRAFT event from a past one's settings. The mock makes the event only; the
+  // server copies the form, the schedule working copy, the tasks and, if asked, groups and rooms.
+  http.post("/api/v1/operator/events/:eventId/copies", async ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const body = await readJson(request);
+    operatorRequests.push({ method: "POST", url: new URL(request.url).pathname, body });
+    const source = eventById(String(params.eventId));
+    if (!source) return problem(404, "RESOURCE_NOT_FOUND");
+    const spaceRole = spacesFor(operator.userId).find((space) => space.spaceId === source.spaceId)?.role;
+    if (!spaceRole) return problem(404, "RESOURCE_NOT_FOUND");
+    if (spaceRole !== "OWNER" && spaceRole !== "ADMIN") return problem(403, "FORBIDDEN");
+    if (!isRecord(body) || typeof body.name !== "string" || body.name.trim().length === 0) {
+      return problem(400, "VALIDATION_FAILED", { errors: [{ field: "name" }] });
+    }
+    for (const key of ["startDate", "endDate"]) {
+      if (typeof body[key] !== "string") return problem(400, "VALIDATION_FAILED", { errors: [{ field: key }] });
+    }
+    const event = {
+      eventId: crypto.randomUUID(),
+      spaceId: source.spaceId,
+      name: body.name.trim(),
+      lifecycleStatus: "DRAFT" as const,
+      lifecycleVersion: 0,
+      startDate: stringOrNull(body.startDate),
+      endDate: stringOrNull(body.endDate),
+      place: stringOrNull(body.place),
+      eventType: isEventType(body.eventType) ? body.eventType : null,
+    };
+    addEvent(event);
+    addOperator(event.eventId, operator.userId, operator.displayName, "OWNER");
+    const detail = toDetail(event);
+    operatorRequests[operatorRequests.length - 1].response = detail;
+    return HttpResponse.json(detail, { status: 201 });
+  }),
+
   http.get("/api/v1/operator/events/:eventId", ({ request, params }) => {
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
@@ -149,6 +192,46 @@ export const eventHandlers = [
     });
     if (!event) return problem(404, "RESOURCE_NOT_FOUND");
     return HttpResponse.json(toDetail(event));
+  }),
+
+  // #888: an organization OWNER or ADMIN moves a preparing, ended or archived event to the trash (#905), as EventTrashService.
+  http.delete("/api/v1/operator/events/:eventId", ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    operatorRequests.push({ method: "DELETE", url: new URL(request.url).pathname });
+    const event = eventById(String(params.eventId));
+    if (!event) return problem(404, "RESOURCE_NOT_FOUND");
+    const refused = refuseNonAdmin(operator.userId, event.spaceId);
+    if (refused) return refused;
+    if (event.lifecycleStatus === "ACTIVE") {
+      return problem(409, "INVALID_STATE_TRANSITION");
+    }
+    trashEvent(event.eventId);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post("/api/v1/operator/events/:eventId/restore", ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    operatorRequests.push({ method: "POST", url: new URL(request.url).pathname });
+    const event = trashedEvent(String(params.eventId));
+    if (!event) return problem(404, "RESOURCE_NOT_FOUND");
+    const refused = refuseNonAdmin(operator.userId, event.spaceId);
+    if (refused) return refused;
+    restoreEvent(event.eventId);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get("/api/v1/operator/spaces/:spaceId/events/trash", ({ request, params }) => {
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    operatorRequests.push({ method: "GET", url: new URL(request.url).pathname });
+    const spaceId = String(params.spaceId);
+    const refused = refuseNonAdmin(operator.userId, spaceId);
+    if (refused) return refused;
+    return HttpResponse.json({ items: trashIn(spaceId) });
   }),
 
   // DEC-092: name, period, and place. Same order as OperatorEventCommandService#patch.
@@ -165,8 +248,11 @@ export const eventHandlers = [
     if (!perms.effective.includes("EVENT_UPDATE")) return problem(403, "FORBIDDEN");
     const fieldError = (field: string) => problem(400, "VALIDATION_FAILED", { errors: [{ field }] });
     if (!isRecord(body) || Object.keys(body).length === 0) return fieldError("name");
-    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "place"].includes(key));
+    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "place", "confirmCheckInReset"].includes(key));
     if (unknown) return fieldError(unknown);
+    if ("confirmCheckInReset" in body && body.confirmCheckInReset !== null && typeof body.confirmCheckInReset !== "boolean") {
+      return fieldError("confirmCheckInReset");
+    }
     if ("name" in body && (typeof body.name !== "string" || body.name.trim().length === 0)) return fieldError("name");
     let startDate = event.startDate;
     let endDate = event.endDate;
@@ -184,13 +270,62 @@ export const eventHandlers = [
       if (eventPeriodLocked(event.eventId)) return problem(409, "EVENT_PERIOD_LOCKED");
       if (eventHasSetup(event.eventId) && eventDays(startDate!, endDate!) > 10) return fieldError("endDate");
     }
+    // DEC-111 §7, like DraftReturn: an ACTIVE event whose start moves past today goes back to DRAFT and its
+    // check-ins are cancelled, after a confirmation while there are any.
+    const returning =
+      event.lifecycleStatus === "ACTIVE" && startDate !== event.startDate && (!startDate || startDate > seoulToday());
+    if (returning) {
+      const checkedIn = checkedInCount(event.eventId);
+      if (checkedIn > 0 && body.confirmCheckInReset !== true) {
+        return problem(409, "CONFIRMATION_REQUIRED", { checkedInCount: checkedIn });
+      }
+    }
     if (typeof body.name === "string") event.name = body.name.trim();
     if ("place" in body) event.place = typeof body.place === "string" && body.place.trim() ? body.place.trim() : null;
     event.startDate = startDate;
     event.endDate = endDate;
+    if (returning) {
+      setLifecycle(event.eventId, "DRAFT", event.lifecycleVersion + 1);
+      cancelAllCheckIns(event.eventId, operator.userId, "행사 날짜 변경");
+    }
     if (periodChanged) {
       followEventPeriod(event.eventId);
       fillScheduleSlots(event.eventId, operator.userId);
+      bumpFeed(event.eventId, "schedule");
+    }
+    return HttpResponse.json(toDetail(event));
+  }),
+  /** Same days at new dates (#916). The mock moves the period and the setup; answers stay as stored. */
+  http.post("/api/v1/operator/events/:eventId/shift-dates", async ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const body = await readJson(request);
+    operatorRequests.push({ method: "POST", url: new URL(request.url).pathname, body });
+    const event = eventById(String(params.eventId));
+    if (!event) return problem(404, "RESOURCE_NOT_FOUND");
+    const perms = permissionsFor(event.eventId, operator.userId, operator.userId);
+    if ("status" in perms) return problem(perms.status, perms.code);
+    if (!perms.effective.includes("EVENT_UPDATE")) return problem(403, "FORBIDDEN");
+    if (!isRecord(body) || !isDate(body.startDate)) return problem(400, "VALIDATION_FAILED", { errors: [{ field: "startDate" }] });
+    if (event.lifecycleStatus === "ENDED") return problem(409, "EVENT_ENDED");
+    if (event.lifecycleStatus === "ARCHIVED") return problem(409, "EVENT_ARCHIVED");
+    if (!event.startDate || !event.endDate) return problem(409, "EVENT_PERIOD_LOCKED", { reason: "NO_PERIOD" });
+    const length = eventDays(event.startDate, event.endDate);
+    if (body.startDate !== event.startDate) {
+      const checkedIn = checkedInCount(event.eventId);
+      if (checkedIn > 0 && body.confirmCheckInReset !== true) {
+        return problem(409, "CONFIRMATION_REQUIRED", { checkedInCount: checkedIn });
+      }
+      cancelAllCheckIns(event.eventId, operator.userId, "행사 날짜 변경");
+      // DEC-111 §7, like DraftReturn: an ACTIVE event whose first day moves past today goes back to DRAFT.
+      if (event.lifecycleStatus === "ACTIVE" && body.startDate > seoulToday()) {
+        setLifecycle(event.eventId, "DRAFT", event.lifecycleVersion + 1);
+      }
+      event.startDate = body.startDate;
+      event.endDate = new Date(Date.parse(body.startDate) + (length - 1) * 86_400_000).toISOString().slice(0, 10);
+      followEventPeriod(event.eventId);
+      bumpFeed(event.eventId, "home");
       bumpFeed(event.eventId, "schedule");
     }
     return HttpResponse.json(toDetail(event));
@@ -242,4 +377,17 @@ async function readJson(request: Request): Promise<unknown> {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Trash, restore and the trash list are for an active organization OWNER or ADMIN only (#888). */
+function refuseNonAdmin(userId: string, spaceId: string) {
+  const role = spacesFor(userId).find((space) => space.spaceId === spaceId)?.role;
+  if (!role) return problem(404, "RESOURCE_NOT_FOUND");
+  if (role !== "OWNER" && role !== "ADMIN") return problem(403, "FORBIDDEN");
+  return undefined;
+}
+
+/** Today in Korea, `YYYY-MM-DD`. */
+function seoulToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }

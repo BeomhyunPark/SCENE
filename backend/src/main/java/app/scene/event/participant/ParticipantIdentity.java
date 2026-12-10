@@ -3,7 +3,7 @@ package app.scene.event.participant;
 import java.util.UUID;
 
 /**
- * One participant for sign-in and re-submit (DEC-078, DEC-111). {@code kakaoUserId} is the Kakao
+ * One participant for sign-in and re-submit (DEC-078, DEC-120). {@code kakaoUserId} is the Kakao
  * member number of a participant who applied with Kakao; {@code birthDateHash} is the bcrypt hash
  * of the exception path. Neither leaves the server. {@code applicationId} is the current {@code
  * SUBMITTED} application, or null.

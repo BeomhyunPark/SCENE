@@ -53,7 +53,9 @@
 | Token | Light | Dark | Use |
 |---|---|---|---|
 | `border/default` | #DAE2E4 | #374246 | Hairlines, card borders, **read-only** fields (also SF, for 1px dividers) |
-| `border/control` | #6F8185 | #7A8D92 | **Every interactive outline at rest** (see rules) |
+| `border/control` | #6F8185 | #7A8D92 | No longer used by any component (2026-12-10, #913). Kept as a token. |
+| `border/field` | #C9D3D6 | #4D5D61 | Resting outline of text inputs, textareas, selects, steppers and chips (2026-12-10, #913) |
+| `border/field-hover` | #9FB0B4 | #71858A | Hover outline of selects; resting outline of unchecked checkbox and radio and the off switch track, whose border is their only edge (2026-12-10, #913) |
 | `border/strong` | #6F8185 | #71858A | Non-interactive strong dividers and drop-zone rest borders only |
 | `border/selected` | #0E6A7A | #4DB3C3 | Selected outline, active tab underline |
 | `border/raised` | #DAE2E4 | #4E5D62 | Popover border (kept in Dark) |
@@ -137,7 +139,7 @@ There are no `raised-md` or `shadow/overlay` tokens.
 | Rule | Detail |
 |---|---|
 | **Parent-surface rule** | An element on the canvas uses `bg/surface`. An element on a surface uses `bg/subtle`. `bg/canvas` is only for page backgrounds. A borderless pill on the canvas gets `bg/surface` plus a `border/default` stroke. |
-| **Interactive outlines** | At rest, every interactive outline uses `border/control`: inputs, selects, steppers, chips, Secondary and row buttons. Read-only display fields keep `border/default`, so you can see they can't be edited. `border/strong` is only for non-interactive strong dividers and the resting border of drop zones. When a border is the only edge of an interactive or draggable element (for example participant cards or picker options), use `border/control`, because `border/default` is under 3:1 in Dark. Danger popovers use `danger/fg` on the stroke. Static dividers and card edges that also have a surface step stay on `border/default`. Toggle slots (for example the partial-attendance slot selector) use `border/control` on each slot; the group frame stays on `border/default`. |
+| **Interactive outlines** | **Changed 2026-12-10 (사용자 결정, #913):** at rest, text inputs, textareas, selects, steppers and chips use the lighter `border/field`; Secondary buttons use `border/button` (§4.1). Unchecked checkbox and radio outlines and the off switch track use one step darker `border/field-hover`, because their border is their only edge and `border/field` fades on white. Focus, selected and error outlines are unchanged. Read-only display fields keep `border/default`. Because `border/default` is now close to `border/field`, a read-only field also needs a fill (`bg/subtle` or `bg/canvas`) to read as not editable. All read-only display fields use `border/default` + `bg/subtle`: the 참가자 입구 read-only inputs, the 운영 서랍 values and the address box `event-home__address` (#913). `border/strong` is only for non-interactive strong dividers and the resting border of drop zones. When a border is the only edge of an interactive or draggable element (for example participant cards or picker options), use `border/control`, because `border/default` is under 3:1 in Dark. Danger popovers use `danger/fg` on the stroke. Static dividers and card edges that also have a surface step stay on `border/default`. Toggle slots (for example the partial-attendance slot selector) use `border/control` on each slot; the group frame stays on `border/default`. |
 | **Dark primary buttons** | Dark text (`text/on-accent` #05252B) on light teal (#4DB3C3). **This is intended.** |
 | `text/disabled` | Only on disabled controls (2.51:1 on white). Placeholders use `text/tertiary`. |
 | `text/on-danger` | On solid danger fills. Don't reuse `text/on-accent`. |
@@ -197,7 +199,7 @@ There are no `raised-md` or `shadow/overlay` tokens.
 
 **Measured:** radius 8 everywhere. Padding and gap: 48 → 10/18, gap 8, `SCENE/Label/L` · 40 → 10/16, gap 8, `SCENE/Label/M` · 32 → 6/12, gap 6, `SCENE/Label/M`. Icon only is square with padding 0.
 
-**Code differs from the master on size 48 (2026-11-25):** the label is `--scene-body-l-strong` (Medium 16/24), not `SCENE/Label/L` 18, after the owner reported 18px button text as too large. The Venture library button (`2yztLB533ohOebuAKuwZr0`) is also 18 at 48 (Extra Large) and 16 at 40 (Large), 14 at 37, 12 at 32; SCENE keeps 14 at 40/32. Chips and filter chips (공지 발행/초안/보관, 받는 사람) use `SCENE/Label/M` 14 at a 32px visual height with a 40px touch area; the product chips on TL01 use 11–12.
+**Code differs from the master on size 48 (2026-11-25, superseded on 2026-12-10 by the Bold 700 and control size rules above):** the label was `--scene-body-l-strong` (Medium 16/24), not `SCENE/Label/L` 18, after the owner reported 18px button text as too large. The Venture library button (`2yztLB533ohOebuAKuwZr0`) is also 18 at 48 (Extra Large) and 16 at 40 (Large), 14 at 37, 12 at 32; SCENE keeps 14 at 40/32. Chips and filter chips (공지 발행/초안/보관, 받는 사람) use `SCENE/Label/M` 14 at a 32px visual height with a 40px touch area; the product chips on TL01 use 11–12.
 
 | Type | Default | Hover | Pressed | Disabled | Selected (icon) |
 |---|---|---|---|---|---|
@@ -207,6 +209,20 @@ There are no `raised-md` or `shadow/overlay` tokens.
 | Danger | `danger/fg` + `text/on-danger` | `danger-hover` | `danger-pressed` | as Primary | – |
 | Danger Outline | `bg/surface`, `danger/fg` stroke + label | `danger/bg` | `danger/bg` | `bg/surface`, `border/default`, `text/disabled` | – |
 
+**Buttons changed in code and in the Figma master together (2026-12-10 사용자 결정, #913).** The owner found the dark-grey Secondary outline heavy and the button heights uneven, compared overrides on the running app and chose A-2 (teal accent) everywhere plus A-3 (tool bundle) on the 참가 현황 toolbar only. The Figma master (560:3875) was updated the same day (2026-12-10) to match; token names below are the Figma variable names.
+- **Height: two control heights only (2026-12-10 사용자 결정, #913).** `--scene-control-height` 32 and `--scene-control-height-s` 28 in `tokens.css`; see the control size rule below. `Button size` keeps its values: 48 and 40 draw 32 (the base), 32 draws 28. Height comes from `height`/`min-height` only, no vertical padding, so `Button`, `IconButton` and `Select` line up (the old master padding made code buttons 43 and 35 tall — e.g. 준비 업무 `‹ 오늘 ›`). Horizontal padding: 32 → 12, 28 → 10.
+- **Minimum width:** 56 at 32, 48 at 28, so one-word labels (저장, 삭제) are not narrow pills. Icon-only buttons stay square (32×32, 28×28).
+- **Label Bold 700:** `--scene-body-m-strong` (14/21, SCENE/Body/M-Strong) at every size, instead of Medium 500. The comparison mock-up said 600, but only Noto Sans KR 400/500/700 are loaded, so what the owner saw and chose was 700.
+- **Secondary:** border `border/button` (light teal, not `border/control`), shadow `0 1px 2px shadow/button`, icon `accent`, label `text/primary`. Hover: border `border/selected` + fill `bg/button-hover`; Pressed: `border/selected` + `bg/brand-subtle`. Disabled drops the shadow. `IconButton` Secondary is the same.
+- **Primary** adds `0 1px 3px shadow/button-primary` when enabled. **Danger Outline** uses `border/button-danger` (light red) with a light shadow; Hover keeps the `danger/fg` stroke.
+- **Inputs, selects and chips:** resting outline `border/field` (lighter than `border/control`), select Hover `border/field-hover`, select radius 8 (참가 현황 필터 패널 included, 40px). Unchecked checkbox, radio and the off switch use `border/field-hover` (§2 Interactive outlines).
+- **Spreadsheet toolbar** tools are 28 with radius 8 like other dense controls.
+- **Chips** keep radius 999; `chip/default-border` = `border/field` values, `chip/hover-border` = `accent`.
+- **Tool bundle (`ButtonGroup`)** on the 참가 현황 toolbar only: see `docs/design/button-icons.md`.
+- Tokens (light / dark): `border/button` #B7D3D8 / #3F6168, `bg/button-hover` #F1F8F9 / #1E3338, `border/button-danger` #F0B8B2 / #7A3530, `border/field` #C9D3D6 / #4D5D61, `border/field-hover` #9FB0B4 / #71858A, `shadow/button` 14 106 122 @10% / black 30%, `shadow/button-primary` 8 70 82 @35% / black 45%, `shadow/button-danger` 11 26 30 @6% / black 30%. `border/field*` and `shadow/*` are code names not yet in Figma. In dark the teal-tinted shadows would vanish on the dark canvas, so the three shadows use black at 30–45% like the other dark shadow tokens. Dark borders are lighter than `border/default` (#374246) so the outline stays visible on `bg/surface`.
+
+The Secondary and Danger Outline rows in the table below are the earlier master; the code and the 2026-12-10 master follow the list above.
+
 **Destructive rule:** the final confirm of a destructive action in a dialog (삭제, 나가기 confirm and the like) is `danger` (filled, `text/on-danger`). `danger-outline` is for non-final or secondary destructive actions.
 
 Secondary Pressed uses `border/control`, following the outline rule in §2. The Figma master variants were rebound from `border/strong` on 2026-10-08.
@@ -214,8 +230,19 @@ Secondary Pressed uses `border/control`, following the outline rule in §2. The 
 **States with no design:** Hover, Pressed, Focus and Loading on size-32 Label buttons, and Hover, Focus and Loading on Icon-only buttons. **Derive them from the same Type's size-40 state:** same bg, border and text tokens; focus ring `focus/ring` 2px with a 2px offset; Loading replaces the label or icon with the spinner and keeps the button width.
 
 **Layout rules**
-- **Sizes:** 48 on mobile, 40 on desktop and in all dialog footers, 32 in dense tables and toolbars. Mobile back '‹' buttons are 44×48 Tertiary.
-- **Dialogs:** 32px padding (24 on mobile), left-aligned title and body, right-aligned footer with a 12px gap. Mobile footers stack full-width at 48.
+- **Control size rule (2026-12-10 사용자 결정, #913) — one rule on every screen (operator, 현장, public, participant; desktop and phone). The base was 36 for a moment and was lowered to 32 the same day:**
+
+  | Token | Value | Where |
+  | --- | --- | --- |
+  | `--scene-control-height` | 32px | Every button (primary, secondary, danger, text), icon button, text input, search field, select, stepper, date field |
+  | `--scene-control-height-s` | 28px | Dense spots: buttons inside table and list rows, chips and filter chips, the inner cells of 월/목록 and the row-density toggle, spreadsheet toolbar, 조 card menu |
+  | `--scene-control-radius` | 8px | Radius (chips 999) |
+
+  No other heights: the former 48 (phones, `block`, 공지 쓰기, 일정 상세), 52 (현장 운영 search and QR), 50 (참가자 입구), 44 and 43 are gone; `block` only fills the width on a phone. Controls side by side in one row are the same height. To change the size, edit the token line in `tokens.css`. Label 14px Bold 700; side padding about 12px; minimum width 56 (28: 48). Section-header buttons such as 숙소 자동 배정·방 추가 and 조 편성 조장 정하기·조 추가 stay small (28) by the owner's choice, and the buttons beside them in that row are 28 too.
+  **Touch:** the visible size stays the same on a phone; under `@media (pointer: coarse)` buttons and selects extend their hit area 4px up and down with an invisible `::after` (chips by 4px too, so rows 8px apart do not overlap; icon buttons keep their 44px area).
+  **Not covered:** textarea, the checkbox/radio/switch glyphs, table cells, tab bars, the sidebar and bottom navigation, card-type choices (일정표 day cards), inline title editors (업무 제목), the sheet formula bar, and the public landing hero button (`PublicHome`, pinned by its own test). Measured before/after in `docs/captures/913-button-unify/audit.md`.
+- **Sizes (superseded 2026-12-10 by the rule above):** dialog footers use the same 32.
+- **Dialogs:** 32px padding (24 on mobile), left-aligned title and body, right-aligned footer with a 12px gap. Mobile footers stack full-width (control height 32, #913).
 - **3-button footer:** primary on the right, secondary to its left, the tertiary text action on the left, with a spacer between (e.g. 638:36465, 816:44664).
 - **Icon-only buttons need an `aria-label`.** Never ship the master default '버튼'. Names already used: 조 메뉴, 이전 달 / 다음 달, 이전 페이지 / 다음 페이지, 닫기.
 - **Selected** is a persistent open or active state (e.g. column menu open, 1799:87479); **Pressed** is transient press feedback.

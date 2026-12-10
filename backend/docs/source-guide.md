@@ -92,7 +92,7 @@ event 를 identity, space, common 이 import 하면 안 된다
 
 테이블 이름은 `event_users`다. Java 저장 코드는 `app.scene.space`에 있다. `event`가 `space`를 호출하고, `space`는 `event`를 import하지 않기 때문이다. 운영자 목록 HTTP는 `event/operator/EventOperatorController`에 있고, 그 컨트롤러가 `space`의 저장소를 쓴다.
 
-담당자를 비우는 코드도 `space/TaskAssigneeRepository`에 있다. 이 저장소는 `tasks.assignee_user_id`만 지운다. 업무의 생성과 수정은 `event/task`다.
+담당자를 비우는 코드도 `space/TaskAssigneeRepository`에 있다. 이 저장소는 `task_assignees`에서 그 사람의 행만 지운다(#834). 업무의 생성과 수정은 `event/task`다.
 
 ## 파일 이름
 

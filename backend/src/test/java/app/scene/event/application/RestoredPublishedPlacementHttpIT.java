@@ -13,6 +13,7 @@ import app.scene.event.audience.Audience;
 import app.scene.event.audience.AudienceType;
 import app.scene.event.audience.ParticipantAudience;
 import app.scene.support.CheckIns;
+import app.scene.support.MovableClock;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
@@ -21,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,7 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
  * publication tells them nothing unless they were placed again.
  */
 @SpringBootTest
-@Import(PostgresTestcontainer.class)
+@Import({PostgresTestcontainer.class, MovableClock.Config.class})
 class RestoredPublishedPlacementHttpIT {
 
   private static final String OPERATOR_COOKIE = "SCENE_SESSION";
@@ -73,12 +75,15 @@ class RestoredPublishedPlacementHttpIT {
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
+  @Autowired MovableClock clock;
   @Autowired ParticipantAudience audience;
 
   MockMvc mvc;
 
   @BeforeEach
   void mockMvc() {
+    // Check-in opens on the first event day (#901): the tests run on 2027-01-22, the event's.
+    clock.travelTo(MovableClock.startOf(LocalDate.of(2027, 1, 22)));
     mvc =
         MockMvcBuilders.webAppContextSetup(context)
             .addFilters(
@@ -92,6 +97,11 @@ class RestoredPublishedPlacementHttpIT {
    * Operator restore of a leader the operator had already moved out of the working copy before the
    * withdraw, so no group history row was written for the withdraw.
    */
+  @AfterEach
+  void realClock() {
+    clock.reset();
+  }
+
   @Test
   void restoredLeaderIsUnassignedAndNotALeaderUntilTheNextPublication() throws Exception {
     Form form = openForm("복구 owner");
@@ -119,6 +129,14 @@ class RestoredPublishedPlacementHttpIT {
     ok(form.owner(post(restorePath(form, narae)), null));
     assertThat(feed(form, "groups")).isEqualTo(groupsFeed + 1);
     Cookie naraeSession = signIn(form, "나래", 2);
+    // The withdraw cancelled the arrival check-in and the restore does not bring it back (#915),
+    // so the card waits for the check-in (DEC-110) until the desk checks the person in again.
+    assertThat(
+            json.readTree(ok(get("/api/v1/participant/group").cookie(naraeSession)))
+                .get("status")
+                .asString())
+        .isEqualTo("BEFORE_CHECK_IN");
+    CheckIns.arrive(jdbc, form.spaceId, form.eventId, narae.participantId);
 
     // Participant: the group card, member detail and the LEADERS audience.
     JsonNode card = json.readTree(ok(get("/api/v1/participant/group").cookie(naraeSession)));
@@ -493,12 +511,12 @@ class RestoredPublishedPlacementHttpIT {
     String formId =
         json.readTree(created(write(post(forms), owner, "{}"))).get("formId").asString();
     ok(write(put(forms + "/" + formId + "/setup"), owner, SETUP));
-    ok(
-        write(
-            post("/api/v1/operator/events/" + eventId + "/activate"),
-            owner,
-            "{\"expectedLifecycleVersion\":0}"));
     ok(write(patch(forms + "/" + formId), owner, "{\"acceptingApplications\":true}"));
+    // These cases check people in, which needs an ACTIVE event; opening no longer starts it
+    // (DEC-111), so the event is put where the old activate left it.
+    jdbc.update(
+        "UPDATE events SET lifecycle_status = 'ACTIVE', lifecycle_version = 1 WHERE id = ?",
+        eventId);
     JsonNode detail = json.readTree(ok(get(forms + "/" + formId).cookie(owner)));
     return new Form(spaceId, eventId, formId, owner, detail);
   }

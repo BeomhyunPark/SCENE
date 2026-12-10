@@ -54,7 +54,7 @@
 
 ## 3. Participant Access
 
-현 기준은 [DEC-111](../product/PRODUCT_DECISIONS.md)(2026-12-08)이다. DEC-078(이름·전화번호·숫자 6자리)의 본인 확인 방식을 바꿨고, 세션·revision·잠금 숫자는 DEC-078을 잇는다. 계약은 [backend/docs/api.md](../../backend/docs/api.md)의 카카오 로그인·참가자 세션 절이다.
+현 기준은 [DEC-120](../product/PRODUCT_DECISIONS.md)(2026-12-08)이다. DEC-078(이름·전화번호·숫자 6자리)의 본인 확인 방식을 바꿨고, 세션·revision·잠금 숫자는 DEC-078을 잇는다. 계약은 [backend/docs/api.md](../../backend/docs/api.md)의 카카오 로그인·참가자 세션 절이다.
 
 - 참가자는 **카카오 로그인**(OpenID Connect 인가 코드 방식)으로 신청하고 들어온다. 카카오에서는 회원번호(ID 토큰 `sub`)만 받고, access·refresh token은 저장하지 않는다. `state`(쿠키 `SCENE_KAKAO_STATE`와 같은 값인지 확인)와 `nonce`로 다른 브라우저에서 시작한 로그인과 되풀이를 막고, ID 토큰은 카카오 JWKS 서명·`iss`·`aud`·`exp`·`nonce`를 검사한다. 코드 교환에는 client secret을 쓴다. 카카오 응답 본문은 화면·로그에 남기지 않는다.
 - 카카오 회원번호는 `participants.kakao_user_id`에 저장하고 행사별 유일 제약을 둔다(카카오 계정 하나 = 참가자 한 명). 운영자 화면·CSV·로그·audit·참가자 응답에 나오지 않는다.
@@ -203,6 +203,14 @@ ENDED는 조회·정산·회고·후속 업무·후속 공지·감사 가능한 
 - ARCHIVED는 운영 편집 읽기 전용이지만 개인정보 정리와 허용된 Export는 가능하다.
 - 기기 임시 변경은 계정+기기 범위로 두고 로그아웃·권한 회수 시 삭제한다.
 - 미정: 데이터 종류별 보존기간, 삭제 유예기간, 백업 소멸기간, Export 파일 수명, 기기 임시 데이터 최대 보관기간, 미성년·보호자 처리 기준.
+
+## 2026-12-10 행사 후 참가자 개인정보 삭제 (DEC-113, #12 J12)
+
+- DEC-061 "개인정보 정리"의 첫 구현. `ENDED`·`ARCHIVED` 행사에서 Event OWNER(인계 끝나지 않은)·Space OWNER만, 행사 이름을 입력해 실행한다.
+- 처리 방식은 `delete`: 참가자와 사람에 붙은 행(답·메모·체크인·조/방 배정·연락처 열람 기록·알림·세션·명단 시트)을 한 트랜잭션에서 지운다. 가명 처리로 남기지 않는다.
+- 남는 것은 비식별 운영 기록과 익명 숫자(인원·도착·조·방·끼니별 식수)뿐이다. 실행 기록은 `event_privacy_cleanups`와 audit `EVENT_PRIVACY_CLEANED`(사람 수·행 수만).
+- 백업: 지운 데이터는 암호화 백업 보관 기간(`BACKUP_KEEP_DAYS`, 기본 30일) 동안 백업 안에 남는다. 복구 뒤에는 `event_privacy_cleanups`를 삭제 원장으로 써서 서비스 재개 전에 다시 지운다.
+- 카카오 로그인(#822)이 참가자 식별자를 저장하면 삭제 대상에 넣는다.
 
 ## 2026-10-02 개인별 권한 (현 결정, DEC-029 정합)
 

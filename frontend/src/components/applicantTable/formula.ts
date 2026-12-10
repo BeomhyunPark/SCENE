@@ -1,11 +1,13 @@
 /**
  * Formulas of the 참가 현황 sheet (#509). A small spreadsheet language in A1 notation: numbers,
  * "text", TRUE/FALSE, cell refs (A1, $A$1), ranges (A1:B9) and whole columns (C:C), the operators
- * + - * / ^ & = <> < > <= >= and unary -, %, and the functions in FUNCTIONS. Evaluation goes
- * through a resolver, so this file knows nothing about applicants.
+ * + - * / ^ & = <> < > <= >= and unary -, %, and the functions in FUNCTIONS. A reference may name
+ * another tab (#855): 참가자!C:C, '차량 배정'!A1:B9. Evaluation goes through a resolver, so this file
+ * knows nothing about applicants or tabs. UNIQUE (#869) returns a list that spills down from its
+ * cell (`spills`, `evaluateAll`); the sheet places it.
  */
 
-export type ErrorValue = { error: "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#N/A" | "#NUM!" | "#CIRC!" | "#ERROR!" };
+export type ErrorValue = { error: "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#N/A" | "#NUM!" | "#CIRC!" | "#ERROR!" | "#SPILL!" };
 export type Scalar = number | string | boolean | null | ErrorValue;
 export type Value = Scalar | Scalar[][];
 
@@ -44,8 +46,8 @@ type Token =
   | { t: "num"; v: number }
   | { t: "str"; v: string }
   | { t: "bool"; v: boolean }
-  | { t: "ref"; col: number; row: number; absCol: boolean; absRow: boolean; text: string }
-  | { t: "colref"; col: number; absCol: boolean; text: string }
+  | { t: "ref"; col: number; row: number; absCol: boolean; absRow: boolean; text: string; sheet?: string; prefix: string }
+  | { t: "colref"; col: number; absCol: boolean; text: string; sheet?: string; prefix: string }
   | { t: "err"; v: ErrorValue["error"] }
   | { t: "name"; v: string }
   | { t: "op"; v: string }
@@ -57,6 +59,15 @@ type Token =
 const REF = /^(\$?)([A-Za-z]{1,3})(\$?)([0-9]+)(?![A-Za-z0-9_(])/;
 const COLREF = /^(\$?)([A-Za-z]{1,3})(?=\s*:\s*\$?[A-Za-z]{1,3}(?![A-Za-z0-9]))/;
 const COLREF_END = /^(\$?)([A-Za-z]{1,3})(?![A-Za-z0-9_(])/;
+/** A tab name before a reference: 'any name'! or a plain name!. */
+const SHEET = /^(?:'((?:[^']|'')+)'|([A-Za-z_가-힣][A-Za-z0-9_.가-힣]*))!/;
+const PLAIN_SHEET = /^[A-Za-z_가-힣][A-Za-z0-9_.가-힣]*$/;
+
+/** A tab name as a formula writes it: quoted unless it is a plain name that cannot be read as a cell. */
+export function quoteSheet(name: string): string {
+  if (PLAIN_SHEET.test(name) && !/^[A-Za-z]{1,3}[0-9]+$/.test(name) && !/^(TRUE|FALSE)$/i.test(name)) return name;
+  return `'${name.replace(/'/g, "''")}'`;
+}
 
 /** Tokens of the text after "=". Keeps source spans so refs can be rewritten in place. */
 export function tokenize(source: string): { tokens: Token[]; spans: [number, number][] } {
@@ -101,18 +112,30 @@ export function tokenize(source: string): { tokens: Token[]; spans: [number, num
       continue;
     }
     if (ch === "#") {
-      const match = /^#(?:DIV\/0!|VALUE!|REF!|NAME\?|N\/A|NUM!|CIRC!|ERROR!)/.exec(source.slice(i));
+      const match = /^#(?:DIV\/0!|VALUE!|REF!|NAME\?|N\/A|NUM!|CIRC!|ERROR!|SPILL!)/.exec(source.slice(i));
       if (!match) throw new SyntaxError("error literal");
       i += match[0].length;
       push({ t: "err", v: match[0] as ErrorValue["error"] }, start);
       continue;
     }
-    const rest = source.slice(i);
+    let rest = source.slice(i);
+    // A tab name belongs to the reference after it; the end of a range inherits it.
+    let sheet: string | undefined;
+    let prefix = "";
+    const named = SHEET.exec(rest);
+    if (named) {
+      sheet = named[1] !== undefined ? named[1].replace(/''/g, "'") : named[2];
+      prefix = named[0];
+      rest = rest.slice(prefix.length);
+    } else {
+      const before = tokens[tokens.length - 2];
+      if (tokens[tokens.length - 1]?.t === ":" && (before?.t === "ref" || before?.t === "colref")) sheet = before.sheet;
+    }
     const ref = REF.exec(rest);
     if (ref) {
-      i += ref[0].length;
+      i += prefix.length + ref[0].length;
       push(
-        { t: "ref", col: columnIndex(ref[2]), row: Number(ref[4]) - 1, absCol: ref[1] === "$", absRow: ref[3] === "$", text: ref[0] },
+        { t: "ref", col: columnIndex(ref[2]), row: Number(ref[4]) - 1, absCol: ref[1] === "$", absRow: ref[3] === "$", text: ref[0], sheet, prefix },
         start,
       );
       continue;
@@ -120,10 +143,11 @@ export function tokenize(source: string): { tokens: Token[]; spans: [number, num
     const previousColon = tokens.length > 0 && tokens[tokens.length - 1].t === ":" && tokens[tokens.length - 2]?.t === "colref";
     const colref = COLREF.exec(rest) ?? (previousColon ? COLREF_END.exec(rest) : null);
     if (colref) {
-      i += colref[0].length;
-      push({ t: "colref", col: columnIndex(colref[2]), absCol: colref[1] === "$", text: colref[0] }, start);
+      i += prefix.length + colref[0].length;
+      push({ t: "colref", col: columnIndex(colref[2]), absCol: colref[1] === "$", text: colref[0], sheet, prefix }, start);
       continue;
     }
+    if (named) throw new SyntaxError("sheet reference");
     if (/[A-Za-z_가-힣]/.test(ch)) {
       const match = /^[A-Za-z_가-힣][A-Za-z0-9_.가-힣]*/.exec(rest)!;
       i += match[0].length;
@@ -157,12 +181,14 @@ export function tokenize(source: string): { tokens: Token[]; spans: [number, num
 
 export type Node =
   | { k: "lit"; v: Scalar }
-  | { k: "ref"; col: number; row: number }
-  | { k: "range"; c1: number; r1: number; c2: number; r2: number }
-  | { k: "cols"; c1: number; c2: number }
+  | { k: "ref"; col: number; row: number; sheet?: string }
+  | { k: "range"; c1: number; r1: number; c2: number; r2: number; sheet?: string }
+  | { k: "cols"; c1: number; c2: number; sheet?: string }
   | { k: "un"; op: string; a: Node }
   | { k: "bin"; op: string; a: Node; b: Node }
   | { k: "call"; name: string; args: Node[] };
+
+const sameSheet = (a: string | undefined, b: string | undefined) => (a ?? "").toLowerCase() === (b ?? "").toLowerCase();
 
 const PRECEDENCE: Record<string, number> = { "=": 1, "<>": 1, "<": 1, ">": 1, "<=": 1, ">=": 1, "&": 2, "+": 3, "-": 3, "*": 4, "/": 4, "^": 5 };
 
@@ -188,16 +214,16 @@ export function parse(source: string): Node {
         if (peek()?.t === ":") {
           next();
           const end = next();
-          if (end?.t !== "ref") throw new SyntaxError("range");
-          return { k: "range", c1: Math.min(token.col, end.col), r1: Math.min(token.row, end.row), c2: Math.max(token.col, end.col), r2: Math.max(token.row, end.row) };
+          if (end?.t !== "ref" || !sameSheet(token.sheet, end.sheet)) throw new SyntaxError("range");
+          return { k: "range", c1: Math.min(token.col, end.col), r1: Math.min(token.row, end.row), c2: Math.max(token.col, end.col), r2: Math.max(token.row, end.row), sheet: token.sheet };
         }
-        return { k: "ref", col: token.col, row: token.row };
+        return { k: "ref", col: token.col, row: token.row, sheet: token.sheet };
       }
       case "colref": {
         if (next()?.t !== ":") throw new SyntaxError("column range");
         const end = next();
-        if (end?.t !== "colref") throw new SyntaxError("column range");
-        return { k: "cols", c1: Math.min(token.col, end.col), c2: Math.max(token.col, end.col) };
+        if (end?.t !== "colref" || !sameSheet(token.sheet, end.sheet)) throw new SyntaxError("column range");
+        return { k: "cols", c1: Math.min(token.col, end.col), c2: Math.max(token.col, end.col), sheet: token.sheet };
       }
       case "name": {
         if (peek()?.t !== "(") return { k: "lit", v: err("#NAME?") };
@@ -269,7 +295,15 @@ export type Resolver = {
   cell: (col: number, row: number, inRange?: boolean) => Scalar;
   rowCount: number;
   colCount: number;
+  /** Another tab by the name a formula wrote; null when there is no such tab (#REF!). */
+  sheet?: (name: string) => Resolver | null;
 };
+
+/** The resolver a reference reads: its own, or the tab it names. */
+function on(node: { sheet?: string }, resolver: Resolver): Resolver | ErrorValue {
+  if (node.sheet === undefined) return resolver;
+  return resolver.sheet?.(node.sheet) ?? err("#REF!");
+}
 
 export function evaluate(source: string, resolver: Resolver): Scalar {
   let node: Node;
@@ -288,6 +322,42 @@ export function evaluate(source: string, resolver: Resolver): Scalar {
   }
 }
 
+/**
+ * The whole result of a formula, a list included (#869): what a spilling cell lays out from itself
+ * downwards. A parse error is #ERROR!, as in `evaluate`.
+ */
+export function evaluateAll(source: string, resolver: Resolver): Value {
+  let node: Node;
+  try {
+    node = parse(source);
+  } catch {
+    return err("#ERROR!");
+  }
+  try {
+    return run(node, resolver);
+  } catch (thrown) {
+    if (isError(thrown)) return thrown;
+    return err("#ERROR!");
+  }
+}
+
+/** Functions whose list result spills from their cell when the formula is that call (#869). */
+export const SPILLING = new Set(["UNIQUE"]);
+
+/** Whether the formula (the text after "=") is a spilling call, such as =UNIQUE(참가자!H:H). */
+export function spills(source: string): boolean {
+  if (!/UNIQUE\s*\(/i.test(source)) return false;
+  try {
+    const node = parse(source);
+    return node.k === "call" && SPILLING.has(node.name);
+  } catch {
+    return false;
+  }
+}
+
+/** Case-insensitive key of a value, as COUNTIF compares text. */
+const uniqueKey = (value: Scalar) => (typeof value === "number" ? `n:${value}` : `t:${toText(value).trim().toLowerCase()}`);
+
 function grid(resolver: Resolver, c1: number, r1: number, c2: number, r2: number): Scalar[][] {
   const out: Scalar[][] = [];
   for (let r = r1; r <= Math.min(r2, resolver.rowCount - 1); r++) {
@@ -302,13 +372,20 @@ function run(node: Node, resolver: Resolver): Value {
   switch (node.k) {
     case "lit":
       return node.v;
-    case "ref":
-      if (node.col >= resolver.colCount || node.row >= resolver.rowCount) return err("#REF!");
-      return resolver.cell(node.col, node.row);
-    case "range":
-      return grid(resolver, node.c1, node.r1, node.c2, node.r2);
-    case "cols":
-      return grid(resolver, node.c1, 0, node.c2, resolver.rowCount - 1);
+    case "ref": {
+      const target = on(node, resolver);
+      if (isError(target)) return target;
+      if (node.col >= target.colCount || node.row >= target.rowCount) return err("#REF!");
+      return target.cell(node.col, node.row);
+    }
+    case "range": {
+      const target = on(node, resolver);
+      return isError(target) ? target : grid(target, node.c1, node.r1, node.c2, node.r2);
+    }
+    case "cols": {
+      const target = on(node, resolver);
+      return isError(target) ? target : grid(target, node.c1, 0, node.c2, target.rowCount - 1);
+    }
     case "un": {
       const a = scalar(run(node.a, resolver));
       if (isError(a)) return a;
@@ -714,6 +791,27 @@ export const FUNCTIONS: Record<string, Fn> = {
     const value = table.length === 1 && args[2] === undefined ? line?.[r - 1] : line?.[c - 1];
     return value === undefined ? err("#REF!") : value;
   },
+  /**
+   * The different rows of a range, blanks left out, in the order they first appear (#869). Text is
+   * compared as COUNTIF does (case and outer spaces ignored), so each listed value counts the same
+   * cells as =COUNTIF(range, value). A formula that is this call spills its rows down the sheet.
+   */
+  UNIQUE: (args, resolver) => {
+    if (args.length !== 1) return err("#N/A");
+    const cells = range(args[0], resolver);
+    const seen = new Set<string>();
+    const out: Scalar[][] = [];
+    for (const line of cells) {
+      const error = line.find(isError);
+      if (error) return error;
+      if (line.every((value) => value === null || toText(value).trim() === "")) continue;
+      const key = line.map(uniqueKey).join("\u0000");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(line.map((value) => (typeof value === "string" ? value.trim() : value)));
+    }
+    return out.length === 0 ? [[null]] : out;
+  },
   XLOOKUP: (args, resolver) => {
     const key = arg(args, 0, resolver);
     const look = range(args[1], resolver).flat();
@@ -731,12 +829,13 @@ export const FUNCTION_NAMES = Object.keys(FUNCTIONS).sort();
 /**
  * Rewrites every reference of `source` (the text after "=") with `map`. Used to move a formula with
  * the fill handle and to turn A1 text into stored ids and back. `map` returns the new text of a
- * reference, or null for #REF!.
+ * reference, or null for #REF!. `sheet` is the tab the reference names (also the inherited one at
+ * the end of a range); `prefix` is the tab text written before it ("" when inherited or none), which
+ * the new text replaces too.
  */
-export function rewriteRefs(
-  source: string,
-  map: (ref: { col: number; row: number | null; absCol: boolean; absRow: boolean }) => string | null,
-): string {
+export type RefParts = { col: number; row: number | null; absCol: boolean; absRow: boolean; sheet: string | null; prefix: string };
+
+export function rewriteRefs(source: string, map: (ref: RefParts) => string | null): string {
   let tokens: Token[];
   let spans: [number, number][];
   try {
@@ -749,10 +848,11 @@ export function rewriteRefs(
   tokens.forEach((token, index) => {
     if (token.t !== "ref" && token.t !== "colref") return;
     const [start, end] = spans[index];
+    const sheet = token.sheet ?? null;
     const replaced =
       token.t === "ref"
-        ? map({ col: token.col, row: token.row, absCol: token.absCol, absRow: token.absRow })
-        : map({ col: token.col, row: null, absCol: token.absCol, absRow: false });
+        ? map({ col: token.col, row: token.row, absCol: token.absCol, absRow: token.absRow, sheet, prefix: token.prefix })
+        : map({ col: token.col, row: null, absCol: token.absCol, absRow: false, sheet, prefix: token.prefix });
     out += source.slice(last, start) + (replaced ?? "#REF!");
     last = end;
   });
@@ -764,13 +864,124 @@ export function shiftFormula(formula: string, dCol: number, dRow: number): strin
   if (!formula.startsWith("=")) return formula;
   return (
     "=" +
-    rewriteRefs(formula.slice(1), ({ col, row, absCol, absRow }) => {
+    rewriteRefs(formula.slice(1), ({ col, row, absCol, absRow, prefix }) => {
       const c = absCol ? col : col + dCol;
       if (c < 0) return null;
-      if (row === null) return `${absCol ? "$" : ""}${columnLetter(c)}`;
+      if (row === null) return `${prefix}${absCol ? "$" : ""}${columnLetter(c)}`;
       const r = absRow ? row : row + dRow;
       if (r < 0) return null;
-      return `${absCol ? "$" : ""}${columnLetter(c)}${absRow ? "$" : ""}${r + 1}`;
+      return `${prefix}${absCol ? "$" : ""}${columnLetter(c)}${absRow ? "$" : ""}${r + 1}`;
     })
   );
+}
+
+// --- pointing (#946): clicking cells while a formula is typed, and the references it shows ---
+
+/** The reference a click last put into the formula being typed: its place in the text. */
+export type Pointed = { start: number; end: number };
+
+/** Whether the text before `caret` is inside a "string". */
+function inString(text: string, caret: number): boolean {
+  let quotes = 0;
+  for (let i = 0; i < caret && i < text.length; i++) if (text[i] === '"') quotes++;
+  return quotes % 2 === 1;
+}
+
+/**
+ * Whether a clicked cell can go into the formula at `caret`, as in Sheets: right after the "=", an
+ * operator, a comma, an opening bracket or the ":" of a range. After a value or a reference that was
+ * typed, a click leaves the formula instead.
+ */
+export function refSlot(text: string, caret: number): boolean {
+  if (!text.startsWith("=") || caret < 1 || caret > text.length || inString(text, caret)) return false;
+  let i = caret - 1;
+  while (i > 0 && /\s/.test(text[i])) i--;
+  return i === 0 || "=(,;:+-*/&^<>".includes(text[i]);
+}
+
+/**
+ * Puts `ref` into the formula at `caret`. A reference a click just put there (`pointed`, with the
+ * caret still right after it) is replaced, so clicking around moves it instead of adding more;
+ * otherwise it goes in only where a reference can (`refSlot`). Null when it cannot go in.
+ */
+export function pointRef(text: string, caret: number, ref: string, pointed: Pointed | null): { text: string; pointed: Pointed } | null {
+  if (pointed && pointed.end === caret && pointed.start < pointed.end && pointed.end <= text.length) {
+    return { text: text.slice(0, pointed.start) + ref + text.slice(pointed.end), pointed: { start: pointed.start, end: pointed.start + ref.length } };
+  }
+  if (!refSlot(text, caret)) return null;
+  return { text: text.slice(0, caret) + ref + text.slice(caret), pointed: { start: caret, end: caret + ref.length } };
+}
+
+/** A reference written in a formula: its place in the text, its tab, and the cells (r1/r2 null for whole columns). */
+export type RefMark = { start: number; end: number; key: string; sheet?: string; c1: number; c2: number; r1: number | null; r2: number | null };
+
+const MARK_SHEET = /^(?:'((?:[^']|'')+)'|([A-Za-z_가-힣][A-Za-z0-9_.가-힣]*))!/;
+const MARK_CELLS = /^\$?([A-Za-z]{1,3})\$?([0-9]+)(?::\$?([A-Za-z]{1,3})\$?([0-9]+))?(?![A-Za-z0-9_(])/;
+const MARK_COLUMNS = /^\$?([A-Za-z]{1,3}):\$?([A-Za-z]{1,3})(?![A-Za-z0-9_(])/;
+const WORD = /[A-Za-z0-9_.가-힣$'!]/;
+
+/**
+ * The references in a formula being typed, in order, for drawing them on the sheet and colouring
+ * them in the text. Reads half-typed formulas too: an unclosed "string" or bracket is not an error.
+ * `key` is the same for the same cells written twice, so both take one colour.
+ */
+export function formulaRefs(text: string): RefMark[] {
+  if (!text.startsWith("=")) return [];
+  const out: RefMark[] = [];
+  let i = 1;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '"') {
+      const close = text.indexOf('"', i + 1);
+      i = close < 0 ? text.length : close + 1;
+      continue;
+    }
+    if (WORD.test(text[i - 1])) {
+      i++;
+      continue;
+    }
+    let rest = text.slice(i);
+    let sheet: string | undefined;
+    const named = MARK_SHEET.exec(rest);
+    if (named) {
+      sheet = named[1] !== undefined ? named[1].replace(/''/g, "'") : named[2];
+      rest = rest.slice(named[0].length);
+    }
+    const prefix = named ? named[0].length : 0;
+    const cells = MARK_CELLS.exec(rest);
+    const columns = cells ? null : MARK_COLUMNS.exec(rest);
+    if (cells || columns) {
+      const length = prefix + (cells ?? columns)![0].length;
+      let mark: RefMark;
+      if (cells) {
+        const a = { c: columnIndex(cells[1]), r: Number(cells[2]) - 1 };
+        const b = cells[3] ? { c: columnIndex(cells[3]), r: Number(cells[4]) - 1 } : a;
+        mark = { start: i, end: i + length, key: "", sheet, c1: Math.min(a.c, b.c), c2: Math.max(a.c, b.c), r1: Math.min(a.r, b.r), r2: Math.max(a.r, b.r) };
+      } else {
+        const a = columnIndex(columns![1]);
+        const b = columnIndex(columns![2]);
+        mark = { start: i, end: i + length, key: "", sheet, c1: Math.min(a, b), c2: Math.max(a, b), r1: null, r2: null };
+      }
+      mark.key = `${(sheet ?? "").toLowerCase()}!${mark.c1}:${mark.r1}:${mark.c2}:${mark.r2}`;
+      out.push(mark);
+      i += length;
+      continue;
+    }
+    // Skip the rest of a name so that the letters inside it are not read as a reference.
+    const word = named ? named[0].length : (/^[A-Za-z_가-힣][A-Za-z0-9_.가-힣]*/.exec(rest)?.[0].length ?? 1);
+    i += word;
+  }
+  return out;
+}
+
+/** Colours of the references in a formula being typed, one per different reference, in order. */
+export const REF_COLORS = ["#1a73e8", "#e8710a", "#9334e6", "#188038", "#d93025", "#00838f", "#c2185b", "#7c5a00"];
+
+/** The colour index of each mark: the same cells share one. */
+export function refColorIndexes(marks: RefMark[]): number[] {
+  const seen = new Map<string, number>();
+  return marks.map((mark) => {
+    if (!seen.has(mark.key)) seen.set(mark.key, seen.size % REF_COLORS.length);
+    return seen.get(mark.key)!;
+  });
 }

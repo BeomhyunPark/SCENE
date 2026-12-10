@@ -112,7 +112,7 @@ export function WithdrawApplication({
                   편성에서도 다시 공개하지 않아도 바로 빠져요.
                 </li>
               ) : null}
-              {row.checkedInAt ? <li>도착 체크인 기록({formatSubmittedAt(row.checkedInAt)})은 남지만 현황 숫자에서 빠져요.</li> : null}
+              {row.checkedInAt ? <li>도착 확인도 함께 취소돼요.</li> : null}
               <li>참가자가 들어와 있던 화면은 끊기고, 다시 들어올 수 없어요.</li>
               <li>되돌리면 신청은 돌아오지만 조는 다시 정해야 해요.</li>
             </ul>

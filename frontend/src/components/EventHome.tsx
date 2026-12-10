@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import caretIcon from "../assets/event-nav/caret.svg";
@@ -8,14 +8,19 @@ import type { EventDetail } from "../api/events";
 import { listOperatorNotifications } from "../api/operatorNotifications";
 import { queryKeys } from "../api/queryKeys";
 import { getScheduleBoard, type ScheduleBoard, type ScheduleItem } from "../api/schedule";
-import { listTasks, type TaskListItem } from "../api/tasks";
+import { assigneeSummary, listTasks, type TaskListItem } from "../api/tasks";
 import { ButtonLink } from "./ButtonLink";
 import { EventScreen } from "./EventScreen";
 import { EventSettingsLink } from "./EventSettingsLink";
 import { OperatorShell } from "./OperatorShell";
 import { eventContext, lifecycleLabel } from "./eventFormat";
 import { StaffNoticesCard } from "./notices/StaffNoticesCard";
+import { EventStartButton } from "./EventStartButton";
+import { predictActivationBlock } from "./eventStart";
+import { localDate } from "./participant/scheduleNow";
+import { useEventOwner } from "./useEventOwner";
 import { taskStatusLabel } from "./taskCopy";
+import { monthDay } from "./taskMonth";
 import "./EventHome.css";
 
 /** Application changes a participant made after submitting: the "변경 요청" summary card (#467). */
@@ -57,6 +62,7 @@ function EventHomeBody({
       }
     >
       <div className="event-home event-home--dashboard">
+        {status === "DRAFT" ? <StartToday event={event} /> : null}
         {/* Only as tall as its content (#786): with no dates or place the badge alone sits just above the first card. */}
         <div className={context ? "event-home__context" : "event-home__context event-home__context--badge-only"}>
           {context ? <p className="event-home__facts">{context}</p> : null}
@@ -83,6 +89,32 @@ function EventHomeBody({
         </div>
       </div>
     </OperatorShell>
+  );
+}
+
+/**
+ * 행사 기간인데 아직 준비 중 (DEC-111 §8): the event Owner gets the start on top of the home, large; other
+ * operators one line saying who starts it. Nothing outside the event days.
+ */
+function StartToday({ event }: { event: EventDetail }) {
+  const [today] = useState(() => localDate(Date.now()));
+  const owner = useEventOwner(event.eventId);
+  if (predictActivationBlock(event, today) !== null || owner.isPending || owner.isError) return null;
+  if (!owner.isOwner) {
+    return <p className="event-home__start-note">행사 Owner가 운영을 시작하면 체크인할 수 있어요.</p>;
+  }
+  return (
+    <section className="event-home__start" aria-labelledby="event-home-start">
+      <div>
+        <h2 id="event-home-start" className="event-home__start-title">
+          {today === event.startDate ? "오늘 행사 첫날이에요" : "행사 기간이에요"}
+        </h2>
+        <p className="event-home__support">행사 운영을 시작하면 체크인을 받을 수 있어요.</p>
+      </div>
+      <div className="event-home__start-action">
+        <EventStartButton event={event} size={48} errorClassName="event-home__start-error" />
+      </div>
+    </section>
   );
 }
 
@@ -179,7 +211,14 @@ function SummaryCards({ event }: { event: EventDetail }) {
   const active = event.lifecycleStatus === "ACTIVE";
   let field = { value: EMPTY, detail: LOADING };
   if (checkIns.isError) field = { value: EMPTY, detail: FAILED };
-  else if (checkIns.data) {
+  else if (checkIns.data?.dateBlock) {
+    // 행사 첫날부터 (#901): the server's answer, in the 현장 운영 screen's words, so it never reads as checking in.
+    const { startDate } = checkIns.data;
+    const block = checkIns.data.dateBlock;
+    if (block === "AFTER_END_DATE") field = { value: "기간 끝남", detail: "체크인할 수 없어요" };
+    else if (block === "BEFORE_START_DATE" && startDate) field = { value: `${monthDay(startDate)}부터`, detail: "체크인할 수 있어요" };
+    else field = { value: "날짜 없음", detail: "날짜를 정하면 체크인할 수 있어요" };
+  } else if (checkIns.data) {
     field = { value: `${checkIns.data.checkedIn} / ${checkIns.data.total}`, detail: `미도착 ${checkIns.data.notCheckedIn}` };
   }
   const cells = active ? 5 : 4;
@@ -265,7 +304,8 @@ function NowTasks({ eventId }: { eventId: string }) {
 }
 
 function taskMeta(task: TaskListItem): string {
-  const parts = [task.assigneeDisplayName ? `담당 ${task.assigneeDisplayName}` : "담당 미정"];
+  const names = assigneeSummary(task.assignees);
+  const parts = [names ? `담당 ${names}` : "담당 미정"];
   if (task.checklist.total > 0) parts.unshift(`체크 ${task.checklist.done}/${task.checklist.total}`);
   return parts.join(" · ");
 }

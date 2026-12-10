@@ -1,4 +1,5 @@
 import { resetNotificationStore } from "../mocks/notificationStore";
+import { resetSeenRevisionStore } from "../mocks/seenRevisionStore";
 import { resetSpaceNotificationStore } from "../mocks/spaceNotificationStore";
 import { cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
@@ -13,10 +14,12 @@ import { resetMailOutbox } from "../mocks/mailOutbox";
 import { resetSpaceInvitationStore } from "../mocks/spaceInvitationStore";
 import { resetOperatorStore } from "../mocks/operatorStore";
 import { resetParticipantStore } from "../mocks/participantStore";
+import { resetPrivacyCleanups } from "../mocks/handlers/privacyCleanup";
 import { resetParticipantFeedStore } from "../mocks/participantFeedStore";
 import { resetParticipantRoomStore } from "../mocks/participantRoomStore";
 import { resetParticipantCheckInStore } from "../mocks/participantCheckInStore";
 import { resetRetrospectiveStore } from "../mocks/retrospectiveStore";
+import { resetSurveyStore } from "../mocks/surveyStore";
 import { resetRosterSheetStore } from "../mocks/rosterSheetStore";
 import { resetOperationStore } from "../mocks/operationStore";
 import { resetCheckInStore } from "../mocks/checkInStore";
@@ -29,6 +32,7 @@ import { setMealCountsNow } from "../mocks/mealCounts";
 import { resetNoticeStore } from "../mocks/noticeStore";
 import { resetParticipantNotificationStore } from "../mocks/participantNotificationStore";
 import { resetTaskStore } from "../mocks/taskStore";
+import { resetLastActiveStore } from "../mocks/lastActiveStore";
 import { deliveryTiming } from "../components/checkInDelivery";
 import { resetChosenSpace } from "../api/currentSpace";
 
@@ -47,7 +51,9 @@ afterEach(() => {
   resetChosenSpace();
   resetOperatorStore();
   resetTaskStore();
+  resetLastActiveStore();
   resetRetrospectiveStore();
+  resetSurveyStore();
   resetEntryStore();
   resetRosterSheetStore();
   resetOperationStore();
@@ -60,9 +66,11 @@ afterEach(() => {
   setMealCountsNow(null);
   resetNoticeStore();
   resetParticipantStore();
+  resetPrivacyCleanups();
   resetParticipantFeedStore();
   resetParticipantRoomStore();
   resetNotificationStore();
+  resetSeenRevisionStore();
   resetSpaceNotificationStore();
   resetParticipantNotificationStore();
   resetParticipantCheckInStore();

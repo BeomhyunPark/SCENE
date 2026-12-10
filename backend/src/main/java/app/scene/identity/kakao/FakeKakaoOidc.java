@@ -23,7 +23,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * Kakao stand-in for {@code local} and {@code test} without a client id (DEC-111 §6). The
+ * Kakao stand-in for {@code local} and {@code test} without a client id (DEC-120 §6). The
  * authorization address is a small page on this server ({@link FakeKakaoController}) where the
  * tester types a member number. The code exchange signs an ID token with a key made at start-up and
  * sends it through the same {@link KakaoIdTokens} check as real Kakao, so issuer, audience, expiry

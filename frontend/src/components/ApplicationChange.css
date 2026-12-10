@@ -1,0 +1,80 @@
+/*
+ * 신청 상세의 바뀐 질문 (#859). Figma RreFdEVMiwgHrV7teaCEOm 266:36344 "Before After" (변경 전 / 구분선 /
+ * 변경 후) in the answer's place, and 267:40590 "Changed" (변경됨) next to the question.
+ */
+.application-change__tag {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-start;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font: var(--scene-body-s-strong);
+  white-space: nowrap;
+}
+
+.event-home__answers > dl > .application-change > dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.application-change {
+  scroll-margin-top: 96px;
+}
+
+.application-change__box {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+}
+
+.application-change__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+}
+
+.application-change__row--before {
+  padding: 5px 0 8px;
+}
+
+.application-change__row--after {
+  padding: 9px 0 4px;
+  color: var(--color-text-brand);
+}
+
+.application-change__divider {
+  height: 1px;
+  background: var(--color-border-default);
+}
+
+.application-change__label {
+  flex: none;
+  font: var(--scene-label-s);
+}
+
+.application-change__row--before .application-change__label {
+  color: var(--color-text-tertiary);
+}
+
+.application-change__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.application-change__row--before .application-change__value {
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+}
+
+.application-change__row--after .application-change__value {
+  font: var(--scene-body-m-strong);
+}

@@ -52,12 +52,15 @@ describe("참가 현황 table at retreat size", () => {
     expect(screen.queryByRole("navigation", { name: "쪽" })).not.toBeInTheDocument();
     expect(within(grid).getAllByRole("columnheader").map((cell) => cell.querySelector(".roster__label")?.textContent ?? cell.textContent)).toEqual([
       "참가자",
-      "소속",
+      "중그룹",
+      "셀",
       "연락처",
       "현재 상태",
       "조 배정",
       "참석 범위",
       "참석 일정",
+      "가는 편",
+      "오는 편",
     ]);
     const totals = within(grid).getAllByRole("row").at(-1)!;
     expect(totals).toHaveTextContent("200명");
@@ -144,7 +147,7 @@ describe("참가 현황 table at retreat size", () => {
     fireEvent.click(header.querySelector<HTMLElement>(".roster__sort")!);
     expect(header).toHaveAttribute("aria-sort", "ascending");
     // Numeric order: 1조, 2조, … 10조, then 미배정 last.
-    expect(within(within(table).getAllByRole("row")[1]).getAllByRole("cell")[4].textContent).toMatch(/^1조/);
+    expect(within(within(table).getAllByRole("row")[1]).getAllByRole("cell")[5].textContent).toMatch(/^1조/);
 
     const unassigned = tableApplications(EVENT).filter((row) => !workingGroupOf(EVENT, row.participantId)).length;
     const chip = screen.getByRole("button", { name: new RegExp(`미배정 ${unassigned}`) });
@@ -238,7 +241,8 @@ describe("참가 현황 table at retreat size", () => {
     expect(start).toHaveAttribute("tabindex", "0");
     fireEvent.keyDown(start, { key: "ArrowDown" });
     expect(cellAt(grid, 1, 0)).toHaveAttribute("tabindex", "0");
-    expect(cellAt(grid, 1, 0)).toHaveFocus();
+    // The cell's hidden field holds the focus, so an IME can compose there (#IME).
+    expect(cellAt(grid, 1, 0)).toContainElement(document.activeElement as HTMLElement);
     fireEvent.keyDown(cellAt(grid, 1, 0), { key: "ArrowRight", shiftKey: true });
     fireEvent.keyDown(cellAt(grid, 1, 1), { key: "ArrowDown", shiftKey: true });
     expect(cellAt(grid, 2, 1)).toHaveAttribute("aria-selected", "true");
@@ -273,8 +277,8 @@ describe("참가 현황 table at retreat size", () => {
     await login({ userId: OWNER });
     openApp();
     const grid = await screen.findByRole("grid", { name: "신청자 명단" });
-    fireEvent.mouseDown(cellAt(grid, 0, 1));
-    fireEvent.keyDown(cellAt(grid, 0, 1), { key: "Enter" });
+    fireEvent.mouseDown(cellAt(grid, 0, 4));
+    fireEvent.keyDown(cellAt(grid, 0, 4), { key: "Enter" });
     expect(await screen.findByRole("heading", { name: "신청 내용" })).toBeInTheDocument();
   });
 
@@ -284,7 +288,7 @@ describe("참가 현황 table at retreat size", () => {
     openApp();
     const grid = await screen.findByRole("grid", { name: "신청자 명단" });
 
-    chooseOption(screen.getByRole("combobox", { name: "묶어 보기" }), "group");
+    chooseOption(screen.getByRole("combobox", { name: "분류 기준" }), "group");
     const unassigned = tableApplications(EVENT).filter((row) => !workingGroupOf(EVENT, row.participantId)).length;
     const toggle = within(grid).getByRole("button", { name: new RegExp(`조 배정: 미배정\\s*${unassigned}명`) });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -303,10 +307,10 @@ describe("참가 현황 table at retreat size", () => {
     fireEvent.click(screen.getByRole("radio", { name: "촘촘하게" }));
     expect(grid).toHaveClass("roster__table--compact");
 
-    const handle = within(grid).getByRole("separator", { name: "소속 열 너비" });
+    const handle = within(grid).getByRole("separator", { name: "셀 열 너비" });
     const width = Number(handle.getAttribute("aria-valuenow"));
     fireEvent.keyDown(handle, { key: "ArrowRight" });
-    expect(Number(within(grid).getByRole("separator", { name: "소속 열 너비" }).getAttribute("aria-valuenow"))).toBe(width + 16);
+    expect(Number(within(grid).getByRole("separator", { name: "셀 열 너비" }).getAttribute("aria-valuenow"))).toBe(width + 16);
 
     // Drag the 참석 범위 header onto 조 배정 (the column list panel is gone).
     const dataTransfer = { setData: () => undefined, effectAllowed: "" };

@@ -1,7 +1,7 @@
 import { kakaoStartUrl } from "../api/participant";
 
 /**
- * "카카오로 …" (DEC-111 §2·§3). A plain link, not a script: the same window goes to Kakao and comes
+ * "카카오로 …" (DEC-120 §2·§3). A plain link, not a script: the same window goes to Kakao and comes
  * back, which also works inside the KakaoTalk in-app browser. Kakao's login button colours (yellow,
  * dark label) with its speech-bubble symbol. In the mock dev server there is no Kakao, so the link
  * goes where the server would send a new Kakao account (`mockTarget`).

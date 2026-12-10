@@ -3,16 +3,19 @@ import { useQuery } from "@tanstack/react-query";
 import { isApiError } from "../api/errors";
 import { listOperators } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
-import { createTask } from "../api/tasks";
+import { TASK_DESCRIPTION_MAX, createTask } from "../api/tasks";
 import { Button } from "./Button";
+import { AssigneePicker } from "./AssigneePicker";
 import { Select } from "./Select";
 import { taskFieldCopy } from "./taskCopy";
+import { AllDayCheck, TaskSchedule } from "./TaskSchedule";
+import { scheduleProblem, withAllDay } from "./taskMonth";
 import "./OperationDrawer.css";
 import "./TaskCreateDrawer.css";
 
 /**
  * 새 업무 만들기 (#493, Figma P07-D02 264:26418): 오른쪽에서 열리는 520px 서랍, 휴대폰에선 화면 전체.
- * 서버가 받는 칸(업무 제목·담당자·시작일·마감일)만 둔다. 라벨은 Figma의 "업무명" 대신 "업무 제목"(#656). Figma의 분류·설명·체크리스트·첨부파일은 서버에 없어 넣지 않았다.
+ * 서버가 받는 칸(업무 제목·담당자·기간·내용)만 둔다. 담당자는 주 담당자 한 명과, 주 담당자를 고르면 열리는 부담당자 여러 명이다(#834). 기간은 `[날짜][시각] 부터 / [날짜][시각] 까지`이고, 시각은 10분 단위로 날짜가 있을 때만 고른다(#833). 내용은 Figma의 "설명" 칸이다. 라벨은 Figma의 "업무명" 대신 "업무 제목"(#656). Figma의 분류·체크리스트·첨부파일은 서버에 없어 넣지 않았다.
  * 월 달력에서 날짜를 골라 열면(#475) 기간이 채워진 채로 열린다.
  */
 export function TaskCreateDrawer({
@@ -29,14 +32,21 @@ export function TaskCreateDrawer({
   const titleId = useId();
   const nameId = useId();
   const assigneeId = useId();
-  const startId = useId();
-  const dueId = useId();
+  const scheduleId = useId();
+  const allDayId = useId();
+  const secondaryId = useId();
+  const descriptionId = useId();
   const errorId = useId();
   const operators = useQuery({ queryKey: queryKeys.operators(eventId), queryFn: () => listOperators(eventId) });
   const [title, setTitle] = useState("");
-  const [assignee, setAssignee] = useState("");
+  const [primary, setPrimary] = useState("");
+  const [secondaries, setSecondaries] = useState<string[]>([]);
   const [startDate, setStartDate] = useState(initial?.startDate ?? "");
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
+  const [startTime, setStartTime] = useState("");
+  const [dueTime, setDueTime] = useState("");
+  const [allDay, setAllDay] = useState(true);
+  const [description, setDescription] = useState("");
   const [fieldError, setFieldError] = useState("");
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
@@ -94,13 +104,22 @@ export function TaskCreateDrawer({
       nameInput.current?.focus();
       return;
     }
+    const problem = scheduleProblem({ startDate: startDate || null, dueDate: dueDate || null, startTime: allDay ? null : startTime || null, dueTime: allDay ? null : dueTime || null });
+    if (problem) {
+      setFieldError(taskFieldCopy[problem]);
+      return;
+    }
     setPending(true);
     try {
       await createTask(eventId, {
         title: trimmed,
-        assigneeUserId: assignee ? assignee : undefined,
+        primaryAssigneeUserId: primary || null,
+        secondaryAssigneeUserIds: primary ? secondaries : [],
         startDate: startDate || null,
         dueDate: dueDate || null,
+        startTime: allDay ? null : startTime || null,
+        dueTime: allDay ? null : dueTime || null,
+        description,
       });
       await onCreated();
       onClose();
@@ -144,27 +163,70 @@ export function TaskCreateDrawer({
               />
             </div>
             <div className="task-create__field">
-              <label htmlFor={assigneeId}>담당자</label>
+              <label htmlFor={assigneeId}>주 담당자</label>
               <Select
                 id={assigneeId}
                 className="task-create__control"
-                value={assignee}
+                value={primary}
                 options={[
                   { value: "", label: "담당 없음" },
                   ...(operators.data?.items.map((operator) => ({ value: operator.userId, label: operator.displayName })) ?? []),
                 ]}
-                onChange={setAssignee}
+                onChange={(next) => {
+                  setPrimary(next);
+                  // 주 담당자를 비우면 부담당자도 비우고, 부담당자였던 사람을 주로 올리면 부담당에서 뺀다.
+                  setSecondaries((current) => (next ? current.filter((id) => id !== next) : []));
+                }}
               />
             </div>
-            <div className="task-create__pair">
+            {primary ? (
               <div className="task-create__field">
-                <label htmlFor={startId}>시작일</label>
-                <input id={startId} type="date" value={startDate} max={dueDate || undefined} onChange={(change) => setStartDate(change.target.value)} />
+                <span id={secondaryId} className="task-create__label">
+                  부담당자
+                </span>
+                <AssigneePicker
+                  aria-labelledby={secondaryId}
+                  options={(operators.data?.items ?? []).filter((operator) => operator.userId !== primary)}
+                  value={secondaries}
+                  onChange={setSecondaries}
+                />
               </div>
-              <div className="task-create__field">
-                <label htmlFor={dueId}>마감일</label>
-                <input id={dueId} type="date" value={dueDate} min={startDate || undefined} onChange={(change) => setDueDate(change.target.value)} />
+            ) : null}
+            <div className="task-create__field">
+              <div className="task-create__label-row">
+                <span className="task-create__label">기간</span>
+                <AllDayCheck
+                  id={allDayId}
+                  checked={allDay}
+                  onChange={(next) => {
+                    const draft = withAllDay({ startDate, dueDate, startTime, dueTime }, next);
+                    setAllDay(next);
+                    setStartTime(draft.startTime);
+                    setDueTime(draft.dueTime);
+                  }}
+                />
               </div>
+              <TaskSchedule
+                idPrefix={scheduleId}
+                value={{ startDate, dueDate, startTime, dueTime }}
+                allDay={allDay}
+                onChange={(next) => {
+                  setStartDate(next.startDate);
+                  setDueDate(next.dueDate);
+                  setStartTime(next.startTime);
+                  setDueTime(next.dueTime);
+                }}
+              />
+            </div>
+            <div className="task-create__field">
+              <label htmlFor={descriptionId}>내용 (선택)</label>
+              <textarea
+                id={descriptionId}
+                value={description}
+                maxLength={TASK_DESCRIPTION_MAX}
+                placeholder="업무의 목적과 필요한 내용을 입력해 주세요."
+                onChange={(change) => setDescription(change.target.value)}
+              />
             </div>
             {fieldError ? (
               <p id={errorId} className="task-create__error" role="alert">

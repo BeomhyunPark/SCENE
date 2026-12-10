@@ -37,7 +37,7 @@ function enterBirth(value: string) {
   fireEvent.change(screen.getByLabelText(/^생년월일/), { target: { value } });
 }
 
-/** DEC-111 §2: the form opens after "카카오 없이 신청하기" on the start screen. */
+/** DEC-120 §2: the form opens after "카카오 없이 신청하기" on the start screen. */
 async function withoutKakao() {
   fireEvent.click(await screen.findByRole("button", { name: "카카오 없이 신청하기" }));
 }
@@ -379,6 +379,21 @@ describe("participant apply", () => {
     await openApp(`/participate/${EVENT}?kakao=unavailable`);
     expect(await screen.findByRole("alert")).toHaveTextContent("지금은 카카오로 들어갈 수 없어요.");
     expect(screen.getByLabelText("생년월일")).toBeInTheDocument();
+  });
+
+  it("tells a participant with the right details that the event is over", async () => {
+    server.use(
+      http.get("/api/v1/participant/me", () => problem(401, "AUTHENTICATION_REQUIRED")),
+      http.post("/api/v1/public/events/:eventId/participant-sessions", () => problem(409, "EVENT_ENDED")),
+    );
+    await openApp(`/participate/${EVENT}`);
+    fireEvent.click(await screen.findByRole("button", { name: "카카오 없이 들어가기" }));
+    fireEvent.change(screen.getByLabelText("이름"), { target: { value: "김" } });
+    fireEvent.change(screen.getByLabelText("전화번호"), { target: { value: "010-1234-5678" } });
+    fireEvent.change(screen.getByLabelText("생년월일"), { target: { value: BIRTH } });
+    fireEvent.click(screen.getByRole("button", { name: "들어가기" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("행사가 끝나 더 들어올 수 없어요.");
+    expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 
   it("shows a closed form without the problem detail", async () => {

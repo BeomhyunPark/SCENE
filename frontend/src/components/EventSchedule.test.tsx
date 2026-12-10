@@ -6,7 +6,7 @@ import { App } from "../App";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { groupPeople, moveAsOtherOperator, publish as publishGroups, readBoard, seedGroup } from "../mocks/groupStore";
-import { setLifecycle } from "../mocks/operatorStore";
+import { eventById, setLifecycle } from "../mocks/operatorStore";
 import { server } from "../mocks/server";
 import {
   editAsOtherOperator,
@@ -52,6 +52,8 @@ async function editItem(rowName: RegExp) {
 
 describe("operator schedule (C4)", () => {
   it("says a schedule needs an event period", async () => {
+    // The seed event has dates (#907), so this case takes them off.
+    Object.assign(eventById(EVENT)!, { startDate: null, endDate: null });
     await openAs(0);
     expect(await screen.findByText(/행사 기간이 없어 일정을 만들 수 없어요/, {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "공개" })).not.toBeInTheDocument();

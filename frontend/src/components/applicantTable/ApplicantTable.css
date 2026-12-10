@@ -57,30 +57,35 @@
   padding-bottom: 8px;
 }
 
-.roster__tools .event-home__export {
-  display: contents;
-}
-
-.roster__tools .event-home__export p {
+.roster__tools > p[role="alert"] {
   margin: 0;
   color: var(--color-text-tertiary);
   font: var(--scene-caption-m);
 }
 
-.roster__divider {
-  width: 1px;
-  height: 24px;
-  margin: 0 4px;
-  background: var(--color-border-default);
+/* 참가자 추가 (#913 A-3): 옆 도구 묶음과 구분되게 옅은 청록 채움. 이 툴바에서만. */
+.roster__tools > .roster__add.scene-button--secondary {
+  border-color: transparent;
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-brand);
+  box-shadow: none;
+}
+
+.roster__tools > .roster__add.scene-button--secondary:hover {
+  border-color: var(--color-border-selected);
+}
+
+.roster__tools > .roster__add.scene-button--secondary .scene-icon {
+  color: inherit;
 }
 
 .roster__search {
   box-sizing: border-box;
   width: 240px;
   max-width: 100%;
-  height: 40px;
+  height: var(--scene-control-height);
   padding: 0 12px;
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border-field);
   border-radius: 8px;
   color: var(--color-text-primary);
   font: var(--scene-body-m);
@@ -94,7 +99,8 @@
 }
 
 .roster__chip {
-  min-height: 36px;
+  /* 칩은 작은 컨트롤 높이 (#913). */
+  min-height: var(--scene-control-height-s);
   padding: 0 12px;
   border: 0;
   border-radius: 999px;
@@ -155,14 +161,15 @@
   font: var(--scene-label-s);
 }
 
+/* 필터·정렬 패널의 선택 칸·입력 칸: 컨트롤 높이·둥글기 8 (#913). */
 .roster__field .scene-select__trigger,
 .roster__panel .scene-select__trigger,
 .roster__panel input:not([type="checkbox"]) {
   box-sizing: border-box;
-  min-height: 36px;
+  min-height: var(--scene-control-height);
   padding: 0 8px;
-  border: 1px solid var(--color-border-control);
-  border-radius: 6px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font: var(--scene-body-m);
@@ -437,9 +444,21 @@ th[aria-sort="descending"] .roster__arrow {
   color: var(--color-warning-fg, var(--color-text-secondary));
 }
 
-.roster__tag--done {
-  background: var(--color-success-bg);
-  color: var(--color-success-fg);
+.roster__tag--group {
+  background: var(--color-chip-selected-bg);
+  color: var(--color-chip-selected-text);
+}
+
+.roster__leader {
+  display: inline-block;
+  flex: none;
+  margin-left: 4px;
+  vertical-align: -2px;
+  color: var(--color-warning-fg, var(--color-text-secondary));
+}
+
+.roster__name--leader {
+  font-weight: 700;
 }
 
 .roster__muted {
@@ -547,20 +566,23 @@ th[aria-sort="descending"] .roster__arrow {
     width: auto;
   }
 
-  /* #497: with 신청서 설정·주소·QR the actions wrap; each row fills the width so no button is left alone. */
-  .roster__divider {
-    display: none;
+  /* #497: the tools wrap under the search; the bundle and the add button each fill their row so nothing is left alone. */
+  .roster__tools > .scene-button-group,
+  .roster__tools > .scene-button {
+    flex: 1 1 auto;
   }
 
-  .roster__tools > .scene-button,
-  .roster__tools .event-home__export > .scene-button {
+  .roster__tool-group .scene-button-group__item {
     flex: 1 1 auto;
   }
 }
 
-/* No CSV button without DATA_EXPORT: drop the divider that would precede it. */
-.roster__divider:last-child {
-  display: none;
+/* 휴대폰: 묶음의 세 도구가 한 줄에 들어가도록 칸 안쪽 여백만 줄인다(높이 40 그대로). */
+@media (max-width: 480px) {
+  .roster__tool-group .scene-button {
+    gap: 4px;
+    padding-inline: 8px;
+  }
 }
 
 /* --- 2단계: sheet --- */
@@ -571,6 +593,41 @@ th[aria-sort="descending"] .roster__arrow {
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+/* 보기 방식 (#842): Figma Venture "Tab / Outline Tabs" — 16px 안쪽 여백, 20px 아이콘 + 8px, 14 Medium, 고른 탭은 아래 2px 선. */
+.roster__view-tabs {
+  display: flex;
+  align-self: stretch;
+}
+
+.roster__view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -1px;
+  padding: 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-secondary);
+  font: 500 14px/21px "Noto Sans KR", sans-serif;
+  cursor: pointer;
+}
+
+.roster__view-tab[aria-checked="true"] {
+  border-bottom-color: var(--color-text-primary);
+  color: var(--color-text-primary);
+}
+
+.roster__view-tab:hover {
+  color: var(--color-text-primary);
+}
+
+.roster__view-tab:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
 }
 
 .roster__field--inline {
@@ -582,31 +639,37 @@ th[aria-sort="descending"] .roster__arrow {
 
 .roster__field--inline .scene-select__trigger {
   box-sizing: border-box;
-  min-height: 36px;
+  min-height: var(--scene-control-height);
   padding: 0 8px;
-  border: 1px solid var(--color-border-control);
-  border-radius: 6px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font: var(--scene-body-m);
 }
 
+/* 옆 선택 칸·AI 버튼과 같은 높이(32)·글자(body-m): 바깥 테두리 2 + 안쪽 여백 2 + 칸 28 (#913). */
 .roster__segmented {
+  box-sizing: border-box;
   display: inline-flex;
-  padding: 2px;
+  padding: 1px;
   border: 1px solid var(--color-border-default);
   border-radius: 8px;
   background: var(--color-bg-canvas);
 }
 
 .roster__segmented button {
-  min-height: 32px;
-  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: var(--scene-control-height-s);
+  padding: 0 8px;
   border: 0;
   border-radius: 6px;
   background: none;
   color: var(--color-text-secondary);
-  font: var(--scene-label-s);
+  font: var(--scene-body-m);
   cursor: pointer;
 }
 
@@ -790,12 +853,11 @@ th[aria-sort="descending"] .roster__arrow {
   border: 0;
   background: none;
 }
-
-@media (max-width: 639px) {
-  /* 휴대폰에서 공용 Select 터치 대상은 40px 이상 */
-  .roster__field .scene-select__trigger,
-  .roster__panel .scene-select__trigger,
-  .roster__field--inline .scene-select__trigger {
-    min-height: 40px;
-  }
+/* 분류 기준 · 줄 간격 belong to the sheet (#842); they sit right of the 보기 방식 switch. */
+.roster__layout-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 0;
 }

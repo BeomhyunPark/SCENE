@@ -11,19 +11,25 @@ export function problem(
     detail?: string;
     lifecycleVersion?: number;
     currentStatus?: string;
+    command?: string;
     version?: number;
     warnings?: { openTasks: number };
     conflicts?: ({ participantId: string; currentGroupId: string | null } | { participantId: string; currentRoomId: string | null })[];
     boardVersion?: number;
     participantIds?: string[];
     unassignedCount?: number;
+    checkedInCount?: number;
     notLodgingAssignedCount?: number;
     applicationStatus?: string;
     retryAfterSeconds?: number;
     opensAt?: string;
+    startDate?: string;
+    endDate?: string;
     revision?: number;
     applicationId?: string;
     status?: string;
+    plan?: string;
+    limit?: number;
   },
 ): Response {
   return HttpResponse.json(

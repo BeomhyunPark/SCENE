@@ -19,6 +19,8 @@ export type ParticipantGroupMember = {
   cohort: string | null;
   gender: string | null;
   leader: boolean;
+  /** 부조장 (DEC-112): a mark only; deputies get no leaderView. */
+  deputy: boolean;
   me: boolean;
 };
 
@@ -42,7 +44,8 @@ export type GroupAttendance = {
   lodgingNights: number[] | null;
 };
 
-export type GroupCheckIn = { checkedIn: boolean; checkedInAt: string | null };
+/** `departedAt` (#964): when the desk recorded the member leaving; null otherwise or from an older server. */
+export type GroupCheckIn = { checkedIn: boolean; checkedInAt: string | null; departedAt?: string | null };
 
 /** The member's room in the latest room publication (G2 #457); null before one or without a room. */
 export type GroupRoom = { name: string; locationNote: string | null };
@@ -53,6 +56,7 @@ export type LeaderViewMember = {
   cohort: string | null;
   gender: string | null;
   leader: boolean;
+  deputy: boolean;
   checkIn: GroupCheckIn;
   attendance: GroupAttendance;
   room: GroupRoom | null;
@@ -69,7 +73,8 @@ export type LeaderView = {
 export type ParticipantGroup = {
   status: ParticipantGroupStatus;
   publishedAt: string | null;
-  group: { name: string; leaders: { name: string }[] } | null;
+  /** `deputies` (DEC-112) is 0–1 like `leaders`; [] from an older server. */
+  group: { name: string; leaders: { name: string }[]; deputies: { name: string }[] } | null;
   leader: boolean;
   rosterVisible: boolean;
   members: ParticipantGroupMember[] | null;
@@ -90,6 +95,7 @@ export type GroupMemberDetail = {
   cohort: string | null;
   gender: string | null;
   leader: boolean;
+  deputy: boolean;
   phone: string | null;
   checkIn: GroupCheckIn;
   attendance: GroupAttendance;
@@ -142,17 +148,16 @@ function parse(value: unknown): ParticipantGroup {
 
 function parseGroup(value: unknown): ParticipantGroup["group"] {
   if (!isRecord(value) || typeof value.name !== "string") return null;
-  const leaders = Array.isArray(value.leaders)
-    ? value.leaders.flatMap((item: unknown) => (isRecord(item) && typeof item.name === "string" ? [{ name: item.name }] : []))
-    : [];
-  return { name: value.name, leaders };
+  const names = (list: unknown) =>
+    Array.isArray(list) ? list.flatMap((item: unknown) => (isRecord(item) && typeof item.name === "string" ? [{ name: item.name }] : [])) : [];
+  return { name: value.name, leaders: names(value.leaders), deputies: names(value.deputies) };
 }
 
 function parseMembers(value: unknown): ParticipantGroupMember[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item: unknown) => {
     if (!isRecord(item) || typeof item.name !== "string") return [];
-    return [{ name: item.name, cohort: text(item.cohort), gender: text(item.gender), leader: item.leader === true, me: item.me === true }];
+    return [{ name: item.name, cohort: text(item.cohort), gender: text(item.gender), leader: item.leader === true, deputy: item.deputy === true, me: item.me === true }];
   });
 }
 
@@ -168,6 +173,7 @@ function parseLeaderView(value: unknown): LeaderView | null {
             cohort: text(item.cohort),
             gender: text(item.gender),
             leader: item.leader === true,
+            deputy: item.deputy === true,
             checkIn: parseCheckIn(item.checkIn),
             attendance: parseAttendance(item.attendance),
             room: parseRoom(item.room),
@@ -206,6 +212,7 @@ function parseDetail(value: unknown): GroupMemberDetail {
     cohort: text(value.cohort),
     gender: text(value.gender),
     leader: value.leader === true,
+    deputy: value.deputy === true,
     phone: text(value.phone),
     checkIn: parseCheckIn(value.checkIn),
     attendance: parseAttendance(value.attendance),
@@ -240,9 +247,13 @@ function parseSlots(value: unknown): GroupSlot[] | null {
 }
 
 function parseCheckIn(value: unknown): GroupCheckIn {
-  if (!isRecord(value)) return { checkedIn: false, checkedInAt: null };
+  if (!isRecord(value)) return { checkedIn: false, checkedInAt: null, departedAt: null };
   const checkedIn = value.checkedIn === true;
-  return { checkedIn, checkedInAt: checkedIn && typeof value.checkedInAt === "string" ? value.checkedInAt : null };
+  return {
+    checkedIn,
+    checkedInAt: checkedIn && typeof value.checkedInAt === "string" ? value.checkedInAt : null,
+    departedAt: checkedIn && typeof value.departedAt === "string" ? value.departedAt : null,
+  };
 }
 
 function parseAttendance(value: unknown): GroupAttendance {

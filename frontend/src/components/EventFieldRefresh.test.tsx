@@ -5,7 +5,7 @@ import { App } from "../App";
 import { login } from "../api/session";
 import { seedCheckIn, seededParticipants } from "../mocks/checkInStore";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
-import { setLifecycle } from "../mocks/operatorStore";
+import { DAY_REACHED, setLifecycle, setStartDate } from "../mocks/operatorStore";
 import { fieldRefresh } from "./fieldRefresh";
 
 const EVENT = localEvent.eventId;
@@ -18,6 +18,7 @@ function participant(name: string) {
 
 async function open() {
   setLifecycle(EVENT, "ACTIVE", 2);
+  setStartDate(EVENT, DAY_REACHED);
   await login({ userId: localUsers[2].userId });
   render(
     <MemoryRouter initialEntries={[`/events/${EVENT}/field`]}>

@@ -22,11 +22,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 30px;
-  height: 30px;
+  /* 시트 도구는 작은 컨트롤 높이·둥글기 8 (#913). */
+  min-width: var(--scene-control-height-s);
+  height: var(--scene-control-height-s);
   padding: 0 6px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 8px;
   background: none;
   color: var(--color-text-primary);
   font: var(--scene-body-s, 14px/1.4 sans-serif);
@@ -142,12 +143,21 @@
   flex: 1;
   min-width: 0;
   height: 100%;
+  box-sizing: border-box;
   padding: 0 8px;
+  overflow: hidden;
+  resize: none;
+  white-space: pre;
   border: 0;
   border-left: 1px solid var(--color-border-default);
   background: none;
   color: var(--color-text-primary);
   font: var(--scene-body-s, 14px/1.4 sans-serif);
+}
+
+/* One line shows; the rest of a cell with line breaks waits for the cell itself. */
+textarea.sheet-bar__input {
+  line-height: 32px;
 }
 
 .sheet-bar__name:focus,
@@ -230,8 +240,44 @@
   z-index: 3;
 }
 
-.sheet .sheet-table tbody td.is-selected {
+.sheet .sheet-table tbody td.is-selected,
+.sheet .sheet-table tbody tr:hover td.is-selected {
   background: var(--color-bg-selected);
+}
+
+.sheet .sheet-table tbody td {
+  /* Dragging over cells selects cells, not their text (#843); the editor keeps text selection. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.sheet .sheet-table tbody td .sheet-editor {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.sheet .sheet-table tbody td.is-selected::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 0 solid var(--color-selected-indicator);
+  pointer-events: none;
+}
+
+.sheet .sheet-table tbody td.sel-top::after {
+  border-top-width: 1px;
+}
+
+.sheet .sheet-table tbody td.sel-bottom::after {
+  border-bottom-width: 1px;
+}
+
+.sheet .sheet-table tbody td.sel-left::after {
+  border-left-width: 1px;
+}
+
+.sheet .sheet-table tbody td.sel-right::after {
+  border-right-width: 1px;
 }
 
 .sheet .sheet-table tbody td.is-fill {
@@ -392,6 +438,7 @@
   outline: none;
   overflow: hidden;
   white-space: pre;
+  line-height: 20px;
 }
 
 .sheet-choices {
@@ -494,7 +541,7 @@
   min-width: 0;
   height: 30px;
   padding: 0 8px;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--color-border-field);
   border-radius: 4px;
   font: inherit;
 }
@@ -515,9 +562,9 @@
 
 .sheet-rules__row input[type="text"] {
   width: 140px;
-  height: 36px;
+  height: var(--scene-control-height);
   padding: 0 8px;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--color-border-field);
   border-radius: 6px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
@@ -525,8 +572,8 @@
 }
 
 .sheet-rules__row input[type="color"] {
-  width: 36px;
-  height: 36px;
+  width: var(--scene-control-height);
+  height: var(--scene-control-height);
   padding: 2px;
   border: 1px solid var(--color-border-default);
   border-radius: 6px;
@@ -537,4 +584,194 @@
   padding: 4px 10px;
   border-radius: 4px;
   font: var(--scene-body-s, 14px/1.4 sans-serif);
+}
+
+/* A free tab (#855): a header of letters only, as in Sheets. */
+.sheet--free .sheet-table thead th,
+.sheet--free .sheet-table thead td {
+  height: 28px;
+}
+
+.sheet--free .sheet-table thead th {
+  position: sticky;
+  padding: 0 4px;
+}
+
+.sheet--free .sheet-head__letter {
+  height: 28px;
+  line-height: 28px;
+}
+
+.sheet--free .sheet-table thead th .sheet-head__menu {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+}
+
+/* The selected cell's hidden field (IME first syllable): it holds the focus and any composition,
+   and becomes the editor once text arrives. Clicks go through to the cell. */
+.sheet-catcher {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  opacity: 0;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  pointer-events: none;
+}
+
+/* Pointing (#946): the references of the formula being typed, each in its colour, on the sheet and
+   in the text. The one just clicked in moves along a dashed line until something is typed after it. */
+.sheet-bar__field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.sheet-ref {
+  --ant-t: transparent;
+  --ant-b: transparent;
+  --ant-l: transparent;
+  --ant-r: transparent;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border: 0 solid var(--ref);
+  background-color: color-mix(in srgb, var(--ref) 10%, transparent);
+  pointer-events: none;
+}
+
+.sheet-ref.sheet-ref--t {
+  --ant-t: var(--ref);
+  border-top-width: 2px;
+}
+
+.sheet-ref.sheet-ref--b {
+  --ant-b: var(--ref);
+  border-bottom-width: 2px;
+}
+
+.sheet-ref.sheet-ref--l {
+  --ant-l: var(--ref);
+  border-left-width: 2px;
+}
+
+.sheet-ref.sheet-ref--r {
+  --ant-r: var(--ref);
+  border-right-width: 2px;
+}
+
+.sheet-ref.is-pointing {
+  border-width: 0;
+  background-image:
+    linear-gradient(90deg, var(--ant-t) 50%, transparent 50%),
+    linear-gradient(90deg, var(--ant-b) 50%, transparent 50%),
+    linear-gradient(0deg, var(--ant-l) 50%, transparent 50%),
+    linear-gradient(0deg, var(--ant-r) 50%, transparent 50%);
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-position: 0 0, 0 100%, 0 0, 100% 0;
+  background-size: 8px 2px, 8px 2px, 2px 8px, 2px 8px;
+  animation: sheet-ants 0.6s linear infinite;
+}
+
+@keyframes sheet-ants {
+  to {
+    background-position: 8px 0, 8px 100%, 0 8px, 100% 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-ref.is-pointing {
+    animation: none;
+  }
+}
+
+.sheet-editor.has-colors,
+.sheet-bar__input.has-colors {
+  color: transparent;
+  caret-color: var(--color-text-primary);
+}
+
+.sheet-colors {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  white-space: pre;
+  pointer-events: none;
+}
+
+.sheet-colors--cell {
+  padding: 0 8px;
+  border: 2px solid transparent;
+  font: inherit;
+  /* Matches .sheet-editor, whose line height is the last one it sets. */
+  line-height: 20px;
+}
+
+.sheet-colors--bar {
+  padding: 0 8px;
+  border-left: 1px solid transparent;
+  font: var(--scene-body-s, 14px/1.4 sans-serif);
+  line-height: 32px;
+}
+
+/* A row the operator resized (or fit to its content): its own height, and its text wraps. */
+.sheet .sheet-table tbody tr.sheet-row--sized > td,
+.sheet .sheet-table tbody tr.sheet-row--sized > th {
+  height: var(--row-h);
+}
+
+.sheet .sheet-table tbody tr.sheet-row--sized > td {
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The lower edge of a row number: drag to set the row's height, double click to fit it. */
+.sheet-row-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  height: 6px;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.sheet-row-resize:hover {
+  background: var(--color-accent);
+  opacity: 0.5;
+}
+
+/* A selected row's number is marked like a selected column letter. */
+.sheet .sheet-table tbody th.sheet-gutter.is-selected {
+  background: var(--color-bg-selected) !important;
+  color: var(--color-selected-indicator);
+  font-weight: 600;
+}
+
+/* A free tab's column letters carry the sort arrow and the filter mark next to the menu button. */
+.sheet--free .sheet-table thead th .sheet-head__marks {
+  position: absolute;
+  top: 7px;
+  right: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  color: var(--color-accent);
 }

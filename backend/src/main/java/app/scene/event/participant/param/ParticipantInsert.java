@@ -5,7 +5,7 @@ import java.util.UUID;
 
 /**
  * One participant identity row with the phone key (DEC-078 §1) and how the person signs in
- * (DEC-111): the Kakao member number, or the birth-date hash, or neither for someone an operator
+ * (DEC-120): the Kakao member number, or the birth-date hash, or neither for someone an operator
  * added without a birth date.
  */
 public final class ParticipantInsert {

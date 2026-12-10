@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   cancelCheckIn,
+  cancelDeparture,
   checkInByQr,
   checkInManually,
   newIdempotencyKey,
+  recordDeparture,
   type CancelResult,
   type CheckInResult,
+  type DepartureCancelResult,
+  type DepartureResult,
 } from "../api/checkIns";
 import { isApiError } from "../api/errors";
 import { deliver, type Delivery } from "./checkInDelivery";
@@ -13,9 +17,15 @@ import { deliver, type Delivery } from "./checkInDelivery";
 export type CheckInAction =
   | { kind: "check-in"; mode: "MANUAL"; participantId: string; name: string }
   | { kind: "check-in"; mode: "QR"; code: string }
-  | { kind: "cancel"; checkInId: string; participantId: string; name: string; reason: string };
+  | { kind: "cancel"; checkInId: string; participantId: string; name: string; reason: string }
+  /** 떠남 (#964): the same targets as the arrival, sent to the departure route. */
+  | { kind: "depart"; mode: "MANUAL"; participantId: string; name: string }
+  | { kind: "depart"; mode: "QR"; code: string }
+  | { kind: "cancel-departure"; departureId: string; participantId: string; name: string; reason: string };
 
-export type ActionDelivery = Delivery<CheckInResult | CancelResult>;
+export type ActionResult = CheckInResult | CancelResult | DepartureResult | DepartureCancelResult;
+
+export type ActionDelivery = Delivery<ActionResult>;
 
 /** "sending": out now or between retries. "offline": waiting for the connection. "unconfirmed": gave up. */
 export type PendingPhase = "sending" | "offline" | "unconfirmed";
@@ -61,7 +71,7 @@ export function useCheckInQueue(
       job.phase = "sending";
       publish();
       const signal = alive.current?.signal;
-      const running = deliver<CheckInResult | CancelResult>((key, attemptSignal) => send(eventId, job.action, key, attemptSignal), job.key, {
+      const running = deliver<ActionResult>((key, attemptSignal) => send(eventId, job.action, key, attemptSignal), job.key, {
         isOnline: () => navigator.onLine,
         signal,
       }).then((delivery) => {
@@ -147,16 +157,26 @@ export function useCheckInQueue(
 
 export function targetOf(action: CheckInAction): string {
   if (action.kind === "cancel") return `cancel:${action.checkInId}`;
-  return action.mode === "QR" ? `qr:${action.code}` : `participant:${action.participantId}`;
+  if (action.kind === "cancel-departure") return `cancel-departure:${action.departureId}`;
+  const prefix = action.kind === "depart" ? "depart:" : "";
+  return action.mode === "QR" ? `${prefix}qr:${action.code}` : `${prefix}participant:${action.participantId}`;
 }
+
+const PERSON_REASONS = ["APPLICATION_NOT_SUBMITTED", "NOT_CHECKED_IN", "DEPARTED"];
 
 export function isEventBlocked(error: unknown): boolean {
   if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) return true;
-  return isApiError(error, "INVALID_STATE_TRANSITION") && error.extensions.reason !== "APPLICATION_NOT_SUBMITTED";
+  if (!isApiError(error, "INVALID_STATE_TRANSITION")) return false;
+  // A refusal about one person (#964: not arrived, or still marked as left) does not close the desk.
+  return !PERSON_REASONS.includes(error.extensions.reason as string);
 }
 
 function sameAction(a: CheckInAction, b: CheckInAction): boolean {
-  return a.kind === b.kind && (a.kind !== "cancel" || b.kind !== "cancel" || a.reason.trim() === b.reason.trim());
+  if (a.kind !== b.kind) return false;
+  if ((a.kind === "cancel" || a.kind === "cancel-departure") && (b.kind === "cancel" || b.kind === "cancel-departure")) {
+    return a.reason.trim() === b.reason.trim();
+  }
+  return true;
 }
 
 function send(
@@ -164,8 +184,18 @@ function send(
   action: CheckInAction,
   key: string,
   signal: AbortSignal,
-): Promise<CheckInResult | CancelResult> {
+): Promise<ActionResult> {
   if (action.kind === "cancel") return cancelCheckIn(eventId, action.checkInId, { reason: action.reason }, key, signal);
+  if (action.kind === "cancel-departure") {
+    return cancelDeparture(eventId, action.departureId, { reason: action.reason }, key, signal);
+  }
+  if (action.kind === "depart") {
+    const target =
+      action.mode === "QR"
+        ? { mode: "QR" as const, code: action.code }
+        : { mode: "MANUAL" as const, participantId: action.participantId };
+    return recordDeparture(eventId, target, key, signal);
+  }
   if (action.mode === "QR") return checkInByQr(eventId, action.code, key, signal);
   return checkInManually(eventId, action.participantId, key, signal);
 }

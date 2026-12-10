@@ -7,7 +7,6 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 import { useParams } from "react-router";
-import { BackLink } from "./BackLink";
 import searchIcon from "../assets/icon-search.svg";
 import {
   CANCEL_REASON_MAX,
@@ -18,6 +17,8 @@ import {
   type CancelResult,
   type CheckInResult,
   type CheckInSummary,
+  type DepartureCancelResult,
+  type DepartureResult,
   type RosterItem,
 } from "../api/checkIns";
 import { isApiError } from "../api/errors";
@@ -29,6 +30,7 @@ import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { ApplicantLink } from "./ApplicantLink";
 import { Button } from "./Button";
+import { ButtonLink } from "./ButtonLink";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { FieldScan } from "./EventFieldScan";
 import { preloadQrScanner } from "./qrCamera";
@@ -36,7 +38,7 @@ import { useFieldRefresh } from "./fieldRefresh";
 import { buildGroupStats, pendingFor, publishedGroupNames } from "./fieldGroupStats";
 import { FieldGroups } from "./FieldGroups";
 import { deskRoomText, roomNoticeSuffix } from "../api/deskRoom";
-import { checkInRecord } from "./fieldCheckInRecord";
+import { checkInRecord, departureRecord } from "./fieldCheckInRecord";
 import { FieldRosterRow, RowAction, StatusChip } from "./FieldRosterRow";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt, readAtLabel } from "./eventFormat";
@@ -51,9 +53,18 @@ import {
   type PendingRequest,
   type Settled,
 } from "./useCheckInQueue";
+import { monthDay } from "./taskMonth";
 import { useWideField } from "./useWideField";
 import "./EventField.css";
-import { expectedWhen, FIELD_STATE_LABELS, fieldCounts, fieldState, type FieldCounts } from "./fieldState";
+import {
+  expectedWhen,
+  FIELD_STATE_LABELS,
+  fieldCounts,
+  fieldState,
+  leavingWhen,
+  type DeskMode,
+  type FieldCounts,
+} from "./fieldState";
 import type { ItemPage } from "../api/types";
 import { RetryButton } from "./RetryButton";
 import { LoadMoreButton } from "./LoadMoreButton";
@@ -61,15 +72,15 @@ import { LoadMoreButton } from "./LoadMoreButton";
 const PAGE_SIZE = 50;
 const SEARCH_DELAY_MS = 250;
 
-/** The three states of fieldState.ts, plus 전체. */
-type Filter = "all" | "absent" | "expected" | "arrived";
+/** The three states of fieldState.ts, plus 전체; in 떠남 (#964) 떠날 예정 and 떠남. */
+type Filter = "all" | "absent" | "expected" | "arrived" | "due" | "departed";
 type View = "all" | "groups";
 type Notice = { tone: "success" | "info" | "error"; text: string };
 
 /**
  * 현장 운영 (#285): arrival check-in by name or phone last 4 (DEC-071). Reads need EVENT_READ; check-in
- * and cancel need CHECKIN_WRITE and an ACTIVE event. ALREADY_CHECKED_IN·ALREADY_CANCELLED read as notices,
- * not errors. "QR 스캔" opens the rear camera (#286, EventFieldScan); it is blocked for the same reasons as
+ * and cancel need CHECKIN_WRITE and an ACTIVE event within its days (#901, the summary's `dateBlock`).
+ * ALREADY_CHECKED_IN·ALREADY_CANCELLED read as notices, not errors. "QR 스캔" opens the rear camera (#286, EventFieldScan); it is blocked for the same reasons as
  * check-in. Requests go through useCheckInQueue (#287): one Idempotency-Key per action, short automatic
  * retries, then "확인 안 됨" with "다시 시도"; offline is shown, and coming back online resends and reloads.
  * A request whose result is unknown is never shown as done. "조별" (#288) groups the roster by the latest
@@ -97,6 +108,8 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [view, setView] = useState<View>("all");
+  /** 도착 or 떠남 (#964, DEC-117): one switch for the QR scan and the row buttons, so a repeat arrival scan never records a departure. */
+  const [mode, setMode] = useState<DeskMode>("arrival");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [cancelling, setCancelling] = useState<RosterItem | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -115,7 +128,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     queryFn: ({ signal }) => getCheckInSummary(eventId, signal),
   });
   const roster = useInfiniteQuery({
-    queryKey: queryKeys.checkInRoster(eventId, { q, filter }),
+    queryKey: queryKeys.checkInRoster(eventId, { q, filter, mode }),
     queryFn: ({ pageParam, signal }) =>
       filter === "absent"
         ? listAbsent(eventId, q, signal)
@@ -123,8 +136,10 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             eventId,
             {
               q: q || undefined,
-              checkedIn: filter === "arrived" ? true : undefined,
+              // 떠남 lists only people who arrived: nobody else can leave.
+              checkedIn: filter === "arrived" || mode === "departure" ? true : undefined,
               arrival: filter === "expected" ? "COMING" : undefined,
+              departure: filter === "due" ? "DUE" : filter === "departed" ? "DEPARTED" : undefined,
               page: pageParam,
               size: PAGE_SIZE,
             },
@@ -155,7 +170,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
 
   const status: LifecycleStatus = summary.data?.eventStatus ?? event.lifecycleStatus;
   const mayWrite = permissions.data?.effective.includes("CHECKIN_WRITE") ?? false;
-  const blocked = blockedReason(status, mayWrite, permissions.isPending);
+  const blocked = blockedReason(status, summary.data ?? null, mayWrite, permissions.isPending);
   const scanOpen = scanning && !blocked && mayWrite;
 
   // Fetch the QR decoder while online, so "QR 스캔" still opens after the connection drops (#671).
@@ -219,19 +234,27 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [cancelledNow, setCancelledNow] = useState<{ participantId: string; seq: number } | null>(null);
 
   function checkIn(item: RosterItem) {
-    const action: CheckInAction = { kind: "check-in", mode: "MANUAL", participantId: item.participantId, name: participantLabel(item) };
+    const action: CheckInAction =
+      mode === "departure"
+        ? { kind: "depart", mode: "MANUAL", participantId: item.participantId, name: participantLabel(item) }
+        : { kind: "check-in", mode: "MANUAL", participantId: item.participantId, name: participantLabel(item) };
     setNotice(null);
     void queue.submit(action).then((delivery) => report(action, delivery));
   }
 
-  function cancel(item: RosterItem, checkInId: string, reason: string) {
-    const action: CheckInAction = { kind: "cancel", checkInId, participantId: item.participantId, name: participantLabel(item), reason };
+  function cancel(item: RosterItem, reason: string) {
+    const name = participantLabel(item);
+    const departureId = item.departure?.departureId;
+    const action: CheckInAction =
+      mode === "departure" && departureId
+        ? { kind: "cancel-departure", departureId, participantId: item.participantId, name, reason }
+        : { kind: "cancel", checkInId: item.checkIn!.checkInId, participantId: item.participantId, name, reason };
     setNotice(null);
     setCancelBusy(true);
     void queue.submit(action).then((delivery) => {
       setCancelBusy(false);
       setCancelling(null);
-      if (delivery.kind === "done") setCancelledNow((prev) => ({ participantId: item.participantId, seq: (prev?.seq ?? 0) + 1 }));
+      if (delivery.kind === "done" && action.kind === "cancel") setCancelledNow((prev) => ({ participantId: item.participantId, seq: (prev?.seq ?? 0) + 1 }));
       report(action, delivery);
     });
   }
@@ -260,7 +283,10 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
 
   const items = roster.data?.pages.flatMap((page) => page.items) ?? [];
   const total = roster.data?.pages[0]?.page.totalItems ?? 0;
-  const context = [spaceName ?? "", eventContext(event)].filter(Boolean).join(" · ");
+  // 한 날짜("2027년 1월 24일")는 줄이 바뀌어도 가운데서 꺾이지 않게 붙여 둔다.
+  const context = [spaceName ?? "", eventContext(event).replace(/(\d+년) (\d+월) (\d+일)/g, "$1\u00a0$2\u00a0$3")]
+    .filter(Boolean)
+    .join(" · ");
 
   // TL01 (desktop): the card picked in the queue, else the first one on screen.
   const queueItems = groupsReadable ? (rosterAll.data ?? []) : items;
@@ -272,6 +298,8 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
 
   const scanner = scanOpen ? (
     <FieldScan
+      key={mode}
+      mode={mode}
       submit={queue.submit}
       cancelled={cancelledNow}
       groupOf={groupNames ? (participantId) => groupNames.get(participantId) ?? null : undefined}
@@ -294,9 +322,6 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventName={event.name}
       eventHref={eventHref}
       framed
-      leading={
-        <BackLink to={eventHref} label="행사 홈" />
-      }
     >
       <div className="event-field">
         {/* OM01 622:12·622:13 and the "확인 14:50" chip (622:10): the time of the last read, tap to read now (#408). */}
@@ -304,6 +329,10 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           <div className="event-field__titles">
             {context ? <p className="event-field__context">{context}</p> : null}
           </div>
+          {/* 전날 인쇄본 (J11 #960): the one entry to the print sheets. */}
+          <ButtonLink variant="secondary" size={32} to={`${eventHref}/print`}>
+            인쇄본
+          </ButtonLink>
           <button
             type="button"
             className="event-field__read"
@@ -327,6 +356,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           </p>
         ) : null}
 
+        <div className="event-field__view-bar">
           {/* 보기 전환 (#288): Venture view tabs (Contact List 20:3612 "List · Kanban"), as P13 has no slot. */}
           <div className="event-field__views" role="group" aria-label="현황 보기">
             {(
@@ -346,6 +376,31 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               </button>
             ))}
           </div>
+          {/* 도착 · 떠남 (#964): no Figma frame; the same view-tab shape. */}
+          <div className="event-field__views" role="group" aria-label="체크">
+            {(
+              [
+                ["arrival", "도착"],
+                ["departure", "떠남"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className="event-field__view scene-press scene-press--quiet"
+                aria-pressed={mode === value}
+                onClick={() => {
+                  if (mode === value) return;
+                  setMode(value);
+                  setFilter("all");
+                  setNotice(null);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className={wide ? "event-field__layout event-field__layout--wide" : "event-field__layout"}>
           <div className="event-field__queue">
@@ -395,8 +450,10 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             <div className="event-field__controls">
               {view === "all" ? (
                 <div className="event-field__filters" role="group" aria-label="체크인 상태로 보기">
-                  {visibleFilters(summary.data ? fieldCounts(summary.data) : null, filter).map(([value, label]) => {
-                    const number = summary.data ? fieldCounts(summary.data)[value].toLocaleString("ko-KR") : null;
+                  {visibleFilters(summary.data ? deskCounts(summary.data) : null, filter, mode).map(([value, label]) => {
+                    const counts = summary.data ? deskCounts(summary.data) : null;
+                    const amount = counts ? (mode === "departure" && value === "all" ? counts.arrived : counts[value]) : null;
+                    const number = amount === null ? null : amount.toLocaleString("ko-KR");
                     return (
                       <button
                         key={value}
@@ -463,6 +520,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 rosterAll={rosterAll}
                 pendingByTarget={pendingByTarget}
                 disabled={Boolean(blocked)}
+                mode={mode}
                 onCheckIn={checkIn}
                 onCancel={setCancelling}
                 onRetry={retry}
@@ -480,7 +538,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                     </RetryButton>
                   </div>
                 ) : null}
-                {roster.data && items.length === 0 ? <p className="event-field__muted">{emptyCopy(q, filter)}</p> : null}
+                {roster.data && items.length === 0 ? <p className="event-field__muted">{emptyCopy(q, filter, mode)}</p> : null}
                 {items.length > 0 ? (
                   <ul className="event-field__list" aria-label="체크인 명단">
                     {items.map((item) => {
@@ -497,6 +555,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                           onRetry={() => request && retry(request)}
                           selected={wide ? selected?.participantId === item.participantId : undefined}
                           onSelect={selectItem ? () => selectItem(item) : undefined}
+                          mode={mode}
                         />
                       );
                     })}
@@ -517,6 +576,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                     item={selected}
                     group={groupNames ? (groupNames.get(selected.participantId) ?? "조 없음") : null}
                     request={selectedRequest}
+                    mode={mode}
                     disabled={Boolean(blocked)}
                     onCheckIn={() => checkIn(selected)}
                     onCancel={() => setCancelling(selected)}
@@ -531,11 +591,12 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       {cancelling?.checkIn ? (
         <CancelDialog
           item={cancelling}
+          departure={mode === "departure" && Boolean(cancelling.departure?.departureId)}
           busy={cancelBusy}
           onClose={() => {
             if (!cancelBusy) setCancelling(null);
           }}
-          onConfirm={(reason) => cancel(cancelling, cancelling.checkIn!.checkInId, reason)}
+          onConfirm={(reason) => cancel(cancelling, reason)}
         />
       ) : null}
     </OperatorShell>
@@ -551,6 +612,7 @@ function SelectedDetail({
   item,
   group,
   request,
+  mode,
   disabled,
   onCheckIn,
   onCancel,
@@ -560,6 +622,7 @@ function SelectedDetail({
   /** Published group name, or null before the first publish. */
   group: string | null;
   request: PendingRequest | undefined;
+  mode: DeskMode;
   disabled: boolean;
   onCheckIn: () => void;
   onCancel: () => void;
@@ -570,6 +633,8 @@ function SelectedDetail({
   const done = item.checkIn?.status === "CHECKED_IN";
   const label = participantLabel(item);
   const record = checkInRecord(item);
+  const left = departureRecord(item);
+  const when = mode === "departure" ? leavingWhen(item) : expectedWhen(item);
   // Same value as the roster row's room line (G5 #460); nothing before the room publication (#703).
   const roomText = deskRoomText(item.room, item.lodging);
   return (
@@ -579,11 +644,11 @@ function SelectedDetail({
         <h3 className="event-field__detail-name" id="field-detail-name">
           <ApplicantLink applicationId={item.applicationId}>{label}</ApplicantLink>
         </h3>
-        <StatusChip state={fieldState(item)} unknown={unknown} />
+        <StatusChip state={fieldState(item)} unknown={unknown} item={item} mode={mode} />
       </div>
-      {expectedWhen(item) || item.phoneLast4 ? (
+      {when || item.phoneLast4 ? (
         <p className="event-field__detail-meta">
-          {[expectedWhen(item) ?? "", item.phoneLast4 ? `끝자리 ${item.phoneLast4}` : ""].filter(Boolean).join(" · ")}
+          {[when ?? "", item.phoneLast4 ? `끝자리 ${item.phoneLast4}` : ""].filter(Boolean).join(" · ")}
         </p>
       ) : null}
       {/* Read-only values as label-value rows, not field boxes (SCENE DS 05 참가자 상세 172:7, #485). The
@@ -607,9 +672,17 @@ function SelectedDetail({
             <dd>{record}</dd>
           </div>
         ) : null}
+        {left ? (
+          <div className="event-field__detail-field">
+            <dt>떠남</dt>
+            <dd>{left.replace(/^떠남 /, "")}</dd>
+          </div>
+        ) : null}
       </dl>
       <div className="event-field__detail-action">
         <RowAction
+          mode={mode}
+          item={item}
           label={label}
           done={done}
           busy={busy}
@@ -638,7 +711,25 @@ function QrIcon() {
 /** 미도착 first: it is what the desk acts on. 도착 예정 hides when nobody is expected later (unless chosen). */
 const FILTERS: readonly (readonly [Filter, string])[] = [["all", "전체"], ...FIELD_STATE_LABELS];
 
-function visibleFilters(counts: FieldCounts | null, filter: Filter | null): (readonly [Filter, string])[] {
+/** 떠남 (#964): everyone who arrived, then 떠날 예정 (leaving today or earlier, no record), then 떠남. */
+const DEPARTURE_FILTERS: readonly (readonly [Filter, string])[] = [
+  ["all", "전체"],
+  ["due", "떠날 예정"],
+  ["departed", "떠남"],
+];
+
+type DeskCounts = FieldCounts & { due: number; departed: number };
+
+function deskCounts(summary: CheckInSummary): DeskCounts {
+  return { ...fieldCounts(summary), due: summary.departure.due, departed: summary.departure.departed };
+}
+
+function visibleFilters(
+  counts: FieldCounts | null,
+  filter: Filter | null,
+  mode: DeskMode = "arrival",
+): (readonly [Filter, string])[] {
+  if (mode === "departure") return [...DEPARTURE_FILTERS];
   return FILTERS.filter(([value]) => value !== "expected" || filter === "expected" || (counts?.expected ?? 0) > 0);
 }
 
@@ -662,7 +753,7 @@ function FieldCountChips({ counts }: { counts: FieldCounts }) {
   return visibleFilters(counts, null).map(([value, label]) => (
     <span key={value} className="event-field__filter event-field__filter--static">
       {label}
-      <span className="event-field__filter-count"> {counts[value].toLocaleString("ko-KR")}</span>
+      <span className="event-field__filter-count"> {counts[value as keyof FieldCounts].toLocaleString("ko-KR")}</span>
     </span>
   ));
 }
@@ -768,11 +859,14 @@ function PendingList({
 
 function CancelDialog({
   item,
+  departure,
   busy,
   onClose,
   onConfirm,
 }: {
   item: RosterItem;
+  /** 떠남 취소 (#964) instead of 체크인 취소. */
+  departure: boolean;
   busy: boolean;
   onClose: () => void;
   onConfirm: (reason: string) => void;
@@ -780,7 +874,7 @@ function CancelDialog({
   const [reason, setReason] = useState("");
   return (
     <ConfirmDialog
-      title={`${participantLabel(item)} 님의 체크인을 취소할까요?`}
+      title={`${participantLabel(item)} 님의 ${departure ? "떠남" : "체크인"}을 취소할까요?`}
       onClose={onClose}
       dismiss="돌아가기"
       dismissDisabled={busy}
@@ -793,7 +887,7 @@ function CancelDialog({
         </>
       }
     >
-      <p>취소하면 미도착으로 돌아가고, 다시 체크인할 수 있어요.</p>
+      <p>{departure ? "취소하면 도착으로 돌아가요." : "취소하면 미도착으로 돌아가고, 다시 체크인할 수 있어요."}</p>
       <label className="event-field__reason-label" htmlFor="field-cancel-reason">
         취소 사유 (선택)
       </label>
@@ -815,21 +909,36 @@ function lastReadAt(summaryAt: number, listAt: number | undefined): number | nul
   return reads.length === 2 ? Math.min(...reads) : null;
 }
 
-function blockedReason(status: LifecycleStatus, mayWrite: boolean, permissionsPending: boolean): string | null {
-  if (status === "DRAFT") return "행사를 시작하면 체크인할 수 있어요. 지금은 명단만 볼 수 있어요.";
+function blockedReason(
+  status: LifecycleStatus,
+  summary: Pick<CheckInSummary, "dateBlock" | "startDate"> | null,
+  mayWrite: boolean,
+  permissionsPending: boolean,
+): string | null {
+  if (status === "DRAFT") return "행사 운영을 시작하면 체크인할 수 있어요. 지금은 명단만 볼 수 있어요.";
   if (status === "ENDED") return "종료된 행사라 체크인과 취소를 할 수 없어요.";
   if (status === "ARCHIVED") return "보관된 행사라 체크인과 취소를 할 수 없어요.";
+  // 행사 첫날부터 (#901): the server judges the date; the screen only names it.
+  if (summary?.dateBlock) return dateBlockCopy(summary.dateBlock, summary.startDate);
   if (permissionsPending) return null;
   if (!mayWrite) return "체크인 권한이 없어 명단만 볼 수 있어요. 행사 Owner에게 권한을 요청해 주세요.";
   return null;
 }
 
+function dateBlockCopy(block: string, startDate: unknown): string {
+  if (block === "AFTER_END_DATE") return "행사 기간이 끝나 체크인할 수 없어요.";
+  if (block === "BEFORE_START_DATE" && typeof startDate === "string") return `${monthDay(startDate)}부터 체크인할 수 있어요.`;
+  return "행사 날짜를 정하면 그날부터 체크인할 수 있어요.";
+}
+
 function actionName(action: CheckInAction): string {
-  return action.kind === "check-in" && action.mode === "QR" ? "" : action.name;
+  return "mode" in action && action.mode === "QR" ? "" : action.name;
 }
 
 function actionLabel(action: CheckInAction): string {
   if (action.kind === "cancel") return `${action.name} 님 체크인 취소`;
+  if (action.kind === "cancel-departure") return `${action.name} 님 떠남 취소`;
+  if (action.kind === "depart") return action.mode === "QR" ? "QR 스캔 떠남" : `${action.name} 님 떠남`;
   if (action.mode === "QR") return "QR 스캔 체크인";
   return `${action.name} 님 체크인`;
 }
@@ -853,6 +962,12 @@ function deliveryNotice(action: CheckInAction, delivery: Exclude<ActionDelivery,
     };
   }
   if (action.kind === "cancel") return cancelNotice(delivery.value as CancelResult, action.name);
+  if (action.kind === "cancel-departure") {
+    return (delivery.value as DepartureCancelResult).result === "ALREADY_CANCELLED"
+      ? { tone: "info", text: `${action.name} 님의 떠남은 이미 취소돼 있어요.` }
+      : { tone: "success", text: `${action.name} 님의 떠남을 취소했어요.` };
+  }
+  if (action.kind === "depart") return departureNotice(delivery.value as DepartureResult);
   return checkInNotice(delivery.value as CheckInResult);
 }
 
@@ -882,6 +997,14 @@ function checkInNotice(result: CheckInResult): Notice {
   return { tone: "success", text: `${name} 님을 체크인했어요.${roomNoticeSuffix(result.room, result.lodging)}` };
 }
 
+function departureNotice(result: DepartureResult): Notice {
+  const name = participantLabel(result.participant);
+  if (result.result === "ALREADY_DEPARTED") {
+    return { tone: "info", text: `${name} 님은 이미 떠남으로 기록돼 있어요 (${formatPublishedAt(result.departure.departedAt, new Date())}).` };
+  }
+  return { tone: "success", text: `${name} 님을 떠남으로 기록했어요.` };
+}
+
 function cancelNotice(result: CancelResult, name: string): Notice {
   if (result.result === "ALREADY_CANCELLED") return { tone: "info", text: `${name} 님의 체크인은 이미 취소돼 있어요.` };
   return { tone: "success", text: `${name} 님의 체크인을 취소했어요.` };
@@ -894,15 +1017,24 @@ function failureCopy(error: unknown, name: string): string {
     if (error.extensions.reason === "APPLICATION_NOT_SUBMITTED") {
       return `${name} 님은 신청을 취소해서 체크인할 수 없어요.`;
     }
-    return "행사를 시작하면 체크인할 수 있어요.";
+    if (error.extensions.reason === "NOT_CHECKED_IN") return `${name} 님은 아직 도착 체크인 전이에요.`;
+    if (error.extensions.reason === "DEPARTED") return `${name} 님의 떠남을 먼저 취소해 주세요.`;
+    const reason = error.extensions.reason;
+    if (reason === "BEFORE_START_DATE" || reason === "NO_START_DATE" || reason === "AFTER_END_DATE") {
+      return dateBlockCopy(reason, error.extensions.startDate);
+    }
+    return "행사 운영을 시작하면 체크인할 수 있어요.";
   }
   if (isApiError(error, "FORBIDDEN")) return "체크인 권한이 없어요.";
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return `${name} 님을 명단에서 찾지 못했어요. 명단을 새로 불러왔어요.`;
   return "처리하지 못했어요. 잠시 후 다시 시도해 주세요.";
 }
 
-function emptyCopy(q: string, filter: Filter): string {
+function emptyCopy(q: string, filter: Filter, mode: DeskMode): string {
   if (q) return `'${q}'에 맞는 참가자가 없어요.`;
+  if (filter === "due") return "떠날 예정인 참가자가 없어요.";
+  if (filter === "departed") return "떠난 참가자가 없어요.";
+  if (mode === "departure") return "아직 도착한 참가자가 없어요.";
   if (filter === "absent") return "미도착 참가자가 없어요.";
   if (filter === "expected") return "도착 예정인 참가자가 없어요.";
   if (filter === "arrived") return "아직 도착한 참가자가 없어요.";

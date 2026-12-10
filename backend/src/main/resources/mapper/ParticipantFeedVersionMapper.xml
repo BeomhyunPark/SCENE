@@ -12,7 +12,7 @@
   </insert>
 
   <select id="find" resultType="app.scene.event.feed.FeedVersions">
-    SELECT home, schedule, notices, groups, rooms, meal_order
+    SELECT home, schedule, notices, groups, rooms, meal_order, rides
     FROM participant_feed_versions
     WHERE space_id = #{spaceId} AND event_id = #{eventId}
   </select>

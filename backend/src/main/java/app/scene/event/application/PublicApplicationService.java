@@ -38,7 +38,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Public submit (DEC-078, DEC-111). One phone is one participant and one Kakao account is one
+ * Public submit (DEC-078, DEC-120). One phone is one participant and one Kakao account is one
  * participant in an event. The person is the Kakao account the apply form was opened with ({@code
  * kakao: true} and the {@code SCENE_KAKAO} ticket), or, without Kakao, the phone with the birth
  * date ({@code birthDate}). A new person stores the participant and the first revision. The same
@@ -111,7 +111,7 @@ public class PublicApplicationService {
       boolean created,
       boolean kakao) {}
 
-  /** Who is submitting: a Kakao member number, or a birth date (DEC-111 §4·§5). */
+  /** Who is submitting: a Kakao member number, or a birth date (DEC-120 §4·§5). */
   private record Person(String kakaoUserId, String birthDate) {}
 
   @Transactional
@@ -123,6 +123,8 @@ public class PublicApplicationService {
             .findLocation(eventId)
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
     UUID spaceId = location.spaceId();
+    // #916: a date shift moves the questions' ranges and the answers; wait for it to finish.
+    forms.lockForShare(spaceId, eventId, formId);
     FormRow form =
         forms
             .find(spaceId, eventId, formId)
@@ -139,7 +141,7 @@ public class PublicApplicationService {
       Optional<ParticipantIdentity> byKakao =
           participants.findByKakaoUserId(spaceId, eventId, person.kakaoUserId());
       if (byKakao.isPresent()) {
-        // DEC-111 §4: the same Kakao account again, only with the phone it applied with.
+        // DEC-120 §4: the same Kakao account again, only with the phone it applied with.
         if (byPhone.isEmpty() || !byPhone.get().id().equals(byKakao.get().id())) {
           throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
         }
@@ -293,7 +295,7 @@ public class PublicApplicationService {
   }
 
   /**
-   * A withdrawn participant applies again as the same person (DEC-084 §5, DEC-111 §2). Changed
+   * A withdrawn participant applies again as the same person (DEC-084 §5, DEC-120 §2). Changed
    * answers become a new revision and the withdrawn row turns {@code SUPERSEDED}; the same answers
    * turn the withdrawn row back to {@code SUBMITTED}. The group does not come back. The form being
    * open is enough: this is applying, so the edit switch is not read. A participant with no

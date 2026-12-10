@@ -1,5 +1,4 @@
 import { useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { BackLink } from "./BackLink";
 import { withJosa } from "./josa";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
@@ -17,6 +16,7 @@ import {
   ROOMS_MAX,
   assignRooms,
   autoAssignRooms,
+  resetRooms,
   confirmRoomReview,
   createRoom,
   deleteRoom,
@@ -36,11 +36,13 @@ import {
 } from "../api/rooms";
 import { getMe } from "../api/session";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, ShuffleIcon } from "./Icon";
 import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { Button } from "./Button";
+import { ButtonGroup } from "./ButtonGroup";
 import { Select, type SelectOption } from "./Select";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
+import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
 import { AttendanceBar, SlotLegend } from "./GroupAttendance";
@@ -120,9 +122,6 @@ function RoomsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventName={event.name}
       eventHref={eventHref}
       framed
-      leading={
-        <BackLink to={eventHref} label="행사 홈" />
-      }
     >
       <div className="event-groups event-rooms">
         {board.data ? (
@@ -202,6 +201,7 @@ function Board({
   const [deleting, setDeleting] = useState<Room | null>(null);
   const [publishing, setPublishing] = useState<Publishing | null>(null);
   const [adding, setAdding] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   const blocked = blockedReason(board.eventStatus, mayWrite, permissionsPending);
   const editable = !blocked && mayWrite;
@@ -217,6 +217,7 @@ function Board({
   const reviews = people.filter((person) => person.review !== null);
   const notLodging = people.filter((person) => person.lodging === "NOT_LODGING");
   const assigned = board.publication.assignedCount;
+  const assignedNow = people.filter((person) => person.roomId !== null).length;
 
   function reload() {
     return queryClient.invalidateQueries({ queryKey: queryKeys.roomBoard(eventId) });
@@ -431,6 +432,25 @@ function Board({
     );
   }
 
+  /** 배정 초기화: empties the working copy in one request; the result is one line in the notice slot. */
+  async function reset(choice: ResetChoice) {
+    setSelected(new Set());
+    await write(
+      async () => {
+        const result = await resetRooms(eventId, { expectedBoardVersion: board.boardVersion, scope: choice.scope });
+        if (result.unassigned === 0 && result.deletedRooms === 0) return { tone: "info", text: "비울 것이 없어요." };
+        const people = result.unassigned > 0 ? `${count(result.unassigned)}명을 미배정으로 뺐어요.` : null;
+        const rooms = result.deletedRooms > 0 ? `방 ${count(result.deletedRooms)}개를 지웠어요.` : null;
+        return [people, rooms].filter(Boolean).join(" ");
+      },
+      (error) =>
+        isApiError(error, "CONCURRENT_MODIFICATION")
+          ? "다른 운영자가 먼저 바꿔서 초기화하지 않았어요. 최신 상태로 다시 눌러 주세요."
+          : "초기화하지 못했어요. 다시 시도해 주세요.",
+    );
+    setResetting(false);
+  }
+
   function shift(room: Room, by: -1 | 1) {
     const ids = board.rooms.map((item) => item.roomId);
     const from = ids.indexOf(room.roomId);
@@ -574,15 +594,24 @@ function Board({
             {board.rooms.length === 0 ? "아직 방이 없어요" : `방 ${board.rooms.length}개 · 정원 ${count(totalCapacity(board.rooms))}명`}
           </h2>
           <div className="event-groups__board-tools">
-            {editable && board.rooms.length > 0 ? (
-              <Button type="button" variant="secondary" size={32} disabled={busy || board.publication.unassignedCount === 0} onClick={autoAssign}>
-                자동 배정
+            {editable && (assignedNow > 0 || board.rooms.length > 0) ? (
+              // 위험 동작이라 빨간 글자로 조용히 둔다(docs/design/danger-and-dialog-buttons.md).
+              <Button type="button" variant="danger-text" size={32} disabled={busy} onClick={() => setResetting(true)}>
+                배정 초기화
               </Button>
             ) : null}
+            {/* 도구 묶음 (#957): 참가 현황 툴바와 같은 모양. 위험 동작인 배정 초기화는 묶음 밖에 둔다. */}
             {editable ? (
-              <LeadingIconButton icon={<PlusIcon />} aria-label="방 추가" disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
-                방 추가
-              </LeadingIconButton>
+              <ButtonGroup label="방 도구">
+                {board.rooms.length > 0 ? (
+                  <LeadingIconButton icon={<ShuffleIcon />} disabled={busy || board.publication.unassignedCount === 0} onClick={autoAssign}>
+                    자동 배정
+                  </LeadingIconButton>
+                ) : null}
+                <LeadingIconButton icon={<PlusIcon />} aria-label="방 추가" disabled={busy} aria-expanded={adding} onClick={() => setAdding((open) => !open)}>
+                  방 추가
+                </LeadingIconButton>
+              </ButtonGroup>
             ) : null}
           </div>
         </div>
@@ -662,7 +691,7 @@ function Board({
                 checked={pickable.length > 0 && pickable.every((person) => selected.has(person.participantId))}
                 onChange={(change) => selectAll(pickable.map((person) => person.participantId), change.target.checked)}
               />
-              보이는 사람 모두 고르기
+              전체 선택
             </label>
           ) : null}
         </div>
@@ -734,7 +763,7 @@ function Board({
         ) : null}
       </section>
 
-      <RosterScope eventId={eventId} maySet={maySetScope && board.eventStatus !== "ARCHIVED"} published={board.publication.lastPublishedAt !== null} />
+      <RosterScope eventId={eventId} maySet={maySetScope && board.eventStatus !== "ENDED" && board.eventStatus !== "ARCHIVED"} status={board.eventStatus} published={board.publication.lastPublishedAt !== null} />
 
       {editable && chosen.length > 0 ? (
         <div className="event-groups__bar" role="region" aria-label="고른 사람 옮기기">
@@ -784,6 +813,17 @@ function Board({
           onNotify={(notify) => setPublishing({ ...publishing, notify })}
           onCancel={() => setPublishing(null)}
           onConfirm={() => publish(publishing)}
+        />
+      ) : null}
+
+      {resetting ? (
+        <AssignmentResetDialog
+          kind="room"
+          assigned={assignedNow}
+          containers={board.rooms.length}
+          busy={busy}
+          onCancel={() => setResetting(false)}
+          onConfirm={(choice) => void reset(choice)}
         />
       ) : null}
 
@@ -1024,7 +1064,8 @@ function RoomCard({
         ) : null}
       </header>
       {members.length === 0 ? (
-        <p className="event-groups__card-empty">아직 아무도 없어요.</p>
+        // 끌어 넣는 자리가 있으면 그 안의 한 줄이 안내를 맡는다. 빈 박스를 둘 겹치지 않는다 (#485).
+        editable ? null : <p className="event-groups__card-empty">아직 아무도 없어요.</p>
       ) : (
         <ul className="event-rooms__members" aria-label={`${room.name} 사람`}>
           {members.map((person) => {
@@ -1059,7 +1100,7 @@ function RoomCard({
       )}
       {editable ? (
         <div className={`event-groups__drop-end${dragging ? " event-groups__drop-end--active" : ""}${over ? " event-groups__drop-end--over" : ""}`} aria-hidden="true">
-          + 여기로 끌어서 넣기
+          {members.length === 0 ? "아직 아무도 없어요. " : null}+ 여기로 끌어서 넣기
         </div>
       ) : null}
       {editable && chosenCount > 0 ? (
@@ -1404,7 +1445,7 @@ function GroupBatch({
   );
 }
 
-function RosterScope({ eventId, maySet, published }: { eventId: string; maySet: boolean; published: boolean }) {
+function RosterScope({ eventId, maySet, status, published }: { eventId: string; maySet: boolean; status: string; published: boolean }) {
   const queryClient = useQueryClient();
   const settings = useQuery({
     queryKey: queryKeys.participantSettings(eventId),
@@ -1427,7 +1468,11 @@ function RosterScope({ eventId, maySet, published }: { eventId: string; maySet: 
         tone: "error",
         text: isApiError(error, "CONCURRENT_MODIFICATION")
           ? "다른 운영자가 먼저 바꿨어요. 최신 값을 불러왔으니 다시 골라 주세요."
-          : isApiError(error, "FORBIDDEN")
+          : isApiError(error, "EVENT_ENDED")
+            ? "종료된 행사라 바꾸지 않았어요."
+            : isApiError(error, "EVENT_ARCHIVED")
+              ? "보관된 행사라 바꾸지 않았어요."
+              : isApiError(error, "FORBIDDEN")
             ? "행사 설정 권한이 없어 바꾸지 않았어요."
             : "공개 범위를 바꾸지 못했어요.",
       });
@@ -1457,7 +1502,15 @@ function RosterScope({ eventId, maySet, published }: { eventId: string; maySet: 
           </label>
         ))}
       </div>
-      {!maySet ? <p className="event-groups__muted">공개 범위는 행사 설정 권한이 있는 운영자가 바꿔요.</p> : null}
+      {!maySet ? (
+        <p className="event-groups__muted">
+          {status === "ENDED"
+            ? "종료된 행사라 바꿀 수 없어요."
+            : status === "ARCHIVED"
+              ? "보관된 행사라 바꿀 수 없어요."
+              : "공개 범위는 행사 설정 권한이 있는 운영자가 바꿔요."}
+        </p>
+      ) : null}
       {message ? (
         <p className={`event-groups__notice event-groups__notice--${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>
           {message.text}

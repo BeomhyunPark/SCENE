@@ -32,6 +32,7 @@
 }
 
 .event-field__titles {
+  flex: 1;
   min-width: 0;
 }
 
@@ -48,10 +49,9 @@
   margin-top: 2px;
   padding: 6px 10px;
   border: 0;
-  border-radius: 999px;
-  background: var(--color-bg-brand-subtle);
-  color: var(--color-text-brand);
-  font: 700 11px/16px "Noto Sans KR", sans-serif;
+  background: none;
+  color: var(--color-text-secondary);
+  font: 500 12px/16px "Noto Sans KR", sans-serif;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -63,7 +63,7 @@
 }
 
 .event-field__read:hover:not(:disabled) {
-  background: var(--color-bg-selected);
+  color: var(--color-text-primary);
 }
 
 .event-field__read[aria-busy="true"] {
@@ -71,7 +71,6 @@
 }
 
 .event-field__read:disabled {
-  background: var(--color-bg-subtle);
   color: var(--color-text-tertiary);
   cursor: default;
 }
@@ -102,7 +101,7 @@
   min-width: 0;
 }
 
-/* OM01 Quick Search 622:14: 52 high, radius 10, border-control, 14px placeholder, no visible label. */
+/* OM01 Quick Search 622:14, 14px placeholder, no visible label. 컨트롤 높이·둥글기 8 (#913, 원래 52·10). */
 .event-field__tools {
   display: flex;
   justify-content: flex-end;
@@ -117,7 +116,8 @@
 
 .event-field__search-icon {
   position: absolute;
-  top: 16px;
+  /* 칸 높이에 맞춰 세로 가운데 (#913). */
+  top: calc((var(--scene-control-height) - 20px) / 2);
   left: 14px;
   pointer-events: none;
 }
@@ -125,10 +125,10 @@
 .event-field__search-input {
   box-sizing: border-box;
   width: 100%;
-  height: 52px;
+  height: var(--scene-control-height);
   padding: 0 14px 0 46px;
-  border: 1px solid var(--color-border-control);
-  border-radius: 10px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font: var(--scene-body-m);
@@ -160,28 +160,37 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 52px;
+  height: var(--scene-control-height);
   padding: 0 14px;
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border-button);
   border-radius: 8px;
   background: var(--color-bg-surface);
+  box-shadow: 0 1px 2px var(--color-shadow-button);
   color: var(--color-text-primary);
   font: var(--scene-label-m);
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
 
+/* 보조 버튼과 같은 A-2 모양 (#913): 아이콘은 accent, hover는 accent 테두리 + 옅은 청록 바탕. 높이는 옆 검색 칸(52)을 따른다. */
+.event-field__scan-open svg {
+  color: var(--color-accent);
+}
+
 .event-field__scan-open:hover:not(:disabled) {
-  background: var(--color-bg-subtle);
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-button-hover);
 }
 
 /* Filter Trigger "Active": darker outline on a subtle fill. */
 .event-field__scan-open[aria-expanded="true"] {
-  border-color: var(--color-text-primary);
-  background: var(--color-bg-subtle);
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-brand-subtle);
 }
 
 .event-field__scan-open:disabled {
+  box-shadow: none;
   border-color: var(--color-border-default);
   background: var(--color-action-primary-bg-disabled);
   color: var(--color-text-disabled);
@@ -206,7 +215,7 @@
 
 .event-field__filter {
   position: relative;
-  min-height: 28px;
+  min-height: var(--scene-control-height-s);
   padding: 0 11px;
   border: 1px solid var(--color-chip-default-border);
   border-radius: 999px;
@@ -245,22 +254,24 @@
   inset: -8px -2px;
 }
 
-/* 휴대폰 (#706): 거르기 칩과 "확인 HH:MM" 칩의 누르는 자리를 40px 이상으로 키운다. 현장 운영 화면 안에서만 적용한다. */
+/* 휴대폰 (#706): 거르기 칩과 "확인 HH:MM" 칩의 누르는 자리를 40px 이상으로 키운다. 현장 운영 화면 안에서만 적용한다.
+   칩은 어디서나 보이는 높이 28 (#913): 누르는 자리는 보이지 않는 ::after를 위아래 4px씩 넓혀 36으로 만든다.
+   줄 사이가 8px이라 옆 줄 칩의 누르는 자리와 겹치지 않는다. */
 @media (max-width: 600px) {
   .event-field__filters {
     gap: 8px;
   }
 
   .event-field__filter {
-    min-height: 40px;
+    min-height: var(--scene-control-height-s);
   }
 
   .event-field__filter--static {
-    line-height: 38px;
+    line-height: 30px;
   }
 
   .event-field__filter::after {
-    inset: 0 -3px;
+    inset: -4px -3px;
   }
 
   .event-field__read {
@@ -591,7 +602,7 @@ button.event-field__row-main {
   width: 100%;
   margin-top: 6px;
   padding: 10px 12px;
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border-field);
   border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
@@ -962,3 +973,31 @@ button.event-field__row-main {
   min-width: 50%;
 }
 
+
+/* 떠남 (#964, DEC-117): left the event, so quieter than 도착; 떠날 예정 is a dashed outline, not late. */
+.event-field__badge--departed {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+}
+
+.event-field__badge--due {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border-selected);
+  color: var(--color-text-primary);
+}
+
+/* 도착 · 떠남: the check point the desk is on, beside the view tabs. */
+.event-field__view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: -4px;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.event-field__view-bar .event-field__views {
+  margin-top: 0;
+  border-bottom: 0;
+}

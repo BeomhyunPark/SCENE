@@ -1,15 +1,15 @@
-event bc46eff0-e131-47f6-8c95-1ca4e10228cf form 0f6816a3-fada-4f09-a633-ab2e8bb41df0 짧은 주소 /e/N6JT94
-02→03 돌아온 주소: /apply/bc46eff0-e131-47f6-8c95-1ca4e10228cf/0f6816a3-fada-4f09-a633-ab2e8bb41df0?kakao=1
+event 471d9f8b-6f30-4806-8ba1-a2d955e9247f form f4897e3c-a1a2-4fb2-8215-1b7941d04e44 짧은 주소 /e/757CRH
+02→03 돌아온 주소: /apply/471d9f8b-6f30-4806-8ba1-a2d955e9247f/f4897e3c-a1a2-4fb2-8215-1b7941d04e44?kakao=1
 03 생년월일 칸: 0개
 04 완료 안내: 다음에는 아래 주소에서 카카오로 들어와요.
    DB: 1001 / birth_date_hash NULL
-06 같은 카카오 → /participate/bc46eff0-e131-47f6-8c95-1ca4e10228cf
+06 같은 카카오 → /participate/471d9f8b-6f30-4806-8ba1-a2d955e9247f
 07 완료 안내: 다음에는 아래 주소에서 이름, 전화번호, 생년월일로 들어와요.
 08 틀린 생년월일: 이름, 전화번호, 생년월일을 다시 확인해 주세요. 신청을 취소했다면 운영진에게 물어봐 주세요.
 08 맞는 생년월일 → 홈
 09 내 정보에 "6자리": false
 10 확인 창: 취소하면 이 화면에서 나가요. 다시 오게 되면 신청서를 다시 내 주세요.
 12 ?kakao=not_found: 이 카카오 계정으로 낸 신청이 없어요.
-14 audit: PARTICIPANT_SIGN_IN_RESET {"kakaoUnlinked": false, "participantId": "7d2cc63d-bbad-402b-8199-493b1cebc072"}
+14 audit: PARTICIPANT_SIGN_IN_RESET {"kakaoUnlinked": false, "participantId": "9472c617-7c54-4a5a-836f-122a6a486310"}
 16 직접 추가한 사람 → 이름·전화·생년월일로 홈
 DB 생년월일 원문 검색: 0건, audit에 생년월일: 0건

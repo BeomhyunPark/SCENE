@@ -40,7 +40,7 @@ function signedIn() {
       HttpResponse.json({ participantId: "person-1", eventId: EVENT, spaceId: "space-1", name: "김민수" }),
     ),
     http.get("/api/v1/participant/check-in", () =>
-      HttpResponse.json({ status: "NOT_STARTED", code: null, checkedIn: false, checkedInAt: null }),
+      HttpResponse.json({ status: "ENDED", code: null, checkedIn: false, checkedInAt: null }),
     ),
     ...participantHomeHandlers(),
   ];
@@ -313,6 +313,21 @@ describe("participant group", () => {
     expect(within(list).getAllByText(/^방 /)).toHaveLength(1);
   });
 
+  it("shows a member the desk recorded as left with the time, instead of the arrival (#964)", async () => {
+    const members = LEADER.leaderView.members.map((member, index) =>
+      index === 0
+        ? { ...member, checkIn: { checkedIn: true, checkedInAt: "2027-01-22T08:12:00Z", departedAt: "2027-01-23T04:05:00Z" } }
+        : member,
+    );
+    server.use(...signedIn(), group({ ...LEADER, leaderView: { ...LEADER.leaderView, members } }));
+    openApp();
+    const list = await screen.findByRole("list", { name: "우리 조 조원" });
+    const row = within(list).getAllByRole("listitem").find((item) => item.textContent?.includes("김민수"))!;
+    expect(within(row).getByText("떠남 13:05")).toBeInTheDocument();
+    expect(within(row).queryByText(/^도착/)).not.toBeInTheDocument();
+    expect(within(list).getAllByText(/^떠남 /)).toHaveLength(1);
+  });
+
   it("shows the room only when the server sends one", async () => {
     server.use(
       ...signedIn(),
@@ -367,6 +382,36 @@ describe("participant group", () => {
     expect(within(groupRegion()).queryByText(/기준$/)).not.toBeInTheDocument();
   });
 
+  it("shows the deputy next to the leader on the card, the tab and the roster (DEC-112)", async () => {
+    server.use(
+      ...signedIn(),
+      group({
+        status: "ASSIGNED",
+        group: { name: "1조", leaders: [{ name: "김하늘" }], deputies: [{ name: "박지훈" }] },
+        leader: false,
+        rosterVisible: true,
+        members: [
+          { name: "김하늘", cohort: "94", gender: "여", leader: true, deputy: false, me: false },
+          { name: "김민수", cohort: "95", gender: "남", leader: false, deputy: false, me: true },
+          { name: "박지훈", cohort: null, gender: null, leader: false, deputy: true, me: false },
+        ],
+        leaderView: null,
+      }),
+    );
+    openApp(`/participate/${EVENT}`);
+    const card = await screen.findByRole("region", { name: "내 조" });
+    expect(await within(card).findByText("조장 김하늘 · 부조장 박지훈")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("link", { name: "내 조 자세히 보기" }));
+    const list = await screen.findByRole("list", { name: "우리 조 조원" });
+    expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "94 김하늘여조장",
+      "95 김민수남나",
+      "박지훈부조장",
+    ]);
+    const lines = [...groupRegion().querySelectorAll(".participant-group__leaders")].map((line) => line.textContent);
+    expect(lines).toEqual(["조장김하늘", "부조장박지훈"]);
+  });
+
   it("shows the summary card after the arrival QR on home and opens the 내 조 tab", async () => {
     server.use(...signedIn(), group(ASSIGNED));
     openApp(`/participate/${EVENT}`);
@@ -383,7 +428,7 @@ describe("participant group", () => {
     server.use(...signedIn(), group({ status: "NOT_ELIGIBLE", publishedAt: null, group: null }));
     openApp(`/participate/${EVENT}`);
     await screen.findByRole("region", { name: "도착 확인" });
-    await screen.findByText("행사가 시작되면 열려요.");
+    await screen.findByText("행사가 끝났어요.");
     await vi.waitFor(() => expect(screen.queryByText("내 조를 불러오는 중이에요.")).not.toBeInTheDocument());
     expect(screen.queryByRole("region", { name: "내 조" })).not.toBeInTheDocument();
   });

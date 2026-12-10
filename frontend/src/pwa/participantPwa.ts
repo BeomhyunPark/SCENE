@@ -1,7 +1,8 @@
 /**
  * B6 (#549): home-screen install and the offline shell, for participant pages only. Operator pages get
- * no manifest and no service worker. Production build only: the dev server's MSW mock worker
- * (`mockServiceWorker.js`, scope `/`) would lose `/participate/` pages to a narrower worker.
+ * no service worker; their own install manifest is `operatorPwa.ts` (#986). Production build only: the
+ * dev server's MSW mock worker (`mockServiceWorker.js`, scope `/`) would lose `/participate/` pages to
+ * a narrower worker.
  */
 export const PARTICIPANT_SCOPE = "/participate/";
 /**
@@ -28,7 +29,7 @@ export function addParticipantManifest(doc: Document = document): void {
     doc.head.appendChild(element);
   };
   add("link", { rel: "manifest", href: "/manifest.webmanifest" });
-  if (!doc.querySelector('link[rel="apple-touch-icon"]')) add("link", { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png?v=2" });
+  if (!doc.querySelector('link[rel="apple-touch-icon"]')) add("link", { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png?v=3" });
   add("meta", { name: "theme-color", content: "#ffffff" });
   add("meta", { name: "apple-mobile-web-app-title", content: "SCENE" });
 }

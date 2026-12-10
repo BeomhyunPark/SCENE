@@ -235,6 +235,7 @@ class ParticipantHomeHttpIT {
             "notices",
             "group",
             "rooms",
+            "rides",
             "mealOrder",
             "checkIn",
             "application",

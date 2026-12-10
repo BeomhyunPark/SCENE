@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.scene.event.notice.NoticeFixture.Person;
 import app.scene.event.notice.NoticeFixture.World;
+import app.scene.support.CheckIns;
 import app.scene.support.PostgresTestcontainer;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -232,6 +233,7 @@ class CheckInRevealHttpIT {
 
   /** Manual check-in by the owner, as the desk does it. */
   private String checkIn(World w, Person person) throws Exception {
+    CheckIns.dayReached(jdbc, w.eventId);
     return json.readTree(
             send(
                 write(post(w.path("/check-ins")), w.owner.session())

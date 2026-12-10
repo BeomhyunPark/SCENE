@@ -104,6 +104,12 @@ export type ApplicationDetail = {
   withdrawal: ApplicationWithdrawal | null;
   /** Counts edits from 1 (DEC-078 §4). 1 from an older server. */
   revision: number;
+  /**
+   * The highest revision of this participant the reader had opened before this read; 0 when never
+   * (#859). The read itself raised it, so a second read gets the current revision. Null from an
+   * older server: nothing is highlighted.
+   */
+  previousSeenRevision: number | null;
 };
 
 /** One changed question of a revision, titled as it was when stored. No values (DEC-078 §4). */
@@ -231,10 +237,14 @@ export type TableRow = {
   revision: number;
   /** Who stored the current revision; null for revision 1 or from an older server. */
   revisedBy: "PARTICIPANT" | "OPERATOR" | null;
+  /** The highest revision this operator opened on the detail; 0 when never or from an older server (#844). */
+  seenRevision: number;
   /** An operator added this participant (DEC-088); stays true after later edits. False from an older server. */
   addedByOperator: boolean;
   /** Room of the latest room publication (G5 #460, DEC-085 §10). Null before it or when unassigned. */
   room: TableRoom | null;
+  /** Vehicle of the latest ride publication (DEC-118 §12). Null before it, when unassigned, or from an older server. */
+  ride?: { rideId: string; name: string } | null;
   /** Lodging state now, so a blank room can read as 숙박 안 함; null from an older server. */
   lodging: Lodging | null;
   /** The 현장 운영 roster's arrival standing (DEC-091 Follow-up 3); null without slots or from an older server. */
@@ -280,6 +290,8 @@ export type ApplicationTable = {
   withdrawn: WithdrawnApplicant[];
   /** Latest room publication time; null before the first one (every `room` is then null). */
   roomPublishedAt: string | null;
+  /** Latest ride publication time; null before the first one. */
+  ridePublishedAt?: string | null;
 };
 
 /**
@@ -342,7 +354,7 @@ export function reviseApplicationAnswers(
 export type ParticipantAdded = { applicationId: string; participantId: string };
 
 /**
- * 참가자 직접 추가 (DEC-088 §3, DEC-111 §8). `birthDate` is optional: with it the person signs in
+ * 참가자 직접 추가 (DEC-088 §3, DEC-120 §8). `birthDate` is optional: with it the person signs in
  * with name, phone and that date. A phone that already has a participant is
  * `409 APPLICATION_ALREADY_EXISTS` with that person's `applicationId`·`status`.
  */
@@ -367,8 +379,8 @@ export type WithdrawResult = {
 
 /**
  * 신청 취소 (DEC-084). Needs effective PARTICIPANT_WRITE; DRAFT and ACTIVE only. In one
- * transaction the server removes the working-copy group, ends the participant's sessions and keeps
- * the check-in record. A participant edit in between is `409 CONCURRENT_MODIFICATION`.
+ * transaction the server removes the working-copy group, ends the participant's sessions and cancels
+ * the arrival check-in (#915). A participant edit in between is `409 CONCURRENT_MODIFICATION`.
  */
 export function withdrawApplication(
   eventId: string,
@@ -489,7 +501,7 @@ export function getPublicForm(eventId: string, formId: string, signal?: AbortSig
 }
 
 /**
- * How the person is known (DEC-111): the Kakao account the form was opened with (the server reads
+ * How the person is known (DEC-120): the Kakao account the form was opened with (the server reads
  * its `SCENE_KAKAO` cookie), or, without Kakao, the birth date `YYYYMMDD`.
  */
 export type ApplySignIn = { kakao: true } | { birthDate: string };
@@ -614,6 +626,7 @@ function parseDetail(value: unknown): ApplicationDetail {
     operation: parseOperation(value.operation) ?? EMPTY_OPERATION,
     withdrawal: parseWithdrawal(value.withdrawal),
     revision: typeof value.revision === "number" ? value.revision : 1,
+    previousSeenRevision: typeof value.previousSeenRevision === "number" ? value.previousSeenRevision : null,
   };
 }
 
@@ -671,8 +684,10 @@ function parseTable(value: unknown): ApplicationTable {
       operation: parseOperation(row.operation) ?? EMPTY_OPERATION,
       revision: typeof row.revision === "number" ? row.revision : 1,
       revisedBy: row.revisedBy === "PARTICIPANT" || row.revisedBy === "OPERATOR" ? row.revisedBy : null,
+      seenRevision: typeof row.seenRevision === "number" ? row.seenRevision : 0,
       addedByOperator: row.addedByOperator === true,
       room: parseTableRoom(row.room),
+      ride: parseTableRide(row.ride),
       lodging: parseLodging(row.lodging),
       arrival: row.arrival === null || row.arrival === undefined ? null : parseRosterArrival(row.arrival),
     });
@@ -686,6 +701,7 @@ function parseTable(value: unknown): ApplicationTable {
     slots: parseSlots(value.slots),
     withdrawn: parseWithdrawn(value.withdrawn),
     roomPublishedAt: typeof value.roomPublishedAt === "string" ? value.roomPublishedAt : null,
+    ridePublishedAt: typeof value.ridePublishedAt === "string" ? value.ridePublishedAt : null,
   };
 }
 
@@ -749,4 +765,10 @@ function withDefaults(field: FormField): FormField {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function parseTableRide(value: unknown): { rideId: string; name: string } | null {
+  if (typeof value !== "object" || value === null) return null;
+  const ride = value as Record<string, unknown>;
+  return typeof ride.rideId === "string" && typeof ride.name === "string" ? { rideId: ride.rideId, name: ride.name } : null;
 }

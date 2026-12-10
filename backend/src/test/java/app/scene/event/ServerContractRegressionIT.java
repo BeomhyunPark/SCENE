@@ -256,7 +256,8 @@ class ServerContractRegressionIT {
     JsonNode items = json.readTree(listed).get("items");
     assertThat(items).isNotEmpty();
     for (JsonNode item : items) {
-      assertThat(item.propertyNames()).containsExactlyInAnyOrder("userId", "displayName", "role");
+      assertThat(item.propertyNames())
+          .containsExactlyInAnyOrder("userId", "displayName", "role", "lastActiveAt");
     }
     assertThat(listed).doesNotContain(hidden).doesNotContain("PARTICIPANT_CONTACT_READ");
     assertThat(overrideCount(fx.eventId, fx.staffId)).isEqualTo(2);
@@ -319,13 +320,15 @@ class ServerContractRegressionIT {
     UUID taskId = UUID.randomUUID();
     jdbc.update(
         """
-        INSERT INTO tasks (id, space_id, event_id, title, status, assignee_user_id)
-        VALUES (?, ?, ?, 'task', 'TODO', ?)
+        INSERT INTO tasks (id, space_id, event_id, title, status)
+        VALUES (?, ?, ?, 'task', 'TODO')
         """,
         taskId,
         fx.spaceId,
-        fx.eventId,
-        fx.staffId);
+        fx.eventId);
+    if (fx.staffId != null) {
+      reassign(fx.staffId, taskId);
+    }
     assertThatThrownBy(
             () ->
                 tasks.complete(
@@ -337,7 +340,7 @@ class ServerContractRegressionIT {
         .isInstanceOf(SceneException.class)
         .extracting(ex -> ((SceneException) ex).code())
         .isEqualTo(ErrorCode.FORBIDDEN);
-    jdbc.update("UPDATE tasks SET assignee_user_id = ? WHERE id = ?", fx.managerId, taskId);
+    reassign(fx.managerId, taskId);
     assertThat(
             tasks
                 .complete(
@@ -789,5 +792,15 @@ class ServerContractRegressionIT {
           UUID.randomUUID(),
           UUID.randomUUID());
     }
+  }
+
+  /** Makes {@code userId} the task's only assignee, as the old single-column UPDATE did (#834). */
+  private void reassign(UUID userId, UUID taskId) {
+    jdbc.update("DELETE FROM task_assignees WHERE task_id = ?", taskId);
+    jdbc.update(
+        "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+            + " SELECT space_id, event_id, id, ?, true FROM tasks WHERE id = ?",
+        userId,
+        taskId);
   }
 }

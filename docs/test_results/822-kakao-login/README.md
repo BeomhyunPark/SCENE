@@ -1,14 +1,14 @@
-# 참가자 카카오 로그인 확인 기록 (#822, DEC-111)
+# 참가자 카카오 로그인 확인 기록 (#822, DEC-120)
 
 - 날짜: 2026-12-08, 클라우드 세션
-- 브랜치: `claude/kakao-participant-login-822` (#821 병합 뒤 `main` 30bf934를 합침)
+- 브랜치: `claude/kakao-participant-login-822` (2026-12-10 `main` 48d6775를 합침)
 
 | 구분 | 무엇 | 결과 |
 |---|---|---|
-| 문서 작성 | DEC-111(결정 대기 6건), DEC-078·084·088 메모, security-privacy §3, api.md, [카카오 로그인 설정](../../devops/kakao-login.md), compose·`.env.example` | 작성. 결정 대기는 사용자 확인 필요 |
-| 서버 검증 | `./gradlew check`(spotless + Testcontainers PostgreSQL 17). 새 시험 `ParticipantKakaoHttpIT` 4개(가짜 카카오: 카카오 → 신청서 → 홈, 카카오 하나·전화 하나 = 참가자 하나, 취소 뒤 복귀·다시 신청 막기, 취소·위조·재사용 state·nonce 불일치·신청 닫힘), `KakaoIdTokensTest`(서명·iss·aud·exp·nonce), `ParticipantSecretsTest`, 생년월일·운영자 경로로 바꾼 기존 시험 | 804개 통과, 실패 0(`main`을 합친 뒤) |
-| 화면 검증 | `pnpm test`·`lint`·`typecheck` | 1138개 통과, lint·typecheck 성공(`main`을 합친 뒤) |
-| 실제 클릭 | 로컬 서버(local 프로필, 새 DB V1~V40, `scene.kakao.*` 비어 있어 **가짜 카카오**) + Vite `VITE_API_MOCK=0`, Playwright `kakao-click.mjs`, 모든 캡처 390 폭 | 아래 단계 모두 통과(`main`을 합친 뒤 다시 찍음). 기록은 `click-log.txt` |
+| 문서 작성 | DEC-120(결정 대기 6건), DEC-078·084·088 메모, security-privacy §3, api.md, [카카오 로그인 설정](../../devops/kakao-login.md), compose·`.env.example` | 작성. 결정 대기는 사용자 확인 필요 |
+| 서버 검증 | `./gradlew check`(spotless + Testcontainers PostgreSQL 17). 새 시험 `ParticipantKakaoHttpIT` 4개(가짜 카카오: 카카오 → 신청서 → 홈, 카카오 하나·전화 하나 = 참가자 하나, 취소 뒤 복귀·다시 신청 막기, 취소·위조·재사용 state·nonce 불일치·신청 닫힘), `KakaoIdTokensTest`(서명·iss·aud·exp·nonce), `ParticipantSecretsTest`, 생년월일·운영자 경로로 바꾼 기존 시험 | 936개 통과, 실패 0(2026-12-10 `main`을 합친 뒤) |
+| 화면 검증 | `pnpm test`·`lint`·`typecheck` | 1401개 통과, lint·typecheck 성공(2026-12-10 `main`을 합친 뒤) |
+| 실제 클릭 | 로컬 서버(local 프로필, 새 DB V1~V55, `scene.kakao.*` 비어 있어 **가짜 카카오**) + Vite `VITE_API_MOCK=0`, Playwright `kakao-click.mjs`, 모든 캡처 390 폭 | 아래 단계 모두 통과(`main`을 합친 뒤 다시 찍음). 기록은 `click-log.txt` |
 | 진짜 카카오·카카오톡 안 브라우저 | 하지 않았다(카카오 앱 키 없음) | **사용자 확인 필요**: [설정 문서](../../devops/kakao-login.md)의 "확인" 목록 |
 | 운영 서버 | 하지 않았다 | 사용자 확인 필요 |
 
@@ -32,3 +32,4 @@
 
 - 수정 서랍에 "생년월일 저장"을 그냥 "저장"으로 두었더니 서랍 아래 "변경 저장"과 이름이 겹쳤다. "생년월일 저장"으로 바꿨다.
 - `main`을 합치면서 #807(끝난·보관된 행사 쓰기 잠금)을 따라 "생년월일로 들어오게 하기"도 끝난 행사에서 `409 EVENT_ENDED`로 막는다(화면은 서랍 위 한 줄만, `quiet`).
+- 2026-12-10 `main`을 합치며 번호가 겹쳐 결정은 **DEC-120**(main의 DEC-111은 "신청은 준비 중에도 연다"), 마이그레이션은 **V55**(V40~V53은 main, V54는 열린 PR)로 옮겼다. 신청은 준비 중(DRAFT) 행사에서 열리므로 클릭 스크립트는 행사를 시작하지 않고 날짜만 넣는다.

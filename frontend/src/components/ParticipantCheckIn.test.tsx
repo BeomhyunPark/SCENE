@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { checkIn as operatorCheckIn, seedCheckIn, seededParticipants } from "../mocks/checkInStore";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
-import { setLifecycle } from "../mocks/operatorStore";
+import { DAY_REACHED, setLifecycle, setStartDate } from "../mocks/operatorStore";
 import { readParticipantCheckIn, setParticipantCheckInSecret } from "../mocks/participantCheckInStore";
 import { server } from "../mocks/server";
 import { participantHomeHandlers } from "../mocks/participantHomeTestHandlers";
@@ -78,7 +78,8 @@ describe("participant arrival QR", () => {
   });
 
   it.each([
-    ["NOT_STARTED", "행사가 시작되면 열려요."],
+    // DEC-111: no longer sent; an offline copy saved before reads as the plain line until the next read.
+    ["NOT_STARTED", "도착 QR을 보여 줄 수 없어요."],
     ["ENDED", "행사가 끝났어요."],
     ["NOT_ELIGIBLE", "신청이 취소되어 도착 QR이 없어요. 접수처에 이름을 말해 주세요."],
   ])("explains %s without a QR", async (status, text) => {
@@ -155,6 +156,29 @@ describe("participant arrival QR", () => {
     expect(reads).toBe(after);
   }, 15_000);
 
+  it("shows the QR in a DRAFT event but does not read it every second (DEC-111 §8)", async () => {
+    let reads = 0;
+    server.use(
+      http.get("/api/v1/participant/me", () =>
+        HttpResponse.json({ participantId: "person-1", eventId: EVENT, spaceId: "space-1", name: "김" }),
+      ),
+      http.get("/api/v1/participant/group", () =>
+        HttpResponse.json({ status: "NOT_PUBLISHED", publishedAt: null, group: null, leader: false, members: null }),
+      ),
+      ...participantHomeHandlers({ event: { status: "DRAFT" } }),
+      http.get("/api/v1/participant/check-in", () => {
+        reads += 1;
+        return HttpResponse.json({ status: "AVAILABLE", code: CODE, checkedIn: false, checkedInAt: null });
+      }),
+    );
+    openApp();
+    await screen.findByRole("img", { name: "도착 QR" });
+    expect(screen.getByText(/접수처에 이 QR을 보여 주세요/)).toBeInTheDocument();
+    const after = reads;
+    await new Promise((resolve) => setTimeout(resolve, WATCH_MS * 2 + 500));
+    expect(reads).toBe(after);
+  }, 15_000);
+
   it("lets the participant retry a failed load", async () => {
     let fail = true;
     server.use(
@@ -191,9 +215,12 @@ describe("participant check-in mock", () => {
   const participant = seededParticipants()[0].participantId;
 
   it("follows the event state and signs a SCENE-CI1. value", async () => {
-    expect(await readParticipantCheckIn(EVENT, participant)).toMatchObject({ status: "NOT_STARTED", code: null });
+    // DEC-111 §2: a DRAFT event shows the same QR; only the desk waits for the event to start.
+    const draft = await readParticipantCheckIn(EVENT, participant);
+    expect(draft).toMatchObject({ status: "AVAILABLE", checkedIn: false });
     setLifecycle(EVENT, "ACTIVE", 2);
     const active = await readParticipantCheckIn(EVENT, participant);
+    expect("code" in draft ? draft.code : null).toBe("code" in active ? active.code : undefined);
     expect(active).toMatchObject({ status: "AVAILABLE", checkedIn: false, checkedInAt: null });
     const code = "code" in active ? active.code! : "";
     expect(code).toMatch(/^SCENE-CI1\.[A-Za-z0-9_-]{43}$/);
@@ -209,8 +236,18 @@ describe("participant check-in mock", () => {
 
   it("shows a value the operator mock scan accepts", async () => {
     setLifecycle(EVENT, "ACTIVE", 2);
+    // #901: the QR shows ahead of the event day (#549); only the scan waits for the day.
+    setStartDate(EVENT, "2999-01-22");
     const shown = await readParticipantCheckIn(EVENT, participant);
+    expect(shown).toMatchObject({ status: "AVAILABLE" });
     const code = "code" in shown ? shown.code! : "";
+    expect(operatorCheckIn(EVENT, localUsers[0].userId, "scan-0", { mode: "QR", code })).toMatchObject({
+      status: 409,
+      code: "INVALID_STATE_TRANSITION",
+      reason: "BEFORE_START_DATE",
+      startDate: "2999-01-22",
+    });
+    setStartDate(EVENT, DAY_REACHED);
     const scanned = operatorCheckIn(EVENT, localUsers[0].userId, "scan-1", { mode: "QR", code });
     expect(scanned).toMatchObject({ result: "CHECKED_IN", participant: { participantId: participant } });
     expect(await readParticipantCheckIn(EVENT, participant)).toMatchObject({ checkedIn: true });

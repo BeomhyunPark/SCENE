@@ -34,7 +34,7 @@ services:
       # Google sign-in (#232, DEC-069)
       SCENE_GOOGLE_CLIENT_ID: ${SCENE_GOOGLE_CLIENT_ID:?set SCENE_GOOGLE_CLIENT_ID in .env}
       SCENE_GOOGLE_CLIENT_SECRET: ${SCENE_GOOGLE_CLIENT_SECRET:?set SCENE_GOOGLE_CLIENT_SECRET in .env}
-      # Participant Kakao sign-in (DEC-111, docs/devops/kakao-login.md). Empty: the Kakao button
+      # Participant Kakao sign-in (DEC-120, docs/devops/kakao-login.md). Empty: the Kakao button
       # comes back with "not available" and the server starts as before.
       SCENE_KAKAO_CLIENT_ID: ${SCENE_KAKAO_CLIENT_ID:-}
       SCENE_KAKAO_CLIENT_SECRET: ${SCENE_KAKAO_CLIENT_SECRET:-}
@@ -73,6 +73,7 @@ services:
       SCENE_AI_MODEL: ${SCENE_AI_MODEL:-claude-opus-5-5}
       SCENE_AI_EVENTDAILYLIMIT: ${SCENE_AI_EVENTDAILYLIMIT:-30}
       SCENE_AI_SPACEDAILYLIMIT: ${SCENE_AI_SPACEDAILYLIMIT:-100}
+      SCENE_AI_CREDITS_MONTHLYLIMIT: ${SCENE_AI_CREDITS_MONTHLYLIMIT:-3000}
       TZ: Asia/Seoul
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080' || exit 1"]

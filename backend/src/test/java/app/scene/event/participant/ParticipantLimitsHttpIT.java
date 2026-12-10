@@ -169,7 +169,7 @@ class ParticipantLimitsHttpIT {
                         write(
                             post("/api/v1/operator/spaces/" + spaceId + "/events"),
                             owner,
-                            "{\"name\":\"행사\"}"),
+                            "{\"name\":\"행사\",\"startDate\":\"2060-03-01\",\"endDate\":\"2060-03-03\"}"),
                         201))
                 .get("eventId")
                 .asString());
@@ -193,12 +193,6 @@ class ParticipantLimitsHttpIT {
                     + form.get("fields").get(2).get("fieldId").asString()),
             owner,
             "{\"hidden\":true}"),
-        200);
-    body(
-        write(
-            post("/api/v1/operator/events/" + eventId + "/activate"),
-            owner,
-            "{\"expectedLifecycleVersion\":0}"),
         200);
     body(
         write(

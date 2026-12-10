@@ -54,6 +54,7 @@ export const operatorRequests: LoggedRequest[] = [];
 
 export function resetOperatorStore(): void {
   events = [seedEvent()];
+  trashed.clear();
   spaceNames.clear();
   spaceNames.set(localSpace.spaceId, localSpace.name);
   memberships = seedMemberships();
@@ -143,11 +144,59 @@ export function addEvent(event: StoredEvent): void {
   events.push(event);
 }
 
+/** #888: trashed events, out of every list and route until restored or 30 days pass. */
+const TRASH_DAYS = 30;
+const trashed = new Map<string, { event: StoredEvent; deletedAt: string }>();
+
+export function trashEvent(eventId: string, now = new Date()): boolean {
+  const event = eventById(eventId);
+  if (!event) return false;
+  events = events.filter((item) => item.eventId !== eventId);
+  trashed.set(eventId, { event, deletedAt: now.toISOString() });
+  return true;
+}
+
+export function restoreEvent(eventId: string): StoredEvent | undefined {
+  const entry = trashed.get(eventId);
+  if (!entry) return undefined;
+  trashed.delete(eventId);
+  events.push(entry.event);
+  return entry.event;
+}
+
+export function trashedEvent(eventId: string): StoredEvent | undefined {
+  return trashed.get(eventId)?.event;
+}
+
+/** Trash lines of a space, oldest first; those past 30 days are gone, as after the server's purge. */
+export function trashIn(spaceId: string, now = new Date()) {
+  const lines = [];
+  for (const [eventId, { event, deletedAt }] of trashed) {
+    const purgeAt = new Date(Date.parse(deletedAt) + TRASH_DAYS * 86_400_000);
+    if (purgeAt <= now) {
+      trashed.delete(eventId);
+      continue;
+    }
+    if (event.spaceId === spaceId) lines.push({ eventId, name: event.name, deletedAt, purgeAt: purgeAt.toISOString() });
+  }
+  return lines.sort((left, right) => left.deletedAt.localeCompare(right.deletedAt));
+}
+
 export function setLifecycle(eventId: string, lifecycleStatus: LifecycleStatus, lifecycleVersion: number): void {
   const event = events.find((item) => item.eventId === eventId);
   if (!event) return;
   event.lifecycleStatus = lifecycleStatus;
   event.lifecycleVersion = lifecycleVersion;
+}
+
+/** Check-in opens on the first event day (#901). A first day already reached, for tests that check in. */
+export const DAY_REACHED = "2026-01-01";
+
+export function setStartDate(eventId: string, startDate: string | null, endDate?: string | null): void {
+  const event = events.find((item) => item.eventId === eventId);
+  if (!event) return;
+  event.startDate = startDate;
+  if (endDate !== undefined) event.endDate = endDate;
 }
 
 export function isEventType(value: unknown): value is EventType {
@@ -161,8 +210,8 @@ function seedEvent(): StoredEvent {
     name: localEvent.name,
     lifecycleStatus: localEvent.lifecycleStatus as LifecycleStatus,
     lifecycleVersion: 0,
-    startDate: null,
-    endDate: null,
+    startDate: "2060-03-01",
+    endDate: "2060-03-03",
     place: null,
     eventType: null,
   };

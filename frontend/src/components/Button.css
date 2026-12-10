@@ -11,7 +11,7 @@
   letter-spacing: 0;
   word-break: keep-all;
   cursor: pointer;
-  font: var(--scene-label-m);
+  font: var(--scene-body-m-strong);
 }
 
 .scene-button:focus {
@@ -34,35 +34,47 @@
   cursor: not-allowed;
 }
 
-.scene-button--size-48 {
-  min-height: 48px;
-  padding: 10px 18px;
-  gap: 8px;
-  font: var(--scene-body-l-strong);
-}
-
+/*
+ * 컨트롤 높이는 두 단계뿐이다 (#913, 2026-12-10 사용자 결정): 기본 --scene-control-height(32), 촘촘한 자리
+ * --scene-control-height-s(28). 값은 tokens.css 한 곳에서 바꾼다. 세로 여백 없이 높이로만 정한다.
+ * `size` prop은 그대로 두고 48·40 → 기본, 32 → 작게로 그린다. 글자는 어느 크기나 14px 굵게(body-m-strong).
+ * 손가락 화면에서도 보이는 크기는 같고, 누르는 자리만 아래 pointer: coarse 규칙으로 넓힌다.
+ */
+.scene-button--size-48,
 .scene-button--size-40 {
-  min-height: 40px;
-  padding: 10px 16px;
-  gap: 8px;
-  font: var(--scene-label-m);
+  min-width: 56px;
+  height: var(--scene-control-height);
+  min-height: var(--scene-control-height);
+  padding: 0 12px;
+  gap: 6px;
 }
 
 .scene-button--size-32 {
-  min-height: 32px;
-  padding: 6px 12px;
-  gap: 6px;
-  font: var(--scene-label-m);
+  min-width: 48px;
+  height: var(--scene-control-height-s);
+  min-height: var(--scene-control-height-s);
+  padding: 0 10px;
+  gap: 4px;
 }
 
-/* `block`: the screen's one main action fills the row with the size-48 look on a phone. */
+/* `block`: 휴대폰에서 화면의 주 동작 하나가 줄을 채운다. 높이는 그대로. */
 @media (max-width: 480px) {
   .scene-button--block {
     width: 100%;
-    min-height: 48px;
-    padding: 10px 18px;
-    gap: 8px;
-    font: var(--scene-body-l-strong);
+  }
+}
+
+/* 손가락 화면: 보이는 크기는 그대로 두고 누르는 자리만 위아래 4px씩 넓힌다(IconButton과 같은 방식).
+   위아래만 넓혀 옆 버튼과 겹치지 않고, 위아래로 8px 이상 떨어진 버튼끼리도 겹치지 않는다. */
+@media (pointer: coarse) {
+  .scene-button {
+    position: relative;
+  }
+
+  .scene-button::after {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
   }
 }
 
@@ -100,6 +112,10 @@
   color: var(--color-text-on-accent);
 }
 
+.scene-button--primary:not(:disabled, [aria-disabled="true"]) {
+  box-shadow: 0 1px 3px var(--color-shadow-button-primary);
+}
+
 .scene-button--primary:hover:not(:disabled) {
   background: var(--color-action-primary-bg-hover);
 }
@@ -113,25 +129,37 @@
   color: var(--color-action-primary-on-disabled);
 }
 
+/* A-2 청록 포인트 (#913): 흰 바탕, 옅은 청록 테두리·그림자, 아이콘만 accent. 글자는 text-primary 그대로. */
 .scene-button--secondary {
   background: var(--color-bg-surface);
-  border-color: var(--color-border-control);
+  border-color: var(--color-border-button);
   color: var(--color-text-primary);
+  box-shadow: 0 1px 2px var(--color-shadow-button);
+}
+
+.scene-button--secondary .scene-icon {
+  color: var(--color-accent);
 }
 
 .scene-button--secondary:hover:not(:disabled) {
-  background: var(--color-bg-subtle);
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-button-hover);
 }
 
 .scene-button--secondary:active:not(:disabled) {
-  background: var(--color-bg-subtle);
-  border-color: var(--color-border-control);
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-brand-subtle);
 }
 
 .scene-button--secondary:disabled {
   background: var(--color-bg-subtle);
   border-color: var(--color-border-default);
   color: var(--color-text-disabled);
+  box-shadow: none;
+}
+
+.scene-button--secondary:disabled .scene-icon {
+  color: inherit;
 }
 
 .scene-button--tertiary {
@@ -172,8 +200,13 @@
 
 .scene-button--danger-outline {
   background: var(--color-bg-surface);
-  border-color: var(--color-danger-fg);
+  border-color: var(--color-border-button-danger);
   color: var(--color-danger-fg);
+  box-shadow: 0 1px 2px var(--color-shadow-button-danger);
+}
+
+.scene-button--danger-outline:hover:not(:disabled) {
+  border-color: var(--color-danger-fg);
 }
 
 .scene-button--danger-outline:hover:not(:disabled) {
@@ -188,6 +221,7 @@
   background: var(--color-bg-surface);
   border-color: var(--color-border-default);
   color: var(--color-text-disabled);
+  box-shadow: none;
 }
 
 /* Quiet way into a destructive step: red text, no fill or border (docs/design/danger-and-dialog-buttons.md). */

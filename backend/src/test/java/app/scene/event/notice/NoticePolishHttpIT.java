@@ -105,17 +105,18 @@ class NoticePolishHttpIT {
   void theToneGoesToTheModelAndNothingMeansDefault() throws Exception {
     model.answer = r -> new PolishModel.Reply("제목", "본문", "공유", 1, 1);
     polish(w.owner, "{\"body\":\"본문\"}").andExpect(status().isOk());
+    // The test day allows three calls.
     polish(w.owner, "{\"body\":\"본문\",\"tone\":\"FORMAL\"}").andExpect(status().isOk());
-    polish(w.owner, "{\"body\":\"본문\",\"tone\":\"FRIENDLY\"}").andExpect(status().isOk());
+    polish(w.owner, "{\"body\":\"본문\",\"tone\":\"OWN\"}").andExpect(status().isOk());
     assertThat(model.requests)
         .extracting(PolishModel.Request::tone)
-        .containsExactly(Tone.DEFAULT, Tone.FORMAL, Tone.FRIENDLY);
+        .containsExactly(Tone.DEFAULT, Tone.FORMAL, Tone.OWN);
   }
 
   @Test
-  void aToneOutsideTheFourIs400AndNeverReachesTheModelOrTheCount() throws Exception {
+  void aToneOutsideTheFiveIs400AndNeverReachesTheModelOrTheCount() throws Exception {
     for (String bad :
-        new String[] {"\"formal\"", "\"POLITE\"", "\" \\n 친근하게\"", "7", "[\"BRIEF\"]"}) {
+        new String[] {"\"formal\"", "\"POLITE\"", "\"own\"", "\" \\n 친근하게\"", "7", "[\"BRIEF\"]"}) {
       polish(w.owner, "{\"body\":\"본문\",\"tone\":" + bad + "}")
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.errors[0].field").value("tone"));

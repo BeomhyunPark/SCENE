@@ -59,8 +59,8 @@
   display: inline-flex;
   align-items: center;
   position: relative;
-  gap: 6px;
-  min-height: 32px;
+  gap: var(--choice-gap);
+  min-height: var(--scene-control-height-s);
   padding: 0 12px;
   border: 1px solid var(--color-chip-default-border);
   border-radius: 999px;
@@ -83,11 +83,6 @@
   border-color: var(--color-chip-selected-border);
   background: var(--color-chip-selected-bg);
   color: var(--color-chip-selected-text);
-}
-
-.notice-form__choice input {
-  margin: 0;
-  accent-color: var(--color-accent);
 }
 
 .notice-form__pinned {
@@ -119,6 +114,21 @@
 
 .notices__rows > li + li {
   border-top: 1px solid var(--color-border-default);
+}
+
+/* A row with 고정·고정 풀기 at its end: the link keeps the rest of the row. */
+.notices__row--pinnable {
+  display: flex;
+  align-items: center;
+}
+
+.scene-icon-button.notice-row__pin {
+  margin-right: 12px;
+  color: var(--color-text-tertiary);
+}
+
+.scene-icon-button.notice-row__pin--on {
+  color: var(--color-text-brand);
 }
 
 .notice-row {
@@ -297,7 +307,7 @@
   box-sizing: border-box;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--color-border-control);
+  border: 1px solid var(--color-border-field);
   border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
@@ -305,7 +315,8 @@
 }
 
 .notice-form__field input:not([type]) {
-  height: 44px;
+  /* 컨트롤 높이 (#913). */
+  height: var(--scene-control-height);
 }
 
 .notice-form__field textarea {
@@ -334,16 +345,13 @@
 .notice-form__toggle {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: var(--choice-gap);
   font: var(--scene-body-m);
   cursor: pointer;
 }
 
 .notice-form__toggle input {
-  width: 20px;
-  height: 20px;
-  margin: 2px 0 0;
-  accent-color: var(--color-accent);
+  margin: var(--choice-first-line) 0 0;
 }
 
 .notice-form__toggle > span {
@@ -424,7 +432,7 @@
   background: var(--color-bg-canvas);
 }
 
-/* "다듬기" (DEC-099): one button under the body, one result line, the group chat text. */
+/* "AI로 다듬기" (DEC-099): one button under the body, one result line, the group chat text. */
 .notice-polish {
   display: flex;
   flex-direction: column;

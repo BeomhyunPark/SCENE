@@ -89,19 +89,20 @@
 .operation-drawer__control {
   box-sizing: border-box;
   width: 100%;
-  min-height: 40px;
+  min-height: var(--scene-control-height);
   margin: 0;
-  padding: 9px 12px;
-  border: 1px solid var(--color-border-control);
+  padding: 4px 12px;
+  border: 1px solid var(--color-border-field);
   border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font: var(--scene-body-m);
 }
 
+/* 읽기 전용 표시 칸은 어디서나 border/default + bg/subtle (#913). */
 .operation-drawer__value {
   border-color: var(--color-border-default);
-  background: var(--color-bg-canvas);
+  background: var(--color-bg-subtle);
 }
 
 .operation-drawer__sub {

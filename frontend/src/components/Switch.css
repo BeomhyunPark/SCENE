@@ -46,7 +46,8 @@
   width: var(--switch-w);
   height: var(--switch-h);
   border-radius: 999px;
-  background: var(--color-border-control);
+  /* 꺼진 트랙도 옅게 (#913): 흰 손잡이가 보이도록 입력 칸 hover 단계 값. */
+  background: var(--color-border-field-hover);
   transition: background-color 120ms ease;
 }
 

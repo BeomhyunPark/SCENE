@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Participant session (DEC-078, DEC-111). Sign-in without Kakao reads name, phone and birth date
+ * Participant session (DEC-078, DEC-120). Sign-in without Kakao reads name, phone and birth date
  * from the JSON body; Kakao sign-in is {@code ParticipantKakaoController}. The operator session
  * cookie is not accepted.
  */

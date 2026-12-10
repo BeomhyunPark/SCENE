@@ -8,7 +8,7 @@ import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 
 /**
- * The two Kakao cookies (DEC-111 §6). {@code SCENE_KAKAO_STATE} ties the return from Kakao to the
+ * The two Kakao cookies (DEC-120 §6). {@code SCENE_KAKAO_STATE} ties the return from Kakao to the
  * browser that started it ({@code {eventId}.{state}}, only sent to the callback). {@code
  * SCENE_KAKAO} points at a verified member number while the apply form is filled (only sent to
  * public paths). Both HttpOnly, Secure, SameSite as the session cookies.

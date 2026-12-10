@@ -109,7 +109,7 @@ public class OperatorApplicationEditService {
   /** The edit's answer: {@code revised} is false when nothing changed and no revision was made. */
   public record Revised(UUID applicationId, UUID participantId, int revision, boolean revised) {}
 
-  /** A participant an operator added (DEC-088 §3, DEC-111 §8). */
+  /** A participant an operator added (DEC-088 §3, DEC-120 §8). */
   public record Added(UUID applicationId, UUID participantId, int revision) {}
 
   /**
@@ -389,7 +389,7 @@ public class OperatorApplicationEditService {
   }
 
   /**
-   * The optional birth date of an added participant (DEC-111 §8): absent, null or empty is none;
+   * The optional birth date of an added participant (DEC-120 §8): absent, null or empty is none;
    * anything else must be a real past day ({@code 400 birthDate}). Only its hash is kept.
    */
   private String birthDateHash(JsonNode node) {

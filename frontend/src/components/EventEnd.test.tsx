@@ -33,12 +33,11 @@ async function openApp(path: string, state?: unknown) {
 }
 
 describe("event end", () => {
-  it("opens settings from the event home and does not end a draft", async () => {
+  it("opens settings from the event home and offers end on a draft too (DEC-111 §4)", async () => {
     await openApp(`/events/${EVENT}`);
     fireEvent.click(await screen.findByRole("link", { name: "행사 설정" }, { timeout: 4000 }));
     expect(await screen.findByRole("heading", { name: "행사 설정" })).toBeInTheDocument();
-    expect(await screen.findByText("진행 중인 행사만 종료할 수 있어요.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "행사 종료" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "행사 종료" })).toBeInTheDocument();
   });
 
   it("sends a direct end address to settings", async () => {
@@ -185,6 +184,20 @@ describe("event end", () => {
     await openApp(`/events/${EVENT}/end`, { from: "settings" });
     expect(await screen.findByRole("heading", { name: "행사를 종료할 수 없어요" }, { timeout: 4000 })).toBeInTheDocument();
     expect(posted).toEqual([]);
+  });
+
+  it("warns on the confirm window only while the event period has not ended", async () => {
+    const future = { ...eventBody("ACTIVE", 1), startDate: "2999-01-01", endDate: "2999-01-03" };
+    const past = { ...eventBody("ACTIVE", 1), startDate: "2020-01-01", endDate: "2020-01-03" };
+    server.use(http.get("/api/v1/operator/events/:eventId", () => HttpResponse.json(future)));
+    const first = await openApp(`/events/${EVENT}/end`, { from: "settings" });
+    expect(await screen.findByText("아직 행사 기간이 끝나지 않았어요.", {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "행사 종료" })).toBeEnabled();
+    first.unmount();
+    server.use(http.get("/api/v1/operator/events/:eventId", () => HttpResponse.json(past)));
+    await openApp(`/events/${EVENT}/end`, { from: "settings" });
+    expect(await screen.findByRole("heading", { name: "행사를 종료할까요?" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByText("아직 행사 기간이 끝나지 않았어요.")).not.toBeInTheDocument();
   });
 
   it("sends an already ended address to the ended home", async () => {

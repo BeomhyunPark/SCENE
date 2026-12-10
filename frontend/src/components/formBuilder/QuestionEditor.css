@@ -35,9 +35,9 @@
 .question-editor .scene-select__trigger {
   box-sizing: border-box;
   width: min(100%, 420px);
-  height: 40px;
+  height: var(--scene-control-height);
   padding: 0 12px;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--color-border-field);
   border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
@@ -52,7 +52,7 @@
 .question-editor__check {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--choice-gap);
   min-height: 40px;
 }
 

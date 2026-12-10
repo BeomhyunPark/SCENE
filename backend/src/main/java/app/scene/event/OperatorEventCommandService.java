@@ -15,6 +15,7 @@ import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
 import app.scene.event.form.FormSetup;
 import app.scene.event.form.OperatorFormService;
+import app.scene.event.lifecycle.DraftReturn;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventListRow;
 import app.scene.event.lifecycle.EventProfile;
@@ -24,6 +25,9 @@ import app.scene.event.lifecycle.OperatedEventRow;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
 import app.scene.space.notification.SpaceNotifications;
+import app.scene.space.plan.SpacePlans;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -52,7 +56,8 @@ public class OperatorEventCommandService {
   private static final int PLACE_MAX = 200;
   private static final Set<String> CREATE_KEYS =
       Set.of("name", "startDate", "endDate", "place", "eventType");
-  private static final Set<String> PATCH_KEYS = Set.of("name", "startDate", "endDate", "place");
+  private static final Set<String> PATCH_KEYS =
+      Set.of("name", "startDate", "endDate", "place", "confirmCheckInReset");
 
   private final OperatorAccess access;
   private final EventAccessGate gate;
@@ -63,6 +68,9 @@ public class OperatorEventCommandService {
   private final FormRepository formRows;
   private final OperatorFormService forms;
   private final SpaceNotifications spaceNotifications;
+  private final SpacePlans plans;
+  private final DraftReturn draftReturn;
+  private final Clock clock;
 
   public OperatorEventCommandService(
       OperatorAccess access,
@@ -73,7 +81,10 @@ public class OperatorEventCommandService {
       ParticipantFeedVersions feedVersions,
       FormRepository formRows,
       OperatorFormService forms,
-      SpaceNotifications spaceNotifications) {
+      SpaceNotifications spaceNotifications,
+      SpacePlans plans,
+      DraftReturn draftReturn,
+      Clock clock) {
     this.access = access;
     this.gate = gate;
     this.events = events;
@@ -83,6 +94,9 @@ public class OperatorEventCommandService {
     this.formRows = formRows;
     this.forms = forms;
     this.spaceNotifications = spaceNotifications;
+    this.plans = plans;
+    this.draftReturn = draftReturn;
+    this.clock = clock;
   }
 
   @Transactional
@@ -91,6 +105,7 @@ public class OperatorEventCommandService {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     ParsedCreate parsed = parseCreate(body);
+    plans.ensureCanCreateEvent(spaceId);
     UUID eventId = UUID.randomUUID();
     if (events.save(
             eventId,
@@ -176,7 +191,9 @@ public class OperatorEventCommandService {
    * {@code EVENT_PERIOD_LOCKED} once the event's form has a submitted application (the DEC-068
    * lock), because partial attendance answers hold real dates. Otherwise the form setup, its
    * questions, and the schedule's meal and worship items follow the new period in the same
-   * transaction.
+   * transaction. An ACTIVE event whose start date moves past today goes back to DRAFT and its
+   * check-ins are cancelled ({@link DraftReturn}, DEC-111 §7); with check-ins the body needs {@code
+   * "confirmCheckInReset": true}.
    */
   @Transactional
   public EventDetail patch(UUID actorId, UUID eventId, JsonNode body) {
@@ -197,10 +214,20 @@ public class OperatorEventCommandService {
     boolean periodChanged =
         !Objects.equals(start, current.startDate()) || !Objects.equals(end, current.endDate());
     if (periodChanged) {
-      requirePeriodOpen(spaceId, eventId, start, end);
+      requirePeriodOpen(spaceId, eventId, current, start, end);
+    }
+    Instant now = clock.instant();
+    boolean returning =
+        DraftReturn.returns(current.lifecycleStatus(), current.startDate(), start, now);
+    if (returning) {
+      draftReturn.requireConfirmed(spaceId, eventId, parsed.confirmCheckInReset());
     }
     if (events.updateDetails(spaceId, eventId, name, start, end, place) != 1) {
       throw new IllegalStateException("event details were not stored");
+    }
+    if (returning) {
+      draftReturn.apply(
+          spaceId, eventId, actorId, current.lifecycleVersion(), current.startDate(), start, now);
     }
     if (periodChanged) {
       forms.followPeriod(spaceId, eventId, actorId, start, end);
@@ -213,8 +240,9 @@ public class OperatorEventCommandService {
         events
             .findProfile(eventId)
             .orElseThrow(() -> new IllegalStateException("event disappeared after it was patched"));
-    if (!stored.lifecycleStatus().equals(opened.location().lifecycleStatus())
-        || stored.lifecycleVersion() != opened.location().lifecycleVersion()) {
+    if (!returning
+        && (!stored.lifecycleStatus().equals(current.lifecycleStatus())
+            || stored.lifecycleVersion() != current.lifecycleVersion())) {
       throw new IllegalStateException("patch changed the lifecycle");
     }
     return detail(stored);
@@ -222,14 +250,20 @@ public class OperatorEventCommandService {
 
   /**
    * A new period needs no submitted application, and fits the form setup when there is one
-   * (DEC-070: at most {@link FormSetup#DAYS_MAX} days).
+   * (DEC-070: at most {@link FormSetup#DAYS_MAX} days). The first period of an event that has none
+   * is the exception (#907, DEC-092 §5): applications taken without dates hold no answer that
+   * depends on a period, so it is stored whatever the form has. Both dates must be empty and the
+   * form must have no setup; a period with one date, or a setup that exists anyway, stays locked.
    */
-  private void requirePeriodOpen(UUID spaceId, UUID eventId, LocalDate start, LocalDate end) {
+  private void requirePeriodOpen(
+      UUID spaceId, UUID eventId, EventProfile current, LocalDate start, LocalDate end) {
     FormRow form = formRows.findByEvent(spaceId, eventId).orElse(null);
     if (form == null) {
       return;
     }
-    if (formRows.countSubmitted(spaceId, eventId, form.id()) > 0) {
+    boolean firstPeriod =
+        current.startDate() == null && current.endDate() == null && form.setup() == null;
+    if (!firstPeriod && formRows.countSubmitted(spaceId, eventId, form.id()) > 0) {
       throw new SceneException(ErrorCode.EVENT_PERIOD_LOCKED);
     }
     if (form.setup() != null && FormSetup.days(start, end) > FormSetup.DAYS_MAX) {
@@ -282,7 +316,8 @@ public class OperatorEventCommandService {
         events.findProfile(eventId).orElseThrow(() -> new IllegalStateException(missing)));
   }
 
-  private static EventDetail detail(EventProfile profile) {
+  /** The read body of a stored event, also used by the date shift (#916). */
+  public static EventDetail detail(EventProfile profile) {
     return new EventDetail(
         profile.eventId(),
         profile.name(),
@@ -382,8 +417,9 @@ public class OperatorEventCommandService {
   /**
    * Patch body: at least one of {@code name}, {@code place}, and the period. {@code startDate} and
    * {@code endDate} come together as dates, the end not before the start; a period is not cleared.
-   * {@code place} {@code null} or blank clears it. Any other key, including {@code eventType} and
-   * {@code lifecycleStatus}, is rejected.
+   * {@code place} {@code null} or blank clears it. {@code confirmCheckInReset} is an optional
+   * boolean (DEC-111 §7). Any other key, including {@code eventType} and {@code lifecycleStatus},
+   * is rejected.
    */
   private static ParsedPatch parsePatch(JsonNode body) {
     if (body == null || !body.isObject() || body.isEmpty()) {
@@ -393,6 +429,14 @@ public class OperatorEventCommandService {
       if (!PATCH_KEYS.contains(key)) {
         throw field(key);
       }
+    }
+    JsonNode confirm = body.get("confirmCheckInReset");
+    if (confirm != null && !confirm.isNull() && !confirm.isBoolean()) {
+      throw field("confirmCheckInReset");
+    }
+    boolean confirmCheckInReset = confirm != null && confirm.booleanValue();
+    if (!body.has("name") && !body.has("startDate") && !body.has("endDate") && !body.has("place")) {
+      throw field("name");
     }
     String name = body.has("name") ? parseRequiredName(body.get("name")) : null;
     LocalDate startDate = null;
@@ -409,11 +453,16 @@ public class OperatorEventCommandService {
     }
     boolean hasPlace = body.has("place");
     String place = hasPlace ? parsePlace(body.get("place")) : null;
-    return new ParsedPatch(name, startDate, endDate, hasPlace, place);
+    return new ParsedPatch(name, startDate, endDate, hasPlace, place, confirmCheckInReset);
   }
 
   private record ParsedPatch(
-      String name, LocalDate startDate, LocalDate endDate, boolean hasPlace, String place) {}
+      String name,
+      LocalDate startDate,
+      LocalDate endDate,
+      boolean hasPlace,
+      String place,
+      boolean confirmCheckInReset) {}
 
   private static String parseRequiredName(JsonNode nameNode) {
     if (nameNode == null || nameNode.isNull() || !nameNode.isString()) {
