@@ -144,6 +144,43 @@ export const eventHandlers = [
     return HttpResponse.json(detail, { status: 201 });
   }),
 
+  // #965, DEC-113: a new DRAFT event from a past one's settings. The mock makes the event only; the
+  // server copies the form, the schedule working copy, the tasks and, if asked, groups and rooms.
+  http.post("/api/v1/operator/events/:eventId/copies", async ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const body = await readJson(request);
+    operatorRequests.push({ method: "POST", url: new URL(request.url).pathname, body });
+    const source = eventById(String(params.eventId));
+    if (!source) return problem(404, "RESOURCE_NOT_FOUND");
+    const spaceRole = spacesFor(operator.userId).find((space) => space.spaceId === source.spaceId)?.role;
+    if (!spaceRole) return problem(404, "RESOURCE_NOT_FOUND");
+    if (spaceRole !== "OWNER" && spaceRole !== "ADMIN") return problem(403, "FORBIDDEN");
+    if (!isRecord(body) || typeof body.name !== "string" || body.name.trim().length === 0) {
+      return problem(400, "VALIDATION_FAILED", { errors: [{ field: "name" }] });
+    }
+    for (const key of ["startDate", "endDate"]) {
+      if (typeof body[key] !== "string") return problem(400, "VALIDATION_FAILED", { errors: [{ field: key }] });
+    }
+    const event = {
+      eventId: crypto.randomUUID(),
+      spaceId: source.spaceId,
+      name: body.name.trim(),
+      lifecycleStatus: "DRAFT" as const,
+      lifecycleVersion: 0,
+      startDate: stringOrNull(body.startDate),
+      endDate: stringOrNull(body.endDate),
+      place: stringOrNull(body.place),
+      eventType: isEventType(body.eventType) ? body.eventType : null,
+    };
+    addEvent(event);
+    addOperator(event.eventId, operator.userId, operator.displayName, "OWNER");
+    const detail = toDetail(event);
+    operatorRequests[operatorRequests.length - 1].response = detail;
+    return HttpResponse.json(detail, { status: 201 });
+  }),
+
   http.get("/api/v1/operator/events/:eventId", ({ request, params }) => {
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");

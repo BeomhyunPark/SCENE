@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  Copy of a past event's settings (#965, DEC-113). Reads settings tables of the source event only.
+  Every copied row gets a new id; the new event's own space is the source's.
+-->
+<mapper namespace="app.scene.event.copy.mapper.EventCopyMapper">
+
+  <select id="findForm" resultType="app.scene.event.copy.SourceForm">
+    SELECT id, setup::text AS setup, completion_notice
+    FROM forms
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <select id="findFields" resultType="app.scene.event.copy.SourceField">
+    SELECT id, kind, system_key, label, position, answer_type, required, description,
+           config::text AS config, show_when::text AS show_when, hidden, preset_key,
+           preset_state::text AS preset_state
+    FROM fields
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND form_id = #{formId}
+    ORDER BY position, id
+  </select>
+
+  <!-- Not accepting applications; edits keep the column default; no registration period. -->
+  <insert id="insertForm">
+    INSERT INTO forms (id, space_id, event_id, accepting_applications, setup, completion_notice)
+    VALUES (#{id}, #{spaceId}, #{eventId}, false, CAST(#{setup} AS jsonb), #{completionNotice})
+  </insert>
+
+  <insert id="insertField">
+    INSERT INTO fields (
+      id, space_id, event_id, form_id, kind, system_key, label, position, answer_type, required,
+      description, config, show_when, hidden, preset_key, preset_state)
+    VALUES (
+      #{id}, #{spaceId}, #{eventId}, #{formId}, #{field.kind}, #{field.systemKey}, #{field.label},
+      #{field.position}, #{field.answerType}, #{field.required}, #{field.description},
+      CAST(#{config} AS jsonb), CAST(#{showWhen} AS jsonb), #{field.hidden}, #{field.presetKey},
+      CAST(#{field.presetState} AS jsonb))
+  </insert>
+
+  <!-- Items are stored by day, so they fit any start date. Days past the new period are left out. -->
+  <insert id="copyScheduleItems">
+    INSERT INTO schedule_items (
+      id, space_id, event_id, day, start_time, end_time, title, place, description, category,
+      audience, slot_id, sort_order, version, created_by, created_at, updated_by, updated_at,
+      auto_filled)
+    SELECT gen_random_uuid(), space_id, #{eventId}, day, start_time, end_time, title, place,
+           description, category, audience, slot_id, sort_order, 1, #{actorId}, #{at},
+           #{actorId}, #{at}, auto_filled
+    FROM schedule_items
+    WHERE space_id = #{spaceId} AND event_id = #{sourceEventId} AND day &lt;= #{dayCount}
+  </insert>
+
+  <insert id="copySlotDismissals">
+    INSERT INTO schedule_slot_dismissals (space_id, event_id, slot_id, dismissed_by, dismissed_at)
+    SELECT space_id, #{eventId}, slot_id, #{actorId}, #{at}
+    FROM schedule_slot_dismissals
+    WHERE space_id = #{spaceId} AND event_id = #{sourceEventId}
+  </insert>
+
+  <insert id="insertScheduleBoard">
+    INSERT INTO schedule_boards (space_id, event_id, version, updated_at)
+    VALUES (#{spaceId}, #{eventId}, 1, #{at})
+    ON CONFLICT (space_id, event_id) DO NOTHING
+  </insert>
+
+  <insert id="insertGroupBoard">
+    INSERT INTO group_boards (space_id, event_id, version, updated_at)
+    VALUES (#{spaceId}, #{eventId}, 1, #{at})
+    ON CONFLICT (space_id, event_id) DO NOTHING
+  </insert>
+
+  <insert id="insertRoomBoard">
+    INSERT INTO room_boards (space_id, event_id, version, updated_at)
+    VALUES (#{spaceId}, #{eventId}, 1, #{at})
+    ON CONFLICT (space_id, event_id) DO NOTHING
+  </insert>
+
+  <!-- Cancelled tasks stay behind: they were dropped in the source. -->
+  <select id="findTasks" resultType="app.scene.event.copy.SourceTask">
+    SELECT id, title, description, start_date, due_date, start_time, due_time
+    FROM tasks
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND status &lt;&gt; 'CANCELLED'
+    ORDER BY id
+  </select>
+
+  <insert id="insertTask">
+    INSERT INTO tasks (
+      id, space_id, event_id, title, status, version, start_date, due_date, start_time,
+      due_time, description)
+    VALUES (
+      #{id}, #{spaceId}, #{eventId}, #{title}, 'TODO', 0, #{startDate}, #{dueDate},
+      #{startTime}, #{dueTime}, #{description})
+  </insert>
+
+  <insert id="copyChecklist">
+    INSERT INTO task_checklist_items (id, space_id, event_id, task_id, label, checked, position)
+    SELECT gen_random_uuid(), space_id, #{eventId}, #{taskId}, label, false, position
+    FROM task_checklist_items
+    WHERE space_id = #{spaceId} AND event_id = #{sourceEventId} AND task_id = #{sourceTaskId}
+  </insert>
+
+  <insert id="copyGroups">
+    INSERT INTO groups (
+      id, space_id, event_id, name, sort_order, version, created_by, created_at, updated_at)
+    SELECT gen_random_uuid(), space_id, #{eventId}, name, sort_order, 0, #{actorId}, #{at}, #{at}
+    FROM groups
+    WHERE space_id = #{spaceId} AND event_id = #{sourceEventId}
+  </insert>
+
+  <insert id="copyRooms">
+    INSERT INTO rooms (
+      id, space_id, event_id, name, location_note, capacity, gender_option_id, sort_order, version,
+      created_by, created_at, updated_at)
+    SELECT gen_random_uuid(), space_id, #{eventId}, name, location_note, capacity,
+           gender_option_id, sort_order, 0, #{actorId}, #{at}, #{at}
+    FROM rooms
+    WHERE space_id = #{spaceId} AND event_id = #{sourceEventId}
+  </insert>
+
+</mapper>
