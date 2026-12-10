@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
-import { enabledFeatures, setFeature, type EventFeature } from "../api/eventFeatures";
+import { enabledFeatures, recommendedFeatures, setFeature, type EventFeature } from "../api/eventFeatures";
+import { eventTypeLabel } from "../api/eventTypes";
 import type { EventDetail } from "../api/events";
 import { queryKeys } from "../api/queryKeys";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
@@ -10,13 +11,15 @@ import { EVENT_FEATURE_CATALOG, featureLabel } from "./eventFeatureCatalog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { Switch } from "./Switch";
+import { Button } from "./Button";
 import { useEventOwner } from "./useEventOwner";
 import "./EventFeaturesPage.css";
 
 /**
  * 기능 더하기 (#1006, once 다른 기능 시작 #266, Figma A02 310:25482): an event starts with its skeleton
  * menus and the event OWNER turns on what it needs. Turning on opens the feature; turning off asks first and
- * only hides it, its data stays (#1003). Other operators read.
+ * only hides it, its data stays (#1003). Other operators read. A new event starts with every feature off;
+ * the features its type usually needs come first, marked 추천, and can be turned on together (#1007).
  */
 export function EventFeaturesPage() {
   const { eventId = "" } = useParams();
@@ -59,9 +62,28 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
     }
   }
 
+  async function turnOnAll(keys: readonly EventFeature[]) {
+    setError("");
+    try {
+      for (const key of keys) {
+        setPending(key);
+        const { features } = await setFeature(eventId, key, true);
+        queryClient.setQueryData<EventDetail>(queryKeys.event(eventId), (old) => (old ? { ...old, features } : old));
+      }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) });
+    } catch (caught) {
+      setError(failure(caught));
+    } finally {
+      setPending(null);
+    }
+  }
+
   const on = enabledFeatures(event);
+  const recommended = new Set(recommendedFeatures(event.eventType));
   const using = EVENT_FEATURE_CATALOG.filter((feature) => on.has(feature.key));
-  const more = EVENT_FEATURE_CATALOG.filter((feature) => !on.has(feature.key));
+  const suggested = EVENT_FEATURE_CATALOG.filter((feature) => !on.has(feature.key) && recommended.has(feature.key));
+  const more = EVENT_FEATURE_CATALOG.filter((feature) => !on.has(feature.key) && !recommended.has(feature.key));
+  const typeLabel = eventTypeLabel(event.eventType);
 
   function card(feature: Feature) {
     const enabled = on.has(feature.key);
@@ -69,6 +91,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
     return (
       <li key={feature.key} className={`event-features__card${enabled ? " event-features__card--on" : ""}`}>
         <div className="event-features__copy">
+          {!enabled && recommended.has(feature.key) ? <span className="event-features__tag">추천</span> : null}
           <h3 id={titleId} className="event-features__name">
             {featureLabel(feature.key)}
           </h3>
@@ -124,10 +147,34 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
                 <p className="event-features__empty">기본 메뉴만으로 운영하고 있어요. 필요할 때 아래에서 켜세요.</p>
               )}
             </section>
+            {suggested.length > 0 ? (
+              <section className="event-features__group" aria-labelledby="event-features-suggested">
+                <div className="event-features__group-head">
+                  <div>
+                    <h2 id="event-features-suggested" className="event-features__group-title">
+                      {typeLabel ? `${typeLabel}에 추천해요` : "추천 기능"}
+                    </h2>
+                    <p className="event-features__group-note">이런 행사에서 많이 켜는 기능이에요. 필요한 것만 골라 켜세요.</p>
+                  </div>
+                  {canChange && suggested.length > 1 ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size={40}
+                      disabled={pending !== null}
+                      onClick={() => void turnOnAll(suggested.map((feature) => feature.key))}
+                    >
+                      추천 기능 모두 켜기
+                    </Button>
+                  ) : null}
+                </div>
+                <ul className="event-features__list">{suggested.map(card)}</ul>
+              </section>
+            ) : null}
             {more.length > 0 ? (
               <section className="event-features__group" aria-labelledby="event-features-more">
                 <h2 id="event-features-more" className="event-features__group-title">
-                  더할 수 있는 기능
+                  {suggested.length > 0 ? "그 밖의 기능" : "더할 수 있는 기능"}
                 </h2>
                 <ul className="event-features__list">{more.map(card)}</ul>
               </section>

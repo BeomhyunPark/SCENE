@@ -176,7 +176,16 @@ final class ParticipantFeedFixture {
     }
   }
 
+  /**
+   * An ACTIVE event of this type with every feature on, like the events that existed before #1007
+   * (#1004, the January 2027 retreat among them). A new event starts with none: {@link
+   * #world(String, boolean)}.
+   */
   World world(String eventType) throws Exception {
+    return world(eventType, true);
+  }
+
+  World world(String eventType, boolean everyFeatureOn) throws Exception {
     UUID spaceId = UUID.randomUUID();
     jdbc.update("INSERT INTO spaces (id, name) VALUES (?, 'Home')", spaceId);
     UUID ownerId = UUID.randomUUID();
@@ -206,6 +215,14 @@ final class ParticipantFeedFixture {
       formId = UUID.randomUUID();
       jdbc.update(
           "INSERT INTO forms (id, space_id, event_id) VALUES (?, ?, ?)", formId, spaceId, eventId);
+    }
+    if (everyFeatureOn) {
+      jdbc.update(
+          "INSERT INTO event_features (space_id, event_id, feature, enabled_by, enabled_at)"
+              + " SELECT ?, ?, f.feature, NULL, now() FROM (VALUES ('groups'), ('rooms'),"
+              + " ('meals'), ('rides'), ('checkin'), ('tasks'), ('wrapup')) AS f (feature)",
+          spaceId,
+          eventId);
     }
     return new World(spaceId, eventId, formId, ownerId, owner);
   }

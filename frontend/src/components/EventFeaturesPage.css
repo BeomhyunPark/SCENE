@@ -55,6 +55,32 @@
   letter-spacing: 0;
 }
 
+.event-features__group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.event-features__group-note {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  letter-spacing: 0;
+}
+
+/* Figma A02 card chip ("시작"·"선택"): a small subtle label above the name. */
+.event-features__tag {
+  align-self: flex-start;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-brand);
+  font: var(--scene-label-s);
+  letter-spacing: 0;
+}
+
 .event-features__list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));

@@ -47,11 +47,28 @@ class EventFeatureHttpIT {
     f = new ParticipantFeedFixture(context, jdbc, json);
   }
 
+  /**
+   * #1007, DEC-120 §8: skeleton menus only, whatever the type; the type only suggests on screen.
+   */
   @Test
-  void aNewEventStartsWithEveryFeatureOn() throws Exception {
-    World w = f.world("WORKSHOP");
-    assertThat(keys(f.read(w.path(""), w.owner).get("features"))).isEqualTo(ALL);
-    assertThat(keys(f.read(w.path("/features"), w.owner).get("features"))).isEqualTo(ALL);
+  void aNewEventStartsWithEveryFeatureOff() throws Exception {
+    for (String type : List.of("RETREAT", "CAMP", "VISION_TRIP")) {
+      World w = f.world(type, false);
+      assertThat(keys(f.read(w.path(""), w.owner).get("features"))).isEmpty();
+      assertThat(keys(f.read(w.path("/features"), w.owner).get("features"))).isEmpty();
+    }
+  }
+
+  /** The owner turns on what the new event needs, one by one, and the participant home follows. */
+  @Test
+  void theOwnerTurnsOnWhatANewEventNeeds() throws Exception {
+    World w = f.world("RETREAT", false);
+    Person a = w.participant("가나다", "010-3100-0091");
+    assertThat(f.read(HOME, a.session()).get("features").get("groups").asBoolean()).isFalse();
+    toggle(put(w.path("/features/groups")), w.owner, 200);
+    JsonNode on = toggle(put(w.path("/features/rooms")), w.owner, 200);
+    assertThat(keys(on.get("features"))).containsExactly("groups", "rooms");
+    assertThat(f.read(HOME, a.session()).get("features").get("groups").asBoolean()).isTrue();
   }
 
   @Test

@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import { createEvent } from "../api/events";
+import { setFeature } from "../api/eventFeatures";
 import { login } from "../api/session";
 import { localEvent, localSpace, localUsers } from "../mocks/fixtures/seed";
 import { setLifecycle } from "../mocks/operatorStore";
@@ -41,6 +42,8 @@ describe("event switcher (#609)", () => {
     await login({ userId: localUsers[0].userId });
     const winter = await createEvent(localSpace.spaceId, { name: "겨울 수련회" });
     setLifecycle(winter.eventId, "ACTIVE", 1);
+    // A new event starts with every feature off (#1007); this one uses 조 편성.
+    await setFeature(winter.eventId, "groups", true);
     render(
       <MemoryRouter initialEntries={[`/events/${localEvent.eventId}/groups`]}>
         <App />
