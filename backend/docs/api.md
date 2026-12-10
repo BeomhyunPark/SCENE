@@ -4241,6 +4241,49 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 `200` 본문은 읽기와 같다. version이 1 오른다. 저장마다 audit `EVENT_RETROSPECTIVE_UPDATED` 한 줄을 남기고 details는 `{ "version" }`뿐이다. 본문은 audit·로그·오류 응답에 넣지 않는다.
 
+## 참가자 개인정보 삭제
+
+끝난 행사의 참가자 개인정보를 한 번에 지운다([DEC-113](../../docs/product/PRODUCT_DECISIONS.md), #12 J12, #970). 컨트롤러는 `event/privacycleanup/PrivacyCleanupController`, 서비스는 `PrivacyCleanupService`다. 스키마는 `V49__event_privacy_cleanups.sql`. `Idempotency-Key`는 읽지 않는다.
+
+권한은 그 행사의 `OWNER`(인계가 끝나지 않은)이거나 활성 공간 `OWNER`다. 권한 키를 보지 않는다. `MANAGER`·`STAFF`·행사 역할 없는 공간 `ADMIN`은 `403 FORBIDDEN`이다. 판정 순서는 행사 없음·멤버 아님(`404`·`403 NOT_A_MEMBER`) → 권한(`403`) → 행사 상태(`409`) → 본문(`400`)이다.
+
+### `GET /api/v1/operator/events/{eventId}/privacy-cleanup`
+
+모든 행사 상태에서 읽는다(미리보기).
+
+`200`
+
+```json
+{
+  "eventStatus": "ENDED",
+  "participants": 0,
+  "lastRun": {
+    "executedAt": "2027-03-02T01:00:00Z",
+    "executedByDisplayName": "Local owner",
+    "deletedParticipants": 120,
+    "deletedRows": 2140,
+    "kept": {
+      "submitted": 118, "withdrawn": 2, "checkedIn": 112, "groups": 12, "rooms": 20,
+      "meals": [ { "day": 1, "date": "2027-01-22", "slotId": "d1-dinner", "meal": "DINNER", "planned": 110, "arrived": 104 } ]
+    }
+  }
+}
+```
+
+`participants`는 지금 행사에 남은 참가자 행 수다. 한 번도 실행하지 않았으면 `lastRun`은 `null`이다. `kept`는 실행 순간의 익명 숫자이고 이름·전화·답·참가자 id는 없다. `meals`는 [식수 현황](#식수-현황)과 같은 계산이고 신청서에 끼니 칸이 없으면 빈 배열이다.
+
+### `POST /api/v1/operator/events/{eventId}/privacy-cleanup`
+
+```json
+{ "eventName": "2027 겨울 수련회" }
+```
+
+CSRF가 필요하다. 행사가 `ENDED`·`ARCHIVED`일 때만 실행한다. 아니면 `409 INVALID_STATE_TRANSITION`(`eventStatus`)이다. `eventName`이 없거나 행사 이름과 다르면(앞뒤 공백만 무시) `400 VALIDATION_FAILED`, 필드 `eventName`이고 아무것도 지우지 않는다.
+
+한 트랜잭션에서 익명 숫자를 센 뒤 그 행사의 `answers`, `application_operations`, `application_status_logs`, `application_seen_revisions`, `privacy_logs`, `notifications`, `checkin_logs`, `checkins`, `group_assignment_logs`, `group_assignments`, `group_publications`, `room_assignment_logs`, `room_assignments`, `room_publications`, `participant_push_subscriptions`, `participant_sessions`, `participant_access`, `applications`, `participants`, `event_roster_sheets` 행을 모두 지운다. 행사·질문·조·방(조원 없이)·일정·공지·업무·운영자·회고·audit는 남는다. 목록은 `PrivacyCleanupTables`이고, `event_id`가 있는 테이블이 둘 중 어디에도 없으면 `PrivacyCleanupHttpIT`가 실패한다.
+
+`200` 본문은 읽기와 같다(`participants: 0`). 실행마다 `event_privacy_cleanups` 한 줄과 audit `EVENT_PRIVACY_CLEANED` 한 줄을 남기고, audit details는 `{ "participants", "rows" }`뿐이다. 되돌릴 수 없다. 다시 실행해도 된다(남은 사람이 없으면 0건을 지우고 기록만 남는다). 지운 뒤 조 편성·숙소·체크인·식수 현황·회고 초안·변경 기록은 사람이 없는 상태로 읽힌다.
+
 ## 식수 현황
 
 끼니마다 신청 기준 예정 식수와 도착을 반영한 식수를 나란히 준다([#454](https://github.com/BeomhyunPark/SCENE/issues/454), [DEC-089](../../docs/product/PRODUCT_DECISIONS.md)). 끼니마다 세지 않는다(로드맵 결정 1). 숫자는 신청 답과 [도착 체크인](#체크인)만으로 계산한다. 컨트롤러는 `event/application/MealCountController`, 서비스는 `MealCountService`, 계산 규칙은 `MealTally`다.
