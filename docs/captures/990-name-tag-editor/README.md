@@ -9,8 +9,8 @@ AI 초안: 이 환경에는 Anthropic 키가 없어 서버를 `LocalCaptureServe
 | 파일 | 내용 |
 | --- | --- |
 | `01-editor-empty-1440.png` | 빈 상태(카드 A6, 왼쪽 넣기·가운데 카드·오른쪽 카드 설정) |
-| `02-editor-drag-snap-1440.png` | 로고를 끄는 중: 가운데 스냅 가이드(분홍 선)와 선택 핸들 |
-| `03-editor-reference-front-1440.png` | **레퍼런스 재현 앞면**(박병인, "11조 조장", 폭에 맞춘 이름, 물결 배경, 로고) |
+| `02-editor-drag-snap-1440.png` | 로고를 끄는 중: 가운데 스냅 가이드(분홍 선)와 선택 핸들. 분홍 점선은 안전 여백 3mm(편집기에만, 인쇄 안 됨) |
+| `03-editor-reference-front-1440.png` | **레퍼런스 재현 앞면**(박병인, "11조 조장", 폭에 맞춘 이름 — 상자 좌우 여백 카드 폭의 8%, 물결 배경, 로고) |
 | `04-editor-reference-back-1440.png` | **레퍼런스 재현 뒷면**(날짜 열·한 시간 칸·겹치면 좌우 분할·위아래 날짜 머리줄) |
 | `05-editor-long-name-1440.png` | 다섯 글자 이름·조장 아닌 사람("11조"만): 이름이 여전히 폭을 채운다 |
 | `reference-made-front.png` / `-back.png` | 인쇄 화면에서 잘라 낸 명찰 한 장(실제 크기 렌더) |
@@ -21,3 +21,5 @@ AI 초안: 이 환경에는 Anthropic 키가 없어 서버를 `LocalCaptureServe
 | `10-preview-390.png` / `-full.png` | 390: 편집 없이 미리보기·인쇄만 |
 
 확인하지 못한 것: 실제 프린터 양면 출력과 재단, 실제 Claude 호출, Safari·Firefox 인쇄.
+
+2026-12-10 다시 찍음: main(#996) 병합 뒤 V53·DEC-119, 이름 상자 기본 좌우 여백 8%와 안전 여백 3mm 안내선 반영.
