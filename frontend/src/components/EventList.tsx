@@ -28,6 +28,7 @@ import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import "./EventList.css";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 import { RowMenu } from "./RowMenu";
 
 const PAGE_SIZE = 50;
@@ -118,7 +119,7 @@ function NoOrganization() {
           ) : (
             <p className="event-list__empty-copy event-list__empty-copy--lines">{INVITE_ONLY_LINES.join("\n")}</p>
           )}
-          {signOutFailed(signingOut) ? <p role="alert">로그아웃하지 못했어요. 다시 시도해 주세요.</p> : null}
+          {signOutFailed(signingOut) ? <p role="alert">{sentenceLines("로그아웃하지 못했어요. 다시 시도해 주세요.")}</p> : null}
           <div className="event-list__empty-actions">
             <ButtonLink variant="secondary" size={40} to="/register-organization">
               새 교회·단체 등록
@@ -411,8 +412,8 @@ function EventRows({
             </DialogAction>
           }
         >
-          <p className="event-list__dialog-copy">휴지통에서 30일 뒤 완전히 지워져요. 그 전에는 되살릴 수 있어요.</p>
-          {remove.isError ? <p className="event-list__dialog-error" role="alert">삭제하지 못했어요. 다시 시도해 주세요.</p> : null}
+          <p className="event-list__dialog-copy">{sentenceLines("휴지통에서 30일 뒤 완전히 지워져요. 그 전에는 되살릴 수 있어요.")}</p>
+          {remove.isError ? <p className="event-list__dialog-error" role="alert">{sentenceLines("삭제하지 못했어요. 다시 시도해 주세요.")}</p> : null}
         </ConfirmDialog>
       ) : null}
     </OperatorShell>

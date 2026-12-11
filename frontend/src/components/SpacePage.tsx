@@ -8,6 +8,7 @@ import { OperatorStatus } from "./RequireOperator";
 import "./MenuPending.css";
 import "./SpaceSettings.css";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 
 export type CurrentSpace = { spaceId: string; spaceName: string; role: SpaceRole };
 
@@ -54,7 +55,7 @@ export function SpacePage({ children }: { children: (space: CurrentSpace) => Rea
           <section className="space-settings__card">
             <h2 className="space-settings__title">들어간 조직이 없어요</h2>
             <p className="space-settings__body">
-              {title} 화면은 조직 멤버만 써요. 운영자로 함께하는 행사는 행사 목록의 협력 중인 행사에서 열 수 있어요.
+              {sentenceLines(`${title} 화면은 조직 멤버만 써요. 운영자로 함께하는 행사는 행사 목록의 협력 중인 행사에서 열 수 있어요.`)}
             </p>
             <Link className="menu-pending__link scene-press scene-press--text" to="/events">
               행사 목록으로
