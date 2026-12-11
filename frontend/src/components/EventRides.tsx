@@ -54,6 +54,7 @@ import { useBoardDrag, type DragOver } from "./useBoardDrag";
 import "./EventGroups.css";
 import "./EventRooms.css";
 import "./EventRides.css";
+import { sentenceLines } from "./sentenceLines";
 
 type Notice = { tone: "success" | "info" | "error"; text: string };
 type Publishing = { unassigned: number | null; stale: boolean; notify: boolean };
@@ -104,7 +105,7 @@ function RidesBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             <PageHead context={context} chip={null} primary={null} />
             {isApiError(board.error) && board.error.status === 403 ? (
               <p className="event-groups__blocked" role="note">
-                차량 배정판을 볼 권한이 없어요. 행사 Owner에게 차량 권한을 요청해 주세요.
+                {sentenceLines("차량 배정판을 볼 권한이 없어요. 행사 Owner에게 차량 권한을 요청해 주세요.")}
               </p>
             ) : board.isError ? (
               <div className="event-groups__inline-error">
@@ -380,13 +381,13 @@ function Board({
       ) : null}
       {blocked ? (
         <p className="event-groups__blocked" role="note">
-          {blocked}
+          {sentenceLines(blocked)}
         </p>
       ) : null}
       <div className="event-groups__notice-slot" aria-live="polite">
         {notice ? (
           <p className={`event-groups__notice event-groups__notice--${notice.tone}`} role={notice.tone === "error" ? "alert" : "status"}>
-            {notice.text}
+            {sentenceLines(notice.text)}
           </p>
         ) : null}
       </div>
@@ -759,7 +760,7 @@ function RideCard({
       )}
       {editable ? (
         <div className={`event-groups__drop-end${dragging ? " event-groups__drop-end--active" : ""}${over ? " event-groups__drop-end--over" : ""}`} aria-hidden="true">
-          {members.length === 0 ? "아직 아무도 없어요. " : null}+ 여기로 끌어서 태우기
+          {sentenceLines(`${members.length === 0 ? "아직 아무도 없어요. " : ""}+ 여기로 끌어서 태우기`)}
         </div>
       ) : null}
       {editable && chosenCount > 0 ? (
@@ -863,7 +864,7 @@ function RideForm({
       </div>
       {error ? (
         <p className="event-rooms__form-error" role="alert">
-          {error}
+          {sentenceLines(error)}
         </p>
       ) : null}
     </form>
@@ -950,10 +951,10 @@ function PublishDialog({
     >
       {state.stale ? (
         <p className="event-groups__publish-stale" role="alert">
-          그사이 배정판이 바뀌어 공개하지 않았어요. 최신 배정판을 불러왔으니 다시 확인해 주세요.
+          {sentenceLines("그사이 배정판이 바뀌어 공개하지 않았어요. 최신 배정판을 불러왔으니 다시 확인해 주세요.")}
         </p>
       ) : null}
-      {!asking ? <p>참가자는 홈에서 자기 차량·탑승 장소·출발 시각을 봐요. 운행 메모는 보이지 않아요.</p> : null}
+      {!asking ? <p>{sentenceLines("참가자는 홈에서 자기 차량·탑승 장소·출발 시각을 봐요. 운행 메모는 보이지 않아요.")}</p> : null}
       <div className="event-groups__publish-box">
         <p className="event-groups__publish-box-title">{first ? "처음 공개" : unchanged ? "바뀐 내용 없음" : "이번에 바뀌는 내용"}</p>
         <ul className="event-groups__publish-list" aria-label="공개되는 내용">

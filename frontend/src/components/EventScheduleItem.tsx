@@ -40,6 +40,7 @@ import { draftAfterPublish, withDraftOutcome, readBeforePublish, type ScheduleNo
 import { commonFailure, publishedText, useScheduleBoard, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import "./EventGroups.css";
 import "./EventSchedule.css";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * One schedule item (C4): `/events/{eventId}/schedule/{itemId}`, or `/schedule/new?day=2`. Phone first:
@@ -73,7 +74,7 @@ function ItemLoader({ event, itemId }: { event: EventDetail; itemId: string }) {
   if (!creating && !item) {
     return (
       <div className="event-schedule__empty">
-        <p>이 일정을 찾을 수 없어요. 다른 운영자가 지웠을 수 있어요.</p>
+        <p>{sentenceLines("이 일정을 찾을 수 없어요. 다른 운영자가 지웠을 수 있어요.")}</p>
         <Link className="event-schedule__link scene-press scene-press--text" to={backHref}>
           일정표로 돌아가기
         </Link>
@@ -375,7 +376,7 @@ function ItemForm({
   const fieldError = (field: keyof ScheduleItemInput) =>
     error?.field === field ? (
       <span className="event-schedule__field-error" role="alert">
-        {error.text}
+        {sentenceLines(error.text)}
       </span>
     ) : null;
 
@@ -387,12 +388,12 @@ function ItemForm({
       ) : null}
       {blocked ? (
         <p className="event-groups__blocked" role="note">
-          {blocked}
+          {sentenceLines(blocked)}
         </p>
       ) : null}
       {error && error.field === null ? (
         <p className="event-groups__notice event-groups__notice--error" role="alert">
-          {error.text}
+          {sentenceLines(error.text)}
         </p>
       ) : null}
       {conflict ? (
@@ -497,7 +498,7 @@ function ItemForm({
               ]}
               onChange={(value) => update({ slotId: value })}
             />
-            <span className="event-schedule__hint">신청서의 식사·집회 칸과 이어 둬요. 참가자 화면에는 보이지 않아요.</span>
+            <span className="event-schedule__hint">{sentenceLines("신청서의 식사·집회 칸과 이어 둬요. 참가자 화면에는 보이지 않아요.")}</span>
             {fieldError("slotId")}
           </label>
         ) : null}
@@ -513,7 +514,7 @@ function ItemForm({
               </label>
             ))}
           </div>
-          {draft.audience === "STAFF" ? <span className="event-schedule__hint">운영진 일정은 참가자에게 보이지 않아요. 담당자·준비물은 설명에 적어요.</span> : null}
+          {draft.audience === "STAFF" ? <span className="event-schedule__hint">{sentenceLines("운영진 일정은 참가자에게 보이지 않아요. 담당자·준비물은 설명에 적어요.")}</span> : null}
           {draft.audience === "LEADERS" ? <span className="event-schedule__hint">공개된 조 편성의 조장에게만 보여요.</span> : null}
         </div>
         <label className="event-schedule__field">
@@ -534,7 +535,7 @@ function ItemForm({
             <input type="checkbox" checked={notify} onChange={(event) => setNotify(event.target.checked)} />
             <span>
               공개할 때 참가자에게 알림 보내기
-              <span className="event-schedule__hint">오타 수정이면 꺼도 돼요. 꺼도 참가자 화면은 바로 바뀌어요.</span>
+              <span className="event-schedule__hint">{sentenceLines("오타 수정이면 꺼도 돼요. 꺼도 참가자 화면은 바로 바뀌어요.")}</span>
             </span>
           </label>
           {offerNotice ? <NoticeChoice checked={noticeDraft} onChange={setNoticeDraft} /> : null}
@@ -576,7 +577,7 @@ function ItemForm({
           <p>
             {item?.startTime} {item?.title}
           </p>
-          <p>공개하면 참가자 화면에 "취소됨"으로 하루 동안 보여요. 지우기만 하면 다시 공개할 때까지 참가자에게는 그대로 보여요.</p>
+          <p>{sentenceLines("공개하면 참가자 화면에 \"취소됨\"으로 하루 동안 보여요. 지우기만 하면 다시 공개할 때까지 참가자에게는 그대로 보여요.")}</p>
         </ConfirmDialog>
       ) : null}
       {confirming ? (
@@ -601,7 +602,7 @@ function ItemForm({
             </>
           }
         >
-          <p>아직 아무것도 저장하지 않았어요. 일정은 한 번에 모두 공개돼요.</p>
+          <p>{sentenceLines("아직 아무것도 저장하지 않았어요. 일정은 한 번에 모두 공개돼요.")}</p>
           <ChangeGroup title="새 일정" titles={confirming.changes.added.map((entry) => changeLineOf(board, entry))} />
           <ChangeGroup title="바뀐 일정" titles={confirming.changes.changed.map((entry) => changeLineOf(board, entry))} />
           <ChangeGroup title="지운 일정" titles={confirming.changes.removed.map((entry) => changeLineOf(board, entry))} />
@@ -639,7 +640,7 @@ function ConflictPanel({
   return (
     <section className="event-groups__conflict" aria-label="다른 운영자의 변경">
       <p className="event-groups__conflict-title" role="alert">
-        그사이 {conflict.current.updatedByDisplayName ?? "다른 운영자"}님이 이 일정을 고쳤어요. 아무것도 저장하지 않았어요.
+        {sentenceLines(`그사이 ${conflict.current.updatedByDisplayName ?? "다른 운영자"}님이 이 일정을 고쳤어요. 아무것도 저장하지 않았어요.`)}
       </p>
       <table className="event-schedule__compare">
         <thead>

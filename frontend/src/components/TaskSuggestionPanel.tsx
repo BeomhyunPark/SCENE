@@ -15,6 +15,7 @@ import { AiButton } from "./AiButton";
 import { Button } from "./Button";
 import { ChoiceChips } from "./ChoiceChips";
 import "./TaskSuggestionPanel.css";
+import { sentenceLines } from "./sentenceLines";
 
 const TYPES: EventType[] = [
   "RETREAT",
@@ -187,7 +188,7 @@ export function TaskSuggestionPanel({
         </div>
       ) : null}
       {failed && ai === null ? (
-        <p role="status">추천을 불러오지 못했어요. 직접 추가해 주세요.</p>
+        <p role="status">{sentenceLines("추천을 불러오지 못했어요. 직접 추가해 주세요.")}</p>
       ) : (
         <ul className="task-suggest__list">
           {shown.map((item) => {
@@ -222,15 +223,17 @@ export function TaskSuggestionPanel({
       {ai !== null && ai.length === 0 ? <p className="task-suggest__note">더 추천할 업무가 없어요.</p> : null}
       {aiFailure ? (
         <p role="alert">
-          {aiFailure === "credits"
-            ? `${AI_CREDITS_EXHAUSTED_TEXT} 직접 추가해 주세요.`
-            : aiFailure === "limit"
-              ? "오늘은 더 추천받을 수 없어요."
-              : "추천을 받지 못했어요. 직접 추가해 주세요."}
+          {sentenceLines(
+            aiFailure === "credits"
+              ? `${AI_CREDITS_EXHAUSTED_TEXT} 직접 추가해 주세요.`
+              : aiFailure === "limit"
+                ? "오늘은 더 추천받을 수 없어요."
+                : "추천을 받지 못했어요. 직접 추가해 주세요.",
+          )}
         </p>
       ) : null}
       {added > 0 ? <p role="status">업무 {added}개를 추가했어요.</p> : null}
-      {missed > 0 ? <p role="alert">{missed}개는 추가하지 못했어요. 다시 시도해 주세요.</p> : null}
+      {missed > 0 ? <p role="alert">{sentenceLines(`${missed}개는 추가하지 못했어요. 다시 시도해 주세요.`)}</p> : null}
       <div className="task-suggest__actions">
         <Button
           type="button"
