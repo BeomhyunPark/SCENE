@@ -12,6 +12,7 @@ import {
   longDate,
   monthDay,
   monthGrid,
+  myTaskGroups,
   overdue,
   periodText,
   pickedRange,
@@ -19,6 +20,7 @@ import {
   scheduleText,
   TASK_TIMES,
   timeOn,
+  weekEnd,
   weekLanes,
 } from "./taskMonth";
 
@@ -147,5 +149,52 @@ describe("schedule chips (#833)", () => {
     expect(clockText("14:30")).toBe("오후 2:30");
     expect(clockText("00:00")).toBe("오전 12:00");
     expect(clockText("12:00")).toBe("오후 12:00");
+  });
+});
+
+describe("my tasks (#1139)", () => {
+  const mine = [{ userId: "me" }];
+  const item = (taskId: string, dueDate: string | null, status: "TODO" | "DOING" | "DONE" | "CANCELLED" = "TODO", assignees = mine) => ({
+    taskId,
+    startDate: null,
+    dueDate,
+    status,
+    assignees,
+  });
+
+  it("ends the Sunday-first week on Saturday", () => {
+    expect(weekEnd("2027-01-10")).toBe("2027-01-16"); // Sunday
+    expect(weekEnd("2027-01-13")).toBe("2027-01-16");
+    expect(weekEnd("2027-01-16")).toBe("2027-01-16"); // Saturday
+  });
+
+  it("groups open tasks I hold as overdue, this week, later, undated", () => {
+    const groups = myTaskGroups(
+      [
+        item("later", "2027-01-20"),
+        item("undated", null),
+        item("week-b", "2027-01-16"),
+        item("week-a", "2027-01-13", "DOING"),
+        item("late", "2027-01-12"),
+        item("done", "2027-01-12", "DONE"),
+        item("cancelled", "2027-01-12", "CANCELLED"),
+        item("others", "2027-01-12", "TODO", [{ userId: "you" }]),
+        item("nobody", "2027-01-12", "TODO", []),
+      ],
+      "me",
+      "2027-01-13",
+    );
+    expect(groups.map((group) => [group.key, group.tasks.map((t) => t.taskId)])).toEqual([
+      ["overdue", ["late"]],
+      ["week", ["week-a", "week-b"]],
+      ["later", ["later"]],
+      ["undated", ["undated"]],
+    ]);
+  });
+
+  it("counts secondary assignees too and drops empty groups", () => {
+    const groups = myTaskGroups([item("a", "2027-01-13", "TODO", [{ userId: "you" }, { userId: "me" }])], "me", "2027-01-13");
+    expect(groups.map((group) => group.key)).toEqual(["week"]);
+    expect(myTaskGroups([], "me", "2027-01-13")).toEqual([]);
   });
 });
