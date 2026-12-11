@@ -4,8 +4,15 @@
 name: docs-ci
 
 on:
+  # PRs: only when something the checks read changed. Every push to main still runs it all,
+  # so a code move that breaks a Markdown link is still caught after merge.
   pull_request:
     branches: [main]
+    paths:
+      - '**/*.md'
+      - 'docs/**'
+      - 'scripts/check_docs.py'
+      - '.github/workflows/docs-ci.yml'
   push:
     branches: [main]
   workflow_dispatch:
