@@ -8,7 +8,7 @@ import { currentOperator } from "./session";
 /**
  * Shaped like GroupAutoAssignController (DEC-103). The mock calls no AI: it spreads the unassigned
  * people by gender, then cohort, to the smallest group, like the server's rule distribution, and
- * answers `method: "AI"` so the screen can be seen as it will be with a key. Pairs kept apart (DEC-123) come
+ * answers `method: "AI"` so the screen can be seen as it will be with a key. Pairs kept apart (DEC-124) come
  * first, and `apartTogether` is sent only to a holder of GROUP_SEPARATION_MANAGE.
  */
 export const groupAutoAssignHandlers = [
@@ -39,7 +39,7 @@ export const groupAutoAssignHandlers = [
     }
     const pairs = separationPairs(eventId);
     const partners = (id: string) => pairs.filter(([a, b]) => a === id || b === id).map(([a, b]) => (a === id ? b : a));
-    // DEC-123 §2-1: never into a group whose leader or deputy is the person's pair; nowhere open means unassigned.
+    // DEC-124 §2-1: never into a group whose leader or deputy is the person's pair; nowhere open means unassigned.
     const closed = (person: (typeof waiting)[number], index: number) =>
       members[index]!.some((other) => (other.leader || other.deputy) && partners(person.participantId).includes(other.participantId));
     const left = waiting.filter((person) => members.every((_, index) => closed(person, index)));

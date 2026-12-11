@@ -20,7 +20,7 @@ describe("operator permission editing (DEC-079)", () => {
     for (const item of hints) expect(item.hint).not.toContain("열리면");
   });
 
-  it("lets the OWNER grant 같은 조 피하기 to a MANAGER, who does not have it by default (DEC-123)", () => {
+  it("lets the OWNER grant 같은 조 피하기 to a MANAGER, who does not have it by default (DEC-124)", () => {
     expect(EDITABLE_KEYS).toContain("GROUP_SEPARATION_MANAGE");
     const manager = { roleDefaults: ["EVENT_READ", "GROUP_WRITE"], overrides: { grants: [], revokes: [] } };
     expect(isOn(manager, "GROUP_SEPARATION_MANAGE")).toBe(false);

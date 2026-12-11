@@ -1,4 +1,4 @@
--- DEC-123 (#1102, #1104): two participants that group auto assignment keeps in different groups.
+-- DEC-124 (#1102, #1104): two participants that group auto assignment keeps in different groups.
 -- Only the pair is stored: no reason, note, kind or author. The smaller id is participant_a, so a
 -- pair is stored once whichever way round it was added. A withdraw deletes the person's rows.
 

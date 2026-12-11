@@ -1,4 +1,4 @@
-// 같은 조 피하기 (DEC-123, #1105) against Vite with VITE_API_MOCK=1. 40 people, 4 groups with leaders.
+// 같은 조 피하기 (DEC-124, #1105) against Vite with VITE_API_MOCK=1. 40 people, 4 groups with leaders.
 // Usage: node shots.mjs <appUrl> <outDir>
 import { createRequire } from "node:module";
 import { mkdirSync, writeFileSync } from "node:fs";

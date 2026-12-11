@@ -176,7 +176,7 @@ CSRF 쿠키는 `XSRF-TOKEN`, 헤더는 `X-XSRF-TOKEN`이다. 변경 요청은 �
 | `STAFF` | `EVENT_READ`, `CHECKIN_WRITE` |
 | 그 외 | 없음 |
 
-`EVENT_LIFECYCLE`과 `EVENT_USER_MANAGE`는 소유자만 가진다. `GRANT`로 넘길 수 없다. `EVENT_READ`는 `REVOKE`로 빼지 않는다. 운영자 제거와 공간 탈퇴가 그 접근을 끊는다. 기본값 표는 DEC-079와 그 Follow-up(2026-11-20)이다. STAFF의 나머지 키는 행사 `OWNER`가 사람별 `GRANT`로 주고, MANAGER에게서는 `REVOKE`로 뺀다. `Permission`에 키를 더하면 OWNER와 MANAGER가 기본으로 갖는다. OWNER 전용으로 둘 키라면 `ownerOnly()`에도 더한다. OWNER만 기본으로 갖되 OWNER가 사람별로 줄 수 있게 둘 키라면 `grantOnly()`에 더한다(DEC-123, `GROUP_SEPARATION_MANAGE`). `ownerOnly()`는 "누구에게도 줄 수 없음", `grantOnly()`는 "MANAGER 기본에서 빠지고 `GRANT`로만 받음"이라 둘은 겹치지 않는다.
+`EVENT_LIFECYCLE`과 `EVENT_USER_MANAGE`는 소유자만 가진다. `GRANT`로 넘길 수 없다. `EVENT_READ`는 `REVOKE`로 빼지 않는다. 운영자 제거와 공간 탈퇴가 그 접근을 끊는다. 기본값 표는 DEC-079와 그 Follow-up(2026-11-20)이다. STAFF의 나머지 키는 행사 `OWNER`가 사람별 `GRANT`로 주고, MANAGER에게서는 `REVOKE`로 뺀다. `Permission`에 키를 더하면 OWNER와 MANAGER가 기본으로 갖는다. OWNER 전용으로 둘 키라면 `ownerOnly()`에도 더한다. OWNER만 기본으로 갖되 OWNER가 사람별로 줄 수 있게 둘 키라면 `grantOnly()`에 더한다(DEC-124, `GROUP_SEPARATION_MANAGE`). `ownerOnly()`는 "누구에게도 줄 수 없음", `grantOnly()`는 "MANAGER 기본에서 빠지고 `GRANT`로만 받음"이라 둘은 겹치지 않는다.
 
 인수인계로 소유 권한이 끝난 `OWNER`는 역할 기본값을 잃는다. 그 사람에게 남아 있는 것은 저장된 `GRANT`뿐이다.
 

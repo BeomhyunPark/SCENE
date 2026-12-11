@@ -52,7 +52,7 @@ async function openSheet(): Promise<HTMLElement> {
   return screen.findByRole("dialog", { name: "같은 조 피하기" }, WAIT);
 }
 
-describe("같은 조 피하기 (DEC-123)", () => {
+describe("같은 조 피하기 (DEC-124)", () => {
   it("lets the event OWNER add and remove a pair, with no reason field", async () => {
     await openAs(0);
     const sheet = await openSheet();

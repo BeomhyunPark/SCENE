@@ -39,7 +39,7 @@ import tools.jackson.databind.JsonNode;
  * code, or the rule distribution is used, and the result is written to the working copy as one
  * board change. Logs carry the event, the method, counts, tokens and time, never people.
  *
- * <p>Pairs kept apart (DEC-123) apply whoever runs it: two unassigned people of a pair go out as
+ * <p>Pairs kept apart (DEC-124) apply whoever runs it: two unassigned people of a pair go out as
  * two numbers that must not share a group, and an unassigned person whose pair is already in a
  * group goes out with that group's number to avoid. Code moves people out of a clash the answer
  * still has, and the rule distribution and the size balance avoid clashes too. When a clash cannot
@@ -62,7 +62,7 @@ public class GroupAutoAssign {
    * {@code method}: {@code AI}, {@code RULE}, or {@code NONE} when nobody was unassigned. {@code
    * apartTogether}: pairs kept apart that this run left in one group, only for a holder of {@code
    * GROUP_SEPARATION_MANAGE}; absent from the JSON for everyone else. {@code apartLeft}: people
-   * left unassigned because every group is led or deputy-led by their pair (DEC-123 §2-1), only for
+   * left unassigned because every group is led or deputy-led by their pair (DEC-124 §2-1), only for
    * the same holders.
    */
   public record Result(
@@ -131,7 +131,7 @@ public class GroupAutoAssign {
       return new Result(0, "NONE", board.boardVersion(), told, told);
     }
 
-    // DEC-123 §2-1: someone whose pair leads (or is deputy of) a group never goes there; with no
+    // DEC-124 §2-1: someone whose pair leads (or is deputy of) a group never goes there; with no
     // other group left they stay unassigned. Everyone else's pairs are avoided where possible.
     Map<UUID, Integer> fixedAt = new HashMap<>();
     Map<UUID, Integer> leadsAt = new HashMap<>();

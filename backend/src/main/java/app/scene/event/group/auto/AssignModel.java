@@ -19,10 +19,10 @@ public interface AssignModel {
   /** A group: its number on the board (1…) and its leader's attributes ({@code id} unused). */
   record Team(int number, Person leader) {}
 
-  /** Two people of {@code people} that must not share a group (DEC-123), by their numbers. */
+  /** Two people of {@code people} that must not share a group (DEC-124), by their numbers. */
   record Apart(String first, String second) {}
 
-  /** A person of {@code people} that must not go into group {@code group} (1…) (DEC-123). */
+  /** A person of {@code people} that must not go into group {@code group} (1…) (DEC-124). */
   record Away(String person, int group) {}
 
   /** What goes out. {@code apart} and {@code away} are empty when no pair concerns this run. */

@@ -136,7 +136,7 @@ class OperatorPermissionHttpIT {
     assertThat(body.get("overrides").get("grants").get(0).asString()).isEqualTo("GROUP_WRITE");
     assertThat(body.get("effective").toString()).contains("GROUP_WRITE", "CHECKIN_WRITE");
 
-    // DEC-123: not a MANAGER default, so the OWNER's GRANT is stored and applies.
+    // DEC-124: not a MANAGER default, so the OWNER's GRANT is stored and applies.
     assertThat(managerBody.get("effective").toString()).doesNotContain("GROUP_SEPARATION_MANAGE");
     JsonNode granted =
         json.readTree(

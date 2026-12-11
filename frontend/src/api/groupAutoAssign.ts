@@ -11,9 +11,9 @@ export type AutoAssignResult = {
   placed: number;
   method: "AI" | "RULE" | "NONE";
   boardVersion: number;
-  /** Pairs kept apart (DEC-123) this run left in one group. Only an operator with GROUP_SEPARATION_MANAGE gets it. */
+  /** Pairs kept apart (DEC-124) this run left in one group. Only an operator with GROUP_SEPARATION_MANAGE gets it. */
   apartTogether?: number;
-  /** People left unassigned because their pair leads or is deputy of every group (DEC-123 §2-1). Same holders only. */
+  /** People left unassigned because their pair leads or is deputy of every group (DEC-124 §2-1). Same holders only. */
   apartLeft?: number;
 };
 
@@ -39,7 +39,7 @@ export function autoAssignGroups(eventId: string, expectedBoardVersion: number):
   });
 }
 
-/** The one line after a run. The pair sentences exist only for a holder of GROUP_SEPARATION_MANAGE (DEC-123 §7). */
+/** The one line after a run. The pair sentences exist only for a holder of GROUP_SEPARATION_MANAGE (DEC-124 §7). */
 export function autoAssignMessage(result: AutoAssignResult): string {
   const pairs: string[] = [];
   if (result.apartLeft && result.apartLeft > 0) pairs.push(`조장·부조장과 짝이라 ${result.apartLeft}명은 미배정으로 남겼어요.`);

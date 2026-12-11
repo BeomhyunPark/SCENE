@@ -112,7 +112,7 @@ export const groupHandlers = [
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     const body = await readJson(request);
-    // DEC-123 §2-1: only a holder of GROUP_SEPARATION_MANAGE is stopped; anyone else saves as without pairs.
+    // DEC-124 §2-1: only a holder of GROUP_SEPARATION_MANAGE is stopped; anyone else saves as without pairs.
     const refused =
       mayManageSeparations(String(params.eventId), operator.userId) && leaderPairRefused(String(params.eventId), String(params.groupId), body);
     if (refused) return problem(400, "VALIDATION_FAILED", { reason: "NOT_ALLOWED_TOGETHER" });

@@ -269,7 +269,7 @@ export function readBoard(eventId: string, actorId: string) {
   return boardView(eventId);
 }
 
-/** The board without a permission check, for other mocks that read the event's own data (DEC-123 pairs). */
+/** The board without a permission check, for other mocks that read the event's own data (DEC-124 pairs). */
 export function boardView(eventId: string) {
   const board = boardOf(eventId);
   const people = peopleOf(eventId);

@@ -1078,7 +1078,7 @@ public class GroupService {
       return new LeadersWritten(
           group, leaderIds, ids(wantedDeputy), groups.boardVersion(spaceId, eventId));
     }
-    // DEC-123 §2-1: a holder of GROUP_SEPARATION_MANAGE cannot make a stored pair lead one group
+    // DEC-124 §2-1: a holder of GROUP_SEPARATION_MANAGE cannot make a stored pair lead one group
     // together. Anyone else saves as if there were no pairs: no refusal, no other answer.
     if (wantedLeader != null
         && wantedDeputy != null

@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
-/** 같은 조 피하기 (DEC-123, api.md "같은 조 피하기"). Operator session; CSRF on writes. */
+/** 같은 조 피하기 (DEC-124, api.md "같은 조 피하기"). Operator session; CSRF on writes. */
 @RestController
 public class GroupSeparationController {
 

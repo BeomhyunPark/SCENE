@@ -2,7 +2,7 @@ import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
 /**
- * 같은 조 피하기 (DEC-123, api.md "같은 조 피하기"): two participants that 자동 편성 keeps in different
+ * 같은 조 피하기 (DEC-124, api.md "같은 조 피하기"): two participants that 자동 편성 keeps in different
  * groups. Only GROUP_SEPARATION_MANAGE (the event OWNER, or someone the OWNER granted it) reads or changes
  * them. No reason is sent or stored. Manual moves never look at them.
  */

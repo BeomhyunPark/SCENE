@@ -52,7 +52,7 @@ class PermissionEvaluatorTest {
     }
   }
 
-  /** DEC-123: OWNER holds it by default; MANAGER and STAFF only through a personal GRANT. */
+  /** DEC-124: OWNER holds it by default; MANAGER and STAFF only through a personal GRANT. */
   @Test
   void groupSeparationIsOwnerDefaultAndGrantableButNotOwnerOnly() {
     Permission key = Permission.GROUP_SEPARATION_MANAGE;

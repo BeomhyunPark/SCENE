@@ -1,4 +1,4 @@
-# 같은 조 피하기 확인 기록 (DEC-123, #1102)
+# 같은 조 피하기 확인 기록 (DEC-124, #1102)
 
 - 날짜: 2026-12-11, 클라우드 세션. 브랜치 `claude/group-separation-pairs`
 - 방법: **저장된 프로토타입(mock) 연결 검증.** `VITE_API_MOCK=1 pnpm dev` + Playwright Chromium, deviceScaleFactor 2([shots.mjs](shots.mjs), [click-log.txt](click-log.txt)). 40명·4조, 조마다 조장. mock은 AI를 부르지 않고 서버의 코드 분배처럼 짝을 먼저 피해 나눈다.
