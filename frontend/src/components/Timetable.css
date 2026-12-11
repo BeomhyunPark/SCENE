@@ -352,3 +352,52 @@
     --timetable-gutter: 56px;
   }
 }
+
+/* Blocks that can be dragged to another time or day (#1114). A long press on a phone picks the block up,
+   so the browser's own link menu and text selection stay out of it. */
+.timetable__block--movable {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The top and bottom edges change the start and end. */
+.timetable__edge {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.timetable__edge--start {
+  top: 0;
+}
+
+.timetable__edge--end {
+  bottom: 0;
+}
+
+/* While dragging, the block stays where it was, faded, and the preview shows where it lands. */
+.timetable__block.timetable__block--lifted {
+  z-index: 1;
+  height: var(--block-height);
+  box-shadow: none;
+  opacity: 0.4;
+}
+
+.timetable--dragging,
+.timetable--dragging * {
+  cursor: grabbing;
+}
+
+/* Opaque, so the faded block under it does not show through when they overlap. */
+.timetable__draft--move {
+  /* Above a hovered or opened block (z-index 5–6). */
+  z-index: 7;
+  right: 4px;
+  margin-top: 2px;
+  background: linear-gradient(var(--color-bg-brand-subtle), var(--color-bg-brand-subtle)), var(--color-bg-surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+}
