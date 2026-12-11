@@ -2714,7 +2714,8 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 ### `DELETE /api/v1/operator/events/{eventId}/group-separations/{separationId}`
 
 - `204`. 없으면 `404`.
-- `PUT …/groups/{groupId}/leaders`는 결과 조장과 부조장이 짝이면 `400 VALIDATION_FAILED`(`reason: NOT_ALLOWED_TOGETHER`, `errors[0].field`는 `deputyIds`, `deputyIds`가 없으면 `participantIds`)로 아무것도 쓰지 않는다. 조장·부조장이 그대로인 요청은 막지 않는다.
+- `PUT …/groups/{groupId}/leaders`는 요청한 사람이 이 키를 가졌을 때만, 결과 조장·부조장이 짝이면 `400 VALIDATION_FAILED`(`reason: NOT_ALLOWED_TOGETHER`, `errors[0].field`는 `deputyIds`, `deputyIds`가 없으면 `participantIds`)로 아무것도 쓰지 않는다. 키가 없는 사람의 요청은 짝을 보지 않고 짝이 없을 때와 같은 응답이다. 조장·부조장이 그대로인 요청은 막지 않는다.
+- 편성판 경고(DEC-123 §2-2)는 화면이 이 목록과 `group-board` 배치로 계산한다. `group-board` 응답에는 짝 정보가 없다.
 - 신청 취소(`…/withdraw`, 참가자 취소 포함)는 그 사람의 짝을 지운다. 되살려도 돌아오지 않는다. 개인정보 삭제(DEC-113)와 행사 완전 삭제도 지운다.
 
 ## 회고 초안
@@ -3583,7 +3584,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 - 버전 처리는 조 `PATCH`와 같다.
 - 조장이 그 조의 조원이 아니면 그 조의 **맨 앞**으로 옮겨 온다(`MOVE` 이력, 떠난 조에서 부조장이었으면 표시가 풀린다). 그 행사의 참가자가 아니면 `404`, 신청이 없으면 `409 INVALID_STATE_TRANSITION`(`reason: APPLICATION_NOT_SUBMITTED`), 다른 조의 조장이면 `409 CONFLICT`(`reason: ALREADY_LEADER`)다. 그 조에 남은 철회자를 조장으로 고르면 `409 CONFLICT`(`reason: LEADER_NOT_MEMBER`).
 - 부조장은 그 조의 활성 조원이어야 한다. 아니면 `409 CONFLICT`(`reason: DEPUTY_NOT_MEMBER`, `participantIds`).
-- 결과 조장과 부조장이 "같은 조 피하기" 짝이면 `400 VALIDATION_FAILED`(`reason: NOT_ALLOWED_TOGETHER`)이고 아무것도 쓰지 않는다([DEC-123](../../docs/product/PRODUCT_DECISIONS.md) §2-1, 아래 "같은 조 피하기").
+- 요청한 사람이 `GROUP_SEPARATION_MANAGE`를 가졌고 결과 조장과 부조장이 "같은 조 피하기" 짝이면 `400 VALIDATION_FAILED`(`reason: NOT_ALLOWED_TOGETHER`)이고 아무것도 쓰지 않는다. 키가 없는 사람은 짝이 없을 때와 똑같이 저장된다([DEC-123](../../docs/product/PRODUCT_DECISIONS.md) §2-1, 아래 "같은 조 피하기").
 - 다른 사람을 보내면 기존 조장·부조장은 같은 요청에서 풀린다. DB에도 조당 조장 1명·부조장 1명 색인과 "조장이면서 부조장" 금지 제약이 있다. 둘 다 그대로면 아무것도 바꾸지 않는다.
 
 `200` 본문은 `{ "group", "leaderIds": ["…"], "deputyIds": ["…"], "boardVersion" }`다. 두 배열은 0–1개다. 표시가 바뀐 사람마다 이력을 남긴다(풀린 사람 먼저, 원인 `LEADER`·`DEPUTY`).
