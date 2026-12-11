@@ -458,3 +458,32 @@ describe("room board (G3 #458)", () => {
     expect(screen.queryByRole("button", { name: "방 추가" })).toBeNull();
   });
 });
+
+describe("memo로 다시 그리기를 줄인 방 카드 (#1169)", () => {
+  it("still shows a pick, a filter and another operator's placement on the card and its rows", async () => {
+    const [r301] = seedRooms(EVENT, 1, 6);
+    placeAsOtherOperator(EVENT, person("94 김하늘").participantId, r301);
+    placeAsOtherOperator(EVENT, person("95 김하람").participantId, r301);
+    await open();
+    await idle();
+    const row = (label: string) => within(card("301호")).getByRole("checkbox", { name: `${label} 고르기` }).closest("li")!;
+
+    pick("94 김하늘");
+    expect(row("94 김하늘")).toHaveClass("event-groups__member--checked");
+    expect(row("95 김하람")).not.toHaveClass("event-groups__member--checked");
+    expect(within(card("301호")).queryByRole("button", { name: /이 방으로 보내기/ })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("이름 검색"), { target: { value: "하람" } });
+    expect(row("94 김하늘")).toHaveClass("event-groups__member--dim");
+    expect(row("95 김하람")).not.toHaveClass("event-groups__member--dim");
+    fireEvent.change(screen.getByLabelText("이름 검색"), { target: { value: "" } });
+    expect(row("94 김하늘")).not.toHaveClass("event-groups__member--dim");
+
+    // Another operator puts someone in the room; the board is read again.
+    placeAsOtherOperator(EVENT, person("96 박서준").participantId, r301);
+    await refocus("/room-board");
+    await waitFor(() => expect(within(card("301호")).getByRole("checkbox", { name: "96 박서준 고르기" })).toBeInTheDocument(), WAIT);
+    expect(card("301호").querySelector(".event-groups__card-size")?.textContent).toBe("3/6명");
+    expect(row("94 김하늘")).toHaveClass("event-groups__member--checked");
+  });
+});
