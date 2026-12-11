@@ -1,6 +1,7 @@
 package app.scene.event.task;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -11,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.scene.common.audit.AuditActions;
 import app.scene.common.error.ErrorCode;
+import app.scene.common.error.SceneException;
 import app.scene.common.web.RequestIdFilter;
 import app.scene.event.retrospective.draft.DraftCounts;
 import app.scene.event.retrospective.draft.mapper.RetroDraftQueryMapper;
@@ -335,7 +337,11 @@ class TaskAssigneesHttpIT {
     secondary(fx, shared, fx.staffId);
     secondary(fx, shared, fx.managerId);
 
-    assertThat(leave.leavePreview(fx.spaceId, fx.staffId)).isEqualTo(ErrorCode.RESPONSIBILITY);
+    // DEC-124: the preview leaves room to keep the event; stopping it is blocked.
+    assertThat(leave.leavePreview(fx.spaceId, fx.staffId)).isNull();
+    assertThatThrownBy(() -> leave.leave(fx.spaceId, fx.staffId, List.of()))
+        .isInstanceOfSatisfying(
+            SceneException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.RESPONSIBILITY));
 
     DraftCounts counts = retroDraft.counts(fx.spaceId, fx.eventId, LocalDate.of(2026, 12, 8));
     assertThat(counts.tasksTotal()).isEqualTo(1);
