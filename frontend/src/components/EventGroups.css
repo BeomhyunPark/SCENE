@@ -460,6 +460,15 @@
   padding: 0 0 3px 5px;
 }
 
+/* 숙소 방 카드: 줄 폭 가득한 막대 위에, 줄의 테두리·여백(9px)만큼 들여 같은 격자로. */
+.event-groups__slot-axis--full {
+  padding: 0 9px;
+}
+
+.event-groups__slot-axis--full > .event-groups__slot-head {
+  padding: 0;
+}
+
 .event-groups__slot-axis > .event-groups__slot-head {
   margin: 0;
   padding: 0 9px 0 0;
@@ -500,12 +509,11 @@
 .event-groups__roster .event-groups__name {
   flex: 0 1 auto;
   min-width: 0;
-  /* 기본 12px. 칸보다 긴 이름만 스크립트(fitName)가 10px까지 줄인다. 줄 높이는 고정. */
-  font: 700 var(--name-size, 12px) / 18px "Noto Sans KR", sans-serif;
+  /* 기본 12px. 칸보다 긴 이름만 PersonName(fitName)이 10px까지 줄인다. 줄 높이는 고정. */
+  font: 700 12px/18px "Noto Sans KR", sans-serif;
 }
 
-/* 조 편성 화면의 이름(조 카드·미배정·크게 보기·간단히 보기): Figma처럼 배경 없는 굵은 글자, 성별은 이름 앞 6px 점
-   (남 파랑, 여 분홍). 숙소·차량 화면은 아직 이름 칸 배경(--dot이 없음)이다. */
+/* 사람 이름(PersonName: 조 편성·숙소·차량): Figma처럼 배경 없는 굵은 글자, 성별은 이름 앞 6px 점(남 파랑, 여 분홍). */
 .event-groups__pill-name.event-groups__pill-name--dot {
   padding: 0;
   background: none;
@@ -530,6 +538,16 @@
 /* 성별이 없으면 점 자리만 비워 두어 이름이 다른 줄과 같은 x에서 시작한다. */
 .event-groups__pill-name--dot.event-groups__pill-name--none::before {
   background: transparent;
+}
+
+/* 성별을 다루지 않는 화면(차량): 점 자리도 두지 않는다. */
+.event-groups__pill-name--dot.event-groups__pill-name--nomark::before {
+  display: none;
+}
+
+/* 한 줄, 줄 높이 고정: 글자를 줄여도 줄 높이가 바뀌지 않는다. */
+.event-groups__pill-name--dot .event-groups__name {
+  line-height: 20px;
 }
 
 .event-groups__roster .event-groups__pill-name {

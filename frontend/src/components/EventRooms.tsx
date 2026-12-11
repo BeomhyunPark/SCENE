@@ -36,7 +36,7 @@ import {
   type RoomRosterScope,
 } from "../api/rooms";
 import { getMe } from "../api/session";
-import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
+import { ApplicantDetailLink } from "./ApplicantLink";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, ShuffleIcon } from "./Icon";
 import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { Button } from "./Button";
@@ -46,10 +46,11 @@ import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
-import { AttendanceBar, SlotLegend } from "./GroupAttendance";
+import { AttendanceBar, SlotHeader, SlotLegend } from "./GroupAttendance";
 import { ATTENDANCE_LABEL } from "./groupBoardView";
 import type { DropTarget } from "./groupDrop";
 import { OperatorShell } from "./OperatorShell";
+import { PersonName } from "./PersonName";
 import { participantLabel } from "./participantLabel";
 import {
   ANY,
@@ -663,7 +664,7 @@ function Board({
           </ol>
         )}
         {board.rooms.length > 0 ? (
-          <p className="event-groups__legend">이름 칸 색: 남 파랑, 여 분홍 · ⚑ = 다시 볼 것 · 정원·성별 경고는 방 위에 보여요</p>
+          <p className="event-groups__legend">이름 앞 점: 남 파랑, 여 분홍 · ⚑ = 다시 볼 것 · 정원·성별 경고는 방 위에 보여요</p>
         ) : null}
       </section>
 
@@ -1068,6 +1069,8 @@ function RoomCard({
         // 끌어 넣는 자리가 있으면 그 안의 한 줄이 안내를 맡는다. 빈 박스를 둘 겹치지 않는다 (#485).
         editable ? null : <p className="event-groups__card-empty">아직 아무도 없어요.</p>
       ) : (
+        <>
+        <SlotHeader slots={board.slots} axis />
         <ul className="event-rooms__members" aria-label={`${room.name} 사람`}>
           {members.map((person) => {
             const label = participantLabel(person);
@@ -1098,6 +1101,7 @@ function RoomCard({
             );
           })}
         </ul>
+        </>
       )}
       {editable ? (
         <div className={`event-groups__drop-end${dragging ? " event-groups__drop-end--active" : ""}${over ? " event-groups__drop-end--over" : ""}`} aria-hidden="true">
@@ -1693,14 +1697,14 @@ function AnswerSelect({
 
 /** `link`: the name opens 신청 상세 (I6 #348); off on a pickable 미배정 card, where pressing the name picks the person. */
 function NamePill({ person, genderOptions, link = true }: { person: RoomParticipant; genderOptions: GenderOption[]; link?: boolean }) {
-  const tone = genderTone(person.gender?.optionId, genderOptions);
   return (
-    <span className={`event-groups__pill-name event-groups__pill-name--${tone}`}>
-      <ApplicantLink applicationId={link ? person.applicationId : null} className="event-groups__name">
-        {participantLabel(person)}
-      </ApplicantLink>
-      {person.gender ? <span className="event-groups__visually-hidden"> ({person.gender.label})</span> : null}
-    </span>
+    <PersonName
+      label={participantLabel(person)}
+      applicationId={link ? person.applicationId : null}
+      tone={genderTone(person.gender?.optionId, genderOptions)}
+      genderLabel={person.gender?.label}
+      fit
+    />
   );
 }
 

@@ -27,7 +27,7 @@ import {
 } from "../api/rides";
 import { getMe } from "../api/session";
 import { showsUnpublished } from "./boardPublication";
-import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
+import { ApplicantDetailLink } from "./ApplicantLink";
 import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
@@ -37,6 +37,7 @@ import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
 import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { withJosa } from "./josa";
 import { OperatorShell } from "./OperatorShell";
+import { PersonName } from "./PersonName";
 import { participantLabel } from "./participantLabel";
 import { RetryButton } from "./RetryButton";
 import {
@@ -743,11 +744,7 @@ function RideCard({
               >
                 {editable ? <input type="checkbox" checked={checked} onChange={() => onToggle(person.participantId)} aria-label={`${label} 고르기`} /> : null}
                 {editable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStartPerson(event, person, true)} /> : null}
-                <span className="event-groups__pill-name event-groups__pill-name--none">
-                  <ApplicantLink applicationId={person.applicationId} className="event-groups__name">
-                    {label}
-                  </ApplicantLink>
-                </span>
+                <PersonName label={label} applicationId={person.applicationId} tone="none" mark={false} fit />
                 <span className="event-rooms__member-meta">
                   {!person.wantsRide ? <span className="event-rooms__tag event-rides__tag">{person.transport?.label ?? "이동 수단 없음"}</span> : null}
                   {person.group ? <span className="event-groups__meta">{person.group.name}</span> : null}
@@ -1062,11 +1059,7 @@ function PoolCard({
     <>
       <span className="event-groups__card-name">
         {selectable ? <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`${label} 고르기`} /> : null}
-        <span className="event-groups__pill-name event-groups__pill-name--none">
-          <ApplicantLink applicationId={selectable ? null : person.applicationId} className="event-groups__name">
-            {label}
-          </ApplicantLink>
-        </span>
+        <PersonName label={label} applicationId={selectable ? null : person.applicationId} tone="none" mark={false} fit />
         {selectable ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}
         {selectable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, true)} /> : null}
       </span>
