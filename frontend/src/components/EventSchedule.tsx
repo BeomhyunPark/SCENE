@@ -25,13 +25,14 @@ import { OperatorShell } from "./OperatorShell";
 import { categoryLabel, commonFailure, countsLine, itemTime, publishedText, useScheduleBoard, useSchedulePasteAvailable, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import { initialDay, scheduleNowNext } from "./participant/scheduleNow";
 import { draftAfterPublish, withDraftOutcome, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
-import { Timetable, type TimetableColumn } from "./Timetable";
+import { Timetable, type PickedSpot, type TimetableColumn } from "./Timetable";
 import { useWideTimetable } from "./useWideTimetable";
 import { clockOf, isPast, nowLineMinute, nowOnDay, zonedClock } from "./timetable";
 import { useMinuteClock } from "./useMinuteClock";
 import "./EventGroups.css";
 import "./EventSchedule.css";
 import { RetryButton } from "./RetryButton";
+import { ScheduleAddPopover, type AddRequest } from "./ScheduleAddPopover";
 import { sentenceLines } from "./sentenceLines";
 
 export type ScheduleNotice = { tone: "success" | "info" | "error"; text: string };
@@ -156,6 +157,8 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   const [publishing, setPublishing] = useState<Publishing | null>(null);
   const [busy, setBusy] = useState(false);
   const [outside, setOutside] = useState<string[]>([]);
+  // 일정 추가 opens a popover on the board (#1113); /schedule/new stays for 자세히 쓰기 and old links.
+  const [adding, setAdding] = useState<AddRequest | null>(null);
 
   const now = useMinuteClock();
   const wideScreen = useWideTimetable();
@@ -233,7 +236,6 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
     }
   }
 
-  const addHref = `${eventHref}/schedule/new?day=${day}`;
   return (
     <>
       <Head
@@ -241,12 +243,17 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
         actions={
           editable && !noPeriod ? (
             <>
-              <Link className="scene-button scene-button--secondary scene-button--size-40 event-schedule__add" to={addHref}>
-                <span className="scene-button__label">
-                  <PlusIcon />
-                  일정 추가
-                </span>
-              </Link>
+              <Button
+                type="button"
+                variant="secondary"
+                size={40}
+                className="event-schedule__add"
+                aria-haspopup="dialog"
+                onClick={(event) => setAdding({ day, startTime: "", endTime: "", anchor: { rect: event.currentTarget.getBoundingClientRect(), side: "below" }, opener: event.currentTarget })}
+              >
+                <PlusIcon />
+                일정 추가
+              </Button>
               {pasteAvailable ? (
                 <Link className="scene-button scene-button--secondary scene-button--size-40 event-schedule__add" to={`${eventHref}/schedule/paste`}>
                   <span className="scene-button__label">
@@ -364,7 +371,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
             scrollKey={`${wide ? "all" : day}:${jumps}`}
             onPick={
               editable
-                ? (pickedDay, start, end) => navigate(`${eventHref}/schedule/new?day=${pickedDay}&start=${clockOf(start)}&end=${clockOf(end)}`)
+                ? (pickedDay, start, end, spot) => setAdding({ day: pickedDay, startTime: clockOf(start), endTime: clockOf(end), anchor: { rect: spot, side: "beside" } })
                 : undefined
             }
           />
@@ -380,6 +387,19 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
           onNotice={(notice) => setPublishing({ ...publishing, notice })}
           onClose={() => setPublishing(null)}
           onPublish={() => void publish()}
+        />
+      ) : null}
+      {adding ? (
+        <ScheduleAddPopover
+          eventId={eventId}
+          board={board}
+          request={adding}
+          onClose={() => setAdding(null)}
+          onDone={(done, doneDay) => {
+            setAdding(null);
+            setNotice(done);
+            if (!wide) setParams({ day: String(doneDay) }, { replace: true });
+          }}
         />
       ) : null}
     </>
@@ -424,7 +444,7 @@ function BoardTimetable({
   eventHref: string;
   editable: boolean;
   scrollKey: string;
-  onPick?: (day: number, start: number, end: number) => void;
+  onPick?: (day: number, start: number, end: number, spot: PickedSpot) => void;
 }) {
   const columns: TimetableColumn<ScheduleItem>[] = days.map((entry) => {
     const rows = items.filter((item) => item.day === entry.day);
@@ -449,7 +469,7 @@ function BoardTimetable({
     <Timetable
       columns={columns}
       scrollKey={scrollKey}
-      onPick={onPick ? (column, start, end) => onPick(Number(column.key), start, end) : undefined}
+      onPick={onPick ? (column, start, end, spot) => onPick(Number(column.key), start, end, spot) : undefined}
       block={(placed, column) => {
         const item = placed.row;
         const date = days.find((entry) => String(entry.day) === column.key)?.date ?? "";

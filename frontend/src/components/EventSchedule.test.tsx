@@ -60,11 +60,9 @@ describe("operator schedule (C4)", () => {
     expect(screen.getByRole("link", { name: "행사 설정으로 가기" })).toHaveAttribute("href", `/events/${EVENT}/settings`);
   });
 
-  it("adds an item and publishes it with one button, and the participant sees it", async () => {
+  it("adds an item on the full page (자세히 쓰기, old links) and publishes it with one button, and the participant sees it", async () => {
     period();
-    await openAs(0);
-    expect(await screen.findByText("아직 공개하지 않았어요", {}, WAIT)).toBeInTheDocument();
-    fireEvent.click((await screen.findAllByRole("link", { name: "일정 추가" }, WAIT))[0]);
+    await openAs(0, `/events/${EVENT}/schedule/new?day=1`);
     const form = await screen.findByRole("form", { name: "일정 추가" }, WAIT);
     fireEvent.change(within(form).getByLabelText("시작"), { target: { value: "19:30" } });
     fireEvent.change(within(form).getByLabelText("끝 (선택)"), { target: { value: "21:30" } });
@@ -84,7 +82,7 @@ describe("operator schedule (C4)", () => {
   it("does not publish when Enter is pressed in a field (only the button publishes)", async () => {
     period();
     await openAs(0);
-    fireEvent.click((await screen.findAllByRole("link", { name: "일정 추가" }, WAIT))[0]);
+    fireEvent.click(await screen.findByRole("button", { name: "일정 추가" }, WAIT));
     const form = await screen.findByRole("form", { name: "일정 추가" }, WAIT);
     fireEvent.change(within(form).getByLabelText("시작"), { target: { value: "19:30" } });
     const title = within(form).getByLabelText("제목");
@@ -391,7 +389,8 @@ describe("adding from the timetable (#466)", () => {
     // jsdom has no layout: the top of the column is the top of the day (07:00).
     fireEvent.pointerDown(column, { button: 0, pointerType: "mouse", clientY: 0 });
     fireEvent.pointerUp(column, { button: 0, pointerType: "mouse", clientY: 0 });
-    const form = await screen.findByRole("form", { name: "일정 추가" }, WAIT);
+    const dialog = await screen.findByRole("dialog", { name: "일정 추가" }, WAIT);
+    const form = within(dialog).getByRole("form", { name: "일정 추가" });
     expect(within(form).getByLabelText("시작")).toHaveValue("07:00");
     expect(within(form).getByLabelText("끝 (선택)")).toHaveValue("07:30");
   });
@@ -406,6 +405,97 @@ describe("adding from the timetable (#466)", () => {
   });
 });
 
+
+describe("adding in a popover (#1113)", () => {
+  async function openAdd() {
+    period();
+    await openAs(0);
+    fireEvent.click(await screen.findByRole("button", { name: "일정 추가" }, WAIT));
+    const dialog = await screen.findByRole("dialog", { name: "일정 추가" }, WAIT);
+    return { dialog, form: within(dialog).getByRole("form", { name: "일정 추가" }) };
+  }
+
+  it("adds on the board without leaving it: saves and publishes, closes, and reads the timetable again", async () => {
+    const { dialog, form } = await openAdd();
+    expect(screen.getByRole("button", { name: "공개" })).toBeInTheDocument();
+    expect(within(form).getByRole("radio", { name: /1일차/ })).toBeChecked();
+    expect(within(form).getByLabelText("제목")).toHaveFocus();
+    // Only the core fields; the rest is on the full page.
+    expect(within(form).queryByLabelText("분류")).toBeNull();
+    expect(within(form).queryByLabelText("설명 (선택)")).toBeNull();
+    fireEvent.change(within(form).getByLabelText("시작"), { target: { value: "19:30" } });
+    fireEvent.change(within(form).getByLabelText("끝 (선택)"), { target: { value: "21:00" } });
+    fireEvent.change(within(form).getByLabelText("제목"), { target: { value: "저녁 집회" } });
+    fireEvent.change(within(form).getByLabelText("장소 (선택)"), { target: { value: "대강당" } });
+    fireEvent.click(within(form).getByRole("radio", { name: "조장" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "저장하고 바로 공개" }));
+
+    expect(await screen.findByText(/추가하고 공개했어요\. 추가 1 · 알림 \d+명/, {}, WAIT)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "일정 추가" })).toBeNull();
+    expect(await screen.findByRole("link", { name: "19:30 저녁 집회 고치기" }, WAIT)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "일정 추가" })).toHaveFocus();
+  });
+
+  it("uses the editor's checks: no title, nothing saved", async () => {
+    const { dialog, form } = await openAdd();
+    fireEvent.change(within(form).getByLabelText("시작"), { target: { value: "19:30" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "저장만" }));
+    expect(await within(form).findByText("제목을 넣어 주세요.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "일정 추가" })).toBeInTheDocument();
+    expect(readScheduleBoard(EVENT, OWNER)).toMatchObject({ items: [] });
+  });
+
+  it("closes on Esc at once when nothing was typed", async () => {
+    const { dialog } = await openAdd();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "일정 추가" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "쓰던 내용을 버릴까요?" })).toBeNull();
+  });
+
+  it("asks before throwing away what was typed, on Esc and on a press outside", async () => {
+    const { form } = await openAdd();
+    fireEvent.change(within(form).getByLabelText("제목"), { target: { value: "저녁 집회" } });
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    let ask = await screen.findByRole("dialog", { name: "쓰던 내용을 버릴까요?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "계속 쓰기" }));
+    expect(screen.queryByRole("dialog", { name: "쓰던 내용을 버릴까요?" })).toBeNull();
+    expect(within(form).getByLabelText("제목")).toHaveValue("저녁 집회");
+
+    fireEvent.pointerDown(document.querySelector(".schedule-add__backdrop")!);
+    ask = await screen.findByRole("dialog", { name: "쓰던 내용을 버릴까요?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "버리기" }));
+    expect(screen.queryByRole("dialog", { name: "일정 추가" })).toBeNull();
+    expect(readScheduleBoard(EVENT, OWNER)).toMatchObject({ items: [] });
+  });
+
+  it("opens the full page for 자세히 쓰기 with what was typed", async () => {
+    const { form } = await openAdd();
+    fireEvent.change(within(form).getByLabelText("시작"), { target: { value: "19:30" } });
+    fireEvent.change(within(form).getByLabelText("제목"), { target: { value: "저녁 집회" } });
+    fireEvent.click(within(form).getByRole("radio", { name: "운영진" }));
+    fireEvent.click(within(form).getByRole("link", { name: "자세히 쓰기" }));
+    const page = await screen.findByRole("form", { name: "일정 추가" }, WAIT);
+    expect(screen.queryByRole("dialog", { name: "일정 추가" })).toBeNull();
+    expect(within(page).getByLabelText("분류")).toBeInTheDocument();
+    expect(within(page).getByLabelText("시작")).toHaveValue("19:30");
+    expect(within(page).getByLabelText("제목")).toHaveValue("저녁 집회");
+    expect(within(page).getByRole("radio", { name: "운영진" })).toBeChecked();
+  });
+
+  it("asks before publishing other unpublished changes, the same as the editor", async () => {
+    seedScheduleItem(EVENT, { day: 1, startTime: "20:00", title: "레크리에이션" });
+    const { dialog, form } = await openAdd();
+    fireEvent.change(within(form).getByLabelText("시작"), { target: { value: "19:30" } });
+    fireEvent.change(within(form).getByLabelText("제목"), { target: { value: "저녁 집회" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "저장하고 바로 공개" }));
+    const ask = await screen.findByRole("dialog", { name: "다른 미공개 변경 1건도 함께 공개돼요" }, WAIT);
+    // Esc closes the question, not the popover under it.
+    fireEvent.keyDown(ask, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "다른 미공개 변경 1건도 함께 공개돼요" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "일정 추가" })).toBeInTheDocument();
+    expect(participantView().items).toHaveLength(0);
+  });
+});
 
 describe("operator schedule view memory (#710)", () => {
   afterEach(() => {
