@@ -509,3 +509,75 @@ describe("task detail checklist editing (#1000)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("체크리스트는 20개까지 넣을 수 있어요.");
   });
 });
+
+describe("task detail AI checklist suggestion (#1072)", () => {
+  it("adds only the picked suggestions, after saving a description still being typed", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    const box = await screen.findByRole("textbox", { name: "내용" });
+    fireEvent.change(box, { target: { value: "현수막 2장, 교회 앞" } });
+    fireEvent.click(await screen.findByRole("button", { name: "AI로 체크리스트 추천" }));
+    const group = await screen.findByRole("group", { name: "추천 항목" });
+    const order = operatorRequests
+      .filter((request) => request.method === "PATCH" || request.url.endsWith("/checklist-suggest"))
+      .map((request) => request.method);
+    expect(order).toEqual(["PATCH"]);
+    expect(within(group).getAllByRole("checkbox")).toHaveLength(5);
+    fireEvent.click(within(group).getByRole("checkbox", { name: "업체 견적 받기" }));
+    fireEvent.click(within(group).getByRole("button", { name: "선택한 항목 추가 (4)" }));
+    expect(await screen.findByRole("checkbox", { name: "받은 물품 확인하기" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("group", { name: "추천 항목" })).not.toBeInTheDocument());
+    expect(screen.queryByRole("checkbox", { name: "업체 견적 받기" })).not.toBeInTheDocument();
+    const added = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/items"));
+    expect(added.map((request) => request.body)).toEqual([
+      { label: "필요한 수량 정하기" },
+      { label: "담당자와 일정 확인" },
+      { label: "결제 방법 확인" },
+      { label: "받은 물품 확인하기" },
+    ]);
+    expect(screen.getByText("1/6 완료")).toBeInTheDocument();
+  });
+
+  it("says when there is nothing more to add and closes", async () => {
+    server.use(
+      http.post("/api/v1/operator/events/:eventId/tasks/:taskId/checklist-suggest", () => HttpResponse.json({ items: [] })),
+    );
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    fireEvent.click(await screen.findByRole("button", { name: "AI로 체크리스트 추천" }));
+    expect(await screen.findByText("더 추천할 항목이 없어요.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /선택한 항목 추가/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "닫기" }));
+    expect(screen.getByRole("button", { name: "AI로 체크리스트 추천" })).toBeInTheDocument();
+  });
+
+  it("keeps the checklist as it is when the AI fails or the day is used up", async () => {
+    server.use(http.post("/api/v1/operator/events/:eventId/tasks/:taskId/checklist-suggest", () => problem(502, "AI_FAILED")));
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    fireEvent.click(await screen.findByRole("button", { name: "AI로 체크리스트 추천" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("추천을 받지 못했어요. 직접 추가해 주세요.");
+    server.use(http.post("/api/v1/operator/events/:eventId/tasks/:taskId/checklist-suggest", () => problem(429, "AI_DAILY_LIMIT")));
+    fireEvent.click(screen.getByRole("button", { name: "AI로 체크리스트 추천" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("오늘은 더 추천받을 수 없어요."));
+    expect(screen.getByText("1/2 완료")).toBeInTheDocument();
+  });
+
+  it("shows no button without an AI key", async () => {
+    server.use(http.get("/api/v1/operator/task-suggest", () => HttpResponse.json({ available: false })));
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    expect(await screen.findByRole("button", { name: "항목 추가" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "AI로 체크리스트 추천" })).not.toBeInTheDocument();
+  });
+
+  it("hides the button once the task is done", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    await enableComplete();
+    expect(await screen.findByRole("button", { name: "AI로 체크리스트 추천" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
+    await screen.findByRole("button", { name: "다시 진행" });
+    expect(screen.queryByRole("button", { name: "AI로 체크리스트 추천" })).not.toBeInTheDocument();
+  });
+});

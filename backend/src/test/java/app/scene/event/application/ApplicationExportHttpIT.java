@@ -271,6 +271,35 @@ class ApplicationExportHttpIT {
     assertThat(auditCount(event.eventId)).isEqualTo(audits + 1);
   }
 
+  /**
+   * #1019: a personal REVOKE of PARTICIPANT_CONTACT_READ leaves the phone column out of the file.
+   */
+  @Test
+  void revokedContactReadLeavesThePhoneColumnOut() throws Exception {
+    Held event = openEvent("Contact export owner");
+    Form form = seedForm(event);
+    application(
+        event,
+        form,
+        "SUBMITTED",
+        FIRST,
+        form.answers("{\"text\":\"김\"}", "{\"text\":\"" + LEAKED_PHONE + "\"}"));
+    UUID managerId = user("Contact manager");
+    member(event.spaceId, managerId, "MEMBER");
+    operator(event.spaceId, event.eventId, managerId, "MANAGER");
+    effect(event, managerId, "PARTICIPANT_CONTACT_READ", "REVOKE");
+
+    MockHttpServletResponse downloaded =
+        download(login(managerId), event.eventId, "req-no-contact");
+
+    assertThat(downloaded.getStatus()).isEqualTo(200);
+    String text = csv(downloaded);
+    assertThat(text).doesNotContain(LEAKED_PHONE);
+    List<List<String>> rows = parse(text);
+    assertThat(rows.get(0)).contains("이름").doesNotContain("전화");
+    assertThat(rows.get(1)).contains("김").hasSameSizeAs(rows.get(0));
+  }
+
   @Test
   void anotherSpaceAndAMissingEventAreNotFound() throws Exception {
     Held event = openEvent("Home owner");

@@ -74,7 +74,7 @@ main에 병합하면 서버가 5분 안에 스스로 반영한다. 서버가 밖
 - cron이 5분마다 [`auto-deploy.sh`](../../deploy/home/auto-deploy.sh)를 실행한다 (`crontab -l`의 `# scene-auto-deploy` 줄).
 - `origin/main`이 바뀌었고 그 커밋의 `ci-ok`·`docs-check`가 성공했을 때만 움직인다. CI가 도는 중이면 다음 차례에 다시 본다.
 - `backend/`, `frontend/`, `deploy/home/compose.yaml`이 바뀌지 않았으면 코드만 맞추고 아무것도 재시작하지 않는다 (문서 PR 등).
-- 바뀌었으면: DB 덤프(`~/scene-backups/pre-deploy-*.sql.gz`, 최근 10개 보관) → `docker compose up -d --build --wait` → 공개 주소 스모크 테스트(`/` 200, `/api/v1/operator/me` 401).
+- 바뀌었으면: DB 덤프(`~/scene-backups/pre-deploy-*.sql.gz`, 최근 10개 보관하고 30일이 지난 것은 지운다) → `docker compose up -d --build --wait` → 공개 주소 스모크 테스트(`/` 200, `/api/v1/operator/me` 401).
 - 실패하면 이전 커밋으로 되돌려 다시 띄우고, 같은 커밋은 다시 시도하지 않는다. **DB 변경(Flyway)은 되돌려지지 않는다.** 그때는 배포 전 덤프로 직접 복구한다.
 - 기록: `~/.local/state/scene-deploy/auto-deploy.log`. 배포 완료·실패·되돌림은 휴대폰 알림으로 온다(8절). 알림을 설정하기 전에는 실행 코드를 병합한 뒤 이 기록이나 사이트를 한 번 본다.
 - 이미지를 먼저 빌드하고, 빌드가 실패하면 돌고 있는 컨테이너는 건드리지 않는다.
@@ -118,7 +118,7 @@ docker compose exec -T postgres createdb -U scene scene_restore
 age -d -i scene-backup.key scene-YYYYMMDD-HHMMSS.sql.gz.age | gunzip | docker compose exec -T postgres psql -U scene -d scene_restore
 ```
 
-**백업 속 개인정보와 복구 뒤 다시 지우기 (DEC-113):** 행사 OWNER가 참가자 개인정보를 지워도 그 전에 받은 백업에는 남아 있다. 백업은 `BACKUP_KEEP_DAYS`(기본 30일)가 지나면 `prune` 단계가 지우므로, 지운 개인정보는 **최대 30일** 동안 암호화 백업 안에 남는다. 배포 전 로컬 덤프(`pre-deploy-*`, 최근 10개)도 같다. 복구할 때:
+**백업 속 개인정보와 복구 뒤 다시 지우기 (DEC-113):** 행사 OWNER가 참가자 개인정보를 지워도 그 전에 받은 백업에는 남아 있다. 백업은 `BACKUP_KEEP_DAYS`(기본 30일)가 지나면 `prune` 단계가 지우므로, 지운 개인정보는 **최대 30일** 동안 암호화 백업 안에 남는다. 배포 전 로컬 덤프(`pre-deploy-*.sql.gz`)는 암호화되지 않은 채 같은 기간(30일) 뒤 지워진다. 배포 직후와 매일 도는 `backup.sh`가 `local-dumps.sh`로 지우므로 배포가 멈춰도 같다. 암호화는 열린 결정이다(#1032). 복구할 때:
 
 - 가장 최근 백업으로 복구하면 그 백업 전에 한 삭제는 이미 반영돼 있다.
 - 더 오래된 백업을 쓰거나 운영 DB가 살아 있으면, 덮어쓰기 전에 운영 DB에서 삭제 원장을 뽑아 둔다: `SELECT event_id, executed_at FROM event_privacy_cleanups ORDER BY executed_at;` 복구한 DB에서 그중 백업 시각 뒤에 실행된 행사를 서비스 재개 전에 다시 지운다(행사 설정 → 개인정보 삭제, 또는 `POST /api/v1/operator/events/{eventId}/privacy-cleanup`).
@@ -141,14 +141,14 @@ age -d -i scene-backup.key scene-YYYYMMDD-HHMMSS.sql.gz.age | gunzip | docker co
 
 ### 공개 신청·참가자 들어오기 요청 제한 (#401, DEC-078)
 
-서버가 먼저 막는다(설정 `scene.participant.*`, 숫자는 잠정, 서버 메모리라 재시작하면 0부터). 배포 동결 중처럼 재시작이 없어도, 잠금이 끝나고 마지막 잠금·실패가 24시간 지난 전화번호와 창(10분)이 지난 IP 기록은 실패·신청 요청이 올 때 1분에 한 번 지운다. 잠금 중이거나 24시간 안 단계 기록이 남은 번호는 남는다(#418). 그래서 없는 번호로 틀린 시도가 계속 와도 백엔드 메모리는 하루치 남짓에서 멈춘다(한 IP당 약 13 MB).
+서버가 먼저 막는다(설정 `scene.participant.*`, 숫자는 잠정, 서버 메모리라 재시작하면 0부터). 배포 동결 중처럼 재시작이 없어도, 마지막 잠금이 끝나고 마지막 실패도 14일 지난 전화번호와 창(10분)이 지난 IP 기록은 실패·신청 요청이 올 때 1분에 한 번 지운다(#418, #1021). 그래서 없는 번호로 틀린 시도가 계속 와도 백엔드 메모리는 14일치에서 멈춘다(한 IP당 하루 약 13 MB, 최대 약 180 MB).
 
 | 대상 | 서버 제한 |
 |---|---|
 | 공개 신청 POST `/api/v1/public/events/*/forms/*/applications` | 같은 IP 10분 1,000번 초과 → `429 RATE_LIMITED` |
-| 참가자 들어오기 POST `/api/v1/public/events/*/participant-sessions` | 같은 IP 실패 10분 300번 초과 → `429`. 전화번호별 연속 5번 실패 → 잠금 5분·30분·24시간(24시간 안 단계, 운영자 초기화로 풀림). 마지막 단계·IP 초과는 백엔드 로그 경고(`docker compose logs backend | grep 'over limit\|last stage'`) |
+| 참가자 들어오기 POST `/api/v1/public/events/*/participant-sessions` | 같은 IP 실패 10분 300번 초과 → `429`. 전화번호별 실패 5번마다 → 잠금 5분·30분·24시간·72시간·7일(실패·단계는 14일 동안 조용해야 잊힘, 맞히면 최근 10분 실패만 지움, 운영자 "생년월일로 들어오게 하기"로 풀림, #1021). 세 번째 단계(24시간) 이상·IP 초과는 백엔드 로그 경고(`docker compose logs backend | grep 'over limit\|long stage'`) |
 
-**현장에서 한도 올리기(배포 없이).** 숫자는 `deploy/home/.env`의 `SCENE_PARTICIPANT_*`로 바꾼다(비우면 기본값). 수련회 당일 와이파이에서 여러 사람이 `429`("요청이 너무 많아요", "시도가 너무 많아요")를 보면 `.env`에 예를 들어 `SCENE_PARTICIPANT_IPFAILURELIMIT=1000`, `SCENE_PARTICIPANT_SUBMITIPLIMIT=5000`을 넣고 `cd ~/scene/deploy/home && docker compose up -d backend`를 실행한다. 백엔드만 다시 뜨고(약 1분) 코드는 바뀌지 않으므로 배포 동결 중에도 된다. 카운터와 잠금은 다시 뜨면서 모두 풀린다. 한 사람의 잠금만 풀려면 운영자가 참가 현황에서 "생년월일로 들어오게 하기"를 한다(DEC-121).
+**현장에서 한도 올리기(배포 없이).** 숫자는 `deploy/home/.env`의 `SCENE_PARTICIPANT_*`로 바꾼다(비우면 기본값). 수련회 당일 와이파이에서 여러 사람이 `429`("요청이 너무 많아요", "시도가 너무 많아요")를 보면 `.env`에 예를 들어 `SCENE_PARTICIPANT_IPFAILURELIMIT=1000`, `SCENE_PARTICIPANT_SUBMITIPLIMIT=5000`을 넣고(제출 한도 안의 "이미 신청함" 응답 한도는 `SCENE_PARTICIPANT_ALREADYAPPLIEDIPLIMIT`) `cd ~/scene/deploy/home && docker compose up -d backend`를 실행한다. 백엔드만 다시 뜨고(약 1분) 코드는 바뀌지 않으므로 배포 동결 중에도 된다. 카운터와 잠금은 다시 뜨면서 모두 풀린다. 한 사람의 잠금만 풀려면 운영자가 참가 현황에서 "생년월일로 들어오게 하기"를 한다(DEC-121).
 
 **참가자 화면 갱신 주기(배포 없이).** 참가자 화면은 `GET /api/v1/participant/updates`를 `pollAfterSeconds`(기본 25초, 화면이 ±20%로 불러 20–30초) 안팎마다 부른다(DEC-080, #423, #425). 서버가 느리면 `.env`에 `SCENE_PARTICIPANT_POLLAFTERSECONDS=60`처럼 넣고(10–300, 밖의 값은 가까운 끝으로 맞춘다) `docker compose up -d backend`를 실행한다. 화면은 다음 확인부터 새 주기를 쓴다. 참가자 조회 경로(`/api/v1/participant/**` GET)에는 IP 제한이 없다(서버·nginx·위 Cloudflare 규칙 모두). 200명이 같은 와이파이에서 25초 안팎마다 불러도(초당 8건 안팎) 막히지 않는다. 부하 확인 결과 25초 그대로가 권장이고, 열어 둔 화면 2,000개까지 오류가 없었다([부하 확인](load-check.md), J6).
 

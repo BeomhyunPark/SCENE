@@ -19,15 +19,19 @@ import org.springframework.web.bind.annotation.RestController;
  *       key.
  *   <li>{@code POST /api/v1/operator/events/{eventId}/task-suggest}: no body → {@code {suggestions:
  *       [{title, checklist, dueDate}]}}.
+ *   <li>{@code POST /api/v1/operator/events/{eventId}/tasks/{taskId}/checklist-suggest} (#1072): no
+ *       body → {@code {items: [label]}}.
  * </ul>
  */
 @RestController
 public class TaskSuggestController {
 
   private final TaskSuggest suggest;
+  private final ChecklistSuggest checklist;
 
-  public TaskSuggestController(TaskSuggest suggest) {
+  public TaskSuggestController(TaskSuggest suggest, ChecklistSuggest checklist) {
     this.suggest = suggest;
+    this.checklist = checklist;
   }
 
   record Availability(boolean available) {}
@@ -43,6 +47,12 @@ public class TaskSuggestController {
   @PostMapping("/api/v1/operator/events/{eventId}/task-suggest")
   TaskSuggest.Result suggest(@PathVariable UUID eventId) {
     return suggest.suggest(actor(), eventId);
+  }
+
+  /** #1072: no body → {@code {items: [label]}}. Nothing is saved. */
+  @PostMapping("/api/v1/operator/events/{eventId}/tasks/{taskId}/checklist-suggest")
+  ChecklistSuggest.Result checklist(@PathVariable UUID eventId, @PathVariable UUID taskId) {
+    return checklist.suggest(actor(), eventId, taskId);
   }
 
   private static UUID actor() {

@@ -196,6 +196,24 @@ describe("operator notices", () => {
     expect(await within(alert).findByRole("link", { name: "고정 하나" }, WAIT)).toBeInTheDocument();
   });
 
+  it("publishes on the retry after a pin limit stopped the first publish, without a false conflict (#1029)", async () => {
+    seed({ title: "고정 하나", pinned: true });
+    seed({ title: "고정 둘", pinned: true });
+    seed({ title: "고정 셋", pinned: true });
+    const draft = seed({ title: "초안", publish: false, pinned: true });
+    await open(`/events/${EVENT}/notices/${draft.noticeId}/edit`);
+    await screen.findByDisplayValue("초안", {}, WAIT);
+    // The title is saved (version +1) and then the publish is refused at the pin limit.
+    fireEvent.change(screen.getByLabelText("제목"), { target: { value: "고친 초안" } });
+    fireEvent.click(screen.getByRole("button", { name: "발행" }));
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("고정은 3개까지예요.");
+    // Unpin and try again: this must publish, not tell me someone else edited first.
+    fireEvent.click(screen.getByRole("checkbox", { name: /고정/ }));
+    fireEvent.click(screen.getByRole("button", { name: "발행" }));
+    expect(await screen.findByRole("status", {}, WAIT)).toHaveTextContent("발행했어요.");
+    expect(screen.queryByText(/먼저 고쳤어요/)).not.toBeInTheDocument();
+  });
+
   it("pins and unpins right from the list, and stops at three", async () => {
     seed({ title: "고정 하나", pinned: true });
     seed({ title: "고정 둘", pinned: true });

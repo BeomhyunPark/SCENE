@@ -57,6 +57,8 @@ export function QuestionEditor({
   const lockedType = `${incoming}이 들어와서 유형은 바꿀 수 없어요.`;
   const lockedOption = `${incoming}이 들어와서 지울 수 없어요. 숨기기를 써 주세요.`;
   const lockedCondition = `${incoming}이 들어와서 표시 조건은 바꿀 수 없어요.`;
+  // #1018: answers already stored keep fitting the question.
+  const lockedSetting = `${incoming}이 들어와서 바꿀 수 없어요.`;
   const set = <K extends keyof QuestionDraft>(key: K, value: QuestionDraft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
   const idBase = isNew ? "new-question" : "edit-question";
@@ -120,7 +122,13 @@ export function QuestionEditor({
       </div>
       {lockExisting ? <p className="question-editor__hint">{lockedType}</p> : null}
 
-      <TypeSettings draft={draft} idBase={idBase} set={set} />
+      <TypeSettings
+        draft={draft}
+        stored={lockExisting ? initial : null}
+        lockedSetting={lockedSetting}
+        idBase={idBase}
+        set={set}
+      />
 
       {hasOptions(draft.answerType) ? (
         <fieldset className="question-editor__options">
@@ -225,10 +233,16 @@ export function QuestionEditor({
 
 function TypeSettings({
   draft,
+  stored,
+  lockedSetting,
   idBase,
   set,
 }: {
   draft: QuestionDraft;
+  /** The saved question once applications arrived, or null while its settings stay open. */
+  stored: QuestionDraft | null;
+  /** The tooltip of a setting that is locked. */
+  lockedSetting: string;
   idBase: string;
   set: <K extends keyof QuestionDraft>(key: K, value: QuestionDraft[K]) => void;
 }) {
@@ -287,7 +301,7 @@ function TypeSettings({
               onChange={(value) => set("display", value as QuestionDraft["display"])}
             />
           </div>
-          <OtherToggle draft={draft} set={set} />
+          <OtherToggle draft={draft} locked={Boolean(stored?.allowOther)} lockedSetting={lockedSetting} set={set} />
         </div>
       );
     case "MULTI_CHOICE":
@@ -295,7 +309,7 @@ function TypeSettings({
         <div className="question-editor__inline">
           {field("minSelect", "최소 선택 수", "numeric")}
           {field("maxSelect", "최대 선택 수", "numeric")}
-          <OtherToggle draft={draft} set={set} />
+          <OtherToggle draft={draft} locked={Boolean(stored?.allowOther)} lockedSetting={lockedSetting} set={set} />
         </div>
       );
     case "DROPDOWN":
@@ -305,7 +319,7 @@ function TypeSettings({
       const type = draft.includeTime ? "datetime-local" : "date";
       return (
         <div className="question-editor__inline">
-          <IncludeTime draft={draft} set={set} />
+          <IncludeTime draft={draft} locked={stored !== null} lockedSetting={lockedSetting} set={set} />
           {field("min", "고를 수 있는 처음", undefined, type)}
           {field("max", "고를 수 있는 끝", undefined, type)}
         </div>
@@ -349,14 +363,24 @@ function TypeSettings({
 
 function OtherToggle({
   draft,
+  locked,
+  lockedSetting,
   set,
 }: {
   draft: QuestionDraft;
+  /** 기타 was on when applications arrived: it may not be turned off. */
+  locked: boolean;
+  lockedSetting: string;
   set: <K extends keyof QuestionDraft>(key: K, value: QuestionDraft[K]) => void;
 }) {
   return (
-    <label className="question-editor__check">
-      <input type="checkbox" checked={draft.allowOther} onChange={(change) => set("allowOther", change.target.checked)} />
+    <label className="question-editor__check" title={locked ? lockedSetting : undefined}>
+      <input
+        type="checkbox"
+        checked={draft.allowOther}
+        disabled={locked}
+        onChange={(change) => set("allowOther", change.target.checked)}
+      />
       기타(직접 입력) 받기
     </label>
   );
@@ -365,16 +389,21 @@ function OtherToggle({
 /** Converts the bounds when time is turned on or off. */
 function IncludeTime({
   draft,
+  locked,
+  lockedSetting,
   set,
 }: {
   draft: QuestionDraft;
+  locked: boolean;
+  lockedSetting: string;
   set: <K extends keyof QuestionDraft>(key: K, value: QuestionDraft[K]) => void;
 }) {
   return (
-    <label className="question-editor__check">
+    <label className="question-editor__check" title={locked ? lockedSetting : undefined}>
       <input
         type="checkbox"
         checked={draft.includeTime}
+        disabled={locked}
         onChange={(change) => {
           const next = withIncludeTime(draft, change.target.checked);
           set("includeTime", next.includeTime);

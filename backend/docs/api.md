@@ -94,7 +94,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `FIELD_LOCKED` | 409 | 신청이 들어온 신청서에서 질문 유형·보기 제거·표시 조건·질문 삭제를 막는다 (DEC-068) |
 | `EVENT_PERIOD_LOCKED` | 409 | 신청이 들어온 행사의 기간을 바꾸려 한다 (DEC-092). 날짜 옮기기는 `reason`(`NO_PERIOD`·`DAYS_CHANGED`)을 붙인다 (#916) |
 | `PARTICIPANT_LOGIN_FAILED` | 401 | 참가자의 이름·전화번호·생년월일이 맞지 않는다. 무엇이 틀렸는지 구분하지 않는다 (DEC-078, DEC-121) |
-| `PARTICIPANT_LOGIN_LOCKED` | 429 | 그 전화번호로 연속 5번 틀려 잠겼다. `retryAfterSeconds` |
+| `PARTICIPANT_LOGIN_LOCKED` | 429 | 그 전화번호의 실패가 5번 쌓여 잠겼다. `retryAfterSeconds` |
 | `APPLICATION_ALREADY_EXISTS` | 409 | 같은 전화번호의 신청이 이미 있고 생년월일이 맞지 않거나, 다른 카카오·생년월일로 낸 신청이다 (DEC-121 §4) |
 | `EDITS_CLOSED` | 409 | 신청 수정을 받지 않는다(스위치가 꺼졌거나, 행사가 끝났거나(`ENDED`·`ARCHIVED`), 행사 종료일이 지났다, DEC-109·DEC-111) |
 | `PAGE_SIZE_EXCEEDED` | 400 | `size`가 100을 넘는다 |
@@ -296,7 +296,7 @@ curl -sS \
 - `ARCHIVED` 행사는 `409 EVENT_ARCHIVED`다. `ENDED` 행사는 바꿀 수 있다(끝난 뒤 설문·회고를 켠다).
 - 끄는 것은 켬 표시만 지운다. 조·방·배정·공개본·업무 같은 그 기능의 데이터는 그대로이고 다시 켜면 돌아온다.
 - 이미 켠 것을 켜거나 꺼진 것을 끄면 아무것도 바뀌지 않고 `200`이다. 바뀌면 같은 트랜잭션에서 audit `EVENT_FEATURE_ENABLED`·`EVENT_FEATURE_DISABLED`(`{"feature":"groups"}`)를 남기고 참가자 피드 `home`을 올린다.
-- 참가자 홈 `features.groups`·`rooms`·`rides`는 그 기능이 꺼져 있으면 공개본이 있어도 꺼진다([참가자 홈](#참가자-홈갱신-확인알림)).
+- 참가자 홈 `features.groups`·`rooms`·`rides`는 그 기능이 꺼져 있으면 공개본이 있어도 꺼진다. `features.checkin`(도착 QR)·`wrapup`(설문 카드)은 규칙 없이 그 기능을 켰는지 그대로다(#1028)([참가자 홈](#참가자-홈갱신-확인알림)).
 
 ### `GET /api/v1/operator/spaces/{spaceId}/events`
 
@@ -726,7 +726,7 @@ curl -sS \
 | 필드 | 규칙 |
 | --- | --- |
 | `expectedLifecycleVersion` | 필수 정수. 현재 `lifecycleVersion`과 같아야 한다 |
-| `acknowledgeWarnings` | `end`와 `archive`에서 열린 업무가 1건 이상이면 `true`여야 한다 |
+| `acknowledgeWarnings` | `end`와 `archive`에서 열린 업무가 1건 이상이면 `true`여야 한다. 준비 업무(`tasks`) 기능을 끈 행사는 열린 업무를 세지 않는다(`warnings.openTasks`는 0, #1028) |
 | `reason` | `reopen`에서 필수. 공백만인 값은 거절한다. 500자를 넘기면 거절한다 |
 | `override.reason` | 공간 소유자가 활성화·종료·다시 열기를 대신할 때 필수. 1–500자 |
 
@@ -777,7 +777,7 @@ curl -sS \
 
 ### `POST /api/v1/operator/events/{eventId}/reopen`
 
-`ENDED`를 다시 연다. 오늘(Asia/Seoul) ≥ 시작일이면 `ACTIVE`, 시작일 전이거나 시작일이 없으면 `DRAFT`로 간다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §5. 종료일이 지난 뒤에도 `ACTIVE`, DEC-052의 정산·정정 목적). 응답의 `lifecycleStatus`와 `event_lifecycle_transitions.to_status`가 실제로 간 상태다. 이미 그 상태이면 `ALREADY_IN_STATE`다. `reason`이 필수다. 신청서 스위치는 다시 켜지 않는다(꺼진 채다, DEC-109). 운영자가 신청서 `PATCH`로 직접 켠다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
+`ENDED`를 다시 연다. 오늘(Asia/Seoul) ≥ 시작일이면 `ACTIVE`, 시작일 전이거나 시작일이 없으면 `DRAFT`로 간다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §5. 종료일이 지난 뒤에도 `ACTIVE`, DEC-052의 정산·정정 목적). 다시 열면 `DRAFT`·`ACTIVE` 어느 쪽이든 진행 중 행사가 하나 느는 것이라, 플랜 한도를 켠 조직이 한도에 차 있으면 `409 PLAN_LIMIT_REACHED`다(#1028, 행사 만들기와 같다). 응답의 `lifecycleStatus`와 `event_lifecycle_transitions.to_status`가 실제로 간 상태다. 이미 그 상태이면 `ALREADY_IN_STATE`다. `reason`이 필수다. 신청서 스위치는 다시 켜지 않는다(꺼진 채다, DEC-109). 운영자가 신청서 `PATCH`로 직접 켠다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/archive`
 
@@ -2076,6 +2076,8 @@ CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다.
 
 **요청 제한(#401).** 같은 IP의 신청 POST가 10분에 1,000번을 넘으면 `429 RATE_LIMITED`다. 성공·실패를 모두 센다. 한 IP 뒤에 200명이 있어도 걸리지 않는 남용 방지선이다. IP는 nginx가 넘기는 `X-Forwarded-For`(Cloudflare의 `CF-Connecting-IP`)다. 숫자는 `scene.participant.*` 설정이다. 숫자는 홈서버 `.env`의 `SCENE_PARTICIPANT_*`로 배포 없이 바꾼다([홈서버 운영](../../docs/devops/home-server.md)).
 
+같은 IP에서 `409 APPLICATION_ALREADY_EXISTS` 응답이 한도(`scene.participant.already-applied-ip-limit`, 같은 10분 구간)에 닿으면 그 IP의 다음 신청 POST도 `429 RATE_LIMITED`다. 새 신청과 본인 수정은 이 한도에 세지 않는다. 숫자는 위와 같이 `.env`로 바꾼다.
+
 ## 참가자 세션
 
 ### `POST /api/v1/public/events/{eventId}/participant-sessions`
@@ -2093,7 +2095,7 @@ CSRF가 필요하다.
 | 세 값이 맞고 그 참가자에게 `SUBMITTED` 신청이 있다 | `204`. `Set-Cookie` `SCENE_PSESSION` |
 | 세 값이 맞지만 행사 끝 날짜+8일 0시(Asia/Seoul)가 지났다 | `409 EVENT_ENDED`. 세션 행도 쿠키도 만들지 않는다. 세 값이 맞은 뒤에만 이 응답을 주므로, 틀린 값에는 행사가 끝났는지 알려 주지 않는다(아래 줄). 화면은 "행사가 끝나 더 들어올 수 없어요."를 보인다(#904) |
 | 이름·전화번호·생년월일 중 하나라도 틀리거나, 그 전화의 신청이 없거나, 그 사람이 카카오로 신청했다(생년월일이 없다) | `401 PARTICIPANT_LOGIN_FAILED`. 무엇이 틀렸는지 구분하지 않는다 |
-| 그 전화번호로 연속 5번 틀렸다(신청이 없는 번호도 똑같이 센다) | 잠금 동안 `429 PARTICIPANT_LOGIN_LOCKED`. 본문 `retryAfterSeconds`. 24시간 안의 첫 잠금 5분, 두 번째 30분, 세 번째부터 24시간. 맞히거나 운영자가 생년월일로 들어오게 하기를 하면 처음으로 돌아간다. 맞히면 0으로 돌아간다 |
+| 그 전화번호의 실패가 5번 쌓였다(신청이 없는 번호도 똑같이 센다) | 잠금 동안 `429 PARTICIPANT_LOGIN_LOCKED`. 본문 `retryAfterSeconds`. 실패 5번마다 다음 단계: 5분, 30분, 24시간, 72시간, 7일(마지막 반복). 실패와 단계는 14일 동안 실패·잠금이 없어야 잊힌다. 맞히면 최근 10분 안의 실패만 지우고, 운영자가 생년월일로 들어오게 하기를 하면 모두 처음으로 돌아간다 (#1021) |
 | 같은 IP의 실패가 10분에 300번을 넘었다 | `429 RATE_LIMITED` |
 
 쿠키는 `HttpOnly`, `Secure`, `SameSite=Lax`, 경로 `/api/v1/participant`이고 `Max-Age`가 있다(브라우저를 닫아도 남는다). `Max-Age`는 아래 세션 끝 시각까지이고, 행사 끝 날짜가 없으면 180일이다(`scene.participant.cookie-max-age-without-end`). 실제로 세션이 끝났는지는 서버가 판정한다. 첫 신청·재신청 응답의 쿠키도 같다. 값은 세션 토큰이고 서버는 해시만 저장한다. 세션은 로그아웃, 생년월일로 들어오게 하기, 신청 취소, 또는 **행사 끝 날짜+8일 0시(Asia/Seoul)**에 끝난다. 끝 날짜가 없는 행사는 로그아웃까지다. 끝난 세션은 `401 AUTHENTICATION_REQUIRED`다. 이 시각 판정은 세션 조회와 들어오기가 매퍼의 같은 조건(`withinSessionWindow`)을 쓴다. **세션은 그 참가자에게 `SUBMITTED` 신청이 있는 동안만 유효하다**(DEC-084 §4). 신청이 취소되면 세션 행도 지우지만, 조회 자체가 이것을 함께 보므로 모든 참가자 경로(`ParticipantSessionCookie.require()`)가 한곳에서 `401`로 끝난다.
@@ -2200,7 +2202,7 @@ CSRF가 필요하다.
   },
   "participant": { "name": "김", "applicationStatus": "SUBMITTED" },
   "completionNotice": "참가비 계좌: …\n문의: …",
-  "features": { "schedule": true, "notices": true, "groups": true, "rooms": true, "mealOrder": false },
+  "features": { "schedule": true, "notices": true, "groups": true, "rooms": true, "mealOrder": false, "checkin": true, "wrapup": true },
   "updates": { "…": "아래 updates와 같은 객체" }
 }
 ```
@@ -2454,6 +2456,21 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 후보가 하나도 없는 응답.
 - 로그에는 행사 id·모델·결과·후보 수·토큰 수·걸린 시간만 남는다. 장소·업무 제목·후보는 남기지 않는다.
 
+### `POST /api/v1/operator/events/{eventId}/tasks/{taskId}/checklist-suggest`
+
+#1072. 업무 상세의 "AI로 체크리스트 추천". 본문은 없다. 저장하는 것이 없어 감사 기록은 없다. 고른 항목은 화면이 [`POST …/items`](#post-apiv1operatoreventseventidtaskstaskiditems)로 하나씩 넣는다.
+
+```json
+{ "items": ["탑승 명단 만들기", "교회 앞 집결 안내"] }
+```
+
+- 항목은 최대 8개(각 80자 이하)이고, 업무에 남은 자리(20개 − 지금 항목 수)를 넘지 않는다. 이미 있는 항목과 같은 것(공백 무시)·겹치는 것·빈 것·긴 것은 서버가 버린다. 모두 버려지면 `items`는 `[]`다.
+- 밖으로 가는 것(사용자 결정 2026-12-10, A안): 행사 종류 이름, 업무 제목, 업무 설명(2000자까지), 이미 있는 항목. 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 돌아온 항목에서 되돌린다. 설명에 적힌 사람 이름은 그대로 간다. 행사 이름·참가자·담당자 이름은 보내지 않는다.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 행사 `404`·`403` → `404`(업무 없음) → `403 FORBIDDEN`(항목 추가와 같은 사람: `TASK_WRITE` 또는 담당자) → `409 EVENT_ARCHIVED` → `409 INVALID_TASK_STATE`(`TASK_DONE`·`TASK_CANCELLED`) → `400`(필드 `checklist`, 20개가 참) → `429 AI_DAILY_LIMIT`·`AI_CREDITS_EXHAUSTED` → `502 AI_FAILED`. 막히는 요청은 모델을 부르지 않고 하루 상한도 세지 않는다.
+- 하루 상한·크레딧은 `TASK_SUGGEST`와 같은 설정이고 기능 이름 `TASK_CHECKLIST`로 따로 센다.
+- `502 AI_FAILED`: 시간 초과, API 오류, 거절·출력 잘림, 항목이 하나도 없는 응답.
+- 로그에는 행사·업무 id, 모델, 결과, 항목 수, 토큰 수, 걸린 시간만 남는다. 제목·설명·항목은 남기지 않는다.
+
 ## AI 크레딧
 
 #857 (상위 #854). 운영자 세션 쿠키. 컨트롤러는 `ai/credit/AiCreditController`다.
@@ -2596,6 +2613,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 
 - 밖으로 가는 것: 서버가 센 행사 요약 한 덩어리(행사 이름·종류·기간, 신청·취소·도착·조 편성 숫자, 일정 공개 횟수와 다시 공개한 회의 일차·시각·종류·바뀐 칸, 공지 제목·처음 발행 시각, 준비 업무 개수). 공지 제목의 전화번호·이메일은 `[연락처N]`으로 바꿔 보낸다. 참가자·운영자 이름, 전화, 신청 답, 메모, 일정·업무 제목은 보내지 않는다.
 - 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 회고 저장과 같은 `404`·`403 FORBIDDEN`(`EVENT_UPDATE`)·`409 EVENT_ARCHIVED`·`409 INVALID_STATE_TRANSITION`(ENDED가 아님) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
+- 개인정보 삭제를 한 행사는 신청·체크인·조 배정 숫자가 지워져 있으므로 재료에 `인원: 개인정보 삭제 후라 인원 수 없음`과 조 개수만 싣는다(0명으로 보내지 않는다).
 - 하루 상한은 공지 다듬기와 같은 숫자(행사 30번·공간 100번)를 기능별로 센다(`ai_daily_calls.feature = RETRO_DRAFT`).
 - `502 AI_FAILED`: 시간 초과, API 오류, 거절·출력 잘림, 세 목록이 모두 빔, 회고 글 상한(10,000자) 초과.
 - 로그에는 행사 id·모델·결과·토큰 수·걸린 시간만 남는다. 재료와 초안 글은 남기지 않는다.
@@ -4832,6 +4850,7 @@ CSRF가 필요하다.
 ### `POST /api/v1/operator/events/{eventId}/survey/open`
 
 CSRF가 필요하다. 본문 없음. 행사가 `ENDED`일 때만(`ARCHIVED`는 `409 EVENT_ARCHIVED`, 그 밖은 `409 INVALID_STATE_TRANSITION`과 `eventStatus`). 저장한 적이 없으면 추천 문항을 저장하고 연다. 이미 열려 있으면 그대로 `200`.
+참가자 세션 창(종료일+1+`sessionDaysAfterEnd`일)이 지났으면 아무도 답할 수 없으므로 열지 않고 알림도 보내지 않는다: `409 EVENT_ENDED`(`reason` `SESSION_WINDOW_PASSED`). 이미 열려 있으면 이 검사 없이 그대로 `200`.
 
 - **처음 열 때만** 지금 `SUBMITTED` 참가자 모두에게 알림 `SURVEY_OPENED`(`target` `{ "type": "SURVEY", "id": 행사 id }`, 제목 "설문이 열렸어요", 본문 없음)를 넣는다. 다시 열어도 넣지 않는다. 웹 푸시는 없다.
 - 참가자 `updates.home`이 오른다. 감사 `EVENT_SURVEY_OPENED`.

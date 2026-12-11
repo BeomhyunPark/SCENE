@@ -2,6 +2,7 @@ import { http, HttpResponse } from "msw";
 import { csrfMatches } from "../csrf";
 import { problem } from "../problem";
 import { currentOperator } from "./session";
+import { taskDetail } from "../taskStore";
 
 /**
  * Shaped like TaskSuggestController (DEC-100). The mock calls no AI: it returns a fixed list so the
@@ -35,5 +36,19 @@ export const taskSuggestHandlers = [
         { title: "안전·응급 대비", checklist: ["가까운 병원 확인", "상비약 챙기기"], dueDate: null },
       ],
     });
+  }),
+  // #1072: a fixed list without the items the task already has. Same modes as above.
+  http.post("/api/v1/operator/events/:eventId/tasks/:taskId/checklist-suggest", ({ request, cookies, params }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const task = taskDetail(String(params.eventId), String(params.taskId), operator.userId);
+    if ("code" in task) return problem(task.status, task.code);
+    if (taskSuggestState.mode === "failed") return problem(502, "AI_FAILED");
+    if (taskSuggestState.mode === "limit") return problem(429, "AI_DAILY_LIMIT");
+    if (taskSuggestState.mode === "empty") return HttpResponse.json({ items: [] });
+    const taken = new Set(task.checklist.items.map((item) => item.label.replace(/\s+/g, "")));
+    const items = ["필요한 수량 정하기", "업체 견적 받기", "담당자와 일정 확인", "결제 방법 확인", "받은 물품 확인하기"];
+    return HttpResponse.json({ items: items.filter((label) => !taken.has(label.replace(/\s+/g, ""))) });
   }),
 ];

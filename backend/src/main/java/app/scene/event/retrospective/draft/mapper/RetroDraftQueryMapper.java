@@ -18,6 +18,9 @@ public interface RetroDraftQueryMapper {
       @Param("eventId") UUID eventId,
       @Param("today") LocalDate today);
 
+  /** Whether 개인정보 삭제 ran for the event: applications, check-ins and group members are gone. */
+  boolean privacyCleaned(@Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId);
+
   /** Every schedule publication, oldest first: time, snapshot and changes as JSON text. */
   List<DraftPublicationRow> publications(
       @Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId);

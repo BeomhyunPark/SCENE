@@ -13,6 +13,8 @@ export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 cd "$(dirname "$0")"
 # shellcheck source=notify.sh
 source ./notify.sh
+# shellcheck source=local-dumps.sh
+source ./local-dumps.sh
 scene_notify_load .env
 export SCENE_ALERT_STATE_DIR="${SCENE_DEPLOY_STATE_DIR:-$HOME/.local/state/scene-deploy}"
 
@@ -40,6 +42,12 @@ KEEP_DAYS="$(scene_env_value .env BACKUP_KEEP_DAYS)"
 : "${BACKUP_REMOTE:?set BACKUP_REMOTE in .env}"
 : "${BACKUP_AGE_RECIPIENT:?set BACKUP_AGE_RECIPIENT in .env}"
 KEEP_DAYS="${KEEP_DAYS:-30}"
+
+# The pre-deploy dumps (auto-deploy.sh) are plain files on this disk. Age them out here too,
+# since this runs every day even when deploys are stopped (#1032). Before the upload: an
+# off-site problem must not keep personal data on this disk longer.
+step=prune-local
+scene_prune_predeploy_dumps "${SCENE_DEPLOY_BACKUP_DIR:-$HOME/scene-backups}" "$KEEP_DAYS"
 
 stamp="$(date +%Y%m%d-%H%M%S)"
 work="$(mktemp -d)"

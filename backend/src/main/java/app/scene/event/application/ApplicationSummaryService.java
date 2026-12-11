@@ -44,8 +44,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Operator summary of the event's {@code SUBMITTED} applications (#251, DEC-073). Read access is
- * the same as the application reads: effective {@code EVENT_READ}, or an active space owner or
- * admin. Every lifecycle state reads. No audit row is written, as for the other reads.
+ * effective {@code EVENT_READ}, or an active space owner or admin. The carpool offers and mobility
+ * requests name people, so their lists are filled only for the applicant reads' {@code
+ * PARTICIPANT_READ} (#1033); the counts are for every reader. Every lifecycle state reads. No audit
+ * row is written, as for the other reads.
  *
  * <p>Answers are found by the fixed preset keys and option ids (DEC-070). A turned-off question
  * ({@code hidden}) reads as no answer, as on the group board (DEC-072). Missing answers count as
@@ -99,6 +101,7 @@ public class ApplicationSummaryService {
     if (!reads.mayRead(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
+    boolean peopleVisible = reads.mayReadApplicants(opened, actorId);
     UUID spaceId = opened.location().spaceId();
     String eventStatus = events.find(spaceId, eventId).map(EventRow::lifecycleStatus).orElse(null);
     FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
@@ -107,6 +110,7 @@ public class ApplicationSummaryService {
           eventStatus,
           null,
           false,
+          peopleVisible,
           0,
           new Attendance(false, 0, 0, 0),
           null,
@@ -172,6 +176,7 @@ public class ApplicationSummaryService {
         eventStatus,
         form.id(),
         setup != null,
+        peopleVisible,
         people.size(),
         attendance,
         single(answers.visible("GENDER"), people),
@@ -180,8 +185,8 @@ public class ApplicationSummaryService {
         setup == null ? null : lodging(setup, answers, byAttendance),
         transport,
         shuttle(answers, people),
-        carpool(answers, people, directory),
-        mobility(answers, people, directory));
+        carpool(answers, people, directory, peopleVisible),
+        mobility(answers, people, directory, peopleVisible));
   }
 
   private static Choice single(Question question, List<Applicant> people) {
@@ -406,8 +411,12 @@ public class ApplicationSummaryService {
     return new Choice(question.counts(counts), none);
   }
 
-  /** Drivers who said yes, by name. Seats, area and note read null when not answered or off. */
-  private static Carpool carpool(Answers answers, List<Applicant> people, Directory directory) {
+  /**
+   * Drivers who said yes, by name. Seats, area and note read null when not answered or off. Without
+   * {@code named} the offers are left out and the counts stay.
+   */
+  private static Carpool carpool(
+      Answers answers, List<Applicant> people, Directory directory, boolean named) {
     Question offer = answers.visible("CARPOOL_OFFER");
     if (offer == null) {
       return null;
@@ -437,13 +446,20 @@ public class ApplicationSummaryService {
               text(person.answer(note))));
     }
     offers.sort(Comparator.comparing(Offer::name, NAMES).thenComparing(Offer::applicationId));
-    return new Carpool(offers.size(), seatTotal, offers);
+    return new Carpool(offers.size(), seatTotal, named ? offers : List.of());
   }
 
-  private static Mobility mobility(Answers answers, List<Applicant> people, Directory directory) {
+  /** Without {@code named} each asked side is an empty list: the requests are all names. */
+  private static Mobility mobility(
+      Answers answers, List<Applicant> people, Directory directory, boolean named) {
     List<Request> in = requests(answers.visible("MOBILITY_IN"), people, directory);
     List<Request> out = requests(answers.visible("MOBILITY_OUT"), people, directory);
-    return in == null && out == null ? null : new Mobility(in, out);
+    if (in == null && out == null) {
+      return null;
+    }
+    return named
+        ? new Mobility(in, out)
+        : new Mobility(in == null ? null : List.of(), out == null ? null : List.of());
   }
 
   private static List<Request> requests(

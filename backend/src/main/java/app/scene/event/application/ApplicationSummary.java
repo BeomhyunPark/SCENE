@@ -7,11 +7,17 @@ import java.util.UUID;
  * Counts of the event's {@code SUBMITTED} applications for the operator summary screen (#251,
  * DEC-073). A section is {@code null} when the form does not ask its question, or the question is
  * turned off. No phone and no access key are here.
+ *
+ * <p>Most of it is counts. The carpool offers and the mobility requests also name people, with
+ * their area and note; they are filled only when {@code peopleVisible}, the applicant reads' rule
+ * ({@code PARTICIPANT_READ} or an active space owner or admin, #1033). Otherwise those lists are
+ * empty and the carpool counts stay.
  */
 public record ApplicationSummary(
     String eventStatus,
     UUID formId,
     boolean fromSetup,
+    boolean peopleVisible,
     long total,
     Attendance attendance,
     Choice gender,

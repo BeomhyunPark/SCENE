@@ -26,6 +26,8 @@ export type ApplicationSummary = {
   eventStatus: string | null;
   formId: string | null;
   fromSetup: boolean;
+  /** #1033: false without PARTICIPANT_READ; then carpool offers and mobility requests are empty lists. */
+  peopleVisible: boolean;
   total: number;
   attendance: { asked: boolean; full: number; partial: number; worshipOnly: number };
   gender: SummaryChoice | null;
@@ -56,6 +58,7 @@ export function parseSummary(value: unknown): ApplicationSummary {
       eventStatus: nullable(v.eventStatus, str),
       formId: nullable(v.formId, str),
       fromSetup: bool(v.fromSetup),
+      peopleVisible: bool(v.peopleVisible),
       total: num(v.total),
       attendance: {
         asked: bool(attendance.asked),

@@ -198,7 +198,19 @@ class RoomDeskHttpIT {
     assign(w, change(p, null, r1));
     publish(w);
 
-    Cookie staff = login(w.operator("Staff", "STAFF"));
+    UUID staffId = w.operator("Staff", "STAFF");
+    // #1033: the table needs PARTICIPANT_READ; default STAFF reads the roster only.
+    jdbc.update(
+        """
+        INSERT INTO event_user_permissions (
+          space_id, event_id, user_id, permission, effect, granted_by, granted_at)
+        VALUES (?, ?, ?, 'PARTICIPANT_READ', 'GRANT', ?, now())
+        """,
+        w.spaceId,
+        w.eventId,
+        staffId,
+        staffId);
+    Cookie staff = login(staffId);
     JsonNode table = json.readTree(ok(get(eventPath(w) + "/applications/table").cookie(staff)));
     assertThat(row(table, p).get("room").get("name").asString()).isEqualTo("A동 101");
     assertThat(table.get("withdrawn").isEmpty()).isTrue();

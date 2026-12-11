@@ -92,6 +92,7 @@ public class DraftMaterials {
       LocalDate startDate,
       LocalDate endDate,
       DraftCounts counts,
+      boolean peopleCleared,
       List<DraftPublicationRow> publications,
       List<DraftNoticeRow> notices) {}
 
@@ -106,6 +107,7 @@ public class DraftMaterials {
             profile.startDate(),
             profile.endDate(),
             queries.counts(spaceId, eventId, today),
+            queries.privacyCleaned(spaceId, eventId),
             queries.publications(spaceId, eventId),
             queries.notices(spaceId, eventId, NOTICES_MAX));
     return render(facts, json);
@@ -132,30 +134,12 @@ public class DraftMaterials {
       out.append("기간: 정하지 않음\n");
     }
 
-    out.append("신청: ").append(c.submitted()).append("명");
-    if (c.withdrawn() > 0) {
-      out.append(" (신청 취소 ").append(c.withdrawn()).append("명)");
-    }
-    out.append('\n');
-    out.append("도착 체크인: ").append(c.checkedIn()).append("명");
-    if (c.submitted() > 0) {
-      out.append(" (신청한 사람의 ")
-          .append(Math.round(c.checkedIn() * 100.0 / c.submitted()))
-          .append("%)");
-    }
-    out.append('\n');
-    if (c.groups() == 0) {
-      out.append("조 편성: 없음\n");
+    if (f.peopleCleared()) {
+      // Applications, check-ins and group members are deleted; zeroes would read as facts.
+      out.append("인원: 개인정보 삭제 후라 인원 수 없음\n");
+      out.append("조 편성: ").append(c.groups() == 0 ? "없음" : "조 " + c.groups() + "개").append('\n');
     } else {
-      out.append("조 편성: 조 ")
-          .append(c.groups())
-          .append("개, 배정 ")
-          .append(c.assigned())
-          .append("명, 조장 ")
-          .append(c.leaders())
-          .append("명, 참가자에게 공개 ")
-          .append(c.groupPublications())
-          .append("번\n");
+      people(out, c);
     }
 
     schedule(out, f, json);
@@ -201,6 +185,34 @@ public class DraftMaterials {
       out.append('\n');
     }
     return out.toString().strip();
+  }
+
+  private static void people(StringBuilder out, DraftCounts c) {
+    out.append("신청: ").append(c.submitted()).append("명");
+    if (c.withdrawn() > 0) {
+      out.append(" (신청 취소 ").append(c.withdrawn()).append("명)");
+    }
+    out.append('\n');
+    out.append("도착 체크인: ").append(c.checkedIn()).append("명");
+    if (c.submitted() > 0) {
+      out.append(" (신청한 사람의 ")
+          .append(Math.round(c.checkedIn() * 100.0 / c.submitted()))
+          .append("%)");
+    }
+    out.append('\n');
+    if (c.groups() == 0) {
+      out.append("조 편성: 없음\n");
+    } else {
+      out.append("조 편성: 조 ")
+          .append(c.groups())
+          .append("개, 배정 ")
+          .append(c.assigned())
+          .append("명, 조장 ")
+          .append(c.leaders())
+          .append("명, 참가자에게 공개 ")
+          .append(c.groupPublications())
+          .append("번\n");
+    }
   }
 
   private static void schedule(StringBuilder out, Facts f, JsonMapper json) {

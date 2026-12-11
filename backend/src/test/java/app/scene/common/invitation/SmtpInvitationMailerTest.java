@@ -97,7 +97,8 @@ class SmtpInvitationMailerTest {
 
     assertThat(mailer.delivery()).isEqualTo(InvitationMailer.Delivery.EMAIL);
     assertThat(mailer.linkForResponse(LINK)).isNull();
-    CapturingInvitationMailer capturing = new CapturingInvitationMailer();
+    CapturingInvitationMailer capturing =
+        new CapturingInvitationMailer(new org.springframework.mock.env.MockEnvironment());
     assertThat(capturing.delivery()).isEqualTo(InvitationMailer.Delivery.LINK);
     assertThat(capturing.linkForResponse(LINK)).isEqualTo(LINK);
   }

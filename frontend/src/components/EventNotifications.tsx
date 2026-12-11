@@ -8,7 +8,7 @@ import {
   type OperatorNotification,
   type OperatorUpdates,
 } from "../api/operatorNotifications";
-import { reloadQuery } from "../api/queryClient";
+import { reloadQuery, retryRead } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
 import { formatSubmittedAt } from "./eventFormat";
@@ -42,6 +42,8 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
 
   const read = useMutation({
     mutationFn: (body: NotificationReadBody) => markOperatorNotificationsRead(eventId, body),
+    // Marking read again changes nothing, so a lost answer may be sent once more (#1030).
+    retry: retryRead,
     onSuccess: (unreadCount) => {
       queryClient.setQueryData<OperatorUpdates>(queryKeys.operatorUpdates(eventId), (old) =>
         old ? { ...old, notifications: { ...old.notifications, unreadCount } } : old,

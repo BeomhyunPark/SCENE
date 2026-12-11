@@ -50,6 +50,8 @@ export const applicationHandlers = [
     const eventId = String(params.eventId);
     const gate = requireEventRead(eventId, operator.userId);
     if (gate) return problem(gate.status, gate.code, { detail: "hidden" });
+    const applicantGate = requireApplicantRead(eventId, operator.userId);
+    if (applicantGate) return applicantGate;
     if (url.searchParams.has("sort")) {
       return problem(400, "VALIDATION_FAILED", { errors: [{ field: "sort" }], detail: "hidden" });
     }
@@ -79,7 +81,8 @@ export const applicationHandlers = [
     if (!eventById(eventId)) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
     const gate = requireEventRead(eventId, operator.userId);
     if (gate) return problem(gate.status, gate.code, { detail: "hidden" });
-    return HttpResponse.json(applicationSummary(eventId));
+    // #1033: the counts for EVENT_READ, the carpool and mobility names only with PARTICIPANT_READ.
+    return HttpResponse.json(applicationSummary(eventId, requireApplicantRead(eventId, operator.userId) === null));
   }),
 
   // 참가 현황 table (#308), shaped like ApplicationTableController. EVENT_READ or a space
@@ -92,6 +95,8 @@ export const applicationHandlers = [
     const eventId = String(params.eventId);
     const gate = requireEventRead(eventId, operator.userId);
     if (gate) return problem(gate.status, gate.code, { detail: "hidden" });
+    const applicantGate = requireApplicantRead(eventId, operator.userId);
+    if (applicantGate) return applicantGate;
     const perms = permissionsFor(eventId, operator.userId, operator.userId);
     const effective = "effective" in perms ? perms.effective : [];
     const contact = effective.includes("PARTICIPANT_CONTACT_READ");
@@ -163,6 +168,8 @@ export const applicationHandlers = [
     if (!items) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
     const gate = requireEventRead(eventId, operator.userId);
     if (gate) return problem(gate.status, gate.code, { detail: "hidden" });
+    const applicantGate = requireApplicantRead(eventId, operator.userId);
+    if (applicantGate) return applicantGate;
     return HttpResponse.json({ items });
   }),
 
@@ -176,6 +183,8 @@ export const applicationHandlers = [
     if (!detail) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
     const gate = requireEventRead(eventId, operator.userId);
     if (gate) return problem(gate.status, gate.code, { detail: "hidden" });
+    const applicantGate = requireApplicantRead(eventId, operator.userId);
+    if (applicantGate) return applicantGate;
     // #332: phone answers only with PARTICIPANT_CONTACT_READ, the table's rule; otherwise value null.
     const perms = permissionsFor(eventId, operator.userId, operator.userId);
     const contactVisible = ("effective" in perms ? perms.effective : []).includes("PARTICIPANT_CONTACT_READ");
@@ -437,6 +446,15 @@ async function jsonBody(request: Request): Promise<unknown> {
 
 function operatorOf(userId: string): { userId: string; displayName: string | null } {
   return { userId, displayName: localUsers.find((user) => user.userId === userId)?.displayName ?? null };
+}
+
+/** #1033: the table, list, detail and revisions need PARTICIPANT_READ, like the name tags; a space OWNER/ADMIN reads too. */
+function requireApplicantRead(eventId: string, userId: string) {
+  const perms = permissionsFor(eventId, userId, userId);
+  if ("effective" in perms && !perms.effective.includes("PARTICIPANT_READ")) {
+    return problem(403, "FORBIDDEN", { detail: "hidden" });
+  }
+  return null;
 }
 
 function writeGate(eventId: string, userId: string) {

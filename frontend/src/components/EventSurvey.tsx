@@ -100,7 +100,9 @@ function SurveyBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
     },
     onError: (failure) => {
       setConfirm(null);
-      fail(failure);
+      // Only opening can be refused this way: participant sessions are already gone.
+      if (isApiError(failure, "EVENT_ENDED")) setError("참가자 접속 기간이 지나 설문을 열 수 없어요");
+      else fail(failure);
     },
   });
 

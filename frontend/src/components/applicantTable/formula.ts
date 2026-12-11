@@ -7,6 +7,8 @@
  * cell (`spills`, `evaluateAll`); the sheet places it.
  */
 
+import { localDate } from "../participant/scheduleNow";
+
 export type ErrorValue = { error: "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#N/A" | "#NUM!" | "#CIRC!" | "#ERROR!" | "#SPILL!" };
 export type Scalar = number | string | boolean | null | ErrorValue;
 export type Value = Scalar | Scalar[][];
@@ -781,7 +783,7 @@ export const FUNCTIONS: Record<string, Fn> = {
   ISNUMBER: (args, resolver) => typeof arg(args, 0, resolver) === "number",
   ISTEXT: (args, resolver) => typeof arg(args, 0, resolver) === "string",
   ISERROR: (args, resolver) => isError(arg(args, 0, resolver)),
-  TODAY: () => new Date().toISOString().slice(0, 10),
+  TODAY: () => localDate(Date.now()),
   NOW: () => new Date().toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),
   ROWS: (args, resolver) => range(args[0], resolver).length,
   COLUMNS: (args, resolver) => range(args[0], resolver)[0]?.length ?? 0,

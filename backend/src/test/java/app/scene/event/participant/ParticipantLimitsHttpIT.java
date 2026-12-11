@@ -33,7 +33,11 @@ import tools.jackson.databind.json.JsonMapper;
  * failures per address only, so successes behind one Wi-Fi address are not blocked.
  */
 @SpringBootTest(
-    properties = {"scene.participant.submit-ip-limit=3", "scene.participant.ip-failure-limit=3"})
+    properties = {
+      "scene.participant.submit-ip-limit=3",
+      "scene.participant.ip-failure-limit=3",
+      "scene.participant.already-applied-ip-limit=2"
+    })
 @Import(PostgresTestcontainer.class)
 class ParticipantLimitsHttpIT {
 
@@ -79,6 +83,24 @@ class ParticipantLimitsHttpIT {
   }
 
   @Test
+  void repeatedAlreadyAppliedAnswersFromOneAddressAre429ButEditsDoNotCount() throws Exception {
+    Opened form = acceptingForm();
+    mvc.perform(submit(form, "다", "010-4200-0001", "10.0.2.9")).andExpect(status().isCreated());
+    mvc.perform(submit(form, "다", "010-4200-0001", "10.0.2.9")).andExpect(status().isOk());
+    mvc.perform(submit(form, "다", "010-4200-0001", "10.0.2.9")).andExpect(status().isOk());
+    for (int i = 0; i < 2; i++) {
+      mvc.perform(submit(form, "다", "010-4200-0001", "20050316", "10.0.2.1"))
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.code").value("APPLICATION_ALREADY_EXISTS"));
+    }
+    mvc.perform(submit(form, "다", "010-4200-0002", "20050316", "10.0.2.1"))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+    mvc.perform(submit(form, "다", "010-4200-0002", "20050316", "10.0.2.2"))
+        .andExpect(status().isCreated());
+  }
+
+  @Test
   void failedSignInsFromOneAddressAre429AndSuccessesDoNotCount() throws Exception {
     Opened form = acceptingForm();
     mvc.perform(submit(form, "나", "010-4100-0001", "10.0.1.9")).andExpect(status().isCreated());
@@ -99,9 +121,14 @@ class ParticipantLimitsHttpIT {
 
   private MockHttpServletRequestBuilder submit(
       Opened form, String name, String phone, String address) {
+    return submit(form, name, phone, PIN, address);
+  }
+
+  private MockHttpServletRequestBuilder submit(
+      Opened form, String name, String phone, String birthDate, String address) {
     String body =
         "{\"birthDate\":\""
-            + PIN
+            + birthDate
             + "\",\"answers\":[{\"fieldId\":\""
             + form.nameId
             + "\",\"text\":\""

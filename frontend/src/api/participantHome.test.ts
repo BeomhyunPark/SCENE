@@ -15,7 +15,8 @@ describe("participant home response", () => {
 
   it("turns a missing or unknown area off, ignores meal order and keeps the home without updates", () => {
     const home = parseHome({ event: EVENT, features: { schedule: true, groups: "yes", future: true, mealOrder: true } });
-    expect(home.features).toEqual({ schedule: true, notices: false, groups: false, rooms: false });
+    expect(home.features).toEqual({ schedule: true, notices: false, groups: false, rooms: false, checkin: true, wrapup: true });
+    expect(parseHome({ event: EVENT, features: { checkin: false, wrapup: false } }).features).toMatchObject({ checkin: false, wrapup: false });
     expect(home.updates).toBeNull();
   });
 

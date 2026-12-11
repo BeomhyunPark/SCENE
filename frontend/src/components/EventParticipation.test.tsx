@@ -6,10 +6,13 @@ import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../mocks/formStore";
 import { operatorRequests, setLifecycle } from "../mocks/operatorStore";
+import { grantPermissions, revokePermissions } from "../mocks/taskStore";
 import { seedApplicationWithoutName, submitPublicApplication } from "../mocks/participantStore";
 
 const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
+const MANAGER = localUsers[1].userId;
+const STAFF = localUsers[2].userId;
 
 function openForm(customLabel?: string) {
   const form = createForm(EVENT, OWNER, customLabel ? { customLabel } : {});
@@ -79,7 +82,8 @@ describe("event participation applicants", () => {
   it("leaves the phone column out for an operator without contact access", async () => {
     const form = openForm();
     submit(form, { 이름: "김하나", 전화: "010-1111-2222" });
-    await login({ userId: localUsers[2].userId });
+    grantPermissions(EVENT, STAFF, ["PARTICIPANT_READ"]);
+    await login({ userId: STAFF });
     openApp(`/events/${EVENT}/participants`);
 
     const table = await screen.findByRole("grid", { name: "신청자 명단" });
@@ -115,13 +119,34 @@ describe("event participation applicants", () => {
   it("shows why the phone is missing on the detail for an operator without contact access", async () => {
     const form = openForm();
     const submitted = submit(form, { 이름: "김하나", 전화: "010-1111-2222" });
-    await login({ userId: localUsers[2].userId });
+    grantPermissions(EVENT, STAFF, ["PARTICIPANT_READ"]);
+    await login({ userId: STAFF });
     openApp(`/events/${EVENT}/participants/${submitted.applicationId}`);
 
     expect(await screen.findByRole("heading", { name: "신청 내용" })).toBeInTheDocument();
     const answers = await screen.findAllByRole("definition");
     expect(answers.map((item) => item.textContent)).toEqual(["김하나", "연락처 권한이 있는 운영자만 볼 수 있어요"]);
     expect(document.body.textContent ?? "").not.toContain("010-1111-2222");
+  });
+
+  // #1033: the table and the detail carry the answers, so they need PARTICIPANT_READ like the name tags.
+  it("tells default STAFF and a MANAGER without PARTICIPANT_READ that they may not see the applicants", async () => {
+    const form = openForm();
+    const submitted = submit(form, { 이름: "김하나", 전화: "010-1111-2222" });
+    revokePermissions(EVENT, MANAGER, ["PARTICIPANT_READ"]);
+    for (const userId of [STAFF, MANAGER]) {
+      await login({ userId });
+      const list = openApp(`/events/${EVENT}/participants`);
+      expect(await screen.findByRole("alert")).toHaveTextContent("참가자 명단을 볼 권한이 없어요.");
+      expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
+      expect(document.body.textContent ?? "").not.toContain("김하나");
+      list.unmount();
+
+      const detail = openApp(`/events/${EVENT}/participants/${submitted.applicationId}`);
+      expect(await screen.findByText("이 신청을 볼 권한이 없어요.")).toBeInTheDocument();
+      expect(document.body.textContent ?? "").not.toContain("김하나");
+      detail.unmount();
+    }
   });
 
   it("shows a fallback when the name answer is missing", async () => {

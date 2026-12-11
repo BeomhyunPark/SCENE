@@ -35,3 +35,19 @@ export function requestTaskSuggestions(eventId: string): Promise<TaskSuggestionD
     });
   });
 }
+
+/**
+ * #1072 "AI로 체크리스트 추천" on the task detail: labels for one task, from its title and description.
+ * Nothing is stored; the picked ones go through `addChecklistItem`.
+ */
+export function requestChecklistSuggestions(eventId: string, taskId: string): Promise<string[]> {
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/tasks/${taskId}/checklist-suggest`, { method: "POST" }).then(
+    (value) => {
+      const items = (value as { items?: unknown } | null)?.items;
+      if (!Array.isArray(items) || !items.every((label) => typeof label === "string")) {
+        throw new ApiError({ status: 200, code: "UNEXPECTED" });
+      }
+      return items as string[];
+    },
+  );
+}

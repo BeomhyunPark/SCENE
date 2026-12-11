@@ -242,7 +242,8 @@ class ParticipantSessionHttpIT {
   }
 
   @Test
-  void successResetsTheFailureCount() throws Exception {
+  void successClearsTheTyposJustBefore() throws Exception {
+    // #1021: only failures of the last ten minutes; older ones and the lock stage stay.
     Held event = openEvent("Reset count owner");
     Opened form = acceptingForm(event);
     submit(form, "하", "010-3131-2222");

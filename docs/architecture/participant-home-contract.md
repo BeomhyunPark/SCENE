@@ -36,7 +36,7 @@
 
 ## 2. 기능 영역(`features`)
 
-참가자 화면에서 켜고 끄는 영역은 `schedule`, `notices`, `groups`, `rooms`, `mealOrder` 다섯이다. 도착 QR과 내 정보는 영역이 아니라 늘 있다.
+참가자 화면에서 켜고 끄는 영역은 `schedule`, `notices`, `groups`, `rooms`, `mealOrder` 다섯이다. 내 정보는 영역이 아니라 늘 있다. 도착 QR과 설문 카드는 운영자가 체크인·설문·회고 기능(`checkin`, `wrapup`)을 켠 행사에서만 보인다. 서버가 `features.checkin`·`features.wrapup`으로 알리며 규칙 없이 켠 기능 그대로다(#1028, DEC-120 §4). 화면은 값이 `false`일 때만 숨기고, 홈을 못 읽어 `features`가 없을 때는 현장에서 쓰는 도착 QR을 그대로 둔다.
 
 `mealOrder`는 **1월에는 쓰지 않는다. 키는 응답에 남는다**(식사 순서 보류, DEC-086 Follow-up 2026-11-20). 유형 기본값으로 켜지지 않고(아래 2번), 올리는 경로가 없어 3번으로도 켜지지 않아 1월에는 늘 `false`다. 화면은 이 키를 보지 않는다.
 

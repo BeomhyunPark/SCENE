@@ -6,6 +6,7 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.invitation.InvitationMail;
 import app.scene.common.invitation.InvitationMailer;
+import app.scene.common.invitation.InvitationSendLimit;
 import app.scene.common.invitation.InvitationTokens;
 import app.scene.common.tenant.OperatorAccess;
 import app.scene.common.tenant.SpaceMembership;
@@ -61,6 +62,7 @@ public class SpaceInvitationService {
   private final AuditLogRepository auditLogs;
   private final JsonMapper json;
   private final InvitationMailer mailer;
+  private final InvitationSendLimit sendLimit;
   private final Clock clock;
   private final SpaceNotifications spaceNotifications;
 
@@ -71,6 +73,7 @@ public class SpaceInvitationService {
       AuditLogRepository auditLogs,
       JsonMapper json,
       InvitationMailer mailer,
+      InvitationSendLimit sendLimit,
       Clock clock,
       SpaceNotifications spaceNotifications) {
     this.invitations = invitations;
@@ -79,6 +82,7 @@ public class SpaceInvitationService {
     this.auditLogs = auditLogs;
     this.json = json;
     this.mailer = mailer;
+    this.sendLimit = sendLimit;
     this.clock = clock;
     this.spaceNotifications = spaceNotifications;
   }
@@ -228,6 +232,7 @@ public class SpaceInvitationService {
   }
 
   private IssuedSpaceInvitation issue(UUID spaceId, UUID actorId, String email, String role) {
+    sendLimit.acquire(spaceId.toString(), email);
     Instant now = clock.instant();
     invitations.supersedePending(spaceId, email, now);
     InvitationTokens.Issued issued = InvitationTokens.issue(InvitationTokens.SPACE_MARKER);

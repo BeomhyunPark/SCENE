@@ -221,7 +221,8 @@ class ParticipantHomeHttpIT {
     assertThat(home.get("completionNotice").isNull()).isTrue();
     JsonNode features = home.get("features");
     assertThat(features.propertyNames())
-        .containsExactly("schedule", "notices", "groups", "rooms", "mealOrder");
+        .containsExactly(
+            "schedule", "notices", "groups", "rooms", "mealOrder", "checkin", "wrapup");
     assertThat(features.get("schedule").asBoolean()).isTrue();
     assertThat(features.get("notices").asBoolean()).isTrue();
     assertThat(features.get("groups").asBoolean()).isTrue();

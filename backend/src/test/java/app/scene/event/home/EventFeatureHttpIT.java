@@ -117,6 +117,24 @@ class EventFeatureHttpIT {
             "EVENT_FEATURE_ENABLED {\"feature\": \"groups\"}");
   }
 
+  /** #1028, DEC-120 §4: the arrival QR and the survey follow 체크인 and 설문·회고, like the areas. */
+  @Test
+  void checkInAndWrapUpFollowTheirFeatures() throws Exception {
+    World w = f.world("RETREAT");
+    Person a = w.participant("가나다", "010-3100-0003");
+    assertThat(f.read(HOME, a.session()).get("features").get("checkin").asBoolean()).isTrue();
+    assertThat(f.read(HOME, a.session()).get("features").get("wrapup").asBoolean()).isTrue();
+
+    toggle(delete(w.path("/features/checkin")), w.owner, 200);
+    toggle(delete(w.path("/features/wrapup")), w.owner, 200);
+    assertThat(f.read(HOME, a.session()).get("features").get("checkin").asBoolean()).isFalse();
+    assertThat(f.read(HOME, a.session()).get("features").get("wrapup").asBoolean()).isFalse();
+
+    toggle(put(w.path("/features/checkin")), w.owner, 200);
+    assertThat(f.read(HOME, a.session()).get("features").get("checkin").asBoolean()).isTrue();
+    assertThat(f.read(HOME, a.session()).get("features").get("wrapup").asBoolean()).isFalse();
+  }
+
   @Test
   void ridesNeedTheFeatureAndAPublication() throws Exception {
     World w = f.world(null);
