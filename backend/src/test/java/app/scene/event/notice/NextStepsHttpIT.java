@@ -229,6 +229,71 @@ class NextStepsHttpIT {
   }
 
   @Test
+  void mealCountsIsOfferedOnlyWhileItIsOff() throws Exception {
+    dated(30, 3, "가평 수양관");
+    f.mvc
+        .perform(
+            write(put(w.path("/forms/" + w.formId + "/setup")), w.owner.session())
+                .content(
+                    "{\"gender\":true,\"middleGroup\":false,\"cell\":false,"
+                        + "\"attendance\":{\"partial\":true,\"worshipOnly\":true,"
+                        + "\"mode\":\"RANGE\"},\"schedule\":"
+                        + "[{\"breakfast\":false,\"lunch\":false,\"dinner\":true,"
+                        + "\"worship\":true},{\"breakfast\":true,\"lunch\":true,"
+                        + "\"dinner\":true,\"worship\":true},{\"breakfast\":true,"
+                        + "\"lunch\":false,\"dinner\":false,\"worship\":false}],"
+                        + "\"transport\":{\"groupBus\":false,\"worshipShuttle\":false,"
+                        + "\"car\":false,\"publicTransit\":false,\"support\":false}}"))
+        .andExpect(status().isOk());
+    w.participant("가람", "010-1111-0001", false);
+    assertThat(f.read(w.path("/applications/summary"), w.owner.session()).get("meals").isNull())
+        .isFalse();
+    // GET shows three; every candidate is what the model is told, so read them from there.
+    model.answer =
+        r -> new NextStepModel.Reply(List.of(new NextStepModel.Pick("ASSIGN_GROUPS", "먼저")), 1, 1);
+    ask(w.owner).andExpect(status().isOk());
+    assertThat(model.requests.getLast().candidates())
+        .extracting(NextStepModel.Candidate::action)
+        .contains("MEAL_COUNTS");
+
+    turnOn("meals");
+    ask(w.owner).andExpect(status().isOk());
+    assertThat(model.requests.getLast().candidates())
+        .extracting(NextStepModel.Candidate::action)
+        .doesNotContain("MEAL_COUNTS");
+  }
+
+  @Test
+  void aSurveyThatCanNoLongerOpenNeitherShowsNorHoldsTheCleanupBack() throws Exception {
+    // Long past the end: participant sessions are gone, so the survey cannot open (EVENT_ENDED).
+    dated(-120, 2, "가평 수양관");
+    w.participant("가람", "010-1111-0001");
+    w.setEventStatus("ENDED");
+    turnOn("wrapup");
+    f.mvc
+        .perform(write(post(w.path("/survey/open")), w.owner.session()))
+        .andExpect(status().isConflict());
+    assertThat(actions(w.owner)).containsExactly("WRITE_RETROSPECTIVE");
+    f.mvc
+        .perform(
+            write(put(w.path("/retrospective")), w.owner.session())
+                .content("{\"text\":\"잘 끝났다\",\"expectedVersion\":0}"))
+        .andExpect(status().isOk());
+    assertThat(actions(w.owner)).containsExactly("CLEAN_UP_PRIVACY");
+  }
+
+  @Test
+  void aSpaceAdminWithoutAnEventRoleReadsAnEmptyList() throws Exception {
+    java.util.UUID admin = java.util.UUID.randomUUID();
+    jdbc.update("INSERT INTO users (id, display_name) VALUES (?, '관리자')", admin);
+    jdbc.update(
+        "INSERT INTO members (space_id, user_id, role) VALUES (?, ?, 'ADMIN')", w.spaceId, admin);
+    JsonNode body = f.read(w.path("/next-steps"), f.login(admin));
+    assertThat(body.get("steps").size()).isZero();
+    assertThat(body.get("askAllowed").asBoolean()).isFalse();
+  }
+
+  @Test
   void askOrdersTheCandidatesAndDropsKeysThatAreNotAmongThem(CapturedOutput output)
       throws Exception {
     jdbc.update(

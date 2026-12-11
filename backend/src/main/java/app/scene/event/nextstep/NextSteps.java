@@ -20,6 +20,7 @@ import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.notice.polish.AiProperties;
+import app.scene.event.participant.ParticipantSessionRepository;
 import app.scene.event.privacycleanup.PrivacyCleanup;
 import app.scene.event.privacycleanup.PrivacyCleanupService;
 import app.scene.event.retrospective.Retrospective;
@@ -119,6 +120,7 @@ public class NextSteps {
   private final SurveyService surveys;
   private final RetrospectiveService retrospectives;
   private final PrivacyCleanupService privacy;
+  private final ParticipantSessionRepository sessions;
   private final AiProperties ai;
   private final Clock clock;
 
@@ -139,6 +141,7 @@ public class NextSteps {
       SurveyService surveys,
       RetrospectiveService retrospectives,
       PrivacyCleanupService privacy,
+      ParticipantSessionRepository sessions,
       AiProperties ai,
       Clock clock) {
     this.gate = gate;
@@ -157,13 +160,14 @@ public class NextSteps {
     this.surveys = surveys;
     this.retrospectives = retrospectives;
     this.privacy = privacy;
+    this.sessions = sessions;
     this.ai = ai;
     this.clock = clock;
   }
 
   /** 404 → 403 → the first {@link #SHOWN} steps. */
   public Steps read(UUID actorId, UUID eventId) {
-    State state = state(actorId, eventId);
+    State state = state(actorId, eventId, false);
     List<Step> candidates = state.candidates();
     return new Steps(
         state.event().lifecycleStatus(),
@@ -172,9 +176,13 @@ public class NextSteps {
         candidates.subList(0, Math.min(SHOWN, candidates.size())));
   }
 
-  State state(UUID actorId, UUID eventId) {
+  /**
+   * {@code forAsk}: the applicant total is only told to the model, so the read does not load the
+   * application summary for it when no rule needed it ({@code applicants} is then 0).
+   */
+  State state(UUID actorId, UUID eventId, boolean forAsk) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!gate.mayRead(opened)) {
+    if (!gate.mayRead(opened) && !opened.membership().seesEveryEvent()) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     UUID spaceId = opened.location().spaceId();
@@ -199,7 +207,7 @@ public class NextSteps {
         event,
         today,
         featureKeys,
-        rules.applicants(),
+        forAsk ? rules.applicants() : 0,
         List.copyOf(candidates),
         rules.effective.contains(Permission.EVENT_LIFECYCLE));
   }
@@ -281,7 +289,7 @@ public class NextSteps {
         groupSteps(total);
         roomSteps(summary);
         rideSteps();
-        if (summary != null && summary.meals() != null) {
+        if (!on.contains(EventFeature.MEALS) && summary != null && summary.meals() != null) {
           add(NextStepAction.MEAL_COUNTS, total);
         }
       }
@@ -336,8 +344,13 @@ public class NextSteps {
       SurveyView survey = once("survey", () -> surveys.read(actorId, eventId));
       Retrospective retrospective =
           once("retrospective", () -> retrospectives.read(actorId, eventId));
+      // Only while it can still be opened: SurveyService refuses once participant sessions are
+      // gone (EVENT_ENDED, SESSION_WINDOW_PASSED), so after that it neither shows nor waits.
       boolean surveyPending =
-          survey != null && "DRAFT".equals(survey.status()) && survey.participantCount() > 0;
+          survey != null
+              && "DRAFT".equals(survey.status())
+              && survey.participantCount() > 0
+              && sessions.isWithinSessionWindow(spaceId, eventId, now);
       boolean retrospectivePending = retrospective != null && retrospective.text().isBlank();
       if (surveyPending) {
         add(NextStepAction.OPEN_SURVEY, survey.participantCount());

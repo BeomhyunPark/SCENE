@@ -72,7 +72,7 @@ public class NextStepAsk {
     if (!properties.enabled()) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
-    NextSteps.State state = rules.state(actorId, eventId);
+    NextSteps.State state = rules.state(actorId, eventId, true);
     if (!state.askAllowed()) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
