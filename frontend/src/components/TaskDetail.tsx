@@ -7,6 +7,7 @@ import { getMyPermissions, listOperators } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
+import { getTaskSuggestAvailable, requestChecklistSuggestions } from "../api/taskSuggest";
 import {
   addChecklistItem,
   CHECKLIST_LABEL_MAX,
@@ -26,6 +27,8 @@ import {
   type TaskDetail as TaskBody,
   type TaskProgress,
 } from "../api/tasks";
+import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
+import { AiButton } from "./AiButton";
 import { AssigneePicker, type AssigneeOption } from "./AssigneePicker";
 import { BackLink } from "./BackLink";
 import { Button } from "./Button";
@@ -84,6 +87,18 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   // 체크리스트 편집 (#1000): 이름을 고치는 항목 하나와, 새 항목 입력 칸.
   const [editing, setEditing] = useState<{ itemId: string; label: string } | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
+  // AI로 체크리스트 추천 (#1072): 키가 있을 때만 버튼. 후보는 고른 것만 넣는다.
+  const aiAvailable = useQuery({
+    queryKey: queryKeys.taskSuggest,
+    queryFn: ({ signal }) => getTaskSuggestAvailable(signal),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const refreshCredits = useRefreshAiCredits(eventId);
+  const [aiItems, setAiItems] = useState<string[] | null>(null);
+  const [aiPicked, setAiPicked] = useState<string[]>([]);
+  const [asking, setAsking] = useState(false);
+  const [aiFailure, setAiFailure] = useState<"failed" | "limit" | "credits" | null>(null);
   const mayWrite = !readOnly && (permissions.data?.effective.includes("TASK_WRITE") ?? false);
   // #695: a cancelled task keeps its fields read-only; only delete stays.
   const cancelled = task.data?.status === "CANCELLED";
@@ -175,6 +190,52 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
     }
     setAdding(keepOpen ? "" : null);
     await run(() => addChecklistItem(eventId, taskId, label));
+  }
+
+  async function askChecklist() {
+    setAiFailure(null);
+    setAsking(true);
+    try {
+      // 방금 적은 설명이 아직 저장 전이면 먼저 저장해야 AI가 그 설명을 본다.
+      if (description.trim() !== serverDescription) {
+        await run(() => patchTask(eventId, taskId, { description: description.trim() || null }));
+      }
+      const items = await requestChecklistSuggestions(eventId, taskId);
+      setAiItems(items);
+      setAiPicked(items);
+    } catch (error) {
+      if (isApiError(error, "AI_CREDITS_EXHAUSTED")) setAiFailure("credits");
+      else if (isApiError(error, "AI_DAILY_LIMIT")) setAiFailure("limit");
+      else if (isApiError(error, "AI_FAILED") || isApiError(error, "UNEXPECTED")) setAiFailure("failed");
+      else fail(error);
+    } finally {
+      setAsking(false);
+      refreshCredits();
+    }
+  }
+
+  async function addPicked() {
+    const chosen = (aiItems ?? []).filter((label) => aiPicked.includes(label));
+    if (chosen.length === 0) return;
+    setNotice("");
+    setAlert("");
+    setField("");
+    setPending(true);
+    const left: string[] = [];
+    for (const [index, label] of chosen.entries()) {
+      try {
+        merge(await addChecklistItem(eventId, taskId, label));
+      } catch (caught) {
+        // 업무가 잠겼거나 꽉 찼으면 남은 것도 넣을 수 없다.
+        fail(caught);
+        left.push(...chosen.slice(index));
+        break;
+      }
+    }
+    setPending(false);
+    setAiItems(left.length > 0 ? left : null);
+    setAiPicked(left);
+    await queryClient.invalidateQueries({ queryKey: ["events", eventId, "tasks", 0] });
   }
 
   function merge(progress: TaskProgress) {
@@ -444,11 +505,65 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
                   />
                 </div>
               ) : null}
-              {canEditItems && adding === null && body.checklist.total < CHECKLIST_MAX ? (
-                <button type="button" className="task-detail__item-add scene-press scene-press--quiet" disabled={pending} onClick={() => setAdding("")}>
-                  <PlusIcon size={16} />
-                  항목 추가
-                </button>
+              {canEditItems && body.checklist.total < CHECKLIST_MAX && (adding === null || (aiAvailable.data === true && aiItems === null)) ? (
+                <div className="task-detail__item-actions">
+                  {adding === null ? (
+                    <button type="button" className="task-detail__item-add scene-press scene-press--quiet" disabled={pending} onClick={() => setAdding("")}>
+                      <PlusIcon size={16} />
+                      항목 추가
+                    </button>
+                  ) : null}
+                  {aiAvailable.data === true && aiItems === null ? (
+                    <AiButton type="button" variant="secondary" size={32} loading={asking} disabled={asking || pending} onClick={() => void askChecklist()}>
+                      AI로 체크리스트 추천
+                    </AiButton>
+                  ) : null}
+                </div>
+              ) : null}
+              {canEditItems && aiItems !== null ? (
+                <div className="task-detail__ai" role="group" aria-label="추천 항목">
+                  {aiItems.length === 0 ? (
+                    <p className="task-detail__hint">더 추천할 항목이 없어요.</p>
+                  ) : (
+                    <ul className="task-detail__items">
+                      {aiItems.map((label) => (
+                        <li key={label}>
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={aiPicked.includes(label)}
+                              onChange={(change) =>
+                                setAiPicked((current) =>
+                                  change.target.checked ? [...current, label] : current.filter((item) => item !== label),
+                                )
+                              }
+                            />
+                            <span>{label}</span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="task-detail__ai-actions">
+                    {aiItems.length > 0 ? (
+                      <Button type="button" variant="primary" size={32} loading={pending} disabled={aiPicked.length === 0} onClick={() => void addPicked()}>
+                        선택한 항목 추가 ({aiPicked.length})
+                      </Button>
+                    ) : null}
+                    <Button type="button" variant="tertiary" size={32} disabled={pending} onClick={() => setAiItems(null)}>
+                      닫기
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+              {aiFailure ? (
+                <p className="task-detail__alert" role="alert">
+                  {aiFailure === "credits"
+                    ? `${AI_CREDITS_EXHAUSTED_TEXT} 직접 추가해 주세요.`
+                    : aiFailure === "limit"
+                      ? "오늘은 더 추천받을 수 없어요."
+                      : "추천을 받지 못했어요. 직접 추가해 주세요."}
+                </p>
               ) : null}
             </section>
           ) : null}

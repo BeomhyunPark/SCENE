@@ -27,7 +27,7 @@ public class TaskProgressService {
 
   private static final String TASK_WRITE = "TASK_WRITE";
   private static final int REASON_MAX = 500;
-  static final int CHECKLIST_MAX = 20;
+  public static final int CHECKLIST_MAX = 20;
   static final int LABEL_MAX = 200;
 
   private final TaskRepository tasks;
@@ -304,6 +304,22 @@ public class TaskProgressService {
       throw new IllegalStateException("checklist item disappeared after it was loaded");
     }
     return bumped(spaceId, eventId, task, "DELETED");
+  }
+
+  /**
+   * #1072: the checks an item add makes, without writing: 404 task, 403, 409 archived, done, or
+   * cancelled. Used before asking the model for checklist items, so a call that could not add
+   * anything never spends a daily call.
+   */
+  @Transactional(readOnly = true)
+  public TaskRow requireItemEdit(UUID spaceId, UUID eventId, UUID taskId, OperatorActor actor) {
+    TaskRow task =
+        tasks
+            .find(spaceId, eventId, taskId)
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    authorize(spaceId, eventId, task, actor);
+    requireEditable(task);
+    return task;
   }
 
   /** Archived, then done, then cancelled: the same order as a check. */

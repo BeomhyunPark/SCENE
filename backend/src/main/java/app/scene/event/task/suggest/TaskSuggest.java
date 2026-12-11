@@ -116,7 +116,7 @@ public class TaskSuggest {
     ContactMask mask = new ContactMask();
     TaskSuggestModel.Request request =
         new TaskSuggestModel.Request(
-            TYPES.getOrDefault(event.eventType(), "미정"),
+            typeWord(event.eventType()),
             period(event.startDate(), event.endDate()),
             timing(event.startDate(), event.endDate(), today),
             event.place() == null ? "" : mask.mask(event.place().strip()),
@@ -144,6 +144,11 @@ public class TaskSuggest {
           millis(started));
       throw new SceneException(ErrorCode.AI_FAILED);
     }
+  }
+
+  /** The event kind as a Korean word; also used by {@link ChecklistSuggest}. */
+  static String typeWord(String eventType) {
+    return TYPES.getOrDefault(eventType, "미정");
   }
 
   static String period(LocalDate start, LocalDate end) {

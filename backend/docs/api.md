@@ -2456,6 +2456,21 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `502 AI_FAILED`: 시간 초과(30초), API 오류, 거절·출력 잘림, 후보가 하나도 없는 응답.
 - 로그에는 행사 id·모델·결과·후보 수·토큰 수·걸린 시간만 남는다. 장소·업무 제목·후보는 남기지 않는다.
 
+### `POST /api/v1/operator/events/{eventId}/tasks/{taskId}/checklist-suggest`
+
+#1072. 업무 상세의 "AI로 체크리스트 추천". 본문은 없다. 저장하는 것이 없어 감사 기록은 없다. 고른 항목은 화면이 [`POST …/items`](#post-apiv1operatoreventseventidtaskstaskiditems)로 하나씩 넣는다.
+
+```json
+{ "items": ["탑승 명단 만들기", "교회 앞 집결 안내"] }
+```
+
+- 항목은 최대 8개(각 80자 이하)이고, 업무에 남은 자리(20개 − 지금 항목 수)를 넘지 않는다. 이미 있는 항목과 같은 것(공백 무시)·겹치는 것·빈 것·긴 것은 서버가 버린다. 모두 버려지면 `items`는 `[]`다.
+- 밖으로 가는 것(사용자 결정 2026-12-10, A안): 행사 종류 이름, 업무 제목, 업무 설명(2000자까지), 이미 있는 항목. 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 돌아온 항목에서 되돌린다. 설명에 적힌 사람 이름은 그대로 간다. 행사 이름·참가자·담당자 이름은 보내지 않는다.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 행사 `404`·`403` → `404`(업무 없음) → `403 FORBIDDEN`(항목 추가와 같은 사람: `TASK_WRITE` 또는 담당자) → `409 EVENT_ARCHIVED` → `409 INVALID_TASK_STATE`(`TASK_DONE`·`TASK_CANCELLED`) → `400`(필드 `checklist`, 20개가 참) → `429 AI_DAILY_LIMIT`·`AI_CREDITS_EXHAUSTED` → `502 AI_FAILED`. 막히는 요청은 모델을 부르지 않고 하루 상한도 세지 않는다.
+- 하루 상한·크레딧은 `TASK_SUGGEST`와 같은 설정이고 기능 이름 `TASK_CHECKLIST`로 따로 센다.
+- `502 AI_FAILED`: 시간 초과, API 오류, 거절·출력 잘림, 항목이 하나도 없는 응답.
+- 로그에는 행사·업무 id, 모델, 결과, 항목 수, 토큰 수, 걸린 시간만 남는다. 제목·설명·항목은 남기지 않는다.
+
 ## AI 크레딧
 
 #857 (상위 #854). 운영자 세션 쿠키. 컨트롤러는 `ai/credit/AiCreditController`다.
