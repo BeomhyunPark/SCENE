@@ -426,7 +426,7 @@
    모든 조 카드에서 시작 x와 폭이 같고, 이름 칸은 남는 자리에서 말줄임된다(전체 이름은 이름 칸 title과 화면 읽기).
    줄은 subgrid라 줄의 테두리·안쪽 여백(왼쪽 5px, 오른쪽 9px)이 칸 경계를 밀지 않는다. */
 .event-groups__card {
-  --bar-col: 40%;
+  --bar-col: 46%;
 }
 
 .event-groups__roster,
@@ -468,27 +468,28 @@
 
 .event-groups__slot-axis .event-groups__slot-day {
   overflow: visible;
-  padding-bottom: 2px;
-  border-bottom-color: var(--color-border-default);
+  min-height: 0;
+  border: 0;
   color: var(--color-text-secondary);
 }
 
 .event-groups__slot-axis .event-groups__slot-day + .event-groups__slot-day {
   border-left: 0;
-  background: linear-gradient(var(--color-border-default), var(--color-border-default)) left bottom / 1px 5px no-repeat;
-}
-
-.event-groups__slot-axis .event-groups__slot-day-wide {
-  display: inline;
 }
 
 /* 조 카드 줄: 이름은 한 줄, 잘리지 않게. 기본 12px에 체크박스·손잡이 여백을 좁히고, 그래도 긴 이름만 글자를 줄인다. */
 .event-groups__roster .event-groups__member-lead input {
-  margin: 0 2px;
+  width: 15px;
+  height: 15px;
+  margin: 0 1px 0 2px;
 }
 
 .event-groups__roster .event-groups__grip {
-  width: 12px;
+  width: 10px;
+}
+
+.event-groups__roster .event-groups__member-lead .event-groups__role {
+  margin-right: 1px;
 }
 
 .event-groups__roster .event-groups__pill-name {
@@ -503,15 +504,38 @@
   font: 700 var(--name-size, 12px) / 18px "Noto Sans KR", sans-serif;
 }
 
-/* 이름 칸 안쪽 여백과 '새' 표시를 조금 좁혀 조장 + 새가족 줄도 이름이 다 보이게 한다. '새'는 자르지 않는다. */
+/* Figma처럼 이름은 배경 없는 굵은 글자. 성별은 이름 앞 작은 점(남 파랑, 여 분홍)으로 남긴다. '새'는 자르지 않는다. */
 .event-groups__roster .event-groups__pill-name {
   gap: 3px;
-  padding: 3px 4px;
+  padding: 0;
+  background: none;
+}
+
+.event-groups__roster .event-groups__pill-name::before {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  content: "";
+}
+
+.event-groups__roster .event-groups__pill-name--male::before {
+  background: var(--color-gender-male-mark);
+}
+
+.event-groups__roster .event-groups__pill-name--female::before {
+  background: var(--color-gender-female-mark);
+}
+
+.event-groups__roster .event-groups__pill-name--none::before {
+  display: none;
 }
 
 .event-groups__roster .event-groups__pill-name .event-groups__newcomer {
   flex: none;
-  padding: 1px 3px;
+  padding: 0;
+  background: none;
+  font: 600 10px/14px "Noto Sans KR", sans-serif;
 }
 
 .event-groups__role--compact {
@@ -538,8 +562,16 @@
 
 .event-groups__headcount--compact .event-groups__headcount-table td {
   padding: 2px 0;
-  font: 600 11px/14px "Noto Sans KR", sans-serif;
+  color: var(--color-text-tertiary);
+  font: 500 10px/14px "Noto Sans KR", sans-serif;
   font-variant-numeric: tabular-nums;
+}
+
+/* Figma처럼 회색 숫자 하나씩. 조원이 빠지는 칸은 색 하나(주황)로만 표시한다(밑줄·굵기 없음, "n명 빠짐"은 화면 읽기용). */
+.event-groups__headcount--compact .event-groups__headcount-table td.event-groups__headcount-short {
+  color: var(--color-badge-attendance-partial-fg);
+  font-weight: 500;
+  text-decoration: none;
 }
 
 /* 한 칸에 두 자리 인원이 있으면 숫자를 조금 줄이고 자간을 좁혀 칸 안에 들게 한다. */

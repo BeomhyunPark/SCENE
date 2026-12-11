@@ -54,12 +54,24 @@ export function SlotHeader({ slots, lead }: { slots: AttendanceSlot[] | null; le
     </div>
   );
   if (!lead) return head;
+  // 조 카드 축은 Figma처럼 짧게 '22일'. 날짜가 없는 칸 설정은 '1일차' 그대로.
   return (
     <div className="event-groups__slot-axis" aria-hidden="true">
       <span className="event-groups__slot-axis-lead">{lead}</span>
-      {head}
+      <div className="event-groups__slot-head" style={{ ["--slot-count" as string]: slots.length }}>
+        {slotDays(slots).map((day) => (
+          <span key={day.day} className="event-groups__slot-day" style={{ gridColumn: `span ${day.count}` }} title={day.label}>
+            {dayOfMonth(day.short)}
+          </span>
+        ))}
+      </div>
     </div>
   );
+}
+
+function dayOfMonth(short: string): string {
+  const match = /^\d+\/(\d+)$/.exec(short);
+  return match ? `${match[1]}일` : short;
 }
 
 export function AttendanceBar({ slots, person }: { slots: AttendanceSlot[] | null; person: Pick<BoardParticipant, "attendance" | "slotIds"> }) {

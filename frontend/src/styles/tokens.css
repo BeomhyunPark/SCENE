@@ -99,6 +99,9 @@
   --color-leader-name: #7a4a12;
   --color-gender-male-bg: #e7effb;
   --color-gender-female-bg: #fbe9f1;
+  /* 조 카드 이름 앞 점(이름 칸 배경을 뺀 자리): 같은 파랑·분홍을 점으로 보일 만큼 진하게. */
+  --color-gender-male-mark: #7ba3dc;
+  --color-gender-female-mark: #e597b9;
   --color-drop-hover-bg: #d7e4e7;
   --color-drop-hover-border: #0e6a7a;
   --color-drop-rest-border: #6f8185;
@@ -257,6 +260,8 @@
   --color-leader-name: #e3b47a;
   --color-gender-male-bg: #1c2a40;
   --color-gender-female-bg: #3a1f2c;
+  --color-gender-male-mark: #6f97d0;
+  --color-gender-female-mark: #d283a6;
   --color-drop-hover-bg: #294145;
   --color-drop-hover-border: #4db3c3;
   --color-drop-rest-border: #71858a;

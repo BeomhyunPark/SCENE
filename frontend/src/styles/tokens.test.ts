@@ -97,6 +97,8 @@ const colorTokens = [
   "leader-heart",
   "leader-name",
   "gender-male-bg",
+  "gender-male-mark",
+  "gender-female-mark",
   "gender-female-bg",
   "drop-hover-bg",
   "drop-hover-border",
@@ -167,7 +169,7 @@ describe("tokens", () => {
 
     expect(declarations(light).sort()).toEqual([...colorTokens].sort());
     expect(declarations(dark).sort()).toEqual([...colorTokens].sort());
-    expect(colorTokens).toHaveLength(119);
+    expect(colorTokens).toHaveLength(121);
 
     for (const style of sceneStyles) {
       expect(light).toContain(`--scene-${style}:`);

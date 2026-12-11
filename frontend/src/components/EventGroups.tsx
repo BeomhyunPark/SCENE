@@ -925,7 +925,7 @@ function Board({
         )}
         {board.groups.length > 0 ? (
           <p className="event-groups__legend">
-            이름 칸 색: 남 파랑, 여 분홍
+            이름 칸·점 색: 남 파랑, 여 분홍
           </p>
         ) : null}
       </section>
