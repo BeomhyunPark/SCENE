@@ -82,6 +82,7 @@ import { useBoardDrag, type DragItem, type DragOver } from "./useBoardDrag";
 import { participantLabel } from "./participantLabel";
 import "./EventGroups.css";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 
 type Notice = { tone: "success" | "info" | "error"; text: string };
 
@@ -165,7 +166,7 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
             <PageHead context={context} chip={null} primary={null} />
             {isApiError(board.error) && board.error.status === 403 ? (
               <p className="event-groups__blocked" role="note">
-                조 편성을 볼 권한이 없어요. 행사 Owner에게 조 편성 권한을 요청해 주세요.
+                {sentenceLines("조 편성을 볼 권한이 없어요. 행사 Owner에게 조 편성 권한을 요청해 주세요.")}
               </p>
             ) : board.isError ? (
               <div className="event-groups__inline-error">
@@ -731,7 +732,7 @@ function Board({
 
       {blocked ? (
         <p className="event-groups__blocked" id="groups-blocked" role="note">
-          {blocked}
+          {sentenceLines(blocked)}
         </p>
       ) : null}
 
@@ -741,7 +742,7 @@ function Board({
             className={`event-groups__notice event-groups__notice--${notice.tone} event-groups__toast`}
             role={notice.tone === "error" ? "alert" : "status"}
           >
-            <span>{notice.text}</span>
+            <span>{sentenceLines(notice.text)}</span>
             <button type="button" className="event-groups__toast-close" aria-label="알림 닫기" onClick={() => setNotice(null)}>
               <CloseIcon size={16} />
             </button>
@@ -991,7 +992,7 @@ function Board({
           {board.withdrawn.length > 0 ? (
             <div className="event-groups__withdrawn">
               <h3 className="event-groups__subtitle">신청 취소 · 이전 조 {board.withdrawn.length}명</h3>
-              <p className="event-groups__muted">신청을 취소해 조별 인원에서 빠진 사람이에요. 다른 조로는 옮길 수 없어요.</p>
+              <p className="event-groups__muted">{sentenceLines("신청을 취소해 조별 인원에서 빠진 사람이에요. 다른 조로는 옮길 수 없어요.")}</p>
               <ul className="event-groups__withdrawn-list" aria-label="신청 취소">
                 {board.withdrawn.map((person) => (
                   <li key={person.participantId} className="event-groups__withdrawn-row">
@@ -2050,18 +2051,20 @@ function PublishDialog({
     >
       {state.stale ? (
         <p className="event-groups__publish-stale" role="alert">
-          그사이 편성판이 바뀌어 공개하지 않았어요. 최신 편성판을 불러왔으니 아래 내용을 다시 확인해 주세요.
+          {sentenceLines("그사이 편성판이 바뀌어 공개하지 않았어요. 최신 편성판을 불러왔으니 아래 내용을 다시 확인해 주세요.")}
         </p>
       ) : null}
       {state.unassigned !== null ? (
         <p>
-          아직 조가 없는 참가자 {count(unassigned)}명은 내 조 화면에서 &ldquo;아직 조가 정해지지 않았어요&rdquo;로 보여요. 나중에
-          배정하고 다시 공개할 수 있어요.
+          {sentenceLines(
+            `아직 조가 없는 참가자 ${count(unassigned)}명은 내 조 화면에서 “아직 조가 정해지지 않았어요”로 보여요. 나중에 배정하고 다시 공개할 수 있어요.`,
+          )}
         </p>
       ) : (
         <p>
-          참가자는 자기 링크에서 조 이름과 조장 이름을 봐요. &ldquo;조원 명단 공개&rdquo;가 켜져 있으면 같은 조 사람의 이름·또래·성별도
-          봐요. 조장은 자기 조원의 도착 여부와 신청 답·연락처를 봐요(열 때마다 기록이 남아요).
+          {sentenceLines(
+            "참가자는 자기 링크에서 조 이름과 조장 이름을 봐요. “조원 명단 공개”가 켜져 있으면 같은 조 사람의 이름·또래·성별도 봐요. 조장은 자기 조원의 도착 여부와 신청 답·연락처를 봐요(열 때마다 기록이 남아요).",
+          )}
         </p>
       )}
       <div className="event-groups__publish-box">
@@ -2103,7 +2106,7 @@ function ConflictPanel({
   return (
     <div className="event-groups__conflict" role="alert">
       <p className="event-groups__conflict-title">
-        다른 운영자가 먼저 바꾼 사람이 있어 아무것도 저장하지 않았어요. 최신 편성판을 다시 불러왔어요.
+        {sentenceLines("다른 운영자가 먼저 바꾼 사람이 있어 아무것도 저장하지 않았어요. 최신 편성판을 다시 불러왔어요.")}
       </p>
       <ul className="event-groups__conflict-list" aria-label="먼저 바뀐 사람">
         {report.items.map((item) => (
