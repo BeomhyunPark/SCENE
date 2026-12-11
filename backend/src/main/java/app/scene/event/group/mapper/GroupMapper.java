@@ -27,6 +27,8 @@ public interface GroupMapper {
 
   int updateGroupName(GroupParam param);
 
+  int parkGroupName(GroupParam param);
+
   int bumpGroupVersion(GroupParam param);
 
   int updateSortOrder(GroupParam param);

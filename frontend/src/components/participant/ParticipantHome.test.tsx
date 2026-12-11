@@ -245,7 +245,7 @@ describe("participant home on the mock server", () => {
     // A local event with no type turns only 일정·공지 on; groups appear once published.
     expect(tabNames()).toEqual(["홈", "일정", "공지", "내 정보"]);
 
-    const created = createGroup(EVENT, owner, { name: "3조" });
+    const created = createGroup(EVENT, owner, { name: "1조" });
     if (!("group" in created)) throw new Error("group");
     assign(EVENT, owner, { changes: [{ participantId: issued.participantId, fromGroupId: null, toGroupId: created.group.groupId }] });
     const board = readBoard(EVENT, owner);
@@ -256,7 +256,7 @@ describe("participant home on the mock server", () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     const card = await screen.findByRole("region", { name: "내 조" });
-    expect(await within(card).findByText("3조")).toBeInTheDocument();
+    expect(await within(card).findByText("1조")).toBeInTheDocument();
     expect(tabNames()).toEqual(["홈", "일정", "공지", "내 조", "내 정보"]);
   });
 });

@@ -76,7 +76,7 @@ describe("event owner adds organization members (#363)", () => {
     const section = await addSection();
     const role = await within(section).findByLabelText("역할");
     expect(role).toHaveAccessibleDescription(
-      "Manager: 행사 시작·종료와 운영 멤버 관리만 빼고 모두 할 수 있어요 · Staff: 체크인과 보기만 할 수 있어요",
+      "Manager: 행사 시작·종료, 운영 멤버 관리, 같은 조 피하기만 빼고 모두 할 수 있어요 · Staff: 체크인과 보기만 할 수 있어요",
     );
   });
 

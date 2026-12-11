@@ -28,6 +28,7 @@ final class EventPurge {
           "checkins",
           "group_assignment_logs",
           "group_assignments",
+          "group_separations",
           "groups",
           "group_boards",
           "group_publications",

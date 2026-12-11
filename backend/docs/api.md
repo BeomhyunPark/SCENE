@@ -966,9 +966,9 @@ curl -sS \
 
 등록된 권한 키는 이 이름뿐이다. 여기 없는 문자열은 `UNKNOWN_PERMISSION`이다.
 
-`EVENT_UPDATE`, `EVENT_USER_READ`, `PARTICIPANT_READ`, `PARTICIPANT_CONTACT_READ`, `PARTICIPANT_WRITE`, `FORM_WRITE`, `APPLICATION_READ`, `APPLICATION_MANAGE`, `TASK_WRITE`, `SCHEDULE_WRITE`, `NOTICE_WRITE`, `FINANCE_READ`, `FINANCE_WRITE`, `GROUP_WRITE`, `ROOM_WRITE`, `RIDE_WRITE`, `CLASS_WRITE`, `CHECKIN_WRITE`, `MISSION_WRITE`, `GUARDIAN_WRITE`, `GUARDIAN_CONTACT_READ`, `PRIVACY_LOG_READ`, `AUDIT_LOG_READ`, `DATA_EXPORT`, `EVENT_READ`, `EVENT_LIFECYCLE`, `EVENT_USER_MANAGE`.
+`EVENT_UPDATE`, `EVENT_USER_READ`, `PARTICIPANT_READ`, `PARTICIPANT_CONTACT_READ`, `PARTICIPANT_WRITE`, `FORM_WRITE`, `APPLICATION_READ`, `APPLICATION_MANAGE`, `TASK_WRITE`, `SCHEDULE_WRITE`, `NOTICE_WRITE`, `FINANCE_READ`, `FINANCE_WRITE`, `GROUP_WRITE`, `ROOM_WRITE`, `RIDE_WRITE`, `CLASS_WRITE`, `CHECKIN_WRITE`, `MISSION_WRITE`, `GUARDIAN_WRITE`, `GUARDIAN_CONTACT_READ`, `PRIVACY_LOG_READ`, `AUDIT_LOG_READ`, `DATA_EXPORT`, `EVENT_READ`, `EVENT_LIFECYCLE`, `EVENT_USER_MANAGE`, `GROUP_SEPARATION_MANAGE`.
 
-`OWNER`는 이 키를 모두 기본으로 가진다. `MANAGER`의 기본은 이 키 전부에서 OWNER 전용 키 `EVENT_LIFECYCLE`·`EVENT_USER_MANAGE`만 뺀 것이다(조 편성, 참가자 정보 수정, 연락처 보기, 명단 내려받기, 신청서·행사 정보 고치기 포함). 키가 새로 생기면 MANAGER도 기본으로 갖는다. `STAFF`의 기본은 `EVENT_READ`, `CHECKIN_WRITE`다(DEC-071, DEC-079 Follow-up 2026-11-20). STAFF의 그 밖의 키는 행사 `OWNER`가 사람별 `GRANT`로 주고, 특정 MANAGER에게서 빼려면 `REVOKE`한다. 기본값은 계산값이라 바뀌면 모든 행사의 기존 운영자에게 바로 적용된다. 저장된 `REVOKE`는 그대로 남는다. 일정·공지 API는 아직 없어서 `SCHEDULE_WRITE`·`NOTICE_WRITE`로 열리는 경로는 지금 없다. 키가 있다고 그 업무의 API가 열려 있는 것은 아니다. 지금 HTTP가 `PermissionEvaluator`로 보는 키는 `EVENT_READ`, `EVENT_UPDATE`, `FORM_WRITE`, `TASK_WRITE`, `CHECKIN_WRITE`, `DATA_EXPORT`, `EVENT_USER_MANAGE`다. 신청자 CSV는 `DATA_EXPORT`다. 행사 이름 변경은 `EVENT_UPDATE`다. 신청서 쓰기는 `FORM_WRITE`다. 신청 읽기는 `APPLICATION_READ`가 아니라 `EVENT_READ`다. 행사 상태 변경은 그 키 대신 행사 역할 `OWNER`와 공간 역할 `OWNER`를 본다. `EVENT_LIFECYCLE`은 소유자 전용이라 다른 역할에 `GRANT`되지 않는다.
+`OWNER`는 이 키를 모두 기본으로 가진다. `MANAGER`의 기본은 이 키 전부에서 OWNER 전용 키 `EVENT_LIFECYCLE`·`EVENT_USER_MANAGE`와 부여 전용 키 `GROUP_SEPARATION_MANAGE`를 뺀 것이다(조 편성, 참가자 정보 수정, 연락처 보기, 명단 내려받기, 신청서·행사 정보 고치기 포함). 키가 새로 생기면 `grantOnly()`가 아닌 한 MANAGER도 기본으로 갖는다. 부여 전용 키(DEC-125)는 OWNER만 기본으로 갖고, 다른 운영자는 행사 `OWNER`의 사람별 `GRANT`로만 받는다. OWNER 전용 키와 달리 `GRANT`할 수 있다. `STAFF`의 기본은 `EVENT_READ`, `CHECKIN_WRITE`다(DEC-071, DEC-079 Follow-up 2026-11-20). STAFF의 그 밖의 키는 행사 `OWNER`가 사람별 `GRANT`로 주고, 특정 MANAGER에게서 빼려면 `REVOKE`한다. 기본값은 계산값이라 바뀌면 모든 행사의 기존 운영자에게 바로 적용된다. 저장된 `REVOKE`는 그대로 남는다. 일정·공지 API는 아직 없어서 `SCHEDULE_WRITE`·`NOTICE_WRITE`로 열리는 경로는 지금 없다. 키가 있다고 그 업무의 API가 열려 있는 것은 아니다. 지금 HTTP가 `PermissionEvaluator`로 보는 키는 `EVENT_READ`, `EVENT_UPDATE`, `FORM_WRITE`, `TASK_WRITE`, `CHECKIN_WRITE`, `DATA_EXPORT`, `EVENT_USER_MANAGE`다. 신청자 CSV는 `DATA_EXPORT`다. 행사 이름 변경은 `EVENT_UPDATE`다. 신청서 쓰기는 `FORM_WRITE`다. 신청 읽기는 `APPLICATION_READ`가 아니라 `EVENT_READ`다. 행사 상태 변경은 그 키 대신 행사 역할 `OWNER`와 공간 역할 `OWNER`를 본다. `EVENT_LIFECYCLE`은 소유자 전용이라 다른 역할에 `GRANT`되지 않는다.
 
 ### `GET /api/v1/operator/events/{eventId}/operators`
 
@@ -2682,12 +2682,57 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 { "placed": 186, "method": "AI", "boardVersion": 8 }
 ```
 
+`GROUP_SEPARATION_MANAGE`가 있으면 `"apartTogether": 0`이 더해진다(아래).
+
 - 미배정 활성 참가자를 모두 조에 넣어 작업본에 쓴다. 조장·이미 배정된 사람·조 이름·순서는 바꾸지 않는다. 공개는 하지 않는다(`POST …/groups/publish`는 그대로).
 - `method`: `AI`(모델 결과를 코드가 검사·인원 보정), `RULE`(키 없음·하루 상한·시간 초과 20초·모델 오류·잘못된 결과·미배정 400명 초과 때 코드 분배), `NONE`(미배정 0명, 쓴 것 없음).
 - 판정 순서: `404`·`403 FORBIDDEN`(`GROUP_WRITE`) → `409 EVENT_ENDED`·`EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`expectedBoardVersion`) → `409 CONCURRENT_MODIFICATION`(`boardVersion`; 편성판이 바뀜) → `409 INVALID_STATE_TRANSITION`(`reason: GROUP_LEADER_MISSING`; 조가 없거나 조장이 빈 조가 있음) → 모델 또는 코드 분배 → 쓰기 직전 같은 `409 CONCURRENT_MODIFICATION`.
 - 밖으로 가는 것: 요청마다 새로 매긴 임시 번호(`P1`…)와 성별(남·여·모름), 또래 코드(`Y1`…, 실제 또래 글자 아님), 새가족 여부, 참석 구간. 조는 번호(1…)와 조장의 같은 속성. 이름·전화·신청 답·운영 메모·중그룹·셀·id·조 이름은 가지 않는다.
 - 결과 검사: 없는 번호·없는 조 번호·중복·누락이 하나라도 있으면 그 결과를 버리고 코드 분배를 쓴다. 조원 수(조장·기존 조원 포함) 차이가 1보다 크면 이번에 넣은 사람을 옮겨 맞춘다.
 - 이동마다 `group_assignment_logs`(`MOVE`)가 남고 `boardVersion`이 한 번 오른다. audit는 없다. 하루 상한은 공지 다듬기와 같은 설정값으로 기능(`GROUP_AUTO`)별로 센다. 로그에는 행사 id·방식·대체 이유·넣은 수·토큰 수·시간만 남는다.
+- 같은 조 피하기([DEC-125](../../docs/product/PRODUCT_DECISIONS.md)): 누가 누르든 저장된 짝을 피한다. 둘 다 미배정이면 두 임시 번호를 `<apart>`로, 한 사람이 이미 조에 있으면 남은 사람의 번호와 그 조 번호를 `<away>`로 보낸다. 결과에 남은 겹침은 코드가 옮겨 풀고, 코드 분배와 인원 보정도 겹침을 만들지 않는다. 피할 곳이 없으면 그대로 두며, 그때 인원 차이가 1보다 클 수 있다.
+- 조장·부조장과의 짝(DEC-125 §2-1)은 반드시 지킨다: 짝이 조장 또는 부조장인 조에는 그 사람을 넣지 않고, 갈 조가 없으면 미배정으로 남긴다(모델에도 보내지 않는다). 그런 사람만 남아 넣을 사람이 없으면 `placed: 0`, `method: RULE`.
+- `apartTogether`(정수)와 `apartLeft`(정수, 조장·부조장과의 짝 때문에 미배정으로 남긴 수)는 `GROUP_SEPARATION_MANAGE`가 있는 운영자에게만 온다. `apartTogether`는 이번 실행 뒤 같은 조에 남은 짝 수. 다른 운영자에게는 필드 자체가 없고, `method`·`placed`·로그도 짝이 없을 때와 같은 모양이다.
+
+## 같은 조 피하기
+
+[DEC-125](../../docs/product/PRODUCT_DECISIONS.md), #1104. 운영자 세션 쿠키, 쓰기는 CSRF. 컨트롤러는 `event/group/separation/GroupSeparationController`다. 세 경로 모두 effective `GROUP_SEPARATION_MANAGE`(행사 `OWNER` 기본, 다른 운영자는 `OWNER`의 사람별 `GRANT`)가 필요하다. 공간 `OWNER`·`ADMIN`도 이 키 없이는 읽지 못한다. 사유·메모·분류는 받지도 저장하지도 않는다. audit·편성 이력·서버 로그를 남기지 않는다. 손으로 옮기는 편성 쓰기(`POST …/group-assignments` 등)는 짝을 보지 않는다.
+
+판정 순서: `404`·`403 NOT_A_MEMBER`(행사 열기) → `403 FORBIDDEN`(키 없음) → `400 VALIDATION_FAILED` → `409 EVENT_ENDED`·`EVENT_ARCHIVED`(쓰기) → `404 RESOURCE_NOT_FOUND`(대상) → `409 CONFLICT`(이미 있는 짝).
+
+### `GET /api/v1/operator/events/{eventId}/group-separations`
+
+```json
+{
+  "items": [
+    {
+      "separationId": "…",
+      "people": [
+        { "participantId": "…", "name": "김하나", "groupId": "…", "groupName": "3조" },
+        { "participantId": "…", "name": "이두리", "groupId": null, "groupName": null }
+      ],
+      "together": false
+    }
+  ]
+}
+```
+
+- 두 사람 모두 신청이 `SUBMITTED`인 짝만, 만든 순서로. `together`는 작업본에서 지금 같은 조인지다.
+
+### `POST /api/v1/operator/events/{eventId}/group-separations`
+
+```json
+{ "participantIds": ["…", "…"] }
+```
+
+- `201`, 본문은 위 항목 하나. 서로 다른 두 id가 아니면 `400`(`field: participantIds`), 행사의 활성 참가자가 아니면 `404`, 순서와 관계없이 같은 짝이 있으면 `409 CONFLICT`.
+
+### `DELETE /api/v1/operator/events/{eventId}/group-separations/{separationId}`
+
+- `204`. 없으면 `404`.
+- `PUT …/groups/{groupId}/leaders`는 요청한 사람이 이 키를 가졌을 때만, 결과 조장·부조장이 짝이면 `400 VALIDATION_FAILED`(`reason: NOT_ALLOWED_TOGETHER`, `errors[0].field`는 `deputyIds`, `deputyIds`가 없으면 `participantIds`)로 아무것도 쓰지 않는다. 키가 없는 사람의 요청은 짝을 보지 않고 짝이 없을 때와 같은 응답이다. 조장·부조장이 그대로인 요청은 막지 않는다.
+- 편성판 경고(DEC-125 §2-2)는 화면이 이 목록과 `group-board` 배치로 계산한다. `group-board` 응답에는 짝 정보가 없다.
+- 신청 취소(`…/withdraw`, 참가자 취소 포함)는 그 사람의 짝을 지운다. 되살려도 돌아오지 않는다. 개인정보 삭제(DEC-113)와 행사 완전 삭제도 지운다.
 
 ## 회고 초안
 
@@ -3476,15 +3521,23 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 - 그 행사의 활성 참가자(`SUBMITTED` 신청이 있는 사람)가 아니면 `404 RESOURCE_NOT_FOUND`다. 취소된 사람도 404다.
 - 전화를 보내면 `APPLICANT_CONTACTS_VIEWED` 감사 기록 한 줄(`{"count": 1, "participantId": "…"}`)을 같은 트랜잭션에 쓴다. 전화가 없거나 403·404면 쓰지 않는다. 신청 상세와 달리 신청을 "본 것"으로 표시하지 않는다(참가 현황의 "수정됨"은 신청 상세를 열 때만 사라진다, #844).
 
+#### 조 번호는 자리를 따른다 ([#1098](https://github.com/BeomhyunPark/SCENE/issues/1098), DEC-112 §2 2026-12-11)
+
+- **기본 이름**은 정확히 `N조`(N은 1 이상, 앞자리 0·공백 없음)인 이름이다. 기본 이름 조는 편성판 자리 번호(`sortOrder`, 그다음 id 순으로 1부터)를 이름으로 갖는다. 운영자가 직접 지은 이름(`찬양팀`, `청년1팀`, `01조`)은 그대로 두고 자리만 센다. 예: `1조`, `찬양팀`, `3조`.
+- 서버는 조 추가·이름 바꾸기·삭제·순서 변경·조장 임명(조 생성)의 같은 트랜잭션에서 기본 이름 조를 자리 번호로 다시 붙여 저장한다. 1~5조에서 3조를 지우면 4조·5조가 3조·4조가 된다. 2조와 3조 자리를 바꾸면 이름은 자리에 남고 조원·조장이 바뀐다. 2조를 4조 뒤로 옮기면 그 조가 4조가 되고 3조·4조였던 조가 2조·3조가 된다.
+- 이름이 바뀐 조는 이름 바꾸기처럼 `version`이 오른다. 이름 중복 키를 피하려고 바뀌는 조는 같은 트랜잭션 안에서 `#<조 id>` 임시 이름을 거친다(응답·편성판에는 보이지 않는다).
+- 조 `id`는 그대로라 배정·조장·이력은 조를 따라간다. 공개본은 다시 공개할 때까지 예전 이름이고, 이름이 바뀐 조는 `publication.groupChanges`에 센다(조를 옮긴 사람이 없으면 `changedParticipantCount`는 그대로다).
+- 이 규칙 전에 저장된 편성판(예: `1조`, `2조`, `4조`)은 다음 쓰기(위 다섯 가지) 때 맞춰진다. 읽기(`GET …/group-board`)는 쓰지 않는다.
+
 ### `POST /api/v1/operator/events/{eventId}/groups`
 
-본문은 `{ "name": "1조" }`다. `name`은 앞뒤 공백을 자르고 1–50자다. 아니면 `400 VALIDATION_FAILED`(필드 `name`). 같은 행사에 같은 이름의 조가 있으면 `409 CONFLICT`다. 조는 맨 뒤에 붙는다. 행사당 조는 100개까지(잠정)이고 넘으면 `409 CONFLICT`다.
+본문은 `{ "name": "1조" }`다. `name`은 앞뒤 공백을 자르고 1–50자다. 아니면 `400 VALIDATION_FAILED`(필드 `name`). 기본 이름(`N조`)이면 N과 상관없이 맨 뒤 자리 번호로 만든다("조 추가"는 다음 번호를 보낸다). 직접 지은 이름이 같은 행사의 다른 조에 있으면 `409 CONFLICT`다. 조는 맨 뒤에 붙는다. 행사당 조는 100개까지(잠정)이고 넘으면 `409 CONFLICT`다.
 
 `201` 본문은 `{ "group": { 조 객체 }, "boardVersion" }`다.
 
 ### `PATCH /api/v1/operator/events/{eventId}/groups/{groupId}`
 
-본문은 `{ "name": "…", "expectedVersion": 3 }`다. `expectedVersion`이 없으면 `400`(필드 `expectedVersion`). 그 행사의 조가 아니면 `404 RESOURCE_NOT_FOUND`. 조 `version`이 다르면 `409 CONCURRENT_MODIFICATION`이고 확장 필드 `version`이 지금 값이다. 같은 이름이 다른 조에 있으면 `409 CONFLICT`. 이름이 그대로면 아무것도 바꾸지 않고 `200`이다.
+본문은 `{ "name": "…", "expectedVersion": 3 }`다. `expectedVersion`이 없으면 `400`(필드 `expectedVersion`). 그 행사의 조가 아니면 `404 RESOURCE_NOT_FOUND`. 조 `version`이 다르면 `409 CONCURRENT_MODIFICATION`이고 확장 필드 `version`이 지금 값이다. 기본 이름(`N조`)을 보내면 그 조의 자리 번호가 이름이 된다(`찬양팀`을 `9조`로 고쳐도 둘째 자리면 `2조`). 같은 이름이 다른 조에 있으면 `409 CONFLICT`. 이름이 그대로면 아무것도 바꾸지 않고 `200`이다. 응답 `group.name`이 저장된 이름이다.
 
 `200` 본문은 `{ "group", "boardVersion" }`다.
 
@@ -3492,11 +3545,11 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 조원(철회자 포함)은 미배정이 되고 조장 표시가 풀린다. 사람마다 이력을 남긴다. 버전·없음 처리는 `PATCH`와 같다.
 
-`200` 본문은 `{ "unassignedCount": 9, "boardVersion": 44 }`다. `unassignedCount`는 이 삭제로 미배정이 된 사람 수(철회자 포함)다. 편성판 전체의 미배정 수가 아니다. `expectedVersion`이 없거나 0 이상 정수가 아니면 `400`(필드 `expectedVersion`)이다. 지난 공개본은 그대로라, 다시 공개하기 전까지 참가자는 이 조를 계속 본다.
+`200` 본문은 `{ "unassignedCount": 9, "boardVersion": 44 }`다. `unassignedCount`는 이 삭제로 미배정이 된 사람 수(철회자 포함)다. 편성판 전체의 미배정 수가 아니다. `expectedVersion`이 없거나 0 이상 정수가 아니면 `400`(필드 `expectedVersion`)이다. 뒤의 기본 이름 조는 번호가 하나씩 당겨진다(위 "조 번호는 자리를 따른다"). 지난 공개본은 그대로라, 다시 공개하기 전까지 참가자는 이 조와 예전 번호를 계속 본다.
 
 ### `PUT /api/v1/operator/events/{eventId}/groups/order`
 
-본문은 `{ "groupIds": ["…", "…"] }`다. 그 행사의 조 전체를 정확히 한 번씩 담아야 한다. 빠지거나 더하거나 겹치면 `409 CONFLICT`이고, 화면은 편성판을 다시 읽는다. 순서가 그대로면 `boardVersion`을 올리지 않는다. `200` 본문은 `{ "boardVersion" }`다.
+본문은 `{ "groupIds": ["…", "…"] }`다. 그 행사의 조 전체를 정확히 한 번씩 담아야 한다. 빠지거나 더하거나 겹치면 `409 CONFLICT`이고, 화면은 편성판을 다시 읽는다. 순서가 그대로면 `boardVersion`을 올리지 않는다. 기본 이름 조는 새 자리 번호로 이름이 바뀐다(이름은 자리에 남고 조원이 바뀌어 보인다). `200` 본문은 `{ "boardVersion" }`다.
 
 ### `POST /api/v1/operator/events/{eventId}/group-assignments`
 
@@ -3540,7 +3593,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 - `participantIds`는 1–100명이고 겹치면 `400 VALIDATION_FAILED`(필드 `participantIds`). `expectedBoardVersion`이 없거나 0 이상 정수가 아니면 `400`(필드 `expectedBoardVersion`).
 - 판정 순서: `404`·`403`(`GROUP_WRITE`) → `409 EVENT_ENDED`·`EVENT_ARCHIVED` → `400` → `409 CONCURRENT_MODIFICATION`(`boardVersion`; 편성판이 바뀜) → `404 RESOURCE_NOT_FOUND`(그 행사의 참가자가 아님) → `409 INVALID_STATE_TRANSITION`(`reason: APPLICATION_NOT_SUBMITTED`, `participantIds`) → `409 CONFLICT`(`reason: ALREADY_LEADER`, `participantIds`; 이미 어느 조의 조장) → `409 CONFLICT`(`reason: GROUPS_MAX`; 조가 100개를 넘게 됨). 하나라도 걸리면 아무것도 만들지 않는다.
-- 사람마다 조를 맨 뒤에 하나 만들고, 그 사람을 첫 조원(`position` 0)·조장으로 넣는다. 이름은 "N조"이고 N은 쓰이지 않는 가장 작은 수(1부터)다. 기존 이름은 바꾸지 않고, 고친 이름은 무시한다(예: "1조"·"청년부"가 있으면 "2조"부터, 1~15조에서 8조가 없으면 "8조" 다음 "16조"). 요청 순서대로 만든다.
+- 사람마다 조를 맨 뒤에 하나 만들고, 그 사람을 첫 조원(`position` 0)·조장으로 넣는다. 이름은 그 조의 자리 번호 "N조"다(예: "1조"·"청년부"가 있으면 "3조"부터). 요청 순서대로 만든다. 같은 요청에서 기존 기본 이름 조도 자리 번호로 맞춘다.
 - 다른 조에 있던 사람은 그 조에서 빠진다(부조장이었으면 표시가 풀리고 그 조 `version`이 오른다). 사람마다 `MOVE`와 `LEADER` 이력을 남긴다.
 - `boardVersion`은 요청 하나에 1 오른다. 새 조의 `version`은 1이다.
 
@@ -3555,6 +3608,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 - 버전 처리는 조 `PATCH`와 같다.
 - 조장이 그 조의 조원이 아니면 그 조의 **맨 앞**으로 옮겨 온다(`MOVE` 이력, 떠난 조에서 부조장이었으면 표시가 풀린다). 그 행사의 참가자가 아니면 `404`, 신청이 없으면 `409 INVALID_STATE_TRANSITION`(`reason: APPLICATION_NOT_SUBMITTED`), 다른 조의 조장이면 `409 CONFLICT`(`reason: ALREADY_LEADER`)다. 그 조에 남은 철회자를 조장으로 고르면 `409 CONFLICT`(`reason: LEADER_NOT_MEMBER`).
 - 부조장은 그 조의 활성 조원이어야 한다. 아니면 `409 CONFLICT`(`reason: DEPUTY_NOT_MEMBER`, `participantIds`).
+- 요청한 사람이 `GROUP_SEPARATION_MANAGE`를 가졌고 결과 조장과 부조장이 "같은 조 피하기" 짝이면 `400 VALIDATION_FAILED`(`reason: NOT_ALLOWED_TOGETHER`)이고 아무것도 쓰지 않는다. 키가 없는 사람은 짝이 없을 때와 똑같이 저장된다([DEC-125](../../docs/product/PRODUCT_DECISIONS.md) §2-1, 아래 "같은 조 피하기").
 - 다른 사람을 보내면 기존 조장·부조장은 같은 요청에서 풀린다. DB에도 조당 조장 1명·부조장 1명 색인과 "조장이면서 부조장" 금지 제약이 있다. 둘 다 그대로면 아무것도 바꾸지 않는다.
 
 `200` 본문은 `{ "group", "leaderIds": ["…"], "deputyIds": ["…"], "boardVersion" }`다. 두 배열은 0–1개다. 표시가 바뀐 사람마다 이력을 남긴다(풀린 사람 먼저, 원인 `LEADER`·`DEPUTY`).

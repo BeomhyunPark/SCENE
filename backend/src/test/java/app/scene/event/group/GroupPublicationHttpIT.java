@@ -1,6 +1,7 @@
 package app.scene.event.group;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -75,6 +76,34 @@ class GroupPublicationHttpIT {
                 context.getBean(SessionRepositoryFilter.class))
             .apply(SecurityMockMvcConfigurers.springSecurity())
             .build();
+  }
+
+  @Test
+  void renumberedGroupsCountAsGroupChangesAndParticipantsSeeTheNewNumberAfterPublishing()
+      throws Exception {
+    World w = world();
+    Person lead = w.participant("가조장", "010-2300-0001", "94");
+    createGroup(w, "1조");
+    String g2 = createGroup(w, "2조");
+    String g3 = createGroup(w, "3조");
+    assign(w, change(lead.id, null, g3));
+    ok(leaders(w, g3, 0, lead.id));
+    publish(w, boardVersion(w), false);
+    assertThat(myGroup(lead).get("group").get("name").asString()).isEqualTo("3조");
+
+    // Deleting 2조 renames 3조 to 2조: one deleted and one renamed group, nobody changed groups.
+    ok(write(delete(groupPath(w, g2) + "?expectedVersion=0"), w.owner, null));
+    JsonNode diff = board(w).get("publication");
+    assertThat(diff.get("groupChanges").asLong()).isEqualTo(2);
+    assertThat(diff.get("changedParticipantCount").asLong()).isZero();
+    assertThat(diff.get("hasUnpublishedChanges").asBoolean()).isTrue();
+    // The participant keeps the published name until the next publication.
+    assertThat(myGroup(lead).get("group").get("name").asString()).isEqualTo("3조");
+    assertThat(groupNames(published(w))).containsExactly("1조", "2조", "3조");
+
+    publish(w, boardVersion(w), false);
+    assertThat(myGroup(lead).get("group").get("name").asString()).isEqualTo("2조");
+    assertThat(groupNames(published(w))).containsExactly("1조", "2조");
   }
 
   @Test

@@ -104,7 +104,7 @@ class OperatorPermissionHttpIT {
     Cookie owner = login(fx.ownerId);
     List<String> managerDefaults =
         Arrays.stream(Permission.values())
-            .filter(permission -> !permission.ownerOnly())
+            .filter(permission -> !permission.ownerOnly() && !permission.grantOnly())
             .map(Permission::name)
             .sorted()
             .toList();
@@ -135,6 +135,19 @@ class OperatorPermissionHttpIT {
     assertThat(body.get("roleDefaults").toString()).doesNotContain("GROUP_WRITE");
     assertThat(body.get("overrides").get("grants").get(0).asString()).isEqualTo("GROUP_WRITE");
     assertThat(body.get("effective").toString()).contains("GROUP_WRITE", "CHECKIN_WRITE");
+
+    // DEC-125: not a MANAGER default, so the OWNER's GRANT is stored and applies.
+    assertThat(managerBody.get("effective").toString()).doesNotContain("GROUP_SEPARATION_MANAGE");
+    JsonNode granted =
+        json.readTree(
+            putOk(
+                fx,
+                owner,
+                fx.managerId,
+                "{\"grants\":[\"GROUP_SEPARATION_MANAGE\"],\"revokes\":[]}"));
+    assertThat(granted.get("overrides").get("grants").get(0).asString())
+        .isEqualTo("GROUP_SEPARATION_MANAGE");
+    assertThat(granted.get("effective").toString()).contains("GROUP_SEPARATION_MANAGE");
   }
 
   /** #39 rows 16 and 17. */

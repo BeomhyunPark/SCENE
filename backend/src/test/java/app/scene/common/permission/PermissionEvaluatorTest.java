@@ -27,6 +27,7 @@ class PermissionEvaluatorTest {
     EnumSet<Permission> expected = EnumSet.allOf(Permission.class);
     expected.remove(Permission.EVENT_LIFECYCLE);
     expected.remove(Permission.EVENT_USER_MANAGE);
+    expected.remove(Permission.GROUP_SEPARATION_MANAGE);
     assertThat(RoleDefaults.of("MANAGER")).containsExactlyInAnyOrderElementsOf(expected);
     assertThat(RoleDefaults.of("MANAGER"))
         .contains(
@@ -46,7 +47,25 @@ class PermissionEvaluatorTest {
   @Test
   void managerDefaultFollowsEveryNonOwnerOnlyKey() {
     for (Permission key : Permission.values()) {
-      assertThat(RoleDefaults.of("MANAGER").contains(key)).isEqualTo(!key.ownerOnly());
+      assertThat(RoleDefaults.of("MANAGER").contains(key))
+          .isEqualTo(!key.ownerOnly() && !key.grantOnly());
+    }
+  }
+
+  /** DEC-125: OWNER holds it by default; MANAGER and STAFF only through a personal GRANT. */
+  @Test
+  void groupSeparationIsOwnerDefaultAndGrantableButNotOwnerOnly() {
+    Permission key = Permission.GROUP_SEPARATION_MANAGE;
+    assertThat(key.grantOnly()).isTrue();
+    assertThat(key.ownerOnly()).isFalse();
+    assertThat(PermissionEvaluator.allows(key, "OWNER", false, null)).isTrue();
+    assertThat(PermissionEvaluator.allows(key, "OWNER", true, null)).isFalse();
+    assertThat(PermissionEvaluator.allows(key, "MANAGER", false, null)).isFalse();
+    assertThat(PermissionEvaluator.allows(key, "MANAGER", false, "GRANT")).isTrue();
+    assertThat(PermissionEvaluator.allows(key, "STAFF", false, null)).isFalse();
+    assertThat(PermissionEvaluator.allows(key, "STAFF", false, "GRANT")).isTrue();
+    for (Permission other : Permission.values()) {
+      assertThat(other.ownerOnly() && other.grantOnly()).isFalse();
     }
   }
 

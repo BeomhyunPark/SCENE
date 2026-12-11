@@ -1,5 +1,5 @@
 import type { Attendance, AttendanceSlot, BoardParticipant, Group, SlotMeal } from "../api/groups";
-import { compareCohort } from "./cohort";
+import { cohortYear, compareCohort } from "./cohort";
 
 /** Screen-side filters for 조 편성 (DEC-072 §3). The server sends everyone; the screen narrows. */
 export const NO_ANSWER = "__none__";
@@ -142,11 +142,30 @@ export function genderSummary(members: BoardParticipant[], order: Option[]): str
   return parts.join(" · ");
 }
 
+/** ["94 2", "95 1", "응답 없음 1"], ordered by 또래: one item per 또래 so a screen can keep each together. */
+export function cohortItems(members: BoardParticipant[]): string[] {
+  return optionsOf(members, (person) => (person.cohort ? { value: person.cohort, label: person.cohort } : null), true).map(
+    (option) => `${option.label} ${option.count}`,
+  );
+}
+
 /** "94 2 · 95 1 · 응답 없음 1", ordered by 또래. */
 export function cohortSummary(members: BoardParticipant[]): string {
-  return optionsOf(members, (person) => (person.cohort ? { value: person.cohort, label: person.cohort } : null), true)
-    .map((option) => `${option.label} ${option.count}`)
-    .join(" · ");
+  return cohortItems(members).join(" · ");
+}
+
+/**
+ * Average 또래 of the members, as the 또래 label is written: two digits and one decimal ("01.4"). Years are averaged,
+ * so 97 and 01 give 99, not 49. A 또래 that is not a year ("신입") is left out, and nobody with a year gives null.
+ */
+export function cohortAverage(members: BoardParticipant[], now: Date = new Date()): string | null {
+  const years = members
+    .map((person) => (person.cohort ? cohortYear(person.cohort, now) : null))
+    .filter((year): year is number => year !== null);
+  if (years.length === 0) return null;
+  const tenths = Math.round((years.reduce((sum, year) => sum + year, 0) / years.length) * 10);
+  const year = Math.floor(tenths / 10);
+  return `${String(year % 100).padStart(2, "0")}.${tenths % 10}`;
 }
 
 /** Pills on a group card: "전체 참석 4", "부분 참석 1", "집회만 1" (non-zero only). */
@@ -177,15 +196,38 @@ export function groupName(groups: Group[], groupId: string | null, fallback = "�
 }
 
 /**
- * The smallest "N조" (N from 1) not in use, so a deleted middle group is refilled first. Existing names are never
- * renumbered, and renamed groups ("청년1팀") are ignored. The server names appointed leaders' groups the same way
- * (DEC-112 §2).
+ * A default group name: exactly "N조" (N from 1, no leading zero). Only these follow the board position; an operator's
+ * own name ("찬양팀", "청년1팀", "01조") stays as typed but still takes a position (DEC-112 §2, 2026-12-11, #1098).
+ */
+export function isDefaultGroupName(name: string): boolean {
+  return /^[1-9][0-9]{0,8}조$/.test(name);
+}
+
+/** The default name for board position `index` (0-based): "1조", "2조", …. */
+export function positionGroupName(index: number): string {
+  return `${index + 1}조`;
+}
+
+/**
+ * The name "조 추가" sends: the next position, since a new group goes last. The server renumbers default names to the
+ * board position after every delete, reorder, add and rename, so 1조, 2조, 4조 never stays after 3조 is deleted.
  */
 export function nextGroupName(groups: Group[]): string {
-  const taken = new Set(groups.map((group) => group.name));
-  for (let index = 1; ; index += 1) {
-    if (!taken.has(`${index}조`)) return `${index}조`;
-  }
+  return positionGroupName(groups.length);
+}
+
+/**
+ * The groups in board order with every default name set to its position, like the server's renumbering: a deleted
+ * group pulls the later ones forward and a reorder leaves "2조" at the second place. A renamed group's version moves.
+ */
+export function renumberGroups<T extends Group>(groups: T[]): T[] {
+  return [...groups]
+    .sort((a, b) => a.sortOrder - b.sortOrder || (a.groupId < b.groupId ? -1 : a.groupId > b.groupId ? 1 : 0))
+    .map((group, index) =>
+      isDefaultGroupName(group.name) && group.name !== positionGroupName(index)
+        ? { ...group, name: positionGroupName(index), version: group.version + 1 }
+        : group,
+    );
 }
 
 /* ── 참석 칸 (#318, DEC-072 Follow-up #315) ─────────────────────────────────────────────────── */

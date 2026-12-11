@@ -271,12 +271,13 @@ class GroupHttpIT {
     String g3 = createGroup(w, "3조");
     assertThat(board(w).get("groups").get(2).get("sortOrder").asInt()).isEqualTo(2);
 
-    problem(write(post(groupsPath(w)), w.owner, "{\"name\":\"1조\"}"), 409, "CONFLICT");
+    String longName = "{\"name\":\"" + "가".repeat(50) + "\"}";
+    created(write(post(groupsPath(w)), w.owner, longName));
+    problem(write(post(groupsPath(w)), w.owner, longName), 409, "CONFLICT");
     problem(write(post(groupsPath(w)), w.owner, "{\"name\":\"  \"}"), 400, BAD)
         .andExpect(jsonPath("$.errors[0].field").value("name"));
     problem(write(post(groupsPath(w)), w.owner, "{\"name\":\"" + "가".repeat(51) + "\"}"), 400, BAD);
     problem(write(post(groupsPath(w)), w.owner, null), 400, BAD);
-    created(write(post(groupsPath(w)), w.owner, "{\"name\":\"" + "가".repeat(50) + "\"}"));
     assertThat(boardVersion(w)).isEqualTo(4);
 
     JsonNode renamed = json.readTree(ok(rename(w, g1, "첫째 조", 0)));
@@ -287,7 +288,7 @@ class GroupHttpIT {
     JsonNode same = json.readTree(ok(rename(w, g1, "첫째 조", 1)));
     assertThat(same.get("group").get("version").asInt()).isEqualTo(1);
     assertThat(same.get("boardVersion").asLong()).isEqualTo(5);
-    problem(rename(w, g1, "2조", 1), 409, "CONFLICT");
+    problem(rename(w, g1, "가".repeat(50), 1), 409, "CONFLICT");
     problem(write(patch(groupPath(w, g1)), w.owner, "{\"name\":\"x\"}"), 400, BAD)
         .andExpect(jsonPath("$.errors[0].field").value("expectedVersion"));
     problem(rename(w, UUID.randomUUID().toString(), "x", 0), 404, MISSING);
@@ -298,6 +299,8 @@ class GroupHttpIT {
     assertThat(reordered.propertyNames()).containsExactly("boardVersion");
     assertThat(reordered.get("boardVersion").asLong()).isEqualTo(6);
     assertThat(groupIds(board(w))).containsExactly(g3, g1, g2);
+    // Default names stay with the position; "첫째 조" is the operator's own and only counts one.
+    assertThat(names(board(w).get("groups"))).containsExactly("1조", "첫째 조", "3조");
     JsonNode unchanged = json.readTree(ok(write(put(groupsPath(w) + "/order"), w.owner, order)));
     assertThat(unchanged.get("boardVersion").asLong()).isEqualTo(6);
     for (String wrong :
@@ -347,6 +350,7 @@ class GroupHttpIT {
     assertThat(deleted.get("boardVersion").asLong()).isEqualTo(before + 1);
     JsonNode after = board(w);
     assertThat(groupIds(after)).containsExactly(g3, g2);
+    assertThat(names(after.get("groups"))).containsExactly("1조", "2조");
     assertThat(item(after.get("participants"), a).get("groupId").isNull()).isTrue();
     assertThat(item(after.get("participants"), a).get("leader").asBoolean()).isFalse();
     assertThat(after.get("withdrawn").size()).isZero();
@@ -383,6 +387,102 @@ class GroupHttpIT {
           w.ownerId);
     }
     problem(write(post(groupsPath(w)), w.owner, "{\"name\":\"새 조\"}"), 409, "CONFLICT");
+  }
+
+  @Test
+  void groupNumbersFollowTheBoardPositionAfterDeleteAndReorder() throws Exception {
+    World w = world();
+    List<String> ids = new ArrayList<>();
+    for (int i = 1; i <= 5; i++) {
+      ids.add(createGroup(w, i + "조"));
+    }
+    UUID lead = w.participant("가", "010-2100-0001", "94");
+    UUID mate = w.participant("나", "010-2100-0002", "95");
+    assign(w, change(lead, null, ids.get(3)), change(mate, null, ids.get(3)));
+    ok(leaders(w, ids.get(3), 0, lead));
+
+    // Deleting 3조 pulls 4조 and 5조 forward; the members and the leader go with their group.
+    long before = boardVersion(w);
+    ok(write(delete(groupPath(w, ids.get(2)) + "?expectedVersion=0"), w.owner, null));
+    JsonNode afterDelete = board(w);
+    assertThat(afterDelete.get("boardVersion").asLong()).isEqualTo(before + 1);
+    assertThat(names(afterDelete.get("groups"))).containsExactly("1조", "2조", "3조", "4조");
+    assertThat(groupIds(afterDelete))
+        .containsExactly(ids.get(0), ids.get(1), ids.get(3), ids.get(4));
+    assertThat(members(afterDelete, ids.get(3))).containsExactly(lead, mate);
+    assertThat(item(afterDelete.get("participants"), lead).get("leader").asBoolean()).isTrue();
+    // A renumbered group's version moves like a rename, so a stale rename or delete is refused.
+    assertThat(groupVersion(w, ids.get(3))).isEqualTo(2);
+    assertThat(groupVersion(w, ids.get(0))).isZero();
+
+    // Swapping 2조 and 3조: the names stay in place and the people trade.
+    String swap = order(ids.get(0), ids.get(3), ids.get(1), ids.get(4));
+    ok(write(put(groupsPath(w) + "/order"), w.owner, swap));
+    JsonNode swapped = board(w);
+    assertThat(names(swapped.get("groups"))).containsExactly("1조", "2조", "3조", "4조");
+    assertThat(swapped.get("groups").get(1).get("groupId").asString()).isEqualTo(ids.get(3));
+    assertThat(members(swapped, ids.get(3))).containsExactly(lead, mate);
+
+    // Moving 2조 behind 4조: it becomes 4조 and the two between move up to 2조 and 3조.
+    ok(
+        write(
+            put(groupsPath(w) + "/order"),
+            w.owner,
+            order(ids.get(0), ids.get(1), ids.get(4), ids.get(3))));
+    JsonNode moved = board(w);
+    assertThat(names(moved.get("groups"))).containsExactly("1조", "2조", "3조", "4조");
+    assertThat(moved.get("groups").get(3).get("groupId").asString()).isEqualTo(ids.get(3));
+
+    // An operator's own name keeps its text but still counts a position: 1조, 찬양팀, 3조, 4조.
+    JsonNode own = json.readTree(ok(rename(w, ids.get(1), "찬양팀", groupVersion(w, ids.get(1)))));
+    assertThat(own.get("group").get("name").asString()).isEqualTo("찬양팀");
+    ok(
+        write(
+            put(groupsPath(w) + "/order"),
+            w.owner,
+            order(ids.get(0), ids.get(4), ids.get(1), ids.get(3))));
+    assertThat(names(board(w).get("groups"))).containsExactly("1조", "2조", "찬양팀", "4조");
+    ok(
+        write(
+            delete(groupPath(w, ids.get(0)) + "?expectedVersion=" + groupVersion(w, ids.get(0))),
+            w.owner,
+            null));
+    assertThat(names(board(w).get("groups"))).containsExactly("1조", "찬양팀", "3조");
+
+    // Typing any "N조" gives the group back its own position number.
+    JsonNode back = json.readTree(ok(rename(w, ids.get(1), "9조", groupVersion(w, ids.get(1)))));
+    assertThat(back.get("group").get("name").asString()).isEqualTo("2조");
+    // "조 추가" makes the next position; an "N조" sent by an older screen is read the same way.
+    JsonNode added =
+        json.readTree(created(write(post(groupsPath(w)), w.owner, "{\"name\":\"2조\"}")));
+    assertThat(added.get("group").get("name").asString()).isEqualTo("4조");
+    assertThat(names(board(w).get("groups"))).containsExactly("1조", "2조", "3조", "4조");
+  }
+
+  @Test
+  void anOldBoardWithGapsIsNumberedOnItsNextWrite() throws Exception {
+    World w = world();
+    // Groups saved before #1098 kept their names when a middle one was deleted: 1조, 2조, 4조, 5조.
+    for (String name : List.of("1조", "2조", "4조", "5조")) {
+      jdbc.update(
+          """
+          INSERT INTO groups (
+            id, space_id, event_id, name, sort_order, version, created_by, created_at, updated_at)
+          VALUES (?, ?, ?, ?, (SELECT coalesce(max(sort_order) + 1, 0) FROM groups
+            WHERE event_id = ?), 0, ?, now(), now())
+          """,
+          UUID.randomUUID(),
+          w.spaceId,
+          w.eventId,
+          name,
+          w.eventId,
+          w.ownerId);
+    }
+    assertThat(names(board(w).get("groups"))).containsExactly("1조", "2조", "4조", "5조");
+    JsonNode added =
+        json.readTree(created(write(post(groupsPath(w)), w.owner, "{\"name\":\"3조\"}")));
+    assertThat(added.get("group").get("name").asString()).isEqualTo("5조");
+    assertThat(names(board(w).get("groups"))).containsExactly("1조", "2조", "3조", "4조", "5조");
   }
 
   @Test
@@ -655,8 +755,8 @@ class GroupHttpIT {
     for (JsonNode group : result.get("groups")) {
       names.add(group.get("name").asString());
     }
-    // Two groups exist ("1조", "청년부"): the smallest unused numbers are taken in order.
-    assertThat(names).containsExactly("2조", "3조", "4조");
+    // Two groups exist ("1조", "청년부"): the new ones take positions 3–5 and their numbers.
+    assertThat(names).containsExactly("3조", "4조", "5조");
 
     JsonNode after = board(w);
     assertThat(after.get("groups").size()).isEqualTo(5);
@@ -1539,6 +1639,10 @@ class GroupHttpIT {
       names.add(item.get("name").asString());
     }
     return names;
+  }
+
+  private static String order(String... groupIds) {
+    return "{\"groupIds\":[\"" + String.join("\",\"", groupIds) + "\"]}";
   }
 
   private static List<String> groupIds(JsonNode board) {
