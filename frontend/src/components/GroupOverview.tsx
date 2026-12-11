@@ -5,6 +5,7 @@ import { leadersFirst } from "./groupMembers";
 import { NamePill, RoleBadge } from "./GroupPerson";
 import { SeparationGroupChip } from "./GroupSeparationWarnings";
 import type { DragItem, DragOver } from "./useBoardDrag";
+import "./GroupOverview.css";
 
 /**
  * 간단히 보기 (#942, #956)의 조 한 칸: 흰 카드에 조 이름(굵게)과 인원·성별(회색), 그 아래 조원 한 줄씩.

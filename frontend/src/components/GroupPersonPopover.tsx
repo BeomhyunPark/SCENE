@@ -7,6 +7,7 @@ import { ApplicantLink } from "./ApplicantLink";
 import { AttendanceBar } from "./GroupAttendance";
 import { ATTENDANCE_LABEL, groupName, slotRunsText } from "./groupBoardView";
 import { CloseIcon } from "./Icon";
+import "./GroupPersonPopover.css";
 
 /**
  * 간단히 보기에서 누른 사람의 인적사항 (#956). Figma 참가자 상세 Drawer(272:953)의 머리(이름 굵게, 또래·성별

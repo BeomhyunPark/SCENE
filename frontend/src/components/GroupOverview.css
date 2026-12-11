@@ -1,0 +1,198 @@
+/* 조 편성 (EventGroups.css에서 옮김): 보기 전환과 간단히 보기 (#942, #956). */
+/* ── 한눈에 보기 (#942) ─────────────────────────────────────────────────────────────────────────
+   조별 카드(기존)와 같은 편성판을 페이지 없이 촘촘한 칸으로 훑는다. 참석은 전체가 아닌 사람에게만 주황 점. */
+.event-groups__board-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+/* 보기 전환: 현장 화면의 전체/조별 명단 탭(event-field__views)과 같은 글자 탭. */
+.event-groups__views {
+  display: flex;
+  gap: 16px;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.event-groups__view {
+  min-height: 40px;
+  margin-bottom: -1px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  cursor: pointer;
+}
+
+.event-groups__view[aria-pressed="true"] {
+  border-bottom-color: var(--color-border-selected);
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
+.event-groups__view:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* 간단히 보기 (#942, #956): 조 열(Figma 272:1053)의 흰 카드·머리 위계를 작게 줄였다. 1440px에서 16개 조가 세 줄. */
+.event-groups__overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-groups__overview-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 1px 2px var(--color-shadow-raised-sm);
+}
+
+.event-groups__overview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid var(--color-border-default);
+  touch-action: pan-y;
+}
+
+.event-groups__overview-head--drag {
+  cursor: grab;
+}
+
+.event-groups__overview-title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m-strong);
+}
+
+.event-groups__overview-size {
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-s);
+}
+
+.event-groups__overview-members {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 4px 6px 6px;
+  list-style: none;
+}
+
+.event-groups__overview-member {
+  position: relative;
+  min-width: 0;
+}
+
+/* 사람 한 줄(조원·미배정 같은 모양): 누르면 인적사항. 배지 → 이름 칸 → 새 → 참석 pill. */
+.event-groups__simple-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 1px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.event-groups__overview-head--drag ~ .event-groups__overview-members .event-groups__simple-person {
+  cursor: grab;
+}
+
+.event-groups__simple-person:hover {
+  background: var(--color-bg-hover-row);
+}
+
+.event-groups__simple-person:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 0;
+}
+
+.event-groups__simple-person .event-groups__role {
+  flex: none;
+}
+
+/* 이름은 자르지 않는다: 칸이 좁으면 줄을 바꾼다. */
+.event-groups__simple-person .event-groups__pill-name {
+  padding: 0;
+}
+
+.event-groups__simple-person .event-groups__pill-name .event-groups__name {
+  overflow: visible;
+  font: var(--scene-body-s);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.event-groups__simple-person .event-groups__newcomer {
+  padding: 0 4px;
+}
+
+.event-groups__simple-attendance {
+  flex: none;
+  padding: 0 5px;
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.event-groups__overview-member.event-groups__member--drop-before::before {
+  top: -2px;
+}
+
+.event-groups__overview-empty {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}
+
+/* 미배정 참가자 (Figma 272:1153 트레이의 제목·흰 칸을 이름만 남겨 줄였다). */
+.event-groups__simple-pool {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.event-groups__simple-pool-title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m-strong);
+}
+
+.event-groups__simple-pool-count {
+  margin-left: 4px;
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}
+
+.event-groups__simple-pool-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-groups__simple-pool-item {
+  padding: 4px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 1px 2px var(--color-shadow-raised-sm);
+}
