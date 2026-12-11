@@ -1,11 +1,9 @@
 import {
   useState,
-  useSyncExternalStore,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { showsUnpublished } from "./boardPublication";
-import { withJosa } from "./josa";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
@@ -28,7 +26,6 @@ import { useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
 import { ButtonGroup } from "./ButtonGroup";
 import { Select } from "./Select";
-import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext } from "./eventFormat";
 import { SlotLegend } from "./GroupAttendance";
@@ -37,7 +34,6 @@ import {
   filterOptions,
   groupName,
   hasAnswerFilter,
-  isDefaultGroupName,
   matchesAnswers,
   matchesFilters,
   membersOf,
@@ -74,6 +70,8 @@ import { useGroupSelection } from "./groupSelection";
 import { useGroupEdits } from "./groupEdits";
 import { useGroupPublish } from "./groupPublish";
 import { dragAnnouncement, useGroupMoves } from "./groupMoves";
+import { useGroupPages } from "./groupPages";
+import { GroupDeleteDialog } from "./GroupDeleteDialog";
 
 /**
  * 조 편성 (#301, DEC-072). Layout follows Figma P16-26 (1325:5129): page head with the 배정·미배정 chip
@@ -166,29 +164,6 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
   );
 }
 
-const PAGE_QUERIES = [
-  { query: "(min-width: 1680px)", size: 5 },
-  { query: "(min-width: 1200px)", size: 4 },
-  { query: "(min-width: 720px)", size: 2 },
-];
-
-function subscribeWidth(callback: () => void) {
-  if (typeof window.matchMedia !== "function") return () => {};
-  const lists = PAGE_QUERIES.map((item) => window.matchMedia(item.query));
-  for (const list of lists) list.addEventListener("change", callback);
-  return () => {
-    for (const list of lists) list.removeEventListener("change", callback);
-  };
-}
-
-/** Groups per carousel page: 5 on a wide window, 4 on desktop as in the design, 2 on tablets, 1 on phones. jsdom has no matchMedia: 4. */
-function usePageSize(): number {
-  return useSyncExternalStore(subscribeWidth, () => {
-    if (typeof window.matchMedia !== "function") return 4;
-    return PAGE_QUERIES.find((item) => window.matchMedia(item.query).matches)?.size ?? 1;
-  });
-}
-
 function Board({
   eventId,
   context,
@@ -219,14 +194,12 @@ function Board({
   const { renaming, setRenaming, deleting, setDeleting, create, rename, remove, shift } = useGroupEdits({ eventId, board, saving });
   const { publishing, setPublishing, publish } = useGroupPublish({ eventId, board, saving });
   const [resetting, setResetting] = useState(false);
-  const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [leaderSheet, setLeaderSheet] = useState(false);
   const [view, setView] = useGroupsView();
   const overview = view === "overview";
   // 간단히 보기에서 이름을 눌러 연 인적사항 (#956). 사람이 편성판에서 사라지면 닫힌다.
   const [personCard, setPersonCard] = useState<{ participantId: string; anchor: HTMLElement } | null>(null);
-  const pageSize = usePageSize();
 
   const blocked = blockedReason(WORDS, board.eventStatus, mayWrite, permissionsPending);
   const editable = !blocked && mayWrite;
@@ -241,19 +214,10 @@ function Board({
   // 초기화의 "조장·부조장은 남기기"가 남기는 사람 수 (DEC-112).
   const leaderCount = people.filter((person) => (person.leader || person.deputy) && person.groupId !== null).length;
 
-  const pages = Math.max(1, Math.ceil(board.groups.length / pageSize));
-  const current = Math.min(page, pages - 1);
-  const shown = board.groups.slice(current * pageSize, current * pageSize + pageSize);
+  const { setPage, pageSize, pages, current, shown } = useGroupPages(board.groups);
   const shownIds = new Set(shown.map((group) => group.groupId));
   const hiddenGroups = board.groups.length - shown.length;
   const hiddenAssigned = people.filter((person) => person.groupId !== null && !shownIds.has(person.groupId)).length;
-
-  // A new group is added at the end; show the page it landed on.
-  const [groupCount, setGroupCount] = useState(board.groups.length);
-  if (board.groups.length !== groupCount) {
-    if (board.groups.length > groupCount) setPage(Math.floor((board.groups.length - 1) / pageSize));
-    setGroupCount(board.groups.length);
-  }
 
   /** 편성 초기화: empties the working copy in one request; the result is one line in the notice slot. */
   async function reset(choice: ResetChoice) {
@@ -765,36 +729,7 @@ function Board({
       ) : null}
 
       {deleting ? (
-        <ConfirmDialog
-          title={`${withJosa(deleting.name, "을/를")} 지울까요?`}
-          onClose={() => setDeleting(null)}
-          dismiss="취소"
-          actions={
-            <>
-              <DialogAction variant="danger" loading={busy} onClick={() => remove(deleting)}>
-                지우기
-              </DialogAction>
-            </>
-          }
-        >
-          <p>
-            {(() => {
-              const count = people.filter((person) => person.groupId === deleting.groupId).length;
-              const at = board.groups.findIndex((group) => group.groupId === deleting.groupId);
-              // Later "N조" groups move up a number (#1098); groups with their own names keep them.
-              const pulled = board.groups.slice(at + 1).some((group) => isDefaultGroupName(group.name));
-              return sentenceLines(
-                [
-                  count > 0 ? `조원 ${count}명은 미배정이 되고 조장·부조장 표시도 풀려요.` : "조원이 없는 조예요.",
-                  pulled ? "뒤의 조는 번호가 하나씩 당겨져요." : "",
-                  "이미 공개한 편성은 다시 공개하기 전까지 그대로 보여요.",
-                ]
-                  .filter(Boolean)
-                  .join(" "),
-              );
-            })()}
-          </p>
-        </ConfirmDialog>
+        <GroupDeleteDialog deleting={deleting} board={board} busy={busy} onClose={() => setDeleting(null)} onDelete={() => remove(deleting)} />
       ) : null}
     </>
   );
