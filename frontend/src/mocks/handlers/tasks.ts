@@ -4,10 +4,13 @@ import { csrfMatches } from "../csrf";
 import { problem } from "../problem";
 import { operatorRequests } from "../operatorStore";
 import {
+  addItem,
   completeTask,
   createTask,
+  deleteItem,
   patchTask,
   removeTask,
+  renameItem,
   reopenTask,
   setChecked,
   taskDetail,
@@ -104,6 +107,40 @@ export const taskHandlers = [
       return HttpResponse.json(updated);
     },
   ),
+
+  // #999 checklist edits.
+  http.post("/api/v1/operator/events/:eventId/tasks/:taskId/items", async ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const body = await readJson(request);
+    operatorRequests.push({ method: "POST", url: new URL(request.url).pathname, body });
+    const added = addItem(String(params.eventId), String(params.taskId), operator.userId, isRecord(body) ? body.label : undefined);
+    if (isFailure(added)) return fail(added);
+    return HttpResponse.json(added, { status: 201 });
+  }),
+
+  http.patch("/api/v1/operator/events/:eventId/tasks/:taskId/items/:itemId", async ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const body = await readJson(request);
+    operatorRequests.push({ method: "PATCH", url: new URL(request.url).pathname, body });
+    const label = isRecord(body) ? body.label : undefined;
+    const renamed = renameItem(String(params.eventId), String(params.taskId), String(params.itemId), operator.userId, label);
+    if (isFailure(renamed)) return fail(renamed);
+    return HttpResponse.json(renamed);
+  }),
+
+  http.delete("/api/v1/operator/events/:eventId/tasks/:taskId/items/:itemId", ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    operatorRequests.push({ method: "DELETE", url: new URL(request.url).pathname });
+    const removed = deleteItem(String(params.eventId), String(params.taskId), String(params.itemId), operator.userId);
+    if (isFailure(removed)) return fail(removed);
+    return HttpResponse.json(removed);
+  }),
 
   http.post("/api/v1/operator/events/:eventId/tasks/:taskId/complete", async ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });

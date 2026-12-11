@@ -27,6 +27,8 @@ export const taskFieldCopy: Record<string, string> = {
   startDate: "시작일을 확인해 주세요.",
   dueDate: "마감일을 확인해 주세요. 시작일이 있으면 마감일도 있어야 하고, 시작일과 같거나 뒤여야 해요.",
   startTime: "시작 시각을 확인해 주세요.",
+  label: "항목 이름을 확인해 주세요. 200자까지 적을 수 있어요.",
+  checklist: "체크리스트는 20개까지 넣을 수 있어요.",
   dueTime: "마감 시각을 확인해 주세요. 같은 날이면 시작 시각과 같거나 뒤여야 해요.",
 };
 

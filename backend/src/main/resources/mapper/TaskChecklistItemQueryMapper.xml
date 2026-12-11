@@ -10,6 +10,19 @@
       AND space_id = #{spaceId} AND event_id = #{eventId}
   </select>
 
+  <select id="findLabel" resultType="java.lang.String">
+    SELECT label
+    FROM task_checklist_items
+    WHERE id = #{itemId} AND task_id = #{taskId}
+      AND space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <select id="nextPosition" resultType="java.lang.Integer">
+    SELECT coalesce(max(position) + 1, 0)::int
+    FROM task_checklist_items
+    WHERE task_id = #{taskId} AND space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
   <select id="findAll" resultType="app.scene.event.task.ChecklistItemRow">
     SELECT i.id, i.label, i.position, i.checked, i.checked_by_user_id,
            u.display_name AS checked_by_display_name, i.checked_at

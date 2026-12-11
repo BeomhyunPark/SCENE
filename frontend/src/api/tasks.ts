@@ -18,6 +18,9 @@ export type TaskOutcome =
   | "ALREADY_DONE"
   | "REOPENED"
   | "ALREADY_OPEN"
+  /** #999 checklist edits. */
+  | "ADDED"
+  | "DELETED"
   | null;
 
 export type ChecklistItem = {
@@ -192,6 +195,29 @@ export function setItemChecked(
     method: "PUT",
     body: { checked },
   });
+}
+
+/** Same limits as {@link createTask}'s `checklist` (DEC-100, #999). */
+export const CHECKLIST_MAX = 20;
+export const CHECKLIST_LABEL_MAX = 200;
+
+/** #999: adds one unchecked item after the last. TASK_WRITE or an assignee; a done task is locked. */
+export function addChecklistItem(eventId: string, taskId: string, label: string): Promise<TaskProgress> {
+  return apiRequest(`/api/v1/operator/events/${eventId}/tasks/${taskId}/items`, {
+    method: "POST",
+    body: { label },
+  });
+}
+
+export function renameChecklistItem(eventId: string, taskId: string, itemId: string, label: string): Promise<TaskProgress> {
+  return apiRequest(`/api/v1/operator/events/${eventId}/tasks/${taskId}/items/${itemId}`, {
+    method: "PATCH",
+    body: { label },
+  });
+}
+
+export function deleteChecklistItem(eventId: string, taskId: string, itemId: string): Promise<TaskProgress> {
+  return apiRequest(`/api/v1/operator/events/${eventId}/tasks/${taskId}/items/${itemId}`, { method: "DELETE" });
 }
 
 export function completeTask(eventId: string, taskId: string, version: number): Promise<TaskProgress> {

@@ -2,6 +2,7 @@ package app.scene.event.task;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -516,6 +517,211 @@ class TaskProgressHttpIT {
         .hasSize(500);
   }
 
+  /**
+   * #999: an assignee without TASK_WRITE adds, renames, and removes items. Add and remove move the
+   * version; a rename does not. Nothing is audited and the status stays.
+   */
+  @Test
+  void assigneeAddsRenamesAndRemovesItems() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    UUID taskId = task(fx, "안내", "TODO", fx.staffId);
+    UUID first = item(fx, taskId, "문구", 3, false);
+    Cookie staff = login(fx.staffId);
+
+    String added = created(addItem(staff, fx.eventId, taskId, "{\"label\":\"  동선  \"}", "req-add"));
+    JsonNode body = json.readTree(added);
+    assertThat(body.get("outcome").asString()).isEqualTo("ADDED");
+    assertThat(body.get("status").asString()).isEqualTo("TODO");
+    assertThat(body.get("version").asInt()).isEqualTo(1);
+    assertThat(body.get("checklist").get("total").asInt()).isEqualTo(2);
+    JsonNode last = body.get("checklist").get("items").get(1);
+    assertThat(last.get("label").asString()).isEqualTo("동선");
+    assertThat(last.get("position").asInt()).isEqualTo(4);
+    assertThat(last.get("checked").asBoolean()).isFalse();
+    UUID second = UUID.fromString(last.get("itemId").asString());
+
+    String renamed =
+        ok(renameItem(staff, fx.eventId, taskId, first, "{\"label\":\"안내 문구\"}", "req-ren"));
+    assertThat(json.readTree(renamed).get("outcome").asString()).isEqualTo("UPDATED");
+    assertThat(json.readTree(renamed).get("version").asInt()).isEqualTo(1);
+    assertThat(json.readTree(renamed).get("checklist").get("items").get(0).get("label").asString())
+        .isEqualTo("안내 문구");
+    String same =
+        ok(renameItem(staff, fx.eventId, taskId, first, "{\"label\":\"안내 문구\"}", "req-same"));
+    assertThat(json.readTree(same).get("outcome").asString()).isEqualTo("NO_CHANGE");
+
+    ok(item(staff, fx.eventId, taskId, second, "{\"checked\":true}", "req-check"));
+    assertThat(taskVersion(taskId)).isEqualTo(2);
+    String removed = ok(deleteItem(staff, fx.eventId, taskId, second, "req-del"));
+    JsonNode afterDelete = json.readTree(removed);
+    assertThat(afterDelete.get("outcome").asString()).isEqualTo("DELETED");
+    assertThat(afterDelete.get("status").asString()).isEqualTo("DOING");
+    assertThat(afterDelete.get("version").asInt()).isEqualTo(3);
+    assertThat(afterDelete.get("checklist").get("done").asInt()).isZero();
+    assertThat(afterDelete.get("checklist").get("total").asInt()).isEqualTo(1);
+    problem(
+        deleteItem(staff, fx.eventId, taskId, second, "req-del-2"),
+        404,
+        "RESOURCE_NOT_FOUND",
+        "req-del-2");
+    problem(
+        renameItem(staff, fx.eventId, taskId, second, "{\"label\":\"x\"}", "req-ren-gone"),
+        404,
+        "RESOURCE_NOT_FOUND",
+        "req-ren-gone");
+
+    // The stale version from before the delete no longer completes the task.
+    problem(
+        complete(staff, fx.eventId, taskId, "{\"version\":2}", "req-old"),
+        409,
+        "TASK_VERSION_CONFLICT",
+        "req-old");
+    assertThat(auditCount(fx, "TASK_ITEM_CHECKED")).isEqualTo(1);
+    assertThat(auditRows(fx)).isEqualTo(1);
+  }
+
+  /** #999: removing the last open item leaves the task open; completing stays a separate step. */
+  @Test
+  void removingTheLastOpenItemDoesNotComplete() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    UUID taskId = task(fx, "업무", "DOING", fx.ownerId);
+    item(fx, taskId, "끝남", 0, true);
+    UUID open = item(fx, taskId, "남음", 1, false);
+    Cookie owner = login(fx.ownerId);
+
+    JsonNode body = json.readTree(ok(deleteItem(owner, fx.eventId, taskId, open, "req-last")));
+    assertThat(body.get("status").asString()).isEqualTo("DOING");
+    assertThat(body.get("checklist").get("done").asInt()).isEqualTo(1);
+    assertThat(body.get("checklist").get("total").asInt()).isEqualTo(1);
+    assertThat(body.get("actions").get("canComplete").asBoolean()).isTrue();
+    assertThat(taskStatus(taskId)).isEqualTo("DOING");
+  }
+
+  @Test
+  void staffWithoutTaskWriteCannotEditAnotherTasksItems() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    UUID taskId = task(fx, "남의 업무", "TODO", fx.managerId);
+    UUID itemId = item(fx, taskId, "확인", 1, false);
+    Cookie staff = login(fx.staffId);
+
+    problem(
+        addItem(staff, fx.eventId, taskId, "{\"label\":\"추가\"}", "req-a"),
+        403,
+        "FORBIDDEN",
+        "req-a");
+    problem(
+        renameItem(staff, fx.eventId, taskId, itemId, "{\"label\":\"바꿈\"}", "req-r"),
+        403,
+        "FORBIDDEN",
+        "req-r");
+    problem(deleteItem(staff, fx.eventId, taskId, itemId, "req-d"), 403, "FORBIDDEN", "req-d");
+    assertThat(itemCount(fx)).isEqualTo(1);
+    assertThat(taskVersion(taskId)).isZero();
+  }
+
+  /** #999 user decision: a done task's items are locked until it is reopened. */
+  @Test
+  void doneCancelledAndArchivedLockTheItems() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    UUID done = task(fx, "완료", "DONE", fx.ownerId);
+    UUID doneItem = item(fx, done, "확인", 0, true);
+    UUID cancelled = task(fx, "취소", "CANCELLED", fx.ownerId);
+    UUID cancelledItem = item(fx, cancelled, "확인", 0, false);
+    Cookie owner = login(fx.ownerId);
+
+    String blocked =
+        problem(
+            addItem(owner, fx.eventId, done, "{\"label\":\"추가\"}", "req-done"),
+            409,
+            "INVALID_TASK_STATE",
+            "req-done");
+    assertThat(json.readTree(blocked).get("reason").asString()).isEqualTo("TASK_DONE");
+    assertThat(json.readTree(blocked).get("task").get("status").asString()).isEqualTo("DONE");
+    problem(
+        renameItem(owner, fx.eventId, done, doneItem, "{\"label\":\"바꿈\"}", "req-done-r"),
+        409,
+        "INVALID_TASK_STATE",
+        "req-done-r");
+    String sameOnDone =
+        ok(renameItem(owner, fx.eventId, done, doneItem, "{\"label\":\"확인\"}", "req-done-s"));
+    assertThat(json.readTree(sameOnDone).get("outcome").asString()).isEqualTo("NO_CHANGE");
+    problem(
+        deleteItem(owner, fx.eventId, done, doneItem, "req-done-d"),
+        409,
+        "INVALID_TASK_STATE",
+        "req-done-d");
+    String cancelledBody =
+        problem(
+            deleteItem(owner, fx.eventId, cancelled, cancelledItem, "req-can"),
+            409,
+            "INVALID_TASK_STATE",
+            "req-can");
+    assertThat(json.readTree(cancelledBody).get("reason").asString()).isEqualTo("TASK_CANCELLED");
+
+    jdbc.update("UPDATE tasks SET status = 'DOING' WHERE id = ?", done);
+    ok(renameItem(owner, fx.eventId, done, doneItem, "{\"label\":\"다시 확인\"}", "req-open"));
+
+    jdbc.update("UPDATE events SET lifecycle_status = 'ARCHIVED' WHERE id = ?", fx.eventId);
+    String archived =
+        problem(
+            addItem(owner, fx.eventId, done, "{\"label\":\"추가\"}", "req-arch"),
+            409,
+            "EVENT_ARCHIVED",
+            "req-arch");
+    assertThat(json.readTree(archived).get("eventStatus").asString()).isEqualTo("ARCHIVED");
+    problem(
+        deleteItem(owner, fx.eventId, done, doneItem, "req-arch-d"),
+        409,
+        "EVENT_ARCHIVED",
+        "req-arch-d");
+    assertThat(itemCount(fx)).isEqualTo(2);
+    assertThat(taskVersion(done)).isZero();
+  }
+
+  @Test
+  void itemLabelsAndCountAreValidated() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    UUID taskId = task(fx, "업무", "TODO", fx.ownerId);
+    UUID itemId = item(fx, taskId, "확인", 0, false);
+    Cookie owner = login(fx.ownerId);
+
+    for (String bad :
+        List.of(
+            "{}",
+            "{\"label\":\"   \"}",
+            "{\"label\":3}",
+            "{\"label\":\"" + "a".repeat(201) + "\"}")) {
+      String body =
+          problem(
+              addItem(owner, fx.eventId, taskId, bad, "req-bad"),
+              400,
+              "VALIDATION_FAILED",
+              "req-bad");
+      assertThat(json.readTree(body).get("errors").get(0).get("field").asString())
+          .isEqualTo("label");
+      problem(
+          renameItem(owner, fx.eventId, taskId, itemId, bad, "req-bad-r"),
+          400,
+          "VALIDATION_FAILED",
+          "req-bad-r");
+    }
+    created(
+        addItem(owner, fx.eventId, taskId, "{\"label\":\"" + "b".repeat(200) + "\"}", "req-200"));
+    for (int i = 2; i < 20; i++) {
+      created(addItem(owner, fx.eventId, taskId, "{\"label\":\"항목 " + i + "\"}", "req-" + i));
+    }
+    String full =
+        problem(
+            addItem(owner, fx.eventId, taskId, "{\"label\":\"21\"}", "req-full"),
+            400,
+            "VALIDATION_FAILED",
+            "req-full");
+    assertThat(json.readTree(full).get("errors").get(0).get("field").asString())
+        .isEqualTo("checklist");
+    assertThat(itemCount(fx)).isEqualTo(20);
+    assertThat(taskVersion(taskId)).isEqualTo(19);
+  }
+
   /** Row 27. A removed item does not attach the task. */
   @Test
   void removedChecklistItemIsNotFound() throws Exception {
@@ -643,6 +849,41 @@ class TaskProgressHttpIT {
         session,
         body,
         requestId);
+  }
+
+  private MockHttpServletRequestBuilder addItem(
+      Cookie session, UUID eventId, UUID taskId, String body, String requestId) {
+    return write(
+        post("/api/v1/operator/events/" + eventId + "/tasks/" + taskId + "/items"),
+        session,
+        body,
+        requestId);
+  }
+
+  private MockHttpServletRequestBuilder renameItem(
+      Cookie session, UUID eventId, UUID taskId, UUID itemId, String body, String requestId) {
+    return write(
+        patch("/api/v1/operator/events/" + eventId + "/tasks/" + taskId + "/items/" + itemId),
+        session,
+        body,
+        requestId);
+  }
+
+  private MockHttpServletRequestBuilder deleteItem(
+      Cookie session, UUID eventId, UUID taskId, UUID itemId, String requestId) {
+    return write(
+        delete("/api/v1/operator/events/" + eventId + "/tasks/" + taskId + "/items/" + itemId),
+        session,
+        "",
+        requestId);
+  }
+
+  private String created(MockHttpServletRequestBuilder request) throws Exception {
+    return mvc.perform(request)
+        .andExpect(status().isCreated())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 
   private MockHttpServletRequestBuilder complete(

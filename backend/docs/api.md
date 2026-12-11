@@ -1027,13 +1027,13 @@ curl -sS \
 
 목록과 상세를 읽는 사람은 행사 `EVENT_READ`, 또는 활성 공간 `OWNER`·`ADMIN`이다. 만들기, 수정, 삭제는 `TASK_WRITE`다. 담당자라는 이유만으로 만들기·수정·삭제는 되지 않는다.
 
-체크, 완료, 다시 열기는 `TASK_WRITE` 또는 그 업무의 담당자 중 한 명이다.
+체크, 완료, 다시 열기와 체크 항목 추가·이름 변경·삭제는 `TASK_WRITE` 또는 그 업무의 담당자 중 한 명이다.
 
 담당자는 주 담당자 한 명과 부담당자 여러 명이다(#834). 응답 `assignees`는 주 담당자를 먼저, 그다음 부담당자를 이름순으로 담은 배열이다(각 `userId`·`displayName`·`primary`). 아무도 없으면 `[]`다. 요청은 `primaryAssigneeUserId`(UUID 또는 `null`)와 `secondaryAssigneeUserIds`(UUID 배열, 최대 20개, 같은 id는 한 번, 주 담당자와 같은 id는 빠진다)다. 부담당자는 주 담당자가 있을 때만 둘 수 있다. 아니면 `400`이고 필드는 `secondaryAssigneeUserIds`다. 운영자가 아닌 id는 그 필드의 `400`이다. 예전의 `assigneeUserId`를 보내면 담당을 조용히 놓치지 않도록 `400`이고 필드는 `primaryAssigneeUserId`다.
 
 주 담당자가 운영자에서 빠지거나 공간을 떠나면 주 담당자 칸만 비고 부담당자는 남는다. 그 업무는 다음에 담당자를 고칠 때 주 담당자를 다시 정해야 부담당자를 바꿀 수 있다.
 
-체크 항목은 업무를 만들 때 `checklist`로만 넣는다(아래 `POST …/tasks`). 만든 뒤에 항목을 더하거나 바꾸는 HTTP는 없다. 항목 행이 없으면 `checklist.total`은 0이고, 0건은 완료 조건의 "모두 체크됨"을 만족한다.
+체크 항목은 업무를 만들 때 `checklist`로 넣고, 만든 뒤에는 [항목 추가·이름 변경·삭제](#post-apiv1operatoreventseventidtaskstaskiditems)로 고친다(#999). 항목 행이 없으면 `checklist.total`은 0이고, 0건은 완료 조건의 "모두 체크됨"을 만족한다.
 
 업무 목록의 `sort`는 받지 않는다. `sort`를 주면 `400`이다. 순서는 `taskId` 오름차순이다. `assignee`와 `status` 필터는 적용하지 않는다. 달력·목록의 날짜·시각 순서는 화면이 정한다.
 
@@ -1176,6 +1176,30 @@ curl -sS \
 `200`은 진행 본문이다. 상세와 같고 `title`은 없다. `outcome`은 `UPDATED` 또는 `NO_CHANGE`다. 값이 원래와 같으면 `NO_CHANGE`이고 `version`은 그대로다. 체크가 바뀌면 `version`이 1 증가한다. `TODO`에서 하나를 체크하면 상태가 `DOING`이 된다. 이미 `DOING`이면 상태는 그대로다. 체크를 해제해도 `DOING`을 `TODO`로 되돌리지는 않는다.
 
 `DONE`이면 `409 INVALID_TASK_STATE`이고 `reason`은 `TASK_DONE`이다. `CANCELLED`이면 `reason`은 `TASK_CANCELLED`다.
+
+### `POST /api/v1/operator/events/{eventId}/tasks/{taskId}/items`
+
+```json
+{ "label": "명단 출력" }
+```
+
+#999. 체크 안 된 항목 하나를 맨 뒤에 더한다. `label`은 필수 문자열이고 앞뒤 공백을 자른 뒤 1~200자다. 어긋나면 `400`이고 필드는 `label`이다. 업무당 20개까지이고(생성의 `checklist`와 같다) 넘으면 `400`이고 필드는 `checklist`다.
+
+`201`은 진행 본문이다. `outcome`은 `ADDED`이고 새 항목은 `checklist.items`의 마지막이다. 진행 수가 바뀌므로 `version`이 1 증가한다. 상태는 그대로다(`TODO`는 `TODO`).
+
+요청에 `version`은 없다(업무 `PATCH`와 같다). 판정 순서는 체크와 같다: 404 업무 → 403 → 400 → 409 `EVENT_ARCHIVED` → 409 `INVALID_TASK_STATE`(`TASK_DONE`, `TASK_CANCELLED`). 완료된 업무는 다시 진행한 뒤 고친다(사용자 결정 2026-12-10). 409에는 체크와 같은 `task`가 붙는다. 감사 기록은 남기지 않는다.
+
+### `PATCH /api/v1/operator/events/{eventId}/tasks/{taskId}/items/{itemId}`
+
+```json
+{ "label": "명단 출력·배포" }
+```
+
+#999. 항목 이름을 바꾼다. `label` 규칙은 추가와 같다. 항목이 없으면 `404 RESOURCE_NOT_FOUND`다. `200`의 `outcome`은 `UPDATED` 또는 `NO_CHANGE`(이름이 같다)이고 `version`은 그대로다(업무 제목처럼). 체크 값은 지우지 않는다. 같은 이름이면 완료된 업무여도 `NO_CHANGE`다.
+
+### `DELETE /api/v1/operator/events/{eventId}/tasks/{taskId}/items/{itemId}`
+
+#999. 체크 여부와 상관없이 항목 하나를 지운다. 본문은 없다. `200`은 진행 본문이고 `outcome`은 `DELETED`, `version`은 1 증가한다. 남은 항목이 모두 체크돼 있어도 자동으로 완료하지 않는다. 항목이 없으면 `404 RESOURCE_NOT_FOUND`다. 막히는 경우는 추가와 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/tasks/{taskId}/complete`
 
@@ -5012,7 +5036,6 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 
 - 비밀번호 로그인
 - SMTP. 초대 링크는 생성·다시 보내기 응답에 한 번 나오고, 메일 포트는 프로세스 메모리에만 담는다
-- 체크 항목 추가
 - 참가자 조회(`GET /api/v1/participant/me`·`application`·`check-in`·`group`·`home`·`updates`·`notifications`·`notices`·`schedule` 밖)
 - 신청 취소(#338)
 - 회비, 방, 차량
