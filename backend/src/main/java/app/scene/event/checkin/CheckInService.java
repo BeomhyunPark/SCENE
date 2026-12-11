@@ -42,7 +42,9 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>The summary and every roster item carry the arrival standing (E4 #456, DEC-089 Follow-up) from
  * {@link ArrivalRoster}: the meal counts' inputs and cursor, so {@code OVERDUE} is the next meal's
- * "아직 안 옴". The roster's {@code arrival} filter reads every matching row, then pages in memory.
+ * "아직 안 옴". The roster's {@code arrival} filter reads every matching row, then pages in memory. The
+ * arrival standing and departures are read for the whole event, since the filters and the summary
+ * counts need everyone; the room and lodging are read for the returned page only.
  */
 @Service
 public class CheckInService {
@@ -150,7 +152,6 @@ public class CheckInService {
     String leaving = departureFilter(departure);
     boolean phoneVisible = allows(opened, actorId, Permission.CHECKIN_WRITE);
     boolean byPhone = phoneVisible && text != null && PHONE_LAST4.matcher(text).matches();
-    RoomDesk.Stays stays = roomDesk.all(opened.location().spaceId(), eventId);
     UUID spaceId = opened.location().spaceId();
     ArrivalRoster.Snapshot snapshot = arrivals.read(spaceId, eventId, readTime());
     Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId);
@@ -179,6 +180,9 @@ public class CheckInService {
       int from = (int) Math.min(request.offset(), matching.size());
       rows = matching.subList(from, Math.min(from + request.size(), matching.size()));
     }
+    // Rooms and lodging for this page's people only (#1167); filters and counts never read them.
+    RoomDesk.Stays stays =
+        roomDesk.of(spaceId, eventId, rows.stream().map(RosterRow::participantId).toList());
     List<RosterItem> items = new ArrayList<>();
     for (RosterRow row : rows) {
       RosterItem.Brief brief =
