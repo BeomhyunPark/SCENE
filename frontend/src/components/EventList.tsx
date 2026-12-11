@@ -375,7 +375,7 @@ function EventRows({
             ) : (
               <>
                 <h3 className="event-list__empty-title">아직 운영하는 행사가 없어요</h3>
-                <p className="event-list__empty-copy">관리자가 만든 행사에 운영자로 추가되면 여기에 보여요.</p>
+                <p className="event-list__empty-copy">관리자가 만든 행사에 운영 멤버로 추가되면 여기에 보여요.</p>
               </>
             )}
           </section>

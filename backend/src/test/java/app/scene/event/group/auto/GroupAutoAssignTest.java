@@ -18,6 +18,7 @@ import app.scene.event.group.Group;
 import app.scene.event.group.GroupBoard;
 import app.scene.event.group.GroupResults.Assigned;
 import app.scene.event.group.GroupService;
+import app.scene.event.group.separation.GroupSeparationService;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
 import java.util.ArrayList;
@@ -52,6 +53,7 @@ class GroupAutoAssignTest {
 
   GroupService groups;
   AiDailyCalls daily;
+  GroupSeparationService separations;
   FakeModel model;
   List<Group> list;
   List<BoardParticipant> people;
@@ -60,6 +62,7 @@ class GroupAutoAssignTest {
   void setUp() {
     groups = mock(GroupService.class);
     daily = mock(AiDailyCalls.class);
+    separations = mock(GroupSeparationService.class);
     model = new FakeModel();
     list = new ArrayList<>();
     people = new ArrayList<>();
@@ -89,7 +92,7 @@ class GroupAutoAssignTest {
   GroupAutoAssign service(boolean key) {
     AiProperties properties =
         new AiProperties(key ? "test-key-not-real" : null, null, null, null, null);
-    return new GroupAutoAssign(groups, properties, model, daily);
+    return new GroupAutoAssign(groups, properties, model, daily, separations);
   }
 
   GroupAutoAssign.Result run(boolean key, long version) {
@@ -234,6 +237,137 @@ class GroupAutoAssignTest {
     }
     assertThat(orders.get(0).equals(orders.get(1)) && orders.get(1).equals(orders.get(2)))
         .isFalse();
+  }
+
+  // DEC-125: pairs kept apart.
+
+  /** People 3 and 4 (both unassigned) are a pair; person 5 is paired with group 1's leader. */
+  private void pairs() {
+    when(separations.pairs(space, event))
+        .thenReturn(
+            List.of(
+                new GroupSeparationService.Apart(
+                    people.get(3).participantId(), people.get(4).participantId()),
+                new GroupSeparationService.Apart(
+                    people.get(0).participantId(), people.get(5).participantId())));
+  }
+
+  /** Everyone into group 1: every pair clashes. */
+  private AssignModel.Reply allInFirst(AssignModel.Request request) {
+    return new AssignModel.Reply(
+        List.of(
+            new AssignModel.Placement(
+                1, request.people().stream().map(AssignModel.Person::id).toList())),
+        1,
+        1);
+  }
+
+  @Test
+  void pairsGoOutAsNumbersAndCodeMovesPeopleOutOfAClash(CapturedOutput output) throws Exception {
+    pairs();
+    model.answer = this::allInFirst;
+    GroupAutoAssign.Result result = run(true, 7);
+
+    AssignModel.Request sent = model.requests.getFirst();
+    assertThat(sent.apart()).hasSize(1);
+    assertThat(sent.away()).hasSize(1);
+    assertThat(sent.away().getFirst().group()).isEqualTo(1);
+    String text = AnthropicAssignModel.userText(sent);
+    assertThat(text).contains("<apart>").contains("<away>");
+    for (BoardParticipant person : people) {
+      assertThat(text).doesNotContain(person.participantId().toString());
+    }
+
+    assertThat(result.method()).isEqualTo("AI");
+    Map<UUID, UUID> placements = written();
+    assertThat(placements.get(people.get(3).participantId()))
+        .isNotEqualTo(placements.get(people.get(4).participantId()));
+    assertThat(placements.get(people.get(5).participantId())).isNotEqualTo(list.get(0).groupId());
+    assertThat(sizes(placements)).containsExactly(4L, 4L, 4L);
+
+    // Not a holder of the key: nothing about pairs in the response or the log.
+    assertThat(result.apartTogether()).isNull();
+    assertThat(json.writeValueAsString(result)).doesNotContain("apart");
+    assertThat(output.getAll()).doesNotContain("apart").doesNotContain("away");
+  }
+
+  @Test
+  void theRuleAvoidsPairsToo() {
+    pairs();
+    GroupAutoAssign.Result result = run(false, 7);
+    assertThat(result.method()).isEqualTo("RULE");
+    Map<UUID, UUID> placements = written();
+    assertThat(placements.get(people.get(3).participantId()))
+        .isNotEqualTo(placements.get(people.get(4).participantId()));
+    assertThat(placements.get(people.get(5).participantId())).isNotEqualTo(list.get(0).groupId());
+    assertThat(sizes(placements)).containsExactly(4L, 4L, 4L);
+  }
+
+  @Test
+  void aHolderOfTheKeyIsToldHowManyPairsCouldNotBeKeptApart() throws Exception {
+    when(separations.mayManage(actor, event)).thenReturn(true);
+    // Four unassigned people, every two of them a pair, and three groups: one pair must share.
+    List<GroupSeparationService.Apart> all = new ArrayList<>();
+    for (int i = 3; i < 7; i++) {
+      for (int j = i + 1; j < 7; j++) {
+        all.add(
+            new GroupSeparationService.Apart(
+                people.get(i).participantId(), people.get(j).participantId()));
+      }
+    }
+    when(separations.pairs(space, event)).thenReturn(all);
+    model.answer = this::allInFirst;
+    GroupAutoAssign.Result result = run(true, 7);
+    assertThat(result.apartTogether()).isEqualTo(1);
+    assertThat(result.apartLeft()).isZero();
+    assertThat(json.writeValueAsString(result))
+        .contains("\"apartTogether\":1")
+        .contains("\"apartLeft\":0");
+
+    // Without pairs the holder reads 0.
+    when(separations.pairs(space, event)).thenReturn(List.of());
+    assertThat(run(true, 7).apartTogether()).isZero();
+  }
+
+  /** DEC-125 §2-1: the pair of a leader or deputy never joins that group, whatever the answer. */
+  @Test
+  void nobodyJoinsAGroupLedByTheirPair() {
+    // Person 3 with group 1's leader; the model puts everyone in group 1.
+    when(separations.pairs(space, event))
+        .thenReturn(
+            List.of(
+                new GroupSeparationService.Apart(
+                    people.get(3).participantId(), people.get(0).participantId())));
+    model.answer = this::allInFirst;
+    run(true, 7);
+    assertThat(written().get(people.get(3).participantId())).isNotEqualTo(list.get(0).groupId());
+
+    // And by rule.
+    run(false, 7);
+    assertThat(written().get(people.get(3).participantId())).isNotEqualTo(list.get(0).groupId());
+  }
+
+  @Test
+  void someonePairedWithEveryLeaderStaysUnassignedAndOnlyTheHolderIsTold() throws Exception {
+    List<GroupSeparationService.Apart> all = new ArrayList<>();
+    for (int i = 0; i < 3; i++) {
+      all.add(
+          new GroupSeparationService.Apart(
+              people.get(5).participantId(), people.get(i).participantId()));
+    }
+    when(separations.pairs(space, event)).thenReturn(all);
+    model.answer = this::evenAnswer;
+
+    GroupAutoAssign.Result plain = run(true, 7);
+    assertThat(plain.placed()).isEqualTo(11);
+    assertThat(written()).doesNotContainKey(people.get(5).participantId());
+    assertThat(model.requests.getLast().people()).hasSize(11);
+    assertThat(json.writeValueAsString(plain)).doesNotContain("apart");
+
+    when(separations.mayManage(actor, event)).thenReturn(true);
+    GroupAutoAssign.Result told = run(true, 7);
+    assertThat(told.apartLeft()).isEqualTo(1);
+    assertThat(told.apartTogether()).isZero();
   }
 
   private AssignModel.Reply evenAnswer(AssignModel.Request request) {

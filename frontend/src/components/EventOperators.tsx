@@ -83,7 +83,7 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
 
   return (
     <OperatorShell
-      title="운영자"
+      title="운영 멤버"
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
@@ -92,7 +92,7 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
       <div className="event-home">
         <section className="event-home__applicants" aria-labelledby="operators-title">
           <div className="event-home__applicants-head">
-            <h2 id="operators-title">운영자</h2>
+            <h2 id="operators-title">운영 멤버</h2>
             {operators.data ? <span className="event-home__count">{operators.data.page.totalItems}명</span> : null}
             {owner.isOwner && !archived ? (
               <Button
@@ -103,17 +103,17 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
                 onClick={() => setAdding(true)}
               >
                 <PlusIcon />
-                운영자 추가
+                멤버 추가
               </Button>
             ) : null}
           </div>
           {owner.isOwner && archived ? (
-            <p>{sentenceLines("보관된 행사에는 운영자를 추가할 수 없어요. 역할은 바꿀 수 없고 운영자 빼기는 할 수 있어요.")}</p>
+            <p>{sentenceLines("보관된 행사에는 운영 멤버를 추가할 수 없어요. 역할은 바꿀 수 없고 멤버 빼기는 할 수 있어요.")}</p>
           ) : null}
           {operators.isPending ? <p>불러오는 중이에요.</p> : null}
           {operators.isError ? (
             <>
-              <p>운영자를 불러오지 못했어요.</p>
+              <p>운영 멤버를 불러오지 못했어요.</p>
               <RetryButton onClick={() => reloadQuery(operators)}>
                 다시 시도
               </RetryButton>
@@ -203,12 +203,12 @@ function OperatorRows({
     onDone("");
     setAction(null);
     if (isApiError(caught, "EVENT_ARCHIVED")) {
-      setAlert("보관된 행사에서는 운영자 역할을 바꿀 수 없어요.");
+      setAlert("보관된 행사에서는 운영 멤버 역할을 바꿀 수 없어요.");
     } else if (isApiError(caught, "RESOURCE_NOT_FOUND")) {
-      setAlert(`${target.displayName}님은 이미 이 행사의 운영자가 아니에요. 목록을 새로 불러왔어요.`);
+      setAlert(`${target.displayName}님은 이미 이 행사의 운영 멤버가 아니에요. 목록을 새로 불러왔어요.`);
       refresh();
     } else if (isApiError(caught, "FORBIDDEN") || isApiError(caught, "NOT_A_MEMBER")) {
-      setAlert(kind === "role" ? "운영자 역할을 바꿀 권한이 없어요." : "운영자를 뺄 권한이 없어요.");
+      setAlert(kind === "role" ? "운영 멤버 역할을 바꿀 권한이 없어요." : "운영 멤버를 뺄 권한이 없어요.");
       refresh();
     } else if (isApiError(caught, "VALIDATION_FAILED")) {
       setAlert("바꿀 수 없는 역할이에요.");
@@ -253,7 +253,7 @@ function OperatorRows({
       void queryClient.invalidateQueries({ queryKey: queryKeys.allTasks(eventId) });
       setAction(null);
       setAlert("");
-      onDone(`${target.displayName}님을 행사 운영자에서 뺐어요.`);
+      onDone(`${target.displayName}님을 행사 운영 멤버에서 뺐어요.`);
     },
     onError: (caught, target) => fail(caught, target, "remove"),
   });
@@ -285,7 +285,11 @@ function OperatorRows({
 
   return (
     <>
-      <ul className="event-home__member-rows" aria-labelledby="operators-title">
+      {/* One line per person with fixed columns, so role and menu line up on every row (#1111). */}
+      <ul
+        className={`event-home__member-rows event-home__operator-rows${manage ? " event-home__operator-rows--manage" : ""}`}
+        aria-labelledby="operators-title"
+      >
         {items.map((item) => (
           <li key={item.userId} className="event-home__member">
             <span className="event-home__member-main">
@@ -293,8 +297,8 @@ function OperatorRows({
                 <span className="event-home__applicant-name">{item.displayName}</span>
                 <LastActive at={item.lastActiveAt} />
               </span>
-              {manage && item.role !== "OWNER" ? <PermissionSummary eventId={eventId} userId={item.userId} /> : null}
             </span>
+            {manage ? <PermissionSummary eventId={eventId} userId={item.userId} role={item.role} /> : null}
             <span className="event-home__member-role">{operatorRoleLabel(item.role)}</span>
             {manage ? (
               item.role !== "OWNER" ? (
@@ -376,7 +380,7 @@ function OperatorRows({
         >
           <p>
             {sentenceLines(
-              "이 사람이 담당하던 업무는 담당자가 비워지고, 이 행사의 운영 화면에 더 들어올 수 없어요. 다시 함께하려면 운영자로 다시 추가해 주세요.",
+              "이 사람이 담당하던 업무는 담당자가 비워지고, 이 행사의 운영 화면에 더 들어올 수 없어요. 다시 함께하려면 운영 멤버로 다시 추가해 주세요.",
             )}
           </p>
         </ConfirmDialog>
@@ -388,7 +392,7 @@ function OperatorRows({
 type AddWay = "member" | "email";
 
 /**
- * "운영자 추가" dialog for the event OWNER. One place to bring someone in: an active member of the
+ * "운영 멤버 추가" dialog for the event OWNER. One place to bring someone in: an active member of the
  * event's own organization is added directly (POST /operators, DEC-076, #387), and anyone else is
  * invited by email. The role picker and its one-line summary appear once and serve both ways
  * (DEC-079 Follow-up). Errors stay in the dialog; a success closes it and reports on the page.
@@ -447,15 +451,15 @@ function AddOperatorDialog({
     },
     onError: (caught) => {
       if (isApiError(caught, "VALIDATION_FAILED") && caught.errors?.[0]?.field === "userId") {
-        setAlert("이미 이 행사의 운영자예요.");
+        setAlert("이미 이 행사의 운영 멤버예요.");
         void queryClient.invalidateQueries({ queryKey: queryKeys.operators(eventId) });
       } else if (isApiError(caught, "RESOURCE_NOT_FOUND")) {
         setAlert("조직 멤버가 아니라서 추가할 수 없어요. 멤버 목록을 새로 불러왔어요.");
         void queryClient.invalidateQueries({ queryKey: queryKeys.spaceMembers(spaceId) });
       } else if (isApiError(caught, "EVENT_ARCHIVED")) {
-        setAlert("보관된 행사에는 운영자를 추가할 수 없어요.");
+        setAlert("보관된 행사에는 운영 멤버를 추가할 수 없어요.");
       } else if (isApiError(caught, "FORBIDDEN") || isApiError(caught, "NOT_A_MEMBER")) {
-        setAlert("운영자를 추가할 권한이 없어요.");
+        setAlert("운영 멤버를 추가할 권한이 없어요.");
       } else {
         setAlert("추가하지 못했어요. 다시 시도해 주세요.");
       }
@@ -501,7 +505,7 @@ function AddOperatorDialog({
 
   return (
     <ConfirmDialog
-      title="운영자 추가"
+      title="운영 멤버 추가"
       scroll
       onClose={() => {
         if (!pending) onClose();
@@ -517,13 +521,13 @@ function AddOperatorDialog({
             loading={pending}
             disabled={pending || !canSubmit}
           >
-            {way === "member" ? "운영자로 추가" : "초대 메일 보내기"}
+            {way === "member" ? "운영 멤버로 추가" : "초대 메일 보내기"}
           </DialogAction>
         </>
       }
     >
       <form id="operator-add-form" className="event-home__invite" onSubmit={submit} noValidate>
-        <div className="event-home__segments" role="radiogroup" aria-label="운영자 추가">
+        <div className="event-home__segments" role="radiogroup" aria-label="추가 방법">
           {(
             [
               ["member", "조직 멤버 추가"],
@@ -557,7 +561,7 @@ function AddOperatorDialog({
               </div>
             ) : null}
             {membersReady && candidates.length === 0 ? (
-              <p>{sentenceLines("추가할 수 있는 조직 멤버가 없어요. 모두 이 행사의 운영자예요.")}</p>
+              <p>{sentenceLines("추가할 수 있는 조직 멤버가 없어요. 모두 이 행사의 운영 멤버예요.")}</p>
             ) : null}
             {candidates.length > 0 ? (
               <>
@@ -577,7 +581,7 @@ function AddOperatorDialog({
           </>
         ) : (
           <>
-            <p className="event-home__invite-full">받은 메일의 링크를 열고 같은 이메일로 로그인하면 운영자가 돼요.</p>
+            <p className="event-home__invite-full">받은 메일의 링크를 열고 같은 이메일로 로그인하면 운영 멤버가 돼요.</p>
             <label htmlFor="operator-add-email">이메일</label>
             <input
               id="operator-add-email"

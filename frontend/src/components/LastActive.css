@@ -20,7 +20,7 @@
   background: var(--color-success-fg);
 }
 
-/* Operator rows keep the permission summary on its own line, so the status sits beside the name. */
+/* Member rows: the status sits beside the name. */
 .event-home__member-name-line {
   display: flex;
   flex-wrap: wrap;

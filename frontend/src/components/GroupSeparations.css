@@ -1,0 +1,201 @@
+/* 같은 조 피하기 (DEC-125): pair list, then search and a checklist to pick two people. */
+.separation-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--color-text-primary);
+}
+
+.separation-sheet__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.separation-sheet__note,
+.separation-sheet__muted,
+.separation-sheet__where {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.separation-sheet__pairs,
+.separation-sheet__people {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.separation-sheet__pairs li + li,
+.separation-sheet__people li + li {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.separation-sheet__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 8px 8px 8px 12px;
+}
+
+.separation-sheet__pair .scene-button {
+  grid-row: span 2;
+  grid-column: 2;
+}
+
+.separation-sheet__names,
+.separation-sheet__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.separation-sheet__where {
+  grid-column: 1;
+}
+
+.separation-sheet__pair--together .separation-sheet__where {
+  color: var(--color-warning-fg);
+  font-weight: 700;
+}
+
+.separation-sheet__subtitle {
+  margin: 8px 0 0;
+  font: var(--scene-body-m);
+  font-weight: 700;
+}
+
+.separation-sheet__input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-control);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+}
+
+.separation-sheet__input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.separation-sheet__people {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.separation-sheet__person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.separation-sheet__empty {
+  padding: 10px 12px;
+}
+
+.separation-sheet__line {
+  min-height: 20px;
+  margin: 0;
+  font: var(--scene-body-s);
+}
+
+.separation-sheet__line--success {
+  color: var(--color-text-secondary);
+}
+
+.separation-sheet__line--error {
+  color: var(--color-danger-fg);
+}
+
+/* The entry sits under 자동 편성 on the 미배정 column, left-aligned like it. */
+.group-separations__open {
+  align-self: flex-start;
+}
+
+/* Board warnings for holders only (DEC-125). */
+.separation-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font: var(--scene-body-s);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.separation-mark-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.separation-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-warning-fg);
+  color: var(--color-bg-surface);
+  font: var(--scene-body-s);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.separation-mark:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.separation-mark__text {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font: var(--scene-body-s);
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+}
+
+/* In a member row the mark sits on the row's corner, so the name keeps its full width; the row gets a warning border. */
+.event-groups__member:has(.separation-mark) {
+  border-color: var(--color-warning-fg);
+}
+
+.event-groups__member .separation-mark-wrap {
+  position: absolute;
+  z-index: 2;
+  top: -7px;
+  right: -7px;
+}
+
+.event-groups__member .separation-mark__text {
+  right: 0;
+  left: auto;
+}

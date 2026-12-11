@@ -74,8 +74,7 @@
 }
 
 .operator-permissions__summary {
-  flex: 1 1 100%;
-  order: 3;
+  min-width: 0;
   color: var(--color-text-tertiary);
   font: var(--scene-caption-m);
 }

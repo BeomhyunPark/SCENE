@@ -25,7 +25,7 @@ function openApp() {
 }
 
 async function operatorsRegion() {
-  const region = await screen.findByRole("region", { name: "운영자" });
+  const region = await screen.findByRole("region", { name: "운영 멤버" });
   await within(region).findByText("Local staff");
   return region;
 }
@@ -70,7 +70,7 @@ describe("event owner changes operator roles and removes operators (#371)", () =
     openApp();
 
     const region = await operatorsRegion();
-    await waitFor(() => expect(screen.queryByRole("button", { name: "운영자 추가" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "멤버 추가" })).not.toBeInTheDocument());
     expect(within(region).queryByRole("button")).not.toBeInTheDocument();
   });
 
@@ -130,7 +130,7 @@ describe("event owner changes operator roles and removes operators (#371)", () =
 
     fireEvent.click(within(dialog).getByRole("button", { name: "빼기" }));
 
-    expect(await within(region).findByRole("status")).toHaveTextContent("Local staff님을 행사 운영자에서 뺐어요.");
+    expect(await within(region).findByRole("status")).toHaveTextContent("Local staff님을 행사 운영 멤버에서 뺐어요.");
     expect(within(region).queryByText("Local staff")).not.toBeInTheDocument();
     expect(within(region).getByText("2명")).toBeInTheDocument();
     expect(operatorRequests.some((request) => request.method === "DELETE" && request.url === STAFF_PATH)).toBe(true);
@@ -150,7 +150,7 @@ describe("event owner changes operator roles and removes operators (#371)", () =
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "빼기" }));
 
     expect(await within(region).findByRole("alert")).toHaveTextContent(
-      "Local staff님은 이미 이 행사의 운영자가 아니에요. 목록을 새로 불러왔어요.",
+      "Local staff님은 이미 이 행사의 운영 멤버가 아니에요. 목록을 새로 불러왔어요.",
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -164,7 +164,7 @@ describe("event owner changes operator roles and removes operators (#371)", () =
     await choose(region, "Local staff", "Manager로 변경");
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "역할 바꾸기" }));
 
-    expect(await within(region).findByRole("alert")).toHaveTextContent("운영자 역할을 바꿀 권한이 없어요.");
+    expect(await within(region).findByRole("alert")).toHaveTextContent("운영 멤버 역할을 바꿀 권한이 없어요.");
     expect(rowOf(region, "Local staff")).toHaveTextContent("Staff");
   });
 
@@ -177,7 +177,7 @@ describe("event owner changes operator roles and removes operators (#371)", () =
     await choose(region, "Local staff", "빼기");
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "빼기" }));
 
-    expect(await within(region).findByRole("alert")).toHaveTextContent("운영자를 뺄 권한이 없어요.");
+    expect(await within(region).findByRole("alert")).toHaveTextContent("운영 멤버를 뺄 권한이 없어요.");
     expect(within(region).getByText("Local staff")).toBeInTheDocument();
   });
 
@@ -190,7 +190,7 @@ describe("event owner changes operator roles and removes operators (#371)", () =
     setLifecycle(EVENT, "ARCHIVED", 3);
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "역할 바꾸기" }));
 
-    expect(await within(region).findByRole("alert")).toHaveTextContent("보관된 행사에서는 운영자 역할을 바꿀 수 없어요.");
+    expect(await within(region).findByRole("alert")).toHaveTextContent("보관된 행사에서는 운영 멤버 역할을 바꿀 수 없어요.");
     expect(rowOf(region, "Local staff")).toHaveTextContent("Staff");
   });
 
@@ -202,14 +202,14 @@ describe("event owner changes operator roles and removes operators (#371)", () =
     const region = await operatorsRegion();
     expect(
       await within(region).findByText(
-        "보관된 행사에는 운영자를 추가할 수 없어요. 역할은 바꿀 수 없고 운영자 빼기는 할 수 있어요.",
+        "보관된 행사에는 운영 멤버를 추가할 수 없어요. 역할은 바꿀 수 없고 멤버 빼기는 할 수 있어요.",
       ),
     ).toBeInTheDocument();
     expect(await menuOf(region, "Local manager")).toEqual(["권한", "빼기"]);
     await choose(region, "Local manager", "빼기");
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "빼기" }));
 
-    expect(await within(region).findByRole("status")).toHaveTextContent("Local manager님을 행사 운영자에서 뺐어요.");
+    expect(await within(region).findByRole("status")).toHaveTextContent("Local manager님을 행사 운영 멤버에서 뺐어요.");
   });
 
   it("shows a retry message for an unexpected failure", async () => {

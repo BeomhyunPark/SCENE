@@ -40,7 +40,7 @@ class ApplicationContextIT {
   void flywayAppliedBaselineMigration() {
     MigrationInfo current = flyway.info().current();
     assertThat(current).isNotNull();
-    assertThat(current.getVersion().getVersion()).isEqualTo("56");
+    assertThat(current.getVersion().getVersion()).isEqualTo("57");
 
     Integer baseline =
         jdbcTemplate.queryForObject(

@@ -21,6 +21,7 @@ import app.scene.event.group.GroupResults.GroupDeleted;
 import app.scene.event.group.GroupResults.GroupWritten;
 import app.scene.event.group.GroupResults.LeadersWritten;
 import app.scene.event.group.GroupResults.Reset;
+import app.scene.event.group.separation.GroupSeparationService;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
@@ -42,6 +43,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -68,6 +70,8 @@ public class GroupService {
   public static final int LEADERS_MAX = 1;
   public static final int DEPUTIES_MAX = 1;
 
+  private static final Pattern DEFAULT_NAME = Pattern.compile("[1-9][0-9]{0,8}조");
+
   static final String FULL = "FULL";
 
   /** DEC-080 §7.2: a participant whose group or leader mark the publication changed. */
@@ -89,6 +93,7 @@ public class GroupService {
   private final ParticipantFeedVersions feedVersions;
   private final Notifications notifications;
   private final PlacementReveal reveal;
+  private final GroupSeparationService separations;
 
   public GroupService(
       EventAccessGate gate,
@@ -101,7 +106,8 @@ public class GroupService {
       Clock clock,
       ParticipantFeedVersions feedVersions,
       Notifications notifications,
-      PlacementReveal reveal) {
+      PlacementReveal reveal,
+      GroupSeparationService separations) {
     this.gate = gate;
     this.events = events;
     this.groups = groups;
@@ -113,6 +119,7 @@ public class GroupService {
     this.feedVersions = feedVersions;
     this.notifications = notifications;
     this.reveal = reveal;
+    this.separations = separations;
   }
 
   @Transactional(readOnly = true)
@@ -439,10 +446,17 @@ public class GroupService {
     lockWritable(spaceId, eventId);
 
     List<Group> existing = groups.groups(spaceId, eventId);
-    if (existing.size() >= GROUPS_MAX || groups.nameTaken(spaceId, eventId, name, null)) {
+    if (existing.size() >= GROUPS_MAX) {
       throw new SceneException(ErrorCode.CONFLICT);
     }
     Instant now = now();
+    renumber(spaceId, eventId, now);
+    // A default name means "the next number": the new group goes last, so it takes that position.
+    if (isDefaultName(name)) {
+      name = positionName(existing.size());
+    } else if (groups.nameTaken(spaceId, eventId, name, null)) {
+      throw new SceneException(ErrorCode.CONFLICT);
+    }
     UUID groupId = UUID.randomUUID();
     groups.insert(spaceId, eventId, groupId, name, actorId, now);
     long boardVersion = groups.bumpBoardVersion(spaceId, eventId, now);
@@ -458,14 +472,27 @@ public class GroupService {
 
     Group group = target(spaceId, eventId, groupId);
     requireVersion(group, expectedVersion);
-    if (group.name().equals(name)) {
-      return new GroupWritten(group, groups.boardVersion(spaceId, eventId));
+    Instant now = now();
+    boolean renumbered = renumber(spaceId, eventId, now);
+    List<Group> list = groups.groups(spaceId, eventId);
+    int index = 0;
+    while (!list.get(index).groupId().equals(groupId)) {
+      index++;
     }
-    if (groups.nameTaken(spaceId, eventId, name, groupId)) {
+    group = list.get(index);
+    // Typing any "N조" gives the group back its position number (e.g. "찬양팀" back to "2조").
+    String wanted = isDefaultName(name) ? positionName(index) : name;
+    if (group.name().equals(wanted)) {
+      long boardVersion =
+          renumbered
+              ? groups.bumpBoardVersion(spaceId, eventId, now)
+              : groups.boardVersion(spaceId, eventId);
+      return new GroupWritten(group, boardVersion);
+    }
+    if (groups.nameTaken(spaceId, eventId, wanted, groupId)) {
       throw new SceneException(ErrorCode.CONFLICT);
     }
-    Instant now = now();
-    groups.rename(spaceId, eventId, groupId, name, now);
+    groups.rename(spaceId, eventId, groupId, wanted, now);
     long boardVersion = groups.bumpBoardVersion(spaceId, eventId, now);
     return new GroupWritten(group(spaceId, eventId, groupId), boardVersion);
   }
@@ -494,6 +521,7 @@ public class GroupService {
           now);
     }
     groups.delete(spaceId, eventId, groupId);
+    renumber(spaceId, eventId, now);
     long boardVersion = groups.bumpBoardVersion(spaceId, eventId, now);
     return new GroupDeleted(members.size(), boardVersion);
   }
@@ -528,6 +556,7 @@ public class GroupService {
     for (int i = 0; i < order.size(); i++) {
       groups.sortOrder(spaceId, eventId, order.get(i), i, now);
     }
+    renumber(spaceId, eventId, now);
     return new BoardVersion(groups.bumpBoardVersion(spaceId, eventId, now));
   }
 
@@ -897,8 +926,8 @@ public class GroupService {
 
   /**
    * Appoints several leaders at once (DEC-112, api.md {@code POST …/groups/leaders}). Each person
-   * gets a new group at the end named "N조" (see {@link #nextGroupName}) and becomes its first
-   * member and leader, leaving any group they were in. The board must still be at {@code
+   * gets a new group at the end named by its position, "N조" (see {@link #positionName}) and becomes
+   * its first member and leader, leaving any group they were in. The board must still be at {@code
    * expectedBoardVersion}; a withdrawn person or one who already leads a group stops the whole
    * request.
    */
@@ -939,15 +968,11 @@ public class GroupService {
     if (existing.size() + ids.size() > GROUPS_MAX) {
       throw new SceneException(ErrorCode.CONFLICT, Map.of("reason", "GROUPS_MAX"));
     }
-    List<String> names = new ArrayList<>();
-    for (Group group : existing) {
-      names.add(group.name());
-    }
     Instant now = now();
+    renumber(spaceId, eventId, now);
     List<UUID> created = new ArrayList<>();
     for (UUID id : ids) {
-      String name = nextGroupName(names);
-      names.add(name);
+      String name = positionName(existing.size() + created.size());
       UUID groupId = UUID.randomUUID();
       groups.insert(spaceId, eventId, groupId, name, actorId, now);
       created.add(groupId);
@@ -990,18 +1015,51 @@ public class GroupService {
   }
 
   /**
-   * The smallest "N조" (N from 1) not in use, so a deleted middle group is refilled first (DEC-112
-   * §2). Existing names are never renumbered and renamed groups are ignored. The board's "조 추가"
-   * uses the same rule.
+   * A default group name: exactly "N조" with N from 1 and no leading zero. Only these follow the
+   * board position (DEC-112 §2, 2026-12-11, #1098); any other name ("찬양팀", "청년1팀", "01조") is the
+   * operator's own and stays as typed, though it still takes up a position.
    */
-  static String nextGroupName(List<String> names) {
-    Set<String> taken = new HashSet<>(names);
-    for (long index = 1; ; index++) {
-      String name = index + "조";
-      if (!taken.contains(name)) {
-        return name;
+  static boolean isDefaultName(String name) {
+    return DEFAULT_NAME.matcher(name).matches();
+  }
+
+  /** The default name for the group at board position {@code index} (0-based): "1조", "2조", …. */
+  static String positionName(int index) {
+    return (index + 1) + "조";
+  }
+
+  /**
+   * Which groups get a new name so every default-named group reads its board position, in board
+   * order (sort order, then id). Groups with their own name keep it and are counted: 1조, 찬양팀, 3조.
+   */
+  static Map<UUID, String> renumbering(List<Group> ordered) {
+    Map<UUID, String> plan = new LinkedHashMap<>();
+    for (int i = 0; i < ordered.size(); i++) {
+      Group group = ordered.get(i);
+      String wanted = positionName(i);
+      if (isDefaultName(group.name()) && !group.name().equals(wanted)) {
+        plan.put(group.groupId(), wanted);
       }
     }
+    return plan;
+  }
+
+  /**
+   * Gives every default-named group its position number (see {@link #renumbering}) in the caller's
+   * transaction: a deleted group pulls the ones after it forward, and a reorder leaves "2조" at the
+   * second place with whoever is there now. The names move through a parked name first because the
+   * per-event name key is checked row by row. A renamed group's version moves, like a rename.
+   * Returns whether any name changed; the caller bumps the board version.
+   */
+  private boolean renumber(UUID spaceId, UUID eventId, Instant now) {
+    Map<UUID, String> plan = renumbering(groups.groups(spaceId, eventId));
+    for (UUID groupId : plan.keySet()) {
+      groups.parkName(spaceId, eventId, groupId);
+    }
+    for (Map.Entry<UUID, String> entry : plan.entrySet()) {
+      groups.rename(spaceId, eventId, entry.getKey(), entry.getValue(), now);
+    }
+    return !plan.isEmpty();
   }
 
   /**
@@ -1073,6 +1131,20 @@ public class GroupService {
     if (Objects.equals(leaderNow, wantedLeader) && Objects.equals(keptDeputy, wantedDeputy)) {
       return new LeadersWritten(
           group, leaderIds, ids(wantedDeputy), groups.boardVersion(spaceId, eventId));
+    }
+    // DEC-125 §2-1: a holder of GROUP_SEPARATION_MANAGE cannot make a stored pair lead one group
+    // together. Anyone else saves as if there were no pairs: no refusal, no other answer.
+    if (wantedLeader != null
+        && wantedDeputy != null
+        && separations.mayManage(actorId, eventId)
+        && separations.apart(spaceId, eventId, wantedLeader, wantedDeputy)) {
+      throw new SceneException(
+          ErrorCode.VALIDATION_FAILED,
+          Map.of(
+              "field",
+              deputyIds == null ? "participantIds" : "deputyIds",
+              "reason",
+              "NOT_ALLOWED_TOGETHER"));
     }
 
     Instant now = now();

@@ -212,14 +212,14 @@ describe("operator entry", () => {
     await login({ userId: member });
     const list = renderAt("/events");
     expect(await screen.findByRole("heading", { name: "아직 운영하는 행사가 없어요" })).toBeInTheDocument();
-    expect(screen.getByText("관리자가 만든 행사에 운영자로 추가되면 여기에 보여요.")).toBeInTheDocument();
+    expect(screen.getByText("관리자가 만든 행사에 운영 멤버로 추가되면 여기에 보여요.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "새 행사" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "첫 행사 만들기" })).not.toBeInTheDocument();
     list.unmount();
 
     renderAt("/events/new");
     expect(
-      await screen.findByText("행사는 조직 관리자가 만들어요. 관리자가 만든 행사에 운영자로 추가되면 행사 목록에 보여요."),
+      await screen.findByText("행사는 조직 관리자가 만들어요. 관리자가 만든 행사에 운영 멤버로 추가되면 행사 목록에 보여요."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "행사명" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "행사 만들기" })).not.toBeInTheDocument();

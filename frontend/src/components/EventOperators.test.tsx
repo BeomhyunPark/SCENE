@@ -25,10 +25,10 @@ function openApp(path: string) {
   );
 }
 
-/** "운영자 추가" → 외부 협력자 초대 in the dialog (#494). */
+/** "멤버 추가" → 외부 협력자 초대 in the dialog (#494). */
 async function invite(email: string, role: "MANAGER" | "STAFF") {
-  fireEvent.click(await screen.findByRole("button", { name: "운영자 추가" }));
-  const dialog = await screen.findByRole("dialog", { name: "운영자 추가" });
+  fireEvent.click(await screen.findByRole("button", { name: "멤버 추가" }));
+  const dialog = await screen.findByRole("dialog", { name: "운영 멤버 추가" });
   fireEvent.click(within(dialog).getByRole("radio", { name: "외부 협력자 초대" }));
   fireEvent.change(within(dialog).getByLabelText("이메일"), { target: { value: email } });
   chooseOption(within(dialog).getByLabelText("역할"), role);
@@ -55,7 +55,7 @@ describe("event operators and invitations", () => {
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/operators`);
 
-    const operators = await screen.findByRole("region", { name: "운영자" });
+    const operators = await screen.findByRole("region", { name: "운영 멤버" });
     expect(await within(operators).findByText("Local owner")).toBeInTheDocument();
     expect(within(operators).getByText("Local staff")).toBeInTheDocument();
     expect(await screen.findByText("대기 중인 초대가 없어요.")).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe("event operators and invitations", () => {
       await login({ userId: OWNER });
       openApp(`/events/${EVENT}/operators`);
 
-      const operators = await screen.findByRole("region", { name: "운영자" });
+      const operators = await screen.findByRole("region", { name: "운영 멤버" });
       const rowOf = async (name: string) => (await within(operators).findByText(name)).closest("li") as HTMLElement;
       expect(await rowOf("Local owner")).toHaveTextContent("접속 중");
       expect(await rowOf("Local manager")).toHaveTextContent("12분 전");
@@ -154,8 +154,8 @@ describe("event operators and invitations", () => {
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/operators`);
 
-    fireEvent.click(await screen.findByRole("button", { name: "운영자 추가" }));
-    const opened = await screen.findByRole("dialog", { name: "운영자 추가" });
+    fireEvent.click(await screen.findByRole("button", { name: "멤버 추가" }));
+    const opened = await screen.findByRole("dialog", { name: "운영 멤버 추가" });
     fireEvent.click(within(opened).getByRole("radio", { name: "외부 협력자 초대" }));
     expect(within(opened).getByLabelText("이메일")).toHaveFocus();
     fireEvent.click(within(opened).getByRole("button", { name: "돌아가기" }));
@@ -163,7 +163,7 @@ describe("event operators and invitations", () => {
     const dialog = await invite("abc", "STAFF");
 
     expect(await within(dialog).findByText("이메일을 확인해 주세요.")).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "운영자 추가" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "운영 멤버 추가" })).toBeInTheDocument();
     expect(screen.queryByLabelText("초대 링크")).not.toBeInTheDocument();
     expect(calls).toBe(0);
   });
@@ -173,7 +173,7 @@ describe("event operators and invitations", () => {
     openApp(`/events/${EVENT}/operators`);
 
     expect(await screen.findByText("Local owner")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("button", { name: "운영자 추가" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "멤버 추가" })).not.toBeInTheDocument());
     expect(screen.queryByRole("heading", { name: "대기 중인 초대" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("이메일")).not.toBeInTheDocument();
   });
@@ -183,8 +183,8 @@ describe("event operators and invitations", () => {
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/operators`);
 
-    expect(await screen.findByText(/보관된 행사에는 운영자를 추가할 수 없어요./)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "운영자 추가" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/보관된 행사에는 운영 멤버를 추가할 수 없어요./)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "멤버 추가" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "초대 메일 보내기" })).not.toBeInTheDocument();
   });
 
@@ -201,7 +201,7 @@ describe("event operators and invitations", () => {
     openApp(`/events/${EVENT}/operators`);
 
     expect(await screen.findByText("대기 중인 초대가 없어요.")).toBeInTheDocument();
-    const operators = screen.getByRole("region", { name: "운영자" });
+    const operators = screen.getByRole("region", { name: "운영 멤버" });
     const staff = within(operators).getByText("Local staff").closest("li");
     expect(staff).toHaveTextContent("Staff");
   });

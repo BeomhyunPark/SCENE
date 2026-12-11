@@ -46,6 +46,7 @@ export const queryKeys = {
   publishedSchedulePrint: (eventId: string) => ["events", eventId, "printout", "schedule"] as const,
   publishedGroups: (eventId: string) => ["events", eventId, "groups", "published"] as const,
   groupBoard: (eventId: string) => ["events", eventId, "group-board"] as const,
+  groupSeparations: (eventId: string) => ["events", eventId, "group-separations"] as const,
   /** 간단히 보기 인적사항의 연락처 (#956): one person, read only when the popup opens. Not under group-board so a board reload does not read it again. */
   groupContact: (eventId: string, participantId: string) => ["events", eventId, "group-contact", participantId] as const,
   /** 숙소 배정판 (G3 #458). */
