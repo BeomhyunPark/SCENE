@@ -16,21 +16,6 @@
 1. **대표 연락처 형식 검사.** 저장소의 참가자 전화 답변(`AnswerEvaluator`)은 숫자 4개 이상만 봐서 따를 규칙이 없었다. 조율 세션이 전한 한국 전화번호 기준을 서버 `KoreanPhoneNumbers`와 화면 `api/koreanPhone.ts`(mock API도 같은 함수)에 같은 표로 넣었다. 하이픈·공백은 있든 없든 받고 하이픈 표기로 저장한다. 표는 `backend/docs/api.md`.
 2. **협력 중인 행사만 있는 계정에도 등록 길.** 목록 아래 조용한 글자 링크 "새 교회·단체 등록"(빈 상태 버튼과 같은 말). 조직이 있는 계정에는 보이지 않는다.
 
-## 캡처 (운영 빌드 + 로컬 서버)
-| 단계 | 1440 | 390 |
-|---|---|---|
-| 로그인 전 "초대 링크로 들어와 주세요" 안내에 "새 교회·단체 등록" | [1-invite-notice-1440.png](1-invite-notice-1440.png) | [1-invite-notice-390.png](1-invite-notice-390.png) |
-| 조직 없는 운영자의 행사 화면 빈 상태 | [2-no-organization-1440.png](2-no-organization-1440.png) | [2-no-organization-390.png](2-no-organization-390.png) |
-| 등록 화면(샘플 후보·가입 요청 없음) | [3-register-1440.png](3-register-1440.png) | [3-register-390.png](3-register-390.png) |
-| 연락처가 전화번호가 아닐 때(2차) | [3b-register-phone-error-1440.png](3b-register-phone-error-1440.png) | [3b-register-phone-error-390.png](3b-register-phone-error-390.png) |
-| 권한 확인 | [4-authority-1440.png](4-authority-1440.png) | [4-authority-390.png](4-authority-390.png) |
-| 만든 뒤 그 조직의 행사 화면 | [5-created-1440.png](5-created-1440.png) | [5-created-390.png](5-created-390.png) |
-| 조직 설정 "조직 정보"(OWNER) | [6-settings-1440.png](6-settings-1440.png) | [6-settings-390.png](6-settings-390.png) |
-| 조직 설정에서 연락처가 틀렸을 때(2차) | [6b-settings-phone-error-1440.png](6b-settings-phone-error-1440.png) | [6b-settings-phone-error-390.png](6b-settings-phone-error-390.png) |
-| 지역을 고쳐 저장 | [7-settings-saved-1440.png](7-settings-saved-1440.png) | [7-settings-saved-390.png](7-settings-saved-390.png) |
-| 조직 없이 협력 중인 행사만 있는 화면의 등록 링크(2차) | [9-collaborator-only-1440.png](9-collaborator-only-1440.png) | [9-collaborator-only-390.png](9-collaborator-only-390.png) |
-| 이전에 만든 조직(로컬 시드, 첫 관리자 지정 조직과 같음): 세 값이 빈 칸 | [8-settings-existing-1440.png](8-settings-existing-1440.png) | — |
-
 ## 실제 서버에서 확인한 것 (shots.mjs 출력, 1440·390 각각, 2차 31개 모두 PASS)
 | 확인 | 결과 |
 |---|---|

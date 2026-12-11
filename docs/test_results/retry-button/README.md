@@ -12,13 +12,13 @@
 | 목업 화면 캡처 | 아래 5쌍 | 아래 |
 | 실제 서버·실제 기기 | 없음 | 사용자 확인 필요 |
 
-| # | 화면 | 전 | 후 |
-|---|---|---|---|
-| 1 | 식수 현황 불러오기 실패(1440) | [before](before-1-meals-error-1440.png) | [after](after-1-meals-error-1440.png) |
-| 2 | 식수 현황 "새로 고침"(1440) | [before](before-2-meals-refresh-1440.png) | [after](after-2-meals-refresh-1440.png) |
-| 3 | 현장 운영 현황 줄 안 "다시 시도"(32, 390) | [before](before-3-field-summary-390.png) | [after](after-3-field-summary-390.png) |
-| 4 | 행사 목록 불러오기 실패(390) | [before](before-4-events-error-390.png) | [after](after-4-events-error-390.png) |
-| 5 | 운영자 공지 목록 불러오기 실패(1440) | [before](before-5-notices-error-1440.png) | [after](after-5-notices-error-1440.png) |
+| # | 화면 |
+|---|---|
+| 1 | 식수 현황 불러오기 실패(1440) |
+| 2 | 식수 현황 "새로 고침"(1440) |
+| 3 | 현장 운영 현황 줄 안 "다시 시도"(32, 390) |
+| 4 | 행사 목록 불러오기 실패(390) |
+| 5 | 운영자 공지 목록 불러오기 실패(1440) |
 
 참고: 4번 행사 목록은 바뀌기 전에 실패 문구 없이 "다시 시도"만 있었다(`EventList.tsx`). 사용자 요청으로 다른 화면과 같은 "불러오지 못했어요." 문구를 버튼 위에 더했다(after 4번).
 

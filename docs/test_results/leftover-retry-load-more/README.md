@@ -12,8 +12,8 @@
 | 목업 화면 캡처 | 아래 3쌍 | 아래 |
 | 실제 서버·실제 기기 | 없음 | 사용자 확인 필요 |
 
-| # | 화면 | 전 | 후 |
-|---|---|---|---|
-| 1 | 기록 불러오기 실패(1440) | [before](before-1-history-error-1440.png) | [after](after-1-history-error-1440.png) |
-| 2 | 기록 목록 끝 "더 보기"(390) | [before](before-2-history-more-390.png) | [after](after-2-history-more-390.png) |
-| 3 | 짧은 주소 `/e/코드` 불러오기 실패(390) | [before](before-3-entry-error-390.png) | [after](after-3-entry-error-390.png) |
+| # | 화면 |
+|---|---|
+| 1 | 기록 불러오기 실패(1440) |
+| 2 | 기록 목록 끝 "더 보기"(390) |
+| 3 | 짧은 주소 `/e/코드` 불러오기 실패(390) |

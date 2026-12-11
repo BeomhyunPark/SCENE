@@ -17,23 +17,23 @@
 
 MANAGER(override 없음, `{"grants":[],"revokes":[]}`):
 
-- 조 편성판에서 김하나를 골라 1조로 보냈다. 서버 편성판에 `김하나 → 1조`로 남았다. ![](i2-manager-1-groups-assigned.png)
-- 참가 현황 표에 연락처 열과 전체 전화번호가 보였다. ![](i2-manager-2-contact.png)
-- "CSV 내려받기" → 확인 창 → 파일을 받았다(머리줄+3명, 전화 포함). ![](i2-manager-3-csv-confirm.png)
-- 운영 멤버 화면에 권한·역할 변경·빼기 버튼이 없다. 서버도 권한 `PUT`·역할 `PATCH`를 `403 FORBIDDEN`으로 막는다. ![](i2-manager-4-operators-readonly.png)
-- 행사 종료 화면은 "행사 Owner만 종료할 수 있어요."이고 `POST …/end`는 `403 FORBIDDEN`이다. ![](i2-manager-5-end-owner-only.png)
+- 조 편성판에서 김하나를 골라 1조로 보냈다. 서버 편성판에 `김하나 → 1조`로 남았다.
+- 참가 현황 표에 연락처 열과 전체 전화번호가 보였다.
+- "CSV 내려받기" → 확인 창 → 파일을 받았다(머리줄+3명, 전화 포함).
+- 운영 멤버 화면에 권한·역할 변경·빼기 버튼이 없다. 서버도 권한 `PUT`·역할 `PATCH`를 `403 FORBIDDEN`으로 막는다.
+- 행사 종료 화면은 "행사 Owner만 종료할 수 있어요."이고 `POST …/end`는 `403 FORBIDDEN`이다.
 
 OWNER 화면:
 
-- Local manager의 권한 창에서 11개 항목이 모두 "역할 기본"으로 켜져 있고, "Manager는 기본으로 행사 시작·종료와 운영 멤버 관리만 빼고 모두 할 수 있어요."가 보인다. ![](i2-owner-6-manager-permissions.png)
-- Local staff의 권한 창은 체크인만 켜져 있고 조 편성은 꺼져 있다. ![](i2-owner-7-staff-permissions.png)
-- 초대 역할 아래 한 줄: "Manager: 행사 시작·종료와 운영 멤버 관리만 빼고 모두 할 수 있어요 · Staff: 체크인과 보기만 할 수 있어요". ![](i2-owner-8-role-summary.png)
+- Local manager의 권한 창에서 11개 항목이 모두 "역할 기본"으로 켜져 있고, "Manager는 기본으로 행사 시작·종료와 운영 멤버 관리만 빼고 모두 할 수 있어요."가 보인다.
+- Local staff의 권한 창은 체크인만 켜져 있고 조 편성은 꺼져 있다.
+- 초대 역할 아래 한 줄: "Manager: 행사 시작·종료와 운영 멤버 관리만 빼고 모두 할 수 있어요 · Staff: 체크인과 보기만 할 수 있어요".
 
 STAFF:
 
-- 현장 운영에서 김하나를 체크인했다(서버 집계 1/3). ![](i2-staff-9-checkin.png)
-- 조 편성판은 "조 편성을 볼 권한이 없어요". ![](i2-staff-10-groups-denied.png)
-- 참가 현황 표에 연락처 열과 CSV 버튼이 없다. CSV 요청은 `403 FORBIDDEN`이다. ![](i2-staff-11-participants.png)
+- 현장 운영에서 김하나를 체크인했다(서버 집계 1/3).
+- 조 편성판은 "조 편성을 볼 권한이 없어요".
+- 참가 현황 표에 연락처 열과 CSV 버튼이 없다. CSV 요청은 `403 FORBIDDEN`이다.
 
 ## 사용자가 운영 서버에서 확인할 것
 
