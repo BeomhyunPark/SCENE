@@ -1,11 +1,14 @@
 package app.scene.event.schedule;
 
+import static app.scene.common.web.RequestBodies.requiredBoardVersion;
+
 import app.scene.common.audit.AuditActions;
 import app.scene.common.audit.AuditLogRepository;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
+import app.scene.common.web.RequestBodies;
 import app.scene.event.audience.Audience;
 import app.scene.event.audience.AudienceType;
 import app.scene.event.audience.ParticipantAudience;
@@ -471,7 +474,7 @@ public class ScheduleService {
   public PublishResult publish(UUID actorId, UUID eventId, JsonNode body) {
     UUID spaceId = openForWrite(actorId, eventId);
     long expected = requiredBoardVersion(body == null ? null : body.get("expectedBoardVersion"));
-    boolean notify = flag(body == null ? null : body.get("notify"), "notify", true);
+    boolean notify = RequestBodies.flag(body == null ? null : body.get("notify"), "notify", true);
     Locked locked = lockWritable(spaceId, eventId);
 
     long boardVersion = schedule.boardVersion(spaceId, eventId);
@@ -1161,23 +1164,6 @@ public class ScheduleService {
     return Integer.parseInt(value);
   }
 
-  private static long requiredBoardVersion(JsonNode node) {
-    if (node == null || !node.isIntegralNumber() || !node.canConvertToLong() || node.asLong() < 0) {
-      throw ItemInput.invalid("expectedBoardVersion");
-    }
-    return node.asLong();
-  }
-
-  static boolean flag(JsonNode node, String field, boolean fallback) {
-    if (node == null || node.isNull()) {
-      return fallback;
-    }
-    if (!node.isBoolean()) {
-      throw ItemInput.invalid(field);
-    }
-    return node.asBoolean();
-  }
-
   static boolean flag(String value, String field, boolean fallback) {
     if (value == null) {
       return fallback;
@@ -1202,9 +1188,9 @@ public class ScheduleService {
 
     static PublishOptions fromBody(JsonNode body) {
       return new PublishOptions(
-          flag(body.get("publish"), "publish", false),
-          flag(body.get("confirmOtherChanges"), "confirmOtherChanges", false),
-          flag(body.get("notify"), "notify", true));
+          RequestBodies.flag(body.get("publish"), "publish", false),
+          RequestBodies.flag(body.get("confirmOtherChanges"), "confirmOtherChanges", false),
+          RequestBodies.flag(body.get("notify"), "notify", true));
     }
 
     static PublishOptions fromQuery(String publish, String confirm, String notify) {
