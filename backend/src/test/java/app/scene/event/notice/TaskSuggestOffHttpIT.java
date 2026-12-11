@@ -35,5 +35,12 @@ class TaskSuggestOffHttpIT {
     f.mvc
         .perform(write(post(w.path("/task-suggest")), w.owner.session()))
         .andExpect(status().isNotFound());
+    // #1072: the checklist suggestion is off too, before the task is even looked up.
+    f.mvc
+        .perform(
+            write(
+                post(w.path("/tasks/" + java.util.UUID.randomUUID() + "/checklist-suggest")),
+                w.owner.session()))
+        .andExpect(status().isNotFound());
   }
 }

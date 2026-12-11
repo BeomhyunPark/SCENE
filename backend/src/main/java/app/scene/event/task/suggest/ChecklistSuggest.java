@@ -1,0 +1,165 @@
+package app.scene.event.task.suggest;
+
+import app.scene.common.error.ErrorCode;
+import app.scene.common.error.SceneException;
+import app.scene.event.lifecycle.EventAccessGate;
+import app.scene.event.lifecycle.EventProfile;
+import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.notice.polish.AiDailyCalls;
+import app.scene.event.notice.polish.AiProperties;
+import app.scene.event.notice.polish.ContactMask;
+import app.scene.event.task.ChecklistItemRow;
+import app.scene.event.task.TaskChecklistItemRepository;
+import app.scene.event.task.TaskProgressService;
+import app.scene.event.task.TaskRow;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * "AI로 체크리스트 추천" on the task detail (#1072). Plan A (user decision 2026-12-10): the event kind, the
+ * task title and description, and the items it already has go to the model once, with phones and
+ * emails masked; it answers with a few items. Nothing is saved: the screen lets the operator pick,
+ * and the picked ones are added through {@code POST …/items}. The same people who may add an item
+ * may ask. Logs carry the event, task, outcome, tokens and time, never the text.
+ */
+@Service
+public class ChecklistSuggest {
+
+  static final String FEATURE = "TASK_CHECKLIST";
+  static final int MAX_ITEMS = 8;
+  static final int ITEM_MAX = 80;
+  static final int DESCRIPTION_SENT = 2000;
+
+  private static final Logger log = LoggerFactory.getLogger(ChecklistSuggest.class);
+
+  public record Result(List<String> items) {}
+
+  private final AiProperties properties;
+  private final ChecklistSuggestModel model;
+  private final EventAccessGate gate;
+  private final TaskProgressService progress;
+  private final TaskChecklistItemRepository checklist;
+  private final EventRepository events;
+  private final AiDailyCalls daily;
+
+  public ChecklistSuggest(
+      AiProperties properties,
+      ChecklistSuggestModel model,
+      EventAccessGate gate,
+      TaskProgressService progress,
+      TaskChecklistItemRepository checklist,
+      EventRepository events,
+      AiDailyCalls daily) {
+    this.properties = properties;
+    this.model = model;
+    this.gate = gate;
+    this.progress = progress;
+    this.checklist = checklist;
+    this.events = events;
+    this.daily = daily;
+  }
+
+  /**
+   * 404 off → event gate → 404 task → 403 → 409 archived, done, cancelled → 400 full → 429 daily
+   * limit or credits → 502 model → result.
+   */
+  public Result suggest(UUID actorId, UUID eventId, UUID taskId) {
+    if (!properties.enabled()) {
+      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
+    }
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    UUID spaceId = opened.location().spaceId();
+    TaskRow task = progress.requireItemEdit(spaceId, eventId, taskId, gate.actor(actorId, opened));
+    List<String> existing =
+        checklist.findAll(spaceId, eventId, taskId).stream().map(ChecklistItemRow::label).toList();
+    int room = TaskProgressService.CHECKLIST_MAX - existing.size();
+    if (room <= 0) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "checklist"));
+    }
+    EventProfile event =
+        events
+            .findProfile(eventId)
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    daily.take(FEATURE, spaceId, eventId);
+
+    ContactMask mask = new ContactMask();
+    String description = task.description() == null ? "" : task.description().strip();
+    if (description.length() > DESCRIPTION_SENT) {
+      description = description.substring(0, DESCRIPTION_SENT);
+    }
+    ChecklistSuggestModel.Request request =
+        new ChecklistSuggestModel.Request(
+            TaskSuggest.typeWord(event.eventType()),
+            mask.mask(task.title().strip()),
+            mask.mask(description),
+            existing.stream().map(label -> mask.mask(label.strip())).toList());
+    long started = System.nanoTime();
+    try {
+      ChecklistSuggestModel.Reply reply = model.suggest(request);
+      daily.used(FEATURE, spaceId, eventId, reply.inputTokens(), reply.outputTokens());
+      Result result = check(reply, existing, room, mask);
+      log.info(
+          "checklist suggest ok event={} task={} model={} items={} inputTokens={} outputTokens={}"
+              + " ms={}",
+          eventId,
+          taskId,
+          properties.model(),
+          result.items().size(),
+          reply.inputTokens(),
+          reply.outputTokens(),
+          millis(started));
+      return result;
+    } catch (TaskSuggestModel.Failure e) {
+      log.warn(
+          "checklist suggest failed event={} task={} model={} reason={} ms={}",
+          eventId,
+          taskId,
+          properties.model(),
+          e.getMessage(),
+          millis(started));
+      throw new SceneException(ErrorCode.AI_FAILED);
+    }
+  }
+
+  /**
+   * Keeps usable items: trimmed, 1-80 characters after the contacts are put back, not one the task
+   * already has or a repeat, at most {@link #MAX_ITEMS} and never more than the room left. An empty
+   * answer is a failure; an answer whose items were all dropped is an empty result.
+   */
+  static Result check(
+      ChecklistSuggestModel.Reply reply, List<String> existing, int room, ContactMask mask)
+      throws TaskSuggestModel.Failure {
+    if (reply.items() == null || reply.items().isEmpty()) {
+      throw new TaskSuggestModel.Failure("empty");
+    }
+    Set<String> seen = new HashSet<>();
+    existing.forEach(label -> seen.add(key(label)));
+    List<String> kept = new ArrayList<>();
+    for (String raw : reply.items()) {
+      if (kept.size() == Math.min(MAX_ITEMS, room)) {
+        break;
+      }
+      String label = raw == null ? "" : mask.unmask(raw.strip()).strip();
+      if (label.isEmpty() || label.length() > ITEM_MAX || !seen.add(key(label))) {
+        continue;
+      }
+      kept.add(label);
+    }
+    return new Result(kept);
+  }
+
+  private static String key(String label) {
+    return label.replaceAll("\\s+", "").toLowerCase();
+  }
+
+  private static long millis(long started) {
+    return (System.nanoTime() - started) / 1_000_000;
+  }
+}
