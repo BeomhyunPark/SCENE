@@ -66,7 +66,7 @@ function Edit({ event, spaceName, applicationId }: { event: EventDetail; spaceNa
   } else if (application.data && form.data && !pending) {
     const blocked = editBlocked(event, application.data, effective);
     body = blocked ? (
-      <p role="alert">{blocked}</p>
+      <p role="alert">{sentenceLines(blocked)}</p>
     ) : (
       <EditForm
         key={application.data.applicationId}
