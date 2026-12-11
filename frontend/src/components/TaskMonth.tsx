@@ -5,6 +5,7 @@ import { IconButton } from "./IconButton";
 import { Button } from "./Button";
 import { taskStatusLabel } from "./taskCopy";
 import { TaskDayMore } from "./TaskDayMore";
+import { TaskStarMark } from "./TaskStar";
 import {
   addMonths,
   barPart,
@@ -110,6 +111,8 @@ export function TaskMonth({
         onPointerDown={(event) => event.stopPropagation()}
         onClick={() => onOpen(task.taskId)}
       >
+        {/* 중요 표시 (#1138): 달력은 순서를 바꾸지 않고 제목 앞에 작은 별만. */}
+        {task.starred ? <TaskStarMark className="task-month__star" /> : null}
         {time ? <span className="task-month__time">{time}</span> : null}
         {task.title}
       </button>

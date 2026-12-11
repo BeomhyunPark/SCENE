@@ -99,7 +99,8 @@ public class OperatorTaskCommandService {
               row.startDate(),
               row.dueDate(),
               row.startTime(),
-              row.dueTime()));
+              row.dueTime(),
+              row.starred()));
     }
     return ItemPage.of(items, request, total);
   }
@@ -140,6 +141,7 @@ public class OperatorTaskCommandService {
               parsed.startTime(),
               parsed.dueTime(),
               parsed.description(),
+              parsed.starred(),
               parsed.checklist(),
               actor);
     } catch (SceneException exception) {
@@ -307,7 +309,8 @@ public class OperatorTaskCommandService {
             task.dueDate(),
             task.startTime(),
             task.dueTime(),
-            task.description());
+            task.description(),
+            task.starred());
     return Optional.of(new CommandView(response, task.lifecycleStatus()));
   }
 
@@ -491,6 +494,7 @@ public class OperatorTaskCommandService {
         startTime,
         dueTime,
         description(body.get("description")),
+        starred(body.get("starred")),
         checklist(body.get("checklist")));
   }
 
@@ -510,6 +514,20 @@ public class OperatorTaskCommandService {
       throw field("description");
     }
     return text.isEmpty() ? null : text;
+  }
+
+  /**
+   * The importance mark (#1138): {@code true} or {@code false}. Absent on a create is off. A JSON
+   * null or any other value fails on {@code starred}.
+   */
+  private static boolean starred(JsonNode node) {
+    if (node == null) {
+      return false;
+    }
+    if (!node.isBoolean()) {
+      throw field("starred");
+    }
+    return node.booleanValue();
   }
 
   /** Optional labels (DEC-100): up to 20 strings of 1-200 characters, trimmed. */
@@ -535,8 +553,9 @@ public class OperatorTaskCommandService {
   }
 
   /**
-   * First failing field wins: title, assignee, status, startDate, dueDate, startTime, dueTime.
-   * {@code version} is ignored. The date range is checked after merging with the stored row.
+   * First failing field wins: title, assignee, status, startDate, dueDate, startTime, dueTime,
+   * description, starred. {@code version} is ignored. The date range is checked after merging with
+   * the stored row.
    */
   private static TaskPatch parsePatch(JsonNode body) {
     if (body == null || !body.isObject()) {
@@ -625,6 +644,9 @@ public class OperatorTaskCommandService {
       descriptionPresent = true;
       description = description(descriptionNode);
     }
+    JsonNode starredNode = body.get("starred");
+    boolean starredPresent = starredNode != null;
+    boolean starred = starred(starredNode);
     return new TaskPatch(
         titlePresent,
         title,
@@ -643,7 +665,9 @@ public class OperatorTaskCommandService {
         dueTimePresent,
         dueTime,
         descriptionPresent,
-        description);
+        description,
+        starredPresent,
+        starred);
   }
 
   /**
@@ -736,6 +760,7 @@ public class OperatorTaskCommandService {
       LocalTime startTime,
       LocalTime dueTime,
       String description,
+      boolean starred,
       List<String> checklist) {}
 
   private record CommandView(TaskCommandResponse response, String lifecycleStatus) {}

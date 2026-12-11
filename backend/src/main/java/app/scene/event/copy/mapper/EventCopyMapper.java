@@ -77,7 +77,8 @@ public interface EventCopyMapper {
       @Param("startDate") LocalDate startDate,
       @Param("dueDate") LocalDate dueDate,
       @Param("startTime") LocalTime startTime,
-      @Param("dueTime") LocalTime dueTime);
+      @Param("dueTime") LocalTime dueTime,
+      @Param("starred") boolean starred);
 
   /** The checklist of one task, unchecked. */
   int copyChecklist(

@@ -10,6 +10,7 @@ import { PlusIcon } from "./Icon";
 import { RowMenu } from "./RowMenu";
 import { Select } from "./Select";
 import { taskFieldCopy } from "./taskCopy";
+import { TaskStarButton } from "./TaskStar";
 import { AllDayCheck, TaskSchedule } from "./TaskSchedule";
 import { scheduleProblem, withAllDay } from "./taskMonth";
 import "./OperationDrawer.css";
@@ -51,6 +52,8 @@ export function TaskCreateDrawer({
   const [dueTime, setDueTime] = useState("");
   const [allDay, setAllDay] = useState(true);
   const [description, setDescription] = useState("");
+  // 중요 표시 (#1138): 상세·목록과 같은 별 버튼으로 켜고 끈다.
+  const [starred, setStarred] = useState(false);
   // 체크리스트 줄 (#1000): key는 줄을 지워도 입력 칸이 섞이지 않게 둔다.
   const [checklist, setChecklist] = useState<{ key: number; label: string }[]>([{ key: 0, label: "" }]);
   const nextKey = useRef(1);
@@ -146,6 +149,7 @@ export function TaskCreateDrawer({
         dueTime: allDay ? null : dueTime || null,
         description,
         checklist: checklist.map((row) => row.label.trim()).filter((label) => label.length > 0),
+        starred,
       });
       await onCreated();
       onClose();
@@ -178,15 +182,18 @@ export function TaskCreateDrawer({
           <div className="task-create__body">
             <div className="task-create__field">
               <label htmlFor={nameId}>업무 제목</label>
-              <input
-                id={nameId}
-                ref={nameInput}
-                value={title}
-                placeholder="예: 차량별 최종 탑승 인원 확인"
-                aria-invalid={fieldError.length > 0}
-                aria-describedby={fieldError ? errorId : undefined}
-                onChange={(change) => setTitle(change.target.value)}
-              />
+              <div className="task-create__title-row">
+                <TaskStarButton starred={starred} onToggle={setStarred} disabled={pending} />
+                <input
+                  id={nameId}
+                  ref={nameInput}
+                  value={title}
+                  placeholder="예: 차량별 최종 탑승 인원 확인"
+                  aria-invalid={fieldError.length > 0}
+                  aria-describedby={fieldError ? errorId : undefined}
+                  onChange={(change) => setTitle(change.target.value)}
+                />
+              </div>
             </div>
             <div className="task-create__field">
               <label htmlFor={assigneeId}>주 담당자</label>

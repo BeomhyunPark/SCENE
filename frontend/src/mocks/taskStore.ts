@@ -34,6 +34,8 @@ type TaskRow = {
   startTime?: string | null;
   dueTime?: string | null;
   description?: string | null;
+  /** #1138: the one importance mark. */
+  starred?: boolean;
 };
 
 export type TaskFailure = {
@@ -173,11 +175,14 @@ export function createTask(
   if ("field" in dates) return field(dates.field);
   const description = "description" in body ? readDescription(body.description) : null;
   if (description === undefined) return field("description");
+  if ("starred" in body && typeof body.starred !== "boolean") return field("starred");
+  const starred = body.starred === true;
   const labels = readChecklist(body.checklist);
   if (labels === null) return field("checklist");
   const task: TaskRow = {
     ...dates,
     description,
+    starred,
     eventId,
     taskId: crypto.randomUUID(),
     title,
@@ -323,6 +328,11 @@ export function patchTask(
     if (description === undefined) return field("description");
     task.description = description;
   }
+  if ("starred" in body) {
+    // #1138: like the title, the star keeps the version.
+    if (typeof body.starred !== "boolean") return field("starred");
+    task.starred = body.starred;
+  }
   if ("status" in body) {
     if (body.status !== "CANCELLED") return field("status");
     if (task.status !== "CANCELLED") {
@@ -340,7 +350,8 @@ export function patchTask(
       task.dueDate !== before.dueDate ||
       task.startTime !== before.startTime ||
       task.dueTime !== before.dueTime ||
-      (task.description ?? null) !== (before.description ?? null);
+      (task.description ?? null) !== (before.description ?? null) ||
+      (task.starred ?? false) !== (before.starred ?? false);
     if (changed) {
       Object.assign(task, before);
       return { status: 409, code: "INVALID_TASK_STATE", reason: "TASK_CANCELLED" };
@@ -825,6 +836,7 @@ function toDetail(task: TaskRow, actorId: string, outcome: TaskOutcome): TaskDet
     startTime: task.startTime ?? null,
     dueTime: task.dueTime ?? null,
     description: task.description ?? null,
+    starred: task.starred ?? false,
   };
 }
 
@@ -888,6 +900,7 @@ function toListItem(task: TaskRow): TaskListItem {
     dueDate: task.dueDate ?? null,
     startTime: task.startTime ?? null,
     dueTime: task.dueTime ?? null,
+    starred: task.starred ?? false,
   };
 }
 

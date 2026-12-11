@@ -175,15 +175,17 @@ class EventCopyHttpIT {
     assertThat(items).hasSameSizeAs(sourceItems);
     assertThat(items).extracting(row -> row.get("title")).contains("조별 모임");
 
-    // Tasks: title, description and checklist; dates move by the start-date difference (364
+    // Tasks: title, description, star (#1138) and checklist; dates move by the start-date
+    // difference (364
     // days); no assignee, not done, the checklist unchecked; the cancelled task stays behind.
     Map<String, Object> task =
         jdbc.queryForMap(
-            "SELECT id, status, description, start_date, due_date, due_time, completed_at"
-                + " FROM tasks WHERE event_id = ?",
+            "SELECT id, status, description, start_date, due_date, due_time, completed_at,"
+                + " starred FROM tasks WHERE event_id = ?",
             eventId);
     assertThat(task.get("status")).isEqualTo("TODO");
     assertThat(task.get("description")).isEqualTo("견적 세 곳");
+    assertThat(task.get("starred")).isEqualTo(true);
     assertThat(task.get("completed_at")).isNull();
     assertThat(((java.sql.Date) task.get("start_date")).toLocalDate())
         .isEqualTo(LocalDate.of(2027, 12, 1));
@@ -412,8 +414,8 @@ class EventCopyHttpIT {
     UUID taskId = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO tasks (id, space_id, event_id, title, status, description, start_date,"
-            + " due_date, due_time, completed_by_user_id, completed_at) VALUES (?, ?, ?, '버스 예약',"
-            + " 'DONE', '견적 세 곳', ?, ?, '18:00', ?, ?)",
+            + " due_date, due_time, completed_by_user_id, completed_at, starred) VALUES (?, ?, ?,"
+            + " '버스 예약', 'DONE', '견적 세 곳', ?, ?, '18:00', ?, ?, true)",
         taskId,
         event.spaceId,
         event.eventId,

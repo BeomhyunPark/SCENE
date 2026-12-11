@@ -197,6 +197,32 @@
   color: var(--task-fg);
 }
 
+/* #1138: 중요 표시는 제목 앞의 작은 별. 제목이 투명한 이어진 칸에서는 별도 숨긴다. */
+.task-month__star {
+  margin-right: 3px;
+  vertical-align: -2px;
+}
+
+.task-month__task .task-month__star svg {
+  width: 12px;
+  height: 12px;
+}
+
+.task-month__row-tasks .task-month__task .task-month__star svg {
+  width: 16px;
+  height: 16px;
+}
+
+.task-month__task--middle .task-month__star,
+.task-month__task--end .task-month__star {
+  visibility: hidden;
+}
+
+.task-month__week .task-month__day:first-child .task-month__task--middle .task-month__star,
+.task-month__week .task-month__day:first-child .task-month__task--end .task-month__star {
+  visibility: visible;
+}
+
 /* #833: the time before the title, as short as the title row allows. */
 .task-month__time {
   margin-right: 4px;

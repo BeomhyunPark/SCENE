@@ -178,3 +178,44 @@
   color: var(--color-text-primary);
   font: var(--scene-title);
 }
+
+/* 중요 표시(#1138): 별은 카드 왼쪽 안쪽 자리. 버튼이 링크 안에 들어가지 않게 행의 형제로 겹쳐 둔다.
+ * 별이 없는 행도 같은 자리를 비워 제목이 행마다 같은 곳에서 시작한다. */
+.event-tasks__row {
+  position: relative;
+}
+
+.event-tasks__rows .event-tasks__row > a {
+  padding-left: 48px;
+}
+
+.event-tasks__row > .task-star,
+.event-tasks__row > .task-star-mark {
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  z-index: 1;
+  transform: translateY(-50%);
+}
+
+.event-tasks__row > .task-star-mark {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* 좁은 화면: 별은 첫 줄(제목) 옆. */
+@media (max-width: 600px) {
+  .event-tasks__row > .task-star,
+  .event-tasks__row > .task-star-mark {
+    top: 1px;
+    transform: none;
+  }
+}
+
+.event-tasks__alert {
+  margin: 0;
+  color: var(--color-danger-fg);
+  font: var(--scene-body-s);
+}

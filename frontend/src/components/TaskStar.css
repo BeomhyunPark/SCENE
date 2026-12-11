@@ -1,0 +1,19 @@
+/* 업무 중요 표시(#1138): 꺼지면 흐린 선, 켜지면 채운 별. 색은 경고 계열(호박색)이라 상태 배지·담당자 색과 겹치지 않는다. */
+.scene-icon-button.task-star {
+  color: var(--color-text-tertiary);
+}
+
+.scene-icon-button.task-star--on,
+.task-star-mark {
+  color: var(--color-warning-fg);
+}
+
+.scene-icon-button.task-star:disabled {
+  color: var(--color-text-disabled);
+}
+
+.task-star-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
