@@ -266,6 +266,11 @@ export function groupAssignmentLogs(eventId: string): readonly Log[] {
 export function readBoard(eventId: string, actorId: string) {
   const gate = readGate(eventId, actorId);
   if (gate) return gate;
+  return boardView(eventId);
+}
+
+/** The board without a permission check, for other mocks that read the event's own data (DEC-123 pairs). */
+export function boardView(eventId: string) {
   const board = boardOf(eventId);
   const people = peopleOf(eventId);
   const active = people

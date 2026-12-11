@@ -75,6 +75,7 @@ import { applyPlan, draggedPeople, planDrop, planGroupOrder, stepPlan, type Drop
 import { GroupRosterSwitch } from "./GroupRosterSwitch";
 import { useGroupsView, type GroupsView } from "./groupsView";
 import { GroupAutoAssign } from "./GroupAutoAssign";
+import { GroupSeparations } from "./GroupSeparations";
 import { GroupLeaderSheet } from "./GroupLeaderSheet";
 import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
 import { autoAssignGroups, autoAssignMessage, leadersReady } from "../api/groupAutoAssign";
@@ -969,6 +970,8 @@ function Board({
               eventId={eventId}
             />
           ) : null}
+          {/* 같은 조 피하기 (DEC-123): nothing at all unless the operator holds GROUP_SEPARATION_MANAGE. */}
+          <GroupSeparations eventId={eventId} board={board} />
           <Filters filters={filters} options={options} onChange={setFilters} />
           {pool.length === 0 ? (
             <p className="event-groups__muted">{poolEmpty(filters, people.length)}</p>

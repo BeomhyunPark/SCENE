@@ -7,7 +7,13 @@ import type { BoardParticipant, Group } from "./groups";
  * the working copy. `method` is `AI`, `RULE` (the server used its own distribution) or `NONE`
  * (nobody was unassigned). Nothing is published.
  */
-export type AutoAssignResult = { placed: number; method: "AI" | "RULE" | "NONE"; boardVersion: number };
+export type AutoAssignResult = {
+  placed: number;
+  method: "AI" | "RULE" | "NONE";
+  boardVersion: number;
+  /** Pairs kept apart (DEC-123) this run left in one group. Only an operator with GROUP_SEPARATION_MANAGE gets it. */
+  apartTogether?: number;
+};
 
 export function autoAssignGroups(eventId: string, expectedBoardVersion: number): Promise<AutoAssignResult> {
   return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/groups/auto-assign`, {
@@ -24,17 +30,23 @@ export function autoAssignGroups(eventId: string, expectedBoardVersion: number):
     ) {
       throw new ApiError({ status: 200, code: "UNEXPECTED" });
     }
-    return { placed: result.placed, method: result.method, boardVersion: result.boardVersion };
+    const out: AutoAssignResult = { placed: result.placed, method: result.method, boardVersion: result.boardVersion };
+    if (typeof result.apartTogether === "number") out.apartTogether = result.apartTogether;
+    return out;
   });
 }
 
-/** The one line after a run. */
+/** The one line after a run. The last sentence exists only for a holder of GROUP_SEPARATION_MANAGE (DEC-123 §7). */
 export function autoAssignMessage(result: AutoAssignResult): string {
   if (result.placed === 0) return "미배정 참가자가 없어요.";
   const count = result.placed.toLocaleString("ko-KR");
-  return result.method === "RULE"
-    ? `${count}명을 기본 규칙으로 나눴어요. 고친 뒤 공개해 주세요.`
-    : `${count}명을 조에 나눴어요. 고친 뒤 공개해 주세요.`;
+  const line =
+    result.method === "RULE"
+      ? `${count}명을 기본 규칙으로 나눴어요. 고친 뒤 공개해 주세요.`
+      : `${count}명을 조에 나눴어요. 고친 뒤 공개해 주세요.`;
+  return result.apartTogether && result.apartTogether > 0
+    ? `${line} 같은 조를 피하지 못한 짝이 ${result.apartTogether}쌍 있어요.`
+    : line;
 }
 
 /** Whether every group has its leader (DEC-103 §3): auto assignment needs one in each group. */
