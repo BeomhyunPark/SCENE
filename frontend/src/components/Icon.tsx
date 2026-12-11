@@ -241,3 +241,20 @@ export function TimetableIcon(props: IconProps) {
 export function LockIcon({ open = false, ...props }: IconProps & { open?: boolean }) {
   return <Svg {...props} d={open ? "M5 9.25H15V16.75H5ZM7.25 9.25V6.5C7.25 4.98 8.48 3.75 10 3.75C11.2 3.75 12.2 4.5 12.6 5.6" : "M5 9.25H15V16.75H5ZM7.25 9.25V6.5C7.25 4.98 8.48 3.75 10 3.75C11.52 3.75 12.75 4.98 12.75 6.5V9.25"} />;
 }
+
+/**
+ * 별: 업무의 중요 표시(#1138). `filled`면 별표를 단 업무라 속을 채운다. 비어 있으면 아직 달지 않은 업무다.
+ */
+export function StarIcon({ size = 20, filled = false }: IconProps & { filled?: boolean }) {
+  return (
+    <svg className="scene-icon" width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
+      <path
+        d="M10 2.8L12.2 7.3L17.1 8L13.55 11.45L14.4 16.35L10 14.05L5.6 16.35L6.45 11.45L2.9 8L7.8 7.3L10 2.8Z"
+        fill={filled ? "currentColor" : "none"}
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

@@ -40,6 +40,7 @@ import { PlusIcon } from "./Icon";
 import { RowMenu } from "./RowMenu";
 import { blockedCopy, taskFieldCopy, taskStatusLabel } from "./taskCopy";
 import { AllDayCheck, TaskSchedule } from "./TaskSchedule";
+import { TaskStarButton, TaskStarMark } from "./TaskStar";
 import { scheduleProblem, withAllDay, scheduleText } from "./taskMonth";
 import "./TaskDetail.css";
 import { RetryButton } from "./RetryButton";
@@ -367,6 +368,18 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
     >
       <div className="task-detail">
         <div className="task-detail__main">
+          <div className="task-detail__title-row">
+          {/* 중요 표시 (#1138): 만들기 창·목록과 같은 별 버튼. 고칠 수 없으면 단 업무에만 별을 보인다. */}
+          {canWrite ? (
+            <TaskStarButton
+              size={40}
+              starred={body.starred}
+              disabled={pending}
+              onToggle={(next) => void run(() => patchTask(eventId, taskId, { starred: next }))}
+            />
+          ) : body.starred ? (
+            <TaskStarMark size={20} />
+          ) : null}
           {canWrite ? (
             <input
               className="task-detail__title"
@@ -385,6 +398,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
           ) : (
             <h2 className="task-detail__title">{body.title}</h2>
           )}
+          </div>
           {canWrite ? (
             <textarea
               className="task-detail__description"
