@@ -17,7 +17,7 @@ import {
 } from "../api/schedule";
 import { Button } from "./Button";
 import { PasteIcon, PlusIcon } from "./Icon";
-import { SegmentedControl } from "./SegmentedControl";
+import { SegmentedControl, type SegmentedOption } from "./SegmentedControl";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
@@ -141,6 +141,45 @@ function saveAllDays(eventId: string, all: boolean) {
   }
 }
 
+/**
+ * 누구의 일정표 (#1112): what each person actually sees. 참가자 sees ALL items (the participant 일정 tab),
+ * 조장 also LEADERS; 운영진 sees everything with their own STAFF items strong and the rest quiet.
+ */
+type AudienceView = "all" | "staff" | "participant" | "leader";
+const AUDIENCE_VIEWS: SegmentedOption<AudienceView>[] = [
+  { value: "all", label: "전체" },
+  { value: "staff", label: "운영진" },
+  { value: "participant", label: "참가자" },
+  { value: "leader", label: "조장" },
+];
+/** Whether the item is on the timetable in this view. */
+function shownIn(view: AudienceView, item: ScheduleItem): boolean {
+  if (view === "participant") return item.audience === "ALL";
+  if (view === "leader") return item.audience !== "STAFF";
+  return true;
+}
+/** Whether the item counts in this view's numbers: 운영진 counts only its own items. */
+function countedIn(view: AudienceView, item: ScheduleItem): boolean {
+  return view === "staff" ? item.audience === "STAFF" : shownIn(view, item);
+}
+const audienceKey = (eventId: string) => `scene.schedule.audience.${eventId}`;
+function readAudience(eventId: string): AudienceView {
+  try {
+    const saved = sessionStorage.getItem(audienceKey(eventId));
+    return AUDIENCE_VIEWS.find((option) => option.value === saved)?.value ?? "all";
+  } catch {
+    return "all";
+  }
+}
+function saveAudience(eventId: string, view: AudienceView) {
+  try {
+    if (view === "all") sessionStorage.removeItem(audienceKey(eventId));
+    else sessionStorage.setItem(audienceKey(eventId), view);
+  } catch {
+    // Storage can be blocked; the view then just resets on return.
+  }
+}
+
 function Board({ eventId, context, board, fetching }: { eventId: string; context: string; board: ScheduleBoard; fetching: boolean }) {
   const eventHref = `/events/${eventId}`;
   const location = useLocation();
@@ -166,6 +205,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   // 행사 전체 / 하루 보기 (SCENE 시간표 frame 172:3): every day side by side on wide screens, or one day.
   // Remembered per event for this tab, so coming back from 일정 추가·고치기 keeps the picked view.
   const [allDays, setAllDays] = useState(() => readAllDays(eventId));
+  const [audience, setAudience] = useState(() => readAudience(eventId));
   const wide = wideScreen && allDays && board.days.length > 1;
   const inPeriod = board.items.filter((item) => !item.outOfPeriod);
   const nowNext = scheduleNowNext(inPeriod, now, board.days);
@@ -174,7 +214,9 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   const wanted = Number(params.get("day"));
   // Opens on the day of what is running now (an overnight item keeps yesterday), else today, else day 1.
   const day = board.days.some((entry) => entry.day === wanted) ? wanted : (nowItem?.day ?? initialDay(board.days, now, board.timeZone) ?? 1);
-  const dayItems = inPeriod.filter((item) => item.day === day);
+  // 지금·다음 stay with the whole board; the view only decides what is drawn and counted.
+  const shown = inPeriod.filter((item) => shownIn(audience, item));
+  const dayItems = shown.filter((item) => item.day === day);
   // 오늘 (the calendar frames' Today): back to today's day and the current-time line, while the event is on.
   const todayDay = nowItem?.day ?? board.days.find((entry) => entry.date === zonedClock(now, board.timeZone).date)?.day ?? null;
   const [jumps, setJumps] = useState(0);
@@ -310,34 +352,46 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
           <ItemList items={outOfPeriod} board={board} eventHref={eventHref} editable={editable} />
         </section>
       ) : null}
-      {todayDay !== null || (wideScreen && board.days.length > 1) ? (
+      {board.days.length > 0 ? (
         <div className="event-schedule__views">
           {todayDay !== null ? (
             <Button type="button" variant="secondary" size={32} onClick={goToday}>
               오늘
             </Button>
           ) : null}
-          {wideScreen && board.days.length > 1 ? (
+          <div className="event-schedule__view-switches">
             <SegmentedControl
-              className="event-schedule__view-switch"
-              label="보기"
-              options={[
-                { value: "all", label: "행사 전체" },
-                { value: "day", label: "하루 보기" },
-              ]}
-              value={allDays ? "all" : "day"}
+              className="event-schedule__audience-switch"
+              label="누구의 일정"
+              options={AUDIENCE_VIEWS}
+              value={audience}
               onChange={(next) => {
-                setAllDays(next === "all");
-                saveAllDays(eventId, next === "all");
+                setAudience(next);
+                saveAudience(eventId, next);
               }}
             />
-          ) : null}
+            {wideScreen && board.days.length > 1 ? (
+              <SegmentedControl
+                className="event-schedule__view-switch"
+                label="보기"
+                options={[
+                  { value: "all", label: "행사 전체" },
+                  { value: "day", label: "하루 보기" },
+                ]}
+                value={allDays ? "all" : "day"}
+                onChange={(next) => {
+                  setAllDays(next === "all");
+                  saveAllDays(eventId, next === "all");
+                }}
+              />
+            ) : null}
+          </div>
         </div>
       ) : null}
       {board.days.length > 0 && !wide ? (
         <div className="event-schedule__days" role="tablist" aria-label="일차">
           {board.days.map((entry) => {
-            const count = board.items.filter((item) => item.day === entry.day && !item.outOfPeriod).length;
+            const count = inPeriod.filter((item) => item.day === entry.day && countedIn(audience, item)).length;
             return (
               <button
                 key={entry.day}
@@ -362,7 +416,8 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
           {editable ? <p className="event-schedule__day-note">빈 시간을 누르거나 끌어서 일정을 추가할 수 있어요.</p> : null}
           <BoardTimetable
             board={board}
-            items={inPeriod}
+            items={shown}
+            audience={audience}
             days={wide ? board.days : board.days.filter((entry) => entry.day === day)}
             now={now}
             nowId={nowItem?.itemId}
@@ -428,6 +483,7 @@ function ItemList({ items, board, eventHref, editable, label }: { items: Schedul
 function BoardTimetable({
   board,
   items,
+  audience,
   days,
   now,
   nowId,
@@ -440,6 +496,7 @@ function BoardTimetable({
 }: {
   board: ScheduleBoard;
   items: ScheduleItem[];
+  audience: AudienceView;
   days: ScheduleBoard["days"];
   now: number;
   nowId?: string;
@@ -463,25 +520,28 @@ function BoardTimetable({
     const block = event.currentTarget.closest("li") ?? event.currentTarget;
     onOpen(item, block.getBoundingClientRect(), event.currentTarget);
   }
+  // The current-time line follows the whole board, whatever the view hides.
+  const inPeriod = board.items.filter((item) => !item.outOfPeriod);
   const columns: TimetableColumn<ScheduleItem>[] = days.map((entry) => {
     const rows = items.filter((item) => item.day === entry.day);
+    const count = rows.filter((item) => countedIn(audience, item)).length;
     return {
       key: String(entry.day),
       label: entry.dayLabel,
       rows,
-      nowMinute: nowLineMinute(entry.date, rows, now, board.timeZone),
+      nowMinute: nowLineMinute(entry.date, inPeriod.filter((item) => item.day === entry.day), now, board.timeZone),
       header: (
         <>
           <span>
             {entry.dayLabel} · {entry.day}일차
           </span>
-          <span className="event-schedule__column-count">{rows.length}개 일정</span>
+          <span className="event-schedule__column-count">{count}개 일정</span>
         </>
       ),
     };
   });
   // Finished items go quiet only while the event is on (some day has the current-time line).
-  const live = board.days.some((entry) => nowLineMinute(entry.date, items.filter((item) => item.day === entry.day), now, board.timeZone) !== null);
+  const live = board.days.some((entry) => nowLineMinute(entry.date, inPeriod.filter((item) => item.day === entry.day), now, board.timeZone) !== null);
   return (
     <Timetable
       columns={columns}
@@ -494,6 +554,8 @@ function BoardTimetable({
         if (item.itemId === nowId) classes.push("event-schedule__block--now");
         else if (live && isPast(placed, nowOnDay(date, now, board.timeZone))) classes.push("event-schedule__block--past");
         if (item.publishState !== "UNCHANGED") classes.push("event-schedule__block--pending");
+        if (item.audience === "STAFF") classes.push("event-schedule__block--staff");
+        else if (audience === "staff") classes.push("event-schedule__block--quiet");
         const body = <ItemSummary item={item} board={board} now={item.itemId === nowId} next={item.itemId === nextId} />;
         // A narrow block may draw only part of the time; the whole line stays in the tooltip.
         const fullText = [itemTime(item), item.title, item.place, item.description].filter(Boolean).join(" · ");

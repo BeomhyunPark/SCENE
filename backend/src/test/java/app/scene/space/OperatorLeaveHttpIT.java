@@ -292,6 +292,83 @@ class OperatorLeaveHttpIT {
   }
 
   @Test
+  void openTasksOnAKeptEventDoNotBlockAndStayAssigned() throws Exception {
+    // DEC-124: only events the person stops seeing count for RESPONSIBILITY.
+    UUID spaceId = space();
+    UUID staffId = member(spaceId, "Staff", "MEMBER");
+    member(spaceId, "Space Owner", "OWNER");
+    UUID keptId = event(spaceId, "Kept", "ACTIVE");
+    UUID droppedId = event(spaceId, "Dropped", "ACTIVE");
+    eventUser(spaceId, keptId, staffId, "STAFF");
+    eventUser(spaceId, droppedId, staffId, "STAFF");
+    UUID openId = task(spaceId, keptId, staffId, "TODO");
+    UUID doingId = task(spaceId, keptId, staffId, "DOING");
+    Cookie session = login(staffId);
+
+    JsonNode preview = preview(session, spaceId, "req-preview-open-kept");
+    assertThat(preview.get("leaveBlocked").asBoolean()).isFalse();
+    assertThat(preview.get("blockReason").isNull()).isTrue();
+
+    postLeave(session, spaceId, "{\"keepEventIds\":[\"" + keptId + "\"]}", "req-leave-open-kept")
+        .andExpect(status().isOk());
+
+    assertThat(memberStatus(spaceId, staffId)).isEqualTo("LEFT");
+    assertThat(eventRole(keptId, staffId)).isEqualTo("STAFF");
+    assertThat(assignee(openId)).isEqualTo(staffId);
+    assertThat(assignee(doingId)).isEqualTo(staffId);
+    assertThat(operatorCount(droppedId, staffId)).isZero();
+    assertThat(auditCount(spaceId, AuditActions.TASK_ASSIGNEE_CLEARED)).isZero();
+  }
+
+  @Test
+  void openTasksOnAnEventThePersonStopsSeeingBlock() throws Exception {
+    UUID spaceId = space();
+    UUID staffId = member(spaceId, "Staff", "MEMBER");
+    member(spaceId, "Space Owner", "OWNER");
+    UUID keptId = event(spaceId, "Kept", "ACTIVE");
+    UUID droppedId = event(spaceId, "Dropped", "ACTIVE");
+    eventUser(spaceId, keptId, staffId, "STAFF");
+    eventUser(spaceId, droppedId, staffId, "STAFF");
+    UUID openId = task(spaceId, droppedId, staffId, "TODO");
+    Cookie session = login(staffId);
+
+    problem(
+        postLeave(
+            session, spaceId, "{\"keepEventIds\":[\"" + keptId + "\"]}", "req-leave-open-drop"),
+        409,
+        "RESPONSIBILITY",
+        "req-leave-open-drop");
+    problem(
+        postLeave(session, spaceId, "{\"keepEventIds\":[]}", "req-leave-open-none"),
+        409,
+        "RESPONSIBILITY",
+        "req-leave-open-none");
+    assertThat(memberStatus(spaceId, staffId)).isEqualTo("ACTIVE");
+    assertThat(operatorCount(droppedId, staffId)).isEqualTo(1);
+    assertThat(assignee(openId)).isEqualTo(staffId);
+    assertThat(auditCount(spaceId)).isZero();
+  }
+
+  @Test
+  void openTasksOnAnAcceptedHandoverEventBlockInThePreview() throws Exception {
+    // The preview has no choice yet: an event that cannot be kept still blocks on open tasks.
+    UUID spaceId = space();
+    member(spaceId, "Space Owner", "OWNER");
+    UUID fromId = member(spaceId, "From", "MEMBER");
+    UUID toId = member(spaceId, "To", "MEMBER");
+    UUID eventId = event(spaceId, "Gathering", "ACTIVE");
+    eventUser(spaceId, eventId, fromId, "OWNER");
+    eventUser(spaceId, eventId, toId, "MANAGER");
+    task(spaceId, eventId, fromId, "TODO");
+    UUID transferId = pending(spaceId, eventId, fromId, toId);
+    transfers.accept(spaceId, transferId, toId);
+    Cookie session = login(fromId);
+
+    JsonNode preview = preview(session, spaceId, "req-preview-handover-open");
+    assertThat(preview.get("blockReason").asString()).isEqualTo("RESPONSIBILITY");
+  }
+
+  @Test
   void archivedNonOwnerCanLeave() throws Exception {
     UUID spaceId = space();
     UUID staffId = member(spaceId, "Staff", "MEMBER");

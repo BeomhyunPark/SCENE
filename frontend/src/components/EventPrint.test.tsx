@@ -75,6 +75,24 @@ describe("전날 인쇄본", () => {
     expect(print).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps 조장 일정 with a mark and drops 운영진 일정 from the schedule sheet", async () => {
+    seedRetreat();
+    seedScheduleItem(RETREAT, { day: 1, startTime: "19:00", title: "개회 예배" });
+    seedScheduleItem(RETREAT, { day: 1, startTime: "20:00", title: "조장 모임", audience: "LEADERS" });
+    seedScheduleItem(RETREAT, { day: 1, startTime: "21:00", title: "운영진 점검", audience: "STAFF" });
+    seedScheduleItem(RETREAT, { day: 2, startTime: "07:00", title: "운영진 아침 회의", audience: "STAFF" });
+    publishAsOtherOperator(RETREAT);
+    await login({ userId: OWNER });
+    openPrint();
+
+    fireEvent.click(await screen.findByRole("button", { name: "일정표" }));
+    const day1 = await screen.findByRole("region", { name: "1일차" });
+    expect(within(day1).getByRole("row", { name: /19:00 개회 예배/ })).not.toHaveTextContent("조장만");
+    expect(within(day1).getByRole("row", { name: /20:00 조장 모임.* 조장만/ })).toBeInTheDocument();
+    expect(screen.queryByText(/운영진 점검/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "2일차" })).not.toBeInTheDocument();
+  });
+
   it("says so when nothing is published and leaves 인쇄 off", async () => {
     seedRetreat();
     await login({ userId: OWNER });

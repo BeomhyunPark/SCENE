@@ -606,3 +606,84 @@ describe("operator schedule view memory (#710)", () => {
     expect(await screen.findByRole("button", { name: "하루 보기" }, WAIT)).toHaveAttribute("aria-pressed", "true");
   });
 });
+
+describe("whose schedule (#1112)", () => {
+  afterEach(() => {
+    sessionStorage.clear();
+  });
+
+  function seedAudiences() {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "08:00", endTime: "09:00", title: "아침", category: "MEAL" });
+    seedScheduleItem(EVENT, { day: 1, startTime: "13:00", endTime: "14:00", title: "본당 세팅", audience: "STAFF" });
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "운영 회의", audience: "STAFF" });
+    seedScheduleItem(EVENT, { day: 1, startTime: "22:00", endTime: "23:00", title: "조장 모임", audience: "LEADERS" });
+    seedScheduleItem(EVENT, { day: 2, startTime: "09:00", endTime: "10:00", title: "둘째 날 집회" });
+  }
+
+  const dayCount = (day: number) => screen.getByRole("tab", { name: new RegExp(`${day}일차`) }).querySelector(".event-schedule__day-count")!.textContent;
+  const columnCount = () => document.querySelector(".event-schedule__column-count")!.textContent;
+  const titles = () => Array.from(document.querySelectorAll(".timetable__block .event-schedule__title")).map((node) => node.textContent);
+
+  it("shows what each person sees, and the numbers follow the view", async () => {
+    seedAudiences();
+    await openAs(0);
+    const views = await screen.findByRole("group", { name: "누구의 일정" }, WAIT);
+    await screen.findByRole("link", { name: "13:00 본당 세팅 고치기" }, WAIT);
+    expect(within(views).getByRole("button", { name: "전체" })).toHaveAttribute("aria-pressed", "true");
+    expect(titles()).toEqual(["아침", "본당 세팅", "운영 회의", "조장 모임"]);
+    expect(dayCount(1)).toBe("4");
+    expect(columnCount()).toBe("4개 일정");
+    // 운영진 일정 stand out in every view.
+    expect(screen.getByRole("link", { name: "13:00 본당 세팅 고치기" }).closest("li")).toHaveClass("event-schedule__block--staff");
+
+    fireEvent.click(within(views).getByRole("button", { name: "참가자" }));
+    expect(titles()).toEqual(["아침"]);
+    expect(dayCount(1)).toBe("1");
+    expect(dayCount(2)).toBe("1");
+    expect(columnCount()).toBe("1개 일정");
+
+    fireEvent.click(within(views).getByRole("button", { name: "조장" }));
+    expect(titles()).toEqual(["아침", "조장 모임"]);
+    expect(dayCount(1)).toBe("2");
+    expect(columnCount()).toBe("2개 일정");
+
+    // 운영진: everything stays, the rest faded; the numbers are the staff items.
+    fireEvent.click(within(views).getByRole("button", { name: "운영진" }));
+    expect(titles()).toEqual(["아침", "본당 세팅", "운영 회의", "조장 모임"]);
+    expect(dayCount(1)).toBe("2");
+    expect(dayCount(2)).toBe("0");
+    expect(columnCount()).toBe("2개 일정");
+    expect(screen.getByRole("link", { name: "08:00 아침 고치기" }).closest("li")).toHaveClass("event-schedule__block--quiet");
+    expect(screen.getByRole("link", { name: "22:00 조장 모임 고치기" }).closest("li")).toHaveClass("event-schedule__block--quiet");
+    expect(screen.getByRole("link", { name: "18:00 운영 회의 고치기" }).closest("li")).not.toHaveClass("event-schedule__block--quiet");
+  });
+
+  it("publishes the whole board whatever the view", async () => {
+    seedAudiences();
+    await openAs(0);
+    const views = await screen.findByRole("group", { name: "누구의 일정" }, WAIT);
+    fireEvent.click(within(views).getByRole("button", { name: "참가자" }));
+    expect(screen.getByText("공개하지 않은 변경 5건 (추가 5)")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "공개" }, WAIT));
+    const dialog = await screen.findByRole("dialog", {}, WAIT);
+    expect(within(dialog).getByText("새 일정 5건")).toBeInTheDocument();
+  });
+
+  it("keeps the view after leaving for 일정 추가 and coming back", async () => {
+    seedAudiences();
+    await openAs(0);
+    const views = await screen.findByRole("group", { name: "누구의 일정" }, WAIT);
+    fireEvent.click(within(views).getByRole("button", { name: "조장" }));
+    cleanup();
+
+    render(
+      <MemoryRouter initialEntries={[`/events/${EVENT}/schedule`]}>
+        <App />
+      </MemoryRouter>,
+    );
+    const again = await screen.findByRole("group", { name: "누구의 일정" }, WAIT);
+    expect(within(again).getByRole("button", { name: "조장" })).toHaveAttribute("aria-pressed", "true");
+    expect(titles()).toEqual(["아침", "조장 모임"]);
+  });
+});
