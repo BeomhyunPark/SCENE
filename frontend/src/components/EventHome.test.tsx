@@ -82,7 +82,8 @@ describe("event home dashboard", () => {
       "href",
       expect.stringMatching(new RegExp(`^/events/${EVENT}/tasks/`)),
     );
-    expect(await screen.findByText("아직 일정이 없어요.", {}, WAIT)).toBeInTheDocument();
+    // The seeded event starts later, so the home leads with 준비 업무 and no 다가오는 일정.
+    expect(screen.queryByRole("heading", { name: "다가오는 일정" })).not.toBeInTheDocument();
     expect(screen.queryByText("필요한 업무부터 시작해 보세요.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "다른 기능 시작" })).not.toBeInTheDocument();
 
@@ -92,6 +93,19 @@ describe("event home dashboard", () => {
     // The sidebar always has 준비 업무 too (#517), so count inside the page body.
     expect(within(screen.getByRole("main")).getAllByRole("link", { name: /^준비 업무/ })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "모두 보기" })).toHaveAttribute("href", `/events/${EVENT}/notices`);
+  });
+
+  it("leaves 다가오는 일정 off the home before the first event day", async () => {
+    setStartDate(EVENT, "2999-01-22");
+    await openHome("ACTIVE");
+    expect(await screen.findByRole("heading", { name: "준비 업무" }, WAIT)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "다가오는 일정" })).not.toBeInTheDocument();
+  });
+
+  it("shows 다가오는 일정 once the event days come", async () => {
+    setStartDate(EVENT, DAY_REACHED);
+    await openHome("ACTIVE");
+    expect(await screen.findByRole("heading", { name: "다가오는 일정" }, WAIT)).toBeInTheDocument();
   });
 
   it("has no 회고 link while the event runs", async () => {

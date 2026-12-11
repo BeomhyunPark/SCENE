@@ -52,6 +52,9 @@ function EventHomeBody({
   const context = eventContext(event);
   const status = event.lifecycleStatus;
   const closed = status === "ENDED" || status === "ARCHIVED";
+  // Before the first event day the home is for preparing: 일정표 stays one press away in the summary strip.
+  const [today] = useState(() => localDate(Date.now()));
+  const beforeEvent = event.startDate !== null && today < event.startDate;
   // Cards follow the features on for this event (#1005), like the menu.
   const features = enabledFeatures(event);
 
@@ -97,7 +100,7 @@ function EventHomeBody({
             so an AI answer never outlives it. */}
         <div className="event-home__lead">
           <NextSteps key={status} event={event} />
-          {closed ? null : <UpcomingSchedule eventId={eventId} />}
+          {closed || beforeEvent ? null : <UpcomingSchedule eventId={eventId} />}
         </div>
         <div className={`event-home__columns event-home__columns--${!closed && features.has("tasks") ? 2 : 1}`}>
           {!closed && features.has("tasks") ? <NowTasks eventId={eventId} /> : null}
