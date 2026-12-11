@@ -32,6 +32,7 @@ import "./EventFlow.css";
 import "./EventRegistrationSetup.css";
 import "./formBuilder/QuestionEditor.css";
 import "./EventSurvey.css";
+import { sentenceLines } from "./sentenceLines";
 
 export function EventSurvey() {
   const { eventId = "" } = useParams();
@@ -189,7 +190,7 @@ function SurveyBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
         ) : null}
         {error ? (
           <p className="event-flow__alert" role="alert">
-            {error}
+            {sentenceLines(error)}
           </p>
         ) : null}
         {data ? (

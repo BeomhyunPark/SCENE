@@ -17,6 +17,7 @@ import { useNoticeAccess } from "./noticeAccess";
 import "./Notices.css";
 import { RetryButton } from "../RetryButton";
 import { LoadMoreButton } from "../LoadMoreButton";
+import { sentenceLines } from "../sentenceLines";
 
 const FILTERS: { status: NoticeStatus; label: string; empty: string }[] = [
   { status: "PUBLISHED", label: "발행", empty: "발행한 공지가 없어요." },
@@ -135,7 +136,7 @@ function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: stri
         </div>
         {pinLine ? (
           <p className={pinLine.failed ? "notices__note" : "notices__support"} role={pinLine.failed ? "alert" : "status"}>
-            {pinLine.text}
+            {sentenceLines(pinLine.text)}
           </p>
         ) : null}
         {notices.isPending ? <p className="notices__support">불러오는 중이에요.</p> : null}

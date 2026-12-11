@@ -17,6 +17,7 @@ import { ChoiceChips } from "../ChoiceChips";
 import { CopyButton } from "../CopyButton";
 import { useEntryAddress } from "../useEntryAddress";
 import { noticeShareText } from "./noticeCopy";
+import { sentenceLines } from "../sentenceLines";
 
 type Text = { title: string; body: string };
 
@@ -105,7 +106,7 @@ export function NoticePolish({
       <AiCreditLine eventId={eventId} />
       {failure ? (
         <p className="notice-polish__line" role="alert">
-          {failure === "credits" ? AI_CREDITS_EXHAUSTED_TEXT : failure === "limit" ? "오늘은 더 다듬을 수 없어요." : "다듬지 못했어요."} 적은 내용은 그대로예요.
+          {sentenceLines(`${failure === "credits" ? AI_CREDITS_EXHAUSTED_TEXT : failure === "limit" ? "오늘은 더 다듬을 수 없어요." : "다듬지 못했어요."} 적은 내용은 그대로예요.`)}
         </p>
       ) : null}
       {result ? (
