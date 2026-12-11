@@ -22,7 +22,7 @@ function openApp() {
 }
 
 async function operatorsRegion() {
-  const region = await screen.findByRole("region", { name: "운영자" });
+  const region = await screen.findByRole("region", { name: "운영 멤버" });
   await within(region).findByText("Local staff");
   return region;
 }
@@ -46,8 +46,11 @@ describe("event owner edits an operator's permissions (DEC-079, #395)", () => {
     openApp();
 
     const region = await operatorsRegion();
-    expect(await within(rowOf(region, "Local staff")).findByText("개별 권한 1개 더함")).toBeInTheDocument();
-    expect(await within(rowOf(region, "Local manager")).findByText("역할 기본 권한")).toBeInTheDocument();
+    await waitFor(() => expect(rowOf(region, "Local staff")).toHaveTextContent("체크인·보기 · 조정됨"));
+    expect(rowOf(region, "Local manager")).toHaveTextContent("운영 권한");
+    expect(rowOf(region, "Local manager")).not.toHaveTextContent("조정됨");
+    expect(rowOf(region, "Local owner")).toHaveTextContent("모든 권한");
+    expect(rowOf(region, "Local staff")).not.toHaveTextContent(/[0-9]개/);
     expect(within(rowOf(region, "Local owner")).queryByRole("button", { name: /메뉴$/ })).not.toBeInTheDocument();
 
     await choose(region, "Local staff", "권한");
@@ -59,7 +62,7 @@ describe("event owner edits an operator's permissions (DEC-079, #395)", () => {
     expect(exportKey).toBeChecked();
     expect(exportKey.closest("div")).toHaveTextContent("개별로 더함");
     expect(within(dialog).getByRole("checkbox", { name: "조 편성" })).not.toBeChecked();
-    expect(within(dialog).queryByRole("checkbox", { name: /행사 보기|운영자 관리/ })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("checkbox", { name: /행사 보기|운영 멤버 관리/ })).not.toBeInTheDocument();
     expect(dialog).toHaveTextContent("행사 보기는 항상 켜져 있어요");
   });
 
@@ -75,7 +78,7 @@ describe("event owner edits an operator's permissions (DEC-079, #395)", () => {
     for (const name of ["조 편성", "연락처 보기", "참가자 정보 수정", "명단 내려받기", "신청서 고치기", "행사 정보 고치기"]) {
       expect(within(dialog).getByRole("checkbox", { name })).toBeChecked();
     }
-    expect(dialog).toHaveTextContent("Manager는 기본으로 행사 시작·종료, 운영자 관리, 같은 조 피하기만 빼고 모두 할 수 있어요.");
+    expect(dialog).toHaveTextContent("Manager는 기본으로 행사 시작·종료, 운영 멤버 관리, 같은 조 피하기만 빼고 모두 할 수 있어요.");
   });
 
   it("grants group writes to STAFF and revokes a default, keeping the stored override of an unlisted key", async () => {
@@ -104,7 +107,7 @@ describe("event owner edits an operator's permissions (DEC-079, #395)", () => {
     if ("code" in after) throw new Error(after.code);
     expect(after.effective).toContain("GROUP_WRITE");
     expect(after.effective).not.toContain("CHECKIN_WRITE");
-    await waitFor(() => expect(rowOf(region, "Local staff")).toHaveTextContent("개별 권한 1개 더함 · 1개 뺌"));
+    await waitFor(() => expect(rowOf(region, "Local staff")).toHaveTextContent("체크인·보기 · 조정됨"));
   });
 
   it("allows only turning off in an archived event", async () => {
@@ -129,7 +132,7 @@ describe("event owner edits an operator's permissions (DEC-079, #395)", () => {
     openApp();
 
     const region = await operatorsRegion();
-    await waitFor(() => expect(screen.queryByRole("button", { name: "운영자 추가" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "멤버 추가" })).not.toBeInTheDocument());
     expect(within(region).queryByRole("button", { name: /메뉴$/ })).not.toBeInTheDocument();
   });
 });

@@ -50,7 +50,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
  * roleDefaults, so this text is only the summary shown where a role is picked.
  */
 export const ROLE_SUMMARY: Record<"MANAGER" | "STAFF", string> = {
-  MANAGER: "행사 시작·종료, 운영자 관리, 같은 조 피하기만 빼고 모두 할 수 있어요",
+  MANAGER: "행사 시작·종료, 운영 멤버 관리, 같은 조 피하기만 빼고 모두 할 수 있어요",
   STAFF: "체크인과 보기만 할 수 있어요",
 };
 
@@ -96,15 +96,22 @@ export function toggled(state: PermissionState, key: string, on: boolean): Permi
   return { grants: grants.sort(), revokes: revokes.sort() };
 }
 
-/** Personal changes on the listed keys, for the operator row. */
-export function overrideSummary(state: PermissionState): string {
-  const added = EDITABLE_KEYS.filter((key) => sourceOf(state, key) === "granted").length;
-  const removed = EDITABLE_KEYS.filter((key) => sourceOf(state, key) === "revoked").length;
-  if (added === 0 && removed === 0) return "역할 기본 권한";
-  const parts = [];
-  if (added > 0) parts.push(`${added}개 더함`);
-  if (removed > 0) parts.push(`${removed}개 뺌`);
-  return `개별 권한 ${parts.join(" · ")}`;
+/**
+ * What a role can do, in a word or two, for the 권한 column of the member list (#1111). The full
+ * picture lives in the permission editor behind the row's "⋯" menu.
+ */
+export const ROLE_PERMISSION_LABEL: Record<"OWNER" | "MANAGER" | "STAFF", string> = {
+  OWNER: "모든 권한",
+  MANAGER: "운영 권한",
+  STAFF: "체크인·보기",
+};
+
+/** Whether the person has a personal grant or revoke on a listed key (shown as "· 조정됨"). */
+export function isAdjusted(state: PermissionState): boolean {
+  return EDITABLE_KEYS.some((key) => {
+    const source = sourceOf(state, key);
+    return source === "granted" || source === "revoked";
+  });
 }
 
 /** Same overrides, order ignored. */

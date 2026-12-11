@@ -164,7 +164,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
         ...optional("rides", item("rides", "차량", bus, `${eventHref}/rides`)),
         item("schedule", "일정표", calendar, `${eventHref}/schedule`),
         item("notices", "공지", envelope, `${eventHref}/notices`),
-        item("operators", "운영자", briefcase, `${eventHref}/operators`),
+        item("operators", "운영 멤버", briefcase, `${eventHref}/operators`),
       ],
     });
   }
