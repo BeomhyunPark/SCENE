@@ -200,3 +200,28 @@ export function bottomNavItems(menu: OperatorMenu, pathname: string): MenuItem[]
   const second = all.some((item) => item.key === "field") ? "field" : "schedule";
   return pick(["event", second, "participants", "notifications"]);
 }
+
+/** What an operator can pin to the event home (#1118): an event menu, or 명찰, a screen inside 참가 현황. */
+export type ShortcutKey = MenuKey | "nameTags";
+export type Shortcut = { key: ShortcutKey; label: string; icon: string; to: string };
+
+/** At most this many shortcuts on the event home (#1118). */
+export const MAX_SHORTCUTS = 6;
+
+/**
+ * Event home shortcut choices (#1118): the event menu as the sidebar builds it, so names, icons and
+ * addresses match and a feature that is off drops out, without 홈 itself. 명찰 (participants/name-tags)
+ * is the one screen added that the menu does not list; it follows 참가 현황 and takes its icon.
+ */
+export function shortcutChoices(menu: OperatorMenu, pathname: string): Shortcut[] {
+  if (!menu.eventName || !menu.eventHref) return [];
+  const eventHref = menu.eventHref;
+  return operatorMenuSections(menu, pathname)
+    .flatMap((section) => section.items)
+    .flatMap((item): Shortcut[] => {
+      if (item.key === "event" || !item.to) return [];
+      const entry = { key: item.key, label: item.label, icon: item.icon, to: item.to };
+      if (item.key !== "participants") return [entry];
+      return [entry, { key: "nameTags", label: "명찰", icon: item.icon, to: `${eventHref}/participants/name-tags` }];
+    });
+}
