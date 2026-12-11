@@ -1376,16 +1376,15 @@ body.event-groups--dragging {
   gap: 6px;
 }
 
-/* 맨 아랫줄: 성별·소속은 왼쪽(자리가 모자라면 줄바꿈), 새가족 배지는 오른쪽 끝에 줄지 않고 놓는다. */
+/* 맨 아랫줄: 성별·소속은 회색, 새가족이면 그 줄의 '새가족' 글씨만 배지 글자색·굵기 600으로 살짝 강조한다(배경 없음). */
 .event-groups__pool-card--card .event-groups__pool-meta .event-groups__meta {
   flex: 0 1 auto;
   min-width: 0;
 }
 
 .event-groups__pool-newcomer {
-  flex: none;
-  margin-left: auto;
-  white-space: nowrap;
+  color: var(--color-badge-new-family-fg);
+  font-weight: 600;
 }
 
 /* 조 크게 보기 */

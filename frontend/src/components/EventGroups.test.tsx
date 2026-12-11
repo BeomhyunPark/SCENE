@@ -182,13 +182,15 @@ describe("group board (#301)", () => {
     fireEvent.click(screen.getByRole("button", { name: "초기화" }));
     chooseOption(screen.getByLabelText("새가족"), "yes");
     expect(screen.getByRole("heading", { name: "미배정 참가자 2명" })).toBeInTheDocument();
-    expect(within(pool()).getAllByText("새가족")).toHaveLength(2);
-    // 미배정 카드: 새가족 배지는 이름 칸이 아니라 맨 아랫줄(성별·소속 줄) 오른쪽 끝에 있다.
-    for (const badge of within(pool()).getAllByText("새가족")) {
-      expect(badge.closest(".event-groups__pool-meta")).not.toBeNull();
-      expect(badge.closest(".event-groups__pill-name")).toBeNull();
-      expect(badge).toBe(badge.parentElement?.lastElementChild);
+    // 미배정 카드: 새가족 배지는 없고, 맨 아랫줄(성별·소속)의 '새가족' 글씨만 강조된다(같은 새가족 판정).
+    const emphasized = Array.from(pool().querySelectorAll(".event-groups__pool-newcomer"));
+    expect(emphasized).toHaveLength(2);
+    for (const mark of emphasized) {
+      expect(mark.closest(".event-groups__meta")).not.toBeNull();
+      expect(mark.closest(".event-groups__pill-name")).toBeNull();
+      expect(mark.textContent).toContain("새가족");
     }
+    expect(pool().querySelector(".event-groups__newcomer")).toBeNull();
     chooseOption(screen.getByLabelText("새가족"), "__none__");
     expect(screen.getByRole("heading", { name: "미배정 참가자 1명" })).toBeInTheDocument();
     expect(within(pool()).getByText("정민호")).toBeInTheDocument();
