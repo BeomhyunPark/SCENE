@@ -2,7 +2,14 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
-import { leaveSpace, listEventNames, previewLeave, type LeaveEvent } from "../api/leave";
+import {
+  leaveAndDeleteSpace,
+  leaveSpace,
+  listEventNames,
+  previewLeave,
+  type ActiveEvent,
+  type LeaveEvent,
+} from "../api/leave";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { useCurrentSpace } from "../api/useCurrentSpace";
@@ -15,6 +22,7 @@ import "./SpaceLeave.css";
 import { RetryButton } from "./RetryButton";
 
 const BLOCKS = new Set([
+  "ACTIVE_EVENT",
   "HANDOVER_NOT_ACCEPTED",
   "LAST_OWNER",
   "OWNER_ROLE_HELD",
@@ -50,6 +58,32 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
   const [stale, setStale] = useState(false);
   const [failed, setFailed] = useState(false);
   const [keptCount, setKeptCount] = useState<number | null>(null);
+  const removeSpace = useMutation({
+    mutationFn: () => leaveAndDeleteSpace(spaceId),
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: queryKeys.leavePreview(spaceId) });
+      // The organization is gone: the event list shows the next one, or the no-organization screen.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.spaces });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allOperatedEvents });
+      navigate("/events", { replace: true });
+    },
+    onError: (error) => {
+      if (isApiError(error) && error.status === 401) {
+        navigate(loginNext(spaceId), { replace: true });
+        return;
+      }
+      // Someone joined since the preview, or an event started: read the state again.
+      if (isApiError(error, "VALIDATION_FAILED") || (isApiError(error) && error.status === 409)) {
+        if (isApiError(error) && BLOCKS.has(error.code)) {
+          setForced(error.code);
+        }
+        setFailed(false);
+        void reloadQuery(preview);
+        return;
+      }
+      setFailed(true);
+    },
+  });
   const leave = useMutation({
     mutationFn: (keepEventIds: string[]) => leaveSpace(spaceId, keepEventIds),
     onSuccess: (_result, keepEventIds) => {
@@ -101,7 +135,13 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
       </>,
     );
   }
-  if (preview.isPending || (namesNeeded && names.isPending) || leave.isPending) {
+  if (
+    preview.isPending ||
+    (namesNeeded && names.isPending) ||
+    leave.isPending ||
+    removeSpace.isPending ||
+    removeSpace.isSuccess
+  ) {
     return shell(
       <p className="space-leave__body" aria-live="polite" aria-busy="true">
         불러오는 중이에요.
@@ -155,6 +195,12 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
     leave.mutate(keepIds(events, kept));
   };
 
+  if (reason === "ACTIVE_EVENT") {
+    return shell(
+      <ActiveEventNotice events={data.activeEvents} />,
+      <BackLink to="/organization" label="조직 정보" />,
+    );
+  }
   if (reason && reason !== "OWNER_ROLE_HELD") {
     return shell(
       <BlockNotice
@@ -173,6 +219,33 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
         <EventChoices events={data.events} names={names.data ?? {}} kept={kept} onToggle={setKept} />
       </>,
       <BackLink to="/organization" label="조직 정보" />,
+    );
+  }
+  if (data.deletesSpace) {
+    return shell(
+      <>
+        <h2 className="space-leave__title">나가면 조직이 삭제돼요</h2>
+        <p className="space-leave__body">
+          {sentenceLines("남은 멤버가 없어요. 이 조직과 모든 행사가 삭제되고 되돌릴 수 없어요.")}
+        </p>
+        {failed ? <p className="space-leave__body">{sentenceLines("나가지 못했어요. 잠시 후 다시 시도해 주세요.")}</p> : null}
+        <div className="space-leave__actions">
+          <Button
+            type="button"
+            variant="danger"
+            size={40}
+            onClick={() => {
+              setFailed(false);
+              removeSpace.mutate();
+            }}
+          >
+            조직 삭제하고 나가기
+          </Button>
+          <Button type="button" variant="secondary" size={40} onClick={() => navigate("/organization")}>
+            취소
+          </Button>
+        </div>
+      </>,
     );
   }
   if (data.events.length === 0) {
@@ -228,6 +301,25 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
         </Button>
       </div>
     </>,
+  );
+}
+
+/** The last member cannot delete the organization while an event is running (DEC-123). */
+function ActiveEventNotice({ events }: { events: ActiveEvent[] }) {
+  return (
+    <>
+      <h2 className="space-leave__title">진행 중인 행사가 있어요</h2>
+      <p className="space-leave__body">
+        {sentenceLines("나가면 조직이 삭제돼요. 아래 행사를 마친 뒤 나갈 수 있어요.")}
+      </p>
+      {events.length > 0 ? (
+        <ul className="space-leave__tasks">
+          {events.map((event) => (
+            <li key={event.eventId}>{event.name}</li>
+          ))}
+        </ul>
+      ) : null}
+    </>
   );
 }
 

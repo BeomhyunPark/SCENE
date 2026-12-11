@@ -121,6 +121,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `LAST_OWNER` | 409 | 마지막 소유자라 공간 탈퇴가 막힌다 |
 | `OWNER_ROLE_HELD` | 409 | 소유 역할을 가진 채 공간 탈퇴가 막히거나, 운영자 역할 변경·빼기의 대상이 행사 `OWNER`다 |
 | `RESPONSIBILITY` | 409 | 열린 담당 업무가 있어 공간 탈퇴가 막힌다 |
+| `ACTIVE_EVENT` | 409 | 혼자 남은 멤버가 나가면 공간이 삭제되는데, 진행 중(`ACTIVE`)인 행사가 있어 막힌다 (DEC-123) |
 | `TRANSFER_NOT_PENDING` | 409 | 그 이전을 이 명령으로 진행할 수 없거나, 같은 보내는 사람의 `PENDING`이 이미 있다 |
 | `TRANSFER_COMPLETED` | 409 | 끝난 소유권 이전은 바꿀 수 없다 |
 
@@ -537,6 +538,8 @@ curl -sS \
 
 호출자는 로그인한 본인이다. 경로에 대상 사용자 id는 없다. 멤버 행이 없으면 두 경로 모두 `404 RESOURCE_NOT_FOUND`다. 멤버십이 `ACTIVE`가 아니면 `403 NOT_A_MEMBER`다.
 
+**혼자 남은 멤버 (DEC-123).** 호출자 말고 `ACTIVE` 멤버가 없으면 아래 1–5를 보지 않는다. 그 사람이 나가면 공간이 삭제된다. 진행 중(`ACTIVE`, 휴지통 밖)인 행사가 있으면 `409 ACTIVE_EVENT`이고 아무것도 바뀌지 않는다. 없으면 본문 `deleteSpace: true`일 때만 지운다. `LEFT` 멤버와 행사만 남긴 협력자는 세지 않는다.
+
 막는 조건은 하나다. 아래 순서에서 먼저 걸리는 코드만 돌려준다. 막히면 멤버십, 운영자 행, 담당, 인수인계, 감사 로그는 그대로다.
 
 1. 그 사람이 보낸 `PENDING` 인수인계가 있으면 `409 HANDOVER_NOT_ACCEPTED`
@@ -557,18 +560,21 @@ curl -sS \
 {
   "leaveBlocked": true,
   "blockReason": "OWNER_ROLE_HELD",
+  "deletesSpace": false,
   "events": [
     {
       "eventId": "…",
       "isOwner": true,
       "handoverAccepted": false,
+      "lastOwner": false,
       "openTasks": 0
     }
-  ]
+  ],
+  "activeEvents": []
 }
 ```
 
-`leaveBlocked`가 false이면 `blockReason`은 `null`이다. `blockReason`은 위 코드 이름 하나다. `events`는 그 공간에서 호출자가 운영자인 행사만 담는다. `isOwner`는 역할이 `OWNER`인지다. `handoverAccepted`는 그 사람이 그 행사에서 보낸 인수인계가 `HANDOVER`인지다. `openTasks`는 그 사람 담당의 `TODO`와 `DOING` 수다. 행사 이름, 일정, 상태, 표시 그룹은 없다.
+`deletesSpace`는 지금 나가면 공간이 삭제되는지다(호출자 말고 `ACTIVE` 멤버가 없다, DEC-123). true이면 `events`는 빈 배열이고 `activeEvents`가 `ACTIVE_EVENT`의 원인인 행사 `{ "eventId", "name" }`를 이름순으로 담는다. false이면 `activeEvents`는 빈 배열이다. `leaveBlocked`가 false이면 `blockReason`은 `null`이다. `blockReason`은 위 코드 이름 하나다. `events`는 그 공간에서 호출자가 운영자인 행사만 담는다. `isOwner`는 역할이 `OWNER`인지다. `handoverAccepted`는 그 사람이 그 행사에서 보낸 인수인계가 `HANDOVER`인지다. `openTasks`는 그 사람 담당의 `TODO`와 `DOING` 수다. 행사 이름, 일정, 상태, 표시 그룹은 없다.
 
 ### `POST /api/v1/operator/spaces/{spaceId}/me/leave`
 
@@ -585,7 +591,17 @@ curl -sS \
 - 목록에 자신이 운영하지 않는 행사가 있다
 - 목록에 자신의 소유 행사가 있거나, `handoverAccepted`가 true인 행사가 있다
 
+`deleteSpace`(boolean, 없으면 false)는 공간을 지우겠다는 확인이다(DEC-123). 미리보기의 `deletesSpace`와 같아야 한다. 혼자 남은 멤버가 이 값 없이 부르거나, 다른 멤버가 있는데 true로 부르면(막는 조건이 없을 때) `400 VALIDATION_FAILED`이고 `errors[0].field`는 `deleteSpace`다. boolean이 아니어도 같다. 혼자 남은 멤버에게는 `keepEventIds`를 보지 않는다.
+
+```json
+{ "keepEventIds": [], "deleteSpace": true }
+```
+
 성공은 본문이 없는 `200`이다.
+
+혼자 남은 멤버가 나가면 한 트랜잭션에서 공간을 지운다. 공간 행을 `FOR UPDATE`로 잠근 뒤(초대 수락과 같은 잠금) 다른 `ACTIVE` 멤버 수를 다시 세고, 행사 행을 모두 잠근 뒤 `ACTIVE`를 다시 본다. 그 공간의 모든 행사(휴지통 포함)와 행사 표의 행([휴지통 영구 삭제](#행사-휴지통-888)와 같은 목록), `space_notifications`, `space_invitations`(대기 중인 초대 링크는 이후 `INVITATION_NOT_FOUND`), `ai_usage`, `ai_credit_months`, `ai_credit_limits`, `members`, `spaces`를 지운다. `audit_logs`는 남기고 `SPACE_DELETED`(행사 없음, 상세 `{ "deletedEvents": n }`)를 더한다. 이후 그 공간의 모든 경로는 `404 RESOURCE_NOT_FOUND`다.
+
+다른 멤버가 있을 때 성공하면:
 
 - `members.status`는 `LEFT`가 된다. 이후 공간 조회와 탈퇴 미리보기는 `403 NOT_A_MEMBER`다. 남긴 행사가 있어도 공간 조회는 열리지 않는다.
 - 남긴 행사의 `GET /spaces/{spaceId}/events/{eventId}`는 열린다. 그 행사에는 감사 로그가 없다.

@@ -920,7 +920,12 @@ class LifecycleAndTaskIT {
         fx.eventId,
         fx.ownerId,
         fx.managerId);
-    jdbc.update("DELETE FROM members WHERE space_id = ? AND user_id <> ?", fx.spaceId, fx.ownerId);
+    // The only OWNER, with other members still there: with no other member the space would be
+    // deleted instead (DEC-123) and these blocks would not apply.
+    jdbc.update(
+        "UPDATE members SET role = 'MEMBER' WHERE space_id = ? AND user_id <> ?",
+        fx.spaceId,
+        fx.ownerId);
     assertCode(
         ErrorCode.HANDOVER_NOT_ACCEPTED, () -> leave.leave(fx.spaceId, fx.ownerId, List.of()));
   }

@@ -11,10 +11,19 @@ export type LeaveEvent = {
   openTasks: number;
 };
 
+/** A running event behind `ACTIVE_EVENT`, which keeps the last member from deleting the organization. */
+export type ActiveEvent = {
+  eventId: string;
+  name: string;
+};
+
 export type LeavePreview = {
   leaveBlocked: boolean;
   blockReason: string | null;
   events: LeaveEvent[];
+  /** No one else is an active member, so leaving deletes the organization (DEC-123). */
+  deletesSpace: boolean;
+  activeEvents: ActiveEvent[];
 };
 
 const NAME_PAGE_SIZE = 100;
@@ -29,6 +38,14 @@ export function leaveSpace(spaceId: string, keepEventIds: string[]): Promise<voi
   return apiRequest(`/api/v1/operator/spaces/${spaceId}/me/leave`, {
     method: "POST",
     body: { keepEventIds },
+  });
+}
+
+/** The last member leaves and the organization is deleted with everything in it (DEC-123). */
+export function leaveAndDeleteSpace(spaceId: string): Promise<void> {
+  return apiRequest(`/api/v1/operator/spaces/${spaceId}/me/leave`, {
+    method: "POST",
+    body: { keepEventIds: [], deleteSpace: true },
   });
 }
 
@@ -61,11 +78,23 @@ function parsePreview(value: unknown): LeavePreview {
   if (value.blockReason !== null && typeof value.blockReason !== "string") {
     throw new ApiError({ status: 200, code: "UNEXPECTED" });
   }
+  if (value.activeEvents !== undefined && !Array.isArray(value.activeEvents)) {
+    throw new ApiError({ status: 200, code: "UNEXPECTED" });
+  }
   return {
     leaveBlocked: value.leaveBlocked,
     blockReason: value.blockReason,
     events: value.events.map(parseEvent),
+    deletesSpace: value.deletesSpace === true,
+    activeEvents: (value.activeEvents ?? []).map(parseActiveEvent),
   };
+}
+
+function parseActiveEvent(value: unknown): ActiveEvent {
+  if (!isRecord(value) || typeof value.eventId !== "string" || typeof value.name !== "string") {
+    throw new ApiError({ status: 200, code: "UNEXPECTED" });
+  }
+  return { eventId: value.eventId, name: value.name };
 }
 
 function parseEvent(value: unknown): LeaveEvent {

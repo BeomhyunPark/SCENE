@@ -1187,6 +1187,8 @@ POST /api/v1/operator/spaces/{spaceId}/me/leave
 
 미리보기 `events[]`는 행사마다 `eventId`, `isOwner`, `handoverAccepted`, `lastOwner`, `openTasks`다. `lastOwner`는 다른 OWNER도 수락된 인수인계도 없는 Event OWNER 행사로, 이 행사 때문에 `LAST_OWNER`가 나면 화면이 그 행사를 알려 준다.
 
+혼자 남은 멤버(DEC-123): 호출자 말고 ACTIVE 멤버가 없으면 아래 차단을 보지 않고, 나가면 Space를 삭제한다. 미리보기는 `deletesSpace: true`, `events: []`, `activeEvents[{eventId, name}]`(진행 중 행사)다. 진행 중(`ACTIVE`) 행사가 있으면 409 `ACTIVE_EVENT`. 이탈 본문에 `deleteSpace: true`가 있어야 지우고, `deletesSpace`와 다르면 400 `VALIDATION_FAILED`(`deleteSpace`). 삭제는 한 transaction에서 Space 행 잠금(초대 수락과 같은 잠금) → 멤버 수 재확인 → 행사 행 잠금 → 행사 데이터(휴지통 영구 삭제 목록) → Space 표 → `spaces` 순이다. `audit_logs`는 남기고 `SPACE_DELETED`를 더한다.
+
 이탈 차단은 409 하나다. 순서: `HANDOVER_NOT_ACCEPTED`(본인이 보낸 PENDING) → `LAST_OWNER` → `OWNER_ROLE_HELD`(L7, 공동 Owner가 있어도 이전 없이 이탈) → `RESPONSIBILITY`(미수락 책임). 차단되면 어떤 권한도 바꾸지 않는다. L6: 수락된 HANDOVER 14일 중에도 넘긴 사람은 떠날 수 있고, 떠나는 순간 그 인수인계 권한은 끝난다. 그 행사는 `keepEventIds`에 넣을 수 없다. Event OWNER인 행사도 유지할 수 없다.
 
 회귀는 위 판정과 같다. 대표 행만 둔다.

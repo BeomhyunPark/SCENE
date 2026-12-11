@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.scene.common.audit.AuditActions;
 import app.scene.common.web.RequestIdFilter;
+import app.scene.space.SpaceDeletion;
 import app.scene.space.plan.SpacePlanMapper;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
@@ -219,6 +220,24 @@ class EventTrashHttpIT {
                 String.class));
     Set<String> covered = new HashSet<>(EventPurge.TABLES);
     covered.addAll(EventPurge.KEPT);
+    assertThat(covered).isEqualTo(tables);
+  }
+
+  /** DEC-123: a space is deleted through the event purge list, its own list, then itself. */
+  @Test
+  void everyTableWithASpaceIdIsDeletedWithTheSpaceOrKeptOnPurpose() {
+    Set<String> tables =
+        new HashSet<>(
+            jdbc.queryForList(
+                """
+                SELECT table_name FROM information_schema.columns
+                WHERE table_schema = 'public' AND column_name = 'space_id'
+                """,
+                String.class));
+    Set<String> covered = new HashSet<>(EventPurge.TABLES);
+    covered.addAll(SpaceDeletion.TABLES);
+    covered.addAll(SpaceDeletion.KEPT);
+    covered.add("events");
     assertThat(covered).isEqualTo(tables);
   }
 
