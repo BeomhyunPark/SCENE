@@ -68,6 +68,11 @@ describe("timetable layout", () => {
     expect(dayLabel("2026-01-31")).toBe("1/31(토)");
     expect(hourLabels(23, 26)).toEqual(["23:00", "00:00", "01:00"]);
   });
+
+  it("has no table before the schedule is published, even though the server sends the days", () => {
+    const data = timetableFrom({ status: "NOT_PUBLISHED", publishedAt: null, days: [{ day: 1, date: "2026-01-29", dayLabel: "" }], items: [] });
+    expect(data).toEqual({ days: [], items: [] });
+  });
 });
 
 describe("visible hours", () => {
@@ -196,5 +201,27 @@ describe("template", () => {
     const small = resizeCard(big, 90, 55);
     expect(small.card).toEqual({ widthMm: 90, heightMm: 55 });
     expect(small.front.elements[0].x + small.front.elements[0].w).toBeLessThanOrEqual(90);
+  });
+
+  it("carries the layout along in proportion when the card changes size (A6 → 명함)", () => {
+    const t = emptyTemplate();
+    const name = { ...createElement("text", t.card), x: 8.4, y: 59, w: 88.2, h: 30, size: 40 };
+    const band = { ...createElement("rect", t.card), x: 0, y: 128, w: 105, h: 20 };
+    const line = { ...createElement("line", t.card), x: 17.5, y: 100, w: 70, h: 1 };
+    const logo = { ...createElement("image", t.card), x: 40, y: 10, w: 25, h: 25 };
+    const big = { ...t, front: { ...t.front, elements: [name, band, line, logo] } };
+    const [n, b, l, g] = resizeCard(big, 90, 55).front.elements;
+    for (const e of [n, b, l, g]) {
+      expect(e.x + e.w).toBeLessThanOrEqual(90);
+      expect(e.y + e.h).toBeLessThanOrEqual(55);
+    }
+    // The band still runs along the bottom edge, the full width.
+    expect(b).toMatchObject({ x: 0, w: 90, y: 47.57, h: 7.43 });
+    // The text box keeps its place and its letters shrink with the card.
+    expect(n).toMatchObject({ x: 7.2, y: 21.93, w: 75.6, h: 11.15 });
+    expect(n.type === "text" && n.size).toBeCloseTo(40 * (55 / 148), 1);
+    // The logo keeps its shape around the same centre.
+    expect(g.w).toBe(g.h);
+    expect(g.x + g.w / 2).toBeCloseTo((52.5 * 90) / 105, 1);
   });
 });

@@ -10,6 +10,7 @@ import app.scene.event.room.ParticipantRooms.Mate;
 import app.scene.event.room.ParticipantRooms.MyRoom;
 import app.scene.event.room.RoomSnapshot.SnapshotRoom;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -129,7 +130,7 @@ public class ParticipantRoomService {
         listed);
   }
 
-  /** Active members of the room by name, then id (the snapshot keeps that order). */
+  /** Active members of the room in {@link #MATE_ORDER}. */
   private static List<MateRow> activeMembers(SnapshotRoom room, Map<UUID, MateRow> current) {
     List<MateRow> out = new ArrayList<>();
     for (UUID id : room.memberIds()) {
@@ -138,7 +139,16 @@ public class ParticipantRoomService {
         out.add(row);
       }
     }
-    out.sort(java.util.Comparator.comparing(MateRow::name).thenComparing(MateRow::participantId));
+    out.sort(MATE_ORDER);
     return out;
   }
+
+  /**
+   * 또래, then name, then id: the label reads "95 박미도", so the list follows it (참가홈-기타). People
+   * without a 또래 come last.
+   */
+  static final Comparator<MateRow> MATE_ORDER =
+      Comparator.comparing(MateRow::cohort, Comparator.nullsLast(Comparator.naturalOrder()))
+          .thenComparing(MateRow::name)
+          .thenComparing(MateRow::participantId);
 }

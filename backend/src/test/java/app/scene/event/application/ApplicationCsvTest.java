@@ -72,7 +72,7 @@ class ApplicationCsvTest {
     assertThat(text("NUMBER", "{\"unit\":\"명\"}", "{\"number\":3}")).isEqualTo("3 명");
     assertThat(text("NUMBER", "{\"unit\":null}", "{\"number\":-2}")).isEqualTo("-2");
     assertThat(text("YES_NO", "{\"style\":\"YES_NO\"}", "{\"value\":true}")).isEqualTo("예");
-    assertThat(text("YES_NO", "{\"style\":\"YES_NO\"}", "{\"value\":false}")).isEqualTo("아니오");
+    assertThat(text("YES_NO", "{\"style\":\"YES_NO\"}", "{\"value\":false}")).isEqualTo("아니요");
     assertThat(text("YES_NO", "{\"style\":\"CONSENT\"}", "{\"value\":true}")).isEqualTo("동의함");
     assertThat(text("YES_NO", "{\"style\":\"CONSENT\",\"noLabel\":\"\"}", "{\"value\":false}"))
         .isEqualTo("동의 안 함");

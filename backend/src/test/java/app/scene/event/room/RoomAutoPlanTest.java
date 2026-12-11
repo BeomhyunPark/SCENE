@@ -128,6 +128,42 @@ class RoomAutoPlanTest {
   }
 
   @Test
+  void aGroupAlreadyInARoomFillsThatRoomFirst() {
+    // Checklist 12-10 숙소-29: 301 men (4), 302 women (2), 303 and 304 unsplit (2 each); 2조 최지은 is
+    // already in 303. 2조 윤서진 joins her there instead of taking the women's room.
+    UUID group2 = id();
+    UUID group3 = id();
+    Room men = room(1, 4, M);
+    Room women = room(2, 2, F);
+    Room withJieun = new Room(id(), 3, 2, null, List.of(F), Set.of(group2));
+    Room other = room(4, 2, null);
+    List<Person> seojin = people(1, F, group2, 2);
+    List<Person> group3Women = people(1, F, group3, 3);
+    List<Person> everyone = new ArrayList<>(seojin);
+    everyone.addAll(group3Women);
+
+    Result result = RoomAutoPlan.plan(List.of(men, women, withJieun, other), everyone);
+
+    assertThat(result.noRoom()).isZero();
+    assertThat(roomsOf(result, seojin)).containsExactly(withJieun.roomId());
+    assertThat(roomsOf(result, group3Women)).containsExactly(women.roomId());
+  }
+
+  @Test
+  void aGroupAlreadyInARoomFillsItsFreeBedsBeforeSplittingElsewhere() {
+    UUID group = id();
+    Room withMember = new Room(id(), 1, 3, M, List.of(M), Set.of(group));
+    Room big = room(2, 6, M);
+    List<Person> rest = people(4, M, group, 1);
+
+    Result result = RoomAutoPlan.plan(List.of(withMember, big), rest);
+
+    assertThat(result.noRoom()).isZero();
+    assertThat(roomOf(result).values().stream().filter(withMember.roomId()::equals).count())
+        .isEqualTo(2);
+  }
+
+  @Test
   void aPersonWithoutGenderIsLeftForTheOperator() {
     Room open = room(1, 4, null);
     List<Person> unknown = people(3, null, null, 0);

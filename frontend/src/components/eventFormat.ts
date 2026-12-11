@@ -125,3 +125,14 @@ const clockFormat = new Intl.DateTimeFormat("ko-KR", { hour: "2-digit", minute: 
 export function readAtLabel(at: number): string {
   return `${clockFormat.format(new Date(at))} 기준`;
 }
+
+const DAY = 86_400_000;
+
+/**
+ * Whole days until a trashed event is purged (#888), counted from `now` or from its deletion if that
+ * came later: an event trashed after the list opened reads the full 30 days, like the delete dialog.
+ */
+export function trashDaysLeft(item: { deletedAt: string; purgeAt: string }, now: number): number {
+  const from = Math.max(now, Date.parse(item.deletedAt));
+  return Math.max(1, Math.ceil((Date.parse(item.purgeAt) - from) / DAY));
+}

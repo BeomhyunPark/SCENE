@@ -262,16 +262,18 @@ export function buildColumns(table: ApplicationTable): ColumnDef[] {
     buckets: (row) => (row.operation.memo.trim() ? [HAS_MEMO] : []),
     sortValue: (row) => row.operation.memo.trim() || null,
   });
-  // 수정 (#437): shown on the person cell anyway; this column filters, counts and sorts by it.
+  // 수정됨 표시 (#437): shown on the person cell anyway; this column filters, counts and sorts by it.
+  // It follows the mark, which goes once this operator opens the application (#844), so its values
+  // say "not yet read", not "never changed" (checklist 12-10).
   columns.push({
     id: EDITED,
-    label: "수정",
+    label: "수정됨 표시",
     type: "choice",
     defaultVisible: false,
     countable: true,
     options: [
-      { key: EDITED_KEY, label: "수정됨" },
-      { key: NONE, label: "처음 그대로" },
+      { key: EDITED_KEY, label: "안 읽은 수정" },
+      { key: NONE, label: "없음" },
     ],
     text: editedText,
     buckets: (row) => (isEdited(row) ? [EDITED_KEY] : []),
@@ -837,16 +839,19 @@ export function readView(params: URLSearchParams): ViewState {
   const sorts: Sort[] = params
     .getAll("sort")
     .map((value) => {
-      const [id, dir] = value.split(":");
+      const at = value.lastIndexOf(":");
+      const id = at > 0 ? value.slice(0, at) : value;
+      const dir = at > 0 ? value.slice(at + 1) : "";
       return { id, dir: dir === "desc" ? "desc" : "asc" } as Sort;
     })
     .filter((sort) => sort.id);
   const cols = params.get("cols");
   const widths: Record<string, number> = {};
+  // Split at the last colon: an operator column's id has one of its own (`c:…`).
   for (const part of (params.get("w") ?? "").split(",")) {
-    const [id, px] = part.split(":");
-    const width = Number(px);
-    if (id && Number.isFinite(width)) widths[id] = clampWidth(width);
+    const at = part.lastIndexOf(":");
+    const width = Number(part.slice(at + 1));
+    if (at > 0 && Number.isFinite(width)) widths[part.slice(0, at)] = clampWidth(width);
   }
   const heights: Record<string, number> = {};
   for (const part of (params.get("rh") ?? "").split(",")) {

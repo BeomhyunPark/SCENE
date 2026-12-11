@@ -80,10 +80,11 @@ class OperatorLeaveHttpIT {
     assertThat(preview.get("events")).hasSize(1);
     JsonNode event = preview.get("events").get(0);
     assertThat(event.propertyNames())
-        .containsExactly("eventId", "isOwner", "handoverAccepted", "openTasks");
+        .containsExactly("eventId", "isOwner", "handoverAccepted", "lastOwner", "openTasks");
     assertThat(event.get("eventId").asString()).isEqualTo(eventId.toString());
     assertThat(event.get("isOwner").asBoolean()).isTrue();
     assertThat(event.get("handoverAccepted").asBoolean()).isFalse();
+    assertThat(event.get("lastOwner").asBoolean()).isFalse();
     assertThat(event.get("openTasks").asInt()).isZero();
     assertThat(preview.toString())
         .doesNotContain("name")
@@ -106,6 +107,26 @@ class OperatorLeaveHttpIT {
     assertThat(memberStatus(spaceId, ownerId)).isEqualTo("ACTIVE");
     assertThat(eventRole(eventId, ownerId)).isEqualTo("OWNER");
     assertThat(auditCount(spaceId)).isZero();
+  }
+
+  @Test
+  void memberWhoIsAnEventsOnlyOwnerSeesWhichEventBlocks() throws Exception {
+    UUID spaceId = space();
+    member(spaceId, "Space Owner", "OWNER");
+    UUID memberId = member(spaceId, "Event Owner", "MEMBER");
+    UUID soleId = event(spaceId, "Retreat", "ACTIVE");
+    UUID helpedId = event(spaceId, "Gathering", "ACTIVE");
+    eventUser(spaceId, soleId, memberId, "OWNER");
+    eventUser(spaceId, helpedId, memberId, "MANAGER");
+    Cookie session = login(memberId);
+
+    JsonNode preview = preview(session, spaceId, "req-preview-last");
+    assertThat(preview.get("blockReason").asString()).isEqualTo("LAST_OWNER");
+    for (JsonNode event : preview.get("events")) {
+      boolean sole = event.get("eventId").asString().equals(soleId.toString());
+      assertThat(event.get("lastOwner").asBoolean()).isEqualTo(sole);
+    }
+    assertThat(memberStatus(spaceId, memberId)).isEqualTo("ACTIVE");
   }
 
   @Test

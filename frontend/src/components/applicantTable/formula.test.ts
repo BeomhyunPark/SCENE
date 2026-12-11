@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { columnIndex, columnLetter, criterion, evaluate, formulaRefs, pointRef, quoteSheet, refColorIndexes, refSlot, shiftFormula, type Scalar } from "./formula";
+import { closeParens, columnIndex, columnLetter, criterion, evaluate, formulaRefs, pointRef, quoteSheet, refColorIndexes, refSlot, shiftFormula, type Scalar } from "./formula";
 
 /** A 3×4 sheet: A = name, B = number, C = paid. */
 const cells: Scalar[][] = [
@@ -218,5 +218,17 @@ describe("pointing at cells while a formula is typed (#946)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("closing brackets left open on save", () => {
+  it("closes the open brackets of a formula and leaves the rest as typed", () => {
+    expect(closeParens("=SUM(J3:J5")).toBe("=SUM(J3:J5)");
+    expect(closeParens("=SUM('명단'!J3:J5")).toBe("=SUM('명단'!J3:J5)");
+    expect(closeParens("=ROUND(AVERAGE(A1:A3")).toBe("=ROUND(AVERAGE(A1:A3))");
+    expect(closeParens("=SUM(A1:A3)")).toBe("=SUM(A1:A3)");
+    expect(closeParens('=COUNTIF(A1:A3, "(")')).toBe('=COUNTIF(A1:A3, "(")');
+    expect(closeParens('=CONCAT("a')).toBe('=CONCAT("a');
+    expect(closeParens("(메모")).toBe("(메모");
   });
 });

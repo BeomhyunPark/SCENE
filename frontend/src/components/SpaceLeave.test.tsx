@@ -46,6 +46,7 @@ function row(eventId: string, extra?: Partial<LeaveEvent>): LeaveEvent {
     eventId,
     isOwner: false,
     handoverAccepted: false,
+    lastOwner: false,
     openTasks: 0,
     ...extra,
   };
@@ -262,6 +263,20 @@ describe("space leave", () => {
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Owner 넘기기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "업무 넘기기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "모두 나가기" })).not.toBeInTheDocument();
+  });
+
+  it("names the event a member is the only Owner of instead of the 대표 관리자 block", async () => {
+    stubPreview(
+      previewBody([row(localEvent.eventId, { isOwner: true, lastOwner: true })], {
+        leaveBlocked: true,
+        blockReason: "LAST_OWNER",
+      }),
+    );
+    renderLeave();
+    expect(await screen.findByRole("heading", { name: "Owner를 넘겨야 나갈 수 있어요" })).toBeInTheDocument();
+    expect(screen.getByText("가을 수련회")).toBeInTheDocument();
+    expect(screen.queryByText("마지막 대표 관리자예요")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "모두 나가기" })).not.toBeInTheDocument();
   });
 

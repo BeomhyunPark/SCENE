@@ -19,10 +19,11 @@ import { prototypeScreensEnabled } from "../prototypeScreens";
 import { Button } from "./Button";
 import { ButtonLink } from "./ButtonLink";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
+import { INVITE_ONLY_LINES, signOutFailed, useInviteOnlySignOut } from "./inviteOnly";
 import { PlusIcon, RestoreIcon } from "./Icon";
 import { pickJosa } from "./josa";
 import { Pagination } from "./Pagination";
-import { eventDateRange, lifecycleClosed, lifecycleLabel, lifecycleTone, operatorRoleLabel } from "./eventFormat";
+import { eventDateRange, lifecycleClosed, trashDaysLeft, lifecycleLabel, lifecycleTone, operatorRoleLabel } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import "./EventList.css";
@@ -101,8 +102,12 @@ export function EventList() {
   );
 }
 
-/** No organization and no event: come in by an invitation link, or register one (DEC-097). */
+/**
+ * No organization and no event: come in by an invitation link, or register one (DEC-097). Same
+ * lines and buttons as the invitation notice on /find-organization.
+ */
 function NoOrganization() {
+  const signingOut = useInviteOnlySignOut();
   return (
     <OperatorShell title="행사" framed>
       <div className="event-list__body">
@@ -111,11 +116,17 @@ function NoOrganization() {
           {prototypeScreensEnabled() ? (
             <Link to="/find-organization">조직 찾기</Link>
           ) : (
-            <p className="event-list__empty-copy">운영진에게 받은 초대 링크로 들어와 주세요.</p>
+            <p className="event-list__empty-copy event-list__empty-copy--lines">{INVITE_ONLY_LINES.join("\n")}</p>
           )}
-          <ButtonLink variant="primary" size={40} to="/register-organization">
-            새 교회·단체 등록
-          </ButtonLink>
+          {signOutFailed(signingOut) ? <p role="alert">로그아웃하지 못했어요. 다시 시도해 주세요.</p> : null}
+          <div className="event-list__empty-actions">
+            <ButtonLink variant="secondary" size={40} to="/register-organization">
+              새 교회·단체 등록
+            </ButtonLink>
+            <Button type="button" variant="primary" size={40} disabled={signingOut.isPending} onClick={() => signingOut.mutate()}>
+              로그아웃
+            </Button>
+          </div>
         </section>
       </div>
     </OperatorShell>
@@ -408,8 +419,6 @@ function EventRows({
   );
 }
 
-const DAY = 86_400_000;
-
 /** "휴지통 (N)" under the list (#888): each trashed event, the days left, and 되살리기. Hidden while empty. */
 function Trash({
   items,
@@ -420,7 +429,8 @@ function Trash({
   restoring?: string;
   onRestore: (eventId: string) => void;
 }) {
-  // Whole days only, so the moment the list opened is close enough.
+  // Whole days only, so the moment the list opened is close enough. An event trashed after that
+  // counts from its own deletion, so it reads the full retention like the delete dialog says.
   const [now] = useState(() => Date.now());
   return (
     <details className="event-list__trash">
@@ -430,7 +440,7 @@ function Trash({
           <li key={item.eventId} className="event-list__trash-row">
             <span className="event-list__trash-name">{item.name}</span>
             <span className="event-list__trash-days">
-              {Math.max(1, Math.ceil((Date.parse(item.purgeAt) - now) / DAY))}일 뒤 삭제
+              {trashDaysLeft(item, now)}일 뒤 삭제
             </span>
             <Button
               variant="secondary"

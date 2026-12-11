@@ -1185,6 +1185,8 @@ POST /api/v1/operator/spaces/{spaceId}/me/leave
 
 이탈 본문은 `{keepEventIds: [...]}`다. 빈 배열은 그 Space 행사 접근을 모두 회수한다. 목록에 없거나 다른 Space 행사가 있으면 400이다. 유지한 행사는 `event_users`와 override를 남기고 행사 전용 협력자로 둔다. 회수한 행사는 `event_users` 삭제로 override가 CASCADE된다. Membership 종료와 한 transaction이다. 이탈 뒤 회수한 행사와 Space API는 403 `NOT_A_MEMBER`다.
 
+미리보기 `events[]`는 행사마다 `eventId`, `isOwner`, `handoverAccepted`, `lastOwner`, `openTasks`다. `lastOwner`는 다른 OWNER도 수락된 인수인계도 없는 Event OWNER 행사로, 이 행사 때문에 `LAST_OWNER`가 나면 화면이 그 행사를 알려 준다.
+
 이탈 차단은 409 하나다. 순서: `HANDOVER_NOT_ACCEPTED`(본인이 보낸 PENDING) → `LAST_OWNER` → `OWNER_ROLE_HELD`(L7, 공동 Owner가 있어도 이전 없이 이탈) → `RESPONSIBILITY`(미수락 책임). 차단되면 어떤 권한도 바꾸지 않는다. L6: 수락된 HANDOVER 14일 중에도 넘긴 사람은 떠날 수 있고, 떠나는 순간 그 인수인계 권한은 끝난다. 그 행사는 `keepEventIds`에 넣을 수 없다. Event OWNER인 행사도 유지할 수 없다.
 
 회귀는 위 판정과 같다. 대표 행만 둔다.

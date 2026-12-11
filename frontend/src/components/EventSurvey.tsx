@@ -209,6 +209,7 @@ function SurveyBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
                         initial={draftFromField(field)}
                         isNew={false}
                         locked={data.locked}
+                        incoming="응답"
                         period={period}
                         targets={questions.slice(0, index).filter(isConditionTarget)}
                         pending={pending}
@@ -262,6 +263,7 @@ function SurveyBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
                   initial={emptyDraft(period)}
                   isNew
                   locked={data.locked}
+                  incoming="응답"
                   period={period}
                   targets={questions.filter(isConditionTarget)}
                   pending={pending}

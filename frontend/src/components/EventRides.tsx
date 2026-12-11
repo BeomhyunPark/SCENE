@@ -26,6 +26,7 @@ import {
   type RideParticipant,
 } from "../api/rides";
 import { getMe } from "../api/session";
+import { showsUnpublished } from "./boardPublication";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
 import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
@@ -372,7 +373,7 @@ function Board({
         }
       />
       {hint || fetching ? (
-        <p className={`event-groups__hint${board.publication.hasUnpublishedChanges ? " event-groups__hint--unpublished" : ""}`}>
+        <p className={`event-groups__hint${showsUnpublished(board.eventStatus, board.publication) ? " event-groups__hint--unpublished" : ""}`}>
           {hint}
           {fetching ? <span className="event-groups__fetching"> 최신 상태를 확인하는 중…</span> : null}
         </p>
@@ -730,7 +731,7 @@ function RideCard({
       {members.length === 0 ? (
         editable ? null : <p className="event-groups__card-empty">아직 아무도 없어요.</p>
       ) : (
-        <ul className="event-rooms__members" aria-label={`${ride.name} 사람`}>
+        <ul className="event-rooms__members event-rides__members" aria-label={`${ride.name} 사람`}>
           {members.map((person) => {
             const label = participantLabel(person);
             const checked = selected.has(person.participantId);
@@ -823,10 +824,10 @@ function RideForm({
 
   const dayOptions: SelectOption[] = [{ value: "", label: "정하지 않음" }, ...days.map((item) => ({ value: String(item.day), label: `${item.day}일차 (${shortDate(item.date)})` }))];
   return (
-    <form className="event-rooms__form event-rides__form" onSubmit={submit} aria-label={label}>
+    <form className="event-rooms__form event-rides__form" onSubmit={submit} aria-label={label} noValidate>
       <label className="event-groups__field">
         <span className="event-groups__field-label">차량 이름</span>
-        <input id={`${idPrefix}-name`} className="event-groups__input" value={name} maxLength={RIDE_NAME_MAX} required onChange={(change) => setName(change.target.value)} />
+        <input id={`${idPrefix}-name`} className="event-groups__input" value={name} maxLength={RIDE_NAME_MAX} aria-required="true" onChange={(change) => setName(change.target.value)} />
       </label>
       <label className="event-groups__field event-rooms__field--narrow">
         <span className="event-groups__field-label">정원</span>
@@ -1098,8 +1099,8 @@ function shortDate(iso: string): string {
 }
 
 function publicationHint(board: RideBoard): string | null {
-  const { lastPublishedAt, lastPublishedByDisplayName, hasUnpublishedChanges } = board.publication;
-  if (hasUnpublishedChanges) return "참가자에게 아직 공개하지 않은 변경이 있어요.";
+  const { lastPublishedAt, lastPublishedByDisplayName } = board.publication;
+  if (showsUnpublished(board.eventStatus, board.publication)) return "참가자에게 아직 공개하지 않은 변경이 있어요.";
   if (!lastPublishedAt) return null;
   return `마지막 공개 ${formatPublishedAt(lastPublishedAt)}${lastPublishedByDisplayName ? ` · ${lastPublishedByDisplayName}` : ""}.`;
 }

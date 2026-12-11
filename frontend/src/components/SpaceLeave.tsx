@@ -241,6 +241,22 @@ function BlockNotice({
 }) {
   const open = events.filter((event) => event.openTasks > 0);
   const openCount = open.reduce((sum, event) => sum + event.openTasks, 0);
+  // LAST_OWNER also stands for an event with no other Owner. Name those events instead of
+  // talking about the organization's 대표 관리자.
+  const soleOwned = reason === "LAST_OWNER" ? events.filter((event) => event.lastOwner) : [];
+  if (soleOwned.length > 0) {
+    return (
+      <>
+        <h2 className="space-leave__title">Owner를 넘겨야 나갈 수 있어요</h2>
+        <p className="space-leave__body">아래 행사에 다른 Owner가 없어요. 행사의 운영자 화면에서 Owner를 넘긴 뒤 나갈 수 있어요.</p>
+        <ul className="space-leave__tasks">
+          {soleOwned.map((event) => (
+            <li key={event.eventId}>{eventName(event.eventId, names)}</li>
+          ))}
+        </ul>
+      </>
+    );
+  }
   const title =
     reason === "HANDOVER_NOT_ACCEPTED"
       ? "인계 수락을 기다리고 있어요"

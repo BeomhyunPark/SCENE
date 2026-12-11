@@ -7,16 +7,17 @@ import { createQueryClient } from "../api/queryClient";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { operatorRequests } from "../mocks/operatorStore";
+import { createTask as createStoreTask } from "../mocks/taskStore";
 import { server } from "../mocks/server";
 import { EventList } from "./EventList";
 import { TaskDetail } from "./TaskDetail";
 
 const taskId = "00000000-0000-4000-8000-000000000040";
 
-function renderDetail() {
+function renderDetail(id: string = taskId) {
   return render(
     <QueryClientProvider client={createQueryClient()}>
-      <MemoryRouter initialEntries={[`/events/${localEvent.eventId}/tasks/${taskId}`]}>
+      <MemoryRouter initialEntries={[`/events/${localEvent.eventId}/tasks/${id}`]}>
         <Routes>
           <Route path="/events/:eventId/tasks/:taskId" element={<TaskDetail />} />
           <Route path="/events/:eventId/tasks" element={<p>업무 목록</p>} />
@@ -294,6 +295,21 @@ describe("task detail", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     await waitFor(() => expect(operatorRequests.find((request) => request.method === "PATCH")?.body).toEqual({ title: "안내문 인쇄" }));
     expect(screen.queryByRole("button", { name: /저장/ })).not.toBeInTheDocument();
+  });
+
+  it("hides the 종일 check in the read-only period of a Staff account", async () => {
+    const created = createStoreTask(localEvent.eventId, localUsers[0].userId, {
+      title: "시각 있는 업무",
+      startDate: "2027-01-10",
+      dueDate: "2027-01-15",
+      startTime: "09:00",
+      dueTime: "18:00",
+    });
+    if ("status" in created && "code" in created) throw new Error("seed task not created");
+    await login({ userId: localUsers[2].userId });
+    renderDetail((created as { taskId: string }).taskId);
+    expect(await screen.findByText("1/10 09:00–1/15 18:00")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "종일" })).not.toBeInTheDocument();
   });
 
   it("saves a picked time right away, and offers a time only with its date (#833)", async () => {

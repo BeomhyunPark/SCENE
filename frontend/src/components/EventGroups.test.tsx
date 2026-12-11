@@ -111,14 +111,14 @@ describe("group board (#301)", () => {
     expect(within(group).getByText("또래 94 1 · 95 2")).toBeInTheDocument();
     expect(within(group).getByText("부분 참석 1")).toBeInTheDocument();
     const members = within(within(group).getByRole("list", { name: "1조 조원" })).getAllByRole("listitem");
-    // Operator order (#343): the leader is not moved to the top.
+    // The leader is shown first, as in 간단히 보기 (only the shown order; the saved order is unchanged).
     expect(members.map((item) => item.textContent)).toEqual([
-      expect.stringContaining("94 김하늘"),
       expect.stringContaining("95 김하람"),
+      expect.stringContaining("94 김하늘"),
       expect.stringContaining("95 한지우"),
     ]);
     // DEC-112: the leader is a fixed badge; there is no ♥ toggle on the card.
-    expect(within(members[1]).getByText("조장")).toBeInTheDocument();
+    expect(within(members[0]).getByText("조장")).toBeInTheDocument();
     expect(within(group).queryByRole("button", { name: /조장으로 지정|조장 해제/ })).not.toBeInTheDocument();
     expect(screen.getByText("이름 칸 색: 남 파랑, 여 분홍")).toBeInTheDocument();
 
@@ -127,7 +127,7 @@ describe("group board (#301)", () => {
     const large = screen.getByRole("dialog", { name: "1조" });
     const rows = within(within(large).getByRole("list", { name: "1조 조원" })).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
-    expect(within(rows[1]).getByText("조장")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("조장")).toBeInTheDocument();
     fireEvent.click(within(large).getByRole("button", { name: "닫기" }));
     expect(screen.queryByRole("dialog", { name: "1조" })).not.toBeInTheDocument();
 
@@ -390,6 +390,23 @@ describe("group board (#301)", () => {
     expect(screen.queryByRole("dialog", { name: "조장 정하기" })).not.toBeInTheDocument();
   });
 
+  it("shows the leader and deputy first in the group card, like 간단히 보기, even when they were set from the group's own members", async () => {
+    const one = seedGroup(EVENT, "1조");
+    for (const label of ["94 김하늘", "95 김하람", "96 박서준"]) moveAsOtherOperator(EVENT, person(label).participantId, one);
+    await openAs(0);
+    await findCard("1조");
+
+    fireEvent.click(screen.getByRole("button", { name: "조장 정하기" }));
+    const sheet = screen.getByRole("dialog", { name: "조장 정하기" });
+    chooseOptionByLabel(within(sheet).getByRole("combobox", { name: "1조 조장" }), "96 박서준");
+    expect(await within(sheet).findByText("1조 조장을 정했어요.", {}, WAIT)).toBeInTheDocument();
+    await waitFor(() => expect(within(card("1조")).getByText("조장")).toBeInTheDocument(), WAIT);
+
+    const rows = within(card("1조")).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("96 박서준");
+    expect(rows[0]).toHaveTextContent("조장");
+  });
+
   it("keeps the version 이름 바꾸기 opened with after the board is read again (#732)", async () => {
     const one = seedGroup(EVENT, "1조");
     await openAs(0);
@@ -494,6 +511,8 @@ describe("group board (#301)", () => {
     seedGroup(EVENT, "1조");
     await openAs(0, "ENDED");
     expect(await screen.findByText("종료된 행사라 조 편성을 바꿀 수 없어요. 편성판은 볼 수 있어요.", {}, WAIT)).toBeInTheDocument();
+    // 공개 is off on an ended event, so the head does not ask for it.
+    expect(screen.queryByText("참가자에게 아직 공개하지 않은 변경이 있어요.")).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "조 추가" })).not.toBeInTheDocument();
   });

@@ -104,7 +104,7 @@ export function WithdrawApplication({
           <div className="withdraw__impact">
             <strong>바로 바뀌는 것</strong>
             <ul>
-              <li>신청 집계(식수·숙박·이동), 체크인 현황, CSV, 참가 현황 표에서 빠져요.</li>
+              <li>신청 집계(식수·숙박·이동), 체크인 현황, 엑셀 내려받기, 참가 현황 표에서 빠져요.</li>
               {row.group ? (
                 <li>
                   조 배정({row.group.name})이 지워져요.
@@ -199,7 +199,7 @@ export function WithdrawnList({
       <h3 id="withdrawn-title" className="withdrawn__title">
         취소된 신청 {withdrawn.length}명
       </h3>
-      <p className="withdrawn__lead">표와 집계·체크인·CSV에는 들어가지 않아요. 되돌리면 신청은 돌아오고 조는 다시 정해요.</p>
+      <p className="withdrawn__lead">표와 집계·체크인·엑셀 내려받기에는 들어가지 않아요. 되돌리면 신청은 돌아오고 조는 다시 정해요.</p>
       {done ? (
         <p className="withdrawn__done" role="status">
           {done}
@@ -259,7 +259,7 @@ export function WithdrawnList({
           }
         >
           <ul className="withdraw__impact-list">
-            <li>집계·체크인·CSV·참가 현황 표에 다시 들어가요.</li>
+            <li>집계·체크인·엑셀 내려받기·참가 현황 표에 다시 들어가요.</li>
             <li>
               조는 돌아오지 않아요. 미배정으로 들어가니 조 편성에서 다시 정해 주세요
               {asking.previousGroup ? ` (이전 조: ${asking.previousGroup.name})` : ""}.

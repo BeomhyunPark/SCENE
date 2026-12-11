@@ -56,7 +56,7 @@ import { RetryButton } from "./RetryButton";
 
 const LENGTH_COPY = "질문을 1–200자로 써 주세요.";
 const LOCKED_COPY = "신청이 들어와서 질문 유형, 보기 삭제, 표시 조건은 바꿀 수 없어요. 필요 없는 질문은 숨겨 주세요.";
-const CONDITION_COPY = "표시 조건은 앞에 있는 선택형·예/아니오 질문만 가리킬 수 있어요.";
+const CONDITION_COPY = "표시 조건은 앞에 있는 선택형·예/아니요 질문만 가리킬 수 있어요.";
 
 export function EventRegistrationSetup() {
   const { eventId = "" } = useParams();

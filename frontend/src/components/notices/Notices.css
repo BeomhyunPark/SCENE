@@ -131,6 +131,11 @@
   color: var(--color-text-brand);
 }
 
+/* 3개를 고정해 잠긴 핀(공지-28): 위 색이 기본 잠금 색을 덮지 않게 흐린 색으로 둔다. */
+.scene-icon-button.notice-row__pin:disabled {
+  color: var(--color-text-disabled);
+}
+
 .notice-row {
   box-sizing: border-box;
   width: 100%;

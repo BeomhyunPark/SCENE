@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { showsUnpublished } from "./boardPublication";
 import { withJosa } from "./josa";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
@@ -718,7 +719,7 @@ function Board({
       {/* 저장·공개 안내는 한 문장만(#496): 공개 안 한 변경이 있으면 그 문장, 없으면 마지막 공개(D04 v2 머리와 같은 정보). */}
       {/* 다시 읽는 중 표시는 줄을 새로 만들지 않는다(보이지 않게 읽어 준다): 줄이 생겼다 사라지면 화면이 흔들린다. */}
       {hint ? (
-        <p className={`event-groups__hint${board.publication.hasUnpublishedChanges ? " event-groups__hint--unpublished" : ""}`}>
+        <p className={`event-groups__hint${showsUnpublished(board.eventStatus, board.publication) ? " event-groups__hint--unpublished" : ""}`}>
           {hint}
         </p>
       ) : null}
@@ -892,7 +893,7 @@ function Board({
                     onStep={step}
                     group={group}
                     slots={board.slots}
-                    members={membersOf(people, group.groupId)}
+                    members={leadersFirst(membersOf(people, group.groupId))}
                     genderOrder={options.gender}
                     first={index === 0}
                     last={index === board.groups.length - 1}
@@ -1052,7 +1053,7 @@ function Board({
           <GroupDetailDialog
             group={group}
             slots={board.slots}
-            members={membersOf(people, group.groupId)}
+            members={leadersFirst(membersOf(people, group.groupId))}
             genderOrder={options.gender}
             onClose={() => setExpanded(null)}
           />
@@ -1633,9 +1634,20 @@ function PersonPopover({
     const height = panel.offsetHeight;
     const gap = 8;
     const room = document.documentElement.clientWidth;
+    // 휴대폰 하단 메뉴 막대: 창이 그 위로 겹치지 않게 아래쪽 한계를 올린다.
+    const navSpace = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--operator-bottom-nav-space")) || 0;
+    const floor = window.innerHeight - navSpace - gap;
     let left = rect.right + gap;
-    if (left + width > room - gap) left = Math.max(gap, rect.left - width - gap);
-    const top = Math.max(gap, Math.min(rect.top, window.innerHeight - height - gap));
+    let top = Math.max(gap, Math.min(rect.top, floor - height));
+    if (left + width > room - gap) {
+      left = rect.left - width - gap;
+      if (left < gap) {
+        // 옆에 둘 자리가 없으면(휴대폰) 이름 아래, 모자라면 위에 띄워 이름이 가려지지 않게 한다.
+        left = Math.max(gap, Math.min(rect.left, room - width - gap));
+        if (rect.bottom + gap + height <= floor) top = rect.bottom + gap;
+        else top = Math.max(gap, rect.top - gap - height);
+      }
+    }
     setPlace({ left: left + window.scrollX, top: top + window.scrollY });
   }, [anchor, person.participantId, contact.isPending, phone]);
 
@@ -2067,8 +2079,8 @@ function PublishDialog({
 
 /** The one line under the head (#496): unpublished changes first, otherwise when it was last published. */
 function publicationHint(board: GroupBoard): string | null {
-  const { lastPublishedAt, lastPublishedByDisplayName, hasUnpublishedChanges } = board.publication;
-  if (hasUnpublishedChanges) return "참가자에게 아직 공개하지 않은 변경이 있어요.";
+  const { lastPublishedAt, lastPublishedByDisplayName } = board.publication;
+  if (showsUnpublished(board.eventStatus, board.publication)) return "참가자에게 아직 공개하지 않은 변경이 있어요.";
   if (!lastPublishedAt) return null;
   return `마지막 공개 ${formatPublishedAt(lastPublishedAt)}${lastPublishedByDisplayName ? ` · ${lastPublishedByDisplayName}` : ""}.`;
 }

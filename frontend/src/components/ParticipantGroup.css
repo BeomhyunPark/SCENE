@@ -139,7 +139,7 @@
 
 .participant-group__member-name {
   flex: 1 1 auto;
-  min-width: 0;
+  min-width: 5em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -152,7 +152,8 @@
 }
 
 .participant-group__member-note {
-  flex: 0 1 auto;
+  /* Shrinks first, so a long 참석 범위 never cuts the name (#978). */
+  flex: 0 8 auto;
   min-width: 0;
   overflow: hidden;
   color: var(--color-text-tertiary);
@@ -259,6 +260,11 @@
 
 .participant-group__arrived--absent {
   color: var(--color-danger-fg);
+}
+
+/* 떠남: the member has left, so the row is quiet rather than a warning (#964). */
+.participant-group__arrived--departed {
+  color: var(--color-text-tertiary);
 }
 
 .participant-group__muted {

@@ -64,7 +64,7 @@ export function ConditionPicker({
                 checked={value.equals === answer}
                 onChange={() => onChange({ fieldId: value.fieldId, equals: answer })}
               />
-              {answer ? "예" : "아니오"}일 때
+              {answer ? "예" : "아니요"}일 때
             </label>
           ))}
         </div>

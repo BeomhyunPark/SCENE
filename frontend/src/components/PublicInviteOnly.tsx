@@ -1,13 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
-import { isApiError } from "../api/errors";
+import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "../api/queryKeys";
-import { logout } from "../api/session";
 import { listMySpaces } from "../api/spaces";
-import { clearInvitationToken } from "../invitationToken";
 import pattern from "../assets/p01-04-hex-pattern.png";
 import { Button } from "./Button";
 import { ButtonLink } from "./ButtonLink";
+import { INVITE_ONLY_LINES, signOutFailed, useInviteOnlySignOut } from "./inviteOnly";
 import { PublicHeader } from "./PublicHeader";
 import "./PublicJoinPending.css";
 
@@ -19,24 +16,7 @@ import "./PublicJoinPending.css";
 export function PublicInviteOnly() {
   const spaces = useQuery({ queryKey: queryKeys.spaces, queryFn: listMySpaces });
   const member = (spaces.data?.items.length ?? 0) > 0;
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-
-  /** Same exit as the operator menu's 로그아웃: drop the cached account and stored invitation, go to login. */
-  function leave() {
-    queryClient.clear();
-    clearInvitationToken();
-    navigate("/login", { replace: true });
-  }
-  const signingOut = useMutation({
-    mutationFn: logout,
-    retry: false,
-    onSuccess: leave,
-    // The session is already gone: same outcome as a sign-out.
-    onError: (error) => {
-      if (isApiError(error) && error.status === 401) leave();
-    },
-  });
+  const signingOut = useInviteOnlySignOut();
 
   return (
     <>
@@ -52,13 +32,9 @@ export function PublicInviteOnly() {
           <p className="public-pending__eyebrow">조직 들어가기</p>
           <div className="public-pending__banner">
             <h1 className="public-pending__title">초대 링크로 들어와 주세요</h1>
-            <p className="public-pending__copy">
-              {
-                "조직 검색과 가입 요청은 아직 준비 중이에요.\n운영진에게 초대 링크를 받아 그 링크에서 Google로 로그인해 주세요.\n행사 참가자라면 운영진이 보낸 행사 주소로 들어와 주세요."
-              }
-            </p>
+            <p className="public-pending__copy">{INVITE_ONLY_LINES.join("\n")}</p>
           </div>
-          {signingOut.isError && !(isApiError(signingOut.error) && signingOut.error.status === 401) ? (
+          {signOutFailed(signingOut) ? (
             <p role="alert">로그아웃하지 못했어요. 다시 시도해 주세요.</p>
           ) : null}
           <div className="public-pending__footer public-pending__footer--end">

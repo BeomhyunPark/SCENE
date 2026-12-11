@@ -173,7 +173,7 @@ describe("columns", () => {
       "동의",
       "메모 (숨김)",
       "운영 메모",
-      "수정",
+      "수정됨 표시",
       "제출 시각",
     ]);
     expect(visibleColumns(COLS, null).map((item) => item.id)).toEqual([
@@ -454,12 +454,13 @@ describe("address", () => {
       sorts: [
         { id: "age", dir: "desc" as const },
         { id: "person", dir: "asc" as const },
+        { id: "c:pay", dir: "desc" as const },
       ],
       visible: ["meals"],
       tab: "count" as const,
       countA: "gender",
       countB: "cohort",
-      widths: { person: 220, age: 96 },
+      widths: { person: 220, age: 96, "c:pay": 240 },
       heights: { "p:a1": 80, "o:b2": 120 },
       density: "compact" as const,
       groupBy: "gender",

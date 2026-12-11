@@ -222,7 +222,7 @@ function ChoiceList({
         {[true, false].map((choice) => (
           <label key={String(choice)} className="participant-gate__choice">
             <input type="radio" name={name} checked={answer.bool === choice} onChange={() => onChange({ bool: choice })} />
-            <span>{choice ? (field.config.yesLabel ?? "예") : (field.config.noLabel ?? "아니오")}</span>
+            <span>{choice ? (field.config.yesLabel ?? "예") : (field.config.noLabel ?? "아니요")}</span>
           </label>
         ))}
       </div>

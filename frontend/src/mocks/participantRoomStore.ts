@@ -65,7 +65,7 @@ function notifyRoomChanges(eventId: string, before: Publication | null, rooms: P
       if (to) draft = draftOf(to, "숙소가 정해졌어요");
     } else if (from?.roomId !== to?.roomId) {
       draft = to
-        ? draftOf(to, "숙소가 바뀌었어요")
+        ? draftOf(to, from ? "숙소가 바뀌었어요" : "숙소가 정해졌어요")
         : { kind: "ROOM_PUBLISHED", target: { type: "ROOM", id: null }, title: "숙소 배정이 바뀌었어요", body: "숙소 화면에서 확인해 주세요" };
     } else if (to && from && (to.name !== from.name || (to.locationNote ?? null) !== (from.locationNote ?? null))) {
       draft = draftOf(to, "숙소 정보가 바뀌었어요");

@@ -99,6 +99,29 @@ describe("participant personal data deletion (DEC-113)", () => {
     expect(screen.queryByRole("heading", { name: "참가자 개인정보" })).not.toBeInTheDocument();
   });
 
+  it("tells a Manager who opens the address directly that only the Owner can delete", async () => {
+    server.use(
+      http.get("/api/v1/operator/events/:eventId", () => HttpResponse.json(eventBody("ENDED"))),
+      http.get("/api/v1/operator/events/:eventId/operators", () =>
+        HttpResponse.json({
+          items: [{ userId: localUsers[0].userId, displayName: "Local", role: "MANAGER" }],
+          page: { number: 0, size: 50, totalItems: 1, totalPages: 1 },
+        }),
+      ),
+      http.get("/api/v1/operator/events/:eventId/privacy-cleanup", () =>
+        HttpResponse.json(
+          { type: "urn:scene:problem:FORBIDDEN", title: "x", status: 403, code: "FORBIDDEN" },
+          { status: 403, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
+    await openApp(`/events/${EVENT}/privacy`);
+    expect(await screen.findByText("행사 Owner만 지울 수 있어요.", {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByText("불러오지 못했어요")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "개인정보 삭제" })).not.toBeInTheDocument();
+  });
+
   it("says when nobody is left and sends a direct address back to settings", async () => {
     server.use(
       http.get("/api/v1/operator/events/:eventId", () => HttpResponse.json(eventBody("ENDED"))),

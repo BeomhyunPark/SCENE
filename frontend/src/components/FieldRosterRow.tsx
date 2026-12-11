@@ -218,8 +218,9 @@ export function RowAction({
         type="button"
         variant="danger-text"
         size={quiet ? 32 : 40}
-        disabled={disabled || busy}
+        disabled={disabled || busy || item?.departure?.status === "DEPARTED"}
         loading={busy}
+        title={item?.departure?.status === "DEPARTED" ? "떠남을 먼저 취소해 주세요." : undefined}
         aria-describedby={disabled ? "field-blocked" : undefined}
         aria-label={`${label} 체크인 취소`}
         onClick={onCancel}

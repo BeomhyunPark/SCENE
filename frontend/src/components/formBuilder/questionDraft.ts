@@ -19,7 +19,7 @@ export const TYPE_LABELS: Record<AnswerType, string> = {
   DATE: "날짜",
   DATE_RANGE: "기간",
   NUMBER: "숫자",
-  YES_NO: "예/아니오",
+  YES_NO: "예/아니요",
 };
 
 export const TYPE_ORDER: AnswerType[] = [
@@ -293,7 +293,7 @@ function clauseSummary(condition: Condition, fields: FormField[]): string {
   const target = fields.find((field) => field.fieldId === condition.fieldId);
   // The question the condition points at was deleted (#656: said plainly, inside "… 보여요").
   if (!target) return "지운 질문의 답이 맞을 때";
-  if ("equals" in condition) return `'${target.label}'에 ${condition.equals ? "예" : "아니오"}일 때`;
+  if ("equals" in condition) return `'${target.label}'에 ${condition.equals ? "예" : "아니요"}일 때`;
   const labels = condition.optionIds
     .map((id) => target.config.options?.find((option) => option.optionId === id)?.label)
     .filter(Boolean);

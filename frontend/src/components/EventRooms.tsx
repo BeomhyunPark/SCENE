@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { showsUnpublished } from "./boardPublication";
 import { withJosa } from "./josa";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
@@ -557,7 +558,7 @@ function Board({
       />
       {/* 저장·공개 안내는 한 문장만(#496): 공개 안 한 변경이 있으면 그 문장, 없으면 마지막 공개(D04 v2 머리와 같은 정보). */}
       {hint || fetching ? (
-        <p className={`event-groups__hint${board.publication.hasUnpublishedChanges ? " event-groups__hint--unpublished" : ""}`}>
+        <p className={`event-groups__hint${showsUnpublished(board.eventStatus, board.publication) ? " event-groups__hint--unpublished" : ""}`}>
           {hint}
           {fetching ? <span className="event-groups__fetching"> 최신 상태를 확인하는 중…</span> : null}
         </p>
@@ -1832,8 +1833,8 @@ function count(value: number): string {
 
 /** The one line under the head (#496): unpublished changes first, otherwise when it was last published. */
 function publicationHint(board: RoomBoard): string | null {
-  const { lastPublishedAt, lastPublishedByDisplayName, hasUnpublishedChanges } = board.publication;
-  if (hasUnpublishedChanges) return "참가자에게 아직 공개하지 않은 변경이 있어요.";
+  const { lastPublishedAt, lastPublishedByDisplayName } = board.publication;
+  if (showsUnpublished(board.eventStatus, board.publication)) return "참가자에게 아직 공개하지 않은 변경이 있어요.";
   if (!lastPublishedAt) return null;
   return `마지막 공개 ${formatPublishedAt(lastPublishedAt)}${lastPublishedByDisplayName ? ` · ${lastPublishedByDisplayName}` : ""}.`;
 }

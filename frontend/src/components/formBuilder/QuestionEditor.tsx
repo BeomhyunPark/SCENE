@@ -17,11 +17,8 @@ import {
   type QuestionDraft,
 } from "./questionDraft";
 
-const LOCKED_TYPE = "신청이 들어와서 유형은 바꿀 수 없어요.";
-const LOCKED_OPTION = "신청이 들어와서 지울 수 없어요. 숨기기를 써 주세요.";
-const LOCKED_CONDITION = "신청이 들어와서 표시 조건은 바꿀 수 없어요.";
-// #1018: answers already stored keep fitting the question.
-const LOCKED_SETTING = "신청이 들어와서 바꿀 수 없어요.";
+/** "신청이" for the registration form, "응답이" for the survey: the same lock, said in the form's own words. */
+type Incoming = "신청" | "응답";
 
 /**
  * Add or edit one CUSTOM question. `targets` are the questions before it that a condition may
@@ -31,6 +28,7 @@ export function QuestionEditor({
   initial,
   isNew,
   locked,
+  incoming = "신청",
   period,
   targets,
   pending,
@@ -41,6 +39,8 @@ export function QuestionEditor({
   initial: QuestionDraft;
   isNew: boolean;
   locked: boolean;
+  /** What arrived and locked the form: 신청 (default) or 응답 for the survey. */
+  incoming?: Incoming;
   period: EventPeriod;
   targets: FormField[];
   pending: boolean;
@@ -53,6 +53,11 @@ export function QuestionEditor({
   const [checked, setChecked] = useState(false);
   const problem = checked ? (draftProblem(draft) ?? "") : "";
   const lockExisting = locked && !isNew;
+  const lockedType = `${incoming}이 들어와서 유형은 바꿀 수 없어요.`;
+  const lockedOption = `${incoming}이 들어와서 지울 수 없어요. 숨기기를 써 주세요.`;
+  const lockedCondition = `${incoming}이 들어와서 표시 조건은 바꿀 수 없어요.`;
+  // #1018: answers already stored keep fitting the question.
+  const lockedSetting = `${incoming}이 들어와서 바꿀 수 없어요.`;
   const set = <K extends keyof QuestionDraft>(key: K, value: QuestionDraft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
   const idBase = isNew ? "new-question" : "edit-question";
@@ -104,7 +109,7 @@ export function QuestionEditor({
             id={`${idBase}-type`}
             value={draft.answerType}
             disabled={lockExisting}
-            title={lockExisting ? LOCKED_TYPE : undefined}
+            title={lockExisting ? lockedType : undefined}
             options={TYPE_ORDER.map((type) => ({ value: type, label: TYPE_LABELS[type] }))}
             onChange={(value) => changeType(value as AnswerType)}
           />
@@ -114,9 +119,15 @@ export function QuestionEditor({
           필수
         </label>
       </div>
-      {lockExisting ? <p className="question-editor__hint">{LOCKED_TYPE}</p> : null}
+      {lockExisting ? <p className="question-editor__hint">{lockedType}</p> : null}
 
-      <TypeSettings draft={draft} stored={lockExisting ? initial : null} idBase={idBase} set={set} />
+      <TypeSettings
+        draft={draft}
+        stored={lockExisting ? initial : null}
+        lockedSetting={lockedSetting}
+        idBase={idBase}
+        set={set}
+      />
 
       {hasOptions(draft.answerType) ? (
         <fieldset className="question-editor__options">
@@ -151,7 +162,7 @@ export function QuestionEditor({
                   variant="tertiary"
                   size={32}
                   disabled={locked && stored}
-                  title={locked && stored ? LOCKED_OPTION : undefined}
+                  title={locked && stored ? lockedOption : undefined}
                   aria-label={`보기 ${index + 1} 지우기`}
                   onClick={() =>
                     setDraft((current) => ({
@@ -176,7 +187,7 @@ export function QuestionEditor({
               </div>
             );
           })}
-          {locked ? <p className="question-editor__hint">{LOCKED_OPTION}</p> : null}
+          {locked ? <p className="question-editor__hint">{lockedOption}</p> : null}
           <Button
             type="button"
             variant="secondary"
@@ -198,7 +209,7 @@ export function QuestionEditor({
             disabled={lockExisting}
             onChange={(next) => set("showWhen", next)}
           />
-          {lockExisting ? <p className="question-editor__hint">{LOCKED_CONDITION}</p> : null}
+          {lockExisting ? <p className="question-editor__hint">{lockedCondition}</p> : null}
         </>
       ) : null}
 
@@ -222,12 +233,15 @@ export function QuestionEditor({
 function TypeSettings({
   draft,
   stored,
+  lockedSetting,
   idBase,
   set,
 }: {
   draft: QuestionDraft;
   /** The saved question once applications arrived, or null while its settings stay open. */
   stored: QuestionDraft | null;
+  /** The tooltip of a setting that is locked. */
+  lockedSetting: string;
   idBase: string;
   set: <K extends keyof QuestionDraft>(key: K, value: QuestionDraft[K]) => void;
 }) {
@@ -286,7 +300,7 @@ function TypeSettings({
               onChange={(value) => set("display", value as QuestionDraft["display"])}
             />
           </div>
-          <OtherToggle draft={draft} locked={Boolean(stored?.allowOther)} set={set} />
+          <OtherToggle draft={draft} locked={Boolean(stored?.allowOther)} lockedSetting={lockedSetting} set={set} />
         </div>
       );
     case "MULTI_CHOICE":
@@ -294,7 +308,7 @@ function TypeSettings({
         <div className="question-editor__inline">
           {field("minSelect", "최소 선택 수", "numeric")}
           {field("maxSelect", "최대 선택 수", "numeric")}
-          <OtherToggle draft={draft} locked={Boolean(stored?.allowOther)} set={set} />
+          <OtherToggle draft={draft} locked={Boolean(stored?.allowOther)} lockedSetting={lockedSetting} set={set} />
         </div>
       );
     case "DROPDOWN":
@@ -304,7 +318,7 @@ function TypeSettings({
       const type = draft.includeTime ? "datetime-local" : "date";
       return (
         <div className="question-editor__inline">
-          <IncludeTime draft={draft} locked={stored !== null} set={set} />
+          <IncludeTime draft={draft} locked={stored !== null} lockedSetting={lockedSetting} set={set} />
           {field("min", "고를 수 있는 처음", undefined, type)}
           {field("max", "고를 수 있는 끝", undefined, type)}
         </div>
@@ -327,7 +341,7 @@ function TypeSettings({
               id={`${idBase}-style`}
               value={draft.style}
               options={[
-                { value: "YES_NO", label: "예/아니오" },
+                { value: "YES_NO", label: "예/아니요" },
                 { value: "CONSENT", label: "동의 체크" },
               ]}
               onChange={(value) => set("style", value as QuestionDraft["style"])}
@@ -336,7 +350,7 @@ function TypeSettings({
           {draft.style === "YES_NO" ? (
             <>
               {field("yesLabel", "'예' 문구")}
-              {field("noLabel", "'아니오' 문구")}
+              {field("noLabel", "'아니요' 문구")}
             </>
           ) : (
             <p className="question-editor__hint">필수로 두면 체크해야 신청할 수 있어요.</p>
@@ -349,15 +363,17 @@ function TypeSettings({
 function OtherToggle({
   draft,
   locked,
+  lockedSetting,
   set,
 }: {
   draft: QuestionDraft;
   /** 기타 was on when applications arrived: it may not be turned off. */
   locked: boolean;
+  lockedSetting: string;
   set: <K extends keyof QuestionDraft>(key: K, value: QuestionDraft[K]) => void;
 }) {
   return (
-    <label className="question-editor__check" title={locked ? LOCKED_SETTING : undefined}>
+    <label className="question-editor__check" title={locked ? lockedSetting : undefined}>
       <input
         type="checkbox"
         checked={draft.allowOther}
@@ -373,14 +389,16 @@ function OtherToggle({
 function IncludeTime({
   draft,
   locked,
+  lockedSetting,
   set,
 }: {
   draft: QuestionDraft;
   locked: boolean;
+  lockedSetting: string;
   set: <K extends keyof QuestionDraft>(key: K, value: QuestionDraft[K]) => void;
 }) {
   return (
-    <label className="question-editor__check" title={locked ? LOCKED_SETTING : undefined}>
+    <label className="question-editor__check" title={locked ? lockedSetting : undefined}>
       <input
         type="checkbox"
         checked={draft.includeTime}
