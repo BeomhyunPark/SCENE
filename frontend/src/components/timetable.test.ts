@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { axisTop, buildAxis, minuteAt, pickedSpan, clockOf, FOLD_HEIGHT, isPast, nowLineMinute, nowOnDay, placeDay, spanOf, zonedClock } from "./timetable";
+import { axisTop, buildAxis, draggedSpan, minuteAt, pickedSpan, clockOf, FOLD_HEIGHT, isPast, nowLineMinute, nowOnDay, placeDay, spanOf, zonedClock } from "./timetable";
 
 function row(startTime: string, endTime: string | null = null, endsNextDay = false) {
   return { startTime, endTime, endsNextDay };
@@ -105,5 +105,45 @@ describe("picking free time", () => {
     expect(pickedSpan(607, null)).toEqual({ start: 600, end: 630 });
     expect(pickedSpan(600, 668)).toEqual({ start: 600, end: 675 });
     expect(pickedSpan(668, 600)).toEqual({ start: 600, end: 675 });
+  });
+});
+
+describe("dragging a block (#1114)", () => {
+  const evening = { start: 18 * 60, end: 19 * 60 };
+
+  it("moves in 15-minute steps and keeps the length", () => {
+    expect(draggedSpan(evening, "move", 62)).toEqual({ start: 1140, end: 1200 });
+    expect(draggedSpan(evening, "move", -23)).toEqual({ start: 1050, end: 1110 });
+    // An item off the grid lands on it.
+    expect(draggedSpan({ start: 1090, end: 1150 }, "move", 20)).toEqual({ start: 1110, end: 1170 });
+  });
+
+  it("leaves the item as it is for less than half a step", () => {
+    expect(draggedSpan({ start: 1090, end: 1100 }, "move", 7)).toEqual({ start: 1090, end: 1100 });
+    expect(draggedSpan({ start: 1090, end: 1100 }, "end", -7)).toEqual({ start: 1090, end: 1100 });
+  });
+
+  it("keeps the start on its own day and lets the end run past midnight", () => {
+    expect(draggedSpan(evening, "move", -2000)).toEqual({ start: 0, end: 60 });
+    expect(draggedSpan(evening, "move", 360)).toEqual({ start: 1425, end: 1485 });
+    expect(draggedSpan(evening, "end", 330)).toEqual({ start: 1080, end: 1470 });
+  });
+
+  it("changes one edge and stops at the shortest block", () => {
+    expect(draggedSpan(evening, "start", -30)).toEqual({ start: 1050, end: 1140 });
+    expect(draggedSpan(evening, "start", 50)).toEqual({ start: 1110, end: 1140 });
+    expect(draggedSpan(evening, "end", 45)).toEqual({ start: 1080, end: 1185 });
+    expect(draggedSpan(evening, "end", -50)).toEqual({ start: 1080, end: 1110 });
+  });
+
+  it("counts a short item's bottom edge from where it is drawn and never makes it shorter", () => {
+    // 18:00–18:10 is drawn 30 minutes tall: dragging that edge down 15 ends it at 18:45.
+    expect(draggedSpan({ start: 1080, end: 1090 }, "end", 15)).toEqual({ start: 1080, end: 1125 });
+    expect(draggedSpan({ start: 1080, end: 1090 }, "end", -30)).toEqual({ start: 1080, end: 1090 });
+  });
+
+  it("only moves an item without an end", () => {
+    expect(draggedSpan({ start: 1080, end: null }, "move", 30)).toEqual({ start: 1110, end: null });
+    expect(draggedSpan({ start: 1080, end: null }, "end", 30)).toEqual({ start: 1110, end: null });
   });
 });

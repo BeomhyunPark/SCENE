@@ -9,9 +9,12 @@ import { queryKeys } from "../api/queryKeys";
 import {
   AUDIENCE_LABEL,
   conflictReason,
+  diffInput,
+  inputOf,
   itemLine,
   outOfPeriodIdsOf,
   publishSchedule,
+  updateScheduleItem,
   type ScheduleBoard,
   type ScheduleItem,
 } from "../api/schedule";
@@ -27,7 +30,7 @@ import { initialDay, scheduleNowNext } from "./participant/scheduleNow";
 import { draftAfterPublish, withDraftOutcome, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
 import { Timetable, type PickedSpot, type TimetableColumn } from "./Timetable";
 import { useWideTimetable } from "./useWideTimetable";
-import { clockOf, isPast, nowLineMinute, nowOnDay, zonedClock } from "./timetable";
+import { clockOf, DAY_MINUTES, isPast, nowLineMinute, nowOnDay, zonedClock } from "./timetable";
 import { useMinuteClock } from "./useMinuteClock";
 import "./EventGroups.css";
 import "./EventSchedule.css";
@@ -225,6 +228,9 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
     if (!wide) setParams({ day: String(todayDay) }, { replace: true });
     setJumps((count) => count + 1);
   }
+  // A block dropped on a new time or day (#1114) stays there while it saves; a failure puts it back.
+  const [moved, setMoved] = useState<ScheduleItem | null>(null);
+  const timetableItems = moved ? shown.map((item) => (item.itemId === moved.itemId ? moved : item)) : shown;
   const outOfPeriod = board.items.filter((item) => item.outOfPeriod || outside.includes(item.itemId));
   const { pendingChanges, lastPublishedAt, lastPublishedByDisplayName } = board.publication;
   const pendingCount = pendingChanges.added + pendingChanges.changed + pendingChanges.removed;
@@ -276,6 +282,29 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
     } finally {
       setBusy(false);
       if (!reloaded) void reload();
+    }
+  }
+
+  /** Saves only the day, start and end, without publishing or notifying: 공개 decides that later. */
+  async function move(item: ScheduleItem, toDay: number, start: number, end: number | null) {
+    const before = inputOf(item);
+    const next = { ...before, day: toDay, startTime: clockOf(start), endTime: end === null ? null : clockOf(end) };
+    // Like the editor: on another day the 식사·집회 칸 no longer fits, so the link is cleared (DEC-081).
+    const slotDay = /^opt_d(\d+)_/.exec(next.slotId ?? "");
+    if (slotDay && Number(slotDay[1]) !== toDay) next.slotId = null;
+    const changes = diffInput(before, next);
+    // One save at a time: a second drop while the first saves goes back to where it was.
+    if (Object.keys(changes).length === 0 || moved !== null) return;
+    setMoved({ ...item, day: toDay, startTime: next.startTime, endTime: next.endTime, endsNextDay: end !== null && end >= DAY_MINUTES, slotId: next.slotId });
+    setNotice(null);
+    try {
+      await updateScheduleItem(eventId, item.itemId, item.version, changes, { publish: false, confirmOtherChanges: false, notify: false });
+      await reload();
+    } catch (error) {
+      setNotice({ tone: "error", text: moveFailure(error) });
+      void reload();
+    } finally {
+      setMoved(null);
     }
   }
 
@@ -416,7 +445,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
           {editable ? <p className="event-schedule__day-note">빈 시간을 누르거나 끌어서 일정을 추가할 수 있어요.</p> : null}
           <BoardTimetable
             board={board}
-            items={shown}
+            items={timetableItems}
             audience={audience}
             days={wide ? board.days : board.days.filter((entry) => entry.day === day)}
             now={now}
@@ -431,6 +460,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
                 ? (pickedDay, start, end, spot) => setOpened({ kind: "add", day: pickedDay, startTime: clockOf(start), endTime: clockOf(end), anchor: { rect: spot, side: "beside" } })
                 : undefined
             }
+            onMove={editable ? (item, toDay, start, end) => void move(item, toDay, start, end) : undefined}
           />
         </>
       ) : null}
@@ -463,6 +493,13 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   );
 }
 
+/** Why a dragged block went back to where it was. */
+function moveFailure(error: unknown): string {
+  if (isApiError(error, "CONCURRENT_MODIFICATION")) return "그사이 다른 운영자가 이 일정을 고쳐 옮기지 않았어요. 바뀐 일정표를 보고 다시 옮겨 주세요.";
+  if (isApiError(error, "RESOURCE_NOT_FOUND")) return "다른 운영자가 이 일정을 지웠어요. 저장하지 않았어요.";
+  return commonFailure(error) ?? "일정을 옮기지 못했어요. 다시 시도해 주세요.";
+}
+
 function ItemList({ items, board, eventHref, editable, label }: { items: ScheduleItem[]; board: ScheduleBoard; eventHref: string; editable: boolean; label?: string }) {
   return (
     <ol className="event-schedule__list" aria-label={label ?? "일정"}>
@@ -492,6 +529,7 @@ function BoardTimetable({
   editable,
   scrollKey,
   onPick,
+  onMove,
   onOpen,
 }: {
   board: ScheduleBoard;
@@ -507,6 +545,7 @@ function BoardTimetable({
   onPick?: (day: number, start: number, end: number, spot: PickedSpot) => void;
   /** A block tapped or clicked without moving: open it in the popover (#1113). */
   onOpen: (item: ScheduleItem, rect: DOMRect, opener: HTMLElement) => void;
+  onMove?: (item: ScheduleItem, day: number, start: number, end: number | null) => void;
 }) {
   // A press that moved (a drag on the block) is not a tap; only a still press opens the popover.
   const press = useRef<{ x: number; y: number } | null>(null);
@@ -547,6 +586,7 @@ function BoardTimetable({
       columns={columns}
       scrollKey={scrollKey}
       onPick={onPick ? (column, start, end, spot) => onPick(Number(column.key), start, end, spot) : undefined}
+      onMove={onMove ? (item, to) => onMove(item, Number(to.column.key), to.start, to.end) : undefined}
       block={(placed, column) => {
         const item = placed.row;
         const date = days.find((entry) => String(entry.day) === column.key)?.date ?? "";
