@@ -1,10 +1,10 @@
-import { useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { showsUnpublished } from "./boardPublication";
 import { withJosa } from "./josa";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
-import type { EventDetail, LifecycleStatus } from "../api/events";
+import type { EventDetail } from "../api/events";
 import { getGroupBoard } from "../api/groups";
 import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
@@ -41,11 +41,11 @@ import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, ShuffleIcon } from "./Icon
 import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { Button } from "./Button";
 import { ButtonGroup } from "./ButtonGroup";
-import { Select, type SelectOption } from "./Select";
+import { Select } from "./Select";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
 import { EventScreen } from "./EventScreen";
-import { eventContext, formatPublishedAt } from "./eventFormat";
+import { eventContext } from "./eventFormat";
 import { AttendanceBar, SlotHeader, SlotLegend } from "./GroupAttendance";
 import { ATTENDANCE_LABEL } from "./groupBoardView";
 import type { DropTarget } from "./groupDrop";
@@ -80,10 +80,13 @@ import "./EventGroups.css";
 import "./EventRooms.css";
 import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
+import { AnswerSelect, FilterSelect, Grip, PageHead } from "./BoardParts";
+import { blockedReason, commonFailure, count, poolTitle, publicationHint, type BoardWords, type Notice } from "./boardText";
 
-type Notice = { tone: "success" | "info" | "error"; text: string };
 type Publishing = { unassigned: number | null; notLodging: number | null; stale: boolean; notify: boolean };
 type GenderOption = { value: string; label: string };
+
+const WORDS: BoardWords = { subject: "숙소", board: "배정판" };
 
 /**
  * 숙소 (G3 #458, DEC-085, api.md "숙소"). Same working-copy screen as 조 편성 and built from its parts (filters,
@@ -139,7 +142,7 @@ function RoomsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           />
         ) : (
           <>
-            <PageHead context={context} chip={null} primary={null} />
+            <PageHead label="숙소 현황" context={context} chip={null} primary={null} />
             {isApiError(board.error) && board.error.status === 403 ? (
               <p className="event-groups__blocked" role="note">
                 {sentenceLines("숙소 배정판을 볼 권한이 없어요. 행사 Owner에게 숙소 권한을 요청해 주세요.")}
@@ -158,20 +161,6 @@ function RoomsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         )}
       </div>
     </OperatorShell>
-  );
-}
-
-function PageHead({ context, chip, primary }: { context: string; chip: ReactNode; primary: ReactNode }) {
-  return (
-    <section className="event-groups__head" aria-label="숙소 현황">
-      <div className="event-groups__head-text">
-        {context ? <p className="event-groups__context">{context}</p> : null}
-      </div>
-      <div className="event-groups__head-actions">
-        {chip}
-        <div className="event-groups__primary-slot">{primary}</div>
-      </div>
-    </section>
   );
 }
 
@@ -206,7 +195,7 @@ function Board({
   const [adding, setAdding] = useState(false);
   const [resetting, setResetting] = useState(false);
 
-  const blocked = blockedReason(board.eventStatus, mayWrite, permissionsPending);
+  const blocked = blockedReason(WORDS, board.eventStatus, mayWrite, permissionsPending);
   const editable = !blocked && mayWrite;
   const people = board.participants;
   const byId = new Map(people.map((person) => [person.participantId, person]));
@@ -257,7 +246,7 @@ function Board({
     } catch (error) {
       if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) void queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) });
       if (isApiError(error, "FORBIDDEN")) void queryClient.invalidateQueries({ queryKey: ["events", eventId, "operators"] });
-      outcome = { tone: "error", text: commonFailure(error) ?? failure(error) };
+      outcome = { tone: "error", text: commonFailure(WORDS, error) ?? failure(error) };
     }
     await reload();
     setNotice(outcome);
@@ -388,7 +377,7 @@ function Board({
             }
             // Rooms made before the failure stay; say how many, whatever the failure was.
             if (made === 0) throw error;
-            return { tone: "error", text: `방 ${made}개를 만든 뒤 멈췄어요. ${commonFailure(error) ?? roomWriteFailure(error, board.rooms.length + made)}` };
+            return { tone: "error", text: `방 ${made}개를 만든 뒤 멈췄어요. ${commonFailure(WORDS, error) ?? roomWriteFailure(error, board.rooms.length + made)}` };
           }
         }
         ok = made > 0;
@@ -535,6 +524,7 @@ function Board({
   return (
     <>
       <PageHead
+        label="숙소 현황"
         context={context}
         chip={
           <p className="event-groups__chip" aria-live="polite">
@@ -680,7 +670,7 @@ function Board({
       >
         <div className="event-groups__pool-head">
           <h2 id="rooms-pool-title" className="event-groups__pool-title">
-            {poolTitle(filters.assignment)} <span className="event-groups__pool-count">{count(pool.length)}명</span>
+            {roomPoolTitle(filters.assignment)} <span className="event-groups__pool-count">{count(pool.length)}명</span>
           </h2>
           {editable ? (
             <span className="event-groups__pool-hint">
@@ -710,7 +700,7 @@ function Board({
         {pool.length === 0 ? (
           <p className="event-groups__muted">{poolEmpty(filters, people.length)}</p>
         ) : (
-          <ul className="event-groups__people" aria-label={poolTitle(filters.assignment)}>
+          <ul className="event-groups__people" aria-label={roomPoolTitle(filters.assignment)}>
             {pool.map((person) => (
               <li key={person.participantId}>
                 <PoolCard
@@ -1667,36 +1657,6 @@ function roomOptionLabel(room: { name: string; memberCount: number; capacity: nu
   return `${room.name} (${room.memberCount}${room.capacity !== null ? `/${room.capacity}` : ""}명)`;
 }
 
-function FilterSelect({ label, value, options, onChange }: { label: string; value: string; options: SelectOption[]; onChange: (value: string) => void }) {
-  return (
-    <label className="event-groups__field">
-      <span className="event-groups__field-label">{label}</span>
-      <Select className="event-groups__select" value={value} options={options} onChange={onChange} />
-    </label>
-  );
-}
-
-function AnswerSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: { value: string; label: string; count: number }[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <FilterSelect
-      label={label}
-      value={value}
-      options={[{ value: ANY, label: "전체" }, ...options.map((option) => ({ value: option.value, label: `${option.label} (${option.count})` }))]}
-      onChange={onChange}
-    />
-  );
-}
-
 /** `link`: the name opens 신청 상세 (I6 #348); off on a pickable 미배정 card, where pressing the name picks the person. */
 function NamePill({ person, genderOptions, link = true }: { person: RoomParticipant; genderOptions: GenderOption[]; link?: boolean }) {
   return (
@@ -1707,26 +1667,6 @@ function NamePill({ person, genderOptions, link = true }: { person: RoomParticip
       genderLabel={person.gender?.label}
       fit
     />
-  );
-}
-
-function Grip({ label, onStart }: { label: string; onStart: (event: ReactPointerEvent<HTMLElement>) => void }) {
-  return (
-    <button
-      type="button"
-      className="event-groups__grip"
-      aria-label={label}
-      title={label}
-      onPointerDown={(event) => {
-        event.stopPropagation();
-        onStart(event);
-      }}
-      onClick={(click) => click.preventDefault()}
-    >
-      <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" focusable="false">
-        {[3, 8, 13].flatMap((y) => [<circle key={`a${y}`} cx="2.5" cy={y} r="1.5" />, <circle key={`b${y}`} cx="7.5" cy={y} r="1.5" />])}
-      </svg>
-    </button>
   );
 }
 
@@ -1833,18 +1773,6 @@ function totalCapacity(rooms: Room[]): number {
   return rooms.reduce((sum, room) => sum + (room.capacity ?? 0), 0);
 }
 
-function count(value: number): string {
-  return value.toLocaleString("ko-KR");
-}
-
-/** The one line under the head (#496): unpublished changes first, otherwise when it was last published. */
-function publicationHint(board: RoomBoard): string | null {
-  const { lastPublishedAt, lastPublishedByDisplayName } = board.publication;
-  if (showsUnpublished(board.eventStatus, board.publication)) return "참가자에게 아직 공개하지 않은 변경이 있어요.";
-  if (!lastPublishedAt) return null;
-  return `마지막 공개 ${formatPublishedAt(lastPublishedAt)}${lastPublishedByDisplayName ? ` · ${lastPublishedByDisplayName}` : ""}.`;
-}
-
 function dragText(label: string, over: DragOver, board: RoomBoard): string {
   const what = `${withJosa(label, "을/를")} 옮기는 중`;
   if (!over) return `${what}. 방 위에서 손을 떼세요. Esc를 누르면 취소돼요.`;
@@ -1853,29 +1781,8 @@ function dragText(label: string, over: DragOver, board: RoomBoard): string {
   return what;
 }
 
-function blockedReason(status: LifecycleStatus, mayWrite: boolean, permissionsPending: boolean): string | null {
-  if (status === "ENDED") return "종료된 행사라 숙소를 바꿀 수 없어요. 배정판은 볼 수 있어요.";
-  if (status === "ARCHIVED") return "보관된 행사라 숙소를 바꿀 수 없어요. 배정판은 볼 수 있어요.";
-  if (permissionsPending) return null;
-  if (!mayWrite) return "숙소 권한이 없어 배정판만 볼 수 있어요. 행사 Owner에게 권한을 요청해 주세요.";
-  return null;
-}
-
-function commonFailure(error: unknown): string | null {
-  if (isApiError(error, "EVENT_ENDED")) return "종료된 행사라 저장하지 않았어요.";
-  if (isApiError(error, "EVENT_ARCHIVED")) return "보관된 행사라 저장하지 않았어요.";
-  if (isApiError(error, "FORBIDDEN")) return "숙소 권한이 없어 저장하지 않았어요.";
-  if (isApiError(error, "NETWORK_ERROR", "UNEXPECTED") || (isApiError(error) && error.status >= 500)) {
-    return "결과를 확인하지 못했어요. 배정판을 다시 불러왔으니 반영됐는지 확인해 주세요.";
-  }
-  return null;
-}
-
-function poolTitle(assignment: RoomAssignmentFilter): string {
-  if (assignment === "unassigned") return "미배정 참가자";
-  if (assignment === "assigned") return "배정된 참가자";
-  if (assignment === "review") return "다시 볼 참가자";
-  return "참가자";
+function roomPoolTitle(assignment: RoomAssignmentFilter): string {
+  return assignment === "review" ? "다시 볼 참가자" : poolTitle(assignment);
 }
 
 function poolEmpty(filters: RoomFilters, total: number): string {

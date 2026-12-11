@@ -7,7 +7,6 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
-  type ReactNode,
 } from "react";
 import { showsUnpublished } from "./boardPublication";
 import { withJosa } from "./josa";
@@ -15,7 +14,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
 import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
-import type { EventDetail, LifecycleStatus } from "../api/events";
+import type { EventDetail } from "../api/events";
 import {
   ASSIGNMENT_CHANGES_MAX,
   GROUP_NAME_MAX,
@@ -50,10 +49,10 @@ import { RowMenu } from "./RowMenu";
 import { useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
 import { ButtonGroup } from "./ButtonGroup";
-import { Select, type SelectOption } from "./Select";
+import { Select } from "./Select";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
-import { eventContext, formatPublishedAt } from "./eventFormat";
+import { eventContext } from "./eventFormat";
 import { AttendanceBar, SlotHeadcount, SlotHeader, SlotLegend } from "./GroupAttendance";
 import {
   ANY,
@@ -91,11 +90,13 @@ import { participantLabel } from "./participantLabel";
 import "./EventGroups.css";
 import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
-
-type Notice = { tone: "success" | "info" | "error"; text: string };
+import { AnswerSelect, FilterSelect, Grip, PageHead } from "./BoardParts";
+import { blockedReason, commonFailure, count, poolTitle, publicationHint, type BoardWords, type Notice } from "./boardText";
 
 /** The publish confirmation (#302). `unassigned` is set after 409 CONFIRMATION_REQUIRED; `stale` after a version conflict. */
 type Publishing = { unassigned: number | null; stale: boolean };
+
+const WORDS: BoardWords = { subject: "조 편성", board: "편성판" };
 
 /** One row of the "아무것도 저장하지 않았어요" report after a 409 CONCURRENT_MODIFICATION. */
 type ConflictReport = {
@@ -173,7 +174,7 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
           </SeparationWarningsProvider>
         ) : (
           <>
-            <PageHead context={context} chip={null} primary={null} />
+            <PageHead label="편성 현황" slot="publish" context={context} chip={null} primary={null} />
             {isApiError(board.error) && board.error.status === 403 ? (
               <p className="event-groups__blocked" role="note">
                 {sentenceLines("조 편성을 볼 권한이 없어요. 행사 Owner에게 조 편성 권한을 요청해 주세요.")}
@@ -192,31 +193,6 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
         )}
       </div>
     </OperatorShell>
-  );
-}
-
-function PageHead({
-  context,
-  chip,
-  primary,
-}: {
-  context: string;
-  chip: ReactNode;
-  primary: ReactNode;
-}) {
-  return (
-    <section className="event-groups__head" aria-label="편성 현황">
-      <div className="event-groups__head-text">
-        {context ? <p className="event-groups__context">{context}</p> : null}
-      </div>
-      <div className="event-groups__head-actions">
-        {chip}
-        {/* Figma의 주 버튼 자리("변경 영향 확인")에 공개를 둔다. 영향은 공개 확인 창에서 보여 준다. */}
-        <div className="event-groups__primary-slot" data-slot="publish">
-          {primary}
-        </div>
-      </div>
-    </section>
   );
 }
 
@@ -294,7 +270,7 @@ function Board({
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const blocked = blockedReason(board.eventStatus, mayWrite, permissionsPending);
+  const blocked = blockedReason(WORDS, board.eventStatus, mayWrite, permissionsPending);
   const editable = !blocked && mayWrite;
   const people = board.participants;
   const byId = new Map(people.map((person) => [person.participantId, person]));
@@ -360,7 +336,7 @@ function Board({
       if (isApiError(error, "FORBIDDEN")) {
         void queryClient.invalidateQueries({ queryKey: ["events", eventId, "operators"] });
       }
-      outcome = { tone: "error", text: commonFailure(error) ?? failure(error) };
+      outcome = { tone: "error", text: commonFailure(WORDS, error) ?? failure(error) };
     }
     await reload();
     setNotice(outcome);
@@ -475,7 +451,7 @@ function Board({
         if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) });
         }
-        show = () => setNotice({ tone: "error", text: commonFailure(error) ?? "옮기지 못했어요. 편성판을 다시 불러왔어요." });
+        show = () => setNotice({ tone: "error", text: commonFailure(WORDS, error) ?? "옮기지 못했어요. 편성판을 다시 불러왔어요." });
       }
     }
     await reload();
@@ -706,7 +682,10 @@ function Board({
 
   return (
     <>
+      {/* Figma의 주 버튼 자리("변경 영향 확인")에 공개를 둔다. 영향은 공개 확인 창에서 보여 준다. */}
       <PageHead
+        label="편성 현황"
+        slot="publish"
         context={context}
         chip={
           <p className="event-groups__chip" aria-live="polite">
@@ -1223,46 +1202,6 @@ function Filters({
   );
 }
 
-function FilterSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: SelectOption[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="event-groups__field">
-      <span className="event-groups__field-label">{label}</span>
-      <Select className="event-groups__select" value={value} options={options} onChange={onChange} />
-    </label>
-  );
-}
-
-function AnswerSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: { value: string; label: string; count: number }[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <FilterSelect
-      label={label}
-      value={value}
-      options={[{ value: ANY, label: "전체" }, ...options.map((option) => ({ value: option.value, label: `${option.label} (${option.count})` }))]}
-      onChange={onChange}
-    />
-  );
-}
-
 /** "94 김하늘" on a tint of the GENDER answer; the gender is also in words for screen readers and the title. */
 /**
  * `link`: the name opens 신청 상세 (I6 #348). A selectable 미배정 card leaves it off: there pressing the name
@@ -1330,38 +1269,6 @@ function Role({ person, compact = false }: { person: BoardParticipant; compact?:
     <span className={className} title={word} data-short={person.leader ? "장" : "부"}>
       <span className="event-groups__visually-hidden">{word}</span>
     </span>
-  );
-}
-
-/** Drag handle: touch and pen drag only from here; it is a button so the keyboard can reach it. */
-function Grip({
-  label,
-  hint,
-  onStart,
-  onKeyDown,
-}: {
-  label: string;
-  hint?: string;
-  onStart: (event: ReactPointerEvent<HTMLElement>) => void;
-  onKeyDown?: (key: KeyboardEvent<HTMLButtonElement>) => void;
-}) {
-  return (
-    <button
-      type="button"
-      className="event-groups__grip"
-      aria-label={label}
-      title={hint ? `${label} · ${hint}` : label}
-      onPointerDown={(event) => {
-        event.stopPropagation();
-        onStart(event);
-      }}
-      onClick={(click) => click.preventDefault()}
-      onKeyDown={onKeyDown}
-    >
-      <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" focusable="false">
-        {[3, 8, 13].flatMap((y) => [<circle key={`a${y}`} cx="2.5" cy={y} r="1.5" />, <circle key={`b${y}`} cx="7.5" cy={y} r="1.5" />])}
-      </svg>
-    </button>
   );
 }
 
@@ -2114,7 +2021,6 @@ function PublishDialog({
   const publication = board.publication;
   const first = publication.lastPublishedAt === null;
   const unchanged = !first && !publication.hasUnpublishedChanges;
-  const count = (value: number) => value.toLocaleString("ko-KR");
   const unassigned = state.unassigned ?? publication.unassignedCount;
   return (
     <ConfirmDialog
@@ -2160,14 +2066,6 @@ function PublishDialog({
   );
 }
 
-/** The one line under the head (#496): unpublished changes first, otherwise when it was last published. */
-function publicationHint(board: GroupBoard): string | null {
-  const { lastPublishedAt, lastPublishedByDisplayName } = board.publication;
-  if (showsUnpublished(board.eventStatus, board.publication)) return "참가자에게 아직 공개하지 않은 변경이 있어요.";
-  if (!lastPublishedAt) return null;
-  return `마지막 공개 ${formatPublishedAt(lastPublishedAt)}${lastPublishedByDisplayName ? ` · ${lastPublishedByDisplayName}` : ""}.`;
-}
-
 function ConflictPanel({
   report,
   groups,
@@ -2210,30 +2108,6 @@ function ConflictPanel({
       </div>
     </div>
   );
-}
-
-function blockedReason(status: LifecycleStatus, mayWrite: boolean, permissionsPending: boolean): string | null {
-  if (status === "ENDED") return "종료된 행사라 조 편성을 바꿀 수 없어요. 편성판은 볼 수 있어요.";
-  if (status === "ARCHIVED") return "보관된 행사라 조 편성을 바꿀 수 없어요. 편성판은 볼 수 있어요.";
-  if (permissionsPending) return null;
-  if (!mayWrite) return "조 편성 권한이 없어 편성판만 볼 수 있어요. 행사 Owner에게 권한을 요청해 주세요.";
-  return null;
-}
-
-function commonFailure(error: unknown): string | null {
-  if (isApiError(error, "EVENT_ENDED")) return "종료된 행사라 저장하지 않았어요.";
-  if (isApiError(error, "EVENT_ARCHIVED")) return "보관된 행사라 저장하지 않았어요.";
-  if (isApiError(error, "FORBIDDEN")) return "조 편성 권한이 없어 저장하지 않았어요.";
-  if (isApiError(error, "NETWORK_ERROR", "UNEXPECTED") || (isApiError(error) && error.status >= 500)) {
-    return "결과를 확인하지 못했어요. 편성판을 다시 불러왔으니 반영됐는지 확인해 주세요.";
-  }
-  return null;
-}
-
-function poolTitle(assignment: AssignmentFilter): string {
-  if (assignment === "unassigned") return "미배정 참가자";
-  if (assignment === "assigned") return "배정된 참가자";
-  return "참가자";
 }
 
 function poolEmpty(filters: GroupFilters, total: number): string {
