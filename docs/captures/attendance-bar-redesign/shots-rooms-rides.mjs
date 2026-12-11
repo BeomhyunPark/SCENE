@@ -24,7 +24,7 @@ function rideBoard() {
     { rideId: "v2", name: "2호차", meetingPoint: "역 2번 출구", departureDay: 1, departureTime: "09:30", capacity: 4, driverNote: null, sortOrder: 1, version: 0 },
   ];
   const people = names.map(([cohort, name], i) => ({
-    participantId: `p-${i}`, applicationId: null, name, cohort,
+    participantId: `p-${i}`, applicationId: `00000000-0000-4000-9100-${String(i).padStart(12, "0")}`, name, cohort,
     transport: i === 7 ? { optionId: "car", label: "자차" } : { optionId: "bus", label: "단체 이동 차량" },
     wantsRide: i !== 7, group: i % 3 === 0 ? { groupId: "g1", name: `${(i % 15) + 1}조` } : null, draftGroupId: null,
     rideId: i < 4 ? "v1" : i < 8 ? "v2" : null, publishedRideId: null,
