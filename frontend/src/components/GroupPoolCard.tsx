@@ -1,4 +1,4 @@
-import { Fragment, type PointerEvent as ReactPointerEvent } from "react";
+import { Fragment, memo, type PointerEvent as ReactPointerEvent } from "react";
 import type { AttendanceSlot, BoardParticipant, Group } from "../api/groups";
 import { ApplicantDetailLink } from "./ApplicantLink";
 import { Grip } from "./BoardParts";
@@ -10,8 +10,9 @@ import { participantLabel } from "./participantLabel";
 /**
  * One card in the 미배정 grid: 명함 비율 카드에 이름·참석 배지, 참석 막대, 소속 순서로 둔다(#496의 행 목록을 카드로
  * 되돌림 — 이름이 잘리지 않고 한눈에 훑기 쉽다). Pressing the card picks the person; the grip drags on touch.
+ * 이 카드의 값(고름, 끌리는 중)이 바뀔 때만 다시 그린다(#1169): 콜백은 판이 한 번만 만든 것을 받는다.
  */
-export function PoolCard({
+export const PoolCard = memo(function PoolCard({
   person,
   slots,
   groups,
@@ -29,8 +30,8 @@ export function PoolCard({
   selectable: boolean;
   checked: boolean;
   dragging: boolean;
-  onToggle: () => void;
-  onStart: (event: ReactPointerEvent<HTMLElement>, fromGrip: boolean) => void;
+  onToggle: (participantId: string) => void;
+  onStart: (event: ReactPointerEvent<HTMLElement>, person: BoardParticipant, fromGrip: boolean) => void;
 }) {
   const label = participantLabel(person);
   const metaParts = [person.gender?.label, person.middleGroup, person.cell, showGroup ? groupName(groups, person.groupId) : null].filter(
@@ -46,13 +47,13 @@ export function PoolCard({
     <>
       <span className="event-groups__card-name">
         {selectable ? (
-          <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`${label} 고르기`} />
+          <input type="checkbox" checked={checked} onChange={() => onToggle(person.participantId)} aria-label={`${label} 고르기`} />
         ) : null}
         <NamePill person={person} link={!selectable} showNewcomer={false} fit />
         <span className="event-groups__card-tools">
           {barShown ? <AttendanceTag person={person} quiet /> : null}
           {selectable ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}
-          {selectable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, true)} /> : null}
+          {selectable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, person, true)} /> : null}
         </span>
       </span>
       {/* 막대가 없으면 막대 자리에 한 줄로 '참석 칸 모름 · 부분 참석'(또는 참석 글씨만) — 카드 높이가 다른 카드와 같다. */}
@@ -83,9 +84,9 @@ export function PoolCard({
   return (
     <label
       className={`event-groups__pool-card event-groups__pool-card--card event-groups__pool-card--selectable scene-press scene-press--row${checked ? " event-groups__pool-card--checked" : ""}${dragging ? " event-groups__pool-card--dragging" : ""}`}
-      onPointerDown={(event) => onStart(event, false)}
+      onPointerDown={(event) => onStart(event, person, false)}
     >
       {body}
     </label>
   );
-}
+});

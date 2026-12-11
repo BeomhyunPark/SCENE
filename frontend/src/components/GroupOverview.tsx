@@ -1,10 +1,9 @@
-import type { PointerEvent as ReactPointerEvent } from "react";
+import { memo, type PointerEvent as ReactPointerEvent } from "react";
 import type { BoardParticipant, Group } from "../api/groups";
 import { genderSummary } from "./groupBoardView";
 import { leadersFirst } from "./groupMembers";
 import { NamePill, RoleBadge } from "./GroupPerson";
 import { SeparationGroupChip } from "./GroupSeparationWarnings";
-import type { DragItem, DragOver } from "./useBoardDrag";
 import "./GroupOverview.css";
 
 /**
@@ -12,15 +11,20 @@ import "./GroupOverview.css";
  * 조장·부조장은 맨 위에 둔다(보여 주는 순서만 바꾸고 저장된 순서는 그대로). 참석 막대·시간대별 인원·
  * 또래·크게 보기는 조별 카드에서 본다. 마우스로 이름을 끌어 다른 조나 같은 조의 다른 자리에 놓고, 조 이름
  * 줄을 끌어 조 순서를 바꾼다 (조별 카드와 같은 drop 규칙). 끌지 않고 누르면 인적사항이 뜬다.
+ * 끌기 상태는 이 카드에 닿는 것만 받아, 포인터가 다른 카드 위를 지날 때는 다시 그리지 않는다(#1169, GroupCard와 같다).
  */
-export function OverviewCard({
+export const OverviewCard = memo(function OverviewCard({
   group,
   nextGroupId,
   members,
   genderOrder,
   editable,
-  drag,
-  over,
+  peopleDrag,
+  movingIds,
+  cardDragging,
+  dropBefore,
+  slotBefore,
+  slotAfter,
   onStartPerson,
   onStartGroup,
   onOpenPerson,
@@ -30,24 +34,27 @@ export function OverviewCard({
   members: BoardParticipant[];
   genderOrder: { value: string; label: string; count: number }[];
   editable: boolean;
-  drag: DragItem | null;
-  over: DragOver;
+  peopleDrag: boolean;
+  movingIds: readonly string[] | null;
+  cardDragging: boolean;
+  /** GroupCard와 같다: 이 카드 위에 놓일 자리(그 사람 앞 id, 맨 끝 null), 이 카드 위가 아니면 undefined. */
+  dropBefore: string | null | undefined;
+  slotBefore: boolean;
+  slotAfter: boolean;
   onStartPerson: (event: ReactPointerEvent<HTMLElement>, person: BoardParticipant, fromGrip: boolean) => void;
-  onStartGroup: (event: ReactPointerEvent<HTMLElement>) => void;
+  onStartGroup: (event: ReactPointerEvent<HTMLElement>, group: Group, fromGrip: boolean) => void;
   onOpenPerson: (person: BoardParticipant, anchor: HTMLElement) => void;
 }) {
   const headingId = `overview-${group.groupId}`;
   const gender = genderSummary(members, genderOrder);
   const shown = leadersFirst(members);
-  const overHere = over?.kind === "group" && over.groupId === group.groupId;
-  const groupSlot = drag?.kind === "group" && over?.kind === "group-slot" ? over.beforeGroupId : undefined;
   const cardClass = [
     "event-groups__overview-card",
-    drag?.kind === "people" ? "event-groups__card--target" : "",
-    overHere ? "event-groups__card--over" : "",
-    drag?.kind === "group" && drag.groupId === group.groupId ? "event-groups__card--dragging" : "",
-    groupSlot === group.groupId ? "event-groups__card--slot-before" : "",
-    groupSlot === null && nextGroupId === null ? "event-groups__card--slot-after" : "",
+    peopleDrag ? "event-groups__card--target" : "",
+    dropBefore !== undefined ? "event-groups__card--over" : "",
+    cardDragging ? "event-groups__card--dragging" : "",
+    slotBefore ? "event-groups__card--slot-before" : "",
+    slotAfter ? "event-groups__card--slot-after" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -62,7 +69,7 @@ export function OverviewCard({
     >
       <header
         className={`event-groups__overview-head${editable ? " event-groups__overview-head--drag" : ""}`}
-        onPointerDown={editable ? onStartGroup : undefined}
+        onPointerDown={editable ? (event) => onStartGroup(event, group, false) : undefined}
       >
         <h3 id={headingId} className="event-groups__overview-title">
           {group.name}
@@ -73,12 +80,12 @@ export function OverviewCard({
       {shown.length > 0 ? (
         <ul className="event-groups__overview-members" aria-label={`${group.name} 조원`}>
           {shown.map((person, index) => {
-            const moving = drag?.kind === "people" && drag.ids.includes(person.participantId);
-            const dropBefore = overHere && over.beforeId === person.participantId;
+            const moving = movingIds !== null && movingIds.includes(person.participantId);
+            const before = dropBefore === person.participantId;
             return (
               <li
                 key={person.participantId}
-                className={`event-groups__overview-member${moving ? " event-groups__member--dragging" : ""}${dropBefore ? " event-groups__member--drop-before" : ""}`}
+                className={`event-groups__overview-member${moving ? " event-groups__member--dragging" : ""}${before ? " event-groups__member--drop-before" : ""}`}
                 data-drop="member"
                 data-group-id={group.groupId}
                 data-participant-id={person.participantId}
@@ -95,7 +102,7 @@ export function OverviewCard({
       )}
     </article>
   );
-}
+});
 
 /**
  * 간단히 보기의 사람 한 줄: 조장·부조장 배지, 이름(앞 점이 성별 색), 새가족 '새', 전체 참석이 아니면 작은 참석 pill.
