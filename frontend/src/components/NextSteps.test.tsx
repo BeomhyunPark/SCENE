@@ -224,18 +224,10 @@ describe("AI에게 물어보기 (DEC-122 §4)", () => {
     expect(within(region).queryByText(/AI 크레딧/)).not.toBeInTheDocument();
   });
 
-  it("follows the server over the operator list: the Owner sent askAllowed false cannot ask", async () => {
+  it("follows the server, not the operator list: an Owner sent askAllowed false cannot ask", async () => {
     await login({ userId: localUsers[0].userId });
     answer([{ action: "EVENT_INFO", count: null, feature: null }], true, false);
     open(localEvent.eventId);
     expect(within(await card()).getByRole("button", { name: "AI에게 물어보기" })).toBeDisabled();
-  });
-
-  it("falls back to the operator list while the server sends no askAllowed", async () => {
-    await login({ userId: localUsers[0].userId });
-    answer([{ action: "EVENT_INFO", count: null, feature: null }], true, undefined);
-    open(localEvent.eventId);
-    const region = await card();
-    await waitFor(() => expect(within(region).getByRole("button", { name: "AI에게 물어보기" })).toBeEnabled());
   });
 });

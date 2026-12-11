@@ -41,9 +41,9 @@ export type NextStep = {
 
 /**
  * `askAvailable`: the server has an AI key (no key, no button). `askAllowed`: this operator may press it
- * (the event Owner, 사용자 결정 2026-12-11); null while the server does not send it yet.
+ * (the event Owner, 사용자 결정 2026-12-11).
  */
-export type NextSteps = { eventStatus: string; askAvailable: boolean; askAllowed: boolean | null; steps: NextStep[] };
+export type NextSteps = { eventStatus: string; askAvailable: boolean; askAllowed: boolean; steps: NextStep[] };
 
 export function getNextSteps(eventId: string, signal?: AbortSignal): Promise<NextSteps> {
   return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/next-steps`, { signal }).then((value) => {
@@ -51,7 +51,7 @@ export function getNextSteps(eventId: string, signal?: AbortSignal): Promise<Nex
     return {
       eventStatus: typeof body.eventStatus === "string" ? body.eventStatus : "",
       askAvailable: body.askAvailable === true,
-      askAllowed: typeof body.askAllowed === "boolean" ? body.askAllowed : null,
+      askAllowed: body.askAllowed === true,
       steps: readSteps(body.steps, false),
     };
   });

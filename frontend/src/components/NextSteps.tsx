@@ -14,7 +14,6 @@ import { EventStartButton } from "./EventStartButton";
 import { NEXT_STEP_COPY, OFF_TEXT } from "./nextStepCopy";
 import { localDate } from "./participant/scheduleNow";
 import { sentenceLines } from "./sentenceLines";
-import { useEventOwner } from "./useEventOwner";
 import "./NextSteps.css";
 
 /**
@@ -41,7 +40,6 @@ export function NextSteps({ event }: { event: EventDetail }) {
     queryFn: ({ signal }) => getNextSteps(eventId, signal),
     retry: false,
   });
-  const owner = useEventOwner(eventId);
   const [asked, setAsked] = useState<NextStep[] | null>(null);
   const [asking, setAsking] = useState(false);
   const [askFailure, setAskFailure] = useState<string | null>(null);
@@ -50,9 +48,8 @@ export function NextSteps({ event }: { event: EventDetail }) {
 
   const steps = asked ?? rules.data?.steps ?? [];
   if (steps.length === 0) return null;
-  // Only the event Owner asks (사용자 결정 2026-12-11). The server says who may; until it sends that, the
-  // operator list stands in.
-  const mayAsk = rules.data?.askAllowed ?? owner.isOwner;
+  // Only the event Owner asks (사용자 결정 2026-12-11): the server's askAllowed, never worked out here.
+  const mayAsk = rules.data?.askAllowed === true;
 
   async function open(step: NextStep) {
     const path = NEXT_STEP_COPY[step.action].path;
