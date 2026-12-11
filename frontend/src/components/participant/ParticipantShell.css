@@ -315,6 +315,11 @@
   padding: 12px 0;
 }
 
+/* Flush rows have no left padding, so the important bar (inset 4px) needs room or it covers the text. */
+.participant-card .notice-row--important {
+  padding-left: 14px;
+}
+
 .participant-card .notices__rows > li:first-child .notice-row {
   padding-top: 4px;
 }
