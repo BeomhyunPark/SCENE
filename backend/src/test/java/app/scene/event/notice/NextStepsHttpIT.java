@@ -161,6 +161,8 @@ class NextStepsHttpIT {
     dated(5, 2, "가평 수양관");
     w.participant("가람", "010-1111-0001", false);
     w.participant("나래", "010-1111-0002", false);
+    // What participants see comes before the on-site preparation (user decision 2026-12-11).
+    assertThat(actions(w.owner)).containsExactly("ADD_SCHEDULE", "ASSIGN_GROUPS", "CHECK_IN");
     JsonNode near = step(w.owner, "CHECK_IN");
     assertThat(near.get("feature").asString()).isEqualTo("checkin");
     assertThat(near.get("count").asLong()).isEqualTo(2);
@@ -181,6 +183,7 @@ class NextStepsHttpIT {
     }
   }
 
+  /** 설문·회고 off: they are only suggestions, so they do not hold the cleanup back. */
   @Test
   void anEndedEventGoesSurveyThenRetrospectiveThenPersonalData() throws Exception {
     dated(-3, 2, "가평 수양관");
@@ -198,6 +201,31 @@ class NextStepsHttpIT {
 
     w.setEventStatus("ARCHIVED");
     assertThat(actions(w.owner)).isEmpty();
+  }
+
+  @Test
+  void withSurveyAndRetrospectiveOnPersonalDataWaitsUntilBothAreDone() throws Exception {
+    dated(-3, 2, "가평 수양관");
+    w.participant("가람", "010-1111-0001");
+    w.setEventStatus("ENDED");
+    turnOn("wrapup");
+    assertThat(actions(w.owner)).containsExactly("OPEN_SURVEY", "WRITE_RETROSPECTIVE");
+
+    f.mvc
+        .perform(write(post(w.path("/survey/open")), w.owner.session()))
+        .andExpect(status().isOk());
+    f.mvc
+        .perform(
+            write(put(w.path("/retrospective")), w.owner.session())
+                .content("{\"text\":\"잘 끝났다\",\"expectedVersion\":0}"))
+        .andExpect(status().isOk());
+    // The survey is open: still nothing to delete yet.
+    assertThat(actions(w.owner)).isEmpty();
+
+    f.mvc
+        .perform(write(post(w.path("/survey/close")), w.owner.session()))
+        .andExpect(status().isOk());
+    assertThat(actions(w.owner)).containsExactly("CLEAN_UP_PRIVACY");
   }
 
   @Test

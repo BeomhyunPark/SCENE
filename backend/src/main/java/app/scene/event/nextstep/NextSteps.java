@@ -274,20 +274,8 @@ public class NextSteps {
           add(NextStepAction.OPEN_REGISTRATION, null);
         }
       }
-      if (start != null && today.equals(start.minusDays(1)) && total > 0) {
-        if (groupRows.latestPublication(spaceId, eventId).isPresent()
-            || roomRows.latestPublication(spaceId, eventId).isPresent()) {
-          add(NextStepAction.PRINT_SHEETS, null);
-        }
-        add(NextStepAction.PRINT_NAME_TAGS, total);
-      }
-      if (!on.contains(EventFeature.CHECKIN)
-          && start != null
-          && total > 0
-          && !today.isAfter(start)
-          && ChronoUnit.DAYS.between(today, start) <= CHECKIN_DAYS) {
-        add(NextStepAction.CHECK_IN, total);
-      }
+      // What participants will see comes first (user decision 2026-12-11): the schedule, then
+      // groups, rooms and rides. Then what only operators use, and the on-site preparation last.
       scheduleSteps();
       if (total > 0) {
         groupSteps(total);
@@ -296,6 +284,20 @@ public class NextSteps {
         if (summary != null && summary.meals() != null) {
           add(NextStepAction.MEAL_COUNTS, total);
         }
+      }
+      if (!on.contains(EventFeature.CHECKIN)
+          && start != null
+          && total > 0
+          && !today.isAfter(start)
+          && ChronoUnit.DAYS.between(today, start) <= CHECKIN_DAYS) {
+        add(NextStepAction.CHECK_IN, total);
+      }
+      if (start != null && today.equals(start.minusDays(1)) && total > 0) {
+        if (groupRows.latestPublication(spaceId, eventId).isPresent()
+            || roomRows.latestPublication(spaceId, eventId).isPresent()) {
+          add(NextStepAction.PRINT_SHEETS, null);
+        }
+        add(NextStepAction.PRINT_NAME_TAGS, total);
       }
       return steps;
     }
@@ -331,22 +333,26 @@ public class NextSteps {
 
     /** 종료 (ENDED). Survey, then the retrospective, then the personal data (DEC-113). */
     List<Step> ended() {
-      SurveyView survey =
-          may(NextStepAction.OPEN_SURVEY) || may(NextStepAction.WRITE_RETROSPECTIVE)
-              ? once("survey", () -> surveys.read(actorId, eventId))
-              : null;
-      if (survey != null && "DRAFT".equals(survey.status()) && survey.participantCount() > 0) {
+      SurveyView survey = once("survey", () -> surveys.read(actorId, eventId));
+      Retrospective retrospective =
+          once("retrospective", () -> retrospectives.read(actorId, eventId));
+      boolean surveyPending =
+          survey != null && "DRAFT".equals(survey.status()) && survey.participantCount() > 0;
+      boolean retrospectivePending = retrospective != null && retrospective.text().isBlank();
+      if (surveyPending) {
         add(NextStepAction.OPEN_SURVEY, survey.participantCount());
       }
-      if (may(NextStepAction.WRITE_RETROSPECTIVE)) {
-        Retrospective retrospective =
-            once("retrospective", () -> retrospectives.read(actorId, eventId));
-        if (retrospective != null && retrospective.text().isBlank()) {
-          add(NextStepAction.WRITE_RETROSPECTIVE, null);
-        }
+      if (retrospectivePending) {
+        add(NextStepAction.WRITE_RETROSPECTIVE, null);
       }
+      // Personal data goes last (user decision 2026-12-11): not while the survey is open, and, in
+      // an event that uses 설문·회고, not while opening the survey or writing the retrospective is
+      // still to do. Judged on the event's state, not on who reads. An event with 설문·회고 off
+      // offers them only as suggestions, so they do not hold the cleanup back.
       boolean surveyOpen = survey != null && "OPEN".equals(survey.status());
-      if (!surveyOpen) {
+      boolean wrapupWaits =
+          on.contains(EventFeature.WRAPUP) && (surveyPending || retrospectivePending);
+      if (!surveyOpen && !wrapupWaits) {
         PrivacyCleanup cleanup = once("privacy", () -> privacy.read(actorId, eventId));
         if (cleanup != null && cleanup.participants() > 0) {
           add(NextStepAction.CLEAN_UP_PRIVACY, cleanup.participants());
