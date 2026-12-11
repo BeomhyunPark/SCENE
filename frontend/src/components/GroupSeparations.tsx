@@ -35,12 +35,14 @@ export function GroupSeparations({ eventId, board }: { eventId: string; board: G
       <Button type="button" variant="tertiary" size={32} className="group-separations__open" onClick={() => setOpen(true)}>
         같은 조 피하기
       </Button>
-      {open ? <SeparationSheet eventId={eventId} people={board.participants} onClose={() => setOpen(false)} /> : null}
+      {open ? <SeparationSheet eventId={eventId} board={board} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
 
-function SeparationSheet({ eventId, people, onClose }: { eventId: string; people: BoardParticipant[]; onClose: () => void }) {
+function SeparationSheet({ eventId, board, onClose }: { eventId: string; board: GroupBoard; onClose: () => void }) {
+  const people = board.participants;
+  const groupNames = new Map(board.groups.map((group) => [group.groupId, group.name]));
   const queryClient = useQueryClient();
   const list = useQuery({
     queryKey: queryKeys.groupSeparations(eventId),
@@ -140,12 +142,11 @@ function SeparationSheet({ eventId, people, onClose }: { eventId: string; people
               {list.data.map((item) => {
                 const [first, second] = item.people;
                 const names = `${label(first.participantId, first.name)} · ${label(second.participantId, second.name)}`;
+                const where = placeOf(byId.get(first.participantId), byId.get(second.participantId), groupNames);
                 return (
-                  <li key={item.separationId} className={`separation-sheet__pair${item.together ? " separation-sheet__pair--together" : ""}`}>
+                  <li key={item.separationId} className={`separation-sheet__pair${where.together ? " separation-sheet__pair--together" : ""}`}>
                     <span className="separation-sheet__names">{names}</span>
-                    <span className="separation-sheet__where">
-                      {item.together ? `같은 조 · ${first.groupName ?? ""}` : `${first.groupName ?? "미배정"} · ${second.groupName ?? "미배정"}`}
-                    </span>
+                    <span className="separation-sheet__where">{where.text}</span>
                     <Button
                       type="button"
                       variant="tertiary"
@@ -201,4 +202,21 @@ function SeparationSheet({ eventId, people, onClose }: { eventId: string; people
       </div>
     </ConfirmDialog>
   );
+}
+
+/**
+ * Where the two are now, read from the board so a move shows at once: "같은 조 · 1조", with "(조장·부조장)" when
+ * the two lead that group together, or each one's group.
+ */
+function placeOf(
+  a: BoardParticipant | undefined,
+  b: BoardParticipant | undefined,
+  groupNames: Map<string, string>,
+): { together: boolean; text: string } {
+  const name = (person: BoardParticipant | undefined) => (person?.groupId ? groupNames.get(person.groupId) ?? "" : "미배정");
+  if (a?.groupId && a.groupId === b?.groupId) {
+    const leading = (a.leader || a.deputy) && (b.leader || b.deputy);
+    return { together: true, text: `같은 조 · ${name(a)}${leading ? " (조장·부조장)" : ""}` };
+  }
+  return { together: false, text: `${name(a)} · ${name(b)}` };
 }

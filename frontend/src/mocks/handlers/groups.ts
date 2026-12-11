@@ -18,7 +18,7 @@ import {
   type GroupFailure,
 } from "../groupStore";
 import { readParticipantSettings, saveParticipantSettings } from "../participantSettingsStore";
-import { leaderPairRefused } from "../groupSeparationStore";
+import { leaderPairRefused, mayManageSeparations } from "../groupSeparationStore";
 import { problem } from "../problem";
 import { currentOperator } from "./session";
 
@@ -112,7 +112,9 @@ export const groupHandlers = [
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     const body = await readJson(request);
-    const refused = leaderPairRefused(String(params.eventId), String(params.groupId), body);
+    // DEC-123 §2-1: only a holder of GROUP_SEPARATION_MANAGE is stopped; anyone else saves as without pairs.
+    const refused =
+      mayManageSeparations(String(params.eventId), operator.userId) && leaderPairRefused(String(params.eventId), String(params.groupId), body);
     if (refused) return problem(400, "VALIDATION_FAILED", { reason: "NOT_ALLOWED_TOGETHER" });
     return reply(setLeaders(String(params.eventId), String(params.groupId), operator.userId, body));
   }),

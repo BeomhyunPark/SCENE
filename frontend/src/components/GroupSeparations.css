@@ -127,3 +127,75 @@
 .group-separations__open {
   align-self: flex-start;
 }
+
+/* Board warnings for holders only (DEC-123). */
+.separation-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font: var(--scene-body-s);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.separation-mark-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.separation-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-warning-fg);
+  color: var(--color-bg-surface);
+  font: var(--scene-body-s);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.separation-mark:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.separation-mark__text {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font: var(--scene-body-s);
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+}
+
+/* In a member row the mark sits on the row's corner, so the name keeps its full width; the row gets a warning border. */
+.event-groups__member:has(.separation-mark) {
+  border-color: var(--color-warning-fg);
+}
+
+.event-groups__member .separation-mark-wrap {
+  position: absolute;
+  z-index: 2;
+  top: -7px;
+  right: -7px;
+}
+
+.event-groups__member .separation-mark__text {
+  right: 0;
+  left: auto;
+}

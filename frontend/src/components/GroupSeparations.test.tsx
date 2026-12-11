@@ -136,7 +136,7 @@ describe("같은 조 피하기 (DEC-123)", () => {
     await waitFor(() => expect(screen.getByText(/미배정 1$/)).toBeInTheDocument(), WAIT);
   });
 
-  it("refuses to make a pair leader and deputy of one group, in words that name no pair", async () => {
+  it("lets a MANAGER without the key make a pair leader and deputy as if there were no pairs", async () => {
     const one = seedGroup(EVENT, "1조");
     moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one, true);
     moveAsOtherOperator(EVENT, person("95 김하람").participantId, one);
@@ -145,8 +145,52 @@ describe("같은 조 피하기 (DEC-123)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "조장 정하기" }, WAIT));
     const sheet = await screen.findByRole("dialog", { name: "조장 정하기" }, WAIT);
     chooseOptionByLabel(within(sheet).getByRole("combobox", { name: "1조 부조장" }), "95 김하람");
-    const line = await within(sheet).findByText("이 두 사람은 한 조의 조장·부조장으로 함께 정할 수 없어요.", {}, WAIT);
-    expect(line.textContent).not.toMatch(/짝|같은 조 피하기/);
+    expect(await within(sheet).findByText("1조 부조장을 정했어요.", {}, WAIT)).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole("button", { name: "닫기" }));
+    await waitFor(() => expect(within(screen.getByRole("article", { name: "1조" })).getByText("부조장")).toBeInTheDocument(), WAIT);
+    expectNoTrace();
+    expect(screen.queryByRole("button", { name: /^같은 조 피하기:/ })).not.toBeInTheDocument();
+  });
+
+  it("stops a holder of the key from making a pair leader and deputy, and says why", async () => {
+    const one = seedGroup(EVENT, "1조");
+    moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one, true);
+    moveAsOtherOperator(EVENT, person("95 김하람").participantId, one);
+    addSeparationRow(EVENT, OWNER, { participantIds: [person("94 김하늘").participantId, person("95 김하람").participantId] });
+    await openAs(0);
+    fireEvent.click(await screen.findByRole("button", { name: "조장 정하기" }, WAIT));
+    const sheet = await screen.findByRole("dialog", { name: "조장 정하기" }, WAIT);
+    chooseOptionByLabel(within(sheet).getByRole("combobox", { name: "1조 부조장" }), "95 김하람");
+    expect(await within(sheet).findByText(/같은 조 피하기로 정한 두 사람이에요\./, {}, WAIT)).toBeInTheDocument();
+  });
+
+  it("warns the holder on the board where a pair shares a group, and shows nothing to anyone else", async () => {
+    const one = seedGroup(EVENT, "1조");
+    moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one, true);
+    moveAsOtherOperator(EVENT, person("95 김하람").participantId, one);
+    addSeparationRow(EVENT, OWNER, { participantIds: [person("94 김하늘").participantId, person("95 김하람").participantId] });
+    await openAs(0);
+    const card = await screen.findByRole("article", { name: "1조" }, WAIT);
+    expect(await within(card).findByText("같은 조 피하기 1쌍", {}, WAIT)).toBeInTheDocument();
+    const mark = within(card).getByRole("button", { name: "같은 조 피하기: 95 김하람" });
+    fireEvent.click(mark);
+    expect(within(card).getByRole("status")).toHaveTextContent("같은 조 피하기: 95 김하람");
+    expect(within(card).getByRole("button", { name: "같은 조 피하기: 94 김하늘" })).toBeInTheDocument();
+    const sheet = await openSheet();
+    await waitFor(() => expect(within(sheet).getByText("같은 조 · 1조")).toBeInTheDocument(), WAIT);
+  });
+
+  it("shows no warning on the same board to a MANAGER without the key", async () => {
+    const one = seedGroup(EVENT, "1조");
+    moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one, true);
+    moveAsOtherOperator(EVENT, person("95 김하람").participantId, one);
+    addSeparationRow(EVENT, OWNER, { participantIds: [person("94 김하늘").participantId, person("95 김하람").participantId] });
+    const paths = recordPaths();
+    await openAs(1);
+    await screen.findByRole("article", { name: "1조" }, WAIT);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expectNoTrace();
+    expect(paths.some((path) => path.includes("group-separations"))).toBe(false);
   });
 
   it("words the result for the holder only from the counts the server sent", () => {

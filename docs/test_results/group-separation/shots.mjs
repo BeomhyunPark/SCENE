@@ -52,6 +52,15 @@ async function open(size, viewer, options = {}) {
       const leader = (await (await fetch(`${base}/group-board`)).json()).participants.find((p) => p.leader && p.groupId === board.groups[0].groupId);
       await post("/group-separations", { participantIds: [leader.participantId, c.participantId] });
     }
+    if (options.managerDeputy) {
+      // A MANAGER without the key makes the leader's pair the group's deputy: saved as usual.
+      await fetch("/api/v1/operator/auth/login", { method: "POST", headers: h, body: JSON.stringify({ userId: MANAGER }) });
+      const group = (await (await fetch(`${base}/group-board`)).json()).groups[0];
+      const leader = (await (await fetch(`${base}/group-board`)).json()).participants.find((p) => p.leader && p.groupId === group.groupId);
+      const r = await post(`/groups/${group.groupId}/leaders`, { participantIds: [leader.participantId], deputyIds: [c.participantId], expectedVersion: group.version }, "PUT");
+      window.__managerDeputy = r.status;
+      await fetch("/api/v1/operator/auth/login", { method: "POST", headers: h, body: JSON.stringify({ userId: OWNER }) });
+    }
     if (options.grant) await post(`/operators/${MANAGER}/permissions`, { grants: ["GROUP_SEPARATION_MANAGE"], revokes: [] }, "PUT");
     if (viewer !== OWNER) await fetch("/api/v1/operator/auth/login", { method: "POST", headers: h, body: JSON.stringify({ userId: viewer }) });
   }, { EVENT, OWNER, MANAGER, viewer, options });
@@ -81,7 +90,7 @@ for (const size of Object.keys(SIZES)) {
   {
     const { ctx, page } = await open(size, OWNER, { unavoidable: false });
     await groups(page);
-    const entry = page.getByRole("button", { name: "같은 조 피하기" });
+    const entry = page.getByRole("button", { name: "같은 조 피하기", exact: true });
     mark(`${size} owner entry=${await entry.count()}`);
     await shot(page, "01-owner-board", size);
     await entry.click();
@@ -109,18 +118,41 @@ for (const size of Object.keys(SIZES)) {
     const sheet = page.getByRole("dialog", { name: "조장 정하기" });
     await sheet.getByRole("combobox", { name: "1조 부조장" }).click();
     await page.getByRole("option").filter({ hasNotText: "없음" }).first().click();
-    const line = sheet.getByText("이 두 사람은 한 조의 조장·부조장으로 함께 정할 수 없어요.");
+    const line = sheet.getByText(/같은 조 피하기로 정한 두 사람이에요/);
     await line.waitFor();
     await line.scrollIntoViewIfNeeded();
     mark(`${size} leader sheet refused: "${await line.textContent()}"`);
     await shot(page, "08-owner-leader-sheet-refused", size);
     await ctx.close();
   }
+  // Board warnings: the same state (a MANAGER without the key made the leader's pair the deputy), seen by the OWNER
+  // and by that MANAGER.
+  for (const [viewer, name] of [[OWNER, "09-owner-board-warnings"], [MANAGER, "10-manager-board-same-state"]]) {
+    const { ctx, page } = await open(size, viewer, { leaderPair: true, managerDeputy: true });
+    await go(page, `/events/${EVENT}/groups`);
+    const card = page.getByRole("article", { name: "1조" });
+    await card.waitFor();
+    await page.waitForTimeout(1200);
+    await card.scrollIntoViewIfNeeded();
+    const chip = await card.getByText(/같은 조 피하기 \d쌍/).count();
+    const marks = await card.getByRole("button", { name: /^같은 조 피하기:/ }).count();
+    if (chip) await card.getByRole("button", { name: /^같은 조 피하기:/ }).first().click();
+    mark(`${size} ${name}: chip=${chip} marks=${marks}`);
+    await shot(page, name, size);
+    if (viewer === OWNER) {
+      await page.getByRole("button", { name: "같은 조 피하기", exact: true }).click();
+      const sheet = page.getByRole("dialog", { name: "같은 조 피하기" });
+      await sheet.getByText(/조장·부조장\)/).waitFor();
+      mark(`${size} owner sheet leading pair="${await sheet.getByText(/조장·부조장\)/).textContent()}"`);
+      await shot(page, "11-owner-sheet-leading-pair", size);
+    }
+    await ctx.close();
+  }
   // MANAGER with the OWNER's grant: the same sheet.
   {
     const { ctx, page } = await open(size, MANAGER, { grant: true });
     await groups(page);
-    await page.getByRole("button", { name: "같은 조 피하기" }).click();
+    await page.getByRole("button", { name: "같은 조 피하기", exact: true }).click();
     const sheet = page.getByRole("dialog", { name: "같은 조 피하기" });
     await sheet.getByText("같은 조 · 1조").waitFor();
     mark(`${size} granted manager sheet pairs=${await sheet.locator(".separation-sheet__pair").count()}`);
@@ -133,7 +165,7 @@ for (const size of Object.keys(SIZES)) {
     const asked = [];
     page.on("request", (request) => { if (request.url().includes("group-separations")) asked.push(request.url()); });
     const auto = await groups(page);
-    mark(`${size} manager entry=${await page.getByRole("button", { name: "같은 조 피하기" }).count()}`);
+    mark(`${size} manager entry=${await page.getByRole("button", { name: "같은 조 피하기", exact: true }).count()}`);
     await shot(page, "05-manager-board", size);
     await auto.click();
     await page.getByText(/명을 조에 나눴어요/).waitFor();

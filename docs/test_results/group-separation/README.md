@@ -12,7 +12,10 @@
 | `*-04-granted-manager-sheet.png` | OWNER가 권한을 준 MANAGER | 같은 창 |
 | `*-05-manager-board.png` | 권한 없는 MANAGER | 버튼 없음. 짝 경로 요청 0건 |
 | `*-06-manager-auto.png` | 권한 없는 MANAGER | 같은 데이터로 자동 편성: 결과 줄에 짝 문장 없음(남은 1명은 미배정 수에만 보임) |
-| `*-08-owner-leader-sheet-refused.png` | 행사 OWNER | 조장 정하기에서 조장의 짝을 그 조 부조장으로 고르면 "이 두 사람은 한 조의 조장·부조장으로 함께 정할 수 없어요." (짝이라는 말 없음) |
+| `*-08-owner-leader-sheet-refused.png` | 행사 OWNER(키 보유) | 조장 정하기에서 조장의 짝을 그 조 부조장으로 고르면 "같은 조 피하기로 정한 두 사람이에요. 한 조의 조장·부조장으로 함께 정할 수 없어요." 키 없는 MANAGER는 같은 조작이 그대로 저장된다(시험) |
+| `*-09-owner-board-warnings.png` | 행사 OWNER | 키 없는 MANAGER가 조장의 짝을 부조장으로 정한 뒤의 편성판: 1조 머리 "같은 조 피하기 2쌍", 세 사람 줄에 경고 표시(눌러서 상대 이름) |
+| `*-10-manager-board-same-state.png` | 권한 없는 MANAGER | 같은 상태의 편성판: 칩·표시 없음, 짝 경로 요청 없음 |
+| `*-11-owner-sheet-leading-pair.png` | 행사 OWNER | 관리 창 "같은 조 · 1조 (조장·부조장)" |
 | `*-07-owner-permission-editor.png` | 행사 OWNER | MANAGER 권한 창의 "같은 조 피하기"(역할 기본 아님, 꺼짐) |
 
 모든 캡처에서 390·1440 가로 넘침 없음.
