@@ -183,17 +183,17 @@ class NextStepsHttpIT {
     }
   }
 
-  /** 설문·회고 off: they are only suggestions, so they do not hold the cleanup back. */
+  /** 설문·회고 off: offered once, and only as a suggestion, so it does not hold the cleanup back. */
   @Test
   void anEndedEventGoesSurveyThenRetrospectiveThenPersonalData() throws Exception {
     dated(-3, 2, "가평 수양관");
     w.participant("가람", "010-1111-0001");
     w.setEventStatus("ENDED");
     JsonNode body = steps(w.owner);
-    assertThat(actions(w.owner))
-        .containsExactly("OPEN_SURVEY", "WRITE_RETROSPECTIVE", "CLEAN_UP_PRIVACY");
+    // 설문·회고 is off: one line offers to turn it on (one feature, one line).
+    assertThat(actions(w.owner)).containsExactly("OPEN_SURVEY", "CLEAN_UP_PRIVACY");
     assertThat(body.get("steps").get(0).get("feature").asString()).isEqualTo("wrapup");
-    assertThat(body.get("steps").get(2).get("count").asLong())
+    assertThat(body.get("steps").get(1).get("count").asLong())
         .isEqualTo(
             f.read(w.path("/privacy-cleanup"), w.owner.session()).get("participants").asLong());
     // A manager cannot turn 설문·회고 on or delete personal data.

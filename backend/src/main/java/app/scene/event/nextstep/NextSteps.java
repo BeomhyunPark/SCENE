@@ -510,13 +510,16 @@ public class NextSteps {
       if (!may(action)) {
         return;
       }
+      EventFeature feature = action.feature();
+      String turnOn = feature != null && !on.contains(feature) ? feature.key() : null;
       for (Step step : steps) {
-        if (step.action().equals(action.name())) {
+        // One action once; and one feature that is off is offered once, by its first step
+        // (e.g. 설문·회고: OPEN_SURVEY, and WRITE_RETROSPECTIVE only once it is on).
+        if (step.action().equals(action.name())
+            || (turnOn != null && turnOn.equals(step.feature()))) {
           return;
         }
       }
-      EventFeature feature = action.feature();
-      String turnOn = feature != null && !on.contains(feature) ? feature.key() : null;
       steps.add(new Step(action.name(), count, turnOn));
     }
 
