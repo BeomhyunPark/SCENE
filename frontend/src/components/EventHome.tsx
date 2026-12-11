@@ -13,6 +13,7 @@ import { assigneeSummary, listTasks, type TaskListItem } from "../api/tasks";
 import { ButtonLink } from "./ButtonLink";
 import { EventScreen } from "./EventScreen";
 import { EventSettingsLink } from "./EventSettingsLink";
+import { HomeShortcuts } from "./HomeShortcuts";
 import { OperatorShell } from "./OperatorShell";
 import { eventContext, lifecycleLabel } from "./eventFormat";
 import { StaffNoticesCard } from "./notices/StaffNoticesCard";
@@ -72,6 +73,8 @@ function EventHomeBody({
           {context ? <p className="event-home__facts">{context}</p> : null}
           <span className="event-home__badge">{lifecycleLabel(status)}</span>
         </div>
+        {/* 바로가기 (#1118): each operator's own way to the screens they open most, kept in this browser. */}
+        <HomeShortcuts event={event} />
         {/* An ended event's 회고 is a 지금 할 일 line now (#1077), so this band only says where the event stands;
             an archived one, with no steps, keeps its way into 회고. */}
         {closed && features.has("wrapup") ? (
