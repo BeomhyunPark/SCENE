@@ -249,7 +249,7 @@ function BlockNotice({
     return (
       <>
         <h2 className="space-leave__title">Owner를 넘겨야 나갈 수 있어요</h2>
-        <p className="space-leave__body">{sentenceLines("아래 행사에 다른 Owner가 없어요. 행사의 운영자 화면에서 Owner를 넘긴 뒤 나갈 수 있어요.")}</p>
+        <p className="space-leave__body">{sentenceLines("아래 행사에 다른 Owner가 없어요. 행사의 운영 멤버 화면에서 Owner를 넘긴 뒤 나갈 수 있어요.")}</p>
         <ul className="space-leave__tasks">
           {soleOwned.map((event) => (
             <li key={event.eventId}>{eventName(event.eventId, names)}</li>

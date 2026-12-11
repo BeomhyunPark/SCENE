@@ -40,7 +40,7 @@ describe("organization menus outside an event (#376)", () => {
     await login({ userId: OWNER });
     openApp("/events");
     await screen.findByRole("heading", { level: 1, name: "행사" });
-    for (const label of ["준비 업무", "현장 운영", "참가 현황", "운영자"]) {
+    for (const label of ["준비 업무", "현장 운영", "참가 현황", "운영 멤버"]) {
       expect(sidebar().queryByRole("link", { name: label })).not.toBeInTheDocument();
       expect(bar().queryByRole("link", { name: label })).not.toBeInTheDocument();
     }
