@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { sentenceLines } from "../sentenceLines";
 
 /**
  * One home card (participant-home-contract §1). `failed` is set when a reload failed while an earlier
@@ -64,7 +65,7 @@ class CardBoundary extends Component<{ title: string; children: ReactNode }, { b
           <h2 className="participant-card__title">{this.props.title}</h2>
           <span className="participant-card__failed">갱신 실패</span>
         </div>
-        <EmptyNote>이 카드를 보여 주지 못했어요. 화면을 새로 고쳐 주세요.</EmptyNote>
+        <EmptyNote>{sentenceLines("이 카드를 보여 주지 못했어요. 화면을 새로 고쳐 주세요.")}</EmptyNote>
       </section>
     );
   }

@@ -15,6 +15,7 @@ import { birthDateProblem, lockWait } from "./apply/signInRules";
 import { KakaoButton } from "./KakaoButton";
 import { RetryButton } from "./RetryButton";
 import type { LeaveKind } from "./participant/leaveKind";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * The event's one participant address (DEC-078 §8). Without a session the person signs in with
@@ -118,7 +119,7 @@ function SignIn({ eventId, left, onSignedIn }: { eventId: string; left: LeaveKin
       {left === "withdrawn" ? <p className="participant-gate__body">다시 오게 되면 신청서를 다시 내 주세요.</p> : null}
       {notice ? (
         <p className="participant-gate__error" role="alert">
-          {notice}
+          {sentenceLines(notice)}
         </p>
       ) : null}
       <KakaoButton eventId={eventId} label="카카오로 들어가기" mockTarget={`/participate/${eventId}?kakao=not_found`} />
@@ -172,7 +173,7 @@ function SignIn({ eventId, left, onSignedIn }: { eventId: string; left: LeaveKin
           {missing && !ready ? <p className="participant-gate__error">이름, 전화번호, 생년월일을 모두 넣어 주세요.</p> : null}
           {signIn.isError ? (
             <p className="participant-gate__error" role="alert">
-              {signInFailure(signIn.error)}
+              {sentenceLines(signInFailure(signIn.error))}
             </p>
           ) : null}
           <Button type="submit" variant="primary" size={40} block loading={signIn.isPending}>

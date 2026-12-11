@@ -10,6 +10,7 @@ import { participantCardQuery } from "./participant/updateTargets";
 import "./ParticipantCheckIn.css";
 import { qrPath } from "./qrPath";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * Arrival QR for the signed-in participant (#284, DEC-071). The value stays on screen if a later reload
@@ -58,7 +59,7 @@ export function ParticipantCheckIn({ eventId, watch }: { eventId: string; watch:
   if (query.isError && !query.data) {
     return (
       <section className="participant-checkin" aria-label="도착 확인">
-        <p className="participant-gate__body">{errorText(query.error)}</p>
+        <p className="participant-gate__body">{sentenceLines(errorText(query.error))}</p>
         {refresh}
       </section>
     );
@@ -76,9 +77,9 @@ export function ParticipantCheckIn({ eventId, watch }: { eventId: string; watch:
           </p>
         </>
       ) : (
-        <p className="participant-checkin__notice">{statusText(data)}</p>
+        <p className="participant-checkin__notice">{sentenceLines(statusText(data))}</p>
       )}
-      {query.isError ? <p className="participant-gate__error">최신 상태를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.</p> : null}
+      {query.isError ? <p className="participant-gate__error">{sentenceLines("최신 상태를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.")}</p> : null}
       {refresh}
     </section>
   );

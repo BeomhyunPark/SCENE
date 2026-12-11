@@ -7,6 +7,7 @@ import { ButtonLink } from "./ButtonLink";
 import { INVITE_ONLY_LINES, signOutFailed, useInviteOnlySignOut } from "./inviteOnly";
 import { PublicHeader } from "./PublicHeader";
 import "./PublicJoinPending.css";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * Shown where organization search would be until join requests reach the server (#356). Someone
@@ -35,7 +36,7 @@ export function PublicInviteOnly() {
             <p className="public-pending__copy">{INVITE_ONLY_LINES.join("\n")}</p>
           </div>
           {signOutFailed(signingOut) ? (
-            <p role="alert">로그아웃하지 못했어요. 다시 시도해 주세요.</p>
+            <p role="alert">{sentenceLines("로그아웃하지 못했어요. 다시 시도해 주세요.")}</p>
           ) : null}
           <div className="public-pending__footer public-pending__footer--end">
             {member || spaces.isPending ? null : (
