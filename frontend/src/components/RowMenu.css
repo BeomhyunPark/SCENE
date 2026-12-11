@@ -52,6 +52,10 @@
   width: 180px;
 }
 
+.row-menu__menu--compact {
+  width: 180px;
+}
+
 .row-menu__item {
   display: flex;
   align-items: center;
@@ -73,6 +77,11 @@
 
 .row-menu__item--danger {
   color: var(--color-danger-fg);
+}
+
+.row-menu__item:disabled {
+  color: var(--color-text-disabled, var(--color-text-tertiary));
+  cursor: not-allowed;
 }
 
 .row-menu__divider {
