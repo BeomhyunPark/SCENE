@@ -20,8 +20,7 @@ D03·D04의 첫 저장 흐름은 현재 존재하는 1조와 표시된 6명만 �
 - [새 경로 평가](cross-route-reaction-check.json): 80/80 통과. [Figma 실행 스크립트](cross-route-reaction-check.figma.js)는 저장된 반응을 읽어 메모리에서 상태 전이를 평가한다.
 - [기존 검사 재실행](cross-route-existing-checks.json): D01 25, D02 24, 기존 D04 82, D05 22, D06–D12 48 = 201/201 통과.
 - 기존 D03의 고정 화면/연결 15개 검사는 최초 스냅샷 증거다. 조 상세 목적지와 동적 문구가 바뀌었으므로 최신 연속 배정 검사가 이를 대체한다. 최초 결과를 현재 상태의 재검증으로 세지 않는다.
-- 일반 화면: [첫 저장 보드](cross-route-first-board.png), [수정 가능 안내](cross-route-editable-guidance.png), [요청 예외 안내](cross-route-request-guidance.png), [취소 안내](cross-route-cancelled-copy.png).
-- 누적 배정 배치: [7명 보드](cross-route-seven-member-board.png), [7명 상세](cross-route-seven-member-detail.png). 시각 확인을 위해 변수 기본값과 연결된 텍스트를 7명 상태로 일시 설정한 캡처다. 실제 Present에서 버튼을 6번 클릭한 캡처가 아니다. 확인 뒤 1/104 기본값과 원래 바인딩을 복원했다.
+- 누적 배정 배치: 시각 확인을 위해 변수 기본값과 연결된 텍스트를 7명 상태로 일시 설정한 확인이다. 실제 Present에서 버튼을 6번 클릭한 캡처가 아니다. 확인 뒤 1/104 기본값과 원래 바인딩을 복원했다.
 - 사용된 글꼴은 기존 Noto Sans KR·Inter·Geist를 유지한다.
 
 실제 Present 클릭, 브라우저 뒤로 가기, 새 세션, 실제 인증·저장·초대·Export 서버 호출은 수행하지 않았다. 저장된 분기와 바인딩 평가가 실제 실행 성공을 보장하지 않는다. 이슈와 프로젝트는 Review를 유지한다. O01 정책과 #11·#12의 실제 계약 검증도 그대로 남는다.

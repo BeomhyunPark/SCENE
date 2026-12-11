@@ -11,13 +11,6 @@
 | QR 읽기 | OpenCV `QRCodeDetector`로 화면 QR과 "QR 복사"로 클립보드에 들어간 PNG를 읽어 창의 주소와 대조 |
 | 운영 서버 | 누르지 않음 |
 
-## 캡처
-| 단계 | 1440 | 390 |
-|---|---|---|
-| 운영자 "주소·QR" 창: 주소 하나, QR 하나(안내 문구 없음, 사용자 결정) | [1-address-dialog-1440.png](1-address-dialog-1440.png) | [1-address-dialog-390.png](1-address-dialog-390.png) |
-| 신청 받는 중 짧은 주소 → 신청서("이미 신청했다면 들어가기") | [2-open-apply-1440.png](2-open-apply-1440.png) | [2-open-apply-390.png](2-open-apply-390.png) |
-| 신청 닫은 뒤 같은 주소 → 들어오기 | [3-closed-signin-1440.png](3-closed-signin-1440.png) | [3-closed-signin-390.png](3-closed-signin-390.png) |
-
 ## 결과
 | 확인 | 결과 |
 |---|---|

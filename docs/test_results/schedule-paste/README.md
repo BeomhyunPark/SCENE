@@ -27,8 +27,8 @@
 ## 사진 올리기 (#884, DEC-104 Follow-up 2026-12-09)
 
 - 날짜: 2026-12-09, 클라우드 세션. 브랜치 `feat/884-schedule-paste-photos`
-- 방법: **저장된 프로토타입(mock) 연결 검증.** `VITE_API_MOCK=1 pnpm dev` + Playwright Chromium, deviceScaleFactor 2([photo-shots.mjs](photo-shots.mjs), [photo-click-log.txt](photo-click-log.txt)). 사진은 인쇄된 일차별 일정표를 2,400×1,800 PNG로 찍은 듯 만든 것([sample-photo-1~3](sample-photo-1.png), 맨 아래 "문의: 총무 010-1234-5678"). mock은 사진을 읽지 않고 "N번째 사진 = N일차" 고정 일정표로 답한다. **줄이기·글자 읽기(Tesseract, Vite가 `/ocr/`로 직접 줌)·칠하기는 실제 Chromium에서 돌았다.**
-- **보낸 사진 그대로:** [sent-photo-1.jpg](sent-photo-1.jpg)(1,568×1,176 JPEG). 번호 자리가 검은 상자다(읽기 도구가 "총무"를 번호와 붙여 읽어 함께 가렸다: 더 가리는 쪽으로 틀림).
+- 방법: **저장된 프로토타입(mock) 연결 검증.** `VITE_API_MOCK=1 pnpm dev` + Playwright Chromium, deviceScaleFactor 2([photo-shots.mjs](photo-shots.mjs), [photo-click-log.txt](photo-click-log.txt)). 사진은 인쇄된 일차별 일정표를 2,400×1,800 PNG로 찍은 듯 만든 것(맨 아래 "문의: 총무 010-1234-5678"). mock은 사진을 읽지 않고 "N번째 사진 = N일차" 고정 일정표로 답한다. **줄이기·글자 읽기(Tesseract, Vite가 `/ocr/`로 직접 줌)·칠하기는 실제 Chromium에서 돌았다.**
+- **보낸 사진:** 1,568×1,176 JPEG. 번호 자리가 검은 상자다(읽기 도구가 "총무"를 번호와 붙여 읽어 함께 가렸다: 더 가리는 쪽으로 틀림).
 - **실제 Claude API로 사진을 읽는 확인·실제 휴대폰(카메라·HEIC·읽기 시간·손가락으로 칠하기)·실제 카톡 캡처에서 번호를 찾는 비율·nginx 설정 확인은 하지 않았다.**
 
 | 구분 | 무엇 | 결과 |
