@@ -248,11 +248,11 @@ IP는 nginx가 넘기는 `CF-Connecting-IP`(→ `X-Forwarded-For`, `SERVER_FORWA
 |---|---|---|---|---|
 | **UptimeRobot** (HTTP 키워드 확인) | 무료 50개 | 5분 | 휴대폰 앱 푸시, 이메일, 웹훅 | **추천(주)**. 주소를 직접 확인하므로 집 정전·인터넷 장애·백엔드 장애를 모두 잡는다 |
 | **Healthchecks.io** (heartbeat) | 무료 20개 | 받는 쪽 기준 | 이메일, 앱 연동(Discord, Telegram 등) | **추천(heartbeat)**. 백업·자동 배포가 "안 돈 것"을 잡는다 |
-| GitHub Actions 예약 실행 (`.github/workflows/uptime.yml`) | 공개 저장소라 무료 | 15분, 늦거나 건너뛸 수 있음 | `SCENE_ALERT_URL` 저장소 비밀값, 실패 메일 | **보조**. 저장소에 구현했다. 5분 기준은 못 맞춘다 |
+| GitHub Actions 예약 실행 (`.github/workflows/uptime.yml`) | ~~공개 저장소라 무료~~ private이 되어 과금 | ~~15분~~ **예약 끔**, 손으로만 | `SCENE_ALERT_URL` 저장소 비밀값, 실패 메일 | **보조, 예약 끔**(2026-12-11). 저장소가 private이 되어 15분 예약만으로 월 2,000분을 넘길 수 있고, 주 알람은 UptimeRobot이라 예약을 껐다. Actions 탭에서 **Run workflow**로만 돌린다 |
 | Cloudflare Tunnel 상태 알림 (Zero Trust → Notifications) | 무료(Zero Trust 플랜 포함) | 터널 상태가 바뀔 때 | 이메일. 웹훅은 유료 영역 조건이 있어 확인 필요 | **보조**. 터널만 보고 백엔드·DB는 못 본다 |
 | Cloudflare Health Checks | 유료 요금제 기능으로 안다 | — | — | 제외(가입 화면에서 확인) |
 
-- 추천 조합: UptimeRobot(5분) + Healthchecks.io heartbeat 2개 + `uptime.yml`(보조) + Cloudflare 터널 이메일 알림(보조).
+- 추천 조합: UptimeRobot(5분) + Healthchecks.io heartbeat 2개 + Cloudflare 터널 이메일 알림(보조). `uptime.yml`은 2026-12-11부터 손으로만 돌린다(위 표).
 - "서버를 끄면 5분 안에 알림"은 UptimeRobot 무료의 5분 간격이라 최악의 경우 5분을 조금 넘을 수 있다. 실제로 꺼 보고 걸린 시간을 적는다(8.5). 더 빨라야 하면 1분 간격 유료 요금제를 쓴다.
 - 요금제·한도는 2026-11-19에 검색으로 확인한 것이다. 가입할 때 화면에서 다시 본다.
 
@@ -350,7 +350,8 @@ vmIdleTimeout=-1
 
 ### 10.1 병합 전 확인 (모든 PR)
 
-- [ ] `ci-ok`와 `docs-check`가 초록이다(빨강이면 서버는 배포하지 않고 알린다)
+- [ ] PR 본문의 `scripts/verify.sh` 요약에 실패가 없다([진행 관리](../project-management.md) "병합 기준: 로컬 검증"). PR에서는 Actions가 자동으로 돌지 않는다
+- [ ] 병합 뒤 main에서 도는 `ci-ok`와 `docs-check`가 초록이다(빨강이거나 Actions가 돌지 못하면 서버는 배포하지 않고 알린다)
 - [ ] 동결 중이 아니다(10.3). 동결 중이면 급한 수정만, 10.3 순서로
 - [ ] DB를 바꾸는가: `backend/src/main/resources/db/migration/`에 새 파일이 있으면 10.2를 따른다
 - [ ] `deploy/home/compose.yaml`이나 `.env`에 새 값이 필요한가: 필요하면 **병합 전에** 서버 `.env`에 먼저 넣는다(값이 없으면 compose가 멈춘다)

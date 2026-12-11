@@ -6,9 +6,15 @@ Status: baseline CI plus pull-based auto deploy on the home server (2026-11-17, 
 
 | Workflow | File | Jobs (check names) | Runs on |
 |---|---|---|---|
-| docs-ci | `.github/workflows/docs-ci.yml` | `docs-check` | PR to main, push to main, manual |
-| ci | `.github/workflows/ci.yml` | `changes`, `backend`, `frontend`, `ci-ok` | PR to main, push to main, manual |
-| uptime | `.github/workflows/uptime.yml` | `health` | every 15 min (schedule, main only), manual |
+| docs-ci | `.github/workflows/docs-ci.yml` | `docs-check` | push to main, manual |
+| ci | `.github/workflows/ci.yml` | `changes`, `backend`, `frontend`, `e2e`, `ci-ok` | push to main, manual (`-f e2e=true` adds e2e) |
+| uptime | `.github/workflows/uptime.yml` | `health` | manual only (schedule off 2026-12-11) |
+
+Since 2026-12-11 the repo is private and Actions minutes are billed (free 2,000/month). PRs no longer trigger
+workflows: they are checked locally with [`scripts/verify.sh`](../../scripts/verify.sh) and the summary goes in the PR
+body ([project-management.md](../project-management.md)). Main still runs `ci` and `docs-ci` because the home server
+deploys only after `ci-ok` and `docs-check` pass. The four frontend test shards were merged into the `frontend` job
+(shards cut wall clock but each paid its own setup and minute rounding), and `e2e` runs only by hand.
 
 - **docs-check**: `scripts/check_docs.py` (all `docs/**/*.json` parse; reaction-check results have passed == total;
   relative Markdown links resolve) + syntax check of `docs/**/*.figma.js` (wrapped in an async function, since they
