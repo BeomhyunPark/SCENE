@@ -6454,3 +6454,46 @@ DEC-034는 마지막 Owner의 이탈을 막는다. 다른 멤버에게 책임을
 - 서버: `Permission.GROUP_SEPARATION_MANAGE`·`grantOnly()`, `RoleDefaults`, `V57__group_separations.sql`, `event/group/separation/`, `event/group/auto/`(`AssignModel.Apart`·`Away`, `Distribution.Apart`·`repair`, `GroupAutoAssign.Result.apartTogether`), 신청 취소·개인정보 삭제·행사 삭제 표 목록. 계약: [api.md "같은 조 피하기"](../../backend/docs/api.md#같은-조-피하기).
 - 화면: `frontend/src/components/GroupSeparations.tsx`, `frontend/src/api/groupSeparations.ts`, 권한 창 항목(`operatorPermissions.ts`), 자동 편성 결과 줄(`groupAutoAssign.ts`). 캡처: [docs/test_results/group-separation](../test_results/group-separation/README.md).
 - 되돌리기: 코드를 되돌리고 표를 지운다. 짝은 다른 데이터와 이어지지 않는다.
+
+## DEC-126 — 조 자동 편성에 성비(남녀 섞기·안 섞기)·조장 기준 나이·조원 나이 폭 옵션을 두고, 옵션은 절대 어기지 않으며 맞는 조가 없으면 미배정으로 남긴다
+
+**Date:** 2026-12-11
+
+**Status:** PROPOSED (규칙 1–6은 사용자 결정 2026-12-11. 성별을 모르는 사람의 처리와 화면 문구는 추천안으로 만들었고 PR 검토에서 확인받는다. 상위 [#1134](https://github.com/BeomhyunPark/SCENE/issues/1134), 정책 [#1135](https://github.com/BeomhyunPark/SCENE/issues/1135), 서버 [#1136](https://github.com/BeomhyunPark/SCENE/issues/1136), 화면 [#1137](https://github.com/BeomhyunPark/SCENE/issues/1137))
+
+### Context
+
+자동 편성(DEC-103)은 조마다 남녀를 고르게, 또래는 섞어 나눈다. 수련회에 따라 남자조·여자조로 나누거나, 조장보다 나이 많은 조원을 피하거나, 한 조의 나이 차를 좁히고 싶을 때가 있고, 운영자는 지금 자동 편성 뒤에 손으로 다시 옮긴다.
+
+### Decision
+
+1. **성비.** "남녀 섞기"(기본, 지금 동작)와 "안 섞기". 안 섞기면 한 조에는 조장과 같은 성별만 넣는다(남자조·여자조). 조장의 성별 답이 없으면 그 조는 성별 제한이 없다.
+2. **조장 기준 나이.** 끄기 / "조장보다 어린 사람만"(조장보다 늦게 태어난 사람) / "조장보다 N살 많은 것까지"(N = 0…10, 0은 "조장과 같은 해까지"). 예: 조장 97, N=2면 95년생까지 그 조에 들어갈 수 있다. 기준은 조장뿐이고 부조장은 아니다.
+3. **조원 나이 폭.** 끄기 / "N살 이내"(0은 "같은 또래만"). 한 조 안에서 가장 많은 사람과 가장 어린 사람의 출생연도 차이가 N 이하다. 조장·부조장·이미 조에 있는 사람도 포함한다. 2와 함께 켤 수 있다.
+4. **또래 읽기.** 또래 답을 출생연도로 읽는 규칙은 화면 정렬(`cohort.ts`)과 같다: 네 자리는 그대로, 두 자리는 올해 끝 두 자리보다 크면 19xx, 아니면 20xx(2026년: 97 → 1997, 01 → 2001). 서버는 `Asia/Seoul` 기준 올해로 읽는다.
+5. **모르는 값.** 또래를 모르는 사람(응답 없음·숫자가 아님)은 나이 조건(2·3)을 따지지 않고 배정한다. 조장 또래를 모르면 그 조는 2를 따지지 않는다. 나이 폭은 또래를 아는 사람끼리만 잰다.
+6. **절대 어기지 않는다.** 옵션은 균형보다 먼저인 조건이다. 맞출 조가 없는 사람은 미배정으로 남기고, 결과 줄에 "조건에 맞는 조가 없어 N명은 미배정으로 남겼어요."를 더한다(응답 `conditionLeft`, 옵션이 하나라도 켜져 있으면 모든 운영자에게). 인원 차이는 1보다 클 수 있다(예: 여자 조장 조가 하나뿐이면 여자가 모두 그 조로).
+7. **같은 조 피하기와 함께.** 짝 규칙(DEC-125)은 그대로다. 옵션으로는 갈 조가 있는데 그 조가 모두 짝이 조장·부조장인 조라서 남은 사람은 `conditionLeft`가 아니라 `apartLeft`(권한자 전용)로 센다. 그래서 `conditionLeft`는 짝이 없을 때와 같은 뜻이고 권한 없는 사람에게 짝 때문에 남은 수가 섞이지 않는다.
+8. **AI와 코드.** AI에는 지금처럼 임시 번호만 간다. 옵션이 켜지면 사람마다 갈 수 있는 조 번호(`<only>`)와 규칙 낱말(`<rules>`: "남녀 나눔", "나이 폭 N")을 더한다. 나이 폭이 켜지면 또래 코드는 순서를 담는다(`Y0`가 가장 이른 해, 숫자는 해 차이, 연도가 아닌 답은 `Z1`…): 실제 또래 글자는 여전히 가지 않는다. 돌아온 결과에 위반이 있으면 코드가 허용되는 조로 옮기고(`method: AI` 유지), 옮겨도 위반이 남으면 결과를 버리고 코드 분배(`RULE`)를 쓴다. 코드 분배는 갈 수 있는 조가 적은 사람부터, 허용되는 조 가운데 짝 겹침·나이 범위 넓어짐·인원·성별·또래가 적은 조로 넣는다. 인원 보정도 허용되는 조로만 옮긴다.
+9. **옵션은 행사에 하나.** 옵션은 `group_auto_options`(행사당 한 줄)에 있고 편성판 응답(`autoOptions`)으로 모든 운영자에게 같은 값이 보인다. 자동 편성을 옵션과 함께 실행할 때 저장한다(창에서 취소하면 저장하지 않음). 사람 정보는 없다.
+10. **화면.** "자동 편성" 버튼은 작은 창을 연다: 성비(남녀 섞기·안 섞기), 조장 기준 나이, 조원 나이 폭, [취소] [편성하기]. 설명 문장은 두지 않는다.
+
+### 결정 대기 (추천안으로 만듦)
+
+| # | 질문 | 선택지 | 추천안(지금 만든 것) | 영향 |
+|---|---|---|---|---|
+| 1 | "안 섞기"에서 성별 답이 없는 사람 | 아무 조나 / 성별 제한 없는 조(조장 성별 모름)에만, 없으면 미배정 | 제한 없는 조에만, 없으면 미배정 | "조장과 같은 성별만"을 어기지 않는다. 운영자가 결과 줄의 수를 보고 손으로 넣는다 |
+| 2 | N의 범위 | 0–10 / 더 넓게 | 화면 0–10(서버는 조장 기준 0–20, 나이 폭 0–30까지 받음) | 청년부 수련회 범위. 넓혀야 하면 화면 목록만 늘린다 |
+
+### Alternatives
+
+- **옵션을 실행할 때만 받고 저장하지 않기:** 다른 운영자·다음 실행에서 값이 달라진다("같은 정보는 한 곳에서"). 저장한다.
+- **조건을 못 맞추면 가장 가까운 조에 넣기:** 사용자 결정으로 어기지 않고 미배정으로 남긴다.
+- **AI 결과에 위반이 있으면 바로 코드 분배:** 고칠 수 있는 결과까지 버리게 된다. 옮겨서 고치고, 안 될 때만 버린다. 옵션은 비밀이 아니라 `RULE`로 바뀌어도 드러날 것이 없다.
+
+### Consequences
+
+- 서버: `V58__group_auto_options.sql`, `event/group/AutoOptions`, `GroupBoard.autoOptions`, `GroupService.saveAutoOptions`, `event/group/auto/`(`Distribution.Rules`, `AssignModel.Only`·`Request.rules`, `GroupAutoAssign.Result.conditionLeft`, `GroupAutoAssign.year`). 행사 완전 삭제는 표를 지우고 개인정보 삭제는 남긴다(사람 정보 없음). 계약: [api.md "조 자동 편성"](../../backend/docs/api.md#조-자동-편성).
+- 화면: `frontend/src/components/GroupAutoOptions.tsx`, `frontend/src/api/groupAutoAssign.ts`(`conditionLeft` 문장), `frontend/src/api/groups.ts`(`autoOptions`). 캡처는 저장소에 넣지 않고 PR에 붙인다.
+- DEC-103 §4(모델에 가는 것)·§6(인원 보정)·§7(규칙 분배)에 옵션이 더해졌다.
+- 되돌리기: 코드를 되돌리고 표를 지운다. 옵션은 다른 데이터와 이어지지 않는다.
