@@ -1,6 +1,7 @@
 package app.scene.event.group;
 
 import app.scene.event.application.ApplicationStatusChanges;
+import app.scene.event.group.mapper.AutoOptionsMapper;
 import app.scene.event.group.mapper.GroupMapper;
 import app.scene.event.group.param.GroupParam;
 import java.time.Instant;
@@ -29,11 +30,27 @@ public class GroupRepository {
   private final GroupMapper groups;
   private final JsonMapper json;
   private final ApplicationStatusChanges statuses;
+  private final AutoOptionsMapper autoOptions;
 
-  public GroupRepository(GroupMapper groups, JsonMapper json, ApplicationStatusChanges statuses) {
+  public GroupRepository(
+      GroupMapper groups,
+      JsonMapper json,
+      ApplicationStatusChanges statuses,
+      AutoOptionsMapper autoOptions) {
     this.groups = groups;
     this.json = json;
     this.statuses = statuses;
+    this.autoOptions = autoOptions;
+  }
+
+  /** The auto assignment options of the event (DEC-126), or the defaults before the first save. */
+  public AutoOptions autoOptions(UUID spaceId, UUID eventId) {
+    AutoOptions found = autoOptions.find(spaceId, eventId);
+    return found == null ? AutoOptions.DEFAULT : found;
+  }
+
+  public void saveAutoOptions(UUID spaceId, UUID eventId, AutoOptions options, Instant at) {
+    autoOptions.upsert(spaceId, eventId, options, at);
   }
 
   /** 0 before the first change. */

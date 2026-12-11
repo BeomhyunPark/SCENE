@@ -100,6 +100,94 @@ final class Distribution {
   }
 
   /**
+   * The options of DEC-126 as hard rules, by group index. {@code genders}: the gender a group takes
+   * ({@code 남}·{@code 여}) or null for any. {@code earliest}: the earliest birth year a group takes
+   * (leader rule) or null. {@code low}/{@code high}: the known birth years of the people already in
+   * the group, or null. {@code span}: the widest gap inside a group, or null. {@code years}: birth
+   * years of the people placed in this run; a person without one is not checked for age. A person
+   * of unknown gender only goes to a group that takes any gender. {@link #allows} is never broken:
+   * whoever has no group it allows stays unassigned.
+   */
+  record Rules(
+      List<String> genders,
+      List<Integer> earliest,
+      List<Integer> low,
+      List<Integer> high,
+      Integer span,
+      Map<String, Integer> years) {
+
+    static final Rules NONE = new Rules(List.of(), List.of(), List.of(), List.of(), null, Map.of());
+
+    boolean active() {
+      return !genders.isEmpty();
+    }
+
+    /** Whether {@code person} may be in {@code group} next to the others of {@code placement}. */
+    boolean allows(Person person, int group, Map<String, Integer> placement) {
+      if (!active()) {
+        return true;
+      }
+      String gender = genders.get(group);
+      if (gender != null && !gender.equals(person.gender())) {
+        return false;
+      }
+      Integer year = years.get(person.id());
+      if (year == null) {
+        return true;
+      }
+      Integer first = earliest.get(group);
+      if (first != null && year < first) {
+        return false;
+      }
+      if (span == null) {
+        return true;
+      }
+      int lo = low.get(group) == null ? year : Math.min(low.get(group), year);
+      int hi = high.get(group) == null ? year : Math.max(high.get(group), year);
+      for (Map.Entry<String, Integer> entry : placement.entrySet()) {
+        Integer other = years.get(entry.getKey());
+        if (entry.getValue() == group && other != null && !entry.getKey().equals(person.id())) {
+          lo = Math.min(lo, other);
+          hi = Math.max(hi, other);
+        }
+      }
+      return hi - lo <= span;
+    }
+
+    /** How much {@code group}'s known year range would widen with the person (span rule only). */
+    int widening(Person person, int group, Map<String, Integer> placement) {
+      Integer year = years.get(person.id());
+      if (span == null || year == null) {
+        return 0;
+      }
+      Integer lo = low.get(group);
+      Integer hi = high.get(group);
+      for (Map.Entry<String, Integer> entry : placement.entrySet()) {
+        Integer other = years.get(entry.getKey());
+        if (entry.getValue() == group && other != null && !entry.getKey().equals(person.id())) {
+          lo = lo == null ? other : Math.min(lo, other);
+          hi = hi == null ? other : Math.max(hi, other);
+        }
+      }
+      if (lo == null) {
+        return 0;
+      }
+      return Math.max(0, lo - year) + Math.max(0, year - hi);
+    }
+
+    /** Groups the person may take with nobody else of this run placed. */
+    int open(Person person, int groupCount) {
+      int out = 0;
+      for (int i = 0; i < groupCount; i++) {
+        if (allows(person, i, Map.of())) {
+          out++;
+        }
+      }
+      return out;
+    }
+  }
+
+  /**
    * The model's answer as person id → group index, or a failure when any group number is unknown, a
    * person is unknown or appears twice, or someone is missing. Nothing of a bad answer is used.
    */
@@ -133,35 +221,85 @@ final class Distribution {
   }
 
   static Map<String, Integer> rule(List<Slot> slots, List<Person> people) {
-    return rule(slots, people, Apart.NONE);
+    return rule(slots, people, Apart.NONE, Rules.NONE);
+  }
+
+  static Map<String, Integer> rule(List<Slot> slots, List<Person> people, Apart apart) {
+    return rule(slots, people, apart, Rules.NONE);
   }
 
   /**
    * Rule distribution (§7): people ordered by gender, then cohort, each go to the group with the
    * fewest of their pairs kept apart (DEC-125), then the fewest people, then the fewest of their
    * gender, then of their cohort, then the earliest.
+   *
+   * <p>With {@link Rules} (DEC-126) a person only goes to a group the rules allow and never to a
+   * group led or deputy-led by their pair; whoever has none left stays out of the result. The most
+   * constrained go first, and among equal clashes the group whose 또래 range widens least wins.
    */
-  static Map<String, Integer> rule(List<Slot> slots, List<Person> people, Apart apart) {
+  static Map<String, Integer> rule(
+      List<Slot> slots, List<Person> people, Apart apart, Rules rules) {
     List<List<Person>> members = members(slots);
     List<Person> order = new ArrayList<>(people);
-    order.sort(
+    Comparator<Person> natural =
         Comparator.comparing(Person::gender)
             .thenComparing(Person::cohort, Comparator.nullsLast(Comparator.naturalOrder()))
-            .thenComparing(Person::id));
+            .thenComparing(Person::id);
+    if (rules.active()) {
+      Map<String, Integer> open = new HashMap<>();
+      for (Person person : people) {
+        open.put(person.id(), rules.open(person, members.size()));
+      }
+      order.sort(
+          Comparator.comparing((Person person) -> open.get(person.id())).thenComparing(natural));
+    } else {
+      order.sort(natural);
+    }
     Map<String, Integer> out = new LinkedHashMap<>();
     for (Person person : order) {
-      int best = 0;
-      int bestClashes = apart.clashes(person.id(), 0, out);
-      for (int i = 1; i < members.size(); i++) {
+      int best = -1;
+      int bestClashes = 0;
+      int bestWidening = 0;
+      for (int i = 0; i < members.size(); i++) {
+        if (!rules.allows(person, i, out)
+            || (rules.active() && apart.never().getOrDefault(person.id(), Set.of()).contains(i))) {
+          continue;
+        }
         int clashes = apart.clashes(person.id(), i, out);
-        if (clashes < bestClashes
-            || (clashes == bestClashes && better(members.get(i), members.get(best), person))) {
+        int widening = rules.widening(person, i, out);
+        if (best < 0
+            || clashes < bestClashes
+            || (clashes == bestClashes && widening < bestWidening)
+            || (clashes == bestClashes
+                && widening == bestWidening
+                && better(members.get(i), members.get(best), person))) {
           best = i;
           bestClashes = clashes;
+          bestWidening = widening;
         }
+      }
+      if (best < 0) {
+        continue;
       }
       members.get(best).add(person);
       out.put(person.id(), best);
+    }
+    return out;
+  }
+
+  /**
+   * People of {@code placement} the rules do not allow where they are, or in a group led or
+   * deputy-led by their pair (DEC-126 §6: such an answer is not used).
+   */
+  static int broken(List<Person> people, Map<String, Integer> placement, Apart apart, Rules rules) {
+    int out = 0;
+    for (Person person : people) {
+      Integer at = placement.get(person.id());
+      if (at != null
+          && (!rules.allows(person, at, placement)
+              || apart.never().getOrDefault(person.id(), Set.of()).contains(at))) {
+        out++;
+      }
     }
     return out;
   }
@@ -185,8 +323,25 @@ final class Distribution {
    */
   static Map<String, Integer> repair(
       List<Slot> slots, List<Person> people, Map<String, Integer> placement, Apart apart) {
+    return repair(slots, people, placement, apart, Rules.NONE);
+  }
+
+  /**
+   * As above, and a person the rules (DEC-126) do not allow where they are counts as {@link
+   * Apart#NEVER} clashes there, so they move to a group the rules allow when there is one. Moves
+   * only go to groups the rules allow. What is still broken afterwards is for {@link #broken}.
+   */
+  static Map<String, Integer> repair(
+      List<Slot> slots,
+      List<Person> people,
+      Map<String, Integer> placement,
+      Apart apart,
+      Rules rules) {
     Map<String, Integer> out = new LinkedHashMap<>(placement);
-    if (apart.people().isEmpty() && apart.groups().isEmpty() && apart.never().isEmpty()) {
+    if (apart.people().isEmpty()
+        && apart.groups().isEmpty()
+        && apart.never().isEmpty()
+        && !rules.active()) {
       return out;
     }
     Map<String, Person> byId = new HashMap<>();
@@ -202,14 +357,15 @@ final class Distribution {
       moved = false;
       for (Person person : people) {
         int at = out.get(person.id());
-        int now = apart.clashes(person.id(), at, out);
+        int now =
+            apart.clashes(person.id(), at, out) + (rules.allows(person, at, out) ? 0 : Apart.NEVER);
         if (now == 0) {
           continue;
         }
         int best = -1;
         int bestClashes = now;
         for (int i = 0; i < members.size(); i++) {
-          if (i == at) {
+          if (i == at || !rules.allows(person, i, out)) {
             continue;
           }
           int clashes = apart.clashes(person.id(), i, out);
@@ -246,6 +402,20 @@ final class Distribution {
    */
   static Map<String, Integer> balance(
       List<Slot> slots, List<Person> people, Map<String, Integer> placement, Apart apart) {
+    return balance(slots, people, placement, apart, Rules.NONE);
+  }
+
+  /**
+   * As above, and a move only goes where the rules (DEC-126) allow the mover. With rules a group
+   * may be unable to take anyone, so a source may also give to any group at least two smaller,
+   * smallest first.
+   */
+  static Map<String, Integer> balance(
+      List<Slot> slots,
+      List<Person> people,
+      Map<String, Integer> placement,
+      Apart apart,
+      Rules rules) {
     Map<String, Person> byId = new HashMap<>();
     for (Person person : people) {
       byId.put(person.id(), person);
@@ -269,7 +439,7 @@ final class Distribution {
       List<Integer> sources = new ArrayList<>();
       List<Integer> targets = new ArrayList<>();
       for (int i = 0; i < members.size(); i++) {
-        if (members.get(i).size() == min) {
+        if (members.get(i).size() == min || rules.active()) {
           targets.add(i);
         }
         if (!placed.get(i).isEmpty() && members.get(i).size() - min > 1) {
@@ -278,12 +448,25 @@ final class Distribution {
       }
       // Largest first; earliest among equals, as the first largest was before DEC-125.
       sources.sort(Comparator.comparing((Integer i) -> -members.get(i).size()));
+      targets.sort(Comparator.comparing((Integer i) -> members.get(i).size()));
       Person mover = null;
       int source = -1;
       int target = -1;
       for (int from : sources) {
         for (int to : targets) {
-          mover = mover(members.get(from), members.get(to), placed.get(from), from, to, out, apart);
+          if (members.get(from).size() - members.get(to).size() <= 1) {
+            break;
+          }
+          mover =
+              mover(
+                  members.get(from),
+                  members.get(to),
+                  placed.get(from),
+                  from,
+                  to,
+                  out,
+                  apart,
+                  rules);
           if (mover != null) {
             source = from;
             target = to;
@@ -317,10 +500,14 @@ final class Distribution {
       int fromIndex,
       int toIndex,
       Map<String, Integer> placement,
-      Apart apart) {
+      Apart apart,
+      Rules rules) {
     Person out = null;
     long outScore = Long.MIN_VALUE;
     for (Person person : candidates) {
+      if (!rules.allows(person, toIndex, placement)) {
+        continue;
+      }
       int before = apart.clashes(person.id(), fromIndex, placement);
       int after = apart.clashes(person.id(), toIndex, placement);
       if (after > before) {

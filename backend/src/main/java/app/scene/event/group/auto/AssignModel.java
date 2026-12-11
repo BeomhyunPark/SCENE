@@ -25,10 +25,30 @@ public interface AssignModel {
   /** A person of {@code people} that must not go into group {@code group} (1…) (DEC-125). */
   record Away(String person, int group) {}
 
-  /** What goes out. {@code apart} and {@code away} are empty when no pair concerns this run. */
-  record Request(List<Team> groups, List<Person> people, List<Apart> apart, List<Away> away) {
+  /**
+   * A person of {@code people} that may only go into one of {@code groups} (1…) (DEC-126): the
+   * options left them no other. People with no such line may go anywhere.
+   */
+  record Only(String person, List<Integer> groups) {}
+
+  /**
+   * What goes out. {@code apart} and {@code away} are empty when no pair concerns this run. {@code
+   * only} and {@code rules} are empty when no option of DEC-126 is on; {@code rules} holds the
+   * fixed words {@code 남녀 나눔} and {@code 나이 폭 N}.
+   */
+  record Request(
+      List<Team> groups,
+      List<Person> people,
+      List<Apart> apart,
+      List<Away> away,
+      List<Only> only,
+      List<String> rules) {
     Request(List<Team> groups, List<Person> people) {
       this(groups, people, List.of(), List.of());
+    }
+
+    Request(List<Team> groups, List<Person> people, List<Apart> apart, List<Away> away) {
+      this(groups, people, apart, away, List.of(), List.of());
     }
   }
 

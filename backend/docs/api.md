@@ -2675,11 +2675,14 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 ### `POST /api/v1/operator/events/{eventId}/groups/auto-assign`
 
 ```json
-{ "expectedBoardVersion": 7 }
+{
+  "expectedBoardVersion": 7,
+  "options": { "gender": "SEPARATE", "leaderAge": "UP_TO", "leaderAgeYears": 2, "ageSpanYears": 3 }
+}
 ```
 
 ```json
-{ "placed": 186, "method": "AI", "boardVersion": 8 }
+{ "placed": 186, "method": "AI", "boardVersion": 8, "conditionLeft": 4 }
 ```
 
 `GROUP_SEPARATION_MANAGE`가 있으면 `"apartTogether": 0`이 더해진다(아래).
@@ -2692,7 +2695,19 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - 이동마다 `group_assignment_logs`(`MOVE`)가 남고 `boardVersion`이 한 번 오른다. audit는 없다. 하루 상한은 공지 다듬기와 같은 설정값으로 기능(`GROUP_AUTO`)별로 센다. 로그에는 행사 id·방식·대체 이유·넣은 수·토큰 수·시간만 남는다.
 - 같은 조 피하기([DEC-125](../../docs/product/PRODUCT_DECISIONS.md)): 누가 누르든 저장된 짝을 피한다. 둘 다 미배정이면 두 임시 번호를 `<apart>`로, 한 사람이 이미 조에 있으면 남은 사람의 번호와 그 조 번호를 `<away>`로 보낸다. 결과에 남은 겹침은 코드가 옮겨 풀고, 코드 분배와 인원 보정도 겹침을 만들지 않는다. 피할 곳이 없으면 그대로 두며, 그때 인원 차이가 1보다 클 수 있다.
 - 조장·부조장과의 짝(DEC-125 §2-1)은 반드시 지킨다: 짝이 조장 또는 부조장인 조에는 그 사람을 넣지 않고, 갈 조가 없으면 미배정으로 남긴다(모델에도 보내지 않는다). 그런 사람만 남아 넣을 사람이 없으면 `placed: 0`, `method: RULE`.
+- 옵션([DEC-126](../../docs/product/PRODUCT_DECISIONS.md)): `options`가 있으면 검사 뒤(조장 확인을 지난 다음) 행사에 저장하고 그 값으로 나눈다. 없으면 저장된 값(편성판 `autoOptions`)을 쓴다. `gender`: `MIX`·`SEPARATE`(조장과 같은 성별만; 조장 성별을 모르면 그 조는 제한 없음; 성별을 모르는 사람은 제한 없는 조에만). `leaderAge`: `OFF`·`YOUNGER`(조장보다 늦게 태어난 사람만)·`UP_TO`(조장보다 `leaderAgeYears`해 먼저 태어난 사람까지, 0–20, `UP_TO`일 때만 있음). `ageSpanYears`: `null`(끔) 또는 0–30, 한 조(조장·부조장·기존 조원 포함) 안 출생연도 차이. 또래는 두 자리면 올해 끝 두 자리보다 클 때 19xx, 아니면 20xx, 네 자리는 그대로 읽고 그 밖은 모름이다. 또래를 모르면 나이 조건을, 조장 또래를 모르면 그 조의 조장 기준을 따지지 않는다. 잘못된 값은 `400 VALIDATION_FAILED`(`field`: `options`·`options.gender`·`options.leaderAge`·`options.leaderAgeYears`·`options.ageSpanYears`)이고 저장하지 않는다.
+- 옵션은 어기지 않는다: 맞는 조가 없는 사람은 미배정으로 남기고 `conditionLeft`(정수)로 센다. 옵션이 하나라도 켜져 있으면 모든 운영자에게 오고, 모두 꺼져 있으면 필드가 없다. 옵션상 갈 조가 짝이 조장·부조장인 조뿐이라 남은 사람은 `conditionLeft`가 아니라 `apartLeft`로 센다. 모델에는 사람마다 갈 수 있는 조(`<only>`)와 규칙 낱말(`<rules>`)이 가고, 나이 폭이 켜지면 또래 코드가 순서를 담는다(`Y0`…, 연도가 아닌 답은 `Z1`…). 결과의 위반은 코드가 옮겨 고치고, 고칠 수 없으면 결과를 버리고 `RULE`. 인원 차이는 1보다 클 수 있다.
+- 꼭 같은 조([DEC-126](../../docs/product/PRODUCT_DECISIONS.md) §11, 아래 "꼭 같은 조"): 짝이 이어진 묶음을 코드가 먼저 한 조에 넣는다(모델에 보내지 않음). 이미 조에 있는 사람이 있으면 그 조, 아니면 옵션을 지키는 조 중 인원이 적은 조, 없으면 옵션을 어기고 넣어 `togetherExceptions`(함께 넣은 짝 수)로 센다. 묶음이 두 조에 나뉘어 있거나 미배정 묶음 인원이 올림(전체 인원 ÷ 조 수)보다 크면 그 사람들을 미배정으로 두고 `togetherLeft`로 센다. 묶음 안에 같은 조 피하기 짝이 있거나 갈 조가 모두 피하기 짝이 조장·부조장인 조면 미배정으로 두고 `apartLeft`에만 센다. `togetherLeft`·`togetherExceptions`는 행사에 꼭 같은 조 짝이 있으면 모든 운영자에게 온다.
 - `apartTogether`(정수)와 `apartLeft`(정수, 조장·부조장과의 짝 때문에 미배정으로 남긴 수)는 `GROUP_SEPARATION_MANAGE`가 있는 운영자에게만 온다. `apartTogether`는 이번 실행 뒤 같은 조에 남은 짝 수. 다른 운영자에게는 필드 자체가 없고, `method`·`placed`·로그도 짝이 없을 때와 같은 모양이다.
+
+## 꼭 같은 조
+
+[DEC-126](../../docs/product/PRODUCT_DECISIONS.md) §11, #1136. 운영자 세션 쿠키, 쓰기는 CSRF. 컨트롤러는 `event/group/together/GroupTogetherController`다. 세 경로 모두 effective `GROUP_WRITE`가 필요하다. 비밀이 아니다. 사유·메모는 받지도 저장하지도 않는다. 손으로 옮기는 편성 쓰기는 짝을 보지 않는다. 모양과 판정 순서는 [같은 조 피하기](#같은-조-피하기)와 같고 `separationId` 대신 `togetherId`다: `404`·`403 NOT_A_MEMBER` → `403 FORBIDDEN`(`GROUP_WRITE` 없음) → `400 VALIDATION_FAILED`(`participantIds`) → `409 EVENT_ENDED`·`EVENT_ARCHIVED`(쓰기) → `404 RESOURCE_NOT_FOUND` → `409 CONFLICT`(이미 있는 짝).
+
+- `GET /api/v1/operator/events/{eventId}/group-togethers` → `{ "items": [{ "togetherId", "people": [{ "participantId", "name", "groupId", "groupName" } ×2], "together" }] }`. 두 사람 모두 `SUBMITTED`인 짝만, 만든 순서로.
+- `POST …/group-togethers` `{ "participantIds": [a, b] }` → `201` 같은 항목. 같은 두 사람은 순서와 관계없이 한 번만.
+- `DELETE …/group-togethers/{togetherId}` → `204`.
+- 신청을 취소한 사람의 짝은 지우지 않고 읽기·자동 편성에서만 빠진다. 개인정보 삭제와 행사 완전 삭제는 지운다.
 
 ## 같은 조 피하기
 
@@ -3490,10 +3505,12 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
     { "slotId": "opt_d1_dinner", "day": 1, "date": "2027-01-22", "dayLabel": "1월 22일 (금)", "meal": "DINNER", "label": "저녁", "sortOrder": 0 },
     { "slotId": "opt_d1_worship", "day": 1, "date": "2027-01-22", "dayLabel": "1월 22일 (금)", "meal": "WORSHIP", "label": "집회", "sortOrder": 1 },
     { "slotId": "opt_d2_breakfast", "day": 2, "date": "2027-01-23", "dayLabel": "1월 23일 (토)", "meal": "BREAKFAST", "label": "아침", "sortOrder": 2 }
-  ]
+  ],
+  "autoOptions": { "gender": "MIX", "leaderAge": "OFF", "leaderAgeYears": null, "ageSpanYears": null }
 }
 ```
 
+- `autoOptions`([DEC-126](../../docs/product/PRODUCT_DECISIONS.md), 더하기만)는 행사에 저장된 [자동 편성](#조-자동-편성) 옵션이다. 저장한 적이 없으면 위 기본값이다. 모든 운영자에게 같다.
 - `participants`는 활성 참가자 전원이고 순서는 이름, 그다음 참가자 id다. 페이지는 없다. 전화·접근 키는 없다. `applicationId`(I6, #348, 더하기만)는 가장 최근 `SUBMITTED` 신청의 id이고 현장 운영 명단의 값과 같다.
 - `cohort`는 `SUBMITTED` 신청의 `COHORT` 답 `value.text`(앞뒤 공백 자름)다. `middleGroup`·`cell`은 `MIDDLE_GROUP`·`CELL` 답이 자유 입력이면 `value.text`(앞뒤 공백 자름), 목록 보기면 고른 보기의 지금 문구다(새가족이면 `"새가족 (등반X)"` 또는 운영자가 고친 문구). `gender`는 `GENDER` 답의 보기 id와 지금 보기 문구다. 답이 없거나 질문이 없거나 꺼져 있으면 `null`이다.
 - `newcomer`는 새가족 보기(`opt_newcomer`)를 가진 보이는 질문(중그룹이 가지면 중그룹, 아니면 셀)의 답으로 정한다: 그 보기를 골랐으면 `true`, 다른 보기면 `false`, 답이 없거나 그런 질문이 없으면 `null`이고 화면은 "응답 없음"으로 묶는다. 예전 `NEWCOMER` 예/아니오 답은 읽지 않는다. 돌봄 관련 정보라 편성판에만 값으로 있다. 참가자의 내 조 명단과 운영자 공개본 조회에는 없다. 조장은 [조원 상세](#get-apiv1participantgroupmembersparticipantid)의 중그룹·셀 답으로 새가족 보기를 본다(DEC-083 §5). `newcomer` 값은 참가자 응답에 없다.

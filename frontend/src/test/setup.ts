@@ -27,6 +27,7 @@ import { resetCheckInStore } from "../mocks/checkInStore";
 import { resetHistoryStore } from "../mocks/historyStore";
 import { resetGroupStore } from "../mocks/groupStore";
 import { resetSeparationStore } from "../mocks/groupSeparationStore";
+import { resetTogetherStore } from "../mocks/groupTogetherStore";
 import { resetParticipantSettingsStore } from "../mocks/participantSettingsStore";
 import { resetRoomBoardStore } from "../mocks/roomBoardStore";
 import { resetScheduleStore } from "../mocks/scheduleStore";
@@ -66,6 +67,7 @@ afterEach(() => {
   resetHistoryStore();
   resetGroupStore();
   resetSeparationStore();
+  resetTogetherStore();
   resetParticipantSettingsStore();
   resetRoomBoardStore();
   resetScheduleStore();

@@ -115,7 +115,8 @@ class GroupHttpIT {
             "participants",
             "withdrawn",
             "publication",
-            "slots");
+            "slots",
+            "autoOptions");
     // No setup card: no attendance slots (#315).
     assertThat(empty.get("slots").isNull()).isTrue();
     assertThat(empty.get("eventStatus").asString()).isEqualTo("ACTIVE");
@@ -819,6 +820,110 @@ class GroupHttpIT {
     assertThat(written.changed()).isEqualTo(1);
     assertRoles(w, g1, g2, l1, l2, d1, d2);
     assertThat(item(board(w).get("participants"), late).get("groupId").asString()).isEqualTo(g1);
+  }
+
+  /** DEC-126: options go with the run, are kept for the event, and are never broken. */
+  @Test
+  void autoAssignOptionsAreSavedOnTheBoardAndKept() throws Exception {
+    World w = world();
+    assertThat(board(w).get("autoOptions").get("gender").asString()).isEqualTo("MIX");
+    assertThat(board(w).get("autoOptions").get("leaderAge").asString()).isEqualTo("OFF");
+    UUID l1 = w.participant("가", "010-6500-0001", "94");
+    UUID l2 = w.participant("나", "010-6500-0002", "95");
+    List<UUID> rest = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      rest.add(w.participant("조원" + i, "010-6500-01" + i + "0", "9" + i));
+    }
+    UUID unknown = w.participant("모름", "010-6500-0900", "청년");
+    JsonNode made = json.readTree(created(appoint(w, boardVersion(w), l1, l2)));
+    String g1 = made.get("groups").get(0).get("groupId").asString();
+
+    Map<String, Object> options = new java.util.LinkedHashMap<>();
+    options.put("gender", "MIX");
+    options.put("leaderAge", "YOUNGER");
+    options.put("leaderAgeYears", null);
+    options.put("ageSpanYears", null);
+    String body =
+        json.writeValueAsString(
+            Map.of("expectedBoardVersion", boardVersion(w), "options", options));
+    JsonNode result = json.readTree(ok(write(post(groupsPath(w) + "/auto-assign"), w.owner, body)));
+    // 95 is younger than the 94 leader only; 90–94 have no group; 청년 is no year and goes anywhere.
+    assertThat(result.get("placed").asInt()).isEqualTo(2);
+    assertThat(result.get("conditionLeft").asInt()).isEqualTo(5);
+    assertThat(result.get("apartLeft").asInt()).isZero(); // the OWNER holds the pair key
+    JsonNode people = board(w).get("participants");
+    assertThat(item(people, rest.get(5)).get("groupId").asString()).isEqualTo(g1);
+    for (int i = 0; i < 5; i++) {
+      assertThat(item(people, rest.get(i)).get("groupId").isNull()).isTrue();
+    }
+    assertThat(item(people, unknown).get("groupId").isNull()).isFalse();
+
+    JsonNode saved = board(w).get("autoOptions");
+    assertThat(saved.get("leaderAge").asString()).isEqualTo("YOUNGER");
+    assertThat(saved.get("leaderAgeYears").isNull()).isTrue();
+
+    // A bad option is refused before anything is saved.
+    options.put("leaderAge", "UP_TO");
+    String bad =
+        json.writeValueAsString(
+            Map.of("expectedBoardVersion", boardVersion(w), "options", options));
+    problem(write(post(groupsPath(w) + "/auto-assign"), w.owner, bad), 400, "VALIDATION_FAILED");
+    assertThat(board(w).get("autoOptions").get("leaderAge").asString()).isEqualTo("YOUNGER");
+  }
+
+  /**
+   * DEC-126 §11: 꼭 같은 조 pairs are read and written with GROUP_WRITE and kept by auto assignment.
+   */
+  @Test
+  void togetherPairsAreListedAddedRemovedAndKeptByAutoAssign() throws Exception {
+    World w = world();
+    UUID l1 = w.participant("가", "010-6600-0001", "94");
+    UUID l2 = w.participant("나", "010-6600-0002", "95");
+    UUID a = w.participant("다", "010-6600-0003", "96");
+    UUID b = w.participant("라", "010-6600-0004", "97");
+    UUID c = w.participant("마", "010-6600-0005", "98");
+    UUID d = w.participant("바", "010-6600-0006", "99");
+    String path = "/api/v1/operator/events/" + w.eventId + "/group-togethers";
+    assertThat(json.readTree(ok(get(path).cookie(w.owner))).get("items")).isEmpty();
+    JsonNode made =
+        json.readTree(
+            created(
+                write(
+                    post(path),
+                    w.owner,
+                    json.writeValueAsString(Map.of("participantIds", List.of(a, b))))));
+    assertThat(made.get("together").asBoolean()).isFalse();
+    created(
+        write(
+            post(path), w.owner, json.writeValueAsString(Map.of("participantIds", List.of(b, c)))));
+    problem(
+        write(
+            post(path), w.owner, json.writeValueAsString(Map.of("participantIds", List.of(b, a)))),
+        409,
+        "CONFLICT");
+    problem(
+        write(
+            post(path), w.owner, json.writeValueAsString(Map.of("participantIds", List.of(a, a)))),
+        400,
+        BAD);
+
+    json.readTree(created(appoint(w, boardVersion(w), l1, l2)));
+    String body = json.writeValueAsString(Map.of("expectedBoardVersion", boardVersion(w)));
+    JsonNode result = json.readTree(ok(write(post(groupsPath(w) + "/auto-assign"), w.owner, body)));
+    assertThat(result.get("placed").asInt()).isEqualTo(4);
+    assertThat(result.get("togetherLeft").asInt()).isZero();
+    JsonNode people = board(w).get("participants");
+    String at = item(people, a).get("groupId").asString();
+    assertThat(item(people, b).get("groupId").asString()).isEqualTo(at);
+    assertThat(item(people, c).get("groupId").asString()).isEqualTo(at);
+    assertThat(item(people, d).get("groupId").isNull()).isFalse();
+
+    JsonNode listed = json.readTree(ok(get(path).cookie(w.owner))).get("items");
+    assertThat(listed).hasSize(2);
+    assertThat(listed.get(0).get("together").asBoolean()).isTrue();
+    mvc.perform(write(delete(path + "/" + made.get("togetherId").asString()), w.owner, null))
+        .andExpect(status().isNoContent());
+    assertThat(json.readTree(ok(get(path).cookie(w.owner))).get("items")).hasSize(1);
   }
 
   private void assertRoles(World w, String g1, String g2, UUID l1, UUID l2, UUID d1, UUID d2)
