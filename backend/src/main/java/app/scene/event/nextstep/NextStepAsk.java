@@ -64,14 +64,18 @@ public class NextStepAsk {
   }
 
   /**
-   * 404 off → 404/403 event read → 409 archived → no candidate: empty, no call → 429 credits or
-   * daily limit → 502 model → result.
+   * 404 off → 404/403 event read → 403 not the event OWNER (effective {@code EVENT_LIFECYCLE}, user
+   * decision 2026-12-11) → 409 archived → no candidate: empty, no call → 429 credits or daily limit
+   * → 502 model → result.
    */
   public Result ask(UUID actorId, UUID eventId) {
     if (!properties.enabled()) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     NextSteps.State state = rules.state(actorId, eventId);
+    if (!state.askAllowed()) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
     String status = state.event().lifecycleStatus();
     if ("ARCHIVED".equals(status)) {
       throw new SceneException(ErrorCode.EVENT_ARCHIVED, Map.of("eventStatus", status));

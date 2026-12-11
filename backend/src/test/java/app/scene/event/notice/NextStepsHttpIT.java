@@ -116,6 +116,7 @@ class NextStepsHttpIT {
     JsonNode body = steps(w.owner);
     assertThat(body.get("eventStatus").asString()).isEqualTo("DRAFT");
     assertThat(body.get("askAvailable").asBoolean()).isTrue();
+    assertThat(body.get("askAllowed").asBoolean()).isTrue();
     assertThat(actions(w.owner)).containsExactly("EVENT_INFO", "SET_UP_FORM", "ADD_SCHEDULE");
     assertThat(body.get("steps").get(0).get("count").isNull()).isTrue();
     assertThat(body.get("steps").get(0).get("feature").isNull()).isTrue();
@@ -249,10 +250,35 @@ class NextStepsHttpIT {
   }
 
   @Test
-  void askWithNoCandidateDoesNotCallAndFailuresAre502() throws Exception {
-    Operator staff = w.operator("STAFF");
-    ask(staff).andExpect(status().isOk()).andExpect(jsonPath("$.steps.length()").value(0));
+  void onlyTheEventOwnerMayAskOthersSeeItNotAllowed() throws Exception {
+    for (String role : List.of("STAFF", "MANAGER")) {
+      Operator by = w.operator(role);
+      JsonNode body = steps(by);
+      assertThat(body.get("askAvailable").asBoolean()).isTrue();
+      assertThat(body.get("askAllowed").asBoolean()).isFalse();
+      ask(by).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
     assertThat(model.requests).isEmpty();
+  }
+
+  @Test
+  void askWithNoCandidateDoesNotCallAndFailuresAre502() throws Exception {
+    // An ended event with every step done: nothing to order, so no call and no count.
+    dated(-3, 2, "가평 수양관");
+    w.setEventStatus("ENDED");
+    jdbc.update(
+        "INSERT INTO event_features (space_id, event_id, feature, enabled_by, enabled_at)"
+            + " SELECT space_id, id, 'wrapup', ?, now() FROM events WHERE id = ?",
+        w.owner.id(),
+        w.eventId);
+    f.mvc
+        .perform(
+            write(put(w.path("/retrospective")), w.owner.session())
+                .content("{\"text\":\"잘 끝났다\",\"expectedVersion\":0}"))
+        .andExpect(status().isOk());
+    ask(w.owner).andExpect(status().isOk()).andExpect(jsonPath("$.steps.length()").value(0));
+    assertThat(model.requests).isEmpty();
+    jdbc.update("UPDATE events SET lifecycle_status = 'DRAFT' WHERE id = ?", w.eventId);
 
     model.answer =
         r -> new NextStepModel.Reply(List.of(new NextStepModel.Pick("NOPE", "없는 키")), 1, 1);
