@@ -12,6 +12,7 @@ import app.scene.common.web.RequestIdFilter;
 import app.scene.support.MovableClock;
 import app.scene.support.ParticipantSessions;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.StableText;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -520,7 +521,7 @@ class AttendanceRangeHttpIT {
                 .getContentAsString());
     assertThat(mine.get("revision").asInt()).isEqualTo(2);
     assertThat(mine.get("acceptingEdits").asBoolean()).isTrue();
-    assertThat(mine.toString()).doesNotContain("늦게 옴", "730914");
+    assertThat(StableText.of(mine)).doesNotContain("늦게 옴", "730914");
     String partial =
         form.body(
             "나래별",

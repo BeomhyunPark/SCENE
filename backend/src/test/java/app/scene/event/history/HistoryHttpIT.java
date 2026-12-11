@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.scene.common.web.RequestIdFilter;
 import app.scene.support.CheckIns;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.StableText;
 import jakarta.servlet.http.Cookie;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -115,7 +116,7 @@ class HistoryHttpIT {
     w.statusLog(lee, "RESTORED", "PARTICIPANT", null, t.plusSeconds(14));
 
     String body = ok(read(w.owner, w.path("/history")));
-    assertThat(body).doesNotContain(PHONE, "잘못 찍은 사유", "8765");
+    assertThat(StableText.of(body)).doesNotContain(PHONE, "잘못 찍은 사유", "8765");
     JsonNode items = json.readTree(body).get("items");
     List<String> kinds = new ArrayList<>();
     items.forEach(item -> kinds.add(item.get("kind").asString()));

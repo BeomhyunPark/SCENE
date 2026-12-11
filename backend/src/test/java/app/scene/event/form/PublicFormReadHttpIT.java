@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.scene.common.web.RequestIdFilter;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.StableText;
 import jakarta.servlet.http.Cookie;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -115,9 +116,9 @@ class PublicFormReadHttpIT {
             .getContentAsString();
     assertThat(applicationCount(form.eventId)).isEqualTo(1);
     assertThat(json.readTree(submitted).has("accessKey")).isFalse();
-    assertThat(submitted).doesNotContain("730914");
+    assertThat(StableText.of(submitted)).doesNotContain("730914");
     String again = ok(publicForm(form.eventId, form.formId, "req-get-again"));
-    assertThat(again).doesNotContain("이름답", "010-1234-5678", "730914");
+    assertThat(StableText.of(again)).doesNotContain("이름답", "010-1234-5678", "730914");
   }
 
   @Test

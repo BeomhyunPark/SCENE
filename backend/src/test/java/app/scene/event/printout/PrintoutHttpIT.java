@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.scene.common.web.RequestIdFilter;
 import app.scene.support.CheckIns;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.StableText;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
@@ -148,7 +149,7 @@ class PrintoutHttpIT {
     JsonNode member = without.get("groups").get("groups").get(0).get("members").get(0);
     assertThat(member.get("name").asString()).isEqualTo("가조원");
     assertThat(member.get("phoneLast4").isNull()).isTrue();
-    assertThat(without.toString()).doesNotContain("2222");
+    assertThat(StableText.of(without)).doesNotContain("2222");
 
     grant(w, reader, "PARTICIPANT_CONTACT_READ");
     JsonNode with = printout(w, login(reader));
@@ -161,7 +162,7 @@ class PrintoutHttpIT {
                 .get("phoneLast4")
                 .asString())
         .isEqualTo("2222");
-    assertThat(with.toString()).doesNotContain("1111");
+    assertThat(StableText.of(with)).doesNotContain("1111");
   }
 
   @Test
@@ -180,7 +181,7 @@ class PrintoutHttpIT {
     JsonNode member = sheet.get("groups").get("groups").get(0).get("members").get(0);
     assertThat(member.get("name").asString()).isEqualTo("가조원");
     assertThat(member.get("phoneLast4").isNull()).isTrue();
-    assertThat(sheet.toString()).doesNotContain("2222");
+    assertThat(StableText.of(sheet)).doesNotContain("2222");
   }
 
   private static java.util.List<String> names(JsonNode list, String field) {
