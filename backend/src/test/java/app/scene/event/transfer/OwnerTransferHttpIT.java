@@ -48,6 +48,7 @@ class OwnerTransferHttpIT {
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
+  @Autowired OwnerTransferService completions;
 
   private MockMvc mvc;
 
@@ -466,6 +467,92 @@ class OwnerTransferHttpIT {
     assertThat(transferStatus(first)).isEqualTo("PENDING");
   }
 
+  /** #1022. An owner cannot transfer to themselves; that would leave the event without an owner. */
+  @Test
+  void transferToSelfIsRejectedWithoutARow() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    Cookie owner = login(fx.ownerId);
+    String body =
+        problem(
+            write(post(collection(fx.eventId)), owner, toUser(fx.ownerId), "req-self"),
+            400,
+            "VALIDATION_FAILED",
+            "req-self");
+    assertField(body, "toUserId");
+    assertThat(transferCount(fx.eventId)).isZero();
+    assertThat(eventRole(fx, fx.ownerId)).isEqualTo("OWNER");
+  }
+
+  /** #1022. While a handover runs, neither owner opens another transfer on the event. */
+  @Test
+  void noNewRequestWhileTheEventHasAHandover() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    Cookie owner = login(fx.ownerId);
+    Cookie staff = login(fx.staffId);
+    UUID first = request(fx, owner, fx.staffId, "req-handover-create");
+    ok(command(post(transfer(first) + "/accept"), staff, "req-handover-accept"));
+
+    problem(
+        write(post(collection(fx.eventId)), owner, toUser(fx.managerId), "req-sender-again"),
+        409,
+        "TRANSFER_NOT_PENDING",
+        "req-sender-again");
+    problem(
+        write(post(collection(fx.eventId)), staff, toUser(fx.ownerId), "req-give-back"),
+        409,
+        "TRANSFER_NOT_PENDING",
+        "req-give-back");
+    assertThat(transferCount(fx.eventId)).isEqualTo(1);
+    assertThat(transferStatus(first)).isEqualTo("HANDOVER");
+  }
+
+  /** #1022. A pending row left by a sender who is no longer the owner cannot make a new owner. */
+  @Test
+  void pendingFromASenderWhoLostOwnershipCannotBeAccepted() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    Cookie owner = login(fx.ownerId);
+    Cookie staff = login(fx.staffId);
+    Cookie manager = login(fx.managerId);
+    UUID first = request(fx, owner, fx.staffId, "req-lost-create");
+    ok(command(post(transfer(first) + "/accept"), staff, "req-lost-accept"));
+    UUID stale = pending(fx, fx.ownerId, fx.managerId);
+
+    jdbc.update(
+        "UPDATE owner_transfers SET handover_ends_at = now() - interval '1 second' WHERE id = ?",
+        first);
+    completions.completeDue(Instant.now());
+    assertThat(eventRole(fx, fx.ownerId)).isEqualTo("STAFF");
+
+    problem(
+        command(post(transfer(stale) + "/accept"), manager, "req-after-handover"),
+        409,
+        "TRANSFER_NOT_PENDING",
+        "req-after-handover");
+    assertThat(transferStatus(stale)).isEqualTo("PENDING");
+    assertThat(eventRole(fx, fx.managerId)).isEqualTo("MANAGER");
+    assertThat(eventRole(fx, fx.staffId)).isEqualTo("OWNER");
+    assertThat(audits(fx.eventId, ACCEPTED_AUDIT)).isEqualTo(1);
+  }
+
+  /** #1022. Giving ownership back during the handover cannot leave the event without an owner. */
+  @Test
+  void pendingGiveBackCannotBeAcceptedDuringTheHandover() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    Cookie owner = login(fx.ownerId);
+    Cookie staff = login(fx.staffId);
+    UUID first = request(fx, owner, fx.staffId, "req-back-create");
+    ok(command(post(transfer(first) + "/accept"), staff, "req-back-accept"));
+    UUID back = pending(fx, fx.staffId, fx.ownerId);
+
+    problem(
+        command(post(transfer(back) + "/accept"), owner, "req-back-accept-2"),
+        409,
+        "TRANSFER_NOT_PENDING",
+        "req-back-accept-2");
+    assertThat(transferStatus(back)).isEqualTo("PENDING");
+    assertThat(handoverCount(fx.eventId)).isEqualTo(1);
+  }
+
   @Test
   void twoEventOwnersCanEachRequest() throws Exception {
     Fixture fx = seed("ACTIVE");
@@ -540,6 +627,23 @@ class OwnerTransferHttpIT {
     String created =
         created(write(post(collection(fx.eventId)), owner, toUser(toUserId), requestId));
     return UUID.fromString(json.readTree(created).get("transferId").asString());
+  }
+
+  /** A pending row stored directly, as one left from before the request guard. */
+  private UUID pending(Fixture fx, UUID fromUserId, UUID toUserId) {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO owner_transfers (
+          id, space_id, event_id, from_user_id, to_user_id, status, permission_snapshot)
+        VALUES (?, ?, ?, ?, ?, 'PENDING', '[]'::jsonb)
+        """,
+        id,
+        fx.spaceId,
+        fx.eventId,
+        fromUserId,
+        toUserId);
+    return id;
   }
 
   private void assertField(String body, String field) throws Exception {

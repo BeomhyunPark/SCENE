@@ -168,6 +168,7 @@ class ApplicationSummaryHttpIT {
             "eventStatus",
             "formId",
             "fromSetup",
+            "peopleVisible",
             "total",
             "attendance",
             "gender",
@@ -455,6 +456,84 @@ class ApplicationSummaryHttpIT {
     assertThat(summary(event.owner, event.eventId).get("eventStatus").asString())
         .isEqualTo("ARCHIVED");
     assertThat(auditCount(event.eventId)).isEqualTo(audits);
+  }
+
+  /**
+   * #1033: the counts stay with {@code EVENT_READ}, but the carpool and mobility lists carry names,
+   * areas and notes, so they are filled only with {@code PARTICIPANT_READ} (or a space admin).
+   */
+  @Test
+  void carpoolAndMobilityNamesNeedParticipantReadButTheCountsStay() throws Exception {
+    Held event = openEvent("Names owner");
+    Form form = setupForm(event, setup(true, true, true));
+    form.submit(
+        "가람",
+        1,
+        "94",
+        values(
+            "GENDER",
+            opt("opt_female"),
+            "ATTENDANCE",
+            opt("opt_full"),
+            "TRANSPORT_OUT",
+            opt("opt_public"),
+            "TRANSPORT_IN",
+            opt("opt_car"),
+            "CARPOOL_OFFER",
+            "{\"value\":true}",
+            "CARPOOL_SEATS",
+            "{\"number\":2}",
+            "CARPOOL_AREA",
+            "{\"text\":\"분당\"}",
+            "CARPOOL_NOTE",
+            "{\"text\":\"판교 경유\"}"));
+    form.submit(
+        "나래",
+        2,
+        "95",
+        values(
+            "GENDER", opt("opt_male"),
+            "ATTENDANCE", opt("opt_full"),
+            "TRANSPORT_OUT", opt("opt_public"),
+            "TRANSPORT_IN", opt("opt_support"),
+            "MOBILITY_IN", "{\"text\":\"수원\"}"));
+    UUID staffId = user("Names staff");
+    member(event.spaceId, staffId, "MEMBER");
+    operator(event, staffId, "STAFF");
+    UUID managerId = user("Names manager");
+    member(event.spaceId, managerId, "MEMBER");
+    operator(event, managerId, "MANAGER");
+    jdbc.update(
+        """
+        INSERT INTO event_user_permissions (
+          space_id, event_id, user_id, permission, effect, granted_by, granted_at)
+        VALUES (?, ?, ?, 'PARTICIPANT_READ', 'REVOKE', ?, now())
+        """,
+        event.spaceId,
+        event.eventId,
+        managerId,
+        managerId);
+
+    for (UUID deniedId : List.of(staffId, managerId)) {
+      JsonNode denied = summary(login(deniedId), event.eventId);
+      assertThat(denied.get("peopleVisible").booleanValue()).isFalse();
+      assertThat(denied.get("total").asLong()).isEqualTo(2);
+      assertThat(denied.get("carpool").get("offerCount").asLong()).isEqualTo(1);
+      assertThat(denied.get("carpool").get("seatTotal").asLong()).isEqualTo(2);
+      assertThat(denied.get("carpool").get("offers").isEmpty()).isTrue();
+      assertThat(denied.get("mobility").toString()).isEqualTo("{\"in\":[],\"out\":[]}");
+      assertThat(denied.toString()).doesNotContain("가람", "나래", "분당", "판교 경유", "수원");
+    }
+
+    UUID adminId = user("Names admin");
+    member(event.spaceId, adminId, "ADMIN");
+    for (Cookie reader : List.of(event.owner, login(adminId))) {
+      JsonNode full = summary(reader, event.eventId);
+      assertThat(full.get("peopleVisible").booleanValue()).isTrue();
+      assertThat(full.get("carpool").get("offers").get(0).get("note").asString())
+          .isEqualTo("판교 경유");
+      assertThat(full.get("mobility").get("in").get(0).get("area").asString()).isEqualTo("수원");
+    }
   }
 
   // ---- form and submit ----

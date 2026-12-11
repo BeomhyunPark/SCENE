@@ -204,6 +204,9 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
         });
         current = result.notice;
         notifiedCount = result.notifiedCount;
+        // The patch is saved: move the form onto its version. If the publish below fails, the next try
+        // must not send the same patch on the old version and meet a false "먼저 고쳤어요" (#1029).
+        setNotice(result.notice);
       }
       if (mode === "publish" && current.status === "DRAFT") {
         const result = await noticeCommand(eventId, current.noticeId, "publish", current.version);

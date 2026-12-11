@@ -29,7 +29,8 @@ const ORDINALS = ["첫째", "둘째", "셋째", "넷째", "다섯째", "여섯�
 type Value = Record<string, unknown>;
 type Person = { applicationId: string; answers: Map<string, Value> };
 
-export function applicationSummary(eventId: string): ApplicationSummary {
+/** `peopleVisible` false (#1033): the carpool offers and mobility requests are empty, the counts stay. */
+export function applicationSummary(eventId: string, peopleVisible = true): ApplicationSummary {
   const eventStatus = eventById(eventId)?.lifecycleStatus ?? null;
   const form = eventFormDetail(eventId);
   if (!form) {
@@ -37,6 +38,7 @@ export function applicationSummary(eventId: string): ApplicationSummary {
       eventStatus,
       formId: null,
       fromSetup: false,
+      peopleVisible,
       total: 0,
       attendance: { asked: false, full: 0, partial: 0, worshipOnly: 0 },
       gender: null,
@@ -84,6 +86,7 @@ export function applicationSummary(eventId: string): ApplicationSummary {
     eventStatus,
     formId: form.formId,
     fromSetup: setup !== null,
+    peopleVisible,
     total: people.length,
     attendance: {
       asked: attendanceField !== undefined,
@@ -296,7 +299,7 @@ export function applicationSummary(eventId: string): ApplicationSummary {
       });
     }
     offers.sort(byName);
-    return { offerCount: offers.length, seatTotal, offers };
+    return { offerCount: offers.length, seatTotal, offers: peopleVisible ? offers : [] };
   }
 
   function requests(field: FormField | undefined): MobilityRequest[] | null {
@@ -312,7 +315,8 @@ export function applicationSummary(eventId: string): ApplicationSummary {
   function mobility(): ApplicationSummary["mobility"] {
     const there = requests(shown("MOBILITY_IN"));
     const back = requests(shown("MOBILITY_OUT"));
-    return there === null && back === null ? null : { in: there, out: back };
+    if (there === null && back === null) return null;
+    return peopleVisible ? { in: there, out: back } : { in: there && [], out: back && [] };
   }
 }
 

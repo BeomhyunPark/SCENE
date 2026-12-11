@@ -93,6 +93,11 @@ export function ParticipantEnter() {
       </ParticipantFrame>
     );
   }
+  // The session cookie may belong to another event (one phone, two events, #1025): this address shows
+  // this event's sign-in, and nothing of the other event is opened or saved under this event's key.
+  if (me.data.eventId !== eventId) {
+    return <SignIn eventId={eventId} left={left} onSignedIn={signedIn} />;
+  }
   return <ParticipantShell eventId={eventId} me={me.data} restoredAt={me.data.restoredAt ?? null} onLeave={leave} />;
 }
 

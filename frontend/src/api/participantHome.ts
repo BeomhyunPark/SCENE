@@ -6,12 +6,17 @@ import { ApiError } from "./errors";
  * The screen decides tabs and cards from `features` and `updates` only, never from the event type.
  */
 /** `mealOrder` is not read: meal order is out of the January scope (user decision 2026-11-20). */
-export type ParticipantFeatureKey = "schedule" | "notices" | "groups" | "rooms" | "rides";
+export type ParticipantFeatureKey = "schedule" | "notices" | "groups" | "rooms" | "rides" | "checkin" | "wrapup";
 /**
  * `rides` (DEC-118) is present only when vehicles were published: an event that does not use them has no key and no
  * trace on any participant screen (§15).
  */
-export type ParticipantFeatures = Record<Exclude<ParticipantFeatureKey, "rides">, boolean> & { rides?: boolean };
+export type ParticipantFeatures = Record<Exclude<ParticipantFeatureKey, "rides" | "checkin" | "wrapup">, boolean> & {
+  rides?: boolean;
+  /** 도착 QR and 설문 follow the operator's 체크인 and 설문·회고 features (#1028). Absent counts as off. */
+  checkin?: boolean;
+  wrapup?: boolean;
+};
 
 export type ParticipantEventStatus = "DRAFT" | "ACTIVE" | "ENDED" | "ARCHIVED";
 
@@ -100,6 +105,9 @@ export function parseHome(value: unknown): ParticipantHome {
       notices: features.notices === true,
       groups: features.groups === true,
       rooms: features.rooms === true,
+      // A missing key reads as on: only an explicit false hides the card (#1028).
+      checkin: features.checkin !== false,
+      wrapup: features.wrapup !== false,
       ...(features.rides === true ? { rides: true } : {}),
     },
     updates: parseUpdates(value.updates),

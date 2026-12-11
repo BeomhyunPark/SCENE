@@ -290,6 +290,27 @@ describe("participant apply", () => {
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 
+  it("sends an application once when its answer is lost, so a stored one is not refused as a second (#1030)", async () => {
+    let posts = 0;
+    server.use(
+      http.get("/api/v1/public/events/:eventId/forms/:formId", () => HttpResponse.json(formResponse())),
+      // The first one is stored and its answer is lost; one more would be a resubmit with edits closed.
+      http.post("/api/v1/public/events/:eventId/forms/:formId/applications", () => {
+        posts += 1;
+        return posts === 1 ? HttpResponse.error() : problem(409, "EDITS_CLOSED");
+      }),
+    );
+    await openApp(`/apply/${EVENT}/${FORM}`);
+    await withoutKakao();
+    await fillNameAndPhone();
+    enterBirth(BIRTH);
+    fireEvent.click(screen.getByRole("button", { name: "신청하기" }));
+    expect(await screen.findByText("신청하지 못했어요. 잠시 후 다시 시도해 주세요.", {}, { timeout: 3000 })).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(posts).toBe(1);
+    expect(screen.queryByText(/지금은 신청을 고칠 수 없어요/)).not.toBeInTheDocument();
+  });
+
   it("says the application was edited when the same phone and birth date apply again", async () => {
     server.use(
       http.get("/api/v1/public/events/:eventId/forms/:formId", () => HttpResponse.json(formResponse())),

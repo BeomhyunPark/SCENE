@@ -24,6 +24,12 @@ import tools.jackson.databind.node.ObjectNode;
  * Checks one public submission against the form (DEC-068 §3–4 §4–5). Conditions are recalculated
  * from the submitted answers in position order. Answers to hidden questions and hidden options are
  * dropped, not rejected. Every other problem is {@code APPLICATION_VALIDATION_FAILED}.
+ *
+ * <p>An edit passes the previous revision's answers (#1018). A pick of an option the operator hid
+ * after it was chosen stays: it is kept when sent back or left out, and only a new pick of a hidden
+ * option is dropped. For an operator, a stored consent answer decides the conditions that point at
+ * it. A question shown only through such a pick or consent is not on the edit screen, so when it is
+ * left out it keeps its stored answer.
  */
 public final class AnswerEvaluator {
 
@@ -46,7 +52,13 @@ public final class AnswerEvaluator {
 
   /** Reads {@code {"answers": [...]}} and returns the answers to store, in position order. */
   public static List<Answer> evaluate(JsonNode body, List<FieldDefinition> fields) {
-    return evaluate(body, fields, false);
+    return evaluate(body, fields, Map.of(), false);
+  }
+
+  /** A participant's edit: {@code previous} are the current revision's answers by field id. */
+  public static List<Answer> evaluate(
+      JsonNode body, List<FieldDefinition> fields, Map<UUID, JsonNode> previous) {
+    return evaluate(body, fields, previous, false);
   }
 
   /**
@@ -55,7 +67,13 @@ public final class AnswerEvaluator {
    * answered by an operator (a sent value is dropped like a hidden question's).
    */
   public static List<Answer> evaluateForOperator(JsonNode body, List<FieldDefinition> fields) {
-    return evaluate(body, fields, true);
+    return evaluate(body, fields, Map.of(), true);
+  }
+
+  /** An operator's edit: {@code previous} are the current revision's answers by field id. */
+  public static List<Answer> evaluateForOperator(
+      JsonNode body, List<FieldDefinition> fields, Map<UUID, JsonNode> previous) {
+    return evaluate(body, fields, previous, true);
   }
 
   /** A {@code YES_NO} question with {@code style: CONSENT} (DEC-069). */
@@ -68,19 +86,35 @@ public final class AnswerEvaluator {
   }
 
   private static List<Answer> evaluate(
-      JsonNode body, List<FieldDefinition> fields, boolean operator) {
+      JsonNode body, List<FieldDefinition> fields, Map<UUID, JsonNode> previous, boolean operator) {
     Map<UUID, JsonNode> submitted = read(body);
     Map<UUID, ObjectNode> kept = new LinkedHashMap<>();
     List<Answer> answers = new ArrayList<>();
+    // The answers as the edit screen had them: no stored picks of hidden options, no consent for
+    // an operator, nothing behind those. A question shown only through them was not on screen.
+    Map<UUID, ObjectNode> onScreen = new LinkedHashMap<>();
     for (FieldDefinition field : fields) {
       JsonNode raw = submitted.remove(field.fieldId());
+      ObjectNode before = stored(previous.get(field.fieldId()));
       if (field.hidden() || !holds(field.showWhen(), kept)) {
         continue;
       }
+      boolean offScreen = !holds(field.showWhen(), onScreen);
       if (operator && isConsent(field)) {
+        // The participant's stored consent still opens the questions behind it (#1018).
+        if (before != null) {
+          kept.put(field.fieldId(), before);
+        }
         continue;
       }
-      ObjectNode value = raw == null ? null : normalize(field, raw, kept);
+      ObjectNode value;
+      if (raw != null) {
+        value = normalize(field, raw, kept, before);
+      } else if (offScreen) {
+        value = before;
+      } else {
+        value = retired(field, before);
+      }
       if (value == null) {
         if (operator ? identity(field) : field.required()) {
           throw invalid();
@@ -89,6 +123,9 @@ public final class AnswerEvaluator {
       }
       kept.put(field.fieldId(), value);
       answers.add(new Answer(field.fieldId(), field.systemKey(), value));
+      if (!offScreen) {
+        onScreen.put(field.fieldId(), withoutRetired(field, value));
+      }
     }
     if (!submitted.isEmpty()) {
       throw invalid();
@@ -170,14 +207,73 @@ public final class AnswerEvaluator {
     return submitted;
   }
 
+  private static ObjectNode stored(JsonNode value) {
+    return value instanceof ObjectNode object ? object.deepCopy() : null;
+  }
+
+  /** The answer without picks of hidden options, as an edit screen shows it. */
+  private static ObjectNode withoutRetired(FieldDefinition field, ObjectNode value) {
+    ObjectNode out = value.deepCopy();
+    FieldDefinition.Option single =
+        value.path("optionId").isString() ? field.option(value.get("optionId").asString()) : null;
+    if (single != null && single.hidden()) {
+      out.remove("optionId");
+    }
+    if (value.get("optionIds") instanceof ArrayNode ids) {
+      ArrayNode shown = out.putArray("optionIds");
+      for (JsonNode id : ids) {
+        FieldDefinition.Option option = field.option(id.asString());
+        if (option == null || !option.hidden()) {
+          shown.add(id);
+        }
+      }
+    }
+    return out;
+  }
+
+  /** The stored picks of options the operator has hidden since (#1018). */
+  private static List<String> retiredPicks(FieldDefinition field, ObjectNode before) {
+    List<String> ids = new ArrayList<>();
+    if (before == null) {
+      return ids;
+    }
+    List<JsonNode> picks = new ArrayList<>();
+    if (before.path("optionId").isString()) {
+      picks.add(before.get("optionId"));
+    }
+    before.path("optionIds").forEach(picks::add);
+    for (JsonNode id : picks) {
+      FieldDefinition.Option option = id.isString() ? field.option(id.asString()) : null;
+      if (option != null && option.hidden()) {
+        ids.add(option.optionId());
+      }
+    }
+    return ids;
+  }
+
+  /** A choice left out of an edit keeps its picks of hidden options, or is no answer. */
+  private static ObjectNode retired(FieldDefinition field, ObjectNode before) {
+    List<String> ids = retiredPicks(field, before);
+    if (ids.isEmpty()) {
+      return null;
+    }
+    ObjectNode out = NODES.objectNode();
+    if (field.answerType() == app.scene.event.form.AnswerType.MULTI_CHOICE) {
+      ids.forEach(out.putArray("optionIds")::add);
+    } else {
+      out.put("optionId", ids.get(0));
+    }
+    return out;
+  }
+
   /** Null means "no answer": blank text, or every chosen option is hidden. */
   private static ObjectNode normalize(
-      FieldDefinition field, JsonNode raw, Map<UUID, ObjectNode> kept) {
+      FieldDefinition field, JsonNode raw, Map<UUID, ObjectNode> kept, ObjectNode before) {
     ObjectNode config = field.config();
     return switch (field.answerType()) {
       case SHORT_TEXT, LONG_TEXT -> text(field, raw, config);
-      case SINGLE_CHOICE, DROPDOWN -> single(field, raw, kept);
-      case MULTI_CHOICE -> multi(field, raw, kept);
+      case SINGLE_CHOICE, DROPDOWN -> single(field, raw, kept, before);
+      case MULTI_CHOICE -> multi(field, raw, kept, before);
       case DATE -> date(raw, config);
       case DATE_RANGE -> range(raw, config);
       case NUMBER -> number(raw, config);
@@ -216,7 +312,7 @@ public final class AnswerEvaluator {
   }
 
   private static ObjectNode single(
-      FieldDefinition field, JsonNode raw, Map<UUID, ObjectNode> kept) {
+      FieldDefinition field, JsonNode raw, Map<UUID, ObjectNode> kept, ObjectNode before) {
     if (raw.size() != 1) {
       throw invalid();
     }
@@ -231,7 +327,7 @@ public final class AnswerEvaluator {
       if (option == null) {
         throw invalid();
       }
-      if (!visible(option, kept)) {
+      if (!visible(option, kept) && !retiredPicks(field, before).contains(option.optionId())) {
         return null;
       }
       out.put("optionId", option.optionId());
@@ -245,7 +341,8 @@ public final class AnswerEvaluator {
     return out;
   }
 
-  private static ObjectNode multi(FieldDefinition field, JsonNode raw, Map<UUID, ObjectNode> kept) {
+  private static ObjectNode multi(
+      FieldDefinition field, JsonNode raw, Map<UUID, ObjectNode> kept, ObjectNode before) {
     for (String key : raw.propertyNames()) {
       if (!"optionIds".equals(key) && !"other".equals(key)) {
         throw invalid();
@@ -269,6 +366,8 @@ public final class AnswerEvaluator {
         chosen.add(option.optionId());
       }
     }
+    // Hidden options are never added above, so a stored pick of one is added back once.
+    retiredPicks(field, before).forEach(chosen::add);
     String other = raw.has("other") ? other(field, raw.get("other")) : null;
     int count = chosen.size() + (other == null ? 0 : 1);
     if (count == 0) {

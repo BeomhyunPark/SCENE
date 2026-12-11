@@ -118,6 +118,24 @@ describe("participant home (#425)", () => {
     expect(cardTitles()).toEqual(["행사", "지금·다음 일정", "도착 QR"]);
   });
 
+  it("leaves out the arrival QR when check-in is off (#1028)", async () => {
+    server.use(me(), home({ features: { checkin: false } }), ...cards());
+    openApp();
+    await screen.findByText("2027 청년부 겨울수련회");
+    expect(cardTitles()).toEqual(["행사", "지금·다음 일정", "최신 공지", "내 조", "숙소"]);
+  });
+
+  it("keeps the arrival QR and survey when the server sends no checkin or wrapup key (#1028)", async () => {
+    const body = homeBody();
+    const features: Record<string, unknown> = { ...body.features };
+    delete features.checkin;
+    delete features.wrapup;
+    server.use(me(), http.get("/api/v1/participant/home", () => HttpResponse.json({ ...body, features })), ...cards());
+    openApp();
+    await screen.findByText("2027 청년부 겨울수련회");
+    expect(cardTitles()).toContain("도착 QR");
+  });
+
   it("keeps each tab on its own address and sends an off area home", async () => {
     server.use(me(), home({ features: { notices: false } }), ...cards());
     openApp(`/participate/${EVENT}/schedule`);

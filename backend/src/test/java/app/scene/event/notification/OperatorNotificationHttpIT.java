@@ -347,6 +347,7 @@ class OperatorNotificationHttpIT {
   void tableMarksEditedRowsAndOldRevisionsKeepTheContactRule() throws Exception {
     World w = world();
     UUID staff = w.operator("Reader", "STAFF");
+    w.effect(staff, "PARTICIPANT_READ", "GRANT");
     Applied applied = w.submit("한다섯", "버스");
     String edited = w.edit(applied.session, 1, "한다섯", "자가용");
     UUID current = UUID.fromString(json.readTree(edited).get("applicationId").asString());

@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
 class AnthropicNameTagModel implements NameTagModel {
 
   static final long MAX_TOKENS = 16000L;
-  static final Duration MIN_TIMEOUT = Duration.ofSeconds(120);
+  static final Duration MIN_TIMEOUT = Duration.ofSeconds(90);
 
   /** The rules both calls share. Fixed text; only the user message changes. */
   static final String RULES =

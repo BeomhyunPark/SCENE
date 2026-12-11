@@ -538,6 +538,23 @@ class SpaceInvitationIT {
     assertThat(state(invite.id)).isEqualTo("ACCEPTED");
   }
 
+  @Test
+  void theSameAddressIsLimitedOnSpaceInvitationsToo() throws Exception {
+    Fixture fx = seed();
+    Cookie owner = login(fx.ownerId, "owner@example.com");
+    for (int i = 0; i < 5; i++) {
+      invite(owner, fx.spaceId, "victim@example.com", "MEMBER");
+    }
+    problem(
+        write(
+            post(invitations(fx.spaceId)),
+            owner,
+            "{\"email\":\"victim@example.com\",\"role\":\"MEMBER\"}"),
+        429,
+        "RATE_LIMITED");
+    assertThat(pendingCount(fx.spaceId, "victim@example.com")).isEqualTo(1);
+  }
+
   // --- helpers ---
 
   private Issued invite(Cookie owner, UUID spaceId, String email, String role) throws Exception {

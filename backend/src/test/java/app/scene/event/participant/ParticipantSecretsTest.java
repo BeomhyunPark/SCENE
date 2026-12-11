@@ -45,7 +45,7 @@ class ParticipantSecretsTest {
     ParticipantSecrets secrets =
         new ParticipantSecrets(
             new ParticipantProperties(
-                null, null, null, null, null, null, null, null, null, 4, null, null));
+                null, null, null, null, null, null, null, null, null, null, 4, null, null));
     String hash = secrets.hash("20050315");
     assertThat(hash).doesNotContain("20050315");
     assertThat(secrets.matches("20050315", hash)).isTrue();

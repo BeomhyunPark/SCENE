@@ -190,6 +190,15 @@ public class ApplicationRevisions {
     return copy;
   }
 
+  /** The stored answers of a revision by field id, for the evaluator of an edit (#1018). */
+  public Map<UUID, JsonNode> answers(UUID spaceId, UUID eventId, UUID applicationId) {
+    Map<UUID, JsonNode> stored = new HashMap<>();
+    for (ApplicationAnswerRow row : applications.findAnswers(spaceId, eventId, applicationId)) {
+      stored.put(row.fieldId(), json.readTree(row.value()));
+    }
+    return stored;
+  }
+
   /**
    * Stores {@code evaluated} as the next revision of {@code current}. {@code fields} are the form's
    * fields in position order, hidden ones included.
@@ -204,11 +213,7 @@ public class ApplicationRevisions {
       String currentName,
       String revisedBy,
       UUID revisedByUserId) {
-    Map<UUID, JsonNode> before = new HashMap<>();
-    for (ApplicationAnswerRow row :
-        applications.findAnswers(spaceId, eventId, current.applicationId())) {
-      before.put(row.fieldId(), json.readTree(row.value()));
-    }
+    Map<UUID, JsonNode> before = answers(spaceId, eventId, current.applicationId());
     Map<UUID, JsonNode> after = new LinkedHashMap<>();
     for (AnswerEvaluator.Answer answer : evaluated) {
       after.put(answer.fieldId(), answer.value());

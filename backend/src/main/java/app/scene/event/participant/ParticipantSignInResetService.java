@@ -83,7 +83,7 @@ public class ParticipantSignInResetService {
     Instant now = clock.instant();
     participants.updateSignIn(spaceId, eventId, participantId, secrets.hash(birthDate), now);
     sessions.deleteByParticipant(spaceId, eventId, participantId, null);
-    guard.succeeded(eventId, ParticipantSecrets.phoneKey(participant.phone()));
+    guard.unlocked(eventId, ParticipantSecrets.phoneKey(participant.phone()));
     auditLogs.save(
         spaceId,
         eventId,

@@ -3,7 +3,7 @@ import type { ParticipantFeatures } from "../api/participantHome";
 
 /** Test seams (#425): static participant home answers for screen tests. Not used by the mock app. */
 
-export const ALL_FEATURES: ParticipantFeatures = { schedule: true, notices: true, groups: true, rooms: true };
+export const ALL_FEATURES: ParticipantFeatures = { schedule: true, notices: true, groups: true, rooms: true, checkin: true, wrapup: true };
 
 export const UPDATES = {
   home: 1,

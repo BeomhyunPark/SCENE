@@ -7,9 +7,11 @@ import type { ApplicationSummary } from "../api/applicationSummary";
 import { login } from "../api/session";
 import { localUsers } from "../mocks/fixtures/seed";
 import { server } from "../mocks/server";
+import { addOperator } from "../mocks/taskStore";
 import { RETREAT, seedFourApplicants, seedRetreat } from "../test/summarySeed";
 
 const OWNER = localUsers[0].userId;
+const STAFF = localUsers[2].userId;
 const SUMMARY_PATH = "/api/v1/operator/events/:eventId/applications/summary";
 
 function openSummary() {
@@ -34,6 +36,7 @@ const partlyAsked: ApplicationSummary = {
   eventStatus: "ACTIVE",
   formId: "form-1",
   fromSetup: true,
+  peopleVisible: true,
   total: 5,
   attendance: { asked: true, full: 2, partial: 2, worshipOnly: 1 },
   gender: null,
@@ -129,6 +132,22 @@ describe("신청 집계 screen", () => {
     );
     expect(screen.queryByText(/010-/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "인쇄" })).toBeInTheDocument();
+  });
+
+  // #1033: the counts are for every reader; the carpool and mobility names need PARTICIPANT_READ.
+  it("keeps the carpool counts but not the names for default STAFF", async () => {
+    seedFourApplicants();
+    addOperator(RETREAT, STAFF, "Local staff", "STAFF");
+    await login({ userId: STAFF });
+    openSummary();
+
+    const rides = await card("카풀·이동 지원");
+    expect(rides.getByText(/운전자/)).toHaveTextContent("운전자 1명 · 좌석 3석");
+    expect(rides.getByText("이름은 참가자 명단을 볼 수 있는 운영자에게만 보여요.")).toBeInTheDocument();
+    expect(rides.queryByRole("link")).not.toBeInTheDocument();
+    expect(rides.queryByText("아직 없어요.")).not.toBeInTheDocument();
+    expect(document.body.textContent ?? "").not.toContain("판교 경유 가능");
+    expect(document.body.textContent ?? "").not.toContain("나래");
   });
 
   it("returns to 신청 집계, not 참가 현황, from a name's 신청 상세 (#700)", async () => {

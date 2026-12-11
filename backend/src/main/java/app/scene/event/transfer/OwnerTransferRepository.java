@@ -4,6 +4,7 @@ import app.scene.event.transfer.mapper.OwnerTransferMapper;
 import app.scene.event.transfer.param.TransferAcceptUpdate;
 import app.scene.event.transfer.param.TransferCompletion;
 import app.scene.event.transfer.param.TransferDueQuery;
+import app.scene.event.transfer.param.TransferEventQuery;
 import app.scene.event.transfer.param.TransferId;
 import app.scene.event.transfer.param.TransferInsert;
 import app.scene.event.transfer.param.TransferLockKey;
@@ -43,6 +44,21 @@ public class OwnerTransferRepository {
 
   public Optional<TransferView> findView(UUID spaceId, UUID transferId) {
     return Optional.ofNullable(transfers.findView(TransferLockKey.of(spaceId, transferId)));
+  }
+
+  /** Locks the event row so request and accept on one event run one at a time. */
+  public void lockEvent(UUID spaceId, UUID eventId) {
+    transfers.lockEvent(TransferEventQuery.of(spaceId, eventId, HANDOVER, false));
+  }
+
+  /** Any stored {@code HANDOVER}, including one past its end that is not completed yet. */
+  public boolean hasHandover(UUID spaceId, UUID eventId) {
+    return transfers.countHandover(TransferEventQuery.of(spaceId, eventId, HANDOVER, false)) > 0;
+  }
+
+  /** A {@code HANDOVER} whose end is still ahead of the database clock. */
+  public boolean hasRunningHandover(UUID spaceId, UUID eventId) {
+    return transfers.countHandover(TransferEventQuery.of(spaceId, eventId, HANDOVER, true)) > 0;
   }
 
   @Transactional

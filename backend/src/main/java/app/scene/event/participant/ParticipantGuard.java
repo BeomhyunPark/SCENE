@@ -5,6 +5,7 @@ import app.scene.common.error.SceneException;
 import app.scene.common.ratelimit.FailureLockout;
 import app.scene.common.ratelimit.InMemoryRateLimiter;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,14 +18,23 @@ import org.springframework.stereotype.Component;
  * consecutive failures whether or not it has an application, so the lock does not tell anyone that
  * a phone applied. Address limits count failures only for sign-in, so many people behind one
  * retreat Wi-Fi address are not blocked by their successes, and count every public submit. The
- * phone lock escalates (5m, 30m, 24h inside 24 hours) so one phone gets about fifteen guesses a
- * day. A phone reaching the last stage and an address over its limit log one warning with the event
- * id and counts only: no phone, name, number or address.
+ * phone lock escalates with every five failures the phone keeps (5m, 30m, 24h, 72h, 7d) and the
+ * phone keeps them until 14 days pass with no failure and no lock, so guessing slowly adds up like
+ * guessing fast: in 45 days at most about 70 guesses whatever the pace (#1021). The right birth
+ * date clears only the failures of the last ten minutes; an operator setting the birth date clears
+ * everything. A phone locked at the third stage or later and an address over its limit log one
+ * warning with the event id and counts only: no phone, name, number or address.
  */
 @Component
 public class ParticipantGuard {
 
   private static final Logger log = LoggerFactory.getLogger(ParticipantGuard.class);
+
+  /** Failures this recent are taken as the typos of the person who then got it right. */
+  static final Duration OWN_TYPOS = Duration.ofMinutes(10);
+
+  /** The stage from which a lock logs a warning: the third, 24 hours by default (DEC-078). */
+  private static final int WARN_STAGE = 3;
 
   private final FailureLockout lockout;
   private final InMemoryRateLimiter limiter;
@@ -66,22 +76,54 @@ public class ParticipantGuard {
             properties.lockFailures(),
             properties.lockDurations(),
             properties.lockEscalationWindow());
-    if (stage >= properties.lockDurations().size()) {
+    if (stage >= Math.min(WARN_STAGE, properties.lockDurations().size())) {
+      List<Duration> durations = properties.lockDurations();
       log.warn(
-          "participant phone locked at the last stage event={} stage={} lock={}",
+          "participant phone locked at a long stage event={} stage={} lock={}",
           eventId,
           stage,
-          properties.lockDurations().get(properties.lockDurations().size() - 1));
+          durations.get(Math.min(stage, durations.size()) - 1));
     }
     limiter.acquire(addressKey(address), properties.ipFailureWindow());
   }
 
+  /**
+   * The right birth date. Clears only the failures of the last {@link #OWN_TYPOS} (the person's own
+   * typos just before); older failures and the lock stage stay, because they may be someone else's
+   * guesses (#1021).
+   */
   public void succeeded(UUID eventId, String phoneKey) {
+    lockout.succeeded(phoneLockKey(eventId, phoneKey), OWN_TYPOS);
+  }
+
+  /** An operator set the birth date (DEC-121 §8): the phone starts over. */
+  public void unlocked(UUID eventId, String phoneKey) {
     lockout.reset(phoneLockKey(eventId, phoneKey));
   }
 
-  /** Records one public submit and answers 429 past the address limit (#401). */
+  /**
+   * Records one "already applied" (409) answer for the address (#1033). Those answers are what
+   * tells a stranger that a phone applied, so they get a lower limit than submits as a whole.
+   */
+  public void alreadyApplied(String address) {
+    limiter.acquire(alreadyAppliedKey(address), properties.submitIpWindow());
+  }
+
+  /**
+   * Records one public submit and answers 429 past the address limit (#401), or when the address
+   * already got too many "already applied" answers (#1033). Normal submits are not counted by the
+   * second limit, so many people behind one Wi-Fi address can still apply.
+   */
   public void submitted(UUID eventId, String address) {
+    int already = limiter.count(alreadyAppliedKey(address), properties.submitIpWindow());
+    if (already >= properties.alreadyAppliedIpLimit()) {
+      log.warn(
+          "public submit address over already-applied limit event={} answers={} window={}",
+          eventId,
+          already,
+          properties.submitIpWindow());
+      throw new SceneException(ErrorCode.RATE_LIMITED);
+    }
     int hits =
         limiter.acquire("participant-submit-ip:" + normalize(address), properties.submitIpWindow());
     if (hits > properties.submitIpLimit()) {
@@ -120,6 +162,10 @@ public class ParticipantGuard {
 
   private static String phoneLockKey(UUID eventId, String phoneKey) {
     return "participant-phone:" + eventId + ":" + phoneKey;
+  }
+
+  private static String alreadyAppliedKey(String address) {
+    return "participant-applied-ip:" + normalize(address);
   }
 
   private static String addressKey(String address) {

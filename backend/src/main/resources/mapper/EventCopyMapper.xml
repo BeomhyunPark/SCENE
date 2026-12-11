@@ -39,7 +39,9 @@
       CAST(#{field.presetState} AS jsonb))
   </insert>
 
-  <!-- Items are stored by day, so they fit any start date. Days past the new period are left out. -->
+  <!-- Items are stored by day, so they fit any start date. Days past the new period are left out.
+       Copies restart at version 1, which slot fill reads as "untouched"; an auto item the operator
+       edited (version > 1) is copied as the operator's own so a later setup change cannot delete it. -->
   <insert id="copyScheduleItems">
     INSERT INTO schedule_items (
       id, space_id, event_id, day, start_time, end_time, title, place, description, category,
@@ -47,7 +49,7 @@
       auto_filled)
     SELECT gen_random_uuid(), space_id, #{eventId}, day, start_time, end_time, title, place,
            description, category, audience, slot_id, sort_order, 1, #{actorId}, #{at},
-           #{actorId}, #{at}, auto_filled
+           #{actorId}, #{at}, auto_filled AND version = 1
     FROM schedule_items
     WHERE space_id = #{spaceId} AND event_id = #{sourceEventId} AND day &lt;= #{dayCount}
   </insert>

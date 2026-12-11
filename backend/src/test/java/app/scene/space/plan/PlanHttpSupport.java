@@ -60,6 +60,24 @@ final class PlanHttpSupport {
     return id;
   }
 
+  /** The user becomes the event's OWNER, who may reopen it (DEC-111). */
+  void operate(UUID eventId, UUID userId) {
+    jdbc.update(
+        "INSERT INTO event_users (space_id, event_id, user_id, role) VALUES (?, ?, ?, 'OWNER')",
+        space,
+        eventId,
+        userId);
+  }
+
+  ResultActions reopen(UUID userId, UUID eventId) throws Exception {
+    return mvc.perform(
+        post("/api/v1/operator/events/" + eventId + "/reopen")
+            .cookie(login(userId), new Cookie("XSRF-TOKEN", CSRF))
+            .header("X-XSRF-TOKEN", CSRF)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"expectedLifecycleVersion\":0,\"reason\":\"다시 연다\"}"));
+  }
+
   ResultActions plan(UUID userId) throws Exception {
     return mvc.perform(get("/api/v1/operator/spaces/" + space + "/plan").cookie(login(userId)));
   }
