@@ -34,13 +34,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class ParticipantRoomService {
 
   private final RoomRepository rooms;
-  private final RoomService board;
+  private final RoomFacts board;
   private final ParticipantSettingsRepository settings;
   private final PlacementReveal reveal;
 
   public ParticipantRoomService(
       RoomRepository rooms,
-      RoomService board,
+      RoomFacts board,
       ParticipantSettingsRepository settings,
       PlacementReveal reveal) {
     this.rooms = rooms;
@@ -63,7 +63,7 @@ public class ParticipantRoomService {
     if (!PlacementReveal.seesRoom(reveal.checkedIn(spaceId, eventId, selfId))) {
       return new ParticipantRooms(ParticipantRooms.BEFORE_CHECK_IN, null, scope, false, null, null);
     }
-    RoomService.Context context = board.context(spaceId, eventId);
+    RoomFacts.Context context = board.context(spaceId, eventId);
     boolean notLodging = board.facts(me, context).lodging() == Lodging.NOT_LODGING;
     Optional<RoomPublication> latest = rooms.latestPublication(spaceId, eventId);
     if (latest.isEmpty()) {

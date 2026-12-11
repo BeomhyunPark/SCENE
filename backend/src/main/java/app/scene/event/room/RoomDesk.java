@@ -19,9 +19,9 @@ public class RoomDesk {
 
   private final PublishedRooms published;
   private final RoomRepository rooms;
-  private final RoomService board;
+  private final RoomFacts board;
 
-  public RoomDesk(PublishedRooms published, RoomRepository rooms, RoomService board) {
+  public RoomDesk(PublishedRooms published, RoomRepository rooms, RoomFacts board) {
     this.published = published;
     this.rooms = rooms;
     this.board = board;
@@ -66,8 +66,8 @@ public class RoomDesk {
     PublishedRooms.Placements placements = published.placements(spaceId, eventId);
     Map<UUID, Stay> out = new HashMap<>();
     if (!people.isEmpty()) {
-      RoomService.Context context = board.context(spaceId, eventId);
-      for (RoomService.Facts person : board.facts(people, context)) {
+      RoomFacts.Context context = board.context(spaceId, eventId);
+      for (RoomFacts.Facts person : board.facts(people, context)) {
         UUID id = person.row().participantId();
         out.put(id, new Stay(placements.of(id), person.lodging()));
       }

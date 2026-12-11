@@ -18,7 +18,6 @@ import app.scene.common.web.RequestBodies;
 import app.scene.event.checkin.PlacementReveal;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
-import app.scene.event.form.MealSlots;
 import app.scene.event.group.ActiveParticipant;
 import app.scene.event.group.Group;
 import app.scene.event.group.GroupRepository;
@@ -30,6 +29,8 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
 import app.scene.event.notification.NotificationDraft;
 import app.scene.event.notification.Notifications;
+import app.scene.event.room.RoomFacts.Context;
+import app.scene.event.room.RoomFacts.Facts;
 import app.scene.event.room.RoomSnapshot.SnapshotRoom;
 import app.scene.event.room.RoomViews.Assigned;
 import app.scene.event.room.RoomViews.AutoAssigned;
@@ -49,7 +50,6 @@ import app.scene.event.room.RoomViews.Reviewed;
 import app.scene.event.room.RoomViews.RoomDeleted;
 import app.scene.event.room.RoomViews.RoomState;
 import app.scene.event.room.RoomViews.RoomWritten;
-import app.scene.event.room.RoomViews.Warning;
 import app.scene.event.room.RoomViews.Withdrawn;
 import java.time.Clock;
 import java.time.Instant;
@@ -99,7 +99,7 @@ public class RoomService {
   private final EventRepository events;
   private final RoomRepository rooms;
   private final GroupRepository groups;
-  private final GroupService groupBoard;
+  private final RoomFacts roomFacts;
   private final RoomAccess access;
   private final AuditLogRepository auditLogs;
   private final ParticipantFeedVersions feedVersions;
@@ -113,7 +113,7 @@ public class RoomService {
       EventRepository events,
       RoomRepository rooms,
       GroupRepository groups,
-      GroupService groupBoard,
+      RoomFacts roomFacts,
       RoomAccess access,
       AuditLogRepository auditLogs,
       ParticipantFeedVersions feedVersions,
@@ -125,7 +125,7 @@ public class RoomService {
     this.events = events;
     this.rooms = rooms;
     this.groups = groups;
-    this.groupBoard = groupBoard;
+    this.roomFacts = roomFacts;
     this.access = access;
     this.auditLogs = auditLogs;
     this.feedVersions = feedVersions;
@@ -149,9 +149,9 @@ public class RoomService {
         events
             .find(spaceId, eventId)
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
-    Context context = context(spaceId, eventId);
+    Context context = roomFacts.context(spaceId, eventId);
     List<RoomRow> list = rooms.rooms(spaceId, eventId);
-    List<Facts> people = facts(rooms.people(spaceId, eventId), context);
+    List<Facts> people = roomFacts.facts(rooms.people(spaceId, eventId), context);
     List<Facts> active = people.stream().filter(f -> f.row().submitted()).toList();
     Optional<RoomPublication> latest = rooms.latestPublication(spaceId, eventId);
     RoomSnapshot snapshot = latest.map(RoomPublication::snapshot).orElse(RoomSnapshot.EMPTY);
@@ -226,7 +226,7 @@ public class RoomService {
     return new Board(
         event.lifecycleStatus(),
         rooms.boardVersion(spaceId, eventId),
-        boardRooms(list, active, context),
+        roomFacts.boardRooms(list, active, context),
         participants,
         withdrawn,
         publication,
@@ -251,9 +251,9 @@ public class RoomService {
     if (latest.isEmpty()) {
       return new Published(null, List.of(), List.of());
     }
-    Context context = context(spaceId, eventId);
+    Context context = roomFacts.context(spaceId, eventId);
     Map<UUID, Facts> active = new LinkedHashMap<>();
-    for (Facts person : facts(rooms.people(spaceId, eventId), context)) {
+    for (Facts person : roomFacts.facts(rooms.people(spaceId, eventId), context)) {
       if (person.row().submitted()) {
         active.put(person.row().participantId(), person);
       }
@@ -437,9 +437,9 @@ public class RoomService {
     for (Change change : changes) {
       ids.add(change.participantId());
     }
-    Context context = context(spaceId, eventId);
+    Context context = roomFacts.context(spaceId, eventId);
     Map<UUID, Facts> current = new HashMap<>();
-    for (Facts person : facts(rooms.people(spaceId, eventId, ids), context)) {
+    for (Facts person : roomFacts.facts(rooms.people(spaceId, eventId, ids), context)) {
       current.put(person.row().participantId(), person);
     }
     if (current.size() != ids.size()) {
@@ -531,11 +531,11 @@ public class RoomService {
     }
     long boardVersion = rooms.bumpBoardVersion(spaceId, eventId, at);
     List<Facts> active =
-        facts(rooms.people(spaceId, eventId), context).stream()
+        roomFacts.facts(rooms.people(spaceId, eventId), context).stream()
             .filter(f -> f.row().submitted())
             .toList();
     List<RoomState> states = new ArrayList<>();
-    for (BoardRoom room : boardRooms(list, active, context)) {
+    for (BoardRoom room : roomFacts.boardRooms(list, active, context)) {
       if (touched.contains(room.roomId())) {
         states.add(new RoomState(room.roomId(), room.memberCount(), room.warnings()));
       }
@@ -570,9 +570,9 @@ public class RoomService {
           ErrorCode.CONCURRENT_MODIFICATION, Map.of("boardVersion", boardVersion));
     }
 
-    Context context = context(spaceId, eventId);
+    Context context = roomFacts.context(spaceId, eventId);
     List<Facts> active =
-        facts(rooms.people(spaceId, eventId), context).stream()
+        roomFacts.facts(rooms.people(spaceId, eventId), context).stream()
             .filter(f -> f.row().submitted())
             .toList();
     Map<UUID, UUID> groupOf = new HashMap<>();
@@ -745,8 +745,8 @@ public class RoomService {
     }
     access.lockWritable(spaceId, eventId);
 
-    Context context = context(spaceId, eventId);
-    List<Facts> people = facts(rooms.people(spaceId, eventId, ids), context);
+    Context context = roomFacts.context(spaceId, eventId);
+    List<Facts> people = roomFacts.facts(rooms.people(spaceId, eventId, ids), context);
     if (people.size() != ids.size()) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
@@ -842,10 +842,10 @@ public class RoomService {
       throw new SceneException(
           ErrorCode.CONCURRENT_MODIFICATION, Map.of("boardVersion", boardVersion));
     }
-    Context context = context(spaceId, eventId);
+    Context context = roomFacts.context(spaceId, eventId);
     List<RoomRow> list = rooms.rooms(spaceId, eventId);
     List<Facts> active =
-        facts(rooms.people(spaceId, eventId), context).stream()
+        roomFacts.facts(rooms.people(spaceId, eventId), context).stream()
             .filter(f -> f.row().submitted())
             .toList();
     Optional<RoomPublication> latest = rooms.latestPublication(spaceId, eventId);
@@ -863,7 +863,7 @@ public class RoomService {
           counts.unassigned(),
           counts.notLodgingAssigned(),
           0,
-          roomsWithWarnings(list, active, context),
+          roomFacts.roomsWithWarnings(list, active, context),
           0);
     }
     if ((counts.unassigned() > 0 && !confirmUnassigned)
@@ -902,7 +902,7 @@ public class RoomService {
     feedVersions.bump(spaceId, eventId, FeedArea.ROOMS);
     long notified =
         notify ? notifyParticipants(spaceId, eventId, active, latest.isPresent(), before, next) : 0;
-    long warned = roomsWithWarnings(list, active, context);
+    long warned = roomFacts.roomsWithWarnings(list, active, context);
     Map<String, Object> detail = new LinkedHashMap<>();
     detail.put("publicationId", publicationId.toString());
     detail.put("boardVersion", boardVersion);
@@ -1034,82 +1034,6 @@ public class RoomService {
 
   // ---- shared facts ----
 
-  /** The event's setup, slot days and GENDER option labels, read once per request. */
-  record Context(JsonNode setup, List<MealSlots.Day> days, Map<String, String> genderLabels) {
-
-    Gender gender(String optionId) {
-      return optionId == null ? null : new Gender(optionId, genderLabels.get(optionId));
-    }
-
-    String genderLabel(String optionId) {
-      return optionId == null ? null : genderLabels.get(optionId);
-    }
-  }
-
-  Context context(UUID spaceId, UUID eventId) {
-    JsonNode setup = groupBoard.setup(spaceId, eventId);
-    List<MealSlots.Day> days = groupBoard.slotDays(spaceId, eventId, setup);
-    Map<String, String> labels = new HashMap<>();
-    String config = rooms.genderConfig(spaceId, eventId);
-    JsonNode options = config == null ? null : json.readTree(config).get("options");
-    if (options != null && options.isArray()) {
-      for (JsonNode option : options) {
-        if (option.path("optionId").isString() && option.path("label").isString()) {
-          labels.put(option.get("optionId").asString(), option.get("label").asString());
-        }
-      }
-    }
-    return new Context(setup, days, labels);
-  }
-
-  /**
-   * What the room rules read of one participant. {@code genderId} is the chosen GENDER option only
-   * while it is shown (null is "no gender"). {@code nights} and {@code lodging} come from {@link
-   * MealSlots#lodgingNights}, the rule the summary and the group leader view use.
-   */
-  record Facts(
-      PersonRow row,
-      String attendance,
-      List<String> slotIds,
-      List<Integer> nights,
-      Lodging lodging,
-      String genderId) {}
-
-  List<Facts> facts(List<PersonRow> rows, Context context) {
-    List<Facts> out = new ArrayList<>();
-    for (PersonRow row : rows) {
-      out.add(facts(row, context));
-    }
-    return out;
-  }
-
-  Facts facts(PersonRow row, Context context) {
-    String attendance = GroupService.attendance(row.attendanceAsked(), row.attendanceOptionId());
-    MealSlots.Answers slots =
-        new MealSlots.Answers(
-            tree(row.mealsAnswer()), tree(row.arrivalAnswer()), tree(row.departureAnswer()));
-    List<String> slotIds =
-        context.days().isEmpty()
-            ? null
-            : MealSlots.attended(context.setup(), context.days(), attendance, slots);
-    List<Integer> nights =
-        row.submitted()
-            ? MealSlots.lodgingNights(
-                context.setup(),
-                attendance,
-                slots,
-                new MealSlots.LodgingAnswers(
-                    row.lodgingAsked(), tree(row.lodgingAnswer()), tree(row.noLodgingAnswer())))
-            : null;
-    return new Facts(
-        row,
-        attendance,
-        slotIds,
-        nights,
-        Lodging.of(nights),
-        row.genderShown() ? row.genderOptionId() : null);
-  }
-
   /**
    * The basis stored with an assignment (api.md "숙소", DEC-085 Follow-up): the gender option,
    * lodging nights and attended slots at assignment time, for A11's "review again". No name or
@@ -1123,79 +1047,14 @@ public class RoomService {
     return json.writeValueAsString(basis);
   }
 
-  /** Rooms in board order with active member counts and warnings. */
-  List<BoardRoom> boardRooms(List<RoomRow> list, List<Facts> active, Context context) {
-    Map<UUID, List<Facts>> byRoom = new HashMap<>();
-    for (Facts person : active) {
-      if (person.row().roomId() != null) {
-        byRoom.computeIfAbsent(person.row().roomId(), id -> new ArrayList<>()).add(person);
-      }
-    }
-    List<BoardRoom> out = new ArrayList<>();
-    for (RoomRow room : list) {
-      List<Facts> members = byRoom.getOrDefault(room.roomId(), List.of());
-      out.add(
-          new BoardRoom(
-              room.roomId(),
-              room.name(),
-              room.locationNote(),
-              room.capacity(),
-              context.gender(room.genderOptionId()),
-              room.sortOrder(),
-              room.version(),
-              members.size(),
-              warnings(room, members)));
-    }
-    return out;
-  }
-
-  private long roomsWithWarnings(List<RoomRow> list, List<Facts> active, Context context) {
-    return boardRooms(list, active, context).stream().filter(r -> !r.warnings().isEmpty()).count();
-  }
-
   private BoardRoom boardRoom(UUID spaceId, UUID eventId, UUID roomId) {
-    Context context = context(spaceId, eventId);
+    Context context = roomFacts.context(spaceId, eventId);
     RoomRow room = rooms.find(spaceId, eventId, roomId).orElseThrow();
     List<Facts> active =
-        facts(rooms.people(spaceId, eventId), context).stream()
+        roomFacts.facts(rooms.people(spaceId, eventId), context).stream()
             .filter(f -> f.row().submitted() && roomId.equals(f.row().roomId()))
             .toList();
-    return boardRooms(List.of(room), active, context).get(0);
-  }
-
-  /** Room-contract §4. Members are the room's active members by name, then id. */
-  static List<Warning> warnings(RoomRow room, List<Facts> members) {
-    List<Warning> out = new ArrayList<>();
-    if (room.capacity() != null && members.size() > room.capacity()) {
-      out.add(new Warning(Warning.OVER_CAPACITY, (long) members.size(), room.capacity(), null));
-    }
-    if (room.genderOptionId() != null) {
-      List<UUID> mismatch = new ArrayList<>();
-      List<UUID> unknown = new ArrayList<>();
-      for (Facts person : members) {
-        if (person.genderId() == null) {
-          unknown.add(person.row().participantId());
-        } else if (!person.genderId().equals(room.genderOptionId())) {
-          mismatch.add(person.row().participantId());
-        }
-      }
-      if (!mismatch.isEmpty()) {
-        out.add(new Warning(Warning.GENDER_MISMATCH, null, null, mismatch));
-      }
-      if (!unknown.isEmpty()) {
-        out.add(new Warning(Warning.GENDER_UNKNOWN, null, null, unknown));
-      }
-    }
-    List<UUID> notLodging = new ArrayList<>();
-    for (Facts person : members) {
-      if (person.lodging() == Lodging.NOT_LODGING) {
-        notLodging.add(person.row().participantId());
-      }
-    }
-    if (!notLodging.isEmpty()) {
-      out.add(new Warning(Warning.NOT_LODGING, null, null, notLodging));
-    }
-    return out;
+    return roomFacts.boardRooms(List.of(room), active, context).get(0);
   }
 
   /** Counts of the board's {@code publication} over active participants. */
@@ -1297,10 +1156,6 @@ public class RoomService {
 
   private Instant now() {
     return clock.instant().truncatedTo(ChronoUnit.MICROS);
-  }
-
-  private JsonNode tree(String text) {
-    return text == null ? null : json.readTree(text);
   }
 
   /** Plain text of 0–100 characters; blank is stored as null. */
