@@ -973,7 +973,7 @@ function Board({
               eventId={eventId}
             />
           ) : null}
-          {/* 같은 조 피하기 (DEC-124): nothing at all unless the operator holds GROUP_SEPARATION_MANAGE. */}
+          {/* 같은 조 피하기 (DEC-125): nothing at all unless the operator holds GROUP_SEPARATION_MANAGE. */}
           <GroupSeparations eventId={eventId} board={board} />
           <Filters filters={filters} options={options} onChange={setFilters} />
           {pool.length === 0 ? (
@@ -1284,7 +1284,7 @@ function NamePill({
 
 /** 조장 · 부조장 (DEC-112): a fixed badge, set only in 조장 정하기. Nothing for other members. */
 /** `compact` (조 카드 줄): one letter, 장 or 부, so the name keeps its room; the whole word stays for screen readers and the tooltip. */
-/** The role badge, then the holder-only 같은 조 피하기 mark (DEC-124), which renders nothing for anyone else. */
+/** The role badge, then the holder-only 같은 조 피하기 mark (DEC-125), which renders nothing for anyone else. */
 function RoleBadge(props: { person: BoardParticipant; compact?: boolean }) {
   return (
     <>

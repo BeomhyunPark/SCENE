@@ -117,7 +117,7 @@ class DistributionTest {
     return out;
   }
 
-  // DEC-124: pairs kept apart.
+  // DEC-125: pairs kept apart.
 
   private static List<Distribution.Slot> emptySlots(int count) {
     List<Distribution.Slot> slots = new ArrayList<>();

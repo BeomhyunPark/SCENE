@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
  * DATA_RETENTION_MANAGE} key are absent, so a request that names them is an unknown key. Role
  * defaults live in {@link RoleDefaults}, not in a permissions table. A key added here is held by
  * OWNER and, unless {@link #ownerOnly()} or {@link #grantOnly()} names it, by MANAGER by default
- * (DEC-079 Follow-up 2026-11-20, DEC-124).
+ * (DEC-079 Follow-up 2026-11-20, DEC-125).
  */
 public enum Permission {
   EVENT_UPDATE,
@@ -42,7 +42,7 @@ public enum Permission {
   EVENT_READ,
   EVENT_LIFECYCLE,
   EVENT_USER_MANAGE,
-  /** 같은 조 피하기 (DEC-124): see and change the pairs auto assignment keeps apart. */
+  /** 같은 조 피하기 (DEC-125): see and change the pairs auto assignment keeps apart. */
   GROUP_SEPARATION_MANAGE;
 
   private static final Map<String, Permission> BY_NAME =
@@ -68,7 +68,7 @@ public enum Permission {
 
   /**
    * Keys OWNER holds by default and every other operator only through the OWNER's personal GRANT
-   * (DEC-124). Unlike {@link #ownerOnly()} they can be granted; unlike other keys they are not in
+   * (DEC-125). Unlike {@link #ownerOnly()} they can be granted; unlike other keys they are not in
    * MANAGER's defaults.
    */
   public boolean grantOnly() {

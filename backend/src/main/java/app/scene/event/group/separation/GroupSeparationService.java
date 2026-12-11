@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /**
- * 같은 조 피하기 (DEC-124, api.md "같은 조 피하기"). Reads and writes need effective {@code
+ * 같은 조 피하기 (DEC-125, api.md "같은 조 피하기"). Reads and writes need effective {@code
  * GROUP_SEPARATION_MANAGE}: the event OWNER by default, anyone else only through the OWNER's
  * personal GRANT. Writes also need a writable event. Order: 404 → 403 → 400 → 409 state → 404
  * person → 409 pair. Nothing here writes audit, history or a log line: a pair never leaves the
@@ -119,7 +119,7 @@ public class GroupSeparationService {
   }
 
   /**
-   * Every stored pair of the event, for auto assignment whoever runs it (DEC-124 §2): the pairs are
+   * Every stored pair of the event, for auto assignment whoever runs it (DEC-125 §2): the pairs are
    * kept apart for every operator, and only a holder of the key is told about them.
    */
   @Transactional(readOnly = true)
@@ -132,7 +132,7 @@ public class GroupSeparationService {
   }
 
   /**
-   * Whether the two are a stored pair (DEC-124 §2-1), for the leader and deputy check of 조장 정하기.
+   * Whether the two are a stored pair (DEC-125 §2-1), for the leader and deputy check of 조장 정하기.
    * The caller tells nobody why it refused.
    */
   @Transactional(readOnly = true)

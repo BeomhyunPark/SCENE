@@ -4,7 +4,7 @@ import { addSeparationRow, listSeparations, removeSeparationRow } from "../group
 import { problem } from "../problem";
 import { currentOperator } from "./session";
 
-/** Shaped like GroupSeparationController (DEC-124). */
+/** Shaped like GroupSeparationController (DEC-125). */
 const base = "/api/v1/operator/events/:eventId/group-separations";
 
 function failed(value: unknown): value is { status: number; code: string } {

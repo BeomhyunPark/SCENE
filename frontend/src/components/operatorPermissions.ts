@@ -20,7 +20,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     title: "현장 운영",
     items: [
       { key: "GROUP_WRITE", label: "조 편성", hint: "편성판에서 조를 짜고 공개해요" },
-      // DEC-124: OWNER only by default; another operator gets it only when the OWNER turns it on here.
+      // DEC-125: OWNER only by default; another operator gets it only when the OWNER turns it on here.
       { key: "GROUP_SEPARATION_MANAGE", label: "같은 조 피하기", hint: "자동 편성에서 다른 조로 나눌 두 사람을 보고 정해요" },
       { key: "ROOM_WRITE", label: "숙소 배정", hint: "숙소 화면에서 방을 만들고 배정·공개해요" },
       { key: "RIDE_WRITE", label: "차량 배정", hint: "차량 화면에서 차량을 만들고 배정·공개해요" },
@@ -46,7 +46,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
 
 /**
  * What each role does by default, in one line (DEC-079 Follow-up 2026-11-20). MANAGER has every key
- * but the OWNER-only ones and the grant-only 같은 조 피하기 (DEC-124); STAFF checks in and reads. The editor itself draws from the server's
+ * but the OWNER-only ones and the grant-only 같은 조 피하기 (DEC-125); STAFF checks in and reads. The editor itself draws from the server's
  * roleDefaults, so this text is only the summary shown where a role is picked.
  */
 export const ROLE_SUMMARY: Record<"MANAGER" | "STAFF", string> = {

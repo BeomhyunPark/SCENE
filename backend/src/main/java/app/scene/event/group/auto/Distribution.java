@@ -15,7 +15,7 @@ import java.util.Set;
  * The code side of auto assignment (DEC-103 §5–§7): checking the model's answer, evening out group
  * sizes, and the rule distribution used when the model is not. Groups are indexes in board order;
  * {@code fixed} holds the people already in each group (leader and members), who never move. Pairs
- * kept apart (DEC-124, {@link Apart}) come before every balance: the rule distribution avoids them,
+ * kept apart (DEC-125, {@link Apart}) come before every balance: the rule distribution avoids them,
  * {@link #repair} moves people out of a clash in the model's answer, and {@link #balance} never
  * evens sizes by making a clash.
  */
@@ -27,7 +27,7 @@ final class Distribution {
   record Slot(List<Person> fixed) {}
 
   /**
-   * Pairs kept apart (DEC-124) in request numbers: {@code people} links two numbers placed in this
+   * Pairs kept apart (DEC-125) in request numbers: {@code people} links two numbers placed in this
    * run (both ways), {@code groups} holds the group indexes a number should avoid because the other
    * of its pair is already fixed there, and {@code never} the indexes it must never take because
    * the other is that group's leader or deputy (§2-1). A {@code never} clash weighs {@link #NEVER},
@@ -138,7 +138,7 @@ final class Distribution {
 
   /**
    * Rule distribution (§7): people ordered by gender, then cohort, each go to the group with the
-   * fewest of their pairs kept apart (DEC-124), then the fewest people, then the fewest of their
+   * fewest of their pairs kept apart (DEC-125), then the fewest people, then the fewest of their
    * gender, then of their cohort, then the earliest.
    */
   static Map<String, Integer> rule(List<Slot> slots, List<Person> people, Apart apart) {
@@ -179,7 +179,7 @@ final class Distribution {
 
   /**
    * Moves people placed in this run out of a group where one of their pairs kept apart is
-   * (DEC-124), to the group with the fewest clashes for them, then the fewest people, then the
+   * (DEC-125), to the group with the fewest clashes for them, then the fewest people, then the
    * fewest of their gender, then the earliest. A person stays when no group has fewer clashes.
    * Returns a new map.
    */
@@ -241,7 +241,7 @@ final class Distribution {
    * Evens out group sizes (§6): while the largest and smallest group differ by more than one, a
    * person placed in this run moves from the largest group that has one to the smallest group,
    * choosing whose gender, then cohort, the target has least of. A move never gives the mover more
-   * clashes with their pairs kept apart (DEC-124) than they had; when no such move is left the
+   * clashes with their pairs kept apart (DEC-125) than they had; when no such move is left the
    * sizes stay as they are, so a pair can leave a difference of more than one. Returns a new map.
    */
   static Map<String, Integer> balance(
@@ -276,7 +276,7 @@ final class Distribution {
           sources.add(i);
         }
       }
-      // Largest first; earliest among equals, as the first largest was before DEC-124.
+      // Largest first; earliest among equals, as the first largest was before DEC-125.
       sources.sort(Comparator.comparing((Integer i) -> -members.get(i).size()));
       Person mover = null;
       int source = -1;

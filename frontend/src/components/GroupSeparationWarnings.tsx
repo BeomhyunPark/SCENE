@@ -9,7 +9,7 @@ import { participantLabel } from "./participantLabel";
 import "./GroupSeparations.css";
 
 /**
- * 같은 조 피하기 warnings on the board (DEC-124 결정 대기 3): only for an operator with GROUP_SEPARATION_MANAGE.
+ * 같은 조 피하기 warnings on the board (DEC-125 결정 대기 3): only for an operator with GROUP_SEPARATION_MANAGE.
  * Pairs come from the holder-only list; whether a pair shares a group is read from the board itself, so a move
  * shows at once. For everyone else the provider asks nothing and every chip and mark renders nothing.
  */

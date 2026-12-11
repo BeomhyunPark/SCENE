@@ -31,7 +31,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 같은 조 피하기 (DEC-124, api.md "같은 조 피하기"): who may see and change pairs, that nobody else gets a
+ * 같은 조 피하기 (DEC-125, api.md "같은 조 피하기"): who may see and change pairs, that nobody else gets a
  * trace of them, that manual moves ignore them, that auto assignment keeps them apart, and that a
  * withdraw drops them.
  */
@@ -156,7 +156,7 @@ class GroupSeparationHttpIT {
     expect(write(post(path(w)), w.owner, pair(people.get(0), people.get(1))), 201);
     expect(write(post(path(w)), w.owner, pair(people.get(2), leaders.get(0))), 201);
     expect(write(post(path(w)), w.owner, pair(people.get(2), leaders.get(1))), 201);
-    // Paired with every leader: no group is open to them, so they stay unassigned (DEC-124 §2-1).
+    // Paired with every leader: no group is open to them, so they stay unassigned (DEC-125 §2-1).
     for (UUID leader : leaders) {
       expect(write(post(path(w)), w.owner, pair(people.get(3), leader)), 201);
     }
@@ -171,7 +171,7 @@ class GroupSeparationHttpIT {
   }
 
   /**
-   * DEC-124 §2-1: a holder of the key cannot make a pair leader and deputy of one group; anyone
+   * DEC-125 §2-1: a holder of the key cannot make a pair leader and deputy of one group; anyone
    * else saves exactly as without pairs.
    */
   @Test

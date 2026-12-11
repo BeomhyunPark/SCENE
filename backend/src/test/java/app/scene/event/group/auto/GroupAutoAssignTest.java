@@ -239,7 +239,7 @@ class GroupAutoAssignTest {
         .isFalse();
   }
 
-  // DEC-124: pairs kept apart.
+  // DEC-125: pairs kept apart.
 
   /** People 3 and 4 (both unassigned) are a pair; person 5 is paired with group 1's leader. */
   private void pairs() {
@@ -329,7 +329,7 @@ class GroupAutoAssignTest {
     assertThat(run(true, 7).apartTogether()).isZero();
   }
 
-  /** DEC-124 §2-1: the pair of a leader or deputy never joins that group, whatever the answer. */
+  /** DEC-125 §2-1: the pair of a leader or deputy never joins that group, whatever the answer. */
   @Test
   void nobodyJoinsAGroupLedByTheirPair() {
     // Person 3 with group 1's leader; the model puts everyone in group 1.

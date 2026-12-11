@@ -7,7 +7,7 @@ import java.util.Set;
  * Role to permission-set mapping (DEC-079, Follow-up 2026-11-20). OWNER holds the whole event set.
  * MANAGER holds the whole event set minus the OWNER-only keys ({@link Permission#ownerOnly()}:
  * {@link Permission#EVENT_LIFECYCLE} and {@link Permission#EVENT_USER_MANAGE}) and the grant-only
- * keys ({@link Permission#grantOnly()}, DEC-124), so a key added to {@link Permission} later
+ * keys ({@link Permission#grantOnly()}, DEC-125), so a key added to {@link Permission} later
  * reaches MANAGER by default too unless it is named there. A grant-only key reaches MANAGER and
  * STAFF only through the OWNER's personal GRANT. STAFF keeps {@link Permission#EVENT_READ} and
  * {@link Permission#CHECKIN_WRITE} (DEC-071); every other key reaches STAFF only through a personal

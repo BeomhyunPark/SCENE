@@ -2,7 +2,7 @@ import { boardView } from "./groupStore";
 import { permissionsFor } from "./taskStore";
 
 /**
- * 같은 조 피하기 (DEC-124), shaped like GroupSeparationService: GROUP_SEPARATION_MANAGE for every read and
+ * 같은 조 피하기 (DEC-125), shaped like GroupSeparationService: GROUP_SEPARATION_MANAGE for every read and
  * write, no reason stored, one row per unordered pair. Pairs whose people are not on the board (withdrawn) are
  * left out of reads, like the server's SUBMITTED filter.
  */
@@ -88,7 +88,7 @@ export function separationPairs(eventId: string): [string, string][] {
 }
 
 /**
- * DEC-124 §2-1, like GroupService.leaders: the leader and deputy the request would leave on the group may not be
+ * DEC-125 §2-1, like GroupService.leaders: the leader and deputy the request would leave on the group may not be
  * a stored pair. Without deputyIds the group's current deputy stays.
  */
 export function leaderPairRefused(eventId: string, groupId: string, body: unknown): boolean {

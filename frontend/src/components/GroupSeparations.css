@@ -1,4 +1,4 @@
-/* 같은 조 피하기 (DEC-124): pair list, then search and a checklist to pick two people. */
+/* 같은 조 피하기 (DEC-125): pair list, then search and a checklist to pick two people. */
 .separation-sheet {
   display: flex;
   flex-direction: column;
@@ -128,7 +128,7 @@
   align-self: flex-start;
 }
 
-/* Board warnings for holders only (DEC-124). */
+/* Board warnings for holders only (DEC-125). */
 .separation-chip {
   display: inline-flex;
   align-items: center;

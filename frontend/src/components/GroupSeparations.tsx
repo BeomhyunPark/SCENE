@@ -15,7 +15,7 @@ import "./GroupSeparations.css";
 type Line = { tone: "success" | "error"; text: string };
 
 /**
- * 같은 조 피하기 (DEC-124). Only an operator with GROUP_SEPARATION_MANAGE (the event OWNER, or someone the
+ * 같은 조 피하기 (DEC-125). Only an operator with GROUP_SEPARATION_MANAGE (the event OWNER, or someone the
  * OWNER granted it) gets the button; for everyone else this renders nothing and asks the server nothing, so no
  * pair, count or request shows on their board. The dialog lists each pair with where both are now, removes a
  * pair, and adds one from two people picked on the board. Manual moves on the board never look at pairs.

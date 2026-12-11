@@ -275,7 +275,7 @@ public class ApplicationWithdrawalService {
   /**
    * The side effects of a withdraw, the same for an operator and the participant (DEC-084 §4, §10):
    * the status flip, the group, room and vehicle assignments with a {@code WITHDRAWN} history row
-   * each, the person's pairs kept apart in groups (DEC-124, no history), every session of the
+   * each, the person's pairs kept apart in groups (DEC-125, no history), every session of the
    * participant, the optional unusable number, and the history row with the event. The caller holds
    * the event lock and the participant lock, and has checked the row is {@code SUBMITTED}. Returns
    * the removed group assignment.
