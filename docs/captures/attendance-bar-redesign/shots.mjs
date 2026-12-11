@@ -1,0 +1,92 @@
+// 참석 막대 재디자인 전후 캡처. Vite + VITE_API_MOCK=1 목업 캡처이며 실제 서버 클릭 검증이 아니다.
+// 사용: node shots.mjs <appUrl> <outDir> <before|after>
+import { createRequire } from "node:module";
+import { mkdirSync } from "node:fs";
+const require = createRequire(import.meta.url);
+let pw;
+try { pw = require("playwright"); } catch { pw = require("/opt/node-tools/node_modules/playwright/index.js"); }
+const [APP, outDir, tag] = process.argv.slice(2);
+mkdirSync(outDir, { recursive: true });
+const EVENT = "00000000-0000-4000-8000-000000000020";
+const OWNER = "00000000-0000-4000-8000-000000000001";
+const browser = await pw.chromium.launch();
+const scheme = process.env.SCHEME || "light"; // SCHEME=dark: 다크 토큰으로 전체 화면만 찍는다.
+
+async function open(width, height) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: "ko-KR", timezoneId: "Asia/Seoul", });
+  await ctx.addCookies([{ name: "XSRF-TOKEN", value: "dev-csrf", url: APP }]);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => console.log("ERR", e.message));
+  // 60명·8개 조 목업(?mockGroups)을 열고, 40명을 조마다 5명씩 넣는다(부분 참석이 조 1~5에 한 명씩 들어간다).
+  // 전체 참석인 사람은 모든 칸을 고른 것으로 맞춘다(목업 기본값은 집회 칸만이라 실제와 다르다).
+  await page.goto(`${APP}/login?mockGroups=60&mockGroupCount=8`);
+  await page.waitForFunction(() => window.sceneMock?.groups);
+  await page.evaluate(async ({ EVENT, OWNER }) => {
+    window.sceneMock.operator.setLifecycle(EVENT, "ACTIVE", 2);
+    const g = window.sceneMock.groups;
+    const board = g.readBoard(EVENT, OWNER);
+    const all = g.boardSlotsOf(EVENT).map((s) => s.slotId);
+    const people = [...board.participants].sort((a, b) => a.participantId.localeCompare(b.participantId));
+    people.forEach((p, i) => {
+      if (p.attendance === "FULL") g.setChosenSlots(EVENT, p.participantId, all);
+      if (i < 40) g.moveAsOtherOperator(EVENT, p.participantId, board.groups[i % 8].groupId, i < 8);
+    });
+    await fetch("/api/v1/operator/auth/login", { method: "POST", headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": "dev-csrf" }, body: JSON.stringify({ userId: OWNER }) });
+  }, { EVENT, OWNER });
+  await page.evaluate((to) => { history.pushState({}, "", to); dispatchEvent(new PopStateEvent("popstate")); }, `/login?mockGroups=60&mockGroupCount=8&next=/events/${EVENT}`);
+  await page.locator("form button[type=submit]").last().click();
+  await page.waitForURL(/\/events\//);
+  await page.waitForTimeout(800);
+  await page.evaluate((to) => { history.pushState({}, "", to); dispatchEvent(new PopStateEvent("popstate")); }, `/events/${EVENT}/groups`);
+  await page.waitForTimeout(1500);
+  await page.locator(".event-groups__pool-card--card").first().waitFor();
+  return page;
+}
+
+// 한 조 카드 안 막대·날짜 축·시간대별 표의 시작 x와 폭(카드 왼쪽 기준).
+const measureCard = (card) => card.evaluate((c) => {
+  const cl = c.getBoundingClientRect().left;
+  const r = (el) => { const b = el.getBoundingClientRect(); return { x: +(b.left - cl).toFixed(2), w: +b.width.toFixed(2) }; };
+  const rows = [...c.querySelectorAll(".event-groups__member")].map((m) => {
+    const bar = m.querySelector(".event-groups__slot-bar");
+    const cells = bar ? [...bar.children].map((cell) => r(cell)) : [];
+    return { name: m.querySelector(".event-groups__name")?.textContent, bar: bar ? r(bar) : null, firstCell: cells[0], lastCell: cells.at(-1) };
+  });
+  const head = c.querySelector(".event-groups__slot-head");
+  const days = head ? [...head.children].map(r) : [];
+  const ths = [...c.querySelectorAll(".event-groups__headcount-table tbody td")].map(r);
+  return { rows, head: head ? { first: days[0], last: days.at(-1) } : null, headcount: ths.length ? { first: ths[0], last: ths.at(-1) } : null };
+});
+
+const page = await open(1440, 1000);
+// 앱에는 아직 다크 토글이 없다(tokens.css의 [data-theme="dark"]). 다크 캡처는 그 속성을 직접 켠다.
+if (scheme === "dark") { await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; }); await page.waitForTimeout(300); }
+await page.screenshot({ path: `${outDir}/${tag}-screen-1440${scheme === "dark" ? "-dark" : ""}.png`, fullPage: true });
+if (scheme === "dark") { await browser.close(); process.exit(0); }
+const cards = page.locator(".event-groups__card");
+const n = await cards.count();
+let pick = null;
+for (let i = 0; i < n; i++) {
+  const c = cards.nth(i);
+  const k = await c.locator(".event-groups__member").count();
+  const partial = await c.locator(".event-groups__slot-cell--partial").count();
+  if (k >= 5 && partial > 0) { pick = c; break; }
+}
+if (!pick) { console.log("no 5+ partial card; using largest"); pick = cards.first(); }
+await pick.scrollIntoViewIfNeeded();
+await pick.screenshot({ path: `${outDir}/${tag}-card.png` });
+console.log(tag, "card", JSON.stringify(await measureCard(pick), null, 1));
+const allCards = [];
+for (let i = 0; i < n; i++) {
+  const m = await measureCard(cards.nth(i));
+  const bars = m.rows.filter((x) => x.bar);
+  const xs = new Set(bars.map((b) => b.bar.x)), ws = new Set(bars.map((b) => b.bar.w));
+  allCards.push({ i, rows: bars.length, xs: [...xs], ws: [...ws], head: m.head, headcount: m.headcount });
+}
+console.log(tag, "all cards", JSON.stringify(allCards));
+const pool = page.locator(".event-groups__pool").first();
+await pool.scrollIntoViewIfNeeded();
+await pool.screenshot({ path: `${outDir}/${tag}-pool.png` });
+const poolBars = await page.locator(".event-groups__pool-card--card .event-groups__slot-bar").evaluateAll((els) => els.map((e) => +e.getBoundingClientRect().width.toFixed(2)));
+console.log(tag, "pool bar widths", JSON.stringify([...new Set(poolBars)]), poolBars.length);
+await browser.close();
