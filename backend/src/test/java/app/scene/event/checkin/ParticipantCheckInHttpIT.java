@@ -20,6 +20,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import jakarta.servlet.http.Cookie;
+import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -86,10 +87,12 @@ class ParticipantCheckInHttpIT {
     assertThat(body.get("checkedInAt").isNull()).isTrue();
     String code = body.get("code").asString();
     assertThat(code).startsWith("SCENE-CI1.").doesNotContain("=");
+    // The value is the participant id and a signature, 32 bytes, with no room for anything else.
+    // (No "5432" check here: base64 of random bytes can spell a phone tail by chance.)
+    assertThat(Base64.getUrlDecoder().decode(code.substring("SCENE-CI1.".length()))).hasSize(32);
     assertThat(code)
         .doesNotContain(NAME)
         .doesNotContain(PHONE)
-        .doesNotContain("5432")
         .doesNotContain(p.accessKey)
         .doesNotContain(p.token);
     assertThat(first).doesNotContain(NAME).doesNotContain(PHONE).doesNotContain(p.accessKey);

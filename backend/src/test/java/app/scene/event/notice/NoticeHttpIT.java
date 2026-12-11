@@ -18,6 +18,7 @@ import app.scene.event.notice.NoticeFixture.Operator;
 import app.scene.event.notice.NoticeFixture.Person;
 import app.scene.event.notice.NoticeFixture.World;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.StableText;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
@@ -342,7 +343,10 @@ class NoticeHttpIT {
         jdbc.queryForList(
             "SELECT detail FROM audit_logs WHERE event_id = ? AND action LIKE 'NOTICE_%'",
             String.class, w.eventId)) {
-      assertThat(detail).doesNotContain("비밀").doesNotContain("010-1234").doesNotContain("본문");
+      assertThat(StableText.of(detail))
+          .doesNotContain("비밀")
+          .doesNotContain("010-1234")
+          .doesNotContain("본문");
     }
     JsonNode published =
         json.readTree(

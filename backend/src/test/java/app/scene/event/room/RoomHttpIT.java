@@ -15,6 +15,7 @@ import app.scene.common.web.RequestIdFilter;
 import app.scene.support.CheckIns;
 import app.scene.support.ParticipantSessions;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.StableText;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -1021,7 +1022,9 @@ class RoomHttpIT {
         .doesNotContain(other.id.toString())
         .doesNotContain(outside.id.toString())
         .doesNotContain(me.id.toString())
-        .doesNotContain("participantId")
+        .doesNotContain("participantId");
+    // Room ids out first: a UUID can hold "010-" at a group boundary by chance.
+    assertThat(StableText.of(body))
         .doesNotContain("010-")
         .doesNotContain("비밀값")
         .doesNotContain("운영메모")

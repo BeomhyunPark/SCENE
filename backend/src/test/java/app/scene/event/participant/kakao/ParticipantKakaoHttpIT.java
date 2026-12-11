@@ -53,6 +53,13 @@ class ParticipantKakaoHttpIT {
   private static final String CSRF_HEADER = "X-XSRF-TOKEN";
   private static final String CSRF = "csrf-token";
 
+  /**
+   * The member number of the test that checks it shows up nowhere. Not all digits like a real one:
+   * cookies and bodies carry random hex tokens, ids and timestamps, and those can hold a short
+   * number such as 1001 by chance.
+   */
+  private static final String MEMBER = "member-zq1001";
+
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
@@ -94,7 +101,7 @@ class ParticipantKakaoHttpIT {
 
     // The fake consent page, then the callback: no application yet → the form with a ticket.
     mvc.perform(get(kakao.toString())).andExpect(status().isOk());
-    MockHttpServletResponse back = trip(form, "1001");
+    MockHttpServletResponse back = trip(form, MEMBER);
     assertThat(back.getRedirectedUrl())
         .isEqualTo("/apply/" + form.eventId + "/" + form.formId + "?kakao=1");
     assertThat(setCookie(back, KakaoCookies.STATE)).contains("Max-Age=0");
@@ -102,7 +109,7 @@ class ParticipantKakaoHttpIT {
     String ticketHeader = setCookie(back, KakaoCookies.TICKET);
     assertThat(ticketHeader)
         .contains("Path=/api/v1/public", "HttpOnly", "Secure", "SameSite=Lax", "Max-Age=3600")
-        .doesNotContain("1001");
+        .doesNotContain(MEMBER);
     Cookie ticket = cookie(ticketHeader);
 
     // Submit as the Kakao account: no birth date, a session, the ticket cookie cleared.
@@ -120,10 +127,10 @@ class ParticipantKakaoHttpIT {
         jdbc.queryForMap(
             "SELECT kakao_user_id, birth_date_hash, pin_hash FROM participants WHERE id = ?",
             participantId);
-    assertThat(stored.get("kakao_user_id")).isEqualTo("1001");
+    assertThat(stored.get("kakao_user_id")).isEqualTo(MEMBER);
     assertThat(stored.get("birth_date_hash")).isNull();
     assertThat(stored.get("pin_hash")).isNull();
-    assertThat(created.getContentAsString()).doesNotContain("1001", "kakao");
+    assertThat(created.getContentAsString()).doesNotContain(MEMBER, "kakao");
     mvc.perform(get("/api/v1/participant/me").cookie(session))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.name").value("김카카오"));
@@ -132,7 +139,7 @@ class ParticipantKakaoHttpIT {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    assertThat(me).doesNotContain("1001", "kakao");
+    assertThat(me).doesNotContain(MEMBER, "kakao");
 
     // The ticket is used up.
     mvc.perform(submit(form, "김카카오", "010-5100-0001", "\"kakao\":true", ticket))
@@ -140,7 +147,7 @@ class ParticipantKakaoHttpIT {
         .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
 
     // Another day, another browser: the same Kakao goes straight home with a new session.
-    MockHttpServletResponse home = trip(form, "1001");
+    MockHttpServletResponse home = trip(form, MEMBER);
     assertThat(home.getRedirectedUrl()).isEqualTo("/participate/" + form.eventId);
     assertThat(cookieNames(home)).doesNotContain(KakaoCookies.TICKET);
     Cookie second = cookie(setCookie(home, PARTICIPANT_COOKIE));
@@ -156,8 +163,10 @@ class ParticipantKakaoHttpIT {
     // No audit for participant sign-in or apply; nothing from Kakao in the audit.
     assertThat(
             jdbc.queryForObject(
-                "SELECT count(*) FROM audit_logs WHERE event_id = ? AND detail::text LIKE '%1001%'",
-                Integer.class, form.eventId))
+                "SELECT count(*) FROM audit_logs WHERE event_id = ? AND detail::text LIKE ?",
+                Integer.class,
+                form.eventId,
+                "%" + MEMBER + "%"))
         .isZero();
   }
 

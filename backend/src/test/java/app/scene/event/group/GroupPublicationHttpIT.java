@@ -14,6 +14,7 @@ import app.scene.common.web.RequestIdFilter;
 import app.scene.support.CheckIns;
 import app.scene.support.ParticipantSessions;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.StableText;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -353,7 +354,7 @@ class GroupPublicationHttpIT {
     JsonNode second = view.get("groups").get(1);
     assertThat(names(second.get("members"))).containsExactly("바남조장", "사남조원");
     assertThat(view.get("unassigned").size()).isZero();
-    assertThat(view.toString()).doesNotContain("010-").doesNotContain("철회");
+    assertThat(StableText.of(view)).doesNotContain("010-").doesNotContain("철회");
 
     // Withdrawing later ends the member's session (DEC-084 §4).
     w.withdraw(mate.id);
@@ -601,7 +602,8 @@ class GroupPublicationHttpIT {
                   String.class,
                   w.eventId));
       for (String text : List.of(snapshot, audit)) {
-        assertThat(text)
+        // Ids and timestamps out first: either can hold a phone tail by chance.
+        assertThat(StableText.of(text))
             .doesNotContain(name)
             .doesNotContain(phone)
             .doesNotContain("5432")

@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.scene.common.web.RequestIdFilter;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.StableText;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
@@ -108,7 +109,7 @@ class NameTagHttpIT {
     assertThat(items.get(1).get("role").asString()).isEqualTo("LEADER");
     assertThat(items.get(2).get("role").isNull()).isTrue();
     assertThat(items.get(3).get("role").isNull()).isTrue();
-    assertThat(body.toString())
+    assertThat(StableText.of(body))
         .doesNotContain(PHONE)
         .doesNotContain("5432")
         .doesNotContain("바다")

@@ -12,6 +12,7 @@ import app.scene.common.web.RequestIdFilter;
 import app.scene.support.CheckIns;
 import app.scene.support.MovableClock;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.StableText;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -680,7 +681,10 @@ class CheckInHttpIT {
       problem(qr(w.owner, w.eventId, code + "x", "pii-4"), 404, MISSING);
 
       String audit = String.join("\n", auditDetails(w.eventId));
-      assertThat(audit).doesNotContain(NAME).doesNotContain(PHONE).doesNotContain("5432");
+      assertThat(StableText.of(audit))
+          .doesNotContain(NAME)
+          .doesNotContain(PHONE)
+          .doesNotContain("5432");
       assertThat(audit).doesNotContain(code);
       String history =
           String.join(

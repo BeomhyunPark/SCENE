@@ -13,6 +13,7 @@ import app.scene.common.web.RequestIdFilter;
 import app.scene.event.application.ParticipantApplicationService;
 import app.scene.event.participant.ParticipantSelf;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.StableText;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
@@ -399,7 +400,8 @@ class OperatorNotificationHttpIT {
   }
 
   private static void assertNoValues(String text) {
-    assertThat(text)
+    // Ids and timestamps out first: a createdAt of …687656Z holds the phone tail by chance.
+    assertThat(StableText.of(text))
         .doesNotContain("버스", "자가용", "기차", "도보", "택시")
         .doesNotContain(PHONE, "01043218765", "8765")
         .doesNotContain(PIN, "20050316");
