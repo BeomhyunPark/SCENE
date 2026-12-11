@@ -28,15 +28,30 @@ final class Distribution {
 
   /**
    * Pairs kept apart (DEC-123) in request numbers: {@code people} links two numbers placed in this
-   * run (both ways), {@code groups} holds the group indexes a number must avoid because the other
-   * of its pair is already fixed there.
+   * run (both ways), {@code groups} holds the group indexes a number should avoid because the other
+   * of its pair is already fixed there, and {@code never} the indexes it must never take because
+   * the other is that group's leader or deputy (§2-1). A {@code never} clash weighs {@link #NEVER},
+   * more than every other clash together, so no choice below ever takes one while another group is
+   * open; the caller leaves out anyone with no open group.
    */
-  record Apart(Map<String, Set<String>> people, Map<String, Set<Integer>> groups) {
+  record Apart(
+      Map<String, Set<String>> people,
+      Map<String, Set<Integer>> groups,
+      Map<String, Set<Integer>> never) {
 
-    static final Apart NONE = new Apart(Map.of(), Map.of());
+    static final int NEVER = 1_000;
+
+    static final Apart NONE = new Apart(Map.of(), Map.of(), Map.of());
+
+    static Apart of(List<AssignModel.Apart> pairs, List<AssignModel.Away> away) {
+      return of(pairs, away, Map.of());
+    }
 
     /** From the model request's lists; {@code away} groups are 1-based as the model sees them. */
-    static Apart of(List<AssignModel.Apart> pairs, List<AssignModel.Away> away) {
+    static Apart of(
+        List<AssignModel.Apart> pairs,
+        List<AssignModel.Away> away,
+        Map<String, Set<Integer>> never) {
       Map<String, Set<String>> people = new HashMap<>();
       for (AssignModel.Apart pair : pairs) {
         people.computeIfAbsent(pair.first(), key -> new HashSet<>()).add(pair.second());
@@ -46,7 +61,7 @@ final class Distribution {
       for (AssignModel.Away item : away) {
         groups.computeIfAbsent(item.person(), key -> new HashSet<>()).add(item.group() - 1);
       }
-      return new Apart(people, groups);
+      return new Apart(people, groups, never);
     }
 
     /**
@@ -54,6 +69,9 @@ final class Distribution {
      */
     int clashes(String id, int group, Map<String, Integer> placement) {
       int out = groups.getOrDefault(id, Set.of()).contains(group) ? 1 : 0;
+      if (never.getOrDefault(id, Set.of()).contains(group)) {
+        out += NEVER;
+      }
       for (String other : people.getOrDefault(id, Set.of())) {
         Integer at = placement.get(other);
         if (at != null && at == group) {
@@ -168,7 +186,7 @@ final class Distribution {
   static Map<String, Integer> repair(
       List<Slot> slots, List<Person> people, Map<String, Integer> placement, Apart apart) {
     Map<String, Integer> out = new LinkedHashMap<>(placement);
-    if (apart.people().isEmpty() && apart.groups().isEmpty()) {
+    if (apart.people().isEmpty() && apart.groups().isEmpty() && apart.never().isEmpty()) {
       return out;
     }
     Map<String, Person> byId = new HashMap<>();

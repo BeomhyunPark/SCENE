@@ -16,6 +16,13 @@ public interface GroupSeparationMapper {
   int countActive(
       @Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId, @Param("ids") List<UUID> ids);
 
+  /** 1 when the two (either order) are a stored pair, else 0. */
+  int countPair(
+      @Param("spaceId") UUID spaceId,
+      @Param("eventId") UUID eventId,
+      @Param("first") UUID first,
+      @Param("second") UUID second);
+
   int insert(
       @Param("id") UUID id,
       @Param("spaceId") UUID spaceId,

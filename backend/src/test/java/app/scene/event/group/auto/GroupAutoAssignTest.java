@@ -306,22 +306,68 @@ class GroupAutoAssignTest {
   @Test
   void aHolderOfTheKeyIsToldHowManyPairsCouldNotBeKeptApart() throws Exception {
     when(separations.mayManage(actor, event)).thenReturn(true);
-    // Person 5 is paired with every leader: no group is free of a clash.
+    // Four unassigned people, every two of them a pair, and three groups: one pair must share.
     List<GroupSeparationService.Apart> all = new ArrayList<>();
-    for (int i = 0; i < 3; i++) {
-      all.add(
-          new GroupSeparationService.Apart(
-              people.get(i).participantId(), people.get(5).participantId()));
+    for (int i = 3; i < 7; i++) {
+      for (int j = i + 1; j < 7; j++) {
+        all.add(
+            new GroupSeparationService.Apart(
+                people.get(i).participantId(), people.get(j).participantId()));
+      }
     }
     when(separations.pairs(space, event)).thenReturn(all);
-    model.answer = this::evenAnswer;
+    model.answer = this::allInFirst;
     GroupAutoAssign.Result result = run(true, 7);
     assertThat(result.apartTogether()).isEqualTo(1);
-    assertThat(json.writeValueAsString(result)).contains("\"apartTogether\":1");
+    assertThat(result.apartLeft()).isZero();
+    assertThat(json.writeValueAsString(result))
+        .contains("\"apartTogether\":1")
+        .contains("\"apartLeft\":0");
 
     // Without pairs the holder reads 0.
     when(separations.pairs(space, event)).thenReturn(List.of());
     assertThat(run(true, 7).apartTogether()).isZero();
+  }
+
+  /** DEC-123 §2-1: the pair of a leader or deputy never joins that group, whatever the answer. */
+  @Test
+  void nobodyJoinsAGroupLedByTheirPair() {
+    // Person 3 with group 1's leader; the model puts everyone in group 1.
+    when(separations.pairs(space, event))
+        .thenReturn(
+            List.of(
+                new GroupSeparationService.Apart(
+                    people.get(3).participantId(), people.get(0).participantId())));
+    model.answer = this::allInFirst;
+    run(true, 7);
+    assertThat(written().get(people.get(3).participantId())).isNotEqualTo(list.get(0).groupId());
+
+    // And by rule.
+    run(false, 7);
+    assertThat(written().get(people.get(3).participantId())).isNotEqualTo(list.get(0).groupId());
+  }
+
+  @Test
+  void someonePairedWithEveryLeaderStaysUnassignedAndOnlyTheHolderIsTold() throws Exception {
+    List<GroupSeparationService.Apart> all = new ArrayList<>();
+    for (int i = 0; i < 3; i++) {
+      all.add(
+          new GroupSeparationService.Apart(
+              people.get(5).participantId(), people.get(i).participantId()));
+    }
+    when(separations.pairs(space, event)).thenReturn(all);
+    model.answer = this::evenAnswer;
+
+    GroupAutoAssign.Result plain = run(true, 7);
+    assertThat(plain.placed()).isEqualTo(11);
+    assertThat(written()).doesNotContainKey(people.get(5).participantId());
+    assertThat(model.requests.getLast().people()).hasSize(11);
+    assertThat(json.writeValueAsString(plain)).doesNotContain("apart");
+
+    when(separations.mayManage(actor, event)).thenReturn(true);
+    GroupAutoAssign.Result told = run(true, 7);
+    assertThat(told.apartLeft()).isEqualTo(1);
+    assertThat(told.apartTogether()).isZero();
   }
 
   private AssignModel.Reply evenAnswer(AssignModel.Request request) {

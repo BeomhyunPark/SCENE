@@ -45,6 +45,13 @@
       AND <include refid="submitted"><property name="alias" value="p"/></include>
   </select>
 
+  <select id="countPair" resultType="int">
+    SELECT count(*) FROM group_separations
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+      AND ((participant_a = #{first} AND participant_b = #{second})
+        OR (participant_a = #{second} AND participant_b = #{first}))
+  </select>
+
   <insert id="insert">
     INSERT INTO group_separations (id, space_id, event_id, participant_a, participant_b, created_at)
     VALUES (#{id}, #{spaceId}, #{eventId}, #{participantA}, #{participantB}, #{at})

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -155,12 +156,60 @@ class GroupSeparationHttpIT {
     expect(write(post(path(w)), w.owner, pair(people.get(0), people.get(1))), 201);
     expect(write(post(path(w)), w.owner, pair(people.get(2), leaders.get(0))), 201);
     expect(write(post(path(w)), w.owner, pair(people.get(2), leaders.get(1))), 201);
+    // Paired with every leader: no group is open to them, so they stay unassigned (DEC-123 §2-1).
+    for (UUID leader : leaders) {
+      expect(write(post(path(w)), w.owner, pair(people.get(3), leader)), 201);
+    }
 
     JsonNode result = json.readTree(autoAssign(w, w.owner));
-    assertThat(result.get("placed").asInt()).isEqualTo(9);
+    assertThat(result.get("placed").asInt()).isEqualTo(8);
     assertThat(result.get("apartTogether").asInt()).isZero();
+    assertThat(result.get("apartLeft").asInt()).isEqualTo(1);
+    assertThat(groupOf(people.get(3))).isNull();
     assertThat(groupOf(people.get(0))).isNotEqualTo(groupOf(people.get(1)));
     assertThat(groupOf(people.get(2)).toString()).isEqualTo(groups.get(2));
+  }
+
+  /** DEC-123 §2-1: a pair cannot be leader and deputy of one group; the refusal names nobody. */
+  @Test
+  void aPairCannotLeadOneGroupTogether() throws Exception {
+    World w = world();
+    UUID leader = w.participant("가가");
+    UUID member = w.participant("나나");
+    String group = appoint(w, leader).get(0);
+    expect(
+        write(
+            post("/api/v1/operator/events/" + w.eventId + "/group-assignments"),
+            w.owner,
+            "{\"changes\":[" + move(member, group) + "]}"),
+        200);
+    expect(write(post(path(w)), w.owner, pair(leader, member)), 201);
+    int version =
+        jdbc.queryForObject("SELECT version FROM groups WHERE id = ?::uuid", Integer.class, group);
+    String body =
+        mvc.perform(
+                write(
+                    put("/api/v1/operator/events/" + w.eventId + "/groups/" + group + "/leaders"),
+                    w.owner,
+                    "{\"participantIds\":[\""
+                        + leader
+                        + "\"],\"deputyIds\":[\""
+                        + member
+                        + "\"],\"expectedVersion\":"
+                        + version
+                        + "}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+            .andExpect(jsonPath("$.reason").value("NOT_ALLOWED_TOGETHER"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(body).doesNotContain("가가", "나나", "separation", "pair");
+    assertThat(
+            count(
+                "SELECT count(*) FROM group_assignments WHERE participant_id = ? AND deputy",
+                member))
+        .isZero();
   }
 
   @Test

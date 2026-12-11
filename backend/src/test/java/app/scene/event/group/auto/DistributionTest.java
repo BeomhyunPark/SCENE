@@ -189,4 +189,28 @@ class DistributionTest {
     assertThat(plan).containsEntry("P1", 0).containsEntry("P2", 0);
     assertThat(apart.together(plan)).isEqualTo(1);
   }
+
+  @Test
+  void aGroupLedByThePairIsNeverChosenNorMovedInto() {
+    List<Person> people = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      people.add(new Person("P" + (i + 1), "남", null, null, "FULL"));
+    }
+    // P1 must never be in group 0, even though group 0 is empty and the others are not.
+    Distribution.Apart apart =
+        Distribution.Apart.of(List.of(), List.of(), Map.of("P1", java.util.Set.of(0)));
+    List<Distribution.Slot> slots = emptySlots(2);
+    Map<String, Integer> plan = Distribution.rule(slots, people, apart);
+    assertThat(plan.get("P1")).isEqualTo(1);
+    Map<String, Integer> lopsided = new HashMap<>();
+    for (Person person : people) {
+      lopsided.put(person.id(), 1);
+    }
+    lopsided.put("P1", 0);
+    Map<String, Integer> fixed =
+        Distribution.balance(
+            slots, people, Distribution.repair(slots, people, lopsided, apart), apart);
+    assertThat(fixed.get("P1")).isEqualTo(1);
+    assertThat(fixed.values().stream().filter(g -> g == 0).count()).isEqualTo(3);
+  }
 }

@@ -17,10 +17,13 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -58,16 +61,19 @@ public class GroupAutoAssign {
   /**
    * {@code method}: {@code AI}, {@code RULE}, or {@code NONE} when nobody was unassigned. {@code
    * apartTogether}: pairs kept apart that this run left in one group, only for a holder of {@code
-   * GROUP_SEPARATION_MANAGE}; absent from the JSON for everyone else.
+   * GROUP_SEPARATION_MANAGE}; absent from the JSON for everyone else. {@code apartLeft}: people
+   * left unassigned because every group is led or deputy-led by their pair (DEC-123 §2-1), only for
+   * the same holders.
    */
   public record Result(
       int placed,
       String method,
       long boardVersion,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Integer apartTogether) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) Integer apartTogether,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Integer apartLeft) {
 
     Result(int placed, String method, long boardVersion) {
-      this(placed, method, boardVersion, null);
+      this(placed, method, boardVersion, null, null);
     }
   }
 
@@ -122,7 +128,46 @@ public class GroupAutoAssign {
     }
     Integer told = separations.mayManage(actorId, eventId) ? 0 : null;
     if (unassigned.isEmpty()) {
-      return new Result(0, "NONE", board.boardVersion(), told);
+      return new Result(0, "NONE", board.boardVersion(), told, told);
+    }
+
+    // DEC-123 §2-1: someone whose pair leads (or is deputy of) a group never goes there; with no
+    // other group left they stay unassigned. Everyone else's pairs are avoided where possible.
+    Map<UUID, Integer> fixedAt = new HashMap<>();
+    Map<UUID, Integer> leadsAt = new HashMap<>();
+    for (BoardParticipant person : board.participants()) {
+      if (person.groupId() != null) {
+        fixedAt.put(person.participantId(), index.get(person.groupId()));
+        if (person.leader() || person.deputy()) {
+          leadsAt.put(person.participantId(), index.get(person.groupId()));
+        }
+      }
+    }
+    List<GroupSeparationService.Apart> stored = separations.pairs(spaceId, eventId);
+    Map<UUID, Set<Integer>> neverAt = new HashMap<>();
+    for (GroupSeparationService.Apart pair : stored) {
+      if (leadsAt.containsKey(pair.second())) {
+        neverAt
+            .computeIfAbsent(pair.first(), key -> new HashSet<>())
+            .add(leadsAt.get(pair.second()));
+      }
+      if (leadsAt.containsKey(pair.first())) {
+        neverAt
+            .computeIfAbsent(pair.second(), key -> new HashSet<>())
+            .add(leadsAt.get(pair.first()));
+      }
+    }
+    int left = 0;
+    for (Iterator<BoardParticipant> it = unassigned.iterator(); it.hasNext(); ) {
+      Set<Integer> never = neverAt.get(it.next().participantId());
+      if (never != null && never.size() >= list.size()) {
+        it.remove();
+        left++;
+      }
+    }
+    Integer leftTold = told == null ? null : left;
+    if (unassigned.isEmpty()) {
+      return new Result(0, "RULE", board.boardVersion(), told, leftTold);
     }
 
     // Pseudonyms for this request only.
@@ -137,15 +182,9 @@ public class GroupAutoAssign {
       numbers.put(unassigned.get(i).participantId(), id);
       people.add(person(id, unassigned.get(i), cohortCodes));
     }
-    Map<UUID, Integer> fixedAt = new HashMap<>();
-    for (BoardParticipant person : board.participants()) {
-      if (person.groupId() != null) {
-        fixedAt.put(person.participantId(), index.get(person.groupId()));
-      }
-    }
     List<AssignModel.Apart> apartPairs = new ArrayList<>();
     List<AssignModel.Away> away = new ArrayList<>();
-    for (GroupSeparationService.Apart pair : separations.pairs(spaceId, eventId)) {
+    for (GroupSeparationService.Apart pair : stored) {
       String first = numbers.get(pair.first());
       String second = numbers.get(pair.second());
       if (first != null && second != null) {
@@ -156,7 +195,14 @@ public class GroupAutoAssign {
         away.add(new AssignModel.Away(second, fixedAt.get(pair.first()) + 1));
       }
     }
-    Distribution.Apart apart = Distribution.Apart.of(apartPairs, away);
+    Map<String, Set<Integer>> never = new HashMap<>();
+    for (Map.Entry<UUID, Set<Integer>> entry : neverAt.entrySet()) {
+      String number = numbers.get(entry.getKey());
+      if (number != null) {
+        never.put(number, entry.getValue());
+      }
+    }
+    Distribution.Apart apart = Distribution.Apart.of(apartPairs, away, never);
     List<Distribution.Slot> slots = new ArrayList<>();
     List<Team> teams = new ArrayList<>();
     for (int i = 0; i < list.size(); i++) {
@@ -232,7 +278,8 @@ public class GroupAutoAssign {
         written.changed(),
         method,
         written.boardVersion(),
-        told == null ? null : apart.together(plan));
+        told == null ? null : apart.together(plan),
+        leftTold);
   }
 
   /** Cohort text → {@code Y1}… in text order, so the real cohort labels never go out. */
