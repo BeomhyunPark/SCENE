@@ -30,6 +30,7 @@ import { forgetPushOnThisPhone } from "../../pwa/participantPush";
 import { RetryButton } from "../RetryButton";
 import { clearOfflineSnapshot } from "./offlineSnapshot";
 import type { LeaveKind } from "./leaveKind";
+import { sentenceLines } from "../sentenceLines";
 
 type MeNotice = { saved?: boolean; closed?: boolean };
 
@@ -100,7 +101,7 @@ function MyApplication({ onWithdrawn, onSessionLost }: { onWithdrawn: () => void
     if (isApiError(query.error, "RESOURCE_NOT_FOUND")) {
       return (
         <HomeCard title="내 신청">
-          <EmptyNote>신청이 없어요. 신청을 취소했다면 운영진에게 물어봐 주세요.</EmptyNote>
+          <EmptyNote>{sentenceLines("신청이 없어요. 신청을 취소했다면 운영진에게 물어봐 주세요.")}</EmptyNote>
         </HomeCard>
       );
     }
@@ -130,7 +131,7 @@ function MyApplication({ onWithdrawn, onSessionLost }: { onWithdrawn: () => void
       <AnswerList application={data} />
       {submitted ? <p className="participant-card__meta">{submitted} 기준</p> : null}
       {data.acceptingEdits ? null : (
-        <p className="participant-card__meta">지금은 신청을 고치거나 취소할 수 없어요. 운영진에게 말해 주세요.</p>
+        <p className="participant-card__meta">{sentenceLines("지금은 신청을 고치거나 취소할 수 없어요. 운영진에게 말해 주세요.")}</p>
       )}
       {data.acceptingEdits && data.checkedIn ? (
         <p className="participant-card__meta">도착 체크인을 해서 신청 취소는 운영진에게 말해 주세요.</p>
@@ -226,7 +227,7 @@ function WithdrawOwn({
             </DialogAction>
           }
         >
-          <p className="participant-gate__body">취소하면 이 화면에서 나가요. 다시 오게 되면 신청서를 다시 내 주세요.</p>
+          <p className="participant-gate__body">{sentenceLines("취소하면 이 화면에서 나가요. 다시 오게 되면 신청서를 다시 내 주세요.")}</p>
           <div className="participant-gate__field participant-tab__withdraw-reason">
             <label className="participant-gate__label" htmlFor="me-withdraw-reason">
               사유 (선택)
@@ -246,7 +247,7 @@ function WithdrawOwn({
           </div>
           {failure ? (
             <p className="participant-gate__error" role="alert">
-              {failure}
+              {sentenceLines(failure)}
             </p>
           ) : null}
         </ConfirmDialog>
@@ -397,10 +398,10 @@ function EditForm({
       <h1 className="participant-tab__title">신청 고치기</h1>
       {conflict ? (
         <p className="participant-gate__error" role="alert">
-          다른 곳에서 신청이 바뀌었어요. 바뀐 내용을 불러왔으니 확인하고 다시 고쳐 주세요.
+          {sentenceLines("다른 곳에서 신청이 바뀌었어요. 바뀐 내용을 불러왔으니 확인하고 다시 고쳐 주세요.")}
         </p>
       ) : (
-        <p className="participant-gate__body">고칠 답을 바꾸고 저장해 주세요. (필수) 표시는 꼭 답해야 해요.</p>
+        <p className="participant-gate__body">{sentenceLines("고칠 답을 바꾸고 저장해 주세요. (필수) 표시는 꼭 답해야 해요.")}</p>
       )}
       <form
         className="participant-gate__form participant-tab__form"
@@ -435,7 +436,7 @@ function EditForm({
         ) : null}
         {failure ? (
           <p className="participant-gate__error" role="alert">
-            {failure}
+            {sentenceLines(failure)}
           </p>
         ) : null}
         <div className="participant-gate__actions">
@@ -461,7 +462,7 @@ function PhoneLocked({ field, value }: { field: FormField; value: string }) {
       </label>
       <input id={id} className="participant-gate__input" value={value} readOnly aria-describedby={`${id}-locked`} />
       <p id={`${id}-locked`} className="participant-gate__help">
-        전화번호는 고칠 수 없어요. 바꿔야 하면 운영진에게 말해 주세요.
+        {sentenceLines("전화번호는 고칠 수 없어요. 바꿔야 하면 운영진에게 말해 주세요.")}
       </p>
     </div>
   );
@@ -481,7 +482,7 @@ function Logout({ onLeave }: { onLeave: () => void }) {
   });
   return (
     <div className="participant-tab__logout">
-      {failed ? <p className="participant-gate__error">나가지 못했어요. 잠시 후 다시 시도해 주세요.</p> : null}
+      {failed ? <p className="participant-gate__error">{sentenceLines("나가지 못했어요. 잠시 후 다시 시도해 주세요.")}</p> : null}
       <Button
         type="button"
         variant="secondary"

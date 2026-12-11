@@ -19,6 +19,7 @@ import { toAnswerItems } from "./apply/answerModel";
 import { useAnswerDraft } from "./apply/useAnswerDraft";
 import { RetryButton } from "./RetryButton";
 import { formatPeriodTime } from "./registrationPeriod";
+import { sentenceLines } from "./sentenceLines";
 
 export function PublicApply() {
   const { eventId = "", formId = "" } = useParams();
@@ -148,7 +149,7 @@ function ApplyForm({
 
   return (
     <ParticipantFrame title="참가 신청">
-      <p className="participant-gate__body">질문에 답해 주세요. (필수) 표시는 꼭 답해야 해요.</p>
+      <p className="participant-gate__body">{sentenceLines("질문에 답해 주세요. (필수) 표시는 꼭 답해야 해요.")}</p>
       <form
         className="participant-gate__form"
         noValidate
@@ -184,7 +185,7 @@ function ApplyForm({
         {showAll && (firstProblem || birthError) ? (
           <p className="participant-gate__error">답하지 않았거나 확인이 필요한 질문이 있어요.</p>
         ) : null}
-        {failure ? <p className="participant-gate__error">{failure}</p> : null}
+        {failure ? <p className="participant-gate__error">{sentenceLines(failure)}</p> : null}
         {kakaoAgain ? (
           <KakaoButton eventId={eventId} label="카카오로 다시 확인하기" mockTarget={`/apply/${eventId}/${formId}?kakao=1`} />
         ) : (

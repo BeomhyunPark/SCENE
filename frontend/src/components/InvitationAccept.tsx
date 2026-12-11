@@ -32,6 +32,7 @@ import "./InvitationAccept.css";
 import "./PublicHeader.css";
 import { operatorRoleLabel } from "./eventFormat";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 
 const LOGIN_NEXT = "/login?next=/operator/invitations";
 
@@ -530,7 +531,7 @@ function InvitationFrame({
           <h1 className="invitation-accept__title" aria-live="polite" aria-busy={busy || undefined}>
             {title}
           </h1>
-          {body ? <p className="invitation-accept__body">{body}</p> : null}
+          {body ? <p className="invitation-accept__body">{sentenceLines(body)}</p> : null}
           {actions ? <div className="invitation-accept__actions">{actions}</div> : null}
         </section>
       </main>

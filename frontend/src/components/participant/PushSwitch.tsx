@@ -4,6 +4,7 @@ import { deleteParticipantPushSubscription, getParticipantPush } from "../../api
 import { queryKeys } from "../../api/queryKeys";
 import { pushState, turnPushOff, turnPushOn, type PushState } from "../../pwa/participantPush";
 import { Switch } from "../Switch";
+import { sentenceLines } from "../sentenceLines";
 
 /**
  * "알림 받기" on this phone (D7 #582, DEC-098), at the top of 알림함. One switch; a line only when
@@ -59,7 +60,7 @@ export function PushSwitch() {
     <div className="participant-inbox__push">
       <Switch label="알림 받기" aria-label="알림 받기" checked={state === "on"} pending={pending} disabled={state === "blocked"} onChange={(next) => void change(next)} />
       {state === "blocked" ? <p className="participant-inbox__push-note">브라우저 설정에서 이 사이트의 알림을 허용해 주세요.</p> : null}
-      {failed ? <p className="participant-inbox__push-note">알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.</p> : null}
+      {failed ? <p className="participant-inbox__push-note">{sentenceLines("알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.")}</p> : null}
     </div>
   );
 }

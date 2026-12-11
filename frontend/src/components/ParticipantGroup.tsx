@@ -10,6 +10,7 @@ import { participantPath } from "./participant/participantTabs";
 import { BEFORE_CHECK_IN_GROUP } from "./participant/roomText";
 import "./ParticipantGroup.css";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * "내 조" from the latest publication (#303, DEC-072, DEC-083 · F3 #453), laid out after Figma P18 · group ·
@@ -52,7 +53,7 @@ export function ParticipantGroup({
   if (query.isPending) {
     body = <p className="participant-gate__body">내 조를 불러오는 중이에요.</p>;
   } else if (query.isError && !query.data) {
-    body = <p className="participant-gate__body">{errorText(query.error)}</p>;
+    body = <p className="participant-gate__body">{sentenceLines(errorText(query.error))}</p>;
   } else {
     body = <GroupBody eventId={eventId} data={query.data!} name={name} now={now} />;
   }
@@ -64,7 +65,7 @@ export function ParticipantGroup({
       </h2>
       {body}
       {query.isError && query.data ? (
-        <p className="participant-gate__error">최신 조를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.</p>
+        <p className="participant-gate__error">{sentenceLines("최신 조를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.")}</p>
       ) : null}
       {refresh}
     </section>

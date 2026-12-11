@@ -1,6 +1,7 @@
 import { useSearchParams } from "react-router";
 import { PublicHeader } from "./PublicHeader";
 import "./PublicPrivacy.css";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * Public privacy policy (#455). Linked from the Google OAuth consent screen, so it must open without
@@ -193,7 +194,7 @@ export function PublicPrivacy() {
               <h2 className="public-privacy__heading">{section.title}</h2>
               <ul className="public-privacy__list">
                 {section.items.map((item) => (
-                  <li key={item}>{item}</li>
+                  <li key={item}>{sentenceLines(item)}</li>
                 ))}
               </ul>
             </section>

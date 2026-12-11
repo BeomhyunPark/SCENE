@@ -17,6 +17,7 @@ import { OperatorShell } from "./OperatorShell";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
 import { pastEndDate } from "./registrationPeriod";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * 신청 고치기 (DEC-088 §2, A12 #462, #339): an operator changes a participant's answers, also after
@@ -65,7 +66,7 @@ function Edit({ event, spaceName, applicationId }: { event: EventDetail; spaceNa
   } else if (application.data && form.data && !pending) {
     const blocked = editBlocked(event, application.data, effective);
     body = blocked ? (
-      <p role="alert">{blocked}</p>
+      <p role="alert">{sentenceLines(blocked)}</p>
     ) : (
       <EditForm
         key={application.data.applicationId}
@@ -181,7 +182,7 @@ function EditForm({
               return;
             }
             if (isApiError(error, "INVALID_STATE_TRANSITION")) {
-              setFailure("취소된 신청이에요. 참가 현황의 취소 목록에서 되돌린 뒤 고쳐 주세요.");
+              setFailure(sentenceLines("취소된 신청이에요. 참가 현황의 취소 목록에서 되돌린 뒤 고쳐 주세요."));
               return;
             }
             if (isApiError(error, "EVENT_ARCHIVED")) {
@@ -192,7 +193,7 @@ function EditForm({
               setFailure("신청을 고칠 권한이 없어요.");
               return;
             }
-            setFailure("저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+            setFailure(sentenceLines("저장하지 못했어요. 잠시 후 다시 시도해 주세요."));
           },
         });
       }}
