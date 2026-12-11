@@ -7,12 +7,13 @@ import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { OCR_BASE } from "./src/ocrBase";
+import { participantBundles, type BuiltFile } from "./src/pwa/participantPrecache";
 
 /** Files the participant service worker keeps for the offline shell besides the bundles (B6 #549). */
 const PWA_FILES = ["/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", "/icons/apple-touch-icon.png"];
 
 /**
- * Writes `dist/sw.js` from `pwa/participant-sw.js` with this build's JS/CSS list and a version taken
+ * Writes `dist/sw.js` from `pwa/participant-sw.js` with this build's participant JS/CSS list and a version taken
  * from the list and `index.html`, so every deploy that changes the page installs a new worker.
  * Build only: the dev server never serves `sw.js`, so the MSW mock worker has the dev origin to itself.
  */
@@ -25,10 +26,8 @@ function participantServiceWorker(): Plugin {
       outDir = join(config.root, config.build.outDir);
     },
     writeBundle(_options, bundle) {
-      const bundles = Object.keys(bundle)
-        .filter((file) => file.startsWith("assets/") && /\.(js|css)$/.test(file))
-        .map((file) => `/${file}`)
-        .sort();
+      // Only what the participant screens can load (#1170), not the operator screens' chunks.
+      const bundles = participantBundles(bundle as unknown as Record<string, BuiltFile>);
       const precache = [...PWA_FILES, ...bundles];
       const index = readFileSync(join(outDir, "index.html"), "utf8");
       const version = createHash("sha256").update(JSON.stringify(precache)).update(index).digest("hex").slice(0, 12);
@@ -87,6 +86,11 @@ function ocrAssets(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), participantServiceWorker(), ocrAssets()],
+  build: {
+    // One stylesheet as before #1170: split CSS loads in fetch order, so rules shared by screens could
+    // override each other differently depending on which screen opened first.
+    cssCodeSplit: false,
+  },
   server: {
     proxy: {
       "/api": {

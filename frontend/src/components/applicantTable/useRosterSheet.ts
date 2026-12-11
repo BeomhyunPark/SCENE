@@ -124,8 +124,9 @@ export function useRosterSheet({
   );
 
   const refreshTable = useCallback(async () => {
+    // invalidateQueries re-reads the table on screen and resolves once that read is done, so a
+    // second refetchQueries only downloads the whole table again.
     await queryClient.invalidateQueries({ queryKey: queryKeys.applicationTable(eventId) });
-    await queryClient.refetchQueries({ queryKey: queryKeys.applicationTable(eventId) });
   }, [eventId, queryClient]);
 
   const latestRow = useCallback(

@@ -63,6 +63,10 @@ import org.springframework.stereotype.Service;
  *
  * <p>Not {@code @Transactional} on purpose: each read runs in its own read-only transaction, and a
  * read that refuses ({@code FORBIDDEN}) must not mark a shared transaction rollback-only.
+ *
+ * <p>The home ({@link #read}) shows {@link #SHOWN} steps, so once that many are found the later
+ * rules are not evaluated and their reads are not made (#1168). Rules only ever append, so the
+ * steps shown are the first ones of the full list, which the AI ask still reads in full.
  */
 @Service
 public class NextSteps {
@@ -173,7 +177,7 @@ public class NextSteps {
 
   /** 404 → 403 → the first {@link #SHOWN} steps. */
   public Steps read(UUID actorId, UUID eventId) {
-    State state = state(actorId, eventId, false);
+    State state = state(actorId, eventId, false, SHOWN);
     List<Step> candidates = state.candidates();
     return new Steps(
         state.event().lifecycleStatus(),
@@ -184,9 +188,18 @@ public class NextSteps {
 
   /**
    * {@code forAsk}: the applicant total is only told to the model, so the read does not load the
-   * application summary for it when no rule needed it ({@code applicants} is then 0).
+   * application summary for it when no rule needed it ({@code applicants} is then 0). The ask is
+   * told every candidate.
    */
   State state(UUID actorId, UUID eventId, boolean forAsk) {
+    return state(actorId, eventId, forAsk, Integer.MAX_VALUE);
+  }
+
+  /**
+   * {@code limit}: how many steps are wanted. Once that many are found no further rule is evaluated
+   * and no further read is made; the steps found are the same first ones as without a limit.
+   */
+  private State state(UUID actorId, UUID eventId, boolean forAsk, int limit) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     if (!gate.mayRead(opened) && !opened.membership().seesEveryEvent()) {
       throw new SceneException(ErrorCode.FORBIDDEN);
@@ -200,7 +213,7 @@ public class NextSteps {
     List<String> featureKeys = EventFeatureRepository.keys(on);
     Instant now = clock.instant();
     LocalDate today = LocalDate.ofInstant(now, KST);
-    Rules rules = new Rules(actorId, eventId, spaceId, opened, event, on, today, now);
+    Rules rules = new Rules(actorId, eventId, spaceId, opened, event, on, today, now, limit);
     List<Step> candidates =
         switch (event.lifecycleStatus()) {
           case "DRAFT" -> rules.preparing();
@@ -229,6 +242,7 @@ public class NextSteps {
     private final Set<EventFeature> on;
     private final LocalDate today;
     private final Instant now;
+    private final int limit;
     private final Set<Permission> effective;
     private final Map<String, Object> read = new HashMap<>();
     private final List<Step> steps = new ArrayList<>();
@@ -241,7 +255,8 @@ public class NextSteps {
         EventProfile event,
         Set<EventFeature> on,
         LocalDate today,
-        Instant now) {
+        Instant now,
+        int limit) {
       this.actorId = actorId;
       this.eventId = eventId;
       this.spaceId = spaceId;
@@ -250,6 +265,7 @@ public class NextSteps {
       this.on = on;
       this.today = today;
       this.now = now;
+      this.limit = limit;
       this.effective = effective();
     }
 
@@ -307,7 +323,8 @@ public class NextSteps {
         add(NextStepAction.CHECK_IN, total);
       }
       boolean eve = start != null && today.equals(start.minusDays(1));
-      if (eve
+      if (!full()
+          && eve
           && total > 0
           && (groupRows.latestPublication(spaceId, eventId).isPresent()
               || roomRows.latestPublication(spaceId, eventId).isPresent())) {
@@ -498,11 +515,17 @@ public class NextSteps {
           .orElse(false);
     }
 
-    /** Runs a read once; a read the actor may not do is null (its steps are left out). */
+    /**
+     * Runs a read once; a read the actor may not do is null (its steps are left out). Once the
+     * wanted steps are found it is not made: null, as any step it could give would not be shown.
+     */
     @SuppressWarnings("unchecked")
     private <T> T once(String key, Supplier<T> reader) {
       if (read.containsKey(key)) {
         return (T) read.get(key);
+      }
+      if (full()) {
+        return null;
       }
       T value;
       try {
@@ -531,8 +554,13 @@ public class NextSteps {
       return action.permission() == null || effective.contains(action.permission());
     }
 
+    /** Whether the wanted number of steps is found: later rules cannot change them. */
+    private boolean full() {
+      return steps.size() >= limit;
+    }
+
     private void add(NextStepAction action, Long count) {
-      if (!may(action)) {
+      if (full() || !may(action)) {
         return;
       }
       EventFeature feature = action.feature();

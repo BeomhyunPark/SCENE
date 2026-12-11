@@ -202,7 +202,11 @@ describe("차량 (DEC-118)", () => {
     const first = await screen.findByRole("dialog", { name: "참가자에게 차량을 공개할까요?" });
     fireEvent.click(within(first).getByRole("button", { name: "공개" }));
     const confirm = await screen.findByRole("dialog", { name: "미배정 1명을 두고 공개할까요?" }, WAIT);
-    fireEvent.click(within(confirm).getByRole("button", { name: "확인하고 공개" }));
+    // The title turns as soon as the 409 answers, while the board is still read again; until then the button is
+    // loading and ignores a press. Press it once it is ready.
+    const go = within(confirm).getByRole("button", { name: "확인하고 공개" });
+    await waitFor(() => expect(go).not.toHaveAttribute("aria-busy"), WAIT);
+    fireEvent.click(go);
     expect(await screen.findByText(/참가자에게 차량을 공개했어요/, {}, WAIT)).toBeInTheDocument();
     expect(publishBodies.map((body) => body.confirmUnassigned)).toEqual([false, true]);
     expect(publishBodies[1].notify).toBe(true);
