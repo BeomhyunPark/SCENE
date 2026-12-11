@@ -63,6 +63,7 @@ import {
   genderSummary,
   groupName,
   hasAnswerFilter,
+  isDefaultGroupName,
   matchesAnswers,
   matchesFilters,
   membersOf,
@@ -498,12 +499,13 @@ function Board({
     let stale = false;
     void write(
       async () => {
-        await renameGroup(eventId, group.groupId, trimmed, group.version).catch((error: unknown) => {
+        const result = await renameGroup(eventId, group.groupId, trimmed, group.version).catch((error: unknown) => {
           stale = isApiError(error, "CONCURRENT_MODIFICATION");
           throw error;
         });
         setRenaming(null);
-        return trimmed === group.name ? null : `이름을 ${withJosa(trimmed, "으로/로")} 바꿨어요.`;
+        // Any "N조" comes back as the group's own position number (#1098), so the notice shows the saved name.
+        return result.group.name === group.name ? null : `이름을 ${withJosa(result.group.name, "으로/로")} 바꿨어요.`;
       },
       (error) =>
         isApiError(error, "CONFLICT")
@@ -815,7 +817,7 @@ function Board({
                 <LeadingIconButton type="button" icon={<LeaderIcon />} disabled={busy} onClick={() => setLeaderSheet(true)}>
                   조장 정하기
                 </LeadingIconButton>
-                {/* 조 추가는 다음 번호 조를 바로 만든다. 이름은 조 메뉴의 이름 바꾸기로 고친다 (#890). */}
+                {/* 조 추가는 맨 뒤 자리 번호의 조를 바로 만든다. 이름은 조 메뉴의 이름 바꾸기로 고친다 (#890, #1098). */}
                 <LeadingIconButton type="button" icon={<PlusIcon />} aria-label="조 추가" disabled={busy} onClick={create}>
                   조 추가
                 </LeadingIconButton>
@@ -1117,9 +1119,19 @@ function Board({
           <p>
             {(() => {
               const count = people.filter((person) => person.groupId === deleting.groupId).length;
-              return count > 0 ? `조원 ${count}명은 미배정이 되고 조장·부조장 표시도 풀려요.` : "조원이 없는 조예요.";
-            })()}{" "}
-            이미 공개한 편성은 다시 공개하기 전까지 그대로 보여요.
+              const at = board.groups.findIndex((group) => group.groupId === deleting.groupId);
+              // Later "N조" groups move up a number (#1098); groups with their own names keep them.
+              const pulled = board.groups.slice(at + 1).some((group) => isDefaultGroupName(group.name));
+              return sentenceLines(
+                [
+                  count > 0 ? `조원 ${count}명은 미배정이 되고 조장·부조장 표시도 풀려요.` : "조원이 없는 조예요.",
+                  pulled ? "뒤의 조는 번호가 하나씩 당겨져요." : "",
+                  "이미 공개한 편성은 다시 공개하기 전까지 그대로 보여요.",
+                ]
+                  .filter(Boolean)
+                  .join(" "),
+              );
+            })()}
           </p>
         </ConfirmDialog>
       ) : null}

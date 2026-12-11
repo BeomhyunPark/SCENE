@@ -73,6 +73,14 @@ public class GroupRepository {
         groups.updateGroupName(GroupParam.of(spaceId, eventId).group(groupId).name(name).at(at)));
   }
 
+  /**
+   * Moves the group's name out of the way ({@code "#" + id}) without changing its version, so a
+   * renumbering can hand its old name to another group in the same transaction.
+   */
+  public void parkName(UUID spaceId, UUID eventId, UUID groupId) {
+    requireOne(groups.parkGroupName(GroupParam.of(spaceId, eventId).group(groupId)));
+  }
+
   public void bumpGroupVersion(UUID spaceId, UUID eventId, UUID groupId, Instant at) {
     requireOne(groups.bumpGroupVersion(GroupParam.of(spaceId, eventId).group(groupId).at(at)));
   }

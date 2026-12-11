@@ -217,14 +217,15 @@ describe("group board (#301)", () => {
     fireEvent.click(screen.getByRole("button", { name: "찬양조 앞으로" }));
     await waitFor(() => {
       const titles = screen.getAllByRole("article").map((item) => item.querySelector("h3")?.textContent);
-      expect(titles).toEqual(["찬양조", "1조"]);
+      // The number stays with the place (#1098): the group that moved to second is now 2조.
+      expect(titles).toEqual(["찬양조", "2조"]);
     }, WAIT);
     await idle();
 
-    menu("1조");
-    fireEvent.click(screen.getByRole("button", { name: "1조 이름 바꾸기" }));
-    fireEvent.change(screen.getByLabelText("1조 새 이름"), { target: { value: "새벽조" } });
-    fireEvent.click(within(card("1조")).getByRole("button", { name: "저장" }));
+    menu("2조");
+    fireEvent.click(screen.getByRole("button", { name: "2조 이름 바꾸기" }));
+    fireEvent.change(screen.getByLabelText("2조 새 이름"), { target: { value: "새벽조" } });
+    fireEvent.click(within(card("2조")).getByRole("button", { name: "저장" }));
     await findCard("새벽조");
     await idle();
 
@@ -244,6 +245,38 @@ describe("group board (#301)", () => {
     expect(await screen.findByText("새벽조를 지웠어요. 1명이 미배정이 됐어요.", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("article", { name: "새벽조" })).not.toBeInTheDocument();
     expect(within(pool()).getByText("94 김하늘")).toBeInTheDocument();
+  });
+
+  it("keeps group numbers with the place: deleting 2조 pulls the later groups up, a swap trades the people (#1098)", async () => {
+    const ids = ["1조", "2조", "3조", "4조"].map((name) => seedGroup(EVENT, name));
+    moveAsOtherOperator(EVENT, person("94 김하늘").participantId, ids[2]);
+    await openAs(0);
+    await findCard("4조");
+    const titles = () => screen.getAllByRole("article").map((item) => item.querySelector("h3")?.textContent);
+
+    menu("2조");
+    fireEvent.click(screen.getByRole("button", { name: "2조 지우기" }));
+    const dialog = screen.getByRole("dialog", { name: "2조를 지울까요?" });
+    expect(within(dialog).getByText(/뒤의 조는 번호가 하나씩 당겨져요\./)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "지우기" }));
+    expect(await screen.findByText("2조를 지웠어요.", {}, WAIT)).toBeInTheDocument();
+    await waitFor(() => expect(titles()).toEqual(["1조", "2조", "3조"]), WAIT);
+    // The old 3조 is now 2조, with its member.
+    expect(within(card("2조")).getByText("94 김하늘")).toBeInTheDocument();
+    await idle();
+
+    // 2조 one place back: the names stay where they are and the member goes with the group to 3조.
+    menu("2조");
+    fireEvent.click(screen.getByRole("button", { name: "2조 뒤로" }));
+    await waitFor(() => expect(within(card("3조")).getByText("94 김하늘")).toBeInTheDocument(), WAIT);
+    expect(titles()).toEqual(["1조", "2조", "3조"]);
+    expect(within(card("2조")).queryByText("94 김하늘")).not.toBeInTheDocument();
+    await idle();
+
+    // The last group needs no warning: nothing comes after it.
+    menu("3조");
+    fireEvent.click(screen.getByRole("button", { name: "3조 지우기" }));
+    expect(within(screen.getByRole("dialog", { name: "3조를 지울까요?" })).queryByText(/당겨져요/)).not.toBeInTheDocument();
   });
 
   it("moves several people at once from the bar, and takes them back out to 미배정", async () => {
