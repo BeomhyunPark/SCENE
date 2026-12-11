@@ -1,11 +1,20 @@
 package app.scene.event.ride;
 
+import static app.scene.common.web.RequestBodies.field;
+import static app.scene.common.web.RequestBodies.flag;
+import static app.scene.common.web.RequestBodies.invalid;
+import static app.scene.common.web.RequestBodies.requiredBoardVersion;
+import static app.scene.common.web.RequestBodies.requiredName;
+import static app.scene.common.web.RequestBodies.requiredVersion;
+import static app.scene.common.web.RequestBodies.uuidList;
+
 import app.scene.common.audit.AuditActions;
 import app.scene.common.audit.AuditLogRepository;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
+import app.scene.common.web.RequestBodies;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.group.ActiveParticipant;
@@ -46,7 +55,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -225,7 +233,7 @@ public class RideService {
       throw invalid("name");
     }
     rejectLeg(body);
-    String name = requiredName(body.get("name"));
+    String name = requiredName(body.get("name"), NAME_MAX);
     String point = text(body.get("meetingPoint"), MEETING_POINT_MAX, "meetingPoint");
     LocalTime time = departureTime(body.get("departureTime"));
     Integer capacity = capacity(body.get("capacity"));
@@ -260,7 +268,7 @@ public class RideService {
       throw invalid("expectedVersion");
     }
     rejectLeg(body);
-    String name = body.has("name") ? requiredName(body.get("name")) : null;
+    String name = body.has("name") ? requiredName(body.get("name"), NAME_MAX) : null;
     String point =
         body.has("meetingPoint")
             ? text(body.get("meetingPoint"), MEETING_POINT_MAX, "meetingPoint")
@@ -466,10 +474,9 @@ public class RideService {
   public PublishResult publish(UUID actorId, UUID eventId, JsonNode body) {
     UUID spaceId = openForWrite(actorId, eventId);
     long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
-    boolean confirmUnassigned = optionalFlag(field(body, "confirmUnassigned"), "confirmUnassigned");
+    boolean confirmUnassigned = flag(field(body, "confirmUnassigned"), "confirmUnassigned");
     JsonNode notifyNode = field(body, "notify");
-    boolean notify =
-        notifyNode == null || notifyNode.isNull() || optionalFlag(notifyNode, "notify");
+    boolean notify = notifyNode == null || notifyNode.isNull() || flag(notifyNode, "notify");
     EventRow event = lockWritable(spaceId, eventId);
 
     long boardVersion = rides.boardVersion(spaceId, eventId);
@@ -894,18 +901,6 @@ public class RideService {
     }
   }
 
-  private static String requiredName(JsonNode node) {
-    if (node == null || !node.isString()) {
-      throw invalid("name");
-    }
-    String name = node.asString().strip();
-    int length = name.codePointCount(0, name.length());
-    if (length < 1 || length > NAME_MAX) {
-      throw invalid("name");
-    }
-    return name;
-  }
-
   /** Plain text up to {@code max} characters; missing, null or blank is null. */
   private static String text(JsonNode node, int max, String fieldName) {
     if (node == null || node.isNull()) {
@@ -961,105 +956,10 @@ public class RideService {
     return node.asInt();
   }
 
-  private static int requiredVersion(JsonNode node) {
-    if (node == null || !node.isIntegralNumber() || !node.canConvertToInt() || node.asInt() < 0) {
-      throw invalid("expectedVersion");
-    }
-    return node.asInt();
-  }
-
-  private static int requiredVersion(String value) {
-    if (value == null || !value.matches("[0-9]{1,9}")) {
-      throw invalid("expectedVersion");
-    }
-    return Integer.parseInt(value);
-  }
-
-  private static long requiredBoardVersion(JsonNode node) {
-    if (node == null || !node.isIntegralNumber() || !node.canConvertToLong() || node.asLong() < 0) {
-      throw invalid("expectedBoardVersion");
-    }
-    return node.asLong();
-  }
-
-  private static boolean optionalFlag(JsonNode node, String fieldName) {
-    if (node == null || node.isNull()) {
-      return false;
-    }
-    if (!node.isBoolean()) {
-      throw invalid(fieldName);
-    }
-    return node.asBoolean();
-  }
-
-  private static List<UUID> uuidList(JsonNode node, String fieldName) {
-    if (node == null || !node.isArray()) {
-      throw invalid(fieldName);
-    }
-    List<UUID> out = new ArrayList<>();
-    for (JsonNode item : node) {
-      UUID id = uuid(item);
-      if (id == null) {
-        throw invalid(fieldName);
-      }
-      out.add(id);
-    }
-    return out;
-  }
-
   private static List<Change> changes(JsonNode body) {
-    JsonNode node = field(body, "changes");
-    if (node == null || !node.isArray() || node.isEmpty() || node.size() > CHANGES_MAX) {
-      throw invalid("changes");
-    }
-    List<Change> out = new ArrayList<>();
-    Set<UUID> seen = new LinkedHashSet<>();
-    for (JsonNode item : node) {
-      if (!item.isObject() || !item.has("fromRideId") || !item.has("toRideId") || item.has("leg")) {
-        throw invalid("changes");
-      }
-      UUID participantId = uuid(item.get("participantId"));
-      if (participantId == null || !seen.add(participantId)) {
-        throw invalid("changes");
-      }
-      out.add(
-          new Change(
-              participantId,
-              nullableUuid(item.get("fromRideId")),
-              nullableUuid(item.get("toRideId"))));
-    }
-    return out;
-  }
-
-  private static UUID nullableUuid(JsonNode node) {
-    if (node.isNull()) {
-      return null;
-    }
-    UUID id = uuid(node);
-    if (id == null) {
-      throw invalid("changes");
-    }
-    return id;
-  }
-
-  private static UUID uuid(JsonNode node) {
-    if (node == null || !node.isString()) {
-      return null;
-    }
-    try {
-      UUID id = UUID.fromString(node.asString());
-      return id.toString().equalsIgnoreCase(node.asString()) ? id : null;
-    } catch (IllegalArgumentException malformed) {
-      return null;
-    }
-  }
-
-  private static JsonNode field(JsonNode body, String name) {
-    return body == null || !body.isObject() ? null : body.get(name);
-  }
-
-  private static SceneException invalid(String fieldName) {
-    return new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", fieldName));
+    return RequestBodies.changes(body, CHANGES_MAX, "fromRideId", "toRideId", "leg").stream()
+        .map(m -> new Change(m.participantId(), m.from(), m.to()))
+        .toList();
   }
 
   private record Change(UUID participantId, UUID fromRideId, UUID toRideId) {}
