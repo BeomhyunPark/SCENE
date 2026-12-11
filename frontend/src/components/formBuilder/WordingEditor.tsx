@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { FieldInput, FormField } from "../../api/forms";
 import { Button } from "../Button";
 import { FieldPrivacyWarning } from "../FieldPrivacyWarning";
+import { sentenceLines } from "../sentenceLines";
 
 /**
  * Rewords a base question (이름·전화·또래) or a generated question (DEC-070). The type, the
@@ -72,9 +73,11 @@ export function WordingEditor({
   return (
     <form className="question-editor" noValidate onSubmit={submit} aria-label={`${field.label} 문구 수정`}>
       <p className="question-editor__hint">
-        {system
-          ? "기본 항목은 문구만 고칠 수 있어요. 받는 형식은 그대로예요."
-          : "자동으로 만든 질문은 문구만 고칠 수 있어요. 유형·보기 구성·표시 조건은 위 신청서 설정을 따라요."}
+        {sentenceLines(
+          system
+            ? "기본 항목은 문구만 고칠 수 있어요. 받는 형식은 그대로예요."
+            : "자동으로 만든 질문은 문구만 고칠 수 있어요. 유형·보기 구성·표시 조건은 위 신청서 설정을 따라요.",
+        )}
       </p>
       <div className="question-editor__row">
         <label htmlFor="wording-label">질문</label>
@@ -115,7 +118,7 @@ export function WordingEditor({
       )}
       {problem || serverError ? (
         <p className="registration-setup__alert" role="alert">
-          {problem || serverError}
+          {sentenceLines(problem || serverError)}
         </p>
       ) : null}
       <div className="registration-setup__actions">

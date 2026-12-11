@@ -1,6 +1,7 @@
 import type { FormField, ShowWhen } from "../../api/forms";
 import { conditionSummary } from "./questionDraft";
 import { Select } from "../Select";
+import { sentenceLines } from "../sentenceLines";
 
 /**
  * "Show this when …". Targets are earlier choice or yes/no questions (DEC-068). The server
@@ -27,7 +28,7 @@ export function ConditionPicker({
     return (
       <fieldset className="question-editor__condition" disabled>
         <legend>{label}</legend>
-        <p className="question-editor__hint">{conditionSummary(value, targets)} 보여요. 이 조건은 여기서 바꿀 수 없어요.</p>
+        <p className="question-editor__hint">{sentenceLines(`${conditionSummary(value, targets)} 보여요. 이 조건은 여기서 바꿀 수 없어요.`)}</p>
       </fieldset>
     );
   }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { isApiError } from "../../api/errors";
 import { COMPLETION_NOTICE_MAX, completionNoticeLength, putCompletionNotice, type FormDetail } from "../../api/forms";
 import { Button } from "../Button";
+import { sentenceLines } from "../sentenceLines";
 
 /**
  * Operator editor for the completion notice (#406). `FORM_WRITE` only; submitted applications do
@@ -86,7 +87,7 @@ export function CompletionNoticeEditor({
           ) : null}
           {message ? (
             <p className={failed ? "completion-notice-editor__error" : undefined} role={failed ? "alert" : "status"}>
-              {message}
+              {sentenceLines(message)}
             </p>
           ) : null}
         </>

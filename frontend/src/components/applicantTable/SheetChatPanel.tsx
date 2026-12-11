@@ -7,6 +7,7 @@ import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "../aiCredits";
 import { Button } from "../Button";
 import { CloseIcon, SparkleIcon } from "../Icon";
 import { IconButton } from "../IconButton";
+import { sentenceLines } from "../sentenceLines";
 import type { ColumnDef } from "./model";
 import type { Workbook } from "./sheet";
 import {
@@ -220,7 +221,7 @@ export function SheetChatPanel({
       </header>
       <div className="sheet-chat__body" ref={body}>
         <p className="sheet-chat__note">
-          열 이름과 값 요약만 보내요. 이름·연락처·메모는 보내지 않아요.
+          {sentenceLines("열 이름과 값 요약만 보내요. 이름·연락처·메모는 보내지 않아요.")}
         </p>
         {turns.length === 0 ? (
           <p className="sheet-chat__hint">
@@ -236,7 +237,7 @@ export function SheetChatPanel({
               ) : null}
               {turn.state === "failed" ? (
                 <p className="sheet-chat__alert" role="alert">
-                  {turn.failure}
+                  {sentenceLines(turn.failure ?? "")}
                 </p>
               ) : null}
               {turn.proposal &&
@@ -325,16 +326,16 @@ function Proposal({
   if (proposal.kind === "NONE")
     return (
       <p className="sheet-chat__answer">
-        {proposal.summary || "수식으로 만들 수 없는 부탁이에요."}
+        {sentenceLines(proposal.summary || "수식으로 만들 수 없는 부탁이에요.")}
       </p>
     );
   if (proposal.kind === "ANSWER")
-    return <p className="sheet-chat__answer">{proposal.summary}</p>;
+    return <p className="sheet-chat__answer">{sentenceLines(proposal.summary)}</p>;
   const { preview, formulas } = shown;
   return (
     <div className="sheet-chat__proposal">
       {proposal.summary ? (
-        <p className="sheet-chat__answer">{proposal.summary}</p>
+        <p className="sheet-chat__answer">{sentenceLines(proposal.summary)}</p>
       ) : null}
       {proposal.kind === "COLUMN" ? (
         <p className="sheet-chat__label">새 열 · {proposal.columnLabel}</p>
