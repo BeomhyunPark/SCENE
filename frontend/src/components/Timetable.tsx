@@ -326,7 +326,10 @@ export function Timetable<T extends TimedRow>({
             if (event.pointerType === "touch") {
               const { clientX, clientY } = event;
               current.timer = setTimeout(() => {
-                if (drag.current === current) activate(current, clientX, clientY);
+                if (drag.current !== current) return;
+                // A short buzz says the block is picked up, where the phone can.
+                if (typeof navigator.vibrate === "function") navigator.vibrate(10);
+                activate(current, clientX, clientY);
               }, LONG_PRESS_MS);
             }
           },

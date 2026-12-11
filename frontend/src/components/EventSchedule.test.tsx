@@ -568,11 +568,33 @@ describe("operator schedule: dragging blocks (#1114)", () => {
     fireEvent.pointerUp(link, { button: 0, pointerType: "touch", clientY: at("18:30") });
     expect(document.querySelector(".timetable__draft--move")).toBeNull();
 
+    const vibrate = vi.fn();
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { vibrate }));
     fireEvent.pointerDown(link, { button: 0, pointerType: "touch", clientY: at("18:00") });
     await waitFor(() => expect(document.querySelector(".timetable__draft--move")).not.toBeNull(), WAIT);
+    expect(vibrate).toHaveBeenCalledWith(10);
     fireEvent.pointerMove(link, { pointerType: "touch", clientY: at("18:30") });
     fireEvent.pointerUp(link, { button: 0, pointerType: "touch", clientY: at("18:30") });
     await waitFor(() => expect(itemNamed("저녁")).toMatchObject({ startTime: "18:30", endTime: "19:30" }), WAIT);
+  });
+
+  it("still opens the item on a quick tap, and a long press that does not move changes nothing", async () => {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁" });
+    await openAs(0);
+    const { link } = await blockOf("18:00 저녁 고치기");
+    fireEvent.pointerDown(link, { button: 0, pointerType: "touch", clientY: at("18:00") });
+    await waitFor(() => expect(document.querySelector(".timetable__draft--move")).not.toBeNull(), WAIT);
+    fireEvent.pointerUp(link, { button: 0, pointerType: "touch", clientY: at("18:00") });
+    fireEvent.click(link);
+    expect(screen.queryByRole("form", { name: "일정 고치기" })).not.toBeInTheDocument();
+    expect(itemNamed("저녁")).toMatchObject({ startTime: "18:00", endTime: "19:00" });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fireEvent.pointerDown(link, { button: 0, pointerType: "touch", clientY: at("18:00") });
+    fireEvent.pointerUp(link, { button: 0, pointerType: "touch", clientY: at("18:00") });
+    fireEvent.click(link);
+    expect(await screen.findByRole("form", { name: "일정 고치기" }, WAIT)).toBeInTheDocument();
   });
 
   it("does not let someone who cannot write drag blocks", async () => {

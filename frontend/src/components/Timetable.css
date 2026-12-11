@@ -399,5 +399,21 @@
   right: 4px;
   margin-top: 2px;
   background: linear-gradient(var(--color-bg-brand-subtle), var(--color-bg-brand-subtle)), var(--color-bg-surface);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.18);
+  /* Picked up: it rises a little as it appears. */
+  transform: scale(1.02);
+  animation: timetable-lift 120ms ease-out;
+}
+
+@keyframes timetable-lift {
+  from {
+    transform: scale(1);
+    box-shadow: 0 0 0 rgb(0 0 0 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timetable__draft--move {
+    animation: none;
+  }
 }
