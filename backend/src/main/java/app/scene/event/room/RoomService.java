@@ -14,7 +14,6 @@ import app.scene.common.audit.AuditLogRepository;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
-import app.scene.common.permission.PermissionEvaluator;
 import app.scene.common.web.RequestBodies;
 import app.scene.event.checkin.PlacementReveal;
 import app.scene.event.feed.FeedArea;
@@ -27,7 +26,6 @@ import app.scene.event.group.GroupService;
 import app.scene.event.group.Publication;
 import app.scene.event.group.Snapshot;
 import app.scene.event.lifecycle.EventAccessGate;
-import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
 import app.scene.event.notification.NotificationDraft;
@@ -53,7 +51,6 @@ import app.scene.event.room.RoomViews.RoomState;
 import app.scene.event.room.RoomViews.RoomWritten;
 import app.scene.event.room.RoomViews.Warning;
 import app.scene.event.room.RoomViews.Withdrawn;
-import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -103,7 +100,7 @@ public class RoomService {
   private final RoomRepository rooms;
   private final GroupRepository groups;
   private final GroupService groupBoard;
-  private final EventUserPermissionRepository permissions;
+  private final RoomAccess access;
   private final AuditLogRepository auditLogs;
   private final ParticipantFeedVersions feedVersions;
   private final Notifications notifications;
@@ -117,7 +114,7 @@ public class RoomService {
       RoomRepository rooms,
       GroupRepository groups,
       GroupService groupBoard,
-      EventUserPermissionRepository permissions,
+      RoomAccess access,
       AuditLogRepository auditLogs,
       ParticipantFeedVersions feedVersions,
       Notifications notifications,
@@ -129,7 +126,7 @@ public class RoomService {
     this.rooms = rooms;
     this.groups = groups;
     this.groupBoard = groupBoard;
-    this.permissions = permissions;
+    this.access = access;
     this.auditLogs = auditLogs;
     this.feedVersions = feedVersions;
     this.notifications = notifications;
@@ -143,7 +140,8 @@ public class RoomService {
   @Transactional(readOnly = true)
   public Board board(UUID actorId, UUID eventId) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!allows(opened, actorId, Permission.ROOM_WRITE) && !opened.membership().seesEveryEvent()) {
+    if (!access.allows(opened, actorId, Permission.ROOM_WRITE)
+        && !opened.membership().seesEveryEvent()) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     UUID spaceId = opened.location().spaceId();
@@ -163,7 +161,7 @@ public class RoomService {
     Map<UUID, Snapshot.Placement> groupPlacements =
         groupPublication.map(p -> p.snapshot().placements()).orElse(Map.of());
     Map<UUID, UUID> draftGroups = new HashMap<>();
-    if (allows(opened, actorId, Permission.GROUP_WRITE)) {
+    if (access.allows(opened, actorId, Permission.GROUP_WRITE)) {
       for (ActiveParticipant participant : groups.active(spaceId, eventId)) {
         if (participant.groupId() != null) {
           draftGroups.put(participant.participantId(), participant.groupId());
@@ -244,7 +242,8 @@ public class RoomService {
   @Transactional(readOnly = true)
   public Published published(UUID actorId, UUID eventId) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!allows(opened, actorId, Permission.EVENT_READ) && !opened.membership().seesEveryEvent()) {
+    if (!access.allows(opened, actorId, Permission.EVENT_READ)
+        && !opened.membership().seesEveryEvent()) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     UUID spaceId = opened.location().spaceId();
@@ -299,7 +298,7 @@ public class RoomService {
 
   @Transactional
   public RoomWritten create(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     if (body == null || !body.isObject()) {
       throw invalid("name");
     }
@@ -307,7 +306,7 @@ public class RoomService {
     String note = body.has("locationNote") ? locationNote(body.get("locationNote")) : null;
     Integer capacity = body.has("capacity") ? capacity(body.get("capacity")) : null;
     String gender = body.has("genderOptionId") ? genderOptionId(spaceId, eventId, body) : null;
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     if (rooms.rooms(spaceId, eventId).size() >= ROOMS_MAX) {
       throw new SceneException(ErrorCode.CONFLICT, Map.of("reason", "ROOM_LIMIT"));
@@ -328,7 +327,7 @@ public class RoomService {
    */
   @Transactional
   public RoomWritten update(UUID actorId, UUID eventId, UUID roomId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     if (body == null || !body.isObject()) {
       throw invalid("expectedVersion");
     }
@@ -340,7 +339,7 @@ public class RoomService {
     boolean genderGiven = body.has("genderOptionId");
     String gender = genderGiven ? genderOptionId(spaceId, eventId, body) : null;
     int expectedVersion = requiredVersion(body.get("expectedVersion"));
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     RoomRow room = target(spaceId, eventId, roomId);
     requireVersion(room, expectedVersion);
@@ -370,9 +369,9 @@ public class RoomService {
    */
   @Transactional
   public RoomDeleted delete(UUID actorId, UUID eventId, UUID roomId, String expectedVersion) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     int expected = requiredVersion(expectedVersion);
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     RoomRow room = target(spaceId, eventId, roomId);
     requireVersion(room, expected);
@@ -389,9 +388,9 @@ public class RoomService {
 
   @Transactional
   public BoardVersion reorder(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     List<UUID> order = uuidList(field(body, "roomIds"), "roomIds");
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     List<RoomRow> current = rooms.rooms(spaceId, eventId);
     Set<UUID> known = new HashSet<>();
@@ -430,9 +429,9 @@ public class RoomService {
    */
   @Transactional
   public Assigned assign(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     List<Change> changes = changes(body);
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     List<UUID> ids = new ArrayList<>();
     for (Change change : changes) {
@@ -559,12 +558,12 @@ public class RoomService {
   @Transactional
   public AutoAssigned autoAssign(UUID actorId, UUID eventId, JsonNode body) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!allows(opened, actorId, Permission.ROOM_WRITE)) {
+    if (!access.allows(opened, actorId, Permission.ROOM_WRITE)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     UUID spaceId = opened.location().spaceId();
     long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
     long boardVersion = rooms.boardVersion(spaceId, eventId);
     if (boardVersion != expected) {
       throw new SceneException(
@@ -586,7 +585,7 @@ public class RoomService {
           groupOf.put(member.participantId(), group.groupId());
         }
       }
-    } else if (allows(opened, actorId, Permission.GROUP_WRITE)) {
+    } else if (access.allows(opened, actorId, Permission.GROUP_WRITE)) {
       for (Group group : groups.groups(spaceId, eventId)) {
         groupOrder.put(group.groupId(), group.sortOrder());
       }
@@ -673,10 +672,10 @@ public class RoomService {
    */
   @Transactional
   public Reset reset(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
     boolean deleteRooms = resetScope(field(body, "scope"));
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
     long boardVersion = rooms.boardVersion(spaceId, eventId);
     if (boardVersion != expected) {
       throw new SceneException(
@@ -739,12 +738,12 @@ public class RoomService {
    */
   @Transactional
   public Reviewed confirmReview(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     List<UUID> ids = uuidList(field(body, "participantIds"), "participantIds");
     if (ids.isEmpty() || ids.size() > CHANGES_MAX || new HashSet<>(ids).size() != ids.size()) {
       throw invalid("participantIds");
     }
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     Context context = context(spaceId, eventId);
     List<Facts> people = facts(rooms.people(spaceId, eventId, ids), context);
@@ -830,13 +829,13 @@ public class RoomService {
    */
   @Transactional
   public PublishResult publish(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
     boolean confirmUnassigned = flag(field(body, "confirmUnassigned"), "confirmUnassigned");
     boolean confirmNotLodging = flag(field(body, "confirmNotLodging"), "confirmNotLodging");
     JsonNode notifyNode = field(body, "notify");
     boolean notify = notifyNode == null || notifyNode.isNull() || flag(notifyNode, "notify");
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     long boardVersion = rooms.boardVersion(spaceId, eventId);
     if (boardVersion != expected) {
@@ -1275,39 +1274,6 @@ public class RoomService {
   }
 
   // ---- checks ----
-
-  private UUID openForWrite(UUID actorId, UUID eventId) {
-    EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!allows(opened, actorId, Permission.ROOM_WRITE)) {
-      throw new SceneException(ErrorCode.FORBIDDEN);
-    }
-    return opened.location().spaceId();
-  }
-
-  private void lockWritable(UUID spaceId, UUID eventId) {
-    EventRow event = events.getForUpdate(spaceId, eventId);
-    switch (event.lifecycleStatus()) {
-      case "DRAFT", "ACTIVE" -> {}
-      case "ENDED" -> throw new SceneException(ErrorCode.EVENT_ENDED);
-      case "ARCHIVED" -> throw new SceneException(ErrorCode.EVENT_ARCHIVED);
-      default ->
-          throw new SceneException(
-              ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", event.lifecycleStatus()));
-    }
-  }
-
-  private boolean allows(EventAccessGate.Opened opened, UUID actorId, Permission permission) {
-    if (opened.eventRole() == null) {
-      return false;
-    }
-    EventLocation location = opened.location();
-    String effect =
-        permissions
-            .findEffect(location.spaceId(), location.id(), actorId, permission.name())
-            .orElse(null);
-    return PermissionEvaluator.allows(
-        permission, opened.eventRole(), opened.authorityEnded(), effect);
-  }
 
   private RoomRow target(UUID spaceId, UUID eventId, UUID roomId) {
     return rooms
