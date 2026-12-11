@@ -86,3 +86,19 @@ export function removeSeparationRow(eventId: string, actorId: string, separation
 export function separationPairs(eventId: string): [string, string][] {
   return rows.filter((row) => row.eventId === eventId).map((row) => [row.a, row.b]);
 }
+
+/**
+ * DEC-123 §2-1, like GroupService.leaders: the leader and deputy the request would leave on the group may not be
+ * a stored pair. Without deputyIds the group's current deputy stays.
+ */
+export function leaderPairRefused(eventId: string, groupId: string, body: unknown): boolean {
+  const input = body as { participantIds?: unknown; deputyIds?: unknown } | null;
+  const leader = Array.isArray(input?.participantIds) ? input.participantIds[0] : undefined;
+  if (typeof leader !== "string") return false;
+  let deputy: unknown;
+  if (Array.isArray(input?.deputyIds)) deputy = input.deputyIds[0];
+  else deputy = boardView(eventId).participants.find((person) => person.groupId === groupId && person.deputy)?.participantId;
+  if (typeof deputy !== "string" || deputy === leader) return false;
+  const [a, b] = [leader, deputy].sort();
+  return rows.some((row) => row.eventId === eventId && row.a === a && row.b === b);
+}

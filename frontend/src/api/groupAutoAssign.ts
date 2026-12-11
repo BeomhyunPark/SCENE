@@ -13,6 +13,8 @@ export type AutoAssignResult = {
   boardVersion: number;
   /** Pairs kept apart (DEC-123) this run left in one group. Only an operator with GROUP_SEPARATION_MANAGE gets it. */
   apartTogether?: number;
+  /** People left unassigned because their pair leads or is deputy of every group (DEC-123 §2-1). Same holders only. */
+  apartLeft?: number;
 };
 
 export function autoAssignGroups(eventId: string, expectedBoardVersion: number): Promise<AutoAssignResult> {
@@ -32,21 +34,26 @@ export function autoAssignGroups(eventId: string, expectedBoardVersion: number):
     }
     const out: AutoAssignResult = { placed: result.placed, method: result.method, boardVersion: result.boardVersion };
     if (typeof result.apartTogether === "number") out.apartTogether = result.apartTogether;
+    if (typeof result.apartLeft === "number") out.apartLeft = result.apartLeft;
     return out;
   });
 }
 
-/** The one line after a run. The last sentence exists only for a holder of GROUP_SEPARATION_MANAGE (DEC-123 §7). */
+/** The one line after a run. The pair sentences exist only for a holder of GROUP_SEPARATION_MANAGE (DEC-123 §7). */
 export function autoAssignMessage(result: AutoAssignResult): string {
-  if (result.placed === 0) return "미배정 참가자가 없어요.";
+  const pairs: string[] = [];
+  if (result.apartLeft && result.apartLeft > 0) pairs.push(`조장·부조장과 짝이라 ${result.apartLeft}명은 미배정으로 남겼어요.`);
+  if (result.apartTogether && result.apartTogether > 0) pairs.push(`같은 조를 피하지 못한 짝이 ${result.apartTogether}쌍 있어요.`);
+  if (result.placed === 0) {
+    const none = result.method === "NONE" ? "미배정 참가자가 없어요." : "조에 넣은 사람이 없어요.";
+    return [none, ...pairs].join(" ");
+  }
   const count = result.placed.toLocaleString("ko-KR");
   const line =
     result.method === "RULE"
       ? `${count}명을 기본 규칙으로 나눴어요. 고친 뒤 공개해 주세요.`
       : `${count}명을 조에 나눴어요. 고친 뒤 공개해 주세요.`;
-  return result.apartTogether && result.apartTogether > 0
-    ? `${line} 같은 조를 피하지 못한 짝이 ${result.apartTogether}쌍 있어요.`
-    : line;
+  return [line, ...pairs].join(" ");
 }
 
 /** Whether every group has its leader (DEC-103 §3): auto assignment needs one in each group. */

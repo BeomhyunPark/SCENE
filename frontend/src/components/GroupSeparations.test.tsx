@@ -10,6 +10,7 @@ import { setLifecycle } from "../mocks/operatorStore";
 import { server } from "../mocks/server";
 import { grantPermissions } from "../mocks/taskStore";
 import { chooseOptionByLabel } from "../test/select";
+import { autoAssignMessage } from "../api/groupAutoAssign";
 
 const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
@@ -123,5 +124,36 @@ describe("같은 조 피하기 (DEC-123)", () => {
     await openAs(0);
     fireEvent.click(await screen.findByRole("button", { name: /자동 편성$/ }, WAIT));
     expect(await screen.findByText(/같은 조를 피하지 못한 짝이 1쌍 있어요\./, {}, WAIT)).toBeInTheDocument();
+  });
+
+  it("never puts someone into a group led by their pair, leaves them unassigned, and tells only the OWNER", async () => {
+    const one = seedGroup(EVENT, "1조");
+    moveAsOtherOperator(EVENT, person("95 김하람").participantId, one, true);
+    addSeparationRow(EVENT, OWNER, { participantIds: [person("94 김하늘").participantId, person("95 김하람").participantId] });
+    await openAs(0);
+    fireEvent.click(await screen.findByRole("button", { name: /자동 편성$/ }, WAIT));
+    expect(await screen.findByText(/조장·부조장과 짝이라 1명은 미배정으로 남겼어요\./, {}, WAIT)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/미배정 1$/)).toBeInTheDocument(), WAIT);
+  });
+
+  it("refuses to make a pair leader and deputy of one group, in words that name no pair", async () => {
+    const one = seedGroup(EVENT, "1조");
+    moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one, true);
+    moveAsOtherOperator(EVENT, person("95 김하람").participantId, one);
+    addSeparationRow(EVENT, OWNER, { participantIds: [person("94 김하늘").participantId, person("95 김하람").participantId] });
+    await openAs(1);
+    fireEvent.click(await screen.findByRole("button", { name: "조장 정하기" }, WAIT));
+    const sheet = await screen.findByRole("dialog", { name: "조장 정하기" }, WAIT);
+    chooseOptionByLabel(within(sheet).getByRole("combobox", { name: "1조 부조장" }), "95 김하람");
+    const line = await within(sheet).findByText("이 두 사람은 한 조의 조장·부조장으로 함께 정할 수 없어요.", {}, WAIT);
+    expect(line.textContent).not.toMatch(/짝|같은 조 피하기/);
+  });
+
+  it("words the result for the holder only from the counts the server sent", () => {
+    expect(autoAssignMessage({ placed: 5, method: "AI", boardVersion: 1 })).toBe("5명을 조에 나눴어요. 고친 뒤 공개해 주세요.");
+    expect(autoAssignMessage({ placed: 5, method: "AI", boardVersion: 1, apartTogether: 0, apartLeft: 2 })).toBe(
+      "5명을 조에 나눴어요. 고친 뒤 공개해 주세요. 조장·부조장과 짝이라 2명은 미배정으로 남겼어요.",
+    );
+    expect(autoAssignMessage({ placed: 0, method: "RULE", boardVersion: 1 })).toBe("조에 넣은 사람이 없어요.");
   });
 });

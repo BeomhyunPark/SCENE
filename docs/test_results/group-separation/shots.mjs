@@ -48,6 +48,10 @@ async function open(size, viewer, options = {}) {
         await post("/group-separations", { participantIds: [e.participantId, leader.participantId] });
       }
     }
+    if (options.leaderPair) {
+      const leader = (await (await fetch(`${base}/group-board`)).json()).participants.find((p) => p.leader && p.groupId === board.groups[0].groupId);
+      await post("/group-separations", { participantIds: [leader.participantId, c.participantId] });
+    }
     if (options.grant) await post(`/operators/${MANAGER}/permissions`, { grants: ["GROUP_SEPARATION_MANAGE"], revokes: [] }, "PUT");
     if (viewer !== OWNER) await fetch("/api/v1/operator/auth/login", { method: "POST", headers: h, body: JSON.stringify({ userId: viewer }) });
   }, { EVENT, OWNER, MANAGER, viewer, options });
@@ -91,10 +95,25 @@ for (const size of Object.keys(SIZES)) {
     const { ctx, page } = await open(size, OWNER, { unavoidable: true });
     const auto = await groups(page);
     await auto.click();
-    const done = page.getByText(/같은 조를 피하지 못한 짝이 1쌍 있어요/);
+    const done = page.getByText(/조장·부조장과 짝이라 1명은 미배정으로 남겼어요/);
     await done.waitFor();
     mark(`${size} owner auto: "${await page.locator(".event-groups__toast").textContent()}"`);
     await shot(page, "03-owner-auto", size);
+    await ctx.close();
+  }
+  // 조장 정하기: a pair cannot be one group's leader and deputy; the line names no pair.
+  {
+    const { ctx, page } = await open(size, OWNER, { leaderPair: true });
+    await groups(page);
+    await page.getByRole("button", { name: "조장 정하기" }).click();
+    const sheet = page.getByRole("dialog", { name: "조장 정하기" });
+    await sheet.getByRole("combobox", { name: "1조 부조장" }).click();
+    await page.getByRole("option").filter({ hasNotText: "없음" }).first().click();
+    const line = sheet.getByText("이 두 사람은 한 조의 조장·부조장으로 함께 정할 수 없어요.");
+    await line.waitFor();
+    await line.scrollIntoViewIfNeeded();
+    mark(`${size} leader sheet refused: "${await line.textContent()}"`);
+    await shot(page, "08-owner-leader-sheet-refused", size);
     await ctx.close();
   }
   // MANAGER with the OWNER's grant: the same sheet.

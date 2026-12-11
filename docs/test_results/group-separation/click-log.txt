@@ -2,13 +2,15 @@
 390 01-owner-board horizontalOverflow=false
 390 owner sheet pairs=2 together=1
 390 02-owner-sheet horizontalOverflow=false
-390 owner auto: "34명을 조에 나눴어요. 고친 뒤 공개해 주세요. 같은 조를 피하지 못한 짝이 1쌍 있어요."
+390 owner auto: "33명을 조에 나눴어요. 고친 뒤 공개해 주세요. 조장·부조장과 짝이라 1명은 미배정으로 남겼어요."
 390 03-owner-auto horizontalOverflow=false
+390 leader sheet refused: "이 두 사람은 한 조의 조장·부조장으로 함께 정할 수 없어요."
+390 08-owner-leader-sheet-refused horizontalOverflow=false
 390 granted manager sheet pairs=2
 390 04-granted-manager-sheet horizontalOverflow=false
 390 manager entry=0
 390 05-manager-board horizontalOverflow=false
-390 manager auto: "34명을 조에 나눴어요. 고친 뒤 공개해 주세요." mentionsPair=false separationRequests=0
+390 manager auto: "33명을 조에 나눴어요. 고친 뒤 공개해 주세요." mentionsPair=false separationRequests=0
 390 06-manager-auto horizontalOverflow=false
 390 permission editor row=1
 390 07-owner-permission-editor horizontalOverflow=false
@@ -16,13 +18,15 @@
 1440 01-owner-board horizontalOverflow=false
 1440 owner sheet pairs=2 together=1
 1440 02-owner-sheet horizontalOverflow=false
-1440 owner auto: "34명을 조에 나눴어요. 고친 뒤 공개해 주세요. 같은 조를 피하지 못한 짝이 1쌍 있어요."
+1440 owner auto: "33명을 조에 나눴어요. 고친 뒤 공개해 주세요. 조장·부조장과 짝이라 1명은 미배정으로 남겼어요."
 1440 03-owner-auto horizontalOverflow=false
+1440 leader sheet refused: "이 두 사람은 한 조의 조장·부조장으로 함께 정할 수 없어요."
+1440 08-owner-leader-sheet-refused horizontalOverflow=false
 1440 granted manager sheet pairs=2
 1440 04-granted-manager-sheet horizontalOverflow=false
 1440 manager entry=0
 1440 05-manager-board horizontalOverflow=false
-1440 manager auto: "34명을 조에 나눴어요. 고친 뒤 공개해 주세요." mentionsPair=false separationRequests=0
+1440 manager auto: "33명을 조에 나눴어요. 고친 뒤 공개해 주세요." mentionsPair=false separationRequests=0
 1440 06-manager-auto horizontalOverflow=false
 1440 permission editor row=1
 1440 07-owner-permission-editor horizontalOverflow=false
