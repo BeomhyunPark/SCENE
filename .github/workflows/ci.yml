@@ -133,9 +133,38 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # --if-present: no script names invented.
       - run: pnpm run --if-present lint
-      - run: pnpm run --if-present typecheck
-      - run: pnpm run --if-present test
+      # No separate typecheck step: `build` already starts with `tsc --noEmit`.
       - run: pnpm run build
+
+  # Tests split into 4 parallel shards: one run took ~8m40s on the 2-vCPU private-repo runner,
+  # which made the whole CI wait on it. Each shard runs about a quarter of the test files.
+  frontend-test:
+    name: frontend-test (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test --shard=${{ matrix.shard }}/4
 
   # J5 (#593). One browser flow on a real stack: PostgreSQL 17 (backend/compose.yaml), the backend jar on
   # the `local` profile (dev login + seed, never used by the home server's prod profile), the production
@@ -227,13 +256,13 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, backend, frontend, e2e]
+    needs: [changes, backend, frontend, frontend-test, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Verify job results
         env:
-          RESULTS: ${{ needs.changes.result }} ${{ needs.backend.result }} ${{ needs.frontend.result }} ${{ needs.e2e.result }}
+          RESULTS: ${{ needs.changes.result }} ${{ needs.backend.result }} ${{ needs.frontend.result }} ${{ needs.frontend-test.result }} ${{ needs.e2e.result }}
         run: |
           echo "results: $RESULTS"
           for r in $RESULTS; do
