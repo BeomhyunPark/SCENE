@@ -261,7 +261,7 @@ describe("group board (#301)", () => {
     const titles = () => screen.getAllByRole("article").map((item) => item.querySelector("h3")?.textContent);
 
     menu("2조");
-    fireEvent.click(screen.getByRole("button", { name: "2조 지우기" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "삭제" }));
     const dialog = screen.getByRole("dialog", { name: "2조를 지울까요?" });
     expect(within(dialog).getByText(/뒤의 조는 번호가 하나씩 당겨져요\./)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "지우기" }));
@@ -273,7 +273,7 @@ describe("group board (#301)", () => {
 
     // 2조 one place back: the names stay where they are and the member goes with the group to 3조.
     menu("2조");
-    fireEvent.click(screen.getByRole("button", { name: "2조 뒤로" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "뒤로 옮기기" }));
     await waitFor(() => expect(within(card("3조")).getByText("94 김하늘")).toBeInTheDocument(), WAIT);
     expect(titles()).toEqual(["1조", "2조", "3조"]);
     expect(within(card("2조")).queryByText("94 김하늘")).not.toBeInTheDocument();
@@ -281,7 +281,7 @@ describe("group board (#301)", () => {
 
     // The last group needs no warning: nothing comes after it.
     menu("3조");
-    fireEvent.click(screen.getByRole("button", { name: "3조 지우기" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "삭제" }));
     expect(within(screen.getByRole("dialog", { name: "3조를 지울까요?" })).queryByText(/당겨져요/)).not.toBeInTheDocument();
   });
 
