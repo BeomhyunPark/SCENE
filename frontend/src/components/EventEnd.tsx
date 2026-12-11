@@ -13,6 +13,7 @@ import { useEventOwner } from "./useEventOwner";
 import "./EventFlow.css";
 import { RetryButton } from "./RetryButton";
 import { localDate } from "./participant/scheduleNow";
+import { sentenceLines } from "./sentenceLines";
 
 export function EventEnd() {
   const { eventId = "" } = useParams();
@@ -144,12 +145,14 @@ function EndBody({
     <>
       <h2 className="event-flow__title">{warning === null ? "행사를 종료할까요?" : "끝내지 않은 업무가 있어요"}</h2>
       <p className="event-flow__body">
-        {warning === null
-          ? "종료하면 이 행사는 종료 상태가 돼요."
-          : `열린 업무 ${warning}건이 남아 있어요. 종료해도 그 업무는 지워지지 않아요.`}
+        {sentenceLines(
+          warning === null
+            ? "종료하면 이 행사는 종료 상태가 돼요."
+            : `열린 업무 ${warning}건이 남아 있어요. 종료해도 그 업무는 지워지지 않아요.`,
+        )}
       </p>
       {beforeEnd ? <p className="event-flow__body">아직 행사 기간이 끝나지 않았어요.</p> : null}
-      {failed === "retry" ? <p className="event-flow__body">종료하지 못했어요. 잠시 후 다시 시도해 주세요.</p> : null}
+      {failed === "retry" ? <p className="event-flow__body">{sentenceLines("종료하지 못했어요. 잠시 후 다시 시도해 주세요.")}</p> : null}
       <div className="event-flow__actions">
         <Button type="button" variant="danger" size={40} onClick={() => end.mutate(warning !== null)}>
           {warning === null ? "행사 종료" : "그래도 종료"}

@@ -28,6 +28,7 @@ import { Switch } from "./Switch";
 import { Select } from "./Select";
 import "./EventHome.css";
 import "./EventNameTags.css";
+import { sentenceLines } from "./sentenceLines";
 
 /** Editing needs room for three columns; below this width the screen offers the preview and the print only. */
 const DESKTOP_QUERY = "(min-width: 1024px)";
@@ -54,7 +55,7 @@ function NameTagsBody({ event, spaceName }: { event: EventDetail; spaceName: str
       <div className="event-home name-tags ntp-print-root">
         {blocking ? (
           <section className="name-tags__notice ntp-no-print">
-            <p role="alert">{errorText(blocking)}</p>
+            <p role="alert">{sentenceLines(errorText(blocking))}</p>
             {isApiError(blocking) && (blocking.status === 403 || blocking.status === 404) ? null : (
               <RetryButton onClick={() => (tags.error ? reloadQuery(tags) : reloadQuery(stored))}>다시 시도</RetryButton>
             )}
@@ -186,7 +187,7 @@ function Workspace({
       </div>
       {aiNote && editing ? (
         <p className="name-tags__ai-note ntp-no-print" role="status">
-          AI 초안을 열었어요. 확인하고 저장해 주세요.
+          {sentenceLines("AI 초안을 열었어요. 확인하고 저장해 주세요.")}
         </p>
       ) : null}
       {editing ? (
@@ -233,7 +234,7 @@ function SaveStatus({ state, dirty, onReload }: { state: SaveState; dirty: boole
   if (state.kind === "failed") {
     return (
       <span className="name-tags__status name-tags__status--error" role="alert">
-        {state.text}
+        {sentenceLines(state.text)}
       </span>
     );
   }
