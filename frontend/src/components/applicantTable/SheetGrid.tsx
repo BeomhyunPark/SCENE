@@ -38,41 +38,13 @@ import {
 import { fillSeries, isOperatorColumn, operatorKey, parseAddress, parseClipboard, participantKey, type SheetRowRef, type Workbook } from "./sheet";
 import type { CellWrite, SheetEditor } from "./useRosterSheet";
 import { FILL_COLORS, TEXT_COLORS } from "./sheetPalette";
+import { breakAtCaret, clipboardCell, composing, justNow, range_, shownText, swallowNextClick } from "./sheetGridHelpers";
+import { NO_MARKS, type Cell, type CellMark, type Editing, type Freeze, type ImeKey, type Line, type Menu, type Range } from "./sheetGridTypes";
 import "./SheetGrid.css";
 
-type Cell = { r: number; c: number };
-type Range = { top: number; bottom: number; left: number; right: number };
-
-/** One line of the grid body: a group header or a sheet row at flat index `index`. */
-type Line = { kind: "group"; key: string; label: string; count: number; open: boolean } | { kind: "row"; ref: SheetRowRef; index: number };
-
-/**
- * `typed`: the edit began by typing into a selected cell, so the arrow keys commit and move as in
- * Sheets; an edit opened with Enter, F2 or a double click keeps the arrows for the caret.
- */
-type Editing = { r: number; c: number; text: string; bar: boolean; start: string; typed?: boolean; point?: Point | null };
-
-/** Keys the IME may swallow while a syllable is composed; replayed once it is committed. */
-type ImeKey = { name: string; shift: boolean };
-
-/** Whether a key press belongs to an IME composition (Hangul and friends) rather than to the sheet. */
-function composing(event: KeyboardEvent<HTMLElement>): boolean {
-  return event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
-}
-
-/** Whether a moment taken with `performance.now()` was within the last 150 ms. */
-function justNow(at: number): boolean {
-  return performance.now() - at <= 150;
-}
+export type { Freeze } from "./sheetGridTypes";
 
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
-/** A reference of the formula being typed, drawn on one row of the sheet (#946). */
-type CellMark = { c1: number; c2: number; top: boolean; bottom: boolean; color: string; pointing: boolean };
-const NO_MARKS: CellMark[] = [];
-type Menu = { x: number; y: number; kind: "column" | "row" | "cell"; c: number; r: number } | null;
-
-export type Freeze = { cols: number; rows: number };
-
 const PAGE_STEP = 10;
 const OVERSCAN = 480;
 const GUTTER = 52;
@@ -1600,34 +1572,6 @@ function FormulaColors({ text, marks, colors, className }: { text: string; marks
   );
 }
 
-/** The click that ends a press used for pointing does not also press what is under it. */
-function swallowNextClick() {
-  const swallow = (click: MouseEvent) => {
-    click.preventDefault();
-    click.stopPropagation();
-  };
-  window.addEventListener(
-    "mouseup",
-    () => {
-      window.addEventListener("click", swallow, { capture: true, once: true });
-      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
-    },
-    { once: true },
-  );
-}
-
-/** The text a cell shows, for measuring it when a column or row is fit to its content. */
-function shownText(book: Workbook, ref: SheetRowRef, column: ColumnDef): string {
-  if (ref.kind === "operator" || isOperatorColumn(column.id)) return book.display(ref.key, column.id);
-  return ref.kind === "participant" ? column.text(ref.row) : "";
-}
-
-function range_(a: number, b: number): number[] {
-  const out: number[] = [];
-  for (let i = a; i <= b; i++) out.push(i);
-  return out;
-}
-
 function ToolButton({
   label,
   pressed,
@@ -2520,19 +2464,6 @@ function DataCell({
       {fillHandle}
     </td>
   );
-}
-
-/** A cell for the clipboard: with a tab or line break it is quoted, so Sheets and Excel keep it one cell. */
-function clipboardCell(text: string): string {
-  return /[\t\r\n]/.test(text) || text.startsWith('"') ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-/** Puts a line break at the caret of a cell editor and returns the new text; the caret follows it. */
-function breakAtCaret(field: HTMLTextAreaElement): string {
-  const { value, selectionStart, selectionEnd } = field;
-  const at = selectionStart + 1;
-  requestAnimationFrame(() => field.setSelectionRange(at, at));
-  return value.slice(0, selectionStart) + "\n" + value.slice(selectionEnd);
 }
 
 /**
