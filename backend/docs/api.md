@@ -2031,7 +2031,7 @@ CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다.
 
 | 유형 | `value` |
 |---|---|
-| `SHORT_TEXT`·`LONG_TEXT` | `{ "text" }` 앞뒤 공백을 자르고 `maxLength` 이하. `PHONE`은 숫자 4개 이상, `DIGITS`는 숫자만. SYSTEM `COHORT`(또래)는 정확히 숫자 두 자리 |
+| `SHORT_TEXT`·`LONG_TEXT` | `{ "text" }` 앞뒤 공백을 자르고 `maxLength` 이하. `PHONE`은 숫자 4개 이상, `DIGITS`는 숫자만. SYSTEM `COHORT`(또래)는 정확히 숫자 두 자리. SYSTEM `NAME`은 어느 언어든 글자만(사이에 공백·`·`·`.`·`'`·`-`), 숫자·기호·홀로 쓴 자모(ㄱ, ㅋㅋ)는 안 된다. SYSTEM `PHONE`은 `010` 휴대폰 11자리만, 하이픈·공백은 있든 없든 받고 `010-1234-5678`로 저장한다. 이름·전화는 새로 적거나 바꿀 때만 검사하고, 고치지 않은 기존 값은 그대로 둔다(DEC-122) |
 | `SINGLE_CHOICE`·`DROPDOWN` | `{ "optionId" }` 또는 `{ "other" }`(`allowOther`일 때, ≤200자) |
 | `MULTI_CHOICE` | `{ "optionIds": [...], "other"? }` 겹치지 않고, 고른 수가 `minSelect`–`maxSelect` |
 | `DATE` | `{ "date" }`, 시간 포함이면 `{ "dateTime" }`. `min`–`max` 안 |
