@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { BackLink } from "./BackLink";
@@ -25,13 +25,14 @@ import { OperatorShell } from "./OperatorShell";
 import { categoryLabel, commonFailure, countsLine, itemTime, publishedText, useScheduleBoard, useSchedulePasteAvailable, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import { initialDay, scheduleNowNext } from "./participant/scheduleNow";
 import { draftAfterPublish, withDraftOutcome, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
-import { Timetable, type TimetableColumn } from "./Timetable";
+import { Timetable, type PickedSpot, type TimetableColumn } from "./Timetable";
 import { useWideTimetable } from "./useWideTimetable";
 import { clockOf, isPast, nowLineMinute, nowOnDay, zonedClock } from "./timetable";
 import { useMinuteClock } from "./useMinuteClock";
 import "./EventGroups.css";
 import "./EventSchedule.css";
 import { RetryButton } from "./RetryButton";
+import { ScheduleItemPopover, type ItemRequest } from "./ScheduleItemPopover";
 import { sentenceLines } from "./sentenceLines";
 
 export type ScheduleNotice = { tone: "success" | "info" | "error"; text: string };
@@ -40,7 +41,7 @@ export type ScheduleNotice = { tone: "success" | "info" | "error"; text: string 
  * 일정표 (C4, DEC-081, #466). A timetable: hour labels on the left and each item as long as it lasts. On an
  * event day a line marks the current time (event time zone) with 지금·다음 on the items, and finished
  * items go quiet. Phones show one day under day tabs; wide screens show every day side by side. One 공개
- * button for the whole board. Each item opens its editor, where "저장하고 바로 공개" is one
+ * button for the whole board. Each item opens in a popover (#1113), where "저장하고 바로 공개" is one
  * request. The board is the working copy; participants see only what is published.
  */
 export function EventSchedule() {
@@ -195,6 +196,9 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   const [publishing, setPublishing] = useState<Publishing | null>(null);
   const [busy, setBusy] = useState(false);
   const [outside, setOutside] = useState<string[]>([]);
+  // 일정 추가·고치기 open a popover on the board (#1113); /schedule/new and /schedule/:itemId stay for
+  // 자세히 쓰기 and links from elsewhere.
+  const [opened, setOpened] = useState<ItemRequest | null>(null);
 
   const now = useMinuteClock();
   const wideScreen = useWideTimetable();
@@ -275,7 +279,6 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
     }
   }
 
-  const addHref = `${eventHref}/schedule/new?day=${day}`;
   return (
     <>
       <Head
@@ -283,12 +286,17 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
         actions={
           editable && !noPeriod ? (
             <>
-              <Link className="scene-button scene-button--secondary scene-button--size-40 event-schedule__add" to={addHref}>
-                <span className="scene-button__label">
-                  <PlusIcon />
-                  일정 추가
-                </span>
-              </Link>
+              <Button
+                type="button"
+                variant="secondary"
+                size={40}
+                className="event-schedule__add"
+                aria-haspopup="dialog"
+                onClick={(event) => setOpened({ kind: "add", day, startTime: "", endTime: "", anchor: { rect: event.currentTarget.getBoundingClientRect(), side: "below" }, opener: event.currentTarget })}
+              >
+                <PlusIcon />
+                일정 추가
+              </Button>
               {pasteAvailable ? (
                 <Link className="scene-button scene-button--secondary scene-button--size-40 event-schedule__add" to={`${eventHref}/schedule/paste`}>
                   <span className="scene-button__label">
@@ -417,9 +425,10 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
             eventHref={eventHref}
             editable={editable}
             scrollKey={`${wide ? "all" : day}:${jumps}`}
+            onOpen={(item, rect, opener) => setOpened({ kind: "edit", item, anchor: { rect, side: "beside" }, opener })}
             onPick={
               editable
-                ? (pickedDay, start, end) => navigate(`${eventHref}/schedule/new?day=${pickedDay}&start=${clockOf(start)}&end=${clockOf(end)}`)
+                ? (pickedDay, start, end, spot) => setOpened({ kind: "add", day: pickedDay, startTime: clockOf(start), endTime: clockOf(end), anchor: { rect: spot, side: "beside" } })
                 : undefined
             }
           />
@@ -435,6 +444,19 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
           onNotice={(notice) => setPublishing({ ...publishing, notice })}
           onClose={() => setPublishing(null)}
           onPublish={() => void publish()}
+        />
+      ) : null}
+      {opened ? (
+        <ScheduleItemPopover
+          eventId={eventId}
+          board={board}
+          request={opened}
+          onClose={() => setOpened(null)}
+          onDone={(done, doneDay) => {
+            setOpened(null);
+            setNotice(done);
+            if (!wide) setParams({ day: String(doneDay) }, { replace: true });
+          }}
         />
       ) : null}
     </>
@@ -470,6 +492,7 @@ function BoardTimetable({
   editable,
   scrollKey,
   onPick,
+  onOpen,
 }: {
   board: ScheduleBoard;
   items: ScheduleItem[];
@@ -481,8 +504,22 @@ function BoardTimetable({
   eventHref: string;
   editable: boolean;
   scrollKey: string;
-  onPick?: (day: number, start: number, end: number) => void;
+  onPick?: (day: number, start: number, end: number, spot: PickedSpot) => void;
+  /** A block tapped or clicked without moving: open it in the popover (#1113). */
+  onOpen: (item: ScheduleItem, rect: DOMRect, opener: HTMLElement) => void;
 }) {
+  // A press that moved (a drag on the block) is not a tap; only a still press opens the popover.
+  const press = useRef<{ x: number; y: number } | null>(null);
+  function openBlock(event: MouseEvent<HTMLAnchorElement>, item: ScheduleItem) {
+    // A new tab or window keeps the item's own address.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const start = press.current;
+    press.current = null;
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) return;
+    const block = event.currentTarget.closest("li") ?? event.currentTarget;
+    onOpen(item, block.getBoundingClientRect(), event.currentTarget);
+  }
   // The current-time line follows the whole board, whatever the view hides.
   const inPeriod = board.items.filter((item) => !item.outOfPeriod);
   const columns: TimetableColumn<ScheduleItem>[] = days.map((entry) => {
@@ -509,7 +546,7 @@ function BoardTimetable({
     <Timetable
       columns={columns}
       scrollKey={scrollKey}
-      onPick={onPick ? (column, start, end) => onPick(Number(column.key), start, end) : undefined}
+      onPick={onPick ? (column, start, end, spot) => onPick(Number(column.key), start, end, spot) : undefined}
       block={(placed, column) => {
         const item = placed.row;
         const date = days.find((entry) => String(entry.day) === column.key)?.date ?? "";
@@ -528,7 +565,17 @@ function BoardTimetable({
           className: classes.join(" "),
           current: item.itemId === nowId,
           content: (
-            <Link className="event-schedule__row timetable__content" to={`${eventHref}/schedule/${item.itemId}`} aria-label={itemLinkLabel(item, editable)} title={fullText}>
+            <Link
+              className="event-schedule__row timetable__content"
+              to={`${eventHref}/schedule/${item.itemId}`}
+              aria-label={itemLinkLabel(item, editable)}
+              aria-haspopup="dialog"
+              title={fullText}
+              onPointerDown={(event) => {
+                press.current = { x: event.clientX, y: event.clientY };
+              }}
+              onClick={(event) => openBlock(event, item)}
+            >
               {body}
             </Link>
           ),
