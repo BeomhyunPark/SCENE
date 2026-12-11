@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useState,
   useSyncExternalStore,
   type KeyboardEvent,
@@ -7,25 +6,12 @@ import {
 } from "react";
 import { showsUnpublished } from "./boardPublication";
 import { withJosa } from "./josa";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
 import {
-  ASSIGNMENT_CHANGES_MAX,
-  GROUP_NAME_MAX,
-  assignParticipants,
-  assignmentConflicts,
-  createGroup,
-  deleteGroup,
   getGroupBoard,
-  publishGroups,
-  problemCount,
-  problemParticipantIds,
-  problemReason,
-  renameGroup,
-  reorderGroupMembers,
-  reorderGroups,
   resetGroups,
   type AutoOptions,
   type BoardParticipant,
@@ -55,10 +41,9 @@ import {
   matchesAnswers,
   matchesFilters,
   membersOf,
-  nextGroupName,
   type GroupFilters,
 } from "./groupBoardView";
-import { applyPlan, draggedPeople, planDrop, planGroupOrder, stepPlan, type DropPlan, type DropTarget } from "./groupDrop";
+import { draggedPeople } from "./groupDrop";
 import { GroupRosterSwitch } from "./GroupRosterSwitch";
 import { useGroupsView, type GroupsView } from "./groupsView";
 import { GroupAutoAssign } from "./GroupAutoAssign";
@@ -68,13 +53,13 @@ import { GroupLeaderSheet } from "./GroupLeaderSheet";
 import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
 import { autoAssignGroups, autoAssignMessage, leadersReady } from "../api/groupAutoAssign";
 import { OperatorShell } from "./OperatorShell";
-import { useBoardDrag, type DragItem, type DragOver } from "./useBoardDrag";
+import { useBoardDrag } from "./useBoardDrag";
 import { participantLabel } from "./participantLabel";
 import "./EventGroups.css";
 import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
 import { PageHead } from "./BoardParts";
-import { blockedReason, commonFailure, poolTitle, publicationHint, type BoardWords, type Notice } from "./boardText";
+import { blockedReason, poolTitle, publicationHint } from "./boardText";
 import { leadersFirst } from "./groupMembers";
 import { Filters } from "./GroupFilters";
 import { PoolCard } from "./GroupPoolCard";
@@ -82,10 +67,13 @@ import { GroupDetailDialog } from "./GroupDetailDialog";
 import { OverviewCard, SimplePool } from "./GroupOverview";
 import { PersonPopover } from "./GroupPersonPopover";
 import { GroupCard } from "./GroupCard";
-import { PublishDialog, type Publishing } from "./GroupPublishDialog";
-import { ConflictPanel, type ConflictReport } from "./GroupConflictPanel";
-
-const WORDS: BoardWords = { subject: "조 편성", board: "편성판" };
+import { PublishDialog } from "./GroupPublishDialog";
+import { ConflictPanel } from "./GroupConflictPanel";
+import { WORDS, useGroupBoardWrite } from "./groupBoardWrite";
+import { useGroupSelection } from "./groupSelection";
+import { useGroupEdits } from "./groupEdits";
+import { useGroupPublish } from "./groupPublish";
+import { dragAnnouncement, useGroupMoves } from "./groupMoves";
 
 /**
  * 조 편성 (#301, DEC-072). Layout follows Figma P16-26 (1325:5129): page head with the 배정·미배정 chip
@@ -220,21 +208,16 @@ function Board({
   mayReadContact: boolean;
   permissionsPending: boolean;
 }) {
-  const queryClient = useQueryClient();
+  const saving = useGroupBoardWrite(eventId);
+  const { busy, notice, setNotice, conflict, setConflict, reload, write } = saving;
   const [filters, setFilters] = useState<GroupFilters>(EMPTY_FILTERS);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const { selected, setSelected, toggle, selectAll } = useGroupSelection();
   const [target, setTarget] = useState<string>("");
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [conflict, setConflict] = useState<ConflictReport | null>(null);
-  const [busy, setBusy] = useState(false);
   const [autoRunning, setAutoRunning] = useState(false);
   const [autoChoosing, setAutoChoosing] = useState(false);
   const refreshCredits = useRefreshAiCredits(eventId);
-  // The group as it was when 이름 바꾸기 opened (#732). The board may be read again meanwhile, so saving
-  // keeps this version and gets "먼저 바꿔서". A conflict moves it to the latest; the typed name stays.
-  const [renaming, setRenaming] = useState<Group | null>(null);
-  const [deleting, setDeleting] = useState<Group | null>(null);
-  const [publishing, setPublishing] = useState<Publishing | null>(null);
+  const { renaming, setRenaming, deleting, setDeleting, create, rename, remove, shift } = useGroupEdits({ eventId, board, saving });
+  const { publishing, setPublishing, publish } = useGroupPublish({ eventId, board, saving });
   const [resetting, setResetting] = useState(false);
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -245,15 +228,9 @@ function Board({
   const [personCard, setPersonCard] = useState<{ participantId: string; anchor: HTMLElement } | null>(null);
   const pageSize = usePageSize();
 
-  // 알림은 화면 아래에 떠서 잠시 뒤 사라진다. 줄을 끼워 넣지 않으니 조장 표시·옮기기 때 화면이 밀리지 않는다.
-  useEffect(() => {
-    if (!notice || notice.tone === "error") return;
-    const timer = window.setTimeout(() => setNotice((current) => (current === notice ? null : current)), 4000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-
   const blocked = blockedReason(WORDS, board.eventStatus, mayWrite, permissionsPending);
   const editable = !blocked && mayWrite;
+  const { move, dropPeople, step, dropGroup } = useGroupMoves({ eventId, board, editable, saving, setSelected });
   const people = board.participants;
   const byId = new Map(people.map((person) => [person.participantId, person]));
   const chosen = [...selected].filter((id) => byId.has(id));
@@ -276,53 +253,6 @@ function Board({
   if (board.groups.length !== groupCount) {
     if (board.groups.length > groupCount) setPage(Math.floor((board.groups.length - 1) / pageSize));
     setGroupCount(board.groups.length);
-  }
-
-  function reload() {
-    return queryClient.invalidateQueries({ queryKey: queryKeys.groupBoard(eventId) });
-  }
-
-  function toggle(participantId: string) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(participantId)) next.delete(participantId);
-      else next.add(participantId);
-      return next;
-    });
-  }
-
-  function selectAll(ids: string[], on: boolean) {
-    setSelected((current) => {
-      const next = new Set(current);
-      for (const id of ids) {
-        if (on) next.add(id);
-        else next.delete(id);
-      }
-      return next;
-    });
-  }
-
-  /** Runs a write, reads the board again, then shows the outcome, so the message never runs ahead of the board. */
-  async function write(action: () => Promise<string | Notice | null>, failure: (error: unknown) => string) {
-    setBusy(true);
-    setNotice(null);
-    setConflict(null);
-    let outcome: Notice | null = null;
-    try {
-      const done = await action();
-      if (done) outcome = typeof done === "string" ? { tone: "success", text: done } : done;
-    } catch (error) {
-      if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) });
-      }
-      if (isApiError(error, "FORBIDDEN")) {
-        void queryClient.invalidateQueries({ queryKey: ["events", eventId, "operators"] });
-      }
-      outcome = { tone: "error", text: commonFailure(WORDS, error) ?? failure(error) };
-    }
-    await reload();
-    setNotice(outcome);
-    setBusy(false);
   }
 
   /** 편성 초기화: empties the working copy in one request; the result is one line in the notice slot. */
@@ -361,222 +291,6 @@ function Board({
     refreshCredits();
   }
 
-  /** Shows the plan at once; the reload after the request puts the board back if the server refused it. */
-  async function showFirst(plan: DropPlan) {
-    await queryClient.cancelQueries({ queryKey: queryKeys.groupBoard(eventId) });
-    queryClient.setQueryData<GroupBoard>(queryKeys.groupBoard(eventId), (current) => (current ? applyPlan(current, plan) : current));
-  }
-
-  async function move(toGroupId: string | null, ids: string[], before: string | null = null) {
-    const movers = ids.filter((id) => byId.has(id) && byId.get(id)!.groupId !== toGroupId);
-    if (movers.length === 0) {
-      setNotice({ tone: "info", text: "이미 그 조에 있어요." });
-      return;
-    }
-    if (movers.length > ASSIGNMENT_CHANGES_MAX) {
-      setNotice({ tone: "error", text: `한 번에 ${ASSIGNMENT_CHANGES_MAX}명까지 옮길 수 있어요.` });
-      return;
-    }
-    const toName = groupName(board.groups, toGroupId);
-    const seen = new Map(movers.map((id) => [id, byId.get(id)!.groupId]));
-    const seenNames = new Map(board.groups.map((group) => [group.groupId, group.name]));
-    setBusy(true);
-    setNotice(null);
-    setConflict(null);
-    let show: () => void;
-    const changes = movers.map((participantId) => ({
-      participantId,
-      fromGroupId: seen.get(participantId) ?? null,
-      toGroupId,
-      ...(toGroupId !== null && before !== null ? { beforeParticipantId: before } : {}),
-    }));
-    try {
-      await showFirst({ kind: "assign", toGroupId, changes });
-      const result = await assignParticipants(eventId, changes);
-      setSelected(new Set());
-      show = () => setNotice({
-        tone: "success",
-        text:
-          toGroupId === null
-            ? `${movers.length}명을 미배정으로 뺐어요.`
-            : `${movers.length}명을 ${withJosa(toName, "으로/로")} 보냈어요.${result.alreadyApplied > 0 ? ` ${result.alreadyApplied}명은 이미 그 조에 있었어요.` : ""}`,
-      });
-    } catch (error) {
-      const conflicts = assignmentConflicts(error);
-      if (conflicts.length > 0) {
-        const report: ConflictReport = {
-          toGroupId,
-          toName,
-          items: conflicts.map((item) => {
-            const from = seen.get(item.participantId) ?? null;
-            const person = byId.get(item.participantId);
-            return {
-              participantId: item.participantId,
-              label: person ? participantLabel(person) : "참가자",
-              seenName: from === null ? "미배정" : (seenNames.get(from) ?? "지워진 조"),
-              currentGroupId: item.currentGroupId,
-            };
-          }),
-        };
-        show = () => setConflict(report);
-      } else if (isApiError(error, "INVALID_STATE_TRANSITION") && problemReason(error) === "APPLICATION_NOT_SUBMITTED") {
-        const names = problemParticipantIds(error)
-          .map((id) => byId.get(id))
-          .filter((person): person is BoardParticipant => Boolean(person))
-          .map(participantLabel);
-        setSelected((current) => new Set([...current].filter((id) => !problemParticipantIds(error).includes(id))));
-        show = () => setNotice({
-          tone: "error",
-          text: `신청을 취소한 사람이 있어 아무것도 저장하지 않았어요.${names.length > 0 ? ` (${names.join(", ")})` : ""} 그 사람을 빼고 다시 보내 주세요.`,
-        });
-      } else {
-        if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) });
-        }
-        show = () => setNotice({ tone: "error", text: commonFailure(WORDS, error) ?? "옮기지 못했어요. 편성판을 다시 불러왔어요." });
-      }
-    }
-    await reload();
-    show();
-    setBusy(false);
-  }
-
-  function create() {
-    const name = nextGroupName(board.groups);
-    void write(
-      async () => {
-        const result = await createGroup(eventId, name);
-        return `${withJosa(result.group.name, "을/를")} 만들었어요.`;
-      },
-      (error) =>
-        isApiError(error, "CONFLICT")
-          ? board.groups.length >= 100
-            ? "조는 100개까지 만들 수 있어요."
-            : "조 목록이 바뀌었어요. 다시 눌러 주세요."
-          : "조를 만들지 못했어요.",
-    );
-  }
-
-  function rename(group: Group, name: string) {
-    const trimmed = name.trim();
-    if (trimmed.length === 0 || [...trimmed].length > GROUP_NAME_MAX) {
-      setNotice({ tone: "error", text: `조 이름은 1–${GROUP_NAME_MAX}자로 써 주세요.` });
-      return;
-    }
-    let stale = false;
-    void write(
-      async () => {
-        const result = await renameGroup(eventId, group.groupId, trimmed, group.version).catch((error: unknown) => {
-          stale = isApiError(error, "CONCURRENT_MODIFICATION");
-          throw error;
-        });
-        setRenaming(null);
-        // Any "N조" comes back as the group's own position number (#1098), so the notice shows the saved name.
-        return result.group.name === group.name ? null : `이름을 ${withJosa(result.group.name, "으로/로")} 바꿨어요.`;
-      },
-      (error) =>
-        isApiError(error, "CONFLICT")
-          ? "같은 이름의 조가 있어요. 다른 이름을 써 주세요."
-          : isApiError(error, "CONCURRENT_MODIFICATION")
-            ? "다른 운영자가 이 조를 먼저 바꿔서 저장하지 않았어요. 최신 상태를 불러왔으니 다시 확인해 주세요."
-            : "이름을 바꾸지 못했어요.",
-    ).then(() => {
-      if (!stale) return;
-      const latest = queryClient.getQueryData<GroupBoard>(queryKeys.groupBoard(eventId))?.groups.find((item) => item.groupId === group.groupId);
-      setRenaming(latest ?? null);
-    });
-  }
-
-  function remove(group: Group) {
-    void write(
-      async () => {
-        const result = await deleteGroup(eventId, group.groupId, group.version);
-        setDeleting(null);
-        return result.unassignedCount > 0
-          ? `${withJosa(group.name, "을/를")} 지웠어요. ${result.unassignedCount}명이 미배정이 됐어요.`
-          : `${withJosa(group.name, "을/를")} 지웠어요.`;
-      },
-      (error) => {
-        setDeleting(null);
-        return isApiError(error, "CONCURRENT_MODIFICATION")
-          ? "다른 운영자가 이 조를 먼저 바꿔서 지우지 않았어요. 최신 상태를 확인하고 다시 지워 주세요."
-          : isApiError(error, "RESOURCE_NOT_FOUND")
-            ? "이미 지워진 조예요."
-            : "조를 지우지 못했어요.";
-      },
-    );
-  }
-
-  function shift(group: Group, by: -1 | 1) {
-    const ids = board.groups.map((item) => item.groupId);
-    const from = ids.indexOf(group.groupId);
-    const to = from + by;
-    if (to < 0 || to >= ids.length) return;
-    [ids[from], ids[to]] = [ids[to], ids[from]];
-    void write(
-      async () => {
-        await reorderGroups(eventId, ids);
-        return null;
-      },
-      (error) =>
-        isApiError(error, "CONFLICT")
-          ? "다른 운영자가 조를 바꿔서 순서를 저장하지 않았어요. 최신 순서를 불러왔어요."
-          : "순서를 바꾸지 못했어요.",
-    );
-  }
-
-  /** Saves one group's member order; shown first, put back by the reload when someone changed the group meanwhile. */
-  function reorder(plan: Extract<DropPlan, { kind: "reorder" }>, text: string) {
-    void write(
-      async () => {
-        await showFirst(plan);
-        await reorderGroupMembers(eventId, plan.groupId, plan.participantIds);
-        return { tone: "success", text };
-      },
-      (error) =>
-        assignmentConflicts(error).length > 0
-          ? "다른 운영자가 그사이 이 조의 조원을 바꿔서 순서를 저장하지 않았어요. 최신 상태를 불러왔으니 다시 옮겨 주세요."
-          : "순서를 바꾸지 못했어요.",
-    );
-  }
-
-  function dropPeople(ids: string[], target: DropTarget) {
-    if (!editable || busy) return;
-    const plan = planDrop(board, ids, target);
-    if (!plan) return;
-    if (plan.kind === "reorder") {
-      const who = ids.length === 1 && byId.has(ids[0]) ? participantLabel(byId.get(ids[0])!) : `${ids.length}명`;
-      const at = plan.participantIds.indexOf(ids[0]) + 1;
-      reorder(plan, `${withJosa(who, "을/를")} ${groupName(board.groups, plan.groupId)} ${at}번째로 옮겼어요.`);
-      return;
-    }
-    const before = plan.changes[0]?.beforeParticipantId ?? null;
-    void move(plan.toGroupId, plan.changes.map((change) => change.participantId), before);
-  }
-
-  function step(person: BoardParticipant, by: -1 | 1) {
-    if (!editable || busy) return;
-    const plan = stepPlan(board, person.participantId, by);
-    if (plan?.kind !== "reorder") return;
-    const at = plan.participantIds.indexOf(person.participantId) + 1;
-    reorder(plan, `${withJosa(participantLabel(person), "을/를")} ${groupName(board.groups, plan.groupId)} ${at}번째로 옮겼어요.`);
-  }
-
-  function dropGroup(groupId: string, beforeGroupId: string | null) {
-    if (!editable || busy) return;
-    const ids = planGroupOrder(board.groups, groupId, beforeGroupId);
-    if (!ids) return;
-    const name = groupName(board.groups, groupId);
-    void write(
-      async () => {
-        await reorderGroups(eventId, ids);
-        return `${withJosa(name, "을/를")} ${ids.indexOf(groupId) + 1}번째로 옮겼어요.`;
-      },
-      (error) =>
-        isApiError(error, "CONFLICT") ? "다른 운영자가 조를 바꿔서 순서를 저장하지 않았어요. 최신 순서를 불러왔어요." : "순서를 바꾸지 못했어요.",
-    );
-  }
-
   const { drag, start } = useBoardDrag({
     onDropPeople: dropPeople,
     onDropGroup: dropGroup,
@@ -594,40 +308,6 @@ function Board({
   function startGroup(event: ReactPointerEvent<HTMLElement>, group: Group, fromGrip: boolean) {
     if (!editable || busy) return;
     start(event, { kind: "group", groupId: group.groupId, label: group.name }, fromGrip);
-  }
-
-  /**
-   * Sends the version this screen shows. CONFIRMATION_REQUIRED and a version conflict keep the dialog open
-   * (the board is read again first); anything else closes it and reports through write().
-   */
-  function publish(confirmUnassigned: boolean) {
-    const expected = board.boardVersion;
-    void write(
-      async () => {
-        try {
-          const result = await publishGroups(eventId, expected, confirmUnassigned);
-          setPublishing(null);
-          if (result.result === "ALREADY_PUBLISHED") {
-            return { tone: "info", text: "참가자에게 보이는 조 편성과 같아서 새로 공개하지 않았어요." };
-          }
-          return `참가자에게 공개했어요. 조가 바뀐 사람 ${result.changedParticipantCount.toLocaleString("ko-KR")}명${
-            result.unassignedCount > 0 ? ` · 미배정 ${result.unassignedCount.toLocaleString("ko-KR")}명` : ""
-          }`;
-        } catch (error) {
-          if (isApiError(error, "CONFIRMATION_REQUIRED")) {
-            setPublishing({ unassigned: problemCount(error, "unassignedCount") ?? board.publication.unassignedCount, stale: false });
-            return null;
-          }
-          if (isApiError(error, "CONCURRENT_MODIFICATION")) {
-            setPublishing({ unassigned: null, stale: true });
-            return null;
-          }
-          setPublishing(null);
-          throw error;
-        }
-      },
-      () => "공개하지 못했어요. 편성판을 다시 불러왔어요.",
-    );
   }
 
   const hint = publicationHint(board);
@@ -1118,18 +798,6 @@ function Board({
       ) : null}
     </>
   );
-}
-
-function dragAnnouncement(item: DragItem, over: DragOver, board: GroupBoard): string {
-  const what = `${withJosa(item.label, "을/를")} 옮기는 중`;
-  if (!over) return `${what}. 놓을 곳 위에서 손을 떼세요. Esc를 누르면 취소돼요.`;
-  if (over.kind === "page") return `${what}. ${over.dir < 0 ? "이전" : "다음"} 조로 넘어가요.`;
-  if (over.kind === "pool") return `${what}. 여기에 놓으면 미배정이 돼요.`;
-  if (over.kind === "group-slot") {
-    return `${what}. ${over.beforeGroupId ? `${groupName(board.groups, over.beforeGroupId)} 앞` : "맨 뒤"}에 놓여요.`;
-  }
-  const before = over.beforeId ? board.participants.find((person) => person.participantId === over.beforeId) : null;
-  return `${what}. ${groupName(board.groups, over.groupId)} ${before ? `${participantLabel(before)} 앞` : "맨 뒤"}에 놓여요.`;
 }
 
 function poolEmpty(filters: GroupFilters, total: number): string {
