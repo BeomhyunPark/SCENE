@@ -35,6 +35,7 @@ import { SheetLine } from "./SheetLine";
 import { HeaderCell } from "./HeaderCell";
 import { SheetMenu } from "./SheetMenu";
 import { FreezeMenu } from "./FreezeMenu";
+import { Palette } from "./Palette";
 import { breakAtCaret, clipboardCell, composing, justNow, range_, shownText, swallowNextClick } from "./sheetGridHelpers";
 import { NO_MARKS, type Cell, type CellMark, type Editing, type Freeze, type ImeKey, type Line, type Menu, type Range } from "./sheetGridTypes";
 import "./SheetGrid.css";
@@ -1552,70 +1553,5 @@ function ToolButton({
     >
       {children}
     </button>
-  );
-}
-
-function Palette({
-  label,
-  icon,
-  colors,
-  current,
-  disabled,
-  onPick,
-}: {
-  label: string;
-  disabled?: boolean;
-  icon: string;
-  colors: string[];
-  current?: string;
-  onPick: (color: string | null) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <span className="sheet-palette">
-      <button
-        type="button"
-        className="sheet-toolbar__button"
-        aria-label={label}
-        title={label}
-        aria-expanded={open}
-        disabled={disabled}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => setOpen(!open)}
-      >
-        <span className="sheet-palette__icon" style={{ borderBottomColor: current ?? "transparent" }}>
-          {icon}
-        </span>
-      </button>
-      {open ? (
-        <span className="sheet-palette__menu" role="group" aria-label={label}>
-          {colors.map((color) => (
-            <button
-              key={color}
-              type="button"
-              className="sheet-palette__swatch"
-              style={{ background: color }}
-              aria-label={color}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                onPick(color);
-                setOpen(false);
-              }}
-            />
-          ))}
-          <button
-            type="button"
-            className="sheet-palette__none"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              onPick(null);
-              setOpen(false);
-            }}
-          >
-            없음
-          </button>
-        </span>
-      ) : null}
-    </span>
   );
 }
