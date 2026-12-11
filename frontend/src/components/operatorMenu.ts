@@ -13,6 +13,8 @@ import gear from "../assets/event-nav/gear.svg";
 import bed from "../assets/event-nav/bed.svg";
 import bus from "../assets/event-nav/bus.svg";
 import clockCounter from "../assets/event-nav/clock-counter.svg";
+// 명찰 (#1118) is not a menu, so its own icon: a tag on a lanyard, apart from 참가 현황.
+import nameTag from "../assets/event-nav/name-tag.svg";
 import type { EventFeature } from "../api/eventFeatures";
 
 export function matchesPath(pathname: string, href?: string): boolean {
@@ -211,7 +213,7 @@ export const MAX_SHORTCUTS = 6;
 /**
  * Event home shortcut choices (#1118): the event menu as the sidebar builds it, so names, icons and
  * addresses match and a feature that is off drops out, without 홈 itself. 명찰 (participants/name-tags)
- * is the one screen added that the menu does not list; it follows 참가 현황 and takes its icon.
+ * is the one screen added that the menu does not list; it follows 참가 현황 with its own icon.
  */
 export function shortcutChoices(menu: OperatorMenu, pathname: string): Shortcut[] {
   if (!menu.eventName || !menu.eventHref) return [];
@@ -222,6 +224,6 @@ export function shortcutChoices(menu: OperatorMenu, pathname: string): Shortcut[
       if (item.key === "event" || !item.to) return [];
       const entry = { key: item.key, label: item.label, icon: item.icon, to: item.to };
       if (item.key !== "participants") return [entry];
-      return [entry, { key: "nameTags", label: "명찰", icon: item.icon, to: `${eventHref}/participants/name-tags` }];
+      return [entry, { key: "nameTags", label: "명찰", icon: nameTag, to: `${eventHref}/participants/name-tags` }];
     });
 }

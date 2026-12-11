@@ -27,7 +27,7 @@ describe("event home shortcut choices (#1118)", () => {
     const participants = choices.find((choice) => choice.key === "participants")!;
     const nameTags = choices.find((choice) => choice.key === "nameTags")!;
     expect(nameTags.to).toBe(`${HREF}/participants/name-tags`);
-    expect(nameTags.icon).toBe(participants.icon);
+    expect(nameTags.icon).not.toBe(participants.icon);
   });
 
   it("drops menus of features that are off", () => {
