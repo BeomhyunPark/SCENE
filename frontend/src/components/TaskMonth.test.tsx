@@ -9,7 +9,7 @@ const kim: TaskAssignee = { userId: "user-kim", displayName: "김하나", primar
 const lee: TaskAssignee = { userId: "user-lee", displayName: "이둘", primary: true };
 
 function task(taskId: string, title: string, dueDate: string, assignees: TaskAssignee[], status: TaskListItem["status"] = "TODO"): TaskListItem {
-  return { taskId, title, status, assignees, checklist: { done: 0, total: 0 }, version: 0, startDate: null, dueDate, startTime: null, dueTime: null };
+  return { taskId, title, status, assignees, checklist: { done: 0, total: 0 }, version: 0, startDate: null, dueDate, startTime: null, dueTime: null, starred: false };
 }
 
 describe("담당자 색 (#936)", () => {
