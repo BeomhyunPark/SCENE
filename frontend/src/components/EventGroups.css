@@ -482,8 +482,7 @@
   display: inline;
 }
 
-/* 조 카드 줄: 이름 글자를 한 단계 줄이고 체크박스·손잡이 여백을 좁혀, 조장 줄의 이름도 대부분 다 보이게 한다.
-   그래도 길면(조장 + 새가족 등) 말줄임한다. */
+/* 조 카드 줄: 이름은 한 줄, 잘리지 않게. 기본 12px에 체크박스·손잡이 여백을 좁히고, 그래도 긴 이름만 글자를 줄인다. */
 .event-groups__roster .event-groups__member-lead input {
   margin: 0 2px;
 }
@@ -500,7 +499,8 @@
 .event-groups__roster .event-groups__name {
   flex: 0 1 auto;
   min-width: 0;
-  font: var(--scene-body-s-strong);
+  /* 기본 12px. 칸보다 긴 이름만 스크립트(fitName)가 10px까지 줄인다. 줄 높이는 고정. */
+  font: 700 var(--name-size, 12px) / 18px "Noto Sans KR", sans-serif;
 }
 
 /* 이름 칸 안쪽 여백과 '새' 표시를 조금 좁혀 조장 + 새가족 줄도 이름이 다 보이게 한다. '새'는 자르지 않는다. */

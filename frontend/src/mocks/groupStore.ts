@@ -127,6 +127,12 @@ export function setChosenSlots(eventId: string, participantId: string, slotIds: 
   if (person) person.chosenSlots = slotIds;
 }
 
+/** Mock-click seam: rename one person (e.g. a long foreign name for the 조 카드 name-fit capture). */
+export function setPersonName(eventId: string, participantId: string, name: string): void {
+  const person = peopleOf(eventId).find((item) => item.participantId === participantId);
+  if (person) person.name = name;
+}
+
 /** Test seam: a group made by another operator before this screen loaded or after. */
 export function seedGroup(eventId: string, name: string): string {
   const board = boardOf(eventId);

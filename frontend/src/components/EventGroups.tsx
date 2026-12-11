@@ -1239,16 +1239,39 @@ function NamePill({
   compact = false,
   link = true,
   showNewcomer = true,
+  fit = false,
 }: {
   person: BoardParticipant;
   compact?: boolean;
   link?: boolean;
+  /** 조 카드 줄: the name stays on one line and uncut; a name wider than the shared name column shrinks to fit (fitName). */
+  fit?: boolean;
   /** 미배정 카드는 새가족 배지를 이름 칸 밖(맨 아랫줄 오른쪽)에 따로 둔다. */
   showNewcomer?: boolean;
 }) {
   const tone = person.gender?.optionId === "opt_male" ? "male" : person.gender?.optionId === "opt_female" ? "female" : "none";
+  const pillRef = useRef<HTMLSpanElement>(null);
+  const label = participantLabel(person);
+  useLayoutEffect(() => {
+    const pill = pillRef.current;
+    if (!fit || !pill) return;
+    const refit = () => fitName(pill);
+    refit();
+    // The web font can arrive after the first fit and change every name's width without resizing the column.
+    const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+    fonts?.addEventListener?.("loadingdone", refit);
+    void fonts?.ready.then(refit);
+    const room = pill.parentElement;
+    const observer = room && typeof ResizeObserver !== "undefined" ? new ResizeObserver(refit) : null;
+    if (room) observer?.observe(room);
+    return () => {
+      observer?.disconnect();
+      fonts?.removeEventListener?.("loadingdone", refit);
+    };
+  }, [fit, label, person.newcomer]);
   return (
     <span
+      ref={pillRef}
       className={`event-groups__pill-name event-groups__pill-name--${tone}${person.leader ? " event-groups__pill-name--leader" : ""}`}
       title={compact ? participantLabel(person) : undefined}
     >
@@ -1271,6 +1294,32 @@ function NamePill({
 
 /** 조장 · 부조장 (DEC-112): a fixed badge, set only in 조장 정하기. Nothing for other members. */
 /** `compact` (조 카드 줄): one letter, 장 or 부, so the name keeps its room; the whole word stays for screen readers and the tooltip. */
+/**
+ * 조 카드 이름 맞추기: 12px에서 시작해 이름이 제 칸(모든 조 카드에서 같은 폭)보다 넓으면 0.5px씩 10px까지 줄인다.
+ * 줄 높이는 그대로라 줄 높이와 막대 위치가 바뀌지 않는다. 10px로도 넘치는 극단적인 이름만 말줄임되고 title에 전체 이름이 있다.
+ */
+const NAME_FIT_MAX = 12;
+const NAME_FIT_MIN = 10;
+
+/** Sub-pixel check: scrollWidth/clientWidth are rounded, so a name 0.4px too wide would read as fitting yet show "…". */
+function nameOverflows(name: HTMLElement): boolean {
+  const range = document.createRange();
+  range.selectNodeContents(name);
+  if (typeof range.getBoundingClientRect !== "function") return name.scrollWidth > name.clientWidth;
+  return range.getBoundingClientRect().width > name.getBoundingClientRect().width + 0.01;
+}
+
+function fitName(pill: HTMLElement) {
+  const name = pill.querySelector<HTMLElement>(".event-groups__name");
+  if (!name) return;
+  let size = NAME_FIT_MAX;
+  pill.style.setProperty("--name-size", `${size}px`);
+  while (size > NAME_FIT_MIN && nameOverflows(name)) {
+    size -= 0.5;
+    pill.style.setProperty("--name-size", `${size}px`);
+  }
+}
+
 function RoleBadge({ person, compact = false }: { person: BoardParticipant; compact?: boolean }) {
   if (!person.leader && !person.deputy) return null;
   const word = person.leader ? "조장" : "부조장";
@@ -2024,7 +2073,7 @@ function GroupCard({
                     />
                   ) : null}
                   <RoleBadge person={person} compact />
-                  <NamePill person={person} compact />
+                  <NamePill person={person} compact fit />
                 </span>
                 {slots && slots.length > 0 ? <AttendanceBar slots={slots} person={person} /> : <AttendanceTag person={person} />}
               </li>
