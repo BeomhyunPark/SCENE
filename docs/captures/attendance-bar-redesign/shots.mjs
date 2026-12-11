@@ -104,6 +104,7 @@ if (tag === "after") {
   await page.locator(".event-groups__view", { hasText: "간단히 보기" }).click();
   await page.waitForTimeout(800);
   console.log(tag, "simple persons", await page.locator(".event-groups__simple-person").count());
+  await page.locator(".event-groups__overview, .event-groups__simple").first().screenshot({ path: `${outDir}/${tag}-simple-1440.png` }).catch(async () => { await page.screenshot({ path: `${outDir}/${tag}-simple-1440.png` }); });
   let who = page.locator(".event-groups__simple-person", { hasText: "박수아" });
   if ((await who.count()) === 0) who = page.locator(".event-groups__simple-person");
   who = who.first();
