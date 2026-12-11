@@ -69,7 +69,6 @@ const colorTokens = [
   "attendance-partial",
   "attendance-partial-tint",
   "attendance-absent",
-  "attendance-absent-border",
   "badge-attendance-full-fg",
   "badge-attendance-full-bg",
   "badge-attendance-partial-fg",
@@ -168,7 +167,7 @@ describe("tokens", () => {
 
     expect(declarations(light).sort()).toEqual([...colorTokens].sort());
     expect(declarations(dark).sort()).toEqual([...colorTokens].sort());
-    expect(colorTokens).toHaveLength(120);
+    expect(colorTokens).toHaveLength(119);
 
     for (const style of sceneStyles) {
       expect(light).toContain(`--scene-${style}:`);

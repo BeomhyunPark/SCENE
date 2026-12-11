@@ -61,11 +61,11 @@
   --color-danger-pressed: #77170f;
   --color-warning-bg-large: #fdf1de;
 
-  --color-attendance-full: #2a7a32;
-  --color-attendance-partial: #b87500;
+  /* 참석 막대 칸: 앱 톤에 맞춘 부드러운 초록·주황, 안 오는 칸은 테두리 없는 연회색 채움. */
+  --color-attendance-full: #5c9e6a;
+  --color-attendance-partial: #d39441;
   --color-attendance-partial-tint: #fde8cd;
-  --color-attendance-absent: transparent;
-  --color-attendance-absent-border: #778688;
+  --color-attendance-absent: #e3e9ea;
 
   --color-badge-attendance-full-fg: #24702a;
   --color-badge-attendance-full-bg: #e8f5e6;
@@ -221,11 +221,10 @@
   --color-danger-pressed: #f2766a;
   --color-warning-bg-large: #2b2414;
 
-  --color-attendance-full: #3e9f5a;
-  --color-attendance-partial: #dc9d36;
+  --color-attendance-full: #4f9763;
+  --color-attendance-partial: #c99046;
   --color-attendance-partial-tint: #483618;
-  --color-attendance-absent: transparent;
-  --color-attendance-absent-border: #738589;
+  --color-attendance-absent: #2b373a;
 
   --color-badge-attendance-full-fg: #58be6e;
   --color-badge-attendance-full-bg: #12301f;
