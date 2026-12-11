@@ -12,10 +12,10 @@ import { createTask as createTaskInStore } from "../mocks/taskStore";
 import { EventTasks } from "./EventTasks";
 import { TaskDetail } from "./TaskDetail";
 
-function renderTasks() {
+function renderTasks(search = "") {
   return render(
     <QueryClientProvider client={createQueryClient()}>
-      <MemoryRouter initialEntries={[`/events/${localEvent.eventId}/tasks`]}>
+      <MemoryRouter initialEntries={[`/events/${localEvent.eventId}/tasks${search}`]}>
         <Routes>
           <Route path="/events/:eventId/tasks" element={<EventTasks />} />
         </Routes>
@@ -433,3 +433,38 @@ describe("task month (#475)", () => {
   });
 });
 
+
+describe("my tasks (#1139)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows only my open tasks grouped by due date and keeps the choice in the address", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-13T03:00:00Z"));
+    const owner = localUsers[0].userId;
+    const other = localUsers[1].userId;
+    createTaskInStore(localEvent.eventId, owner, { title: "지난 내 일", dueDate: "2027-01-11", primaryAssigneeUserId: owner });
+    createTaskInStore(localEvent.eventId, owner, { title: "이번 주 내 일", dueDate: "2027-01-15", primaryAssigneeUserId: other, secondaryAssigneeUserIds: [owner] });
+    createTaskInStore(localEvent.eventId, owner, { title: "다음 달 내 일", dueDate: "2027-02-20", primaryAssigneeUserId: owner });
+    createTaskInStore(localEvent.eventId, owner, { title: "남의 일", dueDate: "2027-01-11", primaryAssigneeUserId: other });
+    await login({ userId: owner });
+    renderTasks("?scope=mine");
+    expect(await screen.findByRole("heading", { name: "마감 지남" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "이번 주" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "그 뒤" })).toBeInTheDocument();
+    const late = screen.getByRole("region", { name: "마감 지남" });
+    expect(within(late).getByRole("link", { name: /지난 내 일/ })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "이번 주" })).getByRole("link", { name: /이번 주 내 일/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /남의 일/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "내 할 일", pressed: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "전체" }));
+    expect(screen.queryByRole("heading", { name: "마감 지남" })).not.toBeInTheDocument();
+  });
+
+  it("says so briefly when I hold no open task", async () => {
+    await login({ userId: localUsers[2].userId });
+    renderTasks("?scope=mine");
+    expect(await screen.findByText("맡은 열린 업무가 없어요.", undefined, { timeout: 4000 })).toBeInTheDocument();
+  });
+});

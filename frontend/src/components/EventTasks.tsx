@@ -18,12 +18,14 @@ import { TaskSuggestionPanel } from "./TaskSuggestionPanel";
 import { taskStatusLabel } from "./taskCopy";
 import { TaskCreateDrawer } from "./TaskCreateDrawer";
 import { TaskMonth } from "./TaskMonth";
-import { byDateTime, leadTime, periodText } from "./taskMonth";
+import { byDateTime, leadTime, myTaskGroups, periodText, type MyTaskGroupKey } from "./taskMonth";
 import { localDate } from "./participant/scheduleNow";
 import "./EventTasks.css";
 import { RetryButton } from "./RetryButton";
 
 type View = "list" | "month";
+type Scope = "all" | "mine";
+const MY_GROUP_TITLE: Record<MyTaskGroupKey, string> = { overdue: "마감 지남", week: "이번 주", later: "그 뒤", undated: "마감 없음" };
 const WIDE_QUERY = "(min-width: 720px)";
 
 /** The month grid needs room; phones get the month as a list by day (SCENE DS 65:25). */
@@ -77,10 +79,15 @@ function TaskList({
   const view: View = params.get("view") === "list" ? "list" : "month";
   const monthParam = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(params.get("month") ?? "");
   const shownMonth = monthParam ? { year: Number(monthParam[1]), month: Number(monthParam[2]) } : undefined;
+  // 내 할 일 (#1139): 주소의 scope=mine으로 새로고침해도 남는다. 보기·달을 바꿔도 함께 둔다.
+  const scope: Scope = params.get("scope") === "mine" ? "mine" : "all";
+  const withScope = (next: Record<string, string>) => (scope === "mine" ? { ...next, scope: "mine" } : next);
+  const setScope = (next: Scope) =>
+    setParams(next === "mine" ? { scope: "mine" } : view === "list" ? { view: "list" } : {}, { replace: true });
   const setView = (next: View) =>
-    setParams(next === "month" ? {} : { view: "list" }, { replace: true });
+    setParams(withScope(next === "month" ? {} : { view: "list" }), { replace: true });
   const setMonth = (next: { year: number; month: number }) =>
-    setParams({ month: `${next.year}-${String(next.month).padStart(2, "0")}` }, { replace: true });
+    setParams(withScope({ month: `${next.year}-${String(next.month).padStart(2, "0")}` }), { replace: true });
   const location = useLocation();
   const wide = useWideMonth();
   const [today] = useState(() => localDate(Date.now()));
@@ -117,6 +124,17 @@ function TaskList({
           <div className="event-tasks__toolbar">
             {tasks.data ? (
               <SegmentedControl
+                label="범위"
+                options={[
+                  { value: "all", label: "전체" },
+                  { value: "mine", label: "내 할 일" },
+                ]}
+                value={scope}
+                onChange={setScope}
+              />
+            ) : null}
+            {tasks.data && scope === "all" ? (
+              <SegmentedControl
                 label="보기"
                 options={[
                   { value: "month", label: "월" },
@@ -134,7 +152,10 @@ function TaskList({
             ) : null}
           </div>
         ) : null}
-        {tasks.data && view === "month" ? (
+        {tasks.data && tasks.data.page.totalItems > 0 && scope === "mine" ? (
+          <MyTasks tasks={tasks.data.items} userId={me.data?.userId} today={today} eventId={eventId} back={location.search} />
+        ) : null}
+        {tasks.data && scope === "all" && view === "month" ? (
           <>
             <TaskMonth
               tasks={tasks.data.items}
@@ -159,7 +180,7 @@ function TaskList({
             ) : null}
           </>
         ) : null}
-        {tasks.data && view === "list" && tasks.data.items.length > 0 ? (
+        {tasks.data && scope === "all" && view === "list" && tasks.data.items.length > 0 ? (
           <TaskRows tasks={byDateTime(tasks.data.items)} eventId={eventId} back={location.search} />
         ) : null}
         {/* 업무를 만들 권한이 없으면 추천 목록도 보이지 않는다: 체크해도 추가할 수 없기 때문이다 (#667). */}
@@ -176,6 +197,35 @@ function TaskList({
         ) : null}
       </div>
     </OperatorShell>
+  );
+}
+
+/** 내가 맡은 열린 업무를 마감 지남 → 이번 주 → 그 뒤 → 마감 없음으로 묶어 보인다 (#1139). */
+function MyTasks({
+  tasks,
+  userId,
+  today,
+  eventId,
+  back,
+}: {
+  tasks: readonly TaskListItem[];
+  userId: string | undefined;
+  today: string;
+  eventId: string;
+  back: string;
+}) {
+  if (!userId) return null;
+  const groups = myTaskGroups(tasks, userId, today);
+  if (groups.length === 0) return <p>맡은 열린 업무가 없어요.</p>;
+  return (
+    <>
+      {groups.map((group) => (
+        <section key={group.key} className="event-tasks__undated" aria-label={MY_GROUP_TITLE[group.key]}>
+          <h3>{MY_GROUP_TITLE[group.key]}</h3>
+          <TaskRows tasks={group.tasks} eventId={eventId} back={back} />
+        </section>
+      ))}
+    </>
   );
 }
 
