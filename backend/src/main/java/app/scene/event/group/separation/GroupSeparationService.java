@@ -77,7 +77,11 @@ public class GroupSeparationService {
     if (mapper.countActive(spaceId, eventId, ids) != 2) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
-    UUID first = ids.get(0).compareTo(ids.get(1)) < 0 ? ids.get(0) : ids.get(1);
+    // The table orders the pair as PostgreSQL compares uuids (unsigned bytes), which is the order
+    // of
+    // the lower-case text form; UUID.compareTo compares signed longs and can disagree.
+    UUID first =
+        ids.get(0).toString().compareTo(ids.get(1).toString()) < 0 ? ids.get(0) : ids.get(1);
     UUID second = first.equals(ids.get(0)) ? ids.get(1) : ids.get(0);
     UUID id = UUID.randomUUID();
     try {
@@ -125,6 +129,15 @@ public class GroupSeparationService {
       out.add(new Apart(row.participantA(), row.participantB()));
     }
     return out;
+  }
+
+  /**
+   * Whether the two are a stored pair (DEC-123 §2-1), for the leader and deputy check of 조장 정하기.
+   * The caller tells nobody why it refused.
+   */
+  @Transactional(readOnly = true)
+  public boolean apart(UUID spaceId, UUID eventId, UUID first, UUID second) {
+    return mapper.countPair(spaceId, eventId, first, second) > 0;
   }
 
   /** A withdraw (DEC-084 §4) drops the person's pairs. The caller holds the event lock. */
