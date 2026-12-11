@@ -22,7 +22,7 @@ export function useAnswerDraft(fields: FormField[], initial: RawAnswers = {}) {
   const shown = visibleFields(fields, values);
   const problems = new Map(
     shown.map((field) => {
-      const own = problemFor(field, values[field.fieldId]);
+      const own = problemFor(field, values[field.fieldId], initial[field.fieldId]);
       if (own || field.fieldId !== departureId) return [field.fieldId, own];
       return [field.fieldId, rangeProblem(fields, values) ?? (rangeRefused ? REVERSED_COPY : null)];
     }),

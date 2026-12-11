@@ -1,6 +1,6 @@
 import type { FieldOption, FormField } from "../../api/forms";
 import type { ReactNode } from "react";
-import type { RawAnswer } from "./answerModel";
+import { hyphenateMobile, type RawAnswer } from "./answerModel";
 import { groupedByDay, isRangeField } from "./attendanceRange";
 import { Select } from "../Select";
 import { sentenceLines } from "../sentenceLines";
@@ -127,7 +127,9 @@ export function AnswerInput({
           autoComplete={field.systemKey === "PHONE" ? "tel" : field.systemKey === "NAME" ? "name" : "off"}
           value={answer.text ?? ""}
           placeholder={config.placeholder ?? undefined}
-          onChange={(change) => onChange({ text: change.target.value })}
+          onChange={(change) =>
+            onChange({ text: field.systemKey === "PHONE" ? hyphenateMobile(change.target.value) : change.target.value })
+          }
           {...common}
         />
       ) : null}

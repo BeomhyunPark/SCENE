@@ -90,8 +90,33 @@ function pruneOnce(fields: FormField[], raw: RawAnswers): RawAnswers {
   return next;
 }
 
-/** A message for the participant, or null when this answer is fine. */
-export function problemFor(field: FormField, answer: RawAnswer | undefined): string | null {
+// Same rules as the server's `AnswerEvaluator`: letters of any script with spaces, ·, ., ' and -
+// between them, no lone Hangul consonant or vowel; a 010 mobile number.
+const NAME_FORM = /^[\p{L}\p{M}]+(?:[ ·.'-]+[\p{L}\p{M}]+)*\.?$/u;
+const HANGUL_JAMO = /[\u3131-\u318E]/;
+const MOBILE = /^010\d{8}$/;
+
+export function isName(text: string): boolean {
+  return NAME_FORM.test(text) && !HANGUL_JAMO.test(text);
+}
+
+export function isMobile(text: string): boolean {
+  return MOBILE.test(text.replace(/[- ]/g, ""));
+}
+
+/** 010-1234-5678 as it is typed: digits only, hyphens after the 3rd and 7th. */
+export function hyphenateMobile(typed: string): string {
+  const digits = typed.replace(/\D/g, "").slice(0, 11);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 7) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+}
+
+/**
+ * A message for the participant, or null when this answer is fine. `before` is the stored answer
+ * on an edit: a name or phone kept from before the strict rule is not checked again.
+ */
+export function problemFor(field: FormField, answer: RawAnswer | undefined, before?: RawAnswer): string | null {
   const config = field.config;
   const stored = storedValue(field, answer);
   if (stored === undefined) return invalidCopy(field);
@@ -106,6 +131,9 @@ export function problemFor(field: FormField, answer: RawAnswer | undefined): str
       if (config.format === "PHONE" && digits.length < 4) return "전화번호는 숫자 4개 이상이 필요해요.";
       if (config.format === "DIGITS" && digits.length !== text.length) return "숫자만 적어 주세요.";
       if (field.systemKey === "COHORT" && !/^\d{2}$/.test(text)) return "출생연도 뒤 두 자리를 적어 주세요. 예: 94";
+      const unchanged = typeof before?.text === "string" && before.text.trim() === text;
+      if (field.systemKey === "NAME" && !unchanged && !isName(text)) return "이름을 확인해 주세요.";
+      if (field.systemKey === "PHONE" && !unchanged && !isMobile(text)) return "전화번호를 확인해 주세요.";
       return null;
     }
     case "SINGLE_CHOICE":
