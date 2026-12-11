@@ -38,11 +38,13 @@ import {
 import { fillSeries, isOperatorColumn, operatorKey, parseAddress, parseClipboard, participantKey, type SheetRowRef, type Workbook } from "./sheet";
 import type { CellWrite, SheetEditor } from "./useRosterSheet";
 import { FILL_COLORS, TEXT_COLORS } from "./sheetPalette";
+import { LeaderMark } from "./LeaderMark";
 import { breakAtCaret, clipboardCell, composing, justNow, range_, shownText, swallowNextClick } from "./sheetGridHelpers";
 import { NO_MARKS, type Cell, type CellMark, type Editing, type Freeze, type ImeKey, type Line, type Menu, type Range } from "./sheetGridTypes";
 import "./SheetGrid.css";
 
 export type { Freeze } from "./sheetGridTypes";
+export { LeaderMark } from "./LeaderMark";
 
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 const PAGE_STEP = 10;
@@ -2549,20 +2551,5 @@ function CellField({
       }
       onBlur={editing ? onEditBlur : undefined}
     />
-  );
-}
-
-/** 조장 mark: a small star, spoken as "조장" (the group cell's text reads "2조 · 조장" for copy and search). */
-export function LeaderMark() {
-  return (
-    <svg className="roster__leader" role="img" aria-label="조장" width="14" height="14" viewBox="0 0 20 20" focusable="false">
-      <path
-        d="M10 2.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 7.8l5-.7L10 2.5z"
-        fill="currentColor"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }
