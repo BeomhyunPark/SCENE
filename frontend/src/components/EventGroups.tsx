@@ -1937,9 +1937,7 @@ function GroupCard({
         ) : null}
         {cohort.length > 0 ? (
           <p className="event-groups__card-dist">
-            {cohortMean ? <span className="event-groups__card-dist-item">평균 {cohortMean}</span> : null}
-            {cohortMean ? " · " : null}
-            <span className="event-groups__card-dist-item">또래</span>{" "}
+            <span className="event-groups__card-dist-item">{cohortMean ? `평균 또래: ${cohortMean} /` : "또래:"}</span>{" "}
             {cohort.map((item, index) => (
               <span key={item}>
                 {index > 0 ? " · " : null}
