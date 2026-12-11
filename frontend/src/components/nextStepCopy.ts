@@ -1,3 +1,4 @@
+import type { EventFeature } from "../api/eventFeatures";
 import type { NextStepAction } from "../api/nextSteps";
 
 /**
@@ -75,4 +76,19 @@ export const OFF_TEXT: Partial<Record<NextStepAction, (count: number | null) => 
   ASSIGN_ROOMS: (count) => n(count, (p) => `숙박 신청이 ${p} 있어요`, "숙박 신청이 있어요"),
   ASSIGN_RIDES: (count) => n(count, (p) => `차량이 필요한 사람이 ${p} 있어요`, "차량이 필요한 사람이 있어요"),
   MEAL_COUNTS: (count) => n(count, (p) => `신청한 ${p}의 식사 인원을 끼니별로 보세요`, "끼니별 식사 인원을 확인하세요"),
+};
+
+/**
+ * The button of a line that turns a feature on as it opens it (사용자 결정 2026-12-11): the screen's name
+ * and "시작", one phrase per feature whichever line offers it. A line whose screen is already there keeps
+ * the plain screen name above.
+ */
+export const START_BUTTON: Record<EventFeature, string> = {
+  groups: "조 편성 시작",
+  rooms: "숙소 배정 시작",
+  rides: "차량 배정 시작",
+  meals: "식수 현황 시작",
+  checkin: "체크인 시작",
+  tasks: "준비 업무 시작",
+  wrapup: "설문·회고 시작",
 };

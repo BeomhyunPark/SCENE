@@ -11,7 +11,7 @@ import { AiCreditLine } from "./AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
 import { EventStartButton } from "./EventStartButton";
-import { NEXT_STEP_COPY, OFF_TEXT } from "./nextStepCopy";
+import { NEXT_STEP_COPY, OFF_TEXT, START_BUTTON } from "./nextStepCopy";
 import { localDate } from "./participant/scheduleNow";
 import { sentenceLines } from "./sentenceLines";
 import "./NextSteps.css";
@@ -128,7 +128,7 @@ export function NextSteps({ event }: { event: EventDetail }) {
                     disabled={opening !== null}
                     onClick={() => void open(step)}
                   >
-                    {copy.button}
+                    {step.feature ? START_BUTTON[step.feature] : copy.button}
                   </Button>
                 )}
               </div>

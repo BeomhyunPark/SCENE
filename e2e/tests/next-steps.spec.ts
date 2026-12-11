@@ -77,19 +77,19 @@ test("기능 0개 새 행사를 홈의 다음 할 일만 눌러 회고까지 간
   });
 
   await test.step("4. 조: 버튼 한 번으로 조 편성을 켜고 연다", async () => {
-    await press(page, eventId, "신청한 1명을 조로 나눠 보세요", "조 편성");
+    await press(page, eventId, "신청한 1명을 조로 나눠 보세요", "조 편성 시작");
     await expect(page.getByRole("heading", { level: 1, name: "조 편성" })).toBeVisible();
     expect(await features()).toContain("groups");
   });
 
   await test.step("5. 숙소: 숙박 신청으로 숙소를 켜고 연다", async () => {
-    await press(page, eventId, "숙박 신청이 1명 있어요", "숙소");
+    await press(page, eventId, "숙박 신청이 1명 있어요", "숙소 배정 시작");
     await expect(page.getByRole("heading", { level: 1, name: "숙소" })).toBeVisible();
     expect(await features()).toContain("rooms");
   });
 
   await test.step("6. 체크인: 시작 일주일 안이라 현장 운영을 켜고 연다", async () => {
-    await press(page, eventId, "신청한 1명의 도착을 QR로 확인하세요", "현장 운영");
+    await press(page, eventId, "신청한 1명의 도착을 QR로 확인하세요", "체크인 시작");
     await expect(page.getByRole("heading", { level: 1, name: "현장 운영" })).toBeVisible();
     expect(await features()).toContain("checkin");
   });
@@ -110,7 +110,7 @@ test("기능 0개 새 행사를 홈의 다음 할 일만 눌러 회고까지 간
   await test.step("8. 회고: 끝난 행사에서 회고를 켜고 연다", async () => {
     const detail = await api<{ lifecycleVersion: number }>(operator.request, "GET", ev);
     await api(operator.request, "POST", `${ev}/end`, { expectedLifecycleVersion: detail.lifecycleVersion, acknowledgeWarnings: true });
-    await press(page, eventId, "운영진 회고를 남기세요", "회고");
+    await press(page, eventId, "운영진 회고를 남기세요", "설문·회고 시작");
     await expect(page.getByRole("heading", { level: 1, name: "회고" })).toBeVisible();
     expect(await features()).toContain("wrapup");
   });

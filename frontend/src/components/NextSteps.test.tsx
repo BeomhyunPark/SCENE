@@ -88,7 +88,7 @@ describe("다음 할 일 on the event home (#1077)", () => {
     const line = rows(await card())[0];
     expect(line).toHaveTextContent("숙박 신청이 21명 있어요");
     expect(line).not.toHaveTextContent(/기능|켜/);
-    fireEvent.click(within(line).getByRole("button", { name: "숙소" }));
+    fireEvent.click(within(line).getByRole("button", { name: "숙소 배정 시작" }));
     expect(await screen.findByRole("heading", { level: 1, name: "숙소" }, WAIT)).toBeInTheDocument();
     expect((await getEvent(created.eventId)).features).toEqual(["rooms"]);
     // The menu follows at once, as from 기능 더하기.
@@ -102,9 +102,21 @@ describe("다음 할 일 on the event home (#1077)", () => {
     open(localEvent.eventId);
     const line = rows(await card())[0];
     expect(line).toHaveTextContent("신청한 4명을 조로 나눠 보세요");
-    fireEvent.click(within(line).getByRole("button", { name: "조 편성" }));
+    fireEvent.click(within(line).getByRole("button", { name: "조 편성 시작" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("행사 Owner만 시작할 수 있어요.");
     expect(screen.getByRole("region", { name: "다음 할 일" })).toBeInTheDocument();
+  });
+
+  it("names the button after the screen, with 시작 only where the press turns it on", async () => {
+    await login({ userId: localUsers[0].userId });
+    answer([
+      { action: "ASSIGN_GROUPS", count: 4, feature: "groups" },
+      { action: "ASSIGN_ROOMS", count: 2, feature: null },
+    ]);
+    open(localEvent.eventId);
+    const [off, on] = rows(await card());
+    expect(within(off).getByRole("button")).toHaveTextContent(/^조 편성 시작$/);
+    expect(within(on).getByRole("button")).toHaveTextContent(/^숙소$/);
   });
 
   it("opens a feature that is already on without turning anything on", async () => {
