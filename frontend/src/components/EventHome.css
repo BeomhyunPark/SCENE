@@ -692,6 +692,26 @@
   gap: 32px;
 }
 
+/* 지금 할 일 and 다가오는 일정, 744 : 364 in Figma 46:18315. */
+.event-home__lead {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.event-home__lead > :only-child {
+  grid-column: 1 / -1;
+}
+
+.event-home__lead:empty {
+  display: none;
+}
+
+.event-home__columns--1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .event-home__columns--2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -859,7 +879,8 @@
     grid-column: 1 / -1;
   }
 
-  .event-home__columns {
+  .event-home__columns,
+  .event-home__lead {
     grid-template-columns: 1fr;
     gap: 28px;
   }

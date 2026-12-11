@@ -2,21 +2,21 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { api, desktop, SEED_STAFF, seoulDay, signInOperator } from "./support";
 
 /**
- * #1077 (DEC-122): a new retreat with every feature off, run from the home's 다음 할 일 alone —
- * 신청 받기 → 일정 → 조·숙소·식수 → 체크인 → 회고. Each step is a press on a 다음 할 일 button; a step in a feature
+ * #1077 (DEC-122): a new retreat with every feature off, run from the home's 지금 할 일 alone —
+ * 신청 받기 → 일정 → 조·숙소·식수 → 체크인 → 회고. Each step is a press on a 지금 할 일 button; a step in a feature
  * that is off turns it on with that press. What the opened screen itself does (filling the form,
  * checking a person in, ending the event) is done through the operator API, because those screens have
  * their own tests (retreat-flow). Dates move with shift-dates so the same event reaches its first day.
  */
 type Field = { fieldId: string; label: string; presetKey: string | null };
 
-test("기능 0개 새 행사를 홈의 다음 할 일만 눌러 회고까지 간다", async ({ browser, baseURL }) => {
+test("기능 0개 새 행사를 홈의 지금 할 일만 눌러 회고까지 간다", async ({ browser, baseURL }) => {
   const base = baseURL!;
   const operator = await browser.newContext(desktop);
   await signInOperator(operator, base);
   const { items } = await api<{ items: { spaceId: string }[] }>(operator.request, "GET", "/api/v1/operator/spaces");
   const { eventId } = await api<{ eventId: string }>(operator.request, "POST", `/api/v1/operator/spaces/${items[0].spaceId}/events`, {
-    name: `E2E 다음 할 일 ${Date.now()}`,
+    name: `E2E 지금 할 일 ${Date.now()}`,
     eventType: "RETREAT",
     startDate: seoulDay(3),
     endDate: seoulDay(4),
@@ -66,7 +66,7 @@ test("기능 0개 새 행사를 홈의 다음 할 일만 눌러 회고까지 간
     await expect(staffPage.getByRole("region", { name: "운영 요약" })).toBeVisible();
     // The owner's lines that turn a feature on, in this order on the owner's home below.
     const ownerOnly = /도착을 QR로|조로 나눠|숙박 신청/;
-    await expect(staffPage.getByRole("region", { name: "다음 할 일" }).getByRole("listitem").filter({ hasText: ownerOnly })).toHaveCount(0);
+    await expect(staffPage.getByRole("region", { name: "지금 할 일" }).getByRole("listitem").filter({ hasText: ownerOnly })).toHaveCount(0);
     await staff.close();
   });
 
@@ -127,18 +127,21 @@ test("기능 0개 새 행사를 홈의 다음 할 일만 눌러 회고까지 간
     await expect(page).toHaveURL(new RegExp(`/events/${eventId}/field$`));
   });
 
-  await test.step("9. 회고: 끝난 행사에서 회고를 켜고 연다", async () => {
+  await test.step("9. 설문·회고: 끝난 행사에서 설문·회고를 켜고, 설문과 회고를 연다", async () => {
     const detail = await api<{ lifecycleVersion: number }>(operator.request, "GET", ev);
     await api(operator.request, "POST", `${ev}/end`, { expectedLifecycleVersion: detail.lifecycleVersion, acknowledgeWarnings: true });
-    await press(page, eventId, "운영진 회고를 남기세요", "설문·회고 시작");
-    await expect(page.getByRole("heading", { level: 1, name: "회고" })).toBeVisible();
+    // 설문·회고 is offered once, on its first line (설문); 회고 has its own line once it is on.
+    await press(page, eventId, "참가자 1명에게 설문을 여세요", "설문·회고 시작");
+    await expect(page.getByRole("heading", { level: 1, name: "설문" })).toBeVisible();
     expect(await features()).toContain("wrapup");
+    await press(page, eventId, "운영진 회고를 남기세요", "회고");
+    await expect(page.getByRole("heading", { level: 1, name: "회고" })).toBeVisible();
   });
 
   await operator.close();
 });
 
-const card = (page: Page) => page.getByRole("region", { name: "다음 할 일" });
+const card = (page: Page) => page.getByRole("region", { name: "지금 할 일" });
 
 async function lineOf(page: Page, eventId: string, text: string | RegExp): Promise<Locator> {
   await page.goto(`/events/${eventId}`);
@@ -147,7 +150,7 @@ async function lineOf(page: Page, eventId: string, text: string | RegExp): Promi
   return line;
 }
 
-/** Opens the home, finds the 다음 할 일 line and presses its one button. */
+/** Opens the home, finds the 지금 할 일 line and presses its one button. */
 async function press(page: Page, eventId: string, text: string | RegExp, button: string): Promise<void> {
   const line = await lineOf(page, eventId, text);
   await line.getByRole("button", { name: button }).click();

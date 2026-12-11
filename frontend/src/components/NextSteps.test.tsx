@@ -29,10 +29,10 @@ function answer(steps: unknown[], askAvailable = true, askAllowed: boolean | und
   server.use(http.get(PATH, () => HttpResponse.json({ eventStatus: "DRAFT", askAvailable, askAllowed, steps })));
 }
 
-const card = () => screen.findByRole("region", { name: "다음 할 일" }, WAIT);
+const card = () => screen.findByRole("region", { name: "지금 할 일" }, WAIT);
 const rows = (region: HTMLElement) => within(region).getAllByRole("listitem");
 
-describe("다음 할 일 words (DEC-122)", () => {
+describe("지금 할 일 words (DEC-122)", () => {
   it("has words and a way in for every action the server can send", () => {
     // The server's allowlist is the enum; this screen must know each key (api.md "다음 할 일").
     const java = readFileSync(
@@ -58,8 +58,8 @@ describe("다음 할 일 words (DEC-122)", () => {
   });
 });
 
-describe("다음 할 일 on the event home (#1077)", () => {
-  it("shows a new event's first steps on top and no separate 기능 더하기 card", async () => {
+describe("지금 할 일 on the event home (#1077)", () => {
+  it("shows a new event's first steps under the counts and no separate 기능 더하기 card", async () => {
     await login({ userId: localUsers[0].userId });
     const created = await createEvent(localSpace.spaceId, { name: "겨울 수련회", eventType: "RETREAT" });
     open(created.eventId);
@@ -72,9 +72,11 @@ describe("다음 할 일 on the event home (#1077)", () => {
     expect(lines[2]).toHaveTextContent("일정표에 일정을 넣으세요");
     expect(within(screen.getByRole("main")).queryByRole("link", { name: "기능 더하기" })).not.toBeInTheDocument();
     expect(screen.queryByText(/쓸 기능을 골라 보세요|미완료/)).not.toBeInTheDocument();
-    // It comes before the summary strip.
+    // Figma 46:18315: under the summary strip, before 다가오는 일정.
     const stats = screen.getByRole("region", { name: "운영 요약" });
-    expect(region.compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const upcoming = screen.getByRole("region", { name: "다가오는 일정" });
+    expect(stats.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(region.compareDocumentPosition(upcoming) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     fireEvent.click(within(lines[0]).getByRole("button", { name: "행사 설정" }));
     expect(await screen.findByRole("heading", { level: 1, name: "행사 설정" }, WAIT)).toBeInTheDocument();
@@ -104,7 +106,7 @@ describe("다음 할 일 on the event home (#1077)", () => {
     expect(line).toHaveTextContent("신청한 4명을 조로 나눠 보세요");
     fireEvent.click(within(line).getByRole("button", { name: "조 편성 시작" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("행사 Owner만 시작할 수 있어요.");
-    expect(screen.getByRole("region", { name: "다음 할 일" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "지금 할 일" })).toBeInTheDocument();
   });
 
   it("names the button after the screen, with 시작 only where the press turns it on", async () => {
@@ -152,7 +154,7 @@ describe("다음 할 일 on the event home (#1077)", () => {
     answer([{ action: "SOMETHING_NEW", count: 1, feature: null }]);
     open(localEvent.eventId);
     await screen.findByRole("region", { name: "운영 요약" }, WAIT);
-    await waitFor(() => expect(screen.queryByRole("region", { name: "다음 할 일" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "지금 할 일" })).not.toBeInTheDocument());
   });
 });
 

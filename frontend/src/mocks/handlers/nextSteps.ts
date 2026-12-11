@@ -42,6 +42,8 @@ function candidates(eventId: string, actorId: string): NextStep[] {
     const off = feature !== undefined && !on.has(feature);
     if ((off || OWNER_ONLY.has(action)) && !owner) return;
     if (steps.some((step) => step.action === action)) return;
+    // One line per feature that is off (사용자 결정 2026-12-11): the first in order offers it.
+    if (off && steps.some((step) => step.feature === feature)) return;
     steps.push({ action, count, feature: off ? feature : null });
   };
   const today = seoulToday();

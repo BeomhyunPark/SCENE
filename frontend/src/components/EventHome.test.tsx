@@ -98,10 +98,10 @@ describe("event home dashboard", () => {
     expect(screen.queryByRole("link", { name: "회고" })).not.toBeInTheDocument();
   });
 
-  it("drops 준비 업무 and 다가오는 일정 on an ended event and leads to 회고 from 다음 할 일", async () => {
+  it("drops 준비 업무 and 다가오는 일정 on an ended event and leads to 회고 from 지금 할 일", async () => {
     await openHome("ENDED");
-    // The 회고 way in is one 다음 할 일 line now, not a second band saying the same (#1077).
-    const next = await screen.findByRole("region", { name: "다음 할 일" }, WAIT);
+    // The 회고 way in is one 지금 할 일 line now, not a second band saying the same (#1077).
+    const next = await screen.findByRole("region", { name: "지금 할 일" }, WAIT);
     expect(within(next).getByText("운영진 회고를 남기세요")).toBeInTheDocument();
     expect(within(next).getByRole("button", { name: "회고" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "행사가 종료됐어요" })).toBeInTheDocument();

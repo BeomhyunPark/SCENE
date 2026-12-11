@@ -66,15 +66,13 @@ function EventHomeBody({
       }
     >
       <div className="event-home event-home--dashboard">
-        {/* 다음 할 일 (DEC-122): first on the home. Keyed by the status so an AI answer never outlives it. */}
-        <NextSteps key={status} event={event} />
         {status === "DRAFT" ? <StartNote event={event} /> : null}
         {/* Only as tall as its content (#786): with no dates or place the badge alone sits just above the first card. */}
         <div className={context ? "event-home__context" : "event-home__context event-home__context--badge-only"}>
           {context ? <p className="event-home__facts">{context}</p> : null}
           <span className="event-home__badge">{lifecycleLabel(status)}</span>
         </div>
-        {/* An ended event's 회고 is a 다음 할 일 line now (#1077), so this band only says where the event stands;
+        {/* An ended event's 회고 is a 지금 할 일 line now (#1077), so this band only says where the event stands;
             an archived one, with no steps, keeps its way into 회고. */}
         {closed && features.has("wrapup") ? (
           <section className="event-home__ended">
@@ -91,9 +89,15 @@ function EventHomeBody({
         ) : null}
         {/* One strip of counts that are also the ways in: the sidebar hides under 1024px (#286, C4). */}
         <SummaryCards event={event} />
-        <div className={`event-home__columns event-home__columns--${closed ? 1 : features.has("tasks") ? 3 : 2}`}>
-          {closed || !features.has("tasks") ? null : <NowTasks eventId={eventId} />}
+        {/* Figma 46:18315 Home Columns: 지금 할 일 wide on the left, 다가오는 일정 on the right. With nothing to do
+            the card is not there and 다가오는 일정 takes the row (EventHome.css :only-child). Keyed by the status
+            so an AI answer never outlives it. */}
+        <div className="event-home__lead">
+          <NextSteps key={status} event={event} />
           {closed ? null : <UpcomingSchedule eventId={eventId} />}
+        </div>
+        <div className={`event-home__columns event-home__columns--${!closed && features.has("tasks") ? 2 : 1}`}>
+          {!closed && features.has("tasks") ? <NowTasks eventId={eventId} /> : null}
           {/* 운영진 공지 (DEC-082 §5): every state, an archived event reads. */}
           <StaffNoticesCard eventId={eventId} />
         </div>
@@ -103,7 +107,7 @@ function EventHomeBody({
 }
 
 /**
- * 행사 기간인데 아직 준비 중 (DEC-111 §8): the event Owner starts it from 다음 할 일 (START_EVENT); other
+ * 행사 기간인데 아직 준비 중 (DEC-111 §8): the event Owner starts it from 지금 할 일 (START_EVENT); other
  * operators, who get no such line, read who starts it. Nothing outside the event days.
  */
 function StartNote({ event }: { event: EventDetail }) {

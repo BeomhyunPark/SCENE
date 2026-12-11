@@ -3,7 +3,7 @@ import { ApiError } from "./errors";
 import { EVENT_FEATURES, type EventFeature } from "./eventFeatures";
 
 /**
- * 다음 할 일 (DEC-122, #1076·#1077, api.md "다음 할 일"). The server's rules read the event and send the
+ * 지금 할 일 (DEC-122, #1076·#1077, api.md "다음 할 일"). The server's rules read the event and send the
  * fixed action keys with one number each; the screen makes the words and the button (nextStepCopy).
  * `feature` is the feature the button turns on first, only ever sent to the event Owner.
  */

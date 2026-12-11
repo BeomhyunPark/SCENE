@@ -17,7 +17,7 @@ import { sentenceLines } from "./sentenceLines";
 import "./NextSteps.css";
 
 /**
- * 다음 할 일 (DEC-122, #1077): the top of the event home. The server's rules pick up to three things to do
+ * 지금 할 일 (DEC-122, #1077): the wide card under the event home's counts (Figma 46:18316). The server's rules pick up to three things to do
  * now; each line is one sentence with its number and one button to the screen that does it. A step in a
  * feature that is off (only ever sent to the event Owner) turns that feature on with the press and then
  * opens it, like 기능 더하기 does: the operator never has to know there was a feature to turn on.
@@ -102,7 +102,7 @@ export function NextSteps({ event }: { event: EventDetail }) {
   return (
     <section className="next-steps" aria-labelledby="next-steps-title">
       <h2 id="next-steps-title" className="next-steps__title">
-        다음 할 일
+        지금 할 일
       </h2>
       <ol className="next-steps__list">
         {steps.map((step, index) => {
@@ -118,12 +118,12 @@ export function NextSteps({ event }: { event: EventDetail }) {
               </div>
               <div className="next-steps__action">
                 {step.action === "START_EVENT" ? (
-                  <EventStartButton event={event} errorClassName="next-steps__error" />
+                  <EventStartButton event={event} size={32} errorClassName="next-steps__error" />
                 ) : (
                   <Button
                     type="button"
                     variant={variant}
-                    size={40}
+                    size={32}
                     loading={opening === step.action}
                     disabled={opening !== null}
                     onClick={() => void open(step)}

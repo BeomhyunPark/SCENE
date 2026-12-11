@@ -141,8 +141,8 @@ describe("행사 홈 첫날 안내 (DEC-111 §8)", () => {
     setLifecycle(EVENT, "DRAFT", 2);
     setStartDate(EVENT, day(0), day(2));
     await open(`/events/${EVENT}`);
-    // The first line of 다음 할 일 (#1077), from the server's START_EVENT.
-    const card = await screen.findByRole("region", { name: "다음 할 일" }, WAIT);
+    // The first line of 지금 할 일 (#1077), from the server's START_EVENT.
+    const card = await screen.findByRole("region", { name: "지금 할 일" }, WAIT);
     const line = within(card).getAllByRole("listitem")[0];
     expect(line).toHaveTextContent("오늘 행사 첫날이에요");
     fireEvent.click(within(line).getByRole("button", { name: "행사 운영 시작" }));
@@ -157,7 +157,7 @@ describe("행사 홈 첫날 안내 (DEC-111 §8)", () => {
     setLifecycle(EVENT, "DRAFT", 2);
     setStartDate(EVENT, day(-1), day(1));
     await open(`/events/${EVENT}`);
-    const card = await screen.findByRole("region", { name: "다음 할 일" }, WAIT);
+    const card = await screen.findByRole("region", { name: "지금 할 일" }, WAIT);
     expect(within(card).getAllByRole("listitem")[0]).toHaveTextContent("행사 기간이에요");
   });
 

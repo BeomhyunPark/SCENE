@@ -2,7 +2,7 @@ import type { EventFeature } from "../api/eventFeatures";
 import type { NextStepAction } from "../api/nextSteps";
 
 /**
- * The words and the way in for each 다음 할 일 action (DEC-122, api.md "다음 할 일" table). One short sentence
+ * The words and the way in for each 지금 할 일 action (DEC-122, api.md "다음 할 일" table). One short sentence
  * with the step's one number, and the button named after the screen it opens, in the menu's and the
  * screen's own words (조 편성·숙소·현장 운영 …). The sentence says what to do, not how it was worked out.
  * START_EVENT has no path: its button is 행사 운영 시작 itself (EventStartButton).
