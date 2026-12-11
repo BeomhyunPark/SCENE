@@ -1,4 +1,6 @@
 import {
+  useCallback,
+  useMemo,
   useState,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -49,7 +51,7 @@ import { GroupLeaderSheet } from "./GroupLeaderSheet";
 import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
 import { autoAssignGroups, autoAssignMessage, leadersReady } from "../api/groupAutoAssign";
 import { OperatorShell } from "./OperatorShell";
-import { useBoardDrag } from "./useBoardDrag";
+import { useBoardDrag, useStableHandler } from "./useBoardDrag";
 import { participantLabel } from "./participantLabel";
 import "./EventGroups.css";
 import { RetryButton } from "./RetryButton";
@@ -207,9 +209,11 @@ function Board({
   const people = board.participants;
   const byId = new Map(people.map((person) => [person.participantId, person]));
   const chosen = [...selected].filter((id) => byId.has(id));
-  const options = filterOptions(people);
+  const options = useMemo(() => filterOptions(people), [people]);
   const pool = people.filter((person) => matchesFilters(person, filters));
   const dimming = hasAnswerFilter(filters);
+  const dim = useCallback((person: BoardParticipant) => dimming && !matchesAnswers(person, filters), [dimming, filters]);
+  const membersByGroup = useMembersByGroup(people, board.groups);
   const assigned = people.filter((person) => person.groupId !== null).length;
   // 초기화의 "조장·부조장은 남기기"가 남기는 사람 수 (DEC-112).
   const leaderCount = people.filter((person) => (person.leader || person.deputy) && person.groupId !== null).length;
@@ -255,24 +259,50 @@ function Board({
     refreshCredits();
   }
 
-  const { drag, start } = useBoardDrag({
+  const { drag, start, ghostRef } = useBoardDrag({
     onDropPeople: dropPeople,
     onDropGroup: dropGroup,
     onPage: (dir) => setPage((value) => Math.min(Math.max(value + dir, 0), pages - 1)),
   });
   const over = drag?.over ?? null;
 
-  function startPerson(event: ReactPointerEvent<HTMLElement>, person: BoardParticipant, fromGrip: boolean) {
+  // 카드와 줄은 memo다(#1169). 넘기는 콜백은 한 번만 만들고, 부를 때 지금 값을 읽는다.
+  const startPerson = useStableHandler((event: ReactPointerEvent<HTMLElement>, person: BoardParticipant, fromGrip: boolean) => {
     if (!editable || busy) return;
     const ids = draggedPeople(person.participantId, selected, people);
     const label = ids.length === 1 ? participantLabel(person) : `${participantLabel(person)} 외 ${ids.length - 1}명`;
     start(event, { kind: "people", ids, label }, fromGrip);
-  }
-
-  function startGroup(event: ReactPointerEvent<HTMLElement>, group: Group, fromGrip: boolean) {
+  });
+  const startGroup = useStableHandler((event: ReactPointerEvent<HTMLElement>, group: Group, fromGrip: boolean) => {
     if (!editable || busy) return;
     start(event, { kind: "group", groupId: group.groupId, label: group.name }, fromGrip);
-  }
+  });
+  const onToggle = useStableHandler(toggle);
+  const onStep = useStableHandler(step);
+  const onSend = useStableHandler((group: Group) => void move(group.groupId, chosen));
+  const onRenameStart = useStableHandler((group: Group) => setRenaming(group));
+  const onRenameCancel = useStableHandler(() => setRenaming(null));
+  const onRename = useStableHandler((group: Group, name: string) => rename(renaming?.groupId === group.groupId ? renaming : group, name));
+  const onShift = useStableHandler((group: Group, by: -1 | 1) => {
+    shift(group, by);
+    const moved = board.groups.indexOf(group) + by;
+    if (Math.floor(moved / pageSize) !== current) setPage(Math.floor(moved / pageSize));
+  });
+  const onDelete = useStableHandler((group: Group) => setDeleting(group));
+  const onExpand = useStableHandler((group: Group) => setExpanded(group.groupId));
+
+  /** 끌기 상태 중 카드 하나에 닿는 것만. 포인터가 다른 카드 위를 지날 때 이 값은 그대로라 카드가 다시 그려지지 않는다. */
+  const dragItem = drag?.item ?? null;
+  const movingIds = dragItem?.kind === "people" ? dragItem.ids : null;
+  const groupSlot = dragItem?.kind === "group" && over?.kind === "group-slot" ? over.beforeGroupId : undefined;
+  const cardDrag = (group: Group, nextGroupId: string | null) => ({
+    peopleDrag: dragItem?.kind === "people",
+    movingIds,
+    cardDragging: dragItem?.kind === "group" && dragItem.groupId === group.groupId,
+    dropBefore: over?.kind === "group" && over.groupId === group.groupId ? over.beforeId : undefined,
+    slotBefore: groupSlot === group.groupId,
+    slotAfter: groupSlot === null && nextGroupId === null,
+  });
 
   const hint = publicationHint(board);
   const targetId = target && board.groups.some((group) => group.groupId === target) ? target : "";
@@ -295,9 +325,9 @@ function Board({
   }
 
   /** 같은 사람을 다시 누르면 닫는다. */
-  function openPerson(person: BoardParticipant, anchor: HTMLElement) {
+  const openPerson = useStableHandler((person: BoardParticipant, anchor: HTMLElement) => {
     setPersonCard((current) => (current?.participantId === person.participantId ? null : { participantId: person.participantId, anchor }));
-  }
+  });
 
   function onCarouselKey(key: KeyboardEvent<HTMLElement>) {
     if (overview) return;
@@ -446,22 +476,24 @@ function Board({
           </p>
         ) : overview ? (
           <ol className="event-groups__overview" aria-label="모든 조">
-            {board.groups.map((group, index) => (
-              <li key={group.groupId}>
-                <OverviewCard
-                  group={group}
-                  nextGroupId={board.groups[index + 1]?.groupId ?? null}
-                  members={membersOf(people, group.groupId)}
-                  genderOrder={options.gender}
-                  editable={editable}
-                  drag={drag?.item ?? null}
-                  over={over}
-                  onStartPerson={startPerson}
-                  onStartGroup={(event) => startGroup(event, group, false)}
-                  onOpenPerson={openPerson}
-                />
-              </li>
-            ))}
+            {board.groups.map((group, index) => {
+              const nextGroupId = board.groups[index + 1]?.groupId ?? null;
+              return (
+                <li key={group.groupId}>
+                  <OverviewCard
+                    group={group}
+                    nextGroupId={nextGroupId}
+                    members={membersByGroup.get(group.groupId)!.stored}
+                    genderOrder={options.gender}
+                    editable={editable}
+                    {...cardDrag(group, nextGroupId)}
+                    onStartPerson={startPerson}
+                    onStartGroup={startGroup}
+                    onOpenPerson={openPerson}
+                  />
+                </li>
+              );
+            })}
           </ol>
         ) : (
           <div className="event-groups__grid-wrap">
@@ -501,18 +533,18 @@ function Board({
           <ol className="event-groups__grid" style={{ ["--groups-per-page" as string]: pageSize }}>
             {shown.map((group) => {
               const index = board.groups.indexOf(group);
+              const nextGroupId = board.groups[index + 1]?.groupId ?? null;
               return (
                 <li key={group.groupId}>
                   <GroupCard
-                    nextGroupId={board.groups[index + 1]?.groupId ?? null}
-                    drag={drag?.item ?? null}
-                    over={over}
+                    nextGroupId={nextGroupId}
+                    {...cardDrag(group, nextGroupId)}
                     onStartPerson={startPerson}
-                    onStartGroup={(event, fromGrip) => startGroup(event, group, fromGrip)}
-                    onStep={step}
+                    onStartGroup={startGroup}
+                    onStep={onStep}
                     group={group}
                     slots={board.slots}
-                    members={leadersFirst(membersOf(people, group.groupId))}
+                    members={membersByGroup.get(group.groupId)!.shown}
                     genderOrder={options.gender}
                     first={index === 0}
                     last={index === board.groups.length - 1}
@@ -520,20 +552,16 @@ function Board({
                     busy={busy}
                     selected={selected}
                     chosenCount={chosen.filter((id) => byId.get(id)?.groupId !== group.groupId).length}
-                    dim={(person) => dimming && !matchesAnswers(person, filters)}
+                    dim={dim}
                     renaming={renaming?.groupId === group.groupId}
-                    onToggle={toggle}
-                    onSend={() => void move(group.groupId, chosen)}
-                    onRenameStart={() => setRenaming(group)}
-                    onRenameCancel={() => setRenaming(null)}
-                    onRename={(name) => rename(renaming?.groupId === group.groupId ? renaming : group, name)}
-                    onShift={(by) => {
-                      shift(group, by);
-                      const moved = index + by;
-                      if (Math.floor(moved / pageSize) !== current) setPage(Math.floor(moved / pageSize));
-                    }}
-                    onDelete={() => setDeleting(group)}
-                    onExpand={() => setExpanded(group.groupId)}
+                    onToggle={onToggle}
+                    onSend={onSend}
+                    onRenameStart={onRenameStart}
+                    onRenameCancel={onRenameCancel}
+                    onRename={onRename}
+                    onShift={onShift}
+                    onDelete={onDelete}
+                    onExpand={onExpand}
                   />
                 </li>
               );
@@ -600,8 +628,8 @@ function Board({
                     selectable={editable}
                     checked={selected.has(person.participantId)}
                     dragging={drag?.item.kind === "people" && drag.item.ids.includes(person.participantId)}
-                    onToggle={() => toggle(person.participantId)}
-                    onStart={(event, fromGrip) => startPerson(event, person, fromGrip)}
+                    onToggle={onToggle}
+                    onStart={startPerson}
                   />
                 </li>
               ))}
@@ -661,7 +689,7 @@ function Board({
         {drag ? dragAnnouncement(drag.item, drag.over, board) : ""}
       </p>
       {drag ? (
-        <div className="event-groups__ghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
+        <div className="event-groups__ghost" ref={ghostRef} aria-hidden="true">
           {drag.item.label}
         </div>
       ) : null}
@@ -733,6 +761,32 @@ function Board({
       ) : null}
     </>
   );
+}
+
+/**
+ * 조마다 조원(저장된 순서 `stored`, 조장·부조장을 앞에 둔 `shown`). 판을 다시 읽어도 조원이 그대로인 조는 앞의 배열을 그대로
+ * 돌려줘, 사람을 옮긴 뒤에는 바뀐 조의 카드만 다시 그려진다(#1169). 사람 객체가 새로 오면(다시 읽기) 새 배열이 된다.
+ */
+function useMembersByGroup(people: BoardParticipant[], groups: Group[]): Members {
+  // 앞 렌더의 값을 state에 두고 입력이 바뀐 렌더에서 고쳐 쓴다(React 문서의 "이전 렌더의 정보 저장" 방식).
+  const [cache, setCache] = useState(() => ({ people, groups, members: membersByGroup(people, groups, null) }));
+  if (cache.people === people && cache.groups === groups) return cache.members;
+  const next = { people, groups, members: membersByGroup(people, groups, cache.members) };
+  setCache(next);
+  return next.members;
+}
+
+type Members = Map<string, { stored: BoardParticipant[]; shown: BoardParticipant[] }>;
+
+function membersByGroup(people: BoardParticipant[], groups: Group[], previous: Members | null): Members {
+  const next: Members = new Map();
+  for (const group of groups) {
+    const stored = membersOf(people, group.groupId);
+    const before = previous?.get(group.groupId);
+    const same = before !== undefined && before.stored.length === stored.length && before.stored.every((person, index) => person === stored[index]);
+    next.set(group.groupId, same ? before : { stored, shown: leadersFirst(stored) });
+  }
+  return next;
 }
 
 function poolEmpty(filters: GroupFilters, total: number): string {

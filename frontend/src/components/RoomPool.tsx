@@ -1,5 +1,6 @@
-import type { PointerEvent as ReactPointerEvent } from "react";
-import type { RoomBoard, RoomParticipant } from "../api/rooms";
+import { memo, type PointerEvent as ReactPointerEvent } from "react";
+import type { AttendanceSlot } from "../api/groups";
+import type { Room, RoomParticipant } from "../api/rooms";
 import { ApplicantDetailLink } from "./ApplicantLink";
 import { AnswerSelect, FilterSelect, Grip } from "./BoardParts";
 import { Button } from "./Button";
@@ -78,9 +79,11 @@ export function Filters({
   );
 }
 
-export function PoolCard({
+/** 미배정 카드 하나. memo라 이 카드의 값(고름, 끌리는 중)이 바뀔 때만 다시 그린다(#1169). */
+export const PoolCard = memo(function PoolCard({
   person,
-  board,
+  slots,
+  rooms,
   genderOptions,
   showRoom,
   selectable,
@@ -90,23 +93,24 @@ export function PoolCard({
   onStart,
 }: {
   person: RoomParticipant;
-  board: RoomBoard;
+  slots: AttendanceSlot[] | null;
+  rooms: Room[];
   genderOptions: GenderOption[];
   showRoom: boolean;
   selectable: boolean;
   checked: boolean;
   dragging: boolean;
-  onToggle: () => void;
-  onStart: (event: ReactPointerEvent<HTMLElement>, fromGrip: boolean) => void;
+  onToggle: (participantId: string) => void;
+  onStart: (event: ReactPointerEvent<HTMLElement>, person: RoomParticipant, fromGrip: boolean) => void;
 }) {
   const label = participantLabel(person);
   const blockedHere = person.lodging === "NOT_LODGING" && person.roomId === null;
   const canPick = selectable && !blockedHere;
-  const meta = [person.gender?.label, person.group?.name, showRoom ? roomName(board.rooms, person.roomId) : null].filter(Boolean);
+  const meta = [person.gender?.label, person.group?.name, showRoom ? roomName(rooms, person.roomId) : null].filter(Boolean);
   const body = (
     <>
       <span className="event-groups__card-name">
-        {canPick ? <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`${label} 고르기`} /> : null}
+        {canPick ? <input type="checkbox" checked={checked} onChange={() => onToggle(person.participantId)} aria-label={`${label} 고르기`} /> : null}
         <NamePill person={person} genderOptions={genderOptions} link={!canPick} />
         {canPick ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}
         {person.review ? (
@@ -114,10 +118,10 @@ export function PoolCard({
             ⚑<span className="event-groups__visually-hidden"> 다시 볼 것</span>
           </span>
         ) : null}
-        {canPick ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, true)} /> : null}
+        {canPick ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, person, true)} /> : null}
       </span>
       <span className="event-groups__pool-slots">
-        <AttendanceBar slots={board.slots} person={person} />
+        <AttendanceBar slots={slots} person={person} />
       </span>
       <span className="event-groups__pool-meta">
         <span className={`event-rooms__tag event-rooms__tag--${person.lodging.toLowerCase().replace("_", "-")}`}>
@@ -132,9 +136,9 @@ export function PoolCard({
   return (
     <label
       className={`event-groups__pool-card event-groups__pool-card--selectable scene-press scene-press--row${checked ? " event-groups__pool-card--checked" : ""}${dragging ? " event-groups__pool-card--dragging" : ""}`}
-      onPointerDown={(event) => onStart(event, false)}
+      onPointerDown={(event) => onStart(event, person, false)}
     >
       {body}
     </label>
   );
-}
+});

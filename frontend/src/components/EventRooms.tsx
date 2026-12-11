@@ -1,4 +1,4 @@
-import { useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useMemo, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { showsUnpublished } from "./boardPublication";
 import { withJosa } from "./josa";
 import { useQuery } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import {
   getRoomBoard,
   type Room,
   type RoomBoard,
+  type RoomFields,
   type RoomParticipant,
 } from "../api/rooms";
 import { getMe } from "../api/session";
@@ -42,7 +43,7 @@ import {
   type RoomAssignmentFilter,
   type RoomFilters,
 } from "./roomBoardView";
-import { useBoardDrag, type DragOver } from "./useBoardDrag";
+import { useBoardDrag, useStableHandler, type DragOver } from "./useBoardDrag";
 import { RoomCard } from "./RoomCard";
 import { AddRooms } from "./RoomForm";
 import { Filters, PoolCard } from "./RoomPool";
@@ -184,12 +185,14 @@ function Board({
   const people = board.participants;
   const byId = new Map(people.map((person) => [person.participantId, person]));
   const chosen = [...selected].filter((id) => byId.has(id));
-  const options = filterOptions(board);
-  const genderOptions = roomGenderOptions(board);
+  const options = useMemo(() => filterOptions(board), [board]);
+  const genderOptions = useMemo(() => roomGenderOptions(board), [board]);
   const pool = people.filter((person) => matchesFilters(person, filters));
   // 숙박 안 함 people who are not in a room cannot be put anywhere, so "모두 고르기" leaves them out.
   const pickable = pool.filter((person) => !(person.lodging === "NOT_LODGING" && person.roomId === null));
   const dimming = hasAnswerFilter(filters);
+  const dim = useCallback((person: RoomParticipant) => dimming && !matchesAnswers(person, filters), [dimming, filters]);
+  const membersByRoom = useMembersByRoom(people, board.rooms);
   const reviews = people.filter((person) => person.review !== null);
   const notLodging = people.filter((person) => person.lodging === "NOT_LODGING");
   const assigned = board.publication.assignedCount;
@@ -220,15 +223,25 @@ function Board({
     move(drop.kind === "pool" ? null : drop.groupId, ids, ids.length === 1 && byId.has(ids[0]) ? participantLabel(byId.get(ids[0])!) : undefined);
   }
 
-  const { drag, start } = useBoardDrag({ onDropPeople: dropPeople, onDropGroup: () => {}, onPage: () => {} });
+  const { drag, start, ghostRef } = useBoardDrag({ onDropPeople: dropPeople, onDropGroup: () => {}, onPage: () => {} });
   const over = drag?.over ?? null;
 
-  function startPerson(event: ReactPointerEvent<HTMLElement>, person: RoomParticipant, fromGrip: boolean) {
+  // 카드와 줄은 memo다(#1169). 넘기는 콜백은 한 번만 만들고, 부를 때 지금 값을 읽는다.
+  const startPerson = useStableHandler((event: ReactPointerEvent<HTMLElement>, person: RoomParticipant, fromGrip: boolean) => {
     if (!editable || busy || person.lodging === "NOT_LODGING" && person.roomId === null) return;
     const ids = selected.has(person.participantId) ? chosen : [person.participantId];
     const label = ids.length === 1 ? participantLabel(person) : `${participantLabel(person)} 외 ${ids.length - 1}명`;
     start(event, { kind: "people", ids, label }, fromGrip);
-  }
+  });
+  const onToggle = useStableHandler(toggle);
+  const onSend = useStableHandler((room: Room) => move(room.roomId, chosen));
+  const onEdit = useStableHandler((room: Room) => setEditing(room));
+  const onEditCancel = useStableHandler(() => setEditing(null));
+  const onSave = useStableHandler((room: Room, fields: RoomFields) => saveRoom(editing?.roomId === room.roomId ? editing : room, fields));
+  const onShift = useStableHandler((room: Room, by: -1 | 1) => shift(room, by));
+  const onDelete = useStableHandler((room: Room) => setDeleting(room));
+  const peopleDrag = drag?.item.kind === "people";
+  const movingIds = drag?.item.kind === "people" ? drag.item.ids : null;
 
   const hint = publicationHint(board);
   const targetId = target && board.rooms.some((room) => room.roomId === target) ? target : "";
@@ -340,8 +353,8 @@ function Board({
               <li key={room.roomId}>
                 <RoomCard
                   room={room}
-                  board={board}
-                  members={membersOfRoom(people, room.roomId)}
+                  slots={board.slots}
+                  members={membersByRoom.get(room.roomId)!}
                   genderOptions={genderOptions}
                   first={index === 0}
                   last={index === board.rooms.length - 1}
@@ -350,16 +363,16 @@ function Board({
                   editing={editing?.roomId === room.roomId ? editing : null}
                   selected={selected}
                   chosenCount={chosen.filter((id) => byId.get(id)?.roomId !== room.roomId).length}
-                  dim={(person) => dimming && !matchesAnswers(person, filters)}
-                  dragging={drag?.item.kind === "people"}
+                  dim={dim}
+                  dragging={peopleDrag}
                   over={over?.kind === "group" && over.groupId === room.roomId}
-                  onToggle={toggle}
-                  onSend={() => move(room.roomId, chosen)}
-                  onEdit={() => setEditing(room)}
-                  onEditCancel={() => setEditing(null)}
-                  onSave={(fields) => saveRoom(editing?.roomId === room.roomId ? editing : room, fields)}
-                  onShift={(by) => shift(room, by)}
-                  onDelete={() => setDeleting(room)}
+                  onToggle={onToggle}
+                  onSend={onSend}
+                  onEdit={onEdit}
+                  onEditCancel={onEditCancel}
+                  onSave={onSave}
+                  onShift={onShift}
+                  onDelete={onDelete}
                   onStartPerson={startPerson}
                 />
               </li>
@@ -417,14 +430,15 @@ function Board({
               <li key={person.participantId}>
                 <PoolCard
                   person={person}
-                  board={board}
+                  slots={board.slots}
+                  rooms={board.rooms}
                   genderOptions={genderOptions}
                   showRoom={filters.assignment !== "unassigned"}
                   selectable={editable}
                   checked={selected.has(person.participantId)}
-                  dragging={drag?.item.kind === "people" && drag.item.ids.includes(person.participantId)}
-                  onToggle={() => toggle(person.participantId)}
-                  onStart={(event, fromGrip) => startPerson(event, person, fromGrip)}
+                  dragging={movingIds !== null && movingIds.includes(person.participantId)}
+                  onToggle={onToggle}
+                  onStart={startPerson}
                 />
               </li>
             ))}
@@ -505,7 +519,7 @@ function Board({
         {drag ? dragText(drag.item.label, over, board) : ""}
       </p>
       {drag ? (
-        <div className="event-groups__ghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
+        <div className="event-groups__ghost" ref={ghostRef} aria-hidden="true">
           {drag.item.label}
         </div>
       ) : null}
@@ -553,6 +567,29 @@ function Board({
       ) : null}
     </>
   );
+}
+
+/**
+ * 방마다 사람. 판을 다시 읽어도 사람이 그대로인 방은 앞의 배열을 그대로 돌려줘, 사람을 옮긴 뒤에는 바뀐 방의 카드만 다시
+ * 그려진다(#1169). 앞 렌더의 값은 state에 두고 입력이 바뀐 렌더에서 고쳐 쓴다.
+ */
+function useMembersByRoom(people: RoomParticipant[], rooms: Room[]): Map<string, RoomParticipant[]> {
+  const [cache, setCache] = useState(() => ({ people, rooms, members: membersByRoom(people, rooms, null) }));
+  if (cache.people === people && cache.rooms === rooms) return cache.members;
+  const next = { people, rooms, members: membersByRoom(people, rooms, cache.members) };
+  setCache(next);
+  return next.members;
+}
+
+function membersByRoom(people: RoomParticipant[], rooms: Room[], previous: Map<string, RoomParticipant[]> | null) {
+  const next = new Map<string, RoomParticipant[]>();
+  for (const room of rooms) {
+    const members = membersOfRoom(people, room.roomId);
+    const before = previous?.get(room.roomId);
+    const same = before !== undefined && before.length === members.length && before.every((person, index) => person === members[index]);
+    next.set(room.roomId, same ? before : members);
+  }
+  return next;
 }
 
 function totalCapacity(rooms: Room[]): number {

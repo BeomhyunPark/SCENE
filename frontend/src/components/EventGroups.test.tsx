@@ -1111,3 +1111,34 @@ describe("조원 명단 공개 switch (F3 #453, DEC-083 §2)", () => {
     expect(within(roster()).queryByRole("switch")).not.toBeInTheDocument();
   });
 });
+
+describe("memo로 다시 그리기를 줄인 카드 (#1169)", () => {
+  it("still shows a pick, a filter and another operator's rename and move on the card and its rows", async () => {
+    const one = seedGroup(EVENT, "1조");
+    for (const label of ["94 김하늘", "95 김하람"]) moveAsOtherOperator(EVENT, person(label).participantId, one);
+    await openAs(0);
+    await findCard("1조");
+    const row = (group: string, label: string) =>
+      within(card(group)).getByRole("checkbox", { name: `${label} 고르기` }).closest("li")!;
+
+    pick("94 김하늘");
+    expect(row("1조", "94 김하늘")).toHaveClass("event-groups__member--checked");
+    expect(row("1조", "95 김하람")).not.toHaveClass("event-groups__member--checked");
+
+    // An answer filter dims the rows that do not match, and clearing it brings them back.
+    fireEvent.change(screen.getByLabelText("이름 검색"), { target: { value: "하람" } });
+    expect(row("1조", "94 김하늘")).toHaveClass("event-groups__member--dim");
+    expect(row("1조", "95 김하람")).not.toHaveClass("event-groups__member--dim");
+    fireEvent.change(screen.getByLabelText("이름 검색"), { target: { value: "" } });
+    expect(row("1조", "94 김하늘")).not.toHaveClass("event-groups__member--dim");
+
+    // Another operator renames the group and adds someone; the board is read again.
+    renameAsOtherOperator(EVENT, one, "아침조");
+    moveAsOtherOperator(EVENT, person("96 박서준").participantId, one);
+    await refocus("/group-board");
+    const renamed = await findCard("아침조");
+    await waitFor(() => expect(within(renamed).getByRole("checkbox", { name: "96 박서준 고르기" })).toBeInTheDocument(), WAIT);
+    expect(renamed.querySelector(".event-groups__card-gender")?.textContent).toMatch(/^3명/);
+    expect(row("아침조", "94 김하늘")).toHaveClass("event-groups__member--checked");
+  });
+});

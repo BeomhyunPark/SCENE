@@ -1,5 +1,6 @@
-import { useState, type PointerEvent as ReactPointerEvent } from "react";
-import type { Room, RoomBoard, RoomFields, RoomParticipant } from "../api/rooms";
+import { memo, useState, type PointerEvent as ReactPointerEvent } from "react";
+import type { AttendanceSlot } from "../api/groups";
+import type { Room, RoomFields, RoomParticipant } from "../api/rooms";
 import { Grip } from "./BoardParts";
 import { Button } from "./Button";
 import { AttendanceBar, SlotHeader } from "./GroupAttendance";
@@ -12,9 +13,13 @@ import { genderTone, nightsText, warningText, type GenderOption } from "./roomBo
 import { RoomForm } from "./RoomForm";
 import { sentenceLines } from "./sentenceLines";
 
-export function RoomCard({
+/**
+ * 방 카드 하나. memo라 이 방의 값(방, 사람, 고름, 끌어 놓을 자리)이 바뀔 때만 다시 그린다(#1169). 콜백은 판이 한 번만 만든
+ * 것을 받고, 사람 줄도 따로 memo라 체크 하나에 방 안 모든 줄이 다시 그려지지 않는다.
+ */
+export const RoomCard = memo(function RoomCard({
   room,
-  board,
+  slots,
   members,
   genderOptions,
   first,
@@ -37,7 +42,7 @@ export function RoomCard({
   onStartPerson,
 }: {
   room: Room;
-  board: RoomBoard;
+  slots: AttendanceSlot[] | null;
   members: RoomParticipant[];
   genderOptions: GenderOption[];
   first: boolean;
@@ -52,12 +57,12 @@ export function RoomCard({
   dragging: boolean;
   over: boolean;
   onToggle: (participantId: string) => void;
-  onSend: () => void;
-  onEdit: () => void;
+  onSend: (room: Room) => void;
+  onEdit: (room: Room) => void;
   onEditCancel: () => void;
-  onSave: (fields: RoomFields) => Promise<boolean>;
-  onShift: (by: -1 | 1) => void;
-  onDelete: () => void;
+  onSave: (room: Room, fields: RoomFields) => Promise<boolean>;
+  onShift: (room: Room, by: -1 | 1) => void;
+  onDelete: (room: Room) => void;
   onStartPerson: (event: ReactPointerEvent<HTMLElement>, person: RoomParticipant, fromGrip: boolean) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -120,7 +125,7 @@ export function RoomCard({
             genderOptions={genderOptions}
             busy={busy}
             submitLabel="저장"
-            onSubmit={(fields) => onSave(fields)}
+            onSubmit={(fields) => onSave(room, fields)}
             onCancel={onEditCancel}
           />
         ) : null}
@@ -134,7 +139,7 @@ export function RoomCard({
               aria-label={`${room.name} 고치기`}
               onClick={() => {
                 setMenuOpen(false);
-                onEdit();
+                onEdit(room);
               }}
             >
               고치기
@@ -147,14 +152,14 @@ export function RoomCard({
               aria-label={`${room.name} 지우기`}
               onClick={() => {
                 setMenuOpen(false);
-                onDelete();
+                onDelete(room);
               }}
             >
               삭제
             </Button>
             <IconButtonGroup label={`${room.name} 순서`} end>
-              <IconButton variant="tertiary" label={`${room.name} 앞으로`} icon={<ChevronLeftIcon />} disabled={busy || first} onClick={() => onShift(-1)} />
-              <IconButton variant="tertiary" label={`${room.name} 뒤로`} icon={<ChevronRightIcon />} disabled={busy || last} onClick={() => onShift(1)} />
+              <IconButton variant="tertiary" label={`${room.name} 앞으로`} icon={<ChevronLeftIcon />} disabled={busy || first} onClick={() => onShift(room, -1)} />
+              <IconButton variant="tertiary" label={`${room.name} 뒤로`} icon={<ChevronRightIcon />} disabled={busy || last} onClick={() => onShift(room, 1)} />
             </IconButtonGroup>
           </div>
         ) : null}
@@ -164,36 +169,22 @@ export function RoomCard({
         editable ? null : <p className="event-groups__card-empty">아직 아무도 없어요.</p>
       ) : (
         <>
-        <SlotHeader slots={board.slots} axis />
+        <SlotHeader slots={slots} axis />
         <ul className="event-rooms__members" aria-label={`${room.name} 사람`}>
-          {members.map((person) => {
-            const label = participantLabel(person);
-            const checked = selected.has(person.participantId);
-            return (
-              <li
-                key={person.participantId}
-                className={`event-rooms__member${dim(person) ? " event-groups__member--dim" : ""}${checked ? " event-groups__member--checked" : ""}${flagged.has(person.participantId) ? " event-rooms__member--flagged" : ""}`}
-                title={`${ATTENDANCE_LABEL[person.attendance]} · ${nightsText(person)}${person.gender ? ` · ${person.gender.label}` : ""}`}
-                onPointerDown={(event) => onStartPerson(event, person, false)}
-              >
-                {editable ? (
-                  <input type="checkbox" checked={checked} onChange={() => onToggle(person.participantId)} aria-label={`${label} 고르기`} />
-                ) : null}
-                {editable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStartPerson(event, person, true)} /> : null}
-                <NamePill person={person} genderOptions={genderOptions} />
-                <span className="event-rooms__member-meta">
-                  {person.review ? (
-                    <span className="event-rooms__flag" title="다시 볼 것">
-                      ⚑<span className="event-groups__visually-hidden"> 다시 볼 것</span>
-                    </span>
-                  ) : null}
-                  {person.lodging === "NOT_LODGING" ? <span className="event-rooms__tag event-rooms__tag--not-lodging">숙박 안 함</span> : null}
-                  {person.group ? <span className="event-groups__meta">{person.group.name}</span> : null}
-                </span>
-                <AttendanceBar slots={board.slots} person={person} />
-              </li>
-            );
-          })}
+          {members.map((person) => (
+            <MemberRow
+              key={person.participantId}
+              person={person}
+              slots={slots}
+              genderOptions={genderOptions}
+              editable={editable}
+              checked={selected.has(person.participantId)}
+              dimmed={dim(person)}
+              flagged={flagged.has(person.participantId)}
+              onToggle={onToggle}
+              onStartPerson={onStartPerson}
+            />
+          ))}
         </ul>
         </>
       )}
@@ -203,13 +194,59 @@ export function RoomCard({
         </div>
       ) : null}
       {editable && chosenCount > 0 ? (
-        <Button type="button" variant="secondary" size={40} className="event-groups__send" disabled={busy} onClick={onSend}>
+        <Button type="button" variant="secondary" size={40} className="event-groups__send" disabled={busy} onClick={() => onSend(room)}>
           고른 {chosenCount}명 이 방으로 보내기
         </Button>
       ) : null}
     </article>
   );
-}
+});
+
+/** 방 사람 한 줄. 이 줄의 값(고름, 흐림, 경고 표시)이 바뀔 때만 다시 그린다(#1169). */
+const MemberRow = memo(function MemberRow({
+  person,
+  slots,
+  genderOptions,
+  editable,
+  checked,
+  dimmed,
+  flagged,
+  onToggle,
+  onStartPerson,
+}: {
+  person: RoomParticipant;
+  slots: AttendanceSlot[] | null;
+  genderOptions: GenderOption[];
+  editable: boolean;
+  checked: boolean;
+  dimmed: boolean;
+  flagged: boolean;
+  onToggle: (participantId: string) => void;
+  onStartPerson: (event: ReactPointerEvent<HTMLElement>, person: RoomParticipant, fromGrip: boolean) => void;
+}) {
+  const label = participantLabel(person);
+  return (
+    <li
+      className={`event-rooms__member${dimmed ? " event-groups__member--dim" : ""}${checked ? " event-groups__member--checked" : ""}${flagged ? " event-rooms__member--flagged" : ""}`}
+      title={`${ATTENDANCE_LABEL[person.attendance]} · ${nightsText(person)}${person.gender ? ` · ${person.gender.label}` : ""}`}
+      onPointerDown={(event) => onStartPerson(event, person, false)}
+    >
+      {editable ? <input type="checkbox" checked={checked} onChange={() => onToggle(person.participantId)} aria-label={`${label} 고르기`} /> : null}
+      {editable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStartPerson(event, person, true)} /> : null}
+      <NamePill person={person} genderOptions={genderOptions} />
+      <span className="event-rooms__member-meta">
+        {person.review ? (
+          <span className="event-rooms__flag" title="다시 볼 것">
+            ⚑<span className="event-groups__visually-hidden"> 다시 볼 것</span>
+          </span>
+        ) : null}
+        {person.lodging === "NOT_LODGING" ? <span className="event-rooms__tag event-rooms__tag--not-lodging">숙박 안 함</span> : null}
+        {person.group ? <span className="event-groups__meta">{person.group.name}</span> : null}
+      </span>
+      <AttendanceBar slots={slots} person={person} />
+    </li>
+  );
+});
 
 /** `link`: the name opens 신청 상세 (I6 #348); off on a pickable 미배정 card, where pressing the name picks the person. */
 export function NamePill({ person, genderOptions, link = true }: { person: RoomParticipant; genderOptions: GenderOption[]; link?: boolean }) {
