@@ -1,4 +1,5 @@
 import { withJosa } from "./josa";
+import { sentenceLines } from "./sentenceLines";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "../api/errors";
@@ -117,7 +118,7 @@ export function OperatorPermissionDialog({
       }
     >
       <p>
-        {roleLabel} 역할 기본 권한에 더하거나 뺄 수 있어요. 저장하면 이 사람에게 바로 적용돼요.
+        {sentenceLines(`${roleLabel} 역할 기본 권한에 더하거나 뺄 수 있어요. 저장하면 이 사람에게 바로 적용돼요.`)}
       </p>
       {roleSummary ? <p>{withJosa(roleLabel, "은/는")} 기본으로 {roleSummary}.</p> : null}
       {archived ? <p>보관된 행사에서는 권한을 끄기만 할 수 있어요.</p> : null}
@@ -168,13 +169,13 @@ export function OperatorPermissionDialog({
             </fieldset>
           ))}
           <p className="operator-permissions__fixed">
-            행사 보기는 항상 켜져 있어요. 행사 상태 바꾸기와 운영자 관리는 행사 Owner만 해요.
+            {sentenceLines("행사 보기는 항상 켜져 있어요. 행사 상태 바꾸기와 운영자 관리는 행사 Owner만 해요.")}
           </p>
         </div>
       ) : null}
       {alert ? (
         <p className="event-home__error" role="alert">
-          {alert}
+          {sentenceLines(alert)}
         </p>
       ) : null}
     </ConfirmDialog>

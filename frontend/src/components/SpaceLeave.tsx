@@ -9,6 +9,7 @@ import { useCurrentSpace } from "../api/useCurrentSpace";
 import { BackLink } from "./BackLink";
 import { ButtonLink } from "./ButtonLink";
 import { Button } from "./Button";
+import { sentenceLines } from "./sentenceLines";
 import { OperatorShell } from "./OperatorShell";
 import "./SpaceLeave.css";
 import { RetryButton } from "./RetryButton";
@@ -178,8 +179,8 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
     return shell(
       <>
         <h2 className="space-leave__title">조직에서 나갈까요?</h2>
-        <p className="space-leave__body">참여 중인 행사가 없어요. 나가면 이 조직에서 빠져요.</p>
-        {failed ? <p className="space-leave__body">나가지 못했어요. 잠시 후 다시 시도해 주세요.</p> : null}
+        <p className="space-leave__body">{sentenceLines("참여 중인 행사가 없어요. 나가면 이 조직에서 빠져요.")}</p>
+        {failed ? <p className="space-leave__body">{sentenceLines("나가지 못했어요. 잠시 후 다시 시도해 주세요.")}</p> : null}
         <div className="space-leave__actions">
           <Button type="button" variant="danger" size={40} onClick={() => submit([])}>
             나가기
@@ -214,9 +215,9 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
       <h2 className="space-leave__title">어떤 행사를 계속 볼까요?</h2>
       <p className="space-leave__body">그만 보기를 고르면 그 행사에서도 나가요.</p>
       {stale ? (
-        <p className="space-leave__body">선택할 수 없는 행사가 있어요. 다시 확인해 주세요.</p>
+        <p className="space-leave__body">{sentenceLines("선택할 수 없는 행사가 있어요. 다시 확인해 주세요.")}</p>
       ) : null}
-      {failed ? <p className="space-leave__body">나가지 못했어요. 잠시 후 다시 시도해 주세요.</p> : null}
+      {failed ? <p className="space-leave__body">{sentenceLines("나가지 못했어요. 잠시 후 다시 시도해 주세요.")}</p> : null}
       <EventChoices events={data.events} names={names.data ?? {}} kept={kept} onToggle={setKept} />
       <div className="space-leave__actions">
         <Button type="button" variant="danger" size={40} onClick={() => submit(data.events)}>
@@ -248,7 +249,7 @@ function BlockNotice({
     return (
       <>
         <h2 className="space-leave__title">Owner를 넘겨야 나갈 수 있어요</h2>
-        <p className="space-leave__body">아래 행사에 다른 Owner가 없어요. 행사의 운영자 화면에서 Owner를 넘긴 뒤 나갈 수 있어요.</p>
+        <p className="space-leave__body">{sentenceLines("아래 행사에 다른 Owner가 없어요. 행사의 운영자 화면에서 Owner를 넘긴 뒤 나갈 수 있어요.")}</p>
         <ul className="space-leave__tasks">
           {soleOwned.map((event) => (
             <li key={event.eventId}>{eventName(event.eventId, names)}</li>

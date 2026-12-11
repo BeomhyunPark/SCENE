@@ -11,6 +11,7 @@ import { mayCreateEvents } from "../api/spaces";
 import { useCurrentSpace } from "../api/useCurrentSpace";
 import { BackLink } from "./BackLink";
 import { Button } from "./Button";
+import { sentenceLines } from "./sentenceLines";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
@@ -298,7 +299,7 @@ export function EventCreate() {
           </div>
           {formError ? (
             <p className="event-create__error" role="alert">
-              {formError}
+              {sentenceLines(formError)}
             </p>
           ) : null}
           <div className="event-create__actions">

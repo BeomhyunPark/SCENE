@@ -12,6 +12,7 @@ import { NotificationRow } from "./EventNotifications";
 import { LoadMoreButton } from "./LoadMoreButton";
 import { OperatorShell } from "./OperatorShell";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 import "./EventNotifications.css";
 import "./MenuPending.css";
 
@@ -108,7 +109,7 @@ export function OrgNotifications() {
             </div>
           ) : items.length === 0 ? (
             <p className="event-notifications__empty" role="status">
-              아직 알림이 없어요. 행사가 만들어지거나 멤버가 들어오고 나가면 여기에 떠요.
+              {sentenceLines("아직 알림이 없어요. 행사가 만들어지거나 멤버가 들어오고 나가면 여기에 떠요.")}
             </p>
           ) : (
             <ul className="event-notifications__list" aria-label="알림 목록">
@@ -121,7 +122,7 @@ export function OrgNotifications() {
           )}
           {read.isError ? (
             <p className="event-notifications__error" role="alert">
-              읽음으로 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.
+              {sentenceLines("읽음으로 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.")}
             </p>
           ) : null}
           {list.hasNextPage ? <LoadMoreButton loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} /> : null}

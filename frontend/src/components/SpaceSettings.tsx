@@ -8,6 +8,7 @@ import { getSpaceProfile, replaceSpaceProfile, type SpaceProfile, type SpaceProf
 import { Button } from "./Button";
 import { spaceRoleLabel } from "./eventFormat";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 import { SpacePage } from "./SpacePage";
 import { SpaceProfileFields } from "./SpaceProfileFields";
 import { isPhoneRejected, phoneValid, profileReady, trimmedProfile } from "./spaceProfile";
@@ -146,7 +147,7 @@ function SpaceProfileForm({ spaceId, saved }: { spaceId: string; saved: SpacePro
       <div className="space-profile__actions">
         {save.isError && !isPhoneRejected(save.error) ? (
           <p className="space-profile__note space-profile__note--error" role="alert">
-            저장하지 못했어요. 다시 시도해 주세요.
+            {sentenceLines("저장하지 못했어요. 다시 시도해 주세요.")}
           </p>
         ) : done ? (
           <p className="space-profile__note" role="status">
@@ -167,8 +168,9 @@ function SpaceLeaveCard({ spaceId, spaceName }: { spaceId: string; spaceName: st
     <section className="space-settings__leave">
       <h2 className="space-settings__title">조직에서 나가기</h2>
       <p className="space-settings__body">
-        {spaceName}에서 나가면 이 조직의 행사 목록은 더 이상 보이지 않아요. 남길 행사는 다음 화면에서 고를 수
-        있어요.
+        {sentenceLines(
+          `${spaceName}에서 나가면 이 조직의 행사 목록은 더 이상 보이지 않아요. 남길 행사는 다음 화면에서 고를 수 있어요.`,
+        )}
       </p>
       <Button type="button" variant="danger-outline" size={40} onClick={() => navigate(`/spaces/${spaceId}/leave`)}>
         조직에서 나가기

@@ -12,6 +12,7 @@ import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { Switch } from "./Switch";
 import { Button } from "./Button";
+import { sentenceLines } from "./sentenceLines";
 import { useEventOwner } from "./useEventOwner";
 import "./EventFeaturesPage.css";
 
@@ -125,7 +126,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
       <div className="event-features">
         <section className="event-features__intro">
           <h2>필요한 기능만 켜서 쓰세요</h2>
-          <p>켜면 메뉴에 바로 생겨요. 꺼도 만든 내용은 지워지지 않고, 다시 켜면 그대로 돌아와요.</p>
+          <p>{sentenceLines("켜면 메뉴에 바로 생겨요. 꺼도 만든 내용은 지워지지 않고, 다시 켜면 그대로 돌아와요.")}</p>
         </section>
         {!owner.isPending && !owner.isError && !owner.isOwner ? (
           <p className="event-features__note">행사 Owner만 기능을 켜고 끌 수 있어요.</p>
@@ -133,7 +134,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
         {archived && owner.isOwner ? <p className="event-features__note">보관된 행사는 기능을 바꿀 수 없어요.</p> : null}
         {error ? (
           <p className="event-features__alert" role="alert">
-            {error}
+            {sentenceLines(error)}
           </p>
         ) : null}
         <>
@@ -144,7 +145,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
               {using.length > 0 ? (
                 <ul className="event-features__list">{using.map(card)}</ul>
               ) : (
-                <p className="event-features__empty">기본 메뉴만으로 운영하고 있어요. 필요할 때 아래에서 켜세요.</p>
+                <p className="event-features__empty">{sentenceLines("기본 메뉴만으로 운영하고 있어요. 필요할 때 아래에서 켜세요.")}</p>
               )}
             </section>
             {suggested.length > 0 ? (
@@ -154,7 +155,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
                     <h2 id="event-features-suggested" className="event-features__group-title">
                       {typeLabel ? `${typeLabel}에 추천해요` : "추천 기능"}
                     </h2>
-                    <p className="event-features__group-note">이런 행사에서 많이 켜는 기능이에요. 필요한 것만 골라 켜세요.</p>
+                    <p className="event-features__group-note">{sentenceLines("이런 행사에서 많이 켜는 기능이에요. 필요한 것만 골라 켜세요.")}</p>
                   </div>
                   {canChange && suggested.length > 1 ? (
                     <Button
@@ -193,7 +194,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
             </DialogAction>
           }
         >
-          <p>메뉴와 참가자 화면에서 숨겨져요. 만든 내용은 그대로 남고, 다시 켜면 돌아와요.</p>
+          <p>{sentenceLines("메뉴와 참가자 화면에서 숨겨져요. 만든 내용은 그대로 남고, 다시 켜면 돌아와요.")}</p>
         </ConfirmDialog>
       ) : null}
     </OperatorShell>

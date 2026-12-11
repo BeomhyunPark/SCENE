@@ -8,6 +8,7 @@ import { getMyPermissions } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { Button } from "./Button";
+import { sentenceLines } from "./sentenceLines";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { DateField } from "./EventCreate";
 import { formatKoreanDate, formatSceneDate } from "./eventFormat";
@@ -292,7 +293,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       </fieldset>
       {message ? (
         <p className={message.error ? "event-create__error" : "event-info__saved"} role={message.error ? "alert" : "status"}>
-          {message.text}
+          {sentenceLines(message.text)}
         </p>
       ) : null}
       {mayUpdate ? (

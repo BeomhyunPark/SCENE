@@ -5,6 +5,7 @@ import { isApiError } from "../api/errors";
 import { activateEvent, activationBlock } from "../api/lifecycle";
 import { queryKeys } from "../api/queryKeys";
 import { Button, type ButtonSize } from "./Button";
+import { sentenceLines } from "./sentenceLines";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { activationBlockText } from "./eventStart";
 
@@ -63,7 +64,7 @@ export function EventStartButton({
       </Button>
       {failed ? (
         <p className={errorClassName} role="alert">
-          {failed}
+          {sentenceLines(failed)}
         </p>
       ) : null}
       {confirming ? (
