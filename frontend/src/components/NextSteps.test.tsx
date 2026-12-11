@@ -25,8 +25,8 @@ function open(eventId: string) {
   );
 }
 
-function answer(steps: unknown[], askAvailable = true) {
-  server.use(http.get(PATH, () => HttpResponse.json({ eventStatus: "DRAFT", askAvailable, steps })));
+function answer(steps: unknown[], askAvailable = true, askAllowed: boolean | undefined = true) {
+  server.use(http.get(PATH, () => HttpResponse.json({ eventStatus: "DRAFT", askAvailable, askAllowed, steps })));
 }
 
 const card = () => screen.findByRole("region", { name: "다음 할 일" }, WAIT);
@@ -202,5 +202,40 @@ describe("AI에게 물어보기 (DEC-122 §4)", () => {
     open(localEvent.eventId);
     const region = await card();
     expect(within(region).queryByRole("button", { name: "AI에게 물어보기" })).not.toBeInTheDocument();
+  });
+
+  it("shows other operators the button disabled, with who may ask (사용자 결정 2026-12-11)", async () => {
+    await login({ userId: localUsers[1].userId });
+    let asked = 0;
+    answer([{ action: "PUBLISH_SCHEDULE", count: 2, feature: null }], true, false);
+    server.use(
+      http.post(`${PATH}/ask`, () => {
+        asked += 1;
+        return problem(403, "FORBIDDEN");
+      }),
+    );
+    open(localEvent.eventId);
+    const region = await card();
+    const button = within(region).getByRole("button", { name: "AI에게 물어보기" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription("행사 Owner만 물어볼 수 있어요.");
+    fireEvent.click(button);
+    expect(asked).toBe(0);
+    expect(within(region).queryByText(/AI 크레딧/)).not.toBeInTheDocument();
+  });
+
+  it("follows the server over the operator list: the Owner sent askAllowed false cannot ask", async () => {
+    await login({ userId: localUsers[0].userId });
+    answer([{ action: "EVENT_INFO", count: null, feature: null }], true, false);
+    open(localEvent.eventId);
+    expect(within(await card()).getByRole("button", { name: "AI에게 물어보기" })).toBeDisabled();
+  });
+
+  it("falls back to the operator list while the server sends no askAllowed", async () => {
+    await login({ userId: localUsers[0].userId });
+    answer([{ action: "EVENT_INFO", count: null, feature: null }], true, undefined);
+    open(localEvent.eventId);
+    const region = await card();
+    await waitFor(() => expect(within(region).getByRole("button", { name: "AI에게 물어보기" })).toBeEnabled());
   });
 });

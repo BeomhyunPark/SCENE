@@ -14,6 +14,7 @@ import { EventStartButton } from "./EventStartButton";
 import { NEXT_STEP_COPY, OFF_TEXT } from "./nextStepCopy";
 import { localDate } from "./participant/scheduleNow";
 import { sentenceLines } from "./sentenceLines";
+import { useEventOwner } from "./useEventOwner";
 import "./NextSteps.css";
 
 /**
@@ -26,6 +27,8 @@ import "./NextSteps.css";
  * reason a line replace the rules' list in the same card. When it fails the rules' list stays. With no
  * AI key on the server there is no button. With nothing to do there is no card (DEC-025: not "미완료").
  */
+const ASK_OWNER_ONLY = "행사 Owner만 물어볼 수 있어요.";
+
 export function NextSteps({ event }: { event: EventDetail }) {
   const eventId = event.eventId;
   const navigate = useNavigate();
@@ -38,6 +41,7 @@ export function NextSteps({ event }: { event: EventDetail }) {
     queryFn: ({ signal }) => getNextSteps(eventId, signal),
     retry: false,
   });
+  const owner = useEventOwner(eventId);
   const [asked, setAsked] = useState<NextStep[] | null>(null);
   const [asking, setAsking] = useState(false);
   const [askFailure, setAskFailure] = useState<string | null>(null);
@@ -46,6 +50,9 @@ export function NextSteps({ event }: { event: EventDetail }) {
 
   const steps = asked ?? rules.data?.steps ?? [];
   if (steps.length === 0) return null;
+  // Only the event Owner asks (사용자 결정 2026-12-11). The server says who may; until it sends that, the
+  // operator list stands in.
+  const mayAsk = rules.data?.askAllowed ?? owner.isOwner;
 
   async function open(step: NextStep) {
     const path = NEXT_STEP_COPY[step.action].path;
@@ -81,7 +88,9 @@ export function NextSteps({ event }: { event: EventDetail }) {
       setAsked(await askNextSteps(eventId));
     } catch (caught) {
       setAskFailure(
-        isApiError(caught, "AI_CREDITS_EXHAUSTED")
+        isApiError(caught, "FORBIDDEN")
+          ? ASK_OWNER_ONLY
+          : isApiError(caught, "AI_CREDITS_EXHAUSTED")
           ? AI_CREDITS_EXHAUSTED_TEXT
           : isApiError(caught, "AI_DAILY_LIMIT")
             ? "오늘은 더 물어볼 수 없어요."
@@ -137,10 +146,24 @@ export function NextSteps({ event }: { event: EventDetail }) {
       ) : null}
       {rules.data?.askAvailable ? (
         <div className="next-steps__ask">
-          <AiButton type="button" variant="secondary" size={32} loading={asking} disabled={asking} onClick={() => void ask()}>
+          <AiButton
+            type="button"
+            variant="secondary"
+            size={32}
+            loading={asking}
+            disabled={asking || !mayAsk}
+            aria-describedby={mayAsk ? undefined : "next-steps-ask-owner"}
+            onClick={() => void ask()}
+          >
             AI에게 물어보기
           </AiButton>
-          <AiCreditLine eventId={eventId} />
+          {mayAsk ? (
+            <AiCreditLine eventId={eventId} />
+          ) : (
+            <p id="next-steps-ask-owner" className="next-steps__note">
+              {ASK_OWNER_ONLY}
+            </p>
+          )}
           {askFailure ? (
             <p className="next-steps__error" role="alert">
               {askFailure}

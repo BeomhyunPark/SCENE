@@ -101,7 +101,12 @@ export const nextStepHandlers = [
     if (gate) return problem(gate.status, gate.code);
     const event = eventById(eventId)!;
     return HttpResponse.json(
-      { eventStatus: event.lifecycleStatus, askAvailable: true, steps: candidates(eventId, operator.userId).slice(0, 3) },
+      {
+        eventStatus: event.lifecycleStatus,
+        askAvailable: true,
+        askAllowed: eventRoleOf(eventId, operator.userId) === "OWNER",
+        steps: candidates(eventId, operator.userId).slice(0, 3),
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   }),
@@ -113,6 +118,7 @@ export const nextStepHandlers = [
     const eventId = String(params.eventId);
     const gate = requireEventRead(eventId, operator.userId);
     if (gate) return problem(gate.status, gate.code);
+    if (eventRoleOf(eventId, operator.userId) !== "OWNER") return problem(403, "FORBIDDEN");
     const steps = [...candidates(eventId, operator.userId)].reverse().slice(0, 3);
     return HttpResponse.json({
       steps: steps.map((step, index) => ({ ...step, reason: MOCK_REASONS[index % MOCK_REASONS.length] })),

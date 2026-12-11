@@ -39,14 +39,19 @@ export type NextStep = {
   reason?: string;
 };
 
-export type NextSteps = { eventStatus: string; askAvailable: boolean; steps: NextStep[] };
+/**
+ * `askAvailable`: the server has an AI key (no key, no button). `askAllowed`: this operator may press it
+ * (the event Owner, 사용자 결정 2026-12-11); null while the server does not send it yet.
+ */
+export type NextSteps = { eventStatus: string; askAvailable: boolean; askAllowed: boolean | null; steps: NextStep[] };
 
 export function getNextSteps(eventId: string, signal?: AbortSignal): Promise<NextSteps> {
   return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/next-steps`, { signal }).then((value) => {
-    const body = (value ?? {}) as { eventStatus?: unknown; askAvailable?: unknown; steps?: unknown };
+    const body = (value ?? {}) as { eventStatus?: unknown; askAvailable?: unknown; askAllowed?: unknown; steps?: unknown };
     return {
       eventStatus: typeof body.eventStatus === "string" ? body.eventStatus : "",
       askAvailable: body.askAvailable === true,
+      askAllowed: typeof body.askAllowed === "boolean" ? body.askAllowed : null,
       steps: readSteps(body.steps, false),
     };
   });
