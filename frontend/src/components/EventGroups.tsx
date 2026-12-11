@@ -60,8 +60,8 @@ import {
   EMPTY_FILTERS,
   attendanceCounts,
   cohortAverage,
-  cohortSummary,
-  filterOptions,
+  cohortItems,
+    filterOptions,
   genderSummary,
   groupName,
   hasAnswerFilter,
@@ -1856,7 +1856,7 @@ function GroupCard({
 }) {
   const [draft, setDraft] = useState(group.name);
   const gender = genderSummary(members, genderOrder);
-  const cohort = cohortSummary(members);
+  const cohort = cohortItems(members);
   const cohortMean = cohortAverage(members);
   const attendance = attendanceCounts(members);
   const headingId = `group-${group.groupId}`;
@@ -1935,10 +1935,17 @@ function GroupCard({
             ))}
           </div>
         ) : null}
-        {cohort ? (
+        {cohort.length > 0 ? (
           <p className="event-groups__card-dist">
-            또래 {cohort}
-            {cohortMean ? <span className="event-groups__card-mean"> · 평균 {cohortMean}</span> : null}
+            {cohortMean ? <span className="event-groups__card-dist-item">평균 {cohortMean}</span> : null}
+            {cohortMean ? " · " : null}
+            <span className="event-groups__card-dist-item">또래</span>{" "}
+            {cohort.map((item, index) => (
+              <span key={item}>
+                {index > 0 ? " · " : null}
+                <span className="event-groups__card-dist-item">{item}</span>
+              </span>
+            ))}
           </p>
         ) : null}
         {renaming ? (

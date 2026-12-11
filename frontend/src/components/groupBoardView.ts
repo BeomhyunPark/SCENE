@@ -142,11 +142,16 @@ export function genderSummary(members: BoardParticipant[], order: Option[]): str
   return parts.join(" · ");
 }
 
+/** ["94 2", "95 1", "응답 없음 1"], ordered by 또래: one item per 또래 so a screen can keep each together. */
+export function cohortItems(members: BoardParticipant[]): string[] {
+  return optionsOf(members, (person) => (person.cohort ? { value: person.cohort, label: person.cohort } : null), true).map(
+    (option) => `${option.label} ${option.count}`,
+  );
+}
+
 /** "94 2 · 95 1 · 응답 없음 1", ordered by 또래. */
 export function cohortSummary(members: BoardParticipant[]): string {
-  return optionsOf(members, (person) => (person.cohort ? { value: person.cohort, label: person.cohort } : null), true)
-    .map((option) => `${option.label} ${option.count}`)
-    .join(" · ");
+  return cohortItems(members).join(" · ");
 }
 
 /**
