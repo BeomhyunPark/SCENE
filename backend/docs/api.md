@@ -2540,12 +2540,12 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `CHECK_IN` | 준비 중: 체크인 꺼짐, 신청 있음, 시작까지 0~7일 / 진행 중(체크인 가능한 날): 체크인 꺼짐, 신청 있음 | 신청 집계 `total` | (켜기만, OWNER) | `/events/{id}/field` |
 | `CHECK_IN` | 진행 중(체크인 가능한 날): 체크인 켜짐, 미도착 > 0 | 미도착 = 체크인 요약 `notCheckedIn − arrival.coming`(현장 운영 칩과 같음) | `CHECKIN_WRITE` | `/events/{id}/field` |
 | `PRINT_SHEETS` | 준비 중: 오늘이 행사 전날, 신청 있음, 조나 숙소를 공개한 적 있음 | `null` | `PARTICIPANT_READ` | `/events/{id}/print` |
-| `PRINT_NAME_TAGS` | 준비 중: 오늘이 행사 전날, 신청 있음 | 신청 집계 `total` | `PARTICIPANT_READ` | `/events/{id}/participants/name-tags` |
+| `PRINT_NAME_TAGS` | 준비 중: 신청 있음, 시작까지 1~14일(전날까지) | 신청 집계 `total` | `PARTICIPANT_READ` | `/events/{id}/participants/name-tags` |
 | `OPEN_SURVEY` | 종료: 설문을 연 적 없음(`status: DRAFT`), 답할 사람 > 0, 아직 열 수 있음(참가자 세션 기간 안. 지나면 설문 열기가 `EVENT_ENDED`로 거절된다) | 설문 `participantCount` | `EVENT_UPDATE` | `/events/{id}/survey` |
 | `WRITE_RETROSPECTIVE` | 종료: 회고 글이 비어 있음 | `null` | `EVENT_UPDATE` | `/events/{id}/retrospective` |
 | `CLEAN_UP_PRIVACY` | 종료: 남은 참가자 > 0, 설문이 열려 있지 않고, 설문·회고가 켜져 있으면 설문 열기·회고 쓰기가 남아 있지 않음 | 개인정보 지우기 `participants` | 행사 OWNER 또는 공간 OWNER(DEC-113) | `/events/{id}/privacy` |
 
-순서는 표의 위에서 아래다. 준비 중에는 행사 운영 시작·종료 → 행사 정보 → 신청서·신청 받기 → **참가자에게 보일 것**(일정표 → 조 → 숙소 → 차량, 각각 배정 다음 공개) → 운영진만 쓰는 식수 → **현장 준비**(체크인 → 전날 인쇄본 → 명찰) 순이다(사용자 결정 2026-12-11). 진행 중에는 미도착 `CHECK_IN`이 맨 위다. 종료에는 설문 → 회고 → 개인정보 지우기이고, 설문·회고(`wrapup`)를 켠 행사는 설문을 열고 회고를 쓴 뒤(그리고 설문을 닫은 뒤)에만 `CLEAN_UP_PRIVACY`가 나온다. 설문·회고를 켜지 않은 행사는 그 둘이 켜기 제안일 뿐이라 개인정보 지우기를 막지 않는다. 같은 `action`은 한 번만 나온다. "신청 있음"은 신청 집계 `total` > 0이다. 날짜는 Asia/Seoul 오늘로 판단한다. `OPEN_SURVEY`·`WRITE_RETROSPECTIVE`는 설문·회고(`wrapup`)가 꺼져 있으면 `feature: "wrapup"`으로 OWNER만 받는다. **꺼진 기능 하나는 한 줄로만 제안한다**(사용자 결정 2026-12-11): 같은 `feature`를 켜는 항목은 순서상 첫 항목 하나만 나온다. 그래서 설문·회고가 꺼져 있으면 `OPEN_SURVEY` 한 줄이고 `WRITE_RETROSPECTIVE`는 켠 뒤에 나온다. `GET`의 `steps`와 `ask`의 후보 모두 같다.
+순서는 표의 위에서 아래다. 준비 중에는 행사 운영 시작·종료 → 행사 정보 → 신청서·신청 받기 → **참가자에게 보일 것**(일정표 → 조 → 숙소 → 차량, 각각 배정 다음 공개) → 운영진만 쓰는 식수 → **현장 준비**(체크인 → 전날 인쇄본 → 명찰) 순이다. 명찰은 디자인과 인쇄 시간이 필요해 시작 14일 전부터 전날까지 나오고, 전날 인쇄본은 전날에만 나온다(사용자 결정 2026-12-11)(사용자 결정 2026-12-11). 진행 중에는 미도착 `CHECK_IN`이 맨 위다. 종료에는 설문 → 회고 → 개인정보 지우기이고, 설문·회고(`wrapup`)를 켠 행사는 설문을 열고 회고를 쓴 뒤(그리고 설문을 닫은 뒤)에만 `CLEAN_UP_PRIVACY`가 나온다. 설문·회고를 켜지 않은 행사는 그 둘이 켜기 제안일 뿐이라 개인정보 지우기를 막지 않는다. 같은 `action`은 한 번만 나온다. "신청 있음"은 신청 집계 `total` > 0이다. 날짜는 Asia/Seoul 오늘로 판단한다. `OPEN_SURVEY`·`WRITE_RETROSPECTIVE`는 설문·회고(`wrapup`)가 꺼져 있으면 `feature: "wrapup"`으로 OWNER만 받는다. **꺼진 기능 하나는 한 줄로만 제안한다**(사용자 결정 2026-12-11): 같은 `feature`를 켜는 항목은 순서상 첫 항목 하나만 나온다. 그래서 설문·회고가 꺼져 있으면 `OPEN_SURVEY` 한 줄이고 `WRITE_RETROSPECTIVE`는 켠 뒤에 나온다. `GET`의 `steps`와 `ask`의 후보 모두 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/next-steps/ask`
 
