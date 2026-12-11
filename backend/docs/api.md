@@ -2500,7 +2500,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `askAvailable`: 서버에 `ANTHROPIC_API_KEY`가 있는지. 누구에게나 같다. `false`면 화면은 "AI에게 물어보기"를 보이지 않는다. 따로 확인 경로는 없다.
 - `askAllowed`: 읽는 사람이 물어볼 수 있는지. 기능 켜기와 같은 기준(유효 `EVENT_LIFECYCLE`, 곧 행사 OWNER)이다. 화면은 `askAvailable && !askAllowed`이면 버튼을 비활성화로 보인다. 화면이 권한을 따로 계산하지 않는다.
 - 각 운영자는 자기가 할 수 있는 항목만 받는다(아래 표의 권한). 할 수 있는 것이 없으면 `[]`다.
-- 판정 순서: 행사 `404` → `403 FORBIDDEN`(행사 읽기: `EVENT_READ` 또는 공간 소유자) → `200`. 응답은 `Cache-Control: no-store`.
+- 판정 순서: 행사 `404` → `403 FORBIDDEN`(행사 읽기: `EVENT_READ`, 또는 행사 줄이 없어도 공간 소유자·관리자. 기능 읽기와 같은 기준이고, 행사 권한이 없는 관리자는 빈 목록을 받는다) → `200`. 응답은 `Cache-Control: no-store`.
 
 | `action` | 언제(상태: 조건) | `count` | 권한(기능이 켜져 있을 때) | 화면 |
 |---|---|---|---|---|
@@ -2525,7 +2525,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `CHECK_IN` | 진행 중(체크인 가능한 날): 체크인 켜짐, 미도착 > 0 | 미도착 = 체크인 요약 `notCheckedIn − arrival.coming`(현장 운영 칩과 같음) | `CHECKIN_WRITE` | `/events/{id}/field` |
 | `PRINT_SHEETS` | 준비 중: 오늘이 행사 전날, 신청 있음, 조나 숙소를 공개한 적 있음 | `null` | `PARTICIPANT_READ` | `/events/{id}/print` |
 | `PRINT_NAME_TAGS` | 준비 중: 오늘이 행사 전날, 신청 있음 | 신청 집계 `total` | `PARTICIPANT_READ` | `/events/{id}/participants/name-tags` |
-| `OPEN_SURVEY` | 종료: 설문을 연 적 없음(`status: DRAFT`), 답할 사람 > 0 | 설문 `participantCount` | `EVENT_UPDATE` | `/events/{id}/survey` |
+| `OPEN_SURVEY` | 종료: 설문을 연 적 없음(`status: DRAFT`), 답할 사람 > 0, 아직 열 수 있음(참가자 세션 기간 안. 지나면 설문 열기가 `EVENT_ENDED`로 거절된다) | 설문 `participantCount` | `EVENT_UPDATE` | `/events/{id}/survey` |
 | `WRITE_RETROSPECTIVE` | 종료: 회고 글이 비어 있음 | `null` | `EVENT_UPDATE` | `/events/{id}/retrospective` |
 | `CLEAN_UP_PRIVACY` | 종료: 남은 참가자 > 0, 설문이 열려 있지 않고, 설문·회고가 켜져 있으면 설문 열기·회고 쓰기가 남아 있지 않음 | 개인정보 지우기 `participants` | 행사 OWNER 또는 공간 OWNER(DEC-113) | `/events/{id}/privacy` |
 
