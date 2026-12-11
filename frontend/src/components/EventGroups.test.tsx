@@ -592,7 +592,7 @@ describe("group publish (#302)", () => {
     expect(within(dialog()).getByText("처음 공개")).toBeInTheDocument();
     const items = within(within(dialog()).getByRole("list", { name: "공개되는 내용" })).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual(["조가 바뀌는 사람 2명", "바뀐 조 1개", "미배정 8명"]);
-    expect(within(dialog()).getByText(/조 이름과 조장 이름을 봐요. .조원 명단 공개.가 켜져 있으면/)).toBeInTheDocument();
+    expect(within(dialog()).getByText(/조 이름과 조장 이름을 볼 수 있어요. .조원 명단 공개.를 켜면/)).toBeInTheDocument();
 
     fireEvent.click(within(dialog()).getByRole("button", { name: "공개" }));
     expect(await screen.findByText("미배정 8명을 두고 공개할까요?", {}, WAIT)).toBeInTheDocument();

@@ -1579,7 +1579,7 @@ function PublishDialog({
           )}
         </p>
       ) : null}
-      {!asking ? <p>{sentenceLines("참가자는 자기 방 이름·위치 메모와, 공개 범위에 따라 같은 방 사람·전체 방 배정표를 봐요. 연락처는 보이지 않아요.")}</p> : null}
+      {!asking ? <p>{sentenceLines("참가자는 자기 방 이름과 위치 메모를 볼 수 있어요. 공개 범위에 따라 같은 방 사람이나 전체 방 배정표도 보여요. 연락처는 보이지 않아요.")}</p> : null}
       <div className="event-groups__publish-box">
         <p className="event-groups__publish-box-title">{first ? "처음 공개" : unchanged ? "바뀐 내용 없음" : "이번에 바뀌는 내용"}</p>
         <ul className="event-groups__publish-list" aria-label="공개되는 내용">
