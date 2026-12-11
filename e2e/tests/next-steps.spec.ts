@@ -3,7 +3,7 @@ import { api, desktop, SEED_STAFF, seoulDay, signInOperator } from "./support";
 
 /**
  * #1077 (DEC-122): a new retreat with every feature off, run from the home's 다음 할 일 alone —
- * 신청 받기 → 일정 → 조·숙소 → 체크인 → 회고. Each step is a press on a 다음 할 일 button; a step in a feature
+ * 신청 받기 → 일정 → 조·숙소·식수 → 체크인 → 회고. Each step is a press on a 다음 할 일 button; a step in a feature
  * that is off turns it on with that press. What the opened screen itself does (filling the form,
  * checking a person in, ending the event) is done through the operator API, because those screens have
  * their own tests (retreat-flow). Dates move with shift-dates so the same event reaches its first day.
@@ -27,6 +27,7 @@ test("기능 0개 새 행사를 홈의 다음 할 일만 눌러 회고까지 간
   expect(await features()).toEqual([]);
   await api(operator.request, "POST", `${ev}/operators`, { userId: SEED_STAFF, role: "STAFF" });
   const page = await operator.newPage();
+  let participantId = "";
 
   await test.step("1. 신청 받기: 첫 줄이 신청서 설정으로 보낸다", async () => {
     await press(page, eventId, "신청서를 만들어 신청을 받으세요", "신청서 설정");
@@ -46,7 +47,7 @@ test("기능 0개 새 행사를 홈의 다음 할 일만 눌러 회고까지 간
     });
     await api(operator.request, "PATCH", `${ev}/forms/${formId}`, { acceptingApplications: true });
     const field = (key: string) => fields.find((item) => item.presetKey === key || item.label === key)!.fieldId;
-    await api(operator.request, "POST", `${ev}/applications`, {
+    ({ participantId } = await api<{ participantId: string }>(operator.request, "POST", `${ev}/applications`, {
       formId,
       answers: [
         { fieldId: field("이름"), text: "김하늘" },
@@ -54,7 +55,7 @@ test("기능 0개 새 행사를 홈의 다음 할 일만 눌러 회고까지 간
         { fieldId: field("또래"), text: "94" },
         { fieldId: field("ATTENDANCE"), value: { optionId: "opt_full" } },
       ],
-    });
+    }));
   });
 
   await test.step("2. 행사 Owner가 아닌 운영자에게는 기능을 켜야 하는 줄이 없다", async () => {
@@ -76,25 +77,44 @@ test("기능 0개 새 행사를 홈의 다음 할 일만 눌러 회고까지 간
     await api(operator.request, "POST", `${ev}/schedule/publish`, { expectedBoardVersion: board.boardVersion, notify: false });
   });
 
-  await test.step("4. 조: 버튼 한 번으로 조 편성을 켜고 연다", async () => {
+  await test.step("4. 조: 버튼 한 번으로 조 편성을 켜고 열고, 편성해 공개한다", async () => {
     await press(page, eventId, "신청한 1명을 조로 나눠 보세요", "조 편성 시작");
     await expect(page.getByRole("heading", { level: 1, name: "조 편성" })).toBeVisible();
     expect(await features()).toContain("groups");
+    // The screen's own work: one group, the applicant in it, published.
+    const { group } = await api<{ group: { groupId: string } }>(operator.request, "POST", `${ev}/groups`, { name: "1조" });
+    await api(operator.request, "POST", `${ev}/group-assignments`, {
+      changes: [{ participantId, fromGroupId: null, toGroupId: group.groupId }],
+    });
+    const board = await api<{ boardVersion: number }>(operator.request, "GET", `${ev}/group-board`);
+    await api(operator.request, "POST", `${ev}/groups/publish`, { expectedBoardVersion: board.boardVersion, confirmUnassigned: true });
   });
 
-  await test.step("5. 숙소: 숙박 신청으로 숙소를 켜고 연다", async () => {
+  await test.step("5. 숙소: 숙박 신청으로 숙소를 켜고 열고, 배정해 공개한다", async () => {
     await press(page, eventId, "숙박 신청이 1명 있어요", "숙소 배정 시작");
     await expect(page.getByRole("heading", { level: 1, name: "숙소" })).toBeVisible();
     expect(await features()).toContain("rooms");
+    const { room } = await api<{ room: { roomId: string } }>(operator.request, "POST", `${ev}/rooms`, { name: "301호" });
+    await api(operator.request, "POST", `${ev}/room-assignments`, {
+      changes: [{ participantId, fromRoomId: null, toRoomId: room.roomId }],
+    });
+    const board = await api<{ boardVersion: number }>(operator.request, "GET", `${ev}/room-board`);
+    await api(operator.request, "POST", `${ev}/rooms/publish`, { expectedBoardVersion: board.boardVersion, confirmUnassigned: true, notify: false });
   });
 
-  await test.step("6. 체크인: 시작 일주일 안이라 현장 운영을 켜고 연다", async () => {
+  await test.step("6. 식수: 식사를 물은 신청서라 식수 현황을 켜고 연다", async () => {
+    await press(page, eventId, "신청한 1명의 식사 인원을 끼니별로 보세요", "식수 현황 시작");
+    await expect(page.getByRole("heading", { level: 1, name: "식수 현황" })).toBeVisible();
+    expect(await features()).toContain("meals");
+  });
+
+  await test.step("7. 체크인: 참가자에게 보일 것 다음, 시작 일주일 안이라 체크인을 켜고 연다", async () => {
     await press(page, eventId, "신청한 1명의 도착을 QR로 확인하세요", "체크인 시작");
     await expect(page.getByRole("heading", { level: 1, name: "현장 운영" })).toBeVisible();
     expect(await features()).toContain("checkin");
   });
 
-  await test.step("7. 행사 기간: 홈에서 행사 운영을 시작하고, 미도착 줄이 현장 운영으로 보낸다", async () => {
+  await test.step("8. 행사 기간: 홈에서 행사 운영을 시작하고, 미도착 줄이 현장 운영으로 보낸다", async () => {
     // Started yesterday, so the first meal has passed and the applicant counts as 미도착, not 도착 예정,
     // whatever time of day the test runs.
     await api(operator.request, "POST", `${ev}/shift-dates`, { startDate: seoulDay(-1) });
@@ -107,7 +127,7 @@ test("기능 0개 새 행사를 홈의 다음 할 일만 눌러 회고까지 간
     await expect(page).toHaveURL(new RegExp(`/events/${eventId}/field$`));
   });
 
-  await test.step("8. 회고: 끝난 행사에서 회고를 켜고 연다", async () => {
+  await test.step("9. 회고: 끝난 행사에서 회고를 켜고 연다", async () => {
     const detail = await api<{ lifecycleVersion: number }>(operator.request, "GET", ev);
     await api(operator.request, "POST", `${ev}/end`, { expectedLifecycleVersion: detail.lifecycleVersion, acknowledgeWarnings: true });
     await press(page, eventId, "운영진 회고를 남기세요", "설문·회고 시작");

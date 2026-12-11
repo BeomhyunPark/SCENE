@@ -55,10 +55,6 @@ function candidates(eventId: string, actorId: string): NextStep[] {
     const form = eventFormDetail(eventId);
     if (total === 0 && !form) add("SET_UP_FORM", null);
     else if (total === 0 && form && !form.acceptingApplications) add("OPEN_REGISTRATION", null);
-    if (!on.has("checkin") && start && total > 0) {
-      const days = (Date.parse(start) - Date.parse(today)) / 86_400_000;
-      if (days >= 0 && days <= 7) add("CHECK_IN", total);
-    }
     const board = readScheduleBoard(eventId, actorId) as {
       items?: unknown[];
       publication: { hasUnpublishedChanges: boolean; pendingChanges: { added: number; changed: number; removed: number } };
@@ -75,6 +71,11 @@ function candidates(eventId: string, actorId: string): NextStep[] {
       if (!on.has("rooms") && summary.lodging) add("ASSIGN_ROOMS", total);
       if (!on.has("meals") && summary.meals) add("MEAL_COUNTS", total);
     }
+    // 현장 준비 comes after what participants see (사용자 결정 2026-12-11).
+    if (!on.has("checkin") && start && total > 0) {
+      const days = (Date.parse(start) - Date.parse(today)) / 86_400_000;
+      if (days >= 0 && days <= 7) add("CHECK_IN", total);
+    }
   } else if (event.lifecycleStatus === "ACTIVE") {
     if (start && last && today > last) add("END_EVENT", null);
     else if (on.has("checkin")) {
@@ -86,8 +87,10 @@ function candidates(eventId: string, actorId: string): NextStep[] {
     } else if (total > 0) add("CHECK_IN", total);
   } else if (event.lifecycleStatus === "ENDED") {
     const retrospective = readRetrospective(eventId, actorId);
-    if ("text" in retrospective && retrospective.text.trim().length === 0) add("WRITE_RETROSPECTIVE", null);
-    if (total > 0) add("CLEAN_UP_PRIVACY", total);
+    const retroLeft = "text" in retrospective && retrospective.text.trim().length === 0;
+    if (retroLeft) add("WRITE_RETROSPECTIVE", null);
+    // With 설문·회고 on, 개인정보 지우기 waits until the retrospective is written (the mock has no survey here).
+    if (total > 0 && !(on.has("wrapup") && retroLeft)) add("CLEAN_UP_PRIVACY", total);
   }
   return steps;
 }
