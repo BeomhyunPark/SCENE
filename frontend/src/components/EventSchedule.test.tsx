@@ -437,3 +437,151 @@ describe("operator schedule view memory (#710)", () => {
     expect(await screen.findByRole("button", { name: "하루 보기" }, WAIT)).toHaveAttribute("aria-pressed", "true");
   });
 });
+
+describe("operator schedule: dragging blocks (#1114)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
+  // jsdom has no layout: a column's top is 07:00 and clientY counts minutes from there (18:00 is 660).
+  const at = (time: string) => {
+    const [hours, minutes] = time.split(":").map(Number);
+    return hours * 60 + minutes - 7 * 60;
+  };
+
+  async function blockOf(name: string) {
+    const link = await screen.findByRole("link", { name }, WAIT);
+    await screen.findByText("빈 시간을 누르거나 끌어서 일정을 추가할 수 있어요.", {}, WAIT);
+    return { link, block: link.closest("li")! };
+  }
+
+  function drag(target: Element, from: number, to: number, extra: { clientX?: number; toX?: number } = {}) {
+    fireEvent.pointerDown(target, { button: 0, pointerType: "mouse", clientX: extra.clientX ?? 0, clientY: from });
+    fireEvent.pointerMove(target, { pointerType: "mouse", clientX: extra.toX ?? extra.clientX ?? 0, clientY: to });
+    fireEvent.pointerUp(target, { button: 0, pointerType: "mouse", clientX: extra.toX ?? extra.clientX ?? 0, clientY: to });
+    fireEvent.click(target);
+  }
+
+  function itemNamed(title: string) {
+    const items = (readScheduleBoard(EVENT, OWNER) as { items: { title: string; day: number; startTime: string; endTime: string | null; slotId: string | null }[] }).items;
+    return items.find((item) => item.title === title)!;
+  }
+
+  function patches() {
+    const bodies: Record<string, unknown>[] = [];
+    const listener = ({ request }: { request: Request }) => {
+      if (request.method === "PATCH") void request.clone().json().then((body) => bodies.push(body as Record<string, unknown>));
+    };
+    server.events.on("request:start", listener);
+    return bodies;
+  }
+
+  it("moves a block an hour later and saves only the time, unpublished and without notifying", async () => {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁", place: "식당", category: "MEAL" });
+    publishAsOtherOperator(EVENT);
+    const sent = patches();
+    await openAs(0);
+    const { link } = await blockOf("18:00 저녁 고치기");
+    drag(link, at("18:10"), at("19:10"));
+
+    await waitFor(() => expect(screen.getByRole("link", { name: "19:00 저녁 고치기" })).toHaveTextContent("바뀜 · 공개 안 됨"), WAIT);
+    expect(itemNamed("저녁")).toMatchObject({ startTime: "19:00", endTime: "20:00", day: 1 });
+    expect(sent[0]).toEqual({ expectedVersion: 1, startTime: "19:00", endTime: "20:00", publish: false, confirmOtherChanges: false, notify: false });
+    // Participants still see the published time until 공개, and the editor did not open.
+    expect(participantView().items[0]).toMatchObject({ startTime: "18:00" });
+    expect(screen.queryByRole("form", { name: "일정 고치기" })).not.toBeInTheDocument();
+  });
+
+  it("changes the end by dragging the bottom edge", async () => {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁" });
+    await openAs(0);
+    const { block } = await blockOf("18:00 저녁 고치기");
+    drag(block.querySelector('[data-edge="end"]')!, at("19:00"), at("19:30"));
+    await waitFor(() => expect(itemNamed("저녁")).toMatchObject({ startTime: "18:00", endTime: "19:30" }), WAIT);
+    expect(await screen.findByRole("link", { name: "18:00 저녁 고치기" }, WAIT)).toHaveTextContent("18:00–19:30");
+  });
+
+  it("shows where the block lands while dragging, and Esc puts it back", async () => {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁" });
+    await openAs(0);
+    const { link, block } = await blockOf("18:00 저녁 고치기");
+    fireEvent.pointerDown(link, { button: 0, pointerType: "mouse", clientY: at("18:00") });
+    fireEvent.pointerMove(link, { pointerType: "mouse", clientY: at("20:00") });
+    expect(document.querySelector(".timetable__draft--move")).toHaveTextContent("20:00–21:00");
+    expect(block).toHaveClass("timetable__block--lifted");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(document.querySelector(".timetable__draft--move")).toBeNull();
+    fireEvent.pointerUp(link, { button: 0, pointerType: "mouse", clientY: at("20:00") });
+    fireEvent.click(link);
+    expect(screen.queryByRole("form", { name: "일정 고치기" })).not.toBeInTheDocument();
+    expect(itemNamed("저녁")).toMatchObject({ startTime: "18:00", endTime: "19:00" });
+  });
+
+  it("still opens the item on a press that barely moves", async () => {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁" });
+    await openAs(0);
+    const { link } = await blockOf("18:00 저녁 고치기");
+    drag(link, at("18:10"), at("18:10") + 2);
+    expect(await screen.findByRole("form", { name: "일정 고치기" }, WAIT)).toBeInTheDocument();
+  });
+
+  it("puts the block back and says why when another operator changed it first", async () => {
+    period();
+    const id = seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁" });
+    await openAs(0);
+    const { link } = await blockOf("18:00 저녁 고치기");
+    editAsOtherOperator(EVENT, id, { place: "야외" });
+    drag(link, at("18:00"), at("19:00"));
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("그사이 다른 운영자가 이 일정을 고쳐 옮기지 않았어요.");
+    expect(await screen.findByRole("link", { name: "18:00 저녁 고치기" }, WAIT)).toHaveTextContent("야외");
+    expect(itemNamed("저녁")).toMatchObject({ startTime: "18:00" });
+  });
+
+  it("moves a block to another day when days are side by side, and lets go of a 칸 that no longer fits", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "19:30", endTime: "21:00", title: "저녁 집회", category: "WORSHIP", slotId: "opt_d1_worship" });
+    await openAs(0);
+    const { link } = await blockOf("19:30 저녁 집회 고치기");
+    // Three day columns, 200px wide each.
+    document.querySelectorAll(".timetable__column").forEach((column, index) => {
+      vi.spyOn(column, "getBoundingClientRect").mockReturnValue({ left: index * 200, right: index * 200 + 200, top: 0, bottom: 2000, width: 200, height: 2000, x: index * 200, y: 0, toJSON: () => ({}) });
+    });
+    drag(link, at("19:30"), at("20:00"), { clientX: 50, toX: 250 });
+    await waitFor(() => expect(itemNamed("저녁 집회")).toMatchObject({ day: 2, startTime: "20:00", endTime: "21:30", slotId: null }), WAIT);
+    const second = screen.getByRole("list", { name: "1월 23일 (토)" });
+    expect(await within(second).findByRole("link", { name: "20:00 저녁 집회 고치기" }, WAIT)).toBeInTheDocument();
+  });
+
+  it("drags with a finger only after a long press; moving sooner is a scroll", async () => {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁" });
+    await openAs(0);
+    const { link } = await blockOf("18:00 저녁 고치기");
+    fireEvent.pointerDown(link, { button: 0, pointerType: "touch", clientY: at("18:00") });
+    fireEvent.pointerMove(link, { pointerType: "touch", clientY: at("18:30") });
+    fireEvent.pointerUp(link, { button: 0, pointerType: "touch", clientY: at("18:30") });
+    expect(document.querySelector(".timetable__draft--move")).toBeNull();
+
+    fireEvent.pointerDown(link, { button: 0, pointerType: "touch", clientY: at("18:00") });
+    await waitFor(() => expect(document.querySelector(".timetable__draft--move")).not.toBeNull(), WAIT);
+    fireEvent.pointerMove(link, { pointerType: "touch", clientY: at("18:30") });
+    fireEvent.pointerUp(link, { button: 0, pointerType: "touch", clientY: at("18:30") });
+    await waitFor(() => expect(itemNamed("저녁")).toMatchObject({ startTime: "18:30", endTime: "19:30" }), WAIT);
+  });
+
+  it("does not let someone who cannot write drag blocks", async () => {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁" });
+    await openAs(2);
+    await screen.findByText(/일정 쓰기 권한이 없어 일정표만 볼 수 있어요/, {}, WAIT);
+    const link = await screen.findByRole("link", { name: "18:00 저녁 보기" }, WAIT);
+    expect(link.closest("li")).not.toHaveClass("timetable__block--movable");
+    expect(document.querySelector("[data-edge]")).toBeNull();
+  });
+});
