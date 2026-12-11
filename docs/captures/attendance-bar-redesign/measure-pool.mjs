@@ -78,7 +78,12 @@ const measure = (page) => page.evaluate(() => {
     }
   }
   const longFonts = [...fonts].filter((f) => /알렉산드라|가브리엘라/.test(f));
-  return { items: items.length, columns: lefts.length, itemWidths: widths, barsByColumn: Object.fromEntries(Object.entries(byCol).map(([k, v]) => [k, [...v]])), height: Math.round(list.getBoundingClientRect().height), overlaps, outside, cut, cutNames, longFonts };
+  // 카드(줄) 자체의 높이(격자 칸이 늘려 준 높이가 아니라 내용 높이): 카드는 li 안의 첫 요소.
+  const cardHeights = [...new Set([...list.children].map((li) => {
+    const c = li.firstElementChild; const before = c.style.height; c.style.height = "auto";
+    const h = c.getBoundingClientRect().height.toFixed(1); c.style.height = before; return h;
+  }))];
+  return { items: items.length, columns: lefts.length, itemWidths: widths, cardHeights, barsByColumn: Object.fromEntries(Object.entries(byCol).map(([k, v]) => [k, [...v]])), height: Math.round(list.getBoundingClientRect().height), overlaps, outside, cut, cutNames, longFonts };
 });
 
 for (const [path, name] of [["groups", "groups-pool"], ["rooms", "rooms-pool"]]) {
