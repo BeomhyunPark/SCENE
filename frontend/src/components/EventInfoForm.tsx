@@ -357,5 +357,5 @@ function ResetLine({ returns, checkedIn }: { returns: boolean; checkedIn: number
   const parts = [];
   if (returns) parts.push("행사 시작일이 미뤄져 준비 중으로 돌아가요.");
   if (checkedIn > 0) parts.push(`체크인 ${checkedIn}명이 취소돼요.`);
-  return parts.length > 0 ? <p className="event-info__saved">{parts.join(" ")}</p> : null;
+  return parts.length > 0 ? <p className="event-info__saved">{sentenceLines(parts.join(" "))}</p> : null;
 }

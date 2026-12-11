@@ -559,11 +559,13 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
               ) : null}
               {aiFailure ? (
                 <p className="task-detail__alert" role="alert">
-                  {aiFailure === "credits"
-                    ? `${AI_CREDITS_EXHAUSTED_TEXT} 직접 추가해 주세요.`
-                    : aiFailure === "limit"
-                      ? "오늘은 더 추천받을 수 없어요."
-                      : "추천을 받지 못했어요. 직접 추가해 주세요."}
+                  {sentenceLines(
+                    aiFailure === "credits"
+                      ? `${AI_CREDITS_EXHAUSTED_TEXT} 직접 추가해 주세요.`
+                      : aiFailure === "limit"
+                        ? "오늘은 더 추천받을 수 없어요."
+                        : "추천을 받지 못했어요. 직접 추가해 주세요.",
+                  )}
                 </p>
               ) : null}
             </section>

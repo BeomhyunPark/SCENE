@@ -244,7 +244,7 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
     <form className="notice-form" onSubmit={onSubmit} onKeyDown={onKeyDown} noValidate>
       {scheduleDraft ? (
         <p className="notice-form__from-schedule" role="status">
-          {addSentence(scheduleDraft.lead, "공지는 아직 올리지 않았어요.")}
+          {sentenceLines(addSentence(scheduleDraft.lead, "공지는 아직 올리지 않았어요."))}
         </p>
       ) : null}
       {failure?.kind === "conflict" ? (

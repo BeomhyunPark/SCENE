@@ -1,4 +1,5 @@
 import { birthDateInput } from "./signInRules";
+import { sentenceLines } from "../sentenceLines";
 
 /**
  * The one birth-date box of the exception path (DEC-121 §5): eight digits, a number keypad, no
@@ -40,7 +41,7 @@ export function BirthDateField({
       />
       {error ? (
         <p id={`${id}-error`} className="participant-gate__error">
-          {error}
+          {sentenceLines(error)}
         </p>
       ) : null}
     </div>

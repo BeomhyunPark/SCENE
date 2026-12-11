@@ -70,7 +70,7 @@ function Applicants({
     // #1033: the table carries the answers, so it needs PARTICIPANT_READ like the name tags and print sheets.
     return (
       <section className="event-home__applicants">
-        <p role="alert">참가자 명단을 볼 권한이 없어요. 행사 Owner에게 요청해 주세요.</p>
+        <p role="alert">{sentenceLines("참가자 명단을 볼 권한이 없어요. 행사 Owner에게 요청해 주세요.")}</p>
       </section>
     );
   }
@@ -97,7 +97,7 @@ function Applicants({
     <>
       {notice ? (
         <p className="withdrawn__notice" role="status">
-          {notice}
+          {sentenceLines(notice)}
         </p>
       ) : null}
       <ApplicantTable

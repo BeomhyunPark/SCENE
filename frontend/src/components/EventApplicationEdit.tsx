@@ -164,7 +164,7 @@ function EditForm({
               const current = typeof error.extensions.applicationId === "string" ? error.extensions.applicationId : null;
               setFailure(
                 <>
-                  그 사이 신청이 바뀌었어요.{" "}
+                  그 사이 신청이 바뀌었어요. <br />
                   {current ? <Link to={`/events/${eventId}/participants/${current}/edit`}>지금 신청을 다시 열어</Link> : "지금 신청을 다시 열어"} 고쳐 주세요.
                 </>,
               );
