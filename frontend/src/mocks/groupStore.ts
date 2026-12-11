@@ -37,6 +37,11 @@ type Person = {
   phone?: string | null;
   /** When the current revision was saved; null while it is the first submission. */
   revisedAt?: string | null;
+  /**
+   * Mock-click roster only (`?mockGroups`): a 신청 id like real data, so the 미배정 cards show the 신청 보기 icon as they
+   * do on a server (#1088 follow-up). Seeded people read theirs from the participant store.
+   */
+  applicationId?: string | null;
 };
 
 type Slot = { slotId: string; day: number; date: string; dayLabel: string; meal: string; label: string; sortOrder: number };
@@ -220,6 +225,7 @@ export function roomBoardPeople(eventId: string): {
   slotIds: string[] | null;
   group: { groupId: string; name: string } | null;
   draftGroupId: string | null;
+  applicationId: string | null;
 }[] {
   const board = boardOf(eventId);
   const latest = board.publications.at(-1) ?? null;
@@ -237,6 +243,7 @@ export function roomBoardPeople(eventId: string): {
       slotIds: slotIdsOf(board, person),
       group: group ? { groupId: group.groupId, name: group.name } : null,
       draftGroupId: assignmentOf(board, person.participantId).groupId,
+      applicationId: person.applicationId ?? null,
     };
   });
 }
@@ -277,7 +284,7 @@ export function readBoard(eventId: string, actorId: string) {
       const place = published.get(person.participantId);
       return {
         participantId: person.participantId,
-        applicationId: submittedApplicationIdOf(eventId, person.participantId),
+        applicationId: person.applicationId ?? submittedApplicationIdOf(eventId, person.participantId),
         name: person.name,
         cohort: person.cohort,
         gender: person.gender,
@@ -1315,6 +1322,7 @@ function largePeople(count: number): Person[] {
       newcomer: index % 10 === 9 ? null : index % 7 === 3,
       submitted: true,
       phone: `010-3${String(index).padStart(3, "0")}-${String(5000 + index).slice(-4)}`,
+      applicationId: `00000000-0000-4000-9000-${String(500000 + index).padStart(12, "0")}`,
       chosenSlots: largeChosenSlots(index),
     });
   }
