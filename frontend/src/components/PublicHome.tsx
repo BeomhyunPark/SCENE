@@ -9,10 +9,10 @@ import { sentenceLines } from "./sentenceLines";
 const TITLE = ["복잡한 행사 준비,", "SCENE에서 간단하게."];
 
 const SERVICE = [
-  "신청과 명단을 한 번에",
+  "설문 앱 없이 신청받기",
   "조 편성과 숙소 배정까지",
   "업무와 담당자를 한눈에",
-  "공지를 편하게",
+  "귀찮고 복잡한 일은 AI와 함께",
 ];
 
 const SIZES = [
