@@ -15,4 +15,5 @@ public record TaskListRow(
     LocalDate startDate,
     LocalDate dueDate,
     LocalTime startTime,
-    LocalTime dueTime) {}
+    LocalTime dueTime,
+    boolean starred) {}

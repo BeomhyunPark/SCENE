@@ -16,6 +16,7 @@ public final class TaskInsert {
   private final LocalTime startTime;
   private final LocalTime dueTime;
   private final String description;
+  private final boolean starred;
 
   private TaskInsert(
       UUID id,
@@ -26,7 +27,8 @@ public final class TaskInsert {
       LocalDate dueDate,
       LocalTime startTime,
       LocalTime dueTime,
-      String description) {
+      String description,
+      boolean starred) {
     this.id = id;
     this.spaceId = spaceId;
     this.eventId = eventId;
@@ -36,6 +38,7 @@ public final class TaskInsert {
     this.startTime = startTime;
     this.dueTime = dueTime;
     this.description = description;
+    this.starred = starred;
   }
 
   public static TaskInsert of(
@@ -47,9 +50,10 @@ public final class TaskInsert {
       LocalDate dueDate,
       LocalTime startTime,
       LocalTime dueTime,
-      String description) {
+      String description,
+      boolean starred) {
     return new TaskInsert(
-        id, spaceId, eventId, title, startDate, dueDate, startTime, dueTime, description);
+        id, spaceId, eventId, title, startDate, dueDate, startTime, dueTime, description, starred);
   }
 
   public UUID getId() {
@@ -86,5 +90,9 @@ public final class TaskInsert {
 
   public String getDescription() {
     return description;
+  }
+
+  public boolean isStarred() {
+    return starred;
   }
 }

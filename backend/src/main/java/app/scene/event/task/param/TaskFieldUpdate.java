@@ -5,9 +5,9 @@ import java.time.LocalTime;
 import java.util.UUID;
 
 /**
- * Title, status, dates, and description written together; assignees are their own rows (#834).
- * {@code versionDelta} is 0 when the write does not change task state (title, dates, or description
- * only), and 1 when assignee or status does.
+ * Title, status, dates, description, and star written together; assignees are their own rows
+ * (#834). {@code versionDelta} is 0 when the write does not change task state (title, dates,
+ * description, or star only), and 1 when assignee or status does.
  */
 public final class TaskFieldUpdate {
 
@@ -21,6 +21,7 @@ public final class TaskFieldUpdate {
   private final LocalTime startTime;
   private final LocalTime dueTime;
   private final String description;
+  private final boolean starred;
   private final int versionDelta;
 
   private TaskFieldUpdate(
@@ -34,6 +35,7 @@ public final class TaskFieldUpdate {
       LocalTime startTime,
       LocalTime dueTime,
       String description,
+      boolean starred,
       int versionDelta) {
     this.spaceId = spaceId;
     this.eventId = eventId;
@@ -45,6 +47,7 @@ public final class TaskFieldUpdate {
     this.startTime = startTime;
     this.dueTime = dueTime;
     this.description = description;
+    this.starred = starred;
     this.versionDelta = versionDelta;
   }
 
@@ -59,6 +62,7 @@ public final class TaskFieldUpdate {
       LocalTime startTime,
       LocalTime dueTime,
       String description,
+      boolean starred,
       int versionDelta) {
     return new TaskFieldUpdate(
         spaceId,
@@ -71,6 +75,7 @@ public final class TaskFieldUpdate {
         startTime,
         dueTime,
         description,
+        starred,
         versionDelta);
   }
 
@@ -112,6 +117,10 @@ public final class TaskFieldUpdate {
 
   public String getDescription() {
     return description;
+  }
+
+  public boolean isStarred() {
+    return starred;
   }
 
   public int getVersionDelta() {

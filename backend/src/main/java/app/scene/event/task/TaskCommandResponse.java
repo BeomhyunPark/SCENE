@@ -11,7 +11,8 @@ import java.util.UUID;
  * Detail and command body: {@link TaskStateResponse} plus {@code title}. {@code outcome} is null
  * here. {@code startDate} and {@code dueDate} are optional dates (#475). A 409 body keeps the
  * progress task shape and does not add {@code title}, the dates, or {@code description}. {@code
- * description} is null when the task has none (the list does not carry it).
+ * description} is null when the task has none (the list does not carry it). {@code starred} is the
+ * one importance mark (#1138).
  */
 public record TaskCommandResponse(
     UUID taskId,
@@ -29,4 +30,5 @@ public record TaskCommandResponse(
     LocalDate dueDate,
     @JsonFormat(pattern = "HH:mm") LocalTime startTime,
     @JsonFormat(pattern = "HH:mm") LocalTime dueTime,
-    String description) {}
+    String description,
+    boolean starred) {}
