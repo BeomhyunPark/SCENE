@@ -1,0 +1,507 @@
+package app.scene.event.nextstep;
+
+import app.scene.common.error.ErrorCode;
+import app.scene.common.error.SceneException;
+import app.scene.common.permission.Permission;
+import app.scene.common.permission.PermissionEvaluator;
+import app.scene.event.application.ApplicationSummary;
+import app.scene.event.application.ApplicationSummaryService;
+import app.scene.event.checkin.CheckInDay;
+import app.scene.event.checkin.CheckInService;
+import app.scene.event.checkin.CheckInSummary;
+import app.scene.event.feature.EventFeature;
+import app.scene.event.feature.EventFeatureRepository;
+import app.scene.event.form.FormRepository;
+import app.scene.event.form.RegistrationWindow;
+import app.scene.event.group.GroupBoard;
+import app.scene.event.group.GroupRepository;
+import app.scene.event.group.GroupService;
+import app.scene.event.lifecycle.EventAccessGate;
+import app.scene.event.lifecycle.EventProfile;
+import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.notice.polish.AiProperties;
+import app.scene.event.privacycleanup.PrivacyCleanup;
+import app.scene.event.privacycleanup.PrivacyCleanupService;
+import app.scene.event.retrospective.Retrospective;
+import app.scene.event.retrospective.RetrospectiveService;
+import app.scene.event.ride.RideService;
+import app.scene.event.ride.RideViews;
+import app.scene.event.room.RoomRepository;
+import app.scene.event.room.RoomService;
+import app.scene.event.room.RoomViews;
+import app.scene.event.schedule.ScheduleResponses;
+import app.scene.event.schedule.ScheduleService;
+import app.scene.event.survey.SurveyService;
+import app.scene.event.survey.SurveyView;
+import app.scene.space.EventUserPermissionRepository;
+import app.scene.space.PermissionOverride;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
+import org.springframework.stereotype.Service;
+
+/**
+ * "다음 할 일" by code rules (DEC-122 §2·§3, #1076): reads the event's state through the existing reads
+ * (신청 집계, 체크인 요약, 일정표 board, 조·숙소·차량 board, 설문, 회고, 개인정보 지우기), so every number is the one those
+ * screens show, and returns the actions in priority order. Nothing is counted anew and nothing is
+ * written. The AI is never called here.
+ *
+ * <p>Read access is the event read ({@code EVENT_READ} or an active space owner). Each action is
+ * given only to an operator who can do it: its permission, and for an action in a feature that is
+ * off, {@code EVENT_LIFECYCLE} (the event OWNER, DEC-120 §5) because the step turns the feature on.
+ * A read the actor may not do drops its actions. An ARCHIVED event has none.
+ *
+ * <p>Not {@code @Transactional} on purpose: each read runs in its own read-only transaction, and a
+ * read that refuses ({@code FORBIDDEN}) must not mark a shared transaction rollback-only.
+ */
+@Service
+public class NextSteps {
+
+  /** How many steps the home shows. */
+  static final int SHOWN = 3;
+
+  /** Days before the start from which an event without check-in is offered it (DEC-122 §3). */
+  static final int CHECKIN_DAYS = 7;
+
+  static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
+  /**
+   * One step. {@code count} is the number the step is about (its meaning per action is in api.md),
+   * null when there is none. {@code feature} is the feature key the step turns on, null when it is
+   * on already or the action has none.
+   */
+  public record Step(String action, Long count, String feature) {}
+
+  /** {@code GET …/next-steps}. {@code askAvailable} is false without an AI key. */
+  public record Steps(String eventStatus, boolean askAvailable, List<Step> steps) {}
+
+  /**
+   * What the rules saw, also what the model is told: every candidate (not only the first three),
+   * the features that are on and the applicant total.
+   */
+  record State(
+      UUID spaceId,
+      EventProfile event,
+      LocalDate today,
+      List<String> features,
+      long applicants,
+      List<Step> candidates) {}
+
+  private final EventAccessGate gate;
+  private final EventRepository events;
+  private final EventFeatureRepository features;
+  private final EventUserPermissionRepository permissions;
+  private final FormRepository forms;
+  private final GroupRepository groupRows;
+  private final RoomRepository roomRows;
+  private final ApplicationSummaryService applications;
+  private final CheckInService checkIns;
+  private final ScheduleService schedule;
+  private final GroupService groups;
+  private final RoomService rooms;
+  private final RideService rides;
+  private final SurveyService surveys;
+  private final RetrospectiveService retrospectives;
+  private final PrivacyCleanupService privacy;
+  private final AiProperties ai;
+  private final Clock clock;
+
+  public NextSteps(
+      EventAccessGate gate,
+      EventRepository events,
+      EventFeatureRepository features,
+      EventUserPermissionRepository permissions,
+      FormRepository forms,
+      GroupRepository groupRows,
+      RoomRepository roomRows,
+      ApplicationSummaryService applications,
+      CheckInService checkIns,
+      ScheduleService schedule,
+      GroupService groups,
+      RoomService rooms,
+      RideService rides,
+      SurveyService surveys,
+      RetrospectiveService retrospectives,
+      PrivacyCleanupService privacy,
+      AiProperties ai,
+      Clock clock) {
+    this.gate = gate;
+    this.events = events;
+    this.features = features;
+    this.permissions = permissions;
+    this.forms = forms;
+    this.groupRows = groupRows;
+    this.roomRows = roomRows;
+    this.applications = applications;
+    this.checkIns = checkIns;
+    this.schedule = schedule;
+    this.groups = groups;
+    this.rooms = rooms;
+    this.rides = rides;
+    this.surveys = surveys;
+    this.retrospectives = retrospectives;
+    this.privacy = privacy;
+    this.ai = ai;
+    this.clock = clock;
+  }
+
+  /** 404 → 403 → the first {@link #SHOWN} steps. */
+  public Steps read(UUID actorId, UUID eventId) {
+    State state = state(actorId, eventId);
+    List<Step> candidates = state.candidates();
+    return new Steps(
+        state.event().lifecycleStatus(),
+        ai.enabled(),
+        candidates.subList(0, Math.min(SHOWN, candidates.size())));
+  }
+
+  State state(UUID actorId, UUID eventId) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    if (!gate.mayRead(opened)) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    UUID spaceId = opened.location().spaceId();
+    EventProfile event =
+        events
+            .findProfile(eventId)
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    Set<EventFeature> on = features.find(spaceId, eventId);
+    List<String> featureKeys = EventFeatureRepository.keys(on);
+    Instant now = clock.instant();
+    LocalDate today = LocalDate.ofInstant(now, KST);
+    Rules rules = new Rules(actorId, eventId, spaceId, opened, event, on, today, now);
+    List<Step> candidates =
+        switch (event.lifecycleStatus()) {
+          case "DRAFT" -> rules.preparing();
+          case "ACTIVE" -> rules.running();
+          case "ENDED" -> rules.ended();
+          default -> List.of();
+        };
+    return new State(
+        spaceId, event, today, featureKeys, rules.applicants(), List.copyOf(candidates));
+  }
+
+  /** One pass of the rule table for one actor and event. Reads happen once, when first needed. */
+  private final class Rules {
+
+    private final UUID actorId;
+    private final UUID eventId;
+    private final UUID spaceId;
+    private final EventAccessGate.Opened opened;
+    private final EventProfile event;
+    private final Set<EventFeature> on;
+    private final LocalDate today;
+    private final Instant now;
+    private final Set<Permission> effective;
+    private final Map<String, Object> read = new HashMap<>();
+    private final List<Step> steps = new ArrayList<>();
+
+    Rules(
+        UUID actorId,
+        UUID eventId,
+        UUID spaceId,
+        EventAccessGate.Opened opened,
+        EventProfile event,
+        Set<EventFeature> on,
+        LocalDate today,
+        Instant now) {
+      this.actorId = actorId;
+      this.eventId = eventId;
+      this.spaceId = spaceId;
+      this.opened = opened;
+      this.event = event;
+      this.on = on;
+      this.today = today;
+      this.now = now;
+      this.effective = effective();
+    }
+
+    private Set<Permission> effective() {
+      if (opened.eventRole() == null) {
+        return Set.of();
+      }
+      Map<Permission, String> stored = new HashMap<>();
+      for (PermissionOverride row : permissions.findAll(spaceId, eventId, actorId)) {
+        Permission.find(row.permission()).ifPresent(p -> stored.put(p, row.effect()));
+      }
+      return PermissionEvaluator.effective(opened.eventRole(), opened.authorityEnded(), stored);
+    }
+
+    // ------------------------------------------------------------------ states
+
+    /** 준비 중 (DRAFT). */
+    List<Step> preparing() {
+      LocalDate start = event.startDate();
+      LocalDate last = last();
+      if (start != null && !today.isBefore(start) && !today.isAfter(last)) {
+        add(NextStepAction.START_EVENT, null);
+      }
+      if (start != null && today.isAfter(last)) {
+        add(NextStepAction.END_EVENT, null);
+      }
+      if (start == null || event.place() == null || event.place().isBlank()) {
+        add(NextStepAction.EVENT_INFO, null);
+      }
+      ApplicationSummary summary = summary();
+      long total = applicants();
+      if (summary != null && total == 0) {
+        if (summary.formId() == null || !summary.fromSetup()) {
+          add(NextStepAction.SET_UP_FORM, null);
+        } else if (registrationClosed()) {
+          add(NextStepAction.OPEN_REGISTRATION, null);
+        }
+      }
+      if (start != null && today.equals(start.minusDays(1)) && total > 0) {
+        if (groupRows.latestPublication(spaceId, eventId).isPresent()
+            || roomRows.latestPublication(spaceId, eventId).isPresent()) {
+          add(NextStepAction.PRINT_SHEETS, null);
+        }
+        add(NextStepAction.PRINT_NAME_TAGS, total);
+      }
+      if (!on.contains(EventFeature.CHECKIN)
+          && start != null
+          && total > 0
+          && !today.isAfter(start)
+          && ChronoUnit.DAYS.between(today, start) <= CHECKIN_DAYS) {
+        add(NextStepAction.CHECK_IN, total);
+      }
+      scheduleSteps();
+      if (total > 0) {
+        groupSteps(total);
+        roomSteps(summary);
+        rideSteps();
+        if (summary != null && summary.meals() != null) {
+          add(NextStepAction.MEAL_COUNTS, total);
+        }
+      }
+      return steps;
+    }
+
+    /** 진행 중 (ACTIVE). */
+    List<Step> running() {
+      String block =
+          CheckInDay.block(event.lifecycleStatus(), event.startDate(), event.endDate(), now);
+      if (CheckInDay.AFTER_END_DATE.equals(block)) {
+        add(NextStepAction.END_EVENT, null);
+        return steps;
+      }
+      if (block != null) {
+        return steps;
+      }
+      if (on.contains(EventFeature.CHECKIN)) {
+        if (may(NextStepAction.CHECK_IN)) {
+          CheckInSummary summary = checkInSummary();
+          if (summary != null) {
+            long coming = summary.arrival() == null ? 0 : summary.arrival().coming();
+            // The 현장 운영 chips' 미도착 (fieldCounts): not checked in minus 도착 예정.
+            long absent = summary.notCheckedIn() - coming;
+            if (absent > 0) {
+              add(NextStepAction.CHECK_IN, absent);
+            }
+          }
+        }
+      } else if (applicants() > 0) {
+        add(NextStepAction.CHECK_IN, applicants());
+      }
+      return steps;
+    }
+
+    /** 종료 (ENDED). Survey, then the retrospective, then the personal data (DEC-113). */
+    List<Step> ended() {
+      SurveyView survey =
+          may(NextStepAction.OPEN_SURVEY) || may(NextStepAction.WRITE_RETROSPECTIVE)
+              ? once("survey", () -> surveys.read(actorId, eventId))
+              : null;
+      if (survey != null && "DRAFT".equals(survey.status()) && survey.participantCount() > 0) {
+        add(NextStepAction.OPEN_SURVEY, survey.participantCount());
+      }
+      if (may(NextStepAction.WRITE_RETROSPECTIVE)) {
+        Retrospective retrospective =
+            once("retrospective", () -> retrospectives.read(actorId, eventId));
+        if (retrospective != null && retrospective.text().isBlank()) {
+          add(NextStepAction.WRITE_RETROSPECTIVE, null);
+        }
+      }
+      boolean surveyOpen = survey != null && "OPEN".equals(survey.status());
+      if (!surveyOpen) {
+        PrivacyCleanup cleanup = once("privacy", () -> privacy.read(actorId, eventId));
+        if (cleanup != null && cleanup.participants() > 0) {
+          add(NextStepAction.CLEAN_UP_PRIVACY, cleanup.participants());
+        }
+      }
+      return steps;
+    }
+
+    // ------------------------------------------------------------------ areas
+
+    private void scheduleSteps() {
+      if (!may(NextStepAction.ADD_SCHEDULE)) {
+        return;
+      }
+      ScheduleResponses.Board board = once("schedule", () -> schedule.board(actorId, eventId));
+      if (board == null) {
+        return;
+      }
+      if (board.items().isEmpty()) {
+        add(NextStepAction.ADD_SCHEDULE, null);
+        return;
+      }
+      ScheduleResponses.PendingChanges pending = board.publication().pendingChanges();
+      long unpublished = (long) pending.added() + pending.changed() + pending.removed();
+      if (board.publication().hasUnpublishedChanges() && unpublished > 0) {
+        add(NextStepAction.PUBLISH_SCHEDULE, unpublished);
+      }
+    }
+
+    private void groupSteps(long total) {
+      if (!on.contains(EventFeature.GROUPS)) {
+        add(NextStepAction.ASSIGN_GROUPS, total);
+        return;
+      }
+      if (!may(NextStepAction.ASSIGN_GROUPS)) {
+        return;
+      }
+      GroupBoard board = once("groups", () -> groups.board(actorId, eventId));
+      if (board == null) {
+        return;
+      }
+      var publication = board.publication();
+      if (publication.unassignedCount() > 0) {
+        add(NextStepAction.ASSIGN_GROUPS, publication.unassignedCount());
+      } else if (publication.hasUnpublishedChanges() && publication.assignedCount() > 0) {
+        add(NextStepAction.PUBLISH_GROUPS, publication.changedParticipantCount());
+      }
+    }
+
+    private void roomSteps(ApplicationSummary summary) {
+      boolean featureOn = on.contains(EventFeature.ROOMS);
+      if (!featureOn && (summary == null || summary.lodging() == null)) {
+        return;
+      }
+      if (!may(NextStepAction.ASSIGN_ROOMS)) {
+        return;
+      }
+      RoomViews.Board board = once("rooms", () -> rooms.board(actorId, eventId));
+      if (board == null) {
+        return;
+      }
+      RoomViews.PublicationSummary publication = board.publication();
+      if (!featureOn) {
+        if (publication.eligibleCount() > 0) {
+          add(NextStepAction.ASSIGN_ROOMS, publication.eligibleCount());
+        }
+      } else if (publication.unassignedCount() > 0) {
+        add(NextStepAction.ASSIGN_ROOMS, publication.unassignedCount());
+      } else if (publication.hasUnpublishedChanges() && publication.assignedCount() > 0) {
+        add(NextStepAction.PUBLISH_ROOMS, publication.changedParticipantCount());
+      }
+    }
+
+    private void rideSteps() {
+      if (!may(NextStepAction.ASSIGN_RIDES)) {
+        return;
+      }
+      RideViews.Board board = once("rides", () -> rides.board(actorId, eventId));
+      if (board == null) {
+        return;
+      }
+      RideViews.PublicationSummary publication = board.publication();
+      if (!on.contains(EventFeature.RIDES)) {
+        if (board.transportAsked() && publication.eligibleCount() > 0) {
+          add(NextStepAction.ASSIGN_RIDES, publication.eligibleCount());
+        }
+      } else if (publication.unassignedCount() > 0) {
+        add(NextStepAction.ASSIGN_RIDES, publication.unassignedCount());
+      } else if (publication.hasUnpublishedChanges() && publication.assignedCount() > 0) {
+        add(NextStepAction.PUBLISH_RIDES, publication.changedParticipantCount());
+      }
+    }
+
+    // ------------------------------------------------------------------ reads
+
+    ApplicationSummary summary() {
+      return once("summary", () -> applications.summary(actorId, eventId));
+    }
+
+    /** 신청 집계 {@code total}: the home's 참가자 number. 0 when the summary cannot be read. */
+    long applicants() {
+      ApplicationSummary summary = summary();
+      return summary == null ? 0 : summary.total();
+    }
+
+    private CheckInSummary checkInSummary() {
+      return once("checkins", () -> checkIns.summary(actorId, eventId));
+    }
+
+    /** The form's registration state now, as the form list computes it (DEC-095, DEC-109). */
+    private boolean registrationClosed() {
+      return forms
+          .findByEvent(spaceId, eventId)
+          .map(
+              form ->
+                  RegistrationWindow.state(form, opened.location(), now)
+                      == RegistrationWindow.State.CLOSED)
+          .orElse(false);
+    }
+
+    /** Runs a read once; a read the actor may not do is null (its steps are left out). */
+    @SuppressWarnings("unchecked")
+    private <T> T once(String key, Supplier<T> reader) {
+      if (read.containsKey(key)) {
+        return (T) read.get(key);
+      }
+      T value;
+      try {
+        value = reader.get();
+      } catch (SceneException e) {
+        if (e.code() != ErrorCode.FORBIDDEN) {
+          throw e;
+        }
+        value = null;
+      }
+      read.put(key, value);
+      return value;
+    }
+
+    // ------------------------------------------------------------------ gates
+
+    /**
+     * Whether this actor can do the action now: an off feature needs {@code EVENT_LIFECYCLE} to be
+     * turned on; otherwise the action's permission. The cleanup is judged by its own read.
+     */
+    private boolean may(NextStepAction action) {
+      EventFeature feature = action.feature();
+      if (feature != null && !on.contains(feature)) {
+        return effective.contains(Permission.EVENT_LIFECYCLE);
+      }
+      return action.permission() == null || effective.contains(action.permission());
+    }
+
+    private void add(NextStepAction action, Long count) {
+      if (!may(action)) {
+        return;
+      }
+      for (Step step : steps) {
+        if (step.action().equals(action.name())) {
+          return;
+        }
+      }
+      EventFeature feature = action.feature();
+      String turnOn = feature != null && !on.contains(feature) ? feature.key() : null;
+      steps.add(new Step(action.name(), count, turnOn));
+    }
+
+    private LocalDate last() {
+      return event.endDate() == null ? event.startDate() : event.endDate();
+    }
+  }
+}

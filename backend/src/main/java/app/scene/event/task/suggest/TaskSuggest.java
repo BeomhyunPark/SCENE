@@ -146,12 +146,12 @@ public class TaskSuggest {
     }
   }
 
-  /** The event kind as a Korean word; also used by {@link ChecklistSuggest}. */
-  static String typeWord(String eventType) {
+  /** The event kind as a Korean word; also used by {@link ChecklistSuggest} and "다음 할 일". */
+  public static String typeWord(String eventType) {
     return TYPES.getOrDefault(eventType, "미정");
   }
 
-  static String period(LocalDate start, LocalDate end) {
+  public static String period(LocalDate start, LocalDate end) {
     if (start == null) {
       return "미정";
     }
@@ -159,7 +159,7 @@ public class TaskSuggest {
     return days + "일간";
   }
 
-  static String timing(LocalDate start, LocalDate end, LocalDate today) {
+  public static String timing(LocalDate start, LocalDate end, LocalDate today) {
     if (start == null) {
       return "날짜 미정";
     }
