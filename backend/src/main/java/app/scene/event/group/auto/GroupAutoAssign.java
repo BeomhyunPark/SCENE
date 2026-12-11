@@ -11,6 +11,7 @@ import app.scene.event.group.GroupService;
 import app.scene.event.group.auto.AssignModel.Person;
 import app.scene.event.group.auto.AssignModel.Team;
 import app.scene.event.group.separation.GroupSeparationService;
+import app.scene.event.group.together.GroupTogetherService;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -75,7 +76,10 @@ public class GroupAutoAssign {
    * GROUP_SEPARATION_MANAGE}; absent from the JSON for everyone else. {@code apartLeft}: people
    * left unassigned because every group is led or deputy-led by their pair (DEC-125 §2-1), only for
    * the same holders. {@code conditionLeft}: people left unassigned because no group meets the
-   * options (DEC-126); present for everyone when an option is on, absent otherwise.
+   * options (DEC-126); present for everyone when an option is on, absent otherwise. {@code
+   * togetherLeft}: people of a 꼭 같은 조 bundle left unassigned because the bundle fits no group or is
+   * already split over two groups; {@code togetherExceptions}: 꼭 같은 조 pairs placed against the
+   * options. Both present for everyone when the event has such pairs.
    */
   public record Result(
       int placed,
@@ -83,14 +87,16 @@ public class GroupAutoAssign {
       long boardVersion,
       @JsonInclude(JsonInclude.Include.NON_NULL) Integer apartTogether,
       @JsonInclude(JsonInclude.Include.NON_NULL) Integer apartLeft,
-      @JsonInclude(JsonInclude.Include.NON_NULL) Integer conditionLeft) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) Integer conditionLeft,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Integer togetherLeft,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Integer togetherExceptions) {
 
     Result(int placed, String method, long boardVersion) {
-      this(placed, method, boardVersion, null, null, null);
+      this(placed, method, boardVersion, null, null, null, null, null);
     }
 
     Result(int placed, String method, long boardVersion, Integer apartTogether, Integer apartLeft) {
-      this(placed, method, boardVersion, apartTogether, apartLeft, null);
+      this(placed, method, boardVersion, apartTogether, apartLeft, null, null, null);
     }
   }
 
@@ -104,6 +110,7 @@ public class GroupAutoAssign {
   private final AssignModel model;
   private final AiDailyCalls daily;
   private final GroupSeparationService separations;
+  private final GroupTogetherService togethers;
   private final Clock clock;
 
   public GroupAutoAssign(
@@ -112,12 +119,14 @@ public class GroupAutoAssign {
       AssignModel model,
       AiDailyCalls daily,
       GroupSeparationService separations,
+      GroupTogetherService togethers,
       Clock clock) {
     this.groups = groups;
     this.properties = properties;
     this.model = model;
     this.daily = daily;
     this.separations = separations;
+    this.togethers = togethers;
     this.clock = clock;
   }
 
@@ -163,8 +172,11 @@ public class GroupAutoAssign {
     }
     Integer conditionTold = options.conditional() ? 0 : null;
     Integer told = separations.mayManage(actorId, eventId) ? 0 : null;
+    List<GroupTogetherService.Link> links = togethers.links(spaceId, eventId);
+    Integer togetherTold = links.isEmpty() ? null : 0;
     if (unassigned.isEmpty()) {
-      return new Result(0, "NONE", board.boardVersion(), told, told, conditionTold);
+      return new Result(
+          0, "NONE", board.boardVersion(), told, told, conditionTold, togetherTold, togetherTold);
     }
     int thisYear = LocalDate.ofInstant(clock.instant(), ZONE).getYear();
     Map<UUID, Integer> yearOf = new HashMap<>();
@@ -209,6 +221,128 @@ public class GroupAutoAssign {
             : Distribution.Rules.NONE;
     int left = 0;
     int conditionLeft = 0;
+
+    // DEC-126 §11 꼭 같은 조: each bundle (pairs joined through shared people) goes into one group,
+    // placed here by code before anyone else, above the options and the size balance. A pair kept
+    // apart inside the bundle, or a group led by someone's pair, wins: then the bundle's waiting
+    // people stay unassigned as a pair case (apartLeft, holders only).
+    Map<UUID, Integer> bundleAt = new LinkedHashMap<>();
+    Set<UUID> excepted = new HashSet<>();
+    int togetherLeft = 0;
+    int togetherExceptions = 0;
+    if (!links.isEmpty()) {
+      Map<UUID, BoardParticipant> byId = new HashMap<>();
+      for (BoardParticipant person : board.participants()) {
+        byId.put(person.participantId(), person);
+      }
+      Map<UUID, UUID> root = new HashMap<>();
+      for (GroupTogetherService.Link link : links) {
+        if (byId.containsKey(link.first()) && byId.containsKey(link.second())) {
+          root.put(find(root, link.first()), find(root, link.second()));
+        }
+      }
+      Map<UUID, List<UUID>> bundles = new LinkedHashMap<>();
+      for (BoardParticipant person : board.participants()) {
+        if (root.containsKey(person.participantId())) {
+          bundles
+              .computeIfAbsent(find(root, person.participantId()), key -> new ArrayList<>())
+              .add(person.participantId());
+        }
+      }
+      int[] sizes = new int[list.size()];
+      int total = board.participants().size();
+      for (BoardParticipant person : board.participants()) {
+        if (person.groupId() != null) {
+          sizes[index.get(person.groupId())]++;
+        }
+      }
+      int target = (total + list.size() - 1) / list.size();
+      Set<UUID> waitingIds = new HashSet<>();
+      for (BoardParticipant person : unassigned) {
+        waitingIds.add(person.participantId());
+      }
+      List<List<UUID>> order = new ArrayList<>(bundles.values());
+      order.sort((a, b) -> b.size() - a.size());
+      for (List<UUID> bundle : order) {
+        List<UUID> waiting = bundle.stream().filter(waitingIds::contains).toList();
+        if (waiting.isEmpty()) {
+          continue;
+        }
+        unassigned.removeIf(person -> waiting.contains(person.participantId()));
+        Set<UUID> members = new HashSet<>(bundle);
+        boolean apartInside =
+            stored.stream()
+                .anyMatch(p -> members.contains(p.first()) && members.contains(p.second()));
+        Set<Integer> fixedGroups = new HashSet<>();
+        for (UUID id : bundle) {
+          if (byId.get(id).groupId() != null) {
+            fixedGroups.add(index.get(byId.get(id).groupId()));
+          }
+        }
+        if (apartInside) {
+          left += waiting.size();
+          continue;
+        }
+        if (fixedGroups.size() > 1 || (fixedGroups.isEmpty() && waiting.size() > target)) {
+          togetherLeft += waiting.size();
+          continue;
+        }
+        int best = -1;
+        long bestScore = Long.MAX_VALUE;
+        int bestBroken = 0;
+        for (int i = 0; i < list.size(); i++) {
+          if (!fixedGroups.isEmpty() && !fixedGroups.contains(i)) {
+            continue;
+          }
+          final int at = i;
+          if (waiting.stream().anyMatch(id -> neverAt.getOrDefault(id, Set.of()).contains(at))) {
+            continue;
+          }
+          int broken = 0;
+          for (UUID id : waiting) {
+            if (!filter.allows(person(id.toString(), byId.get(id), Map.of()), i, Map.of())) {
+              broken++;
+            }
+          }
+          long score = broken * 1_000_000L + sizes[i];
+          if (score < bestScore) {
+            best = i;
+            bestScore = score;
+            bestBroken = broken;
+          }
+        }
+        if (best < 0) {
+          left += waiting.size();
+          continue;
+        }
+        for (UUID id : waiting) {
+          bundleAt.put(id, best);
+          fixedAt.put(id, best);
+          if (bestBroken > 0) {
+            excepted.add(id);
+          }
+        }
+        sizes[best] += waiting.size();
+        if (bestBroken > 0) {
+          for (GroupTogetherService.Link link : links) {
+            if (members.contains(link.first())) {
+              togetherExceptions++;
+            }
+          }
+        }
+      }
+    }
+    // The board as the rest of the run sees it: bundle people are in their group.
+    List<BoardParticipant> seen = new ArrayList<>();
+    List<BoardParticipant> ranged = new ArrayList<>();
+    for (BoardParticipant person : board.participants()) {
+      Integer at = bundleAt.get(person.participantId());
+      BoardParticipant now = at == null ? person : in(person, list.get(at).groupId());
+      seen.add(now);
+      if (!excepted.contains(person.participantId())) {
+        ranged.add(now);
+      }
+    }
     for (Iterator<BoardParticipant> it = unassigned.iterator(); it.hasNext(); ) {
       BoardParticipant next = it.next();
       Set<Integer> never = neverAt.getOrDefault(next.participantId(), Set.of());
@@ -230,14 +364,16 @@ public class GroupAutoAssign {
       }
     }
     Integer leftTold = told == null ? null : left;
-    if (unassigned.isEmpty()) {
+    if (unassigned.isEmpty() && bundleAt.isEmpty()) {
       return new Result(
           0,
           "RULE",
           board.boardVersion(),
           told,
           leftTold,
-          conditionTold == null ? null : conditionLeft);
+          conditionTold == null ? null : conditionLeft,
+          togetherTold == null ? null : togetherLeft,
+          togetherTold == null ? null : togetherExceptions);
     }
 
     // Pseudonyms for this request only.
@@ -282,7 +418,7 @@ public class GroupAutoAssign {
     }
     Distribution.Rules rules =
         options.conditional()
-            ? rules(options, list, board.participants(), index, leaders, yearOf, byNumber)
+            ? rules(options, list, ranged, index, leaders, yearOf, byNumber)
             : Distribution.Rules.NONE;
     List<AssignModel.Only> only = new ArrayList<>();
     List<String> ruleWords = new ArrayList<>();
@@ -311,7 +447,7 @@ public class GroupAutoAssign {
       slots.add(new Distribution.Slot(new ArrayList<>()));
       teams.add(new Team(i + 1, person(null, leaders.get(list.get(i).groupId()), cohortCodes)));
     }
-    for (BoardParticipant person : board.participants()) {
+    for (BoardParticipant person : seen) {
       if (person.groupId() != null) {
         slots.get(index.get(person.groupId())).fixed().add(person(null, person, cohortCodes));
       }
@@ -323,7 +459,9 @@ public class GroupAutoAssign {
     long inputTokens = 0;
     long outputTokens = 0;
     Map<String, Integer> plan = null;
-    if (!properties.enabled()) {
+    if (people.isEmpty()) {
+      reason = "none";
+    } else if (!properties.enabled()) {
       reason = "no key";
     } else if (people.size() > MODEL_MAX) {
       reason = "too many";
@@ -383,6 +521,9 @@ public class GroupAutoAssign {
     }
 
     Map<UUID, UUID> placements = new LinkedHashMap<>();
+    for (Map.Entry<UUID, Integer> entry : bundleAt.entrySet()) {
+      placements.put(entry.getKey(), list.get(entry.getValue()).groupId());
+    }
     for (int i = 0; i < list.size(); i++) {
       for (Map.Entry<String, Integer> entry : plan.entrySet()) {
         if (entry.getValue() == i) {
@@ -410,7 +551,42 @@ public class GroupAutoAssign {
         written.boardVersion(),
         told == null ? null : apart.together(plan),
         told == null ? null : left,
-        conditionTold == null ? null : conditionLeft);
+        conditionTold == null ? null : conditionLeft,
+        togetherTold == null ? null : togetherLeft,
+        togetherTold == null ? null : togetherExceptions);
+  }
+
+  /** Union-find root, with path halving. */
+  private static UUID find(Map<UUID, UUID> root, UUID id) {
+    root.putIfAbsent(id, id);
+    UUID at = id;
+    while (!root.get(at).equals(at)) {
+      root.put(at, root.get(root.get(at)));
+      at = root.get(at);
+    }
+    return at;
+  }
+
+  /** The person as if already in {@code groupId}, as a plain member. */
+  private static BoardParticipant in(BoardParticipant person, UUID groupId) {
+    return new BoardParticipant(
+        person.participantId(),
+        person.applicationId(),
+        person.name(),
+        person.cohort(),
+        person.gender(),
+        person.attendance(),
+        person.middleGroup(),
+        person.cell(),
+        person.newcomer(),
+        groupId,
+        false,
+        false,
+        null,
+        person.publishedGroupId(),
+        person.publishedLeader(),
+        person.publishedDeputy(),
+        person.slotIds());
   }
 
   /**

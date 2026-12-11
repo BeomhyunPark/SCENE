@@ -32,6 +32,7 @@ final class PrivacyCleanupTables {
           "group_assignment_logs",
           "group_assignments",
           "group_separations",
+          "group_togethers",
           "group_publications",
           "room_assignment_logs",
           "room_assignments",

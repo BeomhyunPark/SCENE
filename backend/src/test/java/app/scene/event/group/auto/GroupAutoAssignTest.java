@@ -20,6 +20,7 @@ import app.scene.event.group.GroupBoard;
 import app.scene.event.group.GroupResults.Assigned;
 import app.scene.event.group.GroupService;
 import app.scene.event.group.separation.GroupSeparationService;
+import app.scene.event.group.together.GroupTogetherService;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
 import java.time.Clock;
@@ -58,6 +59,7 @@ class GroupAutoAssignTest {
   GroupService groups;
   AiDailyCalls daily;
   GroupSeparationService separations;
+  GroupTogetherService togethers;
   FakeModel model;
   List<Group> list;
   List<BoardParticipant> people;
@@ -68,6 +70,7 @@ class GroupAutoAssignTest {
     groups = mock(GroupService.class);
     daily = mock(AiDailyCalls.class);
     separations = mock(GroupSeparationService.class);
+    togethers = mock(GroupTogetherService.class);
     model = new FakeModel();
     list = new ArrayList<>();
     people = new ArrayList<>();
@@ -103,6 +106,7 @@ class GroupAutoAssignTest {
         model,
         daily,
         separations,
+        togethers,
         Clock.fixed(Instant.parse("2026-12-11T00:00:00Z"), ZoneOffset.UTC));
   }
 
@@ -621,6 +625,80 @@ class GroupAutoAssignTest {
     assertThat(GroupAutoAssign.year(" 1999 ", 2026)).isEqualTo(1999);
     assertThat(GroupAutoAssign.year("97년생", 2026)).isNull();
     assertThat(GroupAutoAssign.year(null, 2026)).isNull();
+  }
+
+  // DEC-126 §11: 꼭 같은 조.
+
+  private void link(BoardParticipant... chain) {
+    List<GroupTogetherService.Link> out = new ArrayList<>();
+    for (int i = 1; i < chain.length; i++) {
+      out.add(
+          new GroupTogetherService.Link(chain[i - 1].participantId(), chain[i].participantId()));
+    }
+    when(togethers.links(space, event)).thenReturn(out);
+  }
+
+  @Test
+  void aBundleGoesIntoOneGroupWhateverTheAnswerSays() throws Exception {
+    // 3–4 and 4–5: one bundle of three.
+    link(people.get(3), people.get(4), people.get(5));
+    model.answer = this::evenAnswer;
+    GroupAutoAssign.Result result = run(true, 7);
+    Map<UUID, UUID> placements = written();
+    assertThat(placements).hasSize(12);
+    assertThat(placements.get(people.get(3).participantId()))
+        .isEqualTo(placements.get(people.get(4).participantId()))
+        .isEqualTo(placements.get(people.get(5).participantId()));
+    assertThat(result.togetherLeft()).isZero();
+    assertThat(result.togetherExceptions()).isZero();
+    // The bundle is placed by code: the model never sees its people.
+    assertThat(model.requests.getLast().people()).hasSize(9);
+    assertThat(json.writeValueAsString(result)).contains("\"togetherLeft\":0");
+  }
+
+  @Test
+  void someoneAlreadyInAGroupPullsTheirPairThere() {
+    BoardParticipant leader = people.get(1);
+    link(leader, people.get(6));
+    run(false, 7);
+    assertThat(written().get(people.get(6).participantId())).isEqualTo(list.get(1).groupId());
+  }
+
+  @Test
+  void aBundleBeatsTheOptionsAndIsCountedAsAnException() {
+    // A man and a woman together under 안 섞기.
+    link(people.get(3), people.get(4));
+    GroupAutoAssign.Result result = runWith(false, SEPARATE);
+    assertThat(groupOf(people.get(3))).isEqualTo(groupOf(people.get(4)));
+    assertThat(result.togetherExceptions()).isEqualTo(1);
+    assertThat(result.conditionLeft()).isZero();
+  }
+
+  @Test
+  void aBundleTooBigForAnyGroupStaysUnassigned() {
+    // 15 people, 3 groups: at most 5 a group; a bundle of 6 waiting people fits nowhere.
+    link(people.get(3), people.get(4), people.get(5), people.get(6), people.get(7), people.get(8));
+    GroupAutoAssign.Result result = run(false, 7);
+    assertThat(result.togetherLeft()).isEqualTo(6);
+    assertThat(written()).hasSize(6).doesNotContainKey(people.get(3).participantId());
+  }
+
+  @Test
+  void aPairKeptApartWinsSilentlyForSomeoneWithoutTheKey() throws Exception {
+    // Together with group 1's leader, but kept apart from them too: the apart rule wins.
+    link(people.get(0), people.get(6));
+    when(separations.pairs(space, event))
+        .thenReturn(
+            List.of(
+                new GroupSeparationService.Apart(
+                    people.get(6).participantId(), people.get(0).participantId())));
+    GroupAutoAssign.Result plain = run(false, 7);
+    assertThat(written()).doesNotContainKey(people.get(6).participantId());
+    assertThat(plain.togetherLeft()).isZero();
+    assertThat(json.writeValueAsString(plain)).doesNotContain("apart");
+
+    when(separations.mayManage(actor, event)).thenReturn(true);
+    assertThat(run(false, 7).apartLeft()).isEqualTo(1);
   }
 
   private AssignModel.Reply evenAnswer(AssignModel.Request request) {
