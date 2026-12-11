@@ -5,3 +5,12 @@
 
 # Home server secrets (deploy/home/.env.example is the template)
 deploy/home/.env
+
+# 화면 캡처·스크린샷은 저장소에 올리지 않는다 (필요할 때 다시 찍는다)
+docs/**/*.png
+docs/**/*.jpg
+docs/**/*.jpeg
+docs/**/*.webp
+docs/**/*.gif
+docs/**/*.pdf
+!docs/assets/**
