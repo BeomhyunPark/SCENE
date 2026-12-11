@@ -2471,11 +2471,93 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `502 AI_FAILED`: 시간 초과, API 오류, 거절·출력 잘림, 항목이 하나도 없는 응답.
 - 로그에는 행사·업무 id, 모델, 결과, 항목 수, 토큰 수, 걸린 시간만 남는다. 제목·설명·항목은 남기지 않는다.
 
+## 다음 할 일
+
+[DEC-122](../../docs/product/PRODUCT_DECISIONS.md), #1076 (상위 #1075, 화면 #1077). 운영자 행사 홈 맨 위 "다음 할 일"이 쓴다. 운영자 세션 쿠키. `POST`는 CSRF가 필요하고 본문은 없다. 저장하는 것이 없어 감사 기록은 없다. 컨트롤러는 `event/nextstep/NextStepController`다.
+
+화면은 홈을 열 때 `GET`을 한 번 읽고, "AI에게 물어보기"를 누를 때만 `POST …/ask`를 부른다. 물어보기는 행사 OWNER만 한다(사용자 결정 2026-12-11). 문구와 버튼은 화면이 `action`·`count`·`feature`로 만든다. `feature`가 있으면 버튼은 [`PUT …/features/{feature}`](#행사-기능)로 그 기능을 켠 뒤 아래 표의 화면으로 간다(시스템이 묻지 않고 켜지 않는다, DEC-120 §5).
+
+### `GET /api/v1/operator/events/{eventId}/next-steps`
+
+코드 규칙만 쓴다. AI를 부르지 않고 크레딧·하루 상한과 상관없다.
+
+```json
+{
+  "eventStatus": "DRAFT",
+  "askAvailable": true,
+  "askAllowed": true,
+  "steps": [
+    { "action": "EVENT_INFO", "count": null, "feature": null },
+    { "action": "ASSIGN_GROUPS", "count": 23, "feature": "groups" },
+    { "action": "ASSIGN_ROOMS", "count": 21, "feature": "rooms" }
+  ]
+}
+```
+
+- `steps`: 지금 할 일을 우선순위대로 최대 3개. 없으면 `[]`이다("미완료"가 아니다, DEC-025). 보관(`ARCHIVED`) 행사는 늘 `[]`.
+- `count`: 그 할 일의 근거 숫자(뜻은 아래 표). 없으면 `null`. 다른 화면의 응답 값을 그대로 쓴다.
+- `feature`: 이 할 일이 켜야 하는 기능 키(`groups`·`rooms`·`meals`·`rides`·`checkin`·`wrapup`). 이미 켜져 있거나 기능과 상관없으면 `null`. 값이 있는 항목은 기능을 켤 수 있는 행사 OWNER(`EVENT_LIFECYCLE`)만 받는다.
+- `askAvailable`: 서버에 `ANTHROPIC_API_KEY`가 있는지. 누구에게나 같다. `false`면 화면은 "AI에게 물어보기"를 보이지 않는다. 따로 확인 경로는 없다.
+- `askAllowed`: 읽는 사람이 물어볼 수 있는지. 기능 켜기와 같은 기준(유효 `EVENT_LIFECYCLE`, 곧 행사 OWNER)이다. 화면은 `askAvailable && !askAllowed`이면 버튼을 비활성화로 보인다. 화면이 권한을 따로 계산하지 않는다.
+- 각 운영자는 자기가 할 수 있는 항목만 받는다(아래 표의 권한). 할 수 있는 것이 없으면 `[]`다.
+- 판정 순서: 행사 `404` → `403 FORBIDDEN`(행사 읽기: `EVENT_READ`, 또는 행사 줄이 없어도 공간 소유자·관리자. 기능 읽기와 같은 기준이고, 행사 권한이 없는 관리자는 빈 목록을 받는다) → `200`. 응답은 `Cache-Control: no-store`.
+
+| `action` | 언제(상태: 조건) | `count` | 권한(기능이 켜져 있을 때) | 화면 |
+|---|---|---|---|---|
+| `START_EVENT` | 준비 중: 오늘이 행사 첫날~마지막 날(DEC-111) | `null` | `EVENT_LIFECYCLE` | 홈의 "행사 운영 시작" |
+| `END_EVENT` | 준비 중·진행 중: 마지막 날이 지남 | `null` | `EVENT_LIFECYCLE` | `/events/{id}/end` |
+| `EVENT_INFO` | 준비 중: 시작일이 없거나 장소가 비어 있음 | `null` | `EVENT_UPDATE` | `/events/{id}/settings` |
+| `SET_UP_FORM` | 준비 중: 신청 0명이고 신청서가 없거나 설정 카드로 만들지 않음(신청 집계 `formId: null` 또는 `fromSetup: false`) | `null` | `FORM_WRITE` | `/events/{id}/participants/setup` |
+| `OPEN_REGISTRATION` | 준비 중: 신청 0명, 설정 카드 신청서가 있고 신청 상태가 `CLOSED`(신청서 목록의 `registration`과 같은 계산) | `null` | `FORM_WRITE` | `/events/{id}/participants/setup` |
+| `ADD_SCHEDULE` | 준비 중: 일정표 항목 0개 | `null` | `SCHEDULE_WRITE` | `/events/{id}/schedule` |
+| `PUBLISH_SCHEDULE` | 준비 중: 일정표에 공개 전 변경 있음 | `pendingChanges.added + changed + removed`(홈 "공개 전 변경 n"과 같음) | `SCHEDULE_WRITE` | `/events/{id}/schedule` |
+| `ASSIGN_GROUPS` | 준비 중: 조 꺼짐, 신청 있음 | 신청 집계 `total` | (켜기만, OWNER) | `/events/{id}/groups` |
+| `ASSIGN_GROUPS` | 준비 중: 조 켜짐, 미배정 > 0 | 조 편성판 `publication.unassignedCount` | `GROUP_WRITE` | `/events/{id}/groups` |
+| `PUBLISH_GROUPS` | 준비 중: 조 켜짐, 미배정 0, 공개 전 변경 있음 | 조 편성판 `publication.changedParticipantCount` | `GROUP_WRITE` | `/events/{id}/groups` |
+| `ASSIGN_ROOMS` | 준비 중: 숙소 꺼짐, 신청서가 숙박을 물음(신청 집계 `lodging` ≠ `null`), 숙박 대상 > 0 | 숙소 배정판 `publication.eligibleCount` | (켜기만, OWNER) | `/events/{id}/rooms` |
+| `ASSIGN_ROOMS` | 준비 중: 숙소 켜짐, 미배정 > 0 | 숙소 배정판 `publication.unassignedCount` | `ROOM_WRITE` | `/events/{id}/rooms` |
+| `PUBLISH_ROOMS` | 준비 중: 숙소 켜짐, 미배정 0, 공개 전 변경 있음 | 숙소 배정판 `publication.changedParticipantCount` | `ROOM_WRITE` | `/events/{id}/rooms` |
+| `ASSIGN_RIDES` | 준비 중: 차량 꺼짐, 신청서가 교통을 물음(차량판 `transportAsked`), 차량 필요 > 0 | 차량판 `publication.eligibleCount` | (켜기만, OWNER) | `/events/{id}/rides` |
+| `ASSIGN_RIDES` | 준비 중: 차량 켜짐, 미배정 > 0 | 차량판 `publication.unassignedCount` | `RIDE_WRITE` | `/events/{id}/rides` |
+| `PUBLISH_RIDES` | 준비 중: 차량 켜짐, 미배정 0, 공개 전 변경 있음 | 차량판 `publication.changedParticipantCount` | `RIDE_WRITE` | `/events/{id}/rides` |
+| `MEAL_COUNTS` | 준비 중: 식수 꺼짐, 신청서가 식사를 물음(신청 집계 `meals` ≠ `null`), 신청 있음 | 신청 집계 `total` | (켜기만, OWNER) | `/events/{id}/meals` |
+| `CHECK_IN` | 준비 중: 체크인 꺼짐, 신청 있음, 시작까지 0~7일 / 진행 중(체크인 가능한 날): 체크인 꺼짐, 신청 있음 | 신청 집계 `total` | (켜기만, OWNER) | `/events/{id}/field` |
+| `CHECK_IN` | 진행 중(체크인 가능한 날): 체크인 켜짐, 미도착 > 0 | 미도착 = 체크인 요약 `notCheckedIn − arrival.coming`(현장 운영 칩과 같음) | `CHECKIN_WRITE` | `/events/{id}/field` |
+| `PRINT_SHEETS` | 준비 중: 오늘이 행사 전날, 신청 있음, 조나 숙소를 공개한 적 있음 | `null` | `PARTICIPANT_READ` | `/events/{id}/print` |
+| `PRINT_NAME_TAGS` | 준비 중: 오늘이 행사 전날, 신청 있음 | 신청 집계 `total` | `PARTICIPANT_READ` | `/events/{id}/participants/name-tags` |
+| `OPEN_SURVEY` | 종료: 설문을 연 적 없음(`status: DRAFT`), 답할 사람 > 0, 아직 열 수 있음(참가자 세션 기간 안. 지나면 설문 열기가 `EVENT_ENDED`로 거절된다) | 설문 `participantCount` | `EVENT_UPDATE` | `/events/{id}/survey` |
+| `WRITE_RETROSPECTIVE` | 종료: 회고 글이 비어 있음 | `null` | `EVENT_UPDATE` | `/events/{id}/retrospective` |
+| `CLEAN_UP_PRIVACY` | 종료: 남은 참가자 > 0, 설문이 열려 있지 않고, 설문·회고가 켜져 있으면 설문 열기·회고 쓰기가 남아 있지 않음 | 개인정보 지우기 `participants` | 행사 OWNER 또는 공간 OWNER(DEC-113) | `/events/{id}/privacy` |
+
+순서는 표의 위에서 아래다. 준비 중에는 행사 운영 시작·종료 → 행사 정보 → 신청서·신청 받기 → **참가자에게 보일 것**(일정표 → 조 → 숙소 → 차량, 각각 배정 다음 공개) → 운영진만 쓰는 식수 → **현장 준비**(체크인 → 전날 인쇄본 → 명찰) 순이다(사용자 결정 2026-12-11). 진행 중에는 미도착 `CHECK_IN`이 맨 위다. 종료에는 설문 → 회고 → 개인정보 지우기이고, 설문·회고(`wrapup`)를 켠 행사는 설문을 열고 회고를 쓴 뒤(그리고 설문을 닫은 뒤)에만 `CLEAN_UP_PRIVACY`가 나온다. 설문·회고를 켜지 않은 행사는 그 둘이 켜기 제안일 뿐이라 개인정보 지우기를 막지 않는다. 같은 `action`은 한 번만 나온다. "신청 있음"은 신청 집계 `total` > 0이다. 날짜는 Asia/Seoul 오늘로 판단한다. `OPEN_SURVEY`·`WRITE_RETROSPECTIVE`는 설문·회고(`wrapup`)가 꺼져 있으면 `feature: "wrapup"`으로 OWNER만 받는다. **꺼진 기능 하나는 한 줄로만 제안한다**(사용자 결정 2026-12-11): 같은 `feature`를 켜는 항목은 순서상 첫 항목 하나만 나온다. 그래서 설문·회고가 꺼져 있으면 `OPEN_SURVEY` 한 줄이고 `WRITE_RETROSPECTIVE`는 켠 뒤에 나온다. `GET`의 `steps`와 `ask`의 후보 모두 같다.
+
+### `POST /api/v1/operator/events/{eventId}/next-steps/ask`
+
+같은 상태와 **모든** 후보(위 규칙이 만든 전부, 3개로 자르기 전)를 Claude API에 한 번 보내, 후보 중 최대 3개의 순서와 항목마다 한 줄 이유를 받는다.
+
+```json
+{
+  "steps": [
+    { "action": "ASSIGN_GROUPS", "count": 23, "feature": "groups", "reason": "신청한 분들을 먼저 조로 나눠 두면 숙소 배정이 쉬워져요" },
+    { "action": "EVENT_INFO", "count": null, "feature": null, "reason": "장소가 정해져야 안내를 보낼 수 있어요" }
+  ]
+}
+```
+
+- `action`·`count`·`feature`는 `GET`의 같은 항목 값 그대로다(모델이 바꾸지 못한다). `reason`은 모델이 쓴 한 줄(1~80자)이다.
+- 후보에 없는 `action`, 같은 `action`의 두 번째, 비었거나 80자를 넘는 `reason`은 서버가 버린다(DEC-103 방식). 남은 것이 없으면 `502 AI_FAILED`.
+- 후보가 하나도 없으면 모델을 부르지 않고 하루 상한·크레딧도 쓰지 않은 채 `200 { "steps": [] }`.
+- 밖으로 가는 것: 행사 종류 이름, 기간 일수, 시작까지 남은 날(또는 진행 중·끝남), 상태 이름, 켠 기능 이름, 신청 인원 수, 후보마다 `action` 키·고정 설명·`count`·기능을 새로 켜는지. 행사 이름·장소·참가자·운영자 이름·연락처·자유 입력 글은 보내지 않는다.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 행사 `404`·`403`(위 `GET`과 같음) → `403 FORBIDDEN`(`askAllowed`가 `false`: 행사 OWNER가 아님) → `409 EVENT_ARCHIVED` → 후보 없음 `200 []` → `429 AI_CREDITS_EXHAUSTED`([AI 크레딧](#ai-크레딧)) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
+- 하루 상한·크레딧은 공지 다듬기와 같은 설정이고 기능 이름 `NEXT_STEPS`로 따로 센다. 모델을 부르기 전에 센다(실패도 센다).
+- `502 AI_FAILED`: 시간 초과, API 오류, 거절·출력 잘림, 쓸 수 있는 항목이 하나도 없는 응답. 화면은 코드 규칙의 목록을 그대로 둔다.
+- 아무것도 저장하지 않고 기능을 켜지 않는다(DEC-066). 로그에는 행사 id·모델·후보 수·결과 수·토큰 수·걸린 시간만 남는다.
+
 ## AI 크레딧
 
 #857 (상위 #854). 운영자 세션 쿠키. 컨트롤러는 `ai/credit/AiCreditController`다.
 
-공간(교회·단체)마다 한국 달력 월 단위 크레딧 풀이 하나 있고, 모든 AI 기능(공지 다듬기·업무 추천·조 자동 편성·일정 붙여넣기·회고 초안, 앞으로의 시트 AI 채팅)이 같은 풀에서 쓴다.
+공간(교회·단체)마다 한국 달력 월 단위 크레딧 풀이 하나 있고, 모든 AI 기능(공지 다듬기·업무 추천·조 자동 편성·일정 붙여넣기·회고 초안·다음 할 일 물어보기, 앞으로의 시트 AI 채팅)이 같은 풀에서 쓴다.
 
 - 차감: 모델이 답한 뒤 실제 입력·출력 토큰 × 모델별 단가(`scene.ai.credits.rates.<모델>`, 100만 토큰당 크레딧, 기본 입력 1,000·출력 5,000)를 올림한 정수. 답을 쓰지 못해도(`502`) 답이 왔으면 차감한다. 기록은 `ai_usage`(기능·모델·토큰·크레딧, 글 없음)와 `ai_credit_months`(공간·월·사용량, 한 문장 upsert).
 - 한도: `ai_credit_limits`에 공간 행이 있으면 그 값, 없으면 `scene.ai.credits.monthly-limit`(`SCENE_AI_CREDITS_MONTHLYLIMIT`, 기본 3,000).

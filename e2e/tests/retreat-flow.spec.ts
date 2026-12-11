@@ -83,10 +83,11 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
     await writeQrCamera(phoneB, 'section[aria-label="도착 확인"] svg[role="img"]', QR_CAMERA_FILE);
   });
 
-  await test.step("5. 운영 시작: 행사 Owner가 첫날 행사 홈의 안내에서 행사 운영을 시작한다", async () => {
+  await test.step("5. 운영 시작: 행사 Owner가 첫날 행사 홈의 지금 할 일에서 행사 운영을 시작한다", async () => {
     const page = await operator.newPage();
     await page.goto(`/events/${eventId}`);
-    const start = page.getByRole("region", { name: "오늘 행사 첫날이에요" });
+    // The first-day start is a 지금 할 일 line (#1077).
+    const start = page.getByRole("region", { name: "지금 할 일" }).getByRole("listitem").filter({ hasText: "오늘 행사 첫날이에요" });
     await start.getByRole("button", { name: "행사 운영 시작" }).click();
     await page.getByRole("dialog", { name: "행사 운영을 시작할까요?" }).getByRole("button", { name: "운영 시작" }).click();
     await expect(start).toBeHidden();

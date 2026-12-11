@@ -1,0 +1,112 @@
+/*
+ * 지금 할 일 (DEC-122, #1077). SCENE 「02 행사 홈 · v2.0 Candidate」 (RreFdEVMiwgHrV7teaCEOm 46:18316): a white
+ * card with a light border, then one grey rounded row per step — the words on the left, one button where
+ * the frame has its pill. No checkbox: a step is not something to tick.
+ */
+.next-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+}
+
+.next-steps__title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-heading-s);
+  letter-spacing: 0;
+}
+
+.next-steps__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.next-steps__row {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 58px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--color-bg-canvas);
+}
+
+.next-steps__copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.next-steps__text {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+}
+
+/* The row's second line: the AI's one-line reason, empty for the rules' list. */
+.next-steps__reason {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-s);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.next-steps__action {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.next-steps__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 2px;
+}
+
+.next-steps__note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.next-steps__error {
+  margin: 0;
+  color: var(--color-danger-fg);
+  font: var(--scene-body-s);
+}
+
+.next-steps__ask .next-steps__error {
+  flex-basis: 100%;
+}
+
+@media (max-width: 560px) {
+  .next-steps {
+    padding: 16px;
+  }
+
+  .next-steps__row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .next-steps__action {
+    align-items: stretch;
+  }
+}

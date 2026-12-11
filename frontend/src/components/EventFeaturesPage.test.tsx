@@ -106,14 +106,4 @@ describe("새 행사는 기능이 꺼진 채 시작하고 유형별로 추천한
     expect(screen.queryByText("추천")).not.toBeInTheDocument();
     expect(screen.queryByRole("switch", { checked: true })).not.toBeInTheDocument();
   });
-
-  it("points the new event's home to 기능 더하기 until something is on", async () => {
-    await login({ userId: localUsers[0].userId });
-    const created = await createEvent(localSpace.spaceId, { name: "겨울 수련회", eventType: "RETREAT" });
-    open(`/events/${created.eventId}`);
-    expect(await screen.findByRole("heading", { name: "수련회에 쓸 기능을 골라 보세요" })).toBeInTheDocument();
-    const pick = screen.getByRole("heading", { name: "수련회에 쓸 기능을 골라 보세요" }).closest("section") as HTMLElement;
-    expect(within(pick).getByText("조 편성·숙소·식수 현황·현장 운영을 많이 켜요.")).toBeInTheDocument();
-    expect(within(pick).getByRole("link", { name: "기능 더하기" })).toHaveAttribute("href", `/events/${created.eventId}/features`);
-  });
 });

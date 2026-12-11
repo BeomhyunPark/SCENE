@@ -19,6 +19,8 @@ export const queryKeys = {
   noticePolish: ["notice-polish"] as const,
   retrospectiveDraft: ["retrospective-draft"] as const,
   aiCredits: (eventId: string) => ["events", eventId, "ai-credits"] as const,
+  /** 지금 할 일 (DEC-122): under the event, so a feature change (which invalidates the event) reads it again. */
+  nextSteps: (eventId: string) => ["events", eventId, "next-steps"] as const,
   taskSuggest: ["task-suggest"] as const,
   retrospective: (eventId: string) => ["events", eventId, "retrospective"] as const,
   /** 개인정보 삭제 state of an ended event (DEC-113). */

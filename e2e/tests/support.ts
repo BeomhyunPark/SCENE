@@ -4,6 +4,8 @@ import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 
 /** Seed owner from backend `db/seed/R__local_seed.sql` (local profile only). */
 export const SEED_OWNER = "00000000-0000-4000-8000-000000000001";
+/** Seed STAFF of the seed event and a MEMBER of its space (`db/seed`): an operator who is not an event Owner. */
+export const SEED_STAFF = "00000000-0000-4000-8000-000000000003";
 /** Double-submit CSRF: any value works when the cookie and the header match. */
 const CSRF = "e2e-csrf";
 
@@ -19,9 +21,9 @@ export async function withCsrf(context: BrowserContext, baseURL: string): Promis
  * Operator sign-in through the dev login route. That controller is `@Profile({"local","test"})`, so it
  * exists only because CI runs the backend on `local`; prod answers 404. Google sign-in is not used.
  */
-export async function signInOperator(context: BrowserContext, baseURL: string): Promise<void> {
+export async function signInOperator(context: BrowserContext, baseURL: string, userId: string = SEED_OWNER): Promise<void> {
   await withCsrf(context, baseURL);
-  await api(context.request, "POST", "/api/v1/operator/auth/login", { userId: SEED_OWNER });
+  await api(context.request, "POST", "/api/v1/operator/auth/login", { userId });
 }
 
 export async function api<T = unknown>(request: APIRequestContext, method: string, path: string, data?: unknown): Promise<T> {

@@ -31,6 +31,10 @@ async function open(path: string) {
 
 function notOwner() {
   server.use(
+    // The server gives START_EVENT to the event Owner alone (EVENT_LIFECYCLE, DEC-122 §5).
+    http.get("/api/v1/operator/events/:eventId/next-steps", () =>
+      HttpResponse.json({ eventStatus: "DRAFT", askAvailable: true, steps: [] }),
+    ),
     http.get("/api/v1/operator/events/:eventId/operators", () =>
       HttpResponse.json({
         items: [{ userId: localUsers[0].userId, displayName: "Local manager", role: "MANAGER" }],
@@ -137,12 +141,14 @@ describe("행사 홈 첫날 안내 (DEC-111 §8)", () => {
     setLifecycle(EVENT, "DRAFT", 2);
     setStartDate(EVENT, day(0), day(2));
     await open(`/events/${EVENT}`);
-    const card = await screen.findByRole("region", { name: "오늘 행사 첫날이에요" }, WAIT);
-    expect(card).toHaveTextContent("행사 운영을 시작하면 체크인을 받을 수 있어요.");
-    fireEvent.click(within(card).getByRole("button", { name: "행사 운영 시작" }));
+    // The first line of 지금 할 일 (#1077), from the server's START_EVENT.
+    const card = await screen.findByRole("region", { name: "지금 할 일" }, WAIT);
+    const line = within(card).getAllByRole("listitem")[0];
+    expect(line).toHaveTextContent("오늘 행사 첫날이에요");
+    fireEvent.click(within(line).getByRole("button", { name: "행사 운영 시작" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "운영 시작" }));
-    // 진행 중: the card goes and 현장 운영 joins the summary strip.
-    await waitFor(() => expect(screen.queryByRole("region", { name: "오늘 행사 첫날이에요" })).not.toBeInTheDocument(), WAIT);
+    // 진행 중: the line goes and 현장 운영 joins the summary strip.
+    await waitFor(() => expect(screen.queryByText("오늘 행사 첫날이에요")).not.toBeInTheDocument(), WAIT);
     const stats = screen.getByRole("region", { name: "운영 요약" });
     expect(await within(stats).findByRole("link", { name: /^현장 운영/ }, WAIT)).toBeInTheDocument();
   });
@@ -151,7 +157,8 @@ describe("행사 홈 첫날 안내 (DEC-111 §8)", () => {
     setLifecycle(EVENT, "DRAFT", 2);
     setStartDate(EVENT, day(-1), day(1));
     await open(`/events/${EVENT}`);
-    expect(await screen.findByRole("region", { name: "행사 기간이에요" }, WAIT)).toBeInTheDocument();
+    const card = await screen.findByRole("region", { name: "지금 할 일" }, WAIT);
+    expect(within(card).getAllByRole("listitem")[0]).toHaveTextContent("행사 기간이에요");
   });
 
   it("gives other operators one line", async () => {

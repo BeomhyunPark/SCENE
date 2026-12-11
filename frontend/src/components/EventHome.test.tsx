@@ -77,7 +77,7 @@ describe("event home dashboard", () => {
     expect(within(stats).getByRole("link", { name: /^일정/ })).toHaveAttribute("href", `/events/${EVENT}/schedule`);
     expect(within(stats).getByRole("link", { name: /^변경 요청/ })).toHaveAttribute("href", `/events/${EVENT}/notifications`);
     // The mock seeds one open task (안내문 출력); it opens its own detail.
-    const now = screen.getByRole("region", { name: "지금 할 일" });
+    const now = screen.getByRole("region", { name: "준비 업무" });
     expect(await within(now).findByRole("link", { name: /안내문 출력.*담당 미정.*할 일/ }, WAIT)).toHaveAttribute(
       "href",
       expect.stringMatching(new RegExp(`^/events/${EVENT}/tasks/`)),
@@ -98,11 +98,16 @@ describe("event home dashboard", () => {
     expect(screen.queryByRole("link", { name: "회고" })).not.toBeInTheDocument();
   });
 
-  it("drops 지금 할 일 and 다가오는 일정 on an ended event and keeps 회고", async () => {
+  it("drops 준비 업무 and 다가오는 일정 on an ended event and leads to 회고 from 지금 할 일", async () => {
     await openHome("ENDED");
+    // The 회고 way in is one 지금 할 일 line now, not a second band saying the same (#1077).
+    const next = await screen.findByRole("region", { name: "지금 할 일" }, WAIT);
+    expect(within(next).getByText("운영진 회고를 남기세요")).toBeInTheDocument();
+    expect(within(next).getByRole("button", { name: "회고" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "행사가 종료됐어요" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "회고" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "지금 할 일" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "회고" })).toHaveLength(1);
+    expect(screen.queryByText("회고를 남길 수 있어요.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "준비 업무" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "다가오는 일정" })).not.toBeInTheDocument();
   });
 
