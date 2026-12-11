@@ -1,11 +1,22 @@
 package app.scene.event.group;
 
+import static app.scene.common.web.RequestBodies.field;
+import static app.scene.common.web.RequestBodies.flag;
+import static app.scene.common.web.RequestBodies.invalid;
+import static app.scene.common.web.RequestBodies.nullableUuid;
+import static app.scene.common.web.RequestBodies.requiredBoardVersion;
+import static app.scene.common.web.RequestBodies.requiredName;
+import static app.scene.common.web.RequestBodies.requiredVersion;
+import static app.scene.common.web.RequestBodies.resetScope;
+import static app.scene.common.web.RequestBodies.uuidList;
+
 import app.scene.common.audit.AuditActions;
 import app.scene.common.audit.AuditLogRepository;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
+import app.scene.common.web.RequestBodies;
 import app.scene.event.checkin.PlacementReveal;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
@@ -237,7 +248,7 @@ public class GroupService {
   public PublishResult publish(UUID actorId, UUID eventId, JsonNode body) {
     UUID spaceId = openForWrite(actorId, eventId);
     long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
-    boolean confirmUnassigned = optionalFlag(field(body, "confirmUnassigned"));
+    boolean confirmUnassigned = flag(field(body, "confirmUnassigned"), "confirmUnassigned");
     lockWritable(spaceId, eventId);
 
     long boardVersion = groups.boardVersion(spaceId, eventId);
@@ -443,7 +454,7 @@ public class GroupService {
   @Transactional
   public GroupWritten create(UUID actorId, UUID eventId, JsonNode body) {
     UUID spaceId = openForWrite(actorId, eventId);
-    String name = requiredName(body);
+    String name = requiredName(field(body, "name"), NAME_MAX);
     lockWritable(spaceId, eventId);
 
     List<Group> existing = groups.groups(spaceId, eventId);
@@ -467,7 +478,7 @@ public class GroupService {
   @Transactional
   public GroupWritten rename(UUID actorId, UUID eventId, UUID groupId, JsonNode body) {
     UUID spaceId = openForWrite(actorId, eventId);
-    String name = requiredName(body);
+    String name = requiredName(field(body, "name"), NAME_MAX);
     int expectedVersion = requiredVersion(field(body, "expectedVersion"));
     lockWritable(spaceId, eventId);
 
@@ -1474,146 +1485,19 @@ public class GroupService {
         permission, opened.eventRole(), opened.authorityEnded(), effect);
   }
 
-  private static String requiredName(JsonNode body) {
-    JsonNode node = field(body, "name");
-    if (node == null || !node.isString()) {
-      throw invalid("name");
-    }
-    String name = node.asString().strip();
-    int length = name.codePointCount(0, name.length());
-    if (length < 1 || length > NAME_MAX) {
-      throw invalid("name");
-    }
-    return name;
-  }
-
-  private static int requiredVersion(JsonNode node) {
-    if (node == null || !node.isIntegralNumber() || !node.canConvertToInt() || node.asInt() < 0) {
-      throw invalid("expectedVersion");
-    }
-    return node.asInt();
-  }
-
-  private static long requiredBoardVersion(JsonNode node) {
-    if (node == null || !node.isIntegralNumber() || !node.canConvertToLong() || node.asLong() < 0) {
-      throw invalid("expectedBoardVersion");
-    }
-    return node.asLong();
-  }
-
-  private static boolean optionalFlag(JsonNode node) {
-    if (node == null || node.isNull()) {
-      return false;
-    }
-    if (!node.isBoolean()) {
-      throw invalid("confirmUnassigned");
-    }
-    return node.asBoolean();
-  }
-
-  /** {@code PEOPLE} → false, {@code ALL} → true. */
-  private static boolean resetScope(JsonNode node) {
-    if (node != null && node.isString()) {
-      switch (node.asString()) {
-        case "PEOPLE" -> {
-          return false;
-        }
-        case "ALL" -> {
-          return true;
-        }
-        default -> {}
-      }
-    }
-    throw invalid("scope");
-  }
-
-  private static boolean flag(JsonNode node, String fieldName) {
-    if (node == null || node.isNull()) {
-      return false;
-    }
-    if (!node.isBoolean()) {
-      throw invalid(fieldName);
-    }
-    return node.asBoolean();
-  }
-
-  private static int requiredVersion(String value) {
-    if (value == null || !value.matches("[0-9]{1,9}")) {
-      throw invalid("expectedVersion");
-    }
-    return Integer.parseInt(value);
-  }
-
-  private static List<UUID> uuidList(JsonNode node, String fieldName, int max) {
-    if (node == null || !node.isArray() || node.size() > max) {
-      throw invalid(fieldName);
-    }
-    List<UUID> out = new ArrayList<>();
-    for (JsonNode item : node) {
-      UUID id = uuid(item);
-      if (id == null) {
-        throw invalid(fieldName);
-      }
-      out.add(id);
-    }
-    return out;
-  }
-
   private static List<Change> changes(JsonNode body) {
-    JsonNode node = field(body, "changes");
-    if (node == null || !node.isArray() || node.isEmpty() || node.size() > CHANGES_MAX) {
-      throw invalid("changes");
-    }
     List<Change> out = new ArrayList<>();
-    Set<UUID> seen = new HashSet<>();
-    for (JsonNode item : node) {
-      if (!item.isObject() || !item.has("fromGroupId") || !item.has("toGroupId")) {
-        throw invalid("changes");
-      }
-      UUID participantId = uuid(item.get("participantId"));
-      if (participantId == null || !seen.add(participantId)) {
-        throw invalid("changes");
-      }
-      JsonNode before = item.get("beforeParticipantId");
+    for (RequestBodies.Move move :
+        RequestBodies.changes(body, CHANGES_MAX, "fromGroupId", "toGroupId", null)) {
+      JsonNode before = move.item().get("beforeParticipantId");
       out.add(
           new Change(
-              participantId,
-              nullableUuid(item.get("fromGroupId")),
-              nullableUuid(item.get("toGroupId")),
-              before == null ? null : nullableUuid(before)));
+              move.participantId(),
+              move.from(),
+              move.to(),
+              before == null ? null : nullableUuid(before, "changes")));
     }
     return out;
-  }
-
-  private static UUID nullableUuid(JsonNode node) {
-    if (node.isNull()) {
-      return null;
-    }
-    UUID id = uuid(node);
-    if (id == null) {
-      throw invalid("changes");
-    }
-    return id;
-  }
-
-  private static UUID uuid(JsonNode node) {
-    if (node == null || !node.isString()) {
-      return null;
-    }
-    try {
-      UUID id = UUID.fromString(node.asString());
-      return id.toString().equalsIgnoreCase(node.asString()) ? id : null;
-    } catch (IllegalArgumentException malformed) {
-      return null;
-    }
-  }
-
-  private static JsonNode field(JsonNode body, String name) {
-    return body == null || !body.isObject() ? null : body.get(name);
-  }
-
-  private static SceneException invalid(String fieldName) {
-    return new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", fieldName));
   }
 
   private record Change(
