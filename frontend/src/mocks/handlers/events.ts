@@ -378,7 +378,7 @@ function toDetail(event: StoredEvent) {
  * migration (#1004); an event made here starts with all off (#1007); turning one off only hides it.
  */
 const offFeatures = new Map<string, Set<string>>();
-function featuresOf(eventId: string): string[] {
+export function featuresOf(eventId: string): string[] {
   const off = offFeatures.get(eventId);
   return EVENT_FEATURES.filter((feature) => !off?.has(feature));
 }

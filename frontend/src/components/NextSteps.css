@@ -1,0 +1,94 @@
+/* 다음 할 일 (DEC-122, #1077): the first thing on the event home, in the start band's brand tint. */
+.next-steps {
+  display: grid;
+  gap: 12px;
+  padding: 20px 24px;
+  border: 1px solid var(--color-border-selected);
+  border-radius: 8px;
+  background: var(--color-bg-brand-subtle);
+}
+
+.next-steps__title {
+  margin: 0;
+  font: var(--scene-heading-s);
+  letter-spacing: 0;
+}
+
+.next-steps__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.next-steps__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 0;
+}
+
+.next-steps__row + .next-steps__row {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.next-steps__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.next-steps__text {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m-strong);
+  letter-spacing: 0;
+}
+
+.next-steps__reason {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  letter-spacing: 0;
+}
+
+.next-steps__action {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.next-steps__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.next-steps__error {
+  margin: 0;
+  color: var(--color-danger-fg);
+  font: var(--scene-body-s);
+}
+
+.next-steps__ask .next-steps__error {
+  flex-basis: 100%;
+}
+
+@media (max-width: 560px) {
+  .next-steps {
+    padding: 16px;
+  }
+
+  .next-steps__row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .next-steps__action {
+    align-items: stretch;
+  }
+}
