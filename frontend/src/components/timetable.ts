@@ -242,3 +242,30 @@ export function nowLineMinute(date: string, rows: readonly TimedRow[], nowMs: nu
 export function isPast(block: { end: number }, nowMinute: number): boolean {
   return block.end <= nowMinute;
 }
+
+/** How a block is dragged (#1114): the whole block, or its top or bottom edge. */
+export type DragMode = "move" | "start" | "end";
+
+/**
+ * Where a dragged block lands (#1114), `delta` minutes from where the drag started, in the same 15-minute
+ * steps as picking free time (PICK_STEP). Moving keeps the length; an edge stops at MIN_BLOCK_MINUTES (or
+ * the item's own length if it is already shorter). The start stays on its own day and an end stays within
+ * a day of it, so the times still read as one day's `HH:mm`. An item without an end only moves. Less than
+ * half a step leaves the item as it is.
+ */
+export function draggedSpan(span: { start: number; end: number | null }, mode: DragMode, delta: number): { start: number; end: number | null } {
+  const snap = (minute: number) => Math.round(minute / PICK_STEP) * PICK_STEP;
+  const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
+  const lastStart = DAY_MINUTES - PICK_STEP;
+  const { start, end } = span;
+  if (Math.round(delta / PICK_STEP) === 0) return span;
+  if (mode === "move" || end === null) {
+    const next = clamp(snap(start + delta), 0, lastStart);
+    return { start: next, end: end === null ? null : next + (end - start) };
+  }
+  const shortest = Math.min(MIN_BLOCK_MINUTES, end - start);
+  if (mode === "start") return { start: clamp(snap(start + delta), 0, Math.min(end - shortest, lastStart)), end };
+  // The bottom edge is drawn at least MIN_BLOCK_MINUTES below the start, so the drag counts from there.
+  const shownEnd = Math.max(end, start + MIN_BLOCK_MINUTES);
+  return { start, end: clamp(snap(shownEnd + delta), start + shortest, start + DAY_MINUTES - PICK_STEP) };
+}
