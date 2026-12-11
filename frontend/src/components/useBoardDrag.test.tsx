@@ -1,11 +1,11 @@
+import { Profiler } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { useBoardDrag, useStableHandler } from "./useBoardDrag";
 
 /** A board with two drop rows. `withGhost` attaches `ghostRef` (조 편성·숙소); without it the ghost reads drag.x (차량). */
-function Board({ withGhost, renders }: { withGhost: boolean; renders: { count: number } }) {
+function Board({ withGhost }: { withGhost: boolean }) {
   const { drag, start, ghostRef } = useBoardDrag({ onDropPeople: () => {}, onDropGroup: () => {}, onPage: () => {} });
-  renders.count += 1;
   return (
     <div>
       <div data-testid="from" onPointerDown={(event) => start(event, { kind: "people", ids: ["p1"], label: "94 김하늘" }, true)} />
@@ -29,6 +29,17 @@ function zone(groupId: string): HTMLElement {
   return element;
 }
 
+/** Counts the board's renders with the Profiler (one per commit that rendered it). */
+function counted(withGhost: boolean) {
+  const renders = { count: 0 };
+  render(
+    <Profiler id="board" onRender={() => void (renders.count += 1)}>
+      <Board withGhost={withGhost} />
+    </Profiler>,
+  );
+  return renders;
+}
+
 describe("useBoardDrag (#1169)", () => {
   const original = document.elementFromPoint;
   afterEach(() => {
@@ -42,8 +53,7 @@ describe("useBoardDrag (#1169)", () => {
     const two = zone("g2");
     let under: Element | null = one;
     document.elementFromPoint = () => under;
-    const renders = { count: 0 };
-    render(<Board withGhost renders={renders} />);
+    const renders = counted(true);
     fireEvent.pointerDown(screen.getByTestId("from"), { pointerId: 1, button: 0, pointerType: "touch", clientX: 0, clientY: 0 });
     act(() => void fireEvent.pointerMove(window, { pointerId: 1, clientX: 20, clientY: 20 }));
     const ghost = screen.getByTestId("ghost");
@@ -71,8 +81,7 @@ describe("useBoardDrag (#1169)", () => {
 
   it("without ghostRef, still sets drag on every pointer move (the ghost reads drag.x and drag.y)", () => {
     document.elementFromPoint = () => zone("g1");
-    const renders = { count: 0 };
-    render(<Board withGhost={false} renders={renders} />);
+    const renders = counted(false);
     fireEvent.pointerDown(screen.getByTestId("from"), { pointerId: 2, button: 0, pointerType: "touch", clientX: 0, clientY: 0 });
     act(() => void fireEvent.pointerMove(window, { pointerId: 2, clientX: 20, clientY: 20 }));
     const afterStart = renders.count;
