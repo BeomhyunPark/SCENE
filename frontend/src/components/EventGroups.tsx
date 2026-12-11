@@ -1971,6 +1971,7 @@ function GroupCard({
         <p className="event-groups__card-empty">아직 조원이 없어요.</p>
       ) : (
         <>
+        <div className="event-groups__roster">
         <SlotHeader slots={slots} />
         <ul className="event-groups__members" aria-label={`${group.name} 조원`}>
           {members.map((person, index) => {
@@ -2019,6 +2020,7 @@ function GroupCard({
             );
           })}
         </ul>
+        </div>
         </>
       )}
       {/* 끌어 놓는 칸과 "고른 사람 보내기"는 같은 자리·같은 높이다. 사람을 고를 때 카드 높이가 바뀌어 화면이 흔들리지 않게 한다. */}

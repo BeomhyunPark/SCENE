@@ -421,23 +421,31 @@
 }
 
 /* Member row card (#343): one line as in Figma 1325:5129 — controls and the name pill on the left, the
-   참석 막대 on the same line. The lead column has a fixed width so the bars and the slot header line up. */
-/* 이름이 잘리지 않을 만큼 넓게(#이름 잘림): "97 홍길동" + 새 표시까지 들어간다. */
-.event-groups__card {
-  --member-lead: 128px;
+   참석 막대 on the same line. */
+/* 조 카드(Figma 136:9047): 날짜 머리와 모든 조원 줄이 한 격자(subgrid)의 두 칸을 나눠 쓴다. 이름 칸은 카드에서
+   가장 긴 이름(조장 배지·손잡이·새 표시 포함)만큼, 막대 칸은 남은 폭 전부라 줄마다 막대의 시작 x와 폭이 같다.
+   카드가 아주 좁으면 막대 칸 56px을 먼저 지키고 이름이 말줄임된다. */
+.event-groups__roster {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(56px, 1fr);
+  column-gap: 6px;
 }
 
-/* 조장·부조장 배지(DEC-112)와 고르기·끌기 손잡이가 있으면 이름이 잘리지 않게 넓힌다. */
-.event-groups__card:has(.event-groups__grip) {
-  --member-lead: 148px;
+.event-groups__roster > .event-groups__slot-head {
+  grid-column: 2;
+  padding: 0 9px 0 0;
 }
 
-.event-groups__card:has(.event-groups__member .event-groups__role) {
-  --member-lead: 172px;
+.event-groups__roster > .event-groups__members {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: 6px;
 }
 
-.event-groups__card:has(.event-groups__grip):has(.event-groups__member .event-groups__role) {
-  --member-lead: 192px;
+.event-groups__roster .event-groups__member {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 
 .event-groups__member-lead .event-groups__role {
@@ -447,7 +455,7 @@
 .event-groups__member {
   position: relative;
   display: grid;
-  grid-template-columns: var(--member-lead) minmax(0, 1fr);
+  grid-template-columns: var(--member-lead, 128px) minmax(0, 1fr);
   align-items: center;
   gap: 6px;
   min-height: 40px;
@@ -770,7 +778,9 @@ body.event-groups--dragging {
   font: var(--scene-caption-s);
 }
 
-/* 참석 막대 (#318): one column per 참석 칸. Attended cells are filled, absent cells are outlines (Figma 1325:5669). */
+/* 참석 막대 (#318, Figma 136:9047): one column per 참석 칸 on an 8px track rounded only at its two ends. Attended
+   cells are soft green (전체) or amber (부분); absent cells are a light grey fill with no outline, so whether a cell
+   is filled at all — not only its hue — tells attended from absent. */
 .event-groups__slot-legend {
   display: flex;
   flex-wrap: wrap;
@@ -788,8 +798,9 @@ body.event-groups--dragging {
 }
 
 .event-groups__legend-item .event-groups__slot-cell {
-  width: 16px;
+  width: 22px;
   height: 8px;
+  border-radius: 4px;
 }
 
 .event-groups__legend-note {
@@ -800,8 +811,10 @@ body.event-groups--dragging {
 .event-groups__slot-bar {
   display: grid;
   grid-template-columns: repeat(var(--slot-count), minmax(0, 1fr));
-  /* Same columns and gap as the bars, so the day ticks line up with them. */
-  column-gap: 2px;
+  /* No gap: the seams between cells are drawn as 0.5px lines on the cells themselves (Figma's 0.5px white edge),
+     which the browser always paints as one device pixel. A 0.5px grid gap gets rounded away on some cells and
+     not others, so the seams looked uneven. */
+  column-gap: 0;
 }
 
 .event-groups__slot-head {
@@ -843,33 +856,27 @@ body.event-groups--dragging {
 }
 
 .event-groups__slot-bar {
-  column-gap: 2px;
   height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
 }
 
 .event-groups__slot-cell {
   display: inline-block;
   min-width: 0;
-  border: 1px solid var(--color-attendance-absent-border);
-  border-radius: 2px;
   background: var(--color-attendance-absent);
 }
 
+.event-groups__slot-bar > .event-groups__slot-cell + .event-groups__slot-cell {
+  border-left: 0.5px solid var(--color-bg-surface);
+}
+
 .event-groups__slot-cell--full {
-  border-color: var(--color-attendance-full);
   background: var(--color-attendance-full);
 }
 
 .event-groups__slot-cell--partial {
-  border-color: var(--color-attendance-partial);
   background: var(--color-attendance-partial);
-}
-
-/* A continuous run reads as one bar: the cell reaches back over the gap to the previous one. */
-.event-groups__slot-cell--joined {
-  margin-left: -2px;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
 }
 
 .event-groups__slot-unknown {
@@ -1375,7 +1382,6 @@ body.event-groups--dragging {
 
 .event-groups__pool-card--card .event-groups__pool-slots > .event-groups__slot-bar {
   width: 100%;
-  height: 10px;
 }
 
 .event-groups__pool-card--card .event-groups__pool-meta {

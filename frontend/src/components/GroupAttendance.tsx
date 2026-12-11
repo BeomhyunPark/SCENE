@@ -11,8 +11,8 @@ import {
 /**
  * 참석 막대 (#318) on the 조 편성 board. Columns are the form setup's day-by-day meal·worship slots (#315),
  * not morning/afternoon/evening. Each person's row draws the continuous runs of slots they attend, as the
- * retreat app did; the cell shape follows the Figma legend (1325:5669): attended is filled, absent is an
- * outline. There is no half cell: a slot is attended or not. Filled cells are green for 전체 참석 and amber
+ * retreat app did, on a thin track as in Figma 136:9047: attended cells are coloured, absent cells are a light
+ * grey fill. There is no half cell: a slot is attended or not. Coloured cells are green for 전체 참석 and amber
  * otherwise, and the attendance tag and the bar's label carry the same meaning without colour. With no
  * `slots` nothing renders and the screen keeps only the tag; with `slotIds: null` the row says "참석 칸 모름".
  */
@@ -67,7 +67,6 @@ export function AttendanceBar({ slots, person }: { slots: AttendanceSlot[] | nul
         const classes = ["event-groups__slot-cell"];
         if (run) {
           classes.push("event-groups__slot-cell--on", `event-groups__slot-cell--${tone}`);
-          if (index > run.start) classes.push("event-groups__slot-cell--joined");
         }
         return <span key={slot.slotId} className={classes.join(" ")} />;
       })}
