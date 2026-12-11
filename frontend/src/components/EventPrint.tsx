@@ -6,7 +6,7 @@ import type { EventDetail } from "../api/events";
 import { getPrintout, type PrintGroup, type PrintRoom } from "../api/printout";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
-import { getPublishedSchedule, type PublishedSchedule } from "../api/schedule";
+import { AUDIENCE_LABEL, getPublishedSchedule, type PublishedSchedule } from "../api/schedule";
 import { BackLink } from "./BackLink";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
@@ -180,7 +180,8 @@ function ScheduleSheets({ schedule }: { schedule: PublishedSchedule }) {
   return (
     <div className="print-sheets__list">
       {schedule.days.map((day) => {
-        const items = schedule.items.filter((item) => item.day === day.day);
+        // 이 종이는 조장·안내데스크에 나눠 준다: 운영진 전용 일정은 빼고, 조장 전용은 표시해 남긴다.
+        const items = schedule.items.filter((item) => item.day === day.day && item.audience !== "STAFF");
         if (items.length === 0) return null;
         return (
           <section key={day.day} className="print-block print-block--day" aria-label={`${day.day}일차`}>
@@ -202,7 +203,10 @@ function ScheduleSheets({ schedule }: { schedule: PublishedSchedule }) {
                       {item.startTime}
                       {item.endTime ? `–${item.endTime}` : ""}
                     </td>
-                    <td>{item.title}</td>
+                    <td>
+                      {item.title}
+                      {item.audience === "LEADERS" ? <span className="print-block__sub"> · {AUDIENCE_LABEL.LEADERS}만</span> : null}
+                    </td>
                     <td>{item.place ?? ""}</td>
                   </tr>
                 ))}
