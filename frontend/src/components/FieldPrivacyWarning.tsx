@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { fieldPrivacyChecker as defaultChecker } from "../ai/fieldPrivacy";
 import type { FieldPrivacyChecker, PrivacyFinding } from "../ai/fieldPrivacy";
+import { sentenceLines } from "./sentenceLines";
 import "./FieldPrivacyWarning.css";
 
 const DEBOUNCE_MS = 300;
@@ -41,7 +42,7 @@ export function FieldPrivacyWarning({
       <span className="field-privacy-warning__label">주의</span>
       {findings.map((finding) => (
         <span key={finding.category}>
-          {finding.message} {finding.suggestion}
+          {sentenceLines(`${finding.message} ${finding.suggestion}`)}
         </span>
       ))}
     </p>

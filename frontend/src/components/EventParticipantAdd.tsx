@@ -18,6 +18,7 @@ import { OperatorShell } from "./OperatorShell";
 import { useEntryAddress } from "./useEntryAddress";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * 참가자 직접 추가 (DEC-088 §3, A12 #462): an operator adds a person who did not apply, also after
@@ -64,11 +65,12 @@ function Add({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
   } else if (forms.isSuccess && !formId) {
     body = (
       <p role="alert">
-        신청서가 아직 없어요. <Link to={`/events/${eventId}/participants/setup`}>참가 신청 준비</Link>에서 먼저 만들어 주세요.
+        신청서가 아직 없어요. <br />
+        <Link to={`/events/${eventId}/participants/setup`}>참가 신청 준비</Link>에서 먼저 만들어 주세요.
       </p>
     );
   } else if (!pending && addBlocked(event, effective)) {
-    body = <p role="alert">{addBlocked(event, effective)}</p>;
+    body = <p role="alert">{sentenceLines(addBlocked(event, effective) ?? "")}</p>;
   } else if (added) {
     body = (
       <Added
@@ -133,7 +135,7 @@ function AddForm({
       lead={<p>신청하지 않은 사람을 운영자가 명단에 넣어요.</p>}
       after={
         <>
-          {hasConsent(formFields) ? <p>동의 질문은 비워 두어요. 참가자가 내 정보에서 신청을 고칠 때 직접 답해요.</p> : null}
+          {hasConsent(formFields) ? <p>{sentenceLines("동의 질문은 비워 두어요. 참가자가 내 정보에서 신청을 고칠 때 직접 답해요.")}</p> : null}
           <BirthDateField
             id="add-birth-date"
             label="생년월일 (본인이 들어올 때)"
@@ -175,9 +177,11 @@ function AddForm({
               if (phoneId) setFieldErrors(new Map([[phoneId, "이미 이 전화번호의 참가자가 있어요."]]));
               setFailure(
                 <>
-                  {withdrawn
-                    ? "이 전화번호의 신청은 취소돼 있어요. 참가 현황의 취소 목록에서 되돌린 뒤 신청을 고쳐 주세요."
-                    : "이 전화번호로 이미 신청한 사람이 있어요. 새로 넣지 않고 그 신청을 고쳐 주세요."}{" "}
+                  {sentenceLines(
+                    withdrawn
+                      ? "이 전화번호의 신청은 취소돼 있어요. 참가 현황의 취소 목록에서 되돌린 뒤 신청을 고쳐 주세요."
+                      : "이 전화번호로 이미 신청한 사람이 있어요. 새로 넣지 않고 그 신청을 고쳐 주세요.",
+                  )}{" "}
                   {existing ? <Link to={`/events/${eventId}/participants/${existing}`}>그 신청 열기</Link> : null}
                 </>,
               );
@@ -197,7 +201,7 @@ function AddForm({
               setFailure("참가자를 추가할 권한이 없어요.");
               return;
             }
-            setFailure("저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+            setFailure(sentenceLines("저장하지 못했어요. 잠시 후 다시 시도해 주세요."));
           },
         });
       }}
@@ -222,7 +226,7 @@ function Added({
       <p>
         {added.signIn
           ? `${where}에서 이름·전화번호·생년월일로 들어와요.`
-          : "생년월일을 넣지 않아 아직 들어올 수 없어요. 필요하면 참가 현황의 수정에서 넣어요."}
+          : sentenceLines("생년월일을 넣지 않아 아직 들어올 수 없어요. 필요하면 참가 현황의 수정에서 넣어요.")}
       </p>
       <div className="operator-answers__actions">
         <Link

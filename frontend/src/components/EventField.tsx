@@ -68,6 +68,7 @@ import {
 import type { ItemPage } from "../api/types";
 import { RetryButton } from "./RetryButton";
 import { LoadMoreButton } from "./LoadMoreButton";
+import { sentenceLines } from "./sentenceLines";
 
 const PAGE_SIZE = 50;
 const SEARCH_DELAY_MS = 250;
@@ -352,7 +353,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
 
         {blocked ? (
           <p className="event-field__blocked" id="field-blocked" role="note">
-            {blocked}
+            {sentenceLines(blocked)}
           </p>
         ) : null}
 
@@ -492,7 +493,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   className={`event-field__notice event-field__notice--${notice.tone}`}
                   role={notice.tone === "error" ? "alert" : "status"}
                 >
-                  {notice.text}
+                  {sentenceLines(notice.text)}
                 </p>
               ) : null}
             </div>
@@ -503,7 +504,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 {!queue.online ? (
                   <p className="event-field__offline" role="status">
                     <span className="event-field__connection-chip">오프라인</span>
-                    오프라인이에요. 연결되면 확인 안 된 요청을 다시 보내고 현황을 새로 불러올게요.
+                    {sentenceLines("오프라인이에요. 연결되면 확인 안 된 요청을 다시 보내고 현황을 새로 불러올게요.")}
                   </p>
                 ) : null}
                 {queue.pending.length > 0 ? (
@@ -784,7 +785,7 @@ function GroupsSection({
 } & Omit<Parameters<typeof FieldGroups>[0], "stats">) {
   if (published.isError) {
     if (isApiError(published.error, "FORBIDDEN")) {
-      return <p className="event-field__muted">조 편성을 볼 권한이 없어요. 전체 보기에서 명단을 확인해 주세요.</p>;
+      return <p className="event-field__muted">{sentenceLines("조 편성을 볼 권한이 없어요. 전체 보기에서 명단을 확인해 주세요.")}</p>;
     }
     return (
       <div className="event-field__inline-error">
@@ -797,7 +798,7 @@ function GroupsSection({
   }
   if (!published.data) return <p className="event-field__muted">조 편성을 불러오는 중이에요.</p>;
   if (!published.data.publishedAt) {
-    return <p className="event-field__muted">아직 공개된 조 편성이 없어요. 조 편성을 공개하면 조별로 볼 수 있어요.</p>;
+    return <p className="event-field__muted">{sentenceLines("아직 공개된 조 편성이 없어요. 조 편성을 공개하면 조별로 볼 수 있어요.")}</p>;
   }
   if (rosterAll.isError && !rosterAll.data) {
     return (
@@ -828,15 +829,16 @@ function PendingList({
         확인 안 된 요청 {pending.length.toLocaleString("ko-KR")}건
       </h2>
       <p className="event-field__pending-note">
-        처리됐는지 아직 몰라요. 이 화면을 닫거나 새로 고치면 이 목록은 사라져요. 사라졌다면 명단에서 실제 상태를 확인해
-        주세요.
+        {sentenceLines(
+          "처리됐는지 아직 몰라요. 이 화면을 닫거나 새로 고치면 이 목록은 사라져요. 사라졌다면 명단에서 실제 상태를 확인해 주세요.",
+        )}
       </p>
       <ul className="event-field__pending-list">
         {pending.map((request) => (
           <li key={request.target} className="event-field__pending-item">
             <div>
               <p className="event-field__pending-name">{actionLabel(request.action)}</p>
-              <p className="event-field__meta">{phaseCopy(request.phase)}</p>
+              <p className="event-field__meta">{sentenceLines(phaseCopy(request.phase))}</p>
             </div>
             {request.phase === "sending" ? null : (
               <Button
