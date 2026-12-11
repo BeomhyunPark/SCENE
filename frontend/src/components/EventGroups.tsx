@@ -1386,13 +1386,20 @@ function PoolCard({
         ) : null}
         <NamePill person={person} link={!selectable} showNewcomer={false} fit />
         <span className="event-groups__card-tools">
-          <AttendanceTag person={person} quiet={barShown} />
+          {barShown ? <AttendanceTag person={person} quiet /> : null}
           {selectable ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}
           {selectable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, true)} /> : null}
         </span>
       </span>
+      {/* 막대가 없으면 막대 자리에 한 줄로 '참석 칸 모름 · 부분 참석'(또는 참석 글씨만) — 카드 높이가 다른 카드와 같다. */}
       <span className="event-groups__pool-slots">
         <AttendanceBar slots={slots} person={person} />
+        {barShown ? null : (
+          <>
+            {slots !== null && slots.length > 0 ? <span className="event-groups__pool-slots-sep" aria-hidden="true">·</span> : null}
+            <AttendanceTag person={person} />
+          </>
+        )}
       </span>
       <span className="event-groups__pool-meta">
         {meta.length > 0 ? (
