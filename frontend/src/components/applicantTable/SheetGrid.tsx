@@ -14,7 +14,7 @@ import {
 import { sentenceLines } from "../sentenceLines";
 import type { TableRow } from "../../api/applications";
 import { cellKey, type CellFormat } from "../../api/rosterSheet";
-import { address, closeParens, columnLetter, formulaRefs, pointRef, quoteSheet, REF_COLORS, refColorIndexes, shiftFormula, type RefMark } from "./formula";
+import { address, closeParens, columnLetter, pointRef, quoteSheet, shiftFormula } from "./formula";
 import type { FormulaDraft, Point, PointFrom, Pointing } from "./pointing";
 import { fitHeight, fitWidth, textMeasure } from "./fitSize";
 import {
@@ -40,8 +40,9 @@ import { useSheetLines } from "./useSheetLines";
 import { OVERSCAN, useSheetViewport } from "./useSheetViewport";
 import { useSheetMenu } from "./useSheetMenu";
 import { useImeKeys } from "./useImeKeys";
+import { useRefMarks } from "./useRefMarks";
 import { breakAtCaret, clipboardCell, composing, range_, shownText, swallowNextClick } from "./sheetGridHelpers";
-import { NO_MARKS, type Cell, type CellMark, type Editing, type Freeze, type Line, type Range } from "./sheetGridTypes";
+import { NO_MARKS, type Cell, type Editing, type Freeze, type Line, type Range } from "./sheetGridTypes";
 import "./SheetGrid.css";
 
 export type { Freeze } from "./sheetGridTypes";
@@ -924,40 +925,7 @@ export function SheetGrid({
   });
 
   // The references of the formula being typed, coloured, drawn on the cells of this tab (#946).
-  const refMarks = useMemo(() => {
-    if (!live) return null;
-    const marks = formulaRefs(live.text);
-    return marks.length > 0 ? { marks, colors: refColorIndexes(marks) } : null;
-  }, [live?.text]); // eslint-disable-line react-hooks/exhaustive-deps
-  const livePoint = live?.point ?? null;
-  const rowMarks = useMemo(() => {
-    const out = new Map<number, CellMark[]>();
-    if (!refMarks || flat.length === 0) return out;
-    const tabName = (pointing?.tabName ?? "").toLowerCase();
-    refMarks.marks.forEach((mark: RefMark, at) => {
-      const here = mark.sheet === undefined ? !remote : mark.sheet.toLowerCase() === tabName;
-      if (!here || mark.c1 > columns.length - 1) return;
-      const color = REF_COLORS[refMarks.colors[at]];
-      const isPointed = !!livePoint && livePoint.start === mark.start && livePoint.end === mark.end;
-      const c2 = Math.min(mark.c2, columns.length - 1);
-      flat.forEach((ref, index) => {
-        const n = ref.number - 1;
-        if (mark.r1 !== null && (n < mark.r1 || n > mark.r2!)) return;
-        const cell: CellMark = {
-          c1: mark.c1,
-          c2,
-          top: mark.r1 === null ? index === 0 : n === mark.r1,
-          bottom: mark.r1 === null ? index === flat.length - 1 : n === mark.r2,
-          color,
-          pointing: isPointed,
-        };
-        const list = out.get(index);
-        if (list) list.push(cell);
-        else out.set(index, [cell]);
-      });
-    });
-    return out;
-  }, [refMarks, livePoint, flat, columns.length, remote, pointing?.tabName]);
+  const { refMarks, rowMarks } = useRefMarks(live, flat, columns.length, remote, pointing?.tabName);
 
   // Stable handlers so a memoized row re-renders only when its own cells change.
   type Handlers = {
