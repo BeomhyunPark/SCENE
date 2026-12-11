@@ -252,7 +252,8 @@ public class EventCopyService {
               dated && task.startDate() != null ? task.startDate().plusDays(shift) : null,
               dated && task.dueDate() != null ? task.dueDate().plusDays(shift) : null,
               dated ? task.startTime() : null,
-              dated ? task.dueTime() : null)
+              dated ? task.dueTime() : null,
+              task.starred())
           != 1) {
         throw new IllegalStateException("task was not stored");
       }

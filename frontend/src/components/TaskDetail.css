@@ -32,6 +32,29 @@
   font: var(--scene-heading-m);
 }
 
+/* 별(#1138)은 제목 앞. 별이 없으면 제목은 원래처럼 글자 칸을 왼쪽 선에 맞춘다. */
+.task-detail__title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.task-detail__title-row > .task-star,
+.task-detail__title-row > .task-star-mark {
+  margin-left: -10px;
+}
+
+.task-detail__title-row > .task-star-mark {
+  width: 40px;
+  justify-content: center;
+}
+
+.task-detail__title-row > .task-star + .task-detail__title,
+.task-detail__title-row > .task-star-mark + .task-detail__title {
+  margin-left: 0;
+}
+
 input.task-detail__title:hover {
   border-color: var(--color-border-default);
 }

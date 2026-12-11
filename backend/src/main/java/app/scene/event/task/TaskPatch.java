@@ -10,7 +10,7 @@ import java.util.UUID;
  * and, unless secondaries are also sent, the secondaries too. A present secondary list replaces the
  * stored one (#834). A present status has already been limited to {@code CANCELLED}. A present date
  * may be null, which clears it. The date range is checked after merging with the stored row. A
- * present description may be null, which clears it.
+ * present description may be null, which clears it. A present star is true or false (#1138).
  */
 public record TaskPatch(
     boolean titlePresent,
@@ -30,4 +30,6 @@ public record TaskPatch(
     boolean dueTimePresent,
     LocalTime dueTime,
     boolean descriptionPresent,
-    String description) {}
+    String description,
+    boolean starredPresent,
+    boolean starred) {}

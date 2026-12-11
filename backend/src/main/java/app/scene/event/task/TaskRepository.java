@@ -86,10 +86,20 @@ public class TaskRepository {
       LocalDate dueDate,
       LocalTime startTime,
       LocalTime dueTime,
-      String description) {
+      String description,
+      boolean starred) {
     return tasks.insert(
         TaskInsert.of(
-            id, spaceId, eventId, title, startDate, dueDate, startTime, dueTime, description));
+            id,
+            spaceId,
+            eventId,
+            title,
+            startDate,
+            dueDate,
+            startTime,
+            dueTime,
+            description,
+            starred));
   }
 
   /** Assignees of one task by name (#834). Empty when nobody is assigned. */
@@ -149,6 +159,7 @@ public class TaskRepository {
       LocalTime startTime,
       LocalTime dueTime,
       String description,
+      boolean starred,
       int versionDelta) {
     return tasks.updateFields(
         TaskFieldUpdate.of(
@@ -162,6 +173,7 @@ public class TaskRepository {
             startTime,
             dueTime,
             description,
+            starred,
             versionDelta));
   }
 

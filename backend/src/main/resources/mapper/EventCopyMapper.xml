@@ -81,7 +81,7 @@
 
   <!-- Cancelled tasks stay behind: they were dropped in the source. -->
   <select id="findTasks" resultType="app.scene.event.copy.SourceTask">
-    SELECT id, title, description, start_date, due_date, start_time, due_time
+    SELECT id, title, description, start_date, due_date, start_time, due_time, starred
     FROM tasks
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND status &lt;&gt; 'CANCELLED'
     ORDER BY id
@@ -90,10 +90,10 @@
   <insert id="insertTask">
     INSERT INTO tasks (
       id, space_id, event_id, title, status, version, start_date, due_date, start_time,
-      due_time, description)
+      due_time, description, starred)
     VALUES (
       #{id}, #{spaceId}, #{eventId}, #{title}, 'TODO', 0, #{startDate}, #{dueDate},
-      #{startTime}, #{dueTime}, #{description})
+      #{startTime}, #{dueTime}, #{description}, #{starred})
   </insert>
 
   <insert id="copyChecklist">

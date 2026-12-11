@@ -54,6 +54,19 @@
   min-width: 0;
 }
 
+/* 별 버튼(#1138)은 제목 칸 앞: 상세 제목·목록 행과 같은 자리다. */
+.task-create__title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.task-create__title-row input {
+  flex: 1;
+  min-width: 0;
+}
+
 .task-create__field label,
 .task-create__label {
   color: var(--color-text-primary);

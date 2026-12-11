@@ -6,10 +6,10 @@
   <insert id="insert">
     INSERT INTO tasks (
       id, space_id, event_id, title, status, version, start_date, due_date, start_time,
-      due_time, description)
+      due_time, description, starred)
     VALUES (
       #{id}, #{spaceId}, #{eventId}, #{title}, 'TODO', 0, #{startDate}, #{dueDate},
-      #{startTime}, #{dueTime}, #{description})
+      #{startTime}, #{dueTime}, #{description}, #{starred})
   </insert>
 
   <!-- #834: one row per assignee, all primary or all secondary. A non-empty list without
@@ -36,6 +36,7 @@
         start_time = #{startTime},
         due_time = #{dueTime},
         description = #{description},
+        starred = #{starred},
         version = version + #{versionDelta}
     WHERE id = #{taskId} AND space_id = #{spaceId} AND event_id = #{eventId}
   </update>

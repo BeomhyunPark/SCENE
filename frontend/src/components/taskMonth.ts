@@ -84,6 +84,40 @@ export function overdue(task: TaskDates & { status: TaskStatus }, today: string)
   return task.dueDate !== null && task.dueDate < today && (task.status === "TODO" || task.status === "DOING");
 }
 
+/** 내 할 일 묶음 (#1139): 마감 지남 → 이번 주(일–토) → 그 뒤 → 마감 없음. */
+export type MyTaskGroupKey = "overdue" | "week" | "later" | "undated";
+
+/** The Saturday that ends the Sunday-first week holding `today` (the same week the month grid draws). */
+export function weekEnd(today: string): string {
+  return iso(utc(today) + (6 - new Date(utc(today)).getUTCDay()) * DAY_MS);
+}
+
+/**
+ * The open tasks `userId` is assigned to (주·부담당 모두), grouped by due date and ordered by day and time
+ * inside each group. Empty groups are left out; done and cancelled tasks never appear.
+ */
+export function myTaskGroups<T extends TaskDates & Partial<TaskTimes> & { status: TaskStatus; assignees: readonly { userId: string }[] }>(
+  tasks: readonly T[],
+  userId: string,
+  today: string,
+): { key: MyTaskGroupKey; tasks: T[] }[] {
+  const end = weekEnd(today);
+  const mine = tasks.filter(
+    (task) => (task.status === "TODO" || task.status === "DOING") && task.assignees.some((assignee) => assignee.userId === userId),
+  );
+  const keyOf = (task: T): MyTaskGroupKey =>
+    task.dueDate === null ? "undated" : task.dueDate < today ? "overdue" : task.dueDate <= end ? "week" : "later";
+  const keys: MyTaskGroupKey[] = ["overdue", "week", "later", "undated"];
+  return keys
+    .map((key) => ({ key, tasks: byDueThenTime(mine.filter((task) => keyOf(task) === key)) }))
+    .filter((group) => group.tasks.length > 0);
+}
+
+/** Soonest due day first (the day that makes a task late), then the usual date and time order. */
+function byDueThenTime<T extends TaskDates & Partial<TaskTimes>>(tasks: readonly T[]): T[] {
+  return byDateTime(tasks).sort((a, b) => compare(a.dueDate ?? "\uffff", b.dueDate ?? "\uffff"));
+}
+
 /** The range picked by pressing on one day and letting go on another, earlier first. */
 export function pickedRange(from: string, to: string): { startDate: string; dueDate: string } {
   return from <= to ? { startDate: from, dueDate: to } : { startDate: to, dueDate: from };

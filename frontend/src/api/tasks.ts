@@ -90,7 +90,10 @@ export type TaskTimes = { startTime: string | null; dueTime: string | null };
 /** Free multi-line text up to {@link TASK_DESCRIPTION_MAX}. Null when empty. Detail only; the list does not carry it. */
 export const TASK_DESCRIPTION_MAX = 2000;
 
-export type TaskDetail = TaskProgress & { title: string; description: string | null } & TaskDates & TaskTimes;
+/** #1138: one importance mark (별표), not a priority scale. Toggled the same way on create and edit. */
+export type TaskStar = { starred: boolean };
+
+export type TaskDetail = TaskProgress & { title: string; description: string | null } & TaskDates & TaskTimes & TaskStar;
 
 export type TaskListItem = {
   taskId: string;
@@ -100,7 +103,16 @@ export type TaskListItem = {
   checklist: { done: number; total: number };
   version: number;
 } & TaskDates &
-  TaskTimes;
+  TaskTimes &
+  TaskStar;
+
+/**
+ * The list order with starred tasks first (#1138): within one group the starred ones go up and each
+ * part keeps the order it came in. Stable.
+ */
+export function starredFirst<T extends TaskStar>(tasks: readonly T[]): T[] {
+  return [...tasks.filter((task) => task.starred), ...tasks.filter((task) => !task.starred)];
+}
 
 export function listTasks(
   eventId: string,
@@ -125,6 +137,8 @@ export function createTask(
     description?: string;
     /** Unchecked items created with the task (DEC-100). */
     checklist?: string[];
+    /** #1138: sent only when on, so a plain create keeps its old body. */
+    starred?: boolean;
   },
 ): Promise<TaskDetail> {
   const body: {
@@ -137,7 +151,9 @@ export function createTask(
     dueTime?: string | null;
     description?: string;
     checklist?: string[];
+    starred?: boolean;
   } = { title: input.title };
+  if (input.starred) body.starred = true;
   if (input.checklist && input.checklist.length > 0) body.checklist = input.checklist;
   if (input.primaryAssigneeUserId) {
     body.primaryAssigneeUserId = input.primaryAssigneeUserId;
@@ -173,6 +189,7 @@ export function patchTask(
     description?: string | null;
     startTime?: string | null;
     dueTime?: string | null;
+    starred?: boolean;
   },
 ): Promise<TaskDetail> {
   return apiRequest(`/api/v1/operator/events/${eventId}/tasks/${taskId}`, {

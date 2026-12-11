@@ -101,7 +101,8 @@ class TaskCommandHttpIT {
             "dueDate",
             "startTime",
             "dueTime",
-            "description");
+            "description",
+            "starred");
     UUID taskId = UUID.fromString(body.get("taskId").asString());
     assertThat(body.get("title").asString()).isEqualTo("안내");
     assertThat(body.get("status").asString()).isEqualTo("TODO");
@@ -112,6 +113,7 @@ class TaskCommandHttpIT {
     assertThat(body.get("outcome").isNull()).isTrue();
     assertThat(body.get("startDate").isNull()).isTrue();
     assertThat(body.get("description").isNull()).isTrue();
+    assertThat(body.get("starred").asBoolean()).isFalse();
     assertThat(body.get("dueDate").isNull()).isTrue();
     assertThat(body.get("checklist").get("done").asInt()).isZero();
     assertThat(body.get("checklist").get("total").asInt()).isZero();
@@ -908,7 +910,8 @@ class TaskCommandHttpIT {
             "startDate",
             "dueDate",
             "startTime",
-            "dueTime");
+            "dueTime",
+            "starred");
     assertThat(item.get("checklist").propertyNames()).containsExactly("done", "total");
     assertThat(listed).doesNotContain("itemId", "email", "token", "session");
     List<UUID> ordered = orderedIds(fx.eventId);
@@ -1420,6 +1423,132 @@ class TaskCommandHttpIT {
         "INVALID_TASK_STATE",
         requestId);
     assertThat(taskDescription(taskId)).isNull();
+  }
+
+  /** #1138. Create takes an optional star. The detail and the list carry it. */
+  @Test
+  void createStoresStarAndListShowsIt() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    Cookie owner = login(fx.ownerId);
+
+    JsonNode starred =
+        json.readTree(
+            created(
+                write(
+                    post(tasks(fx.eventId)),
+                    owner,
+                    "{\"title\":\"숙소 계약\",\"starred\":true}",
+                    "req-star-create")));
+    assertThat(starred.get("starred").asBoolean()).isTrue();
+    assertThat(starred.get("version").asInt()).isZero();
+    UUID starredId = UUID.fromString(starred.get("taskId").asString());
+    assertThat(taskStarred(starredId)).isTrue();
+
+    JsonNode plain =
+        json.readTree(
+            created(write(post(tasks(fx.eventId)), owner, "{\"title\":\"안내문\"}", "req-star-none")));
+    assertThat(plain.get("starred").asBoolean()).isFalse();
+
+    JsonNode detail =
+        json.readTree(ok(read(owner, taskPath(fx.eventId, starredId), "req-star-detail")));
+    assertThat(detail.get("starred").asBoolean()).isTrue();
+
+    JsonNode listed = json.readTree(ok(read(owner, tasks(fx.eventId), "req-star-list")));
+    assertThat(listed.get("items"))
+        .extracting(item -> item.get("title").asString() + ":" + item.get("starred").asBoolean())
+        .containsExactlyInAnyOrder("숙소 계약:true", "안내문:false");
+
+    assertRejectedCreate(fx, owner, "{\"title\":\"a\",\"starred\":\"true\"}", "starred");
+    assertRejectedCreate(fx, owner, "{\"title\":\"a\",\"starred\":1}", "starred");
+    assertRejectedCreate(fx, owner, "{\"title\":\"a\",\"starred\":null}", "starred");
+  }
+
+  /**
+   * #1138. Patch turns the star on and off like the title: the version stays, no audit row, a
+   * same-value patch is a no-op, and an absent star is kept. Only {@code TASK_WRITE} may do it, and
+   * a cancelled task is read-only.
+   */
+  @Test
+  void patchTogglesStarWithoutVersionOrAudit() throws Exception {
+    Fixture fx = seed("ACTIVE");
+    UUID taskId = task(fx, "버스 예약", "DOING", fx.staffId);
+    Cookie owner = login(fx.ownerId);
+    int auditBefore = auditCount(fx);
+
+    JsonNode on =
+        json.readTree(
+            ok(
+                write(
+                    patch(taskPath(fx.eventId, taskId)),
+                    owner,
+                    "{\"starred\":true}",
+                    "req-star-on")));
+    assertThat(on.get("starred").asBoolean()).isTrue();
+    assertThat(on.get("version").asInt()).isZero();
+    assertThat(taskStarred(taskId)).isTrue();
+
+    JsonNode same =
+        json.readTree(
+            ok(
+                write(
+                    patch(taskPath(fx.eventId, taskId)),
+                    owner,
+                    "{\"starred\":true}",
+                    "req-star-same")));
+    assertThat(same.get("starred").asBoolean()).isTrue();
+
+    JsonNode titled =
+        json.readTree(
+            ok(
+                write(
+                    patch(taskPath(fx.eventId, taskId)),
+                    owner,
+                    "{\"title\":\"버스 두 대 예약\"}",
+                    "req-star-keep")));
+    assertThat(titled.get("starred").asBoolean()).isTrue();
+
+    JsonNode off =
+        json.readTree(
+            ok(
+                write(
+                    patch(taskPath(fx.eventId, taskId)),
+                    owner,
+                    "{\"starred\":false}",
+                    "req-star-off")));
+    assertThat(off.get("starred").asBoolean()).isFalse();
+    assertThat(taskVersion(taskId)).isZero();
+    assertThat(auditCount(fx)).isEqualTo(auditBefore);
+
+    String badId = "req-star-bad";
+    problem(
+        write(patch(taskPath(fx.eventId, taskId)), owner, "{\"starred\":null}", badId),
+        400,
+        "VALIDATION_FAILED",
+        badId);
+    assertField("null star", lastProblem, "starred");
+
+    // The assignee may check and complete, but the star is a task edit: TASK_WRITE only.
+    String staffId = "req-star-staff";
+    problem(
+        write(
+            patch(taskPath(fx.eventId, taskId)), login(fx.staffId), "{\"starred\":true}", staffId),
+        403,
+        "FORBIDDEN",
+        staffId);
+    assertThat(taskStarred(taskId)).isFalse();
+
+    UUID cancelled = task(fx, "취소된 일", "CANCELLED", null);
+    String cancelledId = "req-star-cancelled";
+    problem(
+        write(patch(taskPath(fx.eventId, cancelled)), owner, "{\"starred\":true}", cancelledId),
+        409,
+        "INVALID_TASK_STATE",
+        cancelledId);
+    assertThat(taskStarred(cancelled)).isFalse();
+  }
+
+  private boolean taskStarred(UUID taskId) {
+    return jdbc.queryForObject("SELECT starred FROM tasks WHERE id = ?", Boolean.class, taskId);
   }
 
   private String taskDescription(UUID taskId) {

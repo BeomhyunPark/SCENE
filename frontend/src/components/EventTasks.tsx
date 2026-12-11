@@ -1,11 +1,20 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import type { EventDetail } from "../api/events";
 import { getMyPermissions, listOperators } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
-import { listTasks, primaryAssignee, secondaryAssignees, type TaskAssignee, type TaskListItem } from "../api/tasks";
+import {
+  listTasks,
+  patchTask,
+  primaryAssignee,
+  secondaryAssignees,
+  starredFirst,
+  type TaskAssignee,
+  type TaskListItem,
+} from "../api/tasks";
+import type { ItemPage } from "../api/types";
 import { taskSuggester as defaultSuggester } from "../ai/taskSuggestions";
 import type { TaskSuggester } from "../ai/taskSuggestions";
 import { Button } from "./Button";
@@ -18,12 +27,16 @@ import { TaskSuggestionPanel } from "./TaskSuggestionPanel";
 import { taskStatusLabel } from "./taskCopy";
 import { TaskCreateDrawer } from "./TaskCreateDrawer";
 import { TaskMonth } from "./TaskMonth";
-import { byDateTime, leadTime, periodText } from "./taskMonth";
+import { byDateTime, leadTime, myTaskGroups, periodText, type MyTaskGroupKey } from "./taskMonth";
 import { localDate } from "./participant/scheduleNow";
 import "./EventTasks.css";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
+import { TaskStarButton, TaskStarMark } from "./TaskStar";
 
 type View = "list" | "month";
+type Scope = "all" | "mine";
+const MY_GROUP_TITLE: Record<MyTaskGroupKey, string> = { overdue: "마감 지남", week: "이번 주", later: "그 뒤", undated: "마감 없음" };
 const WIDE_QUERY = "(min-width: 720px)";
 
 /** The month grid needs room; phones get the month as a list by day (SCENE DS 65:25). */
@@ -77,10 +90,15 @@ function TaskList({
   const view: View = params.get("view") === "list" ? "list" : "month";
   const monthParam = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(params.get("month") ?? "");
   const shownMonth = monthParam ? { year: Number(monthParam[1]), month: Number(monthParam[2]) } : undefined;
+  // 내 할 일 (#1139): 주소의 scope=mine으로 새로고침해도 남는다. 보기·달을 바꿔도 함께 둔다.
+  const scope: Scope = params.get("scope") === "mine" ? "mine" : "all";
+  const withScope = (next: Record<string, string>) => (scope === "mine" ? { ...next, scope: "mine" } : next);
+  const setScope = (next: Scope) =>
+    setParams(next === "mine" ? { scope: "mine" } : view === "list" ? { view: "list" } : {}, { replace: true });
   const setView = (next: View) =>
-    setParams(next === "month" ? {} : { view: "list" }, { replace: true });
+    setParams(withScope(next === "month" ? {} : { view: "list" }), { replace: true });
   const setMonth = (next: { year: number; month: number }) =>
-    setParams({ month: `${next.year}-${String(next.month).padStart(2, "0")}` }, { replace: true });
+    setParams(withScope({ month: `${next.year}-${String(next.month).padStart(2, "0")}` }), { replace: true });
   const location = useLocation();
   const wide = useWideMonth();
   const [today] = useState(() => localDate(Date.now()));
@@ -94,6 +112,30 @@ function TaskList({
   }
   const canWrite = permissions.data?.effective.includes("TASK_WRITE") ?? false;
   const open = panelOpen;
+  // 중요 표시 (#1138): 목록에서 바로 켜고 끈다. 누르면 먼저 별을 바꿔 보이고, 실패하면 되돌린다.
+  const queryClient = useQueryClient();
+  const [starring, setStarring] = useState<string | null>(null);
+  const [starFailed, setStarFailed] = useState(false);
+  const canStar = canWrite && event.lifecycleStatus !== "ARCHIVED";
+  const setStarredInList = (taskId: string, starred: boolean) =>
+    queryClient.setQueryData<ItemPage<TaskListItem>>(queryKeys.tasks(eventId, 0), (page) =>
+      page ? { ...page, items: page.items.map((task) => (task.taskId === taskId ? { ...task, starred } : task)) } : page,
+    );
+  async function toggleStar(task: TaskListItem, next: boolean) {
+    setStarFailed(false);
+    setStarring(task.taskId);
+    setStarredInList(task.taskId, next);
+    try {
+      await patchTask(eventId, task.taskId, { starred: next });
+    } catch {
+      setStarredInList(task.taskId, !next);
+      setStarFailed(true);
+    } finally {
+      setStarring(null);
+      void queryClient.invalidateQueries({ queryKey: ["events", eventId, "tasks"] });
+    }
+  }
+  const star = canStar ? { busy: starring, onToggle: (task: TaskListItem, next: boolean) => void toggleStar(task, next) } : undefined;
   const openTask = (taskId: string) => navigate(`/events/${eventId}/tasks/${taskId}`, { state: { back: location.search } });
 
   return (
@@ -113,9 +155,25 @@ function TaskList({
           </RetryButton>
         ) : null}
         {tasks.data && tasks.data.page.totalItems === 0 ? <p>아직 준비 업무가 없어요</p> : null}
+        {starFailed ? (
+          <p className="event-tasks__alert" role="alert">
+            {sentenceLines("중요 표시를 바꾸지 못했어요. 다시 시도해 주세요.")}
+          </p>
+        ) : null}
         {tasks.data || canWrite ? (
           <div className="event-tasks__toolbar">
             {tasks.data ? (
+              <SegmentedControl
+                label="범위"
+                options={[
+                  { value: "all", label: "전체" },
+                  { value: "mine", label: "내 할 일" },
+                ]}
+                value={scope}
+                onChange={setScope}
+              />
+            ) : null}
+            {tasks.data && scope === "all" ? (
               <SegmentedControl
                 label="보기"
                 options={[
@@ -134,7 +192,10 @@ function TaskList({
             ) : null}
           </div>
         ) : null}
-        {tasks.data && view === "month" ? (
+        {tasks.data && tasks.data.page.totalItems > 0 && scope === "mine" ? (
+          <MyTasks tasks={tasks.data.items} userId={me.data?.userId} today={today} eventId={eventId} back={location.search} star={star} />
+        ) : null}
+        {tasks.data && scope === "all" && view === "month" ? (
           <>
             <TaskMonth
               tasks={tasks.data.items}
@@ -154,13 +215,18 @@ function TaskList({
             {tasks.data.items.some((task) => task.dueDate === null) ? (
               <section className="event-tasks__undated" aria-label="날짜 없는 업무">
                 <h3>날짜 없는 업무</h3>
-                <TaskRows tasks={tasks.data.items.filter((task) => task.dueDate === null)} eventId={eventId} back={location.search} />
+                <TaskRows
+                  tasks={starredFirst(tasks.data.items.filter((task) => task.dueDate === null))}
+                  eventId={eventId}
+                  back={location.search}
+                  star={star}
+                />
               </section>
             ) : null}
           </>
         ) : null}
-        {tasks.data && view === "list" && tasks.data.items.length > 0 ? (
-          <TaskRows tasks={byDateTime(tasks.data.items)} eventId={eventId} back={location.search} />
+        {tasks.data && scope === "all" && view === "list" && tasks.data.items.length > 0 ? (
+          <TaskRows tasks={starredFirst(byDateTime(tasks.data.items))} eventId={eventId} back={location.search} star={star} />
         ) : null}
         {/* 업무를 만들 권한이 없으면 추천 목록도 보이지 않는다: 체크해도 추가할 수 없기 때문이다 (#667). */}
         {!canWrite ? null : open ? (
@@ -179,13 +245,71 @@ function TaskList({
   );
 }
 
-function TaskRows({ tasks, eventId, back }: { tasks: readonly TaskListItem[]; eventId: string; back: string }) {
+/** 내가 맡은 열린 업무를 마감 지남 → 이번 주 → 그 뒤 → 마감 없음으로 묶어 보인다 (#1139). 묶음 안에서는 별표 업무가 위로 온다 (#1138). */
+function MyTasks({
+  tasks,
+  userId,
+  today,
+  eventId,
+  back,
+  star,
+}: {
+  tasks: readonly TaskListItem[];
+  userId: string | undefined;
+  today: string;
+  eventId: string;
+  back: string;
+  star?: StarControl;
+}) {
+  if (!userId) return null;
+  const groups = myTaskGroups(tasks, userId, today);
+  if (groups.length === 0) return <p>맡은 열린 업무가 없어요.</p>;
+  return (
+    <>
+      {groups.map((group) => (
+        <section key={group.key} className="event-tasks__undated" aria-label={MY_GROUP_TITLE[group.key]}>
+          <h3>{MY_GROUP_TITLE[group.key]}</h3>
+          <TaskRows tasks={starredFirst(group.tasks)} eventId={eventId} back={back} star={star} />
+        </section>
+      ))}
+    </>
+  );
+}
+
+type StarControl = { busy: string | null; onToggle: (task: TaskListItem, next: boolean) => void };
+
+/**
+ * 업무 행. 별(#1138)은 카드 왼쪽 자리에 둔다: 고칠 수 있으면 별 버튼(취소된 업무는 잠김), 아니면 단
+ * 업무에만 별. 버튼이 링크 안에 들어가지 않게 카드 옆 형제로 둔다.
+ */
+function TaskRows({
+  tasks,
+  eventId,
+  back,
+  star,
+}: {
+  tasks: readonly TaskListItem[];
+  eventId: string;
+  back: string;
+  star?: StarControl;
+}) {
   return (
     <ul className="event-tasks__rows">
       {tasks.map((task) => {
         const time = leadTime(task);
         return (
-        <li key={task.taskId}>
+        <li key={task.taskId} className="event-tasks__row">
+          {star ? (
+            <TaskStarButton
+              size={40}
+              taskTitle={task.title}
+              starred={task.starred}
+              disabled={star.busy !== null || task.status === "CANCELLED"}
+              onToggle={(next) => star.onToggle(task, next)}
+            />
+          ) : task.starred ? (
+            <TaskStarMark size={20} />
+          ) : null}
           <Link className="scene-press scene-press--card" to={`/events/${eventId}/tasks/${task.taskId}`} state={{ back }}>
             <span className="event-tasks__title">
               {time ? <span className="event-tasks__time">{time}</span> : null}

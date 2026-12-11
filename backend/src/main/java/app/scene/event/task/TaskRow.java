@@ -18,4 +18,5 @@ public record TaskRow(
     LocalDate dueDate,
     LocalTime startTime,
     LocalTime dueTime,
-    String description) {}
+    String description,
+    boolean starred) {}
