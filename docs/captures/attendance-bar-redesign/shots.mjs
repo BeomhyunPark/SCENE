@@ -99,8 +99,33 @@ console.log(tag, "all cards", JSON.stringify(allCards));
 const pool = page.locator(".event-groups__pool").first();
 await pool.scrollIntoViewIfNeeded();
 await pool.screenshot({ path: `${outDir}/${tag}-pool.png` });
+// 간단히 보기 → 부분 참석인 사람을 눌러 연 인적사항 팝업(참석 범위 막대). 수정 후에만 찍는다.
+if (tag === "after") {
+  await page.locator(".event-groups__view", { hasText: "간단히 보기" }).click();
+  await page.waitForTimeout(800);
+  console.log(tag, "simple persons", await page.locator(".event-groups__simple-person").count());
+  let who = page.locator(".event-groups__simple-person", { hasText: "박수아" });
+  if ((await who.count()) === 0) who = page.locator(".event-groups__simple-person");
+  who = who.first();
+  await who.scrollIntoViewIfNeeded();
+  await who.click();
+  await page.waitForTimeout(500);
+  await page.locator(".event-groups__person").first().screenshot({ path: `${outDir}/${tag}-person-popup.png` });
+  await page.keyboard.press("Escape");
+  await page.locator(".event-groups__view", { hasText: "조별 카드" }).click();
+  await page.waitForTimeout(600);
+}
 const poolBars = await page.locator(".event-groups__pool-card--card .event-groups__slot-bar").evaluateAll((els) => els.map((e) => +e.getBoundingClientRect().width.toFixed(2)));
 console.log(tag, "pool bar widths", JSON.stringify([...new Set(poolBars)]), poolBars.length);
+
+// 숙소 화면: 같은 참석 막대(미배정 줄). 수정 후에만.
+if (tag === "after" && scheme === "light") {
+  const rooms = await open(1440, 1000);
+  await rooms.evaluate((to) => { history.pushState({}, "", to); dispatchEvent(new PopStateEvent("popstate")); }, `/events/${EVENT}/rooms`);
+  await rooms.waitForTimeout(1500);
+  await rooms.screenshot({ path: `${outDir}/${tag}-rooms-1440.png` });
+  await rooms.context().close();
+}
 
 // 390px 휴대폰: 첫 조 카드와 막대 측정
 if (scheme === "light") {
