@@ -33,9 +33,19 @@ async function openAs(userIndex: number) {
   await screen.findByText(/^전체 \d+ · 배정 \d/, {}, WAIT);
 }
 
+/**
+ * The button is remounted as the AI one once the server says AI is available, so a button found
+ * just before that swap is no longer on the page when it is clicked. Click whichever is mounted
+ * until the window is open.
+ */
 async function openOptions(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("button", { name: /자동 편성$/ }, WAIT));
-  return screen.findByRole("dialog", { name: "자동 편성" }, WAIT);
+  await screen.findByRole("button", { name: /자동 편성$/ }, WAIT);
+  return waitFor(() => {
+    const open = screen.queryByRole("dialog", { name: "자동 편성" });
+    if (open) return open;
+    fireEvent.click(screen.getByRole("button", { name: /자동 편성$/ }));
+    return screen.getByRole("dialog", { name: "자동 편성" });
+  }, WAIT);
 }
 
 /** 1조: 94 김하늘 (여) leads; 2조: 95 김하람 (남) leads. */
