@@ -38,8 +38,9 @@ import { Palette } from "./Palette";
 import { ToolButton } from "./ToolButton";
 import { useSheetLines } from "./useSheetLines";
 import { OVERSCAN, useSheetViewport } from "./useSheetViewport";
+import { useSheetMenu } from "./useSheetMenu";
 import { breakAtCaret, clipboardCell, composing, justNow, range_, shownText, swallowNextClick } from "./sheetGridHelpers";
-import { NO_MARKS, type Cell, type CellMark, type Editing, type Freeze, type ImeKey, type Line, type Menu, type Range } from "./sheetGridTypes";
+import { NO_MARKS, type Cell, type CellMark, type Editing, type Freeze, type ImeKey, type Line, type Range } from "./sheetGridTypes";
 import "./SheetGrid.css";
 
 export type { Freeze } from "./sheetGridTypes";
@@ -144,7 +145,6 @@ export function SheetGrid({
   const [anchor, setAnchor] = useState<Cell | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [fill, setFill] = useState<Range | null>(null);
-  const [menu, setMenu] = useState<Menu>(null);
   const [notice, setNotice] = useState("");
   const [dragWidths, setDragWidths] = useState<Record<string, number>>({});
   const [dragHeights, setDragHeights] = useState<Record<string, number>>({});
@@ -234,14 +234,7 @@ export function SheetGrid({
     cell.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   });
 
-  useEffect(() => {
-    if (!menu) return;
-    const close = (event: MouseEvent) => {
-      if (!(event.target as HTMLElement).closest(".sheet-menu")) setMenu(null);
-    };
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [menu]);
+  const [menu, setMenu] = useSheetMenu();
 
   const say = useCallback((text: string) => {
     setNotice(text);
@@ -1085,7 +1078,7 @@ export function SheetGrid({
   const menuAt = useCallback((kind: "row" | "cell", r: number, c: number, event: ReactMouseEvent) => {
     event.preventDefault();
     setMenu({ kind, r, c, x: event.clientX, y: event.clientY });
-  }, []);
+  }, [setMenu]);
 
   // Frozen columns stay put at these offsets from the row numbers.
   const lefts: number[] = [];
