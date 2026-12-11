@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "../App";
@@ -157,7 +157,11 @@ describe("공지도 올리기 (C7)", () => {
     seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁", place: "식당", category: "MEAL" });
     publishAsOtherOperator(EVENT);
     await openAs(1);
+    // The block opens a popover (#1113); 공지도 올리기 is on the full page behind 자세히 쓰기.
     fireEvent.click(await screen.findByRole("link", { name: "18:00 저녁 고치기" }, WAIT));
+    const popover = await screen.findByRole("dialog", { name: "일정 고치기" }, WAIT);
+    fireEvent.click(within(popover).getByRole("link", { name: "자세히 쓰기" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "일정 고치기" })).toBeNull());
     const form = await screen.findByRole("form", { name: "일정 고치기" }, WAIT);
     fireEvent.click(within(form).getByRole("button", { name: "10분 미루기" }));
     fireEvent.click(within(form).getByRole("checkbox", { name: /공지도 올리기/ }));

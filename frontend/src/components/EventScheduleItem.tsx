@@ -2,24 +2,33 @@ import { type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import type { EventDetail } from "../api/events";
 import {
-  AUDIENCE_LABEL,
   CATEGORY_LABEL,
   SCHEDULE_CATEGORIES,
-  SCHEDULE_DESCRIPTION_MAX,
-  inputOf,
-  type ScheduleAudience,
   type ScheduleBoard,
   type ScheduleCategory,
   type ScheduleItem,
-  type ScheduleItemInput,
 } from "../api/schedule";
 import { Button } from "./Button";
-import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { Select } from "./Select";
 import { EventScreen } from "./EventScreen";
 import { NoticeChoice, ScheduleShell } from "./EventSchedule";
-import { AudienceField, DayField, FieldError, NotifyCheck, OtherChangesDialog, PlaceField, SaveButtons, TimeFields, TitleField, WriterError } from "./ScheduleItemFields";
-import { FIELD_LABEL, shift, slotMeal, useScheduleItemWriter, type Conflict, type ScheduleDraftSeed } from "./scheduleItemWriter";
+import {
+  AudienceField,
+  ConflictPanel,
+  DayField,
+  DeleteButton,
+  DeleteDialog,
+  DescriptionField,
+  FieldError,
+  NotifyCheck,
+  OtherChangesDialog,
+  PlaceField,
+  SaveButtons,
+  TimeFields,
+  TitleField,
+  WriterError,
+} from "./ScheduleItemFields";
+import { shift, slotMeal, useScheduleItemWriter, type ScheduleDraftSeed } from "./scheduleItemWriter";
 import { useScheduleBoard } from "./scheduleAccess";
 import "./EventGroups.css";
 import "./EventSchedule.css";
@@ -30,8 +39,9 @@ import { sentenceLines } from "./sentenceLines";
  * native time pickers with "10분 당기기·미루기" that move start and end together, then one
  * "저장하고 바로 공개" request (`publish: true`). Other unpublished changes come back as
  * `409 CONFIRMATION_REQUIRED` and are listed before anything is saved. A version conflict shows the
- * current value next to mine and lets the operator choose again (DEC-046). New items are mostly added from
- * the timetable's popover (ScheduleAddPopover), which shares this editor's rules and opens this page for 자세히.
+ * current value next to mine and lets the operator choose again (DEC-046). Items are mostly added and edited
+ * from the timetable's popover and items are edited in the same popover
+ * (ScheduleItemPopover), which shares this editor's rules and opens this page for 자세히 쓰기.
  */
 export function EventScheduleItem() {
   const { eventId = "", itemId = "new" } = useParams();
@@ -71,9 +81,9 @@ function ItemLoader({ event, itemId }: { event: EventDetail; itemId: string }) {
   // From the timetable: a tap or drag on free time opens this with ?start=HH:mm&end=HH:mm (#466).
   const clock = (value: string | null) => (value && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : "");
   const span = { startTime: clock(params.get("start")), endTime: clock(params.get("end")) };
-  // "자세히" from the add popover brings what was typed there.
+  // "자세히 쓰기" from the popover brings what was typed there.
   const seed = (location.state as { seed?: ScheduleDraftSeed } | null)?.seed;
-  return <ItemForm key={itemId} eventId={event.eventId} board={board.data} item={item} initialDay={day} initialSpan={span} seed={creating ? seed : undefined} />;
+  return <ItemForm key={itemId} eventId={event.eventId} board={board.data} item={item} initialDay={day} initialSpan={span} seed={seed} />;
 }
 
 
@@ -129,7 +139,7 @@ function ItemForm({
         </p>
       ) : null}
       <WriterError writer={writer} />
-      {writer.conflict ? <ConflictPanel conflict={writer.conflict} board={board} busy={busy} onUseCurrent={writer.takeCurrent} onKeepMine={writer.keepMine} /> : null}
+      <ConflictPanel writer={writer} />
       <fieldset className="event-schedule__fields" disabled={readOnly || busy}>
         <DayField writer={writer} />
         <TimeFields writer={writer} />
@@ -183,27 +193,13 @@ function ItemForm({
           </label>
         ) : null}
         <AudienceField writer={writer} />
-        <label className="event-schedule__field">
-          <span className="event-schedule__label">설명 (선택)</span>
-          <textarea
-            className="event-schedule__input event-schedule__textarea"
-            rows={3}
-            value={draft.description}
-            maxLength={SCHEDULE_DESCRIPTION_MAX}
-            onChange={(event) => update({ description: event.target.value })}
-          />
-          <FieldError writer={writer} field="description" />
-        </label>
+        <DescriptionField writer={writer} />
       </fieldset>
       {readOnly ? null : (
         <div className="event-schedule__checks">
           <NotifyCheck writer={writer} />
           {writer.offerNotice ? <NoticeChoice checked={writer.noticeDraft} onChange={writer.setNoticeDraft} /> : null}
-          {item ? (
-            <Button type="button" variant="danger-outline" size={40} disabled={busy} onClick={() => writer.setDeleting(true)}>
-              이 일정 지우기
-            </Button>
-          ) : null}
+          <DeleteButton writer={writer} />
         </div>
       )}
       {readOnly ? null : (
@@ -211,90 +207,8 @@ function ItemForm({
           <SaveButtons writer={writer} />
         </div>
       )}
-      {writer.deleting ? (
-        <ConfirmDialog
-          title="이 일정을 지울까요?"
-          onClose={() => writer.setDeleting(false)}
-          dismiss="취소"
-          actions={
-            <>
-              <DialogAction variant="secondary" disabled={busy} onClick={() => void writer.remove("save")}>
-                지우기만
-              </DialogAction>
-              <DialogAction variant="danger" disabled={busy} onClick={() => void writer.remove("publish")}>
-                지우고 바로 공개
-              </DialogAction>
-            </>
-          }
-        >
-          <p>
-            {item?.startTime} {item?.title}
-          </p>
-          <p>{sentenceLines("공개하면 참가자 화면에 \"취소됨\"으로 하루 동안 보여요. 지우기만 하면 다시 공개할 때까지 참가자에게는 그대로 보여요.")}</p>
-        </ConfirmDialog>
-      ) : null}
+      <DeleteDialog writer={writer} />
       <OtherChangesDialog writer={writer} />
     </form>
-  );
-}
-
-
-function valueText(board: ScheduleBoard, key: keyof ScheduleItemInput, input: ScheduleItemInput): string {
-  const value = input[key];
-  if (value === null || value === "") return "없음";
-  if (key === "day") return board.days.find((entry) => entry.day === value)?.dayLabel ?? `${value}일차`;
-  if (key === "category") return CATEGORY_LABEL[value as ScheduleCategory];
-  if (key === "audience") return AUDIENCE_LABEL[value as ScheduleAudience];
-  if (key === "slotId") return board.slots?.find((slot) => slot.slotId === value)?.label ?? String(value);
-  return String(value);
-}
-
-function ConflictPanel({
-  conflict,
-  board,
-  busy,
-  onUseCurrent,
-  onKeepMine,
-}: {
-  conflict: Conflict;
-  board: ScheduleBoard;
-  busy: boolean;
-  onUseCurrent: () => void;
-  onKeepMine: () => void;
-}) {
-  const current = inputOf(conflict.current);
-  const keys = (Object.keys(FIELD_LABEL) as (keyof ScheduleItemInput)[]).filter((key) => current[key] !== conflict.mine[key]);
-  return (
-    <section className="event-groups__conflict" aria-label="다른 운영자의 변경">
-      <p className="event-groups__conflict-title" role="alert">
-        {sentenceLines(`그사이 ${conflict.current.updatedByDisplayName ?? "다른 운영자"}님이 이 일정을 고쳤어요. 아무것도 저장하지 않았어요.`)}
-      </p>
-      <table className="event-schedule__compare">
-        <thead>
-          <tr>
-            <th scope="col">항목</th>
-            <th scope="col">지금 값</th>
-            <th scope="col">내 수정</th>
-          </tr>
-        </thead>
-        <tbody>
-          {keys.map((key) => (
-            <tr key={key}>
-              <th scope="row">{FIELD_LABEL[key]}</th>
-              <td>{valueText(board, key, current)}</td>
-              <td>{valueText(board, key, conflict.mine)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="event-groups__conflict-actions">
-        <Button type="button" variant="primary" size={40} disabled={busy} onClick={onKeepMine}>
-          {conflict.mode === "publish" ? "내 수정으로 저장하고 공개" : "내 수정으로 저장"}
-        </Button>
-        <Button type="button" variant="secondary" size={40} onClick={onUseCurrent}>
-          지금 값으로 다시 고치기
-        </Button>
-      </div>
-    </section>
   );
 }

@@ -1,20 +1,40 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Link } from "react-router";
-import type { ScheduleBoard } from "../api/schedule";
+import type { ScheduleBoard, ScheduleItem } from "../api/schedule";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import type { ScheduleNotice } from "./EventSchedule";
-import { AudienceField, DayField, NotifyCheck, OtherChangesDialog, PlaceField, SaveButtons, TimeFields, TitleField, WriterError } from "./ScheduleItemFields";
+import {
+  AudienceField,
+  ConflictPanel,
+  DayField,
+  DeleteButton,
+  DeleteDialog,
+  DescriptionField,
+  NotifyCheck,
+  OtherChangesDialog,
+  PlaceField,
+  SaveButtons,
+  TimeFields,
+  TitleField,
+  WriterError,
+} from "./ScheduleItemFields";
 import { useScheduleItemWriter } from "./scheduleItemWriter";
 import { CloseIcon } from "./Icon";
 import { IconButton } from "./IconButton";
 import { useWideTimetable } from "./useWideTimetable";
-import "./ScheduleAddPopover.css";
+import "./ScheduleItemPopover.css";
 
-/** Where the popover opens: beside a picked span of free time, or under the 일정 추가 button. */
-export type AddAnchor = { rect: { top: number; bottom: number; left: number; right: number }; side: "beside" | "below" };
+/** Where the popover opens: beside a block or a picked span of free time, or under the 일정 추가 button. */
+export type PopoverAnchor = { rect: { top: number; bottom: number; left: number; right: number }; side: "beside" | "below" };
 
-/** `opener`: where focus goes back on closing (Safari does not focus a clicked button). */
-export type AddRequest = { day: number; startTime: string; endTime: string; anchor: AddAnchor | null; opener?: HTMLElement | null };
+/**
+ * A new item on `day` (time filled in from the timetable, or empty), or an existing item to edit.
+ * `opener`: where focus goes back on closing (Safari does not focus a clicked button).
+ */
+export type ItemRequest = ({ kind: "add"; day: number; startTime: string; endTime: string } | { kind: "edit"; item: ScheduleItem }) & {
+  anchor: PopoverAnchor | null;
+  opener?: HTMLElement | null;
+};
 
 const GAP = 8;
 const MARGIN = 16;
@@ -26,7 +46,7 @@ function focusableIn(root: HTMLElement) {
 }
 
 /** Keeps the panel inside the window: beside the span (right, else left), or under the button. */
-function placeNear(anchor: AddAnchor, width: number, height: number): CSSProperties {
+function placeNear(anchor: PopoverAnchor, width: number, height: number): CSSProperties {
   const { innerWidth, innerHeight } = window;
   const clamp = (value: number, max: number) => Math.max(MARGIN, Math.min(value, max));
   if (anchor.side === "below") {
@@ -41,13 +61,15 @@ function placeNear(anchor: AddAnchor, width: number, height: number): CSSPropert
 }
 
 /**
- * 일정 추가 on the timetable (#1113): a popover beside the picked free time on wider screens, a sheet from
- * the bottom on phones, so the operator keeps the timetable in view. Day and time come filled in; only
- * 제목·장소·누가 볼까요 are asked, with the editor's own fields, checks and "저장하고 바로 공개"
- * (scheduleItemWriter). 분류·설명·칸 연결 are on the full page, which "자세히 쓰기" opens with what was
- * typed. Esc and a press outside close it, asking first when something was typed.
+ * 일정 추가·고치기 on the timetable (#1113): a popover beside the picked free time or the tapped block on
+ * wider screens, a sheet from the bottom on phones, so the operator keeps the timetable in view. A new
+ * item comes with day and time filled in; an item opens with its values. Only 일차·시각·제목·장소·누가 볼까요
+ * (and an item's 설명) are here, with the editor's own fields, checks, "저장하고 바로 공개" and 지우기
+ * (scheduleItemWriter). 분류·칸 연결 are on the full page, which "자세히 쓰기" opens with what was typed.
+ * Without SCHEDULE_WRITE (or on an ended event) the same popover is read-only. Esc and a press outside
+ * close it, asking first when something was typed.
  */
-export function ScheduleAddPopover({
+export function ScheduleItemPopover({
   eventId,
   board,
   request,
@@ -56,7 +78,7 @@ export function ScheduleAddPopover({
 }: {
   eventId: string;
   board: ScheduleBoard;
-  request: AddRequest;
+  request: ItemRequest;
   onClose: () => void;
   onDone: (notice: ScheduleNotice, day: number) => void;
 }) {
@@ -65,9 +87,9 @@ export function ScheduleAddPopover({
   const writer = useScheduleItemWriter({
     eventId,
     board,
-    item: null,
-    initialDay: request.day,
-    initialSpan: { startTime: request.startTime, endTime: request.endTime },
+    item: request.kind === "edit" ? request.item : null,
+    initialDay: request.kind === "edit" ? request.item.day : request.day,
+    initialSpan: request.kind === "add" ? { startTime: request.startTime, endTime: request.endTime } : undefined,
     onDone,
   });
   const [discarding, setDiscarding] = useState(false);
@@ -102,10 +124,10 @@ export function ScheduleAddPopover({
   useEffect(() => {
     const previouslyFocused = request.opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const panel = panelRef.current;
-    (panel?.querySelector<HTMLElement>("[data-autofocus]") ?? panel)?.focus();
+    (panel?.querySelector<HTMLElement>("[data-autofocus]:not(:disabled)") ?? panel)?.focus();
     function onKey(event: KeyboardEvent) {
       const { writer: current, discarding: asking } = state.current;
-      if (asking || current.confirming || !panel) return;
+      if (asking || current.confirming || current.deleting || !panel) return;
       if (event.key === "Escape") {
         event.preventDefault();
         requestCloseRef.current();
@@ -137,10 +159,15 @@ export function ScheduleAddPopover({
     event.preventDefault();
   }
 
-  const { draft } = writer;
+  const { draft, readOnly, item } = writer;
+  const editing = item !== null;
+  const heading = !editing ? "일정 추가" : readOnly ? "일정 보기" : "일정 고치기";
   const detailQuery = new URLSearchParams({ day: String(draft.day) });
   if (draft.startTime) detailQuery.set("start", draft.startTime);
   if (draft.endTime) detailQuery.set("end", draft.endTime);
+  const detailHref = item ? `/events/${eventId}/schedule/${item.itemId}` : `/events/${eventId}/schedule/new?${detailQuery.toString()}`;
+  const { title, place: placeText, audience, description, day, startTime, endTime } = draft;
+  const seed = readOnly ? undefined : { title, place: placeText, audience, description, day, startTime, endTime };
   const sheet = !wide;
   return (
     <div className={`schedule-add${sheet ? " schedule-add--sheet" : ""}`}>
@@ -156,32 +183,35 @@ export function ScheduleAddPopover({
       >
         <div className="schedule-add__head">
           <h2 id={titleId} className="schedule-add__title">
-            일정 추가
+            {heading}
           </h2>
           <IconButton label="닫기" icon={<CloseIcon />} variant="tertiary" onClick={() => requestClose()} />
         </div>
-        <form className="schedule-add__form" onSubmit={onSubmit} aria-label="일정 추가" noValidate>
+        <form className="schedule-add__form" onSubmit={onSubmit} aria-label={heading} noValidate>
           <WriterError writer={writer} />
-          <fieldset className="event-schedule__fields" disabled={writer.busy}>
+          <ConflictPanel writer={writer} />
+          <fieldset className="event-schedule__fields" disabled={readOnly || writer.busy}>
             <DayField writer={writer} />
             <TimeFields writer={writer} />
             <TitleField writer={writer} autoFocus />
             <PlaceField writer={writer} />
             <AudienceField writer={writer} />
+            {/* An item's 설명 stays in view: STAFF read 담당자·준비물 there (C8). */}
+            {editing && (description || !readOnly) ? <DescriptionField writer={writer} /> : null}
           </fieldset>
-          <NotifyCheck writer={writer} />
+          {readOnly ? null : <NotifyCheck writer={writer} />}
           <div className="schedule-add__actions">
-            <SaveButtons writer={writer} />
-            <Link
-              className="event-schedule__link scene-press scene-press--text schedule-add__detail"
-              to={`/events/${eventId}/schedule/new?${detailQuery.toString()}`}
-              state={{ seed: { title: draft.title, place: draft.place, audience: draft.audience } }}
-            >
-              자세히 쓰기
-            </Link>
+            {readOnly ? null : <SaveButtons writer={writer} />}
+            <div className="schedule-add__links">
+              <Link className="event-schedule__link scene-press scene-press--text" to={detailHref} state={seed ? { seed } : undefined}>
+                {readOnly ? "자세히 보기" : "자세히 쓰기"}
+              </Link>
+              {readOnly ? null : <DeleteButton writer={writer} />}
+            </div>
           </div>
         </form>
       </div>
+      <DeleteDialog writer={writer} />
       <OtherChangesDialog writer={writer} />
       {discarding ? (
         <ConfirmDialog

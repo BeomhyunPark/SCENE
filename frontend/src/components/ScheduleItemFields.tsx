@@ -1,9 +1,22 @@
 import { useId } from "react";
-import { AUDIENCE_LABEL, SCHEDULE_PLACE_MAX, SCHEDULE_TITLE_MAX, changeCount, changeLineOf, type ScheduleItemInput } from "../api/schedule";
+import {
+  AUDIENCE_LABEL,
+  CATEGORY_LABEL,
+  SCHEDULE_DESCRIPTION_MAX,
+  SCHEDULE_PLACE_MAX,
+  SCHEDULE_TITLE_MAX,
+  changeCount,
+  changeLineOf,
+  inputOf,
+  type ScheduleAudience,
+  type ScheduleBoard,
+  type ScheduleCategory,
+  type ScheduleItemInput,
+} from "../api/schedule";
 import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { ChangeGroup } from "./EventSchedule";
-import type { ScheduleItemWriter } from "./scheduleItemWriter";
+import { FIELD_LABEL, type ScheduleItemWriter } from "./scheduleItemWriter";
 import { sentenceLines } from "./sentenceLines";
 
 /** The 일정 fields shared by the item page and the add popover (#1113), each bound to one writer. */
@@ -173,3 +186,106 @@ export function OtherChangesDialog({ writer }: { writer: ScheduleItemWriter }) {
   );
 }
 
+
+function valueText(board: ScheduleBoard, key: keyof ScheduleItemInput, input: ScheduleItemInput): string {
+  const value = input[key];
+  if (value === null || value === "") return "없음";
+  if (key === "day") return board.days.find((entry) => entry.day === value)?.dayLabel ?? `${value}일차`;
+  if (key === "category") return CATEGORY_LABEL[value as ScheduleCategory];
+  if (key === "audience") return AUDIENCE_LABEL[value as ScheduleAudience];
+  if (key === "slotId") return board.slots?.find((slot) => slot.slotId === value)?.label ?? String(value);
+  return String(value);
+}
+
+/** A version conflict (DEC-046): the current value next to mine, then the operator chooses again. */
+export function ConflictPanel({ writer }: { writer: ScheduleItemWriter }) {
+  const { conflict, board, busy } = writer;
+  if (!conflict) return null;
+  const current = inputOf(conflict.current);
+  const keys = (Object.keys(FIELD_LABEL) as (keyof ScheduleItemInput)[]).filter((key) => current[key] !== conflict.mine[key]);
+  return (
+    <section className="event-groups__conflict" aria-label="다른 운영자의 변경">
+      <p className="event-groups__conflict-title" role="alert">
+        {sentenceLines(`그사이 ${conflict.current.updatedByDisplayName ?? "다른 운영자"}님이 이 일정을 고쳤어요. 아무것도 저장하지 않았어요.`)}
+      </p>
+      <table className="event-schedule__compare">
+        <thead>
+          <tr>
+            <th scope="col">항목</th>
+            <th scope="col">지금 값</th>
+            <th scope="col">내 수정</th>
+          </tr>
+        </thead>
+        <tbody>
+          {keys.map((key) => (
+            <tr key={key}>
+              <th scope="row">{FIELD_LABEL[key]}</th>
+              <td>{valueText(board, key, current)}</td>
+              <td>{valueText(board, key, conflict.mine)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="event-groups__conflict-actions">
+        <Button type="button" variant="primary" size={40} disabled={busy} onClick={writer.keepMine}>
+          {conflict.mode === "publish" ? "내 수정으로 저장하고 공개" : "내 수정으로 저장"}
+        </Button>
+        <Button type="button" variant="secondary" size={40} onClick={writer.takeCurrent}>
+          지금 값으로 다시 고치기
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+export function DescriptionField({ writer }: { writer: ScheduleItemWriter }) {
+  return (
+    <label className="event-schedule__field">
+      <span className="event-schedule__label">설명 (선택)</span>
+      <textarea
+        className="event-schedule__input event-schedule__textarea"
+        rows={3}
+        value={writer.draft.description}
+        maxLength={SCHEDULE_DESCRIPTION_MAX}
+        onChange={(event) => writer.update({ description: event.target.value })}
+      />
+      <FieldError writer={writer} field="description" />
+    </label>
+  );
+}
+
+export function DeleteButton({ writer }: { writer: ScheduleItemWriter }) {
+  if (!writer.item) return null;
+  return (
+    <Button type="button" variant="danger-outline" size={40} disabled={writer.busy} onClick={() => writer.setDeleting(true)}>
+      이 일정 지우기
+    </Button>
+  );
+}
+
+export function DeleteDialog({ writer }: { writer: ScheduleItemWriter }) {
+  const { item, busy } = writer;
+  if (!writer.deleting || !item) return null;
+  return (
+    <ConfirmDialog
+      title="이 일정을 지울까요?"
+      onClose={() => writer.setDeleting(false)}
+      dismiss="취소"
+      actions={
+        <>
+          <DialogAction variant="secondary" disabled={busy} onClick={() => void writer.remove("save")}>
+            지우기만
+          </DialogAction>
+          <DialogAction variant="danger" disabled={busy} onClick={() => void writer.remove("publish")}>
+            지우고 바로 공개
+          </DialogAction>
+        </>
+      }
+    >
+      <p>
+        {item.startTime} {item.title}
+      </p>
+      <p>{sentenceLines('공개하면 참가자 화면에 "취소됨"으로 하루 동안 보여요. 지우기만 하면 다시 공개할 때까지 참가자에게는 그대로 보여요.')}</p>
+    </ConfirmDialog>
+  );
+}

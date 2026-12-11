@@ -104,8 +104,8 @@ export const FIELD_LABEL: Record<keyof ScheduleItemInput, string> = {
   slotId: "칸",
 };
 
-/** What a new item starts with besides day and time ("자세히" from the add popover carries what was typed). */
-export type ScheduleDraftSeed = Partial<Pick<Draft, "title" | "place" | "description" | "category" | "audience">>;
+/** What the draft starts with over the item's values: "자세히 쓰기" in the popover carries what was typed. */
+export type ScheduleDraftSeed = Partial<Pick<Draft, "day" | "startTime" | "endTime" | "title" | "place" | "description" | "category" | "audience">>;
 
 /**
  * The editor's rules in one place (C4): the draft, the length and time checks, "저장하고 바로 공개" /
@@ -154,8 +154,7 @@ export function useScheduleItemWriter({
   // A new item picked on the timetable starts with that time filled in (still a change to save).
   const [initialDraft] = useState<Draft>(() => {
     const start = draftOf(baseline.input);
-    if (!creating) return start;
-    const withSpan = initialSpan?.startTime ? { ...start, startTime: initialSpan.startTime, endTime: initialSpan.endTime } : start;
+    const withSpan = creating && initialSpan?.startTime ? { ...start, startTime: initialSpan.startTime, endTime: initialSpan.endTime } : start;
     return { ...withSpan, ...seed };
   });
   const [draft, setDraft] = useState<Draft>(initialDraft);

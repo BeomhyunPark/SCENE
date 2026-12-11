@@ -45,8 +45,18 @@ function board() {
   return readScheduleBoard(EVENT, OWNER) as { publication: { hasUnpublishedChanges: boolean } };
 }
 
+/** A tap on the block opens it in the popover (#1113). */
 async function editItem(rowName: RegExp) {
   fireEvent.click(await screen.findByRole("link", { name: rowName }, WAIT));
+  const dialog = await screen.findByRole("dialog", { name: "일정 고치기" }, WAIT);
+  return within(dialog).getByRole("form", { name: "일정 고치기" });
+}
+
+/** The full page, through the popover's 자세히 쓰기: 10분 당기기·미루기, 분류, 칸 연결. */
+async function editPage(rowName: RegExp) {
+  const popover = await editItem(rowName);
+  fireEvent.click(within(popover).getByRole("link", { name: "자세히 쓰기" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "일정 고치기" })).toBeNull());
   return screen.findByRole("form", { name: "일정 고치기" }, WAIT);
 }
 
@@ -100,7 +110,7 @@ describe("operator schedule (C4)", () => {
     seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁", place: "식당", category: "MEAL" });
     publishAsOtherOperator(EVENT);
     await openAs(1);
-    const form = await editItem(/18:00 저녁 고치기/);
+    const form = await editPage(/18:00 저녁 고치기/);
     fireEvent.click(within(form).getByRole("button", { name: "10분 미루기" }));
     expect(within(form).getByLabelText("시작")).toHaveValue("18:10");
     expect(within(form).getByLabelText("끝 (선택)")).toHaveValue("19:10");
@@ -140,7 +150,7 @@ describe("operator schedule (C4)", () => {
     period();
     seedScheduleItem(EVENT, { day: 1, startTime: "18:00", title: "저녁", category: "MEAL" });
     await openAs(0);
-    const form = await editItem(/18:00 저녁 고치기/);
+    const form = await editPage(/18:00 저녁 고치기/);
     const bar = form.querySelector(".event-schedule__actions") as HTMLElement;
     expect(within(bar).getByRole("button", { name: "저장하고 바로 공개" })).toBeInTheDocument();
     expect(within(bar).getByRole("button", { name: "저장만" })).toBeInTheDocument();
@@ -164,7 +174,8 @@ describe("operator schedule (C4)", () => {
     expect(within(row).getByText("본관 식당")).toBeInTheDocument();
     fireEvent.click(within(panel).getByRole("button", { name: "내 수정으로 저장" }));
     expect(await screen.findByText(/저장했어요\. 아직 참가자에게 보이지 않아요/, {}, WAIT)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "18:00 저녁 고치기" })).toHaveTextContent("본관 식당");
+    // The popover closes and the board is read again.
+    await waitFor(() => expect(screen.getByRole("link", { name: "18:00 저녁 고치기" })).toHaveTextContent("본관 식당"));
   });
 
   it("keeps a slot another item has out of reach", async () => {
@@ -172,7 +183,7 @@ describe("operator schedule (C4)", () => {
     seedScheduleItem(EVENT, { day: 1, startTime: "18:00", title: "저녁", category: "MEAL", slotId: "opt_d1_dinner" });
     seedScheduleItem(EVENT, { day: 1, startTime: "18:30", title: "간식", category: "MEAL" });
     await openAs(0);
-    const form = await editItem(/18:30 간식 고치기/);
+    const form = await editPage(/18:30 간식 고치기/);
     const slot = within(form).getByLabelText(/식사 칸 연결/);
     fireEvent.click(slot);
     const option = screen.getByRole("option", { name: /저녁 · 다른 일정에 연결됨/ });
@@ -268,9 +279,17 @@ describe("operator schedule (C4)", () => {
     const row = await screen.findByRole("link", { name: "13:00 본당 세팅 보기" }, WAIT);
     expect(within(row).getByText("운영진만")).toBeInTheDocument();
     fireEvent.click(row);
+    // The same popover, read-only, with the 설명.
+    const dialog = await screen.findByRole("dialog", { name: "일정 보기" }, WAIT);
+    expect(within(dialog).getByDisplayValue("담당 김하늘 · 준비물 앰프, 멀티탭")).toBeDisabled();
+    expect(within(dialog).getByLabelText("제목")).toBeDisabled();
+    expect(within(dialog).queryByRole("button", { name: "저장하고 바로 공개" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "이 일정 지우기" })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "자세히 보기" })).toHaveAttribute("href", expect.stringMatching(/\/schedule\/[^/]+$/));
+    fireEvent.click(within(dialog).getByRole("link", { name: "자세히 보기" }));
     expect(await screen.findByRole("heading", { name: "일정 보기" }, WAIT)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByDisplayValue("담당 김하늘 · 준비물 앰프, 멀티탭")).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "저장하고 바로 공개" })).not.toBeInTheDocument();
   });
 
   it("is read-only on an ended event", async () => {
@@ -406,7 +425,7 @@ describe("adding from the timetable (#466)", () => {
 });
 
 
-describe("adding in a popover (#1113)", () => {
+describe("adding and editing in a popover (#1113)", () => {
   async function openAdd() {
     period();
     await openAs(0);
@@ -494,6 +513,66 @@ describe("adding in a popover (#1113)", () => {
     expect(screen.queryByRole("dialog", { name: "다른 미공개 변경 1건도 함께 공개돼요" })).toBeNull();
     expect(screen.getByRole("dialog", { name: "일정 추가" })).toBeInTheDocument();
     expect(participantView().items).toHaveLength(0);
+  });
+  it("opens an item beside its block with its values, saves the change and closes", async () => {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁", place: "식당", category: "MEAL", description: "메뉴 비빔밥" });
+    await openAs(0);
+    const form = await editItem(/18:00 저녁 고치기/);
+    expect(within(form).getByLabelText("시작")).toHaveValue("18:00");
+    expect(within(form).getByLabelText("제목")).toHaveValue("저녁");
+    expect(within(form).getByLabelText("설명 (선택)")).toHaveValue("메뉴 비빔밥");
+    fireEvent.change(within(form).getByLabelText("장소 (선택)"), { target: { value: "본관 식당" } });
+    fireEvent.click(within(form).getByRole("button", { name: "저장만" }));
+    expect(await screen.findByText(/저장했어요\. 아직 참가자에게 보이지 않아요/, {}, WAIT)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "일정 고치기" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("link", { name: "18:00 저녁 고치기" })).toHaveTextContent("본관 식당"));
+  });
+
+  it("deletes from the popover after one question", async () => {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "15:00", title: "산책" });
+    await openAs(0);
+    const form = await editItem(/15:00 산책 고치기/);
+    fireEvent.click(within(form).getByRole("button", { name: "이 일정 지우기" }));
+    const ask = await screen.findByRole("dialog", { name: "이 일정을 지울까요?" });
+    // Esc closes the question only.
+    fireEvent.keyDown(ask, { key: "Escape" });
+    expect(screen.getByRole("dialog", { name: "일정 고치기" })).toBeInTheDocument();
+    fireEvent.click(within(form).getByRole("button", { name: "이 일정 지우기" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "이 일정을 지울까요?" })).getByRole("button", { name: "지우기만" }));
+    expect(await screen.findByText(/지웠어요\./, {}, WAIT)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "일정 고치기" })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("link", { name: "15:00 산책 고치기" })).toBeNull());
+  });
+
+  it("carries what was changed to the item's page for 자세히 쓰기, and the page address still opens directly", async () => {
+    period();
+    const id = seedScheduleItem(EVENT, { day: 1, startTime: "18:00", title: "저녁", category: "MEAL" });
+    await openAs(0);
+    const form = await editItem(/18:00 저녁 고치기/);
+    fireEvent.change(within(form).getByLabelText("제목"), { target: { value: "저녁 식사" } });
+    fireEvent.click(within(form).getByRole("link", { name: "자세히 쓰기" }));
+    const page = await screen.findByRole("form", { name: "일정 고치기" }, WAIT);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(within(page).getByLabelText("제목")).toHaveValue("저녁 식사");
+    expect(within(page).getByLabelText("분류")).toBeInTheDocument();
+    cleanup();
+
+    await openAs(0, `/events/${EVENT}/schedule/${id}`);
+    const direct = await screen.findByRole("form", { name: "일정 고치기" }, WAIT);
+    expect(within(direct).getByLabelText("제목")).toHaveValue("저녁");
+  });
+
+  it("does not open the popover when the press moved (a drag on the block)", async () => {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", title: "저녁" });
+    await openAs(0);
+    const row = await screen.findByRole("link", { name: "18:00 저녁 고치기" }, WAIT);
+    fireEvent.pointerDown(row, { clientX: 10, clientY: 10 });
+    fireEvent.click(row, { clientX: 10, clientY: 60 });
+    expect(screen.queryByRole("dialog", { name: "일정 고치기" })).toBeNull();
+    expect(screen.getByRole("link", { name: "18:00 저녁 고치기" })).toBeInTheDocument();
   });
 });
 

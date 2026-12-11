@@ -1,4 +1,4 @@
-/* 일정 추가 팝오버 (#1113): beside the picked time on wider screens, a sheet from the bottom on phones.
+/* 일정 추가·고치기 팝오버 (#1113): beside the picked time on wider screens, a sheet from the bottom on phones.
    Above the bottom bar (12), below dialogs (20) so "다른 미공개 변경"·"버릴까요?" open over it. */
 .schedule-add {
   position: fixed;
@@ -49,14 +49,34 @@
   gap: 14px;
 }
 
+/* The buttons stay in reach while a long item scrolls inside the panel. */
 .schedule-add__actions {
+  position: sticky;
+  bottom: -20px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  margin: 0 -20px -20px;
+  padding: 12px 20px 20px;
+  border-top: 1px solid var(--color-border-default);
+  background: var(--color-bg-surface);
 }
 
-.schedule-add__detail {
-  align-self: center;
+.schedule-add--sheet .schedule-add__actions {
+  bottom: calc(-20px - env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  margin-bottom: calc(-20px - env(safe-area-inset-bottom, 0px));
+}
+
+.schedule-add__links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.schedule-add__links:has(> :only-child) {
+  justify-content: center;
 }
 
 /* Phones: dim the page and raise a sheet from the bottom. */
