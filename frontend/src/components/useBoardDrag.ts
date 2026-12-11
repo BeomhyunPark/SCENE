@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { DropTarget } from "./groupDrop";
 
 /**
@@ -13,6 +13,11 @@ import type { DropTarget } from "./groupDrop";
  * - `data-drop="pool"`: the 미배정 area (unassign).
  * - `data-drop="page"` + `data-dir="-1|1"`: the edge zones shown while dragging; holding there turns the page.
  * Escape cancels. A drag never fires the click it started on.
+ *
+ * `ghostRef` (#1169): a board that attaches it to its ghost gets the ghost moved straight in the DOM, and `drag`
+ * changes only when a drag starts or ends or when what lies under the pointer (`over`) changes. Without it every
+ * pointer move sets `drag` (the 차량 screen still draws the ghost from `drag.x`/`drag.y`). On 300 people a full
+ * board render per pointer move was about 80 ms.
  */
 export type DragItem =
   | { kind: "people"; ids: string[]; label: string }
@@ -21,6 +26,33 @@ export type DragItem =
 export type DragOver = DropTarget | { kind: "group-slot"; beforeGroupId: string | null } | { kind: "page"; dir: -1 | 1 } | null;
 
 export type DragState = { item: DragItem; x: number; y: number; over: DragOver };
+
+function sameOver(a: DragOver, b: DragOver): boolean {
+  if (a === null || b === null) return a === b;
+  if (a.kind !== b.kind) return false;
+  if (a.kind === "group" && b.kind === "group") return a.groupId === b.groupId && a.beforeId === b.beforeId;
+  if (a.kind === "group-slot" && b.kind === "group-slot") return a.beforeGroupId === b.beforeGroupId;
+  if (a.kind === "page" && b.kind === "page") return a.dir === b.dir;
+  return true;
+}
+
+function place(ghost: HTMLElement, x: number, y: number) {
+  ghost.style.left = `${x}px`;
+  ghost.style.top = `${y}px`;
+}
+
+/**
+ * A callback that keeps one identity for the life of the component and always runs the latest `handler`, so a
+ * memoized card does not render again just because its parent made a new closure. Only for event handlers: it
+ * must not be called while rendering.
+ */
+export function useStableHandler<Args extends unknown[], Result>(handler: (...args: Args) => Result): (...args: Args) => Result {
+  const latest = useRef(handler);
+  useLayoutEffect(() => {
+    latest.current = handler;
+  });
+  return useCallback((...args: Args) => latest.current(...args), []);
+}
 
 const THRESHOLD = 6;
 const PAGE_HOLD_MS = 550;
@@ -42,8 +74,15 @@ export function useBoardDrag({
   });
   const cleanup = useRef<(() => void) | null>(null);
   useEffect(() => () => cleanup.current?.(), []);
+  /** Where the pointer is now and the ghost element, when the board attached `ghostRef`. */
+  const pointerAt = useRef({ x: 0, y: 0 });
+  const ghost = useRef<HTMLElement | null>(null);
+  const ghostRef = useCallback((node: HTMLElement | null) => {
+    ghost.current = node;
+    if (node) place(node, pointerAt.current.x, pointerAt.current.y);
+  }, []);
 
-  function start(event: ReactPointerEvent<HTMLElement>, item: DragItem, fromGrip: boolean) {
+  const start = useCallback((event: ReactPointerEvent<HTMLElement>, item: DragItem, fromGrip: boolean) => {
     if (event.button !== 0 || cleanup.current) return;
     if (event.pointerType !== "mouse" && !fromGrip) return;
     if (!fromGrip && (event.target as HTMLElement).closest("button, input, select, textarea, a")) return;
@@ -58,6 +97,8 @@ export function useBoardDrag({
     let pageTimer: number | null = null;
     let pageDir: -1 | 1 | null = null;
     let scrollTimer: number | null = null;
+    /** Whether `drag` has been set for this drag yet. */
+    let shown = false;
 
     const clearPage = () => {
       if (pageTimer !== null) window.clearTimeout(pageTimer);
@@ -116,10 +157,17 @@ export function useBoardDrag({
         scrollLoop();
       }
       pointer.preventDefault();
-      over = locate(pointer.clientX, pointer.clientY);
+      const next = locate(pointer.clientX, pointer.clientY);
+      const changed = !shown || !sameOver(over, next);
+      over = next;
       if (over?.kind === "page") holdPage(over.dir);
       else clearPage();
-      setDrag({ item, x: pointer.clientX, y: pointer.clientY, over });
+      pointerAt.current = { x: pointer.clientX, y: pointer.clientY };
+      if (ghost.current) place(ghost.current, pointer.clientX, pointer.clientY);
+      if (changed || !ghost.current) {
+        shown = true;
+        setDrag({ item, x: pointer.clientX, y: pointer.clientY, over });
+      }
     };
 
     const swallowClick = (click: MouseEvent) => {
@@ -173,7 +221,7 @@ export function useBoardDrag({
     window.addEventListener("pointercancel", cancel);
     window.addEventListener("keydown", key);
     cleanup.current = stop;
-  }
+  }, []);
 
-  return { drag, start };
+  return { drag, start, ghostRef };
 }
