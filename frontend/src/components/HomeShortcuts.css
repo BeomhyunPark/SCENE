@@ -1,0 +1,94 @@
+/* 바로가기 (#1118): one row of outline chips, the QR 스캔 control's look (EventField.css .event-field__scan-open). */
+.home-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.home-shortcuts__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-shortcuts__chip,
+.home-shortcuts__add {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--scene-control-height);
+  padding: 0 14px;
+  border: 1px solid var(--color-border-button);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 1px 2px var(--color-shadow-button);
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.home-shortcuts__add {
+  color: var(--color-text-secondary);
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.home-shortcuts__icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.home-shortcuts__edit {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-brand);
+  font: var(--scene-label-s);
+  cursor: pointer;
+}
+
+.home-shortcuts__chip:focus-visible,
+.home-shortcuts__add:focus-visible,
+.home-shortcuts__edit:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.home-shortcuts__limit {
+  margin: 0 0 12px;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.home-shortcuts__options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-shortcuts__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  cursor: pointer;
+}
+
+.home-shortcuts__option:has(input:disabled) {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
