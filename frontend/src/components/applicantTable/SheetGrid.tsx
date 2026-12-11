@@ -36,6 +36,7 @@ import { HeaderCell } from "./HeaderCell";
 import { SheetMenu } from "./SheetMenu";
 import { FreezeMenu } from "./FreezeMenu";
 import { Palette } from "./Palette";
+import { ToolButton } from "./ToolButton";
 import { breakAtCaret, clipboardCell, composing, justNow, range_, shownText, swallowNextClick } from "./sheetGridHelpers";
 import { NO_MARKS, type Cell, type CellMark, type Editing, type Freeze, type ImeKey, type Line, type Menu, type Range } from "./sheetGridTypes";
 import "./SheetGrid.css";
@@ -1524,34 +1525,5 @@ export function SheetGrid({
         {sentenceLines(shownNotice)}
       </p>
     </div>
-  );
-}
-
-function ToolButton({
-  label,
-  pressed,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string;
-  pressed?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      className="sheet-toolbar__button"
-      aria-label={label}
-      title={label}
-      aria-pressed={pressed}
-      disabled={disabled}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onClick}
-    >
-      {children}
-    </button>
   );
 }
