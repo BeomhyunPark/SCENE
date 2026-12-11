@@ -1,11 +1,21 @@
 package app.scene.event.room;
 
+import static app.scene.common.web.RequestBodies.field;
+import static app.scene.common.web.RequestBodies.flag;
+import static app.scene.common.web.RequestBodies.invalid;
+import static app.scene.common.web.RequestBodies.requiredBoardVersion;
+import static app.scene.common.web.RequestBodies.requiredName;
+import static app.scene.common.web.RequestBodies.requiredVersion;
+import static app.scene.common.web.RequestBodies.resetScope;
+import static app.scene.common.web.RequestBodies.uuidList;
+
 import app.scene.common.audit.AuditActions;
 import app.scene.common.audit.AuditLogRepository;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
+import app.scene.common.web.RequestBodies;
 import app.scene.event.checkin.PlacementReveal;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
@@ -51,7 +61,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -294,7 +303,7 @@ public class RoomService {
     if (body == null || !body.isObject()) {
       throw invalid("name");
     }
-    String name = requiredName(body.get("name"));
+    String name = requiredName(body.get("name"), NAME_MAX);
     String note = body.has("locationNote") ? locationNote(body.get("locationNote")) : null;
     Integer capacity = body.has("capacity") ? capacity(body.get("capacity")) : null;
     String gender = body.has("genderOptionId") ? genderOptionId(spaceId, eventId, body) : null;
@@ -323,7 +332,7 @@ public class RoomService {
     if (body == null || !body.isObject()) {
       throw invalid("expectedVersion");
     }
-    String name = body.has("name") ? requiredName(body.get("name")) : null;
+    String name = body.has("name") ? requiredName(body.get("name"), NAME_MAX) : null;
     boolean noteGiven = body.has("locationNote");
     String note = noteGiven ? locationNote(body.get("locationNote")) : null;
     boolean capacityGiven = body.has("capacity");
@@ -823,11 +832,10 @@ public class RoomService {
   public PublishResult publish(UUID actorId, UUID eventId, JsonNode body) {
     UUID spaceId = openForWrite(actorId, eventId);
     long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
-    boolean confirmUnassigned = optionalFlag(field(body, "confirmUnassigned"), "confirmUnassigned");
-    boolean confirmNotLodging = optionalFlag(field(body, "confirmNotLodging"), "confirmNotLodging");
+    boolean confirmUnassigned = flag(field(body, "confirmUnassigned"), "confirmUnassigned");
+    boolean confirmNotLodging = flag(field(body, "confirmNotLodging"), "confirmNotLodging");
     JsonNode notifyNode = field(body, "notify");
-    boolean notify =
-        notifyNode == null || notifyNode.isNull() || optionalFlag(notifyNode, "notify");
+    boolean notify = notifyNode == null || notifyNode.isNull() || flag(notifyNode, "notify");
     lockWritable(spaceId, eventId);
 
     long boardVersion = rooms.boardVersion(spaceId, eventId);
@@ -1329,18 +1337,6 @@ public class RoomService {
     return text == null ? null : json.readTree(text);
   }
 
-  private static String requiredName(JsonNode node) {
-    if (node == null || !node.isString()) {
-      throw invalid("name");
-    }
-    String name = node.asString().strip();
-    int length = name.codePointCount(0, name.length());
-    if (length < 1 || length > NAME_MAX) {
-      throw invalid("name");
-    }
-    return name;
-  }
-
   /** Plain text of 0–100 characters; blank is stored as null. */
   private static String locationNote(JsonNode node) {
     if (node == null || node.isNull()) {
@@ -1391,125 +1387,11 @@ public class RoomService {
     throw invalid("genderOptionId");
   }
 
-  private static int requiredVersion(JsonNode node) {
-    if (node == null || !node.isIntegralNumber() || !node.canConvertToInt() || node.asInt() < 0) {
-      throw invalid("expectedVersion");
-    }
-    return node.asInt();
-  }
-
-  private static int requiredVersion(String value) {
-    if (value == null || !value.matches("[0-9]{1,9}")) {
-      throw invalid("expectedVersion");
-    }
-    return Integer.parseInt(value);
-  }
-
-  private static long requiredBoardVersion(JsonNode node) {
-    if (node == null || !node.isIntegralNumber() || !node.canConvertToLong() || node.asLong() < 0) {
-      throw invalid("expectedBoardVersion");
-    }
-    return node.asLong();
-  }
-
-  /** {@code PEOPLE} → false, {@code ALL} → true. */
-  private static boolean resetScope(JsonNode node) {
-    if (node != null && node.isString()) {
-      switch (node.asString()) {
-        case "PEOPLE" -> {
-          return false;
-        }
-        case "ALL" -> {
-          return true;
-        }
-        default -> {}
-      }
-    }
-    throw invalid("scope");
-  }
-
-  private static boolean optionalFlag(JsonNode node, String fieldName) {
-    if (node == null || node.isNull()) {
-      return false;
-    }
-    if (!node.isBoolean()) {
-      throw invalid(fieldName);
-    }
-    return node.asBoolean();
-  }
-
-  private static List<UUID> uuidList(JsonNode node, String fieldName) {
-    if (node == null || !node.isArray()) {
-      throw invalid(fieldName);
-    }
-    List<UUID> out = new ArrayList<>();
-    for (JsonNode item : node) {
-      UUID id = uuid(item);
-      if (id == null) {
-        throw invalid(fieldName);
-      }
-      out.add(id);
-    }
-    return out;
-  }
-
   private static List<Change> changes(JsonNode body) {
-    JsonNode node = field(body, "changes");
-    if (node == null || !node.isArray() || node.isEmpty() || node.size() > CHANGES_MAX) {
-      throw invalid("changes");
-    }
-    List<Change> out = new ArrayList<>();
-    Set<UUID> seen = new LinkedHashSet<>();
-    for (JsonNode item : node) {
-      // January has one room for the whole event; per-night rows open with G6.
-      if (!item.isObject()
-          || !item.has("fromRoomId")
-          || !item.has("toRoomId")
-          || item.has("night")) {
-        throw invalid("changes");
-      }
-      UUID participantId = uuid(item.get("participantId"));
-      if (participantId == null || !seen.add(participantId)) {
-        throw invalid("changes");
-      }
-      out.add(
-          new Change(
-              participantId,
-              nullableUuid(item.get("fromRoomId")),
-              nullableUuid(item.get("toRoomId"))));
-    }
-    return out;
-  }
-
-  private static UUID nullableUuid(JsonNode node) {
-    if (node.isNull()) {
-      return null;
-    }
-    UUID id = uuid(node);
-    if (id == null) {
-      throw invalid("changes");
-    }
-    return id;
-  }
-
-  private static UUID uuid(JsonNode node) {
-    if (node == null || !node.isString()) {
-      return null;
-    }
-    try {
-      UUID id = UUID.fromString(node.asString());
-      return id.toString().equalsIgnoreCase(node.asString()) ? id : null;
-    } catch (IllegalArgumentException malformed) {
-      return null;
-    }
-  }
-
-  private static JsonNode field(JsonNode body, String name) {
-    return body == null || !body.isObject() ? null : body.get(name);
-  }
-
-  private static SceneException invalid(String fieldName) {
-    return new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", fieldName));
+    // January has one room for the whole event; per-night rows open with G6.
+    return RequestBodies.changes(body, CHANGES_MAX, "fromRoomId", "toRoomId", "night").stream()
+        .map(m -> new Change(m.participantId(), m.from(), m.to()))
+        .toList();
   }
 
   private record Change(UUID participantId, UUID fromRoomId, UUID toRoomId) {}
