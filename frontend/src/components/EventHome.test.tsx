@@ -86,8 +86,9 @@ describe("event home dashboard", () => {
     expect(screen.queryByText("필요한 업무부터 시작해 보세요.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "다른 기능 시작" })).not.toBeInTheDocument();
 
-    // No second set of shortcut cards: each area is reached once, from the strip (#485).
-    expect(screen.queryByRole("navigation", { name: "바로가기" })).not.toBeInTheDocument();
+    // No second set of fixed shortcut cards: each area is reached once, from the strip (#485). The 바로가기
+    // row (#1118) holds only what this operator picked, so it starts with no links.
+    expect(within(screen.getByRole("navigation", { name: "바로가기" })).queryByRole("link")).not.toBeInTheDocument();
     // The sidebar always has 준비 업무 too (#517), so count inside the page body.
     expect(within(screen.getByRole("main")).getAllByRole("link", { name: /^준비 업무/ })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "모두 보기" })).toHaveAttribute("href", `/events/${EVENT}/notices`);

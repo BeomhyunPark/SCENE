@@ -1,18 +1,24 @@
-import events from "../assets/event-nav/events.svg";
+import calendarStar from "../assets/event-nav/calendar-star.svg";
+import house from "../assets/event-nav/house.svg";
 import bell from "../assets/event-nav/bell.svg";
-import note from "../assets/event-nav/note.svg";
+import forkKnife from "../assets/event-nav/fork-knife.svg";
 import clipboard from "../assets/event-nav/clipboard.svg";
 import envelope from "../assets/event-nav/envelope.svg";
+import megaphone from "../assets/event-nav/megaphone.svg";
 import calendar from "../assets/event-nav/calendar.svg";
-import chartLine from "../assets/event-nav/chart-line.svg";
+import userCheck from "../assets/event-nav/user-check.svg";
 import people from "../assets/event-nav/users-three.svg";
 import address from "../assets/event-nav/address.svg";
-import briefcase from "../assets/event-nav/briefcase.svg";
+import userGear from "../assets/event-nav/user-gear.svg";
+import buildings from "../assets/event-nav/buildings.svg";
+import puzzle from "../assets/event-nav/puzzle-piece.svg";
 import squares from "../assets/event-nav/squares.svg";
 import gear from "../assets/event-nav/gear.svg";
 import bed from "../assets/event-nav/bed.svg";
 import bus from "../assets/event-nav/bus.svg";
 import clockCounter from "../assets/event-nav/clock-counter.svg";
+// 명찰 (#1118) is not a menu, so its own icon: a tag on a lanyard, apart from 참가 현황.
+import nameTag from "../assets/event-nav/name-tag.svg";
 import type { EventFeature } from "../api/eventFeatures";
 
 export function matchesPath(pathname: string, href?: string): boolean {
@@ -29,10 +35,10 @@ export function matchesPath(pathname: string, href?: string): boolean {
  * Delete the flag to show the menu again once its screen exists.
  */
 const primary = [
-  { key: "events" as const, label: "행사", icon: events, to: "/events" },
+  { key: "events" as const, label: "행사", icon: calendarStar, to: "/events" },
   // 조직 (#625): organization information, settings and members in one menu, split by tabs on the page.
-  { key: "organization" as const, label: "조직", icon: people, to: "/organization" },
-  { key: "history" as const, label: "기록", icon: note, to: "/history", pending: true },
+  { key: "organization" as const, label: "조직", icon: buildings, to: "/organization" },
+  { key: "history" as const, label: "기록", icon: clockCounter, to: "/history", pending: true },
   { key: "guides" as const, label: "안내", icon: envelope, to: "/guides", pending: true },
   { key: "schedule" as const, label: "일정", icon: calendar, to: "/schedule", pending: true },
 ];
@@ -139,7 +145,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
     {
       items: [
         // The event's name is in the switcher above the menu (#609); this item is its home (Figma 46:18286).
-        item("event", "홈", events, eventHref, Boolean(eventHref) && pathname === eventHref),
+        item("event", "홈", house, eventHref, Boolean(eventHref) && pathname === eventHref),
         ...(eventHref
           ? [{ ...item("notifications", "알림", bell, `${eventHref}/notifications`), badge: notificationsBadge }]
           : []),
@@ -156,22 +162,22 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
       items: [
         ...optional("tasks", item("tasks", "준비 업무", clipboard, `${eventHref}/tasks`)),
         item("participants", "참가 현황", address, `${eventHref}/participants`),
-        ...optional("checkin", item("field", "현장 운영", chartLine, `${eventHref}/field`)),
+        ...optional("checkin", item("field", "현장 운영", userCheck, `${eventHref}/field`)),
         // 식수 현황 (#454, DEC-089 §11): its own page next to 현장 운영, read on a phone before each meal.
-        ...optional("meals", item("meals", "식수 현황", note, `${eventHref}/meals`)),
+        ...optional("meals", item("meals", "식수 현황", forkKnife, `${eventHref}/meals`)),
         ...optional("groups", item("groups", "조 편성", people, `${eventHref}/groups`)),
         ...optional("rooms", item("rooms", "숙소", bed, `${eventHref}/rooms`)),
         ...optional("rides", item("rides", "차량", bus, `${eventHref}/rides`)),
         item("schedule", "일정표", calendar, `${eventHref}/schedule`),
-        item("notices", "공지", envelope, `${eventHref}/notices`),
-        item("operators", "운영 멤버", briefcase, `${eventHref}/operators`),
+        item("notices", "공지", megaphone, `${eventHref}/notices`),
+        item("operators", "운영 멤버", userGear, `${eventHref}/operators`),
       ],
     });
   }
   sections.push({
     items: [
       // 기능 더하기 (#1006): turns this event's features on and off (#1003). Once 다른 기능 시작 (#266, hidden #495).
-      item("areas", "기능 더하기", squares, eventHref ? `${eventHref}/features` : undefined),
+      item("areas", "기능 더하기", puzzle, eventHref ? `${eventHref}/features` : undefined),
       // 기록 (I7 #280, DEC-094): this event's change history. The organization 기록 above stays hidden.
       item("history", "기록", clockCounter, eventHref ? `${eventHref}/history` : undefined),
       item("settings", "설정", gear, eventHref ? `${eventHref}/settings` : undefined),
@@ -199,4 +205,29 @@ export function bottomNavItems(menu: OperatorMenu, pathname: string): MenuItem[]
   // 현장 운영 off (#1005): 일정표 takes its place, so the bar keeps four shortcuts.
   const second = all.some((item) => item.key === "field") ? "field" : "schedule";
   return pick(["event", second, "participants", "notifications"]);
+}
+
+/** What an operator can pin to the event home (#1118): an event menu, or 명찰, a screen inside 참가 현황. */
+export type ShortcutKey = MenuKey | "nameTags";
+export type Shortcut = { key: ShortcutKey; label: string; icon: string; to: string };
+
+/** At most this many shortcuts on the event home (#1118). */
+export const MAX_SHORTCUTS = 6;
+
+/**
+ * Event home shortcut choices (#1118): the event menu as the sidebar builds it, so names, icons and
+ * addresses match and a feature that is off drops out, without 홈 itself. 명찰 (participants/name-tags)
+ * is the one screen added that the menu does not list; it follows 참가 현황 with its own icon.
+ */
+export function shortcutChoices(menu: OperatorMenu, pathname: string): Shortcut[] {
+  if (!menu.eventName || !menu.eventHref) return [];
+  const eventHref = menu.eventHref;
+  return operatorMenuSections(menu, pathname)
+    .flatMap((section) => section.items)
+    .flatMap((item): Shortcut[] => {
+      if (item.key === "event" || !item.to) return [];
+      const entry = { key: item.key, label: item.label, icon: item.icon, to: item.to };
+      if (item.key !== "participants") return [entry];
+      return [entry, { key: "nameTags", label: "명찰", icon: nameTag, to: `${eventHref}/participants/name-tags` }];
+    });
 }

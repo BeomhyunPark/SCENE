@@ -73,6 +73,12 @@ public class NextSteps {
   /** Days before the start from which an event without check-in is offered it (DEC-122 §3). */
   static final int CHECKIN_DAYS = 7;
 
+  /**
+   * Days before the start from which the name tags are offered, up to the day before: they need
+   * time to design and print (user decision 2026-12-11).
+   */
+  static final int NAME_TAG_DAYS = 14;
+
   static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
   /**
@@ -300,11 +306,17 @@ public class NextSteps {
           && ChronoUnit.DAYS.between(today, start) <= CHECKIN_DAYS) {
         add(NextStepAction.CHECK_IN, total);
       }
-      if (start != null && today.equals(start.minusDays(1)) && total > 0) {
-        if (groupRows.latestPublication(spaceId, eventId).isPresent()
-            || roomRows.latestPublication(spaceId, eventId).isPresent()) {
-          add(NextStepAction.PRINT_SHEETS, null);
-        }
+      boolean eve = start != null && today.equals(start.minusDays(1));
+      if (eve
+          && total > 0
+          && (groupRows.latestPublication(spaceId, eventId).isPresent()
+              || roomRows.latestPublication(spaceId, eventId).isPresent())) {
+        add(NextStepAction.PRINT_SHEETS, null);
+      }
+      if (start != null
+          && total > 0
+          && today.isBefore(start)
+          && ChronoUnit.DAYS.between(today, start) <= NAME_TAG_DAYS) {
         add(NextStepAction.PRINT_NAME_TAGS, total);
       }
       return steps;

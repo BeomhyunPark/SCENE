@@ -78,6 +78,11 @@ function candidates(eventId: string, actorId: string): NextStep[] {
       const days = (Date.parse(start) - Date.parse(today)) / 86_400_000;
       if (days >= 0 && days <= 7) add("CHECK_IN", total);
     }
+    // 명찰 needs design and print time: from 14 days before up to the day before (사용자 결정 2026-12-11).
+    if (start && total > 0) {
+      const days = (Date.parse(start) - Date.parse(today)) / 86_400_000;
+      if (days >= 1 && days <= 14) add("PRINT_NAME_TAGS", total);
+    }
   } else if (event.lifecycleStatus === "ACTIVE") {
     if (start && last && today > last) add("END_EVENT", null);
     else if (on.has("checkin")) {

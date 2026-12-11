@@ -156,6 +156,54 @@ class NextStepsHttpIT {
     }
   }
 
+  /** GET shows three; the candidates the model is told are every step the rules produced. */
+  List<String> candidates() throws Exception {
+    model.answer =
+        r -> new NextStepModel.Reply(List.of(new NextStepModel.Pick("ADD_SCHEDULE", "먼저")), 1, 1);
+    ask(w.owner).andExpect(status().isOk());
+    return model.requests.getLast().candidates().stream()
+        .map(NextStepModel.Candidate::action)
+        .toList();
+  }
+
+  // Each ask counts toward the event's daily limit (3), so every test asks at most that.
+
+  /** 명찰: not before 14 days ahead, and not once the event starts. */
+  @Test
+  void nameTagsAreNotOfferedBeforeTwoWeeksOrOnceItHasStarted() throws Exception {
+    w.participant("가람", "010-1111-0001", false);
+    for (int days : new int[] {15, 0}) {
+      dated(days, 2, "가평 수양관");
+      assertThat(candidates()).doesNotContain("PRINT_NAME_TAGS", "PRINT_SHEETS");
+    }
+  }
+
+  /** 명찰 from 14 days before; 인쇄본 is still only for the day before. */
+  @Test
+  void nameTagsAreOfferedFromTwoWeeksBeforeWithoutTheSheets() throws Exception {
+    w.participant("가람", "010-1111-0001", false);
+    for (int days : new int[] {14, 2}) {
+      dated(days, 2, "가평 수양관");
+      assertThat(candidates()).contains("PRINT_NAME_TAGS").doesNotContain("PRINT_SHEETS");
+    }
+  }
+
+  @Test
+  void nameTagsComeAfterWhatParticipantsSeeAndCheckIn() throws Exception {
+    w.participant("가람", "010-1111-0001", false);
+    dated(1, 2, "가평 수양관");
+    List<String> eve = candidates();
+    assertThat(eve).contains("PRINT_NAME_TAGS");
+    assertThat(eve.indexOf("PRINT_NAME_TAGS")).isGreaterThan(eve.indexOf("ADD_SCHEDULE"));
+    assertThat(eve.indexOf("PRINT_NAME_TAGS")).isGreaterThan(eve.indexOf("CHECK_IN"));
+  }
+
+  @Test
+  void nameTagsAreHiddenWithoutApplicants() throws Exception {
+    dated(7, 2, "가평 수양관");
+    assertThat(candidates()).doesNotContain("PRINT_NAME_TAGS");
+  }
+
   @Test
   void checkInIsOfferedNearTheEventAndItsNumberIsTheFieldScreens() throws Exception {
     dated(5, 2, "가평 수양관");
