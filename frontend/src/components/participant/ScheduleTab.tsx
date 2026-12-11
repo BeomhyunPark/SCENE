@@ -12,6 +12,7 @@ import { initialDay, scheduleNowNext } from "./scheduleNow";
 import { useParticipantScheduleQuery } from "./scheduleQuery";
 import { previousLines, timeRange } from "./scheduleView";
 import "./ParticipantSchedule.css";
+import { sentenceLines } from "../sentenceLines";
 
 const NO_ITEMS: ParticipantScheduleItem[] = [];
 const NO_DAYS: ScheduleDay[] = [];
@@ -96,11 +97,11 @@ export function ScheduleTab() {
 
   let body;
   if (!data) {
-    body = <EmptyNote>{query.isError ? "일정을 불러오지 못했어요. 잠시 후 다시 확인해 주세요." : "불러오는 중이에요."}</EmptyNote>;
+    body = <EmptyNote>{query.isError ? sentenceLines("일정을 불러오지 못했어요. 잠시 후 다시 확인해 주세요.") : "불러오는 중이에요."}</EmptyNote>;
   } else if (data.status === "NOT_ELIGIBLE") {
     body = <EmptyNote>신청한 사람만 일정을 볼 수 있어요.</EmptyNote>;
   } else if (data.status === "NOT_PUBLISHED") {
-    body = <EmptyNote>아직 일정표가 올라오지 않았어요. 올라오면 여기에 보여요.</EmptyNote>;
+    body = <EmptyNote>{sentenceLines("아직 일정표가 올라오지 않았어요. 올라오면 여기에 보여요.")}</EmptyNote>;
   } else {
     body = (
       <>

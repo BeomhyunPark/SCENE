@@ -23,6 +23,7 @@ import { EventSettingsLink } from "./EventSettingsLink";
 import { eventContext } from "./eventFormat";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 
 export function EventParticipation() {
   const { eventId = "" } = useParams();
@@ -69,7 +70,7 @@ function Applicants({
     // #1033: the table carries the answers, so it needs PARTICIPANT_READ like the name tags and print sheets.
     return (
       <section className="event-home__applicants">
-        <p role="alert">참가자 명단을 볼 권한이 없어요. 행사 Owner에게 요청해 주세요.</p>
+        <p role="alert">{sentenceLines("참가자 명단을 볼 권한이 없어요. 행사 Owner에게 요청해 주세요.")}</p>
       </section>
     );
   }
@@ -96,7 +97,7 @@ function Applicants({
     <>
       {notice ? (
         <p className="withdrawn__notice" role="status">
-          {notice}
+          {sentenceLines(notice)}
         </p>
       ) : null}
       <ApplicantTable
@@ -193,7 +194,7 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
                 </span>
                 <div className="event-home__welcome-copy">
                   <h2>아직 참가자가 없어요.</h2>
-                  <p>신청을 열거나 운영자가 직접 추가할 수 있어요. 참가자는 SCENE 계정 없이 링크나 QR로 신청해요.</p>
+                  <p>{sentenceLines("신청을 열거나 운영자가 직접 추가할 수 있어요. 참가자는 SCENE 계정 없이 링크나 QR로 신청해요.")}</p>
                 </div>
                 <div className="event-home__welcome-actions">
                   <AddressButton eventId={eventId} />

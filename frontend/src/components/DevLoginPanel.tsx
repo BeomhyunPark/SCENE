@@ -9,6 +9,7 @@ import { devLoginEnabled } from "../devLogin";
 import { Button } from "./Button";
 import { Select } from "./Select";
 import "./DevLoginPanel.css";
+import { sentenceLines } from "./sentenceLines";
 
 const CUSTOM = "custom";
 
@@ -71,7 +72,7 @@ export function DevLoginPanel() {
   return (
     <section className="dev-login">
       <h2 className="dev-login__title">개발용 로그인</h2>
-      <p className="dev-login__support">비밀번호 없이 시드 사용자로 들어가요. 개발 중에만 보여요.</p>
+      <p className="dev-login__support">{sentenceLines("비밀번호 없이 시드 사용자로 들어가요. 개발 중에만 보여요.")}</p>
       {me.data ? (
         <div className="dev-login__signed-in">
           <p className="dev-login__support">{me.data.displayName} 계정으로 들어가 있어요.</p>
@@ -113,7 +114,7 @@ export function DevLoginPanel() {
           />
           {error ? (
             <p className="dev-login__error" role="alert">
-              {error}
+              {sentenceLines(error)}
             </p>
           ) : null}
           <Button type="submit" variant="primary" size={40} loading={pending}>

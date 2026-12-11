@@ -9,6 +9,7 @@ import { useParticipantRoomsQuery } from "./roomQuery";
 import { NOT_LODGING_ASSIGNED, personLine, roomMeta, roomStateNote } from "./roomText";
 import "./RoomsScreen.css";
 import { BackLink } from "../BackLink";
+import { sentenceLines } from "../sentenceLines";
 
 /**
  * 숙소 screen (`/participate/{eventId}/rooms`), opened from the home 숙소 card, so it stays under the
@@ -28,13 +29,13 @@ export function RoomsScreen() {
 
   let body;
   if (!data) {
-    body = <EmptyNote>{query.isError ? "숙소를 불러오지 못했어요. 연결을 확인하고 다시 열어 주세요." : "불러오는 중이에요."}</EmptyNote>;
+    body = <EmptyNote>{query.isError ? sentenceLines("숙소를 불러오지 못했어요. 연결을 확인하고 다시 열어 주세요.") : "불러오는 중이에요."}</EmptyNote>;
   } else {
     body = (
       <>
         {query.isError ? (
           <p className="participant-card__failed" role="status">
-            최신 숙소를 불러오지 못했어요. 지난 내용을 보여 드려요.
+            {sentenceLines("최신 숙소를 불러오지 못했어요. 지난 내용을 보여 드려요.")}
           </p>
         ) : null}
         <MyRoomSection data={data} />
@@ -62,7 +63,7 @@ function MyRoomSection({ data }: { data: ParticipantRooms }) {
         <h2 id="my-room-title" className="participant-card__title">
           내 방
         </h2>
-        <EmptyNote>{roomStateNote(data)}</EmptyNote>
+        <EmptyNote>{sentenceLines(roomStateNote(data) ?? "")}</EmptyNote>
       </section>
     );
   }
@@ -87,7 +88,7 @@ function MyRoomSection({ data }: { data: ParticipantRooms }) {
           </ul>
         </>
       ) : null}
-      {data.notLodging ? <p className="participant-card__meta">{NOT_LODGING_ASSIGNED}</p> : null}
+      {data.notLodging ? <p className="participant-card__meta">{sentenceLines(NOT_LODGING_ASSIGNED)}</p> : null}
     </section>
   );
 }

@@ -2,6 +2,7 @@ import type { SpaceProfileValues } from "../api/spaces";
 import { useState } from "react";
 import { normalizeKoreanPhone } from "../api/koreanPhone";
 import { PHONE_ERROR, SPACE_PROFILE_FIELDS as FIELDS } from "./spaceProfile";
+import { sentenceLines } from "./sentenceLines";
 
 
 /**
@@ -59,7 +60,7 @@ export function SpaceProfileFields({
         </span>
         {wrong ? (
           <p id={`${id}-error`} className={`${classPrefix}__error`}>
-            {PHONE_ERROR}
+            {sentenceLines(PHONE_ERROR)}
           </p>
         ) : null}
       </div>

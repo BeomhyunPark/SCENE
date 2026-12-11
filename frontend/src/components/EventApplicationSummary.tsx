@@ -25,6 +25,7 @@ import "./EventHome.css";
 import "./EventApplicationSummary.css";
 import { RetryButton } from "./RetryButton";
 import { PrintIcon } from "./Icon";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * 신청 집계 (#251, DEC-073): the numbers operators used to count in a sheet, read from one request.
@@ -85,7 +86,7 @@ function SummaryBody({ event, spaceName }: { event: EventDetail; spaceName?: str
           isApiError(summary.error) && summary.error.status === 403 ? (
             <section className="app-summary__notice" role="status">
               <h3>신청 집계를 볼 권한이 없어요</h3>
-              <p>신청을 읽을 수 있는 운영자만 볼 수 있어요. 행사 Owner에게 요청해 주세요.</p>
+              <p>{sentenceLines("신청을 읽을 수 있는 운영자만 볼 수 있어요. 행사 Owner에게 요청해 주세요.")}</p>
             </section>
           ) : (
             <section className="app-summary__notice">
@@ -122,15 +123,16 @@ function SummaryContent({ eventId, data }: { eventId: string; data: ApplicationS
       {data.total === 0 ? (
         <section className="app-summary__notice">
           <h3>아직 들어온 신청이 없어요</h3>
-          <p>신청이 들어오면 숫자가 채워져요. 아래는 지금 신청서로 셀 항목이에요.</p>
+          <p>{sentenceLines("신청이 들어오면 숫자가 채워져요. 아래는 지금 신청서로 셀 항목이에요.")}</p>
         </section>
       ) : null}
       {!data.fromSetup ? (
         <section className="app-summary__notice">
           <h3>설정 카드로 만든 신청서가 아니에요</h3>
           <p>
-            그래서 총 신청 수, 또래, 참석 방식만 셀 수 있어요. 식수·숙박·차량을 세려면 신청서 설정에서 설정 카드를
-            채워 주세요.
+            {sentenceLines(
+              "그래서 총 신청 수, 또래, 참석 방식만 셀 수 있어요. 식수·숙박·차량을 세려면 신청서 설정에서 설정 카드를 채워 주세요.",
+            )}
           </p>
           {setupLink}
         </section>
@@ -484,7 +486,7 @@ function Rides({
       {/* #1033: the names need PARTICIPANT_READ like the 참가 현황 table; the counts stay. */}
       <p className="app-summary__hint">
         {peopleVisible
-          ? "자동으로 짝을 맞추지 않아요. 이름을 누르면 신청 내용을 볼 수 있어요."
+          ? sentenceLines("자동으로 짝을 맞추지 않아요. 이름을 누르면 신청 내용을 볼 수 있어요.")
           : "이름은 참가자 명단을 볼 수 있는 운영자에게만 보여요."}
       </p>
       <div className="app-summary__pair">

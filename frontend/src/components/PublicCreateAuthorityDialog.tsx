@@ -1,5 +1,6 @@
 import { Button } from "./Button";
 import { PublicFlowDialog } from "./PublicFlowDialog";
+import { sentenceLines } from "./sentenceLines";
 
 type PublicCreateAuthorityDialogProps = {
   organizationName: string;
@@ -43,7 +44,7 @@ export function PublicCreateAuthorityDialog({
       </p>
       {error ? (
         <p className="public-flow__copy public-flow__copy--error" role="alert">
-          {error}
+          {sentenceLines(error)}
         </p>
       ) : null}
     </PublicFlowDialog>

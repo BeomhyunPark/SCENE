@@ -7,6 +7,7 @@ import { Button } from "./Button";
 import { formatSubmittedAt } from "./eventFormat";
 import { RetryButton } from "./RetryButton";
 import "./PrivacyCleanup.css";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * 행사 설정의 위험 구역 (DEC-113): an ended or archived event, shown to its Owner only. Opens the
@@ -32,7 +33,7 @@ export function PrivacyZone({ eventId }: { eventId: string }) {
   } else if (state.data.participants > 0) {
     body = (
       <>
-        <p className="privacy-zone__body">이름·전화번호·신청 답을 지우고 인원·식수 숫자만 남겨요. 되돌릴 수 없어요.</p>
+        <p className="privacy-zone__body">{sentenceLines("이름·전화번호·신청 답을 지우고 인원·식수 숫자만 남겨요. 되돌릴 수 없어요.")}</p>
         <Button
           type="button"
           variant="danger"

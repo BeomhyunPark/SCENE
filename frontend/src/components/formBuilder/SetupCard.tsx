@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import type { AttendanceMode, FormSetup, SetupDay } from "../../api/forms";
 import { Button } from "../Button";
+import { sentenceLines } from "../sentenceLines";
 import { fitSchedule } from "./fitSchedule";
 
 const DAYS_MAX = 10;
@@ -157,9 +158,11 @@ export function SetupCard({
       <section className="registration-setup__panel" aria-labelledby="setup-card-title">
         <h3 id="setup-card-title">신청서 설정</h3>
         <p className="registration-setup__note">
-          {days > DAYS_MAX
-            ? `행사 기간이 ${DAYS_MAX}일을 넘으면 자동 설정을 쓸 수 없어요. 아래에서 질문을 직접 추가해 주세요.`
-            : "이 행사에는 날짜가 없어서 자동 설정을 쓸 수 없어요. 행사 설정에서 날짜를 넣거나 아래에서 질문을 직접 추가해 주세요."}
+          {sentenceLines(
+            days > DAYS_MAX
+              ? `행사 기간이 ${DAYS_MAX}일을 넘으면 자동 설정을 쓸 수 없어요. 아래에서 질문을 직접 추가해 주세요.`
+              : "이 행사에는 날짜가 없어서 자동 설정을 쓸 수 없어요. 행사 설정에서 날짜를 넣거나 아래에서 질문을 직접 추가해 주세요.",
+          )}
         </p>
       </section>
     );
@@ -181,7 +184,7 @@ export function SetupCard({
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
       <span>
         {label}
-        {hint && checked ? <small>{hint}</small> : null}
+        {hint && checked ? <small>{sentenceLines(hint)}</small> : null}
       </span>
     </label>
   );
@@ -194,12 +197,12 @@ export function SetupCard({
       </div>
       {stale ? (
         <p className="registration-setup__alert" role="status">
-          행사 날짜가 바뀌었어요. 아래 표를 확인하고 다시 저장해 주세요.
+          {sentenceLines("행사 날짜가 바뀌었어요. 아래 표를 확인하고 다시 저장해 주세요.")}
         </p>
       ) : null}
       {locked ? (
         <p className="registration-setup__note">
-          신청이 들어온 뒤에도 묶음을 켜고 끌 수 있어요. 받은 답은 지워지지 않고, 끈 질문과 보기는 숨겨져요.
+          {sentenceLines("신청이 들어온 뒤에도 묶음을 켜고 끌 수 있어요. 받은 답은 지워지지 않고, 끈 질문과 보기는 숨겨져요.")}
         </p>
       ) : null}
 
@@ -224,7 +227,7 @@ export function SetupCard({
         {draft.cell ? (
           <NameList label="셀 목록" names={draft.cells} examples={["1셀", "2셀"]} onChange={(cells) => change({ ...draft, cells })} />
         ) : null}
-        {draft.middleGroup || draft.cell ? <p className="registration-setup__note">{newcomerNote(draft)}</p> : null}
+        {draft.middleGroup || draft.cell ? <p className="registration-setup__note">{sentenceLines(newcomerNote(draft))}</p> : null}
       </fieldset>
 
       <fieldset className="setup-card__group">
@@ -273,7 +276,7 @@ export function SetupCard({
       <fieldset className="setup-card__group">
         <legend>일차별 식사·집회</legend>
         <GroupHelp label="일차별 식사·집회">
-          실제로 있는 칸만 체크해 주세요. 부분 참석·집회만 참석자가 이 중에서 골라요. 전체 참석자는 모두 참석으로 세요.
+          {sentenceLines("실제로 있는 칸만 체크해 주세요. 부분 참석·집회만 참석자가 이 중에서 골라요. 전체 참석자는 모두 참석으로 세요.")}
         </GroupHelp>
         <table className="setup-card__table">
           <thead>
@@ -316,8 +319,7 @@ export function SetupCard({
       <fieldset className="setup-card__group">
         <legend>운영하는 이동 수단</legend>
         <GroupHelp label="운영하는 이동 수단">
-          가는 길과 오는 길을 따로 물어요. 자차로 가는 사람에게는 오는 길을 묻지 않아요. 출발 장소와 시간은 만들어진 질문의
-          설명에 적어 주세요.
+          {sentenceLines("가는 길과 오는 길을 따로 물어요. 자차로 가는 사람에게는 오는 길을 묻지 않아요. 출발 장소와 시간은 만들어진 질문의 설명에 적어 주세요.")}
         </GroupHelp>
         <div className="setup-card__checks">
           {TRANSPORTS.map((item) => (
@@ -341,7 +343,7 @@ export function SetupCard({
 
       {error ? (
         <p className="registration-setup__alert" role="alert">
-          {error}
+          {sentenceLines(error)}
         </p>
       ) : null}
       <Button
@@ -391,18 +393,18 @@ function ModePicker({
             />
             <span>
               {item.label}
-              {mode === item.mode ? <small>{item.hint}</small> : null}
+              {mode === item.mode ? <small>{sentenceLines(item.hint)}</small> : null}
             </span>
           </label>
         ))}
       </div>
       {fixed ? (
         <p className="registration-setup__note">
-          신청이 들어온 신청서라 방식을 바꿀 수 없어요. 이미 받은 답과 집계가 같은 방식으로 세어져야 해요.
+          {sentenceLines("신청이 들어온 신청서라 방식을 바꿀 수 없어요. 이미 받은 답과 집계가 같은 방식으로 세어져야 해요.")}
         </p>
       ) : null}
       {mode === "RANGE" ? (
-        <p className="registration-setup__note">중간에 나갔다가 다시 오는 경우는 따로 챙겨 주세요. 부분 참석 메모에 적게 안내해요.</p>
+        <p className="registration-setup__note">{sentenceLines("중간에 나갔다가 다시 오는 경우는 따로 챙겨 주세요. 부분 참석 메모에 적게 안내해요.")}</p>
       ) : null}
       {first && last ? (
         <div className="setup-card__sample" aria-label="참가자에게 보이는 모습">
@@ -476,7 +478,7 @@ function VehicleTiming({
         />
         <span>
           부분 참석자는 도착·출발 시점에 맞는 차량만 보여 주기
-          {!partial ? <small>부분 참석을 받을 때만 쓸 수 있어요.</small> : on ? <small>{hint}</small> : null}
+          {!partial ? <small>부분 참석을 받을 때만 쓸 수 있어요.</small> : on ? <small>{sentenceLines(hint)}</small> : null}
         </span>
       </label>
       {fixed && partial ? (
@@ -540,7 +542,7 @@ function NameList({
         placeholder={`한 줄에 하나씩 적어 주세요\n예) ${examples[0]}\n${examples[1]}`}
         onChange={(event) => onChange(event.target.value === "" ? [] : event.target.value.split("\n"))}
       />
-      <small>목록이 있으면 참가자가 목록에서 골라요. 신청이 들어온 뒤에도 이름을 더하거나 뺄 수 있지만, 비워 둔 목록을 새로 채우거나 다 지울 수는 없어요.</small>
+      <small>{sentenceLines("목록이 있으면 참가자가 목록에서 골라요. 신청이 들어온 뒤에도 이름을 더하거나 뺄 수 있지만, 비워 둔 목록을 새로 채우거나 다 지울 수는 없어요.")}</small>
     </label>
   );
 }

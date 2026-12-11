@@ -29,6 +29,7 @@ import { useNoticeAccess } from "./noticeAccess";
 import { addSentence, type ScheduleNoticeDraftState } from "../scheduleNoticeDraft";
 import "./Notices.css";
 import { RetryButton } from "../RetryButton";
+import { sentenceLines } from "../sentenceLines";
 
 const EMPTY: NoticeInput = { title: "", body: "", important: false, pinned: false, audience: "ALL" };
 const AUDIENCES: NoticeAudienceType[] = ["ALL", "LEADERS", "STAFF"];
@@ -71,7 +72,7 @@ function EditorBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
   } else if (!access.pending && !access.canWrite) {
     content = <p className="notices__note">{access.readOnlyNote}</p>;
   } else if (stored.data?.status === "ARCHIVED") {
-    content = <p className="notices__note">보관한 공지는 고칠 수 없어요. 보관을 해제한 뒤 고쳐 주세요.</p>;
+    content = <p className="notices__note">{sentenceLines("보관한 공지는 고칠 수 없어요. 보관을 해제한 뒤 고쳐 주세요.")}</p>;
   } else {
     content = <NoticeForm event={event} notice={stored.data ?? null} />;
   }
@@ -86,7 +87,7 @@ function EditorBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
 function Missing({ eventId }: { eventId: string }) {
   return (
     <div className="notices__retry">
-      <p className="notices__support">공지를 찾을 수 없어요. 지워졌을 수 있어요.</p>
+      <p className="notices__support">{sentenceLines("공지를 찾을 수 없어요. 지워졌을 수 있어요.")}</p>
       <Link className="notices__link scene-press scene-press--text" to={noticesHref(eventId)}>
         공지 목록으로
       </Link>
@@ -243,14 +244,15 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
     <form className="notice-form" onSubmit={onSubmit} onKeyDown={onKeyDown} noValidate>
       {scheduleDraft ? (
         <p className="notice-form__from-schedule" role="status">
-          {addSentence(scheduleDraft.lead, "공지는 아직 올리지 않았어요.")}
+          {sentenceLines(addSentence(scheduleDraft.lead, "공지는 아직 올리지 않았어요."))}
         </p>
       ) : null}
       {failure?.kind === "conflict" ? (
         <div className="notice-form__alert" role="alert">
           <p>
-            {failure.editor ? `${failure.editor}님이` : "다른 운영자가"} 먼저 고쳤어요. 지금 내용을 다시 불러왔어요. 확인하고 다시
-            고쳐 주세요.
+            {sentenceLines(
+              `${failure.editor ? `${failure.editor}님이` : "다른 운영자가"} 먼저 고쳤어요. 지금 내용을 다시 불러왔어요. 확인하고 다시 고쳐 주세요.`,
+            )}
           </p>
           <details className="notice-form__mine">
             <summary>내가 쓴 내용 보기</summary>
@@ -288,7 +290,7 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
           onChange={(change) => set("body", change.target.value)}
         />
         <p id="notice-body-count" className="notice-form__hint">
-          {missing === "body" ? <span className="notice-form__error">내용을 적어 주세요. </span> : null}
+          {missing === "body" ? <span className="notice-form__error">{"내용을 적어 주세요. "}</span> : null}
           {value.body.length.toLocaleString("ko-KR")} / {NOTICE_BODY_MAX.toLocaleString("ko-KR")}자 · 링크는 https://로 적어 주세요
         </p>
       </div>
@@ -318,7 +320,7 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
             </label>
           ))}
         </div>
-        <p className="notice-form__hint">{AUDIENCE_HINT[value.audience]}</p>
+        <p className="notice-form__hint">{sentenceLines(AUDIENCE_HINT[value.audience])}</p>
       </fieldset>
       <label className="notice-form__toggle">
         <input type="checkbox" checked={value.important} onChange={(change) => set("important", change.target.checked)} />
@@ -337,7 +339,7 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
         <span>
           <strong>고정</strong>
           <span className="notice-form__hint">
-            {pinFull ? "고정은 3개까지예요. 다른 고정을 풀면 고정할 수 있어요." : "참가자 공지 맨 위에 둬요. 3개까지 고정해요."}
+            {sentenceLines(pinFull ? "고정은 3개까지예요. 다른 고정을 풀면 고정할 수 있어요." : "참가자 공지 맨 위에 둬요. 3개까지 고정해요.")}
           </span>
         </span>
       </label>
@@ -349,7 +351,7 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
               <input type="checkbox" checked={notify} onChange={(change) => setNotify(change.target.checked)} />
               <span>
                 <strong>다시 알림</strong>
-                <span className="notice-form__hint">중요한 정정이면 켜 주세요. 받는 사람에게 "공지 수정" 알림이 가요.</span>
+                <span className="notice-form__hint">{sentenceLines('중요한 정정이면 켜 주세요. 받는 사람에게 "공지 수정" 알림이 가요.')}</span>
               </span>
             </label>
           ) : null}
@@ -357,7 +359,7 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
       ) : null}
       {failure && failure.kind !== "conflict" ? (
         <div className="notice-form__alert" role="alert">
-          <p>{failureCopy(failure)}</p>
+          <p>{sentenceLines(failureCopy(failure))}</p>
           {pinnedTitles.length > 0 ? (
             <ul className="notice-form__pinned">
               {pinnedTitles.map((item) => (

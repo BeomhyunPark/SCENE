@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router";
 import type { EventDetail } from "../api/events";
 import { ButtonLink } from "./ButtonLink";
 import { Button } from "./Button";
+import { sentenceLines } from "./sentenceLines";
 import { EventInfoForm } from "./EventInfoForm";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
@@ -72,7 +73,7 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
         ) : null}
         {!owner.isPending && !owner.isError && status === "ENDED" ? (
           <p className="event-flow__body">
-            {owner.isOwner ? "이미 종료된 행사예요." : "이미 종료된 행사예요. 행사 Owner만 다시 열 수 있어요."}
+            {sentenceLines(owner.isOwner ? "이미 종료된 행사예요." : "이미 종료된 행사예요. 행사 Owner만 다시 열 수 있어요.")}
           </p>
         ) : null}
         {!owner.isPending && !owner.isError && status === "ENDED" && owner.isOwner ? (
@@ -86,7 +87,7 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
           </Button>
         ) : null}
         {!owner.isPending && !owner.isError && status === "ARCHIVED" ? (
-          <p className="event-flow__body">보관된 행사예요. 읽을 수만 있어요.</p>
+          <p className="event-flow__body">{sentenceLines("보관된 행사예요. 읽을 수만 있어요.")}</p>
         ) : null}
         {(status === "ENDED" || status === "ARCHIVED") && enabledFeatures(event).has("wrapup") ? (
           <ButtonLink variant="secondary" size={40} to={`/events/${event.eventId}/retrospective`}>
@@ -114,7 +115,7 @@ function DraftControls({ event }: { event: EventDetail }) {
       {block?.reason === "AFTER_END_DATE" ? null : (
         <EventStartButton event={event} disabled={block !== null} errorClassName="event-flow__body" />
       )}
-      {block ? <p className="event-flow__body">{activationBlockText(block)}</p> : null}
+      {block ? <p className="event-flow__body">{sentenceLines(activationBlockText(block))}</p> : null}
       <Button
         type="button"
         variant="danger-outline"

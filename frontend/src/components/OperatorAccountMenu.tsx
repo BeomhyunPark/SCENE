@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
+import { sentenceLines } from "./sentenceLines";
 import { chooseSpace } from "../api/currentSpace";
 import { isApiError } from "../api/errors";
 import { startGoogleSignIn } from "../api/googleSignIn";
@@ -107,7 +108,7 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
     <div className="operator-account" ref={rootRef}>
       {failed ? (
         <p className="operator-account__error" role="alert">
-          로그아웃하지 못했어요. 다시 시도해 주세요.
+          {sentenceLines("로그아웃하지 못했어요. 다시 시도해 주세요.")}
         </p>
       ) : null}
       {open ? (

@@ -14,6 +14,7 @@ import { AllDayCheck, TaskSchedule } from "./TaskSchedule";
 import { scheduleProblem, withAllDay } from "./taskMonth";
 import "./OperationDrawer.css";
 import "./TaskCreateDrawer.css";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * 새 업무 만들기 (#493, Figma P07-D02 264:26418): 오른쪽에서 열리는 520px 서랍, 휴대폰에선 화면 전체.
@@ -301,12 +302,12 @@ export function TaskCreateDrawer({
             </div>
             {fieldError ? (
               <p id={errorId} className="task-create__error" role="alert">
-                {fieldError}
+                {sentenceLines(fieldError)}
               </p>
             ) : null}
             {formError ? (
               <p className="task-create__error" role="alert">
-                {formError}
+                {sentenceLines(formError)}
               </p>
             ) : null}
           </div>

@@ -17,6 +17,7 @@ import { useEventOwner } from "./useEventOwner";
 import "./EventCreate.css";
 import "./EventFlow.css";
 import "./PrivacyCleanup.css";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * 참가자 개인정보 삭제 (DEC-113): the event Owner downloads the list first, types the event name, and
@@ -109,12 +110,12 @@ function CleanupBody({ event, spaceName, fromSettings }: { event: EventDetail; s
   return shell(
     <>
       <h2 className="event-flow__title">참가자 {count}명의 개인정보를 지울까요?</h2>
-      <p className="event-flow__body">이름·전화번호·신청 답을 지우고 인원·식수 숫자만 남겨요. 되돌릴 수 없어요.</p>
+      <p className="event-flow__body">{sentenceLines("이름·전화번호·신청 답을 지우고 인원·식수 숫자만 남겨요. 되돌릴 수 없어요.")}</p>
       <Button type="button" variant="secondary" size={40} disabled={download.isPending} onClick={() => download.mutate()}>
         <DownloadIcon />
         명단 내려받기
       </Button>
-      {downloadFailed ? <p className="event-flow__alert">내려받지 못했어요. 잠시 후 다시 시도해 주세요.</p> : null}
+      {downloadFailed ? <p className="event-flow__alert">{sentenceLines("내려받지 못했어요. 잠시 후 다시 시도해 주세요.")}</p> : null}
       <div className="event-create__field privacy-cleanup__name">
         <label className="event-create__label" htmlFor="privacy-cleanup-name">
           행사 이름을 입력해 주세요
@@ -133,7 +134,7 @@ function CleanupBody({ event, spaceName, fromSettings }: { event: EventDetail; s
         </span>
       </div>
       {failed === "name" ? <p className="event-flow__alert">행사 이름이 맞지 않아요.</p> : null}
-      {failed === "retry" ? <p className="event-flow__alert">지우지 못했어요. 잠시 후 다시 시도해 주세요.</p> : null}
+      {failed === "retry" ? <p className="event-flow__alert">{sentenceLines("지우지 못했어요. 잠시 후 다시 시도해 주세요.")}</p> : null}
       <div className="event-flow__actions">
         <Button type="button" variant="danger" size={40} disabled={!matches || run.isPending} onClick={() => run.mutate()}>
           개인정보 삭제

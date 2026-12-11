@@ -18,6 +18,7 @@ import { FROM_NOTIFICATION, notificationHref } from "./notificationHref";
 import "./EventNotifications.css";
 import { RetryButton } from "./RetryButton";
 import { LoadMoreButton } from "./LoadMoreButton";
+import { sentenceLines } from "./sentenceLines";
 
 /** 운영자 알림 (#436): this event's list for the signed-in operator, newest first. */
 export function EventNotifications() {
@@ -92,7 +93,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
           </div>
         ) : items.length === 0 ? (
           <p className="event-notifications__empty" role="status">
-            아직 알림이 없어요. 참가자가 신청을 고치거나 취소하면 여기에 떠요.
+            {sentenceLines("아직 알림이 없어요. 참가자가 신청을 고치거나 취소하면 여기에 떠요.")}
           </p>
         ) : (
           <ul className="event-notifications__list" aria-label="알림 목록">
@@ -105,7 +106,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
         )}
         {read.isError ? (
           <p className="event-notifications__error" role="alert">
-            읽음으로 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.
+            {sentenceLines("읽음으로 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.")}
           </p>
         ) : null}
         {list.hasNextPage ? (

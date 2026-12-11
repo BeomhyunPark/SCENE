@@ -1,4 +1,5 @@
 import { withJosa } from "./josa";
+import { sentenceLines } from "./sentenceLines";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
@@ -107,7 +108,7 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
             ) : null}
           </div>
           {owner.isOwner && archived ? (
-            <p>보관된 행사에는 운영자를 추가할 수 없어요. 역할은 바꿀 수 없고 운영자 빼기는 할 수 있어요.</p>
+            <p>{sentenceLines("보관된 행사에는 운영자를 추가할 수 없어요. 역할은 바꿀 수 없고 운영자 빼기는 할 수 있어요.")}</p>
           ) : null}
           {operators.isPending ? <p>불러오는 중이에요.</p> : null}
           {operators.isError ? (
@@ -307,7 +308,7 @@ function OperatorRows({
       </ul>
       {alert ? (
         <p className="event-home__error" role="alert">
-          {alert}
+          {sentenceLines(alert)}
         </p>
       ) : null}
       {done ? <p role="status">{done}</p> : null}
@@ -332,8 +333,9 @@ function OperatorRows({
           }
         >
           <p>
-            {operatorRoleLabel(action.target.role)}에서 {withJosa(operatorRoleLabel(action.role), "으로/로")} 바뀌어요. 이 사람에게 따로 준
-            개별 권한은 모두 초기화되고 {operatorRoleLabel(action.role)} 기본 권한만 남아요.
+            {sentenceLines(
+              `${operatorRoleLabel(action.target.role)}에서 ${withJosa(operatorRoleLabel(action.role), "으로/로")} 바뀌어요. 이 사람에게 따로 준 개별 권한은 모두 초기화되고 ${operatorRoleLabel(action.role)} 기본 권한만 남아요.`,
+            )}
           </p>
           <p>
             {withJosa(operatorRoleLabel(action.role), "은/는")} {ROLE_SUMMARY[action.role]}.
@@ -373,8 +375,9 @@ function OperatorRows({
           }
         >
           <p>
-            이 사람이 담당하던 업무는 담당자가 비워지고, 이 행사의 운영 화면에 더 들어올 수 없어요. 다시 함께하려면
-            운영자로 다시 추가해 주세요.
+            {sentenceLines(
+              "이 사람이 담당하던 업무는 담당자가 비워지고, 이 행사의 운영 화면에 더 들어올 수 없어요. 다시 함께하려면 운영자로 다시 추가해 주세요.",
+            )}
           </p>
         </ConfirmDialog>
       ) : null}
@@ -554,7 +557,7 @@ function AddOperatorDialog({
               </div>
             ) : null}
             {membersReady && candidates.length === 0 ? (
-              <p>추가할 수 있는 조직 멤버가 없어요. 모두 이 행사의 운영자예요.</p>
+              <p>{sentenceLines("추가할 수 있는 조직 멤버가 없어요. 모두 이 행사의 운영자예요.")}</p>
             ) : null}
             {candidates.length > 0 ? (
               <>
@@ -613,7 +616,7 @@ function AddOperatorDialog({
         ) : null}
         {alert ? (
           <p className="event-home__error event-home__invite-full" role="alert">
-            {alert}
+            {sentenceLines(alert)}
           </p>
         ) : null}
       </form>
@@ -699,7 +702,7 @@ function Invitations({
       </div>
       {alert ? (
         <p className="event-home__error" role="alert">
-          {alert}
+          {sentenceLines(alert)}
         </p>
       ) : null}
       {invitations.isPending ? <p>불러오는 중이에요.</p> : null}
@@ -768,7 +771,7 @@ export function IssuedInvitationNotice({ issued }: { issued: IssuedNotice | null
     return (
       <div className="event-home__issued" role="status">
         <p>
-          {issued.email}에게 초대 메일을 보냈어요. 링크는 {formatSubmittedAt(issued.expiresAt)}까지 쓸 수 있어요.
+          {sentenceLines(`${issued.email}에게 초대 메일을 보냈어요. 링크는 ${formatSubmittedAt(issued.expiresAt)}까지 쓸 수 있어요.`)}
         </p>
       </div>
     );
@@ -777,8 +780,9 @@ export function IssuedInvitationNotice({ issued }: { issued: IssuedNotice | null
   return (
     <div className="event-home__issued" role="status">
       <p>
-        메일 발송이 꺼져 있어 링크를 직접 전달해 주세요. {issued.email}에게 보낼 링크예요. 이 화면을 떠나면 다시 볼 수
-        없어요.
+        {sentenceLines(
+          `메일 발송이 꺼져 있어 링크를 직접 전달해 주세요. ${issued.email}에게 보낼 링크예요. 이 화면을 떠나면 다시 볼 수 없어요.`,
+        )}
       </p>
       <input className="event-home__address" readOnly aria-label="초대 링크" value={address} />
       <CopyButton key={issued.id} label="복사" aria-label="초대 링크 복사" copy={address} />

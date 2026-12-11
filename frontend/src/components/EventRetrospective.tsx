@@ -17,6 +17,7 @@ import "./EventFlow.css";
 import { RetrospectiveDraft } from "./RetrospectiveDraft";
 import { RetryButton } from "./RetryButton";
 import { SurveyLink } from "./SurveyLink";
+import { sentenceLines } from "./sentenceLines";
 
 type Failure = "conflict" | "state" | "forbidden" | "length" | "retry";
 
@@ -142,7 +143,7 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
             </p>
             {failure ? (
               <p className="event-flow__alert" role="alert">
-                {failureCopy(failure)}
+                {sentenceLines(failureCopy(failure))}
               </p>
             ) : null}
             {failure === "conflict" ? (

@@ -4,6 +4,7 @@ import "./Button.css";
 import "./PublicHome.css";
 import { OperationScene } from "./OperationScene";
 import { ScrollTopButton } from "./ScrollTopButton";
+import { sentenceLines } from "./sentenceLines";
 
 const TITLE = ["행사 준비에 필요한 일을", "SCENE이 알려드려요."];
 
@@ -200,7 +201,7 @@ export function PublicHome() {
             <li key={item.title} className="public-home__card" data-reveal="swing" style={order(index % 2)}>
               <span className="public-home__tag">{item.tag}</span>
               <h3 className="public-home__card-title">{item.title}</h3>
-              <p className="public-home__card-body">{item.body}</p>
+              <p className="public-home__card-body">{sentenceLines(item.body)}</p>
             </li>
           ))}
         </ul>
@@ -210,7 +211,9 @@ export function PublicHome() {
         <h2 id="how-title" className="public-home__section-title" data-reveal="title" aria-label="행사 규모만큼 필요한 기능만">
           {words("행사 규모만큼 필요한 기능만")}
         </h2>
-        <p className="public-home__section-lead" data-reveal="lead">모든 기능을 다 쓰지 않아도 돼요. 행사에 필요한 것만 골라 시작하세요.</p>
+        <p className="public-home__section-lead" data-reveal="lead">
+          {sentenceLines("모든 기능을 다 쓰지 않아도 돼요. 행사에 필요한 것만 골라 시작하세요.")}
+        </p>
         <ul className="public-home__sizes">
           {SIZES.map((size, index) => (
             <li key={size.title} className="public-home__size" data-reveal="pop" style={order(index)}>
@@ -247,7 +250,7 @@ export function PublicHome() {
           {FAQ.map((item, index) => (
             <div key={item.q} className="public-home__faq-item" data-reveal="flip" style={order(index % 2)}>
               <dt className="public-home__card-title">{item.q}</dt>
-              <dd className="public-home__card-body">{item.a}</dd>
+              <dd className="public-home__card-body">{sentenceLines(item.a)}</dd>
             </div>
           ))}
         </dl>

@@ -20,6 +20,7 @@ import { participantCardQuery } from "./updateTargets";
 import "./InboxScreen.css";
 import { RetryButton } from "../RetryButton";
 import { LoadMoreButton } from "../LoadMoreButton";
+import { sentenceLines } from "../sentenceLines";
 
 /**
  * The header bell (B5 #463, DEC-080 Follow-up): on every tab, with the unread count from `updates`.
@@ -111,7 +112,7 @@ export function InboxScreen() {
         </div>
       ) : null}
       {list.isSuccess && items.length === 0 ? (
-        <EmptyNote>아직 받은 알림이 없어요. 새 공지나 일정·조·숙소가 공개되면 여기에 보여요.</EmptyNote>
+        <EmptyNote>{sentenceLines("아직 받은 알림이 없어요. 새 공지나 일정·조·숙소가 공개되면 여기에 보여요.")}</EmptyNote>
       ) : null}
       {items.length > 0 ? (
         <ul className="participant-inbox__rows">

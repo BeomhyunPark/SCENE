@@ -16,6 +16,7 @@ import { SegmentedControl } from "./SegmentedControl";
 import "./EventHome.css";
 import "./EventPrint.css";
 import "./printSheets.css";
+import { sentenceLines } from "./sentenceLines";
 
 export type PrintSheet = "groups" | "rooms" | "schedule";
 
@@ -69,7 +70,7 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         {current.isPending ? <p role="status">불러오는 중이에요.</p> : null}
         {current.isError ? (
           isApiError(current.error) && current.error.status === 403 ? (
-            <p role="alert">인쇄본을 볼 권한이 없어요. 행사 Owner에게 요청해 주세요.</p>
+            <p role="alert">{sentenceLines("인쇄본을 볼 권한이 없어요. 행사 Owner에게 요청해 주세요.")}</p>
           ) : (
             <div className="print-sheets__error">
               <p role="alert">불러오지 못했어요.</p>

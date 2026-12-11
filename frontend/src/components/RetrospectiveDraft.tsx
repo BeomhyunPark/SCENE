@@ -7,6 +7,7 @@ import { AiCreditLine } from "./AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
 import { AiButton } from "./AiButton";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * "AI로 초안 생성" above the retrospective editor (DEC-101). One press puts a "잘된 점 / 아쉬운 점 / 다음에는"
@@ -76,12 +77,12 @@ export function RetrospectiveDraft({
       <AiCreditLine eventId={eventId} />
       {failure ? (
         <p className="retro-draft__line" role="alert">
-          {failure === "credits" ? AI_CREDITS_EXHAUSTED_TEXT : failure === "limit" ? "오늘은 더 받을 수 없어요." : "초안을 받지 못했어요."} 적은 내용은 그대로예요.
+          {sentenceLines(`${failure === "credits" ? AI_CREDITS_EXHAUSTED_TEXT : failure === "limit" ? "오늘은 더 받을 수 없어요." : "초안을 받지 못했어요."} 적은 내용은 그대로예요.`)}
         </p>
       ) : null}
       {before !== null ? (
         <p className="retro-draft__line" role="status">
-          {failure ? null : "초안을 채웠어요. 고쳐서 저장해 주세요. "}
+          {failure ? null : sentenceLines("초안을 채웠어요. 고쳐서 저장해 주세요. ")}
           {before.trim().length > 0 ? (
             <button type="button" className="retro-draft__undo scene-press scene-press--text" onClick={undo} disabled={pending}>
               되돌리기

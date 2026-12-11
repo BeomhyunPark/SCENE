@@ -14,6 +14,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { sentenceLines } from "../sentenceLines";
 import { StateStatus } from "./StateStatus";
 import { Link } from "react-router";
 import type { TableRow } from "../../api/applications";
@@ -1549,7 +1550,7 @@ export function SheetGrid({
       ) : null}
 
       <p className="roster__hint roster__live" aria-live="polite">
-        {shownNotice}
+        {sentenceLines(shownNotice)}
       </p>
     </div>
   );

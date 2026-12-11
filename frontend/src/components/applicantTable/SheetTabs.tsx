@@ -1,6 +1,7 @@
 import { useEffect, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { ROSTER_TAB_NAME, TAB_NAME_MAX, TABS_MAX, tabNameProblem, type SheetTab } from "../../api/rosterSheet";
 import { ConfirmDialog, DialogAction } from "../ConfirmDialog";
+import { sentenceLines } from "../sentenceLines";
 import { isPointing } from "./pointing";
 import "./SheetTabs.css";
 
@@ -268,7 +269,7 @@ export function SheetTabs({
             </DialogAction>
           }
         >
-          탭의 모든 칸이 지워지고 되돌릴 수 없어요. 이 탭을 가리키던 수식은 #REF!가 돼요.
+          {sentenceLines("탭의 모든 칸이 지워지고 되돌릴 수 없어요. 이 탭을 가리키던 수식은 #REF!가 돼요.")}
         </ConfirmDialog>
       ) : null}
     </div>

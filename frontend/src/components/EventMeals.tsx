@@ -15,6 +15,7 @@ import { OperatorShell } from "./OperatorShell";
 import "./EventHome.css";
 import "./EventMeals.css";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * 식수 현황 (#454, DEC-089): per meal two numbers, 예정 (신청 기준) and 도착 (of those, checked in now). A meal that
@@ -57,7 +58,7 @@ function MealsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           isApiError(counts.error) && counts.error.status === 403 ? (
             <section className="meals__notice" role="status">
               <h3>식수 현황을 볼 권한이 없어요</h3>
-              <p>행사를 볼 수 있는 운영자만 볼 수 있어요. 행사 Owner에게 요청해 주세요.</p>
+              <p>{sentenceLines("행사를 볼 수 있는 운영자만 볼 수 있어요. 행사 Owner에게 요청해 주세요.")}</p>
             </section>
           ) : (
             <section className="meals__notice">

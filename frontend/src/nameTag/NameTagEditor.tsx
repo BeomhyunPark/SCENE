@@ -36,6 +36,7 @@ import {
 import type { TimetableData } from "./timetableLayout";
 import type { TemplateHistory } from "./useTemplateHistory";
 import "./NameTagEditor.css";
+import { sentenceLines } from "../components/sentenceLines";
 
 const PX_PER_MM = 96 / 25.4;
 
@@ -332,7 +333,7 @@ export function NameTagEditor({
         {preview}
         {notice ? (
           <p className="nte__notice" role="alert">
-            {notice}
+            {sentenceLines(notice)}
           </p>
         ) : null}
       </section>
