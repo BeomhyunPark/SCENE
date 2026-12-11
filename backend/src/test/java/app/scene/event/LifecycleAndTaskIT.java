@@ -1034,6 +1034,30 @@ class LifecycleAndTaskIT {
   }
 
   @Test
+  void openTasksOnAKeptEventStayAndOnADroppedEventBlock() {
+    // DEC-124: RESPONSIBILITY looks only at events the person stops seeing.
+    Fixture fx = seed("ACTIVE");
+    UUID kept = addEvent(fx);
+    UUID keptTodo = insertAssignedTask(fx, kept, fx.managerId, "TODO");
+    UUID droppedTodo = insertAssignedTask(fx, fx.eventId, fx.managerId, "DOING");
+
+    assertThat(leave.leavePreview(fx.spaceId, fx.managerId)).isNull();
+    assertCode(
+        ErrorCode.RESPONSIBILITY, () -> leave.leave(fx.spaceId, fx.managerId, List.of(kept)));
+    assertThat(operatorCount(fx.eventId, fx.managerId)).isEqualTo(1);
+    assertThat(assigneeOf(droppedTodo)).isEqualTo(fx.managerId);
+
+    jdbc.update("UPDATE tasks SET status = 'DONE' WHERE id = ?", droppedTodo);
+    leave.leave(fx.spaceId, fx.managerId, List.of(kept));
+
+    assertThat(assigneeOf(keptTodo)).isEqualTo(fx.managerId);
+    assertThat(taskStatus(keptTodo)).isEqualTo("TODO");
+    assertThat(operatorCount(kept, fx.managerId)).isEqualTo(1);
+    assertThat(auditCountOn(kept, "TASK_ASSIGNEE_CLEARED")).isZero();
+    assertThat(assigneeOf(droppedTodo)).isNull();
+  }
+
+  @Test
   void leavingRecordsDeletedOverrides() {
     // Leave clears overrides on the events it revokes. Operator removal is DELETE /operators.
     Fixture fx = seed("ACTIVE");
