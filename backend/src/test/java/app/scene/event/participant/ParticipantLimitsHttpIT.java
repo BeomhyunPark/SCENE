@@ -72,14 +72,14 @@ class ParticipantLimitsHttpIT {
   void repeatedSubmitsFromOneAddressAre429() throws Exception {
     Opened form = acceptingForm();
     for (int i = 1; i <= 3; i++) {
-      mvc.perform(submit(form, "가" + i, "010-4000-000" + i, "10.0.0.1"))
+      mvc.perform(submit(form, "가" + "나다라".charAt(i - 1), "010-4000-000" + i, "10.0.0.1"))
           .andExpect(status().isCreated());
     }
-    mvc.perform(submit(form, "가4", "010-4000-0004", "10.0.0.1"))
+    mvc.perform(submit(form, "가마", "010-4000-0004", "10.0.0.1"))
         .andExpect(status().isTooManyRequests())
         .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
     assertThat(participants(form.eventId)).isEqualTo(3);
-    mvc.perform(submit(form, "가4", "010-4000-0004", "10.0.0.2")).andExpect(status().isCreated());
+    mvc.perform(submit(form, "가마", "010-4000-0004", "10.0.0.2")).andExpect(status().isCreated());
   }
 
   @Test

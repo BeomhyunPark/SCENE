@@ -643,7 +643,7 @@ class FormSetupHttpIT {
   /** One phone is one participant (DEC-078), so each submit here uses its own phone. */
   private static String uniquePhone() {
     int n = java.util.concurrent.ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999);
-    return "010-" + (n / 10_000) + "-" + (n % 10_000 + 10_000);
+    return String.format("010-%04d-%04d", n / 10_000, n % 10_000);
   }
 
   private void open(Held event, String formPath) throws Exception {

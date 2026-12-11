@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -37,6 +38,14 @@ public final class AnswerEvaluator {
   static final int PHONE_DIGITS_MIN = 4;
   static final int COHORT_DIGITS = 2;
   private static final String COHORT = "COHORT";
+  private static final String NAME = "NAME";
+  private static final String PHONE = "PHONE";
+  // Letters of any script with spaces, ·, ., ' and - between them; no digits, symbols or a lone
+  // Hangul consonant or vowel (ㄱ, ㅋㅋ).
+  private static final Pattern NAME_FORM =
+      Pattern.compile("[\\p{L}\\p{M}]+(?:[ ·.'-]+[\\p{L}\\p{M}]+)*\\.?");
+  private static final Pattern HANGUL_JAMO = Pattern.compile("[\\u3131-\\u318E]");
+  private static final Pattern MOBILE = Pattern.compile("(010)(\\d{4})(\\d{4})");
   private static final String CONSENT = "CONSENT";
   private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
@@ -271,7 +280,7 @@ public final class AnswerEvaluator {
       FieldDefinition field, JsonNode raw, Map<UUID, ObjectNode> kept, ObjectNode before) {
     ObjectNode config = field.config();
     return switch (field.answerType()) {
-      case SHORT_TEXT, LONG_TEXT -> text(field, raw, config);
+      case SHORT_TEXT, LONG_TEXT -> text(field, raw, config, before);
       case SINGLE_CHOICE, DROPDOWN -> single(field, raw, kept, before);
       case MULTI_CHOICE -> multi(field, raw, kept, before);
       case DATE -> date(raw, config);
@@ -281,7 +290,8 @@ public final class AnswerEvaluator {
     };
   }
 
-  private static ObjectNode text(FieldDefinition field, JsonNode raw, ObjectNode config) {
+  private static ObjectNode text(
+      FieldDefinition field, JsonNode raw, ObjectNode config, ObjectNode before) {
     only(raw, "text");
     JsonNode node = raw.get("text");
     if (node == null || !node.isString()) {
@@ -306,9 +316,32 @@ public final class AnswerEvaluator {
     if (COHORT.equals(field.systemKey()) && digits.length() != COHORT_DIGITS) {
       throw invalid();
     }
+    // The name and the phone are checked strictly when they are new or changed; a stored value
+    // from before this rule stays as it is.
+    boolean unchanged =
+        before != null && before.has("text") && text.equals(before.get("text").asString());
+    if (NAME.equals(field.systemKey()) && !unchanged && !isName(text)) {
+      throw invalid();
+    }
+    if (PHONE.equals(field.systemKey()) && !unchanged) {
+      text = mobile(text);
+    }
     ObjectNode out = NODES.objectNode();
     out.put("text", text);
     return out;
+  }
+
+  static boolean isName(String text) {
+    return NAME_FORM.matcher(text).matches() && !HANGUL_JAMO.matcher(text).find();
+  }
+
+  /** A 010 mobile number, hyphens and spaces optional, stored as {@code 010-1234-5678}. */
+  static String mobile(String text) {
+    var matcher = MOBILE.matcher(text.replace("-", "").replace(" ", ""));
+    if (!matcher.matches()) {
+      throw invalid();
+    }
+    return matcher.group(1) + "-" + matcher.group(2) + "-" + matcher.group(3);
   }
 
   private static ObjectNode single(

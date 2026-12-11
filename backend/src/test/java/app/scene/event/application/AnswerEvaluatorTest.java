@@ -10,6 +10,7 @@ import app.scene.event.form.FieldDefinition;
 import app.scene.event.form.FieldRules;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -53,6 +54,48 @@ class AnswerEvaluatorTest {
     rejected(text(year, "9a"));
     rejected(text(year, "199"));
     assertThat(evaluate(text(year, "98")).get(0).text()).isEqualTo("98");
+  }
+
+  @Test
+  void phoneIsA010MobileStoredHyphenated() {
+    FieldDefinition phone = system("PHONE");
+    assertThat(evaluate(text(phone, "01012345678")).get(0).text()).isEqualTo("010-1234-5678");
+    assertThat(evaluate(text(phone, "010 1234 5678")).get(0).text()).isEqualTo("010-1234-5678");
+    for (String bad :
+        new String[] {
+          "010-123-4567", "010-1234-567", "011-123-4567", "02-123-4567", "0101234567a"
+        }) {
+      rejected(text(phone, bad));
+    }
+  }
+
+  @Test
+  void nameIsLettersOfAnyScript() {
+    FieldDefinition name = system("NAME");
+    for (String good :
+        new String[] {"김", "김하늘", "남궁 민수", "John Smith", "Mary-Jane O'Neil", "山田太郎", "José"}) {
+      assertThat(evaluate(text(name, good)).get(0).text()).isEqualTo(good);
+    }
+    for (String bad : new String[] {"김철수2", "ㅋㅋ", "김ㅋ", "!!!", "김@", "- 김"}) {
+      rejected(text(name, bad));
+    }
+  }
+
+  /** A name or phone stored before the strict rule stays when it is sent back unchanged. */
+  @Test
+  void storedNameAndPhoneStayWhenUnchanged() {
+    FieldDefinition name = system("NAME");
+    FieldDefinition phone = system("PHONE");
+    Map<UUID, JsonNode> previous =
+        Map.of(
+            name.fieldId(), json.readTree("{\"text\":\"김철수2\"}"),
+            phone.fieldId(), json.readTree("{\"text\":\"1234\"}"));
+    List<AnswerEvaluator.Answer> answers =
+        AnswerEvaluator.evaluateForOperator(
+            json.readTree("{\"answers\":[" + text(name, "김철수2") + "," + text(phone, "1234") + "]}"),
+            fields,
+            previous);
+    assertThat(answers).extracting(AnswerEvaluator.Answer::text).containsExactly("김철수2", "1234");
   }
 
   @Test
