@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.space.mapper.SpaceDeletionMapper">
+
+  <select id="lockSpace" resultType="int">
+    SELECT 1 FROM spaces WHERE id = #{spaceId} FOR UPDATE
+  </select>
+
+  <select id="countOtherActive" resultType="int">
+    SELECT count(*) FROM members
+    WHERE space_id = #{spaceId} AND user_id &lt;&gt; #{userId} AND status = 'ACTIVE'
+  </select>
+
+  <delete id="deleteRows">
+    DELETE FROM ${table} WHERE space_id = #{spaceId}
+  </delete>
+
+  <delete id="deleteSpace">
+    DELETE FROM spaces WHERE id = #{spaceId}
+  </delete>
+
+</mapper>

@@ -19,6 +19,11 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>The confirmed section names no preview body and no success body. {@code blockReason} is the
  * one code from {@link MembershipLeaveService#leavePreview}. A successful leave is an empty 200.
+ *
+ * <p>DEC-123: {@code deletesSpace} is true when no one else is an active member, so leaving deletes
+ * the space. Then {@code events} is empty (none of its blocks apply) and {@code activeEvents} names
+ * the running events behind {@code ACTIVE_EVENT}. The leave body must carry {@code deleteSpace}
+ * equal to it.
  */
 @Service
 public class OperatorLeaveService {
@@ -40,6 +45,20 @@ public class OperatorLeaveService {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("leaveBlocked", block != null);
     body.put("blockReason", block == null ? null : block.name());
+    if (membership.deletesSpace(spaceId, userId)) {
+      body.put("deletesSpace", true);
+      body.put("events", List.of());
+      List<Map<String, Object>> active = new ArrayList<>();
+      for (SpaceEvents.ActiveEvent event : membership.activeEvents(spaceId)) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("eventId", event.eventId());
+        item.put("name", event.name());
+        active.add(item);
+      }
+      body.put("activeEvents", active);
+      return body;
+    }
+    body.put("deletesSpace", false);
     List<Map<String, Object>> events = new ArrayList<>();
     for (OperatedEvent event : eventUsers.findOperated(spaceId, userId)) {
       Map<String, Object> item = new LinkedHashMap<>();
@@ -53,12 +72,33 @@ public class OperatorLeaveService {
       events.add(item);
     }
     body.put("events", events);
+    body.put("activeEvents", List.of());
     return body;
   }
 
   public void leave(UUID userId, UUID spaceId, JsonNode body) {
     requireMember(userId, spaceId);
-    membership.leave(spaceId, userId, keepEventIds(spaceId, userId, body));
+    membership.leave(
+        spaceId, userId, keepEventIds(spaceId, userId, body), deleteSpace(spaceId, userId, body));
+  }
+
+  /** Missing is false. Anything but a boolean is not a choice the service can judge. */
+  private boolean deleteSpace(UUID spaceId, UUID userId, JsonNode body) {
+    if (body == null || !body.isObject()) {
+      return false;
+    }
+    JsonNode node = body.get("deleteSpace");
+    if (node == null || node.isNull()) {
+      return false;
+    }
+    if (!node.isBoolean()) {
+      ErrorCode block = membership.leavePreview(spaceId, userId);
+      if (block != null) {
+        throw new SceneException(block);
+      }
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "deleteSpace"));
+    }
+    return node.asBoolean();
   }
 
   /**

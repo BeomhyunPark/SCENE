@@ -183,6 +183,13 @@ public final class AuditActions {
   public static final String SPACE_PROFILE_UPDATED = "SPACE_PROFILE_UPDATED";
 
   /**
+   * The only active member left and the space went with them (DEC-123). Written after the space's
+   * rows are gone, so it is the last row with that {@code spaceId}. Detail is {@code
+   * deletedEvents}, the number of events deleted with it. No name.
+   */
+  public static final String SPACE_DELETED = "SPACE_DELETED";
+
+  /**
    * Notices (DEC-082, #434). {@code NOTICE_PUBLISHED} details are {@code noticeId}, {@code
    * version}, {@code audienceTypes}, {@code important}, {@code notifiedCount}; {@code
    * NOTICE_UPDATED} (a published notice's content changed) {@code noticeId}, {@code version},

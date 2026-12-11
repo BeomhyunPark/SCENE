@@ -45,4 +45,23 @@
     WHERE id = #{eventId} AND space_id = #{spaceId} AND deleted_at IS NOT NULL
   </delete>
 
+  <select id="lockSpaceEvents" resultType="java.util.UUID">
+    SELECT id FROM events WHERE space_id = #{spaceId} ORDER BY id FOR UPDATE
+  </select>
+
+  <select id="findActiveInSpace" resultType="app.scene.space.SpaceEvents$ActiveEvent">
+    SELECT id AS event_id, name
+    FROM events
+    WHERE space_id = #{spaceId} AND lifecycle_status = 'ACTIVE' AND deleted_at IS NULL
+    ORDER BY name ASC, id ASC
+  </select>
+
+  <delete id="deleteSpaceRows">
+    DELETE FROM ${table} WHERE space_id = #{spaceId}
+  </delete>
+
+  <delete id="deleteSpaceEvents">
+    DELETE FROM events WHERE space_id = #{spaceId}
+  </delete>
+
 </mapper>

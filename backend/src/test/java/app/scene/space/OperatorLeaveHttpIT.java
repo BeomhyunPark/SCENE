@@ -8,10 +8,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.scene.common.audit.AuditActions;
 import app.scene.common.web.RequestIdFilter;
 import app.scene.event.transfer.OwnerTransferService;
+import app.scene.space.notification.SpaceNotifications;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +33,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -48,6 +55,8 @@ class OperatorLeaveHttpIT {
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
   @Autowired OwnerTransferService transfers;
+  @Autowired SpaceNotifications notifications;
+  @Autowired TransactionTemplate tx;
 
   MockMvc mvc;
 
@@ -74,7 +83,9 @@ class OperatorLeaveHttpIT {
     Cookie session = login(ownerId);
 
     JsonNode preview = preview(session, spaceId, "req-preview-14");
-    assertThat(preview.propertyNames()).containsExactly("leaveBlocked", "blockReason", "events");
+    assertThat(preview.propertyNames())
+        .containsExactly("leaveBlocked", "blockReason", "deletesSpace", "events", "activeEvents");
+    assertThat(preview.get("deletesSpace").asBoolean()).isFalse();
     assertThat(preview.get("leaveBlocked").asBoolean()).isTrue();
     assertThat(preview.get("blockReason").asString()).isEqualTo("OWNER_ROLE_HELD");
     assertThat(preview.get("events")).hasSize(1);
@@ -370,6 +381,166 @@ class OperatorLeaveHttpIT {
         "req-absent-leave");
   }
 
+  @Test
+  void soleMemberLeaveDeletesTheSpaceAndEverythingInIt() throws Exception {
+    UUID spaceId = space();
+    UUID ownerId = member(spaceId, "Only Owner", "OWNER");
+    UUID formerId = member(spaceId, "Former", "MEMBER");
+    jdbc.update(
+        "UPDATE members SET status = 'LEFT' WHERE space_id = ? AND user_id = ?", spaceId, formerId);
+    UUID draftId = event(spaceId, "Draft retreat", "DRAFT");
+    UUID endedId = event(spaceId, "Ended retreat", "ENDED");
+    UUID trashedId = event(spaceId, "Trashed retreat", "ARCHIVED");
+    jdbc.update(
+        "UPDATE events SET deleted_at = now(), deleted_by = ? WHERE id = ?", ownerId, trashedId);
+    for (UUID eventId : List.of(draftId, endedId, trashedId)) {
+      eventUser(spaceId, eventId, ownerId, "OWNER");
+    }
+    // A former member who kept an event is still its operator.
+    eventUser(spaceId, endedId, formerId, "STAFF");
+    grant(spaceId, endedId, formerId);
+    task(spaceId, draftId, ownerId, "TODO");
+    UUID invitationId = invitation(spaceId, ownerId);
+    tx.executeWithoutResult(status -> notifications.memberLeft(spaceId, formerId));
+    UUID otherSpaceId = space();
+    UUID otherOwnerId = member(otherSpaceId, "Other Owner", "OWNER");
+    UUID otherEventId = event(otherSpaceId, "Elsewhere", "DRAFT");
+    eventUser(otherSpaceId, otherEventId, otherOwnerId, "OWNER");
+    UUID otherInvitationId = invitation(otherSpaceId, otherOwnerId);
+    Cookie session = login(ownerId);
+
+    JsonNode preview = preview(session, spaceId, "req-sole-preview");
+    assertThat(preview.propertyNames())
+        .containsExactly("leaveBlocked", "blockReason", "deletesSpace", "events", "activeEvents");
+    assertThat(preview.get("leaveBlocked").asBoolean()).isFalse();
+    assertThat(preview.get("blockReason").isNull()).isTrue();
+    assertThat(preview.get("deletesSpace").asBoolean()).isTrue();
+    assertThat(preview.get("events")).isEmpty();
+    assertThat(preview.get("activeEvents")).isEmpty();
+
+    // Without the explicit choice nothing is deleted.
+    problem(
+        postLeave(session, spaceId, "{\"keepEventIds\":[]}", "req-sole-unconfirmed"),
+        400,
+        "VALIDATION_FAILED",
+        "req-sole-unconfirmed",
+        "deleteSpace");
+    problem(
+        postLeave(session, spaceId, "{\"deleteSpace\":\"yes\"}", "req-sole-bad"),
+        400,
+        "VALIDATION_FAILED",
+        "req-sole-bad",
+        "deleteSpace");
+    assertThat(rowsWithSpace(spaceId)).isPositive();
+
+    postLeave(session, spaceId, "{\"deleteSpace\":true}", "req-sole-leave")
+        .andExpect(status().isOk())
+        .andExpect(header().string("X-Request-Id", "req-sole-leave"));
+
+    assertThat(spaceCount(spaceId)).isZero();
+    assertThat(rowsWithSpace(spaceId)).isZero();
+    assertThat(auditCount(spaceId)).isEqualTo(1);
+    assertThat(auditCount(spaceId, AuditActions.SPACE_DELETED)).isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT detail->>'deletedEvents' FROM audit_logs WHERE space_id = ?",
+                String.class,
+                spaceId))
+        .isEqualTo("3");
+    assertThat(invitationCount(invitationId)).isZero();
+    // The other organization is untouched.
+    assertThat(spaceCount(otherSpaceId)).isEqualTo(1);
+    assertThat(memberStatus(otherSpaceId, otherOwnerId)).isEqualTo("ACTIVE");
+    assertThat(eventRole(otherEventId, otherOwnerId)).isEqualTo("OWNER");
+    assertThat(invitationCount(otherInvitationId)).isEqualTo(1);
+
+    MvcResult spaces =
+        mvc.perform(get("/api/v1/operator/spaces").cookie(session))
+            .andExpect(status().isOk())
+            .andReturn();
+    assertThat(spaces.getResponse().getContentAsString()).doesNotContain(spaceId.toString());
+    problem(
+        mvc.perform(
+            get(previewPath(spaceId)).cookie(session).header("X-Request-Id", "req-sole-after")),
+        404,
+        "RESOURCE_NOT_FOUND",
+        "req-sole-after");
+  }
+
+  @Test
+  void soleMemberWithARunningEventIsBlockedAndSeesItsName() throws Exception {
+    UUID spaceId = space();
+    UUID ownerId = member(spaceId, "Only Owner", "OWNER");
+    UUID runningId = event(spaceId, "Winter retreat", "ACTIVE");
+    UUID draftId = event(spaceId, "Draft retreat", "DRAFT");
+    eventUser(spaceId, runningId, ownerId, "OWNER");
+    eventUser(spaceId, draftId, ownerId, "OWNER");
+    Cookie session = login(ownerId);
+
+    JsonNode preview = preview(session, spaceId, "req-active-preview");
+    assertThat(preview.get("leaveBlocked").asBoolean()).isTrue();
+    assertThat(preview.get("blockReason").asString()).isEqualTo("ACTIVE_EVENT");
+    assertThat(preview.get("deletesSpace").asBoolean()).isTrue();
+    assertThat(preview.get("activeEvents")).hasSize(1);
+    JsonNode running = preview.get("activeEvents").get(0);
+    assertThat(running.propertyNames()).containsExactly("eventId", "name");
+    assertThat(running.get("eventId").asString()).isEqualTo(runningId.toString());
+    assertThat(running.get("name").asString()).isEqualTo("Winter retreat");
+
+    problem(
+        postLeave(session, spaceId, "{\"deleteSpace\":true}", "req-active-leave"),
+        409,
+        "ACTIVE_EVENT",
+        "req-active-leave");
+    assertThat(spaceCount(spaceId)).isEqualTo(1);
+    assertThat(memberStatus(spaceId, ownerId)).isEqualTo("ACTIVE");
+    assertThat(eventRole(draftId, ownerId)).isEqualTo("OWNER");
+    assertThat(auditCount(spaceId)).isZero();
+  }
+
+  @Test
+  void withAnotherActiveMemberTheLastOwnerRuleStays() throws Exception {
+    UUID spaceId = space();
+    UUID ownerId = member(spaceId, "Only Owner", "OWNER");
+    member(spaceId, "Member", "MEMBER");
+    Cookie session = login(ownerId);
+
+    JsonNode preview = preview(session, spaceId, "req-other-preview");
+    assertThat(preview.get("blockReason").asString()).isEqualTo("LAST_OWNER");
+    assertThat(preview.get("deletesSpace").asBoolean()).isFalse();
+    assertThat(preview.get("activeEvents")).isEmpty();
+
+    problem(
+        postLeave(session, spaceId, "{\"deleteSpace\":true}", "req-other-delete"),
+        409,
+        "LAST_OWNER",
+        "req-other-delete");
+    problem(
+        postLeave(session, spaceId, "{\"keepEventIds\":[]}", "req-other-leave"),
+        409,
+        "LAST_OWNER",
+        "req-other-leave");
+    assertThat(spaceCount(spaceId)).isEqualTo(1);
+    assertThat(memberStatus(spaceId, ownerId)).isEqualTo("ACTIVE");
+  }
+
+  @Test
+  void deleteSpaceIsRefusedWhenSomeoneElseIsStillAMember() throws Exception {
+    UUID spaceId = space();
+    member(spaceId, "Space Owner", "OWNER");
+    UUID staffId = member(spaceId, "Staff", "MEMBER");
+    Cookie session = login(staffId);
+
+    problem(
+        postLeave(session, spaceId, "{\"keepEventIds\":[],\"deleteSpace\":true}", "req-stale"),
+        400,
+        "VALIDATION_FAILED",
+        "req-stale",
+        "deleteSpace");
+    assertThat(spaceCount(spaceId)).isEqualTo(1);
+    assertThat(memberStatus(spaceId, staffId)).isEqualTo("ACTIVE");
+  }
+
   private JsonNode preview(Cookie session, UUID spaceId, String requestId) throws Exception {
     MvcResult result =
         mvc.perform(get(previewPath(spaceId)).cookie(session).header("X-Request-Id", requestId))
@@ -407,6 +578,12 @@ class OperatorLeaveHttpIT {
 
   private ResultActions problem(
       ResultActions actions, int httpStatus, String code, String requestId) throws Exception {
+    return problem(actions, httpStatus, code, requestId, "keepEventIds");
+  }
+
+  private ResultActions problem(
+      ResultActions actions, int httpStatus, String code, String requestId, String field)
+      throws Exception {
     ResultActions result =
         actions
             .andExpect(status().is(httpStatus))
@@ -415,7 +592,7 @@ class OperatorLeaveHttpIT {
             .andExpect(jsonPath("$.traceId").value(requestId))
             .andExpect(header().string("X-Request-Id", requestId));
     if (httpStatus == 400) {
-      result.andExpect(jsonPath("$.errors[0].field").value("keepEventIds"));
+      result.andExpect(jsonPath("$.errors[0].field").value(field));
     }
     return result;
   }
@@ -566,6 +743,54 @@ class OperatorLeaveHttpIT {
             (rs, row) -> rs.getObject(1, UUID.class),
             taskId)
         .getFirst();
+  }
+
+  private UUID invitation(UUID spaceId, UUID invitedBy) {
+    UUID id = UUID.randomUUID();
+    Timestamp now = Timestamp.from(Instant.now());
+    jdbc.update(
+        """
+        INSERT INTO space_invitations (id, space_id, email_normalized, role, token_hash, status,
+                                       expires_at, invited_by, created_at, updated_at)
+        VALUES (?, ?, ?, 'MEMBER', ?, 'PENDING', ?, ?, ?, ?)
+        """,
+        id,
+        spaceId,
+        id + "@example.com",
+        "hash-" + id,
+        Timestamp.from(Instant.now().plus(7, ChronoUnit.DAYS)),
+        invitedBy,
+        now,
+        now);
+    return id;
+  }
+
+  private int invitationCount(UUID invitationId) {
+    return jdbc.queryForObject(
+        "SELECT count(*) FROM space_invitations WHERE id = ?", Integer.class, invitationId);
+  }
+
+  private int spaceCount(UUID spaceId) {
+    return jdbc.queryForObject("SELECT count(*) FROM spaces WHERE id = ?", Integer.class, spaceId);
+  }
+
+  /** Rows with this {@code space_id} in every table but the audit trail. */
+  private int rowsWithSpace(UUID spaceId) {
+    List<String> tables =
+        jdbc.queryForList(
+            """
+            SELECT table_name FROM information_schema.columns
+            WHERE table_schema = 'public' AND column_name = 'space_id'
+              AND table_name <> 'audit_logs'
+            """,
+            String.class);
+    int total = 0;
+    for (String table : tables) {
+      total +=
+          jdbc.queryForObject(
+              "SELECT count(*) FROM " + table + " WHERE space_id = ?", Integer.class, spaceId);
+    }
+    return total;
   }
 
   private int auditCount(UUID spaceId) {
