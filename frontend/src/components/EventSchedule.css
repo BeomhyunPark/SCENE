@@ -440,6 +440,23 @@ a.event-schedule__row:hover {
   background: var(--color-bg-hover-row);
 }
 
+/* 운영진 일정 (#1112): a quiet info tint and edge, so staff work stands out in every view. Before 지금 and
+   finished, which change the surface again. */
+.event-schedule__block--staff {
+  border-left: 3px solid var(--color-info-fg);
+  --block-bg: var(--color-info-bg);
+}
+
+/* 운영진 보기: everything else stays in the picture, faded, so staff see their work in the whole day. */
+.event-schedule__block--quiet {
+  opacity: 0.45;
+}
+
+.event-schedule__block--quiet:hover,
+.event-schedule__block--quiet:focus-within {
+  opacity: 1;
+}
+
 /* 지금: P06-PMOB01's current row (brand surface, selected border). */
 .event-schedule__block--now {
   border: 1.5px solid var(--color-border-selected);
@@ -492,6 +509,15 @@ a.event-schedule__row:hover {
 
 .event-schedule__view-switch {
   display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* 누구의 일정 and 행사 전체 / 하루 보기 together at the end of the row; they wrap on a phone. */
+.event-schedule__view-switches {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
   margin-left: auto;
 }

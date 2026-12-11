@@ -546,9 +546,9 @@ curl -sS \
 2. 인수인계가 수락되지 않았고, 그 행사에 권한이 끝나지 않은 다른 소유자가 없으면 `409 LAST_OWNER`
 3. 공간의 활성 소유자가 그 사람뿐이면 `409 LAST_OWNER`
 4. 인수인계가 수락되지 않은 소유 행사가 있으면 `409 OWNER_ROLE_HELD`
-5. 그 사람이 담당자 중 한 명인 `TODO` 또는 `DOING` 업무가 있으면 `409 RESPONSIBILITY`(다른 담당자가 있어도 같다)
+5. 그 사람이 담당자 중 한 명인 `TODO` 또는 `DOING` 업무가 **그만 보는 행사**에 있으면 `409 RESPONSIBILITY`(다른 담당자가 있어도 같다)
 
-이 판단은 `keepEventIds`보다 먼저다. 열린 업무가 있는 행사를 유지 목록에 넣어도 `RESPONSIBILITY`다. `DONE`과 `CANCELLED`는 열린 업무가 아니다. 보관된 행사는 `EVENT_ARCHIVED`로 탈퇴를 막지 않는다. 미리보기와 탈퇴는 호출 시점마다 이 순서를 다시 계산한다.
+5번은 그만 보는 행사만 본다(DEC-124). 그만 보는 행사는 `keepEventIds`에 없는 행사와, 유지할 수 없는 행사(Event OWNER이거나 수락된 인수인계가 있는 행사)다. `keepEventIds`에 넣은 행사는 운영자 행과 업무 담당이 그대로 남으므로 열린 업무가 있어도 막지 않는다. 미리보기는 아직 고르기 전이라 유지할 수 없는 행사의 열린 업무만 `RESPONSIBILITY`로 본다. `keepEventIds` 자체의 검사(목록 밖 행사, 유지할 수 없는 행사)는 1–5 뒤다. `DONE`과 `CANCELLED`는 열린 업무가 아니다. 보관된 행사는 `EVENT_ARCHIVED`로 탈퇴를 막지 않는다. 미리보기와 탈퇴는 호출 시점마다 이 순서를 다시 계산한다.
 
 ### `GET /api/v1/operator/spaces/{spaceId}/me/leave-preview`
 

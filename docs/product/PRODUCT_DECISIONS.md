@@ -6384,6 +6384,31 @@ DEC-034는 마지막 Owner의 이탈을 막는다. 다른 멤버에게 책임을
 - 조직을 나갔지만 행사를 남겨 둔 협력자(DEC-063 keep)는 활성 멤버가 아니므로 세지 않는다. 그 행사가 진행 중이 아니면 조직과 함께 지워진다.
 - 계약: [api.md 공간 탈퇴](../../backend/docs/api.md#공간-탈퇴), [api-architecture v0.1](../architecture/api-architecture-v0.1.md).
 
+
+## DEC-124 — 조직에서 나갈 때 맡은 업무는 그만 보는 행사에서만 막는다
+
+**Date:** 2026-12-11
+
+**Status:** PROPOSED (사용자 결정 2026-12-11, [#1126](https://github.com/BeomhyunPark/SCENE/issues/1126). 캡처 확인이 남았다.) — DEC-060·DEC-062의 이탈 차단 `RESPONSIBILITY`가 "열린 업무가 하나라도 있으면 막는다"던 것을 바꾼다
+
+### Context
+
+조직에서 나갈 때 행사마다 "계속 보기"(행사 협력자로 남기)와 "그만 보기"를 고른다. 그런데 맡은 업무(`TODO`·`DOING`)가 있으면 무엇을 골라도 나가기가 막혔다. 계속 보는 행사에서는 운영자 행과 업무 담당이 그대로 남으므로 업무가 끊기지 않는다. 사용자: "그건 그만 보기 할 때나 막아야지."
+
+**누가 언제 쓰는가:** 조직에서 나가면서 일부 행사는 협력자로 계속 돕는 운영자가 "어떤 행사를 계속 볼까요?"에서 고를 때.
+
+### Decision
+
+1. **`RESPONSIBILITY`는 그만 보는 행사의 열린 업무만 본다.** 그만 보는 행사는 유지 목록(`keepEventIds`)에 없는 행사와, 유지할 수 없는 행사(Event OWNER이거나 수락된 인수인계가 있는 행사)다.
+2. **계속 보는 행사의 업무는 그대로 남는다.** 담당이 지워지지 않고 감사 기록도 남지 않는다.
+3. **미리보기는 고르기 전이라 유지할 수 없는 행사의 열린 업무만 막는다.**
+4. **화면은 열린 업무가 있는 행사를 계속 보기로 고정한다.** "그만 보기"는 고를 수 없고 그 줄에 "맡은 업무 N건이 있어 계속 봐야 해요."를 보인다. 그사이 업무가 생겨 서버가 `409 RESPONSIBILITY`를 주면 기존 차단 화면을 보인다.
+
+### Consequences
+
+- 서버: `MembershipLeaveService`의 차단 판정이 그만 보는 행사만 센다. 차단 순서(`HANDOVER_NOT_ACCEPTED` → `LAST_OWNER` → `OWNER_ROLE_HELD` → `RESPONSIBILITY`)와 `keepEventIds` 검사는 그대로다.
+- 계약: [api.md 공간 탈퇴](../../backend/docs/api.md#공간-탈퇴), [api-architecture v0.1](../architecture/api-architecture-v0.1.md).
+
 ## DEC-125 — 조 자동 편성은 권한자가 정한 "같은 조에 두지 않을 두 사람" 짝을 피하고, 짝은 사유 없이 저장하며 행사 OWNER와 OWNER가 권한을 준 사람만 본다
 
 **Date:** 2026-12-11

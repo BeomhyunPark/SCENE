@@ -233,6 +233,61 @@ describe("space leave", () => {
     expect(posted).toEqual([{ keepEventIds: [] }]);
   });
 
+  it("keeps an event with open tasks and does not let it be dropped (DEC-124)", async () => {
+    const posted: unknown[] = [];
+    const other = "00000000-0000-4000-8000-000000000021";
+    stubPreview(previewBody([row(localEvent.eventId, { openTasks: 2 }), row(other)]));
+    server.use(
+      http.post("/api/v1/operator/spaces/:spaceId/me/leave", async ({ request }) => {
+        posted.push(await request.json());
+        return new HttpResponse(null, { status: 200 });
+      }),
+    );
+    renderLeave();
+    await openChoices();
+    expect(screen.getByText("맡은 업무 2건이 있어 계속 봐야 해요.")).toBeInTheDocument();
+    const [stay, drop] = [
+      screen.getAllByRole("radio", { name: "계속 보기" })[0],
+      screen.getAllByRole("radio", { name: "그만 보기" })[0],
+    ];
+    expect(stay).toBeChecked();
+    expect(drop).toBeDisabled();
+    expect(screen.getAllByRole("radio", { name: "그만 보기" })[1]).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "행사 1개는 남기고 나가기" }));
+    expect(await screen.findByRole("heading", { name: "나갔어요" })).toBeInTheDocument();
+    expect(posted).toEqual([{ keepEventIds: [localEvent.eventId] }]);
+  });
+
+  it("opens the responsibility block when the server refuses the leave", async () => {
+    stubPreview(previewBody([row(localEvent.eventId)]));
+    server.use(
+      http.post("/api/v1/operator/spaces/:spaceId/me/leave", () =>
+        problem(409, "RESPONSIBILITY", { detail: SECRET }),
+      ),
+    );
+    renderLeave();
+    await openChoices();
+    fireEvent.click(screen.getByRole("button", { name: "모두 나가기" }));
+    expect(await screen.findByRole("heading", { name: "맡은 업무가 남아 있어요" })).toBeInTheDocument();
+    expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
+  });
+
+  it("names only the events that cannot stay in the responsibility block", async () => {
+    const other = "00000000-0000-4000-8000-000000000021";
+    stubPreview(
+      previewBody(
+        [
+          row(localEvent.eventId, { isOwner: true, handoverAccepted: true, openTasks: 1 }),
+          row(other, { openTasks: 3 }),
+        ],
+        { leaveBlocked: true, blockReason: "RESPONSIBILITY" },
+      ),
+    );
+    renderLeave();
+    expect(await screen.findByText("가을 수련회 · 1건")).toBeInTheDocument();
+    expect(screen.queryByText("봄 행사 1 · 3건")).not.toBeInTheDocument();
+  });
+
   it("blocks an owner row without a handover button", async () => {
     stubPreview(
       previewBody([row(localEvent.eventId, { isOwner: true })], {
