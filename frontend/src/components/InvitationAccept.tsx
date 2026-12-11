@@ -373,7 +373,7 @@ function PendingSpaceInvite({
   return (
     <InvitationFrame
       title={`${spaceName} 조직 초대를 받았어요`}
-      body={`${inviterName}님이 ${spaceName} 조직의 멤버로 초대했어요. 수락하면 이 조직의 멤버가 돼요. 행사에는 운영자로 추가될 때 들어갈 수 있어요.`}
+      body={`${inviterName}님이 ${spaceName} 조직의 멤버로 초대했어요. 수락하면 이 조직의 멤버가 돼요. 행사에는 운영 멤버로 추가될 때 들어갈 수 있어요.`}
       actions={
         <Button type="button" variant="primary" size={40} block loading={loading} onClick={onAccept}>
           초대 수락
