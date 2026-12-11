@@ -68,11 +68,16 @@ describe("filters on a free tab (#855)", () => {
     expect(cellAt(grid, 4, 0)).toHaveTextContent("2");
 
     // A reload (a fresh render) brings the filter back, once the cells have reached the server.
-    await waitFor(() => {
-      const sheet = readRosterSheet(EVENT, OWNER);
-      if ("code" in sheet) throw new Error(sheet.code);
-      expect(sheet.doc.tabs[0].cells["r:6|c:1"]?.v).toContain("COUNTIF");
-    });
+    // The cells are saved one request at a time and every answer redraws the whole sheet, so when the typing
+    // ends about seven saves are still queued: ~0.8 s on a quiet machine, past the default 1 s on a busy CI runner.
+    await waitFor(
+      () => {
+        const sheet = readRosterSheet(EVENT, OWNER);
+        if ("code" in sheet) throw new Error(sheet.code);
+        expect(sheet.doc.tabs[0].cells["r:6|c:1"]?.v).toContain("COUNTIF");
+      },
+      { timeout: 10_000 },
+    );
     cleanup();
     render(view());
     await screen.findByRole("grid", { name: "신청자 명단" });
