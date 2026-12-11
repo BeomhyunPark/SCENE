@@ -1,68 +1,79 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Navigate, Route, Routes } from "react-router";
+import { Navigate, Route, createRoutesFromChildren, matchRoutes, useLocation, useRoutes, type RouteObject } from "react-router";
 import { createQueryClient } from "./api/queryClient";
 import { MockBanner } from "./components/MockBanner";
-import { EventCreate } from "./components/EventCreate";
-import { EventEnd } from "./components/EventEnd";
-import { EventReopen } from "./components/EventReopen";
-import { EventPrivacyCleanup } from "./components/EventPrivacyCleanup";
-import { EventField } from "./components/EventField";
-import { EventPrint } from "./components/EventPrint";
-import { EventMeals } from "./components/EventMeals";
-import { EventNameTags } from "./components/EventNameTags";
-import { EventHistory } from "./components/EventHistory";
-import { EventNotifications } from "./components/EventNotifications";
-import { OrgNotifications } from "./components/OrgNotifications";
-import { EventGroups } from "./components/EventGroups";
-import { EventRides } from "./components/EventRides";
-import { EventRooms } from "./components/EventRooms";
-import { EventHome } from "./components/EventHome";
-import { EventRetrospective } from "./components/EventRetrospective";
-import { EventSurvey } from "./components/EventSurvey";
-import { EventSchedule } from "./components/EventSchedule";
-import { EventScheduleItem } from "./components/EventScheduleItem";
-import { SchedulePaste } from "./components/SchedulePaste";
-import { EventSettings } from "./components/EventSettings";
-import { EventList } from "./components/EventList";
-import { EventApplication } from "./components/EventApplication";
-import { EventApplicationEdit } from "./components/EventApplicationEdit";
-import { EventParticipantAdd } from "./components/EventParticipantAdd";
-import { EventApplicationSummary } from "./components/EventApplicationSummary";
-import { EventFeaturesPage } from "./components/EventFeaturesPage";
-import { EventOperators } from "./components/EventOperators";
-import { EventParticipation } from "./components/EventParticipation";
-import { EventRegistrationSetup } from "./components/EventRegistrationSetup";
-import { EventTasks } from "./components/EventTasks";
-import { TaskDetail } from "./components/TaskDetail";
-import { InvitationAccept } from "./components/InvitationAccept";
-import { ParticipantEnter } from "./components/ParticipantEnter";
-import { ParticipantResume } from "./components/participant/ParticipantResume";
-import { PublicApply } from "./components/PublicApply";
-import { EntryRedirect } from "./components/EntryRedirect";
-import { SpaceLeave } from "./components/SpaceLeave";
-import { SpaceMembers } from "./components/SpaceMembers";
-import { SpacePlanPage } from "./components/SpacePlan";
-import { SpaceSettings } from "./components/SpaceSettings";
-import { RequireOperator } from "./components/RequireOperator";
+import { OperatorStatus, RequireOperator } from "./components/RequireOperator";
+import { ParticipantFrame } from "./components/ParticipantFrame";
+import { RetryButton } from "./components/RetryButton";
 import { PublicHeader } from "./components/PublicHeader";
 import { PublicHome } from "./components/PublicHome";
-import { PublicInviteOnly } from "./components/PublicInviteOnly";
-import { PublicLogin } from "./components/PublicLogin";
-import { PublicPrivacy } from "./components/PublicPrivacy";
-import { PublicSignup } from "./components/PublicSignup";
-import { PublicFindOrganization } from "./components/PublicFindOrganization";
-import { PublicJoinPending } from "./components/PublicJoinPending";
-import { PublicForgotPassword } from "./components/PublicForgotPassword";
-import { PublicRegisterOrganization } from "./components/PublicRegisterOrganization";
-import { PublicResetPassword } from "./components/PublicResetPassword";
-import { PublicVerifyEmail } from "./components/PublicVerifyEmail";
-import { LoginDone } from "./components/LoginDone";
-import { MenuPending } from "./components/MenuPending";
-import { EventNotices } from "./components/notices/EventNotices";
-import { NoticeDetail } from "./components/notices/NoticeDetail";
-import { NoticeEditor } from "./components/notices/NoticeEditor";
 import { prototypeScreensEnabled } from "./prototypeScreens";
+import { lazyScreen, preloadAllScreens, type LazyScreen } from "./routes/lazyScreen";
+import { ScreenOutlet } from "./routes/ScreenOutlet";
+
+// Each screen is its own chunk (#1170): operators and participants do not fetch each other's screens.
+const EventCreate = lazyScreen(() => import("./components/EventCreate"), "EventCreate");
+const EventEnd = lazyScreen(() => import("./components/EventEnd"), "EventEnd");
+const EventReopen = lazyScreen(() => import("./components/EventReopen"), "EventReopen");
+const EventPrivacyCleanup = lazyScreen(() => import("./components/EventPrivacyCleanup"), "EventPrivacyCleanup");
+const EventField = lazyScreen(() => import("./components/EventField"), "EventField");
+const EventPrint = lazyScreen(() => import("./components/EventPrint"), "EventPrint");
+const EventMeals = lazyScreen(() => import("./components/EventMeals"), "EventMeals");
+const EventNameTags = lazyScreen(() => import("./components/EventNameTags"), "EventNameTags");
+const EventHistory = lazyScreen(() => import("./components/EventHistory"), "EventHistory");
+const EventNotifications = lazyScreen(() => import("./components/EventNotifications"), "EventNotifications");
+const OrgNotifications = lazyScreen(() => import("./components/OrgNotifications"), "OrgNotifications");
+const EventGroups = lazyScreen(() => import("./components/EventGroups"), "EventGroups");
+const EventRides = lazyScreen(() => import("./components/EventRides"), "EventRides");
+const EventRooms = lazyScreen(() => import("./components/EventRooms"), "EventRooms");
+const EventHome = lazyScreen(() => import("./components/EventHome"), "EventHome");
+const EventRetrospective = lazyScreen(() => import("./components/EventRetrospective"), "EventRetrospective");
+const EventSurvey = lazyScreen(() => import("./components/EventSurvey"), "EventSurvey");
+const EventSchedule = lazyScreen(() => import("./components/EventSchedule"), "EventSchedule");
+const EventScheduleItem = lazyScreen(() => import("./components/EventScheduleItem"), "EventScheduleItem");
+const SchedulePaste = lazyScreen(() => import("./components/SchedulePaste"), "SchedulePaste");
+const EventSettings = lazyScreen(() => import("./components/EventSettings"), "EventSettings");
+const EventList = lazyScreen(() => import("./components/EventList"), "EventList");
+const EventApplication = lazyScreen(() => import("./components/EventApplication"), "EventApplication");
+const EventApplicationEdit = lazyScreen(() => import("./components/EventApplicationEdit"), "EventApplicationEdit");
+const EventParticipantAdd = lazyScreen(() => import("./components/EventParticipantAdd"), "EventParticipantAdd");
+const EventApplicationSummary = lazyScreen(() => import("./components/EventApplicationSummary"), "EventApplicationSummary");
+const EventFeaturesPage = lazyScreen(() => import("./components/EventFeaturesPage"), "EventFeaturesPage");
+const EventOperators = lazyScreen(() => import("./components/EventOperators"), "EventOperators");
+const EventParticipation = lazyScreen(() => import("./components/EventParticipation"), "EventParticipation");
+const EventRegistrationSetup = lazyScreen(() => import("./components/EventRegistrationSetup"), "EventRegistrationSetup");
+const EventTasks = lazyScreen(() => import("./components/EventTasks"), "EventTasks");
+const TaskDetail = lazyScreen(() => import("./components/TaskDetail"), "TaskDetail");
+const ParticipantEnter = lazyScreen(() => import("./components/ParticipantEnter"), "ParticipantEnter");
+const ParticipantResume = lazyScreen(() => import("./components/participant/ParticipantResume"), "ParticipantResume");
+const PublicApply = lazyScreen(() => import("./components/PublicApply"), "PublicApply");
+const EntryRedirect = lazyScreen(() => import("./components/EntryRedirect"), "EntryRedirect");
+const SpaceLeave = lazyScreen(() => import("./components/SpaceLeave"), "SpaceLeave");
+const SpaceMembers = lazyScreen(() => import("./components/SpaceMembers"), "SpaceMembers");
+const SpacePlanPage = lazyScreen(() => import("./components/SpacePlan"), "SpacePlanPage");
+const SpaceSettings = lazyScreen(() => import("./components/SpaceSettings"), "SpaceSettings");
+const MenuPending = lazyScreen(() => import("./components/MenuPending"), "MenuPending");
+const EventNotices = lazyScreen(() => import("./components/notices/EventNotices"), "EventNotices");
+const NoticeDetail = lazyScreen(() => import("./components/notices/NoticeDetail"), "NoticeDetail");
+const NoticeEditor = lazyScreen(() => import("./components/notices/NoticeEditor"), "NoticeEditor");
+
+const InvitationAccept = lazyScreen(() => import("./components/InvitationAccept"), "InvitationAccept");
+const PublicInviteOnly = lazyScreen(() => import("./components/PublicInviteOnly"), "PublicInviteOnly");
+const PublicLogin = lazyScreen(() => import("./components/PublicLogin"), "PublicLogin");
+const PublicPrivacy = lazyScreen(() => import("./components/PublicPrivacy"), "PublicPrivacy");
+const PublicSignup = lazyScreen(() => import("./components/PublicSignup"), "PublicSignup");
+const PublicFindOrganization = lazyScreen(() => import("./components/PublicFindOrganization"), "PublicFindOrganization");
+const PublicJoinPending = lazyScreen(() => import("./components/PublicJoinPending"), "PublicJoinPending");
+const PublicForgotPassword = lazyScreen(() => import("./components/PublicForgotPassword"), "PublicForgotPassword");
+const PublicRegisterOrganization = lazyScreen(() => import("./components/PublicRegisterOrganization"), "PublicRegisterOrganization");
+const PublicResetPassword = lazyScreen(() => import("./components/PublicResetPassword"), "PublicResetPassword");
+const PublicVerifyEmail = lazyScreen(() => import("./components/PublicVerifyEmail"), "PublicVerifyEmail");
+const LoginDone = lazyScreen(() => import("./components/LoginDone"), "LoginDone");
+
+// Unit tests render and click, then read the screen at once: there every screen has arrived before
+// the first render, as it had before #1170. A production build drops this line.
+if (import.meta.env.MODE === "test") await preloadAllScreens();
 
 function Home() {
   return (
@@ -84,20 +95,111 @@ function NotFound() {
   );
 }
 
+/* While a screen's code arrives each group shows the loading screen it already shows for its data. */
+const reload = () => window.location.reload();
+const operatorScreens = (
+  <ScreenOutlet
+    loading={<OperatorStatus busy message="불러오는 중이에요." />}
+    failed={<OperatorStatus message="불러오지 못했어요." action={<RetryButton onClick={reload}>다시 시도</RetryButton>} />}
+  />
+);
+function participantScreens(title: string) {
+  return (
+    <ScreenOutlet
+      loading={
+        <ParticipantFrame title={title}>
+          <p className="participant-gate__body">불러오는 중이에요.</p>
+        </ParticipantFrame>
+      }
+      failed={
+        <ParticipantFrame title={title}>
+          <p className="participant-gate__body">불러오지 못했어요.</p>
+          <RetryButton onClick={reload}>다시 시도</RetryButton>
+        </ParticipantFrame>
+      }
+    />
+  );
+}
+
+const publicScreens = (
+  <ScreenOutlet
+    loading={null}
+    failed={
+      <>
+        <PublicHeader />
+        <main>
+          <p>불러오지 못했어요.</p>
+          <RetryButton onClick={reload}>다시 시도</RetryButton>
+        </main>
+      </>
+    }
+  />
+);
+
 export function App() {
   const [queryClient] = useState(() => createQueryClient());
   const prototypes = prototypeScreensEnabled();
-  const inviteOnly = <Navigate to="/find-organization" replace />;
+  const routes = useMemo(() => appRoutes(prototypes), [prototypes]);
 
   return (
     <QueryClientProvider client={queryClient}>
       <MockBanner />
-      <Routes>
-        <Route path="/" element={<Home />} />
+      <AppRoutes routes={routes} />
+    </QueryClientProvider>
+  );
+}
+
+function AppRoutes({ routes }: { routes: RouteObject[] }) {
+  const location = useLocation();
+  // The address's screen starts downloading now, not after 운영자 확인 (RequireOperator) has answered.
+  useEffect(() => preloadScreens(routes, location.pathname), [routes, location.pathname]);
+  useEffect(() => preloadOnPointer(routes), [routes]);
+  return useRoutes(routes, location);
+}
+
+function preloadScreens(routes: RouteObject[], pathname: string) {
+  for (const match of matchRoutes(routes, pathname) ?? []) {
+    const screen = (match.route.element as ReactElement | undefined)?.type as Partial<LazyScreen> | undefined;
+    screen?.preload?.().catch(() => undefined);
+  }
+}
+
+/** A link under the pointer or keyboard focus fetches its screen before the click. */
+function preloadOnPointer(routes: RouteObject[]) {
+  const preload = (event: Event) => {
+    const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    if (!(link instanceof HTMLAnchorElement) || link.origin !== window.location.origin) return;
+    preloadScreens(routes, link.pathname);
+  };
+  document.addEventListener("pointerover", preload, { passive: true });
+  document.addEventListener("focusin", preload);
+  return () => {
+    document.removeEventListener("pointerover", preload);
+    document.removeEventListener("focusin", preload);
+  };
+}
+
+function appRoutes(prototypes: boolean): RouteObject[] {
+  const inviteOnly = <Navigate to="/find-organization" replace />;
+  return createRoutesFromChildren(
+    <>
+      <Route path="/" element={<Home />} />
+      <Route element={publicScreens}>
         <Route path="/login" element={<PublicLogin />} />
         <Route path="/login/done" element={<LoginDone />} />
         <Route path="/privacy" element={<PublicPrivacy />} />
-        <Route element={<RequireOperator />}>
+        <Route path="/signup" element={<PublicSignup />} />
+        <Route path="/verify-email" element={<PublicVerifyEmail />} />
+        <Route path="/find-organization" element={prototypes ? <PublicFindOrganization /> : <PublicInviteOnly />} />
+        <Route path="/join-pending" element={prototypes ? <PublicJoinPending /> : inviteOnly} />
+        {/* DEC-097 (#584): real in every build; only its sample duplicate hint is a prototype. */}
+        <Route path="/register-organization" element={<PublicRegisterOrganization />} />
+        <Route path="/forgot-password" element={<PublicForgotPassword />} />
+        <Route path="/reset-password" element={<PublicResetPassword />} />
+        <Route path="/operator/invitations" element={<InvitationAccept />} />
+      </Route>
+      <Route element={<RequireOperator />}>
+        <Route element={operatorScreens}>
           <Route path="/events" element={<EventList />} />
           <Route path="/organization" element={<SpaceSettings />} />
           <Route path="/organization/members" element={<SpaceMembers />} />
@@ -112,8 +214,8 @@ export function App() {
           <Route path="/integrations" element={<MenuPending title="연동" />} />
           {/* Event operation menus live only inside an event (#376); old organization links open the event list. */}
           {["/field", "/tasks", "/participants", "/operators"].map((path) => (
-            <Route key={path} path={path} element={<Navigate to="/events" replace />} />
-          ))}
+                <Route key={path} path={path} element={<Navigate to="/events" replace />} />
+              ))}
           <Route path="/spaces/:spaceId/leave" element={<SpaceLeave />} />
           <Route path="/events/new" element={<EventCreate />} />
           <Route path="/events/:eventId/settings" element={<EventSettings />} />
@@ -151,23 +253,19 @@ export function App() {
           <Route path="/events/:eventId/participants/:applicationId" element={<EventApplication />} />
           <Route path="/events/:eventId/participants" element={<EventParticipation />} />
           <Route path="/events/:eventId" element={<EventHome />} />
+        
         </Route>
-        <Route path="/signup" element={<PublicSignup />} />
-        <Route path="/verify-email" element={<PublicVerifyEmail />} />
-        <Route path="/find-organization" element={prototypes ? <PublicFindOrganization /> : <PublicInviteOnly />} />
-        <Route path="/join-pending" element={prototypes ? <PublicJoinPending /> : inviteOnly} />
-        {/* DEC-097 (#584): real in every build; only its sample duplicate hint is a prototype. */}
-        <Route path="/register-organization" element={<PublicRegisterOrganization />} />
-        <Route path="/forgot-password" element={<PublicForgotPassword />} />
-        <Route path="/reset-password" element={<PublicResetPassword />} />
-        <Route path="/operator/invitations" element={<InvitationAccept />} />
+      </Route>
+      <Route element={participantScreens("들어가는 중이에요")}>
         <Route path="/e/:code" element={<EntryRedirect />} />
-        <Route path="/apply/:eventId/:formId" element={<PublicApply />} />
         {/* B6 (#549): the home-screen start address opens the event this phone opened last. */}
         <Route path="/participate" element={<ParticipantResume />} />
         <Route path="/participate/:eventId/*" element={<ParticipantEnter />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-    </QueryClientProvider>
+      </Route>
+      <Route element={participantScreens("참가 신청")}>
+        <Route path="/apply/:eventId/:formId" element={<PublicApply />} />
+      </Route>
+      <Route path="*" element={<NotFound />} />
+    </>,
   );
 }
