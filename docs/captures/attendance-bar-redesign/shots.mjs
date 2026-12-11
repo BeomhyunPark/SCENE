@@ -119,15 +119,7 @@ if (tag === "after") {
 const poolBars = await page.locator(".event-groups__pool-card--card .event-groups__slot-bar").evaluateAll((els) => els.map((e) => +e.getBoundingClientRect().width.toFixed(2)));
 console.log(tag, "pool bar widths", JSON.stringify([...new Set(poolBars)]), poolBars.length);
 
-// 숙소 화면: 같은 참석 막대(미배정 줄). 수정 후에만.
-if (tag === "after" && scheme === "light") {
-  const rooms = await open(1440, 1000);
-  await rooms.evaluate((to) => { history.pushState({}, "", to); dispatchEvent(new PopStateEvent("popstate")); }, `/events/${EVENT}/rooms`);
-  await rooms.waitForTimeout(1500);
-  await rooms.screenshot({ path: `${outDir}/${tag}-rooms-1440.png` });
-  await rooms.context().close();
-}
-
+// 숙소·차량 화면은 shots-rooms-rides.mjs가 찍는다(방·차량을 채운 목업).
 // 390px 휴대폰: 첫 조 카드와 막대 측정
 if (scheme === "light") {
   const phone = await open(390, 844);
