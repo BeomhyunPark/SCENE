@@ -1,6 +1,7 @@
 package app.scene.event.trash.mapper;
 
 import app.scene.event.trash.TrashedEventRow;
+import app.scene.space.SpaceEvents.ActiveEvent;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -30,4 +31,15 @@ public interface EventTrashMapper {
       @Param("table") String table, @Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId);
 
   int deleteEvent(@Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId);
+
+  /** Locks every event row of the space, trashed ones included. */
+  List<UUID> lockSpaceEvents(@Param("spaceId") UUID spaceId);
+
+  /** Running events of a space, in name order. */
+  List<ActiveEvent> findActiveInSpace(@Param("spaceId") UUID spaceId);
+
+  /** {@code table} comes only from {@code EventPurge.TABLES}. Every event of the space. */
+  int deleteSpaceRows(@Param("table") String table, @Param("spaceId") UUID spaceId);
+
+  int deleteSpaceEvents(@Param("spaceId") UUID spaceId);
 }

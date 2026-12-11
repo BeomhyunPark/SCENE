@@ -57,6 +57,8 @@ function previewBody(events: LeaveEvent[], extra?: Partial<LeavePreview>): Leave
     leaveBlocked: false,
     blockReason: null,
     events,
+    deletesSpace: false,
+    activeEvents: [],
     ...extra,
   };
 }
@@ -337,5 +339,106 @@ describe("space leave", () => {
     expect(screen.getByRole("button", { name: "모두 나가기" })).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
     expect(previews).toBeGreaterThanOrEqual(2);
+  });
+
+  describe("when the last member leaves (DEC-123)", () => {
+    it("says the organization is deleted, asks once, and opens the event list", async () => {
+      const posted: unknown[] = [];
+      stubPreview(previewBody([], { deletesSpace: true }));
+      server.use(
+        http.post("/api/v1/operator/spaces/:spaceId/me/leave", async ({ request }) => {
+          posted.push(await request.json());
+          return new HttpResponse(null, { status: 200 });
+        }),
+      );
+      renderLeave();
+      expect(await screen.findByRole("heading", { name: "나가면 조직이 삭제돼요" })).toBeInTheDocument();
+      expect(screen.getByText(/남은 멤버가 없어요\./)).toBeInTheDocument();
+      expect(screen.getByText(/이 조직과 모든 행사가 삭제되고 되돌릴 수 없어요\./)).toBeInTheDocument();
+      expect(screen.queryByText("마지막 대표 관리자예요")).not.toBeInTheDocument();
+      expect(posted).toEqual([]);
+      fireEvent.click(screen.getByRole("button", { name: "조직 삭제하고 나가기" }));
+      expect(await screen.findByText("행사 목록 화면")).toBeInTheDocument();
+      expect(posted).toEqual([{ keepEventIds: [], deleteSpace: true }]);
+    });
+
+    it("cancels back to the organization info without deleting", async () => {
+      const posted: unknown[] = [];
+      stubPreview(previewBody([], { deletesSpace: true }));
+      server.use(
+        http.post("/api/v1/operator/spaces/:spaceId/me/leave", async ({ request }) => {
+          posted.push(await request.json());
+          return new HttpResponse(null, { status: 200 });
+        }),
+      );
+      renderLeave();
+      fireEvent.click(await screen.findByRole("button", { name: "취소" }));
+      expect(await screen.findByText("조직 정보 화면")).toBeInTheDocument();
+      expect(posted).toEqual([]);
+    });
+
+    it("names the running event that blocks it", async () => {
+      stubPreview(
+        previewBody([], {
+          deletesSpace: true,
+          leaveBlocked: true,
+          blockReason: "ACTIVE_EVENT",
+          activeEvents: [{ eventId: localEvent.eventId, name: "겨울 수련회" }],
+        }),
+      );
+      renderLeave();
+      expect(await screen.findByRole("heading", { name: "진행 중인 행사가 있어요" })).toBeInTheDocument();
+      expect(screen.getByText("겨울 수련회")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "조직 삭제하고 나가기" })).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "조직 정보" })).toHaveAttribute("href", "/organization");
+    });
+
+    it("shows the running event when one started after the preview", async () => {
+      let previews = 0;
+      server.use(
+        http.get("/api/v1/operator/spaces/:spaceId/me/leave-preview", () => {
+          previews += 1;
+          return HttpResponse.json(
+            previews === 1
+              ? previewBody([], { deletesSpace: true })
+              : previewBody([], {
+                  deletesSpace: true,
+                  leaveBlocked: true,
+                  blockReason: "ACTIVE_EVENT",
+                  activeEvents: [{ eventId: localEvent.eventId, name: "겨울 수련회" }],
+                }),
+          );
+        }),
+        http.post("/api/v1/operator/spaces/:spaceId/me/leave", () =>
+          problem(409, "ACTIVE_EVENT", { detail: SECRET }),
+        ),
+      );
+      renderLeave();
+      fireEvent.click(await screen.findByRole("button", { name: "조직 삭제하고 나가기" }));
+      expect(await screen.findByRole("heading", { name: "진행 중인 행사가 있어요" })).toBeInTheDocument();
+      expect(await screen.findByText("겨울 수련회")).toBeInTheDocument();
+      expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
+    });
+
+    it("reads the state again when someone joined since the preview", async () => {
+      let previews = 0;
+      server.use(
+        http.get("/api/v1/operator/spaces/:spaceId/me/leave-preview", () => {
+          previews += 1;
+          return HttpResponse.json(
+            previews === 1
+              ? previewBody([], { deletesSpace: true })
+              : previewBody([], { leaveBlocked: true, blockReason: "LAST_OWNER" }),
+          );
+        }),
+        http.post("/api/v1/operator/spaces/:spaceId/me/leave", () =>
+          problem(400, "VALIDATION_FAILED", { errors: [{ field: "deleteSpace" }] }),
+        ),
+      );
+      renderLeave();
+      fireEvent.click(await screen.findByRole("button", { name: "조직 삭제하고 나가기" }));
+      expect(await screen.findByRole("heading", { name: "마지막 대표 관리자예요" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "조직 삭제하고 나가기" })).not.toBeInTheDocument();
+    });
   });
 });

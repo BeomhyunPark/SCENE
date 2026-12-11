@@ -20,6 +20,11 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * DEC-060 leave with DEC-063 blocks. One code is returned, in the order handover, last owner, held
  * owner role, then open responsibility. A block changes no access.
+ *
+ * <p>DEC-123: when no one else is an active member, none of those blocks apply. The person may
+ * leave unless an event is running ({@code ACTIVE_EVENT}), and the space is deleted with everything
+ * in it. The caller must ask for that with {@code deleteSpace}; a leave that does not match the
+ * current state is {@code VALIDATION_FAILED} on that field.
  */
 @Service
 public class MembershipLeaveService {
@@ -38,6 +43,7 @@ public class MembershipLeaveService {
   private final JsonMapper json;
   private final Clock clock;
   private final SpaceNotifications spaceNotifications;
+  private final SpaceDeletion spaceDeletion;
 
   public MembershipLeaveService(
       MemberRepository members,
@@ -48,7 +54,8 @@ public class MembershipLeaveService {
       AuditLogRepository auditLogs,
       JsonMapper json,
       Clock clock,
-      SpaceNotifications spaceNotifications) {
+      SpaceNotifications spaceNotifications,
+      SpaceDeletion spaceDeletion) {
     this.members = members;
     this.eventUsers = eventUsers;
     this.transfers = transfers;
@@ -58,6 +65,7 @@ public class MembershipLeaveService {
     this.json = json;
     this.clock = clock;
     this.spaceNotifications = spaceNotifications;
+    this.spaceDeletion = spaceDeletion;
   }
 
   /** Same block order as {@link #leave}. A clear preview is not a guarantee on the later leave. */
@@ -66,18 +74,54 @@ public class MembershipLeaveService {
     if (members.countActive(spaceId, userId) == 0) {
       throw new SceneException(ErrorCode.NOT_A_MEMBER);
     }
+    if (spaceDeletion.soleMember(spaceId, userId)) {
+      return spaceDeletion.activeEvents(spaceId).isEmpty() ? null : ErrorCode.ACTIVE_EVENT;
+    }
     return firstBlock(spaceId, userId, eventUsers.findOperated(spaceId, userId));
   }
 
+  /** True when leaving now would delete the space (DEC-123). No lock. */
+  @Transactional(readOnly = true)
+  public boolean deletesSpace(UUID spaceId, UUID userId) {
+    return spaceDeletion.soleMember(spaceId, userId);
+  }
+
+  /** Running events that block the leave that deletes the space. No lock. */
+  @Transactional(readOnly = true)
+  public List<SpaceEvents.ActiveEvent> activeEvents(UUID spaceId) {
+    return spaceDeletion.activeEvents(spaceId);
+  }
+
+  /** A leave that must not delete the space. */
   @Transactional
   public void leave(UUID spaceId, UUID userId, List<UUID> keepEventIds) {
+    leave(spaceId, userId, keepEventIds, false);
+  }
+
+  /**
+   * Leaves the space. When no one else is an active member, {@code deleteSpace} must be true and
+   * the space is deleted; otherwise it must be false. The other-member count is read again under
+   * the space row lock before anything is deleted, so an invitation accepted at the same time
+   * either lands first and turns this into an ordinary leave, or waits and finds the space gone.
+   */
+  @Transactional
+  public void leave(UUID spaceId, UUID userId, List<UUID> keepEventIds, boolean deleteSpace) {
     if (members.countActive(spaceId, userId) == 0) {
       throw new SceneException(ErrorCode.NOT_A_MEMBER);
+    }
+    if (spaceDeletion.soleMember(spaceId, userId)
+        && spaceDeletion.lock(spaceId)
+        && spaceDeletion.soleMember(spaceId, userId)) {
+      deleteWithSpace(spaceId, userId, deleteSpace);
+      return;
     }
     List<OperatedEvent> events = eventUsers.findOperated(spaceId, userId);
     ErrorCode block = firstBlock(spaceId, userId, events);
     if (block != null) {
       throw new SceneException(block);
+    }
+    if (deleteSpace) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "deleteSpace"));
     }
     if (keepEventIds == null) {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "keepEventIds"));
@@ -110,6 +154,22 @@ public class MembershipLeaveService {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     spaceNotifications.memberLeft(spaceId, userId);
+  }
+
+  private void deleteWithSpace(UUID spaceId, UUID userId, boolean deleteSpace) {
+    if (members.countActive(spaceId, userId) == 0) {
+      throw new SceneException(ErrorCode.NOT_A_MEMBER);
+    }
+    if (!spaceDeletion.lockEventsAndFindActive(spaceId).isEmpty()) {
+      throw new SceneException(ErrorCode.ACTIVE_EVENT);
+    }
+    if (!deleteSpace) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "deleteSpace"));
+    }
+    int deletedEvents = spaceDeletion.delete(spaceId);
+    Map<String, Object> detail = new LinkedHashMap<>();
+    detail.put("deletedEvents", deletedEvents);
+    audit(spaceId, null, userId, AuditActions.SPACE_DELETED, detail, clock.instant());
   }
 
   /**

@@ -50,6 +50,7 @@ public enum ErrorCode {
   LAST_OWNER(409, "Last owner", "마지막 소유자는 떠날 수 없습니다."),
   OWNER_ROLE_HELD(409, "Owner role held", "소유자 역할은 이전 없이 내려놓을 수 없습니다."),
   RESPONSIBILITY(409, "Responsibility", "남은 책임이 있어 떠날 수 없습니다."),
+  ACTIVE_EVENT(409, "Active event", "진행 중인 행사가 있어 조직을 삭제할 수 없습니다."),
   TASK_VERSION_CONFLICT(409, "Task version conflict", "다른 사람이 먼저 이 업무를 바꿨습니다."),
   INVALID_TASK_STATE(409, "Invalid task state", "업무 상태 때문에 이 변경을 할 수 없습니다."),
   PERMISSION_OWNER_NOT_OVERRIDABLE(
