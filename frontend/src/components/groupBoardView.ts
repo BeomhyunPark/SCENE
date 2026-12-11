@@ -177,15 +177,38 @@ export function groupName(groups: Group[], groupId: string | null, fallback = "�
 }
 
 /**
- * The smallest "N조" (N from 1) not in use, so a deleted middle group is refilled first. Existing names are never
- * renumbered, and renamed groups ("청년1팀") are ignored. The server names appointed leaders' groups the same way
- * (DEC-112 §2).
+ * A default group name: exactly "N조" (N from 1, no leading zero). Only these follow the board position; an operator's
+ * own name ("찬양팀", "청년1팀", "01조") stays as typed but still takes a position (DEC-112 §2, 2026-12-11, #1098).
+ */
+export function isDefaultGroupName(name: string): boolean {
+  return /^[1-9][0-9]{0,8}조$/.test(name);
+}
+
+/** The default name for board position `index` (0-based): "1조", "2조", …. */
+export function positionGroupName(index: number): string {
+  return `${index + 1}조`;
+}
+
+/**
+ * The name "조 추가" sends: the next position, since a new group goes last. The server renumbers default names to the
+ * board position after every delete, reorder, add and rename, so 1조, 2조, 4조 never stays after 3조 is deleted.
  */
 export function nextGroupName(groups: Group[]): string {
-  const taken = new Set(groups.map((group) => group.name));
-  for (let index = 1; ; index += 1) {
-    if (!taken.has(`${index}조`)) return `${index}조`;
-  }
+  return positionGroupName(groups.length);
+}
+
+/**
+ * The groups in board order with every default name set to its position, like the server's renumbering: a deleted
+ * group pulls the later ones forward and a reorder leaves "2조" at the second place. A renamed group's version moves.
+ */
+export function renumberGroups<T extends Group>(groups: T[]): T[] {
+  return [...groups]
+    .sort((a, b) => a.sortOrder - b.sortOrder || (a.groupId < b.groupId ? -1 : a.groupId > b.groupId ? 1 : 0))
+    .map((group, index) =>
+      isDefaultGroupName(group.name) && group.name !== positionGroupName(index)
+        ? { ...group, name: positionGroupName(index), version: group.version + 1 }
+        : group,
+    );
 }
 
 /* ── 참석 칸 (#318, DEC-072 Follow-up #315) ─────────────────────────────────────────────────── */

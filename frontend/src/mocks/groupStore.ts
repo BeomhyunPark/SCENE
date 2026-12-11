@@ -1,4 +1,4 @@
-import { nextGroupName } from "../components/groupBoardView";
+import { isDefaultGroupName, positionGroupName, renumberGroups } from "../components/groupBoardView";
 import { localEvent, localUsers } from "./fixtures/seed";
 import { eventById, spacesFor } from "./operatorStore";
 import { requireEventRead } from "./formStore";
@@ -794,6 +794,19 @@ function displayName(userId: string): string {
   return localUsers.find((user) => user.userId === userId)?.displayName ?? "운영자";
 }
 
+/** Like the server's renumbering (#1098): every default "N조" takes its board position. Returns whether a name moved. */
+function renumber(board: { groups: GroupRow[] }): boolean {
+  let changed = false;
+  for (const row of renumberGroups(board.groups)) {
+    const own = board.groups.find((group) => group.groupId === row.groupId)!;
+    if (own.name === row.name) continue;
+    own.name = row.name;
+    own.version = row.version;
+    changed = true;
+  }
+  return changed;
+}
+
 export function createGroup(eventId: string, actorId: string, body: unknown) {
   const gate = writeGate(eventId, actorId);
   if (gate) return gate;
@@ -802,9 +815,15 @@ export function createGroup(eventId: string, actorId: string, body: unknown) {
   const state = stateGate(eventId);
   if (state) return state;
   const board = boardOf(eventId);
-  if (board.groups.some((group) => group.name === name)) return { status: 409, code: "CONFLICT" };
   if (board.groups.length >= GROUPS_MAX) return { status: 409, code: "CONFLICT" };
-  const group = { groupId: crypto.randomUUID(), name, sortOrder: board.groups.length, version: 0 };
+  renumber(board);
+  if (!isDefaultGroupName(name) && board.groups.some((group) => group.name === name)) return { status: 409, code: "CONFLICT" };
+  const group = {
+    groupId: crypto.randomUUID(),
+    name: isDefaultGroupName(name) ? positionGroupName(board.groups.length) : name,
+    sortOrder: board.groups.length,
+    version: 0,
+  };
   board.groups.push(group);
   board.version += 1;
   return { group: { ...group }, boardVersion: board.version };
@@ -823,9 +842,13 @@ export function renameGroup(eventId: string, groupId: string, actorId: string, b
   const group = board.groups.find((row) => row.groupId === groupId);
   if (!group) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   if (group.version !== expected) return { status: 409, code: "CONCURRENT_MODIFICATION", version: group.version };
-  if (group.name === name) return { group: { ...group }, boardVersion: board.version };
-  if (board.groups.some((row) => row.groupId !== groupId && row.name === name)) return { status: 409, code: "CONFLICT" };
-  group.name = name;
+  const renumbered = renumber(board);
+  const index = [...board.groups].sort((a, b) => a.sortOrder - b.sortOrder).indexOf(group);
+  const wanted = isDefaultGroupName(name) ? positionGroupName(index) : name;
+  if (renumbered && group.name === wanted) board.version += 1;
+  if (group.name === wanted) return { group: { ...group }, boardVersion: board.version };
+  if (board.groups.some((row) => row.groupId !== groupId && row.name === wanted)) return { status: 409, code: "CONFLICT" };
+  group.name = wanted;
   group.version += 1;
   board.version += 1;
   return { group: { ...group }, boardVersion: board.version };
@@ -854,6 +877,7 @@ export function deleteGroup(eventId: string, groupId: string, actorId: string, u
     .filter((row) => row.groupId !== groupId)
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((row, index) => ({ ...row, sortOrder: index }));
+  renumber(board);
   board.version += 1;
   return { unassignedCount, boardVersion: board.version };
 }
@@ -913,6 +937,7 @@ export function reorderGroups(eventId: string, actorId: string, body: unknown) {
   const current = [...board.groups].sort((a, b) => a.sortOrder - b.sortOrder).map((group) => group.groupId);
   if (current.every((id, index) => id === ids[index])) return { boardVersion: board.version };
   for (const group of board.groups) group.sortOrder = ids.indexOf(group.groupId);
+  renumber(board);
   board.version += 1;
   return { boardVersion: board.version };
 }
@@ -1103,9 +1128,10 @@ export function appointLeaders(eventId: string, actorId: string, body: unknown) 
   const leading = ids.filter((id) => assignmentOf(board, id).leader);
   if (leading.length > 0) return { status: 409, code: "CONFLICT", reason: "ALREADY_LEADER", participantIds: leading };
   if (board.groups.length + ids.length > GROUPS_MAX) return { status: 409, code: "CONFLICT", reason: "GROUPS_MAX" };
+  renumber(board);
   const created: GroupRow[] = [];
   for (const id of ids) {
-    const group = { groupId: crypto.randomUUID(), name: nextGroupName(board.groups), sortOrder: board.groups.length, version: 1 };
+    const group = { groupId: crypto.randomUUID(), name: positionGroupName(board.groups.length), sortOrder: board.groups.length, version: 1 };
     board.groups.push(group);
     created.push(group);
     const before = assignmentOf(board, id);
