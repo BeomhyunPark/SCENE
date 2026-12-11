@@ -591,7 +591,7 @@
 
 /*
  * Event home dashboard (#467, boxes cut down in #485). Layout from SCENE 「02 행사 홈 · v2.0 Candidate」
- * (RreFdEVMiwgHrV7teaCEOm 46:18286). One bordered strip holds the counts, each cell a way in; 지금 할 일,
+ * (RreFdEVMiwgHrV7teaCEOm 46:18286). One bordered strip holds the counts, each cell a way in; 준비 업무,
  * 다가오는 일정 and 운영진 공지 are plain sections — a heading, then rows split by hairlines (Venture Contact
  * List / SCENE DS Data Workbench 50:17), no panel or row boxes. Colours and type are SCENE tokens.
  */
@@ -835,42 +835,6 @@
   background: var(--color-bg-brand-subtle);
 }
 
-/* 행사 운영 시작 on the first day (DEC-111 §8): the one large thing on top of the home, for the event Owner. */
-.event-home__start {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
-  padding: 24px;
-  border: 1px solid var(--color-border-selected);
-  border-radius: 8px;
-  background: var(--color-bg-brand-subtle);
-}
-
-.event-home__start-title {
-  margin: 0;
-  font: var(--scene-heading-s);
-  letter-spacing: 0;
-}
-
-.event-home__start .event-home__support {
-  margin-top: 4px;
-}
-
-.event-home__start-action {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.event-home__start-error {
-  margin: 0;
-  color: var(--color-danger-fg);
-  font: var(--scene-body-s);
-}
-
 .event-home__start-note {
   margin: 0;
   padding: 12px 16px;
@@ -879,17 +843,6 @@
   color: var(--color-text-secondary);
   font: var(--scene-body-s);
   letter-spacing: 0;
-}
-
-@media (max-width: 560px) {
-  .event-home__start {
-    padding: 20px;
-  }
-
-  .event-home__start-action {
-    width: 100%;
-    align-items: stretch;
-  }
 }
 
 .event-home__ended .event-home__support {
@@ -925,21 +878,4 @@
   .event-home__stat-value {
     font: var(--scene-heading-m);
   }
-}
-
-/* 기능 고르기 (#1007): the new event's first step, quieter than the start-today band. */
-.event-home__pick {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
-  padding: 20px 24px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 8px;
-  background: var(--color-bg-subtle);
-}
-
-.event-home__pick .event-home__support {
-  margin-top: 4px;
 }

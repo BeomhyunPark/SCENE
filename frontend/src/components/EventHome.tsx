@@ -1,5 +1,4 @@
-import { enabledFeatures, FEATURE_LABEL, recommendedFeatures } from "../api/eventFeatures";
-import { eventTypeLabel } from "../api/eventTypes";
+import { enabledFeatures } from "../api/eventFeatures";
 import { useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
@@ -17,7 +16,7 @@ import { EventSettingsLink } from "./EventSettingsLink";
 import { OperatorShell } from "./OperatorShell";
 import { eventContext, lifecycleLabel } from "./eventFormat";
 import { StaffNoticesCard } from "./notices/StaffNoticesCard";
-import { EventStartButton } from "./EventStartButton";
+import { NextSteps } from "./NextSteps";
 import { fieldCounts } from "./fieldState";
 import { predictActivationBlock } from "./eventStart";
 import { localDate } from "./participant/scheduleNow";
@@ -67,24 +66,29 @@ function EventHomeBody({
       }
     >
       <div className="event-home event-home--dashboard">
-        {status === "DRAFT" ? <StartToday event={event} /> : null}
+        {/* 다음 할 일 (DEC-122): first on the home. Keyed by the status so an AI answer never outlives it. */}
+        <NextSteps key={status} event={event} />
+        {status === "DRAFT" ? <StartNote event={event} /> : null}
         {/* Only as tall as its content (#786): with no dates or place the badge alone sits just above the first card. */}
         <div className={context ? "event-home__context" : "event-home__context event-home__context--badge-only"}>
           {context ? <p className="event-home__facts">{context}</p> : null}
           <span className="event-home__badge">{lifecycleLabel(status)}</span>
         </div>
+        {/* An ended event's 회고 is a 다음 할 일 line now (#1077), so this band only says where the event stands;
+            an archived one, with no steps, keeps its way into 회고. */}
         {closed && features.has("wrapup") ? (
           <section className="event-home__ended">
             <div>
               <h2 className="event-home__section-title">{status === "ARCHIVED" ? "보관된 행사예요" : "행사가 종료됐어요"}</h2>
-              <p className="event-home__support">{status === "ARCHIVED" ? "읽을 수만 있어요." : "회고를 남길 수 있어요."}</p>
+              {status === "ARCHIVED" ? <p className="event-home__support">읽을 수만 있어요.</p> : null}
             </div>
-            <ButtonLink variant="primary" size={40} to={`/events/${eventId}/retrospective`}>
-              회고
-            </ButtonLink>
+            {status === "ARCHIVED" ? (
+              <ButtonLink variant="primary" size={40} to={`/events/${eventId}/retrospective`}>
+                회고
+              </ButtonLink>
+            ) : null}
           </section>
         ) : null}
-        {closed || features.size > 0 ? null : <PickFeatures event={event} />}
         {/* One strip of counts that are also the ways in: the sidebar hides under 1024px (#286, C4). */}
         <SummaryCards event={event} />
         <div className={`event-home__columns event-home__columns--${closed ? 1 : features.has("tasks") ? 3 : 2}`}>
@@ -99,57 +103,14 @@ function EventHomeBody({
 }
 
 /**
- * A new event has its skeleton menus only (#1007): while no feature is on, the event Owner gets one card
- * pointing to 기능 더하기, naming what this type of event usually turns on. Gone once anything is on.
+ * 행사 기간인데 아직 준비 중 (DEC-111 §8): the event Owner starts it from 다음 할 일 (START_EVENT); other
+ * operators, who get no such line, read who starts it. Nothing outside the event days.
  */
-function PickFeatures({ event }: { event: EventDetail }) {
-  const owner = useEventOwner(event.eventId);
-  if (owner.isPending || owner.isError || !owner.isOwner) return null;
-  const suggested = recommendedFeatures(event.eventType);
-  const typeLabel = eventTypeLabel(event.eventType);
-  return (
-    <section className="event-home__pick" aria-labelledby="event-home-pick">
-      <div>
-        <h2 id="event-home-pick" className="event-home__start-title">
-          {suggested.length > 0 && typeLabel ? `${typeLabel}에 쓸 기능을 골라 보세요` : "필요한 기능만 켜서 쓰세요"}
-        </h2>
-        <p className="event-home__support">
-          {suggested.length > 0
-            ? `${suggested.map((key) => FEATURE_LABEL[key]).join("·")}을 많이 켜요.`
-            : "조 편성·숙소·차량 같은 기능은 필요할 때 켤 수 있어요."}
-        </p>
-      </div>
-      <ButtonLink variant="primary" size={40} to={`/events/${event.eventId}/features`}>
-        기능 더하기
-      </ButtonLink>
-    </section>
-  );
-}
-
-/**
- * 행사 기간인데 아직 준비 중 (DEC-111 §8): the event Owner gets the start on top of the home, large; other
- * operators one line saying who starts it. Nothing outside the event days.
- */
-function StartToday({ event }: { event: EventDetail }) {
+function StartNote({ event }: { event: EventDetail }) {
   const [today] = useState(() => localDate(Date.now()));
   const owner = useEventOwner(event.eventId);
-  if (predictActivationBlock(event, today) !== null || owner.isPending || owner.isError) return null;
-  if (!owner.isOwner) {
-    return <p className="event-home__start-note">행사 Owner가 운영을 시작하면 체크인할 수 있어요.</p>;
-  }
-  return (
-    <section className="event-home__start" aria-labelledby="event-home-start">
-      <div>
-        <h2 id="event-home-start" className="event-home__start-title">
-          {today === event.startDate ? "오늘 행사 첫날이에요" : "행사 기간이에요"}
-        </h2>
-        <p className="event-home__support">행사 운영을 시작하면 체크인을 받을 수 있어요.</p>
-      </div>
-      <div className="event-home__start-action">
-        <EventStartButton event={event} size={48} errorClassName="event-home__start-error" />
-      </div>
-    </section>
-  );
+  if (predictActivationBlock(event, today) !== null || owner.isPending || owner.isError || owner.isOwner) return null;
+  return <p className="event-home__start-note">행사 Owner가 운영을 시작하면 체크인할 수 있어요.</p>;
 }
 
 /**
@@ -312,7 +273,7 @@ function NowTasks({ eventId }: { eventId: string }) {
     <section className="event-home__section" aria-labelledby="event-home-now">
       <div className="event-home__section-head">
         <h2 id="event-home-now" className="event-home__section-title">
-          지금 할 일
+          준비 업무
         </h2>
       </div>
       {tasks.isPending ? <p className="event-home__empty">불러오는 중이에요.</p> : null}
