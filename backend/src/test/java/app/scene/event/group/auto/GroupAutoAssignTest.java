@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.event.group.AutoOptions;
 import app.scene.event.group.BoardParticipant;
 import app.scene.event.group.Group;
 import app.scene.event.group.GroupBoard;
@@ -21,6 +22,9 @@ import app.scene.event.group.GroupService;
 import app.scene.event.group.separation.GroupSeparationService;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -57,6 +61,7 @@ class GroupAutoAssignTest {
   FakeModel model;
   List<Group> list;
   List<BoardParticipant> people;
+  AutoOptions saved = AutoOptions.DEFAULT;
 
   @BeforeEach
   void setUp() {
@@ -92,7 +97,13 @@ class GroupAutoAssignTest {
   GroupAutoAssign service(boolean key) {
     AiProperties properties =
         new AiProperties(key ? "test-key-not-real" : null, null, null, null, null);
-    return new GroupAutoAssign(groups, properties, model, daily, separations);
+    return new GroupAutoAssign(
+        groups,
+        properties,
+        model,
+        daily,
+        separations,
+        Clock.fixed(Instant.parse("2026-12-11T00:00:00Z"), ZoneOffset.UTC));
   }
 
   GroupAutoAssign.Result run(boolean key, long version) {
@@ -370,6 +381,248 @@ class GroupAutoAssignTest {
     assertThat(told.apartTogether()).isZero();
   }
 
+  // DEC-126: options.
+
+  GroupAutoAssign.Result runWith(boolean key, String options) {
+    when(groups.board(actor, event)).thenReturn(board(7));
+    return service(key)
+        .assign(
+            actor,
+            event,
+            json.readTree("{\"expectedBoardVersion\":7,\"options\":" + options + "}"));
+  }
+
+  private static final String SEPARATE =
+      "{\"gender\":\"SEPARATE\",\"leaderAge\":\"OFF\",\"leaderAgeYears\":null,\"ageSpanYears\":null}";
+
+  private UUID groupOf(BoardParticipant person) {
+    return written().get(person.participantId());
+  }
+
+  private BoardParticipant unassigned(String name, String gender, String cohort) {
+    BoardParticipant out = person(name, gender, cohort, null, false);
+    people.add(out);
+    return out;
+  }
+
+  @Test
+  void separateGenderPutsOnlyTheLeadersGenderInAGroupByRuleAndByModel(CapturedOutput output) {
+    // Group 1 is led by a woman, groups 2 and 3 by men; six women and six men are unassigned.
+    for (boolean key : List.of(false, true)) {
+      model.answer = this::evenAnswer; // mixes genders: code moves people where they belong
+      GroupAutoAssign.Result result = runWith(key, SEPARATE);
+      assertThat(result.method()).isEqualTo(key ? "AI" : "RULE");
+      assertThat(result.placed()).isEqualTo(12);
+      assertThat(result.conditionLeft()).isZero();
+      for (BoardParticipant person : people.subList(3, people.size())) {
+        UUID at = groupOf(person);
+        boolean woman = person.gender().optionId().equals("opt_female");
+        assertThat(at.equals(list.get(0).groupId())).isEqualTo(woman);
+      }
+      assertThat(sizes(written())).containsExactly(6L, 3L, 3L);
+    }
+    assertThat(output.getAll()).contains("options=true");
+    verify(groups, org.mockito.Mockito.atLeastOnce())
+        .saveAutoOptions(actor, event, new AutoOptions("SEPARATE", "OFF", null, null));
+
+    AssignModel.Request sent = model.requests.getLast();
+    assertThat(sent.rules()).containsExactly("남녀 나눔");
+    assertThat(sent.only()).hasSize(12);
+    String text = AnthropicAssignModel.userText(sent);
+    assertThat(text).contains("<only>").contains("<rules>\n남녀 나눔\n</rules>");
+  }
+
+  @Test
+  void anAnswerCodeCannotMendForTheOptionsGivesWayToTheRule(CapturedOutput output) {
+    // Leaders of unknown 또래, span 0, four people of four years: one group each, one left over.
+    for (int i = 0; i < 3; i++) {
+      people.set(i, person("조장" + i, "opt_male", null, list.get(i).groupId(), true));
+    }
+    people.subList(3, people.size()).clear();
+    for (String cohort : List.of("96", "97", "98", "99")) {
+      unassigned(cohort + "년생", "opt_male", cohort);
+    }
+    model.answer = this::allInFirst;
+    GroupAutoAssign.Result result =
+        runWith(
+            true,
+            "{\"gender\":\"MIX\",\"leaderAge\":\"OFF\",\"leaderAgeYears\":null,\"ageSpanYears\":0}");
+    assertThat(result.method()).isEqualTo("RULE");
+    assertThat(output.getAll()).contains("reason=rules");
+    assertThat(result.placed()).isEqualTo(3);
+    assertThat(result.conditionLeft()).isEqualTo(1);
+    assertThat(sizes(written())).containsExactly(1L, 1L, 1L);
+  }
+
+  @Test
+  void aGoodAnswerThatKeepsTheOptionsStaysAnAiRun() {
+    model.answer =
+        request -> {
+          List<String> first = new ArrayList<>();
+          List<String> rest = new ArrayList<>();
+          for (AssignModel.Person person : request.people()) {
+            (person.gender().equals("여") ? first : rest).add(person.id());
+          }
+          return new AssignModel.Reply(
+              List.of(
+                  new AssignModel.Placement(1, first),
+                  new AssignModel.Placement(2, rest.subList(0, 3)),
+                  new AssignModel.Placement(3, rest.subList(3, rest.size()))),
+              1,
+              1);
+        };
+    GroupAutoAssign.Result result = runWith(true, SEPARATE);
+    assertThat(result.method()).isEqualTo("AI");
+    assertThat(sizes(written())).containsExactly(6L, 3L, 3L);
+  }
+
+  @Test
+  void someoneOfUnknownGenderOrWithNoGroupOfTheirGenderStaysUnassigned() throws Exception {
+    // Every leader a man: the six women have no group.
+    people.set(0, person("조장0", "opt_male", "95", list.get(0).groupId(), true));
+    GroupAutoAssign.Result result = runWith(false, SEPARATE);
+    assertThat(result.placed()).isEqualTo(6);
+    assertThat(result.conditionLeft()).isEqualTo(6);
+    assertThat(json.writeValueAsString(result)).contains("\"conditionLeft\":6");
+    // A leader of unknown gender takes anyone.
+    people.set(
+        0,
+        new BoardParticipant(
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            "조장0",
+            "95",
+            null,
+            "FULL",
+            null,
+            null,
+            null,
+            list.get(0).groupId(),
+            true,
+            false,
+            0,
+            null,
+            false,
+            false,
+            null));
+    assertThat(runWith(false, SEPARATE).conditionLeft()).isZero();
+  }
+
+  @Test
+  void leaderYoungerOnlyReadsTwoDigitYearsAcrossTheCentury() {
+    // Leaders are 95. 96, 01 (2001) are younger; 95 itself and 93 are not; text cohorts pass.
+    BoardParticipant same = unassigned("같은해", "opt_male", "95");
+    BoardParticipant older = unassigned("많은", "opt_male", "93");
+    BoardParticipant young = unassigned("01년생", "opt_male", "01");
+    GroupAutoAssign.Result result =
+        runWith(
+            false,
+            "{\"gender\":\"MIX\",\"leaderAge\":\"YOUNGER\",\"leaderAgeYears\":null,\"ageSpanYears\":null}");
+    assertThat(result.conditionLeft()).isEqualTo(2);
+    assertThat(written()).doesNotContainKeys(same.participantId(), older.participantId());
+    assertThat(written()).containsKey(young.participantId());
+    assertThat(result.placed()).isEqualTo(13);
+  }
+
+  @Test
+  void leaderUpToNYearsOlderCountsFromEachGroupsOwnLeader() {
+    // Group 1's leader becomes 97: with N=2, 95 may join group 1 but 94 may not; other leaders 95.
+    people.set(0, person("조장0", "opt_female", "97", list.get(0).groupId(), true));
+    BoardParticipant ninetyFive = unassigned("95년생", "opt_female", "95");
+    BoardParticipant ninetyThree = unassigned("93년생", "opt_female", "93");
+    BoardParticipant ninetyTwo = unassigned("92년생", "opt_female", "92");
+    GroupAutoAssign.Result result =
+        runWith(
+            false,
+            "{\"gender\":\"MIX\",\"leaderAge\":\"UP_TO\",\"leaderAgeYears\":2,\"ageSpanYears\":null}");
+    assertThat(written()).doesNotContainKey(ninetyTwo.participantId());
+    assertThat(groupOf(ninetyThree)).isNotEqualTo(list.get(0).groupId());
+    assertThat(written()).containsKey(ninetyFive.participantId());
+    assertThat(result.conditionLeft()).isEqualTo(1);
+  }
+
+  @Test
+  void ageSpanKeepsEveryGroupWithinNYearsAndUnknownCohortsPass() {
+    // Leaders 95, span 1: 96 fits, 97 does not; 비밀또래94 is no year and passes.
+    BoardParticipant far = unassigned("97년생", "opt_male", "97");
+    model.answer = this::evenAnswer;
+    GroupAutoAssign.Result result =
+        runWith(
+            true,
+            "{\"gender\":\"MIX\",\"leaderAge\":\"OFF\",\"leaderAgeYears\":null,\"ageSpanYears\":1}");
+    assertThat(result.conditionLeft()).isEqualTo(1);
+    assertThat(written()).doesNotContainKey(far.participantId()).hasSize(12);
+    AssignModel.Request sent = model.requests.getLast();
+    assertThat(sent.rules()).containsExactly("나이 폭 1");
+    // Ordered codes: Y0 for the earliest known year (95), Y1 for 96; text cohorts get Z codes.
+    assertThat(sent.groups())
+        .allSatisfy(team -> assertThat(team.leader().cohort()).isEqualTo("Y0"));
+    assertThat(sent.people()).extracting(AssignModel.Person::cohort).containsOnly("Y1", "Z1");
+    assertThat(AnthropicAssignModel.userText(sent)).doesNotContain(SECRET_COHORT);
+  }
+
+  @Test
+  void aPairCaseIsNeverCountedAsAConditionCase() throws Exception {
+    // Separate genders: a woman paired with group 1's leader (the only woman leader) has no group.
+    BoardParticipant woman = people.get(4);
+    when(separations.pairs(space, event))
+        .thenReturn(
+            List.of(
+                new GroupSeparationService.Apart(
+                    woman.participantId(), people.get(0).participantId())));
+    GroupAutoAssign.Result plain = runWith(false, SEPARATE);
+    assertThat(plain.conditionLeft()).isZero();
+    assertThat(plain.apartLeft()).isNull();
+    assertThat(json.writeValueAsString(plain)).doesNotContain("apart");
+    assertThat(written()).doesNotContainKey(woman.participantId());
+
+    when(separations.mayManage(actor, event)).thenReturn(true);
+    GroupAutoAssign.Result told = runWith(false, SEPARATE);
+    assertThat(told.conditionLeft()).isZero();
+    assertThat(told.apartLeft()).isEqualTo(1);
+  }
+
+  @Test
+  void savedOptionsApplyWhenTheRequestHasNone() {
+    saved = new AutoOptions("SEPARATE", "OFF", null, null);
+    GroupAutoAssign.Result result = run(false, 7);
+    assertThat(result.conditionLeft()).isZero();
+    assertThat(sizes(written())).containsExactly(6L, 3L, 3L);
+    verify(groups, never()).saveAutoOptions(any(), any(), any());
+    // Default options: no conditionLeft in the response.
+    saved = AutoOptions.DEFAULT;
+    assertThat(run(false, 7).conditionLeft()).isNull();
+  }
+
+  @Test
+  void badOptionsAreRefused() {
+    for (String options :
+        List.of(
+            "{}",
+            "{\"gender\":\"MIX\",\"leaderAge\":\"UP_TO\",\"leaderAgeYears\":null}",
+            "{\"gender\":\"MIX\",\"leaderAge\":\"OFF\",\"leaderAgeYears\":3}",
+            "{\"gender\":\"MIX\",\"leaderAge\":\"OFF\",\"ageSpanYears\":-1}",
+            "{\"gender\":\"MIX\",\"leaderAge\":\"OFF\",\"ageSpanYears\":\"2\"}",
+            "{\"gender\":\"BOTH\",\"leaderAge\":\"OFF\"}")) {
+      assertThatThrownBy(() -> runWith(false, options))
+          .isInstanceOfSatisfying(
+              SceneException.class,
+              e -> assertThat(e.code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
+    }
+    verify(groups, never()).saveAutoOptions(any(), any(), any());
+  }
+
+  @Test
+  void cohortYears() {
+    assertThat(GroupAutoAssign.year("97", 2026)).isEqualTo(1997);
+    assertThat(GroupAutoAssign.year("01", 2026)).isEqualTo(2001);
+    assertThat(GroupAutoAssign.year("26", 2026)).isEqualTo(2026);
+    assertThat(GroupAutoAssign.year("27", 2026)).isEqualTo(1927);
+    assertThat(GroupAutoAssign.year(" 1999 ", 2026)).isEqualTo(1999);
+    assertThat(GroupAutoAssign.year("97년생", 2026)).isNull();
+    assertThat(GroupAutoAssign.year(null, 2026)).isNull();
+  }
+
   private AssignModel.Reply evenAnswer(AssignModel.Request request) {
     List<List<String>> lists = new ArrayList<>();
     for (int i = 0; i < request.groups().size(); i++) {
@@ -403,7 +656,14 @@ class GroupAutoAssignTest {
 
   private GroupBoard board(long version) {
     return new GroupBoard(
-        "ACTIVE", version, list, Collections.unmodifiableList(people), List.of(), null, null);
+        "ACTIVE",
+        version,
+        list,
+        Collections.unmodifiableList(people),
+        List.of(),
+        null,
+        null,
+        saved);
   }
 
   private static BoardParticipant person(

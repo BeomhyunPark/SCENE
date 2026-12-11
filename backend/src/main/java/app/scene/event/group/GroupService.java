@@ -177,7 +177,8 @@ public class GroupService {
         participants,
         groups.withdrawn(spaceId, eventId),
         publication,
-        slots(days));
+        slots(days),
+        groups.autoOptions(spaceId, eventId));
   }
 
   /**
@@ -674,6 +675,17 @@ public class GroupService {
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
     requireWritable(event.lifecycleStatus());
     return spaceId;
+  }
+
+  /**
+   * Saves the auto assignment options (DEC-126) for every operator of the event. Called by auto
+   * assignment after {@link #openForAutoAssign}, before it reads the board.
+   */
+  @Transactional
+  public void saveAutoOptions(UUID actorId, UUID eventId, AutoOptions options) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    lockWritable(spaceId, eventId);
+    groups.saveAutoOptions(spaceId, eventId, options, clock.instant());
   }
 
   /**

@@ -71,6 +71,7 @@ final class PrivacyCleanupTables {
           "event_users",
           "fields",
           "forms",
+          "group_auto_options",
           "group_boards",
           "groups",
           "notice_boards",
