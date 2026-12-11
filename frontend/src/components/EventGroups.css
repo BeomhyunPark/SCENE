@@ -1244,8 +1244,24 @@ body.event-groups--dragging {
 }
 
 .event-groups__pool-card .event-groups__card-name {
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
+}
+
+/* 미배정 카드·줄의 이름은 13px(조 카드 12px과 목록 사이), 신청 보기 아이콘은 24×24 누름 칸(아이콘 16px). 아이콘과
+   손잡이(16×32)는 붙어 있어도 누름 칸이 겹치지 않는다. */
+.event-groups__pool-card .event-groups__pill-name--dot .event-groups__name {
+  font: var(--scene-body-s-strong);
+  line-height: 20px;
+}
+
+.event-groups__pool-card .applicant-detail-link {
+  width: 24px;
+  height: 24px;
+}
+
+.event-groups__pool-card .event-groups__card-tools {
+  gap: 0;
 }
 
 .event-groups__pool-card .event-groups__card-name > .event-groups__pill-name {
@@ -1519,20 +1535,18 @@ body.event-groups--dragging {
   border-color: var(--color-border-selected);
 }
 
-/* 좁은 카드에서 이름·새가족 배지와 참석 라벨·메모·손잡이가 겹치지 않게: 자리가 모자라면 오른쪽 묶음이 다음 줄로
-   내려간다(이름은 자르지 않는다). 이름 칸은 글자 길이만큼 지키고 줄어들지 않는다. */
+/* 이름 줄은 항상 한 줄: 체크박스 · 점+이름 · (신청 보기 아이콘, 손잡이). 실제 데이터에는 신청 id가 있어 아이콘이 붙는데,
+   예전에는 그 묶음이 다음 줄로 내려가 카드마다 빈 줄이 생겼다(#1088 후속). 이제 이름 칸이 줄어들고, 칸보다 긴 이름만
+   글자를 10px까지 줄인다(PersonName fit). 10px로도 안 들어가는 과하게 긴 이름은 "…" + title(사용자 결정). */
 .event-groups__pool-card--card .event-groups__card-name {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   width: 100%;
-  gap: 4px 6px;
+  gap: 4px;
   min-width: 0;
 }
 
-/* 이름은 한 줄, 잘리지 않게: 칸보다 긴 이름만 글자를 10px까지 줄인다(PersonName fit). 줄바꿈 판단은 이름을 6em으로
-   보고 해서 이름이 따로 한 줄로 내려가지 않는다. 10px로도 안 들어가는 과하게 긴 이름은 "…" + title(사용자 결정).
-   오른쪽 묶음('부분 참석' 글씨 등)이 길 때만 그 묶음이 다음 줄로 간다. */
 .event-groups__pool-card--card .event-groups__pill-name {
-  flex: 1 1 6em;
+  flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
 }
