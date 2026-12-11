@@ -27,14 +27,6 @@
   text-align: center;
 }
 
-.public-home__support {
-  margin: 0;
-  color: var(--color-text-tertiary);
-  font: var(--scene-body-l);
-  letter-spacing: 0;
-  text-align: center;
-}
-
 .public-home__actions {
   display: flex;
   align-items: center;
@@ -262,6 +254,15 @@ html {
   letter-spacing: 0;
 }
 
+/* 제목만 있는 카드는 아래 여백을 두지 않고, 리드 없이 제목에서 바로 카드가 이어진다. */
+.public-home__cards .public-home__card-title {
+  margin: 0;
+}
+
+.public-home__section-title + .public-home__cards {
+  margin-top: 28px;
+}
+
 .public-home__card-body {
   margin: 0;
   color: var(--color-text-secondary);
@@ -298,11 +299,6 @@ html {
   .public-home__title {
     font-size: 28px;
     line-height: 38px;
-  }
-
-  .public-home__support {
-    font: var(--scene-body-m);
-    letter-spacing: 0;
   }
 
   .public-home__start {
