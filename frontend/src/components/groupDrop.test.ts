@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BoardParticipant, GroupBoard } from "../api/groups";
+import { DEFAULT_AUTO_OPTIONS, type BoardParticipant, type GroupBoard } from "../api/groups";
 import { applyPlan, draggedPeople, planDrop, planGroupOrder, stepPlan } from "./groupDrop";
 import { membersOf } from "./groupBoardView";
 
@@ -48,6 +48,7 @@ function board(participants: BoardParticipant[]): GroupBoard {
       hasUnpublishedChanges: false,
     },
     slots: null,
+    autoOptions: DEFAULT_AUTO_OPTIONS,
   };
 }
 

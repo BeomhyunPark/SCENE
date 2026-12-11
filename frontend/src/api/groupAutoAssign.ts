@@ -1,6 +1,6 @@
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
-import type { BoardParticipant, Group } from "./groups";
+import type { AutoOptions, BoardParticipant, Group } from "./groups";
 
 /**
  * 조 "자동 편성" (DEC-103, api.md "조 자동 편성"). Puts every unassigned participant into a group of
@@ -15,12 +15,22 @@ export type AutoAssignResult = {
   apartTogether?: number;
   /** People left unassigned because their pair leads or is deputy of every group (DEC-125 §2-1). Same holders only. */
   apartLeft?: number;
+  /** People left unassigned because no group meets the options (DEC-126). Everyone gets it while an option is on. */
+  conditionLeft?: number;
 };
 
-export function autoAssignGroups(eventId: string, expectedBoardVersion: number): Promise<AutoAssignResult> {
+/**
+ * `options` (DEC-126) are saved for the event with the run, so every operator sees them next time. Without them the
+ * server uses the saved ones.
+ */
+export function autoAssignGroups(
+  eventId: string,
+  expectedBoardVersion: number,
+  options?: AutoOptions,
+): Promise<AutoAssignResult> {
   return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/groups/auto-assign`, {
     method: "POST",
-    body: { expectedBoardVersion },
+    body: options ? { expectedBoardVersion, options } : { expectedBoardVersion },
   }).then((value) => {
     const result = value as Partial<AutoAssignResult> | null;
     if (
@@ -35,13 +45,20 @@ export function autoAssignGroups(eventId: string, expectedBoardVersion: number):
     const out: AutoAssignResult = { placed: result.placed, method: result.method, boardVersion: result.boardVersion };
     if (typeof result.apartTogether === "number") out.apartTogether = result.apartTogether;
     if (typeof result.apartLeft === "number") out.apartLeft = result.apartLeft;
+    if (typeof result.conditionLeft === "number") out.conditionLeft = result.conditionLeft;
     return out;
   });
 }
 
-/** The one line after a run. The pair sentences exist only for a holder of GROUP_SEPARATION_MANAGE (DEC-125 §7). */
+/**
+ * The notice after a run, one sentence per line on screen (sentenceLines). The pair sentences exist only for a holder
+ * of GROUP_SEPARATION_MANAGE (DEC-125 §7); the options sentence (DEC-126) never counts anyone left for a pair.
+ */
 export function autoAssignMessage(result: AutoAssignResult): string {
   const pairs: string[] = [];
+  if (result.conditionLeft && result.conditionLeft > 0) {
+    pairs.push(`조건에 맞는 조가 없어 ${result.conditionLeft.toLocaleString("ko-KR")}명은 미배정으로 남겼어요.`);
+  }
   if (result.apartLeft && result.apartLeft > 0) pairs.push(`조장·부조장과 짝이라 ${result.apartLeft}명은 미배정으로 남겼어요.`);
   if (result.apartTogether && result.apartTogether > 0) pairs.push(`같은 조를 피하지 못한 짝이 ${result.apartTogether}쌍 있어요.`);
   if (result.placed === 0) {

@@ -1,0 +1,41 @@
+.group-auto-options {
+  display: grid;
+  gap: 16px;
+}
+
+.group-auto-options__row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.group-auto-options__label {
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+}
+
+.group-auto-options__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.group-auto-options__choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+}
+
+.group-auto-options__select {
+  width: 100%;
+}
+
+@media (max-width: 480px) {
+  .group-auto-options__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}

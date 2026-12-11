@@ -1,3 +1,4 @@
+import { DEFAULT_AUTO_OPTIONS, type AutoOptions } from "../api/groups";
 import { isDefaultGroupName, positionGroupName, renumberGroups } from "../components/groupBoardView";
 import { localEvent, localUsers } from "./fixtures/seed";
 import { eventById, spacesFor } from "./operatorStore";
@@ -98,11 +99,22 @@ const FEMALE = { optionId: "opt_female", label: "여" };
 const MALE = { optionId: "opt_male", label: "남" };
 
 let boards = new Map<string, Board>();
+/** DEC-126: the saved 자동 편성 options, by event. */
+const autoOptionsByEvent = new Map<string, AutoOptions>();
+
+export function autoOptionsOf(eventId: string): AutoOptions {
+  return autoOptionsByEvent.get(eventId) ?? DEFAULT_AUTO_OPTIONS;
+}
+
+export function saveAutoOptions(eventId: string, options: AutoOptions): void {
+  autoOptionsByEvent.set(eventId, { ...options });
+}
 /** DEC-084: the group a withdraw removed, by `${eventId}:${participantId}`. */
 const withdrawnFrom = new Map<string, string>();
 
 export function resetGroupStore(): void {
   withdrawnFrom.clear();
+  autoOptionsByEvent.clear();
   boards = new Map([[localEvent.eventId, newBoard(seedPeople(), retreatSlots())]]);
 }
 resetGroupStore();
@@ -329,6 +341,7 @@ export function boardView(eventId: string) {
       hasUnpublishedChanges: diff.people > 0 || diff.groups > 0,
     },
     slots: board.slots ? board.slots.map((slot) => ({ ...slot })) : null,
+    autoOptions: autoOptionsOf(eventId),
   };
 }
 
