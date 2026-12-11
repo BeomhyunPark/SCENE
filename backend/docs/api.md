@@ -3460,15 +3460,23 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 - 그 행사의 활성 참가자(`SUBMITTED` 신청이 있는 사람)가 아니면 `404 RESOURCE_NOT_FOUND`다. 취소된 사람도 404다.
 - 전화를 보내면 `APPLICANT_CONTACTS_VIEWED` 감사 기록 한 줄(`{"count": 1, "participantId": "…"}`)을 같은 트랜잭션에 쓴다. 전화가 없거나 403·404면 쓰지 않는다. 신청 상세와 달리 신청을 "본 것"으로 표시하지 않는다(참가 현황의 "수정됨"은 신청 상세를 열 때만 사라진다, #844).
 
+#### 조 번호는 자리를 따른다 ([#1098](https://github.com/BeomhyunPark/SCENE/issues/1098), DEC-112 §2 2026-12-11)
+
+- **기본 이름**은 정확히 `N조`(N은 1 이상, 앞자리 0·공백 없음)인 이름이다. 기본 이름 조는 편성판 자리 번호(`sortOrder`, 그다음 id 순으로 1부터)를 이름으로 갖는다. 운영자가 직접 지은 이름(`찬양팀`, `청년1팀`, `01조`)은 그대로 두고 자리만 센다. 예: `1조`, `찬양팀`, `3조`.
+- 서버는 조 추가·이름 바꾸기·삭제·순서 변경·조장 임명(조 생성)의 같은 트랜잭션에서 기본 이름 조를 자리 번호로 다시 붙여 저장한다. 1~5조에서 3조를 지우면 4조·5조가 3조·4조가 된다. 2조와 3조 자리를 바꾸면 이름은 자리에 남고 조원·조장이 바뀐다. 2조를 4조 뒤로 옮기면 그 조가 4조가 되고 3조·4조였던 조가 2조·3조가 된다.
+- 이름이 바뀐 조는 이름 바꾸기처럼 `version`이 오른다. 이름 중복 키를 피하려고 바뀌는 조는 같은 트랜잭션 안에서 `#<조 id>` 임시 이름을 거친다(응답·편성판에는 보이지 않는다).
+- 조 `id`는 그대로라 배정·조장·이력은 조를 따라간다. 공개본은 다시 공개할 때까지 예전 이름이고, 이름이 바뀐 조는 `publication.groupChanges`에 센다(조를 옮긴 사람이 없으면 `changedParticipantCount`는 그대로다).
+- 이 규칙 전에 저장된 편성판(예: `1조`, `2조`, `4조`)은 다음 쓰기(위 다섯 가지) 때 맞춰진다. 읽기(`GET …/group-board`)는 쓰지 않는다.
+
 ### `POST /api/v1/operator/events/{eventId}/groups`
 
-본문은 `{ "name": "1조" }`다. `name`은 앞뒤 공백을 자르고 1–50자다. 아니면 `400 VALIDATION_FAILED`(필드 `name`). 같은 행사에 같은 이름의 조가 있으면 `409 CONFLICT`다. 조는 맨 뒤에 붙는다. 행사당 조는 100개까지(잠정)이고 넘으면 `409 CONFLICT`다.
+본문은 `{ "name": "1조" }`다. `name`은 앞뒤 공백을 자르고 1–50자다. 아니면 `400 VALIDATION_FAILED`(필드 `name`). 기본 이름(`N조`)이면 N과 상관없이 맨 뒤 자리 번호로 만든다("조 추가"는 다음 번호를 보낸다). 직접 지은 이름이 같은 행사의 다른 조에 있으면 `409 CONFLICT`다. 조는 맨 뒤에 붙는다. 행사당 조는 100개까지(잠정)이고 넘으면 `409 CONFLICT`다.
 
 `201` 본문은 `{ "group": { 조 객체 }, "boardVersion" }`다.
 
 ### `PATCH /api/v1/operator/events/{eventId}/groups/{groupId}`
 
-본문은 `{ "name": "…", "expectedVersion": 3 }`다. `expectedVersion`이 없으면 `400`(필드 `expectedVersion`). 그 행사의 조가 아니면 `404 RESOURCE_NOT_FOUND`. 조 `version`이 다르면 `409 CONCURRENT_MODIFICATION`이고 확장 필드 `version`이 지금 값이다. 같은 이름이 다른 조에 있으면 `409 CONFLICT`. 이름이 그대로면 아무것도 바꾸지 않고 `200`이다.
+본문은 `{ "name": "…", "expectedVersion": 3 }`다. `expectedVersion`이 없으면 `400`(필드 `expectedVersion`). 그 행사의 조가 아니면 `404 RESOURCE_NOT_FOUND`. 조 `version`이 다르면 `409 CONCURRENT_MODIFICATION`이고 확장 필드 `version`이 지금 값이다. 기본 이름(`N조`)을 보내면 그 조의 자리 번호가 이름이 된다(`찬양팀`을 `9조`로 고쳐도 둘째 자리면 `2조`). 같은 이름이 다른 조에 있으면 `409 CONFLICT`. 이름이 그대로면 아무것도 바꾸지 않고 `200`이다. 응답 `group.name`이 저장된 이름이다.
 
 `200` 본문은 `{ "group", "boardVersion" }`다.
 
@@ -3476,11 +3484,11 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 조원(철회자 포함)은 미배정이 되고 조장 표시가 풀린다. 사람마다 이력을 남긴다. 버전·없음 처리는 `PATCH`와 같다.
 
-`200` 본문은 `{ "unassignedCount": 9, "boardVersion": 44 }`다. `unassignedCount`는 이 삭제로 미배정이 된 사람 수(철회자 포함)다. 편성판 전체의 미배정 수가 아니다. `expectedVersion`이 없거나 0 이상 정수가 아니면 `400`(필드 `expectedVersion`)이다. 지난 공개본은 그대로라, 다시 공개하기 전까지 참가자는 이 조를 계속 본다.
+`200` 본문은 `{ "unassignedCount": 9, "boardVersion": 44 }`다. `unassignedCount`는 이 삭제로 미배정이 된 사람 수(철회자 포함)다. 편성판 전체의 미배정 수가 아니다. `expectedVersion`이 없거나 0 이상 정수가 아니면 `400`(필드 `expectedVersion`)이다. 뒤의 기본 이름 조는 번호가 하나씩 당겨진다(위 "조 번호는 자리를 따른다"). 지난 공개본은 그대로라, 다시 공개하기 전까지 참가자는 이 조와 예전 번호를 계속 본다.
 
 ### `PUT /api/v1/operator/events/{eventId}/groups/order`
 
-본문은 `{ "groupIds": ["…", "…"] }`다. 그 행사의 조 전체를 정확히 한 번씩 담아야 한다. 빠지거나 더하거나 겹치면 `409 CONFLICT`이고, 화면은 편성판을 다시 읽는다. 순서가 그대로면 `boardVersion`을 올리지 않는다. `200` 본문은 `{ "boardVersion" }`다.
+본문은 `{ "groupIds": ["…", "…"] }`다. 그 행사의 조 전체를 정확히 한 번씩 담아야 한다. 빠지거나 더하거나 겹치면 `409 CONFLICT`이고, 화면은 편성판을 다시 읽는다. 순서가 그대로면 `boardVersion`을 올리지 않는다. 기본 이름 조는 새 자리 번호로 이름이 바뀐다(이름은 자리에 남고 조원이 바뀌어 보인다). `200` 본문은 `{ "boardVersion" }`다.
 
 ### `POST /api/v1/operator/events/{eventId}/group-assignments`
 
@@ -3524,7 +3532,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 - `participantIds`는 1–100명이고 겹치면 `400 VALIDATION_FAILED`(필드 `participantIds`). `expectedBoardVersion`이 없거나 0 이상 정수가 아니면 `400`(필드 `expectedBoardVersion`).
 - 판정 순서: `404`·`403`(`GROUP_WRITE`) → `409 EVENT_ENDED`·`EVENT_ARCHIVED` → `400` → `409 CONCURRENT_MODIFICATION`(`boardVersion`; 편성판이 바뀜) → `404 RESOURCE_NOT_FOUND`(그 행사의 참가자가 아님) → `409 INVALID_STATE_TRANSITION`(`reason: APPLICATION_NOT_SUBMITTED`, `participantIds`) → `409 CONFLICT`(`reason: ALREADY_LEADER`, `participantIds`; 이미 어느 조의 조장) → `409 CONFLICT`(`reason: GROUPS_MAX`; 조가 100개를 넘게 됨). 하나라도 걸리면 아무것도 만들지 않는다.
-- 사람마다 조를 맨 뒤에 하나 만들고, 그 사람을 첫 조원(`position` 0)·조장으로 넣는다. 이름은 "N조"이고 N은 쓰이지 않는 가장 작은 수(1부터)다. 기존 이름은 바꾸지 않고, 고친 이름은 무시한다(예: "1조"·"청년부"가 있으면 "2조"부터, 1~15조에서 8조가 없으면 "8조" 다음 "16조"). 요청 순서대로 만든다.
+- 사람마다 조를 맨 뒤에 하나 만들고, 그 사람을 첫 조원(`position` 0)·조장으로 넣는다. 이름은 그 조의 자리 번호 "N조"다(예: "1조"·"청년부"가 있으면 "3조"부터). 요청 순서대로 만든다. 같은 요청에서 기존 기본 이름 조도 자리 번호로 맞춘다.
 - 다른 조에 있던 사람은 그 조에서 빠진다(부조장이었으면 표시가 풀리고 그 조 `version`이 오른다). 사람마다 `MOVE`와 `LEADER` 이력을 남긴다.
 - `boardVersion`은 요청 하나에 1 오른다. 새 조의 `version`은 1이다.
 
