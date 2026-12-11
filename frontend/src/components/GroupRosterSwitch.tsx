@@ -5,6 +5,7 @@ import { getParticipantSettings, saveParticipantSettings, type ParticipantSettin
 import { queryKeys } from "../api/queryKeys";
 import { Switch } from "./Switch";
 import { formatPublishedAt } from "./eventFormat";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * "조원 명단 공개" (DEC-083 §2, F3 #453): whether ordinary members see their group's names, 또래 and 성별.
@@ -57,10 +58,9 @@ export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: stri
     const updated = data.updatedAt ? formatPublishedAt(data.updatedAt) : "";
     state = (
       <p>
-        {on
-          ? "조원은 같은 조 사람의 이름·또래·성별을 봐요."
-          : "조원은 조 이름과 조장 이름만 봐요."}{" "}
-        조장은 늘 자기 조원 명단과 도착 여부를 봐요. 연락처는 조장에게만 보여요.
+        {sentenceLines(
+          `${on ? "조원은 같은 조 사람의 이름·또래·성별을 봐요." : "조원은 조 이름과 조장 이름만 봐요."} 조장은 늘 자기 조원 명단과 도착 여부를 봐요. 연락처는 조장에게만 보여요.`,
+        )}
         {updated ? (
           <span className="event-groups__muted">
             {" "}
@@ -89,7 +89,7 @@ export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: stri
       {data && closed ? <p className="event-groups__muted">{ended ? "종료된 행사라 바꿀 수 없어요." : "보관된 행사라 바꿀 수 없어요."}</p> : null}
       {message ? (
         <p className={`event-groups__notice event-groups__notice--${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>
-          {message.text}
+          {sentenceLines(message.text)}
         </p>
       ) : null}
     </section>
