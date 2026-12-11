@@ -4,8 +4,15 @@
 name: docs-ci
 
 on:
-  # PRs run the same checks locally (scripts/verify.sh) to save Actions minutes on the private repo.
-  # Every push to main still runs it, because the home server deploys only after `docs-check` passes.
+  # PRs: only when something the checks read changed. Every push to main still runs it all,
+  # so a code move that breaks a Markdown link is still caught after merge.
+  pull_request:
+    branches: [main]
+    paths:
+      - '**/*.md'
+      - 'docs/**'
+      - 'scripts/check_docs.py'
+      - '.github/workflows/docs-ci.yml'
   push:
     branches: [main]
   workflow_dispatch:
@@ -14,8 +21,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: docs-ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+  group: docs-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   docs-check:

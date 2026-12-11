@@ -1,14 +1,11 @@
 # Outside uptime check for the home server (docs/devops/home-server.md §알림, #409).
 # A backup to the main uptime monitor: GitHub runs schedules late and sometimes skips them,
 # so this is not the 5-minute alarm. It alerts once when the site goes down and once when it is back.
-#
-# Schedule OFF (2026-12-11): on the private repo every run is billed (a 15-minute schedule is up to
-# ~2,900 minutes a month, more than the free 2,000), and the outside monitor (UptimeRobot) is the main alarm.
-# Run it by hand from the Actions tab when you want a second opinion. Note: the "previous run" step compares
-# with the last run, which may be days old now.
 name: uptime
 
 on:
+  schedule:
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:

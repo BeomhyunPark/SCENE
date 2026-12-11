@@ -8,33 +8,23 @@
 # Frontend: still UNDECIDED (dir/package manager/Node version) -> guarded job, skips until frontend/package.json exists.
 #
 # Jobs are skipped (not failed) when the project files don't exist yet or nothing relevant changed,
-# so `ci-ok` stays green on docs-only commits.
-#
-# Actions minutes (2026-12-11): the repo is private, so every minute is billed against the free 2,000/month.
-# PRs are checked locally with scripts/verify.sh and the summary goes in the PR body
-# (docs/project-management.md). This workflow runs only on push to main, because the home server deploys
-# a main commit only after `ci-ok` and `docs-check` pass on it (deploy/home/auto-deploy.sh), and by hand:
-#   gh workflow run ci.yml --ref <branch>            # backend + frontend on a branch
-#   gh workflow run ci.yml --ref <branch> -f e2e=true  # plus the browser flow
+# so `ci-ok` stays green on docs-only PRs and can be made a required check.
 name: ci
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      e2e:
-        description: "Also run the e2e browser flow"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  # Let every push-to-main run finish (the deploy waits on it); a newer manual run on a branch replaces an older one.
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # Cancel superseded PR runs; let every push-to-main run finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -43,12 +33,12 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read   # paths-filter reads the PR file list via API
     outputs:
       backend: ${{ steps.exists.outputs.backend == 'true' && (github.event_name == 'workflow_dispatch' || steps.filter.outputs.backend == 'true') }}
       frontend: ${{ steps.exists.outputs.frontend == 'true' && (github.event_name == 'workflow_dispatch' || steps.filter.outputs.frontend == 'true') }}
-      # J5 (#593): the browser flow is the heaviest job (Postgres + jar + bundle + Chromium), so it runs only
-      # when asked for by hand. Locally: scripts/verify.sh --e2e.
-      e2e: ${{ steps.exists.outputs.e2e == 'true' && github.event_name == 'workflow_dispatch' && inputs.e2e }}
+      # J5 (#593): the browser flow runs when anything it exercises changed.
+      e2e: ${{ steps.exists.outputs.e2e == 'true' && (github.event_name == 'workflow_dispatch' || steps.filter.outputs.backend == 'true' || steps.filter.outputs.frontend == 'true' || steps.filter.outputs.e2e == 'true') }}
     steps:
       - uses: actions/checkout@v7
       - id: exists
@@ -65,6 +55,9 @@ jobs:
               - '.github/workflows/ci.yml'
             frontend:
               - 'frontend/**'
+              - '.github/workflows/ci.yml'
+            e2e:
+              - 'e2e/**'
               - '.github/workflows/ci.yml'
 
   backend:
@@ -114,17 +107,49 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # One job for lint, tests and build. The tests used to be split into 4 shards (wall clock ~8m40s -> ~2m),
-  # but each shard paid its own checkout + pnpm install and was rounded up to a whole minute, so the split
-  # cost more billed minutes than it saved. Minutes matter more than wall clock now.
   frontend:
     name: frontend
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
       contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      # DECISION pending: package manager (pnpm assumed; needs frontend/pnpm-lock.yaml and
+      # "packageManager" in frontend/package.json) and Node version (needs frontend/.nvmrc).
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      # --if-present: no script names invented.
+      - run: pnpm run --if-present lint
+      # No separate typecheck step: `build` already starts with `tsc --noEmit`.
+      - run: pnpm run build
+
+  # Tests split into 4 parallel shards: one run took ~8m40s on the 2-vCPU private-repo runner,
+  # which made the whole CI wait on it. Each shard runs about a quarter of the test files.
+  frontend-test:
+    name: frontend-test (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: frontend
@@ -139,16 +164,12 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      # --if-present: no script names invented.
-      - run: pnpm run --if-present lint
-      - run: pnpm run test
-      # No separate typecheck step: `build` already starts with `tsc --noEmit`.
-      - run: pnpm run build
+      - run: pnpm run test --shard=${{ matrix.shard }}/4
 
   # J5 (#593). One browser flow on a real stack: PostgreSQL 17 (backend/compose.yaml), the backend jar on
   # the `local` profile (dev login + seed, never used by the home server's prod profile), the production
   # frontend bundle behind `vite preview` (proxies /api like nginx does), and Playwright Chromium.
-  # Manual only (workflow_dispatch with e2e=true); see the `changes` job.
+  # Runs beside `backend`/`frontend`, not after them, so it adds no wall-clock time to a PR.
   e2e:
     name: e2e
     needs: changes
@@ -231,17 +252,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Stable aggregate check; the home server deploys a main commit only when this passed. Passes when every job succeeded or was skipped.
+  # Stable aggregate check for branch protection. Passes when every job succeeded or was skipped.
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, backend, frontend, e2e]
+    needs: [changes, backend, frontend, frontend-test, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Verify job results
         env:
-          RESULTS: ${{ needs.changes.result }} ${{ needs.backend.result }} ${{ needs.frontend.result }} ${{ needs.e2e.result }}
+          RESULTS: ${{ needs.changes.result }} ${{ needs.backend.result }} ${{ needs.frontend.result }} ${{ needs.frontend-test.result }} ${{ needs.e2e.result }}
         run: |
           echo "results: $RESULTS"
           for r in $RESULTS; do
