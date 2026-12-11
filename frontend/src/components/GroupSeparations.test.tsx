@@ -16,10 +16,23 @@ const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
 const WAIT = { timeout: 4000 };
 
+/**
+ * The 자동 편성 button is swapped for another one once the AI check answers,
+ * so a click can land on the button that is about to leave. Click until the window is open.
+ */
+async function openOptions(): Promise<HTMLElement> {
+  await screen.findByRole("button", { name: /자동 편성$/ }, WAIT);
+  return waitFor(() => {
+    const open = screen.queryByRole("dialog", { name: "자동 편성" });
+    if (open) return open;
+    fireEvent.click(screen.getByRole("button", { name: /자동 편성$/ }));
+    return screen.getByRole("dialog", { name: "자동 편성" });
+  }, WAIT);
+}
+
 /** 자동 편성 opens its options (DEC-126); the saved defaults run as before. */
 async function runAutoAssign() {
-  fireEvent.click(await screen.findByRole("button", { name: /자동 편성$/ }, WAIT));
-  const dialog = await screen.findByRole("dialog", { name: "자동 편성" }, WAIT);
+  const dialog = await openOptions();
   fireEvent.click(within(dialog).getByRole("button", { name: "자동 편성 시작" }));
 }
 
@@ -56,8 +69,7 @@ async function openAs(userIndex: number) {
 
 /** 같은 조 피하기 is managed inside the 자동 편성 window now (DEC-126); the board has no entry of its own. */
 async function openSheet(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("button", { name: /자동 편성$/ }, WAIT));
-  const dialog = await screen.findByRole("dialog", { name: "자동 편성" }, WAIT);
+  const dialog = await openOptions();
   const section = await within(dialog).findByRole("region", { name: "같은 조 피하기" }, WAIT);
   fireEvent.click(within(section).getByRole("button", { name: "관리" }));
   return section;
