@@ -36,9 +36,11 @@ public class RoomController {
   private static final String BASE = "/api/v1/operator/events/{eventId}";
 
   private final RoomService rooms;
+  private final RoomPublisher publisher;
 
-  public RoomController(RoomService rooms) {
+  public RoomController(RoomService rooms, RoomPublisher publisher) {
     this.rooms = rooms;
+    this.publisher = publisher;
   }
 
   @GetMapping(BASE + "/room-board")
@@ -96,12 +98,12 @@ public class RoomController {
 
   @PostMapping(BASE + "/rooms/publish")
   PublishResult publish(@PathVariable UUID eventId, @RequestBody(required = false) JsonNode body) {
-    return rooms.publish(actor(), eventId, body);
+    return publisher.publish(actor(), eventId, body);
   }
 
   @GetMapping(BASE + "/rooms/published")
   Published published(@PathVariable UUID eventId) {
-    return rooms.published(actor(), eventId);
+    return publisher.published(actor(), eventId);
   }
 
   private static UUID actor() {

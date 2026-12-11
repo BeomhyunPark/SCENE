@@ -1,12 +1,21 @@
 package app.scene.event.group;
 
+import static app.scene.common.web.RequestBodies.field;
+import static app.scene.common.web.RequestBodies.flag;
+import static app.scene.common.web.RequestBodies.invalid;
+import static app.scene.common.web.RequestBodies.nullableUuid;
+import static app.scene.common.web.RequestBodies.requiredBoardVersion;
+import static app.scene.common.web.RequestBodies.requiredName;
+import static app.scene.common.web.RequestBodies.requiredVersion;
+import static app.scene.common.web.RequestBodies.resetScope;
+import static app.scene.common.web.RequestBodies.uuidList;
+
 import app.scene.common.audit.AuditActions;
 import app.scene.common.audit.AuditLogRepository;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
-import app.scene.common.permission.PermissionEvaluator;
-import app.scene.event.checkin.PlacementReveal;
+import app.scene.common.web.RequestBodies;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.FormFieldRow;
@@ -23,12 +32,8 @@ import app.scene.event.group.GroupResults.LeadersWritten;
 import app.scene.event.group.GroupResults.Reset;
 import app.scene.event.group.separation.GroupSeparationService;
 import app.scene.event.lifecycle.EventAccessGate;
-import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
-import app.scene.event.notification.NotificationDraft;
-import app.scene.event.notification.Notifications;
-import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -74,58 +79,47 @@ public class GroupService {
 
   static final String FULL = "FULL";
 
-  /** DEC-080 §7.2: a participant whose group or leader mark the publication changed. */
-  static final String GROUP_PUBLISHED = "GROUP_PUBLISHED";
-
-  static final String TARGET_GROUP = "GROUP";
-
   private static final Map<String, String> ATTENDANCE =
       Map.of("opt_full", FULL, "opt_partial", "PARTIAL", "opt_worship", "WORSHIP_ONLY");
 
   private final EventAccessGate gate;
   private final EventRepository events;
   private final GroupRepository groups;
-  private final EventUserPermissionRepository permissions;
+  private final GroupAccess access;
   private final AuditLogRepository auditLogs;
   private final FormRepository forms;
   private final JsonMapper json;
   private final Clock clock;
   private final ParticipantFeedVersions feedVersions;
-  private final Notifications notifications;
-  private final PlacementReveal reveal;
   private final GroupSeparationService separations;
 
   public GroupService(
       EventAccessGate gate,
       EventRepository events,
       GroupRepository groups,
-      EventUserPermissionRepository permissions,
+      GroupAccess access,
       AuditLogRepository auditLogs,
       FormRepository forms,
       JsonMapper json,
       Clock clock,
       ParticipantFeedVersions feedVersions,
-      Notifications notifications,
-      PlacementReveal reveal,
       GroupSeparationService separations) {
     this.gate = gate;
     this.events = events;
     this.groups = groups;
-    this.permissions = permissions;
+    this.access = access;
     this.auditLogs = auditLogs;
     this.forms = forms;
     this.json = json;
     this.clock = clock;
     this.feedVersions = feedVersions;
-    this.notifications = notifications;
-    this.reveal = reveal;
     this.separations = separations;
   }
 
   @Transactional(readOnly = true)
   public GroupBoard board(UUID actorId, UUID eventId) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!mayReadBoard(opened, actorId)) {
+    if (!access.mayReadBoard(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     UUID spaceId = opened.location().spaceId();
@@ -225,226 +219,11 @@ public class GroupService {
     return out;
   }
 
-  /**
-   * Publishes the working copy (api.md {@code POST …/groups/publish}). After the event state: a
-   * different {@code boardVersion} is 409; a working copy equal to the latest publication is {@code
-   * ALREADY_PUBLISHED} and writes nothing; unassigned active participants need {@code
-   * confirmUnassigned}. The first publication is never {@code ALREADY_PUBLISHED}, even with no
-   * group. The snapshot holds participant ids only; one {@code GROUPS_PUBLISHED} audit row goes in
-   * the same transaction.
-   */
-  @Transactional
-  public PublishResult publish(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
-    long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
-    boolean confirmUnassigned = optionalFlag(field(body, "confirmUnassigned"));
-    lockWritable(spaceId, eventId);
-
-    long boardVersion = groups.boardVersion(spaceId, eventId);
-    if (boardVersion != expected) {
-      throw new SceneException(
-          ErrorCode.CONCURRENT_MODIFICATION, Map.of("boardVersion", boardVersion));
-    }
-    List<Group> list = groups.groups(spaceId, eventId);
-    List<ActiveParticipant> active = groups.active(spaceId, eventId);
-    Optional<Publication> latest = groups.latestPublication(spaceId, eventId);
-    PublicationDiff diff =
-        PublicationDiff.of(list, active, latest.map(Publication::snapshot).orElse(Snapshot.EMPTY));
-    long assigned = active.stream().filter(p -> p.groupId() != null).count();
-    long unassigned = active.size() - assigned;
-    if (latest.isPresent() && !diff.any()) {
-      Publication last = latest.get();
-      return new PublishResult(
-          PublishResult.ALREADY_PUBLISHED,
-          last.publicationId(),
-          last.publishedAt(),
-          boardVersion,
-          assigned,
-          unassigned,
-          0);
-    }
-    if (unassigned > 0 && !confirmUnassigned) {
-      throw new SceneException(
-          ErrorCode.CONFIRMATION_REQUIRED, Map.of("unassignedCount", unassigned));
-    }
-
-    Map<UUID, List<Snapshot.SnapshotMember>> members = new HashMap<>();
-    List<ActiveParticipant> ordered = new ArrayList<>(active);
-    ordered.sort(MEMBER_ORDER);
-    for (ActiveParticipant participant : ordered) {
-      if (participant.groupId() != null) {
-        members
-            .computeIfAbsent(participant.groupId(), id -> new ArrayList<>())
-            .add(
-                new Snapshot.SnapshotMember(
-                    participant.participantId(), participant.leader(), participant.deputy()));
-      }
-    }
-    List<Snapshot.SnapshotGroup> snapshotGroups = new ArrayList<>();
-    for (Group group : list) {
-      snapshotGroups.add(
-          new Snapshot.SnapshotGroup(
-              group.groupId(),
-              group.name(),
-              group.sortOrder(),
-              members.getOrDefault(group.groupId(), List.of())));
-    }
-    Instant now = now();
-    UUID publicationId = UUID.randomUUID();
-    groups.insertPublication(
-        spaceId, eventId, publicationId, boardVersion, new Snapshot(snapshotGroups), actorId, now);
-    // DEC-080 §4: participants reload the group card; same transaction as the publication.
-    feedVersions.bump(spaceId, eventId, FeedArea.GROUPS);
-    notifyParticipants(
-        spaceId, eventId, list, active, latest.map(Publication::snapshot).orElse(null));
-    Map<String, Object> detail = new LinkedHashMap<>();
-    detail.put("publicationId", publicationId.toString());
-    detail.put("boardVersion", boardVersion);
-    detail.put("assignedCount", assigned);
-    detail.put("unassignedCount", unassigned);
-    detail.put("changedParticipantCount", diff.changedParticipants());
-    auditLogs.save(
-        spaceId,
-        eventId,
-        actorId,
-        AuditActions.GROUPS_PUBLISHED,
-        json.writeValueAsString(detail),
-        now);
-    return new PublishResult(
-        PublishResult.PUBLISHED,
-        publicationId,
-        now,
-        boardVersion,
-        assigned,
-        unassigned,
-        diff.changedParticipants());
-  }
-
-  /**
-   * {@code GROUP_PUBLISHED} for each active participant whose group, leader or deputy mark differs
-   * from the previous publication (DEC-080 §7.2, B5 #463), in the publication's transaction. The
-   * first publication ({@code before} null) reaches everyone assigned. The text holds only the
-   * person's own group name, never another participant's name. People with the same text share one
-   * insert. Only people who may see their group now get one (DEC-110): checked in, or a leader in
-   * this publication. Others are skipped, not sent an empty text; their screen opens at check-in.
-   */
-  private void notifyParticipants(
-      UUID spaceId,
-      UUID eventId,
-      List<Group> list,
-      List<ActiveParticipant> active,
-      Snapshot before) {
-    Map<UUID, String> names = new HashMap<>();
-    for (Group group : list) {
-      names.put(group.groupId(), group.name());
-    }
-    Map<UUID, Snapshot.Placement> was = before == null ? Map.of() : before.placements();
-    Map<NotificationDraft, List<UUID>> drafts = new LinkedHashMap<>();
-    Set<UUID> checkedIn = reveal.checkedIn(spaceId, eventId);
-    for (ActiveParticipant person : active) {
-      if (!PlacementReveal.seesGroup(checkedIn.contains(person.participantId()), person.leader())) {
-        continue;
-      }
-      Snapshot.Placement from = was.get(person.participantId());
-      UUID fromGroup = from == null ? null : from.group().groupId();
-      boolean fromLeader = from != null && from.leader();
-      boolean fromDeputy = from != null && from.deputy();
-      UUID to = person.groupId();
-      if (Objects.equals(fromGroup, to)
-          && fromLeader == person.leader()
-          && fromDeputy == person.deputy()) {
-        continue;
-      }
-      String role = person.leader() ? " · 조장" : person.deputy() ? " · 부조장" : "";
-      String title;
-      if (to == null) {
-        title = "조 배정이 바뀌었어요";
-      } else if (fromGroup == null) {
-        title = "내 조가 정해졌어요" + role;
-      } else if (!fromGroup.equals(to)) {
-        title = "내 조가 바뀌었어요" + role;
-      } else if (fromLeader != person.leader()) {
-        title = person.leader() ? "조장으로 정해졌어요" : "조장 표시가 바뀌었어요";
-      } else {
-        title = person.deputy() ? "부조장으로 정해졌어요" : "부조장 표시가 바뀌었어요";
-      }
-      String body = to == null ? "내 조 화면에서 확인해 주세요" : names.get(to);
-      NotificationDraft draft =
-          new NotificationDraft(GROUP_PUBLISHED, TARGET_GROUP, to, title, body, false);
-      drafts.computeIfAbsent(draft, d -> new ArrayList<>()).add(person.participantId());
-    }
-    for (Map.Entry<NotificationDraft, List<UUID>> entry : drafts.entrySet()) {
-      notifications.toParticipants(spaceId, eventId, entry.getValue(), entry.getKey());
-    }
-  }
-
-  /**
-   * The latest publication for operators (api.md {@code GET …/groups/published}). Needs effective
-   * {@code EVENT_READ} or an active space owner or admin. Not blocked by the event state.
-   */
-  @Transactional(readOnly = true)
-  public PublishedGroups published(UUID actorId, UUID eventId) {
-    EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!mayReadPublished(opened, actorId)) {
-      throw new SceneException(ErrorCode.FORBIDDEN);
-    }
-    UUID spaceId = opened.location().spaceId();
-    Optional<Publication> latest = groups.latestPublication(spaceId, eventId);
-    if (latest.isEmpty()) {
-      return new PublishedGroups(null, List.of(), List.of());
-    }
-    Publication publication = latest.get();
-    List<ActiveParticipant> active = groups.active(spaceId, eventId);
-    Map<UUID, ActiveParticipant> byId = new HashMap<>();
-    for (ActiveParticipant participant : active) {
-      byId.put(participant.participantId(), participant);
-    }
-    Set<UUID> placed = new HashSet<>();
-    List<PublishedGroups.PublishedGroup> out = new ArrayList<>();
-    for (Snapshot.SnapshotGroup group : publication.snapshot().groups()) {
-      List<PublishedMember> members = new ArrayList<>();
-      for (Snapshot.SnapshotMember member : group.members()) {
-        ActiveParticipant current = byId.get(member.participantId());
-        if (current != null) {
-          placed.add(member.participantId());
-          members.add(new PublishedMember(current, member.leader(), member.deputy()));
-        }
-      }
-      List<PublishedGroups.Leader> leaders = new ArrayList<>();
-      List<PublishedGroups.Leader> deputies = new ArrayList<>();
-      List<PublishedGroups.Member> items = new ArrayList<>();
-      for (PublishedMember member : members) {
-        ActiveParticipant p = member.participant();
-        if (member.leader()) {
-          leaders.add(new PublishedGroups.Leader(p.participantId(), p.name()));
-        }
-        if (member.deputy()) {
-          deputies.add(new PublishedGroups.Leader(p.participantId(), p.name()));
-        }
-        items.add(
-            new PublishedGroups.Member(
-                p.participantId(), p.name(), p.cohort(), member.leader(), member.deputy()));
-      }
-      out.add(
-          new PublishedGroups.PublishedGroup(
-              group.groupId(), group.name(), leaders, deputies, items));
-    }
-    List<PublishedGroups.Unassigned> unassigned = new ArrayList<>();
-    for (ActiveParticipant participant : active) {
-      if (!placed.contains(participant.participantId())) {
-        unassigned.add(
-            new PublishedGroups.Unassigned(
-                participant.participantId(), participant.name(), participant.cohort()));
-      }
-    }
-    return new PublishedGroups(publication.publishedAt(), out, unassigned);
-  }
-
   @Transactional
   public GroupWritten create(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
-    String name = requiredName(body);
-    lockWritable(spaceId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
+    String name = requiredName(field(body, "name"), NAME_MAX);
+    access.lockWritable(spaceId, eventId);
 
     List<Group> existing = groups.groups(spaceId, eventId);
     if (existing.size() >= GROUPS_MAX) {
@@ -466,10 +245,10 @@ public class GroupService {
 
   @Transactional
   public GroupWritten rename(UUID actorId, UUID eventId, UUID groupId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
-    String name = requiredName(body);
+    UUID spaceId = access.openForWrite(actorId, eventId);
+    String name = requiredName(field(body, "name"), NAME_MAX);
     int expectedVersion = requiredVersion(field(body, "expectedVersion"));
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     Group group = target(spaceId, eventId, groupId);
     requireVersion(group, expectedVersion);
@@ -500,9 +279,9 @@ public class GroupService {
 
   @Transactional
   public GroupDeleted delete(UUID actorId, UUID eventId, UUID groupId, String expectedVersion) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     int expected = requiredVersion(expectedVersion);
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     Group group = target(spaceId, eventId, groupId);
     requireVersion(group, expected);
@@ -529,9 +308,9 @@ public class GroupService {
 
   @Transactional
   public BoardVersion reorder(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     List<UUID> order = uuidList(field(body, "groupIds"), "groupIds", Integer.MAX_VALUE);
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     List<Group> current = groups.groups(spaceId, eventId);
     Set<UUID> known = new HashSet<>();
@@ -563,9 +342,9 @@ public class GroupService {
 
   @Transactional
   public Assigned assign(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     List<Change> changes = changes(body);
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
     return apply(actorId, spaceId, eventId, changes);
   }
 
@@ -581,11 +360,11 @@ public class GroupService {
    */
   @Transactional
   public Reset reset(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
     boolean deleteGroups = resetScope(field(body, "scope"));
     boolean keepLeaders = !deleteGroups && flag(field(body, "keepLeaders"), "keepLeaders");
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
     long current = groups.boardVersion(spaceId, eventId);
     if (current != expected) {
       throw new SceneException(ErrorCode.CONCURRENT_MODIFICATION, Map.of("boardVersion", current));
@@ -668,12 +447,12 @@ public class GroupService {
    */
   @Transactional(readOnly = true)
   public UUID openForAutoAssign(UUID actorId, UUID eventId) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     EventRow event =
         events
             .find(spaceId, eventId)
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
-    requireWritable(event.lifecycleStatus());
+    GroupAccess.requireWritable(event.lifecycleStatus());
     return spaceId;
   }
 
@@ -683,8 +462,8 @@ public class GroupService {
    */
   @Transactional
   public void saveAutoOptions(UUID actorId, UUID eventId, AutoOptions options) {
-    UUID spaceId = openForWrite(actorId, eventId);
-    lockWritable(spaceId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
+    access.lockWritable(spaceId, eventId);
     groups.saveAutoOptions(spaceId, eventId, options, clock.instant());
   }
 
@@ -698,8 +477,8 @@ public class GroupService {
   @Transactional
   public Assigned placeUnassigned(
       UUID actorId, UUID eventId, long expectedBoardVersion, Map<UUID, UUID> placements) {
-    UUID spaceId = openForWrite(actorId, eventId);
-    lockWritable(spaceId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
+    access.lockWritable(spaceId, eventId);
     long current = groups.boardVersion(spaceId, eventId);
     if (current != expectedBoardVersion) {
       throw new SceneException(ErrorCode.CONCURRENT_MODIFICATION, Map.of("boardVersion", current));
@@ -862,12 +641,12 @@ public class GroupService {
    */
   @Transactional
   public BoardVersion memberOrder(UUID actorId, UUID eventId, UUID groupId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     List<UUID> order = uuidList(field(body, "participantIds"), "participantIds", Integer.MAX_VALUE);
     if (new HashSet<>(order).size() != order.size()) {
       throw invalid("participantIds");
     }
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     target(spaceId, eventId, groupId);
     List<Assignment> members = groups.members(spaceId, eventId, groupId);
@@ -945,13 +724,13 @@ public class GroupService {
    */
   @Transactional
   public Appointed appoint(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     List<UUID> ids = uuidList(field(body, "participantIds"), "participantIds", GROUPS_MAX);
     if (ids.isEmpty() || new HashSet<>(ids).size() != ids.size()) {
       throw invalid("participantIds");
     }
     long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     long boardVersion = groups.boardVersion(spaceId, eventId);
     if (boardVersion != expected) {
@@ -1083,7 +862,7 @@ public class GroupService {
    */
   @Transactional
   public LeadersWritten leaders(UUID actorId, UUID eventId, UUID groupId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     List<UUID> leaderIds = uuidList(field(body, "participantIds"), "participantIds", LEADERS_MAX);
     JsonNode deputyNode = field(body, "deputyIds");
     List<UUID> deputyIds =
@@ -1092,7 +871,7 @@ public class GroupService {
       throw invalid("deputyIds");
     }
     int expectedVersion = requiredVersion(field(body, "expectedVersion"));
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     Group group = target(spaceId, eventId, groupId);
     requireVersion(group, expectedVersion);
@@ -1367,29 +1146,6 @@ public class GroupService {
     return text == null ? null : json.readTree(text);
   }
 
-  private UUID openForWrite(UUID actorId, UUID eventId) {
-    EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!allows(opened, actorId, Permission.GROUP_WRITE)) {
-      throw new SceneException(ErrorCode.FORBIDDEN);
-    }
-    return opened.location().spaceId();
-  }
-
-  private void lockWritable(UUID spaceId, UUID eventId) {
-    requireWritable(events.getForUpdate(spaceId, eventId).lifecycleStatus());
-  }
-
-  private static void requireWritable(String lifecycleStatus) {
-    switch (lifecycleStatus) {
-      case "DRAFT", "ACTIVE" -> {}
-      case "ENDED" -> throw new SceneException(ErrorCode.EVENT_ENDED);
-      case "ARCHIVED" -> throw new SceneException(ErrorCode.EVENT_ARCHIVED);
-      default ->
-          throw new SceneException(
-              ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", lifecycleStatus));
-    }
-  }
-
   private Group target(UUID spaceId, UUID eventId, UUID groupId) {
     return groups
         .find(spaceId, eventId, groupId)
@@ -1425,8 +1181,8 @@ public class GroupService {
   @Transactional
   public GroupResults.Contact contact(UUID actorId, UUID eventId, UUID participantId) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!mayReadBoard(opened, actorId)
-        || !allows(opened, actorId, Permission.PARTICIPANT_CONTACT_READ)) {
+    if (!access.mayReadBoard(opened, actorId)
+        || !access.allows(opened, actorId, Permission.PARTICIPANT_CONTACT_READ)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     UUID spaceId = opened.location().spaceId();
@@ -1447,173 +1203,19 @@ public class GroupService {
     return new GroupResults.Contact(phone);
   }
 
-  private boolean mayReadBoard(EventAccessGate.Opened opened, UUID actorId) {
-    if (allows(opened, actorId, Permission.GROUP_WRITE)) {
-      return true;
-    }
-    return opened.membership().seesEveryEvent();
-  }
-
-  private boolean mayReadPublished(EventAccessGate.Opened opened, UUID actorId) {
-    if (allows(opened, actorId, Permission.EVENT_READ)) {
-      return true;
-    }
-    return opened.membership().seesEveryEvent();
-  }
-
-  private boolean allows(EventAccessGate.Opened opened, UUID actorId, Permission permission) {
-    if (opened.eventRole() == null) {
-      return false;
-    }
-    EventLocation location = opened.location();
-    String effect =
-        permissions
-            .findEffect(location.spaceId(), location.id(), actorId, permission.name())
-            .orElse(null);
-    return PermissionEvaluator.allows(
-        permission, opened.eventRole(), opened.authorityEnded(), effect);
-  }
-
-  private static String requiredName(JsonNode body) {
-    JsonNode node = field(body, "name");
-    if (node == null || !node.isString()) {
-      throw invalid("name");
-    }
-    String name = node.asString().strip();
-    int length = name.codePointCount(0, name.length());
-    if (length < 1 || length > NAME_MAX) {
-      throw invalid("name");
-    }
-    return name;
-  }
-
-  private static int requiredVersion(JsonNode node) {
-    if (node == null || !node.isIntegralNumber() || !node.canConvertToInt() || node.asInt() < 0) {
-      throw invalid("expectedVersion");
-    }
-    return node.asInt();
-  }
-
-  private static long requiredBoardVersion(JsonNode node) {
-    if (node == null || !node.isIntegralNumber() || !node.canConvertToLong() || node.asLong() < 0) {
-      throw invalid("expectedBoardVersion");
-    }
-    return node.asLong();
-  }
-
-  private static boolean optionalFlag(JsonNode node) {
-    if (node == null || node.isNull()) {
-      return false;
-    }
-    if (!node.isBoolean()) {
-      throw invalid("confirmUnassigned");
-    }
-    return node.asBoolean();
-  }
-
-  /** {@code PEOPLE} → false, {@code ALL} → true. */
-  private static boolean resetScope(JsonNode node) {
-    if (node != null && node.isString()) {
-      switch (node.asString()) {
-        case "PEOPLE" -> {
-          return false;
-        }
-        case "ALL" -> {
-          return true;
-        }
-        default -> {}
-      }
-    }
-    throw invalid("scope");
-  }
-
-  private static boolean flag(JsonNode node, String fieldName) {
-    if (node == null || node.isNull()) {
-      return false;
-    }
-    if (!node.isBoolean()) {
-      throw invalid(fieldName);
-    }
-    return node.asBoolean();
-  }
-
-  private static int requiredVersion(String value) {
-    if (value == null || !value.matches("[0-9]{1,9}")) {
-      throw invalid("expectedVersion");
-    }
-    return Integer.parseInt(value);
-  }
-
-  private static List<UUID> uuidList(JsonNode node, String fieldName, int max) {
-    if (node == null || !node.isArray() || node.size() > max) {
-      throw invalid(fieldName);
-    }
-    List<UUID> out = new ArrayList<>();
-    for (JsonNode item : node) {
-      UUID id = uuid(item);
-      if (id == null) {
-        throw invalid(fieldName);
-      }
-      out.add(id);
-    }
-    return out;
-  }
-
   private static List<Change> changes(JsonNode body) {
-    JsonNode node = field(body, "changes");
-    if (node == null || !node.isArray() || node.isEmpty() || node.size() > CHANGES_MAX) {
-      throw invalid("changes");
-    }
     List<Change> out = new ArrayList<>();
-    Set<UUID> seen = new HashSet<>();
-    for (JsonNode item : node) {
-      if (!item.isObject() || !item.has("fromGroupId") || !item.has("toGroupId")) {
-        throw invalid("changes");
-      }
-      UUID participantId = uuid(item.get("participantId"));
-      if (participantId == null || !seen.add(participantId)) {
-        throw invalid("changes");
-      }
-      JsonNode before = item.get("beforeParticipantId");
+    for (RequestBodies.Move move :
+        RequestBodies.changes(body, CHANGES_MAX, "fromGroupId", "toGroupId", null)) {
+      JsonNode before = move.item().get("beforeParticipantId");
       out.add(
           new Change(
-              participantId,
-              nullableUuid(item.get("fromGroupId")),
-              nullableUuid(item.get("toGroupId")),
-              before == null ? null : nullableUuid(before)));
+              move.participantId(),
+              move.from(),
+              move.to(),
+              before == null ? null : nullableUuid(before, "changes")));
     }
     return out;
-  }
-
-  private static UUID nullableUuid(JsonNode node) {
-    if (node.isNull()) {
-      return null;
-    }
-    UUID id = uuid(node);
-    if (id == null) {
-      throw invalid("changes");
-    }
-    return id;
-  }
-
-  private static UUID uuid(JsonNode node) {
-    if (node == null || !node.isString()) {
-      return null;
-    }
-    try {
-      UUID id = UUID.fromString(node.asString());
-      return id.toString().equalsIgnoreCase(node.asString()) ? id : null;
-    } catch (IllegalArgumentException malformed) {
-      return null;
-    }
-  }
-
-  private static JsonNode field(JsonNode body, String name) {
-    return body == null || !body.isObject() ? null : body.get(name);
-  }
-
-  private static SceneException invalid(String fieldName) {
-    return new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", fieldName));
   }
 
   private record Change(
@@ -1626,7 +1228,4 @@ public class GroupService {
           .thenComparing(
               ActiveParticipant::position, Comparator.nullsLast(Comparator.naturalOrder()))
           .thenComparing(ActiveParticipant::participantId);
-
-  /** A published member with the current values, in the publication's member order. */
-  record PublishedMember(ActiveParticipant participant, boolean leader, boolean deputy) {}
 }

@@ -7,7 +7,7 @@ package app.scene.event.feed;
  * <ul>
  *   <li>{@code HOME}: event name, lifecycle transition, completion notice ({@code
  *       OperatorEventCommandService}, {@code EventLifecycleService}, {@code OperatorFormService})
- *   <li>{@code GROUPS}: group publication {@code PUBLISHED} ({@code GroupService.publish}), a
+ *   <li>{@code GROUPS}: group publication {@code PUBLISHED} ({@code GroupPublisher.publish}), a
  *       withdraw of someone in the latest publication ({@code GroupService.removeWithdrawn},
  *       DEC-084), and a change of the roster switch ({@code ParticipantSettingsService}, DEC-083)
  *   <li>{@code SCHEDULE}: schedule publication {@code PUBLISHED} only (schedule, C)

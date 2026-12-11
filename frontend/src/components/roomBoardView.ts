@@ -226,3 +226,18 @@ export function genderTone(optionId: string | null | undefined, options: { value
   if (optionId === "opt_female" || /^여/.test(label)) return "female";
   return "none";
 }
+
+export type GenderOption = { value: string; label: string };
+
+/** "301호 (2/4명)": 방 고르기 목록의 한 줄. */
+export function roomOptionLabel(room: { name: string; memberCount: number; capacity: number | null }): string {
+  return `${room.name} (${room.memberCount}${room.capacity !== null ? `/${room.capacity}` : ""}명)`;
+}
+
+/** Gender options for a room's split: every option someone chose plus the ones rooms already use. */
+export function roomGenderOptions(board: RoomBoard): GenderOption[] {
+  const map = new Map<string, string>();
+  for (const person of board.participants) if (person.gender) map.set(person.gender.optionId, person.gender.label);
+  for (const room of board.rooms) if (room.gender && !map.has(room.gender.optionId)) map.set(room.gender.optionId, room.gender.label ?? room.gender.optionId);
+  return [...map.entries()].map(([value, label]) => ({ value, label }));
+}

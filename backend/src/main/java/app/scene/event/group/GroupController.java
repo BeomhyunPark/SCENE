@@ -33,9 +33,11 @@ public class GroupController {
   private static final String BASE = "/api/v1/operator/events/{eventId}";
 
   private final GroupService groups;
+  private final GroupPublisher publisher;
 
-  public GroupController(GroupService groups) {
+  public GroupController(GroupService groups, GroupPublisher publisher) {
     this.groups = groups;
+    this.publisher = publisher;
   }
 
   @GetMapping(BASE + "/group-board")
@@ -111,12 +113,12 @@ public class GroupController {
 
   @PostMapping(BASE + "/groups/publish")
   PublishResult publish(@PathVariable UUID eventId, @RequestBody(required = false) JsonNode body) {
-    return groups.publish(actor(), eventId, body);
+    return publisher.publish(actor(), eventId, body);
   }
 
   @GetMapping(BASE + "/groups/published")
   PublishedGroups published(@PathVariable UUID eventId) {
-    return groups.published(actor(), eventId);
+    return publisher.published(actor(), eventId);
   }
 
   private static UUID actor() {

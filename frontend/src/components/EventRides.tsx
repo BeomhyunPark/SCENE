@@ -1,8 +1,8 @@
-import { useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
-import type { EventDetail, LifecycleStatus } from "../api/events";
+import type { EventDetail } from "../api/events";
 import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
@@ -31,7 +31,7 @@ import { ApplicantDetailLink } from "./ApplicantLink";
 import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
-import { eventContext, formatPublishedAt } from "./eventFormat";
+import { eventContext } from "./eventFormat";
 import type { DropTarget } from "./groupDrop";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
 import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
@@ -56,9 +56,12 @@ import "./EventGroups.css";
 import "./EventRooms.css";
 import "./EventRides.css";
 import { sentenceLines } from "./sentenceLines";
+import { FilterSelect, Grip, PageHead } from "./BoardParts";
+import { blockedReason, commonFailure, count, poolTitle, publicationHint, type BoardWords, type Notice } from "./boardText";
 
-type Notice = { tone: "success" | "info" | "error"; text: string };
 type Publishing = { unassigned: number | null; stale: boolean; notify: boolean };
+
+const WORDS: BoardWords = { subject: "차량", board: "배정판" };
 
 /**
  * 차량 (DEC-118, api.md "차량"). The 숙소 screen's parts (filters, pick-then-send bar, pointer drag `useBoardDrag`,
@@ -103,7 +106,7 @@ function RidesBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           />
         ) : (
           <>
-            <PageHead context={context} chip={null} primary={null} />
+            <PageHead label="차량 현황" context={context} chip={null} primary={null} />
             {isApiError(board.error) && board.error.status === 403 ? (
               <p className="event-groups__blocked" role="note">
                 {sentenceLines("차량 배정판을 볼 권한이 없어요. 행사 Owner에게 차량 권한을 요청해 주세요.")}
@@ -120,18 +123,6 @@ function RidesBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         )}
       </div>
     </OperatorShell>
-  );
-}
-
-function PageHead({ context, chip, primary }: { context: string; chip: ReactNode; primary: ReactNode }) {
-  return (
-    <section className="event-groups__head" aria-label="차량 현황">
-      <div className="event-groups__head-text">{context ? <p className="event-groups__context">{context}</p> : null}</div>
-      <div className="event-groups__head-actions">
-        {chip}
-        <div className="event-groups__primary-slot">{primary}</div>
-      </div>
-    </section>
   );
 }
 
@@ -161,7 +152,7 @@ function Board({
   const [publishing, setPublishing] = useState<Publishing | null>(null);
   const [adding, setAdding] = useState(false);
 
-  const blocked = blockedReason(board.eventStatus, mayWrite, permissionsPending);
+  const blocked = blockedReason(WORDS, board.eventStatus, mayWrite, permissionsPending);
   const editable = !blocked && mayWrite;
   const people = board.participants;
   const byId = new Map(people.map((person) => [person.participantId, person]));
@@ -202,7 +193,7 @@ function Board({
       if (done) outcome = typeof done === "string" ? { tone: "success", text: done } : done;
     } catch (error) {
       if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) void queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) });
-      outcome = { tone: "error", text: commonFailure(error) ?? failure(error) };
+      outcome = { tone: "error", text: commonFailure(WORDS, error) ?? failure(error) };
     }
     await reload();
     setNotice(outcome);
@@ -353,6 +344,7 @@ function Board({
   return (
     <>
       <PageHead
+        label="차량 현황"
         context={context}
         chip={
           <p className="event-groups__chip" aria-live="polite">
@@ -1006,35 +998,6 @@ function Filters({ filters, board, onChange }: { filters: RideFilters; board: Ri
   );
 }
 
-function FilterSelect({ label, value, options, onChange }: { label: string; value: string; options: SelectOption[]; onChange: (value: string) => void }) {
-  return (
-    <label className="event-groups__field">
-      <span className="event-groups__field-label">{label}</span>
-      <Select className="event-groups__select" value={value} options={options} onChange={onChange} />
-    </label>
-  );
-}
-
-function Grip({ label, onStart }: { label: string; onStart: (event: ReactPointerEvent<HTMLElement>) => void }) {
-  return (
-    <button
-      type="button"
-      className="event-groups__grip"
-      aria-label={label}
-      title={label}
-      onPointerDown={(event) => {
-        event.stopPropagation();
-        onStart(event);
-      }}
-      onClick={(click) => click.preventDefault()}
-    >
-      <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" focusable="false">
-        {[3, 8, 13].flatMap((y) => [<circle key={`a${y}`} cx="2.5" cy={y} r="1.5" />, <circle key={`b${y}`} cx="7.5" cy={y} r="1.5" />])}
-      </svg>
-    </button>
-  );
-}
-
 function PoolCard({
   person,
   board,
@@ -1083,20 +1046,9 @@ function PoolCard({
   );
 }
 
-function count(value: number): string {
-  return value.toLocaleString("ko-KR");
-}
-
 function shortDate(iso: string): string {
   const match = /^\d{4}-(\d{2})-(\d{2})$/.exec(iso);
   return match ? `${Number(match[1])}/${Number(match[2])}` : iso;
-}
-
-function publicationHint(board: RideBoard): string | null {
-  const { lastPublishedAt, lastPublishedByDisplayName } = board.publication;
-  if (showsUnpublished(board.eventStatus, board.publication)) return "참가자에게 아직 공개하지 않은 변경이 있어요.";
-  if (!lastPublishedAt) return null;
-  return `마지막 공개 ${formatPublishedAt(lastPublishedAt)}${lastPublishedByDisplayName ? ` · ${lastPublishedByDisplayName}` : ""}.`;
 }
 
 function dragText(label: string, over: DragOver, board: RideBoard): string {
@@ -1105,30 +1057,6 @@ function dragText(label: string, over: DragOver, board: RideBoard): string {
   if (over.kind === "pool") return `${what}. 여기에 놓으면 미배정이 돼요.`;
   if (over.kind === "group") return `${what}. ${rideName(board.rides, over.groupId)}에 태워요.`;
   return what;
-}
-
-function blockedReason(status: LifecycleStatus, mayWrite: boolean, permissionsPending: boolean): string | null {
-  if (status === "ENDED") return "종료된 행사라 차량을 바꿀 수 없어요. 배정판은 볼 수 있어요.";
-  if (status === "ARCHIVED") return "보관된 행사라 차량을 바꿀 수 없어요. 배정판은 볼 수 있어요.";
-  if (permissionsPending) return null;
-  if (!mayWrite) return "차량 권한이 없어 배정판만 볼 수 있어요. 행사 Owner에게 권한을 요청해 주세요.";
-  return null;
-}
-
-function commonFailure(error: unknown): string | null {
-  if (isApiError(error, "EVENT_ENDED")) return "종료된 행사라 저장하지 않았어요.";
-  if (isApiError(error, "EVENT_ARCHIVED")) return "보관된 행사라 저장하지 않았어요.";
-  if (isApiError(error, "FORBIDDEN")) return "차량 권한이 없어 저장하지 않았어요.";
-  if (isApiError(error, "NETWORK_ERROR", "UNEXPECTED") || (isApiError(error) && error.status >= 500)) {
-    return "결과를 확인하지 못했어요. 배정판을 다시 불러왔으니 반영됐는지 확인해 주세요.";
-  }
-  return null;
-}
-
-function poolTitle(assignment: RideFilters["assignment"]): string {
-  if (assignment === "unassigned") return "미배정 참가자";
-  if (assignment === "assigned") return "배정된 참가자";
-  return "참가자";
 }
 
 function poolEmpty(filters: RideFilters, total: number): string {
