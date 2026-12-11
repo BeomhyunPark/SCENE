@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.group.mapper.AutoOptionsMapper">
+
+  <resultMap id="options" type="app.scene.event.group.AutoOptions">
+    <constructor>
+      <arg column="gender" javaType="String"/>
+      <arg column="leader_age" javaType="String"/>
+      <arg column="leader_age_years" javaType="Integer"/>
+      <arg column="age_span_years" javaType="Integer"/>
+    </constructor>
+  </resultMap>
+
+  <select id="find" resultMap="options">
+    SELECT gender, leader_age, leader_age_years, age_span_years
+    FROM group_auto_options
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <insert id="upsert">
+    INSERT INTO group_auto_options
+      (space_id, event_id, gender, leader_age, leader_age_years, age_span_years, updated_at)
+    VALUES (#{spaceId}, #{eventId}, #{options.gender}, #{options.leaderAge},
+            #{options.leaderAgeYears}, #{options.ageSpanYears}, #{at})
+    ON CONFLICT (space_id, event_id) DO UPDATE SET
+      gender = excluded.gender,
+      leader_age = excluded.leader_age,
+      leader_age_years = excluded.leader_age_years,
+      age_span_years = excluded.age_span_years,
+      updated_at = excluded.updated_at
+  </insert>
+</mapper>

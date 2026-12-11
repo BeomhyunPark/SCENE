@@ -69,6 +69,20 @@ export type Publication = {
   hasUnpublishedChanges: boolean;
 };
 
+/**
+ * 자동 편성 options (DEC-126), one set per event. `gender`: MIX spreads men and women, SEPARATE keeps each group to its
+ * leader's gender. `leaderAge`: OFF, YOUNGER (born after the leader) or UP_TO (at most `leaderAgeYears` years older
+ * than the leader). `ageSpanYears`: the widest 또래 gap inside a group, or null when off.
+ */
+export type AutoOptions = {
+  gender: "MIX" | "SEPARATE";
+  leaderAge: "OFF" | "YOUNGER" | "UP_TO";
+  leaderAgeYears: number | null;
+  ageSpanYears: number | null;
+};
+
+export const DEFAULT_AUTO_OPTIONS: AutoOptions = { gender: "MIX", leaderAge: "OFF", leaderAgeYears: null, ageSpanYears: null };
+
 export type GroupBoard = {
   eventStatus: LifecycleStatus;
   boardVersion: number;
@@ -78,6 +92,8 @@ export type GroupBoard = {
   publication: Publication;
   /** null when the form was not made from the setup card or has no meal·worship slot: no bars then. */
   slots: AttendanceSlot[] | null;
+  /** The saved 자동 편성 options, the defaults before the first run with options. */
+  autoOptions: AutoOptions;
 };
 
 export type PublishResult = {
@@ -412,7 +428,19 @@ function parseBoard(value: unknown): GroupBoard {
     withdrawn: withdrawn.map(parseWithdrawn),
     publication: parsePublication(value.publication),
     slots: Array.isArray(value.slots) ? value.slots.flatMap(parseSlot).sort((a, b) => a.sortOrder - b.sortOrder) : null,
+    autoOptions: parseAutoOptions(value.autoOptions),
   };
+}
+
+/** Anything unreadable falls back to the defaults: the options only steer the next run. */
+function parseAutoOptions(value: unknown): AutoOptions {
+  if (!isRecord(value)) return DEFAULT_AUTO_OPTIONS;
+  const years = (item: unknown) => (typeof item === "number" && Number.isInteger(item) && item >= 0 ? item : null);
+  const gender = value.gender === "SEPARATE" ? "SEPARATE" : "MIX";
+  const leaderAgeYears = years(value.leaderAgeYears);
+  const leaderAge =
+    value.leaderAge === "YOUNGER" ? "YOUNGER" : value.leaderAge === "UP_TO" && leaderAgeYears !== null ? "UP_TO" : "OFF";
+  return { gender, leaderAge, leaderAgeYears: leaderAge === "UP_TO" ? leaderAgeYears : null, ageSpanYears: years(value.ageSpanYears) };
 }
 
 function parseParticipant(value: unknown): BoardParticipant {

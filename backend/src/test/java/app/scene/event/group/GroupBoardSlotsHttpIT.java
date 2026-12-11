@@ -136,7 +136,8 @@ class GroupBoardSlotsHttpIT {
             "participants",
             "withdrawn",
             "publication",
-            "slots");
+            "slots",
+            "autoOptions");
     JsonNode slots = board.get("slots");
     assertThat(slotIds(slots)).isEqualTo(ALL);
     assertThat(slots.get(0).toString())

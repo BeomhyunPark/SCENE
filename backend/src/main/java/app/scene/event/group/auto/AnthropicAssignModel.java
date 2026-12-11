@@ -47,6 +47,11 @@ class AnthropicAssignModel implements AssignModel {
       - <apart>가 있으면 한 줄 "번호 번호"의 두 사람은 같은 조에 넣지 않는다.
       - <away>가 있으면 한 줄 "번호 조번호"의 사람은 그 조에 넣지 않는다.
       - <apart>·<away>는 다른 모든 균형보다 먼저 지킨다.
+      - <only>가 있으면 한 줄 "번호 조번호 조번호…"의 사람은 적힌 조 가운데 하나에만 넣는다.
+      - <rules>에 "남녀 나눔"이 있으면 조마다 남녀를 섞지 않는다(조장과 같은 성별만, <only>가 정해 준다).
+      - <rules>에 "나이 폭 N"이 있으면 또래 코드 Y 뒤 숫자는 출생연도 차이(작을수록 나이가 많음)다.
+        한 조 안에서 이 숫자의 가장 큰 값과 가장 작은 값의 차이가 N 이하여야 한다. 조장도 포함한다. Z 코드와 -는 따지지 않는다.
+      - <only>·<rules>는 반드시 지킨다. 인원 균형보다 먼저다.
 
       groups: 조마다 group(조 번호)과 people(그 조에 넣을 임시 번호 목록). 조장은 넣지 않는다.
       """;
@@ -136,6 +141,24 @@ class AnthropicAssignModel implements AssignModel {
         out.append(away.person()).append(' ').append(away.group()).append('\n');
       }
       out.append("</away>");
+    }
+    if (!request.only().isEmpty()) {
+      out.append("\n<only>\n");
+      for (AssignModel.Only only : request.only()) {
+        out.append(only.person());
+        for (int group : only.groups()) {
+          out.append(' ').append(group);
+        }
+        out.append('\n');
+      }
+      out.append("</only>");
+    }
+    if (!request.rules().isEmpty()) {
+      out.append("\n<rules>\n");
+      for (String rule : request.rules()) {
+        out.append(rule).append('\n');
+      }
+      out.append("</rules>");
     }
     return out.toString();
   }

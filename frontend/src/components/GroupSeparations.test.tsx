@@ -16,6 +16,13 @@ const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
 const WAIT = { timeout: 4000 };
 
+/** 자동 편성 opens its options (DEC-126); the saved defaults run as before. */
+async function runAutoAssign() {
+  fireEvent.click(await screen.findByRole("button", { name: /자동 편성$/ }, WAIT));
+  const dialog = await screen.findByRole("dialog", { name: "자동 편성" }, WAIT);
+  fireEvent.click(within(dialog).getByRole("button", { name: "자동 편성 시작" }));
+}
+
 function person(label: string) {
   const [cohort, name] = label.split(" ");
   return groupPeople(EVENT).find((item) => item.name === name && item.cohort === cohort)!;
@@ -47,9 +54,13 @@ async function openAs(userIndex: number) {
   await screen.findByText(/^전체 \d+ · 배정 \d/, {}, WAIT);
 }
 
+/** 같은 조 피하기 is managed inside the 자동 편성 window now (DEC-126); the board has no entry of its own. */
 async function openSheet(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("button", { name: "같은 조 피하기" }, WAIT));
-  return screen.findByRole("dialog", { name: "같은 조 피하기" }, WAIT);
+  fireEvent.click(await screen.findByRole("button", { name: /자동 편성$/ }, WAIT));
+  const dialog = await screen.findByRole("dialog", { name: "자동 편성" }, WAIT);
+  const section = await within(dialog).findByRole("region", { name: "같은 조 피하기" }, WAIT);
+  fireEvent.click(within(section).getByRole("button", { name: "관리" }));
+  return section;
 }
 
 describe("같은 조 피하기 (DEC-125)", () => {
@@ -84,7 +95,7 @@ describe("같은 조 피하기 (DEC-125)", () => {
     expectNoTrace();
 
     // 자동 편성 still keeps the pair apart, and the result line says nothing about it.
-    fireEvent.click(await screen.findByRole("button", { name: /자동 편성$/ }, WAIT));
+    await runAutoAssign();
     expect(await screen.findByText(/명을 조에 나눴어요/, {}, WAIT)).toBeInTheDocument();
     expectNoTrace();
     expect(paths.some((path) => path.includes("group-separations"))).toBe(false);
@@ -122,7 +133,7 @@ describe("같은 조 피하기 (DEC-125)", () => {
     moveAsOtherOperator(EVENT, person("95 김하람").participantId, one, true);
     addSeparationRow(EVENT, OWNER, { participantIds: [person("94 김하늘").participantId, person("96 박서준").participantId] });
     await openAs(0);
-    fireEvent.click(await screen.findByRole("button", { name: /자동 편성$/ }, WAIT));
+    await runAutoAssign();
     expect(await screen.findByText(/같은 조를 피하지 못한 짝이 1쌍 있어요\./, {}, WAIT)).toBeInTheDocument();
   });
 
@@ -131,7 +142,7 @@ describe("같은 조 피하기 (DEC-125)", () => {
     moveAsOtherOperator(EVENT, person("95 김하람").participantId, one, true);
     addSeparationRow(EVENT, OWNER, { participantIds: [person("94 김하늘").participantId, person("95 김하람").participantId] });
     await openAs(0);
-    fireEvent.click(await screen.findByRole("button", { name: /자동 편성$/ }, WAIT));
+    await runAutoAssign();
     expect(await screen.findByText(/조장·부조장과 짝이라 1명은 미배정으로 남겼어요\./, {}, WAIT)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText(/미배정 1$/)).toBeInTheDocument(), WAIT);
   });

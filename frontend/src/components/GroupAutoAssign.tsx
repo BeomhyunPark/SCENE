@@ -35,7 +35,8 @@ export function GroupAutoAssign({
     variant: "secondary" as const,
     size: 32 as const,
     loading: running,
-    disabled: disabled || !ready,
+    // Opens even before every group has a leader, so pairs can be managed; the window's start waits for leaders.
+    disabled,
     "aria-describedby": ready ? undefined : "groups-auto-hint",
     onClick: onRun,
   };

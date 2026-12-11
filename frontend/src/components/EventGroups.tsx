@@ -34,6 +34,7 @@ import {
   reorderGroups,
   resetGroups,
   type AttendanceSlot,
+  type AutoOptions,
   type BoardParticipant,
   type Group,
   type GroupBoard,
@@ -78,7 +79,7 @@ import { applyPlan, draggedPeople, planDrop, planGroupOrder, stepPlan, type Drop
 import { GroupRosterSwitch } from "./GroupRosterSwitch";
 import { useGroupsView, type GroupsView } from "./groupsView";
 import { GroupAutoAssign } from "./GroupAutoAssign";
-import { GroupSeparations } from "./GroupSeparations";
+import { GroupAutoOptionsDialog } from "./GroupAutoOptions";
 import { SeparationGroupChip, SeparationMark, SeparationWarningsProvider } from "./GroupSeparationWarnings";
 import { GroupLeaderSheet } from "./GroupLeaderSheet";
 import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
@@ -269,6 +270,7 @@ function Board({
   const [conflict, setConflict] = useState<ConflictReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [autoRunning, setAutoRunning] = useState(false);
+  const [autoChoosing, setAutoChoosing] = useState(false);
   const refreshCredits = useRefreshAiCredits(eventId);
   // The group as it was when 이름 바꾸기 opened (#732). The board may be read again meanwhile, so saving
   // keeps this version and gets "먼저 바꿔서". A conflict moves it to the latest; the typed name stays.
@@ -385,10 +387,10 @@ function Board({
   }
 
   /** 자동 편성 (DEC-103): fills the working copy; the operator edits and publishes as before. */
-  async function autoAssign() {
+  async function autoAssign(options: AutoOptions) {
     setAutoRunning(true);
     await write(
-      async () => autoAssignMessage(await autoAssignGroups(eventId, board.boardVersion)),
+      async () => autoAssignMessage(await autoAssignGroups(eventId, board.boardVersion, options)),
       (error) =>
         isApiError(error, "CONCURRENT_MODIFICATION")
           ? "다른 운영자가 편성판을 바꿨어요. 다시 눌러 주세요."
@@ -397,6 +399,7 @@ function Board({
             : "나누지 못했어요. 다시 시도해 주세요.",
     );
     setAutoRunning(false);
+    setAutoChoosing(false);
     refreshCredits();
   }
 
@@ -973,12 +976,10 @@ function Board({
               ready={leadersReady(board.groups, people)}
               running={autoRunning}
               disabled={busy}
-              onRun={() => void autoAssign()}
+              onRun={() => setAutoChoosing(true)}
               eventId={eventId}
             />
           ) : null}
-          {/* 같은 조 피하기 (DEC-125): nothing at all unless the operator holds GROUP_SEPARATION_MANAGE. */}
-          <GroupSeparations eventId={eventId} board={board} />
           <Filters filters={filters} options={options} onChange={setFilters} />
           {pool.length === 0 ? (
             <p className="event-groups__muted">{poolEmpty(filters, people.length)}</p>
@@ -1096,6 +1097,17 @@ function Board({
           slots={board.slots}
           anchor={personCard.anchor}
           onClose={() => setPersonCard(null)}
+        />
+      ) : null}
+
+      {autoChoosing ? (
+        <GroupAutoOptionsDialog
+          eventId={eventId}
+          board={board}
+          ready={leadersReady(board.groups, people)}
+          busy={autoRunning}
+          onCancel={() => setAutoChoosing(false)}
+          onRun={(options) => void autoAssign(options)}
         />
       ) : null}
 
