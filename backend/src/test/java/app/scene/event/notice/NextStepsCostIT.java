@@ -120,7 +120,7 @@ class NextStepsCostIT {
   }
 
   @Test
-  void threeStepsFoundEarly() throws Exception {
+  void threeStepsFoundEarlyLeaveTheLaterBoardsUnread() throws Exception {
     List<String> shown = shown();
     List<String> all = candidates();
     System.out.println("next-steps shown " + shown + " of " + all);
@@ -130,6 +130,14 @@ class NextStepsCostIT {
     assertThat(shown.get(1)).isEqualTo("ASSIGN_GROUPS:5");
 
     List<String> seen = measure();
+    // The rides board is the fourth area; three steps were already found.
+    for (String sql : seen) {
+      assertThat(sql.toLowerCase(Locale.ROOT))
+          .as(sql)
+          .doesNotContain("ride_boards")
+          .doesNotContain("ride_publications")
+          .doesNotContain("as ride_id");
+    }
     assertThat(seen).hasSizeLessThanOrEqualTo(BUSY_LIMIT);
   }
 
@@ -151,11 +159,11 @@ class NextStepsCostIT {
 
   /**
    * Measured on 2026-12-11 (#1168), Spring Session's 3 included. Three steps found by the rooms
-   * board: 74, every board read.
+   * board: 74 before (every board read), 61 after (the rides board's 13 not made).
    */
-  static final int BUSY_LIMIT = 74;
+  static final int BUSY_LIMIT = 61;
 
-  /** Fewer than three steps: 59; every area is read. */
+  /** Fewer than three steps: 59 before and after; every area is read. */
   static final int FULL_LIMIT = 59;
 
   @TestConfiguration(proxyBeanMethods = false)
