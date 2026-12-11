@@ -89,4 +89,16 @@ await pool.scrollIntoViewIfNeeded();
 await pool.screenshot({ path: `${outDir}/${tag}-pool.png` });
 const poolBars = await page.locator(".event-groups__pool-card--card .event-groups__slot-bar").evaluateAll((els) => els.map((e) => +e.getBoundingClientRect().width.toFixed(2)));
 console.log(tag, "pool bar widths", JSON.stringify([...new Set(poolBars)]), poolBars.length);
+
+// 390px 휴대폰: 첫 조 카드와 막대 측정
+if (scheme === "light") {
+  const phone = await open(390, 844);
+  const pcard = phone.locator(".event-groups__card").first();
+  await pcard.scrollIntoViewIfNeeded();
+  await pcard.screenshot({ path: `${outDir}/${tag}-390-card.png` });
+  const m = await measureCard(pcard);
+  console.log(tag, "390 card", JSON.stringify(m.rows.filter((r) => r.bar).map((r) => r.bar)), JSON.stringify(m.head));
+  const ov = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  console.log(tag, "390 horizontal overflow px", ov);
+}
 await browser.close();
