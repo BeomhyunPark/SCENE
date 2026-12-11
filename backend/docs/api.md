@@ -2475,7 +2475,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 
 [DEC-122](../../docs/product/PRODUCT_DECISIONS.md), #1076 (상위 #1075, 화면 #1077). 운영자 행사 홈 맨 위 "다음 할 일"이 쓴다. 운영자 세션 쿠키. `POST`는 CSRF가 필요하고 본문은 없다. 저장하는 것이 없어 감사 기록은 없다. 컨트롤러는 `event/nextstep/NextStepController`다.
 
-화면은 홈을 열 때 `GET`을 한 번 읽고, "AI에게 물어보기"를 누를 때만 `POST …/ask`를 부른다. 문구와 버튼은 화면이 `action`·`count`·`feature`로 만든다. `feature`가 있으면 버튼은 [`PUT …/features/{feature}`](#행사-기능)로 그 기능을 켠 뒤 아래 표의 화면으로 간다(시스템이 묻지 않고 켜지 않는다, DEC-120 §5).
+화면은 홈을 열 때 `GET`을 한 번 읽고, "AI에게 물어보기"를 누를 때만 `POST …/ask`를 부른다. 물어보기는 행사 OWNER만 한다(사용자 결정 2026-12-11). 문구와 버튼은 화면이 `action`·`count`·`feature`로 만든다. `feature`가 있으면 버튼은 [`PUT …/features/{feature}`](#행사-기능)로 그 기능을 켠 뒤 아래 표의 화면으로 간다(시스템이 묻지 않고 켜지 않는다, DEC-120 §5).
 
 ### `GET /api/v1/operator/events/{eventId}/next-steps`
 
@@ -2485,6 +2485,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 {
   "eventStatus": "DRAFT",
   "askAvailable": true,
+  "askAllowed": true,
   "steps": [
     { "action": "EVENT_INFO", "count": null, "feature": null },
     { "action": "ASSIGN_GROUPS", "count": 23, "feature": "groups" },
@@ -2496,7 +2497,8 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `steps`: 지금 할 일을 우선순위대로 최대 3개. 없으면 `[]`이다("미완료"가 아니다, DEC-025). 보관(`ARCHIVED`) 행사는 늘 `[]`.
 - `count`: 그 할 일의 근거 숫자(뜻은 아래 표). 없으면 `null`. 다른 화면의 응답 값을 그대로 쓴다.
 - `feature`: 이 할 일이 켜야 하는 기능 키(`groups`·`rooms`·`meals`·`rides`·`checkin`·`wrapup`). 이미 켜져 있거나 기능과 상관없으면 `null`. 값이 있는 항목은 기능을 켤 수 있는 행사 OWNER(`EVENT_LIFECYCLE`)만 받는다.
-- `askAvailable`: 서버에 `ANTHROPIC_API_KEY`가 있는지. `false`면 화면은 "AI에게 물어보기"를 보이지 않는다. 따로 확인 경로는 없다.
+- `askAvailable`: 서버에 `ANTHROPIC_API_KEY`가 있는지. 누구에게나 같다. `false`면 화면은 "AI에게 물어보기"를 보이지 않는다. 따로 확인 경로는 없다.
+- `askAllowed`: 읽는 사람이 물어볼 수 있는지. 기능 켜기와 같은 기준(유효 `EVENT_LIFECYCLE`, 곧 행사 OWNER)이다. 화면은 `askAvailable && !askAllowed`이면 버튼을 비활성화로 보인다. 화면이 권한을 따로 계산하지 않는다.
 - 각 운영자는 자기가 할 수 있는 항목만 받는다(아래 표의 권한). 할 수 있는 것이 없으면 `[]`다.
 - 판정 순서: 행사 `404` → `403 FORBIDDEN`(행사 읽기: `EVENT_READ` 또는 공간 소유자) → `200`. 응답은 `Cache-Control: no-store`.
 
@@ -2546,7 +2548,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - 후보에 없는 `action`, 같은 `action`의 두 번째, 비었거나 80자를 넘는 `reason`은 서버가 버린다(DEC-103 방식). 남은 것이 없으면 `502 AI_FAILED`.
 - 후보가 하나도 없으면 모델을 부르지 않고 하루 상한·크레딧도 쓰지 않은 채 `200 { "steps": [] }`.
 - 밖으로 가는 것: 행사 종류 이름, 기간 일수, 시작까지 남은 날(또는 진행 중·끝남), 상태 이름, 켠 기능 이름, 신청 인원 수, 후보마다 `action` 키·고정 설명·`count`·기능을 새로 켜는지. 행사 이름·장소·참가자·운영자 이름·연락처·자유 입력 글은 보내지 않는다.
-- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 행사 `404`·`403`(위 `GET`과 같음) → `409 EVENT_ARCHIVED` → 후보 없음 `200 []` → `429 AI_CREDITS_EXHAUSTED`([AI 크레딧](#ai-크레딧)) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 행사 `404`·`403`(위 `GET`과 같음) → `403 FORBIDDEN`(`askAllowed`가 `false`: 행사 OWNER가 아님) → `409 EVENT_ARCHIVED` → 후보 없음 `200 []` → `429 AI_CREDITS_EXHAUSTED`([AI 크레딧](#ai-크레딧)) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
 - 하루 상한·크레딧은 공지 다듬기와 같은 설정이고 기능 이름 `NEXT_STEPS`로 따로 센다. 모델을 부르기 전에 센다(실패도 센다).
 - `502 AI_FAILED`: 시간 초과, API 오류, 거절·출력 잘림, 쓸 수 있는 항목이 하나도 없는 응답. 화면은 코드 규칙의 목록을 그대로 둔다.
 - 아무것도 저장하지 않고 기능을 켜지 않는다(DEC-066). 로그에는 행사 id·모델·후보 수·결과 수·토큰 수·걸린 시간만 남는다.

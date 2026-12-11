@@ -81,8 +81,14 @@ public class NextSteps {
    */
   public record Step(String action, Long count, String feature) {}
 
-  /** {@code GET …/next-steps}. {@code askAvailable} is false without an AI key. */
-  public record Steps(String eventStatus, boolean askAvailable, List<Step> steps) {}
+  /**
+   * {@code GET …/next-steps}. {@code askAvailable} is false without an AI key (the same for
+   * everyone: the screen hides the button). {@code askAllowed} is whether this reader may ask: the
+   * event OWNER, by effective {@code EVENT_LIFECYCLE} as for turning features on (user decision
+   * 2026-12-11); otherwise the screen shows the button disabled.
+   */
+  public record Steps(
+      String eventStatus, boolean askAvailable, boolean askAllowed, List<Step> steps) {}
 
   /**
    * What the rules saw, also what the model is told: every candidate (not only the first three),
@@ -94,7 +100,8 @@ public class NextSteps {
       LocalDate today,
       List<String> features,
       long applicants,
-      List<Step> candidates) {}
+      List<Step> candidates,
+      boolean askAllowed) {}
 
   private final EventAccessGate gate;
   private final EventRepository events;
@@ -161,6 +168,7 @@ public class NextSteps {
     return new Steps(
         state.event().lifecycleStatus(),
         ai.enabled(),
+        state.askAllowed(),
         candidates.subList(0, Math.min(SHOWN, candidates.size())));
   }
 
@@ -187,7 +195,13 @@ public class NextSteps {
           default -> List.of();
         };
     return new State(
-        spaceId, event, today, featureKeys, rules.applicants(), List.copyOf(candidates));
+        spaceId,
+        event,
+        today,
+        featureKeys,
+        rules.applicants(),
+        List.copyOf(candidates),
+        rules.effective.contains(Permission.EVENT_LIFECYCLE));
   }
 
   /** One pass of the rule table for one actor and event. Reads happen once, when first needed. */
