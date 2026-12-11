@@ -15,7 +15,6 @@ import app.scene.common.audit.AuditLogRepository;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
-import app.scene.common.permission.PermissionEvaluator;
 import app.scene.common.web.RequestBodies;
 import app.scene.event.checkin.PlacementReveal;
 import app.scene.event.feed.FeedArea;
@@ -34,12 +33,10 @@ import app.scene.event.group.GroupResults.LeadersWritten;
 import app.scene.event.group.GroupResults.Reset;
 import app.scene.event.group.separation.GroupSeparationService;
 import app.scene.event.lifecycle.EventAccessGate;
-import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
 import app.scene.event.notification.NotificationDraft;
 import app.scene.event.notification.Notifications;
-import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -96,7 +93,7 @@ public class GroupService {
   private final EventAccessGate gate;
   private final EventRepository events;
   private final GroupRepository groups;
-  private final EventUserPermissionRepository permissions;
+  private final GroupAccess access;
   private final AuditLogRepository auditLogs;
   private final FormRepository forms;
   private final JsonMapper json;
@@ -110,7 +107,7 @@ public class GroupService {
       EventAccessGate gate,
       EventRepository events,
       GroupRepository groups,
-      EventUserPermissionRepository permissions,
+      GroupAccess access,
       AuditLogRepository auditLogs,
       FormRepository forms,
       JsonMapper json,
@@ -122,7 +119,7 @@ public class GroupService {
     this.gate = gate;
     this.events = events;
     this.groups = groups;
-    this.permissions = permissions;
+    this.access = access;
     this.auditLogs = auditLogs;
     this.forms = forms;
     this.json = json;
@@ -136,7 +133,7 @@ public class GroupService {
   @Transactional(readOnly = true)
   public GroupBoard board(UUID actorId, UUID eventId) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!mayReadBoard(opened, actorId)) {
+    if (!access.mayReadBoard(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     UUID spaceId = opened.location().spaceId();
@@ -246,10 +243,10 @@ public class GroupService {
    */
   @Transactional
   public PublishResult publish(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
     boolean confirmUnassigned = flag(field(body, "confirmUnassigned"), "confirmUnassigned");
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     long boardVersion = groups.boardVersion(spaceId, eventId);
     if (boardVersion != expected) {
@@ -396,7 +393,7 @@ public class GroupService {
   @Transactional(readOnly = true)
   public PublishedGroups published(UUID actorId, UUID eventId) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!mayReadPublished(opened, actorId)) {
+    if (!access.mayReadPublished(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     UUID spaceId = opened.location().spaceId();
@@ -453,9 +450,9 @@ public class GroupService {
 
   @Transactional
   public GroupWritten create(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     String name = requiredName(field(body, "name"), NAME_MAX);
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     List<Group> existing = groups.groups(spaceId, eventId);
     if (existing.size() >= GROUPS_MAX) {
@@ -477,10 +474,10 @@ public class GroupService {
 
   @Transactional
   public GroupWritten rename(UUID actorId, UUID eventId, UUID groupId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     String name = requiredName(field(body, "name"), NAME_MAX);
     int expectedVersion = requiredVersion(field(body, "expectedVersion"));
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     Group group = target(spaceId, eventId, groupId);
     requireVersion(group, expectedVersion);
@@ -511,9 +508,9 @@ public class GroupService {
 
   @Transactional
   public GroupDeleted delete(UUID actorId, UUID eventId, UUID groupId, String expectedVersion) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     int expected = requiredVersion(expectedVersion);
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     Group group = target(spaceId, eventId, groupId);
     requireVersion(group, expected);
@@ -540,9 +537,9 @@ public class GroupService {
 
   @Transactional
   public BoardVersion reorder(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     List<UUID> order = uuidList(field(body, "groupIds"), "groupIds", Integer.MAX_VALUE);
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     List<Group> current = groups.groups(spaceId, eventId);
     Set<UUID> known = new HashSet<>();
@@ -574,9 +571,9 @@ public class GroupService {
 
   @Transactional
   public Assigned assign(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     List<Change> changes = changes(body);
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
     return apply(actorId, spaceId, eventId, changes);
   }
 
@@ -592,11 +589,11 @@ public class GroupService {
    */
   @Transactional
   public Reset reset(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
     boolean deleteGroups = resetScope(field(body, "scope"));
     boolean keepLeaders = !deleteGroups && flag(field(body, "keepLeaders"), "keepLeaders");
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
     long current = groups.boardVersion(spaceId, eventId);
     if (current != expected) {
       throw new SceneException(ErrorCode.CONCURRENT_MODIFICATION, Map.of("boardVersion", current));
@@ -679,12 +676,12 @@ public class GroupService {
    */
   @Transactional(readOnly = true)
   public UUID openForAutoAssign(UUID actorId, UUID eventId) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     EventRow event =
         events
             .find(spaceId, eventId)
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
-    requireWritable(event.lifecycleStatus());
+    GroupAccess.requireWritable(event.lifecycleStatus());
     return spaceId;
   }
 
@@ -694,8 +691,8 @@ public class GroupService {
    */
   @Transactional
   public void saveAutoOptions(UUID actorId, UUID eventId, AutoOptions options) {
-    UUID spaceId = openForWrite(actorId, eventId);
-    lockWritable(spaceId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
+    access.lockWritable(spaceId, eventId);
     groups.saveAutoOptions(spaceId, eventId, options, clock.instant());
   }
 
@@ -709,8 +706,8 @@ public class GroupService {
   @Transactional
   public Assigned placeUnassigned(
       UUID actorId, UUID eventId, long expectedBoardVersion, Map<UUID, UUID> placements) {
-    UUID spaceId = openForWrite(actorId, eventId);
-    lockWritable(spaceId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
+    access.lockWritable(spaceId, eventId);
     long current = groups.boardVersion(spaceId, eventId);
     if (current != expectedBoardVersion) {
       throw new SceneException(ErrorCode.CONCURRENT_MODIFICATION, Map.of("boardVersion", current));
@@ -873,12 +870,12 @@ public class GroupService {
    */
   @Transactional
   public BoardVersion memberOrder(UUID actorId, UUID eventId, UUID groupId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     List<UUID> order = uuidList(field(body, "participantIds"), "participantIds", Integer.MAX_VALUE);
     if (new HashSet<>(order).size() != order.size()) {
       throw invalid("participantIds");
     }
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     target(spaceId, eventId, groupId);
     List<Assignment> members = groups.members(spaceId, eventId, groupId);
@@ -956,13 +953,13 @@ public class GroupService {
    */
   @Transactional
   public Appointed appoint(UUID actorId, UUID eventId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     List<UUID> ids = uuidList(field(body, "participantIds"), "participantIds", GROUPS_MAX);
     if (ids.isEmpty() || new HashSet<>(ids).size() != ids.size()) {
       throw invalid("participantIds");
     }
     long expected = requiredBoardVersion(field(body, "expectedBoardVersion"));
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     long boardVersion = groups.boardVersion(spaceId, eventId);
     if (boardVersion != expected) {
@@ -1094,7 +1091,7 @@ public class GroupService {
    */
   @Transactional
   public LeadersWritten leaders(UUID actorId, UUID eventId, UUID groupId, JsonNode body) {
-    UUID spaceId = openForWrite(actorId, eventId);
+    UUID spaceId = access.openForWrite(actorId, eventId);
     List<UUID> leaderIds = uuidList(field(body, "participantIds"), "participantIds", LEADERS_MAX);
     JsonNode deputyNode = field(body, "deputyIds");
     List<UUID> deputyIds =
@@ -1103,7 +1100,7 @@ public class GroupService {
       throw invalid("deputyIds");
     }
     int expectedVersion = requiredVersion(field(body, "expectedVersion"));
-    lockWritable(spaceId, eventId);
+    access.lockWritable(spaceId, eventId);
 
     Group group = target(spaceId, eventId, groupId);
     requireVersion(group, expectedVersion);
@@ -1378,29 +1375,6 @@ public class GroupService {
     return text == null ? null : json.readTree(text);
   }
 
-  private UUID openForWrite(UUID actorId, UUID eventId) {
-    EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!allows(opened, actorId, Permission.GROUP_WRITE)) {
-      throw new SceneException(ErrorCode.FORBIDDEN);
-    }
-    return opened.location().spaceId();
-  }
-
-  private void lockWritable(UUID spaceId, UUID eventId) {
-    requireWritable(events.getForUpdate(spaceId, eventId).lifecycleStatus());
-  }
-
-  private static void requireWritable(String lifecycleStatus) {
-    switch (lifecycleStatus) {
-      case "DRAFT", "ACTIVE" -> {}
-      case "ENDED" -> throw new SceneException(ErrorCode.EVENT_ENDED);
-      case "ARCHIVED" -> throw new SceneException(ErrorCode.EVENT_ARCHIVED);
-      default ->
-          throw new SceneException(
-              ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", lifecycleStatus));
-    }
-  }
-
   private Group target(UUID spaceId, UUID eventId, UUID groupId) {
     return groups
         .find(spaceId, eventId, groupId)
@@ -1436,8 +1410,8 @@ public class GroupService {
   @Transactional
   public GroupResults.Contact contact(UUID actorId, UUID eventId, UUID participantId) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!mayReadBoard(opened, actorId)
-        || !allows(opened, actorId, Permission.PARTICIPANT_CONTACT_READ)) {
+    if (!access.mayReadBoard(opened, actorId)
+        || !access.allows(opened, actorId, Permission.PARTICIPANT_CONTACT_READ)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     UUID spaceId = opened.location().spaceId();
@@ -1456,33 +1430,6 @@ public class GroupService {
           clock.instant());
     }
     return new GroupResults.Contact(phone);
-  }
-
-  private boolean mayReadBoard(EventAccessGate.Opened opened, UUID actorId) {
-    if (allows(opened, actorId, Permission.GROUP_WRITE)) {
-      return true;
-    }
-    return opened.membership().seesEveryEvent();
-  }
-
-  private boolean mayReadPublished(EventAccessGate.Opened opened, UUID actorId) {
-    if (allows(opened, actorId, Permission.EVENT_READ)) {
-      return true;
-    }
-    return opened.membership().seesEveryEvent();
-  }
-
-  private boolean allows(EventAccessGate.Opened opened, UUID actorId, Permission permission) {
-    if (opened.eventRole() == null) {
-      return false;
-    }
-    EventLocation location = opened.location();
-    String effect =
-        permissions
-            .findEffect(location.spaceId(), location.id(), actorId, permission.name())
-            .orElse(null);
-    return PermissionEvaluator.allows(
-        permission, opened.eventRole(), opened.authorityEnded(), effect);
   }
 
   private static List<Change> changes(JsonNode body) {
