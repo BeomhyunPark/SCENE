@@ -38,18 +38,26 @@ export function SlotLegend({ slots }: { slots: AttendanceSlot[] | null }) {
 }
 
 /**
- * Day boundaries over a card's bars, on the bars' columns. Narrow cards show only the ticks; the dates
- * appear when there is room. The table at the bottom of the card names every slot.
+ * Day boundaries over a card's bars, on the bars' columns. With `lead` it is the 조 카드 date axis (Figma
+ * 143:9357): the lead word over the name column and each date centred over its own days' cells. Without it
+ * (크게 보기) narrow heads show only the ticks and the dates appear when there is room.
  */
-export function SlotHeader({ slots }: { slots: AttendanceSlot[] | null }) {
+export function SlotHeader({ slots, lead }: { slots: AttendanceSlot[] | null; lead?: string }) {
   if (!slots || slots.length === 0) return null;
-  return (
+  const head = (
     <div className="event-groups__slot-head" aria-hidden="true" style={{ ["--slot-count" as string]: slots.length }}>
       {slotDays(slots).map((day) => (
         <span key={day.day} className="event-groups__slot-day" style={{ gridColumn: `span ${day.count}` }} title={day.label}>
           <span className="event-groups__slot-day-wide">{day.short}</span>
         </span>
       ))}
+    </div>
+  );
+  if (!lead) return head;
+  return (
+    <div className="event-groups__slot-axis" aria-hidden="true">
+      <span className="event-groups__slot-axis-lead">{lead}</span>
+      {head}
     </div>
   );
 }
@@ -79,18 +87,30 @@ export function AttendanceBar({ slots, person }: { slots: AttendanceSlot[] | nul
  * names, then the members attending each slot, so two-digit counts read across. A slot with fewer people
  * than the group is marked (bold, accent, and "n명 빠짐" in words); "모름" people are counted apart.
  */
-export function SlotHeadcount({ slots, members }: { slots: AttendanceSlot[] | null; members: Pick<BoardParticipant, "slotIds">[] }) {
+export function SlotHeadcount({
+  slots,
+  members,
+  compact = false,
+}: {
+  slots: AttendanceSlot[] | null;
+  members: Pick<BoardParticipant, "slotIds">[];
+  /** 조 카드(Figma 143:9363): one row of counts under the bars' own columns; dates and slot names stay in the table for screen readers. */
+  compact?: boolean;
+}) {
   if (!slots || slots.length === 0) return null;
   const { counts, unknown } = slotHeadcount(slots, members);
   const known = members.length - unknown;
+  const classes = ["event-groups__headcount"];
+  if (compact) classes.push("event-groups__headcount--compact");
+  if (compact && Math.max(...counts) >= 10) classes.push("event-groups__headcount--tight");
   return (
-    <div className="event-groups__headcount">
+    <div className={classes.join(" ")} style={compact ? { ["--slot-count" as string]: slots.length } : undefined}>
       <p className="event-groups__headcount-title">
         시간대별 인원
         {unknown > 0 ? <span className="event-groups__headcount-unknown"> · 모름 {unknown}</span> : null}
       </p>
       <table className="event-groups__headcount-table" aria-label="시간대별 인원">
-        <thead>
+        <thead className={compact ? "event-groups__visually-hidden" : undefined}>
           <tr>
             {slotDays(slots).map((day) => (
               <th key={day.day} colSpan={day.count} scope="colgroup" title={day.label}>

@@ -1248,7 +1248,10 @@ function NamePill({
 }) {
   const tone = person.gender?.optionId === "opt_male" ? "male" : person.gender?.optionId === "opt_female" ? "female" : "none";
   return (
-    <span className={`event-groups__pill-name event-groups__pill-name--${tone}${person.leader ? " event-groups__pill-name--leader" : ""}`}>
+    <span
+      className={`event-groups__pill-name event-groups__pill-name--${tone}${person.leader ? " event-groups__pill-name--leader" : ""}`}
+      title={compact ? participantLabel(person) : undefined}
+    >
       <ApplicantLink applicationId={link ? person.applicationId : null} className="event-groups__name">
         {participantLabel(person)}
       </ApplicantLink>
@@ -1267,10 +1270,18 @@ function NamePill({
 }
 
 /** 조장 · 부조장 (DEC-112): a fixed badge, set only in 조장 정하기. Nothing for other members. */
-function RoleBadge({ person }: { person: BoardParticipant }) {
-  if (person.leader) return <span className="event-groups__role event-groups__role--leader">조장</span>;
-  if (person.deputy) return <span className="event-groups__role">부조장</span>;
-  return null;
+/** `compact` (조 카드 줄): one letter, 장 or 부, so the name keeps its room; the whole word stays for screen readers and the tooltip. */
+function RoleBadge({ person, compact = false }: { person: BoardParticipant; compact?: boolean }) {
+  if (!person.leader && !person.deputy) return null;
+  const word = person.leader ? "조장" : "부조장";
+  const className = `event-groups__role${person.leader ? " event-groups__role--leader" : ""}${compact ? " event-groups__role--compact" : ""}`;
+  if (!compact) return <span className={className}>{word}</span>;
+  // The letter is drawn by CSS (data-short); the word stays one text node for screen readers and the tooltip.
+  return (
+    <span className={className} title={word} data-short={person.leader ? "장" : "부"}>
+      <span className="event-groups__visually-hidden">{word}</span>
+    </span>
+  );
 }
 
 /** Drag handle: touch and pen drag only from here; it is a button so the keyboard can reach it. */
@@ -1972,7 +1983,7 @@ function GroupCard({
       ) : (
         <>
         <div className="event-groups__roster">
-        <SlotHeader slots={slots} />
+        <SlotHeader slots={slots} lead="이름" />
         <ul className="event-groups__members" aria-label={`${group.name} 조원`}>
           {members.map((person, index) => {
             const label = participantLabel(person);
@@ -2012,7 +2023,7 @@ function GroupCard({
                       }}
                     />
                   ) : null}
-                  <RoleBadge person={person} />
+                  <RoleBadge person={person} compact />
                   <NamePill person={person} compact />
                 </span>
                 {slots && slots.length > 0 ? <AttendanceBar slots={slots} person={person} /> : <AttendanceTag person={person} />}
@@ -2039,7 +2050,7 @@ function GroupCard({
           )}
         </div>
       ) : null}
-      <SlotHeadcount slots={slots} members={members} />
+      <SlotHeadcount slots={slots} members={members} compact />
     </article>
   );
 }

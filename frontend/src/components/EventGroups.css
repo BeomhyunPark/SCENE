@@ -422,30 +422,130 @@
 
 /* Member row card (#343): one line as in Figma 1325:5129 — controls and the name pill on the left, the
    참석 막대 on the same line. */
-/* 조 카드(Figma 136:9047): 날짜 머리와 모든 조원 줄이 한 격자(subgrid)의 두 칸을 나눠 쓴다. 이름 칸은 카드에서
-   가장 긴 이름(조장 배지·손잡이·새 표시 포함)만큼, 막대 칸은 남은 폭 전부라 줄마다 막대의 시작 x와 폭이 같다.
-   카드가 아주 좁으면 막대 칸 56px을 먼저 지키고 이름이 말줄임된다. */
-.event-groups__roster {
+/* 조 카드(Figma 136:9047): 날짜 축, 조원 줄, 시간대별 인원이 같은 두 칸을 쓴다. 막대 칸은 카드 폭의 고정 비율이라
+   모든 조 카드에서 시작 x와 폭이 같고, 이름 칸은 남는 자리에서 말줄임된다(전체 이름은 이름 칸 title과 화면 읽기).
+   줄은 subgrid라 줄의 테두리·안쪽 여백(왼쪽 5px, 오른쪽 9px)이 칸 경계를 밀지 않는다. */
+.event-groups__card {
+  --bar-col: 40%;
+}
+
+.event-groups__roster,
+.event-groups__headcount--compact {
   display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(56px, 1fr);
+  grid-template-columns: minmax(0, 1fr) var(--bar-col);
   column-gap: 6px;
 }
 
-.event-groups__roster > .event-groups__slot-head {
-  grid-column: 2;
-  padding: 0 9px 0 0;
-}
-
-.event-groups__roster > .event-groups__members {
+.event-groups__roster > .event-groups__slot-axis,
+.event-groups__roster > .event-groups__members,
+.event-groups__roster .event-groups__member {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
+}
+
+.event-groups__roster > .event-groups__members {
   row-gap: 6px;
 }
 
-.event-groups__roster .event-groups__member {
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
+/* 날짜 축 (Figma 143:9357): 왼쪽 '이름', 막대 칸 위에 날짜. 날짜는 그 날 칸들의 가운데, 경계 눈금은 은은하게. */
+.event-groups__slot-axis {
+  align-items: end;
+  margin: 0 0 4px;
+  color: var(--color-text-tertiary);
+  font: 500 9px/13px "Noto Sans KR", sans-serif;
+}
+
+.event-groups__slot-axis-lead {
+  padding: 0 0 3px 5px;
+}
+
+.event-groups__slot-axis > .event-groups__slot-head {
+  margin: 0;
+  padding: 0 9px 0 0;
+  font: inherit;
+}
+
+.event-groups__slot-axis .event-groups__slot-day {
+  overflow: visible;
+  padding-bottom: 2px;
+  border-bottom-color: var(--color-border-default);
+  color: var(--color-text-secondary);
+}
+
+.event-groups__slot-axis .event-groups__slot-day + .event-groups__slot-day {
+  border-left: 0;
+  background: linear-gradient(var(--color-border-default), var(--color-border-default)) left bottom / 1px 5px no-repeat;
+}
+
+.event-groups__slot-axis .event-groups__slot-day-wide {
+  display: inline;
+}
+
+/* 조 카드 줄: 이름 글자를 한 단계 줄이고 체크박스·손잡이 여백을 좁혀, 조장 줄의 이름도 대부분 다 보이게 한다.
+   그래도 길면(조장 + 새가족 등) 말줄임한다. */
+.event-groups__roster .event-groups__member-lead input {
+  margin: 0 2px;
+}
+
+.event-groups__roster .event-groups__grip {
+  width: 12px;
+}
+
+.event-groups__roster .event-groups__pill-name {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.event-groups__roster .event-groups__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  font: var(--scene-body-s-strong);
+}
+
+/* 이름 칸 안쪽 여백과 '새' 표시를 조금 좁혀 조장 + 새가족 줄도 이름이 다 보이게 한다. '새'는 자르지 않는다. */
+.event-groups__roster .event-groups__pill-name {
+  gap: 3px;
+  padding: 3px 4px;
+}
+
+.event-groups__roster .event-groups__pill-name .event-groups__newcomer {
+  flex: none;
+  padding: 1px 3px;
+}
+
+.event-groups__role--compact {
+  padding: 1px 4px;
+}
+
+.event-groups__role--compact::before {
+  content: attr(data-short) / "";
+}
+
+/* 시간대별 인원 (Figma 143:9363): 막대 칸 아래 같은 격자에 숫자 한 줄. 날짜·칸 이름 머리는 화면 읽기용으로 남긴다. */
+.event-groups__headcount--compact {
+  align-items: center;
+}
+
+.event-groups__headcount--compact .event-groups__headcount-title {
+  margin: 0;
+  padding-left: 5px;
+}
+
+.event-groups__headcount--compact .event-groups__headcount-table {
+  width: calc(100% - 9px);
+}
+
+.event-groups__headcount--compact .event-groups__headcount-table td {
+  padding: 2px 0;
+  font: 600 11px/14px "Noto Sans KR", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 한 칸에 두 자리 인원이 있으면 숫자를 조금 줄이고 자간을 좁혀 칸 안에 들게 한다. */
+.event-groups__headcount--tight .event-groups__headcount-table td {
+  font-size: 9px;
+  letter-spacing: -0.05em;
 }
 
 .event-groups__member-lead .event-groups__role {
