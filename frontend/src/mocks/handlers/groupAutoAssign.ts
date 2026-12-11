@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { csrfMatches } from "../csrf";
 import { mayManageSeparations, separationPairs } from "../groupSeparationStore";
+import { togetherPairs } from "../groupTogetherStore";
 import { cohortYear } from "../../components/cohort";
 import type { AutoOptions } from "../../api/groups";
 import { assign, autoOptionsOf, readBoard, saveAutoOptions } from "../groupStore";
@@ -40,6 +41,7 @@ export const groupAutoAssignHandlers = [
       .filter((person) => person.groupId === null)
       .sort((a, b) => (a.gender?.optionId ?? "").localeCompare(b.gender?.optionId ?? "") || (a.cohort ?? "").localeCompare(b.cohort ?? ""));
     const told = mayManageSeparations(eventId, operator.userId);
+    const links = togetherPairs(eventId).filter(([a, b]) => read.participants.some((p) => p.participantId === a) && read.participants.some((p) => p.participantId === b));
     const conditionTold = conditional ? { conditionLeft: 0 } : {};
     if (waiting.length === 0) {
       return HttpResponse.json({
@@ -48,6 +50,7 @@ export const groupAutoAssignHandlers = [
         boardVersion: read.boardVersion,
         ...(told ? { apartTogether: 0, apartLeft: 0 } : {}),
         ...conditionTold,
+        ...(links.length > 0 ? { togetherLeft: 0, togetherExceptions: 0 } : {}),
       });
     }
     type Person = (typeof waiting)[number];
@@ -72,6 +75,59 @@ export const groupAutoAssignHandlers = [
     // DEC-125 §2-1: never into a group whose leader or deputy is the person's pair; nowhere open means unassigned.
     const closed = (person: (typeof waiting)[number], index: number) =>
       members[index]!.some((other) => (other.leader || other.deputy) && partners(person.participantId).includes(other.participantId));
+    // DEC-126 §11 꼭 같은 조: bundles first, above options and size; a pair kept apart wins (apartLeft, holders only).
+    const bundleChanges: { participantId: string; fromGroupId: null; toGroupId: string }[] = [];
+    let togetherLeft = 0;
+    let togetherExceptions = 0;
+    let bundleApartLeft = 0;
+    if (links.length > 0) {
+      const root = new Map<string, string>();
+      const find = (id: string): string => {
+        if (!root.has(id)) root.set(id, id);
+        let at = id;
+        while (root.get(at) !== at) at = root.get(at)!;
+        return at;
+      };
+      for (const [a, b] of links) root.set(find(a), find(b));
+      const bundles = new Map<string, string[]>();
+      for (const id of root.keys()) bundles.set(find(id), [...(bundles.get(find(id)) ?? []), id]);
+      const target = Math.ceil(read.participants.length / members.length);
+      const byId = new Map(read.participants.map((p) => [p.participantId, p]));
+      for (const bundle of [...bundles.values()].sort((a, b) => b.length - a.length)) {
+        const waitingHere = waiting.filter((p) => bundle.includes(p.participantId));
+        if (waitingHere.length === 0) continue;
+        for (const person of waitingHere) waiting.splice(waiting.indexOf(person), 1);
+        const apartInside = pairs.some(([a, b]) => bundle.includes(a) && bundle.includes(b));
+        const fixed = new Set(bundle.map((id) => byId.get(id)!.groupId).filter((id): id is string => id !== null));
+        if (apartInside) {
+          bundleApartLeft += waitingHere.length;
+          continue;
+        }
+        if (fixed.size > 1 || (fixed.size === 0 && waitingHere.length > target)) {
+          togetherLeft += waitingHere.length;
+          continue;
+        }
+        let best = -1;
+        let bestScore = Infinity;
+        let bestBroken = 0;
+        members.forEach((list, index) => {
+          if (fixed.size > 0 && !fixed.has(read.groups[index]!.groupId)) return;
+          if (waitingHere.some((person) => closed(person, index))) return;
+          const broken = waitingHere.filter((person) => !allows(person, index)).length;
+          const score = broken * 1000 + list.length;
+          if (score < bestScore) [best, bestScore, bestBroken] = [index, score, broken];
+        });
+        if (best < 0) {
+          bundleApartLeft += waitingHere.length;
+          continue;
+        }
+        for (const person of waitingHere) {
+          members[best]!.push(person);
+          bundleChanges.push({ participantId: person.participantId, fromGroupId: null, toGroupId: read.groups[best]!.groupId });
+        }
+        if (bestBroken > 0) togetherExceptions += links.filter(([a]) => bundle.includes(a)).length;
+      }
+    }
     const ruled = waiting.filter((person) => !members.some((_, index) => allows(person, index)));
     conditionLeft += ruled.length;
     for (const person of ruled) waiting.splice(waiting.indexOf(person), 1);
@@ -79,7 +135,7 @@ export const groupAutoAssignHandlers = [
     for (const person of left) waiting.splice(waiting.indexOf(person), 1);
     const clashes = (list: typeof waiting, person: (typeof waiting)[number]) =>
       list.filter((other) => partners(person.participantId).includes(other.participantId)).length;
-    const changes: { participantId: string; fromGroupId: null; toGroupId: string }[] = [];
+    const changes: { participantId: string; fromGroupId: null; toGroupId: string }[] = [...bundleChanges];
     for (const person of waiting) {
       const same = (list: typeof waiting, key: (p: (typeof waiting)[number]) => unknown) =>
         list.filter((other) => key(other) !== null && key(other) === key(person)).length;
@@ -118,8 +174,9 @@ export const groupAutoAssignHandlers = [
       placed: changes.length,
       method: "AI",
       boardVersion,
-      ...(told ? { apartTogether: together, apartLeft: left.length } : {}),
+      ...(told ? { apartTogether: together, apartLeft: left.length + bundleApartLeft } : {}),
       ...(conditional ? { conditionLeft } : {}),
+      ...(links.length > 0 ? { togetherLeft, togetherExceptions } : {}),
     });
   }),
 ];

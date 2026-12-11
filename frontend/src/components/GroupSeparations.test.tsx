@@ -20,7 +20,7 @@ const WAIT = { timeout: 4000 };
 async function runAutoAssign() {
   fireEvent.click(await screen.findByRole("button", { name: /자동 편성$/ }, WAIT));
   const dialog = await screen.findByRole("dialog", { name: "자동 편성" }, WAIT);
-  fireEvent.click(within(dialog).getByRole("button", { name: "편성하기" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "자동 편성 시작" }));
 }
 
 function person(label: string) {

@@ -1105,7 +1105,8 @@ function Board({
 
       {autoChoosing ? (
         <GroupAutoOptionsDialog
-          initial={board.autoOptions}
+          eventId={eventId}
+          board={board}
           busy={autoRunning}
           onCancel={() => setAutoChoosing(false)}
           onRun={(options) => void autoAssign(options)}

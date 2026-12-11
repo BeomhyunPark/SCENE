@@ -17,6 +17,10 @@ export type AutoAssignResult = {
   apartLeft?: number;
   /** People left unassigned because no group meets the options (DEC-126). Everyone gets it while an option is on. */
   conditionLeft?: number;
+  /** 꼭 같은 조 people left unassigned: their bundle fits no group or is split over two (DEC-126 §11). */
+  togetherLeft?: number;
+  /** 꼭 같은 조 pairs put together against the options (DEC-126 §11). */
+  togetherExceptions?: number;
 };
 
 /**
@@ -46,6 +50,8 @@ export function autoAssignGroups(
     if (typeof result.apartTogether === "number") out.apartTogether = result.apartTogether;
     if (typeof result.apartLeft === "number") out.apartLeft = result.apartLeft;
     if (typeof result.conditionLeft === "number") out.conditionLeft = result.conditionLeft;
+    if (typeof result.togetherLeft === "number") out.togetherLeft = result.togetherLeft;
+    if (typeof result.togetherExceptions === "number") out.togetherExceptions = result.togetherExceptions;
     return out;
   });
 }
@@ -58,6 +64,12 @@ export function autoAssignMessage(result: AutoAssignResult): string {
   const pairs: string[] = [];
   if (result.conditionLeft && result.conditionLeft > 0) {
     pairs.push(`조건에 맞는 조가 없어 ${result.conditionLeft.toLocaleString("ko-KR")}명은 미배정으로 남겼어요.`);
+  }
+  if (result.togetherLeft && result.togetherLeft > 0) {
+    pairs.push(`함께 넣을 조가 없어 꼭 같은 조 ${result.togetherLeft.toLocaleString("ko-KR")}명은 미배정으로 남겼어요.`);
+  }
+  if (result.togetherExceptions && result.togetherExceptions > 0) {
+    pairs.push(`조건 예외로 함께 넣은 짝이 ${result.togetherExceptions.toLocaleString("ko-KR")}쌍 있어요.`);
   }
   if (result.apartLeft && result.apartLeft > 0) pairs.push(`조장·부조장과 짝이라 ${result.apartLeft}명은 미배정으로 남겼어요.`);
   if (result.apartTogether && result.apartTogether > 0) pairs.push(`같은 조를 피하지 못한 짝이 ${result.apartTogether}쌍 있어요.`);

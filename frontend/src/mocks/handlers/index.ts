@@ -22,6 +22,7 @@ import { noticeHandlers } from "./notices";
 import { noticePolishHandlers } from "./noticePolish";
 import { groupAutoAssignHandlers } from "./groupAutoAssign";
 import { groupSeparationHandlers } from "./groupSeparations";
+import { groupTogetherHandlers } from "./groupTogethers";
 import { retrospectiveDraftHandlers } from "./retrospectiveDraft";
 import { taskSuggestHandlers } from "./taskSuggest";
 import { nextStepHandlers } from "./nextSteps";
@@ -68,6 +69,7 @@ export const handlers = [
   ...noticePolishHandlers,
   ...groupAutoAssignHandlers,
   ...groupSeparationHandlers,
+  ...groupTogetherHandlers,
   ...retrospectiveDraftHandlers,
   ...taskSuggestHandlers,
   ...nextStepHandlers,

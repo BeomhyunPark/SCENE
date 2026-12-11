@@ -4,16 +4,22 @@ import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
-import { autoOptionsOf, groupPeople, moveAsOtherOperator, seedGroup } from "../mocks/groupStore";
+import { addSeparationRow } from "../mocks/groupSeparationStore";
+import { autoOptionsOf, boardView, groupPeople, moveAsOtherOperator, seedGroup } from "../mocks/groupStore";
+import { togetherPairs } from "../mocks/groupTogetherStore";
 import { setLifecycle } from "../mocks/operatorStore";
-import { chooseOption, selectValue } from "../test/select";
 
 const EVENT = localEvent.eventId;
+const OWNER = localUsers[0].userId;
 const WAIT = { timeout: 4000 };
 
 function person(label: string) {
   const [cohort, name] = label.split(" ");
   return groupPeople(EVENT).find((item) => item.name === name && item.cohort === cohort)!;
+}
+
+function groupOf(label: string) {
+  return boardView(EVENT).participants.find((item) => item.participantId === person(label).participantId)!.groupId;
 }
 
 async function openAs(userIndex: number) {
@@ -32,22 +38,29 @@ async function openOptions(): Promise<HTMLElement> {
   return screen.findByRole("dialog", { name: "자동 편성" }, WAIT);
 }
 
-describe("자동 편성 options (DEC-126)", () => {
-  it("runs with the chosen options, leaves who fits nowhere unassigned, and shows the saved options next time", async () => {
-    // 1조: 94 김하늘 (여) leads; 2조: 95 김하람 (남) leads.
-    const one = seedGroup(EVENT, "1조");
-    const two = seedGroup(EVENT, "2조");
-    moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one, true);
-    moveAsOtherOperator(EVENT, person("95 김하람").participantId, two, true);
+/** 1조: 94 김하늘 (여) leads; 2조: 95 김하람 (남) leads. */
+function twoGroups() {
+  const one = seedGroup(EVENT, "1조");
+  const two = seedGroup(EVENT, "2조");
+  moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one, true);
+  moveAsOtherOperator(EVENT, person("95 김하람").participantId, two, true);
+  return { one, two };
+}
+
+const pressed = (dialog: HTMLElement, group: string, name: string) =>
+  within(within(dialog).getByRole("group", { name: group })).getByRole("button", { name }).getAttribute("aria-pressed");
+
+describe("자동 편성 window (DEC-126)", () => {
+  it("runs with the chosen options, leaves who fits nowhere unassigned, and opens with the saved options next time", async () => {
+    twoGroups();
     await openAs(0);
 
     const dialog = await openOptions();
-    expect(within(dialog).getByRole("radio", { name: "남녀 섞기" })).toBeChecked();
-    fireEvent.click(within(dialog).getByRole("radio", { name: "안 섞기" }));
-    const leader = within(dialog).getByRole("combobox", { name: "조장 기준 나이" });
-    expect(selectValue(leader)).toBe("OFF");
-    chooseOption(leader, "YOUNGER");
-    fireEvent.click(within(dialog).getByRole("button", { name: "편성하기" }));
+    expect(within(dialog).getByText("미배정 8명을 조 2개에 나눠요.")).toBeInTheDocument();
+    expect(pressed(dialog, "성비", "섞기")).toBe("true");
+    fireEvent.click(within(within(dialog).getByRole("group", { name: "성비" })).getByRole("button", { name: "안 섞기" }));
+    fireEvent.click(within(within(dialog).getByRole("group", { name: "조장 기준 나이" })).getByRole("button", { name: "조장보다 어린 사람만" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "자동 편성 시작" }));
 
     // 94 이수아 is not younger than her leader; 한지우 has no gender answer: both stay.
     const notice = await screen.findByText(/조건에 맞는 조가 없어 2명은 미배정으로 남겼어요\./, {}, WAIT);
@@ -56,23 +69,66 @@ describe("자동 편성 options (DEC-126)", () => {
     expect(autoOptionsOf(EVENT)).toEqual({ gender: "SEPARATE", leaderAge: "YOUNGER", leaderAgeYears: null, ageSpanYears: null });
 
     const again = await openOptions();
-    expect(within(again).getByRole("radio", { name: "안 섞기" })).toBeChecked();
-    expect(selectValue(within(again).getByRole("combobox", { name: "조장 기준 나이" }))).toBe("YOUNGER");
-    expect(selectValue(within(again).getByRole("combobox", { name: "조원 나이 폭" }))).toBe("OFF");
+    expect(pressed(again, "성비", "안 섞기")).toBe("true");
+    expect(pressed(again, "조장 기준 나이", "조장보다 어린 사람만")).toBe("true");
+    expect(within(again).getByRole("switch", { name: "조원 나이 폭" })).toHaveAttribute("aria-checked", "false");
     fireEvent.click(within(again).getByRole("button", { name: "취소" }));
     expect(screen.queryByRole("dialog", { name: "자동 편성" })).not.toBeInTheDocument();
   });
 
-  it("sends N years for the leader and the span", async () => {
+  it("steps N years for the leader and the span", async () => {
     const one = seedGroup(EVENT, "1조");
     moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one, true);
     await openAs(0);
     const dialog = await openOptions();
-    chooseOption(within(dialog).getByRole("combobox", { name: "조장 기준 나이" }), "UP_TO:2");
-    chooseOption(within(dialog).getByRole("combobox", { name: "조원 나이 폭" }), "3");
-    fireEvent.click(within(dialog).getByRole("button", { name: "편성하기" }));
+    fireEvent.click(within(within(dialog).getByRole("group", { name: "조장 기준 나이" })).getByRole("button", { name: "N살 많은 것까지" }));
+    const leader = within(dialog).getByRole("group", { name: "조장보다 많은 나이" });
+    expect(within(leader).getByText("조장과 같은 해까지")).toBeInTheDocument();
+    expect(within(leader).getByRole("button", { name: "조장보다 많은 나이 줄이기" })).toBeDisabled();
+    fireEvent.click(within(leader).getByRole("button", { name: "조장보다 많은 나이 늘리기" }));
+    fireEvent.click(within(leader).getByRole("button", { name: "조장보다 많은 나이 늘리기" }));
+    expect(within(leader).getByText("조장보다 2살 많은 것까지")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("switch", { name: "조원 나이 폭" }));
+    const span = within(dialog).getByRole("group", { name: "조원 나이 폭" });
+    fireEvent.click(within(span).getByRole("button", { name: "조원 나이 폭 늘리기" }));
+    expect(within(span).getByText("3살 이내")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "자동 편성 시작" }));
     // 98 최예린 is 4 years from the 94 leader: outside the span.
     expect(await screen.findByText(/조건에 맞는 조가 없어 1명은 미배정으로 남겼어요\./, {}, WAIT)).toBeInTheDocument();
     expect(autoOptionsOf(EVENT)).toEqual({ gender: "MIX", leaderAge: "UP_TO", leaderAgeYears: 2, ageSpanYears: 3 });
+  });
+
+  it("lets anyone who edits the board add a 꼭 같은 조 pair that the run keeps together, even against the options", async () => {
+    twoGroups();
+    await openAs(1);
+    const dialog = await openOptions();
+    // A MANAGER without the pair key: no 같은 조 피하기 section at all.
+    expect(within(dialog).queryByRole("region", { name: "같은 조 피하기" })).not.toBeInTheDocument();
+    const together = within(dialog).getByRole("region", { name: "꼭 같은 조" });
+    expect(await within(together).findByText("0쌍", {}, WAIT)).toBeInTheDocument();
+    fireEvent.click(within(together).getByRole("button", { name: "관리" }));
+    fireEvent.click(within(together).getByRole("checkbox", { name: "96 박서준 고르기" }));
+    fireEvent.click(within(together).getByRole("checkbox", { name: "97 윤가은 고르기" }));
+    fireEvent.click(within(together).getByRole("button", { name: "짝 더하기" }));
+    expect(await within(together).findByText("짝을 더했어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await within(together).findByText("1쌍", {}, WAIT)).toBeInTheDocument();
+    expect(togetherPairs(EVENT)).toHaveLength(1);
+
+    fireEvent.click(within(within(dialog).getByRole("group", { name: "성비" })).getByRole("button", { name: "안 섞기" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "자동 편성 시작" }));
+    expect(await screen.findByText(/조건 예외로 함께 넣은 짝이 1쌍 있어요\./, {}, WAIT)).toBeInTheDocument();
+    expect(groupOf("96 박서준")).toBe(groupOf("97 윤가은"));
+    expect(document.body.textContent).not.toMatch(/같은 조 피하기|짝이라/);
+  });
+
+  it("shows 같은 조 피하기 in the window to the OWNER only", async () => {
+    twoGroups();
+    addSeparationRow(EVENT, OWNER, { participantIds: [person("96 박서준").participantId, person("98 최예린").participantId] });
+    await openAs(0);
+    const dialog = await openOptions();
+    const apart = within(dialog).getByRole("region", { name: "같은 조 피하기" });
+    expect(await within(apart).findByText("1쌍", {}, WAIT)).toBeInTheDocument();
+    fireEvent.click(within(apart).getByRole("button", { name: "관리" }));
+    expect(within(apart).getByText("96 박서준 · 98 최예린")).toBeInTheDocument();
   });
 });

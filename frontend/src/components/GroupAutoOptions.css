@@ -1,41 +1,67 @@
+/* 자동 편성 window (DEC-126): layout only; controls are SegmentedControl, Switch, Button and the pair list. */
 .group-auto-options {
   display: grid;
-  gap: 16px;
+  gap: 20px;
 }
 
-.group-auto-options__row {
+.group-auto-options__section {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 8px;
+  justify-items: start;
+}
+
+.group-auto-options__section > div {
+  width: 100%;
+}
+
+.group-auto-options__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.group-auto-options__head .scene-switch,
+.group-auto-options__head .scene-button {
+  margin-left: auto;
+}
+
+.group-auto-options__count + .scene-button {
+  margin-left: 0;
+}
+
+.group-auto-options__count {
+  margin-left: auto;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.group-auto-options__title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+}
+
+.group-auto-options__segments {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.group-auto-options__stepper {
+  display: inline-flex;
   align-items: center;
   gap: 12px;
 }
 
-.group-auto-options__label {
-  color: var(--color-text-secondary);
-  font: var(--scene-label-m);
-}
-
-.group-auto-options__choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-
-.group-auto-options__choice {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.group-auto-options__value {
+  min-width: 10em;
   color: var(--color-text-primary);
   font: var(--scene-body-m);
+  text-align: center;
 }
 
-.group-auto-options__select {
-  width: 100%;
-}
-
-@media (max-width: 480px) {
-  .group-auto-options__row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-  }
+.group-auto-options__summary {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
 }
