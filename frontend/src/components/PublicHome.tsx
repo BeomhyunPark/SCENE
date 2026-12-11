@@ -6,29 +6,13 @@ import { OperationScene } from "./OperationScene";
 import { ScrollTopButton } from "./ScrollTopButton";
 import { sentenceLines } from "./sentenceLines";
 
-const TITLE = ["행사 준비에 필요한 일을", "SCENE이 알려드려요."];
+const TITLE = ["복잡한 행사 준비,", "SCENE에서 간단하게."];
 
 const SERVICE = [
-  {
-    tag: "할 일 추천",
-    title: "행사를 잘 몰라도 운영할 수 있어요",
-    body: "행사 종류와 기간에 맞춰 준비할 일과 체크리스트를 추천해요. 무엇부터 할지 몰라도 '지금 시작할 일'부터 따라가면 돼요.",
-  },
-  {
-    tag: "골라 쓰기",
-    title: "필요한 기능만 골라 써요",
-    body: "작은 모임은 준비 업무만 써도 충분해요. 규모가 커지면 참가자 받기나 일정 정리를 그때 더하면 돼요.",
-  },
-  {
-    tag: "명단과 업무",
-    title: "명단과 업무를 SCENE에서 같이 관리해요",
-    body: "명단, 준비 업무, 운영자, 회고를 행사별로 모아 둬요. 엑셀, 단톡방, 개인 메모를 오가며 맞춰 보지 않아도 돼요.",
-  },
-  {
-    tag: "회고",
-    title: "끝난 행사는 회고로 남겨요",
-    body: "잘된 점과 아쉬운 점을 적어 두면 담당자가 바뀌어도 다음 해에 그대로 참고할 수 있어요.",
-  },
+  "설문 앱 없이 신청받기",
+  "조 편성과 숙소 배정까지",
+  "업무와 담당자를 한눈에",
+  "귀찮고 복잡한 일은 AI와 함께",
 ];
 
 const SIZES = [
@@ -65,7 +49,7 @@ const FAQ = [
     q: "작은 모임에도 쓸 만한가요?",
     a: "네. 작은 행사는 준비 업무만 써도 돼요. 다른 기능은 필요할 때 켜면 돼요.",
   },
-  { q: "참여자도 가입해야 하나요?", a: "아니요. 운영자가 공유한 신청 링크에서 바로 신청할 수 있어요." },
+  { q: "참여자도 가입해야 하나요?", a: "아니요. 운영자가 공유한 신청 링크에서 카카오로 바로 신청할 수 있어요." },
   { q: "운영자 계정은 어떻게 만드나요?", a: "Google 계정으로 처음 로그인하면 SCENE 계정이 만들어져요." },
 ];
 
@@ -174,7 +158,6 @@ export function PublicHome() {
               </span>
             ))}
           </h1>
-          <p className="public-home__support public-home__enter" style={{ animationDelay: "850ms" }}>교회 공동체의 행사 준비와 운영, SCENE이 AI와 함께 도와요.</p>
           <div className="public-home__actions public-home__enter" style={{ animationDelay: "950ms" }}>
             <button type="button" className="public-home__start" onClick={start} disabled={launch !== null}>
               시작하기
@@ -190,18 +173,13 @@ export function PublicHome() {
       </div>
 
       <section id="service" className="public-home__section" aria-labelledby="service-title">
-        <h2 id="service-title" className="public-home__section-title" data-reveal="title" aria-label="행사를 처음 운영해도 어려움 없이">
-          {words("행사를 처음 운영해도 어려움 없이")}
+        <h2 id="service-title" className="public-home__section-title" data-reveal="title" aria-label="흩어진 정보를 한곳에">
+          {words("흩어진 정보를 한곳에")}
         </h2>
-        <p className="public-home__section-lead" data-reveal="lead">
-          무엇부터 해야 할지 알려드리고, 번거로운 정리는 AI가 함께 해요.
-        </p>
         <ul className="public-home__cards">
-          {SERVICE.map((item, index) => (
-            <li key={item.title} className="public-home__card" data-reveal="swing" style={order(index % 2)}>
-              <span className="public-home__tag">{item.tag}</span>
-              <h3 className="public-home__card-title">{item.title}</h3>
-              <p className="public-home__card-body">{sentenceLines(item.body)}</p>
+          {SERVICE.map((title, index) => (
+            <li key={title} className="public-home__card" data-reveal="swing" style={order(index % 2)}>
+              <h3 className="public-home__card-title">{title}</h3>
             </li>
           ))}
         </ul>

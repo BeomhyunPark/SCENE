@@ -35,10 +35,10 @@ describe("public shell", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: /행사 준비에 필요한 일을\s*SCENE이 알려드려요\./,
+        name: /복잡한 행사 준비,\s*SCENE에서 간단하게\./,
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText("교회 공동체의 행사 준비와 운영, SCENE이 AI와 함께 도와요.")).toBeInTheDocument();
+    expect(document.querySelector(".public-home__support")).toBeNull();
     expect(screen.queryByRole("button", { name: "계정 만들기" })).toBeNull();
     expect(document.querySelector('a[href="/signup"]')).toBeNull();
 
@@ -57,7 +57,7 @@ describe("public shell", () => {
     expect(document.querySelector("[data-theme]")).toBeNull();
 
     for (const [id, name] of [
-      ["service", "행사를 처음 운영해도 어려움 없이"],
+      ["service", "흩어진 정보를 한곳에"],
       ["how", "행사 규모만큼 필요한 기능만"],
       ["help", "자주 묻는 질문"],
     ]) {
