@@ -170,9 +170,12 @@ class GroupSeparationHttpIT {
     assertThat(groupOf(people.get(2)).toString()).isEqualTo(groups.get(2));
   }
 
-  /** DEC-123 §2-1: a pair cannot be leader and deputy of one group; the refusal names nobody. */
+  /**
+   * DEC-123 §2-1: a holder of the key cannot make a pair leader and deputy of one group; anyone
+   * else saves exactly as without pairs.
+   */
   @Test
-  void aPairCannotLeadOneGroupTogether() throws Exception {
+  void onlyAHolderIsStoppedFromMakingAPairLeadOneGroup() throws Exception {
     World w = world();
     UUID leader = w.participant("가가");
     UUID member = w.participant("나나");
@@ -184,32 +187,52 @@ class GroupSeparationHttpIT {
             "{\"changes\":[" + move(member, group) + "]}"),
         200);
     expect(write(post(path(w)), w.owner, pair(leader, member)), 201);
-    int version =
-        jdbc.queryForObject("SELECT version FROM groups WHERE id = ?::uuid", Integer.class, group);
+
     String body =
-        mvc.perform(
-                write(
-                    put("/api/v1/operator/events/" + w.eventId + "/groups/" + group + "/leaders"),
-                    w.owner,
-                    "{\"participantIds\":[\""
-                        + leader
-                        + "\"],\"deputyIds\":[\""
-                        + member
-                        + "\"],\"expectedVersion\":"
-                        + version
-                        + "}"))
+        mvc.perform(leaders(w, group, leader, member, w.owner))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
             .andExpect(jsonPath("$.reason").value("NOT_ALLOWED_TOGETHER"))
             .andReturn()
             .getResponse()
             .getContentAsString();
-    assertThat(body).doesNotContain("가가", "나나", "separation", "pair");
-    assertThat(
-            count(
-                "SELECT count(*) FROM group_assignments WHERE participant_id = ? AND deputy",
-                member))
-        .isZero();
+    assertThat(body).doesNotContain("가가", "나나");
+    assertThat(deputy(member)).isFalse();
+
+    // A MANAGER without the key: saved, and the answer has the shape it has without pairs.
+    Cookie manager = login(w.operator("Manager", "MANAGER"));
+    String saved = expect(leaders(w, group, leader, member, manager), 200);
+    assertThat(saved).doesNotContain("NOT_ALLOWED", "apart", "separation");
+    assertThat(json.readTree(saved).get("deputyIds").get(0).asString())
+        .isEqualTo(member.toString());
+    assertThat(deputy(member)).isTrue();
+
+    // The holder's list shows them together.
+    JsonNode list = json.readTree(expect(get(path(w)).cookie(w.owner), 200));
+    assertThat(list.get("items").get(0).get("together").asBoolean()).isTrue();
+  }
+
+  private MockHttpServletRequestBuilder leaders(
+      World w, String group, UUID leader, UUID deputy, Cookie session) {
+    int version =
+        jdbc.queryForObject("SELECT version FROM groups WHERE id = ?::uuid", Integer.class, group);
+    return write(
+        put("/api/v1/operator/events/" + w.eventId + "/groups/" + group + "/leaders"),
+        session,
+        "{\"participantIds\":[\""
+            + leader
+            + "\"],\"deputyIds\":[\""
+            + deputy
+            + "\"],\"expectedVersion\":"
+            + version
+            + "}");
+  }
+
+  private boolean deputy(UUID participantId) {
+    return count(
+            "SELECT count(*) FROM group_assignments WHERE participant_id = ? AND deputy",
+            participantId)
+        > 0;
   }
 
   @Test
