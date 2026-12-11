@@ -16,6 +16,9 @@ const browser = await pw.chromium.launch();
 
 function rideBoard() {
   const names = [["94", "김하늘"], ["95", "박서준"], ["96", "알렉산드라 김민서"], ["97", "이수아"], ["98", "가브리엘라 마르티네스"], ["99", "최유나"], ["00", "정민호"], ["01", "한지우"], ["92", "오세훈"], ["93", "윤가은"]];
+  // 미배정 목록이 몇 단으로 흐르는지 보이게 30명을 더 둔다(차량 필요, 미배정).
+  const fam = ["강", "고", "김", "이", "박", "윤", "오", "정"], given = ["다솜", "민준", "한나", "소율", "가은", "다인", "바울", "서준"];
+  for (let i = 0; i < 30; i++) names.push([String((i % 8) + 1).padStart(2, "0"), fam[i % 8] + given[(i * 3) % 8]]);
   const rides = [
     { rideId: "v1", name: "1호차", meetingPoint: "교회 앞", departureDay: 1, departureTime: "09:00", capacity: 4, driverNote: null, sortOrder: 0, version: 0 },
     { rideId: "v2", name: "2호차", meetingPoint: "역 2번 출구", departureDay: 1, departureTime: "09:30", capacity: 4, driverNote: null, sortOrder: 1, version: 0 },
@@ -23,13 +26,13 @@ function rideBoard() {
   const people = names.map(([cohort, name], i) => ({
     participantId: `p-${i}`, applicationId: null, name, cohort,
     transport: i === 7 ? { optionId: "car", label: "자차" } : { optionId: "bus", label: "단체 이동 차량" },
-    wantsRide: i !== 7, group: i % 3 === 0 ? { groupId: "g1", name: "1조" } : null, draftGroupId: null,
+    wantsRide: i !== 7, group: i % 3 === 0 ? { groupId: "g1", name: `${(i % 15) + 1}조` } : null, draftGroupId: null,
     rideId: i < 4 ? "v1" : i < 8 ? "v2" : null, publishedRideId: null,
   }));
   const counted = rides.map((r) => ({ ...r, memberCount: people.filter((p) => p.rideId === r.rideId).length, warnings: [] }));
   return {
     eventStatus: "ACTIVE", boardVersion: 1, transportAsked: true, rides: counted, participants: people, withdrawn: [],
-    publication: { lastPublishedAt: null, lastPublishedByDisplayName: null, activeCount: people.length, eligibleCount: 9, assignedCount: 8, unassignedCount: 1, changedParticipantCount: 8, rideChanges: 2, hasUnpublishedChanges: true },
+    publication: { lastPublishedAt: null, lastPublishedByDisplayName: null, activeCount: people.length, eligibleCount: people.length - 1, assignedCount: 8, unassignedCount: people.length - 9, changedParticipantCount: 8, rideChanges: 2, hasUnpublishedChanges: true },
     groups: [{ groupId: "g1", name: "1조", sortOrder: 0 }], days: [{ day: 1, date: "2027-01-22" }, { day: 2, date: "2027-01-23" }, { day: 3, date: "2027-01-24" }],
   };
 }
@@ -104,6 +107,11 @@ for (const [path, file, card] of [["rooms", "rooms", ".event-rooms__room, .event
     await page.screenshot({ path: `${outDir}/after-${file}-1440${scheme === "dark" ? "-dark" : ""}.png`, fullPage: true });
     if (scheme === "light") {
       console.log(file, "1440 cards", JSON.stringify(await measure(page, card), null, 0));
+      const rows = await page.locator(".event-groups__people > li").evaluateAll((els) => {
+        const r = els.map((e) => e.getBoundingClientRect());
+        return { rows: r.length, columns: new Set(r.map((b) => Math.round(b.left))).size, widths: [...new Set(r.map((b) => b.width.toFixed(1)))] };
+      });
+      console.log(file, "1440 pool rows", JSON.stringify(rows));
       const poolBars = await page.locator(".event-groups__pool .event-groups__slot-bar").evaluateAll((els) => els.map((e) => `${e.getBoundingClientRect().left.toFixed(2)}/${e.getBoundingClientRect().width.toFixed(2)}`));
       console.log(file, "1440 pool bars (x/w, viewport)", JSON.stringify([...new Set(poolBars)]), poolBars.length);
     }
