@@ -14,7 +14,10 @@ import java.util.Set;
 /**
  * The code side of auto assignment (DEC-103 §5–§7): checking the model's answer, evening out group
  * sizes, and the rule distribution used when the model is not. Groups are indexes in board order;
- * {@code fixed} holds the people already in each group (leader and members), who never move.
+ * {@code fixed} holds the people already in each group (leader and members), who never move. Pairs
+ * kept apart (DEC-123, {@link Apart}) come before every balance: the rule distribution avoids them,
+ * {@link #repair} moves people out of a clash in the model's answer, and {@link #balance} never
+ * evens sizes by making a clash.
  */
 final class Distribution {
 
@@ -22,6 +25,61 @@ final class Distribution {
 
   /** A group with the people already in it. */
   record Slot(List<Person> fixed) {}
+
+  /**
+   * Pairs kept apart (DEC-123) in request numbers: {@code people} links two numbers placed in this
+   * run (both ways), {@code groups} holds the group indexes a number must avoid because the other
+   * of its pair is already fixed there.
+   */
+  record Apart(Map<String, Set<String>> people, Map<String, Set<Integer>> groups) {
+
+    static final Apart NONE = new Apart(Map.of(), Map.of());
+
+    /** From the model request's lists; {@code away} groups are 1-based as the model sees them. */
+    static Apart of(List<AssignModel.Apart> pairs, List<AssignModel.Away> away) {
+      Map<String, Set<String>> people = new HashMap<>();
+      for (AssignModel.Apart pair : pairs) {
+        people.computeIfAbsent(pair.first(), key -> new HashSet<>()).add(pair.second());
+        people.computeIfAbsent(pair.second(), key -> new HashSet<>()).add(pair.first());
+      }
+      Map<String, Set<Integer>> groups = new HashMap<>();
+      for (AssignModel.Away item : away) {
+        groups.computeIfAbsent(item.person(), key -> new HashSet<>()).add(item.group() - 1);
+      }
+      return new Apart(people, groups);
+    }
+
+    /**
+     * How many of the person's pairs would share {@code group} with them under {@code placement}.
+     */
+    int clashes(String id, int group, Map<String, Integer> placement) {
+      int out = groups.getOrDefault(id, Set.of()).contains(group) ? 1 : 0;
+      for (String other : people.getOrDefault(id, Set.of())) {
+        Integer at = placement.get(other);
+        if (at != null && at == group) {
+          out++;
+        }
+      }
+      return out;
+    }
+
+    /** Pairs sharing a group under {@code placement}, each counted once. */
+    int together(Map<String, Integer> placement) {
+      int twice = 0;
+      int fixed = 0;
+      for (Map.Entry<String, Integer> entry : placement.entrySet()) {
+        for (String other : people.getOrDefault(entry.getKey(), Set.of())) {
+          if (entry.getValue().equals(placement.get(other))) {
+            twice++;
+          }
+        }
+        if (groups.getOrDefault(entry.getKey(), Set.of()).contains(entry.getValue())) {
+          fixed++;
+        }
+      }
+      return twice / 2 + fixed;
+    }
+  }
 
   /**
    * The model's answer as person id → group index, or a failure when any group number is unknown, a
@@ -56,11 +114,16 @@ final class Distribution {
     return out;
   }
 
+  static Map<String, Integer> rule(List<Slot> slots, List<Person> people) {
+    return rule(slots, people, Apart.NONE);
+  }
+
   /**
    * Rule distribution (§7): people ordered by gender, then cohort, each go to the group with the
-   * fewest people, then the fewest of their gender, then of their cohort, then the earliest.
+   * fewest of their pairs kept apart (DEC-123), then the fewest people, then the fewest of their
+   * gender, then of their cohort, then the earliest.
    */
-  static Map<String, Integer> rule(List<Slot> slots, List<Person> people) {
+  static Map<String, Integer> rule(List<Slot> slots, List<Person> people, Apart apart) {
     List<List<Person>> members = members(slots);
     List<Person> order = new ArrayList<>(people);
     order.sort(
@@ -70,9 +133,13 @@ final class Distribution {
     Map<String, Integer> out = new LinkedHashMap<>();
     for (Person person : order) {
       int best = 0;
+      int bestClashes = apart.clashes(person.id(), 0, out);
       for (int i = 1; i < members.size(); i++) {
-        if (better(members.get(i), members.get(best), person)) {
+        int clashes = apart.clashes(person.id(), i, out);
+        if (clashes < bestClashes
+            || (clashes == bestClashes && better(members.get(i), members.get(best), person))) {
           best = i;
+          bestClashes = clashes;
         }
       }
       members.get(best).add(person);
@@ -93,12 +160,74 @@ final class Distribution {
   }
 
   /**
-   * Evens out group sizes (§6): while the largest and smallest group differ by more than one, a
-   * person placed in this run moves from the largest group that has one to the smallest group,
-   * choosing whose gender, then cohort, the target has least of. Returns a new map.
+   * Moves people placed in this run out of a group where one of their pairs kept apart is
+   * (DEC-123), to the group with the fewest clashes for them, then the fewest people, then the
+   * fewest of their gender, then the earliest. A person stays when no group has fewer clashes.
+   * Returns a new map.
    */
+  static Map<String, Integer> repair(
+      List<Slot> slots, List<Person> people, Map<String, Integer> placement, Apart apart) {
+    Map<String, Integer> out = new LinkedHashMap<>(placement);
+    if (apart.people().isEmpty() && apart.groups().isEmpty()) {
+      return out;
+    }
+    Map<String, Person> byId = new HashMap<>();
+    for (Person person : people) {
+      byId.put(person.id(), person);
+    }
+    List<List<Person>> members = members(slots);
+    for (Map.Entry<String, Integer> entry : out.entrySet()) {
+      members.get(entry.getValue()).add(byId.get(entry.getKey()));
+    }
+    boolean moved = true;
+    for (int pass = 0; moved && pass < 3; pass++) {
+      moved = false;
+      for (Person person : people) {
+        int at = out.get(person.id());
+        int now = apart.clashes(person.id(), at, out);
+        if (now == 0) {
+          continue;
+        }
+        int best = -1;
+        int bestClashes = now;
+        for (int i = 0; i < members.size(); i++) {
+          if (i == at) {
+            continue;
+          }
+          int clashes = apart.clashes(person.id(), i, out);
+          if (clashes < bestClashes
+              || (best >= 0
+                  && clashes == bestClashes
+                  && better(members.get(i), members.get(best), person))) {
+            best = i;
+            bestClashes = clashes;
+          }
+        }
+        if (best >= 0) {
+          members.get(at).remove(person);
+          members.get(best).add(person);
+          out.put(person.id(), best);
+          moved = true;
+        }
+      }
+    }
+    return out;
+  }
+
   static Map<String, Integer> balance(
       List<Slot> slots, List<Person> people, Map<String, Integer> placement) {
+    return balance(slots, people, placement, Apart.NONE);
+  }
+
+  /**
+   * Evens out group sizes (§6): while the largest and smallest group differ by more than one, a
+   * person placed in this run moves from the largest group that has one to the smallest group,
+   * choosing whose gender, then cohort, the target has least of. A move never gives the mover more
+   * clashes with their pairs kept apart (DEC-123) than they had; when no such move is left the
+   * sizes stay as they are, so a pair can leave a difference of more than one. Returns a new map.
+   */
+  static Map<String, Integer> balance(
+      List<Slot> slots, List<Person> people, Map<String, Integer> placement, Apart apart) {
     Map<String, Person> byId = new HashMap<>();
     for (Person person : people) {
       byId.put(person.id(), person);
@@ -115,44 +244,81 @@ final class Distribution {
       placed.get(entry.getValue()).add(person);
     }
     while (true) {
-      int smallest = 0;
-      for (int i = 1; i < members.size(); i++) {
-        if (members.get(i).size() < members.get(smallest).size()) {
-          smallest = i;
-        }
+      int min = Integer.MAX_VALUE;
+      for (List<Person> group : members) {
+        min = Math.min(min, group.size());
       }
-      int source = -1;
+      List<Integer> sources = new ArrayList<>();
+      List<Integer> targets = new ArrayList<>();
       for (int i = 0; i < members.size(); i++) {
-        if (placed.get(i).isEmpty() || members.get(i).size() - members.get(smallest).size() <= 1) {
-          continue;
+        if (members.get(i).size() == min) {
+          targets.add(i);
         }
-        if (source < 0 || members.get(i).size() > members.get(source).size()) {
-          source = i;
+        if (!placed.get(i).isEmpty() && members.get(i).size() - min > 1) {
+          sources.add(i);
         }
       }
-      if (source < 0) {
+      // Largest first; earliest among equals, as the first largest was before DEC-123.
+      sources.sort(Comparator.comparing((Integer i) -> -members.get(i).size()));
+      Person mover = null;
+      int source = -1;
+      int target = -1;
+      for (int from : sources) {
+        for (int to : targets) {
+          mover = mover(members.get(from), members.get(to), placed.get(from), from, to, out, apart);
+          if (mover != null) {
+            source = from;
+            target = to;
+            break;
+          }
+        }
+        if (mover != null) {
+          break;
+        }
+      }
+      if (mover == null) {
         return out;
       }
-      List<Person> from = members.get(source);
-      List<Person> to = members.get(smallest);
-      Person mover = null;
-      long moverScore = Long.MIN_VALUE;
-      for (Person person : placed.get(source)) {
-        long score =
-            (same(from, person, Person::gender) - same(to, person, Person::gender)) * 1000
-                + same(from, person, Person::cohort)
-                - same(to, person, Person::cohort);
-        if (score > moverScore) {
-          mover = person;
-          moverScore = score;
-        }
-      }
-      from.remove(mover);
+      members.get(source).remove(mover);
       placed.get(source).remove(mover);
-      to.add(mover);
-      placed.get(smallest).add(mover);
-      out.put(Objects.requireNonNull(mover).id(), smallest);
+      members.get(target).add(mover);
+      placed.get(target).add(mover);
+      out.put(Objects.requireNonNull(mover).id(), target);
     }
+  }
+
+  /**
+   * Who of {@code candidates} moves from {@code from} to {@code to}: someone the move does not give
+   * more clashes, with the fewest clashes after it, then whose gender, then cohort, the target has
+   * least of. Null when everyone would clash more.
+   */
+  private static Person mover(
+      List<Person> from,
+      List<Person> to,
+      List<Person> candidates,
+      int fromIndex,
+      int toIndex,
+      Map<String, Integer> placement,
+      Apart apart) {
+    Person out = null;
+    long outScore = Long.MIN_VALUE;
+    for (Person person : candidates) {
+      int before = apart.clashes(person.id(), fromIndex, placement);
+      int after = apart.clashes(person.id(), toIndex, placement);
+      if (after > before) {
+        continue;
+      }
+      long score =
+          -after * 1_000_000L
+              + (same(from, person, Person::gender) - same(to, person, Person::gender)) * 1000
+              + same(from, person, Person::cohort)
+              - same(to, person, Person::cohort);
+      if (score > outScore) {
+        out = person;
+        outScore = score;
+      }
+    }
+    return out;
   }
 
   /** People sharing the person's value of {@code key}; a null value matches nobody. */

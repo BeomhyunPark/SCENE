@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.group.separation.GroupSeparationMapper">
+
+  <!-- Whether participant ${alias} has a SUBMITTED application. -->
+  <sql id="submitted">
+    EXISTS (
+      SELECT 1 FROM applications a
+      WHERE a.space_id = ${alias}.space_id AND a.event_id = ${alias}.event_id
+        AND a.participant_id = ${alias}.id AND a.status = 'SUBMITTED')
+  </sql>
+
+  <select id="findPairs" resultType="app.scene.event.group.separation.SeparationRow">
+    SELECT s.id,
+           pa.id AS participant_a, pa.name AS name_a, ga.group_id AS group_id_a,
+           gga.name AS group_name_a,
+           pb.id AS participant_b, pb.name AS name_b, gb.group_id AS group_id_b,
+           ggb.name AS group_name_b
+    FROM group_separations s
+    JOIN participants pa
+      ON pa.space_id = s.space_id AND pa.event_id = s.event_id AND pa.id = s.participant_a
+    JOIN participants pb
+      ON pb.space_id = s.space_id AND pb.event_id = s.event_id AND pb.id = s.participant_b
+    LEFT JOIN group_assignments ga
+      ON ga.space_id = s.space_id AND ga.event_id = s.event_id AND ga.participant_id = pa.id
+    LEFT JOIN groups gga
+      ON gga.space_id = s.space_id AND gga.event_id = s.event_id AND gga.id = ga.group_id
+    LEFT JOIN group_assignments gb
+      ON gb.space_id = s.space_id AND gb.event_id = s.event_id AND gb.participant_id = pb.id
+    LEFT JOIN groups ggb
+      ON ggb.space_id = s.space_id AND ggb.event_id = s.event_id AND ggb.id = gb.group_id
+    WHERE s.space_id = #{spaceId} AND s.event_id = #{eventId}
+      AND <include refid="submitted"><property name="alias" value="pa"/></include>
+      AND <include refid="submitted"><property name="alias" value="pb"/></include>
+    ORDER BY s.created_at, s.id
+  </select>
+
+  <select id="countActive" resultType="int">
+    SELECT count(*)
+    FROM participants p
+    WHERE p.space_id = #{spaceId} AND p.event_id = #{eventId}
+      AND p.id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+      AND <include refid="submitted"><property name="alias" value="p"/></include>
+  </select>
+
+  <insert id="insert">
+    INSERT INTO group_separations (id, space_id, event_id, participant_a, participant_b, created_at)
+    VALUES (#{id}, #{spaceId}, #{eventId}, #{participantA}, #{participantB}, #{at})
+  </insert>
+
+  <delete id="delete">
+    DELETE FROM group_separations
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{id}
+  </delete>
+
+  <delete id="deleteFor">
+    DELETE FROM group_separations
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+      AND (participant_a = #{participantId} OR participant_b = #{participantId})
+  </delete>
+</mapper>

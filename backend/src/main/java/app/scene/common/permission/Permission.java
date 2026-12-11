@@ -11,8 +11,8 @@ import java.util.stream.Collectors;
  * Event-scoped permission keys from the architecture draft. Space keys and the deferred {@code
  * DATA_RETENTION_MANAGE} key are absent, so a request that names them is an unknown key. Role
  * defaults live in {@link RoleDefaults}, not in a permissions table. A key added here is held by
- * OWNER and, unless {@link #ownerOnly()} names it, by MANAGER by default (DEC-079 Follow-up
- * 2026-11-20).
+ * OWNER and, unless {@link #ownerOnly()} or {@link #grantOnly()} names it, by MANAGER by default
+ * (DEC-079 Follow-up 2026-11-20, DEC-123).
  */
 public enum Permission {
   EVENT_UPDATE,
@@ -41,7 +41,9 @@ public enum Permission {
   DATA_EXPORT,
   EVENT_READ,
   EVENT_LIFECYCLE,
-  EVENT_USER_MANAGE;
+  EVENT_USER_MANAGE,
+  /** 같은 조 피하기 (DEC-123): see and change the pairs auto assignment keeps apart. */
+  GROUP_SEPARATION_MANAGE;
 
   private static final Map<String, Permission> BY_NAME =
       Arrays.stream(values())
@@ -62,6 +64,15 @@ public enum Permission {
   /** OWNER-only keys cannot be granted to anyone else. */
   public boolean ownerOnly() {
     return this == EVENT_LIFECYCLE || this == EVENT_USER_MANAGE;
+  }
+
+  /**
+   * Keys OWNER holds by default and every other operator only through the OWNER's personal GRANT
+   * (DEC-123). Unlike {@link #ownerOnly()} they can be granted; unlike other keys they are not in
+   * MANAGER's defaults.
+   */
+  public boolean grantOnly() {
+    return this == GROUP_SEPARATION_MANAGE;
   }
 
   /** {@code EVENT_READ} is the operator's event access. Removing an operator revokes it. */

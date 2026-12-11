@@ -12,6 +12,7 @@ import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
 import app.scene.event.form.RegistrationWindow;
 import app.scene.event.group.GroupService;
+import app.scene.event.group.separation.GroupSeparationService;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
@@ -74,6 +75,7 @@ public class ApplicationWithdrawalService {
   private final WithdrawnCheckIns withdrawnCheckIns;
   private final ApplicationStatusChanges statuses;
   private final GroupService groups;
+  private final GroupSeparationService separations;
   private final RoomService rooms;
   private final RideService rides;
   private final ParticipantRepository participants;
@@ -92,6 +94,7 @@ public class ApplicationWithdrawalService {
       WithdrawnCheckIns withdrawnCheckIns,
       ApplicationStatusChanges statuses,
       GroupService groups,
+      GroupSeparationService separations,
       RoomService rooms,
       RideService rides,
       ParticipantRepository participants,
@@ -108,6 +111,7 @@ public class ApplicationWithdrawalService {
     this.withdrawnCheckIns = withdrawnCheckIns;
     this.statuses = statuses;
     this.groups = groups;
+    this.separations = separations;
     this.rooms = rooms;
     this.rides = rides;
     this.participants = participants;
@@ -271,9 +275,10 @@ public class ApplicationWithdrawalService {
   /**
    * The side effects of a withdraw, the same for an operator and the participant (DEC-084 §4, §10):
    * the status flip, the group, room and vehicle assignments with a {@code WITHDRAWN} history row
-   * each, every session of the participant, the optional unusable number, and the history row with
-   * the event. The caller holds the event lock and the participant lock, and has checked the row is
-   * {@code SUBMITTED}. Returns the removed group assignment.
+   * each, the person's pairs kept apart in groups (DEC-123, no history), every session of the
+   * participant, the optional unusable number, and the history row with the event. The caller holds
+   * the event lock and the participant lock, and has checked the row is {@code SUBMITTED}. Returns
+   * the removed group assignment.
    */
   private Optional<GroupService.RemovedAssignment> apply(
       ApplicationStatusChanged change, String reason, boolean blockReapply) {
@@ -286,6 +291,7 @@ public class ApplicationWithdrawalService {
     }
     Optional<GroupService.RemovedAssignment> removed =
         groups.removeWithdrawn(spaceId, eventId, participantId, change.actorUserId(), now);
+    separations.removeWithdrawn(spaceId, eventId, participantId);
     rooms.removeWithdrawn(spaceId, eventId, participantId, change.actorUserId(), now);
     rides.removeWithdrawn(spaceId, eventId, participantId, change.actorUserId(), now);
     sessions.deleteByParticipant(spaceId, eventId, participantId, null);
