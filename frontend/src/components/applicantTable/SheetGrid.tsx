@@ -21,13 +21,12 @@ import {
   clampHeight,
   clampWidth,
   defaultWidth,
-  groupRows,
   summarize,
   type ColumnDef,
   type Density,
   type Sort,
 } from "./model";
-import { fillSeries, isOperatorColumn, operatorKey, parseAddress, parseClipboard, participantKey, type SheetRowRef, type Workbook } from "./sheet";
+import { fillSeries, isOperatorColumn, operatorKey, parseAddress, parseClipboard, type SheetRowRef, type Workbook } from "./sheet";
 import type { CellWrite, SheetEditor } from "./useRosterSheet";
 import { FILL_COLORS, TEXT_COLORS } from "./sheetPalette";
 import { FormulaColors } from "./FormulaColors";
@@ -37,6 +36,7 @@ import { SheetMenu } from "./SheetMenu";
 import { FreezeMenu } from "./FreezeMenu";
 import { Palette } from "./Palette";
 import { ToolButton } from "./ToolButton";
+import { useSheetLines } from "./useSheetLines";
 import { breakAtCaret, clipboardCell, composing, justNow, range_, shownText, swallowNextClick } from "./sheetGridHelpers";
 import { NO_MARKS, type Cell, type CellMark, type Editing, type Freeze, type ImeKey, type Line, type Menu, type Range } from "./sheetGridTypes";
 import "./SheetGrid.css";
@@ -140,7 +140,6 @@ export function SheetGrid({
   /** Clicking cells into formulas, also from another tab (#946). */
   pointing?: Pointing;
 }) {
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [active, setActive] = useState<Cell>({ r: 0, c: 0 });
   const [anchor, setAnchor] = useState<Cell | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -161,28 +160,7 @@ export function SheetGrid({
   const [port, setPort] = useState({ top: 0, height: 0 });
   const [headH, setHeadH] = useState(36);
 
-  const { lines, flat } = useMemo(() => {
-    const out: Line[] = [];
-    const flatRows: SheetRowRef[] = [];
-    const push = (ref: SheetRowRef) => {
-      out.push({ kind: "row", ref, index: flatRows.length });
-      flatRows.push(ref);
-    };
-    const refOf = (row: TableRow): SheetRowRef => {
-      const key = participantKey(row);
-      return { kind: "participant", key, row, number: (book.layout.rowAt.get(key) ?? 0) + 1 };
-    };
-    if (!groupBy) rows.forEach((row) => push(refOf(row)));
-    else {
-      for (const group of groupRows(rows, groupBy)) {
-        const open = !collapsed.has(group.key);
-        out.push({ kind: "group", key: group.key, label: group.label, count: group.rows.length, open });
-        if (open) group.rows.forEach((row) => push(refOf(row)));
-      }
-    }
-    operatorRows.forEach(push);
-    return { lines: out, flat: flatRows };
-  }, [rows, operatorRows, groupBy, collapsed, book]);
+  const { lines, flat, setCollapsed } = useSheetLines(rows, operatorRows, groupBy, book);
 
   // A range belongs to the rows it was made on: drop it when filters, sorting or grouping change.
   const [rangeRows, setRangeRows] = useState(rows);
