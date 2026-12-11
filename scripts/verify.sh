@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SCENE local verification: the same checks as .github/workflows/ci.yml and docs-ci.yml,
-# run on a laptop or a cloud session instead of paid GitHub Actions minutes.
+# run on a laptop or a cloud session before pushing, so failures show up before CI does.
 #
 #   scripts/verify.sh              # checks for what changed since origin/main (+ uncommitted files)
 #   scripts/verify.sh --all        # every check, whatever changed
@@ -38,6 +38,7 @@ done
 
 LOG_DIR="$(mktemp -d "${TMPDIR:-/tmp}/scene-verify.XXXXXX")"
 ROWS=()     # "name|result|seconds|note"
+LAST_LOG=""
 FAILED=0
 SKIPPED=0
 PASSED=0
@@ -76,6 +77,21 @@ run() {
   echo "    실패 (${secs}s) — 마지막 40줄, 전체: $log"
   tail -n 40 "$log" | sed 's/^/    | /'
   record "$name" 실패 "$secs" "로그 $log"
+  LAST_LOG="$log"
+  return 1
+}
+
+# Gradle needs a Java 25 (Temurin) toolchain. Without one the build cannot start: that is this machine,
+# not the code, so the row becomes a skip instead of a failure.
+gradle_run() {
+  local name="$1"
+  run "$@" && return 0
+  if grep -q 'Cannot find a Java installation on your machine' "$LAST_LOG"; then
+    unset 'ROWS[${#ROWS[@]}-1]'
+    FAILED=$((FAILED - 1))
+    echo "    → 이 기기에 Java 25(Temurin)가 없어 실행하지 못했습니다. 실패가 아니라 건너뜀으로 적습니다."
+    record "$name" 건너뜀 - "Java 25(Temurin) 없음 — 실행 못 함"
+  fi
   return 1
 }
 
@@ -141,22 +157,22 @@ if [[ "$DO_FRONTEND" == true ]]; then
     run "frontend: build" frontend pnpm run build
   fi
 else
-  skip "frontend" "frontend/ 변경 없음"
+  skip "frontend" "$([[ -n "$ONLY" ]] && echo "--only에 없음" || echo "frontend/ 변경 없음")"
 fi
 
 # ---------------------------------------------------------------- backend (ci.yml backend)
 if [[ "$DO_BACKEND" == true ]]; then
   if docker_ok; then
-    run "backend: ./gradlew check" backend ./gradlew --no-daemon check
+    gradle_run "backend: ./gradlew check" backend ./gradlew --no-daemon check
   else
     echo
     echo "=== backend: Docker가 없어 ./gradlew check(Testcontainers 테스트)를 건너뜁니다."
     echo "    대신 포맷(Spotless)과 컴파일만 확인합니다. 테스트는 Docker가 있는 곳에서 돌려야 합니다."
     record "backend: 테스트 (./gradlew check)" 건너뜀 - "Docker 없음 — Testcontainers 테스트 못 돌림"
-    run "backend: spotlessCheck + 컴파일" backend ./gradlew --no-daemon spotlessCheck testClasses
+    gradle_run "backend: spotlessCheck + 컴파일" backend ./gradlew --no-daemon spotlessCheck testClasses
   fi
 else
-  skip "backend" "backend/ 변경 없음"
+  skip "backend" "$([[ -n "$ONLY" ]] && echo "--only에 없음" || echo "backend/ 변경 없음")"
 fi
 
 # ---------------------------------------------------------------- e2e (ci.yml e2e, opt-in)
