@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.scene.common.web.RequestIdFilter;
 import app.scene.support.CheckIns;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.ReadableText;
 import jakarta.servlet.http.Cookie;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -115,7 +116,9 @@ class HistoryHttpIT {
     w.statusLog(lee, "RESTORED", "PARTICIPANT", null, t.plusSeconds(14));
 
     String body = ok(read(w.owner, w.path("/history")));
-    assertThat(body).doesNotContain(PHONE, "잘못 찍은 사유", "8765");
+    assertThat(body).doesNotContain(PHONE, "01043218765", "잘못 찍은 사유");
+    // The last four digits only in readable text: entry ids and occurredAt can hold them by chance.
+    assertThat(ReadableText.of(json.readTree(body))).doesNotContain("8765");
     JsonNode items = json.readTree(body).get("items");
     List<String> kinds = new ArrayList<>();
     items.forEach(item -> kinds.add(item.get("kind").asString()));

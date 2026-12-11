@@ -13,6 +13,7 @@ import app.scene.common.web.RequestIdFilter;
 import app.scene.event.application.ParticipantApplicationService;
 import app.scene.event.participant.ParticipantSelf;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.ReadableText;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
@@ -105,7 +106,7 @@ class OperatorNotificationHttpIT {
     assertThat(item.get("body").asString()).isEqualTo("이동 수단");
     assertThat(item.get("count").asInt()).isEqualTo(1);
     assertThat(item.get("readAt").isNull()).isTrue();
-    assertNoValues(item.toString());
+    assertNoValues(item);
 
     // A second edit merges: one row per recipient, count 2, pointing at the newest revision.
     String third = w.edit(first.session, 2, "김하나둘", "기차");
@@ -117,7 +118,7 @@ class OperatorNotificationHttpIT {
     assertThat(merged.get(0).get("target").get("id").asString()).isEqualTo(thirdId.toString());
     assertThat(merged.get(0).get("title").asString()).isEqualTo("김하나둘님이 신청 내역을 수정했어요");
     assertThat(merged.get(0).get("body").asString()).isEqualTo("이름, 이동 수단");
-    assertNoValues(merged.toString());
+    assertNoValues(merged);
 
     // Nothing changed: no revision and no notification.
     long seq = merged.get(0).get("seq").asLong();
@@ -139,7 +140,7 @@ class OperatorNotificationHttpIT {
     // Both lines now open the current application.
     assertThat(both.get(0).get("target").get("id").asString()).isEqualTo(fourth.toString());
     assertThat(both.get(1).get("target").get("id").asString()).isEqualTo(fourth.toString());
-    assertNoValues(both.toString());
+    assertNoValues(both);
     // The same answers again change nothing.
     w.publicSubmit("김하나둘", "도보", PIN, 200);
     assertThat(list(w.owner, w.eventId).get("items")).hasSize(2);
@@ -216,7 +217,7 @@ class OperatorNotificationHttpIT {
     assertThat(cancelled.get("important").asBoolean()).isTrue();
     assertThat(cancelled.get("target").get("id").asString()).isEqualTo(current.toString());
     assertThat(cancelled.toString()).doesNotContain("사정");
-    assertNoValues(cancelled.toString());
+    assertNoValues(cancelled);
 
     ok(write(post(w.path("/applications/" + current + "/restore")), w.owner, "{}"));
     assertThat(recipients(w.eventId, "APPLICATION_RESTORED")).containsExactly(manager);
@@ -232,7 +233,7 @@ class OperatorNotificationHttpIT {
         .containsExactlyInAnyOrder(manager, w.ownerId);
     for (JsonNode item : list(w.owner, w.eventId).get("items")) {
       assertThat(item.get("target").get("id").asString()).isEqualTo(latest.toString());
-      assertNoValues(item.toString());
+      assertNoValues(item);
     }
   }
 
@@ -398,10 +399,26 @@ class OperatorNotificationHttpIT {
     throw new AssertionError("no answer " + label);
   }
 
+  /**
+   * Full values must not appear anywhere in the JSON; the phone's last four digits are checked only
+   * on its readable text (title, body, names), since ids, seq and createdAt can hold them by
+   * chance.
+   */
+  private static void assertNoValues(JsonNode node) {
+    assertNoFullValues(node.toString());
+    assertThat(ReadableText.of(node)).doesNotContain("8765");
+  }
+
+  /** Stored title and body: plain text with no ids or timestamps, so every check applies. */
   private static void assertNoValues(String text) {
+    assertNoFullValues(text);
+    assertThat(text).doesNotContain("8765");
+  }
+
+  private static void assertNoFullValues(String text) {
     assertThat(text)
         .doesNotContain("버스", "자가용", "기차", "도보", "택시")
-        .doesNotContain(PHONE, "01043218765", "8765")
+        .doesNotContain(PHONE, "01043218765")
         .doesNotContain(PIN, "20050316");
   }
 
