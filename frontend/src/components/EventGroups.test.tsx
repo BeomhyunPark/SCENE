@@ -182,7 +182,15 @@ describe("group board (#301)", () => {
     fireEvent.click(screen.getByRole("button", { name: "초기화" }));
     chooseOption(screen.getByLabelText("새가족"), "yes");
     expect(screen.getByRole("heading", { name: "미배정 참가자 2명" })).toBeInTheDocument();
-    expect(within(pool()).getAllByText("새가족")).toHaveLength(2);
+    // 미배정 카드: 새가족 배지는 없고, 맨 아랫줄(성별·소속)의 '새가족' 글씨만 강조된다(같은 새가족 판정).
+    const emphasized = Array.from(pool().querySelectorAll(".event-groups__pool-newcomer"));
+    expect(emphasized).toHaveLength(2);
+    for (const mark of emphasized) {
+      expect(mark.closest(".event-groups__meta")).not.toBeNull();
+      expect(mark.closest(".event-groups__pill-name")).toBeNull();
+      expect(mark.textContent).toContain("새가족");
+    }
+    expect(pool().querySelector(".event-groups__newcomer")).toBeNull();
     chooseOption(screen.getByLabelText("새가족"), "__none__");
     expect(screen.getByRole("heading", { name: "미배정 참가자 1명" })).toBeInTheDocument();
     expect(within(pool()).getByText("정민호")).toBeInTheDocument();
@@ -697,6 +705,11 @@ describe("attendance bars (#318)", () => {
 
     // 미배정 cards carry the same bar; everyone else here attends all slots.
     expect(within(pool()).getAllByRole("img", { name: "모든 칸 참석" }).length).toBeGreaterThan(0);
+    // 미배정 카드는 참석을 막대 색으로 보이고 "전체 참석"·"부분 참석" 글씨는 화면 읽기용으로만 둔다.
+    const tags = Array.from(pool().querySelectorAll(".event-groups__tag"));
+    expect(tags.length).toBeGreaterThan(0);
+    for (const tag of tags) expect(tag).toHaveClass("event-groups__visually-hidden");
+    expect(tags.map((tag) => tag.textContent)).toContain("전체 참석");
   });
 
   it("shows only the attendance tag when the board has no slots", async () => {
@@ -709,6 +722,10 @@ describe("attendance bars (#318)", () => {
     expect(within(group).queryByRole("img")).not.toBeInTheDocument();
     expect(within(group).queryByText(/시간대별 인원/)).not.toBeInTheDocument();
     expect(screen.queryByText("칸: 아침·점심·저녁·집회")).not.toBeInTheDocument();
+    // 막대가 없으면 글씨가 유일한 표시라 미배정 카드에서도 눈에 보이게 둔다.
+    for (const tag of Array.from(pool().querySelectorAll(".event-groups__tag"))) {
+      expect(tag).not.toHaveClass("event-groups__visually-hidden");
+    }
   });
   it("moves a member up and down within the group with the arrow keys on the grip (#343)", async () => {
     const one = seedGroup(EVENT, "1조");

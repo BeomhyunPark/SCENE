@@ -1322,10 +1322,10 @@ body.event-groups--dragging {
   align-items: stretch;
   justify-content: space-between;
   text-align: left;
-  gap: 8px;
+  gap: 6px;
   height: 100%;
-  min-height: 104px;
-  padding: 10px 12px;
+  min-height: 78px;
+  padding: 8px 10px;
   border: 1px solid var(--color-border-default);
   border-radius: 8px;
   box-shadow: 0 1px 2px var(--color-shadow-sticky);
@@ -1380,6 +1380,19 @@ body.event-groups--dragging {
 
 .event-groups__pool-card--card .event-groups__pool-meta {
   min-height: 16px;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+/* 맨 아랫줄: 성별·소속은 회색, 새가족이면 그 줄의 '새가족' 글씨만 배지 글자색·굵기 600으로 살짝 강조한다(배경 없음). */
+.event-groups__pool-card--card .event-groups__pool-meta .event-groups__meta {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.event-groups__pool-newcomer {
+  color: var(--color-badge-new-family-fg);
+  font-weight: 600;
 }
 
 /* 조 크게 보기 */
