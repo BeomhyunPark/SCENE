@@ -332,7 +332,11 @@ function BlockNotice({
   events: LeaveEvent[];
   names: Record<string, string>;
 }) {
-  const open = events.filter((event) => event.openTasks > 0);
+  // Open tasks on an event that can stay do not block (DEC-124). Name the events that cannot stay;
+  // if the server found tasks the preview did not show yet, fall back to every open event.
+  const withTasks = events.filter((event) => event.openTasks > 0);
+  const lockedOpen = withTasks.filter(locked);
+  const open = lockedOpen.length > 0 ? lockedOpen : withTasks;
   const openCount = open.reduce((sum, event) => sum + event.openTasks, 0);
   // LAST_OWNER also stands for an event with no other Owner. Name those events instead of
   // talking about the organization's 대표 관리자.
@@ -400,14 +404,19 @@ function EventChoices({
     <ul className="space-leave__events">
       {events.map((event) => {
         const fixed = locked(event);
-        const staying = !fixed && kept.has(event.eventId);
+        const mustStay = mustKeep(event);
+        const staying = mustStay || (!fixed && kept.has(event.eventId));
         const name = eventName(event.eventId, names);
         return (
           <li key={event.eventId} className="space-leave__event">
             <p className="space-leave__name">{name}</p>
-            <p className="space-leave__note">
-              {staying ? "이 행사만 계속 볼 수 있어요." : "이 행사에서도 나가요."}
-            </p>
+            {mustStay ? (
+              <p className="space-leave__note">{`맡은 업무 ${event.openTasks}건이 있어 계속 봐야 해요.`}</p>
+            ) : (
+              <p className="space-leave__note">
+                {staying ? "이 행사만 계속 볼 수 있어요." : "이 행사에서도 나가요."}
+              </p>
+            )}
             {event.handoverAccepted ? <p className="space-leave__note">그만 보기로 고정돼요.</p> : null}
             {event.isOwner && !event.handoverAccepted ? (
               <p className="space-leave__note">Owner를 넘겨야 나갈 수 있어요.</p>
@@ -428,7 +437,7 @@ function EventChoices({
                   type="radio"
                   name={`leave-${event.eventId}`}
                   checked={!staying}
-                  disabled={fixed}
+                  disabled={fixed || mustStay}
                   onChange={() => onToggle(toggleKept(kept, event.eventId, false))}
                 />
                 그만 보기
@@ -445,8 +454,15 @@ function locked(event: LeaveEvent): boolean {
   return event.isOwner || event.handoverAccepted;
 }
 
+/** Open tasks on an event that can stay keep it: only events the person stops seeing block (DEC-124). */
+function mustKeep(event: LeaveEvent): boolean {
+  return !locked(event) && event.openTasks > 0;
+}
+
 function keepIds(events: LeaveEvent[], kept: ReadonlySet<string>): string[] {
-  return events.filter((event) => !locked(event) && kept.has(event.eventId)).map((event) => event.eventId);
+  return events
+    .filter((event) => mustKeep(event) || (!locked(event) && kept.has(event.eventId)))
+    .map((event) => event.eventId);
 }
 
 function toggleKept(kept: ReadonlySet<string>, eventId: string, stay: boolean): ReadonlySet<string> {
