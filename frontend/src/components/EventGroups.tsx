@@ -1384,7 +1384,7 @@ function PoolCard({
         {selectable ? (
           <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`${label} 고르기`} />
         ) : null}
-        <NamePill person={person} link={!selectable} showNewcomer={false} />
+        <NamePill person={person} link={!selectable} showNewcomer={false} fit />
         <span className="event-groups__card-tools">
           <AttendanceTag person={person} quiet={barShown} />
           {selectable ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}

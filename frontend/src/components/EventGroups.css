@@ -1185,7 +1185,8 @@ body.event-groups--dragging {
 /*
  * 미배정 명단은 카드 격자가 아니라 한 면 안의 행 목록이다(#496, 박스 원칙 #485). 150명이 6열 카드로
  * 수십 줄이 되던 것을 한 사람 한 줄(고르기·이름·끌기 | 참석 칸 | 참석·소속)로 줄이고, 행 사이는
- * border/default 1px 구분선만 둔다. 넓은 화면에선 두 단으로 흘려(위에서 아래로) 길이를 반으로 줄인다.
+ * border/default 1px 구분선만 둔다. 줄 폭은 내용만큼(이름 칸·막대 칸 고정)이라, 단 폭 320px 기준으로 넓은 화면은
+ * 세 단, 좁으면 두 단, 휴대폰은 한 단으로 흐른다(위에서 아래로, #1088).
  * 조 카드 안의 조원 카드(D04 v2 Participant Card)는 그대로다.
  */
 .event-groups__people {
@@ -1199,21 +1200,21 @@ body.event-groups--dragging {
   break-inside: avoid;
 }
 
-@media (min-width: 1024px) {
-  .event-groups__people {
-    column-count: 2;
-    column-gap: 32px;
-  }
+.event-groups__people {
+  column-width: 320px;
+  column-gap: 24px;
 }
 
+/* 이름 칸 150px · 막대 칸 96px 고정: 한 단 안의 모든 줄에서 막대의 x와 폭이 같다. 박수·성별 등은 남은 자리.
+   '방에 넣을 수 없어요' 안내는 줄 아래 한 줄로(빈 넷째 칸이 정보 자리를 줄이지 않게). */
 .event-groups__pool-card {
   display: grid;
-  grid-template-columns: minmax(0, 200px) 120px minmax(0, 1fr) auto;
+  grid-template-columns: 150px 96px minmax(0, 1fr);
   align-items: center;
-  gap: 4px 12px;
+  gap: 4px 10px;
   min-height: 40px;
   box-sizing: border-box;
-  padding: 4px 8px;
+  padding: 4px 6px;
   border-bottom: 1px solid var(--color-border-default);
   background: var(--color-bg-surface);
 }
@@ -1231,6 +1232,24 @@ body.event-groups--dragging {
 
 .event-groups__pool-slots > .event-groups__slot-bar {
   flex: 1 1 auto;
+}
+
+/* 참석 칸이 없는 목록(차량): 막대 칸 없이 이름 다음에 바로 정보. */
+.event-groups__pool-card:not(:has(> .event-groups__pool-slots)) {
+  grid-template-columns: 150px minmax(0, 1fr);
+}
+
+.event-groups__pool-card > .event-rooms__blocked-note {
+  grid-column: 1 / -1;
+}
+
+.event-groups__pool-card .event-groups__card-name {
+  gap: 6px;
+  min-width: 0;
+}
+
+.event-groups__pool-card .event-groups__card-name > .event-groups__pill-name {
+  min-width: 0;
 }
 
 @media (max-width: 719px) {
@@ -1473,10 +1492,12 @@ body.event-groups--dragging {
 /* 미배정: 명함 비율 카드 격자. */
 .event-groups__people.event-groups__people--cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px;
+  /* 카드 최소 150px: 1440에서 한 줄 7장, 1280에서 6장(#1088). */
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
   border-top: 0;
   column-count: auto;
+  column-width: auto;
 }
 
 .event-groups__people--cards > li > .event-groups__pool-card.event-groups__pool-card--card {
@@ -1488,7 +1509,7 @@ body.event-groups--dragging {
   gap: 6px;
   height: 100%;
   min-height: 78px;
-  padding: 8px 10px;
+  padding: 8px;
   border: 1px solid var(--color-border-default);
   border-radius: 8px;
   box-shadow: 0 1px 2px var(--color-shadow-sticky);
@@ -1507,9 +1528,12 @@ body.event-groups--dragging {
   min-width: 0;
 }
 
+/* 이름은 한 줄, 잘리지 않게: 칸보다 긴 이름만 글자를 10px까지 줄인다(PersonName fit). 줄바꿈 판단은 이름을 6em으로
+   보고 해서 이름이 따로 한 줄로 내려가지 않는다. 10px로도 안 들어가는 과하게 긴 이름은 "…" + title(사용자 결정).
+   오른쪽 묶음('부분 참석' 글씨 등)이 길 때만 그 묶음이 다음 줄로 간다. */
 .event-groups__pool-card--card .event-groups__pill-name {
-  flex: 0 0 auto;
-  min-width: auto;
+  flex: 1 1 6em;
+  min-width: 0;
   max-width: 100%;
 }
 
@@ -1524,12 +1548,6 @@ body.event-groups--dragging {
   align-items: center;
   gap: 2px;
   margin-left: auto;
-}
-
-.event-groups__pool-card--card .event-groups__pill-name .event-groups__name {
-  overflow: visible;
-  overflow-wrap: anywhere;
-  white-space: normal;
 }
 
 .event-groups__pool-card--card .event-groups__pool-slots {
@@ -1651,7 +1669,7 @@ body.event-groups--dragging {
   }
 
   .event-groups__people--cards > li > .event-groups__pool-card.event-groups__pool-card--card {
-    padding: 8px 10px;
+    padding: 8px;
   }
 }
 

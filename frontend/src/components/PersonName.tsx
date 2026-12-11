@@ -60,7 +60,8 @@ function nameOverflows(name: HTMLElement): boolean {
 
 /**
  * Starts from the name's own CSS size (12px on a 조 카드) and steps down 0.5px to 10px while the name is wider than its
- * room. The line height stays in CSS, so the row height and the bar do not move.
+ * room. The line height stays in CSS, so the row height and the bar do not move. A name still too wide at 10px (an
+ * overly long one) ends in "…", with the full name in the title.
  */
 function fitName(pill: HTMLElement) {
   const name = pill.querySelector<HTMLElement>(".event-groups__name");
