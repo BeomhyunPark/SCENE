@@ -1,5 +1,5 @@
 import type { Attendance, AttendanceSlot, BoardParticipant, Group, SlotMeal } from "../api/groups";
-import { compareCohort } from "./cohort";
+import { cohortYear, compareCohort } from "./cohort";
 
 /** Screen-side filters for 조 편성 (DEC-072 §3). The server sends everyone; the screen narrows. */
 export const NO_ANSWER = "__none__";
@@ -142,11 +142,30 @@ export function genderSummary(members: BoardParticipant[], order: Option[]): str
   return parts.join(" · ");
 }
 
+/** ["94 2", "95 1", "응답 없음 1"], ordered by 또래: one item per 또래 so a screen can keep each together. */
+export function cohortItems(members: BoardParticipant[]): string[] {
+  return optionsOf(members, (person) => (person.cohort ? { value: person.cohort, label: person.cohort } : null), true).map(
+    (option) => `${option.label} ${option.count}`,
+  );
+}
+
 /** "94 2 · 95 1 · 응답 없음 1", ordered by 또래. */
 export function cohortSummary(members: BoardParticipant[]): string {
-  return optionsOf(members, (person) => (person.cohort ? { value: person.cohort, label: person.cohort } : null), true)
-    .map((option) => `${option.label} ${option.count}`)
-    .join(" · ");
+  return cohortItems(members).join(" · ");
+}
+
+/**
+ * Average 또래 of the members, as the 또래 label is written: two digits and one decimal ("01.4"). Years are averaged,
+ * so 97 and 01 give 99, not 49. A 또래 that is not a year ("신입") is left out, and nobody with a year gives null.
+ */
+export function cohortAverage(members: BoardParticipant[], now: Date = new Date()): string | null {
+  const years = members
+    .map((person) => (person.cohort ? cohortYear(person.cohort, now) : null))
+    .filter((year): year is number => year !== null);
+  if (years.length === 0) return null;
+  const tenths = Math.round((years.reduce((sum, year) => sum + year, 0) / years.length) * 10);
+  const year = Math.floor(tenths / 10);
+  return `${String(year % 100).padStart(2, "0")}.${tenths % 10}`;
 }
 
 /** Pills on a group card: "전체 참석 4", "부분 참석 1", "집회만 1" (non-zero only). */

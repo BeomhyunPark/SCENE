@@ -44,7 +44,8 @@ import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExpandIcon, LeaderIcon, PlusIcon } from "./Icon";
-import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
+import { LeadingIconButton } from "./IconButton";
+import { RowMenu } from "./RowMenu";
 import { useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
 import { ButtonGroup } from "./ButtonGroup";
@@ -58,8 +59,9 @@ import {
   ATTENDANCE_LABEL,
   EMPTY_FILTERS,
   attendanceCounts,
-  cohortSummary,
-  filterOptions,
+  cohortAverage,
+  cohortItems,
+    filterOptions,
   genderSummary,
   groupName,
   hasAnswerFilter,
@@ -1865,9 +1867,9 @@ function GroupCard({
   onStep: (person: BoardParticipant, by: -1 | 1) => void;
 }) {
   const [draft, setDraft] = useState(group.name);
-  const [menuOpen, setMenuOpen] = useState(false);
   const gender = genderSummary(members, genderOrder);
-  const cohort = cohortSummary(members);
+  const cohort = cohortItems(members);
+  const cohortMean = cohortAverage(members);
   const attendance = attendanceCounts(members);
   const headingId = `group-${group.groupId}`;
   const peopleDrag = drag?.kind === "people";
@@ -1915,28 +1917,48 @@ function GroupCard({
             <ExpandIcon />
           </button>
           {editable && !renaming ? (
-            <button
-              type="button"
-              className="event-groups__menu-button event-groups__menu-button--more"
-              aria-label={`${group.name} 조 메뉴`}
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              •••
-            </button>
+            <RowMenu
+              label={`${group.name} 조 메뉴`}
+              trigger={{ className: "event-groups__menu-button event-groups__menu-button--more", content: "•••", labelled: true, align: "end" }}
+              items={[
+                {
+                  label: "이름 바꾸기",
+                  disabled: busy,
+                  onSelect: () => {
+                    setDraft(group.name);
+                    onRenameStart();
+                  },
+                },
+                { label: "앞으로 옮기기", disabled: busy || first, onSelect: () => onShift(-1) },
+                { label: "뒤로 옮기기", disabled: busy || last, onSelect: () => onShift(1) },
+                { label: "삭제", danger: true, disabled: busy, onSelect: onDelete },
+              ]}
+            />
           ) : null}
         </div>
         {/* 한 줄 요약: 인원 · 성별, 그 아래 참석 칩과 또래. 카드 머리 높이를 줄여 조원이 먼저 보이게 한다. */}
         <p className="event-groups__card-gender">{[`${members.length}명`, gender].filter(Boolean).join(" · ")}</p>
-        {attendance.length > 0 || cohort ? (
+        {attendance.length > 0 ? (
           <div className="event-groups__card-pills">
             {attendance.map((item) => (
               <span key={item.value} className={`event-groups__pill event-groups__pill--${item.value.toLowerCase()}`}>
                 {item.label} {item.count}
               </span>
             ))}
-            {cohort ? <span className="event-groups__card-dist">또래 {cohort}</span> : null}
           </div>
+        ) : null}
+        {cohort.length > 0 ? (
+          <p className="event-groups__card-dist">
+            {cohortMean ? <span className="event-groups__card-dist-item">평균 {cohortMean}</span> : null}
+            {cohortMean ? " · " : null}
+            <span className="event-groups__card-dist-item">또래</span>{" "}
+            {cohort.map((item, index) => (
+              <span key={item}>
+                {index > 0 ? " · " : null}
+                <span className="event-groups__card-dist-item">{item}</span>
+              </span>
+            ))}
+          </p>
         ) : null}
         {renaming ? (
           <form
@@ -1967,41 +1989,6 @@ function GroupCard({
               취소
             </Button>
           </form>
-        ) : null}
-        {editable && menuOpen && !renaming ? (
-          <div className="event-groups__card-actions" role="group" aria-label={`${group.name} 조 관리`}>
-            <Button
-              type="button"
-              variant="tertiary"
-              size={32}
-              disabled={busy}
-              onClick={() => {
-                setDraft(group.name);
-                setMenuOpen(false);
-                onRenameStart();
-              }}
-              aria-label={`${group.name} 이름 바꾸기`}
-            >
-              이름
-            </Button>
-            <Button
-              type="button"
-              variant="danger-text"
-              size={32}
-              disabled={busy}
-              onClick={() => {
-                setMenuOpen(false);
-                onDelete();
-              }}
-              aria-label={`${group.name} 지우기`}
-            >
-              삭제
-            </Button>
-            <IconButtonGroup label={`${group.name} 순서`} end>
-              <IconButton variant="tertiary" label={`${group.name} 앞으로`} icon={<ChevronLeftIcon />} disabled={busy || first} onClick={() => onShift(-1)} />
-              <IconButton variant="tertiary" label={`${group.name} 뒤로`} icon={<ChevronRightIcon />} disabled={busy || last} onClick={() => onShift(1)} />
-            </IconButtonGroup>
-          </div>
         ) : null}
       </header>
       {members.length === 0 ? (

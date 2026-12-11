@@ -3,6 +3,7 @@ import type { AttendanceSlot, BoardParticipant } from "../api/groups";
 import {
   EMPTY_FILTERS,
   NO_ANSWER,
+  cohortAverage,
   cohortSummary,
   filterOptions,
   matchesFilters,
@@ -43,6 +44,20 @@ describe("group board view", () => {
     const people = [person({ cohort: "01" }), person({ cohort: "99" }), person({ cohort: "00" }), person({ cohort: "98" })];
     expect(filterOptions(people).cohort.map((option) => option.label)).toEqual(["98", "99", "00", "01"]);
     expect(cohortSummary(people)).toBe("98 1 · 99 1 · 00 1 · 01 1");
+  });
+
+  it("averages 또래 as years, across the century, written like the 또래 label", () => {
+    const now = new Date("2027-01-22");
+    const cohorts = (...values: (string | null)[]) => values.map((cohort) => person({ cohort }));
+    // 97 and 01 are 1997 and 2001: 1999, not 49.
+    expect(cohortAverage(cohorts("97", "01"), now)).toBe("99.0");
+    expect(cohortAverage(cohorts("99", "00", "01", "01", "02"), now)).toBe("00.6");
+    expect(cohortAverage(cohorts("94", "95", "95"), now)).toBe("94.7");
+    expect(cohortAverage(cohorts("05"), now)).toBe("05.0");
+    // Not a year, or no answer: left out; nobody with a year gives null.
+    expect(cohortAverage(cohorts("97", "신입", null, "01"), now)).toBe("99.0");
+    expect(cohortAverage(cohorts("신입", null), now)).toBeNull();
+    expect(cohortAverage([], now)).toBeNull();
   });
 
   it("orders 또래 by number and puts 응답 없음 last", () => {

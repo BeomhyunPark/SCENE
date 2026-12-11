@@ -108,7 +108,11 @@ describe("group board (#301)", () => {
     const group = await findCard("1조");
     expect(within(group).getByText("3명 · 남 1 · 여 1 · 응답 없음 1")).toBeInTheDocument();
     expect(within(group).getByText("전체 참석 2")).toBeInTheDocument();
-    expect(within(group).getByText("또래 94 1 · 95 2")).toBeInTheDocument();
+    // 또래 줄은 참석 칩과 다른 줄이고 평균이 맨 앞이다. 94·95·95의 평균은 94.67 → "94.7".
+    const dist = within(group).getByText("평균 94.7").closest("p") as HTMLElement;
+    expect(dist.textContent).toBe("평균 94.7 · 또래 94 1 · 95 2");
+    expect(dist.closest(".event-groups__card-pills")).toBeNull();
+    expect(within(dist).getByText("95 2")).toHaveClass("event-groups__card-dist-item");
     expect(within(group).getByText("부분 참석 1")).toBeInTheDocument();
     const members = within(within(group).getByRole("list", { name: "1조 조원" })).getAllByRole("listitem");
     // The leader is shown first, as in 간단히 보기 (only the shown order; the saved order is unchanged).
@@ -207,14 +211,14 @@ describe("group board (#301)", () => {
     await findCard("2조");
     await idle();
     menu("2조");
-    fireEvent.click(screen.getByRole("button", { name: "2조 이름 바꾸기" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "이름 바꾸기" }));
     fireEvent.change(screen.getByLabelText("2조 새 이름"), { target: { value: "  찬양조 " } });
     fireEvent.click(within(card("2조")).getByRole("button", { name: "저장" }));
     await findCard("찬양조");
     await idle();
 
     menu("찬양조");
-    fireEvent.click(screen.getByRole("button", { name: "찬양조 앞으로" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "앞으로 옮기기" }));
     await waitFor(() => {
       const titles = screen.getAllByRole("article").map((item) => item.querySelector("h3")?.textContent);
       // The number stays with the place (#1098): the group that moved to second is now 2조.
@@ -223,7 +227,7 @@ describe("group board (#301)", () => {
     await idle();
 
     menu("2조");
-    fireEvent.click(screen.getByRole("button", { name: "2조 이름 바꾸기" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "이름 바꾸기" }));
     fireEvent.change(screen.getByLabelText("2조 새 이름"), { target: { value: "새벽조" } });
     fireEvent.click(within(card("2조")).getByRole("button", { name: "저장" }));
     await findCard("새벽조");
@@ -235,10 +239,12 @@ describe("group board (#301)", () => {
     await idle();
 
     menu("새벽조");
-    // The menu's destructive item is red text, not the plain "이름" look (#577, #708).
-    expect(screen.getByRole("button", { name: "새벽조 지우기" })).toHaveClass("scene-button--danger-text");
-    expect(screen.getByRole("button", { name: "새벽조 이름 바꾸기" })).toHaveClass("scene-button--tertiary");
-    fireEvent.click(screen.getByRole("button", { name: "새벽조 지우기" }));
+    // The menu is a dropdown under ••• (not a row inside the card); 삭제 is the last item, in the danger color (#577, #708).
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["이름 바꾸기", "앞으로 옮기기", "뒤로 옮기기", "삭제"]);
+    expect(items[3]).toHaveClass("row-menu__item--danger");
+    expect(card("새벽조").contains(screen.getByRole("menu"))).toBe(true);
+    fireEvent.click(screen.getByRole("menuitem", { name: "삭제" }));
     const dialog = screen.getByRole("dialog", { name: "새벽조를 지울까요?" });
     expect(within(dialog).getByText(/조원 1명은 미배정이 되고/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "지우기" }));
@@ -453,7 +459,7 @@ describe("group board (#301)", () => {
     await openAs(0);
     await findCard("1조");
     menu("1조");
-    fireEvent.click(screen.getByRole("button", { name: "1조 이름 바꾸기" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "이름 바꾸기" }));
     fireEvent.change(screen.getByLabelText("1조 새 이름"), { target: { value: "새벽조" } });
 
     renameAsOtherOperator(EVENT, one, "아침조");
