@@ -72,6 +72,9 @@ import {
   roomName,
   warningSummary,
   warningText,
+  roomGenderOptions,
+  roomOptionLabel,
+  type GenderOption,
   type RoomAssignmentFilter,
   type RoomFilters,
 } from "./roomBoardView";
@@ -84,7 +87,6 @@ import { AnswerSelect, FilterSelect, Grip, PageHead } from "./BoardParts";
 import { blockedReason, commonFailure, count, poolTitle, publicationHint, type BoardWords, type Notice } from "./boardText";
 
 type Publishing = { unassigned: number | null; notLodging: number | null; stale: boolean; notify: boolean };
-type GenderOption = { value: string; label: string };
 
 const WORDS: BoardWords = { subject: "숙소", board: "배정판" };
 
@@ -1652,11 +1654,6 @@ function Filters({
   );
 }
 
-/** "301호 (2/4명)": 방 고르기 목록의 한 줄. */
-function roomOptionLabel(room: { name: string; memberCount: number; capacity: number | null }): string {
-  return `${room.name} (${room.memberCount}${room.capacity !== null ? `/${room.capacity}` : ""}명)`;
-}
-
 /** `link`: the name opens 신청 상세 (I6 #348); off on a pickable 미배정 card, where pressing the name picks the person. */
 function NamePill({ person, genderOptions, link = true }: { person: RoomParticipant; genderOptions: GenderOption[]; link?: boolean }) {
   return (
@@ -1729,14 +1726,6 @@ function PoolCard({
       {body}
     </label>
   );
-}
-
-/** Gender options for a room's split: every option someone chose plus the ones rooms already use. */
-function roomGenderOptions(board: RoomBoard): GenderOption[] {
-  const map = new Map<string, string>();
-  for (const person of board.participants) if (person.gender) map.set(person.gender.optionId, person.gender.label);
-  for (const room of board.rooms) if (room.gender && !map.has(room.gender.optionId)) map.set(room.gender.optionId, room.gender.label ?? room.gender.optionId);
-  return [...map.entries()].map(([value, label]) => ({ value, label }));
 }
 
 function readRoomFields(name: string, locationNote: string, capacity: string, gender: string): RoomFields | string {
