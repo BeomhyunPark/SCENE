@@ -3,10 +3,13 @@ import type { AttendanceSlot, BoardParticipant } from "../api/groups";
 import {
   EMPTY_FILTERS,
   NO_ANSWER,
+  cohortAverage,
   cohortSummary,
   filterOptions,
   matchesFilters,
+  isDefaultGroupName,
   nextGroupName,
+  renumberGroups,
   slotDays,
   slotHeadcount,
   slotRuns,
@@ -43,6 +46,20 @@ describe("group board view", () => {
     expect(cohortSummary(people)).toBe("98 1 · 99 1 · 00 1 · 01 1");
   });
 
+  it("averages 또래 as years, across the century, written like the 또래 label", () => {
+    const now = new Date("2027-01-22");
+    const cohorts = (...values: (string | null)[]) => values.map((cohort) => person({ cohort }));
+    // 97 and 01 are 1997 and 2001: 1999, not 49.
+    expect(cohortAverage(cohorts("97", "01"), now)).toBe("99.0");
+    expect(cohortAverage(cohorts("99", "00", "01", "01", "02"), now)).toBe("00.6");
+    expect(cohortAverage(cohorts("94", "95", "95"), now)).toBe("94.7");
+    expect(cohortAverage(cohorts("05"), now)).toBe("05.0");
+    // Not a year, or no answer: left out; nobody with a year gives null.
+    expect(cohortAverage(cohorts("97", "신입", null, "01"), now)).toBe("99.0");
+    expect(cohortAverage(cohorts("신입", null), now)).toBeNull();
+    expect(cohortAverage([], now)).toBeNull();
+  });
+
   it("orders 또래 by number and puts 응답 없음 last", () => {
     const people = [person({ cohort: "100" }), person({ cohort: "94" }), person({}), person({ cohort: "94" })];
     expect(filterOptions(people).cohort.map((option) => `${option.label}:${option.count}`)).toEqual([
@@ -64,17 +81,19 @@ describe("group board view", () => {
     expect(matchesFilters(person({ cohort: "94", groupId: "g" }), { ...EMPTY_FILTERS, assignment: "assigned", q: "94 김" })).toBe(true);
   });
 
-  it("suggests the smallest unused n조 name", () => {
-    const group = (name: string) => ({ groupId: name, name, sortOrder: 0, version: 0 });
+  it("numbers default names by board position and keeps the operator's own names (#1098)", () => {
+    const board = (...names: string[]) => names.map((name, i) => ({ groupId: `g${i}`, name, sortOrder: i, version: 0 }));
+    const names = (groups: { name: string }[]) => groups.map((group) => group.name);
     expect(nextGroupName([])).toBe("1조");
-    expect(nextGroupName([group("1조"), group("3조")])).toBe("2조");
-    expect(nextGroupName([group("찬양조")])).toBe("1조");
-    expect(nextGroupName([group("청년1팀"), group("1조")])).toBe("2조");
-    expect(nextGroupName([group("1조"), group("5조")])).toBe("2조");
-    // 15 groups, the 8th deleted: it is refilled first, then the end follows.
-    const fifteen = Array.from({ length: 15 }, (_, i) => group(`${i + 1}조`)).filter((g) => g.name !== "8조");
-    expect(nextGroupName(fifteen)).toBe("8조");
-    expect(nextGroupName([...fifteen, group("8조")])).toBe("16조");
+    expect(nextGroupName(board("1조", "찬양팀", "3조"))).toBe("4조");
+    // 3조 deleted: 4조 and 5조 move up.
+    expect(names(renumberGroups(board("1조", "2조", "4조", "5조")))).toEqual(["1조", "2조", "3조", "4조"]);
+    // 2조 and 3조 swapped: the names stay in place.
+    expect(names(renumberGroups(board("1조", "3조", "2조", "4조")))).toEqual(["1조", "2조", "3조", "4조"]);
+    expect(names(renumberGroups(board("1조", "찬양팀", "2조", "01조")))).toEqual(["1조", "찬양팀", "3조", "01조"]);
+    expect(renumberGroups(board("1조", "3조")).map((group) => group.version)).toEqual([0, 1]);
+    expect(["1조", "12조"].every(isDefaultGroupName)).toBe(true);
+    expect(["찬양팀", "청년1팀", "01조", "0조", "1 조"].some(isDefaultGroupName)).toBe(false);
   });
 });
 

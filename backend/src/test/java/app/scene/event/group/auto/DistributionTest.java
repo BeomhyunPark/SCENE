@@ -116,4 +116,101 @@ class DistributionTest {
     }
     return out;
   }
+
+  // DEC-125: pairs kept apart.
+
+  private static List<Distribution.Slot> emptySlots(int count) {
+    List<Distribution.Slot> slots = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      slots.add(new Distribution.Slot(new ArrayList<>()));
+    }
+    return slots;
+  }
+
+  @Test
+  void theRuleKeepsPairsApartBeforeEvenness() {
+    List<Person> people = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      people.add(new Person("P" + (i + 1), "남", "Y1", null, "FULL"));
+    }
+    // P1 with P2, P2 with P3, P1 with P3: three different groups. P4 must avoid group 0.
+    Distribution.Apart apart =
+        Distribution.Apart.of(
+            List.of(
+                new AssignModel.Apart("P1", "P2"),
+                new AssignModel.Apart("P2", "P3"),
+                new AssignModel.Apart("P1", "P3")),
+            List.of(new AssignModel.Away("P4", 1)));
+    Map<String, Integer> plan = Distribution.rule(emptySlots(3), people, apart);
+    assertThat(java.util.Set.of(plan.get("P1"), plan.get("P2"), plan.get("P3"))).hasSize(3);
+    assertThat(plan.get("P4")).isNotZero();
+    assertThat(apart.together(plan)).isZero();
+  }
+
+  @Test
+  void repairMovesPeopleOutOfAClashAndBalanceDoesNotMakeOne() {
+    List<Person> people = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      people.add(new Person("P" + (i + 1), i % 2 == 0 ? "남" : "여", null, null, "FULL"));
+    }
+    Distribution.Apart apart =
+        Distribution.Apart.of(
+            List.of(new AssignModel.Apart("P1", "P2"), new AssignModel.Apart("P3", "P4")),
+            List.of());
+    Map<String, Integer> lopsided = new HashMap<>();
+    for (Person person : people) {
+      lopsided.put(person.id(), 0);
+    }
+    assertThat(apart.together(lopsided)).isEqualTo(2);
+    List<Distribution.Slot> slots = emptySlots(2);
+    Map<String, Integer> repaired = Distribution.repair(slots, people, lopsided, apart);
+    assertThat(apart.together(repaired)).isZero();
+    Map<String, Integer> even = Distribution.balance(slots, people, repaired, apart);
+    assertThat(apart.together(even)).isZero();
+    long first = even.values().stream().filter(g -> g == 0).count();
+    assertThat(first).isEqualTo(3);
+  }
+
+  @Test
+  void aClashThatCannotBeAvoidedStaysAndIsCounted() {
+    // One group only: the pair has nowhere else to go.
+    List<Person> people =
+        List.of(
+            new Person("P1", "남", null, null, "FULL"), new Person("P2", "여", null, null, "FULL"));
+    Distribution.Apart apart =
+        Distribution.Apart.of(List.of(new AssignModel.Apart("P1", "P2")), List.of());
+    List<Distribution.Slot> slots = emptySlots(1);
+    Map<String, Integer> plan =
+        Distribution.balance(
+            slots,
+            people,
+            Distribution.repair(slots, people, Distribution.rule(slots, people, apart), apart),
+            apart);
+    assertThat(plan).containsEntry("P1", 0).containsEntry("P2", 0);
+    assertThat(apart.together(plan)).isEqualTo(1);
+  }
+
+  @Test
+  void aGroupLedByThePairIsNeverChosenNorMovedInto() {
+    List<Person> people = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      people.add(new Person("P" + (i + 1), "남", null, null, "FULL"));
+    }
+    // P1 must never be in group 0, even though group 0 is empty and the others are not.
+    Distribution.Apart apart =
+        Distribution.Apart.of(List.of(), List.of(), Map.of("P1", java.util.Set.of(0)));
+    List<Distribution.Slot> slots = emptySlots(2);
+    Map<String, Integer> plan = Distribution.rule(slots, people, apart);
+    assertThat(plan.get("P1")).isEqualTo(1);
+    Map<String, Integer> lopsided = new HashMap<>();
+    for (Person person : people) {
+      lopsided.put(person.id(), 1);
+    }
+    lopsided.put("P1", 0);
+    Map<String, Integer> fixed =
+        Distribution.balance(
+            slots, people, Distribution.repair(slots, people, lopsided, apart), apart);
+    assertThat(fixed.get("P1")).isEqualTo(1);
+    assertThat(fixed.values().stream().filter(g -> g == 0).count()).isEqualTo(3);
+  }
 }

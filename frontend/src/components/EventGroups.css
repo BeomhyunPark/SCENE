@@ -384,14 +384,9 @@
   font: var(--scene-caption-s);
 }
 
-.event-groups__card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 8px;
-  background: var(--color-bg-surface);
+/* 또래 줄: "평균 또래: 95.1 / 90 1 · 93 2", 평균이 없으면 "또래: 응답 없음 1". 항목("93 2", "응답 없음 1")은 중간에서 끊지 않고 항목 경계에서만 줄을 바꾼다. */
+.event-groups__card-dist-item {
+  white-space: nowrap;
 }
 
 .event-groups__rename {
@@ -426,7 +421,8 @@
    모든 조 카드에서 시작 x와 폭이 같고, 이름 칸은 남는 자리에서 말줄임된다(전체 이름은 이름 칸 title과 화면 읽기).
    줄은 subgrid라 줄의 테두리·안쪽 여백(왼쪽 5px, 오른쪽 9px)이 칸 경계를 밀지 않는다. */
 .event-groups__card {
-  --bar-col: 46%;
+  /* 막대 칸은 카드 폭의 46%, 카드가 넓으면 이름 칸을 160px까지만 두고 나머지를 막대에 준다(이름과 막대 사이가 벌어지지 않게). */
+  --bar-col: max(46%, calc(100% - 166px));
 }
 
 .event-groups__roster,
@@ -487,10 +483,17 @@
 }
 
 /* 조 카드 줄: 이름은 한 줄, 잘리지 않게. 기본 12px에 체크박스·손잡이 여백을 좁히고, 그래도 긴 이름만 글자를 줄인다. */
+/* 줄 왼쪽(체크박스·끌기·성별 점·조장 배지)은 같은 간격(6px)으로 세로 가운데에 맞춘다. */
+.event-groups__roster .event-groups__member-lead {
+  align-items: center;
+  gap: 6px;
+}
+
 .event-groups__roster .event-groups__member-lead input {
+  flex: none;
   width: 15px;
   height: 15px;
-  margin: 0 1px 0 2px;
+  margin: 0 0 0 2px;
 }
 
 .event-groups__roster .event-groups__grip {
@@ -498,7 +501,7 @@
 }
 
 .event-groups__roster .event-groups__member-lead .event-groups__role {
-  margin-right: 1px;
+  margin-right: 0;
 }
 
 .event-groups__roster .event-groups__pill-name {
@@ -1343,7 +1346,7 @@ body.event-groups--dragging {
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-border-default);
   border-radius: 8px;
   background: var(--color-bg-raised);
   box-shadow: 0 4px 16px var(--color-shadow-sticky);

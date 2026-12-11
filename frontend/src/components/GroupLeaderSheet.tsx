@@ -104,6 +104,8 @@ export function GroupLeaderSheet({
       (error) =>
         isApiError(error, "CONCURRENT_MODIFICATION")
           ? "다른 운영자가 이 조를 먼저 바꿨어요. 다시 골라 주세요."
+          : isApiError(error, "VALIDATION_FAILED") && problemReason(error) === "NOT_ALLOWED_TOGETHER"
+            ? "같은 조 피하기로 정한 두 사람이에요. 한 조의 조장·부조장으로 함께 정할 수 없어요."
           : isApiError(error, "CONFLICT")
             ? "그사이 조원이 바뀌었어요. 다시 골라 주세요."
             : "저장하지 못했어요.",

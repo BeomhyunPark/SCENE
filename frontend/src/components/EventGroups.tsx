@@ -44,7 +44,8 @@ import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { ApplicantDetailLink, ApplicantLink } from "./ApplicantLink";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExpandIcon, LeaderIcon, PlusIcon } from "./Icon";
-import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
+import { LeadingIconButton } from "./IconButton";
+import { RowMenu } from "./RowMenu";
 import { useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
 import { ButtonGroup } from "./ButtonGroup";
@@ -58,11 +59,13 @@ import {
   ATTENDANCE_LABEL,
   EMPTY_FILTERS,
   attendanceCounts,
-  cohortSummary,
-  filterOptions,
+  cohortAverage,
+  cohortItems,
+    filterOptions,
   genderSummary,
   groupName,
   hasAnswerFilter,
+  isDefaultGroupName,
   matchesAnswers,
   matchesFilters,
   membersOf,
@@ -75,6 +78,8 @@ import { applyPlan, draggedPeople, planDrop, planGroupOrder, stepPlan, type Drop
 import { GroupRosterSwitch } from "./GroupRosterSwitch";
 import { useGroupsView, type GroupsView } from "./groupsView";
 import { GroupAutoAssign } from "./GroupAutoAssign";
+import { GroupSeparations } from "./GroupSeparations";
+import { SeparationGroupChip, SeparationMark, SeparationWarningsProvider } from "./GroupSeparationWarnings";
 import { GroupLeaderSheet } from "./GroupLeaderSheet";
 import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
 import { autoAssignGroups, autoAssignMessage, leadersReady } from "../api/groupAutoAssign";
@@ -153,16 +158,18 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
     >
       <div className="event-groups">
         {board.data ? (
-          <Board
-            eventId={eventId}
-            context={context}
-            board={board.data}
-            fetching={board.isFetching}
-            mayWrite={mayWrite}
-            mayUpdateEvent={mayUpdateEvent}
-            mayReadContact={mayReadContact}
-            permissionsPending={permissions.isPending && Boolean(me.data?.userId)}
-          />
+          <SeparationWarningsProvider eventId={eventId} board={board.data}>
+            <Board
+              eventId={eventId}
+              context={context}
+              board={board.data}
+              fetching={board.isFetching}
+              mayWrite={mayWrite}
+              mayUpdateEvent={mayUpdateEvent}
+              mayReadContact={mayReadContact}
+              permissionsPending={permissions.isPending && Boolean(me.data?.userId)}
+            />
+          </SeparationWarningsProvider>
         ) : (
           <>
             <PageHead context={context} chip={null} primary={null} />
@@ -498,12 +505,13 @@ function Board({
     let stale = false;
     void write(
       async () => {
-        await renameGroup(eventId, group.groupId, trimmed, group.version).catch((error: unknown) => {
+        const result = await renameGroup(eventId, group.groupId, trimmed, group.version).catch((error: unknown) => {
           stale = isApiError(error, "CONCURRENT_MODIFICATION");
           throw error;
         });
         setRenaming(null);
-        return trimmed === group.name ? null : `이름을 ${withJosa(trimmed, "으로/로")} 바꿨어요.`;
+        // Any "N조" comes back as the group's own position number (#1098), so the notice shows the saved name.
+        return result.group.name === group.name ? null : `이름을 ${withJosa(result.group.name, "으로/로")} 바꿨어요.`;
       },
       (error) =>
         isApiError(error, "CONFLICT")
@@ -815,7 +823,7 @@ function Board({
                 <LeadingIconButton type="button" icon={<LeaderIcon />} disabled={busy} onClick={() => setLeaderSheet(true)}>
                   조장 정하기
                 </LeadingIconButton>
-                {/* 조 추가는 다음 번호 조를 바로 만든다. 이름은 조 메뉴의 이름 바꾸기로 고친다 (#890). */}
+                {/* 조 추가는 맨 뒤 자리 번호의 조를 바로 만든다. 이름은 조 메뉴의 이름 바꾸기로 고친다 (#890, #1098). */}
                 <LeadingIconButton type="button" icon={<PlusIcon />} aria-label="조 추가" disabled={busy} onClick={create}>
                   조 추가
                 </LeadingIconButton>
@@ -969,6 +977,8 @@ function Board({
               eventId={eventId}
             />
           ) : null}
+          {/* 같은 조 피하기 (DEC-125): nothing at all unless the operator holds GROUP_SEPARATION_MANAGE. */}
+          <GroupSeparations eventId={eventId} board={board} />
           <Filters filters={filters} options={options} onChange={setFilters} />
           {pool.length === 0 ? (
             <p className="event-groups__muted">{poolEmpty(filters, people.length)}</p>
@@ -1117,9 +1127,19 @@ function Board({
           <p>
             {(() => {
               const count = people.filter((person) => person.groupId === deleting.groupId).length;
-              return count > 0 ? `조원 ${count}명은 미배정이 되고 조장·부조장 표시도 풀려요.` : "조원이 없는 조예요.";
-            })()}{" "}
-            이미 공개한 편성은 다시 공개하기 전까지 그대로 보여요.
+              const at = board.groups.findIndex((group) => group.groupId === deleting.groupId);
+              // Later "N조" groups move up a number (#1098); groups with their own names keep them.
+              const pulled = board.groups.slice(at + 1).some((group) => isDefaultGroupName(group.name));
+              return sentenceLines(
+                [
+                  count > 0 ? `조원 ${count}명은 미배정이 되고 조장·부조장 표시도 풀려요.` : "조원이 없는 조예요.",
+                  pulled ? "뒤의 조는 번호가 하나씩 당겨져요." : "",
+                  "이미 공개한 편성은 다시 공개하기 전까지 그대로 보여요.",
+                ]
+                  .filter(Boolean)
+                  .join(" "),
+              );
+            })()}
           </p>
         </ConfirmDialog>
       ) : null}
@@ -1278,7 +1298,17 @@ function NamePill({
 
 /** 조장 · 부조장 (DEC-112): a fixed badge, set only in 조장 정하기. Nothing for other members. */
 /** `compact` (조 카드 줄): one letter, 장 or 부, so the name keeps its room; the whole word stays for screen readers and the tooltip. */
-function RoleBadge({ person, compact = false }: { person: BoardParticipant; compact?: boolean }) {
+/** The role badge, then the holder-only 같은 조 피하기 mark (DEC-125), which renders nothing for anyone else. */
+function RoleBadge(props: { person: BoardParticipant; compact?: boolean }) {
+  return (
+    <>
+      <Role {...props} />
+      <SeparationMark participantId={props.person.participantId} />
+    </>
+  );
+}
+
+function Role({ person, compact = false }: { person: BoardParticipant; compact?: boolean }) {
   if (!person.leader && !person.deputy) return null;
   const word = person.leader ? "조장" : "부조장";
   const className = `event-groups__role${person.leader ? " event-groups__role--leader" : ""}${compact ? " event-groups__role--compact" : ""}`;
@@ -1449,6 +1479,7 @@ function GroupDetailDialog({
   return (
     <ConfirmDialog title={group.name} dismiss="닫기" onClose={onClose} scroll portrait>
       <div className="event-groups__detail">
+        <SeparationGroupChip groupId={group.groupId} />
         <p className="event-groups__card-gender">{[`${members.length}명`, gender].filter(Boolean).join(" · ")}</p>
         {attendance.length > 0 ? (
           <div className="event-groups__card-pills">
@@ -1552,6 +1583,7 @@ function OverviewCard({
         <h3 id={headingId} className="event-groups__overview-title">
           {group.name}
         </h3>
+        <SeparationGroupChip groupId={group.groupId} />
         <span className="event-groups__overview-size">{[`${members.length}명`, gender].filter(Boolean).join(" · ")}</span>
       </header>
       {shown.length > 0 ? (
@@ -1853,9 +1885,9 @@ function GroupCard({
   onStep: (person: BoardParticipant, by: -1 | 1) => void;
 }) {
   const [draft, setDraft] = useState(group.name);
-  const [menuOpen, setMenuOpen] = useState(false);
   const gender = genderSummary(members, genderOrder);
-  const cohort = cohortSummary(members);
+  const cohort = cohortItems(members);
+  const cohortMean = cohortAverage(members);
   const attendance = attendanceCounts(members);
   const headingId = `group-${group.groupId}`;
   const peopleDrag = drag?.kind === "people";
@@ -1893,6 +1925,7 @@ function GroupCard({
           <h3 id={headingId} className="event-groups__card-title">
             {group.name}
           </h3>
+          <SeparationGroupChip groupId={group.groupId} />
           <button
             type="button"
             className="event-groups__menu-button event-groups__expand-button"
@@ -1903,28 +1936,46 @@ function GroupCard({
             <ExpandIcon />
           </button>
           {editable && !renaming ? (
-            <button
-              type="button"
-              className="event-groups__menu-button event-groups__menu-button--more"
-              aria-label={`${group.name} 조 메뉴`}
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              •••
-            </button>
+            <RowMenu
+              label={`${group.name} 조 메뉴`}
+              trigger={{ className: "event-groups__menu-button event-groups__menu-button--more", content: "•••", labelled: true, align: "end" }}
+              items={[
+                {
+                  label: "이름 바꾸기",
+                  disabled: busy,
+                  onSelect: () => {
+                    setDraft(group.name);
+                    onRenameStart();
+                  },
+                },
+                { label: "앞으로 옮기기", disabled: busy || first, onSelect: () => onShift(-1) },
+                { label: "뒤로 옮기기", disabled: busy || last, onSelect: () => onShift(1) },
+                { label: "삭제", danger: true, disabled: busy, onSelect: onDelete },
+              ]}
+            />
           ) : null}
         </div>
         {/* 한 줄 요약: 인원 · 성별, 그 아래 참석 칩과 또래. 카드 머리 높이를 줄여 조원이 먼저 보이게 한다. */}
         <p className="event-groups__card-gender">{[`${members.length}명`, gender].filter(Boolean).join(" · ")}</p>
-        {attendance.length > 0 || cohort ? (
+        {attendance.length > 0 ? (
           <div className="event-groups__card-pills">
             {attendance.map((item) => (
               <span key={item.value} className={`event-groups__pill event-groups__pill--${item.value.toLowerCase()}`}>
                 {item.label} {item.count}
               </span>
             ))}
-            {cohort ? <span className="event-groups__card-dist">또래 {cohort}</span> : null}
           </div>
+        ) : null}
+        {cohort.length > 0 ? (
+          <p className="event-groups__card-dist">
+            <span className="event-groups__card-dist-item">{cohortMean ? `평균 또래: ${cohortMean} /` : "또래:"}</span>{" "}
+            {cohort.map((item, index) => (
+              <span key={item}>
+                {index > 0 ? " · " : null}
+                <span className="event-groups__card-dist-item">{item}</span>
+              </span>
+            ))}
+          </p>
         ) : null}
         {renaming ? (
           <form
@@ -1955,41 +2006,6 @@ function GroupCard({
               취소
             </Button>
           </form>
-        ) : null}
-        {editable && menuOpen && !renaming ? (
-          <div className="event-groups__card-actions" role="group" aria-label={`${group.name} 조 관리`}>
-            <Button
-              type="button"
-              variant="tertiary"
-              size={32}
-              disabled={busy}
-              onClick={() => {
-                setDraft(group.name);
-                setMenuOpen(false);
-                onRenameStart();
-              }}
-              aria-label={`${group.name} 이름 바꾸기`}
-            >
-              이름
-            </Button>
-            <Button
-              type="button"
-              variant="danger-text"
-              size={32}
-              disabled={busy}
-              onClick={() => {
-                setMenuOpen(false);
-                onDelete();
-              }}
-              aria-label={`${group.name} 지우기`}
-            >
-              삭제
-            </Button>
-            <IconButtonGroup label={`${group.name} 순서`} end>
-              <IconButton variant="tertiary" label={`${group.name} 앞으로`} icon={<ChevronLeftIcon />} disabled={busy || first} onClick={() => onShift(-1)} />
-              <IconButton variant="tertiary" label={`${group.name} 뒤로`} icon={<ChevronRightIcon />} disabled={busy || last} onClick={() => onShift(1)} />
-            </IconButtonGroup>
-          </div>
         ) : null}
       </header>
       {members.length === 0 ? (

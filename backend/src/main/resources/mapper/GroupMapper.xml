@@ -85,6 +85,13 @@
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{groupId}
   </update>
 
+  <!-- Renumbering parks a group under its own id first so the per-event name key never sees two
+       groups with one name in the middle of a swap (#1100). The version moves on the final name. -->
+  <update id="parkGroupName">
+    UPDATE groups SET name = '#' || id::text
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{groupId}
+  </update>
+
   <update id="bumpGroupVersion">
     UPDATE groups SET version = version + 1, updated_at = #{at}
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{groupId}

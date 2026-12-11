@@ -63,9 +63,11 @@ const KNOWN_KEYS = [
   "FORM_WRITE", "APPLICATION_READ", "APPLICATION_MANAGE", "TASK_WRITE", "SCHEDULE_WRITE", "NOTICE_WRITE",
   "FINANCE_READ", "FINANCE_WRITE", "GROUP_WRITE", "ROOM_WRITE", "RIDE_WRITE", "CLASS_WRITE", "CHECKIN_WRITE",
   "MISSION_WRITE", "GUARDIAN_WRITE", "GUARDIAN_CONTACT_READ", "PRIVACY_LOG_READ", "AUDIT_LOG_READ",
-  "DATA_EXPORT", "EVENT_READ", "EVENT_LIFECYCLE", "EVENT_USER_MANAGE",
+  "DATA_EXPORT", "EVENT_READ", "EVENT_LIFECYCLE", "EVENT_USER_MANAGE", "GROUP_SEPARATION_MANAGE",
 ];
 const OWNER_ONLY = ["EVENT_LIFECYCLE", "EVENT_USER_MANAGE"];
+/** DEC-125: OWNER by default; anyone else only by the OWNER's GRANT (Permission.grantOnly()). */
+const GRANT_ONLY = ["GROUP_SEPARATION_MANAGE"];
 
 export function resetTaskStore(): void {
   operators = seedOperators();
@@ -737,9 +739,9 @@ function hasKey(row: OperatorRow, key: string): boolean {
 
 function defaultsFor(role: Role): string[] {
   // Mirrors the server RoleDefaults (DEC-079 Follow-up 2026-11-20). OWNER has every event key.
-  // MANAGER has every key but the OWNER-only ones. STAFF reads and checks in (DEC-071).
+  // MANAGER has every key but the OWNER-only and grant-only ones (DEC-125). STAFF reads and checks in (DEC-071).
   if (role === "OWNER") return [...KNOWN_KEYS].sort();
-  if (role === "MANAGER") return KNOWN_KEYS.filter((key) => !OWNER_ONLY.includes(key)).sort();
+  if (role === "MANAGER") return KNOWN_KEYS.filter((key) => !OWNER_ONLY.includes(key) && !GRANT_ONLY.includes(key)).sort();
   return ["CHECKIN_WRITE", "EVENT_READ"];
 }
 

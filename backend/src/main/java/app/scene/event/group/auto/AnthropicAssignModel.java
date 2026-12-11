@@ -44,6 +44,9 @@ class AnthropicAssignModel implements AssignModel {
       - 조마다 남녀 비율을 고르게 한다.
       - 같은 또래가 한 조에 몰리지 않게 섞는다. 조장과 같은 또래도 그 조에 몰리지 않게 한다.
       - 새가족과 일부·예배만 참석하는 사람은 여러 조에 나눈다.
+      - <apart>가 있으면 한 줄 "번호 번호"의 두 사람은 같은 조에 넣지 않는다.
+      - <away>가 있으면 한 줄 "번호 조번호"의 사람은 그 조에 넣지 않는다.
+      - <apart>·<away>는 다른 모든 균형보다 먼저 지킨다.
 
       groups: 조마다 group(조 번호)과 people(그 조에 넣을 임시 번호 목록). 조장은 넣지 않는다.
       """;
@@ -119,7 +122,22 @@ class AnthropicAssignModel implements AssignModel {
     for (Person person : request.people()) {
       out.append(person.id()).append(' ').append(attributes(person)).append('\n');
     }
-    return out.append("</people>").toString();
+    out.append("</people>");
+    if (!request.apart().isEmpty()) {
+      out.append("\n<apart>\n");
+      for (AssignModel.Apart pair : request.apart()) {
+        out.append(pair.first()).append(' ').append(pair.second()).append('\n');
+      }
+      out.append("</apart>");
+    }
+    if (!request.away().isEmpty()) {
+      out.append("\n<away>\n");
+      for (AssignModel.Away away : request.away()) {
+        out.append(away.person()).append(' ').append(away.group()).append('\n');
+      }
+      out.append("</away>");
+    }
+    return out.toString();
   }
 
   private static String attributes(Person person) {

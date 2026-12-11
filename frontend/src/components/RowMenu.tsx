@@ -5,6 +5,7 @@ export type RowMenuItem = {
   label: string;
   onSelect: () => void;
   danger?: boolean;
+  disabled?: boolean;
 };
 
 /**
@@ -23,14 +24,21 @@ export function RowMenu({
   items: RowMenuItem[];
   disabled?: boolean;
   /** A trigger other than "⋯" (the 명찰 편집기's 참가자 정보 tile); the menu then opens under its left edge. */
-  trigger?: { className: string; content: ReactNode };
+  trigger?: {
+    className: string;
+    content: ReactNode;
+    /** The content is an icon or dots, so `label` names the button (a text trigger names itself). */
+    labelled?: boolean;
+    /** "end" opens the menu under the trigger's right edge. */
+    align?: "end";
+  };
 }) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const buttonsIn = () => [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
+  const buttonsIn = () => [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
 
   useEffect(() => {
     if (!open) return;
@@ -75,6 +83,7 @@ export function RowMenu({
         type="button"
         role="menuitem"
         tabIndex={-1}
+        disabled={item.disabled}
         className={item.danger ? "row-menu__item row-menu__item--danger scene-press scene-press--row scene-press--inset" : "row-menu__item scene-press scene-press--row scene-press--inset"}
         onClick={() => {
           close();
@@ -91,7 +100,7 @@ export function RowMenu({
         ref={triggerRef}
         type="button"
         className={trigger ? trigger.className : "row-menu__trigger scene-press scene-press--quiet"}
-        aria-label={trigger ? undefined : label}
+        aria-label={trigger && !trigger.labelled ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -115,7 +124,7 @@ export function RowMenu({
         )}
       </button>
       {open ? (
-        <div ref={menuRef} id={menuId} className={trigger ? "row-menu__menu row-menu__menu--start" : "row-menu__menu"} role="menu" aria-label={label} onKeyDown={onMenuKey}>
+        <div ref={menuRef} id={menuId} className={!trigger ? "row-menu__menu" : trigger.align === "end" ? "row-menu__menu row-menu__menu--compact" : "row-menu__menu row-menu__menu--start"} role="menu" aria-label={label} onKeyDown={onMenuKey}>
           {plain.map(render)}
           {plain.length > 0 && danger.length > 0 ? <div className="row-menu__divider" role="separator" /> : null}
           {danger.map(render)}
