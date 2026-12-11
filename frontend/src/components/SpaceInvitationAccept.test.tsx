@@ -250,7 +250,7 @@ describe("space invitation from the members page to events", () => {
 
     // A new MEMBER operates no event yet and does not create one (DEC-077): the list says an admin adds them.
     expect(await screen.findByRole("heading", { name: "아직 운영하는 행사가 없어요" }, { timeout: 4000 })).toBeInTheDocument();
-    expect(screen.getByText("관리자가 만든 행사에 운영자로 추가되면 여기에 보여요.")).toBeInTheDocument();
+    expect(screen.getByText("관리자가 만든 행사에 운영 멤버로 추가되면 여기에 보여요.")).toBeInTheDocument();
     expect(screen.queryByText("Local event")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "첫 행사 만들기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "새 행사" })).not.toBeInTheDocument();

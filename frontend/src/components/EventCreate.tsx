@@ -64,7 +64,7 @@ export function EventCreate() {
       <OperatorStatus
         title="새 행사 만들기"
         spaceName={spaces.space.name}
-        message="행사는 조직 관리자가 만들어요. 관리자가 만든 행사에 운영자로 추가되면 행사 목록에 보여요."
+        message="행사는 조직 관리자가 만들어요. 관리자가 만든 행사에 운영 멤버로 추가되면 행사 목록에 보여요."
         leading={<BackLink to="/events" label="행사 목록" />}
       />
     );

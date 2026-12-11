@@ -412,8 +412,7 @@
   min-width: 0;
 }
 
-.event-home__member-sub,
-.event-home__member-main .operator-permissions__summary {
+.event-home__member-sub {
   overflow-wrap: anywhere;
   flex: none;
   order: 0;
@@ -438,6 +437,75 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-left: auto;
+}
+
+/* Event member rows (#1111): fixed columns, so 권한, 역할 and the "⋯" menu sit at the same x on every
+   row, the OWNER row's empty menu slot included, and every row is one line of the same height. */
+.event-home__operator-rows .event-home__member {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px;
+  align-items: center;
+  column-gap: 16px;
+}
+
+.event-home__operator-rows--manage .event-home__member {
+  grid-template-columns: minmax(0, 1fr) 128px 72px var(--scene-control-height);
+}
+
+.event-home__operator-rows .event-home__member-role {
+  min-width: 0;
+}
+
+.event-home__operator-rows .event-home__member-menu-space {
+  width: var(--scene-control-height);
+}
+
+.event-home__operator-rows .event-home__member-name-line {
+  flex-wrap: nowrap;
+}
+
+.event-home__operator-rows .operator-permissions__summary {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-home__operator-rows .operator-permissions__adjusted {
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}
+
+/* On a phone the name keeps the width it needs and 권한 moves under it, the same on every row. */
+@media (max-width: 560px) {
+  .event-home__operator-rows--manage .event-home__member {
+    grid-template-areas:
+      "main role menu"
+      "permission role menu";
+    grid-template-columns: minmax(0, 1fr) 64px var(--scene-control-height);
+    /* Fixed line heights, so a Latin and a Hangul name give the same row height. */
+    grid-template-rows: 24px 20px;
+    row-gap: 2px;
+  }
+
+  .event-home__operator-rows--manage .event-home__member-main {
+    grid-area: main;
+  }
+
+  .event-home__operator-rows--manage .operator-permissions__summary {
+    grid-area: permission;
+    font: var(--scene-caption-m);
+  }
+
+  .event-home__operator-rows--manage .event-home__member-role {
+    grid-area: role;
+  }
+
+  .event-home__operator-rows--manage .row-menu,
+  .event-home__operator-rows--manage .event-home__member-menu-space {
+    grid-area: menu;
+  }
 }
 
 .event-home__head-action {

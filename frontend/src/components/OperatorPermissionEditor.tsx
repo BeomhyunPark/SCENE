@@ -10,9 +10,10 @@ import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { operatorRoleLabel } from "./eventFormat";
 import {
   PERMISSION_GROUPS,
+  ROLE_PERMISSION_LABEL,
   ROLE_SUMMARY,
+  isAdjusted,
   isOn,
-  overrideSummary,
   sameOverrides,
   sourceLabel,
   sourceOf,
@@ -31,11 +32,21 @@ function useOperatorPermissions(eventId: string, userId: string, enabled: boolea
   });
 }
 
-/** Row line: role default only, or how many listed keys were added or removed for this person. */
-export function PermissionSummary({ eventId, userId }: { eventId: string; userId: string }) {
-  const permissions = useOperatorPermissions(eventId, userId, true);
-  if (!permissions.data) return null;
-  return <span className="operator-permissions__summary">{overrideSummary(permissions.data)}</span>;
+/**
+ * 권한 column of a member row (#1111): what the role can do in a word or two, and a small "· 조정됨"
+ * when the person has a personal grant or revoke. How many and which ones stay in the editor.
+ */
+export function PermissionSummary({ eventId, userId, role }: { eventId: string; userId: string; role: string }) {
+  const label = role in ROLE_PERMISSION_LABEL ? ROLE_PERMISSION_LABEL[role as keyof typeof ROLE_PERMISSION_LABEL] : "";
+  // An OWNER has every permission and no overrides, so their row asks the server nothing.
+  const permissions = useOperatorPermissions(eventId, userId, role !== "OWNER");
+  const adjusted = permissions.data ? isAdjusted(permissions.data) : false;
+  return (
+    <span className="operator-permissions__summary">
+      {label}
+      {adjusted ? <span className="operator-permissions__adjusted"> · 조정됨</span> : null}
+    </span>
+  );
 }
 
 /**
@@ -70,7 +81,7 @@ export function OperatorPermissionDialog({
     },
     onError: (caught) => {
       if (isApiError(caught, "EVENT_ARCHIVED")) setAlert("보관된 행사에서는 권한을 넓힐 수 없어요. 끄기만 할 수 있어요.");
-      else if (isApiError(caught, "RESOURCE_NOT_FOUND")) setAlert(`${target.displayName}님은 이미 이 행사의 운영자가 아니에요.`);
+      else if (isApiError(caught, "RESOURCE_NOT_FOUND")) setAlert(`${target.displayName}님은 이미 이 행사의 운영 멤버가 아니에요.`);
       else if (isApiError(caught, "FORBIDDEN") || isApiError(caught, "NOT_A_MEMBER"))
         setAlert("권한을 바꿀 권한이 없어요. 행사 Owner만 바꿀 수 있어요.");
       else if (
@@ -169,7 +180,7 @@ export function OperatorPermissionDialog({
             </fieldset>
           ))}
           <p className="operator-permissions__fixed">
-            {sentenceLines("행사 보기는 항상 켜져 있어요. 행사 상태 바꾸기와 운영자 관리는 행사 Owner만 해요.")}
+            {sentenceLines("행사 보기는 항상 켜져 있어요. 행사 상태 바꾸기와 운영 멤버 관리는 행사 Owner만 해요.")}
           </p>
         </div>
       ) : null}
