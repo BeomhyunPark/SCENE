@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -20,6 +21,10 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * DEC-060 leave with DEC-063 blocks. One code is returned, in the order handover, last owner, held
  * owner role, then open responsibility. A block changes no access.
+ *
+ * <p>DEC-124: open responsibility only counts on events the person stops seeing. A kept event keeps
+ * its operator row and task assignments, so its open tasks do not block. The preview has no choice
+ * yet, so it counts only events that cannot be kept (Owner or accepted handover).
  *
  * <p>DEC-123: when no one else is an active member, none of those blocks apply. The person may
  * leave unless an event is running ({@code ACTIVE_EVENT}), and the space is deleted with everything
@@ -77,7 +82,8 @@ public class MembershipLeaveService {
     if (spaceDeletion.soleMember(spaceId, userId)) {
       return spaceDeletion.activeEvents(spaceId).isEmpty() ? null : ErrorCode.ACTIVE_EVENT;
     }
-    return firstBlock(spaceId, userId, eventUsers.findOperated(spaceId, userId));
+    List<OperatedEvent> events = eventUsers.findOperated(spaceId, userId);
+    return firstBlock(spaceId, userId, events, event -> !keepable(event));
   }
 
   /** True when leaving now would delete the space (DEC-123). No lock. */
@@ -116,7 +122,10 @@ public class MembershipLeaveService {
       return;
     }
     List<OperatedEvent> events = eventUsers.findOperated(spaceId, userId);
-    ErrorCode block = firstBlock(spaceId, userId, events);
+    Set<UUID> kept = keepEventIds == null ? Set.of() : new HashSet<>(keepEventIds);
+    ErrorCode block =
+        firstBlock(
+            spaceId, userId, events, event -> !keepable(event) || !kept.contains(event.eventId()));
     if (block != null) {
       throw new SceneException(block);
     }
@@ -136,7 +145,7 @@ public class MembershipLeaveService {
       }
     }
     for (OperatedEvent event : events) {
-      if ((event.owner() || event.handoverAccepted()) && keepEventIds.contains(event.eventId())) {
+      if (!keepable(event) && keepEventIds.contains(event.eventId())) {
         throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "keepEventIds"));
       }
     }
@@ -221,7 +230,17 @@ public class MembershipLeaveService {
         spaceId, eventId, actorUserId, action, json.writeValueAsString(detail), occurredAt);
   }
 
-  private ErrorCode firstBlock(UUID spaceId, UUID userId, List<OperatedEvent> events) {
+  /** An Owner event or one with an accepted handover cannot stay after the leave. */
+  private static boolean keepable(OperatedEvent event) {
+    return !event.owner() && !event.handoverAccepted();
+  }
+
+  /**
+   * {@code stops} tells which events the person stops seeing; only their open tasks are {@code
+   * RESPONSIBILITY}. The keep list itself is checked after the blocks.
+   */
+  private ErrorCode firstBlock(
+      UUID spaceId, UUID userId, List<OperatedEvent> events, Predicate<OperatedEvent> stops) {
     if (transfers.countPendingFrom(spaceId, userId) > 0) {
       return ErrorCode.HANDOVER_NOT_ACCEPTED;
     }
@@ -241,7 +260,7 @@ public class MembershipLeaveService {
       }
     }
     for (OperatedEvent event : events) {
-      if (event.openTasks() > 0) {
+      if (event.openTasks() > 0 && stops.test(event)) {
         return ErrorCode.RESPONSIBILITY;
       }
     }

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { BackLink } from "./BackLink";
@@ -20,7 +20,7 @@ import {
 } from "../api/schedule";
 import { Button } from "./Button";
 import { PasteIcon, PlusIcon } from "./Icon";
-import { SegmentedControl } from "./SegmentedControl";
+import { SegmentedControl, type SegmentedOption } from "./SegmentedControl";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt } from "./eventFormat";
@@ -28,13 +28,14 @@ import { OperatorShell } from "./OperatorShell";
 import { categoryLabel, commonFailure, countsLine, itemTime, publishedText, useScheduleBoard, useSchedulePasteAvailable, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import { initialDay, scheduleNowNext } from "./participant/scheduleNow";
 import { draftAfterPublish, withDraftOutcome, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
-import { Timetable, type TimetableColumn } from "./Timetable";
+import { Timetable, type PickedSpot, type TimetableColumn } from "./Timetable";
 import { useWideTimetable } from "./useWideTimetable";
 import { clockOf, DAY_MINUTES, isPast, nowLineMinute, nowOnDay, zonedClock } from "./timetable";
 import { useMinuteClock } from "./useMinuteClock";
 import "./EventGroups.css";
 import "./EventSchedule.css";
 import { RetryButton } from "./RetryButton";
+import { ScheduleItemPopover, type ItemRequest } from "./ScheduleItemPopover";
 import { sentenceLines } from "./sentenceLines";
 
 export type ScheduleNotice = { tone: "success" | "info" | "error"; text: string };
@@ -43,7 +44,7 @@ export type ScheduleNotice = { tone: "success" | "info" | "error"; text: string 
  * 일정표 (C4, DEC-081, #466). A timetable: hour labels on the left and each item as long as it lasts. On an
  * event day a line marks the current time (event time zone) with 지금·다음 on the items, and finished
  * items go quiet. Phones show one day under day tabs; wide screens show every day side by side. One 공개
- * button for the whole board. Each item opens its editor, where "저장하고 바로 공개" is one
+ * button for the whole board. Each item opens in a popover (#1113), where "저장하고 바로 공개" is one
  * request. The board is the working copy; participants see only what is published.
  */
 export function EventSchedule() {
@@ -143,6 +144,45 @@ function saveAllDays(eventId: string, all: boolean) {
   }
 }
 
+/**
+ * 누구의 일정표 (#1112): what each person actually sees. 참가자 sees ALL items (the participant 일정 tab),
+ * 조장 also LEADERS; 운영진 sees everything with their own STAFF items strong and the rest quiet.
+ */
+type AudienceView = "all" | "staff" | "participant" | "leader";
+const AUDIENCE_VIEWS: SegmentedOption<AudienceView>[] = [
+  { value: "all", label: "전체" },
+  { value: "staff", label: "운영진" },
+  { value: "participant", label: "참가자" },
+  { value: "leader", label: "조장" },
+];
+/** Whether the item is on the timetable in this view. */
+function shownIn(view: AudienceView, item: ScheduleItem): boolean {
+  if (view === "participant") return item.audience === "ALL";
+  if (view === "leader") return item.audience !== "STAFF";
+  return true;
+}
+/** Whether the item counts in this view's numbers: 운영진 counts only its own items. */
+function countedIn(view: AudienceView, item: ScheduleItem): boolean {
+  return view === "staff" ? item.audience === "STAFF" : shownIn(view, item);
+}
+const audienceKey = (eventId: string) => `scene.schedule.audience.${eventId}`;
+function readAudience(eventId: string): AudienceView {
+  try {
+    const saved = sessionStorage.getItem(audienceKey(eventId));
+    return AUDIENCE_VIEWS.find((option) => option.value === saved)?.value ?? "all";
+  } catch {
+    return "all";
+  }
+}
+function saveAudience(eventId: string, view: AudienceView) {
+  try {
+    if (view === "all") sessionStorage.removeItem(audienceKey(eventId));
+    else sessionStorage.setItem(audienceKey(eventId), view);
+  } catch {
+    // Storage can be blocked; the view then just resets on return.
+  }
+}
+
 function Board({ eventId, context, board, fetching }: { eventId: string; context: string; board: ScheduleBoard; fetching: boolean }) {
   const eventHref = `/events/${eventId}`;
   const location = useLocation();
@@ -159,12 +199,16 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   const [publishing, setPublishing] = useState<Publishing | null>(null);
   const [busy, setBusy] = useState(false);
   const [outside, setOutside] = useState<string[]>([]);
+  // 일정 추가·고치기 open a popover on the board (#1113); /schedule/new and /schedule/:itemId stay for
+  // 자세히 쓰기 and links from elsewhere.
+  const [opened, setOpened] = useState<ItemRequest | null>(null);
 
   const now = useMinuteClock();
   const wideScreen = useWideTimetable();
   // 행사 전체 / 하루 보기 (SCENE 시간표 frame 172:3): every day side by side on wide screens, or one day.
   // Remembered per event for this tab, so coming back from 일정 추가·고치기 keeps the picked view.
   const [allDays, setAllDays] = useState(() => readAllDays(eventId));
+  const [audience, setAudience] = useState(() => readAudience(eventId));
   const wide = wideScreen && allDays && board.days.length > 1;
   const inPeriod = board.items.filter((item) => !item.outOfPeriod);
   const nowNext = scheduleNowNext(inPeriod, now, board.days);
@@ -173,7 +217,9 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   const wanted = Number(params.get("day"));
   // Opens on the day of what is running now (an overnight item keeps yesterday), else today, else day 1.
   const day = board.days.some((entry) => entry.day === wanted) ? wanted : (nowItem?.day ?? initialDay(board.days, now, board.timeZone) ?? 1);
-  const dayItems = inPeriod.filter((item) => item.day === day);
+  // 지금·다음 stay with the whole board; the view only decides what is drawn and counted.
+  const shown = inPeriod.filter((item) => shownIn(audience, item));
+  const dayItems = shown.filter((item) => item.day === day);
   // 오늘 (the calendar frames' Today): back to today's day and the current-time line, while the event is on.
   const todayDay = nowItem?.day ?? board.days.find((entry) => entry.date === zonedClock(now, board.timeZone).date)?.day ?? null;
   const [jumps, setJumps] = useState(0);
@@ -184,7 +230,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   }
   // A block dropped on a new time or day (#1114) stays there while it saves; a failure puts it back.
   const [moved, setMoved] = useState<ScheduleItem | null>(null);
-  const timetableItems = moved ? inPeriod.map((item) => (item.itemId === moved.itemId ? moved : item)) : inPeriod;
+  const timetableItems = moved ? shown.map((item) => (item.itemId === moved.itemId ? moved : item)) : shown;
   const outOfPeriod = board.items.filter((item) => item.outOfPeriod || outside.includes(item.itemId));
   const { pendingChanges, lastPublishedAt, lastPublishedByDisplayName } = board.publication;
   const pendingCount = pendingChanges.added + pendingChanges.changed + pendingChanges.removed;
@@ -262,7 +308,6 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
     }
   }
 
-  const addHref = `${eventHref}/schedule/new?day=${day}`;
   return (
     <>
       <Head
@@ -270,12 +315,17 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
         actions={
           editable && !noPeriod ? (
             <>
-              <Link className="scene-button scene-button--secondary scene-button--size-40 event-schedule__add" to={addHref}>
-                <span className="scene-button__label">
-                  <PlusIcon />
-                  일정 추가
-                </span>
-              </Link>
+              <Button
+                type="button"
+                variant="secondary"
+                size={40}
+                className="event-schedule__add"
+                aria-haspopup="dialog"
+                onClick={(event) => setOpened({ kind: "add", day, startTime: "", endTime: "", anchor: { rect: event.currentTarget.getBoundingClientRect(), side: "below" }, opener: event.currentTarget })}
+              >
+                <PlusIcon />
+                일정 추가
+              </Button>
               {pasteAvailable ? (
                 <Link className="scene-button scene-button--secondary scene-button--size-40 event-schedule__add" to={`${eventHref}/schedule/paste`}>
                   <span className="scene-button__label">
@@ -331,34 +381,46 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
           <ItemList items={outOfPeriod} board={board} eventHref={eventHref} editable={editable} />
         </section>
       ) : null}
-      {todayDay !== null || (wideScreen && board.days.length > 1) ? (
+      {board.days.length > 0 ? (
         <div className="event-schedule__views">
           {todayDay !== null ? (
             <Button type="button" variant="secondary" size={32} onClick={goToday}>
               오늘
             </Button>
           ) : null}
-          {wideScreen && board.days.length > 1 ? (
+          <div className="event-schedule__view-switches">
             <SegmentedControl
-              className="event-schedule__view-switch"
-              label="보기"
-              options={[
-                { value: "all", label: "행사 전체" },
-                { value: "day", label: "하루 보기" },
-              ]}
-              value={allDays ? "all" : "day"}
+              className="event-schedule__audience-switch"
+              label="누구의 일정"
+              options={AUDIENCE_VIEWS}
+              value={audience}
               onChange={(next) => {
-                setAllDays(next === "all");
-                saveAllDays(eventId, next === "all");
+                setAudience(next);
+                saveAudience(eventId, next);
               }}
             />
-          ) : null}
+            {wideScreen && board.days.length > 1 ? (
+              <SegmentedControl
+                className="event-schedule__view-switch"
+                label="보기"
+                options={[
+                  { value: "all", label: "행사 전체" },
+                  { value: "day", label: "하루 보기" },
+                ]}
+                value={allDays ? "all" : "day"}
+                onChange={(next) => {
+                  setAllDays(next === "all");
+                  saveAllDays(eventId, next === "all");
+                }}
+              />
+            ) : null}
+          </div>
         </div>
       ) : null}
       {board.days.length > 0 && !wide ? (
         <div className="event-schedule__days" role="tablist" aria-label="일차">
           {board.days.map((entry) => {
-            const count = board.items.filter((item) => item.day === entry.day && !item.outOfPeriod).length;
+            const count = inPeriod.filter((item) => item.day === entry.day && countedIn(audience, item)).length;
             return (
               <button
                 key={entry.day}
@@ -384,6 +446,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
           <BoardTimetable
             board={board}
             items={timetableItems}
+            audience={audience}
             days={wide ? board.days : board.days.filter((entry) => entry.day === day)}
             now={now}
             nowId={nowItem?.itemId}
@@ -391,9 +454,10 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
             eventHref={eventHref}
             editable={editable}
             scrollKey={`${wide ? "all" : day}:${jumps}`}
+            onOpen={(item, rect, opener) => setOpened({ kind: "edit", item, anchor: { rect, side: "beside" }, opener })}
             onPick={
               editable
-                ? (pickedDay, start, end) => navigate(`${eventHref}/schedule/new?day=${pickedDay}&start=${clockOf(start)}&end=${clockOf(end)}`)
+                ? (pickedDay, start, end, spot) => setOpened({ kind: "add", day: pickedDay, startTime: clockOf(start), endTime: clockOf(end), anchor: { rect: spot, side: "beside" } })
                 : undefined
             }
             onMove={editable ? (item, toDay, start, end) => void move(item, toDay, start, end) : undefined}
@@ -410,6 +474,19 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
           onNotice={(notice) => setPublishing({ ...publishing, notice })}
           onClose={() => setPublishing(null)}
           onPublish={() => void publish()}
+        />
+      ) : null}
+      {opened ? (
+        <ScheduleItemPopover
+          eventId={eventId}
+          board={board}
+          request={opened}
+          onClose={() => setOpened(null)}
+          onDone={(done, doneDay) => {
+            setOpened(null);
+            setNotice(done);
+            if (!wide) setParams({ day: String(doneDay) }, { replace: true });
+          }}
         />
       ) : null}
     </>
@@ -443,6 +520,7 @@ function ItemList({ items, board, eventHref, editable, label }: { items: Schedul
 function BoardTimetable({
   board,
   items,
+  audience,
   days,
   now,
   nowId,
@@ -452,9 +530,11 @@ function BoardTimetable({
   scrollKey,
   onPick,
   onMove,
+  onOpen,
 }: {
   board: ScheduleBoard;
   items: ScheduleItem[];
+  audience: AudienceView;
   days: ScheduleBoard["days"];
   now: number;
   nowId?: string;
@@ -462,33 +542,50 @@ function BoardTimetable({
   eventHref: string;
   editable: boolean;
   scrollKey: string;
-  onPick?: (day: number, start: number, end: number) => void;
+  onPick?: (day: number, start: number, end: number, spot: PickedSpot) => void;
+  /** A block tapped or clicked without moving: open it in the popover (#1113). */
+  onOpen: (item: ScheduleItem, rect: DOMRect, opener: HTMLElement) => void;
   onMove?: (item: ScheduleItem, day: number, start: number, end: number | null) => void;
 }) {
+  // A press that moved (a drag on the block) is not a tap; only a still press opens the popover.
+  const press = useRef<{ x: number; y: number } | null>(null);
+  function openBlock(event: MouseEvent<HTMLAnchorElement>, item: ScheduleItem) {
+    // A new tab or window keeps the item's own address.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const start = press.current;
+    press.current = null;
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) return;
+    const block = event.currentTarget.closest("li") ?? event.currentTarget;
+    onOpen(item, block.getBoundingClientRect(), event.currentTarget);
+  }
+  // The current-time line follows the whole board, whatever the view hides.
+  const inPeriod = board.items.filter((item) => !item.outOfPeriod);
   const columns: TimetableColumn<ScheduleItem>[] = days.map((entry) => {
     const rows = items.filter((item) => item.day === entry.day);
+    const count = rows.filter((item) => countedIn(audience, item)).length;
     return {
       key: String(entry.day),
       label: entry.dayLabel,
       rows,
-      nowMinute: nowLineMinute(entry.date, rows, now, board.timeZone),
+      nowMinute: nowLineMinute(entry.date, inPeriod.filter((item) => item.day === entry.day), now, board.timeZone),
       header: (
         <>
           <span>
             {entry.dayLabel} · {entry.day}일차
           </span>
-          <span className="event-schedule__column-count">{rows.length}개 일정</span>
+          <span className="event-schedule__column-count">{count}개 일정</span>
         </>
       ),
     };
   });
   // Finished items go quiet only while the event is on (some day has the current-time line).
-  const live = board.days.some((entry) => nowLineMinute(entry.date, items.filter((item) => item.day === entry.day), now, board.timeZone) !== null);
+  const live = board.days.some((entry) => nowLineMinute(entry.date, inPeriod.filter((item) => item.day === entry.day), now, board.timeZone) !== null);
   return (
     <Timetable
       columns={columns}
       scrollKey={scrollKey}
-      onPick={onPick ? (column, start, end) => onPick(Number(column.key), start, end) : undefined}
+      onPick={onPick ? (column, start, end, spot) => onPick(Number(column.key), start, end, spot) : undefined}
       onMove={onMove ? (item, to) => onMove(item, Number(to.column.key), to.start, to.end) : undefined}
       block={(placed, column) => {
         const item = placed.row;
@@ -497,6 +594,8 @@ function BoardTimetable({
         if (item.itemId === nowId) classes.push("event-schedule__block--now");
         else if (live && isPast(placed, nowOnDay(date, now, board.timeZone))) classes.push("event-schedule__block--past");
         if (item.publishState !== "UNCHANGED") classes.push("event-schedule__block--pending");
+        if (item.audience === "STAFF") classes.push("event-schedule__block--staff");
+        else if (audience === "staff") classes.push("event-schedule__block--quiet");
         const body = <ItemSummary item={item} board={board} now={item.itemId === nowId} next={item.itemId === nextId} />;
         // A narrow block may draw only part of the time; the whole line stays in the tooltip.
         const fullText = [itemTime(item), item.title, item.place, item.description].filter(Boolean).join(" · ");
@@ -506,7 +605,17 @@ function BoardTimetable({
           className: classes.join(" "),
           current: item.itemId === nowId,
           content: (
-            <Link className="event-schedule__row timetable__content" to={`${eventHref}/schedule/${item.itemId}`} aria-label={itemLinkLabel(item, editable)} title={fullText}>
+            <Link
+              className="event-schedule__row timetable__content"
+              to={`${eventHref}/schedule/${item.itemId}`}
+              aria-label={itemLinkLabel(item, editable)}
+              aria-haspopup="dialog"
+              title={fullText}
+              onPointerDown={(event) => {
+                press.current = { x: event.clientX, y: event.clientY };
+              }}
+              onClick={(event) => openBlock(event, item)}
+            >
               {body}
             </Link>
           ),

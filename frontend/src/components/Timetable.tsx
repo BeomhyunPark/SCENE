@@ -27,6 +27,9 @@ export type TimetableColumn<T extends TimedRow> = {
   nowMinute: number | null;
 };
 
+/** The picked span's box in the window, for a popover to open beside it. */
+export type PickedSpot = { top: number; bottom: number; left: number; right: number };
+
 export type TimetableBlock = { key: string; className?: string; current?: boolean; content: ReactNode };
 
 /** Where a dragged block was dropped: the column and day minutes (end past 1440 after midnight, null when the item has none). */
@@ -101,8 +104,8 @@ export function Timetable<T extends TimedRow>({
   columns: TimetableColumn<T>[];
   block: (placed: Placed<T>, column: TimetableColumn<T>) => TimetableBlock;
   scrollKey?: string;
-  /** Free time tapped or dragged on a column: day minutes, end past 1440 after midnight. */
-  onPick?: (column: TimetableColumn<T>, start: number, end: number) => void;
+  /** Free time tapped or dragged on a column: day minutes, end past 1440 after midnight, and where it is on screen. */
+  onPick?: (column: TimetableColumn<T>, start: number, end: number, spot: PickedSpot) => void;
   /** A block dragged to a new place, once on drop and only when it changed. */
   onMove?: (row: T, to: TimetableMove<T>) => void;
 }) {
@@ -149,11 +152,14 @@ export function Timetable<T extends TimedRow>({
             const at = pointer(event);
             if (draft.to !== null || Math.abs(at - draft.from) >= 10) setDraft({ ...draft, to: at });
           },
-          onPointerUp: () => {
+          onPointerUp: (event: PointerEvent<HTMLDivElement>) => {
             if (!draft || draft.key !== column.key) return;
             const span = pickedSpan(draft.from, draft.to);
             setDraft(null);
-            onPick(column, span.start, span.end);
+            const box = event.currentTarget.getBoundingClientRect();
+            const scale = Number.parseFloat(getComputedStyle(event.currentTarget).getPropertyValue("--timetable-scale")) || 1;
+            const spot = { left: box.left, right: box.right, top: box.top + scale * axisTop(axis, span.start), bottom: box.top + scale * axisTop(axis, span.end) };
+            onPick(column, span.start, span.end, spot);
           },
           onPointerCancel: () => setDraft(null),
         }
