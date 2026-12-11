@@ -20,6 +20,7 @@ import { PASTE_PHOTOS_MAX, preparePhoto, repaint, warmTextReader, type MaskBox, 
 import "./EventGroups.css";
 import "./EventSchedule.css";
 import "./SchedulePaste.css";
+import { sentenceLines } from "./sentenceLines";
 
 export const PASTE_TEXT_MAX = 6000;
 
@@ -55,7 +56,7 @@ function PasteLoader({ event }: { event: EventDetail }) {
     return (
       <div className="event-schedule__empty">
         <p className="event-groups__blocked" role="note">
-          {blocked ?? "지금은 붙여넣기를 쓸 수 없어요."}
+          {sentenceLines(blocked ?? "지금은 붙여넣기를 쓸 수 없어요.")}
         </p>
         <Link className="event-schedule__link scene-press scene-press--text" to={`/events/${event.eventId}/schedule`}>
           일정표로
@@ -280,7 +281,7 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
             : null}
           {failure ? (
             <p className="event-groups__notice event-groups__notice--error" role="alert">
-              {FAILURE_TEXT[failure]} {photos.length > 0 ? "글과 사진은 그대로예요." : "붙여 넣은 글은 그대로예요."}
+              {sentenceLines(`${FAILURE_TEXT[failure]} ${photos.length > 0 ? "글과 사진은 그대로예요." : "붙여 넣은 글은 그대로예요."}`)}
             </p>
           ) : null}
           <div className="schedule-paste__bar">
@@ -308,7 +309,7 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
           </ol>
           {addError ? (
             <p className="event-groups__notice event-groups__notice--error" role="alert">
-              {addError}
+              {sentenceLines(addError)}
             </p>
           ) : null}
           <div className="schedule-paste__bar event-schedule__actions">

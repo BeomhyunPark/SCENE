@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { getMe } from "../api/session";
 import { rememberLoginNext, startGoogleSignIn } from "../api/googleSignIn";
 import { LaunchStage } from "./LaunchStage";
+import { sentenceLines } from "./sentenceLines";
 import "./PublicLogin.css";
 
 const DevLoginPanel = import.meta.env.DEV
@@ -70,7 +71,9 @@ export function PublicLogin() {
       ) : (
         <div className="launch-card">
           <h1 className="launch-card__title">SCENE 시작하기</h1>
-          <p className="launch-card__support">Google 계정으로 로그인해요. 처음이면 이때 계정이 만들어져요.</p>
+          <p className="launch-card__support">
+            {sentenceLines("Google 계정으로 로그인해요. 처음이면 이때 계정이 만들어져요.")}
+          </p>
           <button type="button" className="public-login__google" onClick={continueWithGoogle}>
             <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
               <path

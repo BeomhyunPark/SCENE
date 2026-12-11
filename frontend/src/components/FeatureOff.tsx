@@ -5,6 +5,7 @@ import { FEATURE_LABEL, turnOnFeature, type EventFeature } from "../api/eventFea
 import type { EventDetail } from "../api/events";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
+import { sentenceLines } from "./sentenceLines";
 import { useEventOwner } from "./useEventOwner";
 import "./MenuPending.css";
 
@@ -45,7 +46,7 @@ export function FeatureOff({ eventId, feature }: { eventId: string; feature: Eve
             켜기
           </Button>
         ) : null}
-        {failed ? <p className="menu-pending__body" role="alert">켜지 못했어요. 다시 시도해 주세요.</p> : null}
+        {failed ? <p className="menu-pending__body" role="alert">{sentenceLines("켜지 못했어요. 다시 시도해 주세요.")}</p> : null}
         <Link className="menu-pending__link scene-press scene-press--text" to={`/events/${eventId}`}>
           행사로 돌아가기
         </Link>

@@ -23,6 +23,7 @@ import { SignInReset } from "./SignInReset";
 import { Select } from "./Select";
 import { WithdrawApplication } from "./ApplicationWithdraw";
 import { statusChangeBlocked } from "./applicationStatus";
+import { sentenceLines } from "./sentenceLines";
 import "./OperationDrawer.css";
 
 const STATE_LABEL = new Map(FIELD_STATE_LABELS);
@@ -240,7 +241,7 @@ export function OperationDrawer({
           </div>
         </header>
         <div className="operation-drawer__body">
-          <p className="operation-drawer__lead">현재 운영 정보만 수정해요. 참가자가 제출한 원본 응답은 바뀌지 않아요.</p>
+          <p className="operation-drawer__lead">{sentenceLines("현재 운영 정보만 수정해요. 참가자가 제출한 원본 응답은 바뀌지 않아요.")}</p>
           {closed ? (
             <p className="operation-drawer__note" role="status">
               끝나거나 보관된 행사는 운영 정보를 바꿀 수 없어요.
@@ -278,7 +279,7 @@ export function OperationDrawer({
               {slots ? <span className="operation-drawer__sub">참석 일정: {slots}</span> : null}
             </p>
           </div>
-          <p className="operation-drawer__note">참석 범위는 아직 여기서 바꿀 수 없어요. 다른 사정은 운영 메모에 적어 주세요.</p>
+          <p className="operation-drawer__note">{sentenceLines("참석 범위는 아직 여기서 바꿀 수 없어요. 다른 사정은 운영 메모에 적어 주세요.")}</p>
 
           {table.groupVisible ? (
             <div className="operation-drawer__field">
@@ -305,7 +306,7 @@ export function OperationDrawer({
               />
               {closed ? null : (
                 <p id={`${groupId}-note`} className="operation-drawer__hint">
-                  {groupBlocked ?? "조 편성의 작업본이 바뀌어요. 참가자에게는 조 편성에서 공개해야 보여요."}
+                  {sentenceLines(groupBlocked ?? "조 편성의 작업본이 바뀌어요. 참가자에게는 조 편성에서 공개해야 보여요.")}
                 </p>
               )}
             </div>
@@ -332,10 +333,11 @@ export function OperationDrawer({
             />
             <div className="operation-drawer__meta">
               <span id={`${memoId}-meta`}>
-                {memoBlocked ??
-                  (row.operation.version > 0 && row.operation.updatedAt
+                {memoBlocked
+                  ? sentenceLines(memoBlocked)
+                  : row.operation.version > 0 && row.operation.updatedAt
                     ? `마지막 저장 ${formatSubmittedAt(row.operation.updatedAt)}${row.operation.updatedByDisplayName ? ` · ${row.operation.updatedByDisplayName}` : ""}`
-                    : "운영자만 봐요. 참가자에게는 보이지 않아요.")}
+                    : sentenceLines("운영자만 봐요. 참가자에게는 보이지 않아요.")}
               </span>
               <span id={`${memoId}-count`}>
                 {memoLength.toLocaleString("ko-KR")} / {OPERATION_MEMO_MAX.toLocaleString("ko-KR")}자
@@ -345,7 +347,7 @@ export function OperationDrawer({
 
           {failure?.kind === "memo-conflict" ? (
             <div className="operation-drawer__alert" role="alert">
-              <p>다른 운영자가 이 메모를 먼저 고쳤어요. 내가 쓴 글은 그대로 두었어요. 아래 최신 내용과 비교한 뒤 다시 저장해 주세요.</p>
+              <p>{sentenceLines("다른 운영자가 이 메모를 먼저 고쳤어요. 내가 쓴 글은 그대로 두었어요. 아래 최신 내용과 비교한 뒤 다시 저장해 주세요.")}</p>
               <p className="operation-drawer__latest-meta">
                 지금 저장된 메모
                 {failure.latest.updatedAt ? ` · ${formatSubmittedAt(failure.latest.updatedAt)}` : ""}
@@ -368,7 +370,7 @@ export function OperationDrawer({
           ) : null}
           {failure && failure.kind !== "memo-conflict" ? (
             <p className="operation-drawer__alert" role="alert">
-              {failure.text}
+              {sentenceLines(failure.text)}
             </p>
           ) : null}
           {saved && !dirty ? (
@@ -419,7 +421,7 @@ export function OperationDrawer({
             </>
           }
         >
-          <p>바뀐 운영 정보만 저장해요. 참가자 원본 응답은 그대로예요.</p>
+          <p>{sentenceLines("바뀐 운영 정보만 저장해요. 참가자 원본 응답은 그대로예요.")}</p>
           <div className="operation-drawer__impact">
             <strong>실제 영향 항목</strong>
             <ul>
@@ -431,7 +433,8 @@ export function OperationDrawer({
               ) : null}
               {groupChanged && row.group?.leader ? (
                 <li className="operation-drawer__impact-warn">
-                  {row.group.name} 조장 표시가 풀려요. 조장은 조마다 1명이라 필요하면 조 편성에서 다시 정해 주세요.
+                  {row.group.name} 조장 표시가 풀려요. <br />
+                  조장은 조마다 1명이라 필요하면 조 편성에서 다시 정해 주세요.
                 </li>
               ) : null}
               {memoChanged ? <li>운영 메모</li> : null}

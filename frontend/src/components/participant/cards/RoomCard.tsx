@@ -6,6 +6,7 @@ import { participantPath } from "../participantTabs";
 import { useParticipantRoomsQuery } from "../roomQuery";
 import { NOT_LODGING_ASSIGNED, personLine, roomMeta, roomStateNote } from "../roomText";
 import "../RoomsScreen.css";
+import { sentenceLines } from "../../sentenceLines";
 
 /** Roommates shown on the card besides me; the rest are "외 N명" (participant-home-contract §1). */
 const CARD_MATES = 5;
@@ -35,7 +36,7 @@ export function RoomCard() {
   } else if (data.status !== "ASSIGNED" || !data.myRoom) {
     body = (
       <>
-        <EmptyNote>{roomStateNote(data)}</EmptyNote>
+        <EmptyNote>{sentenceLines(roomStateNote(data) ?? "")}</EmptyNote>
         {data.rooms ? <RosterLink to={to} /> : null}
       </>
     );
@@ -57,7 +58,7 @@ export function RoomCard() {
             {mates.length > CARD_MATES ? <li>외 {mates.length - CARD_MATES}명</li> : null}
           </ul>
         )}
-        {data.notLodging ? <p className="participant-card__meta">{NOT_LODGING_ASSIGNED}</p> : null}
+        {data.notLodging ? <p className="participant-card__meta">{sentenceLines(NOT_LODGING_ASSIGNED)}</p> : null}
         {data.rooms ? <RosterLink to={to} /> : null}
       </>
     );

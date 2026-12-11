@@ -15,6 +15,7 @@ import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { formatSubmittedAt } from "./eventFormat";
 import "./ApplicationWithdraw.css";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * 신청 취소 in the 수정 서랍 (DEC-084, #421). One confirm dialog with what changes, an optional
@@ -79,7 +80,7 @@ export function WithdrawApplication({
         <Button type="button" variant="danger-text" size={32} disabled={closed || Boolean(blocked)} onClick={() => setAsking(true)}>
           신청 취소
         </Button>
-        {closed ? null : <span className="withdraw__hint">{blocked ?? "못 오게 된 사람, 잘못 낸 신청을 명단에서 빼요. 나중에 되돌릴 수 있어요."}</span>}
+        {closed ? null : <span className="withdraw__hint">{sentenceLines(blocked ?? "못 오게 된 사람, 잘못 낸 신청을 명단에서 빼요. 나중에 되돌릴 수 있어요.")}</span>}
       </div>
       {asking ? (
         <ConfirmDialog
@@ -138,21 +139,22 @@ export function WithdrawApplication({
             <span>
               다시 신청 막기
               <span className="withdraw__meta">
-                장난 신청일 때 골라요. 카카오 연결과 생년월일이 지워져 다시 신청해도 돌아오지 못해요. 고르지 않으면 본인이 다시 신청해
-                돌아올 수 있어요.
+                {sentenceLines(
+                  "장난 신청일 때 골라요. 카카오 연결과 생년월일이 지워져 다시 신청해도 돌아오지 못해요. 고르지 않으면 본인이 다시 신청해 돌아올 수 있어요.",
+                )}
               </span>
             </span>
           </label>
           {failure ? (
             <p className="withdraw__alert" role="alert">
-              {failure}
+              {sentenceLines(failure)}
             </p>
           ) : null}
         </ConfirmDialog>
       ) : null}
       {failure && !asking ? (
         <p className="withdraw__alert" role="alert">
-          {failure}
+          {sentenceLines(failure)}
         </p>
       ) : null}
     </>
@@ -199,15 +201,17 @@ export function WithdrawnList({
       <h3 id="withdrawn-title" className="withdrawn__title">
         취소된 신청 {withdrawn.length}명
       </h3>
-      <p className="withdrawn__lead">표와 집계·체크인·엑셀 내려받기에는 들어가지 않아요. 되돌리면 신청은 돌아오고 조는 다시 정해요.</p>
+      <p className="withdrawn__lead">
+        {sentenceLines("표와 집계·체크인·엑셀 내려받기에는 들어가지 않아요. 되돌리면 신청은 돌아오고 조는 다시 정해요.")}
+      </p>
       {done ? (
         <p className="withdrawn__done" role="status">
-          {done}
+          {sentenceLines(done)}
         </p>
       ) : null}
       {failure ? (
         <p className="withdraw__alert" role="alert">
-          {failure}
+          {sentenceLines(failure)}
         </p>
       ) : null}
       {withdrawn.length === 0 ? (
@@ -261,13 +265,14 @@ export function WithdrawnList({
           <ul className="withdraw__impact-list">
             <li>집계·체크인·엑셀 내려받기·참가 현황 표에 다시 들어가요.</li>
             <li>
-              조는 돌아오지 않아요. 미배정으로 들어가니 조 편성에서 다시 정해 주세요
-              {asking.previousGroup ? ` (이전 조: ${asking.previousGroup.name})` : ""}.
+              {sentenceLines(
+                `조는 돌아오지 않아요. 미배정으로 들어가니 조 편성에서 다시 정해 주세요${asking.previousGroup ? ` (이전 조: ${asking.previousGroup.name})` : ""}.`,
+              )}
             </li>
             <li>참가자는 카카오(또는 이름·전화번호·생년월일)로 다시 들어와요.</li>
             {asking.withdrawal.reapplyBlocked ? (
               <li className="withdraw__warn">
-                취소할 때 다시 신청을 막아서 카카오 연결과 생년월일이 지워졌어요. 되돌린 뒤 수정 서랍에서 생년월일로 들어오게 해 주세요.
+                {sentenceLines("취소할 때 다시 신청을 막아서 카카오 연결과 생년월일이 지워졌어요. 되돌린 뒤 수정 서랍에서 생년월일로 들어오게 해 주세요.")}
               </li>
             ) : null}
           </ul>

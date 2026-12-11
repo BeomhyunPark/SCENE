@@ -39,6 +39,7 @@ import { useNoticeAccess } from "./noticeAccess";
 import { NoticeText } from "./NoticeText";
 import "./Notices.css";
 import { RetryButton } from "../RetryButton";
+import { sentenceLines } from "../sentenceLines";
 
 const READS_REFRESH_MS = 30_000;
 
@@ -129,7 +130,7 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
   else if (isApiError(notice.error, "RESOURCE_NOT_FOUND")) {
     content = (
       <div className="notices__retry">
-        <p className="notices__support">공지를 찾을 수 없어요. 지워졌을 수 있어요.</p>
+        <p className="notices__support">{sentenceLines("공지를 찾을 수 없어요. 지워졌을 수 있어요.")}</p>
         <Link className="notices__link scene-press scene-press--text" to={noticesHref(eventId)}>
           공지 목록으로
         </Link>
@@ -183,15 +184,15 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
           ) : null}
         </div>
         <NoticeText text={current.body} className="notice-text notice-detail__body" />
-        <p className="notice-form__hint">{AUDIENCE_HINT[current.audience]}</p>
+        <p className="notice-form__hint">{sentenceLines(AUDIENCE_HINT[current.audience])}</p>
         {message ? (
           <p className="notice-detail__message" role="status">
-            {message}
+            {sentenceLines(message)}
           </p>
         ) : null}
         {alert ? (
           <div className="notice-form__alert" role="alert">
-            <p>{alert.text}</p>
+            <p>{sentenceLines(alert.text)}</p>
             {pinnedTitles.length > 0 ? (
               <ul className="notice-form__pinned">
                 {pinnedTitles.map((item) => (
@@ -251,9 +252,11 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
             }
           >
             <p className="notices__support">
-              {confirm === "delete"
-                ? "지운 초안은 되돌릴 수 없어요."
-                : "참가자 목록과 행사 홈에서 사라져요. 보관 목록에서 다시 꺼낼 수 있어요."}
+              {sentenceLines(
+                confirm === "delete"
+                  ? "지운 초안은 되돌릴 수 없어요."
+                  : "참가자 목록과 행사 홈에서 사라져요. 보관 목록에서 다시 꺼낼 수 있어요.",
+              )}
             </p>
           </ConfirmDialog>
         ) : null}

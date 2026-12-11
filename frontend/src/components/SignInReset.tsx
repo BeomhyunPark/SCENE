@@ -5,6 +5,7 @@ import { setParticipantBirthDate } from "../api/participant";
 import { BirthDateField } from "./apply/BirthDateField";
 import { birthDateProblem } from "./apply/signInRules";
 import { Button } from "./Button";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * "생년월일로 들어오게 하기" (DEC-121 §8) in the 수정 서랍. Effective `PARTICIPANT_WRITE` only. For
@@ -66,7 +67,7 @@ export function SignInReset({
       <span className="operation-drawer__label">들어오기</span>
       {open ? (
         <div className="operation-drawer__alert">
-          <p>본인에게 들은 생년월일을 넣어요. 카카오 연결은 풀리고, 이 사람은 이름·전화번호·생년월일로 들어와요.</p>
+          <p>{sentenceLines("본인에게 들은 생년월일을 넣어요. 카카오 연결은 풀리고, 이 사람은 이름·전화번호·생년월일로 들어와요.")}</p>
           <BirthDateField
             id={`sign-in-reset-${participantId}`}
             value={birthDate}
@@ -110,7 +111,7 @@ export function SignInReset({
       )}
       {failure ? (
         <p className="operation-drawer__alert" role="alert">
-          {failure}
+          {sentenceLines(failure)}
         </p>
       ) : null}
     </div>

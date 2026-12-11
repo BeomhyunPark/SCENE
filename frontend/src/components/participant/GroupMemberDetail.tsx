@@ -7,6 +7,7 @@ import { useGroupMemberQuery, useParticipantGroupQuery } from "./groupQuery";
 import { attendanceText, lodgingText, spanText } from "./groupStatusView";
 import { participantPath } from "./participantTabs";
 import { RetryButton } from "../RetryButton";
+import { sentenceLines } from "../sentenceLines";
 
 /**
  * 조원 상세 (F3, DEC-083 §3): one member of the leader's group, opened from 조원 현황. The server logs
@@ -105,7 +106,7 @@ export function GroupMemberDetail({ eventId, participantId }: { eventId: string;
           )}
         </div>
         <p className="participant-group__muted">
-          조장만 볼 수 있는 정보예요. 이 화면을 열 때마다 연락처 열람 기록이 남아요. 다른 사람에게 옮기지 말아 주세요.
+          {sentenceLines("조장만 볼 수 있는 정보예요. 이 화면을 열 때마다 연락처 열람 기록이 남아요. 다른 사람에게 옮기지 말아 주세요.")}
         </p>
       </>
     );

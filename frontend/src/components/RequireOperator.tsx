@@ -10,6 +10,7 @@ import { OperatorShell } from "./OperatorShell";
 import { loadingTitle } from "./operatorMenu";
 import "./OperatorStatus.css";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 
 export function RequireOperator() {
   const location = useLocation();
@@ -67,7 +68,7 @@ export function OperatorStatus({
     <OperatorShell title={title ?? loadingTitle(location.pathname)} spaceName={spaceName} leading={leading}>
       <div className="operator-status">
         <p role="status" aria-busy={busy || undefined}>
-          {message}
+          {sentenceLines(message)}
         </p>
         {action}
       </div>

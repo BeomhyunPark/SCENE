@@ -53,6 +53,7 @@ import "./EventHome.css";
 import "./EventRegistrationSetup.css";
 import "./formBuilder/QuestionEditor.css";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 
 const LENGTH_COPY = "질문을 1–200자로 써 주세요.";
 const LOCKED_COPY = "신청이 들어와서 질문 유형, 보기 삭제, 표시 조건은 바꿀 수 없어요. 필요 없는 질문은 숨겨 주세요.";
@@ -413,7 +414,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             </span>
             <div className="event-home__welcome-copy">
               <h2 id="registration-state-title">{status.title}</h2>
-              {status.lead ? <p>{status.lead}</p> : null}
+              {status.lead ? <p>{sentenceLines(status.lead)}</p> : null}
             </div>
             {!form.data && canWrite ? (
               <Button type="button" variant="primary" size={40} loading={pending} onClick={() => void makeForm()}>
@@ -463,7 +464,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         </div>
         {banner ? (
           <p className="registration-setup__alert" role="alert">
-            {banner}
+            {sentenceLines(banner)}
           </p>
         ) : null}
         {forms.isPending || (formId && form.isPending) ? <p>불러오는 중이에요.</p> : null}
@@ -496,7 +497,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               <h3 id="registration-fields-title">받을 정보</h3>
               {form.data ? <span>{fields.length}개</span> : null}
             </div>
-            {form.data && locked ? <p className="registration-setup__note">{LOCKED_COPY}</p> : null}
+            {form.data && locked ? <p className="registration-setup__note">{sentenceLines(LOCKED_COPY)}</p> : null}
             {form.data ? (
               <ul className="registration-setup__fields">
                 {fields.map((field, index) =>

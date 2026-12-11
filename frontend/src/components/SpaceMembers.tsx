@@ -13,6 +13,7 @@ import {
 } from "../api/spaceInvitations";
 import type { ItemPage } from "../api/types";
 import { Button } from "./Button";
+import { sentenceLines } from "./sentenceLines";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { isInvitableEmail } from "./inviteEmail";
 import { IssuedInvitationNotice } from "./EventOperators";
@@ -210,7 +211,7 @@ function SpaceInviteDialog({
         ) : null}
         {alert ? (
           <p className="event-home__error event-home__invite-full" role="alert">
-            {alert}
+            {sentenceLines(alert)}
           </p>
         ) : null}
       </form>
@@ -304,7 +305,7 @@ function SpaceInvitations({
       </div>
       {alert ? (
         <p className="event-home__error" role="alert">
-          {alert}
+          {sentenceLines(alert)}
         </p>
       ) : null}
       {invitations.isPending ? <p>불러오는 중이에요.</p> : null}

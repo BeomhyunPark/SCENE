@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "../Button";
 import { DownloadIcon } from "../Icon";
 import { ConfirmDialog, DialogAction } from "../ConfirmDialog";
+import { sentenceLines } from "../sentenceLines";
 import { buildXlsx } from "./writeXlsx";
 import { exportFileName, type SheetGridData } from "./xlsxSheet";
 
@@ -53,7 +54,7 @@ export function XlsxExportButton({
         <DownloadIcon />
         엑셀로 내려받기
       </Button>
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? <p role="alert">{sentenceLines(error)}</p> : null}
       {confirming ? (
         <ConfirmDialog
           title="지금 보이는 명단을 내려받을까요?"
@@ -67,8 +68,8 @@ export function XlsxExportButton({
           }
         >
           <p>
-            화면에 보이는 {count}명의 열 그대로 담겨요. 이름과 신청 답변이 들어 있으니 행사 준비에만 쓰고, 다른 사람에게
-            보내지 말고, 다 쓰면 지워 주세요.
+            화면에 보이는 {count}명의 열 그대로 담겨요. <br />
+            이름과 신청 답변이 들어 있으니 행사 준비에만 쓰고, 다른 사람에게 보내지 말고, 다 쓰면 지워 주세요.
           </p>
         </ConfirmDialog>
       ) : null}

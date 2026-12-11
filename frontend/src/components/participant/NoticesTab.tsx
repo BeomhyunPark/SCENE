@@ -16,6 +16,7 @@ import { participantCardQuery } from "./updateTargets";
 import { RetryButton } from "../RetryButton";
 import { LoadMoreButton } from "../LoadMoreButton";
 import { BackLink } from "../BackLink";
+import { sentenceLines } from "../sentenceLines";
 
 /** 공지 tab (`/participate/{eventId}/notices`, D4): the list, and a notice at `notices/{noticeId}`. */
 export function NoticesTab() {
@@ -45,7 +46,7 @@ function NoticeListView() {
           </RetryButton>
         </div>
       ) : null}
-      {list.isSuccess && items.length === 0 ? <EmptyNote>아직 올라온 공지가 없어요. 공지가 올라오면 여기에 보여요.</EmptyNote> : null}
+      {list.isSuccess && items.length === 0 ? <EmptyNote>{sentenceLines("아직 올라온 공지가 없어요. 공지가 올라오면 여기에 보여요.")}</EmptyNote> : null}
       {items.length > 0 ? (
         <ul className="notices__rows">
           {items.map((notice) => (

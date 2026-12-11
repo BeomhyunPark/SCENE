@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { RawAnswer } from "./answerModel";
 import { groupedByDay, isRangeField } from "./attendanceRange";
 import { Select } from "../Select";
+import { sentenceLines } from "../sentenceLines";
 
 /**
  * One question on the public form. `options` are the options shown right now (hidden and
@@ -51,7 +52,7 @@ export function AnswerInput({
   ) : null;
   const errorLine = error ? (
     <p id={`${id}-error`} className="participant-gate__error">
-      {error}
+      {sentenceLines(error)}
     </p>
   ) : null;
 

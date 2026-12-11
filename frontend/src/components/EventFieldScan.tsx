@@ -8,6 +8,7 @@ import { CameraError, startQrCamera, type CameraFailure } from "./qrCamera";
 import { isEventBlocked, type ActionDelivery, type CheckInAction } from "./useCheckInQueue";
 import type { DeskMode } from "./fieldState";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 
 /** A just-handled QR read again within this window after "다음 스캔" is ignored (#286). */
 const REPEAT_MS = 2500;
@@ -203,7 +204,7 @@ export function FieldScan({
       {failed ? (
         <div className="event-field__scan-error" role="alert">
           <p className="event-field__scan-error-title">{cameraCopy(camera).title}</p>
-          <p>{cameraCopy(camera).detail}</p>
+          <p>{sentenceLines(cameraCopy(camera).detail)}</p>
           <div className="event-field__scan-actions">
             <Button type="button" variant="primary" size={40} onClick={onSearchInstead}>
               이름으로 찾기
@@ -288,7 +289,7 @@ function ScanOutcome({
           ) : null}
         </>
       ) : null}
-      {copy.detail ? <p className="event-field__scan-detail">{copy.detail}</p> : null}
+      {copy.detail ? <p className="event-field__scan-detail">{sentenceLines(copy.detail)}</p> : null}
       <Button type="button" variant="primary" size={48} className="event-field__scan-next" onClick={onNext}>
         다음 스캔
       </Button>

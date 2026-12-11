@@ -44,6 +44,7 @@ import { scheduleProblem, withAllDay, scheduleText } from "./taskMonth";
 import "./TaskDetail.css";
 import { RetryButton } from "./RetryButton";
 import { Select } from "./Select";
+import { sentenceLines } from "./sentenceLines";
 
 export function TaskDetail() {
   const { eventId = "", taskId = "" } = useParams();
@@ -398,8 +399,8 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
             <p className="task-detail__description task-detail__description--read">{body.description}</p>
           ) : null}
           {notice ? <p className="task-detail__notice" role="status">{notice}</p> : null}
-          {alert ? <p className="task-detail__alert" role="alert">{alert}</p> : null}
-          {field ? <p className="task-detail__alert" role="alert">{field}</p> : null}
+          {alert ? <p className="task-detail__alert" role="alert">{sentenceLines(alert)}</p> : null}
+          {field ? <p className="task-detail__alert" role="alert">{sentenceLines(field)}</p> : null}
           {body.checklist.items.length > 0 || canEditItems ? (
             <section className="task-detail__checklist" aria-labelledby="task-detail-checklist">
               <div className="task-detail__section-head">
@@ -558,11 +559,13 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
               ) : null}
               {aiFailure ? (
                 <p className="task-detail__alert" role="alert">
-                  {aiFailure === "credits"
-                    ? `${AI_CREDITS_EXHAUSTED_TEXT} 직접 추가해 주세요.`
-                    : aiFailure === "limit"
-                      ? "오늘은 더 추천받을 수 없어요."
-                      : "추천을 받지 못했어요. 직접 추가해 주세요."}
+                  {sentenceLines(
+                    aiFailure === "credits"
+                      ? `${AI_CREDITS_EXHAUSTED_TEXT} 직접 추가해 주세요.`
+                      : aiFailure === "limit"
+                        ? "오늘은 더 추천받을 수 없어요."
+                        : "추천을 받지 못했어요. 직접 추가해 주세요.",
+                  )}
                 </p>
               ) : null}
             </section>
@@ -670,7 +673,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
             <div className="task-detail__actions">
               {reasonText ? (
                 <p id="task-detail-blocked" className="task-detail__hint">
-                  {reasonText}
+                  {sentenceLines(reasonText)}
                 </p>
               ) : null}
               {/* 완료와 다시 진행 중 지금 쓸 수 있는 쪽만 둔다(#483, Figma P07-D01은 "업무 완료" 하나). 취소한 업무는 어느 쪽도 쓸 수 없어 둘 다 숨긴다(#770). */}

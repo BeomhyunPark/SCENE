@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { isApiError } from "../api/errors";
+import { sentenceLines } from "./sentenceLines";
 import {
   GROUPS_MAX,
   appointLeaders,
@@ -169,7 +170,7 @@ export function GroupLeaderSheet({
           </section>
         ) : null}
         <p className={`leader-sheet__line${line ? ` leader-sheet__line--${line.tone}` : ""}`} role={line?.tone === "error" ? "alert" : "status"}>
-          {line?.text ?? ""}
+          {line ? sentenceLines(line.text) : ""}
         </p>
       </div>
     </ConfirmDialog>

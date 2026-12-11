@@ -12,6 +12,7 @@ import { EmptyNote } from "./HomeCard";
 import { useParticipantFeed } from "./participantFeed";
 import { participantPath } from "./participantTabs";
 import { useParticipantSurveyQuery } from "./surveyQuery";
+import { sentenceLines } from "../sentenceLines";
 
 /**
  * Answer the survey (DEC-116 §4) with the registration form's inputs and checks. A closed survey shows
@@ -78,7 +79,7 @@ function SurveyForm({ eventId, survey }: { eventId: string; survey: ParticipantS
         </fieldset>
         {failure ? (
           <p className="participant-gate__error" role="alert">
-            {failure}
+            {sentenceLines(failure)}
           </p>
         ) : null}
         <div className="participant-gate__actions">

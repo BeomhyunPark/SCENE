@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getAiCredits } from "../api/aiCredits";
 import { queryKeys } from "../api/queryKeys";
 import "./AiCreditLine.css";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * One line under an AI button (#857): what the space has left this month, or that it is used up and
@@ -21,7 +22,7 @@ export function AiCreditLine({ eventId }: { eventId: string }) {
     <p className="ai-credit-line">
       {remaining > 0
         ? `이번 달 AI 크레딧 ${remaining.toLocaleString("ko-KR")} 남음`
-        : `이번 달 AI 크레딧을 다 썼어요. ${refillDay(resetsOn)}에 다시 채워져요.`}
+        : sentenceLines(`이번 달 AI 크레딧을 다 썼어요. ${refillDay(resetsOn)}에 다시 채워져요.`)}
     </p>
   );
 }

@@ -3,6 +3,7 @@ import type { AnswerType, FormField } from "../../api/forms";
 import { Button } from "../Button";
 import { FieldPrivacyWarning } from "../FieldPrivacyWarning";
 import { Select } from "../Select";
+import { sentenceLines } from "../sentenceLines";
 import { ConditionPicker } from "./ConditionPicker";
 import {
   TYPE_LABELS,
@@ -187,7 +188,7 @@ export function QuestionEditor({
               </div>
             );
           })}
-          {locked ? <p className="question-editor__hint">{lockedOption}</p> : null}
+          {locked ? <p className="question-editor__hint">{sentenceLines(lockedOption)}</p> : null}
           <Button
             type="button"
             variant="secondary"
@@ -215,7 +216,7 @@ export function QuestionEditor({
 
       {message ? (
         <p className="registration-setup__alert" role="alert">
-          {message}
+          {sentenceLines(message)}
         </p>
       ) : null}
       <div className="registration-setup__actions">

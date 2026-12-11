@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -82,6 +83,7 @@ import { useBoardDrag, type DragItem, type DragOver } from "./useBoardDrag";
 import { participantLabel } from "./participantLabel";
 import "./EventGroups.css";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 
 type Notice = { tone: "success" | "info" | "error"; text: string };
 
@@ -165,7 +167,7 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
             <PageHead context={context} chip={null} primary={null} />
             {isApiError(board.error) && board.error.status === 403 ? (
               <p className="event-groups__blocked" role="note">
-                조 편성을 볼 권한이 없어요. 행사 Owner에게 조 편성 권한을 요청해 주세요.
+                {sentenceLines("조 편성을 볼 권한이 없어요. 행사 Owner에게 조 편성 권한을 요청해 주세요.")}
               </p>
             ) : board.isError ? (
               <div className="event-groups__inline-error">
@@ -731,7 +733,7 @@ function Board({
 
       {blocked ? (
         <p className="event-groups__blocked" id="groups-blocked" role="note">
-          {blocked}
+          {sentenceLines(blocked)}
         </p>
       ) : null}
 
@@ -741,7 +743,7 @@ function Board({
             className={`event-groups__notice event-groups__notice--${notice.tone} event-groups__toast`}
             role={notice.tone === "error" ? "alert" : "status"}
           >
-            <span>{notice.text}</span>
+            <span>{sentenceLines(notice.text)}</span>
             <button type="button" className="event-groups__toast-close" aria-label="알림 닫기" onClick={() => setNotice(null)}>
               <CloseIcon size={16} />
             </button>
@@ -991,7 +993,7 @@ function Board({
           {board.withdrawn.length > 0 ? (
             <div className="event-groups__withdrawn">
               <h3 className="event-groups__subtitle">신청 취소 · 이전 조 {board.withdrawn.length}명</h3>
-              <p className="event-groups__muted">신청을 취소해 조별 인원에서 빠진 사람이에요. 다른 조로는 옮길 수 없어요.</p>
+              <p className="event-groups__muted">{sentenceLines("신청을 취소해 조별 인원에서 빠진 사람이에요. 다른 조로는 옮길 수 없어요.")}</p>
               <ul className="event-groups__withdrawn-list" aria-label="신청 취소">
                 {board.withdrawn.map((person) => (
                   <li key={person.participantId} className="event-groups__withdrawn-row">
@@ -1233,7 +1235,18 @@ function AnswerSelect({
  * `link`: the name opens 신청 상세 (I6 #348). A selectable 미배정 card leaves it off: there pressing the name
  * picks the person ("이름을 눌러 고른 뒤 조로 보내요").
  */
-function NamePill({ person, compact = false, link = true }: { person: BoardParticipant; compact?: boolean; link?: boolean }) {
+function NamePill({
+  person,
+  compact = false,
+  link = true,
+  showNewcomer = true,
+}: {
+  person: BoardParticipant;
+  compact?: boolean;
+  link?: boolean;
+  /** 미배정 카드는 새가족 배지를 이름 칸 밖(맨 아랫줄 오른쪽)에 따로 둔다. */
+  showNewcomer?: boolean;
+}) {
   const tone = person.gender?.optionId === "opt_male" ? "male" : person.gender?.optionId === "opt_female" ? "female" : "none";
   return (
     <span className={`event-groups__pill-name event-groups__pill-name--${tone}${person.leader ? " event-groups__pill-name--leader" : ""}`}>
@@ -1241,7 +1254,7 @@ function NamePill({ person, compact = false, link = true }: { person: BoardParti
         {participantLabel(person)}
       </ApplicantLink>
       {person.gender ? <span className="event-groups__visually-hidden"> ({person.gender.label})</span> : null}
-      {person.newcomer ? (
+      {person.newcomer && showNewcomer ? (
         compact ? (
           <span className="event-groups__newcomer" title="새가족">
             새<span className="event-groups__visually-hidden">가족</span>
@@ -1305,13 +1318,12 @@ function dragAnnouncement(item: DragItem, over: DragOver, board: GroupBoard): st
   return `${what}. ${groupName(board.groups, over.groupId)} ${before ? `${participantLabel(before)} 앞` : "맨 뒤"}에 놓여요.`;
 }
 
-function AttendanceTag({ person }: { person: BoardParticipant }) {
+/** `quiet`: 글씨는 화면 읽기용으로만 남기고 눈에는 보이지 않는다(참석은 막대 색으로 읽는다). */
+function AttendanceTag({ person, quiet = false }: { person: BoardParticipant; quiet?: boolean }) {
   return (
-    <>
-      <span className={`event-groups__tag event-groups__tag--${person.attendance.toLowerCase()}`}>
-        {ATTENDANCE_LABEL[person.attendance]}
-      </span>
-    </>
+    <span className={`event-groups__tag event-groups__tag--${person.attendance.toLowerCase()}${quiet ? " event-groups__visually-hidden" : ""}`}>
+      {ATTENDANCE_LABEL[person.attendance]}
+    </span>
   );
 }
 
@@ -1341,18 +1353,24 @@ function PoolCard({
   onStart: (event: ReactPointerEvent<HTMLElement>, fromGrip: boolean) => void;
 }) {
   const label = participantLabel(person);
-  const meta = [person.gender?.label, person.middleGroup, person.cell, showGroup ? groupName(groups, person.groupId) : null].filter(
-    Boolean,
+  const metaParts = [person.gender?.label, person.middleGroup, person.cell, showGroup ? groupName(groups, person.groupId) : null].filter(
+    (part): part is string => Boolean(part),
   );
+  // 새가족은 이름 칸 배지 대신 맨 아랫줄의 '새가족' 글씨를 살짝 강조해 보인다. 판정은 배지와 같은 person.newcomer이고,
+  // 신청서 답이 "새가족"이라고 적히지 않았어도 새가족이면 '새가족' 조각을 성별 뒤에 끼워 강조한다.
+  const meta = metaParts.map((text) => ({ text, strong: person.newcomer && text.includes("새가족") }));
+  if (person.newcomer && !meta.some((part) => part.strong)) meta.splice(person.gender ? 1 : 0, 0, { text: "새가족", strong: true });
+  // 참석 막대가 있으면 막대 색이 전체/부분을 말하니 글씨는 화면 읽기용으로만 둔다. 막대 색이 없으면(참석 칸 정보 없음·참석 칸 모름) 글씨가 유일한 표시다.
+  const barShown = slots !== null && slots.length > 0 && person.slotIds !== null;
   const body = (
     <>
       <span className="event-groups__card-name">
         {selectable ? (
           <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`${label} 고르기`} />
         ) : null}
-        <NamePill person={person} link={!selectable} />
+        <NamePill person={person} link={!selectable} showNewcomer={false} />
         <span className="event-groups__card-tools">
-          <AttendanceTag person={person} />
+          <AttendanceTag person={person} quiet={barShown} />
           {selectable ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}
           {selectable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, true)} /> : null}
         </span>
@@ -1361,7 +1379,16 @@ function PoolCard({
         <AttendanceBar slots={slots} person={person} />
       </span>
       <span className="event-groups__pool-meta">
-        {meta.length > 0 ? <span className="event-groups__meta">{meta.join(" · ")}</span> : null}
+        {meta.length > 0 ? (
+          <span className="event-groups__meta">
+            {meta.map((part, index) => (
+              <Fragment key={index}>
+                {index > 0 ? " · " : null}
+                {part.strong ? <strong className="event-groups__pool-newcomer">{part.text}</strong> : part.text}
+              </Fragment>
+            ))}
+          </span>
+        ) : null}
       </span>
     </>
   );
@@ -2050,18 +2077,20 @@ function PublishDialog({
     >
       {state.stale ? (
         <p className="event-groups__publish-stale" role="alert">
-          그사이 편성판이 바뀌어 공개하지 않았어요. 최신 편성판을 불러왔으니 아래 내용을 다시 확인해 주세요.
+          {sentenceLines("그사이 편성판이 바뀌어 공개하지 않았어요. 최신 편성판을 불러왔으니 아래 내용을 다시 확인해 주세요.")}
         </p>
       ) : null}
       {state.unassigned !== null ? (
         <p>
-          아직 조가 없는 참가자 {count(unassigned)}명은 내 조 화면에서 &ldquo;아직 조가 정해지지 않았어요&rdquo;로 보여요. 나중에
-          배정하고 다시 공개할 수 있어요.
+          {sentenceLines(
+            `아직 조가 없는 참가자 ${count(unassigned)}명은 내 조 화면에서 “아직 조가 정해지지 않았어요”로 보여요. 나중에 배정하고 다시 공개할 수 있어요.`,
+          )}
         </p>
       ) : (
         <p>
-          참가자는 자기 링크에서 조 이름과 조장 이름을 봐요. &ldquo;조원 명단 공개&rdquo;가 켜져 있으면 같은 조 사람의 이름·또래·성별도
-          봐요. 조장은 자기 조원의 도착 여부와 신청 답·연락처를 봐요(열 때마다 기록이 남아요).
+          {sentenceLines(
+            "참가자는 조 이름과 조장 이름을 볼 수 있어요. “조원 명단 공개”를 켜면 같은 조 사람도 보여요. 조장은 조원의 도착 여부, 신청 답, 연락처를 볼 수 있어요.",
+          )}
         </p>
       )}
       <div className="event-groups__publish-box">
@@ -2103,7 +2132,7 @@ function ConflictPanel({
   return (
     <div className="event-groups__conflict" role="alert">
       <p className="event-groups__conflict-title">
-        다른 운영자가 먼저 바꾼 사람이 있어 아무것도 저장하지 않았어요. 최신 편성판을 다시 불러왔어요.
+        {sentenceLines("다른 운영자가 먼저 바꾼 사람이 있어 아무것도 저장하지 않았어요. 최신 편성판을 다시 불러왔어요.")}
       </p>
       <ul className="event-groups__conflict-list" aria-label="먼저 바뀐 사람">
         {report.items.map((item) => (

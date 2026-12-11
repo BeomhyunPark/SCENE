@@ -13,6 +13,7 @@ import { EventScreen } from "./EventScreen";
 import { HISTORY_FILTERS, historyAction, historyActor, historyCategory, historyHref } from "./eventHistory";
 import { OperatorShell } from "./OperatorShell";
 import "./EventHistory.css";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * 기록 (I7 #280, DEC-094): who changed what and when in this event, newest first. Read only; a line
@@ -46,7 +47,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
       <div className="event-history">
         {forbidden ? (
           <div className="event-history__empty" role="status">
-            <p>기록을 볼 권한이 없어요. 행사 Owner에게 요청해 주세요.</p>
+            <p>{sentenceLines("기록을 볼 권한이 없어요. 행사 Owner에게 요청해 주세요.")}</p>
           </div>
         ) : (
           <>

@@ -78,6 +78,7 @@ import { useBoardDrag, type DragOver } from "./useBoardDrag";
 import "./EventGroups.css";
 import "./EventRooms.css";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 
 type Notice = { tone: "success" | "info" | "error"; text: string };
 type Publishing = { unassigned: number | null; notLodging: number | null; stale: boolean; notify: boolean };
@@ -140,7 +141,7 @@ function RoomsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             <PageHead context={context} chip={null} primary={null} />
             {isApiError(board.error) && board.error.status === 403 ? (
               <p className="event-groups__blocked" role="note">
-                숙소 배정판을 볼 권한이 없어요. 행사 Owner에게 숙소 권한을 요청해 주세요.
+                {sentenceLines("숙소 배정판을 볼 권한이 없어요. 행사 Owner에게 숙소 권한을 요청해 주세요.")}
               </p>
             ) : board.isError ? (
               <div className="event-groups__inline-error">
@@ -566,14 +567,14 @@ function Board({
 
       {blocked ? (
         <p className="event-groups__blocked" id="rooms-blocked" role="note">
-          {blocked}
+          {sentenceLines(blocked)}
         </p>
       ) : null}
 
       <div className="event-groups__notice-slot" aria-live="polite">
         {notice ? (
           <p className={`event-groups__notice event-groups__notice--${notice.tone}`} role={notice.tone === "error" ? "alert" : "status"}>
-            {notice.text}
+            {sentenceLines(notice.text)}
           </p>
         ) : null}
       </div>
@@ -699,7 +700,7 @@ function Board({
         <Filters filters={filters} options={options} onChange={setFilters} />
         {notLodging.some((person) => person.roomId === null) && filters.lodging !== "NOT_LODGING" ? (
           <p className="event-rooms__not-lodging-note">
-            숙박하지 않는 {notLodging.filter((person) => person.roomId === null).length}명(집회만·통근·당일)은 방에 넣지 않아요. 미배정 수에도 들지 않아요.{" "}
+            {sentenceLines(`숙박하지 않는 ${notLodging.filter((person) => person.roomId === null).length}명(집회만·통근·당일)은 방에 넣지 않아요. 미배정 수에도 들지 않아요.`)}{" "}
             <button type="button" className="event-rooms__link scene-press scene-press--text" onClick={() => setFilters({ ...filters, lodging: "NOT_LODGING", assignment: "all" })}>
               명단 보기
             </button>
@@ -729,7 +730,7 @@ function Board({
         {board.withdrawn.length > 0 ? (
           <div className="event-groups__withdrawn">
             <h3 className="event-groups__subtitle">신청 취소 · 방에 남은 {board.withdrawn.length}명</h3>
-            <p className="event-groups__muted">신청을 취소해 방 인원에서 빠진 사람이에요. 다른 방으로는 옮길 수 없어요.</p>
+            <p className="event-groups__muted">{sentenceLines("신청을 취소해 방 인원에서 빠진 사람이에요. 다른 방으로는 옮길 수 없어요.")}</p>
             <ul className="event-groups__withdrawn-list" aria-label="신청 취소">
               {board.withdrawn.map((person) => (
                 <li key={person.participantId} className="event-groups__withdrawn-row">
@@ -885,7 +886,7 @@ function ReviewPanel({
         ) : null}
       </div>
       <p className="event-groups__muted">
-        방에 넣은 뒤 신청을 고친 사람이에요. 방은 자동으로 바꾸지 않아요. 보고 그대로 두려면 확인을, 숙박을 뺀 사람은 미배정으로 빼 주세요.
+        {sentenceLines("방에 넣은 뒤 신청을 고친 사람이에요. 방은 자동으로 바꾸지 않아요. 보고 그대로 두려면 확인을, 숙박을 뺀 사람은 미배정으로 빼 주세요.")}
       </p>
       <ul className="event-rooms__review-list" aria-label="다시 볼 사람">
         {reviews.map((person) => {
@@ -1101,7 +1102,7 @@ function RoomCard({
       )}
       {editable ? (
         <div className={`event-groups__drop-end${dragging ? " event-groups__drop-end--active" : ""}${over ? " event-groups__drop-end--over" : ""}`} aria-hidden="true">
-          {members.length === 0 ? "아직 아무도 없어요. " : null}+ 여기로 끌어서 넣기
+          {members.length === 0 ? sentenceLines("아직 아무도 없어요. + 여기로 끌어서 넣기") : "+ 여기로 끌어서 넣기"}
         </div>
       ) : null}
       {editable && chosenCount > 0 ? (
@@ -1387,7 +1388,7 @@ function GroupBatch({
         조 단위로 넣기
       </h2>
       <p className="event-groups__muted">
-        {source === "draft" ? "조 편성 작업본" : "공개된 조 편성"}의 조원을 한 번에 한 방에 넣어요. 나중에 조가 바뀌어도 방은 그대로예요.
+        {sentenceLines(`${source === "draft" ? "조 편성 작업본" : "공개된 조 편성"}의 조원을 한 번에 한 방에 넣어요. 나중에 조가 바뀌어도 방은 그대로예요.`)}
       </p>
       <div className="event-groups__filters">
         {hasDraft ? (
@@ -1440,7 +1441,7 @@ function GroupBatch({
       </div>
       {group && skipped > 0 ? <p className="event-rooms__not-lodging-note">숙박하지 않는 {skipped}명은 빼고 넣어요.</p> : null}
       {group && room && room.capacity !== null && room.memberCount + moving > room.capacity ? (
-        <p className="event-rooms__not-lodging-note">넣으면 정원 {room.capacity}명을 넘어요. 막지는 않아요.</p>
+        <p className="event-rooms__not-lodging-note">{sentenceLines(`넣으면 정원 ${room.capacity}명을 넘어요. 막지는 않아요.`)}</p>
       ) : null}
     </section>
   );
@@ -1487,7 +1488,7 @@ function RosterScope({ eventId, maySet, status, published }: { eventId: string; 
       <h2 id="rooms-scope-title" className="event-groups__subtitle">
         참가자가 보는 범위
       </h2>
-      <p className="event-groups__muted">연락처·신청 답·숙박 밤·미배정 명단은 어떤 범위에서도 보이지 않아요. 조장은 범위와 상관없이 조원의 방을 봐요.</p>
+      <p className="event-groups__muted">{sentenceLines("연락처·신청 답·숙박 밤·미배정 명단은 어떤 범위에서도 보이지 않아요. 조장은 범위와 상관없이 조원의 방을 봐요.")}</p>
       <div className="event-rooms__scope-options" role="radiogroup" aria-label="방 배정표 공개 범위">
         {(["ALL", "ROOMMATES", "MY_ROOM"] as const).map((scope) => (
           <label key={scope} className="event-rooms__scope-option">
@@ -1514,7 +1515,7 @@ function RosterScope({ eventId, maySet, status, published }: { eventId: string; 
       ) : null}
       {message ? (
         <p className={`event-groups__notice event-groups__notice--${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>
-          {message.text}
+          {sentenceLines(message.text)}
         </p>
       ) : null}
     </section>
@@ -1565,7 +1566,7 @@ function PublishDialog({
     >
       {state.stale ? (
         <p className="event-groups__publish-stale" role="alert">
-          그사이 배정판이 바뀌어 공개하지 않았어요. 최신 배정판을 불러왔으니 아래 내용을 다시 확인해 주세요.
+          {sentenceLines("그사이 배정판이 바뀌어 공개하지 않았어요. 최신 배정판을 불러왔으니 아래 내용을 다시 확인해 주세요.")}
         </p>
       ) : null}
       {state.unassigned !== null ? (
@@ -1573,11 +1574,12 @@ function PublishDialog({
       ) : null}
       {state.notLodging !== null ? (
         <p>
-          방에 넣은 뒤 숙박을 뺀 {count(notLodging)}명({notLodgingPeople.map(participantLabel).join(", ")})이 방에 남아 있어요. 공개하면 그 방 명단에 다른 사람과 똑같이
-          보여요. 빼려면 취소하고 미배정으로 빼 주세요.
+          {sentenceLines(
+            `방에 넣은 뒤 숙박을 뺀 ${count(notLodging)}명(${notLodgingPeople.map(participantLabel).join(", ")})이 방에 남아 있어요. 공개하면 그 방 명단에 다른 사람과 똑같이 보여요. 빼려면 취소하고 미배정으로 빼 주세요.`,
+          )}
         </p>
       ) : null}
-      {!asking ? <p>참가자는 자기 방 이름·위치 메모와, 공개 범위에 따라 같은 방 사람·전체 방 배정표를 봐요. 연락처는 보이지 않아요.</p> : null}
+      {!asking ? <p>{sentenceLines("참가자는 자기 방 이름과 위치 메모를 볼 수 있어요. 공개 범위에 따라 같은 방 사람이나 전체 방 배정표도 보여요. 연락처는 보이지 않아요.")}</p> : null}
       <div className="event-groups__publish-box">
         <p className="event-groups__publish-box-title">{first ? "처음 공개" : unchanged ? "바뀐 내용 없음" : "이번에 바뀌는 내용"}</p>
         <ul className="event-groups__publish-list" aria-label="공개되는 내용">

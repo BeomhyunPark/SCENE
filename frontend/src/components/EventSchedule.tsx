@@ -32,6 +32,7 @@ import { useMinuteClock } from "./useMinuteClock";
 import "./EventGroups.css";
 import "./EventSchedule.css";
 import { RetryButton } from "./RetryButton";
+import { sentenceLines } from "./sentenceLines";
 
 export type ScheduleNotice = { tone: "success" | "info" | "error"; text: string };
 
@@ -278,17 +279,17 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
       </p>
       {notice ? (
         <p className={`event-groups__notice event-groups__notice--${notice.tone}`} role={notice.tone === "error" ? "alert" : "status"}>
-          {notice.text}
+          {sentenceLines(notice.text)}
         </p>
       ) : null}
       {blocked ? (
         <p className="event-groups__blocked" role="note">
-          {blocked}
+          {sentenceLines(blocked)}
         </p>
       ) : null}
       {noPeriod ? (
         <div className="event-groups__blocked" role="note">
-          <p className="event-schedule__plain">행사 기간이 없어 일정을 만들 수 없어요. 행사 설정에서 시작일과 끝나는 날을 정해 주세요.</p>
+          <p className="event-schedule__plain">{sentenceLines("행사 기간이 없어 일정을 만들 수 없어요. 행사 설정에서 시작일과 끝나는 날을 정해 주세요.")}</p>
           <Link className="event-schedule__link scene-press scene-press--text" to={`${eventHref}/settings`}>
             행사 설정으로 가기
           </Link>
@@ -297,7 +298,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
       {outOfPeriod.length > 0 ? (
         <section className="event-schedule__outside" aria-label="행사 기간 밖 일정">
           <h3>행사 기간 밖 일정 {outOfPeriod.length}건</h3>
-          <p className="event-groups__muted">기간이 줄어 밖에 남은 일정이에요. 일차를 옮기거나 지워야 공개할 수 있어요.</p>
+          <p className="event-groups__muted">{sentenceLines("기간이 줄어 밖에 남은 일정이에요. 일차를 옮기거나 지워야 공개할 수 있어요.")}</p>
           <ItemList items={outOfPeriod} board={board} eventHref={eventHref} editable={editable} />
         </section>
       ) : null}
@@ -548,11 +549,11 @@ function PublishDialog({
     >
       {publishing.stale ? (
         <p className="event-groups__notice event-groups__notice--info" role="status">
-          그사이 일정표가 바뀌었어요. 최신 내용으로 다시 확인해 주세요.
+          {sentenceLines("그사이 일정표가 바뀌었어요. 최신 내용으로 다시 확인해 주세요.")}
         </p>
       ) : null}
       {first ? <p>처음 공개하면 참가자 일정 탭과 홈에 일정표가 보여요.</p> : null}
-      {nothing ? <p>공개된 내용과 같아요. 바뀐 것이 없어요.</p> : null}
+      {nothing ? <p>{sentenceLines("공개된 내용과 같아요. 바뀐 것이 없어요.")}</p> : null}
       <ChangeGroup title={`새 일정 ${added.length}건`} titles={added.map(itemLine)} />
       <ChangeGroup title={`바뀐 일정 ${changed.length}건`} titles={changed.map(itemLine)} />
       {removed > 0 ? <p>지운 일정 {removed}건은 참가자 화면에 "취소됨"으로 하루 동안 보여요.</p> : null}
@@ -560,7 +561,7 @@ function PublishDialog({
         <input type="checkbox" checked={publishing.notify} onChange={(event) => onNotify(event.target.checked)} />
         <span>
           참가자에게 알림 보내기
-          <span className="event-schedule__hint">오타 수정처럼 알릴 필요가 없으면 꺼 주세요. 꺼도 일정표는 바로 바뀌어요.</span>
+          <span className="event-schedule__hint">{sentenceLines("오타 수정처럼 알릴 필요가 없으면 꺼 주세요. 꺼도 일정표는 바로 바뀌어요.")}</span>
         </span>
       </label>
       {offerNotice && !first && !nothing ? <NoticeChoice checked={publishing.notice} onChange={onNotice} /> : null}
@@ -575,7 +576,7 @@ export function NoticeChoice({ checked, onChange }: { checked: boolean; onChange
       <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
       <span>
         공지도 올리기
-        <span className="event-schedule__hint">공개한 뒤 바뀐 내용이 채워진 공지 쓰기가 열려요. 고친 뒤 발행해요.</span>
+        <span className="event-schedule__hint">{sentenceLines("공개한 뒤 바뀐 내용이 채워진 공지 쓰기가 열려요. 고친 뒤 발행해요.")}</span>
       </span>
     </label>
   );
