@@ -197,6 +197,30 @@ input.task-detail__title:focus-visible {
   font: var(--scene-label-s);
 }
 
+/* AI로 체크리스트 추천 (#1072): "+ 항목 추가" 옆 버튼, 아래에 고를 후보. */
+.task-detail__item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.task-detail__ai {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-subtle, var(--color-bg-surface));
+}
+
+.task-detail__ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .task-detail__items input:disabled + span {
   color: var(--color-text-secondary);
 }
