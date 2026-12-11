@@ -59,7 +59,7 @@ describe("자동 편성 window (DEC-126)", () => {
     expect(within(dialog).getByText("미배정 8명을 조 2개에 나눠요.")).toBeInTheDocument();
     expect(pressed(dialog, "성비", "섞기")).toBe("true");
     fireEvent.click(within(within(dialog).getByRole("group", { name: "성비" })).getByRole("button", { name: "안 섞기" }));
-    fireEvent.click(within(within(dialog).getByRole("group", { name: "조장 기준 나이" })).getByRole("button", { name: "조장보다 어린 사람만" }));
+    fireEvent.click(within(within(dialog).getByRole("group", { name: "조장 기준 나이" })).getByRole("button", { name: "조장보다 어리게" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "자동 편성 시작" }));
 
     // 94 이수아 is not younger than her leader; 한지우 has no gender answer: both stay.
@@ -70,7 +70,7 @@ describe("자동 편성 window (DEC-126)", () => {
 
     const again = await openOptions();
     expect(pressed(again, "성비", "안 섞기")).toBe("true");
-    expect(pressed(again, "조장 기준 나이", "조장보다 어린 사람만")).toBe("true");
+    expect(pressed(again, "조장 기준 나이", "조장보다 어리게")).toBe("true");
     expect(within(again).getByRole("switch", { name: "조원 나이 폭" })).toHaveAttribute("aria-checked", "false");
     fireEvent.click(within(again).getByRole("button", { name: "취소" }));
     expect(screen.queryByRole("dialog", { name: "자동 편성" })).not.toBeInTheDocument();
@@ -81,7 +81,7 @@ describe("자동 편성 window (DEC-126)", () => {
     moveAsOtherOperator(EVENT, person("94 김하늘").participantId, one, true);
     await openAs(0);
     const dialog = await openOptions();
-    fireEvent.click(within(within(dialog).getByRole("group", { name: "조장 기준 나이" })).getByRole("button", { name: "N살 많은 것까지" }));
+    fireEvent.click(within(within(dialog).getByRole("group", { name: "조장 기준 나이" })).getByRole("button", { name: "N살 위까지" }));
     const leader = within(dialog).getByRole("group", { name: "조장보다 많은 나이" });
     expect(within(leader).getByText("조장과 같은 해까지")).toBeInTheDocument();
     expect(within(leader).getByRole("button", { name: "조장보다 많은 나이 줄이기" })).toBeDisabled();
@@ -119,6 +119,15 @@ describe("자동 편성 window (DEC-126)", () => {
     expect(await screen.findByText(/조건 예외로 함께 넣은 짝이 1쌍 있어요\./, {}, WAIT)).toBeInTheDocument();
     expect(groupOf("96 박서준")).toBe(groupOf("97 윤가은"));
     expect(document.body.textContent).not.toMatch(/같은 조 피하기|짝이라/);
+  });
+
+  it("opens before every group has a leader, to manage pairs, but starts only once they do", async () => {
+    seedGroup(EVENT, "1조");
+    await openAs(0);
+    const dialog = await openOptions();
+    expect(within(dialog).getByText("조마다 조장을 먼저 정해 주세요.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "자동 편성 시작" })).toBeDisabled();
+    expect(within(dialog).getByRole("region", { name: "꼭 같은 조" })).toBeInTheDocument();
   });
 
   it("shows 같은 조 피하기 in the window to the OWNER only", async () => {

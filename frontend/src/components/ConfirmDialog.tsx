@@ -29,6 +29,7 @@ export function ConfirmDialog({
   touch = false,
   scroll = false,
   portrait = false,
+  sheet = false,
 }: {
   title: string;
   children: ReactNode;
@@ -44,6 +45,8 @@ export function ConfirmDialog({
   scroll?: boolean;
   /** A 3:4 portrait panel for one roster seen large, such as a group on 조 편성. */
   portrait?: boolean;
+  /** On a phone the panel rises from the bottom edge as a sheet; wider screens keep the centred dialog. */
+  sheet?: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -90,7 +93,7 @@ export function ConfirmDialog({
     };
   }, []);
   return (
-    <div className="confirm-dialog">
+    <div className={`confirm-dialog${sheet ? " confirm-dialog--sheet" : ""}`}>
       <div
         ref={dialogRef}
         className={`confirm-dialog__panel${scroll ? " confirm-dialog__panel--scroll" : ""}${portrait ? " confirm-dialog__panel--portrait" : ""}`}

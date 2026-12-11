@@ -64,3 +64,19 @@
   gap: 8px;
   margin-top: 20px;
 }
+
+/* 휴대폰 아래 시트: 화면 아래 끝에 붙고 위 모서리만 둥글다(자동 편성 창, DEC-126). */
+@media (max-width: 599px) {
+  .confirm-dialog--sheet {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .confirm-dialog--sheet .confirm-dialog__panel {
+    width: 100%;
+    max-height: calc(100dvh - 48px);
+    border-bottom: 0;
+    border-radius: 16px 16px 0 0;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+}

@@ -27,12 +27,15 @@ type LeaderMode = AutoOptions["leaderAge"];
 export function GroupAutoOptionsDialog({
   eventId,
   board,
+  ready,
   busy,
   onCancel,
   onRun,
 }: {
   eventId: string;
   board: GroupBoard;
+  /** Every group has its leader (DEC-103 §3); until then the window only manages pairs. */
+  ready: boolean;
   busy: boolean;
   onCancel: () => void;
   onRun: (options: AutoOptions) => void;
@@ -80,8 +83,9 @@ export function GroupAutoOptionsDialog({
       dismiss="취소"
       dismissDisabled={busy}
       scroll
+      sheet
       actions={
-        <DialogAction variant="primary" loading={busy} onClick={() => onRun(options)}>
+        <DialogAction variant="primary" loading={busy} disabled={!ready} onClick={() => onRun(options)}>
           자동 편성 시작
         </DialogAction>
       }
@@ -112,8 +116,8 @@ export function GroupAutoOptionsDialog({
             value={options.leaderAge}
             options={[
               { value: "OFF", label: "끄기" },
-              { value: "YOUNGER", label: "조장보다 어린 사람만" },
-              { value: "UP_TO", label: "N살 많은 것까지" },
+              { value: "YOUNGER", label: "조장보다 어리게" },
+              { value: "UP_TO", label: "N살 위까지" },
             ]}
             onChange={setLeader}
           />
@@ -185,7 +189,9 @@ export function GroupAutoOptionsDialog({
         ) : null}
 
         <p className="group-auto-options__summary">
-          미배정 {unassigned.toLocaleString("ko-KR")}명을 조 {board.groups.length.toLocaleString("ko-KR")}개에 나눠요.
+          {ready
+            ? `미배정 ${unassigned.toLocaleString("ko-KR")}명을 조 ${board.groups.length.toLocaleString("ko-KR")}개에 나눠요.`
+            : "조마다 조장을 먼저 정해 주세요."}
         </p>
       </div>
     </ConfirmDialog>

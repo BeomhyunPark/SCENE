@@ -119,8 +119,8 @@ async function cards(page) {
 const RUNS = [
   ["02-mix", "섞기(기본)", async () => {}],
   ["03-separate", "안 섞기", async (d) => segment(d, "성비", "안 섞기")],
-  ["04-leader-up-to-2", "조장보다 2살 많은 것까지", async (d) => { await segment(d, "조장 기준 나이", "N살 많은 것까지"); await steps(d, "조장보다 많은 나이", 2); }],
-  ["05-leader-younger", "조장보다 어린 사람만", async (d) => segment(d, "조장 기준 나이", "조장보다 어린 사람만")],
+  ["04-leader-up-to-2", "조장보다 2살 많은 것까지", async (d) => { await segment(d, "조장 기준 나이", "N살 위까지"); await steps(d, "조장보다 많은 나이", 2); }],
+  ["05-leader-younger", "조장보다 어린 사람만", async (d) => segment(d, "조장 기준 나이", "조장보다 어리게")],
   ["06-span-2", "조원 나이 폭 2살 이내", async (d) => span(d, 2)],
 ];
 
@@ -135,7 +135,7 @@ for (const size of Object.keys(SIZES)) {
     await shot(page, name, size);
     if (viewer === OWNER) {
       await segment(dialog, "성비", "안 섞기");
-      await segment(dialog, "조장 기준 나이", "N살 많은 것까지");
+      await segment(dialog, "조장 기준 나이", "N살 위까지");
       await steps(dialog, "조장보다 많은 나이", 2);
       await span(dialog, 3);
       await shot(page, "01b-window-set", size);

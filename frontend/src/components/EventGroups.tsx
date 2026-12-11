@@ -80,7 +80,6 @@ import { GroupRosterSwitch } from "./GroupRosterSwitch";
 import { useGroupsView, type GroupsView } from "./groupsView";
 import { GroupAutoAssign } from "./GroupAutoAssign";
 import { GroupAutoOptionsDialog } from "./GroupAutoOptions";
-import { GroupSeparations } from "./GroupSeparations";
 import { SeparationGroupChip, SeparationMark, SeparationWarningsProvider } from "./GroupSeparationWarnings";
 import { GroupLeaderSheet } from "./GroupLeaderSheet";
 import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
@@ -981,8 +980,6 @@ function Board({
               eventId={eventId}
             />
           ) : null}
-          {/* 같은 조 피하기 (DEC-125): nothing at all unless the operator holds GROUP_SEPARATION_MANAGE. */}
-          <GroupSeparations eventId={eventId} board={board} />
           <Filters filters={filters} options={options} onChange={setFilters} />
           {pool.length === 0 ? (
             <p className="event-groups__muted">{poolEmpty(filters, people.length)}</p>
@@ -1107,6 +1104,7 @@ function Board({
         <GroupAutoOptionsDialog
           eventId={eventId}
           board={board}
+          ready={leadersReady(board.groups, people)}
           busy={autoRunning}
           onCancel={() => setAutoChoosing(false)}
           onRun={(options) => void autoAssign(options)}

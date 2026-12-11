@@ -54,9 +54,13 @@ async function openAs(userIndex: number) {
   await screen.findByText(/^전체 \d+ · 배정 \d/, {}, WAIT);
 }
 
+/** 같은 조 피하기 is managed inside the 자동 편성 window now (DEC-126); the board has no entry of its own. */
 async function openSheet(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("button", { name: "같은 조 피하기" }, WAIT));
-  return screen.findByRole("dialog", { name: "같은 조 피하기" }, WAIT);
+  fireEvent.click(await screen.findByRole("button", { name: /자동 편성$/ }, WAIT));
+  const dialog = await screen.findByRole("dialog", { name: "자동 편성" }, WAIT);
+  const section = await within(dialog).findByRole("region", { name: "같은 조 피하기" }, WAIT);
+  fireEvent.click(within(section).getByRole("button", { name: "관리" }));
+  return section;
 }
 
 describe("같은 조 피하기 (DEC-125)", () => {
