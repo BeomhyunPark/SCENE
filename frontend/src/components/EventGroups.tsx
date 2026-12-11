@@ -78,6 +78,8 @@ import { applyPlan, draggedPeople, planDrop, planGroupOrder, stepPlan, type Drop
 import { GroupRosterSwitch } from "./GroupRosterSwitch";
 import { useGroupsView, type GroupsView } from "./groupsView";
 import { GroupAutoAssign } from "./GroupAutoAssign";
+import { GroupSeparations } from "./GroupSeparations";
+import { SeparationGroupChip, SeparationMark, SeparationWarningsProvider } from "./GroupSeparationWarnings";
 import { GroupLeaderSheet } from "./GroupLeaderSheet";
 import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
 import { autoAssignGroups, autoAssignMessage, leadersReady } from "../api/groupAutoAssign";
@@ -156,16 +158,18 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
     >
       <div className="event-groups">
         {board.data ? (
-          <Board
-            eventId={eventId}
-            context={context}
-            board={board.data}
-            fetching={board.isFetching}
-            mayWrite={mayWrite}
-            mayUpdateEvent={mayUpdateEvent}
-            mayReadContact={mayReadContact}
-            permissionsPending={permissions.isPending && Boolean(me.data?.userId)}
-          />
+          <SeparationWarningsProvider eventId={eventId} board={board.data}>
+            <Board
+              eventId={eventId}
+              context={context}
+              board={board.data}
+              fetching={board.isFetching}
+              mayWrite={mayWrite}
+              mayUpdateEvent={mayUpdateEvent}
+              mayReadContact={mayReadContact}
+              permissionsPending={permissions.isPending && Boolean(me.data?.userId)}
+            />
+          </SeparationWarningsProvider>
         ) : (
           <>
             <PageHead context={context} chip={null} primary={null} />
@@ -973,6 +977,8 @@ function Board({
               eventId={eventId}
             />
           ) : null}
+          {/* 같은 조 피하기 (DEC-125): nothing at all unless the operator holds GROUP_SEPARATION_MANAGE. */}
+          <GroupSeparations eventId={eventId} board={board} />
           <Filters filters={filters} options={options} onChange={setFilters} />
           {pool.length === 0 ? (
             <p className="event-groups__muted">{poolEmpty(filters, people.length)}</p>
@@ -1292,7 +1298,17 @@ function NamePill({
 
 /** 조장 · 부조장 (DEC-112): a fixed badge, set only in 조장 정하기. Nothing for other members. */
 /** `compact` (조 카드 줄): one letter, 장 or 부, so the name keeps its room; the whole word stays for screen readers and the tooltip. */
-function RoleBadge({ person, compact = false }: { person: BoardParticipant; compact?: boolean }) {
+/** The role badge, then the holder-only 같은 조 피하기 mark (DEC-125), which renders nothing for anyone else. */
+function RoleBadge(props: { person: BoardParticipant; compact?: boolean }) {
+  return (
+    <>
+      <Role {...props} />
+      <SeparationMark participantId={props.person.participantId} />
+    </>
+  );
+}
+
+function Role({ person, compact = false }: { person: BoardParticipant; compact?: boolean }) {
   if (!person.leader && !person.deputy) return null;
   const word = person.leader ? "조장" : "부조장";
   const className = `event-groups__role${person.leader ? " event-groups__role--leader" : ""}${compact ? " event-groups__role--compact" : ""}`;
@@ -1463,6 +1479,7 @@ function GroupDetailDialog({
   return (
     <ConfirmDialog title={group.name} dismiss="닫기" onClose={onClose} scroll portrait>
       <div className="event-groups__detail">
+        <SeparationGroupChip groupId={group.groupId} />
         <p className="event-groups__card-gender">{[`${members.length}명`, gender].filter(Boolean).join(" · ")}</p>
         {attendance.length > 0 ? (
           <div className="event-groups__card-pills">
@@ -1566,6 +1583,7 @@ function OverviewCard({
         <h3 id={headingId} className="event-groups__overview-title">
           {group.name}
         </h3>
+        <SeparationGroupChip groupId={group.groupId} />
         <span className="event-groups__overview-size">{[`${members.length}명`, gender].filter(Boolean).join(" · ")}</span>
       </header>
       {shown.length > 0 ? (
@@ -1907,6 +1925,7 @@ function GroupCard({
           <h3 id={headingId} className="event-groups__card-title">
             {group.name}
           </h3>
+          <SeparationGroupChip groupId={group.groupId} />
           <button
             type="button"
             className="event-groups__menu-button event-groups__expand-button"

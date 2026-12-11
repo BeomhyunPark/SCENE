@@ -17,4 +17,11 @@ describe("자동 편성 (DEC-103)", () => {
     expect(autoAssignMessage({ placed: 3, method: "RULE", boardVersion: 2 })).toBe("3명을 기본 규칙으로 나눴어요. 고친 뒤 공개해 주세요.");
     expect(autoAssignMessage({ placed: 0, method: "NONE", boardVersion: 2 })).toBe("미배정 참가자가 없어요.");
   });
+
+  it("adds the pairs left together only when the server sent the count (DEC-125)", () => {
+    expect(autoAssignMessage({ placed: 9, method: "AI", boardVersion: 2, apartTogether: 0 })).toBe("9명을 조에 나눴어요. 고친 뒤 공개해 주세요.");
+    expect(autoAssignMessage({ placed: 9, method: "AI", boardVersion: 2, apartTogether: 2 })).toBe(
+      "9명을 조에 나눴어요. 고친 뒤 공개해 주세요. 같은 조를 피하지 못한 짝이 2쌍 있어요.",
+    );
+  });
 });

@@ -21,6 +21,7 @@ import app.scene.event.group.GroupResults.GroupDeleted;
 import app.scene.event.group.GroupResults.GroupWritten;
 import app.scene.event.group.GroupResults.LeadersWritten;
 import app.scene.event.group.GroupResults.Reset;
+import app.scene.event.group.separation.GroupSeparationService;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
@@ -92,6 +93,7 @@ public class GroupService {
   private final ParticipantFeedVersions feedVersions;
   private final Notifications notifications;
   private final PlacementReveal reveal;
+  private final GroupSeparationService separations;
 
   public GroupService(
       EventAccessGate gate,
@@ -104,7 +106,8 @@ public class GroupService {
       Clock clock,
       ParticipantFeedVersions feedVersions,
       Notifications notifications,
-      PlacementReveal reveal) {
+      PlacementReveal reveal,
+      GroupSeparationService separations) {
     this.gate = gate;
     this.events = events;
     this.groups = groups;
@@ -116,6 +119,7 @@ public class GroupService {
     this.feedVersions = feedVersions;
     this.notifications = notifications;
     this.reveal = reveal;
+    this.separations = separations;
   }
 
   @Transactional(readOnly = true)
@@ -1127,6 +1131,20 @@ public class GroupService {
     if (Objects.equals(leaderNow, wantedLeader) && Objects.equals(keptDeputy, wantedDeputy)) {
       return new LeadersWritten(
           group, leaderIds, ids(wantedDeputy), groups.boardVersion(spaceId, eventId));
+    }
+    // DEC-125 §2-1: a holder of GROUP_SEPARATION_MANAGE cannot make a stored pair lead one group
+    // together. Anyone else saves as if there were no pairs: no refusal, no other answer.
+    if (wantedLeader != null
+        && wantedDeputy != null
+        && separations.mayManage(actorId, eventId)
+        && separations.apart(spaceId, eventId, wantedLeader, wantedDeputy)) {
+      throw new SceneException(
+          ErrorCode.VALIDATION_FAILED,
+          Map.of(
+              "field",
+              deputyIds == null ? "participantIds" : "deputyIds",
+              "reason",
+              "NOT_ALLOWED_TOGETHER"));
     }
 
     Instant now = now();

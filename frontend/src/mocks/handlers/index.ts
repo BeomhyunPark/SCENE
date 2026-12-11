@@ -21,6 +21,7 @@ import { sheetChatHandlers } from "./sheetChat";
 import { noticeHandlers } from "./notices";
 import { noticePolishHandlers } from "./noticePolish";
 import { groupAutoAssignHandlers } from "./groupAutoAssign";
+import { groupSeparationHandlers } from "./groupSeparations";
 import { retrospectiveDraftHandlers } from "./retrospectiveDraft";
 import { taskSuggestHandlers } from "./taskSuggest";
 import { nextStepHandlers } from "./nextSteps";
@@ -66,6 +67,7 @@ export const handlers = [
   ...noticeHandlers,
   ...noticePolishHandlers,
   ...groupAutoAssignHandlers,
+  ...groupSeparationHandlers,
   ...retrospectiveDraftHandlers,
   ...taskSuggestHandlers,
   ...nextStepHandlers,

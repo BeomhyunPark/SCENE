@@ -19,8 +19,18 @@ public interface AssignModel {
   /** A group: its number on the board (1…) and its leader's attributes ({@code id} unused). */
   record Team(int number, Person leader) {}
 
-  /** What goes out. */
-  record Request(List<Team> groups, List<Person> people) {}
+  /** Two people of {@code people} that must not share a group (DEC-125), by their numbers. */
+  record Apart(String first, String second) {}
+
+  /** A person of {@code people} that must not go into group {@code group} (1…) (DEC-125). */
+  record Away(String person, int group) {}
+
+  /** What goes out. {@code apart} and {@code away} are empty when no pair concerns this run. */
+  record Request(List<Team> groups, List<Person> people, List<Apart> apart, List<Away> away) {
+    Request(List<Team> groups, List<Person> people) {
+      this(groups, people, List.of(), List.of());
+    }
+  }
 
   /** One group of the model's answer, as returned: not yet checked. */
   record Placement(int group, List<String> people) {}
