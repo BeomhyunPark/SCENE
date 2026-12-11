@@ -37,6 +37,7 @@ import { FreezeMenu } from "./FreezeMenu";
 import { Palette } from "./Palette";
 import { ToolButton } from "./ToolButton";
 import { useSheetLines } from "./useSheetLines";
+import { OVERSCAN, useSheetViewport } from "./useSheetViewport";
 import { breakAtCaret, clipboardCell, composing, justNow, range_, shownText, swallowNextClick } from "./sheetGridHelpers";
 import { NO_MARKS, type Cell, type CellMark, type Editing, type Freeze, type ImeKey, type Line, type Menu, type Range } from "./sheetGridTypes";
 import "./SheetGrid.css";
@@ -46,7 +47,6 @@ export { LeaderMark } from "./LeaderMark";
 
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 const PAGE_STEP = 10;
-const OVERSCAN = 480;
 const GUTTER = 52;
 const ROW_H = { comfortable: 44, compact: 32 } as const;
 const GROUP_H = 40;
@@ -157,8 +157,7 @@ export function SheetGrid({
   const barInput = useRef<HTMLTextAreaElement>(null);
   /** Where the caret goes in the editor after a reference was clicked into it. */
   const caretAfter = useRef<number | null>(null);
-  const [port, setPort] = useState({ top: 0, height: 0 });
-  const [headH, setHeadH] = useState(36);
+  const { port, headH } = useSheetViewport(sheet, head, density, columns.length);
 
   const { lines, flat, setCollapsed } = useSheetLines(rows, operatorRows, groupBy, book);
 
@@ -211,30 +210,6 @@ export function SheetGrid({
   }
   const padTop = offsets[from] - offsets[frozenRows];
   const padBottom = offsets[lines.length] - offsets[to];
-
-  useEffect(() => {
-    const el = sheet.current;
-    if (!el) return;
-    const step = OVERSCAN / 2;
-    const read = () => {
-      const top = Math.floor(el.scrollTop / step) * step;
-      const height = el.clientHeight;
-      setPort((before) => (before.top === top && before.height === height ? before : { top, height }));
-    };
-    read();
-    el.addEventListener("scroll", read, { passive: true });
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(read);
-    observer?.observe(el);
-    return () => {
-      el.removeEventListener("scroll", read);
-      observer?.disconnect();
-    };
-  }, []);
-
-  useLayoutEffect(() => {
-    const height = head.current?.getBoundingClientRect().height;
-    if (height && Math.round(height) !== headH) setHeadH(Math.round(height));
-  }, [headH, density, columns.length]);
 
   const lastRow = flat.length - 1;
   const lastCol = columns.length - 1;
