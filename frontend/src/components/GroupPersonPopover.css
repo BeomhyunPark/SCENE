@@ -1,0 +1,108 @@
+/* 조 편성 (EventGroups.css에서 옮김): 간단히 보기에서 누른 사람의 인적사항 (#956). */
+/* 인적사항 (Figma 272:953 Drawer를 작게): 이름 굵게, 또래·성별 한 줄, pill, 가는 선 아래 라벨·값. */
+.event-groups__person {
+  position: absolute;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 280px;
+  box-sizing: border-box;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 10px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 8px 24px var(--color-shadow-popover);
+}
+
+.event-groups__person:focus {
+  outline: none;
+}
+
+.event-groups__person-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.event-groups__person-head .event-groups__toast-close {
+  margin: -2px -6px 0 0;
+  color: var(--color-text-secondary);
+}
+
+.event-groups__person-name {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-heading-s);
+}
+
+.event-groups__person-sub {
+  margin: -6px 0 0;
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}
+
+.event-groups__person-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.event-groups__person-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-default);
+}
+
+.event-groups__person-facts > div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.event-groups__person-facts dt {
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}
+
+.event-groups__person-facts dd {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-body-s-strong);
+  overflow-wrap: anywhere;
+}
+
+.event-groups__person-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.event-groups__person-phone {
+  color: var(--color-text-primary);
+  font: var(--scene-body-s-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.event-groups__person-pending {
+  color: var(--color-text-tertiary);
+  font: var(--scene-body-s);
+}
+
+.event-groups__person-runs {
+  color: var(--color-text-secondary);
+  font: var(--scene-caption-m);
+}
+
+.event-groups__person-foot {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-default);
+  font: var(--scene-body-s);
+}

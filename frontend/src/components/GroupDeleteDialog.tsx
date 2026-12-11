@@ -1,0 +1,54 @@
+import type { Group, GroupBoard } from "../api/groups";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
+import { isDefaultGroupName } from "./groupBoardView";
+import { withJosa } from "./josa";
+import { sentenceLines } from "./sentenceLines";
+
+/** 조 지우기 확인: 조원이 미배정이 되는지, 뒤의 "N조" 번호가 당겨지는지 알려 준다. */
+export function GroupDeleteDialog({
+  deleting,
+  board,
+  busy,
+  onClose,
+  onDelete,
+}: {
+  deleting: Group;
+  board: GroupBoard;
+  busy: boolean;
+  onClose: () => void;
+  onDelete: () => void;
+}) {
+  const people = board.participants;
+  return (
+    <ConfirmDialog
+      title={`${withJosa(deleting.name, "을/를")} 지울까요?`}
+      onClose={onClose}
+      dismiss="취소"
+      actions={
+        <>
+          <DialogAction variant="danger" loading={busy} onClick={onDelete}>
+            지우기
+          </DialogAction>
+        </>
+      }
+    >
+      <p>
+        {(() => {
+          const count = people.filter((person) => person.groupId === deleting.groupId).length;
+          const at = board.groups.findIndex((group) => group.groupId === deleting.groupId);
+          // Later "N조" groups move up a number (#1098); groups with their own names keep them.
+          const pulled = board.groups.slice(at + 1).some((group) => isDefaultGroupName(group.name));
+          return sentenceLines(
+            [
+              count > 0 ? `조원 ${count}명은 미배정이 되고 조장·부조장 표시도 풀려요.` : "조원이 없는 조예요.",
+              pulled ? "뒤의 조는 번호가 하나씩 당겨져요." : "",
+              "이미 공개한 편성은 다시 공개하기 전까지 그대로 보여요.",
+            ]
+              .filter(Boolean)
+              .join(" "),
+          );
+        })()}
+      </p>
+    </ConfirmDialog>
+  );
+}
