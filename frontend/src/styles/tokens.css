@@ -61,11 +61,11 @@
   --color-danger-pressed: #77170f;
   --color-warning-bg-large: #fdf1de;
 
-  --color-attendance-full: #2a7a32;
-  --color-attendance-partial: #b87500;
+  /* 참석 막대 칸: 앱 톤에 맞춘 부드러운 초록·주황, 안 오는 칸은 테두리 없는 연회색 채움. */
+  --color-attendance-full: #5c9e6a;
+  --color-attendance-partial: #d39441;
   --color-attendance-partial-tint: #fde8cd;
-  --color-attendance-absent: transparent;
-  --color-attendance-absent-border: #778688;
+  --color-attendance-absent: #e3e9ea;
 
   --color-badge-attendance-full-fg: #24702a;
   --color-badge-attendance-full-bg: #e8f5e6;
@@ -99,6 +99,9 @@
   --color-leader-name: #7a4a12;
   --color-gender-male-bg: #e7effb;
   --color-gender-female-bg: #fbe9f1;
+  /* 조 카드 이름 앞 점(이름 칸 배경을 뺀 자리): 같은 파랑·분홍을 점으로 보일 만큼 진하게. */
+  --color-gender-male-mark: #7ba3dc;
+  --color-gender-female-mark: #e597b9;
   --color-drop-hover-bg: #d7e4e7;
   --color-drop-hover-border: #0e6a7a;
   --color-drop-rest-border: #6f8185;
@@ -221,11 +224,10 @@
   --color-danger-pressed: #f2766a;
   --color-warning-bg-large: #2b2414;
 
-  --color-attendance-full: #3e9f5a;
-  --color-attendance-partial: #dc9d36;
+  --color-attendance-full: #4f9763;
+  --color-attendance-partial: #c99046;
   --color-attendance-partial-tint: #483618;
-  --color-attendance-absent: transparent;
-  --color-attendance-absent-border: #738589;
+  --color-attendance-absent: #2b373a;
 
   --color-badge-attendance-full-fg: #58be6e;
   --color-badge-attendance-full-bg: #12301f;
@@ -258,6 +260,8 @@
   --color-leader-name: #e3b47a;
   --color-gender-male-bg: #1c2a40;
   --color-gender-female-bg: #3a1f2c;
+  --color-gender-male-mark: #6f97d0;
+  --color-gender-female-mark: #d283a6;
   --color-drop-hover-bg: #294145;
   --color-drop-hover-border: #4db3c3;
   --color-drop-rest-border: #71858a;

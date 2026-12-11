@@ -77,6 +77,12 @@
   background: var(--color-bg-surface);
 }
 
+/* 참석 막대가 있는 줄: 막대 아래 여백을 이름 줄 위 여백(손잡이 32px 줄의 빈 곳 포함 약 11px)과 맞추고, 막대는 이름 줄에 붙인다. */
+.event-rooms__member:has(> .event-groups__slot-bar) {
+  row-gap: 2px;
+  padding-bottom: 10px;
+}
+
 .event-rooms__member > .event-groups__slot-bar,
 .event-rooms__member > :last-child:not(.event-rooms__member-meta) {
   grid-column: 1 / -1;

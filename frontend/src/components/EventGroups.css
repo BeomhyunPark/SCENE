@@ -421,23 +421,187 @@
 }
 
 /* Member row card (#343): one line as in Figma 1325:5129 — controls and the name pill on the left, the
-   참석 막대 on the same line. The lead column has a fixed width so the bars and the slot header line up. */
-/* 이름이 잘리지 않을 만큼 넓게(#이름 잘림): "97 홍길동" + 새 표시까지 들어간다. */
+   참석 막대 on the same line. */
+/* 조 카드(Figma 136:9047): 날짜 축, 조원 줄, 시간대별 인원이 같은 두 칸을 쓴다. 막대 칸은 카드 폭의 고정 비율이라
+   모든 조 카드에서 시작 x와 폭이 같고, 이름 칸은 남는 자리에서 말줄임된다(전체 이름은 이름 칸 title과 화면 읽기).
+   줄은 subgrid라 줄의 테두리·안쪽 여백(왼쪽 5px, 오른쪽 9px)이 칸 경계를 밀지 않는다. */
 .event-groups__card {
-  --member-lead: 128px;
+  --bar-col: 46%;
 }
 
-/* 조장·부조장 배지(DEC-112)와 고르기·끌기 손잡이가 있으면 이름이 잘리지 않게 넓힌다. */
-.event-groups__card:has(.event-groups__grip) {
-  --member-lead: 148px;
+.event-groups__roster,
+.event-groups__headcount--compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--bar-col);
+  column-gap: 6px;
 }
 
-.event-groups__card:has(.event-groups__member .event-groups__role) {
-  --member-lead: 172px;
+.event-groups__roster > .event-groups__slot-axis,
+.event-groups__roster > .event-groups__members,
+.event-groups__roster .event-groups__member {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 
-.event-groups__card:has(.event-groups__grip):has(.event-groups__member .event-groups__role) {
-  --member-lead: 192px;
+.event-groups__roster > .event-groups__members {
+  row-gap: 6px;
+}
+
+/* 날짜 축 (Figma 143:9357): 왼쪽 '이름', 막대 칸 위에 날짜. 날짜는 그 날 칸들의 가운데, 경계 눈금은 은은하게. */
+.event-groups__slot-axis {
+  align-items: end;
+  margin: 0 0 4px;
+  color: var(--color-text-tertiary);
+  font: 500 9px/13px "Noto Sans KR", sans-serif;
+}
+
+.event-groups__slot-axis-lead {
+  padding: 0 0 3px 5px;
+}
+
+/* 숙소 방 카드: 줄 폭 가득한 막대 위에, 줄의 테두리·여백(9px)만큼 들여 같은 격자로. */
+.event-groups__slot-axis--full {
+  padding: 0 9px;
+}
+
+.event-groups__slot-axis--full > .event-groups__slot-head {
+  padding: 0;
+}
+
+.event-groups__slot-axis > .event-groups__slot-head {
+  margin: 0;
+  padding: 0 9px 0 0;
+  font: inherit;
+}
+
+.event-groups__slot-axis .event-groups__slot-day {
+  overflow: visible;
+  min-height: 0;
+  border: 0;
+  color: var(--color-text-secondary);
+}
+
+.event-groups__slot-axis .event-groups__slot-day + .event-groups__slot-day {
+  border-left: 0;
+}
+
+/* 조 카드 줄: 이름은 한 줄, 잘리지 않게. 기본 12px에 체크박스·손잡이 여백을 좁히고, 그래도 긴 이름만 글자를 줄인다. */
+.event-groups__roster .event-groups__member-lead input {
+  width: 15px;
+  height: 15px;
+  margin: 0 1px 0 2px;
+}
+
+.event-groups__roster .event-groups__grip {
+  width: 10px;
+}
+
+.event-groups__roster .event-groups__member-lead .event-groups__role {
+  margin-right: 1px;
+}
+
+.event-groups__roster .event-groups__pill-name {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.event-groups__roster .event-groups__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  /* 기본 12px. 칸보다 긴 이름만 PersonName(fitName)이 10px까지 줄인다. 줄 높이는 고정. */
+  font: 700 12px/18px "Noto Sans KR", sans-serif;
+}
+
+/* 사람 이름(PersonName: 조 편성·숙소·차량): Figma처럼 배경 없는 굵은 글자, 성별은 이름 앞 6px 점(남 파랑, 여 분홍). */
+.event-groups__pill-name.event-groups__pill-name--dot {
+  padding: 0;
+  background: none;
+}
+
+.event-groups__pill-name--dot::before {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  content: "";
+}
+
+.event-groups__pill-name--dot.event-groups__pill-name--male::before {
+  background: var(--color-gender-male-mark);
+}
+
+.event-groups__pill-name--dot.event-groups__pill-name--female::before {
+  background: var(--color-gender-female-mark);
+}
+
+/* 성별이 없으면 점 자리만 비워 두어 이름이 다른 줄과 같은 x에서 시작한다. */
+.event-groups__pill-name--dot.event-groups__pill-name--none::before {
+  background: transparent;
+}
+
+/* 성별을 다루지 않는 화면(차량): 점 자리도 두지 않는다. */
+.event-groups__pill-name--dot.event-groups__pill-name--nomark::before {
+  display: none;
+}
+
+/* 한 줄, 줄 높이 고정: 글자를 줄여도 줄 높이가 바뀌지 않는다. */
+.event-groups__pill-name--dot .event-groups__name {
+  line-height: 20px;
+}
+
+.event-groups__roster .event-groups__pill-name {
+  gap: 3px;
+}
+
+/* 조 카드 줄의 '새'는 상자 없는 작은 글자로, 자르지 않는다. */
+.event-groups__roster .event-groups__pill-name .event-groups__newcomer {
+  flex: none;
+  padding: 0;
+  background: none;
+  font: 600 10px/14px "Noto Sans KR", sans-serif;
+}
+
+.event-groups__role--compact {
+  padding: 1px 4px;
+}
+
+.event-groups__role--compact::before {
+  content: attr(data-short) / "";
+}
+
+/* 시간대별 인원 (Figma 143:9363): 막대 칸 아래 같은 격자에 숫자 한 줄. 날짜·칸 이름 머리는 화면 읽기용으로 남긴다. */
+.event-groups__headcount--compact {
+  align-items: center;
+}
+
+.event-groups__headcount--compact .event-groups__headcount-title {
+  margin: 0;
+  padding-left: 5px;
+}
+
+.event-groups__headcount--compact .event-groups__headcount-table {
+  width: calc(100% - 9px);
+}
+
+.event-groups__headcount--compact .event-groups__headcount-table td {
+  padding: 2px 0;
+  color: var(--color-text-tertiary);
+  font: 500 10px/14px "Noto Sans KR", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Figma처럼 회색 숫자 하나씩. 조원이 빠지는 칸은 색 하나(주황)로만 표시한다(밑줄·굵기 없음, "n명 빠짐"은 화면 읽기용). */
+.event-groups__headcount--compact .event-groups__headcount-table td.event-groups__headcount-short {
+  color: var(--color-badge-attendance-partial-fg);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* 한 칸에 두 자리 인원이 있으면 숫자를 조금 줄이고 자간을 좁혀 칸 안에 들게 한다. */
+.event-groups__headcount--tight .event-groups__headcount-table td {
+  font-size: 9px;
+  letter-spacing: -0.05em;
 }
 
 .event-groups__member-lead .event-groups__role {
@@ -447,7 +611,7 @@
 .event-groups__member {
   position: relative;
   display: grid;
-  grid-template-columns: var(--member-lead) minmax(0, 1fr);
+  grid-template-columns: var(--member-lead, 128px) minmax(0, 1fr);
   align-items: center;
   gap: 6px;
   min-height: 40px;
@@ -770,7 +934,9 @@ body.event-groups--dragging {
   font: var(--scene-caption-s);
 }
 
-/* 참석 막대 (#318): one column per 참석 칸. Attended cells are filled, absent cells are outlines (Figma 1325:5669). */
+/* 참석 막대 (#318, Figma 136:9047): one column per 참석 칸 on an 8px track rounded only at its two ends. Attended
+   cells are soft green (전체) or amber (부분); absent cells are a light grey fill with no outline, so whether a cell
+   is filled at all — not only its hue — tells attended from absent. */
 .event-groups__slot-legend {
   display: flex;
   flex-wrap: wrap;
@@ -788,8 +954,9 @@ body.event-groups--dragging {
 }
 
 .event-groups__legend-item .event-groups__slot-cell {
-  width: 16px;
+  width: 22px;
   height: 8px;
+  border-radius: 4px;
 }
 
 .event-groups__legend-note {
@@ -800,8 +967,10 @@ body.event-groups--dragging {
 .event-groups__slot-bar {
   display: grid;
   grid-template-columns: repeat(var(--slot-count), minmax(0, 1fr));
-  /* Same columns and gap as the bars, so the day ticks line up with them. */
-  column-gap: 2px;
+  /* No gap: the seams between cells are drawn as 0.5px lines on the cells themselves (Figma's 0.5px white edge),
+     which the browser always paints as one device pixel. A 0.5px grid gap gets rounded away on some cells and
+     not others, so the seams looked uneven. */
+  column-gap: 0;
 }
 
 .event-groups__slot-head {
@@ -843,33 +1012,27 @@ body.event-groups--dragging {
 }
 
 .event-groups__slot-bar {
-  column-gap: 2px;
   height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
 }
 
 .event-groups__slot-cell {
   display: inline-block;
   min-width: 0;
-  border: 1px solid var(--color-attendance-absent-border);
-  border-radius: 2px;
   background: var(--color-attendance-absent);
 }
 
+.event-groups__slot-bar > .event-groups__slot-cell + .event-groups__slot-cell {
+  border-left: 0.5px solid var(--color-bg-surface);
+}
+
 .event-groups__slot-cell--full {
-  border-color: var(--color-attendance-full);
   background: var(--color-attendance-full);
 }
 
 .event-groups__slot-cell--partial {
-  border-color: var(--color-attendance-partial);
   background: var(--color-attendance-partial);
-}
-
-/* A continuous run reads as one bar: the cell reaches back over the gap to the previous one. */
-.event-groups__slot-cell--joined {
-  margin-left: -2px;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
 }
 
 .event-groups__slot-unknown {
@@ -1022,7 +1185,8 @@ body.event-groups--dragging {
 /*
  * 미배정 명단은 카드 격자가 아니라 한 면 안의 행 목록이다(#496, 박스 원칙 #485). 150명이 6열 카드로
  * 수십 줄이 되던 것을 한 사람 한 줄(고르기·이름·끌기 | 참석 칸 | 참석·소속)로 줄이고, 행 사이는
- * border/default 1px 구분선만 둔다. 넓은 화면에선 두 단으로 흘려(위에서 아래로) 길이를 반으로 줄인다.
+ * border/default 1px 구분선만 둔다. 줄 폭은 내용만큼(이름 칸·막대 칸 고정)이라, 단 폭 320px 기준으로 넓은 화면은
+ * 세 단, 좁으면 두 단, 휴대폰은 한 단으로 흐른다(위에서 아래로, #1088).
  * 조 카드 안의 조원 카드(D04 v2 Participant Card)는 그대로다.
  */
 .event-groups__people {
@@ -1036,21 +1200,21 @@ body.event-groups--dragging {
   break-inside: avoid;
 }
 
-@media (min-width: 1024px) {
-  .event-groups__people {
-    column-count: 2;
-    column-gap: 32px;
-  }
+.event-groups__people {
+  column-width: 320px;
+  column-gap: 24px;
 }
 
+/* 이름 칸 150px · 막대 칸 96px 고정: 한 단 안의 모든 줄에서 막대의 x와 폭이 같다. 박수·성별 등은 남은 자리.
+   '방에 넣을 수 없어요' 안내는 줄 아래 한 줄로(빈 넷째 칸이 정보 자리를 줄이지 않게). */
 .event-groups__pool-card {
   display: grid;
-  grid-template-columns: minmax(0, 200px) 120px minmax(0, 1fr) auto;
+  grid-template-columns: 150px 96px minmax(0, 1fr);
   align-items: center;
-  gap: 4px 12px;
+  gap: 4px 10px;
   min-height: 40px;
   box-sizing: border-box;
-  padding: 4px 8px;
+  padding: 4px 6px;
   border-bottom: 1px solid var(--color-border-default);
   background: var(--color-bg-surface);
 }
@@ -1068,6 +1232,24 @@ body.event-groups--dragging {
 
 .event-groups__pool-slots > .event-groups__slot-bar {
   flex: 1 1 auto;
+}
+
+/* 참석 칸이 없는 목록(차량): 막대 칸 없이 이름 다음에 바로 정보. */
+.event-groups__pool-card:not(:has(> .event-groups__pool-slots)) {
+  grid-template-columns: 150px minmax(0, 1fr);
+}
+
+.event-groups__pool-card > .event-rooms__blocked-note {
+  grid-column: 1 / -1;
+}
+
+.event-groups__pool-card .event-groups__card-name {
+  gap: 6px;
+  min-width: 0;
+}
+
+.event-groups__pool-card .event-groups__card-name > .event-groups__pill-name {
+  min-width: 0;
 }
 
 @media (max-width: 719px) {
@@ -1310,10 +1492,12 @@ body.event-groups--dragging {
 /* 미배정: 명함 비율 카드 격자. */
 .event-groups__people.event-groups__people--cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px;
+  /* 카드 최소 150px: 1440에서 한 줄 7장, 1280에서 6장(#1088). */
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
   border-top: 0;
   column-count: auto;
+  column-width: auto;
 }
 
 .event-groups__people--cards > li > .event-groups__pool-card.event-groups__pool-card--card {
@@ -1322,10 +1506,10 @@ body.event-groups--dragging {
   align-items: stretch;
   justify-content: space-between;
   text-align: left;
-  gap: 6px;
+  gap: 4px;
   height: 100%;
   min-height: 78px;
-  padding: 8px 10px;
+  padding: 8px;
   border: 1px solid var(--color-border-default);
   border-radius: 8px;
   box-shadow: 0 1px 2px var(--color-shadow-sticky);
@@ -1344,9 +1528,12 @@ body.event-groups--dragging {
   min-width: 0;
 }
 
+/* 이름은 한 줄, 잘리지 않게: 칸보다 긴 이름만 글자를 10px까지 줄인다(PersonName fit). 줄바꿈 판단은 이름을 6em으로
+   보고 해서 이름이 따로 한 줄로 내려가지 않는다. 10px로도 안 들어가는 과하게 긴 이름은 "…" + title(사용자 결정).
+   오른쪽 묶음('부분 참석' 글씨 등)이 길 때만 그 묶음이 다음 줄로 간다. */
 .event-groups__pool-card--card .event-groups__pill-name {
-  flex: 0 0 auto;
-  min-width: auto;
+  flex: 1 1 6em;
+  min-width: 0;
   max-width: 100%;
 }
 
@@ -1363,19 +1550,26 @@ body.event-groups--dragging {
   margin-left: auto;
 }
 
-.event-groups__pool-card--card .event-groups__pill-name .event-groups__name {
-  overflow: visible;
-  overflow-wrap: anywhere;
-  white-space: normal;
+.event-groups__pool-card--card .event-groups__pool-slots {
+  /* 막대(8px)와 '참석 칸 모름 · 부분 참석' 글씨 줄이 같은 12px 높이: 모든 카드 높이가 같다. */
+  align-items: center;
+  width: 100%;
+  height: 12px;
+  white-space: nowrap;
 }
 
-.event-groups__pool-card--card .event-groups__pool-slots {
-  width: 100%;
+.event-groups__pool-card--card .event-groups__pool-slots > :not(.event-groups__slot-bar) {
+  line-height: 12px;
+}
+
+.event-groups__pool-slots-sep {
+  margin: 0 4px;
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-s);
 }
 
 .event-groups__pool-card--card .event-groups__pool-slots > .event-groups__slot-bar {
   width: 100%;
-  height: 10px;
 }
 
 .event-groups__pool-card--card .event-groups__pool-meta {
@@ -1489,7 +1683,7 @@ body.event-groups--dragging {
   }
 
   .event-groups__people--cards > li > .event-groups__pool-card.event-groups__pool-card--card {
-    padding: 8px 10px;
+    padding: 8px;
   }
 }
 
@@ -1623,7 +1817,7 @@ body.event-groups--dragging {
 
 /* 이름은 자르지 않는다: 칸이 좁으면 줄을 바꾼다. */
 .event-groups__simple-person .event-groups__pill-name {
-  padding: 0 5px;
+  padding: 0;
 }
 
 .event-groups__simple-person .event-groups__pill-name .event-groups__name {

@@ -78,6 +78,7 @@ import { GroupAutoAssign } from "./GroupAutoAssign";
 import { GroupLeaderSheet } from "./GroupLeaderSheet";
 import { AssignmentResetDialog, type ResetChoice } from "./AssignmentReset";
 import { autoAssignGroups, autoAssignMessage, leadersReady } from "../api/groupAutoAssign";
+import { PersonName } from "./PersonName";
 import { OperatorShell } from "./OperatorShell";
 import { useBoardDrag, type DragItem, type DragOver } from "./useBoardDrag";
 import { participantLabel } from "./participantLabel";
@@ -926,7 +927,7 @@ function Board({
         )}
         {board.groups.length > 0 ? (
           <p className="event-groups__legend">
-            이름 칸 색: 남 파랑, 여 분홍
+            이름 앞 점: 남 파랑, 여 분홍
           </p>
         ) : null}
       </section>
@@ -1240,20 +1241,28 @@ function NamePill({
   compact = false,
   link = true,
   showNewcomer = true,
+  fit = false,
 }: {
   person: BoardParticipant;
   compact?: boolean;
   link?: boolean;
+  /** 조 카드 줄: the name stays on one line and uncut; a name wider than the shared name column shrinks to fit. */
+  fit?: boolean;
   /** 미배정 카드는 새가족 배지를 이름 칸 밖(맨 아랫줄 오른쪽)에 따로 둔다. */
   showNewcomer?: boolean;
 }) {
   const tone = person.gender?.optionId === "opt_male" ? "male" : person.gender?.optionId === "opt_female" ? "female" : "none";
+  const label = participantLabel(person);
   return (
-    <span className={`event-groups__pill-name event-groups__pill-name--${tone}${person.leader ? " event-groups__pill-name--leader" : ""}`}>
-      <ApplicantLink applicationId={link ? person.applicationId : null} className="event-groups__name">
-        {participantLabel(person)}
-      </ApplicantLink>
-      {person.gender ? <span className="event-groups__visually-hidden"> ({person.gender.label})</span> : null}
+    <PersonName
+      label={label}
+      applicationId={link ? person.applicationId : null}
+      tone={tone}
+      genderLabel={person.gender?.label}
+      leader={person.leader}
+      fit={fit}
+      title={compact ? label : undefined}
+    >
       {person.newcomer && showNewcomer ? (
         compact ? (
           <span className="event-groups__newcomer" title="새가족">
@@ -1263,15 +1272,23 @@ function NamePill({
           <span className="event-groups__newcomer">새가족</span>
         )
       ) : null}
-    </span>
+    </PersonName>
   );
 }
 
 /** 조장 · 부조장 (DEC-112): a fixed badge, set only in 조장 정하기. Nothing for other members. */
-function RoleBadge({ person }: { person: BoardParticipant }) {
-  if (person.leader) return <span className="event-groups__role event-groups__role--leader">조장</span>;
-  if (person.deputy) return <span className="event-groups__role">부조장</span>;
-  return null;
+/** `compact` (조 카드 줄): one letter, 장 or 부, so the name keeps its room; the whole word stays for screen readers and the tooltip. */
+function RoleBadge({ person, compact = false }: { person: BoardParticipant; compact?: boolean }) {
+  if (!person.leader && !person.deputy) return null;
+  const word = person.leader ? "조장" : "부조장";
+  const className = `event-groups__role${person.leader ? " event-groups__role--leader" : ""}${compact ? " event-groups__role--compact" : ""}`;
+  if (!compact) return <span className={className}>{word}</span>;
+  // The letter is drawn by CSS (data-short); the word stays one text node for screen readers and the tooltip.
+  return (
+    <span className={className} title={word} data-short={person.leader ? "장" : "부"}>
+      <span className="event-groups__visually-hidden">{word}</span>
+    </span>
+  );
 }
 
 /** Drag handle: touch and pen drag only from here; it is a button so the keyboard can reach it. */
@@ -1368,15 +1385,22 @@ function PoolCard({
         {selectable ? (
           <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`${label} 고르기`} />
         ) : null}
-        <NamePill person={person} link={!selectable} showNewcomer={false} />
+        <NamePill person={person} link={!selectable} showNewcomer={false} fit />
         <span className="event-groups__card-tools">
-          <AttendanceTag person={person} quiet={barShown} />
+          {barShown ? <AttendanceTag person={person} quiet /> : null}
           {selectable ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}
           {selectable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, true)} /> : null}
         </span>
       </span>
+      {/* 막대가 없으면 막대 자리에 한 줄로 '참석 칸 모름 · 부분 참석'(또는 참석 글씨만) — 카드 높이가 다른 카드와 같다. */}
       <span className="event-groups__pool-slots">
         <AttendanceBar slots={slots} person={person} />
+        {barShown ? null : (
+          <>
+            {slots !== null && slots.length > 0 ? <span className="event-groups__pool-slots-sep" aria-hidden="true">·</span> : null}
+            <AttendanceTag person={person} />
+          </>
+        )}
       </span>
       <span className="event-groups__pool-meta">
         {meta.length > 0 ? (
@@ -1564,7 +1588,7 @@ function leadersFirst(members: BoardParticipant[]): BoardParticipant[] {
 }
 
 /**
- * 간단히 보기의 사람 한 줄: 조장·부조장 배지, 이름 칸(성별 색), 새가족 '새', 전체 참석이 아니면 작은 참석 pill.
+ * 간단히 보기의 사람 한 줄: 조장·부조장 배지, 이름(앞 점이 성별 색), 새가족 '새', 전체 참석이 아니면 작은 참석 pill.
  * 누르면(Enter·Space도) 인적사항이 뜬다. 진짜 button이 아니라 role=button인 것은, 마우스로 끌기가 button
  * 위에서는 시작되지 않기 때문이다(useBoardDrag). 끌고 난 뒤의 click은 끌기가 삼킨다.
  */
@@ -1972,7 +1996,8 @@ function GroupCard({
         <p className="event-groups__card-empty">아직 조원이 없어요.</p>
       ) : (
         <>
-        <SlotHeader slots={slots} />
+        <div className="event-groups__roster">
+        <SlotHeader slots={slots} lead="이름" />
         <ul className="event-groups__members" aria-label={`${group.name} 조원`}>
           {members.map((person, index) => {
             const label = participantLabel(person);
@@ -2012,14 +2037,15 @@ function GroupCard({
                       }}
                     />
                   ) : null}
-                  <RoleBadge person={person} />
-                  <NamePill person={person} compact />
+                  <RoleBadge person={person} compact />
+                  <NamePill person={person} compact fit />
                 </span>
                 {slots && slots.length > 0 ? <AttendanceBar slots={slots} person={person} /> : <AttendanceTag person={person} />}
               </li>
             );
           })}
         </ul>
+        </div>
         </>
       )}
       {/* 끌어 놓는 칸과 "고른 사람 보내기"는 같은 자리·같은 높이다. 사람을 고를 때 카드 높이가 바뀌어 화면이 흔들리지 않게 한다. */}
@@ -2038,7 +2064,7 @@ function GroupCard({
           )}
         </div>
       ) : null}
-      <SlotHeadcount slots={slots} members={members} />
+      <SlotHeadcount slots={slots} members={members} compact />
     </article>
   );
 }
