@@ -2675,7 +2675,8 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - 결과 검사: 없는 번호·없는 조 번호·중복·누락이 하나라도 있으면 그 결과를 버리고 코드 분배를 쓴다. 조원 수(조장·기존 조원 포함) 차이가 1보다 크면 이번에 넣은 사람을 옮겨 맞춘다.
 - 이동마다 `group_assignment_logs`(`MOVE`)가 남고 `boardVersion`이 한 번 오른다. audit는 없다. 하루 상한은 공지 다듬기와 같은 설정값으로 기능(`GROUP_AUTO`)별로 센다. 로그에는 행사 id·방식·대체 이유·넣은 수·토큰 수·시간만 남는다.
 - 같은 조 피하기([DEC-123](../../docs/product/PRODUCT_DECISIONS.md)): 누가 누르든 저장된 짝을 피한다. 둘 다 미배정이면 두 임시 번호를 `<apart>`로, 한 사람이 이미 조에 있으면 남은 사람의 번호와 그 조 번호를 `<away>`로 보낸다. 결과에 남은 겹침은 코드가 옮겨 풀고, 코드 분배와 인원 보정도 겹침을 만들지 않는다. 피할 곳이 없으면 그대로 두며, 그때 인원 차이가 1보다 클 수 있다.
-- `apartTogether`(정수)는 `GROUP_SEPARATION_MANAGE`가 있는 운영자에게만 온다: 이번 실행 뒤 같은 조에 남은 짝 수. 다른 운영자에게는 필드 자체가 없고, `method`·`placed`·로그도 짝이 없을 때와 같은 모양이다.
+- 조장·부조장과의 짝(DEC-123 §2-1)은 반드시 지킨다: 짝이 조장 또는 부조장인 조에는 그 사람을 넣지 않고, 갈 조가 없으면 미배정으로 남긴다(모델에도 보내지 않는다). 그런 사람만 남아 넣을 사람이 없으면 `placed: 0`, `method: RULE`.
+- `apartTogether`(정수)와 `apartLeft`(정수, 조장·부조장과의 짝 때문에 미배정으로 남긴 수)는 `GROUP_SEPARATION_MANAGE`가 있는 운영자에게만 온다. `apartTogether`는 이번 실행 뒤 같은 조에 남은 짝 수. 다른 운영자에게는 필드 자체가 없고, `method`·`placed`·로그도 짝이 없을 때와 같은 모양이다.
 
 ## 같은 조 피하기
 
@@ -2713,6 +2714,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 ### `DELETE /api/v1/operator/events/{eventId}/group-separations/{separationId}`
 
 - `204`. 없으면 `404`.
+- `PUT …/groups/{groupId}/leaders`는 결과 조장과 부조장이 짝이면 `400 VALIDATION_FAILED`(`reason: NOT_ALLOWED_TOGETHER`, `errors[0].field`는 `deputyIds`, `deputyIds`가 없으면 `participantIds`)로 아무것도 쓰지 않는다. 조장·부조장이 그대로인 요청은 막지 않는다.
 - 신청 취소(`…/withdraw`, 참가자 취소 포함)는 그 사람의 짝을 지운다. 되살려도 돌아오지 않는다. 개인정보 삭제(DEC-113)와 행사 완전 삭제도 지운다.
 
 ## 회고 초안
@@ -3581,6 +3583,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 - 버전 처리는 조 `PATCH`와 같다.
 - 조장이 그 조의 조원이 아니면 그 조의 **맨 앞**으로 옮겨 온다(`MOVE` 이력, 떠난 조에서 부조장이었으면 표시가 풀린다). 그 행사의 참가자가 아니면 `404`, 신청이 없으면 `409 INVALID_STATE_TRANSITION`(`reason: APPLICATION_NOT_SUBMITTED`), 다른 조의 조장이면 `409 CONFLICT`(`reason: ALREADY_LEADER`)다. 그 조에 남은 철회자를 조장으로 고르면 `409 CONFLICT`(`reason: LEADER_NOT_MEMBER`).
 - 부조장은 그 조의 활성 조원이어야 한다. 아니면 `409 CONFLICT`(`reason: DEPUTY_NOT_MEMBER`, `participantIds`).
+- 결과 조장과 부조장이 "같은 조 피하기" 짝이면 `400 VALIDATION_FAILED`(`reason: NOT_ALLOWED_TOGETHER`)이고 아무것도 쓰지 않는다([DEC-123](../../docs/product/PRODUCT_DECISIONS.md) §2-1, 아래 "같은 조 피하기").
 - 다른 사람을 보내면 기존 조장·부조장은 같은 요청에서 풀린다. DB에도 조당 조장 1명·부조장 1명 색인과 "조장이면서 부조장" 금지 제약이 있다. 둘 다 그대로면 아무것도 바꾸지 않는다.
 
 `200` 본문은 `{ "group", "leaderIds": ["…"], "deputyIds": ["…"], "boardVersion" }`다. 두 배열은 0–1개다. 표시가 바뀐 사람마다 이력을 남긴다(풀린 사람 먼저, 원인 `LEADER`·`DEPUTY`).
