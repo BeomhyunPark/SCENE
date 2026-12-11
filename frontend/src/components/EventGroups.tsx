@@ -925,7 +925,7 @@ function Board({
         )}
         {board.groups.length > 0 ? (
           <p className="event-groups__legend">
-            이름 칸·점 색: 남 파랑, 여 분홍
+            이름 앞 점: 남 파랑, 여 분홍
           </p>
         ) : null}
       </section>
@@ -1272,7 +1272,7 @@ function NamePill({
   return (
     <span
       ref={pillRef}
-      className={`event-groups__pill-name event-groups__pill-name--${tone}${person.leader ? " event-groups__pill-name--leader" : ""}`}
+      className={`event-groups__pill-name event-groups__pill-name--dot event-groups__pill-name--${tone}${person.leader ? " event-groups__pill-name--leader" : ""}`}
       title={compact ? participantLabel(person) : undefined}
     >
       <ApplicantLink applicationId={link ? person.applicationId : null} className="event-groups__name">
@@ -1623,7 +1623,7 @@ function leadersFirst(members: BoardParticipant[]): BoardParticipant[] {
 }
 
 /**
- * 간단히 보기의 사람 한 줄: 조장·부조장 배지, 이름 칸(성별 색), 새가족 '새', 전체 참석이 아니면 작은 참석 pill.
+ * 간단히 보기의 사람 한 줄: 조장·부조장 배지, 이름(앞 점이 성별 색), 새가족 '새', 전체 참석이 아니면 작은 참석 pill.
  * 누르면(Enter·Space도) 인적사항이 뜬다. 진짜 button이 아니라 role=button인 것은, 마우스로 끌기가 button
  * 위에서는 시작되지 않기 때문이다(useBoardDrag). 끌고 난 뒤의 click은 끌기가 삼킨다.
  */

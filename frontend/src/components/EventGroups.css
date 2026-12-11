@@ -504,14 +504,14 @@
   font: 700 var(--name-size, 12px) / 18px "Noto Sans KR", sans-serif;
 }
 
-/* Figma처럼 이름은 배경 없는 굵은 글자. 성별은 이름 앞 작은 점(남 파랑, 여 분홍)으로 남긴다. '새'는 자르지 않는다. */
-.event-groups__roster .event-groups__pill-name {
-  gap: 3px;
+/* 조 편성 화면의 이름(조 카드·미배정·크게 보기·간단히 보기): Figma처럼 배경 없는 굵은 글자, 성별은 이름 앞 6px 점
+   (남 파랑, 여 분홍). 숙소·차량 화면은 아직 이름 칸 배경(--dot이 없음)이다. */
+.event-groups__pill-name.event-groups__pill-name--dot {
   padding: 0;
   background: none;
 }
 
-.event-groups__roster .event-groups__pill-name::before {
+.event-groups__pill-name--dot::before {
   flex: none;
   width: 6px;
   height: 6px;
@@ -519,18 +519,24 @@
   content: "";
 }
 
-.event-groups__roster .event-groups__pill-name--male::before {
+.event-groups__pill-name--dot.event-groups__pill-name--male::before {
   background: var(--color-gender-male-mark);
 }
 
-.event-groups__roster .event-groups__pill-name--female::before {
+.event-groups__pill-name--dot.event-groups__pill-name--female::before {
   background: var(--color-gender-female-mark);
 }
 
-.event-groups__roster .event-groups__pill-name--none::before {
-  display: none;
+/* 성별이 없으면 점 자리만 비워 두어 이름이 다른 줄과 같은 x에서 시작한다. */
+.event-groups__pill-name--dot.event-groups__pill-name--none::before {
+  background: transparent;
 }
 
+.event-groups__roster .event-groups__pill-name {
+  gap: 3px;
+}
+
+/* 조 카드 줄의 '새'는 상자 없는 작은 글자로, 자르지 않는다. */
 .event-groups__roster .event-groups__pill-name .event-groups__newcomer {
   flex: none;
   padding: 0;
@@ -1761,7 +1767,7 @@ body.event-groups--dragging {
 
 /* 이름은 자르지 않는다: 칸이 좁으면 줄을 바꾼다. */
 .event-groups__simple-person .event-groups__pill-name {
-  padding: 0 5px;
+  padding: 0;
 }
 
 .event-groups__simple-person .event-groups__pill-name .event-groups__name {

@@ -120,7 +120,7 @@ describe("group board (#301)", () => {
     // DEC-112: the leader is a fixed badge; there is no ♥ toggle on the card.
     expect(within(members[0]).getByText("조장")).toBeInTheDocument();
     expect(within(group).queryByRole("button", { name: /조장으로 지정|조장 해제/ })).not.toBeInTheDocument();
-    expect(screen.getByText("이름 칸·점 색: 남 파랑, 여 분홍")).toBeInTheDocument();
+    expect(screen.getByText("이름 앞 점: 남 파랑, 여 분홍")).toBeInTheDocument();
 
     // 크게 보기: the same members in a dialog, with 조장 and each person's 소속, then closed again.
     fireEvent.click(within(group).getByRole("button", { name: "1조 크게 보기" }));
