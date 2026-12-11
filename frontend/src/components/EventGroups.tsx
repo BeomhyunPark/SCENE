@@ -1232,7 +1232,18 @@ function AnswerSelect({
  * `link`: the name opens 신청 상세 (I6 #348). A selectable 미배정 card leaves it off: there pressing the name
  * picks the person ("이름을 눌러 고른 뒤 조로 보내요").
  */
-function NamePill({ person, compact = false, link = true }: { person: BoardParticipant; compact?: boolean; link?: boolean }) {
+function NamePill({
+  person,
+  compact = false,
+  link = true,
+  showNewcomer = true,
+}: {
+  person: BoardParticipant;
+  compact?: boolean;
+  link?: boolean;
+  /** 미배정 카드는 새가족 배지를 이름 칸 밖(맨 아랫줄 오른쪽)에 따로 둔다. */
+  showNewcomer?: boolean;
+}) {
   const tone = person.gender?.optionId === "opt_male" ? "male" : person.gender?.optionId === "opt_female" ? "female" : "none";
   return (
     <span className={`event-groups__pill-name event-groups__pill-name--${tone}${person.leader ? " event-groups__pill-name--leader" : ""}`}>
@@ -1240,7 +1251,7 @@ function NamePill({ person, compact = false, link = true }: { person: BoardParti
         {participantLabel(person)}
       </ApplicantLink>
       {person.gender ? <span className="event-groups__visually-hidden"> ({person.gender.label})</span> : null}
-      {person.newcomer ? (
+      {person.newcomer && showNewcomer ? (
         compact ? (
           <span className="event-groups__newcomer" title="새가족">
             새<span className="event-groups__visually-hidden">가족</span>
@@ -1304,13 +1315,12 @@ function dragAnnouncement(item: DragItem, over: DragOver, board: GroupBoard): st
   return `${what}. ${groupName(board.groups, over.groupId)} ${before ? `${participantLabel(before)} 앞` : "맨 뒤"}에 놓여요.`;
 }
 
-function AttendanceTag({ person }: { person: BoardParticipant }) {
+/** `quiet`: 글씨는 화면 읽기용으로만 남기고 눈에는 보이지 않는다(참석은 막대 색으로 읽는다). */
+function AttendanceTag({ person, quiet = false }: { person: BoardParticipant; quiet?: boolean }) {
   return (
-    <>
-      <span className={`event-groups__tag event-groups__tag--${person.attendance.toLowerCase()}`}>
-        {ATTENDANCE_LABEL[person.attendance]}
-      </span>
-    </>
+    <span className={`event-groups__tag event-groups__tag--${person.attendance.toLowerCase()}${quiet ? " event-groups__visually-hidden" : ""}`}>
+      {ATTENDANCE_LABEL[person.attendance]}
+    </span>
   );
 }
 
@@ -1343,15 +1353,17 @@ function PoolCard({
   const meta = [person.gender?.label, person.middleGroup, person.cell, showGroup ? groupName(groups, person.groupId) : null].filter(
     Boolean,
   );
+  // 참석 막대가 있으면 막대 색이 전체/부분을 말하니 글씨는 화면 읽기용으로만 둔다. 막대 색이 없으면(참석 칸 정보 없음·참석 칸 모름) 글씨가 유일한 표시다.
+  const barShown = slots !== null && slots.length > 0 && person.slotIds !== null;
   const body = (
     <>
       <span className="event-groups__card-name">
         {selectable ? (
           <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`${label} 고르기`} />
         ) : null}
-        <NamePill person={person} link={!selectable} />
+        <NamePill person={person} link={!selectable} showNewcomer={false} />
         <span className="event-groups__card-tools">
-          <AttendanceTag person={person} />
+          <AttendanceTag person={person} quiet={barShown} />
           {selectable ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}
           {selectable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, true)} /> : null}
         </span>
@@ -1361,6 +1373,7 @@ function PoolCard({
       </span>
       <span className="event-groups__pool-meta">
         {meta.length > 0 ? <span className="event-groups__meta">{meta.join(" · ")}</span> : null}
+        {person.newcomer ? <span className="event-groups__newcomer event-groups__pool-newcomer">새가족</span> : null}
       </span>
     </>
   );
