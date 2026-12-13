@@ -8,7 +8,7 @@ Status: baseline CI plus pull-based auto deploy on the home server (2026-11-17, 
 |---|---|---|---|
 | docs-ci | `.github/workflows/docs-ci.yml` | `docs-check` | PR to main, push to main, manual |
 | ci | `.github/workflows/ci.yml` | `changes`, `backend`, `frontend`, `ci-ok` | PR to main, push to main, manual |
-| uptime | `.github/workflows/uptime.yml` | `health` | every 15 min (schedule, main only), manual |
+| uptime | `.github/workflows/uptime.yml` | `health` | every 15 min (schedule, main only; GitHub actually ran it about twice a day in 2026-12), manual |
 
 - **docs-check**: `scripts/check_docs.py` (all `docs/**/*.json` parse; reaction-check results have passed == total;
   relative Markdown links resolve) + syntax check of `docs/**/*.figma.js` (wrapped in an async function, since they
