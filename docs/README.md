@@ -17,7 +17,8 @@
 - [Export·보존·삭제·복구 검토 결과](product/data-retention-export-review.md)
 - [신청서 질문 유형·조건부 질문 검토](product/form-question-types-review.md)
 - [운영자 사이드바 메뉴 목적지 정리](product/operator-sidebar-menus-review.md)
-- [2027년 1월 수련회 로드맵](product/retreat-2027-roadmap.md)
+- [2027년 1월 수련회 로드맵](product/retreat-2027-roadmap.md) (수련회는 2027-02-25~27로 옮겨졌다)
+- [수련회 준비 점검과 확장 분석 (2026-12-13)](product/2026-12-13-readiness-and-expansion.md)
 - [Research와 원문 Artifact](product/RESEARCH.md)
 - [Figma Workspace Governance](design/figma-workspace-governance.md)
 - [Architecture와 소스 우선순위·검토 필요사항](architecture/architecture-v0.1.md)
@@ -29,7 +30,7 @@
 ## 진행 관리
 
 - [GitHub Projects 운영 기준](project-management.md)
-- [2026-10-20 인수인계](handover/2026-10-20.md)
+- [2026-12-13 인수인계](handover/2026-12-13.md) · [2026-10-20 인수인계](handover/2026-10-20.md)
 - [진행 보드](https://github.com/users/BeomhyunPark/projects/5/views/1)
 - [프로토타입 감사 수정 현황·검증 자료](test_results/repair-status.md)
 
