@@ -31,7 +31,7 @@ import org.springframework.stereotype.Component;
 class AnthropicPasteModel implements PasteModel {
 
   static final long MAX_TOKENS = 16000L;
-  static final Duration MIN_TIMEOUT = Duration.ofSeconds(90);
+  static final Duration MIN_TIMEOUT = AiProperties.MAX_TIMEOUT;
 
   /** The instructions. Fixed text, so the pasted timetable is the only part that changes. */
   static final String SYSTEM =
@@ -75,7 +75,8 @@ class AnthropicPasteModel implements PasteModel {
 
   @Override
   public Reply read(Request request) throws Failure {
-    StructuredMessageCreateParams<Draft> params = params(properties.model(), request);
+    StructuredMessageCreateParams<Draft> params =
+        params(properties.model(SchedulePaste.FEATURE), request);
     try {
       Duration timeout =
           properties.timeout().compareTo(MIN_TIMEOUT) < 0 ? MIN_TIMEOUT : properties.timeout();

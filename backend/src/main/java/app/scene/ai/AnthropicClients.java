@@ -8,9 +8,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * The one Claude client a feature asks for (DEC-100). It is built on first use from {@code
- * scene.ai} (key, timeout, one retry) and closed at shutdown, so a feature that never runs, or a
- * server without a key, never builds one. New AI features share it instead of each building their
- * own.
+ * scene.ai} (key, timeout, no retry: #1182) and closed at shutdown, so a feature that never runs,
+ * or a server without a key, never builds one. New AI features share it instead of each building
+ * their own.
  */
 @Component
 public class AnthropicClients implements DisposableBean {
@@ -32,7 +32,7 @@ public class AnthropicClients implements DisposableBean {
               AnthropicOkHttpClient.builder()
                   .apiKey(properties.anthropicApiKey())
                   .timeout(properties.timeout())
-                  .maxRetries(1)
+                  .maxRetries(0)
                   .build();
           client = current;
         }

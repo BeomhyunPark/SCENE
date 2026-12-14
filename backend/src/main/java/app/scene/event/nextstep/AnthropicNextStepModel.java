@@ -52,7 +52,8 @@ class AnthropicNextStepModel implements NextStepModel {
 
   @Override
   public Reply pick(Request request) throws Failure {
-    StructuredMessageCreateParams<Draft> params = params(properties.model(), request);
+    StructuredMessageCreateParams<Draft> params =
+        params(properties.model(NextStepAsk.FEATURE), request);
     try {
       StructuredMessage<Draft> message = clients.get().messages().create(params);
       Optional<StopReason> stop = message.stopReason();

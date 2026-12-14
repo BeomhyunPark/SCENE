@@ -73,7 +73,8 @@ class AnthropicAssignModel implements AssignModel {
 
   @Override
   public Reply assign(Request request) throws Failure {
-    StructuredMessageCreateParams<Plan> params = params(properties.model(), request);
+    StructuredMessageCreateParams<Plan> params =
+        params(properties.model(GroupAutoAssign.FEATURE), request);
     try {
       StructuredMessage<Plan> message = client().messages().create(params);
       Optional<StopReason> stop = message.stopReason();

@@ -87,9 +87,41 @@ describe("nginx.conf name-tag template", () => {
     expect(Number(m?.[1])).toBeGreaterThanOrEqual(18);
   });
 
-  it("waits longer than the 90 s model call but under Cloudflare's 100 s", () => {
+  it("waits longer than the 85 s model call but under Cloudflare's 100 s", () => {
     const m = /proxy_read_timeout (\d+)s;/.exec(loc?.body ?? "");
-    expect(Number(m?.[1])).toBeGreaterThan(90);
-    expect(Number(m?.[1])).toBeLessThanOrEqual(100);
+    expect(Number(m?.[1])).toBeGreaterThan(85);
+    expect(Number(m?.[1])).toBeLessThan(100);
+  });
+});
+
+// #1182: every AI path waits past the backend's one 85 s model call (AiProperties.MAX_TIMEOUT) and
+// still under Cloudflare's 100 s, so the operator sees the app's own "다시 시도" message, not a
+// gateway page. 조 자동 편성 stays on the general /api/ (20 s, then the rule distribution).
+describe("nginx.conf AI paths", () => {
+  const all = locations(readFileSync(NGINX_CONF, "utf8"));
+  const find = (path: string) =>
+    all.find((l) => l.head.startsWith("~") && new RegExp(l.head.slice(1).trim()).test(path));
+
+  for (const path of [
+    "/api/v1/operator/events/e1/notice-polish",
+    "/api/v1/operator/events/e1/task-suggest",
+    "/api/v1/operator/events/e1/tasks/t1/checklist-suggest",
+    "/api/v1/operator/events/e1/retrospective-draft",
+    "/api/v1/operator/events/e1/next-steps/ask",
+    "/api/v1/operator/events/e1/roster-sheet/chat",
+    "/api/v1/operator/events/e1/schedule-paste",
+    "/api/v1/operator/events/e1/name-tag-template/ai/suggest",
+  ]) {
+    it(`${path} waits 86-99 s`, () => {
+      const m = /proxy_read_timeout (\d+)s;/.exec(find(path)?.body ?? "");
+      expect(Number(m?.[1])).toBeGreaterThan(85);
+      expect(Number(m?.[1])).toBeLessThan(100);
+    });
+  }
+
+  it("leaves the rest of the API at 30 s", () => {
+    expect(find("/api/v1/operator/events/e1/groups/auto-assign")).toBeUndefined();
+    expect(find("/api/v1/operator/events/e1/tasks")).toBeUndefined();
+    expect(find("/api/v1/operator/events/e1/roster-sheet")).toBeUndefined();
   });
 });

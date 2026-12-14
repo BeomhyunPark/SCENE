@@ -8,13 +8,22 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * calendar month unless {@code ai_credit_limits} names another number for it ({@code
  * SCENE_AI_CREDITS_MONTHLYLIMIT}). A call costs its tokens weighted by the model's {@link Rate}:
  * credits per million input and output tokens. A model not in {@code rates} uses {@link
- * #DEFAULT_RATE}, so 1,000 input tokens are one credit and 1,000 output tokens five.
+ * #KNOWN_RATES} and then {@link #DEFAULT_RATE}, so on Opus 5.5 1,000 input tokens are one credit
+ * and 1,000 output tokens five: one credit is about 0.004 USD at its 4 / 20 USD per million tokens.
+ * The known rates keep that credit price for the cheaper models a feature may be set to (#1182).
  */
 @ConfigurationProperties("scene.ai.credits")
 public record AiCreditProperties(Integer monthlyLimit, Map<String, Rate> rates) {
 
   public static final int DEFAULT_MONTHLY_LIMIT = 3000;
   public static final Rate DEFAULT_RATE = new Rate(1000, 5000);
+
+  /** Per model id, at one credit ≈ 0.004 USD (Sonnet 5.5 2 / 10, Haiku 5.5 0.10 / 0.50 USD). */
+  public static final Map<String, Rate> KNOWN_RATES =
+      Map.of(
+          "claude-opus-5-5", DEFAULT_RATE,
+          "claude-sonnet-5-5", new Rate(500, 2500),
+          "claude-haiku-5-5", new Rate(25, 125));
 
   /** Credits per million tokens. */
   public record Rate(long input, long output) {
@@ -32,7 +41,8 @@ public record AiCreditProperties(Integer monthlyLimit, Map<String, Rate> rates) 
   }
 
   public Rate rate(String model) {
-    return rates.getOrDefault(model, DEFAULT_RATE);
+    Rate own = rates.get(model);
+    return own != null ? own : KNOWN_RATES.getOrDefault(model, DEFAULT_RATE);
   }
 
   /** Whole credits for one call, rounded up: a call that used any token costs at least one. */

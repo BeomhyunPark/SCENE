@@ -100,7 +100,7 @@ public class NoticePolish {
       log.info(
           "notice polish ok event={} model={} inputTokens={} outputTokens={} ms={}",
           eventId,
-          properties.model(),
+          properties.model(FEATURE),
           reply.inputTokens(),
           reply.outputTokens(),
           millis(started));
@@ -109,7 +109,7 @@ public class NoticePolish {
       log.warn(
           "notice polish failed event={} model={} reason={} ms={}",
           eventId,
-          properties.model(),
+          properties.model(FEATURE),
           e.getMessage(),
           millis(started));
       throw new SceneException(ErrorCode.AI_FAILED);

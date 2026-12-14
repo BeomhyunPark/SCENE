@@ -129,7 +129,7 @@ public class TaskSuggest {
       log.info(
           "task suggest ok event={} model={} tasks={} inputTokens={} outputTokens={} ms={}",
           eventId,
-          properties.model(),
+          properties.model(FEATURE),
           result.suggestions().size(),
           reply.inputTokens(),
           reply.outputTokens(),
@@ -139,7 +139,7 @@ public class TaskSuggest {
       log.warn(
           "task suggest failed event={} model={} reason={} ms={}",
           eventId,
-          properties.model(),
+          properties.model(FEATURE),
           e.getMessage(),
           millis(started));
       throw new SceneException(ErrorCode.AI_FAILED);

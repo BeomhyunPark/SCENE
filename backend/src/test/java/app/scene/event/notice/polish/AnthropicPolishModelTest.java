@@ -3,6 +3,8 @@ package app.scene.event.notice.polish;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.anthropic.models.messages.MessageCreateParams;
+import java.time.Duration;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** The request that would go out, built without the network (no key, no call). */
@@ -72,11 +74,37 @@ class AnthropicPolishModelTest {
 
   @Test
   void defaultsWhenNothingIsSet() {
-    AiProperties properties = new AiProperties(null, null, null, null, null);
+    AiProperties properties = new AiProperties(null, null, null, null, null, null);
     assertThat(properties.enabled()).isFalse();
     assertThat(properties.model()).isEqualTo("claude-opus-5-5");
     assertThat(properties.eventDailyLimit()).isEqualTo(30);
     assertThat(properties.spaceDailyLimit()).isEqualTo(100);
-    assertThat(new AiProperties(" key ", " ", null, 0, -1).enabled()).isTrue();
+    assertThat(new AiProperties(" key ", " ", null, 0, -1, null).enabled()).isTrue();
+    assertThat(properties.timeout()).isEqualTo(AiProperties.MAX_TIMEOUT);
+    assertThat(properties.model("NOTICE_POLISH")).isEqualTo("claude-opus-5-5");
+  }
+
+  @Test
+  void aLongerTimeoutIsCutToWhatTheProxyWaits() {
+    assertThat(new AiProperties(null, null, Duration.ofSeconds(120), null, null, null).timeout())
+        .isEqualTo(AiProperties.MAX_TIMEOUT);
+    assertThat(new AiProperties(null, null, Duration.ofSeconds(40), null, null, null).timeout())
+        .isEqualTo(Duration.ofSeconds(40));
+  }
+
+  @Test
+  void aFeatureMayNameItsOwnModel() {
+    AiProperties properties =
+        new AiProperties(
+            null,
+            "claude-opus-5-5",
+            null,
+            null,
+            null,
+            Map.of("noticepolish", " claude-haiku-5-5 ", "SHEET_CHAT", " "));
+    assertThat(properties.model("NOTICE_POLISH")).isEqualTo("claude-haiku-5-5");
+    assertThat(properties.model("notice-polish")).isEqualTo("claude-haiku-5-5");
+    assertThat(properties.model("SHEET_CHAT")).isEqualTo("claude-opus-5-5");
+    assertThat(properties.model("TASK_SUGGEST")).isEqualTo("claude-opus-5-5");
   }
 }

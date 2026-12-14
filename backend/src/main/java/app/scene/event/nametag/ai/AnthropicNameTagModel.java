@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
 class AnthropicNameTagModel implements NameTagModel {
 
   static final long MAX_TOKENS = 16000L;
-  static final Duration MIN_TIMEOUT = Duration.ofSeconds(90);
+  static final Duration MIN_TIMEOUT = AiProperties.MAX_TIMEOUT;
 
   /** The rules both calls share. Fixed text; only the user message changes. */
   static final String RULES =
@@ -128,12 +128,12 @@ class AnthropicNameTagModel implements NameTagModel {
 
   @Override
   public Reply reference(ReferenceRequest request) throws Failure {
-    return call(referenceParams(properties.model(), request));
+    return call(referenceParams(properties.model(NameTagAi.FEATURE_REFERENCE), request));
   }
 
   @Override
   public Reply suggest(SuggestRequest request) throws Failure {
-    return call(suggestParams(properties.model(), request));
+    return call(suggestParams(properties.model(NameTagAi.FEATURE_SUGGEST), request));
   }
 
   private Reply call(StructuredMessageCreateParams<Out> params) throws Failure {
