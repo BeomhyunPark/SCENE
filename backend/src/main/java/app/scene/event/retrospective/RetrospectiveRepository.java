@@ -22,6 +22,14 @@ public class RetrospectiveRepository {
     return Optional.ofNullable(retrospectives.find(RetrospectiveKey.of(spaceId, eventId)));
   }
 
+  /** #1202: the latest finished event of the same type's retrospective, if any. */
+  public Optional<String> latestOfType(UUID spaceId, UUID eventId, String eventType) {
+    if (eventType == null) {
+      return Optional.empty();
+    }
+    return Optional.ofNullable(retrospectives.findLatestOfType(spaceId, eventId, eventType));
+  }
+
   /**
    * Stores {@code body} when the stored version equals {@code expectedVersion}. Version 0 means
    * nothing is stored yet. Returns false when another write came first.

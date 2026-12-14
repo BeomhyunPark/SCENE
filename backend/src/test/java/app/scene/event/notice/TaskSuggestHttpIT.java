@@ -15,6 +15,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -151,6 +152,68 @@ class TaskSuggestHttpIT {
         .andExpect(status().isTooManyRequests())
         .andExpect(jsonPath("$.code").value("AI_CREDITS_EXHAUSTED"));
     assertThat(model.requests).hasSize(1);
+  }
+
+  /** A finished event in the same space with a retrospective (#1202). */
+  UUID pastEvent(String type, String status, LocalDate end, String retro) throws Exception {
+    String created =
+        f.mvc
+            .perform(
+                write(post("/api/v1/operator/spaces/" + w.spaceId + "/events"), w.owner.session())
+                    .content("{\"name\":\"지난 행사\"}"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    UUID id = UUID.fromString(json.readTree(created).get("eventId").asString());
+    jdbc.update(
+        "UPDATE events SET event_type = ?, lifecycle_status = ?, start_date = ?, end_date = ?"
+            + " WHERE id = ?",
+        type,
+        status,
+        end.minusDays(1),
+        end,
+        id);
+    jdbc.update(
+        "INSERT INTO event_retrospectives (event_id, space_id, body, version, updated_by,"
+            + " updated_at) VALUES (?, ?, ?, 1, ?, now())",
+        id,
+        w.spaceId,
+        retro,
+        w.owner.id());
+    return id;
+  }
+
+  @Test
+  void theLatestFinishedRetreatsRetrospectiveGoesOutMasked() throws Exception {
+    model.answer =
+        r ->
+            new TaskSuggestModel.Reply(
+                List.of(new TaskSuggestModel.Candidate("숙소 일찍 확정", List.of(), 90)), 1, 1);
+    pastEvent("RETREAT", "ENDED", today.minusYears(1), "오래된 회고");
+    pastEvent("RETREAT", "ARCHIVED", today.minusMonths(2), "방이 모자랐다. 문의 010-1234-5678");
+    pastEvent("CAMP", "ENDED", today.minusDays(5), "캠프 회고");
+    UUID trashed = pastEvent("RETREAT", "ENDED", today.minusDays(3), "지운 행사 회고");
+    jdbc.update(
+        "UPDATE events SET deleted_at = now(), deleted_by = ? WHERE id = ?", w.owner.id(), trashed);
+
+    suggest(w.owner).andExpect(status().isOk());
+
+    assertThat(model.requests.getFirst().lastRetrospective()).isEqualTo("방이 모자랐다. 문의 [연락처1]");
+  }
+
+  @Test
+  void noFinishedEventOfTheSameTypeSendsNoRetrospective() throws Exception {
+    model.answer =
+        r ->
+            new TaskSuggestModel.Reply(
+                List.of(new TaskSuggestModel.Candidate("안내문", List.of(), 3)), 1, 1);
+    pastEvent("CAMP", "ENDED", today.minusDays(5), "캠프 회고");
+    pastEvent("RETREAT", "ACTIVE", today.minusDays(1), "아직 진행 중");
+
+    suggest(w.owner).andExpect(status().isOk());
+
+    assertThat(model.requests.getFirst().lastRetrospective()).isEmpty();
   }
 
   @Test
