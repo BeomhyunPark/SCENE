@@ -121,7 +121,7 @@ describe("공지도 올리기 (C7)", () => {
     expect(screen.getByLabelText("제목")).toHaveValue("일정 변경 안내");
     const body = screen.getByLabelText("내용");
     expect(body).toHaveValue("일정이 바뀌었어요.\n\n· [변경] 1월 23일 (토) 오전 집회: 시각 09:30–11:00 → 10:00–11:30, 장소 소강당 → 대강당");
-    expect(screen.getByRole("radio", { name: "전체" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "전체" })).toBeChecked();
     expect(notices()).toEqual([]);
 
     fireEvent.change(body, { target: { value: `${(body as HTMLTextAreaElement).value}\n늦지 않게 와 주세요.` } });
