@@ -54,8 +54,7 @@
   gap: 8px;
 }
 
-.notices__filter,
-.notice-form__choice {
+.notices__filter {
   display: inline-flex;
   align-items: center;
   position: relative;
@@ -71,18 +70,33 @@
 }
 
 /* The chip reads at 32px but keeps a 40px touch target (the 8px row gap absorbs the extra 4px each side). */
-.notices__filter::after,
-.notice-form__choice::after {
+.notices__filter::after {
   content: "";
   position: absolute;
   inset: -4px 0;
 }
 
-.notices__filter[aria-pressed="true"],
-.notice-form__choice:has(input:checked) {
+.notices__filter[aria-pressed="true"] {
   border-color: var(--color-chip-selected-border);
   background: var(--color-chip-selected-bg);
   color: var(--color-chip-selected-text);
+}
+
+/* 받는 사람: 테두리 없는 라디오 줄 (#1216). */
+.notice-form__radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.notice-form__radio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--choice-gap);
+  min-height: 40px;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  cursor: pointer;
 }
 
 .notice-form__pinned {

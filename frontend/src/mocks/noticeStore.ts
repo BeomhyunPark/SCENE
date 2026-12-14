@@ -13,7 +13,8 @@ import { permissionsFor } from "./taskStore";
  * list's `unread`, the inbox and `POST /participant/notifications/read` share. Titles and bodies are
  * never logged.
  */
-type Audience = "ALL" | "LEADERS" | "STAFF";
+/** EVERYONE is the stored `[ALL, STAFF]` pair (#1216). */
+type Audience = "EVERYONE" | "ALL" | "LEADERS" | "STAFF";
 type Status = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 
 type Row = {
@@ -80,7 +81,7 @@ function toBody(row: Row) {
     body: row.body,
     important: row.important,
     pinned: row.pinned,
-    audience: [{ type: row.audience }],
+    audience: row.audience === "EVERYONE" ? [{ type: "ALL" }, { type: "STAFF" }] : [{ type: row.audience }],
     status: row.status,
     version: row.version,
     firstPublishedAt: row.firstPublishedAt,
@@ -123,10 +124,15 @@ function find(eventId: string, noticeId: string): Row | undefined {
 }
 
 function isAudience(value: unknown): Audience | null {
-  if (!Array.isArray(value) || value.length !== 1) return null;
-  const item = value[0] as Record<string, unknown> | null;
-  if (!item || typeof item !== "object" || Object.keys(item).some((key) => key !== "type")) return null;
-  return item.type === "ALL" || item.type === "LEADERS" || item.type === "STAFF" ? item.type : null;
+  if (!Array.isArray(value) || value.length < 1 || value.length > 2) return null;
+  const types: unknown[] = [];
+  for (const item of value as (Record<string, unknown> | null)[]) {
+    if (!item || typeof item !== "object" || Object.keys(item).some((key) => key !== "type")) return null;
+    types.push(item.type);
+  }
+  if (types.length === 2) return types.includes("ALL") && types.includes("STAFF") ? "EVERYONE" : null;
+  const type = types[0];
+  return type === "ALL" || type === "LEADERS" || type === "STAFF" ? type : null;
 }
 
 function cleanTitle(value: unknown): string | null {
@@ -169,6 +175,9 @@ function participantSees(row: Row, participantId: string): boolean {
 
 /** Notifications for this notice; returns how many rows it made (participants + operators). */
 function notify(row: Row, kind: NoticeKind, actorId: string): number {
+  if (row.audience === "EVERYONE") {
+    return notify({ ...row, audience: "STAFF" }, kind, actorId) + notify({ ...row, audience: "ALL" }, kind, actorId);
+  }
   if (row.audience === "STAFF") {
     const operators = operatorsWith(row.eventId, "EVENT_READ", actorId);
     const updated = kind === "NOTICE_UPDATED";
@@ -212,7 +221,7 @@ export function listOperatorNotices(eventId: string, actorId: string, search: UR
   if (!Number.isInteger(start) || start < 0) return field("before");
   const rank = (row: Row) => (row.status === "PUBLISHED" && row.pinned ? 0 : row.status === "DRAFT" ? 1 : 2);
   const sorted = rows
-    .filter((row) => row.eventId === eventId && statuses.includes(row.status) && audiences.includes(row.audience))
+    .filter((row) => row.eventId === eventId && statuses.includes(row.status) && (row.audience === "EVERYONE" ? audiences.includes("ALL") || audiences.includes("STAFF") : audiences.includes(row.audience)))
     .sort((a, b) => {
       const byRank = rank(a) - rank(b);
       if (byRank !== 0) return byRank;

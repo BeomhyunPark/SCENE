@@ -1,16 +1,10 @@
 import type { NoticeAudienceType, NoticeReads, NoticeStatus } from "../../api/notices";
 
 export const AUDIENCE_LABEL: Record<NoticeAudienceType, string> = {
-  ALL: "전체",
+  EVERYONE: "전체",
+  ALL: "참가자",
   LEADERS: "조장",
   STAFF: "운영진",
-};
-
-/** One line on who reads the notice, shown under the audience choice. */
-export const AUDIENCE_HINT: Record<NoticeAudienceType, string> = {
-  ALL: "신청한 참가자 모두가 봐요.",
-  LEADERS: "공개한 조 편성의 조장만 봐요. 다른 참가자에게는 보이지 않아요.",
-  STAFF: "이 행사의 운영자만 행사 홈에서 봐요. 참가자에게는 보이지 않아요.",
 };
 
 export const STATUS_LABEL: Record<NoticeStatus, string> = {

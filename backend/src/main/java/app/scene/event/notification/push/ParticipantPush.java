@@ -36,9 +36,10 @@ import tools.jackson.databind.json.JsonMapper;
  * {@link #notified} with the recipients it just wrote rows for; only the kinds in {@link #KINDS} go
  * out. Sending waits for the publishing transaction to commit and runs on this class's own threads,
  * so a slow or failing push service never fails or slows a publish, and a rolled back publish sends
- * nothing. The message carries no personal data (it shows on a locked phone): the event name, a
- * fixed phrase and the screen to open. A subscription the push service reports gone (404, 410) is
- * deleted. Nothing is retried and no delivery is recorded: the inbox row is the record (DEC-080).
+ * nothing. The message is the event name, the notification's own text (#1216: the user wants the
+ * title on the phone; it is what the inbox row says, so nothing the recipient cannot see) and the
+ * screen to open. A subscription the push service reports gone (404, 410) is deleted. Nothing is
+ * retried and no delivery is recorded: the inbox row is the record (DEC-080).
  */
 @Component
 @EnableConfigurationProperties(PushProperties.class)
@@ -121,7 +122,7 @@ public class ParticipantPush implements DisposableBean {
   /**
    * Called by {@code Notifications.toOperators} with the operators who got the row (their topic
    * switches already applied, #1212). Every operator kind is sent (#1214). Same after-commit rule
-   * as {@link #notified}. The message is the event name and a fixed phrase for the kind: no names.
+   * as {@link #notified}. The message is the event name and the notification's own text.
    */
   public void operatorsNotified(
       UUID spaceId, UUID eventId, Collection<UUID> userIds, NotificationDraft draft) {
@@ -168,26 +169,11 @@ public class ParticipantPush implements DisposableBean {
     }
   }
 
-  /** Lock-screen phrases per operator kind. Another kind says {@link #OPERATOR_DEFAULT}. */
-  static final Map<String, String> OPERATOR_PHRASES =
-      Map.of(
-          "APPLICATION_REVISED", "신청이 수정됐어요",
-          "APPLICATION_RESUBMITTED", "신청이 수정됐어요",
-          "APPLICATION_ADDED", "참가자가 추가됐어요",
-          "APPLICATION_CANCELLED", "신청이 취소됐어요",
-          "APPLICATION_RESTORED", "취소된 신청이 돌아왔어요",
-          "TASK_ASSIGNED", "업무가 배정됐어요",
-          "STAFF_NOTICE_PUBLISHED", "운영진 공지가 올라왔어요",
-          "STAFF_NOTICE_UPDATED", "운영진 공지가 수정됐어요",
-          "LIFECYCLE_OVERRIDE", "행사 상태가 바뀌었어요");
-
-  static final String OPERATOR_DEFAULT = "새 알림이 있어요";
-
-  /** {@code {title, body, url, tag}}: event name, the kind's phrase, the operator's list. */
+  /** {@code {title, body, url, tag}}: event name, the notification's text, the operator's list. */
   byte[] operatorPayload(String eventName, UUID eventId, NotificationDraft draft) {
     Map<String, Object> message = new LinkedHashMap<>();
     message.put("title", cut(eventName == null || eventName.isBlank() ? "SCENE" : eventName));
-    message.put("body", OPERATOR_PHRASES.getOrDefault(draft.kind(), OPERATOR_DEFAULT));
+    message.put("body", text(draft));
     message.put("url", "/events/" + eventId + "/notifications");
     message.put(
         "tag",
@@ -252,7 +238,7 @@ public class ParticipantPush implements DisposableBean {
     }
   }
 
-  /** {@code {title, body, url, tag}}: event name, a fixed phrase, the screen, a replace key. */
+  /** {@code {title, body, url, tag}}: event name, the notification's text, the screen, a tag. */
   byte[] payload(String eventName, UUID eventId, NotificationDraft draft) {
     String base = "/participate/" + eventId;
     String url;
@@ -269,10 +255,24 @@ public class ParticipantPush implements DisposableBean {
     }
     Map<String, Object> message = new LinkedHashMap<>();
     message.put("title", cut(eventName == null || eventName.isBlank() ? "SCENE" : eventName));
-    message.put("body", draft.title());
+    message.put("body", text(draft));
     message.put("url", url);
     message.put("tag", tag);
     return json.writeValueAsString(message).getBytes(StandardCharsets.UTF_8);
+  }
+
+  static final int BODY_MAX = 120;
+
+  /**
+   * What the phone shows under the event name (#1216): the notification's title, and its body after
+   * " · " when it has one (a notice's title, the changed questions), cut to {@link #BODY_MAX}.
+   */
+  static String text(NotificationDraft draft) {
+    String text = draft.body() == null ? draft.title() : draft.title() + " · " + draft.body();
+    if (text.codePointCount(0, text.length()) <= BODY_MAX) {
+      return text;
+    }
+    return text.substring(0, text.offsetByCodePoints(0, BODY_MAX - 1)) + "…";
   }
 
   private static String cut(String text) {

@@ -24,15 +24,15 @@ import { Button } from "../Button";
 import { EventScreen } from "../EventScreen";
 import { NoticeShell } from "./EventNotices";
 import { NoticePolish } from "./NoticePolish";
-import { AUDIENCE_HINT, AUDIENCE_LABEL, noticesHref } from "./noticeCopy";
+import { AUDIENCE_LABEL, noticesHref } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
 import { addSentence, type ScheduleNoticeDraftState } from "../scheduleNoticeDraft";
 import "./Notices.css";
 import { RetryButton } from "../RetryButton";
 import { sentenceLines } from "../sentenceLines";
 
-const EMPTY: NoticeInput = { title: "", body: "", important: false, pinned: false, audience: "ALL" };
-const AUDIENCES: NoticeAudienceType[] = ["ALL", "LEADERS", "STAFF"];
+const EMPTY: NoticeInput = { title: "", body: "", important: false, pinned: false, audience: "EVERYONE" };
+const AUDIENCES: NoticeAudienceType[] = ["EVERYONE", "ALL", "LEADERS", "STAFF"];
 
 /** State a write leaves for the detail screen: "N명에게 알렸어요". */
 export type NoticeFlash = { notified?: number; saved?: "draft" | "edited" };
@@ -306,9 +306,9 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
       />
       <fieldset className="notice-form__field notice-form__audience">
         <legend>누가 볼까요</legend>
-        <div className="notices__filters">
+        <div className="notice-form__radios">
           {AUDIENCES.map((audience) => (
-            <label key={audience} className="notice-form__choice scene-press scene-press--chip">
+            <label key={audience} className="notice-form__radio">
               <input
                 type="radio"
                 name="notice-audience"
@@ -320,7 +320,6 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
             </label>
           ))}
         </div>
-        <p className="notice-form__hint">{sentenceLines(AUDIENCE_HINT[value.audience])}</p>
       </fieldset>
       <label className="notice-form__toggle">
         <input type="checkbox" checked={value.important} onChange={(change) => set("important", change.target.checked)} />

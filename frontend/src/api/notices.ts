@@ -6,7 +6,8 @@ import { ApiError } from "./errors";
  * so nothing here logs them.
  */
 export type NoticeStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
-export type NoticeAudienceType = "ALL" | "LEADERS" | "STAFF";
+/** `EVERYONE` (전체) is participants and operators together, stored as `[ALL, STAFF]` (#1216). */
+export type NoticeAudienceType = "EVERYONE" | "ALL" | "LEADERS" | "STAFF";
 
 export const NOTICE_TITLE_MAX = 100;
 export const NOTICE_BODY_MAX = 5_000;
@@ -86,7 +87,7 @@ export function createNotice(eventId: string, input: NoticeInput & { publish: bo
       body: input.body,
       important: input.important,
       pinned: input.pinned,
-      audience: [{ type: input.audience }],
+      audience: audienceBody(input.audience),
       publish: input.publish,
     },
   }).then(parseWriteResult);
@@ -101,7 +102,7 @@ export function patchNotice(eventId: string, noticeId: string, patch: NoticePatc
   if (patch.body !== undefined) body.body = patch.body;
   if (patch.important !== undefined) body.important = patch.important;
   if (patch.pinned !== undefined) body.pinned = patch.pinned;
-  if (patch.audience !== undefined) body.audience = [{ type: patch.audience }];
+  if (patch.audience !== undefined) body.audience = audienceBody(patch.audience);
   if (patch.notify) body.notify = true;
   return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/notices/${noticeId}`, { method: "PATCH", body }).then(
     parseWriteResult,
@@ -284,8 +285,14 @@ function parseParticipantNotice(value: unknown): ParticipantNotice {
   };
 }
 
+export function audienceBody(audience: NoticeAudienceType): { type: string }[] {
+  return audience === "EVERYONE" ? [{ type: "ALL" }, { type: "STAFF" }] : [{ type: audience }];
+}
+
 function audienceOf(value: unknown): NoticeAudienceType {
-  const type = Array.isArray(value) && isRecord(value[0]) ? value[0].type : undefined;
+  const types = Array.isArray(value) ? value.map((entry) => (isRecord(entry) ? entry.type : undefined)) : [];
+  if (types.includes("ALL") && types.includes("STAFF")) return "EVERYONE";
+  const type = types[0];
   return type === "LEADERS" || type === "STAFF" ? type : "ALL";
 }
 

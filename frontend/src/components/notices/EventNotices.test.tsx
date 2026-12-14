@@ -47,7 +47,7 @@ function seed(input: Partial<{ title: string; body: string; audience: string; pi
   const result = createOperatorNotice(EVENT, OWNER, {
     title: input.title ?? "공지",
     body: input.body ?? "본문",
-    audience: [{ type: input.audience ?? "ALL" }],
+    audience: input.audience === "EVERYONE" ? [{ type: "ALL" }, { type: "STAFF" }] : [{ type: input.audience ?? "ALL" }],
     pinned: input.pinned ?? false,
     important: input.important ?? false,
     publish: input.publish ?? true,
@@ -70,7 +70,10 @@ describe("operator notices", () => {
     tap(await screen.findByRole("link", { name: "공지 쓰기" }, WAIT));
     fireEvent.change(await screen.findByLabelText("제목", {}, WAIT), { target: { value: "집회 장소 변경" } });
     fireEvent.change(screen.getByLabelText("내용"), { target: { value: "대강당으로 와 주세요.\n7시 50분까지" } });
-    expect(screen.getByText("신청한 참가자 모두가 봐요.")).toBeInTheDocument();
+    // Plain radios, 전체 first and chosen; no line explaining who reads it (#1216).
+    expect(screen.getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual(["전체", "참가자", "조장", "운영진"]);
+    expect(screen.getByLabelText("전체")).toBeChecked();
+    expect(screen.queryByText(/봐요/)).not.toBeInTheDocument();
     tap(screen.getByRole("button", { name: "발행" }));
 
     expect(await screen.findByRole("status", {}, WAIT)).toHaveTextContent("발행했어요.");
@@ -94,14 +97,13 @@ describe("operator notices", () => {
     expect(screen.getByRole("button", { name: "발행" })).toBeEnabled();
   });
 
-  it("tells who reads a leaders or staff notice and saves a draft", async () => {
+  it("saves a leaders or staff notice as a draft", async () => {
     await open(`/events/${EVENT}/notices/new`);
     fireEvent.change(await screen.findByLabelText("제목", {}, WAIT), { target: { value: "조장 모임" } });
     fireEvent.change(screen.getByLabelText("내용"), { target: { value: "9시 소강당" } });
     fireEvent.click(screen.getByLabelText("조장"));
-    expect(screen.getByText(/조장만 봐요/)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("운영진"));
-    expect(screen.getByText(/참가자에게는 보이지 않아요/)).toBeInTheDocument();
+    expect(screen.getByLabelText("운영진")).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "초안으로 저장" }));
 
     expect(await screen.findByRole("status", {}, WAIT)).toHaveTextContent("초안으로 저장했어요.");
@@ -110,14 +112,16 @@ describe("operator notices", () => {
     expect(screen.queryByRole("button", { name: "지우기" })).not.toBeInTheDocument();
   });
 
-  it("marks only a leaders or staff audience on the list, not the default 전체 (#483)", async () => {
-    seed({ title: "모두에게" });
+  it("marks every audience on the list but the default 전체 (#483, #1216)", async () => {
+    seed({ title: "모두에게", audience: "EVERYONE" });
     seed({ title: "조장에게", audience: "LEADERS" });
+    seed({ title: "참가자에게", audience: "ALL" });
     await open(`/events/${EVENT}/notices`);
     const everyone = await screen.findByRole("link", { name: /^모두에게/ }, WAIT);
     const leaders = screen.getByRole("link", { name: /조장에게/ });
     expect(within(everyone).queryByText("전체")).not.toBeInTheDocument();
     expect(within(leaders).getByText("조장")).toBeInTheDocument();
+    expect(within(screen.getByRole("link", { name: /참가자에게/ })).getByText("참가자")).toBeInTheDocument();
   });
 
   it("deletes a draft after confirming", async () => {
