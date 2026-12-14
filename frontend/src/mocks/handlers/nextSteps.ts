@@ -9,7 +9,9 @@ import { eventById } from "../operatorStore";
 import { problem } from "../problem";
 import { readRetrospective } from "../retrospectiveStore";
 import { readScheduleBoard } from "../scheduleStore";
-import { eventRoleOf } from "../taskStore";
+import { pendingInvitations } from "../invitationStore";
+import { listOperatorNotices } from "../noticeStore";
+import { eventOperatorIds, eventRoleOf, tasksFor } from "../taskStore";
 import { featuresOf } from "./events";
 import { currentOperator } from "./session";
 
@@ -26,7 +28,11 @@ const ACTION_FEATURE: Partial<Record<NextStepAction, EventFeature>> = {
   MEAL_COUNTS: "meals",
   WRITE_RETROSPECTIVE: "wrapup",
 };
-const OWNER_ONLY = new Set<NextStepAction>(["START_EVENT", "END_EVENT", "CLEAN_UP_PRIVACY"]);
+const OWNER_ONLY = new Set<NextStepAction>(["START_EVENT", "END_EVENT", "CLEAN_UP_PRIVACY", "INVITE_OPERATORS"]);
+
+function addDays(date: string, days: number): string {
+  return new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
+}
 
 function seoulToday(now = Date.now()): string {
   return new Date(now + 9 * 3_600_000).toISOString().slice(0, 10);
@@ -54,6 +60,23 @@ function candidates(eventId: string, actorId: string): NextStep[] {
     if (start && today >= start && last && today <= last) add("START_EVENT", null);
     if (start && last && today > last) add("END_EVENT", null);
     if (!start || !event.place) add("EVENT_INFO", null);
+    // #1187: open tasks past due, else due within 3 days: the actor's own, or nobody's.
+    if (on.has("tasks")) {
+      const listed = tasksFor(eventId, actorId);
+      if (Array.isArray(listed)) {
+        const writes = eventRoleOf(eventId, actorId) !== "STAFF";
+        const open = listed.filter(
+          (task) =>
+            (task.status === "TODO" || task.status === "DOING") &&
+            task.dueDate !== null &&
+            task.dueDate <= addDays(today, 3) &&
+            (task.assignees.some((assignee) => assignee.userId === actorId) || (writes && task.assignees.length === 0)),
+        );
+        const overdue = open.filter((task) => task.dueDate! < today).length;
+        if (overdue > 0) add("TASKS_OVERDUE", overdue);
+        else if (open.length > 0) add("TASKS_DUE", open.length);
+      }
+    }
     const form = eventFormDetail(eventId);
     if (total === 0 && !form) add("SET_UP_FORM", null);
     else if (total === 0 && form && !form.acceptingApplications) add("OPEN_REGISTRATION", null);
@@ -67,10 +90,24 @@ function candidates(eventId: string, actorId: string): NextStep[] {
       if (board.items.length === 0) add("ADD_SCHEDULE", null);
       else if (board.publication.hasUnpublishedChanges && unpublished > 0) add("PUBLISH_SCHEDULE", unpublished);
     }
+    // #1187: the owner preparing alone, with no invitation waiting.
+    const pending = pendingInvitations(eventId, actorId);
+    if (eventOperatorIds(eventId).length <= 1 && Array.isArray(pending) && pending.length === 0) {
+      add("INVITE_OPERATORS", null);
+    }
     if (total > 0) {
       if (!on.has("groups")) add("ASSIGN_GROUPS", total);
       const summary = applicationSummary(eventId);
       if (!on.has("rooms") && summary.lodging) add("ASSIGN_ROOMS", total);
+      // #1187: in the last 7 days before the start, no notice to everyone published since.
+      if (start && today < start && today >= addDays(start, -7)) {
+        const listed = listOperatorNotices(eventId, actorId, new URLSearchParams("status=PUBLISHED&audience=ALL&limit=50"));
+        const since = Date.parse(`${addDays(start, -7)}T00:00:00+09:00`);
+        const items = "items" in listed ? (listed.items as { publishedAt: string | null }[]) : null;
+        if (items && !items.some((notice) => notice.publishedAt !== null && Date.parse(notice.publishedAt) >= since)) {
+          add("SEND_NOTICE", total);
+        }
+      }
       if (!on.has("meals") && summary.meals) add("MEAL_COUNTS", total);
     }
     // 현장 준비 comes after what participants see (사용자 결정 2026-12-11).

@@ -2532,10 +2532,13 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `START_EVENT` | 준비 중: 오늘이 행사 첫날~마지막 날(DEC-111) | `null` | `EVENT_LIFECYCLE` | 홈의 "행사 운영 시작" |
 | `END_EVENT` | 준비 중·진행 중: 마지막 날이 지남 | `null` | `EVENT_LIFECYCLE` | `/events/{id}/end` |
 | `EVENT_INFO` | 준비 중: 시작일이 없거나 장소가 비어 있음 | `null` | `EVENT_UPDATE` | `/events/{id}/settings` |
+| `TASKS_OVERDUE` | 준비 중: 준비 업무(`tasks`) 켜짐, 마감일이 오늘 전인 열린 업무(`TODO`·`DOING`) > 0. 업무는 내가 담당자인 것, 그리고 `TASK_WRITE`가 있으면 담당자가 없는 것(#1187) | 그 업무 수 | 없음(위 업무 범위로 정함) | `/events/{id}/tasks` |
+| `TASKS_DUE` | 준비 중: 위와 같은 업무 중 마감 지난 것이 없고, 마감일이 오늘~3일 뒤인 것 > 0 | 그 업무 수 | 없음 | `/events/{id}/tasks` |
 | `SET_UP_FORM` | 준비 중: 신청 0명이고 신청서가 없거나 설정 카드로 만들지 않음(신청 집계 `formId: null` 또는 `fromSetup: false`) | `null` | `FORM_WRITE` | `/events/{id}/participants/setup` |
 | `OPEN_REGISTRATION` | 준비 중: 신청 0명, 설정 카드 신청서가 있고 신청 상태가 `CLOSED`(신청서 목록의 `registration`과 같은 계산) | `null` | `FORM_WRITE` | `/events/{id}/participants/setup` |
 | `ADD_SCHEDULE` | 준비 중: 일정표 항목 0개 | `null` | `SCHEDULE_WRITE` | `/events/{id}/schedule` |
 | `PUBLISH_SCHEDULE` | 준비 중: 일정표에 공개 전 변경 있음 | `pendingChanges.added + changed + removed`(홈 "공개 전 변경 n"과 같음) | `SCHEDULE_WRITE` | `/events/{id}/schedule` |
+| `INVITE_OPERATORS` | 준비 중: 행사 운영진(`event_users`)이 1명이고 대기 중(`PENDING`) 초대가 없음(#1187) | `null` | `EVENT_USER_MANAGE`(행사 OWNER) | `/events/{id}/operators`(운영 멤버) |
 | `ASSIGN_GROUPS` | 준비 중: 조 꺼짐, 신청 있음 | 신청 집계 `total` | (켜기만, OWNER) | `/events/{id}/groups` |
 | `ASSIGN_GROUPS` | 준비 중: 조 켜짐, 미배정 > 0 | 조 편성판 `publication.unassignedCount` | `GROUP_WRITE` | `/events/{id}/groups` |
 | `PUBLISH_GROUPS` | 준비 중: 조 켜짐, 미배정 0, 공개 전 변경 있음 | 조 편성판 `publication.changedParticipantCount` | `GROUP_WRITE` | `/events/{id}/groups` |
@@ -2545,6 +2548,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `ASSIGN_RIDES` | 준비 중: 차량 꺼짐, 신청서가 교통을 물음(차량판 `transportAsked`), 차량 필요 > 0 | 차량판 `publication.eligibleCount` | (켜기만, OWNER) | `/events/{id}/rides` |
 | `ASSIGN_RIDES` | 준비 중: 차량 켜짐, 미배정 > 0 | 차량판 `publication.unassignedCount` | `RIDE_WRITE` | `/events/{id}/rides` |
 | `PUBLISH_RIDES` | 준비 중: 차량 켜짐, 미배정 0, 공개 전 변경 있음 | 차량판 `publication.changedParticipantCount` | `RIDE_WRITE` | `/events/{id}/rides` |
+| `SEND_NOTICE` | 준비 중: 신청 있음, 시작까지 1~7일, 시작 7일 전 0시(Asia/Seoul)부터 발행한 전체(`ALL`) 대상 공지가 없음(#1187). 조장·운영진만 대상인 공지는 세지 않는다 | 신청 집계 `total` | `NOTICE_WRITE` | `/events/{id}/notices/new` |
 | `MEAL_COUNTS` | 준비 중: 식수 꺼짐, 신청서가 식사를 물음(신청 집계 `meals` ≠ `null`), 신청 있음 | 신청 집계 `total` | (켜기만, OWNER) | `/events/{id}/meals` |
 | `CHECK_IN` | 준비 중: 체크인 꺼짐, 신청 있음, 시작까지 0~7일 / 진행 중(체크인 가능한 날): 체크인 꺼짐, 신청 있음 | 신청 집계 `total` | (켜기만, OWNER) | `/events/{id}/field` |
 | `CHECK_IN` | 진행 중(체크인 가능한 날): 체크인 켜짐, 미도착 > 0 | 미도착 = 체크인 요약 `notCheckedIn − arrival.coming`(현장 운영 칩과 같음) | `CHECKIN_WRITE` | `/events/{id}/field` |
@@ -2554,7 +2558,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `WRITE_RETROSPECTIVE` | 종료: 회고 글이 비어 있음 | `null` | `EVENT_UPDATE` | `/events/{id}/retrospective` |
 | `CLEAN_UP_PRIVACY` | 종료: 남은 참가자 > 0, 설문이 열려 있지 않고, 설문·회고가 켜져 있으면 설문 열기·회고 쓰기가 남아 있지 않음 | 개인정보 지우기 `participants` | 행사 OWNER 또는 공간 OWNER(DEC-113) | `/events/{id}/privacy` |
 
-순서는 표의 위에서 아래다. 준비 중에는 행사 운영 시작·종료 → 행사 정보 → 신청서·신청 받기 → **참가자에게 보일 것**(일정표 → 조 → 숙소 → 차량, 각각 배정 다음 공개) → 운영진만 쓰는 식수 → **현장 준비**(체크인 → 전날 인쇄본 → 명찰) 순이다. 명찰은 디자인과 인쇄 시간이 필요해 시작 14일 전부터 전날까지 나오고, 전날 인쇄본은 전날에만 나온다(사용자 결정 2026-12-11)(사용자 결정 2026-12-11). 진행 중에는 미도착 `CHECK_IN`이 맨 위다. 종료에는 설문 → 회고 → 개인정보 지우기이고, 설문·회고(`wrapup`)를 켠 행사는 설문을 열고 회고를 쓴 뒤(그리고 설문을 닫은 뒤)에만 `CLEAN_UP_PRIVACY`가 나온다. 설문·회고를 켜지 않은 행사는 그 둘이 켜기 제안일 뿐이라 개인정보 지우기를 막지 않는다. 같은 `action`은 한 번만 나온다. "신청 있음"은 신청 집계 `total` > 0이다. 날짜는 Asia/Seoul 오늘로 판단한다. `OPEN_SURVEY`·`WRITE_RETROSPECTIVE`는 설문·회고(`wrapup`)가 꺼져 있으면 `feature: "wrapup"`으로 OWNER만 받는다. **꺼진 기능 하나는 한 줄로만 제안한다**(사용자 결정 2026-12-11): 같은 `feature`를 켜는 항목은 순서상 첫 항목 하나만 나온다. 그래서 설문·회고가 꺼져 있으면 `OPEN_SURVEY` 한 줄이고 `WRITE_RETROSPECTIVE`는 켠 뒤에 나온다. `GET`의 `steps`와 `ask`의 후보 모두 같다.
+순서는 표의 위에서 아래다. 준비 중에는 행사 운영 시작·종료 → 행사 정보 → 마감 지난·곧 마감인 업무 → 신청서·신청 받기 → **참가자에게 보일 것**(일정표 → 운영진 초대 → 조 → 숙소 → 차량, 각각 배정 다음 공개 → 안내 공지) → 운영진만 쓰는 식수 → **현장 준비**(체크인 → 전날 인쇄본 → 명찰) 순이다. 명찰은 디자인과 인쇄 시간이 필요해 시작 14일 전부터 전날까지 나오고, 전날 인쇄본은 전날에만 나온다(사용자 결정 2026-12-11)(사용자 결정 2026-12-11). 진행 중에는 미도착 `CHECK_IN`이 맨 위다. 종료에는 설문 → 회고 → 개인정보 지우기이고, 설문·회고(`wrapup`)를 켠 행사는 설문을 열고 회고를 쓴 뒤(그리고 설문을 닫은 뒤)에만 `CLEAN_UP_PRIVACY`가 나온다. 설문·회고를 켜지 않은 행사는 그 둘이 켜기 제안일 뿐이라 개인정보 지우기를 막지 않는다. 같은 `action`은 한 번만 나온다. "신청 있음"은 신청 집계 `total` > 0이다. 날짜는 Asia/Seoul 오늘로 판단한다. `OPEN_SURVEY`·`WRITE_RETROSPECTIVE`는 설문·회고(`wrapup`)가 꺼져 있으면 `feature: "wrapup"`으로 OWNER만 받는다. **꺼진 기능 하나는 한 줄로만 제안한다**(사용자 결정 2026-12-11): 같은 `feature`를 켜는 항목은 순서상 첫 항목 하나만 나온다. 그래서 설문·회고가 꺼져 있으면 `OPEN_SURVEY` 한 줄이고 `WRITE_RETROSPECTIVE`는 켠 뒤에 나온다. `GET`의 `steps`와 `ask`의 후보 모두 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/next-steps/ask`
 

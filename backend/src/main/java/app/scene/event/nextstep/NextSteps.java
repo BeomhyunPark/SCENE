@@ -6,6 +6,8 @@ import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
 import app.scene.event.application.ApplicationSummary;
 import app.scene.event.application.ApplicationSummaryService;
+import app.scene.event.audience.Audience;
+import app.scene.event.audience.AudienceType;
 import app.scene.event.checkin.CheckInDay;
 import app.scene.event.checkin.CheckInService;
 import app.scene.event.checkin.CheckInSummary;
@@ -17,8 +19,11 @@ import app.scene.event.group.GroupBoard;
 import app.scene.event.group.GroupRepository;
 import app.scene.event.group.GroupService;
 import app.scene.event.lifecycle.EventAccessGate;
+import app.scene.event.lifecycle.EventInvitationRepository;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.notice.NoticeRow;
+import app.scene.event.notice.mapper.NoticeQueryMapper;
 import app.scene.event.notice.polish.AiProperties;
 import app.scene.event.participant.ParticipantSessionRepository;
 import app.scene.event.privacycleanup.PrivacyCleanup;
@@ -34,7 +39,10 @@ import app.scene.event.schedule.ScheduleResponses;
 import app.scene.event.schedule.ScheduleService;
 import app.scene.event.survey.SurveyService;
 import app.scene.event.survey.SurveyView;
+import app.scene.event.task.DueTaskCounts;
+import app.scene.event.task.TaskRepository;
 import app.scene.space.EventUserPermissionRepository;
+import app.scene.space.EventUserRepository;
 import app.scene.space.PermissionOverride;
 import java.time.Clock;
 import java.time.Instant;
@@ -49,6 +57,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * "다음 할 일" by code rules (DEC-122 §2·§3, #1076): reads the event's state through the existing reads
@@ -82,6 +91,17 @@ public class NextSteps {
    * time to design and print (user decision 2026-12-11).
    */
   static final int NAME_TAG_DAYS = 14;
+
+  /**
+   * Days from today within which an open task's due date makes it a step, today included (#1187).
+   */
+  static final int TASK_DUE_DAYS = 3;
+
+  /**
+   * Days before the start from which a preparing event with applicants and no participant notice
+   * published since then is offered one (#1187).
+   */
+  static final int NOTICE_DAYS = 7;
 
   static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
@@ -131,6 +151,11 @@ public class NextSteps {
   private final RetrospectiveService retrospectives;
   private final PrivacyCleanupService privacy;
   private final ParticipantSessionRepository sessions;
+  private final TaskRepository tasks;
+  private final EventUserRepository operators;
+  private final EventInvitationRepository invitations;
+  private final NoticeQueryMapper notices;
+  private final JsonMapper json;
   private final AiProperties ai;
   private final Clock clock;
 
@@ -152,6 +177,11 @@ public class NextSteps {
       RetrospectiveService retrospectives,
       PrivacyCleanupService privacy,
       ParticipantSessionRepository sessions,
+      TaskRepository tasks,
+      EventUserRepository operators,
+      EventInvitationRepository invitations,
+      NoticeQueryMapper notices,
+      JsonMapper json,
       AiProperties ai,
       Clock clock) {
     this.gate = gate;
@@ -171,6 +201,11 @@ public class NextSteps {
     this.retrospectives = retrospectives;
     this.privacy = privacy;
     this.sessions = sessions;
+    this.tasks = tasks;
+    this.operators = operators;
+    this.invitations = invitations;
+    this.notices = notices;
+    this.json = json;
     this.ai = ai;
     this.clock = clock;
   }
@@ -295,6 +330,7 @@ public class NextSteps {
       if (start == null || event.place() == null || event.place().isBlank()) {
         add(NextStepAction.EVENT_INFO, null);
       }
+      taskSteps();
       ApplicationSummary summary = summary();
       long total = applicants();
       if (summary != null && total == 0) {
@@ -305,12 +341,16 @@ public class NextSteps {
         }
       }
       // What participants will see comes first (user decision 2026-12-11): the schedule, then
-      // groups, rooms and rides. Then what only operators use, and the on-site preparation last.
+      // groups, rooms and rides, then the notice before the event. Then what only operators use,
+      // and the on-site preparation last. The invitation comes right after the schedule: an owner
+      // preparing alone is told early (#1187).
       scheduleSteps();
+      inviteStep();
       if (total > 0) {
         groupSteps(total);
         roomSteps(summary);
         rideSteps();
+        noticeStep(start, total);
         if (!on.contains(EventFeature.MEALS) && summary != null && summary.meals() != null) {
           add(NextStepAction.MEAL_COUNTS, total);
         }
@@ -421,6 +461,83 @@ public class NextSteps {
       long unpublished = (long) pending.added() + pending.changed() + pending.removed();
       if (board.publication().hasUnpublishedChanges() && unpublished > 0) {
         add(NextStepAction.PUBLISH_SCHEDULE, unpublished);
+      }
+    }
+
+    /**
+     * Open tasks due within {@link #TASK_DUE_DAYS} days or past due (#1187): the reader's own, and
+     * for one who can write tasks also those nobody is assigned to (a suggested plan starts so).
+     * Past due first, as one line; only when there is none, the ones due soon.
+     */
+    private void taskSteps() {
+      if (!on.contains(EventFeature.TASKS) || full()) {
+        return;
+      }
+      boolean writes = effective.contains(Permission.TASK_WRITE);
+      DueTaskCounts due =
+          once(
+              "tasksDue",
+              () ->
+                  tasks.countDue(
+                      spaceId, eventId, actorId, writes, today, today.plusDays(TASK_DUE_DAYS)));
+      if (due == null) {
+        return;
+      }
+      if (due.overdue() > 0) {
+        add(NextStepAction.TASKS_OVERDUE, (long) due.overdue());
+      } else if (due.soon() > 0) {
+        add(NextStepAction.TASKS_DUE, (long) due.soon());
+      }
+    }
+
+    /**
+     * The owner is still the only operator and has no invitation waiting (#1187). An invitation
+     * still pending counts as one sent, expired or not: the operators screen lists it.
+     */
+    private void inviteStep() {
+      if (full() || !may(NextStepAction.INVITE_OPERATORS)) {
+        return;
+      }
+      Boolean alone =
+          once(
+              "alone",
+              () ->
+                  operators.countOperators(spaceId, eventId) <= 1
+                      && invitations.countPending(spaceId, eventId) == 0);
+      if (Boolean.TRUE.equals(alone)) {
+        add(NextStepAction.INVITE_OPERATORS, null);
+      }
+    }
+
+    /**
+     * From {@link #NOTICE_DAYS} days before the start, up to the day before: no notice to all
+     * participants ({@code ALL}) has been published since that day (#1187). The count is the
+     * applicant total.
+     */
+    private void noticeStep(LocalDate start, long total) {
+      if (start == null
+          || !today.isBefore(start)
+          || ChronoUnit.DAYS.between(today, start) > NOTICE_DAYS
+          || full()
+          || !may(NextStepAction.SEND_NOTICE)) {
+        return;
+      }
+      Instant since = start.minusDays(NOTICE_DAYS).atStartOfDay(KST).toInstant();
+      Boolean sent =
+          once(
+              "noticeSent",
+              () -> {
+                for (NoticeRow row : notices.findPublishedHeads(spaceId, eventId, 1)) {
+                  if (row.publishedAt() != null
+                      && !row.publishedAt().isBefore(since)
+                      && Audience.read(json, row.audience()).has(AudienceType.ALL)) {
+                    return true;
+                  }
+                }
+                return false;
+              });
+      if (Boolean.FALSE.equals(sent)) {
+        add(NextStepAction.SEND_NOTICE, total);
       }
     }
 

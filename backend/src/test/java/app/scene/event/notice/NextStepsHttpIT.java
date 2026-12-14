@@ -107,6 +107,41 @@ class NextStepsHttpIT {
         .andExpect(status().isOk());
   }
 
+  /** An open task due {@code fromToday} days from today, assigned to {@code assignee} or nobody. */
+  void task(int fromToday, java.util.UUID assignee, String status) {
+    java.util.UUID id = java.util.UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO tasks (id, space_id, event_id, title, status, due_date)"
+            + " VALUES (?, ?, ?, '업무', ?, ?)",
+        id,
+        w.spaceId,
+        w.eventId,
+        status,
+        today.plusDays(fromToday));
+    if (assignee != null) {
+      jdbc.update(
+          "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+              + " VALUES (?, ?, ?, ?, true)",
+          w.spaceId,
+          w.eventId,
+          id,
+          assignee);
+    }
+  }
+
+  /** A published notice to {@code audience} (ALL, LEADERS or STAFF). */
+  void publishNotice(String audience) throws Exception {
+    f.mvc
+        .perform(
+            write(post(w.path("/notices")), w.owner.session())
+                .content(
+                    "{\"title\":\"안내\",\"body\":\"집결 장소\",\"publish\":true,"
+                        + "\"audience\":[{\"type\":\""
+                        + audience
+                        + "\"}]}"))
+        .andExpect(status().is2xxSuccessful());
+  }
+
   ResultActions ask(Operator by) throws Exception {
     return f.mvc.perform(write(post(w.path("/next-steps/ask")), by.session()));
   }
@@ -168,6 +203,111 @@ class NextStepsHttpIT {
 
   // Each ask counts toward the event's daily limit (3), so every test asks at most that.
 
+  /**
+   * #1187: open tasks past due, or due within 3 days, that are the reader's own or nobody's (for
+   * one who can write tasks). Past due is the one line while there is any; done tasks never count.
+   */
+  @Test
+  void dueTasksAreTheReadersOwnOrNobodysAndPastDueComesFirst() throws Exception {
+    dated(30, 3, "가평 수양관");
+    Operator staff = w.operator("STAFF");
+    turnOn("tasks");
+    task(-1, staff.id(), "TODO");
+    task(-2, null, "DONE");
+    task(2, null, "DOING");
+    task(3, w.owner.id(), "TODO");
+    task(4, w.owner.id(), "TODO");
+
+    // The owner: their own due in 3 days and the unassigned one in 2, not staff's past due one.
+    JsonNode owner = steps(w.owner).get("steps").get(0);
+    assertThat(owner.get("action").asString()).isEqualTo("TASKS_DUE");
+    assertThat(owner.get("count").asLong()).isEqualTo(2);
+    assertThat(owner.get("feature").isNull()).isTrue();
+    assertThat(actions(w.owner)).doesNotContain("TASKS_OVERDUE");
+
+    // Staff: their own past due task is the line, and the due-soon one waits behind it.
+    JsonNode mine = step(staff, "TASKS_OVERDUE");
+    assertThat(mine.get("count").asLong()).isEqualTo(1);
+    assertThat(actions(staff)).doesNotContain("TASKS_DUE");
+
+    // With 준비 업무 off, no task line at all.
+    jdbc.update("DELETE FROM event_features WHERE event_id = ? AND feature = 'tasks'", w.eventId);
+    assertThat(actions(w.owner)).doesNotContain("TASKS_DUE", "TASKS_OVERDUE");
+    assertThat(actions(staff)).doesNotContain("TASKS_DUE", "TASKS_OVERDUE");
+  }
+
+  /** #1187: the owner preparing alone is told to invite, until someone joins or is invited. */
+  @Test
+  void anOwnerAloneIsToldToInviteUntilAnInvitationIsSent() throws Exception {
+    dated(30, 3, "가평 수양관");
+    assertThat(actions(w.owner)).containsExactly("SET_UP_FORM", "ADD_SCHEDULE", "INVITE_OPERATORS");
+
+    f.mvc
+        .perform(
+            write(post(w.path("/invitations")), w.owner.session())
+                .content("{\"email\":\"helper@example.com\",\"role\":\"STAFF\"}"))
+        .andExpect(status().is2xxSuccessful());
+    assertThat(actions(w.owner)).doesNotContain("INVITE_OPERATORS");
+
+    jdbc.update("DELETE FROM event_invitations WHERE event_id = ?", w.eventId);
+    Operator manager = w.operator("MANAGER");
+    assertThat(actions(w.owner)).doesNotContain("INVITE_OPERATORS");
+    assertThat(actions(manager)).doesNotContain("INVITE_OPERATORS");
+  }
+
+  /**
+   * #1187: from 7 days before the start, up to the day before, with applicants and no notice to
+   * everyone published since that day. Its number is the applicant total, and it comes after groups
+   * (what participants see), before check-in.
+   */
+  @Test
+  void aNoticeIsOfferedInTheLastWeekUntilOneToEveryoneIsPublished() throws Exception {
+    w.operator("STAFF");
+    w.participant("가람", "010-1111-0001", false);
+    w.participant("나래", "010-1111-0002", false);
+    dated(8, 2, "가평 수양관");
+    assertThat(candidates()).doesNotContain("SEND_NOTICE");
+
+    dated(7, 2, "가평 수양관");
+    List<String> week = candidates();
+    assertThat(week).contains("SEND_NOTICE");
+    assertThat(week.indexOf("SEND_NOTICE")).isGreaterThan(week.indexOf("ASSIGN_GROUPS"));
+    assertThat(week.indexOf("SEND_NOTICE")).isLessThan(week.indexOf("CHECK_IN"));
+    assertThat(
+            model.requests.getLast().candidates().stream()
+                .filter(c -> c.action().equals("SEND_NOTICE"))
+                .findFirst()
+                .orElseThrow()
+                .count())
+        .isEqualTo(2L);
+
+    // A notice only staff see does not count; one to everyone does.
+    publishNotice("STAFF");
+    publishNotice("LEADERS");
+    dated(3, 2, "가평 수양관");
+    assertThat(candidates()).contains("SEND_NOTICE");
+    publishNotice("ALL");
+    assertThat(actions(w.owner)).doesNotContain("SEND_NOTICE");
+    assertThat(actions(w.operator("STAFF"))).doesNotContain("SEND_NOTICE");
+  }
+
+  /** #1187: a notice published before the last week does not count as the one before the event. */
+  @Test
+  void aNoticePublishedBeforeTheLastWeekDoesNotCount() throws Exception {
+    w.operator("STAFF");
+    w.participant("가람", "010-1111-0001", false);
+    dated(5, 2, "가평 수양관");
+    publishNotice("ALL");
+    jdbc.update(
+        "UPDATE notices SET published_at = now() - interval '1 day' WHERE event_id = ?", w.eventId);
+    assertThat(actions(w.owner)).doesNotContain("SEND_NOTICE");
+    // The window opened two days ago (7 before a start 5 days ahead): three days ago is before it.
+    jdbc.update(
+        "UPDATE notices SET published_at = now() - interval '3 days' WHERE event_id = ?",
+        w.eventId);
+    assertThat(candidates()).contains("SEND_NOTICE");
+  }
+
   /** 명찰: not before 14 days ahead, and not once the event starts. */
   @Test
   void nameTagsAreNotOfferedBeforeTwoWeeksOrOnceItHasStarted() throws Exception {
@@ -209,6 +349,9 @@ class NextStepsHttpIT {
     dated(5, 2, "가평 수양관");
     w.participant("가람", "010-1111-0001", false);
     w.participant("나래", "010-1111-0002", false);
+    // Not preparing alone, and the participants have their notice (#1187).
+    Operator staff = w.operator("STAFF");
+    publishNotice("ALL");
     // What participants see comes before the on-site preparation (user decision 2026-12-11).
     assertThat(actions(w.owner)).containsExactly("ADD_SCHEDULE", "ASSIGN_GROUPS", "CHECK_IN");
     JsonNode near = step(w.owner, "CHECK_IN");
@@ -223,7 +366,6 @@ class NextStepsHttpIT {
     long coming =
         summary.get("arrival").isNull() ? 0 : summary.get("arrival").get("coming").asLong();
     long absent = summary.get("notCheckedIn").asLong() - coming;
-    Operator staff = w.operator("STAFF");
     for (Operator by : List.of(w.owner, staff)) {
       JsonNode step = step(by, "CHECK_IN");
       assertThat(step.get("count").asLong()).isEqualTo(absent);
@@ -344,6 +486,7 @@ class NextStepsHttpIT {
   @Test
   void askOrdersTheCandidatesAndDropsKeysThatAreNotAmongThem(CapturedOutput output)
       throws Exception {
+    w.operator("STAFF"); // not preparing alone (#1187), so 조 편성 stays among the three
     jdbc.update(
         "UPDATE events SET place = ? , event_type = 'RETREAT' WHERE id = ?",
         "가평 010-9999-8888",
