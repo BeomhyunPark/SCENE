@@ -124,6 +124,36 @@ class TaskSuggestHttpIT {
   }
 
   @Test
+  void theFirstAnswerOnAnEventWithNoTasksIsFreeAndTheNextIsCharged() throws Exception {
+    // #1185: a space with no credits left still gets the first plan for a new event.
+    jdbc.update(
+        "INSERT INTO ai_credit_limits (space_id, monthly_credits) VALUES (?, 0)", w.spaceId);
+    model.answer =
+        r ->
+            new TaskSuggestModel.Reply(
+                List.of(new TaskSuggestModel.Candidate("장소 확정", List.of(), 60)), 5000, 2000);
+
+    suggest(w.owner).andExpect(status().isOk());
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT credits FROM ai_usage WHERE event_id = ? AND feature = 'TASK_SUGGEST'",
+                Long.class,
+                w.eventId))
+        .isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM ai_credit_months WHERE space_id = ?",
+                Integer.class,
+                w.spaceId))
+        .isZero();
+
+    suggest(w.owner)
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("AI_CREDITS_EXHAUSTED"));
+    assertThat(model.requests).hasSize(1);
+  }
+
+  @Test
   void managerMayStaffMayNotAndArchivedEventsNeverReachTheModel() throws Exception {
     model.answer =
         r ->

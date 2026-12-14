@@ -21,6 +21,12 @@ public interface AiCreditMapper {
       @Param("month") LocalDate month,
       @Param("credits") long credits);
 
+  /** Whether {@code feature} already has an answered call on the event, free or charged. */
+  boolean hasUsage(
+      @Param("spaceId") UUID spaceId,
+      @Param("eventId") UUID eventId,
+      @Param("feature") String feature);
+
   void insertUsage(
       @Param("spaceId") UUID spaceId,
       @Param("eventId") UUID eventId,
