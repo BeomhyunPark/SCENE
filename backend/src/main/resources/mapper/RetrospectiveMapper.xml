@@ -11,8 +11,8 @@
   </select>
 
   <!-- #1202: the last word of the latest finished event of the same type, for the next plan. -->
-  <select id="findLatestOfType" resultType="string">
-    SELECT r.body
+  <select id="findLatestOfType" resultType="app.scene.event.retrospective.PastRetrospective">
+    SELECT r.event_id, r.body
     FROM event_retrospectives r
     JOIN events e ON e.id = r.event_id AND e.space_id = r.space_id
     WHERE r.space_id = #{spaceId}
@@ -23,6 +23,13 @@
       AND btrim(r.body) &lt;&gt; ''
     ORDER BY e.end_date DESC NULLS LAST, r.updated_at DESC
     LIMIT 1
+  </select>
+
+  <select id="findNamesAround" resultType="string">
+    SELECT p.name FROM participants p WHERE p.space_id = #{spaceId} AND p.event_id = #{eventId}
+    UNION
+    SELECT u.display_name FROM members m JOIN users u ON u.id = m.user_id
+    WHERE m.space_id = #{spaceId}
   </select>
 
   <insert id="insertFirst">

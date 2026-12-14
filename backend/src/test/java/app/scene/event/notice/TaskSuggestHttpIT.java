@@ -185,13 +185,25 @@ class TaskSuggestHttpIT {
   }
 
   @Test
-  void theLatestFinishedRetreatsRetrospectiveGoesOutMasked() throws Exception {
+  void theLatestFinishedRetreatsRetrospectiveGoesOutWithoutNamesOrContacts() throws Exception {
     model.answer =
         r ->
             new TaskSuggestModel.Reply(
                 List.of(new TaskSuggestModel.Candidate("숙소 일찍 확정", List.of(), 90)), 1, 1);
     pastEvent("RETREAT", "ENDED", today.minusYears(1), "오래된 회고");
-    pastEvent("RETREAT", "ARCHIVED", today.minusMonths(2), "방이 모자랐다. 문의 010-1234-5678");
+    UUID latest =
+        pastEvent(
+            "RETREAT",
+            "ARCHIVED",
+            today.minusMonths(2),
+            "민수가 방 배정을 늦게 해서 방이 모자랐다. 소유자 확인. 문의 010-1234-5678");
+    jdbc.update(
+        "INSERT INTO participants (id, space_id, event_id, name, phone, phone_hash, phone_last4,"
+            + " created_at, updated_at) VALUES (?, ?, ?, '김민수', '010-0000-0000', 'h', '0000',"
+            + " now(), now())",
+        UUID.randomUUID(),
+        w.spaceId,
+        latest);
     pastEvent("CAMP", "ENDED", today.minusDays(5), "캠프 회고");
     UUID trashed = pastEvent("RETREAT", "ENDED", today.minusDays(3), "지운 행사 회고");
     jdbc.update(

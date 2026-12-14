@@ -29,11 +29,11 @@ import org.springframework.stereotype.Service;
 /**
  * "추천 받기" on the task screen (DEC-100): the event's kind, length, how far away it is, the place,
  * the titles of tasks that already exist, and the latest finished event of the same type's
- * retrospective (#1202, contacts masked, cut to 2,000 characters) go to the model once; it answers
- * with up to ten task candidates with a short checklist. Nothing is saved: the screen lets the
- * operator pick, and the picked ones are created through the ordinary task create. The server turns
- * "N days before" into a date. No participant, no operator name, no event name goes out. Logs carry
- * the event, the outcome, tokens and time, never the text.
+ * retrospective (#1202, names and contacts masked, cut to 2,000 characters) go to the model once;
+ * it answers with up to ten task candidates with a short checklist. Nothing is saved: the screen
+ * lets the operator pick, and the picked ones are created through the ordinary task create. The
+ * server turns "N days before" into a date. No participant, no operator name, no event name goes
+ * out. Logs carry the event, the outcome, tokens and time, never the text.
  */
 @Service
 public class TaskSuggest {
@@ -130,7 +130,7 @@ public class TaskSuggest {
             event.place() == null ? "" : mask.mask(event.place().strip()),
             existing.stream().map(title -> mask.mask(title.strip())).toList(),
             retrospectives
-                .latestOfType(spaceId, eventId, event.eventType())
+                .latestOfTypeWithoutNames(spaceId, eventId, event.eventType())
                 .map(body -> cut(mask.mask(body.strip())))
                 .orElse(""));
     long started = System.nanoTime();

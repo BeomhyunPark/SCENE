@@ -22,12 +22,20 @@ public class RetrospectiveRepository {
     return Optional.ofNullable(retrospectives.find(RetrospectiveKey.of(spaceId, eventId)));
   }
 
-  /** #1202: the latest finished event of the same type's retrospective, if any. */
-  public Optional<String> latestOfType(UUID spaceId, UUID eventId, String eventType) {
+  /**
+   * #1202: the latest finished event of the same type's retrospective, if any, with the names of
+   * its participants and of the space's members already taken out ({@link NameMask}).
+   */
+  public Optional<String> latestOfTypeWithoutNames(UUID spaceId, UUID eventId, String eventType) {
     if (eventType == null) {
       return Optional.empty();
     }
-    return Optional.ofNullable(retrospectives.findLatestOfType(spaceId, eventId, eventType));
+    PastRetrospective past = retrospectives.findLatestOfType(spaceId, eventId, eventType);
+    if (past == null) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        NameMask.mask(past.body(), retrospectives.findNamesAround(spaceId, past.eventId())));
   }
 
   /**
