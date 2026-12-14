@@ -70,7 +70,7 @@ public class RetrospectiveDraft {
       log.info(
           "retrospective draft ok event={} model={} inputTokens={} outputTokens={} ms={}",
           eventId,
-          properties.model(),
+          properties.model(FEATURE),
           reply.inputTokens(),
           reply.outputTokens(),
           millis(started));
@@ -79,7 +79,7 @@ public class RetrospectiveDraft {
       log.warn(
           "retrospective draft failed event={} model={} reason={} ms={}",
           eventId,
-          properties.model(),
+          properties.model(FEATURE),
           e.getMessage(),
           millis(started));
       throw new SceneException(ErrorCode.AI_FAILED);

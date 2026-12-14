@@ -132,7 +132,7 @@ public class NameTagAi {
           "name tag ai empty feature={} event={} model={} drafts={} ms={}",
           feature,
           target.eventId(),
-          properties.model(),
+          properties.model(feature),
           reply.drafts() == null ? 0 : reply.drafts().size(),
           millis(started));
       throw new SceneException(ErrorCode.AI_FAILED);
@@ -142,7 +142,7 @@ public class NameTagAi {
             + " droppedElements={} inputTokens={} outputTokens={} ms={}",
         feature,
         target.eventId(),
-        properties.model(),
+        properties.model(feature),
         images,
         bytes,
         checked.size(),
@@ -162,7 +162,7 @@ public class NameTagAi {
         "name tag ai failed feature={} event={} model={} reason={} ms={}",
         feature,
         eventId,
-        properties.model(),
+        properties.model(feature),
         e.getMessage(),
         millis(started));
     throw new SceneException(ErrorCode.AI_FAILED);

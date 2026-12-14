@@ -110,7 +110,7 @@ public class ChecklistSuggest {
               + " ms={}",
           eventId,
           taskId,
-          properties.model(),
+          properties.model(FEATURE),
           result.items().size(),
           reply.inputTokens(),
           reply.outputTokens(),
@@ -121,7 +121,7 @@ public class ChecklistSuggest {
           "checklist suggest failed event={} task={} model={} reason={} ms={}",
           eventId,
           taskId,
-          properties.model(),
+          properties.model(FEATURE),
           e.getMessage(),
           millis(started));
       throw new SceneException(ErrorCode.AI_FAILED);

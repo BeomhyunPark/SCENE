@@ -129,7 +129,8 @@ class AnthropicSheetChatModel implements SheetChatModel {
 
   @Override
   public Reply propose(Request request) throws Failure {
-    StructuredMessageCreateParams<Draft> params = params(properties.model(), request);
+    StructuredMessageCreateParams<Draft> params =
+        params(properties.model(SheetChat.FEATURE), request);
     try {
       StructuredMessage<Draft> message = clients.get().messages().create(params);
       Optional<StopReason> stop = message.stopReason();

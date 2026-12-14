@@ -48,7 +48,8 @@ class AnthropicChecklistSuggestModel implements ChecklistSuggestModel {
 
   @Override
   public Reply suggest(Request request) throws TaskSuggestModel.Failure {
-    StructuredMessageCreateParams<Draft> params = params(properties.model(), request);
+    StructuredMessageCreateParams<Draft> params =
+        params(properties.model(ChecklistSuggest.FEATURE), request);
     try {
       StructuredMessage<Draft> message = clients.get().messages().create(params);
       Optional<StopReason> stop = message.stopReason();

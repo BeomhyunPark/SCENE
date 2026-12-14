@@ -61,7 +61,8 @@ public class AiDailyCalls {
   public void used(
       String feature, UUID spaceId, UUID eventId, long inputTokens, long outputTokens) {
     try {
-      credits.charge(spaceId, eventId, feature, properties.model(), inputTokens, outputTokens);
+      credits.charge(
+          spaceId, eventId, feature, properties.model(feature), inputTokens, outputTokens);
     } catch (RuntimeException e) {
       log.error(
           "ai credit charge failed feature={} space={} event={} inputTokens={} outputTokens={}",

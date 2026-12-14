@@ -95,7 +95,7 @@ public class NextStepAsk {
           "next steps ask ok event={} model={} candidates={} steps={} inputTokens={}"
               + " outputTokens={} ms={}",
           eventId,
-          properties.model(),
+          properties.model(FEATURE),
           state.candidates().size(),
           result.steps().size(),
           reply.inputTokens(),
@@ -106,7 +106,7 @@ public class NextStepAsk {
       log.warn(
           "next steps ask failed event={} model={} reason={} ms={}",
           eventId,
-          properties.model(),
+          properties.model(FEATURE),
           e.getMessage(),
           millis(started));
       throw new SceneException(ErrorCode.AI_FAILED);

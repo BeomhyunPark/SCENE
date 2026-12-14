@@ -112,7 +112,7 @@ public class SchedulePaste {
           "schedule paste ok event={} model={} images={} imageBytes={} rows={} withProblems={}"
               + " inputTokens={} outputTokens={} ms={}",
           eventId,
-          properties.model(),
+          properties.model(FEATURE),
           images.size(),
           imageBytes,
           rows.size(),
@@ -125,7 +125,7 @@ public class SchedulePaste {
       log.warn(
           "schedule paste failed event={} model={} images={} imageBytes={} reason={} ms={}",
           eventId,
-          properties.model(),
+          properties.model(FEATURE),
           images.size(),
           imageBytes,
           e.getMessage(),

@@ -1,8 +1,8 @@
 package app.scene.event.retrospective.draft;
 
+import app.scene.ai.AnthropicClients;
 import app.scene.event.notice.polish.AiProperties;
 import com.anthropic.client.AnthropicClient;
-import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.errors.AnthropicException;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.OutputConfig;
@@ -13,7 +13,6 @@ import com.anthropic.models.messages.StructuredOutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.beans.factory.DisposableBean;
 import org.springframework.stereotype.Component;
 
 /**
@@ -22,7 +21,7 @@ import org.springframework.stereotype.Component;
  * scene.ai}. The client exists only once asked; without a key this bean is never asked.
  */
 @Component
-class AnthropicDraftModel implements DraftModel, DisposableBean {
+class AnthropicDraftModel implements DraftModel {
 
   static final long MAX_TOKENS = 6000L;
 
@@ -52,15 +51,17 @@ class AnthropicDraftModel implements DraftModel, DisposableBean {
       @JsonPropertyDescription("다음에는, 1~5줄") List<String> nextTime) {}
 
   private final AiProperties properties;
-  private volatile AnthropicClient client;
+  private final AnthropicClients clients;
 
-  AnthropicDraftModel(AiProperties properties) {
+  AnthropicDraftModel(AiProperties properties, AnthropicClients clients) {
     this.properties = properties;
+    this.clients = clients;
   }
 
   @Override
   public Reply draft(String material) throws Failure {
-    StructuredMessageCreateParams<Draft> params = params(properties.model(), material);
+    StructuredMessageCreateParams<Draft> params =
+        params(properties.model(RetrospectiveDraft.FEATURE), material);
     try {
       StructuredMessage<Draft> message = client().messages().create(params);
       Optional<StopReason> stop = message.stopReason();
@@ -103,29 +104,6 @@ class AnthropicDraftModel implements DraftModel, DisposableBean {
   }
 
   private AnthropicClient client() {
-    AnthropicClient current = client;
-    if (current == null) {
-      synchronized (this) {
-        current = client;
-        if (current == null) {
-          current =
-              AnthropicOkHttpClient.builder()
-                  .apiKey(properties.anthropicApiKey())
-                  .timeout(properties.timeout())
-                  .maxRetries(1)
-                  .build();
-          client = current;
-        }
-      }
-    }
-    return current;
-  }
-
-  @Override
-  public void destroy() {
-    AnthropicClient current = client;
-    if (current != null) {
-      current.close();
-    }
+    return clients.get();
   }
 }

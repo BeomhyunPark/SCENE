@@ -131,7 +131,7 @@ public class SheetChat {
           "sheet chat ok event={} model={} kind={} retry={} turns={} inputTokens={} outputTokens={}"
               + " ms={}",
           eventId,
-          properties.model(),
+          properties.model(FEATURE),
           result.kind(),
           retry != null,
           history.size(),
@@ -143,7 +143,7 @@ public class SheetChat {
       log.warn(
           "sheet chat failed event={} model={} reason={} ms={}",
           eventId,
-          properties.model(),
+          properties.model(FEATURE),
           e.getMessage(),
           millis(started));
       throw new SceneException(ErrorCode.AI_FAILED);

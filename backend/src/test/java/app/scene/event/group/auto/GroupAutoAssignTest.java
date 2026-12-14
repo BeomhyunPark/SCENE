@@ -99,7 +99,7 @@ class GroupAutoAssignTest {
 
   GroupAutoAssign service(boolean key) {
     AiProperties properties =
-        new AiProperties(key ? "test-key-not-real" : null, null, null, null, null);
+        new AiProperties(key ? "test-key-not-real" : null, null, null, null, null, null);
     return new GroupAutoAssign(
         groups,
         properties,

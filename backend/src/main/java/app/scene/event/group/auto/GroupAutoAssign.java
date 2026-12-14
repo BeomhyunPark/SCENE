@@ -541,7 +541,7 @@ public class GroupAutoAssign {
         written.changed(),
         list.size(),
         options.conditional(),
-        properties.model(),
+        properties.model(FEATURE),
         inputTokens,
         outputTokens,
         (System.nanoTime() - started) / 1_000_000);

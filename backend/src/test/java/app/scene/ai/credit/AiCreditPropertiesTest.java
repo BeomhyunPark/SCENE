@@ -29,6 +29,18 @@ class AiCreditPropertiesTest {
   }
 
   @Test
+  void cheaperModelsCostFewerCreditsUnlessConfigured() {
+    AiCreditProperties properties = new AiCreditProperties(null, null);
+    assertThat(properties.credits("claude-opus-5-5", 1_000_000, 0)).isEqualTo(1000);
+    assertThat(properties.credits("claude-sonnet-5-5", 1_000_000, 1_000_000)).isEqualTo(3000);
+    assertThat(properties.credits("claude-haiku-5-5", 1_000_000, 1_000_000)).isEqualTo(150);
+    AiCreditProperties own =
+        new AiCreditProperties(
+            null, Map.of("claude-haiku-5-5", new AiCreditProperties.Rate(1000, 5000)));
+    assertThat(own.credits("claude-haiku-5-5", 1_000_000, 0)).isEqualTo(1000);
+  }
+
+  @Test
   void theMonthIsTheKoreanOne() {
     assertThat(AiCredits.month(Instant.parse("2026-11-30T14:59:59Z")))
         .isEqualTo(LocalDate.parse("2026-11-01"));

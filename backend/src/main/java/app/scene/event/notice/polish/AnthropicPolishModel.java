@@ -1,7 +1,7 @@
 package app.scene.event.notice.polish;
 
+import app.scene.ai.AnthropicClients;
 import com.anthropic.client.AnthropicClient;
-import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.errors.AnthropicException;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.OutputConfig;
@@ -11,7 +11,6 @@ import com.anthropic.models.messages.StructuredMessageCreateParams;
 import com.anthropic.models.messages.StructuredOutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import java.util.Optional;
-import org.springframework.beans.factory.DisposableBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -23,7 +22,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @EnableConfigurationProperties(AiProperties.class)
-class AnthropicPolishModel implements PolishModel, DisposableBean {
+class AnthropicPolishModel implements PolishModel {
 
   static final long MAX_TOKENS = 8000L;
 
@@ -61,15 +60,17 @@ class AnthropicPolishModel implements PolishModel, DisposableBean {
       @JsonPropertyDescription("단체 대화방 공유 문구") String shareText) {}
 
   private final AiProperties properties;
-  private volatile AnthropicClient client;
+  private final AnthropicClients clients;
 
-  AnthropicPolishModel(AiProperties properties) {
+  AnthropicPolishModel(AiProperties properties, AnthropicClients clients) {
     this.properties = properties;
+    this.clients = clients;
   }
 
   @Override
   public Reply polish(Request request) throws Failure {
-    StructuredMessageCreateParams<Draft> params = params(properties.model(), request);
+    StructuredMessageCreateParams<Draft> params =
+        params(properties.model(NoticePolish.FEATURE), request);
     try {
       StructuredMessage<Draft> message = client().messages().create(params);
       Optional<StopReason> stop = message.stopReason();
@@ -125,29 +126,6 @@ class AnthropicPolishModel implements PolishModel, DisposableBean {
   }
 
   private AnthropicClient client() {
-    AnthropicClient current = client;
-    if (current == null) {
-      synchronized (this) {
-        current = client;
-        if (current == null) {
-          current =
-              AnthropicOkHttpClient.builder()
-                  .apiKey(properties.anthropicApiKey())
-                  .timeout(properties.timeout())
-                  .maxRetries(1)
-                  .build();
-          client = current;
-        }
-      }
-    }
-    return current;
-  }
-
-  @Override
-  public void destroy() {
-    AnthropicClient current = client;
-    if (current != null) {
-      current.close();
-    }
+    return clients.get();
   }
 }
