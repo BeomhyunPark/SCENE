@@ -14,6 +14,17 @@ import { DateField } from "./EventCreate";
 import { formatKoreanDate, formatSceneDate } from "./eventFormat";
 import { localDate } from "./participant/scheduleNow";
 import { dayLabel } from "./taskMonth";
+import {
+  budgetFromManWon,
+  budgetInvalid,
+  getEventOverview,
+  manWonText,
+  EMPTY_DRAFT,
+  putEventOverview,
+  type EventOverview,
+  type OverviewDraft,
+} from "../api/eventOverview";
+import { EventOverviewFields } from "./EventOverviewFields";
 import "./EventCreate.css";
 import "./EventInfoForm.css";
 
@@ -59,6 +70,40 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   // DEC-111 §7: the PATCH refused with CONFIRMATION_REQUIRED (check-ins of an ACTIVE event whose start moves later).
   const [resetCount, setResetCount] = useState<number | null>(null);
   const [today] = useState(() => localDate(Date.now()));
+  // 목적·대상·예산 (#1208): its own endpoint, saved with the same 저장.
+  const overview = useQuery({
+    queryKey: queryKeys.eventOverview(event.eventId),
+    queryFn: ({ signal }) => getEventOverview(event.eventId, signal),
+  });
+  const [draft, setDraft] = useState<OverviewDraft>(EMPTY_DRAFT);
+  const [seeded, setSeeded] = useState<EventOverview | undefined>(undefined);
+  if (overview.data && overview.data !== seeded) {
+    setSeeded(overview.data);
+    setDraft(toDraft(overview.data));
+  }
+  const savedDraft = seeded ? toDraft(seeded) : EMPTY_DRAFT;
+  const overviewChanged =
+    Boolean(seeded) &&
+    (draft.purpose.trim() !== savedDraft.purpose ||
+      draft.audience.trim() !== savedDraft.audience ||
+      budgetFromManWon(draft.budget) !== budgetFromManWon(savedDraft.budget));
+  const [budgetWrong, setBudgetWrong] = useState(false);
+  const saveOverview = useMutation({
+    mutationFn: () =>
+      putEventOverview(event.eventId, {
+        purpose: draft.purpose.trim() || null,
+        audience: draft.audience.trim() || null,
+        budgetWon: budgetFromManWon(draft.budget),
+      }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(queryKeys.eventOverview(event.eventId), saved);
+      setMessage((current) => current ?? { text: "저장했어요.", error: false });
+    },
+    onError: (error) => {
+      if (isApiError(error, "FORBIDDEN")) setMessage({ text: "행사 정보를 고칠 권한이 없어요.", error: true });
+      else setMessage({ text: "저장하지 못했어요. 다시 시도해 주세요.", error: true });
+    },
+  });
 
   // The form is locked once an application is in (DEC-068): then the period only moves (#916).
   const forms = useQuery({
@@ -162,6 +207,10 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       setMessage({ text: "시작일과 종료일을 모두 넣어 주세요.", error: true });
       return;
     }
+    if (budgetInvalid(draft.budget)) {
+      setBudgetWrong(true);
+      return;
+    }
     const input: UpdateEventInput = {};
     if (periodChanged && !shiftOnly) {
       input.startDate = start;
@@ -170,7 +219,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
     if (placeChanged) input.place = place.trim() || null;
     setMessage(null);
     setResetCount(null);
-    save.mutate(input);
+    if (overviewChanged) saveOverview.mutate();
+    if (Object.keys(input).length > 0) save.mutate(input);
   }
 
   /** "저장했어요." and, when the save moved an ACTIVE event back to 준비 중 (DEC-111 §7), that too. */
@@ -199,6 +249,18 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
           <div>
             <dt>장소</dt>
             <dd>{event.place || "-"}</dd>
+          </div>
+          <div>
+            <dt>목적</dt>
+            <dd>{overview.data?.purpose || "-"}</dd>
+          </div>
+          <div>
+            <dt>대상</dt>
+            <dd>{overview.data?.audience || "-"}</dd>
+          </div>
+          <div>
+            <dt>예산</dt>
+            <dd>{overview.data?.budgetWon != null ? `${manWonText(overview.data.budgetWon)}만 원` : "-"}</dd>
           </div>
         </dl>
         {open ? <p className="event-info__saved">행사 정보를 바꿀 권한이 없어요.</p> : null}
@@ -290,6 +352,16 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             />
           </span>
         </div>
+        <EventOverviewFields
+          idPrefix="event-info-overview"
+          value={draft}
+          budgetInvalid={budgetWrong}
+          onChange={(next) => {
+            setMessage(null);
+            setBudgetWrong(false);
+            setDraft(next);
+          }}
+        />
       </fieldset>
       {message ? (
         <p className={message.error ? "event-create__error" : "event-info__saved"} role={message.error ? "alert" : "status"}>
@@ -302,8 +374,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             type="submit"
             variant="primary"
             size={40}
-            loading={save.isPending}
-            disabled={shiftOnly ? !placeChanged : !periodChanged && !placeChanged}
+            loading={save.isPending || saveOverview.isPending}
+            disabled={shiftOnly ? !placeChanged && !overviewChanged : !periodChanged && !placeChanged && !overviewChanged}
           >
             저장
           </Button>
@@ -358,4 +430,8 @@ function ResetLine({ returns, checkedIn }: { returns: boolean; checkedIn: number
   if (returns) parts.push("행사 시작일이 미뤄져 준비 중으로 돌아가요.");
   if (checkedIn > 0) parts.push(`체크인 ${checkedIn}명이 취소돼요.`);
   return parts.length > 0 ? <p className="event-info__saved">{sentenceLines(parts.join(" "))}</p> : null;
+}
+
+function toDraft(overview: EventOverview): OverviewDraft {
+  return { purpose: overview.purpose ?? "", audience: overview.audience ?? "", budget: manWonText(overview.budgetWon) };
 }

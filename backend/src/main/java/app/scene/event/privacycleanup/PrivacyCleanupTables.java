@@ -62,6 +62,8 @@ final class PrivacyCleanupTables {
           "event_invitations",
           "event_lifecycle_transitions",
           "event_participant_settings",
+          // 행사 개요(#1208): purpose, audience and budget, never a person.
+          "event_overviews",
           "event_features",
           "event_privacy_cleanups",
           "event_retrospectives",

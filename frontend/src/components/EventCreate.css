@@ -333,3 +333,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* 예산 box suffix (#1208). */
+.event-create__unit {
+  flex: none;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+}

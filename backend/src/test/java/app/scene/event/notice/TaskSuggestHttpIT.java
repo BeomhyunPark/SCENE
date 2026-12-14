@@ -3,6 +3,7 @@ package app.scene.event.notice;
 import static app.scene.event.notice.NoticeFixture.write;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -229,6 +230,47 @@ class TaskSuggestHttpIT {
     suggest(w.owner).andExpect(status().isOk());
 
     assertThat(model.requests.getFirst().lastRetrospective()).isEmpty();
+  }
+
+  @Test
+  void theOverviewIsSavedAndGoesToThePlan() throws Exception {
+    // #1208: an event never given an overview reads as empty.
+    assertThat(f.read(w.path("/overview"), w.owner.session()).get("purpose").isNull()).isTrue();
+    f.mvc
+        .perform(
+            write(put(w.path("/overview")), w.owner.session())
+                .content(
+                    "{\"purpose\":\" 청년부 결속 \",\"audience\":\"청년 40명\","
+                        + "\"budgetWon\":3000000}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.purpose").value("청년부 결속"))
+        .andExpect(jsonPath("$.budgetWon").value(3000000));
+    f.mvc
+        .perform(write(put(w.path("/overview")), w.owner.session()).content("{\"budgetWon\":-1}"))
+        .andExpect(status().isBadRequest());
+    f.mvc
+        .perform(
+            write(put(w.path("/overview")), w.operator("STAFF").session())
+                .content("{\"purpose\":\"x\"}"))
+        .andExpect(status().isForbidden());
+    model.answer =
+        r ->
+            new TaskSuggestModel.Reply(
+                List.of(new TaskSuggestModel.Candidate("회비 안내", List.of(), 14)), 1, 1);
+
+    suggest(w.owner).andExpect(status().isOk());
+
+    TaskSuggestModel.Request sent = model.requests.getFirst();
+    assertThat(sent.purpose()).isEqualTo("청년부 결속");
+    assertThat(sent.audience()).isEqualTo("청년 40명");
+    assertThat(sent.budget()).isEqualTo("약 300만 원");
+
+    // A PUT replaces all three: what is left out is cleared.
+    f.mvc
+        .perform(
+            write(put(w.path("/overview")), w.owner.session()).content("{\"audience\":\"청년\"}"))
+        .andExpect(status().isOk());
+    assertThat(f.read(w.path("/overview"), w.owner.session()).get("budgetWon").isNull()).isTrue();
   }
 
   @Test

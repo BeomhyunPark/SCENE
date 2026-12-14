@@ -29,6 +29,15 @@ import {
   type TaskSuggestionDraft,
 } from "../api/taskSuggest";
 import { AiButton } from "./AiButton";
+import {
+  budgetFromManWon,
+  budgetInvalid,
+  EMPTY_DRAFT,
+  isEmptyOverview,
+  putEventOverview,
+  type OverviewDraft,
+} from "../api/eventOverview";
+import { EventOverviewFields } from "./EventOverviewFields";
 import "./EventCreate.css";
 
 const fieldMessage: Record<string, string> = {
@@ -48,6 +57,9 @@ export function EventCreate() {
   const [end, setEnd] = useState("");
   const [place, setPlace] = useState("");
   const [kind, setKind] = useState("");
+  // 목적·대상·예산 (#1208): optional, saved right after the event and read by the AI 준비 일정.
+  const [overview, setOverview] = useState<OverviewDraft>(EMPTY_DRAFT);
+  const [budgetWrong, setBudgetWrong] = useState(false);
   // A past event to take the settings from (#965, DEC-115). Empty is a plain new event.
   const [sourceId, setSourceId] = useState("");
   const [copyGroups, setCopyGroups] = useState(false);
@@ -115,9 +127,11 @@ export function EventCreate() {
   function basicsReady(): boolean {
     const missingName = !name.trim();
     const missingPeriod = !start || !end;
+    const wrongBudget = budgetInvalid(overview.budget);
     setNameMissing(missingName);
     setPeriodMissing(missingPeriod);
-    return !missingName && !missingPeriod && end >= start;
+    setBudgetWrong(wrongBudget);
+    return !missingName && !missingPeriod && !wrongBudget && end >= start;
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -181,6 +195,14 @@ export function EventCreate() {
             eventType: kind ? (kind as EventType) : undefined,
           });
       queryClient.setQueryData(queryKeys.event(created.eventId), created);
+      const filled = {
+        purpose: overview.purpose.trim() || null,
+        audience: overview.audience.trim() || null,
+        budgetWon: budgetFromManWon(overview.budget),
+      };
+      // The event is made either way; an overview that fails to save can be put in 행사 설정.
+      if (!isEmptyOverview(filled))
+        await putEventOverview(created.eventId, filled).catch(() => undefined);
       await queryClient.invalidateQueries({
         queryKey: ["spaces", space.spaceId, "events"],
       });
@@ -361,6 +383,16 @@ export function EventCreate() {
                   </p>
                 ) : null}
               </div>
+              <EventOverviewFields
+                idPrefix="event-overview"
+                optional
+                value={overview}
+                budgetInvalid={budgetWrong}
+                onChange={(next) => {
+                  setOverview(next);
+                  setBudgetWrong(false);
+                }}
+              />
               {pastEvents.length > 0 ? (
                 <div className="event-create__field">
                   <label

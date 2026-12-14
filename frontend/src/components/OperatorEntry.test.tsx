@@ -175,6 +175,34 @@ describe("operator entry", () => {
     expect(titles).toEqual(["숙소·식당 예약 확인", "차량 배차", "프로그램 준비물 정리", "안전·응급 대비"]);
   });
 
+  it("saves 목적·대상·예산 with the new event before the AI is asked (#1208)", async () => {
+    await signIn();
+    fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
+    fireEvent.click(await screen.findByRole("button", { name: "수련회" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), { target: { value: "개요 수련회" } });
+    fireEvent.change(document.getElementById("event-start-picker")!, { target: { value: "2027-02-25" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "목적 (선택)" }), { target: { value: " 새가족 정착 " } });
+    fireEvent.change(screen.getByRole("textbox", { name: "대상 (선택)" }), { target: { value: "청년부 30명" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "예산 (선택)" }), { target: { value: "삼백" } });
+    fireEvent.click(screen.getByRole("button", { name: "준비 일정 추천받고 만들기" }));
+    expect(await screen.findByText("예산은 숫자로 넣어 주세요.")).toBeInTheDocument();
+    expect(operatorRequests.some((request) => request.method === "POST" && /\/events$/.test(request.url))).toBe(false);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "예산 (선택)" }), { target: { value: "300" } });
+    fireEvent.click(screen.getByRole("button", { name: "준비 일정 추천받고 만들기" }));
+    expect(await screen.findByRole("group", { name: "준비 일정" })).toBeInTheDocument();
+    const put = operatorRequests.find((request) => request.method === "PUT" && request.url.endsWith("/overview"));
+    expect(put?.body).toEqual({ purpose: "새가족 정착", audience: "청년부 30명", budgetWon: 3_000_000 });
+  });
+
+  it("sends no overview when its boxes are left empty (#1208)", async () => {
+    await signIn();
+    fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
+    await makeNewEvent({ name: "빈 개요" });
+    expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
+    expect(operatorRequests.some((request) => request.url.endsWith("/overview") && request.method === "PUT")).toBe(false);
+  });
+
   it("keeps the event and offers to ask again when the AI fails (#1185)", async () => {
     taskSuggestState.mode = "failed";
     try {
