@@ -275,4 +275,25 @@ describe("AI에게 추천받기 (DEC-100)", () => {
     fireEvent.click(screen.getByRole("button", { name: "AI에게 추천받기" }));
     expect(await screen.findByText("오늘은 더 추천받을 수 없어요.")).toBeInTheDocument();
   });
+
+  it("picks the whole dated plan when the event has no task yet (DEC-127)", async () => {
+    server.use(
+      http.get("/api/v1/operator/events/:eventId", () => HttpResponse.json({ ...camp, startDate: "2099-08-20", endDate: "2099-08-21" })),
+      http.get("/api/v1/operator/events/:eventId/tasks", () =>
+        HttpResponse.json({ items: [], page: { number: 0, size: 50, totalItems: 0, totalPages: 0 } }),
+      ),
+    );
+    await login({ userId: localUsers[0].userId });
+    renderTasks(
+      spySuggester([
+        { suggestionId: "p", title: "장소 확정", checklist: ["예약하기"], source: "TEMPLATE", daysBefore: 60 },
+        { suggestionId: "q", title: "전날 점검", checklist: ["명단 인쇄"], source: "TEMPLATE", daysBefore: 1 },
+      ]).suggester,
+    );
+    expect(await screen.findByRole("checkbox", { name: /장소 확정/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /전날 점검/ })).toBeChecked();
+    expect(screen.getByText(/6월 21일쯤/)).toBeInTheDocument();
+    expect(screen.getByText(/8월 19일쯤/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "선택한 업무 추가 (2)" })).toBeEnabled();
+  });
 });

@@ -1346,7 +1346,7 @@ class LifecycleAndTaskIT {
   private void enableTasks(Fixture fx) {
     jdbc.update(
         "INSERT INTO event_features (space_id, event_id, feature, enabled_at)"
-            + " VALUES (?, ?, 'tasks', now())",
+            + " VALUES (?, ?, 'tasks', now()) ON CONFLICT DO NOTHING",
         fx.spaceId,
         fx.eventId);
   }

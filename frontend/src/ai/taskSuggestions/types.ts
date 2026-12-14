@@ -14,6 +14,8 @@ export type TaskSuggestion = {
   source: "TEMPLATE" | "AI";
   /** Set by AI에게 추천받기 (DEC-100): the server's date for "N days before the event". */
   dueDate?: string | null;
+  /** A template's "N days before the event's first day" (DEC-127); the screen makes it a date. */
+  daysBefore?: number;
 };
 
 export interface TaskSuggester {

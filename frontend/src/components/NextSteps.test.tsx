@@ -92,7 +92,7 @@ describe("지금 할 일 on the event home (#1077)", () => {
     expect(line).not.toHaveTextContent(/기능|켜/);
     fireEvent.click(within(line).getByRole("button", { name: "숙소 배정 시작" }));
     expect(await screen.findByRole("heading", { level: 1, name: "숙소" }, WAIT)).toBeInTheDocument();
-    expect((await getEvent(created.eventId)).features).toEqual(["rooms"]);
+    expect((await getEvent(created.eventId)).features).toEqual(["rooms", "tasks"]);
     // The menu follows at once, as from 기능 더하기.
     expect(screen.getAllByRole("link", { name: "숙소" }).length).toBeGreaterThan(0);
   });
