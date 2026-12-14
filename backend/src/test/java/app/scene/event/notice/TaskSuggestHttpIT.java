@@ -211,7 +211,10 @@ class TaskSuggestHttpIT {
 
     suggest(w.owner).andExpect(status().isOk());
 
-    assertThat(model.requests.getFirst().lastRetrospective()).isEqualTo("방이 모자랐다. 문의 [연락처2]");
+    // Names go: the event's participant (given name too) and the space's member (#1202). One
+    // contact mask for the whole request: the place's phone (set up above) is [연락처1].
+    assertThat(model.requests.getFirst().lastRetrospective())
+        .isEqualTo("[이름]가 방 배정을 늦게 해서 방이 모자랐다. [이름] 확인. 문의 [연락처2]");
   }
 
   @Test
