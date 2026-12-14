@@ -160,7 +160,7 @@ public class NoticeService {
     String text = body(body.get("body"));
     boolean important = optionalFlag(body, "important", false);
     boolean pinned = optionalFlag(body, "pinned", false);
-    Audience audience = Audience.parse(body.get(Audience.FIELD));
+    Audience audience = Audience.parseNotice(body.get(Audience.FIELD));
     boolean publish = optionalFlag(body, "publish", false);
     lockWritable(spaceId, eventId);
 
@@ -203,7 +203,8 @@ public class NoticeService {
     String text = has(body, "body") ? body(body.get("body")) : null;
     Boolean important = has(body, "important") ? flag(body, "important") : null;
     Boolean pinned = has(body, "pinned") ? flag(body, "pinned") : null;
-    Audience audience = has(body, Audience.FIELD) ? Audience.parse(body.get(Audience.FIELD)) : null;
+    Audience audience =
+        has(body, Audience.FIELD) ? Audience.parseNotice(body.get(Audience.FIELD)) : null;
     boolean notify = optionalFlag(body, "notify", false);
     lockWritable(spaceId, eventId);
 

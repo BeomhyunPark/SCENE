@@ -48,7 +48,10 @@ public record Audience(List<Entry> entries) {
     if (node == null || !node.isArray() || node.size() != 1) {
       throw invalid();
     }
-    JsonNode entry = node.get(0);
+    return new Audience(List.of(entry(node.get(0))));
+  }
+
+  private static Entry entry(JsonNode entry) {
     if (entry == null || !entry.isObject()) {
       throw invalid();
     }
@@ -65,7 +68,26 @@ public record Audience(List<Entry> entries) {
     if (parsed.known() == null) {
       throw invalid();
     }
-    return new Audience(List.of(parsed));
+    return parsed;
+  }
+
+  /**
+   * A notice's audience (#1216): one entry as in {@link #parse}, or 전체 = {@code ALL} and {@code
+   * STAFF} together (participants and operators), stored in that order.
+   */
+  public static Audience parseNotice(JsonNode node) {
+    if (node != null && node.isArray() && node.size() == 2) {
+      List<String> types = new ArrayList<>();
+      for (JsonNode one : node) {
+        types.add(entry(one).type());
+      }
+      if (types.contains(AudienceType.ALL.name()) && types.contains(AudienceType.STAFF.name())) {
+        return new Audience(
+            List.of(new Entry(AudienceType.ALL.name()), new Entry(AudienceType.STAFF.name())));
+      }
+      throw invalid();
+    }
+    return parse(node);
   }
 
   /** Reads a stored value. Never throws; a broken value is an audience nobody sees. */

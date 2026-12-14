@@ -26,7 +26,7 @@ import { useEntryAddress } from "../useEntryAddress";
 import { NoticeBadges, NoticeShell } from "./EventNotices";
 import type { NoticeFlash } from "./NoticeEditor";
 import {
-  AUDIENCE_HINT,
+  AUDIENCE_LABEL,
   noticesHref,
   noticeShareable,
   noticeShareText,
@@ -184,7 +184,7 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
           ) : null}
         </div>
         <NoticeText text={current.body} className="notice-text notice-detail__body" />
-        <p className="notice-form__hint">{sentenceLines(AUDIENCE_HINT[current.audience])}</p>
+        <p className="notice-form__hint">받는 사람 · {AUDIENCE_LABEL[current.audience]}</p>
         {message ? (
           <p className="notice-detail__message" role="status">
             {sentenceLines(message)}

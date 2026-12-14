@@ -123,12 +123,12 @@ class ParticipantPushHttpIT {
     assertThat(call.headers().get("Authorization")).startsWith("vapid t=").contains(", k=BPpROKqr");
     JsonNode message = json.readTree(memberPhone.decrypt(call.body()));
     assertThat(message.get("title").asString()).isEqualTo("수련회");
-    assertThat(message.get("body").asString()).isEqualTo("중요 공지");
+    assertThat(message.get("body").asString()).isEqualTo("중요 공지 · 김조장 생일 축하");
     assertThat(message.get("url").asString())
         .isEqualTo("/participate/" + w.eventId + "/notices/" + noticeId);
     assertThat(message.get("tag").asString()).isEqualTo("notice-" + noticeId);
-    // Lock screen: no notice title, no names.
-    assertThat(message.toString()).doesNotContain("김조장", "생일", "이조원");
+    // The phone shows the notice title (#1216), never its body or another participant's name.
+    assertThat(message.toString()).doesNotContain("본문", "이조원");
 
     // A leaders-only notice reaches only the leader's two devices.
     transport.reset();
@@ -157,10 +157,9 @@ class ParticipantPushHttpIT {
 
     Call call = transport.await(1).get(0);
     JsonNode message = json.readTree(phone.decrypt(call.body()));
-    assertThat(message.get("body").asString()).isEqualTo("일정이 바뀌었어요");
+    assertThat(message.get("body").asString()).isEqualTo("일정이 바뀌었어요 · 오전 집회");
     assertThat(message.get("url").asString()).isEqualTo("/participate/" + w.eventId + "/schedule");
     assertThat(message.get("tag").asString()).isEqualTo("schedule-" + w.eventId);
-    assertThat(message.toString()).doesNotContain("오전 집회");
     Thread.sleep(300);
     assertThat(transport.calls()).hasSize(1);
   }
@@ -278,8 +277,7 @@ class ParticipantPushHttpIT {
   }
 
   @Test
-  void aStaffNoticeReachesTheOtherOperatorsPhonesWithAFixedPhraseAndLogoutStopsIt()
-      throws Exception {
+  void aStaffNoticeReachesTheOtherOperatorsPhonesWithItsTitleAndLogoutStopsIt() throws Exception {
     World w = f.world();
     NoticeFixture.Operator manager = w.operator("MANAGER");
     NoticeFixture.Operator muted = w.operator("MANAGER");
@@ -304,11 +302,34 @@ class ParticipantPushHttpIT {
     assertThat(calls).extracting(Call::endpoint).containsExactly(managerPhone.endpoint());
     JsonNode message = json.readTree(managerPhone.decrypt(calls.get(0).body()));
     assertThat(message.get("title").asString()).isEqualTo("수련회");
-    assertThat(message.get("body").asString()).isEqualTo("운영진 공지가 올라왔어요");
+    assertThat(message.get("body").asString()).isEqualTo("운영진 공지 · 김조장 운영 회의");
     assertThat(message.get("url").asString()).isEqualTo("/events/" + w.eventId + "/notifications");
-    assertThat(message.toString()).doesNotContain("김조장", "회의");
     assertThat(ownerPhone).isNotNull();
     assertThat(mutedPhone).isNotNull();
+
+    // 전체 (#1216): participants and operators together.
+    transport.reset();
+    Person reader = w.participant("최참가", "010-6300-0001");
+    PushTestClient readerPhone = subscribe(reader, "reader-phone");
+    mvc.perform(
+            write(post(w.notices("")), w.owner.session())
+                .content(
+                    "{\"title\":\"모두 모여요\",\"body\":\"본문\",\"audience\":[{\"type\":\"STAFF\"},"
+                        + "{\"type\":\"ALL\"}],\"publish\":true}"))
+        .andExpect(status().isCreated());
+    assertThat(transport.await(2))
+        .extracting(Call::endpoint)
+        .containsExactlyInAnyOrder(managerPhone.endpoint(), readerPhone.endpoint());
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT audience::text FROM notices WHERE title = '모두 모여요'", String.class))
+        .isEqualTo("[{\"type\": \"ALL\"}, {\"type\": \"STAFF\"}]");
+    mvc.perform(
+            write(post(w.notices("")), w.owner.session())
+                .content(
+                    "{\"title\":\"x\",\"body\":\"y\",\"audience\":[{\"type\":\"LEADERS\"},"
+                        + "{\"type\":\"STAFF\"}],\"publish\":false}"))
+        .andExpect(status().isBadRequest());
 
     // Off on this browser: the row goes, nothing more arrives.
     mvc.perform(

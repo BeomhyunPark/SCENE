@@ -2367,7 +2367,7 @@ D7(#582, [DEC-098](../../docs/product/PRODUCT_DECISIONS.md)). 참가자 세션 �
   { "title": "2027 청년부 수련회", "body": "중요 공지", "url": "/participate/{eventId}/notices/{noticeId}", "tag": "notice-{noticeId}" }
   ```
 
-  `title`은 행사 이름(60자), `body`는 알림의 `title`(고정 문구: "새 공지"·"중요 공지"·"일정표가 올라왔어요"·"일정이 바뀌었어요")이다. 공지 제목·본문, 바뀐 일정 제목, 이름은 넣지 않는다(잠금 화면에 보인다). 일정은 `url` `/participate/{eventId}/schedule`, `tag` `schedule-{eventId}`(여러 번 바뀌어도 휴대폰에 한 줄).
+  `title`은 행사 이름(60자), `body`는 알림의 `title`과 `body`를 " · "로 이은 글(#1216, 예: "새 공지 · 저녁 식사 6시", 120자에서 자르고 "…")이다. 공지 본문은 넣지 않는다(알림 `body`는 공지 제목). 일정은 `url` `/participate/{eventId}/schedule`, `tag` `schedule-{eventId}`(여러 번 바뀌어도 휴대폰에 한 줄).
 - **응답:** `404`·`410`이면 그 구독을 지운다. 다른 실패는 로그(호스트와 상태 코드)만 남기고 다시 보내지 않는다. 전달 기록 테이블은 없다(알림 행이 기록이다).
 
 ### 저장
@@ -2453,7 +2453,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 
 ### 운영자 웹 푸시 (#1214)
 
-운영자 한 사람의 브라우저(휴대폰·PC)마다 한 줄. 운영자 알림 행이 만들어질 때(종류별 끄기 #1212를 거친 뒤) 그 사람의 모든 브라우저로 보낸다. 잠금 화면에는 행사 이름과 종류별 고정 문구만 보이고 이름은 없다. 누르면 `/events/{eventId}/notifications`.
+운영자 한 사람의 브라우저(휴대폰·PC)마다 한 줄. 운영자 알림 행이 만들어질 때(종류별 끄기 #1212를 거친 뒤) 그 사람의 모든 브라우저로 보낸다. 잠금 화면에는 행사 이름과 알림의 `title` · `body`(참가자와 같은 모양, #1216)가 보인다. 누르면 `/events/{eventId}/notifications`.
 
 - `GET /api/v1/operator/push` — `{"available": true, "publicKey": "…"}`. 서버 키가 없으면 `false`, `null`.
 - `PUT /api/v1/operator/push-subscription` — CSRF. 본문은 브라우저의 `PushSubscription.toJSON()`. 204. 키가 없으면 404.
@@ -2865,7 +2865,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `body` | 필수. 앞뒤 공백을 자르고 1–5,000자. 일반 글이다. 줄바꿈은 그대로 두고 HTML·마크다운을 해석하지 않는다 |
 | `important` | 불리언, 기본 `false` |
 | `pinned` | 불리언, 기본 `false`. 행사당 `PUBLISHED`이면서 고정인 공지는 3개까지. `DRAFT`의 값은 발행할 때 적용할 값이다. 보관하면 `false`가 된다 |
-| `audience` | 필수. 정확히 한 항목 `[{ "type": "ALL" }]`이고 `type`은 `ALL`·`LEADERS`·`STAFF` 중 하나. 다른 키(`ids` 등)는 받지 않는다 |
+| `audience` | 필수. 한 항목 `[{ "type": "ALL" }]`이고 `type`은 `ALL`(참가자)·`LEADERS`·`STAFF` 중 하나, 또는 전체(참가자+운영진) `[{ "type": "ALL" }, { "type": "STAFF" }]` 두 항목(#1216, 순서 무관, 이 순서로 저장). 다른 조합·다른 키(`ids` 등)는 받지 않는다 |
 | `status` | `DRAFT`·`PUBLISHED`·`ARCHIVED` |
 | `version` | 실제로 바뀔 때마다 1 오른다. 처음은 1. 같은 값 저장과 `ALREADY_…`는 그대로다 |
 | `firstPublishedAt` | 처음 발행한 시각. 다시 바뀌지 않는다. 발행한 적이 없으면 `null` |

@@ -20,7 +20,7 @@ export function polishNotice(
   eventId: string,
   input: { title: string; body: string; audience: NoticeAudienceType; tone: NoticePolishTone },
 ): Promise<NoticePolishDraft> {
-  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/notice-polish`, { method: "POST", body: input }).then(
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/notice-polish`, { method: "POST", body: { ...input, audience: input.audience === "EVERYONE" ? "ALL" : input.audience } }).then(
     (value) => {
       const draft = value as Partial<NoticePolishDraft> | null;
       if (
