@@ -56,8 +56,8 @@ describe("public shell", () => {
     expect(document.body.textContent).not.toContain("2026 가을 공동체 행사");
     expect(document.body.textContent).not.toContain("2026년 10월 24일");
     expect(document.body.textContent).not.toContain("드림공동체");
-    // The hero's only field is the participant code (#1191).
-    expect(screen.getAllByRole("textbox")).toEqual([screen.getByRole("textbox", { name: "행사 코드" })]);
+    // The header's 참여자 hides the event-code field until it is opened (#1191).
+    expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryAllByRole("button")).toHaveLength(3);
     // Only the landing is dark (#1191): the theme sits on the landing wrapper, header included.
     const themed = [...document.querySelectorAll("[data-theme]")];
@@ -77,8 +77,12 @@ describe("public shell", () => {
     }
   });
 
-  it("opens the event's short address from the participant code card", async () => {
+  it("opens the event's short address from the header's participant panel", async () => {
     renderAt("/");
+    const toggle = within(screen.getByRole("banner")).getByRole("button", { name: "참여자" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
     const field = screen.getByRole("textbox", { name: "행사 코드" });
     const enter = screen.getByRole("button", { name: "들어가기" });
     expect(enter).toBeDisabled();
@@ -89,6 +93,7 @@ describe("public shell", () => {
 
     fireEvent.change(field, { target: { value: "https://scene.example/e/k7m3qp" } });
     expect(field).toHaveValue("K7M3QP");
+    expect(field).toHaveFocus();
     fireEvent.click(enter);
     expect(await screen.findByRole("heading", { name: "들어가는 중이에요" })).toBeInTheDocument();
   });

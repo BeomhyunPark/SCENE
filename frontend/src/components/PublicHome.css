@@ -59,92 +59,6 @@
   margin-bottom: 96px;
 }
 
-/* 히어로: 왼쪽 제목·시작하기, 오른쪽 참여자 코드 카드 (#1191). */
-.public-home__hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  gap: 48px;
-  align-items: end;
-}
-
-.public-home__entry {
-  box-sizing: border-box;
-  padding: 32px;
-  border: 1px solid color-mix(in srgb, var(--color-text-brand) 22%, var(--color-border-default));
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--color-bg-surface) 70%, transparent);
-  box-shadow: 0 30px 80px -30px color-mix(in srgb, var(--color-text-brand) 35%, transparent);
-  backdrop-filter: blur(12px);
-}
-
-.public-home__entry-eyebrow {
-  margin: 0 0 8px;
-  color: var(--color-text-brand);
-  font: var(--scene-label-s);
-}
-
-.public-home__entry-title {
-  margin: 0 0 24px;
-  color: var(--color-text-primary);
-  font: 700 22px/1.35 "Noto Sans KR", sans-serif;
-}
-
-.public-home__entry-row {
-  display: flex;
-  gap: 8px;
-}
-
-.public-home__entry-input {
-  box-sizing: border-box;
-  flex: 1;
-  min-width: 0;
-  height: 48px;
-  padding: 0 16px;
-  border: 1px solid var(--color-border-field);
-  border-radius: 10px;
-  background: var(--color-bg-canvas);
-  color: var(--color-text-primary);
-  font: 600 18px/1 "Noto Sans KR", sans-serif;
-  letter-spacing: 0.24em;
-}
-
-.public-home__entry-input::placeholder {
-  color: var(--color-text-tertiary);
-  font: var(--scene-body-m);
-  letter-spacing: 0;
-}
-
-.public-home__entry-input:hover {
-  border-color: var(--color-border-field-hover);
-}
-
-.public-home__entry-input:focus-visible {
-  border-color: var(--color-border-selected);
-  outline: none;
-}
-
-.public-home__entry-button {
-  height: 48px;
-  padding: 0 20px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--color-text-brand);
-  color: var(--color-text-on-accent);
-  font: var(--scene-label-m);
-  cursor: pointer;
-}
-
-.public-home__entry-button:disabled {
-  background: var(--color-bg-raised);
-  color: var(--color-text-disabled);
-  cursor: default;
-}
-
-.public-home__entry-button:focus-visible {
-  outline: 2px solid var(--color-border-selected);
-  outline-offset: 2px;
-}
-
 .public-home__copy {
   display: flex;
   flex-direction: column;
@@ -520,10 +434,6 @@ html {
     gap: 28px;
   }
 
-  .public-home__entry {
-    padding: 24px;
-  }
-
   .public-home__title {
     font-size: 36px;
     line-height: 1.25;
@@ -615,18 +525,7 @@ html {
   }
 }
 
-@media (max-width: 959px) {
-  .public-home__hero {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
-  }
-}
-
 @media (min-width: 640px) and (max-width: 959px) {
-  .public-home__entry-wrap {
-    max-width: 440px;
-  }
-
   .public-home__title {
     font-size: 52px;
   }

@@ -2,14 +2,22 @@ import { Link } from "react-router";
 import symbol from "../assets/scene-symbol-header.svg";
 import "./Button.css";
 import "./PublicHeader.css";
+import { ParticipantEntryMenu } from "./ParticipantEntryMenu";
 
 type PublicHeaderProps = {
   accountActions?: boolean;
   primaryStart?: boolean;
   login?: boolean;
+  /** The landing's 참여자 button with its event-code panel (#1191). */
+  participantEntry?: boolean;
 };
 
-export function PublicHeader({ accountActions = false, primaryStart = false, login = true }: PublicHeaderProps) {
+export function PublicHeader({
+  accountActions = false,
+  primaryStart = false,
+  login = true,
+  participantEntry = false,
+}: PublicHeaderProps) {
   return (
     <header
       className={`grid h-16 grid-cols-[1fr_auto_1fr] items-center bg-[var(--color-bg-surface)] px-6 text-[var(--color-text-primary)]${
@@ -45,6 +53,8 @@ export function PublicHeader({ accountActions = false, primaryStart = false, log
             <span className="scene-button__label">시작하기</span>
           </Link>
         </div>
+      ) : participantEntry ? (
+        <ParticipantEntryMenu />
       ) : login ? (
         <Link className="public-header__text col-start-3 justify-self-end no-underline" to="/login">
           로그인

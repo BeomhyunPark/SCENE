@@ -3,7 +3,6 @@ import { useNavigate } from "react-router";
 import "./Button.css";
 import "./PublicHome.css";
 import { OperationScene } from "./OperationScene";
-import { ParticipantCodeCard } from "./ParticipantCodeCard";
 import { ScrollTopButton } from "./ScrollTopButton";
 import { sentenceLines } from "./sentenceLines";
 
@@ -147,40 +146,35 @@ export function PublicHome() {
   return (
     <main className="public-home" ref={root}>
       <div className="public-home__stack">
-        <div className="public-home__hero">
-          <div className="public-home__copy">
-            <h1 className="public-home__title" aria-label={TITLE.join(" ")}>
-              {TITLE.map((line, lineIndex) => (
-                <span key={line} className="public-home__title-line">
-                  {line.split(" ").map((word, wordIndex, words) => (
-                    <span key={word}>
-                      <span
-                        className={`public-home__word${
-                          lineIndex === TITLE.length - 1 && wordIndex === words.length - 1 ? " public-home__word--accent" : ""
-                        }`}
-                        style={{ animationDelay: `${300 + (lineIndex * 3 + wordIndex) * 70}ms` }}
-                      >
-                        {word}
-                      </span>
-                      {wordIndex < words.length - 1 ? " " : null}
+        <div className="public-home__copy">
+          <h1 className="public-home__title" aria-label={TITLE.join(" ")}>
+            {TITLE.map((line, lineIndex) => (
+              <span key={line} className="public-home__title-line">
+                {line.split(" ").map((word, wordIndex, words) => (
+                  <span key={word}>
+                    <span
+                      className={`public-home__word${
+                        lineIndex === TITLE.length - 1 && wordIndex === words.length - 1 ? " public-home__word--accent" : ""
+                      }`}
+                      style={{ animationDelay: `${300 + (lineIndex * 3 + wordIndex) * 70}ms` }}
+                    >
+                      {word}
                     </span>
-                  ))}
-                  {lineIndex < TITLE.length - 1 ? <br /> : null}
-                </span>
-              ))}
-            </h1>
-            <div className="public-home__actions public-home__enter" style={{ animationDelay: "800ms" }}>
-              <StartButton onStart={start} disabled={launch !== null} />
-              <a className="public-home__more" href="#how">
-                운영 방식 보기
-                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                  <path d="M8 3v9M4.5 8.5L8 12l3.5-3.5" />
-                </svg>
-              </a>
-            </div>
-          </div>
-          <div className="public-home__entry-wrap public-home__enter" style={{ animationDelay: "900ms" }}>
-            <ParticipantCodeCard />
+                    {wordIndex < words.length - 1 ? " " : null}
+                  </span>
+                ))}
+                {lineIndex < TITLE.length - 1 ? <br /> : null}
+              </span>
+            ))}
+          </h1>
+          <div className="public-home__actions public-home__enter" style={{ animationDelay: "800ms" }}>
+            <StartButton onStart={start} disabled={launch !== null} />
+            <a className="public-home__more" href="#how">
+              운영 방식 보기
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <path d="M8 3v9M4.5 8.5L8 12l3.5-3.5" />
+              </svg>
+            </a>
           </div>
         </div>
         <div className="public-home__scene public-home__enter" style={{ animationDelay: "950ms" }}>

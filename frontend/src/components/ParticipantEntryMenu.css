@@ -1,0 +1,129 @@
+/* 랜딩 머리글의 참여자 입구 (#1191). 랜딩의 다크 토큰을 그대로 쓴다. */
+.participant-entry {
+  position: relative;
+  grid-column: 3;
+  justify-self: end;
+}
+
+.participant-entry__trigger {
+  height: 36px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-text-primary);
+  color: var(--color-bg-surface);
+  font: var(--scene-label-m);
+  cursor: pointer;
+  transition: transform 160ms ease;
+}
+
+.participant-entry__trigger:hover {
+  transform: translateY(-1px);
+}
+
+.participant-entry__trigger:focus-visible {
+  outline: 2px solid var(--color-border-selected);
+  outline-offset: 3px;
+}
+
+.participant-entry__panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 12px);
+  right: 0;
+  box-sizing: border-box;
+  width: 340px;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--color-text-brand) 24%, var(--color-border-default));
+  border-radius: 16px;
+  background: var(--color-bg-surface);
+  box-shadow:
+    0 24px 60px -20px rgb(0 0 0 / 60%),
+    0 0 0 1px rgb(0 0 0 / 20%);
+  transform-origin: top right;
+  animation: participant-entry-open 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.participant-entry__title {
+  margin: 0 0 14px;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m-strong);
+}
+
+.participant-entry__row {
+  display: flex;
+  gap: 8px;
+}
+
+.participant-entry__input {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 10px;
+  background: var(--color-bg-canvas);
+  color: var(--color-text-primary);
+  font: 600 17px/1 "Noto Sans KR", sans-serif;
+  letter-spacing: 0.24em;
+}
+
+.participant-entry__input::placeholder {
+  color: var(--color-text-tertiary);
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+}
+
+.participant-entry__input:hover {
+  border-color: var(--color-border-field-hover);
+}
+
+.participant-entry__input:focus-visible {
+  border-color: var(--color-border-selected);
+  outline: none;
+}
+
+.participant-entry__enter {
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-text-brand);
+  color: var(--color-text-on-accent);
+  font: var(--scene-label-m);
+  cursor: pointer;
+}
+
+.participant-entry__enter:disabled {
+  background: var(--color-bg-raised);
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.participant-entry__enter:focus-visible {
+  outline: 2px solid var(--color-border-selected);
+  outline-offset: 2px;
+}
+
+@keyframes participant-entry-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+
+@media (max-width: 639px) {
+  /* 머리글 좌우 여백(24px)에 맞춰 화면 폭을 채운다. */
+  .participant-entry__panel {
+    width: calc(100vw - 48px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .participant-entry__trigger,
+  .participant-entry__panel {
+    transition: none;
+    animation: none;
+  }
+}

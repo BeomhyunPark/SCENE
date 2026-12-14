@@ -79,7 +79,7 @@ function Home() {
   return (
     // The landing alone is dark (#1191); every other screen keeps the light theme.
     <div className="public-home-page" data-theme="dark">
-      <PublicHeader login={false} />
+      <PublicHeader login={false} participantEntry />
       <PublicHome />
     </div>
   );
