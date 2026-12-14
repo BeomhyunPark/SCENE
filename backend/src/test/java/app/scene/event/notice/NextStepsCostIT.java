@@ -68,6 +68,7 @@ class NextStepsCostIT {
         today.plusDays(32),
         w.eventId);
     jdbc.update("DELETE FROM event_features WHERE event_id = ?", w.eventId);
+    w.operator("STAFF"); // not preparing alone (#1187): the invitation step is read, not shown
     for (int i = 0; i < 5; i++) {
       w.participant("참가자" + i, "010-0000-000" + i, false);
     }
@@ -159,12 +160,13 @@ class NextStepsCostIT {
 
   /**
    * Measured on 2026-12-11 (#1168), Spring Session's 3 included. Three steps found by the rooms
-   * board: 74 before (every board read), 61 after (the rides board's 13 not made).
+   * board: 74 before (every board read), 61 after (the rides board's 13 not made). #1187 adds one:
+   * the operator count of the invitation step (with another operator, no invitation is read).
    */
-  static final int BUSY_LIMIT = 61;
+  static final int BUSY_LIMIT = 62;
 
-  /** Fewer than three steps: 59 before and after; every area is read. */
-  static final int FULL_LIMIT = 59;
+  /** Fewer than three steps: 59 before and after; every area is read. 60 with #1187's count. */
+  static final int FULL_LIMIT = 60;
 
   @TestConfiguration(proxyBeanMethods = false)
   static class Fake {

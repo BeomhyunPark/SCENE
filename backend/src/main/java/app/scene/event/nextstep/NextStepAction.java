@@ -13,10 +13,14 @@ import app.scene.event.feature.EventFeature;
 public enum NextStepAction {
   START_EVENT(null, Permission.EVENT_LIFECYCLE, "행사 운영 시작(행사 첫날부터 누를 수 있음)"),
   EVENT_INFO(null, Permission.EVENT_UPDATE, "행사 날짜·장소 정하기"),
+  TASKS_OVERDUE(EventFeature.TASKS, null, "마감이 지난 준비 업무 처리(내 업무와 담당자 없는 업무)"),
+  TASKS_DUE(EventFeature.TASKS, null, "3일 안에 마감인 준비 업무 처리(내 업무와 담당자 없는 업무)"),
   SET_UP_FORM(null, Permission.FORM_WRITE, "신청서 만들기"),
   OPEN_REGISTRATION(null, Permission.FORM_WRITE, "신청 받기 켜기"),
   ADD_SCHEDULE(null, Permission.SCHEDULE_WRITE, "일정표에 일정 넣기"),
   PUBLISH_SCHEDULE(null, Permission.SCHEDULE_WRITE, "일정표 변경을 참가자에게 공개"),
+  INVITE_OPERATORS(null, Permission.EVENT_USER_MANAGE, "함께 준비할 운영진 초대(지금 운영진이 Owner 혼자)"),
+  SEND_NOTICE(null, Permission.NOTICE_WRITE, "참가자 안내 공지 발행(행사 7일 전 안에 낸 공지가 없음)"),
   ASSIGN_GROUPS(EventFeature.GROUPS, Permission.GROUP_WRITE, "조 편성(미배정 참가자를 조에 넣기)"),
   PUBLISH_GROUPS(EventFeature.GROUPS, Permission.GROUP_WRITE, "조 편성 결과 공개"),
   ASSIGN_ROOMS(EventFeature.ROOMS, Permission.ROOM_WRITE, "숙소 배정(숙박하는 미배정 참가자를 방에 넣기)"),
@@ -46,7 +50,10 @@ public enum NextStepAction {
     return feature;
   }
 
-  /** Null for {@code MEAL_COUNTS}, offered only while off, and the owner-only cleanup. */
+  /**
+   * Null for {@code MEAL_COUNTS}, offered only while off, the owner-only cleanup, and the task
+   * steps, whose tasks are the reader's own or open to anyone who can write tasks.
+   */
   public Permission permission() {
     return permission;
   }

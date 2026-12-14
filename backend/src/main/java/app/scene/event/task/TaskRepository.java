@@ -63,6 +63,21 @@ public class TaskRepository {
     return queries.countOpen(OpenTaskQuery.of(spaceId, eventId, OPEN));
   }
 
+  /**
+   * Open tasks ({@code TODO}·{@code DOING}) due on or before {@code until}, split into those due
+   * before {@code today} and the rest: the ones {@code userId} is assigned to, and with {@code
+   * withUnassigned} also the ones nobody is assigned to (지금 할 일, #1187).
+   */
+  public DueTaskCounts countDue(
+      UUID spaceId,
+      UUID eventId,
+      UUID userId,
+      boolean withUnassigned,
+      LocalDate today,
+      LocalDate until) {
+    return queries.countDue(spaceId, eventId, userId, withUnassigned, today, until, OPEN);
+  }
+
   public long count(UUID spaceId, UUID eventId) {
     return queries.countByEvent(TaskEventKey.of(spaceId, eventId));
   }
