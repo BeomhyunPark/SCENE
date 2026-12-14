@@ -49,6 +49,7 @@ final class EventPurge {
           "task_checklist_items",
           "tasks",
           "event_user_permissions",
+          "operator_notification_mutes",
           "event_users",
           "event_invitations",
           "owner_transfers",

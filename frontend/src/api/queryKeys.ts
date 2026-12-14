@@ -88,6 +88,7 @@ export const queryKeys = {
   spaceNotifications: (spaceId: string) => ["spaces", spaceId, "notifications"] as const,
   spaceNotificationsBadge: (spaceId: string) => ["spaces", spaceId, "notifications-badge"] as const,
   operatorNotifications: (eventId: string) => ["events", eventId, "operator-notifications"] as const,
+  notificationSettings: (eventId: string) => ["events", eventId, "notification-settings"] as const,
   /** 기록 (I7 #280): one list per filter; `null` is 전체. */
   history: (eventId: string, category: string | null) => ["events", eventId, "history", category ?? "ALL"] as const,
   applicationRevisions: (eventId: string, applicationId: string) =>

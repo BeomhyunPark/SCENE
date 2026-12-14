@@ -26,6 +26,7 @@ let checkInSeq = new Map<string, number>();
 
 export function resetNotificationStore(): void {
   rows = [];
+  mutes.clear();
   seq = 0;
   checkInSeq = new Map();
 }
@@ -39,6 +40,36 @@ export function operatorsWith(eventId: string, permission: string, except: strin
   });
 }
 
+/** 알림 설정 (#1212), as OperatorNotificationTopic: kinds per topic, and topics off per event and operator. */
+export const NOTIFICATION_TOPIC_KINDS: Record<string, string[]> = {
+  ALL: [],
+  APPLICATION_CHANGE: ["APPLICATION_REVISED", "APPLICATION_RESUBMITTED", "APPLICATION_ADDED"],
+  APPLICATION_CANCEL: ["APPLICATION_CANCELLED", "APPLICATION_RESTORED"],
+  TASK: ["TASK_ASSIGNED"],
+  STAFF_NOTICE: ["STAFF_NOTICE_PUBLISHED", "STAFF_NOTICE_UPDATED"],
+};
+const mutes = new Map<string, Set<string>>();
+
+export function topicsOff(eventId: string, userId: string): string[] {
+  const set = mutes.get(`${eventId}:${userId}`);
+  return Object.keys(NOTIFICATION_TOPIC_KINDS).filter((topic) => set?.has(topic));
+}
+
+export function setTopic(eventId: string, userId: string, topic: string, on: boolean): void {
+  const key = `${eventId}:${userId}`;
+  const set = mutes.get(key) ?? new Set<string>();
+  if (on) set.delete(topic);
+  else set.add(topic);
+  mutes.set(key, set);
+}
+
+function muted(eventId: string, userId: string, kind: string): boolean {
+  const set = mutes.get(`${eventId}:${userId}`);
+  if (!set) return false;
+  if (set.has("ALL")) return Object.values(NOTIFICATION_TOPIC_KINDS).some((kinds) => kinds.includes(kind));
+  return Object.entries(NOTIFICATION_TOPIC_KINDS).some(([topic, kinds]) => set.has(topic) && kinds.includes(kind));
+}
+
 export function notifyOperators(
   eventId: string,
   userIds: string[],
@@ -46,6 +77,7 @@ export function notifyOperators(
 ): void {
   const now = new Date().toISOString();
   for (const userId of userIds) {
+    if (muted(eventId, userId, draft.kind)) continue;
     const merged = rows.find(
       (row) =>
         row.eventId === eventId &&

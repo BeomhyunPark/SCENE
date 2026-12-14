@@ -2434,6 +2434,23 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - revision마다 `applications` 행이 새로 생기므로, 새 알림을 넣기 전에 그 참가자의 모든 revision을 가리키던 알림(읽은 것 포함)의 `target.id`를 지금 신청 id로 옮긴다. 그래서 같은 참가자가 다섯 번 고치면 읽지 않은 알림이 한 줄(`count` 5)이고, 어느 알림을 눌러도 지금 신청 상세(`/events/{eventId}/participants/{applicationId}`)로 간다. 변경 이력은 상세의 revision 목록에서 본다.
 - 공지 서버(D2)는 `STAFF_NOTICE_PUBLISHED`(`NOTICE`)를 같은 목록에 만든다. 화면은 모르는 `kind`나 아직 화면이 없는 대상을 누를 수 없게 그린다.
 
+### 운영자 알림 설정 (#1212)
+
+운영자 한 사람이 이 행사에서 받을 알림 종류를 끈다. 꺼진 종류는 알림 행을 만들지 않는다(목록·읽지 않은 수에 안 나옴). 다시 켜도 그동안 건너뛴 알림은 돌아오지 않는다. 접근은 알림 목록과 같다. 감사 기록 없음.
+
+| 주제 | 종류 |
+|---|---|
+| `ALL` (전체) | 끄면 아래 네 주제를 모두 막는다. 아래 주제의 저장값은 그대로 둔다 |
+| `APPLICATION_CHANGE` (신청 수정) | `APPLICATION_REVISED`, `APPLICATION_RESUBMITTED`, `APPLICATION_ADDED` |
+| `APPLICATION_CANCEL` (신청 취소) | `APPLICATION_CANCELLED`, `APPLICATION_RESTORED` |
+| `TASK` (업무 배정) | `TASK_ASSIGNED` |
+| `STAFF_NOTICE` (운영진 공지) | `STAFF_NOTICE_PUBLISHED`, `STAFF_NOTICE_UPDATED` |
+
+`LIFECYCLE_OVERRIDE`는 끌 수 없다.
+
+- `GET /api/v1/operator/events/{eventId}/notification-settings` — `{"off": ["APPLICATION_CHANGE"]}`.
+- `PUT /api/v1/operator/events/{eventId}/notification-settings/{topic}` — CSRF가 필요하다. 본문 `{"on": false}`. 같은 모양으로 답한다. 모르는 주제는 `404 RESOURCE_NOT_FOUND`, `on`이 불리언이 아니면 `400 VALIDATION_FAILED`.
+
 ### 조직 알림
 
 조직 자체의 알림이다([DEC-102](../../docs/product/PRODUCT_DECISIONS.md), [#604](https://github.com/BeomhyunPark/SCENE/issues/604)). 받는 사람은 그 조직의 활성 `OWNER`뿐이다. 컨트롤러는 `space/notification/SpaceNotificationController`다. 운영자 세션이 필요하고(`401`), 조직이 없으면 `404 RESOURCE_NOT_FOUND`, 떠난 사람은 `403 NOT_A_MEMBER`, `ADMIN`·`MEMBER`는 `403 FORBIDDEN`이다. 응답은 `Cache-Control: no-store`이고 audit을 남기지 않는다.

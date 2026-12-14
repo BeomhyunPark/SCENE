@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { csrfMatches } from "../csrf";
-import { checkInValue, markRead, pageOf, summaryOf } from "../notificationStore";
+import { checkInValue, markRead, NOTIFICATION_TOPIC_KINDS, pageOf, setTopic, summaryOf, topicsOff } from "../notificationStore";
 import { noticeBoardVersion } from "../noticeStore";
 import { eventById } from "../operatorStore";
 import { problem } from "../problem";
@@ -27,6 +27,26 @@ function open(eventId: string): { userId: string } | Response {
 }
 
 export const notificationHandlers = [
+  http.get("/api/v1/operator/events/:eventId/notification-settings", ({ params }) => {
+    const eventId = String(params.eventId);
+    const opened = open(eventId);
+    if (opened instanceof Response) return opened;
+    return HttpResponse.json({ off: topicsOff(eventId, opened.userId) }, NO_STORE);
+  }),
+
+  http.put("/api/v1/operator/events/:eventId/notification-settings/:topic", async ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const eventId = String(params.eventId);
+    const opened = open(eventId);
+    if (opened instanceof Response) return opened;
+    const topic = String(params.topic);
+    if (!(topic in NOTIFICATION_TOPIC_KINDS)) return problem(404, "RESOURCE_NOT_FOUND");
+    const body = (await request.json().catch(() => null)) as { on?: unknown } | null;
+    if (typeof body?.on !== "boolean") return problem(400, "VALIDATION_FAILED", { errors: [{ field: "on" }] });
+    setTopic(eventId, opened.userId, topic, body.on);
+    return HttpResponse.json({ off: topicsOff(eventId, opened.userId) }, NO_STORE);
+  }),
+
   http.get("/api/v1/operator/events/:eventId/notifications", ({ request, params }) => {
     const eventId = String(params.eventId);
     const opened = open(eventId);

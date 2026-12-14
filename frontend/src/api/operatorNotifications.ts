@@ -127,3 +127,32 @@ export function parseNotificationPage(value: unknown): NotificationPage {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
+
+/** Kinds an operator can turn off in their own list (#1212). A kind in none always arrives. */
+export const NOTIFICATION_TOPICS = [
+  { topic: "APPLICATION_CHANGE", label: "신청 수정" },
+  { topic: "APPLICATION_CANCEL", label: "신청 취소" },
+  { topic: "TASK", label: "업무 배정" },
+  { topic: "STAFF_NOTICE", label: "운영진 공지" },
+] as const;
+
+export type NotificationTopic = (typeof NOTIFICATION_TOPICS)[number]["topic"] | "ALL";
+
+/** `GET …/notification-settings`: the topics that are off. */
+export function getNotificationSettings(eventId: string, signal?: AbortSignal): Promise<string[]> {
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/notification-settings`, { signal }).then(parseSettings);
+}
+
+export function setNotificationTopic(eventId: string, topic: NotificationTopic, on: boolean): Promise<string[]> {
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/notification-settings/${topic}`, {
+    method: "PUT",
+    body: { on },
+  }).then(parseSettings);
+}
+
+function parseSettings(value: unknown): string[] {
+  if (!isRecord(value) || !Array.isArray(value.off) || !value.off.every((t) => typeof t === "string")) {
+    throw new ApiError({ status: 200, code: "UNEXPECTED" });
+  }
+  return value.off as string[];
+}

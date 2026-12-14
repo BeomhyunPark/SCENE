@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router";
 import type { EventDetail } from "../api/events";
@@ -18,6 +19,7 @@ import { FROM_NOTIFICATION, notificationHref } from "./notificationHref";
 import "./EventNotifications.css";
 import { RetryButton } from "./RetryButton";
 import { LoadMoreButton } from "./LoadMoreButton";
+import { NotificationSettings } from "./NotificationSettings";
 import { sentenceLines } from "./sentenceLines";
 
 /** 운영자 알림 (#436): this event's list for the signed-in operator, newest first. */
@@ -39,6 +41,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
   });
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
   const unread = list.data?.pages[0]?.unreadCount ?? 0;
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const read = useMutation({
     mutationFn: (body: NotificationReadBody) => markOperatorNotificationsRead(eventId, body),
@@ -66,18 +69,30 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
       eventHref={eventHref}
       framed
       action={
-        <Button
-          type="button"
-          variant="secondary"
-          size={40}
-          disabled={unread === 0 || read.isPending || items.length === 0}
-          onClick={() => read.mutate({ upToSeq: items[0].seq })}
-        >
-          모두 읽음
-        </Button>
+        <div className="event-notifications__actions">
+          <Button
+            type="button"
+            variant="secondary"
+            size={40}
+            aria-expanded={settingsOpen}
+            onClick={() => setSettingsOpen((open) => !open)}
+          >
+            알림 설정
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size={40}
+            disabled={unread === 0 || read.isPending || items.length === 0}
+            onClick={() => read.mutate({ upToSeq: items[0].seq })}
+          >
+            모두 읽음
+          </Button>
+        </div>
       }
     >
       <div className="event-notifications">
+        {settingsOpen ? <NotificationSettings eventId={eventId} /> : null}
         {/* The title and the sidebar already name this event's 알림: only the unread count is new (#495). */}
         {unread > 0 ? (
           <p className="event-notifications__lead">읽지 않은 알림 {unread > 99 ? "99+" : unread}개</p>
