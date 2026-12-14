@@ -80,7 +80,8 @@ main에 병합하면 서버가 5분 안에 스스로 반영한다. 서버가 밖
 - 이미지를 먼저 빌드하고, 빌드가 실패하면 돌고 있는 컨테이너는 건드리지 않는다.
 - cron에는 Windows PATH가 없어 `~/.docker/config.json`의 Docker Desktop 인증 도우미(`desktop.exe`)를 못 찾는다. 그래서 스크립트는 빈 설정(`~/.local/state/scene-deploy/docker-config`)을 쓴다. 공개 이미지만 쓰므로 인증이 필요 없다.
 - `.env`를 바꿨거나 지금 바로 다시 띄우려면: `~/scene/deploy/home/auto-deploy.sh --force`
-- 잠시 멈추기·다시 켜기·상태: `auto-deploy.sh --pause "이유"`, `--resume`, `--status`. GitHub에서 거는 동결(`deploy/home/FREEZE`)과 동결 중 급한 수정은 10절. 손으로 배포할 때는 `cd ~/scene && git pull && cd deploy/home && docker compose up -d --build`.
+- 잠시 멈추기·다시 켜기·상태: `auto-deploy.sh --pause "이유"`, `--resume`, `--status`. GitHub에서 거는 동결(`deploy/home/FREEZE`, 날짜로 거는 `deploy/home/freeze-dates`)과 동결 중 급한 수정은 10절.
+- DB 변경(Flyway 파일)이 든 커밋은 배포 전에 `backup.sh`(집 밖 백업)를 먼저 돌린다. 최근 60분 안에 백업이 있으면 건너뛴다(`SCENE_DEPLOY_DB_BACKUP_MINUTES`). 백업이 실패하면 배포하지 않고 알린다. 고친 뒤 `auto-deploy.sh --force`. 손으로 배포할 때는 `cd ~/scene && git pull && cd deploy/home && docker compose up -d --build`.
 - 배포 전 덤프는 같은 디스크에 있는 임시 안전망이다. 집 밖 백업(4절)을 대신하지 않는다.
 - 스테이징이 없으므로 병합이 곧 운영 반영이다. 병합 규칙은 10절에 있다.
 
@@ -365,15 +366,18 @@ vmIdleTimeout=-1
 
 배포가 실패하면 코드는 되돌아가지만 Flyway 변경은 되돌아가지 않는다. 그래서 집 밖 백업을 먼저 받는다.
 
-1. Surface에서 `~/scene/deploy/home/backup.sh`를 직접 실행하고 `uploaded scene-….sql.gz.age`를 확인한다(실패하면 알림이 온다). 배포 전 덤프(`~/scene-backups/pre-deploy-*`)는 같은 디스크라 이것을 대신하지 않는다.
-2. PR을 병합한다.
+1. 집 밖 백업은 서버가 배포 직전에 스스로 받는다(`auto-deploy.sh`가 `backup.sh`를 먼저 돌린다, 2026-12-14). 실패하면 배포하지 않고 알림이 온다. `--status`의 `off-site backup:` 줄에 마지막 백업 시각이 나온다. 배포 전 덤프(`~/scene-backups/pre-deploy-*`)는 같은 디스크라 이것을 대신하지 않는다.
+2. PR을 병합한다. **2027-02-01부터는 DB 변경이 든 커밋은 배포되지 않는다**(`freeze-dates`의 `db-from`, 10.3).
 3. "배포 완료"를 기다리고 사이트에서 바뀐 화면을 한 번 연다.
 4. 실패·되돌림 알림이 오면: 먼저 `auto-deploy.sh --pause "DB 복구"`로 자동 배포를 멈춘다. 바뀐 DB에서 이전 코드가 뜨는지 본다. 뜨지 않으면 배포 전 덤프나 1의 백업으로 복구한다. 복구 순서는 4절의 복구 리허설과 같고, 실제 키로 한 리허설(J1)에서 운영 DB에 쓰는 순서까지 확인한 뒤 여기에 적는다.
 
 ### 10.3 수련회 배포 동결
 
-- **기간:** 수련회 시작 사흘 전 00:00부터 수련회가 끝나는 날까지. 날짜가 정해지면 적는다: 동결 시작 `____-__-__`, 해제 `____-__-__` (#386 Q8).
-- **동결 거는 법 (어디서나):** main에 `deploy/home/FREEZE` 파일을 더하는 PR을 병합한다. 파일 안에는 기간과 이유를 한 줄 적는다. 서버는 이 파일이 있는 커밋을 배포하지 않고 "배포 동결 중" 알림을 한 번 보낸다. `auto-deploy.sh --status`의 `freeze:` 줄로도 본다.
+- **기간 (2026-12-14, 수련회 2027-02-25~27):** [`deploy/home/freeze-dates`](../../deploy/home/freeze-dates)에 적어 main에 병합해 두었다. 서버가 날짜(한국 시간)를 보고 스스로 걸고 푼다.
+  - 2027-02-01부터: DB 변경(Flyway 파일)이 든 커밋은 보류한다. 다른 커밋은 배포된다.
+  - 2027-02-22부터 2027-02-27까지: 모든 커밋을 보류한다. 02-28에 그동안 병합된 것이 함께 배포된다.
+  - 줄은 `db-from`, `all-from`, `until`(그날 포함) 세 가지다. 날짜를 바꾸려면 이 파일을 고치는 PR을 병합한다. 잘못 쓴 파일은 모든 배포를 보류하므로 오타가 배포를 통과시키지는 않는다. 규칙과 시험: `freeze.sh`, `bash deploy/home/test-freeze.sh`.
+- **날짜와 상관없이 바로 거는 법 (어디서나):** main에 `deploy/home/FREEZE` 파일을 더하는 PR을 병합한다. 파일 안에는 기간과 이유를 한 줄 적는다. 서버는 이 파일이 있는 커밋을 배포하지 않고 "배포 동결 중" 알림을 한 번 보낸다. `auto-deploy.sh --status`의 `freeze:` 줄로도 본다.
 - **동결 푸는 법:** `deploy/home/FREEZE`를 지우는 PR을 병합한다. 그동안 병합된 것이 모두 함께 배포된다.
 - **서버에서 바로 멈추는 법:** `auto-deploy.sh --pause "이유"` / `--resume`. 이 기기에서만 켜고 끌 수 있으므로, 집을 떠나는 수련회 동결에는 FREEZE 파일을 쓴다. `--pause`가 켜져 있으면 FREEZE와 상관없이 아무것도 배포하지 않는다.
 - **동결 중 급한 수정:**
@@ -387,4 +391,4 @@ vmIdleTimeout=-1
 ### 10.4 확인할 것 (사용자, Surface에서)
 
 - [ ] `auto-deploy.sh --pause "시험"` → 알림 → `--status`에 PAUSED → `--resume` → 알림
-- [ ] 수련회 날짜가 정해지면 10.3에 동결 기간을 적는다
+- [ ] `--status`에 `freeze dates:` 줄과 `off-site backup:` 줄이 나온다(이 변경이 배포된 뒤)

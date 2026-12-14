@@ -41,8 +41,9 @@ The home server polls instead of being pushed to, so no inbound route or self-ho
 `ci-ok` and `docs-check` succeeded on that commit, rebuilds only when `backend/`, `frontend/` or
 `deploy/home/compose.yaml` changed, takes a database dump first, smoke-tests the public URL, and goes back to the
 previous commit on failure (Flyway changes are not undone). It alerts one webhook (`SCENE_ALERT_URL`) on deploys and
-failures, pings a heartbeat on every run, and stops while `deploy/home/FREEZE` is on main (urgent fixes carry
-`Deploy-During-Freeze: yes`). `uptime` is a backup outside check of `/actuator/health`; it is not a required check.
+failures, pings a heartbeat on every run, and holds deploys while `deploy/home/FREEZE` is on main or
+`deploy/home/freeze-dates` says so (urgent fixes carry `Deploy-During-Freeze: yes`). Before a commit that changes a
+Flyway migration it runs the off-site backup first and deploys nothing if that fails. `uptime` is a backup outside check of `/actuator/health`; it is not a required check.
 Details and limits: [home-server.md](home-server.md) §8–§10.
 
 There is no stg: the user decided (2026-11-16) to rehearse on the home server and delete the rehearsal data before
