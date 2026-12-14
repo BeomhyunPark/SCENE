@@ -238,6 +238,49 @@ class OperatorNotificationHttpIT {
   }
 
   @Test
+  void anOperatorWhoTurnedATopicOffGetsNoneOfItAndTheOthersStillDo() throws Exception {
+    World w = world();
+    UUID manager = w.operator("Manager", "MANAGER");
+    Cookie managerSession = w.login(manager);
+    String settings = w.path("/notification-settings");
+
+    assertThat(json.readTree(ok(get(settings).cookie(managerSession))).get("off")).isEmpty();
+    String off =
+        ok(write(put(settings + "/APPLICATION_CHANGE"), managerSession, "{\"on\":false}"));
+    assertThat(json.readTree(off).get("off").toString()).isEqualTo("[\"APPLICATION_CHANGE\"]");
+    // Turning off twice is the same.
+    ok(write(put(settings + "/APPLICATION_CHANGE"), managerSession, "{\"on\":false}"));
+    assertThat(json.readTree(ok(get(settings).cookie(w.owner))).get("off")).isEmpty();
+
+    Applied applied = w.submit("정일곱", "버스");
+    String edited = w.edit(applied.session, 1, "정일곱", "자가용");
+    UUID current = UUID.fromString(json.readTree(edited).get("applicationId").asString());
+    assertThat(recipients(w.eventId, "APPLICATION_REVISED")).containsExactly(w.ownerId);
+
+    // Another topic still arrives.
+    ok(write(post(w.path("/applications/" + current + "/withdraw")), w.owner, "{}"));
+    assertThat(recipients(w.eventId, "APPLICATION_CANCELLED")).containsExactly(manager);
+
+    String on = ok(write(put(settings + "/APPLICATION_CHANGE"), managerSession, "{\"on\":true}"));
+    assertThat(json.readTree(on).get("off")).isEmpty();
+
+    problem(write(put(settings + "/NOPE"), managerSession, "{\"on\":false}"), 404, "RESOURCE_NOT_FOUND");
+    problem(
+        write(put(settings + "/TASK"), managerSession, "{\"on\":\"no\"}"), 400, "VALIDATION_FAILED");
+
+    // Removing the operator takes their switches with them.
+    ok(write(put(settings + "/TASK"), managerSession, "{\"on\":false}"));
+    ok(write(delete(w.path("/operators/" + manager)), w.owner, "{}"));
+    Integer left =
+        jdbc.queryForObject(
+            "SELECT count(*) FROM operator_notification_mutes WHERE user_id = ?",
+            Integer.class,
+            manager);
+    assertThat(left).isZero();
+    problem(get(settings).cookie(managerSession), 403, "NOT_A_MEMBER");
+  }
+
+  @Test
   void anotherOperatorsIdChangesNothingAndAnswersTheSame() throws Exception {
     World w = world();
     UUID manager = w.operator("Manager", "MANAGER");

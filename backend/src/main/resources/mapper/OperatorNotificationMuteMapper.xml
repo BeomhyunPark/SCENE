@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.notification.mapper.OperatorNotificationMuteMapper">
+
+  <select id="findTopics" resultType="string">
+    SELECT m.topic
+    FROM operator_notification_mutes m
+    WHERE m.space_id = #{spaceId} AND m.event_id = #{eventId} AND m.user_id = #{userId}
+    ORDER BY m.topic
+  </select>
+
+  <select id="findMuted" resultType="java.util.UUID">
+    SELECT m.user_id
+    FROM operator_notification_mutes m
+    WHERE m.space_id = #{spaceId} AND m.event_id = #{eventId} AND m.topic = #{topic}
+      AND m.user_id IN
+      <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
+  <insert id="insert">
+    INSERT INTO operator_notification_mutes (space_id, event_id, user_id, topic, created_at)
+    VALUES (#{spaceId}, #{eventId}, #{userId}, #{topic}, #{at})
+    ON CONFLICT (event_id, user_id, topic) DO NOTHING
+  </insert>
+
+  <delete id="delete">
+    DELETE FROM operator_notification_mutes
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+      AND topic = #{topic}
+  </delete>
+
+</mapper>

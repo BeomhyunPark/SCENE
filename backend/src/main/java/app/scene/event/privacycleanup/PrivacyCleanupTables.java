@@ -71,6 +71,7 @@ final class PrivacyCleanupTables {
           // 명찰 템플릿(#990, DEC-119): the design only, never a participant's name.
           "name_tag_templates",
           "event_user_permissions",
+          "operator_notification_mutes",
           "event_users",
           "fields",
           "forms",

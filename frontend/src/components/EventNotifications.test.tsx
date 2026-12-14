@@ -7,7 +7,7 @@ import { badgeText } from "../api/operatorNotifications";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { createForm, setAccepting } from "../mocks/formStore";
-import { notifyOperators } from "../mocks/notificationStore";
+import { notifyOperators, unreadCount } from "../mocks/notificationStore";
 import { setLifecycle } from "../mocks/operatorStore";
 import { reviseApplication, submitPublicApplication } from "../mocks/participantStore";
 import { createTask, patchTask, revokePermissions } from "../mocks/taskStore";
@@ -127,6 +127,22 @@ describe("운영자 알림 (#436)", () => {
 
     fireEvent.click(within(items[0]).getByRole("link"));
     expect(await screen.findByDisplayValue("명찰 인쇄", {}, WAIT)).toBeInTheDocument();
+  });
+
+  it("turns 업무 배정 off in 알림 설정, and a new assignment then gives nothing (#1212)", async () => {
+    const MANAGER = localUsers[1].userId;
+    await login({ userId: MANAGER });
+    openApp(`/events/${EVENT}/notifications`);
+    fireEvent.click(await screen.findByRole("button", { name: "알림 설정" }, WAIT));
+    const task = await screen.findByRole("switch", { name: "업무 배정" }, WAIT);
+    expect(task).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(task);
+    await waitFor(() => expect(screen.getByRole("switch", { name: "업무 배정" })).toHaveAttribute("aria-checked", "false"), WAIT);
+    expect(screen.getByRole("switch", { name: "신청 수정" })).toHaveAttribute("aria-checked", "true");
+
+    const created = createTask(EVENT, OWNER, { title: "현수막", primaryAssigneeUserId: MANAGER });
+    if ("code" in created) throw new Error(created.code);
+    expect(unreadCount(EVENT, MANAGER)).toBe(0);
   });
 
   it("gives the person who assigned no notification", async () => {

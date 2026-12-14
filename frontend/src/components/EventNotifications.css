@@ -136,3 +136,43 @@ button.event-notifications__item {
     padding: 16px;
   }
 }
+
+/* 알림 설정 (#1212) */
+.event-notifications__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.event-notifications__settings {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+}
+
+.event-notifications__settings > p,
+.event-notifications__settings > div {
+  margin: 0;
+  padding: 16px 20px;
+}
+
+.event-notifications__topics {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-notifications__topic {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+}
+
+.event-notifications__topic + .event-notifications__topic {
+  border-top: 1px solid var(--color-border-default);
+}

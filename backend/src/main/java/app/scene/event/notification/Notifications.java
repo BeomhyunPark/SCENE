@@ -52,16 +52,19 @@ public class Notifications {
   private final NotificationQueryMapper queries;
   private final Clock clock;
   private final ParticipantPush push;
+  private final OperatorNotificationSettings operatorSettings;
 
   public Notifications(
       NotificationMapper notifications,
       NotificationQueryMapper queries,
       Clock clock,
-      ParticipantPush push) {
+      ParticipantPush push,
+      OperatorNotificationSettings operatorSettings) {
     this.notifications = notifications;
     this.queries = queries;
     this.clock = clock;
     this.push = push;
+    this.operatorSettings = operatorSettings;
   }
 
   /** One notification for each participant id, in the caller's transaction. Returns rows made. */
@@ -73,11 +76,15 @@ public class Notifications {
     return made;
   }
 
-  /** One notification for each operator user id, in the caller's transaction. */
+  /**
+   * One notification for each operator user id, in the caller's transaction. Operators who turned
+   * the kind's topic off get none (#1212).
+   */
   @Transactional(propagation = Propagation.MANDATORY)
   public int toOperators(
       UUID spaceId, UUID eventId, Collection<UUID> userIds, NotificationDraft draft) {
-    return insert(spaceId, eventId, RecipientKind.OPERATOR, userIds, draft);
+    List<UUID> to = operatorSettings.receiving(spaceId, eventId, userIds, draft.kind());
+    return insert(spaceId, eventId, RecipientKind.OPERATOR, to, draft);
   }
 
   private int insert(
