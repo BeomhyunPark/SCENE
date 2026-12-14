@@ -17,8 +17,8 @@ import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import { eventDateRange, formatSceneDate } from "./eventFormat";
 import { createTask } from "../api/tasks";
-import { templatePlan } from "../ai/taskSuggestions";
-import { localDate } from "./participant/scheduleNow";
+import { getTaskSuggestAvailable, requestTaskSuggestions, type TaskSuggestionDraft } from "../api/taskSuggest";
+import { AiButton } from "./AiButton";
 import "./EventCreate.css";
 
 const fieldMessage: Record<string, string> = {
@@ -47,10 +47,15 @@ export function EventCreate() {
   const [fieldError, setFieldError] = useState("");
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
-  // 질문 세 단계 (#1185): 1 어떤 행사, 2 언제·어디서, 3 준비 일정. A copy skips 3 (it brings its own tasks).
+  // 질문 단계 (#1185): 1 어떤 행사, 2 언제·어디서 → 행사 만들기, or AI에게 준비 일정 추천받기 → 3 준비 일정.
+  // Step 3 comes after the event exists: the AI reads the stored event (DEC-100), nothing new goes out.
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [today] = useState(() => localDate(Date.now()));
-  const [unpicked, setUnpicked] = useState<string[]>([]);
+  const [createdId, setCreatedId] = useState("");
+  const [drafts, setDrafts] = useState<TaskSuggestionDraft[] | null>(null);
+  const [aiFailed, setAiFailed] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [aiStart, setAiStart] = useState(false);
+  const [unpicked, setUnpicked] = useState<number[]>([]);
   // The plan's limit of events in progress, when the server refused for it (#889).
   const [planLimit, setPlanLimit] = useState<number | null>(null);
   const spaceId = spaces.space?.spaceId ?? "";
@@ -61,6 +66,12 @@ export function EventCreate() {
     enabled: mayCreate,
   });
   const pastEvents = past.data?.items ?? [];
+  const aiAvailable = useQuery({
+    queryKey: queryKeys.taskSuggest,
+    queryFn: ({ signal }) => getTaskSuggestAvailable(signal),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
 
   if (spaces.isPending) return <OperatorStatus title="새 행사 만들기" busy message="불러오는 중이에요." />;
   if (!spaces.space) {
@@ -78,8 +89,6 @@ export function EventCreate() {
   }
   const space = spaces.space;
 
-  const plan = kind && start && end ? templatePlan(kind as EventType, start, end, today) : [];
-
   /** Step 2's checks: a name and both days (#1185). True when it may go on. */
   function basicsReady(): boolean {
     const missingName = !name.trim();
@@ -91,18 +100,38 @@ export function EventCreate() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (step === 1) return;
-    if (step === 2) {
-      if (!basicsReady()) return;
-      if (!sourceId) {
-        setStep(3);
-        return;
-      }
-    }
-    await create();
+    setAiStart(false);
+    if (step === 2) await create(false);
   }
 
-  async function create() {
+  async function ask(eventId: string) {
+    setAsking(true);
+    setAiFailed(false);
+    try {
+      setDrafts(await requestTaskSuggestions(eventId));
+      setUnpicked([]);
+    } catch {
+      setAiFailed(true);
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  /** 준비 일정: the picked AI tasks, one by one like 추천 업무. A task that fails is left out. */
+  async function addPlan() {
+    setPending(true);
+    for (const [index, item] of (drafts ?? []).entries()) {
+      if (unpicked.includes(index)) continue;
+      await createTask(createdId, {
+        title: item.title,
+        ...(item.checklist.length > 0 ? { checklist: item.checklist } : {}),
+        ...(item.dueDate ? { dueDate: item.dueDate } : {}),
+      }).catch(() => undefined);
+    }
+    navigate(`/events/${createdId}`);
+  }
+
+  async function create(withAi: boolean) {
     const trimmed = name.trim();
     setFieldError("");
     setFormError("");
@@ -129,19 +158,16 @@ export function EventCreate() {
             place: place.trim() || undefined,
             eventType: kind ? (kind as EventType) : undefined,
           });
-      if (!sourceId) {
-        // 준비 일정 (DEC-127): one by one, like 추천 업무. A task that fails is left out; the event stands.
-        for (const item of plan.filter((entry) => !unpicked.includes(entry.suggestionId))) {
-          await createTask(created.eventId, {
-            title: item.title,
-            checklist: item.checklist,
-            ...(item.dueDate ? { dueDate: item.dueDate } : {}),
-          }).catch(() => undefined);
-        }
-      }
       queryClient.setQueryData(queryKeys.event(created.eventId), created);
       await queryClient.invalidateQueries({ queryKey: ["spaces", space.spaceId, "events"] });
-      navigate(`/events/${created.eventId}`);
+      if (!withAi) {
+        navigate(`/events/${created.eventId}`);
+        return;
+      }
+      setCreatedId(created.eventId);
+      setPending(false);
+      await ask(created.eventId);
+      setStep(3);
     } catch (caught) {
       if (isApiError(caught, "VALIDATION_FAILED")) {
         const field = caught.errors?.[0]?.field;
@@ -346,27 +372,32 @@ export function EventCreate() {
           {step === 3 ? (
             <fieldset className="event-create__step">
               <legend className="event-create__title">준비 일정</legend>
-              <ul className="event-create__plan">
-                {plan.map((item) => (
-                  <li key={item.suggestionId}>
-                    <label className="event-create__check">
-                      <input
-                        type="checkbox"
-                        checked={!unpicked.includes(item.suggestionId)}
-                        onChange={(change) =>
-                          setUnpicked((current) =>
-                            change.target.checked
-                              ? current.filter((id) => id !== item.suggestionId)
-                              : [...current, item.suggestionId],
-                          )
-                        }
-                      />
-                      <span>{item.title}</span>
-                      {item.dueDate ? <span className="event-create__plan-date">{planDate(item.dueDate)}쯤</span> : null}
-                    </label>
-                  </li>
-                ))}
-              </ul>
+              {aiFailed ? (
+                <p className="event-create__error" role="alert">
+                  추천을 받지 못했어요.
+                </p>
+              ) : null}
+              {drafts && drafts.length > 0 ? (
+                <ul className="event-create__plan">
+                  {drafts.map((item, index) => (
+                    <li key={`${index}:${item.title}`}>
+                      <label className="event-create__check">
+                        <input
+                          type="checkbox"
+                          checked={!unpicked.includes(index)}
+                          onChange={(change) =>
+                            setUnpicked((current) =>
+                              change.target.checked ? current.filter((at) => at !== index) : [...current, index],
+                            )
+                          }
+                        />
+                        <span>{item.title}</span>
+                        {item.dueDate ? <span className="event-create__plan-date">{planDate(item.dueDate)}쯤</span> : null}
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </fieldset>
           ) : null}
           {formError ? (
@@ -379,20 +410,54 @@ export function EventCreate() {
               <Button type="button" variant="secondary" size={40} onClick={() => navigate("/events")}>
                 취소
               </Button>
-            ) : (
-              <Button type="button" variant="secondary" size={40} disabled={pending} onClick={() => setStep(step === 3 ? 2 : 1)}>
-                이전
-              </Button>
-            )}
+            ) : null}
             {step === 2 ? (
-              <Button type="submit" variant="primary" size={40} loading={pending}>
-                {sourceId ? "행사 만들기" : "다음"}
-              </Button>
+              <>
+                <Button type="button" variant="secondary" size={40} disabled={pending} onClick={() => setStep(1)}>
+                  이전
+                </Button>
+                <Button type="submit" variant={sourceId || aiAvailable.data !== true ? "primary" : "secondary"} size={40} loading={pending && !aiStart}>
+                  행사 만들기
+                </Button>
+                {!sourceId && aiAvailable.data === true ? (
+                  <AiButton
+                    type="button"
+                    variant="primary"
+                    size={40}
+                    loading={asking || (pending && aiStart)}
+                    disabled={pending || asking}
+                    onClick={() => {
+                      setAiStart(true);
+                      if (basicsReady()) void create(true);
+                    }}
+                  >
+                    AI에게 준비 일정 추천받기
+                  </AiButton>
+                ) : null}
+              </>
             ) : null}
             {step === 3 ? (
-              <Button type="submit" variant="primary" size={40} loading={pending}>
-                행사 만들기
-              </Button>
+              <>
+                <Button type="button" variant="secondary" size={40} disabled={pending} onClick={() => navigate(`/events/${createdId}`)}>
+                  건너뛰기
+                </Button>
+                {aiFailed ? (
+                  <AiButton type="button" variant="primary" size={40} loading={asking} onClick={() => void ask(createdId)}>
+                    다시 추천받기
+                  </AiButton>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size={40}
+                    loading={pending}
+                    disabled={!drafts || drafts.length === unpicked.length}
+                    onClick={() => void addPlan()}
+                  >
+                    업무 넣기 ({(drafts?.length ?? 0) - unpicked.length})
+                  </Button>
+                )}
+              </>
             ) : null}
           </div>
         </form>

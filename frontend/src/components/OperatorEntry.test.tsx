@@ -9,6 +9,7 @@ import { getMe, login } from "../api/session";
 import { localUsers } from "../mocks/fixtures/seed";
 import { server } from "../mocks/server";
 import { operatorRequests } from "../mocks/operatorStore";
+import { taskSuggestState } from "../mocks/handlers/taskSuggest";
 import { makeNewEvent } from "../test/newEvent";
 
 function renderAt(path: string) {
@@ -48,11 +49,8 @@ describe("operator entry", () => {
     await signIn();
     fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
     expect(await screen.findByRole("heading", { name: "새 행사 만들기" })).toBeInTheDocument();
-    // 어떤 행사예요? → 언제, 어디서 해요? → 준비 일정 (#1185).
-    await makeNewEvent({ name: "가을 수련회", start: "2026-10-24", end: "2026-10-25", place: "드림홀", stopAt: 2 });
-    expect(await screen.findByRole("group", { name: "준비 일정" })).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /장소 확정/ })).toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
+    // 어떤 행사예요? → 언제, 어디서 해요? → 행사 만들기 (#1185).
+    await makeNewEvent({ name: "가을 수련회", start: "2026-10-24", end: "2026-10-25", place: "드림홀" });
     // The event home is titled 홈; the event name is in the event switcher (#656).
     expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
     expect(screen.getAllByText("가을 수련회").length).toBeGreaterThan(0);
@@ -157,6 +155,44 @@ describe("operator entry", () => {
     expect(await screen.findByText("행사를 찾을 수 없어요")).toBeInTheDocument();
   });
 
+  it("asks AI for a 준비 일정 after 언제, 어디서 and puts in only the picked ones (#1185)", async () => {
+    await signIn();
+    fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
+    fireEvent.click(await screen.findByRole("button", { name: "수련회" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), { target: { value: "겨울 수련회" } });
+    fireEvent.change(document.getElementById("event-start-picker")!, { target: { value: "2027-02-25" } });
+    fireEvent.change(document.getElementById("event-end-picker")!, { target: { value: "2027-02-27" } });
+    fireEvent.click(await screen.findByRole("button", { name: "AI에게 준비 일정 추천받기" }));
+    const plan = await screen.findByRole("group", { name: "준비 일정" });
+    expect(plan).toBeInTheDocument();
+    expect(operatorRequests.filter((request) => request.method === "POST" && /\/events$/.test(request.url))).toHaveLength(1);
+    fireEvent.click(screen.getByRole("checkbox", { name: /회비 안내/ }));
+    fireEvent.click(screen.getByRole("button", { name: "업무 넣기 (4)" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
+    const titles = operatorRequests
+      .filter((request) => request.method === "POST" && /\/tasks$/.test(request.url))
+      .map((request) => (request.body as { title: string }).title);
+    expect(titles).toEqual(["숙소·식당 예약 확인", "차량 배차", "프로그램 준비물 정리", "안전·응급 대비"]);
+  });
+
+  it("keeps the event and offers to ask again when the AI fails (#1185)", async () => {
+    taskSuggestState.mode = "failed";
+    try {
+      await signIn();
+      fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
+      fireEvent.click(await screen.findByRole("button", { name: "수련회" }));
+      fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), { target: { value: "실패" } });
+      fireEvent.change(document.getElementById("event-start-picker")!, { target: { value: "2027-02-25" } });
+      fireEvent.click(await screen.findByRole("button", { name: "AI에게 준비 일정 추천받기" }));
+      expect(await screen.findByText("추천을 받지 못했어요.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "다시 추천받기" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "건너뛰기" }));
+      expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
+    } finally {
+      taskSuggestState.mode = "ok";
+    }
+  });
+
   it("asks the type and both days before it creates, and goes back to the type on a type error (#1185)", async () => {
     await signIn();
     fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
@@ -165,13 +201,12 @@ describe("operator entry", () => {
     expect(screen.queryByRole("textbox", { name: "행사명" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "성경학교" }));
     fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), { target: { value: "이름만" } });
-    fireEvent.click(screen.getByRole("button", { name: "다음" }));
+    fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
     expect(await screen.findByText("기간을 넣어 주세요.")).toBeInTheDocument();
     expect(operatorRequests.some((request) => request.method === "POST")).toBe(false);
     // One day is one pick: the last day follows the first.
     fireEvent.change(document.getElementById("event-start-picker")!, { target: { value: "2026-10-24" } });
-    fireEvent.click(screen.getByRole("button", { name: "다음" }));
-    fireEvent.click(await screen.findByRole("button", { name: "행사 만들기" }));
+    fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
     expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
     const created = operatorRequests.find((request) => request.method === "POST");
     expect(created?.body).toEqual({ name: "이름만", startDate: "2026-10-24", endDate: "2026-10-24", eventType: "BIBLE_SCHOOL" });
