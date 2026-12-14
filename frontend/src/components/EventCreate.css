@@ -153,7 +153,8 @@
   outline-offset: 2px;
 }
 
-.event-create__control:has(.event-create__picker:focus-within) input::placeholder {
+.event-create__control:has(.event-create__picker:focus-within)
+  input::placeholder {
   color: transparent;
 }
 
@@ -204,9 +205,22 @@
   gap: 10px;
 }
 
+.event-create__back {
+  margin-right: auto;
+}
+
 @media (max-width: 599px) {
   .event-create__actions > * {
     flex: 1 1 auto;
+  }
+
+  .event-create__actions:has(.event-create__ai) {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .event-create__back {
+    margin-right: 0;
   }
 }
 
