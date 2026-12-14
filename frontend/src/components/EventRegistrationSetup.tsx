@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { BackLink } from "./BackLink";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
 import type { EventDetail } from "../api/events";
@@ -20,6 +20,7 @@ import {
 } from "../api/forms";
 import { conflictReason } from "../api/schedule";
 import { getMyPermissions } from "../api/operators";
+import { EventDatesInline } from "./EventDatesInline";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
@@ -444,9 +445,9 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             ) : null}
           </section>
           {needsDates && canWrite ? (
-            <p className="registration-setup__need-dates">
-              행사 날짜를 먼저 정해 주세요. <Link to={`/events/${eventId}/settings`}>행사 설정</Link>
-            </p>
+            <div className="registration-setup__dates">
+              <EventDatesInline eventId={eventId} fallback={<p className="registration-setup__need-dates">행사 날짜를 먼저 정해 주세요.</p>} />
+            </div>
           ) : null}
           {form.data && !closedByEvent && !needsDates ? (
             <RegistrationPeriod

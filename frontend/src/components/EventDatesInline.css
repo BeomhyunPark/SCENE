@@ -1,0 +1,18 @@
+.event-dates-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.event-dates-inline__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+@media (max-width: 599px) {
+  .event-dates-inline__fields {
+    grid-template-columns: 1fr;
+  }
+}

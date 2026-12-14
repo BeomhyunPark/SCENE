@@ -102,9 +102,18 @@
   letter-spacing: 0;
 }
 
+.registration-setup__dates {
+  padding: 0 20px 18px 82px;
+}
+
+@media (max-width: 599px) {
+  .registration-setup__dates {
+    padding-left: 20px;
+  }
+}
+
 .registration-setup__need-dates {
   margin: 0;
-  padding: 0 20px 18px 82px;
   color: var(--color-text-secondary);
   font: var(--scene-body-m);
   letter-spacing: 0;

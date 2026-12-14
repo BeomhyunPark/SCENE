@@ -903,16 +903,21 @@ describe("신청 기간 (DEC-095, #574)", () => {
     expect(operatorRequests.slice(mark).filter((request) => request.method !== "GET")).toEqual([]);
   });
 
-  it("keeps 신청 열기 off and points to 행사 설정 while the event has no dates (#907)", async () => {
+  it("keeps 신청 열기 off until the dates are put in right there (#907, #1188)", async () => {
     Object.assign(eventById(localEvent.eventId)!, { startDate: null, endDate: null });
     await login({ userId: localUsers[0].userId });
     await createForm(localEvent.eventId);
     renderSetup();
-    expect(await screen.findByText(/행사 날짜를 먼저 정해 주세요/, {}, { timeout: 4000 })).toBeInTheDocument();
+    const dates = await screen.findByRole("form", { name: "행사 날짜" }, { timeout: 4000 });
     expect(screen.getByRole("button", { name: "신청 열기" })).toBeDisabled();
-    expect(screen.getAllByRole("link", { name: "행사 설정" }).some((link) => link.getAttribute("href") === `/events/${localEvent.eventId}/settings`)).toBe(true);
     // A reservation would open applications too, so the period card waits for the dates as well.
     expect(screen.queryByRole("region", { name: "신청 기간" })).not.toBeInTheDocument();
+    const id = localEvent.eventId;
+    fireEvent.change(document.getElementById(`event-dates-start-${id}-picker`)!, { target: { value: "2027-02-25" } });
+    fireEvent.click(within(dates).getByRole("button", { name: "날짜 저장" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "신청 열기" })).toBeEnabled(), { timeout: 4000 });
+    expect(screen.queryByRole("form", { name: "행사 날짜" })).toBeNull();
+    expect(eventById(id)).toMatchObject({ startDate: "2027-02-25", endDate: "2027-02-25" });
   });
 
   it("tells the operator that applications lock the period when asking to start the event (#907)", async () => {

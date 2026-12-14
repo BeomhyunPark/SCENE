@@ -61,13 +61,17 @@ async function editPage(rowName: RegExp) {
 }
 
 describe("operator schedule (C4)", () => {
-  it("says a schedule needs an event period", async () => {
+  it("takes the event period right there when it has none (#1188)", async () => {
     // The seed event has dates (#907), so this case takes them off.
     Object.assign(eventById(EVENT)!, { startDate: null, endDate: null });
     await openAs(0);
-    expect(await screen.findByText(/행사 기간이 없어 일정을 만들 수 없어요/, {}, WAIT)).toBeInTheDocument();
+    const dates = await screen.findByRole("form", { name: "행사 날짜" }, WAIT);
     expect(screen.queryByRole("button", { name: "공개" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "행사 설정으로 가기" })).toHaveAttribute("href", `/events/${EVENT}/settings`);
+    fireEvent.change(document.getElementById(`event-dates-start-${EVENT}-picker`)!, { target: { value: "2027-02-25" } });
+    fireEvent.change(document.getElementById(`event-dates-end-${EVENT}-picker`)!, { target: { value: "2027-02-27" } });
+    fireEvent.click(within(dates).getByRole("button", { name: "날짜 저장" }));
+    await waitFor(() => expect(screen.queryByRole("form", { name: "행사 날짜" })).toBeNull(), WAIT);
+    expect(eventById(EVENT)).toMatchObject({ startDate: "2027-02-25", endDate: "2027-02-27" });
   });
 
   it("adds an item on the full page (자세히 쓰기, old links) and publishes it with one button, and the participant sees it", async () => {
