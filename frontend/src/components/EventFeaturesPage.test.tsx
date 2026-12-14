@@ -15,6 +15,7 @@ function open(path = `/events/${localEvent.eventId}/features`) {
   );
 }
 
+const ORDER = ["준비 업무", "조 편성", "숙소", "차량", "식수 현황", "현장 운영", "설문·회고"];
 const card = (name: string) => screen.getByRole("heading", { level: 3, name }).closest("li") as HTMLElement;
 
 describe("기능 더하기 (#1006)", () => {
@@ -96,11 +97,39 @@ describe("새 행사는 준비 업무만 켠 채 시작하고 유형별로 추�
   });
 
   it.each([
-    ["VISION_TRIP", "여름 비전트립"],
-    ["CAMP", "겨울 캠프"],
-  ] as const)("suggests nothing for %s and leaves every feature but 준비 업무 to add", async (eventType, name) => {
+    ["CAMP", "겨울 캠프", "캠프", ["조 편성", "숙소", "식수 현황", "현장 운영"]],
+    ["BIBLE_SCHOOL", "여름 성경학교", "성경학교", ["조 편성", "식수 현황", "현장 운영"]],
+    ["VISION_TRIP", "여름 비전트립", "비전트립", ["조 편성", "숙소", "차량", "설문·회고"]],
+    ["SHORT_TERM_MISSION", "단기선교", "단기선교", ["조 편성", "숙소", "설문·회고"]],
+    ["OUTREACH", "동네 아웃리치", "아웃리치", ["조 편성", "차량", "현장 운영"]],
+    ["WORKSHOP", "교사 워크숍", "워크숍", ["현장 운영", "설문·회고"]],
+  ] as const)("suggests %s's own features (#1209)", async (eventType, name, label, expected: readonly string[]) => {
     await login({ userId: localUsers[0].userId });
     const created = await createEvent(localSpace.spaceId, { name, eventType });
+    open(`/events/${created.eventId}/features`);
+    const suggested = (await screen.findByRole("heading", { name: `${label}에 추천해요` })).closest("section") as HTMLElement;
+    expect(within(suggested).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(
+      [...expected].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)),
+    );
+  });
+
+  it("leaves 숙소 out for a one-day event (#1209)", async () => {
+    await login({ userId: localUsers[0].userId });
+    const created = await createEvent(localSpace.spaceId, {
+      name: "하루 캠프",
+      eventType: "CAMP",
+      startDate: "2027-05-05",
+      endDate: "2027-05-05",
+    });
+    open(`/events/${created.eventId}/features`);
+    const suggested = (await screen.findByRole("heading", { name: "캠프에 추천해요" })).closest("section") as HTMLElement;
+    expect(within(suggested).queryByRole("heading", { level: 3, name: "숙소" })).not.toBeInTheDocument();
+    expect(within(suggested).getByRole("heading", { level: 3, name: "조 편성" })).toBeInTheDocument();
+  });
+
+  it("suggests nothing for 기타 and leaves every feature but 준비 업무 to add", async () => {
+    await login({ userId: localUsers[0].userId });
+    const created = await createEvent(localSpace.spaceId, { name: "모임", eventType: "OTHER" });
     open(`/events/${created.eventId}/features`);
     expect(await screen.findByRole("heading", { name: "더할 수 있는 기능" })).toBeInTheDocument();
     expect(screen.queryByText("추천")).not.toBeInTheDocument();
