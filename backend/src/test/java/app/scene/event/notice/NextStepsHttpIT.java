@@ -231,8 +231,7 @@ class NextStepsHttpIT {
     assertThat(actions(staff)).doesNotContain("TASKS_DUE");
 
     // With 준비 업무 off, no task line at all.
-    jdbc.update(
-        "DELETE FROM event_features WHERE event_id = ? AND feature = 'tasks'", w.eventId);
+    jdbc.update("DELETE FROM event_features WHERE event_id = ? AND feature = 'tasks'", w.eventId);
     assertThat(actions(w.owner)).doesNotContain("TASKS_DUE", "TASKS_OVERDUE");
     assertThat(actions(staff)).doesNotContain("TASKS_DUE", "TASKS_OVERDUE");
   }
@@ -258,8 +257,8 @@ class NextStepsHttpIT {
 
   /**
    * #1187: from 7 days before the start, up to the day before, with applicants and no notice to
-   * everyone published since that day. Its number is the applicant total, and it comes after
-   * groups (what participants see), before check-in.
+   * everyone published since that day. Its number is the applicant total, and it comes after groups
+   * (what participants see), before check-in.
    */
   @Test
   void aNoticeIsOfferedInTheLastWeekUntilOneToEveryoneIsPublished() throws Exception {
@@ -274,11 +273,12 @@ class NextStepsHttpIT {
     assertThat(week).contains("SEND_NOTICE");
     assertThat(week.indexOf("SEND_NOTICE")).isGreaterThan(week.indexOf("ASSIGN_GROUPS"));
     assertThat(week.indexOf("SEND_NOTICE")).isLessThan(week.indexOf("CHECK_IN"));
-    assertThat(model.requests.getLast().candidates().stream()
-            .filter(c -> c.action().equals("SEND_NOTICE"))
-            .findFirst()
-            .orElseThrow()
-            .count())
+    assertThat(
+            model.requests.getLast().candidates().stream()
+                .filter(c -> c.action().equals("SEND_NOTICE"))
+                .findFirst()
+                .orElseThrow()
+                .count())
         .isEqualTo(2L);
 
     // A notice only staff see does not count; one to everyone does.
@@ -299,8 +299,7 @@ class NextStepsHttpIT {
     dated(5, 2, "가평 수양관");
     publishNotice("ALL");
     jdbc.update(
-        "UPDATE notices SET published_at = now() - interval '1 day' WHERE event_id = ?",
-        w.eventId);
+        "UPDATE notices SET published_at = now() - interval '1 day' WHERE event_id = ?", w.eventId);
     assertThat(actions(w.owner)).doesNotContain("SEND_NOTICE");
     // The window opened two days ago (7 before a start 5 days ahead): three days ago is before it.
     jdbc.update(

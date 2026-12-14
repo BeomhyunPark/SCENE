@@ -6,6 +6,8 @@ import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
 import app.scene.event.application.ApplicationSummary;
 import app.scene.event.application.ApplicationSummaryService;
+import app.scene.event.audience.Audience;
+import app.scene.event.audience.AudienceType;
 import app.scene.event.checkin.CheckInDay;
 import app.scene.event.checkin.CheckInService;
 import app.scene.event.checkin.CheckInSummary;
@@ -16,8 +18,6 @@ import app.scene.event.form.RegistrationWindow;
 import app.scene.event.group.GroupBoard;
 import app.scene.event.group.GroupRepository;
 import app.scene.event.group.GroupService;
-import app.scene.event.audience.Audience;
-import app.scene.event.audience.AudienceType;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventInvitationRepository;
 import app.scene.event.lifecycle.EventProfile;
@@ -92,7 +92,9 @@ public class NextSteps {
    */
   static final int NAME_TAG_DAYS = 14;
 
-  /** Days from today within which an open task's due date makes it a step, today included (#1187). */
+  /**
+   * Days from today within which an open task's due date makes it a step, today included (#1187).
+   */
   static final int TASK_DUE_DAYS = 3;
 
   /**
