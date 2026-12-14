@@ -6,8 +6,29 @@ import { ApiError } from "./errors";
  * so nothing here logs them.
  */
 export type NoticeStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
-/** `EVERYONE` (전체) is participants and operators together, stored as `[ALL, STAFF]` (#1216). */
-export type NoticeAudienceType = "EVERYONE" | "ALL" | "LEADERS" | "STAFF";
+/**
+ * Who reads a notice: every mix of the groups `ALL` (참가자), `LEADERS` and `STAFF` the server keeps
+ * (#1216, #1218). `EVERYONE` (전체) is `[ALL, STAFF]`, `LEADERS_STAFF` is `[LEADERS, STAFF]`; LEADERS
+ * next to ALL is already inside it.
+ */
+export type NoticeAudienceType = "EVERYONE" | "ALL" | "LEADERS" | "STAFF" | "LEADERS_STAFF";
+export type NoticeGroup = "ALL" | "LEADERS" | "STAFF";
+
+export function noticeGroups(audience: NoticeAudienceType): NoticeGroup[] {
+  if (audience === "EVERYONE") return ["ALL", "STAFF"];
+  if (audience === "LEADERS_STAFF") return ["LEADERS", "STAFF"];
+  return [audience];
+}
+
+/** The audience for a set of groups, or `null` when none is chosen. */
+export function audienceFromGroups(groups: NoticeGroup[]): NoticeAudienceType | null {
+  const all = groups.includes("ALL");
+  const leaders = groups.includes("LEADERS") && !all;
+  const staff = groups.includes("STAFF");
+  if (all) return staff ? "EVERYONE" : "ALL";
+  if (leaders) return staff ? "LEADERS_STAFF" : "LEADERS";
+  return staff ? "STAFF" : null;
+}
 
 export const NOTICE_TITLE_MAX = 100;
 export const NOTICE_BODY_MAX = 5_000;
@@ -286,14 +307,13 @@ function parseParticipantNotice(value: unknown): ParticipantNotice {
 }
 
 export function audienceBody(audience: NoticeAudienceType): { type: string }[] {
-  return audience === "EVERYONE" ? [{ type: "ALL" }, { type: "STAFF" }] : [{ type: audience }];
+  return noticeGroups(audience).map((type) => ({ type }));
 }
 
 function audienceOf(value: unknown): NoticeAudienceType {
   const types = Array.isArray(value) ? value.map((entry) => (isRecord(entry) ? entry.type : undefined)) : [];
-  if (types.includes("ALL") && types.includes("STAFF")) return "EVERYONE";
-  const type = types[0];
-  return type === "LEADERS" || type === "STAFF" ? type : "ALL";
+  const groups = types.filter((type): type is NoticeGroup => type === "ALL" || type === "LEADERS" || type === "STAFF");
+  return audienceFromGroups(groups) ?? "ALL";
 }
 
 function isStatus(value: unknown): value is NoticeStatus {

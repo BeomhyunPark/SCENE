@@ -324,10 +324,32 @@ class ParticipantPushHttpIT {
             jdbc.queryForObject(
                 "SELECT audience::text FROM notices WHERE title = '모두 모여요'", String.class))
         .isEqualTo("[{\"type\": \"ALL\"}, {\"type\": \"STAFF\"}]");
+    // Several groups (#1218): 조장 + 운영진 is kept as it is; LEADERS next to ALL is dropped.
+    for (String[] pick :
+        new String[][] {
+          {
+            "[{\"type\":\"STAFF\"},{\"type\":\"LEADERS\"}]",
+            "[{\"type\": \"LEADERS\"}, {\"type\": \"STAFF\"}]"
+          },
+          {"[{\"type\":\"LEADERS\"},{\"type\":\"ALL\"}]", "[{\"type\": \"ALL\"}]"},
+        }) {
+      jdbc.update("DELETE FROM notices WHERE title = 'x'");
+      mvc.perform(
+              write(post(w.notices("")), w.owner.session())
+                  .content(
+                      "{\"title\":\"x\",\"body\":\"y\",\"audience\":"
+                          + pick[0]
+                          + ",\"publish\":false}"))
+          .andExpect(status().isCreated());
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT audience::text FROM notices WHERE title = 'x'", String.class))
+          .isEqualTo(pick[1]);
+    }
     mvc.perform(
             write(post(w.notices("")), w.owner.session())
                 .content(
-                    "{\"title\":\"x\",\"body\":\"y\",\"audience\":[{\"type\":\"LEADERS\"},"
+                    "{\"title\":\"x\",\"body\":\"y\",\"audience\":[{\"type\":\"STAFF\"},"
                         + "{\"type\":\"STAFF\"}],\"publish\":false}"))
         .andExpect(status().isBadRequest());
 

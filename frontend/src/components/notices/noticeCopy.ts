@@ -5,6 +5,7 @@ export const AUDIENCE_LABEL: Record<NoticeAudienceType, string> = {
   ALL: "참가자",
   LEADERS: "조장",
   STAFF: "운영진",
+  LEADERS_STAFF: "조장·운영진",
 };
 
 export const STATUS_LABEL: Record<NoticeStatus, string> = {
