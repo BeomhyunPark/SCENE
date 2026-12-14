@@ -36,7 +36,6 @@ export const templateSuggester: TaskSuggester = {
         title: draft.title,
         checklist: draft.checklist,
         daysBefore: draft.daysBefore,
-        ...(draft.tip ? { tip: draft.tip } : {}),
         source: "TEMPLATE",
       }),
     );

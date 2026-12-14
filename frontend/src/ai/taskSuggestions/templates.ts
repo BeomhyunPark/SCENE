@@ -5,9 +5,9 @@ import type { DurationBucket } from "./types";
  * One suggested task. `daysBefore` is how many days before the event's first day it should be done
  * (DEC-127, #1186): a tip of when it is usually done, not a rule (user 2026-12-14). The screen
  * turns it into a due date the operator can change, so someone who has never run an event sees what
- * comes first and roughly when. `tip` is one more line of advice for that task.
+ * comes first and roughly when.
  */
-export type TaskDraft = { title: string; checklist: string[]; daysBefore: number; tip?: string };
+export type TaskDraft = { title: string; checklist: string[]; daysBefore: number };
 
 function draft(title: string, daysBefore: number, checklist: string[]): TaskDraft {
   return { title, checklist, daysBefore };
@@ -93,9 +93,7 @@ export function draftsFor(eventType: EventType | null, bucket: DurationBucket): 
   const lodging = eventType && overnight ? LODGING[eventType] : undefined;
   const own = eventType ? TASK_TEMPLATES[eventType] : [];
   const spine = COMMON_TASKS.map((item) =>
-    overnight && item.title === "장소 확정"
-      ? { ...item, daysBefore: OVERNIGHT_PLACE_DAYS, tip: "큰 곳은 몇 달에서 1년 전에 계약하기도 해요." }
-      : item,
+    overnight && item.title === "장소 확정" ? { ...item, daysBefore: OVERNIGHT_PLACE_DAYS } : item,
   );
   const all = [...spine, ...own, ...(lodging ? [lodging] : [])];
   // Stable: tasks due the same day keep the spine first, then the type's order.

@@ -238,7 +238,6 @@ export function TaskSuggestionPanel({
                   {item.checklist.join(", ")}
                   {whenText(item)}
                 </p>
-                {item.tip ? <p className="task-suggest__preview">{item.tip}</p> : null}
               </li>
             );
           })}
