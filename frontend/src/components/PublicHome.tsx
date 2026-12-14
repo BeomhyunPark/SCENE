@@ -8,11 +8,11 @@ import { sentenceLines } from "./sentenceLines";
 
 const TITLE = ["복잡한 행사 준비,", "SCENE에서 간단하게."];
 
-const SERVICE = [
-  "설문 앱 없이 신청받기",
-  "조 편성과 숙소 배정까지",
-  "업무와 담당자를 한눈에",
-  "귀찮고 복잡한 일은 AI와 함께",
+const SERVICE: { title: string; icon: string }[] = [
+  { title: "설문 앱 없이 신청받기", icon: "M6.5 9.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.9.9M9.5 6.5a3 3 0 0 0-4.2 0L3 8.8A3 3 0 0 0 7.2 13l.9-.9" },
+  { title: "조 편성과 숙소 배정까지", icon: "M4 6.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM12 6.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM8 7a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM1.5 12.5c0-2 1.1-3.5 2.5-3.5s2.5 1.5 2.5 3.5M9.5 12.5c0-2 1.1-3.5 2.5-3.5s2.5 1.5 2.5 3.5M5.5 13c0-2.2 1.1-3.8 2.5-3.8s2.5 1.6 2.5 3.8" },
+  { title: "업무와 담당자를 한눈에", icon: "M6 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM1.5 14c0-2.5 2-4.5 4.5-4.5 1 0 1.9.3 2.6.8M9.5 11.5l1.5 1.5 3-3" },
+  { title: "귀찮고 복잡한 일은 AI와 함께", icon: "M2.5 13.5l7-7M8.5 5.5l2 2M11.5 1.5v3M10 3h3M13.5 7v2M12.5 8h2M4 2.5v2M3 3.5h2" },
 ];
 
 const SIZES = [
@@ -103,6 +103,17 @@ function useScrollReveal() {
   return root;
 }
 
+function StartButton({ onStart, disabled }: { onStart: (event: MouseEvent<HTMLButtonElement>) => void; disabled: boolean }) {
+  return (
+    <button type="button" className="public-home__start" onClick={onStart} disabled={disabled}>
+      시작하기
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" />
+      </svg>
+    </button>
+  );
+}
+
 export function PublicHome() {
   const navigate = useNavigate();
   const root = useScrollReveal();
@@ -136,18 +147,16 @@ export function PublicHome() {
     <main className="public-home" ref={root}>
       <div className="public-home__stack">
         <div className="public-home__copy">
-          <svg className="public-home__symbol" viewBox="0 0 35.712 35.712" width="48" height="48" aria-hidden="true">
-            <path d="M7.2 24.2784V13.2672C7.2 11.184 8.3904 9.9936 10.4736 9.3984L26.8416 3.744" />
-            <path d="M28.3296 12.0768V22.4928C28.3296 24.576 27.1392 25.7664 25.3536 26.3616L9.5808 31.7184" />
-          </svg>
           <h1 className="public-home__title" aria-label={TITLE.join(" ")}>
             {TITLE.map((line, lineIndex) => (
               <span key={line} className="public-home__title-line">
                 {line.split(" ").map((word, wordIndex, words) => (
                   <span key={word}>
                     <span
-                      className="public-home__word"
-                      style={{ animationDelay: `${450 + (lineIndex * 3 + wordIndex) * 70}ms` }}
+                      className={`public-home__word${
+                        lineIndex === TITLE.length - 1 && wordIndex === words.length - 1 ? " public-home__word--accent" : ""
+                      }`}
+                      style={{ animationDelay: `${300 + (lineIndex * 3 + wordIndex) * 70}ms` }}
                     >
                       {word}
                     </span>
@@ -158,31 +167,38 @@ export function PublicHome() {
               </span>
             ))}
           </h1>
-          <div className="public-home__actions public-home__enter" style={{ animationDelay: "950ms" }}>
-            <button type="button" className="public-home__start" onClick={start} disabled={launch !== null}>
-              시작하기
-              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                <path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" />
+          <div className="public-home__actions public-home__enter" style={{ animationDelay: "800ms" }}>
+            <StartButton onStart={start} disabled={launch !== null} />
+            <a className="public-home__more" href="#how">
+              운영 방식 보기
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <path d="M8 3v9M4.5 8.5L8 12l3.5-3.5" />
               </svg>
-            </button>
+            </a>
           </div>
         </div>
-        <div className="public-home__scene public-home__enter" style={{ animationDelay: "1100ms" }}>
+        <div className="public-home__scene public-home__enter" style={{ animationDelay: "950ms" }}>
           <OperationScene />
         </div>
       </div>
 
-      <section id="service" className="public-home__section" aria-labelledby="service-title">
+      <section id="service" className="public-home__section public-home__section--split" aria-labelledby="service-title">
         <h2 id="service-title" className="public-home__section-title" data-reveal="title" aria-label="흩어진 정보를 한곳에">
           {words("흩어진 정보를 한곳에")}
         </h2>
-        <ul className="public-home__cards">
-          {SERVICE.map((title, index) => (
-            <li key={title} className="public-home__card" data-reveal="swing" style={order(index % 2)}>
-              <h3 className="public-home__card-title">{title}</h3>
+        <ol className="public-home__list">
+          {SERVICE.map((item, index) => (
+            <li key={item.title} className="public-home__list-item" data-reveal="swing" style={order(index)}>
+              <span className="public-home__list-number" aria-hidden="true">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <svg className="public-home__list-icon" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
+                <path d={item.icon} />
+              </svg>
+              <h3 className="public-home__card-title">{item.title}</h3>
             </li>
           ))}
-        </ul>
+        </ol>
       </section>
 
       <section id="how" className="public-home__section" aria-labelledby="how-title">
@@ -207,12 +223,17 @@ export function PublicHome() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section id="steps" className="public-home__section" aria-labelledby="steps-title">
+        <h2 id="steps-title" className="public-home__section-title" data-reveal="title" aria-label="이렇게 시작해요">
+          {words("이렇게 시작해요")}
+        </h2>
         <ol className="public-home__steps">
           {STEPS.map((step, index) => (
             <li key={step.title} className="public-home__step" data-reveal="drop" style={order(index)}>
-              <span className="public-home__step-number" aria-hidden="true">
-                {index + 1}
-              </span>
+              <span className="public-home__step-dot" aria-hidden="true" />
+              <span className="public-home__step-number">STEP {index + 1}</span>
               <h3 className="public-home__card-title">{step.title}</h3>
               <p className="public-home__card-body">{step.body}</p>
             </li>
@@ -220,7 +241,7 @@ export function PublicHome() {
         </ol>
       </section>
 
-      <section id="help" className="public-home__section" aria-labelledby="help-title">
+      <section id="help" className="public-home__section public-home__section--split" aria-labelledby="help-title">
         <h2 id="help-title" className="public-home__section-title" data-reveal="title" aria-label="자주 묻는 질문">
           {words("자주 묻는 질문")}
         </h2>
@@ -233,6 +254,22 @@ export function PublicHome() {
           ))}
         </dl>
       </section>
+      <section className="public-home__cta" aria-labelledby="cta-title" data-reveal="pop">
+        <h2 id="cta-title" className="public-home__cta-title">
+          지금 행사 준비를 시작하세요
+        </h2>
+        <StartButton onStart={start} disabled={launch !== null} />
+      </section>
+      <footer className="public-home__footer">
+        <span className="public-home__footer-brand">
+          <svg className="public-home__symbol" viewBox="0 0 35.712 35.712" width="20" height="20" aria-hidden="true">
+            <path d="M7.2 24.2784V13.2672C7.2 11.184 8.3904 9.9936 10.4736 9.3984L26.8416 3.744" />
+            <path d="M28.3296 12.0768V22.4928C28.3296 24.576 27.1392 25.7664 25.3536 26.3616L9.5808 31.7184" />
+          </svg>
+          <span className="scene-wordmark">SCENE</span>
+        </span>
+        <span className="public-home__footer-copy">© SCENE</span>
+      </footer>
       <ScrollTopButton />
       {launch ? (
         <div

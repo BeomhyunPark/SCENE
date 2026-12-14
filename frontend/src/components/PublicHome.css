@@ -1,42 +1,20 @@
-.public-home__stack,
-.public-home__copy {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.public-home__stack {
-  gap: 20px;
-  width: min(940px, calc(100% - 48px));
-  margin: 101px auto 85px;
-}
-
-.public-home__copy {
-  gap: 20px;
-  width: 100%;
-}
-
-.public-home__title {
-  margin: 0;
+/* 랜딩만 다크 토큰을 쓴다 (#1191). App의 .public-home-page가 data-theme="dark"를 건다. */
+.public-home-page {
+  min-height: 100vh;
+  background: #071012;
   color: var(--color-text-primary);
-  font-family: "Noto Sans KR", sans-serif;
-  font-size: 46px;
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
-  text-align: center;
 }
 
-.public-home__actions {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  justify-content: center;
-  gap: 12px;
+.public-home-page > header {
+  position: relative;
+  z-index: 2;
+  border-bottom: 1px solid var(--color-border-default);
+  background: transparent;
 }
 
-.public-home__actions a {
-  text-decoration: none;
+/* 머리글 심볼 이미지는 어두운 선으로 그려져 있어 다크에서 밝게 뒤집는다. */
+.public-home-page .public-header__brand img {
+  filter: invert(1) brightness(1.6);
 }
 
 .public-home {
@@ -49,18 +27,93 @@
 .public-home::before {
   position: absolute;
   z-index: -1;
-  top: -120px;
-  left: 50%;
-  width: min(1100px, 140vw);
-  height: 720px;
+  top: -260px;
+  left: 40%;
+  width: min(1300px, 160vw);
+  height: 1100px;
   background:
-    radial-gradient(closest-side at 35% 45%, color-mix(in srgb, var(--color-accent) 10%, transparent), transparent),
-    radial-gradient(closest-side at 70% 60%, color-mix(in srgb, var(--color-success-fg) 6%, transparent), transparent);
+    radial-gradient(closest-side at 30% 40%, color-mix(in srgb, var(--color-text-brand) 16%, transparent), transparent),
+    radial-gradient(closest-side at 70% 70%, color-mix(in srgb, var(--color-text-brand) 9%, transparent), transparent);
   content: "";
   filter: blur(40px);
   transform: translateX(-50%);
   animation: public-home-glow 14s ease-in-out infinite alternate;
   pointer-events: none;
+}
+
+.public-home__stack,
+.public-home__section,
+.public-home__cta,
+.public-home__footer {
+  box-sizing: border-box;
+  width: min(1120px, calc(100% - 48px));
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.public-home__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+  margin-top: 96px;
+  margin-bottom: 96px;
+}
+
+.public-home__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 40px;
+}
+
+.public-home__title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-family: "Noto Sans KR", sans-serif;
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+/* "간단하게."는 넓은 화면에서 한 줄을 따로 쓰고 청록으로 빛난다. */
+.public-home__word--accent {
+  background: linear-gradient(100deg, var(--color-text-brand), #b6eef6);
+  background-clip: text;
+  color: transparent;
+}
+
+@media (min-width: 960px) {
+  .public-home__word.public-home__word--accent {
+    display: block;
+  }
+}
+
+.public-home__actions {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.public-home__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  text-decoration: none;
+}
+
+.public-home__more:hover {
+  color: var(--color-text-primary);
+}
+
+.public-home__more svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .public-home__symbol {
@@ -70,16 +123,6 @@
   stroke-width: 4.032;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.public-home__symbol path {
-  stroke-dasharray: 40;
-  stroke-dashoffset: 40;
-  animation: public-home-draw 700ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
-}
-
-.public-home__symbol path + path {
-  animation-delay: 180ms;
 }
 
 .public-home__title-line {
@@ -97,14 +140,15 @@
 
 .public-home__scene {
   width: 100%;
-  margin-top: 28px;
   animation-duration: 900ms;
 }
 
-@keyframes public-home-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
+/* 미리보기 카드: 다크 표면 위에 청록 빛을 깐다. */
+.public-home__scene .op-scene {
+  border-color: color-mix(in srgb, var(--color-text-brand) 22%, var(--color-border-default));
+  background: color-mix(in srgb, var(--color-bg-surface) 70%, transparent);
+  box-shadow: 0 30px 80px -30px color-mix(in srgb, var(--color-text-brand) 35%, transparent);
+  backdrop-filter: blur(12px);
 }
 
 @keyframes public-home-rise {
@@ -123,14 +167,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .public-home::before,
-  .public-home__symbol path,
   .public-home__word,
   .public-home__enter {
     animation: none;
-  }
-
-  .public-home__symbol path {
-    stroke-dashoffset: 0;
   }
 }
 
@@ -139,66 +178,87 @@ html {
 }
 
 .public-home__section {
-  box-sizing: border-box;
-  width: min(940px, calc(100% - 48px));
-  margin: 0 auto;
-  padding: 72px 0;
+  padding: 96px 0;
   border-top: 1px solid var(--color-border-default);
   scroll-margin-top: 16px;
-}
-
-.public-home__section:last-child {
-  padding-bottom: 120px;
 }
 
 .public-home__section-title {
   margin: 0 0 12px;
   color: var(--color-text-primary);
-  font: var(--scene-heading-l);
-  letter-spacing: 0;
-  text-align: center;
+  font: 700 30px/1.35 "Noto Sans KR", sans-serif;
+  letter-spacing: -0.01em;
 }
 
 .public-home__section-lead {
-  margin: 0 0 40px;
+  margin: 0 0 48px;
   color: var(--color-text-tertiary);
   font: var(--scene-body-m);
   letter-spacing: 0;
-  text-align: center;
 }
 
-.public-home__cards,
-.public-home__steps {
+/* 제목은 왼쪽, 목록은 오른쪽에 두는 두 칸 구역. */
+.public-home__section--split {
   display: grid;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 48px;
+  align-items: start;
+}
+
+.public-home__section--split .public-home__section-title {
+  max-width: 7em;
+}
+
+.public-home__list,
+.public-home__steps,
+.public-home__sizes {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.public-home__cards {
-  grid-template-columns: repeat(2, 1fr);
+.public-home__list-item {
+  display: grid;
+  grid-template-columns: 48px 28px 1fr;
+  align-items: center;
+  padding: 28px 0;
+  border-top: 1px solid var(--color-border-default);
 }
 
-.public-home__steps {
-  grid-template-columns: repeat(4, 1fr);
-  margin-top: 32px;
+.public-home__list-item:last-child {
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.public-home__list-number {
+  color: var(--color-text-brand);
+  font: var(--scene-label-m);
+}
+
+.public-home__list-icon {
+  fill: none;
+  stroke: var(--color-text-brand);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.public-home__list-item .public-home__card-title {
+  margin: 0;
 }
 
 .public-home__sizes {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: 32px;
 }
 
 .public-home__size {
-  padding: 24px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 10px;
-  background: var(--color-bg-surface);
+  padding-top: 24px;
+  border-top: 2px solid var(--color-border-default);
+}
+
+.public-home__size:last-child {
+  border-top-color: var(--color-text-brand);
 }
 
 .public-home__uses {
@@ -210,41 +270,65 @@ html {
   list-style: none;
 }
 
-.public-home__uses .public-home__tag {
-  margin: 0;
-  background: var(--color-bg-subtle);
-}
-
 .public-home__tag {
   display: inline-block;
-  margin-bottom: 10px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--color-bg-surface);
+  background: var(--color-bg-brand-subtle);
   color: var(--color-text-brand);
   font: var(--scene-label-s);
   letter-spacing: 0;
 }
 
-.public-home__card,
-.public-home__step,
-.public-home__faq-item {
+.public-home__steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-top: 48px;
+  padding-top: 40px;
+}
+
+/* 단계를 잇는 가로선. 점은 각 단계 위에 놓인다. */
+.public-home__steps::before {
+  position: absolute;
+  top: 7px;
+  right: 12.5%;
+  left: 12.5%;
+  height: 1px;
+  background: linear-gradient(90deg, var(--color-text-brand), color-mix(in srgb, var(--color-text-brand) 25%, transparent));
+  content: "";
+}
+
+.public-home__step {
+  position: relative;
   padding: 24px;
-  border-radius: 10px;
-  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-default);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-bg-surface) 70%, transparent);
+}
+
+.public-home__step-dot {
+  position: absolute;
+  top: -40px;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-text-brand);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-text-brand) 22%, transparent);
 }
 
 .public-home__step-number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin-bottom: 12px;
-  border-radius: 50%;
-  background: var(--color-text-brand);
-  color: var(--color-bg-surface);
-  font: var(--scene-label-m);
+  display: block;
+  margin-bottom: 10px;
+  color: var(--color-text-brand);
+  font: var(--scene-label-s);
+  letter-spacing: 0.04em;
+}
+
+#steps .public-home__section-title {
+  text-align: center;
 }
 
 .public-home__card-title {
@@ -252,15 +336,6 @@ html {
   color: var(--color-text-primary);
   font: var(--scene-title);
   letter-spacing: 0;
-}
-
-/* 제목만 있는 카드는 아래 여백을 두지 않고, 리드 없이 제목에서 바로 카드가 이어진다. */
-.public-home__cards .public-home__card-title {
-  margin: 0;
-}
-
-.public-home__section-title + .public-home__cards {
-  margin-top: 28px;
 }
 
 .public-home__card-body {
@@ -271,66 +346,198 @@ html {
 }
 
 .public-home__faq {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
   margin: 0;
+}
+
+.public-home__faq-item {
+  padding: 24px 0;
+  border-top: 1px solid var(--color-border-default);
+}
+
+.public-home__faq-item:last-child {
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.public-home__faq-item dt::before {
+  margin-right: 10px;
+  color: var(--color-text-brand);
+  content: "Q";
+}
+
+.public-home__faq-item dd {
+  padding-left: 22px;
+}
+
+.public-home__cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  margin-top: 24px;
+  margin-bottom: 120px;
+  padding: 72px 24px;
+  border: 1px solid color-mix(in srgb, var(--color-text-brand) 22%, var(--color-border-default));
+  border-radius: 24px;
+  background:
+    radial-gradient(60% 90% at 50% 100%, color-mix(in srgb, var(--color-text-brand) 18%, transparent), transparent),
+    color-mix(in srgb, var(--color-bg-surface) 60%, transparent);
+}
+
+.public-home__cta-title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: 700 34px/1.3 "Noto Sans KR", sans-serif;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+.public-home__cta .public-home__start {
+  margin-top: 0;
+}
+
+.public-home__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 32px 0 48px;
+  border-top: 1px solid var(--color-border-default);
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}
+
+.public-home__footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-primary);
+}
+
+.public-home__footer-brand .scene-wordmark {
+  font-size: 15px;
 }
 
 @media (min-width: 1280px) {
   .public-home__stack {
-    width: 940px;
+    width: 1120px;
   }
 }
 
 @media (max-width: 639px) {
   .public-home__stack {
-    gap: 0;
-    width: 100%;
-    margin: 0;
+    gap: 32px;
+    width: calc(100% - 40px);
+    margin-top: 48px;
+    margin-bottom: 56px;
   }
 
   .public-home__copy {
-    gap: 16px;
-    box-sizing: border-box;
-    padding: 40px 24px 28px;
+    gap: 28px;
   }
 
   .public-home__title {
-    font-size: 28px;
-    line-height: 38px;
+    font-size: 36px;
+    line-height: 1.25;
+  }
+
+  .public-home__actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    width: 100%;
+  }
+
+  .public-home__more {
+    justify-content: center;
   }
 
   .public-home__start {
+    justify-content: center;
     min-height: 48px;
     font: var(--scene-body-l-strong);
   }
 
-  .public-home__scene {
+  .public-home__section,
+  .public-home__cta,
+  .public-home__footer {
     width: calc(100% - 40px);
   }
 
   .public-home__section {
-    width: calc(100% - 40px);
-    padding: 48px 0;
+    padding: 56px 0;
   }
 
   .public-home__section-title {
-    font: var(--scene-heading-m);
+    font-size: 24px;
   }
 
-  .public-home__cards,
-  .public-home__steps,
-  .public-home__sizes,
-  .public-home__faq {
+  .public-home__section--split {
     grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .public-home__section--split .public-home__section-title {
+    max-width: none;
+  }
+
+  .public-home__list-item {
+    padding: 20px 0;
+  }
+
+  .public-home__sizes {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .public-home__steps {
+    grid-template-columns: 1fr;
+    margin-top: 32px;
+    padding-top: 0;
+    padding-left: 28px;
+  }
+
+  /* 휴대폰에서는 단계 선이 세로로 내려간다. */
+  .public-home__steps::before {
+    top: 24px;
+    right: auto;
+    bottom: 24px;
+    left: 6px;
+    width: 1px;
+    height: auto;
+    background: linear-gradient(180deg, var(--color-text-brand), color-mix(in srgb, var(--color-text-brand) 25%, transparent));
+  }
+
+  .public-home__step-dot {
+    top: 28px;
+    left: -29px;
+  }
+
+  .public-home__cta {
+    margin-bottom: 72px;
+    padding: 48px 20px;
+  }
+
+  .public-home__cta-title {
+    font-size: 24px;
+  }
+
+  .public-home__footer {
+    padding: 24px 0 40px;
   }
 }
 
 @media (min-width: 640px) and (max-width: 959px) {
-  .public-home__steps,
-  .public-home__faq {
+  .public-home__title {
+    font-size: 52px;
+  }
+
+  .public-home__steps {
     grid-template-columns: 1fr 1fr;
+    padding-top: 0;
+  }
+
+  .public-home__steps::before,
+  .public-home__step-dot {
+    display: none;
   }
 
   .public-home__sizes {
@@ -477,7 +684,7 @@ html {
   animation: public-home-tag 520ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--d) + 380ms + var(--t, 0) * 80ms) both;
 }
 
-.public-home--reveal [data-reveal].is-in .public-home__step-number {
+.public-home--reveal [data-reveal].is-in .public-home__step-dot {
   animation:
     public-home-badge 700ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--d) + 260ms) both,
     public-home-ring 900ms ease-out calc(var(--d) + 700ms);

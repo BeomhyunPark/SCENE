@@ -77,10 +77,11 @@ if (import.meta.env.MODE === "test") await preloadAllScreens();
 
 function Home() {
   return (
-    <>
+    // The landing alone is dark (#1191); every other screen keeps the light theme.
+    <div className="public-home-page" data-theme="dark">
       <PublicHeader login={false} />
       <PublicHome />
-    </>
+    </div>
   );
 }
 

@@ -15,7 +15,7 @@ describe("public shell", () => {
   it("renders the wordmark, center text, and 시작하기 on /", () => {
     renderAt("/");
 
-    const wordmark = screen.getByText("SCENE");
+    const wordmark = within(screen.getByRole("banner")).getByText("SCENE");
     expect(wordmark.tagName).toBe("SPAN");
     expect(wordmark).toHaveClass("scene-wordmark");
 
@@ -29,9 +29,13 @@ describe("public shell", () => {
     }
 
     expect(screen.queryByRole("link", { name: "로그인" })).toBeNull();
-    const start = screen.getByRole("button", { name: "시작하기" });
-    expect(start).toHaveAttribute("type", "button");
-    expect(start.closest("header")).toBeNull();
+    // One in the hero and one in the closing band (#1191), never in the header.
+    const starts = screen.getAllByRole("button", { name: "시작하기" });
+    expect(starts).toHaveLength(2);
+    for (const start of starts) {
+      expect(start).toHaveAttribute("type", "button");
+      expect(start.closest("header")).toBeNull();
+    }
 
     expect(
       screen.getByRole("heading", {
@@ -53,12 +57,18 @@ describe("public shell", () => {
     expect(document.body.textContent).not.toContain("2026년 10월 24일");
     expect(document.body.textContent).not.toContain("드림공동체");
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.queryAllByRole("button")).toHaveLength(1);
-    expect(document.querySelector("[data-theme]")).toBeNull();
+    expect(screen.queryAllByRole("button")).toHaveLength(2);
+    // Only the landing is dark (#1191): the theme sits on the landing wrapper, header included.
+    const themed = [...document.querySelectorAll("[data-theme]")];
+    expect(themed).toHaveLength(1);
+    expect(themed[0]).toHaveAttribute("data-theme", "dark");
+    expect(themed[0]).toHaveClass("public-home-page");
+    expect(themed[0].querySelector("header")).not.toBeNull();
 
     for (const [id, name] of [
       ["service", "흩어진 정보를 한곳에"],
       ["how", "행사 규모만큼 필요한 기능만"],
+      ["steps", "이렇게 시작해요"],
       ["help", "자주 묻는 질문"],
     ]) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
@@ -68,7 +78,7 @@ describe("public shell", () => {
 
   it("starts up from 시작하기 into the login card", async () => {
     renderAt("/");
-    fireEvent.click(screen.getByRole("button", { name: "시작하기" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "시작하기" })[0]);
     expect(document.querySelector(".public-home__launch")).not.toBeNull();
     expect(await screen.findByRole("heading", { name: "SCENE 시작하기" }, { timeout: 2000 })).toBeInTheDocument();
   });
