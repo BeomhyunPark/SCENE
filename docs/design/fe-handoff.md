@@ -22,6 +22,7 @@
 **CSS: use `var(--color-<path>)`.** The variable name is the token path with each `/` turned into `-`: `bg/surface` → `--color-bg-surface`, `action/primary/bg` → `--color-action-primary-bg`.
 - This is the WEB codeSyntax already set on all 91 variables, so it matches Figma Dev Mode and the 91-variable CSS that Front Lead generated (confirmed by Color Master). iOS and Android code syntax are not set.
 - Put Light on `:root` and Dark under the theme selector. Text styles use the `--scene-*` prefix (§3).
+- **Dark in use (#1191, #1192, 2026-12-14):** the landing (`/`) is always Dark (`data-theme="dark"` on its wrapper). Operator screens are Light unless the browser chose 다크 모드 in the account menu (`localStorage` `scene.operatorTheme`, `src/operatorTheme.ts`); the choice sets `data-theme` on `<html>` only under `RequireOperator` and drops it while printing. Participant screens and print stay Light. Icon SVGs drawn as `<img alt="">` are inverted in Dark by `global.css`; photos carry `data-photo` to stay as they are.
 
 **Naming:** `group/role[-state]`. None of the variables are aliases.
 **Shadow tokens** store colour and alpha only; the geometry is in the recipes below.

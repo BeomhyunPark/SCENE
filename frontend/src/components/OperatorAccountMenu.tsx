@@ -10,6 +10,8 @@ import { getMe, logout } from "../api/session";
 import { useCurrentSpace } from "../api/useCurrentSpace";
 import { clearInvitationToken } from "../invitationToken";
 import caretVertical from "../assets/event-nav/caret-vertical.svg";
+import { setOperatorTheme, useOperatorTheme } from "../operatorTheme";
+import "./Switch.css";
 import "./OperatorAccountMenu.css";
 
 /**
@@ -28,6 +30,7 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
+  const theme = useOperatorTheme();
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -156,6 +159,23 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
               })}
             </div>
           ) : null}
+          <div className="operator-account__divider" role="separator" />
+          {/* #1192: this browser's light/dark choice for the operator screens. */}
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={theme === "dark"}
+            tabIndex={-1}
+            className="operator-account__item scene-press scene-press--row scene-press--inset"
+            onClick={() => setOperatorTheme(theme === "dark" ? "light" : "dark")}
+          >
+            <span className="operator-account__item-name">다크 모드</span>
+            <span className={`scene-switch scene-switch--s operator-account__switch${theme === "dark" ? " scene-switch--on" : ""}`} aria-hidden="true">
+              <span className="scene-switch__track">
+                <span className="scene-switch__thumb" />
+              </span>
+            </span>
+          </button>
           <div className="operator-account__divider" role="separator" />
           <button
             type="button"

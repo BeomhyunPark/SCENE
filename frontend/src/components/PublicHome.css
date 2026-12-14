@@ -12,11 +12,6 @@
   background: transparent;
 }
 
-/* 머리글 심볼 이미지는 어두운 선으로 그려져 있어 다크에서 밝게 뒤집는다. */
-.public-home-page .public-header__brand img {
-  filter: invert(1) brightness(1.6);
-}
-
 .public-home {
   position: relative;
   isolation: isolate;

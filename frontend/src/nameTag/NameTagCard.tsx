@@ -55,7 +55,7 @@ function ElementView({ element, values, timetable, editing }: { element: Element
       return <TextView element={element} values={values} />;
     case "image":
       if (element.src) {
-        return <img className="ntc__img" src={element.src} alt="" style={{ objectFit: element.fit, opacity: element.opacity }} draggable={false} />;
+        return <img className="ntc__img" data-photo src={element.src} alt="" style={{ objectFit: element.fit, opacity: element.opacity }} draggable={false} />;
       }
       return editing ? <div className={`ntc__placeholder${element.role === "background" ? " ntc__placeholder--background" : ""}`}>{element.role === "background" ? "배경 이미지를 올려 주세요" : element.role === "logo" ? "로고" : "이미지"}</div> : null;
     case "line": {

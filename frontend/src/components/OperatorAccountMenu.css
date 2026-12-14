@@ -201,3 +201,9 @@
     min-height: 40px;
   }
 }
+
+/* 다크 모드 줄의 스위치 (#1192): 줄 전체가 버튼이라 스위치는 모양만 보여 준다. */
+.operator-account__switch {
+  min-height: 0;
+  pointer-events: none;
+}

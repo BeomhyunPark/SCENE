@@ -94,7 +94,7 @@ function PhotoPick({ label, photo, onPick }: { label: string; photo: { url: stri
   return (
     <label className="nta__photo">
       <span>{label}</span>
-      {photo ? <img src={photo.url} alt="" /> : <span className="nta__photo-empty">사진 고르기</span>}
+      {photo ? <img data-photo src={photo.url} alt="" /> : <span className="nta__photo-empty">사진 고르기</span>}
       <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => event.target.files?.[0] && onPick(event.target.files[0])} />
     </label>
   );

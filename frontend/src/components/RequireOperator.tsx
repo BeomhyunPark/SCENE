@@ -5,6 +5,7 @@ import { isApiError } from "../api/errors";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
+import { useApplyOperatorTheme } from "../operatorTheme";
 import { addOperatorManifest } from "../pwa/operatorPwa";
 import { OperatorShell } from "./OperatorShell";
 import { loadingTitle } from "./operatorMenu";
@@ -19,6 +20,8 @@ export function RequireOperator() {
     queryFn: getMe,
   });
 
+  // #1192: the operator's light/dark choice covers every screen under this guard, loading ones included.
+  useApplyOperatorTheme();
   const signedIn = me.isSuccess;
   // #986: only a signed-in operator screen offers the PC install.
   useEffect(() => (signedIn ? addOperatorManifest() : undefined), [signedIn]);

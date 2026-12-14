@@ -34,3 +34,11 @@ a:not([class]):focus-visible {
   outline-offset: 2px;
   border-radius: 2px;
 }
+
+/*
+ * 다크 테마의 아이콘 (#1192): 아이콘 SVG는 밝은 화면용 진한 선으로 그려진 <img>(alt="")다. 다크에서는 밝기만 뒤집고
+ * 색상(hue)은 되돌려 진한 선은 밝게, 연한 채움은 어둡게 보인다. 사진(data-photo)은 그대로 둔다.
+ */
+[data-theme="dark"] img[alt=""]:not([data-photo]) {
+  filter: invert(1) hue-rotate(180deg);
+}
