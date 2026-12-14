@@ -248,11 +248,13 @@ IP는 nginx가 넘기는 `CF-Connecting-IP`(→ `X-Forwarded-For`, `SERVER_FORWA
 |---|---|---|---|---|
 | **UptimeRobot** (HTTP 키워드 확인) | 무료 50개 | 5분 | 휴대폰 앱 푸시, 이메일, 웹훅 | **추천(주)**. 주소를 직접 확인하므로 집 정전·인터넷 장애·백엔드 장애를 모두 잡는다 |
 | **Healthchecks.io** (heartbeat) | 무료 20개 | 받는 쪽 기준 | 이메일, 앱 연동(Discord, Telegram 등) | **추천(heartbeat)**. 백업·자동 배포가 "안 돈 것"을 잡는다 |
-| GitHub Actions 예약 실행 (`.github/workflows/uptime.yml`) | 공개 저장소라 무료 | 15분, 늦거나 건너뛸 수 있음 | `SCENE_ALERT_URL` 저장소 비밀값, 실패 메일 | **보조**. 저장소에 구현했다. 5분 기준은 못 맞춘다 |
+| GitHub Actions 예약 실행 (`.github/workflows/uptime.yml`) | 공개 저장소라 무료 | 15분으로 적었지만 실제로는 하루 두 번 남짓 돈다(2026-12-06~13, 7일에 13번) | `SCENE_ALERT_URL` 저장소 비밀값, 실패 메일 | **보조**. 저장소에 구현했다. 이것만 믿으면 반나절 넘게 모를 수 있다 |
 | Cloudflare Tunnel 상태 알림 (Zero Trust → Notifications) | 무료(Zero Trust 플랜 포함) | 터널 상태가 바뀔 때 | 이메일. 웹훅은 유료 영역 조건이 있어 확인 필요 | **보조**. 터널만 보고 백엔드·DB는 못 본다 |
 | Cloudflare Health Checks | 유료 요금제 기능으로 안다 | — | — | 제외(가입 화면에서 확인) |
 
 - 추천 조합: UptimeRobot(5분) + Healthchecks.io heartbeat 2개 + `uptime.yml`(보조) + Cloudflare 터널 이메일 알림(보조).
+- **12월 안에 먼저 켤 것(약 20분):** ① UptimeRobot 모니터와 휴대폰 앱 푸시(8.4의 5) ② ntfy로 `SCENE_ALERT_URL`(8.4의 1·2·6) ③ Healthchecks.io heartbeat 2개(8.4의 3·4). ①만 켜도 "서버가 멈춰도 아무도 모른다"는 풀린다. ②·③은 배포·백업이 조용히 실패하는 것을 잡는다.
+- 2026-12-13 확인: `https://scene.greengroove.app/actuator/health`는 200, 본문 `{"groups":["liveness","readiness"],"status":"UP"}`. 8.4의 키워드 `"status":"UP"`가 그대로 맞는다. UptimeRobot 무료는 회사 사이트에도 쓸 수 있다고 자기 블로그에 적었지만(2026), 새 계정 한도가 10개라는 글도 있다. 이 일에는 모니터 1개면 된다.
 - "서버를 끄면 5분 안에 알림"은 UptimeRobot 무료의 5분 간격이라 최악의 경우 5분을 조금 넘을 수 있다. 실제로 꺼 보고 걸린 시간을 적는다(8.5). 더 빨라야 하면 1분 간격 유료 요금제를 쓴다.
 - 요금제·한도는 2026-11-19에 검색으로 확인한 것이다. 가입할 때 화면에서 다시 본다.
 
