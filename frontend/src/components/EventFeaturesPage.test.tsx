@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "../App";
 import { login } from "../api/session";
 import { createEvent, getEvent } from "../api/events";
@@ -15,55 +15,49 @@ function open(path = `/events/${localEvent.eventId}/features`) {
   );
 }
 
-const card = (name: string) => screen.getByRole("heading", { level: 3, name }).closest("li") as HTMLElement;
+/** The answers of one question: its 예·아니오 group. */
+const answers = (question: string) => screen.getByRole("group", { name: question });
+const row = (question: string) => screen.getByText(question).closest("li") as HTMLElement;
 
-describe("기능 더하기 (#1006)", () => {
-  it("lists every feature the event uses with a switch for the event OWNER", async () => {
+beforeEach(() => window.localStorage.clear());
+
+describe("기능 더하기 질문 (#1006, #1200)", () => {
+  it("asks one question per feature and shows 예 for each feature the event uses", async () => {
     await login({ userId: localUsers[0].userId });
     open();
-    expect(await screen.findByRole("heading", { name: "쓰는 기능" })).toBeInTheDocument();
-    for (const name of ["준비 업무", "조 편성", "숙소", "차량", "식수 현황", "현장 운영", "설문·회고"]) {
-      expect(within(card(name)).getByRole("switch")).toHaveAttribute("aria-checked", "true");
+    await screen.findByRole("list", { name: "기능 더하기 질문" });
+    for (const question of ["자고 오나요?", "식사를 준비하나요?", "차로 같이 이동하나요?", "조를 나누나요?", "현장에서 출석을 확인하나요?", "운영진끼리 할 일을 나누나요?", "끝나고 설문을 받나요?"]) {
+      expect(within(answers(question)).getByRole("button", { name: "예" })).toHaveAttribute("aria-pressed", "true");
     }
-    expect(screen.queryByRole("heading", { name: "더할 수 있는 기능" })).not.toBeInTheDocument();
+    expect(within(row("자고 오나요?")).getByRole("link", { name: "숙소 열기" })).toHaveAttribute("href", `/events/${localEvent.eventId}/rooms`);
   });
 
-  it("turns a feature off after saying its data stays, and back on opens it", async () => {
+  it("turns a feature off on 아니오 after asking, and back on with 예 without leaving the page", async () => {
     await login({ userId: localUsers[0].userId });
     open();
-    await screen.findByRole("heading", { name: "쓰는 기능" });
-    fireEvent.click(within(card("조 편성")).getByRole("switch"));
+    await screen.findByRole("list", { name: "기능 더하기 질문" });
+    fireEvent.click(within(answers("조를 나누나요?")).getByRole("button", { name: "아니오" }));
     const dialog = await screen.findByRole("dialog", { name: "조 편성을 끌까요?" });
-    expect(dialog).toHaveTextContent("만든 내용은 그대로 남고, 다시 켜면 돌아와요.");
     fireEvent.click(within(dialog).getByRole("button", { name: "끄기" }));
-    await screen.findByRole("heading", { name: "더할 수 있는 기능" });
+    await waitFor(() => expect(within(answers("조를 나누나요?")).getByRole("button", { name: "아니오" })).toHaveAttribute("aria-pressed", "true"));
     expect((await getEvent(localEvent.eventId)).features).not.toContain("groups");
-    expect(within(card("조 편성")).getByRole("switch")).toHaveAttribute("aria-checked", "false");
+    expect(within(row("조를 나누나요?")).queryByRole("link")).toBeNull();
 
-    fireEvent.click(within(card("조 편성")).getByRole("switch"));
-    expect(await screen.findByRole("heading", { level: 1, name: "조 편성" })).toBeInTheDocument();
+    fireEvent.click(within(answers("조를 나누나요?")).getByRole("button", { name: "예" }));
+    expect(await within(row("조를 나누나요?")).findByRole("link", { name: "조 편성 열기" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "기능 더하기" })).toBeInTheDocument();
     expect((await getEvent(localEvent.eventId)).features).toContain("groups");
   });
 
-  it("says the skeleton alone is enough when nothing is on", async () => {
-    await login({ userId: localUsers[0].userId });
-    for (const key of ["groups", "rooms", "meals", "rides", "checkin", "tasks", "wrapup"] as const) {
-      await setFeature(localEvent.eventId, key, false);
-    }
-    open();
-    expect(await screen.findByText("기본 메뉴만으로 운영하고 있어요. 필요할 때 아래에서 켜세요.")).toBeInTheDocument();
-    expect(screen.queryByText(/미완료|준비 중/)).not.toBeInTheDocument();
-  });
-
-  it("shows other operators where each feature stands without a switch", async () => {
+  it("shows other operators the answers without buttons", async () => {
     await login({ userId: localUsers[0].userId });
     await setFeature(localEvent.eventId, "rides", false);
     await login({ userId: localUsers[1].userId });
     open();
     expect(await screen.findByText("행사 Owner만 기능을 켜고 끌 수 있어요.")).toBeInTheDocument();
-    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
-    expect(within(card("차량")).getByText("꺼짐")).toBeInTheDocument();
-    expect(within(card("숙소")).getByText("켜짐")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "예" })).not.toBeInTheDocument();
+    expect(within(row("차로 같이 이동하나요?")).getByText("아니오")).toBeInTheDocument();
+    expect(within(row("자고 오나요?")).getByText("예")).toBeInTheDocument();
   });
 
   it("opens from the old 다른 기능 시작 address", async () => {
@@ -73,38 +67,21 @@ describe("기능 더하기 (#1006)", () => {
   });
 });
 
-describe("새 행사는 준비 업무만 켠 채 시작하고 유형별로 추천한다 (#1007, DEC-127)", () => {
-  it("suggests a retreat's usual features, all off, and turns them on together", async () => {
+describe("새 행사는 준비 업무만 켠 채 시작한다 (#1007, DEC-127)", () => {
+  it("leaves every question but 할 일 unanswered, and 아니오 on an off feature is only remembered", async () => {
     await login({ userId: localUsers[0].userId });
     const created = await createEvent(localSpace.spaceId, { name: "겨울 수련회", eventType: "RETREAT" });
     expect(created.features).toEqual(["tasks"]);
     open(`/events/${created.eventId}/features`);
-    const suggested = (await screen.findByRole("heading", { name: "수련회에 추천해요" })).closest("section") as HTMLElement;
-    await screen.findByRole("button", { name: "추천 기능 모두 켜기" });
-    for (const name of ["조 편성", "숙소", "식수 현황", "현장 운영"]) {
-      expect(within(suggested).getByRole("heading", { level: 3, name })).toBeInTheDocument();
-      expect(within(card(name)).getByText("추천")).toBeInTheDocument();
-      expect(within(card(name)).getByRole("switch")).toHaveAttribute("aria-checked", "false");
-    }
-    expect(screen.getByRole("heading", { name: "그 밖의 기능" })).toBeInTheDocument();
-    expect(within(card("차량")).queryByText("추천")).not.toBeInTheDocument();
+    await screen.findByRole("list", { name: "기능 더하기 질문" });
+    expect(screen.getAllByRole("button", { pressed: true })).toHaveLength(1);
+    expect(within(answers("운영진끼리 할 일을 나누나요?")).getByRole("button", { name: "예" })).toHaveAttribute("aria-pressed", "true");
 
-    fireEvent.click(screen.getByRole("button", { name: "추천 기능 모두 켜기" }));
-    await waitFor(() => expect(screen.getAllByRole("switch", { checked: true })).toHaveLength(5));
-    expect((await getEvent(created.eventId)).features).toEqual(["groups", "rooms", "meals", "checkin", "tasks"]);
-    expect(screen.queryByRole("heading", { name: "수련회에 추천해요" })).not.toBeInTheDocument();
-  });
+    fireEvent.click(within(answers("차로 같이 이동하나요?")).getByRole("button", { name: "아니오" }));
+    expect(within(answers("차로 같이 이동하나요?")).getByRole("button", { name: "아니오" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("dialog")).toBeNull();
 
-  it.each([
-    ["VISION_TRIP", "여름 비전트립"],
-    ["CAMP", "겨울 캠프"],
-  ] as const)("suggests nothing for %s and leaves every feature but 준비 업무 to add", async (eventType, name) => {
-    await login({ userId: localUsers[0].userId });
-    const created = await createEvent(localSpace.spaceId, { name, eventType });
-    open(`/events/${created.eventId}/features`);
-    expect(await screen.findByRole("heading", { name: "더할 수 있는 기능" })).toBeInTheDocument();
-    expect(screen.queryByText("추천")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("switch", { checked: true })).toHaveLength(1);
-    expect(within(card("준비 업무")).getByRole("switch")).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(within(answers("자고 오나요?")).getByRole("button", { name: "예" }));
+    await waitFor(async () => expect((await getEvent(created.eventId)).features).toEqual(["rooms", "tasks"]));
   });
 });

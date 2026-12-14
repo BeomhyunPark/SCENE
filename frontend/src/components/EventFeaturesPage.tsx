@@ -1,26 +1,23 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { isApiError } from "../api/errors";
-import { enabledFeatures, recommendedFeatures, setFeature, type EventFeature } from "../api/eventFeatures";
-import { eventTypeLabel } from "../api/eventTypes";
+import { enabledFeatures, setFeature, type EventFeature } from "../api/eventFeatures";
 import type { EventDetail } from "../api/events";
 import { queryKeys } from "../api/queryKeys";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EVENT_FEATURE_CATALOG, featureLabel } from "./eventFeatureCatalog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
-import { Switch } from "./Switch";
-import { Button } from "./Button";
+import { ChoiceChips } from "./ChoiceChips";
 import { sentenceLines } from "./sentenceLines";
 import { useEventOwner } from "./useEventOwner";
 import "./EventFeaturesPage.css";
 
 /**
- * 기능 더하기 (#1006, once 다른 기능 시작 #266, Figma A02 310:25482): an event starts with its skeleton
- * menus and the event OWNER turns on what it needs. Turning on opens the feature; turning off asks first and
- * only hides it, its data stays (#1003). Other operators read. A new event starts with every feature off;
- * the features its type usually needs come first, marked 추천, and can be turned on together (#1007).
+ * 기능 더하기 (#1006, Figma A02 310:25482), asked as yes/no questions (#1200): one question per feature.
+ * 예 turns it on and leaves a link to it; 아니오 on a feature that is on asks first and only hides it, its data
+ * stays (#1003). Only the event OWNER answers; other operators read. No lines explain the page.
  */
 export function EventFeaturesPage() {
   const { eventId = "" } = useParams();
@@ -32,11 +29,34 @@ export function EventFeaturesPage() {
 }
 
 type Feature = (typeof EVENT_FEATURE_CATALOG)[number];
+type Answer = "yes" | "no";
+const ANSWERS: { value: Answer; label: string }[] = [
+  { value: "yes", label: "예" },
+  { value: "no", label: "아니오" },
+];
+
+const declinedKey = (eventId: string) => `scene.features.declined.${eventId}`;
+
+function readDeclined(eventId: string): Set<EventFeature> {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(declinedKey(eventId)) ?? "[]") as unknown;
+    return new Set(Array.isArray(stored) ? (stored as EventFeature[]) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveDeclined(eventId: string, keys: Set<EventFeature>) {
+  try {
+    window.localStorage.setItem(declinedKey(eventId), JSON.stringify([...keys]));
+  } catch {
+    // A private window may refuse storage: the answer then lasts until the page closes.
+  }
+}
 
 function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
   const eventId = event.eventId;
   const eventHref = `/events/${eventId}`;
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const owner = useEventOwner(eventId);
   const [pending, setPending] = useState<EventFeature | null>(null);
@@ -54,7 +74,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
       // The menu follows the event's features (#1005): it changes as soon as the answer comes back.
       queryClient.setQueryData<EventDetail>(queryKeys.event(eventId), (old) => (old ? { ...old, features } : old));
       void queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) });
-      if (on) navigate(`${eventHref}/${feature.path}`);
+      if (!on) decline(feature.key);
     } catch (caught) {
       setError(failure(caught));
     } finally {
@@ -63,57 +83,56 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
     }
   }
 
-  async function turnOnAll(keys: readonly EventFeature[]) {
-    setError("");
-    try {
-      for (const key of keys) {
-        setPending(key);
-        const { features } = await setFeature(eventId, key, true);
-        queryClient.setQueryData<EventDetail>(queryKeys.event(eventId), (old) => (old ? { ...old, features } : old));
-      }
-      void queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) });
-    } catch (caught) {
-      setError(failure(caught));
-    } finally {
-      setPending(null);
-    }
+  // 아니오 answers live in this browser only: "off" alone cannot tell 아니오 from not asked yet.
+  const [declined, setDeclined] = useState<Set<EventFeature>>(() => readDeclined(eventId));
+  function decline(key: EventFeature) {
+    const next = new Set(declined).add(key);
+    setDeclined(next);
+    saveDeclined(eventId, next);
   }
 
   const on = enabledFeatures(event);
-  const recommended = new Set(recommendedFeatures(event.eventType));
-  const using = EVENT_FEATURE_CATALOG.filter((feature) => on.has(feature.key));
-  const suggested = EVENT_FEATURE_CATALOG.filter((feature) => !on.has(feature.key) && recommended.has(feature.key));
-  const more = EVENT_FEATURE_CATALOG.filter((feature) => !on.has(feature.key) && !recommended.has(feature.key));
-  const typeLabel = eventTypeLabel(event.eventType);
 
-  function card(feature: Feature) {
+  function answer(feature: Feature, yes: boolean) {
+    if (yes) {
+      if (declined.has(feature.key)) {
+        const next = new Set(declined);
+        next.delete(feature.key);
+        setDeclined(next);
+        saveDeclined(eventId, next);
+      }
+      if (!on.has(feature.key)) void change(feature, true);
+      return;
+    }
+    if (on.has(feature.key)) setConfirmOff(feature);
+    else decline(feature.key);
+  }
+
+  function row(feature: Feature) {
     const enabled = on.has(feature.key);
-    const titleId = `event-feature-${feature.key}`;
+    const value: Answer | null = enabled ? "yes" : declined.has(feature.key) ? "no" : null;
+    const questionId = `event-feature-${feature.key}`;
     return (
-      <li key={feature.key} className={`event-features__card${enabled ? " event-features__card--on" : ""}`}>
-        <div className="event-features__copy">
-          {!enabled && recommended.has(feature.key) ? <span className="event-features__tag">추천</span> : null}
-          <h3 id={titleId} className="event-features__name">
-            {featureLabel(feature.key)}
-          </h3>
-          <p className="event-features__does">{feature.does}</p>
-          <p className="event-features__participants">{feature.participants}</p>
-        </div>
-        <div className="event-features__side">
+      <li key={feature.key} className={`event-features__row${enabled ? " event-features__row--on" : ""}`}>
+        <p id={questionId} className="event-features__question">
+          {feature.question}
+        </p>
+        <div className="event-features__answer">
           {canChange ? (
-            <Switch
-              aria-labelledby={titleId}
-              checked={enabled}
-              pending={pending === feature.key}
-              disabled={pending !== null && pending !== feature.key}
-              onChange={(next) => (next ? void change(feature, true) : setConfirmOff(feature))}
+            <ChoiceChips<Answer>
+              aria-labelledby={questionId}
+              options={ANSWERS}
+              value={value}
+              onChange={(next) => {
+                if (pending === null) answer(feature, next === "yes");
+              }}
             />
           ) : (
-            <span className="event-features__state">{enabled ? "켜짐" : "꺼짐"}</span>
+            <span className="event-features__state">{enabled ? "예" : "아니오"}</span>
           )}
           {enabled ? (
             <Link className="event-features__open scene-press scene-press--text" to={`${eventHref}/${feature.path}`}>
-              열기
+              {featureLabel(feature.key)} 열기
             </Link>
           ) : null}
         </div>
@@ -124,10 +143,6 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
   return (
     <OperatorShell title="기능 더하기" spaceName={spaceName} eventName={event.name} eventHref={eventHref} framed>
       <div className="event-features">
-        <section className="event-features__intro">
-          <h2>필요한 기능만 켜서 쓰세요</h2>
-          <p>{sentenceLines("켜면 메뉴에 바로 생겨요. 꺼도 만든 내용은 지워지지 않고, 다시 켜면 그대로 돌아와요.")}</p>
-        </section>
         {!owner.isPending && !owner.isError && !owner.isOwner ? (
           <p className="event-features__note">행사 Owner만 기능을 켜고 끌 수 있어요.</p>
         ) : null}
@@ -137,50 +152,9 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
             {sentenceLines(error)}
           </p>
         ) : null}
-        <>
-            <section className="event-features__group" aria-labelledby="event-features-using">
-              <h2 id="event-features-using" className="event-features__group-title">
-                쓰는 기능
-              </h2>
-              {using.length > 0 ? (
-                <ul className="event-features__list">{using.map(card)}</ul>
-              ) : (
-                <p className="event-features__empty">{sentenceLines("기본 메뉴만으로 운영하고 있어요. 필요할 때 아래에서 켜세요.")}</p>
-              )}
-            </section>
-            {suggested.length > 0 ? (
-              <section className="event-features__group" aria-labelledby="event-features-suggested">
-                <div className="event-features__group-head">
-                  <div>
-                    <h2 id="event-features-suggested" className="event-features__group-title">
-                      {typeLabel ? `${typeLabel}에 추천해요` : "추천 기능"}
-                    </h2>
-                    <p className="event-features__group-note">{sentenceLines("이런 행사에서 많이 켜는 기능이에요. 필요한 것만 골라 켜세요.")}</p>
-                  </div>
-                  {canChange && suggested.length > 1 ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size={40}
-                      disabled={pending !== null}
-                      onClick={() => void turnOnAll(suggested.map((feature) => feature.key))}
-                    >
-                      추천 기능 모두 켜기
-                    </Button>
-                  ) : null}
-                </div>
-                <ul className="event-features__list">{suggested.map(card)}</ul>
-              </section>
-            ) : null}
-            {more.length > 0 ? (
-              <section className="event-features__group" aria-labelledby="event-features-more">
-                <h2 id="event-features-more" className="event-features__group-title">
-                  {suggested.length > 0 ? "그 밖의 기능" : "더할 수 있는 기능"}
-                </h2>
-                <ul className="event-features__list">{more.map(card)}</ul>
-              </section>
-            ) : null}
-        </>
+        <ul className="event-features__questions" aria-label="기능 더하기 질문">
+          {EVENT_FEATURE_CATALOG.map(row)}
+        </ul>
       </div>
       {confirmOff ? (
         <ConfirmDialog

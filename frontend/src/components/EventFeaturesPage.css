@@ -9,29 +9,7 @@
   word-break: keep-all;
 }
 
-/* Figma A02 "이번 행사에서 무엇을 해야 하나요?" band: one subtle box on top. */
-.event-features__intro {
-  padding: 20px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 8px;
-  background: var(--color-bg-subtle);
-}
-
-.event-features__intro h2 {
-  margin: 0;
-  font: var(--scene-heading-s);
-  letter-spacing: 0;
-}
-
-.event-features__intro p {
-  margin: 6px 0 0;
-  color: var(--color-text-secondary);
-  font: var(--scene-body-m);
-  letter-spacing: 0;
-}
-
-.event-features__note,
-.event-features__empty {
+.event-features__note {
   margin: 0;
   color: var(--color-text-secondary);
   font: var(--scene-body-m);
@@ -43,97 +21,42 @@
   font: var(--scene-body-m);
 }
 
-.event-features__group {
+/* #1200: one yes/no question per feature. */
+.event-features__questions {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.event-features__group-title {
-  margin: 0;
-  font: var(--scene-heading-s);
-  letter-spacing: 0;
-}
-
-.event-features__group-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px 16px;
-}
-
-.event-features__group-note {
-  margin: 4px 0 0;
-  color: var(--color-text-secondary);
-  font: var(--scene-body-s);
-  letter-spacing: 0;
-}
-
-/* Figma A02 card chip ("시작"·"선택"): a small subtle label above the name. */
-.event-features__tag {
-  align-self: flex-start;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: var(--color-bg-brand-subtle);
-  color: var(--color-text-brand);
-  font: var(--scene-label-s);
-  letter-spacing: 0;
-}
-
-.event-features__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
   margin: 0;
   padding: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-default);
   list-style: none;
 }
 
-.event-features__card {
+.event-features__row {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  box-sizing: border-box;
-  padding: 18px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 4px;
-  background: var(--color-bg-surface);
+  gap: 12px 16px;
+  padding: 16px 20px;
 }
 
-.event-features__copy {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
+.event-features__row + .event-features__row {
+  border-top: 1px solid var(--color-border-default);
 }
 
-.event-features__name {
+.event-features__question {
   margin: 0;
   font: var(--scene-body-l-strong);
   letter-spacing: 0;
 }
 
-.event-features__does {
-  margin: 0;
-  font: var(--scene-body-m);
-  letter-spacing: 0;
-}
-
-.event-features__participants {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font: var(--scene-body-s);
-  letter-spacing: 0;
-}
-
-.event-features__side {
+.event-features__answer {
   display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
 }
 
 .event-features__state {
@@ -157,7 +80,8 @@
     padding: 20px 16px 24px;
   }
 
-  .event-features__list {
-    grid-template-columns: 1fr;
+  .event-features__row {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
