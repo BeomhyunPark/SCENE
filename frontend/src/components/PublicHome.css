@@ -1,7 +1,7 @@
 /* 랜딩만 다크 토큰을 쓴다 (#1191). App의 .public-home-page가 data-theme="dark"를 건다. */
 .public-home-page {
   min-height: 100vh;
-  background: #071012;
+  background: var(--color-bg-canvas);
   color: var(--color-text-primary);
 }
 

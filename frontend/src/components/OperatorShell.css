@@ -635,3 +635,20 @@ a.operator-shell__item {
   top: 4px;
   left: calc(50% + 4px);
 }
+
+/*
+ * 다크 모드 (#1192 후속, 사용자 시안): 사이드바·머리글은 캔버스와 같은 깊은 바탕에 선으로만 나누고,
+ * 화면 오른쪽 위에서 은은한 청록 빛이 번진다. 밝게 모드는 그대로다.
+ */
+[data-theme="dark"] .operator-shell__sidebar,
+[data-theme="dark"] .operator-shell__header {
+  background: var(--color-bg-canvas);
+}
+
+[data-theme="dark"] .operator-shell {
+  background:
+    radial-gradient(900px 520px at 88% -8%, color-mix(in srgb, var(--color-accent) 10%, transparent), transparent 70%),
+    radial-gradient(700px 480px at 30% 110%, color-mix(in srgb, var(--color-accent) 5%, transparent), transparent 70%),
+    var(--color-bg-canvas);
+  background-attachment: fixed;
+}

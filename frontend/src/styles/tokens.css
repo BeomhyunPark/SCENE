@@ -167,12 +167,13 @@
 }
 
 [data-theme="dark"] {
-  --color-bg-canvas: #0e1416;
-  --color-bg-surface: #182226;
-  --color-bg-subtle: #232e31;
+  /* 다크 배경·표면·기본 테두리 (#1192 후속, 2026-12-14 사용자 시안): 더 깊은 청록 검정. */
+  --color-bg-canvas: #051116;
+  --color-bg-surface: #0e1a1f;
+  --color-bg-subtle: #16242a;
   --color-bg-brand-subtle: #123a41;
   --color-bg-raised: #2e393c;
-  --color-bg-hover-row: #2c383c;
+  --color-bg-hover-row: #1c2b30;
   --color-bg-selected: #123a41;
 
   --color-text-primary: #e6eeef;
@@ -183,13 +184,13 @@
   --color-text-on-accent: #05252b;
   --color-text-on-danger: #2a0907;
 
-  --color-border-default: #374246;
+  --color-border-default: #263035;
   --color-border-control: #7a8d92;
   --color-border-strong: #71858a;
   --color-border-selected: #4db3c3;
   --color-border-raised: #4e5d62;
   --color-border-hover-row: #4e5d62;
-  /* 다크: 테두리는 표면(#182226)·기본 테두리(#374246)보다 밝은 청록 회색으로 구분되게, 그림자는 검정 계열. */
+  /* 다크: 테두리는 표면(#0e1a1f)·기본 테두리(#263035)보다 밝은 청록 회색으로 구분되게, 그림자는 검정 계열. */
   --color-border-button: #3f6168;
   --color-bg-button-hover: #1e3338;
   --color-border-button-danger: #7a3530;
