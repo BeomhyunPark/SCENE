@@ -22,7 +22,7 @@
 **CSS: use `var(--color-<path>)`.** The variable name is the token path with each `/` turned into `-`: `bg/surface` → `--color-bg-surface`, `action/primary/bg` → `--color-action-primary-bg`.
 - This is the WEB codeSyntax already set on all 91 variables, so it matches Figma Dev Mode and the 91-variable CSS that Front Lead generated (confirmed by Color Master). iOS and Android code syntax are not set.
 - Put Light on `:root` and Dark under the theme selector. Text styles use the `--scene-*` prefix (§3).
-- **Dark in use (#1191, #1192, 2026-12-14):** the landing (`/`) is always Dark (`data-theme="dark"` on its wrapper). Operator screens are Light unless the browser chose 다크 모드 in the account menu (`localStorage` `scene.operatorTheme`, `src/operatorTheme.ts`); the choice sets `data-theme` on `<html>` only under `RequireOperator` and drops it while printing. Participant screens and print stay Light. Icon SVGs drawn as `<img alt="">` are inverted in Dark by `global.css`; photos carry `data-photo` to stay as they are.
+- **Dark in use (#1191, #1192, 2026-12-14):** the landing (`/`) is always Dark (`data-theme="dark"` on its wrapper). Operator screens are Light unless the browser chose 다크 모드 in the account menu (`localStorage` `scene.operatorTheme`, `src/operatorTheme.ts`); the choice sets `data-theme` on `<html>` only under `RequireOperator` and drops it while printing. Participant screens and print stay Light. **Dark values deepened (2026-12-14, 사용자 시안):** `bg/canvas`, `bg/surface`, `bg/subtle`, `bg/hover-row` and `border/default` moved to the values in the tables above; Figma SCENE Color v2 Dark mode still has the earlier values until it is updated. Icon SVGs drawn as `<img alt="">` are inverted in Dark by `global.css`; photos carry `data-photo` to stay as they are.
 
 **Naming:** `group/role[-state]`. None of the variables are aliases.
 **Shadow tokens** store colour and alpha only; the geometry is in the recipes below.
@@ -32,12 +32,12 @@
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `bg/canvas` | #F4F7F8 | #0E1416 | Page / app background only |
-| `bg/surface` | #FFFFFF | #182226 | Cards, panels, anything on the canvas |
-| `bg/subtle` | #EDF2F3 | #232E31 | Elements on a surface |
+| `bg/canvas` | #F4F7F8 | #051116 | Page / app background only |
+| `bg/surface` | #FFFFFF | #0E1A1F | Cards, panels, anything on the canvas |
+| `bg/subtle` | #EDF2F3 | #16242A | Elements on a surface |
 | `bg/brand-subtle` | #E4F1F3 | #123A41 | Neutral brand tint, feedback banners |
 | `bg/raised` | #FFFFFF | #2E393C | Raised layers |
-| `bg/hover-row` | #F4F7F8 | #2C383C | Row hover |
+| `bg/hover-row` | #F4F7F8 | #1C2B30 | Row hover |
 | `bg/selected` | #D6ECEF | #123A41 | Selected item, active sidebar item |
 
 **Text `text/*`** (SF TF)
@@ -53,7 +53,7 @@
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `border/default` | #DAE2E4 | #374246 | Hairlines, card borders, **read-only** fields (also SF, for 1px dividers) |
+| `border/default` | #DAE2E4 | #263035 | Hairlines, card borders, **read-only** fields (also SF, for 1px dividers) |
 | `border/control` | #6F8185 | #7A8D92 | No longer used by any component (2026-12-10, #913). Kept as a token. |
 | `border/field` | #C9D3D6 | #4D5D61 | Resting outline of text inputs, textareas, selects, steppers and chips (2026-12-10, #913) |
 | `border/field-hover` | #9FB0B4 | #71858A | Hover outline of selects; resting outline of unchecked checkbox and radio and the off switch track, whose border is their only edge (2026-12-10, #913) |
@@ -104,8 +104,8 @@ Extras: `danger-hover` #951D13 / #FFA59C, `danger-pressed` #77170F / #F2766A, `w
 
 | State | bg | border | text |
 |---|---|---|---|
-| default | #FFFFFF / #182226 | #6F8185 / #7A8D92 | #4A5B5F / #A9B8BB |
-| hover | #EDF2F3 / #2C383C | #6F8185 / #71858A | #132125 / #E6EEEF |
+| default | #FFFFFF / #0E1A1F | #6F8185 / #7A8D92 | #4A5B5F / #A9B8BB |
+| hover | #EDF2F3 / #1C2B30 | #6F8185 / #71858A | #132125 / #E6EEEF |
 | selected | #E4F1F3 / #123A41 | #0E6A7A / #4DB3C3 | #0B5866 / #6CC4D2 |
 
 **D04 board families** (Light / Dark)
@@ -220,7 +220,7 @@ There are no `raised-md` or `shadow/overlay` tokens.
 - **Spreadsheet toolbar** tools are 28 with radius 8 like other dense controls.
 - **Chips** keep radius 999; `chip/default-border` = `border/field` values, `chip/hover-border` = `accent`.
 - **Tool bundle (`ButtonGroup`)** on the 참가 현황 toolbar only: see `docs/design/button-icons.md`.
-- Tokens (light / dark): `border/button` #B7D3D8 / #3F6168, `bg/button-hover` #F1F8F9 / #1E3338, `border/button-danger` #F0B8B2 / #7A3530, `border/field` #C9D3D6 / #4D5D61, `border/field-hover` #9FB0B4 / #71858A, `shadow/button` 14 106 122 @10% / black 30%, `shadow/button-primary` 8 70 82 @35% / black 45%, `shadow/button-danger` 11 26 30 @6% / black 30%. `border/field*` and `shadow/*` are code names not yet in Figma. In dark the teal-tinted shadows would vanish on the dark canvas, so the three shadows use black at 30–45% like the other dark shadow tokens. Dark borders are lighter than `border/default` (#374246) so the outline stays visible on `bg/surface`.
+- Tokens (light / dark): `border/button` #B7D3D8 / #3F6168, `bg/button-hover` #F1F8F9 / #1E3338, `border/button-danger` #F0B8B2 / #7A3530, `border/field` #C9D3D6 / #4D5D61, `border/field-hover` #9FB0B4 / #71858A, `shadow/button` 14 106 122 @10% / black 30%, `shadow/button-primary` 8 70 82 @35% / black 45%, `shadow/button-danger` 11 26 30 @6% / black 30%. `border/field*` and `shadow/*` are code names not yet in Figma. In dark the teal-tinted shadows would vanish on the dark canvas, so the three shadows use black at 30–45% like the other dark shadow tokens. Dark borders are lighter than `border/default` (#263035) so the outline stays visible on `bg/surface`.
 
 The Secondary and Danger Outline rows in the table below are the earlier master; the code and the 2026-12-10 master follow the list above.
 

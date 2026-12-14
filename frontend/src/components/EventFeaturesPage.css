@@ -161,3 +161,9 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* 다크 모드 (#1192 후속): 안내 띠에 은은한 청록 빛. */
+[data-theme="dark"] .event-features__intro {
+  border-color: color-mix(in srgb, var(--color-accent) 26%, var(--color-border-default));
+  background: linear-gradient(110deg, var(--color-bg-surface) 45%, color-mix(in srgb, var(--color-accent) 16%, var(--color-bg-surface)));
+}
