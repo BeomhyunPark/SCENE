@@ -1,5 +1,6 @@
 import { turnOperatorPushOff } from "../pwa/operatorPush";
 import { apiRequest } from "./client";
+import { clearSignedIn } from "./signedInHint";
 
 export type OperatorSession = {
   userId: string;
@@ -21,6 +22,18 @@ export function getMe(): Promise<OperatorSession> {
 
 /** Push on this browser stops first (#1214), waited for at most 2 seconds, so the next person gets none. */
 export async function logout(): Promise<void> {
+  clearSignedIn();
   await Promise.race([turnOperatorPushOff().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 2000))]);
   return apiRequest<void>("/api/v1/operator/auth/logout", { method: "POST" });
+}
+
+/** For the landing and /login: true while the session is alive; a dead one also forgets the mark. */
+export function sessionAlive(): Promise<boolean> {
+  return getMe().then(
+    () => true,
+    () => {
+      clearSignedIn();
+      return false;
+    },
+  );
 }

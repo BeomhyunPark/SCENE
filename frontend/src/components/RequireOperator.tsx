@@ -5,6 +5,7 @@ import { isApiError } from "../api/errors";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
+import { clearSignedIn, markSignedIn } from "../api/signedInHint";
 import { useApplyOperatorTheme } from "../operatorTheme";
 import { addOperatorManifest } from "../pwa/operatorPwa";
 import { OperatorShell } from "./OperatorShell";
@@ -25,11 +26,17 @@ export function RequireOperator() {
   const signedIn = me.isSuccess;
   // #986: only a signed-in operator screen offers the PC install.
   useEffect(() => (signedIn ? addOperatorManifest() : undefined), [signedIn]);
+  const signedOut = isApiError(me.error) && me.error.status === 401;
+  // The landing and /login send a browser with this mark straight in.
+  useEffect(() => {
+    if (signedIn) markSignedIn();
+    else if (signedOut) clearSignedIn();
+  }, [signedIn, signedOut]);
 
   if (me.isPending) {
     return <OperatorStatus busy message="불러오는 중이에요." />;
   }
-  if (isApiError(me.error) && me.error.status === 401) {
+  if (signedOut) {
     const next = `${location.pathname}${location.search}`;
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
   }
