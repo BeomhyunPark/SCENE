@@ -199,7 +199,7 @@ class TaskSuggestHttpIT {
 
     suggest(w.owner).andExpect(status().isOk());
 
-    assertThat(model.requests.getFirst().lastRetrospective()).isEqualTo("방이 모자랐다. 문의 [연락처1]");
+    assertThat(model.requests.getFirst().lastRetrospective()).isEqualTo("방이 모자랐다. 문의 [연락처2]");
   }
 
   @Test
