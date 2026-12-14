@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Navigate, Route, createRoutesFromChildren, matchRoutes, useLocation, useRoutes, type RouteObject } from "react-router";
 import { createQueryClient } from "./api/queryClient";
+import { GlassFilter } from "./components/GlassFilter";
 import { MockBanner } from "./components/MockBanner";
 import { OperatorStatus, RequireOperator } from "./components/RequireOperator";
 import { ParticipantFrame } from "./components/ParticipantFrame";
@@ -151,6 +152,7 @@ export function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <GlassFilter />
       <MockBanner />
       <AppRoutes routes={routes} />
     </QueryClientProvider>
