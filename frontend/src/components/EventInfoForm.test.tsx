@@ -8,6 +8,7 @@ import { login } from "../api/session";
 import { localSpace, localUsers } from "../mocks/fixtures/seed";
 import { markSubmitted } from "../mocks/formStore";
 import { eventById } from "../mocks/operatorStore";
+import { eventOverviews } from "../mocks/handlers/eventOverview";
 
 function pick(id: string, value: string) {
   fireEvent.change(document.getElementById(`${id}-picker`)!, { target: { value } });
@@ -43,5 +44,29 @@ describe("행사 정보: 처음 정하는 기간 (#907)", () => {
     expect(screen.getByLabelText("종료일")).toBeDisabled();
     expect(document.getElementById("event-info-end-picker")).toBeNull();
     expect(eventById(eventId)?.endDate).toBe("2027-03-07");
+  });
+});
+
+describe("행사 정보: 목적·대상·예산 (#1208)", () => {
+  it("shows what was saved and saves a change with the same 저장", async () => {
+    await login({ userId: localUsers[0].userId });
+    const event = await createEvent(localSpace.spaceId, { name: "개요 행사" });
+    eventOverviews.set(event.eventId, { purpose: "새가족 정착", audience: null, budgetWon: 3_000_000 });
+    render(
+      <MemoryRouter initialEntries={[`/events/${event.eventId}/settings`]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    const budget = await screen.findByRole("textbox", { name: "예산" }, { timeout: 4000 });
+    expect(await screen.findByDisplayValue("새가족 정착")).toBeInTheDocument();
+    expect(budget).toHaveValue("300");
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+
+    fireEvent.change(screen.getByRole("textbox", { name: "대상" }), { target: { value: "청년부" } });
+    fireEvent.change(budget, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("저장했어요.");
+    expect(eventOverviews.get(event.eventId)).toEqual({ purpose: "새가족 정착", audience: "청년부", budgetWon: null });
   });
 });

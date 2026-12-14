@@ -65,6 +65,7 @@ final class EventPurge {
           "event_entry_codes",
           "event_lifecycle_transitions",
           "event_participant_settings",
+          "event_overviews",
           "event_features",
           "event_privacy_cleanups",
           "event_retrospectives",

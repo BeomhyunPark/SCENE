@@ -33,6 +33,7 @@ class AnthropicTaskSuggestModel implements TaskSuggestModel {
       지킬 것
       - 최대 10개. 행사 종류·기간·장소에 실제로 필요한 일만 고른다. 억지로 채우지 않는다.
       - 이미 있는 업무와 같거나 거의 같은 일은 제안하지 않는다.
+      - 목적·대상·예산이 있으면 거기에 맞춘다. 예산이 적으면 비용을 줄이는 일을, 대상에 맞는 안내·안전 업무를 넣는다.
       - 지난 회고에서 아쉬웠던 점, 다음에 바꾸자고 한 점이 있으면 그것을 막는 업무를 먼저 넣는다. 회고 속 사람 이름은 쓰지 않는다.
       - title은 짧은 명사구(예: "차량 배차", "회비 안내"), 30자 안팎. 날짜·금액·사람 이름·연락처를 지어내지 않는다.
       - checklist는 그 업무의 확인할 일 2~5개. 각각 짧은 한 줄.
@@ -113,6 +114,15 @@ class AnthropicTaskSuggestModel implements TaskSuggestModel {
     text.append("\n기간: ").append(request.period());
     text.append("\n시기: ").append(request.timing());
     text.append("\n장소: ").append(request.place().isEmpty() ? "미정" : request.place());
+    if (!request.purpose().isEmpty()) {
+      text.append("\n목적: ").append(request.purpose());
+    }
+    if (!request.audience().isEmpty()) {
+      text.append("\n대상: ").append(request.audience());
+    }
+    if (!request.budget().isEmpty()) {
+      text.append("\n예산: ").append(request.budget());
+    }
     text.append("\n이미 있는 업무:");
     if (request.existingTitles().isEmpty()) {
       text.append(" 없음");

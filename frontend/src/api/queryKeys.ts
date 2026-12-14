@@ -22,6 +22,8 @@ export const queryKeys = {
   /** 지금 할 일 (DEC-122): under the event, so a feature change (which invalidates the event) reads it again. */
   nextSteps: (eventId: string) => ["events", eventId, "next-steps"] as const,
   taskSuggest: ["task-suggest"] as const,
+  /** 행사 개요 (#1208): purpose, audience, budget. */
+  eventOverview: (eventId: string) => ["events", eventId, "overview"] as const,
   retrospective: (eventId: string) => ["events", eventId, "retrospective"] as const,
   /** 개인정보 삭제 state of an ended event (DEC-113). */
   privacyCleanup: (eventId: string) => ["events", eventId, "privacy-cleanup"] as const,

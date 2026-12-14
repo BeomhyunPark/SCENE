@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.overview.mapper.EventOverviewMapper">
+
+  <select id="find" resultType="app.scene.event.overview.EventOverview">
+    SELECT purpose, audience, budget_won
+    FROM event_overviews
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <insert id="upsert">
+    INSERT INTO event_overviews (event_id, space_id, purpose, audience, budget_won, updated_by,
+                                 updated_at)
+    VALUES (#{eventId}, #{spaceId}, #{purpose}, #{audience}, #{budgetWon}, #{updatedBy},
+            #{updatedAt})
+    ON CONFLICT (event_id) DO UPDATE
+    SET purpose = EXCLUDED.purpose, audience = EXCLUDED.audience,
+        budget_won = EXCLUDED.budget_won, updated_by = EXCLUDED.updated_by,
+        updated_at = EXCLUDED.updated_at
+  </insert>
+
+</mapper>

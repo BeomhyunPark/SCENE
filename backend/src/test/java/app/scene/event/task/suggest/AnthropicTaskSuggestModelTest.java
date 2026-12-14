@@ -14,7 +14,7 @@ class AnthropicTaskSuggestModelTest {
   void oneStructuredRequestWithEventFactsOnly() {
     TaskSuggestModel.Request request =
         new TaskSuggestModel.Request(
-            "수련회", "2일간", "행사 시작까지 30일 남음", "가평 수양관", List.of("차량 배차"), "");
+            "수련회", "2일간", "행사 시작까지 30일 남음", "가평 수양관", List.of("차량 배차"), "", "", "", "");
     MessageCreateParams params =
         AnthropicTaskSuggestModel.params("claude-opus-5-5", request).rawParams();
 
@@ -33,14 +33,40 @@ class AnthropicTaskSuggestModelTest {
         .contains("30일 남음")
         .contains("가평 수양관")
         .contains("- 차량 배차")
-        .doesNotContain("last_retrospective");
+        .doesNotContain("last_retrospective")
+        .doesNotContain("목적:")
+        .doesNotContain("예산:");
+  }
+
+  @Test
+  void theOverviewGoesOutWhenGiven() {
+    TaskSuggestModel.Request request =
+        new TaskSuggestModel.Request(
+            "수련회", "3일간", "행사 시작까지 70일 남음", "", List.of(), "", "청년부 결속", "청년 40명", "약 300만 원");
+    String sent =
+        AnthropicTaskSuggestModel.params("claude-opus-5-5", request)
+            .rawParams()
+            .messages()
+            .getFirst()
+            .toString();
+    assertThat(sent).contains("목적: 청년부 결속").contains("대상: 청년 40명").contains("예산: 약 300만 원");
+  }
+
+  @Test
+  void aBudgetGoesOutAsARoughSize() {
+    assertThat(TaskSuggest.budgetWords(null)).isEmpty();
+    assertThat(TaskSuggest.budgetWords(0L)).isEqualTo("없음");
+    assertThat(TaskSuggest.budgetWords(5_000L)).isEqualTo("5000원");
+    assertThat(TaskSuggest.budgetWords(3_000_000L)).isEqualTo("약 300만 원");
+    assertThat(TaskSuggest.budgetWords(2_345_678L)).isEqualTo("약 235만 원");
+    assertThat(TaskSuggest.budgetWords(100_000_000L)).isEqualTo("약 1억 원");
   }
 
   @Test
   void theLastRetrospectiveGoesOutBesideTheEvent() {
     TaskSuggestModel.Request request =
         new TaskSuggestModel.Request(
-            "수련회", "2일간", "행사 시작까지 30일 남음", "", List.of(), "숙소 예약이 늦어 방이 모자랐다.");
+            "수련회", "2일간", "행사 시작까지 30일 남음", "", List.of(), "숙소 예약이 늦어 방이 모자랐다.", "", "", "");
     String sent =
         AnthropicTaskSuggestModel.params("claude-opus-5-5", request)
             .rawParams()

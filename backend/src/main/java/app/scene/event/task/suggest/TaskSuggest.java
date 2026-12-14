@@ -8,6 +8,8 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
 import app.scene.event.notice.polish.ContactMask;
+import app.scene.event.overview.EventOverview;
+import app.scene.event.overview.EventOverviewService;
 import app.scene.event.retrospective.RetrospectiveRepository;
 import app.scene.event.task.OperatorTaskCommandService;
 import app.scene.event.task.TaskListRow;
@@ -29,11 +31,12 @@ import org.springframework.stereotype.Service;
 /**
  * "추천 받기" on the task screen (DEC-100): the event's kind, length, how far away it is, the place,
  * the titles of tasks that already exist, and the latest finished event of the same type's
- * retrospective (#1202, names and contacts masked, cut to 2,000 characters) go to the model once;
- * it answers with up to ten task candidates with a short checklist. Nothing is saved: the screen
- * lets the operator pick, and the picked ones are created through the ordinary task create. The
- * server turns "N days before" into a date. No participant, no operator name, no event name goes
- * out. Logs carry the event, the outcome, tokens and time, never the text.
+ * retrospective (#1202, names and contacts masked, cut to 2,000 characters), and the event overview
+ * (#1208: purpose, audience, budget as a rough size) go to the model once; it answers with up to
+ * ten task candidates with a short checklist. Nothing is saved: the screen lets the operator pick,
+ * and the picked ones are created through the ordinary task create. The server turns "N days
+ * before" into a date. No participant, no operator name, no event name goes out. Logs carry the
+ * event, the outcome, tokens and time, never the text.
  */
 @Service
 public class TaskSuggest {
@@ -72,6 +75,7 @@ public class TaskSuggest {
   private final EventRepository events;
   private final AiDailyCalls daily;
   private final RetrospectiveRepository retrospectives;
+  private final EventOverviewService overviews;
   private final Clock clock;
 
   public TaskSuggest(
@@ -82,6 +86,7 @@ public class TaskSuggest {
       EventRepository events,
       AiDailyCalls daily,
       RetrospectiveRepository retrospectives,
+      EventOverviewService overviews,
       Clock clock) {
     this.properties = properties;
     this.model = model;
@@ -90,6 +95,7 @@ public class TaskSuggest {
     this.events = events;
     this.daily = daily;
     this.retrospectives = retrospectives;
+    this.overviews = overviews;
     this.clock = clock;
   }
 
@@ -121,6 +127,7 @@ public class TaskSuggest {
     daily.take(FEATURE, spaceId, eventId, free);
 
     LocalDate today = LocalDate.now(clock.withZone(KST));
+    EventOverview overview = overviews.stored(spaceId, eventId);
     ContactMask mask = new ContactMask();
     TaskSuggestModel.Request request =
         new TaskSuggestModel.Request(
@@ -132,7 +139,10 @@ public class TaskSuggest {
             retrospectives
                 .latestOfTypeWithoutNames(spaceId, eventId, event.eventType())
                 .map(body -> cut(mask.mask(body.strip())))
-                .orElse(""));
+                .orElse(""),
+            overview.purpose() == null ? "" : mask.mask(overview.purpose()),
+            overview.audience() == null ? "" : mask.mask(overview.audience()),
+            budgetWords(overview.budgetWon()));
     long started = System.nanoTime();
     try {
       TaskSuggestModel.Reply reply = model.suggest(request);
@@ -221,6 +231,21 @@ public class TaskSuggest {
     }
     LocalDate due = start.minusDays(daysBefore);
     return due.isBefore(today) ? null : due;
+  }
+
+  /** "약 300만 원" (#1208): the model needs the size, not the exact figure. */
+  static String budgetWords(Long won) {
+    if (won == null) {
+      return "";
+    }
+    if (won == 0) {
+      return "없음";
+    }
+    if (won < 10_000) {
+      return won + "원";
+    }
+    long man = Math.round(won / 10_000.0);
+    return man >= 10_000 && man % 10_000 == 0 ? "약 " + man / 10_000 + "억 원" : "약 " + man + "만 원";
   }
 
   private static String cut(String text) {
