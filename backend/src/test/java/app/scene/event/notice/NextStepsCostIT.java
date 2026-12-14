@@ -45,7 +45,7 @@ import tools.jackson.databind.json.JsonMapper;
 class NextStepsCostIT {
 
   static final List<String> STATEMENTS = new CopyOnWriteArrayList<>();
-  static volatile boolean recording;
+  static volatile Thread recording;
 
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
@@ -84,11 +84,11 @@ class NextStepsCostIT {
     String path = w.path("/next-steps");
     f.read(path, w.owner.session());
     STATEMENTS.clear();
-    recording = true;
+    recording = Thread.currentThread();
     try {
       f.read(path, w.owner.session());
     } finally {
-      recording = false;
+      recording = null;
     }
     List<String> seen = List.copyOf(STATEMENTS);
     System.out.println("next-steps statements: " + seen.size());
@@ -177,7 +177,10 @@ class NextStepsCostIT {
     }
   }
 
-  /** Wraps the data source so each statement made while recording is listed. */
+  /**
+   * Wraps the data source so each statement made on the recording thread is listed (Spring Session
+   * cleanup runs on its own thread).
+   */
   @TestConfiguration(proxyBeanMethods = false)
   static class Counting {
 
@@ -209,7 +212,7 @@ class NextStepsCostIT {
               new Class<?>[] {Connection.class},
               (proxy, method, args) -> {
                 String name = method.getName();
-                if (recording
+                if (recording == Thread.currentThread()
                     && (name.equals("prepareStatement")
                         || name.equals("prepareCall")
                         || name.equals("createStatement"))) {
