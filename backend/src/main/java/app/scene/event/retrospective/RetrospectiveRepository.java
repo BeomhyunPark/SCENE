@@ -23,6 +23,22 @@ public class RetrospectiveRepository {
   }
 
   /**
+   * #1202: the latest finished event of the same type's retrospective, if any, with the names of
+   * its participants and of the space's members already taken out ({@link NameMask}).
+   */
+  public Optional<String> latestOfTypeWithoutNames(UUID spaceId, UUID eventId, String eventType) {
+    if (eventType == null) {
+      return Optional.empty();
+    }
+    PastRetrospective past = retrospectives.findLatestOfType(spaceId, eventId, eventType);
+    if (past == null) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        NameMask.mask(past.body(), retrospectives.findNamesAround(spaceId, past.eventId())));
+  }
+
+  /**
    * Stores {@code body} when the stored version equals {@code expectedVersion}. Version 0 means
    * nothing is stored yet. Returns false when another write came first.
    */

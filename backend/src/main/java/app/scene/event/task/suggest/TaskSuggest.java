@@ -8,6 +8,7 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
 import app.scene.event.notice.polish.ContactMask;
+import app.scene.event.retrospective.RetrospectiveRepository;
 import app.scene.event.task.OperatorTaskCommandService;
 import app.scene.event.task.TaskListRow;
 import app.scene.event.task.TaskRepository;
@@ -27,11 +28,12 @@ import org.springframework.stereotype.Service;
 
 /**
  * "추천 받기" on the task screen (DEC-100): the event's kind, length, how far away it is, the place,
- * and the titles of tasks that already exist go to the model once; it answers with up to ten task
- * candidates with a short checklist. Nothing is saved: the screen lets the operator pick, and the
- * picked ones are created through the ordinary task create. The server turns "N days before" into a
- * date. No participant, no operator name, no event name goes out. Logs carry the event, the
- * outcome, tokens and time, never the text.
+ * the titles of tasks that already exist, and the latest finished event of the same type's
+ * retrospective (#1202, names and contacts masked, cut to 2,000 characters) go to the model once;
+ * it answers with up to ten task candidates with a short checklist. Nothing is saved: the screen
+ * lets the operator pick, and the picked ones are created through the ordinary task create. The
+ * server turns "N days before" into a date. No participant, no operator name, no event name goes
+ * out. Logs carry the event, the outcome, tokens and time, never the text.
  */
 @Service
 public class TaskSuggest {
@@ -43,6 +45,7 @@ public class TaskSuggest {
   static final int ITEM_MAX = 80;
   static final int MAX_DAYS_BEFORE = 365;
   static final int TITLES_SENT = 100;
+  static final int RETRO_MAX = 2000;
 
   private static final ZoneId KST = ZoneId.of("Asia/Seoul");
   private static final Logger log = LoggerFactory.getLogger(TaskSuggest.class);
@@ -68,6 +71,7 @@ public class TaskSuggest {
   private final TaskRepository tasks;
   private final EventRepository events;
   private final AiDailyCalls daily;
+  private final RetrospectiveRepository retrospectives;
   private final Clock clock;
 
   public TaskSuggest(
@@ -77,6 +81,7 @@ public class TaskSuggest {
       TaskRepository tasks,
       EventRepository events,
       AiDailyCalls daily,
+      RetrospectiveRepository retrospectives,
       Clock clock) {
     this.properties = properties;
     this.model = model;
@@ -84,6 +89,7 @@ public class TaskSuggest {
     this.tasks = tasks;
     this.events = events;
     this.daily = daily;
+    this.retrospectives = retrospectives;
     this.clock = clock;
   }
 
@@ -122,7 +128,11 @@ public class TaskSuggest {
             period(event.startDate(), event.endDate()),
             timing(event.startDate(), event.endDate(), today),
             event.place() == null ? "" : mask.mask(event.place().strip()),
-            existing.stream().map(title -> mask.mask(title.strip())).toList());
+            existing.stream().map(title -> mask.mask(title.strip())).toList(),
+            retrospectives
+                .latestOfTypeWithoutNames(spaceId, eventId, event.eventType())
+                .map(body -> cut(mask.mask(body.strip())))
+                .orElse(""));
     long started = System.nanoTime();
     try {
       TaskSuggestModel.Reply reply = model.suggest(request);
@@ -211,6 +221,10 @@ public class TaskSuggest {
     }
     LocalDate due = start.minusDays(daysBefore);
     return due.isBefore(today) ? null : due;
+  }
+
+  private static String cut(String text) {
+    return text.length() <= RETRO_MAX ? text : text.substring(0, RETRO_MAX);
   }
 
   private static String key(String title) {

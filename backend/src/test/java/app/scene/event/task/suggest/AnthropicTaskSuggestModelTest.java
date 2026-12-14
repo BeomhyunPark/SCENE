@@ -13,7 +13,8 @@ class AnthropicTaskSuggestModelTest {
   @Test
   void oneStructuredRequestWithEventFactsOnly() {
     TaskSuggestModel.Request request =
-        new TaskSuggestModel.Request("수련회", "2일간", "행사 시작까지 30일 남음", "가평 수양관", List.of("차량 배차"));
+        new TaskSuggestModel.Request(
+            "수련회", "2일간", "행사 시작까지 30일 남음", "가평 수양관", List.of("차량 배차"), "");
     MessageCreateParams params =
         AnthropicTaskSuggestModel.params("claude-opus-5-5", request).rawParams();
 
@@ -31,7 +32,25 @@ class AnthropicTaskSuggestModelTest {
         .contains("2일간")
         .contains("30일 남음")
         .contains("가평 수양관")
-        .contains("- 차량 배차");
+        .contains("- 차량 배차")
+        .doesNotContain("last_retrospective");
+  }
+
+  @Test
+  void theLastRetrospectiveGoesOutBesideTheEvent() {
+    TaskSuggestModel.Request request =
+        new TaskSuggestModel.Request(
+            "수련회", "2일간", "행사 시작까지 30일 남음", "", List.of(), "숙소 예약이 늦어 방이 모자랐다.");
+    String sent =
+        AnthropicTaskSuggestModel.params("claude-opus-5-5", request)
+            .rawParams()
+            .messages()
+            .getFirst()
+            .toString();
+    assertThat(sent)
+        .contains("<last_retrospective>")
+        .contains("숙소 예약이 늦어 방이 모자랐다.")
+        .contains("</last_retrospective>");
   }
 
   @Test

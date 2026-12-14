@@ -10,6 +10,28 @@
     WHERE r.space_id = #{spaceId} AND r.event_id = #{eventId}
   </select>
 
+  <!-- #1202: the last word of the latest finished event of the same type, for the next plan. -->
+  <select id="findLatestOfType" resultType="app.scene.event.retrospective.PastRetrospective">
+    SELECT r.event_id, r.body
+    FROM event_retrospectives r
+    JOIN events e ON e.id = r.event_id AND e.space_id = r.space_id
+    WHERE r.space_id = #{spaceId}
+      AND r.event_id &lt;&gt; #{eventId}
+      AND e.event_type = #{eventType}
+      AND e.lifecycle_status IN ('ENDED', 'ARCHIVED')
+      AND e.deleted_at IS NULL
+      AND btrim(r.body) &lt;&gt; ''
+    ORDER BY e.end_date DESC NULLS LAST, r.updated_at DESC
+    LIMIT 1
+  </select>
+
+  <select id="findNamesAround" resultType="string">
+    SELECT p.name FROM participants p WHERE p.space_id = #{spaceId} AND p.event_id = #{eventId}
+    UNION
+    SELECT u.display_name FROM members m JOIN users u ON u.id = m.user_id
+    WHERE m.space_id = #{spaceId}
+  </select>
+
   <insert id="insertFirst">
     INSERT INTO event_retrospectives (event_id, space_id, body, version, updated_by, updated_at)
     VALUES (#{eventId}, #{spaceId}, #{body}, 1, #{updatedBy}, #{updatedAt})
