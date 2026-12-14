@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { api, desktop, SEED_STAFF, seoulDay, signInOperator } from "./support";
 
 /**
- * #1077 (DEC-122): a new retreat with every feature off, run from the home's 지금 할 일 alone —
+ * #1077 (DEC-122): a new retreat with every feature off but 준비 업무 (DEC-127), run from the home's 지금 할 일 alone —
  * 신청 받기 → 일정 → 조·숙소·식수 → 체크인 → 회고. Each step is a press on a 지금 할 일 button; a step in a feature
  * that is off turns it on with that press. What the opened screen itself does (filling the form,
  * checking a person in, ending the event) is done through the operator API, because those screens have
@@ -10,7 +10,7 @@ import { api, desktop, SEED_STAFF, seoulDay, signInOperator } from "./support";
  */
 type Field = { fieldId: string; label: string; presetKey: string | null };
 
-test("기능 0개 새 행사를 홈의 지금 할 일만 눌러 회고까지 간다", async ({ browser, baseURL }) => {
+test("준비 업무만 켠 새 행사를 홈의 지금 할 일만 눌러 회고까지 간다", async ({ browser, baseURL }) => {
   const base = baseURL!;
   const operator = await browser.newContext(desktop);
   await signInOperator(operator, base);
@@ -24,7 +24,7 @@ test("기능 0개 새 행사를 홈의 지금 할 일만 눌러 회고까지 간
   });
   const ev = `/api/v1/operator/events/${eventId}`;
   const features = async () => (await api<{ features: string[] }>(operator.request, "GET", ev)).features;
-  expect(await features()).toEqual([]);
+  expect(await features()).toEqual(["tasks"]);
   await api(operator.request, "POST", `${ev}/operators`, { userId: SEED_STAFF, role: "STAFF" });
   const page = await operator.newPage();
   let participantId = "";
