@@ -22,16 +22,28 @@ export function enabledFeatures(event: Pick<EventDetail, "features"> | undefined
 }
 
 /**
- * Features worth suggesting for an event type (#1007). A suggestion only: a new event starts with every
- * feature off, and the event OWNER turns on what it needs in 기능 더하기. The server never turns anything
- * on by type (DEC-003), so the table lives here alone. Only 수련회 has a set for now (사용자 2026-12-10); other types suggest nothing until their own work is built.
+ * Features worth suggesting for an event type (#1007, #1209). A suggestion only: a new event starts with
+ * only 준비 업무 on, and the event OWNER turns on what it needs in 기능 더하기. The server never turns
+ * anything on by type (DEC-003), so the table lives here alone. 숙소 is left out for a one-day event.
  */
-const RECOMMENDED: Partial<Record<EventType, readonly EventFeature[]>> = {
+const RECOMMENDED: Record<EventType, readonly EventFeature[]> = {
   RETREAT: ["groups", "rooms", "meals", "checkin"],
+  CAMP: ["groups", "rooms", "meals", "checkin"],
+  BIBLE_SCHOOL: ["groups", "meals", "checkin"],
+  VISION_TRIP: ["groups", "rooms", "rides", "wrapup"],
+  SHORT_TERM_MISSION: ["groups", "rooms", "wrapup"],
+  OUTREACH: ["groups", "rides", "checkin"],
+  WORKSHOP: ["checkin", "wrapup"],
+  OTHER: [],
 };
 
-export function recommendedFeatures(type: EventType | null | undefined): readonly EventFeature[] {
-  return (type && RECOMMENDED[type]) || [];
+export function recommendedFeatures(
+  type: EventType | null | undefined,
+  dates?: { startDate: string | null; endDate: string | null },
+): readonly EventFeature[] {
+  const list = type ? RECOMMENDED[type] : [];
+  const oneDay = Boolean(dates?.startDate && dates.endDate && dates.startDate === dates.endDate);
+  return oneDay ? list.filter((feature) => feature !== "rooms") : list;
 }
 
 /** The feature an address inside an event belongs to, or null for the skeleton. */

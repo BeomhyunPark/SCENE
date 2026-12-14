@@ -80,7 +80,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
   }
 
   const on = enabledFeatures(event);
-  const recommended = new Set(recommendedFeatures(event.eventType));
+  const recommended = new Set(recommendedFeatures(event.eventType, event));
   const using = EVENT_FEATURE_CATALOG.filter((feature) => on.has(feature.key));
   const suggested = EVENT_FEATURE_CATALOG.filter((feature) => !on.has(feature.key) && recommended.has(feature.key));
   const more = EVENT_FEATURE_CATALOG.filter((feature) => !on.has(feature.key) && !recommended.has(feature.key));
