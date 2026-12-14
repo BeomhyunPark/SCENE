@@ -2865,7 +2865,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `body` | 필수. 앞뒤 공백을 자르고 1–5,000자. 일반 글이다. 줄바꿈은 그대로 두고 HTML·마크다운을 해석하지 않는다 |
 | `important` | 불리언, 기본 `false` |
 | `pinned` | 불리언, 기본 `false`. 행사당 `PUBLISHED`이면서 고정인 공지는 3개까지. `DRAFT`의 값은 발행할 때 적용할 값이다. 보관하면 `false`가 된다 |
-| `audience` | 필수. 한 항목 `[{ "type": "ALL" }]`이고 `type`은 `ALL`(참가자)·`LEADERS`·`STAFF` 중 하나, 또는 전체(참가자+운영진) `[{ "type": "ALL" }, { "type": "STAFF" }]` 두 항목(#1216, 순서 무관, 이 순서로 저장). 다른 조합·다른 키(`ids` 등)는 받지 않는다 |
+| `audience` | 필수. 한 항목 `[{ "type": "ALL" }]`이고 `type`은 `ALL`(참가자)·`LEADERS`·`STAFF` 중 하나, 또는 그 여러 개(#1216·#1218, 예: 전체 = `ALL`+`STAFF`, 조장+운영진 = `LEADERS`+`STAFF`). 순서 무관, `ALL`·`LEADERS`·`STAFF` 순서로 저장하고 `ALL` 옆의 `LEADERS`는 뺀다(이미 포함). 같은 type 두 번·다른 키(`ids` 등)는 받지 않는다 |
 | `status` | `DRAFT`·`PUBLISHED`·`ARCHIVED` |
 | `version` | 실제로 바뀔 때마다 1 오른다. 처음은 1. 같은 값 저장과 `ALREADY_…`는 그대로다 |
 | `firstPublishedAt` | 처음 발행한 시각. 다시 바뀌지 않는다. 발행한 적이 없으면 `null` |

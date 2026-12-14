@@ -559,7 +559,7 @@ class NoticeHttpIT {
       "{\"title\":\"" + "가".repeat(101) + "\",\"body\":\"b\",\"audience\":[{\"type\":\"ALL\"}]}",
       "{\"title\":\"t\",\"body\":\"   \",\"audience\":[{\"type\":\"ALL\"}]}",
       "{\"title\":\"t\",\"body\":\"b\",\"audience\":[{\"type\":\"ROOM\"}]}",
-      "{\"title\":\"t\",\"body\":\"b\",\"audience\":[{\"type\":\"LEADERS\"},{\"type\":\"STAFF\"}]}",
+      "{\"title\":\"t\",\"body\":\"b\",\"audience\":[{\"type\":\"ALL\"},{\"type\":\"ALL\"}]}",
       "{\"title\":\"t\",\"body\":\"b\",\"audience\":[{\"type\":\"ALL\"}],\"pinned\":\"yes\"}",
     };
     String[] fields = {"title", "title", "body", "audience", "audience", "pinned"};

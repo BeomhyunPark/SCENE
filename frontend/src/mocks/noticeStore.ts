@@ -14,7 +14,7 @@ import { permissionsFor } from "./taskStore";
  * never logged.
  */
 /** EVERYONE is the stored `[ALL, STAFF]` pair (#1216). */
-type Audience = "EVERYONE" | "ALL" | "LEADERS" | "STAFF";
+type Audience = "EVERYONE" | "ALL" | "LEADERS" | "STAFF" | "LEADERS_STAFF";
 type Status = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 
 type Row = {
@@ -81,7 +81,7 @@ function toBody(row: Row) {
     body: row.body,
     important: row.important,
     pinned: row.pinned,
-    audience: row.audience === "EVERYONE" ? [{ type: "ALL" }, { type: "STAFF" }] : [{ type: row.audience }],
+    audience: groupsOf(row.audience).map((type) => ({ type })),
     status: row.status,
     version: row.version,
     firstPublishedAt: row.firstPublishedAt,
@@ -124,15 +124,24 @@ function find(eventId: string, noticeId: string): Row | undefined {
 }
 
 function isAudience(value: unknown): Audience | null {
-  if (!Array.isArray(value) || value.length < 1 || value.length > 2) return null;
+  if (!Array.isArray(value) || value.length < 1 || value.length > 3) return null;
   const types: unknown[] = [];
   for (const item of value as (Record<string, unknown> | null)[]) {
     if (!item || typeof item !== "object" || Object.keys(item).some((key) => key !== "type")) return null;
     types.push(item.type);
   }
-  if (types.length === 2) return types.includes("ALL") && types.includes("STAFF") ? "EVERYONE" : null;
-  const type = types[0];
-  return type === "ALL" || type === "LEADERS" || type === "STAFF" ? type : null;
+  if (new Set(types).size !== types.length || types.some((type) => type !== "ALL" && type !== "LEADERS" && type !== "STAFF")) return null;
+  const all = types.includes("ALL");
+  const staff = types.includes("STAFF");
+  if (all) return staff ? "EVERYONE" : "ALL";
+  if (types.includes("LEADERS")) return staff ? "LEADERS_STAFF" : "LEADERS";
+  return "STAFF";
+}
+
+function groupsOf(audience: Audience): ("ALL" | "LEADERS" | "STAFF")[] {
+  if (audience === "EVERYONE") return ["ALL", "STAFF"];
+  if (audience === "LEADERS_STAFF") return ["LEADERS", "STAFF"];
+  return [audience];
 }
 
 function cleanTitle(value: unknown): string | null {
@@ -169,14 +178,15 @@ function reachesParticipants(audience: Audience): boolean {
 function participantSees(row: Row, participantId: string): boolean {
   if (row.status !== "PUBLISHED" || row.audience === "STAFF") return false;
   if (!checkInCandidates(row.eventId).some((person) => person.participantId === participantId)) return false;
-  if (row.audience === "LEADERS") return readParticipantGroup(row.eventId, participantId).leader;
+  if (row.audience === "LEADERS" || row.audience === "LEADERS_STAFF") return readParticipantGroup(row.eventId, participantId).leader;
   return true;
 }
 
 /** Notifications for this notice; returns how many rows it made (participants + operators). */
 function notify(row: Row, kind: NoticeKind, actorId: string): number {
-  if (row.audience === "EVERYONE") {
-    return notify({ ...row, audience: "STAFF" }, kind, actorId) + notify({ ...row, audience: "ALL" }, kind, actorId);
+  if (row.audience === "EVERYONE" || row.audience === "LEADERS_STAFF") {
+    const participants: Audience = row.audience === "EVERYONE" ? "ALL" : "LEADERS";
+    return notify({ ...row, audience: "STAFF" }, kind, actorId) + notify({ ...row, audience: participants }, kind, actorId);
   }
   if (row.audience === "STAFF") {
     const operators = operatorsWith(row.eventId, "EVENT_READ", actorId);
@@ -221,7 +231,7 @@ export function listOperatorNotices(eventId: string, actorId: string, search: UR
   if (!Number.isInteger(start) || start < 0) return field("before");
   const rank = (row: Row) => (row.status === "PUBLISHED" && row.pinned ? 0 : row.status === "DRAFT" ? 1 : 2);
   const sorted = rows
-    .filter((row) => row.eventId === eventId && statuses.includes(row.status) && (row.audience === "EVERYONE" ? audiences.includes("ALL") || audiences.includes("STAFF") : audiences.includes(row.audience)))
+    .filter((row) => row.eventId === eventId && statuses.includes(row.status) && groupsOf(row.audience).some((group) => audiences.includes(group)))
     .sort((a, b) => {
       const byRank = rank(a) - rank(b);
       if (byRank !== 0) return byRank;
@@ -458,7 +468,7 @@ function participantItem(row: Row, participantId: string) {
     bodyPreview: [...flat].length > 80 ? `${[...flat].slice(0, 80).join("")}…` : flat,
     important: row.important,
     pinned: row.pinned,
-    leadersOnly: row.audience === "LEADERS",
+    leadersOnly: row.audience === "LEADERS" || row.audience === "LEADERS_STAFF",
     publishedAt: row.publishedAt,
     editedAt: row.editedAt,
     unread: hasUnreadTarget(participantId, "NOTICE", row.noticeId),

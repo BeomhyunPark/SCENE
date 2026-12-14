@@ -72,22 +72,30 @@ public record Audience(List<Entry> entries) {
   }
 
   /**
-   * A notice's audience (#1216): one entry as in {@link #parse}, or 전체 = {@code ALL} and {@code
-   * STAFF} together (participants and operators), stored in that order.
+   * A notice's audience (#1216, #1218): one to three different types, any mix of {@code ALL}
+   * (participants), {@code LEADERS} and {@code STAFF}. Stored in that order; {@code LEADERS} is
+   * dropped next to {@code ALL}, which already holds them. A repeated type is invalid.
    */
   public static Audience parseNotice(JsonNode node) {
-    if (node != null && node.isArray() && node.size() == 2) {
-      List<String> types = new ArrayList<>();
-      for (JsonNode one : node) {
-        types.add(entry(one).type());
-      }
-      if (types.contains(AudienceType.ALL.name()) && types.contains(AudienceType.STAFF.name())) {
-        return new Audience(
-            List.of(new Entry(AudienceType.ALL.name()), new Entry(AudienceType.STAFF.name())));
-      }
+    if (node == null || !node.isArray() || node.isEmpty() || node.size() > 3) {
       throw invalid();
     }
-    return parse(node);
+    List<AudienceType> types = new ArrayList<>();
+    for (JsonNode one : node) {
+      AudienceType type = entry(one).known();
+      if (types.contains(type)) {
+        throw invalid();
+      }
+      types.add(type);
+    }
+    List<Entry> out = new ArrayList<>();
+    for (AudienceType type : AudienceType.values()) {
+      boolean covered = type == AudienceType.LEADERS && types.contains(AudienceType.ALL);
+      if (types.contains(type) && !covered) {
+        out.add(new Entry(type.name()));
+      }
+    }
+    return new Audience(out);
   }
 
   /** Reads a stored value. Never throws; a broken value is an audience nobody sees. */

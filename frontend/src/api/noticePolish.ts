@@ -1,6 +1,6 @@
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
-import type { NoticeAudienceType } from "./notices";
+import { noticeGroups, type NoticeAudienceType } from "./notices";
 import type { NoticePolishTone } from "./noticePolishTone";
 
 /**
@@ -20,7 +20,7 @@ export function polishNotice(
   eventId: string,
   input: { title: string; body: string; audience: NoticeAudienceType; tone: NoticePolishTone },
 ): Promise<NoticePolishDraft> {
-  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/notice-polish`, { method: "POST", body: { ...input, audience: input.audience === "EVERYONE" ? "ALL" : input.audience } }).then(
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/notice-polish`, { method: "POST", body: { ...input, audience: noticeGroups(input.audience)[0] } }).then(
     (value) => {
       const draft = value as Partial<NoticePolishDraft> | null;
       if (

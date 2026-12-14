@@ -82,14 +82,14 @@
   color: var(--color-chip-selected-text);
 }
 
-/* 받는 사람: 테두리 없는 라디오 줄 (#1216). */
-.notice-form__radios {
+/* 받는 사람: 테두리 없는 체크박스 줄 (#1216, #1218). */
+.notice-form__groups {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 20px;
 }
 
-.notice-form__radio {
+.notice-form__group {
   display: inline-flex;
   align-items: center;
   gap: var(--choice-gap);
