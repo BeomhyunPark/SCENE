@@ -77,6 +77,23 @@ describe("operator account menu (#606)", () => {
     expect(within(menu).getByRole("menuitemradio", { name: "드림공동체" })).toHaveFocus();
   });
 
+  it("turns 다크 모드 on and off for this browser and keeps the menu open (#1192)", () => {
+    renderShell(owner);
+    fireEvent.click(trigger());
+    const menu = screen.getByRole("menu", { name: "계정과 조직" });
+    const dark = within(menu).getByRole("menuitemcheckbox", { name: "다크 모드" });
+    expect(dark).toHaveAttribute("aria-checked", "false");
+
+    fireEvent.click(dark);
+    expect(dark).toHaveAttribute("aria-checked", "true");
+    expect(localStorage.getItem("scene.operatorTheme")).toBe("dark");
+    expect(screen.getByRole("menu", { name: "계정과 조직" })).toBeInTheDocument();
+
+    fireEvent.click(dark);
+    expect(dark).toHaveAttribute("aria-checked", "false");
+    expect(localStorage.getItem("scene.operatorTheme")).toBeNull();
+  });
+
   it("switches the organization, keeps it after a reload, drops the old organization's data, and opens 행사", () => {
     const client = renderShell(owner);
     fireEvent.click(trigger());
