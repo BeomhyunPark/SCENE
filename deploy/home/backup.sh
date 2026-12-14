@@ -70,3 +70,6 @@ rclone copy "$file" "$BACKUP_REMOTE/"
 step=prune
 rclone delete --min-age "${KEEP_DAYS}d" "$BACKUP_REMOTE/"
 echo "uploaded $(basename "$file") to $BACKUP_REMOTE"
+# auto-deploy.sh reads this before a DB-changing deploy (#411).
+mkdir -p "$SCENE_ALERT_STATE_DIR"
+printf '%s %s\n' "$(date +%s)" "$(basename "$file")" >"$SCENE_ALERT_STATE_DIR/last-offsite-backup"

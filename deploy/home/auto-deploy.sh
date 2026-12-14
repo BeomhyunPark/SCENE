@@ -10,9 +10,14 @@
 #   auto-deploy.sh --status         show pause state and which commit runs
 #   auto-deploy.sh --test-alert     send one test line to SCENE_ALERT_URL
 #
-# Freeze from GitHub (#411): while origin/main has deploy/home/FREEZE, nothing is deployed unless the
-# newest commit message has the line "Deploy-During-Freeze: yes" (the urgent fix during a freeze).
+# Freeze from GitHub (#411, freeze.sh): deploy/home/FREEZE on main holds every deploy;
+# deploy/home/freeze-dates holds DB changes or everything between dates, starting and ending by itself.
+# A commit whose message has the line "Deploy-During-Freeze: yes" is never held (the urgent fix).
 # --pause works only on this machine; FREEZE works from anywhere, for example from the retreat site.
+#
+# DB changes (#411): before deploying a commit that changes a Flyway migration, backup.sh runs first
+# unless an off-site backup finished in the last SCENE_DEPLOY_DB_BACKUP_MINUTES (default 60).
+# If it fails, nothing is deployed.
 #
 # Alerts (#409, deploy/home/notify.sh): SCENE_ALERT_URL in .env gets a line on every deploy, failure
 # and rollback; SCENE_DEPLOY_HEARTBEAT_URL is pinged on every run that ends normally, so a stopped
@@ -35,13 +40,14 @@ REQUIRED_CHECKS=(ci-ok docs-check)
 # A change outside these paths cannot change what is running, so it needs no rebuild.
 RUNTIME_PATHS=(backend frontend deploy/home/compose.yaml)
 PAUSE_FILE="$STATE_DIR/paused"
-FREEZE_PATH=deploy/home/FREEZE
-FREEZE_TRAILER='^Deploy-During-Freeze:[[:space:]]*yes[[:space:]]*$'
+DB_BACKUP_MINUTES="${SCENE_DEPLOY_DB_BACKUP_MINUTES:-60}"
 
 # shellcheck source=notify.sh
 source "$COMPOSE_DIR/notify.sh"
 # shellcheck source=local-dumps.sh
 source "$COMPOSE_DIR/local-dumps.sh"
+# shellcheck source=freeze.sh
+source "$COMPOSE_DIR/freeze.sh"
 
 log() { printf '%s [auto-deploy] %s\n' "$(date --iso-8601=seconds)" "$*"; }
 
@@ -118,6 +124,13 @@ docker_config() {
   fi
 }
 
+# backup.sh writes this file after each upload: "<epoch seconds> <file name>".
+offsite_backup_fresh() {
+  local at
+  at="$(cut -d' ' -f1 "$STATE_DIR/last-offsite-backup" 2>/dev/null)" || return 1
+  [[ "$at" =~ ^[0-9]+$ ]] && (($(date +%s) - at < DB_BACKUP_MINUTES * 60))
+}
+
 build() { docker compose build --pull; }
 up() { docker compose up -d --wait; }
 
@@ -166,19 +179,22 @@ status() {
   echo "origin/$BRANCH:      $(git -C "$REPO_DIR" rev-parse --short "origin/$BRANCH") (as of the last fetch)"
   [[ -f "$STATE_DIR/deployed-sha" ]] && echo "last deployed:    $(cut -c1-7 "$STATE_DIR/deployed-sha")"
   [[ -f "$STATE_DIR/failed-sha" ]] && echo "last failed:      $(cut -c1-7 "$STATE_DIR/failed-sha")"
-  if frozen_at "origin/$BRANCH"; then
-    echo "freeze:           origin/$BRANCH has $FREEZE_PATH (only commits with 'Deploy-During-Freeze: yes' deploy)"
+  local reason
+  if reason="$(scene_freeze_reason "$REPO_DIR" HEAD "origin/$BRANCH")"; then
+    echo "freeze:           origin/$BRANCH held: $reason (commits with 'Deploy-During-Freeze: yes' still deploy)"
   else
-    echo "freeze:           none"
+    echo "freeze:           none for origin/$BRANCH today"
+  fi
+  if git -C "$REPO_DIR" cat-file -e "origin/$BRANCH:$SCENE_FREEZE_DATES_PATH" 2>/dev/null; then
+    echo "freeze dates:     $(git -C "$REPO_DIR" show "origin/$BRANCH:$SCENE_FREEZE_DATES_PATH" | grep -v '^[[:space:]]*#' | grep . | tr '\n' ' ')"
+  fi
+  if [[ -f "$STATE_DIR/last-offsite-backup" ]]; then
+    echo "off-site backup:  $(date -d "@$(cut -d' ' -f1 "$STATE_DIR/last-offsite-backup")" '+%F %H:%M') $(cut -d' ' -f2 "$STATE_DIR/last-offsite-backup")"
+  else
+    echo "off-site backup:  none recorded"
   fi
   echo "alerts:           $([[ -n "${SCENE_ALERT_URL:-}" ]] && echo on || echo off)"
   echo "heartbeat:        $([[ -n "${SCENE_DEPLOY_HEARTBEAT_URL:-}" ]] && echo on || echo off)"
-}
-
-# True if the commit has the FREEZE file and is not marked as an urgent fix.
-frozen_at() {
-  git -C "$REPO_DIR" cat-file -e "$1:$FREEZE_PATH" 2>/dev/null &&
-    ! git -C "$REPO_DIR" log -1 --format=%B "$1" | grep -qiE "$FREEZE_TRAILER"
 }
 
 load_env() {
@@ -251,18 +267,18 @@ main() {
   fi
   rm -f "$STATE_DIR/fetch-failures"
   scene_notify_clear fetch-failing
-  local current target
+  local current target reason
   current="$(git -C "$REPO_DIR" rev-parse HEAD)"
   target="$(git -C "$REPO_DIR" rev-parse "origin/$BRANCH")"
 
   if [[ "$current" == "$target" && "$force" == false ]]; then
     exit 0
   fi
-  if [[ "$force" == false ]] && frozen_at "$target"; then
+  if [[ "$force" == false ]] && reason="$(scene_freeze_reason "$REPO_DIR" "$current" "$target")"; then
     if [[ "$(cat "$STATE_DIR/frozen-sha" 2>/dev/null)" != "$target" ]]; then
       printf '%s\n' "$target" >"$STATE_DIR/frozen-sha"
-      log "frozen ($FREEZE_PATH on $BRANCH): not deploying ${target:0:7}"
-      alert "배포 동결 중: main ${target:0:7} 배포를 보류합니다. 운영은 ${current:0:7} 그대로입니다." "frozen-${target:0:7}"
+      log "frozen ($reason): not deploying ${target:0:7}"
+      alert "배포 동결 중: main ${target:0:7} 배포를 보류합니다 ($reason). 운영은 ${current:0:7} 그대로입니다." "frozen-${target:0:7}"
     fi
     exit 0
   fi
@@ -304,6 +320,19 @@ main() {
   log "deploying ${current:0:7} -> ${target:0:7}"
   STEP=docker-config
   docker_config
+  # Flyway changes are not rolled back with the code, so take an off-site backup first (§10.2).
+  if scene_migrations_changed "$REPO_DIR" "$current" "$target" && ! offsite_backup_fresh; then
+    STEP=offsite-backup
+    log "DB change in ${target:0:7}: running backup.sh first"
+    if ! "$COMPOSE_DIR/backup.sh" >>"$STATE_DIR/backup.log" 2>&1; then
+      printf '%s\n' "$target" >"$STATE_DIR/failed-sha"
+      log "ERROR: off-site backup failed; not deploying ${target:0:7}"
+      alert "${target:0:7}에 DB 변경이 있어 먼저 백업했는데 실패해서 배포하지 않았습니다. 운영은 ${current:0:7} 그대로입니다. 고친 뒤 auto-deploy.sh --force" "offsite-failed-${target:0:7}"
+      HANDLED=true
+      exit 1
+    fi
+    log "off-site backup done: $(cut -d' ' -f2 "$STATE_DIR/last-offsite-backup" 2>/dev/null)"
+  fi
   STEP=pre-deploy-dump
   if ! backup "$current"; then
     log "ERROR: pre-deploy dump failed; not deploying ${target:0:7}"
