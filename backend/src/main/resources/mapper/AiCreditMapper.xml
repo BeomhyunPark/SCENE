@@ -11,6 +11,11 @@
                      WHERE space_id = #{spaceId} AND month = #{month}), 0)
   </select>
 
+  <select id="hasUsage" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM ai_usage
+                   WHERE space_id = #{spaceId} AND event_id = #{eventId} AND feature = #{feature})
+  </select>
+
   <!-- #857. One statement: two charges at once both land. -->
   <insert id="addUsed">
     INSERT INTO ai_credit_months (space_id, month, used_credits)

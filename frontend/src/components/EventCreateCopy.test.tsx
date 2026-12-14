@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import { operatorRequests } from "../mocks/operatorStore";
+import { makeNewEvent } from "../test/newEvent";
 import { chooseOption } from "../test/select";
 
 function renderAt(path: string) {
@@ -18,6 +19,8 @@ async function openCreate() {
   fireEvent.click(await screen.findByRole("button", { name: "들어가기" }));
   fireEvent.click(await screen.findByRole("link", { name: "새 행사" }));
   expect(await screen.findByRole("heading", { name: "새 행사 만들기" })).toBeInTheDocument();
+  // 어떤 행사예요? (#1185): the copy choice is on the next step.
+  fireEvent.click(await screen.findByRole("button", { name: "수련회" }));
 }
 
 /** The value (event id) of the option whose label names the seeded past event. */
@@ -63,10 +66,10 @@ describe("새 행사 만들기 — 지난 행사에서 가져오기 (#965, DEC-1
   });
 
   it("makes a plain event when nothing is picked", async () => {
-    await openCreate();
-    await screen.findByRole("combobox", { name: "지난 행사에서 가져오기 (선택)" });
-    fireEvent.change(screen.getByRole("textbox", { name: "행사명" }), { target: { value: "새 모임" } });
-    fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
+    renderAt("/login");
+    fireEvent.click(await screen.findByRole("button", { name: "들어가기" }));
+    fireEvent.click(await screen.findByRole("link", { name: "새 행사" }));
+    await makeNewEvent({ name: "새 모임" });
     expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
     await waitFor(() =>
       expect(operatorRequests.some((request) => request.method === "POST" && /\/spaces\/[^/]+\/events$/.test(request.url))).toBe(true),

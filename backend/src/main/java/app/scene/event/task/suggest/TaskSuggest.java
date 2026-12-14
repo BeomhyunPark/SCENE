@@ -110,7 +110,9 @@ public class TaskSuggest {
         tasks.list(spaceId, eventId, PageRequest.of(0, TITLES_SENT)).stream()
             .map(TaskListRow::title)
             .toList();
-    daily.take(FEATURE, spaceId, eventId);
+    // #1185: the first answer on an event with no tasks yet is on us, not the space's credits.
+    boolean free = existing.isEmpty() && !daily.usedBefore(FEATURE, spaceId, eventId);
+    daily.take(FEATURE, spaceId, eventId, free);
 
     LocalDate today = LocalDate.now(clock.withZone(KST));
     ContactMask mask = new ContactMask();
@@ -124,12 +126,13 @@ public class TaskSuggest {
     long started = System.nanoTime();
     try {
       TaskSuggestModel.Reply reply = model.suggest(request);
-      daily.used(FEATURE, spaceId, eventId, reply.inputTokens(), reply.outputTokens());
+      daily.used(FEATURE, spaceId, eventId, reply.inputTokens(), reply.outputTokens(), free);
       Result result = check(reply, existing, event.startDate(), today);
       log.info(
-          "task suggest ok event={} model={} tasks={} inputTokens={} outputTokens={} ms={}",
+          "task suggest ok event={} model={} free={} tasks={} inputTokens={} outputTokens={} ms={}",
           eventId,
           properties.model(FEATURE),
+          free,
           result.suggestions().size(),
           reply.inputTokens(),
           reply.outputTokens(),

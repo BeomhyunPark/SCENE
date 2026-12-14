@@ -60,6 +60,12 @@ public class AiCredits {
     }
   }
 
+  /** Whether {@code feature} already answered once on the event, free or charged. */
+  @Transactional(readOnly = true)
+  public boolean usedBefore(UUID spaceId, UUID eventId, String feature) {
+    return mapper.hasUsage(spaceId, eventId, feature);
+  }
+
   /** Records one answered call and adds its credits to this month. Returns the credits. */
   @Transactional
   public long charge(
@@ -69,9 +75,35 @@ public class AiCredits {
       String model,
       long inputTokens,
       long outputTokens) {
+    return record(spaceId, eventId, feature, model, inputTokens, outputTokens, false);
+  }
+
+  /**
+   * Records one answered call that the space does not pay for (#1185): its tokens are kept with 0
+   * credits, so the next call on the event is charged.
+   */
+  @Transactional
+  public void recordFree(
+      UUID spaceId,
+      UUID eventId,
+      String feature,
+      String model,
+      long inputTokens,
+      long outputTokens) {
+    record(spaceId, eventId, feature, model, inputTokens, outputTokens, true);
+  }
+
+  private long record(
+      UUID spaceId,
+      UUID eventId,
+      String feature,
+      String model,
+      long inputTokens,
+      long outputTokens,
+      boolean free) {
     Instant now = clock.instant();
     LocalDate month = month(now);
-    long credits = properties.credits(model, inputTokens, outputTokens);
+    long credits = free ? 0 : properties.credits(model, inputTokens, outputTokens);
     mapper.insertUsage(
         spaceId,
         eventId,
@@ -82,7 +114,9 @@ public class AiCredits {
         credits,
         month,
         now);
-    mapper.addUsed(spaceId, month, credits);
+    if (credits > 0) {
+      mapper.addUsed(spaceId, month, credits);
+    }
     return credits;
   }
 

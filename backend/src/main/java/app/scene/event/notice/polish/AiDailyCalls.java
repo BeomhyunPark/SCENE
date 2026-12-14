@@ -33,6 +33,11 @@ public class AiDailyCalls {
   private final Clock clock;
   private final AiCredits credits;
 
+  /** Whether {@code feature} already answered once on the event (#1185). */
+  public boolean usedBefore(String feature, UUID spaceId, UUID eventId) {
+    return credits.usedBefore(spaceId, eventId, feature);
+  }
+
   public AiDailyCalls(
       AiDailyCallMapper mapper, AiProperties properties, Clock clock, AiCredits credits) {
     this.mapper = mapper;
@@ -43,7 +48,18 @@ public class AiDailyCalls {
 
   @Transactional
   public void take(String feature, UUID spaceId, UUID eventId) {
-    credits.ensureLeft(spaceId);
+    take(feature, spaceId, eventId, false);
+  }
+
+  /**
+   * {@code free}: the call is on us (#1185), so the space's credits are not checked. The daily
+   * counts still apply.
+   */
+  @Transactional
+  public void take(String feature, UUID spaceId, UUID eventId, boolean free) {
+    if (!free) {
+      credits.ensureLeft(spaceId);
+    }
     LocalDate day = LocalDate.now(clock.withZone(ZONE));
     if (mapper.take(feature, "EVENT", eventId, day, properties.eventDailyLimit()) == 0) {
       throw new SceneException(ErrorCode.AI_DAILY_LIMIT, Map.of("scope", "EVENT"));
@@ -60,7 +76,23 @@ public class AiDailyCalls {
    */
   public void used(
       String feature, UUID spaceId, UUID eventId, long inputTokens, long outputTokens) {
+    used(feature, spaceId, eventId, inputTokens, outputTokens, false);
+  }
+
+  /** As {@link #used}; {@code free} keeps the call's tokens with 0 credits (#1185). */
+  public void used(
+      String feature,
+      UUID spaceId,
+      UUID eventId,
+      long inputTokens,
+      long outputTokens,
+      boolean free) {
     try {
+      if (free) {
+        credits.recordFree(
+            spaceId, eventId, feature, properties.model(feature), inputTokens, outputTokens);
+        return;
+      }
       credits.charge(
           spaceId, eventId, feature, properties.model(feature), inputTokens, outputTokens);
     } catch (RuntimeException e) {

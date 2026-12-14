@@ -2,7 +2,13 @@ import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import calendar from "../assets/event-create/calendar.svg";
-import { copyEvent, createEvent, listEvents, type EventDetail, type EventType } from "../api/events";
+import {
+  copyEvent,
+  createEvent,
+  listEvents,
+  type EventDetail,
+  type EventType,
+} from "../api/events";
 import { EVENT_TYPE_OPTIONS } from "../api/eventTypes";
 import { isApiError } from "../api/errors";
 import { queryKeys } from "../api/queryKeys";
@@ -16,6 +22,13 @@ import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import { eventDateRange, formatSceneDate } from "./eventFormat";
+import { createTask } from "../api/tasks";
+import {
+  getTaskSuggestAvailable,
+  requestTaskSuggestions,
+  type TaskSuggestionDraft,
+} from "../api/taskSuggest";
+import { AiButton } from "./AiButton";
 import "./EventCreate.css";
 
 const fieldMessage: Record<string, string> = {
@@ -44,6 +57,15 @@ export function EventCreate() {
   const [fieldError, setFieldError] = useState("");
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
+  // 질문 단계 (#1185): 1 어떤 행사, 2 언제·어디서 → 준비 일정 추천받고 만들기 (AI) → 3 준비 일정, or 추천 없이 만들기.
+  // Step 3 comes after the event exists: the AI reads the stored event (DEC-100), nothing new goes out.
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [createdId, setCreatedId] = useState("");
+  const [drafts, setDrafts] = useState<TaskSuggestionDraft[] | null>(null);
+  const [aiFailed, setAiFailed] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [aiStart, setAiStart] = useState(false);
+  const [unpicked, setUnpicked] = useState<number[]>([]);
   // The plan's limit of events in progress, when the server refused for it (#889).
   const [planLimit, setPlanLimit] = useState<number | null>(null);
   const spaceId = spaces.space?.spaceId ?? "";
@@ -54,10 +76,28 @@ export function EventCreate() {
     enabled: mayCreate,
   });
   const pastEvents = past.data?.items ?? [];
+  const aiAvailable = useQuery({
+    queryKey: queryKeys.taskSuggest,
+    queryFn: ({ signal }) => getTaskSuggestAvailable(signal),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
 
-  if (spaces.isPending) return <OperatorStatus title="새 행사 만들기" busy message="불러오는 중이에요." />;
+  if (spaces.isPending)
+    return (
+      <OperatorStatus
+        title="새 행사 만들기"
+        busy
+        message="불러오는 중이에요."
+      />
+    );
   if (!spaces.space) {
-    return <OperatorStatus title="새 행사 만들기" message="아직 들어간 조직이 없어요" />;
+    return (
+      <OperatorStatus
+        title="새 행사 만들기"
+        message="아직 들어간 조직이 없어요"
+      />
+    );
   }
   if (!mayCreateEvents(spaces.space.role)) {
     return (
@@ -71,18 +111,54 @@ export function EventCreate() {
   }
   const space = spaces.space;
 
-  async function create(event: FormEvent<HTMLFormElement>) {
+  /** Step 2's checks: a name and both days (#1185). True when it may go on. */
+  function basicsReady(): boolean {
+    const missingName = !name.trim();
+    const missingPeriod = !start || !end;
+    setNameMissing(missingName);
+    setPeriodMissing(missingPeriod);
+    return !missingName && !missingPeriod && end >= start;
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setAiStart(false);
+    if (step === 2) await create(false);
+  }
+
+  async function ask(eventId: string) {
+    setAsking(true);
+    setAiFailed(false);
+    try {
+      setDrafts(await requestTaskSuggestions(eventId));
+      setUnpicked([]);
+    } catch {
+      setAiFailed(true);
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  /** 준비 일정: the picked AI tasks, one by one like 추천 업무. A task that fails is left out. */
+  async function addPlan() {
+    setPending(true);
+    for (const [index, item] of (drafts ?? []).entries()) {
+      if (unpicked.includes(index)) continue;
+      await createTask(createdId, {
+        title: item.title,
+        ...(item.checklist.length > 0 ? { checklist: item.checklist } : {}),
+        ...(item.dueDate ? { dueDate: item.dueDate } : {}),
+      }).catch(() => undefined);
+    }
+    navigate(`/events/${createdId}`);
+  }
+
+  async function create(withAi: boolean) {
     const trimmed = name.trim();
     setFieldError("");
     setFormError("");
-    if (!trimmed) {
-      setNameMissing(true);
-      return;
-    }
-    if (start && end && end < start) return;
-    if (sourceId && (!start || !end)) {
-      setPeriodMissing(true);
+    if (!basicsReady()) {
+      setStep(2);
       return;
     }
     setPending(true);
@@ -105,13 +181,24 @@ export function EventCreate() {
             eventType: kind ? (kind as EventType) : undefined,
           });
       queryClient.setQueryData(queryKeys.event(created.eventId), created);
-      await queryClient.invalidateQueries({ queryKey: ["spaces", space.spaceId, "events"] });
-      navigate(`/events/${created.eventId}`);
+      await queryClient.invalidateQueries({
+        queryKey: ["spaces", space.spaceId, "events"],
+      });
+      if (!withAi) {
+        navigate(`/events/${created.eventId}`);
+        return;
+      }
+      setCreatedId(created.eventId);
+      setPending(false);
+      await ask(created.eventId);
+      setStep(3);
     } catch (caught) {
       if (isApiError(caught, "VALIDATION_FAILED")) {
         const field = caught.errors?.[0]?.field;
         setFieldError(field && fieldMessage[field] ? field : "");
-        if (!field || !fieldMessage[field]) setFormError("저장하지 못했어요. 다시 시도해 주세요.");
+        setStep(field === "eventType" ? 1 : 2);
+        if (!field || !fieldMessage[field])
+          setFormError("저장하지 못했어요. 다시 시도해 주세요.");
         return;
       }
       if (isApiError(caught, "PLAN_LIMIT_REACHED")) {
@@ -127,7 +214,10 @@ export function EventCreate() {
         setFormError("가져올 행사를 찾지 못했어요.");
         return;
       }
-      if (isApiError(caught, "NOT_A_MEMBER") || (isApiError(caught) && caught.status === 404)) {
+      if (
+        isApiError(caught, "NOT_A_MEMBER") ||
+        (isApiError(caught) && caught.status === 404)
+      ) {
         setFormError("이 조직에서 행사를 만들 수 없어요.");
         return;
       }
@@ -141,185 +231,362 @@ export function EventCreate() {
     <OperatorShell
       title="새 행사 만들기"
       spaceName={space.name}
-      leading={
-        <BackLink to="/events" label="행사 목록" />
-      }
+      leading={<BackLink to="/events" label="행사 목록" />}
     >
       <div className="event-create__body">
-        <div className="event-create__intro">
-          <h2 className="event-create__title">기본 정보</h2>
-        </div>
-        <form className="event-create__form" onSubmit={create}>
-          {pastEvents.length > 0 ? (
-            <div className="event-create__field">
-              <label className="event-create__label" id="event-source-label" htmlFor="event-source">
-                지난 행사에서 가져오기 (선택)
-              </label>
-              <span className="event-create__control">
-                <Select
-                  id="event-source"
-                  aria-labelledby="event-source-label"
-                  className={sourceId === "" ? "event-create__select event-create__select--empty" : "event-create__select"}
-                  value={sourceId}
-                  options={[
-                    { value: "", label: "가져오지 않음" },
-                    ...pastEvents.map((item) => {
-                      const dates = eventDateRange(item);
-                      return { value: item.eventId, label: dates ? `${item.name} · ${dates}` : item.name };
-                    }),
-                  ]}
-                  onChange={(value) => {
-                    setSourceId(value);
-                    setPeriodMissing(false);
-                    const source = pastEvents.find((item) => item.eventId === value);
-                    if (source) {
-                      setPlace(source.place ?? "");
-                      setKind(source.eventType ?? "");
+        <form
+          className="event-create__form"
+          onSubmit={(event) => void submit(event)}
+        >
+          {step === 1 ? (
+            <fieldset className="event-create__step">
+              <legend className="event-create__title">어떤 행사예요?</legend>
+              <div className="event-create__kinds">
+                {EVENT_TYPE_OPTIONS.map((type) => (
+                  <button
+                    key={type.value}
+                    type="button"
+                    className="event-create__kind scene-press scene-press--card"
+                    aria-pressed={kind === type.value}
+                    onClick={() => {
+                      setKind(type.value);
+                      setUnpicked([]);
+                      setStep(2);
+                    }}
+                  >
+                    {type.label}
+                  </button>
+                ))}
+              </div>
+              {fieldError === "eventType" ? (
+                <p className="event-create__error" role="alert">
+                  {fieldMessage.eventType}
+                </p>
+              ) : null}
+            </fieldset>
+          ) : null}
+          {step === 2 ? (
+            <fieldset className="event-create__step">
+              <legend className="event-create__title">
+                언제, 어디서 해요?
+              </legend>
+              <div className="event-create__field">
+                <label className="event-create__label" htmlFor="event-name">
+                  행사명
+                </label>
+                <span className="event-create__control">
+                  <input
+                    id="event-name"
+                    value={name}
+                    placeholder="2026 가을 공동체 행사"
+                    aria-invalid={nameMissing}
+                    aria-describedby={
+                      nameMissing ? "event-name-error" : undefined
                     }
+                    onChange={(event) => {
+                      setName(event.target.value);
+                      setNameMissing(false);
+                    }}
+                  />
+                </span>
+                {nameMissing ? (
+                  <p
+                    id="event-name-error"
+                    className="event-create__error"
+                    role="alert"
+                  >
+                    행사명을 입력해 주세요.
+                  </p>
+                ) : null}
+                {fieldError === "name" ? (
+                  <p className="event-create__error" role="alert">
+                    {fieldMessage.name}
+                  </p>
+                ) : null}
+              </div>
+              <div className="event-create__dates">
+                <DateField
+                  label="시작일"
+                  id="event-start"
+                  value={start}
+                  onChange={(value) => {
+                    setStart(value);
+                    // The last day follows the first until it is set apart (#1185): a one-day event is one pick.
+                    if (value && (!end || value > end)) setEnd(value);
+                    setPeriodMissing(false);
                   }}
                 />
-              </span>
-              {sourceId ? (
-                <div className="event-create__copy-options" role="group" aria-label="함께 가져올 것">
-                  <label className="event-create__check">
-                    <input type="checkbox" checked={copyGroups} onChange={(event) => setCopyGroups(event.target.checked)} />
-                    조 이름
+                <DateField
+                  label="종료일"
+                  id="event-end"
+                  value={end}
+                  min={start}
+                  onChange={(value) => {
+                    if (start && value < start) return;
+                    setEnd(value);
+                    setPeriodMissing(false);
+                  }}
+                />
+              </div>
+              {periodMissing ? (
+                <p className="event-create__error" role="alert">
+                  기간을 넣어 주세요.
+                </p>
+              ) : null}
+              {fieldError === "startDate" ? (
+                <p className="event-create__error" role="alert">
+                  {fieldMessage.startDate}
+                </p>
+              ) : null}
+              {fieldError === "endDate" ? (
+                <p className="event-create__error" role="alert">
+                  {fieldMessage.endDate}
+                </p>
+              ) : null}
+              <div className="event-create__field">
+                <label className="event-create__label" htmlFor="event-place">
+                  장소
+                </label>
+                <span className="event-create__control">
+                  <input
+                    id="event-place"
+                    value={place}
+                    placeholder="드림공동체"
+                    onChange={(event) => setPlace(event.target.value)}
+                  />
+                </span>
+                {fieldError === "place" ? (
+                  <p className="event-create__error" role="alert">
+                    {fieldMessage.place}
+                  </p>
+                ) : null}
+              </div>
+              {pastEvents.length > 0 ? (
+                <div className="event-create__field">
+                  <label
+                    className="event-create__label"
+                    id="event-source-label"
+                    htmlFor="event-source"
+                  >
+                    지난 행사에서 가져오기 (선택)
                   </label>
-                  <label className="event-create__check">
-                    <input type="checkbox" checked={copyRooms} onChange={(event) => setCopyRooms(event.target.checked)} />
-                    방 목록
-                  </label>
+                  <span className="event-create__control">
+                    <Select
+                      id="event-source"
+                      aria-labelledby="event-source-label"
+                      className={
+                        sourceId === ""
+                          ? "event-create__select event-create__select--empty"
+                          : "event-create__select"
+                      }
+                      value={sourceId}
+                      options={[
+                        { value: "", label: "가져오지 않음" },
+                        ...pastEvents.map((item) => {
+                          const dates = eventDateRange(item);
+                          return {
+                            value: item.eventId,
+                            label: dates
+                              ? `${item.name} · ${dates}`
+                              : item.name,
+                          };
+                        }),
+                      ]}
+                      onChange={(value) => {
+                        setSourceId(value);
+                        setPeriodMissing(false);
+                        const source = pastEvents.find(
+                          (item) => item.eventId === value,
+                        );
+                        if (source) {
+                          setPlace(source.place ?? "");
+                          if (source.eventType) setKind(source.eventType);
+                        }
+                      }}
+                    />
+                  </span>
+                  {sourceId ? (
+                    <div
+                      className="event-create__copy-options"
+                      role="group"
+                      aria-label="함께 가져올 것"
+                    >
+                      <label className="event-create__check">
+                        <input
+                          type="checkbox"
+                          checked={copyGroups}
+                          onChange={(event) =>
+                            setCopyGroups(event.target.checked)
+                          }
+                        />
+                        조 이름
+                      </label>
+                      <label className="event-create__check">
+                        <input
+                          type="checkbox"
+                          checked={copyRooms}
+                          onChange={(event) =>
+                            setCopyRooms(event.target.checked)
+                          }
+                        />
+                        방 목록
+                      </label>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
-            </div>
+            </fieldset>
           ) : null}
-          <div className="event-create__field">
-            <label className="event-create__label" htmlFor="event-name">
-              행사명
-            </label>
-            <span className="event-create__control">
-              <input
-                id="event-name"
-                value={name}
-                placeholder="2026 가을 공동체 행사"
-                aria-invalid={nameMissing}
-                aria-describedby={nameMissing ? "event-name-error" : undefined}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  setNameMissing(false);
-                }}
-              />
-            </span>
-            {nameMissing ? (
-              <p id="event-name-error" className="event-create__error" role="alert">
-                행사명을 입력해 주세요.
-              </p>
-            ) : null}
-            {fieldError === "name" ? (
-              <p className="event-create__error" role="alert">
-                {fieldMessage.name}
-              </p>
-            ) : null}
-          </div>
-          <div className="event-create__dates">
-            <DateField
-              label="시작일"
-              id="event-start"
-              value={start}
-              max={end}
-              onChange={(value) => {
-                if (end && value > end) return;
-                setStart(value);
-                setPeriodMissing(false);
-              }}
-            />
-            <DateField
-              label="종료일"
-              id="event-end"
-              value={end}
-              min={start}
-              onChange={(value) => {
-                if (start && value < start) return;
-                setEnd(value);
-                setPeriodMissing(false);
-              }}
-            />
-          </div>
-          {periodMissing ? (
-            <p className="event-create__error" role="alert">
-              기간을 넣어 주세요.
-            </p>
+          {step === 3 ? (
+            <fieldset className="event-create__step">
+              <legend className="event-create__title">준비 일정</legend>
+              {aiFailed ? (
+                <p className="event-create__error" role="alert">
+                  추천을 받지 못했어요.
+                </p>
+              ) : null}
+              {drafts && drafts.length > 0 ? (
+                <ul className="event-create__plan">
+                  {drafts.map((item, index) => (
+                    <li key={`${index}:${item.title}`}>
+                      <label className="event-create__check">
+                        <input
+                          type="checkbox"
+                          checked={!unpicked.includes(index)}
+                          onChange={(change) =>
+                            setUnpicked((current) =>
+                              change.target.checked
+                                ? current.filter((at) => at !== index)
+                                : [...current, index],
+                            )
+                          }
+                        />
+                        <span>{item.title}</span>
+                        {item.dueDate ? (
+                          <span className="event-create__plan-date">
+                            {planDate(item.dueDate)}쯤
+                          </span>
+                        ) : null}
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </fieldset>
           ) : null}
-          {fieldError === "startDate" ? (
-            <p className="event-create__error" role="alert">
-              {fieldMessage.startDate}
-            </p>
-          ) : null}
-          {fieldError === "endDate" ? (
-            <p className="event-create__error" role="alert">
-              {fieldMessage.endDate}
-            </p>
-          ) : null}
-          <div className="event-create__field">
-            <label className="event-create__label" htmlFor="event-place">
-              장소
-            </label>
-            <span className="event-create__control">
-              <input
-                id="event-place"
-                value={place}
-                placeholder="드림공동체"
-                onChange={(event) => setPlace(event.target.value)}
-              />
-            </span>
-            {fieldError === "place" ? (
-              <p className="event-create__error" role="alert">
-                {fieldMessage.place}
-              </p>
-            ) : null}
-          </div>
-          <div className="event-create__field">
-            <label className="event-create__label" htmlFor="event-kind">
-              행사 유형 (선택)
-            </label>
-            <span className="event-create__control">
-              <Select
-                id="event-kind"
-                className={kind === "" ? "event-create__select event-create__select--empty" : "event-create__select"}
-                value={kind}
-                options={[{ value: "", label: "선택하지 않음" }, ...EVENT_TYPE_OPTIONS.map((type) => ({ value: type.value, label: type.label }))]}
-                onChange={setKind}
-              />
-            </span>
-            {fieldError === "eventType" ? (
-              <p className="event-create__error" role="alert">
-                {fieldMessage.eventType}
-              </p>
-            ) : null}
-          </div>
           {formError ? (
             <p className="event-create__error" role="alert">
               {sentenceLines(formError)}
             </p>
           ) : null}
           <div className="event-create__actions">
-            <Button type="button" variant="secondary" size={40} onClick={() => navigate("/events")}>
-              취소
-            </Button>
-            <Button type="submit" variant="primary" size={40} loading={pending}>
-              행사 만들기
-            </Button>
+            {step === 1 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size={40}
+                onClick={() => navigate("/events")}
+              >
+                취소
+              </Button>
+            ) : null}
+            {step === 2 ? (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size={40}
+                  className="event-create__back"
+                  disabled={pending}
+                  onClick={() => setStep(1)}
+                >
+                  이전
+                </Button>
+                <Button
+                  type="submit"
+                  variant={
+                    sourceId || aiAvailable.data !== true
+                      ? "primary"
+                      : "tertiary"
+                  }
+                  size={40}
+                  loading={pending && !aiStart}
+                >
+                  {sourceId || aiAvailable.data !== true
+                    ? "행사 만들기"
+                    : "추천 없이 만들기"}
+                </Button>
+                {!sourceId && aiAvailable.data === true ? (
+                  <AiButton
+                    type="button"
+                    variant="primary"
+                    size={40}
+                    className="event-create__ai"
+                    loading={asking || (pending && aiStart)}
+                    disabled={pending || asking}
+                    onClick={() => {
+                      setAiStart(true);
+                      if (basicsReady()) void create(true);
+                    }}
+                  >
+                    준비 일정 추천받고 만들기
+                  </AiButton>
+                ) : null}
+              </>
+            ) : null}
+            {step === 3 ? (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size={40}
+                  disabled={pending}
+                  onClick={() => navigate(`/events/${createdId}`)}
+                >
+                  건너뛰기
+                </Button>
+                {aiFailed ? (
+                  <AiButton
+                    type="button"
+                    variant="primary"
+                    size={40}
+                    loading={asking}
+                    onClick={() => void ask(createdId)}
+                  >
+                    다시 추천받기
+                  </AiButton>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size={40}
+                    loading={pending}
+                    disabled={!drafts || drafts.length === unpicked.length}
+                    onClick={() => void addPlan()}
+                  >
+                    업무 넣기 ({(drafts?.length ?? 0) - unpicked.length})
+                  </Button>
+                )}
+              </>
+            ) : null}
           </div>
         </form>
       </div>
       {planLimit !== null ? (
         <ConfirmDialog
-          title={planLimit > 0 ? `지금 플랜은 진행 중인 행사 ${planLimit}개까지예요` : "지금 플랜으로는 행사를 더 만들 수 없어요"}
+          title={
+            planLimit > 0
+              ? `지금 플랜은 진행 중인 행사 ${planLimit}개까지예요`
+              : "지금 플랜으로는 행사를 더 만들 수 없어요"
+          }
           dismiss="닫기"
           onClose={() => setPlanLimit(null)}
           actions={
             space.role === "OWNER" ? (
-              <DialogAction variant="primary" onClick={() => navigate("/organization/plan")}>
+              <DialogAction
+                variant="primary"
+                onClick={() => navigate("/organization/plan")}
+              >
                 플랜 보기
               </DialogAction>
             ) : null
@@ -334,6 +601,12 @@ export function EventCreate() {
       ) : null}
     </OperatorShell>
   );
+}
+
+/** "2027-01-06" → "1월 6일". */
+function planDate(date: string): string {
+  const [, month, day] = date.split("-").map(Number);
+  return `${month}월 ${day}일`;
 }
 
 export function DateField({
@@ -404,7 +677,12 @@ export function DateField({
             onChange(next);
           }}
         />
-        <button className="event-create__calendar scene-press scene-press--quiet" type="button" aria-label={`${label} 선택`} onClick={open}>
+        <button
+          className="event-create__calendar scene-press scene-press--quiet"
+          type="button"
+          aria-label={`${label} 선택`}
+          onClick={open}
+        >
           <img src={calendar} alt="" />
         </button>
       </span>
