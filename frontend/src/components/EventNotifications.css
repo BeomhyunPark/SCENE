@@ -180,3 +180,12 @@ button.event-notifications__item {
 .event-notifications__topic--all {
   font: var(--scene-body-m-strong);
 }
+
+.event-notifications__topic--muted {
+  color: var(--color-text-disabled);
+}
+
+/* 전체가 꺼지면 켜진 스위치도 회색으로 (값은 그대로, 손잡이 위치로 보인다). */
+.event-notifications__topic--muted .scene-switch--on:disabled .scene-switch__track {
+  background: var(--color-text-disabled);
+}

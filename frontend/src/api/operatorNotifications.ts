@@ -136,7 +136,7 @@ export const NOTIFICATION_TOPICS = [
   { topic: "STAFF_NOTICE", label: "운영진 공지" },
 ] as const;
 
-export type NotificationTopic = (typeof NOTIFICATION_TOPICS)[number]["topic"];
+export type NotificationTopic = (typeof NOTIFICATION_TOPICS)[number]["topic"] | "ALL";
 
 /** `GET …/notification-settings`: the topics that are off. */
 export function getNotificationSettings(eventId: string, signal?: AbortSignal): Promise<string[]> {

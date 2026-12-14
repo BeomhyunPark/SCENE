@@ -272,6 +272,13 @@ class OperatorNotificationHttpIT {
         400,
         "VALIDATION_FAILED");
 
+    // ALL off stops every topic and keeps the others' own switches.
+    String allOff = ok(write(put(settings + "/ALL"), managerSession, "{\"on\":false}"));
+    assertThat(json.readTree(allOff).get("off").toString()).isEqualTo("[\"ALL\"]");
+    ok(write(post(w.path("/applications/" + current + "/restore")), w.owner, "{}"));
+    assertThat(recipients(w.eventId, "APPLICATION_RESTORED")).isEmpty();
+    ok(write(put(settings + "/ALL"), managerSession, "{\"on\":true}"));
+
     // Removing the operator takes their switches with them.
     ok(write(put(settings + "/TASK"), managerSession, "{\"on\":false}"));
     ok(write(delete(w.path("/operators/" + manager)), w.owner, "{}"));

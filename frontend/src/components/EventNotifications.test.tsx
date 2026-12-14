@@ -144,14 +144,17 @@ describe("운영자 알림 (#436)", () => {
     if ("code" in created) throw new Error(created.code);
     expect(unreadCount(EVENT, MANAGER)).toBe(0);
 
-    // 전체 turns every topic off, then back on.
-    expect(screen.getByRole("switch", { name: "전체" })).toHaveAttribute("aria-checked", "false");
+    // 전체 off: nothing arrives, the others keep their values and are greyed out.
+    expect(screen.getByRole("switch", { name: "전체" })).toHaveAttribute("aria-checked", "true");
     fireEvent.click(screen.getByRole("switch", { name: "전체" }));
-    await waitFor(() => expect(screen.getByRole("switch", { name: "전체" })).toHaveAttribute("aria-checked", "true"), WAIT);
-    expect(screen.getByRole("switch", { name: "업무 배정" })).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => expect(screen.getByRole("switch", { name: "전체" })).toHaveAttribute("aria-checked", "false"), WAIT);
+    expect(screen.getByRole("switch", { name: "신청 수정" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("switch", { name: "신청 수정" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "업무 배정" })).toHaveAttribute("aria-checked", "false");
+    notifyOperators(EVENT, [MANAGER], { kind: "STAFF_NOTICE_PUBLISHED", target: { type: "NOTICE", id: "n1" }, title: "공지", body: null });
+    expect(unreadCount(EVENT, MANAGER)).toBe(0);
     fireEvent.click(screen.getByRole("switch", { name: "전체" }));
-    await waitFor(() => expect(screen.getByRole("switch", { name: "운영진 공지" })).toHaveAttribute("aria-checked", "false"), WAIT);
-    expect(screen.getByRole("switch", { name: "신청 수정" })).toHaveAttribute("aria-checked", "false");
+    await waitFor(() => expect(screen.getByRole("switch", { name: "신청 수정" })).toBeEnabled(), WAIT);
   });
 
   it("gives the person who assigned no notification", async () => {

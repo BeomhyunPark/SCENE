@@ -10,7 +10,10 @@ import { RetryButton } from "./RetryButton";
 import { reloadQuery } from "../api/queryClient";
 import { Switch } from "./Switch";
 
-/** 알림 설정 (#1212): this operator's own switches for kinds of notification in this event. */
+/**
+ * 알림 설정 (#1212): this operator's own switches for kinds of notification in this event. 전체 is
+ * saved on its own: off, nothing arrives and the others stay as they were, greyed out.
+ */
 export function NotificationSettings({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
   const key = queryKeys.notificationSettings(eventId);
@@ -19,19 +22,7 @@ export function NotificationSettings({ eventId }: { eventId: string }) {
     mutationFn: ({ topic, on }: { topic: NotificationTopic; on: boolean }) => setNotificationTopic(eventId, topic, on),
     onSuccess: (off) => queryClient.setQueryData(key, off),
   });
-  // 전체: every topic that is not already where the switch goes, one after another.
-  const all = useMutation({
-    mutationFn: async (on: boolean) => {
-      let off = settings.data ?? [];
-      for (const { topic } of NOTIFICATION_TOPICS) {
-        if (off.includes(topic) === on) off = await setNotificationTopic(eventId, topic, on);
-      }
-      return off;
-    },
-    onSuccess: (off) => queryClient.setQueryData(key, off),
-    onError: () => void queryClient.invalidateQueries({ queryKey: key }),
-  });
-  const busy = change.isPending || all.isPending;
+  const pendingTopic = change.isPending ? change.variables?.topic : undefined;
 
   return (
     <section className="event-notifications__settings" aria-label="알림 설정">
@@ -45,30 +36,33 @@ export function NotificationSettings({ eventId }: { eventId: string }) {
       ) : (
         <ul className="event-notifications__topics">
           <li className="event-notifications__topic event-notifications__topic--all">
-            <span id="notification-topic-all">전체</span>
+            <span id="notification-topic-ALL">전체</span>
             <Switch
-              aria-labelledby="notification-topic-all"
-              checked={settings.data.length === 0}
-              pending={all.isPending}
-              disabled={change.isPending}
-              onChange={(on) => all.mutate(on)}
+              aria-labelledby="notification-topic-ALL"
+              checked={!settings.data.includes("ALL")}
+              pending={pendingTopic === "ALL"}
+              disabled={change.isPending && pendingTopic !== "ALL"}
+              onChange={(on) => change.mutate({ topic: "ALL", on })}
             />
           </li>
-          {NOTIFICATION_TOPICS.map(({ topic, label }) => (
-            <li key={topic} className="event-notifications__topic">
-              <span id={`notification-topic-${topic}`}>{label}</span>
-              <Switch
-                aria-labelledby={`notification-topic-${topic}`}
-                checked={!settings.data.includes(topic)}
-                pending={change.isPending && change.variables?.topic === topic}
-                disabled={all.isPending || (busy && change.variables?.topic !== topic)}
-                onChange={(on) => change.mutate({ topic, on })}
-              />
-            </li>
-          ))}
+          {NOTIFICATION_TOPICS.map(({ topic, label }) => {
+            const allOff = settings.data.includes("ALL");
+            return (
+              <li key={topic} className={`event-notifications__topic${allOff ? " event-notifications__topic--muted" : ""}`}>
+                <span id={`notification-topic-${topic}`}>{label}</span>
+                <Switch
+                  aria-labelledby={`notification-topic-${topic}`}
+                  checked={!settings.data.includes(topic)}
+                  pending={pendingTopic === topic}
+                  disabled={allOff || (change.isPending && pendingTopic !== topic)}
+                  onChange={(on) => change.mutate({ topic, on })}
+                />
+              </li>
+            );
+          })}
         </ul>
       )}
-      {change.isError || all.isError ? (
+      {change.isError ? (
         <p className="event-notifications__error" role="alert">
           바꾸지 못했어요. 다시 시도해 주세요.
         </p>

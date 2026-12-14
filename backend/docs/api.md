@@ -2440,6 +2440,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 
 | 주제 | 종류 |
 |---|---|
+| `ALL` (전체) | 끄면 아래 네 주제를 모두 막는다. 아래 주제의 저장값은 그대로 둔다 |
 | `APPLICATION_CHANGE` (신청 수정) | `APPLICATION_REVISED`, `APPLICATION_RESUBMITTED`, `APPLICATION_ADDED` |
 | `APPLICATION_CANCEL` (신청 취소) | `APPLICATION_CANCELLED`, `APPLICATION_RESTORED` |
 | `TASK` (업무 배정) | `TASK_ASSIGNED` |

@@ -42,6 +42,7 @@ export function operatorsWith(eventId: string, permission: string, except: strin
 
 /** 알림 설정 (#1212), as OperatorNotificationTopic: kinds per topic, and topics off per event and operator. */
 export const NOTIFICATION_TOPIC_KINDS: Record<string, string[]> = {
+  ALL: [],
   APPLICATION_CHANGE: ["APPLICATION_REVISED", "APPLICATION_RESUBMITTED", "APPLICATION_ADDED"],
   APPLICATION_CANCEL: ["APPLICATION_CANCELLED", "APPLICATION_RESTORED"],
   TASK: ["TASK_ASSIGNED"],
@@ -65,6 +66,7 @@ export function setTopic(eventId: string, userId: string, topic: string, on: boo
 function muted(eventId: string, userId: string, kind: string): boolean {
   const set = mutes.get(`${eventId}:${userId}`);
   if (!set) return false;
+  if (set.has("ALL")) return Object.values(NOTIFICATION_TOPIC_KINDS).some((kinds) => kinds.includes(kind));
   return Object.entries(NOTIFICATION_TOPIC_KINDS).some(([topic, kinds]) => set.has(topic) && kinds.includes(kind));
 }
 
