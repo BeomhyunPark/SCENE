@@ -143,6 +143,15 @@ describe("운영자 알림 (#436)", () => {
     const created = createTask(EVENT, OWNER, { title: "현수막", primaryAssigneeUserId: MANAGER });
     if ("code" in created) throw new Error(created.code);
     expect(unreadCount(EVENT, MANAGER)).toBe(0);
+
+    // 전체 turns every topic off, then back on.
+    expect(screen.getByRole("switch", { name: "전체" })).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(screen.getByRole("switch", { name: "전체" }));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "전체" })).toHaveAttribute("aria-checked", "true"), WAIT);
+    expect(screen.getByRole("switch", { name: "업무 배정" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("switch", { name: "전체" }));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "운영진 공지" })).toHaveAttribute("aria-checked", "false"), WAIT);
+    expect(screen.getByRole("switch", { name: "신청 수정" })).toHaveAttribute("aria-checked", "false");
   });
 
   it("gives the person who assigned no notification", async () => {

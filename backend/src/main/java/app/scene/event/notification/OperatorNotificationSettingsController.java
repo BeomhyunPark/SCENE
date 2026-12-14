@@ -18,13 +18,13 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The operator's own notification switches in one event (#1212). Same access as the list ({@link
- * OperatorNotificationAccess}); only the session's own switches are read or changed. PUT needs CSRF.
- * No audit (a personal setting, like reading a notification).
+ * OperatorNotificationAccess}); only the session's own switches are read or changed. PUT needs
+ * CSRF. No audit (a personal setting, like reading a notification).
  *
  * <ul>
  *   <li>{@code GET …/notification-settings}: {@code {off: [topic…]}}.
- *   <li>{@code PUT …/notification-settings/{topic}} with {@code {on: boolean}}: the same answer.
- *       An unknown topic is {@code 404}.
+ *   <li>{@code PUT …/notification-settings/{topic}} with {@code {on: boolean}}: the same answer. An
+ *       unknown topic is {@code 404}.
  * </ul>
  */
 @RestController

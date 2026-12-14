@@ -245,8 +245,7 @@ class OperatorNotificationHttpIT {
     String settings = w.path("/notification-settings");
 
     assertThat(json.readTree(ok(get(settings).cookie(managerSession))).get("off")).isEmpty();
-    String off =
-        ok(write(put(settings + "/APPLICATION_CHANGE"), managerSession, "{\"on\":false}"));
+    String off = ok(write(put(settings + "/APPLICATION_CHANGE"), managerSession, "{\"on\":false}"));
     assertThat(json.readTree(off).get("off").toString()).isEqualTo("[\"APPLICATION_CHANGE\"]");
     // Turning off twice is the same.
     ok(write(put(settings + "/APPLICATION_CHANGE"), managerSession, "{\"on\":false}"));
@@ -264,9 +263,14 @@ class OperatorNotificationHttpIT {
     String on = ok(write(put(settings + "/APPLICATION_CHANGE"), managerSession, "{\"on\":true}"));
     assertThat(json.readTree(on).get("off")).isEmpty();
 
-    problem(write(put(settings + "/NOPE"), managerSession, "{\"on\":false}"), 404, "RESOURCE_NOT_FOUND");
     problem(
-        write(put(settings + "/TASK"), managerSession, "{\"on\":\"no\"}"), 400, "VALIDATION_FAILED");
+        write(put(settings + "/NOPE"), managerSession, "{\"on\":false}"),
+        404,
+        "RESOURCE_NOT_FOUND");
+    problem(
+        write(put(settings + "/TASK"), managerSession, "{\"on\":\"no\"}"),
+        400,
+        "VALIDATION_FAILED");
 
     // Removing the operator takes their switches with them.
     ok(write(put(settings + "/TASK"), managerSession, "{\"on\":false}"));

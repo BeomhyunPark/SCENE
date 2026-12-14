@@ -49,7 +49,9 @@ public class OperatorNotificationSettings {
     }
   }
 
-  /** {@code userIds} minus those who turned off the topic of {@code kind}. One statement at most. */
+  /**
+   * {@code userIds} minus those who turned off the topic of {@code kind}. One statement at most.
+   */
   public List<UUID> receiving(UUID spaceId, UUID eventId, Collection<UUID> userIds, String kind) {
     List<UUID> out = new ArrayList<>(userIds);
     Optional<OperatorNotificationTopic> topic = OperatorNotificationTopic.ofKind(kind);

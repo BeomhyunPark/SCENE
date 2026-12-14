@@ -176,3 +176,7 @@ button.event-notifications__item {
 .event-notifications__topic + .event-notifications__topic {
   border-top: 1px solid var(--color-border-default);
 }
+
+.event-notifications__topic--all {
+  font: var(--scene-body-m-strong);
+}
