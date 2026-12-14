@@ -48,14 +48,16 @@ class EventFeatureHttpIT {
   }
 
   /**
-   * #1007, DEC-120 §8: skeleton menus only, whatever the type; the type only suggests on screen.
+   * DEC-127 (#1186, changes DEC-120 §8): skeleton menus and 준비 업무 only, whatever the type; the type
+   * only suggests on screen.
    */
   @Test
-  void aNewEventStartsWithEveryFeatureOff() throws Exception {
+  void aNewEventStartsWithOnlyTasksOn() throws Exception {
     for (String type : List.of("RETREAT", "CAMP", "VISION_TRIP")) {
       World w = f.world(type, false);
-      assertThat(keys(f.read(w.path(""), w.owner).get("features"))).isEmpty();
-      assertThat(keys(f.read(w.path("/features"), w.owner).get("features"))).isEmpty();
+      assertThat(keys(f.read(w.path(""), w.owner).get("features"))).containsExactly("tasks");
+      assertThat(keys(f.read(w.path("/features"), w.owner).get("features")))
+          .containsExactly("tasks");
     }
   }
 
@@ -67,7 +69,7 @@ class EventFeatureHttpIT {
     assertThat(f.read(HOME, a.session()).get("features").get("groups").asBoolean()).isFalse();
     toggle(put(w.path("/features/groups")), w.owner, 200);
     JsonNode on = toggle(put(w.path("/features/rooms")), w.owner, 200);
-    assertThat(keys(on.get("features"))).containsExactly("groups", "rooms");
+    assertThat(keys(on.get("features"))).containsExactly("groups", "rooms", "tasks");
     assertThat(f.read(HOME, a.session()).get("features").get("groups").asBoolean()).isTrue();
   }
 

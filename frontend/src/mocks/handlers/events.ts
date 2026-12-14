@@ -142,8 +142,8 @@ export const eventHandlers = [
       eventType: isEventType(body.eventType) ? body.eventType : null,
     };
     addEvent(event);
-    // A new event starts with every feature off (#1007, DEC-120 §8); the type only suggests.
-    offFeatures.set(event.eventId, new Set(EVENT_FEATURES));
+    // A new event starts with only 준비 업무 on (DEC-127, #1186); the type only suggests.
+    offFeatures.set(event.eventId, new Set(EVENT_FEATURES.filter((feature) => feature !== "tasks")));
     // The creator becomes the event OWNER, like OperatorEventCommandService#create.
     addOperator(event.eventId, operator.userId, operator.displayName, "OWNER");
     notifyOwners(event.spaceId, operator.userId, {

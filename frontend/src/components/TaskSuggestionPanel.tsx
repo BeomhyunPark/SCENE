@@ -7,13 +7,14 @@ import { queryKeys } from "../api/queryKeys";
 import { isApiError } from "../api/errors";
 import { getTaskSuggestAvailable, requestTaskSuggestions } from "../api/taskSuggest";
 import { createTask } from "../api/tasks";
-import { taskSuggester as defaultSuggester, toDurationBucket } from "../ai/taskSuggestions";
+import { taskSuggester as defaultSuggester, templateDueDate, toDurationBucket } from "../ai/taskSuggestions";
 import type { TaskSuggester, TaskSuggestion } from "../ai/taskSuggestions";
 import { AiCreditLine } from "./AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
 import { AiButton } from "./AiButton";
 import { Button } from "./Button";
 import { ChoiceChips } from "./ChoiceChips";
+import { localDate } from "./participant/scheduleNow";
 import "./TaskSuggestionPanel.css";
 import { sentenceLines } from "./sentenceLines";
 
@@ -34,14 +35,23 @@ function dueText(date: string): string {
   return `${month}월 ${day}일`;
 }
 
+function whenText(item: TaskSuggestion): string {
+  if (item.dueDate) return ` · ${dueText(item.dueDate)}까지`;
+  if (item.daysBefore !== undefined) return ` · 행사 ${item.daysBefore}일 전`;
+  return "";
+}
+
 export function TaskSuggestionPanel({
   eventId,
   titles,
   suggester = defaultSuggester,
+  onPlanAdded,
 }: {
   eventId: string;
   titles: string[];
   suggester?: TaskSuggester;
+  /** Called after tasks were put into an event that had none (DEC-127). */
+  onPlanAdded?: () => void;
 }) {
   const queryClient = useQueryClient();
   const event = useQuery({
@@ -75,6 +85,10 @@ export function TaskSuggestionPanel({
   const durationBucket = toDurationBucket(event.data?.startDate ?? null, event.data?.endDate ?? null);
 
   const ready = event.data !== undefined;
+  const startDate = event.data?.startDate ?? null;
+  const [today] = useState(() => localDate(Date.now()));
+  // An event with no task yet gets the whole plan picked (DEC-127): one press puts it in.
+  const fresh = titles.length === 0;
 
   useEffect(() => {
     if (!ready) return;
@@ -95,8 +109,14 @@ export function TaskSuggestionPanel({
         // 받은 뒤에는 시간 제한을 끈다: 끄지 않으면 3초 뒤 abort가 실패로 바꾼다 (#521).
         window.clearTimeout(timer);
         controller.signal.removeEventListener("abort", onAbort);
-        setSuggestions(next);
-        setSelected([]);
+        setSuggestions(
+          next.map((item) =>
+            item.daysBefore === undefined || item.dueDate
+              ? item
+              : { ...item, dueDate: templateDueDate(startDate, item.daysBefore, today) },
+          ),
+        );
+        setSelected(fresh ? next.map((item) => item.suggestionId) : []);
       })
       .catch(() => {
         window.clearTimeout(timer);
@@ -108,7 +128,9 @@ export function TaskSuggestionPanel({
       controller.signal.removeEventListener("abort", onAbort);
       controller.abort();
     };
-  }, [ready, eventType, durationBucket, suggester]);
+    // `fresh` is read when the list arrives, not watched: adding the first tasks must not reload it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, eventType, durationBucket, suggester, startDate, today]);
 
   const taken = new Set(titles.map((title) => title.trim()));
   const shown = ai ?? suggestions;
@@ -164,6 +186,7 @@ export function TaskSuggestionPanel({
     setPending(false);
     if (ok > 0) {
       await queryClient.invalidateQueries({ queryKey: ["events", eventId, "tasks"] });
+      if (taken.size === 0) onPlanAdded?.();
     }
   }
 
@@ -213,7 +236,7 @@ export function TaskSuggestionPanel({
                 </label>
                 <p className="task-suggest__preview">
                   {item.checklist.join(", ")}
-                  {item.dueDate ? ` · ${dueText(item.dueDate)}까지` : ""}
+                  {whenText(item)}
                 </p>
               </li>
             );

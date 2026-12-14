@@ -73,11 +73,11 @@ describe("기능 더하기 (#1006)", () => {
   });
 });
 
-describe("새 행사는 기능이 꺼진 채 시작하고 유형별로 추천한다 (#1007)", () => {
+describe("새 행사는 준비 업무만 켠 채 시작하고 유형별로 추천한다 (#1007, DEC-127)", () => {
   it("suggests a retreat's usual features, all off, and turns them on together", async () => {
     await login({ userId: localUsers[0].userId });
     const created = await createEvent(localSpace.spaceId, { name: "겨울 수련회", eventType: "RETREAT" });
-    expect(created.features).toEqual([]);
+    expect(created.features).toEqual(["tasks"]);
     open(`/events/${created.eventId}/features`);
     const suggested = (await screen.findByRole("heading", { name: "수련회에 추천해요" })).closest("section") as HTMLElement;
     await screen.findByRole("button", { name: "추천 기능 모두 켜기" });
@@ -90,20 +90,21 @@ describe("새 행사는 기능이 꺼진 채 시작하고 유형별로 추천한
     expect(within(card("차량")).queryByText("추천")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "추천 기능 모두 켜기" }));
-    await waitFor(() => expect(screen.getAllByRole("switch", { checked: true })).toHaveLength(4));
-    expect((await getEvent(created.eventId)).features).toEqual(["groups", "rooms", "meals", "checkin"]);
+    await waitFor(() => expect(screen.getAllByRole("switch", { checked: true })).toHaveLength(5));
+    expect((await getEvent(created.eventId)).features).toEqual(["groups", "rooms", "meals", "checkin", "tasks"]);
     expect(screen.queryByRole("heading", { name: "수련회에 추천해요" })).not.toBeInTheDocument();
   });
 
   it.each([
     ["VISION_TRIP", "여름 비전트립"],
     ["CAMP", "겨울 캠프"],
-  ] as const)("suggests nothing for %s and leaves every feature to add", async (eventType, name) => {
+  ] as const)("suggests nothing for %s and leaves every feature but 준비 업무 to add", async (eventType, name) => {
     await login({ userId: localUsers[0].userId });
     const created = await createEvent(localSpace.spaceId, { name, eventType });
     open(`/events/${created.eventId}/features`);
     expect(await screen.findByRole("heading", { name: "더할 수 있는 기능" })).toBeInTheDocument();
     expect(screen.queryByText("추천")).not.toBeInTheDocument();
-    expect(screen.queryByRole("switch", { checked: true })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("switch", { checked: true })).toHaveLength(1);
+    expect(within(card("준비 업무")).getByRole("switch")).toHaveAttribute("aria-checked", "true");
   });
 });

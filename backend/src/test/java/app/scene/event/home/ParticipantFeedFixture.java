@@ -220,7 +220,9 @@ final class ParticipantFeedFixture {
       jdbc.update(
           "INSERT INTO event_features (space_id, event_id, feature, enabled_by, enabled_at)"
               + " SELECT ?, ?, f.feature, NULL, now() FROM (VALUES ('groups'), ('rooms'),"
-              + " ('meals'), ('rides'), ('checkin'), ('tasks'), ('wrapup')) AS f (feature)",
+              + " ('meals'), ('rides'), ('checkin'), ('tasks'), ('wrapup')) AS f (feature)"
+              // A new event already has 준비 업무 on (DEC-127).
+              + " ON CONFLICT DO NOTHING",
           spaceId,
           eventId);
     }

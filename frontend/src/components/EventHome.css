@@ -968,3 +968,9 @@
     font: var(--scene-heading-m);
   }
 }
+
+/* 추천 준비 일정 보기 (DEC-127): under the empty line, as wide as its words. */
+.event-home__plan {
+  align-self: flex-start;
+  margin-top: 12px;
+}

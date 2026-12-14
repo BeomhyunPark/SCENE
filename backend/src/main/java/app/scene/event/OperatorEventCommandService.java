@@ -9,6 +9,7 @@ import app.scene.common.tenant.SpaceMembership;
 import app.scene.common.web.ItemPage;
 import app.scene.common.web.PageRequest;
 import app.scene.common.web.Sorts;
+import app.scene.event.feature.EventFeature;
 import app.scene.event.feature.EventFeatureRepository;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
@@ -125,9 +126,10 @@ public class OperatorEventCommandService {
     if (eventUsers.saveOwner(spaceId, eventId, actorId) != 1) {
       throw new IllegalStateException("event owner was not stored");
     }
-    // DEC-120 §8 (#1007): a new event starts with its skeleton menus only, every feature off. The
-    // operator turns on what the event needs in 기능 더하기, where the screen suggests features by
-    // event type; the type never turns anything on here (DEC-003).
+    // DEC-127 (#1186, changes DEC-120 §8): a new event starts with its skeleton menus and 준비 업무
+    // on, whatever its type: preparing is where every event begins. Every other feature stays off
+    // until the operator turns it on in 기능 더하기; the type never turns anything on here (DEC-003).
+    features.enableAll(spaceId, eventId, List.of(EventFeature.TASKS), actorId, clock.instant());
     spaceNotifications.eventCreated(spaceId, actorId, eventId, parsed.name());
     return storedDetail(eventId, "event disappeared after it was stored");
   }

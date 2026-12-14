@@ -288,6 +288,12 @@ function NowTasks({ eventId }: { eventId: string }) {
       {tasks.isSuccess && open.length === 0 ? (
         <p className="event-home__empty">{hasTasks ? "남은 준비 업무가 없어요." : "아직 준비 업무가 없어요."}</p>
       ) : null}
+      {/* DEC-127: the first way into the plan, for whoever has never prepared an event. */}
+      {tasks.isSuccess && !hasTasks ? (
+        <ButtonLink className="event-home__plan" variant="secondary" size={40} to={`/events/${eventId}/tasks`}>
+          추천 준비 일정 보기
+        </ButtonLink>
+      ) : null}
       {open.length > 0 ? (
         <ul className="event-home__rows">
           {open.map((task) => (
