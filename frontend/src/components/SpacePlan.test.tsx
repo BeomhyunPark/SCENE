@@ -7,6 +7,7 @@ import { login } from "../api/session";
 import { localUsers } from "../mocks/fixtures/seed";
 import { problem } from "../mocks/problem";
 import { server } from "../mocks/server";
+import { makeNewEvent } from "../test/newEvent";
 
 const [OWNER, ADMIN] = localUsers.map((user) => user.userId);
 
@@ -70,8 +71,7 @@ describe("조직 › 플랜·결제 (#889)", () => {
     await login({ userId: OWNER });
     openApp("/events/new");
 
-    fireEvent.change(await screen.findByLabelText(/행사명/), { target: { value: "겨울 수련회" } });
-    fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
+    await makeNewEvent({ name: "겨울 수련회" });
 
     const dialog = await screen.findByRole("dialog", { name: "지금 플랜은 진행 중인 행사 1개까지예요" });
     fireEvent.click(within(dialog).getByRole("button", { name: "플랜 보기" }));
@@ -88,8 +88,7 @@ describe("조직 › 플랜·결제 (#889)", () => {
     await login({ userId: ADMIN });
     openApp("/events/new");
 
-    fireEvent.change(await screen.findByLabelText(/행사명/), { target: { value: "겨울 수련회" } });
-    fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
+    await makeNewEvent({ name: "겨울 수련회" });
 
     const dialog = await screen.findByRole("dialog", { name: "지금 플랜은 진행 중인 행사 1개까지예요" });
     expect(within(dialog).getByText("플랜은 조직 대표 관리자가 바꿀 수 있어요.")).toBeInTheDocument();

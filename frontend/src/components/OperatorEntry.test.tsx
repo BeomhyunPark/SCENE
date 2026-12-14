@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import { createEvent } from "../api/events";
 import { isApiError } from "../api/errors";
@@ -9,7 +9,7 @@ import { getMe, login } from "../api/session";
 import { localUsers } from "../mocks/fixtures/seed";
 import { server } from "../mocks/server";
 import { operatorRequests } from "../mocks/operatorStore";
-import { chooseOption } from "../test/select";
+import { makeNewEvent } from "../test/newEvent";
 
 function renderAt(path: string) {
   return render(
@@ -48,13 +48,10 @@ describe("operator entry", () => {
     await signIn();
     fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
     expect(await screen.findByRole("heading", { name: "새 행사 만들기" })).toBeInTheDocument();
-    // No guidance line under 기본 정보 that Figma P02-02 does not have (#495).
-    expect(screen.queryByText(/최소 정보만/)).not.toBeInTheDocument();
-    chooseOption(screen.getByRole("combobox", { name: "행사 유형 (선택)" }), "RETREAT");
-    fireEvent.change(screen.getByRole("textbox", { name: "행사명" }), { target: { value: "가을 수련회" } });
-    fireEvent.change(document.getElementById("event-start-picker")!, { target: { value: "2026-10-24" } });
-    fireEvent.change(document.getElementById("event-end-picker")!, { target: { value: "2026-10-25" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "장소" }), { target: { value: "드림홀" } });
+    // 어떤 행사예요? → 언제, 어디서 해요? → 준비 일정 (#1185).
+    await makeNewEvent({ name: "가을 수련회", start: "2026-10-24", end: "2026-10-25", place: "드림홀", stopAt: 2 });
+    expect(await screen.findByRole("group", { name: "준비 일정" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /장소 확정/ })).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
     // The event home is titled 홈; the event name is in the event switcher (#656).
     expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
@@ -96,11 +93,7 @@ describe("operator entry", () => {
     );
     await signIn();
     fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
-    fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), {
-      target: { value: "가을 수련회" },
-    });
-    fireEvent.change(screen.getByRole("textbox", { name: "장소" }), { target: { value: "드림홀" } });
-    fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
+    await makeNewEvent({ name: "가을 수련회", place: "드림홀" });
     expect(await screen.findByRole("alert")).toHaveTextContent("장소를 확인해 주세요.");
     expect(screen.getByRole("heading", { name: "새 행사 만들기" })).toBeInTheDocument();
     expect(screen.queryByText("hidden")).not.toBeInTheDocument();
@@ -164,22 +157,24 @@ describe("operator entry", () => {
     expect(await screen.findByText("행사를 찾을 수 없어요")).toBeInTheDocument();
   });
 
-  it("omits an unchosen type and shows a type error from the server", async () => {
-    const getItem = vi.spyOn(Storage.prototype, "getItem");
+  it("asks the type and both days before it creates, and goes back to the type on a type error (#1185)", async () => {
     await signIn();
     fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
-    fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), {
-      target: { value: "이름만" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
-    // The event home is titled 홈; the event name is in the event switcher (#656).
+    // Nothing to type on the first step: a card is the answer.
+    expect(await screen.findByRole("group", { name: "어떤 행사예요?" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "행사명" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "성경학교" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), { target: { value: "이름만" } });
+    fireEvent.click(screen.getByRole("button", { name: "다음" }));
+    expect(await screen.findByText("기간을 넣어 주세요.")).toBeInTheDocument();
+    expect(operatorRequests.some((request) => request.method === "POST")).toBe(false);
+    // One day is one pick: the last day follows the first.
+    fireEvent.change(document.getElementById("event-start-picker")!, { target: { value: "2026-10-24" } });
+    fireEvent.click(screen.getByRole("button", { name: "다음" }));
+    fireEvent.click(await screen.findByRole("button", { name: "행사 만들기" }));
     expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
-    expect(screen.getAllByText("이름만").length).toBeGreaterThan(0);
     const created = operatorRequests.find((request) => request.method === "POST");
-    expect(created?.body).toEqual({ name: "이름만" });
-    expect(created?.response).toMatchObject({ eventType: null });
-    expect(getItem.mock.calls.some(([key]) => String(key).startsWith("scene-event-type"))).toBe(false);
-    expect(sessionStorage.getItem("scene-event-type:이름만")).toBeNull();
+    expect(created?.body).toEqual({ name: "이름만", startDate: "2026-10-24", endDate: "2026-10-24", eventType: "BIBLE_SCHOOL" });
 
     server.use(
       http.post("/api/v1/operator/spaces/:spaceId/events", () =>
@@ -199,12 +194,9 @@ describe("operator entry", () => {
     fireEvent.click(screen.getByRole("button", { name: "행사 이름만" }));
     fireEvent.click(await screen.findByRole("link", { name: "행사 목록으로" }));
     fireEvent.click(await screen.findByRole("link", { name: "새 행사" }));
-    fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), {
-      target: { value: "다시" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
+    await makeNewEvent({ name: "다시" });
     expect(await screen.findByText("행사 유형을 다시 골라 주세요.")).toBeInTheDocument();
-    getItem.mockRestore();
+    expect(screen.getByRole("group", { name: "어떤 행사예요?" })).toBeInTheDocument();
   });
 
   it("gives a space MEMBER no create entry and a notice on /events/new (DEC-077)", async () => {
@@ -243,8 +235,7 @@ describe("operator entry", () => {
     );
     await signIn();
     fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
-    fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), { target: { value: "가을 수련회" } });
-    fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
+    await makeNewEvent({ name: "가을 수련회" });
     expect(await screen.findByText("행사는 조직 관리자만 만들 수 있어요.")).toBeInTheDocument();
   });
 });
