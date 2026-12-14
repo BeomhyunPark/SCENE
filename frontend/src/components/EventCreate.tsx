@@ -47,7 +47,7 @@ export function EventCreate() {
   const [fieldError, setFieldError] = useState("");
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
-  // 질문 단계 (#1185): 1 어떤 행사, 2 언제·어디서 → 행사 만들기, or AI에게 준비 일정 추천받기 → 3 준비 일정.
+  // 질문 단계 (#1185): 1 어떤 행사, 2 언제·어디서 → 준비 일정 추천받고 만들기 (AI) → 3 준비 일정, or 추천 없이 만들기.
   // Step 3 comes after the event exists: the AI reads the stored event (DEC-100), nothing new goes out.
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [createdId, setCreatedId] = useState("");
@@ -416,8 +416,13 @@ export function EventCreate() {
                 <Button type="button" variant="secondary" size={40} disabled={pending} onClick={() => setStep(1)}>
                   이전
                 </Button>
-                <Button type="submit" variant={sourceId || aiAvailable.data !== true ? "primary" : "secondary"} size={40} loading={pending && !aiStart}>
-                  행사 만들기
+                <Button
+                  type="submit"
+                  variant={sourceId || aiAvailable.data !== true ? "primary" : "tertiary"}
+                  size={40}
+                  loading={pending && !aiStart}
+                >
+                  {sourceId || aiAvailable.data !== true ? "행사 만들기" : "추천 없이 만들기"}
                 </Button>
                 {!sourceId && aiAvailable.data === true ? (
                   <AiButton
@@ -431,7 +436,7 @@ export function EventCreate() {
                       if (basicsReady()) void create(true);
                     }}
                   >
-                    AI에게 준비 일정 추천받기
+                    준비 일정 추천받고 만들기
                   </AiButton>
                 ) : null}
               </>

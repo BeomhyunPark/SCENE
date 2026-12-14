@@ -1,7 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react";
 
 /**
- * Walks 새 행사 만들기 (#1185): the type card, then name·days·place, then 행사 만들기.
+ * Walks 새 행사 만들기 (#1185): the type card, then name·days·place, then 추천 없이 만들기.
  */
 export async function makeNewEvent({
   type = "수련회",
@@ -21,5 +21,5 @@ export async function makeNewEvent({
   fireEvent.change(document.getElementById("event-start-picker")!, { target: { value: start } });
   fireEvent.change(document.getElementById("event-end-picker")!, { target: { value: end } });
   if (place !== undefined) fireEvent.change(screen.getByRole("textbox", { name: "장소" }), { target: { value: place } });
-  fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
+  fireEvent.click(screen.getByRole("button", { name: "추천 없이 만들기" }));
 }

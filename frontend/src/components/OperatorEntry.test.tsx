@@ -162,7 +162,7 @@ describe("operator entry", () => {
     fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), { target: { value: "겨울 수련회" } });
     fireEvent.change(document.getElementById("event-start-picker")!, { target: { value: "2027-02-25" } });
     fireEvent.change(document.getElementById("event-end-picker")!, { target: { value: "2027-02-27" } });
-    fireEvent.click(await screen.findByRole("button", { name: "AI에게 준비 일정 추천받기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "준비 일정 추천받고 만들기" }));
     const plan = await screen.findByRole("group", { name: "준비 일정" });
     expect(plan).toBeInTheDocument();
     expect(operatorRequests.filter((request) => request.method === "POST" && /\/events$/.test(request.url))).toHaveLength(1);
@@ -183,7 +183,7 @@ describe("operator entry", () => {
       fireEvent.click(await screen.findByRole("button", { name: "수련회" }));
       fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), { target: { value: "실패" } });
       fireEvent.change(document.getElementById("event-start-picker")!, { target: { value: "2027-02-25" } });
-      fireEvent.click(await screen.findByRole("button", { name: "AI에게 준비 일정 추천받기" }));
+      fireEvent.click(await screen.findByRole("button", { name: "준비 일정 추천받고 만들기" }));
       expect(await screen.findByText("추천을 받지 못했어요.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "다시 추천받기" })).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "건너뛰기" }));
@@ -201,12 +201,12 @@ describe("operator entry", () => {
     expect(screen.queryByRole("textbox", { name: "행사명" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "성경학교" }));
     fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), { target: { value: "이름만" } });
-    fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
+    fireEvent.click(screen.getByRole("button", { name: "추천 없이 만들기" }));
     expect(await screen.findByText("기간을 넣어 주세요.")).toBeInTheDocument();
     expect(operatorRequests.some((request) => request.method === "POST")).toBe(false);
     // One day is one pick: the last day follows the first.
     fireEvent.change(document.getElementById("event-start-picker")!, { target: { value: "2026-10-24" } });
-    fireEvent.click(screen.getByRole("button", { name: "행사 만들기" }));
+    fireEvent.click(screen.getByRole("button", { name: "추천 없이 만들기" }));
     expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
     const created = operatorRequests.find((request) => request.method === "POST");
     expect(created?.body).toEqual({ name: "이름만", startDate: "2026-10-24", endDate: "2026-10-24", eventType: "BIBLE_SCHOOL" });
