@@ -33,6 +33,7 @@ import { useWideTimetable } from "./useWideTimetable";
 import { clockOf, DAY_MINUTES, isPast, nowLineMinute, nowOnDay, zonedClock } from "./timetable";
 import { useMinuteClock } from "./useMinuteClock";
 import "./EventGroups.css";
+import { EventDatesInline } from "./EventDatesInline";
 import "./EventSchedule.css";
 import { RetryButton } from "./RetryButton";
 import { ScheduleItemPopover, type ItemRequest } from "./ScheduleItemPopover";
@@ -368,10 +369,10 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
       ) : null}
       {noPeriod ? (
         <div className="event-groups__blocked" role="note">
-          <p className="event-schedule__plain">{sentenceLines("행사 기간이 없어 일정을 만들 수 없어요. 행사 설정에서 시작일과 끝나는 날을 정해 주세요.")}</p>
-          <Link className="event-schedule__link scene-press scene-press--text" to={`${eventHref}/settings`}>
-            행사 설정으로 가기
-          </Link>
+          <EventDatesInline
+            eventId={eventId}
+            fallback={<p className="event-schedule__plain">행사 기간이 없어 일정을 만들 수 없어요.</p>}
+          />
         </div>
       ) : null}
       {outOfPeriod.length > 0 ? (
