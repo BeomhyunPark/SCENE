@@ -11,5 +11,6 @@ RUN pnpm build && chmod -R a+rX dist
 
 FROM nginx:1.29-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY csp.conf /etc/nginx/snippets/csp.conf
 COPY --from=build /src/dist /usr/share/nginx/html
 EXPOSE 80
