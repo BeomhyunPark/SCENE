@@ -56,8 +56,9 @@ describe("public shell", () => {
     expect(document.body.textContent).not.toContain("2026 가을 공동체 행사");
     expect(document.body.textContent).not.toContain("2026년 10월 24일");
     expect(document.body.textContent).not.toContain("드림공동체");
-    expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.queryAllByRole("button")).toHaveLength(2);
+    // The hero's only field is the participant code (#1191).
+    expect(screen.getAllByRole("textbox")).toEqual([screen.getByRole("textbox", { name: "행사 코드" })]);
+    expect(screen.queryAllByRole("button")).toHaveLength(3);
     // Only the landing is dark (#1191): the theme sits on the landing wrapper, header included.
     const themed = [...document.querySelectorAll("[data-theme]")];
     expect(themed).toHaveLength(1);
@@ -74,6 +75,22 @@ describe("public shell", () => {
       expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
       expect(document.getElementById(id)).not.toBeNull();
     }
+  });
+
+  it("opens the event's short address from the participant code card", async () => {
+    renderAt("/");
+    const field = screen.getByRole("textbox", { name: "행사 코드" });
+    const enter = screen.getByRole("button", { name: "들어가기" });
+    expect(enter).toBeDisabled();
+
+    fireEvent.change(field, { target: { value: "ab-0c2" } });
+    expect(field).toHaveValue("ABC2");
+    expect(enter).toBeDisabled();
+
+    fireEvent.change(field, { target: { value: "https://scene.example/e/k7m3qp" } });
+    expect(field).toHaveValue("K7M3QP");
+    fireEvent.click(enter);
+    expect(await screen.findByRole("heading", { name: "들어가는 중이에요" })).toBeInTheDocument();
   });
 
   it("starts up from 시작하기 into the login card", async () => {
