@@ -35,10 +35,10 @@ function dueText(date: string): string {
   return `${month}월 ${day}일`;
 }
 
+/** A template's date is only a hint (DEC-127, user 2026-12-14): "1월 19일쯤". An AI one keeps "까지". */
 function whenText(item: TaskSuggestion): string {
-  if (item.dueDate) return ` · ${dueText(item.dueDate)}까지`;
-  if (item.daysBefore !== undefined) return ` · 행사 ${item.daysBefore}일 전`;
-  return "";
+  if (!item.dueDate) return "";
+  return item.daysBefore === undefined ? ` · ${dueText(item.dueDate)}까지` : ` · ${dueText(item.dueDate)}쯤`;
 }
 
 export function TaskSuggestionPanel({
@@ -238,6 +238,7 @@ export function TaskSuggestionPanel({
                   {item.checklist.join(", ")}
                   {whenText(item)}
                 </p>
+                {item.tip ? <p className="task-suggest__preview">{item.tip}</p> : null}
               </li>
             );
           })}

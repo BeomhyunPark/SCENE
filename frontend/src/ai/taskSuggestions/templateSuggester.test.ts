@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { taskSuggester } from ".";
-import { TASK_TEMPLATES } from "./templates";
+import { draftsFor, TASK_TEMPLATES } from "./templates";
 
 const types = [
   "RETREAT",
@@ -49,5 +49,13 @@ describe("template suggester", () => {
     await taskSuggester.suggestTasks({ eventType: "CAMP", durationBucket: "ONE_DAY" });
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
+  });
+
+  it("books the place half a year ahead when the event stays overnight", () => {
+    const place = (bucket: "ONE_DAY" | "TWO_TO_THREE_DAYS") =>
+      draftsFor("RETREAT", bucket).find((item) => item.title === "장소 확정")?.daysBefore;
+    expect(place("ONE_DAY")).toBe(60);
+    expect(place("TWO_TO_THREE_DAYS")).toBe(180);
+    expect(draftsFor("RETREAT", "TWO_TO_THREE_DAYS")[0].title).toBe("장소 확정");
   });
 });

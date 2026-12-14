@@ -292,8 +292,8 @@ describe("AI에게 추천받기 (DEC-100)", () => {
     );
     expect(await screen.findByRole("checkbox", { name: /장소 확정/ })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: /전날 점검/ })).toBeChecked();
-    expect(screen.getByText(/6월 21일까지/)).toBeInTheDocument();
-    expect(screen.getByText(/8월 19일까지/)).toBeInTheDocument();
+    expect(screen.getByText(/6월 21일쯤/)).toBeInTheDocument();
+    expect(screen.getByText(/8월 19일쯤/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "선택한 업무 추가 (2)" })).toBeEnabled();
   });
 });

@@ -16,6 +16,8 @@ export type TaskSuggestion = {
   dueDate?: string | null;
   /** A template's "N days before the event's first day" (DEC-127); the screen makes it a date. */
   daysBefore?: number;
+  /** A template's one line of advice (DEC-127). */
+  tip?: string;
 };
 
 export interface TaskSuggester {

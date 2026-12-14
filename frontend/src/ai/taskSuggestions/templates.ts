@@ -3,10 +3,11 @@ import type { DurationBucket } from "./types";
 
 /**
  * One suggested task. `daysBefore` is how many days before the event's first day it should be done
- * (DEC-127, #1186): the screen turns it into a due date when the event has one, so someone who has
- * never run an event sees what comes first and by when.
+ * (DEC-127, #1186): a tip of when it is usually done, not a rule (user 2026-12-14). The screen
+ * turns it into a due date the operator can change, so someone who has never run an event sees what
+ * comes first and roughly when. `tip` is one more line of advice for that task.
  */
-export type TaskDraft = { title: string; checklist: string[]; daysBefore: number };
+export type TaskDraft = { title: string; checklist: string[]; daysBefore: number; tip?: string };
 
 function draft(title: string, daysBefore: number, checklist: string[]): TaskDraft {
   return { title, checklist, daysBefore };
@@ -73,19 +74,30 @@ export const TASK_TEMPLATES: Record<EventType, TaskDraft[]> = {
 };
 
 const LODGING: Partial<Record<EventType, TaskDraft>> = {
-  RETREAT: draft("숙소 확정", 45, ["인원 확인", "예약 확정", "안내문 반영"]),
-  VISION_TRIP: draft("숙소 확정", 45, ["인원 확인", "예약 확정", "안내문 반영"]),
-  SHORT_TERM_MISSION: draft("숙소 확정", 45, ["인원 확인", "예약 확정", "안내문 반영"]),
-  BIBLE_SCHOOL: draft("숙소 확정", 45, ["인원 확인", "예약 확정", "안내문 반영"]),
-  CAMP: draft("숙소 확정", 45, ["인원 확인", "예약 확정", "안내문 반영"]),
+  RETREAT: draft("숙소 확정", 90, ["방 수·인원 확인", "예약 확정", "안내문 반영"]),
+  VISION_TRIP: draft("숙소 확정", 90, ["방 수·인원 확인", "예약 확정", "안내문 반영"]),
+  SHORT_TERM_MISSION: draft("숙소 확정", 90, ["방 수·인원 확인", "예약 확정", "안내문 반영"]),
+  BIBLE_SCHOOL: draft("숙소 확정", 90, ["방 수·인원 확인", "예약 확정", "안내문 반영"]),
+  CAMP: draft("숙소 확정", 90, ["방 수·인원 확인", "예약 확정", "안내문 반영"]),
 };
+
+/**
+ * A place for a stay is booked far ahead, often months to a year (user 2026-12-14): half a year
+ * before. A late start makes it today, which is the point: book it now.
+ */
+const OVERNIGHT_PLACE_DAYS = 180;
 
 /** The spine plus the type's own tasks (and lodging when it stays overnight), earliest first. */
 export function draftsFor(eventType: EventType | null, bucket: DurationBucket): TaskDraft[] {
   const overnight = bucket === "TWO_TO_THREE_DAYS" || bucket === "FOUR_PLUS_DAYS";
   const lodging = eventType && overnight ? LODGING[eventType] : undefined;
   const own = eventType ? TASK_TEMPLATES[eventType] : [];
-  const all = [...COMMON_TASKS, ...own, ...(lodging ? [lodging] : [])];
+  const spine = COMMON_TASKS.map((item) =>
+    overnight && item.title === "장소 확정"
+      ? { ...item, daysBefore: OVERNIGHT_PLACE_DAYS, tip: "큰 곳은 몇 달에서 1년 전에 계약하기도 해요." }
+      : item,
+  );
+  const all = [...spine, ...own, ...(lodging ? [lodging] : [])];
   // Stable: tasks due the same day keep the spine first, then the type's order.
   return all
     .map((item, index) => ({ item, index }))
