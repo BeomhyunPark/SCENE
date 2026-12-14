@@ -27,6 +27,24 @@ function open(eventId: string): { userId: string } | Response {
 }
 
 export const notificationHandlers = [
+  // #1214: a public key (the one the server tests use) so the 이 기기에서 받기 row shows; nothing is sent.
+  http.get("/api/v1/operator/push", () => {
+    if (!currentOperator()) return problem(401, "AUTHENTICATION_REQUIRED");
+    return HttpResponse.json(
+      { available: true, publicKey: "BPpROKqr1pZN7efd4L8oxXUDZFJqXe0dK0BzeGPxDVj9fr-RyXGSl67APidRrShs9waDi51yA5HNhU6Kvqx7_2Q" },
+      NO_STORE,
+    );
+  }),
+  http.put("/api/v1/operator/push-subscription", ({ request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    if (!currentOperator()) return problem(401, "AUTHENTICATION_REQUIRED");
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("/api/v1/operator/push-subscription", ({ request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    if (!currentOperator()) return problem(401, "AUTHENTICATION_REQUIRED");
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get("/api/v1/operator/events/:eventId/notification-settings", ({ params }) => {
     const eventId = String(params.eventId);
     const opened = open(eventId);

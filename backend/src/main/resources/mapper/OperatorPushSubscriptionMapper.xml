@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.notification.push.mapper.OperatorPushSubscriptionMapper">
+  <!-- #1214. One row per browser; the same browser signing in as someone else moves it. -->
+  <insert id="upsert">
+    INSERT INTO operator_push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at)
+    VALUES (#{id}, #{userId}, #{endpoint}, #{p256dh}, #{auth}, #{now})
+    ON CONFLICT (endpoint) DO UPDATE SET
+      user_id = EXCLUDED.user_id,
+      p256dh = EXCLUDED.p256dh,
+      auth = EXCLUDED.auth,
+      created_at = EXCLUDED.created_at
+  </insert>
+  <delete id="trim">
+    DELETE FROM operator_push_subscriptions
+    WHERE user_id = #{userId}
+      AND id NOT IN (
+        SELECT id FROM operator_push_subscriptions
+        WHERE user_id = #{userId}
+        ORDER BY created_at DESC, id
+        LIMIT #{keep})
+  </delete>
+  <delete id="deleteMine">
+    DELETE FROM operator_push_subscriptions WHERE user_id = #{userId} AND endpoint = #{endpoint}
+  </delete>
+  <select id="findForUsers" resultType="app.scene.event.notification.push.PushSubscriptionRow">
+    SELECT id, endpoint, p256dh, auth
+    FROM operator_push_subscriptions
+    WHERE user_id IN
+      <foreach collection="userIds" item="uid" open="(" separator="," close=")">#{uid}</foreach>
+  </select>
+  <delete id="deleteGone">
+    DELETE FROM operator_push_subscriptions WHERE id = #{id} AND endpoint = #{endpoint}
+  </delete>
+</mapper>

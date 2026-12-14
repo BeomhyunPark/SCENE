@@ -3,8 +3,10 @@ package app.scene.common.security;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.ProblemBodies;
 import app.scene.common.web.RequestIds;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,7 +56,8 @@ class SecurityConfiguration {
    * SecurityProperties}. Base64 is off so the cookie value is the JDBC session id.
    */
   @Bean
-  DefaultCookieSerializer operatorSessionCookie(SecurityProperties properties) {
+  DefaultCookieSerializer operatorSessionCookie(
+      SecurityProperties properties, @Value("${spring.session.timeout}") Duration timeout) {
     DefaultCookieSerializer serializer = new DefaultCookieSerializer();
     serializer.setCookieName(properties.session().operatorCookieName());
     serializer.setUseHttpOnlyCookie(true);
@@ -62,6 +65,8 @@ class SecurityConfiguration {
     serializer.setSameSite(properties.session().sameSite());
     serializer.setCookiePath("/");
     serializer.setUseBase64Encoding(false);
+    // A persistent cookie as long as the session (#1214): closing the browser keeps the sign-in.
+    serializer.setCookieMaxAge((int) timeout.toSeconds());
     return serializer;
   }
 

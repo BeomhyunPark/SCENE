@@ -7,10 +7,7 @@ import app.scene.event.participant.Digests;
 import app.scene.event.participant.ParticipantSelf;
 import app.scene.event.participant.ParticipantSessionCookie;
 import jakarta.servlet.http.HttpServletRequest;
-import java.net.URI;
 import java.time.Clock;
-import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -38,8 +35,6 @@ import tools.jackson.databind.JsonNode;
  */
 @RestController
 public class ParticipantPushController {
-
-  static final int ENDPOINT_MAX = 1024;
 
   private final ParticipantSessionCookie sessions;
   private final ParticipantPush push;
@@ -77,12 +72,15 @@ public class ParticipantPushController {
     if (!push.available()) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
-    String endpoint = endpoint(body);
-    JsonNode keys = body.get("keys");
-    String p256dh = key(keys, "p256dh", P256.POINT_LENGTH);
-    String auth = key(keys, "auth", 16);
+    PushSubscriptionInput input = PushSubscriptionInput.parse(body, properties);
     String tokenHash = Digests.sha256Hex(sessions.token(request));
-    if (subscriptions.upsert(UUID.randomUUID(), tokenHash, endpoint, p256dh, auth, clock.instant())
+    if (subscriptions.upsert(
+            UUID.randomUUID(),
+            tokenHash,
+            input.endpoint(),
+            input.p256dh(),
+            input.auth(),
+            clock.instant())
         == 0) {
       throw new SceneException(ErrorCode.AUTHENTICATION_REQUIRED);
     }
@@ -95,56 +93,11 @@ public class ParticipantPushController {
   ResponseEntity<Void> unsubscribe(
       @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
     ParticipantSelf self = sessions.require(request);
-    subscriptions.deleteMine(self.spaceId(), self.eventId(), self.participantId(), endpoint(body));
+    subscriptions.deleteMine(
+        self.spaceId(),
+        self.eventId(),
+        self.participantId(),
+        PushSubscriptionInput.endpoint(body, properties));
     return ResponseEntity.noContent().build();
-  }
-
-  /** An {@code https} URL on one of the allowed push service hosts. */
-  private String endpoint(JsonNode body) {
-    JsonNode node = body == null ? null : body.get("endpoint");
-    if (node == null || !node.isString()) {
-      throw invalid("endpoint");
-    }
-    String text = node.asString();
-    if (text.length() > ENDPOINT_MAX) {
-      throw invalid("endpoint");
-    }
-    try {
-      URI uri = new URI(text);
-      String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
-      boolean allowed =
-          properties.allowedHosts().stream()
-              .map(h -> h.toLowerCase(Locale.ROOT))
-              .anyMatch(h -> host.equals(h) || host.endsWith("." + h));
-      if (!"https".equals(uri.getScheme())
-          || uri.getUserInfo() != null
-          || (uri.getPort() != -1 && uri.getPort() != 443)
-          || !allowed) {
-        throw invalid("endpoint");
-      }
-    } catch (java.net.URISyntaxException e) {
-      throw invalid("endpoint");
-    }
-    return text;
-  }
-
-  private static String key(JsonNode keys, String name, int length) {
-    JsonNode node = keys == null ? null : keys.get(name);
-    if (node == null || !node.isString()) {
-      throw invalid(name);
-    }
-    try {
-      byte[] raw = Base64Url.decode(node.asString());
-      if (raw.length != length || (length == P256.POINT_LENGTH && raw[0] != 0x04)) {
-        throw invalid(name);
-      }
-      return Base64Url.encode(raw);
-    } catch (IllegalArgumentException e) {
-      throw invalid(name);
-    }
-  }
-
-  private static SceneException invalid(String field) {
-    return new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", field));
   }
 }
