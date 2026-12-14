@@ -8,6 +8,7 @@ import { ParticipantFrame } from "./components/ParticipantFrame";
 import { RetryButton } from "./components/RetryButton";
 import { PublicHeader } from "./components/PublicHeader";
 import { PublicHome } from "./components/PublicHome";
+import { useSignedInRedirect } from "./components/useSignedInRedirect";
 import { prototypeScreensEnabled } from "./prototypeScreens";
 import { lazyScreen, preloadAllScreens, type LazyScreen } from "./routes/lazyScreen";
 import { ScreenOutlet } from "./routes/ScreenOutlet";
@@ -76,11 +77,17 @@ const LoginDone = lazyScreen(() => import("./components/LoginDone"), "LoginDone"
 if (import.meta.env.MODE === "test") await preloadAllScreens();
 
 function Home() {
+  // Someone still signed in opens the event list, not the landing.
+  const checking = useSignedInRedirect("/events");
   return (
     // The landing alone is dark (#1191); every other screen keeps the light theme.
     <div className="public-home-page" data-theme="dark">
-      <PublicHeader login={false} participantEntry />
-      <PublicHome />
+      {checking ? null : (
+        <>
+          <PublicHeader login={false} participantEntry />
+          <PublicHome />
+        </>
+      )}
     </div>
   );
 }

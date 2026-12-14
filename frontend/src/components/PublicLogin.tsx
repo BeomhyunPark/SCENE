@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { getMe } from "../api/session";
-import { rememberLoginNext, startGoogleSignIn } from "../api/googleSignIn";
+import { rememberLoginNext, safeNext, startGoogleSignIn } from "../api/googleSignIn";
 import { LaunchStage } from "./LaunchStage";
 import { sentenceLines } from "./sentenceLines";
+import { useSignedInRedirect } from "./useSignedInRedirect";
 import "./PublicLogin.css";
 
 const DevLoginPanel = import.meta.env.DEV
@@ -27,9 +28,11 @@ export function PublicLogin() {
   const [going, setGoing] = useState(false);
   const next = params.get("next");
   const googleError = googleErrorCopy(params.get("error"));
+  // A direct visit with a live session goes on in; 시작하기 below keeps its start-up greeting.
+  const checking = useSignedInRedirect(safeNext(next) ?? "/events", !launched);
 
   // Coming from 시작하기, someone already signed in skips the card and starts up straight away.
-  // A direct visit (an invitation or a sign-in link) stays a public page and does not call the server.
+  // A direct visit asks the server only on a browser that signed in before (useSignedInRedirect).
   useEffect(() => {
     if (!launched) return;
     let live = true;
@@ -60,6 +63,8 @@ export function PublicLogin() {
       }
     }, LEAVE_MS);
   }
+
+  if (checking) return <LaunchStage>{null}</LaunchStage>;
 
   return (
     <LaunchStage>
