@@ -189,12 +189,13 @@ describe("tokens", () => {
     expect(tokensCss).not.toContain("theme-toggle");
     expect(homeCss).toContain("min-width: 1280px");
     expect(homeCss).toContain("max-width: 639px");
-    expect(homeCss).toContain("width: 940px");
+    expect(homeCss).toContain("width: 1120px");
     expect(homeCss).toContain("width: calc(100% - 40px)");
     expect(homeCss).toContain("min-height: 48px");
     expect(homeCss).toContain("var(--color-text-primary)");
     expect(homeCss).toContain("var(--color-text-tertiary)");
-    expect(homeCss).not.toContain("data-theme");
+    // The landing turns dark through App's data-theme wrapper (#1191), not a selector of its own.
+    expect(homeCss).not.toContain("[data-theme");
   });
 
   it("declares the architecture toolchain without calling the API", () => {
