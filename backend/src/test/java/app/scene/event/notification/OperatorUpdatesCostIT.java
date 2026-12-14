@@ -43,7 +43,7 @@ import tools.jackson.databind.json.JsonMapper;
 class OperatorUpdatesCostIT {
 
   static final List<String> STATEMENTS = new CopyOnWriteArrayList<>();
-  static volatile boolean recording;
+  static volatile Thread recording;
 
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
@@ -91,11 +91,11 @@ class OperatorUpdatesCostIT {
     mvc.perform(get(path).cookie(owner)).andExpect(status().isOk());
 
     STATEMENTS.clear();
-    recording = true;
+    recording = Thread.currentThread();
     try {
       mvc.perform(get(path).cookie(owner)).andExpect(status().isOk());
     } finally {
-      recording = false;
+      recording = null;
     }
     List<String> seen = List.copyOf(STATEMENTS);
     System.out.println("operator updates statements: " + seen.size());
@@ -123,7 +123,10 @@ class OperatorUpdatesCostIT {
     }
   }
 
-  /** Wraps the data source so each statement made while recording is listed. */
+  /**
+   * Wraps the data source so each statement made on the recording thread is listed (Spring Session
+   * cleanup runs on its own thread).
+   */
   @TestConfiguration(proxyBeanMethods = false)
   static class Counting {
 
@@ -155,7 +158,7 @@ class OperatorUpdatesCostIT {
               new Class<?>[] {Connection.class},
               (proxy, method, args) -> {
                 String name = method.getName();
-                if (recording
+                if (recording == Thread.currentThread()
                     && (name.equals("prepareStatement")
                         || name.equals("prepareCall")
                         || name.equals("createStatement"))) {

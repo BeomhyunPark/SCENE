@@ -42,7 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
 class ParticipantScheduleCostIT {
 
   static final List<String> STATEMENTS = new CopyOnWriteArrayList<>();
-  static volatile boolean recording;
+  static volatile Thread recording;
 
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
@@ -111,16 +111,19 @@ class ParticipantScheduleCostIT {
 
   private static List<String> record(Call call) throws Exception {
     STATEMENTS.clear();
-    recording = true;
+    recording = Thread.currentThread();
     try {
       call.run();
     } finally {
-      recording = false;
+      recording = null;
     }
     return List.copyOf(STATEMENTS);
   }
 
-  /** Wraps the data source so each prepared or plain statement made while recording is listed. */
+  /**
+   * Wraps the data source so each prepared or plain statement made on the recording thread is
+   * listed (Spring Session cleanup runs on its own thread).
+   */
   @TestConfiguration(proxyBeanMethods = false)
   static class Counting {
 
@@ -154,7 +157,7 @@ class ParticipantScheduleCostIT {
                   target,
                   (method, result, args) -> {
                     String name = method.getName();
-                    if (recording
+                    if (recording == Thread.currentThread()
                         && (name.equals("prepareStatement")
                             || name.equals("prepareCall")
                             || name.equals("createStatement"))) {
