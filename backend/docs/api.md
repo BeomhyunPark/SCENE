@@ -2451,6 +2451,14 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 - `GET /api/v1/operator/events/{eventId}/notification-settings` — `{"off": ["APPLICATION_CHANGE"]}`.
 - `PUT /api/v1/operator/events/{eventId}/notification-settings/{topic}` — CSRF가 필요하다. 본문 `{"on": false}`. 같은 모양으로 답한다. 모르는 주제는 `404 RESOURCE_NOT_FOUND`, `on`이 불리언이 아니면 `400 VALIDATION_FAILED`.
 
+### 운영자 웹 푸시 (#1214)
+
+운영자 한 사람의 브라우저(휴대폰·PC)마다 한 줄. 운영자 알림 행이 만들어질 때(종류별 끄기 #1212를 거친 뒤) 그 사람의 모든 브라우저로 보낸다. 잠금 화면에는 행사 이름과 종류별 고정 문구만 보이고 이름은 없다. 누르면 `/events/{eventId}/notifications`.
+
+- `GET /api/v1/operator/push` — `{"available": true, "publicKey": "…"}`. 서버 키가 없으면 `false`, `null`.
+- `PUT /api/v1/operator/push-subscription` — CSRF. 본문은 브라우저의 `PushSubscription.toJSON()`. 204. 키가 없으면 404.
+- `DELETE /api/v1/operator/push-subscription` — CSRF. 본문 `{"endpoint": "…"}`. 204. 화면은 로그아웃 전에 부른다.
+
 ### 조직 알림
 
 조직 자체의 알림이다([DEC-102](../../docs/product/PRODUCT_DECISIONS.md), [#604](https://github.com/BeomhyunPark/SCENE/issues/604)). 받는 사람은 그 조직의 활성 `OWNER`뿐이다. 컨트롤러는 `space/notification/SpaceNotificationController`다. 운영자 세션이 필요하고(`401`), 조직이 없으면 `404 RESOURCE_NOT_FOUND`, 떠난 사람은 `403 NOT_A_MEMBER`, `ADMIN`·`MEMBER`는 `403 FORBIDDEN`이다. 응답은 `Cache-Control: no-store`이고 audit을 남기지 않는다.

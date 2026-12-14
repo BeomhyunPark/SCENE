@@ -34,9 +34,10 @@ spring:
       mail.smtp.timeout: 10000
       mail.smtp.writetimeout: 10000
   session:
-    # DEC-067 Follow-up (2026-11-02). An operator session expires after 60 minutes
-    # without a request. Participant session TTL is still OPEN (DEC-064).
-    timeout: 60m
+    # DEC-067 Follow-up (2026-12-14, #1214): an operator stays signed in as long as browsers allow,
+    # 400 days without a request (Chrome caps a cookie's lifetime at 400 days). The cookie gets the
+    # same max age (SecurityConfiguration), so closing the browser no longer signs out.
+    timeout: 400d
     jdbc:
       initialize-schema: never
 
@@ -50,7 +51,7 @@ server:
 # Both are HttpOnly, Secure, and SameSite=Lax. The serializers set HttpOnly and Secure.
 # scene_operator_session and scene_participant_session stay conceptual names in
 # security-privacy §2 and are not cookie names.
-# Operator session timeout is 60 minutes (spring.session.timeout above).
+# Operator session timeout is 400 days (spring.session.timeout above).
 # The CORS origin is not a SCENE frontend. dev, stg, and prod replace it from the environment.
 scene:
   # DEC-069. The first sign-in of this email creates this space with the user as OWNER, once.

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
@@ -112,19 +113,22 @@ class DevLoginSessionIT {
   }
 
   /**
-   * DEC-067 Follow-up: an operator session expires after 60 minutes without a request. This reads
-   * the stored session, so a renamed or overridden timeout key fails here, not only in the file.
+   * DEC-067 Follow-up (#1214): an operator session lasts 400 idle days, and the cookie as long.
+   * This reads the stored session, so a renamed or overridden timeout key fails here, not only in
+   * the file.
    */
   @Test
-  void loginStoresASessionThatExpiresAfterSixtyIdleMinutes() throws Exception {
+  void loginStoresASessionThatLastsFourHundredIdleDays() throws Exception {
     UUID userId = UUID.randomUUID();
     jdbc.update("INSERT INTO users (id, display_name) VALUES (?, 'Owner')", userId);
 
-    String sessionId = sessionCookie(login(userId));
+    MvcResult result = login(userId);
+    String sessionId = sessionCookie(result);
+    assertThat(result.getResponse().getHeader(HttpHeaders.SET_COOKIE)).contains("Max-Age=34560000");
 
     Session session = sessions.findById(sessionId);
     assertThat(session).isNotNull();
-    assertThat(session.getMaxInactiveInterval()).isEqualTo(Duration.ofMinutes(60));
+    assertThat(session.getMaxInactiveInterval()).isEqualTo(Duration.ofDays(400));
   }
 
   private MvcResult login(UUID userId) throws Exception {

@@ -1,6 +1,7 @@
 package app.scene.event.notification.push;
 
 import app.scene.event.notification.NotificationDraft;
+import app.scene.event.notification.push.mapper.OperatorPushSubscriptionMapper;
 import app.scene.event.notification.push.mapper.PushSubscriptionMapper;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +20,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
@@ -52,6 +54,7 @@ public class ParticipantPush implements DisposableBean {
   private static final Logger log = LoggerFactory.getLogger(ParticipantPush.class);
 
   private final PushSubscriptionMapper subscriptions;
+  private final OperatorPushSubscriptionMapper operatorSubscriptions;
   private final PushTransport transport;
   private final PushProperties properties;
   private final JsonMapper json;
@@ -61,11 +64,13 @@ public class ParticipantPush implements DisposableBean {
 
   public ParticipantPush(
       PushSubscriptionMapper subscriptions,
+      OperatorPushSubscriptionMapper operatorSubscriptions,
       PushTransport transport,
       PushProperties properties,
       JsonMapper json,
       Clock clock) {
     this.subscriptions = subscriptions;
+    this.operatorSubscriptions = operatorSubscriptions;
     this.transport = transport;
     this.properties = properties;
     this.json = json;
@@ -110,7 +115,28 @@ public class ParticipantPush implements DisposableBean {
     }
     List<UUID> ids = new ArrayList<>(new LinkedHashSet<>(participantIds));
     ids.remove(null);
-    Runnable job = () -> submit(() -> deliver(spaceId, eventId, ids, draft));
+    afterCommit(() -> submit(() -> deliver(spaceId, eventId, ids, draft)));
+  }
+
+  /**
+   * Called by {@code Notifications.toOperators} with the operators who got the row (their topic
+   * switches already applied, #1212). Every operator kind is sent (#1214). Same after-commit rule
+   * as {@link #notified}. The message is the event name and a fixed phrase for the kind: no names.
+   */
+  public void operatorsNotified(
+      UUID spaceId, UUID eventId, Collection<UUID> userIds, NotificationDraft draft) {
+    if (keys.isEmpty() || userIds.isEmpty()) {
+      return;
+    }
+    List<UUID> ids = new ArrayList<>(new LinkedHashSet<>(userIds));
+    ids.remove(null);
+    if (ids.isEmpty()) {
+      return;
+    }
+    afterCommit(() -> submit(() -> deliverToOperators(spaceId, eventId, ids, draft)));
+  }
+
+  private void afterCommit(Runnable job) {
     if (TransactionSynchronizationManager.isSynchronizationActive()) {
       TransactionSynchronizationManager.registerSynchronization(
           new TransactionSynchronization() {
@@ -122,6 +148,53 @@ public class ParticipantPush implements DisposableBean {
     } else {
       job.run();
     }
+  }
+
+  private void deliverToOperators(
+      UUID spaceId, UUID eventId, List<UUID> userIds, NotificationDraft draft) {
+    List<PushSubscriptionRow> rows = new ArrayList<>();
+    for (int from = 0; from < userIds.size(); from += QUERY_CHUNK) {
+      rows.addAll(
+          operatorSubscriptions.findForUsers(
+              userIds.subList(from, Math.min(userIds.size(), from + QUERY_CHUNK))));
+    }
+    if (rows.isEmpty()) {
+      return;
+    }
+    byte[] payload = operatorPayload(subscriptions.findEventName(spaceId, eventId), eventId, draft);
+    log.info("operator push {}: {} subscriptions", draft.kind(), rows.size());
+    for (PushSubscriptionRow row : rows) {
+      submit(() -> send(row, payload, operatorSubscriptions::deleteGone));
+    }
+  }
+
+  /** Lock-screen phrases per operator kind. Another kind says {@link #OPERATOR_DEFAULT}. */
+  static final Map<String, String> OPERATOR_PHRASES =
+      Map.of(
+          "APPLICATION_REVISED", "신청이 수정됐어요",
+          "APPLICATION_RESUBMITTED", "신청이 수정됐어요",
+          "APPLICATION_ADDED", "참가자가 추가됐어요",
+          "APPLICATION_CANCELLED", "신청이 취소됐어요",
+          "APPLICATION_RESTORED", "취소된 신청이 돌아왔어요",
+          "TASK_ASSIGNED", "업무가 배정됐어요",
+          "STAFF_NOTICE_PUBLISHED", "운영진 공지가 올라왔어요",
+          "STAFF_NOTICE_UPDATED", "운영진 공지가 수정됐어요",
+          "LIFECYCLE_OVERRIDE", "행사 상태가 바뀌었어요");
+
+  static final String OPERATOR_DEFAULT = "새 알림이 있어요";
+
+  /** {@code {title, body, url, tag}}: event name, the kind's phrase, the operator's list. */
+  byte[] operatorPayload(String eventName, UUID eventId, NotificationDraft draft) {
+    Map<String, Object> message = new LinkedHashMap<>();
+    message.put("title", cut(eventName == null || eventName.isBlank() ? "SCENE" : eventName));
+    message.put("body", OPERATOR_PHRASES.getOrDefault(draft.kind(), OPERATOR_DEFAULT));
+    message.put("url", "/events/" + eventId + "/notifications");
+    message.put(
+        "tag",
+        draft.kind().toLowerCase(Locale.ROOT)
+            + "-"
+            + (draft.targetId() == null ? eventId : draft.targetId()));
+    return json.writeValueAsString(message).getBytes(StandardCharsets.UTF_8);
   }
 
   private void submit(Runnable task) {
@@ -149,11 +222,11 @@ public class ParticipantPush implements DisposableBean {
     byte[] payload = payload(subscriptions.findEventName(spaceId, eventId), eventId, draft);
     log.info("push {}: {} subscriptions", draft.kind(), rows.size());
     for (PushSubscriptionRow row : rows) {
-      submit(() -> send(row, payload));
+      submit(() -> send(row, payload, subscriptions::deleteGone));
     }
   }
 
-  private void send(PushSubscriptionRow row, byte[] payload) {
+  private void send(PushSubscriptionRow row, byte[] payload, BiConsumer<UUID, String> gone) {
     URI endpoint = URI.create(row.endpoint());
     try {
       byte[] body =
@@ -167,7 +240,7 @@ public class ParticipantPush implements DisposableBean {
       headers.put("Urgency", "high");
       int status = transport.post(endpoint, headers, body);
       if (status == 404 || status == 410) {
-        subscriptions.deleteGone(row.id(), row.endpoint());
+        gone.accept(row.id(), row.endpoint());
       } else if (status >= 400) {
         // The endpoint is a capability URL: log the host only.
         log.warn("push to {} answered {}", endpoint.getHost(), status);

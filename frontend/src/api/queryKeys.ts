@@ -120,6 +120,7 @@ export const queryKeys = {
   participantNotifications: (eventId: string) => ["participant", "notifications", eventId] as const,
   /** D7: whether the server sends web push, and its key. Under `participantAll`, so it leaves with the session. */
   participantPush: () => ["participant", "push"] as const,
+  operatorPush: () => ["operator", "push"] as const,
   /** Every participant read of the event, removed on logout. */
   participantAll: ["participant"] as const,
 };

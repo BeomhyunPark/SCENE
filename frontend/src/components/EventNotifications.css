@@ -189,3 +189,14 @@ button.event-notifications__item {
 .event-notifications__topic--muted .scene-switch--on:disabled .scene-switch__track {
   background: var(--color-text-disabled);
 }
+
+.event-notifications__topic--device > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.event-notifications__note {
+  color: var(--color-text-secondary);
+  font: var(--scene-caption-m);
+}

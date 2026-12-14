@@ -84,7 +84,9 @@ public class Notifications {
   public int toOperators(
       UUID spaceId, UUID eventId, Collection<UUID> userIds, NotificationDraft draft) {
     List<UUID> to = operatorSettings.receiving(spaceId, eventId, userIds, draft.kind());
-    return insert(spaceId, eventId, RecipientKind.OPERATOR, to, draft);
+    int made = insert(spaceId, eventId, RecipientKind.OPERATOR, to, draft);
+    push.operatorsNotified(spaceId, eventId, to, draft);
+    return made;
   }
 
   private int insert(

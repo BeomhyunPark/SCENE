@@ -277,6 +277,64 @@ class ParticipantPushHttpIT {
     mvc.perform(get("/api/v1/participant/push")).andExpect(status().isUnauthorized());
   }
 
+  @Test
+  void aStaffNoticeReachesTheOtherOperatorsPhonesWithAFixedPhraseAndLogoutStopsIt()
+      throws Exception {
+    World w = f.world();
+    NoticeFixture.Operator manager = w.operator("MANAGER");
+    NoticeFixture.Operator muted = w.operator("MANAGER");
+    JsonNode info = f.read("/api/v1/operator/push", manager.session());
+    assertThat(info.get("available").asBoolean()).isTrue();
+    PushTestClient managerPhone = subscribeOperator(manager, "manager-phone");
+    PushTestClient ownerPhone = subscribeOperator(w.owner, "owner-phone");
+    PushTestClient mutedPhone = subscribeOperator(muted, "muted-phone");
+    mvc.perform(
+            write(
+                    put(
+                        "/api/v1/operator/events/"
+                            + w.eventId
+                            + "/notification-settings/STAFF_NOTICE"),
+                    muted.session())
+                .content("{\"on\":false}"))
+        .andExpect(status().isOk());
+
+    w.create(w.owner, "김조장 운영 회의", "STAFF", true, null);
+    List<Call> calls = transport.await(1);
+    // The author and the operator who turned 운영진 공지 off get nothing.
+    assertThat(calls).extracting(Call::endpoint).containsExactly(managerPhone.endpoint());
+    JsonNode message = json.readTree(managerPhone.decrypt(calls.get(0).body()));
+    assertThat(message.get("title").asString()).isEqualTo("수련회");
+    assertThat(message.get("body").asString()).isEqualTo("운영진 공지가 올라왔어요");
+    assertThat(message.get("url").asString()).isEqualTo("/events/" + w.eventId + "/notifications");
+    assertThat(message.toString()).doesNotContain("김조장", "회의");
+    assertThat(ownerPhone).isNotNull();
+    assertThat(mutedPhone).isNotNull();
+
+    // Off on this browser: the row goes, nothing more arrives.
+    mvc.perform(
+            write(delete("/api/v1/operator/push-subscription"), manager.session())
+                .content("{\"endpoint\":\"" + managerPhone.endpoint() + "\"}"))
+        .andExpect(status().isNoContent());
+    Integer left =
+        jdbc.queryForObject(
+            "SELECT count(*) FROM operator_push_subscriptions WHERE user_id = ?",
+            Integer.class,
+            manager.id());
+    assertThat(left).isZero();
+  }
+
+  private PushTestClient subscribeOperator(NoticeFixture.Operator operator, String name)
+      throws Exception {
+    PushTestClient client =
+        PushTestClient.create(
+            "https://fcm.googleapis.com/fcm/send/" + name + "-" + UUID.randomUUID());
+    mvc.perform(
+            write(put("/api/v1/operator/push-subscription"), operator.session())
+                .content(client.json()))
+        .andExpect(status().isNoContent());
+    return client;
+  }
+
   private PushTestClient subscribe(Person person, String name) throws Exception {
     PushTestClient client =
         PushTestClient.create(
