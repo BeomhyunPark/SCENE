@@ -861,3 +861,24 @@ describe("whose schedule (#1112)", () => {
     expect(titles()).toEqual(["아침", "조장 모임"]);
   });
 });
+
+describe("일정표 abroad (DEC-131)", () => {
+  it("tags the board 현지 시각 and gives times with the event zone's offset", async () => {
+    period();
+    eventById(EVENT)!.timeZone = "Asia/Phnom_Penh";
+    seedScheduleItem(EVENT, { day: 1, startTime: "09:30", title: "오전 집회" });
+    await openAs(0);
+    expect(await screen.findByText("현지 시각", {}, WAIT)).toBeInTheDocument();
+    const read = readScheduleBoard(EVENT, OWNER) as { timeZone: string; items: { startsAt: string }[] };
+    expect(read.timeZone).toBe("Asia/Phnom_Penh");
+    expect(read.items[0].startsAt).toBe("2027-01-22T09:30:00+07:00");
+  });
+
+  it("shows no tag in Seoul", async () => {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "09:30", title: "오전 집회" });
+    await openAs(0);
+    expect(await screen.findByRole("link", { name: /오전 집회/ }, WAIT)).toBeInTheDocument();
+    expect(screen.queryByText("현지 시각")).not.toBeInTheDocument();
+  });
+});
