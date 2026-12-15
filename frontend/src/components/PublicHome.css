@@ -5,11 +5,30 @@
   color: var(--color-text-primary);
 }
 
+/*
+ * 머리글은 내려도 위에 붙어 있고, 지나가는 화면이 유리 너머로 비친다 (glass.css).
+ * 유리는 ::before에 깐다: 머리글 자체에 backdrop-filter를 걸면 그 안에서 펼치는 참여 코드 칸의 유리가 뒤를 못 본다.
+ */
 .public-home-page > header {
-  position: relative;
-  z-index: 2;
-  border-bottom: 1px solid var(--color-border-default);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  border-bottom: 0;
   background: transparent;
+}
+
+.public-home-page > header::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: color-mix(in srgb, var(--color-bg-canvas) 55%, transparent);
+  box-shadow:
+    inset 0 -1px 0 rgb(255 255 255 / 7%),
+    0 12px 32px -20px rgb(0 0 0 / 80%);
+  content: "";
+  -webkit-backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--glass-backdrop);
+  pointer-events: none;
 }
 
 .public-home {
