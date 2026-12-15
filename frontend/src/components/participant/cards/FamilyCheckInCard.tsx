@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { getFamilyCheckIn, type FamilyCheckIn } from "../../../api/participantCheckIn";
-import { reloadQuery } from "../../../api/queryClient";
 import { queryKeys } from "../../../api/queryKeys";
 import { Button } from "../../Button";
 import { formatPublishedAt } from "../../eventFormat";
@@ -37,6 +36,7 @@ export function FamilyCheckInCard() {
     refetchInterval: (current) => (watch && onScreen && waiting(current.state.data) ? WATCH_MS : false),
     refetchIntervalInBackground: false,
   });
+  const queryClient = useQueryClient();
   useSessionGuard(query.error);
   useRevealOnArrival(eventId, query.data);
 
@@ -108,22 +108,22 @@ export function FamilyCheckInCard() {
                   ) : null}
                   {data.status === "AVAILABLE" ? (
                     <span className="participant-family-checkin__toggle">
-                    <Button
-                      type="button"
-                      variant="tertiary"
-                      size={32}
-                      aria-expanded={open}
-                      aria-label={`${member.name} QR`}
-                      onClick={() => toggle(member.participantId)}
-                    >
-                      {open ? "접기" : "QR"}
-                    </Button>
+                      <Button
+                        type="button"
+                        variant="tertiary"
+                        size={32}
+                        aria-expanded={open}
+                        aria-label={`${member.name} QR`}
+                        onClick={() => toggle(member.participantId)}
+                      >
+                        {open ? "접기" : "QR"}
+                      </Button>
                     </span>
                   ) : null}
                 </div>
                 {open ? (
                   <ForMember memberId={memberIdOf(member.participantId)}>
-                    <ParticipantCheckIn eventId={eventId} watch={watch} />
+                    <ParticipantCheckIn eventId={eventId} watch={watch} bare />
                   </ForMember>
                 ) : null}
               </li>
@@ -131,7 +131,10 @@ export function FamilyCheckInCard() {
           })}
         </ul>
         {query.isError ? <p className="participant-gate__error">{sentenceLines("최신 상태를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.")}</p> : null}
-        <RetryButton loading={query.isFetching} onClick={() => reloadQuery(query)}>
+        <RetryButton
+          loading={query.isFetching}
+          onClick={() => void queryClient.invalidateQueries({ queryKey: queryKeys.participantCheckIn(eventId) })}
+        >
           새로 고침
         </RetryButton>
       </section>

@@ -31,7 +31,16 @@ import { useOnScreen } from "./useOnScreen";
  * When this read sees the check-in change, 내 조·숙소 read again at once (DEC-110: they open at check-in),
  * without waiting for the next `updates.checkIn`.
  */
-export function ParticipantCheckIn({ eventId, watch }: { eventId: string; watch: boolean }) {
+export function ParticipantCheckIn({
+  eventId,
+  watch,
+  bare = false,
+}: {
+  eventId: string;
+  watch: boolean;
+  /** Inside the family card (DEC-135): the QR alone; the card has the sentence and 새로 고침. */
+  bare?: boolean;
+}) {
   const [box, setBox] = useState<HTMLElement | null>(null);
   const onScreen = useOnScreen(box);
   const memberId = useMemberId();
@@ -75,15 +84,17 @@ export function ParticipantCheckIn({ eventId, watch }: { eventId: string; watch:
       {data.status === "AVAILABLE" && data.code ? (
         <>
           <QrCode value={data.code} />
-          <p className="participant-gate__body">
-            {data.checkedIn ? "떠날 때 접수처에 이 QR을 다시 보여 주세요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
-          </p>
+          {bare ? null : (
+            <p className="participant-gate__body">
+              {data.checkedIn ? "떠날 때 접수처에 이 QR을 다시 보여 주세요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
+            </p>
+          )}
         </>
       ) : (
         <p className="participant-checkin__notice">{sentenceLines(statusText(data))}</p>
       )}
       {query.isError ? <p className="participant-gate__error">{sentenceLines("최신 상태를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.")}</p> : null}
-      {refresh}
+      {bare ? null : refresh}
     </section>
   );
 }

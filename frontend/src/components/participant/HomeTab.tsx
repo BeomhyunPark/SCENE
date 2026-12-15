@@ -34,11 +34,13 @@ export function HomeTab() {
         {features?.notices ? <LatestNoticesCard /> : null}
         {/* DEC-135: one 도착 QR for the whole family; each child's own QR opens from its line. */}
         {features?.checkin === false ? null : <FamilyCheckInCard />}
-        <EachMember>
-          {features?.rides ? <RideCard /> : null}
-          {features?.groups ? <GroupCard /> : null}
-          {features?.rooms ? <RoomCard /> : null}
-        </EachMember>
+        {features?.rides || features?.groups || features?.rooms ? (
+          <EachMember>
+            {features?.rides ? <RideCard /> : null}
+            {features?.groups ? <GroupCard /> : null}
+            {features?.rooms ? <RoomCard /> : null}
+          </EachMember>
+        ) : null}
       </div>
     );
   }

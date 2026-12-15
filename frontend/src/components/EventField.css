@@ -1045,8 +1045,8 @@ button.event-field__row-main {
   border-bottom-width: 2px;
 }
 
-.event-field__pick {
-  display: flex;
+.event-field__row-main.event-field__pick {
+  flex-direction: row;
   align-items: flex-start;
   gap: 12px;
   cursor: pointer;
@@ -1063,22 +1063,23 @@ button.event-field__row-main {
 .event-field__pick-text {
   display: flex;
   flex-direction: column;
+  gap: 4px;
   min-width: 0;
 }
 
-.event-field__row--pick:has(.event-field__pick-box:disabled) .event-field__pick {
+.event-field__row--pick:has(.event-field__pick-box:disabled) .event-field__row-main {
   cursor: default;
   opacity: 0.55;
 }
 
 .event-field__pick-bar {
   position: sticky;
-  bottom: 0;
+  bottom: var(--operator-bottom-nav-space, 0px);
   z-index: 2;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+  padding: 10px 0;
   border-top: 1px solid var(--color-border-default);
   background: var(--color-bg-canvas);
 }
