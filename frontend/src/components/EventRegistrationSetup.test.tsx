@@ -963,4 +963,51 @@ describe("신청 기간 (DEC-095, #574)", () => {
     expect(await screen.findByRole("heading", { name: "신청 받는 중" })).toBeInTheDocument();
     expect((await getForm(localEvent.eventId, form.formId)).closesAt).toBeNull();
   });
+
+  it("adds a question bundle once, fitting bundles first (DEC-129, #1225)", async () => {
+    await login({ userId: localUsers[0].userId });
+    const school = await createEvent(localSpace.spaceId, {
+      name: "여름성경학교",
+      startDate: "2027-07-20",
+      endDate: "2027-07-22",
+      eventType: "BIBLE_SCHOOL",
+    });
+    const created = await createForm(school.eventId);
+    renderSetup(school.eventId);
+    const trigger = await screen.findByRole("button", { name: "질문 묶음 추가" }, { timeout: 4000 });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole("menu", { name: "질문 묶음 추가" });
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["보호자", "아이 정보", "해외"]);
+    expect(within(menu).getAllByRole("separator")).toHaveLength(1);
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "보호자" }));
+    const list = await questionList();
+    expect(await list.findByText("비상 연락처")).toBeInTheDocument();
+    expect(list.getByText("보호자 이름")).toBeInTheDocument();
+    expect(list.getByText("보호자 관계")).toBeInTheDocument();
+    // They are ordinary questions: the operator can delete them.
+    expect(list.getByRole("button", { name: "보호자 이름 삭제" })).toBeInTheDocument();
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "질문 묶음 추가" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "질문 묶음 추가" }));
+    expect(screen.getByRole("menuitem", { name: "보호자" })).toBeDisabled();
+    // 해외 shares 비상 연락처 with 보호자: only the passport questions are added.
+    fireEvent.click(screen.getByRole("menuitem", { name: "해외" }));
+    expect(await list.findByText("여권 만료일")).toBeInTheDocument();
+    const detail = await getForm(school.eventId, created.formId);
+    const labels = detail.fields.map((field) => field.label);
+    expect(labels.filter((label) => label === "비상 연락처")).toHaveLength(1);
+    expect(labels.slice(3)).toEqual(["보호자 이름", "보호자 관계", "비상 연락처", "여권 영문 이름", "여권 만료일"]);
+    const phone = detail.fields.find((field) => field.label === "비상 연락처")!;
+    expect(phone).toMatchObject({ kind: "CUSTOM", answerType: "SHORT_TEXT", required: true, config: { format: "PHONE" } });
+  });
+
+  it("lists every bundle without a divider when none fits the event type", async () => {
+    await login({ userId: localUsers[0].userId });
+    await createForm(localEvent.eventId);
+    renderSetup();
+    fireEvent.click(await screen.findByRole("button", { name: "질문 묶음 추가" }, { timeout: 4000 }));
+    const menu = screen.getByRole("menu", { name: "질문 묶음 추가" });
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["보호자", "아이 정보", "해외"]);
+    expect(within(menu).queryByRole("separator")).toBeNull();
+  });
 });

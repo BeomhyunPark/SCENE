@@ -62,6 +62,7 @@ describe("시트 AI 채팅 checks (#856)", () => {
     expect(privateColumn(column("x", "기도 제목", "text"), table)).toBe(true);
     expect(privateColumn(column("x", "보호자 연락처", "choice"), table)).toBe(true);
     expect(privateColumn(column("x", "알레르기 있음", "choice"), table)).toBe(true);
+    expect(privateColumn(column("x", "여권 만료일", "date"), table)).toBe(true);
     expect(privateColumn(column("x", "가는 편"), table)).toBe(false);
   });
 });

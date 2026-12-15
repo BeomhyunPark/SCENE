@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.scene.common.error.SceneException;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -80,6 +81,17 @@ class SheetContextTest {
     assertThat(SheetContext.privateLabel("종교 유무")).isTrue();
     assertThat(SheetContext.privateLabel("또래")).isFalse();
     assertThat(SheetContext.privateLabel("도착 예정")).isFalse();
+  }
+
+  /**
+   * The question bundles' sensitive titles (DEC-129, #1225) never send their values to the model.
+   */
+  @Test
+  void questionBundleTitlesArePrivate() {
+    for (String label : List.of("보호자 이름", "보호자 관계", "비상 연락처", "알레르기·복용약", "여권 영문 이름", "여권 만료일")) {
+      assertThat(SheetContext.privateLabel(label)).as(label).isTrue();
+    }
+    assertThat(SheetContext.privateLabel("학년")).isFalse();
   }
 
   @Test
