@@ -35,11 +35,13 @@ import { OperatorShell } from "./OperatorShell";
 import { RegistrationPeriod } from "./RegistrationPeriod";
 import { formatPeriodTime, pastEndDate } from "./registrationPeriod";
 import { Switch } from "./Switch";
+import { RowMenu } from "./RowMenu";
 import { CompletionNoticeEditor } from "./formBuilder/CompletionNoticeEditor";
 import { FormPreview } from "./formBuilder/FormPreview";
 import { QuestionEditor } from "./formBuilder/QuestionEditor";
 import { SetupCard } from "./formBuilder/SetupCard";
 import { WordingEditor } from "./formBuilder/WordingEditor";
+import { bundlesFor, missingQuestions, type QuestionBundle } from "./formBuilder/questionBundles";
 import {
   TYPE_LABELS,
   conditionSummary,
@@ -197,6 +199,23 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       setEditing(null);
     } catch (caught) {
       await afterFailure(caught, true);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  /** A question bundle (DEC-129): its questions the form lacks, added one by one as custom questions. */
+  async function addBundle(bundle: QuestionBundle) {
+    if (!form.data) return;
+    const missing = missingQuestions(bundle, allFields);
+    if (missing.length === 0) return;
+    setBanner("");
+    setFieldError("");
+    setPending(true);
+    try {
+      for (const input of missing) remember(await addField(eventId, form.data.formId, input));
+    } catch (caught) {
+      await afterFailure(caught);
     } finally {
       setPending(false);
     }
@@ -385,6 +404,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   }
 
   const status = statusCopy(form.data ?? null, ended, pastEnd);
+  const bundles = bundlesFor(event.eventType);
 
   return (
     <OperatorShell
@@ -649,6 +669,17 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 >
                   직접 질문 추가
                 </Button>
+                <RowMenu
+                  label="질문 묶음 추가"
+                  disabled={pending}
+                  trigger={{ className: "scene-button scene-button--tertiary scene-button--size-40", content: "질문 묶음 추가" }}
+                  items={[...bundles.fitting, ...bundles.others].map((bundle, index) => ({
+                    label: bundle.name,
+                    disabled: missingQuestions(bundle, allFields).length === 0,
+                    separated: bundles.fitting.length > 0 && index === bundles.fitting.length,
+                    onSelect: () => void addBundle(bundle),
+                  }))}
+                />
               </div>
             ) : null}
           </section>
