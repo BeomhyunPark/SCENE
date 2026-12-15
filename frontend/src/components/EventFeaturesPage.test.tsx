@@ -15,7 +15,7 @@ function open(path = `/events/${localEvent.eventId}/features`) {
   );
 }
 
-const ORDER = ["준비 업무", "조 편성", "숙소", "차량", "식수 현황", "현장 운영", "설문·회고"];
+const ORDER = ["준비 업무", "조 편성", "숙소", "차량", "회비", "식수 현황", "현장 운영", "설문·회고"];
 const card = (name: string) => screen.getByRole("heading", { level: 3, name }).closest("li") as HTMLElement;
 
 describe("기능 더하기 (#1006)", () => {
@@ -26,7 +26,9 @@ describe("기능 더하기 (#1006)", () => {
     for (const name of ["준비 업무", "조 편성", "숙소", "차량", "식수 현황", "현장 운영", "설문·회고"]) {
       expect(within(card(name)).getByRole("switch")).toHaveAttribute("aria-checked", "true");
     }
-    expect(screen.queryByRole("heading", { name: "더할 수 있는 기능" })).not.toBeInTheDocument();
+    const more = screen.getByRole("heading", { name: "더할 수 있는 기능" }).closest("section") as HTMLElement;
+    expect(within(more).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["회비"]);
+    expect(within(card("회비")).getByRole("switch")).toHaveAttribute("aria-checked", "false");
   });
 
   it("turns a feature off after saying its data stays, and back on opens it", async () => {
@@ -37,9 +39,8 @@ describe("기능 더하기 (#1006)", () => {
     const dialog = await screen.findByRole("dialog", { name: "조 편성을 끌까요?" });
     expect(dialog).toHaveTextContent("만든 내용은 그대로 남고, 다시 켜면 돌아와요.");
     fireEvent.click(within(dialog).getByRole("button", { name: "끄기" }));
-    await screen.findByRole("heading", { name: "더할 수 있는 기능" });
+    await waitFor(() => expect(within(card("조 편성")).getByRole("switch")).toHaveAttribute("aria-checked", "false"));
     expect((await getEvent(localEvent.eventId)).features).not.toContain("groups");
-    expect(within(card("조 편성")).getByRole("switch")).toHaveAttribute("aria-checked", "false");
 
     fireEvent.click(within(card("조 편성")).getByRole("switch"));
     expect(await screen.findByRole("heading", { level: 1, name: "조 편성" })).toBeInTheDocument();
@@ -82,7 +83,7 @@ describe("새 행사는 준비 업무만 켠 채 시작하고 유형별로 추�
     open(`/events/${created.eventId}/features`);
     const suggested = (await screen.findByRole("heading", { name: "수련회에 추천해요" })).closest("section") as HTMLElement;
     await screen.findByRole("button", { name: "추천 기능 모두 켜기" });
-    for (const name of ["조 편성", "숙소", "식수 현황", "현장 운영"]) {
+    for (const name of ["조 편성", "숙소", "회비", "식수 현황", "현장 운영"]) {
       expect(within(suggested).getByRole("heading", { level: 3, name })).toBeInTheDocument();
       expect(within(card(name)).getByText("추천")).toBeInTheDocument();
       expect(within(card(name)).getByRole("switch")).toHaveAttribute("aria-checked", "false");
@@ -91,18 +92,18 @@ describe("새 행사는 준비 업무만 켠 채 시작하고 유형별로 추�
     expect(within(card("차량")).queryByText("추천")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "추천 기능 모두 켜기" }));
-    await waitFor(() => expect(screen.getAllByRole("switch", { checked: true })).toHaveLength(5));
-    expect((await getEvent(created.eventId)).features).toEqual(["groups", "rooms", "meals", "checkin", "tasks"]);
+    await waitFor(() => expect(screen.getAllByRole("switch", { checked: true })).toHaveLength(6));
+    expect((await getEvent(created.eventId)).features).toEqual(["groups", "rooms", "meals", "checkin", "tasks", "fees"]);
     expect(screen.queryByRole("heading", { name: "수련회에 추천해요" })).not.toBeInTheDocument();
   });
 
   it.each([
-    ["CAMP", "겨울 캠프", "캠프", ["조 편성", "숙소", "식수 현황", "현장 운영"]],
+    ["CAMP", "겨울 캠프", "캠프", ["조 편성", "숙소", "회비", "식수 현황", "현장 운영"]],
     ["BIBLE_SCHOOL", "여름 성경학교", "성경학교", ["조 편성", "식수 현황", "현장 운영"]],
-    ["VISION_TRIP", "여름 비전트립", "비전트립", ["조 편성", "숙소", "차량", "설문·회고"]],
-    ["SHORT_TERM_MISSION", "단기선교", "단기선교", ["조 편성", "숙소", "설문·회고"]],
+    ["VISION_TRIP", "여름 비전트립", "비전트립", ["조 편성", "숙소", "차량", "회비", "설문·회고"]],
+    ["SHORT_TERM_MISSION", "단기선교", "단기선교", ["조 편성", "숙소", "회비", "설문·회고"]],
     ["OUTREACH", "동네 아웃리치", "아웃리치", ["조 편성", "차량", "현장 운영"]],
-    ["WORKSHOP", "교사 워크숍", "워크숍", ["현장 운영", "설문·회고"]],
+    ["WORKSHOP", "교사 워크숍", "워크숍", ["회비", "현장 운영", "설문·회고"]],
   ] as const)("suggests %s's own features (#1209)", async (eventType, name, label, expected: readonly string[]) => {
     await login({ userId: localUsers[0].userId });
     const created = await createEvent(localSpace.spaceId, { name, eventType });

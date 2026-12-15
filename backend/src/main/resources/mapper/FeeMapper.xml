@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.fee.mapper.FeeMapper">
+
+  <!--
+    회비 (DEC-132, api.md "회비"). A person is a participant with a SUBMITTED application, the same
+    rule as rides and rooms; withdrawn people drop out of the list and keep their row. Names order
+    by code point (COLLATE "C").
+  -->
+
+  <select id="findSettings" resultType="app.scene.event.fee.FeeSettingsRow">
+    SELECT amount, guide, due_date, version
+    FROM event_fee_settings
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <insert id="upsertSettings">
+    INSERT INTO event_fee_settings (
+      space_id, event_id, amount, guide, due_date, version, updated_by, updated_at)
+    VALUES (
+      #{spaceId}, #{eventId}, #{amount}, #{guide}, #{dueDate}, #{version}, #{actorUserId}, #{at})
+    ON CONFLICT (space_id, event_id) DO UPDATE
+    SET amount = excluded.amount, guide = excluded.guide, due_date = excluded.due_date,
+        version = excluded.version, updated_by = excluded.updated_by,
+        updated_at = excluded.updated_at
+  </insert>
+
+  <select id="findPeople" resultType="app.scene.event.fee.FeePersonRow">
+    SELECT p.id AS participant_id, app.id AS application_id, p.name,
+           nullif(btrim(coh.value ->> 'text'), '') AS cohort,
+           coalesce(fp.paid, false) AS paid, fp.custom_amount, fp.paid_at, fp.confirmed_by,
+           u.display_name AS confirmed_by_name, fp.memo, fp.version
+    FROM participants p
+    JOIN LATERAL (
+      SELECT a.id, a.form_id
+      FROM applications a
+      WHERE a.space_id = p.space_id AND a.event_id = p.event_id AND a.participant_id = p.id
+        AND a.status = 'SUBMITTED'
+      ORDER BY a.submitted_at DESC, a.id
+      LIMIT 1) app ON true
+    LEFT JOIN LATERAL (
+      SELECT ans.value
+      FROM fields f
+      JOIN answers ans
+        ON ans.space_id = f.space_id AND ans.event_id = f.event_id AND ans.field_id = f.id
+       AND ans.application_id = app.id
+      WHERE f.space_id = p.space_id AND f.event_id = p.event_id AND f.form_id = app.form_id
+        AND f.system_key = 'COHORT' AND NOT f.hidden
+      LIMIT 1) coh ON true
+    LEFT JOIN event_fee_payments fp
+      ON fp.space_id = p.space_id AND fp.event_id = p.event_id AND fp.participant_id = p.id
+    LEFT JOIN users u ON u.id = fp.confirmed_by
+    WHERE p.space_id = #{spaceId} AND p.event_id = #{eventId}
+    <if test="participantId != null">AND p.id = #{participantId}</if>
+    ORDER BY p.name COLLATE "C", p.id
+  </select>
+
+  <insert id="upsertPayment">
+    INSERT INTO event_fee_payments (
+      space_id, event_id, participant_id, paid, custom_amount, paid_at, confirmed_by, memo,
+      version, updated_by, updated_at)
+    VALUES (
+      #{spaceId}, #{eventId}, #{participantId}, #{paid}, #{customAmount}, #{paidAt},
+      #{confirmedBy}, #{memo}, #{version}, #{actorUserId}, #{at})
+    ON CONFLICT (space_id, event_id, participant_id) DO UPDATE
+    SET paid = excluded.paid, custom_amount = excluded.custom_amount, paid_at = excluded.paid_at,
+        confirmed_by = excluded.confirmed_by, memo = excluded.memo, version = excluded.version,
+        updated_by = excluded.updated_by, updated_at = excluded.updated_at
+  </insert>
+
+  <insert id="copySettings">
+    INSERT INTO event_fee_settings (
+      space_id, event_id, amount, guide, due_date, version, updated_by, updated_at)
+    SELECT space_id, #{eventId}, NULL, guide, NULL, 1, #{actorUserId}, #{at}
+    FROM event_fee_settings
+    WHERE space_id = #{spaceId} AND event_id = #{sourceEventId} AND guide IS NOT NULL
+  </insert>
+
+</mapper>

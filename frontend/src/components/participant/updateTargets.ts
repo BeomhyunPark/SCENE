@@ -41,6 +41,8 @@ export const UPDATE_TARGETS: Record<
     queryKeys.participantRooms(eventId),
   ],
   application: (eventId) => [queryKeys.participantApplication(eventId)],
+  // 회비 (DEC-132): the settings or the person's own 입금 확인 changed.
+  fee: (eventId) => [queryKeys.participantFee(eventId)],
 };
 
 /** Notifications (B5): a new item or a read changes the list and the badge. */

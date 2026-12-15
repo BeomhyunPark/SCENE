@@ -15,6 +15,7 @@ export const EVENT_FEATURE_CATALOG: {
   { key: "groups", does: "참가자를 조로 나누고 조장을 정해요.", participants: "공개하면 참가자 홈에 내 조가 보여요.", path: "groups" },
   { key: "rooms", does: "방을 만들고 참가자를 배정해요.", participants: "공개하면 참가자 홈에 내 방이 보여요.", path: "rooms" },
   { key: "rides", does: "차량과 탑승자를 정해요.", participants: "공개하면 참가자 홈에 내 차량이 보여요.", path: "rides" },
+  { key: "fees", does: "회비와 입금 안내를 정하고 입금을 확인해요.", participants: "참가자 홈에 회비와 입금 안내가 보여요.", path: "fees" },
   { key: "meals", does: "끼니마다 먹을 인원을 세요.", participants: "참가자에게는 보이지 않아요.", path: "meals" },
   { key: "checkin", does: "현장에서 체크인하고 떠남·귀가를 확인해요.", participants: "참가자는 내 QR로 체크인해요.", path: "field" },
   { key: "wrapup", does: "행사 뒤 설문을 받고 회고를 남겨요.", participants: "설문을 열면 참가자가 답할 수 있어요.", path: "survey" },
