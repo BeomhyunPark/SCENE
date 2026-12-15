@@ -5,9 +5,9 @@ import app.scene.common.audit.AuditLogRepository;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.checkin.CheckInReset;
-import app.scene.event.form.RegistrationWindow;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -55,11 +55,15 @@ public class DraftReturn {
    * leaves it on or before today, does not touch the state.
    */
   public static boolean returns(
-      String lifecycleStatus, LocalDate currentStart, LocalDate newStart, Instant now) {
+      String lifecycleStatus,
+      LocalDate currentStart,
+      LocalDate newStart,
+      ZoneId zone,
+      Instant now) {
     if (!"ACTIVE".equals(lifecycleStatus) || Objects.equals(currentStart, newStart)) {
       return false;
     }
-    return newStart == null || newStart.isAfter(LocalDate.ofInstant(now, RegistrationWindow.ZONE));
+    return newStart == null || newStart.isAfter(LocalDate.ofInstant(now, zone));
   }
 
   /** Refuses before any write when check-ins would be cancelled without the caller's consent. */

@@ -750,7 +750,8 @@ class EventCommandHttpIT {
       "eventType",
       "spaceId",
       "spaceName",
-      "features"
+      "features",
+      "timeZone"
     };
   }
 

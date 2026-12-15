@@ -11,12 +11,10 @@ import java.time.format.DateTimeFormatter;
  * switch wins toward closed; the optional period only narrows it. Computed per request from the
  * server clock, so a restart or a stopped server never leaves a stale state behind. The event
  * closes it too (DEC-109): an ended or archived event, or one whose end date has passed, takes no
- * applications and no edits whatever the switches say.
+ * applications and no edits whatever the switches say. Days end at midnight in the event's own zone
+ * and times go out with its offset (DEC-131).
  */
 public final class RegistrationWindow {
-
-  /** Times are shown in the event zone. Every event is in Asia/Seoul for now. */
-  public static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
 
   /** Seconds are always zero because times are stored to the minute. */
   private static final DateTimeFormatter WIRE =
@@ -63,7 +61,7 @@ public final class RegistrationWindow {
 
   /** Ended, archived, or past its end date. */
   public static boolean eventClosed(EventLocation event, Instant now) {
-    return ended(event.lifecycleStatus()) || pastEndDate(event.endDate(), now);
+    return ended(event.lifecycleStatus()) || pastEndDate(event.endDate(), event.zone(), now);
   }
 
   public static boolean ended(String lifecycleStatus) {
@@ -71,8 +69,8 @@ public final class RegistrationWindow {
   }
 
   /** True from midnight (event zone) after the last event day. No end date never passes. */
-  public static boolean pastEndDate(LocalDate endDate, Instant now) {
-    return endDate != null && !now.isBefore(endDate.plusDays(1).atStartOfDay(ZONE).toInstant());
+  public static boolean pastEndDate(LocalDate endDate, ZoneId zone, Instant now) {
+    return endDate != null && !now.isBefore(endDate.plusDays(1).atStartOfDay(zone).toInstant());
   }
 
   /**
@@ -81,11 +79,13 @@ public final class RegistrationWindow {
    * used (DEC-095 §6).
    */
   public static boolean editsOpen(EventLocation event, boolean acceptingEdits, Instant now) {
-    return !ended(event.lifecycleStatus()) && acceptingEdits && !pastEndDate(event.endDate(), now);
+    return !ended(event.lifecycleStatus())
+        && acceptingEdits
+        && !pastEndDate(event.endDate(), event.zone(), now);
   }
 
-  /** {@code +09:00} wire form, or null. */
-  public static String wire(Instant time) {
-    return time == null ? null : WIRE.format(time.atZone(ZONE));
+  /** Wire form with the event zone's offset ({@code +09:00} in Seoul), or null. */
+  public static String wire(Instant time, ZoneId zone) {
+    return time == null ? null : WIRE.format(time.atZone(zone));
   }
 }

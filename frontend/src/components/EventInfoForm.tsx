@@ -25,6 +25,8 @@ import {
   type OverviewDraft,
 } from "../api/eventOverview";
 import { EventOverviewFields } from "./EventOverviewFields";
+import { Select } from "./Select";
+import { eventTimeZone, timeZoneLabel, timeZoneOptions } from "./eventTimeZone";
 import "./EventCreate.css";
 import "./EventInfoForm.css";
 
@@ -46,7 +48,8 @@ function periodLabel(start: string, end: string): string {
  * 행사 정보: the period and place of an event that already exists (DEC-092, #252). An operator with
  * EVENT_UPDATE changes them; the form setup, its questions, and the schedule's meal slots follow on
  * the server. Once an application is in, the period keeps its length: only a new start date is
- * picked, and "날짜 옮기기" moves everything after a confirm (#916).
+ * picked, and "날짜 옮기기" moves everything after a confirm (#916). 시간대 (DEC-131) is the zone the
+ * dates and times are in, saved with the same 저장.
  */
 export function EventInfoForm({ event }: { event: EventDetail }) {
   const queryClient = useQueryClient();
@@ -65,11 +68,14 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const [start, setStart] = useState(event.startDate ?? "");
   const [end, setEnd] = useState(event.endDate ?? "");
   const [place, setPlace] = useState(event.place ?? "");
+  const savedZone = eventTimeZone(event);
+  const [zone, setZone] = useState(savedZone);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [confirming, setConfirming] = useState(false);
   // DEC-111 §7: the PATCH refused with CONFIRMATION_REQUIRED (check-ins of an ACTIVE event whose start moves later).
   const [resetCount, setResetCount] = useState<number | null>(null);
-  const [today] = useState(() => localDate(Date.now()));
+  const [openedAt] = useState(() => Date.now());
+  const today = localDate(openedAt, savedZone);
   // 목적·대상·예산 (#1208): its own endpoint, saved with the same 저장.
   const overview = useQuery({
     queryKey: queryKeys.eventOverview(event.eventId),
@@ -134,12 +140,16 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
 
   const periodChanged = start !== (event.startDate ?? "") || end !== (event.endDate ?? "");
   const placeChanged = place.trim() !== (event.place ?? "");
+  const zoneChanged = zone !== savedZone;
+  // Offsets as they will be on the first day, so summer time abroad reads right.
+  const zoneAt = event.startDate ? Date.parse(`${event.startDate}T12:00:00Z`) : openedAt;
   const save = useMutation({
     mutationFn: (input: UpdateEventInput) => updateEvent(event.eventId, input),
     onSuccess: async (saved) => {
       setResetCount(null);
       queryClient.setQueryData(queryKeys.event(event.eventId), saved);
       setPlace(saved.place ?? "");
+      setZone(eventTimeZone(saved));
       setMessage({ text: savedText("저장했어요.", saved), error: false });
       // The form setup, its questions, and the schedule follow a new period on the server.
       await queryClient.invalidateQueries({ predicate: (query) => query.queryKey.includes(event.eventId) });
@@ -163,6 +173,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
           setMessage({ text: "신청서 설정은 10일까지 쓸 수 있어요.", error: true });
         } else if (field === "place") {
           setMessage({ text: "장소를 확인해 주세요.", error: true });
+        } else if (field === "timeZone") {
+          setMessage({ text: "시간대를 확인해 주세요.", error: true });
         } else {
           setMessage({ text: "기간을 확인해 주세요.", error: true });
         }
@@ -217,6 +229,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       input.endDate = end;
     }
     if (placeChanged) input.place = place.trim() || null;
+    if (zoneChanged) input.timeZone = zone;
     setMessage(null);
     setResetCount(null);
     if (overviewChanged) saveOverview.mutate();
@@ -249,6 +262,10 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
           <div>
             <dt>장소</dt>
             <dd>{event.place || "-"}</dd>
+          </div>
+          <div>
+            <dt>시간대</dt>
+            <dd>{timeZoneLabel(savedZone, zoneAt)}</dd>
           </div>
           <div>
             <dt>목적</dt>
@@ -352,6 +369,25 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             />
           </span>
         </div>
+        <div className="event-create__field">
+          <label className="event-create__label" id="event-info-zone-label" htmlFor="event-info-zone">
+            시간대
+          </label>
+          <span className="event-create__control">
+            <Select
+              id="event-info-zone"
+              aria-labelledby="event-info-zone-label"
+              className="event-create__select"
+              value={zone}
+              options={timeZoneOptions(zone, zoneAt)}
+              disabled={!mayUpdate}
+              onChange={(value) => {
+                setMessage(null);
+                setZone(value);
+              }}
+            />
+          </span>
+        </div>
         <EventOverviewFields
           idPrefix="event-info-overview"
           value={draft}
@@ -375,7 +411,11 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             variant="primary"
             size={40}
             loading={save.isPending || saveOverview.isPending}
-            disabled={shiftOnly ? !placeChanged && !overviewChanged : !periodChanged && !placeChanged && !overviewChanged}
+            disabled={
+              shiftOnly
+                ? !placeChanged && !zoneChanged && !overviewChanged
+                : !periodChanged && !placeChanged && !zoneChanged && !overviewChanged
+            }
           >
             저장
           </Button>

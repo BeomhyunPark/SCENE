@@ -343,7 +343,8 @@ class TaskAssigneesHttpIT {
         .isInstanceOfSatisfying(
             SceneException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.RESPONSIBILITY));
 
-    DraftCounts counts = retroDraft.counts(fx.spaceId, fx.eventId, LocalDate.of(2026, 12, 8));
+    DraftCounts counts =
+        retroDraft.counts(fx.spaceId, fx.eventId, LocalDate.of(2026, 12, 8), "Asia/Seoul");
     assertThat(counts.tasksTotal()).isEqualTo(1);
     assertThat(counts.tasksDoing()).isEqualTo(1);
   }

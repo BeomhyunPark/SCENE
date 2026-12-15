@@ -29,6 +29,7 @@ import { TaskCreateDrawer } from "./TaskCreateDrawer";
 import { TaskMonth } from "./TaskMonth";
 import { byDateTime, leadTime, myTaskGroups, periodText, type MyTaskGroupKey } from "./taskMonth";
 import { localDate } from "./participant/scheduleNow";
+import { eventTimeZone } from "./eventTimeZone";
 import "./EventTasks.css";
 import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
@@ -101,7 +102,7 @@ function TaskList({
     setParams(withScope({ month: `${next.year}-${String(next.month).padStart(2, "0")}` }), { replace: true });
   const location = useLocation();
   const wide = useWideMonth();
-  const [today] = useState(() => localDate(Date.now()));
+  const [today] = useState(() => localDate(Date.now(), eventTimeZone(event)));
   // 만들기 서랍 (#493, P07-D02): 오른쪽 위 버튼이나 월 달력에서 고른 기간으로 연다.
   const [creating, setCreating] = useState<{ startDate: string; dueDate: string } | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);

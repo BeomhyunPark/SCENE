@@ -4,8 +4,8 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Name, period, and place of one event (#252). Lifecycle status and version stay on the lifecycle
- * commands; the type is set only at create.
+ * Name, period, place, and time zone of one event (#252, DEC-131). Lifecycle status and version
+ * stay on the lifecycle commands; the type is set only at create.
  */
 public final class EventDetailsUpdate {
 
@@ -15,6 +15,7 @@ public final class EventDetailsUpdate {
   private final LocalDate startDate;
   private final LocalDate endDate;
   private final String place;
+  private final String timeZone;
 
   private EventDetailsUpdate(
       UUID spaceId,
@@ -22,13 +23,15 @@ public final class EventDetailsUpdate {
       String name,
       LocalDate startDate,
       LocalDate endDate,
-      String place) {
+      String place,
+      String timeZone) {
     this.spaceId = spaceId;
     this.eventId = eventId;
     this.name = name;
     this.startDate = startDate;
     this.endDate = endDate;
     this.place = place;
+    this.timeZone = timeZone;
   }
 
   public static EventDetailsUpdate of(
@@ -37,8 +40,9 @@ public final class EventDetailsUpdate {
       String name,
       LocalDate startDate,
       LocalDate endDate,
-      String place) {
-    return new EventDetailsUpdate(spaceId, eventId, name, startDate, endDate, place);
+      String place,
+      String timeZone) {
+    return new EventDetailsUpdate(spaceId, eventId, name, startDate, endDate, place, timeZone);
   }
 
   public UUID getSpaceId() {
@@ -63,5 +67,9 @@ public final class EventDetailsUpdate {
 
   public String getPlace() {
     return place;
+  }
+
+  public String getTimeZone() {
+    return timeZone;
   }
 }

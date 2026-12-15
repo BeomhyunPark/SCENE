@@ -10,7 +10,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.Optional;
@@ -81,7 +80,7 @@ public class ParticipantSessionService {
     String birthDate =
         ParticipantSecrets.birthDate(
                 text(body, "birthDate", SIGN_IN_KEYS),
-                LocalDate.ofInstant(clock.instant(), ZoneId.of(properties.zone())))
+                LocalDate.ofInstant(clock.instant(), location.zone()))
             .orElseThrow(() -> field("birthDate"));
     guard.requireAddressOpen(eventId, address);
     String phoneKey = ParticipantSecrets.phoneKey(phone);
@@ -119,18 +118,22 @@ public class ParticipantSessionService {
             null,
             Digests.sha256Hex(token),
             clock.instant()));
-    return new Issued(token, cookieMaxAge(spaceId, eventId));
+    return new Issued(token, cookieMaxAge(eventId));
   }
 
-  /** Until midnight ({@code zone}) of end date + 1 + days; a fixed lifetime with no end date. */
-  private Duration cookieMaxAge(UUID spaceId, UUID eventId) {
-    LocalDate end = sessions.findEventEndDate(spaceId, eventId);
-    if (end == null) {
+  /**
+   * Until midnight (event zone, DEC-131) of end date + 1 + days; a fixed lifetime with no end date.
+   */
+  private Duration cookieMaxAge(UUID eventId) {
+    EventLocation event = events.findLocation(eventId).orElse(null);
+    if (event == null || event.endDate() == null) {
       return properties.cookieMaxAgeWithoutEnd();
     }
     Instant until =
-        end.plusDays(1L + properties.sessionDaysAfterEnd())
-            .atStartOfDay(ZoneId.of(properties.zone()))
+        event
+            .endDate()
+            .plusDays(1L + properties.sessionDaysAfterEnd())
+            .atStartOfDay(event.zone())
             .toInstant();
     Duration left = Duration.between(clock.instant(), until);
     return left.isNegative() ? Duration.ZERO : left;

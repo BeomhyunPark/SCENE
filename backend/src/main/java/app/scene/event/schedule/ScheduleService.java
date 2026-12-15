@@ -22,7 +22,6 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
 import app.scene.event.notification.NotificationDraft;
 import app.scene.event.notification.Notifications;
-import app.scene.event.participant.ParticipantProperties;
 import app.scene.event.participant.ParticipantSelf;
 import app.scene.event.schedule.ScheduleRepository.LatestPublication;
 import app.scene.event.schedule.ScheduleResponses.Board;
@@ -100,7 +99,6 @@ public class ScheduleService {
   private final ParticipantFeedVersions feedVersions;
   private final ParticipantAudience audiences;
   private final Notifications notifications;
-  private final ParticipantProperties properties;
   private final ScheduleSlotFill slotFill;
 
   public ScheduleService(
@@ -114,7 +112,6 @@ public class ScheduleService {
       ParticipantFeedVersions feedVersions,
       ParticipantAudience audiences,
       Notifications notifications,
-      ParticipantProperties properties,
       ScheduleSlotFill slotFill) {
     this.gate = gate;
     this.events = events;
@@ -126,7 +123,6 @@ public class ScheduleService {
     this.feedVersions = feedVersions;
     this.audiences = audiences;
     this.notifications = notifications;
-    this.properties = properties;
     this.slotFill = slotFill;
   }
 
@@ -145,7 +141,8 @@ public class ScheduleService {
     List<MealSlots.Day> setupDays = slotFill.setupDays(spaceId, eventId);
     List<OperatorItem> items = new ArrayList<>();
     for (ScheduleItemRow row : rows) {
-      items.add(operatorItem(row, profile.startDate(), dayCount, previous, published));
+      items.add(
+          operatorItem(row, profile.startDate(), dayCount, profile.zone(), previous, published));
     }
     ScheduleChanges pending = pending(rows, previous);
     Publication publication =
@@ -161,7 +158,7 @@ public class ScheduleService {
         schedule.boardVersion(spaceId, eventId),
         profile.startDate(),
         profile.endDate(),
-        properties.zone(),
+        profile.zone().getId(),
         ScheduleViews.days(profile.startDate(), profile.endDate()),
         items,
         publication,
@@ -174,6 +171,7 @@ public class ScheduleService {
     UUID spaceId = openForRead(actorId, eventId);
     EventProfile profile = profile(eventId);
     LocalDate start = profile.startDate();
+    ZoneId zone = profile.zone();
     Instant now = now();
     List<ScheduleViews.Day> days = ScheduleViews.days(start, profile.endDate());
     Optional<LatestPublication> latest = schedule.latestPublication(spaceId, eventId);
@@ -183,13 +181,12 @@ public class ScheduleService {
           null,
           null,
           null,
-          properties.zone(),
+          zone.getId(),
           now,
           days,
           List.of(),
           List.of());
     }
-    ZoneId zone = zone();
     ScheduleSnapshot snapshot = latest.get().snapshot();
     List<PublishedItem> items = new ArrayList<>();
     for (ScheduleSnapshot.Item item : snapshot.items()) {
@@ -231,7 +228,7 @@ public class ScheduleService {
         latest.get().publishedAt(),
         latest.get().publishedByDisplayName(),
         latest.get().boardVersion(),
-        properties.zone(),
+        zone.getId(),
         now,
         days,
         items,
@@ -510,7 +507,12 @@ public class ScheduleService {
             .orElseThrow(() -> new IllegalStateException("schedule item row is missing"));
     OperatorItem item =
         operatorItem(
-            row, locked.startDate(), locked.dayCount(), snapshot, publishedContent(snapshot));
+            row,
+            locked.startDate(),
+            locked.dayCount(),
+            locked.zone(),
+            snapshot,
+            publishedContent(snapshot));
     return new ItemWritten(item, boardVersion, publication);
   }
 
@@ -819,29 +821,17 @@ public class ScheduleService {
     }
     Instant now = now();
     LocalDate start = row.startDate();
+    ZoneId zone = row.zone();
     List<ScheduleViews.Day> days = ScheduleViews.days(start, row.endDate());
     if (!viewer.active()) {
       return new ParticipantSchedule(
-          ParticipantSchedule.NOT_ELIGIBLE,
-          null,
-          properties.zone(),
-          now,
-          days,
-          List.of(),
-          List.of());
+          ParticipantSchedule.NOT_ELIGIBLE, null, zone.getId(), now, days, List.of(), List.of());
     }
     if (row.snapshot() == null) {
       return new ParticipantSchedule(
-          ParticipantSchedule.NOT_PUBLISHED,
-          null,
-          properties.zone(),
-          now,
-          days,
-          List.of(),
-          List.of());
+          ParticipantSchedule.NOT_PUBLISHED, null, zone.getId(), now, days, List.of(), List.of());
     }
     ScheduleSnapshot snapshot = schedule.snapshot(row.snapshot());
-    ZoneId zone = zone();
     List<ParticipantItem> items = new ArrayList<>();
     for (ScheduleSnapshot.Item item : snapshot.items()) {
       Audience audience = schedule.audience(item.audience());
@@ -881,13 +871,7 @@ public class ScheduleService {
       }
     }
     return new ParticipantSchedule(
-        ParticipantSchedule.PUBLISHED,
-        row.publishedAt(),
-        properties.zone(),
-        now,
-        days,
-        items,
-        removed);
+        ParticipantSchedule.PUBLISHED, row.publishedAt(), zone.getId(), now, days, items, removed);
   }
 
   // ---------------------------------------------------------------- comparison
@@ -980,6 +964,7 @@ public class ScheduleService {
       ScheduleItemRow row,
       LocalDate start,
       int dayCount,
+      ZoneId zone,
       ScheduleSnapshot snapshot,
       Map<UUID, ItemContent> published) {
     ItemContent content = schedule.content(row);
@@ -991,7 +976,6 @@ public class ScheduleService {
     } else {
       state = ScheduleResponses.CHANGED;
     }
-    ZoneId zone = zone();
     return new OperatorItem(
         row.itemId(),
         row.day(),
@@ -1022,7 +1006,12 @@ public class ScheduleService {
     ScheduleSnapshot snapshot =
         snapshotOf(schedule.latestPublication(locked.spaceId(), locked.eventId()));
     return operatorItem(
-        row, locked.startDate(), locked.dayCount(), snapshot, publishedContent(snapshot));
+        row,
+        locked.startDate(),
+        locked.dayCount(),
+        locked.zone(),
+        snapshot,
+        publishedContent(snapshot));
   }
 
   private static List<Slot> slots(List<MealSlots.Day> days, List<ScheduleItemRow> rows) {
@@ -1056,7 +1045,8 @@ public class ScheduleService {
   // ---------------------------------------------------------------- access and rules
 
   /** The locked event: its state is writable and its period is read under the lock. */
-  private record Locked(UUID spaceId, UUID eventId, LocalDate startDate, int dayCount) {}
+  private record Locked(
+      UUID spaceId, UUID eventId, LocalDate startDate, int dayCount, ZoneId zone) {}
 
   private Locked lockWritable(UUID spaceId, UUID eventId) {
     EventRow event = events.getForUpdate(spaceId, eventId);
@@ -1073,7 +1063,8 @@ public class ScheduleService {
         spaceId,
         eventId,
         profile.startDate(),
-        ScheduleViews.dayCount(profile.startDate(), profile.endDate()));
+        ScheduleViews.dayCount(profile.startDate(), profile.endDate()),
+        profile.zone());
   }
 
   private static void requirePeriod(Locked locked) {
@@ -1173,10 +1164,6 @@ public class ScheduleService {
       case "false" -> false;
       default -> throw ItemInput.invalid(field);
     };
-  }
-
-  private ZoneId zone() {
-    return ZoneId.of(properties.zone());
   }
 
   private Instant now() {

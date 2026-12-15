@@ -110,7 +110,8 @@
     would map that row to null (read as a missing event, 401).
   -->
   <select id="findParticipantSchedule" resultType="app.scene.event.schedule.ParticipantScheduleRow">
-    SELECT e.id AS event_id, e.start_date, e.end_date, latest.published_at, latest.snapshot
+    SELECT e.id AS event_id, e.start_date, e.end_date, latest.published_at, latest.snapshot,
+           e.time_zone
     FROM events e
     LEFT JOIN LATERAL (
       SELECT sp.published_at, sp.snapshot::text AS snapshot

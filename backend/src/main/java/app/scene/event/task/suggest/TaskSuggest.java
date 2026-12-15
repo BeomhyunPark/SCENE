@@ -16,7 +16,6 @@ import app.scene.event.task.TaskListRow;
 import app.scene.event.task.TaskRepository;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -50,7 +49,6 @@ public class TaskSuggest {
   static final int TITLES_SENT = 100;
   static final int RETRO_MAX = 2000;
 
-  private static final ZoneId KST = ZoneId.of("Asia/Seoul");
   private static final Logger log = LoggerFactory.getLogger(TaskSuggest.class);
   private static final Map<String, String> TYPES =
       Map.of(
@@ -126,7 +124,7 @@ public class TaskSuggest {
     boolean free = existing.isEmpty() && !daily.usedBefore(FEATURE, spaceId, eventId);
     daily.take(FEATURE, spaceId, eventId, free);
 
-    LocalDate today = LocalDate.now(clock.withZone(KST));
+    LocalDate today = LocalDate.now(clock.withZone(event.zone()));
     EventOverview overview = overviews.stored(spaceId, eventId);
     ContactMask mask = new ContactMask();
     TaskSuggestModel.Request request =

@@ -8,7 +8,9 @@ import {
   addEvent,
   eventById,
   eventsFor,
+  eventZoneOf,
   isEventType,
+  isTimeZoneId,
   isMemberOf,
   operatorRequests,
   restoreEvent,
@@ -130,6 +132,9 @@ export const eventHandlers = [
     if ("eventType" in body && body.eventType !== null && !isEventType(body.eventType)) {
       return problem(400, "VALIDATION_FAILED", { errors: [{ field: "eventType" }] });
     }
+    if ("timeZone" in body && !isTimeZoneId(body.timeZone)) {
+      return problem(400, "VALIDATION_FAILED", { errors: [{ field: "timeZone" }] });
+    }
     const event = {
       eventId: crypto.randomUUID(),
       spaceId: String(params.spaceId),
@@ -140,6 +145,7 @@ export const eventHandlers = [
       endDate: stringOrNull(body.endDate),
       place: stringOrNull(body.place),
       eventType: isEventType(body.eventType) ? body.eventType : null,
+      timeZone: isTimeZoneId(body.timeZone) ? body.timeZone : "Asia/Seoul",
     };
     addEvent(event);
     // A new event starts with only 준비 업무 on (DEC-127, #1186); the type only suggests.
@@ -186,6 +192,8 @@ export const eventHandlers = [
       endDate: stringOrNull(body.endDate),
       place: stringOrNull(body.place),
       eventType: isEventType(body.eventType) ? body.eventType : null,
+      // DEC-131: a copy keeps the source's zone.
+      timeZone: eventZoneOf(source.eventId),
     };
     addEvent(event);
     // DEC-120 §7: a copy keeps the source's features.
@@ -249,7 +257,7 @@ export const eventHandlers = [
     return HttpResponse.json({ items: trashIn(spaceId) });
   }),
 
-  // DEC-092: name, period, and place. Same order as OperatorEventCommandService#patch.
+  // DEC-092, DEC-131: name, period, place, and time zone. Same order as OperatorEventCommandService#patch.
   http.patch("/api/v1/operator/events/:eventId", async ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
     const operator = currentOperator();
@@ -263,7 +271,7 @@ export const eventHandlers = [
     if (!perms.effective.includes("EVENT_UPDATE")) return problem(403, "FORBIDDEN");
     const fieldError = (field: string) => problem(400, "VALIDATION_FAILED", { errors: [{ field }] });
     if (!isRecord(body) || Object.keys(body).length === 0) return fieldError("name");
-    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "place", "confirmCheckInReset"].includes(key));
+    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "place", "timeZone", "confirmCheckInReset"].includes(key));
     if (unknown) return fieldError(unknown);
     if ("confirmCheckInReset" in body && body.confirmCheckInReset !== null && typeof body.confirmCheckInReset !== "boolean") {
       return fieldError("confirmCheckInReset");
@@ -280,6 +288,9 @@ export const eventHandlers = [
     if ("place" in body && body.place !== null && (typeof body.place !== "string" || body.place.trim().length > 200)) {
       return fieldError("place");
     }
+    if ("timeZone" in body && !isTimeZoneId(body.timeZone)) return fieldError("timeZone");
+    const timeZone = isTimeZoneId(body.timeZone) ? body.timeZone : eventZoneOf(event.eventId);
+    const zoneChanged = timeZone !== eventZoneOf(event.eventId);
     const periodChanged = startDate !== event.startDate || endDate !== event.endDate;
     if (periodChanged) {
       if (eventPeriodLocked(event.eventId)) return problem(409, "EVENT_PERIOD_LOCKED");
@@ -288,7 +299,7 @@ export const eventHandlers = [
     // DEC-111 §7, like DraftReturn: an ACTIVE event whose start moves past today goes back to DRAFT and its
     // check-ins are cancelled, after a confirmation while there are any.
     const returning =
-      event.lifecycleStatus === "ACTIVE" && startDate !== event.startDate && (!startDate || startDate > seoulToday());
+      event.lifecycleStatus === "ACTIVE" && startDate !== event.startDate && (!startDate || startDate > seoulToday(new Date(), timeZone));
     if (returning) {
       const checkedIn = checkedInCount(event.eventId);
       if (checkedIn > 0 && body.confirmCheckInReset !== true) {
@@ -299,6 +310,7 @@ export const eventHandlers = [
     if ("place" in body) event.place = typeof body.place === "string" && body.place.trim() ? body.place.trim() : null;
     event.startDate = startDate;
     event.endDate = endDate;
+    event.timeZone = timeZone;
     if (returning) {
       setLifecycle(event.eventId, "DRAFT", event.lifecycleVersion + 1);
       cancelAllCheckIns(event.eventId, operator.userId, "행사 날짜 변경");
@@ -306,8 +318,8 @@ export const eventHandlers = [
     if (periodChanged) {
       followEventPeriod(event.eventId);
       fillScheduleSlots(event.eventId, operator.userId);
-      bumpFeed(event.eventId, "schedule");
     }
+    if (periodChanged || zoneChanged) bumpFeed(event.eventId, "schedule");
     return HttpResponse.json(toDetail(event));
   }),
   /** Same days at new dates (#916). The mock moves the period and the setup; answers stay as stored. */
@@ -334,7 +346,7 @@ export const eventHandlers = [
       }
       cancelAllCheckIns(event.eventId, operator.userId, "행사 날짜 변경");
       // DEC-111 §7, like DraftReturn: an ACTIVE event whose first day moves past today goes back to DRAFT.
-      if (event.lifecycleStatus === "ACTIVE" && body.startDate > seoulToday()) {
+      if (event.lifecycleStatus === "ACTIVE" && body.startDate > seoulToday(new Date(), eventZoneOf(event.eventId))) {
         setLifecycle(event.eventId, "DRAFT", event.lifecycleVersion + 1);
       }
       event.startDate = body.startDate;
@@ -370,6 +382,7 @@ function toDetail(event: StoredEvent) {
     spaceId: event.spaceId,
     spaceName: spaceNameOf(event.spaceId),
     features: featuresOf(event.eventId),
+    timeZone: eventZoneOf(event.eventId),
   };
 }
 
@@ -434,6 +447,6 @@ function refuseNonAdmin(userId: string, spaceId: string) {
 }
 
 /** Today in Korea, `YYYY-MM-DD`. */
-function seoulToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+function seoulToday(now: Date = new Date(), timeZone = "Asia/Seoul"): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }

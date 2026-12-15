@@ -34,6 +34,7 @@ import { EventSettingsLink } from "./EventSettingsLink";
 import { OperatorShell } from "./OperatorShell";
 import { RegistrationPeriod } from "./RegistrationPeriod";
 import { formatPeriodTime, pastEndDate } from "./registrationPeriod";
+import { eventTimeZone } from "./eventTimeZone";
 import { Switch } from "./Switch";
 import { RowMenu } from "./RowMenu";
 import { CompletionNoticeEditor } from "./formBuilder/CompletionNoticeEditor";
@@ -111,7 +112,9 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   // The server refuses question and setup edits once the event is ended or archived (#802).
   const canEdit = canWrite && !ended;
   // DEC-109: past the last day the server takes no applications or edits, though the event still runs.
-  const pastEnd = !ended && pastEndDate(event.endDate);
+  // DEC-131: the event's own zone decides its days and shows its times.
+  const timeZone = eventTimeZone(event);
+  const pastEnd = !ended && pastEndDate(event.endDate, new Date(), timeZone);
   const closedByEvent = ended || pastEnd;
   // #907: the period locks once an application is in, so it is set before applications open. A form
   // that is open already (it took applications without dates) is not closed by this.
@@ -403,7 +406,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     }
   }
 
-  const status = statusCopy(form.data ?? null, ended, pastEnd);
+  const status = statusCopy(form.data ?? null, ended, pastEnd, timeZone);
   const bundles = bundlesFor(event.eventType);
 
   return (
@@ -474,6 +477,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               key={`${form.data.acceptingApplications}-${form.data.opensAt}-${form.data.closesAt}`}
               form={form.data}
               endDate={event.endDate}
+              timeZone={timeZone}
               canWrite={canWrite}
               pending={pending}
               onSave={savePeriod}
@@ -749,18 +753,23 @@ type Period = { opensAt: string | null; closesAt: string | null };
  * a form that is already taking or took applications. Open or not is the server's `registration`
  * (DEC-095), so a reserved period reads "…에 열려요" and a passed closing time reads 신청 닫힘.
  */
-function statusCopy(form: FormDetail | null, ended: boolean, pastEnd: boolean): { title: string; lead?: string; badge?: string } {
+function statusCopy(
+  form: FormDetail | null,
+  ended: boolean,
+  pastEnd: boolean,
+  timeZone: string,
+): { title: string; lead?: string; badge?: string } {
   if (ended) return { title: "종료된 행사는 신청을 열 수 없어요." };
   if (pastEnd) return { title: "행사 종료일이 지나 신청을 받지 않아요." };
   if (!form) return { title: "참가 신청을 준비해 보세요.", lead: "신청서를 만들어 시작해 보세요.", badge: "설정 중" };
   if (form.registration === "OPEN") {
-    return form.closesAt ? { title: "신청 받는 중", lead: `${formatPeriodTime(form.closesAt)}에 닫혀요` } : { title: "신청 받는 중" };
+    return form.closesAt ? { title: "신청 받는 중", lead: `${formatPeriodTime(form.closesAt, timeZone)}에 닫혀요` } : { title: "신청 받는 중" };
   }
   if (form.registration === "SCHEDULED" && form.opensAt) {
-    return { title: `${formatPeriodTime(form.opensAt)}에 열려요`, badge: "공개 전" };
+    return { title: `${formatPeriodTime(form.opensAt, timeZone)}에 열려요`, badge: "공개 전" };
   }
   const closedByTime = form.acceptingApplications && form.closesAt !== null;
-  if (closedByTime && form.closesAt) return { title: "신청 닫힘", lead: `${formatPeriodTime(form.closesAt)}에 닫혔어요` };
+  if (closedByTime && form.closesAt) return { title: "신청 닫힘", lead: `${formatPeriodTime(form.closesAt, timeZone)}에 닫혔어요` };
   if (form.locked) return { title: "신청 닫힘" };
   return { title: "참가 신청을 준비해 보세요.", lead: "공개 전", badge: "설정 중" };
 }

@@ -17,6 +17,7 @@ import { OperatorShell } from "./OperatorShell";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
 import { pastEndDate } from "./registrationPeriod";
+import { eventTimeZone } from "./eventTimeZone";
 import { sentenceLines } from "./sentenceLines";
 
 /**
@@ -74,7 +75,7 @@ function Edit({ event, spaceName, applicationId }: { event: EventDetail; spaceNa
         application={application.data}
         formFields={form.data.fields}
         // Participants can edit while the event has not ended (DRAFT or ACTIVE, DEC-111), the form takes edits and its last day is not over (RegistrationWindow.editsOpen).
-        participantCanEdit={form.data.acceptingEdits && (event.lifecycleStatus === "DRAFT" || event.lifecycleStatus === "ACTIVE") && !pastEndDate(event.endDate)}
+        participantCanEdit={form.data.acceptingEdits && (event.lifecycleStatus === "DRAFT" || event.lifecycleStatus === "ACTIVE") && !pastEndDate(event.endDate, new Date(), eventTimeZone(event))}
       />
     );
   }

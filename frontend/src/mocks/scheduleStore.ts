@@ -1,7 +1,8 @@
 import { localUsers } from "./fixtures/seed";
 import { requireEventRead } from "./formStore";
 import { boardSlotsOf, groupPeople, readParticipantGroup } from "./groupStore";
-import { eventById } from "./operatorStore";
+import { eventById, eventZoneOf } from "./operatorStore";
+import { wallTimeToIso } from "../components/eventTimeZone";
 import { bumpFeed } from "./participantFeedStore";
 import { notifyParticipants } from "./participantNotificationStore";
 import { permissionsFor } from "./taskStore";
@@ -191,8 +192,8 @@ function times(eventId: string, content: Pick<Content, "day" | "startTime" | "en
   return {
     date,
     endsNextDay,
-    startsAt: date ? `${date}T${content.startTime}:00+09:00` : null,
-    endsAt: date && content.endTime ? `${endDate}T${content.endTime}:00+09:00` : null,
+    startsAt: date ? wallTimeToIso(`${date}T${content.startTime}`, eventZoneOf(eventId)) : null,
+    endsAt: date && content.endTime ? wallTimeToIso(`${endDate}T${content.endTime}`, eventZoneOf(eventId)) : null,
   };
 }
 
@@ -268,7 +269,7 @@ export function readScheduleBoard(eventId: string, actorId: string) {
     boardVersion: board.version,
     startDate: event.startDate ?? null,
     endDate: event.endDate ?? null,
-    timeZone: "Asia/Seoul",
+    timeZone: eventZoneOf(eventId),
     days: daysOf(eventId),
     items: ordered(board.items).map((item) => operatorItem(eventId, board, item)),
     publication: {
@@ -289,7 +290,7 @@ export function readPublishedSchedule(eventId: string, actorId: string, now = ne
   const gate = requireEventRead(eventId, actorId);
   if (gate) return gate as ScheduleFailure;
   const latest = boardOf(eventId).publications.at(-1);
-  const base = { timeZone: "Asia/Seoul", serverTime: now.toISOString(), days: daysOf(eventId) };
+  const base = { timeZone: eventZoneOf(eventId), serverTime: now.toISOString(), days: daysOf(eventId) };
   if (!latest) return { ...base, status: "NOT_PUBLISHED", publishedAt: null, publishedByDisplayName: null, boardVersion: null, items: [], removedItems: [] };
   const fresh = (at: string) => now.getTime() - Date.parse(at) < DAY_MS;
   return {
@@ -316,7 +317,7 @@ export function readPublishedSchedule(eventId: string, actorId: string, now = ne
 
 /** GET /participant/schedule for one participant, filtered by audience; marks older than 24 hours are dropped. */
 export function readParticipantSchedule(eventId: string, participantId: string, now = new Date()) {
-  const base = { timeZone: "Asia/Seoul", serverTime: now.toISOString(), days: daysOf(eventId), publishedAt: null, items: [], removedItems: [] };
+  const base = { timeZone: eventZoneOf(eventId), serverTime: now.toISOString(), days: daysOf(eventId), publishedAt: null, items: [], removedItems: [] };
   const group = readParticipantGroup(eventId, participantId);
   if (group.status === "NOT_ELIGIBLE") return { status: "NOT_ELIGIBLE", ...base };
   const latest = boardOf(eventId).publications.at(-1);

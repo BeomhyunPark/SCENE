@@ -3,6 +3,7 @@ package app.scene.event.checkin;
 import app.scene.event.form.RegistrationWindow;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 /**
  * The one place that decides whether an ACTIVE event takes check-ins today (#901, DEC-071 Follow-up
@@ -29,17 +30,17 @@ public final class CheckInDay {
    * other states have their own answer (DEC-071 §6).
    */
   public static String block(
-      String lifecycleStatus, LocalDate startDate, LocalDate endDate, Instant now) {
+      String lifecycleStatus, LocalDate startDate, LocalDate endDate, ZoneId zone, Instant now) {
     if (!"ACTIVE".equals(lifecycleStatus)) {
       return null;
     }
     if (startDate == null) {
       return NO_START_DATE;
     }
-    if (now.isBefore(startDate.atStartOfDay(RegistrationWindow.ZONE).toInstant())) {
+    if (now.isBefore(startDate.atStartOfDay(zone).toInstant())) {
       return BEFORE_START_DATE;
     }
-    if (RegistrationWindow.pastEndDate(endDate, now)) {
+    if (RegistrationWindow.pastEndDate(endDate, zone, now)) {
       return AFTER_END_DATE;
     }
     return null;

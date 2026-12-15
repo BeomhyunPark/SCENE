@@ -18,6 +18,8 @@ public interface EventMapper {
 
   EventRow findForUpdate(EventKey key);
 
+  String findTimeZone(EventKey key);
+
   int updateStatus(EventStatusUpdate update);
 
   int save(EventInsert insert);

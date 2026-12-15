@@ -13,6 +13,7 @@ import { useEventOwner } from "./useEventOwner";
 import "./EventFlow.css";
 import { RetryButton } from "./RetryButton";
 import { localDate } from "./participant/scheduleNow";
+import { eventTimeZone } from "./eventTimeZone";
 import { sentenceLines } from "./sentenceLines";
 
 export function EventEnd() {
@@ -42,7 +43,7 @@ function EndBody({
   const owner = useEventOwner(event.eventId);
   const [warning, setWarning] = useState<number | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [today] = useState(() => localDate(Date.now()));
+  const [today] = useState(() => localDate(Date.now(), eventTimeZone(event)));
   const end = useMutation({
     mutationFn: (acknowledgeWarnings: boolean) =>
       endEvent(event.eventId, {

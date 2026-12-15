@@ -19,6 +19,14 @@
   gap: 12px 16px;
 }
 
+.event-schedule__head-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
 .event-schedule__head-actions {
   display: flex;
   flex-wrap: wrap;

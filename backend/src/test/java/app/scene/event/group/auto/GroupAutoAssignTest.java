@@ -21,6 +21,7 @@ import app.scene.event.group.GroupResults.Assigned;
 import app.scene.event.group.GroupService;
 import app.scene.event.group.separation.GroupSeparationService;
 import app.scene.event.group.together.GroupTogetherService;
+import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
 import java.time.Clock;
@@ -107,6 +108,7 @@ class GroupAutoAssignTest {
         daily,
         separations,
         togethers,
+        mock(EventRepository.class),
         Clock.fixed(Instant.parse("2026-12-11T00:00:00Z"), ZoneOffset.UTC));
   }
 
