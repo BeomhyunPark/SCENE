@@ -430,6 +430,11 @@ describe("adding from the timetable (#466)", () => {
 
 
 describe("adding and editing in a popover (#1113)", () => {
+  /** Esc is heard only once the dialog's effect has run and taken focus; under load findByRole can return before that. */
+  async function ready(dialog: HTMLElement) {
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+  }
+
   async function openAdd() {
     period();
     await openAs(0);
@@ -470,6 +475,7 @@ describe("adding and editing in a popover (#1113)", () => {
 
   it("closes on Esc at once when nothing was typed", async () => {
     const { dialog } = await openAdd();
+    await ready(dialog);
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "일정 추가" })).toBeNull();
     expect(screen.queryByRole("dialog", { name: "쓰던 내용을 버릴까요?" })).toBeNull();
@@ -478,6 +484,7 @@ describe("adding and editing in a popover (#1113)", () => {
   it("asks before throwing away what was typed, on Esc and on a press outside", async () => {
     const { form } = await openAdd();
     fireEvent.change(within(form).getByLabelText("제목"), { target: { value: "저녁 집회" } });
+    await ready(screen.getByRole("dialog", { name: "일정 추가" }));
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     let ask = await screen.findByRole("dialog", { name: "쓰던 내용을 버릴까요?" });
     fireEvent.click(within(ask).getByRole("button", { name: "계속 쓰기" }));
@@ -513,6 +520,7 @@ describe("adding and editing in a popover (#1113)", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "저장하고 바로 공개" }));
     const ask = await screen.findByRole("dialog", { name: "다른 미공개 변경 1건도 함께 공개돼요" }, WAIT);
     // Esc closes the question, not the popover under it.
+    await ready(ask);
     fireEvent.keyDown(ask, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "다른 미공개 변경 1건도 함께 공개돼요" })).toBeNull();
     expect(screen.getByRole("dialog", { name: "일정 추가" })).toBeInTheDocument();
@@ -541,6 +549,7 @@ describe("adding and editing in a popover (#1113)", () => {
     fireEvent.click(within(form).getByRole("button", { name: "이 일정 지우기" }));
     const ask = await screen.findByRole("dialog", { name: "이 일정을 지울까요?" });
     // Esc closes the question only.
+    await ready(ask);
     fireEvent.keyDown(ask, { key: "Escape" });
     expect(screen.getByRole("dialog", { name: "일정 고치기" })).toBeInTheDocument();
     fireEvent.click(within(form).getByRole("button", { name: "이 일정 지우기" }));
