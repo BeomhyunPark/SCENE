@@ -10,7 +10,7 @@
 
 1. 현재 문서화 요청, 사용자가 추가 제공한 「SCENE — 추가 참조 원문」 §1–48, [API 아키텍처 공통 규칙 대화](https://chatgpt.com/c/6abbe706-c888-83ee-bbee-9e09b10ca0c8)의 최신 결과
 2. [PRODUCT_DECISIONS](../product/PRODUCT_DECISIONS.md)의 CONFIRMED 결정
-3. [PRODUCT_DEFINITION](../product/PRODUCT_DEFINITION.md)의 CONFIRMED / RESEARCHED / HYPOTHESIS / OPEN QUESTION 구분
+3. [PRODUCT_DEFINITION v0.1](../product/PRODUCT_DEFINITION-v0.1.md)의 CONFIRMED / RESEARCHED / HYPOTHESIS / OPEN QUESTION 구분
 4. [PROJECT_CONTEXT](../product/PROJECT_CONTEXT.md), [RESEARCH](../product/RESEARCH.md), Research Artifact
 
 이 문서와 다른 Architecture 문서의 확정 기준은 현재 요청에 명시된 내용과 회수된 대화 범위에 한한다. Research의 RESEARCHED/HYPOTHESIS를 CONFIRMED로 승격하지 않는다. 기술적 경계를 문서화했다는 이유로 MVP·제품 범위·사용자 IA가 확정된 것으로 해석하지 않는다.
