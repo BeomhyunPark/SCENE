@@ -16,6 +16,7 @@ import { PRESET_ORDER, eventDays, generatePreset, type PresetQuestion } from "./
 import { eventById, setLifecycle, spacesFor } from "./operatorStore";
 import { permissionsFor } from "./taskStore";
 import { fitSchedule } from "../components/formBuilder/fitSchedule";
+import { presetWording } from "../components/formBuilder/presetWording";
 
 const LABEL_MAX = 200;
 
@@ -476,7 +477,7 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
     if (!ids.has(key)) ids.set(key, crypto.randomUUID());
     return ids.get(key)!;
   };
-  const ideal = generatePreset(setup, event.startDate, event.endDate, idOf);
+  const ideal = generatePreset(setup, event.startDate, event.endDate, idOf, presetWording(event.eventType));
   const wanted = new Map(ideal.map((question) => [question.key, question]));
   const kept: StoredField[] = [];
   for (const field of [...found.fields].sort((left, right) => left.position - right.position)) {

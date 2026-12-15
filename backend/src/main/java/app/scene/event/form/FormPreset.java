@@ -126,11 +126,16 @@ public final class FormPreset {
   }
 
   /**
-   * The questions for {@code setup}, in {@link #ORDER}. {@code ids} gives the field id for a preset
-   * key, for existing and new questions alike.
+   * The questions for {@code setup}, in {@link #ORDER}. {@code wording} names the place by event
+   * type (DEC-128). {@code ids} gives the field id for a preset key, for existing and new questions
+   * alike.
    */
   public static List<Question> generate(
-      FormSetup setup, LocalDate start, LocalDate end, Function<String, UUID> ids) {
+      FormSetup setup,
+      LocalDate start,
+      LocalDate end,
+      PresetWording wording,
+      Function<String, UUID> ids) {
     List<Question> out = new ArrayList<>();
     int days = FormSetup.days(start, end);
     boolean attendance = setup.asksAttendance();
@@ -174,7 +179,7 @@ public final class FormPreset {
         out.add(
             new Question(
                 "ARRIVAL_SLOT",
-                "수련회장에 언제 도착하나요?",
+                wording.arrivalSlot(),
                 "도착부터 출발까지의 식사와 프로그램에 모두 참석하는 것으로 신청됩니다.",
                 AnswerType.SINGLE_CHOICE,
                 true,
@@ -183,7 +188,7 @@ public final class FormPreset {
         out.add(
             new Question(
                 "DEPARTURE_SLOT",
-                "수련회장에서 언제 출발하나요?",
+                wording.departureSlot(),
                 null,
                 AnswerType.SINGLE_CHOICE,
                 true,
@@ -194,7 +199,7 @@ public final class FormPreset {
       out.add(
           new Question(
               "ARRIVAL_AT",
-              "수련회장에 언제 도착할 예정인가요?",
+              wording.arrivalAt(),
               null,
               AnswerType.DATE,
               true,
@@ -203,7 +208,7 @@ public final class FormPreset {
       out.add(
           new Question(
               "DEPARTURE_AT",
-              "수련회장에서 언제 출발할 예정인가요?",
+              wording.departureAt(),
               null,
               AnswerType.DATE,
               true,
@@ -230,7 +235,7 @@ public final class FormPreset {
       // A commuter is inside the range or attends in full but sleeps at home, so every night drops
       // them. Worship-only attendees sleep none already.
       ArrayNode stay = NODES.arrayNode();
-      stay.add(option(NO_LODGING, "수련회장에서 숙박하지 않아요", null, false, null));
+      stay.add(option(NO_LODGING, wording.noLodging(), null, false, null));
       out.add(
           new Question(
               "NO_LODGING",
@@ -286,7 +291,7 @@ public final class FormPreset {
           new Question(
               "PARTIAL_NOTE",
               "운영진이 알아야 할 부분 참석 메모가 있나요?",
-              setup.range() ? "중간에 나갔다가 다시 오거나 수련회장에서 자지 않는다면 적어 주세요." : null,
+              setup.range() ? wording.partialNote() : null,
               AnswerType.LONG_TEXT,
               false,
               longText(),
@@ -294,7 +299,7 @@ public final class FormPreset {
     }
 
     if (setup.anyTransport()) {
-      transport(out, setup, start, days, attendance, slots, ids);
+      transport(out, setup, start, days, attendance, slots, wording, ids);
     }
 
     ObjectNode consent = NODES.objectNode();
@@ -441,6 +446,7 @@ public final class FormPreset {
       int days,
       boolean attendance,
       List<String[]> slots,
+      PresetWording wording,
       Function<String, UUID> ids) {
     // 집회 차량 runs only on days with a worship service, and only partial and worship-only
     // participants ride it. Without an attendance question everyone attends in full.
@@ -495,7 +501,7 @@ public final class FormPreset {
     out.add(
         new Question(
             "TRANSPORT_IN",
-            "수련회장에 어떻게 가세요?",
+            wording.transportIn(),
             null,
             AnswerType.SINGLE_CHOICE,
             true,
@@ -506,7 +512,7 @@ public final class FormPreset {
           new Question(
               "SHUTTLE_IN",
               "가는 집회 차량은 언제 타세요?",
-              "교회에서 수련회장으로 가는 차량입니다. 타는 날을 모두 골라주세요.",
+              wording.shuttleIn(),
               AnswerType.MULTI_CHOICE,
               true,
               multi(rounds(worshipDays, start, "집회 전")),
@@ -578,7 +584,7 @@ public final class FormPreset {
       out.add(
           new Question(
               "TRANSPORT_OUT",
-              "수련회장에서 어떻게 돌아가세요?",
+              wording.transportOut(),
               null,
               AnswerType.SINGLE_CHOICE,
               true,
@@ -589,7 +595,7 @@ public final class FormPreset {
             new Question(
                 "SHUTTLE_OUT",
                 "오는 집회 차량은 언제 타세요?",
-                "수련회장에서 교회로 돌아오는 차량입니다. 타는 날을 모두 골라주세요.",
+                wording.shuttleOut(),
                 AnswerType.MULTI_CHOICE,
                 true,
                 multi(rounds(worshipDays, start, "집회 후")),

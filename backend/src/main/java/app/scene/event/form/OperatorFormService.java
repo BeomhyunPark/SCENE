@@ -656,8 +656,12 @@ public class OperatorFormService {
       }
     }
     Function<String, UUID> idOf = key -> ids.computeIfAbsent(key, missing -> UUID.randomUUID());
+    // DEC-128: the place in the generated wording follows the event type. Wording only (DEC-003).
+    PresetWording wording =
+        PresetWording.of(events.findProfile(eventId).map(EventProfile::eventType).orElse(null));
     FormSetupPlan plan =
-        FormSetupPlan.of(current, FormPreset.generate(setup, start, end, idOf), locked, idOf);
+        FormSetupPlan.of(
+            current, FormPreset.generate(setup, start, end, wording, idOf), locked, idOf);
     if (plan.fields().size() > FieldRules.FIELDS_MAX) {
       throw FieldRules.invalid("fields");
     }

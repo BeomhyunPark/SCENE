@@ -1,4 +1,5 @@
 import type { AnswerType, Condition, FieldConfig, FieldOption, FormSetup, ShowWhen } from "../api/forms";
+import type { PresetWording } from "../components/formBuilder/presetWording";
 
 /**
  * Mock copy of the server's generated questions (DEC-070, backend `FormPreset`). It follows the
@@ -154,6 +155,7 @@ export function generatePreset(
   start: string,
   end: string,
   idOf: (key: string) => string,
+  wording: PresetWording,
 ): PresetQuestion[] {
   const out: PresetQuestion[] = [];
   const days = eventDays(start, end);
@@ -209,19 +211,19 @@ export function generatePreset(
       const to = slots.map(([id, label]) => option(id, `${label}까지`));
       add(
         "ARRIVAL_SLOT",
-        "수련회장에 언제 도착하나요?",
+        wording.arrivalSlot,
         "도착부터 출발까지의 식사와 프로그램에 모두 참석하는 것으로 신청됩니다.",
         "SINGLE_CHOICE",
         true,
         single(from, false),
         whenPartial,
       );
-      add("DEPARTURE_SLOT", "수련회장에서 언제 출발하나요?", null, "SINGLE_CHOICE", true, single(to, false), whenPartial);
+      add("DEPARTURE_SLOT", wording.departureSlot, null, "SINGLE_CHOICE", true, single(to, false), whenPartial);
     }
   } else if (setup.attendance.partial) {
     const dates: FieldConfig = { includeTime: true, min: `${start}T00:00`, max: `${end}T23:59` };
-    add("ARRIVAL_AT", "수련회장에 언제 도착할 예정인가요?", null, "DATE", true, dates, whenPartial);
-    add("DEPARTURE_AT", "수련회장에서 언제 출발할 예정인가요?", null, "DATE", true, { ...dates }, whenPartial);
+    add("ARRIVAL_AT", wording.arrivalAt, null, "DATE", true, dates, whenPartial);
+    add("DEPARTURE_AT", wording.departureAt, null, "DATE", true, { ...dates }, whenPartial);
     if (days > 1) {
       const nights = Array.from({ length: days - 1 }, (_, index) =>
         option(`opt_n${index + 1}`, `${ORDINALS[index]} 밤 (${dayLabel(start, index)})`),
@@ -238,7 +240,7 @@ export function generatePreset(
       "집에서 오가며 참석한다면 체크해 주세요.",
       "MULTI_CHOICE",
       false,
-      multi([option(NO_LODGING_OPTION, "수련회장에서 숙박하지 않아요")]),
+      multi([option(NO_LODGING_OPTION, wording.noLodging)]),
       attendance ? when("ATTENDANCE", "opt_full", "opt_partial") : null,
     );
   }
@@ -264,7 +266,7 @@ export function generatePreset(
     if (slots.worship) worshipDays.push(index + 1);
   });
   if (setup.attendance.partial) {
-    const note = range ? "중간에 나갔다가 다시 오거나 수련회장에서 자지 않는다면 적어 주세요." : null;
+    const note = range ? wording.partialNote : null;
     add("PARTIAL_NOTE", "운영진이 알아야 할 부분 참석 메모가 있나요?", note, "LONG_TEXT", false, longText(), whenPartial);
   }
 
@@ -299,7 +301,7 @@ export function generatePreset(
       worshipDays.map((day) => option(`opt_d${day}`, `${dayLabel(start, day - 1)} ${suffix}`));
     add(
       "TRANSPORT_IN",
-      "수련회장에 어떻게 가세요?",
+      wording.transportIn,
       null,
       "SINGLE_CHOICE",
       true,
@@ -320,7 +322,7 @@ export function generatePreset(
       add(
         "SHUTTLE_IN",
         "가는 집회 차량은 언제 타세요?",
-        "교회에서 수련회장으로 가는 차량입니다. 타는 날을 모두 골라주세요.",
+        wording.shuttleIn,
         "MULTI_CHOICE",
         true,
         multi(rounds("집회 전")),
@@ -340,7 +342,7 @@ export function generatePreset(
     if (transport.groupBus || shuttle || transport.publicTransit || transport.support) {
       add(
         "TRANSPORT_OUT",
-        "수련회장에서 어떻게 돌아가세요?",
+        wording.transportOut,
         null,
         "SINGLE_CHOICE",
         true,
@@ -359,7 +361,7 @@ export function generatePreset(
         add(
           "SHUTTLE_OUT",
           "오는 집회 차량은 언제 타세요?",
-          "수련회장에서 교회로 돌아오는 차량입니다. 타는 날을 모두 골라주세요.",
+          wording.shuttleOut,
           "MULTI_CHOICE",
           true,
           multi(rounds("집회 후")),
