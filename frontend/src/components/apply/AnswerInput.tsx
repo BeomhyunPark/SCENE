@@ -32,7 +32,9 @@ export function AnswerInput({
   extra?: ReactNode;
 }) {
   const id = `field-${field.fieldId}`;
-  const describedBy = [field.description ? `${id}-description` : null, error ? `${id}-error` : null]
+  // 숙박하지 않아요 says it all on participant screens; its "집에서 오가며…" line is left off (사용자 2026-12-15).
+  const showHelp = Boolean(field.description) && !(markOptional && field.presetKey === "NO_LODGING");
+  const describedBy = [showHelp ? `${id}-description` : null, error ? `${id}-error` : null]
     .filter(Boolean)
     .join(" ");
   const answer = value ?? {};
@@ -52,7 +54,7 @@ export function AnswerInput({
       ) : null}
     </>
   );
-  const help = field.description ? (
+  const help = showHelp ? (
     <p id={`${id}-description`} className="participant-gate__help">
       {field.description}
     </p>
