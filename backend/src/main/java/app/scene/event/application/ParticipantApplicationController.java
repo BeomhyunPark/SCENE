@@ -1,5 +1,6 @@
 package app.scene.event.application;
 
+import app.scene.event.participant.ParticipantSelf;
 import app.scene.event.participant.ParticipantSessionCookie;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
@@ -42,11 +43,20 @@ public class ParticipantApplicationController {
     return applications.edit(cookies.require(request), body);
   }
 
-  /** {@code 204}; every session of the participant ends, so the cookie is cleared too. */
+  /**
+   * {@code 204}; every session of the participant ends, so the cookie is cleared too. A guardian
+   * who withdraws another family member (DEC-130 §5) keeps the session and the cookie.
+   */
   @PostMapping("/api/v1/participant/application/withdraw")
   ResponseEntity<Void> withdraw(
       @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
-    withdrawals.withdrawOwn(cookies.require(request), body);
-    return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookies.clearCookie()).build();
+    ParticipantSelf target = cookies.require(request);
+    boolean own = target.participantId().equals(cookies.requireSession(request).participantId());
+    withdrawals.withdrawOwn(target, body);
+    ResponseEntity.HeadersBuilder<?> response = ResponseEntity.noContent();
+    if (own) {
+      response.header(HttpHeaders.SET_COOKIE, cookies.clearCookie());
+    }
+    return response.build();
   }
 }

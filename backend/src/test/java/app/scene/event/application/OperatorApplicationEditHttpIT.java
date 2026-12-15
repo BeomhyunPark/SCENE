@@ -268,7 +268,7 @@ class OperatorApplicationEditHttpIT {
    * the phone stays one participant (an existing or withdrawn one is pointed at, never duplicated).
    */
   @Test
-  void directAddTakesAnOptionalBirthDateAndKeepsOnePhoneOneParticipant() throws Exception {
+  void directAddTakesAnOptionalBirthDateAndKeepsOnePersonOneParticipant() throws Exception {
     Form form = openForm("추가 owner");
     Cookie manager = form.operator("추가 manager", "MANAGER");
     ok(form.owner(patch(formPath(form)), "{\"acceptingApplications\":false}"));
@@ -369,15 +369,40 @@ class OperatorApplicationEditHttpIT {
         .isNull();
     signIn(form, "없음", 8, PIN, 401);
 
-    // The same phone again: pointed at the existing application, nothing new.
+    // The same phone and name again (spacing aside): pointed at the existing application.
     long participants = participantCount(form);
     JsonNode duplicate =
         problem(
-            form.owner(post(eventPath(form) + "/applications"), form.addBody("다른 이름", 7, Map.of())),
+            form.owner(post(eventPath(form) + "/applications"), form.addBody(" 현 장 ", 7, Map.of())),
             409,
             "APPLICATION_ALREADY_EXISTS");
     assertThat(duplicate.get("applicationId").asString()).isEqualTo(applicationId);
     assertThat(duplicate.get("status").asString()).isEqualTo("SUBMITTED");
+    // DEC-130: the same phone with another name is another person (a guardian adds each child).
+    MockHttpServletResponse sibling =
+        mvc.perform(
+                form.owner(
+                    post(eventPath(form) + "/applications"),
+                    form.addBody("현장동생", 7, Map.of())
+                        .replaceFirst("^\\{", "{\"birthDate\":\"20150101\",")))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse();
+    String siblingId = json.readTree(sibling.getContentAsString()).get("participantId").asString();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT phone_key = (SELECT phone_key FROM participants p JOIN applications a"
+                    + " ON a.participant_id = p.id WHERE a.id = ?::uuid)"
+                    + " FROM participants WHERE id = ?::uuid",
+                Boolean.class,
+                applicationId,
+                siblingId))
+        .isTrue();
+    participants++;
+    // Each signs in with their own name and birth date on the shared phone.
+    signIn(form, "현장동생", 7, "20150101", 204);
+    signIn(form, "현장동생", 7, temporary, 401);
+    signIn(form, "현장", 7, temporary, 204);
     // A withdrawn person is pointed at too (DEC-084): restore, then edit.
     Person narae = submitOpen(form, "나래", 2);
     ok(form.owner(post(applicationPath(form, narae.applicationId) + "/withdraw"), "{}"));
@@ -567,14 +592,32 @@ class OperatorApplicationEditHttpIT {
         409,
         "CONCURRENT_MODIFICATION");
 
-    // Another participant's phone is refused; a free phone is taken and signs in.
+    // DEC-130: another participant's phone with their name is that person and is refused; the same
+    // phone with another name is another person (a guardian's phone) and is taken.
     problem(
-        form.owner(put(answersPath(form, current)), form.body(2, "가람", 2, full())),
+        form.owner(put(answersPath(form, current)), form.body(2, "나래", 2, full())),
+        409,
+        "APPLICATION_ALREADY_EXISTS");
+    JsonNode shared =
+        json.readTree(
+            ok(form.owner(put(answersPath(form, current)), form.body(2, "가람", 2, full()))));
+    current = shared.get("applicationId").asString();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM participants WHERE event_id = ? AND phone_last4 = '0002'",
+                Integer.class,
+                form.eventId))
+        .isEqualTo(2);
+    signIn(form, "가람", 2, PIN, 204);
+    signIn(form, "나래", 2, PIN, 204);
+    // Renaming into the other person on that phone is refused too.
+    problem(
+        form.owner(put(answersPath(form, current)), form.body(3, "나 래", 2, full())),
         409,
         "APPLICATION_ALREADY_EXISTS");
     JsonNode moved =
         json.readTree(
-            ok(form.owner(put(answersPath(form, current)), form.body(2, "가람", 5, full()))));
+            ok(form.owner(put(answersPath(form, current)), form.body(3, "가람", 5, full()))));
     current = moved.get("applicationId").asString();
     signIn(form, "가람", 5, PIN, 204);
     signIn(form, "가람", 1, PIN, 401);
@@ -595,12 +638,12 @@ class OperatorApplicationEditHttpIT {
     assertThat(withdrawn.get("applicationStatus").asString()).isEqualTo("WITHDRAWN");
     lifecycle(form, "ENDED");
     problem(
-        form.owner(put(answersPath(form, current)), form.body(3, "가람", 5, partialRange())),
+        form.owner(put(answersPath(form, current)), form.body(4, "가람", 5, partialRange())),
         409,
         "EVENT_ENDED");
     lifecycle(form, "ARCHIVED");
     problem(
-        form.owner(put(answersPath(form, current)), form.body(3, "가람", 5, full())),
+        form.owner(put(answersPath(form, current)), form.body(4, "가람", 5, full())),
         409,
         "EVENT_ARCHIVED");
   }

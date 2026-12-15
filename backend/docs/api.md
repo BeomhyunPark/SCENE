@@ -95,7 +95,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `EVENT_PERIOD_LOCKED` | 409 | 신청이 들어온 행사의 기간을 바꾸려 한다 (DEC-092). 날짜 옮기기는 `reason`(`NO_PERIOD`·`DAYS_CHANGED`)을 붙인다 (#916) |
 | `PARTICIPANT_LOGIN_FAILED` | 401 | 참가자의 이름·전화번호·생년월일이 맞지 않는다. 무엇이 틀렸는지 구분하지 않는다 (DEC-078, DEC-121) |
 | `PARTICIPANT_LOGIN_LOCKED` | 429 | 그 전화번호의 실패가 5번 쌓여 잠겼다. `retryAfterSeconds` |
-| `APPLICATION_ALREADY_EXISTS` | 409 | 같은 전화번호의 신청이 이미 있고 생년월일이 맞지 않거나, 다른 카카오·생년월일로 낸 신청이다 (DEC-121 §4) |
+| `APPLICATION_ALREADY_EXISTS` | 409 | 같은 전화번호·같은 이름의 신청이 이미 있고 생년월일이 맞지 않거나, 다른 카카오·생년월일로 낸 신청이다. 이름·전화를 고쳐 같은 행사의 다른 사람(같은 전화·같은 이름)과 겹쳐도 같다 (DEC-121 §4, DEC-130) |
 | `EDITS_CLOSED` | 409 | 신청 수정을 받지 않는다(스위치가 꺼졌거나, 행사가 끝났거나(`ENDED`·`ARCHIVED`), 행사 종료일이 지났다, DEC-109·DEC-111) |
 | `PAGE_SIZE_EXCEEDED` | 400 | `size`가 100을 넘는다 |
 | `RESOURCE_NOT_FOUND` | 404 | 행사가 없거나, 테넌트 밖에 있거나, 그 사람에게 존재를 보여 주지 않는다 |
@@ -1267,8 +1267,8 @@ curl -sS \
 1. 쿠키 값과 `state`가 같고 서버에 그 `state`가 있어야 한다(10분, 한 번만 쓴다). 아니면 실패.
 2. `error=access_denied`(동의 취소)면 `302 /participate/{eventId}?kakao=cancelled`.
 3. 토큰 주소(`https://kauth.kakao.com/oauth/token`)에 `grant_type=authorization_code`, `client_id`, `client_secret`, `redirect_uri`, `code`를 보낸다. 받은 `id_token`의 서명을 카카오 JWKS로 확인하고 `iss`=`https://kauth.kakao.com`, `aud`=`client_id`, `exp`, `nonce`를 검사한다. `sub`(회원번호)만 쓴다. access·refresh token은 버린다.
-4. 그 행사에서 이 회원번호의 참가자를 찾는다.
-   - `SUBMITTED` 신청이 있다 → 세션을 열고(`Set-Cookie SCENE_PSESSION`, [참가자 세션](#참가자-세션)과 같은 쿠키) `302 /participate/{eventId}`.
+4. 그 행사에서 이 회원번호의 참가자를 찾는다. 한 카카오가 이름이 다른 여러 사람을 가질 수 있다(DEC-130).
+   - `SUBMITTED` 신청이 있는 사람이 있다 → 가장 먼저 신청한 사람의 세션을 열고(`Set-Cookie SCENE_PSESSION`, [참가자 세션](#참가자-세션)과 같은 쿠키) `302 /participate/{eventId}`. 둘 이상이어도 같다: 그 세션이 같은 카카오의 사람 모두를 함께 본다([가족](#가족-participantid)).
    - 없고 신청을 받는 중이다(공개 신청서를 열 수 있는 때, DEC-095·DEC-109) → 확인 기록(이 행사·회원번호, 60분)을 서버 메모리에 두고 쿠키 `SCENE_KAKAO`(HttpOnly, Secure, SameSite=Lax, 경로 `/api/v1/public`, `Max-Age` 3600, 값은 난수)를 준 뒤 `302 /apply/{eventId}/{formId}?kakao=1`.
    - 그 밖 → `302 /participate/{eventId}?kakao=not_found`.
 5. 1·3에서 틀리면 `302 /participate/{eventId}?kakao=failed`(행사를 모르면 `/participate?kakao=failed`). 카카오의 오류 내용은 화면·로그에 남기지 않는다(로그에는 실패 종류 한 단어).
@@ -1726,7 +1726,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 - 판정 순서: 404(행사·신청) → 403 → 400(`expectedRevision`: 1 이상 정수) → 409 행사 상태 → 409 신청 상태·revision → 400 답 → 409 전화번호.
 - 행사가 `DRAFT`·`ACTIVE`·`ENDED`일 때 된다(ENDED는 기록 정정). `ARCHIVED`는 `409 EVENT_ARCHIVED`.
 - 경로의 `applicationId`가 참가자의 지금 `SUBMITTED` 신청이 아니거나 `expectedRevision`이 지금 revision과 다르면 `409 CONCURRENT_MODIFICATION`(확장 필드 `applicationId`·`status`·`revision` = 지금 마지막 revision). 마지막 revision이 `WITHDRAWN`이면 `409 INVALID_STATE_TRANSITION`(`applicationStatus: WITHDRAWN`) — 먼저 되돌린다.
-- 전화번호를 바꿀 수 있다. 같은 행사의 다른 참가자 번호면 `409 APPLICATION_ALREADY_EXISTS`. 바꿔도 세션·카카오 연결·생년월일·잠금은 그대로다. 이름을 바꾸면 참가자 이름도 바뀐다.
+- 전화번호를 바꿀 수 있다. 고친 뒤의 전화번호 + 이름이 같은 행사의 다른 참가자와 같으면 `409 APPLICATION_ALREADY_EXISTS`(같은 전화에 이름이 다르면 된다, DEC-130). 바꿔도 세션·카카오 연결·생년월일·잠금은 그대로다. 이름을 바꾸면 참가자 이름도 바뀐다.
 - effective `PARTICIPANT_CONTACT_READ`가 없는 운영자(연락처 보기를 뺀 Manager 등)가 보내면 연락처 답(시스템 `PHONE`, `format: PHONE`인 글 질문)은 보낸 값을 버리고 저장된 값을 그대로 둔다(#662). 보내지 않아도 된다. 다른 답은 고쳐진다. 보지 못한 번호를 덮어써 참가자가 못 들어오는 일을 막는다.
 - 바뀐 것이 없으면 revision을 만들지 않고 `revised: false`로 지금 신청을 돌려준다(audit·알림 없음).
 
@@ -1759,7 +1759,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 - 판정 순서: 404(행사) → 403 → 404 `FORM_NOT_FOUND`(그 행사의 신청서가 아님, `formId` 없음·형식 틀림은 `400 VALIDATION_FAILED` 필드 `formId`) → 409 행사 상태 → 400 답 → 409 전화번호.
 - 행사가 `DRAFT`·`ACTIVE`일 때 된다. `ENDED`는 `409 EVENT_ENDED`, `ARCHIVED`는 `409 EVENT_ARCHIVED`. 신청서가 닫혀 있어도 된다.
-- 그 전화번호의 참가자가 이미 있으면 `409 APPLICATION_ALREADY_EXISTS`이고 확장 필드 `applicationId`·`status`가 그 참가자의 마지막 신청이다. 취소된 사람(`status: WITHDRAWN`)은 취소 목록에서 되돌린 뒤 고친다(DEC-084). 새 참가자를 만들지 않는다.
+- 그 전화번호 + 이름의 참가자가 이미 있으면 `409 APPLICATION_ALREADY_EXISTS`(같은 전화에 이름이 다르면 새 참가자다, DEC-130)이고 확장 필드 `applicationId`·`status`가 그 참가자의 마지막 신청이다. 취소된 사람(`status: WITHDRAWN`)은 취소 목록에서 되돌린 뒤 고친다(DEC-084). 새 참가자를 만들지 않는다.
 
 `201`, `Cache-Control: no-store`
 
@@ -2081,9 +2081,9 @@ CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다.
 
 `completionNotice`는 제출한 순간의 완료 안내다(없으면 `null`). 신청 완료 화면이 글자 그대로 보인다. **공개 신청서 `GET`에는 싣지 않는다.** 신청을 마친 사람만 보게 하려는 것이다(#406). 재신청(수정) 응답에도 같은 값이 있다.
 
-**같은 사람의 신청이 이미 있으면** 그 신청의 수정이 된다(새 revision, [참가자 신청](#참가자-신청)과 같은 저장). `200`이고 `revised: true`다. 이름이 달라도 수정이다. 수정이 닫혀 있으면 `409 EDITS_CLOSED`다. 바뀐 답이 없으면 revision을 만들지 않고 지금 신청을 돌려준다. "같은 사람"은 다음과 같다(DEC-121 §4·§5).
+**같은 사람의 신청이 이미 있으면** 그 신청의 수정이 된다(새 revision, [참가자 신청](#참가자-신청)과 같은 저장). `200`이고 `revised: true`다. 수정이 닫혀 있으면 `409 EDITS_CLOSED`다. 바뀐 답이 없으면 revision을 만들지 않고 지금 신청을 돌려준다. "같은 사람"은 다음과 같다(DEC-121 §4·§5, DEC-130). **사람은 이름과 함께 본다**: 아래 표의 "참가자"는 이 카카오(또는 이 전화번호) **이면서 이름이 같은** 참가자다(이름은 NFC, 공백 없이, 영문 소문자로 비교). 같은 전화·같은 카카오에 이름이 다르면 다른 사람이라 처음 신청 `201`이다(보호자가 아이마다 신청한다). 이름을 고치는 재신청은 없다(고치기는 [참가자 신청](#참가자-신청)).
 
-| 본인 확인 | 이 카카오의 참가자 | 이 전화번호의 참가자(숫자만 비교) | 결과 |
+| 본인 확인 | 이 카카오 + 이름의 참가자 | 이 전화번호 + 이름의 참가자(전화는 숫자만 비교) | 결과 |
 |---|---|---|---|
 | 카카오 | 없음 | 없음 | 처음 신청 `201`(카카오 연결) |
 | 카카오 | 없음 | 있음 | `409 APPLICATION_ALREADY_EXISTS` |
@@ -2113,7 +2113,7 @@ CSRF가 필요하다.
 { "name": "김하늘", "phone": "010-1234-5678", "birthDate": "20050315" }
 ```
 
-카카오 없이 들어오는 길이다(DEC-121 §5). 세 키만 받는다. 다른 키나 문자열이 아닌 값, 8자리 날짜가 아닌 `birthDate`는 `400 VALIDATION_FAILED`다. 이름은 앞뒤 공백을 자르고 가운데 공백을 하나로 모아 지금 이름(마지막 revision의 이름)과 비교한다. 전화번호는 숫자만 비교한다. 행사가 없으면 `404 RESOURCE_NOT_FOUND`다.
+카카오 없이 들어오는 길이다(DEC-121 §5). 세 키만 받는다. 다른 키나 문자열이 아닌 값, 8자리 날짜가 아닌 `birthDate`는 `400 VALIDATION_FAILED`다. 전화번호(숫자만)와 이름으로 사람 한 명을 고른다(DEC-130: 한 전화에 이름이 다른 여러 사람이 있을 수 있다). 이름은 NFC로 맞추고 공백을 모두 빼고 영문을 소문자로 바꿔 지금 이름(마지막 revision의 이름)과 비교한다. 행사가 없으면 `404 RESOURCE_NOT_FOUND`다.
 
 | 경우 | 응답 |
 | --- | --- |
@@ -2138,6 +2138,19 @@ CSRF가 필요하다.
 ```
 
 쿠키가 없거나 저장된 세션이 아니면 `401 AUTHENTICATION_REQUIRED`다. 운영자 세션 쿠키로는 열리지 않는다. 전화·카카오 회원번호·생년월일은 없다.
+
+### 가족 (`participantId`)
+
+DEC-130 §5. 카카오로 들어온 세션은 그 행사에서 같은 카카오 계정의 `SUBMITTED` 신청이 있는 사람 모두(가족)를 함께 본다. 이름·전화·생년월일로 들어온 세션은 그 사람 하나다(생년월일은 그 사람에 대해서만 확인했으므로). 생년월일을 정해 주면 카카오 연결이 지워지므로(DEC-121 §8) 생년월일 세션은 가족이 되지 않는다.
+
+- 목록은 [`GET /participant/home`](#get-apiv1participanthome)의 `family`다.
+- 아래 경로는 쿼리 `?participantId=`로 가족 중 한 사람을 고른다: `check-in`, `group`, `group/members/{participantId}`, `rooms`, `rides`, `application`(GET·PUT), `application/withdraw`, `survey`, `survey/response`, `notices`·`notices/{noticeId}`, `schedule`, `notifications`·`notifications/read`. 그 사람이 이 세션의 가족이면 그 사람으로 읽고 쓴다. 아니면(다른 카카오, 다른 행사, 취소한 사람, 생년월일 세션의 형제, 없는 id) `404 RESOURCE_NOT_FOUND`, uuid가 아니면 `400 VALIDATION_FAILED`(필드 `participantId`). 없거나 세션의 사람이면 지금과 같다.
+- `me`, `home`, `updates`, `push`·`push-subscription`, `auth/logout`, `people/apply`는 세션의 것이라 `participantId`를 읽지 않는다.
+- 가족의 다른 사람을 `application/withdraw`하면 세션과 쿠키는 그대로다(그 사람의 세션만 끝난다). 세션의 사람을 취소하면 지금처럼 쿠키를 지운다.
+
+### `POST /api/v1/participant/people/apply`
+
+CSRF가 필요하다. "한 명 더 신청하기"(DEC-130 §7). 신청서가 지금 신청을 받지 않으면 `409 FORM_CLOSED`. 받으면 `200 { "formId": "…", "kakao": true|false }`이고, 카카오 세션이면 같은 카카오의 신청 확인 쿠키 `SCENE_KAKAO`([카카오 로그인](#카카오-로그인)과 같은 속성, 60분)도 준다. 세션은 그대로다. 화면은 `/apply/{eventId}/{formId}`(카카오면 `?kakao=1`)를 전화번호를 채워 연다.
 
 ### 참가자 세션으로 완료 안내 읽기
 
@@ -2228,7 +2241,9 @@ CSRF가 필요하다.
   "participant": { "name": "김", "applicationStatus": "SUBMITTED" },
   "completionNotice": "참가비 계좌: …\n문의: …",
   "features": { "schedule": true, "notices": true, "groups": true, "rooms": true, "mealOrder": false, "checkin": true, "wrapup": true },
-  "updates": { "…": "아래 updates와 같은 객체" }
+  "updates": { "…": "아래 updates와 같은 객체" },
+  "family": [{ "participantId": "…", "name": "김" }],
+  "applyFormId": "…"
 }
 ```
 
@@ -2236,7 +2251,9 @@ CSRF가 필요하다.
 - `participant.name`은 지금 이름이다. `applicationStatus`는 `SUBMITTED` 또는 `NONE`(지금 `SUBMITTED` 신청이 없음)이다. 실제로는 `SUBMITTED` 신청이 없으면 세션 조회가 먼저 `401`이므로(DEC-084 §4) `NONE`은 나오지 않는다.
 - `completionNotice`는 신청서(행사당 하나)의 **지금** 완료 안내 문자열이고 없으면 `null`이다. 모양은 [`PUT …/completion-notice`](#put-apiv1operatoreventseventidformsformidcompletion-notice)와 같고 글자 그대로 그린다.
 - `features`: 행사 유형이 `RETREAT`·`CAMP`면 `schedule`·`notices`·`groups`·`rooms`, 그 밖과 유형 없음은 `schedule`·`notices`만 켠다. `mealOrder`는 유형 기본값으로 켜지 않는다: 식사 순서는 1월 범위 밖이라(DEC-086 보류, 2026-11-20) **1월에는 쓰지 않는다. 키는 응답에 남는다**(늘 `false`). 그와 상관없이 그 영역의 갱신 값(아래 `participant_feed_versions`)이 0보다 크면(무엇이든 공개된 적이 있으면) 켠다. 다만 운영자가 [행사 기능](#행사-기능)에서 `groups`·`rooms`·`rides`를 끄면 그 영역은 위 규칙과 상관없이 꺼진다(DEC-120). #1003 전에 있던 행사는 모든 기능이 켜져 있어 응답이 전과 같다.
-- 전화·카카오 회원번호·생년월일·접근 키·다른 참가자 정보는 없다.
+- `family`(DEC-130 §5): 이 세션이 함께 보는 사람들, 먼저 신청한 순서(자기 자신 포함). 거의 모두 한 명이다. 카카오로 여러 아이를 신청한 보호자는 아이마다 한 줄이고, 화면은 개인 카드를 아이마다 이름 아래에 보인다. [가족](#가족-participantid).
+- `applyFormId`: 행사 신청서가 지금 신청을 받으면 그 id, 아니면 `null`("한 명 더 신청하기", DEC-130 §7).
+- 전화·카카오 회원번호·생년월일·접근 키·가족 밖 다른 참가자 정보는 없다.
 
 ### `GET /api/v1/participant/updates`
 
@@ -2263,8 +2280,8 @@ CSRF가 필요하다.
 | `rooms` | 행사 | [숙소](#갱신-값) 공개 `PUBLISHED`, 공개본이 있을 때의 `roomRosterScope` 변경, 공개본에 있던 사람의 신청 취소 |
 | `rides` | 행사 | [차량](#차량) 공개 `PUBLISHED`, 공개본에 있던 사람의 신청 취소, 공개본이 있는 행사의 신청 되돌리기 |
 | `mealOrder` | 행사 | 아직 오르는 경로가 없다. 1월에는 쓰지 않는다(식사 순서 보류). 키는 남고 늘 0이다 |
-| `checkIn` | 참가자 | 내 `checkin_logs`의 최대 `seq`(체크인·취소). 없으면 0 |
-| `application` | 참가자 | 내 신청의 최대 `revision`. 없으면 0 |
+| `checkIn` | 참가자 | 내 `checkin_logs`의 최대 `seq`(체크인·취소). 없으면 0. 카카오 가족이면 가족 전체의 최대(DEC-130 §5) |
+| `application` | 참가자 | 내 신청의 최대 `revision`. 없으면 0. 카카오 가족이면 사람마다 최대 `revision`의 합 |
 | `notifications.latestSeq` | 참가자 | 내 알림의 최대 `seq`. 없으면 0 |
 | `notifications.unreadCount` | 참가자 | 읽지 않은 내 알림 수. 100에서 멈춘다 |
 
@@ -2361,6 +2378,7 @@ D7(#582, [DEC-098](../../docs/product/PRODUCT_DECISIONS.md)). 참가자 세션 �
 ### 보내는 것
 
 - **종류:** `NOTICE_PUBLISHED`·`SCHEDULE_PUBLISHED`·`SCHEDULE_CHANGED`만 보낸다(`ParticipantPush.KINDS`). 받는 사람은 그 알림 행을 받은 참가자 그대로다(`Notifications.toParticipants`). 조·숙소 공개, 공지 수정, 운영자 수정은 알림함에만 남는다.
+- **가족(DEC-130 §10):** 받는 사람이 카카오로 연결돼 있고 `SUBMITTED` 신청이 있으면, 같은 행사·같은 카카오의 사람(가족)이 켠 휴대폰에도 보낸다. 보호자가 한 아이 세션에서 켠 휴대폰이 다른 아이의 알림도 받는다. 한 휴대폰(구독)에는 알림 하나에 한 번만 간다. 지금 종류는 모두 함께 쓰는 알림이라 메시지에 아이 이름을 넣지 않는다.
 - **때:** 알림 행을 만든 트랜잭션이 커밋된 뒤 서버 안의 작업 줄(스레드 `scene.push.threads`, 기본 4)에서 보낸다. 롤백되면 보내지 않는다. 공지 발행·일정 공개의 응답은 보내기를 기다리지 않는다.
 - **메시지**(RFC 8291 `aes128gcm`로 암호화, VAPID RFC 8292, `TTL` 12시간, `Urgency: high`): 
 

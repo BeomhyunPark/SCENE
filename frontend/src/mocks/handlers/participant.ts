@@ -3,6 +3,7 @@ import { csrfMatches } from "../csrf";
 import { completionNoticeOf, markSubmitted, publicForm } from "../formStore";
 import { eventById } from "../operatorStore";
 import {
+  applyAnotherPerson,
   clearParticipant,
   currentParticipant,
   openParticipantSession,
@@ -40,6 +41,13 @@ export const participantHandlers = [
     const participant = currentParticipant();
     if (!participant) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
     return HttpResponse.json(participant);
+  }),
+  // DEC-130 §7: "한 명 더 신청하기".
+  http.post("/api/v1/participant/people/apply", ({ request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });
+    const apply = applyAnotherPerson();
+    if ("code" in apply) return failure(apply);
+    return HttpResponse.json(apply);
   }),
   http.post("/api/v1/participant/auth/logout", ({ request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });

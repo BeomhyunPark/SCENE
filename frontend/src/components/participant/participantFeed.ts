@@ -9,6 +9,8 @@ import type { ParticipantPollState } from "./useParticipantUpdates";
 export type ParticipantFeed = {
   eventId: string;
   name: string;
+  /** The signed-in person (DEC-130: the family member whose reads carry no `participantId`). */
+  participantId: string;
   home: ParticipantHome | null;
   features: ParticipantFeatures | null;
   poll: ParticipantPollState;

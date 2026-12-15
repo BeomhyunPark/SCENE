@@ -38,14 +38,16 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Public submit (DEC-078, DEC-121). One phone is one participant and one Kakao account is one
- * participant in an event. The person is the Kakao account the apply form was opened with ({@code
- * kakao: true} and the {@code SCENE_KAKAO} ticket), or, without Kakao, the phone with the birth
- * date ({@code birthDate}). A new person stores the participant and the first revision. The same
- * person again becomes an edit (new revision), or comes back when withdrawn (DEC-084 §5). Anyone
- * else is {@code APPLICATION_ALREADY_EXISTS} with no previous answers; a wrong birth date counts as
- * a failure for the phone. Each success opens a participant session. Every submit counts toward the
- * address limit (#401). Answers are checked by {@link AnswerEvaluator} (DEC-068). No audit row.
+ * Public submit (DEC-078, DEC-121, DEC-130). In an event a person is the phone with the name, and
+ * for Kakao the Kakao account with the name: one phone or one Kakao account can hold several people
+ * (a guardian applying for each child), and the same person cannot apply twice. The person is the
+ * Kakao account the apply form was opened with ({@code kakao: true} and the {@code SCENE_KAKAO}
+ * ticket), or, without Kakao, the phone with the birth date ({@code birthDate}). A new person
+ * stores the participant and the first revision. The same person again becomes an edit (new
+ * revision), or comes back when withdrawn (DEC-084 §5). Anyone else is {@code
+ * APPLICATION_ALREADY_EXISTS} with no previous answers; a wrong birth date counts as a failure for
+ * the phone. Each success opens a participant session. Every submit counts toward the address limit
+ * (#401). Answers are checked by {@link AnswerEvaluator} (DEC-068). No audit row.
  */
 @Service
 public class PublicApplicationService {
@@ -136,12 +138,16 @@ public class PublicApplicationService {
     String name = required(answers, NAME).text();
     String phone = required(answers, PHONE).text();
     String phoneKey = ParticipantSecrets.phoneKey(phone);
-    Optional<ParticipantIdentity> byPhone = participants.findByPhoneKey(spaceId, eventId, phoneKey);
+    // DEC-130: a person is the phone with the name, and for Kakao the account with the name. The
+    // same
+    // phone or Kakao with another name is another person (a guardian applying for each child).
+    Optional<ParticipantIdentity> byPhone =
+        participants.findByPhoneKeyAndName(spaceId, eventId, phoneKey, name);
     if (person.kakaoUserId() != null) {
       Optional<ParticipantIdentity> byKakao =
-          participants.findByKakaoUserId(spaceId, eventId, person.kakaoUserId());
+          participants.findByKakaoUserIdAndName(spaceId, eventId, person.kakaoUserId(), name);
       if (byKakao.isPresent()) {
-        // DEC-121 §4: the same Kakao account again, only with the phone it applied with.
+        // DEC-121 §4: the same Kakao person again, only with the phone they applied with.
         if (byPhone.isEmpty() || !byPhone.get().id().equals(byKakao.get().id())) {
           throw alreadyApplied(address);
         }

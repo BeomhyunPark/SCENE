@@ -2,6 +2,7 @@ package app.scene.event.participant.mapper;
 
 import app.scene.event.participant.ParticipantIdentity;
 import app.scene.event.participant.param.ParticipantInsert;
+import java.util.List;
 import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -11,12 +12,12 @@ public interface ParticipantMapper {
 
   int save(ParticipantInsert insert);
 
-  ParticipantIdentity findByPhoneKey(
+  List<ParticipantIdentity> findByPhoneKey(
       @Param("spaceId") UUID spaceId,
       @Param("eventId") UUID eventId,
       @Param("phoneKey") String phoneKey);
 
-  ParticipantIdentity findByKakaoUserId(
+  List<ParticipantIdentity> findByKakaoUserId(
       @Param("spaceId") UUID spaceId,
       @Param("eventId") UUID eventId,
       @Param("kakaoUserId") String kakaoUserId);
@@ -38,6 +39,7 @@ public interface ParticipantMapper {
       @Param("eventId") UUID eventId,
       @Param("participantId") UUID participantId,
       @Param("name") String name,
+      @Param("nameKey") String nameKey,
       @Param("now") java.time.Instant now);
 
   int updatePhone(

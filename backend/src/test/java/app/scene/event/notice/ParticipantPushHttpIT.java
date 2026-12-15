@@ -196,6 +196,54 @@ class ParticipantPushHttpIT {
     assertThat(endpoints(p)).containsExactly(broken.endpoint());
   }
 
+  /**
+   * DEC-130 §10: a phone that turned push on in a Kakao session gets what reaches any child of that
+   * Kakao account, once per message, and nothing of another account or a withdrawn child.
+   */
+  @Test
+  void aGuardianPhoneGetsEachChildsPushOnce() throws Exception {
+    World w = f.world();
+    Person first = w.participant("김첫째", "010-6700-0001");
+    Person second = w.participant("김둘째", "010-6700-0001");
+    Person stranger = w.participant("박남", "010-6700-0002");
+    jdbc.update(
+        "UPDATE participants SET kakao_user_id = 'family-1', birth_date_hash = NULL"
+            + " WHERE id IN (?, ?)",
+        first.id(),
+        second.id());
+    jdbc.update("UPDATE participants SET kakao_user_id = 'other-1' WHERE id = ?", stranger.id());
+    PushTestClient guardian = subscribe(first, "guardian-phone");
+    NotificationDraft draft =
+        new NotificationDraft("SCHEDULE_CHANGED", "SCHEDULE", null, "일정이 바뀌었어요", "오전 집회", false);
+
+    // Only the second child is a recipient: the guardian's phone still gets it.
+    transactions.executeWithoutResult(
+        tx -> notifications.toParticipants(w.spaceId, w.eventId, List.of(second.id()), draft));
+    assertThat(transport.await(1)).extracting(Call::endpoint).containsExactly(guardian.endpoint());
+
+    // Both children: one push on the phone, not two.
+    transport.reset();
+    transactions.executeWithoutResult(
+        tx ->
+            notifications.toParticipants(
+                w.spaceId, w.eventId, List.of(first.id(), second.id()), draft));
+    assertThat(transport.await(1)).hasSize(1);
+    Thread.sleep(300);
+    assertThat(transport.calls()).hasSize(1);
+
+    // Another Kakao account's child and a withdrawn child reach nothing on this phone.
+    transport.reset();
+    jdbc.update(
+        "UPDATE applications SET status = 'WITHDRAWN' WHERE participant_id = ? AND status = 'SUBMITTED'",
+        second.id());
+    transactions.executeWithoutResult(
+        tx ->
+            notifications.toParticipants(
+                w.spaceId, w.eventId, List.of(second.id(), stranger.id()), draft));
+    Thread.sleep(500);
+    assertThat(transport.calls()).isEmpty();
+  }
+
   @Test
   void logoutAndAnotherPersonOnTheSamePhoneMoveTheSubscription() throws Exception {
     World w = f.world();

@@ -129,8 +129,8 @@ function Feed({
   const lastSuccessAt = poll.lastSuccessAt;
   const reportUnread = useCallback((count: number) => setReadBack({ count, at: lastSuccessAt }), [lastSuccessAt]);
   const feed = useMemo<ParticipantFeed>(
-    () => ({ eventId, name, home, features, poll, sessionLost, unreadCount, reportUnread }),
-    [eventId, name, home, features, poll, sessionLost, unreadCount, reportUnread],
+    () => ({ eventId, name, participantId, home, features, poll, sessionLost, unreadCount, reportUnread }),
+    [eventId, name, participantId, home, features, poll, sessionLost, unreadCount, reportUnread],
   );
   const last = poll.lastSuccessAt ? ` · 마지막 갱신 ${lastSeenText(poll.lastSuccessAt)}` : "";
   const status = poll.offline ? `연결이 끊겼어요${last}` : poll.failing ? `새 소식을 확인하지 못했어요${last}` : null;

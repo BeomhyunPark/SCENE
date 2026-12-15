@@ -1,4 +1,6 @@
+import { useId } from "react";
 import { Link } from "react-router";
+import { useMemberId } from "./participant/familyContext";
 import { isApiError } from "../api/errors";
 import type { ParticipantGroup as GroupState, LeaderView, LeaderViewMember, ParticipantGroupMember } from "../api/participantGroup";
 import { reloadQuery } from "../api/queryClient";
@@ -37,6 +39,8 @@ export function ParticipantGroup({
   serverOffsetMs?: number;
 }) {
   const query = useParticipantGroupQuery(eventId, { leaderRefresh: true });
+  // DEC-130: one per child in a family, so the heading id must stay unique.
+  const titleId = `participant-group-title${useId()}`;
   // "오늘" is the Korea date when this answer arrived; the 60 s reread moves it past midnight.
   const now = query.dataUpdatedAt + serverOffsetMs;
 
@@ -59,8 +63,8 @@ export function ParticipantGroup({
   }
 
   return (
-    <section className="participant-group" aria-labelledby="participant-group-title">
-      <h2 id="participant-group-title" className="participant-group__heading">
+    <section className="participant-group" aria-labelledby={titleId}>
+      <h2 id={titleId} className="participant-group__heading">
         내 조
       </h2>
       {body}
@@ -157,7 +161,9 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
   const absent = view.members.filter((member) => !member.checkIn.checkedIn);
   const movements = todayMovements(view, today);
   const counts = slotCounts(view);
-  const href = (member: LeaderViewMember) => participantPath(eventId, "group", "members", member.participantId);
+  const memberId = useMemberId();
+  const href = (member: LeaderViewMember) =>
+    participantPath(eventId, "group", "members", member.participantId) + (memberId ? `?for=${encodeURIComponent(memberId)}` : "");
   // The leader is the one leader of the group (조당 1명), so the 조장 row is "나".
   const isMe = (member: LeaderViewMember) => member.leader;
 

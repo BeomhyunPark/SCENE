@@ -174,13 +174,13 @@ function AddForm({
             if (isApiError(error, "APPLICATION_ALREADY_EXISTS")) {
               const existing = typeof error.extensions.applicationId === "string" ? error.extensions.applicationId : null;
               const withdrawn = error.extensions.status === "WITHDRAWN";
-              if (phoneId) setFieldErrors(new Map([[phoneId, "이미 이 전화번호의 참가자가 있어요."]]));
+              if (phoneId) setFieldErrors(new Map([[phoneId, "같은 이름과 전화번호의 참가자가 있어요."]]));
               setFailure(
                 <>
                   {sentenceLines(
                     withdrawn
-                      ? "이 전화번호의 신청은 취소돼 있어요. 참가 현황의 취소 목록에서 되돌린 뒤 신청을 고쳐 주세요."
-                      : "이 전화번호로 이미 신청한 사람이 있어요. 새로 넣지 않고 그 신청을 고쳐 주세요.",
+                      ? "이 사람의 신청은 취소돼 있어요. 참가 현황의 취소 목록에서 되돌린 뒤 신청을 고쳐 주세요."
+                      : "같은 이름과 전화번호로 이미 신청한 사람이 있어요. 새로 넣지 않고 그 신청을 고쳐 주세요.",
                   )}{" "}
                   {existing ? <Link to={`/events/${eventId}/participants/${existing}`}>그 신청 열기</Link> : null}
                 </>,

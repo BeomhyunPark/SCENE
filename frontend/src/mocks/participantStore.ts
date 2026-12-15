@@ -7,7 +7,7 @@ import { eventById } from "./operatorStore";
 type Issued = {
   applicationId: string;
   participantId: string;
-  /** Digits of the phone: one phone is one participant in an event (DEC-078 §1). */
+  /** Digits of the phone. With the name it is one person in an event (DEC-078 §1, DEC-130). */
   phoneKey: string;
   /** DEC-121: the Kakao member number of a Kakao applicant, else null. */
   kakao: string | null;
@@ -185,6 +185,8 @@ export type ParticipantFailure = { status: number; code: string; retryAfterSecon
 
 let issued: Issued[] = [];
 let session: { participantId: string; eventId: string } | null = null;
+/** DEC-130: the Kakao account "한 명 더 신청하기" handed to the apply form, like the `SCENE_KAKAO` ticket. */
+let kakaoTicket: { eventId: string; kakao: string } | null = null;
 const failures = new Map<string, number>();
 const lockedUntil = new Map<string, number>();
 const LOCK_FAILURES = 5;
@@ -193,6 +195,7 @@ const LOCK_MS = 5 * 60 * 1000;
 export function resetParticipantStore(): void {
   issued = [];
   session = null;
+  kakaoTicket = null;
   failures.clear();
   lockedUntil.clear();
 }
@@ -256,11 +259,18 @@ export function submitPublicApplication(
     return { status: 400, code: "APPLICATION_VALIDATION_FAILED" };
   }
   const phoneKey = phone.replace(/\D/g, "");
-  // DEC-121: the mock has no Kakao; `kakao: true` stands for one Kakao account per phone.
-  const kakao = isRecord(body) && body.kakao === true ? `mock-kakao-${phoneKey}` : null;
+  // DEC-121: the mock has no Kakao; `kakao: true` stands for one Kakao account per phone, or the
+  // account "한 명 더 신청하기" handed over (DEC-130).
+  const ticket = kakaoTicket && kakaoTicket.eventId === eventId ? kakaoTicket.kakao : null;
+  const kakao = isRecord(body) && body.kakao === true ? (ticket ?? `mock-kakao-${phoneKey}`) : null;
   const birthDate = isRecord(body) ? body.birthDate : undefined;
   if (!kakao && !birthDateAccepted(birthDate)) return { status: 400, code: "VALIDATION_FAILED" };
-  const existing = issued.find((row) => row.eventId === eventId && row.phoneKey === phoneKey);
+  // DEC-130: a person is the phone with the name; the same phone with another name is another person.
+  const existing = issued.find((row) => row.eventId === eventId && row.phoneKey === phoneKey && nameKey(row.name) === nameKey(name));
+  if (kakao) kakaoTicket = null;
+  if (kakao && !existing && issued.some((row) => row.eventId === eventId && row.kakao === kakao && nameKey(row.name) === nameKey(name))) {
+    return { status: 409, code: "APPLICATION_ALREADY_EXISTS" };
+  }
   if (existing) {
     if (kakao) {
       if (existing.kakao !== kakao) return { status: 409, code: "APPLICATION_ALREADY_EXISTS" };
@@ -347,8 +357,9 @@ export function openParticipantSession(eventId: string, body: unknown): Particip
   const phoneKey = body.phone.replace(/\D/g, "");
   const locked = lockFailure(eventId, phoneKey);
   if (locked) return locked;
-  const row = issued.find((item) => item.eventId === eventId && item.phoneKey === phoneKey);
-  if (!row || row.withdrawal || !row.birthDate || row.birthDate !== body.birthDate || foldName(row.name) !== foldName(body.name)) {
+  const name = body.name;
+  const row = issued.find((item) => item.eventId === eventId && item.phoneKey === phoneKey && nameKey(item.name) === nameKey(name));
+  if (!row || row.withdrawal || !row.birthDate || row.birthDate !== body.birthDate) {
     failed(eventId, phoneKey);
     return { status: 401, code: "PARTICIPANT_LOGIN_FAILED" };
   }
@@ -357,8 +368,58 @@ export function openParticipantSession(eventId: string, body: unknown): Particip
   return null;
 }
 
-function foldName(name: string): string {
-  return name.trim().replace(/\s+/g, " ");
+/** Like `ParticipantSecrets.nameKey` (DEC-130): NFC, no spaces, lower case. */
+function nameKey(name: string): string {
+  return name.normalize("NFC").replace(/[ \t\n\r\f\v]+/g, "").toLowerCase();
+}
+
+/**
+ * DEC-130 §5: everyone the session covers. A Kakao session: everyone of the same account with a current
+ * application; any other session only itself.
+ */
+export function participantFamily(): { participantId: string; name: string }[] | null {
+  const me = sessionRow();
+  if (!me) return null;
+  const people = me.kakao ? issued.filter((row) => row.eventId === me.eventId && row.kakao === me.kakao && !row.withdrawal) : [me];
+  return people.map((row) => ({ participantId: row.participantId, name: row.name }));
+}
+
+/** The form while it takes applications now ("한 명 더 신청하기"), else null. */
+export function participantApplyFormId(): string | null {
+  const me = sessionRow();
+  if (!me) return null;
+  return "fields" in publicForm(me.eventId, me.formId) ? me.formId : null;
+}
+
+/**
+ * `?participantId=` on a personal participant path (DEC-130 §5): the handler runs as that family
+ * member, then `restore` puts the session back. 400 for a malformed id, 404 for anyone the session does
+ * not cover. Without the parameter (or with the session's own id) nothing changes.
+ */
+export function memberScope(request: Request): { restore: () => void } | ParticipantFailure {
+  const target = new URL(request.url).searchParams.get("participantId");
+  if (target === null || !session || target === session.participantId) return { restore: () => undefined };
+  if (!/^[0-9a-f-]{36}$/i.test(target)) return { status: 400, code: "VALIDATION_FAILED" };
+  const family = participantFamily();
+  if (!family) return { status: 401, code: "AUTHENTICATION_REQUIRED" };
+  if (!family.some((person) => person.participantId === target)) return { status: 404, code: "RESOURCE_NOT_FOUND" };
+  const original = session;
+  session = { participantId: target, eventId: original.eventId };
+  return {
+    restore: () => {
+      session = original;
+    },
+  };
+}
+
+/** `POST /participant/people/apply`: the form, and for Kakao a ticket for the same account. */
+export function applyAnotherPerson(): { formId: string; kakao: boolean } | ParticipantFailure {
+  const me = sessionRow();
+  if (!me) return { status: 401, code: "AUTHENTICATION_REQUIRED" };
+  const formId = participantApplyFormId();
+  if (!formId) return { status: 409, code: "FORM_CLOSED" };
+  if (me.kakao) kakaoTicket = { eventId: me.eventId, kakao: me.kakao };
+  return { formId, kakao: me.kakao !== null };
 }
 
 /** The operator path's form check (DEC-088 §2): consent and hidden questions are not the operator's. */
@@ -426,7 +487,7 @@ export function operatorReviseApplication(
     return { status: 400, code: "APPLICATION_VALIDATION_FAILED" };
   }
   const phoneKey = phone.replace(/\D/g, "");
-  if (issued.some((item) => item !== row && item.eventId === eventId && item.phoneKey === phoneKey)) {
+  if (issued.some((item) => item !== row && item.eventId === eventId && item.phoneKey === phoneKey && nameKey(item.name) === nameKey(name))) {
     return { status: 409, code: "APPLICATION_ALREADY_EXISTS" };
   }
   const revised = revise(row, [...shown, ...carriedOver(fields, row.answers)], name, "APPLICATION_REVISED", operator);
@@ -465,7 +526,7 @@ export function operatorAddParticipant(
     return { status: 400, code: "VALIDATION_FAILED" };
   }
   const phoneKey = phone.replace(/\D/g, "");
-  const existing = issued.find((row) => row.eventId === eventId && row.phoneKey === phoneKey);
+  const existing = issued.find((row) => row.eventId === eventId && row.phoneKey === phoneKey && nameKey(row.name) === nameKey(name));
   if (existing) {
     return {
       status: 409,
