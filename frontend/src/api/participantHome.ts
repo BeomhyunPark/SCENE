@@ -60,7 +60,16 @@ export type ParticipantHome = {
   completionNotice: string | null;
   features: ParticipantFeatures;
   updates: ParticipantUpdates | null;
+  /**
+   * DEC-130 §5: everyone this session covers, oldest first (the signed-in person included). One entry
+   * for almost everyone; a Kakao guardian of several children has one per child. Empty when absent.
+   */
+  family: FamilyMember[];
+  /** The form while it takes applications now ("한 명 더 신청하기"), else null. */
+  applyFormId: string | null;
 };
+
+export type FamilyMember = { participantId: string; name: string };
 
 /** Server default (DEC-080 Follow-up #425): ±20% keeps a change within 30 s. Used only when absent. */
 export const DEFAULT_POLL_SECONDS = 25;
@@ -111,6 +120,14 @@ export function parseHome(value: unknown): ParticipantHome {
       ...(features.rides === true ? { rides: true } : {}),
     },
     updates: parseUpdates(value.updates),
+    family: Array.isArray(value.family)
+      ? value.family.flatMap((item: unknown) =>
+          isRecord(item) && typeof item.participantId === "string" && typeof item.name === "string"
+            ? [{ participantId: item.participantId, name: item.name }]
+            : [],
+        )
+      : [],
+    applyFormId: stringOrNull(value.applyFormId),
   };
 }
 

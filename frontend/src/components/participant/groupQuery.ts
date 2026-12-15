@@ -3,6 +3,7 @@ import { getGroupMemberDetail, getParticipantGroup } from "../../api/participant
 import { queryKeys } from "../../api/queryKeys";
 import { useSessionGuard } from "./sessionGuard";
 import { participantCardQuery } from "./updateTargets";
+import { useMemberId, withMember } from "./familyContext";
 
 /** 조원 현황 reads again every 60 s while it is on screen (F3); TanStack skips the interval while the page is hidden. */
 export const LEADER_REFRESH_MS = 60_000;
@@ -12,10 +13,11 @@ export const LEADER_REFRESH_MS = 60_000;
  * `updates.group`. `leaderRefresh` is set by the 내 조 tab only, so the home card never polls.
  */
 export function useParticipantGroupQuery(eventId: string, options: { leaderRefresh?: boolean; enabled?: boolean } = {}) {
+  const memberId = useMemberId();
   const query = useQuery({
     enabled: options.enabled ?? true,
-    queryKey: queryKeys.participantGroup(eventId),
-    queryFn: ({ signal }) => getParticipantGroup(signal),
+    queryKey: withMember(queryKeys.participantGroup(eventId), memberId),
+    queryFn: ({ signal }) => getParticipantGroup(signal, memberId),
     ...participantCardQuery,
     refetchInterval: (current) =>
       options.leaderRefresh && current.state.data?.leader ? LEADER_REFRESH_MS : false,
@@ -31,11 +33,12 @@ export function useParticipantGroupQuery(eventId: string, options: { leaderRefre
  * cache and every read the server logs is one the leader asked for.
  */
 export function useGroupMemberQuery(eventId: string, participantId: string) {
+  const memberId = useMemberId();
   const query = useQuery({
-    queryKey: queryKeys.participantGroupMember(eventId, participantId),
+    queryKey: withMember(queryKeys.participantGroupMember(eventId, participantId), memberId),
     // No abort signal: a read that reached the server is already logged, and cancelling it on a quick
     // unmount/remount (StrictMode in dev, a fast back-and-forth) would only send a second logged read.
-    queryFn: () => getGroupMemberDetail(participantId),
+    queryFn: () => getGroupMemberDetail(participantId, undefined, memberId),
     staleTime: Infinity,
     gcTime: 0,
     retry: false,

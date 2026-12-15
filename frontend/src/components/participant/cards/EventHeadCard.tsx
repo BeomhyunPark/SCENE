@@ -1,5 +1,6 @@
 import { reloadQuery } from "../../../api/queryClient";
 import { eventContext } from "../../eventFormat";
+import { useFamily } from "../familyContext";
 import { EmptyNote, HomeCard } from "../HomeCard";
 import { useParticipantHomeQuery } from "../homeQuery";
 import { useParticipantFeed } from "../participantFeed";
@@ -9,7 +10,10 @@ import { RetryButton } from "../../RetryButton";
 export function EventHeadCard() {
   const { eventId, name } = useParticipantFeed();
   const query = useParticipantHomeQuery(eventId);
-  const greeting = name.length > 0 ? `${name}님, 참가 신청이 됐어요.` : "참가 신청이 됐어요.";
+  // DEC-130 §5: a guardian's children are all named, not only the signed-in one.
+  const family = useFamily();
+  const names = family.length > 0 ? family.map((member) => member.name.trim()).filter(Boolean).join(", ") : name;
+  const greeting = names.length > 0 ? `${names}님, 참가 신청이 됐어요.` : "참가 신청이 됐어요.";
 
   if (!query.data) {
     return (

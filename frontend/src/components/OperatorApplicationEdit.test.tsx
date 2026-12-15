@@ -97,7 +97,7 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     expect(screen.queryByText("참가자가 직접 고칠 수 있으면 참가자에게 맡겨 주세요.")).not.toBeInTheDocument();
   });
 
-  it("adds a participant with an optional birth date and refuses a phone already used", async () => {
+  it("adds a participant with an optional birth date, refuses the same name and phone, takes a sibling", async () => {
     const { form } = seed(["김하나"]);
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/participants`);
@@ -121,14 +121,19 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     // The participant signs in with name, phone and that birth date.
     expect(openParticipantSession(EVENT, { name: "현장손님", phone: "010-2222-3333", birthDate: "20100704" })).toBeNull();
 
-    // One phone is one participant: the same phone points at the existing application.
+    // DEC-130: the same phone and name points at the existing application.
     fireEvent.click(screen.getByRole("button", { name: "한 명 더 추가" }));
-    fireEvent.change(await screen.findByLabelText(/^이름/, {}, WAIT), { target: { value: "다른사람" } });
+    fireEvent.change(await screen.findByLabelText(/^이름/, {}, WAIT), { target: { value: "김 하나" } });
     fireEvent.change(screen.getByLabelText(/^전화/), { target: { value: "010-1111-0000" } });
     fireEvent.click(screen.getByRole("button", { name: "참가자 추가" }));
-    expect(await screen.findByText(/이 전화번호로 이미 신청한 사람이 있어요/, {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText(/같은 이름과 전화번호로 이미 신청한 사람이 있어요/, {}, WAIT)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "그 신청 열기" })).toBeInTheDocument();
     expect(tableApplications(EVENT)).toHaveLength(2);
+    // The same phone with another name is another person (a guardian's phone for a child).
+    fireEvent.change(screen.getByLabelText(/^이름/), { target: { value: "김둘째" } });
+    fireEvent.click(screen.getByRole("button", { name: "참가자 추가" }));
+    expect(await screen.findByText("김둘째님을 추가했어요", {}, WAIT)).toBeInTheDocument();
+    expect(tableApplications(EVENT)).toHaveLength(3);
     // #699: editing the added participant keeps the 직접 추가 mark; only the revision moves on.
     const nameField = form.fields.find((field) => field.label === "이름")!;
     const phoneField = form.fields.find((field) => field.label === "전화")!;
@@ -148,7 +153,7 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     const edited = tableApplications(EVENT).find((row) => row.participantId === added.participantId)!;
     expect(edited.revision).toBe(2);
     expect(edited.addedByOperator).toBe(true);
-    expect(tableApplications(EVENT).filter((row) => row.addedByOperator)).toHaveLength(1);
+    expect(tableApplications(EVENT).filter((row) => row.addedByOperator)).toHaveLength(2);
   });
 
   it("shows no edit button and no add link without PARTICIPANT_WRITE", async () => {

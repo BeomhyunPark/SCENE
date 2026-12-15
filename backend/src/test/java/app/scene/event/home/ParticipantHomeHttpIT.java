@@ -210,7 +210,14 @@ class ParticipantHomeHttpIT {
             .getContentAsString();
     JsonNode home = json.readTree(body);
     assertThat(home.propertyNames())
-        .containsExactly("event", "participant", "completionNotice", "features", "updates");
+        .containsExactly(
+            "event",
+            "participant",
+            "completionNotice",
+            "features",
+            "updates",
+            "family",
+            "applyFormId");
     assertThat(home.get("event").propertyNames())
         .containsExactly("eventId", "name", "status", "startDate", "endDate", "place", "timeZone");
     assertThat(home.get("event").get("startDate").asString()).isEqualTo("2027-01-22");
@@ -218,6 +225,11 @@ class ParticipantHomeHttpIT {
     assertThat(home.get("event").get("timeZone").asString()).isEqualTo("Asia/Seoul");
     assertThat(home.get("participant").get("name").asString()).isEqualTo("가나다");
     assertThat(home.get("participant").get("applicationStatus").asString()).isEqualTo("SUBMITTED");
+    // DEC-130 §5: without a Kakao family the list is the person alone, never the other participant.
+    assertThat(home.get("family")).hasSize(1);
+    assertThat(home.get("family").get(0).get("participantId").asString())
+        .isEqualTo(a.id().toString());
+    assertThat(home.get("family").get(0).get("name").asString()).isEqualTo("가나다");
     assertThat(home.get("completionNotice").isNull()).isTrue();
     JsonNode features = home.get("features");
     assertThat(features.propertyNames())
@@ -600,6 +612,10 @@ class ParticipantHomeHttpIT {
     assertThat(body).doesNotContain(self.phone(), digits);
     assertThat(body).doesNotContain(otherName, otherPhone, otherPhone.replaceAll("[^0-9]", ""));
     assertThat(body).doesNotContainIgnoringCase("phone").doesNotContainIgnoringCase("pin");
-    assertThat(body).doesNotContainIgnoringCase("accessKey").doesNotContain(self.id().toString());
+    // The own id appears only as the one `family` entry (DEC-130 §5; `me` carries it too).
+    String own = "{\"participantId\":\"" + self.id() + "\",\"name\":";
+    assertThat(body.replace(own, ""))
+        .doesNotContainIgnoringCase("accessKey")
+        .doesNotContain(self.id().toString());
   }
 }

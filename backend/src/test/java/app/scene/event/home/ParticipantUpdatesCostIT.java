@@ -70,14 +70,14 @@ class ParticipantUpdatesCostIT {
           .doesNotContain("schedule_")
           .doesNotContain("group_assignments");
     }
-    // The home adds one statement for the event header.
+    // The home adds one statement for the event header and one for the family (DEC-130 §5).
     List<String> home =
         record(
             () ->
                 f.mvc
                     .perform(get("/api/v1/participant/home").cookie(a.session()))
                     .andExpect(status().isOk()));
-    assertThat(home).hasSizeLessThanOrEqualTo(seen.size() + 1);
+    assertThat(home).hasSizeLessThanOrEqualTo(seen.size() + 2);
   }
 
   interface Call {

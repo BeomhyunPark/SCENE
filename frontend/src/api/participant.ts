@@ -46,6 +46,25 @@ export function setParticipantBirthDate(eventId: string, participantId: string, 
   });
 }
 
+/**
+ * DEC-130 §5: `?participantId=` on a personal participant read for a family member of a Kakao session;
+ * nothing for the signed-in person, so a single person's requests stay as they were.
+ */
+export function memberQuery(memberId: string | null | undefined): string {
+  return memberId ? `?participantId=${encodeURIComponent(memberId)}` : "";
+}
+
+/**
+ * "한 명 더 신청하기": a Kakao session also gets the apply ticket for the same account. `409 FORM_CLOSED`
+ * when applications are not taken now.
+ */
+export function applyAnotherPerson(): Promise<{ formId: string; kakao: boolean }> {
+  return apiRequest<unknown>("/api/v1/participant/people/apply", { method: "POST" }).then((value) => {
+    if (!isRecord(value) || typeof value.formId !== "string") throw new ApiError({ status: 200, code: "UNEXPECTED" });
+    return { formId: value.formId, kakao: value.kakao === true };
+  });
+}
+
 function parseMe(value: unknown): ParticipantMe {
   if (
     !isRecord(value) ||

@@ -42,7 +42,7 @@ public class ParticipantSessionController {
 
   @GetMapping("/api/v1/participant/me")
   ParticipantSelf me(HttpServletRequest request) {
-    return cookies.require(request);
+    return cookies.requireSession(request);
   }
 
   @PostMapping("/api/v1/participant/auth/logout")

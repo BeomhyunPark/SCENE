@@ -1,6 +1,7 @@
 package app.scene.event.home;
 
 import app.scene.event.feature.EventFeature;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.Set;
@@ -19,6 +20,10 @@ public record HomeRow(
     String place,
     String eventType,
     String completionNotice,
+    UUID formId,
+    boolean acceptingApplications,
+    Instant opensAt,
+    Instant closesAt,
     boolean submitted,
     String features) {
 

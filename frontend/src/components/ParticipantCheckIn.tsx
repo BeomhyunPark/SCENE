@@ -11,6 +11,7 @@ import "./ParticipantCheckIn.css";
 import { qrPath } from "./qrPath";
 import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
+import { useMemberId, withMember } from "./participant/familyContext";
 
 /**
  * Arrival QR for the signed-in participant (#284, DEC-071). The value stays on screen if a later reload
@@ -32,9 +33,10 @@ import { sentenceLines } from "./sentenceLines";
 export function ParticipantCheckIn({ eventId, watch }: { eventId: string; watch: boolean }) {
   const [box, setBox] = useState<HTMLElement | null>(null);
   const onScreen = useOnScreen(box);
+  const memberId = useMemberId();
   const query = useQuery({
-    queryKey: queryKeys.participantCheckIn(eventId),
-    queryFn: ({ signal }) => getParticipantCheckIn(signal),
+    queryKey: withMember(queryKeys.participantCheckIn(eventId), memberId),
+    queryFn: ({ signal }) => getParticipantCheckIn(signal, memberId),
     ...participantCardQuery,
     refetchInterval: (current) => (watch && onScreen && waiting(current.state.data) ? WATCH_MS : false),
     refetchIntervalInBackground: false,

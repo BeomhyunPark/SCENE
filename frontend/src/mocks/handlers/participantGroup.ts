@@ -3,6 +3,7 @@ import { checkedInAtOf } from "../checkInStore";
 import { readGroupMember, readParticipantGroup } from "../groupStore";
 import { currentParticipant } from "../participantStore";
 import { problem } from "../problem";
+import { asMember } from "./asMember";
 
 /**
  * Shaped like GET /api/v1/participant/group (#300, DEC-083) and the leader's member detail (#452):
@@ -12,19 +13,21 @@ import { problem } from "../problem";
  * the group, and nobody's room shows in it until the reader has checked in.
  */
 export const participantGroupHandlers = [
-  http.get("/api/v1/participant/group", () => {
-    const participant = currentParticipant();
-    if (!participant) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
-    return HttpResponse.json(gate(participant.eventId, participant.participantId, readParticipantGroup(participant.eventId, participant.participantId)));
-  }),
-  http.get("/api/v1/participant/group/members/:participantId", ({ params }) => {
-    const participant = currentParticipant();
-    if (!participant) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
-    const member = readGroupMember(participant.eventId, participant.participantId, String(params.participantId));
-    if (!member) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
-    const arrived = checkedInAtOf(participant.eventId, participant.participantId) !== null;
-    return HttpResponse.json(arrived ? member : { ...member, room: null }, { headers: { "Cache-Control": "no-store" } });
-  }),
+  http.get("/api/v1/participant/group", ({ request }) =>
+    asMember(request, () => {
+      const participant = currentParticipant();
+      if (!participant) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
+      return HttpResponse.json(gate(participant.eventId, participant.participantId, readParticipantGroup(participant.eventId, participant.participantId)));
+    })),
+  http.get("/api/v1/participant/group/members/:participantId", ({ request, params }) =>
+    asMember(request, () => {
+      const participant = currentParticipant();
+      if (!participant) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
+      const member = readGroupMember(participant.eventId, participant.participantId, String(params.participantId));
+      if (!member) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
+      const arrived = checkedInAtOf(participant.eventId, participant.participantId) !== null;
+      return HttpResponse.json(arrived ? member : { ...member, room: null }, { headers: { "Cache-Control": "no-store" } });
+    })),
 ];
 
 type GroupBody = ReturnType<typeof readParticipantGroup>;

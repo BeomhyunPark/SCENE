@@ -24,12 +24,12 @@ public class ParticipantHomeController {
 
   @GetMapping("/api/v1/participant/home")
   ResponseEntity<ParticipantHome> home(HttpServletRequest request) {
-    return noStore(home.home(sessions.require(request)));
+    return noStore(home.home(sessions.requireSession(request)));
   }
 
   @GetMapping("/api/v1/participant/updates")
   ResponseEntity<ParticipantUpdates> updates(HttpServletRequest request) {
-    return noStore(home.updates(sessions.require(request)));
+    return noStore(home.updates(sessions.requireSession(request)));
   }
 
   private static <T> ResponseEntity<T> noStore(T body) {

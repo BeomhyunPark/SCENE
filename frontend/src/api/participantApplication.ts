@@ -1,3 +1,4 @@
+import { memberQuery } from "./participant";
 import { parseFormFields, type AnswerItem } from "./applications";
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
@@ -21,8 +22,8 @@ export type ParticipantApplication = {
   answers: { fieldId: string; value: Record<string, unknown> }[];
 };
 
-export function getParticipantApplication(signal?: AbortSignal): Promise<ParticipantApplication> {
-  return apiRequest<unknown>("/api/v1/participant/application", { signal }).then(parseApplication);
+export function getParticipantApplication(signal?: AbortSignal, memberId?: string | null): Promise<ParticipantApplication> {
+  return apiRequest<unknown>(`/api/v1/participant/application${memberQuery(memberId)}`, { signal }).then(parseApplication);
 }
 
 /**
@@ -30,11 +31,14 @@ export function getParticipantApplication(signal?: AbortSignal): Promise<Partici
  * (body `revision`) when someone else saved first, `400 APPLICATION_VALIDATION_FAILED` for answers.
  * Unchanged answers make no new revision and come back as they are.
  */
-export function reviseParticipantApplication(input: {
-  expectedRevision: number;
-  answers: AnswerItem[];
-}): Promise<ParticipantApplication> {
-  return apiRequest<unknown>("/api/v1/participant/application", {
+export function reviseParticipantApplication(
+  input: {
+    expectedRevision: number;
+    answers: AnswerItem[];
+  },
+  memberId?: string | null,
+): Promise<ParticipantApplication> {
+  return apiRequest<unknown>(`/api/v1/participant/application${memberQuery(memberId)}`, {
     method: "PUT",
     body: { expectedRevision: input.expectedRevision, answers: input.answers },
   }).then(parseApplication);
@@ -42,12 +46,12 @@ export function reviseParticipantApplication(input: {
 
 /**
  * `POST /participant/application/withdraw` (#817): `204`, and every session of the person ends (the
- * cookie is cleared). `409 EDITS_CLOSED` while edits are closed, `409 INVALID_STATE_TRANSITION`
+ * cookie is cleared). A family member's withdraw (`memberId`, DEC-130 §5) keeps the session. `409 EDITS_CLOSED` while edits are closed, `409 INVALID_STATE_TRANSITION`
  * (`reason: CHECKED_IN`) after the arrival check-in, `400 VALIDATION_FAILED` for a long reason.
  */
-export function withdrawParticipantApplication(input: { reason: string }): Promise<void> {
+export function withdrawParticipantApplication(input: { reason: string }, memberId?: string | null): Promise<void> {
   const reason = input.reason.trim();
-  return apiRequest("/api/v1/participant/application/withdraw", {
+  return apiRequest(`/api/v1/participant/application/withdraw${memberQuery(memberId)}`, {
     method: "POST",
     body: reason ? { reason } : {},
   });

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -171,7 +172,7 @@ class ParticipantKakaoHttpIT {
   }
 
   @Test
-  void oneKakaoAccountAndOnePhoneAreOneParticipant() throws Exception {
+  void oneKakaoAccountOrOnePhoneWithOneNameIsOneParticipant() throws Exception {
     Opened form = acceptingForm("One owner");
     Cookie first = cookie(setCookie(trip(form, "2001"), KakaoCookies.TICKET));
     mvc.perform(submit(form, "가", "010-5200-0001", "\"kakao\":true", first))
@@ -180,21 +181,45 @@ class ParticipantKakaoHttpIT {
     mvc.perform(submit(form, "나", "010-5200-0002", "\"birthDate\":\"20050315\"", null))
         .andExpect(status().isCreated());
 
-    // Another Kakao account with a phone that already applied (by Kakao or by birth date): 409.
+    // Another Kakao account with a phone and name that already applied (by Kakao or by birth date).
     Cookie other = cookie(setCookie(trip(form, "2002"), KakaoCookies.TICKET));
-    for (String phone : List.of("010-5200-0001", "010-5200-0002")) {
-      mvc.perform(submit(form, "다", phone, "\"kakao\":true", other))
-          .andExpect(status().isConflict())
-          .andExpect(jsonPath("$.code").value("APPLICATION_ALREADY_EXISTS"));
-    }
-    // The birth-date path cannot take over the Kakao person's phone either.
+    mvc.perform(submit(form, "가", "010-5200-0001", "\"kakao\":true", other))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("APPLICATION_ALREADY_EXISTS"));
+    mvc.perform(submit(form, " 나 ", "010-5200-0002", "\"kakao\":true", other))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("APPLICATION_ALREADY_EXISTS"));
+    // The birth-date path cannot take over the Kakao person either.
     mvc.perform(submit(form, "가", "010-5200-0001", "\"birthDate\":\"20050315\"", null))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("APPLICATION_ALREADY_EXISTS"));
-    // The same birth-date person again is an edit.
-    mvc.perform(submit(form, "나나", "010-5200-0002", "\"birthDate\":\"20050315\"", null))
+    // The same birth-date person again (spacing aside) is an edit.
+    mvc.perform(submit(form, "나 ", "010-5200-0002", "\"birthDate\":\"20050315\"", null))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.revised").value(true));
+    // The same Kakao person with another phone is refused (the phone is changed by an operator).
+    Cookie again = cookie(setCookie(trip(form, "2009"), KakaoCookies.TICKET));
+    Cookie ha =
+        cookie(
+            setCookie(
+                mvc.perform(submit(form, "하", "010-5200-0009", "\"kakao\":true", again))
+                    .andExpect(status().isCreated())
+                    .andReturn()
+                    .getResponse(),
+                PARTICIPANT_COOKIE));
+    Cookie moved =
+        cookie(
+            setCookie(
+                mvc.perform(
+                        post("/api/v1/participant/people/apply")
+                            .cookie(ha, csrf())
+                            .header(CSRF_HEADER, CSRF))
+                    .andReturn()
+                    .getResponse(),
+                KakaoCookies.TICKET));
+    mvc.perform(submit(form, "하", "010-5200-0010", "\"kakao\":true", moved))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("APPLICATION_ALREADY_EXISTS"));
     // A ticket of another event does not count here.
     Opened elsewhere = acceptingForm("Elsewhere owner");
     Cookie foreign = cookie(setCookie(trip(elsewhere, "2003"), KakaoCookies.TICKET));
@@ -208,7 +233,348 @@ class ParticipantKakaoHttpIT {
                 "SELECT count(*) FROM participants WHERE event_id = ?",
                 Integer.class,
                 form.eventId))
-        .isEqualTo(2);
+        .isEqualTo(3);
+  }
+
+  /**
+   * DEC-130: a guardian applies for two children with one Kakao account and one phone. The Kakao
+   * session covers both: each child's own data with {@code ?participantId=}, both names only to
+   * that session. Another Kakao account sees neither and cannot read them by id.
+   */
+  @Test
+  void aGuardianAppliesForTwoChildrenWithOneKakaoAndSeesBoth() throws Exception {
+    Opened form = acceptingForm("Family owner");
+    String guardian = "guardian-77";
+    String phone = "010-5400-0001";
+    Cookie ticket = cookie(setCookie(trip(form, guardian), KakaoCookies.TICKET));
+    MockHttpServletResponse firstChild =
+        mvc.perform(submit(form, "김첫째", phone, "\"kakao\":true", ticket))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse();
+    Cookie session = cookie(setCookie(firstChild, PARTICIPANT_COOKIE));
+    String first = json.readTree(firstChild.getContentAsString()).get("participantId").asString();
+
+    // One person: the same Kakao goes home as before, and the list has only that person.
+    assertThat(trip(form, guardian).getRedirectedUrl()).isEqualTo("/participate/" + form.eventId);
+    JsonNode one = people(session);
+    assertThat(one.get("family")).hasSize(1);
+    assertThat(one.get("applyFormId").asString()).isEqualTo(form.formId.toString());
+
+    // "한 명 더 신청하기": a fresh ticket from the session, then the second child with the same phone.
+    MockHttpServletResponse apply =
+        mvc.perform(
+                post("/api/v1/participant/people/apply")
+                    .cookie(session, csrf())
+                    .header(CSRF_HEADER, CSRF))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.formId").value(form.formId.toString()))
+            .andExpect(jsonPath("$.kakao").value(true))
+            .andReturn()
+            .getResponse();
+    String ticketHeader = setCookie(apply, KakaoCookies.TICKET);
+    assertThat(ticketHeader).contains("Path=/api/v1/public", "HttpOnly", "Max-Age=3600");
+    Cookie secondTicket = cookie(ticketHeader);
+    // The same name again with that ticket is the same person (an edit), not a second one.
+    mvc.perform(submit(form, "김 첫째", phone, "\"kakao\":true", secondTicket))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.participantId").value(first));
+    Cookie thirdTicket =
+        cookie(
+            setCookie(
+                mvc.perform(
+                        post("/api/v1/participant/people/apply")
+                            .cookie(session, csrf())
+                            .header(CSRF_HEADER, CSRF))
+                    .andReturn()
+                    .getResponse(),
+                KakaoCookies.TICKET));
+    MockHttpServletResponse secondChild =
+        mvc.perform(submit(form, "김둘째", phone, "\"kakao\":true", thirdTicket))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse();
+    String second = json.readTree(secondChild.getContentAsString()).get("participantId").asString();
+    assertThat(second).isNotEqualTo(first);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(DISTINCT phone_key) || '/' || count(*) FROM participants"
+                    + " WHERE event_id = ? AND kakao_user_id = ?",
+                String.class,
+                form.eventId,
+                guardian))
+        .isEqualTo("1/2");
+
+    // Two people: home as before; the session opens for the first one and covers both.
+    MockHttpServletResponse back = trip(form, guardian);
+    assertThat(back.getRedirectedUrl()).isEqualTo("/participate/" + form.eventId);
+    Cookie family = cookie(setCookie(back, PARTICIPANT_COOKIE));
+    mvc.perform(get("/api/v1/participant/me").cookie(family))
+        .andExpect(jsonPath("$.participantId").value(first));
+    JsonNode two = people(family);
+    assertThat(two.get("family")).hasSize(2);
+    assertThat(two.get("family").get(0).get("name").asString()).isEqualTo("김 첫째");
+    assertThat(two.get("family").get(1).get("name").asString()).isEqualTo("김둘째");
+    assertThat(two.get("family").toString()).doesNotContain(guardian, "010", "5400");
+
+    // Each child's own data with ?participantId=; without it, the session's person as before.
+    assertThat(applicationId(family, null)).isEqualTo(submittedApplication(first));
+    assertThat(applicationId(family, first)).isEqualTo(submittedApplication(first));
+    assertThat(applicationId(family, second)).isEqualTo(submittedApplication(second));
+    String firstCode = checkInCode(family, null);
+    String secondCode = checkInCode(family, second);
+    assertThat(firstCode).isNotBlank();
+    assertThat(secondCode).isNotBlank().isNotEqualTo(firstCode);
+    // The poll's application value follows every child, so a change of either reloads the screen.
+    long revisions =
+        jdbc.queryForObject(
+            "SELECT sum(r) FROM (SELECT max(revision) AS r FROM applications"
+                + " WHERE participant_id IN (?::uuid, ?::uuid) GROUP BY participant_id) x",
+            Long.class,
+            first,
+            second);
+    mvc.perform(get("/api/v1/participant/updates").cookie(family))
+        .andExpect(jsonPath("$.application").value(revisions));
+    // `me` and `home` are the session's own and ignore the parameter.
+    mvc.perform(get("/api/v1/participant/me").cookie(family).param("participantId", second))
+        .andExpect(jsonPath("$.participantId").value(first));
+    mvc.perform(get("/api/v1/participant/check-in").cookie(family).param("participantId", "nope"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+    // Another Kakao account (with its own child on the same phone) neither sees nor reads them.
+    Cookie strangerTicket = cookie(setCookie(trip(form, "stranger-1"), KakaoCookies.TICKET));
+    MockHttpServletResponse stranger =
+        mvc.perform(submit(form, "박셋째", phone, "\"kakao\":true", strangerTicket))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse();
+    Cookie strangerSession = cookie(setCookie(stranger, PARTICIPANT_COOKIE));
+    String strangerId =
+        json.readTree(stranger.getContentAsString()).get("participantId").asString();
+    JsonNode alone = people(strangerSession);
+    assertThat(alone.get("family")).hasSize(1);
+    assertThat(alone.get("family").toString()).doesNotContain("김");
+    for (String path :
+        List.of(
+            "/api/v1/participant/application",
+            "/api/v1/participant/check-in",
+            "/api/v1/participant/group",
+            "/api/v1/participant/rooms",
+            "/api/v1/participant/rides")) {
+      mvc.perform(get(path).cookie(strangerSession).param("participantId", first))
+          .andExpect(status().isNotFound())
+          .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
+    // Nor the other way round, nor someone of another event.
+    mvc.perform(
+            get("/api/v1/participant/application")
+                .cookie(family)
+                .param("participantId", strangerId))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            get("/api/v1/participant/application")
+                .cookie(family)
+                .param("participantId", UUID.randomUUID().toString()))
+        .andExpect(status().isNotFound());
+    // No session: nothing.
+    mvc.perform(get("/api/v1/participant/home")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/api/v1/participant/check-in").param("participantId", first))
+        .andExpect(status().isUnauthorized());
+
+    // The guardian withdraws the second child: the session and its cookie stay, the child drops
+    // out.
+    MockHttpServletResponse withdrawn =
+        mvc.perform(
+                post("/api/v1/participant/application/withdraw")
+                    .param("participantId", second)
+                    .cookie(family, csrf())
+                    .header(CSRF_HEADER, CSRF)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{}"))
+            .andExpect(status().isNoContent())
+            .andReturn()
+            .getResponse();
+    assertThat(cookieNames(withdrawn)).doesNotContain(PARTICIPANT_COOKIE);
+    assertThat(people(family).get("family")).hasSize(1);
+    mvc.perform(get("/api/v1/participant/check-in").cookie(family).param("participantId", second))
+        .andExpect(status().isNotFound());
+    Cookie firstAgain = family;
+
+    // Applications closed: no form to add another person.
+    mvc.perform(
+            write(
+                patch("/api/v1/operator/events/" + form.eventId + "/forms/" + form.formId),
+                form.owner,
+                "{\"acceptingApplications\":false}"))
+        .andExpect(status().isOk());
+    assertThat(people(firstAgain).get("applyFormId").isNull()).isTrue();
+    mvc.perform(
+            post("/api/v1/participant/people/apply")
+                .cookie(firstAgain, csrf())
+                .header(CSRF_HEADER, CSRF))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("FORM_CLOSED"));
+  }
+
+  /** A birth-date session sees only its own person and gets no Kakao ticket. */
+  @Test
+  void aBirthDateGuardianSignsInPerChildAndSeesNoOtherName() throws Exception {
+    Opened form = acceptingForm("Birth owner");
+    String phone = "010-5500-0001";
+    MockHttpServletResponse first =
+        mvc.perform(submit(form, "이첫째", phone, "\"birthDate\":\"20150301\"", null))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse();
+    Cookie session = cookie(setCookie(first, PARTICIPANT_COOKIE));
+    MockHttpServletResponse apply =
+        mvc.perform(
+                post("/api/v1/participant/people/apply")
+                    .cookie(session, csrf())
+                    .header(CSRF_HEADER, CSRF))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.kakao").value(false))
+            .andReturn()
+            .getResponse();
+    assertThat(cookieNames(apply)).doesNotContain(KakaoCookies.TICKET);
+    // A second child on the same phone with their own birth date.
+    mvc.perform(submit(form, "이둘째", phone, "\"birthDate\":\"20170505\"", null))
+        .andExpect(status().isCreated());
+    // The same child again with a wrong birth date is "already applied", not a new person.
+    mvc.perform(submit(form, "이둘째", phone, "\"birthDate\":\"20170506\"", null))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("APPLICATION_ALREADY_EXISTS"));
+
+    JsonNode list = people(session);
+    assertThat(list.get("family")).hasSize(1);
+    assertThat(list.get("family").toString()).doesNotContain("이둘째");
+
+    // Sign-in picks the child by name; each birth date opens only its own child.
+    Cookie a =
+        cookie(
+            setCookie(
+                mvc.perform(signIn(form, "이첫째", phone, "20150301"))
+                    .andExpect(status().isNoContent())
+                    .andReturn()
+                    .getResponse(),
+                PARTICIPANT_COOKIE));
+    mvc.perform(get("/api/v1/participant/me").cookie(a)).andExpect(jsonPath("$.name").value("이첫째"));
+    Cookie b =
+        cookie(
+            setCookie(
+                mvc.perform(signIn(form, "이 둘째", phone, "20170505"))
+                    .andExpect(status().isNoContent())
+                    .andReturn()
+                    .getResponse(),
+                PARTICIPANT_COOKIE));
+    mvc.perform(get("/api/v1/participant/me").cookie(b)).andExpect(jsonPath("$.name").value("이둘째"));
+    mvc.perform(signIn(form, "이첫째", phone, "20170505"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("PARTICIPANT_LOGIN_FAILED"));
+    mvc.perform(signIn(form, "이셋째", phone, "20150301"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("PARTICIPANT_LOGIN_FAILED"));
+    // A birth-date session cannot read the sibling it did not prove, on any personal path.
+    String other =
+        jdbc.queryForObject(
+            "SELECT id::text FROM participants WHERE event_id = ? AND name = '이둘째'",
+            String.class,
+            form.eventId);
+    for (String path :
+        List.of(
+            "/api/v1/participant/application",
+            "/api/v1/participant/check-in",
+            "/api/v1/participant/group",
+            "/api/v1/participant/rooms",
+            "/api/v1/participant/rides",
+            "/api/v1/participant/survey")) {
+      mvc.perform(get(path).cookie(a).param("participantId", other))
+          .andExpect(status().isNotFound())
+          .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
+    mvc.perform(
+            post("/api/v1/participant/application/withdraw")
+                .param("participantId", other)
+                .cookie(a, csrf())
+                .header(CSRF_HEADER, CSRF)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .andExpect(status().isNotFound());
+    assertThat(submittedApplication(other)).isNotNull();
+
+    // The participant's own edit cannot rename into the sibling.
+    JsonNode mine =
+        json.readTree(
+            mvc.perform(get("/api/v1/participant/application").cookie(a))
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    mvc.perform(
+            put("/api/v1/participant/application")
+                .cookie(a, csrf())
+                .header(CSRF_HEADER, CSRF)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"expectedRevision\":"
+                        + mine.get("revision").asInt()
+                        + ",\"answers\":[{\"fieldId\":\""
+                        + form.nameId
+                        + "\",\"text\":\"이둘째\"},{\"fieldId\":\""
+                        + form.phoneId
+                        + "\",\"text\":\""
+                        + phone
+                        + "\"}]}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("APPLICATION_ALREADY_EXISTS"));
+  }
+
+  /** {@code GET /participant/home}: {@code family} and {@code applyFormId} (DEC-130). */
+  private JsonNode people(Cookie session) throws Exception {
+    return json.readTree(
+        mvc.perform(get("/api/v1/participant/home").cookie(session))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString());
+  }
+
+  /** The application id the session reads, for {@code participantId} or (null) its own person. */
+  private String applicationId(Cookie session, String participantId) throws Exception {
+    MockHttpServletRequestBuilder read = get("/api/v1/participant/application").cookie(session);
+    if (participantId != null) {
+      read.param("participantId", participantId);
+    }
+    return json.readTree(
+            mvc.perform(read)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+        .get("applicationId")
+        .asString();
+  }
+
+  private String checkInCode(Cookie session, String participantId) throws Exception {
+    MockHttpServletRequestBuilder read = get("/api/v1/participant/check-in").cookie(session);
+    if (participantId != null) {
+      read.param("participantId", participantId);
+    }
+    return json.readTree(
+            mvc.perform(read)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+        .get("code")
+        .asString();
+  }
+
+  private String submittedApplication(String participantId) {
+    return jdbc.queryForObject(
+        "SELECT id::text FROM applications WHERE participant_id = ?::uuid AND status = 'SUBMITTED'",
+        String.class,
+        participantId);
   }
 
   @Test

@@ -4,10 +4,10 @@
 <mapper namespace="app.scene.event.participant.mapper.ParticipantMapper">
   <insert id="save">
     INSERT INTO participants (
-      id, space_id, event_id, name, phone, phone_hash, phone_last4, phone_key, kakao_user_id,
+      id, space_id, event_id, name, name_key, phone, phone_hash, phone_last4, phone_key, kakao_user_id,
       birth_date_hash, created_at, updated_at)
     VALUES (
-      #{id}, #{spaceId}, #{eventId}, #{name}, #{phone}, #{phoneHash}, #{phoneLast4}, #{phoneKey},
+      #{id}, #{spaceId}, #{eventId}, #{name}, #{nameKey}, #{phone}, #{phoneHash}, #{phoneLast4}, #{phoneKey},
       #{kakaoUserId}, #{birthDateHash}, #{createdAt}, #{updatedAt})
   </insert>
 
@@ -19,14 +19,18 @@
     FROM participants p
   </sql>
 
+  <!-- DEC-130: one phone or one Kakao account may hold several people (different names). Oldest
+       first, so a chooser and "the first one" are stable. -->
   <select id="findByPhoneKey" resultType="app.scene.event.participant.ParticipantIdentity">
     <include refid="identity"/>
     WHERE p.space_id = #{spaceId} AND p.event_id = #{eventId} AND p.phone_key = #{phoneKey}
+    ORDER BY p.created_at, p.id
   </select>
 
   <select id="findByKakaoUserId" resultType="app.scene.event.participant.ParticipantIdentity">
     <include refid="identity"/>
     WHERE p.space_id = #{spaceId} AND p.event_id = #{eventId} AND p.kakao_user_id = #{kakaoUserId}
+    ORDER BY p.created_at, p.id
   </select>
 
   <select id="findById" resultType="app.scene.event.participant.ParticipantIdentity">
@@ -44,11 +48,11 @@
 
   <update id="updateName">
     UPDATE participants
-    SET name = #{name}, updated_at = #{now}
+    SET name = #{name}, name_key = #{nameKey}, updated_at = #{now}
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{participantId}
   </update>
 
-  <!-- DEC-088: an operator changes the phone. phone_key stays unique in the event. -->
+  <!-- DEC-088: an operator changes the phone. phone_key with name_key stays unique (DEC-130). -->
   <update id="updatePhone">
     UPDATE participants
     SET phone = #{phone}, phone_hash = #{phoneHash}, phone_last4 = #{phoneLast4},

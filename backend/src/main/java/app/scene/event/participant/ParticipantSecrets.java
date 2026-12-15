@@ -1,7 +1,9 @@
 package app.scene.event.participant;
 
+import java.text.Normalizer;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.util.Locale;
 import java.util.Optional;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -94,6 +96,31 @@ public class ParticipantSecrets {
   /** The stored identity key of a phone: SHA-256 hex of its digits (DEC-078 §1). */
   public static String phoneKey(String phone) {
     return Digests.sha256Hex(digits(phone));
+  }
+
+  /**
+   * The name a participant is told apart by in an event (DEC-130): Unicode NFC, ASCII whitespace
+   * removed, lower case, so "김 하늘", "김하늘 " and "김하늘" are one person. Stored as {@code
+   * participants.name_key}; V65 fills existing rows with the same folding in SQL.
+   */
+  public static String nameKey(String name) {
+    if (name == null) {
+      return "";
+    }
+    String folded = Normalizer.normalize(name, Normalizer.Form.NFC);
+    StringBuilder out = new StringBuilder(folded.length());
+    for (int i = 0; i < folded.length(); i++) {
+      char c = folded.charAt(i);
+      if (c != ' ' && c != '\t' && c != '\n' && c != '\r' && c != '\f' && c != 0x0B) {
+        out.append(c);
+      }
+    }
+    return out.toString().toLowerCase(Locale.ROOT);
+  }
+
+  /** Whether two names are the same person's name in an event (DEC-130). */
+  public static boolean sameName(String left, String right) {
+    return nameKey(left).equals(nameKey(right));
   }
 
   /** Trims and folds inner whitespace so "김 하늘" and "김 하늘 " compare equal. */

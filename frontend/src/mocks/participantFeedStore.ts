@@ -4,7 +4,7 @@ import { publicationCount } from "./groupStore";
 import { participantSettingsVersion } from "./participantSettingsStore";
 import { participantNotificationSummary } from "./participantNotificationStore";
 import { eventById } from "./operatorStore";
-import { currentApplicationRevision } from "./participantStore";
+import { currentApplicationRevision, participantApplyFormId, participantFamily } from "./participantStore";
 
 /**
  * Shaped like GET /participant/home and /participant/updates (participant-home-contract §3·§4, B2).
@@ -108,5 +108,7 @@ export function readHome(eventId: string, participant: { participantId: string; 
     completionNotice: completionNotice(eventId),
     features: readFeatures(eventId),
     updates,
+    family: participantFamily() ?? [{ participantId: participant.participantId, name: participant.name }],
+    applyFormId: participantApplyFormId(),
   };
 }

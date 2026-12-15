@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router";
 import type { ApplicationAnswer } from "../../api/applications";
 import { isApiError } from "../../api/errors";
 import type { FormField } from "../../api/forms";
-import { logoutParticipant } from "../../api/participant";
+import { applyAnotherPerson, logoutParticipant } from "../../api/participant";
 import {
   getParticipantApplication,
   reviseParticipantApplication,
@@ -22,6 +22,8 @@ import { AnswerFields } from "../apply/AnswerFields";
 import { toAnswerItems, toRawAnswers, visibleFields } from "../apply/answerModel";
 import { useAnswerDraft } from "../apply/useAnswerDraft";
 import { formatPublishedAt } from "../eventFormat";
+import { EachMember, ForMember } from "./family";
+import { useMemberId, withMember } from "./familyContext";
 import { EmptyNote, HomeCard } from "./HomeCard";
 import { useParticipantFeed } from "./participantFeed";
 import { participantPath } from "./participantTabs";
@@ -46,16 +48,32 @@ export function MeTab({ onLeave }: { onLeave: (kind: LeaveKind) => void }) {
   return (
     <Routes>
       <Route index element={<MyInfo onLeave={onLeave} />} />
-      <Route path="edit" element={<EditApplication />} />
+      <Route path="edit" element={<EditRoute />} />
       <Route path="*" element={<Navigate to={participantPath(eventId, "me")} replace />} />
     </Routes>
   );
 }
 
+/** `?for=`: 고치기 of a family member's application (DEC-130 §5). */
+function EditRoute() {
+  const [search] = useSearchParams();
+  return (
+    <ForMember memberId={search.get("for")}>
+      <EditApplication />
+    </ForMember>
+  );
+}
+
+/** The application read of the member in context (the signed-in person outside a family). */
+function useApplicationKey(eventId: string) {
+  return withMember(queryKeys.participantApplication(eventId), useMemberId());
+}
+
 function useApplicationQuery(eventId: string) {
+  const memberId = useMemberId();
   const query = useQuery({
-    queryKey: queryKeys.participantApplication(eventId),
-    queryFn: ({ signal }) => getParticipantApplication(signal),
+    queryKey: withMember(queryKeys.participantApplication(eventId), memberId),
+    queryFn: ({ signal }) => getParticipantApplication(signal, memberId),
     ...participantCardQuery,
     // Closing edits raises no `updates` value (only a new revision does), so opening the tab reads again.
     refetchOnMount: "always",
@@ -80,16 +98,22 @@ function MyInfo({ onLeave }: { onLeave: (kind: LeaveKind) => void }) {
           지금은 신청을 고칠 수 없어서 저장하지 못했어요.
         </p>
       ) : null}
-      <MyApplication onWithdrawn={() => onLeave("withdrawn")} onSessionLost={() => onLeave("lost")} />
-      <Logout onLeave={() => onLeave("logout")} />
+      <EachMember>
+        <MyApplication onWithdrawn={() => onLeave("withdrawn")} onSessionLost={() => onLeave("lost")} />
+      </EachMember>
+      <Logout onLeave={() => onLeave("logout")}>
+        <ApplyAnother />
+      </Logout>
     </div>
   );
 }
 
 function MyApplication({ onWithdrawn, onSessionLost }: { onWithdrawn: () => void; onSessionLost: () => void }) {
   const { eventId } = useParticipantFeed();
+  const memberId = useMemberId();
   const query = useApplicationQuery(eventId);
   const data = query.data;
+  const edit = participantPath(eventId, "me", "edit") + (memberId ? `?for=${encodeURIComponent(memberId)}` : "");
 
   if (!data) {
     if (query.isPending) {
@@ -123,7 +147,7 @@ function MyApplication({ onWithdrawn, onSessionLost }: { onWithdrawn: () => void
       failed={query.isError}
       action={
         data.acceptingEdits ? (
-          <Link className="participant-card__link" to={participantPath(eventId, "me", "edit")}>
+          <Link className="participant-card__link" to={edit}>
             고치기
           </Link>
         ) : null
@@ -146,8 +170,9 @@ function MyApplication({ onWithdrawn, onSessionLost }: { onWithdrawn: () => void
 
 /**
  * 신청 취소 (#817, DEC-084 Follow-up 2026-12-08): one confirm with an optional reason the operators
- * read. On success the server ended every session, so the screen goes to sign-in. A refusal (edits
- * closed meanwhile, checked in meanwhile) updates the card and says to ask the organizers.
+ * read. On success the server ended every session, so the screen goes to sign-in. A guardian who
+ * withdraws another child of the family (DEC-130 §5) stays: that child leaves the family. A refusal
+ * (edits closed meanwhile, checked in meanwhile) updates the card and says to ask the organizers.
  */
 function WithdrawOwn({
   eventId,
@@ -159,14 +184,23 @@ function WithdrawOwn({
   onSessionLost: () => void;
 }) {
   const queryClient = useQueryClient();
-  const appKey = queryKeys.participantApplication(eventId);
+  const memberId = useMemberId();
+  const appKey = useApplicationKey(eventId);
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
   const reasonLength = [...reason.trim()].length;
   const withdraw = useMutation({
-    mutationFn: () => withdrawParticipantApplication({ reason }),
-    onSuccess: onWithdrawn,
+    mutationFn: () => withdrawParticipantApplication({ reason }, memberId),
+    onSuccess: () => {
+      if (!memberId) {
+        onWithdrawn();
+        return;
+      }
+      setAsking(false);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.participantHome(eventId) });
+      void queryClient.invalidateQueries({ queryKey: appKey });
+    },
     onError: (error) => {
       if (isApiError(error, "AUTHENTICATION_REQUIRED")) {
         onSessionLost();
@@ -228,7 +262,9 @@ function WithdrawOwn({
             </DialogAction>
           }
         >
-          <p className="participant-gate__body">{sentenceLines("취소하면 이 화면에서 나가요. 다시 오게 되면 신청서를 다시 내 주세요.")}</p>
+          <p className="participant-gate__body">
+            {sentenceLines(memberId ? "다시 오게 되면 신청서를 다시 내 주세요." : "취소하면 이 화면에서 나가요. 다시 오게 되면 신청서를 다시 내 주세요.")}
+          </p>
           <div className="participant-gate__field participant-tab__withdraw-reason">
             <label className="participant-gate__label" htmlFor="me-withdraw-reason">
               사유 (선택)
@@ -341,11 +377,12 @@ function EditForm({
   const [failure, setFailure] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Map<string, string>>(new Map());
   const back = participantPath(eventId, "me");
-  const appKey = queryKeys.participantApplication(eventId);
+  const memberId = useMemberId();
+  const appKey = useApplicationKey(eventId);
 
   const save = useMutation({
     mutationFn: () =>
-      reviseParticipantApplication({ expectedRevision: application.revision, answers: toAnswerItems(fields, draft.values) }),
+      reviseParticipantApplication({ expectedRevision: application.revision, answers: toAnswerItems(fields, draft.values) }, memberId),
     onSuccess: (saved) => {
       queryClient.setQueryData(appKey, saved);
       // A new name shows in the greeting and the 내 조 card.
@@ -365,7 +402,7 @@ function EditForm({
       }
       if (isApiError(error, "CONCURRENT_MODIFICATION")) {
         try {
-          const next = await queryClient.fetchQuery({ queryKey: appKey, queryFn: ({ signal }) => getParticipantApplication(signal) });
+          const next = await queryClient.fetchQuery({ queryKey: appKey, queryFn: ({ signal }) => getParticipantApplication(signal, memberId) });
           onConflict(next);
         } catch {
           setFailure("다른 곳에서 신청이 바뀌었어요. 화면을 새로 고친 뒤 다시 고쳐 주세요.");
@@ -474,7 +511,40 @@ function PhoneLocked({ field, value }: { field: FormField; value: string }) {
   );
 }
 
-function Logout({ onLeave }: { onLeave: () => void }) {
+/**
+ * DEC-130 §7: "한 명 더 신청하기" while the form takes applications (`home.applyFormId`). The phone goes
+ * along; Kakao keeps the same account.
+ */
+function ApplyAnother() {
+  const { eventId, home } = useParticipantFeed();
+  const navigate = useNavigate();
+  const application = useApplicationQuery(eventId);
+  const another = useMutation({
+    mutationFn: applyAnotherPerson,
+    onSuccess: ({ formId, kakao }) => {
+      const data = application.data;
+      const phoneField = data?.fields.find((field) => field.systemKey === "PHONE");
+      const answer = phoneField ? data?.answers.find((item) => item.fieldId === phoneField.fieldId) : undefined;
+      const phone = typeof answer?.value.text === "string" ? answer.value.text : "";
+      void navigate(`/apply/${eventId}/${formId}${kakao ? "?kakao=1" : ""}`, { state: phone ? { again: { phone } } : null });
+    },
+  });
+  if (!home?.applyFormId) return null;
+  return (
+    <>
+      {another.isError ? (
+        <p className="participant-gate__error">
+          {sentenceLines(isApiError(another.error, "FORM_CLOSED") ? "지금은 신청을 받지 않아요." : "잠시 후 다시 시도해 주세요.")}
+        </p>
+      ) : null}
+      <Button type="button" variant="secondary" size={40} loading={another.isPending} onClick={() => another.mutate()}>
+        한 명 더 신청하기
+      </Button>
+    </>
+  );
+}
+
+function Logout({ onLeave, children }: { onLeave: () => void; children?: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const logout = useMutation({
     mutationFn: logoutParticipant,
@@ -488,6 +558,7 @@ function Logout({ onLeave }: { onLeave: () => void }) {
   });
   return (
     <div className="participant-tab__logout">
+      {children}
       {failed ? <p className="participant-gate__error">{sentenceLines("나가지 못했어요. 잠시 후 다시 시도해 주세요.")}</p> : null}
       <Button
         type="button"
