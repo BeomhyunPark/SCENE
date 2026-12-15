@@ -27,7 +27,7 @@
 
 ## 디자인
 
-- [Figma](https://www.figma.com/design/RreFdEVMiwgHrV7teaCEOm/?node-id=4-2) — 표지·목차는 `00. START HERE`, 지금 화면은 `31. SCREENS — OPERATOR`.
+- [Figma](https://www.figma.com/design/RreFdEVMiwgHrV7teaCEOm/?node-id=4-2) — 표지·목차 `00. START HERE`. 화면 시안 `91. REVIEW — PROCESS PROTOTYPE`, 컴포넌트 `10. COMPONENTS`, 색 토큰 Deep Teal v2. 지금 화면 기준은 코드와 [검증 기록](test_results/repair-status.md).
 - [프론트엔드 디자인 시스템 인계](design/fe-handoff.md) — 토큰·컴포넌트와 코드 대응.
 - [버튼 아이콘](design/button-icons.md) · [위험 동작과 확인 창 버튼](design/danger-and-dialog-buttons.md)
 - [Figma 파일 관리 규칙](design/figma-workspace-governance.md)

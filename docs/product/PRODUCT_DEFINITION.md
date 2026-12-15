@@ -124,7 +124,7 @@ AI는 초안, 사람이 확정.
 - 운영자: PC 사이드바, 휴대폰은 아래 메뉴(홈·현장 운영·참가 현황·알림).
 - 다크 모드: 운영자 화면 선택 사항(계정 메뉴). 떠 있는 면에 유리 재질.
 - 랜딩: 다크 화면, 머리글 "참여자" 버튼에서 행사 코드 입력.
-- 디자인 기준: [Figma](https://www.figma.com/design/RreFdEVMiwgHrV7teaCEOm/?node-id=4-2) `31. SCREENS — OPERATOR`, 색 토큰 SCENE Color v2(Light·Dark).
+- 디자인: [Figma](https://www.figma.com/design/RreFdEVMiwgHrV7teaCEOm/?node-id=4-2) 표지에서 화면 시안·컴포넌트·색 토큰(Deep Teal v2, Light·Dark)으로 이동. 화면 기준은 코드.
 
 ## 지키는 원칙
 
