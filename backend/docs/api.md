@@ -2144,7 +2144,7 @@ DEC-130 §5. 카카오로 들어온 세션은 그 행사에서 같은 카카오 
 
 - 목록은 [`GET /participant/home`](#get-apiv1participanthome)의 `family`다.
 - 아래 경로는 쿼리 `?participantId=`로 가족 중 한 사람을 고른다: `check-in`, `group`, `group/members/{participantId}`, `rooms`, `rides`, `application`(GET·PUT), `application/withdraw`, `survey`, `survey/response`, `notices`·`notices/{noticeId}`, `schedule`, `notifications`·`notifications/read`. 그 사람이 이 세션의 가족이면 그 사람으로 읽고 쓴다. 아니면(다른 카카오, 다른 행사, 취소한 사람, 생년월일 세션의 형제, 없는 id) `404 RESOURCE_NOT_FOUND`, uuid가 아니면 `400 VALIDATION_FAILED`(필드 `participantId`). 없거나 세션의 사람이면 지금과 같다.
-- `me`, `home`, `updates`, `push`·`push-subscription`, `auth/logout`, `people/apply`는 세션의 것이라 `participantId`를 읽지 않는다.
+- `me`, `home`, `updates`, `push`·`push-subscription`, `auth/logout`, `people/apply`, [`check-in/family`](#get-apiv1participantcheck-infamily)(DEC-135)는 세션의 것이라 `participantId`를 읽지 않는다.
 - 가족의 다른 사람을 `application/withdraw`하면 세션과 쿠키는 그대로다(그 사람의 세션만 끝난다). 세션의 사람을 취소하면 지금처럼 쿠키를 지운다.
 
 ### `POST /api/v1/participant/people/apply`
@@ -3176,6 +3176,27 @@ CSRF가 필요하다.
 
 비밀값(`SCENE_CHECKIN_CODE_SECRET`)이 비어 있으면 `AVAILABLE`이어야 할 때 `404 RESOURCE_NOT_FOUND`다. 쓸 수 없는 값을 보여 주지 않으려는 것이고, 운영자 QR 체크인이 `404`인 것과 맞춘다. 새 ErrorCode는 만들지 않는다. `NOT_STARTED`·`ENDED`·`NOT_ELIGIBLE`은 값이 없으므로 그대로 `200`이다.
 
+### `GET /api/v1/participant/check-in/family`
+
+[DEC-135](../../docs/product/PRODUCT_DECISIONS.md), [#1242](https://github.com/BeomhyunPark/SCENE/issues/1242). 카카오 가족([가족](#가족-participantid))의 도착 QR 하나. 세션의 것이라 `participantId`를 읽지 않는다. 쿠키·CSRF·`401`은 [한 사람 QR](#get-apiv1participantcheck-in)과 같다. 세션의 사람에게 카카오 연결이 없으면(생년월일 세션) `404 RESOURCE_NOT_FOUND`다. 비밀값이 비어 있어 `AVAILABLE`이어야 할 때도 `404`다.
+
+`200`
+
+```json
+{
+  "status": "AVAILABLE",
+  "code": "SCENE-CF1.…",
+  "members": [
+    { "participantId": "…", "checkedIn": true, "checkedInAt": "2027-07-20T00:12:00Z" },
+    { "participantId": "…", "checkedIn": false, "checkedInAt": null }
+  ]
+}
+```
+
+- `status`는 한 사람 QR과 같은 규칙이다: 행사 `ENDED`·`ARCHIVED`면 `ENDED`, `DRAFT`·`ACTIVE`면 `AVAILABLE`(가족이 아무도 지금 신청하지 않았으면 `NOT_ELIGIBLE`). `code`는 `AVAILABLE`일 때만 있다.
+- `members`는 같은 카카오 계정의 지금 신청한(`SUBMITTED`) 사람, 먼저 신청한 순서다. 이름은 없다(`home.family`에 있다). `checkedIn`·`checkedInAt`은 한 사람 QR과 같다.
+- 값: `SCENE-CF1.` + base64url(패딩 없음, 세션 사람(기준) id 16바이트 ‖ HMAC-SHA256(`scene.checkin.code-secret`, `checkin-family|1|{eventId}|{기준 id}|{카카오 계정}|0`) 앞 16바이트). 같은 세션 사람은 늘 같은 값이고 가족의 다른 사람으로 들어오면 그 사람을 기준으로 한 다른 값이다(둘 다 통한다). 저장하지 않고 로그에 남기지 않는다. 값이 서는 사람은 [찍을 때](#여러-명-한-번에) 다시 읽는다.
+
 ### `GET /api/v1/operator/events/{eventId}/check-ins/summary`
 
 ```json
@@ -3495,6 +3516,43 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 | `LEAVING` | `DUE`와 같지만 그 날짜가 아직 오지 않았다 |
 
 `slot`은 신청 답으로 정한 마지막 참석 칸(`AttendedSlots`, 식수 현황과 같은 계산)이고 끝까지 있는 사람·모르는 사람은 `null`이다. 명단 쿼리 `departure`(`DEPARTED`·`DUE`·`LEAVING`, 대문자, 그 밖은 `400` 필드 `departure`)로 거르고, `arrival`처럼 메모리에서 쪽을 나눈다.
+
+### 여러 명 한 번에
+
+[DEC-135](../../docs/product/PRODUCT_DECISIONS.md), [#1242](https://github.com/BeomhyunPark/SCENE/issues/1242). `POST /api/v1/operator/events/{eventId}/check-ins/batch`와 `POST /api/v1/operator/events/{eventId}/departures/batch`. 가족 QR 한 번, 또는 현장 운영에서 고른 사람들을 한 요청으로 기록한다. CSRF, `Idempotency-Key`(1–100자), 권한(`CHECKIN_WRITE`), 행사 상태·날짜, 행사 행 잠금, 판정 순서는 한 명 경로([체크인](#post-apiv1operatoreventseventidcheck-ins), [떠남](#post-apiv1operatoreventseventiddepartures))와 같다. 한 명 경로는 바뀌지 않고 가족 값을 받지 않는다(`404`).
+
+```json
+{ "mode": "QR", "code": "SCENE-CF1.…" }
+```
+
+```json
+{ "mode": "MANUAL", "participantIds": ["…", "…"] }
+```
+
+- `QR`: 가족 값(`SCENE-CF1.`)이면 **찍는 그때의 가족**(기준 사람과 같은 카카오 계정의 지금 신청한 사람, 먼저 신청한 순서)이다. 기준 사람이 그 행사에 없거나, 카카오 연결이 없거나(지워졌거나), 서명이 맞지 않으면(다른 행사·다른 비밀값·기준이나 계정이 바뀐 값 포함) `404 RESOURCE_NOT_FOUND`이고 아무도 기록하지 않는다. 한 사람 값(`SCENE-CI1.`)이면 그 사람 하나다.
+- `MANUAL`: 1–200개 uuid 문자열. 없거나 비었거나 200개를 넘거나 uuid가 아니면 `400 VALIDATION_FAILED`(필드 `participantIds`). 같은 id는 처음 자리에 한 번만 센다. 하나라도 그 행사의 참가자가 아니면 `404 RESOURCE_NOT_FOUND`이고 아무도 기록하지 않는다.
+- `departures/batch`는 `pickedUpBy`(떠남과 같은 규칙)를 받아 모두에게 같이 남긴다.
+- 사람마다 한 명 경로와 같은 순서(같은 키 → 신청 → 이미 → 기록)로 판정하고 이력·audit을 사람마다 한 줄 남긴다. 사람마다 키는 `B1:` + base64url(요청 키의 SHA-256) + `:` + 참가자 id다. 같은 요청 키를 다시 보내면 사람마다 같은 키 재전송이다. 이 키가 다른 동작·사람에 쓰였으면 `409 CONFLICT`다.
+
+`200`
+
+```json
+{
+  "items": [
+    { "result": "CHECKED_IN", "participant": { "participantId": "…", "name": "김첫째", "cohort": null }, "checkIn": { "…": "체크인 객체" }, "room": null, "lodging": "LODGING" },
+    { "result": "APPLICATION_NOT_SUBMITTED", "participant": { "…": "…" }, "checkIn": null, "room": null, "lodging": "UNKNOWN" }
+  ]
+}
+```
+
+항목은 판정한 순서다. 도착 항목은 [체크인 `200`](#post-apiv1operatoreventseventidcheck-ins)과 같은 모양(`room`·`lodging` 포함), 떠남 항목은 [떠남 `200`](#post-apiv1operatoreventseventiddepartures)과 같은 모양이다.
+
+| `result` | 경우 | `checkIn`·`departure` |
+|---|---|---|
+| `CHECKED_IN`·`ALREADY_CHECKED_IN` | 한 명 체크인과 같다 | 체크인 객체 |
+| `DEPARTED`·`ALREADY_DEPARTED` | 한 명 떠남과 같다 | 떠남 객체 |
+| `APPLICATION_NOT_SUBMITTED` | `SUBMITTED` 신청이 없다(한 명 경로의 `409`) | `null` |
+| `NOT_CHECKED_IN` | 떠남만: 지금 도착 체크인이 없다(한 명 경로의 `409`) | `null` |
 
 ### 조장 조원 현황
 
