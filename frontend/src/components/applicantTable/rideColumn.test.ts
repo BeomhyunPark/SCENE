@@ -26,7 +26,7 @@ const table = (ridePublishedAt: string | null | undefined): ApplicationTable => 
   contactVisible: false,
   groupVisible: false,
   columns: [],
-  rows: [row("가", ridePublishedAt ? { rideId: "v1", name: "1호차" } : null), row("나", null)],
+  rows: [row("가", ridePublishedAt ? { rideId: "v1", name: "1호차", segments: [{ rideId: "v1", name: "1호차" }] } : null), row("나", null)],
   slots: null,
   withdrawn: [],
   roomPublishedAt: null,
@@ -46,5 +46,27 @@ describe("차량 column (DEC-118 §12, §15)", () => {
     const rows = table("2027-01-20T09:00:00Z").rows;
     expect(rows.map((item) => column.text(item))).toEqual(["1호차", ""]);
     expect(summarize(rows, column)).toBe("배정 1 · 1대");
+  });
+
+  it("files someone on a bus and two flights under each of them (DEC-134)", () => {
+    const flights: ApplicationTable = {
+      ...table("2027-01-20T09:00:00Z"),
+      rows: [
+        row("가", {
+          rideId: "v1",
+          name: "1호차 · KE689 · KE690",
+          segments: [
+            { rideId: "v1", name: "1호차" },
+            { rideId: "f1", name: "KE689" },
+            { rideId: "f2", name: "KE690" },
+          ],
+        }),
+        row("나", { rideId: "f1", name: "KE689", segments: [{ rideId: "f1", name: "KE689" }] }),
+      ],
+    };
+    const column = buildColumns(flights).find((item) => item.id === "ride")!;
+    expect(flights.rows.map((item) => column.text(item))).toEqual(["1호차 · KE689 · KE690", "KE689"]);
+    expect(column.buckets(flights.rows[0])).toEqual(["v1", "f1", "f2"]);
+    expect(column.options!.map((option) => option.label)).toEqual(["1호차", "KE689", "KE690", "차량 없음"]);
   });
 });
