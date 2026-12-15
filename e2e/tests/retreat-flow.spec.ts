@@ -47,9 +47,9 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
     await phoneA.goto(`/apply/${eventId}/${formId}`);
     await phoneA.getByRole("link", { name: "카카오로 신청하기" }).click();
     await kakao(phoneA);
-    await phoneA.getByLabel("이름 (필수)").fill(NAME);
-    await phoneA.getByLabel("전화 (필수)").fill(PHONE);
-    await phoneA.getByLabel("또래 (필수)").fill("94");
+    await phoneA.getByLabel(/^이름/).fill(NAME);
+    await phoneA.getByLabel(/^전화/).fill(PHONE);
+    await phoneA.getByLabel(/^또래/).fill("94");
     await expect(phoneA.getByLabel(/^생년월일/)).toHaveCount(0);
     await phoneA.getByRole("button", { name: "신청하기" }).click();
     await expect(phoneA.getByRole("heading", { name: "신청했어요", level: 1 })).toBeVisible();

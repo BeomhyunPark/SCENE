@@ -1,10 +1,11 @@
 import { useState, type ComponentProps } from "react";
 import type { FormField } from "../../api/forms";
 import type { AnswerInput } from "./AnswerInput";
-import { problemFor, prune, visibleFields, type RawAnswer, type RawAnswers } from "./answerModel";
+import { problemFor, prune, visibleFields, visibleOptions, type RawAnswer, type RawAnswers } from "./answerModel";
 import { ARRIVAL, DEPARTURE, REVERSED_COPY, departureFieldId, rangeProblem } from "./attendanceRange";
 import { optionView } from "./optionView";
 import { RangeSummary } from "./RangeSummary";
+import type { RangePicker } from "./RangePicker";
 
 /**
  * Answers being typed on a form: which questions show, each one's problem, and when to show it.
@@ -69,5 +70,33 @@ export function useAnswerDraft(fields: FormField[], initial: RawAnswers = {}) {
     };
   }
 
-  return { values, shown, firstProblem, showAll, setShowAll, change, refuseRange, reset, inputProps };
+  const arrival = shown.find((field) => field.presetKey === ARRIVAL);
+  const departure = shown.find((field) => field.fieldId === departureId);
+
+  /**
+   * 도착 and 출발 as one picker (`RangePicker`) when both are shown: props on 도착, and 출발 is
+   * `covered` (not drawn on its own).
+   */
+  function rangeFor(field: FormField): ComponentProps<typeof RangePicker> | null {
+    if (!arrival || !departure || field.fieldId !== arrival.fieldId) return null;
+    const own = inputProps(arrival);
+    const other = inputProps(departure);
+    return {
+      arrival,
+      departure,
+      arrivalOptions: visibleOptions(arrival, fields, values),
+      departureOptions: visibleOptions(departure, fields, values),
+      arrivalValue: values[arrival.fieldId],
+      departureValue: values[departure.fieldId],
+      error: own.error ?? other.error,
+      onArrival: own.onChange,
+      onDeparture: other.onChange,
+    };
+  }
+
+  function covered(field: FormField): boolean {
+    return Boolean(arrival && departure && field.fieldId === departure.fieldId);
+  }
+
+  return { values, shown, firstProblem, showAll, setShowAll, change, refuseRange, reset, inputProps, rangeFor, covered };
 }

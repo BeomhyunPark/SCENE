@@ -13,10 +13,12 @@ import { problem } from "../problem";
 export const participantHandlers = [
   http.get("/api/v1/public/events/:eventId/forms/:formId", ({ params }) => {
     const eventId = String(params.eventId);
-    if (!eventById(eventId)) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
+    const found = eventById(eventId);
+    if (!found) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
     const form = publicForm(eventId, String(params.formId));
     if (!("fields" in form)) return problem(form.status, form.code, { detail: "hidden", ...(form.opensAt ? { opensAt: form.opensAt } : {}) });
-    return HttpResponse.json({ formId: form.formId, fields: form.fields });
+    const event = { name: found.name, startDate: found.startDate ?? null, endDate: found.endDate ?? null, place: found.place ?? null };
+    return HttpResponse.json({ formId: form.formId, event, fields: form.fields });
   }),
   http.post("/api/v1/public/events/:eventId/forms/:formId/applications", async ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });

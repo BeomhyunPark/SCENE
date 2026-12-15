@@ -1,0 +1,222 @@
+/* The participant's apply page: a teal band with the event on top, the questions in cards. Light
+   only, like every participant screen. */
+.apply-hero {
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(60% 80% at 100% 0%, rgb(255 255 255 / 16%), transparent 60%),
+    radial-gradient(120% 140% at 0% 0%, #1b8a9c 0%, var(--color-accent) 45%, #073b45 100%);
+}
+
+.apply-hero__inner {
+  box-sizing: border-box;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 40px 40px 76px;
+}
+
+.apply-hero__kicker {
+  display: inline-block;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 16%);
+  font: var(--scene-label-s);
+  font-size: 13px;
+}
+
+.apply-hero__title {
+  margin: 12px 0 14px;
+  font: 900 32px/1.25 "Noto Sans KR", sans-serif;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.apply-hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: rgb(255 255 255 / 92%);
+  font: var(--scene-body-l-strong);
+}
+
+.apply-hero__meta li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.apply-hero__meta svg {
+  flex: none;
+  opacity: 0.85;
+}
+
+.apply__main {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 640px;
+  margin: -44px auto 0;
+  padding: 0 16px 48px;
+}
+
+.apply-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 18px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 1px 2px rgb(19 33 37 / 4%), 0 8px 24px rgb(19 33 37 / 5%);
+}
+
+.apply-card__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: var(--scene-heading-m);
+  font-size: 18px;
+}
+
+.apply-card__number {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-brand);
+  font: 700 13px/26px "Noto Sans KR", sans-serif;
+  text-align: center;
+}
+
+.apply .participant-gate__form {
+  display: contents;
+}
+
+.apply .participant-gate__fields {
+  gap: 18px;
+}
+
+.apply .participant-gate__label {
+  color: var(--color-text-secondary);
+}
+
+.apply .participant-gate__help {
+  color: var(--color-text-tertiary);
+  font: var(--scene-body-s);
+}
+
+/* Bigger fields and choices than the operator screens: thumbs on a phone. */
+.apply .participant-gate__input {
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+}
+
+.apply .participant-gate__textarea {
+  min-height: 88px;
+  padding-block: 12px;
+}
+
+.apply .participant-gate__choice {
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 12px;
+}
+
+.apply .participant-gate__choices--segmented .participant-gate__choice {
+  min-height: 42px;
+  border-radius: 9px;
+}
+
+.apply .participant-gate__choices:not(.participant-gate__choices--buttons) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  width: 100%;
+}
+
+.apply .participant-gate__choice:has(input:checked) {
+  box-shadow: inset 0 0 0 1px var(--color-border-selected);
+}
+
+.apply .participant-gate__choice input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--color-accent);
+}
+
+/* 신청하기 stays at the bottom of the screen while the cards scroll. */
+.apply__submit {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 -16px -48px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: rgb(244 247 248 / 92%);
+  backdrop-filter: blur(8px);
+}
+
+.apply__submit .scene-button {
+  min-height: 52px;
+  border-radius: 14px;
+  font-size: 17px;
+}
+
+.apply-start {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (max-width: 560px) {
+  .apply-hero__inner {
+    padding: 32px 32px 68px;
+  }
+
+  .apply-hero__title {
+    font-size: 27px;
+  }
+
+  .apply-hero__meta {
+    flex-direction: column;
+  }
+
+  .apply__main {
+    padding: 0 12px 40px;
+  }
+
+  .apply-card {
+    padding: 20px;
+    border-radius: 16px;
+  }
+
+  .apply__submit {
+    margin: 0 -12px -40px;
+    padding-inline: 12px;
+  }
+}
+
+.apply .participant-gate__choices--segmented .participant-gate__choice:has(input:checked) {
+  border-color: transparent;
+  box-shadow: 0 1px 3px rgb(19 33 37 / 12%);
+}
+
+.apply-start__entered {
+  align-self: center;
+}
+
+.apply .participant-gate__choices:not(.participant-gate__choices--buttons):has(> .participant-gate__choice:only-child) {
+  grid-template-columns: 1fr;
+}
