@@ -6,6 +6,8 @@ import {
   applyAnotherPerson,
   clearParticipant,
   currentParticipant,
+  kakaoMockEvents,
+  openKakaoMockSession,
   openParticipantSession,
   submitPublicApplication,
 } from "../participantStore";
@@ -36,6 +38,24 @@ export const participantHandlers = [
     const refused = openParticipantSession(String(params.eventId), await readJson(request));
     if (refused) return failure(refused);
     return new HttpResponse(null, { status: 204 });
+  }),
+  // #1240: the chooser after "카카오로 들어가기" without an event. The mock account applied to every
+  // event that has a participant session to open.
+  http.get("/api/v1/public/kakao/events", () =>
+    HttpResponse.json(
+      kakaoMockEvents().map((event) => ({
+        eventId: event.id,
+        name: event.name,
+        startDate: event.startDate,
+        endDate: event.endDate,
+      })),
+    ),
+  ),
+  http.post("/api/v1/public/kakao/events/:eventId", ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });
+    const eventId = String(params.eventId);
+    if (!openKakaoMockSession(eventId)) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
+    return HttpResponse.json({ location: `/participate/${eventId}` });
   }),
   http.get("/api/v1/participant/me", () => {
     const participant = currentParticipant();
