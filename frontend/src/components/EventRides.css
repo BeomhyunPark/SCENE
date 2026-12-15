@@ -32,3 +32,38 @@
 .event-rides__members > .event-rooms__member > .event-rooms__member-meta {
   margin-left: auto;
 }
+
+/* 항공편 (DEC-134): 구간 전환은 배정판 머리 위 한 줄, 추가 창의 종류·방향 고르기는 입력칸 위 한 줄. */
+.event-rides__lanes {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 12px;
+  overflow-x: auto;
+}
+
+.event-rides__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-basis: 100%;
+}
+
+.event-rides__kind {
+  display: inline-flex;
+  margin-right: 6px;
+  vertical-align: -2px;
+  color: var(--color-text-secondary);
+}
+
+/* 항공편 추가·고치기: 출발(공항·날·시각)과 도착을 한 줄씩. */
+.event-rides__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 10px;
+  flex-basis: 100%;
+}
+
+.event-rides__airport {
+  flex: 0 1 160px;
+}

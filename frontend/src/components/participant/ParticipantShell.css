@@ -390,6 +390,24 @@
   overflow-wrap: anywhere;
 }
 
+/* DEC-134: one block per ride (bus, flight out, flight back), the card's own gap between them. */
+.participant-ride__block {
+  display: grid;
+  align-self: stretch;
+  gap: 8px;
+}
+
+.participant-ride__block + .participant-ride__block {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-default);
+}
+
+.participant-ride__leg {
+  margin-right: 8px;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
 /* #987: desktop browser only, one line above the home cards. */
 .participant-install {
   display: flex;

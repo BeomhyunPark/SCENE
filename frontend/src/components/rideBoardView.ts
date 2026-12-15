@@ -1,4 +1,4 @@
-import type { Ride, RideBoard, RideParticipant } from "../api/rides";
+import type { Ride, RideBoard, RideKind, RideLane, RideParticipant } from "../api/rides";
 
 /** 차량 배정판의 거르기·이름·출발 문구 (DEC-118). 화면과 시험이 같은 규칙을 쓴다. */
 export const ANY = "any";
@@ -74,4 +74,41 @@ export function departureLabel(ride: Pick<Ride, "departureDay" | "departureTime"
   const day = match ? `${Number(match[1])}/${Number(match[2])}` : ride.departureDay !== null ? `${ride.departureDay}일차` : null;
   const parts = [day, ride.departureTime].filter((part): part is string => Boolean(part));
   return parts.length > 0 ? `${parts.join(" ")} 출발` : null;
+}
+
+/** 차량 or 항공편 (DEC-134). */
+export function rideNoun(kind: RideKind): string {
+  return kind === "FLIGHT" ? "항공편" : "차량";
+}
+
+/** "갈 때 항공편": a lane's name on the board. */
+export function laneLabel(lane: RideLane): string {
+  return `${lane.leg === "RETURN" ? "올 때" : "갈 때"} ${rideNoun(lane.kind)}`;
+}
+
+/** A stable value for a lane in a control. */
+export function laneKey(lane: RideLane): string {
+  return `${lane.leg}:${lane.kind}`;
+}
+
+/**
+ * "3/2 ICN 10:30 → PNH 13:20" (arrival on another day: "→ ICN 07:00 (3/3)"). Times are as written on the ticket, each in
+ * its airport's zone, so nothing is converted. Null when nothing is set.
+ */
+export function flightLine(
+  ride: Pick<Ride, "meetingPoint" | "departureDay" | "departureTime" | "arrivalPoint" | "arrivalDay" | "arrivalTime">,
+  days: RideBoard["days"],
+): string | null {
+  const date = (day: number | null) => {
+    if (day === null) return null;
+    const iso = days.find((item) => item.day === day)?.date;
+    const match = iso ? /^\d{4}-(\d{2})-(\d{2})$/.exec(iso) : null;
+    return match ? `${Number(match[1])}/${Number(match[2])}` : `${day}일차`;
+  };
+  const join = (parts: (string | null)[]) => parts.filter((part): part is string => Boolean(part)).join(" ");
+  const from = join([date(ride.departureDay), ride.meetingPoint, ride.departureTime]);
+  const laterDay = ride.arrivalDay !== null && ride.arrivalDay !== ride.departureDay ? `(${date(ride.arrivalDay)})` : null;
+  const to = join([ride.arrivalPoint, ride.arrivalTime, laterDay]);
+  if (!from && !to) return null;
+  return to ? `${from} → ${to}`.trim() : from;
 }
