@@ -3431,6 +3431,8 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 본문은 [체크인](#post-apiv1operatoreventseventidcheck-ins)과 같다: `{ "mode": "QR", "code": "SCENE-CI1.…" }` 또는 `{ "mode": "MANUAL", "participantId": "…" }`.
 
+- **`pickedUpBy`(선택, 더하기만, [#1229](https://github.com/BeomhyunPark/SCENE/issues/1229), DEC-133):** 데려간 사람(보호자 인계), 예: `"엄마"`, `"할머니 김영희"`. 두 모드 모두 받는다. 앞뒤 공백을 지우고 1–50자(코드포인트), 없음·`null`·빈 글자는 `null`이다. 문자열이 아니거나 50자를 넘으면 `400 VALIDATION_FAILED`(필드 `pickedUpBy`). 행사 유형과 상관없이 받는다(DEC-003). 화면은 성경학교·캠프에서만 묻는다. `ALREADY_DEPARTED`와 같은 키 재전송은 처음 기록의 값을 그대로 돌려준다(덮어쓰지 않는다).
+
 - `SUBMITTED` 신청이 없으면 `409 INVALID_STATE_TRANSITION`, `reason: APPLICATION_NOT_SUBMITTED`.
 - **지금 도착 체크인(`CHECKED_IN`)이 없으면 `409 INVALID_STATE_TRANSITION`, `reason: NOT_CHECKED_IN`.** 떠나는 칸이 남은 사람만이 아니라 도착한 누구나 떠남을 기록할 수 있다(급한 귀가).
 
@@ -3443,10 +3445,13 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
   "departure": {
     "departureId": "…", "participantId": "…", "status": "DEPARTED", "method": "QR",
     "departedAt": "…", "departedByUserId": "…", "departedByDisplayName": "김OO",
-    "cancelledAt": null, "cancelledByUserId": null, "cancelledByDisplayName": null, "cancelReason": null
+    "cancelledAt": null, "cancelledByUserId": null, "cancelledByDisplayName": null, "cancelReason": null,
+    "pickedUpBy": "엄마"
   }
 }
 ```
+
+`pickedUpBy`는 기록한 값이고 없으면 `null`이다. 떠남을 취소해도 현재 행에는 그 값이 남고(`method`·`departedAt`처럼), 다시 기록하면 새 본문의 값(없으면 `null`)으로 바뀐다. `departure_logs`는 `DEPARTED` 행에만 그 값을 남긴다.
 
 | `result` | 경우 | 기록 |
 |---|---|---|
@@ -3478,13 +3483,14 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 {
   "status": "DUE",
   "slot": { "slotId": "opt_d2_lunch", "day": 2, "dayLabel": "1월 23일 (토)", "label": "점심" },
-  "departureId": null, "method": null, "departedAt": null, "departedByDisplayName": null
+  "departureId": null, "method": null, "departedAt": null, "departedByDisplayName": null,
+  "pickedUpBy": null
 }
 ```
 
 | `status` | 뜻 |
 | --- | --- |
-| `DEPARTED` | 도착했고 떠남 기록이 있다. 기록 필드가 채워진다 |
+| `DEPARTED` | 도착했고 떠남 기록이 있다. 기록 필드가 채워진다(`pickedUpBy`는 적었을 때만, #1229) |
 | `DUE` | 도착했고 기록이 없으며, 참석 칸이 행사의 마지막 칸보다 먼저 끝나고(일찍 떠나는 사람), 그 마지막 참석 칸의 날짜가 오늘(행사 시간대)이거나 지났다 — 화면의 "떠날 예정" |
 | `LEAVING` | `DUE`와 같지만 그 날짜가 아직 오지 않았다 |
 
@@ -3496,7 +3502,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 
 ### 감사 로그
 
-`DEPARTURE_RECORDED`, `DEPARTURE_CANCELLED`. detail은 `departureId`, `participantId`, `method`(취소는 `null`), `reason`(기록은 `null`)이다. 이름·전화·QR 값은 남기지 않는다. 행사 "기록"(DEC-094) 화면에는 아직 나오지 않는다(후속).
+`DEPARTURE_RECORDED`, `DEPARTURE_CANCELLED`. detail은 `departureId`, `participantId`, `method`(취소는 `null`), `reason`(기록은 `null`)이다. 이름·전화·QR 값과 `pickedUpBy`(#1229)는 남기지 않는다(audit는 개인정보 삭제 뒤에도 남는다). 행사 "기록"(DEC-094) 화면에는 아직 나오지 않는다(후속).
 
 ## 조 편성
 
@@ -5040,7 +5046,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 CSRF가 필요하다. 행사가 `ENDED`·`ARCHIVED`일 때만 실행한다. 아니면 `409 INVALID_STATE_TRANSITION`(`eventStatus`)이다. `eventName`이 없거나 행사 이름과 다르면(앞뒤 공백만 무시) `400 VALIDATION_FAILED`, 필드 `eventName`이고 아무것도 지우지 않는다.
 
-한 트랜잭션에서 익명 숫자를 센 뒤 그 행사의 `answers`, `application_operations`, `application_status_logs`, `application_seen_revisions`, `privacy_logs`, `notifications`, `checkin_logs`, `checkins`, `group_assignment_logs`, `group_assignments`, `group_publications`, `room_assignment_logs`, `room_assignments`, `room_publications`, `participant_push_subscriptions`, `participant_sessions`, `participant_access`, `applications`, `participants`, `event_roster_sheets`, `event_survey_responses`, `departure_logs`, `departures`, `ride_assignment_logs`, `ride_assignments`, `ride_publications` 행을 모두 지운다. 행사·질문·조·방(조원 없이)·차량(탄 사람 없이)·설문 문항(응답 없이)·일정·공지·업무·운영자·회고·audit는 남는다. 목록은 `PrivacyCleanupTables`이고, `event_id`가 있는 테이블이 둘 중 어디에도 없으면 `PrivacyCleanupHttpIT`가 실패한다.
+한 트랜잭션에서 익명 숫자를 센 뒤 그 행사의 `answers`, `application_operations`, `application_status_logs`, `application_seen_revisions`, `privacy_logs`, `notifications`, `checkin_logs`, `checkins`, `group_assignment_logs`, `group_assignments`, `group_publications`, `room_assignment_logs`, `room_assignments`, `room_publications`, `participant_push_subscriptions`, `participant_sessions`, `participant_access`, `applications`, `participants`, `event_roster_sheets`, `event_survey_responses`, `departure_logs`, `departures`(데려간 사람 `picked_up_by` 포함, #1229), `ride_assignment_logs`, `ride_assignments`, `ride_publications` 행을 모두 지운다. 행사·질문·조·방(조원 없이)·차량(탄 사람 없이)·설문 문항(응답 없이)·일정·공지·업무·운영자·회고·audit는 남는다. 목록은 `PrivacyCleanupTables`이고, `event_id`가 있는 테이블이 둘 중 어디에도 없으면 `PrivacyCleanupHttpIT`가 실패한다.
 
 `200` 본문은 읽기와 같다(`participants: 0`). 실행마다 `event_privacy_cleanups` 한 줄과 audit `EVENT_PRIVACY_CLEANED` 한 줄을 남기고, audit details는 `{ "participants", "rows" }`뿐이다. 되돌릴 수 없다. 다시 실행해도 된다(남은 사람이 없으면 0건을 지우고 기록만 남는다). 지운 뒤 조 편성·숙소·체크인·식수 현황·회고 초안·변경 기록은 사람이 없는 상태로 읽힌다.
 

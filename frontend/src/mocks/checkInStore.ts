@@ -56,6 +56,7 @@ export type CheckInFailure = {
 
 const MAX_KEY = 100;
 const MAX_REASON = 200;
+const MAX_PICKED_UP_BY = 50;
 const WITHDRAW_REASON = "신청 취소로 함께 취소";
 const MAX_Q = 50;
 const QR_PREFIX = "SCENE-CI1.";
@@ -76,6 +77,8 @@ type DepartureRow = {
   departedBy: string;
   cancelledAt: string | null;
   cancelReason: string | null;
+  /** 데려간 사람 (#1229): kept on cancel, replaced by the next record. */
+  pickedUpBy: string | null;
 };
 let departures = new Map<string, DepartureRow[]>();
 let departureKeys = new Map<string, { key: string; participantId: string; action: "DEPARTED" | "CANCELLED" }[]>();
@@ -575,6 +578,7 @@ function rosterDeparture(eventId: string, participantId: string) {
     method: row.method,
     departedAt: row.departedAt,
     departedByDisplayName: displayName(row.departedBy),
+    pickedUpBy: row.pickedUpBy,
   };
 }
 
@@ -603,6 +607,7 @@ function departureBody(row: DepartureRow) {
     cancelledByUserId: null,
     cancelledByDisplayName: null,
     cancelReason: row.cancelReason,
+    pickedUpBy: row.pickedUpBy,
   };
 }
 
@@ -617,6 +622,11 @@ export function depart(eventId: string, actorId: string, key: string | null, bod
   if (mode === "MANUAL" && (typeof record?.participantId !== "string" || !UUID.test(record.participantId))) {
     return field("participantId");
   }
+  // 데려간 사람 (#1229): optional, trimmed, blank as none, at most 50 characters.
+  const rawPickup = record?.pickedUpBy;
+  if (rawPickup !== undefined && rawPickup !== null && typeof rawPickup !== "string") return field("pickedUpBy");
+  const pickedUpBy = typeof rawPickup === "string" && rawPickup.trim() ? rawPickup.trim() : null;
+  if (pickedUpBy !== null && [...pickedUpBy].length > MAX_PICKED_UP_BY) return field("pickedUpBy");
   const state = stateGate(eventId);
   if (state) return state;
   const participantId = mode === "QR" ? participantFromCode(eventId, record!.code as string) : (record!.participantId as string);
@@ -644,8 +654,17 @@ export function depart(eventId: string, actorId: string, key: string | null, bod
     departedBy: actorId,
     cancelledAt: null,
     cancelReason: null,
+    pickedUpBy,
   };
-  Object.assign(row, { status: "DEPARTED", method: mode, departedAt: now, departedBy: actorId, cancelledAt: null, cancelReason: null });
+  Object.assign(row, {
+    status: "DEPARTED",
+    method: mode,
+    departedAt: now,
+    departedBy: actorId,
+    cancelledAt: null,
+    cancelReason: null,
+    pickedUpBy,
+  });
   if (!existing) departuresOf(eventId).push(row);
   departureKeysOf(eventId).push({ key: key!, participantId: target.participantId, action: "DEPARTED" });
   return { result: "DEPARTED", participant, departure: departureBody(row) };

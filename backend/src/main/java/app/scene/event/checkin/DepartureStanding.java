@@ -28,13 +28,14 @@ final class DepartureStanding {
           record.departureId(),
           record.method(),
           record.departedAt(),
-          record.departedByDisplayName());
+          record.departedByDisplayName(),
+          record.pickedUpBy());
     }
     if (leave == null) {
       return null;
     }
     LocalDate today = LocalDate.ofInstant(now, RegistrationWindow.ZONE);
     String status = leave.date().isAfter(today) ? RosterDeparture.LEAVING : RosterDeparture.DUE;
-    return new RosterDeparture(status, slot, null, null, null, null);
+    return new RosterDeparture(status, slot, null, null, null, null, null);
   }
 }
