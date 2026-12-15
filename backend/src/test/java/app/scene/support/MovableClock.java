@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Primary;
  */
 public class MovableClock extends Clock {
 
-  /** Every event is in Asia/Seoul for now. */
+  /** The default event zone (DEC-131); an event that chose another zone passes its own. */
   public static final ZoneId EVENT_ZONE = ZoneId.of("Asia/Seoul");
 
   public volatile Instant now;

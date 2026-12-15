@@ -23,6 +23,7 @@ import app.scene.event.lifecycle.EventListRow;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventWriteGuard;
+import app.scene.event.lifecycle.EventZone;
 import app.scene.event.lifecycle.OperatedEventRow;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
@@ -57,9 +58,9 @@ public class OperatorEventCommandService {
   private static final int NAME_MAX = 200;
   private static final int PLACE_MAX = 200;
   private static final Set<String> CREATE_KEYS =
-      Set.of("name", "startDate", "endDate", "place", "eventType");
+      Set.of("name", "startDate", "endDate", "place", "eventType", "timeZone");
   private static final Set<String> PATCH_KEYS =
-      Set.of("name", "startDate", "endDate", "place", "confirmCheckInReset");
+      Set.of("name", "startDate", "endDate", "place", "timeZone", "confirmCheckInReset");
 
   private final OperatorAccess access;
   private final EventAccessGate gate;
@@ -119,7 +120,8 @@ public class OperatorEventCommandService {
             parsed.startDate(),
             parsed.endDate(),
             parsed.place(),
-            parsed.eventType() == null ? null : parsed.eventType().name())
+            parsed.eventType() == null ? null : parsed.eventType().name(),
+            parsed.timeZone())
         != 1) {
       throw new IllegalStateException("event was not stored");
     }
@@ -195,14 +197,14 @@ public class OperatorEventCommandService {
   }
 
   /**
-   * Changes the name, the period, or the place (#252, DEC-092). The keys left out keep their value.
-   * Effective {@code EVENT_UPDATE}, no version, no audit, as the name patch was. A period change is
-   * {@code EVENT_PERIOD_LOCKED} once the event's form has a submitted application (the DEC-068
-   * lock), because partial attendance answers hold real dates. Otherwise the form setup, its
-   * questions, and the schedule's meal and worship items follow the new period in the same
-   * transaction. An ACTIVE event whose start date moves past today goes back to DRAFT and its
-   * check-ins are cancelled ({@link DraftReturn}, DEC-111 §7); with check-ins the body needs {@code
-   * "confirmCheckInReset": true}.
+   * Changes the name, the period, the place, or the time zone (#252, DEC-092, DEC-131). The keys
+   * left out keep their value. Effective {@code EVENT_UPDATE}, no version, no audit, as the name
+   * patch was. A period change is {@code EVENT_PERIOD_LOCKED} once the event's form has a submitted
+   * application (the DEC-068 lock), because partial attendance answers hold real dates. Otherwise
+   * the form setup, its questions, and the schedule's meal and worship items follow the new period
+   * in the same transaction. An ACTIVE event whose start date moves past today goes back to DRAFT
+   * and its check-ins are cancelled ({@link DraftReturn}, DEC-111 §7); with check-ins the body
+   * needs {@code "confirmCheckInReset": true}.
    */
   @Transactional
   public EventDetail patch(UUID actorId, UUID eventId, JsonNode body) {
@@ -220,6 +222,8 @@ public class OperatorEventCommandService {
     String place = parsed.hasPlace() ? parsed.place() : current.place();
     LocalDate start = parsed.startDate() == null ? current.startDate() : parsed.startDate();
     LocalDate end = parsed.endDate() == null ? current.endDate() : parsed.endDate();
+    String timeZone = parsed.timeZone() == null ? current.timeZone() : parsed.timeZone();
+    boolean zoneChanged = !timeZone.equals(current.timeZone());
     boolean periodChanged =
         !Objects.equals(start, current.startDate()) || !Objects.equals(end, current.endDate());
     if (periodChanged) {
@@ -227,11 +231,12 @@ public class OperatorEventCommandService {
     }
     Instant now = clock.instant();
     boolean returning =
-        DraftReturn.returns(current.lifecycleStatus(), current.startDate(), start, now);
+        DraftReturn.returns(
+            current.lifecycleStatus(), current.startDate(), start, EventZone.of(timeZone), now);
     if (returning) {
       draftReturn.requireConfirmed(spaceId, eventId, parsed.confirmCheckInReset());
     }
-    if (events.updateDetails(spaceId, eventId, name, start, end, place) != 1) {
+    if (events.updateDetails(spaceId, eventId, name, start, end, place, timeZone) != 1) {
       throw new IllegalStateException("event details were not stored");
     }
     if (returning) {
@@ -240,7 +245,10 @@ public class OperatorEventCommandService {
     }
     if (periodChanged) {
       forms.followPeriod(spaceId, eventId, actorId, start, end);
-      // DEC-080 §4: the participant schedule reads its dates from the event period.
+    }
+    if (periodChanged || zoneChanged) {
+      // DEC-080 §4: the participant schedule reads its dates from the event period and its times
+      // from the event zone (DEC-131).
       feedVersions.bump(spaceId, eventId, FeedArea.SCHEDULE);
     }
     // DEC-080 §4: the participant home header reloads.
@@ -342,7 +350,8 @@ public class OperatorEventCommandService {
         eventType(profile.eventType()),
         profile.spaceId(),
         profile.spaceName(),
-        EventFeatureRepository.keys(features.find(profile.spaceId(), profile.eventId())));
+        EventFeatureRepository.keys(features.find(profile.spaceId(), profile.eventId())),
+        profile.zone().getId());
   }
 
   private static EventType eventType(String raw) {
@@ -375,7 +384,16 @@ public class OperatorEventCommandService {
         parsePlace(body.get("place")),
         startDate,
         endDate,
-        parseEventType(body.get("eventType")));
+        parseEventType(body.get("eventType")),
+        body.has("timeZone") ? parseTimeZone(body.get("timeZone")) : EventZone.DEFAULT_ID);
+  }
+
+  /** An IANA region id (DEC-131). Not nullable: an event always has a zone. */
+  private static String parseTimeZone(JsonNode node) {
+    if (node == null || !node.isString() || !EventZone.valid(node.asString())) {
+      throw field("timeZone");
+    }
+    return node.asString();
   }
 
   private static LocalDate parseDate(JsonNode node, String name) {
@@ -426,14 +444,19 @@ public class OperatorEventCommandService {
   }
 
   private record ParsedCreate(
-      String name, String place, LocalDate startDate, LocalDate endDate, EventType eventType) {}
+      String name,
+      String place,
+      LocalDate startDate,
+      LocalDate endDate,
+      EventType eventType,
+      String timeZone) {}
 
   /**
-   * Patch body: at least one of {@code name}, {@code place}, and the period. {@code startDate} and
-   * {@code endDate} come together as dates, the end not before the start; a period is not cleared.
-   * {@code place} {@code null} or blank clears it. {@code confirmCheckInReset} is an optional
-   * boolean (DEC-111 §7). Any other key, including {@code eventType} and {@code lifecycleStatus},
-   * is rejected.
+   * Patch body: at least one of {@code name}, {@code place}, {@code timeZone} (an IANA region id,
+   * DEC-131), and the period. {@code startDate} and {@code endDate} come together as dates, the end
+   * not before the start; a period is not cleared. {@code place} {@code null} or blank clears it.
+   * {@code confirmCheckInReset} is an optional boolean (DEC-111 §7). Any other key, including
+   * {@code eventType} and {@code lifecycleStatus}, is rejected.
    */
   private static ParsedPatch parsePatch(JsonNode body) {
     if (body == null || !body.isObject() || body.isEmpty()) {
@@ -449,7 +472,11 @@ public class OperatorEventCommandService {
       throw field("confirmCheckInReset");
     }
     boolean confirmCheckInReset = confirm != null && confirm.booleanValue();
-    if (!body.has("name") && !body.has("startDate") && !body.has("endDate") && !body.has("place")) {
+    if (!body.has("name")
+        && !body.has("startDate")
+        && !body.has("endDate")
+        && !body.has("place")
+        && !body.has("timeZone")) {
       throw field("name");
     }
     String name = body.has("name") ? parseRequiredName(body.get("name")) : null;
@@ -467,7 +494,9 @@ public class OperatorEventCommandService {
     }
     boolean hasPlace = body.has("place");
     String place = hasPlace ? parsePlace(body.get("place")) : null;
-    return new ParsedPatch(name, startDate, endDate, hasPlace, place, confirmCheckInReset);
+    String timeZone = body.has("timeZone") ? parseTimeZone(body.get("timeZone")) : null;
+    return new ParsedPatch(
+        name, startDate, endDate, hasPlace, place, timeZone, confirmCheckInReset);
   }
 
   private record ParsedPatch(
@@ -476,6 +505,7 @@ public class OperatorEventCommandService {
       LocalDate endDate,
       boolean hasPlace,
       String place,
+      String timeZone,
       boolean confirmCheckInReset) {}
 
   private static String parseRequiredName(JsonNode nameNode) {

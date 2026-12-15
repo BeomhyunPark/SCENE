@@ -3,13 +3,14 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="app.scene.event.participant.mapper.ParticipantSessionQueryMapper">
   <!--
-    DEC-078 §3: a session ends at midnight (zone) of end_date + 1 + daysAfterEnd.
+    DEC-078 §3: a session ends at midnight of end_date + 1 + daysAfterEnd in the event's own zone
+    (events.time_zone, DEC-131).
     DEC-084 §4: a session counts only while the participant has a SUBMITTED application, so a
     withdrawn participant's left-over cookie is 401 on every participant path.
   -->
   <sql id="withinSessionWindow">
     (e.end_date IS NULL
-     OR #{now} &lt; ((e.end_date + 1 + #{daysAfterEnd})::timestamp AT TIME ZONE #{zone}))
+     OR #{now} &lt; ((e.end_date + 1 + #{daysAfterEnd})::timestamp AT TIME ZONE e.time_zone))
   </sql>
   <select id="findByTokenHash" resultType="app.scene.event.participant.ParticipantSelf">
     SELECT s.participant_id, s.event_id, s.space_id, p.name
@@ -35,8 +36,5 @@
       SELECT 1 FROM events e
       WHERE e.id = #{eventId} AND e.space_id = #{spaceId}
         AND <include refid="withinSessionWindow"/>)
-  </select>
-  <select id="findEventEndDate" resultType="java.time.LocalDate">
-    SELECT end_date FROM events WHERE id = #{eventId} AND space_id = #{spaceId}
   </select>
 </mapper>

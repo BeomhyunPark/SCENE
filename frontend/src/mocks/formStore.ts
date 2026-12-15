@@ -13,7 +13,8 @@ import {
 } from "../api/forms";
 import type { LifecycleResult } from "../api/lifecycle";
 import { PRESET_ORDER, eventDays, generatePreset, type PresetQuestion } from "./formPreset";
-import { eventById, setLifecycle, spacesFor } from "./operatorStore";
+import { eventById, eventZoneOf, setLifecycle, spacesFor } from "./operatorStore";
+import { isoOffset, offsetMinutes } from "../components/eventTimeZone";
 import { permissionsFor } from "./taskStore";
 import { fitSchedule } from "../components/formBuilder/fitSchedule";
 import { presetWording } from "../components/formBuilder/presetWording";
@@ -79,16 +80,20 @@ function notEnded(status: string | undefined): boolean {
   return status === "DRAFT" || status === "ACTIVE";
 }
 
-/** Today in Korea, `YYYY-MM-DD`. */
-function seoulToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+/** Today in the event zone (DEC-131, Seoul by default), `YYYY-MM-DD`. */
+function seoulToday(now: Date = new Date(), timeZone = "Asia/Seoul"): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
 /** Like EventLifecycleService (DEC-111 §3): 행사 운영 시작 is open from the first event day through the last. */
-function eventDayBlock(startDate: string | null | undefined, endDate: string | null | undefined): FormFailure | null {
+function eventDayBlock(
+  startDate: string | null | undefined,
+  endDate: string | null | undefined,
+  timeZone: string,
+): FormFailure | null {
   const base = { status: 409, code: "INVALID_STATE_TRANSITION", currentStatus: "DRAFT", command: "ACTIVATE" };
   if (!startDate) return { ...base, reason: "NO_START_DATE" };
-  const today = seoulToday();
+  const today = seoulToday(new Date(), timeZone);
   if (today < startDate) return { ...base, reason: "BEFORE_START_DATE", startDate };
   if (endDate && today > endDate) return { ...base, reason: "AFTER_END_DATE", endDate };
   return null;
@@ -258,10 +263,13 @@ function readTime(value: unknown): string | null | undefined {
   return new Date(Math.floor(time / 60_000) * 60_000).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
-function seoul(iso: string | null): string | null {
+/** The time with the event zone's offset, as the server writes it (DEC-131; `+09:00` in Seoul). */
+function seoul(iso: string | null, timeZone = "Asia/Seoul"): string | null {
   if (!iso) return null;
-  const shifted = new Date(Date.parse(iso) + 9 * 3_600_000).toISOString();
-  return `${shifted.slice(0, 19)}+09:00`;
+  const at = Date.parse(iso);
+  const offset = offsetMinutes(timeZone, at);
+  const shifted = new Date(at + offset * 60_000).toISOString();
+  return `${shifted.slice(0, 19)}${isoOffset(offset)}`;
 }
 
 /** Period save (DEC-095): both keys, no switches. A time turns the switch on; two nulls keep the state. */
@@ -286,8 +294,8 @@ function savePeriod(found: StoredForm, body: Record<string, unknown>): FormDetai
     if (needsPeriod(found, event)) return periodRequired();
     found.acceptingApplications = true;
   }
-  found.opensAt = seoul(opensAt);
-  found.closesAt = seoul(closesAt);
+  found.opensAt = seoul(opensAt, eventZoneOf(found.eventId));
+  found.closesAt = seoul(closesAt, eventZoneOf(found.eventId));
   return toDetail(found);
 }
 
@@ -752,7 +760,7 @@ export function activateEvent(eventId: string, actorId: string, body: unknown): 
   }
   // DEC-111 §3: state, then the event day, then the version.
   if (event.lifecycleStatus !== "DRAFT") return { status: 409, code: "INVALID_STATE_TRANSITION" };
-  const blocked = eventDayBlock(event.startDate, event.endDate);
+  const blocked = eventDayBlock(event.startDate, event.endDate, eventZoneOf(event.eventId));
   if (blocked) return blocked;
   if (event.lifecycleVersion !== expected) {
     return {
@@ -818,7 +826,7 @@ export function reopenEvent(eventId: string, actorId: string, body: unknown): Li
   if (typeof body.reason !== "string" || body.reason.trim().length === 0 || body.reason.length > 500) {
     return { status: 400, code: "VALIDATION_FAILED", errors: [{ field: "reason" }] };
   }
-  const target = event.startDate && seoulToday() >= event.startDate ? "ACTIVE" : "DRAFT";
+  const target = event.startDate && seoulToday(new Date(), eventZoneOf(event.eventId)) >= event.startDate ? "ACTIVE" : "DRAFT";
   if (event.lifecycleStatus === target) {
     return { outcome: "ALREADY_IN_STATE", lifecycleStatus: target, lifecycleVersion: event.lifecycleVersion, actedAs: "EVENT_OWNER" };
   }

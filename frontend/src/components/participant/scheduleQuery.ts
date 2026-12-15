@@ -30,7 +30,7 @@ const MAX_SLEEP_MS = 60_000;
  * The corrected clock (§6) for 지금·다음, re-read on the phone's own timer at the next start or end
  * (at most a minute apart). It calls no server.
  */
-export function useScheduleClock(items: readonly TimedItem[], days: readonly ScheduleDay[]): number {
+export function useScheduleClock(items: readonly TimedItem[], days: readonly ScheduleDay[], timeZone?: string): number {
   const feed = useParticipantFeed();
   const [now, setNow] = useState(() => serverNow(feed));
   const offset = feed.poll.serverOffsetMs;
@@ -38,10 +38,10 @@ export function useScheduleClock(items: readonly TimedItem[], days: readonly Sch
     const current = Date.now() + offset;
     // A new answer can move the offset; catch up at once instead of at the next boundary.
     const stale = Math.abs(current - now) > 1000;
-    const boundary = nextBoundaryMs(items, current, days);
+    const boundary = nextBoundaryMs(items, current, days, timeZone);
     const wait = stale ? 0 : boundary === null ? MAX_SLEEP_MS : Math.min(Math.max(boundary - current, 0) + 50, MAX_SLEEP_MS);
     const timer = window.setTimeout(() => setNow(Date.now() + offset), wait);
     return () => window.clearTimeout(timer);
-  }, [items, days, offset, now]);
+  }, [items, days, timeZone, offset, now]);
   return now;
 }

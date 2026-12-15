@@ -13,6 +13,7 @@ public final class EventInsert {
   private final LocalDate endDate;
   private final String place;
   private final String eventType;
+  private final String timeZone;
 
   private EventInsert(
       UUID id,
@@ -21,7 +22,8 @@ public final class EventInsert {
       LocalDate startDate,
       LocalDate endDate,
       String place,
-      String eventType) {
+      String eventType,
+      String timeZone) {
     this.id = id;
     this.spaceId = spaceId;
     this.name = name;
@@ -29,6 +31,7 @@ public final class EventInsert {
     this.endDate = endDate;
     this.place = place;
     this.eventType = eventType;
+    this.timeZone = timeZone;
   }
 
   public static EventInsert of(
@@ -38,8 +41,9 @@ public final class EventInsert {
       LocalDate startDate,
       LocalDate endDate,
       String place,
-      String eventType) {
-    return new EventInsert(id, spaceId, name, startDate, endDate, place, eventType);
+      String eventType,
+      String timeZone) {
+    return new EventInsert(id, spaceId, name, startDate, endDate, place, eventType, timeZone);
   }
 
   public UUID getId() {
@@ -68,5 +72,9 @@ public final class EventInsert {
 
   public String getEventType() {
     return eventType;
+  }
+
+  public String getTimeZone() {
+    return timeZone;
   }
 }

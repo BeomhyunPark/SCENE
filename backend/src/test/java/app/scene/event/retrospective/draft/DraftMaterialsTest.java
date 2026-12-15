@@ -2,6 +2,7 @@ package app.scene.event.retrospective.draft;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.scene.event.lifecycle.EventZone;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -53,7 +54,8 @@ class DraftMaterialsTest {
             publications,
             List.of(
                 new DraftNoticeRow(
-                    "출발 안내 — 문의 010-2222-3333, a@b.kr", Instant.parse("2026-12-29T00:00:00Z"))));
+                    "출발 안내 — 문의 010-2222-3333, a@b.kr", Instant.parse("2026-12-29T00:00:00Z"))),
+            EventZone.DEFAULT);
 
     String text = DraftMaterials.render(facts, json);
 
@@ -97,7 +99,8 @@ class DraftMaterialsTest {
             new DraftCounts(0, 0, 0, 0, 0, 0, 0, 35, 0, 0, 0, 0, 0, 0, 0),
             false,
             many,
-            notices);
+            notices,
+            EventZone.DEFAULT);
 
     String text = DraftMaterials.render(facts, json);
 

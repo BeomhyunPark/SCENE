@@ -134,7 +134,9 @@ public class EventCopyService {
             request.startDate(),
             request.endDate(),
             request.place(),
-            request.eventType() == null ? null : request.eventType().name())
+            request.eventType() == null ? null : request.eventType().name(),
+            // DEC-131: a copy happens where the source happened, so it keeps the source's zone.
+            source.zone().getId())
         != 1) {
       throw new IllegalStateException("event was not stored");
     }

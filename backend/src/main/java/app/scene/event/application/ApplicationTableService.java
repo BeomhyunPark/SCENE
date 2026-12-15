@@ -171,7 +171,11 @@ public class ApplicationTableService {
     PublishedRides.Placements riders = publishedRides.placements(spaceId, eventId);
     // The 현장 운영 roster's standing, read to the second like the roster (DEC-091 Follow-up 3).
     ArrivalRoster.Snapshot arrival =
-        arrivals.read(spaceId, eventId, clock.instant().truncatedTo(ChronoUnit.SECONDS));
+        arrivals.read(
+            spaceId,
+            eventId,
+            opened.location().zone(),
+            clock.instant().truncatedTo(ChronoUnit.SECONDS));
     Map<UUID, Integer> seenRevisions = seen.byParticipant(spaceId, eventId, actorId);
     List<ApplicationTable.Row> rows = new ArrayList<>();
     for (ApplicationRow row : applications.listSubmitted(spaceId, eventId)) {

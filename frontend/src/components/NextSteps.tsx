@@ -13,6 +13,7 @@ import { Button } from "./Button";
 import { EventStartButton } from "./EventStartButton";
 import { NEXT_STEP_COPY, OFF_TEXT, START_BUTTON } from "./nextStepCopy";
 import { localDate } from "./participant/scheduleNow";
+import { eventTimeZone } from "./eventTimeZone";
 import { sentenceLines } from "./sentenceLines";
 import "./NextSteps.css";
 
@@ -33,7 +34,7 @@ export function NextSteps({ event }: { event: EventDetail }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const refreshCredits = useRefreshAiCredits(eventId);
-  const [today] = useState(() => localDate(Date.now()));
+  const [today] = useState(() => localDate(Date.now(), eventTimeZone(event)));
   const rules = useQuery({
     // The status in the key: 행사 운영 시작 here (or anywhere) reads the new state's steps.
     queryKey: [...queryKeys.nextSteps(eventId), event.lifecycleStatus],

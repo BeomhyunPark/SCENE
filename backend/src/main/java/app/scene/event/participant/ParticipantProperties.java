@@ -15,11 +15,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * address inside {@code submitIpWindow} answer 429, and so do submits from an address that already
  * got {@code alreadyAppliedIpLimit} "already applied" (409) answers inside {@code submitIpWindow}
  * (#1033). Sessions end {@code sessionDaysAfterEnd} days after the day after the event's end date,
- * at midnight in {@code zone}. The cookie lives as long; for an event with no end date it lives
- * {@code cookieMaxAgeWithoutEnd} (the server still decides). {@code pollAfterSeconds} is the
- * participant screen's refresh interval sent in {@code GET /participant/updates} (DEC-080 §4,
- * default 25 so ±20% stays within 30 s, kept within 10–300 so a typo in {@code .env} cannot stop
- * the server during the deploy freeze).
+ * at midnight in the event's own zone ({@code events.time_zone}, DEC-131). The cookie lives as
+ * long; for an event with no end date it lives {@code cookieMaxAgeWithoutEnd} (the server still
+ * decides). {@code pollAfterSeconds} is the participant screen's refresh interval sent in {@code
+ * GET /participant/updates} (DEC-080 §4, default 25 so ±20% stays within 30 s, kept within 10–300
+ * so a typo in {@code .env} cannot stop the server during the deploy freeze).
  */
 @ConfigurationProperties("scene.participant")
 public record ParticipantProperties(
@@ -32,7 +32,6 @@ public record ParticipantProperties(
     Duration submitIpWindow,
     Integer alreadyAppliedIpLimit,
     Integer sessionDaysAfterEnd,
-    String zone,
     Integer bcryptStrength,
     Duration cookieMaxAgeWithoutEnd,
     Integer pollAfterSeconds) {
@@ -61,7 +60,6 @@ public record ParticipantProperties(
     submitIpWindow = submitIpWindow == null ? Duration.ofMinutes(10) : submitIpWindow;
     alreadyAppliedIpLimit = alreadyAppliedIpLimit == null ? 30 : alreadyAppliedIpLimit;
     sessionDaysAfterEnd = sessionDaysAfterEnd == null ? 7 : sessionDaysAfterEnd;
-    zone = zone == null || zone.isBlank() ? "Asia/Seoul" : zone;
     bcryptStrength = bcryptStrength == null ? 10 : bcryptStrength;
     cookieMaxAgeWithoutEnd =
         cookieMaxAgeWithoutEnd == null ? Duration.ofDays(180) : cookieMaxAgeWithoutEnd;

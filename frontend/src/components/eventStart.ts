@@ -3,7 +3,7 @@ import { monthDay } from "./taskMonth";
 
 /**
  * Whether 행사 운영 시작 can be pressed today (DEC-111 §3·§8): from the first event day through the last,
- * in Korea time. The screen predicts it only to show the button; the server decides on the press and
+ * in the event zone (DEC-131). The screen predicts it only to show the button; the server decides on the press and
  * its `reason` (`activationBlock`) wins when the two disagree. `today` is `YYYY-MM-DD` (`localDate`).
  */
 export function predictActivationBlock(

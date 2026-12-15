@@ -243,6 +243,7 @@ curl -sS \
 | `startDate`, `endDate` | 생략하거나 `null`, 또는 `YYYY-MM-DD`. 형식이 틀리면 `400`이고 필드는 그 키다. 둘 다 있을 때 끝 날이 시작 날보다 앞이면 필드는 `endDate`다. 하나만 있어도 된다. 시각이 아니다 |
 | `place` | 생략하거나 `null`, 또는 문자열. 앞뒤 공백을 자른 뒤 빈 값은 `null`이다. 200자를 넘으면 필드는 `place`다 |
 | `eventType` | 생략하거나 `null`, 또는 아래 8개 코드. 대소문자가 다르거나, 빈 문자열, 한국어 라벨, 숫자는 필드는 `eventType`이다 |
+| `timeZone` | 생략하면 `Asia/Seoul`. 보낼 때는 IANA 지역 id 문자열(`Asia/Phnom_Penh`, `America/Los_Angeles`)이다. 서버가 아는 id를 대소문자까지 그대로 써야 한다. `null`, 빈 문자열, 고정 오프셋(`+09:00`, `UTC+9`), 약어(`KST`), 모르는 id는 필드 `timeZone`이다(DEC-131, #1227) |
 | 그 밖의 키 | `400`이고 필드는 그 키다. `lifecycleStatus`도 그렇다 |
 
 `eventType`은 선택이다. 없는 값은 `null`이다. 서버는 이 값으로 권한, 검증, 상태 전이를 바꾸지 않는다(DEC-003). 화면 라벨은 클라이언트가 매핑한다.
@@ -272,13 +273,16 @@ curl -sS \
   "eventType": "RETREAT",
   "spaceId": "…",
   "spaceName": "Local space",
-  "features": ["groups", "rooms", "meals", "rides", "checkin", "tasks", "wrapup"]
+  "features": ["groups", "rooms", "meals", "rides", "checkin", "tasks", "wrapup"],
+  "timeZone": "Asia/Seoul"
 }
 ```
 
 없는 기간·장소·유형은 `null`이다. `spaceId`·`spaceName`은 그 행사를 운영하는 조직이다(#387). 조직 멤버가 아닌 협력자도 어느 조직 행사인지 알 수 있게 둔다. 멤버·다른 행사·연락처는 없다(DEC-060). 감사 로그와 권한 override는 만들지 않는다.
 
 `features`는 그 행사에서 켠 기능의 키다([행사 기능](#행사-기능), DEC-120). 순서는 늘 `groups`, `rooms`, `meals`, `rides`, `checkin`, `tasks`, `wrapup`이고 꺼진 것은 빠진다. 새 행사는 준비 업무만 켠 채(`["tasks"]`) 뼈대 메뉴와 함께 만들어진다(DEC-127, #1186. 전에는 `[]`, #1007). 행사 유형으로 켜지는 것은 없고, 유형별 추천은 화면(기능 더하기)만 보여 준다(DEC-003). 복제한 행사는 원래 행사의 기능을 가져온다. 상세·수정·날짜 옮기기·복제 응답이 모두 이 필드를 갖는다.
+
+`timeZone`은 행사의 시간대(IANA id)다([DEC-131](../../docs/product/PRODUCT_DECISIONS.md), #1227). 늘 값이 있고, 정하지 않은 행사(V66 전의 모든 행사 포함)는 `Asia/Seoul`이다. 행사 날짜(시작일·종료일)와 일정표·업무의 시각, 식사·집회 칸 시각은 이 시간대의 벽시계 값이다. 그래서 "오늘"(행사 운영 시작·다시 열기·체크인 날짜·떠날 예정·다음 할 일·마감 지난 업무·AI 업무 제안), 종료일 다음 날 0시(신청·수정 닫힘), 일정표의 `startsAt`·`endsAt`·`timeZone`, 신청 기간 `opensAt`·`closesAt`의 오프셋, 참가자 세션 끝(끝 날짜+8일 0시), 식수·도착의 지금 칸, 회고 초안 재료의 "2일차 21:10"이 모두 이 시간대로 계산된다. 무엇이 일어난 시각(제출 시각과 CSV 파일 이름, 공지·체크인 기록 시각, 초대 메일의 만료 시각)과 조직 단위 한도(AI 하루 호출 수·월 크레딧)는 시간대와 상관없이 한국 시각이다.
 
 ### 행사 기능
 
@@ -346,7 +350,7 @@ curl -sS \
 
 ### `PATCH /api/v1/operator/events/{eventId}`
 
-이름·기간·장소를 바꾼다(#252, DEC-092). 유효한 `EVENT_UPDATE`가 필요하다. 공간 `OWNER`라는 이유만으로는 바꾸지 못한다. version과 감사 로그는 없고, 행사 상태로 막지 않는다.
+이름·기간·장소·시간대를 바꾼다(#252, DEC-092, DEC-131). 유효한 `EVENT_UPDATE`가 필요하다. 공간 `OWNER`라는 이유만으로는 바꾸지 못한다. version과 감사 로그는 없고, 행사 상태로 막지 않는다.
 
 ```json
 { "startDate": "2027-02-26", "endDate": "2027-02-28", "place": "양평 수양관" }
@@ -357,6 +361,7 @@ curl -sS \
 | `name` | 선택. 규칙은 만들기와 같다 |
 | `startDate`, `endDate` | 선택. 보낼 때는 둘 다 `YYYY-MM-DD`로 같이 보낸다. 하나만 있거나 `null`이거나 형식이 틀리면 `400`이고 필드는 그 키다(시작일이 없으면 `startDate`, 종료일이 없으면 `endDate`). 종료일이 시작일보다 앞이면 `endDate`. 기간은 지우지 않는다 |
 | `place` | 선택. 만들기와 같다. `null`이나 빈 글은 장소를 지운다 |
+| `timeZone` | 선택. 규칙은 만들기와 같다. `null`로 지울 수 없다(필드 `timeZone`) |
 | `confirmCheckInReset` | 선택 boolean. 아래 "진행 중 행사의 시작일을 미룰 때"의 확인이다. boolean이 아니면 `400`. 이것만 보내면 필드 `name`이다 |
 | 그 밖의 키 | `400`이고 필드는 그 키다. `eventType`, `lifecycleStatus`도 그렇다. 빈 본문 `{}`는 필드 `name`이다 |
 
@@ -368,9 +373,11 @@ curl -sS \
 - 신청서 설정이 있으면 새 기간이 10일 이하여야 한다(`400`, 필드 `endDate`).
 - 같은 트랜잭션에서 신청서 설정을 새 기간으로 다시 저장한다(`PUT …/forms/{formId}/setup`과 같은 규칙, 권한은 `EVENT_UPDATE`로 충분하다). 저장된 선택은 그대로이고 일차 표만 새 일수에 맞춘다: 첫날·마지막 날은 그대로, 가운데 날은 자리대로, 새 가운데 날은 마지막 가운데 날을 따른다(없으면 세 끼와 집회). 하루짜리로 줄거나 하루짜리에서 늘면 추천 표에서 시작한다. `setup.generatedFor`가 새 기간이 되고, 자동 질문과 일정표 식사·집회 칸이 DEC-070 §2·DEC-090대로 따라온다.
 - 일정표 항목은 일차로 저장돼 있어 날짜만 옮겨 간다. 새 마지막 날 뒤의 운영자 항목은 `outOfPeriod: true`이고, 그대로면 공개가 `409 CONFLICT`(`ITEMS_OUT_OF_PERIOD`)다.
-- 참가자 피드 버전 `schedule`이 오른다. 이름·기간·장소 중 무엇이 바뀌어도 `home`이 오른다.
+- 참가자 피드 버전 `schedule`이 오른다. 이름·기간·장소·시간대 중 무엇이 바뀌어도 `home`이 오른다.
 
-**진행 중 행사의 시작일을 미룰 때**([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §7, 사용자 결정 2026-12-10): `ACTIVE` 행사의 시작일이 바뀌고 새 시작일이 오늘(Asia/Seoul)보다 뒤면, 같은 트랜잭션에서
+**시간대가 바뀔 때**(DEC-131): 저장된 일정·업무의 날짜와 시각은 벽시계 값이라 그대로이고 새 시간대의 같은 시각이 된다(09:30은 09:30). 신청 기간 `opensAt`·`closesAt`은 이미 정한 순간이라 그대로이고 새 오프셋으로 보인다. 신청이 있어도 잠기지 않는다. 참가자 피드 버전 `schedule`이 오른다. 아래 시작일 판단은 새 시간대로 한다.
+
+**진행 중 행사의 시작일을 미룰 때**([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §7, 사용자 결정 2026-12-10): `ACTIVE` 행사의 시작일이 바뀌고 새 시작일이 오늘(행사 시간대)보다 뒤면, 같은 트랜잭션에서
 
 - 상태가 `DRAFT`가 되고 `lifecycleVersion`이 1 오른다(응답의 `lifecycleStatus`·`lifecycleVersion`이 새 값). 신청서 스위치와 기간은 그대로다. 행사 첫날에 다시 [운영 시작](#post-apiv1operatoreventseventidactivate)을 누른다.
 - 그 행사의 체크인이 모두 취소된다([체크인](#post-apiv1operatoreventseventidcheck-ins) "행사 날짜가 바뀌어 모두 취소될 때"). 취소될 체크인이 1명 이상이면 본문에 `"confirmCheckInReset": true`가 있어야 하고, 없으면 아무것도 저장하지 않고 `409 CONFIRMATION_REQUIRED`, 확장 필드 `checkedInCount`다. 체크인이 없으면 확인 없이 저장된다.
@@ -412,7 +419,7 @@ curl -sS \
 - 현재 신청(`SUBMITTED`·`WITHDRAWN`)의 자동 질문 `ARRIVAL_AT`·`DEPARTURE_AT` 답 `dateTime`을 같은 일수만큼 옮긴다(시각은 그대로). 지난 판(`SUPERSEDED`)의 답, 수정 이력, 직접 만든 날짜 질문의 답과 범위, 신청 기간(`opensAt`·`closesAt`), 준비 업무 날짜는 옮기지 않는다. 종료일 뒤 신청·수정 닫힘, 참가자 세션 끝, 체크인 창은 종료일에서 계산되어 저절로 따라간다.
 - `SUBMITTED` 신청이 있는 참가자에게 알림 `SCHEDULE_CHANGED`(대상 `SCHEDULE`) "행사 날짜가 바뀌었어요" · "2월 26일 (금) ~ 2월 28일 (일)"을 만든다. 웹 푸시도 이 종류를 따른다.
 - 참가자 피드 `home`·`schedule`이 오른다.
-- `ACTIVE` 행사의 새 시작일이 오늘(Asia/Seoul)보다 뒤면 `DRAFT`로 돌아가고 `lifecycleVersion`이 1 오르며 audit `EVENT_RETURNED_TO_DRAFT`가 남는다([행사 `PATCH`](#patch-apiv1operatoreventseventid)의 "진행 중 행사의 시작일을 미룰 때"와 같다, DEC-111 §7). 응답의 `lifecycleStatus`가 새 값이다. 체크인 확인은 위의 `confirmCheckInReset` 하나다.
+- `ACTIVE` 행사의 새 시작일이 오늘(행사 시간대)보다 뒤면 `DRAFT`로 돌아가고 `lifecycleVersion`이 1 오르며 audit `EVENT_RETURNED_TO_DRAFT`가 남는다([행사 `PATCH`](#patch-apiv1operatoreventseventid)의 "진행 중 행사의 시작일을 미룰 때"와 같다, DEC-111 §7). 응답의 `lifecycleStatus`가 새 값이다. 체크인 확인은 위의 `confirmCheckInReset` 하나다.
 - 감사 로그 `EVENT_DATES_SHIFTED`: `fromStartDate`, `fromEndDate`, `startDate`, `endDate`, `shiftDays`(옮긴 날 수, 당기면 음수), `movedAnswers`, `notified`, `cancelledCheckIns`. 행사 기록(`GET …/history`)에 `kind: "EVENT_DATES_SHIFTED"`, 묶음 `PUBLICATION`, `changedFields: ["2027-01-22~2027-01-24", "2027-02-26~2027-02-28"]`(전, 후)로 한 줄 보인다.
 
 ### `POST /api/v1/operator/events/{eventId}/copies`
@@ -428,6 +435,7 @@ curl -sS \
 | `name` | 필수. 행사 만들기와 같다(1–200자) |
 | `startDate`, `endDate` | 필수 `YYYY-MM-DD`. 가져온 날짜가 이 기간으로 옮겨 가므로 비울 수 없다. 없거나 형식이 틀리면 `400`(필드 그 키), 종료일이 시작일보다 앞이면 `400`(필드 `endDate`). 원본에 신청서 설정이 있고 새 기간이 설정 카드 한도(DEC-070, 최대 일수)를 넘으면 `400`(필드 `endDate`) |
 | `place`, `eventType` | 선택. 행사 만들기와 같다. 원본 값을 저절로 쓰지 않는다(화면이 원본 값으로 채워 보낸다) |
+| (시간대) | 본문에 받지 않는다. 새 행사는 원본의 `timeZone`을 그대로 가진다(DEC-131) |
 | `groups`, `rooms` | 선택 불리언(없으면 `false`). `true`면 조 이름·순서, 방(이름·위치·정원·성별)을 가져온다. 배정은 가져오지 않는다 |
 | 그 밖의 키 | `400`이고 필드는 그 키다 |
 
@@ -777,7 +785,7 @@ curl -sS \
 
 "행사 운영 시작"([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §3). `DRAFT`를 `ACTIVE`로 옮긴다. 행사 Owner가 하고, 조직 Owner는 사유를 남기는 대행(`override.reason`)만 된다. MANAGER·STAFF는 `403 FORBIDDEN`이다.
 
-오늘(Asia/Seoul)이 행사 시작일 ≤ 오늘 ≤ 종료일이어야 한다. 종료일이 없으면 끝 쪽 제한은 없다. 경계는 체크인([#901](#post-apiv1operatoreventseventidcheck-ins))과 같다: 시작일 0시부터 종료일 다음 날 0시 전까지. 아니면 `409 INVALID_STATE_TRANSITION`에 `currentStatus: DRAFT`, `command: ACTIVATE`와 다음을 더한다. 새 ErrorCode는 없다.
+오늘(행사 시간대, DEC-131)이 행사 시작일 ≤ 오늘 ≤ 종료일이어야 한다. 종료일이 없으면 끝 쪽 제한은 없다. 경계는 체크인([#901](#post-apiv1operatoreventseventidcheck-ins))과 같다: 시작일 0시부터 종료일 다음 날 0시 전까지. 아니면 `409 INVALID_STATE_TRANSITION`에 `currentStatus: DRAFT`, `command: ACTIVATE`와 다음을 더한다. 새 ErrorCode는 없다.
 
 | 경우 | 확장 필드 |
 |---|---|
@@ -793,7 +801,7 @@ curl -sS \
 
 ### `POST /api/v1/operator/events/{eventId}/reopen`
 
-`ENDED`를 다시 연다. 오늘(Asia/Seoul) ≥ 시작일이면 `ACTIVE`, 시작일 전이거나 시작일이 없으면 `DRAFT`로 간다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §5. 종료일이 지난 뒤에도 `ACTIVE`, DEC-052의 정산·정정 목적). 다시 열면 `DRAFT`·`ACTIVE` 어느 쪽이든 진행 중 행사가 하나 느는 것이라, 플랜 한도를 켠 조직이 한도에 차 있으면 `409 PLAN_LIMIT_REACHED`다(#1028, 행사 만들기와 같다). 응답의 `lifecycleStatus`와 `event_lifecycle_transitions.to_status`가 실제로 간 상태다. 이미 그 상태이면 `ALREADY_IN_STATE`다. `reason`이 필수다. 신청서 스위치는 다시 켜지 않는다(꺼진 채다, DEC-109). 운영자가 신청서 `PATCH`로 직접 켠다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
+`ENDED`를 다시 연다. 오늘(행사 시간대) ≥ 시작일이면 `ACTIVE`, 시작일 전이거나 시작일이 없으면 `DRAFT`로 간다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §5. 종료일이 지난 뒤에도 `ACTIVE`, DEC-052의 정산·정정 목적). 다시 열면 `DRAFT`·`ACTIVE` 어느 쪽이든 진행 중 행사가 하나 느는 것이라, 플랜 한도를 켠 조직이 한도에 차 있으면 `409 PLAN_LIMIT_REACHED`다(#1028, 행사 만들기와 같다). 응답의 `lifecycleStatus`와 `event_lifecycle_transitions.to_status`가 실제로 간 상태다. 이미 그 상태이면 `ALREADY_IN_STATE`다. `reason`이 필수다. 신청서 스위치는 다시 켜지 않는다(꺼진 채다, DEC-109). 운영자가 신청서 `PATCH`로 직접 켠다. 나머지 계약은 [상태 변경](#상태-변경)과 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/archive`
 
@@ -1055,7 +1063,7 @@ curl -sS \
 
 #### 날짜와 시각
 
-업무의 날짜와 시각은 모두 선택이다(#475, #833). 행사와 같은 기준인 `Asia/Seoul`의 벽시계 값이고, 시간대나 오프셋은 붙이지 않는다.
+업무의 날짜와 시각은 모두 선택이다(#475, #833). 행사 시간대(`timeZone`, 기본 `Asia/Seoul`, DEC-131)의 벽시계 값이고, 시간대나 오프셋은 붙이지 않는다.
 
 | 필드 | 규칙 |
 | --- | --- |
@@ -1371,7 +1379,7 @@ curl -sS \
 }
 ```
 
-`acceptingApplications`는 저장된 "신청 받기" 스위치다. 신청 열기(`acceptingApplications: true`)와 열림 예약(`opensAt`·`closesAt` 저장)은 행사에 시작일·종료일이 **둘 다** 있어야 하고, 없으면 `409 CONFLICT`에 `reason: "EVENT_PERIOD_REQUIRED"`다(일정표와 같은 코드, #907). 이미 열려 있는 신청서(이 규칙 전에 날짜 없이 열린 것)는 닫히지 않고, 그 신청서의 닫는 시각 저장·수정 받기 스위치·닫기는 그대로 된다. `opensAt`·`closesAt`은 신청 기간의 여는 시각·닫는 시각이고 `+09:00` 시각 문자열(예: `"2026-12-15T09:00:00+09:00"`) 또는 `null`이다. `registration`은 서버가 **요청 시점**에 계산한 열림 상태다([DEC-095](../../docs/product/PRODUCT_DECISIONS.md)): 스위치가 켜졌고 (`opensAt`이 없거나 지났고) (`closesAt`이 없거나 아직 안 왔으면) `OPEN`, 스위치가 켜졌고 `opensAt` 전이면 `SCHEDULED`, 그 밖은 `CLOSED`다. 행사가 `ENDED`·`ARCHIVED`이거나 행사 종료일 다음 날 0시(Asia/Seoul)가 지났으면 스위치와 기간과 상관없이 `CLOSED`다([DEC-109](../../docs/product/PRODUCT_DECISIONS.md)). 공개 신청서와 제출이 같은 판단을 쓴다.
+`acceptingApplications`는 저장된 "신청 받기" 스위치다. 신청 열기(`acceptingApplications: true`)와 열림 예약(`opensAt`·`closesAt` 저장)은 행사에 시작일·종료일이 **둘 다** 있어야 하고, 없으면 `409 CONFLICT`에 `reason: "EVENT_PERIOD_REQUIRED"`다(일정표와 같은 코드, #907). 이미 열려 있는 신청서(이 규칙 전에 날짜 없이 열린 것)는 닫히지 않고, 그 신청서의 닫는 시각 저장·수정 받기 스위치·닫기는 그대로 된다. `opensAt`·`closesAt`은 신청 기간의 여는 시각·닫는 시각이고 행사 시간대의 오프셋이 붙은 시각 문자열(서울이면 `+09:00`, 예: `"2026-12-15T09:00:00+09:00"`, 프놈펜이면 `+07:00`, DEC-131) 또는 `null`이다. 보낼 때는 어느 오프셋이든 받고 그 순간으로 저장한다. `registration`은 서버가 **요청 시점**에 계산한 열림 상태다([DEC-095](../../docs/product/PRODUCT_DECISIONS.md)): 스위치가 켜졌고 (`opensAt`이 없거나 지났고) (`closesAt`이 없거나 아직 안 왔으면) `OPEN`, 스위치가 켜졌고 `opensAt` 전이면 `SCHEDULED`, 그 밖은 `CLOSED`다. 행사가 `ENDED`·`ARCHIVED`이거나 행사 종료일 다음 날 0시(행사 시간대)가 지났으면 스위치와 기간과 상관없이 `CLOSED`다([DEC-109](../../docs/product/PRODUCT_DECISIONS.md)). 공개 신청서와 제출이 같은 판단을 쓴다.
 
 `completionNotice`는 신청을 마친 사람에게 보이는 완료 안내다(참가비 계좌, 문의처, 다음에 할 일). 없으면 `null`이다. 아래 `PUT …/completion-notice`로 쓴다.
 
@@ -1387,7 +1395,7 @@ curl -sS \
 { "acceptingApplications": true, "acceptingEdits": true }
 ```
 
-두 boolean 중 하나 이상을 받는다. 다른 키는 `400`이다. `acceptingApplications: true`는 **지금 연다**: 아직 오지 않은 `opensAt`과 이미 지난 `closesAt`을 지우고, 앞으로 올 `closesAt`은 남긴다. `false`는 스위치를 끄고 아직 오지 않은 `opensAt`을 지운다(예약 취소). `closesAt`은 남아 다음 `true`에서 그대로 쓰인다(#698). `acceptingApplications`는 신청 받기, `acceptingEdits`는 "신청 수정 받기"다([DEC-078](../../docs/product/PRODUCT_DECISIONS.md) §6, 기본 켜짐). `true`는 끝나지 않은 행사(`DRAFT`·`ACTIVE`, [DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §2)에서 된다. 준비 중 행사도 바로 연다(행사 운영 시작과 무관). `ENDED`·`ARCHIVED`는 `409 INVALID_STATE_TRANSITION`이다. 신청 받기를 켜려면 행사 시작일·종료일이 있어야 한다(#907, `409 CONFLICT` `reason: EVENT_PERIOD_REQUIRED`). `false`는 상태와 상관없이 된다. `200`은 상세다. 상세와 목록에도 `acceptingEdits`가 있다. 수정은 행사가 `DRAFT`·`ACTIVE`이고 `acceptingEdits`이고 행사 종료일 다음 날 0시(Asia/Seoul) 전일 때만 받는다(DEC-109). 행사가 끝나면 스위치와 상관없이 닫힌다. 신청 기간은 수정에 쓰이지 않는다(닫는 시각 뒤에도 `acceptingEdits`만 본다).
+두 boolean 중 하나 이상을 받는다. 다른 키는 `400`이다. `acceptingApplications: true`는 **지금 연다**: 아직 오지 않은 `opensAt`과 이미 지난 `closesAt`을 지우고, 앞으로 올 `closesAt`은 남긴다. `false`는 스위치를 끄고 아직 오지 않은 `opensAt`을 지운다(예약 취소). `closesAt`은 남아 다음 `true`에서 그대로 쓰인다(#698). `acceptingApplications`는 신청 받기, `acceptingEdits`는 "신청 수정 받기"다([DEC-078](../../docs/product/PRODUCT_DECISIONS.md) §6, 기본 켜짐). `true`는 끝나지 않은 행사(`DRAFT`·`ACTIVE`, [DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §2)에서 된다. 준비 중 행사도 바로 연다(행사 운영 시작과 무관). `ENDED`·`ARCHIVED`는 `409 INVALID_STATE_TRANSITION`이다. 신청 받기를 켜려면 행사 시작일·종료일이 있어야 한다(#907, `409 CONFLICT` `reason: EVENT_PERIOD_REQUIRED`). `false`는 상태와 상관없이 된다. `200`은 상세다. 상세와 목록에도 `acceptingEdits`가 있다. 수정은 행사가 `DRAFT`·`ACTIVE`이고 `acceptingEdits`이고 행사 종료일 다음 날 0시(행사 시간대) 전일 때만 받는다(DEC-109). 행사가 끝나면 스위치와 상관없이 닫힌다. 신청 기간은 수정에 쓰이지 않는다(닫는 시각 뒤에도 `acceptingEdits`만 본다).
 
 **신청 기간 저장**([DEC-095](../../docs/product/PRODUCT_DECISIONS.md)):
 
@@ -2118,12 +2126,12 @@ CSRF가 필요하다.
 | 경우 | 응답 |
 | --- | --- |
 | 세 값이 맞고 그 참가자에게 `SUBMITTED` 신청이 있다 | `204`. `Set-Cookie` `SCENE_PSESSION` |
-| 세 값이 맞지만 행사 끝 날짜+8일 0시(Asia/Seoul)가 지났다 | `409 EVENT_ENDED`. 세션 행도 쿠키도 만들지 않는다. 세 값이 맞은 뒤에만 이 응답을 주므로, 틀린 값에는 행사가 끝났는지 알려 주지 않는다(아래 줄). 화면은 "행사가 끝나 더 들어올 수 없어요."를 보인다(#904) |
+| 세 값이 맞지만 행사 끝 날짜+8일 0시(행사 시간대)가 지났다 | `409 EVENT_ENDED`. 세션 행도 쿠키도 만들지 않는다. 세 값이 맞은 뒤에만 이 응답을 주므로, 틀린 값에는 행사가 끝났는지 알려 주지 않는다(아래 줄). 화면은 "행사가 끝나 더 들어올 수 없어요."를 보인다(#904) |
 | 이름·전화번호·생년월일 중 하나라도 틀리거나, 그 전화의 신청이 없거나, 그 사람이 카카오로 신청했다(생년월일이 없다) | `401 PARTICIPANT_LOGIN_FAILED`. 무엇이 틀렸는지 구분하지 않는다 |
 | 그 전화번호의 실패가 5번 쌓였다(신청이 없는 번호도 똑같이 센다) | 잠금 동안 `429 PARTICIPANT_LOGIN_LOCKED`. 본문 `retryAfterSeconds`. 실패 5번마다 다음 단계: 5분, 30분, 24시간, 72시간, 7일(마지막 반복). 실패와 단계는 14일 동안 실패·잠금이 없어야 잊힌다. 맞히면 최근 10분 안의 실패만 지우고, 운영자가 생년월일로 들어오게 하기를 하면 모두 처음으로 돌아간다 (#1021) |
 | 같은 IP의 실패가 10분에 300번을 넘었다 | `429 RATE_LIMITED` |
 
-쿠키는 `HttpOnly`, `Secure`, `SameSite=Lax`, 경로 `/api/v1/participant`이고 `Max-Age`가 있다(브라우저를 닫아도 남는다). `Max-Age`는 아래 세션 끝 시각까지이고, 행사 끝 날짜가 없으면 180일이다(`scene.participant.cookie-max-age-without-end`). 실제로 세션이 끝났는지는 서버가 판정한다. 첫 신청·재신청 응답의 쿠키도 같다. 값은 세션 토큰이고 서버는 해시만 저장한다. 세션은 로그아웃, 생년월일로 들어오게 하기, 신청 취소, 또는 **행사 끝 날짜+8일 0시(Asia/Seoul)**에 끝난다. 끝 날짜가 없는 행사는 로그아웃까지다. 끝난 세션은 `401 AUTHENTICATION_REQUIRED`다. 이 시각 판정은 세션 조회와 들어오기가 매퍼의 같은 조건(`withinSessionWindow`)을 쓴다. **세션은 그 참가자에게 `SUBMITTED` 신청이 있는 동안만 유효하다**(DEC-084 §4). 신청이 취소되면 세션 행도 지우지만, 조회 자체가 이것을 함께 보므로 모든 참가자 경로(`ParticipantSessionCookie.require()`)가 한곳에서 `401`로 끝난다.
+쿠키는 `HttpOnly`, `Secure`, `SameSite=Lax`, 경로 `/api/v1/participant`이고 `Max-Age`가 있다(브라우저를 닫아도 남는다). `Max-Age`는 아래 세션 끝 시각까지이고, 행사 끝 날짜가 없으면 180일이다(`scene.participant.cookie-max-age-without-end`). 실제로 세션이 끝났는지는 서버가 판정한다. 첫 신청·재신청 응답의 쿠키도 같다. 값은 세션 토큰이고 서버는 해시만 저장한다. 세션은 로그아웃, 생년월일로 들어오게 하기, 신청 취소, 또는 **행사 끝 날짜+8일 0시(행사 시간대)**에 끝난다. 끝 날짜가 없는 행사는 로그아웃까지다. 끝난 세션은 `401 AUTHENTICATION_REQUIRED`다. 이 시각 판정은 세션 조회와 들어오기가 매퍼의 같은 조건(`withinSessionWindow`)을 쓴다. **세션은 그 참가자에게 `SUBMITTED` 신청이 있는 동안만 유효하다**(DEC-084 §4). 신청이 취소되면 세션 행도 지우지만, 조회 자체가 이것을 함께 보므로 모든 참가자 경로(`ParticipantSessionCookie.require()`)가 한곳에서 `401`로 끝난다.
 
 시도 횟수와 잠금은 서버 메모리에 있다. 서버가 다시 뜨면 0부터 센다. 예전 `{ "accessKey" }` 본문은 받지 않는다(`400 VALIDATION_FAILED`, DEC-078 §7).
 
@@ -2247,7 +2255,7 @@ CSRF가 필요하다.
 }
 ```
 
-- `event.status`는 `DRAFT`·`ACTIVE`·`ENDED`·`ARCHIVED`다. `startDate`·`endDate`·`place`는 없으면 `null`이다. `timeZone`은 설정 `scene.participant.zone`(기본 `Asia/Seoul`)이다.
+- `event.status`는 `DRAFT`·`ACTIVE`·`ENDED`·`ARCHIVED`다. `startDate`·`endDate`·`place`는 없으면 `null`이다. `timeZone`은 행사 시간대(기본 `Asia/Seoul`, DEC-131)다.
 - `participant.name`은 지금 이름이다. `applicationStatus`는 `SUBMITTED` 또는 `NONE`(지금 `SUBMITTED` 신청이 없음)이다. 실제로는 `SUBMITTED` 신청이 없으면 세션 조회가 먼저 `401`이므로(DEC-084 §4) `NONE`은 나오지 않는다.
 - `completionNotice`는 신청서(행사당 하나)의 **지금** 완료 안내 문자열이고 없으면 `null`이다. 모양은 [`PUT …/completion-notice`](#put-apiv1operatoreventseventidformsformidcompletion-notice)와 같고 글자 그대로 그린다.
 - `features`: 행사 유형이 `RETREAT`·`CAMP`면 `schedule`·`notices`·`groups`·`rooms`, 그 밖과 유형 없음은 `schedule`·`notices`만 켠다. `mealOrder`는 유형 기본값으로 켜지 않는다: 식사 순서는 1월 범위 밖이라(DEC-086 보류, 2026-11-20) **1월에는 쓰지 않는다. 키는 응답에 남는다**(늘 `false`). 그와 상관없이 그 영역의 갱신 값(아래 `participant_feed_versions`)이 0보다 크면(무엇이든 공개된 적이 있으면) 켠다. 다만 운영자가 [행사 기능](#행사-기능)에서 `groups`·`rooms`·`rides`를 끄면 그 영역은 위 규칙과 상관없이 꺼진다(DEC-120). #1003 전에 있던 행사는 모든 기능이 켜져 있어 응답이 전과 같다.
@@ -2610,7 +2618,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `ASSIGN_RIDES` | 준비 중: 차량 꺼짐, 신청서가 교통을 물음(차량판 `transportAsked`), 차량 필요 > 0 | 차량판 `publication.eligibleCount` | (켜기만, OWNER) | `/events/{id}/rides` |
 | `ASSIGN_RIDES` | 준비 중: 차량 켜짐, 미배정 > 0 | 차량판 `publication.unassignedCount` | `RIDE_WRITE` | `/events/{id}/rides` |
 | `PUBLISH_RIDES` | 준비 중: 차량 켜짐, 미배정 0, 공개 전 변경 있음 | 차량판 `publication.changedParticipantCount` | `RIDE_WRITE` | `/events/{id}/rides` |
-| `SEND_NOTICE` | 준비 중: 신청 있음, 시작까지 1~7일, 시작 7일 전 0시(Asia/Seoul)부터 발행한 전체(`ALL`) 대상 공지가 없음(#1187). 조장·운영진만 대상인 공지는 세지 않는다 | 신청 집계 `total` | `NOTICE_WRITE` | `/events/{id}/notices/new` |
+| `SEND_NOTICE` | 준비 중: 신청 있음, 시작까지 1~7일, 시작 7일 전 0시(행사 시간대)부터 발행한 전체(`ALL`) 대상 공지가 없음(#1187). 조장·운영진만 대상인 공지는 세지 않는다 | 신청 집계 `total` | `NOTICE_WRITE` | `/events/{id}/notices/new` |
 | `MEAL_COUNTS` | 준비 중: 식수 꺼짐, 신청서가 식사를 물음(신청 집계 `meals` ≠ `null`), 신청 있음 | 신청 집계 `total` | (켜기만, OWNER) | `/events/{id}/meals` |
 | `CHECK_IN` | 준비 중: 체크인 꺼짐, 신청 있음, 시작까지 0~7일 / 진행 중(체크인 가능한 날): 체크인 꺼짐, 신청 있음 | 신청 집계 `total` | (켜기만, OWNER) | `/events/{id}/field` |
 | `CHECK_IN` | 진행 중(체크인 가능한 날): 체크인 켜짐, 미도착 > 0 | 미도착 = 체크인 요약 `notCheckedIn − arrival.coming`(현장 운영 칩과 같음) | `CHECKIN_WRITE` | `/events/{id}/field` |
@@ -2620,7 +2628,7 @@ CSRF가 필요하다. [참가자 경로](#post-apiv1participantnotificationsread
 | `WRITE_RETROSPECTIVE` | 종료: 회고 글이 비어 있음 | `null` | `EVENT_UPDATE` | `/events/{id}/retrospective` |
 | `CLEAN_UP_PRIVACY` | 종료: 남은 참가자 > 0, 설문이 열려 있지 않고, 설문·회고가 켜져 있으면 설문 열기·회고 쓰기가 남아 있지 않음 | 개인정보 지우기 `participants` | 행사 OWNER 또는 공간 OWNER(DEC-113) | `/events/{id}/privacy` |
 
-순서는 표의 위에서 아래다. 준비 중에는 행사 운영 시작·종료 → 행사 정보 → 마감 지난·곧 마감인 업무 → 신청서·신청 받기 → **참가자에게 보일 것**(일정표 → 운영진 초대 → 조 → 숙소 → 차량, 각각 배정 다음 공개 → 안내 공지) → 운영진만 쓰는 식수 → **현장 준비**(체크인 → 전날 인쇄본 → 명찰) 순이다. 명찰은 디자인과 인쇄 시간이 필요해 시작 14일 전부터 전날까지 나오고, 전날 인쇄본은 전날에만 나온다(사용자 결정 2026-12-11)(사용자 결정 2026-12-11). 진행 중에는 미도착 `CHECK_IN`이 맨 위다. 종료에는 설문 → 회고 → 개인정보 지우기이고, 설문·회고(`wrapup`)를 켠 행사는 설문을 열고 회고를 쓴 뒤(그리고 설문을 닫은 뒤)에만 `CLEAN_UP_PRIVACY`가 나온다. 설문·회고를 켜지 않은 행사는 그 둘이 켜기 제안일 뿐이라 개인정보 지우기를 막지 않는다. 같은 `action`은 한 번만 나온다. "신청 있음"은 신청 집계 `total` > 0이다. 날짜는 Asia/Seoul 오늘로 판단한다. `OPEN_SURVEY`·`WRITE_RETROSPECTIVE`는 설문·회고(`wrapup`)가 꺼져 있으면 `feature: "wrapup"`으로 OWNER만 받는다. **꺼진 기능 하나는 한 줄로만 제안한다**(사용자 결정 2026-12-11): 같은 `feature`를 켜는 항목은 순서상 첫 항목 하나만 나온다. 그래서 설문·회고가 꺼져 있으면 `OPEN_SURVEY` 한 줄이고 `WRITE_RETROSPECTIVE`는 켠 뒤에 나온다. `GET`의 `steps`와 `ask`의 후보 모두 같다.
+순서는 표의 위에서 아래다. 준비 중에는 행사 운영 시작·종료 → 행사 정보 → 마감 지난·곧 마감인 업무 → 신청서·신청 받기 → **참가자에게 보일 것**(일정표 → 운영진 초대 → 조 → 숙소 → 차량, 각각 배정 다음 공개 → 안내 공지) → 운영진만 쓰는 식수 → **현장 준비**(체크인 → 전날 인쇄본 → 명찰) 순이다. 명찰은 디자인과 인쇄 시간이 필요해 시작 14일 전부터 전날까지 나오고, 전날 인쇄본은 전날에만 나온다(사용자 결정 2026-12-11)(사용자 결정 2026-12-11). 진행 중에는 미도착 `CHECK_IN`이 맨 위다. 종료에는 설문 → 회고 → 개인정보 지우기이고, 설문·회고(`wrapup`)를 켠 행사는 설문을 열고 회고를 쓴 뒤(그리고 설문을 닫은 뒤)에만 `CLEAN_UP_PRIVACY`가 나온다. 설문·회고를 켜지 않은 행사는 그 둘이 켜기 제안일 뿐이라 개인정보 지우기를 막지 않는다. 같은 `action`은 한 번만 나온다. "신청 있음"은 신청 집계 `total` > 0이다. 날짜는 행사 시간대의 오늘로 판단한다(DEC-131). `OPEN_SURVEY`·`WRITE_RETROSPECTIVE`는 설문·회고(`wrapup`)가 꺼져 있으면 `feature: "wrapup"`으로 OWNER만 받는다. **꺼진 기능 하나는 한 줄로만 제안한다**(사용자 결정 2026-12-11): 같은 `feature`를 켜는 항목은 순서상 첫 항목 하나만 나온다. 그래서 설문·회고가 꺼져 있으면 `OPEN_SURVEY` 한 줄이고 `WRITE_RETROSPECTIVE`는 켠 뒤에 나온다. `GET`의 `steps`와 `ask`의 후보 모두 같다.
 
 ### `POST /api/v1/operator/events/{eventId}/next-steps/ask`
 
@@ -3111,7 +3119,7 @@ CSRF가 필요하다.
 | `ENDED` | `409 EVENT_ENDED` |
 | `ARCHIVED` | `409 EVENT_ARCHIVED` |
 
-**행사 기간 안에서만 ([#901](https://github.com/BeomhyunPark/SCENE/issues/901), DEC-071 Follow-up 2026-12-09).** `ACTIVE`여도 오늘(Asia/Seoul)이 행사 시작일(`startDate`) 전이거나 종료일(`endDate`)이 지났으면 체크인·취소는 `409 INVALID_STATE_TRANSITION`이다. 시작일 자정(행사 시간대)부터 열리고 종료일 다음 날 자정에 닫힌다(신청서의 종료일 경계와 같다). 종료일이 없으면 종료 쪽 제한은 없다. 상태 검사 바로 다음, 같은 "행사 상태" 자리에서 본다.
+**행사 기간 안에서만 ([#901](https://github.com/BeomhyunPark/SCENE/issues/901), DEC-071 Follow-up 2026-12-09).** `ACTIVE`여도 오늘(행사 시간대)이 행사 시작일(`startDate`) 전이거나 종료일(`endDate`)이 지났으면 체크인·취소는 `409 INVALID_STATE_TRANSITION`이다. 시작일 자정(행사 시간대)부터 열리고 종료일 다음 날 자정에 닫힌다(신청서의 종료일 경계와 같다). 종료일이 없으면 종료 쪽 제한은 없다. 상태 검사 바로 다음, 같은 "행사 상태" 자리에서 본다.
 
 | 경우 | 확장 필드 |
 |---|---|
@@ -4595,7 +4603,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 | `slotId` | 선택. `opt_d{일차}_{breakfast\|lunch\|dinner\|worship}` 또는 `null`. 앞의 일차가 `day`와 같아야 하고, `breakfast`·`lunch`·`dinner`는 `category: MEAL`, `worship`은 `category: WORSHIP`일 때만 받는다. 한 일정표에 같은 `slotId`는 한 항목뿐이다(`409 SLOT_ALREADY_LINKED`). 신청서 설정에 없는 칸이어도 저장된다 |
 | `sortOrder` | 같은 일차·같은 시작 시각 안의 순서(작은 값이 앞). 만들 때는 받지 않고 그 시각의 맨 뒤다. `PATCH`로 0–100,000을 준다. `PATCH`로 일차나 시작 시각을 바꾸고 `sortOrder`를 안 보내면 새 시각의 맨 뒤로 간다 |
 
-읽기 전용: `date`(시작일이 없으면 `null`), `startsAt`·`endsAt`(`+09:00` 시각, `endTime`이 없거나 시작일이 없으면 `null`), `leadersOnly`(대상이 `LEADERS`), `version`(만들면 1, 내용이 바뀔 때 +1), `updatedAt`·`updatedByDisplayName`, `publishState`, `outOfPeriod`, `autoFilled`(서버가 칸을 채우며 넣은 항목, DEC-090 §1. 고쳐도 `true`로 남는다).
+읽기 전용: `date`(시작일이 없으면 `null`), `startsAt`·`endsAt`(행사 시간대 오프셋이 붙은 시각, 서울이면 `+09:00`, DEC-131. `endTime`이 없거나 시작일이 없으면 `null`), `leadersOnly`(대상이 `LEADERS`), `version`(만들면 1, 내용이 바뀔 때 +1), `updatedAt`·`updatedByDisplayName`, `publishState`, `outOfPeriod`, `autoFilled`(서버가 칸을 채우며 넣은 항목, DEC-090 §1. 고쳐도 `true`로 남는다).
 
 - `publishState`: 가장 최근 공개본과 내용으로 비교한다. `UNCHANGED`, `ADDED`(공개본에 없음. 공개한 적이 없으면 모두), `CHANGED`. 비교하는 필드는 `day`·`startTime`·`endTime`·`title`·`place`·`description`·`category`·`audience`·`slotId`·`sortOrder`다. 고쳤다가 되돌리면 `UNCHANGED`다.
 - `outOfPeriod`: 행사 기간이 줄어 `day`가 기간 밖이거나 기간이 없다. 이런 항목이 있으면 공개할 수 없다(아래 공개 3번). `PATCH`로 `day`를 보내 옮기거나 지운다(`day`를 보내지 않는 `PATCH`는 일차 범위를 보지 않는다).
@@ -4868,6 +4876,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 | `PUBLISHED` | 공개본이 있다 | 볼 수 있는 항목 |
 
 - 신청을 먼저 본다. `NOT_ELIGIBLE`·`NOT_PUBLISHED`도 `days`·`timeZone`·`serverTime`은 있고 `publishedAt`은 `null`이다.
+- `timeZone`은 행사 시간대(DEC-131)다. 화면은 이 시간대와 `serverTime`으로 "지금"과 오늘 일차를 고른다. 운영자 일정표(`GET …/schedule`)와 공개본(`GET …/schedule/published`)도 같은 값이다.
 - `items`는 일정 순서(`day` → `startTime` → `sortOrder` → `itemId`)다.
 - **대상 필터:** `ALL`은 활성 참가자 모두, `LEADERS`는 가장 최근 조 편성 공개본의 활성 조장에게만 보인다(조장이 풀린 조 공개 뒤 다음 읽기에서 사라진다). `STAFF`는 아무 참가자에게도 보이지 않는다. 조장에게 보이는 `LEADERS` 항목은 `leadersOnly: true`다. 응답에 `audience` 원본은 없다.
 - **`change`:** 공개 때 직전 공개본과 비교해 항목마다 저장한 표시다. 첫 공개의 항목, 바뀌지 않은 항목, 24시간이 지난 표시는 `null`이다.
@@ -5183,7 +5192,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 - **세는 사람:** `SUBMITTED` 신청(`submitted`). 참가자가 고친 신청(A4)은 현재 답으로, 취소된 신청(A7)은 빠진 채로 센다. 참석 칸은 신청 집계 `meals`와 같은 규칙(`MealSlots.attended`)이라 `planned`는 집계의 `count`와 같다.
 - **칸:** 식사(아침·점심·저녁)만 준다. 집회 칸은 `days`에 없지만 아래 "지금 칸" 계산에는 들어간다. 설정이 없거나 식사 칸이 없으면 `days: []`, `nextSlotId: null`이다.
 - **도착:** 현재 `CHECKED_IN`인 체크인(`checkedIn`). 취소한 체크인은 안 온 사람이다.
-- **시각:** `startTime`은 일정표 작업본에서 그 `slotId`를 가진 항목의 시작 시각이고(`timeFromSchedule: true`), 없으면 기본 시각(아침 `08:00`, 점심 `12:00`, 저녁 `18:00`, 집회 `19:30`)이다. 시각의 출처는 일정표 하나다(DEC-090 §3): 설정을 저장하면 칸마다 항목이 저절로 생기므로([식사·집회 칸](#식사집회-칸)) 보통 `timeFromSchedule: true`이고, 운영자가 일정표에서 저녁을 `18:30`으로 고치면 여기도 `18:30`이다. `false`(기본 시각)는 운영자가 그 칸의 항목을 지웠거나 연결을 끊었을 때다. 응답 모양은 같다. 행사 시간대(Asia/Seoul) 기준이다. 칸은 시작 1시간 뒤에 `passed: true`가 된다. 지나지 않은 첫 칸(집회 포함)이 지금 칸이고, `nextSlotId`는 지금 칸이거나 그 뒤인 첫 식사 칸이다. 모두 지났으면 `null`이다. `asOf`는 서버가 계산한 시각이다.
+- **시각:** `startTime`은 일정표 작업본에서 그 `slotId`를 가진 항목의 시작 시각이고(`timeFromSchedule: true`), 없으면 기본 시각(아침 `08:00`, 점심 `12:00`, 저녁 `18:00`, 집회 `19:30`)이다. 시각의 출처는 일정표 하나다(DEC-090 §3): 설정을 저장하면 칸마다 항목이 저절로 생기므로([식사·집회 칸](#식사집회-칸)) 보통 `timeFromSchedule: true`이고, 운영자가 일정표에서 저녁을 `18:30`으로 고치면 여기도 `18:30`이다. `false`(기본 시각)는 운영자가 그 칸의 항목을 지웠거나 연결을 끊었을 때다. 응답 모양은 같다. 행사 시간대(`timeZone`, 기본 Asia/Seoul, DEC-131) 기준이다. 칸은 시작 1시간 뒤에 `passed: true`가 된다. 지나지 않은 첫 칸(집회 포함)이 지금 칸이고, `nextSlotId`는 지금 칸이거나 그 뒤인 첫 식사 칸이다. 모두 지났으면 `null`이다. `asOf`는 서버가 계산한 시각이다.
 - **칸의 숫자:** 그 칸에 참석하는 사람(`planned`)을 나눈다. 도착했으면 `arrived`. 안 왔고 그 칸의 도착 예정 칸(그 칸을 포함하는 연속 참석 칸 묶음의 첫 칸, `ArrivalSlots.dueSlot`)이 지금 칸이거나 그 뒤면 `coming`, 이미 지났으면 `missing`. `reflected` = `arrived` + `coming`(도착 반영 식수), `planned` = `arrived` + `coming` + `missing`이다.
 - **떠남 (#964, DEC-117 §7, 2026-12-10 사용자 결정).** 도착한 사람에게 [떠남](#떠남) 기록이 있으면, **떠남 기록 시각 이후에 시작하는 칸**(시작 시각 ≥ 떠남 시각, 시작 시각은 위와 같이 일정표 작업본 또는 기본 시각)에서 그 사람을 `arrived`에서 뺀다. `planned`는 그대로(신청 기준)라서 그 칸은 `planned` = `arrived` + `coming` + `missing` + (떠난 사람)이다. 떠난 사람 수는 따로 주지 않는다(화면에 새 숫자 없음). 떠남을 취소하면 다시 `arrived`에 든다. 체크인 명단의 도착 상태(`arrival`)는 바뀌지 않는다(떠난 사람은 `ARRIVED`).
 - **`unknown`:** 참석 칸을 모르는 신청(답 없음·꺼진 질문·거꾸로 된 범위). 어느 칸에도 세지 않는다(신청 집계 `meals.unanswered`와 같은 수). `arrived`는 그중 도착한 수다.

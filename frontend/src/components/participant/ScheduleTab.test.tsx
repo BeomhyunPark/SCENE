@@ -199,3 +199,36 @@ describe("지금·다음 card (C5)", () => {
     expect(await within(card).findByText("일정이 모두 끝났어요.")).toBeInTheDocument();
   });
 });
+
+describe("participant schedule abroad (DEC-131)", () => {
+  // 2027-01-22T05:30:12Z is 12:30 on day 1 in Phnom Penh, 14:30 in Seoul.
+  const local = (title: string, startTime: string, endTime: string) =>
+    item({ title, startTime, endTime, startsAt: `2027-01-22T${startTime}:00+07:00`, endsAt: `2027-01-22T${endTime}:00+07:00` });
+
+  it("reads now in the event's zone and tags the times 현지 시각", async () => {
+    server.use(
+      http.get("/api/v1/participant/schedule", () =>
+        HttpResponse.json(
+          schedule({
+            timeZone: "Asia/Phnom_Penh",
+            items: [local("점심", "12:00", "13:00"), local("레크리에이션", "14:00", "15:00")],
+            removedItems: [],
+          }),
+        ),
+      ),
+      ...signedIn(),
+    );
+    openApp(`/participate/${EVENT}/schedule`);
+    const list = await screen.findByRole("list", { name: "1월 22일 (금)" });
+    const rows = within(list).getAllByRole("listitem").filter((row) => row.parentElement === list);
+    expect(rows.map((row) => row.querySelector(".participant-schedule__title")?.textContent)).toEqual(["점심지금", "레크리에이션다음"]);
+    expect(screen.getByText("현지 시각")).toBeInTheDocument();
+  });
+
+  it("shows no tag for an event in Seoul", async () => {
+    server.use(http.get("/api/v1/participant/schedule", () => HttpResponse.json(schedule())), ...signedIn());
+    openApp(`/participate/${EVENT}/schedule`);
+    await screen.findByRole("list", { name: "1월 22일 (금)" });
+    expect(screen.queryByText("현지 시각")).not.toBeInTheDocument();
+  });
+});
