@@ -354,7 +354,8 @@ class PrivacyCleanupHttpIT {
         who + " " + memo,
         fx.ownerId,
         now);
-    // Survey answer (DEC-116), departure (DEC-117) and ride placement (DEC-118).
+    // Survey answer (DEC-116), departure (DEC-117) with who picked the person up (DEC-133) and ride
+    // placement (DEC-118).
     jdbc.update(
         """
         INSERT INTO event_survey_responses (id, space_id, event_id, participant_id, answers,
@@ -372,20 +373,22 @@ class PrivacyCleanupHttpIT {
     jdbc.update(
         """
         INSERT INTO departures (id, space_id, event_id, participant_id, status, method,
-                                departed_at, departed_by)
-        VALUES (?, ?, ?, ?, 'DEPARTED', 'MANUAL', ?, ?)
+                                departed_at, departed_by, picked_up_by)
+        VALUES (?, ?, ?, ?, 'DEPARTED', 'MANUAL', ?, ?, ?)
         """,
         departureId,
         fx.spaceId,
         fx.eventId,
         participantId,
         now,
-        fx.ownerId);
+        fx.ownerId,
+        who + " 엄마");
     jdbc.update(
         """
         INSERT INTO departure_logs (id, space_id, event_id, departure_id, participant_id, action,
-                                    method, actor_user_id, idempotency_key, created_at)
-        VALUES (?, ?, ?, ?, ?, 'DEPARTED', 'MANUAL', ?, ?, ?)
+                                    method, actor_user_id, idempotency_key, created_at,
+                                    picked_up_by)
+        VALUES (?, ?, ?, ?, ?, 'DEPARTED', 'MANUAL', ?, ?, ?, ?)
         """,
         UUID.randomUUID(),
         fx.spaceId,
@@ -394,7 +397,8 @@ class PrivacyCleanupHttpIT {
         participantId,
         fx.ownerId,
         "dep-" + participantId,
-        now);
+        now,
+        who + " 엄마");
     jdbc.update(
         """
         INSERT INTO ride_assignments (space_id, event_id, participant_id, ride_id, updated_by,

@@ -23,12 +23,15 @@ import tools.jackson.databind.json.JsonMapper;
  * 403 → 400 → 409 state → 404 target → same key → 409 eligibility → result. Only a person with a
  * SUBMITTED application whose arrival is checked in now can leave ({@code reason: NOT_CHECKED_IN}
  * otherwise). A repeat is {@code ALREADY_DEPARTED}, a repeat cancel {@code ALREADY_CANCELLED}. Each
- * write adds a history row and an audit row in the same transaction.
+ * write adds a history row and an audit row in the same transaction. A record may carry {@code
+ * pickedUpBy} (데려간 사람, #1229, DEC-133): free text up to {@link #PICKED_UP_BY_MAX} characters, for
+ * any event type (DEC-003). It is stored on the row and its history, never in the audit detail.
  */
 @Service
 public class DepartureService {
 
   static final String NOT_CHECKED_IN = "NOT_CHECKED_IN";
+  public static final int PICKED_UP_BY_MAX = 50;
 
   private final EventAccessGate gate;
   private final EventRepository events;
@@ -63,6 +66,7 @@ public class DepartureService {
     }
     String key = CheckInService.requiredKey(idempotencyKey);
     CheckInService.Request request = CheckInService.checkInRequest(body);
+    String pickedUpBy = optionalPickedUpBy(body);
     UUID spaceId = opened.location().spaceId();
     checkIns.requireWritable(events.getForUpdate(spaceId, eventId));
 
@@ -101,10 +105,18 @@ public class DepartureService {
     if (existing == null) {
       departureId = UUID.randomUUID();
       departures.insertDeparted(
-          spaceId, eventId, departureId, target.participantId(), request.method(), actorId, now);
+          spaceId,
+          eventId,
+          departureId,
+          target.participantId(),
+          request.method(),
+          pickedUpBy,
+          actorId,
+          now);
     } else {
       departureId = existing.departureId();
-      if (!departures.markDeparted(spaceId, eventId, departureId, request.method(), actorId, now)) {
+      if (!departures.markDeparted(
+          spaceId, eventId, departureId, request.method(), pickedUpBy, actorId, now)) {
         throw new IllegalStateException("locked departure row changed");
       }
     }
@@ -115,6 +127,7 @@ public class DepartureService {
         target.participantId(),
         Departure.DEPARTED,
         request.method(),
+        pickedUpBy,
         null,
         key,
         actorId,
@@ -210,6 +223,7 @@ public class DepartureService {
         row.participantId(),
         Departure.CANCELLED,
         null,
+        null,
         reason,
         key,
         actorId,
@@ -224,6 +238,25 @@ public class DepartureService {
         null,
         reason,
         now);
+  }
+
+  /**
+   * 데려간 사람 (#1229): absent, null or blank is none; otherwise a string of at most {@link
+   * #PICKED_UP_BY_MAX} characters after trimming ({@code 400} field {@code pickedUpBy}).
+   */
+  static String optionalPickedUpBy(JsonNode body) {
+    JsonNode node = body == null || !body.isObject() ? null : body.get("pickedUpBy");
+    if (node == null || node.isNull()) {
+      return null;
+    }
+    if (!node.isString()) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "pickedUpBy"));
+    }
+    String value = node.asString().strip();
+    if (value.codePointCount(0, value.length()) > PICKED_UP_BY_MAX) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "pickedUpBy"));
+    }
+    return value.isEmpty() ? null : value;
   }
 
   private Departure current(UUID spaceId, UUID eventId, UUID departureId) {

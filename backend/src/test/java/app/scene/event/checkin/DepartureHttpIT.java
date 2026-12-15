@@ -106,7 +106,14 @@ class DepartureHttpIT {
     JsonNode due = item(all, mir).get("departure");
     assertThat(due.propertyNames())
         .containsExactly(
-            "status", "slot", "departureId", "method", "departedAt", "departedByDisplayName");
+            "status",
+            "slot",
+            "departureId",
+            "method",
+            "departedAt",
+            "departedByDisplayName",
+            "pickedUpBy");
+    assertThat(due.get("pickedUpBy").isNull()).isTrue();
     assertThat(due.get("status").asString()).isEqualTo("DUE");
     assertThat(due.get("slot").get("slotId").asString()).isEqualTo("opt_d1_worship");
     assertThat(item(all, dasom).get("departure").get("status").asString()).isEqualTo("LEAVING");
@@ -281,6 +288,98 @@ class DepartureHttpIT {
     throw new AssertionError("no slot " + id);
   }
 
+  /**
+   * 데려간 사람 (#1229, DEC-133): an optional {@code pickedUpBy} on the manual and QR record, trimmed,
+   * blank as none, at most 50 characters. The roster and the record return it, the history keeps it
+   * on the DEPARTED row only, a cancel keeps it on the row and a new record replaces it. The audit
+   * detail never holds it.
+   */
+  @Test
+  void theDeskRecordsWhoPickedTheChildUp() throws Exception {
+    Held event = openEvent("Pickup owner", LocalDate.now(ZoneId.of("Asia/Seoul")));
+    Form form = setupForm(event);
+    String garam = form.submit("가람", 1, values("ATTENDANCE", opt("opt_full")));
+    String mir = form.submit("미르", 2, values("ATTENDANCE", opt("opt_full")));
+    String dasom = form.submit("다솜", 3, values("ATTENDANCE", opt("opt_full")));
+    checkIn(event, garam);
+    checkIn(event, mir);
+    checkIn(event, dasom);
+
+    // Format: not a string, or over 50 characters after trimming. Nothing is recorded.
+    problem(depart(event, withPickup(manual(garam), "1"), "p-x1"), 400, "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("pickedUpBy"));
+    problem(
+            depart(event, withPickup(manual(garam), "\"" + "가".repeat(51) + "\""), "p-x2"),
+            400,
+            "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("pickedUpBy"));
+    assertThat(logs(event)).isZero();
+
+    // Manual, trimmed; exactly 50 characters is fine for another person.
+    JsonNode first =
+        json.readTree(ok(depart(event, withPickup(manual(garam), "\"  엄마 \""), "p-1")));
+    assertThat(first.get("departure").get("pickedUpBy").asString()).isEqualTo("엄마");
+    String departureId = first.get("departure").get("departureId").asString();
+    JsonNode longest =
+        json.readTree(
+            ok(depart(event, withPickup(manual(dasom), "\"" + "가".repeat(50) + "\""), "p-long")));
+    assertThat(longest.get("departure").get("pickedUpBy").asString()).hasSize(50);
+
+    // QR with a name; blank and null are none.
+    String code = codes.issue(event.eventId, UUID.fromString(mir)).orElseThrow();
+    JsonNode byQr = json.readTree(ok(depart(event, withPickup(qr(code), "\"할머니 김영희\""), "p-2")));
+    assertThat(byQr.get("departure").get("method").asString()).isEqualTo("QR");
+    assertThat(byQr.get("departure").get("pickedUpBy").asString()).isEqualTo("할머니 김영희");
+
+    // The roster says it on the DEPARTED item.
+    JsonNode roster = roster(event, "");
+    assertThat(item(roster, garam).get("departure").get("pickedUpBy").asString()).isEqualTo("엄마");
+    assertThat(item(roster, mir).get("departure").get("pickedUpBy").asString())
+        .isEqualTo("할머니 김영희");
+
+    // A repeat keeps the first record's value.
+    JsonNode again = json.readTree(ok(depart(event, withPickup(manual(garam), "\"아빠\""), "p-3")));
+    assertThat(again.get("result").asString()).isEqualTo("ALREADY_DEPARTED");
+    assertThat(again.get("departure").get("pickedUpBy").asString()).isEqualTo("엄마");
+
+    // Cancel keeps the row's value; a new record replaces it (none here).
+    JsonNode cancelled = json.readTree(ok(cancelDeparture(event, departureId, "p-c1", "{}")));
+    assertThat(cancelled.get("departure").get("status").asString()).isEqualTo("CANCELLED");
+    assertThat(cancelled.get("departure").get("pickedUpBy").asString()).isEqualTo("엄마");
+    JsonNode back = json.readTree(ok(depart(event, withPickup(manual(garam), "\"  \""), "p-4")));
+    assertThat(back.get("departure").get("pickedUpBy").isNull()).isTrue();
+    ok(cancelDeparture(event, departureId, "p-c2", "{}"));
+    JsonNode third = json.readTree(ok(depart(event, withPickup(manual(garam), "null"), "p-5")));
+    assertThat(third.get("departure").get("pickedUpBy").isNull()).isTrue();
+    ok(cancelDeparture(event, departureId, "p-c3", "{}"));
+    JsonNode fourth = json.readTree(ok(depart(event, withPickup(manual(garam), "\"아빠\""), "p-6")));
+    assertThat(fourth.get("departure").get("pickedUpBy").asString()).isEqualTo("아빠");
+
+    // The history: the value on each DEPARTED row, none on CANCELLED.
+    assertThat(
+            jdbc.queryForList(
+                "SELECT action || ':' || coalesce(picked_up_by, '-') FROM departure_logs"
+                    + " WHERE participant_id = ? ORDER BY seq",
+                String.class,
+                UUID.fromString(garam)))
+        .containsExactly(
+            "DEPARTED:엄마",
+            "CANCELLED:-",
+            "DEPARTED:-",
+            "CANCELLED:-",
+            "DEPARTED:-",
+            "CANCELLED:-",
+            "DEPARTED:아빠");
+    // The audit trail survives the privacy cleanup, so it never holds the name.
+    assertThat(
+            jdbc.queryForList(
+                "SELECT detail::text FROM audit_logs WHERE event_id = ? AND action LIKE"
+                    + " 'DEPARTURE_%'",
+                String.class, event.eventId))
+        .isNotEmpty()
+        .noneMatch(detail -> detail.contains("엄마") || detail.contains("김영희"));
+  }
+
   @Test
   void outsideTheEventDaysAndWithoutThePermissionNothingIsRecorded() throws Exception {
     Held event = openEvent("Closed owner", LocalDate.now(ZoneId.of("Asia/Seoul")));
@@ -332,6 +431,11 @@ class DepartureHttpIT {
 
   private static String manual(String participantId) {
     return "{\"mode\":\"MANUAL\",\"participantId\":\"" + participantId + "\"}";
+  }
+
+  /** Adds {@code "pickedUpBy": <valueJson>} to a body. */
+  private static String withPickup(String body, String valueJson) {
+    return body.substring(0, body.length() - 1) + ",\"pickedUpBy\":" + valueJson + "}";
   }
 
   private static String qr(String code) {

@@ -3,6 +3,7 @@ import { isCheckInQr, type CheckInResult, type DepartureResult } from "../api/ch
 import { deskRoomText } from "../api/deskRoom";
 import { isApiError } from "../api/errors";
 import { Button } from "./Button";
+import { PickupInput } from "./FieldPickup";
 import { participantLabel } from "./participantLabel";
 import { CameraError, startQrCamera, type CameraFailure } from "./qrCamera";
 import { isEventBlocked, type ActionDelivery, type CheckInAction } from "./useCheckInQueue";
@@ -25,7 +26,7 @@ const SUCCESS_VIBRATE_MS = 60;
 type Outcome =
   | { kind: "checked-in"; result: CheckInResult; already?: boolean }
   | { kind: "departed"; result: DepartureResult; already?: boolean }
-  | { kind: "offline"; code: string }
+  | { kind: "offline"; code: string; pickedUpBy?: string }
   | { kind: "not-scene" | "not-event" | "withdrawn" | "not-arrived" | "forbidden" | "unconfirmed" | "failed" };
 
 type CameraState = "starting" | "live" | CameraFailure;
@@ -41,6 +42,7 @@ type CameraState = "starting" | "live" | CameraFailure;
  */
 export function FieldScan({
   mode = "arrival",
+  pickup = false,
   submit,
   groupOf,
   onClose,
@@ -53,6 +55,11 @@ export function FieldScan({
    * so a read in flight never lands on the other point.
    */
   mode?: DeskMode;
+  /**
+   * 데려간 사람 (#1229, DEC-133) on a 성경학교·캠프 떠남 scan: typed before the QR is shown, sent with the next
+   * read and cleared once a departure is recorded.
+   */
+  pickup?: boolean;
   /** The page's useCheckInQueue; it also reloads the summary and roster after an answer. */
   submit: (action: CheckInAction) => Promise<ActionDelivery>;
   /** Published group name (#288): a name, null for "조 없음"; absent before the first publish. */
@@ -69,12 +76,13 @@ export function FieldScan({
   const [attempt, setAttempt] = useState(0);
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [pickedUpBy, setPickedUpBy] = useState("");
   const busy = useRef(false);
   /** The last QR handled and until when the same value is ignored. */
   const last = useRef<{ code: string; until: number; participantId?: string } | null>(null);
   const mounted = useRef(true);
   const handler = useRef<(code: string) => void>(() => {});
-  const answer = useRef<(delivery: ActionDelivery, code: string, shown: number) => void>(() => {});
+  const answer = useRef<(delivery: ActionDelivery, code: string, shown: number, sentPickup?: string) => void>(() => {});
   /** Counts reads and "다음 스캔", so a late answer does not replace what is on screen now. */
   const round = useRef(0);
 
@@ -86,12 +94,13 @@ export function FieldScan({
   }, []);
 
   /** Puts an answer for `code` on screen, unless "다음 스캔" or another read came since (`shown`). */
-  function show(delivery: ActionDelivery, code: string, shown: number) {
+  function show(delivery: ActionDelivery, code: string, shown: number, sentPickup?: string) {
     if (!mounted.current || shown !== round.current) return;
     if (delivery.kind === "done" && mode === "departure") {
       const result = delivery.value as DepartureResult;
       last.current = { code, until: Date.now() + SUCCESS_REPEAT_MS, participantId: result.participant.participantId };
       navigator.vibrate?.(SUCCESS_VIBRATE_MS);
+      if (result.result === "DEPARTED") setPickedUpBy("");
       setOutcome({ kind: "departed", result, already: result.result === "ALREADY_DEPARTED" });
       return;
     }
@@ -111,7 +120,7 @@ export function FieldScan({
     // A rescan of the same QR is the way forward after these, so it is not held back.
     last.current =
       kind === "unconfirmed" || kind === "offline" || kind === "failed" ? null : { code, until: Date.now() + REPEAT_MS };
-    setOutcome(kind === "offline" ? { kind, code } : { kind });
+    setOutcome(kind === "offline" ? { kind, code, pickedUpBy: sentPickup } : { kind });
   }
 
   useEffect(() => {
@@ -128,10 +137,11 @@ export function FieldScan({
       }
       setSending(true);
       const shown = ++round.current;
-      void submit(scanAction(mode, code)).then((delivery) => {
+      const sentPickup = pickup ? pickedUpBy.trim() || undefined : undefined;
+      void submit(scanAction(mode, code, sentPickup)).then((delivery) => {
         if (!mounted.current) return;
         setSending(false);
-        show(delivery, code, shown);
+        show(delivery, code, shown, sentPickup);
       });
     };
   });
@@ -144,15 +154,18 @@ export function FieldScan({
   // An offline read is resent by the page's queue when the connection returns (#704). Asking the queue
   // for the same QR joins that resend rather than sending again, and its answer replaces "오프라인이에요".
   const offlineCode = outcome?.kind === "offline" ? outcome.code : null;
+  const offlinePickup = outcome?.kind === "offline" ? outcome.pickedUpBy : undefined;
   useEffect(() => {
     if (!offlineCode) return;
     const shown = round.current;
     const onOnline = () => {
-      void submit(scanAction(mode, offlineCode)).then((delivery) => answer.current(delivery, offlineCode, shown));
+      void submit(scanAction(mode, offlineCode, offlinePickup)).then((delivery) =>
+        answer.current(delivery, offlineCode, shown, offlinePickup),
+      );
     };
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
-  }, [offlineCode, submit, mode]);
+  }, [offlineCode, offlinePickup, submit, mode]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -200,6 +213,8 @@ export function FieldScan({
           스캔 닫기
         </Button>
       </div>
+
+      {pickup ? <PickupInput value={pickedUpBy} onChange={setPickedUpBy} /> : null}
 
       {failed ? (
         <div className="event-field__scan-error" role="alert">
@@ -282,6 +297,11 @@ function ScanOutcome({
         <>
           <p className="event-field__scan-name">{participantLabel(leaver.participant)}</p>
           {outcome.kind === "departed" && outcome.already ? <p className="event-field__scan-already">이미 떠남</p> : null}
+          {leaver.departure.pickedUpBy ? (
+            <p className="event-field__scan-group">
+              <span className="event-field__scan-group-label">데려간 사람</span> {leaver.departure.pickedUpBy}
+            </p>
+          ) : null}
           {groupOf ? (
             <p className="event-field__scan-group">
               <span className="event-field__scan-group-label">조</span> {groupOf(leaver.participant.participantId) ?? "없음"}
@@ -384,6 +404,6 @@ function failureKind(
   return "failed";
 }
 
-function scanAction(mode: DeskMode, code: string): CheckInAction {
-  return mode === "departure" ? { kind: "depart", mode: "QR", code } : { kind: "check-in", mode: "QR", code };
+function scanAction(mode: DeskMode, code: string, pickedUpBy?: string): CheckInAction {
+  return mode === "departure" ? { kind: "depart", mode: "QR", code, pickedUpBy } : { kind: "check-in", mode: "QR", code };
 }

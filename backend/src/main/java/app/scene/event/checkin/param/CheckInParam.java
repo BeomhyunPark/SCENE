@@ -17,6 +17,7 @@ public final class CheckInParam {
   private UUID actorUserId;
   private Instant at;
   private String reason;
+  private String pickedUpBy;
   private String idempotencyKey;
   private String q;
   private boolean phoneSearch;
@@ -61,6 +62,12 @@ public final class CheckInParam {
 
   public CheckInParam reason(String value) {
     this.reason = value;
+    return this;
+  }
+
+  /** 데려간 사람 of a departure (#1229); null otherwise. */
+  public CheckInParam pickedUpBy(String value) {
+    this.pickedUpBy = value;
     return this;
   }
 
@@ -119,6 +126,10 @@ public final class CheckInParam {
 
   public String getReason() {
     return reason;
+  }
+
+  public String getPickedUpBy() {
+    return pickedUpBy;
   }
 
   public String getIdempotencyKey() {

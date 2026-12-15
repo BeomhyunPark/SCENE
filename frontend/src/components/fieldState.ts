@@ -1,4 +1,5 @@
 import type { CheckInSummary, RosterArrival, RosterItem } from "../api/checkIns";
+import type { EventType } from "../api/events";
 
 /**
  * 현장 운영 says one of three words for a person (user decision 2026-11-26, DEC-089 Follow-up 현장 운영):
@@ -10,6 +11,14 @@ export type FieldState = "arrived" | "absent" | "expected";
 
 /** Which check point the desk is on (#964, DEC-117): the arrival, or 떠남. */
 export type DeskMode = "arrival" | "departure";
+
+/**
+ * 데려간 사람 (#1229, DEC-133): the 떠남 desk asks who took the person home on 성경학교·캠프, where a
+ * guardian picks a child up. The server takes the value on any event (DEC-003); only the screen asks by type.
+ */
+export function asksPickup(type: EventType | null | undefined): boolean {
+  return type === "BIBLE_SCHOOL" || type === "CAMP";
+}
 
 export function fieldState(item: RosterItem): FieldState {
   return arrivalState(item.checkIn?.status === "CHECKED_IN", item.arrival);
