@@ -12,10 +12,11 @@ final class PrivacyCleanupTables {
 
   /**
    * Every row of the event is deleted, children before parents so no foreign key blocks a delete.
-   * These hold a person: name, phone, PIN, answers, memos, check-ins and departures, group, room
-   * and ride placement, fee payments, the pairs kept apart in groups, and the published rosters
-   * that name them, survey responses, per-person logs and notifications, sessions and push
-   * subscriptions, and the roster sheet whose cells operators typed per person.
+   * These hold a person: name, phone, PIN, answers, memos, check-ins and departures (with who
+   * picked a child up, #1229), group, room and ride placement, fee payments, the pairs kept apart
+   * in groups, and the published rosters that name them, survey responses, per-person logs and
+   * notifications, sessions and push subscriptions, and the roster sheet whose cells operators
+   * typed per person.
    */
   static final List<String> CLEARED =
       List.of(

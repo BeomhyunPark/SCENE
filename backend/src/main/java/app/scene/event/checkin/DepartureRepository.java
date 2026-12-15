@@ -49,6 +49,7 @@ public class DepartureRepository {
       UUID departureId,
       UUID participantId,
       String method,
+      String pickedUpBy,
       UUID actorId,
       Instant at) {
     departures.insertDeparture(
@@ -56,16 +57,26 @@ public class DepartureRepository {
             .checkIn(departureId)
             .participant(participantId)
             .method(method)
+            .pickedUpBy(pickedUpBy)
             .actor(actorId, at));
   }
 
-  /** Returns false when the row is not CANCELLED. */
+  /**
+   * Returns false when the row is not CANCELLED. {@code pickedUpBy} replaces the cancelled value.
+   */
   public boolean markDeparted(
-      UUID spaceId, UUID eventId, UUID departureId, String method, UUID actorId, Instant at) {
+      UUID spaceId,
+      UUID eventId,
+      UUID departureId,
+      String method,
+      String pickedUpBy,
+      UUID actorId,
+      Instant at) {
     return departures.updateDeparted(
             CheckInParam.of(spaceId, eventId)
                 .checkIn(departureId)
                 .method(method)
+                .pickedUpBy(pickedUpBy)
                 .actor(actorId, at))
         == 1;
   }
@@ -88,6 +99,7 @@ public class DepartureRepository {
       UUID participantId,
       String action,
       String method,
+      String pickedUpBy,
       String reason,
       String idempotencyKey,
       UUID actorId,
@@ -98,6 +110,7 @@ public class DepartureRepository {
             .checkIn(departureId)
             .participant(participantId)
             .method(method)
+            .pickedUpBy(pickedUpBy)
             .reason(reason)
             .idempotencyKey(idempotencyKey)
             .actor(actorId, at));

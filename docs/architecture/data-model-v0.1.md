@@ -13,7 +13,7 @@
 | Application | `forms`, `fields`, `applications`, `answers`, `participant_access` | 제출 원본·revision, 참가자 접근키. 운영 상태 저장소 아님 |
 | Finance | Fee, Payment (`fees`, `payments`) | 부과와 실제 금전 흐름 구분. (2026-12-15 DEC-132: 지금은 입금 확인 상태만 `event_fee_settings`·`event_fee_payments`에 둔다. [아래 절](#2026-12-15-회비와-입금-확인-1228-dec-132)) |
 | Assignment | `groups`, `group_members`, `group_leaders`, `rooms`, `room_members`, `rides`, `ride_members` | 각 업무가 배정 상태 직접 소유. 범용 `assignments` 테이블 없음 |
-| Field | Check-in (`checkins`, `checkin_logs`) | current state와 history 분리 |
+| Field | Check-in (`checkins`, `checkin_logs`), 떠남 (`departures`, `departure_logs`, 2026-12-10 DEC-117) | current state와 history 분리. 떠남의 데려간 사람은 두 표의 `picked_up_by`(자유 글자 50자, 2026-12-15 DEC-133 V68)이고 Child Domain의 Guardian 표와 잇지 않는다 |
 | Mission | Partner, Flight, Flight Member (`partners`, `flights`, `flight_members`) | v0.1 범위 한정 |
 | Child | Guardian, Guardian Link, Class, Class Member, Class Staff (`guardians`, `guardian_links`, `classes`, `class_members`, `class_staff`) | Guardian은 User와 구분, Class는 Retreat Group과 구분 |
 | Security / Operations | `privacy_logs`, `audit_logs` | 인증·권한 정책과 개인정보 조회·변경 기록. Session 저장 구조는 OPEN |

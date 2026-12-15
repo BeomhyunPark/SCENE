@@ -38,7 +38,8 @@ import { useFieldRefresh } from "./fieldRefresh";
 import { buildGroupStats, pendingFor, publishedGroupNames } from "./fieldGroupStats";
 import { FieldGroups } from "./FieldGroups";
 import { deskRoomText, roomNoticeSuffix } from "../api/deskRoom";
-import { checkInRecord, departureRecord } from "./fieldCheckInRecord";
+import { checkInRecord, departureWhen } from "./fieldCheckInRecord";
+import { PickupDialog } from "./FieldPickup";
 import { FieldRosterRow, RowAction, StatusChip } from "./FieldRosterRow";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt, readAtLabel } from "./eventFormat";
@@ -57,6 +58,7 @@ import { monthDay } from "./taskMonth";
 import { useWideField } from "./useWideField";
 import "./EventField.css";
 import {
+  asksPickup,
   expectedWhen,
   FIELD_STATE_LABELS,
   fieldCounts,
@@ -113,6 +115,9 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [mode, setMode] = useState<DeskMode>("arrival");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [cancelling, setCancelling] = useState<RosterItem | null>(null);
+  /** 떠남 on 성경학교·캠프 (#1229, DEC-133): the person whose 데려간 사람 is being asked. */
+  const [picking, setPicking] = useState<RosterItem | null>(null);
+  const pickup = asksPickup(event.eventType);
   const [scanning, setScanning] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -234,11 +239,17 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   /** The last check-in cancelled here; the scanner frees that participant's QR (#792). */
   const [cancelledNow, setCancelledNow] = useState<{ participantId: string; seq: number } | null>(null);
 
-  function checkIn(item: RosterItem) {
+  /** `pickedUpBy` is the dialog's answer; without it a 성경학교·캠프 departure asks first (#1229). */
+  function checkIn(item: RosterItem, pickedUpBy?: string) {
+    if (mode === "departure" && pickup && pickedUpBy === undefined) {
+      setPicking(item);
+      return;
+    }
+    const name = participantLabel(item);
     const action: CheckInAction =
       mode === "departure"
-        ? { kind: "depart", mode: "MANUAL", participantId: item.participantId, name: participantLabel(item) }
-        : { kind: "check-in", mode: "MANUAL", participantId: item.participantId, name: participantLabel(item) };
+        ? { kind: "depart", mode: "MANUAL", participantId: item.participantId, name, pickedUpBy: pickedUpBy || undefined }
+        : { kind: "check-in", mode: "MANUAL", participantId: item.participantId, name };
     setNotice(null);
     void queue.submit(action).then((delivery) => report(action, delivery));
   }
@@ -270,7 +281,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const { refreshNow, refreshing } = useFieldRefresh({
     online: queue.online,
     paused: queue.pending.some((request) => request.phase === "sending"),
-    rosterHeld: searchFocused || cancelling !== null || scanOpen,
+    rosterHeld: searchFocused || cancelling !== null || picking !== null || scanOpen,
     readSummary: () => pollQuery(summary),
     readRoster: () => {
       if (groupsReadable) return pollQuery(rosterAll);
@@ -301,6 +312,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     <FieldScan
       key={mode}
       mode={mode}
+      pickup={mode === "departure" && pickup}
       submit={queue.submit}
       cancelled={cancelledNow}
       groupOf={groupNames ? (participantId) => groupNames.get(participantId) ?? null : undefined}
@@ -522,7 +534,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 pendingByTarget={pendingByTarget}
                 disabled={Boolean(blocked)}
                 mode={mode}
-                onCheckIn={checkIn}
+                onCheckIn={(item) => checkIn(item)}
                 onCancel={setCancelling}
                 onRetry={retry}
                 selectedId={selected?.participantId ?? null}
@@ -580,6 +592,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                     mode={mode}
                     disabled={Boolean(blocked)}
                     onCheckIn={() => checkIn(selected)}
+                    pickup={pickup}
                     onCancel={() => setCancelling(selected)}
                     onRetry={() => selectedRequest && retry(selectedRequest)}
                   />
@@ -600,6 +613,16 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           onConfirm={(reason) => cancel(cancelling, reason)}
         />
       ) : null}
+      {picking ? (
+        <PickupDialog
+          item={picking}
+          onClose={() => setPicking(null)}
+          onConfirm={(pickedUpBy) => {
+            setPicking(null);
+            checkIn(picking, pickedUpBy);
+          }}
+        />
+      ) : null}
     </OperatorShell>
   );
 }
@@ -618,8 +641,11 @@ function SelectedDetail({
   onCheckIn,
   onCancel,
   onRetry,
+  pickup,
 }: {
   item: RosterItem;
+  /** 성경학교·캠프 (#1229): the 데려간 사람 row shows, empty as "–" once the person has left. */
+  pickup: boolean;
   /** Published group name, or null before the first publish. */
   group: string | null;
   request: PendingRequest | undefined;
@@ -634,7 +660,8 @@ function SelectedDetail({
   const done = item.checkIn?.status === "CHECKED_IN";
   const label = participantLabel(item);
   const record = checkInRecord(item);
-  const left = departureRecord(item);
+  const left = departureWhen(item);
+  const pickedUpBy = item.departure?.status === "DEPARTED" ? item.departure.pickedUpBy : null;
   const when = mode === "departure" ? leavingWhen(item) : expectedWhen(item);
   // Same value as the roster row's room line (G5 #460); nothing before the room publication (#703).
   const roomText = deskRoomText(item.room, item.lodging);
@@ -676,7 +703,13 @@ function SelectedDetail({
         {left ? (
           <div className="event-field__detail-field">
             <dt>떠남</dt>
-            <dd>{left.replace(/^떠남 /, "")}</dd>
+            <dd>{left}</dd>
+          </div>
+        ) : null}
+        {left && (pickedUpBy || pickup) ? (
+          <div className="event-field__detail-field">
+            <dt>데려간 사람</dt>
+            <dd>{pickedUpBy ?? "–"}</dd>
           </div>
         ) : null}
       </dl>

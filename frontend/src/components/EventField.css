@@ -611,6 +611,38 @@ button.event-field__row-main {
   resize: vertical;
 }
 
+/* 데려간 사람 (#1229): the 떠남 dialog and the 떠남 QR scan on 성경학교·캠프. Same field as the cancel reason. */
+.event-field__pickup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.event-field__pickup-label {
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+}
+
+.event-field__pickup-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  font-size: 16px;
+}
+
+.event-field__pickup-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
 /* QR 스캔 (#286). The name is the largest text so the operator can check the person. */
 .event-field__scan {
   display: flex;
