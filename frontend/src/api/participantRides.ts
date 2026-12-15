@@ -10,15 +10,27 @@ import { ApiError } from "./errors";
 export type ParticipantRideStatus = "NOT_ELIGIBLE" | "NOT_PUBLISHED" | "UNASSIGNED" | "ASSIGNED";
 
 export type MyRide = {
+  leg: "OUTBOUND" | "RETURN";
+  kind: "VEHICLE" | "FLIGHT";
+  /** 편명 for a flight. */
   name: string;
+  /** 출발 공항 for a flight. */
   meetingPoint: string | null;
   /** `YYYY-MM-DD`, or null when the vehicle or the event has no day. */
   departureDate: string | null;
   /** `HH:mm`, or null. */
   departureTime: string | null;
+  /** Flights only (DEC-134): 도착 공항 and its local date and time, as on the ticket. */
+  arrivalPoint: string | null;
+  arrivalDate: string | null;
+  arrivalTime: string | null;
 };
 
-export type ParticipantRides = { status: ParticipantRideStatus; publishedAt: string | null; myRide: MyRide | null };
+/**
+ * `myRides` are the person's rides of every lane in trip order (DEC-134; bus to the airport, flight out, flight back);
+ * `myRide` is the first. A server from before DEC-134 sends only `myRide`.
+ */
+export type ParticipantRides = { status: ParticipantRideStatus; publishedAt: string | null; myRide: MyRide | null; myRides: MyRide[] };
 
 export function getParticipantRides(signal?: AbortSignal, memberId?: string | null): Promise<ParticipantRides> {
   return apiRequest<unknown>(`/api/v1/participant/rides${memberQuery(memberId)}`, { signal }).then(parseParticipantRides);
@@ -28,19 +40,29 @@ export function parseParticipantRides(value: unknown): ParticipantRides {
   if (!isRecord(value)) throw new ApiError({ status: 200, code: "UNEXPECTED" });
   const status: ParticipantRideStatus =
     value.status === "NOT_ELIGIBLE" || value.status === "UNASSIGNED" || value.status === "ASSIGNED" ? value.status : "NOT_PUBLISHED";
-  const ride = isRecord(value.myRide) && typeof value.myRide.name === "string" ? value.myRide : null;
+  const listed = Array.isArray(value.myRides) ? value.myRides.flatMap((item) => (isRecord(item) && typeof item.name === "string" ? [parseRide(item)] : [])) : [];
+  const single = isRecord(value.myRide) && typeof value.myRide.name === "string" ? parseRide(value.myRide) : null;
+  const rides = status === "ASSIGNED" ? (listed.length > 0 ? listed : single ? [single] : []) : [];
   return {
-    status: status === "ASSIGNED" && !ride ? "UNASSIGNED" : status,
+    status: status === "ASSIGNED" && rides.length === 0 ? "UNASSIGNED" : status,
     publishedAt: text(value.publishedAt),
-    myRide:
-      status === "ASSIGNED" && ride
-        ? {
-            name: ride.name as string,
-            meetingPoint: text(ride.meetingPoint),
-            departureDate: text(ride.departureDate),
-            departureTime: text(ride.departureTime),
-          }
-        : null,
+    myRide: rides[0] ?? null,
+    myRides: rides,
+  };
+}
+
+function parseRide(ride: Record<string, unknown>): MyRide {
+  const flight = ride.kind === "FLIGHT";
+  return {
+    leg: ride.leg === "RETURN" ? "RETURN" : "OUTBOUND",
+    kind: flight ? "FLIGHT" : "VEHICLE",
+    name: ride.name as string,
+    meetingPoint: text(ride.meetingPoint),
+    departureDate: text(ride.departureDate),
+    departureTime: text(ride.departureTime),
+    arrivalPoint: flight ? text(ride.arrivalPoint) : null,
+    arrivalDate: flight ? text(ride.arrivalDate) : null,
+    arrivalTime: flight ? text(ride.arrivalTime) : null,
   };
 }
 
@@ -48,11 +70,16 @@ const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 /** "1월 22일 (금) 07:30", "1월 22일 (금)", "07:30" or null — the same words as the publish notification. */
 export function departureText(ride: { departureDate: string | null; departureTime: string | null }): string | null {
-  const match = ride.departureDate ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(ride.departureDate) : null;
+  return dateTimeText(ride.departureDate, ride.departureTime);
+}
+
+/** The same words for any date and `HH:mm`. */
+export function dateTimeText(date: string | null, time: string | null): string | null {
+  const match = date ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(date) : null;
   const day = match
     ? `${Number(match[2])}월 ${Number(match[3])}일 (${WEEKDAYS[new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay()]})`
     : null;
-  const parts = [day, ride.departureTime].filter((part): part is string => Boolean(part));
+  const parts = [day, time].filter((part): part is string => Boolean(part));
   return parts.length > 0 ? parts.join(" ") : null;
 }
 

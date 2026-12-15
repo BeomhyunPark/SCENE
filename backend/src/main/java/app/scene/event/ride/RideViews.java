@@ -12,16 +12,21 @@ public final class RideViews {
   private RideViews() {}
 
   /**
-   * One vehicle of the working copy with its active rider count and warnings. The board, create and
-   * edit all answer with this shape. {@code departureTime} is {@code HH:mm}.
+   * One ride of the working copy (a vehicle or a flight, DEC-134) with its active rider count and
+   * warnings. The board, create and edit all answer with this shape. {@code departureTime} and
+   * {@code arrivalTime} are {@code HH:mm}; {@code arrival*} are null for a vehicle.
    */
   public record BoardRide(
       UUID rideId,
       String leg,
+      String kind,
       String name,
       String meetingPoint,
       Integer departureDay,
       String departureTime,
+      String arrivalPoint,
+      Integer arrivalDay,
+      String arrivalTime,
       Integer capacity,
       String driverNote,
       int sortOrder,
@@ -36,7 +41,11 @@ public final class RideViews {
     public static final String OVER_CAPACITY = "OVER_CAPACITY";
   }
 
-  /** {@code GET …/ride-board}. */
+  /**
+   * {@code GET …/ride-board[?leg=&kind=]}. {@code rides}, {@code participants[].rideId}, {@code
+   * withdrawn} are of the lane read ({@code leg}, {@code kind}); {@code publication} covers the
+   * whole board and {@code lanes} lists the lanes in use (DEC-134).
+   */
   public record Board(
       String eventStatus,
       long boardVersion,
@@ -46,7 +55,22 @@ public final class RideViews {
       List<Withdrawn> withdrawn,
       PublicationSummary publication,
       List<BoardGroup> groups,
-      List<BoardDay> days) {}
+      List<BoardDay> days,
+      String leg,
+      String kind,
+      List<BoardLane> lanes) {}
+
+  /**
+   * A lane in use: it has a ride, or it is the default lane of a board with no ride at all. Counts
+   * are of that lane: a vehicle lane counts people who want a ride, a flight lane everyone active.
+   */
+  public record BoardLane(
+      String leg,
+      String kind,
+      int rideCount,
+      long eligibleCount,
+      long assignedCount,
+      long unassignedCount) {}
 
   /** The answer of TRANSPORT_IN while its option is shown. */
   public record Transport(String optionId, String label) {}
@@ -77,7 +101,10 @@ public final class RideViews {
   /** An event day and its date, for picking the departure day. */
   public record BoardDay(int day, LocalDate date) {}
 
-  /** {@code publication} of the board. */
+  /**
+   * {@code publication} of the board. The counts add up the lanes in use, so a person on a bus and
+   * a flight counts twice in {@code assignedCount}; with only vehicles going there it is as before.
+   */
   public record PublicationSummary(
       Instant lastPublishedAt,
       String lastPublishedByDisplayName,

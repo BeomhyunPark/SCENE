@@ -7,16 +7,43 @@ import type { LifecycleStatus } from "./events";
  * one vehicle per person on the way there) and a publication participants see. The board is read with RIDE_WRITE or an
  * active space OWNER·ADMIN; every write needs RIDE_WRITE and a DRAFT or ACTIVE event. Capacity only warns; anyone
  * active can ride. `wantsRide` (단체 이동 차량, or no 이동 수단 question) decides who counts as 미배정.
+ *
+ * Flights (DEC-134) are rides of kind FLIGHT. The board has lanes (갈 때·올 때 × 차량·항공편), one ride per person and lane:
+ * the board read, assignments and order are of one lane; the publication covers all. Leaving the lane out is 갈 때 · 차량,
+ * the only lane before.
  */
+export type RideLeg = "OUTBOUND" | "RETURN";
+export type RideKind = "VEHICLE" | "FLIGHT";
+export type RideLane = { leg: RideLeg; kind: RideKind };
+export const DEFAULT_LANE: RideLane = { leg: "OUTBOUND", kind: "VEHICLE" };
+/** Trip order: bus to the airport, flight out, flight back, bus home. */
+export const LANE_ORDER: RideLane[] = [
+  DEFAULT_LANE,
+  { leg: "OUTBOUND", kind: "FLIGHT" },
+  { leg: "RETURN", kind: "FLIGHT" },
+  { leg: "RETURN", kind: "VEHICLE" },
+];
+export const sameLane = (a: RideLane, b: RideLane) => a.leg === b.leg && a.kind === b.kind;
+
+/** A lane in use with its own counts (a flight lane needs everyone active). */
+export type BoardLane = RideLane & { rideCount: number; eligibleCount: number; assignedCount: number; unassignedCount: number };
 export type RideWarning = { code: "OVER_CAPACITY"; count?: number; capacity?: number };
 
 export type Ride = {
   rideId: string;
+  leg: RideLeg;
+  kind: RideKind;
+  /** 편명 for a flight. */
   name: string;
+  /** 출발 공항 for a flight. */
   meetingPoint: string | null;
   departureDay: number | null;
   /** `HH:mm`. */
   departureTime: string | null;
+  /** Flights only: 도착 공항, its event day and local `HH:mm`. */
+  arrivalPoint: string | null;
+  arrivalDay: number | null;
+  arrivalTime: string | null;
   capacity: number | null;
   /** Operators only. */
   driverNote: string | null;
@@ -62,9 +89,18 @@ export type RideBoard = {
   publication: RidePublication;
   groups: { groupId: string; name: string; sortOrder: number }[];
   days: { day: number; date: string }[];
+  /** The lane read. */
+  lane: RideLane;
+  lanes: BoardLane[];
 };
 
 export type RideFields = {
+  /** Create only; a ride cannot move to another lane. */
+  leg?: RideLeg;
+  kind?: RideKind;
+  arrivalPoint?: string | null;
+  arrivalDay?: number | null;
+  arrivalTime?: string | null;
   name?: string;
   meetingPoint?: string | null;
   departureDay?: number | null;
@@ -94,12 +130,19 @@ export const RIDE_NAME_MAX = 50;
 export const RIDE_POINT_MAX = 100;
 export const RIDE_NOTE_MAX = 200;
 export const RIDE_CAPACITY_MAX = 100;
+export const FLIGHT_CAPACITY_MAX = 500;
 export const RIDE_CHANGES_MAX = 200;
 
 const base = (eventId: string) => `/api/v1/operator/events/${eventId}`;
 
-export function getRideBoard(eventId: string, signal?: AbortSignal): Promise<RideBoard> {
-  return apiRequest<unknown>(`${base(eventId)}/ride-board`, { signal }).then(parseRideBoard);
+/** The default lane sends no query, as before DEC-134. */
+export function getRideBoard(eventId: string, lane: RideLane = DEFAULT_LANE, signal?: AbortSignal): Promise<RideBoard> {
+  const query = sameLane(lane, DEFAULT_LANE) ? undefined : { leg: lane.leg, kind: lane.kind };
+  return apiRequest<unknown>(`${base(eventId)}/ride-board`, { signal, query }).then(parseRideBoard);
+}
+
+function laneBody(lane: RideLane): Partial<RideLane> {
+  return sameLane(lane, DEFAULT_LANE) ? {} : { leg: lane.leg, kind: lane.kind };
 }
 
 export function createRide(eventId: string, fields: RideFields): Promise<{ ride: Ride; boardVersion: number }> {
@@ -118,13 +161,13 @@ export function deleteRide(eventId: string, rideId: string, expectedVersion: num
   });
 }
 
-export function reorderRides(eventId: string, rideIds: string[]): Promise<void> {
-  return apiRequest<unknown>(`${base(eventId)}/rides/order`, { method: "PUT", body: { rideIds } }).then(() => undefined);
+export function reorderRides(eventId: string, rideIds: string[], lane: RideLane = DEFAULT_LANE): Promise<void> {
+  return apiRequest<unknown>(`${base(eventId)}/rides/order`, { method: "PUT", body: { ...laneBody(lane), rideIds } }).then(() => undefined);
 }
 
-/** All or nothing. Sending names, drag and drop and 조 단위 배정 all use this. */
-export function assignRides(eventId: string, changes: RideChange[]): Promise<RideAssignResult> {
-  return apiRequest<unknown>(`${base(eventId)}/ride-assignments`, { method: "POST", body: { changes } }).then((value) => {
+/** All or nothing, in one lane. Sending names, drag and drop and 조 단위 배정 all use this. */
+export function assignRides(eventId: string, changes: RideChange[], lane: RideLane = DEFAULT_LANE): Promise<RideAssignResult> {
+  return apiRequest<unknown>(`${base(eventId)}/ride-assignments`, { method: "POST", body: { ...laneBody(lane), changes } }).then((value) => {
     if (!isRecord(value) || !isCount(value.changed) || !isCount(value.alreadyApplied) || !isCount(value.boardVersion)) unexpected();
     const rides = Array.isArray(value.rides) ? value.rides : [];
     return {
@@ -223,7 +266,26 @@ export function parseRideBoard(value: unknown): RideBoard {
     days: (Array.isArray(value.days) ? value.days : []).flatMap((item) =>
       isRecord(item) && isCount(item.day) && typeof item.date === "string" ? [{ day: item.day, date: item.date }] : [],
     ),
+    lane: laneOf(value),
+    lanes: (Array.isArray(value.lanes) ? value.lanes : []).flatMap((item) =>
+      isRecord(item)
+        ? [
+            {
+              ...laneOf(item),
+              rideCount: isCount(item.rideCount) ? item.rideCount : 0,
+              eligibleCount: isCount(item.eligibleCount) ? item.eligibleCount : 0,
+              assignedCount: isCount(item.assignedCount) ? item.assignedCount : 0,
+              unassignedCount: isCount(item.unassignedCount) ? item.unassignedCount : 0,
+            },
+          ]
+        : [],
+    ),
   };
+}
+
+/** A missing or unknown leg/kind reads as the default lane (a server from before DEC-134). */
+function laneOf(value: Record<string, unknown>): RideLane {
+  return { leg: value.leg === "RETURN" ? "RETURN" : "OUTBOUND", kind: value.kind === "FLIGHT" ? "FLIGHT" : "VEHICLE" };
 }
 
 function parseWritten(value: unknown): { ride: Ride; boardVersion: number } {
@@ -235,10 +297,14 @@ function parseRide(value: unknown): Ride {
   if (!isRecord(value) || typeof value.rideId !== "string" || typeof value.name !== "string") unexpected();
   return {
     rideId: value.rideId,
+    ...laneOf(value),
     name: value.name,
     meetingPoint: str(value.meetingPoint),
     departureDay: isCount(value.departureDay) ? value.departureDay : null,
     departureTime: str(value.departureTime),
+    arrivalPoint: str(value.arrivalPoint),
+    arrivalDay: isCount(value.arrivalDay) ? value.arrivalDay : null,
+    arrivalTime: str(value.arrivalTime),
     capacity: isCount(value.capacity) ? value.capacity : null,
     driverNote: str(value.driverNote),
     sortOrder: isCount(value.sortOrder) ? value.sortOrder : 0,

@@ -258,3 +258,8 @@ export function StarIcon({ size = 20, filled = false }: IconProps & { filled?: b
     </svg>
   );
 }
+
+/** 비행기(위에서 본 모양): 차량 배정판의 항공편 (DEC-134). 같은 20×20 격자, 1.8 선. */
+export function AirplaneIcon(props: IconProps) {
+  return <Svg {...props} d="M10 2.75C10.65 2.75 11.1 3.45 11.1 4.35V8.05L16.75 11.3V12.95L11.1 11.15V14.6L13 16V17.25L10 16.4L7 17.25V16L8.9 14.6V11.15L3.25 12.95V11.3L8.9 8.05V4.35C8.9 3.45 9.35 2.75 10 2.75Z" />;
+}

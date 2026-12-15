@@ -95,10 +95,14 @@ class RideHttpIT {
         .containsExactly(
             "rideId",
             "leg",
+            "kind",
             "name",
             "meetingPoint",
             "departureDay",
             "departureTime",
+            "arrivalPoint",
+            "arrivalDay",
+            "arrivalTime",
             "capacity",
             "driverNote",
             "sortOrder",
@@ -107,6 +111,7 @@ class RideHttpIT {
             "warnings");
     assertThat(ride.get("name").asString()).isEqualTo("1호차");
     assertThat(ride.get("leg").asString()).isEqualTo("OUTBOUND");
+    assertThat(ride.get("kind").asString()).isEqualTo("VEHICLE");
     assertThat(ride.get("departureTime").asString()).isEqualTo("07:30");
     String r1 = ride.get("rideId").asString();
     String r2 = createRide(w, "2호차");
@@ -129,7 +134,7 @@ class RideHttpIT {
             "VALIDATION_FAILED")
         .andExpect(jsonPath("$.errors[0].field").value("capacity"));
     problem(
-            write(post(ridesPath(w)), w.owner, "{\"name\":\"A\",\"leg\":\"RETURN\"}"),
+            write(post(ridesPath(w)), w.owner, "{\"name\":\"A\",\"leg\":\"BACK\"}"),
             400,
             "VALIDATION_FAILED")
         .andExpect(jsonPath("$.errors[0].field").value("leg"));
@@ -276,7 +281,10 @@ class RideHttpIT {
     assertThat(body.get("myRide").toString())
         .isEqualTo(
             "{\"name\":\"1호차\",\"meetingPoint\":\"교회 앞\",\"departureDay\":1,"
-                + "\"departureDate\":\"2027-01-22\",\"departureTime\":\"07:30\"}");
+                + "\"departureDate\":\"2027-01-22\",\"departureTime\":\"07:30\","
+                + "\"leg\":\"OUTBOUND\",\"kind\":\"VEHICLE\",\"arrivalPoint\":null,"
+                + "\"arrivalDay\":null,\"arrivalDate\":null,\"arrivalTime\":null}");
+    assertThat(body.get("myRides")).hasSize(1);
     assertThat(myRides(late).get("status").asString()).isEqualTo("UNASSIGNED");
     assertThat(myRides(car).get("myRide").isNull()).isTrue();
     assertThat(notificationsOf(bus))
@@ -369,6 +377,216 @@ class RideHttpIT {
                 bus.id))
         .isEqualTo(1);
     assertThat(updatesRides(other)).isEqualTo(updates + 1);
+  }
+
+  /**
+   * 시험 조건 10 (DEC-134): flights are rides of kind FLIGHT in their own lanes. One person takes the
+   * bus to the airport and both flights; the board, the counts, the publication, the participant
+   * view, the notification, the table and a withdraw all follow the lanes.
+   */
+  @Test
+  void flightsAreAssignedPerLaneLikeVehicles() throws Exception {
+    World w = world();
+    Person both = w.participant("가모두", "010-7400-0001", null);
+    Person flyer = w.participant("나비행", "010-7400-0002", null);
+
+    JsonNode out =
+        json.readTree(
+                created(
+                    write(
+                        post(ridesPath(w)),
+                        w.owner,
+                        "{\"kind\":\"FLIGHT\",\"leg\":\"OUTBOUND\",\"name\":\"KE689\","
+                            + "\"meetingPoint\":\"ICN\",\"departureDay\":1,"
+                            + "\"departureTime\":\"10:30\",\"arrivalPoint\":\"PNH\","
+                            + "\"arrivalDay\":1,\"arrivalTime\":\"13:20\",\"capacity\":300}")))
+            .get("ride");
+    assertThat(out.get("kind").asString()).isEqualTo("FLIGHT");
+    assertThat(out.get("arrivalPoint").asString()).isEqualTo("PNH");
+    assertThat(out.get("arrivalTime").asString()).isEqualTo("13:20");
+    assertThat(out.get("capacity").asInt()).isEqualTo(300);
+    String outbound = out.get("rideId").asString();
+    String back =
+        json.readTree(
+                created(
+                    write(
+                        post(ridesPath(w)),
+                        w.owner,
+                        "{\"kind\":\"FLIGHT\",\"leg\":\"RETURN\",\"name\":\"KE690\","
+                            + "\"meetingPoint\":\"PNH\",\"departureDay\":3,"
+                            + "\"departureTime\":\"23:40\",\"arrivalPoint\":\"ICN\","
+                            + "\"arrivalTime\":\"07:00\"}")))
+            .get("ride")
+            .get("rideId")
+            .asString();
+    String bus = createRide(w, "1호차");
+
+    // A vehicle keeps 1–100 seats and has no arrival; a flight cannot become another lane.
+    problem(
+            write(post(ridesPath(w)), w.owner, "{\"name\":\"2호차\",\"capacity\":300}"),
+            400,
+            "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("capacity"));
+    problem(
+            write(post(ridesPath(w)), w.owner, "{\"name\":\"2호차\",\"arrivalPoint\":\"X\"}"),
+            400,
+            "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("arrivalPoint"));
+    problem(
+            write(
+                post(ridesPath(w)),
+                w.owner,
+                "{\"kind\":\"FLIGHT\",\"name\":\"KE1\",\"capacity\":501}"),
+            400,
+            "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("capacity"));
+    problem(
+            write(post(ridesPath(w)), w.owner, "{\"name\":\"A\",\"kind\":\"SHIP\"}"),
+            400,
+            "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("kind"));
+    problem(
+            write(
+                patch(ridesPath(w) + "/" + outbound),
+                w.owner,
+                "{\"kind\":\"VEHICLE\",\"expectedVersion\":0}"),
+            400,
+            "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("kind"));
+    problem(
+            write(
+                patch(ridesPath(w) + "/" + bus),
+                w.owner,
+                "{\"capacity\":101,\"expectedVersion\":0}"),
+            400,
+            "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("capacity"));
+
+    // Assignments name the lane; a flight is not on the default (bus) lane.
+    problem(
+        write(
+            post(assignPath(w)),
+            w.owner,
+            "{\"changes\":[" + change(both.id, null, outbound) + "]}"),
+        404,
+        "RESOURCE_NOT_FOUND");
+    assign(w, change(both.id, null, bus));
+    assignIn(
+        w, "OUTBOUND", "FLIGHT", change(both.id, null, outbound), change(flyer.id, null, outbound));
+    assignIn(w, "RETURN", "FLIGHT", change(both.id, null, back));
+    assertThat(count("SELECT count(*) FROM ride_assignments WHERE participant_id = ?", both.id))
+        .isEqualTo(3);
+
+    JsonNode board = board(w);
+    assertThat(board.get("leg").asString()).isEqualTo("OUTBOUND");
+    assertThat(board.get("kind").asString()).isEqualTo("VEHICLE");
+    assertThat(names(board.get("rides"))).containsExactly("1호차");
+    assertThat(person(board, flyer).get("rideId").isNull()).isTrue();
+    List<String> lanes = new ArrayList<>();
+    board
+        .get("lanes")
+        .forEach(
+            lane ->
+                lanes.add(
+                    lane.get("leg").asString()
+                        + "/"
+                        + lane.get("kind").asString()
+                        + " "
+                        + lane.get("rideCount").asInt()
+                        + " "
+                        + lane.get("assignedCount").asLong()
+                        + "/"
+                        + lane.get("eligibleCount").asLong()));
+    assertThat(lanes)
+        .containsExactly("OUTBOUND/VEHICLE 1 1/2", "OUTBOUND/FLIGHT 1 2/2", "RETURN/FLIGHT 1 1/2");
+    assertThat(board.get("publication").get("unassignedCount").asLong()).isEqualTo(2);
+    JsonNode flights =
+        json.readTree(
+            ok(get(eventPath(w) + "/ride-board?leg=OUTBOUND&kind=FLIGHT").cookie(w.owner)));
+    assertThat(names(flights.get("rides"))).containsExactly("KE689");
+    assertThat(flights.get("rides").get(0).get("memberCount").asLong()).isEqualTo(2);
+    assertThat(person(flights, flyer).get("rideId").asString()).isEqualTo(outbound);
+    problem(
+        write(get(eventPath(w) + "/ride-board?kind=BOAT"), w.owner, null),
+        400,
+        "VALIDATION_FAILED");
+
+    problem(publishRequest(w, false, true), 409, "CONFIRMATION_REQUIRED")
+        .andExpect(jsonPath("$.unassignedCount").value(2));
+    JsonNode published = json.readTree(ok(publishRequest(w, true, true)));
+    assertThat(published.get("assignedCount").asLong()).isEqualTo(4);
+
+    JsonNode mine = myRides(both);
+    assertThat(mine.get("status").asString()).isEqualTo("ASSIGNED");
+    assertThat(names(mine.get("myRides"))).containsExactly("1호차", "KE689", "KE690");
+    assertThat(mine.get("myRide").get("name").asString()).isEqualTo("1호차");
+    JsonNode flight = mine.get("myRides").get(1);
+    assertThat(flight.get("kind").asString()).isEqualTo("FLIGHT");
+    assertThat(flight.get("leg").asString()).isEqualTo("OUTBOUND");
+    assertThat(flight.get("meetingPoint").asString()).isEqualTo("ICN");
+    assertThat(flight.get("departureDate").asString()).isEqualTo("2027-01-22");
+    assertThat(flight.get("arrivalPoint").asString()).isEqualTo("PNH");
+    assertThat(flight.get("arrivalDate").asString()).isEqualTo("2027-01-22");
+    assertThat(flight.get("arrivalTime").asString()).isEqualTo("13:20");
+    assertThat(mine.toString()).doesNotContain("\"capacity\"");
+    assertThat(names(myRides(flyer).get("myRides"))).containsExactly("KE689");
+
+    assertThat(notificationsOf(both)).containsExactly("차량·항공편이 정해졌어요|홈에서 확인해 주세요|null");
+    assertThat(notificationsOf(flyer))
+        .containsExactly("항공편이 정해졌어요|KE689 · ICN → PNH · 1월 22일 (금) 10:30 · 도착 13:20|" + outbound);
+
+    // Another arrival time is another shown value: only that flight's people hear of it.
+    ok(
+        write(
+            patch(ridesPath(w) + "/" + back),
+            w.owner,
+            "{\"arrivalTime\":\"07:30\",\"expectedVersion\":0}"));
+    json.readTree(ok(publishRequest(w, true, true)));
+    assertThat(notificationsOf(both))
+        .containsExactly(
+            "차량·항공편이 정해졌어요|홈에서 확인해 주세요|null",
+            "항공편 정보가 바뀌었어요|KE690 · PNH → ICN · 1월 24일 (일) 23:40 · 도착 07:30|" + back);
+    assertThat(notificationsOf(flyer)).hasSize(1);
+
+    JsonNode table = json.readTree(ok(get(eventPath(w) + "/applications/table").cookie(w.owner)));
+    JsonNode row = null;
+    for (JsonNode item : table.get("rows")) {
+      if (item.get("applicationId").asString().equals(w.applications.get(both.id).toString())) {
+        row = item;
+      }
+    }
+    assertThat(row).isNotNull();
+    assertThat(row.get("ride").get("name").asString()).isEqualTo("1호차 · KE689 · KE690");
+    assertThat(row.get("ride").get("segments")).hasSize(3);
+
+    ok(
+        write(
+            post(eventPath(w) + "/applications/" + w.applications.get(both.id) + "/withdraw"),
+            w.owner,
+            "{\"reason\":\"취소\"}"));
+    assertThat(count("SELECT count(*) FROM ride_assignments WHERE participant_id = ?", both.id))
+        .isZero();
+    assertThat(
+            count(
+                "SELECT count(*) FROM ride_assignment_logs WHERE participant_id = ?"
+                    + " AND cause = 'WITHDRAWN' AND kind = 'FLIGHT'",
+                both.id))
+        .isEqualTo(2);
+  }
+
+  private JsonNode assignIn(World w, String leg, String kind, String... changes) throws Exception {
+    return json.readTree(
+        ok(
+            write(
+                post(assignPath(w)),
+                w.owner,
+                "{\"leg\":\""
+                    + leg
+                    + "\",\"kind\":\""
+                    + kind
+                    + "\",\"changes\":["
+                    + String.join(",", changes)
+                    + "]}")));
   }
 
   // ---- helpers ----
@@ -687,7 +905,6 @@ class RideHttpIT {
     }
   }
 
-  @SuppressWarnings("unused")
   private static List<String> names(JsonNode list) {
     List<String> out = new ArrayList<>();
     list.forEach(item -> out.add(item.get("name").asString()));

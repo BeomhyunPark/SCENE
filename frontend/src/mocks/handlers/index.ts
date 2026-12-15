@@ -16,6 +16,7 @@ import { privacyCleanupHandlers } from "./privacyCleanup";
 import { surveyHandlers } from "./survey";
 import { rosterSheetHandlers } from "./rosterSheet";
 import { roomBoardHandlers } from "./roomBoard";
+import { rideHandlers } from "./rides";
 import { scheduleHandlers } from "./schedule";
 import { schedulePasteHandlers } from "./schedulePaste";
 import { sheetChatHandlers } from "./sheetChat";
@@ -81,6 +82,7 @@ export const handlers = [
   ...checkInHandlers,
   ...groupHandlers,
   ...roomBoardHandlers,
+  ...rideHandlers,
   ...scheduleHandlers,
   ...schedulePasteHandlers,
   ...sheetChatHandlers,

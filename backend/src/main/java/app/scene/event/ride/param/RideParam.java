@@ -10,12 +10,16 @@ public final class RideParam {
 
   private final UUID spaceId;
   private final UUID eventId;
-  private String leg = "OUTBOUND";
+  private String leg;
+  private String kind;
   private UUID rideId;
   private String name;
   private String meetingPoint;
   private Integer departureDay;
   private LocalTime departureTime;
+  private String arrivalPoint;
+  private Integer arrivalDay;
+  private LocalTime arrivalTime;
   private Integer capacity;
   private String driverNote;
   private int sortOrder;
@@ -38,6 +42,21 @@ public final class RideParam {
 
   public static RideParam of(UUID spaceId, UUID eventId) {
     return new RideParam(spaceId, eventId);
+  }
+
+  /** Narrows reads and writes to one board lane (DEC-134). */
+  public RideParam lane(String legValue, String kindValue) {
+    this.leg = legValue;
+    this.kind = kindValue;
+    return this;
+  }
+
+  /** Arrival airport, day and time of a flight. */
+  public RideParam arrival(String point, Integer day, LocalTime time) {
+    this.arrivalPoint = point;
+    this.arrivalDay = day;
+    this.arrivalTime = time;
+    return this;
   }
 
   public RideParam ride(UUID value) {
@@ -118,6 +137,22 @@ public final class RideParam {
 
   public String getLeg() {
     return leg;
+  }
+
+  public String getKind() {
+    return kind;
+  }
+
+  public String getArrivalPoint() {
+    return arrivalPoint;
+  }
+
+  public Integer getArrivalDay() {
+    return arrivalDay;
+  }
+
+  public LocalTime getArrivalTime() {
+    return arrivalTime;
   }
 
   public UUID getRideId() {
