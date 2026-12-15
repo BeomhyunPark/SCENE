@@ -69,6 +69,10 @@ export function historyAction(entry: HistoryEntry): string {
       return "신청 취소";
     case "APPLICATION_RESTORED":
       return "신청 되돌림";
+    case "FEE_CONFIRMED":
+      return "입금 확인";
+    case "FEE_UNCONFIRMED":
+      return "입금 확인 취소";
     default:
       return "변경";
   }

@@ -54,6 +54,19 @@ export const ROLE_SUMMARY: Record<"MANAGER" | "STAFF", string> = {
   STAFF: "체크인과 보기만 할 수 있어요",
 };
 
+/**
+ * 회비 (DEC-132): shown in the editor only while the event has the 회비 feature on. MANAGER has both by default,
+ * STAFF neither. Who paid is money, so 회비 보기 is its own key and not part of 참가자 정보.
+ */
+export const FEE_PERMISSION_GROUP: PermissionGroup = {
+  title: "회비",
+  items: [
+    { key: "FINANCE_READ", label: "회비 보기", hint: "회비 화면에서 누가 입금했는지 봐요" },
+    { key: "FINANCE_WRITE", label: "입금 확인", hint: "회비를 정하고 입금 확인을 해요" },
+  ],
+};
+
+// 회비 keys stay out: on an event without 회비 the editor does not show them, so they never read as 조정됨.
 export const EDITABLE_KEYS = PERMISSION_GROUPS.flatMap((group) => group.items.map((item) => item.key));
 
 export type PermissionSource = "default" | "granted" | "revoked" | "none";

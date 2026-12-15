@@ -1,5 +1,6 @@
 import { CheckInCard } from "./cards/CheckInCard";
 import { EventHeadCard } from "./cards/EventHeadCard";
+import { FeeCard } from "./cards/FeeCard";
 import { GroupCard } from "./cards/GroupCard";
 import { InstallHint } from "./InstallHint";
 import { LatestNoticesCard } from "./cards/LatestNoticesCard";
@@ -28,6 +29,7 @@ export function HomeTab() {
       {features?.schedule ? <NowNextCard /> : null}
       {features?.notices ? <LatestNoticesCard /> : null}
       {features?.rides ? <RideCard /> : null}
+      {features?.fees ? <FeeCard /> : null}
       {features?.checkin === false ? null : <CheckInCard />}
       {features?.groups ? <GroupCard /> : null}
       {features?.rooms ? <RoomCard /> : null}

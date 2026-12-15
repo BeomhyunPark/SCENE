@@ -426,3 +426,15 @@
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
+
+/* 회비 (DEC-132): amount, then 입금 안내 with the account copy button and the deadline, as 내 차량's rows. */
+.participant-fee__amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.participant-fee__guide dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}

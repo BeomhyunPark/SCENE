@@ -16,6 +16,8 @@ export type ParticipantFeatures = Record<Exclude<ParticipantFeatureKey, "rides" 
   /** 도착 QR and 설문 follow the operator's 체크인 and 설문·회고 features (#1028). Absent counts as off. */
   checkin?: boolean;
   wrapup?: boolean;
+  /** 회비 card (DEC-132): present only while the feature is on and an amount is set. */
+  fees?: boolean;
 };
 
 export type ParticipantEventStatus = "DRAFT" | "ACTIVE" | "ENDED" | "ARCHIVED";
@@ -33,6 +35,7 @@ export const FEED_KEYS = [
   "rides",
   "checkIn",
   "application",
+  "fee",
 ] as const;
 export type FeedKey = (typeof FEED_KEYS)[number];
 
@@ -109,6 +112,7 @@ export function parseHome(value: unknown): ParticipantHome {
       checkin: features.checkin !== false,
       wrapup: features.wrapup !== false,
       ...(features.rides === true ? { rides: true } : {}),
+      ...(features.fees === true ? { fees: true } : {}),
     },
     updates: parseUpdates(value.updates),
   };

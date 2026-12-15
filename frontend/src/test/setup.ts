@@ -14,6 +14,7 @@ import { resetMailOutbox } from "../mocks/mailOutbox";
 import { resetSpaceInvitationStore } from "../mocks/spaceInvitationStore";
 import { resetOperatorStore } from "../mocks/operatorStore";
 import { resetEventFeatures } from "../mocks/handlers/events";
+import { resetFeeStore } from "../mocks/feeStore";
 import { resetParticipantStore } from "../mocks/participantStore";
 import { resetPrivacyCleanups } from "../mocks/handlers/privacyCleanup";
 import { resetParticipantFeedStore } from "../mocks/participantFeedStore";
@@ -55,6 +56,7 @@ afterEach(() => {
   resetChosenSpace();
   resetOperatorStore();
   resetEventFeatures();
+  resetFeeStore();
   resetTaskStore();
   resetNameTagTemplateStore();
   resetLastActiveStore();

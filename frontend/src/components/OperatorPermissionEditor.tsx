@@ -3,12 +3,14 @@ import { sentenceLines } from "./sentenceLines";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "../api/errors";
+import { getEvent } from "../api/events";
 import { getMyPermissions, replaceOperatorPermissions, type EventOperator, type PermissionBody } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { operatorRoleLabel } from "./eventFormat";
 import {
+  FEE_PERMISSION_GROUP,
   PERMISSION_GROUPS,
   ROLE_PERMISSION_LABEL,
   ROLE_SUMMARY,
@@ -69,6 +71,9 @@ export function OperatorPermissionDialog({
 }) {
   const queryClient = useQueryClient();
   const permissions = useOperatorPermissions(eventId, target.userId, true);
+  // 회비 keys only where the event uses 회비 (DEC-132); the event is already cached by the screen.
+  const event = useQuery({ queryKey: queryKeys.event(eventId), queryFn: () => getEvent(eventId) });
+  const groups = event.data?.features?.includes("fees") ? [...PERMISSION_GROUPS, FEE_PERMISSION_GROUP] : PERMISSION_GROUPS;
   const [draft, setDraft] = useState<PermissionState["overrides"] | null>(null);
   const [alert, setAlert] = useState("");
 
@@ -144,7 +149,7 @@ export function OperatorPermissionDialog({
       ) : null}
       {current ? (
         <div className="operator-permissions">
-          {PERMISSION_GROUPS.map((group) => (
+          {groups.map((group) => (
             <fieldset key={group.title} className="operator-permissions__group">
               <legend>{group.title}</legend>
               {group.items.map((item) => {
