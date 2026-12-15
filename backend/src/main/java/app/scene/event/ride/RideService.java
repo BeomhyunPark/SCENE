@@ -158,7 +158,7 @@ public class RideService {
     List<RideRow> list = all.stream().filter(ride -> ride.lane().equals(lane)).toList();
     List<RidePerson> people = rides.people(spaceId, eventId, lane);
     List<RidePerson> active = people.stream().filter(RidePerson::submitted).toList();
-    Whole whole = Whole.of(all, active, rides.assignments(spaceId, eventId, null));
+    Whole whole = whole(spaceId, eventId, all, active, lane);
     Optional<RidePublication> latest = rides.latestPublication(spaceId, eventId);
     RideSnapshot snapshot = latest.map(RidePublication::snapshot).orElse(RideSnapshot.EMPTY);
     Map<UUID, SnapshotRide> placements = snapshot.placements(lane);
@@ -571,7 +571,7 @@ public class RideService {
         rides.people(spaceId, eventId, RideLane.DEFAULT).stream()
             .filter(RidePerson::submitted)
             .toList();
-    Whole whole = Whole.of(list, active, rides.assignments(spaceId, eventId, null));
+    Whole whole = whole(spaceId, eventId, list, active, RideLane.DEFAULT);
     Optional<RidePublication> latest = rides.latestPublication(spaceId, eventId);
     RideSnapshot before = latest.map(RidePublication::snapshot).orElse(RideSnapshot.EMPTY);
     Diff diff = Diff.of(whole, before);
@@ -939,6 +939,27 @@ public class RideService {
         ride.arrivalTime(),
         ride.capacity(),
         ride.driverNote());
+  }
+
+  /**
+   * The whole working copy. When every ride is in {@code lane} (always so for a vehicle-only event)
+   * the people already read for that lane carry every assignment, so the extra read is skipped and
+   * a vehicle-only board costs the same queries as before DEC-134.
+   */
+  private Whole whole(
+      UUID spaceId, UUID eventId, List<RideRow> all, List<RidePerson> active, RideLane lane) {
+    if (all.stream().allMatch(ride -> ride.lane().equals(lane))) {
+      List<RideRepository.Assignment> rows = new ArrayList<>();
+      for (RidePerson person : active) {
+        if (person.rideId() != null) {
+          rows.add(
+              new RideRepository.Assignment(
+                  person.participantId(), lane.leg(), lane.kind(), person.rideId()));
+        }
+      }
+      return Whole.of(all, active, rows);
+    }
+    return Whole.of(all, active, rides.assignments(spaceId, eventId, null));
   }
 
   /** Counts over active participants: needing a ride, with one, and needing one without one. */
