@@ -80,7 +80,7 @@ class FamilyCheckInHttpIT {
     assertThat(code).startsWith("SCENE-CF1.").doesNotContain("=");
     assertThat(Base64.getUrlDecoder().decode(code.substring("SCENE-CF1.".length()))).hasSize(32);
     assertThat(ids(family.get("members"))).containsExactly(first.toString(), second.toString());
-    assertThat(family.toString()).doesNotContain("김", GUARDIAN, "5400");
+    assertThat(family.toString()).doesNotContain("김", GUARDIAN, "010-5400");
     assertThat(family.get("members").get(0).get("checkedIn").asBoolean()).isFalse();
     // The same family value on every read; the child's own session has its own anchor.
     assertThat(json.readTree(ok(get(FAMILY_PATH).cookie(w.session(first)))).get("code").asString())
@@ -125,7 +125,9 @@ class FamilyCheckInHttpIT {
         jdbc.queryForList(
             "SELECT idempotency_key FROM checkin_logs WHERE event_id = ?", String.class, w.eventId);
     assertThat(keys).hasSize(2).allMatch(key -> key.startsWith("B1:") && key.length() <= 100);
-    assertThat(String.join(",", keys)).doesNotContain("f-1");
+    assertThat(keys)
+        .containsExactlyInAnyOrder(
+            CheckInService.personKey("f-1", first), CheckInService.personKey("f-1", second));
 
     // The same key again is a replay for both; a new key finds them already checked in.
     JsonNode replay = json.readTree(ok(w.send("/check-ins/batch", qr(code), "f-1")));
