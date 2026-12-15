@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import type { ApplicationAnswer } from "../../api/applications";
 import { isApiError } from "../../api/errors";
 import type { FormField } from "../../api/forms";
-import { logoutParticipant } from "../../api/participant";
+import { applyAnotherPerson, getParticipantPeople, logoutParticipant } from "../../api/participant";
 import {
   getParticipantApplication,
   reviseParticipantApplication,
@@ -80,7 +80,9 @@ function MyInfo({ onLeave }: { onLeave: (kind: LeaveKind) => void }) {
         </p>
       ) : null}
       <MyApplication onWithdrawn={() => onLeave("withdrawn")} onSessionLost={() => onLeave("lost")} />
-      <Logout onLeave={() => onLeave("logout")} />
+      <Logout onLeave={() => onLeave("logout")}>
+        <People />
+      </Logout>
     </div>
   );
 }
@@ -468,7 +470,61 @@ function PhoneLocked({ field, value }: { field: FormField; value: string }) {
   );
 }
 
-function Logout({ onLeave }: { onLeave: () => void }) {
+/**
+ * DEC-130: "다른 사람으로 보기" when the same Kakao account applied for others too, and "한 명 더
+ * 신청하기" while the form takes applications (the phone goes along, Kakao keeps the same account).
+ * Nothing shows until the list has answered, and nothing when it fails.
+ */
+function People() {
+  const { eventId } = useParticipantFeed();
+  const navigate = useNavigate();
+  const people = useQuery({
+    queryKey: queryKeys.participantPeople(eventId),
+    queryFn: ({ signal }) => getParticipantPeople(signal),
+    ...participantCardQuery,
+    refetchOnMount: "always",
+  });
+  const application = useQuery({
+    queryKey: queryKeys.participantApplication(eventId),
+    queryFn: ({ signal }) => getParticipantApplication(signal),
+    ...participantCardQuery,
+  });
+  const another = useMutation({
+    mutationFn: applyAnotherPerson,
+    onSuccess: ({ formId, kakao }) => {
+      const data = application.data;
+      const phoneField = data?.fields.find((field) => field.systemKey === "PHONE");
+      const answer = phoneField ? data?.answers.find((item) => item.fieldId === phoneField.fieldId) : undefined;
+      const phone = typeof answer?.value.text === "string" ? answer.value.text : "";
+      void navigate(`/apply/${eventId}/${formId}${kakao ? "?kakao=1" : ""}`, { state: phone ? { again: { phone } } : null });
+    },
+  });
+  const data = people.data;
+  if (!data) return null;
+  const others = data.people.length > 1;
+  if (!others && !data.applyFormId) return null;
+  return (
+    <>
+      {another.isError ? (
+        <p className="participant-gate__error">
+          {sentenceLines(isApiError(another.error, "FORM_CLOSED") ? "지금은 신청을 받지 않아요." : "잠시 후 다시 시도해 주세요.")}
+        </p>
+      ) : null}
+      {others ? (
+        <Link className="scene-button scene-button--secondary scene-button--size-40" to={`/participate/${eventId}?choose=1`}>
+          다른 사람으로 보기
+        </Link>
+      ) : null}
+      {data.applyFormId ? (
+        <Button type="button" variant="secondary" size={40} loading={another.isPending} onClick={() => another.mutate()}>
+          한 명 더 신청하기
+        </Button>
+      ) : null}
+    </>
+  );
+}
+
+function Logout({ onLeave, children }: { onLeave: () => void; children?: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const logout = useMutation({
     mutationFn: logoutParticipant,
@@ -482,6 +538,7 @@ function Logout({ onLeave }: { onLeave: () => void }) {
   });
   return (
     <div className="participant-tab__logout">
+      {children}
       {failed ? <p className="participant-gate__error">{sentenceLines("나가지 못했어요. 잠시 후 다시 시도해 주세요.")}</p> : null}
       <Button
         type="button"

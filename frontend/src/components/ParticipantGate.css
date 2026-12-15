@@ -189,6 +189,11 @@ input.participant-gate__input[readonly] {
   gap: 8px;
 }
 
+/* DEC-130 "누구로 볼까요?": one full-width button per person. */
+.participant-gate__choices--people {
+  align-self: stretch;
+}
+
 .participant-gate__choices--buttons {
   flex-direction: row;
   flex-wrap: wrap;
