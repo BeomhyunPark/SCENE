@@ -384,6 +384,16 @@ export function participantFamily(): { participantId: string; name: string }[] |
   return people.map((row) => ({ participantId: row.participantId, name: row.name }));
 }
 
+/** The Kakao account of a participant of the event (DEC-135 family QR), or null. */
+export function kakaoOf(eventId: string, participantId: string): string | null {
+  return issued.find((row) => row.eventId === eventId && row.participantId === participantId)?.kakao ?? null;
+}
+
+/** Everyone of the event on this Kakao account with a current application, oldest first (DEC-135). */
+export function kakaoFamily(eventId: string, kakao: string): string[] {
+  return issued.filter((row) => row.eventId === eventId && row.kakao === kakao && !row.withdrawal).map((row) => row.participantId);
+}
+
 /** The form while it takes applications now ("한 명 더 신청하기"), else null. */
 export function participantApplyFormId(): string | null {
   const me = sessionRow();
@@ -799,6 +809,41 @@ export function seedApplication(
   if (phone) row.phoneKey = phone.replace(/\D/g, "");
   issued.push(row);
   return { applicationId: row.applicationId, participantId: row.participantId };
+}
+
+/**
+ * Mock-click seam (DEC-135): a guardian's children on one Kakao account and one phone, signed in as the
+ * first, as two "한 명 더 신청하기" leave them. Returns the participant ids, oldest first.
+ */
+export function seedKakaoFamily(eventId: string, formId: string, names: string[], phone: string): string[] {
+  const event = eventById(eventId);
+  const fields = formFields(eventId, formId);
+  const nameField = fields.find((field) => field.systemKey === "NAME");
+  const phoneField = fields.find((field) => field.systemKey === "PHONE");
+  const digits = phone.replace(/\D/g, "");
+  const ids = names.map((name, index) => {
+    const row: Issued = {
+      applicationId: crypto.randomUUID(),
+      participantId: crypto.randomUUID(),
+      phoneKey: digits,
+      kakao: `mock-kakao-${digits}`,
+      birthDate: null,
+      revision: 1,
+      eventId,
+      spaceId: event?.spaceId ?? "",
+      formId,
+      submittedAt: new Date(Date.now() - (names.length - index) * 60_000).toISOString(),
+      name,
+      answers: [
+        ...(nameField ? [{ fieldId: nameField.fieldId, value: { text: name } }] : []),
+        ...(phoneField ? [{ fieldId: phoneField.fieldId, value: { text: phone } }] : []),
+      ],
+    };
+    issued.push(row);
+    return row.participantId;
+  });
+  if (ids.length > 0) session = { participantId: ids[0], eventId };
+  return ids;
 }
 
 /** Test seam for an application stored without a NAME answer. */

@@ -99,6 +99,8 @@ export const queryKeys = {
   publicForm: (eventId: string, formId: string) => ["public", "forms", eventId, formId] as const,
   participantMe: (eventId: string) => ["participant", "me", eventId] as const,
   participantCheckIn: (eventId: string) => ["participant", "check-in", eventId] as const,
+  /** DEC-135: under the check-in key, so what reloads the QR also reloads the family QR. */
+  participantFamilyCheckIn: (eventId: string) => ["participant", "check-in", eventId, "family"] as const,
   participantGroup: (eventId: string) => ["participant", "group", eventId] as const,
   /**
    * One member opened by the leader (DEC-083 §3). Deliberately not under `participantGroup`: an

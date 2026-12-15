@@ -12,6 +12,7 @@ import { qrPath } from "./qrPath";
 import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
 import { useMemberId, withMember } from "./participant/familyContext";
+import { useOnScreen } from "./useOnScreen";
 
 /**
  * Arrival QR for the signed-in participant (#284, DEC-071). The value stays on screen if a later reload
@@ -30,7 +31,16 @@ import { useMemberId, withMember } from "./participant/familyContext";
  * When this read sees the check-in change, 내 조·숙소 read again at once (DEC-110: they open at check-in),
  * without waiting for the next `updates.checkIn`.
  */
-export function ParticipantCheckIn({ eventId, watch }: { eventId: string; watch: boolean }) {
+export function ParticipantCheckIn({
+  eventId,
+  watch,
+  bare = false,
+}: {
+  eventId: string;
+  watch: boolean;
+  /** Inside the family card (DEC-135): the QR alone; the card has the sentence and 새로 고침. */
+  bare?: boolean;
+}) {
   const [box, setBox] = useState<HTMLElement | null>(null);
   const onScreen = useOnScreen(box);
   const memberId = useMemberId();
@@ -74,15 +84,17 @@ export function ParticipantCheckIn({ eventId, watch }: { eventId: string; watch:
       {data.status === "AVAILABLE" && data.code ? (
         <>
           <QrCode value={data.code} />
-          <p className="participant-gate__body">
-            {data.checkedIn ? "떠날 때 접수처에 이 QR을 다시 보여 주세요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
-          </p>
+          {bare ? null : (
+            <p className="participant-gate__body">
+              {data.checkedIn ? "떠날 때 접수처에 이 QR을 다시 보여 주세요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
+            </p>
+          )}
         </>
       ) : (
         <p className="participant-checkin__notice">{sentenceLines(statusText(data))}</p>
       )}
       {query.isError ? <p className="participant-gate__error">{sentenceLines("최신 상태를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.")}</p> : null}
-      {refresh}
+      {bare ? null : refresh}
     </section>
   );
 }
@@ -92,18 +104,6 @@ export const WATCH_MS = 1000;
 
 function waiting(data: CheckInState | undefined): boolean {
   return data?.status === "AVAILABLE" && !data.checkedIn;
-}
-
-/** Whether `element` is in the viewport. Without IntersectionObserver it counts as shown. */
-function useOnScreen(element: HTMLElement | null): boolean {
-  const [shown, setShown] = useState(true);
-  useEffect(() => {
-    if (!element || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([entry]) => setShown(entry.isIntersecting));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [element]);
-  return shown;
 }
 
 function Arrived({ at }: { at: string | null }) {
@@ -116,13 +116,13 @@ function Arrived({ at }: { at: string | null }) {
   );
 }
 
-function QrCode({ value }: { value: string }) {
+export function QrCode({ value, label = "도착 QR" }: { value: string; label?: string }) {
   const { size, d } = qrPath(value);
   return (
     <div className="participant-checkin__qr">
       <svg
         role="img"
-        aria-label="도착 QR"
+        aria-label={label}
         viewBox={`0 0 ${size} ${size}`}
         shapeRendering="crispEdges"
         xmlns="http://www.w3.org/2000/svg"
