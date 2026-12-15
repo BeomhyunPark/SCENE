@@ -1,0 +1,93 @@
+import { useId, useState } from "react";
+import { PICKED_UP_BY_MAX, type RosterItem } from "../api/checkIns";
+import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
+import { participantLabel } from "./participantLabel";
+
+/** One tap for the usual answers; a name can be typed after it ("할머니 김영희"). */
+const PICKUP_CHOICES = ["엄마", "아빠", "할머니", "할아버지"] as const;
+
+/**
+ * 데려간 사람 (#1229, DEC-133): the label, a short text box and the usual answers as chips. Optional:
+ * an empty box records the departure without it. Used by the row's 떠남 dialog and the 떠남 QR scan.
+ */
+export function PickupInput({
+  value,
+  onChange,
+  onSubmit,
+  autoFocus = false,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  /** Enter in the box: the dialog records at once. */
+  onSubmit?: () => void;
+  autoFocus?: boolean;
+}) {
+  const id = useId();
+  const typed = value.trim();
+  return (
+    <div className="event-field__pickup">
+      <label className="event-field__pickup-label" htmlFor={id}>
+        데려간 사람
+      </label>
+      <input
+        id={id}
+        className="event-field__pickup-input"
+        type="text"
+        value={value}
+        maxLength={PICKED_UP_BY_MAX}
+        autoComplete="off"
+        enterKeyHint="done"
+        data-autofocus={autoFocus || undefined}
+        onChange={(change) => onChange(change.target.value)}
+        onKeyDown={(key) => {
+          if (key.key === "Enter" && onSubmit && !key.nativeEvent.isComposing) {
+            key.preventDefault();
+            onSubmit();
+          }
+        }}
+      />
+      <div className="event-field__pickup-choices" role="group" aria-label="데려간 사람 고르기">
+        {PICKUP_CHOICES.map((choice) => (
+          <button
+            key={choice}
+            type="button"
+            className="event-field__filter scene-press scene-press--chip"
+            aria-pressed={typed === choice}
+            onClick={() => onChange(typed === choice ? "" : choice)}
+          >
+            {choice}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The row's 떠남 on 성경학교·캠프 (#1229): asks 데려간 사람, then records. */
+export function PickupDialog({
+  item,
+  onClose,
+  onConfirm,
+}: {
+  item: RosterItem;
+  onClose: () => void;
+  onConfirm: (pickedUpBy: string) => void;
+}) {
+  const [value, setValue] = useState("");
+  const confirm = () => onConfirm(value.trim());
+  return (
+    <ConfirmDialog
+      title={`${participantLabel(item)} 님 떠남`}
+      onClose={onClose}
+      dismiss="돌아가기"
+      touch
+      actions={
+        <DialogAction variant="primary" onClick={confirm}>
+          떠남 기록
+        </DialogAction>
+      }
+    >
+      <PickupInput value={value} onChange={setValue} onSubmit={confirm} autoFocus />
+    </ConfirmDialog>
+  );
+}

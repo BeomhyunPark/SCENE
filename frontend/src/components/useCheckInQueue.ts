@@ -18,9 +18,9 @@ export type CheckInAction =
   | { kind: "check-in"; mode: "MANUAL"; participantId: string; name: string }
   | { kind: "check-in"; mode: "QR"; code: string }
   | { kind: "cancel"; checkInId: string; participantId: string; name: string; reason: string }
-  /** 떠남 (#964): the same targets as the arrival, sent to the departure route. */
-  | { kind: "depart"; mode: "MANUAL"; participantId: string; name: string }
-  | { kind: "depart"; mode: "QR"; code: string }
+  /** 떠남 (#964): the same targets as the arrival, sent to the departure route, with 데려간 사람 (#1229). */
+  | { kind: "depart"; mode: "MANUAL"; participantId: string; name: string; pickedUpBy?: string }
+  | { kind: "depart"; mode: "QR"; code: string; pickedUpBy?: string }
   | { kind: "cancel-departure"; departureId: string; participantId: string; name: string; reason: string };
 
 export type ActionResult = CheckInResult | CancelResult | DepartureResult | DepartureCancelResult;
@@ -176,6 +176,7 @@ function sameAction(a: CheckInAction, b: CheckInAction): boolean {
   if ((a.kind === "cancel" || a.kind === "cancel-departure") && (b.kind === "cancel" || b.kind === "cancel-departure")) {
     return a.reason.trim() === b.reason.trim();
   }
+  if (a.kind === "depart" && b.kind === "depart") return (a.pickedUpBy ?? "").trim() === (b.pickedUpBy ?? "").trim();
   return true;
 }
 
@@ -194,7 +195,7 @@ function send(
       action.mode === "QR"
         ? { mode: "QR" as const, code: action.code }
         : { mode: "MANUAL" as const, participantId: action.participantId };
-    return recordDeparture(eventId, target, key, signal);
+    return recordDeparture(eventId, target, key, signal, action.pickedUpBy);
   }
   if (action.mode === "QR") return checkInByQr(eventId, action.code, key, signal);
   return checkInManually(eventId, action.participantId, key, signal);

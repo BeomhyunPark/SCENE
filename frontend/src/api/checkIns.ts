@@ -51,6 +51,8 @@ export type RosterDeparture = {
   method: CheckInMethod | null;
   departedAt: string | null;
   departedByDisplayName: string | null;
+  /** 데려간 사람 (#1229, DEC-133): free text, set only while DEPARTED and only if the desk wrote one. */
+  pickedUpBy: string | null;
 };
 
 /** Over the people checked in now. */
@@ -135,6 +137,8 @@ export type Departure = {
   departedByDisplayName: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
+  /** 데려간 사람 (#1229); a cancelled record keeps the value it had. */
+  pickedUpBy: string | null;
 };
 
 export type DepartureResult = {
@@ -242,20 +246,26 @@ export function cancelCheckIn(
   }).then(parseCancelResult);
 }
 
+/** 데려간 사람 (#1229): characters after trimming, as the server counts them. */
+export const PICKED_UP_BY_MAX = 50;
+
 /**
  * 떠남 (#964): the same QR and body as the arrival, its own route. Needs a current arrival check-in (409
- * `reason: NOT_CHECKED_IN`). A repeat is ALREADY_DEPARTED, not an error.
+ * `reason: NOT_CHECKED_IN`). A repeat is ALREADY_DEPARTED, not an error, and keeps the first record's
+ * `pickedUpBy` (#1229), which is sent only when it is not blank.
  */
 export function recordDeparture(
   eventId: string,
   target: { mode: "MANUAL"; participantId: string } | { mode: "QR"; code: string },
   idempotencyKey: string,
   signal?: AbortSignal,
+  pickedUpBy?: string,
 ): Promise<DepartureResult> {
+  const pickup = pickedUpBy?.trim();
   return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/departures`, {
     method: "POST",
     headers: { "Idempotency-Key": idempotencyKey },
-    body: target,
+    body: pickup ? { ...target, pickedUpBy: pickup } : target,
     signal,
   }).then(parseDepartureResult);
 }
@@ -320,6 +330,7 @@ function parseDeparture(value: unknown): Departure {
     departedByDisplayName: stringOrNull(value.departedByDisplayName),
     cancelledAt: stringOrNull(value.cancelledAt),
     cancelReason: stringOrNull(value.cancelReason),
+    pickedUpBy: stringOrNull(value.pickedUpBy),
   };
 }
 
@@ -335,6 +346,7 @@ function parseRosterDeparture(value: unknown): RosterDeparture | null {
     method: isMethod(value.method) ? value.method : null,
     departedAt: stringOrNull(value.departedAt),
     departedByDisplayName: stringOrNull(value.departedByDisplayName),
+    pickedUpBy: stringOrNull(value.pickedUpBy),
   };
 }
 
