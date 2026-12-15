@@ -19,6 +19,44 @@ export function kakaoStartUrl(eventId: string): string {
   return `/api/v1/public/events/${eventId}/kakao`;
 }
 
+/**
+ * "카카오로 들어가기" without an event (#1240): the server finds the account's events and sends the
+ * browser home (one event), to `/participate?kakao=pick` (several), or `/participate?kakao=…`.
+ */
+export function kakaoMineUrl(): string {
+  return "/api/v1/public/kakao";
+}
+
+/** One event of the chooser after `kakao=pick`. */
+export type KakaoEvent = { eventId: string; name: string; startDate: string | null; endDate: string | null };
+
+/** The chooser's events. `401` once the ten-minute pick is gone. */
+export function getKakaoEvents(signal?: AbortSignal): Promise<KakaoEvent[]> {
+  return apiRequest<unknown>("/api/v1/public/kakao/events", { signal }).then((value) => {
+    if (!Array.isArray(value)) throw new ApiError({ status: 200, code: "UNEXPECTED" });
+    return value.filter(isRecord).flatMap((row) =>
+      typeof row.eventId === "string" && typeof row.name === "string"
+        ? [
+            {
+              eventId: row.eventId,
+              name: row.name,
+              startDate: typeof row.startDate === "string" ? row.startDate : null,
+              endDate: typeof row.endDate === "string" ? row.endDate : null,
+            },
+          ]
+        : [],
+    );
+  });
+}
+
+/** Opens a session in one of the chooser's events; returns where to go. */
+export function enterKakaoEvent(eventId: string): Promise<string> {
+  return apiRequest<unknown>(`/api/v1/public/kakao/events/${eventId}`, { method: "POST" }).then((value) => {
+    if (!isRecord(value) || typeof value.location !== "string") throw new ApiError({ status: 200, code: "UNEXPECTED" });
+    return value.location;
+  });
+}
+
 /** DEC-078 §3. Any wrong part is `PARTICIPANT_LOGIN_FAILED`; five in a row lock the phone. */
 export function signInParticipant(eventId: string, input: ParticipantSignIn): Promise<void> {
   return apiRequest(`/api/v1/public/events/${eventId}/participant-sessions`, {

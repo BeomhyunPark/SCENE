@@ -2,7 +2,8 @@ import { conditionHolds, type FormField } from "../api/forms";
 import { reversedRange } from "./attendedSlots";
 import { eventFormDetail, formFields, publicForm } from "./formStore";
 import { notifyOperators, operatorsWith, retargetNotifications } from "./notificationStore";
-import { eventById } from "./operatorStore";
+import { eventById, eventsFor } from "./operatorStore";
+import { localSpace } from "./fixtures/seed";
 
 type Issued = {
   applicationId: string;
@@ -989,4 +990,28 @@ function readAnswers(body: unknown): StoredAnswer[] | null {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+/**
+ * #1240 mock: the events the Kakao account of "카카오로 들어가기" applied to. The mock has one Kakao
+ * account, so every event with a current application is its event; the first person there is it.
+ */
+export function kakaoMockEvents(): StoredEventLike[] {
+  const applied = [...new Set(issued.filter((row) => !row.withdrawal).map((row) => row.eventId))];
+  // A fresh mock has no applications yet: the account then stands for every event of the local space.
+  const ids = applied.length > 0 ? applied : eventsFor(localSpace.spaceId).map((event) => event.eventId);
+  return ids.flatMap((id) => {
+    const event = eventById(id);
+    return event ? [{ id, name: event.name, startDate: event.startDate ?? null, endDate: event.endDate ?? null }] : [];
+  });
+}
+
+type StoredEventLike = { id: string; name: string; startDate: string | null; endDate: string | null };
+
+/** Opens the mock session in one of {@link kakaoMockEvents}; false for any other event. */
+export function openKakaoMockSession(eventId: string): boolean {
+  const row = issued.find((item) => item.eventId === eventId && !item.withdrawal);
+  if (!row) return false;
+  session = { participantId: row.participantId, eventId };
+  return true;
 }

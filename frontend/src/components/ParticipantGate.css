@@ -336,35 +336,6 @@ input.participant-gate__input[readonly] {
   letter-spacing: 4px;
 }
 
-/* DEC-121: Kakao login button. Kakao's colours: container #FEE500, label black at 85%. */
-.kakao-button {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  align-self: stretch;
-  min-height: 48px;
-  padding: 0 16px;
-  color: rgb(0 0 0 / 85%);
-  font: var(--scene-label-m);
-  letter-spacing: 0;
-  text-decoration: none;
-  background: #fee500;
-  border-radius: 12px;
-}
-
-.kakao-button:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-}
-
-.kakao-button__symbol {
-  width: 20px;
-  height: 20px;
-  fill: #000;
-}
-
 /* "카카오 없이 …": a small text button under the Kakao button. */
 .participant-gate__quiet {
   align-self: center;
@@ -377,4 +348,56 @@ input.participant-gate__input[readonly] {
   background: none;
   border: 0;
   cursor: pointer;
+}
+
+/* #1240: the events one Kakao account applied to. */
+.participant-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.participant-pick__event {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.participant-pick__event:hover {
+  border-color: var(--color-border-field-hover);
+}
+
+.participant-pick__event:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.participant-pick__name {
+  color: var(--color-text-primary);
+  font: var(--scene-body-m-strong);
+}
+
+.participant-pick__date {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.participant-gate__panel > .participant-entry__row,
+.participant-gate__panel > .participant-pick {
+  align-self: stretch;
+}
+
+.participant-gate__panel .participant-entry__enter:disabled {
+  background: var(--color-bg-canvas);
 }
