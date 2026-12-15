@@ -6684,4 +6684,5 @@ DEC-078 §1은 행사 안에서 전화번호 하나를 참가자 한 명으로, 
 - 서버: `CheckInCodes`(가족 값), `FamilyCheckIns`(가족 값 읽기·찍을 때 가족), `ParticipantFamily.submitted`, `CheckInService.checkInBatch`·`DepartureService.departBatch`(한 사람 판정을 같은 코드로), 새 경로 `GET /api/v1/participant/check-in/family`. 마이그레이션 없음(사람별 키는 지금 `idempotency_key` 100자 안이다). 계약: [api.md "여러 명 한 번에"](../../backend/docs/api.md#여러-명-한-번에)·[가족 QR](../../backend/docs/api.md#get-apiv1participantcheck-infamily).
 - 화면: `FamilyCheckInCard`(홈), `EventFieldScan`(가족 결과), `EventField`·`FieldRosterRow`·`FieldGroups`(선택), `FieldPickup`(여러 명 창), `useCheckInQueue`(여러 명 요청). 목업 스토어도 같은 규칙이다.
 - 2월 수련회: 참가자는 카카오 계정마다 한 사람이라 홈은 그대로다. 현장 운영에는 "선택" 버튼 하나가 더해지고 누르지 않으면 전과 같다. 한 명 경로·한 사람 QR은 그대로다.
-- 한계: 가족 QR은 오프라인 사본(B6)에 넣지 않는다(아이 QR은 지금처럼 남는다). 여러 명 기록을 한 번에 취소하는 길은 없다(한 명씩 취소한다).
+- 가족 QR은 도착 QR과 같은 캐시 키 아래에 있어 오프라인 사본(B6)에 함께 남고, 로그아웃·다른 로그인에서 함께 지워진다.
+- 한계: 여러 명 기록을 한 번에 취소하는 길은 없다(한 명씩 취소한다). 가족 QR 결과에서 아이 한 명을 빼는 단계는 없다(안 온 아이는 그 아이 QR이나 명단으로 기록한다).
