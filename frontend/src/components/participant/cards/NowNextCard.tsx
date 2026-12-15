@@ -20,7 +20,7 @@ export function NowNextCard() {
   const query = useParticipantScheduleQuery(eventId);
   const data = query.data;
   const items = data?.items ?? NO_ITEMS;
-  const now = useScheduleClock(items, data?.days ?? NO_DAYS);
+  const now = useScheduleClock(items, data?.days ?? NO_DAYS, data?.timeZone);
   const to = participantPath(eventId, "schedule");
   if (data?.status === "NOT_ELIGIBLE") return null;
 
@@ -30,7 +30,7 @@ export function NowNextCard() {
   } else if (data.status === "NOT_PUBLISHED") {
     body = <EmptyNote>일정이 올라오면 여기에 보여요.</EmptyNote>;
   } else {
-    const result = scheduleNowNext(items, now, data.days);
+    const result = scheduleNowNext(items, now, data.days, data.timeZone);
     if (result.phase === "empty") body = <EmptyNote>아직 일정이 없어요.</EmptyNote>;
     else if (result.phase === "after") body = <EmptyNote>일정이 모두 끝났어요.</EmptyNote>;
     else if (result.phase === "before") body = <Row label="첫 일정" item={result.next} days={data.days} showDay />;

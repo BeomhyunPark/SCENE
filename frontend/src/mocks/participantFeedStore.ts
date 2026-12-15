@@ -99,7 +99,7 @@ export function readHome(eventId: string, participant: { participantId: string; 
       startDate: event.startDate,
       endDate: event.endDate,
       place: event.place,
-      timeZone: "Asia/Seoul",
+      timeZone: event.timeZone || "Asia/Seoul",
     },
     participant: {
       name: participant.name,

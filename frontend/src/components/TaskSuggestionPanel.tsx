@@ -15,6 +15,7 @@ import { AiButton } from "./AiButton";
 import { Button } from "./Button";
 import { ChoiceChips } from "./ChoiceChips";
 import { localDate } from "./participant/scheduleNow";
+import { eventTimeZone } from "./eventTimeZone";
 import "./TaskSuggestionPanel.css";
 import { sentenceLines } from "./sentenceLines";
 
@@ -86,7 +87,9 @@ export function TaskSuggestionPanel({
 
   const ready = event.data !== undefined;
   const startDate = event.data?.startDate ?? null;
-  const [today] = useState(() => localDate(Date.now()));
+  // Today in the event zone (DEC-131); a string, so it only changes when the day does.
+  const [openedAt] = useState(() => Date.now());
+  const today = localDate(openedAt, eventTimeZone(event.data));
   // An event with no task yet gets the whole plan picked (DEC-127): one press puts it in.
   const fresh = titles.length === 0;
 

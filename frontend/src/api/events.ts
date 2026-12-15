@@ -33,6 +33,8 @@ export type EventDetail = EventListItem & {
    * through `enabledFeatures()` in eventFeatures.ts, which treats absent as all on.
    */
   features?: string[];
+  /** IANA zone the event's dates and times are in (DEC-131); read it through `eventTimeZone()`. */
+  timeZone?: string;
 };
 
 export type OperatorEventRole = "OWNER" | "MANAGER" | "STAFF";
@@ -132,6 +134,8 @@ export type UpdateEventInput = {
   startDate?: string;
   endDate?: string;
   place?: string | null;
+  /** IANA zone (DEC-131). */
+  timeZone?: string;
   /** DEC-111 §7: an ACTIVE event's start moved past today cancels its check-ins; this confirms it. */
   confirmCheckInReset?: boolean;
 };

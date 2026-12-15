@@ -2,6 +2,8 @@ import { useId, useState } from "react";
 import type { FormDetail } from "../api/forms";
 import { Button } from "./Button";
 import { fromLocalInput, periodSummary, toLocalInput } from "./registrationPeriod";
+import { DEFAULT_TIME_ZONE } from "./eventTimeZone";
+import { LocalTimeTag } from "./LocalTimeTag";
 
 /**
  * "신청 기간" (DEC-095, #574): the operator sets when applications open and close so nobody has to
@@ -9,17 +11,20 @@ import { fromLocalInput, periodSummary, toLocalInput } from "./registrationPerio
  * 신청 열기·닫기 row (#498). It shows the stored times as they are, even with the switch off: 예약
  * 취소 already cleared the opening time, and 신청 열기 keeps the closing time (#698). `onSave`
  * returns whether it was saved. Without a closing time the event's end date closes it (DEC-109), so
- * one short line says so.
+ * one short line says so. Times are read and entered in the event's zone (DEC-131), tagged 현지 시각
+ * when it is not Seoul.
  */
 export function RegistrationPeriod({
   form,
   endDate,
+  timeZone = DEFAULT_TIME_ZONE,
   canWrite,
   pending,
   onSave,
 }: {
   form: FormDetail;
   endDate: string | null;
+  timeZone?: string;
   canWrite: boolean;
   pending: boolean;
   onSave: (opensAt: string | null, closesAt: string | null) => Promise<boolean>;
@@ -35,15 +40,15 @@ export function RegistrationPeriod({
   if (!canWrite && !set) return null;
 
   function start() {
-    setOpens(toLocalInput(opensAt));
-    setCloses(toLocalInput(closesAt));
+    setOpens(toLocalInput(opensAt, timeZone));
+    setCloses(toLocalInput(closesAt, timeZone));
     setProblem("");
     setEditing(true);
   }
 
   async function save() {
-    const nextOpens = fromLocalInput(opens);
-    const nextCloses = fromLocalInput(closes);
+    const nextOpens = fromLocalInput(opens, timeZone);
+    const nextCloses = fromLocalInput(closes, timeZone);
     if (nextOpens && nextCloses && closes <= opens) {
       setProblem("닫는 시각은 여는 시각보다 뒤여야 해요.");
       return;
@@ -61,8 +66,11 @@ export function RegistrationPeriod({
   return (
     <section className="registration-setup__edits registration-period" aria-labelledby={`${id}-title`}>
       <div className="registration-setup__edits-copy">
-        <h3 id={`${id}-title`}>신청 기간</h3>
-        {editing ? null : <p>{periodSummary(opensAt, closesAt)}</p>}
+        <h3 id={`${id}-title`} className="registration-period__title">
+          신청 기간
+          <LocalTimeTag timeZone={timeZone} />
+        </h3>
+        {editing ? null : <p>{periodSummary(opensAt, closesAt, timeZone)}</p>}
         {endDate && !(editing ? closes : closesAt) ? <p className="registration-setup__note">마감 시각이 없으면 행사 종료일까지 받아요</p> : null}
       </div>
       {canWrite && !editing ? (

@@ -140,6 +140,21 @@ export function eventById(eventId: string): StoredEvent | undefined {
   return events.find((event) => event.eventId === eventId);
 }
 
+/** The event's zone (DEC-131), Seoul when it never chose one. */
+export function eventZoneOf(eventId: string): string {
+  return eventById(eventId)?.timeZone || "Asia/Seoul";
+}
+
+/** An IANA id this browser knows, written as the server stores it (DEC-131). */
+export function isTimeZoneId(value: unknown): value is string {
+  if (typeof value !== "string" || !value.includes("/") || value.length > 64) return false;
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: value }).resolvedOptions().timeZone === value;
+  } catch {
+    return false;
+  }
+}
+
 export function addEvent(event: StoredEvent): void {
   events.push(event);
 }

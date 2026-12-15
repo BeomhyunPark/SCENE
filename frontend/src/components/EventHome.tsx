@@ -21,6 +21,7 @@ import { NextSteps } from "./NextSteps";
 import { fieldCounts } from "./fieldState";
 import { predictActivationBlock } from "./eventStart";
 import { localDate } from "./participant/scheduleNow";
+import { eventTimeZone } from "./eventTimeZone";
 import { useEventOwner } from "./useEventOwner";
 import { taskStatusLabel } from "./taskCopy";
 import { monthDay } from "./taskMonth";
@@ -114,7 +115,7 @@ function EventHomeBody({
  * operators, who get no such line, read who starts it. Nothing outside the event days.
  */
 function StartNote({ event }: { event: EventDetail }) {
-  const [today] = useState(() => localDate(Date.now()));
+  const [today] = useState(() => localDate(Date.now(), eventTimeZone(event)));
   const owner = useEventOwner(event.eventId);
   if (predictActivationBlock(event, today) !== null || owner.isPending || owner.isError || owner.isOwner) return null;
   return <p className="event-home__start-note">행사 Owner가 운영을 시작하면 체크인할 수 있어요.</p>;

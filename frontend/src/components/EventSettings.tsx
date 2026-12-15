@@ -15,6 +15,7 @@ import { RetryButton } from "./RetryButton";
 import { EventStartButton } from "./EventStartButton";
 import { activationBlockText, predictActivationBlock } from "./eventStart";
 import { localDate } from "./participant/scheduleNow";
+import { eventTimeZone } from "./eventTimeZone";
 
 export function EventSettings() {
   const { eventId = "" } = useParams();
@@ -108,7 +109,7 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
  */
 function DraftControls({ event }: { event: EventDetail }) {
   const navigate = useNavigate();
-  const [today] = useState(() => localDate(Date.now()));
+  const [today] = useState(() => localDate(Date.now(), eventTimeZone(event)));
   const block = predictActivationBlock(event, today);
   return (
     <>

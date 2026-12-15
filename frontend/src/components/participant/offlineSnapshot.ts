@@ -2,6 +2,7 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { ParticipantMe } from "../../api/participant";
 import type { ParticipantHome } from "../../api/participantHome";
 import { queryKeys } from "../../api/queryKeys";
+import { DEFAULT_TIME_ZONE, startOfDayMs } from "../eventTimeZone";
 
 /**
  * B6 오프라인 보기 (#549). The last participant answers this phone received — home, 일정, 공지 (list and
@@ -134,16 +135,20 @@ export function lastEvent(): string | null {
   }
 }
 
-/** 0:00 Seoul on the 8th day after `endDate` (yyyy-mm-dd), as phone time. Null when there is no end date. */
-export function keepUntil(endDate: string | null | undefined): number | null {
+/**
+ * 0:00 in the event zone (DEC-131, Seoul by default) on the 8th day after `endDate` (yyyy-mm-dd), as
+ * phone time. Null when there is no end date.
+ */
+export function keepUntil(endDate: string | null | undefined, timeZone: string = DEFAULT_TIME_ZONE): number | null {
   if (!endDate || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) return null;
-  const endMidnightSeoul = Date.parse(`${endDate}T00:00:00+09:00`);
-  return Number.isNaN(endMidnightSeoul) ? null : endMidnightSeoul + KEEP_DAYS_AFTER_END * DAY_MS;
+  const endMidnight = startOfDayMs(endDate, timeZone);
+  return Number.isNaN(endMidnight) ? null : endMidnight + KEEP_DAYS_AFTER_END * DAY_MS;
 }
 
 function expired(snapshot: Snapshot, now: number): boolean {
   const home = snapshot.entries.find((entry) => startsWith(entry.key, queryKeys.participantHome(snapshot.eventId)));
-  const until = keepUntil((home?.data as ParticipantHome | undefined)?.event?.endDate);
+  const event = (home?.data as ParticipantHome | undefined)?.event;
+  const until = keepUntil(event?.endDate, event?.timeZone);
   return until !== null && now >= until;
 }
 

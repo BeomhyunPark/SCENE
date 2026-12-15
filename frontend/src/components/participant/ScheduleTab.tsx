@@ -9,6 +9,8 @@ import { isPast, nowLineMinute, nowOnDay, zonedClock } from "../timetable";
 import { useMinuteClock } from "../useMinuteClock";
 import { useParticipantFeed } from "./participantFeed";
 import { initialDay, scheduleNowNext } from "./scheduleNow";
+import { eventTimeZone } from "../eventTimeZone";
+import { LocalTimeTag } from "../LocalTimeTag";
 import { useParticipantScheduleQuery } from "./scheduleQuery";
 import { previousLines, timeRange } from "./scheduleView";
 import "./ParticipantSchedule.css";
@@ -57,7 +59,7 @@ export function ScheduleTab() {
     };
   }, [eventId, loaded, publishedAt, queryClient]);
 
-  const nowNext = scheduleNowNext(items, now, days);
+  const nowNext = scheduleNowNext(items, now, days, data?.timeZone);
   const nowId = nowNext.phase === "during" ? nowNext.now?.itemId : undefined;
   const nextId = nowNext.phase === "during" || nowNext.phase === "before" ? nowNext.next?.itemId : undefined;
   // What is running now keeps its day (an overnight item stays on yesterday), else today, else day 1.
@@ -72,7 +74,7 @@ export function ScheduleTab() {
     }
     return list;
   }, [items, data?.removedItems, day]);
-  const timeZone = data?.timeZone ?? "Asia/Seoul";
+  const timeZone = eventTimeZone(data);
   const todayDay = running?.day ?? days.find((entry) => entry.date === zonedClock(now, timeZone).date)?.day ?? null;
   const [jumps, setJumps] = useState(0);
   const date = days.find((entry) => entry.day === day)?.date ?? null;
@@ -90,6 +92,7 @@ export function ScheduleTab() {
               <>
                 <span>{days.find((entry) => entry.day === day)?.dayLabel}</span>
                 <span className="participant-schedule__count">{rows.filter((row) => row.kind === "item").length}개 일정</span>
+                <LocalTimeTag timeZone={timeZone} />
               </>
             ),
           },
