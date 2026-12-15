@@ -206,10 +206,11 @@ describe("participant offline view (B6 #549)", () => {
     expect(await screen.findByText("버스는 7시에 출발해요", undefined, WAIT)).toBeInTheDocument();
   });
 
-  it("shows the sign-in address notice at the start address when no event was opened", () => {
+  it("offers Kakao and the event code at the start address when no event was opened", () => {
     localStorage.removeItem("scene.participant.lastEvent");
     openApp("/participate/");
-    expect(screen.getByText("행사 주소로 들어와 주세요")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "카카오로 들어가기" })).toHaveAttribute("href", "/api/v1/public/kakao");
+    expect(screen.getByLabelText("행사 코드")).toBeInTheDocument();
   });
 
   it("reads everything again once the server answers after a restored screen", async () => {

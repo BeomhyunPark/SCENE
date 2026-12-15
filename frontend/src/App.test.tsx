@@ -83,6 +83,8 @@ describe("public shell", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
+    // #1240: Kakao finds the person's events without any code.
+    expect(screen.getByRole("link", { name: "카카오로 들어가기" })).toHaveAttribute("href", "/api/v1/public/kakao");
     const field = screen.getByRole("textbox", { name: "행사 코드" });
     const enter = screen.getByRole("button", { name: "들어가기" });
     expect(enter).toBeDisabled();

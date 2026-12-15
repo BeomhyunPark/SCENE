@@ -29,6 +29,7 @@ describe("PC install hint (#987)", () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("shows nothing until the browser offers install", () => {
@@ -48,11 +49,36 @@ describe("PC install hint (#987)", () => {
     expect(screen.queryByRole("button", { name: "설치" })).toBeNull();
   });
 
-  it("stays hidden on a phone", () => {
+  it("offers 추가 on a phone whose browser has the dialog (#1243)", () => {
     fakeMedia({ desktop: false });
     render(<InstallHint />);
-    offerInstall();
+    const { prompt } = offerInstall();
+    expect(screen.getByText("홈 화면에 추가하면 바로 들어와요.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "설치" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(prompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the share-menu step on an iPhone, where there is no dialog (#1243)", () => {
+    fakeMedia({ desktop: false });
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+    );
+    render(<InstallHint />);
+    expect(screen.queryByText(/공유 → 홈 화면에 추가/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "추가" }));
+    expect(screen.getByText(/공유 → 홈 화면에 추가/)).toBeInTheDocument();
+  });
+
+  it("hands the page to the phone's browser from KakaoTalk (#1243)", () => {
+    fakeMedia({ desktop: false });
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36;KAKAOTALK 2410460",
+    );
+    render(<InstallHint />);
+    expect(screen.getByRole("link", { name: "브라우저로 열기" }).getAttribute("href")).toBe(
+      `kakaotalk://web/openExternal?url=${encodeURIComponent(window.location.href)}`,
+    );
   });
 
   it("stays hidden inside the installed app", () => {

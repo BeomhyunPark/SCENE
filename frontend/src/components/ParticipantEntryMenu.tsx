@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
+import { KakaoButton } from "./KakaoButton";
 import "./ParticipantEntryMenu.css";
 
 /** Same 31 letters and digits as the server's EntryCode (DEC-096 §3). */
@@ -15,23 +16,55 @@ function cleanEntryCode(typed: string): string {
   return [...fromAddress.toUpperCase()].filter((char) => ALPHABET.includes(char)).join("").slice(0, LENGTH);
 }
 
-/**
- * The landing header's way in for participants (#1191): 참여자 opens a small panel where the event's
- * six-character code opens `/e/{code}`. Escape or a click outside closes it.
- */
-export function ParticipantEntryMenu() {
+/** The event's six-character code opens `/e/{code}`. */
+export function EventCodeForm({ autoFocus = false, id }: { autoFocus?: boolean; id?: string }) {
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
-  const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const panelId = useId();
   const ready = code.length === LENGTH;
 
   useEffect(() => {
+    if (autoFocus) field.current?.focus();
+  }, [autoFocus]);
+
+  function enter(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (ready) navigate(`/e/${code}`);
+  }
+
+  return (
+    <form id={id} className="participant-entry__row" onSubmit={enter} aria-label="행사 코드로 들어가기">
+      <input
+        ref={field}
+        className="participant-entry__input"
+        aria-label="행사 코드"
+        placeholder="6자리 행사 코드"
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        value={code}
+        onChange={(event) => setCode(cleanEntryCode(event.target.value))}
+      />
+      <button type="submit" className="participant-entry__enter" disabled={!ready}>
+        들어가기
+      </button>
+    </form>
+  );
+}
+
+/**
+ * The landing header's way in for participants (#1191): 참여자 opens a small panel with Kakao, which
+ * finds the events this Kakao account applied to without any code (#1240), and the event's code.
+ * Escape or a click outside closes it.
+ */
+export function ParticipantEntryMenu() {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+
+  useEffect(() => {
     if (!open) return;
-    field.current?.focus();
     const outside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -48,11 +81,6 @@ export function ParticipantEntryMenu() {
     };
   }, [open]);
 
-  function enter(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (ready) navigate(`/e/${code}`);
-  }
-
   return (
     <div className="participant-entry" ref={root}>
       <button
@@ -66,25 +94,10 @@ export function ParticipantEntryMenu() {
         참여자
       </button>
       {open ? (
-        <form id={panelId} className="participant-entry__panel" onSubmit={enter} aria-label="행사 코드로 들어가기">
-          <p className="participant-entry__title">행사 코드로 들어가기</p>
-          <div className="participant-entry__row">
-            <input
-              ref={field}
-              className="participant-entry__input"
-              aria-label="행사 코드"
-              placeholder="6자리 코드"
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              value={code}
-              onChange={(event) => setCode(cleanEntryCode(event.target.value))}
-            />
-            <button type="submit" className="participant-entry__enter" disabled={!ready}>
-              들어가기
-            </button>
-          </div>
-        </form>
+        <div id={panelId} className="participant-entry__panel" role="group" aria-label="참여자 들어가기">
+          <KakaoButton label="카카오로 들어가기" mockTarget="/participate?kakao=pick" />
+          <EventCodeForm autoFocus />
+        </div>
       ) : null}
     </div>
   );

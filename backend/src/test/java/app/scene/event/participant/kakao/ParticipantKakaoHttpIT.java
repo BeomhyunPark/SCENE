@@ -693,6 +693,184 @@ class ParticipantKakaoHttpIT {
         .isEqualTo("/participate/" + unknown + "?kakao=failed");
   }
 
+  @Test
+  void withoutAnEventTheKakaoAccountFindsItsEvents() throws Exception {
+    String member = "mine-" + UUID.randomUUID();
+
+    // Start without an event: the state cookie says so.
+    MockHttpServletResponse start =
+        mvc.perform(get("/api/v1/public/kakao")).andReturn().getResponse();
+    assertThat(start.getStatus()).isEqualTo(302);
+    assertThat(start.getHeader(HttpHeaders.CACHE_CONTROL)).contains("no-store");
+    assertThat(setCookie(start, KakaoCookies.STATE)).startsWith(KakaoCookies.STATE + "=mine.");
+
+    // Nothing applied yet.
+    assertThat(mineTrip(member).getRedirectedUrl()).isEqualTo("/participate?kakao=not_found");
+
+    // One event: straight home with a session, as the event's own Kakao sign-in.
+    Opened first = acceptingForm("Mine first owner");
+    String firstId = applyWithKakao(first, member, "김하나", "010-5700-0001");
+    MockHttpServletResponse one = mineTrip(member);
+    assertThat(one.getRedirectedUrl()).isEqualTo("/participate/" + first.eventId);
+    assertThat(cookieNames(one)).doesNotContain(KakaoCookies.PICK);
+    mvc.perform(get("/api/v1/participant/me").cookie(cookie(setCookie(one, PARTICIPANT_COOKIE))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.participantId").value(firstId));
+
+    // Two events: the chooser with a pick cookie, soonest first.
+    Opened second = acceptingForm("Mine second owner");
+    jdbc.update(
+        "UPDATE events SET name = ?, start_date = DATE '2059-07-01', end_date = DATE '2059-07-02'"
+            + " WHERE id = ?",
+        "여름 성경학교",
+        second.eventId);
+    String secondId = applyWithKakao(second, member, "김하나", "010-5700-0001");
+    MockHttpServletResponse two = mineTrip(member);
+    assertThat(two.getRedirectedUrl()).isEqualTo("/participate?kakao=pick");
+    assertThat(cookieNames(two)).doesNotContain(PARTICIPANT_COOKIE);
+    String pickHeader = setCookie(two, KakaoCookies.PICK);
+    assertThat(pickHeader)
+        .contains("Path=/api/v1/public/kakao", "HttpOnly", "Secure", "Max-Age=600")
+        .doesNotContain(member);
+    Cookie pick = cookie(pickHeader);
+    String listed =
+        mvc.perform(get("/api/v1/public/kakao/events").cookie(pick))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].eventId").value(second.eventId.toString()))
+            .andExpect(jsonPath("$[0].name").value("여름 성경학교"))
+            .andExpect(jsonPath("$[0].startDate").value("2059-07-01"))
+            .andExpect(jsonPath("$[1].eventId").value(first.eventId.toString()))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(listed).doesNotContain(member, firstId, secondId);
+
+    MockHttpServletResponse entered =
+        mvc.perform(
+                post("/api/v1/public/kakao/events/" + second.eventId)
+                    .cookie(pick, csrf())
+                    .header(CSRF_HEADER, CSRF))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.location").value("/participate/" + second.eventId))
+            .andReturn()
+            .getResponse();
+    mvc.perform(
+            get("/api/v1/participant/me").cookie(cookie(setCookie(entered, PARTICIPANT_COOKIE))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.participantId").value(secondId));
+
+    // Another account's event, or no pick at all.
+    Opened stranger = acceptingForm("Mine stranger owner");
+    applyWithKakao(stranger, "mine-other-" + UUID.randomUUID(), "남", "010-5700-0009");
+    mvc.perform(
+            post("/api/v1/public/kakao/events/" + stranger.eventId)
+                .cookie(pick, csrf())
+                .header(CSRF_HEADER, CSRF))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            post("/api/v1/public/kakao/events/" + second.eventId)
+                .cookie(csrf())
+                .header(CSRF_HEADER, CSRF))
+        .andExpect(status().isUnauthorized());
+    mvc.perform(get("/api/v1/public/kakao/events")).andExpect(status().isUnauthorized());
+
+    // An event past its session window, or a withdrawn application, is not listed.
+    jdbc.update(
+        "UPDATE events SET start_date = DATE '2020-01-01', end_date = DATE '2020-01-02'"
+            + " WHERE id = ?",
+        first.eventId);
+    assertThat(mineTrip(member).getRedirectedUrl()).isEqualTo("/participate/" + second.eventId);
+    jdbc.update(
+        "UPDATE applications SET status = 'WITHDRAWN' WHERE participant_id = ?",
+        UUID.fromString(secondId));
+    assertThat(mineTrip(member).getRedirectedUrl()).isEqualTo("/participate?kakao=not_found");
+  }
+
+  @Test
+  void withoutAnEventAGuardianOpensTheFamilyAsTheEventSignInDoes() throws Exception {
+    String member = "mine-family-" + UUID.randomUUID();
+    Opened form = acceptingForm("Mine family owner");
+    String phone = "010-5800-0001";
+    Cookie ticket = cookie(setCookie(trip(form, member), KakaoCookies.TICKET));
+    MockHttpServletResponse firstChild =
+        mvc.perform(submit(form, "김첫째", phone, "\"kakao\":true", ticket))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse();
+    String older = json.readTree(firstChild.getContentAsString()).get("participantId").asString();
+    Cookie another =
+        cookie(
+            setCookie(
+                mvc.perform(
+                        post("/api/v1/participant/people/apply")
+                            .cookie(cookie(setCookie(firstChild, PARTICIPANT_COOKIE)), csrf())
+                            .header(CSRF_HEADER, CSRF))
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse(),
+                KakaoCookies.TICKET));
+    mvc.perform(submit(form, "김둘째", phone, "\"kakao\":true", another))
+        .andExpect(status().isCreated());
+
+    // One event, two children: home with the session of the older child, which sees both.
+    MockHttpServletResponse back = mineTrip(member);
+    assertThat(back.getRedirectedUrl()).isEqualTo("/participate/" + form.eventId);
+    Cookie session = cookie(setCookie(back, PARTICIPANT_COOKIE));
+    mvc.perform(get("/api/v1/participant/me").cookie(session))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.participantId").value(older));
+    assertThat(people(session).get("family")).hasSize(2);
+  }
+
+  @Test
+  void withoutAnEventCancelAndForgedStateFail() throws Exception {
+    MockHttpServletResponse start =
+        mvc.perform(get("/api/v1/public/kakao")).andReturn().getResponse();
+    Map<String, String> q = query(URI.create(start.getRedirectedUrl()));
+    Cookie stateCookie = cookie(setCookie(start, KakaoCookies.STATE));
+    assertThat(
+            callback("error=access_denied&state=" + q.get("state"), stateCookie).getRedirectedUrl())
+        .isEqualTo("/participate?kakao=cancelled");
+    assertThat(
+            callback("error=access_denied&state=" + q.get("state"), stateCookie).getRedirectedUrl())
+        .isEqualTo("/participate?kakao=failed");
+
+    // An event's state cannot be replayed as a start without an event, nor the other way.
+    Opened form = acceptingForm("Mine forged owner");
+    MockHttpServletResponse eventStart =
+        mvc.perform(get(startPath(form))).andReturn().getResponse();
+    Map<String, String> eq = query(URI.create(eventStart.getRedirectedUrl()));
+    String code = codeFrom(approve(eq.get("state"), eq.get("nonce"), "mine-forged"));
+    Cookie forged = new Cookie(KakaoCookies.STATE, "mine." + eq.get("state"));
+    assertThat(callback("code=" + code + "&state=" + eq.get("state"), forged).getRedirectedUrl())
+        .isEqualTo("/participate?kakao=failed");
+  }
+
+  /** Applies to the event's form as this Kakao account; returns the participant id. */
+  private String applyWithKakao(Opened form, String member, String name, String phone)
+      throws Exception {
+    Cookie ticket = cookie(setCookie(trip(form, member), KakaoCookies.TICKET));
+    return json.readTree(
+            mvc.perform(submit(form, name, phone, "\"kakao\":true", ticket))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+        .get("participantId")
+        .asString();
+  }
+
+  /** The landing's start without an event → fake consent → callback, as one browser. */
+  private MockHttpServletResponse mineTrip(String member) throws Exception {
+    MockHttpServletResponse start =
+        mvc.perform(get("/api/v1/public/kakao")).andReturn().getResponse();
+    Map<String, String> q = query(URI.create(start.getRedirectedUrl()));
+    String code = codeFrom(approve(q.get("state"), q.get("nonce"), member));
+    return callback(
+        "code=" + code + "&state=" + q.get("state"), cookie(setCookie(start, KakaoCookies.STATE)));
+  }
+
   /** Start → fake consent with this member number → callback, as one browser. */
   private MockHttpServletResponse trip(Opened form, String member) throws Exception {
     MockHttpServletResponse start = mvc.perform(get(startPath(form))).andReturn().getResponse();

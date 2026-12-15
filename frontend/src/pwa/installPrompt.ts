@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * #987: the browser's "this page can be installed" event, kept from page load so the participant home
- * can offer 설치 on a desktop browser. The browser fires it once, early, often before React draws the
+ * #987, #1243: the browser's "this page can be installed" event, kept from page load so the participant
+ * home can offer 설치 on a desktop browser and 홈 화면에 추가 on a phone. The browser fires it once, early, often before React draws the
  * home, so the listener is set up in main.tsx and the event waits here.
  */
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice?: Promise<{ outcome: string }> };
@@ -29,11 +29,49 @@ export function listenForInstallPrompt(win: Window = window): void {
   win.addEventListener("appinstalled", () => changed(null));
 }
 
+function media(win: Window, query: string): boolean {
+  return typeof win.matchMedia === "function" && win.matchMedia(query).matches;
+}
+
+function isStandalone(win: Window): boolean {
+  return media(win, "(display-mode: standalone)") || (win.navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
 /** A desktop browser (mouse pointer) not already running the installed app. */
 export function isDesktopBrowser(win: Window = window): boolean {
-  const media = (query: string) => typeof win.matchMedia === "function" && win.matchMedia(query).matches;
-  if (media("(display-mode: standalone)")) return false;
-  return media("(hover: hover) and (pointer: fine)");
+  if (isStandalone(win)) return false;
+  return media(win, "(hover: hover) and (pointer: fine)");
+}
+
+/** The KakaoTalk in-app browser: no 홈 화면에 추가 there, but it can hand the page to the phone's browser. */
+export function isKakaoTalk(win: Window = window): boolean {
+  return /KAKAOTALK/i.test(win.navigator.userAgent);
+}
+
+/** iPhone or iPad (iPadOS says Macintosh but has touch): 홈 화면에 추가 lives in the share menu. */
+export function isIos(win: Window = window): boolean {
+  const agent = win.navigator.userAgent;
+  return /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && win.navigator.maxTouchPoints > 1);
+}
+
+/**
+ * What the hint offers here (#1243): the browser's own dialog (`prompt`, desktop `설치` or a phone's
+ * 추가), the share-menu steps on iOS (`ios`), or opening the page in the phone's browser from KakaoTalk
+ * (`kakao`). Nothing inside the installed app, or where none of them works.
+ */
+export type InstallKind = "desktop" | "prompt" | "ios" | "kakao";
+
+function kindHere(win: Window = window): InstallKind | null {
+  if (isStandalone(win)) return null;
+  if (isKakaoTalk(win)) return "kakao";
+  if (pending) return isDesktopBrowser(win) ? "desktop" : "prompt";
+  if (isIos(win)) return "ios";
+  return null;
+}
+
+/** `kakaotalk://web/openExternal`: KakaoTalk opens the address in the phone's default browser. */
+export function openOutsideKakaoTalk(url: string = window.location.href): string {
+  return `kakaotalk://web/openExternal?url=${encodeURIComponent(url)}`;
 }
 
 function readDismissed(): boolean {
@@ -69,13 +107,13 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-function snapshot(): boolean {
+function snapshot(): InstallKind | null {
   if (dismissed === null) dismissed = readDismissed();
-  return pending !== null && !dismissed && isDesktopBrowser();
+  return dismissed ? null : kindHere();
 }
 
-export function useInstallHint(): boolean {
-  return useSyncExternalStore(subscribe, snapshot, () => false);
+export function useInstallHint(): InstallKind | null {
+  return useSyncExternalStore(subscribe, snapshot, () => null);
 }
 
 /** Tests only. */

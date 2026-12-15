@@ -1,13 +1,16 @@
-import { kakaoStartUrl } from "../api/participant";
+import { kakaoMineUrl, kakaoStartUrl } from "../api/participant";
+import "./KakaoButton.css";
 
 /**
  * "카카오로 …" (DEC-121 §2·§3). A plain link, not a script: the same window goes to Kakao and comes
  * back, which also works inside the KakaoTalk in-app browser. Kakao's login button colours (yellow,
  * dark label) with its speech-bubble symbol. In the mock dev server there is no Kakao, so the link
- * goes where the server would send a new Kakao account (`mockTarget`).
+ * goes where the server would send a new Kakao account (`mockTarget`). Without an event (#1240) the
+ * server finds the account's events.
  */
-export function KakaoButton({ eventId, label, mockTarget }: { eventId: string; label: string; mockTarget: string }) {
-  const href = import.meta.env.DEV && import.meta.env.VITE_API_MOCK === "1" ? mockTarget : kakaoStartUrl(eventId);
+export function KakaoButton({ eventId, label, mockTarget }: { eventId?: string; label: string; mockTarget: string }) {
+  const start = eventId ? kakaoStartUrl(eventId) : kakaoMineUrl();
+  const href = import.meta.env.DEV && import.meta.env.VITE_API_MOCK === "1" ? mockTarget : start;
   return (
     <a className="kakao-button" href={href}>
       <svg className="kakao-button__symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
