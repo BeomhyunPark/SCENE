@@ -54,7 +54,9 @@ export const queryKeys = {
   groupContact: (eventId: string, participantId: string) => ["events", eventId, "group-contact", participantId] as const,
   /** 숙소 배정판 (G3 #458). */
   roomBoard: (eventId: string) => ["events", eventId, "room-board"] as const,
-  rideBoard: (eventId: string) => ["events", eventId, "ride-board"] as const,
+  /** Without a lane: every lane's board (DEC-134), for invalidation. */
+  rideBoard: (eventId: string, lane?: { leg: string; kind: string }) =>
+    lane ? (["events", eventId, "ride-board", lane.leg, lane.kind] as const) : (["events", eventId, "ride-board"] as const),
   /** 회비 (DEC-132): settings and the 입금 확인 list. */
   feeBoard: (eventId: string) => ["events", eventId, "fees"] as const,
   /** 행사 참가자 설정 (DEC-083 §2): 조원 명단 스위치와 숙소 공개 범위. */

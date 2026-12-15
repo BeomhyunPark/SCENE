@@ -111,8 +111,15 @@ public record ApplicationTable(
   /** A room of the latest room publication (DEC-085 §10). */
   public record Room(UUID roomId, String name) {}
 
-  /** A vehicle of the latest ride publication (DEC-118 §12). */
-  public record Ride(UUID rideId, String name) {}
+  /**
+   * The rides of the latest ride publication (DEC-118 §12). One ride per lane (DEC-134): {@code
+   * rideId} is the first lane's, {@code name} the names joined with " · ", {@code segments} each
+   * ride; a vehicle-only event has one segment and {@code name} as before.
+   */
+  public record Ride(UUID rideId, String name, List<Segment> segments) {}
+
+  /** One ride of {@link Ride}. */
+  public record Segment(UUID rideId, String name) {}
 
   /**
    * One meal or worship slot of the form setup, the same as the group board's {@code slots[]} item

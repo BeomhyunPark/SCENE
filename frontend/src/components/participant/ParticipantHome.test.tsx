@@ -137,6 +137,33 @@ describe("participant home (#425)", () => {
     expect(cardTitles()).not.toContain("회비");
   });
 
+  it("shows the bus and both flights in one card with each airport and time (DEC-134)", async () => {
+    const flight = { kind: "FLIGHT", leg: "OUTBOUND", name: "KE689", meetingPoint: "ICN", departureDay: 1, departureDate: "2027-03-02", departureTime: "10:30", arrivalPoint: "PNH", arrivalDay: 1, arrivalDate: "2027-03-02", arrivalTime: "13:20" };
+    const bus = { kind: "VEHICLE", leg: "OUTBOUND", name: "1호차", meetingPoint: "교회 앞", departureDay: 1, departureDate: "2027-03-02", departureTime: "05:30" };
+    server.use(
+      me(),
+      home({ features: { rides: true } }),
+      ...cards(),
+      http.get("/api/v1/participant/rides", () =>
+        HttpResponse.json({
+          status: "ASSIGNED",
+          publishedAt: "2027-01-20T09:00:00Z",
+          myRide: bus,
+          myRides: [bus, flight, { ...flight, leg: "RETURN", name: "KE690", meetingPoint: "PNH", departureDate: "2027-03-06", departureTime: "23:40", arrivalPoint: "ICN", arrivalDate: "2027-03-07", arrivalTime: "07:00" }],
+        }),
+      ),
+    );
+    openApp();
+    const card = await screen.findByRole("region", { name: "내 차량·항공편" });
+    expect(within(card).getByText("KE689")).toBeInTheDocument();
+    expect(within(card).getByText("ICN · 3월 2일 (화) 10:30")).toBeInTheDocument();
+    expect(within(card).getByText("PNH · 3월 2일 (화) 13:20")).toBeInTheDocument();
+    expect(within(card).getByText("ICN · 3월 7일 (일) 07:00")).toBeInTheDocument();
+    expect(within(card).getByText("교회 앞")).toBeInTheDocument();
+    expect(within(card).getAllByText("올 때")).toHaveLength(1);
+    expect(within(card).getAllByText("갈 때")).toHaveLength(2);
+  });
+
   it("says 배정된 차량이 없어요 to someone without a vehicle", async () => {
     server.use(
       me(),

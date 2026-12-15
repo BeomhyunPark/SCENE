@@ -248,8 +248,11 @@ export type TableRow = {
   addedByOperator: boolean;
   /** Room of the latest room publication (G5 #460, DEC-085 §10). Null before it or when unassigned. */
   room: TableRoom | null;
-  /** Vehicle of the latest ride publication (DEC-118 §12). Null before it, when unassigned, or from an older server. */
-  ride?: { rideId: string; name: string } | null;
+  /**
+   * Rides of the latest ride publication (DEC-118 §12). Null before it, when unassigned, or from an older server. With
+   * flights (DEC-134) a person has one ride per lane: `name` joins them ("1호차 · KE689"), `segments` keeps each.
+   */
+  ride?: { rideId: string; name: string; segments: { rideId: string; name: string }[] } | null;
   /** Lodging state now, so a blank room can read as 숙박 안 함; null from an older server. */
   lodging: Lodging | null;
   /** The 현장 운영 roster's arrival standing (DEC-091 Follow-up 3); null without slots or from an older server. */
@@ -778,8 +781,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function parseTableRide(value: unknown): { rideId: string; name: string } | null {
+function parseTableRide(value: unknown): { rideId: string; name: string; segments: { rideId: string; name: string }[] } | null {
   if (typeof value !== "object" || value === null) return null;
   const ride = value as Record<string, unknown>;
-  return typeof ride.rideId === "string" && typeof ride.name === "string" ? { rideId: ride.rideId, name: ride.name } : null;
+  if (typeof ride.rideId !== "string" || typeof ride.name !== "string") return null;
+  const segments = Array.isArray(ride.segments)
+    ? ride.segments.flatMap((item) =>
+        typeof item === "object" && item !== null && typeof (item as Record<string, unknown>).rideId === "string" && typeof (item as Record<string, unknown>).name === "string"
+          ? [{ rideId: (item as { rideId: string }).rideId, name: (item as { name: string }).name }]
+          : [],
+      )
+    : [];
+  return { rideId: ride.rideId, name: ride.name, segments: segments.length > 0 ? segments : [{ rideId: ride.rideId, name: ride.name }] };
 }

@@ -6,6 +6,7 @@ import app.scene.event.ride.param.RideParam;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -15,8 +16,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * {@code rides}, {@code ride_assignments}, {@code ride_boards}, {@code ride_assignment_logs} and
- * {@code ride_publications}, scoped by space and event. Writers hold the event row lock. January
- * reads and writes the outbound leg only.
+ * {@code ride_publications}, scoped by space and event. Writers hold the event row lock. Assignment
+ * reads and writes name their board lane (DEC-134).
  */
 @Component
 public class RideRepository {
@@ -46,34 +47,51 @@ public class RideRepository {
     return rides.bumpBoardVersion(RideParam.of(spaceId, eventId).at(at));
   }
 
-  /** Every vehicle of the event in board order. */
+  /** Every ride of the event, lane by lane ({@link RideLane#ORDER}), each lane in board order. */
   public List<RideRow> rides(UUID spaceId, UUID eventId) {
-    return rides.findRides(RideParam.of(spaceId, eventId));
+    List<RideRow> all = new ArrayList<>(rides.findRides(RideParam.of(spaceId, eventId)));
+    all.sort(Comparator.comparingInt((RideRow ride) -> ride.lane().rank()));
+    return all;
+  }
+
+  /** The rides of one lane in board order. */
+  public List<RideRow> rides(UUID spaceId, UUID eventId, RideLane lane) {
+    return rides.findRides(RideParam.of(spaceId, eventId).lane(lane.leg(), lane.kind()));
   }
 
   public Optional<RideRow> find(UUID spaceId, UUID eventId, UUID rideId) {
     return rides.findRides(RideParam.of(spaceId, eventId).ride(rideId)).stream().findFirst();
   }
 
-  /** Whether a vehicle other than {@code exceptRideId} has {@code name}. */
-  public boolean nameTaken(UUID spaceId, UUID eventId, String name, UUID exceptRideId) {
-    return rides.existsName(RideParam.of(spaceId, eventId).name(name).ride(exceptRideId));
+  /**
+   * Whether a ride of the same direction other than {@code exceptRideId} has {@code name}. Names
+   * are unique per direction ({@code rides_name_per_leg}), vehicles and flights together.
+   */
+  public boolean nameTaken(UUID spaceId, UUID eventId, String leg, String name, UUID exceptRideId) {
+    return rides.existsName(
+        RideParam.of(spaceId, eventId).lane(leg, null).name(name).ride(exceptRideId));
   }
 
-  /** The values of one vehicle as stored. */
+  /** The values of one ride as stored. {@code arrival*} are null for a vehicle. */
   public record Values(
       String name,
       String meetingPoint,
       Integer departureDay,
       LocalTime departureTime,
+      String arrivalPoint,
+      Integer arrivalDay,
+      LocalTime arrivalTime,
       Integer capacity,
       String driverNote) {}
 
-  /** Adds a vehicle at the end with version 0. */
-  public void insert(UUID spaceId, UUID eventId, UUID rideId, Values v, UUID actorId, Instant at) {
+  /** Adds a ride at the end of its lane with version 0. */
+  public void insert(
+      UUID spaceId, UUID eventId, RideLane lane, UUID rideId, Values v, UUID actorId, Instant at) {
     rides.insertRide(
         RideParam.of(spaceId, eventId)
+            .lane(lane.leg(), lane.kind())
             .ride(rideId)
+            .arrival(v.arrivalPoint(), v.arrivalDay(), v.arrivalTime())
             .values(
                 v.name(),
                 v.meetingPoint(),
@@ -90,6 +108,7 @@ public class RideRepository {
         rides.updateRide(
             RideParam.of(spaceId, eventId)
                 .ride(rideId)
+                .arrival(v.arrivalPoint(), v.arrivalDay(), v.arrivalTime())
                 .values(
                     v.name(),
                     v.meetingPoint(),
@@ -118,24 +137,55 @@ public class RideRepository {
     requireOne(rides.deleteRide(param));
   }
 
-  /** Every participant of the event by name, then id, active or not. */
-  public List<RidePerson> people(UUID spaceId, UUID eventId) {
-    return rides.findPeople(RideParam.of(spaceId, eventId));
+  /**
+   * Every participant of the event by name, then id, active or not, with their ride in {@code
+   * lane}.
+   */
+  public List<RidePerson> people(UUID spaceId, UUID eventId, RideLane lane) {
+    return rides.findPeople(RideParam.of(spaceId, eventId).lane(lane.leg(), lane.kind()));
   }
 
   /** Participants of the event among {@code participantIds}. Unknown ids have no row. */
-  public List<RidePerson> people(UUID spaceId, UUID eventId, List<UUID> participantIds) {
+  public List<RidePerson> people(
+      UUID spaceId, UUID eventId, RideLane lane, List<UUID> participantIds) {
     if (participantIds.isEmpty()) {
       return List.of();
     }
-    return rides.findPeople(RideParam.of(spaceId, eventId).participants(participantIds));
+    return rides.findPeople(
+        RideParam.of(spaceId, eventId).lane(lane.leg(), lane.kind()).participants(participantIds));
   }
 
-  /** Puts the participant in {@code rideId}, or unassigns on a null vehicle. */
+  /** One assignment row of the working copy. */
+  public record Assignment(UUID participantId, String leg, String kind, UUID rideId) {
+
+    public RideLane lane() {
+      return RideLane.of(leg, kind);
+    }
+  }
+
+  /**
+   * Every assignment row of the event, withdrawn people included; {@code participantId} narrows it
+   * to one person.
+   */
+  public List<Assignment> assignments(UUID spaceId, UUID eventId, UUID participantId) {
+    return rides.findAssignments(RideParam.of(spaceId, eventId).participant(participantId));
+  }
+
+  /** Puts the participant in {@code rideId} of {@code lane}, or unassigns on a null ride. */
   public void assign(
-      UUID spaceId, UUID eventId, UUID participantId, UUID rideId, UUID actorId, Instant at) {
+      UUID spaceId,
+      UUID eventId,
+      RideLane lane,
+      UUID participantId,
+      UUID rideId,
+      UUID actorId,
+      Instant at) {
     RideParam param =
-        RideParam.of(spaceId, eventId).participant(participantId).ride(rideId).actor(actorId, at);
+        RideParam.of(spaceId, eventId)
+            .lane(lane.leg(), lane.kind())
+            .participant(participantId)
+            .ride(rideId)
+            .actor(actorId, at);
     if (rideId == null) {
       rides.deleteAssignment(param);
     } else {
@@ -147,6 +197,7 @@ public class RideRepository {
   public void log(
       UUID spaceId,
       UUID eventId,
+      RideLane lane,
       UUID participantId,
       UUID fromRideId,
       UUID toRideId,
@@ -155,6 +206,7 @@ public class RideRepository {
       Instant at) {
     rides.insertLog(
         RideParam.of(spaceId, eventId)
+            .lane(lane.leg(), lane.kind())
             .participant(participantId)
             .log(UUID.randomUUID(), fromRideId, toRideId, cause)
             .actor(actorId, at));
@@ -180,17 +232,7 @@ public class RideRepository {
       for (RideSnapshot.SnapshotRide ride : snapshot.rides()) {
         List<UUID> members = new ArrayList<>(ride.memberIds());
         members.removeIf(removed::contains);
-        kept.add(
-            new RideSnapshot.SnapshotRide(
-                ride.rideId(),
-                ride.leg(),
-                ride.name(),
-                ride.meetingPoint(),
-                ride.departureDay(),
-                ride.departureTime(),
-                ride.capacity(),
-                ride.sortOrder(),
-                members));
+        kept.add(ride.withMembers(members));
       }
       snapshot = new RideSnapshot(kept);
     }

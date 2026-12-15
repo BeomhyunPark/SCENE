@@ -3,22 +3,60 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "../App";
-import type { Ride, RideParticipant } from "../api/rides";
+import type { Ride, RideLane, RideParticipant } from "../api/rides";
+import type { EventType } from "../api/events";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
-import { setLifecycle } from "../mocks/operatorStore";
+import { eventById, setLifecycle } from "../mocks/operatorStore";
 import { server } from "../mocks/server";
 
 const EVENT = localEvent.eventId;
 const WAIT = { timeout: 4000 };
 const base = `/api/v1/operator/events/${EVENT}`;
 
-/** A tiny ride server for this screen (api.md "차량"): board, create, assign, publish. */
+/** A tiny ride server for this screen (api.md "차량"): board per lane (DEC-134), create, assign, publish. */
 let rides: Ride[];
 let people: RideParticipant[];
+/** Rides of lanes other than 갈 때 차량: `${participantId}|${leg}:${kind}` → ride id. */
+let others: Map<string, string>;
 let version: number;
 let published: Record<string, string | null> | null;
 let publishBodies: Record<string, unknown>[];
+let boardQueries: string[];
+
+const key = (lane: RideLane) => `${lane.leg}:${lane.kind}`;
+const DEFAULT = "OUTBOUND:VEHICLE";
+
+function laneOf(url: URL | Record<string, unknown>): RideLane {
+  const get = (name: string) => (url instanceof URL ? url.searchParams.get(name) : url[name]);
+  return { leg: get("leg") === "RETURN" ? "RETURN" : "OUTBOUND", kind: get("kind") === "FLIGHT" ? "FLIGHT" : "VEHICLE" };
+}
+
+function rideOf(person: RideParticipant, lane: RideLane): string | null {
+  return key(lane) === DEFAULT ? person.rideId : (others.get(`${person.participantId}|${key(lane)}`) ?? null);
+}
+
+function vehicle(rideId: string, name: string, more: Partial<Ride> = {}): Ride {
+  return {
+    rideId,
+    leg: "OUTBOUND",
+    kind: "VEHICLE",
+    name,
+    meetingPoint: null,
+    departureDay: null,
+    departureTime: null,
+    arrivalPoint: null,
+    arrivalDay: null,
+    arrivalTime: null,
+    capacity: null,
+    driverNote: null,
+    sortOrder: 0,
+    version: 0,
+    memberCount: 0,
+    warnings: [],
+    ...more,
+  };
+}
 
 function person(name: string, transport: [string, string] | null, wantsRide: boolean): RideParticipant {
   return {
@@ -35,9 +73,10 @@ function person(name: string, transport: [string, string] | null, wantsRide: boo
   };
 }
 
-function board() {
-  const counted = rides.map((ride) => {
-    const memberCount = people.filter((p) => p.rideId === ride.rideId).length;
+function board(lane: RideLane = { leg: "OUTBOUND", kind: "VEHICLE" }) {
+  const here = rides.filter((ride) => key(ride) === key(lane));
+  const counted = here.map((ride) => {
+    const memberCount = people.filter((p) => rideOf(p, lane) === ride.rideId).length;
     return {
       ...ride,
       memberCount,
@@ -50,7 +89,7 @@ function board() {
     boardVersion: version,
     transportAsked: true,
     rides: counted,
-    participants: people.map((p) => ({ ...p, publishedRideId: published?.[p.participantId] ?? null })),
+    participants: people.map((p) => ({ ...p, rideId: rideOf(p, lane), publishedRideId: published?.[p.participantId] ?? null })),
     withdrawn: [],
     publication: {
       lastPublishedAt: published ? "2027-01-20T09:00:00Z" : null,
@@ -68,20 +107,39 @@ function board() {
       { day: 1, date: "2027-01-22" },
       { day: 2, date: "2027-01-23" },
     ],
+    leg: lane.leg,
+    kind: lane.kind,
+    lanes: [...new Set(rides.map((ride) => key(ride)))].map((value) => {
+      const [leg, kind] = value.split(":");
+      const count = rides.filter((ride) => key(ride) === value).length;
+      const lane = { leg, kind } as RideLane;
+      const needs = people.filter((p) => kind === "FLIGHT" || p.wantsRide);
+      const assigned = people.filter((p) => rideOf(p, lane) !== null).length;
+      const unassigned = needs.filter((p) => rideOf(p, lane) === null).length;
+      return { leg, kind, rideCount: count, eligibleCount: needs.length, assignedCount: assigned, unassignedCount: unassigned };
+    }),
   };
 }
 
 function handlers() {
   return [
-    http.get(`${base}/ride-board`, () => HttpResponse.json(board())),
+    http.get(`${base}/ride-board`, ({ request }) => {
+      const url = new URL(request.url);
+      boardQueries.push(url.search);
+      return HttpResponse.json(board(laneOf(url)));
+    }),
     http.post(`${base}/rides`, async ({ request }) => {
       const body = (await request.json()) as Record<string, unknown>;
       const ride: Ride = {
         rideId: `v${rides.length + 1}`,
+        ...laneOf(body),
         name: String(body.name),
         meetingPoint: (body.meetingPoint as string | null) ?? null,
         departureDay: (body.departureDay as number | null) ?? null,
         departureTime: (body.departureTime as string | null) ?? null,
+        arrivalPoint: (body.arrivalPoint as string | null) ?? null,
+        arrivalDay: (body.arrivalDay as number | null) ?? null,
+        arrivalTime: (body.arrivalTime as string | null) ?? null,
         capacity: (body.capacity as number | null) ?? null,
         driverNote: (body.driverNote as string | null) ?? null,
         sortOrder: rides.length,
@@ -94,13 +152,16 @@ function handlers() {
       return HttpResponse.json({ ride, boardVersion: version }, { status: 201 });
     }),
     http.post(`${base}/ride-assignments`, async ({ request }) => {
-      const body = (await request.json()) as { changes: { participantId: string; toRideId: string | null }[] };
+      const body = (await request.json()) as { leg?: string; kind?: string; changes: { participantId: string; toRideId: string | null }[] };
+      const lane = laneOf(body);
       for (const change of body.changes) {
         const target = people.find((p) => p.participantId === change.participantId)!;
-        target.rideId = change.toRideId;
+        if (key(lane) === DEFAULT) target.rideId = change.toRideId;
+        else if (change.toRideId) others.set(`${target.participantId}|${key(lane)}`, change.toRideId);
+        else others.delete(`${target.participantId}|${key(lane)}`);
       }
       version += 1;
-      const touched = board().rides.filter((ride) => body.changes.some((change) => change.toRideId === ride.rideId));
+      const touched = board(lane).rides.filter((ride) => body.changes.some((change) => change.toRideId === ride.rideId));
       return HttpResponse.json({ changed: body.changes.length, alreadyApplied: 0, boardVersion: version, rides: touched });
     }),
     http.post(`${base}/rides/publish`, async ({ request }) => {
@@ -125,8 +186,9 @@ function handlers() {
   ];
 }
 
-async function open() {
+async function open(type: EventType | null = null) {
   setLifecycle(EVENT, "ACTIVE", 2);
+  eventById(EVENT)!.eventType = type;
   await login({ userId: localUsers[0].userId });
   render(
     <MemoryRouter initialEntries={[`/events/${EVENT}/rides`]}>
@@ -143,6 +205,8 @@ async function settled() {
 describe("차량 (DEC-118)", () => {
   beforeEach(() => {
     rides = [];
+    others = new Map();
+    boardQueries = [];
     version = 0;
     published = null;
     publishBodies = [];
@@ -194,7 +258,7 @@ describe("차량 (DEC-118)", () => {
   });
 
   it("asks before publishing with people who need a ride and have none", async () => {
-    rides = [{ rideId: "v1", name: "1호차", meetingPoint: null, departureDay: null, departureTime: null, capacity: null, driverNote: "기사 김", sortOrder: 0, version: 0, memberCount: 0, warnings: [] }];
+    rides = [vehicle("v1", "1호차", { driverNote: "기사 김" })];
     people[0].rideId = "v1";
     await open();
     expect(screen.getByText("기사 김")).toBeInTheDocument();
@@ -210,5 +274,63 @@ describe("차량 (DEC-118)", () => {
     expect(await screen.findByText(/참가자에게 차량을 공개했어요/, {}, WAIT)).toBeInTheDocument();
     expect(publishBodies.map((body) => body.confirmUnassigned)).toEqual([false, true]);
     expect(publishBodies[1].notify).toBe(true);
+  });
+
+  it("keeps a retreat's board on 갈 때 차량 with no 구간 switch and no flight choice (DEC-134)", async () => {
+    rides = [vehicle("v1", "1호차")];
+    await open("RETREAT");
+    expect(screen.getByRole("heading", { name: "갈 때 · 차량 1대" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "구간" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "차량 추가" }));
+    const form = screen.getByRole("form", { name: "차량 추가" });
+    expect(within(form).queryByRole("group", { name: "종류" })).not.toBeInTheDocument();
+    expect(within(form).queryByLabelText("편명")).not.toBeInTheDocument();
+    expect(boardQueries.every((query) => query === "")).toBe(true);
+  });
+
+  it("adds an outbound and a return flight on a vision trip and puts people on each (DEC-134)", async () => {
+    await open("VISION_TRIP");
+    expect(screen.getByRole("heading", { name: "아직 차량이 없어요" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "항공편·차량 추가" }));
+    let form = screen.getByRole("form", { name: "항공편·차량 추가" });
+    // A trip that flies starts the form on 항공편.
+    expect(within(within(form).getByRole("group", { name: "종류" })).getByRole("button", { name: "항공편" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.change(within(form).getByLabelText("편명"), { target: { value: "KE689" } });
+    fireEvent.change(within(form).getByLabelText("출발 공항"), { target: { value: "ICN" } });
+    fireEvent.change(within(form).getByLabelText("출발 시각"), { target: { value: "10:30" } });
+    fireEvent.change(within(form).getByLabelText("도착 공항"), { target: { value: "PNH" } });
+    fireEvent.change(within(form).getByLabelText("도착 시각"), { target: { value: "13:20" } });
+    fireEvent.change(within(form).getByLabelText("좌석"), { target: { value: "200" } });
+    fireEvent.click(within(form).getByRole("button", { name: "추가" }));
+    expect(await screen.findByText("KE689를 만들었어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "갈 때 · 항공편 1편" }, WAIT)).toBeInTheDocument();
+    expect(screen.getByText("1/22 ICN 10:30 → PNH 13:20")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "항공편" })).toBeInTheDocument();
+    await settled();
+
+    // Everyone needs a flight: the 이동 수단 filter is gone and 다솜 (자차) is in the pool too.
+    const pool = screen.getByRole("list", { name: "미배정 참가자" });
+    expect(within(pool).getByText("94 다솜")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "이동 수단" })).not.toBeInTheDocument();
+    fireEvent.click(within(pool).getByRole("checkbox", { name: "94 가람 고르기" }));
+    fireEvent.click(within(pool).getByRole("checkbox", { name: "94 다솜 고르기" }));
+    fireEvent.click(screen.getByRole("button", { name: "고른 2명 이 항공편으로 보내기" }));
+    expect(await screen.findByText("2명을 KE689에 태웠어요.", {}, WAIT)).toBeInTheDocument();
+    expect(others.get("p-가람|OUTBOUND:FLIGHT")).toBe("v1");
+    await settled();
+
+    fireEvent.click(screen.getByRole("button", { name: "항공편·차량 추가" }));
+    form = screen.getByRole("form", { name: "항공편·차량 추가" });
+    fireEvent.click(within(within(form).getByRole("group", { name: "방향" })).getByRole("button", { name: "올 때" }));
+    fireEvent.change(within(form).getByLabelText("편명"), { target: { value: "KE690" } });
+    fireEvent.click(within(form).getByRole("button", { name: "추가" }));
+    expect(await screen.findByRole("heading", { name: "올 때 · 항공편 1편" }, WAIT)).toBeInTheDocument();
+    const lanes = screen.getByRole("group", { name: "구간" });
+    expect(within(lanes).getAllByRole("button").map((button) => button.textContent)).toEqual(["갈 때 항공편", "올 때 항공편"]);
+    expect(rides.map((ride) => `${ride.leg} ${ride.kind} ${ride.name}`)).toEqual(["OUTBOUND FLIGHT KE689", "RETURN FLIGHT KE690"]);
+
+    fireEvent.click(within(lanes).getByRole("button", { name: "갈 때 항공편" }));
+    expect(await screen.findByRole("heading", { name: "갈 때 · 항공편 1편" }, WAIT)).toBeInTheDocument();
+    expect(boardQueries).toContain("?leg=RETURN&kind=FLIGHT");
   });
 });
