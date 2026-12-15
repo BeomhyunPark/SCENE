@@ -27,10 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
  * Participant Kakao sign-in (DEC-121 §2·§6). The start sends the browser to Kakao with a fresh
  * {@code state} and {@code nonce}. The callback trades the code for the verified member number and
  * then: a participant of this event with a {@code SUBMITTED} application gets a session and the
- * home (with {@code ?choose=1} when the account holds several such people, DEC-130); otherwise,
- * while applications are taken, a ticket and the apply form; otherwise the sign-in screen with
- * {@code kakao=not_found}. Every failure is {@code kakao=failed}, with one short kind in the log
- * and nothing of Kakao's answer.
+ * home (the session covers every such person of the account, DEC-130 §5); otherwise, while
+ * applications are taken, a ticket and the apply form; otherwise the sign-in screen with {@code
+ * kakao=not_found}. Every failure is {@code kakao=failed}, with one short kind in the log and
+ * nothing of Kakao's answer.
  */
 @Service
 public class ParticipantKakaoService {
@@ -116,8 +116,8 @@ public class ParticipantKakaoService {
       return new Outcome(signIn(eventId, "failed"), null, null);
     }
     UUID spaceId = location.get().spaceId();
-    // DEC-130: one Kakao account may hold several people. With more than one, the session opens
-    // for the oldest and the screen asks who to show (`?choose=1`); with one, nothing changes.
+    // DEC-130: one Kakao account may hold several people. The session opens for the oldest and
+    // covers them all (ParticipantFamily); with one, nothing changes.
     List<ParticipantIdentity> people = new ArrayList<>();
     for (ParticipantIdentity person :
         participants.findByKakaoUserId(spaceId, eventId, memberNumber)) {
@@ -128,8 +128,7 @@ public class ParticipantKakaoService {
     if (!people.isEmpty()) {
       ParticipantSessionService.Issued session =
           sessions.open(spaceId, eventId, people.get(0).id());
-      String home = "/participate/" + eventId + (people.size() > 1 ? "?choose=1" : "");
-      return new Outcome(URI.create(home), session, null);
+      return new Outcome(URI.create("/participate/" + eventId), session, null);
     }
     Optional<UUID> formId = applyForm(location.get());
     if (formId.isEmpty()) {
