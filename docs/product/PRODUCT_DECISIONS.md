@@ -6567,3 +6567,38 @@ SCENE은 행사를 처음 맡은 사람도 앱이 이끄는 대로 준비할 수
 - 화면: `templates.ts`(`daysBefore`), `dueDate.ts`, `TaskSuggestionPanel`, `EventTasks`(빈 달력 숨김), `EventHome`(버튼). 계약: [api.md "행사"](../../backend/docs/api.md) `features`.
 - 되돌리기: 코드만 되돌리면 된다. 이미 만든 행사의 `tasks`는 기능 더하기에서 끈다.
 
+
+## DEC-131 — 행사마다 시간대를 정하고, 행사 날짜·시각은 그 시간대로 계산한다. 기록 시각과 공간 한도는 한국 시간 그대로다
+
+**Date:** 2026-12-15
+
+**Status:** PROPOSED (사용자 승인 2026-12-15 "최대한 꼼꼼하게 할 수 있는 거 다해", 상위 [#1223](https://github.com/BeomhyunPark/SCENE/issues/1223), 이 결정은 [#1227](https://github.com/BeomhyunPark/SCENE/issues/1227))
+
+### Context
+
+SCENE은 모든 시각을 한국 시간(`Asia/Seoul`)으로 계산했다. 비전트립처럼 해외에서 하는 행사는 일정표의 "지금" 줄, 첫날 운영 시작, 신청 마감 같은 "행사 날짜가 언제 바뀌는가"가 현지와 몇 시간씩 어긋났다. 캄보디아(UTC+7)에서는 현지 밤 10시에 이미 다음 날이 되고, 미국에서는 하루가 거의 통째로 밀린다. 운영자가 시차를 머릿속으로 빼서 일정을 넣는 것도 실수가 나기 쉽다.
+
+**누가 언제 쓰는가:** 해외 행사(비전트립 등)를 맡은 운영자가 행사 설정 > 행사 정보에서 "시간대"를 현지로 한 번 고른다. 그 뒤 운영자와 참가자는 일정·신청 기간을 현지 시각 그대로 넣고 본다.
+
+### Decision
+
+1. **`events.time_zone`(V66)을 둔다.** IANA 시간대 id(예: `Asia/Phnom_Penh`)이고 기본값은 `Asia/Seoul`이다. 기존 행사는 기본값으로 채워져 전과 똑같이 동작한다. 서버는 IANA 지역 id만 받는다(`+09:00`, `KST`, `UTC+9`, 모르는 id, 빈 값은 400 `VALIDATION_FAILED`, `field = timeZone`).
+2. **행사 시각은 행사 시간대로 계산한다.** 행사 날짜(시작일·종료일과 "오늘"), 일정표 항목 시각과 "지금·다음", 준비 업무의 날짜·시각, 신청 기간(`opensAt`·`closesAt`의 오프셋, 종료일 다음 0시 마감), 식사 칸, 체크인 가능한 날·출발 처리, 다음 할 일, 운영 시작(첫날 자동 시작 포함)·재개·DRAFT 되돌리기, 참가자 세션 만료(종료일+8일), 생년월일이 "오늘 이후"인지, 회고 초안 재료의 날짜, 업무 추천의 오늘, 조 자동 편성의 나이 기준 연도.
+3. **기록 시각과 공간 한도는 한국 시간 그대로다.** 신청 제출 시각 표시, 명단 내보내기 파일 이름, 공지·체크인 기록 시각, 초대 메일 만료 표기, 공간 AI 크레딧 월 한도(`AiCredits`), AI 일일 호출 한도(`AiDailyCalls`)는 `Asia/Seoul`이다. 행사 하나가 아니라 공간·계정에 속하는 값이기 때문이다.
+4. **화면:** 행사 설정 > 행사 정보에 "시간대" 선택(같은 저장 버튼)을 둔다. 기본은 "한국 (서울)"이고, 목록은 한국어 나라 이름 + 짧은 UTC 오프셋("캄보디아 · UTC+7")이다. 행사 만들기 화면은 그대로다(API는 `timeZone`을 선택으로 받는다).
+5. **시간대가 서울이 아니면** 운영 일정표·참가자 일정·신청 기간 제목 옆에 작은 "현지 시각" 태그만 보인다. 설명 문장은 두지 않는다. 시간대 이름은 태그의 title로 보인다.
+6. **시간대를 바꾸면** 일정·업무의 벽시계 시각(예: 2일차 09:30)은 그대로 두고, 신청 기간의 `opensAt`·`closesAt`은 같은 순간으로 두고 새 오프셋으로 보인다. 신청이 들어온 뒤에도 바꿀 수 있고, 참가자 일정 피드를 새로 알린다. 복제는 시간대를 가져간다.
+
+### Alternatives
+
+- **서울 시간을 유지하고 운영자가 시차를 계산해 넣기:** 지금 상태다. "지금" 줄·첫날 시작·마감이 현지와 어긋나는 문제를 풀지 못한다.
+- **일정 항목마다 시간대:** 이동일(인천 출발·현지 도착)을 정확히 적을 수 있지만, 입력이 무거워지고 한 행사 안에서 "오늘"이 둘이 된다. 항목은 현지 벽시계로 적는다.
+- **운영자 브라우저 시간대 쓰기:** 운영자가 한국에 있으면 해외 행사가 여전히 서울 기준이 되고, 사람마다 결과가 달라진다.
+
+### Consequences
+
+- DB: V66 `events.time_zone varchar(64) NOT NULL DEFAULT 'Asia/Seoul'`(추가만). 계약: [api.md "행사"](../../backend/docs/api.md) `timeZone`(만들기·상세·수정·복제), 일정표 응답 `timeZone`.
+- 서버: `EventZone`, `EventLocation`/`EventRow`/`EventProfile`의 `zone()`, `RegistrationWindow`, `NextSteps`, `CheckInDay`, `DraftReturn`, `ScheduleService`, 참가자 세션 쿼리(`AT TIME ZONE e.time_zone`) 등. `ApplicationExportService`·`AiCredits`·`AiDailyCalls`는 그대로 서울이다.
+- 화면: `eventTimeZone.ts`, `LocalTimeTag`, `EventInfoForm`(시간대 선택), `registrationPeriod.ts`, `scheduleNow.ts`와 "오늘"을 쓰는 화면들. 목업도 시간대를 지원한다.
+- 2월 수련회(2027-02-25~27)를 포함한 기존 행사는 `Asia/Seoul`이라 계산·화면이 바뀌지 않는다(태그도 보이지 않는다).
+- 되돌리기: 코드만 되돌리면 서울로 돌아간다. 컬럼은 남겨도 무해하다.
