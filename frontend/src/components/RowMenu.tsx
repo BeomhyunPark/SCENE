@@ -6,6 +6,8 @@ export type RowMenuItem = {
   onSelect: () => void;
   danger?: boolean;
   disabled?: boolean;
+  /** Starts a new group: a divider sits before it. */
+  separated?: boolean;
 };
 
 /**
@@ -76,8 +78,8 @@ export function RowMenu({
 
   const plain = items.filter((item) => !item.danger);
   const danger = items.filter((item) => item.danger);
-  const render = (item: RowMenuItem) => {
-    return (
+  const render = (item: RowMenuItem, index: number) => {
+    const button = (
       <button
         key={item.label}
         type="button"
@@ -93,6 +95,8 @@ export function RowMenu({
         {item.label}
       </button>
     );
+    if (!item.separated || index === 0) return button;
+    return [<div key={`${item.label}-divider`} className="row-menu__divider" role="separator" />, button];
   };
   return (
     <div className="row-menu" ref={rootRef}>
