@@ -287,6 +287,13 @@ public class ApplicationTableService {
   }
 
   private static ApplicationTable.Ride ride(PublishedRides.PublishedRide ride) {
-    return ride == null ? null : new ApplicationTable.Ride(ride.rideId(), ride.name());
+    return ride == null
+        ? null
+        : new ApplicationTable.Ride(
+            ride.rideId(),
+            ride.name(),
+            ride.segments().stream()
+                .map(segment -> new ApplicationTable.Segment(segment.rideId(), segment.name()))
+                .toList());
   }
 }

@@ -2,6 +2,7 @@ package app.scene.event.ride.mapper;
 
 import app.scene.event.ride.RidePerson;
 import app.scene.event.ride.RidePublicationRow;
+import app.scene.event.ride.RideRepository;
 import app.scene.event.ride.RideRow;
 import app.scene.event.ride.param.RideParam;
 import java.util.List;
@@ -36,6 +37,8 @@ public interface RideMapper {
   int upsertAssignment(RideParam param);
 
   int deleteAssignment(RideParam param);
+
+  List<RideRepository.Assignment> findAssignments(RideParam param);
 
   int insertLog(RideParam param);
 

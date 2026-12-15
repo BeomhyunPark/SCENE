@@ -38,8 +38,11 @@ public class RideController {
   }
 
   @GetMapping(BASE + "/ride-board")
-  Board board(@PathVariable UUID eventId) {
-    return rides.board(actor(), eventId);
+  Board board(
+      @PathVariable UUID eventId,
+      @RequestParam(required = false) String leg,
+      @RequestParam(required = false) String kind) {
+    return rides.board(actor(), eventId, leg, kind);
   }
 
   @PostMapping(BASE + "/rides")

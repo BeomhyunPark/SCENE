@@ -589,7 +589,7 @@ public class NextSteps {
       if (!may(NextStepAction.ASSIGN_RIDES)) {
         return;
       }
-      RideViews.Board board = once("rides", () -> rides.board(actorId, eventId));
+      RideViews.Board board = once("rides", () -> rides.board(actorId, eventId, null, null));
       if (board == null) {
         return;
       }

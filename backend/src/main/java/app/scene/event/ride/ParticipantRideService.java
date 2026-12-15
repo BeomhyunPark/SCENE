@@ -11,9 +11,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The signed-in participant's vehicle in the latest ride publication (api.md "차량", DEC-118). Reads
- * only the session's event and participant and only the latest publication; neither the event state
- * nor the check-in matters (DEC-118 §9). Reads write no audit row.
+ * The signed-in participant's rides in the latest ride publication (api.md "차량", DEC-118, DEC-134):
+ * one per lane, vehicles and flights. Reads only the session's event and participant and only the
+ * latest publication; neither the event state nor the check-in matters (DEC-118 §9). Reads write no
+ * audit row.
  */
 @Service
 public class ParticipantRideService {
@@ -32,27 +33,39 @@ public class ParticipantRideService {
     UUID eventId = self.eventId();
     UUID selfId = self.participantId();
     RidePerson me =
-        rides.people(spaceId, eventId, List.of(selfId)).stream().findFirst().orElse(null);
+        rides.people(spaceId, eventId, RideLane.DEFAULT, List.of(selfId)).stream()
+            .findFirst()
+            .orElse(null);
     if (me == null || !me.submitted()) {
-      return new ParticipantRides(ParticipantRides.NOT_ELIGIBLE, null, null);
+      return ParticipantRides.without(ParticipantRides.NOT_ELIGIBLE, null);
     }
     Optional<RidePublication> latest = rides.latestPublication(spaceId, eventId);
     if (latest.isEmpty()) {
-      return new ParticipantRides(ParticipantRides.NOT_PUBLISHED, null, null);
+      return ParticipantRides.without(ParticipantRides.NOT_PUBLISHED, null);
     }
-    SnapshotRide mine = latest.get().snapshot().placements().get(selfId);
-    if (mine == null) {
-      return new ParticipantRides(ParticipantRides.UNASSIGNED, latest.get().publishedAt(), null);
+    List<SnapshotRide> mine = latest.get().snapshot().ridesOf(selfId);
+    if (mine.isEmpty()) {
+      return ParticipantRides.without(ParticipantRides.UNASSIGNED, latest.get().publishedAt());
     }
     EventRow event = events.find(spaceId, eventId).orElse(null);
+    List<ParticipantRides.MyRide> out = mine.stream().map(ride -> myRide(ride, event)).toList();
     return new ParticipantRides(
-        ParticipantRides.ASSIGNED,
-        latest.get().publishedAt(),
-        new ParticipantRides.MyRide(
-            mine.name(),
-            mine.meetingPoint(),
-            mine.departureDay(),
-            RideService.departureDate(event, mine.departureDay()),
-            mine.departureTime()));
+        ParticipantRides.ASSIGNED, latest.get().publishedAt(), out.get(0), out);
+  }
+
+  private static ParticipantRides.MyRide myRide(SnapshotRide ride, EventRow event) {
+    RideLane lane = ride.lane();
+    return new ParticipantRides.MyRide(
+        ride.name(),
+        ride.meetingPoint(),
+        ride.departureDay(),
+        RideService.departureDate(event, ride.departureDay()),
+        ride.departureTime(),
+        lane.leg(),
+        lane.kind(),
+        ride.arrivalPoint(),
+        ride.arrivalDay(),
+        RideService.departureDate(event, ride.arrivalDay()),
+        ride.arrivalTime());
   }
 }

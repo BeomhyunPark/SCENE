@@ -52,6 +52,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -78,6 +79,12 @@ import tools.jackson.databind.json.JsonMapper;
  * decides who counts as unassigned. A publication writes audit {@code RIDES_PUBLISHED}, raises
  * {@code participant_feed_versions.rides} and makes {@code RIDE_PUBLISHED} notifications in the
  * same transaction. Unlike rooms, vehicles show before check-in (DEC-118 §9).
+ *
+ * <p>Flights (DEC-134) are rides of kind {@code FLIGHT}. The board has lanes ({@link RideLane}):
+ * direction × kind, one ride per person and lane. The board read, the assignment changes and the
+ * order are of one lane; the publication, its counts and its diff cover every lane. A request
+ * without {@code leg}/{@code kind} is the default lane (갈 때 · 차량), so a vehicle-only event works
+ * exactly as before.
  */
 @Service
 public class RideService {
@@ -86,9 +93,12 @@ public class RideService {
   public static final int MEETING_POINT_MAX = 100;
   public static final int DRIVER_NOTE_MAX = 200;
   public static final int CAPACITY_MAX = 100;
+
+  /** A group flight booking (DEC-134). */
+  public static final int FLIGHT_CAPACITY_MAX = 500;
+
   public static final int RIDES_MAX = 100;
   public static final int CHANGES_MAX = 200;
-  public static final String OUTBOUND = "OUTBOUND";
 
   static final String RIDE_PUBLISHED = "RIDE_PUBLISHED";
   static final String TARGET_RIDE = "RIDE";
@@ -133,22 +143,25 @@ public class RideService {
   // ---- read ----
 
   @Transactional(readOnly = true)
-  public Board board(UUID actorId, UUID eventId) {
+  public Board board(UUID actorId, UUID eventId, String legValue, String kindValue) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     if (!allows(opened, actorId, Permission.RIDE_WRITE) && !opened.membership().seesEveryEvent()) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
+    RideLane lane = lane(legValue, kindValue);
     UUID spaceId = opened.location().spaceId();
     EventRow event =
         events
             .find(spaceId, eventId)
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
-    List<RideRow> list = rides.rides(spaceId, eventId);
-    List<RidePerson> people = rides.people(spaceId, eventId);
+    List<RideRow> all = rides.rides(spaceId, eventId);
+    List<RideRow> list = all.stream().filter(ride -> ride.lane().equals(lane)).toList();
+    List<RidePerson> people = rides.people(spaceId, eventId, lane);
     List<RidePerson> active = people.stream().filter(RidePerson::submitted).toList();
+    Whole whole = Whole.of(all, active, rides.assignments(spaceId, eventId, null));
     Optional<RidePublication> latest = rides.latestPublication(spaceId, eventId);
     RideSnapshot snapshot = latest.map(RidePublication::snapshot).orElse(RideSnapshot.EMPTY);
-    Map<UUID, SnapshotRide> placements = snapshot.placements();
+    Map<UUID, SnapshotRide> placements = snapshot.placements(lane);
 
     Optional<Publication> groupPublication = groups.latestPublication(spaceId, eventId);
     Map<UUID, Snapshot.Placement> groupPlacements =
@@ -191,8 +204,8 @@ public class RideService {
         withdrawn.add(new Withdrawn(person.participantId(), person.name(), person.rideId()));
       }
     }
-    Counts counts = Counts.of(active);
-    Diff diff = Diff.of(list, active, snapshot);
+    Counts counts = whole.counts();
+    Diff diff = Diff.of(whole, snapshot);
     PublicationSummary publication =
         new PublicationSummary(
             latest.map(RidePublication::publishedAt).orElse(null),
@@ -212,16 +225,31 @@ public class RideService {
                 .groups()
                 .forEach(
                     g -> boardGroups.add(new BoardGroup(g.groupId(), g.name(), g.sortOrder()))));
+    List<RideViews.BoardLane> lanes = new ArrayList<>();
+    for (RideLane used : whole.lanesInUse()) {
+      Counts laneCounts = whole.counts(used);
+      lanes.add(
+          new RideViews.BoardLane(
+              used.leg(),
+              used.kind(),
+              (int) all.stream().filter(ride -> ride.lane().equals(used)).count(),
+              laneCounts.eligible(),
+              laneCounts.assigned(),
+              laneCounts.unassigned()));
+    }
     return new Board(
         event.lifecycleStatus(),
         rides.boardVersion(spaceId, eventId),
         transportAsked,
-        boardRides(list, active),
+        boardRides(list, whole.memberCounts()),
         participants,
         withdrawn,
         publication,
         boardGroups,
-        days(event));
+        days(event),
+        lane.leg(),
+        lane.kind(),
+        lanes);
   }
 
   // ---- vehicles ----
@@ -232,34 +260,48 @@ public class RideService {
     if (body == null || !body.isObject()) {
       throw invalid("name");
     }
-    rejectLeg(body);
+    RideLane lane = lane(body);
     String name = requiredName(body.get("name"), NAME_MAX);
     String point = text(body.get("meetingPoint"), MEETING_POINT_MAX, "meetingPoint");
-    LocalTime time = departureTime(body.get("departureTime"));
-    Integer capacity = capacity(body.get("capacity"));
+    LocalTime time = clock(body.get("departureTime"), "departureTime");
+    if (!lane.flight()) {
+      rejectArrival(body);
+    }
+    String arrivalPoint = text(body.get("arrivalPoint"), MEETING_POINT_MAX, "arrivalPoint");
+    LocalTime arrivalTime = clock(body.get("arrivalTime"), "arrivalTime");
+    Integer capacity = capacity(body.get("capacity"), lane);
     String note = text(body.get("driverNote"), DRIVER_NOTE_MAX, "driverNote");
     // The day's range is the event period, read under the lock.
     EventRow event = lockWritable(spaceId, eventId);
     RideRepository.Values values =
         new RideRepository.Values(
-            name, point, departureDay(body.get("departureDay"), event), time, capacity, note);
+            name,
+            point,
+            day(body.get("departureDay"), event, "departureDay"),
+            time,
+            arrivalPoint,
+            day(body.get("arrivalDay"), event, "arrivalDay"),
+            arrivalTime,
+            capacity,
+            note);
 
     if (rides.rides(spaceId, eventId).size() >= RIDES_MAX) {
       throw new SceneException(ErrorCode.CONFLICT, Map.of("reason", "RIDE_LIMIT"));
     }
-    if (rides.nameTaken(spaceId, eventId, values.name(), null)) {
+    if (rides.nameTaken(spaceId, eventId, lane.leg(), values.name(), null)) {
       throw new SceneException(ErrorCode.CONFLICT);
     }
     Instant now = now();
     UUID rideId = UUID.randomUUID();
-    rides.insert(spaceId, eventId, rideId, values, actorId, now);
+    rides.insert(spaceId, eventId, lane, rideId, values, actorId, now);
     long boardVersion = rides.bumpBoardVersion(spaceId, eventId, now);
     return new RideWritten(boardRide(spaceId, eventId, rideId), boardVersion);
   }
 
   /**
    * Changes the given fields; a key left out keeps its value and {@code null} clears it ({@code
-   * name} cannot be cleared). The same values change nothing.
+   * name} cannot be cleared). The same values change nothing. The lane ({@code leg}, {@code kind})
+   * cannot change: a different value is {@code 400}.
    */
   @Transactional
   public RideWritten update(UUID actorId, UUID eventId, UUID rideId, JsonNode body) {
@@ -267,21 +309,46 @@ public class RideService {
     if (body == null || !body.isObject()) {
       throw invalid("expectedVersion");
     }
-    rejectLeg(body);
+    String legValue = laneValue(body.get("leg"), "leg", RideLane::validLeg);
+    String kindValue = laneValue(body.get("kind"), "kind", RideLane::validKind);
     String name = body.has("name") ? requiredName(body.get("name"), NAME_MAX) : null;
     String point =
         body.has("meetingPoint")
             ? text(body.get("meetingPoint"), MEETING_POINT_MAX, "meetingPoint")
             : null;
-    LocalTime time = body.has("departureTime") ? departureTime(body.get("departureTime")) : null;
-    Integer capacity = body.has("capacity") ? capacity(body.get("capacity")) : null;
+    LocalTime time =
+        body.has("departureTime") ? clock(body.get("departureTime"), "departureTime") : null;
+    String arrivalPoint =
+        body.has("arrivalPoint")
+            ? text(body.get("arrivalPoint"), MEETING_POINT_MAX, "arrivalPoint")
+            : null;
+    LocalTime arrivalTime =
+        body.has("arrivalTime") ? clock(body.get("arrivalTime"), "arrivalTime") : null;
+    Integer capacity =
+        body.has("capacity") ? capacity(body.get("capacity"), new RideLane(null, null)) : null;
     String note =
         body.has("driverNote") ? text(body.get("driverNote"), DRIVER_NOTE_MAX, "driverNote") : null;
     int expectedVersion = requiredVersion(body.get("expectedVersion"));
     EventRow event = lockWritable(spaceId, eventId);
-    Integer day = body.has("departureDay") ? departureDay(body.get("departureDay"), event) : null;
+    Integer day =
+        body.has("departureDay") ? day(body.get("departureDay"), event, "departureDay") : null;
+    Integer arrivalDay =
+        body.has("arrivalDay") ? day(body.get("arrivalDay"), event, "arrivalDay") : null;
 
     RideRow ride = target(spaceId, eventId, rideId);
+    RideLane lane = ride.lane();
+    if (legValue != null && !legValue.equals(lane.leg())) {
+      throw invalid("leg");
+    }
+    if (kindValue != null && !kindValue.equals(lane.kind())) {
+      throw invalid("kind");
+    }
+    if (!lane.flight()) {
+      rejectArrival(body);
+    }
+    if (capacity != null && capacity > capacityMax(lane)) {
+      throw invalid("capacity");
+    }
     requireVersion(ride, expectedVersion);
     RideRepository.Values next =
         new RideRepository.Values(
@@ -289,6 +356,9 @@ public class RideService {
             body.has("meetingPoint") ? point : ride.meetingPoint(),
             body.has("departureDay") ? day : ride.departureDay(),
             body.has("departureTime") ? time : ride.departureTime(),
+            body.has("arrivalPoint") ? arrivalPoint : ride.arrivalPoint(),
+            body.has("arrivalDay") ? arrivalDay : ride.arrivalDay(),
+            body.has("arrivalTime") ? arrivalTime : ride.arrivalTime(),
             body.has("capacity") ? capacity : ride.capacity(),
             body.has("driverNote") ? note : ride.driverNote());
     if (next.equals(values(ride))) {
@@ -296,7 +366,7 @@ public class RideService {
           boardRide(spaceId, eventId, rideId), rides.boardVersion(spaceId, eventId));
     }
     if (!next.name().equals(ride.name())
-        && rides.nameTaken(spaceId, eventId, next.name(), rideId)) {
+        && rides.nameTaken(spaceId, eventId, lane.leg(), next.name(), rideId)) {
       throw new SceneException(ErrorCode.CONFLICT);
     }
     Instant now = now();
@@ -318,7 +388,15 @@ public class RideService {
     List<UUID> members = rides.memberIds(spaceId, eventId, rideId);
     for (UUID participantId : members) {
       rides.log(
-          spaceId, eventId, participantId, rideId, null, RideRepository.RIDE_DELETED, actorId, now);
+          spaceId,
+          eventId,
+          ride.lane(),
+          participantId,
+          rideId,
+          null,
+          RideRepository.RIDE_DELETED,
+          actorId,
+          now);
     }
     rides.delete(spaceId, eventId, rideId);
     long boardVersion = rides.bumpBoardVersion(spaceId, eventId, now);
@@ -329,9 +407,10 @@ public class RideService {
   public BoardVersion reorder(UUID actorId, UUID eventId, JsonNode body) {
     UUID spaceId = openForWrite(actorId, eventId);
     List<UUID> order = uuidList(field(body, "rideIds"), "rideIds");
+    RideLane lane = lane(body);
     lockWritable(spaceId, eventId);
 
-    List<RideRow> current = rides.rides(spaceId, eventId);
+    List<RideRow> current = rides.rides(spaceId, eventId, lane);
     Set<UUID> known = new HashSet<>();
     for (RideRow ride : current) {
       known.add(ride.rideId());
@@ -369,6 +448,7 @@ public class RideService {
   public Assigned assign(UUID actorId, UUID eventId, JsonNode body) {
     UUID spaceId = openForWrite(actorId, eventId);
     List<Change> changes = changes(body);
+    RideLane lane = lane(body);
     lockWritable(spaceId, eventId);
 
     List<UUID> ids = new ArrayList<>();
@@ -376,13 +456,14 @@ public class RideService {
       ids.add(change.participantId());
     }
     Map<UUID, RidePerson> current = new HashMap<>();
-    for (RidePerson person : rides.people(spaceId, eventId, ids)) {
+    for (RidePerson person : rides.people(spaceId, eventId, lane, ids)) {
       current.put(person.participantId(), person);
     }
     if (current.size() != ids.size()) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
-    List<RideRow> list = rides.rides(spaceId, eventId);
+    // A ride of another lane is not on this board: the same 404 as a deleted one.
+    List<RideRow> list = rides.rides(spaceId, eventId, lane);
     Set<UUID> known = new HashSet<>();
     for (RideRow ride : list) {
       known.add(ride.rideId());
@@ -434,10 +515,11 @@ public class RideService {
     Set<UUID> touched = new HashSet<>();
     for (Change change : moves) {
       UUID before = current.get(change.participantId()).rideId();
-      rides.assign(spaceId, eventId, change.participantId(), change.toRideId(), actorId, at);
+      rides.assign(spaceId, eventId, lane, change.participantId(), change.toRideId(), actorId, at);
       rides.log(
           spaceId,
           eventId,
+          lane,
           change.participantId(),
           before,
           change.toRideId(),
@@ -453,9 +535,9 @@ public class RideService {
     }
     long boardVersion = rides.bumpBoardVersion(spaceId, eventId, at);
     List<RidePerson> active =
-        rides.people(spaceId, eventId).stream().filter(RidePerson::submitted).toList();
+        rides.people(spaceId, eventId, lane).stream().filter(RidePerson::submitted).toList();
     List<RideState> states = new ArrayList<>();
-    for (BoardRide ride : boardRides(list, active)) {
+    for (BoardRide ride : boardRides(list, laneCounts(active))) {
       if (touched.contains(ride.rideId())) {
         states.add(new RideState(ride.rideId(), ride.memberCount(), ride.warnings()));
       }
@@ -486,11 +568,14 @@ public class RideService {
     }
     List<RideRow> list = rides.rides(spaceId, eventId);
     List<RidePerson> active =
-        rides.people(spaceId, eventId).stream().filter(RidePerson::submitted).toList();
+        rides.people(spaceId, eventId, RideLane.DEFAULT).stream()
+            .filter(RidePerson::submitted)
+            .toList();
+    Whole whole = Whole.of(list, active, rides.assignments(spaceId, eventId, null));
     Optional<RidePublication> latest = rides.latestPublication(spaceId, eventId);
     RideSnapshot before = latest.map(RidePublication::snapshot).orElse(RideSnapshot.EMPTY);
-    Diff diff = Diff.of(list, active, before);
-    Counts counts = Counts.of(active);
+    Diff diff = Diff.of(whole, before);
+    Counts counts = whole.counts();
     if (latest.isPresent() && !diff.any()) {
       RidePublication last = latest.get();
       return new PublishResult(
@@ -501,7 +586,7 @@ public class RideService {
           counts.assigned(),
           counts.unassigned(),
           0,
-          ridesWithWarnings(list, active),
+          ridesWithWarnings(list, whole.memberCounts()),
           0);
     }
     if (counts.unassigned() > 0 && !confirmUnassigned) {
@@ -509,14 +594,7 @@ public class RideService {
           ErrorCode.CONFIRMATION_REQUIRED, Map.of("unassignedCount", counts.unassigned()));
     }
 
-    Map<UUID, List<UUID>> members = new HashMap<>();
-    for (RidePerson person : active) {
-      if (person.rideId() != null) {
-        members
-            .computeIfAbsent(person.rideId(), id -> new ArrayList<>())
-            .add(person.participantId());
-      }
-    }
+    Map<UUID, List<UUID>> members = whole.members();
     List<SnapshotRide> snapshotRides = new ArrayList<>();
     for (RideRow ride : list) {
       snapshotRides.add(
@@ -529,7 +607,11 @@ public class RideService {
               hhmm(ride.departureTime()),
               ride.capacity(),
               ride.sortOrder(),
-              members.getOrDefault(ride.rideId(), List.of())));
+              members.getOrDefault(ride.rideId(), List.of()),
+              ride.kind(),
+              ride.arrivalPoint(),
+              ride.arrivalDay(),
+              hhmm(ride.arrivalTime())));
     }
     RideSnapshot next = new RideSnapshot(snapshotRides);
     Instant now = now();
@@ -540,7 +622,7 @@ public class RideService {
         notify
             ? notifyParticipants(spaceId, eventId, event, active, latest.isPresent(), before, next)
             : 0;
-    long warned = ridesWithWarnings(list, active);
+    long warned = ridesWithWarnings(list, whole.memberCounts());
     Map<String, Object> detail = new LinkedHashMap<>();
     detail.put("publicationId", publicationId.toString());
     detail.put("boardVersion", boardVersion);
@@ -570,9 +652,11 @@ public class RideService {
   }
 
   /**
-   * {@code RIDE_PUBLISHED} (api.md "차량"). The first publication tells everyone with a vehicle;
-   * later ones tell people whose vehicle changed and people whose vehicle got another name, meeting
-   * point or departure. Texts carry the reader's own vehicle only. Check-in does not matter.
+   * {@code RIDE_PUBLISHED} (api.md "차량"). The first publication tells everyone with a ride; later
+   * ones tell people whose ride changed in some lane and people whose ride got another name, place
+   * or time. Texts carry the reader's own rides only. Check-in does not matter. One notification
+   * per person: when one lane changed it names that ride, when several changed it says so in one
+   * line (DEC-134).
    */
   private long notifyParticipants(
       UUID spaceId,
@@ -582,27 +666,17 @@ public class RideService {
       boolean republish,
       RideSnapshot before,
       RideSnapshot next) {
-    Map<UUID, SnapshotRide> was = before.placements();
-    Map<UUID, SnapshotRide> now = next.placements();
+    Map<RideLane, Map<UUID, SnapshotRide>> was = new HashMap<>();
+    Map<RideLane, Map<UUID, SnapshotRide>> now = new HashMap<>();
+    for (RideLane lane : RideLane.ORDER) {
+      was.put(lane, before.placements(lane));
+      now.put(lane, next.placements(lane));
+    }
     Map<NotificationDraft, List<UUID>> drafts = new LinkedHashMap<>();
     for (RidePerson person : active) {
       UUID id = person.participantId();
-      SnapshotRide from = was.get(id);
-      SnapshotRide to = now.get(id);
-      NotificationDraft draft = null;
-      if (!republish) {
-        if (to != null) {
-          draft = draft(to, event, "차량이 정해졌어요");
-        }
-      } else if (!Objects.equals(rideId(from), rideId(to))) {
-        draft =
-            to == null
-                ? new NotificationDraft(
-                    RIDE_PUBLISHED, TARGET_RIDE, null, "차량 배정이 바뀌었어요", "홈에서 확인해 주세요", false)
-                : draft(to, event, "차량이 바뀌었어요");
-      } else if (to != null && !summary(to, event).equals(summary(from, event))) {
-        draft = draft(to, event, "차량 정보가 바뀌었어요");
-      }
+      NotificationDraft draft =
+          republish ? changed(id, event, was, now) : first(next.ridesOf(id), event);
       if (draft != null) {
         drafts.computeIfAbsent(draft, d -> new ArrayList<>()).add(id);
       }
@@ -614,21 +688,94 @@ public class RideService {
     return made;
   }
 
+  private static NotificationDraft first(List<SnapshotRide> mine, EventRow event) {
+    if (mine.isEmpty()) {
+      return null;
+    }
+    if (mine.size() == 1) {
+      return draft(mine.get(0), event, word(mine) + "이 정해졌어요");
+    }
+    return new NotificationDraft(
+        RIDE_PUBLISHED, TARGET_RIDE, null, word(mine) + "이 정해졌어요", HOME, false);
+  }
+
+  private static NotificationDraft changed(
+      UUID id,
+      EventRow event,
+      Map<RideLane, Map<UUID, SnapshotRide>> was,
+      Map<RideLane, Map<UUID, SnapshotRide>> now) {
+    List<NotificationDraft> one = new ArrayList<>();
+    List<SnapshotRide> touched = new ArrayList<>();
+    for (RideLane lane : RideLane.ORDER) {
+      SnapshotRide from = was.get(lane).get(id);
+      SnapshotRide to = now.get(lane).get(id);
+      String w = word(lane);
+      if (!Objects.equals(rideId(from), rideId(to))) {
+        touched.add(to == null ? from : to);
+        one.add(
+            to == null
+                ? new NotificationDraft(
+                    RIDE_PUBLISHED, TARGET_RIDE, null, w + " 배정이 바뀌었어요", HOME, false)
+                : draft(to, event, w + "이 바뀌었어요"));
+      } else if (to != null && !summary(to, event).equals(summary(from, event))) {
+        touched.add(to);
+        one.add(draft(to, event, w + " 정보가 바뀌었어요"));
+      }
+    }
+    if (one.isEmpty()) {
+      return null;
+    }
+    if (one.size() == 1) {
+      return one.get(0);
+    }
+    return new NotificationDraft(
+        RIDE_PUBLISHED, TARGET_RIDE, null, word(touched) + " 배정이 바뀌었어요", HOME, false);
+  }
+
+  private static final String HOME = "홈에서 확인해 주세요";
+
+  /** 차량, 항공편, or 차량·항공편 for rides of both kinds. */
+  private static String word(List<SnapshotRide> rides) {
+    boolean flight = rides.stream().anyMatch(ride -> ride.lane().flight());
+    boolean vehicle = rides.stream().anyMatch(ride -> !ride.lane().flight());
+    return flight && vehicle ? "차량·항공편" : flight ? "항공편" : "차량";
+  }
+
+  private static String word(RideLane lane) {
+    return lane.flight() ? "항공편" : "차량";
+  }
+
   private static NotificationDraft draft(SnapshotRide ride, EventRow event, String title) {
     return new NotificationDraft(
         RIDE_PUBLISHED, TARGET_RIDE, ride.rideId(), title, summary(ride, event), false);
   }
 
-  /** {@code 1호차 · 교회 앞 · 1월 22일 (금) 07:30}; parts that are not set are left out. */
+  /**
+   * {@code 1호차 · 교회 앞 · 1월 22일 (금) 07:30}; a flight {@code KE689 · ICN → PNH · 3월 2일 (화) 10:30 · 도착
+   * 13:20} (the arrival date only when it is another day). Times are as written, each in its
+   * airport's zone. Parts that are not set are left out.
+   */
   static String summary(SnapshotRide ride, EventRow event) {
     List<String> parts = new ArrayList<>();
     parts.add(ride.name());
-    if (ride.meetingPoint() != null) {
-      parts.add(ride.meetingPoint());
+    String place = ride.meetingPoint();
+    if (ride.lane().flight() && ride.arrivalPoint() != null) {
+      place = (place == null ? "" : place + " ") + "→ " + ride.arrivalPoint();
+    }
+    if (place != null) {
+      parts.add(place);
     }
     String when = departure(departureDate(event, ride.departureDay()), ride.departureTime());
     if (when != null) {
       parts.add(when);
+    }
+    if (ride.lane().flight()) {
+      Integer day =
+          Objects.equals(ride.arrivalDay(), ride.departureDay()) ? null : ride.arrivalDay();
+      String arrival = departure(departureDate(event, day), ride.arrivalTime());
+      if (arrival != null) {
+        parts.add("도착 " + arrival);
+      }
     }
     return String.join(" · ", parts);
   }
@@ -679,34 +826,39 @@ public class RideService {
     boolean published =
         rides
             .latestPublication(spaceId, eventId)
-            .map(p -> p.snapshot().placements().containsKey(participantId))
+            .map(p -> p.snapshot().contains(participantId))
             .orElse(false);
     if (published) {
       feedVersions.bump(spaceId, eventId, FeedArea.RIDES);
     }
-    RidePerson row =
-        rides.people(spaceId, eventId, List.of(participantId)).stream().findFirst().orElse(null);
-    if (row == null || row.rideId() == null) {
+    List<RideRepository.Assignment> rows =
+        new ArrayList<>(rides.assignments(spaceId, eventId, participantId));
+    if (rows.isEmpty()) {
       return Optional.empty();
     }
-    RideRow ride = rides.find(spaceId, eventId, row.rideId()).orElseThrow();
-    rides.log(
-        spaceId, eventId, participantId, row.rideId(), null, RideRepository.WITHDRAWN, actorId, at);
-    rides.assign(spaceId, eventId, participantId, null, actorId, at);
+    rows.sort(Comparator.comparingInt(row -> row.lane().rank()));
+    for (RideRepository.Assignment row : rows) {
+      rides.log(
+          spaceId,
+          eventId,
+          row.lane(),
+          participantId,
+          row.rideId(),
+          null,
+          RideRepository.WITHDRAWN,
+          actorId,
+          at);
+      rides.assign(spaceId, eventId, row.lane(), participantId, null, actorId, at);
+    }
     rides.bumpBoardVersion(spaceId, eventId, at);
+    RideRow ride = rides.find(spaceId, eventId, rows.get(0).rideId()).orElseThrow();
     return Optional.of(new RemovedRide(ride.rideId(), ride.name()));
   }
 
   // ---- shared ----
 
-  /** Vehicles in board order with active rider counts and warnings. */
-  static List<BoardRide> boardRides(List<RideRow> list, List<RidePerson> active) {
-    Map<UUID, Long> counts = new HashMap<>();
-    for (RidePerson person : active) {
-      if (person.rideId() != null) {
-        counts.merge(person.rideId(), 1L, Long::sum);
-      }
-    }
+  /** Rides in board order with active rider counts ({@code counts} by ride id) and warnings. */
+  static List<BoardRide> boardRides(List<RideRow> list, Map<UUID, Long> counts) {
     List<BoardRide> out = new ArrayList<>();
     for (RideRow ride : list) {
       long count = counts.getOrDefault(ride.rideId(), 0L);
@@ -718,10 +870,14 @@ public class RideService {
           new BoardRide(
               ride.rideId(),
               ride.leg(),
+              ride.kind(),
               ride.name(),
               ride.meetingPoint(),
               ride.departureDay(),
               hhmm(ride.departureTime()),
+              ride.arrivalPoint(),
+              ride.arrivalDay(),
+              hhmm(ride.arrivalTime()),
               ride.capacity(),
               ride.driverNote(),
               ride.sortOrder(),
@@ -732,17 +888,28 @@ public class RideService {
     return out;
   }
 
-  private static long ridesWithWarnings(List<RideRow> list, List<RidePerson> active) {
-    return boardRides(list, active).stream().filter(r -> !r.warnings().isEmpty()).count();
+  /** Active riders by ride id from one lane's people. */
+  private static Map<UUID, Long> laneCounts(List<RidePerson> active) {
+    Map<UUID, Long> counts = new HashMap<>();
+    for (RidePerson person : active) {
+      if (person.rideId() != null) {
+        counts.merge(person.rideId(), 1L, Long::sum);
+      }
+    }
+    return counts;
+  }
+
+  private static long ridesWithWarnings(List<RideRow> list, Map<UUID, Long> counts) {
+    return boardRides(list, counts).stream().filter(r -> !r.warnings().isEmpty()).count();
   }
 
   private BoardRide boardRide(UUID spaceId, UUID eventId, UUID rideId) {
     RideRow ride = rides.find(spaceId, eventId, rideId).orElseThrow();
     List<RidePerson> active =
-        rides.people(spaceId, eventId).stream()
+        rides.people(spaceId, eventId, ride.lane()).stream()
             .filter(p -> p.submitted() && rideId.equals(p.rideId()))
             .toList();
-    return boardRides(List.of(ride), active).get(0);
+    return boardRides(List.of(ride), laneCounts(active)).get(0);
   }
 
   private static List<BoardDay> days(EventRow event) {
@@ -767,36 +934,124 @@ public class RideService {
         ride.meetingPoint(),
         ride.departureDay(),
         ride.departureTime(),
+        ride.arrivalPoint(),
+        ride.arrivalDay(),
+        ride.arrivalTime(),
         ride.capacity(),
         ride.driverNote());
   }
 
-  /** Counts over active participants: wanting a ride, with one, and wanting one without one. */
+  /** Counts over active participants: needing a ride, with one, and needing one without one. */
   record Counts(long eligible, long assigned, long unassigned) {
 
-    static Counts of(List<RidePerson> active) {
+    Counts plus(Counts other) {
+      return new Counts(
+          eligible + other.eligible, assigned + other.assigned, unassigned + other.unassigned);
+    }
+  }
+
+  /**
+   * The whole working copy for counting and diffing: every ride, the active people (with their "차량
+   * 필요"), and each active person's ride per lane. Withdrawn rows are left out.
+   */
+  record Whole(
+      List<RideRow> rides, List<RidePerson> active, Map<RideLane, Map<UUID, UUID>> placements) {
+
+    static Whole of(
+        List<RideRow> rides, List<RidePerson> active, List<RideRepository.Assignment> rows) {
+      Set<UUID> ids = new HashSet<>();
+      for (RidePerson person : active) {
+        ids.add(person.participantId());
+      }
+      Map<RideLane, Map<UUID, UUID>> placements = new HashMap<>();
+      for (RideLane lane : RideLane.ORDER) {
+        placements.put(lane, new HashMap<>());
+      }
+      for (RideRepository.Assignment row : rows) {
+        if (ids.contains(row.participantId())) {
+          placements
+              .computeIfAbsent(row.lane(), lane -> new HashMap<>())
+              .put(row.participantId(), row.rideId());
+        }
+      }
+      return new Whole(rides, active, placements);
+    }
+
+    /**
+     * Lanes that have a ride, in trip order; the default lane alone when there is no ride at all,
+     * so a vehicle-only event counts exactly as before DEC-134.
+     */
+    List<RideLane> lanesInUse() {
+      List<RideLane> out = new ArrayList<>();
+      for (RideLane lane : RideLane.ORDER) {
+        if (rides.stream().anyMatch(ride -> ride.lane().equals(lane))) {
+          out.add(lane);
+        }
+      }
+      return out.isEmpty() ? List.of(RideLane.DEFAULT) : out;
+    }
+
+    /**
+     * One lane: a vehicle lane needs the people who want a ride (DEC-118 §4), a flight lane every
+     * active person (DEC-134).
+     */
+    Counts counts(RideLane lane) {
+      Map<UUID, UUID> placed = placements.getOrDefault(lane, Map.of());
       long eligible = 0;
       long assigned = 0;
       long unassigned = 0;
       for (RidePerson person : active) {
-        boolean placed = person.rideId() != null;
-        if (placed) {
+        boolean has = placed.containsKey(person.participantId());
+        if (has) {
           assigned++;
         }
-        if (person.wantsRide()) {
+        if (lane.flight() || person.wantsRide()) {
           eligible++;
-          if (!placed) {
+          if (!has) {
             unassigned++;
           }
         }
       }
       return new Counts(eligible, assigned, unassigned);
     }
+
+    /** The lanes in use added up. */
+    Counts counts() {
+      Counts total = new Counts(0, 0, 0);
+      for (RideLane lane : lanesInUse()) {
+        total = total.plus(counts(lane));
+      }
+      return total;
+    }
+
+    Map<UUID, Long> memberCounts() {
+      Map<UUID, Long> counts = new HashMap<>();
+      for (Map<UUID, UUID> lane : placements.values()) {
+        for (UUID rideId : lane.values()) {
+          counts.merge(rideId, 1L, Long::sum);
+        }
+      }
+      return counts;
+    }
+
+    /** Active riders of each ride, in the order of {@link #active}. */
+    Map<UUID, List<UUID>> members() {
+      Map<UUID, List<UUID>> out = new HashMap<>();
+      for (RidePerson person : active) {
+        for (RideLane lane : RideLane.ORDER) {
+          UUID rideId = placements.get(lane).get(person.participantId());
+          if (rideId != null) {
+            out.computeIfAbsent(rideId, id -> new ArrayList<>()).add(person.participantId());
+          }
+        }
+      }
+      return out;
+    }
   }
 
   /**
-   * Working copy against the latest publication by content: active participants whose vehicle
-   * differs, and vehicles added, deleted, or with other shown values or order.
+   * Working copy against the latest publication by content: active participants whose ride differs
+   * in some lane, and rides added, deleted, or with other shown values or order.
    */
   record Diff(long changedParticipants, long rideChanges) {
 
@@ -804,34 +1059,46 @@ public class RideService {
       return changedParticipants != 0 || rideChanges != 0;
     }
 
-    static Diff of(List<RideRow> list, List<RidePerson> active, RideSnapshot snapshot) {
-      Map<UUID, SnapshotRide> placements = snapshot.placements();
+    static Diff of(Whole whole, RideSnapshot snapshot) {
+      Map<RideLane, Map<UUID, SnapshotRide>> published = new HashMap<>();
+      for (RideLane lane : RideLane.ORDER) {
+        published.put(lane, snapshot.placements(lane));
+      }
       long changed = 0;
-      for (RidePerson person : active) {
-        if (!Objects.equals(person.rideId(), rideId(placements.get(person.participantId())))) {
-          changed++;
+      for (RidePerson person : whole.active()) {
+        UUID id = person.participantId();
+        for (RideLane lane : RideLane.ORDER) {
+          if (!Objects.equals(
+              whole.placements().get(lane).get(id), rideId(published.get(lane).get(id)))) {
+            changed++;
+            break;
+          }
         }
       }
-      Map<UUID, SnapshotRide> published = new HashMap<>();
+      Map<UUID, SnapshotRide> byId = new HashMap<>();
       for (SnapshotRide ride : snapshot.rides()) {
-        published.put(ride.rideId(), ride);
+        byId.put(ride.rideId(), ride);
       }
       long rideChanges = 0;
       Set<UUID> seen = new HashSet<>();
-      for (RideRow ride : list) {
+      for (RideRow ride : whole.rides()) {
         seen.add(ride.rideId());
-        SnapshotRide before = published.get(ride.rideId());
+        SnapshotRide before = byId.get(ride.rideId());
         if (before == null
             || !before.name().equals(ride.name())
+            || !before.lane().equals(ride.lane())
             || !Objects.equals(before.meetingPoint(), ride.meetingPoint())
             || !Objects.equals(before.departureDay(), ride.departureDay())
             || !Objects.equals(before.departureTime(), hhmm(ride.departureTime()))
+            || !Objects.equals(before.arrivalPoint(), ride.arrivalPoint())
+            || !Objects.equals(before.arrivalDay(), ride.arrivalDay())
+            || !Objects.equals(before.arrivalTime(), hhmm(ride.arrivalTime()))
             || !Objects.equals(before.capacity(), ride.capacity())
             || before.sortOrder() != ride.sortOrder()) {
           rideChanges++;
         }
       }
-      for (UUID id : published.keySet()) {
+      for (UUID id : byId.keySet()) {
         if (!seen.contains(id)) {
           rideChanges++;
         }
@@ -893,12 +1160,50 @@ public class RideService {
     return clock.instant().truncatedTo(ChronoUnit.MICROS);
   }
 
-  /** January has the outbound leg only; {@code leg} other than OUTBOUND is refused. */
-  private static void rejectLeg(JsonNode body) {
-    JsonNode leg = body.get("leg");
-    if (leg != null && !(leg.isString() && OUTBOUND.equals(leg.asString()))) {
+  /** The lane of a board read: missing parameters are the default lane. */
+  private static RideLane lane(String legValue, String kindValue) {
+    if (legValue != null && !RideLane.validLeg(legValue)) {
       throw invalid("leg");
     }
+    if (kindValue != null && !RideLane.validKind(kindValue)) {
+      throw invalid("kind");
+    }
+    return new RideLane(
+        legValue == null ? RideLane.OUTBOUND : legValue,
+        kindValue == null ? RideLane.VEHICLE : kindValue);
+  }
+
+  /** The lane of a write body ({@code leg}, {@code kind}); missing or null is the default. */
+  private static RideLane lane(JsonNode body) {
+    String legValue = laneValue(body == null ? null : body.get("leg"), "leg", RideLane::validLeg);
+    String kindValue =
+        laneValue(body == null ? null : body.get("kind"), "kind", RideLane::validKind);
+    return lane(legValue, kindValue);
+  }
+
+  private static String laneValue(
+      JsonNode node, String fieldName, java.util.function.Predicate<String> valid) {
+    if (node == null || node.isNull()) {
+      return null;
+    }
+    if (!node.isString() || !valid.test(node.asString())) {
+      throw invalid(fieldName);
+    }
+    return node.asString();
+  }
+
+  /** A vehicle has no arrival: a non-null {@code arrival*} is refused. */
+  private static void rejectArrival(JsonNode body) {
+    for (String key : List.of("arrivalPoint", "arrivalDay", "arrivalTime")) {
+      JsonNode node = body.get(key);
+      if (node != null && !node.isNull()) {
+        throw invalid(key);
+      }
+    }
+  }
+
+  private static int capacityMax(RideLane lane) {
+    return lane.flight() ? FLIGHT_CAPACITY_MAX : CAPACITY_MAX;
   }
 
   /** Plain text up to {@code max} characters; missing, null or blank is null. */
@@ -916,7 +1221,7 @@ public class RideService {
     return value.isEmpty() ? null : value;
   }
 
-  private static Integer departureDay(JsonNode node, EventRow event) {
+  private static Integer day(JsonNode node, EventRow event, String fieldName) {
     if (node == null || node.isNull()) {
       return null;
     }
@@ -928,29 +1233,34 @@ public class RideService {
         || !node.canConvertToInt()
         || node.asInt() < 1
         || node.asInt() > max) {
-      throw invalid("departureDay");
+      throw invalid(fieldName);
     }
     return node.asInt();
   }
 
-  private static LocalTime departureTime(JsonNode node) {
+  private static LocalTime clock(JsonNode node, String fieldName) {
     if (node == null || node.isNull()) {
       return null;
     }
     if (!node.isString() || !node.asString().matches("([01][0-9]|2[0-3]):[0-5][0-9]")) {
-      throw invalid("departureTime");
+      throw invalid(fieldName);
     }
     return LocalTime.parse(node.asString(), HH_MM.withLocale(Locale.ROOT));
   }
 
-  private static Integer capacity(JsonNode node) {
+  /**
+   * 1–100 for a vehicle, 1–500 for a flight. A lane with no kind (an edit before the ride is read)
+   * allows the larger range; the caller checks the ride's own limit.
+   */
+  private static Integer capacity(JsonNode node, RideLane lane) {
     if (node == null || node.isNull()) {
       return null;
     }
+    int max = lane.kind() == null || lane.flight() ? FLIGHT_CAPACITY_MAX : CAPACITY_MAX;
     if (!node.isIntegralNumber()
         || !node.canConvertToInt()
         || node.asInt() < 1
-        || node.asInt() > CAPACITY_MAX) {
+        || node.asInt() > max) {
       throw invalid("capacity");
     }
     return node.asInt();
