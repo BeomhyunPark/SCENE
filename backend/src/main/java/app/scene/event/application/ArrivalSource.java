@@ -8,7 +8,6 @@ import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
 import app.scene.event.form.MealSlots;
-import app.scene.event.participant.ParticipantProperties;
 import app.scene.event.schedule.ScheduleSlotTimes;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -33,7 +32,6 @@ class ArrivalSource {
   private final ApplicationRepository applications;
   private final ApplicationTableMapper tables;
   private final ScheduleSlotTimes slotTimes;
-  private final ParticipantProperties properties;
   private final DepartureRepository departures;
   private final JsonMapper json;
 
@@ -42,14 +40,12 @@ class ArrivalSource {
       ApplicationRepository applications,
       ApplicationTableMapper tables,
       ScheduleSlotTimes slotTimes,
-      ParticipantProperties properties,
       DepartureRepository departures,
       JsonMapper json) {
     this.forms = forms;
     this.applications = applications;
     this.tables = tables;
     this.slotTimes = slotTimes;
-    this.properties = properties;
     this.departures = departures;
     this.json = json;
   }
@@ -61,7 +57,8 @@ class ArrivalSource {
   record Loaded(
       List<MealSlots.Day> days, Map<String, String> scheduled, List<Person> people, ZoneId zone) {}
 
-  Loaded load(UUID spaceId, UUID eventId) {
+  /** {@code zone} is the event's (DEC-131); the caller already holds the event row. */
+  Loaded load(UUID spaceId, UUID eventId, ZoneId zone) {
     FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
     List<FormFieldRow> fields =
         form == null ? List.of() : forms.findFields(spaceId, eventId, form.id());
@@ -93,7 +90,7 @@ class ArrivalSource {
     }
     Map<String, String> scheduled =
         days.isEmpty() ? Map.of() : slotTimes.startTimes(spaceId, eventId);
-    return new Loaded(days, scheduled, people, ZoneId.of(properties.zone()));
+    return new Loaded(days, scheduled, people, zone);
   }
 
   private static Instant departedAt(Departure departure) {

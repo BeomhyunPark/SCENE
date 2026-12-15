@@ -3,6 +3,7 @@ package app.scene.event.application;
 import app.scene.event.form.MealSlots;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -38,7 +39,8 @@ public class ArrivalRoster {
 
   /**
    * {@code slotted} is false when the form has no setup or no slot: then {@code byParticipant} is
-   * empty and the roster shows no arrival. {@code counts} has every status, zeros included.
+   * empty and the roster shows no arrival. {@code counts} has every status, zeros included. {@code
+   * zone} is the event's zone (DEC-131), the one the slot times were read in.
    */
   public record Snapshot(
       boolean slotted,
@@ -46,7 +48,8 @@ public class ArrivalRoster {
       Slot nextMeal,
       Map<UUID, Arrival> byParticipant,
       Map<ArrivalStatus, Long> counts,
-      Map<UUID, Leave> leaving) {
+      Map<UUID, Leave> leaving,
+      ZoneId zone) {
 
     /** The participant's arrival, or null when not slotted or not a submitted participant. */
     public Arrival of(UUID participantId) {
@@ -59,14 +62,14 @@ public class ArrivalRoster {
     }
   }
 
-  public Snapshot read(UUID spaceId, UUID eventId, Instant now) {
-    ArrivalSource.Loaded loaded = source.load(spaceId, eventId);
+  public Snapshot read(UUID spaceId, UUID eventId, ZoneId zone, Instant now) {
+    ArrivalSource.Loaded loaded = source.load(spaceId, eventId, zone);
     Map<ArrivalStatus, Long> counts = new EnumMap<>(ArrivalStatus.class);
     for (ArrivalStatus status : ArrivalStatus.values()) {
       counts.put(status, 0L);
     }
     if (loaded.days().isEmpty()) {
-      return new Snapshot(false, now, null, Map.of(), counts, Map.of());
+      return new Snapshot(false, now, null, Map.of(), counts, Map.of(), loaded.zone());
     }
     Map<String, Slot> slots = new HashMap<>();
     Map<String, LocalDate> dates = new HashMap<>();
@@ -99,6 +102,12 @@ public class ArrivalRoster {
     }
     String next = MealTally.nextMeal(loaded.days(), cursor);
     return new Snapshot(
-        true, now, next == null ? null : slots.get(next), byParticipant, counts, leaving);
+        true,
+        now,
+        next == null ? null : slots.get(next),
+        byParticipant,
+        counts,
+        leaving,
+        loaded.zone());
   }
 }

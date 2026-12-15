@@ -18,6 +18,7 @@ import app.scene.space.plan.SpacePlans;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -199,15 +200,14 @@ public class EventLifecycleService {
    * and to DRAFT before it or with no start date (DEC-111 §5).
    */
   private static String target(LifecycleCommand command, EventRow row, Instant now) {
-    if (command == LifecycleCommand.REOPEN && !eventDayCame(row.startDate(), now)) {
+    if (command == LifecycleCommand.REOPEN && !eventDayCame(row.startDate(), row.zone(), now)) {
       return "DRAFT";
     }
     return command.toStatus();
   }
 
-  private static boolean eventDayCame(LocalDate startDate, Instant now) {
-    return startDate != null
-        && !LocalDate.ofInstant(now, RegistrationWindow.ZONE).isBefore(startDate);
+  private static boolean eventDayCame(LocalDate startDate, ZoneId zone, Instant now) {
+    return startDate != null && !LocalDate.ofInstant(now, zone).isBefore(startDate);
   }
 
   private static void requireStartsFrom(LifecycleCommand command, EventRow row) {
@@ -228,10 +228,10 @@ public class EventLifecycleService {
     details.put("command", LifecycleCommand.ACTIVATE.name());
     if (row.startDate() == null) {
       details.put("reason", "NO_START_DATE");
-    } else if (!eventDayCame(row.startDate(), now)) {
+    } else if (!eventDayCame(row.startDate(), row.zone(), now)) {
       details.put("reason", "BEFORE_START_DATE");
       details.put("startDate", row.startDate().toString());
-    } else if (RegistrationWindow.pastEndDate(row.endDate(), now)) {
+    } else if (RegistrationWindow.pastEndDate(row.endDate(), row.zone(), now)) {
       details.put("reason", "AFTER_END_DATE");
       details.put("endDate", row.endDate().toString());
     } else {

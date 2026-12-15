@@ -9,7 +9,8 @@ import java.util.UUID;
 
 /**
  * Event, form notice, whether the participant has a SUBMITTED application, and the event's features
- * that are on as comma-separated keys, or null when none is (DEC-120).
+ * that are on as comma-separated keys, or null when none is (DEC-120). {@code timeZone} is the
+ * event's zone (DEC-131).
  */
 public record HomeRow(
     UUID eventId,
@@ -25,7 +26,8 @@ public record HomeRow(
     Instant opensAt,
     Instant closesAt,
     boolean submitted,
-    String features) {
+    String features,
+    String timeZone) {
 
   /** The features that are on. */
   public Set<EventFeature> featureSet() {

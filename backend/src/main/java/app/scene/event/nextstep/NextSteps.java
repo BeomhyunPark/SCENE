@@ -47,7 +47,6 @@ import app.scene.space.PermissionOverride;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -102,8 +101,6 @@ public class NextSteps {
    * published since then is offered one (#1187).
    */
   static final int NOTICE_DAYS = 7;
-
-  static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
   /**
    * One step. {@code count} is the number the step is about (its meaning per action is in api.md),
@@ -247,7 +244,8 @@ public class NextSteps {
     Set<EventFeature> on = features.find(spaceId, eventId);
     List<String> featureKeys = EventFeatureRepository.keys(on);
     Instant now = clock.instant();
-    LocalDate today = LocalDate.ofInstant(now, KST);
+    // DEC-131: "today" and the event days are the event's own zone.
+    LocalDate today = LocalDate.ofInstant(now, event.zone());
     Rules rules = new Rules(actorId, eventId, spaceId, opened, event, on, today, now, limit);
     List<Step> candidates =
         switch (event.lifecycleStatus()) {
@@ -382,7 +380,8 @@ public class NextSteps {
     /** 진행 중 (ACTIVE). */
     List<Step> running() {
       String block =
-          CheckInDay.block(event.lifecycleStatus(), event.startDate(), event.endDate(), now);
+          CheckInDay.block(
+              event.lifecycleStatus(), event.startDate(), event.endDate(), event.zone(), now);
       if (CheckInDay.AFTER_END_DATE.equals(block)) {
         add(NextStepAction.END_EVENT, null);
         return steps;
@@ -522,7 +521,7 @@ public class NextSteps {
           || !may(NextStepAction.SEND_NOTICE)) {
         return;
       }
-      Instant since = start.minusDays(NOTICE_DAYS).atStartOfDay(KST).toInstant();
+      Instant since = start.minusDays(NOTICE_DAYS).atStartOfDay(event.zone()).toInstant();
       Boolean sent =
           once(
               "noticeSent",

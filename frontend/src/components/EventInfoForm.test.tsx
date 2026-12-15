@@ -9,6 +9,7 @@ import { localSpace, localUsers } from "../mocks/fixtures/seed";
 import { markSubmitted } from "../mocks/formStore";
 import { eventById } from "../mocks/operatorStore";
 import { eventOverviews } from "../mocks/handlers/eventOverview";
+import { chooseOption } from "../test/select";
 
 function pick(id: string, value: string) {
   fireEvent.change(document.getElementById(`${id}-picker`)!, { target: { value } });
@@ -68,5 +69,33 @@ describe("행사 정보: 목적·대상·예산 (#1208)", () => {
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(await screen.findByRole("status")).toHaveTextContent("저장했어요.");
     expect(eventOverviews.get(event.eventId)).toEqual({ purpose: "새가족 정착", audience: "청년부", budgetWon: null });
+  });
+});
+
+describe("행사 정보: 시간대 (DEC-131)", () => {
+  it("starts in Seoul and saves another zone with the same 저장", async () => {
+    await login({ userId: localUsers[0].userId });
+    const event = await createEvent(localSpace.spaceId, {
+      name: "캄보디아 비전트립",
+      eventType: "VISION_TRIP",
+      startDate: "2027-01-20",
+      endDate: "2027-01-27",
+    });
+    render(
+      <MemoryRouter initialEntries={[`/events/${event.eventId}/settings`]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    const zone = await screen.findByRole("combobox", { name: "시간대" }, { timeout: 4000 });
+    expect(zone).toHaveTextContent("한국 (서울) · UTC+9");
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+
+    chooseOption(zone, "Asia/Phnom_Penh");
+    expect(zone).toHaveTextContent("캄보디아 · UTC+7");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("저장했어요.");
+    expect(eventById(event.eventId)?.timeZone).toBe("Asia/Phnom_Penh");
+    expect(eventById(event.eventId)).toMatchObject({ startDate: "2027-01-20", endDate: "2027-01-27" });
   });
 });

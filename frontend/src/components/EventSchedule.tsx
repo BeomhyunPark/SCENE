@@ -27,6 +27,7 @@ import { eventContext, formatPublishedAt } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { categoryLabel, commonFailure, countsLine, itemTime, publishedText, useScheduleBoard, useSchedulePasteAvailable, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import { initialDay, scheduleNowNext } from "./participant/scheduleNow";
+import { LocalTimeTag } from "./LocalTimeTag";
 import { draftAfterPublish, withDraftOutcome, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
 import { Timetable, type PickedSpot, type TimetableColumn } from "./Timetable";
 import { useWideTimetable } from "./useWideTimetable";
@@ -114,11 +115,12 @@ function ScheduleFrame({ event, spaceName }: { event: EventDetail; spaceName?: s
   );
 }
 
-function Head({ context, actions }: { context: string; actions?: ReactNode }) {
+function Head({ context, actions, timeZone }: { context: string; actions?: ReactNode; timeZone?: string }) {
   return (
     <section className="event-schedule__head" aria-label="일정표 현황">
-      <div>
+      <div className="event-schedule__head-copy">
         {context ? <p className="event-groups__context">{context}</p> : null}
+        <LocalTimeTag timeZone={timeZone} />
       </div>
       {actions ? <div className="event-schedule__head-actions">{actions}</div> : null}
     </section>
@@ -212,7 +214,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   const [audience, setAudience] = useState(() => readAudience(eventId));
   const wide = wideScreen && allDays && board.days.length > 1;
   const inPeriod = board.items.filter((item) => !item.outOfPeriod);
-  const nowNext = scheduleNowNext(inPeriod, now, board.days);
+  const nowNext = scheduleNowNext(inPeriod, now, board.days, board.timeZone);
   const nowItem = nowNext.phase === "during" ? nowNext.now : null;
   const nextItem = nowNext.phase === "during" ? nowNext.next : null;
   const wanted = Number(params.get("day"));
@@ -313,6 +315,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
     <>
       <Head
         context={context}
+        timeZone={board.timeZone}
         actions={
           editable && !noPeriod ? (
             <>

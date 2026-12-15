@@ -143,3 +143,26 @@ describe("first day to open", () => {
     expect(initialDay([], at("2027-02-01T12:00:00"))).toBeNull();
   });
 });
+
+describe("an event abroad (DEC-131)", () => {
+  const zone = "Asia/Phnom_Penh";
+  const pp = (local: string) => Date.parse(`${local}+07:00`);
+  const late = [
+    { title: "야식", startsAt: "2027-01-22T23:30:00+07:00", endsAt: null },
+    { title: "아침", startsAt: "2027-01-23T08:00:00+07:00", endsAt: null },
+  ];
+
+  it("ends an item without an end at midnight in the event zone, not Seoul's", () => {
+    // 23:40 in Phnom Penh is already past Seoul's midnight; the item still runs where the event is.
+    expect(scheduleNowNext(late, pp("2027-01-22T23:40:00"), DAYS, zone).now?.title).toBe("야식");
+    expect(nextBoundaryMs(late, pp("2027-01-22T23:40:00"), DAYS, zone)).toBe(pp("2027-01-23T00:00:00"));
+  });
+
+  it("starts the period at midnight in the event zone", () => {
+    expect(scheduleNowNext(late, pp("2027-01-21T23:00:00"), DAYS, zone).phase).toBe("before");
+    expect(scheduleNowNext(late, pp("2027-01-22T00:30:00"), DAYS, zone).phase).toBe("during");
+    // 00:30 in Phnom Penh is 02:30 in Seoul; 23:30 on the 21st there is 01:30 on the 22nd in Seoul.
+    expect(initialDay(DAYS, pp("2027-01-22T23:30:00"), zone)).toBe(1);
+    expect(localDate(pp("2027-01-22T23:30:00"), zone)).toBe("2027-01-22");
+  });
+});

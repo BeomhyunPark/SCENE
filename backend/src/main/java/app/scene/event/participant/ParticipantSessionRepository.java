@@ -36,19 +36,12 @@ public class ParticipantSessionRepository {
   /** A session that has not passed the event's end limit (DEC-078 §3). */
   public Optional<ParticipantSelf> findByTokenHash(String tokenHash, Instant now) {
     return Optional.ofNullable(
-        queries.findByTokenHash(
-            tokenHash, now, properties.zone(), properties.sessionDaysAfterEnd()));
+        queries.findByTokenHash(tokenHash, now, properties.sessionDaysAfterEnd()));
   }
 
   /** Whether the event still allows sessions: the same condition {@link #findByTokenHash} uses. */
   public boolean isWithinSessionWindow(UUID spaceId, UUID eventId, Instant now) {
-    return queries.isWithinSessionWindow(
-        spaceId, eventId, now, properties.zone(), properties.sessionDaysAfterEnd());
-  }
-
-  /** The event's end date, or null. */
-  public java.time.LocalDate findEventEndDate(UUID spaceId, UUID eventId) {
-    return queries.findEventEndDate(spaceId, eventId);
+    return queries.isWithinSessionWindow(spaceId, eventId, now, properties.sessionDaysAfterEnd());
   }
 
   @Transactional

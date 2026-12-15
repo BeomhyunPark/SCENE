@@ -42,7 +42,7 @@
                AS with_due,
              (count(*) FILTER (WHERE due_date IS NOT NULL AND (
                 (status = 'DONE' AND completed_at IS NOT NULL
-                  AND (completed_at AT TIME ZONE 'Asia/Seoul')::date &gt; due_date)
+                  AND (completed_at AT TIME ZONE #{zone})::date &gt; due_date)
                 OR (status IN ('TODO', 'DOING') AND due_date &lt; #{today}))))::int AS late
       FROM tasks
       WHERE space_id = #{spaceId} AND event_id = #{eventId}

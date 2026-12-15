@@ -21,7 +21,8 @@ import { KakaoButton } from "./KakaoButton";
 import { toAnswerItems } from "./apply/answerModel";
 import { useAnswerDraft } from "./apply/useAnswerDraft";
 import { RetryButton } from "./RetryButton";
-import { formatPeriodTime } from "./registrationPeriod";
+import { formatPeriodTime, zoneOfOffset } from "./registrationPeriod";
+import { DEFAULT_TIME_ZONE } from "./eventTimeZone";
 import { sentenceLines } from "./sentenceLines";
 
 export function PublicApply() {
@@ -332,8 +333,12 @@ function formBody(error: unknown): string {
 /** Before the opening time the server says when it opens (DEC-095); one line, nothing more. */
 function closedCopy(error: unknown): string {
   const opensAt = isApiError(error) ? error.extensions.opensAt : undefined;
-  const when = typeof opensAt === "string" ? formatPeriodTime(opensAt) : "";
-  return when ? `${when}에 신청이 열려요.` : "지금은 신청을 받지 않아요.";
+  if (typeof opensAt !== "string") return "지금은 신청을 받지 않아요.";
+  // The server sends the time in the event's offset (DEC-131); read it there, tagged when not Korea.
+  const zone = zoneOfOffset(opensAt);
+  const when = formatPeriodTime(opensAt, zone);
+  if (!when) return "지금은 신청을 받지 않아요.";
+  return zone === DEFAULT_TIME_ZONE ? `${when}에 신청이 열려요.` : `${when}(현지 시각)에 신청이 열려요.`;
 }
 
 function submitFailure(error: unknown, kakao: boolean): string {

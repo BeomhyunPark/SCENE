@@ -16,7 +16,8 @@ public interface RetroDraftQueryMapper {
   DraftCounts counts(
       @Param("spaceId") UUID spaceId,
       @Param("eventId") UUID eventId,
-      @Param("today") LocalDate today);
+      @Param("today") LocalDate today,
+      @Param("zone") String zone);
 
   /** Whether 개인정보 삭제 ran for the event: applications, check-ins and group members are gone. */
   boolean privacyCleaned(@Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId);

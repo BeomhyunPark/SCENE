@@ -38,7 +38,6 @@ public class ParticipantSignInResetService {
   private final ParticipantSessionRepository sessions;
   private final ParticipantSecrets secrets;
   private final ParticipantGuard guard;
-  private final ParticipantProperties properties;
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
   private final Clock clock;
@@ -50,7 +49,6 @@ public class ParticipantSignInResetService {
       ParticipantSessionRepository sessions,
       ParticipantSecrets secrets,
       ParticipantGuard guard,
-      ParticipantProperties properties,
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
       Clock clock) {
@@ -60,7 +58,6 @@ public class ParticipantSignInResetService {
     this.sessions = sessions;
     this.secrets = secrets;
     this.guard = guard;
-    this.properties = properties;
     this.permissions = permissions;
     this.auditLogs = auditLogs;
     this.clock = clock;
@@ -77,7 +74,7 @@ public class ParticipantSignInResetService {
     if (!allows(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
-    String birthDate = birthDate(body);
+    String birthDate = birthDate(body, opened.location().zone());
     EventRow locked = events.getForUpdate(spaceId, eventId);
     EventWriteGuard.requireDataOpen(locked.lifecycleStatus());
     Instant now = clock.instant();
@@ -98,7 +95,7 @@ public class ParticipantSignInResetService {
   }
 
   /** The body is {@code { birthDate }} and nothing else. */
-  private String birthDate(JsonNode body) {
+  private String birthDate(JsonNode body, ZoneId zone) {
     if (body == null || !body.isObject()) {
       throw field("birthDate");
     }
@@ -112,8 +109,7 @@ public class ParticipantSignInResetService {
       throw field("birthDate");
     }
     return ParticipantSecrets.birthDate(
-            value.asString().strip(),
-            LocalDate.ofInstant(clock.instant(), ZoneId.of(properties.zone())))
+            value.asString().strip(), LocalDate.ofInstant(clock.instant(), zone))
         .orElseThrow(() -> field("birthDate"));
   }
 

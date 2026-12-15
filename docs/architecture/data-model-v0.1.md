@@ -240,6 +240,8 @@ ENDED는 조회·정산·회고·후속 업무·후속 공지·감사 가능한 
 
 `events`에 `lifecycle_version`(정수, 전이가 성공할 때만 +1)을 둔다. `PATCH`로 `lifecycle_status`를 바꾸지 않는다.
 
+(2026-12-15 #1227, [DEC-131](../product/PRODUCT_DECISIONS.md#dec-131--행사마다-시간대를-정하고-행사-날짜시각은-그-시간대로-계산한다-기록-시각과-공간-한도는-한국-시간-그대로다)) `events.time_zone`(V66, IANA id, `NOT NULL DEFAULT 'Asia/Seoul'`)을 둔다. 행사 날짜·일정·신청 기간 같은 행사 시각은 이 시간대로 계산하고, 기록 시각과 공간 한도는 `Asia/Seoul`이다.
+
 `event_lifecycle_transitions`
 
 | 컬럼 | 의미 |

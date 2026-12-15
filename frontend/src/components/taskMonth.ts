@@ -2,7 +2,7 @@ import type { TaskDates, TaskStatus, TaskTimes } from "../api/tasks";
 
 /**
  * 준비 업무 월 달력 (#475). Pure date helpers on "YYYY-MM-DD" strings (UTC arithmetic, so the browser's
- * own zone never shifts a day). "Today" comes from the event zone (Asia/Seoul) through `localDate`.
+ * own zone never shifts a day). "Today" comes from the event zone (DEC-131, Seoul by default) through `localDate`.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
