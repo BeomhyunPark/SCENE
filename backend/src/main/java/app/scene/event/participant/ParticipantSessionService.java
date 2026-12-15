@@ -22,8 +22,9 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Participant sessions (DEC-078 §3). Kakao sign-in opens one through {@link #open} (DEC-121). The
- * exception path signs in with name, phone and birth date (DEC-121 §5). Any wrong part, a phone
- * with no application, and a participant who applied with Kakao are the same {@code
+ * exception path signs in with name, phone and birth date (DEC-121 §5); the phone and the name pick
+ * the person, since one phone may hold several people (DEC-130). Any wrong part, a phone with no
+ * application, and a participant who applied with Kakao are the same {@code
  * PARTICIPANT_LOGIN_FAILED}. {@link ParticipantGuard} locks a phone after consecutive failures and
  * limits failing addresses. A session ends at logout, when an operator sets the birth date, at a
  * withdrawal, or after the event's end limit. The birth date never leaves this class except as a
@@ -85,17 +86,14 @@ public class ParticipantSessionService {
     guard.requireAddressOpen(eventId, address);
     String phoneKey = ParticipantSecrets.phoneKey(phone);
     guard.requirePhoneOpen(eventId, phoneKey);
-    Optional<ParticipantIdentity> found =
-        participants.findByPhoneKey(location.spaceId(), eventId, phoneKey);
-    ParticipantIdentity participant = found.orElse(null);
+    // DEC-130: a phone may hold several people; the name picks the one, then the birth date checks.
+    ParticipantIdentity participant =
+        participants
+            .findByPhoneKeyAndName(location.spaceId(), eventId, phoneKey, name)
+            .orElse(null);
     boolean dateMatches =
         secrets.matches(birthDate, participant == null ? null : participant.birthDateHash());
-    boolean ok =
-        participant != null
-            && dateMatches
-            && participant.applicationId() != null
-            && ParticipantSecrets.normalizeName(participant.name())
-                .equals(ParticipantSecrets.normalizeName(name));
+    boolean ok = participant != null && dateMatches && participant.applicationId() != null;
     if (!ok) {
       guard.failed(eventId, phoneKey, address);
       throw new SceneException(ErrorCode.PARTICIPANT_LOGIN_FAILED);

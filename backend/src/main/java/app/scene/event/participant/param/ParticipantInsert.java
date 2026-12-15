@@ -6,7 +6,7 @@ import java.util.UUID;
 /**
  * One participant identity row with the phone key (DEC-078 §1) and how the person signs in
  * (DEC-121): the Kakao member number, or the birth-date hash, or neither for someone an operator
- * added without a birth date.
+ * added without a birth date. The stored name key (DEC-130) is folded from the name.
  */
 public final class ParticipantInsert {
 
@@ -92,6 +92,11 @@ public final class ParticipantInsert {
 
   public String getName() {
     return name;
+  }
+
+  /** The folded name (DEC-130), always from {@link #getName()}. */
+  public String getNameKey() {
+    return app.scene.event.participant.ParticipantSecrets.nameKey(name);
   }
 
   public String getPhone() {
