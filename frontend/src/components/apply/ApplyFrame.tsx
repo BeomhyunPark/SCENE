@@ -1,0 +1,78 @@
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import type { PublicFormEvent } from "../../api/applications";
+import symbol from "../../assets/scene-symbol-header.svg";
+import { eventPeriod } from "./eventPeriod";
+import "../ParticipantGate.css";
+import "./ApplyFrame.css";
+
+/** The apply page: the event's name, days, and place on top, then the cards. */
+export function ApplyFrame({ event, children }: { event: PublicFormEvent | null; children: ReactNode }) {
+  const period = event ? eventPeriod(event.startDate, event.endDate) : null;
+  return (
+    <div className="participant-gate apply">
+      <header className="participant-gate__header">
+        <Link className="participant-gate__brand" to="/">
+          <img src={symbol} alt="" width={32} height={32} aria-hidden="true" />
+          <span className="scene-wordmark">SCENE</span>
+        </Link>
+      </header>
+      <section className="apply-hero">
+        <div className="apply-hero__inner">
+          <p className="apply-hero__kicker">참가 신청</p>
+          <h1 className="apply-hero__title">{event?.name ?? "참가 신청"}</h1>
+          {period || event?.place ? (
+            <ul className="apply-hero__meta">
+              {period ? (
+                <li>
+                  <CalendarIcon />
+                  {period}
+                </li>
+              ) : null}
+              {event?.place ? (
+                <li>
+                  <PlaceIcon />
+                  {event.place}
+                </li>
+              ) : null}
+            </ul>
+          ) : null}
+        </div>
+      </section>
+      <main className="apply__main">{children}</main>
+    </div>
+  );
+}
+
+/** One numbered card of the form. */
+export function ApplyCard({ number, title, children }: { number?: number; title?: string; children: ReactNode }) {
+  return (
+    <section className="apply-card">
+      {title ? (
+        <h2 className="apply-card__title">
+          {number ? <span className="apply-card__number">{number}</span> : null}
+          {title}
+        </h2>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="16" rx="3" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+    </svg>
+  );
+}
+
+function PlaceIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+      <path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" />
+      <circle cx="12" cy="9" r="2.5" />
+    </svg>
+  );
+}

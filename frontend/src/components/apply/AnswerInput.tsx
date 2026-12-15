@@ -17,7 +17,10 @@ export function AnswerInput({
   onChange,
   extra,
   notice = null,
+  markOptional = false,
 }: {
+  /** Participant screens tag the questions that may stay empty (선택) instead of the required ones (필수). */
+  markOptional?: boolean;
   field: FormField;
   options: FieldOption[];
   /** Why some choices are not offered right now (#324, #328). */
@@ -29,7 +32,9 @@ export function AnswerInput({
   extra?: ReactNode;
 }) {
   const id = `field-${field.fieldId}`;
-  const describedBy = [field.description ? `${id}-description` : null, error ? `${id}-error` : null]
+  // 숙박하지 않아요 says it all on participant screens; its "집에서 오가며…" line is left off (사용자 2026-12-15).
+  const showHelp = Boolean(field.description) && !(markOptional && field.presetKey === "NO_LODGING");
+  const describedBy = [showHelp ? `${id}-description` : null, error ? `${id}-error` : null]
     .filter(Boolean)
     .join(" ");
   const answer = value ?? {};
@@ -42,10 +47,14 @@ export function AnswerInput({
   const heading = (
     <>
       {field.label}
-      {field.required ? <span className="participant-gate__required"> (필수)</span> : null}
+      {markOptional ? (
+        field.required ? null : <span className="participant-gate__optional">선택</span>
+      ) : field.required ? (
+        <span className="participant-gate__required"> (필수)</span>
+      ) : null}
     </>
   );
-  const help = field.description ? (
+  const help = showHelp ? (
     <p id={`${id}-description`} className="participant-gate__help">
       {field.description}
     </p>
@@ -215,7 +224,16 @@ function ChoiceList({
   const name = `field-${field.fieldId}`;
   const multi = field.answerType === "MULTI_CHOICE";
   const buttons = field.config.display === "BUTTONS" || field.answerType === "YES_NO";
-  const className = buttons ? "participant-gate__choices participant-gate__choices--buttons" : "participant-gate__choices";
+  // Two or three short answers side by side read as one switch (성별, 참석 방식, 예·아니요).
+  const segmented =
+    buttons &&
+    !multi &&
+    !field.config.allowOther &&
+    (field.answerType === "YES_NO" ||
+      (options.length >= 2 && options.length <= 3 && options.every((option) => !option.group && option.label.length <= 8)));
+  const className = buttons
+    ? `participant-gate__choices participant-gate__choices--buttons${segmented ? " participant-gate__choices--segmented" : ""}`
+    : "participant-gate__choices";
 
   if (field.answerType === "YES_NO") {
     return (
@@ -266,7 +284,7 @@ function ChoiceList({
                     onChange={() => onChange({ optionId: option.optionId })}
                   />
                 )}
-                <span>{option.label}</span>
+                <OptionLabel label={option.label} />
               </label>
             ))}
           </div>
@@ -296,5 +314,21 @@ function ChoiceList({
         </div>
       ) : null}
     </>
+  );
+}
+
+/** `카풀 (다른 사람 차를 타요)`: the words in brackets on a quieter second line. */
+function OptionLabel({ label }: { label: string }) {
+  const match = label.match(/^(.+?)\s*\((.+)\)$/);
+  if (!match) return <span>{label}</span>;
+  return (
+    <span className="participant-gate__option">
+      {match[1]}{" "}
+      <span className="participant-gate__option-sub">
+        <span className="apply-visually-hidden">(</span>
+        {match[2]}
+        <span className="apply-visually-hidden">)</span>
+      </span>
+    </span>
   );
 }

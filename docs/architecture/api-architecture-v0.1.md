@@ -264,6 +264,8 @@ POST /api/v1/public/events/{eventId}/forms/{formId}/applications
 Idempotency-Key: ...
 ```
 
+GET 응답은 `formId`, `event`, `fields`. `event`는 신청 화면 머리에 쓰는 행사 이름·기간·장소(`{ name, startDate, endDate, place }`, 없는 값은 null)뿐이고, 공간·상태·유형은 싣지 않는다(#1238).
+
 하나의 transaction:
 
 ```text

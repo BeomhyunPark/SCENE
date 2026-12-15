@@ -378,3 +378,197 @@ input.participant-gate__input[readonly] {
   border: 0;
   cursor: pointer;
 }
+
+/* A question that may be left empty: a small tag after the label (required ones carry no mark). */
+.participant-gate__optional {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-tertiary);
+  font: var(--scene-label-s);
+  vertical-align: 1px;
+}
+
+/* 2–3 short answers as one switch (성별, 참석 방식, 예·아니요). */
+.participant-gate__choices--segmented {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 4px;
+  width: 100%;
+  padding: 4px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--color-bg-subtle);
+}
+
+.participant-gate__choices--segmented .participant-gate__choice {
+  position: relative;
+  justify-content: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.participant-gate__choices--segmented .participant-gate__choice:has(input:checked) {
+  background: var(--color-bg-surface);
+  color: var(--color-text-brand);
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgb(19 33 37 / 12%);
+}
+
+.participant-gate__choices--segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.participant-gate__choices--segmented .participant-gate__choice:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* `카풀 (다른 사람 차를 타요)`: the bracket part on a quieter second line. */
+.participant-gate__option {
+  display: flex;
+  flex-direction: column;
+}
+
+.participant-gate__option-sub {
+  color: var(--color-text-tertiary);
+  font: var(--scene-body-s);
+}
+
+.apply-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 도착·출발 picker (DEC-074 RANGE): one column per day, the chosen stretch filled in. */
+.apply-range {
+  gap: 12px;
+}
+
+.apply-range:focus {
+  outline: none;
+}
+
+.apply-range__picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-brand);
+  font: var(--scene-body-m-strong);
+}
+
+.apply-range__open {
+  color: var(--color-text-tertiary);
+}
+
+.apply-range__days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.apply-range__day {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+}
+
+.apply-range__date {
+  margin: 0 0 2px;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-s);
+  font-weight: 700;
+}
+
+.apply-range__date span {
+  margin-left: 4px;
+  color: var(--color-text-tertiary);
+  font-weight: 500;
+}
+
+.apply-range__slots {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.apply-range__slot {
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 10px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  cursor: pointer;
+}
+
+.apply-range__slot:hover {
+  border-color: var(--color-border-selected);
+}
+
+.apply-range__slot:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.apply-range__slot--between {
+  border-color: transparent;
+  background: var(--color-bg-selected);
+  color: var(--color-text-brand);
+}
+
+.apply-range__slot--end {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+  font-weight: 700;
+}
+
+/* Phone: one row per day, the slots across. */
+@media (max-width: 560px) {
+  .apply-range__days {
+    grid-template-columns: 1fr;
+  }
+
+  .apply-range__day {
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .apply-range__date {
+    margin: 0;
+  }
+
+  .apply-range__date span {
+    display: block;
+    margin: 0;
+  }
+
+  .apply-range__slots {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

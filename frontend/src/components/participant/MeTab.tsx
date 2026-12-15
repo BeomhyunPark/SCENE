@@ -18,6 +18,7 @@ import { Button } from "../Button";
 import { ConfirmDialog, DialogAction } from "../ConfirmDialog";
 import { formatAnswer, NO_ANSWER } from "../answerDisplay";
 import { AnswerInput } from "../apply/AnswerInput";
+import { AnswerFields } from "../apply/AnswerFields";
 import { toAnswerItems, toRawAnswers, visibleFields } from "../apply/answerModel";
 import { useAnswerDraft } from "../apply/useAnswerDraft";
 import { formatPublishedAt } from "../eventFormat";
@@ -401,7 +402,7 @@ function EditForm({
           {sentenceLines("다른 곳에서 신청이 바뀌었어요. 바뀐 내용을 불러왔으니 확인하고 다시 고쳐 주세요.")}
         </p>
       ) : (
-        <p className="participant-gate__body">{sentenceLines("고칠 답을 바꾸고 저장해 주세요. (필수) 표시는 꼭 답해야 해요.")}</p>
+        <p className="participant-gate__body">{sentenceLines("고칠 답을 바꾸고 저장해 주세요.")}</p>
       )}
       <form
         className="participant-gate__form participant-tab__form"
@@ -419,17 +420,22 @@ function EditForm({
         }}
       >
         <div className="participant-gate__fields">
-          {draft.shown.map((field) =>
-            field.systemKey === "PHONE" ? (
-              <PhoneLocked key={field.fieldId} field={field} value={draft.values[field.fieldId]?.text ?? ""} />
-            ) : (
-              <AnswerInput
-                key={field.fieldId}
-                {...draft.inputProps(field)}
-                error={draft.inputProps(field).error ?? fieldErrors.get(field.fieldId) ?? null}
-              />
-            ),
-          )}
+          <AnswerFields
+            fields={draft.shown}
+            draft={draft}
+            render={(field) =>
+              field.systemKey === "PHONE" ? (
+                <PhoneLocked key={field.fieldId} field={field} value={draft.values[field.fieldId]?.text ?? ""} />
+              ) : (
+                <AnswerInput
+                  key={field.fieldId}
+                  {...draft.inputProps(field)}
+                  markOptional
+                  error={draft.inputProps(field).error ?? fieldErrors.get(field.fieldId) ?? null}
+                />
+              )
+            }
+          />
         </div>
         {draft.showAll && draft.firstProblem ? (
           <p className="participant-gate__error">답하지 않았거나 확인이 필요한 질문이 있어요.</p>
