@@ -46,13 +46,14 @@ public class PublicFormService {
     if (RegistrationWindow.ended(event.lifecycleStatus())) {
       throw new SceneException(ErrorCode.EVENT_ENDED);
     }
-    if (RegistrationWindow.pastEndDate(event.endDate(), now)) {
+    if (RegistrationWindow.pastEndDate(event.endDate(), event.zone(), now)) {
       throw new SceneException(ErrorCode.FORM_CLOSED);
     }
     RegistrationWindow.State state = RegistrationWindow.state(form, now);
     if (state == RegistrationWindow.State.SCHEDULED) {
       throw new SceneException(
-          ErrorCode.FORM_CLOSED, Map.of("opensAt", RegistrationWindow.wire(form.opensAt())));
+          ErrorCode.FORM_CLOSED,
+          Map.of("opensAt", RegistrationWindow.wire(form.opensAt(), event.zone())));
     }
     if (state != RegistrationWindow.State.OPEN) {
       throw new SceneException(ErrorCode.FORM_CLOSED);

@@ -123,7 +123,11 @@ public class CheckInService {
         event.lifecycleStatus(),
         event.startDate(),
         CheckInDay.block(
-            event.lifecycleStatus(), event.startDate(), event.endDate(), clock.instant()),
+            event.lifecycleStatus(),
+            event.startDate(),
+            event.endDate(),
+            event.zone(),
+            clock.instant()),
         counts.total(),
         counts.checkedIn(),
         counts.total() - counts.checkedIn(),
@@ -433,7 +437,11 @@ public class CheckInService {
     }
     String block =
         CheckInDay.block(
-            event.lifecycleStatus(), event.startDate(), event.endDate(), clock.instant());
+            event.lifecycleStatus(),
+            event.startDate(),
+            event.endDate(),
+            event.zone(),
+            clock.instant());
     if (block == null) {
       return;
     }
@@ -453,6 +461,7 @@ public class CheckInService {
         CheckIn.CHECKED_IN.equals(row.status()),
         departed.get(row.participantId()),
         snapshot.leaveOf(row.participantId()),
+        snapshot.zone(),
         now);
   }
 
@@ -466,7 +475,11 @@ public class CheckInService {
     for (UUID participantId : checkIns.checkedInIds(spaceId, eventId, null)) {
       RosterDeparture standing =
           DepartureStanding.of(
-              true, departed.get(participantId), snapshot.leaveOf(participantId), at);
+              true,
+              departed.get(participantId),
+              snapshot.leaveOf(participantId),
+              snapshot.zone(),
+              at);
       if (standing == null) {
         continue;
       }

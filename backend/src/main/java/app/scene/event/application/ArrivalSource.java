@@ -8,7 +8,7 @@ import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
 import app.scene.event.form.MealSlots;
-import app.scene.event.participant.ParticipantProperties;
+import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.schedule.ScheduleSlotTimes;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -33,7 +33,7 @@ class ArrivalSource {
   private final ApplicationRepository applications;
   private final ApplicationTableMapper tables;
   private final ScheduleSlotTimes slotTimes;
-  private final ParticipantProperties properties;
+  private final EventRepository events;
   private final DepartureRepository departures;
   private final JsonMapper json;
 
@@ -42,14 +42,14 @@ class ArrivalSource {
       ApplicationRepository applications,
       ApplicationTableMapper tables,
       ScheduleSlotTimes slotTimes,
-      ParticipantProperties properties,
+      EventRepository events,
       DepartureRepository departures,
       JsonMapper json) {
     this.forms = forms;
     this.applications = applications;
     this.tables = tables;
     this.slotTimes = slotTimes;
-    this.properties = properties;
+    this.events = events;
     this.departures = departures;
     this.json = json;
   }
@@ -93,7 +93,7 @@ class ArrivalSource {
     }
     Map<String, String> scheduled =
         days.isEmpty() ? Map.of() : slotTimes.startTimes(spaceId, eventId);
-    return new Loaded(days, scheduled, people, ZoneId.of(properties.zone()));
+    return new Loaded(days, scheduled, people, events.zone(spaceId, eventId));
   }
 
   private static Instant departedAt(Departure departure) {

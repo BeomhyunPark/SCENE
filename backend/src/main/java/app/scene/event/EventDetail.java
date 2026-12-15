@@ -7,7 +7,8 @@ import java.util.UUID;
 /**
  * Event read and name-patch body. Contact stays off. Absent period, place, and type are null. The
  * space id and name tell an event-only collaborator which organization runs it (#387). {@code
- * features} are the keys of the features that are on (DEC-120, #1003).
+ * features} are the keys of the features that are on (DEC-120, #1003). {@code timeZone} is the
+ * event's IANA zone, {@code Asia/Seoul} unless the operator chose another (DEC-131, #1227).
  */
 public record EventDetail(
     UUID eventId,
@@ -20,4 +21,5 @@ public record EventDetail(
     EventType eventType,
     UUID spaceId,
     String spaceName,
-    List<String> features) {}
+    List<String> features,
+    String timeZone) {}

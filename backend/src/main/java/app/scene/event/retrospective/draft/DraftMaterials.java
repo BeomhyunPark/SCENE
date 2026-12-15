@@ -31,7 +31,6 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class DraftMaterials {
 
-  static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
   static final int REPUBLICATIONS_MAX = 20;
   static final int NOTICES_MAX = 30;
   static final int NOTICE_TITLE_MAX = 60;
@@ -85,7 +84,7 @@ public class DraftMaterials {
     this.clock = clock;
   }
 
-  /** The event's facts, read in one snapshot. */
+  /** The event's facts, read in one snapshot. {@code zone} is the event's (DEC-131). */
   public record Facts(
       String eventName,
       String eventType,
@@ -94,22 +93,25 @@ public class DraftMaterials {
       DraftCounts counts,
       boolean peopleCleared,
       List<DraftPublicationRow> publications,
-      List<DraftNoticeRow> notices) {}
+      List<DraftNoticeRow> notices,
+      ZoneId zone) {}
 
   @Transactional(readOnly = true)
   public String read(UUID spaceId, UUID eventId) {
     EventProfile profile = events.findProfile(eventId).orElseThrow();
-    LocalDate today = LocalDate.now(clock.withZone(ZONE));
+    ZoneId zone = profile.zone();
+    LocalDate today = LocalDate.now(clock.withZone(zone));
     Facts facts =
         new Facts(
             profile.name(),
             profile.eventType(),
             profile.startDate(),
             profile.endDate(),
-            queries.counts(spaceId, eventId, today),
+            queries.counts(spaceId, eventId, today, zone.getId()),
             queries.privacyCleaned(spaceId, eventId),
             queries.publications(spaceId, eventId),
-            queries.notices(spaceId, eventId, NOTICES_MAX));
+            queries.notices(spaceId, eventId, NOTICES_MAX),
+            zone);
     return render(facts, json);
   }
 
@@ -296,7 +298,7 @@ public class DraftMaterials {
     if (at == null) {
       return "";
     }
-    LocalDateTime local = LocalDateTime.ofInstant(at, ZONE);
+    LocalDateTime local = LocalDateTime.ofInstant(at, f.zone());
     LocalDate date = local.toLocalDate();
     String time = local.format(TIME);
     if (f.startDate() == null || f.endDate() == null) {

@@ -15,12 +15,14 @@ import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventWriteGuard;
+import app.scene.event.lifecycle.EventZone;
 import app.scene.event.schedule.ScheduleSlotFill;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -105,8 +107,8 @@ public class OperatorFormService {
               row.formId(),
               row.acceptingApplications(),
               row.acceptingEdits(),
-              RegistrationWindow.wire(row.opensAt()),
-              RegistrationWindow.wire(row.closesAt()),
+              RegistrationWindow.wire(row.opensAt(), opened.location().zone()),
+              RegistrationWindow.wire(row.closesAt(), opened.location().zone()),
               RegistrationWindow.state(
                   RegistrationWindow.state(
                       row.acceptingApplications(), row.opensAt(), row.closesAt(), now),
@@ -825,13 +827,15 @@ public class OperatorFormService {
     for (FieldDefinition field : definitions(spaceId, eventId, formId)) {
       fields.add(field.view());
     }
+    EventLocation event = events.findLocation(eventId).orElse(null);
+    ZoneId zone = event == null ? EventZone.DEFAULT : event.zone();
     return new FormDetail(
         form.id(),
         form.acceptingApplications(),
         form.acceptingEdits(),
-        RegistrationWindow.wire(form.opensAt()),
-        RegistrationWindow.wire(form.closesAt()),
-        registration(form),
+        RegistrationWindow.wire(form.opensAt(), zone),
+        RegistrationWindow.wire(form.closesAt(), zone),
+        registration(form, event),
         fields,
         forms.countSubmitted(spaceId, eventId, formId) > 0,
         form.setup() == null ? null : json.readTree(form.setup()),
@@ -839,12 +843,11 @@ public class OperatorFormService {
   }
 
   /** Closed when the event is ended, archived or past its end date (DEC-109). */
-  private RegistrationWindow.State registration(FormRow form) {
+  private RegistrationWindow.State registration(FormRow form, EventLocation event) {
     Instant now = clock.instant();
-    return events
-        .findLocation(form.eventId())
-        .map(event -> RegistrationWindow.state(form, event, now))
-        .orElseGet(() -> RegistrationWindow.state(form, now));
+    return event == null
+        ? RegistrationWindow.state(form, now)
+        : RegistrationWindow.state(form, event, now);
   }
 
   /**

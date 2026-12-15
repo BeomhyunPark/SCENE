@@ -15,7 +15,6 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.participant.Digests;
 import app.scene.event.participant.ParticipantGuard;
 import app.scene.event.participant.ParticipantIdentity;
-import app.scene.event.participant.ParticipantProperties;
 import app.scene.event.participant.ParticipantRepository;
 import app.scene.event.participant.ParticipantSecrets;
 import app.scene.event.participant.ParticipantSessionService;
@@ -64,7 +63,6 @@ public class PublicApplicationService {
   private final ParticipantSessionService sessions;
   private final ParticipantSecrets secrets;
   private final KakaoParticipantStore kakao;
-  private final ParticipantProperties properties;
   private final ParticipantGuard guard;
   private final Clock clock;
   private final JsonMapper json;
@@ -80,7 +78,6 @@ public class PublicApplicationService {
       ParticipantSessionService sessions,
       ParticipantSecrets secrets,
       KakaoParticipantStore kakao,
-      ParticipantProperties properties,
       ParticipantGuard guard,
       Clock clock,
       JsonMapper json,
@@ -94,7 +91,6 @@ public class PublicApplicationService {
     this.sessions = sessions;
     this.secrets = secrets;
     this.kakao = kakao;
-    this.properties = properties;
     this.guard = guard;
     this.clock = clock;
     this.json = json;
@@ -132,7 +128,7 @@ public class PublicApplicationService {
     PublicFormService.requireOpen(location, form, clock.instant());
     List<FieldDefinition> fields = fields(spaceId, eventId, formId);
     List<AnswerEvaluator.Answer> answers = AnswerEvaluator.evaluate(withoutSignIn(body), fields);
-    Person person = person(body, eventId, kakaoTicket);
+    Person person = person(body, eventId, location.zone(), kakaoTicket);
     String name = required(answers, NAME).text();
     String phone = required(answers, PHONE).text();
     String phoneKey = ParticipantSecrets.phoneKey(phone);
@@ -224,7 +220,7 @@ public class PublicApplicationService {
    * {@code kakao: true} reads the ticket (401 when it is missing, over, or for another event);
    * otherwise {@code birthDate} must be a real past day (400 {@code birthDate}).
    */
-  private Person person(JsonNode body, UUID eventId, String kakaoTicket) {
+  private Person person(JsonNode body, UUID eventId, ZoneId zone, String kakaoTicket) {
     if (body == null || !body.isObject()) {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "birthDate"));
     }
@@ -237,7 +233,7 @@ public class PublicApplicationService {
           null);
     }
     JsonNode date = body.get("birthDate");
-    LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.of(properties.zone()));
+    LocalDate today = LocalDate.ofInstant(clock.instant(), zone);
     String birthDate =
         date != null && date.isString()
             ? ParticipantSecrets.birthDate(date.asString().strip(), today).orElse(null)

@@ -18,6 +18,7 @@ import app.scene.event.lifecycle.param.LifecycleTransitionListQuery;
 import app.scene.event.lifecycle.param.OperatedEventListQuery;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -68,6 +69,14 @@ public class EventRepository {
   /** Detail columns, including period, place, and type. Missing events are empty. */
   public Optional<EventProfile> findProfile(UUID eventId) {
     return Optional.ofNullable(eventQueries.findProfile(eventId));
+  }
+
+  /**
+   * The event's zone (DEC-131) for a caller that holds only the ids. A missing event is Seoul; the
+   * caller has already resolved the event.
+   */
+  public ZoneId zone(UUID spaceId, UUID eventId) {
+    return EventZone.of(events.findTimeZone(EventKey.of(spaceId, eventId)));
   }
 
   public Optional<EventRow> findForUpdate(UUID spaceId, UUID eventId) {
@@ -128,11 +137,13 @@ public class EventRepository {
       LocalDate startDate,
       LocalDate endDate,
       String place,
-      String eventType) {
-    return events.save(EventInsert.of(id, spaceId, name, startDate, endDate, place, eventType));
+      String eventType,
+      String timeZone) {
+    return events.save(
+        EventInsert.of(id, spaceId, name, startDate, endDate, place, eventType, timeZone));
   }
 
-  /** Name, period, and place together, as the operator patch merged them (#252). */
+  /** Name, period, place, and time zone together, as the operator patch merged them (#252). */
   @Transactional
   public int updateDetails(
       UUID spaceId,
@@ -140,9 +151,10 @@ public class EventRepository {
       String name,
       LocalDate startDate,
       LocalDate endDate,
-      String place) {
+      String place,
+      String timeZone) {
     return events.updateDetails(
-        EventDetailsUpdate.of(spaceId, eventId, name, startDate, endDate, place));
+        EventDetailsUpdate.of(spaceId, eventId, name, startDate, endDate, place, timeZone));
   }
 
   public List<LifecycleTransitionRow> findTransitions(

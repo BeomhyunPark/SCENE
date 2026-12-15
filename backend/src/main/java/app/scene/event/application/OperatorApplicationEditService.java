@@ -19,7 +19,6 @@ import app.scene.event.lifecycle.EventRow;
 import app.scene.event.lifecycle.EventWriteGuard;
 import app.scene.event.participant.Digests;
 import app.scene.event.participant.ParticipantIdentity;
-import app.scene.event.participant.ParticipantProperties;
 import app.scene.event.participant.ParticipantRepository;
 import app.scene.event.participant.ParticipantSecrets;
 import app.scene.event.participant.param.ParticipantInsert;
@@ -70,7 +69,6 @@ public class OperatorApplicationEditService {
   private final ApplicationRevisions revisions;
   private final ParticipantRepository participants;
   private final ParticipantSecrets secrets;
-  private final ParticipantProperties properties;
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
   private final ApplicationNotices notices;
@@ -85,7 +83,6 @@ public class OperatorApplicationEditService {
       ApplicationRevisions revisions,
       ParticipantRepository participants,
       ParticipantSecrets secrets,
-      ParticipantProperties properties,
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
       ApplicationNotices notices,
@@ -98,7 +95,6 @@ public class OperatorApplicationEditService {
     this.revisions = revisions;
     this.participants = participants;
     this.secrets = secrets;
-    this.properties = properties;
     this.permissions = permissions;
     this.auditLogs = auditLogs;
     this.notices = notices;
@@ -238,7 +234,7 @@ public class OperatorApplicationEditService {
     ObjectNode answerBody = (ObjectNode) answersOnly(body);
     JsonNode birthDateNode = answerBody.remove("birthDate");
     List<AnswerEvaluator.Answer> answers = AnswerEvaluator.evaluateForOperator(answerBody, fields);
-    String birthDateHash = birthDateHash(birthDateNode);
+    String birthDateHash = birthDateHash(birthDateNode, event.zone());
     String name = required(answers, NAME).text();
     String phone = required(answers, PHONE).text();
     String phoneKey = ParticipantSecrets.phoneKey(phone);
@@ -394,11 +390,11 @@ public class OperatorApplicationEditService {
    * The optional birth date of an added participant (DEC-121 §8): absent, null or empty is none;
    * anything else must be a real past day ({@code 400 birthDate}). Only its hash is kept.
    */
-  private String birthDateHash(JsonNode node) {
+  private String birthDateHash(JsonNode node, ZoneId zone) {
     if (node == null || node.isNull() || (node.isString() && node.asString().isBlank())) {
       return null;
     }
-    LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.of(properties.zone()));
+    LocalDate today = LocalDate.ofInstant(clock.instant(), zone);
     String date =
         node.isString()
             ? ParticipantSecrets.birthDate(node.asString().strip(), today).orElse(null)

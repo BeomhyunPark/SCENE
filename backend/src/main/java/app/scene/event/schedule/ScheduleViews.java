@@ -10,7 +10,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Day list and {@code +09:00} times of schedule items (DEC-081 §3, schedule-contract §2). */
+/**
+ * Day list and offset times of schedule items in the event zone ({@code +09:00} in Seoul, DEC-081
+ * §3, schedule-contract §2, DEC-131).
+ */
 public final class ScheduleViews {
 
   /** A longer period gives no day list; event dates are validated where they are written. */

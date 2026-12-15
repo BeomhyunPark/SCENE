@@ -5,6 +5,7 @@ import app.scene.common.error.SceneException;
 import app.scene.event.feed.FeedVersions;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.home.mapper.ParticipantHomeQueryMapper;
+import app.scene.event.lifecycle.EventZone;
 import app.scene.event.notification.NotificationRecipient;
 import app.scene.event.notification.Notifications;
 import app.scene.event.participant.ParticipantProperties;
@@ -59,7 +60,7 @@ public class ParticipantHomeService {
             row.startDate(),
             row.endDate(),
             row.place(),
-            properties.zone()),
+            EventZone.of(row.timeZone()).getId()),
         new ParticipantHome.HomeParticipant(
             self.name(), row.submitted() ? ParticipantHome.SUBMITTED : ParticipantHome.NONE),
         row.completionNotice(),

@@ -12,6 +12,9 @@ import app.scene.event.group.auto.AssignModel.Person;
 import app.scene.event.group.auto.AssignModel.Team;
 import app.scene.event.group.separation.GroupSeparationService;
 import app.scene.event.group.together.GroupTogetherService;
+import app.scene.event.lifecycle.EventLocation;
+import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.lifecycle.EventZone;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -100,8 +103,6 @@ public class GroupAutoAssign {
     }
   }
 
-  static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
-
   private static final Pattern TWO_DIGITS = Pattern.compile("\\d{2}");
   private static final Pattern FOUR_DIGITS = Pattern.compile("\\d{4}");
 
@@ -111,6 +112,7 @@ public class GroupAutoAssign {
   private final AiDailyCalls daily;
   private final GroupSeparationService separations;
   private final GroupTogetherService togethers;
+  private final EventRepository events;
   private final Clock clock;
 
   public GroupAutoAssign(
@@ -120,6 +122,7 @@ public class GroupAutoAssign {
       AiDailyCalls daily,
       GroupSeparationService separations,
       GroupTogetherService togethers,
+      EventRepository events,
       Clock clock) {
     this.groups = groups;
     this.properties = properties;
@@ -127,6 +130,7 @@ public class GroupAutoAssign {
     this.daily = daily;
     this.separations = separations;
     this.togethers = togethers;
+    this.events = events;
     this.clock = clock;
   }
 
@@ -178,7 +182,8 @@ public class GroupAutoAssign {
       return new Result(
           0, "NONE", board.boardVersion(), told, told, conditionTold, togetherTold, togetherTold);
     }
-    int thisYear = LocalDate.ofInstant(clock.instant(), ZONE).getYear();
+    ZoneId zone = events.findLocation(eventId).map(EventLocation::zone).orElse(EventZone.DEFAULT);
+    int thisYear = LocalDate.ofInstant(clock.instant(), zone).getYear();
     Map<UUID, Integer> yearOf = new HashMap<>();
     for (BoardParticipant person : board.participants()) {
       Integer year = year(person.cohort(), thisYear);

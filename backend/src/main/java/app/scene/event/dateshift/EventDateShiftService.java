@@ -159,13 +159,15 @@ public class EventDateShiftService {
     }
     Instant now = clock.instant();
 
-    if (events.updateDetails(spaceId, eventId, current.name(), start, end, current.place()) != 1) {
+    if (events.updateDetails(
+            spaceId, eventId, current.name(), start, end, current.place(), current.timeZone())
+        != 1) {
       throw new IllegalStateException("event period was not stored");
     }
     // DEC-111 §7: an ACTIVE event whose first day moves past today goes back to DRAFT. The
     // confirmation above already covers its check-ins, which DraftReturn cancels.
     int cancelled = 0;
-    if (DraftReturn.returns(current.lifecycleStatus(), fromStart, start, now)) {
+    if (DraftReturn.returns(current.lifecycleStatus(), fromStart, start, current.zone(), now)) {
       cancelled +=
           draftReturn.apply(
               spaceId, eventId, actorId, current.lifecycleVersion(), fromStart, start, now);

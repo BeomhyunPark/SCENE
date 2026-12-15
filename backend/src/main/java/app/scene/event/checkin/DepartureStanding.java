@@ -1,9 +1,9 @@
 package app.scene.event.checkin;
 
 import app.scene.event.application.ArrivalRoster;
-import app.scene.event.form.RegistrationWindow;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 /**
  * The departure part of a person on the roster (#964, DEC-117 §4), apart from reading. Only a
@@ -16,7 +16,7 @@ final class DepartureStanding {
   private DepartureStanding() {}
 
   static RosterDeparture of(
-      boolean checkedIn, Departure record, ArrivalRoster.Leave leave, Instant now) {
+      boolean checkedIn, Departure record, ArrivalRoster.Leave leave, ZoneId zone, Instant now) {
     if (!checkedIn) {
       return null;
     }
@@ -33,7 +33,7 @@ final class DepartureStanding {
     if (leave == null) {
       return null;
     }
-    LocalDate today = LocalDate.ofInstant(now, RegistrationWindow.ZONE);
+    LocalDate today = LocalDate.ofInstant(now, zone);
     String status = leave.date().isAfter(today) ? RosterDeparture.LEAVING : RosterDeparture.DUE;
     return new RosterDeparture(status, slot, null, null, null, null);
   }

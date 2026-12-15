@@ -4,19 +4,19 @@
 <mapper namespace="app.scene.event.lifecycle.mapper.EventMapper">
 
   <select id="findLocation" resultType="app.scene.event.lifecycle.EventLocation">
-    SELECT id, space_id, name, lifecycle_status, lifecycle_version, end_date
+    SELECT id, space_id, name, lifecycle_status, lifecycle_version, end_date, time_zone
     FROM events
     WHERE id = #{eventId} AND deleted_at IS NULL
   </select>
 
   <select id="find" resultType="app.scene.event.lifecycle.EventRow">
-    SELECT id, space_id, lifecycle_status, lifecycle_version, start_date, end_date
+    SELECT id, space_id, lifecycle_status, lifecycle_version, start_date, end_date, time_zone
     FROM events
     WHERE id = #{eventId} AND space_id = #{spaceId} AND deleted_at IS NULL
   </select>
 
   <select id="findForUpdate" resultType="app.scene.event.lifecycle.EventRow">
-    SELECT id, space_id, lifecycle_status, lifecycle_version, start_date, end_date
+    SELECT id, space_id, lifecycle_status, lifecycle_version, start_date, end_date, time_zone
     FROM events
     WHERE id = #{eventId} AND space_id = #{spaceId} AND deleted_at IS NULL
     FOR UPDATE
@@ -30,15 +30,22 @@
 
   <insert id="save">
     INSERT INTO events (
-      id, space_id, name, lifecycle_status, lifecycle_version, start_date, end_date, place, event_type)
+      id, space_id, name, lifecycle_status, lifecycle_version, start_date, end_date, place, event_type,
+      time_zone)
     VALUES (
-      #{id}, #{spaceId}, #{name}, 'DRAFT', 0, #{startDate}, #{endDate}, #{place}, #{eventType})
+      #{id}, #{spaceId}, #{name}, 'DRAFT', 0, #{startDate}, #{endDate}, #{place}, #{eventType},
+      #{timeZone})
   </insert>
 
   <update id="updateDetails">
     UPDATE events
-    SET name = #{name}, start_date = #{startDate}, end_date = #{endDate}, place = #{place}
+    SET name = #{name}, start_date = #{startDate}, end_date = #{endDate}, place = #{place},
+        time_zone = #{timeZone}
     WHERE id = #{eventId} AND space_id = #{spaceId}
   </update>
+
+  <select id="findTimeZone" resultType="string">
+    SELECT time_zone FROM events WHERE id = #{eventId} AND space_id = #{spaceId}
+  </select>
 
 </mapper>

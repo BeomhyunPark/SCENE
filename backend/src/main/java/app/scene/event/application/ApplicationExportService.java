@@ -49,8 +49,11 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class ApplicationExportService {
 
-  /** Same zone as the operator list's submit time. */
-  static final ZoneId EVENT_ZONE = ZoneId.of("Asia/Seoul");
+  /**
+   * Same zone as the operator list's submit time. A submit time is a record of when someone acted,
+   * not an event time, so it stays Korea time whatever the event zone is (DEC-131).
+   */
+  static final ZoneId RECORD_ZONE = ZoneId.of("Asia/Seoul");
 
   static final String SUBMITTED_AT = "제출 시각";
 
@@ -69,9 +72,9 @@ public class ApplicationExportService {
   static final String NOT_LODGING = "숙박 안 함";
 
   private static final DateTimeFormatter SUBMITTED_FORMAT =
-      DateTimeFormatter.ofPattern("yyyy. M. d. HH:mm").withZone(EVENT_ZONE);
+      DateTimeFormatter.ofPattern("yyyy. M. d. HH:mm").withZone(RECORD_ZONE);
   private static final DateTimeFormatter FILE_DATE =
-      DateTimeFormatter.ofPattern("yyyyMMdd-HHmm").withZone(EVENT_ZONE);
+      DateTimeFormatter.ofPattern("yyyyMMdd-HHmm").withZone(RECORD_ZONE);
   private static final int FILE_NAME_MAX = 60;
 
   private final EventAccessGate gate;
