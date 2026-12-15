@@ -811,6 +811,41 @@ export function seedApplication(
   return { applicationId: row.applicationId, participantId: row.participantId };
 }
 
+/**
+ * Mock-click seam (DEC-135): a guardian's children on one Kakao account and one phone, signed in as the
+ * first, as two "한 명 더 신청하기" leave them. Returns the participant ids, oldest first.
+ */
+export function seedKakaoFamily(eventId: string, formId: string, names: string[], phone: string): string[] {
+  const event = eventById(eventId);
+  const fields = formFields(eventId, formId);
+  const nameField = fields.find((field) => field.systemKey === "NAME");
+  const phoneField = fields.find((field) => field.systemKey === "PHONE");
+  const digits = phone.replace(/\D/g, "");
+  const ids = names.map((name, index) => {
+    const row: Issued = {
+      applicationId: crypto.randomUUID(),
+      participantId: crypto.randomUUID(),
+      phoneKey: digits,
+      kakao: `mock-kakao-${digits}`,
+      birthDate: null,
+      revision: 1,
+      eventId,
+      spaceId: event?.spaceId ?? "",
+      formId,
+      submittedAt: new Date(Date.now() - (names.length - index) * 60_000).toISOString(),
+      name,
+      answers: [
+        ...(nameField ? [{ fieldId: nameField.fieldId, value: { text: name } }] : []),
+        ...(phoneField ? [{ fieldId: phoneField.fieldId, value: { text: phone } }] : []),
+      ],
+    };
+    issued.push(row);
+    return row.participantId;
+  });
+  if (ids.length > 0) session = { participantId: ids[0], eventId };
+  return ids;
+}
+
 /** Test seam for an application stored without a NAME answer. */
 export function seedApplicationWithoutName(eventId: string, formId: string, submittedAt: string): string {
   const event = eventById(eventId);
