@@ -656,6 +656,55 @@ describe("event registration setup", () => {
     );
   });
 
+  it("names the place by event type in the sample and the generated questions (DEC-128)", async () => {
+    await login({ userId: localUsers[0].userId });
+    const school = await createEvent(localSpace.spaceId, {
+      name: "여름 성경학교",
+      startDate: "2027-07-22",
+      endDate: "2027-07-24",
+      eventType: "BIBLE_SCHOOL",
+    });
+    renderSetup(school.eventId);
+    fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
+    const sample = within(await screen.findByLabelText("참가자에게 보이는 모습"));
+    expect(sample.getByText("언제부터 참석하나요?")).toBeInTheDocument();
+    expect(sample.getByText("언제까지 참석하나요?")).toBeInTheDocument();
+    expect(screen.getByText(/'숙박하지 않아요' 체크를 보여요/)).toBeInTheDocument();
+    expect(screen.queryByText(/수련회장/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "질문 만들기" }));
+
+    const list = await questionList();
+    expect(await list.findByText("언제부터 참석하나요?")).toBeInTheDocument();
+    expect(list.getByText("갈 때 어떻게 가세요?")).toBeInTheDocument();
+    const preview = within(screen.getByRole("region", { name: "참가자 화면 미리보기" }));
+    fireEvent.click(preview.getByRole("radio", { name: "전체 참석" }));
+    expect(await preview.findByRole("checkbox", { name: "숙박하지 않아요" })).toBeInTheDocument();
+    expect(screen.queryByText(/수련회장/)).not.toBeInTheDocument();
+    cleanup();
+
+    const camp = await createEvent(localSpace.spaceId, {
+      name: "여름 캠프",
+      startDate: "2027-07-22",
+      endDate: "2027-07-24",
+      eventType: "CAMP",
+    });
+    renderSetup(camp.eventId);
+    fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
+    expect(within(await screen.findByLabelText("참가자에게 보이는 모습")).getByText("캠프장에 언제 도착하나요?")).toBeInTheDocument();
+    cleanup();
+
+    const retreat = await createEvent(localSpace.spaceId, {
+      name: "겨울 수련회",
+      startDate: "2027-02-25",
+      endDate: "2027-02-27",
+      eventType: "RETREAT",
+    });
+    renderSetup(retreat.eventId);
+    fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
+    expect(within(await screen.findByLabelText("참가자에게 보이는 모습")).getByText("수련회장에 언제 도착하나요?")).toBeInTheDocument();
+    expect(screen.getByText(/'수련회장에서 숙박하지 않아요' 체크를 보여요/)).toBeInTheDocument();
+  });
+
   it("rewords and moves base questions and turns 또래 off", async () => {
     await login({ userId: localUsers[0].userId });
     renderSetup();
