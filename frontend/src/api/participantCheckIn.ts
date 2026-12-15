@@ -50,3 +50,36 @@ function parse(value: unknown): ParticipantCheckIn {
 function unexpected(): ApiError {
   return new ApiError({ status: 200, code: "UNEXPECTED" });
 }
+
+/**
+ * A Kakao family's one arrival QR (DEC-135, `GET /participant/check-in/family`): the session's own, so it
+ * sends no `participantId`. `members` are the family's people by id, oldest first; the names come from
+ * `home.family`. 404 means no family value (no Kakao link, or no QR secret on the server).
+ */
+export type FamilyCheckIn = {
+  status: ParticipantCheckInStatus;
+  code: string | null;
+  members: { participantId: string; checkedIn: boolean; checkedInAt: string | null }[];
+};
+
+export function getFamilyCheckIn(signal?: AbortSignal): Promise<FamilyCheckIn> {
+  return apiRequest<unknown>("/api/v1/participant/check-in/family", { signal }).then(parseFamily);
+}
+
+function parseFamily(value: unknown): FamilyCheckIn {
+  const base = parse(value);
+  const record = value as Record<string, unknown>;
+  if (!Array.isArray(record.members)) throw unexpected();
+  const members = record.members.map((member: unknown) => {
+    if (typeof member !== "object" || member === null) throw unexpected();
+    const item = member as Record<string, unknown>;
+    if (typeof item.participantId !== "string") throw unexpected();
+    const checkedIn = item.checkedIn === true;
+    return {
+      participantId: item.participantId,
+      checkedIn,
+      checkedInAt: checkedIn && typeof item.checkedInAt === "string" ? item.checkedInAt : null,
+    };
+  });
+  return { status: base.status, code: base.code, members };
+}

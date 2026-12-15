@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { RosterItem } from "../api/checkIns";
 import { NO_GROUP, pendingFor, type GroupStat } from "./fieldGroupStats";
-import { FieldRosterRow } from "./FieldRosterRow";
+import { Button } from "./Button";
+import { FieldRosterRow, type RowPick } from "./FieldRosterRow";
 import { participantLabel } from "./participantLabel";
 import type { PendingRequest } from "./useCheckInQueue";
 
@@ -23,8 +24,11 @@ export function FieldGroups({
   selectedId,
   onSelect,
   mode,
+  pick,
 }: {
   stats: GroupStat[];
+  /** 여러 명 (DEC-135): rows as check boxes, and "조 전체" in an open group. */
+  pick?: { of: (item: RosterItem) => RowPick; onMany: (items: RosterItem[]) => void };
   /** 떠남 (#964): the rows' buttons record departures. */
   mode?: import("./fieldState").DeskMode;
   pendingByTarget: Map<string, PendingRequest>;
@@ -94,6 +98,19 @@ export function FieldGroups({
               </button>
               {expanded ? (
                 <ul className="event-field__list field-groups__members" id={panelId} aria-label={`${group.name} 조원`}>
+                  {pick ? (
+                    <li className="field-groups__pick-all">
+                      <Button
+                        type="button"
+                        variant="tertiary"
+                        size={32}
+                        aria-label={`${group.name} 조 전체 선택`}
+                        onClick={() => pick.onMany(group.members.map(({ item }) => item))}
+                      >
+                        조 전체
+                      </Button>
+                    </li>
+                  ) : null}
                   {group.members.map(({ item, leader, deputy }) => {
                     const request = pendingFor(item, pendingByTarget);
                     return (
@@ -106,9 +123,10 @@ export function FieldGroups({
                         onCheckIn={() => onCheckIn(item)}
                         onCancel={() => onCancel(item)}
                         onRetry={() => request && onRetry(request)}
-                        selected={onSelect ? selectedId === item.participantId : undefined}
-                        onSelect={onSelect ? () => onSelect(item) : undefined}
+                        selected={onSelect && !pick ? selectedId === item.participantId : undefined}
+                        onSelect={onSelect && !pick ? () => onSelect(item) : undefined}
                         mode={mode}
+                        pick={pick?.of(item)}
                       />
                     );
                   })}

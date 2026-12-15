@@ -1033,3 +1033,97 @@ button.event-field__row-main {
   margin-top: 0;
   border-bottom: 0;
 }
+
+/* 여러 명 (DEC-135): 선택 sits after 도착 · 떠남 in the same tab shape; picked rows and the bar below. */
+.event-field__view-end {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+}
+
+.event-field__select {
+  border-bottom-width: 2px;
+}
+
+.event-field__row-main.event-field__pick {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.event-field__pick-box {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--color-border-selected);
+}
+
+.event-field__pick-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.event-field__row--pick:has(.event-field__pick-box:disabled) .event-field__row-main {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.event-field__pick-bar {
+  position: sticky;
+  bottom: var(--operator-bottom-nav-space, 0px);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border-default);
+  background: var(--color-bg-canvas);
+}
+
+.event-field__pick-count {
+  margin-right: auto;
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+}
+
+.field-groups__pick-all {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 0;
+}
+
+/* Family QR result (DEC-135): one line per person under the count. */
+.event-field__scan-family {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-field__scan-family-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px 8px;
+}
+
+.event-field__scan-family-name {
+  color: var(--color-text-primary);
+  font: var(--scene-heading-m);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.event-field__scan-family-meta {
+  flex-basis: 100%;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}

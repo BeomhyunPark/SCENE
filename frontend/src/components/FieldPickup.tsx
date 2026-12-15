@@ -73,11 +73,36 @@ export function PickupDialog({
   onClose: () => void;
   onConfirm: (pickedUpBy: string) => void;
 }) {
+  return <AskPickup title={`${participantLabel(item)} 님 떠남`} onClose={onClose} onConfirm={onConfirm} />;
+}
+
+/** "n명 떠남" on 성경학교·캠프 (DEC-135): one 데려간 사람 for everyone picked. */
+export function BatchPickupDialog({
+  count,
+  onClose,
+  onConfirm,
+}: {
+  count: number;
+  onClose: () => void;
+  onConfirm: (pickedUpBy: string) => void;
+}) {
+  return <AskPickup title={`${count.toLocaleString("ko-KR")}명 떠남`} onClose={onClose} onConfirm={onConfirm} />;
+}
+
+function AskPickup({
+  title,
+  onClose,
+  onConfirm,
+}: {
+  title: string;
+  onClose: () => void;
+  onConfirm: (pickedUpBy: string) => void;
+}) {
   const [value, setValue] = useState("");
   const confirm = () => onConfirm(value.trim());
   return (
     <ConfirmDialog
-      title={`${participantLabel(item)} 님 떠남`}
+      title={title}
       onClose={onClose}
       dismiss="돌아가기"
       touch

@@ -39,6 +39,15 @@ public class DepartureController {
     return departures.cancel(actor(), eventId, departureId, idempotencyKey, body);
   }
 
+  /** Several people at once (DEC-135): a family QR or the desk's selection. */
+  @PostMapping(BASE + "/departures/batch")
+  BatchResult<DepartureResult> batch(
+      @PathVariable UUID eventId,
+      @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
+      @RequestBody(required = false) JsonNode body) {
+    return departures.departBatch(actor(), eventId, idempotencyKey, body);
+  }
+
   private static UUID actor() {
     return OperatorPrincipal.require(SecurityContextHolder.getContext().getAuthentication())
         .userId();

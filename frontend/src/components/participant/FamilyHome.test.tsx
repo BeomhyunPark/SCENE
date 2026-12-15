@@ -1,9 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../../App";
 import { localEvent } from "../../mocks/fixtures/seed";
+import { problem } from "../../mocks/problem";
 import { server } from "../../mocks/server";
 import { EMPTY_NOTICES, homeBody, ROOMS_NOT_PUBLISHED, SCHEDULE_NOT_PUBLISHED, UPDATES } from "../../mocks/participantHomeTestHandlers";
 
@@ -24,6 +25,17 @@ function personal(seen: string[]) {
     http.get("/api/v1/participant/check-in", ({ request }) => {
       const member = record(request);
       return HttpResponse.json({ status: "AVAILABLE", code: member === SECOND ? "CODE-SECOND" : "CODE-FIRST", checkedIn: false, checkedInAt: null });
+    }),
+    http.get("/api/v1/participant/check-in/family", ({ request }) => {
+      seen.push(`${new URL(request.url).pathname} ${new URL(request.url).searchParams.get("participantId") ?? ""}`);
+      return HttpResponse.json({
+        status: "AVAILABLE",
+        code: "SCENE-CF1.family",
+        members: [
+          { participantId: FIRST, checkedIn: true, checkedInAt: "2027-07-20T00:12:00Z" },
+          { participantId: SECOND, checkedIn: false, checkedInAt: null },
+        ],
+      });
     }),
     http.get("/api/v1/participant/group", ({ request }) => {
       const member = record(request);
@@ -88,14 +100,40 @@ describe("a guardian's children together (DEC-130 §5)", () => {
     expect(screen.getAllByRole("heading", { name: "행사" })).toHaveLength(1);
     expect(screen.getByText("김첫째, 김둘째님, 참가 신청이 됐어요.")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { name: "최신 공지" })).toHaveLength(1);
-    expect(within(first).getByRole("heading", { name: "도착 QR" })).toBeInTheDocument();
-    expect(within(second).getByRole("heading", { name: "도착 QR" })).toBeInTheDocument();
     expect(await within(first).findByText("1조")).toBeInTheDocument();
     expect(await within(second).findByText("2조")).toBeInTheDocument();
-    // The signed-in child's reads are as before; only the other child's carry the id.
+    expect(seen).toContain(`/api/v1/participant/group ${SECOND}`);
+  });
+
+  it("shows one family QR with each child's arrival, and a child's own QR on demand (DEC-135)", async () => {
+    const seen: string[] = [];
+    server.use(home(TWO), ...personal(seen));
+    openApp();
+    expect(await screen.findByRole("img", { name: "가족 도착 QR" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "도착 QR" })).toHaveLength(1);
+    expect(within(screen.getByRole("region", { name: "김첫째" })).queryByRole("heading", { name: "도착 QR" })).not.toBeInTheDocument();
+    const lines = screen.getByRole("list", { name: "아이별 도착" });
+    expect(within(lines).getByText(/도착 확인됨/)).toBeInTheDocument();
+    // The family value is the session's own: no participantId; no child QR is read until asked.
+    expect(seen).toContain("/api/v1/participant/check-in/family ");
+    expect(seen.filter((line) => line.startsWith("/api/v1/participant/check-in "))).toHaveLength(0);
+    fireEvent.click(within(lines).getByRole("button", { name: "김둘째 QR" }));
+    expect(await within(lines).findByRole("img", { name: "도착 QR" })).toBeInTheDocument();
+    expect(seen).toContain(`/api/v1/participant/check-in ${SECOND}`);
+    expect(within(lines).getByRole("button", { name: "김둘째 QR" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("falls back to each child's own QR when there is no family value", async () => {
+    const seen: string[] = [];
+    server.use(
+      http.get("/api/v1/participant/check-in/family", () => problem(404, "RESOURCE_NOT_FOUND")),
+      home(TWO),
+      ...personal(seen),
+    );
+    openApp();
+    await waitFor(() => expect(screen.getAllByRole("img", { name: "도착 QR" })).toHaveLength(2));
     expect(seen).toContain("/api/v1/participant/check-in ");
     expect(seen).toContain(`/api/v1/participant/check-in ${SECOND}`);
-    expect(seen).toContain(`/api/v1/participant/group ${SECOND}`);
     expect(seen).not.toContain(`/api/v1/participant/check-in ${FIRST}`);
   });
 
@@ -128,6 +166,7 @@ describe("a guardian's children together (DEC-130 §5)", () => {
     expect(await screen.findByText("1조")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "김첫째" })).not.toBeInTheDocument();
     expect(screen.getAllByRole("heading", { name: "도착 QR" })).toHaveLength(1);
+    expect(seen).not.toContain("/api/v1/participant/check-in/family ");
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((line) => line.endsWith(" "))).toBe(true);
   });

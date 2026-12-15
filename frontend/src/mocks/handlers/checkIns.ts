@@ -3,7 +3,9 @@ import {
   cancel,
   cancelDeparture,
   checkIn,
+  checkInBatch,
   depart,
+  departBatch,
   readRoster,
   readSummary,
   type CheckInFailure,
@@ -31,6 +33,24 @@ export const checkInHandlers = [
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     const key = request.headers.get("Idempotency-Key");
     return reply(withResultRoom(String(params.eventId), checkIn(String(params.eventId), operator.userId, key, await readJson(request))));
+  }),
+  // DEC-135: a family QR or the desk's selection, one result per person.
+  http.post("/api/v1/operator/events/:eventId/check-ins/batch", async ({ params, request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const key = request.headers.get("Idempotency-Key");
+    const eventId = String(params.eventId);
+    const result = checkInBatch(eventId, operator.userId, key, await readJson(request));
+    if (isFailure(result) || !("items" in result)) return reply(result);
+    return reply({ items: (result.items as object[]).map((item) => withResultRoom(eventId, item)) });
+  }),
+  http.post("/api/v1/operator/events/:eventId/departures/batch", async ({ params, request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const key = request.headers.get("Idempotency-Key");
+    return reply(departBatch(String(params.eventId), operator.userId, key, await readJson(request)));
   }),
   http.post("/api/v1/operator/events/:eventId/check-ins/:checkInId/cancel", async ({ params, request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");

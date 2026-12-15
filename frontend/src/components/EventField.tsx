@@ -14,6 +14,8 @@ import {
   listAllCheckInRoster,
   listCheckInRoster,
   ROSTER_QUERY_MAX,
+  type BatchCheckInResult,
+  type BatchDepartureResult,
   type CancelResult,
   type CheckInResult,
   type CheckInSummary,
@@ -39,7 +41,7 @@ import { buildGroupStats, pendingFor, publishedGroupNames } from "./fieldGroupSt
 import { FieldGroups } from "./FieldGroups";
 import { deskRoomText, roomNoticeSuffix } from "../api/deskRoom";
 import { checkInRecord, departureWhen } from "./fieldCheckInRecord";
-import { PickupDialog } from "./FieldPickup";
+import { BatchPickupDialog, PickupDialog } from "./FieldPickup";
 import { FieldRosterRow, RowAction, StatusChip } from "./FieldRosterRow";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt, readAtLabel } from "./eventFormat";
@@ -119,6 +121,11 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [picking, setPicking] = useState<RosterItem | null>(null);
   const pickup = asksPickup(event.eventType);
   const [scanning, setScanning] = useState(false);
+  /** 여러 명 (DEC-135): the roster's select mode and the people picked in it, by id. */
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Map<string, RosterItem>>(new Map());
+  const [pickingMany, setPickingMany] = useState(false);
+  const [batchBusy, setBatchBusy] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const wide = useWideField();
@@ -271,6 +278,57 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     });
   }
 
+  function togglePick(item: RosterItem) {
+    setPicked((current) => {
+      const next = new Map(current);
+      if (next.has(item.participantId)) next.delete(item.participantId);
+      else next.set(item.participantId, item);
+      return next;
+    });
+  }
+
+  /** "조 전체"·"모두": picks every pickable person given, or drops them all when all are picked already. */
+  function pickMany(list: RosterItem[]) {
+    const candidates = list.filter((item) => pickable(item, mode));
+    setPicked((current) => {
+      const next = new Map(current);
+      const all = candidates.length > 0 && candidates.every((item) => next.has(item.participantId));
+      for (const item of candidates) {
+        if (all) next.delete(item.participantId);
+        else next.set(item.participantId, item);
+      }
+      return next;
+    });
+  }
+
+  function closeSelect() {
+    setSelecting(false);
+    setPicked(new Map());
+  }
+
+  /** "n명 도착"·"n명 떠남" (DEC-135): one request for everyone picked; 성경학교·캠프 떠남 asks 데려간 사람 once. */
+  function recordPicked(pickedUpBy?: string) {
+    const people = [...picked.values()];
+    if (people.length === 0) return;
+    if (mode === "departure" && pickup && pickedUpBy === undefined) {
+      setPickingMany(true);
+      return;
+    }
+    const participantIds = people.map((item) => item.participantId);
+    const names = people.map(participantLabel);
+    const action: CheckInAction =
+      mode === "departure"
+        ? { kind: "depart-batch", mode: "MANUAL", participantIds, names, pickedUpBy: pickedUpBy || undefined }
+        : { kind: "check-in-batch", mode: "MANUAL", participantIds, names };
+    setNotice(null);
+    setBatchBusy(true);
+    void queue.submit(action).then((delivery) => {
+      setBatchBusy(false);
+      if (delivery.kind === "done") closeSelect();
+      report(action, delivery);
+    });
+  }
+
   function retry(request: PendingRequest) {
     setNotice(null);
     void queue.retry(request.target)?.then((delivery) => report(request.action, delivery));
@@ -281,7 +339,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const { refreshNow, refreshing } = useFieldRefresh({
     online: queue.online,
     paused: queue.pending.some((request) => request.phase === "sending"),
-    rosterHeld: searchFocused || cancelling !== null || picking !== null || scanOpen,
+    rosterHeld: searchFocused || cancelling !== null || picking !== null || pickingMany || scanOpen,
     readSummary: () => pollQuery(summary),
     readRoster: () => {
       if (groupsReadable) return pollQuery(rosterAll);
@@ -307,6 +365,18 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     : null;
   const selectedRequest = selected ? pendingFor(selected, pendingByTarget) : undefined;
   const selectItem = wide ? (item: RosterItem) => setSelectedId(item.participantId) : undefined;
+
+  const selectOn = selecting && mayWrite && !blocked;
+  const selectPick = selectOn
+    ? {
+        of: (item: RosterItem) => ({
+          checked: picked.has(item.participantId),
+          disabled: !pickable(item, mode),
+          onToggle: () => togglePick(item),
+        }),
+        onMany: pickMany,
+      }
+    : undefined;
 
   const scanner = scanOpen ? (
     <FieldScan
@@ -389,6 +459,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               </button>
             ))}
           </div>
+          <div className="event-field__view-end">
           {/* 도착 · 떠남 (#964): no Figma frame; the same view-tab shape. */}
           <div className="event-field__views" role="group" aria-label="체크">
             {(
@@ -407,11 +478,24 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   setMode(value);
                   setFilter("all");
                   setNotice(null);
+                  setPicked(new Map());
                 }}
               >
                 {label}
               </button>
             ))}
+          </div>
+          {/* 여러 명 (DEC-135): no Figma frame; the same view-tab shape, alone. */}
+          {mayWrite && !blocked ? (
+            <button
+              type="button"
+              className="event-field__view event-field__select scene-press scene-press--quiet"
+              aria-pressed={selecting}
+              onClick={() => (selecting ? closeSelect() : setSelecting(true))}
+            >
+              선택
+            </button>
+          ) : null}
           </div>
         </div>
 
@@ -539,6 +623,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 onRetry={retry}
                 selectedId={selected?.participantId ?? null}
                 onSelect={selectItem}
+                pick={selectPick}
               />
             ) : (
               <>
@@ -566,9 +651,10 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                           onCheckIn={() => checkIn(item)}
                           onCancel={() => setCancelling(item)}
                           onRetry={() => request && retry(request)}
-                          selected={wide ? selected?.participantId === item.participantId : undefined}
-                          onSelect={selectItem ? () => selectItem(item) : undefined}
+                          selected={wide && !selectPick ? selected?.participantId === item.participantId : undefined}
+                          onSelect={selectItem && !selectPick ? () => selectItem(item) : undefined}
                           mode={mode}
+                          pick={selectPick ? selectPick.of(item) : undefined}
                         />
                       );
                     })}
@@ -579,6 +665,32 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 ) : null}
               </>
             )}
+
+            {selectOn ? (
+              <div className="event-field__pick-bar" role="group" aria-label="여러 명 기록">
+                <span className="event-field__pick-count" aria-live="polite">
+                  {picked.size.toLocaleString("ko-KR")}명
+                </span>
+                {view === "all" ? (
+                  <Button type="button" variant="tertiary" size={40} onClick={() => pickMany(items)}>
+                    모두
+                  </Button>
+                ) : null}
+                <Button type="button" variant="secondary" size={40} onClick={closeSelect}>
+                  닫기
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size={40}
+                  disabled={picked.size === 0}
+                  loading={batchBusy}
+                  onClick={() => recordPicked()}
+                >
+                  {`${picked.size.toLocaleString("ko-KR")}명 ${mode === "departure" ? "떠남" : "도착"}`}
+                </Button>
+              </div>
+            ) : null}
           </div>
 
           {wide ? (
@@ -611,6 +723,16 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             if (!cancelBusy) setCancelling(null);
           }}
           onConfirm={(reason) => cancel(cancelling, reason)}
+        />
+      ) : null}
+      {pickingMany ? (
+        <BatchPickupDialog
+          count={picked.size}
+          onClose={() => setPickingMany(false)}
+          onConfirm={(pickedUpBy) => {
+            setPickingMany(false);
+            recordPicked(pickedUpBy);
+          }}
         />
       ) : null}
       {picking ? (
@@ -967,10 +1089,24 @@ function dateBlockCopy(block: string, startDate: unknown): string {
 }
 
 function actionName(action: CheckInAction): string {
+  if (action.kind === "check-in-batch" || action.kind === "depart-batch") return "";
   return "mode" in action && action.mode === "QR" ? "" : action.name;
 }
 
+/** Who can be picked in the select mode (DEC-135): 도착 takes the people not in yet, 떠남 the people in and not left. */
+function pickable(item: RosterItem, mode: DeskMode): boolean {
+  const arrived = item.checkIn?.status === "CHECKED_IN";
+  if (mode === "arrival") return !arrived;
+  return arrived && item.departure?.status !== "DEPARTED";
+}
+
 function actionLabel(action: CheckInAction): string {
+  if (action.kind === "check-in-batch") {
+    return action.mode === "QR" ? "가족 QR 체크인" : `${action.names.length.toLocaleString("ko-KR")}명 도착`;
+  }
+  if (action.kind === "depart-batch") {
+    return action.mode === "QR" ? "가족 QR 떠남" : `${action.names.length.toLocaleString("ko-KR")}명 떠남`;
+  }
   if (action.kind === "cancel") return `${action.name} 님 체크인 취소`;
   if (action.kind === "cancel-departure") return `${action.name} 님 떠남 취소`;
   if (action.kind === "depart") return action.mode === "QR" ? "QR 스캔 떠남" : `${action.name} 님 떠남`;
@@ -1003,7 +1139,26 @@ function deliveryNotice(action: CheckInAction, delivery: Exclude<ActionDelivery,
       : { tone: "success", text: `${action.name} 님의 떠남을 취소했어요.` };
   }
   if (action.kind === "depart") return departureNotice(delivery.value as DepartureResult);
+  if (action.kind === "check-in-batch" || action.kind === "depart-batch") {
+    return batchNotice(delivery.value as BatchCheckInResult | BatchDepartureResult, action.kind === "depart-batch");
+  }
   return checkInNotice(delivery.value as CheckInResult);
+}
+
+/** 여러 명 (DEC-135): the counts only, "도착 3 · 이미 1 · 신청 취소 1". */
+function batchNotice(result: BatchCheckInResult | BatchDepartureResult, departure: boolean): Notice {
+  const words: Record<string, string> = departure
+    ? { DEPARTED: "떠남", ALREADY_DEPARTED: "이미", NOT_CHECKED_IN: "도착 전", APPLICATION_NOT_SUBMITTED: "신청 취소" }
+    : { CHECKED_IN: "도착", ALREADY_CHECKED_IN: "이미", APPLICATION_NOT_SUBMITTED: "신청 취소" };
+  const counts = new Map<string, number>();
+  for (const item of result.items) counts.set(item.result, (counts.get(item.result) ?? 0) + 1);
+  const parts = Object.entries(words).flatMap(([result, word]) => {
+    const count = counts.get(result) ?? 0;
+    return count > 0 ? [`${word} ${count.toLocaleString("ko-KR")}`] : [];
+  });
+  const done = departure ? "DEPARTED" : "CHECKED_IN";
+  const clean = result.items.length > 0 && result.items.every((item) => item.result === done);
+  return { tone: clean ? "success" : "info", text: parts.join(" · ") || "0명" };
 }
 
 function reconnectNotice(settled: Settled[]): Notice {

@@ -1,5 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { isCheckInQr, type CheckInResult, type DepartureResult } from "../api/checkIns";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import {
+  isCheckInQr,
+  isFamilyQr,
+  type BatchCheckInItem,
+  type BatchCheckInResult,
+  type BatchDepartureItem,
+  type BatchDepartureResult,
+  type CheckInResult,
+  type DepartureResult,
+} from "../api/checkIns";
 import { deskRoomText } from "../api/deskRoom";
 import { isApiError } from "../api/errors";
 import { Button } from "./Button";
@@ -26,6 +35,8 @@ const SUCCESS_VIBRATE_MS = 60;
 type Outcome =
   | { kind: "checked-in"; result: CheckInResult; already?: boolean }
   | { kind: "departed"; result: DepartureResult; already?: boolean }
+  /** DEC-135: a family QR, one line per person; it waits for "다음 스캔" so the names can be matched. */
+  | { kind: "family"; mode: DeskMode; items: (BatchCheckInItem | BatchDepartureItem)[] }
   | { kind: "offline"; code: string; pickedUpBy?: string }
   | { kind: "not-scene" | "not-event" | "withdrawn" | "not-arrived" | "forbidden" | "unconfirmed" | "failed" };
 
@@ -96,6 +107,14 @@ export function FieldScan({
   /** Puts an answer for `code` on screen, unless "다음 스캔" or another read came since (`shown`). */
   function show(delivery: ActionDelivery, code: string, shown: number, sentPickup?: string) {
     if (!mounted.current || shown !== round.current) return;
+    if (delivery.kind === "done" && isFamilyQr(code)) {
+      const items = (delivery.value as BatchCheckInResult | BatchDepartureResult).items;
+      last.current = { code, until: Date.now() + SUCCESS_REPEAT_MS };
+      navigator.vibrate?.(SUCCESS_VIBRATE_MS);
+      if (mode === "departure" && items.some((item) => item.result === "DEPARTED")) setPickedUpBy("");
+      setOutcome({ kind: "family", mode, items });
+      return;
+    }
     if (delivery.kind === "done" && mode === "departure") {
       const result = delivery.value as DepartureResult;
       last.current = { code, until: Date.now() + SUCCESS_REPEAT_MS, participantId: result.participant.participantId };
@@ -270,6 +289,9 @@ function ScanOutcome({
   useEffect(() => {
     box.current?.querySelector<HTMLButtonElement>(".event-field__scan-next")?.focus();
   }, []);
+  if (outcome.kind === "family") {
+    return <FamilyOutcome outcome={outcome} groupOf={groupOf} onNext={onNext} box={box} />;
+  }
   const person = outcome.kind === "checked-in" ? outcome.result : null;
   const leaver = outcome.kind === "departed" ? outcome.result : null;
   const copy = outcomeCopy(outcome);
@@ -310,6 +332,70 @@ function ScanOutcome({
         </>
       ) : null}
       {copy.detail ? <p className="event-field__scan-detail">{sentenceLines(copy.detail)}</p> : null}
+      <Button type="button" variant="primary" size={48} className="event-field__scan-next" onClick={onNext}>
+        다음 스캔
+      </Button>
+    </div>
+  );
+}
+
+/** What each family member's line says after its name (DEC-135); a fresh record says nothing more. */
+const FAMILY_TAGS: Record<string, string> = {
+  ALREADY_CHECKED_IN: "이미 체크인됨",
+  ALREADY_DEPARTED: "이미 떠남",
+  APPLICATION_NOT_SUBMITTED: "신청 취소됨",
+  NOT_CHECKED_IN: "도착 전",
+};
+
+function FamilyOutcome({
+  outcome,
+  groupOf,
+  onNext,
+  box,
+}: {
+  outcome: Extract<Outcome, { kind: "family" }>;
+  groupOf?: (participantId: string) => string | null;
+  onNext: () => void;
+  box: RefObject<HTMLDivElement | null>;
+}) {
+  const departure = outcome.mode === "departure";
+  const ok = new Set(departure ? ["DEPARTED", "ALREADY_DEPARTED"] : ["CHECKED_IN", "ALREADY_CHECKED_IN"]);
+  const count = outcome.items.filter((item) => ok.has(item.result)).length;
+  const tone = count > 0 ? "success" : "error";
+  const label =
+    count > 0
+      ? `${departure ? "떠남 기록됨" : "체크인됨"} ${count.toLocaleString("ko-KR")}명`
+      : departure
+        ? "떠남을 기록할 사람이 없어요"
+        : "체크인할 사람이 없어요";
+  const pickedUpBy = departure
+    ? outcome.items.map((item) => ("departure" in item ? item.departure?.pickedUpBy : null)).find(Boolean)
+    : null;
+  return (
+    <div ref={box} className={`event-field__scan-result event-field__scan-result--${tone}`} role={tone === "error" ? "alert" : "status"}>
+      <p className="event-field__scan-label">{label}</p>
+      {pickedUpBy ? (
+        <p className="event-field__scan-group">
+          <span className="event-field__scan-group-label">데려간 사람</span> {pickedUpBy}
+        </p>
+      ) : null}
+      <ul className="event-field__scan-family" aria-label="가족">
+        {outcome.items.map((item) => {
+          const group = groupOf ? (groupOf(item.participant.participantId) ?? "없음") : null;
+          const stay = "room" in item ? item : null;
+          const room = stay ? deskRoomText(stay.room, stay.lodging) : null;
+          const meta = [group ? `조 ${group}` : "", room ? (stay?.room ? `방 ${room}` : room) : ""].filter(Boolean).join(" · ");
+          const tag = FAMILY_TAGS[item.result];
+          return (
+            <li key={item.participant.participantId} className="event-field__scan-family-item">
+              <span className="event-field__scan-family-name">{participantLabel(item.participant)}</span>
+              {tag ? <span className="event-field__scan-already">{tag}</span> : null}
+              {meta ? <span className="event-field__scan-family-meta">{meta}</span> : null}
+            </li>
+          );
+        })}
+      </ul>
+      {count > 0 ? <p className="event-field__scan-detail">또래와 이름이 맞는지 확인해 주세요.</p> : null}
       <Button type="button" variant="primary" size={48} className="event-field__scan-next" onClick={onNext}>
         다음 스캔
       </Button>
@@ -366,6 +452,8 @@ function outcomeCopy(outcome: Outcome): { tone: "success" | "info" | "error"; la
       };
     case "failed":
       return { tone: "error", label: "처리하지 못했어요", detail: "잠시 후 같은 QR을 다시 스캔해 주세요." };
+    case "family":
+      return { tone: "success", label: "" };
   }
 }
 
@@ -394,7 +482,7 @@ function cameraCopy(reason: CameraFailure): { title: string; detail: string } {
 
 function failureKind(
   error: unknown,
-): Exclude<Outcome["kind"], "checked-in" | "departed" | "not-scene" | "unconfirmed" | "offline"> {
+): Exclude<Outcome["kind"], "checked-in" | "departed" | "family" | "not-scene" | "unconfirmed" | "offline"> {
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "not-event";
   if (isApiError(error, "INVALID_STATE_TRANSITION") && error.extensions.reason === "APPLICATION_NOT_SUBMITTED") {
     return "withdrawn";
@@ -405,5 +493,11 @@ function failureKind(
 }
 
 function scanAction(mode: DeskMode, code: string, pickedUpBy?: string): CheckInAction {
+  // A family QR (DEC-135) goes to the batch routes; one person's QR exactly as before.
+  if (isFamilyQr(code)) {
+    return mode === "departure"
+      ? { kind: "depart-batch", mode: "QR", code, pickedUpBy }
+      : { kind: "check-in-batch", mode: "QR", code };
+  }
   return mode === "departure" ? { kind: "depart", mode: "QR", code, pickedUpBy } : { kind: "check-in", mode: "QR", code };
 }

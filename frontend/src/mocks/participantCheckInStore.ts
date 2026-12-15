@@ -1,4 +1,5 @@
-import { checkInCodeFor, readRoster } from "./checkInStore";
+import { checkInCodeFor, familyCodeFor, readRoster } from "./checkInStore";
+import { kakaoFamily, kakaoOf } from "./participantStore";
 import { localUsers } from "./fixtures/seed";
 import { eventById } from "./operatorStore";
 
@@ -41,4 +42,27 @@ function rosterRow(eventId: string, participantId: string) {
     if ("items" in page) return page.items.find((item) => item.participantId === participantId) ?? null;
   }
   return null;
+}
+
+/** `GET /participant/check-in/family` (DEC-135): the session's family value and each member's arrival. */
+export async function readFamilyCheckIn(
+  eventId: string,
+  anchorId: string,
+): Promise<
+  | { status: "AVAILABLE" | "ENDED" | "NOT_ELIGIBLE"; code: string | null; members: { participantId: string; checkedIn: boolean; checkedInAt: string | null }[] }
+  | { failure: { status: number; code: string } }
+> {
+  const event = eventById(eventId);
+  const kakao = kakaoOf(eventId, anchorId);
+  if (!event || !kakao) return { failure: { status: 404, code: "RESOURCE_NOT_FOUND" } };
+  const members = kakaoFamily(eventId, kakao).map((participantId) => {
+    const row = rosterRow(eventId, participantId);
+    const checkedIn = row?.checkIn?.status === "CHECKED_IN";
+    return { participantId, checkedIn, checkedInAt: checkedIn ? row!.checkIn!.checkedInAt : null };
+  });
+  const lifecycle = String(event.lifecycleStatus);
+  if (lifecycle === "ENDED" || lifecycle === "ARCHIVED") return { status: "ENDED", code: null, members };
+  if (members.length === 0) return { status: "NOT_ELIGIBLE", code: null, members };
+  if (!hasSecret) return { failure: { status: 404, code: "RESOURCE_NOT_FOUND" } };
+  return { status: "AVAILABLE", code: familyCodeFor(eventId, anchorId, kakao), members };
 }
