@@ -13,6 +13,14 @@ public interface ParticipantSessionQueryMapper {
       @Param("now") Instant now,
       @Param("daysAfterEnd") int daysAfterEnd);
 
+  java.util.List<app.scene.event.participant.KakaoEvent> findKakaoEvents(
+      @Param("kakaoUserId") String kakaoUserId,
+      @Param("now") Instant now,
+      @Param("daysAfterEnd") int daysAfterEnd);
+
+  java.time.LocalDate findEventEndDate(
+      @Param("spaceId") java.util.UUID spaceId, @Param("eventId") java.util.UUID eventId);
+
   boolean isWithinSessionWindow(
       @Param("spaceId") java.util.UUID spaceId,
       @Param("eventId") java.util.UUID eventId,
