@@ -106,6 +106,8 @@ class SecurityConfiguration {
                 .permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/participant/check-in")
                 .permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/participant/check-in/family")
+                .permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/participant/group")
                 .permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/participant/group/members/*")

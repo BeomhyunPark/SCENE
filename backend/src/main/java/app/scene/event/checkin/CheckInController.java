@@ -71,6 +71,15 @@ public class CheckInController {
     return checkIns.cancel(actor(), eventId, checkInId, idempotencyKey, body);
   }
 
+  /** Several people at once (DEC-135): a family QR or the desk's selection. */
+  @PostMapping(BASE + "/check-ins/batch")
+  BatchResult<CheckInResult> batch(
+      @PathVariable UUID eventId,
+      @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
+      @RequestBody(required = false) JsonNode body) {
+    return checkIns.checkInBatch(actor(), eventId, idempotencyKey, body);
+  }
+
   private static UUID actor() {
     return OperatorPrincipal.require(SecurityContextHolder.getContext().getAuthentication())
         .userId();

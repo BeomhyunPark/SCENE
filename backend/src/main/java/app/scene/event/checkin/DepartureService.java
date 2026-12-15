@@ -8,7 +8,9 @@ import app.scene.common.permission.Permission;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventRepository;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -71,6 +73,62 @@ public class DepartureService {
     checkIns.requireWritable(events.getForUpdate(spaceId, eventId));
 
     CheckInTarget target = checkIns.target(spaceId, eventId, request);
+    DepartureResult result =
+        leave(spaceId, eventId, actorId, target, request.method(), pickedUpBy, key);
+    if (CheckInService.NOT_SUBMITTED.equals(result.result())
+        || NOT_CHECKED_IN.equals(result.result())) {
+      throw new SceneException(
+          ErrorCode.INVALID_STATE_TRANSITION, Map.of("reason", result.result()));
+    }
+    return result;
+  }
+
+  /**
+   * Several people at once (DEC-135, #1242), like {@link CheckInService#checkInBatch}: one family
+   * QR or the desk's selection, one {@code pickedUpBy} for all, each person under its own derived
+   * key. A person who cannot leave is a result ({@code APPLICATION_NOT_SUBMITTED} or {@code
+   * NOT_CHECKED_IN}, no {@code departure}), not an error.
+   */
+  @Transactional
+  public BatchResult<DepartureResult> departBatch(
+      UUID actorId, UUID eventId, String idempotencyKey, JsonNode body) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    if (!checkIns.allows(opened, actorId, Permission.CHECKIN_WRITE)) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    String key = CheckInService.requiredKey(idempotencyKey);
+    CheckInService.BatchRequest request = CheckInService.batchRequest(body);
+    String pickedUpBy = optionalPickedUpBy(body);
+    UUID spaceId = opened.location().spaceId();
+    checkIns.requireWritable(events.getForUpdate(spaceId, eventId));
+
+    List<DepartureResult> items = new ArrayList<>();
+    for (CheckInTarget target : checkIns.targets(spaceId, eventId, request)) {
+      items.add(
+          leave(
+              spaceId,
+              eventId,
+              actorId,
+              target,
+              request.method(),
+              pickedUpBy,
+              CheckInService.personKey(key, target.participantId())));
+    }
+    return new BatchResult<>(items);
+  }
+
+  /**
+   * One person's departure after the event checks: same key → not submitted → already → not arrived
+   * → record. A key used for another action or person is {@code 409 CONFLICT}.
+   */
+  private DepartureResult leave(
+      UUID spaceId,
+      UUID eventId,
+      UUID actorId,
+      CheckInTarget target,
+      String method,
+      String pickedUpBy,
+      String key) {
     CheckInParticipant participant =
         new CheckInParticipant(target.participantId(), target.name(), target.cohort());
     KeyedLog keyed = departures.findKeyedLog(spaceId, eventId, key).orElse(null);
@@ -83,8 +141,7 @@ public class DepartureService {
           Departure.DEPARTED, participant, current(spaceId, eventId, keyed.checkInId()));
     }
     if (!target.submitted()) {
-      throw new SceneException(
-          ErrorCode.INVALID_STATE_TRANSITION, Map.of("reason", "APPLICATION_NOT_SUBMITTED"));
+      return new DepartureResult(CheckInService.NOT_SUBMITTED, participant, null);
     }
     Departure existing =
         departures.findByParticipant(spaceId, eventId, target.participantId()).orElse(null);
@@ -97,26 +154,18 @@ public class DepartureService {
             .map(CheckIn::checkedIn)
             .orElse(false);
     if (!arrived) {
-      throw new SceneException(
-          ErrorCode.INVALID_STATE_TRANSITION, Map.of("reason", NOT_CHECKED_IN));
+      return new DepartureResult(NOT_CHECKED_IN, participant, null);
     }
     Instant now = checkIns.now();
     UUID departureId;
     if (existing == null) {
       departureId = UUID.randomUUID();
       departures.insertDeparted(
-          spaceId,
-          eventId,
-          departureId,
-          target.participantId(),
-          request.method(),
-          pickedUpBy,
-          actorId,
-          now);
+          spaceId, eventId, departureId, target.participantId(), method, pickedUpBy, actorId, now);
     } else {
       departureId = existing.departureId();
       if (!departures.markDeparted(
-          spaceId, eventId, departureId, request.method(), pickedUpBy, actorId, now)) {
+          spaceId, eventId, departureId, method, pickedUpBy, actorId, now)) {
         throw new IllegalStateException("locked departure row changed");
       }
     }
@@ -126,7 +175,7 @@ public class DepartureService {
         departureId,
         target.participantId(),
         Departure.DEPARTED,
-        request.method(),
+        method,
         pickedUpBy,
         null,
         key,
@@ -139,7 +188,7 @@ public class DepartureService {
         AuditActions.DEPARTURE_RECORDED,
         departureId,
         target.participantId(),
-        request.method(),
+        method,
         null,
         now);
     return new DepartureResult(
