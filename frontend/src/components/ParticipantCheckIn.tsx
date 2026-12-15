@@ -12,6 +12,7 @@ import { qrPath } from "./qrPath";
 import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
 import { useMemberId, withMember } from "./participant/familyContext";
+import { useOnScreen } from "./useOnScreen";
 
 /**
  * Arrival QR for the signed-in participant (#284, DEC-071). The value stays on screen if a later reload
@@ -94,18 +95,6 @@ function waiting(data: CheckInState | undefined): boolean {
   return data?.status === "AVAILABLE" && !data.checkedIn;
 }
 
-/** Whether `element` is in the viewport. Without IntersectionObserver it counts as shown. */
-function useOnScreen(element: HTMLElement | null): boolean {
-  const [shown, setShown] = useState(true);
-  useEffect(() => {
-    if (!element || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([entry]) => setShown(entry.isIntersecting));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [element]);
-  return shown;
-}
-
 function Arrived({ at }: { at: string | null }) {
   const time = at ? formatPublishedAt(at) : "";
   return (
@@ -116,13 +105,13 @@ function Arrived({ at }: { at: string | null }) {
   );
 }
 
-function QrCode({ value }: { value: string }) {
+export function QrCode({ value, label = "도착 QR" }: { value: string; label?: string }) {
   const { size, d } = qrPath(value);
   return (
     <div className="participant-checkin__qr">
       <svg
         role="img"
-        aria-label="도착 QR"
+        aria-label={label}
         viewBox={`0 0 ${size} ${size}`}
         shapeRendering="crispEdges"
         xmlns="http://www.w3.org/2000/svg"

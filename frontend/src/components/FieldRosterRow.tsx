@@ -27,8 +27,14 @@ export function FieldRosterRow({
   selected,
   onSelect,
   mode = "arrival",
+  pick,
 }: {
   item: RosterItem;
+  /**
+   * 여러 명 (DEC-135): the select mode. The card is one check box (the name does not open 신청 상세) and the
+   * row's own button gives way to it.
+   */
+  pick?: RowPick;
   /** 떠남 (#964): the row's button records or cancels a departure instead of the arrival. */
   mode?: DeskMode;
   /** Extra words on the meta line, before phone last 4 ("2조", "조장"). */
@@ -55,11 +61,12 @@ export function FieldRosterRow({
   const meta = [note, when ?? "", item.phoneLast4 ? `끝자리 ${item.phoneLast4}` : ""].filter(Boolean).join(" · ");
   const record = departureRecord(item) ?? checkInRecord(item);
   const labelId = useId();
+  const boxId = useId();
   // Spans only: on desktop this sits inside a <button>. Room (G5 #460) under the name.
   const identity = (
     <>
       {/* On desktop the name is inside the select button, so the detail panel's name opens 신청 상세 (I6). */}
-      {onSelect ? (
+      {onSelect || pick ? (
         <span className="event-field__name" id={labelId}>
           {label}
         </span>
@@ -73,6 +80,30 @@ export function FieldRosterRow({
       {record ? <span className="event-field__meta event-field__record">{record}</span> : null}
     </>
   );
+  if (pick) {
+    return (
+      <li
+        className={`event-field__row event-field__row--pick${pick.checked ? " event-field__row--picked" : ""}`}
+        aria-labelledby={labelId}
+      >
+        <label className="event-field__row-main event-field__pick" htmlFor={boxId}>
+          <input
+            id={boxId}
+            type="checkbox"
+            className="event-field__pick-box"
+            checked={pick.checked}
+            disabled={pick.disabled}
+            aria-labelledby={labelId}
+            onChange={pick.onToggle}
+          />
+          <span className="event-field__pick-text">{identity}</span>
+        </label>
+        <div className="event-field__row-side">
+          <StatusChip state={fieldState(item)} unknown={unknown} item={item} mode={mode} />
+        </div>
+      </li>
+    );
+  }
   return (
     <li
       className={selected ? "event-field__row event-field__row--selected" : "event-field__row"}
@@ -106,6 +137,9 @@ export function FieldRosterRow({
     </li>
   );
 }
+
+/** A roster row in the select mode (DEC-135). */
+export type RowPick = { checked: boolean; disabled: boolean; onToggle: () => void };
 
 /**
  * Pill chip of the participant item: a check for 도착, an empty circle for 미도착, and a quieter pill with no
@@ -246,6 +280,8 @@ export function RowAction({
 }
 
 const ACTION_WORDS = {
+  "check-in-batch": "체크인",
+  "depart-batch": "떠남",
   "check-in": "체크인",
   cancel: "체크인 취소",
   depart: "떠남",

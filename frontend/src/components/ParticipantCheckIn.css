@@ -47,3 +47,52 @@
   font: var(--scene-body-m);
   letter-spacing: 0;
 }
+
+/* DEC-135: a family's one QR and a line per child. */
+.participant-family-checkin__list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.participant-family-checkin__row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-border-default);
+}
+
+.participant-family-checkin__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.participant-family-checkin__name {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-heading-s);
+  letter-spacing: 0;
+}
+
+.participant-family-checkin__arrived {
+  color: var(--color-success-fg);
+  font: var(--scene-body-s);
+  letter-spacing: 0;
+}
+
+.participant-family-checkin__toggle {
+  margin-left: auto;
+}
+
+.participant-family-checkin__child {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}

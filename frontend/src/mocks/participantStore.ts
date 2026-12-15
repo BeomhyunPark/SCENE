@@ -384,6 +384,16 @@ export function participantFamily(): { participantId: string; name: string }[] |
   return people.map((row) => ({ participantId: row.participantId, name: row.name }));
 }
 
+/** The Kakao account of a participant of the event (DEC-135 family QR), or null. */
+export function kakaoOf(eventId: string, participantId: string): string | null {
+  return issued.find((row) => row.eventId === eventId && row.participantId === participantId)?.kakao ?? null;
+}
+
+/** Everyone of the event on this Kakao account with a current application, oldest first (DEC-135). */
+export function kakaoFamily(eventId: string, kakao: string): string[] {
+  return issued.filter((row) => row.eventId === eventId && row.kakao === kakao && !row.withdrawal).map((row) => row.participantId);
+}
+
 /** The form while it takes applications now ("한 명 더 신청하기"), else null. */
 export function participantApplyFormId(): string | null {
   const me = sessionRow();
