@@ -19,7 +19,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Reads the event history (DEC-094). Access: an event operator with an effective {@code
  * AUDIT_LOG_READ} (OWNER and MANAGER by default, not STAFF). The order is {@link
- * EventAccessGate}'s, then {@code 403 FORBIDDEN}. Not blocked by the event state, not audited.
+ * EventAccessGate}'s, then {@code 403 FORBIDDEN}. Not blocked by the event state, not audited. 입금
+ * 확인 lines ({@code FEE_CONFIRMED}, {@code FEE_UNCONFIRMED}, DEC-132) are in the {@code APPLICATION}
+ * category and only for a reader who also holds {@code FINANCE_READ}.
  */
 @Service
 public class HistoryService {
@@ -43,11 +45,13 @@ public class HistoryService {
   @Transactional(readOnly = true)
   public HistoryPage page(UUID actorId, UUID eventId, HistoryQuery query) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
-    if (!allows(opened, actorId)) {
+    if (!allows(opened, actorId, Permission.AUDIT_LOG_READ)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     UUID spaceId = opened.location().spaceId();
-    List<HistoryRow> rows = queries.findPage(new HistoryParam(spaceId, eventId, query));
+    // DEC-132: who paid is money; a reader without FINANCE_READ sees no 입금 확인 lines.
+    boolean fees = allows(opened, actorId, Permission.FINANCE_READ);
+    List<HistoryRow> rows = queries.findPage(new HistoryParam(spaceId, eventId, query, fees));
     boolean more = rows.size() > query.limit();
     List<HistoryRow> shown = more ? rows.subList(0, query.limit()) : rows;
     List<HistoryEntry> items = new ArrayList<>(shown.size());
@@ -115,17 +119,16 @@ public class HistoryService {
     return labels;
   }
 
-  private boolean allows(EventAccessGate.Opened opened, UUID actorId) {
+  private boolean allows(EventAccessGate.Opened opened, UUID actorId, Permission permission) {
     if (opened.eventRole() == null) {
       return false;
     }
     EventLocation location = opened.location();
     String effect =
         permissions
-            .findEffect(
-                location.spaceId(), location.id(), actorId, Permission.AUDIT_LOG_READ.name())
+            .findEffect(location.spaceId(), location.id(), actorId, permission.name())
             .orElse(null);
     return PermissionEvaluator.allows(
-        Permission.AUDIT_LOG_READ, opened.eventRole(), opened.authorityEnded(), effect);
+        permission, opened.eventRole(), opened.authorityEnded(), effect);
   }
 }

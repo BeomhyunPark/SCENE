@@ -13,9 +13,9 @@ final class PrivacyCleanupTables {
   /**
    * Every row of the event is deleted, children before parents so no foreign key blocks a delete.
    * These hold a person: name, phone, PIN, answers, memos, check-ins and departures, group, room
-   * and ride placement, the pairs kept apart in groups, and the published rosters that name them,
-   * survey responses, per-person logs and notifications, sessions and push subscriptions, and the
-   * roster sheet whose cells operators typed per person.
+   * and ride placement, fee payments, the pairs kept apart in groups, and the published rosters
+   * that name them, survey responses, per-person logs and notifications, sessions and push
+   * subscriptions, and the roster sheet whose cells operators typed per person.
    */
   static final List<String> CLEARED =
       List.of(
@@ -40,6 +40,8 @@ final class PrivacyCleanupTables {
           "ride_assignment_logs",
           "ride_assignments",
           "ride_publications",
+          // 회비 (DEC-132): who paid, their own amount and the operator memo.
+          "event_fee_payments",
           "event_survey_responses",
           "participant_push_subscriptions",
           "participant_sessions",
@@ -65,6 +67,8 @@ final class PrivacyCleanupTables {
           // 행사 개요(#1208): purpose, audience and budget, never a person.
           "event_overviews",
           "event_features",
+          // 회비 설정 (DEC-132): amount, 입금 안내 and deadline, never a participant.
+          "event_fee_settings",
           "event_privacy_cleanups",
           "event_retrospectives",
           "event_surveys",

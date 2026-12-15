@@ -17,9 +17,10 @@ import gear from "../assets/event-nav/gear.svg";
 import bed from "../assets/event-nav/bed.svg";
 import bus from "../assets/event-nav/bus.svg";
 import clockCounter from "../assets/event-nav/clock-counter.svg";
+import wallet from "../assets/event-nav/wallet.svg";
 // 명찰 (#1118) is not a menu, so its own icon: a tag on a lanyard, apart from 참가 현황.
 import nameTag from "../assets/event-nav/name-tag.svg";
-import type { EventFeature } from "../api/eventFeatures";
+import { onByDefault, type EventFeature } from "../api/eventFeatures";
 
 export function matchesPath(pathname: string, href?: string): boolean {
   if (!href) return false;
@@ -103,6 +104,7 @@ export type MenuKey =
   | "groups"
   | "rooms"
   | "rides"
+  | "fees"
   | "notices"
   | "areas";
 
@@ -155,7 +157,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
   if (eventHref) {
     // 뼈대 6메뉴 (#1005): every event has 참가 현황·일정표·공지·운영자 (with 홈 and 설정); the rest show
     // only when that feature is on, in the order they had before so a fully on event looks the same.
-    const on = (feature: EventFeature) => !menu.features || menu.features.has(feature);
+    const on = (feature: EventFeature) => (menu.features ? menu.features.has(feature) : onByDefault(feature));
     const optional = (feature: EventFeature, entry: MenuItem) => (on(feature) ? [entry] : []);
     sections.push({
       label: "행사 운영",
@@ -168,6 +170,8 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
         ...optional("groups", item("groups", "조 편성", people, `${eventHref}/groups`)),
         ...optional("rooms", item("rooms", "숙소", bed, `${eventHref}/rooms`)),
         ...optional("rides", item("rides", "차량", bus, `${eventHref}/rides`)),
+        // 회비 (DEC-132): after the vehicles, before the skeleton menus.
+        ...optional("fees", item("fees", "회비", wallet, `${eventHref}/fees`)),
         item("schedule", "일정표", calendar, `${eventHref}/schedule`),
         item("notices", "공지", megaphone, `${eventHref}/notices`),
         item("operators", "운영 멤버", userGear, `${eventHref}/operators`),

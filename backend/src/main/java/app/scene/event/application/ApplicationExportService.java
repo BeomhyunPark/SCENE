@@ -8,6 +8,10 @@ import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
 import app.scene.event.application.mapper.ApplicationTableMapper;
 import app.scene.event.application.param.EventApplicationKey;
+import app.scene.event.feature.EventFeature;
+import app.scene.event.feature.EventFeatureRepository;
+import app.scene.event.fee.FeePersonRow;
+import app.scene.event.fee.mapper.FeeMapper;
 import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
@@ -26,8 +30,10 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -71,6 +77,14 @@ public class ApplicationExportService {
 
   static final String NOT_LODGING = "숙박 안 함";
 
+  /**
+   * Last column (DEC-132): {@link #FEE_PAID} for a confirmed payment, else blank. Only while the 회비
+   * feature is on and the downloader holds {@code FINANCE_READ}.
+   */
+  static final String FEE = "회비 확인";
+
+  static final String FEE_PAID = "확인";
+
   private static final DateTimeFormatter SUBMITTED_FORMAT =
       DateTimeFormatter.ofPattern("yyyy. M. d. HH:mm").withZone(RECORD_ZONE);
   private static final DateTimeFormatter FILE_DATE =
@@ -85,6 +99,8 @@ public class ApplicationExportService {
   private final RoomDesk roomDesk;
   private final PublishedRides publishedRides;
   private final EventUserPermissionRepository permissions;
+  private final EventFeatureRepository features;
+  private final FeeMapper fees;
   private final AuditLogRepository auditLogs;
   private final JsonMapper json;
   private final Clock clock;
@@ -98,6 +114,8 @@ public class ApplicationExportService {
       RoomDesk roomDesk,
       PublishedRides publishedRides,
       EventUserPermissionRepository permissions,
+      EventFeatureRepository features,
+      FeeMapper fees,
       AuditLogRepository auditLogs,
       JsonMapper json,
       Clock clock) {
@@ -109,6 +127,8 @@ public class ApplicationExportService {
     this.roomDesk = roomDesk;
     this.publishedRides = publishedRides;
     this.permissions = permissions;
+    this.features = features;
+    this.fees = fees;
     this.auditLogs = auditLogs;
     this.json = json;
     this.clock = clock;
@@ -173,6 +193,18 @@ public class ApplicationExportService {
     if (rideColumn) {
       header.add(RIDE);
     }
+    boolean feeColumn =
+        features.find(spaceId, eventId).contains(EventFeature.FEES)
+            && allows(opened, actorId, Permission.FINANCE_READ);
+    Set<UUID> paid = new HashSet<>();
+    if (feeColumn) {
+      header.add(FEE);
+      for (FeePersonRow person : fees.findPeople(spaceId, eventId, null)) {
+        if (person.paid()) {
+          paid.add(person.participantId());
+        }
+      }
+    }
     Map<UUID, UUID> participants = new HashMap<>();
     for (ApplicationTableState state :
         tables.findStates(EventApplicationKey.of(spaceId, eventId))) {
@@ -202,6 +234,9 @@ public class ApplicationExportService {
       if (rideColumn) {
         PublishedRides.PublishedRide ride = riders.of(participants.get(row.applicationId()));
         line.add(ride == null ? "" : ride.name());
+      }
+      if (feeColumn) {
+        line.add(paid.contains(participants.get(row.applicationId())) ? FEE_PAID : "");
       }
       table.add(line);
     }

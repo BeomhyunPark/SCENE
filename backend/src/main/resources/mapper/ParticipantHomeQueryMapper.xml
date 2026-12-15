@@ -13,7 +13,11 @@
                AND a.participant_id = #{participantId} AND a.status = 'SUBMITTED') AS submitted,
            (SELECT string_agg(ef.feature, ',') FROM event_features ef
             WHERE ef.space_id = e.space_id AND ef.event_id = e.id) AS features,
-           e.time_zone
+           e.time_zone,
+           EXISTS (
+             SELECT 1 FROM event_fee_settings fs
+             WHERE fs.space_id = e.space_id AND fs.event_id = e.id
+               AND fs.amount IS NOT NULL) AS fee_set
     FROM events e
     LEFT JOIN forms f ON f.space_id = e.space_id AND f.event_id = e.id
     WHERE e.id = #{eventId} AND e.space_id = #{spaceId} AND e.deleted_at IS NULL
@@ -49,7 +53,7 @@
   <!--
     DEC-080 §4 "읽기 비용" 4: one statement, one index each (checkin_logs_participant,
     applications_participant_revision). DEC-130 §5: over the family, the newest check-in log and
-    the sum of each member's newest revision; with one person, that person's own values.
+    the sum of each member's newest revision; with one person, that person's own values. Plus the fee versions (DEC-132).
   -->
   <select id="findValues" resultType="app.scene.event.home.ParticipantValuesRow">
     <include refid="family"/>
@@ -61,6 +65,12 @@
          SELECT max(a.revision) AS revision FROM applications a
          WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId}
            AND a.participant_id IN (SELECT id FROM family)
-         GROUP BY a.participant_id) r) AS application
+         GROUP BY a.participant_id) r) AS application,
+      (SELECT fs.version + coalesce(
+                (SELECT sum(fp.version) FROM event_fee_payments fp
+                 WHERE fp.space_id = #{spaceId} AND fp.event_id = #{eventId}
+                   AND fp.participant_id IN (SELECT id FROM family)), 0)
+       FROM event_fee_settings fs
+       WHERE fs.space_id = #{spaceId} AND fs.event_id = #{eventId}) AS fee
   </select>
 </mapper>

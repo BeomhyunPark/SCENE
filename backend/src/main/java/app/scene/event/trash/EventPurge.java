@@ -44,6 +44,9 @@ final class EventPurge {
           "rides",
           "ride_boards",
           "ride_publications",
+          // 회비 (DEC-132): the per-person rows point at participants.
+          "event_fee_payments",
+          "event_fee_settings",
           // Tasks before the operators they are assigned to.
           "task_assignees",
           "task_checklist_items",

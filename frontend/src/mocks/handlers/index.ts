@@ -2,6 +2,7 @@ import { applicationHandlers } from "./applications";
 import { checkInHandlers } from "./checkIns";
 import { entryHandlers } from "./entry";
 import { eventHandlers } from "./events";
+import { feeHandlers } from "./fees";
 import { formHandlers } from "./forms";
 import { groupHandlers } from "./groups";
 import { historyHandlers } from "./history";
@@ -45,6 +46,7 @@ export const handlers = [
   ...sessionHandlers,
   ...spaceHandlers,
   ...eventHandlers,
+  ...feeHandlers,
   ...operatorHandlers,
   ...invitationHandlers,
   ...spaceInvitationHandlers,

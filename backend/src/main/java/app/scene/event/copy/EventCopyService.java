@@ -12,6 +12,7 @@ import app.scene.event.EventType;
 import app.scene.event.OperatorEventCommandService;
 import app.scene.event.copy.mapper.EventCopyMapper;
 import app.scene.event.feature.EventFeatureRepository;
+import app.scene.event.fee.mapper.FeeMapper;
 import app.scene.event.form.FormSetup;
 import app.scene.event.form.OperatorFormService;
 import app.scene.event.lifecycle.EventAccessGate;
@@ -73,6 +74,7 @@ public class EventCopyService {
   private final AuditLogRepository audit;
   private final JsonMapper json;
   private final EventFeatureRepository features;
+  private final FeeMapper fees;
   private final Clock clock;
 
   public EventCopyService(
@@ -87,6 +89,7 @@ public class EventCopyService {
       AuditLogRepository audit,
       JsonMapper json,
       EventFeatureRepository features,
+      FeeMapper fees,
       Clock clock) {
     this.gate = gate;
     this.events = events;
@@ -99,6 +102,7 @@ public class EventCopyService {
     this.audit = audit;
     this.json = json;
     this.features = features;
+    this.fees = fees;
     this.clock = clock;
   }
 
@@ -146,6 +150,8 @@ public class EventCopyService {
     Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
     // DEC-120: the new event uses the same features as the source.
     features.copy(spaceId, sourceEventId, eventId, actorId, now);
+    // DEC-132: the 입금 안내 (account) carries over; amount and deadline are set for the new event.
+    fees.copySettings(spaceId, sourceEventId, eventId, actorId, now);
 
     int fields = 0;
     if (sourceForm != null) {
