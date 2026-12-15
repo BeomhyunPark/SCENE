@@ -116,6 +116,20 @@
          <include refid="before"><property name="at" value="l.created_at"/><property name="id" value="l.id"/></include>
        ORDER BY l.created_at DESC, l.id DESC
        LIMIT #{limit})
+      <if test="fees">
+      UNION ALL
+      -- DEC-132: 입금 확인 and its undo, only for a reader with FINANCE_READ.
+      (SELECT l.id, l.occurred_at, l.action, 'OPERATOR', l.actor_user_id,
+              CASE WHEN l.detail->>'participantId' ~ '^[0-9a-fA-F-]{36}$'
+                   THEN (l.detail->>'participantId')::uuid END,
+              NULL, NULL, NULL, NULL
+       FROM audit_logs l
+       WHERE l.event_id = #{eventId} AND l.space_id = #{spaceId}
+         AND l.action IN ('FEE_CONFIRMED', 'FEE_UNCONFIRMED')
+         <include refid="before"><property name="at" value="l.occurred_at"/><property name="id" value="l.id"/></include>
+       ORDER BY l.occurred_at DESC, l.id DESC
+       LIMIT #{limit})
+      </if>
       </if>
     ),
     page AS (

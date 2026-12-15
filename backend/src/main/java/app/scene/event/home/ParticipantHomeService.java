@@ -63,7 +63,7 @@ public class ParticipantHomeService {
         new ParticipantHome.HomeParticipant(
             self.name(), row.submitted() ? ParticipantHome.SUBMITTED : ParticipantHome.NONE),
         row.completionNotice(),
-        ParticipantFeatures.of(row.eventType(), versions, row.featureSet()),
+        ParticipantFeatures.of(row.eventType(), versions, row.featureSet(), row.feeSet()),
         updates(self, versions));
   }
 
@@ -85,6 +85,7 @@ public class ParticipantHomeService {
         versions.mealOrder(),
         values == null || values.checkIn() == null ? 0 : values.checkIn(),
         values == null || values.application() == null ? 0 : values.application(),
+        values == null ? null : values.fee(),
         notifications.summary(NotificationRecipient.participant(self)),
         properties.pollAfterSeconds(),
         clock.instant());

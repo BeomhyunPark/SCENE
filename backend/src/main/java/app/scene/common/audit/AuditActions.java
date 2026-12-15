@@ -150,6 +150,27 @@ public final class AuditActions {
   public static final String RIDES_PUBLISHED = "RIDES_PUBLISHED";
 
   /**
+   * 회비 settings saved (DEC-132). Details are {@code fields} (the changed names among {@code
+   * amount}, {@code guide}, {@code dueDate}) and the new {@code version}. Not the guide text.
+   */
+  public static final String FEE_SETTINGS_UPDATED = "FEE_SETTINGS_UPDATED";
+
+  /**
+   * 입금 확인 turned on or off for one participant (DEC-132). Details are {@code participantId} and the
+   * new {@code version}. Shown in the event history only to readers with {@code FINANCE_READ}. No
+   * amount, name or memo.
+   */
+  public static final String FEE_CONFIRMED = "FEE_CONFIRMED";
+
+  public static final String FEE_UNCONFIRMED = "FEE_UNCONFIRMED";
+
+  /**
+   * One participant's own amount set or cleared (DEC-132). Details are {@code participantId} and
+   * the new {@code version}. Neither amount nor memo.
+   */
+  public static final String FEE_AMOUNT_CHANGED = "FEE_AMOUNT_CHANGED";
+
+  /**
    * Schedule publication (#435, DEC-081). Details are {@code publicationId}, {@code boardVersion},
    * {@code added}, {@code changed}, {@code removed} (counts), {@code notify}, and {@code
    * notifiedCount}. Not written for {@code ALREADY_PUBLISHED}. Item edits are not audited.

@@ -28,6 +28,9 @@ import java.util.Set;
  * <p>{@code checkin} (the arrival QR) and {@code wrapup} (the survey card) have no rule of their
  * own: they are on exactly when the stored feature is on (#1028, DEC-120 §4).
  *
+ * <p>{@code fees} (DEC-132) is present, {@code true}, only while the 회비 feature is on and an amount
+ * is set; otherwise the key is left out, so an event without fees answers as before.
+ *
  * <p>Every event that existed before #1003 has every feature on (#1004), so its answer is the same
  * as before. #1007 replaces rule 1 with the stored feature alone. The answer shape stays.
  */
@@ -39,10 +42,11 @@ public record ParticipantFeatures(
     @JsonInclude(JsonInclude.Include.NON_NULL) Boolean rides,
     boolean mealOrder,
     boolean checkin,
-    boolean wrapup) {
+    boolean wrapup,
+    @JsonInclude(JsonInclude.Include.NON_NULL) Boolean fees) {
 
   public static ParticipantFeatures of(
-      String eventType, FeedVersions versions, Set<EventFeature> on) {
+      String eventType, FeedVersions versions, Set<EventFeature> on, boolean feeSet) {
     boolean all =
         EventType.RETREAT.name().equals(eventType) || EventType.CAMP.name().equals(eventType);
     return new ParticipantFeatures(
@@ -53,6 +57,7 @@ public record ParticipantFeatures(
         on.contains(EventFeature.RIDES) && versions.rides() > 0 ? Boolean.TRUE : null,
         versions.mealOrder() > 0,
         on.contains(EventFeature.CHECKIN),
-        on.contains(EventFeature.WRAPUP));
+        on.contains(EventFeature.WRAPUP),
+        on.contains(EventFeature.FEES) && feeSet ? Boolean.TRUE : null);
   }
 }

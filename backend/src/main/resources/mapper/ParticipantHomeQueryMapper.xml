@@ -11,7 +11,11 @@
              WHERE a.space_id = e.space_id AND a.event_id = e.id
                AND a.participant_id = #{participantId} AND a.status = 'SUBMITTED') AS submitted,
            (SELECT string_agg(ef.feature, ',') FROM event_features ef
-            WHERE ef.space_id = e.space_id AND ef.event_id = e.id) AS features
+            WHERE ef.space_id = e.space_id AND ef.event_id = e.id) AS features,
+           EXISTS (
+             SELECT 1 FROM event_fee_settings fs
+             WHERE fs.space_id = e.space_id AND fs.event_id = e.id
+               AND fs.amount IS NOT NULL) AS fee_set
     FROM events e
     LEFT JOIN forms f ON f.space_id = e.space_id AND f.event_id = e.id
     WHERE e.id = #{eventId} AND e.space_id = #{spaceId} AND e.deleted_at IS NULL
@@ -19,7 +23,7 @@
 
   <!--
     DEC-080 §4 "읽기 비용" 4: one statement, one index each (checkin_logs_participant,
-    applications_participant_revision).
+    applications_participant_revision, and the fee primary keys).
   -->
   <select id="findValues" resultType="app.scene.event.home.ParticipantValuesRow">
     SELECT
@@ -28,6 +32,12 @@
          AND l.participant_id = #{participantId}) AS check_in,
       (SELECT max(a.revision) FROM applications a
        WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId}
-         AND a.participant_id = #{participantId}) AS application
+         AND a.participant_id = #{participantId}) AS application,
+      (SELECT fs.version + coalesce(
+                (SELECT fp.version FROM event_fee_payments fp
+                 WHERE fp.space_id = #{spaceId} AND fp.event_id = #{eventId}
+                   AND fp.participant_id = #{participantId}), 0)
+       FROM event_fee_settings fs
+       WHERE fs.space_id = #{spaceId} AND fs.event_id = #{eventId}) AS fee
   </select>
 </mapper>
