@@ -199,6 +199,12 @@ export function setStartDate(eventId: string, startDate: string | null, endDate?
   if (endDate !== undefined) event.endDate = endDate;
 }
 
+/** Test seam: the event's type, for screens that word or ask things by type (#1229). */
+export function setEventType(eventId: string, eventType: EventType | null): void {
+  const event = events.find((item) => item.eventId === eventId);
+  if (event) event.eventType = eventType;
+}
+
 export function isEventType(value: unknown): value is EventType {
   return typeof value === "string" && (EVENT_TYPES as readonly string[]).includes(value);
 }
