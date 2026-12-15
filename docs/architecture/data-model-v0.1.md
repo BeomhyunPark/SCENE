@@ -12,7 +12,7 @@
 | Common | `tasks`, `task_checklist_items`(2026-10-02), `schedules`, `notices` | 업무, 현재 일정, 변경 안내. 범용 Workflow Engine 아님 |
 | Application | `forms`, `fields`, `applications`, `answers`, `participant_access` | 제출 원본·revision, 참가자 접근키. 운영 상태 저장소 아님 |
 | Finance | Fee, Payment (`fees`, `payments`) | 부과와 실제 금전 흐름 구분 |
-| Assignment | `groups`, `group_members`, `group_leaders`, `rooms`, `room_members`, `rides`, `ride_members` | 각 업무가 배정 상태 직접 소유. 범용 `assignments` 테이블 없음 |
+| Assignment | `groups`, `group_members`, `group_leaders`, `rooms`, `room_members`, `rides`, `ride_members` | 각 업무가 배정 상태 직접 소유. 범용 `assignments` 테이블 없음. `rides`는 차량과 항공편(`kind`, 도착 공항·일차·시각)을 함께 담고, 배정은 구간(`leg`·`kind`)마다 한 사람 하나다(DEC-134, V69) |
 | Field | Check-in (`checkins`, `checkin_logs`) | current state와 history 분리 |
 | Mission | Partner, Flight, Flight Member (`partners`, `flights`, `flight_members`) | v0.1 범위 한정 |
 | Child | Guardian, Guardian Link, Class, Class Member, Class Staff (`guardians`, `guardian_links`, `classes`, `class_members`, `class_staff`) | Guardian은 User와 구분, Class는 Retreat Group과 구분 |
