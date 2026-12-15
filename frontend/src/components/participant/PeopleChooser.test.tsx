@@ -54,7 +54,7 @@ describe("한 보호자의 여러 사람 (DEC-130)", () => {
   });
 
   it("switches from 내 정보 and applies for one more with the same Kakao and phone", async () => {
-    const { formId } = family({ kakao: true }, ["김첫째", "김둘째"]);
+    family({ kakao: true }, ["김첫째", "김둘째"]);
     openApp(`/participate/${EVENT}/me`);
     fireEvent.click(await screen.findByRole("link", { name: "다른 사람으로 보기" }));
     fireEvent.click(await screen.findByRole("button", { name: "김첫째" }));
