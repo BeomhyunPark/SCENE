@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../../App";
@@ -63,7 +63,8 @@ describe("한 보호자의 여러 사람 (DEC-130)", () => {
     fireEvent.click(screen.getByRole("link", { name: "내 정보" }));
     fireEvent.click(await screen.findByRole("button", { name: "한 명 더 신청하기" }));
     // The Kakao form (no birth date), with the phone filled in.
-    expect(await screen.findByLabelText(/^전화/)).toHaveValue(PHONE);
+    const phone = await screen.findByLabelText(/^전화/);
+    await waitFor(() => expect(phone).toHaveValue(PHONE));
     expect(screen.queryByLabelText(/^생년월일/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/^이름/), { target: { value: "김셋째" } });
     fireEvent.change(screen.getByLabelText(/^또래/), { target: { value: "17" } });
@@ -86,7 +87,7 @@ describe("한 보호자의 여러 사람 (DEC-130)", () => {
     // A chooser address with one person just closes.
     fireEvent.click(more);
     expect(await screen.findByLabelText(/^생년월일/)).toHaveValue("");
-    expect(screen.getByLabelText(/^전화/)).toHaveValue(PHONE);
+    await waitFor(() => expect(screen.getByLabelText(/^전화/)).toHaveValue(PHONE));
   });
 
   it("closes the chooser at once with one person", async () => {
