@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/assets/scene-banner.png" alt="SCENE" width="100%" />
-</p>
-
 <h3 align="center">교회 행사 준비부터 마지막 날까지, 한곳에서.</h3>
 
 <p align="center">
