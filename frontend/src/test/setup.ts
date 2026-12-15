@@ -30,6 +30,7 @@ import { resetSeparationStore } from "../mocks/groupSeparationStore";
 import { resetTogetherStore } from "../mocks/groupTogetherStore";
 import { resetParticipantSettingsStore } from "../mocks/participantSettingsStore";
 import { resetRoomBoardStore } from "../mocks/roomBoardStore";
+import { resetRideBoardStore } from "../mocks/rideBoardStore";
 import { resetScheduleStore } from "../mocks/scheduleStore";
 import { setMealCountsNow } from "../mocks/mealCounts";
 import { resetNoticeStore } from "../mocks/noticeStore";
@@ -70,6 +71,7 @@ afterEach(() => {
   resetTogetherStore();
   resetParticipantSettingsStore();
   resetRoomBoardStore();
+  resetRideBoardStore();
   resetScheduleStore();
   setMealCountsNow(null);
   resetNoticeStore();

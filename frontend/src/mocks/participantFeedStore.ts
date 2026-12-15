@@ -11,7 +11,7 @@ import { currentApplicationRevision } from "./participantStore";
  * Event-scope values rise when what they cover changes: the mock compares a signature on each read
  * instead of hooking every write path. Areas without a store yet (schedule, notices) stay 0; rooms rise from `participantRoomStore`. They stay 0 unless a test or a mock click raises them with `bumpFeed`.
  */
-type EventKey = "home" | "schedule" | "notices" | "group" | "rooms";
+type EventKey = "home" | "schedule" | "notices" | "group" | "rooms" | "rides";
 
 const versions = new Map<string, Record<EventKey, number>>();
 const signatures = new Map<string, string>();
@@ -35,7 +35,7 @@ export function setPollAfterSeconds(seconds: number): void {
 
 function rowOf(eventId: string): Record<EventKey, number> {
   let row = versions.get(eventId);
-  if (!row) versions.set(eventId, (row = { home: 0, schedule: 0, notices: 0, group: 0, rooms: 0 }));
+  if (!row) versions.set(eventId, (row = { home: 0, schedule: 0, notices: 0, group: 0, rooms: 0, rides: 0 }));
   return row;
 }
 
@@ -60,6 +60,8 @@ export function readFeatures(eventId: string) {
     rooms: all || rowOf(eventId).rooms > 0,
     checkin: true,
     wrapup: true,
+    // DEC-118 §15: the key appears only once a ride publication exists (`updates.rides` > 0).
+    ...(rowOf(eventId).rides > 0 ? { rides: true } : {}),
   };
 }
 

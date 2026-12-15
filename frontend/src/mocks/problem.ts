@@ -14,7 +14,11 @@ export function problem(
     command?: string;
     version?: number;
     warnings?: { openTasks: number };
-    conflicts?: ({ participantId: string; currentGroupId: string | null } | { participantId: string; currentRoomId: string | null })[];
+    conflicts?: (
+      | { participantId: string; currentGroupId: string | null }
+      | { participantId: string; currentRoomId: string | null }
+      | { participantId: string; currentRideId: string | null }
+    )[];
     boardVersion?: number;
     participantIds?: string[];
     unassignedCount?: number;
