@@ -7,8 +7,13 @@ import { parseLodging, parseTableRoom, type Lodging, type TableRoom } from "./de
 
 export type PublicForm = {
   formId: string;
+  /** The page's heading. Null from a server that does not send it yet. */
+  event: PublicFormEvent | null;
   fields: FormField[];
 };
+
+/** Name, period (`YYYY-MM-DD`), and place of the event the form is for. */
+export type PublicFormEvent = { name: string; startDate: string | null; endDate: string | null; place: string | null };
 
 /** Request items for `POST …/applications`. Text questions may use the `text` shortcut. */
 export type AnswerItem = { fieldId: string; text: string } | { fieldId: string; value: Record<string, unknown> };
@@ -522,7 +527,13 @@ function parseForm(value: unknown): PublicForm {
   if (!isRecord(value) || typeof value.formId !== "string" || !Array.isArray(value.fields)) {
     throw new ApiError({ status: 200, code: "UNEXPECTED" });
   }
-  return { formId: value.formId, fields: parseFormFields(value.fields) };
+  return { formId: value.formId, event: parseFormEvent(value.event), fields: parseFormFields(value.fields) };
+}
+
+function parseFormEvent(value: unknown): PublicFormEvent | null {
+  if (!isRecord(value) || typeof value.name !== "string") return null;
+  const text = (key: string) => (typeof value[key] === "string" && value[key] !== "" ? (value[key] as string) : null);
+  return { name: value.name, startDate: text("startDate"), endDate: text("endDate"), place: text("place") };
 }
 
 /** Public form fields, also used by the participant's own application (#427). */

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
-import { getPublicForm, submitApplication, type SubmittedApplication } from "../api/applications";
+import { getPublicForm, submitApplication, type PublicFormEvent, type SubmittedApplication } from "../api/applications";
 import { entryAddress } from "../api/entry";
 import { isApiError } from "../api/errors";
 import type { FormField } from "../api/forms";
@@ -11,7 +11,9 @@ import { Button } from "./Button";
 import { CopyButton } from "./CopyButton";
 import { CompletionNotice } from "./CompletionNotice";
 import { ParticipantFrame } from "./ParticipantFrame";
-import { AnswerInput } from "./apply/AnswerInput";
+import { AnswerFields } from "./apply/AnswerFields";
+import { ApplyCard, ApplyFrame } from "./apply/ApplyFrame";
+import { applySections, SECTION_TITLES } from "./apply/applySections";
 import { BirthDateField } from "./apply/BirthDateField";
 import { birthDateProblem, lockWait } from "./apply/signInRules";
 import { KakaoButton } from "./KakaoButton";
@@ -59,13 +61,14 @@ export function PublicApply() {
     return <ApplyDone eventId={eventId} entryCode={entryCode} submitted={submitted} kakao={mode === "kakao"} />;
   }
   if (mode === "choose") {
-    return <ApplyStart eventId={eventId} formId={formId} onWithoutKakao={() => setMode("birth")} />;
+    return <ApplyStart eventId={eventId} formId={formId} event={form.data.event} onWithoutKakao={() => setMode("birth")} />;
   }
   const fields = [...form.data.fields].sort((left, right) => left.position - right.position);
   return (
     <ApplyForm
       eventId={eventId}
       formId={formId}
+      event={form.data.event}
       fields={fields}
       kakao={mode === "kakao"}
       onSubmitted={setSubmitted}
@@ -79,20 +82,34 @@ type ApplyMode = "choose" | "kakao" | "birth";
  * Kakao first (DEC-121 §2): one Kakao button, then small "카카오 없이 신청하기" and the link for people
  * who already applied. The server sends someone who already applied with this Kakao to their home.
  */
-function ApplyStart({ eventId, formId, onWithoutKakao }: { eventId: string; formId: string; onWithoutKakao: () => void }) {
+function ApplyStart({
+  eventId,
+  formId,
+  event,
+  onWithoutKakao,
+}: {
+  eventId: string;
+  formId: string;
+  event: PublicFormEvent | null;
+  onWithoutKakao: () => void;
+}) {
   return (
-    <ParticipantFrame title="참가 신청">
-      <KakaoButton eventId={eventId} label="카카오로 신청하기" mockTarget={`/apply/${eventId}/${formId}?kakao=1`} />
-      <button type="button" className="participant-gate__quiet" onClick={onWithoutKakao}>
-        카카오 없이 신청하기
-      </button>
-      <p className="participant-gate__body">
-        이미 신청했다면{" "}
-        <Link className="participant-gate__link" to={`/participate/${eventId}`}>
-          들어가기
-        </Link>
-      </p>
-    </ParticipantFrame>
+    <ApplyFrame event={event}>
+      <ApplyCard>
+        <div className="apply-start">
+          <KakaoButton eventId={eventId} label="카카오로 신청하기" mockTarget={`/apply/${eventId}/${formId}?kakao=1`} />
+          <button type="button" className="participant-gate__quiet" onClick={onWithoutKakao}>
+            카카오 없이 신청하기
+          </button>
+          <p className="participant-gate__body apply-start__entered">
+            이미 신청했다면{" "}
+            <Link className="participant-gate__link" to={`/participate/${eventId}`}>
+              들어가기
+            </Link>
+          </p>
+        </div>
+      </ApplyCard>
+    </ApplyFrame>
   );
 }
 
@@ -112,12 +129,14 @@ function rememberedEntry(eventId: string, fromState: string | null): string | nu
 function ApplyForm({
   eventId,
   formId,
+  event,
   fields,
   kakao,
   onSubmitted,
 }: {
   eventId: string;
   formId: string;
+  event: PublicFormEvent | null;
   fields: FormField[];
   kakao: boolean;
   onSubmitted: (submitted: SubmittedApplication) => void;
@@ -148,13 +167,12 @@ function ApplyForm({
   const birthError = kakao ? null : birthDateProblem(birthDate);
 
   return (
-    <ParticipantFrame title="참가 신청">
-      <p className="participant-gate__body">{sentenceLines("질문에 답해 주세요. (필수) 표시는 꼭 답해야 해요.")}</p>
+    <ApplyFrame event={event}>
       <form
         className="participant-gate__form"
         noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
+        onSubmit={(submitEvent) => {
+          submitEvent.preventDefault();
           if (submit.isPending) return;
           if (firstProblem) {
             setShowAll(true);
@@ -169,32 +187,39 @@ function ApplyForm({
           submit.mutate();
         }}
       >
-        <div className="participant-gate__fields">
-          {shown.map((field) => (
-            <AnswerInput key={field.fieldId} {...draft.inputProps(field)} />
-          ))}
+        {applySections(shown, !kakao).map((section, index) => (
+          <ApplyCard key={section.key} number={index + 1} title={SECTION_TITLES[section.key]}>
+            {section.fields.length > 0 ? (
+              <div className="participant-gate__fields">
+                <AnswerFields fields={section.fields} draft={draft} />
+              </div>
+            ) : null}
+            {section.key === "CONFIRM" && !kakao ? (
+              <BirthDateField
+                id="apply-birth-date"
+                required={false}
+                value={birthDate}
+                error={showAll || birthDate.length === 8 ? birthError : null}
+                onChange={setBirthDate}
+              />
+            ) : null}
+          </ApplyCard>
+        ))}
+        <div className="apply__submit">
+          {showAll && (firstProblem || birthError) ? (
+            <p className="participant-gate__error">답하지 않았거나 확인이 필요한 질문이 있어요.</p>
+          ) : null}
+          {failure ? <p className="participant-gate__error">{sentenceLines(failure)}</p> : null}
+          {kakaoAgain ? (
+            <KakaoButton eventId={eventId} label="카카오로 다시 확인하기" mockTarget={`/apply/${eventId}/${formId}?kakao=1`} />
+          ) : (
+            <Button type="submit" variant="primary" size={40} block loading={submit.isPending}>
+              신청하기
+            </Button>
+          )}
         </div>
-        {kakao ? null : (
-          <BirthDateField
-            id="apply-birth-date"
-            value={birthDate}
-            error={showAll || birthDate.length === 8 ? birthError : null}
-            onChange={setBirthDate}
-          />
-        )}
-        {showAll && (firstProblem || birthError) ? (
-          <p className="participant-gate__error">답하지 않았거나 확인이 필요한 질문이 있어요.</p>
-        ) : null}
-        {failure ? <p className="participant-gate__error">{sentenceLines(failure)}</p> : null}
-        {kakaoAgain ? (
-          <KakaoButton eventId={eventId} label="카카오로 다시 확인하기" mockTarget={`/apply/${eventId}/${formId}?kakao=1`} />
-        ) : (
-          <Button type="submit" variant="primary" size={40} block loading={submit.isPending}>
-            신청하기
-          </Button>
-        )}
       </form>
-    </ParticipantFrame>
+    </ApplyFrame>
   );
 }
 
