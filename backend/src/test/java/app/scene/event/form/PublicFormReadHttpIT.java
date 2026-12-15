@@ -87,8 +87,15 @@ class PublicFormReadHttpIT {
 
     String listed = ok(publicForm(form.eventId, form.formId, "req-get"));
     JsonNode body = json.readTree(listed);
-    assertThat(body.propertyNames()).containsExactly("formId", "fields");
+    assertThat(body.propertyNames()).containsExactly("formId", "event", "fields");
     assertThat(body.get("formId").asString()).isEqualTo(form.formId.toString());
+    // The page's heading: name, period, and place only (no space, status, or type).
+    JsonNode heading = body.get("event");
+    assertThat(heading.propertyNames()).containsExactly("name", "startDate", "endDate", "place");
+    assertThat(heading.get("name").asString()).isEqualTo("행사");
+    assertThat(heading.get("startDate").asString()).isEqualTo("2060-03-01");
+    assertThat(heading.get("endDate").asString()).isEqualTo("2060-03-03");
+    assertThat(heading.get("place").isNull()).isTrue();
     assertThat(body.get("fields")).hasSize(3);
     assertField(body.get("fields").get(0), "SYSTEM", "NAME", "이름", 0);
     assertField(body.get("fields").get(1), "SYSTEM", "PHONE", "전화", 1);

@@ -15,7 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Public form field list. §7 names this GET next to submit and does not name the body. The body is
- * the field list only. Hidden questions and hidden options are left out (DEC-068); option and
+ * the field list and the event's name, period, and place (the page's heading). Hidden questions and hidden options are left out (DEC-068); option and
  * question {@code showWhen} stay so the page can show and hide questions. A closed form uses {@code
  * FORM_CLOSED} (DEC-095 period included); an ended event uses {@code EVENT_ENDED}. {@code
  * APPLICATION_CLOSED} is not returned. No audit row is written.
@@ -77,6 +77,14 @@ public class PublicFormService {
         fields.add(field.publicView());
       }
     }
-    return new PublicForm(form.id(), fields);
+    PublicForm.Event event =
+        events
+            .findProfile(eventId)
+            .map(
+                profile ->
+                    new PublicForm.Event(
+                        profile.name(), profile.startDate(), profile.endDate(), profile.place()))
+            .orElse(new PublicForm.Event(location.name(), null, location.endDate(), null));
+    return new PublicForm(form.id(), event, fields);
   }
 }
