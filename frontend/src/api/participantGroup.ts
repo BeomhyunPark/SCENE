@@ -1,3 +1,4 @@
+import { memberQuery } from "./participant";
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
@@ -111,15 +112,20 @@ export type GroupMemberDetail = {
 const STATUSES: readonly string[] = ["NOT_ELIGIBLE", "BEFORE_CHECK_IN", "NOT_PUBLISHED", "UNASSIGNED", "ASSIGNED"];
 const ATTENDANCE: readonly string[] = ["FULL", "PARTIAL", "WORSHIP_ONLY"];
 
-export function getParticipantGroup(signal?: AbortSignal): Promise<ParticipantGroup> {
-  return apiRequest<unknown>("/api/v1/participant/group", { signal }).then(parse);
+export function getParticipantGroup(signal?: AbortSignal, memberId?: string | null): Promise<ParticipantGroup> {
+  return apiRequest<unknown>(`/api/v1/participant/group${memberQuery(memberId)}`, { signal }).then(parse);
 }
 
 /** Leader only (DEC-083 §3). Every failure is one 404; each read with a phone is logged by the server. */
-export function getGroupMemberDetail(participantId: string, signal?: AbortSignal): Promise<GroupMemberDetail> {
-  return apiRequest<unknown>(`/api/v1/participant/group/members/${encodeURIComponent(participantId)}`, { signal }).then(
-    parseDetail,
-  );
+export function getGroupMemberDetail(
+  participantId: string,
+  signal?: AbortSignal,
+  memberId?: string | null,
+): Promise<GroupMemberDetail> {
+  return apiRequest<unknown>(
+    `/api/v1/participant/group/members/${encodeURIComponent(participantId)}${memberQuery(memberId)}`,
+    { signal },
+  ).then(parseDetail);
 }
 
 function parse(value: unknown): ParticipantGroup {

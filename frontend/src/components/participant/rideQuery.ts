@@ -3,12 +3,14 @@ import { getParticipantRides } from "../../api/participantRides";
 import { queryKeys } from "../../api/queryKeys";
 import { useSessionGuard } from "./sessionGuard";
 import { participantCardQuery } from "./updateTargets";
+import { useMemberId, withMember } from "./familyContext";
 
 /** The 내 차량 read (DEC-118): one cache entry, reloaded only when `updates.rides` changes. */
 export function useParticipantRidesQuery(eventId: string) {
+  const memberId = useMemberId();
   const query = useQuery({
-    queryKey: queryKeys.participantRides(eventId),
-    queryFn: ({ signal }) => getParticipantRides(signal),
+    queryKey: withMember(queryKeys.participantRides(eventId), memberId),
+    queryFn: ({ signal }) => getParticipantRides(signal, memberId),
     ...participantCardQuery,
   });
   useSessionGuard(query.error);

@@ -373,42 +373,53 @@ function nameKey(name: string): string {
   return name.normalize("NFC").replace(/[ \t\n\r\f\v]+/g, "").toLowerCase();
 }
 
-export type MockPeople = { people: { participantId: string; name: string }[]; kakao: boolean; applyFormId: string | null };
-
 /**
- * `GET /participant/people` (DEC-130): a Kakao session sees everyone of the same account with a
- * current application; any other session only itself.
+ * DEC-130 §5: everyone the session covers. A Kakao session: everyone of the same account with a current
+ * application; any other session only itself.
  */
-export function participantPeople(): MockPeople | null {
+export function participantFamily(): { participantId: string; name: string }[] | null {
   const me = sessionRow();
   if (!me) return null;
   const people = me.kakao ? issued.filter((row) => row.eventId === me.eventId && row.kakao === me.kakao && !row.withdrawal) : [me];
-  const form = publicForm(me.eventId, me.formId);
-  return {
-    people: people.map((row) => ({ participantId: row.participantId, name: row.name })),
-    kakao: me.kakao !== null,
-    applyFormId: "fields" in form ? me.formId : null,
-  };
+  return people.map((row) => ({ participantId: row.participantId, name: row.name }));
 }
 
-/** `POST /participant/people/switch`: 404 for anyone the session cannot see. */
-export function switchParticipant(participantId: unknown): ParticipantFailure | null {
-  const list = participantPeople();
-  if (!list) return { status: 401, code: "AUTHENTICATION_REQUIRED" };
-  if (typeof participantId !== "string") return { status: 400, code: "VALIDATION_FAILED" };
-  if (!list.people.some((person) => person.participantId === participantId)) return { status: 404, code: "RESOURCE_NOT_FOUND" };
-  session = { participantId, eventId: session!.eventId };
-  return null;
+/** The form while it takes applications now ("한 명 더 신청하기"), else null. */
+export function participantApplyFormId(): string | null {
+  const me = sessionRow();
+  if (!me) return null;
+  return "fields" in publicForm(me.eventId, me.formId) ? me.formId : null;
+}
+
+/**
+ * `?participantId=` on a personal participant path (DEC-130 §5): the handler runs as that family
+ * member, then `restore` puts the session back. 400 for a malformed id, 404 for anyone the session does
+ * not cover. Without the parameter (or with the session's own id) nothing changes.
+ */
+export function memberScope(request: Request): { restore: () => void } | ParticipantFailure {
+  const target = new URL(request.url).searchParams.get("participantId");
+  if (target === null || !session || target === session.participantId) return { restore: () => undefined };
+  if (!/^[0-9a-f-]{36}$/i.test(target)) return { status: 400, code: "VALIDATION_FAILED" };
+  const family = participantFamily();
+  if (!family) return { status: 401, code: "AUTHENTICATION_REQUIRED" };
+  if (!family.some((person) => person.participantId === target)) return { status: 404, code: "RESOURCE_NOT_FOUND" };
+  const original = session;
+  session = { participantId: target, eventId: original.eventId };
+  return {
+    restore: () => {
+      session = original;
+    },
+  };
 }
 
 /** `POST /participant/people/apply`: the form, and for Kakao a ticket for the same account. */
 export function applyAnotherPerson(): { formId: string; kakao: boolean } | ParticipantFailure {
   const me = sessionRow();
-  const list = participantPeople();
-  if (!me || !list) return { status: 401, code: "AUTHENTICATION_REQUIRED" };
-  if (!list.applyFormId) return { status: 409, code: "FORM_CLOSED" };
+  if (!me) return { status: 401, code: "AUTHENTICATION_REQUIRED" };
+  const formId = participantApplyFormId();
+  if (!formId) return { status: 409, code: "FORM_CLOSED" };
   if (me.kakao) kakaoTicket = { eventId: me.eventId, kakao: me.kakao };
-  return { formId: list.applyFormId, kakao: me.kakao !== null };
+  return { formId, kakao: me.kakao !== null };
 }
 
 /** The operator path's form check (DEC-088 §2): consent and hidden questions are not the operator's. */

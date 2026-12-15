@@ -7,9 +7,7 @@ import {
   clearParticipant,
   currentParticipant,
   openParticipantSession,
-  participantPeople,
   submitPublicApplication,
-  switchParticipant,
 } from "../participantStore";
 import { problem } from "../problem";
 
@@ -42,19 +40,7 @@ export const participantHandlers = [
     if (!participant) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
     return HttpResponse.json(participant);
   }),
-  // DEC-130: the people of one guardian, switching, and "한 명 더 신청하기".
-  http.get("/api/v1/participant/people", () => {
-    const people = participantPeople();
-    if (!people) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
-    return HttpResponse.json(people);
-  }),
-  http.post("/api/v1/participant/people/switch", async ({ request, cookies }) => {
-    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });
-    const body = await readJson(request);
-    const refused = switchParticipant(typeof body === "object" && body !== null ? (body as Record<string, unknown>).participantId : null);
-    if (refused) return failure(refused);
-    return new HttpResponse(null, { status: 204 });
-  }),
+  // DEC-130 §7: "한 명 더 신청하기".
   http.post("/api/v1/participant/people/apply", ({ request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });
     const apply = applyAnotherPerson();

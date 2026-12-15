@@ -1,3 +1,4 @@
+import { memberQuery } from "./participant";
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
@@ -48,8 +49,8 @@ export type ParticipantRooms = {
 const STATUSES: readonly string[] = ["NOT_ELIGIBLE", "BEFORE_CHECK_IN", "NOT_PUBLISHED", "UNASSIGNED", "ASSIGNED"];
 const SCOPES: readonly string[] = ["ALL", "ROOMMATES", "MY_ROOM"];
 
-export function getParticipantRooms(signal?: AbortSignal): Promise<ParticipantRooms> {
-  return apiRequest<unknown>("/api/v1/participant/rooms", { signal }).then(parseParticipantRooms);
+export function getParticipantRooms(signal?: AbortSignal, memberId?: string | null): Promise<ParticipantRooms> {
+  return apiRequest<unknown>(`/api/v1/participant/rooms${memberQuery(memberId)}`, { signal }).then(parseParticipantRooms);
 }
 
 export function parseParticipantRooms(value: unknown): ParticipantRooms {

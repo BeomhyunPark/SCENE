@@ -1,5 +1,7 @@
 import { CheckInCard } from "./cards/CheckInCard";
 import { EventHeadCard } from "./cards/EventHeadCard";
+import { EachMember } from "./family";
+import { useFamily } from "./familyContext";
 import { GroupCard } from "./cards/GroupCard";
 import { InstallHint } from "./InstallHint";
 import { LatestNoticesCard } from "./cards/LatestNoticesCard";
@@ -19,6 +21,25 @@ import { useParticipantFeed } from "./participantFeed";
  */
 export function HomeTab() {
   const { features } = useParticipantFeed();
+  const family = useFamily();
+  if (family.length > 0) {
+    // DEC-130 §5: a guardian's children. Shared cards once, then each child's own cards under the name.
+    return (
+      <div className="participant-home">
+        <InstallHint />
+        <EventHeadCard />
+        {features?.wrapup === false ? null : <SurveyCard />}
+        {features?.schedule ? <NowNextCard /> : null}
+        {features?.notices ? <LatestNoticesCard /> : null}
+        <EachMember>
+          {features?.checkin === false ? null : <CheckInCard />}
+          {features?.rides ? <RideCard /> : null}
+          {features?.groups ? <GroupCard /> : null}
+          {features?.rooms ? <RoomCard /> : null}
+        </EachMember>
+      </div>
+    );
+  }
   return (
     <div className="participant-home">
       <InstallHint />

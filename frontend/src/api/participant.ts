@@ -47,34 +47,11 @@ export function setParticipantBirthDate(eventId: string, participantId: string, 
 }
 
 /**
- * DEC-130: the people one guardian can see. A Kakao session lists everyone of the same Kakao account
- * with a current application (the signed-in person included); another session only itself.
- * `applyFormId` is the form while it takes applications now, else null.
+ * DEC-130 §5: `?participantId=` on a personal participant read for a family member of a Kakao session;
+ * nothing for the signed-in person, so a single person's requests stay as they were.
  */
-export type ParticipantPeople = {
-  people: { participantId: string; name: string }[];
-  kakao: boolean;
-  applyFormId: string | null;
-};
-
-export function getParticipantPeople(signal?: AbortSignal): Promise<ParticipantPeople> {
-  return apiRequest<unknown>("/api/v1/participant/people", { signal }).then((value) => {
-    if (!isRecord(value) || !Array.isArray(value.people)) throw new ApiError({ status: 200, code: "UNEXPECTED" });
-    return {
-      people: value.people.flatMap((item: unknown) =>
-        isRecord(item) && typeof item.participantId === "string" && typeof item.name === "string"
-          ? [{ participantId: item.participantId, name: item.name }]
-          : [],
-      ),
-      kakao: value.kakao === true,
-      applyFormId: typeof value.applyFormId === "string" ? value.applyFormId : null,
-    };
-  });
-}
-
-/** Opens a session for another person of the same Kakao account; the old one ends. `404` for anyone else. */
-export function switchParticipant(participantId: string): Promise<void> {
-  return apiRequest("/api/v1/participant/people/switch", { method: "POST", body: { participantId } });
+export function memberQuery(memberId: string | null | undefined): string {
+  return memberId ? `?participantId=${encodeURIComponent(memberId)}` : "";
 }
 
 /**

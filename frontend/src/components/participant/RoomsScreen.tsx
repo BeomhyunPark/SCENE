@@ -1,6 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useLocation } from "react-router";
 import type { ParticipantRooms, RosterRoom } from "../../api/participantRooms";
+import { EachMember } from "./family";
+import { useFamily } from "./familyContext";
 import { EmptyNote } from "./HomeCard";
 import { formatPublishedAt } from "../eventFormat";
 import { useParticipantFeed } from "./participantFeed";
@@ -20,6 +22,7 @@ import { sentenceLines } from "../sentenceLines";
 export function RoomsScreen() {
   const { eventId } = useParticipantFeed();
   const query = useParticipantRoomsQuery(eventId);
+  const family = useFamily();
   const data = query.data;
   const { hash } = useLocation();
   const ready = Boolean(data?.rooms);
@@ -38,7 +41,13 @@ export function RoomsScreen() {
             {sentenceLines("최신 숙소를 불러오지 못했어요. 지난 내용을 보여 드려요.")}
           </p>
         ) : null}
-        <MyRoomSection data={data} />
+        {family.length > 0 ? (
+          <EachMember>
+            <MemberRoom eventId={eventId} />
+          </EachMember>
+        ) : (
+          <MyRoomSection data={data} />
+        )}
         {data.rooms ? <RosterSection rooms={data.rooms} myRoomId={data.myRoom?.roomId ?? null} /> : null}
         {data.publishedAt ? <p className="participant-room__updated">{publishedText(data.publishedAt)} 공개</p> : null}
       </>
@@ -55,12 +64,20 @@ export function RoomsScreen() {
   );
 }
 
+/** DEC-130 §5: one child's room in a family; the full table below stays once. */
+function MemberRoom({ eventId }: { eventId: string }) {
+  const query = useParticipantRoomsQuery(eventId);
+  if (!query.data) return <EmptyNote>{query.isError ? "숙소를 불러오지 못했어요." : "불러오는 중이에요."}</EmptyNote>;
+  return <MyRoomSection data={query.data} />;
+}
+
 function MyRoomSection({ data }: { data: ParticipantRooms }) {
+  const titleId = `my-room-title${useId()}`;
   const room = data.myRoom;
   if (data.status !== "ASSIGNED" || !room) {
     return (
-      <section className="participant-card" aria-labelledby="my-room-title">
-        <h2 id="my-room-title" className="participant-card__title">
+      <section className="participant-card" aria-labelledby={titleId}>
+        <h2 id={titleId} className="participant-card__title">
           내 방
         </h2>
         <EmptyNote>{sentenceLines(roomStateNote(data) ?? "")}</EmptyNote>
@@ -69,8 +86,8 @@ function MyRoomSection({ data }: { data: ParticipantRooms }) {
   }
   const meta = roomMeta(room);
   return (
-    <section className="participant-card" aria-labelledby="my-room-title">
-      <h2 id="my-room-title" className="participant-card__title">
+    <section className="participant-card" aria-labelledby={titleId}>
+      <h2 id={titleId} className="participant-card__title">
         내 방
       </h2>
       <p className="participant-card__event">{room.name}</p>
