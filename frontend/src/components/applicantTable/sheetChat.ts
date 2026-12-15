@@ -35,7 +35,7 @@ import { FILL_COLORS, TEXT_COLORS } from "./sheetPalette";
 /** Types whose values never go out: the name, free text, the operation memo. */
 const PRIVATE_TYPES = new Set(["person", "text", "memo"]);
 /** Labels that name personal information, on top of the fieldPrivacy keywords. */
-const PRIVATE_LABELS = ["이름", "성명", "연락처", "전화", "휴대폰", "핸드폰", "이메일", "메일", "주소", "메모", "생년월일", "생일", "보호자", "주민"];
+const PRIVATE_LABELS = ["이름", "성명", "연락처", "전화", "휴대폰", "핸드폰", "이메일", "메일", "주소", "메모", "생년월일", "생일", "보호자", "주민", "여권"];
 export const VALUES_MAX = 30;
 export const VALUE_LENGTH_MAX = 40;
 export const SHEET_DISTINCT_MAX = 10;
