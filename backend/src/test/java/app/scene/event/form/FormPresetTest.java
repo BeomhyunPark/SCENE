@@ -541,9 +541,73 @@ class FormPresetTest {
         false);
   }
 
+  @Test
+  void neutralWordingNamesNoPlaceAndOnlyTheWordingDiffers() {
+    // DEC-128: every question, option, and condition stays the same; only the place wording moves.
+    for (FormSetup.Mode mode : FormSetup.Mode.values()) {
+      FormSetup setup =
+          new FormSetup(
+              true,
+              false,
+              false,
+              List.of(),
+              List.of(),
+              true,
+              true,
+              mode,
+              days(3, true),
+              true,
+              true,
+              true,
+              true,
+              true,
+              false,
+              true);
+      List<FormPreset.Question> retreat = generate(setup, FRIDAY, FRIDAY.plusDays(2));
+      List<FormPreset.Question> neutral =
+          FormPreset.generate(
+              setup,
+              FRIDAY,
+              FRIDAY.plusDays(2),
+              PresetWording.NEUTRAL,
+              key -> ids.computeIfAbsent(key, missing -> UUID.randomUUID()));
+      assertThat(keys(neutral)).isEqualTo(keys(retreat));
+      assertThat(retreat.toString()).contains("수련회장");
+      assertThat(neutral.toString()).doesNotContain("수련회").doesNotContain("캠프");
+      for (int at = 0; at < retreat.size(); at++) {
+        assertThat(neutral.get(at).type()).isEqualTo(retreat.get(at).type());
+        assertThat(neutral.get(at).showWhen()).isEqualTo(retreat.get(at).showWhen());
+        assertThat(optionIds(neutral.get(at))).isEqualTo(optionIds(retreat.get(at)));
+      }
+    }
+    assertThat(PresetWording.of(null)).isSameAs(PresetWording.RETREAT);
+    assertThat(PresetWording.of("RETREAT")).isSameAs(PresetWording.RETREAT);
+    assertThat(PresetWording.of("CAMP")).isSameAs(PresetWording.CAMP);
+    for (String type :
+        List.of(
+            "VISION_TRIP", "OUTREACH", "SHORT_TERM_MISSION", "BIBLE_SCHOOL", "WORKSHOP", "OTHER")) {
+      assertThat(PresetWording.of(type)).as(type).isSameAs(PresetWording.NEUTRAL);
+    }
+  }
+
+  private static List<String> optionIds(FormPreset.Question question) {
+    List<String> out = new ArrayList<>();
+    JsonNode options = question.config().get("options");
+    if (options != null) {
+      for (JsonNode option : options) {
+        out.add(option.get("optionId").asString());
+      }
+    }
+    return out;
+  }
+
   private List<FormPreset.Question> generate(FormSetup setup, LocalDate start, LocalDate end) {
     return FormPreset.generate(
-        setup, start, end, key -> ids.computeIfAbsent(key, missing -> UUID.randomUUID()));
+        setup,
+        start,
+        end,
+        PresetWording.RETREAT,
+        key -> ids.computeIfAbsent(key, missing -> UUID.randomUUID()));
   }
 
   private static List<FormSetup.Day> days(int count, boolean worship) {

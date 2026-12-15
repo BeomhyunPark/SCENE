@@ -515,6 +515,76 @@ class FormSetupHttpIT {
   // ---- helpers ----
 
   /** Middle group and cell on a three-day event with the given lists and extra keys. */
+  @Test
+  void generatedWordingNamesThePlaceByEventType() throws Exception {
+    // DEC-128: 수련회 and an event without a type keep 수련회장, 캠프 says 캠프장, others no place.
+    assertThat(placeWording(null))
+        .containsExactly(
+            "수련회장에 언제 도착하나요?",
+            "수련회장에서 언제 출발하나요?",
+            "수련회장에서 숙박하지 않아요",
+            "수련회장에 어떻게 가세요?",
+            "수련회장에서 어떻게 돌아가세요?");
+    assertThat(placeWording("RETREAT")).isEqualTo(placeWording(null));
+    assertThat(placeWording("CAMP"))
+        .containsExactly(
+            "캠프장에 언제 도착하나요?",
+            "캠프장에서 언제 출발하나요?",
+            "캠프장에서 숙박하지 않아요",
+            "캠프장에 어떻게 가세요?",
+            "캠프장에서 어떻게 돌아가세요?");
+    List<String> neutral =
+        List.of("언제부터 참석하나요?", "언제까지 참석하나요?", "숙박하지 않아요", "갈 때 어떻게 가세요?", "올 때 어떻게 오세요?");
+    for (String type : List.of("BIBLE_SCHOOL", "VISION_TRIP", "WORKSHOP", "OTHER")) {
+      assertThat(placeWording(type)).as(type).isEqualTo(neutral);
+    }
+  }
+
+  /**
+   * Saves a RANGE setup with commuters on an event of {@code type}, saves it again, and returns the
+   * arrival, departure, commuter option, and both transport labels. The second save must not move
+   * them.
+   */
+  private List<String> placeWording(String type) throws Exception {
+    Held event = openEvent();
+    period(event, LocalDate.of(2027, 2, 25), LocalDate.of(2027, 2, 27));
+    jdbc.update("UPDATE events SET event_type = ? WHERE id = ?", type, event.eventId);
+    JsonNode created = json.readTree(created(write(post(forms(event)), event, "{}")));
+    String setupPath = forms(event) + "/" + created.get("formId").asString() + "/setup";
+    String body =
+        "{\"gender\":false,\"middleGroup\":false,\"cell\":false,"
+            + "\"attendance\":{\"partial\":true,\"worshipOnly\":false,\"mode\":\"RANGE\","
+            + "\"noLodging\":true},\"schedule\":"
+            + SCHEDULE
+            + ",\"transport\":{\"groupBus\":true,\"worshipShuttle\":false,\"car\":false,"
+            + "\"publicTransit\":true,\"support\":false}}";
+    JsonNode form = json.readTree(ok(write(put(setupPath), event, body)));
+    JsonNode again =
+        json.readTree(
+            ok(write(put(setupPath), event, body.replace("false,\"middle", "true,\"middle"))));
+    List<String> out = new ArrayList<>();
+    for (JsonNode current : List.of(form, again)) {
+      List<String> labels =
+          List.of(
+              preset(current, "ARRIVAL_SLOT").get("label").asString(),
+              preset(current, "DEPARTURE_SLOT").get("label").asString(),
+              preset(current, "NO_LODGING")
+                  .get("config")
+                  .get("options")
+                  .get(0)
+                  .get("label")
+                  .asString(),
+              preset(current, "TRANSPORT_IN").get("label").asString(),
+              preset(current, "TRANSPORT_OUT").get("label").asString());
+      if (out.isEmpty()) {
+        out.addAll(labels);
+      } else {
+        assertThat(labels).isEqualTo(out);
+      }
+    }
+    return out;
+  }
+
   private static String affiliationSetup(String middleGroups, String cells, String extra) {
     String day = "{\"breakfast\":false,\"lunch\":false,\"dinner\":false,\"worship\":false}";
     return "{\"gender\":false,\"middleGroup\":true,\"cell\":true,"
