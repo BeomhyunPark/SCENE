@@ -1004,6 +1004,14 @@ export function reviseAsSomeoneElse(participantId: string, fieldId: string, valu
   row.revision += 1;
 }
 
+/** Mock-click seam: sign in as a seeded participant without the login form (`sceneMock.participants.enterAs`). */
+export function enterAs(participantId: string): boolean {
+  const row = issued.find((item) => item.participantId === participantId && !item.withdrawal);
+  if (!row) return false;
+  session = { participantId: row.participantId, eventId: row.eventId };
+  return true;
+}
+
 export function clearParticipant(): void {
   session = null;
 }
