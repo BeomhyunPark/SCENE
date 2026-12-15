@@ -1,8 +1,10 @@
 import { useId, useState, type ReactNode } from "react";
+import type { EventType } from "../../api/events";
 import type { AttendanceMode, FormSetup, SetupDay } from "../../api/forms";
 import { Button } from "../Button";
 import { sentenceLines } from "../sentenceLines";
 import { fitSchedule } from "./fitSchedule";
+import { presetWording, type PresetWording } from "./presetWording";
 
 const DAYS_MAX = 10;
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -120,6 +122,7 @@ function initialSetup(saved: FormSetup | null, days: number): FormSetup {
 export function SetupCard({
   startDate,
   endDate,
+  eventType,
   saved,
   cohortOn,
   locked,
@@ -130,6 +133,7 @@ export function SetupCard({
 }: {
   startDate: string | null;
   endDate: string | null;
+  eventType: EventType | null;
   saved: FormSetup | null;
   cohortOn: boolean;
   locked: boolean;
@@ -140,6 +144,7 @@ export function SetupCard({
 }) {
   const days = startDate && endDate ? daysBetween(startDate, endDate) : 0;
   const usable = days >= 1 && days <= DAYS_MAX;
+  const wording = presetWording(eventType);
   const [draft, setDraft] = useState<FormSetup>(() => initialSetup(saved, usable ? days : 0));
   const [touched, setTouched] = useState(false);
   // A saved setup from the server replaces the draft unless the operator is mid-edit.
@@ -253,6 +258,7 @@ export function SetupCard({
           <ModePicker
             mode={draft.attendance.mode}
             slots={slotLabels(startDate!, draft.schedule)}
+            wording={wording}
             fixed={modeFixed}
             onChange={(mode) => change({ ...draft, attendance: { ...draft.attendance, mode } })}
           />
@@ -267,7 +273,7 @@ export function SetupCard({
               "통근자 숙박 제외 받기",
               draft.attendance.noLodging ?? false,
               (noLodging) => change({ ...draft, attendance: { ...draft.attendance, noLodging } }),
-              "전체·부분 참석자에게 '수련회장에서 숙박하지 않아요' 체크를 보여요. 체크한 사람은 모든 밤 숙박 인원에서 빠져요.",
+              `전체·부분 참석자에게 '${wording.noLodging}' 체크를 보여요. 체크한 사람은 모든 밤 숙박 인원에서 빠져요.`,
             )}
           </div>
         ) : null}
@@ -367,11 +373,13 @@ export function SetupCard({
 function ModePicker({
   mode,
   slots,
+  wording,
   fixed,
   onChange,
 }: {
   mode: AttendanceMode;
   slots: string[];
+  wording: PresetWording;
   fixed: boolean;
   onChange: (mode: AttendanceMode) => void;
 }) {
@@ -411,9 +419,9 @@ function ModePicker({
           <p className="setup-card__sample-title">참가자에게 이렇게 보여요</p>
           {mode === "RANGE" ? (
             <>
-              <p>수련회장에 언제 도착하나요?</p>
+              <p>{wording.arrivalSlot}</p>
               <span className="setup-card__sample-chip">{first}부터</span>
-              <p>수련회장에서 언제 출발하나요?</p>
+              <p>{wording.departureSlot}</p>
               <span className="setup-card__sample-chip">{last}까지</span>
             </>
           ) : (

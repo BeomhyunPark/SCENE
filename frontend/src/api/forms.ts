@@ -112,7 +112,7 @@ export type FormSetup = {
   cells: string[];
   /** `mode` is always in a response. A setup saved before DEC-074 reads as `SLOTS`. */
   /**
-   * `noLodging` (DEC-074 Follow-up 2026-11-17) asks commuters to check 수련회장에서 숙박하지 않아요.
+   * `noLodging` (DEC-074 Follow-up 2026-11-17) asks commuters to check 숙박하지 않아요 (place by event type, DEC-128).
    * A setup saved before it reads as false; leaving it out keeps the stored value.
    */
   attendance: { partial: boolean; worshipOnly: boolean; mode: AttendanceMode; noLodging?: boolean };

@@ -478,6 +478,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           <SetupCard
             startDate={event.startDate}
             endDate={event.endDate}
+            eventType={event.eventType}
             saved={form.data.setup}
             cohortOn={cohort ? !cohort.hidden : false}
             locked={locked}
