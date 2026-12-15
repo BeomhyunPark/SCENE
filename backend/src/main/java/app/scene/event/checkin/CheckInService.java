@@ -108,7 +108,7 @@ public class CheckInService {
             .find(spaceId, eventId)
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
     CheckInCounts counts = checkIns.counts(spaceId, eventId);
-    ArrivalRoster.Snapshot snapshot = arrivals.read(spaceId, eventId, readTime());
+    ArrivalRoster.Snapshot snapshot = arrivals.read(spaceId, eventId, event.zone(), readTime());
     CheckInSummary.Arrival arrival =
         snapshot.slotted()
             ? new CheckInSummary.Arrival(
@@ -157,7 +157,8 @@ public class CheckInService {
     boolean phoneVisible = allows(opened, actorId, Permission.CHECKIN_WRITE);
     boolean byPhone = phoneVisible && text != null && PHONE_LAST4.matcher(text).matches();
     UUID spaceId = opened.location().spaceId();
-    ArrivalRoster.Snapshot snapshot = arrivals.read(spaceId, eventId, readTime());
+    ArrivalRoster.Snapshot snapshot =
+        arrivals.read(spaceId, eventId, opened.location().zone(), readTime());
     Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId);
     Instant at = clock.instant();
     long total;

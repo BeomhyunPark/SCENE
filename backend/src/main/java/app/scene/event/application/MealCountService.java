@@ -5,11 +5,14 @@ import app.scene.common.error.SceneException;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
+import app.scene.event.lifecycle.EventZone;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,9 +65,11 @@ public class MealCountService {
    */
   public MealCounts count(UUID spaceId, UUID eventId) {
     Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
-    String eventStatus = events.find(spaceId, eventId).map(EventRow::lifecycleStatus).orElse(null);
+    Optional<EventRow> event = events.find(spaceId, eventId);
+    String eventStatus = event.map(EventRow::lifecycleStatus).orElse(null);
+    ZoneId zone = event.map(EventRow::zone).orElse(EventZone.DEFAULT);
 
-    ArrivalSource.Loaded loaded = source.load(spaceId, eventId);
+    ArrivalSource.Loaded loaded = source.load(spaceId, eventId, zone);
     List<ArrivalSource.Person> people = loaded.people();
     long checkedIn = people.stream().filter(ArrivalSource.Person::arrived).count();
     if (loaded.days().isEmpty()) {

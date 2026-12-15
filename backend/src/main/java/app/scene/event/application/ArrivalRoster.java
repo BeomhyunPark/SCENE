@@ -62,8 +62,8 @@ public class ArrivalRoster {
     }
   }
 
-  public Snapshot read(UUID spaceId, UUID eventId, Instant now) {
-    ArrivalSource.Loaded loaded = source.load(spaceId, eventId);
+  public Snapshot read(UUID spaceId, UUID eventId, ZoneId zone, Instant now) {
+    ArrivalSource.Loaded loaded = source.load(spaceId, eventId, zone);
     Map<ArrivalStatus, Long> counts = new EnumMap<>(ArrivalStatus.class);
     for (ArrivalStatus status : ArrivalStatus.values()) {
       counts.put(status, 0L);
