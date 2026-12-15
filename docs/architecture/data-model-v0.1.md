@@ -11,7 +11,7 @@
 | Core | `users`, `spaces`, `members`, `events`, `event_users`, `event_user_permissions`(2026-10-02), `participants` | identity, tenant, 참가 운영 주체. User와 Participant 구분 |
 | Common | `tasks`, `task_checklist_items`(2026-10-02), `schedules`, `notices` | 업무, 현재 일정, 변경 안내. 범용 Workflow Engine 아님 |
 | Application | `forms`, `fields`, `applications`, `answers`, `participant_access` | 제출 원본·revision, 참가자 접근키. 운영 상태 저장소 아님 |
-| Finance | Fee, Payment (`fees`, `payments`) | 부과와 실제 금전 흐름 구분 |
+| Finance | Fee, Payment (`fees`, `payments`) | 부과와 실제 금전 흐름 구분. (2026-12-15 DEC-132: 지금은 입금 확인 상태만 `event_fee_settings`·`event_fee_payments`에 둔다. [아래 절](#2026-12-15-회비와-입금-확인-1228-dec-132)) |
 | Assignment | `groups`, `group_members`, `group_leaders`, `rooms`, `room_members`, `rides`, `ride_members` | 각 업무가 배정 상태 직접 소유. 범용 `assignments` 테이블 없음 |
 | Field | Check-in (`checkins`, `checkin_logs`) | current state와 history 분리 |
 | Mission | Partner, Flight, Flight Member (`partners`, `flights`, `flight_members`) | v0.1 범위 한정 |
@@ -66,7 +66,7 @@ Flight/Class 배정은 Mission/Child 업무에서 관리한다. 지도는 해당
 - Group/Room/Ride/Class 이동은 source 제거와 target 추가를 move command transaction으로 처리한다. 중간 unassigned 상태를 외부에 노출하지 않는다.
 - Flight 이동 endpoint도 대화에서 제시됐다. 상세 constraint는 확장하지 않는다.
 - Fee는 부과, Payment는 금전 흐름. Payment UPDATE/DELETE 대신 VOID/REFUND 기록을 사용한다.
-- Fee 상태: `OPEN / WAIVED / CANCELLED`. `PAID boolean`으로 모델링하지 않는다.
+- Fee 상태: `OPEN / WAIVED / CANCELLED`. `PAID boolean`으로 모델링하지 않는다. (2026-12-15 DEC-132: 장부는 아직 만들지 않았다. 지금의 회비는 사람별 "입금 확인" 상태 한 행이고 금전 흐름 기록이 아니다. [아래 절](#2026-12-15-회비와-입금-확인-1228-dec-132))
 - Payment `kind`: `PAYMENT / REFUND`; `source`: `MANUAL / IMPORT / BANK`; `method`: `TRANSFER / CASH / CARD / OTHER`; `status`: `POSTED / VOID`. 이 값만으로 외부 은행·카드 연동 구현을 확정하지 않는다.
 - Check-in current state 변경과 check-in history를 같은 transaction으로 남긴다.
 - Task는 `TODO / DOING / DONE / CANCELLED` (`varchar + CHECK`). (2026-10-02 #31, DEC-062) `tasks.version`을 두되 complete·reopen에서만 검사한다. 체크 항목은 아래 `task_checklist_items`에 둔다.
@@ -271,3 +271,35 @@ ENDED는 조회·정산·회고·후속 업무·후속 공지·감사 가능한 
 | `permission_snapshot` | 수락 때 지운 받는 사람의 override. 개인정보 없음 |
 
 같은 범위·같은 `from_user_id`의 PENDING은 하나다. `handover_ends_at`이 지나면 권한 판정은 COMPLETED로 계산하고, 정리 job이 늦어도 권한이 남지 않는다. 보관은 새 상태 없이 그 행사의 PENDING `event_invitations`를 `REVOKED`로 바꾼다. 방치된 DRAFT는 이 전이를 쓰지 않고 DEC-061 삭제 요청으로 정리한다.
+
+## 2026-12-15 회비와 입금 확인 (#1228, DEC-132)
+
+§1·§5의 Fee·Payment 장부(부과와 금전 흐름, VOID/REFUND)는 만들지 않았다. 운영자가 지금 하는 일은 "이 사람의 입금을 확인했다"이므로, 그 상태만 두 표에 둔다(`V67__event_fees.sql`). 부분 입금·환불·영수증이 필요해지면 이 두 표 옆에 장부 표를 더하고, 이 표들의 `paid`는 "운영자가 확인함" 표시로 남긴다.
+
+`event_fee_settings` (행사당 한 행)
+
+| 컬럼 | 의미 |
+|---|---|
+| `space_id`, `event_id` | tenant. PK `(space_id, event_id)`, FK `(event_id, space_id) → events` |
+| `amount` | int, 원. 0–100,000,000. null이면 금액 없음(참가자 카드 없음) |
+| `guide` | varchar(300). 입금 안내 한 줄(은행·계좌·예금주) |
+| `due_date` | date. 마감 |
+| `version` | 1부터. 저장마다 1 오른다 |
+| `updated_by`, `updated_at` | 마지막으로 저장한 사용자·시각 |
+
+`event_fee_payments` (행사·참가자당 한 행, 처음 바꿀 때 생긴다)
+
+| 컬럼 | 의미 |
+|---|---|
+| `space_id`, `event_id`, `participant_id` | tenant. PK `(space_id, event_id, participant_id)`, FK `(space_id, event_id, participant_id) → participants (space_id, event_id, id)` |
+| `paid` | 입금 확인 여부. 기본 false |
+| `custom_amount` | int, 원. 그 사람만의 금액. null이면 행사 금액 |
+| `paid_at`, `confirmed_by` | 확인 시각·확인한 사용자. `paid`일 때만 있고 CHECK `event_fee_payments_paid`가 묶는다 |
+| `memo` | varchar(100). 운영자만 본다. audit에 넣지 않는다 |
+| `version` | 1부터. 바꿀 때마다 1 오른다 |
+| `updated_by`, `updated_at` | 마지막으로 바꾼 사용자·시각 |
+
+- 행 기준은 신청이 아니라 참가자다. 신청을 고쳐 revision이 바뀌거나 취소 후 되돌려도 확인이 남는다. 대상(지금 `SUBMITTED` 신청이 있는지)은 읽을 때마다 판단한다.
+- 확인·취소 이력은 따로 표를 두지 않고 `audit_logs`(`FEE_CONFIRMED`·`FEE_UNCONFIRMED`)에서 읽는다.
+- `event_features.feature` CHECK에 `fees`를 더했다. 기존 행사에 행을 넣지 않는다.
+- 개인정보 삭제(DEC-061)는 `event_fee_payments`를 지우고 `event_fee_settings`는 남긴다. 휴지통 영구 삭제는 둘 다 지운다.

@@ -197,7 +197,7 @@ export const eventHandlers = [
     };
     addEvent(event);
     // DEC-120 §7: a copy keeps the source's features.
-    offFeatures.set(event.eventId, new Set(offFeatures.get(source.eventId) ?? []));
+    offFeatures.set(event.eventId, new Set(offFeatures.get(source.eventId) ?? SEEDED_OFF));
     addOperator(event.eventId, operator.userId, operator.displayName, "OWNER");
     const detail = toDetail(event);
     operatorRequests[operatorRequests.length - 1].response = detail;
@@ -391,9 +391,11 @@ function toDetail(event: StoredEvent) {
  * migration (#1004); an event made here starts with all off (#1007); turning one off only hides it.
  */
 const offFeatures = new Map<string, Set<string>>();
+/** 회비 (DEC-132) came after #1004: a seeded event has it off, as on the server. */
+const SEEDED_OFF = ["fees"];
 export function featuresOf(eventId: string): string[] {
-  const off = offFeatures.get(eventId);
-  return EVENT_FEATURES.filter((feature) => !off?.has(feature));
+  const off = offFeatures.get(eventId) ?? new Set(SEEDED_OFF);
+  return EVENT_FEATURES.filter((feature) => !off.has(feature));
 }
 export function resetEventFeatures(): void {
   offFeatures.clear();
@@ -409,7 +411,7 @@ function featureRoute(request: Request, params: Record<string, unknown>, cookies
   if (event.lifecycleStatus === "ARCHIVED") return problem(409, "EVENT_ARCHIVED");
   const feature = String(params.feature);
   if (!(EVENT_FEATURES as readonly string[]).includes(feature)) return problem(400, "VALIDATION_FAILED");
-  const off = offFeatures.get(eventId) ?? new Set<string>();
+  const off = offFeatures.get(eventId) ?? new Set<string>(SEEDED_OFF);
   if (on) off.delete(feature);
   else off.add(feature);
   offFeatures.set(eventId, off);

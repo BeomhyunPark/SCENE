@@ -2,6 +2,7 @@ import { CheckInCard } from "./cards/CheckInCard";
 import { EventHeadCard } from "./cards/EventHeadCard";
 import { EachMember } from "./family";
 import { useFamily } from "./familyContext";
+import { FeeCard } from "./cards/FeeCard";
 import { GroupCard } from "./cards/GroupCard";
 import { InstallHint } from "./InstallHint";
 import { LatestNoticesCard } from "./cards/LatestNoticesCard";
@@ -34,6 +35,7 @@ export function HomeTab() {
         <EachMember>
           {features?.checkin === false ? null : <CheckInCard />}
           {features?.rides ? <RideCard /> : null}
+          {features?.fees ? <FeeCard /> : null}
           {features?.groups ? <GroupCard /> : null}
           {features?.rooms ? <RoomCard /> : null}
         </EachMember>
@@ -49,6 +51,7 @@ export function HomeTab() {
       {features?.schedule ? <NowNextCard /> : null}
       {features?.notices ? <LatestNoticesCard /> : null}
       {features?.rides ? <RideCard /> : null}
+      {features?.fees ? <FeeCard /> : null}
       {features?.checkin === false ? null : <CheckInCard />}
       {features?.groups ? <GroupCard /> : null}
       {features?.rooms ? <RoomCard /> : null}

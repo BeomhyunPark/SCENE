@@ -99,6 +99,44 @@ describe("participant home (#425)", () => {
     expect(screen.queryByText("기사 비밀")).not.toBeInTheDocument();
   });
 
+  it("shows 회비 with the account copy and 확인 전 when the fee feature is on (DEC-132)", async () => {
+    server.use(
+      me(),
+      home({ features: { fees: true } }),
+      ...cards(),
+      http.get("/api/v1/participant/fee", () =>
+        HttpResponse.json({ status: "UNPAID", amount: 150000, guide: "국민은행 123456-01-234567 예금주 사랑의교회", dueDate: "2027-02-15", paidAt: null }),
+      ),
+    );
+    openApp();
+    const card = await screen.findByRole("region", { name: "회비" });
+    expect(await within(card).findByText("150,000원")).toBeInTheDocument();
+    expect(within(card).getByText("확인 전")).toBeInTheDocument();
+    expect(within(card).getByText("2월 15일 (월)")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "계좌번호 123456-01-234567 복사" })).toBeInTheDocument();
+  });
+
+  it("says 입금 확인됨 and has no fee card while the feature is off (DEC-132)", async () => {
+    server.use(
+      me(),
+      home({ features: { fees: true } }),
+      ...cards(),
+      http.get("/api/v1/participant/fee", () =>
+        HttpResponse.json({ status: "PAID", amount: 80000, guide: null, dueDate: null, paidAt: "2027-01-10T01:00:00Z" }),
+      ),
+    );
+    const view = openApp();
+    const card = await screen.findByRole("region", { name: "회비" });
+    expect(await within(card).findByText("입금 확인됨")).toBeInTheDocument();
+    expect(within(card).getByText("80,000원")).toBeInTheDocument();
+    view.unmount();
+
+    server.use(home());
+    openApp();
+    await screen.findByText("2027 청년부 겨울수련회");
+    expect(cardTitles()).not.toContain("회비");
+  });
+
   it("says 배정된 차량이 없어요 to someone without a vehicle", async () => {
     server.use(
       me(),

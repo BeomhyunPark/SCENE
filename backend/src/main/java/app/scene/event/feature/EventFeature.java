@@ -21,7 +21,9 @@ public enum EventFeature {
   /** 준비 업무. */
   TASKS("tasks"),
   /** 설문·회고. */
-  WRAPUP("wrapup");
+  WRAPUP("wrapup"),
+  /** 회비 (DEC-132): the fee, 입금 안내 and per-person 입금 확인. */
+  FEES("fees");
 
   private final String key;
 

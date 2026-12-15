@@ -37,8 +37,9 @@ void Promise.all([
   import("./handlers/taskSuggest"),
   import("./deskRooms"),
   import("./checkInStore"),
-]).then(([forms, operator, participants, groups, operations, tasks, feed, schedule, rooms, inbox, demo, spaceNotifications, taskSuggest, deskRooms, checkIns]) => {
+  import("./feeStore"),
+]).then(([forms, operator, participants, groups, operations, tasks, feed, schedule, rooms, inbox, demo, spaceNotifications, taskSuggest, deskRooms, checkIns, fees]) => {
   Object.assign(window, {
-    sceneMock: { forms, operator, participants, groups, operations, tasks, feed, schedule, rooms, inbox, demo, spaceNotifications, taskSuggest, deskRooms, checkIns },
+    sceneMock: { forms, operator, participants, groups, operations, tasks, feed, schedule, rooms, inbox, demo, spaceNotifications, taskSuggest, deskRooms, checkIns, fees },
   });
 });

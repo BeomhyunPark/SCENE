@@ -55,6 +55,8 @@ export const queryKeys = {
   /** 숙소 배정판 (G3 #458). */
   roomBoard: (eventId: string) => ["events", eventId, "room-board"] as const,
   rideBoard: (eventId: string) => ["events", eventId, "ride-board"] as const,
+  /** 회비 (DEC-132): settings and the 입금 확인 list. */
+  feeBoard: (eventId: string) => ["events", eventId, "fees"] as const,
   /** 행사 참가자 설정 (DEC-083 §2): 조원 명단 스위치와 숙소 공개 범위. */
   participantSettings: (eventId: string) => ["events", eventId, "participant-settings"] as const,
   /** Schedule working copy (C4). The editor reads the same entry for days, slots and the item. */
@@ -116,6 +118,8 @@ export const queryKeys = {
   participantNotices: (eventId: string) => ["participant", "notices", eventId] as const,
   participantRooms: (eventId: string) => ["participant", "rooms", eventId] as const,
   participantRides: (eventId: string) => ["participant", "rides", eventId] as const,
+  /** 회비 card (DEC-132): reloaded when `updates.fee` changes. */
+  participantFee: (eventId: string) => ["participant", "fee", eventId] as const,
   participantApplication: (eventId: string) => ["participant", "application", eventId] as const,
   participantNotifications: (eventId: string) => ["participant", "notifications", eventId] as const,
   /** D7: whether the server sends web push, and its key. Under `participantAll`, so it leaves with the session. */

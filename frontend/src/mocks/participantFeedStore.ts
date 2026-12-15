@@ -1,4 +1,5 @@
 import { checkInLogsOf } from "./checkInStore";
+import { feeCardOn, feeVersionOf } from "./feeStore";
 import { completionNoticeOf, eventFormId } from "./formStore";
 import { publicationCount } from "./groupStore";
 import { participantSettingsVersion } from "./participantSettingsStore";
@@ -60,6 +61,8 @@ export function readFeatures(eventId: string) {
     rooms: all || rowOf(eventId).rooms > 0,
     checkin: true,
     wrapup: true,
+    // 회비 (DEC-132): only while on with an amount, like the server.
+    ...(feeCardOn(eventId) ? { fees: true } : {}),
   };
 }
 
@@ -81,6 +84,7 @@ export function readUpdates(eventId: string, participantId: string) {
     ...row,
     checkIn: checkInLogsOf(eventId).filter((log) => log.participantId === participantId).length,
     application: currentApplicationRevision(participantId) ?? 0,
+    ...(feeVersionOf(eventId, participantId) === undefined ? {} : { fee: feeVersionOf(eventId, participantId) }),
     notifications: participantNotificationSummary(participantId),
     pollAfterSeconds,
     serverTime: new Date().toISOString(),

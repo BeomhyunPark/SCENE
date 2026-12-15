@@ -286,7 +286,7 @@ curl -sS \
 
 ### 행사 기능
 
-행사마다 켠 기능이다(DEC-120, #1003). 뼈대 메뉴(홈·참가 현황·공지·일정표·운영자·설정)는 기능이 아니라 늘 있다. 키는 `groups`(조 편성), `rooms`(숙소), `meals`(식수 현황), `rides`(차량), `checkin`(현장 체크인·떠남·귀가 확인), `tasks`(준비 업무), `wrapup`(설문·회고)이다.
+행사마다 켠 기능이다(DEC-120, #1003). 뼈대 메뉴(홈·참가 현황·공지·일정표·운영자·설정)는 기능이 아니라 늘 있다. 키는 `groups`(조 편성), `rooms`(숙소), `meals`(식수 현황), `rides`(차량), `checkin`(현장 체크인·떠남·귀가 확인), `tasks`(준비 업무), `wrapup`(설문·회고), `fees`(회비, [회비](#회비))이다. `fees`는 V67에서 더했고 기존 행사에는 행이 없다(꺼짐).
 
 | 경로 | 뜻 |
 | --- | --- |
@@ -301,7 +301,7 @@ curl -sS \
 - `ARCHIVED` 행사는 `409 EVENT_ARCHIVED`다. `ENDED` 행사는 바꿀 수 있다(끝난 뒤 설문·회고를 켠다).
 - 끄는 것은 켬 표시만 지운다. 조·방·배정·공개본·업무 같은 그 기능의 데이터는 그대로이고 다시 켜면 돌아온다.
 - 이미 켠 것을 켜거나 꺼진 것을 끄면 아무것도 바뀌지 않고 `200`이다. 바뀌면 같은 트랜잭션에서 audit `EVENT_FEATURE_ENABLED`·`EVENT_FEATURE_DISABLED`(`{"feature":"groups"}`)를 남기고 참가자 피드 `home`을 올린다.
-- 참가자 홈 `features.groups`·`rooms`·`rides`는 그 기능이 꺼져 있으면 공개본이 있어도 꺼진다. `features.checkin`(도착 QR)·`wrapup`(설문 카드)은 규칙 없이 그 기능을 켰는지 그대로다(#1028)([참가자 홈](#참가자-홈갱신-확인알림)).
+- 참가자 홈 `features.groups`·`rooms`·`rides`는 그 기능이 꺼져 있으면 공개본이 있어도 꺼진다. `features.checkin`(도착 QR)·`wrapup`(설문 카드)은 규칙 없이 그 기능을 켰는지 그대로다(#1028)([참가자 홈](#참가자-홈갱신-확인알림)). `features.fees`는 켜져 있고 금액이 있을 때만 나타난다([회비](#갱신-값-2)).
 
 ### `GET /api/v1/operator/spaces/{spaceId}/events`
 
@@ -2290,6 +2290,7 @@ CSRF가 필요하다.
 | `mealOrder` | 행사 | 아직 오르는 경로가 없다. 1월에는 쓰지 않는다(식사 순서 보류). 키는 남고 늘 0이다 |
 | `checkIn` | 참가자 | 내 `checkin_logs`의 최대 `seq`(체크인·취소). 없으면 0. 카카오 가족이면 가족 전체의 최대(DEC-130 §5) |
 | `application` | 참가자 | 내 신청의 최대 `revision`. 없으면 0. 카카오 가족이면 사람마다 최대 `revision`의 합 |
+| `fee` | 참가자 | [회비](#회비) 설정 `version` + 내 확인 행 `version`(카카오 가족이면 가족 전체 확인 행 `version`의 합). 설정이 없으면 키가 없다 |
 | `notifications.latestSeq` | 참가자 | 내 알림의 최대 `seq`. 없으면 0 |
 | `notifications.unreadCount` | 참가자 | 읽지 않은 내 알림 수. 100에서 멈춘다 |
 
@@ -4534,6 +4535,95 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 8. `RIDE_WRITE`가 없으면 쓰기가 `403`이다.
 9. 신청을 취소하면 배정 행이 빠지고, 표·CSV는 공개본 기준이며 공개 전 CSV에는 `차량` 열이 없다.
 
+## 회비
+
+> [#1228](https://github.com/BeomhyunPark/SCENE/issues/1228)(상위 #1223). 컨트롤러 `event/fee/FeeController`·`ParticipantFeeController`, 서비스 `FeeService`·`ParticipantFeeService`, 스키마 `V67__event_fees.sql`. 정책은 [DEC-132](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면 `/events/{eventId}/fees`, 참가자는 홈 "회비" 카드.
+
+행사 기능 `fees`(회비)다. 기존 행사와 새 행사 모두 꺼진 채이고 OWNER가 [행사 기능](#행사-기능)에서 켠다. 운영자 경로는 기능이 꺼져 있어도 막지 않는다(DEC-120 §3, 끄면 숨기기만). 참가자 경로는 꺼져 있으면 `OFF`다.
+
+금액은 원 단위 정수(0–100,000,000)다. 대상은 지금 `SUBMITTED` 신청이 있는 참가자다. 신청을 취소한 사람은 목록·합계에서 빠지고, 되돌리면 그 사람의 확인 행이 그대로 돌아온다.
+
+| 동작 | 권한 |
+|---|---|
+| 목록·설정 조회 | 유효한 `FINANCE_READ` |
+| 설정 저장, 사람별 입금 확인·금액·메모 | 유효한 `FINANCE_WRITE` |
+
+`FINANCE_READ`·`FINANCE_WRITE`는 `OWNER`와 `MANAGER`가 기본으로 갖고 `STAFF`는 사람별 `GRANT`로만 받는다. 행사 역할이 없는 공간 `OWNER`·`ADMIN`도 `403 FORBIDDEN`이다(다른 기능의 "활성 공간 OWNER·ADMIN 조회"와 다르다). 판정 순서는 행사 없음·멤버 아님(`404`·`403 NOT_A_MEMBER`) → 권한(`403 FORBIDDEN`) → 형식(`400 VALIDATION_FAILED`) → 행사 상태 → 대상(`404`) → 버전(`409 CONCURRENT_MODIFICATION`, `version`)이다. 쓰기는 `ARCHIVED`에서 `409 EVENT_ARCHIVED`이고, `ENDED`는 막지 않는다(늦은 입금 확인). 새 ErrorCode는 없다.
+
+### `GET /api/v1/operator/events/{eventId}/fees`
+
+`200`
+
+```json
+{
+  "settings": { "amount": 150000, "guide": "국민은행 123456-01-234567 예금주 사랑의교회", "dueDate": "2027-02-15", "version": 3 },
+  "people": [
+    {
+      "participantId": "…", "applicationId": "…", "name": "김하나", "cohort": "94",
+      "amount": 100000, "customAmount": 100000,
+      "paid": true, "paidAt": "2027-01-10T03:00:00Z", "confirmedByName": "박운영",
+      "memo": "형제 할인", "version": 2
+    }
+  ]
+}
+```
+
+- `settings`는 저장 전이면 `{ "amount": null, "guide": null, "dueDate": null, "version": 0 }`이다.
+- `people`은 `SUBMITTED` 신청이 있는 참가자를 이름(`COLLATE "C"`) 순으로. `applicationId`는 지금 신청, `cohort`는 신청서 기수 답(없으면 `null`)이다.
+- `amount`는 그 사람이 낼 금액이다: `customAmount`가 있으면 그것, 없으면 행사 금액(없으면 `null`). `version` 0은 아직 그 사람의 행이 없다는 뜻이다.
+- `paidAt`·`confirmedByName`은 `paid`일 때만 있다. 전화·답 값은 없다. 합계(확인 n/m명, 받은 금액, 남은 금액)는 화면이 `people`로 센다: 받은 금액은 `paid`인 사람의 `amount` 합이다.
+
+### `PUT /api/v1/operator/events/{eventId}/fees/settings`
+
+`{ "amount": 150000, "guide": "국민은행 …", "dueDate": "2027-02-15", "expectedVersion": 0 }` → `200 { settings 객체 }`.
+
+- 세 값을 모두 바꾼다. 빠진 키·`null`·빈 글자는 비운다. `guide`는 앞뒤 공백을 지운다.
+- 형식(`400`, 필드): `amount` 0–100,000,000 정수, `guide` 0–300자, `dueDate` 있는 날짜 `YYYY-MM-DD`, `expectedVersion` 0 이상 정수(필수). 본문이 객체가 아니면 필드 `expectedVersion`이다.
+- `expectedVersion`이 지금 `version`(저장 전 0)과 다르면 `409 CONCURRENT_MODIFICATION`(`version`).
+- 같은 값이면 저장하지 않고 지금 설정을 돌려준다. 바뀌면 `version`이 1 오르고 audit `FEE_SETTINGS_UPDATED`(`{"fields":["amount",…],"version":N}`, 값 없음)를 남긴다. 금액이 생기거나 없어지면 같은 트랜잭션에서 참가자 피드 `home`을 올린다(`features.fees`가 따라 바뀐다).
+
+### `PATCH /api/v1/operator/events/{eventId}/fees/people/{participantId}`
+
+`{ "expectedVersion": 0, "paid": true, "customAmount": 100000, "memo": "형제 할인" }` → `200 { people의 사람 객체 }`.
+
+- 넣지 않은 키는 그대로다. `customAmount: null`은 행사 금액으로 돌아가고 `memo: null`·빈 글자는 메모를 비운다.
+- 형식(`400`, 필드): `paid` 불리언, `customAmount` 0–100,000,000 정수, `memo` 0–100자, `expectedVersion` 0 이상 정수(필수).
+- 지금 `SUBMITTED` 신청이 없는 참가자(취소·다른 행사·없음)는 `404 RESOURCE_NOT_FOUND`다.
+- `expectedVersion`이 그 사람의 `version`(행이 없으면 0)과 다르면 `409 CONCURRENT_MODIFICATION`(`version`).
+- 같은 값이면 저장하지 않는다. `paid`를 `true`로 바꾸면 `paidAt`은 지금, 확인한 사람은 요청자다. `false`로 바꾸면 둘 다 비운다. 금액·메모만 바꾸면 확인 시각·확인한 사람은 그대로다.
+- audit: `paid`가 바뀌면 `FEE_CONFIRMED` 또는 `FEE_UNCONFIRMED`, `customAmount`가 바뀌면 `FEE_AMOUNT_CHANGED`. detail은 `{"participantId","version"}`뿐이고 금액·메모는 없다. 메모만 바꾸면 audit이 없다.
+
+### `GET /api/v1/participant/fee`
+
+참가자 세션. `Cache-Control: no-store`. 행사 상태로 막지 않는다. audit 없음.
+
+```json
+{ "status": "UNPAID", "amount": 150000, "guide": "국민은행 123456-01-234567 예금주 사랑의교회", "dueDate": "2027-02-15", "paidAt": null }
+```
+
+- `status`: `OFF`(기능이 꺼졌거나 금액이 없음), `NOT_ELIGIBLE`(`SUBMITTED` 신청 없음), `UNPAID`, `PAID`. 앞의 둘은 다른 값이 모두 `null`이다.
+- `amount`는 운영자가 그 사람의 금액을 정했으면 그 금액이다. `paidAt`은 `PAID`일 때만. 메모·확인한 운영자·다른 사람은 없다.
+
+### 갱신 값
+
+참가자 홈 `features.fees`는 기능이 켜져 있고 금액이 정해졌을 때만 `true`로 **나타나고**, 그 밖에는 키가 없다(꺼진 행사의 응답은 전과 같다). `updates.fee`(참가자 범위)는 설정 `version` + 그 사람의 확인 행 `version`이고, 설정이 없으면 키가 없다. 화면은 값이 바뀌면 `/participant/fee`를 다시 읽는다. 알림은 만들지 않는다.
+
+### 표·CSV·기록·복제
+
+- [신청자 CSV](#post-apiv1operatoreventseventidapplicationsexport): 회비가 켜져 있고 내려받는 사람에게 `FINANCE_READ`가 있으면 마지막 열로 `회비 확인`(`확인` 또는 빈칸)이 붙는다. 그 밖에는 열 구성이 전과 같다. 참가 현황 표에는 회비 열이 없다.
+- [변경 기록](#변경-기록): `FEE_CONFIRMED`·`FEE_UNCONFIRMED`가 `APPLICATION` 묶음에 `participant`와 함께 나온다. 읽는 사람에게 `FINANCE_READ`가 없으면 이 줄은 빠진다.
+- [복제](#post-apiv1operatoreventseventidcopies)는 기능 켬과 `guide`만 가져온다(금액·마감은 `null`, `version` 1). 날짜 옮기기는 마감을 옮기지 않는다.
+- [개인정보 삭제](#참가자-개인정보-삭제)는 `event_fee_payments`를 지우고 `event_fee_settings`는 남긴다. 휴지통 영구 삭제는 둘 다 지운다.
+
+### 시험 조건 (`FeeHttpIT`)
+
+1. 설정이 저장되고 `version`이 오르며, 형식·버전 오류가 맞고, 같은 값은 저장도 audit도 없다. 빠진 키는 비운다.
+2. 목록은 `SUBMITTED` 신청이 있는 사람만 이름 순으로 담고, 취소한 사람은 빠진다.
+3. 입금 확인·취소가 확인한 사람·시각과 audit·변경 기록을 남기고, 사람별 금액·메모가 저장되며 메모 수정은 확인 시각을 바꾸지 않는다. `ENDED`는 쓸 수 있고 `ARCHIVED`는 `409 EVENT_ARCHIVED`다.
+4. `FINANCE_READ`·`FINANCE_WRITE`가 없으면 `403`이다. STAFF는 `GRANT`로 받고, 행사 역할 없는 공간 ADMIN은 `403`, `FINANCE_READ`를 `REVOKE`한 MANAGER의 변경 기록에는 회비 줄이 없다.
+5. 참가자는 꺼졌거나 금액이 없으면 `OFF`이고 `features.fees`가 없다. 켜고 금액을 정하면 내 금액·입금 안내·상태가 보이고, 확인하면 `updates.fee`가 바뀐다.
+6. CSV의 `회비 확인` 열은 기능이 켜져 있고 `FINANCE_READ`가 있을 때만 있다.
+
 ## 일정표
 
 > [#435](https://github.com/BeomhyunPark/SCENE/issues/435)(로드맵 C2·C3)에서 서버에 열었다. 컨트롤러 `event/schedule/ScheduleController`·`ParticipantScheduleController`, 스키마 `V23__schedule.sql`. 정책은 [DEC-081](../../docs/product/PRODUCT_DECISIONS.md)과 그 Follow-up(2026-11-20, #435)이다. 화면 규칙(운영자 편집·참가자 일정 탭)은 [일정표 계약 초안](../../docs/architecture/schedule-contract.md)에 남아 있다.
@@ -5250,6 +5340,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 | `APPLICATION` | `APPLICATION_REVISED` | `applications` revision 2 이상 | `participant`, `changedFields`(바뀐 질문 제목, 저장 당시 제목) |
 | | `PARTICIPANT_ADDED` | `applications` revision 1 `OPERATOR` | `participant` |
 | | `APPLICATION_WITHDRAWN`, `APPLICATION_RESTORED` | `application_status_logs` | `participant` |
+| | `FEE_CONFIRMED`, `FEE_UNCONFIRMED`(입금 확인·취소, DEC-132) | `audit_logs` | `participant`. 읽는 사람에게 `FINANCE_READ`가 있을 때만 |
 
 - `actor.type`은 `OPERATOR`(운영자, `name`은 표시 이름) 또는 `PARTICIPANT`(참가자 본인, `name`은 그 참가자 이름)다.
 - `participant.applicationId`는 그 참가자의 **지금** 신청(가장 높은 revision)이라 줄을 누르면 지금 신청 상세가 열린다. 이름도 지금 이름이다.
@@ -5291,6 +5382,8 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 | `NOTICE_PUBLISHED` | 공지를 발행할 때(만들며 발행 포함, `ALREADY_PUBLISHED` 제외). detail은 `noticeId`·`version`·`audienceTypes`·`important`·`notifiedCount` |
 | `NOTICE_UPDATED` | **발행된** 공지의 제목·본문·중요·대상을 고칠 때. detail은 `noticeId`·`version`·`fields`(바뀐 필드 이름, 고정을 같이 바꿨으면 `pinned` 포함)·`notify`·`notifiedCount` |
 | `NOTICE_ARCHIVED`, `NOTICE_UNARCHIVED` | 보관·보관 해제가 실제로 일어날 때. detail은 `noticeId`·`version` |
+| `FEE_SETTINGS_UPDATED` | 회비 설정 값이 바뀔 때. detail은 `fields`·`version`이고 값은 없다([회비](#회비)) |
+| `FEE_CONFIRMED`, `FEE_UNCONFIRMED`, `FEE_AMOUNT_CHANGED` | 사람별 입금 확인·취소, 사람별 금액 변경. detail은 `participantId`·`version`이고 금액·메모는 없다 |
 
 이름 상수는 `common/audit/AuditActions`에 있다. 업무 진행의 네 이름은 그 클래스 밖에 있고, `TaskProgressService`가 문자열로 넣는다. `OWNER_TRANSFER_ACCEPTED`도 그 클래스 밖에 있고, `OwnerTransferService`가 문자열로 넣는다. detail은 `transferId`, `toUserId`, `recipientPriorRole`, `deletedOverrides`다. actor는 받는 사람이다.
 
@@ -5310,7 +5403,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 - SMTP. 초대 링크는 생성·다시 보내기 응답에 한 번 나오고, 메일 포트는 프로세스 메모리에만 담는다
 - 참가자 조회(`GET /api/v1/participant/me`·`application`·`check-in`·`group`·`home`·`updates`·`notifications`·`notices`·`schedule` 밖)
 - 신청 취소(#338)
-- 회비, 방, 차량
+- 방, 차량
 - 신청자 CSV([신청자 CSV](#post-apiv1operatoreventseventidapplicationsexport)) 밖의 Export, 공간 설정
 - 행사 유형을 바꾸는 `PATCH`. 이름·기간·장소만 바꾼다(DEC-092)
 - 공간 소유권 이전의 전용 URL
