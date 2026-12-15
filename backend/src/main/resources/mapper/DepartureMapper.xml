@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- Departure check (#964, DEC-117). checkInId in the param is the departure id. -->
+<!-- Departure check (#964, DEC-117). checkInId in the param is the departure id. picked_up_by is
+     데려간 사람 (#1229, DEC-133): set on record, kept on cancel. -->
 <mapper namespace="app.scene.event.checkin.mapper.DepartureMapper">
 
   <sql id="departureColumns">
@@ -9,7 +10,8 @@
            d.departed_at, d.departed_by AS departed_by_user_id,
            ud.display_name AS departed_by_display_name,
            d.cancelled_at, d.cancelled_by AS cancelled_by_user_id,
-           uc.display_name AS cancelled_by_display_name, d.cancel_reason
+           uc.display_name AS cancelled_by_display_name, d.cancel_reason,
+           d.picked_up_by
     FROM departures d
     JOIN users ud ON ud.id = d.departed_by
     LEFT JOIN users uc ON uc.id = d.cancelled_by
@@ -37,17 +39,18 @@
 
   <insert id="insertDeparture">
     INSERT INTO departures (
-      id, space_id, event_id, participant_id, status, method, departed_at, departed_by)
+      id, space_id, event_id, participant_id, status, method, departed_at, departed_by,
+      picked_up_by)
     VALUES (
       #{checkInId}, #{spaceId}, #{eventId}, #{participantId}, 'DEPARTED', #{method},
-      #{at}, #{actorUserId})
+      #{at}, #{actorUserId}, #{pickedUpBy})
   </insert>
 
   <update id="updateDeparted">
     UPDATE departures
     SET status = 'DEPARTED', method = #{method}, departed_at = #{at},
         departed_by = #{actorUserId}, cancelled_at = NULL, cancelled_by = NULL,
-        cancel_reason = NULL
+        cancel_reason = NULL, picked_up_by = #{pickedUpBy}
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{checkInId}
       AND status = 'CANCELLED'
   </update>
@@ -63,10 +66,10 @@
   <insert id="insertLog">
     INSERT INTO departure_logs (
       id, space_id, event_id, departure_id, participant_id, action, method, actor_user_id,
-      reason, idempotency_key, created_at)
+      reason, idempotency_key, created_at, picked_up_by)
     VALUES (
       #{logId}, #{spaceId}, #{eventId}, #{checkInId}, #{participantId}, #{action}, #{method},
-      #{actorUserId}, #{reason}, #{idempotencyKey}, #{at})
+      #{actorUserId}, #{reason}, #{idempotencyKey}, #{at}, #{pickedUpBy})
   </insert>
 
 </mapper>
