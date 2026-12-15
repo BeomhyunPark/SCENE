@@ -1,4 +1,5 @@
 import { CheckInCard } from "./cards/CheckInCard";
+import { FamilyCheckInCard } from "./cards/FamilyCheckInCard";
 import { EventHeadCard } from "./cards/EventHeadCard";
 import { EachMember } from "./family";
 import { useFamily } from "./familyContext";
@@ -32,13 +33,16 @@ export function HomeTab() {
         {features?.wrapup === false ? null : <SurveyCard />}
         {features?.schedule ? <NowNextCard /> : null}
         {features?.notices ? <LatestNoticesCard /> : null}
-        <EachMember>
-          {features?.checkin === false ? null : <CheckInCard />}
-          {features?.rides ? <RideCard /> : null}
-          {features?.fees ? <FeeCard /> : null}
-          {features?.groups ? <GroupCard /> : null}
-          {features?.rooms ? <RoomCard /> : null}
-        </EachMember>
+        {/* DEC-135: one 도착 QR for the whole family; each child's own QR opens from its line. */}
+        {features?.checkin === false ? null : <FamilyCheckInCard />}
+        {features?.rides || features?.fees || features?.groups || features?.rooms ? (
+          <EachMember>
+            {features?.rides ? <RideCard /> : null}
+            {features?.fees ? <FeeCard /> : null}
+            {features?.groups ? <GroupCard /> : null}
+            {features?.rooms ? <RoomCard /> : null}
+          </EachMember>
+        ) : null}
       </div>
     );
   }

@@ -16,11 +16,16 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
 import app.scene.event.room.RoomDesk;
 import app.scene.space.EventUserPermissionRepository;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -53,6 +58,12 @@ public class CheckInService {
   public static final int REASON_MAX = 200;
   public static final int Q_MAX = 50;
 
+  /** Most people in one batch (DEC-135): a whole 조 or a page of the roster. */
+  public static final int BATCH_MAX = 200;
+
+  /** A batch item's result for a person with no {@code SUBMITTED} application. */
+  static final String NOT_SUBMITTED = "APPLICATION_NOT_SUBMITTED";
+
   static final String QR = "QR";
   static final String MANUAL = "MANUAL";
 
@@ -68,6 +79,7 @@ public class CheckInService {
   private final AuditLogRepository auditLogs;
   private final ArrivalRoster arrivals;
   private final DepartureRepository departures;
+  private final FamilyCheckIns families;
   private final JsonMapper json;
   private final Clock clock;
 
@@ -81,6 +93,7 @@ public class CheckInService {
       AuditLogRepository auditLogs,
       ArrivalRoster arrivals,
       DepartureRepository departures,
+      FamilyCheckIns families,
       JsonMapper json,
       Clock clock) {
     this.gate = gate;
@@ -92,6 +105,7 @@ public class CheckInService {
     this.auditLogs = auditLogs;
     this.arrivals = arrivals;
     this.departures = departures;
+    this.families = families;
     this.json = json;
     this.clock = clock;
   }
@@ -245,38 +259,90 @@ public class CheckInService {
     requireWritable(events.getForUpdate(spaceId, eventId));
 
     CheckInTarget target = target(spaceId, eventId, request);
+    Arrival arrival = arrive(spaceId, eventId, actorId, target, request.method(), key);
+    if (NOT_SUBMITTED.equals(arrival.result())) {
+      throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION, Map.of("reason", NOT_SUBMITTED));
+    }
+    return result(spaceId, eventId, arrival.result(), target, arrival.checkIn());
+  }
+
+  /**
+   * Several people at once (DEC-135, #1242): a family QR or the desk's selection. The same
+   * permission, body checks, event state and lock as one check-in; then each person is judged like
+   * one check-in under its own key derived from {@code Idempotency-Key} ({@link #personKey}), so a
+   * resend replays every person and the history and audit rows are one per person as before. A
+   * person who cannot arrive is a result ({@code APPLICATION_NOT_SUBMITTED}, no {@code checkIn}),
+   * not an error, so one withdrawn child does not stop the others.
+   */
+  @Transactional
+  public BatchResult<CheckInResult> checkInBatch(
+      UUID actorId, UUID eventId, String idempotencyKey, JsonNode body) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    if (!allows(opened, actorId, Permission.CHECKIN_WRITE)) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    String key = requiredKey(idempotencyKey);
+    BatchRequest request = batchRequest(body);
+    UUID spaceId = opened.location().spaceId();
+    requireWritable(events.getForUpdate(spaceId, eventId));
+
+    List<CheckInTarget> targets = targets(spaceId, eventId, request);
+    RoomDesk.Stays stays =
+        roomDesk.of(spaceId, eventId, targets.stream().map(CheckInTarget::participantId).toList());
+    List<CheckInResult> items = new ArrayList<>();
+    for (CheckInTarget target : targets) {
+      Arrival arrival =
+          arrive(
+              spaceId,
+              eventId,
+              actorId,
+              target,
+              request.method(),
+              personKey(key, target.participantId()));
+      RoomDesk.Stay stay = stays.of(target.participantId());
+      items.add(
+          new CheckInResult(
+              arrival.result(),
+              participant(target),
+              arrival.checkIn(),
+              CheckInRoom.of(stay),
+              stay.lodging()));
+    }
+    return new BatchResult<>(items);
+  }
+
+  /**
+   * One person's arrival after the event checks: same key → not submitted → already → record. A key
+   * used for another action or person is {@code 409 CONFLICT}.
+   */
+  private Arrival arrive(
+      UUID spaceId, UUID eventId, UUID actorId, CheckInTarget target, String method, String key) {
     KeyedLog keyed = checkIns.findKeyedLog(spaceId, eventId, key).orElse(null);
     if (keyed != null) {
       if (!CheckIn.CHECKED_IN.equals(keyed.action())
           || !keyed.participantId().equals(target.participantId())) {
         throw new SceneException(ErrorCode.CONFLICT);
       }
-      return result(
-          spaceId,
-          eventId,
-          CheckIn.CHECKED_IN,
-          target,
-          current(spaceId, eventId, keyed.checkInId()));
+      return new Arrival(CheckIn.CHECKED_IN, current(spaceId, eventId, keyed.checkInId()));
     }
     if (!target.submitted()) {
-      throw new SceneException(
-          ErrorCode.INVALID_STATE_TRANSITION, Map.of("reason", "APPLICATION_NOT_SUBMITTED"));
+      return new Arrival(NOT_SUBMITTED, null);
     }
 
     CheckIn existing =
         checkIns.findByParticipant(spaceId, eventId, target.participantId()).orElse(null);
     if (existing != null && existing.checkedIn()) {
-      return result(spaceId, eventId, "ALREADY_CHECKED_IN", target, existing);
+      return new Arrival("ALREADY_CHECKED_IN", existing);
     }
     Instant now = now();
     UUID checkInId;
     if (existing == null) {
       checkInId = UUID.randomUUID();
       checkIns.insertCheckedIn(
-          spaceId, eventId, checkInId, target.participantId(), request.method(), actorId, now);
+          spaceId, eventId, checkInId, target.participantId(), method, actorId, now);
     } else {
       checkInId = existing.checkInId();
-      if (!checkIns.markCheckedIn(spaceId, eventId, checkInId, request.method(), actorId, now)) {
+      if (!checkIns.markCheckedIn(spaceId, eventId, checkInId, method, actorId, now)) {
         throw new IllegalStateException("locked check-in row changed");
       }
     }
@@ -286,7 +352,7 @@ public class CheckInService {
         checkInId,
         target.participantId(),
         CheckIn.CHECKED_IN,
-        request.method(),
+        method,
         null,
         key,
         actorId,
@@ -298,11 +364,10 @@ public class CheckInService {
         AuditActions.CHECKIN_CREATED,
         checkInId,
         target.participantId(),
-        request.method(),
+        method,
         null,
         now);
-    return result(
-        spaceId, eventId, CheckIn.CHECKED_IN, target, current(spaceId, eventId, checkInId));
+    return new Arrival(CheckIn.CHECKED_IN, current(spaceId, eventId, checkInId));
   }
 
   @Transactional
@@ -384,6 +449,45 @@ public class CheckInService {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     return target;
+  }
+
+  /**
+   * The people of a batch, in order: a family QR's family, one person's QR, or the selected ids
+   * (each must be a participant of the event, else {@code 404} and nothing is written).
+   */
+  List<CheckInTarget> targets(UUID spaceId, UUID eventId, BatchRequest request) {
+    if (QR.equals(request.method())) {
+      if (CheckInCodes.isFamily(request.code())) {
+        return families.targets(spaceId, eventId, request.code());
+      }
+      return List.of(target(spaceId, eventId, new Request(QR, request.code(), null)));
+    }
+    List<CheckInTarget> targets = new ArrayList<>();
+    for (UUID participantId : request.participantIds()) {
+      targets.add(
+          checkIns
+              .findTarget(spaceId, eventId, participantId)
+              .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND)));
+    }
+    return targets;
+  }
+
+  /**
+   * The key of one person in a batch: {@code B1:} + base64url(SHA-256 of the request key) + {@code
+   * :} + participant id, 83 characters, within the stored 100. The same request key gives the same
+   * person keys, so a resend is a replay for each person.
+   */
+  static String personKey(String key, UUID participantId) {
+    try {
+      byte[] digest =
+          MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8));
+      return "B1:"
+          + Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
+          + ":"
+          + participantId;
+    } catch (NoSuchAlgorithmException unavailable) {
+      throw new IllegalStateException("SHA-256 is unavailable", unavailable);
+    }
   }
 
   private CheckIn current(UUID spaceId, UUID eventId, UUID checkInId) {
@@ -563,6 +667,40 @@ public class CheckInService {
     throw invalid("mode");
   }
 
+  /**
+   * A batch body: {@code {"mode":"QR","code":…}} (a family QR, or one person's) or {@code
+   * {"mode":"MANUAL","participantIds":[…]}} with 1–{@link #BATCH_MAX} ids; repeats count once, in
+   * the order first given.
+   */
+  static BatchRequest batchRequest(JsonNode body) {
+    JsonNode mode = field(body, "mode");
+    if (mode == null || !mode.isString()) {
+      throw invalid("mode");
+    }
+    if (QR.equals(mode.asString())) {
+      JsonNode code = field(body, "code");
+      if (code == null || !code.isString() || code.asString().isEmpty()) {
+        throw invalid("code");
+      }
+      return new BatchRequest(QR, code.asString(), List.of());
+    }
+    if (MANUAL.equals(mode.asString())) {
+      JsonNode ids = field(body, "participantIds");
+      if (ids == null || !ids.isArray() || ids.isEmpty() || ids.size() > BATCH_MAX) {
+        throw invalid("participantIds");
+      }
+      LinkedHashSet<UUID> unique = new LinkedHashSet<>();
+      for (JsonNode id : ids) {
+        if (!id.isString()) {
+          throw invalid("participantIds");
+        }
+        unique.add(requiredUuid(id.asString(), "participantIds"));
+      }
+      return new BatchRequest(MANUAL, null, List.copyOf(unique));
+    }
+    throw invalid("mode");
+  }
+
   static String optionalReason(JsonNode body) {
     if (body == null || body.isNull() || body.isMissingNode()) {
       return null;
@@ -643,4 +781,8 @@ public class CheckInService {
   }
 
   record Request(String method, String code, UUID participantId) {}
+
+  record BatchRequest(String method, String code, List<UUID> participantIds) {}
+
+  private record Arrival(String result, CheckIn checkIn) {}
 }

@@ -17,12 +17,20 @@ import org.springframework.stereotype.Component;
  * participant id (16 bytes) and the first 16 bytes of HMAC-SHA256 over {@code
  * checkin|1|{eventId}|{participantId}|0}. Nothing is stored; the same participant always gets the
  * same value. The value is never logged.
+ *
+ * <p>The family value (DEC-135, #1242) is {@code SCENE-CF1.} + the same layout for the session's
+ * own participant (the anchor), signed over {@code
+ * checkin-family|1|{eventId}|{anchorId}|{kakaoUserId}|0}. The different input keeps a person's tag
+ * from passing as a family tag and back. The Kakao account is signed but not carried: the value
+ * stops verifying once the anchor's Kakao link changes or is cleared. The people it stands for are
+ * read when it is scanned (DEC-130 §5's family), never from the value.
  */
 @Component
 @EnableConfigurationProperties(CheckInProperties.class)
 public class CheckInCodes {
 
   static final String PREFIX = "SCENE-CI1.";
+  static final String FAMILY_PREFIX = "SCENE-CF1.";
   private static final int ID_BYTES = 16;
   private static final int TAG_BYTES = 16;
   private static final int GENERATION = 0;
@@ -45,12 +53,8 @@ public class CheckInCodes {
     if (secret == null) {
       return Optional.empty();
     }
-    ByteBuffer raw = ByteBuffer.allocate(ID_BYTES + TAG_BYTES);
-    raw.putLong(participantId.getMostSignificantBits());
-    raw.putLong(participantId.getLeastSignificantBits());
-    raw.put(tag(eventId, participantId));
     return Optional.of(
-        PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(raw.array()));
+        encode(PREFIX, participantId, tag("checkin|1|" + eventId + "|" + participantId + "|")));
   }
 
   /**
@@ -58,10 +62,63 @@ public class CheckInCodes {
    * confirm the participant belongs to the event and then call {@link #matches}.
    */
   public Optional<UUID> participantOf(String code) {
-    if (secret == null || code == null || !code.startsWith(PREFIX)) {
+    return idOf(code, PREFIX);
+  }
+
+  /** Constant-time comparison of the signature in {@code code} for this event and participant. */
+  public boolean matches(String code, UUID eventId, UUID participantId) {
+    if (participantOf(code).filter(participantId::equals).isEmpty()) {
+      return false;
+    }
+    return sameTag(code, PREFIX, tag("checkin|1|" + eventId + "|" + participantId + "|"));
+  }
+
+  /** The family value of {@code anchorId}'s Kakao family. Empty when no secret is configured. */
+  public Optional<String> issueFamily(UUID eventId, UUID anchorId, String kakaoUserId) {
+    if (secret == null || kakaoUserId == null) {
       return Optional.empty();
     }
-    String body = code.substring(PREFIX.length());
+    return Optional.of(encode(FAMILY_PREFIX, anchorId, familyTag(eventId, anchorId, kakaoUserId)));
+  }
+
+  /** Whether {@code code} has the family prefix; says nothing about its signature. */
+  public static boolean isFamily(String code) {
+    return code != null && code.startsWith(FAMILY_PREFIX);
+  }
+
+  /**
+   * The anchor id of a well-formed family value; the signature is checked by {@link
+   * #matchesFamily}.
+   */
+  public Optional<UUID> familyAnchorOf(String code) {
+    return idOf(code, FAMILY_PREFIX);
+  }
+
+  /** Constant-time comparison of a family value's signature for this event, anchor and account. */
+  public boolean matchesFamily(String code, UUID eventId, UUID anchorId, String kakaoUserId) {
+    if (kakaoUserId == null || familyAnchorOf(code).filter(anchorId::equals).isEmpty()) {
+      return false;
+    }
+    return sameTag(code, FAMILY_PREFIX, familyTag(eventId, anchorId, kakaoUserId));
+  }
+
+  private byte[] familyTag(UUID eventId, UUID anchorId, String kakaoUserId) {
+    return tag("checkin-family|1|" + eventId + "|" + anchorId + "|" + kakaoUserId + "|");
+  }
+
+  private static String encode(String prefix, UUID id, byte[] tag) {
+    ByteBuffer raw = ByteBuffer.allocate(ID_BYTES + TAG_BYTES);
+    raw.putLong(id.getMostSignificantBits());
+    raw.putLong(id.getLeastSignificantBits());
+    raw.put(tag);
+    return prefix + Base64.getUrlEncoder().withoutPadding().encodeToString(raw.array());
+  }
+
+  private Optional<UUID> idOf(String code, String prefix) {
+    if (secret == null || code == null || !code.startsWith(prefix)) {
+      return Optional.empty();
+    }
+    String body = code.substring(prefix.length());
     if (body.indexOf('=') >= 0) {
       return Optional.empty();
     }
@@ -78,19 +135,16 @@ public class CheckInCodes {
     return Optional.of(new UUID(buffer.getLong(), buffer.getLong()));
   }
 
-  /** Constant-time comparison of the signature in {@code code} for this event and participant. */
-  public boolean matches(String code, UUID eventId, UUID participantId) {
-    if (secret == null || participantOf(code).filter(participantId::equals).isEmpty()) {
-      return false;
-    }
-    byte[] raw = Base64.getUrlDecoder().decode(code.substring(PREFIX.length()));
+  private static boolean sameTag(String code, String prefix, byte[] expected) {
+    byte[] raw = Base64.getUrlDecoder().decode(code.substring(prefix.length()));
     byte[] given = new byte[TAG_BYTES];
     System.arraycopy(raw, ID_BYTES, given, 0, TAG_BYTES);
-    return MessageDigest.isEqual(given, tag(eventId, participantId));
+    return MessageDigest.isEqual(given, expected);
   }
 
-  private byte[] tag(UUID eventId, UUID participantId) {
-    String input = "checkin|1|" + eventId + "|" + participantId + "|" + GENERATION;
+  /** HMAC over {@code head} and the generation, cut to {@link #TAG_BYTES}. */
+  private byte[] tag(String head) {
+    String input = head + GENERATION;
     try {
       Mac mac = Mac.getInstance(ALGORITHM);
       mac.init(new SecretKeySpec(secret, ALGORITHM));

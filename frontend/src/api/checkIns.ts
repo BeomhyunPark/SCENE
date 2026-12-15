@@ -147,11 +147,35 @@ export type DepartureResult = {
   departure: Departure;
 };
 
+/**
+ * One person of a batch (DEC-135). A person who could not be recorded is a result here, with no record:
+ * APPLICATION_NOT_SUBMITTED (withdrawn) or, for a departure, NOT_CHECKED_IN.
+ */
+export type BatchCheckInItem = Omit<CheckInResult, "result" | "checkIn"> & {
+  result: CheckInResult["result"] | "APPLICATION_NOT_SUBMITTED";
+  checkIn: CheckIn | null;
+};
+
+export type BatchDepartureItem = Omit<DepartureResult, "result" | "departure"> & {
+  result: DepartureResult["result"] | "APPLICATION_NOT_SUBMITTED" | "NOT_CHECKED_IN";
+  departure: Departure | null;
+};
+
+export type BatchCheckInResult = { items: BatchCheckInItem[] };
+export type BatchDepartureResult = { items: BatchDepartureItem[] };
+
+/** A batch target: a family QR (or one person's), or the people picked on the roster. */
+export type BatchTarget = { mode: "QR"; code: string } | { mode: "MANUAL"; participantIds: string[] };
+
 export type DepartureCancelResult = { result: "CANCELLED" | "ALREADY_CANCELLED"; departure: Departure };
 
 export const CANCEL_REASON_MAX = 200;
 /** Every SCENE check-in QR starts with this (backend/docs/api.md "QR 값"). Others never reach the server. */
 export const CHECK_IN_QR_PREFIX = "SCENE-CI1.";
+/** A Kakao family's one QR (DEC-135); it goes to the batch routes, never to the one-person ones. */
+export const FAMILY_QR_PREFIX = "SCENE-CF1.";
+/** Most people in one batch request (DEC-135), as the server allows. */
+export const BATCH_MAX = 200;
 export const ROSTER_QUERY_MAX = 50;
 export const ROSTER_PAGE_MAX = 100;
 
@@ -213,7 +237,13 @@ export function checkInManually(
 }
 
 export function isCheckInQr(value: string): boolean {
-  return value.startsWith(CHECK_IN_QR_PREFIX) && value.length > CHECK_IN_QR_PREFIX.length;
+  return (
+    (value.startsWith(CHECK_IN_QR_PREFIX) && value.length > CHECK_IN_QR_PREFIX.length) || isFamilyQr(value)
+  );
+}
+
+export function isFamilyQr(value: string): boolean {
+  return value.startsWith(FAMILY_QR_PREFIX) && value.length > FAMILY_QR_PREFIX.length;
 }
 
 export function checkInByQr(
@@ -287,6 +317,67 @@ export function cancelDeparture(
     if (!isRecord(value) || (value.result !== "CANCELLED" && value.result !== "ALREADY_CANCELLED")) unexpected();
     return { result: value.result, departure: parseDeparture(value.departure) };
   });
+}
+
+/**
+ * Several people at once (DEC-135, api.md "여러 명 한 번에"): one Idempotency-Key for the request, the
+ * same gates as one check-in, one result per person in the order judged.
+ */
+export function checkInBatch(
+  eventId: string,
+  target: BatchTarget,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+): Promise<BatchCheckInResult> {
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/check-ins/batch`, {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: target,
+    signal,
+  }).then((value) => {
+    if (!isRecord(value) || !Array.isArray(value.items)) unexpected();
+    return { items: value.items.map(parseBatchCheckInItem) };
+  });
+}
+
+/** 떠남 for several people at once (DEC-135); one 데려간 사람 for all, sent only when not blank. */
+export function recordDepartureBatch(
+  eventId: string,
+  target: BatchTarget,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+  pickedUpBy?: string,
+): Promise<BatchDepartureResult> {
+  const pickup = pickedUpBy?.trim();
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/departures/batch`, {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: pickup ? { ...target, pickedUpBy: pickup } : target,
+    signal,
+  }).then((value) => {
+    if (!isRecord(value) || !Array.isArray(value.items)) unexpected();
+    return { items: value.items.map(parseBatchDepartureItem) };
+  });
+}
+
+function parseBatchCheckInItem(value: unknown): BatchCheckInItem {
+  if (isRecord(value) && value.result === "APPLICATION_NOT_SUBMITTED") {
+    const participant = parseParticipant(value.participant);
+    return { result: "APPLICATION_NOT_SUBMITTED", participant, checkIn: null, room: null, lodging: null };
+  }
+  return parseCheckInResult(value);
+}
+
+function parseBatchDepartureItem(value: unknown): BatchDepartureItem {
+  if (isRecord(value) && (value.result === "APPLICATION_NOT_SUBMITTED" || value.result === "NOT_CHECKED_IN")) {
+    return { result: value.result, participant: parseParticipant(value.participant), departure: null };
+  }
+  return parseDepartureResult(value);
+}
+
+function parseParticipant(value: unknown): DepartureResult["participant"] {
+  if (!isRecord(value) || typeof value.participantId !== "string" || typeof value.name !== "string") unexpected();
+  return { participantId: value.participantId, name: value.name, cohort: stringOrNull(value.cohort) };
 }
 
 function parseDepartureResult(value: unknown): DepartureResult {

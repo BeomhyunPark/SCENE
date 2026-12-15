@@ -2,10 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   cancelCheckIn,
   cancelDeparture,
+  checkInBatch,
   checkInByQr,
   checkInManually,
   newIdempotencyKey,
   recordDeparture,
+  recordDepartureBatch,
+  type BatchCheckInResult,
+  type BatchDepartureResult,
   type CancelResult,
   type CheckInResult,
   type DepartureCancelResult,
@@ -21,9 +25,20 @@ export type CheckInAction =
   /** 떠남 (#964): the same targets as the arrival, sent to the departure route, with 데려간 사람 (#1229). */
   | { kind: "depart"; mode: "MANUAL"; participantId: string; name: string; pickedUpBy?: string }
   | { kind: "depart"; mode: "QR"; code: string; pickedUpBy?: string }
-  | { kind: "cancel-departure"; departureId: string; participantId: string; name: string; reason: string };
+  | { kind: "cancel-departure"; departureId: string; participantId: string; name: string; reason: string }
+  /** DEC-135: a family QR, or the people picked on the roster, in one request. */
+  | { kind: "check-in-batch"; mode: "QR"; code: string }
+  | { kind: "check-in-batch"; mode: "MANUAL"; participantIds: string[]; names: string[] }
+  | { kind: "depart-batch"; mode: "QR"; code: string; pickedUpBy?: string }
+  | { kind: "depart-batch"; mode: "MANUAL"; participantIds: string[]; names: string[]; pickedUpBy?: string };
 
-export type ActionResult = CheckInResult | CancelResult | DepartureResult | DepartureCancelResult;
+export type ActionResult =
+  | CheckInResult
+  | CancelResult
+  | DepartureResult
+  | DepartureCancelResult
+  | BatchCheckInResult
+  | BatchDepartureResult;
 
 export type ActionDelivery = Delivery<ActionResult>;
 
@@ -156,6 +171,12 @@ export function useCheckInQueue(
 }
 
 export function targetOf(action: CheckInAction): string {
+  if (action.kind === "check-in-batch" || action.kind === "depart-batch") {
+    const prefix = action.kind === "depart-batch" ? "depart:" : "";
+    return action.mode === "QR"
+      ? `${prefix}batch:qr:${action.code}`
+      : `${prefix}batch:${[...action.participantIds].sort().join(",")}`;
+  }
   if (action.kind === "cancel") return `cancel:${action.checkInId}`;
   if (action.kind === "cancel-departure") return `cancel-departure:${action.departureId}`;
   const prefix = action.kind === "depart" ? "depart:" : "";
@@ -176,7 +197,9 @@ function sameAction(a: CheckInAction, b: CheckInAction): boolean {
   if ((a.kind === "cancel" || a.kind === "cancel-departure") && (b.kind === "cancel" || b.kind === "cancel-departure")) {
     return a.reason.trim() === b.reason.trim();
   }
-  if (a.kind === "depart" && b.kind === "depart") return (a.pickedUpBy ?? "").trim() === (b.pickedUpBy ?? "").trim();
+  if ((a.kind === "depart" && b.kind === "depart") || (a.kind === "depart-batch" && b.kind === "depart-batch")) {
+    return (a.pickedUpBy ?? "").trim() === (b.pickedUpBy ?? "").trim();
+  }
   return true;
 }
 
@@ -189,6 +212,15 @@ function send(
   if (action.kind === "cancel") return cancelCheckIn(eventId, action.checkInId, { reason: action.reason }, key, signal);
   if (action.kind === "cancel-departure") {
     return cancelDeparture(eventId, action.departureId, { reason: action.reason }, key, signal);
+  }
+  if (action.kind === "check-in-batch" || action.kind === "depart-batch") {
+    const target =
+      action.mode === "QR"
+        ? { mode: "QR" as const, code: action.code }
+        : { mode: "MANUAL" as const, participantIds: action.participantIds };
+    return action.kind === "depart-batch"
+      ? recordDepartureBatch(eventId, target, key, signal, action.pickedUpBy)
+      : checkInBatch(eventId, target, key, signal);
   }
   if (action.kind === "depart") {
     const target =

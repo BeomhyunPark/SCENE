@@ -2,7 +2,7 @@ import { localEvent, localUsers } from "./fixtures/seed";
 import { requireEventRead } from "./formStore";
 import { arrivalStandings } from "./mealCounts";
 import { eventById } from "./operatorStore";
-import { checkInCandidates, submittedApplicationIdOf } from "./participantStore";
+import { checkInCandidates, kakaoFamily, kakaoOf, submittedApplicationIdOf } from "./participantStore";
 import { permissionsFor } from "./taskStore";
 
 /**
@@ -60,6 +60,8 @@ const MAX_PICKED_UP_BY = 50;
 const WITHDRAW_REASON = "신청 취소로 함께 취소";
 const MAX_Q = 50;
 const QR_PREFIX = "SCENE-CI1.";
+const FAMILY_PREFIX = "SCENE-CF1.";
+const BATCH_MAX = 200;
 const ARRIVAL_STATUSES = ["ARRIVED", "OVERDUE", "COMING", "PASSED", "UNKNOWN"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -134,6 +136,113 @@ export function checkInCodeFor(eventId: string, participantId: string): string {
   bytes.set(id, 0);
   bytes.set(mockTag(eventId, participantId), 16);
   return QR_PREFIX + base64url(bytes);
+}
+
+/** The mock's family QR value (DEC-135): the anchor's id and a tag over the event, anchor and account. */
+export function familyCodeFor(eventId: string, anchorId: string, kakao: string): string {
+  const bytes = new Uint8Array(32);
+  bytes.set(uuidBytes(anchorId), 0);
+  bytes.set(hashTag(`checkin-family|1|${eventId}|${anchorId}|${kakao}|0`), 16);
+  return FAMILY_PREFIX + base64url(bytes);
+}
+
+/** The family a family value stands for now, or null when any part is wrong (the server's 404). */
+function familyFromCode(eventId: string, code: string): string[] | null {
+  if (!code.startsWith(FAMILY_PREFIX)) return null;
+  const bytes = fromBase64url(code.slice(FAMILY_PREFIX.length));
+  if (!bytes || bytes.length !== 32) return null;
+  const anchorId = uuidString(bytes.slice(0, 16));
+  const kakao = kakaoOf(eventId, anchorId);
+  if (!kakao) return null;
+  const expected = hashTag(`checkin-family|1|${eventId}|${anchorId}|${kakao}|0`);
+  if (!expected.every((byte, index) => byte === bytes[16 + index])) return null;
+  return kakaoFamily(eventId, kakao);
+}
+
+/**
+ * Shaped like CheckInService.checkInBatch (DEC-135): the one-person gates once, then each person under a
+ * key derived from the request's, with a withdrawn person as a result instead of an error.
+ */
+export function checkInBatch(eventId: string, actorId: string, key: string | null, body: unknown) {
+  return batch(eventId, actorId, key, body, (participantId, personKey) => {
+    const mode = (body as { mode: string }).mode;
+    const one = checkIn(eventId, actorId, personKey, { mode: "MANUAL", participantId });
+    if ("status" in one && one.reason === "APPLICATION_NOT_SUBMITTED") return notSubmitted(eventId, participantId);
+    if ("status" in one) return one;
+    const logged = logsOf(eventId).at(-1);
+    if (mode === "QR" && logged?.key === personKey) currentRow(eventId, participantId)!.method = "QR";
+    return { ...one, checkIn: full(currentRow(eventId, participantId)!) };
+  });
+}
+
+/** Shaped like DepartureService.departBatch (DEC-135): one 데려간 사람 for all. */
+export function departBatch(eventId: string, actorId: string, key: string | null, body: unknown) {
+  const record = isRecord(body) ? body : {};
+  return batch(eventId, actorId, key, body, (participantId, personKey) => {
+    const one = depart(eventId, actorId, personKey, { mode: "MANUAL", participantId, pickedUpBy: record.pickedUpBy });
+    if ("status" in one && (one.reason === "APPLICATION_NOT_SUBMITTED" || one.reason === "NOT_CHECKED_IN")) {
+      const target = participantsOf(eventId).find((item) => item.participantId === participantId)!;
+      return { result: one.reason, participant: { participantId, name: target.name, cohort: target.cohort }, departure: null };
+    }
+    if ("status" in one) return one;
+    const row = departuresOf(eventId).find((item) => item.participantId === participantId);
+    if (row && one.result === "DEPARTED" && record.mode === "QR") row.method = "QR";
+    return row ? { ...one, departure: departureBody(row) } : one;
+  });
+}
+
+function batch(
+  eventId: string,
+  actorId: string,
+  key: string | null,
+  body: unknown,
+  each: (participantId: string, personKey: string) => object,
+): object {
+  const gate = writeGate(eventId, actorId, key);
+  if (gate) return gate;
+  const record = isRecord(body) ? body : null;
+  const mode = record?.mode;
+  if (mode !== "MANUAL" && mode !== "QR") return field("mode");
+  let ids: string[] = [];
+  if (mode === "QR") {
+    if (typeof record?.code !== "string" || record.code.length === 0) return field("code");
+  } else {
+    const list = record?.participantIds;
+    if (!Array.isArray(list) || list.length === 0 || list.length > BATCH_MAX) return field("participantIds");
+    if (!list.every((id) => typeof id === "string" && UUID.test(id))) return field("participantIds");
+    ids = [...new Set(list as string[])];
+  }
+  const rawPickup = record?.pickedUpBy;
+  if (rawPickup !== undefined && rawPickup !== null && typeof rawPickup !== "string") return field("pickedUpBy");
+  if (typeof rawPickup === "string" && [...rawPickup.trim()].length > MAX_PICKED_UP_BY) return field("pickedUpBy");
+  const state = stateGate(eventId);
+  if (state) return state;
+  if (mode === "QR") {
+    const code = record!.code as string;
+    const family = code.startsWith(FAMILY_PREFIX) ? familyFromCode(eventId, code) : null;
+    const one = code.startsWith(QR_PREFIX) ? participantFromCode(eventId, code) : null;
+    if (!family && !one) return { status: 404, code: "RESOURCE_NOT_FOUND" };
+    ids = family ?? [one!];
+  }
+  if (!ids.every((id) => participantsOf(eventId).some((item) => item.participantId === id))) {
+    return { status: 404, code: "RESOURCE_NOT_FOUND" };
+  }
+  const items: object[] = [];
+  for (const participantId of ids) {
+    const item = each(participantId, `B1:${base64url(hashTag(key!))}:${participantId}`);
+    if ("status" in item) return item;
+    items.push(item);
+  }
+  return { items };
+}
+
+function notSubmitted(eventId: string, participantId: string) {
+  const target = participantsOf(eventId).find((item) => item.participantId === participantId)!;
+  return {
+    result: "APPLICATION_NOT_SUBMITTED",
+    participant: { participantId, name: target.name, cohort: target.cohort },
+    checkIn: null,
+  };
 }
 
 export function seededParticipants(): readonly { participantId: string; name: string }[] {
@@ -532,7 +641,11 @@ function participantFromCode(eventId: string, code: string): string | null {
 
 /** FNV-1a over the server's signing input, stretched to 16 bytes. Not a signature; mock only. */
 function mockTag(eventId: string, participantId: string): Uint8Array {
-  const input = new TextEncoder().encode(`checkin|1|${eventId}|${participantId}|0`);
+  return hashTag(`checkin|1|${eventId}|${participantId}|0`);
+}
+
+function hashTag(text: string): Uint8Array {
+  const input = new TextEncoder().encode(text);
   const out = new Uint8Array(16);
   for (let block = 0; block < 4; block += 1) {
     let hash = 0x811c9dc5 ^ block;

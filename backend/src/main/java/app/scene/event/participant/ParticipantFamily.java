@@ -4,6 +4,7 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -49,6 +50,26 @@ public class ParticipantFamily {
       }
     }
     throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
+  }
+
+  /**
+   * The people of the event linked to this Kakao account with a {@code SUBMITTED} application,
+   * oldest first: the family a family check-in QR (DEC-135) stands for when it is scanned.
+   */
+  public List<ParticipantIdentity> submitted(UUID spaceId, UUID eventId, String kakaoUserId) {
+    List<ParticipantIdentity> people = new ArrayList<>();
+    for (ParticipantIdentity person :
+        participants.findByKakaoUserId(spaceId, eventId, kakaoUserId)) {
+      if (person.applicationId() != null) {
+        people.add(person);
+      }
+    }
+    return people;
+  }
+
+  /** The participant of the event with this id, withdrawn or not. */
+  public Optional<ParticipantIdentity> person(UUID spaceId, UUID eventId, UUID participantId) {
+    return participants.findById(spaceId, eventId, participantId);
   }
 
   private List<ParticipantIdentity> members(ParticipantSelf self, ParticipantIdentity me) {
