@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { isApiError } from "../api/errors";
 import { getParticipantMe, signInParticipant, type ParticipantMe } from "../api/participant";
 import { reloadQuery } from "../api/queryClient";
@@ -8,7 +8,6 @@ import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
 import { ParticipantFrame } from "./ParticipantFrame";
 import { ParticipantShell } from "./participant/ParticipantShell";
-import { PeopleChooser } from "./participant/PeopleChooser";
 import { forgetPushOnThisPhone } from "../pwa/participantPush";
 import { clearOfflineSnapshot, restoreOfflineSnapshot } from "./participant/offlineSnapshot";
 import { BirthDateField } from "./apply/BirthDateField";
@@ -64,27 +63,6 @@ export function ParticipantEnter() {
     [eventId, queryClient],
   );
 
-  // DEC-130: `?choose=1` after a Kakao return with several people, or "다른 사람으로 보기".
-  const [search] = useSearchParams();
-  const navigate = useNavigate();
-  const choosing = search.get("choose") === "1";
-  const chosen = useCallback(
-    (switched: boolean) => {
-      if (switched) {
-        // Same guardian, another person: none of the last person's reads or saved screen stay.
-        clearOfflineSnapshot();
-        const meKey = JSON.stringify(queryKeys.participantMe(eventId));
-        queryClient.removeQueries({
-          queryKey: queryKeys.participantAll,
-          predicate: (query) => JSON.stringify(query.queryKey) !== meKey,
-        });
-        void queryClient.resetQueries({ queryKey: queryKeys.participantMe(eventId) });
-      }
-      void navigate(`/participate/${eventId}`, { replace: true });
-    },
-    [eventId, navigate, queryClient],
-  );
-
   const signedIn = () => {
     // Another person may be signing in on this phone: the last saved screen and push are not theirs.
     clearOfflineSnapshot();
@@ -120,9 +98,6 @@ export function ParticipantEnter() {
   // this event's sign-in, and nothing of the other event is opened or saved under this event's key.
   if (me.data.eventId !== eventId) {
     return <SignIn eventId={eventId} left={left} onSignedIn={signedIn} />;
-  }
-  if (choosing && me.data.restoredAt === undefined) {
-    return <PeopleChooser eventId={eventId} currentId={me.data.participantId} onChosen={chosen} />;
   }
   return <ParticipantShell eventId={eventId} me={me.data} restoredAt={me.data.restoredAt ?? null} onLeave={leave} />;
 }
