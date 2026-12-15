@@ -8,16 +8,19 @@ import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 
 /**
- * The two Kakao cookies (DEC-121 §6). {@code SCENE_KAKAO_STATE} ties the return from Kakao to the
+ * The Kakao cookies (DEC-121 §6). {@code SCENE_KAKAO_STATE} ties the return from Kakao to the
  * browser that started it ({@code {eventId}.{state}}, only sent to the callback). {@code
  * SCENE_KAKAO} points at a verified member number while the apply form is filled (only sent to
- * public paths). Both HttpOnly, Secure, SameSite as the session cookies.
+ * public paths). {@code SCENE_KAKAO_PICK} points at a verified member number choosing among its
+ * events after a start without an event (#1240, only sent to the Kakao paths). All HttpOnly,
+ * Secure, SameSite as the session cookies.
  */
 @Component
 public class KakaoCookies {
 
   public static final String STATE = "SCENE_KAKAO_STATE";
   public static final String TICKET = "SCENE_KAKAO";
+  public static final String PICK = "SCENE_KAKAO_PICK";
   static final String STATE_PATH = "/api/v1/public/kakao";
   static final String TICKET_PATH = "/api/v1/public";
 
@@ -37,6 +40,10 @@ public class KakaoCookies {
 
   String ticket(String value) {
     return cookie(TICKET, value, TICKET_PATH, KakaoParticipantStore.TICKET_LIFETIME);
+  }
+
+  String pick(String value) {
+    return cookie(PICK, value, STATE_PATH, KakaoParticipantStore.PICK_LIFETIME);
   }
 
   public String clearTicket() {

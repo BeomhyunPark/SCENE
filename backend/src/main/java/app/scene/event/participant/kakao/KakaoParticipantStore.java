@@ -16,16 +16,21 @@ import org.springframework.stereotype.Component;
  * Process memory for Kakao sign-in (DEC-121 §6), like the sign-in limits (DEC-078). A flow is the
  * {@code state} and {@code nonce} of one trip to Kakao (10 minutes, used once). A ticket is a
  * verified Kakao member number waiting for the apply form (60 minutes), found by the hash of a
- * random cookie value. Both are gone after a restart; the person presses the Kakao button again.
+ * random cookie value. A pick is a verified member number choosing among its events (10 minutes,
+ * #1240). All are gone after a restart; the person presses the Kakao button again.
  */
 @Component
 public class KakaoParticipantStore {
 
   static final Duration FLOW_LIFETIME = Duration.ofMinutes(10);
   static final Duration TICKET_LIFETIME = Duration.ofMinutes(60);
+  static final Duration PICK_LIFETIME = Duration.ofMinutes(10);
   private static final Duration SWEEP_INTERVAL = Duration.ofMinutes(1);
 
-  /** One trip to Kakao. */
+  /** A verified Kakao member number choosing among its events (#1240). */
+  public record Pick(String memberNumber, Instant expiresAt) {}
+
+  /** One trip to Kakao; {@code eventId} is null when it started without an event (#1240). */
   public record Flow(UUID eventId, String nonce, Instant expiresAt) {}
 
   /** A verified Kakao member number for one event's apply form. */
@@ -35,6 +40,7 @@ public class KakaoParticipantStore {
   private final SecureRandom random = new SecureRandom();
   private final Map<String, Flow> flows = new ConcurrentHashMap<>();
   private final Map<String, Ticket> tickets = new ConcurrentHashMap<>();
+  private final Map<String, Pick> picks = new ConcurrentHashMap<>();
   private volatile Instant nextSweepAt = Instant.MIN;
 
   public KakaoParticipantStore(Clock clock) {
@@ -88,6 +94,26 @@ public class KakaoParticipantStore {
     }
   }
 
+  /** Returns the raw cookie value for choosing among the account's events (#1240). */
+  public String issuePick(String memberNumber) {
+    sweepIfDue();
+    String token = randomValue();
+    picks.put(
+        Digests.sha256Hex(token), new Pick(memberNumber, clock.instant().plus(PICK_LIFETIME)));
+    return token;
+  }
+
+  /** The member number of a live pick. */
+  public Optional<String> pick(String token) {
+    if (token == null || token.isBlank()) {
+      return Optional.empty();
+    }
+    Pick pick = picks.get(Digests.sha256Hex(token));
+    return pick == null || expired(pick.expiresAt())
+        ? Optional.empty()
+        : Optional.of(pick.memberNumber());
+  }
+
   private boolean expired(Instant expiresAt) {
     return !clock.instant().isBefore(expiresAt);
   }
@@ -100,6 +126,7 @@ public class KakaoParticipantStore {
     nextSweepAt = now.plus(SWEEP_INTERVAL);
     flows.values().removeIf(flow -> !now.isBefore(flow.expiresAt()));
     tickets.values().removeIf(ticket -> !now.isBefore(ticket.expiresAt()));
+    picks.values().removeIf(pick -> !now.isBefore(pick.expiresAt()));
   }
 
   private String randomValue() {

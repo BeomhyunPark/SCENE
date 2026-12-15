@@ -36,6 +36,24 @@
       WHERE e.id = #{eventId} AND e.space_id = #{spaceId}
         AND <include refid="withinSessionWindow"/>)
   </select>
+  <!-- Events this Kakao account applied to that still allow sessions (#1240), soonest first. The
+       participant is the oldest person of the account with a SUBMITTED application (DEC-130). -->
+  <select id="findKakaoEvents" resultType="app.scene.event.participant.KakaoEvent">
+    SELECT DISTINCT ON (e.id)
+           e.id AS event_id, e.space_id, e.name, e.start_date, e.end_date, p.id AS participant_id
+    FROM participants p
+    JOIN events e
+      ON e.id = p.event_id
+     AND e.space_id = p.space_id
+    WHERE p.kakao_user_id = #{kakaoUserId}
+      AND e.deleted_at IS NULL
+      AND EXISTS (
+        SELECT 1 FROM applications a
+        WHERE a.space_id = p.space_id AND a.event_id = p.event_id
+          AND a.participant_id = p.id AND a.status = 'SUBMITTED')
+      AND <include refid="withinSessionWindow"/>
+    ORDER BY e.id, p.created_at, p.id
+  </select>
   <select id="findEventEndDate" resultType="java.time.LocalDate">
     SELECT end_date FROM events WHERE id = #{eventId} AND space_id = #{spaceId}
   </select>

@@ -14,6 +14,12 @@ public interface ParticipantSessionQueryMapper {
       @Param("zone") String zone,
       @Param("daysAfterEnd") int daysAfterEnd);
 
+  java.util.List<app.scene.event.participant.KakaoEvent> findKakaoEvents(
+      @Param("kakaoUserId") String kakaoUserId,
+      @Param("now") Instant now,
+      @Param("zone") String zone,
+      @Param("daysAfterEnd") int daysAfterEnd);
+
   java.time.LocalDate findEventEndDate(
       @Param("spaceId") java.util.UUID spaceId, @Param("eventId") java.util.UUID eventId);
 

@@ -46,6 +46,19 @@ public class ParticipantSessionRepository {
         spaceId, eventId, now, properties.zone(), properties.sessionDaysAfterEnd());
   }
 
+  /**
+   * Every event this Kakao account applied to that still allows sessions (#1240), soonest first,
+   * each with the person a session opens for.
+   */
+  public java.util.List<KakaoEvent> findKakaoEvents(String kakaoUserId, Instant now) {
+    java.util.List<KakaoEvent> found =
+        new java.util.ArrayList<>(
+            queries.findKakaoEvents(
+                kakaoUserId, now, properties.zone(), properties.sessionDaysAfterEnd()));
+    found.sort(KakaoEvent.SOONEST_FIRST);
+    return found;
+  }
+
   /** The event's end date, or null. */
   public java.time.LocalDate findEventEndDate(UUID spaceId, UUID eventId) {
     return queries.findEventEndDate(spaceId, eventId);
