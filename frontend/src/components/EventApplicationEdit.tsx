@@ -171,8 +171,8 @@ function EditForm({
               return;
             }
             if (isApiError(error, "APPLICATION_ALREADY_EXISTS")) {
-              if (phoneId) setFieldErrors(new Map([[phoneId, "이 행사의 다른 참가자가 쓰는 전화번호예요."]]));
-              setFailure("다른 참가자가 쓰는 전화번호예요.");
+              if (phoneId) setFieldErrors(new Map([[phoneId, "같은 이름과 전화번호의 참가자가 있어요."]]));
+              setFailure("같은 이름과 전화번호의 참가자가 있어요.");
               return;
             }
             if (isApiError(error, "APPLICATION_VALIDATION_FAILED", "VALIDATION_FAILED")) {

@@ -60,4 +60,18 @@ class ParticipantSecretsTest {
         .isEqualTo(ParticipantSecrets.phoneKey("01073914826"));
     assertThat(ParticipantSecrets.normalizeName("  김   하늘 ")).isEqualTo("김 하늘");
   }
+
+  @Test
+  void nameKeyFoldsSpacingCaseAndUnicodeForm() {
+    assertThat(ParticipantSecrets.nameKey(" 김 하늘 ")).isEqualTo("김하늘");
+    assertThat(ParticipantSecrets.nameKey("김\t하늘")).isEqualTo("김하늘");
+    assertThat(ParticipantSecrets.nameKey("ABC Kim")).isEqualTo("abckim");
+    assertThat(
+            ParticipantSecrets.nameKey(
+                java.text.Normalizer.normalize("하늘", java.text.Normalizer.Form.NFD)))
+        .isEqualTo("하늘");
+    assertThat(ParticipantSecrets.sameName("김하늘", "김 하늘")).isTrue();
+    assertThat(ParticipantSecrets.sameName("김하늘", "김바다")).isFalse();
+    assertThat(ParticipantSecrets.nameKey(null)).isEmpty();
+  }
 }

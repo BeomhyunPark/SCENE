@@ -1,0 +1,134 @@
+import { render, screen, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it } from "vitest";
+import { App } from "../../App";
+import { localEvent } from "../../mocks/fixtures/seed";
+import { server } from "../../mocks/server";
+import { EMPTY_NOTICES, homeBody, ROOMS_NOT_PUBLISHED, SCHEDULE_NOT_PUBLISHED, UPDATES } from "../../mocks/participantHomeTestHandlers";
+
+const EVENT = localEvent.eventId;
+const FIRST = "11111111-1111-4111-8111-111111111111";
+const SECOND = "22222222-2222-4222-8222-222222222222";
+
+/** Every personal read with the `participantId` it carried ("" for none). */
+function personal(seen: string[]) {
+  const record = (request: Request) => {
+    const url = new URL(request.url);
+    seen.push(`${url.pathname} ${url.searchParams.get("participantId") ?? ""}`);
+    return url.searchParams.get("participantId");
+  };
+  const fieldId = "field-name";
+  return [
+    http.get("/api/v1/participant/me", () => HttpResponse.json({ participantId: FIRST, eventId: EVENT, spaceId: "space-1", name: "김첫째" })),
+    http.get("/api/v1/participant/check-in", ({ request }) => {
+      const member = record(request);
+      return HttpResponse.json({ status: "AVAILABLE", code: member === SECOND ? "CODE-SECOND" : "CODE-FIRST", checkedIn: false, checkedInAt: null });
+    }),
+    http.get("/api/v1/participant/group", ({ request }) => {
+      const member = record(request);
+      return HttpResponse.json({
+        status: "ASSIGNED",
+        publishedAt: null,
+        group: { name: member === SECOND ? "2조" : "1조", leaders: [{ name: "조장" }] },
+        leader: false,
+        members: null,
+      });
+    }),
+    http.get("/api/v1/participant/rooms", ({ request }) => {
+      record(request);
+      return HttpResponse.json({ status: "NOT_PUBLISHED", publishedAt: null, rosterScope: "ALL", notLodging: false, myRoom: null, rooms: null });
+    }),
+    http.get("/api/v1/participant/application", ({ request }) => {
+      const member = record(request);
+      return HttpResponse.json({
+        applicationId: member === SECOND ? "app-2" : "app-1",
+        formId: "form-1",
+        revision: 1,
+        submittedAt: "2026-12-16T00:00:00Z",
+        acceptingEdits: true,
+        checkedIn: false,
+        fields: [{ fieldId, kind: "SYSTEM", systemKey: "NAME", label: "이름", position: 0, answerType: "TEXT", required: true, hidden: false, config: {} }],
+        answers: [{ fieldId, value: { text: member === SECOND ? "김둘째" : "김첫째" } }],
+      });
+    }),
+    http.get("/api/v1/participant/updates", () => HttpResponse.json(UPDATES)),
+    http.get("/api/v1/participant/schedule", () => HttpResponse.json(SCHEDULE_NOT_PUBLISHED)),
+    EMPTY_NOTICES,
+    ROOMS_NOT_PUBLISHED,
+  ];
+}
+
+function home(family: { participantId: string; name: string }[]) {
+  return http.get("/api/v1/participant/home", () =>
+    HttpResponse.json(homeBody({ participant: { name: "김첫째", applicationStatus: "SUBMITTED" }, family, applyFormId: null })),
+  );
+}
+
+function openApp(path = `/participate/${EVENT}`) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  );
+}
+
+const TWO = [
+  { participantId: FIRST, name: "김첫째" },
+  { participantId: SECOND, name: "김둘째" },
+];
+
+describe("a guardian's children together (DEC-130 §5)", () => {
+  it("shows shared cards once and each child's own cards under the name", async () => {
+    const seen: string[] = [];
+    server.use(home(TWO), ...personal(seen));
+    openApp();
+    const first = await screen.findByRole("region", { name: "김첫째" });
+    const second = screen.getByRole("region", { name: "김둘째" });
+    expect(screen.getAllByRole("heading", { name: "행사" })).toHaveLength(1);
+    expect(screen.getByText("김첫째, 김둘째님, 참가 신청이 됐어요.")).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "최신 공지" })).toHaveLength(1);
+    expect(within(first).getByRole("heading", { name: "도착 QR" })).toBeInTheDocument();
+    expect(within(second).getByRole("heading", { name: "도착 QR" })).toBeInTheDocument();
+    expect(await within(first).findByText("1조")).toBeInTheDocument();
+    expect(await within(second).findByText("2조")).toBeInTheDocument();
+    // The signed-in child's reads are as before; only the other child's carry the id.
+    expect(seen).toContain("/api/v1/participant/check-in ");
+    expect(seen).toContain(`/api/v1/participant/check-in ${SECOND}`);
+    expect(seen).toContain(`/api/v1/participant/group ${SECOND}`);
+    expect(seen).not.toContain(`/api/v1/participant/check-in ${FIRST}`);
+  });
+
+  it("shows each child's group on the 내 조 tab", async () => {
+    server.use(home(TWO), ...personal([]));
+    openApp(`/participate/${EVENT}/group`);
+    const second = await screen.findByRole("region", { name: "김둘째" });
+    expect(await within(second).findByText("2조")).toBeInTheDocument();
+    expect(await within(screen.getByRole("region", { name: "김첫째" })).findByText("1조")).toBeInTheDocument();
+  });
+
+  it("shows each child's application with its own 고치기 on 내 정보", async () => {
+    server.use(home(TWO), ...personal([]));
+    openApp(`/participate/${EVENT}/me`);
+    const second = await screen.findByRole("region", { name: "김둘째" });
+    expect(await within(second).findByText("김둘째", { selector: "dd" })).toBeInTheDocument();
+    expect(within(second).getByRole("link", { name: "고치기" })).toHaveAttribute(
+      "href",
+      `/participate/${EVENT}/me/edit?for=${SECOND}`,
+    );
+    const first = screen.getByRole("region", { name: "김첫째" });
+    expect(within(first).getByRole("link", { name: "고치기" })).toHaveAttribute("href", `/participate/${EVENT}/me/edit`);
+    expect(screen.queryByText("다른 사람으로 보기")).not.toBeInTheDocument();
+  });
+
+  it("looks exactly as before with one person: no name header and no participantId", async () => {
+    const seen: string[] = [];
+    server.use(home([{ participantId: FIRST, name: "김첫째" }]), ...personal(seen));
+    openApp();
+    expect(await screen.findByText("1조")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "김첫째" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "도착 QR" })).toHaveLength(1);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((line) => line.endsWith(" "))).toBe(true);
+  });
+});

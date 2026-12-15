@@ -156,6 +156,72 @@ describe("participant apply", () => {
     expect(await screen.findByText("다음에는 아래 주소에서 카카오로 들어와요.")).toBeInTheDocument();
   });
 
+  it("applies for one more person with the same phone after a submit, without Kakao (DEC-130)", async () => {
+    const posted: unknown[] = [];
+    let applyAsked = 0;
+    server.use(
+      http.get("/api/v1/public/events/:eventId/forms/:formId", () => HttpResponse.json(formResponse())),
+      http.post("/api/v1/public/events/:eventId/forms/:formId/applications", async ({ request }) => {
+        posted.push(await request.json());
+        return HttpResponse.json(
+          { applicationId: `app-${posted.length}`, participantId: `person-${posted.length}`, revision: 1, revised: false, completionNotice: null },
+          { status: 201 },
+        );
+      }),
+      http.post("/api/v1/participant/people/apply", () => {
+        applyAsked += 1;
+        return HttpResponse.json({ formId: FORM, kakao: false });
+      }),
+    );
+    await openApp(`/apply/${EVENT}/${FORM}`);
+    await withoutKakao();
+    await fillNameAndPhone();
+    enterBirth(BIRTH);
+    fireEvent.click(screen.getByRole("button", { name: "신청하기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "한 명 더 신청하기" }));
+    // A fresh form: the phone stays, the name and birth date are the next person's.
+    expect(await screen.findByLabelText(/^전화/)).toHaveValue("010-1234-5678");
+    expect(screen.getByLabelText(/^이름/)).toHaveValue("");
+    expect(screen.getByLabelText(/^생년월일/)).toHaveValue("");
+    fireEvent.change(screen.getByLabelText(/^이름/), { target: { value: "김둘째" } });
+    enterBirth("20150101");
+    fireEvent.click(screen.getByRole("button", { name: "신청하기" }));
+    expect(await screen.findByRole("heading", { name: "신청했어요" })).toBeInTheDocument();
+    expect(posted[1]).toEqual({ birthDate: "20150101", answers: [{ fieldId: NAME, text: "김둘째" }, { fieldId: PHONE, text: "010-1234-5678" }] });
+    expect(applyAsked).toBe(0);
+  });
+
+  it("asks for a fresh Kakao check from the session before one more Kakao person (DEC-130)", async () => {
+    const posted: unknown[] = [];
+    let applyAsked = 0;
+    server.use(
+      http.get("/api/v1/public/events/:eventId/forms/:formId", () => HttpResponse.json(formResponse())),
+      http.post("/api/v1/public/events/:eventId/forms/:formId/applications", async ({ request }) => {
+        posted.push(await request.json());
+        return HttpResponse.json({ applicationId: "app-1", participantId: "person-1", revision: 1, revised: false, completionNotice: null }, { status: 201 });
+      }),
+      http.post("/api/v1/participant/people/apply", () => {
+        applyAsked += 1;
+        return applyAsked === 1 ? HttpResponse.json({ formId: FORM, kakao: true }) : problem(409, "FORM_CLOSED");
+      }),
+    );
+    await openApp(`/apply/${EVENT}/${FORM}?kakao=1`);
+    await fillNameAndPhone();
+    fireEvent.click(screen.getByRole("button", { name: "신청하기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "한 명 더 신청하기" }));
+    expect(await screen.findByLabelText(/^전화/)).toHaveValue("010-1234-5678");
+    expect(screen.queryByLabelText(/^생년월일/)).not.toBeInTheDocument();
+    expect(applyAsked).toBe(1);
+    fireEvent.change(screen.getByLabelText(/^이름/), { target: { value: "김둘째" } });
+    fireEvent.click(screen.getByRole("button", { name: "신청하기" }));
+    expect(await screen.findByRole("heading", { name: "신청했어요" })).toBeInTheDocument();
+    expect(posted[1]).toEqual({ kakao: true, answers: [{ fieldId: NAME, text: "김둘째" }, { fieldId: PHONE, text: "010-1234-5678" }] });
+    // Applications closed in the meantime: one line, the done screen stays.
+    fireEvent.click(screen.getByRole("button", { name: "한 명 더 신청하기" }));
+    expect(await screen.findByText("지금은 신청을 받지 않아요.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "신청했어요" })).toBeInTheDocument();
+  });
+
   it("shows the completion notice from the submit response as plain text", async () => {
     const notice = "참가비 3만원\n<a href=\"https://evil.example\">신한 110-000</a>\nhttps://example.com/pay";
     server.use(
@@ -286,7 +352,7 @@ describe("participant apply", () => {
     await fillNameAndPhone();
     enterBirth(BIRTH);
     fireEvent.click(screen.getByRole("button", { name: "신청하기" }));
-    expect(await screen.findByText(/이 전화번호로 이미 신청했어요/)).toBeInTheDocument();
+    expect(await screen.findByText(/이 이름과 전화번호로 이미 신청했어요/)).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 

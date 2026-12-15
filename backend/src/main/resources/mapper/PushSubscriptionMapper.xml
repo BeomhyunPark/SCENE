@@ -37,8 +37,22 @@
     SELECT id, endpoint, p256dh, auth
     FROM participant_push_subscriptions
     WHERE space_id = #{spaceId} AND event_id = #{eventId}
-      AND participant_id IN
-      <foreach collection="participantIds" item="pid" open="(" separator="," close=")">#{pid}</foreach>
+      AND (participant_id IN
+        <foreach collection="participantIds" item="pid" open="(" separator="," close=")">#{pid}</foreach>
+        <!-- DEC-130 §10: a phone that turned push on in a Kakao session gets what reaches any person of
+             that Kakao account with a SUBMITTED application (the family the session covers). -->
+        OR participant_id IN (
+          SELECT o.id
+          FROM participants t
+          JOIN participants o
+            ON o.space_id = t.space_id AND o.event_id = t.event_id AND o.kakao_user_id = t.kakao_user_id
+          WHERE t.space_id = #{spaceId} AND t.event_id = #{eventId} AND t.kakao_user_id IS NOT NULL
+            AND t.id IN
+            <foreach collection="participantIds" item="tid" open="(" separator="," close=")">#{tid}</foreach>
+            AND EXISTS (
+              SELECT 1 FROM applications a
+              WHERE a.space_id = t.space_id AND a.event_id = t.event_id
+                AND a.participant_id = t.id AND a.status = 'SUBMITTED')))
   </select>
   <select id="findEventName" resultType="java.lang.String">
     SELECT name FROM events WHERE id = #{eventId} AND space_id = #{spaceId}

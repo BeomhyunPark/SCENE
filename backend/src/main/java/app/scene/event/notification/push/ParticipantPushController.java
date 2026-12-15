@@ -59,7 +59,7 @@ public class ParticipantPushController {
 
   @GetMapping("/api/v1/participant/push")
   ResponseEntity<PushInfo> info(HttpServletRequest request) {
-    sessions.require(request);
+    sessions.requireSession(request);
     PushInfo info = new PushInfo(push.available(), push.publicKey().orElse(null));
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(info);
   }
@@ -68,7 +68,7 @@ public class ParticipantPushController {
   @Transactional
   ResponseEntity<Void> subscribe(
       @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
-    ParticipantSelf self = sessions.require(request);
+    ParticipantSelf self = sessions.requireSession(request);
     if (!push.available()) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
@@ -92,7 +92,7 @@ public class ParticipantPushController {
   @DeleteMapping("/api/v1/participant/push-subscription")
   ResponseEntity<Void> unsubscribe(
       @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
-    ParticipantSelf self = sessions.require(request);
+    ParticipantSelf self = sessions.requireSession(request);
     subscriptions.deleteMine(
         self.spaceId(),
         self.eventId(),

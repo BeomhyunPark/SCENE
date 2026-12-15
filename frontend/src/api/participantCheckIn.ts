@@ -1,3 +1,4 @@
+import { memberQuery } from "./participant";
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
@@ -22,8 +23,9 @@ export type ParticipantCheckIn = {
 
 const STATUSES: readonly string[] = ["AVAILABLE", "NOT_STARTED", "ENDED", "NOT_ELIGIBLE"];
 
-export function getParticipantCheckIn(signal?: AbortSignal): Promise<ParticipantCheckIn> {
-  return apiRequest<unknown>("/api/v1/participant/check-in", { signal }).then(parse);
+/** `memberId`: a family member's QR (DEC-130 §5); omitted for the signed-in person. */
+export function getParticipantCheckIn(signal?: AbortSignal, memberId?: string | null): Promise<ParticipantCheckIn> {
+  return apiRequest<unknown>(`/api/v1/participant/check-in${memberQuery(memberId)}`, { signal }).then(parse);
 }
 
 function parse(value: unknown): ParticipantCheckIn {

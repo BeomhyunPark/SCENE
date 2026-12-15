@@ -1,6 +1,8 @@
 import { useEffect } from "react";
-import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
+import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { ParticipantGroup } from "../ParticipantGroup";
+import { EachMember, ForMember } from "./family";
+import { useFamily } from "./familyContext";
 import { GroupMemberDetail } from "./GroupMemberDetail";
 import { useParticipantFeed } from "./participantFeed";
 import { participantPath } from "./participantTabs";
@@ -12,6 +14,7 @@ import { participantPath } from "./participantTabs";
 export function GroupTab() {
   const feed = useParticipantFeed();
   const { eventId, name } = feed;
+  const family = useFamily();
   const { pathname } = useLocation();
   // Coming from the home card (scrolled under the QR) or from a member, start at the top so the
   // leader sees 미도착 on the first screen.
@@ -22,7 +25,19 @@ export function GroupTab() {
   return (
     <div className="participant-tab">
       <Routes>
-        <Route index element={<ParticipantGroup eventId={eventId} name={name} serverOffsetMs={feed.poll.serverOffsetMs} />} />
+        <Route
+          index
+          element={
+            family.length > 0 ? (
+              // DEC-130 §5: each child's group under the child's name.
+              <EachMember>
+                <ParticipantGroup eventId={eventId} name="" serverOffsetMs={feed.poll.serverOffsetMs} />
+              </EachMember>
+            ) : (
+              <ParticipantGroup eventId={eventId} name={name} serverOffsetMs={feed.poll.serverOffsetMs} />
+            )
+          }
+        />
         <Route path="members/:participantId" element={<MemberRoute eventId={eventId} />} />
         <Route path="*" element={<Navigate to={participantPath(eventId, "group")} replace />} />
       </Routes>
@@ -32,5 +47,12 @@ export function GroupTab() {
 
 function MemberRoute({ eventId }: { eventId: string }) {
   const { participantId = "" } = useParams();
-  return <GroupMemberDetail key={participantId} eventId={eventId} participantId={participantId} />;
+  // `?for=`: opened from a family member's 조원 현황 (DEC-130), read as that member.
+  const [search] = useSearchParams();
+  const memberId = search.get("for");
+  return (
+    <ForMember memberId={memberId}>
+      <GroupMemberDetail key={participantId} eventId={eventId} participantId={participantId} />
+    </ForMember>
+  );
 }

@@ -438,7 +438,8 @@ class AttendanceRangeHttpIT {
                 "{\"mode\":\"MANUAL\",\"participantId\":\"" + participantId + "\"}")
             .header("Idempotency-Key", "edit-" + participantId));
 
-    // The same phone with the same number edits: now a full attendee, under a new name.
+    // The same phone and name (spacing aside, DEC-130) edits: now a full attendee, the name
+    // respaced.
     MvcResult edited =
         mvc.perform(
                 post("/api/v1/public/events/"
@@ -449,7 +450,7 @@ class AttendanceRangeHttpIT {
                     .cookie(csrf())
                     .header(CSRF_HEADER, CSRF)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(form.body("나래별", 2, values("ATTENDANCE", opt("opt_full")))))
+                    .content(form.body("나 래", 2, values("ATTENDANCE", opt("opt_full")))))
             .andExpect(status().isOk())
             .andReturn();
     JsonNode editBody = json.readTree(edited.getResponse().getContentAsString());
@@ -461,10 +462,10 @@ class AttendanceRangeHttpIT {
     Cookie session = participantCookie(edited);
 
     JsonNode board = board(event);
-    assertThat(attended(board, "나래별")).isEqualTo(ALL);
+    assertThat(attended(board, "나 래")).isEqualTo(ALL);
     assertThat(board.get("participants")).hasSize(2);
     assertSameAsSummary(event, board, 0);
-    assertThat(person(board, "나래별").get("groupId").asString()).isEqualTo(groupId);
+    assertThat(person(board, "나 래").get("groupId").asString()).isEqualTo(groupId);
 
     JsonNode table = json.readTree(ok(get(base + "/applications/table").cookie(event.owner)));
     assertThat(table.get("rows")).hasSize(2);
@@ -493,7 +494,7 @@ class AttendanceRangeHttpIT {
             .andReturn()
             .getResponse()
             .getContentAsString(StandardCharsets.UTF_8);
-    assertThat(csv).contains("나래별").doesNotContain("나래,").doesNotContain("1월 23일 (토) 점심\"");
+    assertThat(csv).contains("나 래").doesNotContain("나래,").doesNotContain("1월 23일 (토) 점심\"");
     assertThat(csv.split("\r?\n")).hasSize(3);
 
     JsonNode old = json.readTree(ok(get(base + "/applications/" + first).cookie(event.owner)));
@@ -508,7 +509,7 @@ class AttendanceRangeHttpIT {
     List<String> changed = new ArrayList<>();
     latest.get("changes").forEach(change -> changed.add(change.get("key").asString()));
     assertThat(changed).contains("NAME", "FIELD");
-    assertThat(latest.get("changes").toString()).doesNotContain("opt_full", "나래별");
+    assertThat(latest.get("changes").toString()).doesNotContain("opt_full", "나 래");
     assertThat(revisions.get("items").get(1).get("revisedBy").isNull()).isTrue();
 
     // The participant reads and edits through the session the submit opened.
@@ -524,7 +525,7 @@ class AttendanceRangeHttpIT {
     assertThat(StableText.of(mine)).doesNotContain("늦게 옴", "730914");
     String partial =
         form.body(
-            "나래별",
+            "나 래",
             2,
             values(
                 "ATTENDANCE",
@@ -543,7 +544,7 @@ class AttendanceRangeHttpIT {
                 .getResponse()
                 .getContentAsString());
     assertThat(afterEdit.get("revision").asInt()).isEqualTo(3);
-    assertThat(attended(board(event), "나래별")).containsExactly("opt_d2_dinner");
+    assertThat(attended(board(event), "나 래")).containsExactly("opt_d2_dinner");
     mvc.perform(participantEdit(session, editBodyJson))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("CONCURRENT_MODIFICATION"))
@@ -576,7 +577,7 @@ class AttendanceRangeHttpIT {
                 .cookie(csrf())
                 .header(CSRF_HEADER, CSRF)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(form.body("나래별", 2, values("ATTENDANCE", opt("opt_full")))))
+                .content(form.body("나 래", 2, values("ATTENDANCE", opt("opt_full")))))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("EDITS_CLOSED"));
     assertThat(

@@ -1,10 +1,14 @@
 package app.scene.event.participant;
 
+import app.scene.common.error.ErrorCode;
+import app.scene.common.error.SceneException;
 import app.scene.event.participant.mapper.ParticipantMapper;
 import app.scene.event.participant.param.ParticipantInsert;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,13 +29,41 @@ public class ParticipantRepository {
     }
   }
 
-  public Optional<ParticipantIdentity> findByPhoneKey(UUID spaceId, UUID eventId, String phoneKey) {
-    return Optional.ofNullable(participants.findByPhoneKey(spaceId, eventId, phoneKey));
+  /**
+   * Everyone of the event with this phone, oldest first (DEC-130: a guardian's phone may hold
+   * several people). Never shown before the caller has checked who is asking.
+   */
+  public List<ParticipantIdentity> findByPhoneKey(UUID spaceId, UUID eventId, String phoneKey) {
+    return participants.findByPhoneKey(spaceId, eventId, phoneKey);
   }
 
-  public Optional<ParticipantIdentity> findByKakaoUserId(
+  /** The one person of the event with this phone and this name (DEC-130), if any. */
+  public Optional<ParticipantIdentity> findByPhoneKeyAndName(
+      UUID spaceId, UUID eventId, String phoneKey, String name) {
+    return withName(findByPhoneKey(spaceId, eventId, phoneKey), name);
+  }
+
+  /** Everyone of the event linked to this Kakao account, oldest first (DEC-130). */
+  public List<ParticipantIdentity> findByKakaoUserId(
       UUID spaceId, UUID eventId, String kakaoUserId) {
-    return Optional.ofNullable(participants.findByKakaoUserId(spaceId, eventId, kakaoUserId));
+    return participants.findByKakaoUserId(spaceId, eventId, kakaoUserId);
+  }
+
+  /** The one person of the event with this Kakao account and this name (DEC-130), if any. */
+  public Optional<ParticipantIdentity> findByKakaoUserIdAndName(
+      UUID spaceId, UUID eventId, String kakaoUserId, String name) {
+    return withName(findByKakaoUserId(spaceId, eventId, kakaoUserId), name);
+  }
+
+  /** Compared in code with {@link ParticipantSecrets#nameKey}, not with the stored column. */
+  private static Optional<ParticipantIdentity> withName(
+      List<ParticipantIdentity> people, String name) {
+    for (ParticipantIdentity person : people) {
+      if (ParticipantSecrets.sameName(person.name(), name)) {
+        return Optional.of(person);
+      }
+    }
+    return Optional.empty();
   }
 
   public Optional<ParticipantIdentity> findById(UUID spaceId, UUID eventId, UUID participantId) {
@@ -50,16 +82,28 @@ public class ParticipantRepository {
     }
   }
 
+  /**
+   * Stores a changed name with its key. Another participant of the event with the same phone (or
+   * Kakao account) and that name is {@code 409 APPLICATION_ALREADY_EXISTS} (DEC-130).
+   */
   @Transactional
   public void updateName(UUID spaceId, UUID eventId, UUID participantId, String name, Instant now) {
-    if (participants.updateName(spaceId, eventId, participantId, name, now) != 1) {
+    int updated;
+    try {
+      updated =
+          participants.updateName(
+              spaceId, eventId, participantId, name, ParticipantSecrets.nameKey(name), now);
+    } catch (DuplicateKeyException exception) {
+      throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
+    }
+    if (updated != 1) {
       throw new IllegalStateException("participant name was not stored");
     }
   }
 
   /**
    * An operator changes the participant's phone (DEC-088 §2). Throws {@code DuplicateKeyException}
-   * when another participant of the event has the same phone.
+   * when another participant of the event has the same phone and the same name (DEC-130).
    */
   @Transactional
   public void updatePhone(

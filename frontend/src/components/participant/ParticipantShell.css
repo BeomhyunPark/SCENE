@@ -52,6 +52,23 @@
   gap: 12px;
 }
 
+/* DEC-130 §5: one child's own cards under the child's name (a guardian's family). */
+.participant-member {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.participant-member + .participant-member {
+  margin-top: 8px;
+}
+
+.participant-member__name {
+  margin: 8px 0 0;
+  font: var(--scene-heading-s);
+  letter-spacing: 0;
+}
+
 .participant-tab__title {
   margin: 4px 0 0;
   font: var(--scene-heading-m);
@@ -156,7 +173,7 @@
 
 .participant-card__event {
   margin: 0;
-  font: var(--scene-heading-s, var(--scene-heading-m));
+  font: var(--scene-heading-s);
   letter-spacing: 0;
 }
 

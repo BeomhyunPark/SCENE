@@ -4,12 +4,15 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.feed.FeedVersions;
 import app.scene.event.feed.ParticipantFeedVersions;
+import app.scene.event.form.RegistrationWindow;
 import app.scene.event.home.mapper.ParticipantHomeQueryMapper;
 import app.scene.event.notification.NotificationRecipient;
 import app.scene.event.notification.Notifications;
 import app.scene.event.participant.ParticipantProperties;
 import app.scene.event.participant.ParticipantSelf;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,7 +67,9 @@ public class ParticipantHomeService {
             self.name(), row.submitted() ? ParticipantHome.SUBMITTED : ParticipantHome.NONE),
         row.completionNotice(),
         ParticipantFeatures.of(row.eventType(), versions, row.featureSet()),
-        updates(self, versions));
+        updates(self, versions),
+        home.findFamily(self.spaceId(), self.eventId(), self.participantId()),
+        applyFormId(row));
   }
 
   @Transactional(readOnly = true)
@@ -73,6 +78,7 @@ public class ParticipantHomeService {
   }
 
   private ParticipantUpdates updates(ParticipantSelf self, FeedVersions versions) {
+    // DEC-130 §5: over the session's family (one statement); with one person, that person's own.
     ParticipantValuesRow values =
         home.findValues(self.spaceId(), self.eventId(), self.participantId());
     return new ParticipantUpdates(
@@ -88,5 +94,19 @@ public class ParticipantHomeService {
         notifications.summary(NotificationRecipient.participant(self)),
         properties.pollAfterSeconds(),
         clock.instant());
+  }
+
+  /** "한 명 더 신청하기" (DEC-130 §7): the form while it takes applications now, from the same row. */
+  private UUID applyFormId(HomeRow row) {
+    if (row.formId() == null) {
+      return null;
+    }
+    Instant now = clock.instant();
+    boolean open =
+        RegistrationWindow.state(row.acceptingApplications(), row.opensAt(), row.closesAt(), now)
+                == RegistrationWindow.State.OPEN
+            && !RegistrationWindow.ended(row.lifecycleStatus())
+            && !RegistrationWindow.pastEndDate(row.endDate(), now);
+    return open ? row.formId() : null;
   }
 }

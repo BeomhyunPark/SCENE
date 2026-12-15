@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -202,6 +203,9 @@ public class ParticipantPush implements DisposableBean {
           participantIds.subList(from, Math.min(participantIds.size(), from + QUERY_CHUNK));
       rows.addAll(subscriptions.findForParticipants(spaceId, eventId, chunk));
     }
+    // DEC-130: a guardian's phone may match several children, also across chunks; one push each.
+    Set<UUID> seen = new HashSet<>();
+    rows.removeIf(row -> !seen.add(row.id()));
     if (rows.isEmpty()) {
       return;
     }

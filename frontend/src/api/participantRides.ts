@@ -1,3 +1,4 @@
+import { memberQuery } from "./participant";
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
@@ -19,8 +20,8 @@ export type MyRide = {
 
 export type ParticipantRides = { status: ParticipantRideStatus; publishedAt: string | null; myRide: MyRide | null };
 
-export function getParticipantRides(signal?: AbortSignal): Promise<ParticipantRides> {
-  return apiRequest<unknown>("/api/v1/participant/rides", { signal }).then(parseParticipantRides);
+export function getParticipantRides(signal?: AbortSignal, memberId?: string | null): Promise<ParticipantRides> {
+  return apiRequest<unknown>(`/api/v1/participant/rides${memberQuery(memberId)}`, { signal }).then(parseParticipantRides);
 }
 
 export function parseParticipantRides(value: unknown): ParticipantRides {

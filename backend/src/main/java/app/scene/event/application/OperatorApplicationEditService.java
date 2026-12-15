@@ -155,12 +155,16 @@ public class OperatorApplicationEditService {
             .findById(spaceId, eventId, participantId)
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
     String phone = required(answers, PHONE).text();
+    String name = required(answers, NAME).text();
     Instant now = clock.instant();
     boolean phoneChanged =
         !ParticipantSecrets.digits(phone).equals(ParticipantSecrets.digits(participant.phone()));
-    if (phoneChanged) {
+    // DEC-130: the person after the edit (phone with name) must not be someone else of the event.
+    // The same phone with another name is another person and is fine (siblings).
+    if (phoneChanged || !ParticipantSecrets.sameName(name, participant.name())) {
       Optional<ParticipantIdentity> other =
-          participants.findByPhoneKey(spaceId, eventId, ParticipantSecrets.phoneKey(phone));
+          participants.findByPhoneKeyAndName(
+              spaceId, eventId, ParticipantSecrets.phoneKey(phone), name);
       if (other.isPresent() && !other.get().id().equals(participantId)) {
         throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
       }
@@ -242,8 +246,10 @@ public class OperatorApplicationEditService {
     String name = required(answers, NAME).text();
     String phone = required(answers, PHONE).text();
     String phoneKey = ParticipantSecrets.phoneKey(phone);
+    // DEC-130: the same phone with the same name is the person already there; another name is a new
+    // person (a guardian's phone for each child).
     Optional<ParticipantIdentity> existing =
-        participants.findByPhoneKey(spaceId, eventId, phoneKey);
+        participants.findByPhoneKeyAndName(spaceId, eventId, phoneKey, name);
     if (existing.isPresent()) {
       throw alreadyExists(spaceId, eventId, existing.get().id());
     }
@@ -345,7 +351,7 @@ public class OperatorApplicationEditService {
     return copy;
   }
 
-  /** The phone already belongs to a participant: point at their latest application. */
+  /** The phone and name already belong to a participant: point at their latest application. */
   private SceneException alreadyExists(UUID spaceId, UUID eventId, UUID participantId) {
     ApplicationRevisionRow latest = revisions.findLatest(spaceId, eventId, participantId);
     if (latest == null) {

@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Component, useId, type ErrorInfo, type ReactNode } from "react";
 import { sentenceLines } from "../sentenceLines";
 
 /**
@@ -20,7 +20,9 @@ export function HomeCard({
   children: ReactNode;
   className?: string;
 }) {
-  const id = `home-card-${title.replace(/\s+/g, "-")}`;
+  // useId: the same card shows once per child in a family (DEC-130), so the id must stay unique.
+  const uid = useId();
+  const id = `home-card-${title.replace(/\s+/g, "-")}${uid}`;
   return (
     <CardBoundary title={title}>
       <section className={`participant-card${className ? ` ${className}` : ""}`} aria-labelledby={id}>

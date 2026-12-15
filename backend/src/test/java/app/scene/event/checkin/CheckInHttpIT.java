@@ -526,6 +526,27 @@ class CheckInHttpIT {
     assertThat(logCount(w.eventId)).isEqualTo(1);
   }
 
+  /**
+   * DEC-130: two children applied with one guardian phone. The last-4 search finds both, and each
+   * is checked in on their own.
+   */
+  @Test
+  void twoPeopleOnOnePhoneAreFoundAndCheckedInSeparately() throws Exception {
+    World w = world();
+    UUID older = w.participant("김첫째", "010-7700-4321", null);
+    UUID younger = w.participant("김둘째", "010-7700-4321", null);
+    jdbc.update(
+        "UPDATE participants SET phone_key = 'k', name_key = name WHERE id IN (?, ?)",
+        older,
+        younger);
+    assertThat(names(roster(w, "q", "4321"))).containsExactlyInAnyOrder("김첫째", "김둘째");
+    ok(manual(w.owner, w.eventId, younger, "s-1"));
+    JsonNode roster = roster(w, "q", "4321");
+    assertThat(item(roster, younger).get("checkIn").get("status").asString())
+        .isEqualTo("CHECKED_IN");
+    assertThat(item(roster, older).get("checkIn").isNull()).isTrue();
+  }
+
   @Test
   void summaryAndRosterCountSubmittedParticipantsAndBlockWithdrawn() throws Exception {
     World w = world();

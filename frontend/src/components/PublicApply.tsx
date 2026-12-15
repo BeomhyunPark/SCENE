@@ -4,6 +4,7 @@ import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { getPublicForm, submitApplication, type PublicFormEvent, type SubmittedApplication } from "../api/applications";
 import { entryAddress } from "../api/entry";
 import { isApiError } from "../api/errors";
+import { applyAnotherPerson } from "../api/participant";
 import type { FormField } from "../api/forms";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
@@ -31,12 +32,17 @@ export function PublicApply() {
     enabled: eventId.length > 0 && formId.length > 0,
   });
   const [submitted, setSubmitted] = useState<SubmittedApplication | null>(null);
+  const routeState = useLocation().state as { entryCode?: string; again?: Again } | null;
   // Came through the short address (#555): show that one after submit, not the long one. The trip to
   // Kakao drops the page state, so the code also waits in this tab's session storage.
-  const entryCode = rememberedEntry(eventId, (useLocation().state as { entryCode?: string } | null)?.entryCode ?? null);
+  const entryCode = rememberedEntry(eventId, routeState?.entryCode ?? null);
+  // DEC-130 "한 명 더 신청하기": the next person with the same contact (phone filled in).
+  const [again, setAgain] = useState<Again | null>(routeState?.again ?? null);
+  const [round, setRound] = useState(0);
+  const [lastPhone, setLastPhone] = useState("");
   // DEC-121 §2: back from Kakao the server sends `?kakao=1`; otherwise the person picks first.
   const [search] = useSearchParams();
-  const [mode, setMode] = useState<ApplyMode>(search.get("kakao") === "1" ? "kakao" : "choose");
+  const [mode, setMode] = useState<ApplyMode>(search.get("kakao") === "1" ? "kakao" : again ? "birth" : "choose");
 
   if (form.isPending) {
     return (
@@ -58,7 +64,19 @@ export function PublicApply() {
     );
   }
   if (submitted) {
-    return <ApplyDone eventId={eventId} entryCode={entryCode} submitted={submitted} kakao={mode === "kakao"} />;
+    return (
+      <ApplyDone
+        eventId={eventId}
+        entryCode={entryCode}
+        submitted={submitted}
+        kakao={mode === "kakao"}
+        onAnother={() => {
+          setAgain({ phone: lastPhone });
+          setSubmitted(null);
+          setRound((value) => value + 1);
+        }}
+      />
+    );
   }
   if (mode === "choose") {
     return <ApplyStart eventId={eventId} formId={formId} event={form.data.event} onWithoutKakao={() => setMode("birth")} />;
@@ -66,17 +84,25 @@ export function PublicApply() {
   const fields = [...form.data.fields].sort((left, right) => left.position - right.position);
   return (
     <ApplyForm
+      key={round}
       eventId={eventId}
       formId={formId}
       event={form.data.event}
       fields={fields}
       kakao={mode === "kakao"}
-      onSubmitted={setSubmitted}
+      phone={again?.phone ?? ""}
+      onSubmitted={(result, phone) => {
+        setLastPhone(phone);
+        setSubmitted(result);
+      }}
     />
   );
 }
 
 type ApplyMode = "choose" | "kakao" | "birth";
+
+/** The contact the next person is applied for with (DEC-130). */
+export type Again = { phone: string };
 
 /**
  * Kakao first (DEC-121 §2): one Kakao button, then small "카카오 없이 신청하기" and the link for people
@@ -132,6 +158,7 @@ function ApplyForm({
   event,
   fields,
   kakao,
+  phone,
   onSubmitted,
 }: {
   eventId: string;
@@ -139,9 +166,12 @@ function ApplyForm({
   event: PublicFormEvent | null;
   fields: FormField[];
   kakao: boolean;
-  onSubmitted: (submitted: SubmittedApplication) => void;
+  /** The phone of the person applied for just before, filled in for the next one. */
+  phone: string;
+  onSubmitted: (submitted: SubmittedApplication, phone: string) => void;
 }) {
-  const draft = useAnswerDraft(fields);
+  const phoneField = fields.find((field) => field.systemKey === "PHONE");
+  const draft = useAnswerDraft(fields, phone && phoneField ? { [phoneField.fieldId]: { text: phone } } : {});
   const { values, shown, firstProblem, showAll, setShowAll } = draft;
   const [failure, setFailure] = useState<string | null>(null);
   // The Kakao check (60 minutes) ran out: the answers stay, the button goes back to Kakao.
@@ -152,7 +182,7 @@ function ApplyForm({
       submitApplication(eventId, formId, toAnswerItems(fields, values), kakao ? { kakao: true } : { birthDate }),
     onSuccess: (result) => {
       setFailure(null);
-      onSubmitted(result);
+      onSubmitted(result, phoneField ? (values[phoneField.fieldId]?.text ?? "") : "");
     },
     onError: (error) => {
       if (kakao && isApiError(error, "AUTHENTICATION_REQUIRED")) {
@@ -233,13 +263,23 @@ function ApplyDone({
   entryCode,
   submitted,
   kakao,
+  onAnother,
 }: {
   eventId: string;
   entryCode: string | null;
   submitted: SubmittedApplication;
   kakao: boolean;
+  onAnother: () => void;
 }) {
   const address = entryCode ? entryAddress(entryCode) : `${window.location.origin}/participate/${eventId}`;
+  // DEC-130: a Kakao applicant needs a fresh ticket for the same account; the session the submit
+  // opened asks for it. Without Kakao the next person brings their own birth date.
+  const another = useMutation({
+    mutationFn: async () => {
+      if (kakao) await applyAnotherPerson();
+    },
+    onSuccess: onAnother,
+  });
   return (
     <ParticipantFrame title={submitted.restored ? "다시 신청했어요" : submitted.revised ? "신청을 고쳤어요" : "신청했어요"}>
       <CompletionNotice text={submitted.completionNotice} />
@@ -254,7 +294,15 @@ function ApplyDone({
         <Link className="scene-button scene-button--primary scene-button--size-40 scene-button--block" to={`/participate/${eventId}`}>
           내 신청 보기
         </Link>
+        <Button type="button" variant="secondary" size={40} block loading={another.isPending} onClick={() => another.mutate()}>
+          한 명 더 신청하기
+        </Button>
       </div>
+      {another.isError ? (
+        <p className="participant-gate__error" role="alert">
+          {isApiError(another.error, "FORM_CLOSED") ? "지금은 신청을 받지 않아요." : "잠시 후 다시 시도해 주세요."}
+        </p>
+      ) : null}
     </ParticipantFrame>
   );
 }
@@ -296,9 +344,9 @@ function submitFailure(error: unknown, kakao: boolean): string {
   if (isApiError(error, "APPLICATION_ALREADY_EXISTS")) {
     return kakao
       ? "이미 낸 신청이 있어요. 운영진에게 말해 주세요."
-      : "이 전화번호로 이미 신청했어요. 처음 신청할 때 넣은 생년월일이 맞으면 신청이 고쳐져요. 카카오로 신청했다면 카카오로 들어가 주세요.";
+      : "이 이름과 전화번호로 이미 신청했어요. 처음 신청할 때 넣은 생년월일이 맞으면 신청이 고쳐져요. 카카오로 신청했다면 카카오로 들어가 주세요.";
   }
-  if (isApiError(error, "EDITS_CLOSED")) return "이 전화번호로 이미 신청했어요. 지금은 신청을 고칠 수 없어요.";
+  if (isApiError(error, "EDITS_CLOSED")) return "이 이름과 전화번호로 이미 신청했어요. 지금은 신청을 고칠 수 없어요.";
   if (isApiError(error, "PARTICIPANT_LOGIN_LOCKED")) {
     return `여러 번 틀려서 잠겼어요. ${lockWait(error.extensions.retryAfterSeconds)} 뒤에 다시 해 주세요.`;
   }
