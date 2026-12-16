@@ -129,7 +129,7 @@ function RidesBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     retry: false,
   });
   const effective = permissions.data?.effective ?? [];
-  const context = [eventContext(event), spaceName ?? ""].filter((part) => part.length > 0).join(" · ");
+  const context = eventContext(event);
 
   return (
     <OperatorShell title="차량" spaceName={spaceName} eventName={event.name} eventHref={`/events/${eventId}`} framed>

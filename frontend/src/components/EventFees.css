@@ -82,7 +82,31 @@
   gap: 12px;
 }
 
+/* 확인·받은 금액·남은 금액: 세 칸에 이름과 숫자. */
 .event-fees__total {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 560px;
+  margin: 0;
+}
+
+.event-fees__total-cell {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 10px;
+  background: var(--color-bg-surface);
+}
+
+.event-fees__total-cell dt {
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}
+
+.event-fees__total-cell dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
   color: var(--color-text-primary);
   font: var(--scene-label-l);
   font-variant-numeric: tabular-nums;
@@ -176,15 +200,16 @@
     width: 100%;
   }
 
-  .event-fees__row {
-    align-items: flex-start;
+  /* 휴대폰 세 칸: "5,950,000원"이 한 줄에 들어가게. */
+  .event-fees__total-cell {
+    padding: 8px 10px;
   }
 
-  .event-fees__row-side {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 6px;
+  .event-fees__total-cell dd {
+    font-size: 14px;
+    white-space: nowrap;
   }
+
 
   .event-fees__row-side .scene-switch__label {
     display: none;

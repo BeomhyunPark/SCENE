@@ -41,6 +41,12 @@ async function seedThree() {
 
 const row = (name: string) => screen.getByRole("listitem", { name }) as HTMLElement;
 
+/** 위 요약 세 칸 중 하나: 이름(dt) 옆 값(dd). */
+function totalCell(name: string): HTMLElement {
+  const label = within(screen.getByRole("status")).getByText(name);
+  return label.nextElementSibling as HTMLElement;
+}
+
 describe("회비 (DEC-132)", () => {
   it("saves the amount, guide and deadline, and lists SUBMITTED people only", async () => {
     await seedThree();
@@ -49,7 +55,7 @@ describe("회비 (DEC-132)", () => {
     expect(screen.getByRole("listitem", { name: "94 하나" })).toBeInTheDocument();
     expect(screen.getByRole("listitem", { name: "95 두리" })).toBeInTheDocument();
     expect(screen.queryByRole("listitem", { name: "96 세찬" })).not.toBeInTheDocument();
-    expect(screen.getByText("확인 0/2명")).toBeInTheDocument();
+    expect(totalCell("확인")).toHaveTextContent("0 / 2명");
 
     fireEvent.change(amount, { target: { value: "150,000" } });
     fireEvent.change(screen.getByLabelText("입금 안내"), { target: { value: "국민 123456-01-234567 사랑의교회" } });
@@ -57,8 +63,9 @@ describe("회비 (DEC-132)", () => {
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     await waitFor(() => expect(feeSettingsOf(RETREAT).amount).toBe(150000));
     expect(feeSettingsOf(RETREAT)).toMatchObject({ guide: "국민 123456-01-234567 사랑의교회", dueDate: "2027-01-15", version: 1 });
-    expect(await screen.findByText("남은 금액 300,000원")).toBeInTheDocument();
-    expect(within(row("94 하나")).getByText("150,000원")).toBeInTheDocument();
+    await waitFor(() => expect(totalCell("남은 금액")).toHaveTextContent("300,000원"));
+    // 기본 금액은 설정에만 있고 줄마다 되풀이하지 않는다.
+    expect(within(row("94 하나")).queryByText("150,000원")).not.toBeInTheDocument();
   });
 
   it("confirms with one tap, filters and searches, and edits one person's amount and memo", async () => {
@@ -67,7 +74,7 @@ describe("회비 (DEC-132)", () => {
     await screen.findByRole("listitem", { name: "94 하나" });
     fireEvent.click(within(row("94 하나")).getByRole("switch", { name: "94 하나 입금 확인" }));
     await waitFor(() => expect(feePeople(RETREAT).find((person) => person.participantId === ha)?.paid).toBe(true));
-    expect(await screen.findByText("확인 1/2명")).toBeInTheDocument();
+    await waitFor(() => expect(totalCell("확인")).toHaveTextContent("1 / 2명"));
     expect(within(row("94 하나")).getByRole("switch")).toHaveAttribute("aria-checked", "true");
 
     fireEvent.click(screen.getByRole("button", { name: "확인 전 1" }));

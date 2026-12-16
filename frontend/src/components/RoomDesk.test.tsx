@@ -78,43 +78,25 @@ describe("현장 운영 방 (G5 #460)", () => {
     expect(away.querySelector(".field-room__label")).toBeNull();
   });
 
-  describe("wide 선택한 참가자 panel (#703)", () => {
-    async function pick(name: string): Promise<HTMLElement> {
-      const row = await rosterRow(name);
-      fireEvent.click(within(row).getByText(name, { selector: ".event-field__name" }));
-      return screen.findByRole("region", { name }, WAIT);
-    }
-
+  describe("wide screen", () => {
     afterEach(() => {
       vi.unstubAllGlobals();
     });
 
-    function goWide() {
+    it("keeps the room on the roster line, with no 선택한 참가자 panel beside it", async () => {
       vi.stubGlobal("matchMedia", (query: string) => ({
         matches: true,
         media: query,
         addEventListener: () => {},
         removeEventListener: () => {},
       }));
-    }
-
-    it("shows the room row like the roster line, and 숙박 안 함 for someone who sleeps no night", async () => {
-      goWide();
       publishDeskRooms(EVENT, { [participant("김하늘").participantId]: ROOM_301 });
       setDeskLodging(EVENT, { [participant("박서준").participantId]: "NOT_LODGING" });
       await openField();
 
-      const stay = await pick("94 김하늘");
-      expect(within(stay).getByText("방", { selector: "dt" }).nextElementSibling).toHaveTextContent("301호 · 본관 3층");
-      const away = await pick("96 박서준");
-      expect(within(away).getByText("방", { selector: "dt" }).nextElementSibling).toHaveTextContent("숙박 안 함");
-    });
-
-    it("has no room row before the room publication", async () => {
-      goWide();
-      await openField();
-      const detail = await pick("94 김하늘");
-      expect(within(detail).queryByText("방", { selector: "dt" })).toBeNull();
+      expect((await rosterRow("94 김하늘")).querySelector(".field-room")).toHaveTextContent("방301호 · 본관 3층");
+      expect((await rosterRow("96 박서준")).querySelector(".field-room")).toHaveTextContent("숙박 안 함");
+      expect(screen.queryByText("선택한 참가자")).not.toBeInTheDocument();
     });
   });
 

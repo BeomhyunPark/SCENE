@@ -1,22 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { usePhone } from "./usePhone";
 import { dayLabel } from "./taskMonth";
 import "./TaskDayMore.css";
 
-const PHONE_QUERY = "(max-width: 640px)";
-
-/** 휴대폰 너비인가. jsdom에는 matchMedia가 없어 false(작은 창)이다. */
-function usePhone(): boolean {
-  const [phone, setPhone] = useState(() => (typeof window.matchMedia === "function" ? window.matchMedia(PHONE_QUERY).matches : false));
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const list = window.matchMedia(PHONE_QUERY);
-    const onChange = () => setPhone(list.matches);
-    onChange();
-    list.addEventListener("change", onChange);
-    return () => list.removeEventListener("change", onChange);
-  }, []);
-  return phone;
-}
 
 /**
  * 월 달력의 "+N개"를 누르면 여는 그날 업무 목록 (구글 캘린더의 "더보기"처럼).

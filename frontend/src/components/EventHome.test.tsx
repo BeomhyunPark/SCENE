@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../App";
@@ -82,7 +82,9 @@ describe("event home dashboard", () => {
       "href",
       expect.stringMatching(new RegExp(`^/events/${EVENT}/tasks/`)),
     );
-    expect(await screen.findByText("아직 일정이 없어요.", {}, WAIT)).toBeInTheDocument();
+    // 일정이 하나도 없으면 요약 칸의 "아직 일정이 없어요"만 두고 다가오는 일정 칸은 두지 않는다.
+    expect(await within(stats).findByText("아직 일정이 없어요", {}, WAIT)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "다가오는 일정" })).not.toBeInTheDocument(), WAIT);
     expect(screen.queryByText("필요한 업무부터 시작해 보세요.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "다른 기능 시작" })).not.toBeInTheDocument();
 

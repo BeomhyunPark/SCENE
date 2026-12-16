@@ -62,7 +62,7 @@ function FeesBody({ event, spaceName }: { event: EventDetail; spaceName?: string
     retry: false,
   });
   const mayWrite = (permissions.data?.effective ?? []).includes("FINANCE_WRITE") && event.lifecycleStatus !== "ARCHIVED";
-  const context = [eventContext(event), spaceName ?? ""].filter((part) => part.length > 0).join(" · ");
+  const context = eventContext(event);
 
   return (
     <OperatorShell title="회비" spaceName={spaceName} eventName={event.name} eventHref={`/events/${eventId}`} framed>
@@ -102,23 +102,28 @@ function Fees({ eventId, board, mayWrite }: { eventId: string; board: FeeBoard; 
       ),
     [board.people, filter, q],
   );
-  const total = [
-    `확인 ${totals.paid}/${totals.total}명`,
-    ...(totals.priced ? [`받은 금액 ${won(totals.received)}`, `남은 금액 ${won(totals.remaining)}`] : []),
+  const total: [string, string][] = [
+    ["확인", `${totals.paid} / ${totals.total}명`],
+    ...(totals.priced
+      ? ([
+          ["받은 금액", won(totals.received)],
+          ["남은 금액", won(totals.remaining)],
+        ] as [string, string][])
+      : []),
   ];
 
   return (
     <>
       <Settings eventId={eventId} board={board} mayWrite={mayWrite} />
       <section className="event-fees__people" aria-label="입금 확인">
-        <p className="event-fees__total" role="status">
-          {total.map((part, index) => (
-            <span key={part}>
-              {index > 0 ? <span aria-hidden="true"> · </span> : null}
-              {part}
-            </span>
+        <dl className="event-fees__total" role="status">
+          {total.map(([name, value]) => (
+            <div key={name} className="event-fees__total-cell">
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </div>
           ))}
-        </p>
+        </dl>
         <div className="event-fees__tools">
           <SegmentedControl
             label="입금 상태"
@@ -293,7 +298,8 @@ function PersonRow({ eventId, person, mayWrite }: { eventId: string; person: Fee
   }
 
   const meta = [
-    person.amount === null ? "" : won(person.amount),
+    // 기본 금액은 위 설정에 있으니 줄마다 다시 쓰지 않고, 사람마다 다른 금액만 보인다.
+    person.amount === null || person.customAmount === null ? "" : won(person.amount),
     person.customAmount !== null ? "금액 조정" : "",
     person.memo ?? "",
   ].filter(Boolean);
@@ -329,6 +335,11 @@ function PersonRow({ eventId, person, mayWrite }: { eventId: string; person: Fee
         ) : null}
       </div>
       <div className="event-fees__row-side">
+        {mayWrite && !editing ? (
+          <button type="button" className="event-fees__edit scene-press scene-press--text" onClick={() => setEditing(true)} aria-label={`${label} 금액·메모 수정`}>
+            수정
+          </button>
+        ) : null}
         <Switch
           checked={person.paid}
           pending={pending && !editing}
@@ -337,11 +348,6 @@ function PersonRow({ eventId, person, mayWrite }: { eventId: string; person: Fee
           aria-label={`${label} 입금 확인`}
           onChange={(next) => void save({ paid: next })}
         />
-        {mayWrite && !editing ? (
-          <button type="button" className="event-fees__edit scene-press scene-press--text" onClick={() => setEditing(true)} aria-label={`${label} 금액·메모 수정`}>
-            수정
-          </button>
-        ) : null}
       </div>
     </li>
   );

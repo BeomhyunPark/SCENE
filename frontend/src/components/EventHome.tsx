@@ -339,6 +339,8 @@ function upcomingItems(board: ScheduleBoard, now = new Date()): { dayLabel: stri
 function UpcomingSchedule({ eventId }: { eventId: string }) {
   const schedule = useSchedule(eventId);
   const upcoming = schedule.data ? upcomingItems(schedule.data) : null;
+  // 일정이 하나도 없으면 위 요약 칸의 "아직 일정이 없어요"와 겹치므로 칸을 두지 않는다.
+  if (schedule.data && schedule.data.items.length === 0) return null;
   return (
     <section className="event-home__section" aria-labelledby="event-home-upcoming">
       <div className="event-home__section-head">
@@ -350,7 +352,7 @@ function UpcomingSchedule({ eventId }: { eventId: string }) {
       {schedule.isPending ? <p className="event-home__empty">불러오는 중이에요.</p> : null}
       {schedule.isError ? <p className="event-home__empty">일정을 불러오지 못했어요.</p> : null}
       {upcoming && upcoming.items.length === 0 ? (
-        <p className="event-home__empty">{schedule.data?.items.length ? "남은 일정이 없어요." : "아직 일정이 없어요."}</p>
+        <p className="event-home__empty">남은 일정이 없어요.</p>
       ) : null}
       {upcoming && upcoming.items.length > 0 ? (
         <ul className="event-home__rows">

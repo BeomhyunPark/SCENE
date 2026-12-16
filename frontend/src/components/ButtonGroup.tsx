@@ -10,27 +10,32 @@ import "./ButtonGroup.css";
  * 모양이 그대로 맞고, 버튼 곁에 붙는 대화 상자·오류 문구가 있어도 칸 순서가 흔들리지 않는다.
  */
 export function ButtonGroup({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
-  const items = flatten(children);
+  const items = flatten(children, "");
   if (items.length === 0) return null;
   return (
     <div role="group" aria-label={label} className={["scene-button-group", className].filter(Boolean).join(" ")}>
-      {items.map((item, index) => (
-        <div key={isValidElement(item) && item.key !== null ? item.key : index} className="scene-button-group__item">
-          {item}
+      {items.map(({ key, node }) => (
+        <div key={key} className="scene-button-group__item">
+          {node}
         </div>
       ))}
     </div>
   );
 }
 
-function flatten(children: ReactNode): ReactNode[] {
-  const out: ReactNode[] = [];
-  for (const child of Children.toArray(children)) {
+/**
+ * Fragment 안의 자식까지 한 줄로 편다. 키는 Fragment 키를 앞에 붙여 만든다: Children.toArray는 Fragment마다
+ * ".0", ".1"부터 다시 세서, 그대로 쓰면 바깥 자식과 키가 겹친다.
+ */
+function flatten(children: ReactNode, prefix: string): { key: string; node: ReactNode }[] {
+  const out: { key: string; node: ReactNode }[] = [];
+  Children.toArray(children).forEach((child, index) => {
+    const key = `${prefix}${isValidElement(child) && child.key !== null ? child.key : index}`;
     if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment) {
-      out.push(...flatten(child.props.children));
+      out.push(...flatten(child.props.children, `${key}/`));
     } else {
-      out.push(child);
+      out.push({ key, node: child });
     }
-  }
+  });
   return out;
 }

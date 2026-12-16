@@ -1,9 +1,7 @@
-import { enabledFeatures } from "../api/eventFeatures";
 import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { readAtLabel } from "./eventFormat";
 import { Link, useParams } from "react-router";
-import { BackLink } from "./BackLink";
 import type { EventDetail } from "../api/events";
 import { isApiError } from "../api/errors";
 import { getMealCounts, type MealCounts, type MealCountSlot } from "../api/mealCounts";
@@ -47,10 +45,6 @@ function MealsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventName={event.name}
       eventHref={eventHref}
       framed
-      leading={
-        // 현장 운영 off (#1005): 식수 현황 is a menu of its own, so there is nothing to go back to.
-        enabledFeatures(event).has("checkin") ? <BackLink to={`${eventHref}/field`} label="현장 운영" /> : undefined
-      }
     >
       <div className="event-home meals">
         {counts.isPending ? <p role="status">불러오는 중이에요.</p> : null}

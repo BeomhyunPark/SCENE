@@ -677,7 +677,8 @@
 /* The strip: one 1px outline, hairline dividers from a 1px grid gap over the border colour. */
 .event-home__stats {
   display: grid;
-  grid-template-columns: repeat(var(--cells, 4), minmax(0, 1fr));
+  /* 칸 너비는 내용에 맞춰 나눈다: "전체 20 · 부분 16 · 집회만 24"가 넓은 화면에서 한 줄에 들어가게. */
+  grid-template-columns: repeat(var(--cells, 4), auto);
   gap: 1px;
   overflow: hidden;
   border: 1px solid var(--color-border-default);
@@ -942,8 +943,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* An odd last cell takes the whole row, so no empty corner shows the divider colour. */
-  .event-home__stats > :last-child:nth-child(odd) {
+  /* 참가자 칸이 맨 위 한 줄을 다 쓰고 나머지는 둘씩. 짝이 없는 마지막 칸은 한 줄을 다 써서 빈 모서리가 없게 한다. */
+  .event-home__stats > :first-child,
+  .event-home__stats > :last-child:nth-child(even) {
     grid-column: 1 / -1;
   }
 

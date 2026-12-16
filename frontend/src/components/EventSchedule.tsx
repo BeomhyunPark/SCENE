@@ -87,7 +87,7 @@ export function ScheduleShell({
 
 function ScheduleFrame({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
   const board = useScheduleBoard(event.eventId);
-  const context = [eventContext(event), spaceName ?? ""].filter((part) => part.length > 0).join(" · ");
+  const context = eventContext(event);
   return (
     <ScheduleShell event={event} spaceName={spaceName} board>
       {board.data ? (
