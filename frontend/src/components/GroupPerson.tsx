@@ -33,6 +33,7 @@ export function NamePill({
       tone={tone}
       genderLabel={person.gender?.label}
       leader={person.leader}
+      deputy={person.deputy}
       fit={fit}
       title={compact ? label : undefined}
     >
@@ -64,14 +65,9 @@ export function RoleBadge(props: { person: BoardParticipant; compact?: boolean }
 function Role({ person, compact = false }: { person: BoardParticipant; compact?: boolean }) {
   if (!person.leader && !person.deputy) return null;
   const word = person.leader ? "조장" : "부조장";
-  const className = `event-groups__role${person.leader ? " event-groups__role--leader" : ""}${compact ? " event-groups__role--compact" : ""}`;
-  if (!compact) return <span className={className}>{word}</span>;
-  // The letter is drawn by CSS (data-short); the word stays one text node for screen readers and the tooltip.
-  return (
-    <span className={className} title={word} data-short={person.leader ? "장" : "부"}>
-      <span className="event-groups__visually-hidden">{word}</span>
-    </span>
-  );
+  if (!compact) return <span className={`event-groups__role${person.leader ? " event-groups__role--leader" : ""}`}>{word}</span>;
+  // 조 카드 줄: 배지 없이 이름 색(조장·부조장)으로 보인다. 말은 화면 읽기용으로만 남긴다.
+  return <span className="event-groups__visually-hidden">{word}</span>;
 }
 
 /** `quiet`: 글씨는 화면 읽기용으로만 남기고 눈에는 보이지 않는다(참석은 막대 색으로 읽는다). */

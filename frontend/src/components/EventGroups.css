@@ -565,14 +565,6 @@
   font: 600 10px/14px "Noto Sans KR", sans-serif;
 }
 
-.event-groups__role--compact {
-  padding: 1px 4px;
-}
-
-.event-groups__role--compact::before {
-  content: attr(data-short) / "";
-}
-
 /* 시간대별 인원 (Figma 143:9363): 막대 칸 아래 같은 격자에 숫자 한 줄. 날짜·칸 이름 머리는 화면 읽기용으로 남긴다. */
 .event-groups__headcount--compact {
   align-items: center;
@@ -684,6 +676,11 @@
 
 .event-groups__pill-name--leader .event-groups__name {
   color: var(--color-leader-name);
+  font-weight: 700;
+}
+
+.event-groups__pill-name--deputy .event-groups__name {
+  color: var(--color-deputy-name);
   font-weight: 700;
 }
 

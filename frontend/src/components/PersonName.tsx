@@ -15,6 +15,7 @@ export function PersonName({
   tone,
   genderLabel,
   leader = false,
+  deputy = false,
   mark = true,
   fit = false,
   title,
@@ -26,6 +27,8 @@ export function PersonName({
   tone: NameTone;
   genderLabel?: string | null;
   leader?: boolean;
+  /** 부조장: 조장과 다른 이름 색. */
+  deputy?: boolean;
   mark?: boolean;
   fit?: boolean;
   title?: string;
@@ -36,6 +39,7 @@ export function PersonName({
   useNameFit(ref, fit, label);
   const classes = ["event-groups__pill-name", "event-groups__pill-name--dot", `event-groups__pill-name--${tone}`];
   if (leader) classes.push("event-groups__pill-name--leader");
+  else if (deputy) classes.push("event-groups__pill-name--deputy");
   if (!mark) classes.push("event-groups__pill-name--nomark");
   return (
     <span ref={ref} className={classes.join(" ")} title={title ?? (fit ? label : undefined)}>
