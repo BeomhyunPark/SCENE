@@ -22,11 +22,11 @@ describe("기능 더하기 (#1006)", () => {
   it("lists every feature the event uses with a switch for the event OWNER", async () => {
     await login({ userId: localUsers[0].userId });
     open();
-    expect(await screen.findByRole("heading", { name: "쓰는 기능" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "쓰고 있는 기능" })).toBeInTheDocument();
     for (const name of ["준비 업무", "조 편성", "숙소", "차량", "식수 현황", "현장 운영", "설문·회고"]) {
       expect(within(card(name)).getByRole("switch")).toHaveAttribute("aria-checked", "true");
     }
-    const more = screen.getByRole("heading", { name: "더할 수 있는 기능" }).closest("section") as HTMLElement;
+    const more = screen.getByRole("heading", { name: "추가할 수 있는 기능" }).closest("section") as HTMLElement;
     expect(within(more).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["회비"]);
     expect(within(card("회비")).getByRole("switch")).toHaveAttribute("aria-checked", "false");
   });
@@ -34,7 +34,7 @@ describe("기능 더하기 (#1006)", () => {
   it("turns a feature off after saying its data stays, and back on opens it", async () => {
     await login({ userId: localUsers[0].userId });
     open();
-    await screen.findByRole("heading", { name: "쓰는 기능" });
+    await screen.findByRole("heading", { name: "쓰고 있는 기능" });
     fireEvent.click(within(card("조 편성")).getByRole("switch"));
     const dialog = await screen.findByRole("dialog", { name: "조 편성을 끌까요?" });
     expect(dialog).toHaveTextContent("만든 내용은 그대로 남고, 다시 켜면 돌아와요.");
@@ -71,7 +71,7 @@ describe("기능 더하기 (#1006)", () => {
   it("opens from the old 다른 기능 시작 address", async () => {
     await login({ userId: localUsers[0].userId });
     open(`/events/${localEvent.eventId}/areas`);
-    expect(await screen.findByRole("heading", { level: 1, name: "기능 더하기" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "기능 추가" })).toBeInTheDocument();
   });
 });
 
@@ -132,7 +132,7 @@ describe("새 행사는 준비 업무만 켠 채 시작하고 유형별로 추�
     await login({ userId: localUsers[0].userId });
     const created = await createEvent(localSpace.spaceId, { name: "모임", eventType: "OTHER" });
     open(`/events/${created.eventId}/features`);
-    expect(await screen.findByRole("heading", { name: "더할 수 있는 기능" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "추가할 수 있는 기능" })).toBeInTheDocument();
     expect(screen.queryByText("추천")).not.toBeInTheDocument();
     expect(screen.getAllByRole("switch", { checked: true })).toHaveLength(1);
     expect(within(card("준비 업무")).getByRole("switch")).toHaveAttribute("aria-checked", "true");

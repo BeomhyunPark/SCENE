@@ -70,7 +70,7 @@ describe("지금 할 일 on the event home (#1077)", () => {
     expect(within(lines[0]).getByRole("button", { name: "행사 설정" })).toBeInTheDocument();
     expect(lines[1]).toHaveTextContent("신청서를 만들어 신청을 받으세요");
     expect(lines[2]).toHaveTextContent("일정표에 일정을 넣으세요");
-    expect(within(screen.getByRole("main")).queryByRole("link", { name: "기능 더하기" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("main")).queryByRole("link", { name: "기능 추가" })).not.toBeInTheDocument();
     expect(screen.queryByText(/쓸 기능을 골라 보세요|미완료/)).not.toBeInTheDocument();
     // Figma 46:18315: under the summary strip, before 다가오는 일정.
     const stats = screen.getByRole("region", { name: "운영 요약" });

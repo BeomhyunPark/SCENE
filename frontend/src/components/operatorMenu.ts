@@ -181,7 +181,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
   sections.push({
     items: [
       // 기능 더하기 (#1006): turns this event's features on and off (#1003). Once 다른 기능 시작 (#266, hidden #495).
-      item("areas", "기능 더하기", puzzle, eventHref ? `${eventHref}/features` : undefined),
+      item("areas", "기능 추가", puzzle, eventHref ? `${eventHref}/features` : undefined),
       // 기록 (I7 #280, DEC-094): this event's change history. The organization 기록 above stays hidden.
       item("history", "기록", clockCounter, eventHref ? `${eventHref}/history` : undefined),
       item("settings", "설정", gear, eventHref ? `${eventHref}/settings` : undefined),

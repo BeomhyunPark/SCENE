@@ -25,12 +25,12 @@ describe("event sidebar pending menus", () => {
     fireEvent.click(await screen.findByRole("button", { name: "들어가기" }));
     fireEvent.click(await screen.findByRole("link", { name: /Local event/ }));
     await screen.findAllByRole("link", { name: "현장 운영" });
-    expect(screen.getAllByRole("link", { name: "기능 더하기" })[0]).toHaveAttribute(
+    expect(screen.getAllByRole("link", { name: "기능 추가" })[0]).toHaveAttribute(
       "href",
       `/events/${localEvent.eventId}/features`,
     );
     fireEvent.click(screen.getByRole("button", { name: "주소로 열기" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "기능 더하기" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "기능 추가" })).toBeInTheDocument();
   });
 
   it("opens the 현장 운영 check-in screen inside the event", async () => {

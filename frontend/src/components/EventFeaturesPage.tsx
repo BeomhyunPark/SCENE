@@ -122,7 +122,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
   }
 
   return (
-    <OperatorShell title="기능 더하기" spaceName={spaceName} eventName={event.name} eventHref={eventHref} framed>
+    <OperatorShell title="기능 추가" spaceName={spaceName} eventName={event.name} eventHref={eventHref} framed>
       <div className="event-features">
         <section className="event-features__intro">
           <h2>필요한 기능만 켜서 쓰세요</h2>
@@ -140,7 +140,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
         <>
             <section className="event-features__group" aria-labelledby="event-features-using">
               <h2 id="event-features-using" className="event-features__group-title">
-                쓰는 기능
+                쓰고 있는 기능
               </h2>
               {using.length > 0 ? (
                 <ul className="event-features__list">{using.map(card)}</ul>
@@ -175,7 +175,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
             {more.length > 0 ? (
               <section className="event-features__group" aria-labelledby="event-features-more">
                 <h2 id="event-features-more" className="event-features__group-title">
-                  {suggested.length > 0 ? "그 밖의 기능" : "더할 수 있는 기능"}
+                  {suggested.length > 0 ? "그 밖의 기능" : "추가할 수 있는 기능"}
                 </h2>
                 <ul className="event-features__list">{more.map(card)}</ul>
               </section>
