@@ -122,12 +122,8 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
   }
 
   return (
-    <OperatorShell title="기능 더하기" spaceName={spaceName} eventName={event.name} eventHref={eventHref} framed>
+    <OperatorShell title="기능 추가" spaceName={spaceName} eventName={event.name} eventHref={eventHref} framed>
       <div className="event-features">
-        <section className="event-features__intro">
-          <h2>필요한 기능만 켜서 쓰세요</h2>
-          <p>{sentenceLines("켜면 메뉴에 바로 생겨요. 꺼도 만든 내용은 지워지지 않고, 다시 켜면 그대로 돌아와요.")}</p>
-        </section>
         {!owner.isPending && !owner.isError && !owner.isOwner ? (
           <p className="event-features__note">행사 Owner만 기능을 켜고 끌 수 있어요.</p>
         ) : null}
@@ -140,7 +136,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
         <>
             <section className="event-features__group" aria-labelledby="event-features-using">
               <h2 id="event-features-using" className="event-features__group-title">
-                쓰는 기능
+                쓰고 있는 기능
               </h2>
               {using.length > 0 ? (
                 <ul className="event-features__list">{using.map(card)}</ul>
@@ -175,7 +171,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
             {more.length > 0 ? (
               <section className="event-features__group" aria-labelledby="event-features-more">
                 <h2 id="event-features-more" className="event-features__group-title">
-                  {suggested.length > 0 ? "그 밖의 기능" : "더할 수 있는 기능"}
+                  {suggested.length > 0 ? "그 밖의 기능" : "추가할 수 있는 기능"}
                 </h2>
                 <ul className="event-features__list">{more.map(card)}</ul>
               </section>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { BackLink } from "./BackLink";
@@ -43,6 +43,7 @@ import { QuestionEditor } from "./formBuilder/QuestionEditor";
 import { SetupCard } from "./formBuilder/SetupCard";
 import { WordingEditor } from "./formBuilder/WordingEditor";
 import { bundlesFor, missingQuestions, type QuestionBundle } from "./formBuilder/questionBundles";
+import { groupFields, type QuestionGroupKey } from "./formBuilder/questionGroups";
 import {
   TYPE_LABELS,
   conditionSummary,
@@ -139,6 +140,53 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [noticeDraft, setNoticeDraft] = useState<string | null>(null);
   const notice = noticeDraft ?? form.data?.completionNotice ?? "";
   const context = eventContext(event);
+  /** The right panel (#1253): a question's editor (`editing`), the setup, the completion notice, or else the preview. */
+  const [panel, setPanel] = useState<null | "setup" | "notice">(null);
+  const [collapsed, setCollapsed] = useState<Set<QuestionGroupKey>>(() => new Set());
+  // A group's 설정 opens the setup at that group's part.
+  const [setupFocus, setSetupFocus] = useState<QuestionGroupKey | null>(null);
+  const sideRef = useRef<HTMLElement>(null);
+  const narrow = useNarrow();
+  useEffect(() => {
+    if (panel !== "setup" || !setupFocus) return;
+    const legend = SETUP_LEGENDS[setupFocus];
+    const side = sideRef.current;
+    const target = [...(side?.querySelectorAll("legend") ?? [])].find((item) => item.textContent === legend);
+    // The panel scrolls on its own, so the page behind it stays where it is.
+    if (side && target) side.scrollTop += target.getBoundingClientRect().top - side.getBoundingClientRect().top - 64;
+  }, [panel, setupFocus]);
+  const editingField = editing && editing !== "new" ? (fields.find((field) => field.fieldId === editing) ?? null) : null;
+  const sideLabel = editingField
+    ? editingField.label
+    : editing === "new"
+      ? "새 질문"
+      : panel === "setup"
+        ? "신청서 설정"
+        : panel === "notice"
+          ? "완료 안내"
+          : "참가자 화면 미리보기";
+
+  // A form not set up yet opens on its setup (#1253): that is the first thing to do with it.
+  const unsetFormId = form.data && form.data.setup === null && canEdit ? form.data.formId : null;
+  const [openedSetupFor, setOpenedSetupFor] = useState<string | null>(null);
+  if (unsetFormId && openedSetupFor !== unsetFormId) {
+    setOpenedSetupFor(unsetFormId);
+    setEditing(null);
+    setPanel("setup");
+  }
+
+  function openPanel(next: "setup" | "notice", focus: QuestionGroupKey | null = null) {
+    setEditing(null);
+    setFieldError("");
+    setSetupFocus(focus);
+    setPanel(next);
+  }
+
+  function closePanel() {
+    setEditing(null);
+    setFieldError("");
+    setPanel(null);
+  }
 
   function remember(detail: FormDetail) {
     queryClient.setQueryData(queryKeys.form(eventId, detail.formId), detail);
@@ -231,6 +279,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     setPending(true);
     try {
       remember(await putSetup(eventId, form.data.formId, setup));
+      // The made questions show in the list and the preview at once (#1253).
+      setPanel(null);
     } catch (caught) {
       const saved = form.data.setup;
       const savedByTime = saved?.transport.partialByTime ?? false;
@@ -303,10 +353,9 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     }
   }
 
-  /** Every question moves, base questions included. Turned-off generated questions keep their place. */
-  async function move(field: FormField, step: -1 | 1) {
+  /** Every question moves within its group, base questions included. Turned-off generated questions keep their place. */
+  async function move(field: FormField, neighbor: FormField | undefined) {
     if (!form.data) return;
-    const neighbor = fields[fields.indexOf(field) + step];
     if (!neighbor) return;
     const ids = allFields.map((item) => item.fieldId);
     const from = ids.indexOf(field.fieldId);
@@ -498,212 +547,273 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             다시 시도
           </RetryButton>
         ) : null}
-        {form.data && canEdit ? (
-          <SetupCard
-            startDate={event.startDate}
-            endDate={event.endDate}
-            eventType={event.eventType}
-            saved={form.data.setup}
-            cohortOn={cohort ? !cohort.hidden : false}
-            locked={locked}
-            pending={pending}
-            error={setupError}
-            onSave={(setup) => void saveSetup(setup)}
-            onCohort={(on) => {
-              if (cohort) void toggleCohort(cohort, on);
-            }}
-          />
-        ) : null}
-        <div className="registration-setup__grid">
-          <section
-            className="registration-setup__panel registration-setup__panel--half"
-            aria-labelledby="registration-fields-title"
-          >
-            <div className="registration-setup__heading">
-              <h3 id="registration-fields-title">받을 정보</h3>
-              {form.data ? <span>{fields.length}개</span> : null}
-            </div>
-            {form.data && locked ? <p className="registration-setup__note">{sentenceLines(LOCKED_COPY)}</p> : null}
-            {form.data ? (
-              <ul className="registration-setup__fields">
-                {fields.map((field, index) =>
-                  editing === field.fieldId ? (
-                    <li key={field.fieldId}>
-                      {field.kind === "SYSTEM" || field.presetKey ? (
-                        <WordingEditor
-                          field={field}
-                          pending={pending}
-                          serverError={fieldError}
-                          onSave={(changes) => void saveWording(field, changes)}
-                          onCancel={() => {
-                            setEditing(null);
-                            setFieldError("");
-                          }}
-                        />
-                      ) : (
-                        <QuestionEditor
-                          initial={draftFromField(field)}
-                          isNew={false}
-                          locked={locked}
-                          period={{ startDate: event.startDate, endDate: event.endDate }}
-                          targets={fields.slice(0, index).filter(isConditionTarget)}
-                          pending={pending}
-                          serverError={fieldError}
-                          onSave={(draft) => void saveQuestion(draft, field)}
-                          onCancel={() => {
-                            setEditing(null);
-                            setFieldError("");
-                          }}
-                        />
-                      )}
-                    </li>
-                  ) : (
-                    <li key={field.fieldId} className="registration-setup__question">
-                      <div className="registration-setup__summary">
-                        <span className="registration-setup__label">{field.label}</span>
-                        {field.kind === "SYSTEM" ? (
-                          <span className="registration-setup__chip">기본 항목</span>
-                        ) : (
-                          <>
-                            {field.presetKey ? <span className="registration-setup__chip">자동</span> : null}
-                            <span className="registration-setup__chip">{TYPE_LABELS[field.answerType]}</span>
-                            {field.required ? <span className="registration-setup__chip">필수</span> : null}
-                          </>
-                        )}
-                        {field.hidden ? (
-                          <span className="registration-setup__chip">{isToggle(field) ? "꺼짐" : "숨김"}</span>
-                        ) : null}
-                      </div>
-                      {field.description ? (
-                        <p className="registration-setup__condition">{field.description}</p>
+        {form.data && locked ? <p className="registration-setup__note">{sentenceLines(LOCKED_COPY)}</p> : null}
+        {form.data ? (
+          <div className="registration-setup__workspace">
+            <section className="registration-setup__list" aria-labelledby="registration-fields-title">
+              <h3 id="registration-fields-title" className="registration-setup__sr-only">
+                받을 정보
+              </h3>
+              {groupFields(fields).map((group) => {
+                const closed = collapsed.has(group.key);
+                const headingId = `registration-group-${group.key}`;
+                return (
+                  <section key={group.key} className="registration-setup__group" aria-labelledby={headingId}>
+                    <div className="registration-setup__group-head">
+                      <button
+                        type="button"
+                        className="registration-setup__group-toggle scene-press scene-press--text"
+                        aria-expanded={!closed}
+                        onClick={() =>
+                          setCollapsed((current) => {
+                            const next = new Set(current);
+                            if (next.has(group.key)) next.delete(group.key);
+                            else next.add(group.key);
+                            return next;
+                          })
+                        }
+                      >
+                        <span className={closed ? "registration-setup__chevron registration-setup__chevron--closed" : "registration-setup__chevron"}>
+                          <ChevronDownIcon size={16} />
+                        </span>
+                        <span id={headingId}>{group.name}</span>
+                        <span className="registration-setup__group-count">{group.fields.length}</span>
+                      </button>
+                      {group.setup && canEdit ? (
+                        <button
+                          type="button"
+                          className="registration-setup__group-setup scene-press scene-press--text"
+                          aria-label={`${group.name} 설정`}
+                          onClick={() => openPanel("setup", group.key)}
+                        >
+                          설정
+                        </button>
                       ) : null}
-                      {field.config.options ? (
-                        <p className="registration-setup__condition">
-                          보기: {optionSummary(field)}
-                        </p>
-                      ) : null}
-                      {field.showWhen ? (
-                        <p className="registration-setup__condition">{conditionSummary(field.showWhen, allFields)} 보여요</p>
-                      ) : null}
-                      {canEdit && editing === null ? (
-                        <div className="registration-setup__actions">
-                          {/* Every row has 위로·아래로·수정·사용 in the same places; one that cannot work here is disabled, not removed. */}
-                          <IconButtonGroup label={`${field.label} 순서`}>
-                            <IconButton
-                              variant="tertiary"
-                              label={`${field.label} 위로`}
-                              icon={<ChevronUpIcon />}
-                              disabled={pending || index === 0}
-                              onClick={() => void move(field, -1)}
-                            />
-                            <IconButton
-                              variant="tertiary"
-                              label={`${field.label} 아래로`}
-                              icon={<ChevronDownIcon />}
-                              disabled={pending || index === fields.length - 1}
-                              onClick={() => void move(field, 1)}
-                            />
-                          </IconButtonGroup>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size={32}
-                            aria-label={`${field.label} 수정`}
-                            onClick={() => {
-                              setFieldError("");
-                              setEditing(field.fieldId);
-                            }}
+                    </div>
+                    {closed ? null : (
+                      <ul className="registration-setup__fields">
+                        {group.fields.map((field, index) => (
+                          <li
+                            key={field.fieldId}
+                            className={[
+                              "registration-setup__question",
+                              editing === field.fieldId ? "registration-setup__question--editing" : "",
+                              field.hidden ? "registration-setup__question--off" : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" ")}
                           >
-                            수정
-                          </Button>
-                          {/* 이름·전화 are always asked, and a question with no answers yet is deleted rather than hidden. */}
-                          <Switch
-                            size="s"
-                            label="사용"
-                            aria-label={`${field.label} 사용`}
-                            checked={!field.hidden}
-                            pending={saving === field.fieldId}
-                            disabled={!canHide(field, locked) || (isToggle(field) && pending && saving !== field.fieldId)}
-                            onChange={(on) => void setHidden(field, !on)}
-                          />
-                          {field.kind === "CUSTOM" && !field.presetKey && !locked ? (
-                            <Button
-                              type="button"
-                              variant="danger-outline"
-                              size={32}
-                              aria-label={`${field.label} 삭제`}
-                              onClick={() => setDialog({ remove: field })}
-                            >
-                              삭제
-                            </Button>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </li>
-                  ),
-                )}
-              </ul>
-            ) : null}
-            {form.data && canEdit && editing === "new" ? (
-              <QuestionEditor
-                initial={emptyDraft({ startDate: event.startDate, endDate: event.endDate })}
-                isNew
-                locked={locked}
-                period={{ startDate: event.startDate, endDate: event.endDate }}
-                targets={fields.filter(isConditionTarget)}
-                pending={pending}
-                serverError={fieldError}
-                onSave={(draft) => void saveQuestion(draft, null)}
-                onCancel={() => {
-                  setEditing(null);
-                  setFieldError("");
-                }}
-              />
-            ) : null}
-            {form.data && canEdit && editing === null ? (
-              <div className="registration-setup__manual">
-                <Button
-                  type="button"
-                  variant="tertiary"
-                  size={40}
-                  onClick={() => {
-                    setFieldError("");
-                    setEditing("new");
-                  }}
-                >
-                  직접 질문 추가
-                </Button>
-                <RowMenu
-                  label="질문 묶음 추가"
-                  disabled={pending}
-                  trigger={{ className: "scene-button scene-button--tertiary scene-button--size-40", content: "질문 묶음 추가" }}
-                  items={[...bundles.fitting, ...bundles.others].map((bundle, index) => ({
-                    label: bundle.name,
-                    disabled: missingQuestions(bundle, allFields).length === 0,
-                    separated: bundles.fitting.length > 0 && index === bundles.fitting.length,
-                    onSelect: () => void addBundle(bundle),
-                  }))}
+                            {canEdit ? (
+                              <button
+                                type="button"
+                                className="registration-setup__open"
+                                aria-label={`${field.label} 수정`}
+                                aria-current={editing === field.fieldId ? "true" : undefined}
+                                onClick={() => {
+                                  setFieldError("");
+                                  setPanel(null);
+                                  setEditing(field.fieldId);
+                                }}
+                              >
+                                <span className="registration-setup__label">{field.label}</span>
+                              </button>
+                            ) : (
+                              <span className="registration-setup__open">
+                                <span className="registration-setup__label">{field.label}</span>
+                              </span>
+                            )}
+                            <span className="registration-setup__chips">
+                              {field.required ? <span className="registration-setup__chip registration-setup__chip--required">필수</span> : null}
+                              {field.kind === "SYSTEM" ? null : <span className="registration-setup__chip">{TYPE_LABELS[field.answerType]}</span>}
+                              {field.showWhen ? (
+                                <span className="registration-setup__chip" title={`${conditionSummary(field.showWhen, allFields)} 보여요`}>
+                                  조건
+                                </span>
+                              ) : null}
+                              {field.hidden ? <span className="registration-setup__chip">{isToggle(field) ? "꺼짐" : "숨김"}</span> : null}
+                            </span>
+                            {canEdit ? (
+                              <span className="registration-setup__row-tools">
+                                <IconButtonGroup label={`${field.label} 순서`}>
+                                  <IconButton
+                                    variant="tertiary"
+                                    size={32}
+                                    label={`${field.label} 위로`}
+                                    icon={<ChevronUpIcon />}
+                                    disabled={pending || index === 0}
+                                    onClick={() => void move(field, group.fields[index - 1])}
+                                  />
+                                  <IconButton
+                                    variant="tertiary"
+                                    size={32}
+                                    label={`${field.label} 아래로`}
+                                    icon={<ChevronDownIcon />}
+                                    disabled={pending || index === group.fields.length - 1}
+                                    onClick={() => void move(field, group.fields[index + 1])}
+                                  />
+                                </IconButtonGroup>
+                                {/* 이름·전화 are always asked, and a question with no answers yet is deleted rather than hidden. */}
+                                <Switch
+                                  size="s"
+                                  aria-label={`${field.label} 사용`}
+                                  checked={!field.hidden}
+                                  pending={saving === field.fieldId}
+                                  disabled={!canHide(field, locked) || (isToggle(field) && pending && saving !== field.fieldId)}
+                                  onChange={(on) => void setHidden(field, !on)}
+                                />
+                              </span>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                );
+              })}
+              {canEdit ? (
+                <div className="registration-setup__manual">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size={32}
+                    onClick={() => {
+                      setFieldError("");
+                      setPanel(null);
+                      setEditing("new");
+                    }}
+                  >
+                    직접 질문 추가
+                  </Button>
+                  <RowMenu
+                    label="질문 묶음 추가"
+                    disabled={pending}
+                    trigger={{ className: "scene-button scene-button--secondary scene-button--size-32", content: "질문 묶음 추가" }}
+                    items={[...bundles.fitting, ...bundles.others].map((bundle, index) => ({
+                      label: bundle.name,
+                      disabled: missingQuestions(bundle, allFields).length === 0,
+                      separated: bundles.fitting.length > 0 && index === bundles.fitting.length,
+                      onSelect: () => void addBundle(bundle),
+                    }))}
+                  />
+                  <span className="registration-setup__spacer" />
+                  <Button type="button" variant="tertiary" size={32} onClick={() => openPanel("notice")}>
+                    완료 안내
+                  </Button>
+                </div>
+              ) : (
+                <div className="registration-setup__manual">
+                  <span className="registration-setup__spacer" />
+                  <Button type="button" variant="tertiary" size={32} onClick={() => openPanel("notice")}>
+                    완료 안내
+                  </Button>
+                </div>
+              )}
+            </section>
+            <aside
+              className={[
+                "registration-setup__side",
+                editingField || editing === "new" || panel !== null ? "registration-setup__side--open" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              aria-label={sideLabel}
+              ref={sideRef}
+            >
+              {editingField || editing === "new" || panel !== null ? (
+                <div className="registration-setup__side-head">
+                  <h3>{sideLabel}</h3>
+                  <Button type="button" variant="tertiary" size={32} onClick={closePanel}>
+                    {narrow ? "닫기" : "미리보기"}
+                  </Button>
+                </div>
+              ) : null}
+              {editingField ? (
+                <>
+                  {editingField.kind === "SYSTEM" || editingField.presetKey ? (
+                    <WordingEditor
+                      key={editingField.fieldId}
+                      field={editingField}
+                      pending={pending}
+                      serverError={fieldError}
+                      onSave={(changes) => void saveWording(editingField, changes)}
+                      onCancel={closePanel}
+                    />
+                  ) : (
+                    <QuestionEditor
+                      key={editingField.fieldId}
+                      initial={draftFromField(editingField)}
+                      isNew={false}
+                      locked={locked}
+                      period={{ startDate: event.startDate, endDate: event.endDate }}
+                      targets={fields.slice(0, fields.indexOf(editingField)).filter(isConditionTarget)}
+                      pending={pending}
+                      serverError={fieldError}
+                      onSave={(draft) => void saveQuestion(draft, editingField)}
+                      onCancel={closePanel}
+                    />
+                  )}
+                  {editingField.showWhen ? (
+                    <p className="registration-setup__condition">{conditionSummary(editingField.showWhen, allFields)} 보여요</p>
+                  ) : null}
+                  {editingField.kind === "CUSTOM" && !editingField.presetKey && !locked ? (
+                    <div className="registration-setup__side-foot">
+                      <Button
+                        type="button"
+                        variant="danger-outline"
+                        size={32}
+                        aria-label={`${editingField.label} 삭제`}
+                        onClick={() => setDialog({ remove: editingField })}
+                      >
+                        삭제
+                      </Button>
+                    </div>
+                  ) : null}
+                </>
+              ) : editing === "new" ? (
+                <QuestionEditor
+                  initial={emptyDraft({ startDate: event.startDate, endDate: event.endDate })}
+                  isNew
+                  locked={locked}
+                  period={{ startDate: event.startDate, endDate: event.endDate }}
+                  targets={fields.filter(isConditionTarget)}
+                  pending={pending}
+                  serverError={fieldError}
+                  onSave={(draft) => void saveQuestion(draft, null)}
+                  onCancel={closePanel}
                 />
-              </div>
-            ) : null}
-          </section>
-          {form.data ? <FormPreview fields={fields} completionNotice={notice} /> : null}
-          {form.data ? (
-            <CompletionNoticeEditor
-              eventId={eventId}
-              form={form.data}
-              canWrite={canEdit}
-              draft={notice}
-              onDraft={setNoticeDraft}
-              onSaved={remember}
-            />
-          ) : (
-            <article className="registration-setup__inert">
-              <h3>완료 안내</h3>
-              <p>신청서를 만들면 쓸 수 있어요.</p>
-            </article>
-          )}
-        </div>
+              ) : panel === "setup" && canEdit ? (
+                <SetupCard
+                  startDate={event.startDate}
+                  endDate={event.endDate}
+                  eventType={event.eventType}
+                  saved={form.data.setup}
+                  cohortOn={cohort ? !cohort.hidden : false}
+                  locked={locked}
+                  pending={pending}
+                  error={setupError}
+                  onSave={(setup) => void saveSetup(setup)}
+                  onCohort={(on) => {
+                    if (cohort) void toggleCohort(cohort, on);
+                  }}
+                />
+              ) : panel === "notice" ? (
+                <>
+                  <CompletionNoticeEditor
+                    eventId={eventId}
+                    form={form.data}
+                    canWrite={canEdit}
+                    draft={notice}
+                    onDraft={setNoticeDraft}
+                    onSaved={remember}
+                  />
+                  <FormPreview fields={fields} completionNotice={notice} />
+                </>
+              ) : (
+                <FormPreview fields={fields} completionNotice={notice} />
+              )}
+            </aside>
+          </div>
+        ) : null}
       </div>
       {dialog === "open" ? (
         <ConfirmDialog
@@ -746,6 +856,28 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
 
 type Period = { opensAt: string | null; closesAt: string | null };
 
+/** Where a group's 설정 lands on the setup card. */
+const SETUP_LEGENDS: Partial<Record<QuestionGroupKey, string>> = {
+  basic: "받을 기본정보",
+  attendance: "참석 방식",
+  travel: "운영하는 이동 수단",
+};
+
+const NARROW_QUERY = "(max-width: 1023px)";
+
+/** Below 1024px the panel covers the screen and its button closes it; beside the list it brings the preview back. */
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => typeof window.matchMedia === "function" && window.matchMedia(NARROW_QUERY).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const list = window.matchMedia(NARROW_QUERY);
+    const change = () => setNarrow(list.matches);
+    list.addEventListener("change", change);
+    return () => list.removeEventListener("change", change);
+  }, []);
+  return narrow;
+}
+
 /**
  * The application state in one place (#498). Before anything is received it is the design's
  * P10 A03-1 copy (설정 중, 참가 신청을 준비해 보세요., 공개 전). Once open it says 신청 받는 중, and
@@ -782,11 +914,6 @@ function canHide(field: FormField, locked: boolean): boolean {
 
 function isToggle(field: FormField): boolean {
   return field.systemKey === "COHORT" || field.presetKey !== null;
-}
-
-function optionSummary(field: FormField): string {
-  const labels = (field.config.options ?? []).filter((option) => !option.hidden).map((option) => option.label);
-  return labels.length > 6 ? `${labels.slice(0, 6).join(", ")} 외 ${labels.length - 6}개` : labels.join(", ");
 }
 
 /** Which locked change a `409 FIELD_LOCKED` on the setup most likely refers to. */

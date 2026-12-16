@@ -539,3 +539,280 @@
   align-items: center;
   gap: 4px 8px;
 }
+
+/* #1253: the application state on one line on a wide screen — state, period and 신청 수정 받기 side by side. */
+.registration-setup__status .event-home__mark {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .registration-setup__status {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .registration-setup__status > .event-home__welcome,
+  .registration-setup__status > .registration-setup__edits,
+  .registration-setup__status > .registration-setup__dates {
+    padding: 14px 20px;
+  }
+
+  .registration-setup__status > .registration-setup__edits,
+  .registration-setup__status > .registration-setup__dates {
+    border-top: 0;
+    border-left: 1px solid var(--color-border-default);
+  }
+
+  .registration-setup__status > .registration-setup__edits {
+    align-content: center;
+  }
+}
+
+/* #1253: the question list on the left, one line per question in groups; the right panel edits or previews. */
+.registration-setup__workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 0.9fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.registration-setup__list {
+  min-width: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+}
+
+.registration-setup__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.registration-setup__group + .registration-setup__group {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.registration-setup__group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+}
+
+.registration-setup__group-toggle {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--color-text-primary);
+  font: var(--scene-label-l);
+  text-align: left;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.registration-setup__group-count {
+  color: var(--color-text-tertiary);
+  font: var(--scene-body-m);
+}
+
+.registration-setup__chevron {
+  display: inline-flex;
+  color: var(--color-text-tertiary);
+  transition: transform 120ms ease;
+}
+
+.registration-setup__chevron--closed {
+  transform: rotate(-90deg);
+}
+
+.registration-setup__group-setup {
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: var(--color-text-brand);
+  font: var(--scene-label-m);
+  cursor: pointer;
+}
+
+.registration-setup__list .registration-setup__fields {
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.registration-setup__list .registration-setup__question {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 12px 4px 16px;
+  border-top: 1px solid var(--color-border-default);
+  border-bottom: 0;
+}
+
+.registration-setup__question--editing {
+  background: var(--color-bg-subtle);
+  box-shadow: inset 3px 0 var(--color-border-selected);
+}
+
+.registration-setup__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+span.registration-setup__open {
+  cursor: default;
+}
+
+.registration-setup__list .registration-setup__label {
+  overflow: hidden;
+  font: var(--scene-body-l);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.registration-setup__question--off .registration-setup__label {
+  color: var(--color-text-disabled);
+}
+
+.registration-setup__chips {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+}
+
+.registration-setup__chip--required {
+  border-color: transparent;
+  background: none;
+  color: var(--color-text-brand);
+}
+
+.registration-setup__row-tools {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.registration-setup__list .registration-setup__manual {
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-border-default);
+}
+
+.registration-setup__spacer {
+  flex: 1;
+}
+
+.registration-setup__side {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.registration-setup__side--open {
+  box-sizing: border-box;
+  padding: 18px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+}
+
+.registration-setup__side > .form-preview {
+  position: static;
+  max-height: none;
+  overflow: visible;
+}
+
+.registration-setup__side--open > .registration-setup__panel {
+  padding: 0;
+  border: 0;
+}
+
+.registration-setup__side-head {
+  position: sticky;
+  z-index: 1;
+  top: -18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -18px -18px 0;
+  padding: 14px 18px 10px;
+  background: var(--color-bg-surface);
+}
+
+.registration-setup__side-head h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font: var(--scene-title-s, var(--scene-label-l));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.registration-setup__side-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* A phone or narrow window: the list alone, the preview under it, and an editor over the whole screen. */
+@media (max-width: 1023px) {
+  .registration-setup__workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .registration-setup__side {
+    position: static;
+    max-height: none;
+  }
+
+  .registration-setup__side--open {
+    position: fixed;
+    z-index: 60;
+    inset: 0;
+    max-height: none;
+    padding: 16px;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .registration-setup__side--open > .registration-setup__side-head {
+    top: -16px;
+    margin: -16px -16px 0;
+    padding: 12px 16px 10px;
+  }
+}
+
+/* The panel names the setup already; the card's own title row would say it twice. */
+.registration-setup__side [aria-labelledby="setup-card-title"] > .registration-setup__heading,
+.registration-setup__side [aria-labelledby="setup-card-title"] > h3 {
+  display: none;
+}
+
