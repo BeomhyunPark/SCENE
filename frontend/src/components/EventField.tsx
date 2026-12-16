@@ -30,7 +30,6 @@ import { getMyPermissions } from "../api/operators";
 import { pollQuery, reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
-import { ApplicantLink } from "./ApplicantLink";
 import { Button } from "./Button";
 import { ButtonLink } from "./ButtonLink";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
@@ -39,10 +38,9 @@ import { preloadQrScanner } from "./qrCamera";
 import { useFieldRefresh } from "./fieldRefresh";
 import { buildGroupStats, pendingFor, publishedGroupNames } from "./fieldGroupStats";
 import { FieldGroups } from "./FieldGroups";
-import { deskRoomText, roomNoticeSuffix } from "../api/deskRoom";
-import { checkInRecord, departureWhen } from "./fieldCheckInRecord";
+import { roomNoticeSuffix } from "../api/deskRoom";
 import { BatchPickupDialog, PickupDialog } from "./FieldPickup";
-import { FieldRosterRow, RowAction, StatusChip } from "./FieldRosterRow";
+import { FieldRosterRow } from "./FieldRosterRow";
 import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt, readAtLabel } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
@@ -61,11 +59,9 @@ import { useWideField } from "./useWideField";
 import "./EventField.css";
 import {
   asksPickup,
-  expectedWhen,
   FIELD_STATE_LABELS,
   fieldCounts,
   fieldState,
-  leavingWhen,
   type DeskMode,
   type FieldCounts,
 } from "./fieldState";
@@ -129,7 +125,6 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [searchFocused, setSearchFocused] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const wide = useWideField();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setQ(search.trim()), SEARCH_DELAY_MS);
@@ -354,17 +349,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const items = roster.data?.pages.flatMap((page) => page.items) ?? [];
   const total = roster.data?.pages[0]?.page.totalItems ?? 0;
   // 한 날짜("2027년 1월 24일")는 줄이 바뀌어도 가운데서 꺾이지 않게 붙여 둔다.
-  const context = [spaceName ?? "", eventContext(event).replace(/(\d+년) (\d+월) (\d+일)/g, "$1\u00a0$2\u00a0$3")]
-    .filter(Boolean)
-    .join(" · ");
-
-  // TL01 (desktop): the card picked in the queue, else the first one on screen.
-  const queueItems = groupsReadable ? (rosterAll.data ?? []) : items;
-  const selected = wide
-    ? (queueItems.find((item) => item.participantId === selectedId) ?? queueItems[0] ?? null)
-    : null;
-  const selectedRequest = selected ? pendingFor(selected, pendingByTarget) : undefined;
-  const selectItem = wide ? (item: RosterItem) => setSelectedId(item.participantId) : undefined;
+  const context = eventContext(event).replace(/(\d+년) (\d+월) (\d+일)/g, "$1\u00a0$2\u00a0$3");
 
   const selectOn = selecting && mayWrite && !blocked;
   const selectPick = selectOn
@@ -499,7 +484,8 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           </div>
         </div>
 
-        <div className={wide ? "event-field__layout event-field__layout--wide" : "event-field__layout"}>
+        {/* 넓은 화면: 평소엔 명단만 두 줄로, QR 스캔을 열면 오른쪽에 스캐너가 붙는다. 명단 줄에 체크인 기록이 다 있어 따로 상세 칸을 두지 않는다. */}
+        <div className={wide && scanner ? "event-field__layout event-field__layout--wide" : wide ? "event-field__layout event-field__layout--two" : "event-field__layout"}>
           <div className="event-field__queue">
             {/* OM01 Quick Search (622:14); the QR scanner (#286) beside it takes the Filter Trigger shape of the
                 SCENE DS Data Toolbar (ZFajaGIQ3VneNqkncKYXbJ 33:28·173:7736), as P13 has no slot. */}
@@ -621,8 +607,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 onCheckIn={(item) => checkIn(item)}
                 onCancel={setCancelling}
                 onRetry={retry}
-                selectedId={selected?.participantId ?? null}
-                onSelect={selectItem}
+                selectedId={null}
                 pick={selectPick}
               />
             ) : (
@@ -651,8 +636,6 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                           onCheckIn={() => checkIn(item)}
                           onCancel={() => setCancelling(item)}
                           onRetry={() => request && retry(request)}
-                          selected={wide && !selectPick ? selected?.participantId === item.participantId : undefined}
-                          onSelect={selectItem && !selectPick ? () => selectItem(item) : undefined}
                           mode={mode}
                           pick={selectPick ? selectPick.of(item) : undefined}
                         />
@@ -693,24 +676,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             ) : null}
           </div>
 
-          {wide ? (
-            <div className="event-field__side">
-              {scanner ??
-                (selected ? (
-                  <SelectedDetail
-                    item={selected}
-                    group={groupNames ? (groupNames.get(selected.participantId) ?? "조 없음") : null}
-                    request={selectedRequest}
-                    mode={mode}
-                    disabled={Boolean(blocked)}
-                    onCheckIn={() => checkIn(selected)}
-                    pickup={pickup}
-                    onCancel={() => setCancelling(selected)}
-                    onRetry={() => selectedRequest && retry(selectedRequest)}
-                  />
-                ) : null)}
-            </div>
-          ) : null}
+          {wide && scanner ? <div className="event-field__side">{scanner}</div> : null}
         </div>
       </div>
 
@@ -746,110 +712,6 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         />
       ) : null}
     </OperatorShell>
-  );
-}
-
-/**
- * TL01 Participant Detail Panel (620:56), desktop only: the picked card in large type with its check-in
- * record and the main button for it (the row's is a quiet text button). Figma's 참가 유형·신청 상태 and "확인 보류" have no data or API
- * here, so they are left out.
- */
-function SelectedDetail({
-  item,
-  group,
-  request,
-  mode,
-  disabled,
-  onCheckIn,
-  onCancel,
-  onRetry,
-  pickup,
-}: {
-  item: RosterItem;
-  /** 성경학교·캠프 (#1229): the 데려간 사람 row shows, empty as "–" once the person has left. */
-  pickup: boolean;
-  /** Published group name, or null before the first publish. */
-  group: string | null;
-  request: PendingRequest | undefined;
-  mode: DeskMode;
-  disabled: boolean;
-  onCheckIn: () => void;
-  onCancel: () => void;
-  onRetry: () => void;
-}) {
-  const busy = request?.phase === "sending";
-  const unknown = request !== undefined && !busy;
-  const done = item.checkIn?.status === "CHECKED_IN";
-  const label = participantLabel(item);
-  const record = checkInRecord(item);
-  const left = departureWhen(item);
-  const pickedUpBy = item.departure?.status === "DEPARTED" ? item.departure.pickedUpBy : null;
-  const when = mode === "departure" ? leavingWhen(item) : expectedWhen(item);
-  // Same value as the roster row's room line (G5 #460); nothing before the room publication (#703).
-  const roomText = deskRoomText(item.room, item.lodging);
-  return (
-    <section className="event-field__detail" aria-labelledby="field-detail-name">
-      <p className="event-field__detail-kicker">선택한 참가자</p>
-      <div className="event-field__detail-head">
-        <h3 className="event-field__detail-name" id="field-detail-name">
-          <ApplicantLink applicationId={item.applicationId}>{label}</ApplicantLink>
-        </h3>
-        <StatusChip state={fieldState(item)} unknown={unknown} item={item} mode={mode} />
-      </div>
-      {when || item.phoneLast4 ? (
-        <p className="event-field__detail-meta">
-          {[when ?? "", item.phoneLast4 ? `끝자리 ${item.phoneLast4}` : ""].filter(Boolean).join(" · ")}
-        </p>
-      ) : null}
-      {/* Read-only values as label-value rows, not field boxes (SCENE DS 05 참가자 상세 172:7, #485). The
-          check-in state is the chip beside the name, so it is not repeated here. */}
-      <dl className="event-field__detail-fields">
-        {group !== null ? (
-          <div className="event-field__detail-field">
-            <dt>조</dt>
-            <dd>{group}</dd>
-          </div>
-        ) : null}
-        {roomText ? (
-          <div className="event-field__detail-field">
-            <dt>방</dt>
-            <dd>{roomText}</dd>
-          </div>
-        ) : null}
-        {record ? (
-          <div className="event-field__detail-field">
-            <dt>기록</dt>
-            <dd>{record}</dd>
-          </div>
-        ) : null}
-        {left ? (
-          <div className="event-field__detail-field">
-            <dt>떠남</dt>
-            <dd>{left}</dd>
-          </div>
-        ) : null}
-        {left && (pickedUpBy || pickup) ? (
-          <div className="event-field__detail-field">
-            <dt>데려간 사람</dt>
-            <dd>{pickedUpBy ?? "–"}</dd>
-          </div>
-        ) : null}
-      </dl>
-      <div className="event-field__detail-action">
-        <RowAction
-          mode={mode}
-          item={item}
-          label={label}
-          done={done}
-          busy={busy}
-          request={unknown ? request : undefined}
-          disabled={disabled}
-          onCheckIn={onCheckIn}
-          onCancel={onCancel}
-          onRetry={onRetry}
-        />
-      </div>
-    </section>
   );
 }
 

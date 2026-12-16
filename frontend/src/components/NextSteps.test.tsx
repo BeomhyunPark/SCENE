@@ -72,11 +72,9 @@ describe("지금 할 일 on the event home (#1077)", () => {
     expect(lines[2]).toHaveTextContent("일정표에 일정을 넣으세요");
     expect(within(screen.getByRole("main")).queryByRole("link", { name: "기능 추가" })).not.toBeInTheDocument();
     expect(screen.queryByText(/쓸 기능을 골라 보세요|미완료/)).not.toBeInTheDocument();
-    // Figma 46:18315: under the summary strip, before 다가오는 일정.
+    // Figma 46:18315: under the summary strip. 일정이 없는 새 행사라 다가오는 일정 칸은 없다.
     const stats = screen.getByRole("region", { name: "운영 요약" });
-    const upcoming = screen.getByRole("region", { name: "다가오는 일정" });
     expect(stats.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(region.compareDocumentPosition(upcoming) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     fireEvent.click(within(lines[0]).getByRole("button", { name: "행사 설정" }));
     expect(await screen.findByRole("heading", { level: 1, name: "행사 설정" }, WAIT)).toBeInTheDocument();

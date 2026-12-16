@@ -117,7 +117,7 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
   const mayUpdateEvent = permissions.data?.effective.includes("EVENT_UPDATE") ?? false;
   // 참가 현황 전화 열과 같은 권한 (#956): 없으면 인적사항에 연락처 줄이 없고 묻지도 않는다.
   const mayReadContact = permissions.data?.effective.includes("PARTICIPANT_CONTACT_READ") ?? false;
-  const context = [eventContext(event), spaceName ?? ""].filter((part) => part.length > 0).join(" · ");
+  const context = eventContext(event);
 
   return (
     <OperatorShell

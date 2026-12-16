@@ -909,6 +909,18 @@ button.event-field__row-main {
     gap: 24px;
   }
 
+  /* 스캐너를 열지 않았을 때: 명단을 두 줄로 놓아 한 화면에 더 많이 보인다. */
+  .event-field__layout--two .event-field__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1px;
+    background: var(--color-border-default);
+  }
+
+  .event-field__layout--two .event-field__list > * {
+    background: var(--color-bg-surface);
+  }
+
   .event-field__side {
     position: sticky;
     top: 24px;

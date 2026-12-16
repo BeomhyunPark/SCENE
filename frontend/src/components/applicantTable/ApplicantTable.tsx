@@ -33,6 +33,7 @@ import { SheetChatPanel } from "./SheetChatPanel";
 import { RosterList } from "./RosterList";
 import { ListIcon, RowsComfortableIcon, RowsCompactIcon, TableIcon } from "../Icon";
 import { readLayout, writeLayout, type RosterLayout } from "./rosterLayout";
+import { usePhone } from "../usePhone";
 import { FIELD_STATE_LABELS } from "../fieldState";
 import { linkTabs, operatorColumns, operatorKey, participantKey, placeOperatorColumns, ROSTER_TAB, tabWorkbook, Workbook, type SheetRowRef } from "./sheet";
 import { ROSTER_TAB_NAME, type SheetTab } from "../../api/rosterSheet";
@@ -96,7 +97,10 @@ export function ApplicantTable({
   const [search, setSearch] = useState("");
   const [textFilters, setTextFilters] = useState<Record<string, Filter>>({});
   const [panel, setPanel] = useState<Panel>(null);
-  const [layout, setLayout] = useState<RosterLayout>(readLayout);
+  const [picked, setLayout] = useState<RosterLayout>(readLayout);
+  // 휴대폰에서는 스프레드시트를 쓰기 어려워 목록만 보인다(고른 보기는 넓은 화면에서 그대로 쓴다).
+  const phone = usePhone();
+  const layout: RosterLayout = phone ? "list" : picked;
 
   const [rulesFor, setRulesFor] = useState<string | null>(null);
   const [filterFor, setFilterFor] = useState<string | null>(null);
@@ -361,6 +365,7 @@ export function ApplicantTable({
 
       {view.tab === "list" ? (
         <>
+          {phone ? null : (
           <div className="roster__layout" role="group" aria-label="표 모양">
             {/* Figma Venture "Tab / Outline Tabs": 20px 아이콘 + 글자, 고른 탭은 아래 2px 선 (#842). */}
             <div className="roster__view-tabs" role="radiogroup" aria-label="보기 방식">
@@ -423,6 +428,7 @@ export function ApplicantTable({
               </div>
             ) : null}
           </div>
+          )}
           {panel === "chat" && mayChat && layout === "sheet" ? (
             <SheetChatPanel
               eventId={eventId}

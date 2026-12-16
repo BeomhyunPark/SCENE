@@ -90,7 +90,7 @@ function RoomsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     retry: false,
   });
   const effective = permissions.data?.effective ?? [];
-  const context = [eventContext(event), spaceName ?? ""].filter((part) => part.length > 0).join(" · ");
+  const context = eventContext(event);
 
   return (
     <OperatorShell
