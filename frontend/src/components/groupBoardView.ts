@@ -155,17 +155,17 @@ export function cohortSummary(members: BoardParticipant[]): string {
 }
 
 /**
- * Average 또래 of the members, as the 또래 label is written: two digits and one decimal ("01.4"). Years are averaged,
- * so 97 and 01 give 99, not 49. A 또래 that is not a year ("신입") is left out, and nobody with a year gives null.
+ * Average age of the members, in whole years (this year minus the birth year, 연 나이 기준). 또래 is read as a birth
+ * year across the century, so 97 and 01 average to 1999. A 또래 that is not a year ("신입") is left out, and nobody with
+ * a year gives null.
  */
-export function cohortAverage(members: BoardParticipant[], now: Date = new Date()): string | null {
+export function averageAge(members: BoardParticipant[], now: Date = new Date()): number | null {
   const years = members
     .map((person) => (person.cohort ? cohortYear(person.cohort, now) : null))
     .filter((year): year is number => year !== null);
   if (years.length === 0) return null;
-  const tenths = Math.round((years.reduce((sum, year) => sum + year, 0) / years.length) * 10);
-  const year = Math.floor(tenths / 10);
-  return `${String(year % 100).padStart(2, "0")}.${tenths % 10}`;
+  const meanYear = years.reduce((sum, year) => sum + year, 0) / years.length;
+  return Math.round(now.getFullYear() - meanYear);
 }
 
 /** Pills on a group card: "전체 참석 4", "부분 참석 1", "집회만 1" (non-zero only). */
