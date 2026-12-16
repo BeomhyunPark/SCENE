@@ -97,6 +97,7 @@
   /* 조 편성 (#343): ♥ 조장 토글, 조장 이름, 성별 이름 칸 (10% tints of blue and pink). */
   --color-leader-heart: #c8102e;
   --color-leader-name: #7a4a12;
+  --color-deputy-name: #5b3f8c;
   --color-gender-male-bg: #e7effb;
   --color-gender-female-bg: #fbe9f1;
   /* 조 카드 이름 앞 점(이름 칸 배경을 뺀 자리): 같은 파랑·분홍을 점으로 보일 만큼 진하게. */
@@ -259,6 +260,7 @@
   --color-leader-icon: #4db3c3;
   --color-leader-heart: #ff6b81;
   --color-leader-name: #e3b47a;
+  --color-deputy-name: #b9a2e6;
   --color-gender-male-bg: #1c2a40;
   --color-gender-female-bg: #3a1f2c;
   --color-gender-male-mark: #6f97d0;
