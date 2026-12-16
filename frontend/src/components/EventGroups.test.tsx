@@ -108,10 +108,9 @@ describe("group board (#301)", () => {
     const group = await findCard("1조");
     expect(within(group).getByText("3명 · 남 1 · 여 1 · 응답 없음 1")).toBeInTheDocument();
     expect(within(group).getByText("전체 참석 2")).toBeInTheDocument();
-    // 또래 줄은 참석 칩과 다른 줄이고 평균 나이가 맨 앞이다. 94·95·95는 평균 1994.67년생.
-    const age = Math.round(new Date().getFullYear() - (1994 + 1995 + 1995) / 3);
-    const dist = within(group).getByText(`평균 나이: ${age}세 /`).closest("p") as HTMLElement;
-    expect(dist.textContent).toBe(`평균 나이: ${age}세 / 94 1 · 95 2`);
+    // 또래 줄은 참석 칩과 다른 줄이고 평균이 맨 앞이다. 94·95·95의 평균은 94.67 → "94.7".
+    const dist = within(group).getByText("평균 또래: 94.7 /").closest("p") as HTMLElement;
+    expect(dist.textContent).toBe("평균 또래: 94.7 / 94 1 · 95 2");
     expect(dist.closest(".event-groups__card-pills")).toBeNull();
     expect(within(dist).getByText("95 2")).toHaveClass("event-groups__card-dist-item");
     expect(within(group).getByText("부분 참석 1")).toBeInTheDocument();

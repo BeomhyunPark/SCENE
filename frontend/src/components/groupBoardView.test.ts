@@ -3,7 +3,7 @@ import type { AttendanceSlot, BoardParticipant } from "../api/groups";
 import {
   EMPTY_FILTERS,
   NO_ANSWER,
-  averageAge,
+  cohortAverage,
   cohortSummary,
   filterOptions,
   matchesFilters,
@@ -46,18 +46,18 @@ describe("group board view", () => {
     expect(cohortSummary(people)).toBe("98 1 · 99 1 · 00 1 · 01 1");
   });
 
-  it("averages age in whole years from 또래, across the century", () => {
+  it("averages 또래 as years, across the century, written like the 또래 label", () => {
     const now = new Date("2027-01-22");
     const cohorts = (...values: (string | null)[]) => values.map((cohort) => person({ cohort }));
-    // 97 and 01 are 1997 and 2001: born 1999 on average, so 28 in 2027, not 78.
-    expect(averageAge(cohorts("97", "01"), now)).toBe(28);
-    expect(averageAge(cohorts("99", "00", "01", "01", "02"), now)).toBe(26);
-    expect(averageAge(cohorts("94", "95", "95"), now)).toBe(32);
-    expect(averageAge(cohorts("05"), now)).toBe(22);
+    // 97 and 01 are 1997 and 2001: 1999, not 49.
+    expect(cohortAverage(cohorts("97", "01"), now)).toBe("99.0");
+    expect(cohortAverage(cohorts("99", "00", "01", "01", "02"), now)).toBe("00.6");
+    expect(cohortAverage(cohorts("94", "95", "95"), now)).toBe("94.7");
+    expect(cohortAverage(cohorts("05"), now)).toBe("05.0");
     // Not a year, or no answer: left out; nobody with a year gives null.
-    expect(averageAge(cohorts("97", "신입", null, "01"), now)).toBe(28);
-    expect(averageAge(cohorts("신입", null), now)).toBeNull();
-    expect(averageAge([], now)).toBeNull();
+    expect(cohortAverage(cohorts("97", "신입", null, "01"), now)).toBe("99.0");
+    expect(cohortAverage(cohorts("신입", null), now)).toBeNull();
+    expect(cohortAverage([], now)).toBeNull();
   });
 
   it("orders 또래 by number and puts 응답 없음 last", () => {

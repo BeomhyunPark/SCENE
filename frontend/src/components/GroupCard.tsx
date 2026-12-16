@@ -3,7 +3,7 @@ import { GROUP_NAME_MAX, type AttendanceSlot, type BoardParticipant, type Group 
 import { Grip } from "./BoardParts";
 import { Button } from "./Button";
 import { AttendanceBar, SlotHeadcount, SlotHeader } from "./GroupAttendance";
-import { ATTENDANCE_LABEL, attendanceCounts, averageAge, cohortItems, genderSummary } from "./groupBoardView";
+import { ATTENDANCE_LABEL, attendanceCounts, cohortAverage, cohortItems, genderSummary } from "./groupBoardView";
 import { AttendanceTag, NamePill, RoleBadge } from "./GroupPerson";
 import { SeparationGroupChip } from "./GroupSeparationWarnings";
 import { ExpandIcon } from "./Icon";
@@ -85,7 +85,7 @@ export const GroupCard = memo(function GroupCard({
   const [draft, setDraft] = useState(group.name);
   const gender = genderSummary(members, genderOrder);
   const cohort = cohortItems(members);
-  const meanAge = averageAge(members);
+  const cohortMean = cohortAverage(members);
   const attendance = attendanceCounts(members);
   const headingId = `group-${group.groupId}`;
   const overHere = dropBefore !== undefined;
@@ -164,7 +164,7 @@ export const GroupCard = memo(function GroupCard({
         ) : null}
         {cohort.length > 0 ? (
           <p className="event-groups__card-dist">
-            <span className="event-groups__card-dist-item">{meanAge !== null ? `평균 나이: ${meanAge}세 /` : "또래:"}</span>{" "}
+            <span className="event-groups__card-dist-item">{cohortMean ? `평균 또래: ${cohortMean} /` : "또래:"}</span>{" "}
             {cohort.map((item, index) => (
               <span key={item}>
                 {index > 0 ? " · " : null}
