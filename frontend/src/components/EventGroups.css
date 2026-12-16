@@ -421,8 +421,9 @@
    모든 조 카드에서 시작 x와 폭이 같고, 이름 칸은 남는 자리에서 말줄임된다(전체 이름은 이름 칸 title과 화면 읽기).
    줄은 subgrid라 줄의 테두리·안쪽 여백(왼쪽 5px, 오른쪽 9px)이 칸 경계를 밀지 않는다. */
 .event-groups__card {
-  /* 막대 칸은 카드 폭의 46%, 카드가 넓으면 이름 칸을 160px까지만 두고 나머지를 막대에 준다(이름과 막대 사이가 벌어지지 않게). */
-  --bar-col: max(46%, calc(100% - 166px));
+  /* 막대 칸은 카드 폭의 40%, 카드가 넓으면 이름 칸을 160px까지만 두고 나머지를 막대에 준다(이름과 막대 사이가 벌어지지 않게).
+     좁은 카드에서도 조장·부조장 배지 옆 "88 김하늘"이 잘리지 않을 만큼 이름 칸을 둔다. */
+  --bar-col: max(40%, calc(100% - 166px));
 }
 
 .event-groups__roster,
@@ -476,6 +477,8 @@
   min-height: 0;
   border: 0;
   color: var(--color-text-secondary);
+  /* 첫날이 칸 두 개뿐이어도 "22일"과 "23일"이 붙지 않게 자간을 조금 좁힌다. */
+  letter-spacing: -0.06em;
 }
 
 .event-groups__slot-axis .event-groups__slot-day + .event-groups__slot-day {
@@ -502,6 +505,22 @@
 
 .event-groups__roster .event-groups__member-lead .event-groups__role {
   margin-right: 0;
+}
+
+/* 조장 '장'·부조장 '부': 줄 안에서는 16px 네모 한 글자로 줄여 이름이 잘리지 않게 한다. 배지가 있는 줄만 사이 간격도 좁힌다. */
+.event-groups__roster .event-groups__member-lead .event-groups__role--compact {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.event-groups__roster .event-groups__member-lead:has(.event-groups__role--compact) {
+  gap: 4px;
 }
 
 .event-groups__roster .event-groups__pill-name {
