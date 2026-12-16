@@ -34,6 +34,22 @@ async function questionList() {
   return within(await screen.findByRole("region", { name: "받을 정보" }, { timeout: 4000 }));
 }
 
+/** The setup sits behind a group's 설정 in the right panel (#1253). */
+function openSetup() {
+  fireEvent.click(screen.getByRole("button", { name: "기본 정보 설정" }));
+}
+
+/** Opens the setup panel unless it is open already (a form not set up yet opens on it). */
+async function ensureSetup() {
+  const open = await screen.findByRole("button", { name: "기본 정보 설정" }, { timeout: 4000 });
+  if (!screen.queryByRole("button", { name: /^(질문 만들기|설정 저장)$/ })) fireEvent.click(open);
+}
+
+/** The preview, read afresh: it leaves the right panel while an editor is open. */
+function previewRegion() {
+  return within(screen.getByRole("region", { name: "참가자 화면 미리보기" }));
+}
+
 async function waitForField(label: string) {
   let found: { fieldId: string } | undefined;
   await waitFor(async () => {
@@ -72,10 +88,13 @@ describe("event registration setup", () => {
     expect(await list.findByText("이름")).toBeInTheDocument();
     expect(list.getByText("전화")).toBeInTheDocument();
     expect(list.getByText("또래")).toBeInTheDocument();
-    expect(list.getAllByText("기본 항목")).toHaveLength(3);
-    expect(list.getByText("3개")).toBeInTheDocument();
-    // The event has no dates here, so the setup card explains why it cannot generate questions.
+    // One line per question in groups (#1253): the three base questions under 기본 정보.
+    const basic = within(list.getByRole("region", { name: "기본 정보" }));
+    expect(basic.getAllByRole("listitem")).toHaveLength(3);
+    expect(basic.getAllByText("필수")).toHaveLength(3);
+    // A form not set up yet opens on its setup. The event has no dates here, so the card explains why it cannot generate questions.
     expect(screen.getByText(/이 행사에는 날짜가 없어서 자동 설정을 쓸 수 없어요/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "미리보기" }));
     expect(screen.getByRole("region", { name: "참가자 화면 미리보기" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "직접 질문 추가" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /삭제$/ })).not.toBeInTheDocument();
@@ -87,6 +106,7 @@ describe("event registration setup", () => {
     expect(list.getByRole("button", { name: "이름 아래로" })).toBeEnabled();
     expect(list.getByRole("button", { name: "또래 위로" })).toBeEnabled();
     expect(list.getByRole("button", { name: "또래 아래로" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "완료 안내" }));
     expect(screen.getByRole("textbox", { name: "완료 안내 문구" })).toHaveValue("");
     const listed = operatorRequests.find((request) => request.method === "GET" && request.url.includes("/forms?"));
     expect(listed?.url).not.toContain("sort");
@@ -116,9 +136,10 @@ describe("event registration setup", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "보기 2" }), { target: { value: "부분" } });
     fireEvent.click(screen.getByRole("button", { name: "질문 추가" }));
     expect(await list.findByText("참석 방식")).toBeInTheDocument();
-    expect(list.getByText("단수선택")).toBeInTheDocument();
-    expect(list.getByText("필수")).toBeInTheDocument();
-    expect(list.getByText("5개")).toBeInTheDocument();
+    const own = within(list.getByRole("region", { name: "직접 추가" }));
+    expect(own.getByText("단수선택")).toBeInTheDocument();
+    expect(own.getByText("필수")).toBeInTheDocument();
+    expect(own.getAllByRole("listitem")).toHaveLength(2);
     // The preview shows the new question the way a participant gets it.
     expect(within(screen.getByRole("region", { name: "참가자 화면 미리보기" })).getByText("부분")).toBeInTheDocument();
     const second = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/fields"));
@@ -186,7 +207,7 @@ describe("event registration setup", () => {
     const carId = (await waitForField("자차로 오나요?")).fieldId;
     chooseOption(screen.getByRole("combobox", { name: "조건 질문" }), carId);
     fireEvent.click(screen.getByRole("button", { name: "질문 추가" }));
-    expect(await screen.findByText("'자차로 오나요?'에 예일 때 보여요")).toBeInTheDocument();
+    expect(await list.findByTitle("'자차로 오나요?'에 예일 때 보여요")).toHaveTextContent("조건");
     const posted = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/fields"));
     expect(posted.at(-1)?.body).toMatchObject({ showWhen: { fieldId: carId, equals: true } });
 
@@ -198,10 +219,13 @@ describe("event registration setup", () => {
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(await list.findByText("자가용으로 오나요?")).toBeInTheDocument();
 
+    // 삭제 sits in the question's editor (#1253).
+    fireEvent.click(screen.getByRole("button", { name: "자가용으로 오나요? 수정" }));
     fireEvent.click(screen.getByRole("button", { name: "자가용으로 오나요? 삭제" }));
     fireEvent.click(screen.getByRole("button", { name: "삭제" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("다른 질문의 표시 조건");
 
+    fireEvent.click(screen.getByRole("button", { name: "몇 명 태울 수 있나요? 수정" }));
     fireEvent.click(screen.getByRole("button", { name: "몇 명 태울 수 있나요? 삭제" }));
     fireEvent.click(screen.getByRole("button", { name: "삭제" }));
     await waitFor(() => expect(list.queryByText("몇 명 태울 수 있나요?")).not.toBeInTheDocument());
@@ -234,7 +258,8 @@ describe("event registration setup", () => {
     const created = await createForm(localEvent.eventId);
     markSubmitted(localEvent.eventId, created.formId);
     renderSetup();
-    const box = await screen.findByRole("textbox", { name: "완료 안내 문구" }, { timeout: 4000 });
+    fireEvent.click(await screen.findByRole("button", { name: "완료 안내" }, { timeout: 4000 }));
+    const box = await screen.findByRole("textbox", { name: "완료 안내 문구" });
     const save = screen.getByRole("button", { name: "안내 저장" });
     expect(save).toBeDisabled();
     const preview = within(screen.getByRole("region", { name: "참가자 화면 미리보기" }));
@@ -355,6 +380,8 @@ describe("event registration setup", () => {
     expect(screen.queryByRole("button", { name: "신청 열기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "질문" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "질문 삭제" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /설정$/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "완료 안내" }));
     expect(screen.queryByRole("textbox", { name: "완료 안내 문구" })).not.toBeInTheDocument();
     expect(screen.getByText("아직 안내가 없어요.")).toBeInTheDocument();
   });
@@ -408,7 +435,6 @@ describe("event registration setup", () => {
     const list = await questionList();
     expect(await list.findByText("참석 방식")).toBeInTheDocument();
     expect(list.getByText("숙박하는 밤을 모두 골라주세요")).toBeInTheDocument();
-    expect(list.getByText("보기: 첫째 밤 (1월 22일 (금)), 둘째 밤 (1월 23일 (토))")).toBeInTheDocument();
     expect(list.getByText("개인정보 수집·이용에 동의합니다")).toBeInTheDocument();
     const sent = operatorRequests.find((request) => request.method === "PUT" && request.url.endsWith("/setup"));
     expect(sent?.body).toMatchObject({
@@ -443,13 +469,16 @@ describe("event registration setup", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "보기 1 문구" }), { target: { value: "전체 참석 (2박 3일)" } });
     fireEvent.click(screen.getByRole("button", { name: "문구 저장" }));
     expect(await list.findByText("어떻게 참석하세요?")).toBeInTheDocument();
-    expect(preview.getByRole("radio", { name: "전체 참석 (2박 3일)" })).toBeInTheDocument();
+    expect(previewRegion().getByRole("radio", { name: "전체 참석 (2박 3일)" })).toBeInTheDocument();
 
+    openSetup();
     fireEvent.click(screen.getByRole("checkbox", { name: /부분 참석 받기/ }));
     fireEvent.click(screen.getByRole("button", { name: "설정 저장" }));
     await waitFor(() => expect(list.queryByText("숙박하는 밤을 모두 골라주세요")).not.toBeInTheDocument());
     expect(list.getByText("어떻게 참석하세요?")).toBeInTheDocument();
-    expect(list.getByText("보기: 전체 참석 (2박 3일), 집회만 참석")).toBeInTheDocument();
+    expect(previewRegion().getByRole("radio", { name: "전체 참석 (2박 3일)" })).toBeInTheDocument();
+    expect(previewRegion().getByRole("radio", { name: "집회만 참석" })).toBeInTheDocument();
+    expect(previewRegion().queryByRole("radio", { name: "부분 참석" })).not.toBeInTheDocument();
   });
 
   it("asks partial attendees for arrival and departure only, and previews the range (DEC-074)", async () => {
@@ -500,6 +529,7 @@ describe("event registration setup", () => {
     server.use(
       http.put("/api/v1/operator/events/:eventId/forms/:formId/setup", () => problem(409, "FIELD_LOCKED", { detail: "hidden" })),
     );
+    openSetup();
     fireEvent.click(screen.getByRole("radio", { name: /칸마다 고르기/ }));
     fireEvent.click(screen.getByRole("button", { name: "설정 저장" }));
     expect(await screen.findByText(/부분 참석을 받는 방식을 바꿀 수 없어요/)).toBeInTheDocument();
@@ -514,6 +544,7 @@ describe("event registration setup", () => {
     });
     const created = await createForm(retreat.eventId);
     renderSetup(retreat.eventId);
+    await ensureSetup();
     const timing = await screen.findByRole("checkbox", { name: /도착·출발 시점에 맞는 차량만 보여 주기/ }, { timeout: 4000 });
     expect(timing).toBeChecked();
     const sample = within(screen.getByLabelText("부분 참석자에게 보이는 가는 길 보기"));
@@ -546,6 +577,7 @@ describe("event registration setup", () => {
     markSubmitted(retreat.eventId, created.formId);
     cleanup();
     renderSetup(retreat.eventId);
+    await ensureSetup();
     expect(
       await screen.findByRole("checkbox", { name: /도착·출발 시점에 맞는 차량만 보여 주기/ }, { timeout: 4000 }),
     ).toBeDisabled();
@@ -572,6 +604,7 @@ describe("event registration setup", () => {
     markSubmitted(retreat.eventId, created.formId);
     cleanup();
     renderSetup(retreat.eventId);
+    await ensureSetup();
     expect(await screen.findByRole("radio", { name: /칸마다 고르기/ }, { timeout: 4000 })).toBeDisabled();
     expect(screen.getByRole("radio", { name: /도착~출발만 받기/ })).toBeChecked();
     expect(screen.getByText(/신청이 들어온 신청서라 방식을 바꿀 수 없어요/)).toBeInTheDocument();
@@ -648,11 +681,13 @@ describe("event registration setup", () => {
     fireEvent.click(preview.getByRole("radio", { name: "전체 참석" }));
     expect(await preview.findByRole("checkbox", { name: "수련회장에서 숙박하지 않아요" })).toBeInTheDocument();
 
+    openSetup();
     fireEvent.click(screen.getByRole("checkbox", { name: /통근자 숙박 제외 받기/ }));
     fireEvent.click(screen.getByRole("button", { name: "설정 저장" }));
     await waitFor(() => expect(puts().at(-1)?.body).toMatchObject({ attendance: { noLodging: false } }));
+    fireEvent.click(await previewRegion().findByRole("radio", { name: "전체 참석" }));
     await waitFor(() =>
-      expect(preview.queryByRole("checkbox", { name: "수련회장에서 숙박하지 않아요" })).not.toBeInTheDocument(),
+      expect(previewRegion().queryByRole("checkbox", { name: "수련회장에서 숙박하지 않아요" })).not.toBeInTheDocument(),
     );
   });
 
@@ -735,7 +770,9 @@ describe("event registration setup", () => {
       const order = operatorRequests.filter((request) => request.method === "PUT" && request.url.endsWith("/order"));
       expect(order).toHaveLength(1);
     });
-    await waitFor(() => expect(list.getAllByText("기본 항목")[1].previousSibling).toHaveTextContent("또래"));
+    await waitFor(() =>
+      expect(within(list.getByRole("region", { name: "기본 정보" })).getAllByRole("listitem")[1]).toHaveTextContent("또래"),
+    );
 
     const cohortSwitch = list.getByRole("switch", { name: "또래 사용" });
     expect(cohortSwitch).toBeChecked();
@@ -760,6 +797,7 @@ describe("event registration setup", () => {
     expect(await list.findByText("성별")).toBeInTheDocument();
 
     // An unsaved choice on the card, then the 또래 switch.
+    openSetup();
     fireEvent.click(screen.getByRole("checkbox", { name: "중그룹" }));
     const cohort = screen.getByRole("checkbox", { name: /^또래/ });
     fireEvent.click(cohort);
@@ -1033,8 +1071,10 @@ describe("신청 기간 (DEC-095, #574)", () => {
     expect(await list.findByText("비상 연락처")).toBeInTheDocument();
     expect(list.getByText("보호자 이름")).toBeInTheDocument();
     expect(list.getByText("보호자 관계")).toBeInTheDocument();
-    // They are ordinary questions: the operator can delete them.
-    expect(list.getByRole("button", { name: "보호자 이름 삭제" })).toBeInTheDocument();
+    // They are ordinary questions: the operator can delete them from the editor.
+    fireEvent.click(list.getByRole("button", { name: "보호자 이름 수정" }));
+    expect(screen.getByRole("button", { name: "보호자 이름 삭제" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "미리보기" }));
 
     await waitFor(() => expect(screen.getByRole("button", { name: "질문 묶음 추가" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "질문 묶음 추가" }));
