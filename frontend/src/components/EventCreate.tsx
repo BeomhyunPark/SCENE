@@ -608,7 +608,7 @@ export function EventCreate() {
         <ConfirmDialog
           title={
             planLimit > 0
-              ? `지금 플랜은 진행 중인 행사 ${planLimit}개까지예요`
+              ? `지금 플랜에서는 진행 중인 행사를 ${planLimit}개까지 만들 수 있어요`
               : "지금 플랜으로는 행사를 더 만들 수 없어요"
           }
           dismiss="닫기"

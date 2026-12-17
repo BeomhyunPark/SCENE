@@ -179,7 +179,7 @@ function AddForm({
                 <>
                   {sentenceLines(
                     withdrawn
-                      ? "이 사람의 신청은 취소돼 있어요. 참가 현황의 취소 목록에서 되돌린 뒤 신청을 고쳐 주세요."
+                      ? "이 사람의 신청은 취소했어요. 참가 현황의 \"취소 이력\"에서 되돌린 뒤 신청을 고쳐 주세요."
                       : "같은 이름과 전화번호로 이미 신청한 사람이 있어요. 새로 넣지 않고 그 신청을 고쳐 주세요.",
                   )}{" "}
                   {existing ? <Link to={`/events/${eventId}/participants/${existing}`}>그 신청 열기</Link> : null}

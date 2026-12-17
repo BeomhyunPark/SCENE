@@ -68,17 +68,17 @@ function problem(code: "FORBIDDEN" | "AUTHENTICATION_REQUIRED" | "VALIDATION_FAI
     FORBIDDEN: {
       status: 403,
       title: "Forbidden",
-      detail: "이 작업을 할 수 없습니다.",
+      detail: "이 작업은 할 수 없어요.",
     },
     AUTHENTICATION_REQUIRED: {
       status: 401,
       title: "Authentication required",
-      detail: "로그인이 필요합니다.",
+      detail: "로그인이 필요해요.",
     },
     VALIDATION_FAILED: {
       status: 400,
       title: "Validation failed",
-      detail: "요청 값이 올바르지 않습니다.",
+      detail: "입력한 내용이 맞지 않아요.",
     },
   } as const;
   const entry = problems[code];

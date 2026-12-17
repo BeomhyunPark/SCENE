@@ -93,7 +93,7 @@ export function ParticipantCheckIn({
       ) : (
         <p className="participant-checkin__notice">{sentenceLines(statusText(data))}</p>
       )}
-      {query.isError ? <p className="participant-gate__error">{sentenceLines("최신 상태를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.")}</p> : null}
+      {query.isError ? <p className="participant-gate__error">{sentenceLines("최신 상태를 못 가져왔어요. 연결을 확인하고 다시 눌러 주세요.")}</p> : null}
       {bare ? null : refresh}
     </section>
   );

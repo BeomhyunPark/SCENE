@@ -435,7 +435,7 @@ describe("event registration setup", () => {
     const list = await questionList();
     expect(await list.findByText("참석 방식")).toBeInTheDocument();
     expect(list.getByText("숙박하는 밤을 모두 골라주세요")).toBeInTheDocument();
-    expect(list.getByText("개인정보 수집·이용에 동의합니다")).toBeInTheDocument();
+    expect(list.getByText("개인정보 수집·이용에 동의해요")).toBeInTheDocument();
     const sent = operatorRequests.find((request) => request.method === "PUT" && request.url.endsWith("/setup"));
     expect(sent?.body).toMatchObject({
       gender: true,
@@ -615,7 +615,7 @@ describe("event registration setup", () => {
     );
     fireEvent.click(screen.getByRole("checkbox", { name: /성별/ }));
     fireEvent.click(screen.getByRole("button", { name: "설정 저장" }));
-    expect(await screen.findByText(/이미 받은 질문의 표시 조건이 바뀌는 설정은 저장할 수 없어요/)).toBeInTheDocument();
+    expect(await screen.findByText(/신청을 받은 뒤에는 조건을 바꿀 수 없어요/)).toBeInTheDocument();
   });
 
   it("lists middle groups as a dropdown with 새가족 (등반X) and hides the cell for a newcomer", async () => {

@@ -92,7 +92,7 @@ public class SceneExceptionHandler {
   ResponseEntity<ProblemDetail> missing(HttpServletRequest request) {
     ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.NOT_FOUND);
     problem.setTitle("Not Found");
-    problem.setDetail("요청한 경로가 없습니다.");
+    problem.setDetail("없는 주소예요.");
     problem.setProperty("traceId", ProblemBodies.traceId(request));
     return response(problem);
   }
@@ -113,7 +113,7 @@ public class SceneExceptionHandler {
     ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.INTERNAL_SERVER_ERROR);
     problem.setType(URI.create("urn:scene:problem:unexpected"));
     problem.setTitle("Unexpected error");
-    problem.setDetail("요청을 처리하지 못했습니다.");
+    problem.setDetail("처리하지 못했어요.");
     problem.setProperty("traceId", ProblemBodies.traceId(request));
     return response(problem);
   }
@@ -144,7 +144,7 @@ public class SceneExceptionHandler {
     if (status == HttpStatus.NOT_ACCEPTABLE) {
       return "요청한 Accept 형식으로 응답할 수 없습니다.";
     }
-    return "요청을 처리할 수 없습니다.";
+    return "처리할 수 없어요.";
   }
 
   private static ResponseEntity<ProblemDetail> response(ProblemDetail problem) {

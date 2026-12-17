@@ -73,7 +73,7 @@ describe("조직 › 플랜·결제 (#889)", () => {
 
     await makeNewEvent({ name: "겨울 수련회" });
 
-    const dialog = await screen.findByRole("dialog", { name: "지금 플랜은 진행 중인 행사 1개까지예요" });
+    const dialog = await screen.findByRole("dialog", { name: "지금 플랜에서는 진행 중인 행사를 1개까지 만들 수 있어요" });
     fireEvent.click(within(dialog).getByRole("button", { name: "플랜 보기" }));
 
     expect(await screen.findByRole("region", { name: "현재 플랜" })).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe("조직 › 플랜·결제 (#889)", () => {
 
     await makeNewEvent({ name: "겨울 수련회" });
 
-    const dialog = await screen.findByRole("dialog", { name: "지금 플랜은 진행 중인 행사 1개까지예요" });
+    const dialog = await screen.findByRole("dialog", { name: "지금 플랜에서는 진행 중인 행사를 1개까지 만들 수 있어요" });
     expect(within(dialog).getByText("플랜은 조직 대표 관리자가 바꿀 수 있어요.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "플랜 보기" })).not.toBeInTheDocument();
   });

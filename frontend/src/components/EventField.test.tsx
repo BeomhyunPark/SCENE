@@ -196,7 +196,7 @@ describe("field check-in", () => {
     await search("박서준");
     fireEvent.click(await screen.findByRole("button", { name: "96 박서준 체크인 취소" }, WAIT));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "취소하기" }));
-    expect(await screen.findByText("96 박서준 님의 체크인은 이미 취소돼 있어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("96 박서준 님의 체크인은 이미 취소했어요.", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

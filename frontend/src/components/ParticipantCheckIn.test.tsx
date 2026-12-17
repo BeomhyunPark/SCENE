@@ -206,7 +206,7 @@ describe("participant arrival QR", () => {
     await screen.findByRole("img", { name: "도착 QR" });
     fail = true;
     fireEvent.click(within(qrRegion()).getByRole("button", { name: "새로 고침" }));
-    expect(await screen.findByText(/최신 상태를 불러오지 못했어요/, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText(/최신 상태를 못 가져왔어요/, {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "도착 QR" })).toBeInTheDocument();
   });
 });

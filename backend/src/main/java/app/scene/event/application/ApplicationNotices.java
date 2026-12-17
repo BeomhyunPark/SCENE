@@ -173,7 +173,7 @@ public class ApplicationNotices {
             RESTORED,
             TARGET,
             change.applicationId(),
-            display(name) + (byParticipant ? "님이 취소된 신청으로 다시 신청했어요" : "님의 신청 취소를 되돌렸어요"),
+            display(name) + (byParticipant ? "님이 취소했던 신청을 다시 냈어요" : "님의 신청 취소를 되돌렸어요"),
             null,
             false));
   }

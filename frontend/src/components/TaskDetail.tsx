@@ -273,7 +273,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
       const reasonCode = caught.extensions.reason;
       if (reasonCode === "CHECKLIST_INCOMPLETE") setAlert("체크 항목을 모두 확인해야 완료할 수 있어요.");
       else if (reasonCode === "TASK_CANCELLED") setAlert("취소된 업무예요.");
-      else if (reasonCode === "TASK_DONE") setAlert("완료된 업무예요. 다시 진행한 뒤 바꿀 수 있어요.");
+      else if (reasonCode === "TASK_DONE") setAlert("끝난 업무예요. 다시 진행으로 돌리면 바꿀 수 있어요.");
       else setAlert("저장하지 못했어요. 다시 시도해 주세요.");
       return true;
     }
@@ -307,7 +307,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
           merge(result);
         }
         if (result.outcome === "ALREADY_DONE") setNotice("이미 완료된 업무예요.");
-        if (result.outcome === "ALREADY_OPEN") setNotice("이미 진행 중인 업무예요.");
+        if (result.outcome === "ALREADY_OPEN") setNotice("이미 진행 중이에요.");
       }
       if (quiet) setNotice(quiet);
       await queryClient.invalidateQueries({ queryKey: ["events", eventId, "tasks", 0] });
@@ -775,7 +775,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
             </>
           }
         >
-          {confirm === "delete" ? "삭제한 업무는 목록에서 빠져요." : "취소한 업무는 다시 진행할 수 없어요."}
+          {confirm === "delete" ? "삭제한 업무는 목록에서 빠져요." : "취소한 업무는 다시 진행으로 돌릴 수 없어요."}
         </ConfirmDialog>
       ) : null}
     </OperatorShell>

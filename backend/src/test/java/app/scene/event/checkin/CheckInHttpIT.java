@@ -510,7 +510,7 @@ class CheckInHttpIT {
 
     lifecycle(w.eventId, "ENDED");
     problem(manual(w.owner, w.eventId, p, "st-3"), 409, "EVENT_ENDED")
-        .andExpect(jsonPath("$.detail").value("종료된 행사에서는 이 작업을 할 수 없습니다."));
+        .andExpect(jsonPath("$.detail").value("끝난 행사에서는 할 수 없어요."));
     problem(cancel(w.owner, w.eventId, checkInId, "st-4", null), 409, "EVENT_ENDED");
     problem(manual(w.owner, w.eventId, p, "st-0"), 409, "EVENT_ENDED");
 

@@ -62,8 +62,8 @@ export function WithdrawApplication({
       setAsking(false);
       onWithdrawn(
         result.result === "ALREADY_WITHDRAWN"
-          ? `${name}님의 신청은 이미 취소되어 있어요.`
-          : `${name}님의 신청을 취소했어요. 참가 현황의 "취소된 신청"에서 되돌릴 수 있어요.`,
+          ? `${name}님의 신청은 이미 취소된 상태예요.`
+          : `${name}님의 신청을 취소했어요. 참가 현황의 "취소 이력"에서 되돌릴 수 있어요.`,
       );
     } catch (error) {
       if (isApiError(error, "CONCURRENT_MODIFICATION")) refreshAfterStatusChange(queryClient, eventId);
@@ -80,7 +80,7 @@ export function WithdrawApplication({
         <Button type="button" variant="danger-text" size={32} disabled={closed || Boolean(blocked)} onClick={() => setAsking(true)}>
           신청 취소
         </Button>
-        {closed ? null : <span className="withdraw__hint">{sentenceLines(blocked ?? "못 오게 된 사람, 잘못 낸 신청을 명단에서 빼요. 나중에 되돌릴 수 있어요.")}</span>}
+        {closed ? null : <span className="withdraw__hint">{sentenceLines(blocked ?? "명단에서 빼요. 취소 이력에서 되돌릴 수 있어요.")}</span>}
       </div>
       {asking ? (
         <ConfirmDialog
@@ -199,7 +199,7 @@ export function WithdrawnList({
   return (
     <section className="withdrawn" aria-labelledby="withdrawn-title">
       <h3 id="withdrawn-title" className="withdrawn__title">
-        취소된 신청 {withdrawn.length}명
+        취소 이력 {withdrawn.length}명
       </h3>
       <p className="withdrawn__lead">
         {sentenceLines("표와 집계·체크인·엑셀 내려받기에는 들어가지 않아요. 되돌리면 신청은 돌아오고 조는 다시 정해요.")}
@@ -215,7 +215,7 @@ export function WithdrawnList({
         </p>
       ) : null}
       {withdrawn.length === 0 ? (
-        <p className="withdrawn__empty">취소된 신청이 없어요.</p>
+        <p className="withdrawn__empty">취소 이력이 없어요.</p>
       ) : (
         <ul className="withdrawn__list">
           {withdrawn.map((item) => (

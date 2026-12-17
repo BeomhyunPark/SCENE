@@ -367,7 +367,7 @@ describe("신청 취소와 되돌리기 (DEC-084, #421)", () => {
     expect(operatorRequests.some((request) => request.method === "POST" && request.url.endsWith("/withdraw"))).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: /취소 1/ }));
-    const list = await screen.findByRole("region", { name: "취소된 신청 1명" });
+    const list = await screen.findByRole("region", { name: "취소 이력 1명" });
     expect(within(list).getByText("사유: 가족 사정")).toBeInTheDocument();
     expect(within(list).getByText("이전 조: 1조")).toBeInTheDocument();
     fireEvent.click(within(list).getByRole("button", { name: "되돌리기" }));
@@ -392,7 +392,7 @@ describe("신청 취소와 되돌리기 (DEC-084, #421)", () => {
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/participants`);
     fireEvent.click(await screen.findByRole("button", { name: /취소 1/ }, WAIT));
-    const list = await screen.findByRole("region", { name: "취소된 신청 1명" });
+    const list = await screen.findByRole("region", { name: "취소 이력 1명" });
     expect(within(list).getByText(/취소 · 본인$/)).toBeInTheDocument();
     expect(within(list).getByText("사유: 가족 일정")).toBeInTheDocument();
     expect(within(list).getByRole("button", { name: "되돌리기" })).toBeEnabled();

@@ -47,11 +47,11 @@ class ErrorCodeTest {
     assertThat(ErrorCode.TASK_VERSION_CONFLICT.type())
         .hasToString("urn:scene:problem:task-version-conflict");
     assertThat(ErrorCode.TASK_VERSION_CONFLICT.title()).isEqualTo("Task version conflict");
-    assertThat(ErrorCode.TASK_VERSION_CONFLICT.detail()).isEqualTo("다른 사람이 먼저 이 업무를 바꿨습니다.");
+    assertThat(ErrorCode.TASK_VERSION_CONFLICT.detail()).isEqualTo("다른 사람이 먼저 이 업무를 바꿨어요.");
     assertThat(ErrorCode.PAGE_SIZE_EXCEEDED.type())
         .hasToString("urn:scene:problem:page-size-exceeded");
     assertThat(ErrorCode.VALIDATION_FAILED.type())
         .hasToString("urn:scene:problem:validation-failed");
-    assertThat(ErrorCode.VALIDATION_FAILED.detail()).isEqualTo("요청 값이 올바르지 않습니다.");
+    assertThat(ErrorCode.VALIDATION_FAILED.detail()).isEqualTo("입력한 내용이 맞지 않아요.");
   }
 }

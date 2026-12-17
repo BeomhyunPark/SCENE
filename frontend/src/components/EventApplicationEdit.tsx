@@ -183,7 +183,7 @@ function EditForm({
               return;
             }
             if (isApiError(error, "INVALID_STATE_TRANSITION")) {
-              setFailure(sentenceLines("취소된 신청이에요. 참가 현황의 취소 목록에서 되돌린 뒤 고쳐 주세요."));
+              setFailure(sentenceLines("취소한 신청이에요. 참가 현황의 \"취소 이력\"에서 되돌린 뒤 고쳐 주세요."));
               return;
             }
             if (isApiError(error, "EVENT_ARCHIVED")) {

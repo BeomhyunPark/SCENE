@@ -478,7 +478,7 @@ function groupBlockedReason(mayWrite: boolean, pending: boolean, participantId: 
 function memoFailure(error: unknown): string {
   if (isApiError(error, "FORBIDDEN")) return "운영 메모를 고칠 권한이 없어요.";
   if (isApiError(error, "EVENT_ARCHIVED")) return "보관된 행사는 운영 메모를 고칠 수 없어요.";
-  if (isApiError(error, "INVALID_STATE_TRANSITION")) return "취소되었거나 바뀐 신청이라 메모를 저장할 수 없어요.";
+  if (isApiError(error, "INVALID_STATE_TRANSITION")) return "취소되었거나 변경된 신청 건이라 메모를 저장할 수 없어요.";
   if (isApiError(error, "VALIDATION_FAILED")) return `운영 메모는 ${OPERATION_MEMO_MAX.toLocaleString("ko-KR")}자까지 쓸 수 있어요.`;
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "신청을 찾을 수 없어요.";
   return "저장하지 못했어요. 잠시 후 다시 시도해 주세요.";

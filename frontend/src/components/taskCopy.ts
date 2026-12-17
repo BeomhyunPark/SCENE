@@ -12,7 +12,7 @@ export function blockedCopy(reason: BlockedReason): string | null {
   if (reason === "FORBIDDEN") return "이 업무를 바꿀 권한이 없어요.";
   if (reason === "EVENT_ARCHIVED") return "보관된 행사는 바꿀 수 없어요.";
   if (reason === "TASK_CANCELLED") return "취소된 업무예요.";
-  if (reason === "TASK_DONE") return "완료된 업무예요. 다시 진행한 뒤 바꿀 수 있어요.";
+  if (reason === "TASK_DONE") return "끝난 업무예요. 다시 진행으로 돌리면 바꿀 수 있어요.";
   if (reason === "CHECKLIST_INCOMPLETE") return "체크 항목을 모두 확인해야 완료할 수 있어요.";
   return null;
 }

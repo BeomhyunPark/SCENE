@@ -83,7 +83,7 @@ public final class FormPreset {
   private static final String[] ORDINALS = {
     "첫째", "둘째", "셋째", "넷째", "다섯째", "여섯째", "일곱째", "여덟째", "아홉째"
   };
-  private static final String SUPPORT_NOTICE = "이동 지원은 매칭이 보장되지 않으며, 탑승 위치가 희망 지역과 달라질 수 있습니다.";
+  private static final String SUPPORT_NOTICE = "이동 지원은 꼭 맞춰 드리지 못할 수 있어요. 탑승 위치가 원하는 곳과 다를 수 있어요.";
 
   private FormPreset() {}
 
@@ -309,8 +309,8 @@ public final class FormPreset {
     out.add(
         new Question(
             "CONSENT",
-            "개인정보 수집·이용에 동의합니다",
-            "입력한 정보는 신청 접수와 행사 운영(조 배정, 숙박·식사·이동 준비, 현장 확인)에만 사용합니다.",
+            "개인정보 수집·이용에 동의해요",
+            "적은 정보는 신청 접수와 행사 운영(조 배정, 숙박·식사·이동 준비, 현장 확인)에만 써요.",
             AnswerType.YES_NO,
             true,
             consent,

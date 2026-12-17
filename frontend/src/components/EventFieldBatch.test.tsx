@@ -138,7 +138,7 @@ describe("family QR at the desk (DEC-135)", () => {
     expect(within(family).getByText("94 김하늘")).toBeInTheDocument();
     expect(within(family).getByText("방 301호", { exact: false })).toBeInTheDocument();
     expect(within(family).getByText("이미 체크인됨")).toBeInTheDocument();
-    expect(within(family).getByText("신청 취소됨")).toBeInTheDocument();
+    expect(within(family).getByText("신청 취소")).toBeInTheDocument();
     await waitFor(() => expect(sent.find((post) => post.path.endsWith("/check-ins/batch"))?.body).toEqual({ mode: "QR", code: FAMILY }), WAIT);
     // The one-person route is never asked for a family value.
     expect(sent.some((post) => post.path.endsWith("/check-ins"))).toBe(false);

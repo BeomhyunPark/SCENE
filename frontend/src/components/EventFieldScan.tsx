@@ -343,7 +343,7 @@ function ScanOutcome({
 const FAMILY_TAGS: Record<string, string> = {
   ALREADY_CHECKED_IN: "이미 체크인됨",
   ALREADY_DEPARTED: "이미 떠남",
-  APPLICATION_NOT_SUBMITTED: "신청 취소됨",
+  APPLICATION_NOT_SUBMITTED: "신청 취소",
   NOT_CHECKED_IN: "도착 전",
 };
 

@@ -997,7 +997,7 @@ function deliveryNotice(action: CheckInAction, delivery: Exclude<ActionDelivery,
   if (action.kind === "cancel") return cancelNotice(delivery.value as CancelResult, action.name);
   if (action.kind === "cancel-departure") {
     return (delivery.value as DepartureCancelResult).result === "ALREADY_CANCELLED"
-      ? { tone: "info", text: `${action.name} 님의 떠남은 이미 취소돼 있어요.` }
+      ? { tone: "info", text: `${action.name} 님의 떠남은 이미 취소했어요.` }
       : { tone: "success", text: `${action.name} 님의 떠남을 취소했어요.` };
   }
   if (action.kind === "depart") return departureNotice(delivery.value as DepartureResult);
@@ -1052,13 +1052,13 @@ function checkInNotice(result: CheckInResult): Notice {
 function departureNotice(result: DepartureResult): Notice {
   const name = participantLabel(result.participant);
   if (result.result === "ALREADY_DEPARTED") {
-    return { tone: "info", text: `${name} 님은 이미 떠남으로 기록돼 있어요 (${formatPublishedAt(result.departure.departedAt, new Date())}).` };
+    return { tone: "info", text: `${name} 님은 이미 떠난 걸로 기록했어요 (${formatPublishedAt(result.departure.departedAt, new Date())}).` };
   }
   return { tone: "success", text: `${name} 님을 떠남으로 기록했어요.` };
 }
 
 function cancelNotice(result: CancelResult, name: string): Notice {
-  if (result.result === "ALREADY_CANCELLED") return { tone: "info", text: `${name} 님의 체크인은 이미 취소돼 있어요.` };
+  if (result.result === "ALREADY_CANCELLED") return { tone: "info", text: `${name} 님의 체크인은 이미 취소했어요.` };
   return { tone: "success", text: `${name} 님의 체크인을 취소했어요.` };
 }
 

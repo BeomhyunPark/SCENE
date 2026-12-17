@@ -931,7 +931,7 @@ function setupFailureCopy(caught: unknown, reason: LockReason): string {
     return "'도착·출발 시점에 맞는 차량만 보여 주기'가 켜진 채 신청이 들어와서, 부분 참석 받기와 첫·마지막·집회 칸은 바꿀 수 없어요. 원래대로 두고 저장해 주세요.";
   }
   if (isApiError(caught, "FIELD_LOCKED")) {
-    return "신청이 들어온 뒤에는 이미 받은 질문의 표시 조건이 바뀌는 설정은 저장할 수 없어요. 참석 방식 질문을 통째로 없애거나 새로 만드는 변경이 여기에 해당해요.";
+    return "신청을 받은 뒤에는 조건을 바꿀 수 없어요.";
   }
   if (isApiError(caught, "CONFLICT")) {
     return "직접 만든 질문이 이 설정으로 사라지는 질문이나 보기에 조건을 걸고 있어요. 그 조건을 먼저 바꿔 주세요.";
