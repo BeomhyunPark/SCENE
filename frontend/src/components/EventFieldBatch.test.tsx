@@ -170,8 +170,11 @@ describe("family QR at the desk (DEC-135)", () => {
     act(() => camera.read(FAMILY));
 
     await within(region).findByText("귀가 기록됨 1명", {}, WAIT);
-    expect(within(region).getByText("엄마", { selector: ".event-field__scan-group" })).toBeInTheDocument();
-    expect(within(within(region).getByRole("list", { name: "가족" })).getByText("도착 전")).toBeInTheDocument();
+    const family = within(region).getByRole("list", { name: "가족" });
+    // 데려간 사람 is on the line of the person it was recorded for, not once on top for everyone.
+    expect(within(family).getByText("데려간 사람 엄마")).toBeInTheDocument();
+    expect(within(family).getAllByText(/데려간 사람/)).toHaveLength(1);
+    expect(within(family).getByText("도착 전")).toBeInTheDocument();
     await waitFor(
       () => expect(sent.find((post) => post.path.endsWith("/departures/batch"))?.body).toEqual({ mode: "QR", code: FAMILY, pickedUpBy: "엄마" }),
       WAIT,
