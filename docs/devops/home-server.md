@@ -2,7 +2,7 @@
 
 - 상태: **결정 (2026-11-16)**. 1월 수련회([#230](https://github.com/BeomhyunPark/SCENE/issues/230))는 집의 Surface Pro 홈서버에서 운영한다. 클라우드 비교는 [호스팅 결정](hosting-decision.md)에 기록으로 남긴다.
 - 주소: `https://scene.greengroove.app` (Cloudflare DNS + Cloudflare Tunnel)
-- 파일: [`deploy/home/`](../../deploy/home/) — `compose.yaml`, `.env.example`, `auto-deploy.sh`, `backup.sh`, `notify.sh`(알림), `boot-check.sh`(재부팅 확인)
+- 파일: [`deploy/home/`](../../deploy/home/) — `compose.yaml`, `.env.example`, `auto-deploy.sh`, `backup.sh`, `notify.sh`(알림), `boot-check.sh`(재부팅 확인), `db-readonly.sh`(DB 직접 보기, [db-watch.md](db-watch.md))
 
 ## 1. 구성
 
