@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
-/** Operator departure routes (#964, api.md "떠남"). Both read {@code Idempotency-Key}. */
+/** Operator departure routes (#964, api.md "귀가"). Both read {@code Idempotency-Key}. */
 @RestController
 public class DepartureController {
 

@@ -212,7 +212,7 @@ export function useScheduleItemWriter({
     if (mode === "publish" && result.publication?.result === "PUBLISHED") {
       notice = { tone: "success", text: publishedText(result.publication, notify, andPublished) };
     } else if (mode === "publish" && result.publication) {
-      notice = { tone: "info", text: `${done}. 공개된 내용과 같아 새로 공개하지 않았어요.` };
+      notice = { tone: "info", text: `${done}. 공개한 내용과 같아 새로 공개하지 않았어요.` };
     } else {
       notice = { tone: "success", text: `${done}. 아직 참가자에게 보이지 않아요. 공개를 눌러야 보여요.` };
     }

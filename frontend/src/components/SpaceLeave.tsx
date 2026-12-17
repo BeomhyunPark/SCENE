@@ -226,7 +226,7 @@ function LeaveFlow({ spaceId }: { spaceId: string }) {
       <>
         <h2 className="space-leave__title">나가면 조직이 삭제돼요</h2>
         <p className="space-leave__body">
-          {sentenceLines("남은 멤버가 없어요. 이 조직과 모든 행사가 삭제되고 되돌릴 수 없어요.")}
+          {sentenceLines("남은 멤버가 없어요. 이 조직과 모든 행사를 삭제하며, 되돌릴 수 없어요.")}
         </p>
         {failed ? <p className="space-leave__body">{sentenceLines("나가지 못했어요. 잠시 후 다시 시도해 주세요.")}</p> : null}
         <div className="space-leave__actions">

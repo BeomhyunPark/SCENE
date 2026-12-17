@@ -409,7 +409,7 @@ describe("space leave", () => {
       renderLeave();
       expect(await screen.findByRole("heading", { name: "나가면 조직이 삭제돼요" })).toBeInTheDocument();
       expect(screen.getByText(/남은 멤버가 없어요\./)).toBeInTheDocument();
-      expect(screen.getByText(/이 조직과 모든 행사가 삭제되고 되돌릴 수 없어요\./)).toBeInTheDocument();
+      expect(screen.getByText(/이 조직과 모든 행사를 삭제하며, 되돌릴 수 없어요\./)).toBeInTheDocument();
       expect(screen.queryByText("마지막 대표 관리자예요")).not.toBeInTheDocument();
       expect(posted).toEqual([]);
       fireEvent.click(screen.getByRole("button", { name: "조직 삭제하고 나가기" }));

@@ -334,7 +334,7 @@ describe("operator notices", () => {
     seed({ title: "보관 행사 공지" });
     const view = await open(`/events/${EVENT}/notices`, 0, "ARCHIVED");
     expect(await screen.findByText("보관 행사 공지", {}, WAIT)).toBeInTheDocument();
-    expect(screen.getByText("보관된 행사라 공지를 읽기만 할 수 있어요.")).toBeInTheDocument();
+    expect(screen.getByText("보관한 행사라 공지를 읽기만 할 수 있어요.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "공지 쓰기" })).not.toBeInTheDocument();
     view.unmount();
 

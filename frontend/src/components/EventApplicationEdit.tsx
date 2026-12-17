@@ -187,7 +187,7 @@ function EditForm({
               return;
             }
             if (isApiError(error, "EVENT_ARCHIVED")) {
-              setFailure("보관된 행사라 신청을 고칠 수 없어요.");
+              setFailure("보관한 행사라 신청을 고칠 수 없어요.");
               return;
             }
             if (isApiError(error, "FORBIDDEN")) {

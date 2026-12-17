@@ -19,7 +19,7 @@ async function openCreate() {
   fireEvent.click(await screen.findByRole("button", { name: "들어가기" }));
   fireEvent.click(await screen.findByRole("link", { name: "새 행사" }));
   expect(await screen.findByRole("heading", { name: "새 행사 만들기" })).toBeInTheDocument();
-  // 어떤 행사예요? (#1185): the copy choice is on the next step.
+  // 어떤 행사인가요? (#1185): the copy choice is on the next step.
   fireEvent.click(await screen.findByRole("button", { name: "수련회" }));
 }
 

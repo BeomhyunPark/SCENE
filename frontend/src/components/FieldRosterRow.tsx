@@ -35,7 +35,7 @@ export function FieldRosterRow({
    * row's own button gives way to it.
    */
   pick?: RowPick;
-  /** 떠남 (#964): the row's button records or cancels a departure instead of the arrival. */
+  /** 귀가 (#964): the row's button records or cancels a departure instead of the arrival. */
   mode?: DeskMode;
   /** Extra words on the meta line, before phone last 4 ("2조", "조장"). */
   note?: string;
@@ -56,7 +56,7 @@ export function FieldRosterRow({
   // 또래 is in the title ("94 김하늘"), so the line below keeps only phone last 4.
   const label = participantLabel(item);
   // A 도착 예정 person also says when they come ("2일차 저녁"); the badge says 도착 예정, so it is not repeated.
-  // In 떠남 an early leaver says when they leave ("1일차 집회까지").
+  // In 귀가 an early leaver says when they leave ("1일차 집회까지").
   const when = mode === "departure" ? leavingWhen(item) : expectedWhen(item);
   const meta = [note, when ?? "", item.phoneLast4 ? `끝자리 ${item.phoneLast4}` : ""].filter(Boolean).join(" · ");
   const record = departureRecord(item) ?? checkInRecord(item);
@@ -153,16 +153,16 @@ export function StatusChip({
 }: {
   state: FieldState;
   unknown: boolean;
-  /** 떠남 (#964): a recorded departure reads 떠남 in both modes; 떠날 예정 only in the 떠남 mode. */
+  /** 귀가 (#964): a recorded departure reads 귀가 in both modes; 귀가 예정 only in the 귀가 mode. */
   item?: RosterItem;
   mode?: DeskMode;
 }) {
   if (unknown) return <span className="event-field__badge event-field__badge--unknown">확인 안 됨</span>;
   if (state === "arrived" && item?.departure?.status === "DEPARTED") {
-    return <span className="event-field__badge event-field__badge--departed">떠남</span>;
+    return <span className="event-field__badge event-field__badge--departed">귀가</span>;
   }
   if (state === "arrived" && mode === "departure" && item?.departure?.status === "DUE") {
-    return <span className="event-field__badge event-field__badge--due">떠날 예정</span>;
+    return <span className="event-field__badge event-field__badge--due">귀가 예정</span>;
   }
   if (state === "arrived") {
     return (
@@ -196,7 +196,7 @@ export function RowAction({
   onRetry,
 }: {
   mode?: DeskMode;
-  /** For the 떠남 mode's state; the arrival mode reads `done`. */
+  /** For the 귀가 mode's state; the arrival mode reads `done`. */
   item?: RosterItem;
   label: string;
   /**
@@ -239,10 +239,10 @@ export function RowAction({
         disabled={disabled || busy}
         loading={busy}
         aria-describedby={disabled ? "field-blocked" : undefined}
-        aria-label={`${label} ${left ? "떠남 취소" : "떠남"}`}
+        aria-label={`${label} ${left ? "귀가 취소" : "귀가"}`}
         onClick={left ? onCancel : onCheckIn}
       >
-        {left ? "떠남 취소" : "떠남"}
+        {left ? "귀가 취소" : "귀가"}
       </Button>
     );
   }
@@ -254,7 +254,7 @@ export function RowAction({
         size={quiet ? 32 : 40}
         disabled={disabled || busy || item?.departure?.status === "DEPARTED"}
         loading={busy}
-        title={item?.departure?.status === "DEPARTED" ? "떠남을 먼저 취소해 주세요." : undefined}
+        title={item?.departure?.status === "DEPARTED" ? "귀가를 먼저 취소해 주세요." : undefined}
         aria-describedby={disabled ? "field-blocked" : undefined}
         aria-label={`${label} 체크인 취소`}
         onClick={onCancel}
@@ -281,9 +281,9 @@ export function RowAction({
 
 const ACTION_WORDS = {
   "check-in-batch": "체크인",
-  "depart-batch": "떠남",
+  "depart-batch": "귀가",
   "check-in": "체크인",
   cancel: "체크인 취소",
-  depart: "떠남",
-  "cancel-departure": "떠남 취소",
+  depart: "귀가",
+  "cancel-departure": "귀가 취소",
 } as const;

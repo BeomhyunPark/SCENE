@@ -52,7 +52,7 @@ public class SpaceNotifications {
             SpaceNotificationDraft.EVENT_CREATED,
             "EVENT",
             eventId,
-            "새 행사가 만들어졌어요",
+            "새 행사가 생겼어요",
             eventName + " · " + name(actorId) + " 님"));
   }
 
@@ -80,7 +80,7 @@ public class SpaceNotifications {
             SpaceNotificationDraft.MEMBER_LEFT,
             "MEMBER",
             userId,
-            "멤버가 조직을 나갔어요",
+            "멤버가 조직에서 나갔어요",
             name(userId) + " 님"));
   }
 

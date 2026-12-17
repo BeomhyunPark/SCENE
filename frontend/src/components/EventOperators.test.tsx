@@ -116,8 +116,8 @@ describe("event operators and invitations", () => {
 
     const link = (await screen.findByLabelText("초대 링크")) as HTMLInputElement;
     expect(link.value).toMatch(new RegExp(`^${window.location.origin}/operator/invitations#[A-Za-z0-9_-]{20,}$`));
-    expect(screen.getByRole("status")).toHaveTextContent("메일 발송이 꺼져 있어 링크를 직접 전달해 주세요.");
-    expect(screen.getByRole("status")).toHaveTextContent("new@example.com에게 보낼 링크예요.");
+    expect(screen.getByRole("status")).toHaveTextContent("메일 발송이 꺼져 있어요.");
+    expect(screen.getByRole("status")).toHaveTextContent("아래 링크를 new@example.com에게 직접 전달해 주세요.");
     const token = link.value.split("#")[1];
     fireEvent.click(screen.getByRole("button", { name: "초대 링크 복사" }));
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(link.value);
@@ -183,7 +183,7 @@ describe("event operators and invitations", () => {
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/operators`);
 
-    expect(await screen.findByText(/보관된 행사에는 운영 멤버를 추가할 수 없어요./)).toBeInTheDocument();
+    expect(await screen.findByText(/보관한 행사에는 운영 멤버를 추가할 수 없어요./)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "멤버 추가" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "초대 메일 보내기" })).not.toBeInTheDocument();
   });

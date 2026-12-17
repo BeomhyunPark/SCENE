@@ -70,7 +70,7 @@ function defaults(eventId: string): Question[] {
     question(eventId, "0001", "전체 만족도", 0, "SINGLE_CHOICE", true, { options, allowOther: false, display: "BUTTONS" }),
     question(eventId, "0002", "좋았던 프로그램", 1, "LONG_TEXT", false, { maxLength: 1000, placeholder: null }),
     question(eventId, "0003", "아쉬운 점", 2, "LONG_TEXT", false, { maxLength: 1000, placeholder: null }),
-    question(eventId, "0004", "다음에도 참여할까요?", 3, "YES_NO", true, { style: "YES_NO", yesLabel: null, noLabel: null }),
+    question(eventId, "0004", "다음에도 참여하고 싶으신가요?", 3, "YES_NO", true, { style: "YES_NO", yesLabel: null, noLabel: null }),
   ];
 }
 

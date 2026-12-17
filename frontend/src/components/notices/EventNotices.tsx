@@ -98,7 +98,7 @@ function NoticeList({ event, spaceName }: { event: EventDetail; spaceName?: stri
       if (pinLimitIds(error)) text = PIN_LIMIT_COPY;
       else if (isApiError(error, "CONCURRENT_MODIFICATION")) text = "다른 운영자가 먼저 고쳤어요. 목록을 다시 불러왔어요.";
       else if (isApiError(error, "FORBIDDEN")) text = "공지를 바꿀 권한이 없어요.";
-      else if (isApiError(error, "EVENT_ARCHIVED")) text = "보관된 행사라 공지를 바꿀 수 없어요.";
+      else if (isApiError(error, "EVENT_ARCHIVED")) text = "보관한 행사라 공지를 바꿀 수 없어요.";
       setPinLine({ text, failed: true });
     } finally {
       setPinning(null);

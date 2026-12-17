@@ -324,7 +324,7 @@ function formTitle(error: unknown): string {
 }
 
 function formBody(error: unknown): string {
-  if (isApiError(error, "EVENT_ENDED")) return "종료된 행사에는 신청할 수 없어요.";
+  if (isApiError(error, "EVENT_ENDED")) return "종료한 행사에는 신청할 수 없어요.";
   if (isApiError(error, "FORM_CLOSED")) return closedCopy(error);
   if (isApiError(error, "FORM_NOT_FOUND") || isApiError(error, "RESOURCE_NOT_FOUND")) return "주소를 다시 확인해 주세요.";
   return "잠시 후 다시 시도해 주세요.";
@@ -342,20 +342,20 @@ function closedCopy(error: unknown): string {
 }
 
 function submitFailure(error: unknown, kakao: boolean): string {
-  if (isApiError(error, "EVENT_ENDED")) return "종료된 행사에는 신청할 수 없어요.";
+  if (isApiError(error, "EVENT_ENDED")) return "종료한 행사에는 신청할 수 없어요.";
   if (isApiError(error, "FORM_CLOSED")) return closedCopy(error);
   if (isApiError(error, "APPLICATION_VALIDATION_FAILED")) return "입력 내용을 확인해 주세요.";
   if (isApiError(error, "VALIDATION_FAILED")) return "생년월일을 다시 확인해 주세요.";
   if (isApiError(error, "APPLICATION_ALREADY_EXISTS")) {
     return kakao
-      ? "이미 낸 신청이 있어요. 운영진에게 말해 주세요."
-      : "이 이름과 전화번호로 이미 신청했어요. 처음 신청할 때 넣은 생년월일이 맞으면 신청이 고쳐져요. 카카오로 신청했다면 카카오로 들어가 주세요.";
+      ? "이미 낸 신청이 있어요. 운영진에게 문의해 주세요."
+      : "이 이름과 전화번호로 이미 신청했어요. 처음 신청할 때 넣은 생년월일과 같으면 이번 내용으로 수정해요. 카카오계정으로 신청했다면 카카오계정으로 들어가 주세요.";
   }
   if (isApiError(error, "EDITS_CLOSED")) return "이 이름과 전화번호로 이미 신청했어요. 지금은 신청을 고칠 수 없어요.";
   if (isApiError(error, "PARTICIPANT_LOGIN_LOCKED")) {
-    return `여러 번 틀려서 잠겼어요. ${lockWait(error.extensions.retryAfterSeconds)} 뒤에 다시 해 주세요.`;
+    return `여러 번 틀려서 잠시 들어올 수 없어요. ${lockWait(error.extensions.retryAfterSeconds)} 뒤에 다시 시도해 주세요.`;
   }
-  if (isApiError(error, "RATE_LIMITED")) return "요청이 너무 많아요. 잠시 후 다시 시도해 주세요.";
+  if (isApiError(error, "RATE_LIMITED")) return "잠시 후 다시 시도해 주세요.";
   if (isApiError(error, "FORM_NOT_FOUND") || isApiError(error, "RESOURCE_NOT_FOUND")) return "신청서를 찾을 수 없어요.";
   return "신청하지 못했어요. 잠시 후 다시 시도해 주세요.";
 }

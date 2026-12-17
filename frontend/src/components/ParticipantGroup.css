@@ -262,7 +262,7 @@
   color: var(--color-danger-fg);
 }
 
-/* 떠남: the member has left, so the row is quiet rather than a warning (#964). */
+/* 귀가: the member has left, so the row is quiet rather than a warning (#964). */
 .participant-group__arrived--departed {
   color: var(--color-text-tertiary);
 }

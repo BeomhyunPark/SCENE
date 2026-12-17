@@ -36,7 +36,7 @@ export function SignInReset({
   const [failure, setFailure] = useState<string | null>(null);
   const blocked =
     eventStatus === "ENDED" || eventStatus === "ARCHIVED"
-      ? "끝나거나 보관된 행사는 바꿀 수 없어요."
+      ? "끝나거나 보관한 행사는 바꿀 수 없어요."
       : !mayWrite
         ? "참가자 정보를 고칠 권한이 있는 운영자만 바꿀 수 있어요."
         : !participantId
@@ -67,7 +67,7 @@ export function SignInReset({
       <span className="operation-drawer__label">들어오기</span>
       {open ? (
         <div className="operation-drawer__alert">
-          <p>{sentenceLines("본인에게 들은 생년월일을 넣어요. 카카오 연결은 풀리고, 이 사람은 이름·전화번호·생년월일로 들어와요.")}</p>
+          <p>{sentenceLines("본인에게 확인한 생년월일을 넣어 주세요. 카카오 연결을 해제하고, 이름·전화번호·생년월일로 들어오게 해요.")}</p>
           <BirthDateField
             id={`sign-in-reset-${participantId}`}
             value={birthDate}
@@ -120,7 +120,7 @@ export function SignInReset({
 
 function saveFailure(error: unknown): string {
   if (isApiError(error, "FORBIDDEN")) return "바꿀 권한이 없어요.";
-  if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) return "끝나거나 보관된 행사는 바꿀 수 없어요.";
+  if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) return "끝나거나 보관한 행사는 바꿀 수 없어요.";
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "참가자를 찾을 수 없어요.";
   if (isApiError(error, "VALIDATION_FAILED")) return "생년월일을 다시 확인해 주세요.";
   return "저장하지 못했어요. 잠시 후 다시 시도해 주세요.";

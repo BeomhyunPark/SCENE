@@ -250,7 +250,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
     try {
       const before = publishing.notice ? await readBeforePublish(eventId) : null;
       const result = await publishSchedule(eventId, board.boardVersion, publishing.notify);
-      let text = result.result === "PUBLISHED" ? publishedText(result, publishing.notify, "공개했어요.") : "이미 공개된 내용과 같아요. 바뀐 것이 없어요.";
+      let text = result.result === "PUBLISHED" ? publishedText(result, publishing.notify, "공개했어요.") : "이미 공개한 내용과 같아요. 바뀐 것이 없어요.";
       if (publishing.notice && result.result === "PUBLISHED") {
         const outcome = await draftAfterPublish(eventId, before, result);
         if (outcome.kind === "draft") {
@@ -356,7 +356,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
             ? `공개하지 않은 변경 ${pendingCount}건 (${countsLine(pendingChanges.added, pendingChanges.changed, pendingChanges.removed)})`
             : firstPublish
               ? "공개하면 참가자 일정 탭에 보여요"
-              : "모두 공개됐어요"}
+              : "모두 공개했어요"}
         </span>
         {fetching ? <span className="event-groups__fetching">새로 읽는 중</span> : null}
       </p>
@@ -381,7 +381,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
       {outOfPeriod.length > 0 ? (
         <section className="event-schedule__outside" aria-label="행사 기간 밖 일정">
           <h3>행사 기간 밖 일정 {outOfPeriod.length}건</h3>
-          <p className="event-groups__muted">{sentenceLines("기간이 줄어 밖에 남은 일정이에요. 일차를 옮기거나 지워야 공개할 수 있어요.")}</p>
+          <p className="event-groups__muted">{sentenceLines("행사 기간이 줄면서 기간 밖에 남은 일정이에요. 일차를 옮기거나 지워야 공개할 수 있어요.")}</p>
           <ItemList items={outOfPeriod} board={board} eventHref={eventHref} editable={editable} />
         </section>
       ) : null}
@@ -499,7 +499,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
 
 /** Why a dragged block went back to where it was. */
 function moveFailure(error: unknown): string {
-  if (isApiError(error, "CONCURRENT_MODIFICATION")) return "그사이 다른 운영자가 이 일정을 고쳐 옮기지 않았어요. 바뀐 일정표를 보고 다시 옮겨 주세요.";
+  if (isApiError(error, "CONCURRENT_MODIFICATION")) return "그사이 다른 운영자가 이 일정을 고쳐서, 옮기지 않았어요. 바뀐 일정표를 확인하고 다시 옮겨 주세요.";
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "다른 운영자가 이 일정을 지웠어요. 저장하지 않았어요.";
   return commonFailure(error) ?? "일정을 옮기지 못했어요. 다시 시도해 주세요.";
 }
@@ -706,7 +706,7 @@ function PublishDialog({
         </p>
       ) : null}
       {first ? <p>처음 공개하면 참가자 일정 탭과 홈에 일정표가 보여요.</p> : null}
-      {nothing ? <p>{sentenceLines("공개된 내용과 같아요. 바뀐 것이 없어요.")}</p> : null}
+      {nothing ? <p>{sentenceLines("공개한 내용과 같아요. 바뀐 것이 없어요.")}</p> : null}
       <ChangeGroup title={`새 일정 ${added.length}건`} titles={added.map(itemLine)} />
       <ChangeGroup title={`바뀐 일정 ${changed.length}건`} titles={changed.map(itemLine)} />
       {removed > 0 ? <p>지운 일정 {removed}건은 참가자 화면에 "취소됨"으로 하루 동안 보여요.</p> : null}
@@ -729,7 +729,7 @@ export function NoticeChoice({ checked, onChange }: { checked: boolean; onChange
       <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
       <span>
         공지도 올리기
-        <span className="event-schedule__hint">{sentenceLines("공개한 뒤 바뀐 내용이 채워진 공지 쓰기가 열려요. 고친 뒤 발행해요.")}</span>
+        <span className="event-schedule__hint">{sentenceLines("공개하면 바뀐 내용을 담은 공지 초안을 열어요. 다듬어서 발행해 주세요.")}</span>
       </span>
     </label>
   );

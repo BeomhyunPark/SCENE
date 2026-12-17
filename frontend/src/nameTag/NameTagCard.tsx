@@ -185,7 +185,7 @@ function TimetableView({ element, data }: { element: TimetableElement; data: Tim
   if (columns.length === 0) {
     return (
       <div className="ntc-tt ntc-tt--empty" style={style}>
-        공개된 일정표가 없어요
+        공개한 일정표가 없어요
       </div>
     );
   }

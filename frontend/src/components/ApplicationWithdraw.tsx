@@ -113,8 +113,8 @@ export function WithdrawApplication({
                   편성에서도 다시 공개하지 않아도 바로 빠져요.
                 </li>
               ) : null}
-              {row.checkedInAt ? <li>도착 확인도 함께 취소돼요.</li> : null}
-              <li>참가자가 들어와 있던 화면은 끊기고, 다시 들어올 수 없어요.</li>
+              {row.checkedInAt ? <li>도착 확인도 함께 취소해요.</li> : null}
+              <li>참가자 화면 접속을 끊어요. 참가자는 다시 들어올 수 없어요.</li>
               <li>되돌리면 신청은 돌아오지만 조는 다시 정해야 해요.</li>
             </ul>
           </div>
@@ -272,7 +272,7 @@ export function WithdrawnList({
             <li>참가자는 카카오(또는 이름·전화번호·생년월일)로 다시 들어와요.</li>
             {asking.withdrawal.reapplyBlocked ? (
               <li className="withdraw__warn">
-                {sentenceLines("취소할 때 다시 신청을 막아서 카카오 연결과 생년월일이 지워졌어요. 되돌린 뒤 수정 서랍에서 생년월일로 들어오게 해 주세요.")}
+                {sentenceLines("취소할 때 다시 신청을 막으면서 카카오계정 연결과 생년월일을 지웠어요. 되돌린 뒤 수정 서랍에서 생년월일로 들어오게 해 주세요.")}
               </li>
             ) : null}
           </ul>
@@ -291,7 +291,7 @@ function restoredMessage(name: string, result: RestoreResult): string {
 
 function withdrawFailure(error: unknown): string {
   if (isApiError(error, "FORBIDDEN")) return "신청을 취소할 권한이 없어요.";
-  if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) return "끝나거나 보관된 행사는 참가 상태를 바꿀 수 없어요.";
+  if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) return "끝나거나 보관한 행사는 참가 상태를 바꿀 수 없어요.";
   if (isApiError(error, "CONCURRENT_MODIFICATION")) return "그 사이 참가자가 신청을 고쳤어요. 표를 다시 불러왔으니 확인한 뒤 다시 취소해 주세요.";
   if (isApiError(error, "VALIDATION_FAILED")) return `취소 사유는 ${WITHDRAW_REASON_MAX}자까지 쓸 수 있어요.`;
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "신청을 찾을 수 없어요.";
@@ -300,7 +300,7 @@ function withdrawFailure(error: unknown): string {
 
 function restoreFailure(error: unknown): string {
   if (isApiError(error, "FORBIDDEN")) return "신청을 되돌릴 권한이 없어요.";
-  if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) return "끝나거나 보관된 행사는 참가 상태를 바꿀 수 없어요.";
+  if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) return "끝나거나 보관한 행사는 참가 상태를 바꿀 수 없어요.";
   if (isApiError(error, "CONCURRENT_MODIFICATION", "CONFLICT")) return "그 사이 신청이 바뀌었어요. 목록을 다시 불러왔으니 확인해 주세요.";
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "신청을 찾을 수 없어요.";
   return "되돌리지 못했어요. 잠시 후 다시 시도해 주세요.";

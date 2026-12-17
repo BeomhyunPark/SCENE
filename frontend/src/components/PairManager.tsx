@@ -74,14 +74,14 @@ export function PairManager({
         await onAdd(pair);
         setPicked([]);
         setQuery("");
-        return "짝을 더했어요.";
+        return "짝을 추가했어요.";
       },
       (error) =>
         isApiError(error, "CONFLICT")
           ? "이미 있는 짝이에요."
           : isApiError(error, "RESOURCE_NOT_FOUND")
             ? "신청을 취소한 사람이 있어요."
-            : "더하지 못했어요.",
+            : "추가하지 못했어요.",
     );
   }
 

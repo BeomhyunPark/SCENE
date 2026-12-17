@@ -146,7 +146,7 @@ class FamilyCheckInHttpIT {
       assertThat(member.get("checkedInAt").isNull()).isFalse();
     }
 
-    // 떠남: the same value, one 데려간 사람 for both.
+    // 귀가: the same value, one 데려간 사람 for both.
     JsonNode left =
         json.readTree(ok(w.send("/departures/batch", withPickup(qr(code), "\"  엄마 \""), "d-1")));
     for (JsonNode item : left.get("items")) {

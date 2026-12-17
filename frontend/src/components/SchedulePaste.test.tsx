@@ -84,7 +84,7 @@ describe("일정표 붙여넣기 (DEC-104)", () => {
     expect(await screen.findByRole("button", { name: "작업본에 추가 3건" })).toBeEnabled();
 
     fireEvent.click(screen.getByRole("button", { name: "작업본에 추가 3건" }));
-    expect(await screen.findByText("일정 3건을 작업본에 더했어요. 공개해야 참가자에게 보여요.", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("일정 3건을 작업본에 추가했어요. 공개해야 참가자에게 보여요.", {}, WAIT)).toBeInTheDocument();
     const after = board();
     expect(after.items.map((item) => item.title).sort()).toEqual(["개회예배", "오전 강의", "저녁", "해산"]);
     expect(after.publication.lastPublishedAt).toBeNull();

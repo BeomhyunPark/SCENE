@@ -23,15 +23,15 @@ export function roomStateNote(data: ParticipantRooms): string | null {
     case "BEFORE_CHECK_IN":
       return BEFORE_CHECK_IN_ROOM;
     case "NOT_ELIGIBLE":
-      return "신청이 접수된 참가자에게 숙소가 보여요.";
+      return "신청 접수를 마친 참가자에게만 숙소를 보여 드려요.";
     case "NOT_PUBLISHED":
       return "숙소가 정해지면 여기에 보여요.";
     case "UNASSIGNED":
-      return data.notLodging ? "숙박하지 않는 것으로 신청했어요. 배정된 방이 없어요." : "숙소를 정하고 있어요. 방이 정해지면 여기에 보여요.";
+      return data.notLodging ? "숙박하지 않는다고 신청하셔서 배정한 방이 없어요." : "숙소를 정하고 있어요. 방이 정해지면 여기에 보여요.";
     case "ASSIGNED":
       return null;
   }
 }
 
 /** A room left from before the person changed the application to not stay overnight (DEC-085 Follow-up 결정 대기 7). */
-export const NOT_LODGING_ASSIGNED = "숙박하지 않는 것으로 신청했지만 방이 배정되어 있어요. 궁금하면 운영진에게 물어봐 주세요.";
+export const NOT_LODGING_ASSIGNED = "숙박하지 않는다고 신청했지만 방을 배정받았어요. 궁금한 점은 운영진에게 문의해 주세요.";

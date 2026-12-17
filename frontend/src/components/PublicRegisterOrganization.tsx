@@ -190,6 +190,6 @@ function RegisterForm() {
 function createError(error: unknown): string | null {
   if (!error) return null;
   if (isApiError(error, "CONFLICT")) return "이미 들어간 조직이 있어 새로 만들 수 없어요.";
-  if (isApiError(error, "EMAIL_NOT_VERIFIED")) return "Google에서 확인된 이메일로 다시 로그인해 주세요.";
+  if (isApiError(error, "EMAIL_NOT_VERIFIED")) return "Google에서 인증한 이메일로 다시 로그인해 주세요.";
   return "만들지 못했어요. 다시 시도해 주세요.";
 }

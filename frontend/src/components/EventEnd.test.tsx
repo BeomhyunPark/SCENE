@@ -69,7 +69,7 @@ describe("event end", () => {
     fireEvent.click(await screen.findByRole("button", { name: "행사 종료" }, { timeout: 4000 }));
     expect(await screen.findByRole("heading", { name: "행사를 종료할까요?" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "행사 종료" }));
-    expect(await screen.findByRole("heading", { name: "행사가 종료됐어요" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "종료한 행사예요" })).toBeInTheDocument();
     expect(posted).toEqual([{ expectedLifecycleVersion: 3 }]);
     expect(JSON.stringify(posted)).not.toContain("override");
   });
@@ -109,10 +109,10 @@ describe("event end", () => {
     await openApp(`/events/${EVENT}/end`, { from: "settings" });
     fireEvent.click(await screen.findByRole("button", { name: "행사 종료" }, { timeout: 4000 }));
     expect(await screen.findByRole("heading", { name: "끝내지 않은 업무가 있어요" })).toBeInTheDocument();
-    expect(screen.getByText(/열린 업무 2건/)).toBeInTheDocument();
+    expect(screen.getByText(/진행 중인 업무 2건/)).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "그래도 종료" }));
-    expect(await screen.findByRole("heading", { name: "행사가 종료됐어요" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "종료한 행사예요" })).toBeInTheDocument();
     expect(posted[1]).toEqual({ expectedLifecycleVersion: 4, acknowledgeWarnings: true });
   });
 
@@ -134,7 +134,7 @@ describe("event end", () => {
     );
     await openApp(`/events/${EVENT}/end`, { from: "settings" });
     fireEvent.click(await screen.findByRole("button", { name: "행사 종료" }, { timeout: 4000 }));
-    expect(await screen.findByRole("heading", { name: "다른 변경이 먼저 반영됐어요" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "다른 사람이 먼저 바꿨어요" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "다시 불러오기" })).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
@@ -203,6 +203,6 @@ describe("event end", () => {
   it("sends an already ended address to the ended home", async () => {
     server.use(http.get("/api/v1/operator/events/:eventId", () => HttpResponse.json(eventBody("ENDED", 2))));
     await openApp(`/events/${EVENT}/end`);
-    expect(await screen.findByRole("heading", { name: "행사가 종료됐어요" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "종료한 행사예요" }, { timeout: 4000 })).toBeInTheDocument();
   });
 });

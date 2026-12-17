@@ -120,7 +120,7 @@ describe("자동 편성 window (DEC-126)", () => {
     fireEvent.click(within(together).getByRole("checkbox", { name: "96 박서준 고르기" }));
     fireEvent.click(within(together).getByRole("checkbox", { name: "97 윤가은 고르기" }));
     fireEvent.click(within(together).getByRole("button", { name: "짝 더하기" }));
-    expect(await within(together).findByText("짝을 더했어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await within(together).findByText("짝을 추가했어요.", {}, WAIT)).toBeInTheDocument();
     expect(await within(together).findByText("1쌍", {}, WAIT)).toBeInTheDocument();
     expect(togetherPairs(EVENT)).toHaveLength(1);
 

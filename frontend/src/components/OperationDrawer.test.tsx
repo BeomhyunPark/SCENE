@@ -97,7 +97,7 @@ describe("현재 운영 정보 수정 drawer (#337)", () => {
 
     const drawer = await openDrawer("김하나");
     fireEvent.click(within(drawer).getByRole("button", { name: "생년월일로 들어오게 하기" }));
-    expect(within(drawer).getByText(/카카오 연결은 풀리고/)).toBeInTheDocument();
+    expect(within(drawer).getByText(/카카오 연결을 해제하고/)).toBeInTheDocument();
     fireEvent.change(within(drawer).getByLabelText("생년월일"), { target: { value: "1999-13-01" } });
     fireEvent.click(within(drawer).getByRole("button", { name: "생년월일 저장" }));
     expect(within(drawer).getByText("생년월일을 다시 확인해 주세요.")).toBeInTheDocument();
@@ -122,7 +122,7 @@ describe("현재 운영 정보 수정 drawer (#337)", () => {
     openApp(`/events/${EVENT}/participants`);
 
     const drawer = await openDrawer("김하나");
-    expect(within(drawer).getByText(/참가자가 제출한 원본 응답은 바뀌지 않아요/)).toBeInTheDocument();
+    expect(within(drawer).getByText(/참가자가 응답한 내용은 바뀌지 않아요/)).toBeInTheDocument();
     expect(within(drawer).getByText(/신청 당시 값/)).toBeInTheDocument();
     expect(within(drawer).getByText(/아직 여기서 바꿀 수 없어요/)).toBeInTheDocument();
     const save = within(drawer).getByRole("button", { name: "변경 저장" });
@@ -134,7 +134,7 @@ describe("현재 운영 정보 수정 drawer (#337)", () => {
 
     // A memo alone has no confirmation: it does not change what participants see or any count.
     expect(await within(drawer).findByText("저장했어요.", {}, WAIT)).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "현재 운영 정보를 변경할까요?" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "운영 정보를 바꿀까요?" })).not.toBeInTheDocument();
     expect(operationOf(first.applicationId)).toMatchObject({ memo: "토 저녁 외출", version: 1 });
     expect(within(drawer).getByText(/마지막 저장 .* · Local owner/)).toBeInTheDocument();
     expect(operatorRequests.some((request) => request.method === "PUT" && request.url.endsWith("/operation"))).toBe(true);
@@ -213,7 +213,7 @@ describe("현재 운영 정보 수정 drawer (#337)", () => {
     openApp(`/events/${EVENT}/participants`);
     const drawer = await openDrawer("김하나");
     expect(within(drawer).getByLabelText("운영 메모")).toBeDisabled();
-    expect(within(drawer).getAllByText(/끝나거나 보관된 행사는 운영 정보를 바꿀 수 없어요/)).toHaveLength(1);
+    expect(within(drawer).getAllByText(/끝나거나 보관한 행사는 운영 정보를 바꿀 수 없어요/)).toHaveLength(1);
     expect(within(drawer).getByLabelText("조 배정")).toBeDisabled();
   });
 
@@ -229,11 +229,11 @@ describe("현재 운영 정보 수정 drawer (#337)", () => {
     const select = within(drawer).getByLabelText("조 배정");
     await findOptionLabel(select, "2조", WAIT);
     expect(selectValue(select)).toBe(one);
-    expect(within(drawer).getByText(/공개해야 보여요/)).toBeInTheDocument();
+    expect(within(drawer).getByText(/공개해야 참가자에게 보여요/)).toBeInTheDocument();
     chooseOption(select, two);
     fireEvent.click(within(drawer).getByRole("button", { name: "변경 저장" }));
 
-    const confirm = await screen.findByRole("dialog", { name: "현재 운영 정보를 변경할까요?" });
+    const confirm = await screen.findByRole("dialog", { name: "운영 정보를 바꿀까요?" });
     expect(within(confirm).getByText(/조 배정: 1조 → 2조/)).toBeInTheDocument();
     expect(within(confirm).queryByText("운영 메모")).not.toBeInTheDocument();
     fireEvent.click(within(confirm).getByRole("button", { name: "저장" }));
@@ -256,7 +256,7 @@ describe("현재 운영 정보 수정 drawer (#337)", () => {
     chooseOption(select, two);
     fireEvent.click(within(drawer).getByRole("button", { name: "변경 저장" }));
 
-    const confirm = await screen.findByRole("dialog", { name: "현재 운영 정보를 변경할까요?" });
+    const confirm = await screen.findByRole("dialog", { name: "운영 정보를 바꿀까요?" });
     expect(within(confirm).getByText(/조 배정: 1조 → 2조.*새 조의 맨 뒤에 들어가요/)).toBeInTheDocument();
     expect(within(confirm).getByText(/1조 조장 표시가 풀려요/)).toBeInTheDocument();
     fireEvent.click(within(confirm).getByRole("button", { name: "저장" }));
@@ -276,7 +276,7 @@ describe("현재 운영 정보 수정 drawer (#337)", () => {
     moveAsOtherOperator(EVENT, first.participantId, one);
     chooseOption(select, two);
     fireEvent.click(within(drawer).getByRole("button", { name: "변경 저장" }));
-    fireEvent.click(within(await screen.findByRole("dialog", { name: "현재 운영 정보를 변경할까요?" })).getByRole("button", { name: "저장" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "운영 정보를 바꿀까요?" })).getByRole("button", { name: "저장" }));
 
     expect(await within(drawer).findByText(/다른 운영자가 이 사람의 조를 먼저 바꿨어요/, {}, WAIT)).toBeInTheDocument();
     expect(workingGroupOf(EVENT, first.participantId)?.groupId).toBe(one);
@@ -417,7 +417,7 @@ describe("신청 취소와 되돌리기 (DEC-084, #421)", () => {
     await waitFor(() => expect(within(drawer).getByRole("button", { name: "신청 취소" })).toBeEnabled(), WAIT);
     fireEvent.click(within(drawer).getByRole("button", { name: "신청 취소" }));
     const confirm = await screen.findByRole("dialog", { name: "김하나님의 신청을 취소할까요?" });
-    expect(within(confirm).getByText("도착 확인도 함께 취소돼요.")).toBeInTheDocument();
+    expect(within(confirm).getByText("도착 확인도 함께 취소해요.")).toBeInTheDocument();
     fireEvent.click(within(confirm).getByRole("button", { name: "신청 취소하기" }));
 
     expect(await screen.findByText(/김하나님의 신청을 취소했어요/, {}, WAIT)).toBeInTheDocument();
@@ -432,8 +432,8 @@ describe("신청 취소와 되돌리기 (DEC-084, #421)", () => {
     openApp(`/events/${EVENT}/participants`);
     const drawer = await openDrawer("김하나");
     expect(within(drawer).getByRole("button", { name: "신청 취소" })).toBeDisabled();
-    expect(within(drawer).getAllByText(/끝나거나 보관된 행사는/)).toHaveLength(1);
-    expect(within(drawer).getByText(/끝나거나 보관된 행사는 운영 정보를 바꿀 수 없어요/)).toBeInTheDocument();
+    expect(within(drawer).getAllByText(/끝나거나 보관한 행사는/)).toHaveLength(1);
+    expect(within(drawer).getByText(/끝나거나 보관한 행사는 운영 정보를 바꿀 수 없어요/)).toBeInTheDocument();
     expect(within(drawer).getByRole("button", { name: "생년월일로 들어오게 하기" })).toBeDisabled();
     expect(within(drawer).getByLabelText("운영 메모")).toBeDisabled();
   });

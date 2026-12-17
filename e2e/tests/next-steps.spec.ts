@@ -71,7 +71,7 @@ test("준비 업무만 켠 새 행사를 홈의 지금 할 일만 눌러 회고�
   });
 
   await test.step("3. 일정: 공개 전 일정표로 가서 공개한다", async () => {
-    await press(page, eventId, /일정표에 공개 전 변경이 \d+개 있어요/, "일정표");
+    await press(page, eventId, /일정표에 공개하지 않은 변경이 \d+개 있어요/, "일정표");
     await expect(page.getByRole("heading", { level: 1, name: "일정표" })).toBeVisible();
     const board = await api<{ boardVersion: number }>(operator.request, "GET", `${ev}/schedule`);
     await api(operator.request, "POST", `${ev}/schedule/publish`, { expectedBoardVersion: board.boardVersion, notify: false });

@@ -115,7 +115,7 @@ class AttendanceRangeHttpIT {
     assertThat(keys(form)).doesNotContain("LODGING", "ARRIVAL_AT", "DEPARTURE_AT");
     // MEALS asks worship-only attendees which services they come to; meals are hidden.
     JsonNode meals = field(form, "MEALS");
-    assertThat(meals.get("label").asString()).isEqualTo("참석할 집회를 선택해주세요");
+    assertThat(meals.get("label").asString()).isEqualTo("참석할 집회를 선택해 주세요");
     assertThat(visibleOptionIds(meals)).containsExactly("opt_d1_worship", "opt_d2_worship");
     assertThat(meals.get("showWhen").get("optionIds")).hasToString("[\"opt_worship\"]");
 
@@ -130,7 +130,7 @@ class AttendanceRangeHttpIT {
     assertThat(perSlot.get("description").asString())
         .isEqualTo(
             "참석하는 일정에 포함되는 식사와 프로그램을 모두 선택해 주세요."
-                + " ※ 식사는 실제 식사 여부와 관계없이 참석 일정에 포함된 경우 신청 인원에 반영됩니다.");
+                + " ※ 식사는 실제로 드시지 않아도 참석 일정에 들어 있으면 신청 인원에 포함해요.");
     JsonNode back = putSetup(event, formId, setup("RANGE"));
     assertThat(field(back, "ARRIVAL_SLOT").get("hidden").booleanValue()).isFalse();
   }

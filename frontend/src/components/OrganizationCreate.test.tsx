@@ -115,7 +115,7 @@ describe("organization registration (DEC-097, #584)", () => {
     fill(SAEBIT);
     fireEvent.click(screen.getByRole("button", { name: "교회·단체 만들기" }));
     fireEvent.click(screen.getByRole("button", { name: "권한이 있어요, 만들기" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Google에서 확인된 이메일로 다시 로그인해 주세요.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Google에서 인증한 이메일로 다시 로그인해 주세요.");
   });
 
   it("offers registration from the empty event screen", async () => {

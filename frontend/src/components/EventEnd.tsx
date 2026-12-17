@@ -122,7 +122,7 @@ function EndBody({
   if (failed === "conflict") {
     return shell(
       <>
-        <h2 className="event-flow__title">다른 변경이 먼저 반영됐어요</h2>
+        <h2 className="event-flow__title">다른 사람이 먼저 바꿨어요</h2>
         <p className="event-flow__body">행사를 다시 불러온 뒤 종료해 주세요.</p>
         <Button
           type="button"
@@ -148,8 +148,8 @@ function EndBody({
       <p className="event-flow__body">
         {sentenceLines(
           warning === null
-            ? "종료하면 이 행사는 종료 상태가 돼요."
-            : `열린 업무 ${warning}건이 남아 있어요. 종료해도 그 업무는 지워지지 않아요.`,
+            ? "이 행사를 종료 상태로 바꿔요."
+            : `진행 중인 업무 ${warning}건이 남아 있어요. 종료해도 그 업무는 지워지지 않아요.`,
         )}
       </p>
       {beforeEnd ? <p className="event-flow__body">아직 행사 기간이 끝나지 않았어요.</p> : null}

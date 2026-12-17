@@ -73,7 +73,7 @@ public final class SurveyQuestions {
     out.add(
         question(
             id(eventId, "again"),
-            "다음에도 참여할까요?",
+            "다음에도 참여하고 싶으신가요?",
             3,
             AnswerType.YES_NO,
             true,

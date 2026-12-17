@@ -118,7 +118,7 @@ describe("participant apply", () => {
 
     // The submit response opened the session, so the participant page is already signed in.
     fireEvent.click(screen.getByRole("link", { name: "내 신청 보기" }));
-    expect(await screen.findByText("김님, 참가 신청이 됐어요.")).toBeInTheDocument();
+    expect(await screen.findByText("김님, 참가 신청을 마쳤어요.")).toBeInTheDocument();
   });
 
   it("submits as the Kakao account after Kakao, and sends back to Kakao when the check ran out", async () => {
@@ -421,7 +421,7 @@ describe("participant apply", () => {
     fireEvent.change(screen.getByLabelText("전화번호"), { target: { value: "010-1234-5678" } });
     fireEvent.change(screen.getByLabelText("생년월일"), { target: { value: "2005-03-15" } });
     fireEvent.click(screen.getByRole("button", { name: "들어가기" }));
-    expect(await screen.findByText("김님, 참가 신청이 됐어요.")).toBeInTheDocument();
+    expect(await screen.findByText("김님, 참가 신청을 마쳤어요.")).toBeInTheDocument();
     expect(posted).toEqual([{ name: "김", phone: "010-1234-5678", birthDate: BIRTH }]);
     fireEvent.click(screen.getByRole("link", { name: "내 정보" }));
     fireEvent.click(await screen.findByRole("button", { name: "로그아웃" }));
@@ -450,7 +450,7 @@ describe("participant apply", () => {
     fireEvent.click(screen.getByRole("button", { name: "들어가기" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("이름, 전화번호, 생년월일을 다시 확인해 주세요.");
     fireEvent.click(screen.getByRole("button", { name: "들어가기" }));
-    expect(await screen.findByText(/10분 뒤에 다시 해 주세요/)).toBeInTheDocument();
+    expect(await screen.findByText(/10분 뒤에 다시 시도해 주세요/)).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 
@@ -568,7 +568,7 @@ describe("participant apply", () => {
     it("takes someone already in this event to their home, even while applications are open", async () => {
       server.use(entry(FORM), http.get("/api/v1/participant/me", () => signedIn()), ...participantCardHandlers());
       await openApp(`/e/${CODE}`);
-      expect(await screen.findByText("김님, 참가 신청이 됐어요.")).toBeInTheDocument();
+      expect(await screen.findByText("김님, 참가 신청을 마쳤어요.")).toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "참가 신청" })).not.toBeInTheDocument();
     });
 

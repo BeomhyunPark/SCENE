@@ -465,6 +465,6 @@ describe("my tasks (#1139)", () => {
   it("says so briefly when I hold no open task", async () => {
     await login({ userId: localUsers[2].userId });
     renderTasks("?scope=mine");
-    expect(await screen.findByText("맡은 열린 업무가 없어요.", undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByText("맡은 업무 중 진행 중인 것이 없어요.", undefined, { timeout: 4000 })).toBeInTheDocument();
   });
 });

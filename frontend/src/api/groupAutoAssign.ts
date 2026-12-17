@@ -80,8 +80,8 @@ export function autoAssignMessage(result: AutoAssignResult): string {
   const count = result.placed.toLocaleString("ko-KR");
   const line =
     result.method === "RULE"
-      ? `${count}명을 기본 규칙으로 나눴어요. 고친 뒤 공개해 주세요.`
-      : `${count}명을 조에 나눴어요. 고친 뒤 공개해 주세요.`;
+      ? `${count}명을 기본 규칙으로 나눴어요. 확인한 뒤 공개해 주세요.`
+      : `${count}명을 조에 나눴어요. 확인한 뒤 공개해 주세요.`;
   return [line, ...pairs].join(" ");
 }
 

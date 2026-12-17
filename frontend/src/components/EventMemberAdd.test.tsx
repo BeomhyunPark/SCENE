@@ -152,7 +152,7 @@ describe("event owner adds organization members (#363)", () => {
     setLifecycle(EVENT, "ARCHIVED", 3);
     fireEvent.click(within(section).getByRole("button", { name: "운영 멤버로 추가" }));
 
-    expect(await within(section).findByRole("alert")).toHaveTextContent("보관된 행사에는 운영 멤버를 추가할 수 없어요.");
+    expect(await within(section).findByRole("alert")).toHaveTextContent("보관한 행사에는 운영 멤버를 추가할 수 없어요.");
   });
 
   it("does not offer the add on an archived event", async () => {
@@ -163,7 +163,7 @@ describe("event owner adds organization members (#363)", () => {
     const operators = await screen.findByRole("region", { name: "운영 멤버" });
     expect(
       await within(operators).findByText(
-        "보관된 행사에는 운영 멤버를 추가할 수 없어요. 역할은 바꿀 수 없고 멤버 빼기는 할 수 있어요.",
+        "보관한 행사에는 운영 멤버를 추가할 수 없어요. 역할은 바꿀 수 없고, 멤버를 빼는 것만 할 수 있어요.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "멤버 추가" })).not.toBeInTheDocument();

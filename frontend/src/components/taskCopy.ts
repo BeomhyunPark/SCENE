@@ -10,7 +10,7 @@ export function taskStatusLabel(status: TaskStatus): string {
 
 export function blockedCopy(reason: BlockedReason): string | null {
   if (reason === "FORBIDDEN") return "이 업무를 바꿀 권한이 없어요.";
-  if (reason === "EVENT_ARCHIVED") return "보관된 행사는 바꿀 수 없어요.";
+  if (reason === "EVENT_ARCHIVED") return "보관한 행사는 바꿀 수 없어요.";
   if (reason === "TASK_CANCELLED") return "취소된 업무예요.";
   if (reason === "TASK_DONE") return "끝난 업무예요. 다시 진행으로 돌리면 바꿀 수 있어요.";
   if (reason === "CHECKLIST_INCOMPLETE") return "체크 항목을 모두 확인해야 완료할 수 있어요.";
@@ -25,11 +25,11 @@ export const taskFieldCopy: Record<string, string> = {
   reason: "사유를 확인해 주세요.",
   description: "내용을 확인해 주세요. 2,000자까지 적을 수 있어요.",
   startDate: "시작일을 확인해 주세요.",
-  dueDate: "마감일을 확인해 주세요. 시작일이 있으면 마감일도 있어야 하고, 시작일과 같거나 뒤여야 해요.",
+  dueDate: "마감일을 확인해 주세요. 시작일을 정했다면 마감일도 정해야 하고, 마감일은 시작일 이후여야 해요.",
   startTime: "시작 시각을 확인해 주세요.",
   label: "항목 이름을 확인해 주세요. 200자까지 적을 수 있어요.",
   checklist: "체크리스트는 20개까지 넣을 수 있어요.",
-  dueTime: "마감 시각을 확인해 주세요. 같은 날이면 시작 시각과 같거나 뒤여야 해요.",
+  dueTime: "마감 시각을 확인해 주세요. 같은 날이면 시작 시각 이후여야 해요.",
 };
 
 /** 시각 칸의 선택지 (#833): 10분 단위. 시각이 없는 업무는 종일 체크로 정한다. */

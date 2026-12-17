@@ -2,14 +2,14 @@ import type { RosterItem } from "../api/checkIns";
 import { formatPublishedAt } from "./eventFormat";
 
 /**
- * "떠남 1월 16일 13:05 · Local staff" (#964) while a departure is recorded, else null. With 데려간 사람
- * (#1229) it comes first: "떠남 · 엄마 · 1월 16일 13:05 · Local staff".
+ * "귀가 1월 16일 13:05 · Local staff" (#964) while a departure is recorded, else null. With 데려간 사람
+ * (#1229) it comes first: "귀가 · 엄마 · 1월 16일 13:05 · Local staff".
  */
 export function departureRecord(item: RosterItem): string | null {
   const when = departureWhen(item);
   if (when === null) return null;
   const pickup = item.departure?.pickedUpBy;
-  return pickup ? `떠남 · ${pickup} · ${when}` : `떠남 ${when}`;
+  return pickup ? `귀가 · ${pickup} · ${when}` : `귀가 ${when}`;
 }
 
 /** "1월 16일 13:05 · Local staff · QR": when and by whom the departure was recorded; null without one. */

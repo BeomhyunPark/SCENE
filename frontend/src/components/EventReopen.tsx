@@ -98,7 +98,7 @@ function ReopenBody({
     return shell(
       <>
         <h2 className="event-flow__title">지금은 다시 열 수 없어요</h2>
-        <p className="event-flow__body">종료된 행사만 다시 열 수 있어요.</p>
+        <p className="event-flow__body">종료한 행사만 다시 열 수 있어요.</p>
       </>,
       back,
     );
@@ -106,7 +106,7 @@ function ReopenBody({
   if (failed === "conflict") {
     return shell(
       <>
-        <h2 className="event-flow__title">다른 변경이 먼저 반영됐어요</h2>
+        <h2 className="event-flow__title">다른 사람이 먼저 바꿨어요</h2>
         <p className="event-flow__body">행사를 다시 불러온 뒤 다시 열어 주세요.</p>
         <Button
           type="button"
@@ -127,7 +127,7 @@ function ReopenBody({
     <>
       <h2 className="event-flow__title">행사를 다시 열까요?</h2>
       <p className="event-flow__body">
-        {sentenceLines("다시 열면 체크인·조·일정을 다시 고칠 수 있어요. 행사 첫날 전이면 준비 중으로 돌아가요. 신청 받기는 켜지 않아요.")}
+        {sentenceLines("다시 열면 체크인·조·일정을 다시 고칠 수 있어요. 행사 첫날 전이면 준비 중으로 돌아가요. 신청은 자동으로 다시 열지 않아요.")}
       </p>
       <label className="event-flow__body" htmlFor="reopen-reason">
         다시 여는 이유

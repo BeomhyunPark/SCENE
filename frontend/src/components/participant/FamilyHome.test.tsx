@@ -98,7 +98,7 @@ describe("a guardian's children together (DEC-130 §5)", () => {
     const first = await screen.findByRole("region", { name: "김첫째" });
     const second = screen.getByRole("region", { name: "김둘째" });
     expect(screen.getAllByRole("heading", { name: "행사" })).toHaveLength(1);
-    expect(screen.getByText("김첫째, 김둘째님, 참가 신청이 됐어요.")).toBeInTheDocument();
+    expect(screen.getByText("김첫째, 김둘째님, 참가 신청을 마쳤어요.")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { name: "최신 공지" })).toHaveLength(1);
     expect(await within(first).findByText("1조")).toBeInTheDocument();
     expect(await within(second).findByText("2조")).toBeInTheDocument();

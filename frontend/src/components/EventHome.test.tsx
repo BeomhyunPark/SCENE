@@ -107,7 +107,7 @@ describe("event home dashboard", () => {
     const next = await screen.findByRole("region", { name: "지금 할 일" }, WAIT);
     expect(within(next).getByText("운영진 회고를 남기세요")).toBeInTheDocument();
     expect(within(next).getByRole("button", { name: "회고" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "행사가 종료됐어요" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "종료한 행사예요" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "회고" })).toHaveLength(1);
     expect(screen.queryByText("회고를 남길 수 있어요.")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "준비 업무" })).not.toBeInTheDocument();

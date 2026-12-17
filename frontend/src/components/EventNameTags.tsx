@@ -136,7 +136,7 @@ function Workspace({
       setAiNote(false);
     } catch (error) {
       if (isApiError(error, "CONCURRENT_MODIFICATION")) setSave({ kind: "conflict" });
-      else if (isApiError(error, "EVENT_ARCHIVED")) setSave({ kind: "failed", text: "보관된 행사라 저장할 수 없어요." });
+      else if (isApiError(error, "EVENT_ARCHIVED")) setSave({ kind: "failed", text: "보관한 행사라 저장할 수 없어요." });
       else if (isApiError(error, "VALIDATION_FAILED")) setSave({ kind: "failed", text: "저장할 수 없는 값이 있어요. 변수와 이미지 크기를 확인해 주세요." });
       else setSave({ kind: "failed", text: "저장하지 못했어요." });
     }
@@ -344,7 +344,7 @@ function PrintView({
           인쇄
         </Button>
       </div>
-      {duplex === "both" ? <p className="name-tags__muted ntp-no-print">양면 인쇄는 긴 쪽 넘김으로 하세요.</p> : null}
+      {duplex === "both" ? <p className="name-tags__muted ntp-no-print">양면 인쇄는 '긴 쪽 넘김'으로 설정해 주세요.</p> : null}
       {shown.length === 0 ? <p className="name-tags__muted ntp-no-print">인쇄할 참가자가 없어요.</p> : null}
       <NameTagPrintSheets template={template} tags={shown} duplex={duplex === "both"} timetable={timetable} cutGuides={guides} />
     </div>

@@ -212,7 +212,7 @@ describe("신청 집계 screen", () => {
       `/events/${RETREAT}/participants/setup`,
     );
     const overview = await card("신청");
-    expect(overview.getByText("참석 방식을 묻지 않아 모두 전체 참석으로 셌어요.")).toBeInTheDocument();
+    expect(overview.getByText("참석 방식을 묻지 않아 모두 전체 참석으로 집계했어요.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "식수·집회" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "차량" })).not.toBeInTheDocument();
   });

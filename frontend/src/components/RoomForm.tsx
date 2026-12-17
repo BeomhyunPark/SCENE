@@ -136,7 +136,7 @@ export function AddRooms({
   function submitMany(event: FormEvent) {
     event.preventDefault();
     if (names.length === 0) {
-      setError("번호는 0 이상, 끝 번호가 시작 번호보다 크거나 같게, 한 번에 100개까지 써 주세요.");
+      setError("번호는 0 이상으로, 끝 번호는 시작 번호 이상으로 적어 주세요. 한 번에 100개까지 만들 수 있어요.");
       return;
     }
     if (names.some((name) => [...name].length > ROOM_NAME_MAX)) {
@@ -249,7 +249,7 @@ function readRoomFields(name: string, locationNote: string, capacity: string, ge
   let size: number | null = null;
   if (capacity.trim().length > 0) {
     size = Number(capacity.trim());
-    if (!Number.isInteger(size) || size < 1 || size > ROOM_CAPACITY_MAX) return `정원은 1–${ROOM_CAPACITY_MAX} 사이 숫자로 써 주세요. 비우면 정원 없음이에요.`;
+    if (!Number.isInteger(size) || size < 1 || size > ROOM_CAPACITY_MAX) return `정원은 1–${ROOM_CAPACITY_MAX} 사이 숫자로 써 주세요. 비워 두면 정원을 두지 않아요.`;
   }
   return { name: trimmed, locationNote: note.length > 0 ? note : null, capacity: size, genderOptionId: gender || null };
 }

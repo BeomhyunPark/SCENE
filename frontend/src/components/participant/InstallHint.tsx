@@ -17,7 +17,7 @@ export function InstallHint() {
     <div className="participant-install">
       <div className="participant-install__row">
         <p className="participant-install__text">
-          {kind === "desktop" ? "SCENE을 앱으로 설치할 수 있어요." : "홈 화면에 추가하면 바로 들어와요."}
+          {kind === "desktop" ? "SCENE을 앱으로 설치할 수 있어요." : "홈 화면에 추가하면 바로 들어올 수 있어요."}
         </p>
         {kind === "desktop" || kind === "prompt" ? (
           <Button variant="primary" size={32} onClick={() => void promptInstall()}>

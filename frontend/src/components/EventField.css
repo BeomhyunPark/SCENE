@@ -611,7 +611,7 @@ button.event-field__row-main {
   resize: vertical;
 }
 
-/* 데려간 사람 (#1229): the 떠남 dialog and the 떠남 QR scan on 성경학교·캠프. Same field as the cancel reason. */
+/* 데려간 사람 (#1229): the 귀가 dialog and the 귀가 QR scan on 성경학교·캠프. Same field as the cancel reason. */
 .event-field__pickup {
   display: flex;
   flex-direction: column;
@@ -1018,7 +1018,7 @@ button.event-field__row-main {
 }
 
 
-/* 떠남 (#964, DEC-117): left the event, so quieter than 도착; 떠날 예정 is a dashed outline, not late. */
+/* 귀가 (#964, DEC-117): left the event, so quieter than 도착; 귀가 예정 is a dashed outline, not late. */
 .event-field__badge--departed {
   background: var(--color-bg-subtle);
   color: var(--color-text-secondary);
@@ -1030,7 +1030,7 @@ button.event-field__row-main {
   color: var(--color-text-primary);
 }
 
-/* 도착 · 떠남: the check point the desk is on, beside the view tabs. */
+/* 도착 · 귀가: the check point the desk is on, beside the view tabs. */
 .event-field__view-bar {
   display: flex;
   flex-wrap: wrap;
@@ -1046,7 +1046,7 @@ button.event-field__row-main {
   border-bottom: 0;
 }
 
-/* 여러 명 (DEC-135): 선택 sits after 도착 · 떠남 in the same tab shape; picked rows and the bar below. */
+/* 여러 명 (DEC-135): 선택 sits after 도착 · 귀가 in the same tab shape; picked rows and the bar below. */
 .event-field__view-end {
   display: flex;
   align-items: flex-end;

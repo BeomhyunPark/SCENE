@@ -85,7 +85,7 @@ describe("같은 조 피하기 (DEC-125)", () => {
     fireEvent.click(within(sheet).getByRole("checkbox", { name: "94 김하늘 고르기" }));
     fireEvent.click(within(sheet).getByRole("checkbox", { name: "96 박서준 고르기" }));
     fireEvent.click(within(sheet).getByRole("button", { name: "짝 더하기" }));
-    expect(await within(sheet).findByText("짝을 더했어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await within(sheet).findByText("짝을 추가했어요.", {}, WAIT)).toBeInTheDocument();
     expect(await within(sheet).findByText(/94 김하늘 · 96 박서준|96 박서준 · 94 김하늘/, {}, WAIT)).toBeInTheDocument();
     expect(within(sheet).getByText("미배정 · 미배정")).toBeInTheDocument();
     expect(separationPairs(EVENT)).toHaveLength(1);
@@ -217,9 +217,9 @@ describe("같은 조 피하기 (DEC-125)", () => {
   });
 
   it("words the result for the holder only from the counts the server sent", () => {
-    expect(autoAssignMessage({ placed: 5, method: "AI", boardVersion: 1 })).toBe("5명을 조에 나눴어요. 고친 뒤 공개해 주세요.");
+    expect(autoAssignMessage({ placed: 5, method: "AI", boardVersion: 1 })).toBe("5명을 조에 나눴어요. 확인한 뒤 공개해 주세요.");
     expect(autoAssignMessage({ placed: 5, method: "AI", boardVersion: 1, apartTogether: 0, apartLeft: 2 })).toBe(
-      "5명을 조에 나눴어요. 고친 뒤 공개해 주세요. 조장·부조장과 짝이라 2명은 미배정으로 남겼어요.",
+      "5명을 조에 나눴어요. 확인한 뒤 공개해 주세요. 조장·부조장과 짝이라 2명은 미배정으로 남겼어요.",
     );
     expect(autoAssignMessage({ placed: 0, method: "RULE", boardVersion: 1 })).toBe("조에 넣은 사람이 없어요.");
   });

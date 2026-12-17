@@ -683,7 +683,7 @@ function Board({
           }
         >
           <p>
-            {deleting.memberCount > 0 ? `탄 사람 ${deleting.memberCount}명은 미배정이 돼요.` : `아무도 없는 ${noun}이에요.`} 이미 공개한 {noun}은 다시 공개하기 전까지
+            {deleting.memberCount > 0 ? `탄 사람 ${deleting.memberCount}명은 미배정으로 돌려요.` : `아무도 없는 ${noun}이에요.`} 이미 공개한 {noun}은 다시 공개하기 전까지
             그대로 보여요.
           </p>
         </ConfirmDialog>

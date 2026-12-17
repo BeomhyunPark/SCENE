@@ -36,7 +36,7 @@ export function PublicJoinPending() {
       <PendingScreen
         organizationName={organizationName}
         title="가입 요청을 취소했어요"
-        copy={`${organizationName} 가입 요청이 철회됐어요.\n다시 가입하려면 새 요청을 보내 주세요.`}
+        copy={`${organizationName} 가입 요청을 취소했어요.\n다시 가입하려면 요청을 새로 보내 주세요.`}
         footerEnd
         footer={
           <>
@@ -73,7 +73,7 @@ export function PublicJoinPending() {
       <PendingScreen
         organizationName={organizationName}
         title="가입 요청을 취소할까요?"
-        copy={`${organizationName}의 대기 요청만 철회해요.\n다른 조직 소속과 기존 작업은 유지돼요.`}
+        copy={`${organizationName}에 보낸 대기 중인 요청만 취소해요.\n다른 조직 소속과 기존 작업은 그대로 유지해요.`}
         footerEnd
         footer={
           <>
@@ -98,7 +98,7 @@ export function PublicJoinPending() {
     <PendingScreen
       organizationName={organizationName}
       title="가입 승인을 기다리고 있어요"
-      copy={`${organizationName}에 가입 요청을 보냈어요.\n승인 전에는 조직 운영 화면에 접근할 수 없어요.`}
+      copy={`${organizationName}에 가입 요청을 보냈어요.\n승인 전에는 조직 운영 화면에 들어갈 수 없어요.`}
       footer={
         <>
           <Button type="button" variant="danger-text" size={40} onClick={() => setView("cancel")}>

@@ -94,7 +94,7 @@ function EditorBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
 function Missing({ eventId }: { eventId: string }) {
   return (
     <div className="notices__retry">
-      <p className="notices__support">{sentenceLines("공지를 찾을 수 없어요. 지워졌을 수 있어요.")}</p>
+      <p className="notices__support">{sentenceLines("공지를 찾을 수 없어요. 다른 운영자가 지웠을 수 있어요.")}</p>
       <Link className="notices__link scene-press scene-press--text" to={noticesHref(eventId)}>
         공지 목록으로
       </Link>
@@ -319,7 +319,7 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
         <input type="checkbox" checked={value.important} onChange={(change) => set("important", change.target.checked)} />
         <span>
           <strong>중요</strong>
-          <span className="notice-form__hint">목록에서 눈에 띄게 보이고 알림도 중요로 가요.</span>
+          <span className="notice-form__hint">목록에서 강조해 보여 주고 알림도 '중요'로 보내요.</span>
         </span>
       </label>
       <label className="notice-form__toggle">
@@ -443,7 +443,7 @@ function failureCopy(failure: Failure): string {
     return "입력한 내용을 확인해 주세요.";
   }
   if (failure.kind === "forbidden") return "공지를 쓸 권한이 없어요.";
-  if (failure.kind === "archived") return "보관된 행사라 공지를 쓸 수 없어요.";
+  if (failure.kind === "archived") return "보관한 행사라 공지를 쓸 수 없어요.";
   if (failure.kind === "state") return "공지 상태가 바뀌었어요. 목록에서 다시 열어 주세요.";
   return "저장하지 못했어요. 잠시 후 다시 시도해 주세요.";
 }

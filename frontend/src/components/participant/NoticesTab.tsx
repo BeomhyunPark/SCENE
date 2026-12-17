@@ -138,7 +138,7 @@ function NoticeDetailView() {
             공지를 볼 수 없어요
           </h1>
         </div>
-        <EmptyNote>내려간 공지이거나 볼 수 있는 대상이 아니에요.</EmptyNote>
+        <EmptyNote>내린 공지이거나 열람 대상이 아니에요.</EmptyNote>
       </section>
     );
   }

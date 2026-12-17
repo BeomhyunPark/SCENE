@@ -69,7 +69,7 @@ let participants = new Map<string, Participant[]>();
 let rows = new Map<string, Row[]>();
 let logs = new Map<string, Log[]>();
 
-/** 떠남 (#964): one current row per participant and the keys already used, like `departures`·`departure_logs`. */
+/** 귀가 (#964): one current row per participant and the keys already used, like `departures`·`departure_logs`. */
 type DepartureRow = {
   departureId: string;
   participantId: string;
@@ -679,7 +679,7 @@ function fromBase64url(value: string): Uint8Array | null {
   }
 }
 
-/** 떠남 (#964): the departure part of a roster item. The mock only knows recorded departures, not 떠날 예정. */
+/** 귀가 (#964): the departure part of a roster item. The mock only knows recorded departures, not 귀가 예정. */
 function rosterDeparture(eventId: string, participantId: string) {
   if (currentRow(eventId, participantId)?.status !== "CHECKED_IN") return null;
   const row = departuresOf(eventId).find((item) => item.participantId === participantId);

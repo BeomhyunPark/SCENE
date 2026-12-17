@@ -40,8 +40,8 @@ export function GroupDeleteDialog({
           const pulled = board.groups.slice(at + 1).some((group) => isDefaultGroupName(group.name));
           return sentenceLines(
             [
-              count > 0 ? `조원 ${count}명은 미배정이 되고 조장·부조장 표시도 풀려요.` : "조원이 없는 조예요.",
-              pulled ? "뒤의 조는 번호가 하나씩 당겨져요." : "",
+              count > 0 ? `조원 ${count}명을 미배정으로 돌리고 조장·부조장 지정도 해제해요.` : "조원이 없는 조예요.",
+              pulled ? "뒤에 있는 조는 번호를 하나씩 앞당겨요." : "",
               "이미 공개한 편성은 다시 공개하기 전까지 그대로 보여요.",
             ]
               .filter(Boolean)

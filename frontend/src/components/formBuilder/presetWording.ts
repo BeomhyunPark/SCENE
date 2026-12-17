@@ -26,9 +26,9 @@ const RETREAT: PresetWording = {
   noLodging: "수련회장에서 숙박하지 않아요",
   partialNote: "중간에 나갔다가 다시 오거나 수련회장에서 자지 않는다면 적어 주세요.",
   transportIn: "수련회장에 어떻게 가세요?",
-  shuttleIn: "교회에서 수련회장으로 가는 차량입니다. 타는 날을 모두 골라주세요.",
+  shuttleIn: "교회에서 수련회장으로 가는 차량이에요. 타는 날을 모두 골라 주세요.",
   transportOut: "수련회장에서 어떻게 돌아가세요?",
-  shuttleOut: "수련회장에서 교회로 돌아오는 차량입니다. 타는 날을 모두 골라주세요.",
+  shuttleOut: "수련회장에서 교회로 돌아오는 차량이에요. 타는 날을 모두 골라 주세요.",
 };
 
 const CAMP: PresetWording = {
@@ -39,9 +39,9 @@ const CAMP: PresetWording = {
   noLodging: "캠프장에서 숙박하지 않아요",
   partialNote: "중간에 나갔다가 다시 오거나 캠프장에서 자지 않는다면 적어 주세요.",
   transportIn: "캠프장에 어떻게 가세요?",
-  shuttleIn: "교회에서 캠프장으로 가는 차량입니다. 타는 날을 모두 골라주세요.",
+  shuttleIn: "교회에서 캠프장으로 가는 차량이에요. 타는 날을 모두 골라 주세요.",
   transportOut: "캠프장에서 어떻게 돌아가세요?",
-  shuttleOut: "캠프장에서 교회로 돌아오는 차량입니다. 타는 날을 모두 골라주세요.",
+  shuttleOut: "캠프장에서 교회로 돌아오는 차량이에요. 타는 날을 모두 골라 주세요.",
 };
 
 const NEUTRAL: PresetWording = {
@@ -52,9 +52,9 @@ const NEUTRAL: PresetWording = {
   noLodging: "숙박하지 않아요",
   partialNote: "중간에 나갔다가 다시 오거나 숙박하지 않는다면 적어 주세요.",
   transportIn: "갈 때 어떻게 가세요?",
-  shuttleIn: "교회에서 출발하는 차량입니다. 타는 날을 모두 골라주세요.",
+  shuttleIn: "교회에서 출발하는 차량이에요. 타는 날을 모두 골라 주세요.",
   transportOut: "올 때 어떻게 오세요?",
-  shuttleOut: "교회로 돌아오는 차량입니다. 타는 날을 모두 골라주세요.",
+  shuttleOut: "교회로 돌아오는 차량이에요. 타는 날을 모두 골라 주세요.",
 };
 
 /** Every wording, for the test that compares this file with the server's. */

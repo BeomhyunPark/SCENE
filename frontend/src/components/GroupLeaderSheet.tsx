@@ -159,7 +159,7 @@ export function GroupLeaderSheet({
           ))}
           {shown.length === 0 ? <li className="leader-sheet__empty">{needle ? "찾는 사람이 없어요." : "모두 조장이에요."}</li> : null}
         </ul>
-        <p className="leader-sheet__note">한 명마다 조가 하나씩 생겨요.</p>
+        <p className="leader-sheet__note">조장 한 명당 조를 하나씩 만들어요.</p>
 
         {board.groups.length > 0 ? (
           <section className="leader-sheet__groups" aria-label="조별 조장">

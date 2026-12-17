@@ -75,7 +75,7 @@ export function WordingEditor({
       <p className="question-editor__hint">
         {sentenceLines(
           system
-            ? "기본 항목은 문구만 고칠 수 있어요. 받는 형식은 그대로예요."
+            ? "기본 항목은 문구만 고칠 수 있어요. 답변 형식은 그대로예요."
             : "자동으로 만든 질문은 문구만 고칠 수 있어요. 유형·보기 구성·표시 조건은 위 신청서 설정을 따라요.",
         )}
       </p>

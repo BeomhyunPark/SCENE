@@ -126,7 +126,7 @@ function affiliation(
     add(
       "MIDDLE_GROUP",
       "중그룹",
-      `소속 중그룹을 골라주세요. 아직 중그룹이 없는 새가족은 '${NEWCOMER_LABEL}'을 골라주세요.`,
+      `소속 중그룹을 골라 주세요. 아직 중그룹이 없는 새가족은 '${NEWCOMER_LABEL}'을 골라 주세요.`,
       "DROPDOWN",
       true,
       { options },
@@ -139,10 +139,10 @@ function affiliation(
   const whenListed = middleIds.length > 0 ? when("MIDDLE_GROUP", ...middleIds) : null;
   if (cellNames.length > 0) {
     const options = cellNames.map((name) => option(listOptionId("cell", name), name));
-    let description = "소속 셀을 골라주세요.";
+    let description = "소속 셀을 골라 주세요.";
     if (middleIds.length === 0) {
       options.push(option(NEWCOMER_OPTION, NEWCOMER_LABEL));
-      description += ` 아직 셀이 없는 새가족은 '${NEWCOMER_LABEL}'을 골라주세요.`;
+      description += ` 아직 셀이 없는 새가족은 '${NEWCOMER_LABEL}'을 골라 주세요.`;
     }
     add("CELL", "셀", description, "DROPDOWN", true, { options }, whenListed);
   } else {
@@ -212,7 +212,7 @@ export function generatePreset(
       add(
         "ARRIVAL_SLOT",
         wording.arrivalSlot,
-        "도착부터 출발까지의 식사와 프로그램에 모두 참석하는 것으로 신청됩니다.",
+        "도착부터 출발까지의 식사와 프로그램에 모두 참석하는 것으로 신청해요.",
         "SINGLE_CHOICE",
         true,
         single(from, false),
@@ -228,7 +228,7 @@ export function generatePreset(
       const nights = Array.from({ length: days - 1 }, (_, index) =>
         option(`opt_n${index + 1}`, `${ORDINALS[index]} 밤 (${dayLabel(start, index)})`),
       );
-      add("LODGING", "숙박하는 밤을 모두 골라주세요", "숙박하지 않으면 비워 두세요.", "MULTI_CHOICE", false, multi(nights), whenPartial);
+      add("LODGING", "숙박하는 밤을 모두 골라 주세요", "숙박하지 않으면 비워 두세요.", "MULTI_CHOICE", false, multi(nights), whenPartial);
     }
   }
   // DEC-074 Follow-up 2026-11-17: commuters drop out of every night. SLOTS partial attendees
@@ -249,8 +249,8 @@ export function generatePreset(
   if (attendance && !range && cells.length > 0) {
     add(
       "MEALS",
-      "참석할 프로그램과 식사를 선택해주세요",
-      "참석하는 일정에 포함되는 식사와 프로그램을 모두 선택해 주세요. ※ 식사는 실제 식사 여부와 관계없이 참석 일정에 포함된 경우 신청 인원에 반영됩니다.",
+      "참석할 프로그램과 식사를 선택해 주세요",
+      "참석하는 일정에 포함되는 식사와 프로그램을 모두 선택해 주세요. ※ 식사는 실제로 드시지 않아도 참석 일정에 들어 있으면 신청 인원에 포함해요.",
       "MULTI_CHOICE",
       true,
       multi(cells),
@@ -260,14 +260,14 @@ export function generatePreset(
   if (setup.attendance.worshipOnly && range && cells.some((cell) => cell.optionId.endsWith("_worship"))) {
     // DEC-074: worship-only still picks services; meals stay listed but hidden so ids match SLOTS.
     const services = cells.map((cell) => ({ ...cell, hidden: !cell.optionId.endsWith("_worship") }));
-    add("MEALS", "참석할 집회를 선택해주세요", null, "MULTI_CHOICE", true, multi(services), when("ATTENDANCE", "opt_worship"));
+    add("MEALS", "참석할 집회를 선택해 주세요", null, "MULTI_CHOICE", true, multi(services), when("ATTENDANCE", "opt_worship"));
   }
   setup.schedule.forEach((slots, index) => {
     if (slots.worship) worshipDays.push(index + 1);
   });
   if (setup.attendance.partial) {
     const note = range ? wording.partialNote : null;
-    add("PARTIAL_NOTE", "운영진이 알아야 할 부분 참석 메모가 있나요?", note, "LONG_TEXT", false, longText(), whenPartial);
+    add("PARTIAL_NOTE", "부분 참석과 관련해 운영진에게 알릴 내용이 있나요?", note, "LONG_TEXT", false, longText(), whenPartial);
   }
 
   const transport = setup.transport;
@@ -331,13 +331,13 @@ export function generatePreset(
     }
     if (transport.car) {
       const offers: ShowWhen = { fieldId: idOf("CARPOOL_OFFER"), equals: true };
-      add("CARPOOL_OFFER", "동승자를 태울 수 있어요?", null, "YES_NO", true, { style: "YES_NO", yesLabel: null, noLabel: null }, when("TRANSPORT_IN", "opt_car"));
-      add("CARPOOL_SEATS", "몇 명까지 태울 수 있어요?", null, "NUMBER", true, { min: 1, max: 10, unit: "명" }, offers);
-      add("CARPOOL_AREA", "어느 동네에서 태울 수 있어요?", null, "SHORT_TEXT", true, shortText(100), offers);
+      add("CARPOOL_OFFER", "동승자를 태울 수 있나요?", null, "YES_NO", true, { style: "YES_NO", yesLabel: null, noLabel: null }, when("TRANSPORT_IN", "opt_car"));
+      add("CARPOOL_SEATS", "몇 명까지 태울 수 있나요?", null, "NUMBER", true, { min: 1, max: 10, unit: "명" }, offers);
+      add("CARPOOL_AREA", "어느 동네에서 태울 수 있나요?", null, "SHORT_TEXT", true, shortText(100), offers);
       add("CARPOOL_NOTE", "경유할 수 있는 지역이나 전할 말이 있나요?", null, "LONG_TEXT", false, longText(), offers);
     }
     if (transport.support) {
-      add("MOBILITY_IN", "갈 때 어느 동네에서 타면 편해요?", SUPPORT_NOTICE, "SHORT_TEXT", true, shortText(100), when("TRANSPORT_IN", "opt_support"));
+      add("MOBILITY_IN", "갈 때 어느 동네에서 타면 편하세요?", SUPPORT_NOTICE, "SHORT_TEXT", true, shortText(100), when("TRANSPORT_IN", "opt_support"));
     }
     if (transport.groupBus || shuttle || transport.publicTransit || transport.support) {
       add(
@@ -369,7 +369,7 @@ export function generatePreset(
         );
       }
       if (transport.support) {
-        add("MOBILITY_OUT", "올 때 어느 동네에서 내리면 편해요?", SUPPORT_NOTICE, "SHORT_TEXT", true, shortText(100), when("TRANSPORT_OUT", "opt_support"));
+        add("MOBILITY_OUT", "올 때 어느 동네에서 내리면 편하세요?", SUPPORT_NOTICE, "SHORT_TEXT", true, shortText(100), when("TRANSPORT_OUT", "opt_support"));
       }
     }
   }

@@ -258,7 +258,7 @@ public class EventLifecycleService {
             "LIFECYCLE_OVERRIDE",
             "EVENT",
             eventId,
-            "행사 상태를 공간 소유자가 바꿨어요",
+            "조직 대표 관리자가 행사 상태를 바꿨어요",
             overrideBody(command),
             true));
   }

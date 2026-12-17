@@ -76,7 +76,7 @@ function SurveyBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
   };
   const fail = (failure: unknown) => {
     if (isApiError(failure, "CONCURRENT_MODIFICATION")) setError("다른 운영자가 먼저 고쳤어요. 최신 내용을 불러왔어요.");
-    else if (isApiError(failure, "FIELD_LOCKED")) setError("응답이 들어와서 유형, 보기 삭제, 표시 조건, 문항 삭제는 할 수 없어요.");
+    else if (isApiError(failure, "FIELD_LOCKED")) setError("응답을 받은 뒤에는 유형 변경, 보기 삭제, 표시 조건 변경, 문항 삭제를 할 수 없어요.");
     else if (isApiError(failure, "INVALID_STATE_TRANSITION", "EVENT_ARCHIVED")) setError("지금 행사 상태에서는 할 수 없어요.");
     else setError("저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
     if (isApiError(failure, "CONCURRENT_MODIFICATION")) void reloadQuery(survey);
@@ -309,7 +309,7 @@ function SurveyBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
             </DialogAction>
           }
         >
-          <p>{confirm === "open" ? "참가자에게 알림이 한 번 가요." : "더 이상 응답을 받지 않아요."}</p>
+          <p>{confirm === "open" ? "참가자에게 알림을 한 번 보내요." : "더 이상 응답을 받지 않아요."}</p>
         </ConfirmDialog>
       ) : null}
     </OperatorShell>

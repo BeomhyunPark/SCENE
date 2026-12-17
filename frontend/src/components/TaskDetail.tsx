@@ -281,7 +281,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
       const next = caught.extensions.task;
       if (isProgress(next)) merge(next);
       setReadOnly(true);
-      setAlert("보관된 행사는 바꿀 수 없어요.");
+      setAlert("보관한 행사는 바꿀 수 없어요.");
       return true;
     }
     if (isApiError(caught, "VALIDATION_FAILED")) {
@@ -306,7 +306,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
         } else if (result.outcome) {
           merge(result);
         }
-        if (result.outcome === "ALREADY_DONE") setNotice("이미 완료된 업무예요.");
+        if (result.outcome === "ALREADY_DONE") setNotice("이미 끝난 업무예요.");
         if (result.outcome === "ALREADY_OPEN") setNotice("이미 진행 중이에요.");
       }
       if (quiet) setNotice(quiet);
@@ -352,7 +352,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   const primary = primaryAssignee(body.assignees);
   const secondaries = secondaryAssignees(body.assignees);
   const reasonText = blockedCopy(body.actions.blockedReason);
-  // 항목 추가·이름·삭제는 체크와 같은 사람·같은 때다 (#999): 완료·취소된 업무와 보관된 행사는 막힌다.
+  // 항목 추가·이름·삭제는 체크와 같은 사람·같은 때다 (#999): 완료·취소된 업무와 보관한 행사는 막힌다.
   const canEditItems = body.actions.canCheck && !readOnly;
 
   return (

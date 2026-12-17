@@ -40,7 +40,7 @@ export function FormPreview({ fields, completionNotice = null }: { fields: FormF
         </Button>
       </div>
       {/* One line (#498): the count of waiting questions was a calculation, not something to act on. */}
-      <p className="registration-setup__note">여기서 고른 답은 저장되지 않아요.</p>
+      <p className="registration-setup__note">여기서 고른 답은 저장하지 않아요.</p>
       <div className="participant-gate__fields form-preview__fields">
         {shown.map((field) => (
           <AnswerInput

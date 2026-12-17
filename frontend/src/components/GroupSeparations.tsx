@@ -94,14 +94,14 @@ function SeparationSheet({ eventId, board, onClose }: { eventId: string; board: 
         await addSeparation(eventId, pair);
         setPicked([]);
         setQuery("");
-        return "짝을 더했어요.";
+        return "짝을 추가했어요.";
       },
       (error) =>
         isApiError(error, "CONFLICT")
           ? "이미 있는 짝이에요."
           : isApiError(error, "RESOURCE_NOT_FOUND")
             ? "신청을 취소한 사람이 있어요."
-            : "더하지 못했어요.",
+            : "추가하지 못했어요.",
     );
   }
 
@@ -128,7 +128,7 @@ function SeparationSheet({ eventId, board, onClose }: { eventId: string; board: 
       }
     >
       <div className="separation-sheet">
-        <p className="separation-sheet__note">{sentenceLines("자동 편성할 때 두 사람을 다른 조에 나눠요. 손으로 옮길 때는 막지 않아요.")}</p>
+        <p className="separation-sheet__note">{sentenceLines("자동 편성 때 두 사람을 서로 다른 조에 배정해요. 직접 옮길 때는 막지 않아요.")}</p>
 
         <section aria-label="짝 목록">
           {list.isPending ? (

@@ -136,7 +136,7 @@ export function SheetChatPanel({
         failure: isApiError(error, "AI_CREDITS_EXHAUSTED")
           ? AI_CREDITS_EXHAUSTED_TEXT
           : isApiError(error, "AI_DAILY_LIMIT")
-            ? "오늘은 더 부탁할 수 없어요."
+            ? "오늘은 더 요청할 수 없어요."
             : "답을 받지 못했어요. 잠시 뒤 다시 해 주세요.",
       });
     } finally {
@@ -326,7 +326,7 @@ function Proposal({
   if (proposal.kind === "NONE")
     return (
       <p className="sheet-chat__answer">
-        {sentenceLines(proposal.summary || "수식으로 만들 수 없는 부탁이에요.")}
+        {sentenceLines(proposal.summary || "수식으로 만들 수 없는 요청이에요.")}
       </p>
     );
   if (proposal.kind === "ANSWER")

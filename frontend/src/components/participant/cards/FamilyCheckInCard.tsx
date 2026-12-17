@@ -87,7 +87,7 @@ export function FamilyCheckInCard() {
           <>
             <QrCode value={data.code} label="가족 도착 QR" />
             <p className="participant-gate__body">
-              {allIn ? "떠날 때 접수처에 이 QR을 다시 보여 주세요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
+              {allIn ? "귀가할 때 접수처에 이 QR을 다시 보여 주세요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
             </p>
           </>
         ) : (

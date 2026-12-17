@@ -271,7 +271,7 @@ function MyTasks({
 }) {
   if (!userId) return null;
   const groups = myTaskGroups(tasks, userId, today);
-  if (groups.length === 0) return <p>맡은 열린 업무가 없어요.</p>;
+  if (groups.length === 0) return <p>맡은 업무 중 진행 중인 것이 없어요.</p>;
   return (
     <>
       {groups.map((group) => (

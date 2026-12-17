@@ -38,7 +38,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 떠남 (#964, DEC-117, api.md "떠남"): record, replay, cancel, the arrival rule, the roster's {@code
+ * 귀가 (#964, DEC-117, api.md "귀가"): record, replay, cancel, the arrival rule, the roster's {@code
  * departure} and the summary's numbers, and a withdraw taking the departure with the arrival. The
  * event starts today, so day 1 is today and day 2 tomorrow.
  */

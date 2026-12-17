@@ -99,8 +99,8 @@ describe("organization members page (#376)", () => {
 
     const link = (await screen.findByLabelText("초대 링크")) as HTMLInputElement;
     expect(link.value).toMatch(new RegExp(`^${window.location.origin}/operator/invitations#s\\.[A-Za-z0-9_-]{20,}$`));
-    expect(screen.getByRole("status")).toHaveTextContent("메일 발송이 꺼져 있어 링크를 직접 전달해 주세요.");
-    expect(screen.getByRole("status")).toHaveTextContent("new@example.com에게 보낼 링크예요.");
+    expect(screen.getByRole("status")).toHaveTextContent("메일 발송이 꺼져 있어요.");
+    expect(screen.getByRole("status")).toHaveTextContent("아래 링크를 new@example.com에게 직접 전달해 주세요.");
     const token = link.value.split("#")[1];
     fireEvent.click(screen.getByRole("button", { name: "초대 링크 복사" }));
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(link.value);

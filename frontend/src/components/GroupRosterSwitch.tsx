@@ -86,7 +86,7 @@ export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: stri
           onChange={(next) => void change(data, next)}
         />
       ) : null}
-      {data && closed ? <p className="event-groups__muted">{ended ? "종료된 행사라 바꿀 수 없어요." : "보관된 행사라 바꿀 수 없어요."}</p> : null}
+      {data && closed ? <p className="event-groups__muted">{ended ? "종료한 행사라 바꿀 수 없어요." : "보관한 행사라 바꿀 수 없어요."}</p> : null}
       {message ? (
         <p className={`event-groups__notice event-groups__notice--${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>
           {sentenceLines(message.text)}
@@ -98,7 +98,7 @@ export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: stri
 
 function failure(caught: unknown): string {
   if (isApiError(caught, "FORBIDDEN")) return "행사 정보를 바꿀 권한이 없어 저장하지 않았어요.";
-  if (isApiError(caught, "EVENT_ENDED")) return "종료된 행사라 저장하지 않았어요.";
-  if (isApiError(caught, "EVENT_ARCHIVED")) return "보관된 행사라 저장하지 않았어요.";
+  if (isApiError(caught, "EVENT_ENDED")) return "종료한 행사라 저장하지 않았어요.";
+  if (isApiError(caught, "EVENT_ARCHIVED")) return "보관한 행사라 저장하지 않았어요.";
   return "저장하지 못했어요. 다시 시도해 주세요.";
 }

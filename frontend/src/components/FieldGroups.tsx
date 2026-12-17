@@ -29,7 +29,7 @@ export function FieldGroups({
   stats: GroupStat[];
   /** 여러 명 (DEC-135): rows as check boxes, and "조 전체" in an open group. */
   pick?: { of: (item: RosterItem) => RowPick; onMany: (items: RosterItem[]) => void };
-  /** 떠남 (#964): the rows' buttons record departures. */
+  /** 귀가 (#964): the rows' buttons record departures. */
   mode?: import("./fieldState").DeskMode;
   pendingByTarget: Map<string, PendingRequest>;
   disabled: boolean;

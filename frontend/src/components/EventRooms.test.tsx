@@ -200,7 +200,7 @@ describe("room board (G3 #458)", () => {
     const [r301, r302, r303, r304] = seedRooms(EVENT, 4, 2);
     await open();
     fireEvent.click(screen.getByRole("button", { name: "자동 배정" }));
-    expect(await findNotice("8명을 방에 넣었어요. 1명은 성별이 없어 직접 배정해요.")).toBeInTheDocument();
+    expect(await findNotice("8명을 방에 넣었어요. 1명은 성별 정보가 없어요. 직접 배정해 주세요.")).toBeInTheDocument();
     expect(roomOf(EVENT, person("94 김하늘").participantId)).toBe(r302);
     expect(roomOf(EVENT, person("97 윤가은").participantId)).toBe(r302);
     expect(roomOf(EVENT, person("94 이수아").participantId)).toBe(r304);
@@ -212,7 +212,7 @@ describe("room board (G3 #458)", () => {
     expect(roomPublications(EVENT)).toHaveLength(0);
     await idle();
     fireEvent.click(screen.getByRole("button", { name: "자동 배정" }));
-    expect(await findNotice("더 넣을 수 있는 사람이 없어요. 1명은 성별이 없어 직접 배정해요.")).toBeInTheDocument();
+    expect(await findNotice("더 넣을 수 있는 사람이 없어요. 1명은 성별 정보가 없어요. 직접 배정해 주세요.")).toBeInTheDocument();
   });
 
   it("배정 초기화 empties the rooms or deletes them in one request and leaves the publication until 공개", async () => {
@@ -229,7 +229,7 @@ describe("room board (G3 #458)", () => {
     expect(within(dialog).getByRole("radio", { name: "사람만 빼기" })).toBeChecked();
     // Rooms have no leaders: no leader choice here.
     expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(dialog).toHaveTextContent("2명이 미배정이 돼요. 공개한 숙소는 다시 공개하기 전까지 그대로 보여요.");
+    expect(dialog).toHaveTextContent("2명을 미배정으로 돌려요. 공개한 숙소는 다시 공개하기 전까지 그대로 보여요.");
     fireEvent.click(within(dialog).getByRole("button", { name: "초기화" }));
     expect(await findNotice("2명을 미배정으로 뺐어요.")).toBeInTheDocument();
     expect(roomOf(EVENT, person("94 김하늘").participantId)).toBeNull();
@@ -241,7 +241,7 @@ describe("room board (G3 #458)", () => {
     fireEvent.click(screen.getByRole("button", { name: "배정 초기화" }));
     dialog = screen.getByRole("dialog", { name: "배정을 초기화할까요?" });
     fireEvent.click(within(dialog).getByRole("radio", { name: "방까지 삭제" }));
-    expect(dialog).toHaveTextContent("방 2개가 지워져요.");
+    expect(dialog).toHaveTextContent("방 2개를 지워요.");
     expect(dialog).not.toHaveTextContent("0명");
     fireEvent.click(within(dialog).getByRole("button", { name: "초기화" }));
     expect(await findNotice("방 2개를 지웠어요.")).toBeInTheDocument();
@@ -256,7 +256,7 @@ describe("room board (G3 #458)", () => {
     fireEvent.click(screen.getByRole("button", { name: "배정 초기화" }));
     placeAsOtherOperator(EVENT, person("96 박서준").participantId, r301);
     fireEvent.click(within(screen.getByRole("dialog", { name: "배정을 초기화할까요?" })).getByRole("button", { name: "초기화" }));
-    expect(await findNotice("다른 운영자가 먼저 바꿔서 초기화하지 않았어요. 최신 상태로 다시 눌러 주세요.")).toBeInTheDocument();
+    expect(await findNotice("다른 운영자가 먼저 바꿔서 초기화하지 않았어요. 최신 상태를 확인하고 다시 눌러 주세요.")).toBeInTheDocument();
     expect(roomOf(EVENT, person("94 김하늘").participantId)).toBe(r301);
     expect(roomOf(EVENT, person("96 박서준").participantId)).toBe(r301);
   });
@@ -323,7 +323,7 @@ describe("room board (G3 #458)", () => {
     await open(0, "ENDED");
     const scope = await screen.findByRole("radiogroup", { name: "방 배정표 공개 범위" }, WAIT);
     for (const radio of within(scope).getAllByRole("radio")) expect(radio).toBeDisabled();
-    expect(screen.getByText("종료된 행사라 바꿀 수 없어요.")).toBeInTheDocument();
+    expect(screen.getByText("종료한 행사라 바꿀 수 없어요.")).toBeInTheDocument();
   });
 
   it("sets 참가자가 보는 범위 and edits, reorders and deletes rooms", async () => {

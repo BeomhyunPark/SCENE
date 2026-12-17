@@ -344,7 +344,7 @@ function MonthList({
   if (shown.length === 0)
     return (
       <p className="task-month__empty">
-        이 달에는 날짜가 정해진 업무가 없어요.
+        이번 달에는 날짜를 정한 업무가 없어요.
       </p>
     );
   return (

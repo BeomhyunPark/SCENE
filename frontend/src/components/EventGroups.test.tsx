@@ -246,7 +246,7 @@ describe("group board (#301)", () => {
     expect(card("새벽조").contains(screen.getByRole("menu"))).toBe(true);
     fireEvent.click(screen.getByRole("menuitem", { name: "삭제" }));
     const dialog = screen.getByRole("dialog", { name: "새벽조를 지울까요?" });
-    expect(within(dialog).getByText(/조원 1명은 미배정이 되고/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/조원 1명을 미배정으로 돌리고/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "지우기" }));
     expect(await screen.findByText("새벽조를 지웠어요. 1명이 미배정이 됐어요.", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("article", { name: "새벽조" })).not.toBeInTheDocument();
@@ -263,7 +263,7 @@ describe("group board (#301)", () => {
     menu("2조");
     fireEvent.click(screen.getByRole("menuitem", { name: "삭제" }));
     const dialog = screen.getByRole("dialog", { name: "2조를 지울까요?" });
-    expect(within(dialog).getByText(/뒤의 조는 번호가 하나씩 당겨져요\./)).toBeInTheDocument();
+    expect(within(dialog).getByText(/뒤에 있는 조는 번호를 하나씩 앞당겨요\./)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "지우기" }));
     expect(await screen.findByText("2조를 지웠어요.", {}, WAIT)).toBeInTheDocument();
     await waitFor(() => expect(titles()).toEqual(["1조", "2조", "3조"]), WAIT);
@@ -328,9 +328,9 @@ describe("group board (#301)", () => {
     let dialog = screen.getByRole("dialog", { name: "편성을 초기화할까요?" });
     expect(within(dialog).getByRole("radio", { name: "사람만 빼기" })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: "조장·부조장은 남기기" })).toBeChecked();
-    expect(dialog).toHaveTextContent("2명이 미배정이 돼요.");
+    expect(dialog).toHaveTextContent("2명을 미배정으로 돌려요.");
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "조장·부조장은 남기기" }));
-    expect(dialog).toHaveTextContent("4명이 미배정이 돼요.");
+    expect(dialog).toHaveTextContent("4명을 미배정으로 돌려요.");
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "조장·부조장은 남기기" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "초기화" }));
 
@@ -347,11 +347,11 @@ describe("group board (#301)", () => {
     fireEvent.click(within(dialog).getByRole("radio", { name: "조까지 삭제" }));
     // Deleting the groups takes the leaders out too, so the leader choice goes away.
     expect(within(dialog).queryByRole("checkbox", { name: "조장·부조장은 남기기" })).not.toBeInTheDocument();
-    expect(dialog).toHaveTextContent("2명이 미배정이 되고 조 2개가 지워져요.");
+    expect(dialog).toHaveTextContent("2명을 미배정으로 돌리고 조 2개를 지워요.");
     fireEvent.click(within(dialog).getByRole("button", { name: "초기화" }));
     expect(await screen.findByText("2명을 미배정으로 뺐어요. 조 2개를 지웠어요.", {}, WAIT)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("article", { name: "1조" })).not.toBeInTheDocument(), WAIT);
-    expect(screen.getByText("조장 정하기로 조장을 임명하면 조가 생겨요.")).toBeInTheDocument();
+    expect(screen.getByText("'조장 정하기'에서 조장을 임명하면 조를 만들어요.")).toBeInTheDocument();
   });
 
   it("편성 초기화 saves nothing when another operator changed the board after it loaded", async () => {
@@ -362,7 +362,7 @@ describe("group board (#301)", () => {
     fireEvent.click(screen.getByRole("button", { name: "편성 초기화" }));
     moveAsOtherOperator(EVENT, person("96 박서준").participantId, one);
     fireEvent.click(within(screen.getByRole("dialog", { name: "편성을 초기화할까요?" })).getByRole("button", { name: "초기화" }));
-    expect(await screen.findByText("다른 운영자가 먼저 바꿔서 초기화하지 않았어요. 최신 상태로 다시 눌러 주세요.", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("다른 운영자가 먼저 바꿔서 초기화하지 않았어요. 최신 상태를 확인하고 다시 눌러 주세요.", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "편성을 초기화할까요?" })).not.toBeInTheDocument();
     await waitFor(() => expect(within(card("1조")).getByText("96 박서준")).toBeInTheDocument(), WAIT);
     expect(within(card("1조")).getByText("94 김하늘")).toBeInTheDocument();
@@ -557,7 +557,7 @@ describe("group board (#301)", () => {
   it("blocks editing an ended or archived event and says why", async () => {
     seedGroup(EVENT, "1조");
     await openAs(0, "ENDED");
-    expect(await screen.findByText("종료된 행사라 조 편성을 바꿀 수 없어요. 편성판은 볼 수 있어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("종료한 행사라 조 편성을 바꿀 수 없어요. 편성판은 볼 수 있어요.", {}, WAIT)).toBeInTheDocument();
     // 공개 is off on an ended event, so the head does not ask for it.
     expect(screen.queryByText("참가자에게 아직 공개하지 않은 변경이 있어요.")).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
@@ -571,8 +571,8 @@ describe("group board (#301)", () => {
     pick("94 김하늘");
     setLifecycle(EVENT, "ENDED", 3);
     fireEvent.click(within(card("1조")).getByRole("button", { name: "고른 1명 이 조로 보내기" }));
-    expect(await screen.findByText("종료된 행사라 저장하지 않았어요.", {}, WAIT)).toBeInTheDocument();
-    expect(await screen.findByText(/종료된 행사라 조 편성을 바꿀 수 없어요/, {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("종료한 행사라 저장하지 않았어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText(/종료한 행사라 조 편성을 바꿀 수 없어요/, {}, WAIT)).toBeInTheDocument();
   });
 
   // 150 people render many cards: about 3.5 s locally and over 5 s once on a busy CI runner. A wider
@@ -705,10 +705,10 @@ describe("group publish (#302)", () => {
     fireEvent.click(publishButton());
     setLifecycle(EVENT, "ENDED", 3);
     fireEvent.click(within(dialog()).getByRole("button", { name: "공개" }));
-    expect(await screen.findByText("종료된 행사라 저장하지 않았어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("종료한 행사라 저장하지 않았어요.", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(() => expect(publishButton()).toBeDisabled(), WAIT);
-    expect(publishButton()).toHaveAccessibleDescription("종료된 행사라 조 편성을 바꿀 수 없어요. 편성판은 볼 수 있어요.");
+    expect(publishButton()).toHaveAccessibleDescription("종료한 행사라 조 편성을 바꿀 수 없어요. 편성판은 볼 수 있어요.");
   });
 });
 
@@ -1101,13 +1101,13 @@ describe("조원 명단 공개 switch (F3 #453, DEC-083 §2)", () => {
 
   it("is read-only on an ended event, as on an archived one (#906)", async () => {
     await openAs(0, "ENDED");
-    expect(await within(roster()).findByText("종료된 행사라 바꿀 수 없어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await within(roster()).findByText("종료한 행사라 바꿀 수 없어요.", {}, WAIT)).toBeInTheDocument();
     expect(within(roster()).queryByRole("switch")).not.toBeInTheDocument();
   });
 
   it("is read-only on an archived event", async () => {
     await openAs(0, "ARCHIVED");
-    expect(await within(roster()).findByText("보관된 행사라 바꿀 수 없어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await within(roster()).findByText("보관한 행사라 바꿀 수 없어요.", {}, WAIT)).toBeInTheDocument();
     expect(within(roster()).queryByRole("switch")).not.toBeInTheDocument();
   });
 });

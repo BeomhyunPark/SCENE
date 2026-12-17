@@ -16,7 +16,7 @@ public enum EventFeature {
   MEALS("meals"),
   /** 차량. */
   RIDES("rides"),
-  /** 현장 체크인·떠남·귀가 확인. */
+  /** 현장 체크인·귀가 확인. */
   CHECKIN("checkin"),
   /** 준비 업무. */
   TASKS("tasks"),

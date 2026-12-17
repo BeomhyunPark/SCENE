@@ -225,7 +225,7 @@ function GroupedRows<T extends { eventId: string; lifecycleStatus: string; name:
   );
   return (
     <div className={onDelete ? "event-list__table event-list__table--menu" : "event-list__table"}>
-      {/* Venture Companies 머리줄(Figma 20:6821). 정렬은 없어 화살표를 두지 않고, 종료된 행사 묶음은 같은 열을 따른다(#888). */}
+      {/* Venture Companies 머리줄(Figma 20:6821). 정렬은 없어 화살표를 두지 않고, 종료한 행사 묶음은 같은 열을 따른다(#888). */}
       <div className="event-list__head" aria-hidden="true">
         <span>행사</span>
         <span>기간</span>
@@ -236,7 +236,7 @@ function GroupedRows<T extends { eventId: string; lifecycleStatus: string; name:
       {closed.length > 0 ? (
         <section className="event-list__closed">
           <h3 id={`${titleId}-closed`} className="event-list__group-title">
-            종료된 행사
+            종료한 행사
           </h3>
           {renderRows(closed, `${titleId}-closed`)}
         </section>
@@ -366,7 +366,7 @@ function EventRows({
               <>
                 <h3 className="event-list__empty-title">아직 만든 행사가 없어요</h3>
                 <p className="event-list__empty-copy">
-                  행사를 먼저 만들고 참가자, 준비 업무와 일정은 필요할 때 시작해요.
+                  행사부터 만들어 두고, 참가자·준비 업무·일정은 필요할 때 시작하세요.
                 </p>
                 <ButtonLink variant="primary" size={40} to="/events/new">
                   첫 행사 만들기
@@ -412,7 +412,7 @@ function EventRows({
             </DialogAction>
           }
         >
-          <p className="event-list__dialog-copy">{sentenceLines("휴지통에서 30일 뒤 완전히 지워져요. 그 전에는 되살릴 수 있어요.")}</p>
+          <p className="event-list__dialog-copy">{sentenceLines("30일 동안 휴지통에 보관한 뒤 완전히 지워요. 그 전에는 되살릴 수 있어요.")}</p>
           {remove.isError ? <p className="event-list__dialog-error" role="alert">{sentenceLines("삭제하지 못했어요. 다시 시도해 주세요.")}</p> : null}
         </ConfirmDialog>
       ) : null}

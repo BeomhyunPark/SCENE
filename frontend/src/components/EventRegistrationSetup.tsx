@@ -891,7 +891,7 @@ function statusCopy(
   pastEnd: boolean,
   timeZone: string,
 ): { title: string; lead?: string; badge?: string } {
-  if (ended) return { title: "종료된 행사는 신청을 열 수 없어요." };
+  if (ended) return { title: "종료한 행사는 신청을 열 수 없어요." };
   if (pastEnd) return { title: "행사 종료일이 지나 신청을 받지 않아요." };
   if (!form) return { title: "참가 신청을 준비해 보세요.", lead: "신청서를 만들어 시작해 보세요.", badge: "설정 중" };
   if (form.registration === "OPEN") {
@@ -934,7 +934,7 @@ function setupFailureCopy(caught: unknown, reason: LockReason): string {
     return "신청을 받은 뒤에는 조건을 바꿀 수 없어요.";
   }
   if (isApiError(caught, "CONFLICT")) {
-    return "직접 만든 질문이 이 설정으로 사라지는 질문이나 보기에 조건을 걸고 있어요. 그 조건을 먼저 바꿔 주세요.";
+    return "이 설정으로 사라질 질문이나 보기를, 직접 만든 질문이 표시 조건으로 쓰고 있어요. 그 조건을 먼저 바꿔 주세요.";
   }
   if (isApiError(caught, "VALIDATION_FAILED")) {
     const field = caught.errors?.[0]?.field;
@@ -954,17 +954,17 @@ function failureCopy(caught: unknown): string {
     if (field === "showWhen" || field === "fieldIds") return CONDITION_COPY;
     if (field === "description") return "설명은 500자까지 쓸 수 있어요.";
     if (field === "fields") return "질문은 100개까지 만들 수 있어요.";
-    if (field === "closesAt") return "닫는 시각은 지금과 여는 시각보다 뒤여야 해요.";
+    if (field === "closesAt") return "닫는 시각은 현재 시각과 여는 시각보다 늦어야 해요.";
     if (field === "opensAt") return "여는 시각을 다시 확인해 주세요.";
     if (field === "config") return "답변 설정을 확인해 주세요. 보기는 1–50개, 보기 문구는 1–100자, 안내 문구는 100자까지예요.";
   }
   if (isApiError(caught, "FIELD_LOCKED")) return LOCKED_COPY;
   if (conflictReason(caught) === "EVENT_PERIOD_REQUIRED") return "행사 날짜를 먼저 정해 주세요.";
   if (isApiError(caught, "CONFLICT")) {
-    return "지금은 이렇게 바꿀 수 없어요. 다른 질문의 표시 조건에 쓰이는 질문이거나, 신청서 설정을 따르는 질문이에요.";
+    return "지금은 바꿀 수 없어요. 다른 질문이 표시 조건으로 쓰고 있거나, 신청서 설정을 따르는 질문이에요.";
   }
   if (isApiError(caught, "INVALID_STATE_TRANSITION")) return "끝난 행사에서는 신청을 열 수 없어요.";
-  if (isApiError(caught, "CONCURRENT_MODIFICATION")) return "다른 변경이 먼저 반영됐어요. 다시 확인해 주세요.";
+  if (isApiError(caught, "CONCURRENT_MODIFICATION")) return "다른 사람이 먼저 바꿨어요. 다시 확인해 주세요.";
   if (isMissing(caught)) return "신청서를 찾을 수 없어요.";
   return "저장하지 못했어요. 다시 시도해 주세요.";
 }

@@ -14,7 +14,7 @@ public enum ErrorCode {
   APPLICATION_ALREADY_EXISTS(409, "Application already exists", "이 전화번호로 이미 신청했어요."),
   EDITS_CLOSED(409, "Edits closed", "지금은 신청을 고칠 수 없어요."),
   FORBIDDEN(403, "Forbidden", "이 작업은 할 수 없어요."),
-  NOT_A_MEMBER(403, "Not a member", "이 공간이나 행사에 들어갈 수 없어요."),
+  NOT_A_MEMBER(403, "Not a member", "이 조직이나 행사에 들어갈 수 없어요."),
   OVERRIDE_REQUIRED(403, "Override required", "대신 실행하려면 이유를 적어 주세요."),
   RESOURCE_NOT_FOUND(404, "Resource not found", "대상을 찾을 수 없어요."),
   VALIDATION_FAILED(400, "Validation failed", "입력한 내용이 맞지 않아요."),

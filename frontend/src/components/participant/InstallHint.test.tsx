@@ -53,7 +53,7 @@ describe("PC install hint (#987)", () => {
     fakeMedia({ desktop: false });
     render(<InstallHint />);
     const { prompt } = offerInstall();
-    expect(screen.getByText("홈 화면에 추가하면 바로 들어와요.")).toBeInTheDocument();
+    expect(screen.getByText("홈 화면에 추가하면 바로 들어올 수 있어요.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "설치" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "추가" }));
     expect(prompt).toHaveBeenCalledTimes(1);

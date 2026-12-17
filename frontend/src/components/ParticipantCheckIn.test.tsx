@@ -81,7 +81,7 @@ describe("participant arrival QR", () => {
     // DEC-111: no longer sent; an offline copy saved before reads as the plain line until the next read.
     ["NOT_STARTED", "도착 QR을 보여 줄 수 없어요."],
     ["ENDED", "행사가 끝났어요."],
-    ["NOT_ELIGIBLE", "신청이 취소되어 도착 QR이 없어요. 접수처에 이름을 말해 주세요."],
+    ["NOT_ELIGIBLE", "신청을 취소해서 QR이 없어요. 접수처에 이름을 말해 주세요."],
   ])("explains %s without a QR", async (status, text) => {
     server.use(...signedIn(), checkIn({ status }));
     openApp();
@@ -92,7 +92,7 @@ describe("participant arrival QR", () => {
   it("explains a server without a QR secret", async () => {
     server.use(...signedIn(), http.get("/api/v1/participant/check-in", () => problem(404, "RESOURCE_NOT_FOUND")));
     openApp();
-    expect(await screen.findByText("도착 QR이 아직 준비되지 않았어요. 접수처에 이름을 말해 주세요.")).toBeInTheDocument();
+    expect(await screen.findByText("QR을 아직 준비하고 있어요. 접수처에 이름을 말해 주세요.")).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "도착 QR" })).not.toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });

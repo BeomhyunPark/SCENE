@@ -82,7 +82,7 @@ describe("event owner changes operator roles and removes operators (#371)", () =
     const region = await operatorsRegion();
     await choose(region, "Local staff", "Manager로 변경");
     const dialog = await screen.findByRole("dialog", { name: "Local staff님을 Manager로 바꿀까요?" });
-    expect(dialog).toHaveTextContent("개별 권한은 모두 초기화되고");
+    expect(dialog).toHaveTextContent("개별 권한은 모두 지우고");
     expect(operatorRequests.some((request) => request.method === "PATCH")).toBe(false);
 
     fireEvent.click(within(dialog).getByRole("button", { name: "역할 바꾸기" }));
@@ -126,7 +126,7 @@ describe("event owner changes operator roles and removes operators (#371)", () =
     expect(within(region).getByText("3명")).toBeInTheDocument();
     await choose(region, "Local staff", "빼기");
     const dialog = await screen.findByRole("dialog", { name: "Local staff님을 행사에서 뺄까요?" });
-    expect(dialog).toHaveTextContent("담당하던 업무는 담당자가 비워지고");
+    expect(dialog).toHaveTextContent("맡던 업무는 담당자 없이 남고");
 
     fireEvent.click(within(dialog).getByRole("button", { name: "빼기" }));
 
@@ -190,7 +190,7 @@ describe("event owner changes operator roles and removes operators (#371)", () =
     setLifecycle(EVENT, "ARCHIVED", 3);
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "역할 바꾸기" }));
 
-    expect(await within(region).findByRole("alert")).toHaveTextContent("보관된 행사에서는 운영 멤버 역할을 바꿀 수 없어요.");
+    expect(await within(region).findByRole("alert")).toHaveTextContent("보관한 행사에서는 운영 멤버 역할을 바꿀 수 없어요.");
     expect(rowOf(region, "Local staff")).toHaveTextContent("Staff");
   });
 
@@ -202,7 +202,7 @@ describe("event owner changes operator roles and removes operators (#371)", () =
     const region = await operatorsRegion();
     expect(
       await within(region).findByText(
-        "보관된 행사에는 운영 멤버를 추가할 수 없어요. 역할은 바꿀 수 없고 멤버 빼기는 할 수 있어요.",
+        "보관한 행사에는 운영 멤버를 추가할 수 없어요. 역할은 바꿀 수 없고, 멤버를 빼는 것만 할 수 있어요.",
       ),
     ).toBeInTheDocument();
     expect(await menuOf(region, "Local manager")).toEqual(["권한", "빼기"]);

@@ -127,7 +127,7 @@ describe("task detail", () => {
     renderDetail();
     await enableComplete();
     fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("이미 완료된 업무예요.");
+    expect(await screen.findByRole("status")).toHaveTextContent("이미 끝난 업무예요.");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -234,7 +234,7 @@ describe("task detail", () => {
     renderDetail();
     await enableComplete();
     fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("보관된 행사는 바꿀 수 없어요.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("보관한 행사는 바꿀 수 없어요.");
     expect(screen.queryByRole("button", { name: "업무 삭제" })).not.toBeInTheDocument();
   });
 

@@ -262,7 +262,7 @@ function InvitationSession({ token }: { token: string }) {
   if (failure === "expired") {
     return (
       <InvitationFrame
-        title="초대가 만료됐어요"
+        title="초대 기간이 지났어요"
         body="새 초대가 필요해요."
         back={<HomeBackLink />}
       />
@@ -272,7 +272,7 @@ function InvitationSession({ token }: { token: string }) {
     return (
       <InvitationFrame
         title="초대가 취소됐어요"
-        body="운영자가 이 초대를 거뒀어요."
+        body="운영자가 초대를 취소했어요."
         back={<HomeBackLink />}
       />
     );
@@ -373,7 +373,7 @@ function PendingSpaceInvite({
   return (
     <InvitationFrame
       title={`${spaceName} 조직 초대를 받았어요`}
-      body={`${inviterName}님이 ${spaceName} 조직의 멤버로 초대했어요. 수락하면 이 조직의 멤버가 돼요. 행사에는 운영 멤버로 추가될 때 들어갈 수 있어요.`}
+      body={`${inviterName}님이 ${spaceName} 조직의 멤버로 초대했어요. 수락하면 이 조직의 멤버가 돼요. 행사에는 운영 멤버로 추가된 뒤에 들어갈 수 있어요.`}
       actions={
         <Button type="button" variant="primary" size={40} block loading={loading} onClick={onAccept}>
           초대 수락
@@ -402,7 +402,7 @@ function SpaceAlreadyAccepted({ spaceName }: { spaceName: string }) {
   return (
     <InvitationFrame
       title={spaceName ? `${spaceName} 조직 초대는 이미 수락했어요` : "이미 수락한 조직 초대예요"}
-      body="이 링크는 한 번만 쓰여요. 행사 목록에서 이어서 볼 수 있어요."
+      body="이 링크는 한 번만 쓸 수 있어요. 행사 목록에서 이어서 볼 수 있어요."
       actions={
         <ButtonLink variant="primary" size={40} to="/events">
           행사 목록
@@ -467,7 +467,7 @@ function AlreadyAccepted({ eventId, eventName }: { eventId: string; eventName: s
   return (
     <InvitationFrame
       title={eventName ? `${eventName} 초대는 이미 수락했어요` : "이미 수락한 행사 초대예요"}
-      body={eventId ? "이 링크는 한 번만 쓰여요. 행사는 바로 열 수 있어요." : "행사 목록에서 이어서 볼 수 있어요."}
+      body={eventId ? "이 링크는 한 번만 쓸 수 있어요. 행사는 바로 열 수 있어요." : "행사 목록에서 이어서 볼 수 있어요."}
       actions={<EventActions eventId={eventId} />}
     />
   );

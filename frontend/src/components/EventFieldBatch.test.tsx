@@ -163,13 +163,13 @@ describe("family QR at the desk (DEC-135)", () => {
       ),
     );
     await openField();
-    fireEvent.click(await screen.findByRole("button", { name: "떠남" }, WAIT));
+    fireEvent.click(await screen.findByRole("button", { name: "귀가" }, WAIT));
     const region = await openScanner();
     const input = within(region).getByLabelText("데려간 사람");
     fireEvent.click(within(region).getByRole("button", { name: "엄마" }));
     act(() => camera.read(FAMILY));
 
-    await within(region).findByText("떠남 기록됨 1명", {}, WAIT);
+    await within(region).findByText("귀가 기록됨 1명", {}, WAIT);
     expect(within(region).getByText("엄마", { selector: ".event-field__scan-group" })).toBeInTheDocument();
     expect(within(within(region).getByRole("list", { name: "가족" })).getByText("도착 전")).toBeInTheDocument();
     await waitFor(
@@ -258,7 +258,7 @@ describe("several people from the roster (DEC-135)", () => {
     publish(EVENT, localUsers[0].userId, { expectedBoardVersion: board.boardVersion, confirmUnassigned: true });
     const sent = posts();
     await openField();
-    fireEvent.click(await screen.findByRole("button", { name: "떠남" }, WAIT));
+    fireEvent.click(await screen.findByRole("button", { name: "귀가" }, WAIT));
     fireEvent.click(screen.getByRole("button", { name: "조별 명단" }));
     fireEvent.click(await screen.findByRole("button", { name: "선택" }, WAIT));
     const groups = await screen.findByRole("list", { name: "조별 체크인 현황" }, WAIT);
@@ -269,12 +269,12 @@ describe("several people from the roster (DEC-135)", () => {
     fireEvent.click(await within(card).findByRole("button", { name: "2조 조 전체 선택" }, WAIT));
     const bar = screen.getByRole("group", { name: "여러 명 기록" });
     const count = 3;
-    fireEvent.click(within(bar).getByRole("button", { name: "3명 떠남" }));
-    const dialog = await screen.findByRole("dialog", { name: `${count}명 떠남` });
+    fireEvent.click(within(bar).getByRole("button", { name: "3명 귀가" }));
+    const dialog = await screen.findByRole("dialog", { name: `${count}명 귀가` });
     fireEvent.click(within(dialog).getByRole("button", { name: "할머니" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "떠남 기록" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "귀가 기록" }));
 
-    expect(await screen.findByText(`떠남 ${count}`, {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText(`귀가 ${count}`, {}, WAIT)).toBeInTheDocument();
     const batch = sent.find((post) => post.path.endsWith("/departures/batch"));
     expect(batch?.body).toMatchObject({ mode: "MANUAL", pickedUpBy: "할머니" });
     expect((batch?.body.participantIds as string[]).length).toBe(count);

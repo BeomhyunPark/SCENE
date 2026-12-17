@@ -155,7 +155,7 @@ export const eventHandlers = [
     notifyOwners(event.spaceId, operator.userId, {
       kind: "SPACE_EVENT_CREATED",
       target: { type: "EVENT", id: event.eventId },
-      title: "새 행사가 만들어졌어요",
+      title: "새 행사가 생겼어요",
       body: `${event.name} · ${operator.displayName} 님`,
     });
     const detail = toDetail(event);

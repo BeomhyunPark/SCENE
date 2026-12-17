@@ -223,7 +223,7 @@ describe("event registration setup", () => {
     fireEvent.click(screen.getByRole("button", { name: "자가용으로 오나요? 수정" }));
     fireEvent.click(screen.getByRole("button", { name: "자가용으로 오나요? 삭제" }));
     fireEvent.click(screen.getByRole("button", { name: "삭제" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("다른 질문의 표시 조건");
+    expect(await screen.findByRole("alert")).toHaveTextContent("다른 질문이 표시 조건으로");
 
     fireEvent.click(screen.getByRole("button", { name: "몇 명 태울 수 있나요? 수정" }));
     fireEvent.click(screen.getByRole("button", { name: "몇 명 태울 수 있나요? 삭제" }));
@@ -356,7 +356,7 @@ describe("event registration setup", () => {
     await createForm(localEvent.eventId);
     renderSetup();
     expect(await (await questionList()).findByText("이름")).toBeInTheDocument();
-    expect(screen.getByText("종료된 행사는 신청을 열 수 없어요.")).toBeInTheDocument();
+    expect(screen.getByText("종료한 행사는 신청을 열 수 없어요.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "신청 열기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "신청 닫기" })).not.toBeInTheDocument();
     // The server refuses question edits once ended (#802): the controls are gone, the questions stay.
@@ -434,7 +434,7 @@ describe("event registration setup", () => {
 
     const list = await questionList();
     expect(await list.findByText("참석 방식")).toBeInTheDocument();
-    expect(list.getByText("숙박하는 밤을 모두 골라주세요")).toBeInTheDocument();
+    expect(list.getByText("숙박하는 밤을 모두 골라 주세요")).toBeInTheDocument();
     expect(list.getByText("개인정보 수집·이용에 동의해요")).toBeInTheDocument();
     const sent = operatorRequests.find((request) => request.method === "PUT" && request.url.endsWith("/setup"));
     expect(sent?.body).toMatchObject({
@@ -457,9 +457,9 @@ describe("event registration setup", () => {
     expect(preview.getByText(/어떻게 돌아가세요/)).toBeInTheDocument();
     fireEvent.click(preview.getByRole("radio", { name: "자차 (직접 운전)" }));
     expect(preview.queryByText(/어떻게 돌아가세요/)).not.toBeInTheDocument();
-    expect(preview.getByText(/동승자를 태울 수 있어요/)).toBeInTheDocument();
+    expect(preview.getByText(/동승자를 태울 수 있나요/)).toBeInTheDocument();
     fireEvent.click(preview.getByRole("button", { name: "처음부터" }));
-    expect(preview.queryByText(/동승자를 태울 수 있어요/)).not.toBeInTheDocument();
+    expect(preview.queryByText(/동승자를 태울 수 있나요/)).not.toBeInTheDocument();
 
     // A generated question takes new wording only, and keeps it when the setup changes.
     expect(list.queryByRole("button", { name: "참석 방식 삭제" })).not.toBeInTheDocument();
@@ -474,7 +474,7 @@ describe("event registration setup", () => {
     openSetup();
     fireEvent.click(screen.getByRole("checkbox", { name: /부분 참석 받기/ }));
     fireEvent.click(screen.getByRole("button", { name: "설정 저장" }));
-    await waitFor(() => expect(list.queryByText("숙박하는 밤을 모두 골라주세요")).not.toBeInTheDocument());
+    await waitFor(() => expect(list.queryByText("숙박하는 밤을 모두 골라 주세요")).not.toBeInTheDocument());
     expect(list.getByText("어떻게 참석하세요?")).toBeInTheDocument();
     expect(previewRegion().getByRole("radio", { name: "전체 참석 (2박 3일)" })).toBeInTheDocument();
     expect(previewRegion().getByRole("radio", { name: "집회만 참석" })).toBeInTheDocument();
@@ -498,14 +498,14 @@ describe("event registration setup", () => {
     expect(sample.getByText("1월 24일 (일) 점심까지")).toBeInTheDocument();
     expect(screen.getByText(/중간에 나갔다가 다시 오는 경우는 따로 챙겨 주세요/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /칸마다 고르기/ }));
-    expect(sample.getByText("참석할 프로그램과 식사를 선택해주세요")).toBeInTheDocument();
+    expect(sample.getByText("참석할 프로그램과 식사를 선택해 주세요")).toBeInTheDocument();
     expect(sample.getByText("외 4칸")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /도착~출발만 받기/ }));
     fireEvent.click(screen.getByRole("button", { name: "질문 만들기" }));
 
     const list = await questionList();
     expect(await list.findByText("수련회장에 언제 도착하나요?")).toBeInTheDocument();
-    expect(list.queryByText("숙박하는 밤을 모두 골라주세요")).not.toBeInTheDocument();
+    expect(list.queryByText("숙박하는 밤을 모두 골라 주세요")).not.toBeInTheDocument();
     const sent = operatorRequests.findLast((request) => request.method === "PUT" && request.url.endsWith("/setup"));
     expect(sent?.body).toMatchObject({ attendance: { partial: true, worshipOnly: false, mode: "RANGE" } });
 
@@ -643,7 +643,7 @@ describe("event registration setup", () => {
       "한 줄에 하나씩 적어 주세요\n예) 1셀\n2셀",
     );
     fireEvent.change(screen.getByRole("textbox", { name: /중그룹 목록/ }), { target: { value: "1중그룹\n2중그룹\n" } });
-    expect(screen.getByText(/새가족으로 분류되고 셀은 묻지 않아요/)).toBeInTheDocument();
+    expect(screen.getByText(/새가족으로 분류하고 셀은 묻지 않아요/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "질문 만들기" }));
 
     const list = await questionList();
@@ -880,7 +880,7 @@ describe("신청 수정 받기 (#427)", () => {
     );
     renderSetup();
     fireEvent.click(await within(await screen.findByRole("region", { name: "신청 수정 받기" })).findByRole("switch", { name: "신청 수정 받기" }));
-    expect(await screen.findByText("끝난 행사에서는 수정을 받을 수 없어요.")).toBeInTheDocument();
+    expect(await screen.findByText("끝난 행사는 신청 수정을 받을 수 없어요.")).toBeInTheDocument();
     // The refusal leaves the switch where the saved setting is.
     expect(screen.getByRole("switch", { name: "신청 수정 받기" })).toBeChecked();
     expect(screen.queryByText("hidden from the screen")).not.toBeInTheDocument();
@@ -974,7 +974,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
     await screen.findByRole("region", { name: "신청 기간" }, { timeout: 4000 });
     const mark = operatorRequests.length;
     await fillPeriod("2099-12-15T09:00", "2099-12-15T08:00");
-    expect(within(periodPanel()).getByRole("alert")).toHaveTextContent("닫는 시각은 여는 시각보다 뒤여야 해요.");
+    expect(within(periodPanel()).getByRole("alert")).toHaveTextContent("닫는 시각은 여는 시각보다 늦어야 해요.");
     expect(periodBodies(mark)).toEqual([]);
   });
 
@@ -985,7 +985,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
     await screen.findByRole("region", { name: "신청 기간" }, { timeout: 4000 });
     const mark = operatorRequests.length;
     await fillPeriod("", "2020-12-01T09:00");
-    expect(within(periodPanel()).getByRole("alert")).toHaveTextContent("닫는 시각은 지금보다 뒤여야 해요.");
+    expect(within(periodPanel()).getByRole("alert")).toHaveTextContent("닫는 시각은 현재 시각보다 늦어야 해요.");
     expect(screen.queryByRole("button", { name: "시작하기" })).not.toBeInTheDocument();
     expect(operatorRequests.slice(mark).filter((request) => request.method !== "GET")).toEqual([]);
   });

@@ -28,7 +28,7 @@ describe("event survey (DEC-116)", () => {
     await openAs(0, "ACTIVE");
     const list = await screen.findByRole("region", { name: /문항/ }, { timeout: 4000 });
     expect(within(list).getByText("전체 만족도")).toBeInTheDocument();
-    expect(within(list).getByText("다음에도 참여할까요?")).toBeInTheDocument();
+    expect(within(list).getByText("다음에도 참여하고 싶으신가요?")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "설문 열기" })).not.toBeInTheDocument();
     expect(screen.getByText("행사를 종료한 뒤에 열 수 있어요.")).toBeInTheDocument();
   });

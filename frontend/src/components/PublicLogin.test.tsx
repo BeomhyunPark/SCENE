@@ -47,7 +47,7 @@ describe("PublicLogin", () => {
     vi.stubEnv("DEV", false);
     await renderLogin();
     expect(screen.getByRole("heading", { name: "SCENE 시작하기" })).toBeInTheDocument();
-    expect(screen.getByText("Google 계정으로 로그인해요. 처음이면 이때 계정이 만들어져요.")).toBeInTheDocument();
+    expect(screen.getByText("Google 계정으로 로그인해요. 처음이라면 이때 계정을 만들어 드려요.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Google 계정으로 계속하기" })).toHaveAttribute("type", "button");
     expect(screen.getByRole("link", { name: "처음 화면으로" })).toHaveAttribute("href", "/");
     expect(screen.queryByRole("textbox")).toBeNull();
@@ -85,7 +85,7 @@ describe("PublicLogin", () => {
 
   it("explains a Google sign-in that came back with an error", async () => {
     await renderLogin("/login?error=google_unverified");
-    expect(statusTexts()).toContain("Google에서 이메일이 확인된 계정만 로그인할 수 있어요.");
+    expect(statusTexts()).toContain("Google에서 이메일 인증을 마친 계정만 로그인할 수 있어요.");
   });
 
   it("points to the dev login when DEV is on and a page is waiting", async () => {

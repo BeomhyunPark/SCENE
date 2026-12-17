@@ -102,7 +102,7 @@ describe("시트 AI 채팅 (#856)", () => {
     await login({ userId: OWNER });
     const panel = await openChat();
     ask(panel, "필터로 참가자 골라줘");
-    expect(await within(panel).findByText("참가자 수를 세요.")).toBeInTheDocument();
+    expect(await within(panel).findByText("참가자 수를 집계해요.")).toBeInTheDocument();
     expect(lastSheetChatRequest!.retry).toContain("지원하지 않는 함수 FILTER");
     expect(within(panel).getByRole("table", { name: "미리보기" })).toHaveTextContent("4");
 

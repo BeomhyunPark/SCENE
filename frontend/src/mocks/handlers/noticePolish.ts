@@ -27,7 +27,7 @@ export const noticePolishHandlers = [
 ];
 
 const CLOSING: Record<string, string> = {
-  DEFAULT: "궁금한 점은 가까운 운영진에게 물어봐 주세요.",
+  DEFAULT: "궁금한 점은 가까운 운영진에게 문의해 주세요.",
   FORMAL: "문의 사항은 가까운 운영진에게 말씀해 주시기 바랍니다.",
   FRIENDLY: "궁금한 건 편하게 운영진한테 물어봐 주세요 😊",
   BRIEF: "문의: 운영진",

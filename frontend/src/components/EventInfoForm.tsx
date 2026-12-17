@@ -170,7 +170,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       } else if (isApiError(error, "VALIDATION_FAILED")) {
         const field = error.errors?.[0]?.field;
         if (field === "endDate" && start && end && days(start, end) > 10) {
-          setMessage({ text: "신청서 설정은 10일까지 쓸 수 있어요.", error: true });
+          setMessage({ text: "행사 기간이 10일을 넘으면 신청서 설정을 쓸 수 없어요.", error: true });
         } else if (field === "place") {
           setMessage({ text: "장소를 확인해 주세요.", error: true });
         } else if (field === "timeZone") {
@@ -437,7 +437,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             {periodLabel(event.startDate, event.endDate)}
             <br />→ {periodLabel(start, shiftedEnd)}
           </p>
-          <p className="event-info__saved">일정·신청 답이 함께 옮겨지고 참가자에게 알림이 가요.</p>
+          <p className="event-info__saved">일정과 신청 답을 함께 옮기고 참가자에게 알려요.</p>
           <ResetLine returns={shiftReturns} checkedIn={checkedIn} />
         </ConfirmDialog>
       ) : null}
@@ -468,7 +468,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
 function ResetLine({ returns, checkedIn }: { returns: boolean; checkedIn: number }) {
   const parts = [];
   if (returns) parts.push("행사 시작일이 미뤄져 준비 중으로 돌아가요.");
-  if (checkedIn > 0) parts.push(`체크인 ${checkedIn}명이 취소돼요.`);
+  if (checkedIn > 0) parts.push(`체크인 ${checkedIn}명을 취소해요.`);
   return parts.length > 0 ? <p className="event-info__saved">{sentenceLines(parts.join(" "))}</p> : null;
 }
 

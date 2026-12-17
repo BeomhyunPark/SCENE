@@ -180,7 +180,7 @@ public final class FormPreset {
             new Question(
                 "ARRIVAL_SLOT",
                 wording.arrivalSlot(),
-                "도착부터 출발까지의 식사와 프로그램에 모두 참석하는 것으로 신청됩니다.",
+                "도착부터 출발까지의 식사와 프로그램에 모두 참석하는 것으로 신청해요.",
                 AnswerType.SINGLE_CHOICE,
                 true,
                 single(from, false),
@@ -223,7 +223,7 @@ public final class FormPreset {
         out.add(
             new Question(
                 "LODGING",
-                "숙박하는 밤을 모두 골라주세요",
+                "숙박하는 밤을 모두 골라 주세요",
                 "숙박하지 않으면 비워 두세요.",
                 AnswerType.MULTI_CHOICE,
                 false,
@@ -255,9 +255,9 @@ public final class FormPreset {
         out.add(
             new Question(
                 "MEALS",
-                "참석할 프로그램과 식사를 선택해주세요",
+                "참석할 프로그램과 식사를 선택해 주세요",
                 "참석하는 일정에 포함되는 식사와 프로그램을 모두 선택해 주세요."
-                    + " ※ 식사는 실제 식사 여부와 관계없이 참석 일정에 포함된 경우 신청 인원에 반영됩니다.",
+                    + " ※ 식사는 실제로 드시지 않아도 참석 일정에 들어 있으면 신청 인원에 포함해요.",
                 AnswerType.MULTI_CHOICE,
                 true,
                 multi(cells),
@@ -278,7 +278,7 @@ public final class FormPreset {
         out.add(
             new Question(
                 "MEALS",
-                "참석할 집회를 선택해주세요",
+                "참석할 집회를 선택해 주세요",
                 null,
                 AnswerType.MULTI_CHOICE,
                 true,
@@ -290,7 +290,7 @@ public final class FormPreset {
       out.add(
           new Question(
               "PARTIAL_NOTE",
-              "운영진이 알아야 할 부분 참석 메모가 있나요?",
+              "부분 참석과 관련해 운영진에게 알릴 내용이 있나요?",
               setup.range() ? wording.partialNote() : null,
               AnswerType.LONG_TEXT,
               false,
@@ -340,7 +340,7 @@ public final class FormPreset {
           new Question(
               "MIDDLE_GROUP",
               "중그룹",
-              "소속 중그룹을 골라주세요. 아직 중그룹이 없는 새가족은 '" + NEWCOMER_LABEL + "'을 골라주세요.",
+              "소속 중그룹을 골라 주세요. 아직 중그룹이 없는 새가족은 '" + NEWCOMER_LABEL + "'을 골라 주세요.",
               AnswerType.DROPDOWN,
               true,
               dropdown(options),
@@ -366,10 +366,10 @@ public final class FormPreset {
       for (String name : setup.cells()) {
         options.add(option(listOptionId("cell", name), name, null, false, null));
       }
-      String description = "소속 셀을 골라주세요.";
+      String description = "소속 셀을 골라 주세요.";
       if (!middleChoice) {
         options.add(option(NEWCOMER, NEWCOMER_LABEL, null, false, null));
-        description += " 아직 셀이 없는 새가족은 '" + NEWCOMER_LABEL + "'을 골라주세요.";
+        description += " 아직 셀이 없는 새가족은 '" + NEWCOMER_LABEL + "'을 골라 주세요.";
       }
       out.add(
           new Question(
@@ -529,7 +529,7 @@ public final class FormPreset {
       out.add(
           new Question(
               "CARPOOL_OFFER",
-              "동승자를 태울 수 있어요?",
+              "동승자를 태울 수 있나요?",
               null,
               AnswerType.YES_NO,
               true,
@@ -541,11 +541,11 @@ public final class FormPreset {
       seats.put("unit", "명");
       out.add(
           new Question(
-              "CARPOOL_SEATS", "몇 명까지 태울 수 있어요?", null, AnswerType.NUMBER, true, seats, offers));
+              "CARPOOL_SEATS", "몇 명까지 태울 수 있나요?", null, AnswerType.NUMBER, true, seats, offers));
       out.add(
           new Question(
               "CARPOOL_AREA",
-              "어느 동네에서 태울 수 있어요?",
+              "어느 동네에서 태울 수 있나요?",
               null,
               AnswerType.SHORT_TEXT,
               true,
@@ -565,7 +565,7 @@ public final class FormPreset {
       out.add(
           new Question(
               "MOBILITY_IN",
-              "갈 때 어느 동네에서 타면 편해요?",
+              "갈 때 어느 동네에서 타면 편하세요?",
               SUPPORT_NOTICE,
               AnswerType.SHORT_TEXT,
               true,
@@ -605,7 +605,7 @@ public final class FormPreset {
         out.add(
             new Question(
                 "MOBILITY_OUT",
-                "올 때 어느 동네에서 내리면 편해요?",
+                "올 때 어느 동네에서 내리면 편하세요?",
                 SUPPORT_NOTICE,
                 AnswerType.SHORT_TEXT,
                 true,

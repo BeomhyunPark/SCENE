@@ -24,7 +24,7 @@ function made(title: string, kind: string, target: { type: string; id: string | 
 
 describe("조직 알림 (#604)", () => {
   it("lists what happened in the organization, opens it, marks it read and clears the badge", async () => {
-    made("새 행사가 만들어졌어요", "SPACE_EVENT_CREATED", { type: "EVENT", id: localEvent.eventId }, "겨울 수련회 · 김하나 님");
+    made("새 행사가 생겼어요", "SPACE_EVENT_CREATED", { type: "EVENT", id: localEvent.eventId }, "겨울 수련회 · 김하나 님");
     made("새 멤버가 들어왔어요", "SPACE_MEMBER_JOINED", { type: "MEMBER", id: "m1" }, "이두리 님이 초대를 수락했어요");
     await login({ userId: OWNER });
     openApp("/notifications");

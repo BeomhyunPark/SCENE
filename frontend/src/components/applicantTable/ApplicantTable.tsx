@@ -902,7 +902,7 @@ function CountView({
           />
         </label>
       </div>
-      {!first ? <p className="roster__hint">{sentenceLines(`질문을 고르면 지금 걸러진 ${rows.length}명을 보기별로 세요. 둘을 고르면 교차표가 나와요.`)}</p> : null}
+      {!first ? <p className="roster__hint">{sentenceLines(`질문을 고르면 지금 필터에 맞는 ${rows.length}명을 보기별로 집계해요. 두 개를 고르면 교차표를 보여 줘요.`)}</p> : null}
       {first && !second ? <Pivot column={first} rows={rows} onPick={(key) => onPick([[first.id, key]])} /> : null}
       {first && second ? <Cross a={first} b={second} rows={rows} onPick={(x, y) => onPick([[first.id, x], [second.id, y]])} /> : null}
     </div>
@@ -952,7 +952,7 @@ function Pivot({ column, rows, onPick }: { column: ColumnDef; rows: readonly Tab
           </tr>
         </tfoot>
       </table>
-      {column.type === "multi" ? <p className="roster__hint">{sentenceLines("여러 개를 고른 사람은 고른 보기마다 한 번씩 세요. 그래서 합이 사람 수보다 클 수 있어요.")}</p> : null}
+      {column.type === "multi" ? <p className="roster__hint">{sentenceLines("여러 개를 고른 사람은 고른 보기마다 한 번씩 집계해서, 합계가 사람 수보다 클 수 있어요.")}</p> : null}
     </div>
   );
 }
@@ -1016,7 +1016,7 @@ function Cross({ a, b, rows, onPick }: { a: ColumnDef; b: ColumnDef; rows: reado
         </tfoot>
       </table>
       {a.type === "multi" || b.type === "multi" ? (
-        <p className="roster__hint">여러 개를 고른 사람은 고른 보기마다 한 번씩 세요.</p>
+        <p className="roster__hint">여러 개를 고른 사람은 고른 보기마다 한 번씩 집계해요.</p>
       ) : null}
     </div>
   );

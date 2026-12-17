@@ -181,7 +181,7 @@ describe("숙소 card and screen (#459, DEC-085)", () => {
     server.use(...shell(assigned({ status: "UNASSIGNED", myRoom: null, notLodging: true, rosterScope: "ROOMMATES", rooms: null })));
     openApp();
     const card = await screen.findByRole("region", { name: "숙소" });
-    expect(await within(card).findByText("숙박하지 않는 것으로 신청했어요. 배정된 방이 없어요.")).toBeInTheDocument();
+    expect(await within(card).findByText("숙박하지 않는다고 신청하셔서 배정한 방이 없어요.")).toBeInTheDocument();
   });
 
   it("still shows a room left after the person stopped staying overnight, with a note", async () => {
@@ -189,13 +189,13 @@ describe("숙소 card and screen (#459, DEC-085)", () => {
     openApp();
     const card = await screen.findByRole("region", { name: "숙소" });
     expect(await within(card).findByText("301호")).toBeInTheDocument();
-    expect(within(card).getByText(/숙박하지 않는 것으로 신청했지만 방이 배정되어 있어요/)).toBeInTheDocument();
+    expect(within(card).getByText(/숙박하지 않는다고 신청했지만 방을 배정받았어요/)).toBeInTheDocument();
   });
 
   it("has no card for NOT_ELIGIBLE and says why on the screen", async () => {
     server.use(...shell({ status: "NOT_ELIGIBLE", publishedAt: null, rosterScope: "ALL", notLodging: false, myRoom: null, rooms: null }));
     openApp(`/participate/${EVENT}/rooms`);
-    expect(await screen.findByText("신청이 접수된 참가자에게 숙소가 보여요.")).toBeInTheDocument();
+    expect(await screen.findByText("신청 접수를 마친 참가자에게만 숙소를 보여 드려요.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "홈으로" }));
     await screen.findByRole("region", { name: "행사" });
     expect(screen.queryByRole("region", { name: "숙소" })).not.toBeInTheDocument();
@@ -304,7 +304,7 @@ describe("숙소 on the mock server", () => {
     publishParticipantRooms(EVENT, [{ roomId: "r1", name: "301호", members: [] }]);
     openApp();
     const card = await screen.findByRole("region", { name: "숙소" });
-    expect(await within(card).findByText("숙박하지 않는 것으로 신청했어요. 배정된 방이 없어요.")).toBeInTheDocument();
+    expect(await within(card).findByText("숙박하지 않는다고 신청하셔서 배정한 방이 없어요.")).toBeInTheDocument();
   });
 });
 

@@ -323,9 +323,9 @@ describe("participant group", () => {
     openApp();
     const list = await screen.findByRole("list", { name: "우리 조 조원" });
     const row = within(list).getAllByRole("listitem").find((item) => item.textContent?.includes("김민수"))!;
-    expect(within(row).getByText("떠남 13:05")).toBeInTheDocument();
+    expect(within(row).getByText("귀가 13:05")).toBeInTheDocument();
     expect(within(row).queryByText(/^도착/)).not.toBeInTheDocument();
-    expect(within(list).getAllByText(/^떠남 /)).toHaveLength(1);
+    expect(within(list).getAllByText(/^귀가 /)).toHaveLength(1);
   });
 
   it("shows the room only when the server sends one", async () => {
@@ -378,7 +378,7 @@ describe("participant group", () => {
   it("explains that groups are not published yet", async () => {
     server.use(...signedIn(), group({ status: "NOT_PUBLISHED", publishedAt: null, group: null }));
     openApp();
-    expect(await screen.findByText("조 안내가 아직 열리지 않았어요")).toBeInTheDocument();
+    expect(await screen.findByText("조 편성을 아직 공개하지 않았어요")).toBeInTheDocument();
     expect(within(groupRegion()).queryByText(/기준$/)).not.toBeInTheDocument();
   });
 

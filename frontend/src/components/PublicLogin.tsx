@@ -15,7 +15,7 @@ const DevLoginPanel = import.meta.env.DEV
 const LEAVE_MS = 700;
 
 function googleErrorCopy(code: string | null): string | null {
-  if (code === "google_unverified") return "Google에서 이메일이 확인된 계정만 로그인할 수 있어요.";
+  if (code === "google_unverified") return "Google에서 이메일 인증을 마친 계정만 로그인할 수 있어요.";
   if (code === "google") return "Google 로그인을 마치지 못했어요. 다시 시도해 주세요.";
   return null;
 }
@@ -77,7 +77,7 @@ export function PublicLogin() {
         <div className="launch-card">
           <h1 className="launch-card__title">SCENE 시작하기</h1>
           <p className="launch-card__support">
-            {sentenceLines("Google 계정으로 로그인해요. 처음이면 이때 계정이 만들어져요.")}
+            {sentenceLines("Google 계정으로 로그인해요. 처음이라면 이때 계정을 만들어 드려요.")}
           </p>
           <button type="button" className="public-login__google" onClick={continueWithGoogle}>
             <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">

@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Departure object of api.md "떠남" (#964, DEC-117). The stored row joined with operator display
+ * Departure object of api.md "귀가" (#964, DEC-117). The stored row joined with operator display
  * names, the same shape as {@link CheckIn}. Operator references are {@code users.id} and the
  * display name only (DEC-060). {@code pickedUpBy} is 데려간 사람 (#1229, DEC-133), free text or null; a
  * cancelled row keeps the value it had.

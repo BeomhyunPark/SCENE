@@ -150,20 +150,20 @@ describe("식수 현황 screen", () => {
     openMeals();
     await screen.findByRole("region", { name: /다음 식사/ });
     const line = () => screen.getByRole("button", { name: "새로 고침" }).previousElementSibling!;
-    expect(line()).not.toHaveTextContent("새로 읽지 못했어요");
+    expect(line()).not.toHaveTextContent("새로 불러오지 못했어요");
 
     const online = vi.spyOn(navigator, "onLine", "get");
     online.mockReturnValue(false);
     act(() => {
       window.dispatchEvent(new Event("offline"));
     });
-    expect(line()).toHaveTextContent("· 새로 읽지 못했어요");
+    expect(line()).toHaveTextContent("· 새로 불러오지 못했어요");
 
     online.mockReturnValue(true);
     act(() => {
       window.dispatchEvent(new Event("online"));
     });
-    expect(line()).not.toHaveTextContent("새로 읽지 못했어요");
+    expect(line()).not.toHaveTextContent("새로 불러오지 못했어요");
     online.mockRestore();
   });
 

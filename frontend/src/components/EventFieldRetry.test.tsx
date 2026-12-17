@@ -121,14 +121,14 @@ describe("field check-in retry", () => {
     await openField();
     fireEvent.click(within(await rosterRow("95 한지우")).getByRole("button", { name: "95 한지우 체크인" }));
 
-    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("95 한지우 님 체크인이 처리됐는지 확인하지 못했어요.");
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("95 한지우 님 체크인 처리 여부를 확인하지 못했어요.");
     expect(keys).toHaveLength(4);
     const row = await rosterRow("95 한지우");
     expect(within(row).getByText("확인 안 됨")).toBeInTheDocument();
     expect(within(row).queryByText("도착")).not.toBeInTheDocument();
     const pending = pendingRegion()!;
     expect(pending).toHaveTextContent("확인 안 된 요청 1건");
-    expect(pending).toHaveTextContent("이 화면을 닫거나 새로 고치면 이 목록은 사라져요.");
+    expect(pending).toHaveTextContent("이 화면을 닫거나 새로 고치면 목록이 사라지니");
     expect(within(pending).getByText("95 한지우 님 체크인")).toBeInTheDocument();
 
     // Pressing 체크인 is gone for this row; 다시 시도 keeps the key.
@@ -230,9 +230,9 @@ describe("field check-in retry", () => {
     await openField();
     fireEvent.click(within(await rosterRow("94 김하늘")).getByRole("button", { name: "94 김하늘 체크인" }));
 
-    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("종료된 행사라 체크인과 취소를 할 수 없어요.");
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("종료한 행사라 체크인과 취소를 할 수 없어요.");
     expect(keys).toHaveLength(2);
-    expect(await screen.findByRole("note", {}, WAIT)).toHaveTextContent("종료된 행사라");
+    expect(await screen.findByRole("note", {}, WAIT)).toHaveTextContent("종료한 행사라");
     expect(pendingRegion()).not.toBeInTheDocument();
     expect(checkInLogsOf(EVENT)).toHaveLength(0);
   });
@@ -248,7 +248,7 @@ describe("field check-in retry", () => {
     server.resetHandlers();
     setLifecycle(EVENT, "ENDED", 3);
     fireEvent.click(within(pendingRegion()!).getByRole("button", { name: "95 한지우 님 체크인 다시 시도" }));
-    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("종료된 행사라 체크인과 취소를 할 수 없어요.");
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("종료한 행사라 체크인과 취소를 할 수 없어요.");
     await waitFor(() => expect(pendingRegion()).not.toBeInTheDocument(), WAIT);
   });
 

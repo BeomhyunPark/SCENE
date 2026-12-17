@@ -213,8 +213,8 @@ describe("field check-in", () => {
   });
 
   it.each([
-    ["ENDED", "종료된 행사라 체크인과 취소를 할 수 없어요."],
-    ["ARCHIVED", "보관된 행사라 체크인과 취소를 할 수 없어요."],
+    ["ENDED", "종료한 행사라 체크인과 취소를 할 수 없어요."],
+    ["ARCHIVED", "보관한 행사라 체크인과 취소를 할 수 없어요."],
     ["DRAFT", "행사 운영을 시작하면 체크인할 수 있어요."],
   ] as const)("blocks check-in on a %s event and says why", async (status, copy) => {
     seedCheckIn(EVENT, participant("박서준").participantId);
@@ -273,7 +273,7 @@ describe("field check-in", () => {
     const row = await rosterRow("94 김하늘");
     setLifecycle(EVENT, "ENDED", 3);
     fireEvent.click(within(row).getByRole("button", { name: "94 김하늘 체크인" }));
-    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("종료된 행사라 체크인과 취소를 할 수 없어요.");
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("종료한 행사라 체크인과 취소를 할 수 없어요.");
     expect(await screen.findByRole("note", {}, WAIT)).toBeInTheDocument();
   });
 

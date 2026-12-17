@@ -262,7 +262,7 @@ export function EventCreate() {
         >
           {step === 1 ? (
             <fieldset className="event-create__step">
-              <legend className="event-create__title">어떤 행사예요?</legend>
+              <legend className="event-create__title">어떤 행사인가요?</legend>
               <div className="event-create__kinds">
                 {EVENT_TYPE_OPTIONS.map((type) => (
                   <button
@@ -290,7 +290,7 @@ export function EventCreate() {
           {step === 2 ? (
             <fieldset className="event-create__step">
               <legend className="event-create__title">
-                언제, 어디서 해요?
+                언제, 어디서 하나요?
               </legend>
               <div className="event-create__field">
                 <label className="event-create__label" htmlFor="event-name">

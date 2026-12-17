@@ -86,7 +86,7 @@ export function ParticipantCheckIn({
           <QrCode value={data.code} />
           {bare ? null : (
             <p className="participant-gate__body">
-              {data.checkedIn ? "떠날 때 접수처에 이 QR을 다시 보여 주세요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
+              {data.checkedIn ? "귀가할 때 접수처에 이 QR을 다시 보여 주세요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
             </p>
           )}
         </>
@@ -139,7 +139,7 @@ function statusText(data: CheckInState): string {
     case "ENDED":
       return "행사가 끝났어요.";
     case "NOT_ELIGIBLE":
-      return "신청이 취소되어 도착 QR이 없어요. 접수처에 이름을 말해 주세요.";
+      return "신청을 취소해서 QR이 없어요. 접수처에 이름을 말해 주세요.";
     default:
       return "도착 QR을 보여 줄 수 없어요.";
   }
@@ -147,7 +147,7 @@ function statusText(data: CheckInState): string {
 
 function errorText(error: unknown): string {
   if (isApiError(error, "RESOURCE_NOT_FOUND")) {
-    return "도착 QR이 아직 준비되지 않았어요. 접수처에 이름을 말해 주세요.";
+    return "QR을 아직 준비하고 있어요. 접수처에 이름을 말해 주세요.";
   }
   if (isApiError(error, "AUTHENTICATION_REQUIRED")) return "행사 주소로 다시 들어와 주세요.";
   return "도착 QR을 불러오지 못했어요.";

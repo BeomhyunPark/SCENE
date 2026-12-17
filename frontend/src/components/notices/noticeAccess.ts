@@ -20,7 +20,7 @@ export function useNoticeAccess(event: EventDetail): { canWrite: boolean; pendin
   const archived = event.lifecycleStatus === "ARCHIVED";
   const pending = me.isPending || permissions.isPending;
   let readOnlyNote: string | null = null;
-  if (archived) readOnlyNote = "보관된 행사라 공지를 읽기만 할 수 있어요.";
+  if (archived) readOnlyNote = "보관한 행사라 공지를 읽기만 할 수 있어요.";
   else if (!pending && !mayWrite) readOnlyNote = "공지를 쓸 권한이 없어 읽기만 할 수 있어요.";
   return { canWrite: mayWrite && !archived, pending, readOnlyNote };
 }
