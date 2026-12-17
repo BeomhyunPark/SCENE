@@ -1,5 +1,5 @@
 -- Read-only account for watching the production DB by hand (docs/devops/db-watch.md).
--- Not a Flyway migration: the schema does not change. Run through db-readonly.sh, which sets :pw.
+-- Not a Flyway migration: the schema does not change. Run through db-accounts.sh, which sets :pw.
 -- Safe to run again: it resets the password and grants SELECT on tables added since.
 --
 -- What scene_ro can not do: write anything (no INSERT/UPDATE/DELETE/DDL grant), read the
@@ -60,5 +60,5 @@ END
 $$;
 
 -- Tables the app adds later (Flyway runs as scene) are readable without running this again.
--- New participants columns are not: run db-readonly.sh again after such a migration.
+-- New participants columns are not: run db-accounts.sh ro again after such a migration.
 ALTER DEFAULT PRIVILEGES FOR ROLE scene IN SCHEMA public GRANT SELECT ON TABLES TO scene_ro;
