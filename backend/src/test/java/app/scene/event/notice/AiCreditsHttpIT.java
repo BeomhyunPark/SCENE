@@ -35,7 +35,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * AI credits (#857) through the notice polish button, with a fake model that reports tokens: the
- * monthly pool stops the next call before the model, the pool is full again on the Korean 1st,
+ * monthly pool stops the next call before the model, the pool is full again on the space's billing
+ * day in Seoul (the 1st here unless a test sets another), a new space takes the day it is created,
  * concurrent charges all count, a space may have its own limit, and who may read what is left.
  */
 @SpringBootTest(
@@ -70,6 +71,11 @@ class AiCreditsHttpIT {
     model.reset();
     f = new NoticeFixture(context, jdbc, json);
     w = f.world();
+    billingDay(w, 1);
+  }
+
+  void billingDay(World world, Integer day) {
+    jdbc.update("UPDATE spaces SET billing_day = ? WHERE id = ?", day, world.spaceId);
   }
 
   @AfterEach
@@ -153,6 +159,52 @@ class AiCreditsHttpIT {
                 String.class,
                 w.spaceId))
         .containsExactly("2026-12-01", "2027-01-01");
+  }
+
+  @Test
+  void thePoolIsFullAgainOnTheBillingDayNotTheFirst() throws Exception {
+    billingDay(w, 17);
+    clock.now = Instant.parse("2026-12-17T03:00:00Z"); // 12:00 on the 17th in Seoul
+    model.answer = r -> new PolishModel.Reply("제목", "본문", "공유", 0, 2000);
+    polish().andExpect(status().isOk());
+    assertThat(balance(w.owner).get("resetsOn").asString()).isEqualTo("2027-01-17");
+
+    // The 1st changes nothing.
+    clock.now = Instant.parse("2026-12-31T15:00:00Z");
+    assertThat(balance(w.owner).get("used").asLong()).isEqualTo(10);
+    polish()
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.resetsOn").value("2027-01-17"));
+
+    // Midnight of the 17th in Seoul.
+    clock.now = Instant.parse("2027-01-16T15:00:00Z");
+    assertThat(balance(w.owner).get("used").asLong()).isZero();
+    assertThat(balance(w.owner).get("resetsOn").asString()).isEqualTo("2027-02-17");
+    polish().andExpect(status().isOk());
+    assertThat(
+            jdbc.queryForList(
+                "SELECT month::text FROM ai_credit_months WHERE space_id = ? ORDER BY month",
+                String.class,
+                w.spaceId))
+        .containsExactly("2026-12-17", "2027-01-17");
+  }
+
+  @Test
+  void aSpaceWithoutABillingDayFillsOnTheFirst() throws Exception {
+    billingDay(w, null);
+    assertThat(balance(w.owner).get("resetsOn").asString()).isEqualTo("2027-01-01");
+  }
+
+  @Test
+  void aNewSpaceTakesTheDayItIsCreatedInSeoul() throws Exception {
+    World other = f.world();
+    Integer today =
+        jdbc.queryForObject(
+            "SELECT extract(day FROM (now() AT TIME ZONE 'Asia/Seoul'))::int", Integer.class);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT billing_day FROM spaces WHERE id = ?", Integer.class, other.spaceId))
+        .isEqualTo(today);
   }
 
   @Test

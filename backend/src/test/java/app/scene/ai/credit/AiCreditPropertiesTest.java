@@ -2,7 +2,6 @@ package app.scene.ai.credit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -41,10 +40,30 @@ class AiCreditPropertiesTest {
   }
 
   @Test
-  void theMonthIsTheKoreanOne() {
-    assertThat(AiCredits.month(Instant.parse("2026-11-30T14:59:59Z")))
-        .isEqualTo(LocalDate.parse("2026-11-01"));
-    assertThat(AiCredits.month(Instant.parse("2026-11-30T15:00:00Z")))
-        .isEqualTo(LocalDate.parse("2026-12-01"));
+  void aPeriodStartsOnTheBillingDay() {
+    LocalDate dec16 = LocalDate.parse("2026-12-16");
+    LocalDate dec17 = LocalDate.parse("2026-12-17");
+    assertThat(AiCredits.periodStart(dec16, 17)).isEqualTo(LocalDate.parse("2026-11-17"));
+    assertThat(AiCredits.periodStart(dec17, 17)).isEqualTo(dec17);
+    assertThat(AiCredits.next(dec17, 17)).isEqualTo(LocalDate.parse("2027-01-17"));
+    // The 1st is the calendar month.
+    assertThat(AiCredits.periodStart(dec16, 1)).isEqualTo(LocalDate.parse("2026-12-01"));
+    assertThat(AiCredits.next(LocalDate.parse("2026-12-01"), 1))
+        .isEqualTo(LocalDate.parse("2027-01-01"));
+  }
+
+  @Test
+  void aMonthWithoutTheBillingDayStartsOnItsLastDay() {
+    // Billing on the 31st: February starts on the 28th, March on the 31st again.
+    assertThat(AiCredits.periodStart(LocalDate.parse("2027-02-27"), 31))
+        .isEqualTo(LocalDate.parse("2027-01-31"));
+    assertThat(AiCredits.next(LocalDate.parse("2027-01-31"), 31))
+        .isEqualTo(LocalDate.parse("2027-02-28"));
+    assertThat(AiCredits.periodStart(LocalDate.parse("2027-03-01"), 31))
+        .isEqualTo(LocalDate.parse("2027-02-28"));
+    assertThat(AiCredits.next(LocalDate.parse("2027-02-28"), 31))
+        .isEqualTo(LocalDate.parse("2027-03-31"));
+    assertThat(AiCredits.periodStart(LocalDate.parse("2028-02-29"), 30))
+        .isEqualTo(LocalDate.parse("2028-02-29"));
   }
 }

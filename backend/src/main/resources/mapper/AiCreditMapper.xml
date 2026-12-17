@@ -6,6 +6,10 @@
     SELECT monthly_credits FROM ai_credit_limits WHERE space_id = #{spaceId}
   </select>
 
+  <select id="findBillingDay" resultType="java.lang.Integer">
+    SELECT billing_day FROM spaces WHERE id = #{spaceId}
+  </select>
+
   <select id="findUsed" resultType="long">
     SELECT COALESCE((SELECT used_credits FROM ai_credit_months
                      WHERE space_id = #{spaceId} AND month = #{month}), 0)
