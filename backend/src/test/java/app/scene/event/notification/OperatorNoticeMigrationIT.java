@@ -73,7 +73,7 @@ class OperatorNoticeMigrationIT {
           assertThat(r.getString("kind")).isEqualTo("LIFECYCLE_OVERRIDE");
           assertThat(r.getString("target_type")).isEqualTo("EVENT");
           assertThat(r.getObject("target_id", UUID.class)).isEqualTo(eventId);
-          assertThat(r.getString("title")).isEqualTo("조직 대표 관리자가 행사 상태를 바꿨어요");
+          assertThat(r.getString("title")).isEqualTo("행사 상태를 공간 소유자가 바꿨어요");
           assertThat(r.getInt("count")).isEqualTo(1);
           assertThat(r.getTimestamp("created_at").toInstant()).isEqualTo(at);
           assertThat(r.getTimestamp("read_at").toInstant()).isEqualTo(at);
