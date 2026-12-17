@@ -54,7 +54,7 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
     await phoneA.getByRole("button", { name: "신청하기" }).click();
     await expect(phoneA.getByRole("heading", { name: "신청했어요", level: 1 })).toBeVisible();
     await phoneA.getByRole("link", { name: "내 신청 보기" }).click();
-    await expect(phoneA.getByText(`${NAME}님, 참가 신청이 됐어요.`)).toBeVisible();
+    await expect(phoneA.getByText(`${NAME}님, 참가 신청을 마쳤어요.`)).toBeVisible();
   });
 
   await test.step("2. 다시 들어오기: 휴대폰 B에서 같은 카카오로 바로 홈에 들어온다", async () => {
@@ -62,7 +62,7 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
     await expect(phoneB.getByRole("heading", { name: "들어가기", level: 1 })).toBeVisible();
     await phoneB.getByRole("link", { name: "카카오로 들어가기" }).click();
     await kakao(phoneB);
-    await expect(phoneB.getByText(`${NAME}님, 참가 신청이 됐어요.`)).toBeVisible();
+    await expect(phoneB.getByText(`${NAME}님, 참가 신청을 마쳤어요.`)).toBeVisible();
   });
 
   await test.step("3. 수정: 휴대폰 B에서 또래를 고치고 휴대폰 A에도 보인다", async () => {

@@ -56,7 +56,7 @@ class ProblemDetailsIT {
         .andExpect(jsonPath("$.title").value("Task version conflict"))
         .andExpect(jsonPath("$.status").value(409))
         .andExpect(jsonPath("$.code").value("TASK_VERSION_CONFLICT"))
-        .andExpect(jsonPath("$.detail").value("다른 사람이 먼저 이 업무를 바꿨습니다."))
+        .andExpect(jsonPath("$.detail").value("다른 사람이 먼저 이 업무를 바꿨어요."))
         .andExpect(jsonPath("$.traceId").value("req-42"))
         .andExpect(header().string("X-Request-Id", "req-42"));
   }
@@ -112,7 +112,7 @@ class ProblemDetailsIT {
         .andExpect(jsonPath("$.status").value(404))
         .andExpect(jsonPath("$.code").doesNotExist())
         .andExpect(jsonPath("$.traceId").value("req-missing"))
-        .andExpect(jsonPath("$.detail").value("요청한 경로가 없습니다."))
+        .andExpect(jsonPath("$.detail").value("없는 주소예요."))
         .andExpect(
             content()
                 .string(

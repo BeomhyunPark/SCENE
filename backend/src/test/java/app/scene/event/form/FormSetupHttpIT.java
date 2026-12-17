@@ -288,7 +288,7 @@ class FormSetupHttpIT {
                 write(
                     patch(attendancePath),
                     event,
-                    "{\"description\":\"해당하는 것을 골라주세요\",\"config\":"
+                    "{\"description\":\"해당하는 것을 골라 주세요\",\"config\":"
                         + config(attendance, "opt_full", "전체 참석 (2박 3일)")
                         + "}")));
     assertThat(
@@ -335,7 +335,7 @@ class FormSetupHttpIT {
     assertThat(preset(restored, "PARTIAL_NOTE").get("label").asString())
         .isEqualTo("부분 참석 사유를 알려주세요");
     JsonNode restoredAttendance = preset(restored, "ATTENDANCE");
-    assertThat(restoredAttendance.get("description").asString()).isEqualTo("해당하는 것을 골라주세요");
+    assertThat(restoredAttendance.get("description").asString()).isEqualTo("해당하는 것을 골라 주세요");
     assertThat(restoredAttendance.get("config").get("options").get(0).get("label").asString())
         .isEqualTo("전체 참석 (2박 3일)");
     assertThat(restoredAttendance.get("fieldId").asString())

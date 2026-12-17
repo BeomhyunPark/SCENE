@@ -149,7 +149,7 @@ describe("공지도 올리기 (C7)", () => {
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /공지도 올리기/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "공개" }));
     expect(await screen.findByText(/공개했어요\. .*참가자에게 알릴 변경이 없어 공지는 만들지 않았어요\./, {}, WAIT)).toBeInTheDocument();
-    expect(screen.getByText("모두 공개됐어요")).toBeInTheDocument();
+    expect(screen.getByText("모두 공개했어요")).toBeInTheDocument();
     expect(notices()).toEqual([]);
   });
 

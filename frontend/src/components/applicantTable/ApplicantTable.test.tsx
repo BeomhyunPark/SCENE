@@ -197,7 +197,7 @@ describe("참가 현황 table at retreat size", () => {
     );
     expect(within(multi).getByRole("button", { name: `찬양 ${perOption[0]}명 명단 보기` })).toBeInTheDocument();
     expect(perOption.reduce((sum, value) => sum + value, 0)).toBeGreaterThan(200);
-    expect(screen.getByText(/고른 보기마다 한 번씩 세요/)).toBeInTheDocument();
+    expect(screen.getByText(/고른 보기마다 한 번씩 집계해/)).toBeInTheDocument();
 
     chooseOption(screen.getByRole("combobox", { name: "집계 항목" }), field.fieldId);
     const cohort = fields.find((item) => item.systemKey === "COHORT")!;

@@ -103,7 +103,7 @@ describe("EventList (#610)", () => {
     fireEvent.click(screen.getByRole("button", { name: "여름 수련회 메뉴" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "삭제" }));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("휴지통에서 30일 뒤 완전히 지워져요. 그 전에는 되살릴 수 있어요.")).toBeInTheDocument();
+    expect(within(dialog).getByText("30일 동안 휴지통에 보관한 뒤 완전히 지워요. 그 전에는 되살릴 수 있어요.")).toBeInTheDocument();
     expect(within(dialog).getByRole("heading", { name: "‘여름 수련회’를 삭제할까요?" })).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "삭제" }));
 

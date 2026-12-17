@@ -103,7 +103,7 @@ export function problemFor(field: FormField, answer: RawAnswer | undefined): str
       const max = config.maxLength ?? 200;
       if (text.length > max) return `${max}자까지 적을 수 있어요.`;
       const digits = text.replace(/\D/g, "");
-      if (config.format === "PHONE" && digits.length < 4) return "전화번호는 숫자 4개 이상이 필요해요.";
+      if (config.format === "PHONE" && digits.length < 4) return "전화번호는 숫자를 4자리 이상 적어 주세요.";
       if (config.format === "DIGITS" && digits.length !== text.length) return "숫자만 적어 주세요.";
       if (field.systemKey === "COHORT" && !/^\d{2}$/.test(text)) return "출생연도 뒤 두 자리를 적어 주세요. 예: 94";
       return null;

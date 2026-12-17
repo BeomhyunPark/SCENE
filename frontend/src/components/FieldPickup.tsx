@@ -8,7 +8,7 @@ const PICKUP_CHOICES = ["엄마", "아빠", "할머니", "할아버지"] as cons
 
 /**
  * 데려간 사람 (#1229, DEC-133): the label, a short text box and the usual answers as chips. Optional:
- * an empty box records the departure without it. Used by the row's 떠남 dialog and the 떠남 QR scan.
+ * an empty box records the departure without it. Used by the row's 귀가 dialog and the 귀가 QR scan.
  */
 export function PickupInput({
   value,
@@ -63,7 +63,7 @@ export function PickupInput({
   );
 }
 
-/** The row's 떠남 on 성경학교·캠프 (#1229): asks 데려간 사람, then records. */
+/** The row's 귀가 on 성경학교·캠프 (#1229): asks 데려간 사람, then records. */
 export function PickupDialog({
   item,
   onClose,
@@ -73,10 +73,10 @@ export function PickupDialog({
   onClose: () => void;
   onConfirm: (pickedUpBy: string) => void;
 }) {
-  return <AskPickup title={`${participantLabel(item)} 님 떠남`} onClose={onClose} onConfirm={onConfirm} />;
+  return <AskPickup title={`${participantLabel(item)} 님 귀가`} onClose={onClose} onConfirm={onConfirm} />;
 }
 
-/** "n명 떠남" on 성경학교·캠프 (DEC-135): one 데려간 사람 for everyone picked. */
+/** "n명 귀가" on 성경학교·캠프 (DEC-135): one 데려간 사람 for everyone picked. */
 export function BatchPickupDialog({
   count,
   onClose,
@@ -86,7 +86,7 @@ export function BatchPickupDialog({
   onClose: () => void;
   onConfirm: (pickedUpBy: string) => void;
 }) {
-  return <AskPickup title={`${count.toLocaleString("ko-KR")}명 떠남`} onClose={onClose} onConfirm={onConfirm} />;
+  return <AskPickup title={`${count.toLocaleString("ko-KR")}명 귀가`} onClose={onClose} onConfirm={onConfirm} />;
 }
 
 function AskPickup({
@@ -108,7 +108,7 @@ function AskPickup({
       touch
       actions={
         <DialogAction variant="primary" onClick={confirm}>
-          떠남 기록
+          귀가 기록
         </DialogAction>
       }
     >

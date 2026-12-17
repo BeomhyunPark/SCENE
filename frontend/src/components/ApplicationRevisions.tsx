@@ -107,7 +107,7 @@ function Diff({ id, eventId, item, previous }: { id: string; eventId: string; it
   if (after.isError || before.isError) {
     return (
       <p id={id} className="revisions__status" role="alert">
-        변경 전후를 불러오지 못했어요.
+        바뀐 내용을 불러오지 못했어요.
       </p>
     );
   }

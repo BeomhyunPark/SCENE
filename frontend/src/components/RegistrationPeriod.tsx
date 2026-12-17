@@ -50,13 +50,13 @@ export function RegistrationPeriod({
     const nextOpens = fromLocalInput(opens, timeZone);
     const nextCloses = fromLocalInput(closes, timeZone);
     if (nextOpens && nextCloses && closes <= opens) {
-      setProblem("닫는 시각은 여는 시각보다 뒤여야 해요.");
+      setProblem("닫는 시각은 여는 시각보다 늦어야 해요.");
       return;
     }
     // Checked here, not only by the server, so a DRAFT event is never started for a period that
     // cannot be saved (#668). The server still decides.
     if (nextCloses && new Date(nextCloses).getTime() <= Date.now()) {
-      setProblem("닫는 시각은 지금보다 뒤여야 해요.");
+      setProblem("닫는 시각은 현재 시각보다 늦어야 해요.");
       return;
     }
     setProblem("");

@@ -125,7 +125,7 @@ describe("event settings: 행사 정보 (DEC-092)", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "날짜 옮기기" });
     expect(dialog).toHaveTextContent("1월 22일 (금) ~ 1월 24일 (일)→ 2월 26일 (금) ~ 2월 28일 (일)");
-    expect(dialog).toHaveTextContent("일정·신청 답이 함께 옮겨지고 참가자에게 알림이 가요.");
+    expect(dialog).toHaveTextContent("일정과 신청 답을 함께 옮기고 참가자에게 알려요.");
     expect(dialog).not.toHaveTextContent("체크인");
     const go = within(dialog).getByRole("button", { name: "옮기기" });
     await waitFor(() => expect(go).toBeEnabled());
@@ -160,7 +160,7 @@ describe("event settings: 행사 정보 (DEC-092)", () => {
     // The mock's summary does not count this seeded person, so the server's answer brings the count:
     // the first click is refused with CONFIRMATION_REQUIRED and the dialog asks once more.
     fireEvent.click(go);
-    expect(await within(dialog).findByText("체크인 1명이 취소돼요.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("체크인 1명을 취소해요.")).toBeInTheDocument();
     expect(eventById(eventId)?.startDate).toBe("2027-01-22");
     fireEvent.click(within(dialog).getByRole("button", { name: "옮기기" }));
 

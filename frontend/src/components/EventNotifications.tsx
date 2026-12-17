@@ -108,7 +108,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
           </div>
         ) : items.length === 0 ? (
           <p className="event-notifications__empty" role="status">
-            {sentenceLines("아직 알림이 없어요. 참가자가 신청을 고치거나 취소하면 여기에 떠요.")}
+            {sentenceLines("아직 알림이 없어요. 참가자가 신청을 고치거나 취소하면 여기에 알려 드려요.")}
           </p>
         ) : (
           <ul className="event-notifications__list" aria-label="알림 목록">

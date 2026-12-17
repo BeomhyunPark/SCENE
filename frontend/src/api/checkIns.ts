@@ -38,8 +38,8 @@ export type SummaryArrival = {
 export type CheckInDateBlock = "BEFORE_START_DATE" | "NO_START_DATE" | "AFTER_END_DATE";
 
 /**
- * 떠남 (#964, DEC-117) on a roster item: DEPARTED is a desk record now; DUE is checked in, leaving before the
- * event's last slot from today or earlier, no record yet ("떠날 예정"); LEAVING is the same on a later day.
+ * 귀가 (#964, DEC-117) on a roster item: DEPARTED is a desk record now; DUE is checked in, leaving before the
+ * event's last slot from today or earlier, no record yet ("귀가 예정"); LEAVING is the same on a later day.
  * `slot` is the last attended slot from the application. The record fields are set only while DEPARTED.
  */
 export type DepartureStatus = "DEPARTED" | "DUE" | "LEAVING";
@@ -280,7 +280,7 @@ export function cancelCheckIn(
 export const PICKED_UP_BY_MAX = 50;
 
 /**
- * 떠남 (#964): the same QR and body as the arrival, its own route. Needs a current arrival check-in (409
+ * 귀가 (#964): the same QR and body as the arrival, its own route. Needs a current arrival check-in (409
  * `reason: NOT_CHECKED_IN`). A repeat is ALREADY_DEPARTED, not an error, and keeps the first record's
  * `pickedUpBy` (#1229), which is sent only when it is not blank.
  */
@@ -340,7 +340,7 @@ export function checkInBatch(
   });
 }
 
-/** 떠남 for several people at once (DEC-135); one 데려간 사람 for all, sent only when not blank. */
+/** 귀가 for several people at once (DEC-135); one 데려간 사람 for all, sent only when not blank. */
 export function recordDepartureBatch(
   eventId: string,
   target: BatchTarget,

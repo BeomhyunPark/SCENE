@@ -47,7 +47,7 @@ export function PrivacyZone({ eventId }: { eventId: string }) {
   } else if (state.data.lastRun) {
     body = <p className="privacy-zone__body">{formatSubmittedAt(state.data.lastRun.executedAt)}에 지웠어요.</p>;
   } else {
-    body = <p className="privacy-zone__body">이 행사에 등록된 참가자 개인정보가 없어요.</p>;
+    body = <p className="privacy-zone__body">이 행사에 저장된 참가자 개인정보가 없어요.</p>;
   }
 
   return (

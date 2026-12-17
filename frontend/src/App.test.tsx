@@ -288,12 +288,12 @@ describe("public shell", () => {
     expect(screen.getByRole("heading", { name: "이메일을 확인해 주세요" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "확인" }));
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(screen.getByRole("heading", { name: "소속 교회나 단체를 찾아주세요" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "소속 교회나 단체를 찾아 주세요" })).toBeInTheDocument();
     cleanup();
     renderAt("/verify-email");
     fireEvent.click(screen.getByRole("button", { name: "나중에 하기" }));
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(screen.getByRole("heading", { name: "소속 교회나 단체를 찾아주세요" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "소속 교회나 단체를 찾아 주세요" })).toBeInTheDocument();
     fetchSpy.mockRestore();
   });
 
@@ -315,7 +315,7 @@ describe("public shell", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     renderAt("/find-organization");
 
-    expect(screen.getByRole("heading", { name: "소속 교회나 단체를 찾아주세요" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "소속 교회나 단체를 찾아 주세요" })).toBeInTheDocument();
     expect(screen.getByText("가입할 교회·단체를 검색하고 요청을 보낼 수 있어요.")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "교회·단체 검색" })).toHaveAttribute(
       "placeholder",
@@ -373,7 +373,7 @@ describe("public shell", () => {
     expect(screen.getByRole("heading", { name: "가입 요청을 취소했어요" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "가입 안내" }));
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(screen.getByRole("heading", { name: "소속 교회나 단체를 찾아주세요" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "소속 교회나 단체를 찾아 주세요" })).toBeInTheDocument();
     fetchSpy.mockRestore();
   });
 
@@ -382,7 +382,7 @@ describe("public shell", () => {
     renderAt("/forgot-password");
 
     expect(screen.getByRole("heading", { name: "비밀번호를 잊으셨나요?" })).toBeInTheDocument();
-    expect(screen.getByText("가입한 이메일로 재설정 코드를 보내드려요.")).toBeInTheDocument();
+    expect(screen.getByText("가입한 이메일로 재설정 코드를 보내 드려요.")).toBeInTheDocument();
     const email = screen.getByRole("textbox", { name: "이메일" });
     expect(email).toHaveAttribute("placeholder", "가입한 이메일을 입력해 주세요");
     expect(screen.getByRole("link", { name: /^로그인$/ })).toHaveAttribute("href", "/login");

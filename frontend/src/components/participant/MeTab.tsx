@@ -126,7 +126,7 @@ function MyApplication({ onWithdrawn, onSessionLost }: { onWithdrawn: () => void
     if (isApiError(query.error, "RESOURCE_NOT_FOUND")) {
       return (
         <HomeCard title="내 신청">
-          <EmptyNote>{sentenceLines("신청이 없어요. 신청을 취소했다면 운영진에게 물어봐 주세요.")}</EmptyNote>
+          <EmptyNote>{sentenceLines("신청이 없어요. 신청을 취소했다면 운영진에게 문의해 주세요.")}</EmptyNote>
         </HomeCard>
       );
     }
@@ -156,10 +156,10 @@ function MyApplication({ onWithdrawn, onSessionLost }: { onWithdrawn: () => void
       <AnswerList application={data} />
       {submitted ? <p className="participant-card__meta">{submitted} 기준</p> : null}
       {data.acceptingEdits ? null : (
-        <p className="participant-card__meta">{sentenceLines("지금은 신청을 고치거나 취소할 수 없어요. 운영진에게 말해 주세요.")}</p>
+        <p className="participant-card__meta">{sentenceLines("지금은 신청을 고치거나 취소할 수 없어요. 운영진에게 문의해 주세요.")}</p>
       )}
       {data.acceptingEdits && data.checkedIn ? (
-        <p className="participant-card__meta">도착 체크인을 해서 신청 취소는 운영진에게 말해 주세요.</p>
+        <p className="participant-card__meta">체크인을 마친 뒤에는 운영진에게 신청 취소를 요청해 주세요.</p>
       ) : null}
       {data.acceptingEdits && !data.checkedIn ? (
         <WithdrawOwn eventId={eventId} onWithdrawn={onWithdrawn} onSessionLost={onSessionLost} />
@@ -420,7 +420,7 @@ function EditForm({
         return;
       }
       if (isApiError(error, "RESOURCE_NOT_FOUND")) {
-        setFailure("신청이 없어서 저장하지 못했어요. 운영진에게 물어봐 주세요.");
+        setFailure("신청이 없어서 저장하지 못했어요. 운영진에게 문의해 주세요.");
         return;
       }
       if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) {
@@ -505,7 +505,7 @@ function PhoneLocked({ field, value }: { field: FormField; value: string }) {
       </label>
       <input id={id} className="participant-gate__input" value={value} readOnly aria-describedby={`${id}-locked`} />
       <p id={`${id}-locked`} className="participant-gate__help">
-        {sentenceLines("전화번호는 고칠 수 없어요. 바꿔야 하면 운영진에게 말해 주세요.")}
+        {sentenceLines("전화번호는 고칠 수 없어요. 바꿔야 하면 운영진에게 문의해 주세요.")}
       </p>
     </div>
   );

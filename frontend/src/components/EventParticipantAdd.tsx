@@ -132,7 +132,7 @@ function AddForm({
       initial={{}}
       // One line, as O04-A01 (#497, #483 제안 16). (필수) on 이름·전화 says the rest may stay empty, and the
       // consent line and the optional birth date (DEC-121 §8) sit under the questions.
-      lead={<p>신청하지 않은 사람을 운영자가 명단에 넣어요.</p>}
+      lead={<p>신청하지 않은 사람을 명단에 직접 추가해요.</p>}
       after={
         <>
           {hasConsent(formFields) ? <p>{sentenceLines("동의 질문은 비워 두어요. 참가자가 내 정보에서 신청을 고칠 때 직접 답해요.")}</p> : null}
@@ -179,7 +179,7 @@ function AddForm({
                 <>
                   {sentenceLines(
                     withdrawn
-                      ? "이 사람의 신청은 취소돼 있어요. 참가 현황의 취소 목록에서 되돌린 뒤 신청을 고쳐 주세요."
+                      ? "이 사람의 신청은 취소했어요. 참가 현황의 \"취소 이력\"에서 되돌린 뒤 신청을 고쳐 주세요."
                       : "같은 이름과 전화번호로 이미 신청한 사람이 있어요. 새로 넣지 않고 그 신청을 고쳐 주세요.",
                   )}{" "}
                   {existing ? <Link to={`/events/${eventId}/participants/${existing}`}>그 신청 열기</Link> : null}
@@ -194,7 +194,7 @@ function AddForm({
               return;
             }
             if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) {
-              setFailure("끝났거나 보관된 행사에는 참가자를 추가할 수 없어요.");
+              setFailure("끝났거나 보관한 행사에는 참가자를 추가할 수 없어요.");
               return;
             }
             if (isApiError(error, "FORBIDDEN")) {
@@ -226,7 +226,7 @@ function Added({
       <p>
         {added.signIn
           ? `${where}에서 이름·전화번호·생년월일로 들어와요.`
-          : sentenceLines("생년월일을 넣지 않아 아직 들어올 수 없어요. 필요하면 참가 현황의 수정에서 넣어요.")}
+          : sentenceLines("생년월일을 넣지 않아 아직 들어올 수 없어요. 필요하면 참가 현황의 수정에서 넣어 주세요.")}
       </p>
       <div className="operator-answers__actions">
         <Link

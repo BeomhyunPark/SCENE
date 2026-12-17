@@ -131,7 +131,7 @@ describe("지금 할 일 on the event home (#1077)", () => {
     answer([{ action: "PUBLISH_SCHEDULE", count: 2, feature: null }]);
     open(localEvent.eventId);
     const line = rows(await card())[0];
-    expect(line).toHaveTextContent("일정표에 공개 전 변경이 2개 있어요");
+    expect(line).toHaveTextContent("일정표에 공개하지 않은 변경이 2개 있어요");
     fireEvent.click(within(line).getByRole("button", { name: "일정표" }));
     expect(await screen.findByRole("heading", { level: 1, name: "일정표" }, WAIT)).toBeInTheDocument();
     expect(turnedOn).toBe(0);

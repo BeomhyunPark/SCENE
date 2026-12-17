@@ -31,19 +31,19 @@ export function publicationHint(board: {
 
 export function blockedReason(words: BoardWords, status: LifecycleStatus, mayWrite: boolean, permissionsPending: boolean): string | null {
   const what = withJosa(words.subject, "을/를");
-  if (status === "ENDED") return `종료된 행사라 ${what} 바꿀 수 없어요. ${words.board}은 볼 수 있어요.`;
-  if (status === "ARCHIVED") return `보관된 행사라 ${what} 바꿀 수 없어요. ${words.board}은 볼 수 있어요.`;
+  if (status === "ENDED") return `종료한 행사라 ${what} 바꿀 수 없어요. ${words.board}은 볼 수 있어요.`;
+  if (status === "ARCHIVED") return `보관한 행사라 ${what} 바꿀 수 없어요. ${words.board}은 볼 수 있어요.`;
   if (permissionsPending) return null;
   if (!mayWrite) return `${words.subject} 권한이 없어 ${words.board}만 볼 수 있어요. 행사 Owner에게 권한을 요청해 주세요.`;
   return null;
 }
 
 export function commonFailure(words: BoardWords, error: unknown): string | null {
-  if (isApiError(error, "EVENT_ENDED")) return "종료된 행사라 저장하지 않았어요.";
-  if (isApiError(error, "EVENT_ARCHIVED")) return "보관된 행사라 저장하지 않았어요.";
+  if (isApiError(error, "EVENT_ENDED")) return "종료한 행사라 저장하지 않았어요.";
+  if (isApiError(error, "EVENT_ARCHIVED")) return "보관한 행사라 저장하지 않았어요.";
   if (isApiError(error, "FORBIDDEN")) return `${words.subject} 권한이 없어 저장하지 않았어요.`;
   if (isApiError(error, "NETWORK_ERROR", "UNEXPECTED") || (isApiError(error) && error.status >= 500)) {
-    return `결과를 확인하지 못했어요. ${words.board}을 다시 불러왔으니 반영됐는지 확인해 주세요.`;
+    return `결과를 확인하지 못했어요. ${words.board}을 다시 불러왔으니 바꾼 내용이 맞는지 확인해 주세요.`;
   }
   return null;
 }

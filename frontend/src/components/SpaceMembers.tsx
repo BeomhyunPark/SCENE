@@ -148,10 +148,10 @@ function SpaceInviteDialog({
     onError: (caught) => {
       if (isApiError(caught, "VALIDATION_FAILED")) {
         if (caught.errors?.[0]?.field === "email") setFieldError("이메일을 확인해 주세요.");
-        else setAlert("이미 처리된 초대예요.");
+        else setAlert("이미 처리한 초대예요.");
       } else if (isApiError(caught, "FORBIDDEN") || isApiError(caught, "NOT_A_MEMBER")) setAlert("초대할 권한이 없어요.");
       else if (isApiError(caught, "MAIL_SEND_FAILED")) setAlert("초대 메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.");
-      else if (isApiError(caught, "RATE_LIMITED")) setAlert("요청이 너무 많아요. 잠시 후 다시 시도해 주세요.");
+      else if (isApiError(caught, "RATE_LIMITED")) setAlert("잠시 후 다시 시도해 주세요.");
       else setAlert("처리하지 못했어요. 다시 시도해 주세요.");
     },
   });
@@ -246,14 +246,14 @@ function SpaceInvitations({
 
   function fail(caught: unknown) {
     if (isApiError(caught, "VALIDATION_FAILED")) {
-      setAlert("이미 처리된 초대예요.");
+      setAlert("이미 처리한 초대예요.");
       refresh();
     } else if (isApiError(caught, "FORBIDDEN") || isApiError(caught, "NOT_A_MEMBER")) setAlert("초대할 권한이 없어요.");
     else if (isApiError(caught, "RESOURCE_NOT_FOUND")) {
       setAlert("초대를 찾을 수 없어요.");
       refresh();
     } else if (isApiError(caught, "MAIL_SEND_FAILED")) setAlert("초대 메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.");
-    else if (isApiError(caught, "RATE_LIMITED")) setAlert("요청이 너무 많아요. 잠시 후 다시 시도해 주세요.");
+    else if (isApiError(caught, "RATE_LIMITED")) setAlert("잠시 후 다시 시도해 주세요.");
     else setAlert("처리하지 못했어요. 다시 시도해 주세요.");
   }
 

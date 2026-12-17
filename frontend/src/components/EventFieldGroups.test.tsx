@@ -148,7 +148,7 @@ describe("field check-in by group", () => {
   it("says nothing is published yet and keeps the 전체 view working", async () => {
     await openField();
     await showGroups();
-    expect(await screen.findByText(/아직 공개된 조 편성이 없어요/, {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText(/아직 공개한 조 편성이 없어요/, {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByLabelText("이름 또는 전화 끝 4자리")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "전체 명단" }));

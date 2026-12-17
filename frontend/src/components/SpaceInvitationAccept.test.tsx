@@ -175,7 +175,7 @@ describe("space invitation accept", () => {
   it.each([
     [410, "INVITATION_REVOKED", "초대가 취소됐어요"],
     [410, "INVITATION_SUPERSEDED", "새 초대로 바뀌었어요"],
-    [410, "INVITATION_EXPIRED", "초대가 만료됐어요"],
+    [410, "INVITATION_EXPIRED", "초대 기간이 지났어요"],
     [404, "INVITATION_NOT_FOUND", "사용할 수 없는 링크예요"],
   ] as const)("clears the token for %s %s", async (status, code, title) => {
     server.use(http.post("/api/v1/operator/space-invitations/preview", () => problem(status, code)));

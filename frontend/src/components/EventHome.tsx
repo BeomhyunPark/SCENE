@@ -81,8 +81,8 @@ function EventHomeBody({
         {closed && features.has("wrapup") ? (
           <section className="event-home__ended">
             <div>
-              <h2 className="event-home__section-title">{status === "ARCHIVED" ? "보관된 행사예요" : "행사가 종료됐어요"}</h2>
-              {status === "ARCHIVED" ? <p className="event-home__support">읽을 수만 있어요.</p> : null}
+              <h2 className="event-home__section-title">{status === "ARCHIVED" ? "보관한 행사예요" : "종료한 행사예요"}</h2>
+              {status === "ARCHIVED" ? <p className="event-home__support">보기만 할 수 있어요.</p> : null}
             </div>
             {status === "ARCHIVED" ? (
               <ButtonLink variant="primary" size={40} to={`/events/${eventId}/retrospective`}>
@@ -195,7 +195,7 @@ function SummaryCards({ event }: { event: EventDetail }) {
     const unpublished = pending.added + pending.changed + pending.removed;
     let detail = "아직 일정이 없어요";
     if (board.items.length > 0) {
-      if (unpublished > 0) detail = `공개 전 변경 ${unpublished}`;
+      if (unpublished > 0) detail = `공개하지 않은 변경 ${unpublished}`;
       else detail = board.publication.lastPublishedAt ? "모두 공개됨" : "아직 공개 전";
     }
     plan = { value: `${board.items.length}개`, detail };
@@ -208,7 +208,7 @@ function SummaryCards({ event }: { event: EventDetail }) {
     // One row per 알림 line, like the 알림 screen: a request edited twice is one line (" · 2번"), so 1건, not 2.
     const total = rows.length;
     const unread = rows.filter((item) => item.readAt === null).length;
-    changes = { value: `${total}건`, detail: total === 0 ? "신청 변경이 없어요" : `미확인 ${unread}` };
+    changes = { value: `${total}건`, detail: total === 0 ? "바뀐 신청이 없어요" : `미확인 ${unread}` };
   }
 
   // 도착 counts sit on the 현장 운영 cell, so 참가자 keeps the attendance split and no number shows twice.

@@ -40,7 +40,7 @@ export function PublicCreateAuthorityDialog({
       }
     >
       <p className="public-flow__copy">
-        {"이 조직을 대표하거나 만들고 운영할 권한을 받았을 때만 만들어 주세요.\nSCENE은 따로 심사하지 않아요."}
+        {"조직을 대표하거나, 조직을 만들어 운영할 권한을 위임받은 분만 만들어 주세요.\nSCENE은 따로 심사하지 않아요."}
       </p>
       {error ? (
         <p className="public-flow__copy public-flow__copy--error" role="alert">

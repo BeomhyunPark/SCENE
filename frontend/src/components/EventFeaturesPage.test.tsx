@@ -37,7 +37,7 @@ describe("기능 더하기 (#1006)", () => {
     await screen.findByRole("heading", { name: "쓰고 있는 기능" });
     fireEvent.click(within(card("조 편성")).getByRole("switch"));
     const dialog = await screen.findByRole("dialog", { name: "조 편성을 끌까요?" });
-    expect(dialog).toHaveTextContent("만든 내용은 그대로 남고, 다시 켜면 돌아와요.");
+    expect(dialog).toHaveTextContent("만든 내용은 그대로 두니, 다시 켜면 이어서 쓸 수 있어요.");
     fireEvent.click(within(dialog).getByRole("button", { name: "끄기" }));
     await waitFor(() => expect(within(card("조 편성")).getByRole("switch")).toHaveAttribute("aria-checked", "false"));
     expect((await getEvent(localEvent.eventId)).features).not.toContain("groups");

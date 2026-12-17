@@ -49,7 +49,7 @@ describe("operator entry", () => {
     await signIn();
     fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
     expect(await screen.findByRole("heading", { name: "새 행사 만들기" })).toBeInTheDocument();
-    // 어떤 행사예요? → 언제, 어디서 해요? → 행사 만들기 (#1185).
+    // 어떤 행사인가요? → 언제, 어디서 하나요? → 행사 만들기 (#1185).
     await makeNewEvent({ name: "가을 수련회", start: "2026-10-24", end: "2026-10-25", place: "드림홀" });
     // The event home is titled 홈; the event name is in the event switcher (#656).
     expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
@@ -225,7 +225,7 @@ describe("operator entry", () => {
     await signIn();
     fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
     // Nothing to type on the first step: a card is the answer.
-    expect(await screen.findByRole("group", { name: "어떤 행사예요?" })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "어떤 행사인가요?" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "행사명" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "성경학교" }));
     fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), { target: { value: "이름만" } });
@@ -259,7 +259,7 @@ describe("operator entry", () => {
     fireEvent.click(await screen.findByRole("link", { name: "새 행사" }));
     await makeNewEvent({ name: "다시" });
     expect(await screen.findByText("행사 유형을 다시 골라 주세요.")).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "어떤 행사예요?" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "어떤 행사인가요?" })).toBeInTheDocument();
   });
 
   it("gives a space MEMBER no create entry and a notice on /events/new (DEC-077)", async () => {

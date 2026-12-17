@@ -262,7 +262,7 @@ export function EventCreate() {
         >
           {step === 1 ? (
             <fieldset className="event-create__step">
-              <legend className="event-create__title">어떤 행사예요?</legend>
+              <legend className="event-create__title">어떤 행사인가요?</legend>
               <div className="event-create__kinds">
                 {EVENT_TYPE_OPTIONS.map((type) => (
                   <button
@@ -290,7 +290,7 @@ export function EventCreate() {
           {step === 2 ? (
             <fieldset className="event-create__step">
               <legend className="event-create__title">
-                언제, 어디서 해요?
+                언제, 어디서 하나요?
               </legend>
               <div className="event-create__field">
                 <label className="event-create__label" htmlFor="event-name">
@@ -608,7 +608,7 @@ export function EventCreate() {
         <ConfirmDialog
           title={
             planLimit > 0
-              ? `지금 플랜은 진행 중인 행사 ${planLimit}개까지예요`
+              ? `지금 플랜에서는 진행 중인 행사를 ${planLimit}개까지 만들 수 있어요`
               : "지금 플랜으로는 행사를 더 만들 수 없어요"
           }
           dismiss="닫기"

@@ -560,7 +560,7 @@ function Board({
           }
         >
           <p>
-            {deleting.memberCount > 0 ? `방에 있는 ${deleting.memberCount}명은 미배정이 돼요.` : "아무도 없는 방이에요."} 이미 공개한 숙소는 다시 공개하기
+            {deleting.memberCount > 0 ? `방에 있는 ${deleting.memberCount}명은 미배정으로 돌려요.` : "아무도 없는 방이에요."} 이미 공개한 숙소는 다시 공개하기
             전까지 그대로 보여요.
           </p>
         </ConfirmDialog>

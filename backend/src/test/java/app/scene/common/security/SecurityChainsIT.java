@@ -72,7 +72,7 @@ class SecurityChainsIT {
         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"))
         .andExpect(jsonPath("$.type").value("urn:scene:problem:authentication-required"))
-        .andExpect(jsonPath("$.detail").value("로그인이 필요합니다."))
+        .andExpect(jsonPath("$.detail").value("로그인이 필요해요."))
         .andExpect(jsonPath("$.traceId").value("req-operator"))
         .andExpect(header().string("X-Request-Id", "req-operator"))
         .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
@@ -171,7 +171,7 @@ class SecurityChainsIT {
         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"))
         .andExpect(jsonPath("$.type").value("urn:scene:problem:authentication-required"))
-        .andExpect(jsonPath("$.detail").value("로그인이 필요합니다."))
+        .andExpect(jsonPath("$.detail").value("로그인이 필요해요."))
         .andExpect(jsonPath("$.traceId").value("req-expired"))
         .andExpect(header().string("X-Request-Id", "req-expired"));
   }
@@ -187,7 +187,7 @@ class SecurityChainsIT {
                     .content("{\"userId\":\"" + UUID.randomUUID() + "\"}"))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"))
-            .andExpect(jsonPath("$.detail").value("로그인이 필요합니다."))
+            .andExpect(jsonPath("$.detail").value("로그인이 필요해요."))
             .andReturn();
     assertThat(result.getResponse().getCookie(OPERATOR_COOKIE)).isNull();
   }

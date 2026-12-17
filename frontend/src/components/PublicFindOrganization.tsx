@@ -42,7 +42,7 @@ export function PublicFindOrganization() {
           <img className="public-find__hex public-find__hex--4" src={pattern} alt="" />
         </div>
         <div className="public-find__content">
-          <h1 className="public-find__title">소속 교회나 단체를 찾아주세요</h1>
+          <h1 className="public-find__title">소속 교회나 단체를 찾아 주세요</h1>
           <p className="public-find__support">가입할 교회·단체를 검색하고 요청을 보낼 수 있어요.</p>
           <form className="public-find__search" onSubmit={hold}>
             <div className="public-find__field">

@@ -242,11 +242,11 @@ export function useRoomWrites({
         const placed = result.assigned > 0 ? `${result.assigned}명을 방에 넣었어요.` : "더 넣을 수 있는 사람이 없어요.";
         const left = [
           result.noRoom > 0 ? `${result.noRoom}명은 자리가 없어요.` : null,
-          result.noGender > 0 ? `${result.noGender}명은 성별이 없어 직접 배정해요.` : null,
+          result.noGender > 0 ? `${result.noGender}명은 성별 정보가 없어요. 직접 배정해 주세요.` : null,
         ].filter(Boolean);
         return left.length > 0 ? { tone: "info", text: [placed, ...left].join(" ") } : placed;
       },
-      (error) => (isApiError(error, "CONCURRENT_MODIFICATION") ? "다른 운영자가 먼저 바꿔서 배정하지 않았어요. 최신 상태로 다시 눌러 주세요." : "자동 배정을 하지 못했어요."),
+      (error) => (isApiError(error, "CONCURRENT_MODIFICATION") ? "다른 운영자가 먼저 바꿔서 배정하지 않았어요. 최신 상태를 확인하고 다시 눌러 주세요." : "자동 배정을 하지 못했어요."),
     );
   }
 
@@ -263,7 +263,7 @@ export function useRoomWrites({
       },
       (error) =>
         isApiError(error, "CONCURRENT_MODIFICATION")
-          ? "다른 운영자가 먼저 바꿔서 초기화하지 않았어요. 최신 상태로 다시 눌러 주세요."
+          ? "다른 운영자가 먼저 바꿔서 초기화하지 않았어요. 최신 상태를 확인하고 다시 눌러 주세요."
           : "초기화하지 못했어요. 다시 시도해 주세요.",
     );
     setResetting(false);
@@ -361,7 +361,7 @@ function roomWriteFailure(error: unknown, roomCount: number): string {
       : "같은 이름의 방이 있어요. 다른 이름을 써 주세요.";
   }
   if (isApiError(error, "CONCURRENT_MODIFICATION")) return "다른 운영자가 이 방을 먼저 고쳐서 저장하지 않았어요. 최신 상태를 불러왔으니 다시 확인해 주세요.";
-  if (isApiError(error, "VALIDATION_FAILED")) return "방 정보를 다시 확인해 주세요. 성별 구분은 신청서의 성별 보기여야 해요.";
+  if (isApiError(error, "VALIDATION_FAILED")) return "방 정보를 다시 확인해 주세요. 성별 구분은 신청서의 성별 보기 중에서 골라 주세요.";
   return "방을 저장하지 못했어요.";
 }
 

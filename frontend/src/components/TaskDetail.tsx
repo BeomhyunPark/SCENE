@@ -273,7 +273,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
       const reasonCode = caught.extensions.reason;
       if (reasonCode === "CHECKLIST_INCOMPLETE") setAlert("체크 항목을 모두 확인해야 완료할 수 있어요.");
       else if (reasonCode === "TASK_CANCELLED") setAlert("취소된 업무예요.");
-      else if (reasonCode === "TASK_DONE") setAlert("완료된 업무예요. 다시 진행한 뒤 바꿀 수 있어요.");
+      else if (reasonCode === "TASK_DONE") setAlert("끝난 업무예요. 다시 진행으로 돌리면 바꿀 수 있어요.");
       else setAlert("저장하지 못했어요. 다시 시도해 주세요.");
       return true;
     }
@@ -281,7 +281,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
       const next = caught.extensions.task;
       if (isProgress(next)) merge(next);
       setReadOnly(true);
-      setAlert("보관된 행사는 바꿀 수 없어요.");
+      setAlert("보관한 행사는 바꿀 수 없어요.");
       return true;
     }
     if (isApiError(caught, "VALIDATION_FAILED")) {
@@ -306,8 +306,8 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
         } else if (result.outcome) {
           merge(result);
         }
-        if (result.outcome === "ALREADY_DONE") setNotice("이미 완료된 업무예요.");
-        if (result.outcome === "ALREADY_OPEN") setNotice("이미 진행 중인 업무예요.");
+        if (result.outcome === "ALREADY_DONE") setNotice("이미 끝난 업무예요.");
+        if (result.outcome === "ALREADY_OPEN") setNotice("이미 진행 중이에요.");
       }
       if (quiet) setNotice(quiet);
       await queryClient.invalidateQueries({ queryKey: ["events", eventId, "tasks", 0] });
@@ -352,7 +352,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   const primary = primaryAssignee(body.assignees);
   const secondaries = secondaryAssignees(body.assignees);
   const reasonText = blockedCopy(body.actions.blockedReason);
-  // 항목 추가·이름·삭제는 체크와 같은 사람·같은 때다 (#999): 완료·취소된 업무와 보관된 행사는 막힌다.
+  // 항목 추가·이름·삭제는 체크와 같은 사람·같은 때다 (#999): 완료·취소된 업무와 보관한 행사는 막힌다.
   const canEditItems = body.actions.canCheck && !readOnly;
 
   return (
@@ -775,7 +775,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
             </>
           }
         >
-          {confirm === "delete" ? "삭제한 업무는 목록에서 빠져요." : "취소한 업무는 다시 진행할 수 없어요."}
+          {confirm === "delete" ? "삭제한 업무는 목록에서 빠져요." : "취소한 업무는 다시 진행으로 돌릴 수 없어요."}
         </ConfirmDialog>
       ) : null}
     </OperatorShell>

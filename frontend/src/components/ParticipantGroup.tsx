@@ -82,7 +82,7 @@ function GroupBody({ eventId, data, name, now }: { eventId: string; data: GroupS
   }
   if (data.status === "NOT_PUBLISHED") {
     return (
-      <Notice title="조 안내가 아직 열리지 않았어요" body="공개되면 이 화면에서 확인할 수 있어요." />
+      <Notice title="조 편성을 아직 공개하지 않았어요" body="공개되면 이 화면에서 확인할 수 있어요." />
     );
   }
   if (data.status === "UNASSIGNED" || !data.group) {
@@ -229,7 +229,7 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
                   }`}
                 >
                   {member.checkIn.departedAt
-                    ? timeText("떠남", member.checkIn.departedAt)
+                    ? timeText("귀가", member.checkIn.departedAt)
                     : member.checkIn.checkedIn
                       ? arrivedText(member.checkIn.checkedInAt)
                       : "미도착"}
@@ -270,7 +270,7 @@ function MovementList({
   title: string;
   items: Movement[];
   suffix: string;
-  /** 가는 사람 only (#964): "· 떠남" once the desk recorded the member leaving. */
+  /** 가는 사람 only (#964): "· 귀가" once the desk recorded the member leaving. */
   showLeft?: boolean;
 }) {
   return (
@@ -284,7 +284,7 @@ function MovementList({
             <li key={member.participantId}>
               {participantLabel(member)} · {slot.label}
               {suffix}
-              {showLeft && member.checkIn.departedAt ? " · 떠남" : ""}
+              {showLeft && member.checkIn.departedAt ? " · 귀가" : ""}
             </li>
           ))}
         </ul>
@@ -297,7 +297,7 @@ function arrivedText(at: string | null): string {
   return timeText("도착", at);
 }
 
-/** "도착 10:42" or "떠남 13:05" (#964): the word and the time of day only. */
+/** "도착 10:42" or "귀가 13:05" (#964): the word and the time of day only. */
 function timeText(word: string, at: string | null): string {
   const text = at ? formatPublishedAt(at) : "";
   return text ? `${word} ${text.split(" ").at(-1)}` : word;

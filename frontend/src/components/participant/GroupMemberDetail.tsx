@@ -106,7 +106,7 @@ export function GroupMemberDetail({ eventId, participantId }: { eventId: string;
           )}
         </div>
         <p className="participant-group__muted">
-          {sentenceLines("조장만 볼 수 있는 정보예요. 이 화면을 열 때마다 연락처 열람 기록이 남아요. 다른 사람에게 옮기지 말아 주세요.")}
+          {sentenceLines("조장만 볼 수 있는 정보예요. 이 화면을 열 때마다 연락처 열람 기록을 남겨요. 다른 사람에게 전달하지 말아 주세요.")}
         </p>
       </>
     );

@@ -232,7 +232,7 @@ describe("내 정보 (#427)", () => {
     seedCheckIn(EVENT, participantId);
     openApp();
     const card = await screen.findByRole("region", { name: "내 신청" });
-    expect(await within(card).findByText("도착 체크인을 해서 신청 취소는 운영진에게 말해 주세요.")).toBeInTheDocument();
+    expect(await within(card).findByText("체크인을 마친 뒤에는 운영진에게 신청 취소를 요청해 주세요.")).toBeInTheDocument();
     expect(within(card).queryByRole("button", { name: "신청 취소" })).not.toBeInTheDocument();
     // Editing stays open.
     expect(within(card).getByRole("link", { name: "고치기" })).toBeInTheDocument();
@@ -258,7 +258,7 @@ describe("내 정보 (#427)", () => {
     fireEvent.click(await within(card).findByRole("button", { name: "신청 취소" }));
     seedCheckIn(EVENT, participantId);
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "신청 취소하기" }));
-    expect(await within(card).findByText("도착 체크인을 해서 신청 취소는 운영진에게 말해 주세요.")).toBeInTheDocument();
+    expect(await within(card).findByText("체크인을 마친 뒤에는 운영진에게 신청 취소를 요청해 주세요.")).toBeInTheDocument();
     expect(withdrawnApplications(EVENT)).toHaveLength(0);
   });
 

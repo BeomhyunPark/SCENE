@@ -185,7 +185,7 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
     try {
       const result = await addScheduleItems(eventId, chosen.map(addItemOf));
       await queryClient.invalidateQueries({ queryKey: queryKeys.scheduleBoard(eventId) });
-      const notice: ScheduleNotice = { tone: "success", text: `일정 ${result.added}건을 작업본에 더했어요. 공개해야 참가자에게 보여요.` };
+      const notice: ScheduleNotice = { tone: "success", text: `일정 ${result.added}건을 작업본에 추가했어요. 공개해야 참가자에게 보여요.` };
       navigate(`/events/${eventId}/schedule`, { state: { notice } });
     } catch (error) {
       if (conflictReason(error) === "ITEM_LIMIT") setAddError("일정은 행사당 300개까지예요. 추가하지 않았어요.");

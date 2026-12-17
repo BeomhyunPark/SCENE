@@ -38,7 +38,7 @@ export function ReviewPanel({
         ) : null}
       </div>
       <p className="event-groups__muted">
-        {sentenceLines("방에 넣은 뒤 신청을 고친 사람이에요. 방은 자동으로 바꾸지 않아요. 보고 그대로 두려면 확인을, 숙박을 뺀 사람은 미배정으로 빼 주세요.")}
+        {sentenceLines("방에 넣은 뒤 신청을 고친 사람이에요. 방은 자동으로 바꾸지 않아요. 그대로 두려면 '확인'을 누르고, 숙박을 뺀 사람은 미배정으로 빼 주세요.")}
       </p>
       <ul className="event-rooms__review-list" aria-label="다시 볼 사람">
         {reviews.map((person) => {

@@ -69,7 +69,7 @@ function MealsBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         {counts.data ? (
           <div className="meals__refresh" role="status">
             <span>
-              {readAtLabel(counts.dataUpdatedAt)}{counts.isError || !online ? " · 새로 읽지 못했어요" : ""}
+              {readAtLabel(counts.dataUpdatedAt)}{counts.isError || !online ? " · 새로 불러오지 못했어요" : ""}
             </span>
             <RetryButton loading={counts.isFetching} onClick={() => readAgain()}>
               새로 고침

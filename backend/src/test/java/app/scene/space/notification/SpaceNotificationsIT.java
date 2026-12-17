@@ -94,7 +94,7 @@ class SpaceNotificationsIT {
     assertThat(item.kind()).isEqualTo("SPACE_EVENT_CREATED");
     assertThat(item.target().type()).isEqualTo("EVENT");
     assertThat(item.target().id()).isEqualTo(eventId);
-    assertThat(item.title()).isEqualTo("새 행사가 만들어졌어요");
+    assertThat(item.title()).isEqualTo("새 행사가 생겼어요");
     assertThat(item.body()).isEqualTo("겨울 수련회 · 오너 님");
     assertThat(item.readAt()).isNull();
   }

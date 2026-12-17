@@ -127,7 +127,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
         {!owner.isPending && !owner.isError && !owner.isOwner ? (
           <p className="event-features__note">행사 Owner만 기능을 켜고 끌 수 있어요.</p>
         ) : null}
-        {archived && owner.isOwner ? <p className="event-features__note">보관된 행사는 기능을 바꿀 수 없어요.</p> : null}
+        {archived && owner.isOwner ? <p className="event-features__note">보관한 행사는 기능을 바꿀 수 없어요.</p> : null}
         {error ? (
           <p className="event-features__alert" role="alert">
             {sentenceLines(error)}
@@ -190,7 +190,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
             </DialogAction>
           }
         >
-          <p>{sentenceLines("메뉴와 참가자 화면에서 숨겨져요. 만든 내용은 그대로 남고, 다시 켜면 돌아와요.")}</p>
+          <p>{sentenceLines("메뉴와 참가자 화면에서 숨겨요. 만든 내용은 그대로 두니, 다시 켜면 이어서 쓸 수 있어요.")}</p>
         </ConfirmDialog>
       ) : null}
     </OperatorShell>
@@ -205,6 +205,6 @@ function josa(syllable: string): string {
 
 function failure(caught: unknown): string {
   if (isApiError(caught, "FORBIDDEN")) return "행사 Owner만 기능을 켜고 끌 수 있어요.";
-  if (isApiError(caught, "EVENT_ARCHIVED")) return "보관된 행사는 기능을 바꿀 수 없어요.";
+  if (isApiError(caught, "EVENT_ARCHIVED")) return "보관한 행사는 기능을 바꿀 수 없어요.";
   return "저장하지 못했어요. 다시 시도해 주세요.";
 }

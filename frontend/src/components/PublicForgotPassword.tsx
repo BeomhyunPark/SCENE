@@ -36,7 +36,7 @@ export function PublicForgotPassword() {
         </div>
         <div className="public-forgot__content">
           <h1 className="public-forgot__title">비밀번호를 잊으셨나요?</h1>
-          <p className="public-forgot__support">가입한 이메일로 재설정 코드를 보내드려요.</p>
+          <p className="public-forgot__support">가입한 이메일로 재설정 코드를 보내 드려요.</p>
           <form className="public-forgot__form" onSubmit={hold}>
             <div className="public-forgot__field">
               <label className="public-forgot__label" htmlFor="forgot-email">

@@ -22,7 +22,7 @@ export type CheckInAction =
   | { kind: "check-in"; mode: "MANUAL"; participantId: string; name: string }
   | { kind: "check-in"; mode: "QR"; code: string }
   | { kind: "cancel"; checkInId: string; participantId: string; name: string; reason: string }
-  /** 떠남 (#964): the same targets as the arrival, sent to the departure route, with 데려간 사람 (#1229). */
+  /** 귀가 (#964): the same targets as the arrival, sent to the departure route, with 데려간 사람 (#1229). */
   | { kind: "depart"; mode: "MANUAL"; participantId: string; name: string; pickedUpBy?: string }
   | { kind: "depart"; mode: "QR"; code: string; pickedUpBy?: string }
   | { kind: "cancel-departure"; departureId: string; participantId: string; name: string; reason: string }

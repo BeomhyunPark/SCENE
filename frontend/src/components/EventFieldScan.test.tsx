@@ -264,7 +264,7 @@ describe("field QR scan", () => {
     await openScanner();
     withdrawParticipant(EVENT, participant("정민호").participantId);
     read(codeOf("정민호"));
-    expect(await within(scanRegion()).findByRole("alert", {}, WAIT)).toHaveTextContent("신청이 취소됐어요");
+    expect(await within(scanRegion()).findByRole("alert", {}, WAIT)).toHaveTextContent("취소한 신청이에요");
   });
 
   it("resends the same QR with the same key after 확인 안 됨 and checks in once (#287)", async () => {
@@ -371,14 +371,14 @@ describe("field QR scan", () => {
     await openScanner();
     setLifecycle(EVENT, "ENDED", 3);
     read(codeOf("김하늘"));
-    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("종료된 행사라 체크인과 취소를 할 수 없어요.");
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("종료한 행사라 체크인과 취소를 할 수 없어요.");
     await waitFor(() => expect(screen.queryByRole("region", { name: "QR 스캔" })).not.toBeInTheDocument(), WAIT);
     expect(camera.stopped).toBe(camera.started);
   });
 
   it.each([
-    ["denied", "카메라 권한이 거부됐어요", true],
-    ["no-camera", "사용할 수 있는 카메라가 없어요", false],
+    ["denied", "카메라 권한이 꺼져 있어요", true],
+    ["no-camera", "카메라를 찾지 못했어요", false],
     ["insecure", "HTTPS 주소에서만 카메라를 쓸 수 있어요", false],
     ["offline", "연결이 끊겨 스캔을 열지 못했어요", true],
   ] as const)("explains a %s camera and points to search", async (failure, copy, retry) => {

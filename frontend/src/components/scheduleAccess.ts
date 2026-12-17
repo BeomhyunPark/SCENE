@@ -64,8 +64,8 @@ export function useSchedulePasteAvailable(): boolean {
 /** Why this screen cannot write, or null. Reading is never blocked by the event state. */
 export function writeBlocked(board: Pick<ScheduleBoard, "eventStatus" | "days">, mayWrite: boolean, pending: boolean): string | null {
   const status: LifecycleStatus = board.eventStatus;
-  if (status === "ENDED") return "종료된 행사라 일정을 바꿀 수 없어요. 일정표는 볼 수 있어요.";
-  if (status === "ARCHIVED") return "보관된 행사라 일정을 바꿀 수 없어요. 일정표는 읽기 전용이에요.";
+  if (status === "ENDED") return "종료한 행사라 일정을 바꿀 수 없어요. 일정표는 볼 수 있어요.";
+  if (status === "ARCHIVED") return "보관한 행사라 일정을 바꿀 수 없어요. 일정표는 볼 수 있어요.";
   if (pending) return null;
   if (!mayWrite) return "일정 쓰기 권한이 없어 일정표만 볼 수 있어요. 행사 Owner에게 권한을 요청해 주세요.";
   return null;
@@ -73,11 +73,11 @@ export function writeBlocked(board: Pick<ScheduleBoard, "eventStatus" | "days">,
 
 /** Failures every schedule write can meet. */
 export function commonFailure(error: unknown): string | null {
-  if (isApiError(error, "EVENT_ENDED")) return "종료된 행사라 저장하지 않았어요.";
-  if (isApiError(error, "EVENT_ARCHIVED")) return "보관된 행사라 저장하지 않았어요.";
+  if (isApiError(error, "EVENT_ENDED")) return "종료한 행사라 저장하지 않았어요.";
+  if (isApiError(error, "EVENT_ARCHIVED")) return "보관한 행사라 저장하지 않았어요.";
   if (isApiError(error, "FORBIDDEN")) return "일정 쓰기 권한이 없어 저장하지 않았어요.";
   if (isApiError(error, "NETWORK_ERROR", "UNEXPECTED") || (isApiError(error) && error.status >= 500)) {
-    return "결과를 확인하지 못했어요. 일정표를 다시 불러왔으니 반영됐는지 확인해 주세요.";
+    return "결과를 확인하지 못했어요. 일정표를 다시 불러왔으니 바꾼 내용이 맞는지 확인해 주세요.";
   }
   return null;
 }
@@ -107,7 +107,7 @@ export function changesLine(changes: ScheduleChanges): string {
 
 /** The short report after a publish ("공개 결과를 짧게"). */
 export function publishedText(result: SchedulePublishResult, notify: boolean, lead: string): string {
-  if (result.result === "ALREADY_PUBLISHED") return `${lead} 공개된 내용과 같아 새로 공개하지 않았어요.`;
+  if (result.result === "ALREADY_PUBLISHED") return `${lead} 공개한 내용과 같아 새로 공개하지 않았어요.`;
   const notified = notify ? ` · 알림 ${result.notifiedCount}명` : " · 알림 보내지 않음";
   const counts = changesLine(result.changes);
   return counts ? `${lead} ${counts}${notified}` : `${lead}${notified.replace(/^ · /, " ")}`;

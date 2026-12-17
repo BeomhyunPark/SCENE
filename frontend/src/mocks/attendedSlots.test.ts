@@ -50,7 +50,7 @@ describe("mock attended slots (DEC-074, one rule for summary, table and CSV)", (
     expect(arrival.config.options?.map((option) => option.optionId)).toEqual(ALL);
     expect(arrival.config.options?.[0].label).toBe("1월 22일 (금) 저녁부터");
     const meals = form.fields.find((field) => field.presetKey === "MEALS")!;
-    expect(meals.label).toBe("참석할 집회를 선택해주세요");
+    expect(meals.label).toBe("참석할 집회를 선택해 주세요");
     expect(meals.showWhen).toEqual({ fieldId: retreat.fieldId("ATTENDANCE"), optionIds: ["opt_worship"] });
     expect(meals.config.options?.filter((option) => !option.hidden).map((option) => option.optionId)).toEqual([
       "opt_d1_worship",

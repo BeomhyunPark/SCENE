@@ -13,7 +13,7 @@ export function EventHeadCard() {
   // DEC-130 §5: a guardian's children are all named, not only the signed-in one.
   const family = useFamily();
   const names = family.length > 0 ? family.map((member) => member.name.trim()).filter(Boolean).join(", ") : name;
-  const greeting = names.length > 0 ? `${names}님, 참가 신청이 됐어요.` : "참가 신청이 됐어요.";
+  const greeting = names.length > 0 ? `${names}님, 참가 신청을 마쳤어요.` : "참가 신청을 마쳤어요.";
 
   if (!query.data) {
     return (

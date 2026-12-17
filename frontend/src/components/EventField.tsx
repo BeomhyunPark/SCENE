@@ -73,7 +73,7 @@ import { sentenceLines } from "./sentenceLines";
 const PAGE_SIZE = 50;
 const SEARCH_DELAY_MS = 250;
 
-/** The three states of fieldState.ts, plus 전체; in 떠남 (#964) 떠날 예정 and 떠남. */
+/** The three states of fieldState.ts, plus 전체; in 귀가 (#964) 귀가 예정 and 귀가. */
 type Filter = "all" | "absent" | "expected" | "arrived" | "due" | "departed";
 type View = "all" | "groups";
 type Notice = { tone: "success" | "info" | "error"; text: string };
@@ -109,11 +109,11 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [view, setView] = useState<View>("all");
-  /** 도착 or 떠남 (#964, DEC-117): one switch for the QR scan and the row buttons, so a repeat arrival scan never records a departure. */
+  /** 도착 or 귀가 (#964, DEC-117): one switch for the QR scan and the row buttons, so a repeat arrival scan never records a departure. */
   const [mode, setMode] = useState<DeskMode>("arrival");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [cancelling, setCancelling] = useState<RosterItem | null>(null);
-  /** 떠남 on 성경학교·캠프 (#1229, DEC-133): the person whose 데려간 사람 is being asked. */
+  /** 귀가 on 성경학교·캠프 (#1229, DEC-133): the person whose 데려간 사람 is being asked. */
   const [picking, setPicking] = useState<RosterItem | null>(null);
   const pickup = asksPickup(event.eventType);
   const [scanning, setScanning] = useState(false);
@@ -144,7 +144,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             eventId,
             {
               q: q || undefined,
-              // 떠남 lists only people who arrived: nobody else can leave.
+              // 귀가 lists only people who arrived: nobody else can leave.
               checkedIn: filter === "arrived" || mode === "departure" ? true : undefined,
               arrival: filter === "expected" ? "COMING" : undefined,
               departure: filter === "due" ? "DUE" : filter === "departed" ? "DEPARTED" : undefined,
@@ -301,7 +301,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     setPicked(new Map());
   }
 
-  /** "n명 도착"·"n명 떠남" (DEC-135): one request for everyone picked; 성경학교·캠프 떠남 asks 데려간 사람 once. */
+  /** "n명 도착"·"n명 귀가" (DEC-135): one request for everyone picked; 성경학교·캠프 귀가 asks 데려간 사람 once. */
   function recordPicked(pickedUpBy?: string) {
     const people = [...picked.values()];
     if (people.length === 0) return;
@@ -407,14 +407,14 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             aria-label="새로 고침"
             aria-describedby="field-read-at"
             aria-busy={refreshing || undefined}
-            title="10초마다 새로 읽어요"
+            title="10초마다 새로 불러와요"
             disabled={!queue.online}
             onClick={() => void refreshNow()}
           >
             <span aria-hidden="true">{readAt ? readAtLabel(readAt) : "–"}</span>
           </button>
           <p className="event-field__sr-only" id="field-read-at">
-            {readAt ? readAtLabel(readAt) : "아직 읽지 못했어요"}
+            {readAt ? readAtLabel(readAt) : "아직 불러오지 못했어요"}
           </p>
         </header>
 
@@ -445,12 +445,12 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             ))}
           </div>
           <div className="event-field__view-end">
-          {/* 도착 · 떠남 (#964): no Figma frame; the same view-tab shape. */}
+          {/* 도착 · 귀가 (#964): no Figma frame; the same view-tab shape. */}
           <div className="event-field__views" role="group" aria-label="체크">
             {(
               [
                 ["arrival", "도착"],
-                ["departure", "떠남"],
+                ["departure", "귀가"],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -670,7 +670,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   loading={batchBusy}
                   onClick={() => recordPicked()}
                 >
-                  {`${picked.size.toLocaleString("ko-KR")}명 ${mode === "departure" ? "떠남" : "도착"}`}
+                  {`${picked.size.toLocaleString("ko-KR")}명 ${mode === "departure" ? "귀가" : "도착"}`}
                 </Button>
               </div>
             ) : null}
@@ -729,11 +729,11 @@ function QrIcon() {
 /** 미도착 first: it is what the desk acts on. 도착 예정 hides when nobody is expected later (unless chosen). */
 const FILTERS: readonly (readonly [Filter, string])[] = [["all", "전체"], ...FIELD_STATE_LABELS];
 
-/** 떠남 (#964): everyone who arrived, then 떠날 예정 (leaving today or earlier, no record), then 떠남. */
+/** 귀가 (#964): everyone who arrived, then 귀가 예정 (leaving today or earlier, no record), then 귀가. */
 const DEPARTURE_FILTERS: readonly (readonly [Filter, string])[] = [
   ["all", "전체"],
-  ["due", "떠날 예정"],
-  ["departed", "떠남"],
+  ["due", "귀가 예정"],
+  ["departed", "귀가"],
 ];
 
 type DeskCounts = FieldCounts & { due: number; departed: number };
@@ -806,7 +806,7 @@ function GroupsSection({
     }
     return (
       <div className="event-field__inline-error">
-        <p>공개된 조 편성을 불러오지 못했어요.</p>
+        <p>공개한 조 편성을 불러오지 못했어요.</p>
         <RetryButton onClick={() => reloadQuery(published)}>
           다시 시도
         </RetryButton>
@@ -815,7 +815,7 @@ function GroupsSection({
   }
   if (!published.data) return <p className="event-field__muted">조 편성을 불러오는 중이에요.</p>;
   if (!published.data.publishedAt) {
-    return <p className="event-field__muted">{sentenceLines("아직 공개된 조 편성이 없어요. 조 편성을 공개하면 조별로 볼 수 있어요.")}</p>;
+    return <p className="event-field__muted">{sentenceLines("아직 공개한 조 편성이 없어요. 조 편성을 공개하면 조별로 볼 수 있어요.")}</p>;
   }
   if (rosterAll.isError && !rosterAll.data) {
     return (
@@ -847,7 +847,7 @@ function PendingList({
       </h2>
       <p className="event-field__pending-note">
         {sentenceLines(
-          "처리됐는지 아직 몰라요. 이 화면을 닫거나 새로 고치면 이 목록은 사라져요. 사라졌다면 명단에서 실제 상태를 확인해 주세요.",
+          "처리 여부를 아직 확인하지 못했어요. 이 화면을 닫거나 새로 고치면 목록이 사라지니, 그때는 명단에서 실제 상태를 확인해 주세요.",
         )}
       </p>
       <ul className="event-field__pending-list">
@@ -884,7 +884,7 @@ function CancelDialog({
   onConfirm,
 }: {
   item: RosterItem;
-  /** 떠남 취소 (#964) instead of 체크인 취소. */
+  /** 귀가 취소 (#964) instead of 체크인 취소. */
   departure: boolean;
   busy: boolean;
   onClose: () => void;
@@ -893,7 +893,7 @@ function CancelDialog({
   const [reason, setReason] = useState("");
   return (
     <ConfirmDialog
-      title={`${participantLabel(item)} 님의 ${departure ? "떠남" : "체크인"}을 취소할까요?`}
+      title={`${participantLabel(item)} 님의 ${departure ? "귀가를" : "체크인을"} 취소할까요?`}
       onClose={onClose}
       dismiss="돌아가기"
       dismissDisabled={busy}
@@ -935,8 +935,8 @@ function blockedReason(
   permissionsPending: boolean,
 ): string | null {
   if (status === "DRAFT") return "행사 운영을 시작하면 체크인할 수 있어요. 지금은 명단만 볼 수 있어요.";
-  if (status === "ENDED") return "종료된 행사라 체크인과 취소를 할 수 없어요.";
-  if (status === "ARCHIVED") return "보관된 행사라 체크인과 취소를 할 수 없어요.";
+  if (status === "ENDED") return "종료한 행사라 체크인과 취소를 할 수 없어요.";
+  if (status === "ARCHIVED") return "보관한 행사라 체크인과 취소를 할 수 없어요.";
   // 행사 첫날부터 (#901): the server judges the date; the screen only names it.
   if (summary?.dateBlock) return dateBlockCopy(summary.dateBlock, summary.startDate);
   if (permissionsPending) return null;
@@ -955,7 +955,7 @@ function actionName(action: CheckInAction): string {
   return "mode" in action && action.mode === "QR" ? "" : action.name;
 }
 
-/** Who can be picked in the select mode (DEC-135): 도착 takes the people not in yet, 떠남 the people in and not left. */
+/** Who can be picked in the select mode (DEC-135): 도착 takes the people not in yet, 귀가 the people in and not left. */
 function pickable(item: RosterItem, mode: DeskMode): boolean {
   const arrived = item.checkIn?.status === "CHECKED_IN";
   if (mode === "arrival") return !arrived;
@@ -967,11 +967,11 @@ function actionLabel(action: CheckInAction): string {
     return action.mode === "QR" ? "가족 QR 체크인" : `${action.names.length.toLocaleString("ko-KR")}명 도착`;
   }
   if (action.kind === "depart-batch") {
-    return action.mode === "QR" ? "가족 QR 떠남" : `${action.names.length.toLocaleString("ko-KR")}명 떠남`;
+    return action.mode === "QR" ? "가족 QR 귀가" : `${action.names.length.toLocaleString("ko-KR")}명 귀가`;
   }
   if (action.kind === "cancel") return `${action.name} 님 체크인 취소`;
-  if (action.kind === "cancel-departure") return `${action.name} 님 떠남 취소`;
-  if (action.kind === "depart") return action.mode === "QR" ? "QR 스캔 떠남" : `${action.name} 님 떠남`;
+  if (action.kind === "cancel-departure") return `${action.name} 님 귀가 취소`;
+  if (action.kind === "depart") return action.mode === "QR" ? "QR 스캔 귀가" : `${action.name} 님 귀가`;
   if (action.mode === "QR") return "QR 스캔 체크인";
   return `${action.name} 님 체크인`;
 }
@@ -984,21 +984,21 @@ function phaseCopy(phase: PendingRequest["phase"]): string {
 
 function deliveryNotice(action: CheckInAction, delivery: Exclude<ActionDelivery, { kind: "refused" }>): Notice {
   const label = actionLabel(action);
-  const [object, subject] = [pickJosa(label, "을/를"), pickJosa(label, "이/가")];
+  const object = pickJosa(label, "을/를");
   if (delivery.kind === "offline") {
     return { tone: "info", text: `오프라인이에요. 연결되면 ${label}${object} 다시 보낼게요.` };
   }
   if (delivery.kind === "unconfirmed") {
     return {
       tone: "error",
-      text: `${label}${subject} 처리됐는지 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.`,
+      text: `${label} 처리 여부를 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.`,
     };
   }
   if (action.kind === "cancel") return cancelNotice(delivery.value as CancelResult, action.name);
   if (action.kind === "cancel-departure") {
     return (delivery.value as DepartureCancelResult).result === "ALREADY_CANCELLED"
-      ? { tone: "info", text: `${action.name} 님의 떠남은 이미 취소돼 있어요.` }
-      : { tone: "success", text: `${action.name} 님의 떠남을 취소했어요.` };
+      ? { tone: "info", text: `${action.name} 님의 귀가는 이미 취소했어요.` }
+      : { tone: "success", text: `${action.name} 님의 귀가를 취소했어요.` };
   }
   if (action.kind === "depart") return departureNotice(delivery.value as DepartureResult);
   if (action.kind === "check-in-batch" || action.kind === "depart-batch") {
@@ -1010,7 +1010,7 @@ function deliveryNotice(action: CheckInAction, delivery: Exclude<ActionDelivery,
 /** 여러 명 (DEC-135): the counts only, "도착 3 · 이미 1 · 신청 취소 1". */
 function batchNotice(result: BatchCheckInResult | BatchDepartureResult, departure: boolean): Notice {
   const words: Record<string, string> = departure
-    ? { DEPARTED: "떠남", ALREADY_DEPARTED: "이미", NOT_CHECKED_IN: "도착 전", APPLICATION_NOT_SUBMITTED: "신청 취소" }
+    ? { DEPARTED: "귀가", ALREADY_DEPARTED: "이미", NOT_CHECKED_IN: "도착 전", APPLICATION_NOT_SUBMITTED: "신청 취소" }
     : { CHECKED_IN: "도착", ALREADY_CHECKED_IN: "이미", APPLICATION_NOT_SUBMITTED: "신청 취소" };
   const counts = new Map<string, number>();
   for (const item of result.items) counts.set(item.result, (counts.get(item.result) ?? 0) + 1);
@@ -1031,8 +1031,8 @@ function reconnectNotice(settled: Settled[]): Notice {
   const sent = settled.length - left - refused;
   if (settled.length === 0) return { tone: "info", text: "다시 연결됐어요. 현황을 새로 불러왔어요." };
   const parts = [`다시 연결돼 ${sent.toLocaleString("ko-KR")}건을 처리했어요`];
-  if (refused > 0) parts.push(`${refused.toLocaleString("ko-KR")}건은 처리할 수 없었어요`);
-  if (left > 0) parts.push(`${left.toLocaleString("ko-KR")}건은 아직 확인 안 됨이에요`);
+  if (refused > 0) parts.push(`${refused.toLocaleString("ko-KR")}건은 처리하지 못했어요`);
+  if (left > 0) parts.push(`${left.toLocaleString("ko-KR")}건은 아직 확인하지 못했어요`);
   return { tone: left + refused > 0 ? "error" : "success", text: `${parts.join(", ")}. 현황을 새로 불러왔어요.` };
 }
 
@@ -1052,25 +1052,25 @@ function checkInNotice(result: CheckInResult): Notice {
 function departureNotice(result: DepartureResult): Notice {
   const name = participantLabel(result.participant);
   if (result.result === "ALREADY_DEPARTED") {
-    return { tone: "info", text: `${name} 님은 이미 떠남으로 기록돼 있어요 (${formatPublishedAt(result.departure.departedAt, new Date())}).` };
+    return { tone: "info", text: `${name} 님은 이미 귀가했어요 (${formatPublishedAt(result.departure.departedAt, new Date())}).` };
   }
-  return { tone: "success", text: `${name} 님을 떠남으로 기록했어요.` };
+  return { tone: "success", text: `${name} 님을 귀가로 기록했어요.` };
 }
 
 function cancelNotice(result: CancelResult, name: string): Notice {
-  if (result.result === "ALREADY_CANCELLED") return { tone: "info", text: `${name} 님의 체크인은 이미 취소돼 있어요.` };
+  if (result.result === "ALREADY_CANCELLED") return { tone: "info", text: `${name} 님의 체크인은 이미 취소했어요.` };
   return { tone: "success", text: `${name} 님의 체크인을 취소했어요.` };
 }
 
 function failureCopy(error: unknown, name: string): string {
-  if (isApiError(error, "EVENT_ENDED")) return "종료된 행사라 체크인과 취소를 할 수 없어요.";
-  if (isApiError(error, "EVENT_ARCHIVED")) return "보관된 행사라 체크인과 취소를 할 수 없어요.";
+  if (isApiError(error, "EVENT_ENDED")) return "종료한 행사라 체크인과 취소를 할 수 없어요.";
+  if (isApiError(error, "EVENT_ARCHIVED")) return "보관한 행사라 체크인과 취소를 할 수 없어요.";
   if (isApiError(error, "INVALID_STATE_TRANSITION")) {
     if (error.extensions.reason === "APPLICATION_NOT_SUBMITTED") {
       return `${name} 님은 신청을 취소해서 체크인할 수 없어요.`;
     }
     if (error.extensions.reason === "NOT_CHECKED_IN") return `${name} 님은 아직 도착 체크인 전이에요.`;
-    if (error.extensions.reason === "DEPARTED") return `${name} 님의 떠남을 먼저 취소해 주세요.`;
+    if (error.extensions.reason === "DEPARTED") return `${name} 님의 귀가를 먼저 취소해 주세요.`;
     const reason = error.extensions.reason;
     if (reason === "BEFORE_START_DATE" || reason === "NO_START_DATE" || reason === "AFTER_END_DATE") {
       return dateBlockCopy(reason, error.extensions.startDate);
@@ -1084,8 +1084,8 @@ function failureCopy(error: unknown, name: string): string {
 
 function emptyCopy(q: string, filter: Filter, mode: DeskMode): string {
   if (q) return `'${q}'에 맞는 참가자가 없어요.`;
-  if (filter === "due") return "떠날 예정인 참가자가 없어요.";
-  if (filter === "departed") return "떠난 참가자가 없어요.";
+  if (filter === "due") return "귀가 예정인 참가자가 없어요.";
+  if (filter === "departed") return "귀가한 참가자가 없어요.";
   if (mode === "departure") return "아직 도착한 참가자가 없어요.";
   if (filter === "absent") return "미도착 참가자가 없어요.";
   if (filter === "expected") return "도착 예정인 참가자가 없어요.";

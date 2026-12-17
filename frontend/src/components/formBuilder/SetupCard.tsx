@@ -24,7 +24,7 @@ const TRANSPORTS: { key: TransportKey; label: string; hint?: string }[] = [
     hint: "'자차 (직접 운전)'과 '카풀'을 따로 보여요. 직접 운전하는 사람에게만 동승 가능 여부와 인원, 동네를 물어요.",
   },
   { key: "publicTransit", label: "대중교통" },
-  { key: "support", label: "이동 지원 요청", hint: "편한 동네를 묻고, 매칭이 보장되지 않는다고 안내해요." },
+  { key: "support", label: "이동 지원 요청", hint: "편한 동네를 묻고, 꼭 맞춰 드리지 못할 수 있다고 안내해요." },
 ];
 
 const VEHICLE_SHORT: Record<TransportKey, string> = {
@@ -71,7 +71,7 @@ const MODES: { mode: AttendanceMode; label: string; hint: string }[] = [
   {
     mode: "RANGE",
     label: "도착~출발만 받기",
-    hint: "언제 도착하고 언제 출발하는지만 골라요. 그 사이의 식사와 집회는 모두 참석으로 세요.",
+    hint: "언제 도착하고 언제 출발하는지만 골라요. 그 사이의 식사와 집회는 모두 참석으로 집계해요.",
   },
   {
     mode: "SLOTS",
@@ -198,7 +198,7 @@ export function SetupCard({
     <section className="registration-setup__panel" aria-labelledby="setup-card-title">
       <div className="registration-setup__heading">
         <h3 id="setup-card-title">신청서 설정</h3>
-        <span>{saved ? "설정을 바꾸면 질문이 다시 맞춰져요" : "고르면 질문이 자동으로 만들어져요"}</span>
+        <span>{saved ? "설정을 바꾸면 질문도 자동으로 바꿔요" : "고르면 질문을 자동으로 만들어요"}</span>
       </div>
       {stale ? (
         <p className="registration-setup__alert" role="status">
@@ -207,7 +207,7 @@ export function SetupCard({
       ) : null}
       {locked ? (
         <p className="registration-setup__note">
-          {sentenceLines("신청이 들어온 뒤에도 묶음을 켜고 끌 수 있어요. 받은 답은 지워지지 않고, 끈 질문과 보기는 숨겨져요.")}
+          {sentenceLines("신청을 받은 뒤에도 묶음을 켜고 끌 수 있어요. 받은 답은 지우지 않고, 끈 질문과 보기만 숨겨요.")}
         </p>
       ) : null}
 
@@ -273,7 +273,7 @@ export function SetupCard({
               "통근자 숙박 제외 받기",
               draft.attendance.noLodging ?? false,
               (noLodging) => change({ ...draft, attendance: { ...draft.attendance, noLodging } }),
-              `전체·부분 참석자에게 '${wording.noLodging}' 체크를 보여요. 체크한 사람은 모든 밤 숙박 인원에서 빠져요.`,
+              `전체·부분 참석자에게 '${wording.noLodging}' 체크를 보여요. 체크한 사람은 숙박 인원에서 모두 제외해요.`,
             )}
           </div>
         ) : null}
@@ -282,7 +282,7 @@ export function SetupCard({
       <fieldset className="setup-card__group">
         <legend>일차별 식사·집회</legend>
         <GroupHelp label="일차별 식사·집회">
-          {sentenceLines("실제로 있는 칸만 체크해 주세요. 부분 참석·집회만 참석자가 이 중에서 골라요. 전체 참석자는 모두 참석으로 세요.")}
+          {sentenceLines("실제로 있는 칸만 체크해 주세요. 부분 참석·집회만 참석자가 이 중에서 골라요. 전체 참석자는 모두 참석으로 집계해요.")}
         </GroupHelp>
         <table className="setup-card__table">
           <thead>
@@ -325,7 +325,7 @@ export function SetupCard({
       <fieldset className="setup-card__group">
         <legend>운영하는 이동 수단</legend>
         <GroupHelp label="운영하는 이동 수단">
-          {sentenceLines("가는 길과 오는 길을 따로 물어요. 자차로 가는 사람에게는 오는 길을 묻지 않아요. 출발 장소와 시간은 만들어진 질문의 설명에 적어 주세요.")}
+          {sentenceLines("가는 길과 오는 길을 따로 물어요. 자차로 가는 사람에게는 오는 길을 묻지 않아요. 출발 장소와 시간은 자동으로 만든 질문의 설명에 적어 주세요.")}
         </GroupHelp>
         <div className="setup-card__checks">
           {TRANSPORTS.map((item) => (
@@ -408,11 +408,11 @@ function ModePicker({
       </div>
       {fixed ? (
         <p className="registration-setup__note">
-          {sentenceLines("신청이 들어온 신청서라 방식을 바꿀 수 없어요. 이미 받은 답과 집계가 같은 방식으로 세어져야 해요.")}
+          {sentenceLines("신청이 들어온 신청서라 방식을 바꿀 수 없어요. 이미 받은 답과 같은 방식으로 집계해야 해요.")}
         </p>
       ) : null}
       {mode === "RANGE" ? (
-        <p className="registration-setup__note">{sentenceLines("중간에 나갔다가 다시 오는 경우는 따로 챙겨 주세요. 부분 참석 메모에 적게 안내해요.")}</p>
+        <p className="registration-setup__note">{sentenceLines("중간에 나갔다가 다시 오는 경우는 따로 챙겨 주세요. 부분 참석 메모에 적도록 안내해요.")}</p>
       ) : null}
       {first && last ? (
         <div className="setup-card__sample" aria-label="참가자에게 보이는 모습">
@@ -426,7 +426,7 @@ function ModePicker({
             </>
           ) : (
             <>
-              <p>참석할 프로그램과 식사를 선택해주세요</p>
+              <p>참석할 프로그램과 식사를 선택해 주세요</p>
               <div className="setup-card__sample-chips">
                 {slots.slice(0, 4).map((slot) => (
                   <span key={slot} className="setup-card__sample-chip">
@@ -463,8 +463,8 @@ function VehicleTiming({
   const on = setup.transport.partialByTime;
   const shuttle = setup.transport.worshipShuttle && slots.some((slot) => slot.worship);
   const hint = range
-    ? "첫 일정부터 오는 사람만 가는 단체 이동 차량을, 마지막 일정까지 있는 사람만 오는 단체 이동 차량을 봐요. 집회 차량은 집회 시간에 오가는 사람만 봐요."
-    : "첫 칸을 고른 사람만 가는 단체 이동 차량을, 마지막 칸을 고른 사람만 오는 단체 이동 차량을 봐요.";
+    ? "첫 일정부터 오는 사람에게만 가는 단체 이동 차량을, 마지막 일정까지 있는 사람에게만 오는 단체 이동 차량을 보여 줘요. 집회 차량은 집회 시간에 오가는 사람에게만 보여 줘요."
+    : "첫 칸을 고른 사람에게만 가는 단체 이동 차량을, 마지막 칸을 고른 사람에게만 오는 단체 이동 차량을 보여 줘요.";
   // What a partial attendee arriving at a slot would see on the way there.
   const offered = (index: number) =>
     TRANSPORTS.filter((item) => {
@@ -522,10 +522,10 @@ function newcomerNote(setup: FormSetup): string {
   const cell = setup.cell && setup.cells.some((name) => name.trim() !== "");
   if (middle) {
     return setup.cell
-      ? "중그룹 보기 맨 끝에 '새가족 (등반X)'이 붙어요. 그걸 고르면 새가족으로 분류되고 셀은 묻지 않아요."
-      : "중그룹 보기 맨 끝에 '새가족 (등반X)'이 붙어요. 그걸 고르면 새가족으로 분류돼요.";
+      ? "중그룹 보기 맨 끝에 '새가족 (등반X)'이 붙어요. 그걸 고르면 새가족으로 분류하고 셀은 묻지 않아요."
+      : "중그룹 보기 맨 끝에 '새가족 (등반X)'이 붙어요. 그걸 고르면 새가족으로 분류해요.";
   }
-  if (cell) return "셀 보기 맨 끝에 '새가족 (등반X)'이 붙어요. 그걸 고르면 새가족으로 분류돼요.";
+  if (cell) return "셀 보기 맨 끝에 '새가족 (등반X)'이 붙어요. 그걸 고르면 새가족으로 분류해요.";
   return "중그룹이나 셀 목록을 적으면 보기에 '새가족 (등반X)'이 붙어 새가족을 알 수 있어요. 목록이 없으면 직접 적는 칸이 되고 새가족은 알 수 없어요.";
 }
 
@@ -550,7 +550,7 @@ function NameList({
         placeholder={`한 줄에 하나씩 적어 주세요\n예) ${examples[0]}\n${examples[1]}`}
         onChange={(event) => onChange(event.target.value === "" ? [] : event.target.value.split("\n"))}
       />
-      <small>{sentenceLines("목록이 있으면 참가자가 목록에서 골라요. 신청이 들어온 뒤에도 이름을 더하거나 뺄 수 있지만, 비워 둔 목록을 새로 채우거나 다 지울 수는 없어요.")}</small>
+      <small>{sentenceLines("목록이 있으면 참가자가 목록에서 골라요. 신청이 들어온 뒤에도 이름을 추가하거나 뺄 수 있지만, 비워 둔 목록을 새로 채우거나 다 지울 수는 없어요.")}</small>
     </label>
   );
 }

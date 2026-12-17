@@ -68,7 +68,7 @@ export function NextSteps({ event }: { event: EventDetail }) {
           isApiError(caught, "FORBIDDEN")
             ? "행사 Owner만 시작할 수 있어요."
             : isApiError(caught, "EVENT_ARCHIVED")
-              ? "보관된 행사는 바꿀 수 없어요."
+              ? "보관한 행사는 바꿀 수 없어요."
               : "열지 못했어요. 다시 시도해 주세요.",
         );
         return;

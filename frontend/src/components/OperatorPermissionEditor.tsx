@@ -85,10 +85,10 @@ export function OperatorPermissionDialog({
       onSaved(`${target.displayName}님의 권한을 저장했어요.`);
     },
     onError: (caught) => {
-      if (isApiError(caught, "EVENT_ARCHIVED")) setAlert("보관된 행사에서는 권한을 넓힐 수 없어요. 끄기만 할 수 있어요.");
+      if (isApiError(caught, "EVENT_ARCHIVED")) setAlert("보관한 행사에서는 권한을 넓힐 수 없어요. 끄기만 할 수 있어요.");
       else if (isApiError(caught, "RESOURCE_NOT_FOUND")) setAlert(`${target.displayName}님은 이미 이 행사의 운영 멤버가 아니에요.`);
       else if (isApiError(caught, "FORBIDDEN") || isApiError(caught, "NOT_A_MEMBER"))
-        setAlert("권한을 바꿀 권한이 없어요. 행사 Owner만 바꿀 수 있어요.");
+        setAlert("권한 설정은 행사 Owner만 바꿀 수 있어요.");
       else if (
         isApiError(caught, "PERMISSION_OWNER_NOT_OVERRIDABLE") ||
         isApiError(caught, "PERMISSION_OWNER_ONLY") ||
@@ -134,10 +134,10 @@ export function OperatorPermissionDialog({
       }
     >
       <p>
-        {sentenceLines(`${roleLabel} 역할 기본 권한에 더하거나 뺄 수 있어요. 저장하면 이 사람에게 바로 적용돼요.`)}
+        {sentenceLines(`${roleLabel} 역할 기본 권한에 추가하거나 뺄 수 있어요. 저장하는 즉시 이 사람에게 적용해요.`)}
       </p>
       {roleSummary ? <p>{withJosa(roleLabel, "은/는")} 기본으로 {roleSummary}.</p> : null}
-      {archived ? <p>보관된 행사에서는 권한을 끄기만 할 수 있어요.</p> : null}
+      {archived ? <p>보관한 행사에서는 권한을 끄기만 할 수 있어요.</p> : null}
       {permissions.isPending ? <p>불러오는 중이에요.</p> : null}
       {permissions.isError ? (
         <>

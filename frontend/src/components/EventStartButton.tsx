@@ -91,7 +91,7 @@ function startFailure(error: unknown): string {
   if (block) return activationBlockText(block);
   if (isApiError(error, "FORBIDDEN")) return "행사 Owner만 운영을 시작할 수 있어요.";
   if (isApiError(error, "CONCURRENT_MODIFICATION", "INVALID_STATE_TRANSITION")) {
-    return "다른 변경이 먼저 반영됐어요. 행사를 다시 불러왔어요.";
+    return "다른 사람이 먼저 바꿨어요. 행사를 다시 불러왔어요.";
   }
   return "운영을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.";
 }

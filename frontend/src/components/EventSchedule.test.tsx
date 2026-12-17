@@ -87,7 +87,7 @@ describe("operator schedule (C4)", () => {
     fireEvent.click(within(form).getByRole("button", { name: "저장하고 바로 공개" }));
 
     expect(await screen.findByText(/추가하고 공개했어요\. 추가 1 · 알림 \d+명/, {}, WAIT)).toBeInTheDocument();
-    expect(await screen.findByText("모두 공개됐어요", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("모두 공개했어요", {}, WAIT)).toBeInTheDocument();
     const row = screen.getByRole("link", { name: "19:30 저녁 집회 고치기" });
     expect(within(row).getByText("집회 칸")).toBeInTheDocument();
     expect(participantView().items).toMatchObject([{ title: "저녁 집회", startTime: "19:30", place: "대강당", change: null }]);
@@ -137,14 +137,14 @@ describe("operator schedule (C4)", () => {
     let form = await editItem(/18:00 저녁 고치기/);
     fireEvent.change(within(form).getByLabelText("시작"), { target: { value: "18:30" } });
     fireEvent.click(within(form).getByRole("button", { name: "저장하고 바로 공개" }));
-    let dialog = await screen.findByRole("dialog", { name: "다른 미공개 변경 1건도 함께 공개돼요" }, WAIT);
+    let dialog = await screen.findByRole("dialog", { name: "아직 공개하지 않은 다른 변경 1건도 함께 공개해요" }, WAIT);
     expect(within(dialog).getByText("1일차 20:00 레크리에이션")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
     expect(participantView().items.map((entry) => entry.startTime)).toEqual(["18:00"]);
 
     form = screen.getByRole("form", { name: "일정 고치기" });
     fireEvent.click(within(form).getByRole("button", { name: "저장하고 바로 공개" }));
-    dialog = await screen.findByRole("dialog", { name: "다른 미공개 변경 1건도 함께 공개돼요" }, WAIT);
+    dialog = await screen.findByRole("dialog", { name: "아직 공개하지 않은 다른 변경 1건도 함께 공개해요" }, WAIT);
     fireEvent.click(within(dialog).getByRole("button", { name: "함께 공개" }));
     expect(await screen.findByText(/저장하고 공개했어요\. 추가 1 · 변경 1/, {}, WAIT)).toBeInTheDocument();
     expect(participantView().items.map((entry) => `${entry.startTime} ${entry.title}`)).toEqual(["18:30 저녁", "20:00 레크리에이션"]);
@@ -223,7 +223,7 @@ describe("operator schedule (C4)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "공개" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "공개" }));
-    expect(await screen.findByText("이미 공개된 내용과 같아요. 바뀐 것이 없어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("이미 공개한 내용과 같아요. 바뀐 것이 없어요.", {}, WAIT)).toBeInTheDocument();
   });
 
   it("asks again with the newest board when someone changed it before publishing", async () => {
@@ -237,7 +237,7 @@ describe("operator schedule (C4)", () => {
     expect(await within(dialog).findByText("그사이 일정표가 바뀌었어요. 최신 내용으로 다시 확인해 주세요.", {}, WAIT)).toBeInTheDocument();
     expect(await within(dialog).findByText("1일차 18:00 저녁 식사", {}, WAIT)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "공개" }));
-    expect(await screen.findByText(/공개했어요/, {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText(/^공개했어요/, {}, WAIT)).toBeInTheDocument();
   });
 
   it("reads the board again when the operator updates.schedule changes", async () => {
@@ -300,7 +300,7 @@ describe("operator schedule (C4)", () => {
     period();
     seedScheduleItem(EVENT, { day: 1, startTime: "18:00", title: "저녁" });
     await openAs(0, `/events/${EVENT}/schedule`, "ENDED");
-    expect(await screen.findByText(/종료된 행사라 일정을 바꿀 수 없어요/, {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText(/종료한 행사라 일정을 바꿀 수 없어요/, {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "공개" })).not.toBeInTheDocument();
   });
 
@@ -518,11 +518,11 @@ describe("adding and editing in a popover (#1113)", () => {
     fireEvent.change(within(form).getByLabelText("시작"), { target: { value: "19:30" } });
     fireEvent.change(within(form).getByLabelText("제목"), { target: { value: "저녁 집회" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "저장하고 바로 공개" }));
-    const ask = await screen.findByRole("dialog", { name: "다른 미공개 변경 1건도 함께 공개돼요" }, WAIT);
+    const ask = await screen.findByRole("dialog", { name: "아직 공개하지 않은 다른 변경 1건도 함께 공개해요" }, WAIT);
     // Esc closes the question, not the popover under it.
     await ready(ask);
     fireEvent.keyDown(ask, { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "다른 미공개 변경 1건도 함께 공개돼요" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "아직 공개하지 않은 다른 변경 1건도 함께 공개해요" })).toBeNull();
     expect(screen.getByRole("dialog", { name: "일정 추가" })).toBeInTheDocument();
     expect(participantView().items).toHaveLength(0);
   });
@@ -719,7 +719,7 @@ describe("operator schedule: dragging blocks (#1114)", () => {
     const { link } = await blockOf("18:00 저녁 고치기");
     editAsOtherOperator(EVENT, id, { place: "야외" });
     drag(link, at("18:00"), at("19:00"));
-    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("그사이 다른 운영자가 이 일정을 고쳐 옮기지 않았어요.");
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("그사이 다른 운영자가 이 일정을 고쳐서, 옮기지 않았어요.");
     expect(await screen.findByRole("link", { name: "18:00 저녁 고치기" }, WAIT)).toHaveTextContent("야외");
     expect(itemNamed("저녁")).toMatchObject({ startTime: "18:00" });
   });

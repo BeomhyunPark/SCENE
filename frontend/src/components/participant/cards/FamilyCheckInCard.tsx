@@ -87,7 +87,7 @@ export function FamilyCheckInCard() {
           <>
             <QrCode value={data.code} label="가족 도착 QR" />
             <p className="participant-gate__body">
-              {allIn ? "떠날 때 접수처에 이 QR을 다시 보여 주세요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
+              {allIn ? "귀가할 때 접수처에 이 QR을 다시 보여 주세요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
             </p>
           </>
         ) : (
@@ -130,7 +130,7 @@ export function FamilyCheckInCard() {
             );
           })}
         </ul>
-        {query.isError ? <p className="participant-gate__error">{sentenceLines("최신 상태를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.")}</p> : null}
+        {query.isError ? <p className="participant-gate__error">{sentenceLines("최신 상태를 못 가져왔어요. 연결을 확인하고 다시 눌러 주세요.")}</p> : null}
         <RetryButton
           loading={query.isFetching}
           onClick={() => void queryClient.invalidateQueries({ queryKey: queryKeys.participantCheckIn(eventId) })}

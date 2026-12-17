@@ -196,7 +196,7 @@ describe("field check-in", () => {
     await search("박서준");
     fireEvent.click(await screen.findByRole("button", { name: "96 박서준 체크인 취소" }, WAIT));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "취소하기" }));
-    expect(await screen.findByText("96 박서준 님의 체크인은 이미 취소돼 있어요.", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("96 박서준 님의 체크인은 이미 취소했어요.", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -213,8 +213,8 @@ describe("field check-in", () => {
   });
 
   it.each([
-    ["ENDED", "종료된 행사라 체크인과 취소를 할 수 없어요."],
-    ["ARCHIVED", "보관된 행사라 체크인과 취소를 할 수 없어요."],
+    ["ENDED", "종료한 행사라 체크인과 취소를 할 수 없어요."],
+    ["ARCHIVED", "보관한 행사라 체크인과 취소를 할 수 없어요."],
     ["DRAFT", "행사 운영을 시작하면 체크인할 수 있어요."],
   ] as const)("blocks check-in on a %s event and says why", async (status, copy) => {
     seedCheckIn(EVENT, participant("박서준").participantId);
@@ -273,7 +273,7 @@ describe("field check-in", () => {
     const row = await rosterRow("94 김하늘");
     setLifecycle(EVENT, "ENDED", 3);
     fireEvent.click(within(row).getByRole("button", { name: "94 김하늘 체크인" }));
-    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("종료된 행사라 체크인과 취소를 할 수 없어요.");
+    expect(await screen.findByRole("alert", {}, WAIT)).toHaveTextContent("종료한 행사라 체크인과 취소를 할 수 없어요.");
     expect(await screen.findByRole("note", {}, WAIT)).toBeInTheDocument();
   });
 

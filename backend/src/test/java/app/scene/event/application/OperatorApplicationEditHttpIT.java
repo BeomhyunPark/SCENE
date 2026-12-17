@@ -495,8 +495,8 @@ class OperatorApplicationEditHttpIT {
                 "SELECT changes::text FROM applications WHERE id = ?::uuid",
                 String.class,
                 revised.get("applicationId").asString()))
-        .contains("몇 명까지 태울 수 있어요?")
-        .doesNotContain("동승자를 태울 수 있어요?", "어느 동네에서");
+        .contains("몇 명까지 태울 수 있나요?")
+        .doesNotContain("동승자를 태울 수 있나요?", "어느 동네에서");
   }
 
   /**
@@ -529,10 +529,10 @@ class OperatorApplicationEditHttpIT {
             "SELECT changes::text FROM applications WHERE id = ?::uuid",
             String.class,
             renamed.get("applicationId").asString());
-    assertThat(changes).doesNotContain("몇 명까지 태울 수 있어요?", "동승자를 태울 수 있어요?", "어느 동네에서");
+    assertThat(changes).doesNotContain("몇 명까지 태울 수 있나요?", "동승자를 태울 수 있나요?", "어느 동네에서");
     JsonNode told = notifications(get(eventPath(form) + "/notifications").cookie(form.owner));
     assertThat(told.get("items").get(0).get("kind").asString()).isEqualTo("APPLICATION_REVISED");
-    assertThat(told.get("items").get(0).get("body").asString()).doesNotContain("몇 명까지 태울 수 있어요?");
+    assertThat(told.get("items").get(0).get("body").asString()).doesNotContain("몇 명까지 태울 수 있나요?");
   }
 
   /**

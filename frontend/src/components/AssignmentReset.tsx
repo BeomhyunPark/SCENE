@@ -44,10 +44,10 @@ export function AssignmentResetDialog({
   const summary =
     scope === "ALL"
       ? people > 0
-        ? `${count(people)}명이 미배정이 되고 ${words.unit} ${count(containers)}개가 지워져요.`
-        : `${words.unit} ${count(containers)}개가 지워져요.`
+        ? `${count(people)}명을 미배정으로 돌리고 ${words.unit} ${count(containers)}개를 지워요.`
+        : `${words.unit} ${count(containers)}개를 지워요.`
       : people > 0
-        ? `${count(people)}명이 미배정이 돼요.`
+        ? `${count(people)}명을 미배정으로 돌려요.`
         : "뺄 사람이 없어요.";
   return (
     <ConfirmDialog

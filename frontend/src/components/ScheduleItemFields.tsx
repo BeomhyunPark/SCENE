@@ -122,7 +122,7 @@ export function AudienceField({ writer }: { writer: ScheduleItemWriter }) {
         ))}
       </div>
       {draft.audience === "STAFF" ? <span className="event-schedule__hint">{sentenceLines("운영진 일정은 참가자에게 보이지 않아요. 담당자·준비물은 설명에 적어요.")}</span> : null}
-      {draft.audience === "LEADERS" ? <span className="event-schedule__hint">공개된 조 편성의 조장에게만 보여요.</span> : null}
+      {draft.audience === "LEADERS" ? <span className="event-schedule__hint">공개한 조 편성의 조장에게만 보여요.</span> : null}
     </div>
   );
 }
@@ -158,7 +158,7 @@ export function OtherChangesDialog({ writer }: { writer: ScheduleItemWriter }) {
   if (!confirming) return null;
   return (
     <ConfirmDialog
-      title={`다른 미공개 변경 ${changeCount(confirming.changes)}건도 함께 공개돼요`}
+      title={`아직 공개하지 않은 다른 변경 ${changeCount(confirming.changes)}건도 함께 공개해요`}
       scroll
       onClose={() => writer.setConfirming(null)}
       dismiss="취소"
@@ -178,7 +178,7 @@ export function OtherChangesDialog({ writer }: { writer: ScheduleItemWriter }) {
         </>
       }
     >
-      <p>{sentenceLines("아직 아무것도 저장하지 않았어요. 일정은 한 번에 모두 공개돼요.")}</p>
+      <p>{sentenceLines("아직 아무것도 저장하지 않았어요. 일정은 한 번에 모두 공개해요.")}</p>
       <ChangeGroup title="새 일정" titles={confirming.changes.added.map((entry) => changeLineOf(board, entry))} />
       <ChangeGroup title="바뀐 일정" titles={confirming.changes.changed.map((entry) => changeLineOf(board, entry))} />
       <ChangeGroup title="지운 일정" titles={confirming.changes.removed.map((entry) => changeLineOf(board, entry))} />

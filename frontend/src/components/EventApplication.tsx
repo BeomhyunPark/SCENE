@@ -121,7 +121,7 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
         {notice ? (
           <p className="withdrawn__notice" role="status">
             {notice === "saved"
-              ? sentenceLines("고친 내용을 저장했어요. 참가자에게 알림이 갔어요. 집계·조 편성·식수·숙소·엑셀 내려받기가 고친 값을 따라가요.")
+              ? sentenceLines("고친 내용을 저장하고 참가자에게 알렸어요. 집계·조 편성·식수·숙소·엑셀에도 반영했어요.")
               : notice === "added"
                 ? "직접 추가한 참가자예요."
                 : "바뀐 답이 없어 그대로 두었어요."}
@@ -130,7 +130,7 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
         {application.data?.status === "WITHDRAWN" ? (
           <section className="withdrawn" aria-labelledby="withdrawn-status-title">
             <h2 id="withdrawn-status-title" className="withdrawn__title">
-              취소된 신청
+              취소 이력
             </h2>
             <p className="withdrawn__lead">
               {application.data.withdrawal?.withdrawnAt ? `${formatSubmittedAt(application.data.withdrawal.withdrawnAt)} 취소` : "취소됨"}
@@ -139,7 +139,7 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
             </p>
             <p className="withdrawn__reason">사유: {application.data.withdrawal?.reason ?? "사유 없음"}</p>
             <p className="withdrawn__lead">
-              {sentenceLines('집계·조 편성·체크인·엑셀 내려받기에서 빠져 있어요. 참가 현황의 "취소" 목록에서 되돌릴 수 있어요.')}
+              {sentenceLines('집계·조 편성·체크인·엑셀 내려받기에서 빠져 있어요. 참가 현황의 "취소 이력"에서 되돌릴 수 있어요.')}
             </p>
           </section>
         ) : null}
@@ -149,7 +149,7 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
             {currentId && currentId !== applicationId ? (
               <Link to={`/events/${eventId}/participants/${currentId}`}>지금 신청 열기</Link>
             ) : (
-              "지금 신청은 참가 현황에서 열어 주세요."
+              "최신 신청은 참가 현황에서 열어 주세요."
             )}
           </p>
         ) : null}

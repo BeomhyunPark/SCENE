@@ -62,7 +62,7 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     fireEvent.click(screen.getByRole("button", { name: "고친 내용 저장" }));
 
     expect(
-      await screen.findByText("고친 내용을 저장했어요. 참가자에게 알림이 갔어요. 집계·조 편성·식수·숙소·엑셀 내려받기가 고친 값을 따라가요.", {}, WAIT),
+      await screen.findByText("고친 내용을 저장하고 참가자에게 알렸어요. 집계·조 편성·식수·숙소·엑셀에도 반영했어요.", {}, WAIT),
     ).toBeInTheDocument();
     expect(operatorRequests.some((request) => request.method === "PUT" && request.url.endsWith("/answers"))).toBe(true);
     const current = tableApplications(EVENT)[0];
@@ -180,7 +180,7 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     fireEvent.change(name, { target: { value: "김두나" } });
     fireEvent.click(screen.getByRole("button", { name: "고친 내용 저장" }));
 
-    expect(await screen.findByText(/고친 내용을 저장했어요/, {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText(/고친 내용을 저장하고 참가자에게 알렸어요/, {}, WAIT)).toBeInTheDocument();
     const current = tableApplications(EVENT)[0];
     expect(current.revision).toBe(2);
     // The phone was not sent and the participant still signs in with it.

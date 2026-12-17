@@ -31,9 +31,9 @@ export function RosterScope({ eventId, maySet, status, published }: { eventId: s
         text: isApiError(error, "CONCURRENT_MODIFICATION")
           ? "다른 운영자가 먼저 바꿨어요. 최신 값을 불러왔으니 다시 골라 주세요."
           : isApiError(error, "EVENT_ENDED")
-            ? "종료된 행사라 바꾸지 않았어요."
+            ? "종료한 행사라 바꾸지 않았어요."
             : isApiError(error, "EVENT_ARCHIVED")
-              ? "보관된 행사라 바꾸지 않았어요."
+              ? "보관한 행사라 바꾸지 않았어요."
               : isApiError(error, "FORBIDDEN")
             ? "행사 설정 권한이 없어 바꾸지 않았어요."
             : "공개 범위를 바꾸지 못했어요.",
@@ -67,9 +67,9 @@ export function RosterScope({ eventId, maySet, status, published }: { eventId: s
       {!maySet ? (
         <p className="event-groups__muted">
           {status === "ENDED"
-            ? "종료된 행사라 바꿀 수 없어요."
+            ? "종료한 행사라 바꿀 수 없어요."
             : status === "ARCHIVED"
-              ? "보관된 행사라 바꿀 수 없어요."
+              ? "보관한 행사라 바꿀 수 없어요."
               : "공개 범위는 행사 설정 권한이 있는 운영자가 바꿔요."}
         </p>
       ) : null}

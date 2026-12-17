@@ -121,7 +121,7 @@ function OperatorPushRow() {
     <li className="event-notifications__topic event-notifications__topic--device">
       <span id="notification-device">
         이 기기에서 받기
-        {state === "blocked" ? <span className="event-notifications__note">브라우저에서 알림이 막혀 있어요</span> : null}
+        {state === "blocked" ? <span className="event-notifications__note">브라우저가 알림을 차단하고 있어요</span> : null}
         {failed ? <span className="event-notifications__note">켜지 못했어요</span> : null}
       </span>
       <Switch

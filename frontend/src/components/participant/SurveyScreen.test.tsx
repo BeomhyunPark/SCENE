@@ -36,7 +36,7 @@ const QUESTIONS = [
     fieldId: AGAIN,
     kind: "CUSTOM",
     systemKey: null,
-    label: "다음에도 참여할까요?",
+    label: "다음에도 참여하고 싶으신가요?",
     position: 1,
     answerType: "YES_NO",
     required: true,

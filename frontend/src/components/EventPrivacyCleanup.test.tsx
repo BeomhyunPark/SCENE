@@ -128,7 +128,7 @@ describe("participant personal data deletion (DEC-113)", () => {
       http.get("/api/v1/operator/events/:eventId/privacy-cleanup", () => HttpResponse.json(cleanupState(0))),
     );
     await openApp(`/events/${EVENT}/privacy`);
-    expect(await screen.findByText("이 행사에 등록된 참가자 개인정보가 없어요.", {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByText("이 행사에 저장된 참가자 개인정보가 없어요.", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "개인정보 삭제" })).not.toBeInTheDocument();
   });
 

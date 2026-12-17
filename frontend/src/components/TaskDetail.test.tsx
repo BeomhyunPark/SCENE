@@ -127,7 +127,7 @@ describe("task detail", () => {
     renderDetail();
     await enableComplete();
     fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("이미 완료된 업무예요.");
+    expect(await screen.findByRole("status")).toHaveTextContent("이미 끝난 업무예요.");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -189,7 +189,7 @@ describe("task detail", () => {
     const reopen = await screen.findByRole("button", { name: "다시 진행" });
     expect(screen.queryByRole("button", { name: "업무 완료" })).not.toBeInTheDocument();
     fireEvent.click(reopen);
-    expect(await screen.findByRole("alert")).toHaveTextContent("완료된 업무예요. 다시 진행한 뒤 바꿀 수 있어요.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("끝난 업무예요. 다시 진행으로 돌리면 바꿀 수 있어요.");
   });
 
   it("says the task is missing and offers the list", async () => {
@@ -234,7 +234,7 @@ describe("task detail", () => {
     renderDetail();
     await enableComplete();
     fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("보관된 행사는 바꿀 수 없어요.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("보관한 행사는 바꿀 수 없어요.");
     expect(screen.queryByRole("button", { name: "업무 삭제" })).not.toBeInTheDocument();
   });
 

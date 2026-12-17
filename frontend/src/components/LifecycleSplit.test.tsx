@@ -131,7 +131,7 @@ describe("행사 설정 in 준비 중 (DEC-111 §3·§4)", () => {
     fireEvent.click(screen.getByRole("button", { name: "행사 종료" }));
     // The mock event has open tasks: the same warning as an ACTIVE end.
     fireEvent.click(await screen.findByRole("button", { name: "그래도 종료" }, WAIT));
-    expect(await screen.findByRole("heading", { name: "행사가 종료됐어요" }, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "종료한 행사예요" }, WAIT)).toBeInTheDocument();
     expect(eventById(EVENT)?.lifecycleStatus).toBe("ENDED");
   });
 });
@@ -210,7 +210,7 @@ describe("진행 중 행사의 시작일 미루기 (DEC-111 §7)", () => {
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
 
     const dialog = await screen.findByRole("dialog", { name: "행사 시작일 미루기" }, WAIT);
-    expect(dialog).toHaveTextContent("행사 시작일이 미뤄져 준비 중으로 돌아가요. 체크인 1명이 취소돼요.");
+    expect(dialog).toHaveTextContent("행사 시작일이 미뤄져 준비 중으로 돌아가요. 체크인 1명을 취소해요.");
     expect(eventById(EVENT)?.startDate).toBe(day(0));
     fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
 

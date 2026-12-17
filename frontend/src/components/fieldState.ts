@@ -9,11 +9,11 @@ import type { EventType } from "../api/events";
  */
 export type FieldState = "arrived" | "absent" | "expected";
 
-/** Which check point the desk is on (#964, DEC-117): the arrival, or 떠남. */
+/** Which check point the desk is on (#964, DEC-117): the arrival, or 귀가. */
 export type DeskMode = "arrival" | "departure";
 
 /**
- * 데려간 사람 (#1229, DEC-133): the 떠남 desk asks who took the person home on 성경학교·캠프, where a
+ * 데려간 사람 (#1229, DEC-133): the 귀가 desk asks who took the person home on 성경학교·캠프, where a
  * guardian picks a child up. The server takes the value on any event (DEC-003); only the screen asks by type.
  */
 export function asksPickup(type: EventType | null | undefined): boolean {

@@ -241,10 +241,10 @@ export function OperationDrawer({
           </div>
         </header>
         <div className="operation-drawer__body">
-          <p className="operation-drawer__lead">{sentenceLines("현재 운영 정보만 수정해요. 참가자가 제출한 원본 응답은 바뀌지 않아요.")}</p>
+          <p className="operation-drawer__lead">{sentenceLines("현재 운영 정보만 수정해요. 참가자가 응답한 내용은 바뀌지 않아요.")}</p>
           {closed ? (
             <p className="operation-drawer__note" role="status">
-              끝나거나 보관된 행사는 운영 정보를 바꿀 수 없어요.
+              끝나거나 보관한 행사는 운영 정보를 바꿀 수 없어요.
             </p>
           ) : null}
 
@@ -306,7 +306,7 @@ export function OperationDrawer({
               />
               {closed ? null : (
                 <p id={`${groupId}-note`} className="operation-drawer__hint">
-                  {sentenceLines(groupBlocked ?? "조 편성의 작업본이 바뀌어요. 참가자에게는 조 편성에서 공개해야 보여요.")}
+                  {sentenceLines(groupBlocked ?? "조 편성 작업본에만 반영해요. 조 편성에서 공개해야 참가자에게 보여요.")}
                 </p>
               )}
             </div>
@@ -410,7 +410,7 @@ export function OperationDrawer({
 
       {confirming ? (
         <ConfirmDialog
-          title="현재 운영 정보를 변경할까요?"
+          title="운영 정보를 바꿀까요?"
           onClose={() => setConfirming(false)}
           dismiss="취소"
           actions={
@@ -421,7 +421,7 @@ export function OperationDrawer({
             </>
           }
         >
-          <p>{sentenceLines("바뀐 운영 정보만 저장해요. 참가자 원본 응답은 그대로예요.")}</p>
+          <p>{sentenceLines("바꾼 운영 정보만 저장해요. 참가자가 응답한 내용은 바뀌지 않아요.")}</p>
           <div className="operation-drawer__impact">
             <strong>실제 영향 항목</strong>
             <ul>
@@ -477,8 +477,8 @@ function groupBlockedReason(mayWrite: boolean, pending: boolean, participantId: 
 
 function memoFailure(error: unknown): string {
   if (isApiError(error, "FORBIDDEN")) return "운영 메모를 고칠 권한이 없어요.";
-  if (isApiError(error, "EVENT_ARCHIVED")) return "보관된 행사는 운영 메모를 고칠 수 없어요.";
-  if (isApiError(error, "INVALID_STATE_TRANSITION")) return "취소되었거나 바뀐 신청이라 메모를 저장할 수 없어요.";
+  if (isApiError(error, "EVENT_ARCHIVED")) return "보관한 행사는 운영 메모를 고칠 수 없어요.";
+  if (isApiError(error, "INVALID_STATE_TRANSITION")) return "취소되었거나 변경된 신청 건이라 메모를 저장할 수 없어요.";
   if (isApiError(error, "VALIDATION_FAILED")) return `운영 메모는 ${OPERATION_MEMO_MAX.toLocaleString("ko-KR")}자까지 쓸 수 있어요.`;
   if (isApiError(error, "RESOURCE_NOT_FOUND")) return "신청을 찾을 수 없어요.";
   return "저장하지 못했어요. 잠시 후 다시 시도해 주세요.";

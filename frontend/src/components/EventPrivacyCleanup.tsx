@@ -102,7 +102,7 @@ function CleanupBody({ event, spaceName, fromSettings }: { event: EventDetail; s
   if (state.isError) return loadFailed;
   if (!fromSettings || state.data.participants === 0) return <Navigate to={settings} replace />;
   if (event.lifecycleStatus !== "ENDED" && event.lifecycleStatus !== "ARCHIVED") {
-    return shell(<p className="event-flow__body">종료된 행사만 지울 수 있어요.</p>);
+    return shell(<p className="event-flow__body">종료한 행사만 지울 수 있어요.</p>);
   }
 
   const count = state.data.participants;

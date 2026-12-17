@@ -236,7 +236,7 @@ function Board({
       },
       (error) =>
         isApiError(error, "CONCURRENT_MODIFICATION")
-          ? "다른 운영자가 먼저 바꿔서 초기화하지 않았어요. 최신 상태로 다시 눌러 주세요."
+          ? "다른 운영자가 먼저 바꿔서 초기화하지 않았어요. 최신 상태를 확인하고 다시 눌러 주세요."
           : "초기화하지 못했어요. 다시 시도해 주세요.",
     );
     setResetting(false);
@@ -472,7 +472,7 @@ function Board({
         {board.groups.length > 0 && !overview ? <SlotLegend slots={board.slots} /> : null}
         {board.groups.length === 0 ? (
           <p className="event-groups__empty">
-            {editable ? "조장 정하기로 조장을 임명하면 조가 생겨요." : "아직 만든 조가 없어요."}
+            {editable ? "'조장 정하기'에서 조장을 임명하면 조를 만들어요." : "아직 만든 조가 없어요."}
           </p>
         ) : overview ? (
           <ol className="event-groups__overview" aria-label="모든 조">

@@ -269,7 +269,7 @@ export function SheetTabs({
             </DialogAction>
           }
         >
-          {sentenceLines("탭의 모든 칸이 지워지고 되돌릴 수 없어요. 이 탭을 가리키던 수식은 #REF!가 돼요.")}
+          {sentenceLines("탭의 모든 칸을 지우며, 되돌릴 수 없어요. 이 탭을 참조하던 수식은 #REF!로 바뀌어요.")}
         </ConfirmDialog>
       ) : null}
     </div>

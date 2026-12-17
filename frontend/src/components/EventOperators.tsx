@@ -108,7 +108,7 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
             ) : null}
           </div>
           {owner.isOwner && archived ? (
-            <p>{sentenceLines("보관된 행사에는 운영 멤버를 추가할 수 없어요. 역할은 바꿀 수 없고 멤버 빼기는 할 수 있어요.")}</p>
+            <p>{sentenceLines("보관한 행사에는 운영 멤버를 추가할 수 없어요. 역할은 바꿀 수 없고, 멤버를 빼는 것만 할 수 있어요.")}</p>
           ) : null}
           {operators.isPending ? <p>불러오는 중이에요.</p> : null}
           {operators.isError ? (
@@ -203,7 +203,7 @@ function OperatorRows({
     onDone("");
     setAction(null);
     if (isApiError(caught, "EVENT_ARCHIVED")) {
-      setAlert("보관된 행사에서는 운영 멤버 역할을 바꿀 수 없어요.");
+      setAlert("보관한 행사에서는 운영 멤버 역할을 바꿀 수 없어요.");
     } else if (isApiError(caught, "RESOURCE_NOT_FOUND")) {
       setAlert(`${target.displayName}님은 이미 이 행사의 운영 멤버가 아니에요. 목록을 새로 불러왔어요.`);
       refresh();
@@ -338,7 +338,7 @@ function OperatorRows({
         >
           <p>
             {sentenceLines(
-              `${operatorRoleLabel(action.target.role)}에서 ${withJosa(operatorRoleLabel(action.role), "으로/로")} 바뀌어요. 이 사람에게 따로 준 개별 권한은 모두 초기화되고 ${operatorRoleLabel(action.role)} 기본 권한만 남아요.`,
+              `${operatorRoleLabel(action.target.role)}에서 ${withJosa(operatorRoleLabel(action.role), "으로/로")} 바꿔요. 따로 준 개별 권한은 모두 지우고 ${operatorRoleLabel(action.role)} 기본 권한만 남겨요.`,
             )}
           </p>
           <p>
@@ -380,7 +380,7 @@ function OperatorRows({
         >
           <p>
             {sentenceLines(
-              "이 사람이 담당하던 업무는 담당자가 비워지고, 이 행사의 운영 화면에 더 들어올 수 없어요. 다시 함께하려면 운영 멤버로 다시 추가해 주세요.",
+              "이 사람이 맡던 업무는 담당자 없이 남고, 이 행사의 운영 화면에는 더 들어올 수 없어요. 다시 함께하려면 운영 멤버로 다시 추가해 주세요.",
             )}
           </p>
         </ConfirmDialog>
@@ -457,7 +457,7 @@ function AddOperatorDialog({
         setAlert("조직 멤버가 아니라서 추가할 수 없어요. 멤버 목록을 새로 불러왔어요.");
         void queryClient.invalidateQueries({ queryKey: queryKeys.spaceMembers(spaceId) });
       } else if (isApiError(caught, "EVENT_ARCHIVED")) {
-        setAlert("보관된 행사에는 운영 멤버를 추가할 수 없어요.");
+        setAlert("보관한 행사에는 운영 멤버를 추가할 수 없어요.");
       } else if (isApiError(caught, "FORBIDDEN") || isApiError(caught, "NOT_A_MEMBER")) {
         setAlert("운영 멤버를 추가할 권한이 없어요.");
       } else {
@@ -471,11 +471,11 @@ function AddOperatorDialog({
     onError: (caught) => {
       if (isApiError(caught, "VALIDATION_FAILED")) {
         if (caught.errors?.[0]?.field === "email") setFieldError("이메일을 확인해 주세요.");
-        else setAlert("이미 처리된 초대예요.");
-      } else if (isApiError(caught, "EVENT_ARCHIVED")) setAlert("보관된 행사에는 초대할 수 없어요.");
+        else setAlert("이미 처리한 초대예요.");
+      } else if (isApiError(caught, "EVENT_ARCHIVED")) setAlert("보관한 행사에는 초대할 수 없어요.");
       else if (isApiError(caught, "FORBIDDEN")) setAlert("초대할 권한이 없어요.");
       else if (isApiError(caught, "MAIL_SEND_FAILED")) setAlert("초대 메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.");
-      else if (isApiError(caught, "RATE_LIMITED")) setAlert("요청이 너무 많아요. 잠시 후 다시 시도해 주세요.");
+      else if (isApiError(caught, "RATE_LIMITED")) setAlert("잠시 후 다시 시도해 주세요.");
       else setAlert("처리하지 못했어요. 다시 시도해 주세요.");
     },
   });
@@ -653,15 +653,15 @@ function Invitations({
 
   function fail(caught: unknown) {
     if (isApiError(caught, "VALIDATION_FAILED")) {
-      setAlert("이미 처리된 초대예요.");
+      setAlert("이미 처리한 초대예요.");
       refresh();
-    } else if (isApiError(caught, "EVENT_ARCHIVED")) setAlert("보관된 행사에는 초대할 수 없어요.");
+    } else if (isApiError(caught, "EVENT_ARCHIVED")) setAlert("보관한 행사에는 초대할 수 없어요.");
     else if (isApiError(caught, "FORBIDDEN")) setAlert("초대할 권한이 없어요.");
     else if (isApiError(caught, "RESOURCE_NOT_FOUND")) {
       setAlert("초대를 찾을 수 없어요.");
       refresh();
     } else if (isApiError(caught, "MAIL_SEND_FAILED")) setAlert("초대 메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.");
-    else if (isApiError(caught, "RATE_LIMITED")) setAlert("요청이 너무 많아요. 잠시 후 다시 시도해 주세요.");
+    else if (isApiError(caught, "RATE_LIMITED")) setAlert("잠시 후 다시 시도해 주세요.");
     else setAlert("처리하지 못했어요. 다시 시도해 주세요.");
   }
 
@@ -785,7 +785,7 @@ export function IssuedInvitationNotice({ issued }: { issued: IssuedNotice | null
     <div className="event-home__issued" role="status">
       <p>
         {sentenceLines(
-          `메일 발송이 꺼져 있어 링크를 직접 전달해 주세요. ${issued.email}에게 보낼 링크예요. 이 화면을 떠나면 다시 볼 수 없어요.`,
+          `메일 발송이 꺼져 있어요. 아래 링크를 ${issued.email}에게 직접 전달해 주세요. 이 화면을 벗어나면 다시 볼 수 없어요.`,
         )}
       </p>
       <input className="event-home__address" readOnly aria-label="초대 링크" value={address} />

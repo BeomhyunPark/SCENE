@@ -75,7 +75,7 @@ export function EditsSwitch({
 
 function failure(caught: unknown): string {
   if (isApiError(caught, "FORBIDDEN", "OVERRIDE_REQUIRED")) return "신청서를 바꿀 권한이 없어요.";
-  if (isApiError(caught, "INVALID_STATE_TRANSITION")) return "끝난 행사에서는 수정을 받을 수 없어요.";
+  if (isApiError(caught, "INVALID_STATE_TRANSITION")) return "끝난 행사는 신청 수정을 받을 수 없어요.";
   if (isApiError(caught) && (caught.code === "RESOURCE_NOT_FOUND" || caught.status === 404)) return "신청서를 찾을 수 없어요.";
   return "저장하지 못했어요. 다시 시도해 주세요.";
 }

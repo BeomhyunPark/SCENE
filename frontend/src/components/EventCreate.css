@@ -276,7 +276,7 @@
   padding: 0;
 }
 
-/* 1 어떤 행사예요? — the eight types as cards, four to a row (two on a phone). */
+/* 1 어떤 행사인가요? — the eight types as cards, four to a row (two on a phone). */
 .event-create__kinds {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

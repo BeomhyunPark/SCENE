@@ -180,7 +180,7 @@ describe("명찰 편집기", () => {
     fireEvent.click(screen.getByRole("button", { name: "뒷면" }));
     fireEvent.click(screen.getByRole("button", { name: "시간표" }));
     expect(latestOf().back.elements.map((e) => e.type)).toEqual(["timetable"]);
-    expect(canvas()).toHaveTextContent("공개된 일정표가 없어요");
+    expect(canvas()).toHaveTextContent("공개한 일정표가 없어요");
     expect(latestOf().front.elements).toHaveLength(2);
   });
 

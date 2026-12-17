@@ -78,7 +78,7 @@ function SummaryBody({ event, spaceName }: { event: EventDetail; spaceName?: str
       <div className="event-home app-summary">
         <div className="app-summary__title">
           <div>
-            <p>{context ? `${context} · ` : ""}제출된 신청을 지금 신청서 설정으로 세요.</p>
+            <p>{context ? `${context} · ` : ""}제출한 신청을 지금 신청서 설정으로 집계해요.</p>
           </div>
         </div>
         {summary.isPending ? <p role="status">불러오는 중이에요.</p> : null}
@@ -86,7 +86,7 @@ function SummaryBody({ event, spaceName }: { event: EventDetail; spaceName?: str
           isApiError(summary.error) && summary.error.status === 403 ? (
             <section className="app-summary__notice" role="status">
               <h3>신청 집계를 볼 권한이 없어요</h3>
-              <p>{sentenceLines("신청을 읽을 수 있는 운영자만 볼 수 있어요. 행사 Owner에게 요청해 주세요.")}</p>
+              <p>{sentenceLines("신청 조회 권한이 있는 운영자만 볼 수 있어요. 행사 Owner에게 요청해 주세요.")}</p>
             </section>
           ) : (
             <section className="app-summary__notice">
@@ -123,7 +123,7 @@ function SummaryContent({ eventId, data }: { eventId: string; data: ApplicationS
       {data.total === 0 ? (
         <section className="app-summary__notice">
           <h3>아직 들어온 신청이 없어요</h3>
-          <p>{sentenceLines("신청이 들어오면 숫자가 채워져요. 아래는 지금 신청서로 셀 항목이에요.")}</p>
+          <p>{sentenceLines("신청이 들어오면 집계를 시작해요. 아래는 지금 신청서로 집계하는 항목이에요.")}</p>
         </section>
       ) : null}
       {!data.fromSetup ? (
@@ -131,7 +131,7 @@ function SummaryContent({ eventId, data }: { eventId: string; data: ApplicationS
           <h3>설정 카드로 만든 신청서가 아니에요</h3>
           <p>
             {sentenceLines(
-              "그래서 총 신청 수, 또래, 참석 방식만 셀 수 있어요. 식수·숙박·차량을 세려면 신청서 설정에서 설정 카드를 채워 주세요.",
+              "총 신청 수, 또래, 참석 방식만 집계할 수 있어요. 식수·숙박·차량도 집계하려면 신청서 설정에서 설정 카드를 채워 주세요.",
             )}
           </p>
           {setupLink}
@@ -191,7 +191,7 @@ function Overview({ data }: { data: ApplicationSummary }) {
               </>
             ) : null}
           </ul>
-          {!attendance.asked ? <p className="app-summary__hint">참석 방식을 묻지 않아 모두 전체 참석으로 셌어요.</p> : null}
+          {!attendance.asked ? <p className="app-summary__hint">참석 방식을 묻지 않아 모두 전체 참석으로 집계했어요.</p> : null}
         </div>
         <div className="app-summary__group">
           <h4>성별</h4>
@@ -446,8 +446,8 @@ function Transport({
       {transport ? (
         <p className="app-summary__hint">
           {riding
-            ? "가는 길에 자차(직접 운전·카풀)를 고른 사람은 오는 길도 같은 방법으로 셌어요."
-            : "가는 길에 자차를 고른 사람은 오는 길도 자차로 셌어요."}
+            ? "가는 길에 자차(직접 운전·카풀)를 고른 사람은 오는 길도 같은 방법으로 집계했어요."
+            : "가는 길에 자차를 고른 사람은 오는 길도 자차로 집계했어요."}
         </p>
       ) : null}
       {shuttle ? (

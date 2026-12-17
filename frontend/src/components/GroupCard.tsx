@@ -115,7 +115,7 @@ export const GroupCard = memo(function GroupCard({
             <Grip
               label={`${group.name} 조 끌어서 순서 바꾸기`}
               onStart={(event) => onStartGroup(event, group, true)}
-              hint="조 순서는 메뉴의 앞으로·뒤로로도 바꿀 수 있어요"
+              hint="조 순서는 메뉴의 '앞으로'·'뒤로'로도 바꿀 수 있어요"
             />
           ) : null}
           <h3 id={headingId} className="event-groups__card-title">

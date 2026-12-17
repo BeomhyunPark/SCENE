@@ -379,7 +379,7 @@ export function SheetGrid({
     if (writes.length > 0) editor.commit(writes, book);
     setAnchor(single && multi ? anchor : { r: area.top, c: area.left });
     setActive({ r: Math.min(area.bottom, lastRow), c: Math.min(area.right, lastCol) });
-    if (clipped) say("표 밖으로 넘친 칸은 붙이지 않았어요. 아래에 행을 더한 뒤 다시 붙여 주세요.");
+    if (clipped) say("표 밖으로 넘친 칸은 붙이지 않았어요. 아래에 행을 추가한 뒤 다시 붙여 주세요.");
   }
 
   /** Fixed row number (0-based) of a drawn row, for moving formulas. */

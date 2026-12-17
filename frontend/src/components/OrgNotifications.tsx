@@ -111,7 +111,7 @@ export function OrgNotifications() {
             </div>
           ) : items.length === 0 ? (
             <p className="event-notifications__empty" role="status">
-              {sentenceLines("아직 알림이 없어요. 행사가 만들어지거나 멤버가 들어오고 나가면 여기에 떠요.")}
+              {sentenceLines("아직 알림이 없어요. 새 행사가 생기거나 멤버가 들어오고 나가면 여기에 알려 드려요.")}
             </p>
           ) : (
             <ul className="event-notifications__list" aria-label="알림 목록">

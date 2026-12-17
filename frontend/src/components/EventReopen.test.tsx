@@ -67,7 +67,7 @@ describe("event reopen", () => {
     fireEvent.click(confirm);
     expect(await screen.findByRole("link", { name: "행사 설정" }, { timeout: 4000 })).toBeInTheDocument();
     expect(posted).toEqual([{ expectedLifecycleVersion: 5, reason: "체크인이 더 남았어요" }]);
-    expect(screen.queryByRole("heading", { name: "행사가 종료됐어요" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "종료한 행사예요" })).not.toBeInTheDocument();
   });
 
   it("does not offer reopen on an active event", async () => {
@@ -115,7 +115,7 @@ describe("event reopen", () => {
       target: { value: "사유" },
     });
     fireEvent.click(screen.getByRole("button", { name: "행사 다시 열기" }));
-    expect(await screen.findByRole("heading", { name: "다른 변경이 먼저 반영됐어요" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "다른 사람이 먼저 바꿨어요" })).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 

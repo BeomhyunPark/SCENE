@@ -110,7 +110,7 @@ function mockProposal(message: string, sheet: ChatSheet, retry?: string) {
   // "필터": a function the sheet does not have, then a usable formula once told why.
   if (message.includes("필터")) {
     return retry
-      ? { kind: "CELLS", summary: "참가자 수를 세요.", cells: [["참가자 수", `=COUNTA(A1:A${sheet.participantRows})`]] }
+      ? { kind: "CELLS", summary: "참가자 수를 집계해요.", cells: [["참가자 수", `=COUNTA(A1:A${sheet.participantRows})`]] }
       : { kind: "CELLS", summary: "참가자를 골라요.", cells: [["참가자", "=FILTER(A:A, A:A<>\"\")"]] };
   }
   const start = sheet.participantRows + sheet.operatorRows + 1;
@@ -145,7 +145,7 @@ function mockProposal(message: string, sheet: ChatSheet, retry?: string) {
         : `=COUNTIF(${ride.letter}:${ride.letter},"<>")`;
       return {
         kind: "CELLS",
-        summary: state ? "도착 예정이면서 가는 집회 차량을 타는 사람을 세요." : "가는 집회 차량을 타는 사람을 세요.",
+        summary: state ? "도착 예정이면서 가는 집회 차량을 타는 사람을 집계해요." : "가는 집회 차량을 타는 사람을 집계해요.",
         cells: [["셔틀 타는 도착 예정", formula]],
       };
     }
@@ -163,7 +163,7 @@ function mockProposal(message: string, sheet: ChatSheet, retry?: string) {
     const values = named.values.slice(0, 10);
     return {
       kind: "CELLS",
-      summary: `${named.label}별 인원을 세요.`,
+      summary: `${named.label}별 인원을 집계해요.`,
       cells: [
         [named.label, "인원"],
         ...values.map((value) => [value.value, `=COUNTIF(${letter}:${letter},"${value.value}")`]),

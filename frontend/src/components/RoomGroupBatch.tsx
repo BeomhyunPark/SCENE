@@ -45,7 +45,7 @@ export function GroupBatch({
         조 단위로 넣기
       </h2>
       <p className="event-groups__muted">
-        {sentenceLines(`${source === "draft" ? "조 편성 작업본" : "공개된 조 편성"}의 조원을 한 번에 한 방에 넣어요. 나중에 조가 바뀌어도 방은 그대로예요.`)}
+        {sentenceLines(`${source === "draft" ? "조 편성 작업본" : "공개한 조 편성"}의 조원을 한 번에 한 방에 넣어요. 나중에 조가 바뀌어도 방은 그대로예요.`)}
       </p>
       <div className="event-groups__filters">
         {hasDraft ? (
@@ -98,7 +98,7 @@ export function GroupBatch({
       </div>
       {group && skipped > 0 ? <p className="event-rooms__not-lodging-note">숙박하지 않는 {skipped}명은 빼고 넣어요.</p> : null}
       {group && room && room.capacity !== null && room.memberCount + moving > room.capacity ? (
-        <p className="event-rooms__not-lodging-note">{sentenceLines(`넣으면 정원 ${room.capacity}명을 넘어요. 막지는 않아요.`)}</p>
+        <p className="event-rooms__not-lodging-note">{sentenceLines(`정원 ${room.capacity}명을 넘지만 넣을 수는 있어요.`)}</p>
       ) : null}
     </section>
   );

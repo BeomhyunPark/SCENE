@@ -114,7 +114,7 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
         setAlert({ text: `${editor ? `${editor}님이` : "다른 운영자가"} 먼저 고쳤어요. 지금 내용을 다시 불러왔어요. 확인하고 다시 눌러 주세요.` });
         invalidate();
       } else if (isApiError(error, "FORBIDDEN")) setAlert({ text: "공지를 바꿀 권한이 없어요." });
-      else if (isApiError(error, "EVENT_ARCHIVED")) setAlert({ text: "보관된 행사라 공지를 바꿀 수 없어요." });
+      else if (isApiError(error, "EVENT_ARCHIVED")) setAlert({ text: "보관한 행사라 공지를 바꿀 수 없어요." });
       else if (isApiError(error, "INVALID_STATE_TRANSITION", "RESOURCE_NOT_FOUND")) {
         setAlert({ text: "공지 상태가 바뀌었어요. 지금 상태를 다시 불러왔어요." });
         invalidate();
@@ -130,7 +130,7 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
   else if (isApiError(notice.error, "RESOURCE_NOT_FOUND")) {
     content = (
       <div className="notices__retry">
-        <p className="notices__support">{sentenceLines("공지를 찾을 수 없어요. 지워졌을 수 있어요.")}</p>
+        <p className="notices__support">{sentenceLines("공지를 찾을 수 없어요. 다른 운영자가 지웠을 수 있어요.")}</p>
         <Link className="notices__link scene-press scene-press--text" to={noticesHref(eventId)}>
           공지 목록으로
         </Link>
@@ -297,8 +297,8 @@ function flashCopy(flash: NoticeFlash | null): string | null {
 
 function commandCopy(result: string, notified: number): string {
   if (result === "PUBLISHED") return `발행했어요. ${notifiedCopy(notified)}`;
-  if (result === "ALREADY_PUBLISHED") return "이미 발행된 공지예요.";
-  if (result === "ARCHIVED") return "보관했어요. 참가자 화면에서 사라졌어요.";
-  if (result === "ALREADY_ARCHIVED") return "이미 보관된 공지예요.";
+  if (result === "ALREADY_PUBLISHED") return "이미 발행한 공지예요.";
+  if (result === "ARCHIVED") return "보관했어요. 참가자 화면에서도 내렸어요.";
+  if (result === "ALREADY_ARCHIVED") return "이미 보관한 공지예요.";
   return "보관을 해제했어요.";
 }
