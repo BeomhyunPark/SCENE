@@ -3,7 +3,7 @@ import { ApiError } from "./errors";
 
 /**
  * AI credits left this month (#857, api.md "AI 크레딧"). The pool is the space's (church's); every AI
- * button of every event in it draws from it. `resetsOn` is the next 1st (Korean date).
+ * button of every event in it draws from it. `resetsOn` is the space's next billing day (Korean date).
  */
 export type AiCredits = { limit: number; used: number; remaining: number; resetsOn: string };
 

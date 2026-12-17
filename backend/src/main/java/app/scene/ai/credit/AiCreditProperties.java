@@ -4,13 +4,14 @@ import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * AI credits (#857). {@code monthlyLimit} is the credits one space (church) gets per Korean
- * calendar month unless {@code ai_credit_limits} names another number for it ({@code
- * SCENE_AI_CREDITS_MONTHLYLIMIT}). A call costs its tokens weighted by the model's {@link Rate}:
- * credits per million input and output tokens. A model not in {@code rates} uses {@link
- * #KNOWN_RATES} and then {@link #DEFAULT_RATE}, so on Opus 5.5 1,000 input tokens are one credit
- * and 1,000 output tokens five: one credit is about 0.004 USD at its 4 / 20 USD per million tokens.
- * The known rates keep that credit price for the cheaper models a feature may be set to (#1182).
+ * AI credits (#857). {@code monthlyLimit} is the credits one space (church) gets per billing period
+ * (from its billing day, see {@link AiCredits}) unless {@code ai_credit_limits} names another
+ * number for it ({@code SCENE_AI_CREDITS_MONTHLYLIMIT}). A call costs its tokens weighted by the
+ * model's {@link Rate}: credits per million input and output tokens. A model not in {@code rates}
+ * uses {@link #KNOWN_RATES} and then {@link #DEFAULT_RATE}, so on Opus 5.5 1,000 input tokens are
+ * one credit and 1,000 output tokens five: one credit is about 0.004 USD at its 4 / 20 USD per
+ * million tokens. The known rates keep that credit price for the cheaper models a feature may be
+ * set to (#1182).
  */
 @ConfigurationProperties("scene.ai.credits")
 public record AiCreditProperties(Integer monthlyLimit, Map<String, Rate> rates) {

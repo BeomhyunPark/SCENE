@@ -14,8 +14,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The monthly AI credit pool of a space (#857). Every AI feature passes {@link #ensureLeft} before
- * the model is asked, and {@link #charge}s the tokens of the answer after. A month is a Korean
- * calendar month, so the pool is full again on the 1st (Asia/Seoul) with nothing to reset.
+ * the model is asked, and {@link #charge}s the tokens of the answer after. A period runs from the
+ * space's billing day (Asia/Seoul) to the same day next month, so the pool is full again on that
+ * day with nothing to reset. A month without the day (the 31st in April) starts on its last day.
+ * There is no payment yet, so the billing day is the day the space was created (V71).
  *
  * <p>The check and the charge are separate because the cost is known only after the answer: calls
  * already on their way when the pool runs out still finish and are charged, so the used number may
@@ -27,7 +29,7 @@ public class AiCredits {
 
   public static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
 
-  /** What the operator sees. {@code resetsOn} is the next 1st, a Korean date. */
+  /** What the operator sees. {@code resetsOn} is the next billing day, a Korean date. */
   public record Balance(long limit, long used, long remaining, LocalDate resetsOn) {}
 
   private final AiCreditMapper mapper;
@@ -42,11 +44,11 @@ public class AiCredits {
 
   @Transactional(readOnly = true)
   public Balance balance(UUID spaceId) {
-    LocalDate month = month(clock.instant());
+    LocalDate month = period(spaceId, clock.instant());
     Integer own = mapper.findLimit(spaceId);
     long limit = own == null ? properties.monthlyLimit() : own;
     long used = mapper.findUsed(spaceId, month);
-    return new Balance(limit, used, Math.max(0, limit - used), month.plusMonths(1));
+    return new Balance(limit, used, Math.max(0, limit - used), next(month, billingDay(spaceId)));
   }
 
   /** {@code 429 AI_CREDITS_EXHAUSTED} when nothing is left this month. */
@@ -102,7 +104,7 @@ public class AiCredits {
       long outputTokens,
       boolean free) {
     Instant now = clock.instant();
-    LocalDate month = month(now);
+    LocalDate month = period(spaceId, now);
     long credits = free ? 0 : properties.credits(model, inputTokens, outputTokens);
     mapper.insertUsage(
         spaceId,
@@ -120,7 +122,27 @@ public class AiCredits {
     return credits;
   }
 
-  static LocalDate month(Instant now) {
-    return LocalDate.ofInstant(now, ZONE).withDayOfMonth(1);
+  private LocalDate period(UUID spaceId, Instant now) {
+    return periodStart(LocalDate.ofInstant(now, ZONE), billingDay(spaceId));
+  }
+
+  private int billingDay(UUID spaceId) {
+    Integer day = mapper.findBillingDay(spaceId);
+    return day == null ? 1 : day;
+  }
+
+  /** The first day of the period {@code today} is in, for a period starting on {@code day}. */
+  static LocalDate periodStart(LocalDate today, int day) {
+    LocalDate thisMonth = on(today, day);
+    return today.isBefore(thisMonth) ? on(today.minusMonths(1), day) : thisMonth;
+  }
+
+  /** The first day of the period after the one starting on {@code start}. */
+  static LocalDate next(LocalDate start, int day) {
+    return on(start.plusMonths(1), day);
+  }
+
+  private static LocalDate on(LocalDate inMonth, int day) {
+    return inMonth.withDayOfMonth(Math.min(day, inMonth.lengthOfMonth()));
   }
 }
