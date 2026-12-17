@@ -7,7 +7,9 @@ import { getApplicationSummary } from "../api/applicationSummary";
 import { getCheckInSummary } from "../api/checkIns";
 import type { EventDetail } from "../api/events";
 import { listOperatorNotifications } from "../api/operatorNotifications";
+import { getMyPermissions } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
+import { getMe } from "../api/session";
 import { getScheduleBoard, type ScheduleBoard, type ScheduleItem } from "../api/schedule";
 import { assigneeSummary, listTasks, type TaskListItem } from "../api/tasks";
 import { ButtonLink } from "./ButtonLink";
@@ -272,9 +274,21 @@ const BADGE_TONE: Record<TaskListItem["status"], string> = {
 
 function NowTasks({ eventId }: { eventId: string }) {
   const tasks = useTasks(eventId);
+  const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
+  const permissions = useQuery({
+    queryKey: queryKeys.permissions(eventId, me.data?.userId ?? ""),
+    queryFn: () => getMyPermissions(eventId, me.data!.userId),
+    enabled: Boolean(me.data?.userId),
+  });
+  // The plan is only made by whoever can write tasks; for anyone else the button would open an empty screen.
+  const canWrite = permissions.data?.effective.includes("TASK_WRITE") ?? false;
   const open = (tasks.data?.items ?? [])
     .filter((task) => task.status === "TODO" || task.status === "DOING")
-    .sort((a, b) => Number(b.status === "DOING") - Number(a.status === "DOING"))
+    .sort(
+      (a, b) =>
+        (a.dueDate ?? "9999-12-31").localeCompare(b.dueDate ?? "9999-12-31") ||
+        Number(b.status === "DOING") - Number(a.status === "DOING"),
+    )
     .slice(0, 3);
   const hasTasks = (tasks.data?.items.length ?? 0) > 0;
   return (
@@ -290,7 +304,7 @@ function NowTasks({ eventId }: { eventId: string }) {
         <p className="event-home__empty">{hasTasks ? "남은 준비 업무가 없어요." : "아직 준비 업무가 없어요."}</p>
       ) : null}
       {/* DEC-127: the first way into the plan, for whoever has never prepared an event. */}
-      {tasks.isSuccess && !hasTasks ? (
+      {tasks.isSuccess && !hasTasks && canWrite ? (
         <ButtonLink className="event-home__plan" variant="secondary" size={40} to={`/events/${eventId}/tasks`}>
           추천 준비 일정 보기
         </ButtonLink>

@@ -76,7 +76,8 @@ export function NextSteps({ event }: { event: EventDetail }) {
         setOpening(null);
       }
     }
-    navigate(`/events/${eventId}/${path}`);
+    // 행사 종료 opens its confirmation itself; the screen sends anyone without this mark to the settings.
+    navigate(`/events/${eventId}/${path}`, path === "end" ? { state: { from: "settings" } } : undefined);
   }
 
   async function ask() {
