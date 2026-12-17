@@ -198,6 +198,25 @@ describe("space leave", () => {
     expect(posted).toEqual([{ keepEventIds: [localEvent.eventId] }]);
   });
 
+  it("names an event that is in the trash instead of saying its name failed to load", async () => {
+    const trashed = "00000000-0000-4000-8000-000000000022";
+    stubPreview(previewBody([row(localEvent.eventId), row(trashed, { isOwner: true })]));
+    server.use(
+      http.get("/api/v1/operator/spaces/:spaceId/events", () =>
+        HttpResponse.json({
+          items: [
+            { eventId: localEvent.eventId, name: "가을 수련회", lifecycleStatus: "ACTIVE", startDate: null, endDate: null, place: null, eventType: "RETREAT" },
+          ],
+          page: { number: 0, size: 100, totalItems: 1, totalPages: 1 },
+        }),
+      ),
+    );
+    renderLeave();
+    await openChoices();
+    expect(screen.getByText("휴지통에 있는 행사")).toBeInTheDocument();
+    expect(screen.queryByText("이름을 불러오지 못했어요")).not.toBeInTheDocument();
+  });
+
   it("returns the button to leave-all when the kept event is dropped again", async () => {
     stubPreview(previewBody([row(localEvent.eventId)]));
     renderLeave();
