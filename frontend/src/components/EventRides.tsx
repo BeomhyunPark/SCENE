@@ -403,7 +403,7 @@ function Board({
   const hint = publicationHint(board);
   const targetId = target && board.rides.some((ride) => ride.rideId === target) ? target : "";
   const assignedNow = people.filter((person) => person.rideId !== null).length;
-  const unassignedHere = inUse(here)?.unassignedCount ?? board.publication.unassignedCount;
+  const unassignedHere = inUse(here)?.unassignedCount ?? people.filter((person) => person.wantsRide && person.rideId === null).length;
   /** The add form's lane: the lane on screen once it has a ride; a flying trip with nothing here starts on a flight. */
   const addLane: RideLane = board.rides.length === 0 && flightTrip ? { leg: here.leg, kind: "FLIGHT" } : here;
   const suggested = (item: RideLane) => (item.kind === "FLIGHT" ? "" : `${(inUse(item)?.rideCount ?? (sameLane(item, here) ? board.rides.length : 0)) + 1}호차`);

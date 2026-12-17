@@ -80,7 +80,7 @@ describe("event survey (DEC-116)", () => {
     await openAs(0, "ENDED");
     fireEvent.click(await screen.findByRole("button", { name: "설문 열기" }, { timeout: 4000 }));
     fireEvent.click(await screen.findByRole("button", { name: "열기" }));
-    expect(await screen.findByText("참가자 접속 기간이 지나 설문을 열 수 없어요")).toBeInTheDocument();
+    expect(await screen.findByText("참가자 접속 기간이 지나 설문을 열 수 없어요.")).toBeInTheDocument();
     expect(screen.queryByText("저장하지 못했어요. 잠시 후 다시 시도해 주세요.")).not.toBeInTheDocument();
     open.mockRestore();
   });
@@ -91,7 +91,7 @@ describe("event survey (DEC-116)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "설문 열기" }, { timeout: 4000 }));
     fireEvent.click(await screen.findByRole("button", { name: "열기" }));
     expect(await screen.findByText("저장하지 못했어요. 잠시 후 다시 시도해 주세요.")).toBeInTheDocument();
-    expect(screen.queryByText("참가자 접속 기간이 지나 설문을 열 수 없어요")).not.toBeInTheDocument();
+    expect(screen.queryByText("참가자 접속 기간이 지나 설문을 열 수 없어요.")).not.toBeInTheDocument();
     open.mockRestore();
   });
 });
