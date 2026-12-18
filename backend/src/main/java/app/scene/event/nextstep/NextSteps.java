@@ -41,6 +41,7 @@ import app.scene.event.survey.SurveyService;
 import app.scene.event.survey.SurveyView;
 import app.scene.event.task.DueTaskCounts;
 import app.scene.event.task.TaskRepository;
+import app.scene.event.team.TeamScope;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
 import app.scene.space.PermissionOverride;
@@ -155,6 +156,7 @@ public class NextSteps {
   private final JsonMapper json;
   private final AiProperties ai;
   private final Clock clock;
+  private final TeamScope teams;
 
   public NextSteps(
       EventAccessGate gate,
@@ -180,7 +182,9 @@ public class NextSteps {
       NoticeQueryMapper notices,
       JsonMapper json,
       AiProperties ai,
-      Clock clock) {
+      Clock clock,
+      TeamScope teams) {
+    this.teams = teams;
     this.gate = gate;
     this.events = events;
     this.features = features;
@@ -248,7 +252,9 @@ public class NextSteps {
     LocalDate today = LocalDate.ofInstant(now, event.zone());
     Rules rules = new Rules(actorId, eventId, spaceId, opened, event, on, today, now, limit);
     List<Step> candidates =
-        switch (event.lifecycleStatus()) {
+        switch (rules.team != null ? "TEAM" : event.lifecycleStatus()) {
+          // 팀 (#1273): a team STAFF hears about their team's tasks and nothing else.
+          case "TEAM" -> rules.teamOnly();
           case "DRAFT" -> rules.preparing();
           case "ACTIVE" -> rules.running();
           case "ENDED" -> rules.ended();
@@ -277,6 +283,7 @@ public class NextSteps {
     private final Instant now;
     private final int limit;
     private final Set<Permission> effective;
+    private final UUID team;
     private final Map<String, Object> read = new HashMap<>();
     private final List<Step> steps = new ArrayList<>();
 
@@ -300,6 +307,15 @@ public class NextSteps {
       this.now = now;
       this.limit = limit;
       this.effective = effective();
+      this.team = teams.memberTeam(spaceId, eventId, actorId);
+    }
+
+    /** A team STAFF's steps: their team's tasks due or past due. */
+    List<Step> teamOnly() {
+      if (!"ARCHIVED".equals(event.lifecycleStatus())) {
+        taskSteps();
+      }
+      return steps;
     }
 
     private Set<Permission> effective() {
@@ -448,7 +464,8 @@ public class NextSteps {
       if (!may(NextStepAction.ADD_SCHEDULE)) {
         return;
       }
-      ScheduleResponses.Board board = once("schedule", () -> schedule.board(actorId, eventId));
+      ScheduleResponses.Board board =
+          once("schedule", () -> schedule.preparationBoard(actorId, eventId));
       if (board == null) {
         return;
       }
@@ -478,7 +495,13 @@ public class NextSteps {
               "tasksDue",
               () ->
                   tasks.countDue(
-                      spaceId, eventId, actorId, writes, today, today.plusDays(TASK_DUE_DAYS)));
+                      spaceId,
+                      eventId,
+                      actorId,
+                      team,
+                      writes,
+                      today,
+                      today.plusDays(TASK_DUE_DAYS)));
       if (due == null) {
         return;
       }

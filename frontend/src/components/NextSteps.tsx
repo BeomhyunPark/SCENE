@@ -143,7 +143,8 @@ export function NextSteps({ event }: { event: EventDetail }) {
           {sentenceLines(openFailure)}
         </p>
       ) : null}
-      {rules.data?.askAvailable ? (
+      {/* 팀 (#1273): a team STAFF only hears about their team's tasks, so the AI ask stays off. */}
+      {rules.data?.askAvailable && !event.myTeamId ? (
         <div className="next-steps__ask">
           <AiButton
             type="button"

@@ -22,7 +22,7 @@ import {
   trashIn,
   type StoredEvent,
 } from "../operatorStore";
-import { addOperator, eventRoleOf, eventsOperatedBy, permissionsFor } from "../taskStore";
+import { addOperator, eventRoleOf, eventsOperatedBy, permissionsFor, teamOfOperator } from "../taskStore";
 import { eventHasSetup, eventPeriodLocked, followEventPeriod } from "../formStore";
 import { eventDays } from "../formPreset";
 import { fillScheduleSlots } from "../scheduleStore";
@@ -214,7 +214,9 @@ export const eventHandlers = [
       response: event ? toDetail(event) : undefined,
     });
     if (!event) return problem(404, "RESOURCE_NOT_FOUND");
-    return HttpResponse.json(toDetail(event));
+    // 팀 (#1273): a team STAFF's screens show their team's menus only.
+    const myTeamId = teamOfOperator(event.eventId, operator.userId);
+    return HttpResponse.json(myTeamId ? { ...toDetail(event), myTeamId } : toDetail(event));
   }),
 
   // #888: an organization OWNER or ADMIN moves a preparing, ended or archived event to the trash (#905), as EventTrashService.
@@ -391,8 +393,8 @@ function toDetail(event: StoredEvent) {
  * migration (#1004); an event made here starts with all off (#1007); turning one off only hides it.
  */
 const offFeatures = new Map<string, Set<string>>();
-/** 회비 (DEC-132) came after #1004: a seeded event has it off, as on the server. */
-const SEEDED_OFF = ["fees"];
+/** 회비 (DEC-132) and 팀 (#1273) came after #1004: a seeded event has them off, as on the server. */
+const SEEDED_OFF = ["fees", "teams"];
 export function featuresOf(eventId: string): string[] {
   const off = offFeatures.get(eventId) ?? new Set(SEEDED_OFF);
   return EVENT_FEATURES.filter((feature) => !off.has(feature));

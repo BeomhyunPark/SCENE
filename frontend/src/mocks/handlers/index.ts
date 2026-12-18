@@ -42,6 +42,7 @@ import { spaceHandlers } from "./spaces";
 import { spaceInvitationHandlers } from "./spaceInvitations";
 import { spaceNotificationHandlers } from "./spaceNotifications";
 import { taskHandlers } from "./tasks";
+import { teamHandlers } from "./teams";
 
 export const handlers = [
   ...sessionHandlers,
@@ -53,6 +54,7 @@ export const handlers = [
   ...spaceInvitationHandlers,
   ...spaceNotificationHandlers,
   ...taskHandlers,
+  ...teamHandlers,
   ...formHandlers,
   ...entryHandlers,
   ...participantHandlers,

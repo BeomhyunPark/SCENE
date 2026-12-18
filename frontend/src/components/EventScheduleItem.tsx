@@ -30,6 +30,7 @@ import {
 } from "./ScheduleItemFields";
 import { shift, slotMeal, useScheduleItemWriter, type ScheduleDraftSeed } from "./scheduleItemWriter";
 import { useScheduleBoard } from "./scheduleAccess";
+import { ScheduleTeamShare } from "./ScheduleTeamShare";
 import "./EventGroups.css";
 import "./EventSchedule.css";
 import { sentenceLines } from "./sentenceLines";
@@ -193,6 +194,7 @@ function ItemForm({
           </label>
         ) : null}
         <AudienceField writer={writer} />
+        {item && !readOnly ? <ScheduleTeamShare eventId={eventId} item={item} /> : null}
         <DescriptionField writer={writer} />
       </fieldset>
       {readOnly ? null : (

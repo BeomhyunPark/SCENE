@@ -121,6 +121,10 @@ export const ROLE_PERMISSION_LABEL: Record<"OWNER" | "MANAGER" | "STAFF", string
   STAFF: "체크인·보기",
 };
 
+/** 팀 (#1273): a team STAFF starts with these overrides, so they are the team's default, not an adjustment. */
+export const TEAM_OVERRIDES: PermissionState["overrides"] = { grants: ["TASK_WRITE"], revokes: ["CHECKIN_WRITE"] };
+export const TEAM_PERMISSION_LABEL = "업무·보기";
+
 /** Whether the person has a personal grant or revoke on a listed key (shown as "· 조정됨"). */
 export function isAdjusted(state: PermissionState): boolean {
   return EDITABLE_KEYS.some((key) => {

@@ -57,6 +57,7 @@ function EventHomeBody({
   const closed = status === "ENDED" || status === "ARCHIVED";
   // Cards follow the features on for this event (#1005), like the menu.
   const features = enabledFeatures(event);
+  const team = Boolean(event.myTeamId);
 
   return (
     <OperatorShell
@@ -65,22 +66,20 @@ function EventHomeBody({
       eventName={event.name}
       eventHref={eventId ? `/events/${eventId}` : undefined}
       framed
-      action={
-        <EventSettingsLink eventId={eventId} />
-      }
+      action={team ? undefined : <EventSettingsLink eventId={eventId} />}
     >
       <div className="event-home event-home--dashboard">
-        {status === "DRAFT" ? <StartNote event={event} /> : null}
+        {status === "DRAFT" && !team ? <StartNote event={event} /> : null}
         {/* Only as tall as its content (#786): with no dates or place the badge alone sits just above the first card. */}
         <div className={context ? "event-home__context" : "event-home__context event-home__context--badge-only"}>
           {context ? <p className="event-home__facts">{context}</p> : null}
           <span className="event-home__badge">{lifecycleLabel(status)}</span>
         </div>
         {/* 바로가기 (#1118): each operator's own way to the screens they open most, kept in this browser. */}
-        <HomeShortcuts event={event} />
+        {team ? null : <HomeShortcuts event={event} />}
         {/* An ended event's 회고 is a 지금 할 일 line now (#1077), so this band only says where the event stands;
             an archived one, with no steps, keeps its way into 회고. */}
-        {closed && features.has("wrapup") ? (
+        {closed && features.has("wrapup") && !team ? (
           <section className="event-home__ended">
             <div>
               <h2 className="event-home__section-title">{status === "ARCHIVED" ? "보관한 행사예요" : "종료한 행사예요"}</h2>
@@ -94,7 +93,8 @@ function EventHomeBody({
           </section>
         ) : null}
         {/* One strip of counts that are also the ways in: the sidebar hides under 1024px (#286, C4). */}
-        <SummaryCards event={event} />
+        {/* 팀 (#1273): a team STAFF reads their team's work, not the event's counts. */}
+        {team ? null : <SummaryCards event={event} />}
         {/* Figma 46:18315 Home Columns: 지금 할 일 wide on the left, 다가오는 일정 on the right. With nothing to do
             the card is not there and 다가오는 일정 takes the row (EventHome.css :only-child). Keyed by the status
             so an AI answer never outlives it. */}

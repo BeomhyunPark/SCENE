@@ -31,6 +31,7 @@ export const operatorHandlers = [
       displayName: row.displayName,
       role: row.role,
       lastActiveAt: lastActiveOf(row.userId),
+      ...(row.teamId ? { teamId: row.teamId } : {}),
     }));
     return HttpResponse.json({
       items,
@@ -46,7 +47,12 @@ export const operatorHandlers = [
     operatorRequests.push({ method: "POST", url: new URL(request.url).pathname, body });
     const row = addOperatorByOwner(String(params.eventId), operator.userId, body);
     if ("code" in row) return fail(row);
-    return HttpResponse.json({ userId: row.userId, displayName: row.displayName, role: row.role });
+    return HttpResponse.json({
+      userId: row.userId,
+      displayName: row.displayName,
+      role: row.role,
+      ...(row.teamId ? { teamId: row.teamId } : {}),
+    });
   }),
 
   http.patch("/api/v1/operator/events/:eventId/operators/:userId", async ({ request, params, cookies }) => {

@@ -11,6 +11,7 @@ import {
   readPublishedSchedule,
   readScheduleBoard,
   updateScheduleItem,
+  setScheduleItemTeams,
   type ScheduleFailure,
 } from "../scheduleStore";
 import { currentOperator } from "./session";
@@ -48,6 +49,12 @@ export const scheduleHandlers = [
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     return reply(updateScheduleItem(String(params.eventId), String(params.itemId), operator.userId, await readJson(request)));
+  }),
+  http.put(`${base}/items/:itemId/teams`, async ({ params, request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    return reply(setScheduleItemTeams(String(params.eventId), String(params.itemId), operator.userId, await readJson(request)));
   }),
   http.delete(`${base}/items/:itemId`, ({ params, request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");

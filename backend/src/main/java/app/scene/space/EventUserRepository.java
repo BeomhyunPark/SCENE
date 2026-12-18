@@ -61,13 +61,23 @@ public class EventUserRepository {
 
   public List<ListedEventOperator> findOperators(
       UUID spaceId, UUID eventId, PageRequest request, String orderByClause) {
+    return findOperators(spaceId, eventId, null, request, orderByClause);
+  }
+
+  /** 팀 (#1273): with a {@code teamId}, only that team's STAFF; null is every operator. */
+  public List<ListedEventOperator> findOperators(
+      UUID spaceId, UUID eventId, UUID teamId, PageRequest request, String orderByClause) {
     long offset = request.offset();
     if (offset > Integer.MAX_VALUE) {
       throw new IllegalArgumentException("page offset does not fit an int");
     }
     return queries.findOperators(
-        EventOperatorListQuery.of(
-            spaceId, eventId, PageParam.of((int) offset, request.size(), orderByClause)));
+        EventOperatorListQuery.ofTeam(
+            spaceId, eventId, PageParam.of((int) offset, request.size(), orderByClause), teamId));
+  }
+
+  public long countTeamOperators(UUID spaceId, UUID eventId, UUID teamId) {
+    return queries.countTeamOperators(spaceId, eventId, teamId);
   }
 
   /**

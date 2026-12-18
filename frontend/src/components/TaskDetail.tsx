@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
+import { enabledFeatures } from "../api/eventFeatures";
 import type { EventDetail } from "../api/events";
 import { getMyPermissions, listOperators } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
@@ -46,6 +47,7 @@ import "./TaskDetail.css";
 import { RetryButton } from "./RetryButton";
 import { Select } from "./Select";
 import { sentenceLines } from "./sentenceLines";
+import { listTeams } from "../api/teams";
 
 export function TaskDetail() {
   const { eventId = "", taskId = "" } = useParams();
@@ -76,6 +78,14 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
     queryKey: queryKeys.operators(eventId),
     queryFn: () => listOperators(eventId),
   });
+  // 팀 (#1273): the 준비팀 moves a task between teams; a team STAFF never sees the choice.
+  const teamsOn = enabledFeatures(event).has("teams") && !event.myTeamId;
+  const teams = useQuery({
+    queryKey: queryKeys.teams(eventId),
+    queryFn: ({ signal }) => listTeams(eventId, signal),
+    enabled: teamsOn,
+  });
+  const teamList = teamsOn ? (teams.data?.items ?? []) : [];
   const serverTitle = task.data?.title ?? "";
   const [titleSource, setTitleSource] = useState(serverTitle);
   const [title, setTitle] = useState(serverTitle);
@@ -351,6 +361,10 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   const body = task.data;
   const primary = primaryAssignee(body.assignees);
   const secondaries = secondaryAssignees(body.assignees);
+  // 담당자는 업무와 같은 팀 사람만 (#1273). 팀 사람은 서버가 이미 자기 팀만 준다.
+  const sameTeam = (operators.data?.items ?? []).filter(
+    (operator) => teamList.length === 0 || (operator.teamId ?? null) === (body.teamId ?? null),
+  );
   const reasonText = blockedCopy(body.actions.blockedReason);
   // 항목 추가·이름·삭제는 체크와 같은 사람·같은 때다 (#999): 완료·취소된 업무와 보관한 행사는 막힌다.
   const canEditItems = body.actions.canCheck && !readOnly;
@@ -590,6 +604,28 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
             <span className="task-detail__label">현재 상태</span>
             <span className={`task-detail__status task-detail__status--${body.status.toLowerCase()}`}>{taskStatusLabel(body.status)}</span>
           </div>
+          {teamList.length > 0 ? (
+            <div className="task-detail__prop">
+              <label className="task-detail__label" htmlFor="task-detail-team">
+                팀
+              </label>
+              {canWrite ? (
+                <Select
+                  id="task-detail-team"
+                  className="task-detail__control"
+                  value={body.teamId ?? ""}
+                  options={[{ value: "", label: "준비팀" }, ...teamList.map((team) => ({ value: team.teamId, label: team.name }))]}
+                  onChange={(value) => {
+                    void run(() => patchTask(eventId, taskId, { teamId: value === "" ? null : value })).then(() =>
+                      queryClient.invalidateQueries({ queryKey: queryKeys.teams(eventId) }),
+                    );
+                  }}
+                />
+              ) : (
+                <span className="task-detail__value">{teamList.find((team) => team.teamId === body.teamId)?.name ?? "준비팀"}</span>
+              )}
+            </div>
+          ) : null}
           <div className="task-detail__prop">
             <label className="task-detail__label" htmlFor="task-detail-assignee">
               주 담당자
@@ -601,7 +637,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
                 value={primary?.userId ?? ""}
                 options={[
                   { value: "", label: "담당 없음" },
-                  ...assigneeOptions(operators.data?.items ?? [], body.assignees).map((operator) => ({
+                  ...assigneeOptions(sameTeam, body.assignees).map((operator) => ({
                     value: operator.userId,
                     label: operator.displayName,
                   })),
@@ -621,7 +657,7 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
               </span>
               <AssigneePicker
                 aria-labelledby="task-detail-secondary"
-                options={assigneeOptions(operators.data?.items ?? [], secondaries).filter((operator) => operator.userId !== primary.userId)}
+                options={assigneeOptions(sameTeam, secondaries).filter((operator) => operator.userId !== primary.userId)}
                 value={secondaries.map((assignee) => assignee.userId)}
                 disabled={pending}
                 onChange={(next) => {

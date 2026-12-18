@@ -29,7 +29,7 @@ export const taskHandlers = [
     if (url.searchParams.has("sort")) {
       return problem(400, "VALIDATION_FAILED", { errors: [{ field: "sort" }], detail: "hidden" });
     }
-    const result = tasksFor(String(params.eventId), operator.userId);
+    const result = tasksFor(String(params.eventId), operator.userId, url.searchParams.get("team"));
     if (isFailure(result)) return fail(result);
     const page = numberParam(url, "page");
     const start = page * PAGE_SIZE;

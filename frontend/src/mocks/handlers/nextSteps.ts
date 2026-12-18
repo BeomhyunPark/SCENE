@@ -11,7 +11,7 @@ import { readRetrospective } from "../retrospectiveStore";
 import { readScheduleBoard } from "../scheduleStore";
 import { pendingInvitations } from "../invitationStore";
 import { listOperatorNotices } from "../noticeStore";
-import { eventOperatorIds, eventRoleOf, tasksFor } from "../taskStore";
+import { eventOperatorIds, eventRoleOf, tasksFor, teamOfOperator } from "../taskStore";
 import { featuresOf } from "./events";
 import { currentOperator } from "./session";
 
@@ -56,10 +56,7 @@ function candidates(eventId: string, actorId: string): NextStep[] {
   const start = event.startDate ?? null;
   const last = event.endDate ?? start;
   const total = applicationSummary(eventId).total;
-  if (event.lifecycleStatus === "DRAFT") {
-    if (start && today >= start && last && today <= last) add("START_EVENT", null);
-    if (start && last && today > last) add("END_EVENT", null);
-    if (!start || !event.place) add("EVENT_INFO", null);
+  const taskSteps = () => {
     // #1187: open tasks past due, else due within 3 days: the actor's own, or nobody's.
     if (on.has("tasks")) {
       const listed = tasksFor(eventId, actorId);
@@ -77,6 +74,17 @@ function candidates(eventId: string, actorId: string): NextStep[] {
         else if (open.length > 0) add("TASKS_DUE", open.length);
       }
     }
+  };
+  // 팀 (#1273): a team STAFF gets their team's task lines only, as NextSteps.teamOnly.
+  if (teamOfOperator(eventId, actorId) !== null) {
+    if (event.lifecycleStatus !== "ARCHIVED") taskSteps();
+    return steps;
+  }
+  if (event.lifecycleStatus === "DRAFT") {
+    if (start && today >= start && last && today <= last) add("START_EVENT", null);
+    if (start && last && today > last) add("END_EVENT", null);
+    if (!start || !event.place) add("EVENT_INFO", null);
+    taskSteps();
     const form = eventFormDetail(eventId);
     if (total === 0 && !form) add("SET_UP_FORM", null);
     else if (total === 0 && form && !form.acceptingApplications) add("OPEN_REGISTRATION", null);

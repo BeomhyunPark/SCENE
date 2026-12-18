@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import type { EventDetail } from "../api/events";
+import { enabledFeatures } from "../api/eventFeatures";
+import { listTeams } from "../api/teams";
+import { TeamLines } from "./TeamLines";
 import { getMyPermissions, listOperators } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
@@ -84,6 +87,15 @@ function TaskList({
     queryKey: queryKeys.tasks(eventId, 0),
     queryFn: () => listTasks(eventId, { page: 0, size: 50 }),
   });
+  // 팀 (#1273): the 준비팀 reads each team as one line; a team STAFF's list is already their team's.
+  const inTeam = Boolean(event.myTeamId);
+  const teamsOn = enabledFeatures(event).has("teams") && !inTeam;
+  const teams = useQuery({
+    queryKey: queryKeys.teams(eventId),
+    queryFn: ({ signal }) => listTeams(eventId, signal),
+    enabled: teamsOn,
+  });
+  const teamList = teamsOn ? (teams.data?.items ?? []) : [];
   // 담당자 색을 운영자끼리 겹치지 않게 나눈다 (#936). 업무 만들기 서랍과 같은 목록을 쓴다.
   const operators = useQuery({ queryKey: queryKeys.operators(eventId), queryFn: () => listOperators(eventId) });
   // 보던 보기와 달은 주소에 둔다(#694): 상세에서 돌아와도 월·보던 달 그대로.
@@ -193,6 +205,13 @@ function TaskList({
             ) : null}
           </div>
         ) : null}
+        {teamList.length > 0 ? (
+          <TeamLines
+            eventId={eventId}
+            teams={teamList}
+            renderTasks={(items) => <TaskRows tasks={starredFirst(byDateTime(items))} eventId={eventId} back={location.search} />}
+          />
+        ) : null}
         {tasks.data && tasks.data.page.totalItems > 0 && scope === "mine" ? (
           <MyTasks tasks={tasks.data.items} userId={me.data?.userId} today={today} eventId={eventId} back={location.search} star={star} />
         ) : null}
@@ -231,7 +250,7 @@ function TaskList({
           <TaskRows tasks={starredFirst(byDateTime(tasks.data.items))} eventId={eventId} back={location.search} star={star} />
         ) : null}
         {/* 업무를 만들 권한이 없으면 추천 목록도 보이지 않는다: 체크해도 추가할 수 없기 때문이다 (#667). */}
-        {!canWrite ? null : open ? (
+        {!canWrite || inTeam ? null : open ? (
           <TaskSuggestionPanel
             eventId={eventId}
             titles={tasks.data?.items.map((task) => task.title) ?? []}
@@ -246,7 +265,16 @@ function TaskList({
         )}
         {/* 서랍은 이 안에 둔다: 넓은 화면의 framed 본문은 직계 자식마다 좌우 여백을 주기 때문이다. */}
         {creating ? (
-          <TaskCreateDrawer eventId={eventId} initial={creating} onClose={() => setCreating(null)} onCreated={() => reloadQuery(tasks)} />
+          <TaskCreateDrawer
+            eventId={eventId}
+            initial={creating}
+            teams={teamList.length > 0 ? teamList : undefined}
+            onClose={() => setCreating(null)}
+            onCreated={() => {
+              void queryClient.invalidateQueries({ queryKey: queryKeys.teams(eventId) });
+              return reloadQuery(tasks);
+            }}
+          />
         ) : null}
       </div>
     </OperatorShell>

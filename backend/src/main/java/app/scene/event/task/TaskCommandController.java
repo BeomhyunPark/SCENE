@@ -37,8 +37,9 @@ public class TaskCommandController {
       @PathVariable UUID eventId,
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
-      @RequestParam(required = false) List<String> sort) {
-    return commands.list(actor(), eventId, page, size, sort);
+      @RequestParam(required = false) List<String> sort,
+      @RequestParam(required = false) UUID team) {
+    return commands.list(actor(), eventId, page, size, sort, team);
   }
 
   @PostMapping("/api/v1/operator/events/{eventId}/tasks")

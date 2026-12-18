@@ -8,7 +8,6 @@ import app.scene.event.task.mapper.TaskMapper;
 import app.scene.event.task.mapper.TaskQueryMapper;
 import app.scene.event.task.param.OpenTaskQuery;
 import app.scene.event.task.param.TaskCompleteUpdate;
-import app.scene.event.task.param.TaskEventKey;
 import app.scene.event.task.param.TaskFieldUpdate;
 import app.scene.event.task.param.TaskInsert;
 import app.scene.event.task.param.TaskKey;
@@ -72,23 +71,27 @@ public class TaskRepository {
       UUID spaceId,
       UUID eventId,
       UUID userId,
+      UUID teamId,
       boolean withUnassigned,
       LocalDate today,
       LocalDate until) {
-    return queries.countDue(spaceId, eventId, userId, withUnassigned, today, until, OPEN);
+    return queries.countDue(spaceId, eventId, userId, teamId, withUnassigned, today, until, OPEN);
   }
 
-  public long count(UUID spaceId, UUID eventId) {
-    return queries.countByEvent(TaskEventKey.of(spaceId, eventId));
+  /** 팀 (#1273): one team's tasks; {@code teamId} null is the 준비팀's. */
+  public long count(UUID spaceId, UUID eventId, UUID teamId) {
+    return queries.countByTeam(spaceId, eventId, teamId);
   }
 
-  public List<TaskListRow> list(UUID spaceId, UUID eventId, PageRequest request) {
+  /** 팀 (#1273): one team's tasks; {@code teamId} null is the 준비팀's. */
+  public List<TaskListRow> list(UUID spaceId, UUID eventId, UUID teamId, PageRequest request) {
     long offset = request.offset();
     if (offset > Integer.MAX_VALUE) {
       throw new IllegalArgumentException("page offset does not fit an int");
     }
     return queries.findPage(
-        TaskListQuery.of(spaceId, eventId, PageParam.of((int) offset, request.size(), LIST_ORDER)));
+        TaskListQuery.of(
+            spaceId, eventId, teamId, PageParam.of((int) offset, request.size(), LIST_ORDER)));
   }
 
   @Transactional

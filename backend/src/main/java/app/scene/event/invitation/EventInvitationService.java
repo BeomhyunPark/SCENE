@@ -14,6 +14,10 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
 import app.scene.event.lifecycle.InvitationRow;
 import app.scene.event.permission.OperatorPermissionService;
+import app.scene.event.team.TeamPermissions;
+import app.scene.event.team.TeamScope;
+import app.scene.event.team.TeamService;
+import app.scene.event.team.mapper.TeamMapper;
 import app.scene.identity.OperatorAccountRepository;
 import app.scene.space.EventUserRepository;
 import java.time.Clock;
@@ -53,6 +57,9 @@ public class EventInvitationService {
   private final InvitationMailer mailer;
   private final InvitationSendLimit sendLimit;
   private final Clock clock;
+  private final TeamScope teams;
+  private final TeamMapper teamRows;
+  private final TeamPermissions teamPermissions;
 
   public EventInvitationService(
       EventRepository events,
@@ -62,7 +69,13 @@ public class EventInvitationService {
       OperatorPermissionService permissions,
       InvitationMailer mailer,
       InvitationSendLimit sendLimit,
-      Clock clock) {
+      Clock clock,
+      TeamScope teams,
+      TeamMapper teamRows,
+      TeamPermissions teamPermissions) {
+    this.teams = teams;
+    this.teamRows = teamRows;
+    this.teamPermissions = teamPermissions;
     this.events = events;
     this.invitations = invitations;
     this.eventUsers = eventUsers;
@@ -84,7 +97,12 @@ public class EventInvitationService {
     for (InvitationRow row : invitations.listPending(location.spaceId(), eventId, request)) {
       items.add(
           new InvitationListItem(
-              row.id(), row.emailNormalized(), row.role(), row.status(), row.expiresAt()));
+              row.id(),
+              row.emailNormalized(),
+              row.role(),
+              row.status(),
+              row.expiresAt(),
+              teamRows.findInvitationTeam(row.id())));
     }
     return ItemPage.of(items, request, total);
   }
@@ -95,11 +113,17 @@ public class EventInvitationService {
     permissions.requireEventOwner(actorId, location.spaceId(), eventId);
     String email = requiredEmail(body);
     String role = requiredRole(body);
+    // 팀 (#1273): only a STAFF joins a team.
+    UUID teamId = TeamService.optionalTeam(body);
+    if (teamId != null && !"STAFF".equals(role)) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", TeamScope.TEAM_FIELD));
+    }
+    teams.requireTeam(location.spaceId(), eventId, teamId);
     EventRow locked = events.getForUpdate(location.spaceId(), eventId);
     if (ARCHIVED.equals(locked.lifecycleStatus())) {
       throw new SceneException(ErrorCode.EVENT_ARCHIVED);
     }
-    return issue(location, actorId, email, role);
+    return issue(location, actorId, email, role, teamId);
   }
 
   @Transactional
@@ -120,7 +144,12 @@ public class EventInvitationService {
     if (!PENDING.equals(row.status())) {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "invitationId"));
     }
-    return issue(location, actorId, row.emailNormalized(), row.role());
+    return issue(
+        location,
+        actorId,
+        row.emailNormalized(),
+        row.role(),
+        teamRows.findInvitationTeam(row.id()));
   }
 
   @Transactional
@@ -188,9 +217,14 @@ public class EventInvitationService {
     }
     // An operator who is already on the event, such as a member who left the space but kept this
     // event (DEC-060), keeps the role they have. Role changes stay with the event owner (#387).
-    if (eventUsers.findRole(row.spaceId(), row.eventId(), actorId).isEmpty()
-        && eventUsers.save(row.spaceId(), row.eventId(), actorId, row.role()) != 1) {
-      throw new IllegalStateException("operator was not added");
+    if (eventUsers.findRole(row.spaceId(), row.eventId(), actorId).isEmpty()) {
+      if (eventUsers.save(row.spaceId(), row.eventId(), actorId, row.role()) != 1) {
+        throw new IllegalStateException("operator was not added");
+      }
+      UUID teamId = teamRows.findInvitationTeam(row.id());
+      if (teamId != null) {
+        teamPermissions.place(row.spaceId(), row.eventId(), actorId, teamId, row.invitedBy(), now);
+      }
     }
     return acceptance("ACCEPTED", row, actorId);
   }
@@ -201,7 +235,8 @@ public class EventInvitationService {
     return new InvitationAcceptance(outcome, row.eventId(), role);
   }
 
-  private IssuedInvitation issue(EventLocation location, UUID actorId, String email, String role) {
+  private IssuedInvitation issue(
+      EventLocation location, UUID actorId, String email, String role, UUID teamId) {
     sendLimit.acquire(location.id().toString(), email);
     Instant now = clock.instant();
     invitations.supersedePending(location.spaceId(), location.id(), email, now);
@@ -210,6 +245,9 @@ public class EventInvitationService {
     Instant expiresAt = now.plus(INVITATION_TTL);
     invitations.savePending(
         id, location.spaceId(), location.id(), email, role, issued.hash(), expiresAt, actorId, now);
+    if (teamId != null) {
+      teamRows.setInvitationTeam(id, teamId);
+    }
     mailer.send(
         new InvitationMail(
             InvitationMail.Kind.EVENT,

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -59,6 +60,15 @@ public class ScheduleController {
       @PathVariable UUID itemId,
       @RequestBody(required = false) JsonNode body) {
     return schedule.update(actor(), eventId, itemId, body);
+  }
+
+  /** 팀 (#1273): the teams that see the item. */
+  @PutMapping(BASE + "/items/{itemId}/teams")
+  ScheduleResponses.ItemTeams teams(
+      @PathVariable UUID eventId,
+      @PathVariable UUID itemId,
+      @RequestBody(required = false) JsonNode body) {
+    return schedule.setTeams(actor(), eventId, itemId, body);
   }
 
   @DeleteMapping(BASE + "/items/{itemId}")

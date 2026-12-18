@@ -9,15 +9,23 @@ public final class EventOperatorListQuery {
   private final UUID spaceId;
   private final UUID eventId;
   private final PageParam page;
+  private final UUID teamId;
 
-  private EventOperatorListQuery(UUID spaceId, UUID eventId, PageParam page) {
+  private EventOperatorListQuery(UUID spaceId, UUID eventId, PageParam page, UUID teamId) {
     this.spaceId = spaceId;
     this.eventId = eventId;
     this.page = page;
+    this.teamId = teamId;
   }
 
   public static EventOperatorListQuery of(UUID spaceId, UUID eventId, PageParam page) {
-    return new EventOperatorListQuery(spaceId, eventId, page);
+    return new EventOperatorListQuery(spaceId, eventId, page, null);
+  }
+
+  /** 팀 (#1273): only the STAFF of {@code teamId}. */
+  public static EventOperatorListQuery ofTeam(
+      UUID spaceId, UUID eventId, PageParam page, UUID teamId) {
+    return new EventOperatorListQuery(spaceId, eventId, page, teamId);
   }
 
   public UUID getSpaceId() {
@@ -30,5 +38,9 @@ public final class EventOperatorListQuery {
 
   public PageParam getPage() {
     return page;
+  }
+
+  public UUID getTeamId() {
+    return teamId;
   }
 }
