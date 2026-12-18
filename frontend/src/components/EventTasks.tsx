@@ -242,8 +242,8 @@ function TaskList({
         {tasks.data && tasks.data.page.totalItems > 0 && view === "mine" ? (
           <MyTasks tasks={shown} userId={me.data?.userId} today={today} eventId={eventId} back={location.search} star={star} />
         ) : null}
-        {/* An empty month says nothing yet (DEC-127): with no task the 추천 업무 plan comes first. */}
-        {tasks.data && view === "month" && tasks.data.page.totalItems > 0 ? (
+        {/* 업무가 없어도 달력은 그린다: 팀 Staff는 추천 업무가 없어 빈 화면이 된다. */}
+        {tasks.data && view === "month" ? (
           <>
             <TaskMonth
               tasks={shown}

@@ -8,7 +8,7 @@ import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { operatorRequests } from "../mocks/operatorStore";
 import { setSchedulePeriod } from "../mocks/scheduleStore";
-import { createTask as createTaskInStore } from "../mocks/taskStore";
+import { createTask as createTaskInStore, removeTask, tasksFor } from "../mocks/taskStore";
 import { EventTasks } from "./EventTasks";
 import { TaskDetail } from "./TaskDetail";
 
@@ -188,6 +188,19 @@ describe("task month (#475)", () => {
     fireEvent.click(within(screen.getByRole("grid", { name: "2027년 2월" })).getAllByRole("button", { name: "숙소 확정" })[0]);
     fireEvent.click(await screen.findByRole("link", { name: "업무 목록" }, { timeout: 4000 }));
     expect(await screen.findByRole("grid", { name: "2027년 2월" })).toBeInTheDocument();
+  });
+
+  it("draws the month even before any task exists", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
+    wideScreen();
+    const owner = localUsers[0].userId;
+    const existing = tasksFor(localEvent.eventId, owner);
+    if (Array.isArray(existing)) existing.forEach((task) => removeTask(localEvent.eventId, task.taskId, owner));
+    await login({ userId: owner });
+    renderTasks();
+    expect(await screen.findByText("아직 준비 업무가 없어요")).toBeInTheDocument();
+    expect(screen.getByRole("grid", { name: "2027년 1월" })).toBeInTheDocument();
   });
 
   it("opens on the month, lists the tabs as 월 / 목록 / 내 할 일, and keeps the list in the address (#832)", async () => {
