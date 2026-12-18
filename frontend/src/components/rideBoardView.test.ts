@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RideBoard, RideParticipant } from "../api/rides";
-import { ANY, EMPTY_RIDE_FILTERS, NO_TRANSPORT, arrivalDays, departureLabel, flightLine, matchesRideFilters, rideName, transportOptions } from "./rideBoardView";
+import { ANY, EMPTY_RIDE_FILTERS, NO_TRANSPORT, arrivalDays, departureLabel, flightLine, matchesRideFilters, rideName, transportOptions, unassignedLines } from "./rideBoardView";
 
 const person = (name: string, patch: Partial<RideParticipant> = {}): RideParticipant => ({
   participantId: name,
@@ -72,5 +72,23 @@ describe("flight arrival day (차량-기타 12-17)", () => {
   it("writes that day's date on the board line", () => {
     const ride = { meetingPoint: "PNH", departureDay: 3, departureTime: "23:40", arrivalPoint: "ICN", arrivalDay: 4, arrivalTime: "07:00" };
     expect(flightLine(ride, days)).toBe("2/27 PNH 23:40 → ICN 07:00 (2/28)");
+  });
+});
+
+describe("unassignedLines", () => {
+  it("one lane keeps the single total", () => {
+    expect(unassignedLines([{ leg: "OUTBOUND", kind: "VEHICLE", unassignedCount: 3 }], 3)).toEqual(["미배정 3명"]);
+    expect(unassignedLines([], 0)).toEqual(["미배정 0명"]);
+  });
+
+  it("several lanes name each lane instead of a sum larger than the people", () => {
+    const lanes = [
+      { leg: "OUTBOUND", kind: "VEHICLE", unassignedCount: 4 },
+      { leg: "OUTBOUND", kind: "FLIGHT", unassignedCount: 1 },
+      { leg: "RETURN", kind: "FLIGHT", unassignedCount: 3 },
+      { leg: "RETURN", kind: "VEHICLE", unassignedCount: 0 },
+    ] as const;
+    expect(unassignedLines([...lanes], 8)).toEqual(["갈 때 차량 미배정 4명", "갈 때 항공편 미배정 1명", "올 때 항공편 미배정 3명"]);
+    expect(unassignedLines([lanes[3], { ...lanes[3], leg: "OUTBOUND" }], 0)).toEqual(["미배정 0명"]);
   });
 });
