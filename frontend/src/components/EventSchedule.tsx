@@ -199,6 +199,12 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   const noPeriod = board.days.length === 0;
   const arrived = (location.state as { notice?: ScheduleNotice } | null)?.notice ?? null;
   const [notice, setNotice] = useState<ScheduleNotice | null>(arrived);
+  // The board stays mounted behind the 옆 창 (#1279): a notice a save brings back is shown on arrival.
+  const [arrivedAt, setArrivedAt] = useState(location.key);
+  if (location.key !== arrivedAt) {
+    setArrivedAt(location.key);
+    if (arrived) setNotice(arrived);
+  }
   const [publishing, setPublishing] = useState<Publishing | null>(null);
   const [busy, setBusy] = useState(false);
   const [outside, setOutside] = useState<string[]>([]);
@@ -511,7 +517,7 @@ function ItemList({ items, board, eventHref, editable, label }: { items: Schedul
         const body = <ItemSummary item={item} board={board} />;
         return (
           <li key={item.itemId} className={`event-schedule__item${item.publishState === "UNCHANGED" ? "" : " event-schedule__item--pending"}`}>
-            <Link className="event-schedule__row scene-press scene-press--row" to={`${eventHref}/schedule/${item.itemId}`} aria-label={itemLinkLabel(item, editable)}>
+            <Link className="event-schedule__row scene-press scene-press--row" to={`${eventHref}/schedule/${item.itemId}?day=${item.day}`} aria-label={itemLinkLabel(item, editable)}>
               {body}
             </Link>
           </li>
@@ -611,7 +617,7 @@ function BoardTimetable({
           content: (
             <Link
               className="event-schedule__row timetable__content"
-              to={`${eventHref}/schedule/${item.itemId}`}
+              to={`${eventHref}/schedule/${item.itemId}?day=${item.day}`}
               aria-label={itemLinkLabel(item, editable)}
               aria-haspopup="dialog"
               title={fullText}

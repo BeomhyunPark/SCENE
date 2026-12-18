@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { BackLink } from "./BackLink";
 import {
   getApplication,
@@ -18,7 +18,7 @@ import { ApplicationRevisionHistory } from "./ApplicationRevisions";
 import { applicantBack } from "./applicantBack";
 import { useCurrentApplicationId } from "./useCurrentApplicationId";
 import { isApiError } from "../api/errors";
-import type { EventDetail } from "../api/events";
+import { getEvent, type EventDetail } from "../api/events";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
@@ -35,6 +35,11 @@ import { cameFromNotification } from "./notificationHref";
 import type { DiffLine } from "./revisionDiff";
 import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
+import { SidePanel } from "./SidePanel";
+import { StateStatus } from "./applicantTable/StateStatus";
+import { rowState } from "./applicantTable/model";
+import { FIELD_STATE_LABELS } from "./fieldState";
+import "./EventApplication.css";
 
 /**
  * One application with every answer. It has its own address under the participation screen, like
@@ -49,7 +54,47 @@ export function EventApplication() {
   );
 }
 
-function Detail({ event, spaceName, applicationId }: { event: EventDetail; spaceName?: string; applicationId: string }) {
+/**
+ * The same application as a 옆 창 over 참가 현황 (#1279): the list page shows it on a desktop when the
+ * application was opened from the list or by its address. The event is the one the list already read.
+ */
+export function EventApplicationPanel() {
+  const { eventId = "", applicationId = "" } = useParams();
+  const event = useQuery({ queryKey: queryKeys.event(eventId), queryFn: () => getEvent(eventId), enabled: eventId.length > 0 });
+  if (!event.data || !applicationId) return null;
+  return <Detail key={applicationId} event={event.data} applicationId={applicationId} panel />;
+}
+
+const STATE_LABEL = new Map(FIELD_STATE_LABELS);
+
+/** 도착 상태와 조, one line under the name (#1279). Nothing for a cancelled or an older application. */
+function StatusLine({ eventId, applicationId }: { eventId: string; applicationId: string }) {
+  const table = useQuery({
+    queryKey: queryKeys.applicationTable(eventId),
+    queryFn: ({ signal }) => getApplicationTable(eventId, signal),
+  });
+  const row = table.data?.rows.find((item) => item.applicationId === applicationId);
+  if (!table.data || !row) return null;
+  return (
+    <p className="application-status">
+      <StateStatus row={row} label={STATE_LABEL.get(rowState(row))!} />
+      {table.data.groupVisible ? <span className="application-status__group">{row.group ? row.group.name : "조 미배정"}</span> : null}
+    </p>
+  );
+}
+
+function Detail({
+  event,
+  spaceName,
+  applicationId,
+  panel = false,
+}: {
+  event: EventDetail;
+  spaceName?: string;
+  applicationId: string;
+  panel?: boolean;
+}) {
+  const navigate = useNavigate();
   const eventId = event.eventId;
   const listPath = `/events/${eventId}/participants`;
   const application = useQuery({
@@ -104,18 +149,9 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
     document.getElementById(changeRowId(firstChanged))?.scrollIntoView?.({ block: "start" });
   }, [fromNotification, firstChanged, applicationId]);
 
-  return (
-    <OperatorShell
-      title={title}
-      spaceName={spaceName}
-      eventName={event.name}
-      eventHref={`/events/${eventId}`}
-      framed
-      leading={
-        <BackLink to={back} label={back === listPath ? "신청자 목록" : "이전 화면"} />
-      }
-    >
+  const body = (
       <div className="event-home">
+        {application.data ? <StatusLine eventId={eventId} applicationId={applicationId} /> : null}
         {application.isPending ? <p>불러오는 중이에요.</p> : null}
         {application.isError ? <Failure error={application.error} onRetry={() => reloadQuery(application)} /> : null}
         {notice ? (
@@ -199,6 +235,27 @@ function Detail({ event, spaceName, applicationId }: { event: EventDetail; space
         ) : null}
         {application.data ? <ApplicationRevisionHistory eventId={eventId} applicationId={applicationId} /> : null}
       </div>
+  );
+  if (panel) {
+    return (
+      <SidePanel label={title} onClose={() => navigate(listPath)}>
+        <div className="application-panel">
+          <h2 className="side-panel__title">{title}</h2>
+          {body}
+        </div>
+      </SidePanel>
+    );
+  }
+  return (
+    <OperatorShell
+      title={title}
+      spaceName={spaceName}
+      eventName={event.name}
+      eventHref={`/events/${eventId}`}
+      framed
+      leading={<BackLink to={back} label={back === listPath ? "신청자 목록" : "이전 화면"} />}
+    >
+      {body}
     </OperatorShell>
   );
 }
