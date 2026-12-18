@@ -38,6 +38,20 @@ describe("event switch target (#609)", () => {
 });
 
 describe("event switcher (#609)", () => {
+  it("puts the organization one step above the event, in the sidebar and above the title", async () => {
+    await login({ userId: localUsers[0].userId });
+    render(
+      <MemoryRouter initialEntries={[`/events/${localEvent.eventId}/tasks`]}>
+        <App />
+      </MemoryRouter>,
+    );
+    await screen.findByRole("button", { name: "다른 행사로" });
+    expect(sidebar().getByRole("link", { name: localSpace.name })).toHaveAttribute("href", "/events");
+    const crumbs = within(screen.getByRole("navigation", { name: "현재 위치" }));
+    expect(crumbs.getByRole("link", { name: localSpace.name })).toHaveAttribute("href", "/events");
+    expect(crumbs.getByRole("link", { name: localEvent.name })).toHaveAttribute("href", `/events/${localEvent.eventId}`);
+  });
+
   it("lists this organization's events, keeps the menu, and leads to the event list", async () => {
     await login({ userId: localUsers[0].userId });
     const winter = await createEvent(localSpace.spaceId, { name: "겨울 수련회" });
@@ -60,7 +74,7 @@ describe("event switcher (#609)", () => {
     expect(links.map((link) => link.textContent)).toEqual(["겨울 수련회", "Local event"]);
     expect(links[0]).toHaveAttribute("href", `/events/${winter.eventId}/groups`);
     expect(links[1]).toHaveAttribute("aria-current", "page");
-    expect(sidebar().getByRole("link", { name: "행사 목록으로" })).toHaveAttribute("href", "/events");
+    expect(sidebar().queryByRole("link", { name: "행사 목록으로" })).not.toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(sidebar().queryByRole("list", { name: "내 행사" })).not.toBeInTheDocument();

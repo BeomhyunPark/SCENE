@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import symbol from "../assets/scene-symbol-header.svg";
 import caret from "../assets/event-nav/caret.svg";
+import { OperatorBrand } from "./OperatorBrand";
 import { OperatorBottomNav } from "./OperatorBottomNav";
 import { OperatorMenuDrawer } from "./OperatorMenuDrawer";
 import { OperatorNav } from "./OperatorNav";
@@ -121,10 +121,7 @@ export function OperatorShell({
       {boot ? <div className="operator-shell__curtain" aria-hidden="true" /> : null}
       <aside className="operator-shell__sidebar" inert={menuOpen}>
         <div className="operator-shell__brand">
-          <Link className="operator-shell__logo" to="/events" aria-label="SCENE 홈">
-            <img src={symbol} alt="" width={36} height={36} aria-hidden="true" />
-            <span className="scene-wordmark">SCENE</span>
-          </Link>
+          <OperatorBrand spaceName={spaceName} inEvent={Boolean(eventName && eventHref)} />
           <button
             className="operator-shell__collapse scene-press scene-press--quiet"
             type="button"
@@ -162,6 +159,14 @@ export function OperatorShell({
             {/* Below 1024px the event switcher sits in the closed drawer, so the event name follows the screen name
                 on the same line, small and cut short when long (#656, one line since the phone feedback of 2026-12-08). */}
             <div className="operator-shell__titles">
+              {/* From 1024px: where this screen sits, organization › event, above its title. */}
+              {eventName && eventHref ? (
+                <nav className="operator-shell__crumbs" aria-label="현재 위치">
+                  <Link to="/events">{spaceName || "행사 목록"}</Link>
+                  <span aria-hidden="true">›</span>
+                  <Link to={eventHref}>{eventName}</Link>
+                </nav>
+              ) : null}
               <h1 className="operator-shell__title">{title}</h1>
               {eventName ? <p className="operator-shell__event">{eventName}</p> : null}
             </div>

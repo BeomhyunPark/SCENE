@@ -33,6 +33,20 @@
   text-decoration: none;
 }
 
+.operator-shell__logo--space {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+/* Inside an event the organization's name takes SCENE's place (like a workspace name). */
+.operator-shell__space-name {
+  overflow: hidden;
+  font: 700 17px/24px "Noto Sans KR", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .operator-shell__logo:focus {
   outline: none;
 }
@@ -262,6 +276,30 @@ a.operator-shell__item {
   min-width: 0;
 }
 
+/* Organization › event above the title (1024px and wider). */
+.operator-shell__crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 2px;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-s);
+  white-space: nowrap;
+}
+
+.operator-shell__crumbs a {
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+}
+
+.operator-shell__crumbs a:hover {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}
+
 /* The event name after the title (#656): phones and tablets only; the sidebar's event switcher shows it at 1024px. */
 .operator-shell__event {
   display: none;
@@ -279,6 +317,10 @@ a.operator-shell__item {
   .operator-shell__header {
     gap: 12px;
     height: 56px;
+  }
+
+  .operator-shell__crumbs {
+    display: none;
   }
 
   .operator-shell__titles {

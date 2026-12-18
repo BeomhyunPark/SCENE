@@ -15,7 +15,7 @@ const OPERATED_PAGE_SIZE = 100;
 /**
  * The event as the first menu item inside an event (Figma P07-01 sidebar 264:26193): its name links to the
  * event home, and the ⌃⌄ button beside it (#609) opens the events of this event's organization, ongoing
- * first, and "행사 목록으로": the one place to leave the event for the organization's event list.
+ * first. The way back to the organization's event list is the organization row above it (OperatorNav).
  */
 export function EventSwitcher({
   eventId,
@@ -91,10 +91,6 @@ export function EventSwitcher({
             내 행사
           </p>
           <EventChoices eventId={eventId} onChoose={chosen} />
-          <div className="event-switcher__divider" role="presentation" />
-          <Link className="event-switcher__option" to="/events" onClick={chosen}>
-            행사 목록으로
-          </Link>
         </div>
       ) : null}
     </div>

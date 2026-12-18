@@ -30,7 +30,8 @@
   padding: 0 0 0 8px;
   border-radius: 4px;
   color: var(--color-text-brand);
-  font: var(--scene-label-m);
+  /* A step larger than the menu under it: the event is the place, the rest are its pages. */
+  font: 600 16px/24px "Noto Sans KR", sans-serif;
   text-decoration: none;
 }
 
@@ -126,11 +127,6 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.event-switcher__divider {
-  margin: 6px 0;
-  border-top: 1px solid var(--color-border-default);
 }
 
 /* The 64px rail keeps the home icon only, like the other items. */
