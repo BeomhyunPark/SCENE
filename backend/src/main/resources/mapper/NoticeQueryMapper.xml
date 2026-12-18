@@ -9,7 +9,7 @@
   <sql id="rest">
     n.important, n.pinned, n.audience::text AS audience, n.status, n.version,
     n.first_published_at, n.published_at, n.edited_at, n.archived_at,
-    cu.display_name AS created_by_display_name, uu.display_name AS updated_by_display_name,
+    member_name(cu.id, #{eventId}) AS created_by_display_name, member_name(uu.id, #{eventId}) AS updated_by_display_name,
     n.updated_at
     FROM notices n
     JOIN users cu ON cu.id = n.created_by

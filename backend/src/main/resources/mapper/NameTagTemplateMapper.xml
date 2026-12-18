@@ -4,7 +4,7 @@
 <mapper namespace="app.scene.event.nametag.mapper.NameTagTemplateMapper">
 
   <select id="find" resultType="app.scene.event.nametag.NameTagTemplateRow">
-    SELECT t.document::text AS document, t.version, t.updated_at, u.display_name AS updated_by_display_name
+    SELECT t.document::text AS document, t.version, t.updated_at, member_name(u.id, #{eventId}) AS updated_by_display_name
     FROM name_tag_templates t
     JOIN users u ON u.id = t.updated_by
     WHERE t.space_id = #{spaceId} AND t.event_id = #{eventId}

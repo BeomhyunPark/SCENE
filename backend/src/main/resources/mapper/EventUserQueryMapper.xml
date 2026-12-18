@@ -50,7 +50,7 @@
   </select>
 
   <select id="findOperator" resultType="app.scene.space.ListedEventOperator">
-    SELECT eu.user_id, u.display_name, eu.role, u.last_active_at,
+    SELECT eu.user_id, member_name(u.id, #{eventId}) AS display_name, eu.role, u.last_active_at,
            CASE WHEN eu.role = 'STAFF' THEN eu.team_id END AS team_id
     FROM event_users eu
     JOIN users u ON u.id = eu.user_id
@@ -71,7 +71,7 @@
   </select>
 
   <select id="findOperators" resultType="app.scene.space.ListedEventOperator">
-    SELECT eu.user_id, u.display_name, eu.role, u.last_active_at,
+    SELECT eu.user_id, member_name(u.id, #{eventId}) AS display_name, eu.role, u.last_active_at,
            CASE WHEN eu.role = 'STAFF' THEN eu.team_id END AS team_id
     FROM event_users eu
     JOIN users u ON u.id = eu.user_id

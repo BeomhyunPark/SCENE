@@ -23,12 +23,15 @@ import {
   type AddOperatorRole,
   type EventOperator,
 } from "../api/operators";
+import { setEventName } from "../api/ownName";
+import { getMe } from "../api/session";
 import { listSpaceMembers } from "../api/spaceInvitations";
 import { createTeam, deleteTeam, listTeams, moveOperatorToTeam, renameTeam, type Team } from "../api/teams";
 import type { ItemPage } from "../api/types";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
+import { EditableName } from "./EditableName";
 import { CopyButton } from "./CopyButton";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { isInvitableEmail } from "./inviteEmail";
@@ -213,6 +216,7 @@ function OperatorRows({
   onDone: (message: string) => void;
 }) {
   const queryClient = useQueryClient();
+  const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
   const [action, setAction] = useState<ManageAction | null>(null);
   const [alert, setAlert] = useState("");
 
@@ -301,6 +305,12 @@ function OperatorRows({
   });
   const pending = change.isPending || remove.isPending || move.isPending;
 
+  /** Each operator names themselves for this event; blank follows the organization name. */
+  async function saveName(name: string) {
+    await setEventName(eventId, name);
+    void queryClient.invalidateQueries();
+  }
+
   function menuItems(item: EventOperator): RowMenuItem[] {
     const other: AddOperatorRole = item.role === "MANAGER" ? "STAFF" : "MANAGER";
     return [
@@ -339,7 +349,11 @@ function OperatorRows({
           <li key={item.userId} className="event-home__member">
             <span className="event-home__member-main">
               <span className="event-home__member-name-line">
-                <span className="event-home__applicant-name">{item.displayName}</span>
+                {item.userId === me.data?.userId ? (
+                  <EditableName className="event-home__applicant-name" name={item.displayName} label="이름" onSave={saveName} />
+                ) : (
+                  <span className="event-home__applicant-name">{item.displayName}</span>
+                )}
                 <LastActive at={item.lastActiveAt} />
               </span>
             </span>

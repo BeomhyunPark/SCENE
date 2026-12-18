@@ -5,7 +5,7 @@
 
   <select id="find" resultType="app.scene.event.participantsettings.ParticipantSettingsRow">
     SELECT s.group_roster_visible_to_members, s.room_roster_scope, s.version, s.updated_at,
-           u.display_name AS updated_by_display_name
+           member_name(u.id, #{eventId}) AS updated_by_display_name
     FROM event_participant_settings s
     JOIN users u ON u.id = s.updated_by
     WHERE s.space_id = #{spaceId} AND s.event_id = #{eventId}

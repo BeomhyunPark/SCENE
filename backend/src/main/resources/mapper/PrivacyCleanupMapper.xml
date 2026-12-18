@@ -28,7 +28,7 @@
   </select>
 
   <select id="latest" resultType="app.scene.event.privacycleanup.PrivacyCleanupRow">
-    SELECT c.executed_at, u.display_name AS executed_by_display_name,
+    SELECT c.executed_at, member_name(u.id, #{eventId}) AS executed_by_display_name,
            c.deleted::text AS deleted, c.kept::text AS kept
     FROM event_privacy_cleanups c
     JOIN users u ON u.id = c.executed_by

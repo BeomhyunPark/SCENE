@@ -5,7 +5,7 @@ import { localEvent, localUsers } from "./fixtures/seed";
 type Role = "OWNER" | "MANAGER" | "STAFF";
 
 /** 팀 (#1273): `teamId` only on a STAFF in a team; absent is the 준비팀. */
-type OperatorRow = { eventId: string; userId: string; displayName: string; role: Role; teamId?: string | null };
+type OperatorRow = { eventId: string; userId: string; displayName: string; role: Role; customName?: string | null; teamId?: string | null };
 
 type ItemRow = {
   itemId: string;
@@ -575,6 +575,15 @@ export function operatorsFor(eventId: string, actorId: string): OperatorRow[] | 
   // 팀 (#1273): a team STAFF lists their own team only.
   const team = teamOfOperator(eventId, actorId);
   return operators.filter((row) => row.eventId === eventId && (team === null || (row.role === "STAFF" && row.teamId === team)));
+}
+
+/** The signed-in operator's own name for this event (null clears it). Event name, else organization name, else Google name. */
+export function renameOperator(eventId: string, userId: string, name: string | null, fallback: string): OperatorRow | null {
+  const row = operators.find((candidate) => candidate.eventId === eventId && candidate.userId === userId);
+  if (!row) return null;
+  row.customName = name;
+  row.displayName = name ?? fallback;
+  return row;
 }
 
 /** Event role of one user, or null. Used by the invitation mock. */

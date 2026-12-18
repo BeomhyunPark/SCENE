@@ -21,7 +21,7 @@
     SELECT si.id AS item_id, si.day, to_char(si.start_time, 'HH24:MI') AS start_time,
            to_char(si.end_time, 'HH24:MI') AS end_time, si.title, si.place, si.description,
            si.category, si.audience::text AS audience, si.slot_id, si.sort_order, si.version,
-           si.updated_at, u.display_name AS updated_by_display_name, si.auto_filled
+           si.updated_at, member_name(u.id, #{eventId}) AS updated_by_display_name, si.auto_filled
     FROM schedule_items si
     JOIN users u ON u.id = si.updated_by
     WHERE si.space_id = #{spaceId} AND si.event_id = #{eventId}
@@ -88,7 +88,7 @@
 
   <select id="findLatestPublication" resultType="app.scene.event.schedule.SchedulePublicationRow">
     SELECT sp.id AS publication_id, sp.board_version, sp.snapshot::text AS snapshot,
-           sp.published_at, u.display_name AS published_by_display_name
+           sp.published_at, member_name(u.id, #{eventId}) AS published_by_display_name
     FROM schedule_publications sp
     JOIN users u ON u.id = sp.published_by
     WHERE sp.space_id = #{spaceId} AND sp.event_id = #{eventId}
