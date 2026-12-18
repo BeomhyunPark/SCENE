@@ -28,6 +28,7 @@ import {
   type TaskDetail as TaskBody,
   type TaskProgress,
 } from "../api/tasks";
+import { AiCreditLine } from "./AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
 import { AiButton } from "./AiButton";
 import { AssigneePicker, type AssigneeOption } from "./AssigneePicker";
@@ -548,6 +549,9 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
                     </AiButton>
                   ) : null}
                 </div>
+              ) : null}
+              {canEditItems && aiAvailable.data === true && aiItems === null && body.checklist.total < CHECKLIST_MAX ? (
+                <AiCreditLine eventId={eventId} />
               ) : null}
               {canEditItems && aiItems !== null ? (
                 <div className="task-detail__ai" role="group" aria-label="추천 항목">
