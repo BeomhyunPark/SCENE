@@ -47,6 +47,8 @@ export type PendingInvitation = {
   role: string;
   status: string;
   expiresAt: string;
+  /** 팀 (#1273): the team they join, null for the 준비팀. */
+  teamId?: string | null;
 };
 
 /**
@@ -72,10 +74,13 @@ export function listInvitations(eventId: string, signal?: AbortSignal): Promise<
   }).then(parsePendingPage);
 }
 
-export function createInvitation(eventId: string, input: { email: string; role: InvitationRole }): Promise<IssuedInvitation> {
+export function createInvitation(
+  eventId: string,
+  input: { email: string; role: InvitationRole; teamId?: string | null },
+): Promise<IssuedInvitation> {
   return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/invitations`, {
     method: "POST",
-    body: input,
+    body: input.teamId ? input : { email: input.email, role: input.role },
   }).then(parseIssued);
 }
 
@@ -135,7 +140,15 @@ export function parsePendingPage(value: unknown): ItemPage<PendingInvitation> {
     ) {
       throw new ApiError({ status: 200, code: "UNEXPECTED" });
     }
-    items.push({ id: item.id, email: item.email, role: item.role, status: item.status, expiresAt: item.expiresAt });
+    const pending: PendingInvitation = {
+      id: item.id,
+      email: item.email,
+      role: item.role,
+      status: item.status,
+      expiresAt: item.expiresAt,
+    };
+    if (typeof item.teamId === "string") pending.teamId = item.teamId;
+    items.push(pending);
   }
   const page = value.page;
   if (

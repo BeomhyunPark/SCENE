@@ -456,6 +456,15 @@
   min-width: 0;
 }
 
+/* 팀 (#1273): "Staff · 방송팀" needs a wider role column, and a team row has a name, a count and a menu. */
+.event-home__operator-rows--teams.event-home__operator-rows--manage .event-home__member {
+  grid-template-columns: minmax(0, 1fr) 128px 120px var(--scene-control-height);
+}
+
+.event-home__team-rows .event-home__member {
+  grid-template-columns: minmax(0, 1fr) 72px var(--scene-control-height);
+}
+
 .event-home__operator-rows .event-home__member-menu-space {
   width: var(--scene-control-height);
 }
@@ -487,6 +496,10 @@
     /* Fixed line heights, so a Latin and a Hangul name give the same row height. */
     grid-template-rows: 24px 20px;
     row-gap: 2px;
+  }
+
+  .event-home__operator-rows--teams.event-home__operator-rows--manage .event-home__member {
+    grid-template-columns: minmax(0, 1fr) 104px var(--scene-control-height);
   }
 
   .event-home__operator-rows--manage .event-home__member-main {

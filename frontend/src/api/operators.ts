@@ -7,6 +7,8 @@ export type EventOperator = {
   role: string;
   /** Last authenticated operator request, about a minute accurate. Null when there is none (#955). */
   lastActiveAt?: string | null;
+  /** 팀 (#1273): the STAFF's team, null for the 준비팀. */
+  teamId?: string | null;
 };
 
 export type PermissionBody = {
@@ -35,10 +37,13 @@ export type AddOperatorRole = "MANAGER" | "STAFF";
  * 400 VALIDATION_FAILED on `userId`, not an active member is 404 RESOURCE_NOT_FOUND, and an
  * archived event is 409 EVENT_ARCHIVED.
  */
-export function addOperator(eventId: string, input: { userId: string; role: AddOperatorRole }): Promise<EventOperator> {
+export function addOperator(
+  eventId: string,
+  input: { userId: string; role: AddOperatorRole; teamId?: string | null },
+): Promise<EventOperator> {
   return apiRequest(`/api/v1/operator/events/${eventId}/operators`, {
     method: "POST",
-    body: { userId: input.userId, role: input.role },
+    body: input.teamId ? { userId: input.userId, role: input.role, teamId: input.teamId } : { userId: input.userId, role: input.role },
   });
 }
 

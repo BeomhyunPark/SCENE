@@ -35,6 +35,8 @@ export type EventDetail = EventListItem & {
   features?: string[];
   /** IANA zone the event's dates and times are in (DEC-131); read it through `eventTimeZone()`. */
   timeZone?: string;
+  /** 팀 (#1273): the reader's team; absent or null for the 준비팀. */
+  myTeamId?: string | null;
 };
 
 export type OperatorEventRole = "OWNER" | "MANAGER" | "STAFF";
