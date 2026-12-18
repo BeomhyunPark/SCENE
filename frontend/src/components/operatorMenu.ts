@@ -148,39 +148,31 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
     return withoutPending([{ items: [firstMenu, ...notifications, ...restMenus] }, { items: system.map(define) }]);
   }
   // 알림 inside an event is that event's list with its unread badge (#436, DEC-080 §7.5).
-  const sections: MenuSection[] = [
-    {
-      items: [
-        // The event's name is in the switcher above the menu (#609); this item is its home (Figma 46:18286).
-        item("event", "홈", house, eventHref, Boolean(eventHref) && pathname === eventHref),
-        ...(eventHref
-          ? [{ ...item("notifications", "알림", bell, `${eventHref}/notifications`), badge: notificationsBadge }]
-          : []),
-      ],
-    },
-  ];
+  // Figma P07-01 (264:26193): the event itself (its home), 알림, 기록, 준비 업무, 공지, 일정표 on top; the
+  // rest under 행사 운영; 기능 추가 and 설정 at the bottom. The sidebar shows the event's name on 홈 (OperatorNav).
+  const on = (feature: EventFeature) => (menu.features ? menu.features.has(feature) : onByDefault(feature));
+  const optional = (feature: EventFeature, entry: MenuItem) => (on(feature) ? [entry] : []);
+  const top: MenuItem[] = [item("event", "홈", house, eventHref, Boolean(eventHref) && pathname === eventHref)];
+  if (eventHref) {
+    top.push({ ...item("notifications", "알림", bell, `${eventHref}/notifications`), badge: notificationsBadge });
+    // 기록 (I7 #280, DEC-094): this event's change history. The organization 기록 stays hidden. Not for a team.
+    if (!menu.teamOnly) top.push(item("history", "기록", clockCounter, `${eventHref}/history`));
+    top.push(
+      ...optional("tasks", item("tasks", "준비 업무", clipboard, `${eventHref}/tasks`)),
+      item("notices", "공지", megaphone, `${eventHref}/notices`),
+      item("schedule", "일정표", calendar, `${eventHref}/schedule`),
+    );
+  }
+  const sections: MenuSection[] = [{ items: top }];
   if (eventHref && menu.teamOnly) {
-    const on = (feature: EventFeature) => (menu.features ? menu.features.has(feature) : onByDefault(feature));
-    sections.push({
-      label: "행사 운영",
-      items: [
-        ...(on("tasks") ? [item("tasks", "준비 업무", clipboard, `${eventHref}/tasks`)] : []),
-        item("schedule", "일정표", calendar, `${eventHref}/schedule`),
-        item("notices", "공지", megaphone, `${eventHref}/notices`),
-        item("operators", "운영 멤버", userGear, `${eventHref}/operators`),
-      ],
-    });
+    sections.push({ label: "행사 운영", items: [item("operators", "운영 멤버", userGear, `${eventHref}/operators`)] });
     return withoutPending(sections);
   }
   if (eventHref) {
-    // 뼈대 6메뉴 (#1005): every event has 참가 현황·일정표·공지·운영자 (with 홈 and 설정); the rest show
-    // only when that feature is on, in the order they had before so a fully on event looks the same.
-    const on = (feature: EventFeature) => (menu.features ? menu.features.has(feature) : onByDefault(feature));
-    const optional = (feature: EventFeature, entry: MenuItem) => (on(feature) ? [entry] : []);
+    // 뼈대 메뉴 (#1005): 참가 현황·운영 멤버 always; the rest show only when that feature is on.
     sections.push({
       label: "행사 운영",
       items: [
-        ...optional("tasks", item("tasks", "준비 업무", clipboard, `${eventHref}/tasks`)),
         item("participants", "참가 현황", address, `${eventHref}/participants`),
         ...optional("checkin", item("field", "현장 운영", userCheck, `${eventHref}/field`)),
         // 식수 현황 (#454, DEC-089 §11): its own page next to 현장 운영, read on a phone before each meal.
@@ -188,20 +180,16 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
         ...optional("groups", item("groups", "조 편성", people, `${eventHref}/groups`)),
         ...optional("rooms", item("rooms", "숙소", bed, `${eventHref}/rooms`)),
         ...optional("rides", item("rides", "차량", bus, `${eventHref}/rides`)),
-        // 회비 (DEC-132): after the vehicles, before the skeleton menus.
+        // 회비 (DEC-132): after the vehicles.
         ...optional("fees", item("fees", "회비", wallet, `${eventHref}/fees`)),
-        item("schedule", "일정표", calendar, `${eventHref}/schedule`),
-        item("notices", "공지", megaphone, `${eventHref}/notices`),
         item("operators", "운영 멤버", userGear, `${eventHref}/operators`),
       ],
     });
   }
   sections.push({
     items: [
-      // 기능 더하기 (#1006): turns this event's features on and off (#1003). Once 다른 기능 시작 (#266, hidden #495).
+      // 기능 추가 (#1006): turns this event's features on and off (#1003).
       item("areas", "기능 추가", puzzle, eventHref ? `${eventHref}/features` : undefined),
-      // 기록 (I7 #280, DEC-094): this event's change history. The organization 기록 above stays hidden.
-      item("history", "기록", clockCounter, eventHref ? `${eventHref}/history` : undefined),
       item("settings", "설정", gear, eventHref ? `${eventHref}/settings` : undefined),
     ],
   });

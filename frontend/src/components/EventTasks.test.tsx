@@ -190,7 +190,7 @@ describe("task month (#475)", () => {
     expect(await screen.findByRole("grid", { name: "2027년 2월" })).toBeInTheDocument();
   });
 
-  it("opens on the month, lists the tabs as 월 / 목록, and keeps the list in the address (#832)", async () => {
+  it("opens on the month, lists the tabs as 월 / 목록 / 내 할 일, and keeps the list in the address (#832)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
     wideScreen();
@@ -198,7 +198,7 @@ describe("task month (#475)", () => {
     renderTasks();
     expect(await screen.findByRole("grid", { name: "2027년 1월" }, { timeout: 4000 })).toBeInTheDocument();
     const tabs = within(screen.getByRole("group", { name: "보기" })).getAllByRole("button");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["월", "목록"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["월", "목록", "내 할 일"]);
     expect(tabs[0]).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "목록" }));
     expect(screen.queryByRole("grid")).not.toBeInTheDocument();
@@ -206,6 +206,21 @@ describe("task month (#475)", () => {
     expect(screen.getByRole("button", { name: "목록" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "월" }));
     expect(await screen.findByRole("grid", { name: "2027년 1월" })).toBeInTheDocument();
+  });
+
+  it("groups the list by status and narrows it by title (Figma P07-01)", async () => {
+    const owner = localUsers[0].userId;
+    createTaskInStore(localEvent.eventId, owner, { title: "차량 탑승 인원 확인", dueDate: "2027-01-20" });
+    await login({ userId: owner });
+    renderTasks("?view=list");
+    const todo = await screen.findByRole("region", { name: "해야 할 일" }, { timeout: 4000 });
+    expect(within(todo).getByRole("link", { name: /차량 탑승 인원 확인/ })).toBeInTheDocument();
+    expect(within(todo).getByRole("heading", { name: /해야 할 일/ })).toHaveTextContent(/\d+개 업무/);
+    fireEvent.change(screen.getByRole("searchbox", { name: "업무 검색" }), { target: { value: "탑승" } });
+    expect(screen.getByRole("link", { name: /차량 탑승 인원 확인/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /안내문 출력/ })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox", { name: "업무 검색" }), { target: { value: "없는 제목" } });
+    expect(screen.getByText("찾는 업무가 없어요.")).toBeInTheDocument();
   });
 
   it("keeps the month and the month being viewed after deleting an undated task (#832)", async () => {
@@ -458,7 +473,7 @@ describe("my tasks (#1139)", () => {
     expect(within(screen.getByRole("region", { name: "이번 주" })).getByRole("link", { name: /이번 주 내 일/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /남의 일/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "내 할 일", pressed: true })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "전체" }));
+    fireEvent.click(screen.getByRole("button", { name: "월" }));
     expect(screen.queryByRole("heading", { name: "마감 지남" })).not.toBeInTheDocument();
   });
 
