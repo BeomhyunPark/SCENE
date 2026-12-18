@@ -701,6 +701,11 @@ function departuresOf(eventId: string): DepartureRow[] {
   return list;
 }
 
+/** Departure log count of one participant, added to `updates.checkIn` (a 귀가 or its cancel reloads the QR card). */
+export function departureLogCount(eventId: string, participantId: string): number {
+  return departureKeysOf(eventId).filter((item) => item.participantId === participantId).length;
+}
+
 function departureKeysOf(eventId: string) {
   let list = departureKeys.get(eventId);
   if (!list) departureKeys.set(eventId, (list = []));

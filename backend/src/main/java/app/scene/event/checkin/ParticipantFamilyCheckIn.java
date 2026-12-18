@@ -11,6 +11,7 @@ import java.util.UUID;
  */
 public record ParticipantFamilyCheckIn(String status, String code, List<Member> members) {
 
-  /** One family member's arrival now. */
-  public record Member(UUID participantId, boolean checkedIn, Instant checkedInAt) {}
+  /** One family member's arrival and 귀가 now ({@code departedAt} as in the person QR). */
+  public record Member(
+      UUID participantId, boolean checkedIn, Instant checkedInAt, Instant departedAt) {}
 }

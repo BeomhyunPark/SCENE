@@ -19,6 +19,8 @@ export type ParticipantCheckIn = {
   code: string | null;
   checkedIn: boolean;
   checkedInAt: string | null;
+  /** 귀가 time while the departure is recorded (DEC-117); null otherwise or from an older server. */
+  departedAt: string | null;
 };
 
 const STATUSES: readonly string[] = ["AVAILABLE", "NOT_STARTED", "ENDED", "NOT_ELIGIBLE"];
@@ -44,7 +46,8 @@ function parse(value: unknown): ParticipantCheckIn {
   if (status === "AVAILABLE" && code === null) throw unexpected();
   const checkedIn = record.checkedIn === true;
   const checkedInAt = checkedIn && typeof record.checkedInAt === "string" ? record.checkedInAt : null;
-  return { status, code: status === "AVAILABLE" ? code : null, checkedIn, checkedInAt };
+  const departedAt = typeof record.departedAt === "string" ? record.departedAt : null;
+  return { status, code: status === "AVAILABLE" ? code : null, checkedIn, checkedInAt, departedAt };
 }
 
 function unexpected(): ApiError {
@@ -59,7 +62,7 @@ function unexpected(): ApiError {
 export type FamilyCheckIn = {
   status: ParticipantCheckInStatus;
   code: string | null;
-  members: { participantId: string; checkedIn: boolean; checkedInAt: string | null }[];
+  members: { participantId: string; checkedIn: boolean; checkedInAt: string | null; departedAt: string | null }[];
 };
 
 export function getFamilyCheckIn(signal?: AbortSignal): Promise<FamilyCheckIn> {
@@ -79,6 +82,7 @@ function parseFamily(value: unknown): FamilyCheckIn {
       participantId: item.participantId,
       checkedIn,
       checkedInAt: checkedIn && typeof item.checkedInAt === "string" ? item.checkedInAt : null,
+      departedAt: typeof item.departedAt === "string" ? item.departedAt : null,
     };
   });
   return { status: base.status, code: base.code, members };

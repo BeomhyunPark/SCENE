@@ -52,7 +52,8 @@
 
   <!--
     DEC-080 §4 "읽기 비용" 4: one statement, one index each (checkin_logs_participant,
-    applications_participant_revision). DEC-130 §5: over the family, the newest check-in log and
+    departure_logs_participant, applications_participant_revision). check_in adds the newest
+    departure log to the newest check-in log, so a 귀가 or its cancel reloads the QR card (DEC-117). DEC-130 §5: over the family, the newest check-in log and
     the sum of each member's newest revision; with one person, that person's own values. Plus the fee versions (DEC-132).
   -->
   <select id="findValues" resultType="app.scene.event.home.ParticipantValuesRow">
@@ -60,7 +61,10 @@
     SELECT
       (SELECT max(l.seq) FROM checkin_logs l
        WHERE l.space_id = #{spaceId} AND l.event_id = #{eventId}
-         AND l.participant_id IN (SELECT id FROM family)) AS check_in,
+         AND l.participant_id IN (SELECT id FROM family))
+      + coalesce((SELECT max(d.seq) FROM departure_logs d
+       WHERE d.space_id = #{spaceId} AND d.event_id = #{eventId}
+         AND d.participant_id IN (SELECT id FROM family)), 0) AS check_in,
       (SELECT sum(r.revision) FROM (
          SELECT max(a.revision) AS revision FROM applications a
          WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId}

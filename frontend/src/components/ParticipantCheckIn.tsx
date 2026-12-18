@@ -80,11 +80,11 @@ export function ParticipantCheckIn({
   const data = query.data!;
   return (
     <section ref={setBox} className="participant-checkin" aria-label="도착 확인">
-      {data.checkedIn ? <Arrived at={data.checkedInAt} /> : null}
+      {data.departedAt ? <Arrived label="귀가 확인됨" at={data.departedAt} /> : data.checkedIn ? <Arrived at={data.checkedInAt} /> : null}
       {data.status === "AVAILABLE" && data.code ? (
         <>
           <QrCode value={data.code} />
-          {bare ? null : (
+          {bare || data.departedAt ? null : (
             <p className="participant-gate__body">
               {data.checkedIn ? "귀가할 때 접수처에 이 QR을 다시 보여 주세요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
             </p>
@@ -106,11 +106,11 @@ function waiting(data: CheckInState | undefined): boolean {
   return data?.status === "AVAILABLE" && !data.checkedIn;
 }
 
-function Arrived({ at }: { at: string | null }) {
+function Arrived({ at, label = "도착 확인됨" }: { at: string | null; label?: string }) {
   const time = at ? formatPublishedAt(at) : "";
   return (
     <p className="participant-checkin__arrived" role="status">
-      <strong>도착 확인됨</strong>
+      <strong>{label}</strong>
       {time ? <span> · {time}</span> : null}
     </p>
   );

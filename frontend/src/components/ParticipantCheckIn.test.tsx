@@ -104,6 +104,18 @@ describe("participant arrival QR", () => {
     expect(status).toHaveTextContent("도착 확인됨 · 1월 15일 10:42");
   });
 
+  it("shows the 귀가 time once the desk records it, without asking for the QR again", async () => {
+    server.use(
+      ...signedIn(),
+      checkIn({ code: CODE, checkedIn: true, checkedInAt: "2027-01-15T01:42:00Z", departedAt: "2027-01-17T06:05:00Z" }),
+    );
+    openApp();
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent("귀가 확인됨 · 1월 17일 15:05");
+    expect(screen.queryByText("도착 확인됨")).not.toBeInTheDocument();
+    expect(screen.queryByText(/귀가할 때 접수처에/)).not.toBeInTheDocument();
+  });
+
   it("shows arrival on an ended event too", async () => {
     server.use(...signedIn(), checkIn({ status: "ENDED", checkedIn: true, checkedInAt: "2027-01-15T01:42:00Z" }));
     openApp();

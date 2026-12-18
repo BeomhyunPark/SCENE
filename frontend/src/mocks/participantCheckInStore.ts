@@ -19,7 +19,7 @@ export function setParticipantCheckInSecret(next: string | null): void {
 }
 
 export type ParticipantCheckInResult =
-  | { status: "AVAILABLE" | "ENDED" | "NOT_ELIGIBLE"; code: string | null; checkedIn: boolean; checkedInAt: string | null }
+  | { status: "AVAILABLE" | "ENDED" | "NOT_ELIGIBLE"; code: string | null; checkedIn: boolean; checkedInAt: string | null; departedAt: string | null }
   | { failure: { status: number; code: string } };
 
 export async function readParticipantCheckIn(eventId: string, participantId: string): Promise<ParticipantCheckInResult> {
@@ -27,13 +27,17 @@ export async function readParticipantCheckIn(eventId: string, participantId: str
   if (!event) return { failure: { status: 404, code: "RESOURCE_NOT_FOUND" } };
   const row = rosterRow(eventId, participantId);
   const checkedIn = row?.checkIn?.status === "CHECKED_IN";
-  const arrival = { checkedIn, checkedInAt: checkedIn ? row!.checkIn!.checkedInAt : null };
+  const arrival = { checkedIn, checkedInAt: checkedIn ? row!.checkIn!.checkedInAt : null, departedAt: departedAtOf(row) };
   const lifecycle = String(event.lifecycleStatus);
   // DEC-111 §2: DRAFT shows the QR as ACTIVE does; only the desk waits for the event to start.
   if (lifecycle === "ENDED" || lifecycle === "ARCHIVED") return { status: "ENDED", code: null, ...arrival };
   if (!row) return { status: "NOT_ELIGIBLE", code: null, ...arrival };
   if (!hasSecret) return { failure: { status: 404, code: "RESOURCE_NOT_FOUND" } };
   return { status: "AVAILABLE", code: checkInCodeFor(eventId, participantId), ...arrival };
+}
+
+function departedAtOf(row: ReturnType<typeof rosterRow>): string | null {
+  return row?.departure?.status === "DEPARTED" ? row.departure.departedAt : null;
 }
 
 function rosterRow(eventId: string, participantId: string) {
@@ -49,7 +53,7 @@ export async function readFamilyCheckIn(
   eventId: string,
   anchorId: string,
 ): Promise<
-  | { status: "AVAILABLE" | "ENDED" | "NOT_ELIGIBLE"; code: string | null; members: { participantId: string; checkedIn: boolean; checkedInAt: string | null }[] }
+  | { status: "AVAILABLE" | "ENDED" | "NOT_ELIGIBLE"; code: string | null; members: { participantId: string; checkedIn: boolean; checkedInAt: string | null; departedAt: string | null }[] }
   | { failure: { status: number; code: string } }
 > {
   const event = eventById(eventId);
@@ -58,7 +62,7 @@ export async function readFamilyCheckIn(
   const members = kakaoFamily(eventId, kakao).map((participantId) => {
     const row = rosterRow(eventId, participantId);
     const checkedIn = row?.checkIn?.status === "CHECKED_IN";
-    return { participantId, checkedIn, checkedInAt: checkedIn ? row!.checkIn!.checkedInAt : null };
+    return { participantId, checkedIn, checkedInAt: checkedIn ? row!.checkIn!.checkedInAt : null, departedAt: departedAtOf(row) };
   });
   const lifecycle = String(event.lifecycleStatus);
   if (lifecycle === "ENDED" || lifecycle === "ARCHIVED") return { status: "ENDED", code: null, members };

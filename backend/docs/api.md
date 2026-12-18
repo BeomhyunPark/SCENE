@@ -2288,7 +2288,7 @@ CSRF가 필요하다.
 | `rooms` | 행사 | [숙소](#갱신-값) 공개 `PUBLISHED`, 공개본이 있을 때의 `roomRosterScope` 변경, 공개본에 있던 사람의 신청 취소 |
 | `rides` | 행사 | [차량](#차량) 공개 `PUBLISHED`, 공개본에 있던 사람의 신청 취소, 공개본이 있는 행사의 신청 되돌리기 |
 | `mealOrder` | 행사 | 아직 오르는 경로가 없다. 1월에는 쓰지 않는다(식사 순서 보류). 키는 남고 늘 0이다 |
-| `checkIn` | 참가자 | 내 `checkin_logs`의 최대 `seq`(체크인·취소). 없으면 0. 카카오 가족이면 가족 전체의 최대(DEC-130 §5) |
+| `checkIn` | 참가자 | 내 `checkin_logs`의 최대 `seq`(체크인·취소)에 `departure_logs`의 최대 `seq`(귀가·취소)를 더한 값. 없으면 0. 카카오 가족이면 가족 전체의 최대(DEC-130 §5) |
 | `application` | 참가자 | 내 신청의 최대 `revision`. 없으면 0. 카카오 가족이면 사람마다 최대 `revision`의 합 |
 | `fee` | 참가자 | [회비](#회비) 설정 `version` + 내 확인 행 `version`(카카오 가족이면 가족 전체 확인 행 `version`의 합). 설정이 없으면 키가 없다 |
 | `notifications.latestSeq` | 참가자 | 내 알림의 최대 `seq`. 없으면 0 |
@@ -3170,7 +3170,7 @@ CSRF가 필요하다.
 `200`
 
 ```json
-{ "status": "AVAILABLE", "code": "SCENE-CI1.…", "checkedIn": false, "checkedInAt": null }
+{ "status": "AVAILABLE", "code": "SCENE-CI1.…", "checkedIn": false, "checkedInAt": null, "departedAt": null }
 ```
 
 | `status` | 경우 | `code` |
@@ -3181,7 +3181,7 @@ CSRF가 필요하다.
 
 행사 상태를 먼저 본다. `ENDED`·`ARCHIVED`면 신청 상태와 상관없이 `ENDED`다. `DRAFT`·`ACTIVE`면 `SUBMITTED` 신청을 보고 `AVAILABLE`·`NOT_ELIGIBLE`을 가린다([DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §2: 신청 직후부터 QR이 보이고, 찍는 쪽이 운영 시작 전에는 막혀 있다). `NOT_STARTED`는 더 내지 않는다(값 목록에서 지웠다).
 
-같은 참가자는 몇 번을 받아도, 세션을 새로 열어도 같은 `code`다. 값에는 이름·전화·접근 키·세션 토큰이 없다. `checkedIn`은 지금 체크인 행의 `status`가 `CHECKED_IN`인지이고, `checkedInAt`은 그때의 체크인 시각이다. 체크인한 적이 없거나 취소됐으면 `false`·`null`이다. 두 값은 `status`와 상관없이 채운다(끝난 행사에서도 도착 여부를 보여 준다).
+같은 참가자는 몇 번을 받아도, 세션을 새로 열어도 같은 `code`다. 값에는 이름·전화·접근 키·세션 토큰이 없다. `checkedIn`은 지금 체크인 행의 `status`가 `CHECKED_IN`인지이고, `checkedInAt`은 그때의 체크인 시각이다. 체크인한 적이 없거나 취소됐으면 `false`·`null`이다. 두 값은 `status`와 상관없이 채운다(끝난 행사에서도 도착 여부를 보여 준다). `departedAt`은 지금 [떠남](#떠남) 행이 `DEPARTED`일 때 그 귀가 시각이고, 기록이 없거나 취소됐으면 `null`이다. 이것도 `status`와 상관없이 채운다. 귀가 기록·취소는 `updates.checkIn`을 바꾼다.
 
 조회는 audit을 남기지 않고 `code`를 로그에 남기지 않는다.
 
@@ -3198,14 +3198,14 @@ CSRF가 필요하다.
   "status": "AVAILABLE",
   "code": "SCENE-CF1.…",
   "members": [
-    { "participantId": "…", "checkedIn": true, "checkedInAt": "2027-07-20T00:12:00Z" },
-    { "participantId": "…", "checkedIn": false, "checkedInAt": null }
+    { "participantId": "…", "checkedIn": true, "checkedInAt": "2027-07-20T00:12:00Z", "departedAt": null },
+    { "participantId": "…", "checkedIn": false, "checkedInAt": null, "departedAt": null }
   ]
 }
 ```
 
 - `status`는 한 사람 QR과 같은 규칙이다: 행사 `ENDED`·`ARCHIVED`면 `ENDED`, `DRAFT`·`ACTIVE`면 `AVAILABLE`(가족이 아무도 지금 신청하지 않았으면 `NOT_ELIGIBLE`). `code`는 `AVAILABLE`일 때만 있다.
-- `members`는 같은 카카오 계정의 지금 신청한(`SUBMITTED`) 사람, 먼저 신청한 순서다. 이름은 없다(`home.family`에 있다). `checkedIn`·`checkedInAt`은 한 사람 QR과 같다.
+- `members`는 같은 카카오 계정의 지금 신청한(`SUBMITTED`) 사람, 먼저 신청한 순서다. 이름은 없다(`home.family`에 있다). `checkedIn`·`checkedInAt`·`departedAt`은 한 사람 QR과 같다.
 - 값: `SCENE-CF1.` + base64url(패딩 없음, 세션 사람(기준) id 16바이트 ‖ HMAC-SHA256(`scene.checkin.code-secret`, `checkin-family|1|{eventId}|{기준 id}|{카카오 계정}|0`) 앞 16바이트). 같은 세션 사람은 늘 같은 값이고 가족의 다른 사람으로 들어오면 그 사람을 기준으로 한 다른 값이다(둘 다 통한다). 저장하지 않고 로그에 남기지 않는다. 값이 서는 사람은 [찍을 때](#여러-명-한-번에) 다시 읽는다.
 
 ### `GET /api/v1/operator/events/{eventId}/check-ins/summary`
