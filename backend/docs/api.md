@@ -4526,7 +4526,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 `{ "name": "1호차", "meetingPoint": "교회 앞 주차장", "departureDay": 1, "departureTime": "07:30", "capacity": 45, "driverNote": null }` → `201 { "ride": { 배정판의 차량 객체 }, "boardVersion": 8 }`. `name`만 필수다. 그 구간 끝에 붙는다. `leg`·`kind`를 빼면 기본 구간이다. 항공편은 `{ "leg": "OUTBOUND", "kind": "FLIGHT", "name": "KE689", "meetingPoint": "ICN", "departureDay": 1, "departureTime": "10:30", "arrivalPoint": "PNH", "arrivalDay": 1, "arrivalTime": "13:20", "capacity": 30 }`.
 
-- 형식(`400 VALIDATION_FAILED`, `field`): `name` 1–50자, `meetingPoint` 0–100자(빈 글자는 `null`), `departureDay` 1–행사 일수(기간이 없으면 1–31), `departureTime` `HH:mm`(00:00–23:59), `capacity` 1–100(항공편 1–500), `driverNote` 0–200자, `arrivalPoint` 0–100자, `arrivalDay`·`arrivalTime`은 출발과 같은 규칙(항공편만).
+- 형식(`400 VALIDATION_FAILED`, `field`): `name` 1–50자, `meetingPoint` 0–100자(빈 글자는 `null`), `departureDay` 1–행사 일수(기간이 없으면 1–31), `departureTime` `HH:mm`(00:00–23:59), `capacity` 1–100(항공편 1–500), `driverNote` 0–200자, `arrivalPoint` 0–100자, `arrivalTime`은 출발과 같은 규칙, `arrivalDay`는 1–행사 일수+1(밤 비행기로 행사 다음 날 내리는 편, 기간이 없으면 1–32)(둘 다 항공편만). 도착이 출발보다 이른 시각이어도 받는다(시각은 공항마다 현지 시각이라 날짜변경선을 넘으면 그럴 수 있다).
 - 같은 `leg`에 같은 이름이 있으면 `409 CONFLICT`, 행사 전체 100대를 넘으면 `409 CONFLICT`(`reason: RIDE_LIMIT`).
 
 ### `PATCH /api/v1/operator/events/{eventId}/rides/{rideId}`
