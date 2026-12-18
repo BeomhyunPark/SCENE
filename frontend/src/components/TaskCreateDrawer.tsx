@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } f
 import { useQuery } from "@tanstack/react-query";
 import { isApiError } from "../api/errors";
 import { listOperators } from "../api/operators";
+import type { Team } from "../api/teams";
 import { queryKeys } from "../api/queryKeys";
 import { CHECKLIST_LABEL_MAX, CHECKLIST_MAX, TASK_DESCRIPTION_MAX, createTask } from "../api/tasks";
 import { Button } from "./Button";
@@ -25,14 +26,19 @@ import { sentenceLines } from "./sentenceLines";
 export function TaskCreateDrawer({
   eventId,
   initial,
+  teams,
   onClose,
   onCreated,
 }: {
   eventId: string;
   initial?: { startDate: string; dueDate: string };
+  /** 팀 (#1273): the 준비팀 picks one of these; absent hides the picker. */
+  teams?: readonly Team[];
   onClose: () => void;
   onCreated: () => Promise<unknown> | void;
 }) {
+  const teamFieldId = useId();
+  const [teamId, setTeamId] = useState("");
   const titleId = useId();
   const nameId = useId();
   const assigneeId = useId();
@@ -43,6 +49,8 @@ export function TaskCreateDrawer({
   const checklistId = useId();
   const errorId = useId();
   const operators = useQuery({ queryKey: queryKeys.operators(eventId), queryFn: () => listOperators(eventId) });
+  // A task's assignees are in its team (the 준비팀 when none is picked).
+  const people = (operators.data?.items ?? []).filter((operator) => !teams || (operator.teamId ?? "") === teamId);
   const [title, setTitle] = useState("");
   const [primary, setPrimary] = useState("");
   const [secondaries, setSecondaries] = useState<string[]>([]);
@@ -150,6 +158,7 @@ export function TaskCreateDrawer({
         description,
         checklist: checklist.map((row) => row.label.trim()).filter((label) => label.length > 0),
         starred,
+        teamId: teamId || null,
       });
       await onCreated();
       onClose();
@@ -195,6 +204,22 @@ export function TaskCreateDrawer({
                 />
               </div>
             </div>
+            {teams && teams.length > 0 ? (
+              <div className="task-create__field">
+                <label htmlFor={teamFieldId}>팀</label>
+                <Select
+                  id={teamFieldId}
+                  className="task-create__control"
+                  value={teamId}
+                  options={[{ value: "", label: "준비팀" }, ...teams.map((team) => ({ value: team.teamId, label: team.name }))]}
+                  onChange={(next) => {
+                    setTeamId(next);
+                    setPrimary("");
+                    setSecondaries([]);
+                  }}
+                />
+              </div>
+            ) : null}
             <div className="task-create__field">
               <label htmlFor={assigneeId}>주 담당자</label>
               <Select
@@ -203,7 +228,7 @@ export function TaskCreateDrawer({
                 value={primary}
                 options={[
                   { value: "", label: "담당 없음" },
-                  ...(operators.data?.items.map((operator) => ({ value: operator.userId, label: operator.displayName })) ?? []),
+                  ...people.map((operator) => ({ value: operator.userId, label: operator.displayName })),
                 ]}
                 onChange={(next) => {
                   setPrimary(next);
@@ -219,7 +244,7 @@ export function TaskCreateDrawer({
                 </span>
                 <AssigneePicker
                   aria-labelledby={secondaryId}
-                  options={(operators.data?.items ?? []).filter((operator) => operator.userId !== primary)}
+                  options={people.filter((operator) => operator.userId !== primary)}
                   value={secondaries}
                   onChange={setSecondaries}
                 />

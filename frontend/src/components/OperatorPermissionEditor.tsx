@@ -14,6 +14,8 @@ import {
   PERMISSION_GROUPS,
   ROLE_PERMISSION_LABEL,
   ROLE_SUMMARY,
+  TEAM_OVERRIDES,
+  TEAM_PERMISSION_LABEL,
   isAdjusted,
   isOn,
   sameOverrides,
@@ -38,11 +40,30 @@ function useOperatorPermissions(eventId: string, userId: string, enabled: boolea
  * 권한 column of a member row (#1111): what the role can do in a word or two, and a small "· 조정됨"
  * when the person has a personal grant or revoke. How many and which ones stay in the editor.
  */
-export function PermissionSummary({ eventId, userId, role }: { eventId: string; userId: string; role: string }) {
-  const label = role in ROLE_PERMISSION_LABEL ? ROLE_PERMISSION_LABEL[role as keyof typeof ROLE_PERMISSION_LABEL] : "";
+export function PermissionSummary({
+  eventId,
+  userId,
+  role,
+  team = false,
+}: {
+  eventId: string;
+  userId: string;
+  role: string;
+  /** 팀 (#1273): a team STAFF, whose team overrides read as their default. */
+  team?: boolean;
+}) {
+  const label = team
+    ? TEAM_PERMISSION_LABEL
+    : role in ROLE_PERMISSION_LABEL
+      ? ROLE_PERMISSION_LABEL[role as keyof typeof ROLE_PERMISSION_LABEL]
+      : "";
   // An OWNER has every permission and no overrides, so their row asks the server nothing.
   const permissions = useOperatorPermissions(eventId, userId, role !== "OWNER");
-  const adjusted = permissions.data ? isAdjusted(permissions.data) : false;
+  const adjusted = permissions.data
+    ? team
+      ? !sameOverrides(permissions.data.overrides, TEAM_OVERRIDES)
+      : isAdjusted(permissions.data)
+    : false;
   return (
     <span className="operator-permissions__summary">
       {label}

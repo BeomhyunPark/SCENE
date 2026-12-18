@@ -34,6 +34,10 @@ export const queryKeys = {
   tasks: (eventId: string, page: number) => ["events", eventId, "tasks", page] as const,
   task: (eventId: string, taskId: string) => ["events", eventId, "tasks", taskId] as const,
   operators: (eventId: string) => ["events", eventId, "operators"] as const,
+  /** 팀 (#1273): the teams and the reader's own. */
+  teams: (eventId: string) => ["events", eventId, "teams"] as const,
+  /** One team's tasks, under allTasks so a task change reloads it. */
+  teamTasks: (eventId: string, teamId: string) => ["events", eventId, "tasks", "team", teamId] as const,
   invitations: (eventId: string) => ["events", eventId, "invitations"] as const,
   permissions: (eventId: string, userId: string) =>
     ["events", eventId, "operators", userId, "permissions"] as const,

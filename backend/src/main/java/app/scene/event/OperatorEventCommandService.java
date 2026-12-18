@@ -25,6 +25,7 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventWriteGuard;
 import app.scene.event.lifecycle.EventZone;
 import app.scene.event.lifecycle.OperatedEventRow;
+import app.scene.event.team.TeamScope;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
 import app.scene.space.notification.SpaceNotifications;
@@ -76,6 +77,8 @@ public class OperatorEventCommandService {
   private final EventFeatureRepository features;
   private final Clock clock;
 
+  private final TeamScope teams;
+
   public OperatorEventCommandService(
       OperatorAccess access,
       EventAccessGate gate,
@@ -89,7 +92,9 @@ public class OperatorEventCommandService {
       SpacePlans plans,
       DraftReturn draftReturn,
       EventFeatureRepository features,
-      Clock clock) {
+      Clock clock,
+      TeamScope teams) {
+    this.teams = teams;
     this.access = access;
     this.gate = gate;
     this.events = events;
@@ -193,7 +198,9 @@ public class OperatorEventCommandService {
     if (!mayRead(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
-    return storedDetail(eventId, "event disappeared after it was opened");
+    // 팀 (#1273): the screens of a team STAFF show their team's menus only.
+    return storedDetail(eventId, "event disappeared after it was opened")
+        .withMyTeam(teams.memberTeam(opened.location().spaceId(), eventId, actorId));
   }
 
   /**

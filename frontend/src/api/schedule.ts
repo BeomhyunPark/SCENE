@@ -56,6 +56,8 @@ export type ScheduleItem = {
   updatedByDisplayName: string | null;
   publishState: SchedulePublishState;
   outOfPeriod: boolean;
+  /** 팀 (#1273): the teams that see the item; absent for the 준비팀 only. */
+  teamIds?: string[];
 };
 
 export type ScheduleSlot = {
@@ -147,6 +149,11 @@ export function updateScheduleItem(
     method: "PATCH",
     body: { expectedVersion, ...rest, ...(audience ? { audience: [{ type: audience }] } : {}), ...options },
   }).then(parseWrite);
+}
+
+/** 팀 (#1273): the teams that see the item, 준비팀 only. An empty list keeps it to the 준비팀. */
+export function setScheduleItemTeams(eventId: string, itemId: string, teamIds: string[]): Promise<{ itemId: string; teamIds: string[] }> {
+  return apiRequest(`${base(eventId)}/items/${itemId}/teams`, { method: "PUT", body: { teamIds } });
 }
 
 export function deleteScheduleItem(eventId: string, itemId: string, expectedVersion: number, options: PublishOptions): Promise<ScheduleWriteResult> {
@@ -346,6 +353,9 @@ function parseItem(value: unknown): ScheduleItem | null {
     updatedByDisplayName: stringOrNull(value.updatedByDisplayName),
     publishState: value.publishState === "ADDED" || value.publishState === "CHANGED" ? value.publishState : "UNCHANGED",
     outOfPeriod: value.outOfPeriod === true,
+    ...(Array.isArray(value.teamIds) && value.teamIds.length > 0
+      ? { teamIds: value.teamIds.filter((one): one is string => typeof one === "string") }
+      : {}),
   };
 }
 

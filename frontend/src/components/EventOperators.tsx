@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
+import { enabledFeatures } from "../api/eventFeatures";
 import type { EventDetail } from "../api/events";
 import {
   createInvitation,
@@ -25,6 +26,7 @@ import {
 import { setEventName } from "../api/ownName";
 import { getMe } from "../api/session";
 import { listSpaceMembers } from "../api/spaceInvitations";
+import { createTeam, deleteTeam, listTeams, moveOperatorToTeam, renameTeam, type Team } from "../api/teams";
 import type { ItemPage } from "../api/types";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
@@ -78,6 +80,14 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
     refetchInterval: (updates?.pollAfterSeconds ?? FALLBACK_POLL_SECONDS) * 1000,
   });
   const archived = event.lifecycleStatus === "ARCHIVED";
+  // 팀 (#1273): on only after the OWNER turns it on. A team STAFF reads their own team only.
+  const teamsOn = enabledFeatures(event).has("teams");
+  const teams = useQuery({
+    queryKey: queryKeys.teams(eventId),
+    queryFn: ({ signal }) => listTeams(eventId, signal),
+    enabled: teamsOn,
+  });
+  const teamList = teamsOn ? (teams.data?.items ?? []) : [];
   const [adding, setAdding] = useState(false);
   // One status line under the operators: an added member or a row action that finished.
   const [done, setDone] = useState("");
@@ -126,6 +136,7 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
             <OperatorRows
               eventId={eventId}
               items={operators.data.items}
+              teams={teamList}
               manage={owner.isOwner}
               archived={archived}
               done={done}
@@ -136,14 +147,16 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
             />
           ) : null}
         </section>
+        {owner.isOwner && teamsOn ? <Teams eventId={eventId} teams={teamList} archived={archived} /> : null}
         {owner.isOwner ? (
-          <Invitations eventId={eventId} archived={archived} issued={issued} onIssued={setIssued} />
+          <Invitations eventId={eventId} teams={teamList} archived={archived} issued={issued} onIssued={setIssued} />
         ) : null}
         {adding ? (
           <AddOperatorDialog
             eventId={eventId}
             spaceId={event.spaceId}
             operators={operators.data?.items}
+            teams={teamList}
             onClose={() => setAdding(false)}
             onAdded={(message) => {
               setAdding(false);
@@ -168,7 +181,14 @@ type IssuedNotice = IssuedInvitation & { email: string };
 type ManageAction =
   | { kind: "role"; target: EventOperator; role: AddOperatorRole }
   | { kind: "remove"; target: EventOperator }
-  | { kind: "permissions"; target: EventOperator };
+  | { kind: "permissions"; target: EventOperator }
+  | { kind: "team"; target: EventOperator };
+
+/** "Staff · 방송팀" for a team STAFF, the role alone otherwise. */
+function roleText(role: string, teamId: string | null | undefined, teams: readonly Team[]): string {
+  const team = teamId ? teams.find((item) => item.teamId === teamId)?.name : undefined;
+  return team ? `${operatorRoleLabel(role)} · ${team}` : operatorRoleLabel(role);
+}
 
 /**
  * Operator rows. The event OWNER also gets a role change (MANAGER and STAFF) and a removal on every
@@ -181,6 +201,7 @@ type ManageAction =
 function OperatorRows({
   eventId,
   items,
+  teams,
   manage,
   archived,
   done,
@@ -188,6 +209,7 @@ function OperatorRows({
 }: {
   eventId: string;
   items: EventOperator[];
+  teams: readonly Team[];
   manage: boolean;
   archived: boolean;
   done: string;
@@ -261,7 +283,27 @@ function OperatorRows({
     },
     onError: (caught, target) => fail(caught, target, "remove"),
   });
-  const pending = change.isPending || remove.isPending;
+  const move = useMutation({
+    mutationFn: (input: { target: EventOperator; teamId: string | null }) =>
+      moveOperatorToTeam(eventId, input.target.userId, input.teamId),
+    onSuccess: (_, input) => {
+      refresh();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.teams(eventId) });
+      setAction(null);
+      setAlert("");
+      const name = teams.find((team) => team.teamId === input.teamId)?.name ?? "준비팀";
+      onDone(`${input.target.displayName}님을 ${withJosa(name, "으로/로")} 옮겼어요.`);
+    },
+    onError: (caught) => {
+      onDone("");
+      setAction(null);
+      if (isApiError(caught, "VALIDATION_FAILED")) setAlert("Staff만 팀에 넣을 수 있어요.");
+      else if (isApiError(caught, "FORBIDDEN")) setAlert("팀을 바꿀 권한이 없어요.");
+      else setAlert("팀을 바꾸지 못했어요. 다시 시도해 주세요.");
+      refresh();
+    },
+  });
+  const pending = change.isPending || remove.isPending || move.isPending;
 
   /** Each operator names themselves for this event; blank follows the organization name. */
   async function saveName(name: string) {
@@ -289,6 +331,9 @@ function OperatorRows({
               onSelect: () => setAction({ kind: "role", target: item, role: other }),
             },
           ]),
+      ...(!archived && item.role === "STAFF" && teams.length > 0
+        ? [{ label: "팀 바꾸기", onSelect: () => setAction({ kind: "team", target: item }) }]
+        : []),
       { label: "빼기", danger: true, onSelect: () => setAction({ kind: "remove", target: item }) },
     ];
   }
@@ -297,7 +342,7 @@ function OperatorRows({
     <>
       {/* One line per person with fixed columns, so role and menu line up on every row (#1111). */}
       <ul
-        className={`event-home__member-rows event-home__operator-rows${manage ? " event-home__operator-rows--manage" : ""}`}
+        className={`event-home__member-rows event-home__operator-rows${manage ? " event-home__operator-rows--manage" : ""}${teams.length > 0 ? " event-home__operator-rows--teams" : ""}`}
         aria-labelledby="operators-title"
       >
         {items.map((item) => (
@@ -312,8 +357,10 @@ function OperatorRows({
                 <LastActive at={item.lastActiveAt} />
               </span>
             </span>
-            {manage ? <PermissionSummary eventId={eventId} userId={item.userId} role={item.role} /> : null}
-            <span className="event-home__member-role">{operatorRoleLabel(item.role)}</span>
+            {manage ? (
+              <PermissionSummary eventId={eventId} userId={item.userId} role={item.role} team={Boolean(item.teamId)} />
+            ) : null}
+            <span className="event-home__member-role">{roleText(item.role, item.teamId, teams)}</span>
             {manage ? (
               item.role !== "OWNER" ? (
                 <RowMenu label={`${item.displayName} 메뉴`} disabled={pending} items={menuItems(item)} />
@@ -359,6 +406,17 @@ function OperatorRows({
             {withJosa(operatorRoleLabel(action.role), "은/는")} {ROLE_SUMMARY[action.role]}.
           </p>
         </ConfirmDialog>
+      ) : null}
+      {action?.kind === "team" ? (
+        <MoveTeamDialog
+          target={action.target}
+          teams={teams}
+          pending={move.isPending}
+          onClose={() => {
+            if (!move.isPending) setAction(null);
+          }}
+          onMove={(teamId) => move.mutate({ target: action.target, teamId })}
+        />
       ) : null}
       {action?.kind === "permissions" ? (
         <OperatorPermissionDialog
@@ -415,6 +473,7 @@ function AddOperatorDialog({
   eventId,
   spaceId,
   operators,
+  teams,
   onClose,
   onAdded,
   onInvited,
@@ -422,6 +481,7 @@ function AddOperatorDialog({
   eventId: string;
   spaceId: string;
   operators: EventOperator[] | undefined;
+  teams: readonly Team[];
   onClose: () => void;
   onAdded: (message: string) => void;
   onInvited: (result: IssuedNotice) => void;
@@ -436,6 +496,8 @@ function AddOperatorDialog({
   const [userId, setUserId] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<AddOperatorRole>("STAFF");
+  const [team, setTeam] = useState("");
+  const teamId = role === "STAFF" && teams.some((item) => item.teamId === team) ? team : null;
   const [alert, setAlert] = useState("");
   const [fieldError, setFieldError] = useState("");
   // Choosing 외부 협력자 초대 puts the cursor in the email field it reveals (#525).
@@ -449,7 +511,7 @@ function AddOperatorDialog({
   const selected = candidates.some((item) => item.userId === userId) ? userId : (candidates[0]?.userId ?? "");
 
   const add = useMutation({
-    mutationFn: (input: { userId: string; role: AddOperatorRole }) => addOperator(eventId, input),
+    mutationFn: (input: { userId: string; role: AddOperatorRole; teamId: string | null }) => addOperator(eventId, input),
     onSuccess: (added) => {
       queryClient.setQueryData<ItemPage<EventOperator>>(queryKeys.operators(eventId), (current) =>
         current && !current.items.some((item) => item.userId === added.userId)
@@ -461,6 +523,7 @@ function AddOperatorDialog({
           : current,
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.operators(eventId) });
+      if (added.teamId) void queryClient.invalidateQueries({ queryKey: queryKeys.teams(eventId) });
       onAdded(`${added.displayName}님을 ${operatorRoleLabel(added.role)} 역할로 추가했어요.`);
     },
     onError: (caught) => {
@@ -480,7 +543,7 @@ function AddOperatorDialog({
     },
   });
   const invite = useMutation({
-    mutationFn: (input: { email: string; role: InvitationRole }) => createInvitation(eventId, input),
+    mutationFn: (input: { email: string; role: InvitationRole; teamId: string | null }) => createInvitation(eventId, input),
     onSuccess: (result, input) => onInvited({ ...result, email: input.email.trim().toLowerCase() }),
     onError: (caught) => {
       if (isApiError(caught, "VALIDATION_FAILED")) {
@@ -501,7 +564,7 @@ function AddOperatorDialog({
     setAlert("");
     setFieldError("");
     if (way === "member") {
-      if (selected) add.mutate({ userId: selected, role });
+      if (selected) add.mutate({ userId: selected, role, teamId });
       return;
     }
     if (email.trim().length === 0) {
@@ -512,7 +575,7 @@ function AddOperatorDialog({
       setFieldError("이메일을 확인해 주세요.");
       return;
     }
-    invite.mutate({ email: email.trim(), role });
+    invite.mutate({ email: email.trim(), role, teamId });
   }
 
   const canSubmit = way === "email" || selected.length > 0;
@@ -630,6 +693,18 @@ function AddOperatorDialog({
               onChange={(value) => setRole(value === "MANAGER" ? "MANAGER" : "STAFF")}
             />
             <RoleSummary id="operator-add-role-summary" />
+            {role === "STAFF" && teams.length > 0 ? (
+              <>
+                <label htmlFor="operator-add-team">팀</label>
+                <Select
+                  id="operator-add-team"
+                  className="event-home__select"
+                  value={teamId ?? ""}
+                  options={[{ value: "", label: "준비팀" }, ...teams.map((item) => ({ value: item.teamId, label: item.name }))]}
+                  onChange={setTeam}
+                />
+              </>
+            ) : null}
           </>
         ) : null}
         {alert ? (
@@ -645,11 +720,13 @@ function AddOperatorDialog({
 /** Pending invitations with resend and revoke, and the notice for the invitation just sent. */
 function Invitations({
   eventId,
+  teams,
   archived,
   issued,
   onIssued,
 }: {
   eventId: string;
+  teams: readonly Team[];
   archived: boolean;
   issued: IssuedNotice | null;
   onIssued: (next: IssuedNotice | null) => void;
@@ -745,7 +822,7 @@ function Invitations({
                     {expired ? "만료됨" : `${formatSubmittedAt(item.expiresAt)}까지`}
                   </span>
                 </span>
-                <span className="event-home__member-role">{operatorRoleLabel(item.role)}</span>
+                <span className="event-home__member-role">{roleText(item.role, item.teamId, teams)}</span>
                 {archived ? null : (
                   <span className="event-home__member-actions">
                     <Button
@@ -814,5 +891,221 @@ function RoleSummary({ id }: { id: string }) {
     <p id={id} className="event-home__role-summary">
       {operatorRoleLabel("MANAGER")}: {ROLE_SUMMARY.MANAGER} · {operatorRoleLabel("STAFF")}: {ROLE_SUMMARY.STAFF}
     </p>
+  );
+}
+
+/** The STAFF's team: 준비팀 or one of the event's teams (#1273). */
+function MoveTeamDialog({
+  target,
+  teams,
+  pending,
+  onClose,
+  onMove,
+}: {
+  target: EventOperator;
+  teams: readonly Team[];
+  pending: boolean;
+  onClose: () => void;
+  onMove: (teamId: string | null) => void;
+}) {
+  const [team, setTeam] = useState(target.teamId ?? "");
+  return (
+    <ConfirmDialog
+      title={`${target.displayName}님 팀`}
+      onClose={onClose}
+      dismiss="돌아가기"
+      dismissDisabled={pending}
+      actions={
+        <DialogAction
+          variant="primary"
+          loading={pending}
+          disabled={pending || team === (target.teamId ?? "")}
+          onClick={() => onMove(team === "" ? null : team)}
+        >
+          팀 바꾸기
+        </DialogAction>
+      }
+    >
+      <label htmlFor="operator-move-team">
+        팀
+      </label>
+      <Select
+        id="operator-move-team"
+        className="event-home__select"
+        value={team}
+        options={[{ value: "", label: "준비팀" }, ...teams.map((item) => ({ value: item.teamId, label: item.name }))]}
+        onChange={setTeam}
+      />
+    </ConfirmDialog>
+  );
+}
+
+type TeamEdit = { teamId: string | null; name: string };
+
+/** The event OWNER's teams (#1273): add, rename, and delete a team nobody is in. */
+function Teams({ eventId, teams, archived }: { eventId: string; teams: readonly Team[]; archived: boolean }) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState<TeamEdit | null>(null);
+  const [removing, setRemoving] = useState<Team | null>(null);
+  const [fieldError, setFieldError] = useState("");
+  const [alert, setAlert] = useState("");
+
+  function refresh() {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.teams(eventId) });
+  }
+
+  const save = useMutation({
+    mutationFn: (input: TeamEdit) =>
+      input.teamId ? renameTeam(eventId, input.teamId, input.name.trim()) : createTeam(eventId, input.name.trim()),
+    onSuccess: () => {
+      refresh();
+      setEditing(null);
+      setAlert("");
+    },
+    onError: (caught) => {
+      if (isApiError(caught, "CONFLICT")) setFieldError("이미 있는 팀 이름이에요.");
+      else if (isApiError(caught, "VALIDATION_FAILED")) setFieldError("팀 이름을 확인해 주세요.");
+      else if (isApiError(caught, "EVENT_ARCHIVED")) setFieldError("보관한 행사에서는 팀을 바꿀 수 없어요.");
+      else setFieldError("저장하지 못했어요. 다시 시도해 주세요.");
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (team: Team) => deleteTeam(eventId, team.teamId),
+    onSuccess: () => {
+      refresh();
+      // The team's tasks are 준비팀 tasks now.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allTasks(eventId) });
+      setRemoving(null);
+      setAlert("");
+    },
+    onError: (caught) => {
+      setRemoving(null);
+      if (isApiError(caught, "CONFLICT")) setAlert("팀에 사람이 있어서 지울 수 없어요.");
+      else setAlert("지우지 못했어요. 다시 시도해 주세요.");
+      refresh();
+    },
+  });
+
+  function open(next: TeamEdit) {
+    setFieldError("");
+    setAlert("");
+    setEditing(next);
+  }
+
+  return (
+    <section className="event-home__applicants" aria-labelledby="teams-title">
+      <div className="event-home__applicants-head">
+        <h2 id="teams-title">팀</h2>
+        {teams.length > 0 ? <span className="event-home__count">{teams.length}개</span> : null}
+        {archived ? null : (
+          <Button
+            type="button"
+            variant="secondary"
+            size={40}
+            className="event-home__head-action"
+            onClick={() => open({ teamId: null, name: "" })}
+          >
+            <PlusIcon />
+            팀 추가
+          </Button>
+        )}
+      </div>
+      {alert ? (
+        <p className="event-home__error" role="alert">
+          {alert}
+        </p>
+      ) : null}
+      {teams.length === 0 ? <p>아직 팀이 없어요.</p> : null}
+      {teams.length > 0 ? (
+        <ul className="event-home__member-rows event-home__operator-rows event-home__team-rows" aria-labelledby="teams-title">
+          {teams.map((team) => (
+            <li key={team.teamId} className="event-home__member">
+              <span className="event-home__member-main">
+                <span className="event-home__applicant-name">{team.name}</span>
+              </span>
+              <span className="event-home__member-role">{team.members}명</span>
+              {archived ? null : (
+                <RowMenu
+                  label={`${team.name} 메뉴`}
+                  disabled={save.isPending || remove.isPending}
+                  items={[
+                    { label: "이름 바꾸기", onSelect: () => open({ teamId: team.teamId, name: team.name }) },
+                    ...(team.members === 0
+                      ? [{ label: "지우기", danger: true, onSelect: () => setRemoving(team) }]
+                      : []),
+                  ]}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {editing ? (
+        <ConfirmDialog
+          title={editing.teamId ? "팀 이름 바꾸기" : "팀 추가"}
+          onClose={() => {
+            if (!save.isPending) setEditing(null);
+          }}
+          dismiss="돌아가기"
+          dismissDisabled={save.isPending}
+          actions={
+            <DialogAction
+              type="submit"
+              form="team-edit-form"
+              variant="primary"
+              loading={save.isPending}
+              disabled={save.isPending || editing.name.trim().length === 0}
+            >
+              {editing.teamId ? "저장" : "추가"}
+            </DialogAction>
+          }
+        >
+          <form
+            id="team-edit-form"
+            className="event-home__invite"
+            noValidate
+            onSubmit={(form) => {
+              form.preventDefault();
+              setFieldError("");
+              if (editing.name.trim().length > 0) save.mutate(editing);
+            }}
+          >
+            <label htmlFor="team-edit-name">팀 이름</label>
+            <input
+              id="team-edit-name"
+              className="event-home__address"
+              autoFocus
+              maxLength={30}
+              value={editing.name}
+              aria-invalid={fieldError ? true : undefined}
+              aria-describedby={fieldError ? "team-edit-name-error" : undefined}
+              onChange={(change) => setEditing({ ...editing, name: change.target.value })}
+            />
+            {fieldError ? (
+              <p id="team-edit-name-error" className="event-home__error">
+                {fieldError}
+              </p>
+            ) : null}
+          </form>
+        </ConfirmDialog>
+      ) : null}
+      {removing ? (
+        <ConfirmDialog
+          title={`${withJosa(removing.name, "을/를")} 지울까요?`}
+          onClose={() => {
+            if (!remove.isPending) setRemoving(null);
+          }}
+          dismiss="돌아가기"
+          dismissDisabled={remove.isPending}
+          actions={
+            <DialogAction variant="danger" loading={remove.isPending} onClick={() => remove.mutate(removing)}>
+              지우기
+            </DialogAction>
+          }
+        >
+          <p>팀 업무는 준비팀 업무가 돼요.</p>
+        </ConfirmDialog>
+      ) : null}
+    </section>
   );
 }

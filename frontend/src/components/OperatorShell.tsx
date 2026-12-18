@@ -90,7 +90,8 @@ export function OperatorShell({
   const { pathname } = useLocation();
   const offFeature = eventHref && features ? featureOfPath(eventHref, pathname) : null;
   const showOff = offFeature !== null && features !== undefined && !features.has(offFeature);
-  const menu = { eventName, eventHref, spaceName, notificationsBadge, orgNotifications, features };
+  const teamOnly = Boolean(eventId && eventQuery.data?.myTeamId);
+  const menu = { eventName, eventHref, spaceName, notificationsBadge, orgNotifications, features, teamOnly };
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const boot = useBootEntrance();
   const drawerId = useId();

@@ -5,7 +5,8 @@ import { eventById, eventZoneOf } from "./operatorStore";
 import { wallTimeToIso } from "../components/eventTimeZone";
 import { bumpFeed } from "./participantFeedStore";
 import { notifyParticipants } from "./participantNotificationStore";
-import { permissionsFor } from "./taskStore";
+import { permissionsFor, teamOfOperator } from "./taskStore";
+import { teamExists } from "./teamStore";
 
 /**
  * Shaped like the schedule server (#435, api.md "일정표", DEC-081 and its Follow-up): a working copy of
@@ -45,10 +46,13 @@ const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 let boards = new Map<string, Board>();
 /** Slots whose item the operator deleted or unlinked (DEC-090 §4). */
 let dismissed = new Map<string, Set<string>>();
+/** 팀 (#1273): the teams that see an item, by item id. No entry is the 준비팀 only. */
+let itemTeams = new Map<string, string[]>();
 
 export function resetScheduleStore(): void {
   boards = new Map();
   dismissed = new Map();
+  itemTeams = new Map();
 }
 
 function dismissedOf(eventId: string): Set<string> {
@@ -253,6 +257,7 @@ function operatorItem(eventId: string, board: Board, item: Item) {
     publishState: !published ? "ADDED" : sameContent(published, item) ? "UNCHANGED" : "CHANGED",
     outOfPeriod: outOfPeriod(eventId, item.day),
     autoFilled: item.autoFilled === true,
+    ...(itemTeams.get(item.itemId)?.length ? { teamIds: itemTeams.get(item.itemId) } : {}),
   };
 }
 
@@ -261,6 +266,40 @@ export function readScheduleBoard(eventId: string, actorId: string) {
   if (gate) return gate as ScheduleFailure;
   const event = eventById(eventId)!;
   const board = boardOf(eventId);
+  const team = teamOfOperator(eventId, actorId);
+  if (team) {
+    // 팀 (#1273): the items shared with the team, with their title, time and place only.
+    return {
+      eventStatus: event.lifecycleStatus,
+      boardVersion: board.version,
+      startDate: event.startDate ?? null,
+      endDate: event.endDate ?? null,
+      timeZone: eventZoneOf(eventId),
+      days: daysOf(eventId),
+      items: ordered(board.items)
+        .filter((item) => (itemTeams.get(item.itemId) ?? []).includes(team) && !outOfPeriod(eventId, item.day))
+        .map((item) => ({
+          ...operatorItem(eventId, board, item),
+          description: null,
+          audience: [{ type: "ALL" }],
+          leadersOnly: false,
+          slotId: null,
+          updatedAt: null,
+          updatedByDisplayName: null,
+          publishState: "UNCHANGED",
+          autoFilled: false,
+          teamIds: [team],
+        })),
+      publication: {
+        lastPublishedAt: null,
+        lastPublishedByDisplayName: null,
+        lastPublishedBoardVersion: null,
+        hasUnpublishedChanges: false,
+        pendingChanges: { added: 0, changed: 0, removed: 0 },
+      },
+      slots: [],
+    };
+  }
   const latest = board.publications.at(-1);
   const diff = pending(board);
   const slots = boardSlotsOf(eventId);
@@ -351,6 +390,22 @@ export function readParticipantSchedule(eventId: string, participantId: string, 
 }
 
 // ---- writes ----
+
+/** PUT …/schedule/items/{itemId}/teams (#1273): the 준비팀 shares an item with teams. */
+export function setScheduleItemTeams(eventId: string, itemId: string, actorId: string, body: unknown) {
+  const gate = writeGate(eventId, actorId) ?? stateGate(eventId);
+  if (gate) return gate;
+  if (teamOfOperator(eventId, actorId)) return { status: 403, code: "FORBIDDEN" } as ScheduleFailure;
+  if (!boardOf(eventId).items.some((item) => item.itemId === itemId)) return { status: 404, code: "RESOURCE_NOT_FOUND" } as ScheduleFailure;
+  const raw = typeof body === "object" && body !== null ? (body as { teamIds?: unknown }).teamIds : undefined;
+  if (!Array.isArray(raw) || raw.some((one) => typeof one !== "string" || !teamExists(eventId, one))) {
+    return { status: 400, code: "VALIDATION_FAILED", errors: [{ field: "teamIds" }] } as ScheduleFailure;
+  }
+  const teamIds = [...new Set(raw as string[])];
+  if (teamIds.length > 0) itemTeams.set(itemId, teamIds);
+  else itemTeams.delete(itemId);
+  return { status: 200, body: { itemId, teamIds } };
+}
 
 type PublishFlags = { publish: boolean; confirmOtherChanges: boolean; notify: boolean };
 

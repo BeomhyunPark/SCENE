@@ -6,6 +6,7 @@ import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
 import app.scene.event.lifecycle.OperatorActor;
+import app.scene.event.team.TeamScope;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
 import java.time.Clock;
@@ -37,6 +38,7 @@ public class TaskProgressService {
   private final AuditLogRepository auditLogs;
   private final JsonMapper json;
   private final Clock clock;
+  private final TeamScope teams;
 
   public TaskProgressService(
       TaskRepository tasks,
@@ -45,7 +47,9 @@ public class TaskProgressService {
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
       JsonMapper json,
-      Clock clock) {
+      Clock clock,
+      TeamScope teams) {
+    this.teams = teams;
     this.tasks = tasks;
     this.items = items;
     this.eventUsers = eventUsers;
@@ -349,6 +353,8 @@ public class TaskProgressService {
     if (role.isEmpty()) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
+    // 팀 (#1273): a team STAFF cannot tell another team's or the 준비팀's task exists.
+    teams.requireSees(spaceId, eventId, task.id(), actor.userId());
     boolean assignee = tasks.isAssignee(spaceId, eventId, task.id(), actor.userId());
     boolean taskWrite =
         PermissionEvaluator.allows(

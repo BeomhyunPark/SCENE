@@ -7,6 +7,7 @@ import app.scene.common.permission.PermissionEvaluator;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
 import app.scene.event.lifecycle.OperatorActor;
+import app.scene.event.team.TeamScope;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
 import java.time.LocalDate;
@@ -47,6 +48,7 @@ public class TaskCommandService {
   private final EventUserRepository eventUsers;
   private final EventUserPermissionRepository permissions;
   private final TaskAssignNotices notices;
+  private final TeamScope teams;
 
   public TaskCommandService(
       EventRepository events,
@@ -54,7 +56,9 @@ public class TaskCommandService {
       TaskChecklistItemRepository items,
       EventUserRepository eventUsers,
       EventUserPermissionRepository permissions,
-      TaskAssignNotices notices) {
+      TaskAssignNotices notices,
+      TeamScope teams) {
+    this.teams = teams;
     this.events = events;
     this.tasks = tasks;
     this.items = items;
@@ -77,6 +81,7 @@ public class TaskCommandService {
       String description,
       boolean starred,
       List<String> checklist,
+      UUID teamId,
       OperatorActor actor) {
     EventRow event = events.getForUpdate(spaceId, eventId);
     requireTaskWrite(spaceId, eventId, actor);
@@ -87,6 +92,7 @@ public class TaskCommandService {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", SECONDARIES));
     }
     requireAssignees(spaceId, eventId, primary, secondaries);
+    requireTeamAssignees(spaceId, eventId, teamId, primary, secondaries);
     requireSchedule(startDate, startTime, dueDate, dueTime);
     UUID id = UUID.randomUUID();
     if (tasks.insert(
@@ -102,6 +108,9 @@ public class TaskCommandService {
             starred)
         != 1) {
       throw new IllegalStateException("task insert did not write a row");
+    }
+    if (teamId != null) {
+      teams.setTaskTeam(spaceId, eventId, id, teamId);
     }
     tasks.replaceAssignees(spaceId, eventId, id, primary, secondaries);
     items.insertAll(spaceId, eventId, id, checklist);
@@ -119,6 +128,22 @@ public class TaskCommandService {
    */
   @Transactional
   public void patch(UUID spaceId, UUID eventId, UUID taskId, TaskPatch patch, OperatorActor actor) {
+    patch(spaceId, eventId, taskId, patch, false, null, actor);
+  }
+
+  /**
+   * 팀 (#1273): with {@code teamSent}, the task moves to {@code teamId} (null: the 준비팀). Its
+   * assignees must be in that team; a move without assignees in the patch keeps only those who are.
+   */
+  @Transactional
+  public void patch(
+      UUID spaceId,
+      UUID eventId,
+      UUID taskId,
+      TaskPatch patch,
+      boolean teamSent,
+      UUID teamId,
+      OperatorActor actor) {
     EventRow event = events.getForUpdate(spaceId, eventId);
     requireTaskWrite(spaceId, eventId, actor);
     requireWritable(event);
@@ -150,11 +175,30 @@ public class TaskCommandService {
       nextSecondaries = List.of();
     }
     nextSecondaries = secondaries(nextPrimary, nextSecondaries);
+    UUID currentTeam = teams.taskTeam(spaceId, eventId, taskId);
+    UUID nextTeam = teamSent ? teamId : currentTeam;
+    boolean teamChanged = !Objects.equals(currentTeam, nextTeam);
+    if (teamChanged && !assigneesSent) {
+      // Whoever is not in the new team leaves the task; a secondary left alone becomes nobody's.
+      if (nextPrimary != null && !teams.sameTeam(spaceId, eventId, nextPrimary, nextTeam)) {
+        nextPrimary = null;
+      }
+      List<UUID> kept = new ArrayList<>();
+      for (UUID userId : nextSecondaries) {
+        if (nextPrimary != null && teams.sameTeam(spaceId, eventId, userId, nextTeam)) {
+          kept.add(userId);
+        }
+      }
+      nextSecondaries = kept;
+    }
     if (assigneesSent && nextPrimary == null && !nextSecondaries.isEmpty()) {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", SECONDARIES));
     }
+    if (assigneesSent || teamChanged) {
+      requireTeamAssignees(spaceId, eventId, nextTeam, nextPrimary, nextSecondaries);
+    }
     boolean assigneeChanged =
-        assigneesSent
+        (assigneesSent || teamChanged)
             && (!Objects.equals(nextPrimary, currentPrimary)
                 || !new HashSet<>(nextSecondaries).equals(new HashSet<>(currentSecondaries)));
     String nextStatus = task.status();
@@ -184,6 +228,7 @@ public class TaskCommandService {
     boolean starChanged = nextStarred != task.starred();
     if (!titleChanged
         && !assigneeChanged
+        && !teamChanged
         && !statusChanged
         && !datesChanged
         && !descriptionChanged
@@ -194,7 +239,7 @@ public class TaskCommandService {
     if (CANCELLED.equals(task.status())) {
       throw new SceneException(ErrorCode.INVALID_TASK_STATE, Map.of("reason", "TASK_CANCELLED"));
     }
-    int versionDelta = assigneeChanged || statusChanged ? 1 : 0;
+    int versionDelta = assigneeChanged || statusChanged || teamChanged ? 1 : 0;
     if (tasks.updateFields(
             spaceId,
             eventId,
@@ -210,6 +255,9 @@ public class TaskCommandService {
             versionDelta)
         != 1) {
       throw new IllegalStateException("task disappeared after it was locked");
+    }
+    if (teamChanged) {
+      teams.setTaskTeam(spaceId, eventId, taskId, nextTeam);
     }
     if (assigneeChanged) {
       tasks.replaceAssignees(spaceId, eventId, taskId, nextPrimary, nextSecondaries);
@@ -272,6 +320,19 @@ public class TaskCommandService {
     for (Map.Entry<UUID, String> one : fields.entrySet()) {
       if (eventUsers.findRoleForUpdate(spaceId, eventId, one.getKey()).isEmpty()) {
         throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", one.getValue()));
+      }
+    }
+  }
+
+  /** 팀 (#1273): a task's assignees are operators of its team, the 준비팀 for a 준비팀 task. */
+  private void requireTeamAssignees(
+      UUID spaceId, UUID eventId, UUID teamId, UUID primary, List<UUID> secondaries) {
+    if (primary != null && !teams.sameTeam(spaceId, eventId, primary, teamId)) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", PRIMARY));
+    }
+    for (UUID userId : secondaries) {
+      if (!teams.sameTeam(spaceId, eventId, userId, teamId)) {
+        throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", SECONDARIES));
       }
     }
   }

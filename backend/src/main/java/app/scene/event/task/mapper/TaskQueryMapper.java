@@ -5,7 +5,6 @@ import app.scene.event.task.TaskAssigneeRow;
 import app.scene.event.task.TaskListRow;
 import app.scene.event.task.TaskRow;
 import app.scene.event.task.param.OpenTaskQuery;
-import app.scene.event.task.param.TaskEventKey;
 import app.scene.event.task.param.TaskKey;
 import app.scene.event.task.param.TaskListQuery;
 import java.time.LocalDate;
@@ -24,12 +23,14 @@ public interface TaskQueryMapper {
 
   int countOpen(OpenTaskQuery query);
 
-  long countByEvent(TaskEventKey key);
+  long countByTeam(
+      @Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId, @Param("teamId") UUID teamId);
 
   DueTaskCounts countDue(
       @Param("spaceId") UUID spaceId,
       @Param("eventId") UUID eventId,
       @Param("userId") UUID userId,
+      @Param("teamId") UUID teamId,
       @Param("withUnassigned") boolean withUnassigned,
       @Param("today") LocalDate today,
       @Param("until") LocalDate until,

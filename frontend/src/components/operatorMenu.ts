@@ -83,6 +83,11 @@ export type OperatorMenu = {
    * skeleton (홈·참가 현황·일정표·공지·운영자·설정, with 알림·기록) always shows. Absent means all on.
    */
   features?: ReadonlySet<EventFeature>;
+  /**
+   * 팀 (#1273): the reader is in a team, so the event shows 홈·알림, the team's 준비 업무, 일정표, 공지
+   * and 운영 멤버 (their team), and nothing of the 준비팀's preparation.
+   */
+  teamOnly?: boolean;
 };
 
 /** Stable keys let the phone bottom bar (#368) pick its shortcuts out of the same menu. */
@@ -154,6 +159,19 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
       ],
     },
   ];
+  if (eventHref && menu.teamOnly) {
+    const on = (feature: EventFeature) => (menu.features ? menu.features.has(feature) : onByDefault(feature));
+    sections.push({
+      label: "행사 운영",
+      items: [
+        ...(on("tasks") ? [item("tasks", "준비 업무", clipboard, `${eventHref}/tasks`)] : []),
+        item("schedule", "일정표", calendar, `${eventHref}/schedule`),
+        item("notices", "공지", megaphone, `${eventHref}/notices`),
+        item("operators", "운영 멤버", userGear, `${eventHref}/operators`),
+      ],
+    });
+    return withoutPending(sections);
+  }
   if (eventHref) {
     // 뼈대 6메뉴 (#1005): every event has 참가 현황·일정표·공지·운영자 (with 홈 and 설정); the rest show
     // only when that feature is on, in the order they had before so a fully on event looks the same.
@@ -206,6 +224,8 @@ export function bottomNavItems(menu: OperatorMenu, pathname: string): MenuItem[]
       return found ? [found] : [];
     });
   if (!menu.eventName) return pick(["events", "notifications", "organization"]);
+  // 팀 (#1273): a team's bar is its own work.
+  if (menu.teamOnly) return pick(["event", "tasks", "schedule", "notifications"]);
   // 현장 운영 off (#1005): 일정표 takes its place, so the bar keeps four shortcuts.
   const second = all.some((item) => item.key === "field") ? "field" : "schedule";
   return pick(["event", second, "participants", "notifications"]);

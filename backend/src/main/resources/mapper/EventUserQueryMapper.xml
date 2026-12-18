@@ -50,7 +50,8 @@
   </select>
 
   <select id="findOperator" resultType="app.scene.space.ListedEventOperator">
-    SELECT eu.user_id, member_name(u.id, #{eventId}) AS display_name, eu.role, u.last_active_at
+    SELECT eu.user_id, member_name(u.id, #{eventId}) AS display_name, eu.role, u.last_active_at,
+           CASE WHEN eu.role = 'STAFF' THEN eu.team_id END AS team_id
     FROM event_users eu
     JOIN users u ON u.id = eu.user_id
     WHERE eu.space_id = #{spaceId} AND eu.event_id = #{eventId} AND eu.user_id = #{userId}
@@ -62,11 +63,20 @@
     WHERE space_id = #{spaceId} AND event_id = #{eventId}
   </select>
 
+  <select id="countTeamOperators" resultType="long">
+    SELECT count(*)
+    FROM event_users
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND team_id = #{teamId}
+      AND role = 'STAFF'
+  </select>
+
   <select id="findOperators" resultType="app.scene.space.ListedEventOperator">
-    SELECT eu.user_id, member_name(u.id, #{eventId}) AS display_name, eu.role, u.last_active_at
+    SELECT eu.user_id, member_name(u.id, #{eventId}) AS display_name, eu.role, u.last_active_at,
+           CASE WHEN eu.role = 'STAFF' THEN eu.team_id END AS team_id
     FROM event_users eu
     JOIN users u ON u.id = eu.user_id
     WHERE eu.space_id = #{spaceId} AND eu.event_id = #{eventId}
+      <if test="teamId != null">AND eu.team_id = #{teamId} AND eu.role = 'STAFF'</if>
     <include refid="app.scene.common.mybatis.CommonMapper.orderByAndPage"/>
   </select>
 

@@ -12,6 +12,7 @@ import app.scene.space.param.OperatorAuthorityQuery;
 import java.util.List;
 import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface EventUserQueryMapper {
@@ -29,6 +30,9 @@ public interface EventUserQueryMapper {
   ListedEventOperator findOperator(EventOperatorKey key);
 
   long countOperators(EventScope scope);
+
+  long countTeamOperators(
+      @Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId, @Param("teamId") UUID teamId);
 
   List<ListedEventOperator> findOperators(EventOperatorListQuery query);
 

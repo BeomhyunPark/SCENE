@@ -9,7 +9,8 @@
 
   <update id="updateRole">
     UPDATE event_users
-    SET role = #{role}
+    -- 팀 (#1273): only a STAFF is in a team, so any other role leaves it.
+    SET role = #{role}, team_id = CASE WHEN #{role} = 'STAFF' THEN team_id END
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
   </update>
 
