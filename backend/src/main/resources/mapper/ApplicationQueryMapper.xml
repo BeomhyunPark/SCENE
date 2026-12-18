@@ -75,4 +75,29 @@
     WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId} AND app.status = 'SUBMITTED'
   </select>
 
+  <!-- 기록의 "신청 수정" 줄 (#1279): the questions a revision changed (applications.changes, in its
+       order) with the answer of that revision and of the one before it. Values are not stored with
+       the change (DEC-078 §4). A question deleted since keeps its label and null field columns. -->
+  <select id="findRevisionValues" resultType="app.scene.event.application.RevisionValueRow">
+    SELECT a.id AS application_id, c.elem->>'label' AS label, f.system_key, f.answer_type,
+           f.config::text AS config, b.value::text AS before_value, n.value::text AS after_value
+    FROM applications a
+    CROSS JOIN LATERAL jsonb_array_elements(
+      CASE WHEN jsonb_typeof(a.changes) = 'array' THEN a.changes ELSE '[]'::jsonb END)
+      WITH ORDINALITY AS c(elem, ord)
+    LEFT JOIN fields f
+      ON f.space_id = a.space_id AND f.event_id = a.event_id
+     AND f.id::text = c.elem->>'fieldId'
+    LEFT JOIN answers b
+      ON b.space_id = a.space_id AND b.event_id = a.event_id
+     AND b.application_id = a.previous_application_id AND b.field_id = f.id
+    LEFT JOIN answers n
+      ON n.space_id = a.space_id AND n.event_id = a.event_id
+     AND n.application_id = a.id AND n.field_id = f.id
+    WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId}
+      AND a.revision &gt; 1
+      AND a.id IN
+      <foreach collection="applicationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY a.id, c.ord
+  </select>
 </mapper>

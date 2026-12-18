@@ -5408,7 +5408,8 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
       "from": null,
       "to": null,
       "notice": null,
-      "changedFields": []
+      "changedFields": [],
+      "changes": []
     }
   ],
   "nextCursor": "MjAyNy0wMS0yMlQwNTowNTowMC4xMjM0NTZaXzFiMmM…"
@@ -5428,7 +5429,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 | | `NOTICE_PUBLISHED`, `NOTICE_UPDATED`, `NOTICE_ARCHIVED`, `NOTICE_UNARCHIVED` | `audit_logs` | `notice`(`noticeId`, 지금 `title`; 지운 초안이면 `title: null`) |
 | | `EVENT_RETURNED_TO_DRAFT`(준비 중으로 돌아감, DEC-111) | `audit_logs` | — |
 | | `EVENT_DATES_SHIFTED` | `audit_logs` | `changedFields`(옮기기 전·뒤 기간 `YYYY-MM-DD~YYYY-MM-DD` 두 개, #916) |
-| `APPLICATION` | `APPLICATION_REVISED` | `applications` revision 2 이상 | `participant`, `changedFields`(바뀐 질문 제목, 저장 당시 제목) |
+| `APPLICATION` | `APPLICATION_REVISED` | `applications` revision 2 이상 | `participant`, `changedFields`(바뀐 질문 제목, 저장 당시 제목), `changes`(아래) |
 | | `PARTICIPANT_ADDED` | `applications` revision 1 `OPERATOR` | `participant` |
 | | `APPLICATION_WITHDRAWN`, `APPLICATION_RESTORED` | `application_status_logs` | `participant` |
 | | `FEE_CONFIRMED`, `FEE_UNCONFIRMED`(입금 확인·취소, DEC-132) | `audit_logs` | `participant`. 읽는 사람에게 `FINANCE_READ`가 있을 때만 |
@@ -5436,7 +5437,8 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 - `actor.type`은 `OPERATOR`(운영자, `name`은 표시 이름) 또는 `PARTICIPANT`(참가자 본인, `name`은 그 참가자 이름)다.
 - `participant.applicationId`는 그 참가자의 **지금** 신청(가장 높은 revision)이라 줄을 누르면 지금 신청 상세가 열린다. 이름도 지금 이름이다.
 - 조·방 이름은 지금 이름이고, 지운 조·방은 `null`이다.
-- 담지 않는 것: 전화, 답 값, 취소 사유, 운영 메모. 취소에 딸려 조·방에서 빠지는 줄(`WITHDRAWN`), 참가자 본인의 처음 신청, 같은 사실이 전용 기록에도 있는 `audit_logs`(`CHECKIN_*`, `APPLICATION_REVISED_BY_OPERATOR`, `PARTICIPANT_ADDED`, `APPLICATION_WITHDRAWN`·`RESTORED`)는 담지 않는다.
+- `changes`([#1279](https://github.com/BeomhyunPark/SCENE/issues/1279), DEC-094 Follow-up 2026-12-18): 모든 줄에 있는 배열이고 `APPLICATION_REVISED`에서만 채운다. 읽는 사람에게 유효한 `PARTICIPANT_READ`가 있을 때 바뀐 질문마다 `{ "label", "from", "to" }`를 `changedFields`와 같은 순서로 준다. `from`·`to`는 그 revision과 바로 앞 revision의 답을 운영자가 읽는 글로 바꾼 값이다(CSV와 같은 규칙, `AnswerText`). 답이 없던 쪽은 `""`다. 전화 질문은 `from`·`to`가 둘 다 `null`이다. `PARTICIPANT_READ`가 없으면 `[]`이고 `changedFields`는 그대로다. 값은 따로 저장하지 않고 두 revision의 답에서 읽는다(DEC-078 §4).
+- 담지 않는 것: 전화, 신청 수정 밖의 답 값, 취소 사유, 운영 메모. 취소에 딸려 조·방에서 빠지는 줄(`WITHDRAWN`), 참가자 본인의 처음 신청, 같은 사실이 전용 기록에도 있는 `audit_logs`(`CHECKIN_*`, `APPLICATION_REVISED_BY_OPERATOR`, `PARTICIPANT_ADDED`, `APPLICATION_WITHDRAWN`·`RESTORED`)는 담지 않는다.
 - 읽기 비용: 출처마다 (행사, 시각, id) 인덱스(V31)로 `limit + 1`줄까지만 읽고 합친 뒤 자른다.
 
 ## 응답에 안 나오는 기록

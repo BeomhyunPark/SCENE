@@ -19,6 +19,7 @@ type Line = {
   to: string | null;
   notice: { noticeId: string; title: string | null } | null;
   changedFields: string[];
+  changes?: { label: string; from: string | null; to: string | null }[];
 };
 
 const OWNER = localUsers[0].displayName;
@@ -33,11 +34,11 @@ function demo(now: number): Line[] {
   const rows: Omit<Line, "entryId" | "occurredAt">[] = [
     { kind: "GROUP_MOVED", category: "GROUP", actor: { type: "OPERATOR", name: MANAGER }, participant: person(2, "박서준"), from: "1조", to: "3조", notice: null, changedFields: [] },
     { kind: "SCHEDULE_PUBLISHED", category: "PUBLICATION", actor: { type: "OPERATOR", name: OWNER }, participant: null, from: null, to: null, notice: null, changedFields: [] },
-    { kind: "APPLICATION_REVISED", category: "APPLICATION", actor: { type: "PARTICIPANT", name: "이수아" }, participant: person(3, "이수아"), from: null, to: null, notice: null, changedFields: ["이동 수단", "식사"] },
+    { kind: "APPLICATION_REVISED", category: "APPLICATION", actor: { type: "PARTICIPANT", name: "이수아" }, participant: person(3, "이수아"), from: null, to: null, notice: null, changedFields: ["이동 수단", "식사"], changes: [{ label: "이동 수단", from: "교회 버스", to: "자차" }, { label: "식사", from: "", to: "금 저녁, 토 아침" }] },
     { kind: "ROOM_MOVED", category: "ROOM", actor: { type: "OPERATOR", name: MANAGER }, participant: person(6, "최예린"), from: "201호", to: "203호", notice: null, changedFields: [] },
     { kind: "NOTICE_PUBLISHED", category: "PUBLICATION", actor: { type: "OPERATOR", name: OWNER }, participant: null, from: null, to: null, notice: { noticeId: "00000000-0000-4000-8000-000000000701", title: "첫날 버스 시간 안내" }, changedFields: [] },
     { kind: "GROUP_LEADER_SET", category: "GROUP", actor: { type: "OPERATOR", name: MANAGER }, participant: person(0, "김하늘"), from: null, to: "1조", notice: null, changedFields: [] },
-    { kind: "APPLICATION_REVISED", category: "APPLICATION", actor: { type: "OPERATOR", name: OWNER }, participant: person(7, "한지우"), from: null, to: null, notice: null, changedFields: ["숙박"] },
+    { kind: "APPLICATION_REVISED", category: "APPLICATION", actor: { type: "OPERATOR", name: OWNER }, participant: person(7, "한지우"), from: null, to: null, notice: null, changedFields: ["숙박"], changes: [{ label: "숙박", from: "2박", to: "1박" }] },
     { kind: "GROUPS_PUBLISHED", category: "PUBLICATION", actor: { type: "OPERATOR", name: OWNER }, participant: null, from: null, to: null, notice: null, changedFields: [] },
     { kind: "APPLICATION_WITHDRAWN", category: "APPLICATION", actor: { type: "OPERATOR", name: OWNER }, participant: person(5, "정민호"), from: null, to: null, notice: null, changedFields: [] },
     { kind: "GROUP_MOVED", category: "GROUP", actor: { type: "OPERATOR", name: MANAGER }, participant: person(1, "김하람"), from: null, to: "2조", notice: null, changedFields: [] },

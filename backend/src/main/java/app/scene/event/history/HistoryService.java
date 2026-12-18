@@ -4,12 +4,14 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
+import app.scene.event.application.RevisionValues;
 import app.scene.event.history.mapper.HistoryQueryMapper;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.space.EventUserPermissionRepository;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,7 +23,8 @@ import tools.jackson.databind.json.JsonMapper;
  * AUDIT_LOG_READ} (OWNER and MANAGER by default, not STAFF). The order is {@link
  * EventAccessGate}'s, then {@code 403 FORBIDDEN}. Not blocked by the event state, not audited. 입금
  * 확인 lines ({@code FEE_CONFIRMED}, {@code FEE_UNCONFIRMED}, DEC-132) are in the {@code APPLICATION}
- * category and only for a reader who also holds {@code FINANCE_READ}.
+ * category and only for a reader who also holds {@code FINANCE_READ}. What a 신청 수정 changed ({@code
+ * changes}, #1279) is only for a reader who also holds {@code PARTICIPANT_READ}.
  */
 @Service
 public class HistoryService {
@@ -29,16 +32,19 @@ public class HistoryService {
   private final EventAccessGate gate;
   private final EventUserPermissionRepository permissions;
   private final HistoryQueryMapper queries;
+  private final RevisionValues revisionValues;
   private final JsonMapper json;
 
   public HistoryService(
       EventAccessGate gate,
       EventUserPermissionRepository permissions,
       HistoryQueryMapper queries,
+      RevisionValues revisionValues,
       JsonMapper json) {
     this.gate = gate;
     this.permissions = permissions;
     this.queries = queries;
+    this.revisionValues = revisionValues;
     this.json = json;
   }
 
@@ -54,9 +60,19 @@ public class HistoryService {
     List<HistoryRow> rows = queries.findPage(new HistoryParam(spaceId, eventId, query, fees));
     boolean more = rows.size() > query.limit();
     List<HistoryRow> shown = more ? rows.subList(0, query.limit()) : rows;
+    // #1279: what a 신청 수정 changed, for a reader who may open the applications anyway.
+    List<UUID> revised = new ArrayList<>();
+    if (allows(opened, actorId, Permission.PARTICIPANT_READ)) {
+      for (HistoryRow row : shown) {
+        if ("APPLICATION_REVISED".equals(row.kind())) {
+          revised.add(row.entryId());
+        }
+      }
+    }
+    Map<UUID, List<RevisionValues.Change>> values = revisionValues.read(spaceId, eventId, revised);
     List<HistoryEntry> items = new ArrayList<>(shown.size());
     for (HistoryRow row : shown) {
-      items.add(entry(row));
+      items.add(entry(row, values.getOrDefault(row.entryId(), List.of())));
     }
     String next = null;
     if (more) {
@@ -66,7 +82,11 @@ public class HistoryService {
     return new HistoryPage(items, next);
   }
 
-  private HistoryEntry entry(HistoryRow row) {
+  private HistoryEntry entry(HistoryRow row, List<RevisionValues.Change> values) {
+    List<HistoryEntry.Change> changes = new ArrayList<>(values.size());
+    for (RevisionValues.Change value : values) {
+      changes.add(new HistoryEntry.Change(value.label(), value.from(), value.to()));
+    }
     HistoryEntry.Person person =
         row.participantId() == null
             ? null
@@ -84,7 +104,8 @@ public class HistoryService {
         row.fromName(),
         row.toName(),
         notice,
-        labels(row.changes()));
+        labels(row.changes()),
+        changes);
   }
 
   static HistoryCategory category(String kind) {

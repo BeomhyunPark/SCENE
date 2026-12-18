@@ -19,7 +19,14 @@ export type HistoryEntry = {
   to: string | null;
   notice: { noticeId: string; title: string | null } | null;
   changedFields: string[];
+  /**
+   * `APPLICATION_REVISED` for a reader who may read applicants (#1279): each changed question with its
+   * answer before and after as text. "" is no answer; both null when the answer is withheld (a phone).
+   */
+  changes: HistoryChange[];
 };
+
+export type HistoryChange = { label: string; from: string | null; to: string | null };
 
 export type HistoryPage = { items: HistoryEntry[]; nextCursor: string | null };
 
@@ -66,6 +73,11 @@ export function parseHistoryPage(value: unknown): HistoryPage {
       to: text(item.to),
       notice: notice && typeof notice.noticeId === "string" ? { noticeId: notice.noticeId, title: text(notice.title) } : null,
       changedFields: Array.isArray(item.changedFields) ? item.changedFields.filter((label): label is string => typeof label === "string") : [],
+      changes: Array.isArray(item.changes)
+        ? item.changes.filter(isRecord).flatMap((change) =>
+            typeof change.label === "string" ? [{ label: change.label, from: text(change.from), to: text(change.to) }] : [],
+          )
+        : [],
     };
   });
   return { items, nextCursor: typeof value.nextCursor === "string" ? value.nextCursor : null };

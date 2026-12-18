@@ -12,6 +12,7 @@ import { formatPublishedAt } from "./eventFormat";
 import { EventScreen } from "./EventScreen";
 import { HISTORY_FILTERS, historyAction, historyActor, historyCategory, historyHref } from "./eventHistory";
 import { OperatorShell } from "./OperatorShell";
+import { NO_ANSWER } from "./revisionDiff";
 import "./EventHistory.css";
 import { sentenceLines } from "./sentenceLines";
 
@@ -101,6 +102,17 @@ function HistoryRow({ entry, href, from }: { entry: HistoryEntry; href: string |
         {entry.participant ? <strong className="event-history__name">{entry.participant.name ?? "이름 없음"} </strong> : null}
         {historyAction(entry)}
       </span>
+      {entry.kind === "APPLICATION_REVISED"
+        ? entry.changes.map((change, index) => {
+            const values = change.from === null || change.to === null ? null : `${change.from || NO_ANSWER} → ${change.to || NO_ANSWER}`;
+            return (
+              <span key={index} className="event-history__change" title={values ?? undefined}>
+                <span className="event-history__change-label">{change.label}</span>
+                {values}
+              </span>
+            );
+          })
+        : null}
       <span className="event-history__meta">
         {historyActor(entry)} ·{" "}
         <time dateTime={entry.occurredAt}>{formatPublishedAt(entry.occurredAt, new Date())}</time>

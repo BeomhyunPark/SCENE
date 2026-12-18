@@ -62,7 +62,8 @@ export function historyAction(entry: HistoryEntry): string {
         ? `행사 날짜 이동 · ${entry.changedFields.map(shortPeriod).join(" → ")}`
         : "행사 날짜 이동";
     case "APPLICATION_REVISED":
-      return entry.changedFields.length > 0 ? `신청 수정 · ${entry.changedFields.join(", ")}` : "신청 수정";
+      // With the answers at hand (#1279) the row lists them below, one line a question.
+      return entry.changes.length === 0 && entry.changedFields.length > 0 ? `신청 수정 · ${entry.changedFields.join(", ")}` : "신청 수정";
     case "PARTICIPANT_ADDED":
       return "직접 추가";
     case "APPLICATION_WITHDRAWN":
