@@ -86,6 +86,16 @@ export function laneLabel(lane: RideLane): string {
   return `${lane.leg === "RETURN" ? "올 때" : "갈 때"} ${rideNoun(lane.kind)}`;
 }
 
+/**
+ * 미배정 for a publication. One board publishes every lane at once and a person counts once per lane, so with more
+ * than one lane in use the total is larger than the number of people: each lane gets its own line instead.
+ */
+export function unassignedLines(lanes: Array<RideLane & { unassignedCount: number }>, total: number): string[] {
+  if (lanes.length < 2) return [`미배정 ${total.toLocaleString("ko-KR")}명`];
+  const lines = lanes.filter((lane) => lane.unassignedCount > 0).map((lane) => `${laneLabel(lane)} 미배정 ${lane.unassignedCount.toLocaleString("ko-KR")}명`);
+  return lines.length > 0 ? lines : ["미배정 0명"];
+}
+
 /** A stable value for a lane in a control. */
 export function laneKey(lane: RideLane): string {
   return `${lane.leg}:${lane.kind}`;

@@ -60,6 +60,7 @@ import {
   rideNoun,
   rideOptionLabel,
   transportOptions,
+  unassignedLines,
   type RideFilters,
 } from "./rideBoardView";
 import { SegmentedControl } from "./SegmentedControl";
@@ -367,7 +368,7 @@ function Board({
           setPublishing(null);
           if (result.result === "ALREADY_PUBLISHED") return { tone: "info", text: `참가자에게 보이는 ${subject} 배정과 같아서 새로 공개하지 않았어요.` };
           const parts = [`${subject}이 바뀐 사람 ${count(result.changedParticipantCount)}명`];
-          if (result.unassignedCount > 0) parts.push(`미배정 ${count(result.unassignedCount)}명`);
+          if (result.unassignedCount > 0) parts.push(...unassignedLines(board.lanes, result.unassignedCount));
           parts.push(state.notify ? `알림 ${count(result.notifiedCount)}명` : "알림 보내지 않음");
           return `참가자에게 ${subject}을 공개했어요. ${parts.join(" · ")}`;
         } catch (error) {
@@ -1154,7 +1155,7 @@ function PublishDialog({
   const vehicleOnly = subject === "차량";
   return (
     <ConfirmDialog
-      title={asking ? `미배정 ${count(unassigned)}명을 두고 공개할까요?` : `참가자에게 ${subject}을 공개할까요?`}
+      title={asking ? (board.lanes.length > 1 ? "미배정을 두고 공개할까요?" : `미배정 ${count(unassigned)}명을 두고 공개할까요?`) : `참가자에게 ${subject}을 공개할까요?`}
       onClose={onCancel}
       scroll
       dismiss="취소"
@@ -1185,7 +1186,9 @@ function PublishDialog({
             {subject}이 바뀌는 사람 {count(publication.changedParticipantCount)}명
           </li>
           <li>{vehicleOnly ? `바뀐 차량 ${count(publication.rideChanges)}대` : `바뀐 ${subject} ${count(publication.rideChanges)}개`}</li>
-          <li>미배정 {count(unassigned)}명</li>
+          {unassignedLines(board.lanes, unassigned).map((line) => (
+            <li key={line}>{line}</li>
+          ))}
           {warned > 0 ? <li>정원을 넘은 {vehicleOnly ? `차량 ${count(warned)}대` : `${rideNoun(board.lane.kind)} ${count(warned)}개`} (공개는 막지 않아요)</li> : null}
         </ul>
       </div>
