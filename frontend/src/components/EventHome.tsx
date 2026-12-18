@@ -231,6 +231,15 @@ function SummaryCards({ event }: { event: EventDetail }) {
     field = { value: `${counts.arrived} / ${counts.all}`, detail };
   }
   const cells = 3 + (active ? 1 : 0) + (features.has("tasks") ? 1 : 0);
+  // A new event has nothing to count yet (#1279): no strip of zeros, so 지금 할 일 comes first.
+  const nothingYet =
+    !active &&
+    applications.data?.total === 0 &&
+    (!features.has("tasks") || tasks.data?.items.length === 0) &&
+    schedule.data?.items.length === 0 &&
+    notifications.data !== undefined &&
+    !notifications.data.items.some((item) => CHANGE_KINDS.has(item.kind));
+  if (nothingYet) return null;
 
   return (
     <section className="event-home__stats" aria-label="운영 요약" style={{ "--cells": cells } as CSSProperties}>
