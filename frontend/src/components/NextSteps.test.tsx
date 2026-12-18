@@ -95,6 +95,16 @@ describe("지금 할 일 on the event home (#1077)", () => {
     expect(screen.getAllByRole("link", { name: "숙소" }).length).toBeGreaterThan(0);
   });
 
+  it("opens the end confirmation itself from the 행사 종료 line", async () => {
+    await login({ userId: localUsers[0].userId });
+    answer([{ action: "END_EVENT", count: null }]);
+    open(localEvent.eventId);
+    const line = rows(await card())[0];
+    expect(line).toHaveTextContent("행사 기간이 끝났어요");
+    fireEvent.click(within(line).getByRole("button", { name: "행사 종료" }));
+    expect(await screen.findByRole("heading", { name: "행사를 종료할까요?" }, WAIT)).toBeInTheDocument();
+  });
+
   it("stays on the home with one line when the feature cannot be turned on", async () => {
     await login({ userId: localUsers[0].userId });
     answer([{ action: "ASSIGN_GROUPS", count: 4, feature: "groups" }]);

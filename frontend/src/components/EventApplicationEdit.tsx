@@ -53,7 +53,9 @@ function Edit({ event, spaceName, applicationId }: { event: EventDetail; spaceNa
   const name = applicantName(typeof nameAnswer?.value.text === "string" ? nameAnswer.value.text : null);
 
   let body: ReactNode = <p>불러오는 중이에요.</p>;
-  if (application.isError || form.isError) {
+  if (isApiError(application.error, "FORBIDDEN")) {
+    body = <p role="alert">{sentenceLines("신청을 고칠 권한이 없어요. 행사 Owner에게 요청해 주세요.")}</p>;
+  } else if (application.isError || form.isError) {
     body = (
       <>
         <p role="alert">

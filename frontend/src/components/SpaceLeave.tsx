@@ -483,7 +483,7 @@ function leaveLabel(count: number): string {
 }
 
 function eventName(eventId: string, names: Record<string, string>): string {
-  return names[eventId] ?? "이름을 불러오지 못했어요";
+  return names[eventId] ?? "휴지통에 있는 행사";
 }
 
 function loginNext(spaceId: string): string {
