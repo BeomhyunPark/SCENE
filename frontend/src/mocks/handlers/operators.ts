@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { currentOperator } from "./session";
+import { featuresOf } from "./events";
 import { csrfMatches } from "../csrf";
 import { problem } from "../problem";
 import { operatorRequests } from "../operatorStore";
@@ -46,7 +47,8 @@ export const operatorHandlers = [
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     const body: unknown = await request.json().catch(() => null);
     operatorRequests.push({ method: "POST", url: new URL(request.url).pathname, body });
-    const row = addOperatorByOwner(String(params.eventId), operator.userId, body);
+    const eventId = String(params.eventId);
+    const row = addOperatorByOwner(eventId, operator.userId, body, featuresOf(eventId).includes("teams"));
     if ("code" in row) return fail(row);
     return HttpResponse.json({
       userId: row.userId,

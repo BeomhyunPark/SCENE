@@ -1,7 +1,6 @@
 import type { ChecklistItem, TaskActions, TaskAssignee, TaskDetail, TaskListItem, TaskOutcome, TaskProgress, TaskStatus } from "../api/tasks";
 import { eventById, isMemberOf } from "./operatorStore";
 import { localEvent, localUsers } from "./fixtures/seed";
-import { featuresOf } from "./handlers/events";
 
 type Role = "OWNER" | "MANAGER" | "STAFF";
 
@@ -661,14 +660,18 @@ export function addOperator(eventId: string, userId: string, displayName: string
  * EVENT_ARCHIVED, already an operator (VALIDATION_FAILED userId), then not an active member
  * (RESOURCE_NOT_FOUND).
  */
-export function addOperatorByOwner(eventId: string, actorId: string, body: unknown): OperatorRow | TaskFailure {
+export function addOperatorByOwner(
+  eventId: string,
+  actorId: string,
+  body: unknown,
+  teamsOn = false,
+): OperatorRow | TaskFailure {
   const gate = open(eventId, actorId);
   if (gate) return gate;
   const actor = operators.find((row) => row.eventId === eventId && row.userId === actorId);
   if (actor?.role !== "OWNER") return { status: 403, code: "FORBIDDEN" };
   const input = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
   if (typeof input.userId !== "string" || input.userId.length === 0) return field("userId");
-  const teamsOn = featuresOf(eventId).includes("teams");
   const placement = readPlacement(body, teamsOn);
   if ("code" in placement) return placement;
   if (placement.unassigned && !teamsOn) return field("unassigned");
