@@ -97,7 +97,6 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
             {featureLabel(feature.key)}
           </h3>
           <p className="event-features__does">{feature.does}</p>
-          <p className="event-features__participants">{feature.participants}</p>
         </div>
         <div className="event-features__side">
           {canChange ? (

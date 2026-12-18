@@ -99,3 +99,29 @@ describe("행사 정보: 시간대 (DEC-131)", () => {
     expect(eventById(event.eventId)).toMatchObject({ startDate: "2027-01-20", endDate: "2027-01-27" });
   });
 });
+
+describe("행사 정보: 행사명 (#1279)", () => {
+  it("saves a new name with the same 저장 and refuses an empty one", async () => {
+    await login({ userId: localUsers[0].userId });
+    const event = await createEvent(localSpace.spaceId, { name: "이름 바꿀 행사" });
+    render(
+      <MemoryRouter initialEntries={[`/events/${event.eventId}/settings`]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    const name = await screen.findByLabelText("행사명", undefined, { timeout: 4000 });
+    expect(name).toHaveValue("이름 바꿀 행사");
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+
+    fireEvent.change(name, { target: { value: "  " } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("행사명을 입력해 주세요.");
+    expect(eventById(event.eventId)?.name).toBe("이름 바꿀 행사");
+
+    fireEvent.change(name, { target: { value: "2027 겨울 수련회" } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("저장했어요.");
+    expect(eventById(event.eventId)?.name).toBe("2027 겨울 수련회");
+  });
+});

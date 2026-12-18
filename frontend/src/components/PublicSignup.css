@@ -9,26 +9,14 @@
 
 .public-signup {
   display: grid;
-  grid-template-columns: 720px minmax(0, 1fr);
   min-height: 100vh;
-  background: var(--color-bg-surface);
-}
-
-.public-signup__visual {
-  display: block;
-  width: 720px;
-  height: 100vh;
-  object-fit: cover;
-  object-position: center;
-  position: sticky;
-  top: 0;
+  background: var(--color-bg-canvas);
 }
 
 .public-signup__pane {
   display: flex;
   justify-content: center;
   padding: 67.5px 24px 48px;
-  background: var(--color-bg-surface);
 }
 
 .public-signup__column {
@@ -229,16 +217,6 @@
   color: var(--color-text-brand);
   font: var(--scene-label-m);
   text-decoration: none;
-}
-
-@media (max-width: 1279px) {
-  .public-signup {
-    display: block;
-  }
-
-  .public-signup__visual {
-    display: none;
-  }
 }
 
 @media (max-width: 390px) {

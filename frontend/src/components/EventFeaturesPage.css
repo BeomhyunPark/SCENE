@@ -100,13 +100,6 @@
   letter-spacing: 0;
 }
 
-.event-features__participants {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font: var(--scene-body-s);
-  letter-spacing: 0;
-}
-
 .event-features__side {
   display: flex;
   flex: none;

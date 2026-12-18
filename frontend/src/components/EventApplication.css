@@ -1,0 +1,21 @@
+/* 이름 아래 한 줄: 도착 상태와 조 (#1279). */
+.application-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+/* 옆 창: 이름, 상태 한 줄, 그 아래는 화면 그대로. */
+.application-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.application-panel .event-home {
+  padding: 0;
+}

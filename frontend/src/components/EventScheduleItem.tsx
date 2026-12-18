@@ -1,6 +1,8 @@
 import { type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import type { EventDetail } from "../api/events";
+import { useQuery } from "@tanstack/react-query";
+import { getEvent, type EventDetail } from "../api/events";
+import { queryKeys } from "../api/queryKeys";
 import {
   CATEGORY_LABEL,
   SCHEDULE_CATEGORIES,
@@ -34,6 +36,7 @@ import { ScheduleTeamShare } from "./ScheduleTeamShare";
 import "./EventGroups.css";
 import "./EventSchedule.css";
 import { sentenceLines } from "./sentenceLines";
+import { SidePanel } from "./SidePanel";
 
 /**
  * One schedule item (C4): `/events/{eventId}/schedule/{itemId}`, or `/schedule/new?day=2`. Phone first:
@@ -54,6 +57,26 @@ export function EventScheduleItem() {
         </ScheduleShell>
       )}
     </EventScreen>
+  );
+}
+
+/**
+ * The same editor as a 옆 창 over the timetable (#1279): the 일정표 page shows it on a desktop, so the board
+ * stays on its day behind it. Closing keeps the `day` of the address.
+ */
+export function EventScheduleItemPanel() {
+  const { eventId = "", itemId = "new" } = useParams();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const event = useQuery({ queryKey: queryKeys.event(eventId), queryFn: () => getEvent(eventId), enabled: eventId.length > 0 });
+  if (!event.data) return null;
+  const day = params.get("day");
+  return (
+    <SidePanel label="일정" onClose={() => navigate(`/events/${eventId}/schedule${day ? `?day=${encodeURIComponent(day)}` : ""}`)}>
+      <div className="event-schedule event-schedule--panel">
+        <ItemLoader event={event.data} itemId={itemId} />
+      </div>
+    </SidePanel>
   );
 }
 

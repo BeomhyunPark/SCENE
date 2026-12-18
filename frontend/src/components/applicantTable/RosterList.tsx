@@ -2,7 +2,6 @@ import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router";
 import type { TableRow } from "../../api/applications";
 import { PhoneIcon, SortableIcon, SortDirectionIcon } from "../Icon";
-import { Tag } from "../Tag";
 import { editedText, isAdded, isEdited, type ColumnDef, type Sort } from "./model";
 import { LeaderMark } from "./SheetGrid";
 import { StateStatus } from "./StateStatus";
@@ -11,7 +10,7 @@ import "./RosterList.css";
 /**
  * 목록으로 보기 (#842): the sheet's filtered, sorted people and its shown columns as a table of boxed lines,
  * after the Figma Venture Contacts List (머리행 상자, 줄 사이 12px, 칸 10/12px, 고정 열 너비) drawn with SCENE
- * DS parts (Status, Tag). Read only; a header sorts with the sheet's sort, a line opens the application.
+ * DS parts (Status). Only 현재 상태 and 조 are badges; 소속 and choice answers read as plain text (#1279). Read only; a header sorts with the sheet's sort, a line opens the application.
  */
 export function RosterList({
   eventId,
@@ -132,7 +131,6 @@ function cell(column: ColumnDef, row: TableRow, eventId: string): ReactNode {
     );
   }
   if (!text) return <span className="roster-list__text roster-list__text--muted">–</span>;
-  if (column.affiliation || column.type === "choice") return <Tag label={text} title={text} />;
   if (column.phone) {
     return (
       <span className="roster-list__inline">

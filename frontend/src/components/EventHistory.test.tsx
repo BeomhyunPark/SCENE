@@ -58,6 +58,7 @@ const base: HistoryEntry = {
   to: null,
   notice: null,
   changedFields: [],
+  changes: [],
 };
 
 describe("history line text (I7 #280)", () => {
@@ -116,7 +117,8 @@ describe("기록 screen (I7 #280)", () => {
     expect(lines[1]).toHaveTextContent("Local owner ·");
     expect(list).not.toHaveTextContent("잘못 찍음");
     expect(list).toHaveTextContent("박서준 조 이동 · 1조 → 3조");
-    expect(list).toHaveTextContent("이수아 신청 수정 · 이동 수단, 식사");
+    // With the answers (#1279) each changed question is its own line: before → after.
+    expect(list).toHaveTextContent("이수아 신청 수정이동 수단교회 버스 → 자차식사응답 없음 → 금 저녁, 토 아침");
     expect(list).toHaveTextContent("본인 ·");
     expect(list).toHaveTextContent("일정표 공개");
 

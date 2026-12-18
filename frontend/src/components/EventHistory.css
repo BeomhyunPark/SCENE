@@ -85,6 +85,20 @@
   font-weight: 600;
 }
 
+/* 신청 수정에서 바뀐 답 (#1279): 질문 한 줄에 전 → 후, 길면 줄인다. */
+.event-history__change {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-history__change-label {
+  margin-right: 8px;
+  color: var(--color-text-tertiary);
+}
+
 .event-history__meta {
   color: var(--color-text-tertiary);
   font: var(--scene-label-s);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Navigate, Route, createRoutesFromChildren, matchRoutes, useLocation, useRoutes, type RouteObject } from "react-router";
+import { Navigate, Route, createRoutesFromChildren, matchRoutes, useLocation, useParams, useRoutes, type RouteObject } from "react-router";
 import { createQueryClient } from "./api/queryClient";
 import { GlassFilter } from "./components/GlassFilter";
 import { MockBanner } from "./components/MockBanner";
@@ -12,6 +12,9 @@ import { PublicHome } from "./components/PublicHome";
 import { useSignedInRedirect } from "./components/useSignedInRedirect";
 import { prototypeScreensEnabled } from "./prototypeScreens";
 import { lazyScreen, preloadAllScreens, type LazyScreen } from "./routes/lazyScreen";
+import { applicantBack } from "./components/applicantBack";
+import { PublicDarkPage } from "./components/PublicDarkPage";
+import { useWideField } from "./components/useWideField";
 import { ScreenOutlet } from "./routes/ScreenOutlet";
 
 // Each screen is its own chunk (#1170): operators and participants do not fetch each other's screens.
@@ -35,10 +38,12 @@ const EventRetrospective = lazyScreen(() => import("./components/EventRetrospect
 const EventSurvey = lazyScreen(() => import("./components/EventSurvey"), "EventSurvey");
 const EventSchedule = lazyScreen(() => import("./components/EventSchedule"), "EventSchedule");
 const EventScheduleItem = lazyScreen(() => import("./components/EventScheduleItem"), "EventScheduleItem");
+const EventScheduleItemPanel = lazyScreen(() => import("./components/EventScheduleItem"), "EventScheduleItemPanel");
 const SchedulePaste = lazyScreen(() => import("./components/SchedulePaste"), "SchedulePaste");
 const EventSettings = lazyScreen(() => import("./components/EventSettings"), "EventSettings");
 const EventList = lazyScreen(() => import("./components/EventList"), "EventList");
 const EventApplication = lazyScreen(() => import("./components/EventApplication"), "EventApplication");
+const EventApplicationPanel = lazyScreen(() => import("./components/EventApplication"), "EventApplicationPanel");
 const EventApplicationEdit = lazyScreen(() => import("./components/EventApplicationEdit"), "EventApplicationEdit");
 const EventParticipantAdd = lazyScreen(() => import("./components/EventParticipantAdd"), "EventParticipantAdd");
 const EventApplicationSummary = lazyScreen(() => import("./components/EventApplicationSummary"), "EventApplicationSummary");
@@ -77,6 +82,40 @@ const LoginDone = lazyScreen(() => import("./components/LoginDone"), "LoginDone"
 // Unit tests render and click, then read the screen at once: there every screen has arrived before
 // the first render, as it had before #1170. A production build drops this line.
 if (import.meta.env.MODE === "test") await preloadAllScreens();
+
+/**
+ * 참가 현황 and one application under it (#1279). On a desktop an application opened from the list (or by its
+ * address) is a 옆 창 over the list, which stays mounted with its filters and scroll. On a phone, or opened
+ * from another screen (현장 운영, 기록, 알림), it is the full screen with its back arrow.
+ */
+function ParticipantsRoute() {
+  const { eventId = "", applicationId } = useParams();
+  const location = useLocation();
+  const wide = useWideField();
+  const fromList = applicantBack(location.state, eventId) === `/events/${eventId}/participants`;
+  if (applicationId && !(wide && fromList)) return <EventApplication />;
+  return (
+    <>
+      <EventParticipation />
+      {applicationId ? <EventApplicationPanel /> : null}
+    </>
+  );
+}
+ParticipantsRoute.preload = () => Promise.all([EventParticipation.preload(), EventApplication.preload()]);
+
+/** 일정표 and one item under it (#1279): the editor is a 옆 창 over the timetable on a desktop, a full screen on a phone. */
+function ScheduleRoute() {
+  const { itemId } = useParams();
+  const wide = useWideField();
+  if (itemId && !wide) return <EventScheduleItem />;
+  return (
+    <>
+      <EventSchedule />
+      {itemId ? <EventScheduleItemPanel /> : null}
+    </>
+  );
+}
+ScheduleRoute.preload = () => Promise.all([EventSchedule.preload(), EventScheduleItem.preload()]);
 
 function Home() {
   // Someone still signed in opens the event list, not the landing.
@@ -199,13 +238,16 @@ function appRoutes(prototypes: boolean): RouteObject[] {
         <Route path="/login" element={<PublicLogin />} />
         <Route path="/login/done" element={<LoginDone />} />
         <Route path="/privacy" element={<PublicPrivacy />} />
-        <Route path="/signup" element={<PublicSignup />} />
-        <Route path="/verify-email" element={<PublicVerifyEmail />} />
+        {/* 랜딩·로그인과 같은 다크 (#1279). */}
+        <Route element={<PublicDarkPage />}>
+          <Route path="/signup" element={<PublicSignup />} />
+          <Route path="/verify-email" element={<PublicVerifyEmail />} />
+          <Route path="/forgot-password" element={<PublicForgotPassword />} />
+        </Route>
         <Route path="/find-organization" element={prototypes ? <PublicFindOrganization /> : <PublicInviteOnly />} />
         <Route path="/join-pending" element={prototypes ? <PublicJoinPending /> : inviteOnly} />
         {/* DEC-097 (#584): real in every build; only its sample duplicate hint is a prototype. */}
         <Route path="/register-organization" element={<PublicRegisterOrganization />} />
-        <Route path="/forgot-password" element={<PublicForgotPassword />} />
         <Route path="/reset-password" element={<PublicResetPassword />} />
         <Route path="/operator/invitations" element={<InvitationAccept />} />
       </Route>
@@ -242,9 +284,8 @@ function appRoutes(prototypes: boolean): RouteObject[] {
           <Route path="/events/:eventId/rooms" element={<EventRooms />} />
           <Route path="/events/:eventId/rides" element={<EventRides />} />
           <Route path="/events/:eventId/fees" element={<EventFees />} />
-          <Route path="/events/:eventId/schedule" element={<EventSchedule />} />
+          <Route path="/events/:eventId/schedule/:itemId?" element={<ScheduleRoute />} />
           <Route path="/events/:eventId/schedule/paste" element={<SchedulePaste />} />
-          <Route path="/events/:eventId/schedule/:itemId" element={<EventScheduleItem />} />
           <Route path="/events/:eventId/end" element={<EventEnd />} />
           <Route path="/events/:eventId/reopen" element={<EventReopen />} />
           <Route path="/events/:eventId/privacy" element={<EventPrivacyCleanup />} />
@@ -262,8 +303,7 @@ function appRoutes(prototypes: boolean): RouteObject[] {
           <Route path="/events/:eventId/participants/new" element={<EventParticipantAdd />} />
           <Route path="/events/:eventId/participants/name-tags" element={<EventNameTags />} />
           <Route path="/events/:eventId/participants/:applicationId/edit" element={<EventApplicationEdit />} />
-          <Route path="/events/:eventId/participants/:applicationId" element={<EventApplication />} />
-          <Route path="/events/:eventId/participants" element={<EventParticipation />} />
+          <Route path="/events/:eventId/participants/:applicationId?" element={<ParticipantsRoute />} />
           <Route path="/events/:eventId" element={<EventHome />} />
         
         </Route>

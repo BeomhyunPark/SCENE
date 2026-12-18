@@ -149,7 +149,8 @@ class HistoryHttpIT {
             "from",
             "to",
             "notice",
-            "changedFields");
+            "changedFields",
+            "changes");
     assertThat(restored.get("category").asString()).isEqualTo("APPLICATION");
     assertThat(restored.get("actor").get("type").asString()).isEqualTo("PARTICIPANT");
     assertThat(restored.get("actor").get("name").asString()).isEqualTo("이둘");
@@ -254,6 +255,64 @@ class HistoryHttpIT {
     } while (cursor != null);
     assertThat(seen).hasSize(205);
     assertThat(pages).isEqualTo(5);
+  }
+
+  @Test
+  void aRevisionShowsItsAnswersBeforeAndAfterToWhoMayReadApplicants() throws Exception {
+    World w = world();
+    Person kim = w.participant("김하나", PHONE);
+    UUID stay =
+        w.field(
+            "숙박",
+            "SINGLE_CHOICE",
+            "{\"options\":[{\"optionId\":\"two\",\"label\":\"2박\"},"
+                + "{\"optionId\":\"one\",\"label\":\"1박\"}]}");
+    UUID memo = w.field("알레르기", "SHORT_TEXT", "{}");
+    UUID phone = w.field("보호자 연락처", "SHORT_TEXT", "{\"format\":\"PHONE\"}");
+    w.answer(kim.applicationId, stay, "{\"optionId\":\"two\"}");
+    w.answer(kim.applicationId, phone, "{\"text\":\"010-1111-2222\"}");
+    Instant t = Instant.parse("2027-01-22T05:00:00Z");
+    UUID revised = w.revise(kim, 2, "PARTICIPANT", null, "[\"숙박\"]", t);
+    jdbc.update(
+        "UPDATE applications SET changes = ?::jsonb WHERE id = ?",
+        "[{\"key\":\"FIELD\",\"fieldId\":\""
+            + stay
+            + "\",\"label\":\"숙박\"},{\"key\":\"FIELD\",\"fieldId\":\""
+            + memo
+            + "\",\"label\":\"알레르기\"},{\"key\":\"FIELD\",\"fieldId\":\""
+            + phone
+            + "\",\"label\":\"보호자 연락처\"}]",
+        revised);
+    w.answer(revised, stay, "{\"optionId\":\"one\"}");
+    w.answer(revised, memo, "{\"text\":\"땅콩\"}");
+    w.answer(revised, phone, "{\"text\":\"010-3333-4444\"}");
+
+    String body = ok(read(w.owner, w.path("/history")));
+    JsonNode line = json.readTree(body).get("items").get(0);
+    assertThat(line.get("kind").asString()).isEqualTo("APPLICATION_REVISED");
+    assertThat(line.get("changedFields").toString()).isEqualTo("[\"숙박\",\"알레르기\",\"보호자 연락처\"]");
+    JsonNode changes = line.get("changes");
+    assertThat(changes).hasSize(3);
+    assertThat(changes.get(0).get("label").asString()).isEqualTo("숙박");
+    assertThat(changes.get(0).get("from").asString()).isEqualTo("2박");
+    assertThat(changes.get(0).get("to").asString()).isEqualTo("1박");
+    // No answer before reads as an empty text.
+    assertThat(changes.get(1).get("from").asString()).isEmpty();
+    assertThat(changes.get(1).get("to").asString()).isEqualTo("땅콩");
+    // A phone question keeps its label only: the history never shows a contact.
+    assertThat(changes.get(2).get("label").asString()).isEqualTo("보호자 연락처");
+    assertThat(changes.get(2).get("from").isNull()).isTrue();
+    assertThat(changes.get(2).get("to").isNull()).isTrue();
+    assertThat(StableText.of(body)).doesNotContain("1111", "2222", "3333", "4444");
+
+    // Without PARTICIPANT_READ the line keeps the labels and carries no answers.
+    UUID manager = w.operator("Manager", "MANAGER");
+    w.effect(manager, "PARTICIPANT_READ", "REVOKE");
+    String narrow = ok(read(login(manager), w.path("/history")));
+    JsonNode same = json.readTree(narrow).get("items").get(0);
+    assertThat(same.get("changedFields")).hasSize(3);
+    assertThat(same.get("changes")).isEmpty();
+    assertThat(narrow).doesNotContain("2박", "땅콩");
   }
 
   @Test
@@ -519,6 +578,41 @@ class HistoryHttpIT {
           userId,
           labels);
       return id;
+    }
+
+    UUID field(String label, String answerType, String config) {
+      UUID id = UUID.randomUUID();
+      jdbc.update(
+          """
+          INSERT INTO fields (
+            id, space_id, event_id, form_id, kind, label, position, answer_type, required, config)
+          VALUES (?, ?, ?, ?, 'CUSTOM', ?,
+            (SELECT coalesce(max(position), -1) + 1 FROM fields WHERE form_id = ?),
+            ?, false, ?::jsonb)
+          """,
+          id,
+          spaceId,
+          eventId,
+          formId,
+          label,
+          formId,
+          answerType,
+          config);
+      return id;
+    }
+
+    void answer(UUID applicationId, UUID fieldId, String value) {
+      jdbc.update(
+          """
+          INSERT INTO answers (id, space_id, event_id, application_id, field_id, value)
+          VALUES (?, ?, ?, ?, ?, ?::jsonb)
+          """,
+          UUID.randomUUID(),
+          spaceId,
+          eventId,
+          applicationId,
+          fieldId,
+          value);
     }
 
     UUID currentApplication(UUID participantId) {

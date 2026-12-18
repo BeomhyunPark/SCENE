@@ -59,7 +59,7 @@ describe("지금 할 일 words (DEC-122)", () => {
 });
 
 describe("지금 할 일 on the event home (#1077)", () => {
-  it("shows a new event's first steps under the counts and no separate 기능 더하기 card", async () => {
+  it("shows a new event's first steps without a strip of zeros and no separate 기능 더하기 card", async () => {
     await login({ userId: localUsers[0].userId });
     const created = await createEvent(localSpace.spaceId, { name: "겨울 수련회", eventType: "RETREAT" });
     open(created.eventId);
@@ -72,9 +72,8 @@ describe("지금 할 일 on the event home (#1077)", () => {
     expect(lines[2]).toHaveTextContent("일정표에 일정을 넣으세요");
     expect(within(screen.getByRole("main")).queryByRole("link", { name: "기능 추가" })).not.toBeInTheDocument();
     expect(screen.queryByText(/쓸 기능을 골라 보세요|미완료/)).not.toBeInTheDocument();
-    // Figma 46:18315: under the summary strip. 일정이 없는 새 행사라 다가오는 일정 칸은 없다.
-    const stats = screen.getByRole("region", { name: "운영 요약" });
-    expect(stats.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 숫자가 하나도 없는 새 행사는 요약 칸 없이 지금 할 일이 먼저 온다 (#1279). 다가오는 일정 칸도 없다.
+    await waitFor(() => expect(screen.queryByRole("region", { name: "운영 요약" })).not.toBeInTheDocument());
 
     fireEvent.click(within(lines[0]).getByRole("button", { name: "행사 설정" }));
     expect(await screen.findByRole("heading", { level: 1, name: "행사 설정" }, WAIT)).toBeInTheDocument();

@@ -23,6 +23,20 @@
   letter-spacing: 0;
 }
 
+.event-flow__target {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+}
+
+.event-flow__target strong {
+  color: var(--color-text-primary);
+  font: var(--scene-body-l-strong);
+}
+
 .event-flow__text {
   box-sizing: border-box;
   width: min(640px, 100%);
