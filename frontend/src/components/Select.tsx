@@ -76,6 +76,23 @@ function lastEnabled(options: readonly SelectOption[]): number {
   return -1;
 }
 
+/**
+ * The box a `position: fixed` panel is laid out in. Normally the viewport, but an ancestor with a
+ * transform, filter or backdrop-filter (the dark theme's glass dialog) becomes it, and the panel
+ * would then open that far off the trigger (#1273, iPhone 웹앱).
+ */
+function fixedOrigin(trigger: HTMLElement): { left: number; top: number; height: number } | null {
+  for (let node = trigger.parentElement; node && node !== document.body; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    const backdrop = style.backdropFilter || (style as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter || "none";
+    if (style.transform !== "none" || style.filter !== "none" || backdrop !== "none" || style.perspective !== "none") {
+      const rect = node.getBoundingClientRect();
+      return { left: rect.left, top: rect.top, height: rect.height };
+    }
+  }
+  return null;
+}
+
 function place(trigger: HTMLElement): Placement {
   const rect = trigger.getBoundingClientRect();
   const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
@@ -85,10 +102,21 @@ function place(trigger: HTMLElement): Placement {
   const maxWidth = viewportWidth - EDGE - left;
   const below = viewportHeight - rect.bottom - GAP - EDGE;
   const above = rect.top - GAP - EDGE;
+  const origin = fixedOrigin(trigger);
+  const dx = origin?.left ?? 0;
+  const dy = origin?.top ?? 0;
   if (below < Math.min(PANEL_MAX, 180) && above > below) {
-    return { left, minWidth, maxWidth, bottom: viewportHeight - rect.top + GAP, maxHeight: Math.min(PANEL_MAX, above) };
+    const bottom = viewportHeight - rect.top + GAP;
+    return {
+      left: left - dx,
+      minWidth,
+      maxWidth,
+      // `bottom` counts from the containing box's bottom edge, not the viewport's.
+      bottom: origin ? bottom - (viewportHeight - (origin.top + origin.height)) : bottom,
+      maxHeight: Math.min(PANEL_MAX, above),
+    };
   }
-  return { left, minWidth, maxWidth, top: rect.bottom + GAP, maxHeight: Math.min(PANEL_MAX, Math.max(below, 120)) };
+  return { left: left - dx, minWidth, maxWidth, top: rect.bottom + GAP - dy, maxHeight: Math.min(PANEL_MAX, Math.max(below, 120)) };
 }
 
 function CaretIcon() {
