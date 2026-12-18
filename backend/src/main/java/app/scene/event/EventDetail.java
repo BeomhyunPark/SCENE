@@ -8,7 +8,9 @@ import java.util.UUID;
  * Event read and name-patch body. Contact stays off. Absent period, place, and type are null. The
  * space id and name tell an event-only collaborator which organization runs it (#387). {@code
  * features} are the keys of the features that are on (DEC-120, #1003). {@code timeZone} is the
- * event's IANA zone, {@code Asia/Seoul} unless the operator chose another (DEC-131, #1227).
+ * event's IANA zone, {@code Asia/Seoul} unless the operator chose another (DEC-131, #1227). {@code
+ * myTeamId} is the reader's team (#1273) on the read route, null for the 준비팀 and on every other
+ * body.
  */
 public record EventDetail(
     UUID eventId,
@@ -22,4 +24,53 @@ public record EventDetail(
     UUID spaceId,
     String spaceName,
     List<String> features,
-    String timeZone) {}
+    String timeZone,
+    UUID myTeamId) {
+
+  public EventDetail(
+      UUID eventId,
+      String name,
+      String lifecycleStatus,
+      int lifecycleVersion,
+      LocalDate startDate,
+      LocalDate endDate,
+      String place,
+      EventType eventType,
+      UUID spaceId,
+      String spaceName,
+      List<String> features,
+      String timeZone) {
+    this(
+        eventId,
+        name,
+        lifecycleStatus,
+        lifecycleVersion,
+        startDate,
+        endDate,
+        place,
+        eventType,
+        spaceId,
+        spaceName,
+        features,
+        timeZone,
+        null);
+  }
+
+  /** The same body as read by someone in {@code teamId}. */
+  public EventDetail withMyTeam(UUID teamId) {
+    return new EventDetail(
+        eventId,
+        name,
+        lifecycleStatus,
+        lifecycleVersion,
+        startDate,
+        endDate,
+        place,
+        eventType,
+        spaceId,
+        spaceName,
+        features,
+        timeZone,
+        teamId);
+  }
+}

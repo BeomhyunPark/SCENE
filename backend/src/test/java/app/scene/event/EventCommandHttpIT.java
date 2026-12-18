@@ -751,7 +751,8 @@ class EventCommandHttpIT {
       "spaceId",
       "spaceName",
       "features",
-      "timeZone"
+      "timeZone",
+      "myTeamId"
     };
   }
 

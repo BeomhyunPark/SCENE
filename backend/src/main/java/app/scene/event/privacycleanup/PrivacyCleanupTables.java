@@ -71,6 +71,8 @@ final class PrivacyCleanupTables {
           // 회비 설정 (DEC-132): amount, 입금 안내 and deadline, never a participant.
           "event_fee_settings",
           "event_privacy_cleanups",
+          // 팀 (#1273): a team's name, never a participant.
+          "event_teams",
           "event_retrospectives",
           "event_surveys",
           // 명찰 템플릿(#990, DEC-119): the design only, never a participant's name.
@@ -94,6 +96,7 @@ final class PrivacyCleanupTables {
           "rooms",
           "schedule_boards",
           "schedule_items",
+          "schedule_item_teams",
           "schedule_publications",
           "schedule_slot_dismissals",
           "task_assignees",

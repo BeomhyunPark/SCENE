@@ -30,7 +30,7 @@
     SELECT p.id AS participant_id, app.id AS application_id, p.name,
            nullif(btrim(coh.value ->> 'text'), '') AS cohort,
            coalesce(fp.paid, false) AS paid, fp.custom_amount, fp.paid_at, fp.confirmed_by,
-           u.display_name AS confirmed_by_name, fp.memo, fp.version
+           member_name(u.id, #{eventId}) AS confirmed_by_name, fp.memo, fp.version
     FROM participants p
     JOIN LATERAL (
       SELECT a.id, a.form_id

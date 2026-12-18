@@ -9,6 +9,8 @@ import app.scene.common.web.PageRequest;
 import app.scene.common.web.Sorts;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.OperatorActor;
+import app.scene.event.team.TeamScope;
+import app.scene.event.team.TeamService;
 import app.scene.identity.OperatorAccountRepository;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
@@ -52,6 +54,7 @@ public class OperatorTaskCommandService {
   private final EventUserRepository eventUsers;
   private final EventUserPermissionRepository permissions;
   private final OperatorAccountRepository accounts;
+  private final TeamScope teams;
 
   public OperatorTaskCommandService(
       EventAccessGate gate,
@@ -60,7 +63,9 @@ public class OperatorTaskCommandService {
       TaskChecklistItemRepository items,
       EventUserRepository eventUsers,
       EventUserPermissionRepository permissions,
-      OperatorAccountRepository accounts) {
+      OperatorAccountRepository accounts,
+      TeamScope teams) {
+    this.teams = teams;
     this.gate = gate;
     this.commands = commands;
     this.tasks = tasks;
@@ -72,6 +77,15 @@ public class OperatorTaskCommandService {
 
   public ItemPage<TaskListItem> list(
       UUID actorId, UUID eventId, Integer page, Integer size, List<String> sort) {
+    return list(actorId, eventId, page, size, sort, null);
+  }
+
+  /**
+   * 팀 (#1273): the 준비팀's tasks, or with {@code team} one team's. A team STAFF always reads their
+   * own team's, whatever {@code team} says.
+   */
+  public ItemPage<TaskListItem> list(
+      UUID actorId, UUID eventId, Integer page, Integer size, List<String> sort, UUID team) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     if (!mayRead(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
@@ -79,8 +93,10 @@ public class OperatorTaskCommandService {
     PageRequest request = PageRequest.of(page, size);
     Sorts.parse(sort, Set.of());
     UUID spaceId = opened.location().spaceId();
-    long total = tasks.count(spaceId, eventId);
-    List<TaskListRow> rows = tasks.list(spaceId, eventId, request);
+    UUID reader = teams.memberTeam(spaceId, eventId, actorId);
+    UUID scope = reader != null ? reader : teams.requireTeam(spaceId, eventId, team);
+    long total = tasks.count(spaceId, eventId, scope);
+    List<TaskListRow> rows = tasks.list(spaceId, eventId, scope, request);
     List<UUID> ids = new ArrayList<>();
     for (TaskListRow row : rows) {
       ids.add(row.taskId());
@@ -111,6 +127,7 @@ public class OperatorTaskCommandService {
     if (tasks.find(spaceId, eventId, taskId).isEmpty()) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
+    teams.requireSees(spaceId, eventId, taskId, actorId);
     if (!mayRead(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
@@ -126,6 +143,12 @@ public class OperatorTaskCommandService {
     UUID spaceId = opened.location().spaceId();
     requireAssignees(
         spaceId, eventId, parsed.primaryAssigneeUserId(), parsed.secondaryAssigneeUserIds());
+    // 팀 (#1273): a team STAFF's task is their team's; the 준비팀 picks a team or none.
+    UUID reader = teams.memberTeam(spaceId, eventId, actorId);
+    UUID teamId =
+        reader != null
+            ? reader
+            : teams.requireTeam(spaceId, eventId, TeamService.optionalTeam(body));
     OperatorActor actor = gate.actor(actorId, opened);
     UUID taskId;
     try {
@@ -143,6 +166,7 @@ public class OperatorTaskCommandService {
               parsed.description(),
               parsed.starred(),
               parsed.checklist(),
+              teamId,
               actor);
     } catch (SceneException exception) {
       throw attachTask(exception, spaceId, eventId, null, actor);
@@ -158,6 +182,7 @@ public class OperatorTaskCommandService {
     if (tasks.find(spaceId, eventId, taskId).isEmpty()) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
+    teams.requireSees(spaceId, eventId, taskId, actorId);
     requireTaskWrite(opened, actorId);
     TaskPatch patch = parsePatch(body);
     requireAssignees(
@@ -165,9 +190,17 @@ public class OperatorTaskCommandService {
         eventId,
         patch.primaryPresent() ? patch.primaryAssigneeUserId() : null,
         patch.secondariesPresent() ? patch.secondaryAssigneeUserIds() : List.of());
+    // 팀 (#1273): only the 준비팀 moves a task between teams.
+    boolean teamSent =
+        body != null
+            && body.isObject()
+            && body.has(TeamScope.TEAM_FIELD)
+            && teams.memberTeam(spaceId, eventId, actorId) == null;
+    UUID teamId =
+        teamSent ? teams.requireTeam(spaceId, eventId, TeamService.optionalTeam(body)) : null;
     OperatorActor actor = gate.actor(actorId, opened);
     try {
-      commands.patch(spaceId, eventId, taskId, patch, actor);
+      commands.patch(spaceId, eventId, taskId, patch, teamSent, teamId, actor);
     } catch (SceneException exception) {
       throw attachTask(exception, spaceId, eventId, taskId, actor);
     } catch (DataIntegrityViolationException exception) {
@@ -182,6 +215,7 @@ public class OperatorTaskCommandService {
     if (tasks.find(spaceId, eventId, taskId).isEmpty()) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
+    teams.requireSees(spaceId, eventId, taskId, actorId);
     requireTaskWrite(opened, actorId);
     OperatorActor actor = gate.actor(actorId, opened);
     try {
@@ -198,6 +232,10 @@ public class OperatorTaskCommandService {
   public UUID openForTaskWrite(UUID actorId, UUID eventId) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     requireTaskWrite(opened, actorId);
+    // 팀 (#1273): suggestions plan the 준비팀's work, which a team does not see.
+    if (teams.memberTeam(opened.location().spaceId(), eventId, actorId) != null) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
     return opened.location().spaceId();
   }
 
@@ -310,7 +348,8 @@ public class OperatorTaskCommandService {
             task.startTime(),
             task.dueTime(),
             task.description(),
-            task.starred());
+            task.starred(),
+            teams.taskTeam(spaceId, eventId, taskId));
     return Optional.of(new CommandView(response, task.lifecycleStatus()));
   }
 

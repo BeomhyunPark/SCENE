@@ -24,10 +24,12 @@
     FOR UPDATE OF t
   </select>
 
-  <select id="countByEvent" resultType="long">
+  <!-- 팀 (#1273): one team's tasks, or with teamId null the 준비팀's. -->
+  <select id="countByTeam" resultType="long">
     SELECT count(*)
     FROM tasks
     WHERE space_id = #{spaceId} AND event_id = #{eventId}
+      AND team_id IS NOT DISTINCT FROM #{teamId}
   </select>
 
   <select id="findPage" resultType="app.scene.event.task.TaskListRow">
@@ -39,6 +41,7 @@
     LEFT JOIN task_checklist_items i
       ON i.space_id = t.space_id AND i.event_id = t.event_id AND i.task_id = t.id
     WHERE t.space_id = #{spaceId} AND t.event_id = #{eventId}
+      AND t.team_id IS NOT DISTINCT FROM #{teamId}
     GROUP BY t.id
     <include refid="app.scene.common.mybatis.CommonMapper.orderByAndPage"/>
   </select>
@@ -46,7 +49,7 @@
   <!-- #834: assignees of the given tasks, the primary first, then by name. One statement for a
        whole list page. -->
   <select id="findAssignees" resultType="app.scene.event.task.TaskAssigneeRow">
-    SELECT a.task_id, a.user_id, u.display_name, a.is_primary AS "primary"
+    SELECT a.task_id, a.user_id, member_name(u.id, #{eventId}) AS display_name, a.is_primary AS "primary"
     FROM task_assignees a
     JOIN users u ON u.id = a.user_id
     WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId}
@@ -54,7 +57,7 @@
       <foreach collection="taskIds" item="taskId" open="(" separator="," close=")">
         #{taskId}
       </foreach>
-    ORDER BY a.task_id, a.is_primary DESC, u.display_name, a.user_id
+    ORDER BY a.task_id, a.is_primary DESC, member_name(u.id, #{eventId}), a.user_id
   </select>
 
   <!-- #1187 지금 할 일: open tasks due by #{until}, the actor's, and with withUnassigned also the
@@ -65,6 +68,7 @@
     FROM tasks t
     WHERE t.space_id = #{spaceId} AND t.event_id = #{eventId}
       AND t.due_date IS NOT NULL AND t.due_date &lt;= #{until}
+      AND t.team_id IS NOT DISTINCT FROM #{teamId}
       AND t.status IN
       <foreach collection="openStatuses" item="status" open="(" separator="," close=")">
         #{status}

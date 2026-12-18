@@ -37,6 +37,7 @@ import { setMealCountsNow } from "../mocks/mealCounts";
 import { resetNoticeStore } from "../mocks/noticeStore";
 import { resetParticipantNotificationStore } from "../mocks/participantNotificationStore";
 import { resetTaskStore } from "../mocks/taskStore";
+import { resetTeamStore } from "../mocks/teamStore";
 import { resetNameTagTemplateStore } from "../mocks/nameTagTemplateStore";
 import { resetLastActiveStore } from "../mocks/lastActiveStore";
 import { deliveryTiming } from "../components/checkInDelivery";
@@ -59,6 +60,7 @@ afterEach(() => {
   resetEventFeatures();
   resetFeeStore();
   resetTaskStore();
+  resetTeamStore();
   resetNameTagTemplateStore();
   resetLastActiveStore();
   resetRetrospectiveStore();

@@ -187,7 +187,7 @@
 
   <select id="findLatestPublication" resultType="app.scene.event.ride.RidePublicationRow">
     SELECT rp.id AS publication_id, rp.board_version, rp.snapshot::text AS snapshot,
-           rp.published_at, u.display_name AS published_by_display_name
+           rp.published_at, member_name(u.id, #{eventId}) AS published_by_display_name
     FROM ride_publications rp
     JOIN users u ON u.id = rp.published_by
     WHERE rp.space_id = #{spaceId} AND rp.event_id = #{eventId}

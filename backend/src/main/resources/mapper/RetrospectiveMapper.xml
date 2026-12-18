@@ -4,7 +4,7 @@
 <mapper namespace="app.scene.event.retrospective.mapper.RetrospectiveMapper">
 
   <select id="find" resultType="app.scene.event.retrospective.RetrospectiveRow">
-    SELECT r.body, r.version, r.updated_at, u.display_name AS updated_by_display_name
+    SELECT r.body, r.version, r.updated_at, member_name(u.id, #{eventId}) AS updated_by_display_name
     FROM event_retrospectives r
     JOIN users u ON u.id = r.updated_by
     WHERE r.space_id = #{spaceId} AND r.event_id = #{eventId}

@@ -10,7 +10,8 @@ public record OperatorListItem(
     String displayName,
     String role,
     Instant lastActiveAt,
-    List<String> effectivePermissions) {
+    List<String> effectivePermissions,
+    UUID teamId) {
 
   public OperatorListItem {
     effectivePermissions = List.copyOf(effectivePermissions);

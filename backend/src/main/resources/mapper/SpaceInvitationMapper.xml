@@ -102,7 +102,7 @@
   </select>
 
   <select id="findActiveMembers" resultType="app.scene.space.invitation.SpaceMemberRow">
-    SELECT m.user_id AS user_id, u.display_name AS display_name, m.role AS role,
+    SELECT m.user_id AS user_id, coalesce(m.display_name, u.display_name) AS display_name, m.role AS role,
            g.email AS email, u.last_active_at AS last_active_at
     FROM members m
     JOIN users u ON u.id = m.user_id

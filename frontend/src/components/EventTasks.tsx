@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import type { EventDetail } from "../api/events";
+import { enabledFeatures } from "../api/eventFeatures";
+import { listTeams } from "../api/teams";
+import { TeamLines } from "./TeamLines";
 import { getMyPermissions, listOperators } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
@@ -19,12 +22,12 @@ import { taskSuggester as defaultSuggester } from "../ai/taskSuggestions";
 import type { TaskSuggester } from "../ai/taskSuggestions";
 import { Button } from "./Button";
 import { PlusIcon } from "./Icon";
-import { SegmentedControl } from "./SegmentedControl";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { reloadQuery } from "../api/queryClient";
 import { TaskSuggestionPanel } from "./TaskSuggestionPanel";
 import { taskStatusLabel } from "./taskCopy";
+import type { TaskStatus } from "../api/tasks";
 import { TaskCreateDrawer } from "./TaskCreateDrawer";
 import { TaskMonth } from "./TaskMonth";
 import { byDateTime, leadTime, myTaskGroups, periodText, type MyTaskGroupKey } from "./taskMonth";
@@ -35,8 +38,20 @@ import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
 import { TaskStarButton, TaskStarMark } from "./TaskStar";
 
-type View = "list" | "month";
-type Scope = "all" | "mine";
+/** 보기 탭 (Figma P07-01 View Tabs): 월 달력, 상태별 목록, 내 할 일 (#1139). */
+type View = "list" | "month" | "mine";
+const VIEW_TABS: { value: View; label: string }[] = [
+  { value: "month", label: "월" },
+  { value: "list", label: "목록" },
+  { value: "mine", label: "내 할 일" },
+];
+/** 목록 보기의 상태 묶음 (Figma P07-01 Grouped Work List): 묶음마다 점 색이 다르다. */
+const STATUS_GROUPS: { status: TaskStatus; title: string }[] = [
+  { status: "TODO", title: "해야 할 일" },
+  { status: "DOING", title: "진행 중" },
+  { status: "DONE", title: "완료" },
+  { status: "CANCELLED", title: "취소됨" },
+];
 const MY_GROUP_TITLE: Record<MyTaskGroupKey, string> = { overdue: "마감 지남", week: "이번 주", later: "그 뒤", undated: "마감 없음" };
 const WIDE_QUERY = "(min-width: 720px)";
 
@@ -84,22 +99,35 @@ function TaskList({
     queryKey: queryKeys.tasks(eventId, 0),
     queryFn: () => listTasks(eventId, { page: 0, size: 50 }),
   });
+  // 팀 (#1273): the 준비팀 reads each team as one line; a team STAFF's list is already their team's.
+  const inTeam = Boolean(event.myTeamId);
+  const teamsOn = enabledFeatures(event).has("teams") && !inTeam;
+  const teams = useQuery({
+    queryKey: queryKeys.teams(eventId),
+    queryFn: ({ signal }) => listTeams(eventId, signal),
+    enabled: teamsOn,
+  });
+  const teamList = teamsOn ? (teams.data?.items ?? []) : [];
   // 담당자 색을 운영자끼리 겹치지 않게 나눈다 (#936). 업무 만들기 서랍과 같은 목록을 쓴다.
   const operators = useQuery({ queryKey: queryKeys.operators(eventId), queryFn: () => listOperators(eventId) });
   // 보던 보기와 달은 주소에 둔다(#694): 상세에서 돌아와도 월·보던 달 그대로.
   const [params, setParams] = useSearchParams();
-  const view: View = params.get("view") === "list" ? "list" : "month";
+  // 내 할 일 (#1139)은 주소의 scope=mine으로 새로고침해도 남는다.
+  const view: View = params.get("scope") === "mine" ? "mine" : params.get("view") === "list" ? "list" : "month";
   const monthParam = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(params.get("month") ?? "");
   const shownMonth = monthParam ? { year: Number(monthParam[1]), month: Number(monthParam[2]) } : undefined;
-  // 내 할 일 (#1139): 주소의 scope=mine으로 새로고침해도 남는다. 보기·달을 바꿔도 함께 둔다.
-  const scope: Scope = params.get("scope") === "mine" ? "mine" : "all";
-  const withScope = (next: Record<string, string>) => (scope === "mine" ? { ...next, scope: "mine" } : next);
-  const setScope = (next: Scope) =>
-    setParams(next === "mine" ? { scope: "mine" } : view === "list" ? { view: "list" } : {}, { replace: true });
   const setView = (next: View) =>
-    setParams(withScope(next === "month" ? {} : { view: "list" }), { replace: true });
+    setParams(next === "mine" ? { scope: "mine" } : next === "list" ? { view: "list" } : {}, { replace: true });
   const setMonth = (next: { year: number; month: number }) =>
-    setParams(withScope({ month: `${next.year}-${String(next.month).padStart(2, "0")}` }), { replace: true });
+    setParams({ month: `${next.year}-${String(next.month).padStart(2, "0")}` }, { replace: true });
+  // 업무 검색 (Figma P07-01 Work Search): 제목으로 거른다. 보기를 바꿔도 남는다.
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLocaleLowerCase();
+  const shown = tasks.data
+    ? needle
+      ? tasks.data.items.filter((task) => task.title.toLocaleLowerCase().includes(needle))
+      : tasks.data.items
+    : [];
   const location = useLocation();
   const wide = useWideMonth();
   const [today] = useState(() => localDate(Date.now(), eventTimeZone(event)));
@@ -148,7 +176,6 @@ function TaskList({
       framed
     >
       <div className="event-tasks">
-        <p className="event-tasks__support">행사 준비에 필요한 업무와 담당자, 마감 상태를 확인해요.</p>
         {tasks.isPending ? <p>불러오는 중이에요.</p> : null}
         {tasks.isError ? (
           <RetryButton onClick={() => reloadQuery(tasks)}>
@@ -164,43 +191,62 @@ function TaskList({
         {tasks.data || canWrite ? (
           <div className="event-tasks__toolbar">
             {tasks.data ? (
-              <SegmentedControl
-                label="범위"
-                options={[
-                  { value: "all", label: "전체" },
-                  { value: "mine", label: "내 할 일" },
-                ]}
-                value={scope}
-                onChange={setScope}
-              />
+              <div className="event-tasks__tabs" role="group" aria-label="보기">
+                {VIEW_TABS.map((tab) => (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    className="event-tasks__tab"
+                    aria-pressed={view === tab.value}
+                    onClick={() => setView(tab.value)}
+                  >
+                    <TabGlyph view={tab.value} />
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             ) : null}
-            {tasks.data && scope === "all" ? (
-              <SegmentedControl
-                label="보기"
-                options={[
-                  { value: "month", label: "월" },
-                  { value: "list", label: "목록" },
-                ]}
-                value={view}
-                onChange={setView}
-              />
-            ) : null}
-            {canWrite ? (
-              <Button type="button" variant="primary" size={40} className="event-tasks__add" onClick={() => setCreating({ startDate: "", dueDate: "" })}>
-                <PlusIcon />
-                업무 추가
-              </Button>
-            ) : null}
+            <div className="event-tasks__actions">
+              {tasks.data && tasks.data.page.totalItems > 0 ? (
+                <label className="event-tasks__search">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+                    <circle cx="7" cy="7" r="4.75" stroke="currentColor" strokeWidth="1.4" />
+                    <path d="M10.5 10.5 14 14" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                  </svg>
+                  <input
+                    type="search"
+                    value={query}
+                    placeholder="업무 검색"
+                    aria-label="업무 검색"
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                </label>
+              ) : null}
+              {canWrite ? (
+                <Button type="button" variant="primary" size={40} className="event-tasks__add" onClick={() => setCreating({ startDate: "", dueDate: "" })}>
+                  <PlusIcon />
+                  업무 추가
+                </Button>
+              ) : null}
+            </div>
           </div>
         ) : null}
-        {tasks.data && tasks.data.page.totalItems > 0 && scope === "mine" ? (
-          <MyTasks tasks={tasks.data.items} userId={me.data?.userId} today={today} eventId={eventId} back={location.search} star={star} />
+        {teamList.length > 0 && !needle ? (
+          <TeamLines
+            eventId={eventId}
+            teams={teamList}
+            renderTasks={(items) => <TaskRows tasks={starredFirst(byDateTime(items))} eventId={eventId} back={location.search} />}
+          />
+        ) : null}
+        {needle && tasks.data && tasks.data.page.totalItems > 0 && shown.length === 0 ? <p>찾는 업무가 없어요.</p> : null}
+        {tasks.data && tasks.data.page.totalItems > 0 && view === "mine" ? (
+          <MyTasks tasks={shown} userId={me.data?.userId} today={today} eventId={eventId} back={location.search} star={star} />
         ) : null}
         {/* An empty month says nothing yet (DEC-127): with no task the 추천 업무 plan comes first. */}
-        {tasks.data && scope === "all" && view === "month" && tasks.data.page.totalItems > 0 ? (
+        {tasks.data && view === "month" && tasks.data.page.totalItems > 0 ? (
           <>
             <TaskMonth
-              tasks={tasks.data.items}
+              tasks={shown}
               period={{ startDate: event.startDate, endDate: event.endDate }}
               today={today}
               wide={wide}
@@ -214,11 +260,11 @@ function TaskList({
                   : undefined
               }
             />
-            {tasks.data.items.some((task) => task.dueDate === null) ? (
+            {shown.some((task) => task.dueDate === null) ? (
               <section className="event-tasks__undated" aria-label="날짜 없는 업무">
                 <h3>날짜 없는 업무</h3>
                 <TaskRows
-                  tasks={starredFirst(tasks.data.items.filter((task) => task.dueDate === null))}
+                  tasks={starredFirst(shown.filter((task) => task.dueDate === null))}
                   eventId={eventId}
                   back={location.search}
                   star={star}
@@ -227,11 +273,11 @@ function TaskList({
             ) : null}
           </>
         ) : null}
-        {tasks.data && scope === "all" && view === "list" && tasks.data.items.length > 0 ? (
-          <TaskRows tasks={starredFirst(byDateTime(tasks.data.items))} eventId={eventId} back={location.search} star={star} />
+        {tasks.data && view === "list" && shown.length > 0 ? (
+          <StatusGroups tasks={shown} eventId={eventId} back={location.search} star={star} />
         ) : null}
         {/* 업무를 만들 권한이 없으면 추천 목록도 보이지 않는다: 체크해도 추가할 수 없기 때문이다 (#667). */}
-        {!canWrite ? null : open ? (
+        {!canWrite || inTeam ? null : open ? (
           <TaskSuggestionPanel
             eventId={eventId}
             titles={tasks.data?.items.map((task) => task.title) ?? []}
@@ -246,7 +292,16 @@ function TaskList({
         )}
         {/* 서랍은 이 안에 둔다: 넓은 화면의 framed 본문은 직계 자식마다 좌우 여백을 주기 때문이다. */}
         {creating ? (
-          <TaskCreateDrawer eventId={eventId} initial={creating} onClose={() => setCreating(null)} onCreated={() => reloadQuery(tasks)} />
+          <TaskCreateDrawer
+            eventId={eventId}
+            initial={creating}
+            teams={teamList.length > 0 ? teamList : undefined}
+            onClose={() => setCreating(null)}
+            onCreated={() => {
+              void queryClient.invalidateQueries({ queryKey: queryKeys.teams(eventId) });
+              return reloadQuery(tasks);
+            }}
+          />
         ) : null}
       </div>
     </OperatorShell>
@@ -284,13 +339,8 @@ function MyTasks({
   );
 }
 
-type StarControl = { busy: string | null; onToggle: (task: TaskListItem, next: boolean) => void };
-
-/**
- * 업무 행. 별(#1138)은 카드 왼쪽 자리에 둔다: 고칠 수 있으면 별 버튼(취소된 업무는 잠김), 아니면 단
- * 업무에만 별. 버튼이 링크 안에 들어가지 않게 카드 옆 형제로 둔다.
- */
-function TaskRows({
+/** 목록 보기 (Figma P07-01): 상태별 묶음. 빈 묶음은 두지 않는다. 묶음 안은 날짜순, 별표 업무가 위로 (#1138). */
+function StatusGroups({
   tasks,
   eventId,
   back,
@@ -302,7 +352,47 @@ function TaskRows({
   star?: StarControl;
 }) {
   return (
-    <ul className="event-tasks__rows">
+    <>
+      {STATUS_GROUPS.map(({ status, title }) => {
+        const items = tasks.filter((task) => task.status === status);
+        if (items.length === 0) return null;
+        return (
+          <section key={status} className="event-tasks__group" aria-label={title}>
+            <h3 className="event-tasks__group-title">
+              <span className={`event-tasks__group-dot event-tasks__group-dot--${status.toLowerCase()}`} aria-hidden="true" />
+              {title}
+              <span className="event-tasks__group-count">{items.length}개 업무</span>
+            </h3>
+            <TaskRows tasks={starredFirst(byDateTime(items))} eventId={eventId} back={back} star={star} grouped />
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+type StarControl = { busy: string | null; onToggle: (task: TaskListItem, next: boolean) => void };
+
+/**
+ * 업무 행. 별(#1138)은 카드 왼쪽 자리에 둔다: 고칠 수 있으면 별 버튼(취소된 업무는 잠김), 아니면 단
+ * 업무에만 별. 버튼이 링크 안에 들어가지 않게 카드 옆 형제로 둔다.
+ */
+function TaskRows({
+  tasks,
+  eventId,
+  back,
+  star,
+  grouped = false,
+}: {
+  tasks: readonly TaskListItem[];
+  eventId: string;
+  back: string;
+  star?: StarControl;
+  /** 상태 묶음 안: 상태는 묶음 머리가 말하니 배지를 뺀다. */
+  grouped?: boolean;
+}) {
+  return (
+    <ul className={`event-tasks__rows${grouped ? " event-tasks__rows--grouped" : ""}`}>
       {tasks.map((task) => {
         const time = leadTime(task);
         return (
@@ -323,17 +413,31 @@ function TaskRows({
               {time ? <span className="event-tasks__time">{time}</span> : null}
               {task.title}
             </span>
-            <span className="event-tasks__status">
-              <span className={`event-tasks__badge event-tasks__badge--${task.status.toLowerCase()}`}>
-                <span className="event-tasks__badge-dot" aria-hidden="true" />
-                {taskStatusLabel(task.status)}
+            {grouped ? null : (
+              <span className="event-tasks__status">
+                <span className={`event-tasks__badge event-tasks__badge--${task.status.toLowerCase()}`}>
+                  <span className="event-tasks__badge-dot" aria-hidden="true" />
+                  {taskStatusLabel(task.status)}
+                </span>
               </span>
+            )}
+            <span className="event-tasks__meta event-tasks__period">
+              {task.dueDate ? (
+                <>
+                  <CalendarGlyph />
+                  {periodText(task)}
+                </>
+              ) : null}
+            </span>
+            <span className="event-tasks__meta event-tasks__count">
+              {task.checklist.total > 0 ? (
+                <span className="event-tasks__progress">
+                  <ChecklistGlyph />
+                  {`${task.checklist.done}/${task.checklist.total}`}
+                </span>
+              ) : null}
             </span>
             <AssigneeCell assignees={task.assignees} />
-            <span className="event-tasks__meta event-tasks__period">{task.dueDate ? periodText(task) : ""}</span>
-            <span className="event-tasks__meta event-tasks__count">
-              {task.checklist.total > 0 ? `${task.checklist.done}/${task.checklist.total}` : ""}
-            </span>
             <span className="scene-chevron scene-chevron--end" aria-hidden="true" />
           </Link>
         </li>
@@ -354,5 +458,45 @@ function AssigneeCell({ assignees }: { assignees: readonly TaskAssignee[] }) {
       <span className="event-tasks__assignee-name">{name}</span>
       {more ? <span className="event-tasks__assignee-more">{more}</span> : null}
     </span>
+  );
+}
+
+/** 마감 칸 앞 달력 (Figma SCENE / Work / List Row "Due"). */
+function CalendarGlyph() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+      <rect x="2.5" y="3.5" width="11" height="10" rx="1.5" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** 체크 칸 앞 목록 (Figma SCENE / Work / List Row "Checklist Progress"). */
+function ChecklistGlyph() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+      <path d="M2.5 4h2M2.5 8h2M2.5 12h2M6.5 4h7M6.5 8h7M6.5 12h7" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** 보기 탭 앞 아이콘 (Figma P07-01 View Tabs, 17px). */
+function TabGlyph({ view }: { view: View }) {
+  return (
+    <svg width="17" height="17" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+      {view === "month" ? (
+        <>
+          <rect x="2.5" y="3.5" width="11" height="10" rx="1.5" stroke="currentColor" strokeWidth="1.2" />
+          <path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+        </>
+      ) : view === "list" ? (
+        <path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+      ) : (
+        <>
+          <circle cx="8" cy="5.5" r="2.75" stroke="currentColor" strokeWidth="1.2" />
+          <path d="M3 13.5c.6-2.4 2.6-3.75 5-3.75s4.4 1.35 5 3.75" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
   );
 }

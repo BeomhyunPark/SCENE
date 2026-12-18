@@ -72,7 +72,7 @@
   </update>
 
   <select id="listRevisorNames" resultType="app.scene.event.application.RevisorName">
-    SELECT a.id AS application_id, u.display_name
+    SELECT a.id AS application_id, member_name(u.id, #{eventId})
     FROM applications a
     JOIN users u ON u.id = a.revised_by_user_id
     WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId} AND a.participant_id = #{participantId}

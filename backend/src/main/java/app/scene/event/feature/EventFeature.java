@@ -23,7 +23,9 @@ public enum EventFeature {
   /** 설문·회고. */
   WRAPUP("wrapup"),
   /** 회비 (DEC-132): the fee, 입금 안내 and per-person 입금 확인. */
-  FEES("fees");
+  FEES("fees"),
+  /** 팀 (#1273): teams such as 방송팀 next to the 준비팀, each with its own tasks. */
+  TEAMS("teams");
 
   private final String key;
 

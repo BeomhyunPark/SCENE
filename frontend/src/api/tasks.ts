@@ -93,7 +93,10 @@ export const TASK_DESCRIPTION_MAX = 2000;
 /** #1138: one importance mark (별표), not a priority scale. Toggled the same way on create and edit. */
 export type TaskStar = { starred: boolean };
 
-export type TaskDetail = TaskProgress & { title: string; description: string | null } & TaskDates & TaskTimes & TaskStar;
+/** 팀 (#1273): the task's team, null (or absent from an older server) for the 준비팀. */
+export type TaskTeam = { teamId?: string | null };
+
+export type TaskDetail = TaskProgress & { title: string; description: string | null } & TaskDates & TaskTimes & TaskStar & TaskTeam;
 
 export type TaskListItem = {
   taskId: string;
@@ -114,12 +117,13 @@ export function starredFirst<T extends TaskStar>(tasks: readonly T[]): T[] {
   return [...tasks.filter((task) => task.starred), ...tasks.filter((task) => !task.starred)];
 }
 
+/** The 준비팀's tasks, or with `team` one team's (#1273). A team STAFF always gets their own team's. */
 export function listTasks(
   eventId: string,
-  query: { page: number; size: number },
+  query: { page: number; size: number; team?: string },
 ): Promise<ItemPage<TaskListItem>> {
   return apiRequest(`/api/v1/operator/events/${eventId}/tasks`, {
-    query: { page: query.page, size: query.size },
+    query: query.team ? { page: query.page, size: query.size, team: query.team } : { page: query.page, size: query.size },
   });
 }
 
@@ -139,9 +143,12 @@ export function createTask(
     checklist?: string[];
     /** #1138: sent only when on, so a plain create keeps its old body. */
     starred?: boolean;
+    /** 팀 (#1273): sent only when one is picked; none is the 준비팀. */
+    teamId?: string | null;
   },
 ): Promise<TaskDetail> {
   const body: {
+    teamId?: string;
     title: string;
     primaryAssigneeUserId?: string;
     secondaryAssigneeUserIds?: string[];
@@ -154,6 +161,7 @@ export function createTask(
     starred?: boolean;
   } = { title: input.title };
   if (input.starred) body.starred = true;
+  if (input.teamId) body.teamId = input.teamId;
   if (input.checklist && input.checklist.length > 0) body.checklist = input.checklist;
   if (input.primaryAssigneeUserId) {
     body.primaryAssigneeUserId = input.primaryAssigneeUserId;
@@ -190,6 +198,8 @@ export function patchTask(
     startTime?: string | null;
     dueTime?: string | null;
     starred?: boolean;
+    /** 팀 (#1273): moves the task; null is the 준비팀. Assignees outside the team drop off. */
+    teamId?: string | null;
   },
 ): Promise<TaskDetail> {
   return apiRequest(`/api/v1/operator/events/${eventId}/tasks/${taskId}`, {

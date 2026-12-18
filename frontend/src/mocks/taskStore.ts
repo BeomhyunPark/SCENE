@@ -4,7 +4,8 @@ import { localEvent, localUsers } from "./fixtures/seed";
 
 type Role = "OWNER" | "MANAGER" | "STAFF";
 
-type OperatorRow = { eventId: string; userId: string; displayName: string; role: Role };
+/** 팀 (#1273): `teamId` only on a STAFF in a team; absent is the 준비팀. */
+type OperatorRow = { eventId: string; userId: string; displayName: string; role: Role; customName?: string | null; teamId?: string | null };
 
 type ItemRow = {
   itemId: string;
@@ -36,6 +37,8 @@ type TaskRow = {
   description?: string | null;
   /** #1138: the one importance mark. */
   starred?: boolean;
+  /** 팀 (#1273): absent or null is a 준비팀 task. */
+  teamId?: string | null;
 };
 
 export type TaskFailure = {
@@ -133,11 +136,54 @@ export function replacePermissions(
   return permissionsFor(eventId, actorId, userId);
 }
 
-export function tasksFor(eventId: string, actorId: string): TaskListItem[] | TaskFailure {
+/** 팀 (#1273): the reader's team, null for the 준비팀. */
+export function teamOfOperator(eventId: string, userId: string): string | null {
+  const row = operators.find((operator) => operator.eventId === eventId && operator.userId === userId);
+  return row?.role === "STAFF" ? (row.teamId ?? null) : null;
+}
+
+/** 팀 (#1273): puts a STAFF in a team with the team's starting overrides, or back in the 준비팀. */
+export function setOperatorTeam(eventId: string, userId: string, teamId: string | null): OperatorRow | null {
+  const row = operators.find((operator) => operator.eventId === eventId && operator.userId === userId);
+  if (!row) return null;
+  const before = teamOfOperator(eventId, userId);
+  if (teamId) row.teamId = teamId;
+  else delete row.teamId;
+  const key = `${eventId}|${userId}`;
+  const stored = overrides.get(key) ?? { grants: [], revokes: [] };
+  const grants = stored.grants.filter((one) => one !== "TASK_WRITE");
+  const revokes = stored.revokes.filter((one) => one !== "CHECKIN_WRITE");
+  if (teamId) overrides.set(key, { grants: [...grants, "TASK_WRITE"].sort(), revokes: [...revokes, "CHECKIN_WRITE"].sort() });
+  else if (before) overrides.set(key, { grants, revokes });
+  return row;
+}
+
+/** 팀 (#1273): "방송팀 3/5" and the earliest past-due date of an open task. */
+export function teamTaskSummary(eventId: string, teamId: string, today: string) {
+  const own = tasks.filter((task) => task.eventId === eventId && task.teamId === teamId && task.status !== "CANCELLED");
+  const late = own
+    .filter((task) => (task.status === "TODO" || task.status === "DOING") && task.dueDate && task.dueDate < today)
+    .map((task) => task.dueDate as string)
+    .sort();
+  return {
+    done: own.filter((task) => task.status === "DONE").length,
+    total: own.length,
+    overdueSince: late[0] ?? null,
+    members: operators.filter((row) => row.eventId === eventId && row.role === "STAFF" && row.teamId === teamId).length,
+  };
+}
+
+/** 팀 (#1273): a team going away hands its tasks to the 준비팀. */
+export function releaseTeamTasks(eventId: string, teamId: string): void {
+  for (const task of tasks) if (task.eventId === eventId && task.teamId === teamId) task.teamId = null;
+}
+
+export function tasksFor(eventId: string, actorId: string, team?: string | null): TaskListItem[] | TaskFailure {
   const gate = open(eventId, actorId);
   if (gate) return gate;
+  const scope = teamOfOperator(eventId, actorId) ?? team ?? null;
   return tasks
-    .filter((task) => task.eventId === eventId)
+    .filter((task) => task.eventId === eventId && (task.teamId ?? null) === scope)
     .sort((left, right) => left.taskId.localeCompare(right.taskId))
     .map((task) => toListItem(task));
 }
@@ -147,6 +193,7 @@ export function taskDetail(eventId: string, taskId: string, actorId: string): Ta
   if (missing) return missing;
   const gate = open(eventId, actorId);
   if (gate) return gate;
+  if (!sees(eventId, actorId, taskRow(eventId, taskId)!)) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   return toDetail(taskRow(eventId, taskId)!, actorId, null);
 }
 
@@ -179,7 +226,9 @@ export function createTask(
   const starred = body.starred === true;
   const labels = readChecklist(body.checklist);
   if (labels === null) return field("checklist");
+  const teamId = teamOfOperator(eventId, actorId) ?? (typeof body.teamId === "string" ? body.teamId : null);
   const task: TaskRow = {
+    ...(teamId ? { teamId } : {}),
     ...dates,
     description,
     starred,
@@ -273,10 +322,22 @@ export function patchTask(
   const write = requireWrite(eventId, actorId);
   if (write) return write;
   const task = taskRow(eventId, taskId)!;
+  if (!sees(eventId, actorId, task)) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   const archived = archivedFailure(eventId, actorId, task);
   if (archived) return archived;
   const before = { ...task, secondaryUserIds: [...task.secondaryUserIds] };
   let assigneesChanged = false;
+  // 팀 (#1273): only the 준비팀 moves a task; whoever is not in the new team leaves it.
+  if ("teamId" in body && teamOfOperator(eventId, actorId) === null) {
+    const next = typeof body.teamId === "string" ? body.teamId : null;
+    if (next !== (task.teamId ?? null)) {
+      task.teamId = next;
+      task.version += 1;
+      const inTeam = (userId: string) => teamOfOperator(eventId, userId) === next;
+      if (task.primaryUserId && !inTeam(task.primaryUserId)) task.primaryUserId = null;
+      task.secondaryUserIds = task.primaryUserId ? task.secondaryUserIds.filter(inTeam) : [];
+    }
+  }
   if ("title" in body) {
     if (typeof body.title !== "string") return field("title");
     const title = body.title.trim();
@@ -511,7 +572,18 @@ export function reopenTask(
 export function operatorsFor(eventId: string, actorId: string): OperatorRow[] | TaskFailure {
   const gate = open(eventId, actorId);
   if (gate) return gate;
-  return operators.filter((row) => row.eventId === eventId);
+  // 팀 (#1273): a team STAFF lists their own team only.
+  const team = teamOfOperator(eventId, actorId);
+  return operators.filter((row) => row.eventId === eventId && (team === null || (row.role === "STAFF" && row.teamId === team)));
+}
+
+/** The signed-in operator's own name for this event (null clears it). Event name, else organization name, else Google name. */
+export function renameOperator(eventId: string, userId: string, name: string | null, fallback: string): OperatorRow | null {
+  const row = operators.find((candidate) => candidate.eventId === eventId && candidate.userId === userId);
+  if (!row) return null;
+  row.customName = name;
+  row.displayName = name ?? fallback;
+  return row;
 }
 
 /** Event role of one user, or null. Used by the invitation mock. */
@@ -556,6 +628,7 @@ export function addOperatorByOwner(eventId: string, actorId: string, body: unkno
   const displayName = localUsers.find((user) => user.userId === input.userId)?.displayName ?? "";
   const row: OperatorRow = { eventId, userId: input.userId, displayName, role };
   operators.push(row);
+  if (typeof input.teamId === "string" && role === "STAFF") setOperatorTeam(eventId, input.userId, input.teamId);
   return row;
 }
 
@@ -582,6 +655,9 @@ export function changeRoleByOwner(
   if (eventById(eventId)?.lifecycleStatus === "ARCHIVED") return { status: 409, code: "EVENT_ARCHIVED" };
   overrides.delete(`${eventId}|${userId}`);
   row.role = role;
+  // 팀 (#1273): only a STAFF is in a team; one who stays starts again from the team's overrides.
+  if (role !== "STAFF") delete row.teamId;
+  else if (row.teamId) setOperatorTeam(eventId, userId, row.teamId);
   return row;
 }
 
@@ -735,6 +811,12 @@ function field(name: string): TaskFailure {
   return { status: 400, code: "VALIDATION_FAILED", errors: [{ field: name }] };
 }
 
+/** 팀 (#1273): the 준비팀 sees every task, a team its own. */
+function sees(eventId: string, actorId: string, task: TaskRow): boolean {
+  const team = teamOfOperator(eventId, actorId);
+  return team === null || (task.teamId ?? null) === team;
+}
+
 function taskRow(eventId: string, taskId: string): TaskRow | undefined {
   return tasks.find((task) => task.eventId === eventId && task.taskId === taskId);
 }
@@ -837,6 +919,7 @@ function toDetail(task: TaskRow, actorId: string, outcome: TaskOutcome): TaskDet
     dueTime: task.dueTime ?? null,
     description: task.description ?? null,
     starred: task.starred ?? false,
+    ...(task.teamId !== undefined ? { teamId: task.teamId } : {}),
   };
 }
 

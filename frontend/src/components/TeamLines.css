@@ -1,0 +1,67 @@
+/* 팀 (#1273): one bordered list, a line per team, like the task rows around it. */
+.team-lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  list-style: none;
+}
+
+.team-lines__item + .team-lines__item {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.team-lines__line {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  text-align: left;
+  cursor: pointer;
+}
+
+.team-lines__name {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--scene-label-m);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-lines__count {
+  color: var(--color-text-secondary);
+  font: var(--scene-caption-m);
+  font-variant-numeric: tabular-nums;
+}
+
+.team-lines__late {
+  color: var(--color-danger-fg);
+  font: var(--scene-caption-m);
+}
+
+/* Beats the hover nudge in pressable.css, so an open line keeps pointing down. */
+.team-lines .team-lines__line[aria-expanded="true"] .scene-chevron.team-lines__chevron--open {
+  transform: rotate(135deg);
+}
+
+.team-lines__tasks {
+  padding: 0 8px 8px;
+}
+
+.team-lines__note {
+  margin: 0;
+  padding: 0 14px 12px;
+  color: var(--color-text-secondary);
+  font: var(--scene-caption-m);
+}

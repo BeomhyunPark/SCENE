@@ -138,7 +138,7 @@ describe("기록 screen (I7 #280)", () => {
     expect(await screen.findByRole("heading", { name: "김하나" }, WAIT)).toBeInTheDocument();
   });
 
-  it("puts 기록 in the event menu above 설정", async () => {
+  it("puts 기록 in the event menu after 알림 (Figma P07-01)", async () => {
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/history`);
     await screen.findByRole("list", { name: "기록 목록" }, WAIT);
@@ -149,7 +149,7 @@ describe("기록 screen (I7 #280)", () => {
     const names = within(sidebar)
       .getAllByRole("link")
       .map((item) => item.textContent);
-    expect(names.indexOf("기록")).toBe(names.indexOf("설정") - 1);
+    expect(names.indexOf("기록")).toBe(names.indexOf("알림") + 1);
   });
 
   it("tells STAFF they cannot see it", async () => {

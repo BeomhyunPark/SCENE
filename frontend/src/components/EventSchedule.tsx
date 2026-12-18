@@ -91,7 +91,7 @@ function ScheduleFrame({ event, spaceName }: { event: EventDetail; spaceName?: s
   return (
     <ScheduleShell event={event} spaceName={spaceName} board>
       {board.data ? (
-        <Board eventId={event.eventId} context={context} board={board.data} fetching={board.isFetching} />
+        <Board eventId={event.eventId} context={context} board={board.data} fetching={board.isFetching} team={Boolean(event.myTeamId)} />
       ) : (
         <>
           <Head context={context} />
@@ -186,7 +186,8 @@ function saveAudience(eventId: string, view: AudienceView) {
   }
 }
 
-function Board({ eventId, context, board, fetching }: { eventId: string; context: string; board: ScheduleBoard; fetching: boolean }) {
+/** `team` (#1273): a team STAFF reads the items shared with their team, without publication or audience. */
+function Board({ eventId, context, board, fetching, team = false }: { eventId: string; context: string; board: ScheduleBoard; fetching: boolean; team?: boolean }) {
   const eventHref = `/events/${eventId}`;
   const location = useLocation();
   const navigate = useNavigate();
@@ -217,7 +218,8 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
   // 행사 전체 / 하루 보기 (SCENE 시간표 frame 172:3): every day side by side on wide screens, or one day.
   // Remembered per event for this tab, so coming back from 일정 추가·고치기 keeps the picked view.
   const [allDays, setAllDays] = useState(() => readAllDays(eventId));
-  const [audience, setAudience] = useState(() => readAudience(eventId));
+  const [chosenAudience, setAudience] = useState(() => readAudience(eventId));
+  const audience: AudienceView = team ? "all" : chosenAudience;
   const wide = wideScreen && allDays && board.days.length > 1;
   const inPeriod = board.items.filter((item) => !item.outOfPeriod);
   const nowNext = scheduleNowNext(inPeriod, now, board.days, board.timeZone);
@@ -351,7 +353,8 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
           ) : null
         }
       />
-      <p className="event-schedule__status">
+      {team ? null : (
+        <p className="event-schedule__status">
         <span>
           {firstPublish
             ? "아직 공개하지 않았어요"
@@ -365,13 +368,14 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
               : "모두 공개했어요"}
         </span>
         {fetching ? <span className="event-groups__fetching">새로 읽는 중</span> : null}
-      </p>
+        </p>
+      )}
       {notice ? (
         <p className={`event-groups__notice event-groups__notice--${notice.tone}`} role={notice.tone === "error" ? "alert" : "status"}>
           {sentenceLines(notice.text)}
         </p>
       ) : null}
-      {blocked ? (
+      {blocked && !team ? (
         <p className="event-groups__blocked" role="note">
           {sentenceLines(blocked)}
         </p>
@@ -399,6 +403,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
             </Button>
           ) : null}
           <div className="event-schedule__view-switches">
+            {team ? null : (
             <SegmentedControl
               className="event-schedule__audience-switch"
               label="누구의 일정"
@@ -409,6 +414,7 @@ function Board({ eventId, context, board, fetching }: { eventId: string; context
                 saveAudience(eventId, next);
               }}
             />
+            )}
             {wideScreen && board.days.length > 1 ? (
               <SegmentedControl
                 className="event-schedule__view-switch"

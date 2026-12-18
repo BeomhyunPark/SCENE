@@ -139,7 +139,7 @@
            e.kind,
            e.at AS occurred_at,
            e.actor_type,
-           CASE WHEN e.actor_type = 'PARTICIPANT' THEN p.name ELSE u.display_name END AS actor_name,
+           CASE WHEN e.actor_type = 'PARTICIPANT' THEN p.name ELSE member_name(u.id, #{eventId}) END AS actor_name,
            e.participant_id,
            cur.id AS application_id,
            p.name AS participant_name,

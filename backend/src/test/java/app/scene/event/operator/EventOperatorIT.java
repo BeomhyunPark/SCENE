@@ -294,7 +294,7 @@ class EventOperatorIT {
     assertThat(listed).doesNotContain(contact, token, "permissions", "session");
     JsonNode first = json.readTree(listed).get("items").get(0);
     assertThat(first.propertyNames())
-        .containsExactlyInAnyOrder("userId", "displayName", "role", "lastActiveAt");
+        .containsExactlyInAnyOrder("userId", "displayName", "role", "lastActiveAt", "teamId");
     // #955: the owner's own request is recorded before the list is read; the manager never signed
     // in.
     for (JsonNode item : json.readTree(listed).get("items")) {
@@ -314,7 +314,7 @@ class EventOperatorIT {
             .getContentAsString();
     assertThat(oneBody).doesNotContain(contact, token);
     assertThat(json.readTree(oneBody).propertyNames())
-        .containsExactlyInAnyOrder("userId", "displayName", "role", "lastActiveAt");
+        .containsExactlyInAnyOrder("userId", "displayName", "role", "lastActiveAt", "teamId");
 
     mvc.perform(
             delete(one(fx.eventId, fx.managerId)).cookie(owner, csrf()).header(CSRF_HEADER, CSRF))

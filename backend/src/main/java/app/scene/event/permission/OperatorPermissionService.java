@@ -16,6 +16,9 @@ import app.scene.common.web.Sorts;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
+import app.scene.event.team.TeamPermissions;
+import app.scene.event.team.TeamScope;
+import app.scene.event.team.TeamService;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
 import app.scene.space.ListedEventOperator;
@@ -61,6 +64,8 @@ public class OperatorPermissionService {
   private final AuditLogRepository auditLogs;
   private final JsonMapper json;
   private final Clock clock;
+  private final TeamScope teams;
+  private final TeamPermissions teamPermissions;
 
   public OperatorPermissionService(
       EventRepository events,
@@ -71,7 +76,11 @@ public class OperatorPermissionService {
       OperatorAccess access,
       AuditLogRepository auditLogs,
       JsonMapper json,
-      Clock clock) {
+      Clock clock,
+      TeamScope teams,
+      TeamPermissions teamPermissions) {
+    this.teams = teams;
+    this.teamPermissions = teamPermissions;
     this.events = events;
     this.eventUsers = eventUsers;
     this.permissions = permissions;
@@ -94,9 +103,14 @@ public class OperatorPermissionService {
     boolean withPermissions = includePermissions(gate, include);
     PageRequest request = PageRequest.of(page, size);
     String order = orderClause(Sorts.parse(sort, OPERATOR_SORTS));
-    long total = eventUsers.countOperators(location.spaceId(), eventId);
+    // 팀 (#1273): a team STAFF lists their own team, never the 준비팀.
+    UUID team = teams.memberTeam(location.spaceId(), eventId, actorId);
+    long total =
+        team == null
+            ? eventUsers.countOperators(location.spaceId(), eventId)
+            : eventUsers.countTeamOperators(location.spaceId(), eventId, team);
     List<ListedEventOperator> items =
-        eventUsers.findOperators(location.spaceId(), eventId, request, order);
+        eventUsers.findOperators(location.spaceId(), eventId, team, request, order);
     if (!withPermissions) {
       return ItemPage.of(items, request, total);
     }
@@ -109,7 +123,8 @@ public class OperatorPermissionService {
               row.displayName(),
               row.role(),
               row.lastActiveAt(),
-              permissions.effective()));
+              permissions.effective(),
+              row.teamId()));
     }
     return ItemPage.of(detailed, request, total);
   }
@@ -135,7 +150,16 @@ public class OperatorPermissionService {
     }
     UUID targetUserId = requiredUserId(body);
     String role = requiredRole(body);
+    UUID teamId = TeamService.optionalTeam(body);
+    if (teamId != null && !"STAFF".equals(role)) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", TeamScope.TEAM_FIELD));
+    }
+    teams.requireTeam(location.spaceId(), eventId, teamId);
     add(actorId, location.spaceId(), eventId, targetUserId, role);
+    if (teamId != null) {
+      teamPermissions.place(
+          location.spaceId(), eventId, targetUserId, teamId, actorId, clock.instant());
+    }
     return requiredOperator(location.spaceId(), eventId, targetUserId);
   }
 
@@ -281,6 +305,11 @@ public class OperatorPermissionService {
     permissions.delete(spaceId, eventId, targetUserId);
     if (eventUsers.updateRole(spaceId, eventId, targetUserId, role) != 1) {
       throw new IllegalStateException("event operator role was not updated");
+    }
+    // 팀 (#1273): a STAFF who stays in a team starts again from the team's overrides; any other
+    // role has left the team in updateRole.
+    if (teams.memberTeam(spaceId, eventId, targetUserId) != null) {
+      teamPermissions.join(spaceId, eventId, targetUserId, actorId, clock.instant());
     }
     Map<String, Object> detail = new LinkedHashMap<>();
     detail.put("userId", targetUserId);

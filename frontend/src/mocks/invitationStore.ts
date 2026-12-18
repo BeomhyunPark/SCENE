@@ -1,6 +1,7 @@
 import { localUsers } from "./fixtures/seed";
 import { eventById } from "./operatorStore";
-import { addOperator, eventRoleOf, operatorsFor } from "./taskStore";
+import { addOperator, eventRoleOf, operatorsFor, setOperatorTeam } from "./taskStore";
+import { teamExists } from "./teamStore";
 
 type Status = "PENDING" | "ACCEPTED" | "REVOKED" | "SUPERSEDED";
 
@@ -15,6 +16,8 @@ type Stored = {
   token: string;
   invitedBy: string;
   acceptedUserId: string | null;
+  /** 팀 (#1273): a STAFF invitation can name a team. */
+  teamId: string | null;
 };
 
 export type InvitationFailure = { status: number; code: string; errors?: { field: string }[] };
@@ -34,13 +37,20 @@ export function resetInvitationStore(): void {
 export function pendingInvitations(
   eventId: string,
   actorId: string,
-): { id: string; email: string; role: string; status: string; expiresAt: string }[] | InvitationFailure {
+): { id: string; email: string; role: string; status: string; expiresAt: string; teamId?: string }[] | InvitationFailure {
   const gate = requireOwner(eventId, actorId);
   if (gate) return gate;
   return invitations
     .filter((row) => row.eventId === eventId && row.status === "PENDING")
     .sort((left, right) => right.createdAt - left.createdAt)
-    .map(({ id, email, role, status, expiresAt }) => ({ id, email, role, status, expiresAt }));
+    .map(({ id, email, role, status, expiresAt, teamId }) => ({
+      id,
+      email,
+      role,
+      status,
+      expiresAt,
+      ...(teamId ? { teamId } : {}),
+    }));
 }
 
 export function createInvitation(eventId: string, actorId: string, body: unknown): Issued | InvitationFailure {
@@ -50,8 +60,10 @@ export function createInvitation(eventId: string, actorId: string, body: unknown
   if (!email) return field("email");
   const role = isRecord(body) ? body.role : undefined;
   if (role !== "MANAGER" && role !== "STAFF") return field("role");
+  const teamId = isRecord(body) && typeof body.teamId === "string" ? body.teamId : null;
+  if (teamId && (role !== "STAFF" || !teamExists(eventId, teamId))) return field("teamId");
   if (eventById(eventId)?.lifecycleStatus === "ARCHIVED") return { status: 409, code: "EVENT_ARCHIVED" };
-  return issue(eventId, actorId, email, role);
+  return issue(eventId, actorId, email, role, teamId);
 }
 
 export function resendInvitation(eventId: string, actorId: string, invitationId: string): Issued | InvitationFailure {
@@ -61,7 +73,7 @@ export function resendInvitation(eventId: string, actorId: string, invitationId:
   if (!row) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   if (eventById(eventId)?.lifecycleStatus === "ARCHIVED") return { status: 409, code: "EVENT_ARCHIVED" };
   if (row.status !== "PENDING") return field("invitationId");
-  return issue(eventId, actorId, row.email, row.role);
+  return issue(eventId, actorId, row.email, row.role, row.teamId);
 }
 
 export function revokeInvitation(
@@ -119,12 +131,13 @@ export function judgeInvitation(
   const user = localUsers.find((item) => item.userId === actorId);
   // An operator who is already on the event keeps their role, like the server (#387).
   addOperator(row.eventId, actorId, user?.displayName ?? "", row.role);
+  if (row.teamId && eventRoleOf(row.eventId, actorId) === "STAFF") setOperatorTeam(row.eventId, actorId, row.teamId);
   return { ...base, outcome: "ACCEPTED", operatorRole: eventRoleOf(row.eventId, actorId) };
 }
 
 type Issued = { id: string; role: string; status: string; expiresAt: string; link: string };
 
-function issue(eventId: string, actorId: string, email: string, role: "MANAGER" | "STAFF"): Issued {
+function issue(eventId: string, actorId: string, email: string, role: "MANAGER" | "STAFF", teamId: string | null): Issued {
   for (const row of invitations) {
     if (row.eventId === eventId && row.email === email && row.status === "PENDING") row.status = "SUPERSEDED";
   }
@@ -139,6 +152,7 @@ function issue(eventId: string, actorId: string, email: string, role: "MANAGER" 
     token: randomToken(),
     invitedBy: actorId,
     acceptedUserId: null,
+    teamId,
   };
   invitations.push(row);
   return { id: row.id, role, status: row.status, expiresAt: row.expiresAt, link: LINK_PREFIX + row.token };

@@ -9,7 +9,10 @@ describe("event home shortcut choices (#1118)", () => {
     const choices = shortcutChoices({ eventName: "수련회", eventHref: HREF }, HREF);
     expect(choices.map((choice) => choice.label)).toEqual([
       "알림",
+      "기록",
       "준비 업무",
+      "공지",
+      "일정표",
       "참가 현황",
       "명찰",
       "현장 운영",
@@ -17,11 +20,8 @@ describe("event home shortcut choices (#1118)", () => {
       "조 편성",
       "숙소",
       "차량",
-      "일정표",
-      "공지",
       "운영 멤버",
       "기능 추가",
-      "기록",
       "설정",
     ]);
     const participants = choices.find((choice) => choice.key === "participants")!;

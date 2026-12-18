@@ -33,8 +33,8 @@
   <select id="findView" resultType="app.scene.event.transfer.TransferView">
     SELECT t.id AS transfer_id, t.space_id, s.name AS space_name,
            t.event_id, e.name AS event_name,
-           t.from_user_id, fu.display_name AS from_display_name,
-           t.to_user_id, tu.display_name AS to_display_name,
+           t.from_user_id, member_name(fu.id, t.event_id) AS from_display_name,
+           t.to_user_id, member_name(tu.id, t.event_id) AS to_display_name,
            t.status, t.accepted_at, t.handover_ends_at
     FROM owner_transfers t
     JOIN spaces s ON s.id = t.space_id

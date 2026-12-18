@@ -419,7 +419,7 @@
 
   <select id="findLatestPublication" resultType="app.scene.event.group.PublicationRow">
     SELECT gp.id AS publication_id, gp.board_version, gp.snapshot::text AS snapshot,
-           gp.published_at, u.display_name AS published_by_display_name
+           gp.published_at, member_name(u.id, #{eventId}) AS published_by_display_name
     FROM group_publications gp
     JOIN users u ON u.id = gp.published_by
     WHERE gp.space_id = #{spaceId} AND gp.event_id = #{eventId}

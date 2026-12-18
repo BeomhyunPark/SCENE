@@ -49,7 +49,7 @@ describe("event home shortcuts", () => {
   it("reads the saved picks back and lets no more than six be ticked", async () => {
     localStorage.setItem(shortcutsKey(USER), JSON.stringify(["notices", "unknown", "schedule"]));
     const row = await openHome();
-    expect(within(row).getAllByRole("link").map((link) => link.textContent)).toEqual(["일정표", "공지"]);
+    expect(within(row).getAllByRole("link").map((link) => link.textContent)).toEqual(["공지", "일정표"]);
 
     fireEvent.click(within(row).getByRole("button", { name: "편집" }));
     const dialog = await screen.findByRole("dialog", { name: "바로가기" });

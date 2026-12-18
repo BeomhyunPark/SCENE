@@ -31,6 +31,7 @@ import { eventOverviewHandlers } from "./eventOverview";
 import { nextStepHandlers } from "./nextSteps";
 import { aiCreditHandlers } from "./aiCredits";
 import { operatorHandlers } from "./operators";
+import { ownNameHandlers } from "./ownName";
 import { participantHandlers } from "./participant";
 import { participantCheckInHandlers } from "./participantCheckIn";
 import { participantGroupHandlers } from "./participantGroup";
@@ -42,6 +43,7 @@ import { spaceHandlers } from "./spaces";
 import { spaceInvitationHandlers } from "./spaceInvitations";
 import { spaceNotificationHandlers } from "./spaceNotifications";
 import { taskHandlers } from "./tasks";
+import { teamHandlers } from "./teams";
 
 export const handlers = [
   ...sessionHandlers,
@@ -49,10 +51,12 @@ export const handlers = [
   ...eventHandlers,
   ...feeHandlers,
   ...operatorHandlers,
+  ...ownNameHandlers,
   ...invitationHandlers,
   ...spaceInvitationHandlers,
   ...spaceNotificationHandlers,
   ...taskHandlers,
+  ...teamHandlers,
   ...formHandlers,
   ...entryHandlers,
   ...participantHandlers,

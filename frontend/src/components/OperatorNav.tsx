@@ -12,20 +12,27 @@ import { operatorMenuSections, type OperatorMenu } from "./operatorMenu";
  */
 export function OperatorNav({ onNavigate, ...menu }: OperatorMenu & { onNavigate?: () => void }) {
   const { pathname } = useLocation();
-  // Inside an event the menu starts with the event switcher (#609).
+  // Inside an event 홈 is the event's name with the event switcher (#609).
   const eventId = menu.eventHref ? /^\/events\/([^/]+)$/.exec(menu.eventHref)?.[1] : undefined;
   return (
     <>
-      {menu.eventName && eventId ? (
-        <EventSwitcher eventId={eventId} eventName={menu.eventName} onNavigate={onNavigate} />
-      ) : null}
       <nav className="operator-shell__nav" aria-label="운영 메뉴">
         {operatorMenuSections(menu, pathname).map((section, index) => {
           const list = (
             <ul key={index} className="operator-shell__group">
               {section.items.map((item) => (
                 <li key={item.key}>
-                  <NavItem item={item} onNavigate={onNavigate} />
+                  {/* 홈 carries the event's name and the switcher (Figma P07-01). */}
+                  {item.key === "event" && menu.eventName && eventId && item.to ? (
+                    <EventSwitcher
+                      eventId={eventId}
+                      eventName={menu.eventName}
+                      home={{ to: item.to, icon: item.icon, current: item.current }}
+                      onNavigate={onNavigate}
+                    />
+                  ) : (
+                    <NavItem item={item} onNavigate={onNavigate} />
+                  )}
                 </li>
               ))}
             </ul>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.identity.mapper.DisplayNameMapper">
+
+  <select id="findInSpace" resultType="app.scene.identity.OwnDisplayName">
+    SELECT coalesce(m.display_name, u.display_name) AS display_name, m.display_name AS custom_name
+    FROM members m
+    JOIN users u ON u.id = m.user_id
+    WHERE m.space_id = #{spaceId} AND m.user_id = #{userId} AND m.status = 'ACTIVE'
+  </select>
+
+  <select id="findInEvent" resultType="app.scene.identity.OwnDisplayName">
+    SELECT member_name(eu.user_id, eu.event_id) AS display_name, eu.display_name AS custom_name
+    FROM event_users eu
+    WHERE eu.event_id = #{eventId} AND eu.user_id = #{userId}
+  </select>
+
+  <update id="updateInSpace">
+    UPDATE members SET display_name = #{name}
+    WHERE space_id = #{spaceId} AND user_id = #{userId} AND status = 'ACTIVE'
+  </update>
+
+  <update id="updateInEvent">
+    UPDATE event_users SET display_name = #{name}
+    WHERE event_id = #{eventId} AND user_id = #{userId}
+  </update>
+
+</mapper>
