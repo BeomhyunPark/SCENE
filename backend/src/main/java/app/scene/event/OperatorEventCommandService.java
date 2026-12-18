@@ -25,6 +25,7 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventWriteGuard;
 import app.scene.event.lifecycle.EventZone;
 import app.scene.event.lifecycle.OperatedEventRow;
+import app.scene.event.team.PlacementRow;
 import app.scene.event.team.TeamScope;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
@@ -198,9 +199,12 @@ public class OperatorEventCommandService {
     if (!mayRead(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
-    // 팀 (#1273): the screens of a team STAFF show their team's menus only.
+    // 팀 (#1273): the screens of a team STAFF show their team's menus only, of 미배정 almost none.
+    PlacementRow placement = teams.placement(opened.location().spaceId(), eventId, actorId);
     return storedDetail(eventId, "event disappeared after it was opened")
-        .withMyTeam(teams.memberTeam(opened.location().spaceId(), eventId, actorId));
+        .withMyTeam(
+            placement == null ? null : placement.teamId(),
+            placement != null && placement.unassigned());
   }
 
   /**

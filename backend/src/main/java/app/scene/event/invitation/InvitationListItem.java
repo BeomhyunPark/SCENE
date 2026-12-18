@@ -8,4 +8,10 @@ import java.util.UUID;
  * The raw token and its hash stay off. {@code teamId} is the team they join (#1273), or null.
  */
 public record InvitationListItem(
-    UUID id, String email, String role, String status, Instant expiresAt, UUID teamId) {}
+    UUID id,
+    String email,
+    String role,
+    String status,
+    Instant expiresAt,
+    UUID teamId,
+    boolean unassigned) {}

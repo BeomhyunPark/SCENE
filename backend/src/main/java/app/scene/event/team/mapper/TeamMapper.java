@@ -1,5 +1,6 @@
 package app.scene.event.team.mapper;
 
+import app.scene.event.team.PlacementRow;
 import app.scene.event.team.ScheduleItemTeamRow;
 import app.scene.event.team.TeamRow;
 import app.scene.event.team.TeamSummaryRow;
@@ -19,6 +20,25 @@ public interface TeamMapper {
 
   /** {@link #findMemberTeam} by event alone, for the request guard that has no space yet. */
   UUID findMemberTeamByEvent(@Param("eventId") UUID eventId, @Param("userId") UUID userId);
+
+  /** Where a STAFF stands on the event, or null for an OWNER, a MANAGER or no operator. */
+  PlacementRow findPlacement(
+      @Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId, @Param("userId") UUID userId);
+
+  /** {@link #findPlacement} by event alone, for the request guard that has no space yet. */
+  PlacementRow findPlacementByEvent(@Param("eventId") UUID eventId, @Param("userId") UUID userId);
+
+  boolean findInvitationUnassigned(@Param("invitationId") UUID invitationId);
+
+  /** Puts a STAFF in a team, in 미배정, or (both off) in the 준비팀. */
+  int setPlacement(
+      @Param("spaceId") UUID spaceId,
+      @Param("eventId") UUID eventId,
+      @Param("userId") UUID userId,
+      @Param("teamId") UUID teamId,
+      @Param("unassigned") boolean unassigned);
+
+  int setInvitationUnassigned(@Param("invitationId") UUID invitationId);
 
   UUID findTaskTeam(
       @Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId, @Param("taskId") UUID taskId);

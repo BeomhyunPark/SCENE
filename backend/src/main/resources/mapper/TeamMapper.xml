@@ -19,6 +19,33 @@
     WHERE event_id = #{eventId} AND user_id = #{userId} AND role = 'STAFF'
   </select>
 
+  <!-- 미배정 (#1273): a STAFF whom the OWNER has not placed yet. -->
+  <select id="findPlacement" resultType="app.scene.event.team.PlacementRow">
+    SELECT team_id, unassigned
+    FROM event_users
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+      AND role = 'STAFF'
+  </select>
+
+  <select id="findPlacementByEvent" resultType="app.scene.event.team.PlacementRow">
+    SELECT team_id, unassigned
+    FROM event_users
+    WHERE event_id = #{eventId} AND user_id = #{userId} AND role = 'STAFF'
+  </select>
+
+  <select id="findInvitationUnassigned" resultType="boolean">
+    SELECT unassigned FROM event_invitations WHERE id = #{invitationId}
+  </select>
+
+  <update id="setPlacement">
+    UPDATE event_users SET team_id = #{teamId}, unassigned = #{unassigned}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+  </update>
+
+  <update id="setInvitationUnassigned">
+    UPDATE event_invitations SET unassigned = true WHERE id = #{invitationId}
+  </update>
+
   <select id="findTaskTeam" resultType="java.util.UUID">
     SELECT team_id
     FROM tasks

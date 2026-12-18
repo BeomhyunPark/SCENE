@@ -9,8 +9,9 @@
 
   <update id="updateRole">
     UPDATE event_users
-    -- 팀 (#1273): only a STAFF is in a team, so any other role leaves it.
-    SET role = #{role}, team_id = CASE WHEN #{role} = 'STAFF' THEN team_id END
+    -- 팀 (#1273): only a STAFF is in a team or 미배정, so any other role leaves both.
+    SET role = #{role}, team_id = CASE WHEN #{role} = 'STAFF' THEN team_id END,
+        unassigned = CASE WHEN #{role} = 'STAFF' THEN unassigned ELSE false END
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
   </update>
 

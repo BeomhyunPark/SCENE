@@ -11,7 +11,8 @@ public record OperatorListItem(
     String role,
     Instant lastActiveAt,
     List<String> effectivePermissions,
-    UUID teamId) {
+    UUID teamId,
+    boolean unassigned) {
 
   public OperatorListItem {
     effectivePermissions = List.copyOf(effectivePermissions);
