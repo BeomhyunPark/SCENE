@@ -170,6 +170,11 @@ describe("팀 (#1273)", () => {
     expect(within(nav).getByRole("link", { name: /알림/ })).toBeInTheDocument();
   });
 
+  const teamTitles = () =>
+    ((listOperatorNotices(EVENT, STAFF, new URLSearchParams()) as { items: { title: string }[] }).items ?? []).map(
+      (item) => item.title,
+    );
+
   it("lets the 준비팀 pick the teams that read a notice, and a team reads only those", async () => {
     const teamId = broadcastTeam();
     await login({ userId: OWNER });
@@ -181,8 +186,8 @@ describe("팀 (#1273)", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: "방송팀" }, { timeout: 4000 }));
     fireEvent.click(screen.getByRole("button", { name: "발행" }));
     expect(await screen.findByRole("status", {}, { timeout: 4000 })).toHaveTextContent("발행했어요.");
-    expect(listOperatorNotices(EVENT, STAFF, new URLSearchParams()).items?.map((item) => item.title)).toEqual(["집회 순서"]);
+    expect(teamTitles()).toEqual(["집회 순서"]);
     createOperatorNotice(EVENT, OWNER, { title: "숙소 계약", body: "본문", audience: [{ type: "STAFF" }], publish: true });
-    expect(listOperatorNotices(EVENT, STAFF, new URLSearchParams()).items?.map((item) => item.title)).toEqual(["집회 순서"]);
+    expect(teamTitles()).toEqual(["집회 순서"]);
   });
 });
