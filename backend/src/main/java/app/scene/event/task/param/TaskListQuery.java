@@ -9,15 +9,18 @@ public final class TaskListQuery {
   private final UUID spaceId;
   private final UUID eventId;
   private final PageParam page;
+  private final UUID teamId;
 
-  private TaskListQuery(UUID spaceId, UUID eventId, PageParam page) {
+  private TaskListQuery(UUID spaceId, UUID eventId, UUID teamId, PageParam page) {
+    this.teamId = teamId;
     this.spaceId = spaceId;
     this.eventId = eventId;
     this.page = page;
   }
 
-  public static TaskListQuery of(UUID spaceId, UUID eventId, PageParam page) {
-    return new TaskListQuery(spaceId, eventId, page);
+  /** 팀 (#1273): {@code teamId} null is the 준비팀's tasks. */
+  public static TaskListQuery of(UUID spaceId, UUID eventId, UUID teamId, PageParam page) {
+    return new TaskListQuery(spaceId, eventId, teamId, page);
   }
 
   public UUID getSpaceId() {
@@ -26,6 +29,10 @@ public final class TaskListQuery {
 
   public UUID getEventId() {
     return eventId;
+  }
+
+  public UUID getTeamId() {
+    return teamId;
   }
 
   public PageParam getPage() {

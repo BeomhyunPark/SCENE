@@ -55,6 +55,8 @@ final class EventPurge {
           "operator_notification_mutes",
           "event_users",
           "event_invitations",
+          // 팀 (#1273): after the tasks, operators and invitations that point at a team.
+          "event_teams",
           "owner_transfers",
           // Participants and what points at them.
           "event_survey_responses",

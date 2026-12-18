@@ -24,10 +24,12 @@
     FOR UPDATE OF t
   </select>
 
-  <select id="countByEvent" resultType="long">
+  <!-- 팀 (#1273): one team's tasks, or with teamId null the 준비팀's. -->
+  <select id="countByTeam" resultType="long">
     SELECT count(*)
     FROM tasks
     WHERE space_id = #{spaceId} AND event_id = #{eventId}
+      AND team_id IS NOT DISTINCT FROM #{teamId}
   </select>
 
   <select id="findPage" resultType="app.scene.event.task.TaskListRow">
@@ -39,6 +41,7 @@
     LEFT JOIN task_checklist_items i
       ON i.space_id = t.space_id AND i.event_id = t.event_id AND i.task_id = t.id
     WHERE t.space_id = #{spaceId} AND t.event_id = #{eventId}
+      AND t.team_id IS NOT DISTINCT FROM #{teamId}
     GROUP BY t.id
     <include refid="app.scene.common.mybatis.CommonMapper.orderByAndPage"/>
   </select>
@@ -65,6 +68,7 @@
     FROM tasks t
     WHERE t.space_id = #{spaceId} AND t.event_id = #{eventId}
       AND t.due_date IS NOT NULL AND t.due_date &lt;= #{until}
+      AND t.team_id IS NOT DISTINCT FROM #{teamId}
       AND t.status IN
       <foreach collection="openStatuses" item="status" open="(" separator="," close=")">
         #{status}

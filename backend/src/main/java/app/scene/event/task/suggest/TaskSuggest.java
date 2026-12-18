@@ -117,7 +117,7 @@ public class TaskSuggest {
           ErrorCode.EVENT_ARCHIVED, Map.of("eventStatus", event.lifecycleStatus()));
     }
     List<String> existing =
-        tasks.list(spaceId, eventId, PageRequest.of(0, TITLES_SENT)).stream()
+        tasks.list(spaceId, eventId, null, PageRequest.of(0, TITLES_SENT)).stream()
             .map(TaskListRow::title)
             .toList();
     // #1185: the first answer on an event with no tasks yet is on us, not the space's credits.

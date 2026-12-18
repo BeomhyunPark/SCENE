@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.team.mapper.TeamMapper">
+
+  <!-- 팀 (#1273). Only a STAFF is ever in a team: an OWNER or MANAGER reads as the 준비팀 even if a
+       stale team_id were left on the row, so a role change can never narrow or widen by accident. -->
+
+  <select id="findMemberTeam" resultType="java.util.UUID">
+    SELECT team_id
+    FROM event_users
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+      AND role = 'STAFF'
+  </select>
+
+  <select id="findMemberTeamByEvent" resultType="java.util.UUID">
+    SELECT team_id
+    FROM event_users
+    WHERE event_id = #{eventId} AND user_id = #{userId} AND role = 'STAFF'
+  </select>
+
+  <select id="findTaskTeam" resultType="java.util.UUID">
+    SELECT team_id
+    FROM tasks
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{taskId}
+  </select>
+
+  <select id="findInvitationTeam" resultType="java.util.UUID">
+    SELECT team_id FROM event_invitations WHERE id = #{invitationId}
+  </select>
+
+  <select id="findAll" resultType="app.scene.event.team.TeamRow">
+    SELECT id AS team_id, name
+    FROM event_teams
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+    ORDER BY created_at, id
+  </select>
+
+  <select id="find" resultType="app.scene.event.team.TeamRow">
+    SELECT id AS team_id, name
+    FROM event_teams
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{teamId}
+  </select>
+
+  <select id="summaries" resultType="app.scene.event.team.TeamSummaryRow">
+    SELECT tm.id AS team_id, tm.name,
+           (SELECT count(*) FROM event_users eu
+             WHERE eu.space_id = tm.space_id AND eu.event_id = tm.event_id
+               AND eu.team_id = tm.id AND eu.role = 'STAFF')::int AS members,
+           (count(t.id) FILTER (WHERE t.status = 'DONE'))::int AS done,
+           (count(t.id) FILTER (WHERE t.status &lt;&gt; 'CANCELLED'))::int AS total,
+           min(t.due_date) FILTER (
+             WHERE t.status IN ('TODO', 'DOING') AND t.due_date &lt; #{today}) AS overdue_since
+    FROM event_teams tm
+    LEFT JOIN tasks t
+      ON t.space_id = tm.space_id AND t.event_id = tm.event_id AND t.team_id = tm.id
+    WHERE tm.space_id = #{spaceId} AND tm.event_id = #{eventId}
+      <if test="teamId != null">AND tm.id = #{teamId}</if>
+    GROUP BY tm.id
+    ORDER BY tm.created_at, tm.id
+  </select>
+
+  <select id="existsName" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM event_teams
+      WHERE event_id = #{eventId} AND name = #{name}
+        <if test="except != null">AND id &lt;&gt; #{except}</if>
+    )
+  </select>
+
+  <insert id="insert">
+    INSERT INTO event_teams (id, space_id, event_id, name, created_by, created_at)
+    VALUES (#{id}, #{spaceId}, #{eventId}, #{name}, #{actorUserId}, #{at})
+  </insert>
+
+  <update id="rename">
+    UPDATE event_teams SET name = #{name}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{teamId}
+  </update>
+
+  <select id="countMembers" resultType="int">
+    SELECT count(*)
+    FROM event_users
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND team_id = #{teamId}
+  </select>
+
+  <update id="releaseTasks">
+    UPDATE tasks SET team_id = NULL
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND team_id = #{teamId}
+  </update>
+
+  <update id="revokePendingInvitations">
+    UPDATE event_invitations
+    SET status = 'REVOKED', updated_at = #{at}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND team_id = #{teamId}
+      AND status = 'PENDING'
+  </update>
+
+  <!-- Accepted, revoked and superseded invitations keep no team, so the team row can go. -->
+  <update id="clearInvitations">
+    UPDATE event_invitations SET team_id = NULL
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND team_id = #{teamId}
+  </update>
+
+  <delete id="delete">
+    DELETE FROM event_teams
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{teamId}
+  </delete>
+
+  <update id="setMemberTeam">
+    UPDATE event_users SET team_id = #{teamId}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+  </update>
+
+  <update id="setTaskTeam">
+    UPDATE tasks SET team_id = #{teamId}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{taskId}
+  </update>
+
+  <update id="setInvitationTeam">
+    UPDATE event_invitations SET team_id = #{teamId} WHERE id = #{invitationId}
+  </update>
+
+</mapper>
