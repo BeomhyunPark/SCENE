@@ -161,7 +161,8 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
 
 /** Some actions confirm in a dialog first. When one opens, press its primary button. */
 async function confirmDialog(page: Page): Promise<void> {
-  const dialog = page.getByRole("dialog");
+  // The desktop 옆 창 (#1279) is a dialog too, but it is the screen itself, not a confirmation.
+  const dialog = page.locator('[role="dialog"]:not(.side-panel__panel)');
   try {
     await dialog.waitFor({ state: "visible", timeout: 3_000 });
   } catch {
