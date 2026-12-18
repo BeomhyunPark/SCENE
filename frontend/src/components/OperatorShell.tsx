@@ -162,6 +162,14 @@ export function OperatorShell({
             {/* Below 1024px the event switcher sits in the closed drawer, so the event name follows the screen name
                 on the same line, small and cut short when long (#656, one line since the phone feedback of 2026-12-08). */}
             <div className="operator-shell__titles">
+              {/* From 1024px: where this screen sits, organization › event, above its title. */}
+              {eventName && eventHref ? (
+                <nav className="operator-shell__crumbs" aria-label="현재 위치">
+                  <Link to="/events">{spaceName || "행사 목록"}</Link>
+                  <span aria-hidden="true">›</span>
+                  <Link to={eventHref}>{eventName}</Link>
+                </nav>
+              ) : null}
               <h1 className="operator-shell__title">{title}</h1>
               {eventName ? <p className="operator-shell__event">{eventName}</p> : null}
             </div>

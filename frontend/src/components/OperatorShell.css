@@ -101,7 +101,7 @@
   letter-spacing: 0;
 }
 
-.operator-shell__nav > .operator-shell__group:last-child:not(:first-child) {
+.operator-shell__nav > .operator-shell__group:last-child:not(:first-of-type) {
   padding-top: 20px;
   border-top: 1px solid var(--color-border-default);
 }
@@ -262,6 +262,73 @@ a.operator-shell__item {
   min-width: 0;
 }
 
+/* The organization one step up from an event (sidebar and phone drawer): small and quiet, above the event. */
+.operator-shell__up {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 28px;
+  margin: 0 16px -12px;
+  padding: 0 8px;
+  border-radius: 4px;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-s);
+  text-decoration: none;
+}
+
+.operator-shell__up:hover {
+  background: var(--color-bg-hover-row);
+  color: var(--color-text-primary);
+}
+
+.operator-shell__up:focus {
+  outline: none;
+}
+
+.operator-shell__up:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.operator-shell__up-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  transform: rotate(90deg);
+}
+
+.operator-shell--collapsed .operator-shell__sidebar .operator-shell__up {
+  justify-content: center;
+  width: 32px;
+  margin: 0 15px -12px 16px;
+  padding: 0;
+}
+
+/* Organization › event above the title (1024px and wider). */
+.operator-shell__crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 2px;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-s);
+  white-space: nowrap;
+}
+
+.operator-shell__crumbs a {
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+}
+
+.operator-shell__crumbs a:hover {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}
+
 /* The event name after the title (#656): phones and tablets only; the sidebar's event switcher shows it at 1024px. */
 .operator-shell__event {
   display: none;
@@ -279,6 +346,10 @@ a.operator-shell__item {
   .operator-shell__header {
     gap: 12px;
     height: 56px;
+  }
+
+  .operator-shell__crumbs {
+    display: none;
   }
 
   .operator-shell__titles {
