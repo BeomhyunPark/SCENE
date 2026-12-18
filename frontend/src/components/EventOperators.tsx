@@ -26,7 +26,17 @@ import {
 import { setEventName } from "../api/ownName";
 import { getMe } from "../api/session";
 import { listSpaceMembers } from "../api/spaceInvitations";
-import { createTeam, deleteTeam, listTeams, moveOperatorToTeam, renameTeam, type Team } from "../api/teams";
+import {
+  createTeam,
+  deleteTeam,
+  listTeams,
+  moveOperatorToTeam,
+  placementOf,
+  renameTeam,
+  UNASSIGNED,
+  type Placement,
+  type Team,
+} from "../api/teams";
 import type { ItemPage } from "../api/types";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
@@ -137,6 +147,7 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
               eventId={eventId}
               items={operators.data.items}
               teams={teamList}
+              teamsOn={teamsOn}
               manage={owner.isOwner}
               archived={archived}
               done={done}
@@ -157,6 +168,7 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
             spaceId={event.spaceId}
             operators={operators.data?.items}
             teams={teamList}
+            teamsOn={teamsOn}
             onClose={() => setAdding(false)}
             onAdded={(message) => {
               setAdding(false);
@@ -184,10 +196,28 @@ type ManageAction =
   | { kind: "permissions"; target: EventOperator }
   | { kind: "team"; target: EventOperator };
 
-/** "Staff · 방송팀" for a team STAFF, the role alone otherwise. */
-function roleText(role: string, teamId: string | null | undefined, teams: readonly Team[]): string {
-  const team = teamId ? teams.find((item) => item.teamId === teamId)?.name : undefined;
-  return team ? `${operatorRoleLabel(role)} · ${team}` : operatorRoleLabel(role);
+/** "Staff · 방송팀" for a team STAFF, 미배정 for one not placed yet, the role alone otherwise. */
+function roleText(
+  item: { role: string; teamId?: string | null; unassigned?: boolean },
+  teams: readonly Team[],
+): string {
+  if (item.unassigned) return "미배정";
+  const team = item.teamId ? teams.find((one) => one.teamId === item.teamId)?.name : undefined;
+  return team ? `${operatorRoleLabel(item.role)} · ${team}` : operatorRoleLabel(item.role);
+}
+
+/** 팀 바꾸기 choices (#1273): 미배정, the 준비팀 as a Staff or a Manager, then each team. */
+function placementOptions(teams: readonly Team[]): { value: Placement; label: string }[] {
+  return [
+    { value: UNASSIGNED, label: "미배정" },
+    { value: "STAFF", label: `준비팀 · ${operatorRoleLabel("STAFF")}` },
+    { value: "MANAGER", label: `준비팀 · ${operatorRoleLabel("MANAGER")}` },
+    ...teams.map((item) => ({ value: item.teamId, label: item.name })),
+  ];
+}
+
+function placementLabel(placement: Placement, teams: readonly Team[]): string {
+  return placementOptions(teams).find((option) => option.value === placement)?.label ?? "준비팀";
 }
 
 /**
@@ -202,6 +232,7 @@ function OperatorRows({
   eventId,
   items,
   teams,
+  teamsOn,
   manage,
   archived,
   done,
@@ -210,6 +241,7 @@ function OperatorRows({
   eventId: string;
   items: EventOperator[];
   teams: readonly Team[];
+  teamsOn: boolean;
   manage: boolean;
   archived: boolean;
   done: string;
@@ -284,20 +316,19 @@ function OperatorRows({
     onError: (caught, target) => fail(caught, target, "remove"),
   });
   const move = useMutation({
-    mutationFn: (input: { target: EventOperator; teamId: string | null }) =>
-      moveOperatorToTeam(eventId, input.target.userId, input.teamId),
+    mutationFn: (input: { target: EventOperator; placement: Placement }) =>
+      moveOperatorToTeam(eventId, input.target.userId, input.placement),
     onSuccess: (_, input) => {
       refresh();
       void queryClient.invalidateQueries({ queryKey: queryKeys.teams(eventId) });
       setAction(null);
       setAlert("");
-      const name = teams.find((team) => team.teamId === input.teamId)?.name ?? "준비팀";
-      onDone(`${input.target.displayName}님을 ${withJosa(name, "으로/로")} 옮겼어요.`);
+      onDone(`${input.target.displayName}님을 ${withJosa(placementLabel(input.placement, teams), "으로/로")} 옮겼어요.`);
     },
     onError: (caught) => {
       onDone("");
       setAction(null);
-      if (isApiError(caught, "VALIDATION_FAILED")) setAlert("Staff만 팀에 넣을 수 있어요.");
+      if (isApiError(caught, "VALIDATION_FAILED")) setAlert("옮길 수 없는 팀이에요. 목록을 새로 불러왔어요.");
       else if (isApiError(caught, "FORBIDDEN")) setAlert("팀을 바꿀 권한이 없어요.");
       else setAlert("팀을 바꾸지 못했어요. 다시 시도해 주세요.");
       refresh();
@@ -313,17 +344,23 @@ function OperatorRows({
 
   function menuItems(item: EventOperator): RowMenuItem[] {
     const other: AddOperatorRole = item.role === "MANAGER" ? "STAFF" : "MANAGER";
+    // 팀 (#1273): with 팀 on, 팀 바꾸기 also sets the 준비팀 role, and 미배정 has no permissions to open.
+    const placing = !archived && (teamsOn || item.unassigned === true);
     return [
-      {
-        label: "권한",
-        onSelect: () => {
-          setAlert("");
-          onDone("");
-          setAction({ kind: "permissions", target: item });
-        },
-      },
+      ...(item.unassigned
+        ? []
+        : [
+            {
+              label: "권한",
+              onSelect: () => {
+                setAlert("");
+                onDone("");
+                setAction({ kind: "permissions", target: item });
+              },
+            },
+          ]),
       // An archived event allows no role change, only a removal (DEC-029 2026-10-02 보강).
-      ...(archived
+      ...(archived || placing
         ? []
         : [
             {
@@ -331,9 +368,7 @@ function OperatorRows({
               onSelect: () => setAction({ kind: "role", target: item, role: other }),
             },
           ]),
-      ...(!archived && item.role === "STAFF" && teams.length > 0
-        ? [{ label: "팀 바꾸기", onSelect: () => setAction({ kind: "team", target: item }) }]
-        : []),
+      ...(placing ? [{ label: "팀 바꾸기", onSelect: () => setAction({ kind: "team", target: item }) }] : []),
       { label: "빼기", danger: true, onSelect: () => setAction({ kind: "remove", target: item }) },
     ];
   }
@@ -342,7 +377,7 @@ function OperatorRows({
     <>
       {/* One line per person with fixed columns, so role and menu line up on every row (#1111). */}
       <ul
-        className={`event-home__member-rows event-home__operator-rows${manage ? " event-home__operator-rows--manage" : ""}${teams.length > 0 ? " event-home__operator-rows--teams" : ""}`}
+        className={`event-home__member-rows event-home__operator-rows${manage ? " event-home__operator-rows--manage" : ""}${teamsOn ? " event-home__operator-rows--teams" : ""}`}
         aria-labelledby="operators-title"
       >
         {items.map((item) => (
@@ -358,9 +393,13 @@ function OperatorRows({
               </span>
             </span>
             {manage ? (
-              <PermissionSummary eventId={eventId} userId={item.userId} role={item.role} team={Boolean(item.teamId)} />
+              item.unassigned ? (
+                <span className="operator-permissions__summary">없음</span>
+              ) : (
+                <PermissionSummary eventId={eventId} userId={item.userId} role={item.role} team={Boolean(item.teamId)} />
+              )
             ) : null}
-            <span className="event-home__member-role">{roleText(item.role, item.teamId, teams)}</span>
+            <span className="event-home__member-role">{roleText(item, teams)}</span>
             {manage ? (
               item.role !== "OWNER" ? (
                 <RowMenu label={`${item.displayName} 메뉴`} disabled={pending} items={menuItems(item)} />
@@ -415,7 +454,7 @@ function OperatorRows({
           onClose={() => {
             if (!move.isPending) setAction(null);
           }}
-          onMove={(teamId) => move.mutate({ target: action.target, teamId })}
+          onMove={(placement) => move.mutate({ target: action.target, placement })}
         />
       ) : null}
       {action?.kind === "permissions" ? (
@@ -474,6 +513,7 @@ function AddOperatorDialog({
   spaceId,
   operators,
   teams,
+  teamsOn,
   onClose,
   onAdded,
   onInvited,
@@ -482,6 +522,7 @@ function AddOperatorDialog({
   spaceId: string;
   operators: EventOperator[] | undefined;
   teams: readonly Team[];
+  teamsOn: boolean;
   onClose: () => void;
   onAdded: (message: string) => void;
   onInvited: (result: IssuedNotice) => void;
@@ -496,8 +537,9 @@ function AddOperatorDialog({
   const [userId, setUserId] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<AddOperatorRole>("STAFF");
-  const [team, setTeam] = useState("");
-  const teamId = role === "STAFF" && teams.some((item) => item.teamId === team) ? team : null;
+  // 팀 (#1273): with 팀 on, one 팀 choice sets where they start, 미배정 unless the owner says otherwise.
+  const [placement, setPlacement] = useState<Placement>(UNASSIGNED);
+  const chosen = teamsOn ? placement : undefined;
   const [alert, setAlert] = useState("");
   const [fieldError, setFieldError] = useState("");
   // Choosing 외부 협력자 초대 puts the cursor in the email field it reveals (#525).
@@ -511,7 +553,7 @@ function AddOperatorDialog({
   const selected = candidates.some((item) => item.userId === userId) ? userId : (candidates[0]?.userId ?? "");
 
   const add = useMutation({
-    mutationFn: (input: { userId: string; role: AddOperatorRole; teamId: string | null }) => addOperator(eventId, input),
+    mutationFn: (input: { userId: string; role: AddOperatorRole; placement?: Placement }) => addOperator(eventId, input),
     onSuccess: (added) => {
       queryClient.setQueryData<ItemPage<EventOperator>>(queryKeys.operators(eventId), (current) =>
         current && !current.items.some((item) => item.userId === added.userId)
@@ -524,7 +566,11 @@ function AddOperatorDialog({
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.operators(eventId) });
       if (added.teamId) void queryClient.invalidateQueries({ queryKey: queryKeys.teams(eventId) });
-      onAdded(`${added.displayName}님을 ${operatorRoleLabel(added.role)} 역할로 추가했어요.`);
+      onAdded(
+        teamsOn
+          ? `${added.displayName}님을 ${withJosa(placementLabel(placementOf(added), teams), "으로/로")} 추가했어요.`
+          : `${added.displayName}님을 ${operatorRoleLabel(added.role)} 역할로 추가했어요.`,
+      );
     },
     onError: (caught) => {
       if (isApiError(caught, "VALIDATION_FAILED") && caught.errors?.[0]?.field === "userId") {
@@ -543,7 +589,7 @@ function AddOperatorDialog({
     },
   });
   const invite = useMutation({
-    mutationFn: (input: { email: string; role: InvitationRole; teamId: string | null }) => createInvitation(eventId, input),
+    mutationFn: (input: { email: string; role: InvitationRole; placement?: Placement }) => createInvitation(eventId, input),
     onSuccess: (result, input) => onInvited({ ...result, email: input.email.trim().toLowerCase() }),
     onError: (caught) => {
       if (isApiError(caught, "VALIDATION_FAILED")) {
@@ -564,7 +610,7 @@ function AddOperatorDialog({
     setAlert("");
     setFieldError("");
     if (way === "member") {
-      if (selected) add.mutate({ userId: selected, role, teamId });
+      if (selected) add.mutate({ userId: selected, role, placement: chosen });
       return;
     }
     if (email.trim().length === 0) {
@@ -575,7 +621,7 @@ function AddOperatorDialog({
       setFieldError("이메일을 확인해 주세요.");
       return;
     }
-    invite.mutate({ email: email.trim(), role, teamId });
+    invite.mutate({ email: email.trim(), role, placement: chosen });
   }
 
   const canSubmit = way === "email" || selected.length > 0;
@@ -678,7 +724,19 @@ function AddOperatorDialog({
             ) : null}
           </>
         )}
-        {way === "email" || candidates.length > 0 ? (
+        {(way === "email" || candidates.length > 0) && teamsOn ? (
+          <>
+            <label htmlFor="operator-add-team">팀</label>
+            <Select
+              id="operator-add-team"
+              className="event-home__select"
+              value={placement}
+              options={placementOptions(teams)}
+              onChange={setPlacement}
+            />
+          </>
+        ) : null}
+        {(way === "email" || candidates.length > 0) && !teamsOn ? (
           <>
             <label htmlFor="operator-add-role">역할</label>
             <Select
@@ -693,18 +751,6 @@ function AddOperatorDialog({
               onChange={(value) => setRole(value === "MANAGER" ? "MANAGER" : "STAFF")}
             />
             <RoleSummary id="operator-add-role-summary" />
-            {role === "STAFF" && teams.length > 0 ? (
-              <>
-                <label htmlFor="operator-add-team">팀</label>
-                <Select
-                  id="operator-add-team"
-                  className="event-home__select"
-                  value={teamId ?? ""}
-                  options={[{ value: "", label: "준비팀" }, ...teams.map((item) => ({ value: item.teamId, label: item.name }))]}
-                  onChange={setTeam}
-                />
-              </>
-            ) : null}
           </>
         ) : null}
         {alert ? (
@@ -822,7 +868,7 @@ function Invitations({
                     {expired ? "만료됨" : `${formatSubmittedAt(item.expiresAt)}까지`}
                   </span>
                 </span>
-                <span className="event-home__member-role">{roleText(item.role, item.teamId, teams)}</span>
+                <span className="event-home__member-role">{roleText(item, teams)}</span>
                 {archived ? null : (
                   <span className="event-home__member-actions">
                     <Button
@@ -894,7 +940,7 @@ function RoleSummary({ id }: { id: string }) {
   );
 }
 
-/** The STAFF's team: 준비팀 or one of the event's teams (#1273). */
+/** Where the operator stands (#1273): 미배정, the 준비팀 as a Staff or a Manager, or one of the teams. */
 function MoveTeamDialog({
   target,
   teams,
@@ -906,9 +952,10 @@ function MoveTeamDialog({
   teams: readonly Team[];
   pending: boolean;
   onClose: () => void;
-  onMove: (teamId: string | null) => void;
+  onMove: (placement: Placement) => void;
 }) {
-  const [team, setTeam] = useState(target.teamId ?? "");
+  const current = placementOf(target);
+  const [placement, setPlacement] = useState<Placement>(current);
   return (
     <ConfirmDialog
       title={`${target.displayName}님 팀`}
@@ -919,23 +966,23 @@ function MoveTeamDialog({
         <DialogAction
           variant="primary"
           loading={pending}
-          disabled={pending || team === (target.teamId ?? "")}
-          onClick={() => onMove(team === "" ? null : team)}
+          disabled={pending || placement === current}
+          onClick={() => onMove(placement)}
         >
           팀 바꾸기
         </DialogAction>
       }
     >
-      <label htmlFor="operator-move-team">
-        팀
-      </label>
-      <Select
-        id="operator-move-team"
-        className="event-home__select"
-        value={team}
-        options={[{ value: "", label: "준비팀" }, ...teams.map((item) => ({ value: item.teamId, label: item.name }))]}
-        onChange={setTeam}
-      />
+      <div className="event-home__invite">
+        <label htmlFor="operator-move-team">팀</label>
+        <Select
+          id="operator-move-team"
+          className="event-home__select"
+          value={placement}
+          options={placementOptions(teams)}
+          onChange={setPlacement}
+        />
+      </div>
     </ConfirmDialog>
   );
 }

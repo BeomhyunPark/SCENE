@@ -2,8 +2,8 @@ import { http, HttpResponse } from "msw";
 import { currentOperator } from "./session";
 import { csrfMatches } from "../csrf";
 import { problem } from "../problem";
-import { eventRoleOf } from "../taskStore";
-import { addTeam, removeTeam, renameTeam, setOperatorTeam, teamBoard, teamExists } from "../teamStore";
+import { addTeam, removeTeam, renameTeam, teamBoard, teamExists } from "../teamStore";
+import { changeRoleByOwner, eventRoleOf, placeOperator, readPlacement } from "../taskStore";
 
 const BASE = "/api/v1/operator/events/:eventId/teams";
 
@@ -70,12 +70,17 @@ export const teamHandlers = [
     const userId = String(params.userId);
     const role = eventRoleOf(eventId, userId);
     if (!role) return problem(404, "RESOURCE_NOT_FOUND");
-    const body = (await request.json().catch(() => null)) as { teamId?: unknown } | null;
-    const teamId = typeof body?.teamId === "string" ? body.teamId : null;
-    if (teamId && (!teamExists(eventId, teamId) || role !== "STAFF")) {
+    if (role === "OWNER") return problem(400, "VALIDATION_FAILED", { errors: [{ field: "userId" }] });
+    const body: unknown = await request.json().catch(() => null);
+    const placement = readPlacement(body, false);
+    if ("code" in placement) return problem(400, "VALIDATION_FAILED", { errors: placement.errors });
+    if (placement.teamId && !teamExists(eventId, placement.teamId)) {
       return problem(400, "VALIDATION_FAILED", { errors: [{ field: "teamId" }] });
     }
-    const row = setOperatorTeam(eventId, userId, teamId);
-    return HttpResponse.json({ ...row, teamId: row?.teamId ?? null });
+    // A team and 미배정 are a STAFF's; the 준비팀 takes the role the body names.
+    const nextRole = placement.role ?? role;
+    if (nextRole !== role) changeRoleByOwner(eventId, operator.userId, userId, { role: nextRole });
+    const row = placeOperator(eventId, userId, placement.teamId, placement.unassigned);
+    return HttpResponse.json({ ...row, teamId: row?.teamId ?? null, unassigned: row?.unassigned === true });
   }),
 ];

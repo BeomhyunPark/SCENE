@@ -55,9 +55,9 @@ function EventHomeBody({
   const context = eventContext(event);
   const status = event.lifecycleStatus;
   const closed = status === "ENDED" || status === "ARCHIVED";
-  // Cards follow the features on for this event (#1005), like the menu.
-  const features = enabledFeatures(event);
   const team = Boolean(event.myTeamId);
+  // 미배정 (#1273): nothing of the event's preparation until the owner places them.
+  const unassigned = Boolean(event.myUnassigned);
 
   return (
     <OperatorShell
@@ -66,15 +66,30 @@ function EventHomeBody({
       eventName={event.name}
       eventHref={eventId ? `/events/${eventId}` : undefined}
       framed
-      action={team ? undefined : <EventSettingsLink eventId={eventId} />}
+      action={team || unassigned ? undefined : <EventSettingsLink eventId={eventId} />}
     >
       <div className="event-home event-home--dashboard">
-        {status === "DRAFT" && !team ? <StartNote event={event} /> : null}
+        {status === "DRAFT" && !team && !unassigned ? <StartNote event={event} /> : null}
         {/* Only as tall as its content (#786): with no dates or place the badge alone sits just above the first card. */}
         <div className={context ? "event-home__context" : "event-home__context event-home__context--badge-only"}>
           {context ? <p className="event-home__facts">{context}</p> : null}
           <span className="event-home__badge">{lifecycleLabel(status)}</span>
         </div>
+        {unassigned ? <p className="event-home__support">팀 배정 전이에요.</p> : null}
+        {unassigned ? null : <EventHomeCards event={event} team={team} closed={closed} />}
+      </div>
+    </OperatorShell>
+  );
+}
+
+/** Everything under the event's facts, for the 준비팀 and (narrowed) for a team. */
+function EventHomeCards({ event, team, closed }: { event: EventDetail; team: boolean; closed: boolean }) {
+  const eventId = event.eventId;
+  const status = event.lifecycleStatus;
+  // Cards follow the features on for this event (#1005), like the menu.
+  const features = enabledFeatures(event);
+  return (
+    <>
         {/* 바로가기 (#1118): each operator's own way to the screens they open most, kept in this browser. */}
         {team ? null : <HomeShortcuts event={event} />}
         {/* An ended event's 회고 is a 지금 할 일 line now (#1077), so this band only says where the event stands;
@@ -107,8 +122,7 @@ function EventHomeBody({
           {/* 운영진 공지 (DEC-082 §5): every state, an archived event reads. */}
           <StaffNoticesCard eventId={eventId} />
         </div>
-      </div>
-    </OperatorShell>
+    </>
   );
 }
 

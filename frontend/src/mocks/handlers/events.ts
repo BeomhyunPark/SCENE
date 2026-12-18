@@ -22,7 +22,7 @@ import {
   trashIn,
   type StoredEvent,
 } from "../operatorStore";
-import { addOperator, eventRoleOf, eventsOperatedBy, permissionsFor, teamOfOperator } from "../taskStore";
+import { addOperator, eventRoleOf, eventsOperatedBy, isUnassigned, permissionsFor, teamOfOperator } from "../taskStore";
 import { eventHasSetup, eventPeriodLocked, followEventPeriod } from "../formStore";
 import { eventDays } from "../formPreset";
 import { fillScheduleSlots } from "../scheduleStore";
@@ -216,7 +216,12 @@ export const eventHandlers = [
     if (!event) return problem(404, "RESOURCE_NOT_FOUND");
     // 팀 (#1273): a team STAFF's screens show their team's menus only.
     const myTeamId = teamOfOperator(event.eventId, operator.userId);
-    return HttpResponse.json(myTeamId ? { ...toDetail(event), myTeamId } : toDetail(event));
+    const myUnassigned = isUnassigned(event.eventId, operator.userId);
+    return HttpResponse.json({
+      ...toDetail(event),
+      ...(myTeamId ? { myTeamId } : {}),
+      ...(myUnassigned ? { myUnassigned } : {}),
+    });
   }),
 
   // #888: an organization OWNER or ADMIN moves a preparing, ended or archived event to the trash (#905), as EventTrashService.

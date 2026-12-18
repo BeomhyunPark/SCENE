@@ -1,5 +1,6 @@
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
+import { placementBody, type Placement } from "./teams";
 import type { ItemPage } from "./types";
 
 export type InvitationPreview = {
@@ -49,6 +50,8 @@ export type PendingInvitation = {
   expiresAt: string;
   /** 팀 (#1273): the team they join, null for the 준비팀. */
   teamId?: string | null;
+  /** 미배정 (#1273): they join no team until the OWNER places them. */
+  unassigned?: boolean;
 };
 
 /**
@@ -76,11 +79,13 @@ export function listInvitations(eventId: string, signal?: AbortSignal): Promise<
 
 export function createInvitation(
   eventId: string,
-  input: { email: string; role: InvitationRole; teamId?: string | null },
+  input: { email: string; role: InvitationRole; placement?: Placement },
 ): Promise<IssuedInvitation> {
   return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/invitations`, {
     method: "POST",
-    body: input.teamId ? input : { email: input.email, role: input.role },
+    body: input.placement
+      ? { email: input.email, ...placementBody(input.placement) }
+      : { email: input.email, role: input.role },
   }).then(parseIssued);
 }
 
@@ -148,6 +153,7 @@ export function parsePendingPage(value: unknown): ItemPage<PendingInvitation> {
       expiresAt: item.expiresAt,
     };
     if (typeof item.teamId === "string") pending.teamId = item.teamId;
+    if (item.unassigned === true) pending.unassigned = true;
     items.push(pending);
   }
   const page = value.page;

@@ -1,11 +1,20 @@
 import type { ChecklistItem, TaskActions, TaskAssignee, TaskDetail, TaskListItem, TaskOutcome, TaskProgress, TaskStatus } from "../api/tasks";
 import { eventById, isMemberOf } from "./operatorStore";
 import { localEvent, localUsers } from "./fixtures/seed";
+import { featuresOf } from "./handlers/events";
 
 type Role = "OWNER" | "MANAGER" | "STAFF";
 
-/** 팀 (#1273): `teamId` only on a STAFF in a team; absent is the 준비팀. */
-type OperatorRow = { eventId: string; userId: string; displayName: string; role: Role; customName?: string | null; teamId?: string | null };
+/** 팀 (#1273): `teamId` only on a STAFF in a team, `unassigned` on a STAFF not placed yet; neither is the 준비팀. */
+type OperatorRow = {
+  eventId: string;
+  userId: string;
+  displayName: string;
+  role: Role;
+  customName?: string | null;
+  teamId?: string | null;
+  unassigned?: boolean;
+};
 
 type ItemRow = {
   itemId: string;
@@ -140,6 +149,46 @@ export function replacePermissions(
 export function teamOfOperator(eventId: string, userId: string): string | null {
   const row = operators.find((operator) => operator.eventId === eventId && operator.userId === userId);
   return row?.role === "STAFF" ? (row.teamId ?? null) : null;
+}
+
+/** 미배정 (#1273): a STAFF the OWNER has not placed yet. */
+export function isUnassigned(eventId: string, userId: string): boolean {
+  const row = operators.find((operator) => operator.eventId === eventId && operator.userId === userId);
+  return row?.role === "STAFF" && row.unassigned === true;
+}
+
+/** Where a body puts an operator, as the server's Placement.read. */
+export type MockPlacement = { teamId: string | null; unassigned: boolean; role: string | null };
+
+export function readPlacement(body: unknown, unassignedByDefault: boolean): MockPlacement | TaskFailure {
+  const input = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+  const teamId = typeof input.teamId === "string" ? input.teamId : null;
+  const unassigned = typeof input.unassigned === "boolean" ? input.unassigned : null;
+  const role = typeof input.role === "string" ? input.role : null;
+  if (teamId) {
+    if (unassigned === true) return field("unassigned");
+    if (role !== null && role !== "STAFF") return field("teamId");
+    return { teamId, unassigned: false, role: "STAFF" };
+  }
+  if (unassigned === true || (unassigned === null && unassignedByDefault && role !== "MANAGER")) {
+    if (role !== null && role !== "STAFF") return field("unassigned");
+    return { teamId: null, unassigned: true, role: "STAFF" };
+  }
+  return { teamId: null, unassigned: false, role };
+}
+
+/** 미배정 keeps no override; a team gets the team's starting ones. */
+export function placeOperator(eventId: string, userId: string, teamId: string | null, unassigned: boolean): OperatorRow | null {
+  const row = operators.find((operator) => operator.eventId === eventId && operator.userId === userId);
+  if (!row) return null;
+  if (unassigned) {
+    delete row.teamId;
+    row.unassigned = true;
+    overrides.delete(`${eventId}|${userId}`);
+    return row;
+  }
+  delete row.unassigned;
+  return setOperatorTeam(eventId, userId, teamId);
 }
 
 /** 팀 (#1273): puts a STAFF in a team with the team's starting overrides, or back in the 준비팀. */
@@ -619,7 +668,11 @@ export function addOperatorByOwner(eventId: string, actorId: string, body: unkno
   if (actor?.role !== "OWNER") return { status: 403, code: "FORBIDDEN" };
   const input = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
   if (typeof input.userId !== "string" || input.userId.length === 0) return field("userId");
-  const role = input.role;
+  const teamsOn = featuresOf(eventId).includes("teams");
+  const placement = readPlacement(body, teamsOn);
+  if ("code" in placement) return placement;
+  if (placement.unassigned && !teamsOn) return field("unassigned");
+  const role = placement.teamId || placement.unassigned ? "STAFF" : input.role;
   if (role !== "OWNER" && role !== "MANAGER" && role !== "STAFF") return field("role");
   const event = eventById(eventId)!;
   if (event.lifecycleStatus === "ARCHIVED") return { status: 409, code: "EVENT_ARCHIVED" };
@@ -628,7 +681,7 @@ export function addOperatorByOwner(eventId: string, actorId: string, body: unkno
   const displayName = localUsers.find((user) => user.userId === input.userId)?.displayName ?? "";
   const row: OperatorRow = { eventId, userId: input.userId, displayName, role };
   operators.push(row);
-  if (typeof input.teamId === "string" && role === "STAFF") setOperatorTeam(eventId, input.userId, input.teamId);
+  if (placement.teamId || placement.unassigned) placeOperator(eventId, input.userId, placement.teamId, placement.unassigned);
   return row;
 }
 
@@ -656,8 +709,10 @@ export function changeRoleByOwner(
   overrides.delete(`${eventId}|${userId}`);
   row.role = role;
   // 팀 (#1273): only a STAFF is in a team; one who stays starts again from the team's overrides.
-  if (role !== "STAFF") delete row.teamId;
-  else if (row.teamId) setOperatorTeam(eventId, userId, row.teamId);
+  if (role !== "STAFF") {
+    delete row.teamId;
+    delete row.unassigned;
+  } else if (row.teamId) setOperatorTeam(eventId, userId, row.teamId);
   return row;
 }
 

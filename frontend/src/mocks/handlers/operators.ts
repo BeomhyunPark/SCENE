@@ -32,6 +32,7 @@ export const operatorHandlers = [
       role: row.role,
       lastActiveAt: lastActiveOf(row.userId),
       ...(row.teamId ? { teamId: row.teamId } : {}),
+      ...(row.unassigned ? { unassigned: true } : {}),
     }));
     return HttpResponse.json({
       items,
@@ -52,6 +53,7 @@ export const operatorHandlers = [
       displayName: row.displayName,
       role: row.role,
       ...(row.teamId ? { teamId: row.teamId } : {}),
+      ...(row.unassigned ? { unassigned: true } : {}),
     });
   }),
 
