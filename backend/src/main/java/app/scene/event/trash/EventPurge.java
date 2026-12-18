@@ -57,6 +57,7 @@ final class EventPurge {
           "event_invitations",
           // 팀 (#1273): after the tasks, operators and invitations that point at a team.
           "schedule_item_teams",
+          "notice_teams",
           "event_teams",
           "owner_transfers",
           // Participants and what points at them.
