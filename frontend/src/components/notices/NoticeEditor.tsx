@@ -128,6 +128,8 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
       ? { ...EMPTY, title: scheduleDraft.title, body: scheduleDraft.body }
       : EMPTY;
   const [value, setValue] = useState<NoticeInput>(initial);
+  // Every box cleared (전체 off, or the last group off): nothing to send until a group is picked.
+  const [noAudience, setNoAudience] = useState(false);
   const [notify, setNotify] = useState(false);
   const [pending, setPending] = useState<"publish" | "save" | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -192,6 +194,7 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
     const body = value.body.trim();
     if (!title) return setMissing("title");
     if (!body) return setMissing("body");
+    if (noAudience) return;
     setFailure(null);
     setPending(mode);
     const input = { ...value, title, body };
@@ -313,7 +316,13 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
       />
       <fieldset className="notice-form__field notice-form__audience">
         <legend>누가 볼까요</legend>
-        <AudienceChoice value={value.audience} onChange={(audience) => set("audience", audience)} />
+        <AudienceChoice
+          value={noAudience ? null : value.audience}
+          onChange={(audience) => {
+            setNoAudience(audience === null);
+            if (audience) set("audience", audience);
+          }}
+        />
       </fieldset>
       <label className="notice-form__toggle">
         <input type="checkbox" checked={value.important} onChange={(change) => set("important", change.target.checked)} />
@@ -369,7 +378,7 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
       <div className="notice-form__actions">
         {!notice || notice.status === "DRAFT" ? (
           <>
-            <Button type="submit" variant="primary" size={40} loading={pending === "publish"} disabled={pending !== null}>
+            <Button type="submit" variant="primary" size={40} loading={pending === "publish"} disabled={pending !== null || noAudience}>
               발행
             </Button>
             <Button
@@ -377,14 +386,14 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
               variant="secondary"
               size={40}
               loading={pending === "save"}
-              disabled={pending !== null}
+              disabled={pending !== null || noAudience}
               onClick={() => void submit("save")}
             >
               초안으로 저장
             </Button>
           </>
         ) : (
-          <Button type="submit" variant="primary" size={40} loading={pending === "save"} disabled={pending !== null}>
+          <Button type="submit" variant="primary" size={40} loading={pending === "save"} disabled={pending !== null || noAudience}>
             저장
           </Button>
         )}
@@ -395,28 +404,31 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
 
 /**
  * 전체 + one box per group (#1218). 참가자 already holds the leaders, so 조장 shows checked and
- * locked under it; the last chosen box cannot be cleared.
+ * locked under it. 전체 off, or the last box off, clears every box so any group can be picked next.
  */
-function AudienceChoice({ value, onChange }: { value: NoticeAudienceType; onChange: (audience: NoticeAudienceType) => void }) {
-  const groups = noticeGroups(value);
+function AudienceChoice({
+  value,
+  onChange,
+}: {
+  value: NoticeAudienceType | null;
+  onChange: (audience: NoticeAudienceType | null) => void;
+}) {
+  const groups = value ? noticeGroups(value) : [];
   const everyone = value === "EVERYONE";
-  const toggle = (group: NoticeGroup, on: boolean) => {
-    const next = audienceFromGroups(on ? [...groups, group] : groups.filter((one) => one !== group));
-    if (next) onChange(next);
-  };
+  const toggle = (group: NoticeGroup, on: boolean) =>
+    onChange(audienceFromGroups(on ? [...groups, group] : groups.filter((one) => one !== group)));
   return (
     <div className="notice-form__groups">
       <label className="notice-form__group">
-        <input type="checkbox" checked={everyone} onChange={() => onChange(everyone ? "ALL" : "EVERYONE")} />
+        <input type="checkbox" checked={everyone} onChange={() => onChange(everyone ? null : "EVERYONE")} />
         <span>전체</span>
       </label>
       {GROUPS.map(({ group, label }) => {
         const covered = group === "LEADERS" && groups.includes("ALL");
         const checked = covered || groups.includes(group);
-        const last = checked && groups.length === 1 && groups[0] === group;
         return (
           <label key={group} className="notice-form__group">
-            <input type="checkbox" checked={checked} disabled={covered || last} onChange={(change) => toggle(group, change.target.checked)} />
+            <input type="checkbox" checked={checked} disabled={covered} onChange={(change) => toggle(group, change.target.checked)} />
             <span>{label}</span>
           </label>
         );
