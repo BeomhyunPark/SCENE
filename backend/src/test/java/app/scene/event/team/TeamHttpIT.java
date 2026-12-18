@@ -413,7 +413,59 @@ class TeamHttpIT {
     return eventPath(w) + "/tasks";
   }
 
+  private static String schedulePath(World w) {
+    return eventPath(w) + "/schedule";
+  }
+
   /** A space with a DRAFT event its owner created, with 팀 turned on. */
+  @Test
+  void aTeamReadsOnlyTheScheduleItemsSharedWithIt() throws Exception {
+    World w = world();
+    jdbc.update(
+        "UPDATE events SET start_date = DATE '2027-02-25', end_date = DATE '2027-02-27' WHERE id = ?",
+        w.eventId);
+    UUID team = w.team("방송팀");
+    UUID other = w.team("찬양팀");
+    UUID leader = w.operator("방송팀장", "STAFF");
+    w.move(leader, team);
+    UUID worship = w.scheduleItem("저녁 집회", "1부 찬양 20분, 말씀 40분");
+    w.scheduleItem("조장 모임", "조 편성 확인");
+    String teams = schedulePath(w) + "/items/" + worship + "/teams";
+
+    JsonNode shared =
+        json.readTree(
+            ok(write(put(teams), w.owner, "{\"teamIds\":[\"" + team + "\",\"" + other + "\"]}")));
+    assertThat(shared.get("teamIds")).hasSize(2);
+    problem(
+        write(put(teams), w.owner, "{\"teamIds\":[\"" + UUID.randomUUID() + "\"]}"),
+        400,
+        "VALIDATION_FAILED");
+
+    // The 준비팀 sees every item with its teams.
+    JsonNode board = read(schedulePath(w), w.owner);
+    assertThat(board.get("items")).hasSize(2);
+    assertThat(board.get("items").get(0).get("teamIds")).hasSize(2);
+
+    // The team sees the shared item's title, time and place, nothing else of the schedule.
+    Cookie session = login(leader);
+    JsonNode seen = read(schedulePath(w), session);
+    assertThat(seen.get("items")).hasSize(1);
+    JsonNode item = seen.get("items").get(0);
+    assertThat(item.get("title").asString()).isEqualTo("저녁 집회");
+    assertThat(item.get("startTime").asString()).isEqualTo("19:30");
+    assertThat(item.get("place").asString()).isEqualTo("대강당");
+    assertThat(item.get("description").isNull()).isTrue();
+    assertThat(item.get("teamIds")).hasSize(1);
+    assertThat(seen.get("publication").get("hasUnpublishedChanges").asBoolean()).isFalse();
+    assertThat(seen.get("slots")).isEmpty();
+    problem(write(put(teams), session, "{\"teamIds\":[]}"), 403, "FORBIDDEN");
+    problem(get(schedulePath(w) + "/published").cookie(session), 403, "FORBIDDEN");
+
+    // Taking the team off hides the item again.
+    ok(write(put(teams), w.owner, "{\"teamIds\":[\"" + other + "\"]}"));
+    assertThat(read(schedulePath(w), session).get("items")).isEmpty();
+  }
+
   private World world() throws Exception {
     UUID spaceId = UUID.randomUUID();
     jdbc.update("INSERT INTO spaces (id, name) VALUES (?, 'Home')", spaceId);
@@ -463,6 +515,20 @@ class TeamHttpIT {
     UUID team(String name) throws Exception {
       String body = created(write(post(teamsPath(this)), owner, "{\"name\":\"" + name + "\"}"));
       return UUID.fromString(json.readTree(body).get("teamId").asString());
+    }
+
+    UUID scheduleItem(String title, String description) throws Exception {
+      String body =
+          created(
+              write(
+                  post(schedulePath(this) + "/items"),
+                  owner,
+                  "{\"day\":1,\"startTime\":\"19:30\",\"title\":\""
+                      + title
+                      + "\",\"place\":\"대강당\",\"description\":\""
+                      + description
+                      + "\",\"category\":\"WORSHIP\",\"audience\":[{\"type\":\"ALL\"}]}"));
+      return UUID.fromString(json.readTree(body).get("item").get("itemId").asString());
     }
 
     void move(UUID userId, UUID teamId) throws Exception {

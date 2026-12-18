@@ -1,5 +1,6 @@
 package app.scene.event.team.mapper;
 
+import app.scene.event.team.ScheduleItemTeamRow;
 import app.scene.event.team.TeamRow;
 import app.scene.event.team.TeamSummaryRow;
 import java.time.Instant;
@@ -84,4 +85,17 @@ public interface TeamMapper {
       @Param("teamId") UUID teamId);
 
   int setInvitationTeam(@Param("invitationId") UUID invitationId, @Param("teamId") UUID teamId);
+
+  /** 팀 (#1273): every (item, team) pair of the event's schedule. */
+  List<ScheduleItemTeamRow> scheduleItemTeams(
+      @Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId);
+
+  int clearScheduleItemTeams(
+      @Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId, @Param("itemId") UUID itemId);
+
+  int insertScheduleItemTeam(
+      @Param("spaceId") UUID spaceId,
+      @Param("eventId") UUID eventId,
+      @Param("itemId") UUID itemId,
+      @Param("teamId") UUID teamId);
 }

@@ -44,7 +44,11 @@ public final class ScheduleResponses {
       String updatedByDisplayName,
       String publishState,
       boolean outOfPeriod,
-      boolean autoFilled) {}
+      boolean autoFilled,
+      List<UUID> teamIds) {}
+
+  /** {@code PUT …/schedule/items/{itemId}/teams} (#1273). */
+  public record ItemTeams(UUID itemId, List<UUID> teamIds) {}
 
   /** {@code GET …/schedule}. */
   public record Board(

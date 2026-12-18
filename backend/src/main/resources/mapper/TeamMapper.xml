@@ -121,4 +121,20 @@
     UPDATE event_invitations SET team_id = #{teamId} WHERE id = #{invitationId}
   </update>
 
+  <select id="scheduleItemTeams" resultType="app.scene.event.team.ScheduleItemTeamRow">
+    SELECT item_id, team_id
+    FROM schedule_item_teams
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <delete id="clearScheduleItemTeams">
+    DELETE FROM schedule_item_teams
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND item_id = #{itemId}
+  </delete>
+
+  <insert id="insertScheduleItemTeam">
+    INSERT INTO schedule_item_teams (space_id, event_id, item_id, team_id)
+    VALUES (#{spaceId}, #{eventId}, #{itemId}, #{teamId})
+    ON CONFLICT DO NOTHING
+  </insert>
 </mapper>

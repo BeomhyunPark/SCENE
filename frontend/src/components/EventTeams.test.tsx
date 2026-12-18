@@ -7,6 +7,7 @@ import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { createTask, setOperatorTeam } from "../mocks/taskStore";
 import { addTeam, teamBoard } from "../mocks/teamStore";
+import { createScheduleItem, readScheduleBoard, setScheduleItemTeams } from "../mocks/scheduleStore";
 import { chooseOption } from "../test/select";
 
 const EVENT = localEvent.eventId;
@@ -75,5 +76,59 @@ describe("팀 (#1273)", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "초대 메일 보내기" }));
     const pending = await screen.findByRole("list", { name: "대기 중인 초대" }, { timeout: 4000 });
     await waitFor(() => expect(within(pending).getByText("Staff · 찬양팀")).toBeInTheDocument());
+  });
+
+  it("shows a team STAFF only the schedule items shared with their team, without their notes", async () => {
+    const teamId = broadcastTeam();
+    await login({ userId: OWNER });
+    await setFeature(EVENT, "teams", true);
+    const add = (title: string, startTime: string) => {
+      const result = createScheduleItem(EVENT, OWNER, {
+        day: 1,
+        startTime,
+        title,
+        place: "대강당",
+        description: "1부 찬양 20분",
+        category: "WORSHIP",
+        audience: [{ type: "ALL" }],
+        publish: false,
+        confirmOtherChanges: false,
+        notify: false,
+      }) as { body: { item: { itemId: string } } };
+      return result.body.item.itemId;
+    };
+    const shared = add("저녁 집회", "19:30");
+    add("조장 모임", "21:40");
+    setScheduleItemTeams(EVENT, shared, OWNER, { teamIds: [teamId] });
+    setOperatorTeam(EVENT, STAFF, teamId);
+    await login({ userId: STAFF });
+    openApp(`/events/${EVENT}/schedule?day=1`);
+    expect((await screen.findAllByText("저녁 집회", {}, { timeout: 4000 })).length).toBeGreaterThan(0);
+    expect(screen.queryByText("조장 모임")).not.toBeInTheDocument();
+    expect(screen.queryByText(/1부 찬양/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/공개하면 참가자/)).not.toBeInTheDocument();
+  });
+
+  it("lets the 준비팀 share a saved item with a team in one tap", async () => {
+    broadcastTeam();
+    await login({ userId: OWNER });
+    await setFeature(EVENT, "teams", true);
+    const result = createScheduleItem(EVENT, OWNER, {
+      day: 1,
+      startTime: "19:30",
+      title: "저녁 집회",
+      category: "WORSHIP",
+      audience: [{ type: "ALL" }],
+      publish: false,
+      confirmOtherChanges: false,
+      notify: false,
+    }) as { body: { item: { itemId: string } } };
+    const itemId = result.body.item.itemId;
+    openApp(`/events/${EVENT}/schedule/${itemId}`);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "방송팀" }, { timeout: 4000 }));
+    await waitFor(() => {
+      const board = readScheduleBoard(EVENT, OWNER) as { items: { itemId: string; teamIds?: string[] }[] };
+      expect(board.items.find((item) => item.itemId === itemId)?.teamIds).toHaveLength(1);
+    });
   });
 });

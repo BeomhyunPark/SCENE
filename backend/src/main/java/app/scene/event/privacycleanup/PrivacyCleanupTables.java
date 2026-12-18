@@ -96,6 +96,7 @@ final class PrivacyCleanupTables {
           "rooms",
           "schedule_boards",
           "schedule_items",
+          "schedule_item_teams",
           "schedule_publications",
           "schedule_slot_dismissals",
           "task_assignees",
