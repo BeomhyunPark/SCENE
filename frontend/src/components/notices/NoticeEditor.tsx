@@ -2,7 +2,9 @@ import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { isApiError } from "../../api/errors";
+import { enabledFeatures } from "../../api/eventFeatures";
 import type { EventDetail } from "../../api/events";
+import { listTeams } from "../../api/teams";
 import {
   conflictEditor,
   createNotice,
@@ -123,7 +125,14 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
   const location = useLocation();
   const scheduleDraft = notice ? null : ((location.state as Partial<ScheduleNoticeDraftState> | null)?.scheduleDraft ?? null);
   const initial: NoticeInput = notice
-    ? { title: notice.title, body: notice.body, important: notice.important, pinned: notice.pinned, audience: notice.audience }
+    ? {
+        title: notice.title,
+        body: notice.body,
+        important: notice.important,
+        pinned: notice.pinned,
+        audience: notice.audience,
+        teamIds: notice.teamIds,
+      }
     : scheduleDraft
       ? { ...EMPTY, title: scheduleDraft.title, body: scheduleDraft.body }
       : EMPTY;
@@ -169,7 +178,14 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
           .fetchQuery({ queryKey: queryKeys.notice(eventId, notice.noticeId), queryFn: () => getNotice(eventId, notice.noticeId) })
           .then((latest) => {
             setNotice(latest);
-            setValue({ title: latest.title, body: latest.body, important: latest.important, pinned: latest.pinned, audience: latest.audience });
+            setValue({
+              title: latest.title,
+              body: latest.body,
+              important: latest.important,
+              pinned: latest.pinned,
+              audience: latest.audience,
+              teamIds: latest.teamIds,
+            });
             setNotify(false);
           })
           .catch(() => setFailure({ kind: "state" }));
@@ -324,6 +340,7 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
           }}
         />
       </fieldset>
+      <NoticeTeams event={event} value={value.teamIds ?? []} onChange={(teamIds) => set("teamIds", teamIds)} />
       <label className="notice-form__toggle">
         <input type="checkbox" checked={value.important} onChange={(change) => set("important", change.target.checked)} />
         <span>
@@ -444,7 +461,40 @@ function changedKeys(notice: OperatorNotice, input: NoticeInput): Partial<Notice
   if (input.important !== notice.important) out.important = input.important;
   if (input.pinned !== notice.pinned) out.pinned = input.pinned;
   if (input.audience !== notice.audience) out.audience = input.audience;
+  const teams = input.teamIds ?? [];
+  if (teams.length !== notice.teamIds.length || teams.some((one) => !notice.teamIds.includes(one))) out.teamIds = teams;
   return out;
+}
+
+/** 팀 (#1273): which teams also read the notice. The 준비팀 only, with teams on and made. */
+function NoticeTeams({ event, value, onChange }: { event: EventDetail; value: string[]; onChange: (teamIds: string[]) => void }) {
+  const on = enabledFeatures(event).has("teams") && !event.myTeamId;
+  const teams = useQuery({
+    queryKey: queryKeys.teams(event.eventId),
+    queryFn: ({ signal }) => listTeams(event.eventId, signal),
+    enabled: on,
+  });
+  const list = on ? (teams.data?.items ?? []) : [];
+  if (list.length === 0) return null;
+  return (
+    <fieldset className="notice-form__field notice-form__audience">
+      <legend>보이는 팀</legend>
+      <div className="notice-form__groups">
+        {list.map((team) => (
+          <label key={team.teamId} className="notice-form__group">
+            <input
+              type="checkbox"
+              checked={value.includes(team.teamId)}
+              onChange={(change) =>
+                onChange(change.target.checked ? [...value, team.teamId] : value.filter((one) => one !== team.teamId))
+              }
+            />
+            <span>{team.name}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
 }
 
 function failureCopy(failure: Failure): string {

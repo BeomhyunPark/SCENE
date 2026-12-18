@@ -5,7 +5,7 @@ import { bumpFeed } from "./participantFeedStore";
 import { checkInCandidates } from "./participantStore";
 import { notifyOperators, operatorsWith } from "./notificationStore";
 import { hasUnreadTarget, markTargetReadForAll, notifyParticipants, targetReads } from "./participantNotificationStore";
-import { permissionsFor } from "./taskStore";
+import { permissionsFor, teamOfOperator } from "./taskStore";
 
 /**
  * Shaped like NoticeController and ParticipantNoticeController (DEC-082, api.md "공지", D2 #434).
@@ -36,7 +36,14 @@ type Row = {
   updatedAt: string;
   /** Mock only: an increasing number so equal timestamps keep a stable order. */
   order: number;
+  /** 팀 (#1273): the teams that read it. */
+  teamIds?: string[];
 };
+
+function teamIdsOf(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.some((one) => typeof one !== "string")) return null;
+  return [...new Set(value as string[])];
+}
 
 type NoticeKind = "NOTICE_PUBLISHED" | "NOTICE_UPDATED";
 
@@ -74,8 +81,9 @@ function nameOf(userId: string): string | null {
   return localUsers.find((user) => user.userId === userId)?.displayName ?? null;
 }
 
-function toBody(row: Row) {
+function toBody(row: Row, team: string | null = null) {
   return {
+    teamIds: team === null ? (row.teamIds ?? []) : [],
     noticeId: row.noticeId,
     title: row.title,
     body: row.body,
@@ -230,8 +238,11 @@ export function listOperatorNotices(eventId: string, actorId: string, search: UR
   const start = before === null ? 0 : Number(before);
   if (!Number.isInteger(start) || start < 0) return field("before");
   const rank = (row: Row) => (row.status === "PUBLISHED" && row.pinned ? 0 : row.status === "DRAFT" ? 1 : 2);
+  // 팀 (#1273): a team STAFF reads the published notices shared with their team only.
+  const team = teamOfOperator(eventId, actorId);
   const sorted = rows
     .filter((row) => row.eventId === eventId && statuses.includes(row.status) && groupsOf(row.audience).some((group) => audiences.includes(group)))
+    .filter((row) => team === null || (row.status === "PUBLISHED" && (row.teamIds ?? []).includes(team)))
     .sort((a, b) => {
       const byRank = rank(a) - rank(b);
       if (byRank !== 0) return byRank;
@@ -240,7 +251,7 @@ export function listOperatorNotices(eventId: string, actorId: string, search: UR
     });
   const page = sorted.slice(start, start + limit);
   return {
-    items: page.map(toBody),
+    items: page.map((row) => toBody(row, team)),
     pinnedCount: pinnedPublished(eventId).length,
     nextBefore: start + limit < sorted.length ? String(start + limit) : null,
   };
@@ -250,7 +261,11 @@ export function readOperatorNotice(eventId: string, noticeId: string, actorId: s
   const denied = gate(eventId, actorId, false);
   if (denied) return denied;
   const row = find(eventId, noticeId);
-  return row ? toBody(row) : { status: 404, code: "RESOURCE_NOT_FOUND" };
+  const team = teamOfOperator(eventId, actorId);
+  if (row && team !== null && (row.status !== "PUBLISHED" || !(row.teamIds ?? []).includes(team))) {
+    return { status: 404, code: "RESOURCE_NOT_FOUND" };
+  }
+  return row ? toBody(row, team) : { status: 404, code: "RESOURCE_NOT_FOUND" };
 }
 
 export function createOperatorNotice(eventId: string, actorId: string, input: unknown) {
@@ -267,6 +282,8 @@ export function createOperatorNotice(eventId: string, actorId: string, input: un
   const audience = isAudience(body.audience);
   if (!audience) return field("audience");
   if (body.publish !== undefined && typeof body.publish !== "boolean") return field("publish");
+  const teamIds = body.teamIds === undefined ? [] : teamIdsOf(body.teamIds);
+  if (teamIds === null) return field("teamIds");
   const archived = archivedEvent(eventId);
   if (archived) return archived;
   const publish = body.publish === true;
@@ -291,6 +308,7 @@ export function createOperatorNotice(eventId: string, actorId: string, input: un
     updatedBy: actorId,
     updatedAt: at,
     order: ++order,
+    teamIds,
   };
   rows.push(row);
   bumpBoard(eventId);
@@ -332,6 +350,8 @@ export function patchOperatorNotice(eventId: string, noticeId: string, actorId: 
     next.audience = audience;
   }
   if ("notify" in body && typeof body.notify !== "boolean") return field("notify");
+  const teamIds = "teamIds" in body ? teamIdsOf(body.teamIds) : undefined;
+  if (teamIds === null) return field("teamIds");
   const expected = body.expectedVersion;
   if (typeof expected !== "number" || !Number.isInteger(expected)) return field("expectedVersion");
   const archived = archivedEvent(eventId);
@@ -343,6 +363,8 @@ export function patchOperatorNotice(eventId: string, noticeId: string, actorId: 
   const contentKeys = ["title", "body", "important", "audience"] as const;
   const contentChanged = contentKeys.some((key) => next[key] !== undefined && next[key] !== row[key]);
   const pinChanged = next.pinned !== undefined && next.pinned !== row.pinned;
+  // 보이는 팀 is no content: no new version.
+  if (teamIds !== undefined) row.teamIds = teamIds;
   if (!contentChanged && !pinChanged) return { notice: toBody(row), notifiedCount: 0 };
   if (row.status === "PUBLISHED" && next.pinned === true && !row.pinned && pinnedPublished(eventId).length >= PIN_LIMIT) {
     return pinLimit(eventId);

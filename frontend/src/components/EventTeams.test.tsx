@@ -9,6 +9,7 @@ import { createTask, placeOperator, setOperatorTeam } from "../mocks/taskStore";
 import { addTeam, teamBoard } from "../mocks/teamStore";
 import { createScheduleItem, readScheduleBoard, setScheduleItemTeams } from "../mocks/scheduleStore";
 import { chooseOption } from "../test/select";
+import { createOperatorNotice, listOperatorNotices } from "../mocks/noticeStore";
 
 const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
@@ -167,5 +168,21 @@ describe("팀 (#1273)", () => {
     const nav = screen.getAllByRole("navigation")[0];
     expect(within(nav).queryByRole("link", { name: /준비 업무|일정표|공지|운영 멤버|참가 현황/ })).not.toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: /알림/ })).toBeInTheDocument();
+  });
+
+  it("lets the 준비팀 pick the teams that read a notice, and a team reads only those", async () => {
+    const teamId = broadcastTeam();
+    await login({ userId: OWNER });
+    await setFeature(EVENT, "teams", true);
+    setOperatorTeam(EVENT, STAFF, teamId);
+    openApp(`/events/${EVENT}/notices/new`);
+    fireEvent.change(await screen.findByLabelText("제목", {}, { timeout: 4000 }), { target: { value: "집회 순서" } });
+    fireEvent.change(screen.getByLabelText("내용"), { target: { value: "찬양 20분" } });
+    fireEvent.click(await screen.findByRole("checkbox", { name: "방송팀" }, { timeout: 4000 }));
+    fireEvent.click(screen.getByRole("button", { name: "발행" }));
+    expect(await screen.findByRole("status", {}, { timeout: 4000 })).toHaveTextContent("발행했어요.");
+    expect(listOperatorNotices(EVENT, STAFF, new URLSearchParams()).items?.map((item) => item.title)).toEqual(["집회 순서"]);
+    createOperatorNotice(EVENT, OWNER, { title: "숙소 계약", body: "본문", audience: [{ type: "STAFF" }], publish: true });
+    expect(listOperatorNotices(EVENT, STAFF, new URLSearchParams()).items?.map((item) => item.title)).toEqual(["집회 순서"]);
   });
 });
