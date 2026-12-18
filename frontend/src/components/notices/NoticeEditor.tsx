@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { isApiError } from "../../api/errors";
@@ -331,16 +331,17 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
         }}
       />
       <fieldset className="notice-form__field notice-form__audience">
-        <legend>누가 볼까요</legend>
+        <legend>공개 대상</legend>
         <AudienceChoice
           value={noAudience ? null : value.audience}
           onChange={(audience) => {
             setNoAudience(audience === null);
             if (audience) set("audience", audience);
           }}
-        />
+        >
+          <NoticeTeams event={event} value={value.teamIds ?? []} onChange={(teamIds) => set("teamIds", teamIds)} />
+        </AudienceChoice>
       </fieldset>
-      <NoticeTeams event={event} value={value.teamIds ?? []} onChange={(teamIds) => set("teamIds", teamIds)} />
       <label className="notice-form__toggle">
         <input type="checkbox" checked={value.important} onChange={(change) => set("important", change.target.checked)} />
         <span>
@@ -426,9 +427,12 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
 function AudienceChoice({
   value,
   onChange,
+  children,
 }: {
   value: NoticeAudienceType | null;
   onChange: (audience: NoticeAudienceType | null) => void;
+  /** 팀 (#1273): the event's teams, in the same row. */
+  children?: ReactNode;
 }) {
   const groups = value ? noticeGroups(value) : [];
   const everyone = value === "EVERYONE";
@@ -450,6 +454,7 @@ function AudienceChoice({
           </label>
         );
       })}
+      {children}
     </div>
   );
 }
@@ -475,25 +480,21 @@ function NoticeTeams({ event, value, onChange }: { event: EventDetail; value: st
     enabled: on,
   });
   const list = on ? (teams.data?.items ?? []) : [];
-  if (list.length === 0) return null;
   return (
-    <fieldset className="notice-form__field notice-form__audience">
-      <legend>보이는 팀</legend>
-      <div className="notice-form__groups">
-        {list.map((team) => (
-          <label key={team.teamId} className="notice-form__group">
-            <input
-              type="checkbox"
-              checked={value.includes(team.teamId)}
-              onChange={(change) =>
-                onChange(change.target.checked ? [...value, team.teamId] : value.filter((one) => one !== team.teamId))
-              }
-            />
-            <span>{team.name}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <>
+      {list.map((team) => (
+        <label key={team.teamId} className="notice-form__group">
+          <input
+            type="checkbox"
+            checked={value.includes(team.teamId)}
+            onChange={(change) =>
+              onChange(change.target.checked ? [...value, team.teamId] : value.filter((one) => one !== team.teamId))
+            }
+          />
+          <span>{team.name}</span>
+        </label>
+      ))}
+    </>
   );
 }
 
