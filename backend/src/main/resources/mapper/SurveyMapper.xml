@@ -5,7 +5,7 @@
 
   <select id="find" resultType="app.scene.event.survey.SurveyRow">
     SELECT s.status, s.questions::text AS questions, s.version, s.opened_at, s.closed_at,
-      s.notified_at, s.updated_at, u.display_name AS updated_by_display_name,
+      s.notified_at, s.updated_at, member_name(u.id, #{eventId}) AS updated_by_display_name,
       (SELECT count(*) FROM event_survey_responses r WHERE r.event_id = s.event_id)
         AS response_count
     FROM event_surveys s

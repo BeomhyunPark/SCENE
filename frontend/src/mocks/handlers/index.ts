@@ -31,6 +31,7 @@ import { eventOverviewHandlers } from "./eventOverview";
 import { nextStepHandlers } from "./nextSteps";
 import { aiCreditHandlers } from "./aiCredits";
 import { operatorHandlers } from "./operators";
+import { ownNameHandlers } from "./ownName";
 import { participantHandlers } from "./participant";
 import { participantCheckInHandlers } from "./participantCheckIn";
 import { participantGroupHandlers } from "./participantGroup";
@@ -49,6 +50,7 @@ export const handlers = [
   ...eventHandlers,
   ...feeHandlers,
   ...operatorHandlers,
+  ...ownNameHandlers,
   ...invitationHandlers,
   ...spaceInvitationHandlers,
   ...spaceNotificationHandlers,

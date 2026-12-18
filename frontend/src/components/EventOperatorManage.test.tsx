@@ -62,7 +62,12 @@ describe("event owner changes operator roles and removes operators (#371)", () =
     const region = await operatorsRegion();
     expect(await menuOf(region, "Local staff")).toEqual(["권한", "Manager로 변경", "빼기"]);
     expect(await menuOf(region, "Local manager")).toEqual(["권한", "Staff로 변경", "빼기"]);
-    expect(within(rowOf(region, "Local owner")).queryByRole("button")).not.toBeInTheDocument();
+    // Only the signed-in person's own name can be edited, no role or removal menu.
+    await waitFor(() =>
+      expect(within(rowOf(region, "Local owner")).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
+        "이름: Local owner",
+      ]),
+    );
   });
 
   it("hides the controls from a non-owner", async () => {
@@ -71,7 +76,9 @@ describe("event owner changes operator roles and removes operators (#371)", () =
 
     const region = await operatorsRegion();
     await waitFor(() => expect(screen.queryByRole("button", { name: "멤버 추가" })).not.toBeInTheDocument());
-    expect(within(region).queryByRole("button")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(region).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["이름: Local manager"]),
+    );
   });
 
   it("changes STAFF to MANAGER after a confirmation that resets individual permissions", async () => {

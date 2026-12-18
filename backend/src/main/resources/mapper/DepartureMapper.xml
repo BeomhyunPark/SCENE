@@ -8,9 +8,9 @@
   <sql id="departureColumns">
     SELECT d.id AS departure_id, d.participant_id, d.status, d.method,
            d.departed_at, d.departed_by AS departed_by_user_id,
-           ud.display_name AS departed_by_display_name,
+           member_name(ud.id, #{eventId}) AS departed_by_display_name,
            d.cancelled_at, d.cancelled_by AS cancelled_by_user_id,
-           uc.display_name AS cancelled_by_display_name, d.cancel_reason,
+           member_name(uc.id, #{eventId}) AS cancelled_by_display_name, d.cancel_reason,
            d.picked_up_by
     FROM departures d
     JOIN users ud ON ud.id = d.departed_by

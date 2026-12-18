@@ -4,7 +4,7 @@ import { localEvent, localUsers } from "./fixtures/seed";
 
 type Role = "OWNER" | "MANAGER" | "STAFF";
 
-type OperatorRow = { eventId: string; userId: string; displayName: string; role: Role };
+type OperatorRow = { eventId: string; userId: string; displayName: string; role: Role; customName?: string | null };
 
 type ItemRow = {
   itemId: string;
@@ -512,6 +512,15 @@ export function operatorsFor(eventId: string, actorId: string): OperatorRow[] | 
   const gate = open(eventId, actorId);
   if (gate) return gate;
   return operators.filter((row) => row.eventId === eventId);
+}
+
+/** The signed-in operator's own name for this event (null clears it). Event name, else organization name, else Google name. */
+export function renameOperator(eventId: string, userId: string, name: string | null, fallback: string): OperatorRow | null {
+  const row = operators.find((candidate) => candidate.eventId === eventId && candidate.userId === userId);
+  if (!row) return null;
+  row.customName = name;
+  row.displayName = name ?? fallback;
+  return row;
 }
 
 /** Event role of one user, or null. Used by the invitation mock. */

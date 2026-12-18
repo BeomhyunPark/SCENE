@@ -46,7 +46,7 @@
   <!-- #834: assignees of the given tasks, the primary first, then by name. One statement for a
        whole list page. -->
   <select id="findAssignees" resultType="app.scene.event.task.TaskAssigneeRow">
-    SELECT a.task_id, a.user_id, u.display_name, a.is_primary AS "primary"
+    SELECT a.task_id, a.user_id, member_name(u.id, #{eventId}) AS display_name, a.is_primary AS "primary"
     FROM task_assignees a
     JOIN users u ON u.id = a.user_id
     WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId}
@@ -54,7 +54,7 @@
       <foreach collection="taskIds" item="taskId" open="(" separator="," close=")">
         #{taskId}
       </foreach>
-    ORDER BY a.task_id, a.is_primary DESC, u.display_name, a.user_id
+    ORDER BY a.task_id, a.is_primary DESC, member_name(u.id, #{eventId}), a.user_id
   </select>
 
   <!-- #1187 지금 할 일: open tasks due by #{until}, the actor's, and with withUnassigned also the

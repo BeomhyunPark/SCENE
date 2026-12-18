@@ -5,9 +5,11 @@ import { sentenceLines } from "./sentenceLines";
 import { chooseSpace } from "../api/currentSpace";
 import { isApiError } from "../api/errors";
 import { startGoogleSignIn } from "../api/googleSignIn";
+import { getSpaceName, setSpaceName } from "../api/ownName";
 import { queryKeys } from "../api/queryKeys";
 import { getMe, logout } from "../api/session";
 import { useCurrentSpace } from "../api/useCurrentSpace";
+import { EditableName } from "./EditableName";
 import { clearInvitationToken } from "../invitationToken";
 import caretVertical from "../assets/event-nav/caret-vertical.svg";
 import { setOperatorTheme, useOperatorTheme } from "../operatorTheme";
@@ -29,6 +31,13 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const spaceId = spaces.space?.spaceId;
+  // The name others see in this organization: the one set here, else the Google name.
+  const ownName = useQuery({
+    queryKey: ["operator", "spaces", spaceId, "name"],
+    queryFn: () => getSpaceName(spaceId ?? ""),
+    enabled: open && Boolean(spaceId),
+  });
   const [failed, setFailed] = useState(false);
   const theme = useOperatorTheme();
   const menuId = useId();
@@ -71,6 +80,13 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
       else setFailed(true);
     },
   });
+
+  /** The name shows everywhere names show, so every loaded screen reads again. */
+  async function saveName(name: string) {
+    if (!spaceId) return;
+    await setSpaceName(spaceId, name);
+    void queryClient.invalidateQueries();
+  }
 
   function switchTo(spaceId: string) {
     close();
@@ -125,7 +141,16 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
         >
           {account ? (
             <div className="operator-account__who">
-              <span className="operator-account__who-name">{account.displayName}</span>
+              {spaceId ? (
+                <EditableName
+                  className="operator-account__who-name"
+                  name={ownName.data?.displayName ?? account.displayName}
+                  label="이름"
+                  onSave={saveName}
+                />
+              ) : (
+                <span className="operator-account__who-name">{account.displayName}</span>
+              )}
               {account.email ? <span className="operator-account__who-email">{account.email}</span> : null}
             </div>
           ) : null}
