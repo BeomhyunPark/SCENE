@@ -17,13 +17,6 @@ export function OperatorNav({ onNavigate, ...menu }: OperatorMenu & { onNavigate
   return (
     <>
       <nav className="operator-shell__nav" aria-label="운영 메뉴">
-        {/* Inside an event the organization sits one step up, above the event's own menu, so the depth shows. */}
-        {eventId && menu.eventName ? (
-          <Link className="operator-shell__up" to="/events" title={menu.spaceName || "행사 목록"} onClick={onNavigate}>
-            <img className="operator-shell__up-icon" src={caret} alt="" />
-            <span className="operator-shell__label">{menu.spaceName || "행사 목록"}</span>
-          </Link>
-        ) : null}
         {operatorMenuSections(menu, pathname).map((section, index) => {
           const list = (
             <ul key={index} className="operator-shell__group">

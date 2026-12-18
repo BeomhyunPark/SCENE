@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import symbol from "../assets/scene-symbol-header.svg";
 import caret from "../assets/event-nav/caret.svg";
+import { OperatorBrand } from "./OperatorBrand";
 import { OperatorBottomNav } from "./OperatorBottomNav";
 import { OperatorMenuDrawer } from "./OperatorMenuDrawer";
 import { OperatorNav } from "./OperatorNav";
@@ -121,10 +121,7 @@ export function OperatorShell({
       {boot ? <div className="operator-shell__curtain" aria-hidden="true" /> : null}
       <aside className="operator-shell__sidebar" inert={menuOpen}>
         <div className="operator-shell__brand">
-          <Link className="operator-shell__logo" to="/events" aria-label="SCENE 홈">
-            <img src={symbol} alt="" width={36} height={36} aria-hidden="true" />
-            <span className="scene-wordmark">SCENE</span>
-          </Link>
+          <OperatorBrand spaceName={spaceName} inEvent={Boolean(eventName && eventHref)} />
           <button
             className="operator-shell__collapse scene-press scene-press--quiet"
             type="button"

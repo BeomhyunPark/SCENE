@@ -253,8 +253,8 @@ describe("operator entry", () => {
         ),
       ),
     );
-    // The organization row above the event leads back to the event list.
-    fireEvent.click(document.querySelector<HTMLElement>(".operator-shell__sidebar .operator-shell__up")!);
+    // The organization name in SCENE's place leads back to the event list.
+    fireEvent.click(document.querySelector<HTMLElement>(".operator-shell__sidebar .operator-shell__logo--space")!);
     fireEvent.click(await screen.findByRole("link", { name: "새 행사" }));
     await makeNewEvent({ name: "다시" });
     expect(await screen.findByText("행사 유형을 다시 골라 주세요.")).toBeInTheDocument();

@@ -33,6 +33,20 @@
   text-decoration: none;
 }
 
+.operator-shell__logo--space {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+/* Inside an event the organization's name takes SCENE's place (like a workspace name). */
+.operator-shell__space-name {
+  overflow: hidden;
+  font: 700 17px/24px "Noto Sans KR", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .operator-shell__logo:focus {
   outline: none;
 }
@@ -101,7 +115,7 @@
   letter-spacing: 0;
 }
 
-.operator-shell__nav > .operator-shell__group:last-child:not(:first-of-type) {
+.operator-shell__nav > .operator-shell__group:last-child:not(:first-child) {
   padding-top: 20px;
   border-top: 1px solid var(--color-border-default);
 }
@@ -260,49 +274,6 @@ a.operator-shell__item {
 
 .operator-shell__titles {
   min-width: 0;
-}
-
-/* The organization one step up from an event (sidebar and phone drawer): small and quiet, above the event. */
-.operator-shell__up {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  box-sizing: border-box;
-  height: 28px;
-  margin: 0 16px -12px;
-  padding: 0 8px;
-  border-radius: 4px;
-  color: var(--color-text-secondary);
-  font: var(--scene-label-s);
-  text-decoration: none;
-}
-
-.operator-shell__up:hover {
-  background: var(--color-bg-hover-row);
-  color: var(--color-text-primary);
-}
-
-.operator-shell__up:focus {
-  outline: none;
-}
-
-.operator-shell__up:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-}
-
-.operator-shell__up-icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  transform: rotate(90deg);
-}
-
-.operator-shell--collapsed .operator-shell__sidebar .operator-shell__up {
-  justify-content: center;
-  width: 32px;
-  margin: 0 15px -12px 16px;
-  padding: 0;
 }
 
 /* Organization › event above the title (1024px and wider). */

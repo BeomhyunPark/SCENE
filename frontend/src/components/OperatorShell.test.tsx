@@ -468,9 +468,11 @@ describe("phone bottom bar (#368)", () => {
 describe("logo goes home", () => {
   afterEach(() => localStorage.clear());
 
-  it("sidebar logo goes to the event list from inside an event", () => {
+  it("inside an event the organization's name takes SCENE's place and goes to the event list", () => {
     renderDrawerAt("/events/e1/settings", true);
-    fireEvent.click(screen.getByRole("link", { name: "SCENE 홈" }));
+    expect(screen.queryByRole("link", { name: "SCENE 홈" })).toBeNull();
+    const sidebar = within(document.querySelector<HTMLElement>(".operator-shell__sidebar")!);
+    fireEvent.click(sidebar.getByRole("link", { name: "Local space" }));
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/events$/);
   });
 
