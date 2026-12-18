@@ -4,7 +4,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** A notice for operators (notice-contract §1), every status and audience. */
+/**
+ * A notice for operators (notice-contract §1), every status and audience. {@code teamIds} are the
+ * teams that read it (#1273), empty for the 준비팀 alone and for a team reader.
+ */
 public record Notice(
     UUID noticeId,
     String title,
@@ -21,7 +24,8 @@ public record Notice(
     String createdByDisplayName,
     String updatedByDisplayName,
     Instant updatedAt,
-    Reads reads) {
+    Reads reads,
+    List<UUID> teamIds) {
 
   /** One audience entry as stored ({@code {"type": "ALL"}}). */
   public record AudienceEntry(String type) {}

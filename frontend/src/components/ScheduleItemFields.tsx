@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import {
   AUDIENCE_LABEL,
   CATEGORY_LABEL,
@@ -105,21 +105,23 @@ export function PlaceField({ writer }: { writer: ScheduleItemWriter }) {
   );
 }
 
-export function AudienceField({ writer }: { writer: ScheduleItemWriter }) {
+/** `children` (#1273): the teams that also see a saved item, in the same row. */
+export function AudienceField({ writer, children }: { writer: ScheduleItemWriter; children?: ReactNode }) {
   const labelId = useId();
   const { draft } = writer;
   return (
     <div className="event-schedule__field">
       <span className="event-schedule__label" id={labelId}>
-        누가 볼까요
+        공개 대상
       </span>
-      <div className="event-schedule__segments" role="radiogroup" aria-labelledby={labelId}>
+      <div className="event-schedule__segments" role="group" aria-labelledby={labelId}>
         {(["ALL", "LEADERS", "STAFF"] as const).map((audience) => (
           <label key={audience} className={`event-schedule__segment scene-press scene-press--chip${draft.audience === audience ? " event-schedule__segment--on" : ""}`}>
             <input type="radio" name={`${labelId}-audience`} checked={draft.audience === audience} onChange={() => writer.update({ audience })} />
             <span>{AUDIENCE_LABEL[audience]}</span>
           </label>
         ))}
+        {children}
       </div>
       {draft.audience === "STAFF" ? <span className="event-schedule__hint">{sentenceLines("운영진 일정은 참가자에게 보이지 않아요. 담당자·준비물은 설명에 적어요.")}</span> : null}
       {draft.audience === "LEADERS" ? <span className="event-schedule__hint">공개한 조 편성의 조장에게만 보여요.</span> : null}

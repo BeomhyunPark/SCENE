@@ -88,6 +88,8 @@ export type OperatorMenu = {
    * and 운영 멤버 (their team), and nothing of the 준비팀's preparation.
    */
   teamOnly?: boolean;
+  /** 미배정 (#1273): the reader is not placed yet, so the event shows 홈 and 알림 only. */
+  unassigned?: boolean;
 };
 
 /** Stable keys let the phone bottom bar (#368) pick its shortcuts out of the same menu. */
@@ -163,6 +165,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
       item("schedule", "일정표", calendar, `${eventHref}/schedule`),
     );
   }
+  if (eventHref && menu.unassigned) return withoutPending([{ items: top.slice(0, 2) }]);
   const sections: MenuSection[] = [{ items: top }];
   if (eventHref && menu.teamOnly) {
     sections.push({ label: "행사 운영", items: [item("operators", "운영 멤버", userGear, `${eventHref}/operators`)] });
@@ -213,6 +216,7 @@ export function bottomNavItems(menu: OperatorMenu, pathname: string): MenuItem[]
     });
   if (!menu.eventName) return pick(["events", "notifications", "organization"]);
   // 팀 (#1273): a team's bar is its own work.
+  if (menu.unassigned) return pick(["event", "notifications"]);
   if (menu.teamOnly) return pick(["event", "tasks", "schedule", "notifications"]);
   // 현장 운영 off (#1005): 일정표 takes its place, so the bar keeps four shortcuts.
   const second = all.some((item) => item.key === "field") ? "field" : "schedule";

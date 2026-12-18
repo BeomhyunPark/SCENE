@@ -237,7 +237,7 @@ class EventInvitationIT {
     assertThat(tree.get("items")).hasSize(2);
     JsonNode newest = tree.get("items").get(0);
     assertThat(newest.propertyNames())
-        .containsExactly("id", "email", "role", "status", "expiresAt", "teamId");
+        .containsExactly("id", "email", "role", "status", "expiresAt", "teamId", "unassigned");
     assertThat(newest.get("id").asString()).isEqualTo(second.toString());
     assertThat(newest.get("email").asString()).isEqualTo("b@example.com");
     assertThat(newest.get("role").asString()).isEqualTo("MANAGER");

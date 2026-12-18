@@ -37,6 +37,8 @@ export type EventDetail = EventListItem & {
   timeZone?: string;
   /** 팀 (#1273): the reader's team; absent or null for the 준비팀. */
   myTeamId?: string | null;
+  /** 미배정 (#1273): the reader is a STAFF the OWNER has not placed yet. */
+  myUnassigned?: boolean;
 };
 
 export type OperatorEventRole = "OWNER" | "MANAGER" | "STAFF";

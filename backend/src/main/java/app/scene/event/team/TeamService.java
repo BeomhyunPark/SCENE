@@ -31,7 +31,6 @@ public class TeamService {
 
   static final int NAME_MAX = 30;
   private static final String ARCHIVED = "ARCHIVED";
-  private static final String STAFF = "STAFF";
 
   private final EventAccessGate gate;
   private final EventRepository events;
@@ -127,7 +126,11 @@ public class TeamService {
     }
   }
 
-  /** Puts a STAFF in a team, or back in the 준비팀 with {@code teamId} null. */
+  /**
+   * Puts an operator in a team ({@code teamId}), in 미배정 ({@code unassigned: true}), or in the 준비팀
+   * with {@code role} (kept when left out). A team and 미배정 are a STAFF's, so a MANAGER moved there
+   * becomes a STAFF; that role change is recorded as any other. The move itself is not.
+   */
   @Transactional
   public ListedEventOperator moveOperator(
       UUID actorId, UUID eventId, UUID targetUserId, JsonNode body) {
@@ -136,14 +139,34 @@ public class TeamService {
     if (role == null) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
-    UUID teamId = scope.requireTeam(spaceId, eventId, optionalTeam(body));
-    if (teamId != null && !STAFF.equals(role)) {
-      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", TeamScope.TEAM_FIELD));
+    if ("OWNER".equals(role)) {
+      throw Placement.invalid("userId");
     }
+    Placement next = Placement.read(body, false);
+    if (next.unassigned() && !scope.teamsOn(spaceId, eventId)) {
+      throw Placement.invalid(Placement.UNASSIGNED_FIELD);
+    }
+    scope.requireTeam(spaceId, eventId, next.teamId());
+    String nextRole = next.role() == null ? role : next.role();
     writable(spaceId, eventId);
-    UUID before = scope.memberTeam(spaceId, eventId, targetUserId);
-    if (!Objects.equals(before, teamId)) {
-      teamPermissions.place(spaceId, eventId, targetUserId, teamId, actorId, clock.instant());
+    PlacementRow before = scope.placement(spaceId, eventId, targetUserId);
+    if (!nextRole.equals(role)) {
+      operators.changeRole(actorId, spaceId, eventId, targetUserId, nextRole);
+    }
+    boolean moved =
+        before == null
+            ? next.teamId() != null || next.unassigned()
+            : before.unassigned() != next.unassigned()
+                || !Objects.equals(before.teamId(), next.teamId());
+    if (moved) {
+      teamPermissions.place(
+          spaceId,
+          eventId,
+          targetUserId,
+          next.teamId(),
+          next.unassigned(),
+          actorId,
+          clock.instant());
     }
     return eventUsers
         .findOperator(spaceId, eventId, targetUserId)

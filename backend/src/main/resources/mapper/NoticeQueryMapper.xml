@@ -53,6 +53,8 @@
     SELECT o.user_id
     FROM event_users o
     WHERE o.space_id = #{spaceId} AND o.event_id = #{eventId}
+      -- 팀 (#1273): the 준비팀 only. A team hears of the notices shared with it; 미배정 of none.
+      AND NOT (o.role = 'STAFF' AND (o.team_id IS NOT NULL OR o.unassigned))
       AND (
         NOT <include refid="app.scene.common.mybatis.CommonMapper.ownerAuthorityEnded"/>
         OR EXISTS (

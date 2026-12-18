@@ -36,13 +36,31 @@ public class TeamPermissions {
    */
   public void place(
       UUID spaceId, UUID eventId, UUID userId, UUID teamId, UUID actorId, Instant at) {
-    UUID before = teams.findMemberTeam(spaceId, eventId, userId);
-    if (teams.setMemberTeam(spaceId, eventId, userId, teamId) != 1) {
-      throw new IllegalStateException("operator team was not saved");
+    place(spaceId, eventId, userId, teamId, false, actorId, at);
+  }
+
+  /**
+   * {@link #place} that may also put the STAFF in 미배정, who keeps no override at all: what they may
+   * open is decided by the request guard alone, and the OWNER sets their permissions once they are
+   * placed.
+   */
+  public void place(
+      UUID spaceId,
+      UUID eventId,
+      UUID userId,
+      UUID teamId,
+      boolean unassigned,
+      UUID actorId,
+      Instant at) {
+    PlacementRow before = teams.findPlacement(spaceId, eventId, userId);
+    if (teams.setPlacement(spaceId, eventId, userId, teamId, unassigned) != 1) {
+      throw new IllegalStateException("operator placement was not saved");
     }
-    if (teamId != null) {
+    if (unassigned) {
+      permissions.delete(spaceId, eventId, userId);
+    } else if (teamId != null) {
       join(spaceId, eventId, userId, actorId, at);
-    } else if (before != null) {
+    } else if (before != null && before.teamId() != null) {
       leave(spaceId, eventId, userId);
     }
   }

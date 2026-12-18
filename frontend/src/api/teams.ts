@@ -34,10 +34,32 @@ export function deleteTeam(eventId: string, teamId: string): Promise<void> {
   return apiRequest(`/api/v1/operator/events/${eventId}/teams/${teamId}`, { method: "DELETE" });
 }
 
-/** Puts a STAFF in a team, or back in the 준비팀 with `teamId` null (event OWNER only). */
-export function moveOperatorToTeam(eventId: string, userId: string, teamId: string | null) {
-  return apiRequest<{ userId: string; displayName: string; role: string; teamId: string | null }>(
+/**
+ * Where an operator goes (#1273), as one select value: 미배정, the 준비팀 as a Staff or a Manager, or
+ * a team's id.
+ */
+export type Placement = string;
+export const UNASSIGNED: Placement = "unassigned";
+
+export function placementOf(operator: { role: string; teamId?: string | null; unassigned?: boolean }): Placement {
+  if (operator.unassigned) return UNASSIGNED;
+  if (operator.teamId) return operator.teamId;
+  return operator.role === "MANAGER" ? "MANAGER" : "STAFF";
+}
+
+/** The body fields for a placement, on adding, inviting and moving. */
+export function placementBody(
+  placement: Placement,
+): { unassigned: true } | { role: "STAFF" | "MANAGER"; unassigned: false } | { teamId: string } {
+  if (placement === UNASSIGNED) return { unassigned: true };
+  if (placement === "STAFF" || placement === "MANAGER") return { role: placement, unassigned: false };
+  return { teamId: placement };
+}
+
+/** Puts an operator in 미배정, the 준비팀 with a role, or a team (event OWNER only). */
+export function moveOperatorToTeam(eventId: string, userId: string, placement: Placement) {
+  return apiRequest<{ userId: string; displayName: string; role: string; teamId: string | null; unassigned?: boolean }>(
     `/api/v1/operator/events/${eventId}/operators/${userId}/team`,
-    { method: "PUT", body: { teamId } },
+    { method: "PUT", body: placementBody(placement) },
   );
 }

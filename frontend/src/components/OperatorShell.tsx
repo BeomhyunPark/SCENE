@@ -91,7 +91,8 @@ export function OperatorShell({
   const offFeature = eventHref && features ? featureOfPath(eventHref, pathname) : null;
   const showOff = offFeature !== null && features !== undefined && !features.has(offFeature);
   const teamOnly = Boolean(eventId && eventQuery.data?.myTeamId);
-  const menu = { eventName, eventHref, spaceName, notificationsBadge, orgNotifications, features, teamOnly };
+  const unassigned = Boolean(eventId && eventQuery.data?.myUnassigned);
+  const menu = { eventName, eventHref, spaceName, notificationsBadge, orgNotifications, features, teamOnly, unassigned };
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const boot = useBootEntrance();
   const drawerId = useId();

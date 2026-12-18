@@ -14,9 +14,9 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
 import app.scene.event.lifecycle.InvitationRow;
 import app.scene.event.permission.OperatorPermissionService;
+import app.scene.event.team.Placement;
 import app.scene.event.team.TeamPermissions;
 import app.scene.event.team.TeamScope;
-import app.scene.event.team.TeamService;
 import app.scene.event.team.mapper.TeamMapper;
 import app.scene.identity.OperatorAccountRepository;
 import app.scene.space.EventUserRepository;
@@ -102,7 +102,8 @@ public class EventInvitationService {
               row.role(),
               row.status(),
               row.expiresAt(),
-              teamRows.findInvitationTeam(row.id())));
+              teamRows.findInvitationTeam(row.id()),
+              teamRows.findInvitationUnassigned(row.id())));
     }
     return ItemPage.of(items, request, total);
   }
@@ -112,18 +113,21 @@ public class EventInvitationService {
     EventLocation location = location(eventId);
     permissions.requireEventOwner(actorId, location.spaceId(), eventId);
     String email = requiredEmail(body);
-    String role = requiredRole(body);
-    // 팀 (#1273): only a STAFF joins a team.
-    UUID teamId = TeamService.optionalTeam(body);
-    if (teamId != null && !"STAFF".equals(role)) {
-      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", TeamScope.TEAM_FIELD));
+    // 팀 (#1273): only a STAFF joins a team or 미배정, where a new operator starts with 팀 on.
+    boolean teamsOn = teams.teamsOn(location.spaceId(), eventId);
+    Placement placement = Placement.read(body, teamsOn);
+    if (placement.unassigned() && !teamsOn) {
+      throw new SceneException(
+          ErrorCode.VALIDATION_FAILED, Map.of("field", Placement.UNASSIGNED_FIELD));
     }
-    teams.requireTeam(location.spaceId(), eventId, teamId);
+    String role =
+        placement.teamId() != null || placement.unassigned() ? "STAFF" : requiredRole(body);
+    teams.requireTeam(location.spaceId(), eventId, placement.teamId());
     EventRow locked = events.getForUpdate(location.spaceId(), eventId);
     if (ARCHIVED.equals(locked.lifecycleStatus())) {
       throw new SceneException(ErrorCode.EVENT_ARCHIVED);
     }
-    return issue(location, actorId, email, role, teamId);
+    return issue(location, actorId, email, role, placement.teamId(), placement.unassigned());
   }
 
   @Transactional
@@ -149,7 +153,8 @@ public class EventInvitationService {
         actorId,
         row.emailNormalized(),
         row.role(),
-        teamRows.findInvitationTeam(row.id()));
+        teamRows.findInvitationTeam(row.id()),
+        teamRows.findInvitationUnassigned(row.id()));
   }
 
   @Transactional
@@ -222,8 +227,10 @@ public class EventInvitationService {
         throw new IllegalStateException("operator was not added");
       }
       UUID teamId = teamRows.findInvitationTeam(row.id());
-      if (teamId != null) {
-        teamPermissions.place(row.spaceId(), row.eventId(), actorId, teamId, row.invitedBy(), now);
+      boolean unassigned = teamRows.findInvitationUnassigned(row.id());
+      if (teamId != null || unassigned) {
+        teamPermissions.place(
+            row.spaceId(), row.eventId(), actorId, teamId, unassigned, row.invitedBy(), now);
       }
     }
     return acceptance("ACCEPTED", row, actorId);
@@ -236,7 +243,12 @@ public class EventInvitationService {
   }
 
   private IssuedInvitation issue(
-      EventLocation location, UUID actorId, String email, String role, UUID teamId) {
+      EventLocation location,
+      UUID actorId,
+      String email,
+      String role,
+      UUID teamId,
+      boolean unassigned) {
     sendLimit.acquire(location.id().toString(), email);
     Instant now = clock.instant();
     invitations.supersedePending(location.spaceId(), location.id(), email, now);
@@ -247,6 +259,9 @@ public class EventInvitationService {
         id, location.spaceId(), location.id(), email, role, issued.hash(), expiresAt, actorId, now);
     if (teamId != null) {
       teamRows.setInvitationTeam(id, teamId);
+    }
+    if (unassigned) {
+      teamRows.setInvitationUnassigned(id);
     }
     mailer.send(
         new InvitationMail(

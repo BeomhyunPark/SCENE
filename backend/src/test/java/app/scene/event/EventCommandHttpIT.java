@@ -752,7 +752,8 @@ class EventCommandHttpIT {
       "spaceName",
       "features",
       "timeZone",
-      "myTeamId"
+      "myTeamId",
+      "myUnassigned"
     };
   }
 

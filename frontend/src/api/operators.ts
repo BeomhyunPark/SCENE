@@ -1,4 +1,5 @@
 import { apiRequest } from "./client";
+import { placementBody, type Placement } from "./teams";
 import type { ItemPage } from "./types";
 
 export type EventOperator = {
@@ -9,6 +10,8 @@ export type EventOperator = {
   lastActiveAt?: string | null;
   /** 팀 (#1273): the STAFF's team, null for the 준비팀. */
   teamId?: string | null;
+  /** 미배정 (#1273): a STAFF the OWNER has not placed yet. */
+  unassigned?: boolean;
 };
 
 export type PermissionBody = {
@@ -39,11 +42,13 @@ export type AddOperatorRole = "MANAGER" | "STAFF";
  */
 export function addOperator(
   eventId: string,
-  input: { userId: string; role: AddOperatorRole; teamId?: string | null },
+  input: { userId: string; role: AddOperatorRole; placement?: Placement },
 ): Promise<EventOperator> {
   return apiRequest(`/api/v1/operator/events/${eventId}/operators`, {
     method: "POST",
-    body: input.teamId ? { userId: input.userId, role: input.role, teamId: input.teamId } : { userId: input.userId, role: input.role },
+    body: input.placement
+      ? { userId: input.userId, ...placementBody(input.placement) }
+      : { userId: input.userId, role: input.role },
   });
 }
 

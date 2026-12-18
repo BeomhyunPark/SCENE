@@ -258,13 +258,6 @@ class TeamHttpIT {
     UUID staff = w.operator("Staff", "STAFF");
     problem(
         write(
-            put(eventPath(w) + "/operators/" + manager + "/team"),
-            w.owner,
-            "{\"teamId\":\"" + team + "\"}"),
-        400,
-        "VALIDATION_FAILED");
-    problem(
-        write(
             post(eventPath(w) + "/invitations"),
             w.owner,
             "{\"email\":\"m@example.com\",\"role\":\"MANAGER\",\"teamId\":\"" + team + "\"}"),
@@ -302,7 +295,217 @@ class TeamHttpIT {
         .isEqualTo("REVOKED");
   }
 
+  @Test
+  void aNewOperatorStartsUnassignedAndSeesAlmostNothing() throws Exception {
+    World w = world();
+    UUID team = w.team("방송팀");
+    w.task(w.owner, "숙소 계약", null);
+    UUID newcomer = w.member("새 운영자");
+
+    JsonNode added =
+        json.readTree(
+            ok(
+                write(
+                    post(eventPath(w) + "/operators"),
+                    w.owner,
+                    "{\"userId\":\"" + newcomer + "\",\"role\":\"STAFF\"}")));
+    assertThat(added.get("unassigned").asBoolean()).isTrue();
+    assertThat(added.get("teamId").isNull()).isTrue();
+    assertThat(overrides(w, newcomer)).isEmpty();
+    Cookie session = login(newcomer);
+
+    JsonNode event = read(eventPath(w), session);
+    assertThat(event.get("myUnassigned").asBoolean()).isTrue();
+    mvc.perform(get(eventPath(w) + "/operators/" + newcomer).cookie(session))
+        .andExpect(status().isOk());
+    mvc.perform(get(eventPath(w) + "/notifications").cookie(session)).andExpect(status().isOk());
+    mvc.perform(get(eventPath(w) + "/updates").cookie(session)).andExpect(status().isOk());
+    for (String blocked :
+        List.of(
+            "/tasks",
+            "/notices",
+            "/schedule",
+            "/teams",
+            "/operators",
+            "/next-steps",
+            "/applications",
+            "/check-ins/summary",
+            "/overview")) {
+      problem(get(eventPath(w) + blocked).cookie(session), 403, "FORBIDDEN");
+    }
+    problem(write(post(tasksPath(w)), session, "{\"title\":\"x\"}"), 403, "FORBIDDEN");
+    // Nobody hands them a 준비팀 task either.
+    problem(
+        write(
+            post(tasksPath(w)),
+            w.owner,
+            "{\"title\":\"a\",\"primaryAssigneeUserId\":\"" + newcomer + "\"}"),
+        400,
+        "VALIDATION_FAILED");
+
+    // Into the 준비팀 as a MANAGER, then back, then into a team.
+    JsonNode prep = json.readTree(ok(moveTo(w, newcomer, "{\"role\":\"MANAGER\"}")));
+    assertThat(prep.get("role").asString()).isEqualTo("MANAGER");
+    assertThat(prep.get("unassigned").asBoolean()).isFalse();
+    assertThat(titles(read(tasksPath(w), session))).containsExactly("숙소 계약");
+
+    JsonNode back = json.readTree(ok(moveTo(w, newcomer, "{\"unassigned\":true}")));
+    assertThat(back.get("role").asString()).isEqualTo("STAFF");
+    assertThat(back.get("unassigned").asBoolean()).isTrue();
+    problem(get(tasksPath(w)).cookie(session), 403, "FORBIDDEN");
+
+    JsonNode placed = json.readTree(ok(moveTo(w, newcomer, "{\"teamId\":\"" + team + "\"}")));
+    assertThat(placed.get("teamId").asString()).isEqualTo(team.toString());
+    assertThat(placed.get("unassigned").asBoolean()).isFalse();
+    assertThat(overrides(w, newcomer))
+        .containsExactlyInAnyOrder("CHECKIN_WRITE:REVOKE", "TASK_WRITE:GRANT");
+    assertThat(titles(read(tasksPath(w), session))).isEmpty();
+
+    JsonNode staff = json.readTree(ok(moveTo(w, newcomer, "{\"role\":\"STAFF\"}")));
+    assertThat(staff.get("teamId").isNull()).isTrue();
+    assertThat(staff.get("unassigned").asBoolean()).isFalse();
+    assertThat(overrides(w, newcomer)).isEmpty();
+
+    problem(moveTo(w, w.ownerId, "{\"unassigned\":true}"), 400, "VALIDATION_FAILED");
+    problem(
+        moveTo(w, newcomer, "{\"teamId\":\"" + team + "\",\"unassigned\":true}"),
+        400,
+        "VALIDATION_FAILED");
+  }
+
+  @Test
+  void theOwnerMayStillPlaceANewOperatorStraightAway() throws Exception {
+    World w = world();
+    UUID team = w.team("방송팀");
+    UUID manager = w.member("Manager");
+    UUID staff = w.member("Staff");
+    UUID leader = w.member("Leader");
+
+    JsonNode m =
+        json.readTree(
+            ok(
+                write(
+                    post(eventPath(w) + "/operators"),
+                    w.owner,
+                    "{\"userId\":\"" + manager + "\",\"role\":\"MANAGER\"}")));
+    assertThat(m.get("unassigned").asBoolean()).isFalse();
+    JsonNode s =
+        json.readTree(
+            ok(
+                write(
+                    post(eventPath(w) + "/operators"),
+                    w.owner,
+                    "{\"userId\":\"" + staff + "\",\"role\":\"STAFF\",\"unassigned\":false}")));
+    assertThat(s.get("unassigned").asBoolean()).isFalse();
+    JsonNode l =
+        json.readTree(
+            ok(
+                write(
+                    post(eventPath(w) + "/operators"),
+                    w.owner,
+                    "{\"userId\":\"" + leader + "\",\"teamId\":\"" + team + "\"}")));
+    assertThat(l.get("role").asString()).isEqualTo("STAFF");
+    assertThat(l.get("teamId").asString()).isEqualTo(team.toString());
+
+    // An invitation starts in 미배정 too, and keeps it on accepting.
+    JsonNode invited =
+        json.readTree(
+            ok(
+                write(
+                    post(eventPath(w) + "/invitations"),
+                    w.owner,
+                    "{\"email\":\"new@example.com\",\"role\":\"STAFF\"}")));
+    UUID invitation = UUID.fromString(invited.get("id").asString());
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT unassigned FROM event_invitations WHERE id = ?", Boolean.class, invitation))
+        .isTrue();
+    JsonNode pending = read(eventPath(w) + "/invitations", w.owner).get("items").get(0);
+    assertThat(pending.get("unassigned").asBoolean()).isTrue();
+  }
+
+  @Test
+  void withoutTeamsThereIsNoUnassigned() throws Exception {
+    World w = world();
+    jdbc.update("DELETE FROM event_features WHERE event_id = ? AND feature = 'teams'", w.eventId);
+    UUID person = w.member("Staff");
+    JsonNode added =
+        json.readTree(
+            ok(
+                write(
+                    post(eventPath(w) + "/operators"),
+                    w.owner,
+                    "{\"userId\":\"" + person + "\",\"role\":\"STAFF\"}")));
+    assertThat(added.get("unassigned").asBoolean()).isFalse();
+    problem(moveTo(w, person, "{\"unassigned\":true}"), 400, "VALIDATION_FAILED");
+  }
+
+  @Test
+  void aTeamReadsAndHearsOfOnlyTheNoticesSharedWithIt() throws Exception {
+    World w = world();
+    UUID team = w.team("방송팀");
+    UUID leader = w.operator("방송팀장", "STAFF");
+    UUID prep = w.operator("준비팀원", "STAFF");
+    UUID newcomer = w.operator("새 운영자", "STAFF");
+    w.move(leader, team);
+    ok(moveTo(w, newcomer, "{\"unassigned\":true}"));
+
+    UUID secret = notice(w, "숙소 계약 진행", "[]");
+    UUID shared = notice(w, "집회 순서", "[\"" + team + "\"]");
+    Cookie session = login(leader);
+
+    JsonNode list = read(eventPath(w) + "/notices", session);
+    List<String> titles = new ArrayList<>();
+    list.get("items").forEach(item -> titles.add(item.get("title").asString()));
+    assertThat(titles).containsExactly("집회 순서");
+    assertThat(list.get("items").get(0).get("teamIds")).isEmpty();
+    problem(get(eventPath(w) + "/notices/" + secret).cookie(session), 404, "RESOURCE_NOT_FOUND");
+    mvc.perform(get(eventPath(w) + "/notices/" + shared).cookie(session))
+        .andExpect(status().isOk());
+    problem(
+        write(
+            post(eventPath(w) + "/notices"),
+            session,
+            "{\"title\":\"x\",\"body\":\"y\",\"audience\":[{\"type\":\"STAFF\"}]}"),
+        403,
+        "FORBIDDEN");
+
+    // The 준비팀 sees both and which team reads the shared one.
+    JsonNode mine = read(eventPath(w) + "/notices/" + shared, w.owner);
+    assertThat(texts(mine.get("teamIds"))).containsExactly(team.toString());
+
+    assertThat(noticeNotifications(leader)).containsExactly("집회 순서");
+    assertThat(noticeNotifications(prep)).containsExactlyInAnyOrder("숙소 계약 진행", "집회 순서");
+    assertThat(noticeNotifications(newcomer)).isEmpty();
+  }
+
   // ------------------------------------------------------------------ helpers
+
+  private UUID notice(World w, String title, String teamIds) throws Exception {
+    String body =
+        created(
+            write(
+                post(eventPath(w) + "/notices"),
+                w.owner,
+                "{\"title\":\""
+                    + title
+                    + "\",\"body\":\"본문\",\"audience\":[{\"type\":\"STAFF\"}],"
+                    + "\"publish\":true,\"teamIds\":"
+                    + teamIds
+                    + "}"));
+    return UUID.fromString(json.readTree(body).get("notice").get("noticeId").asString());
+  }
+
+  private List<String> noticeNotifications(UUID userId) {
+    return jdbc.queryForList(
+        "SELECT body FROM notifications WHERE recipient_user_id = ? AND target_type = 'NOTICE'",
+        String.class,
+        userId);
+  }
+
+  private MockHttpServletRequestBuilder moveTo(World w, UUID userId, String body) {
+    return write(put(eventPath(w) + "/operators/" + userId + "/team"), w.owner, body);
+  }
 
   private List<String> overrides(World w, UUID userId) {
     return jdbc.queryForList(
@@ -502,13 +705,20 @@ class TeamHttpIT {
 
     UUID operator(String name, String role) {
       UUID id = user(name);
-      member(spaceId, id, "MEMBER");
+      TeamHttpIT.this.member(spaceId, id, "MEMBER");
       jdbc.update(
           "INSERT INTO event_users (space_id, event_id, user_id, role) VALUES (?, ?, ?, ?)",
           spaceId,
           eventId,
           id,
           role);
+      return id;
+    }
+
+    /** A space member who is not on the event yet. */
+    UUID member(String name) {
+      UUID id = user(name);
+      TeamHttpIT.this.member(spaceId, id, "MEMBER");
       return id;
     }
 

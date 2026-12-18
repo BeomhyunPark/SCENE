@@ -5,10 +5,11 @@ import { App } from "../App";
 import { setFeature } from "../api/eventFeatures";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
-import { createTask, setOperatorTeam } from "../mocks/taskStore";
+import { createTask, placeOperator, setOperatorTeam } from "../mocks/taskStore";
 import { addTeam, teamBoard } from "../mocks/teamStore";
 import { createScheduleItem, readScheduleBoard, setScheduleItemTeams } from "../mocks/scheduleStore";
 import { chooseOption } from "../test/select";
+import { createOperatorNotice, listOperatorNotices } from "../mocks/noticeStore";
 
 const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
@@ -130,5 +131,63 @@ describe("팀 (#1273)", () => {
       const board = readScheduleBoard(EVENT, OWNER) as { items: { itemId: string; teamIds?: string[] }[] };
       expect(board.items.find((item) => item.itemId === itemId)?.teamIds).toHaveLength(1);
     });
+  });
+
+  it("invites into 미배정 by default, and moves someone into the 준비팀 as a Manager", async () => {
+    broadcastTeam();
+    await login({ userId: OWNER });
+    await setFeature(EVENT, "teams", true);
+    placeOperator(EVENT, STAFF, null, true);
+    openApp(`/events/${EVENT}/operators`);
+    fireEvent.click(await screen.findByRole("button", { name: "멤버 추가" }, { timeout: 4000 }));
+    const dialog = await screen.findByRole("dialog", { name: "운영 멤버 추가" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "외부 협력자 초대" }));
+    fireEvent.change(within(dialog).getByLabelText("이메일"), { target: { value: "new@example.com" } });
+    expect(within(dialog).queryByLabelText("역할")).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "초대 메일 보내기" }));
+    const pending = await screen.findByRole("list", { name: "대기 중인 초대" }, { timeout: 4000 });
+    await waitFor(() => expect(within(pending).getByText("미배정")).toBeInTheDocument());
+
+    const name = localUsers[2].displayName;
+    fireEvent.click(await screen.findByRole("button", { name: `${name} 메뉴` }));
+    expect(screen.queryByRole("menuitem", { name: "권한" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "팀 바꾸기" }));
+    const move = await screen.findByRole("dialog", { name: `${name}님 팀` });
+    chooseOption(within(move).getByLabelText("팀"), "MANAGER");
+    fireEvent.click(within(move).getByRole("button", { name: "팀 바꾸기" }));
+    expect(await screen.findByText(`${name}님을 준비팀 · Manager로 옮겼어요.`)).toBeInTheDocument();
+  });
+
+  it("shows someone in 미배정 only the event's 홈 and 알림", async () => {
+    await login({ userId: OWNER });
+    await setFeature(EVENT, "teams", true);
+    placeOperator(EVENT, STAFF, null, true);
+    await login({ userId: STAFF });
+    openApp(`/events/${EVENT}`);
+    expect(await screen.findByText("팀 배정 전이에요.", {}, { timeout: 4000 })).toBeInTheDocument();
+    const nav = screen.getAllByRole("navigation")[0];
+    expect(within(nav).queryByRole("link", { name: /준비 업무|일정표|공지|운영 멤버|참가 현황/ })).not.toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: /알림/ })).toBeInTheDocument();
+  });
+
+  const teamTitles = () =>
+    ((listOperatorNotices(EVENT, STAFF, new URLSearchParams()) as { items: { title: string }[] }).items ?? []).map(
+      (item) => item.title,
+    );
+
+  it("lets the 준비팀 pick the teams that read a notice, and a team reads only those", async () => {
+    const teamId = broadcastTeam();
+    await login({ userId: OWNER });
+    await setFeature(EVENT, "teams", true);
+    setOperatorTeam(EVENT, STAFF, teamId);
+    openApp(`/events/${EVENT}/notices/new`);
+    fireEvent.change(await screen.findByLabelText("제목", {}, { timeout: 4000 }), { target: { value: "집회 순서" } });
+    fireEvent.change(screen.getByLabelText("내용"), { target: { value: "찬양 20분" } });
+    fireEvent.click(await screen.findByRole("checkbox", { name: "방송팀" }, { timeout: 4000 }));
+    fireEvent.click(screen.getByRole("button", { name: "발행" }));
+    expect(await screen.findByRole("status", {}, { timeout: 4000 })).toHaveTextContent("발행했어요.");
+    expect(teamTitles()).toEqual(["집회 순서"]);
+    createOperatorNotice(EVENT, OWNER, { title: "숙소 계약", body: "본문", audience: [{ type: "STAFF" }], publish: true });
+    expect(teamTitles()).toEqual(["집회 순서"]);
   });
 });

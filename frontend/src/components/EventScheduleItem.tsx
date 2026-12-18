@@ -216,8 +216,9 @@ function ItemForm({
             <FieldError writer={writer} field="slotId" />
           </label>
         ) : null}
-        <AudienceField writer={writer} />
-        {item && !readOnly ? <ScheduleTeamShare eventId={eventId} item={item} /> : null}
+        <AudienceField writer={writer}>
+          {item && !readOnly ? <ScheduleTeamShare eventId={eventId} item={item} /> : null}
+        </AudienceField>
         <DescriptionField writer={writer} />
       </fieldset>
       {readOnly ? null : (

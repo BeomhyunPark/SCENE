@@ -51,7 +51,8 @@
 
   <select id="findOperator" resultType="app.scene.space.ListedEventOperator">
     SELECT eu.user_id, member_name(u.id, #{eventId}) AS display_name, eu.role, u.last_active_at,
-           CASE WHEN eu.role = 'STAFF' THEN eu.team_id END AS team_id
+           CASE WHEN eu.role = 'STAFF' THEN eu.team_id END AS team_id,
+           eu.role = 'STAFF' AND eu.unassigned AS unassigned
     FROM event_users eu
     JOIN users u ON u.id = eu.user_id
     WHERE eu.space_id = #{spaceId} AND eu.event_id = #{eventId} AND eu.user_id = #{userId}
@@ -72,7 +73,8 @@
 
   <select id="findOperators" resultType="app.scene.space.ListedEventOperator">
     SELECT eu.user_id, member_name(u.id, #{eventId}) AS display_name, eu.role, u.last_active_at,
-           CASE WHEN eu.role = 'STAFF' THEN eu.team_id END AS team_id
+           CASE WHEN eu.role = 'STAFF' THEN eu.team_id END AS team_id,
+           eu.role = 'STAFF' AND eu.unassigned AS unassigned
     FROM event_users eu
     JOIN users u ON u.id = eu.user_id
     WHERE eu.space_id = #{spaceId} AND eu.event_id = #{eventId}
@@ -98,6 +100,8 @@
       ON p.space_id = o.space_id AND p.event_id = o.event_id AND p.user_id = o.user_id
      AND p.permission = #{permission}
     WHERE o.space_id = #{spaceId} AND o.event_id = #{eventId}
+      -- 미배정 (#1273): hears nothing of the event until the OWNER places them.
+      AND NOT o.unassigned
     ORDER BY o.user_id
   </select>
 

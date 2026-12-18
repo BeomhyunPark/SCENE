@@ -19,6 +19,33 @@
     WHERE event_id = #{eventId} AND user_id = #{userId} AND role = 'STAFF'
   </select>
 
+  <!-- 미배정 (#1273): a STAFF whom the OWNER has not placed yet. -->
+  <select id="findPlacement" resultType="app.scene.event.team.PlacementRow">
+    SELECT team_id, unassigned
+    FROM event_users
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+      AND role = 'STAFF'
+  </select>
+
+  <select id="findPlacementByEvent" resultType="app.scene.event.team.PlacementRow">
+    SELECT team_id, unassigned
+    FROM event_users
+    WHERE event_id = #{eventId} AND user_id = #{userId} AND role = 'STAFF'
+  </select>
+
+  <select id="findInvitationUnassigned" resultType="boolean">
+    SELECT unassigned FROM event_invitations WHERE id = #{invitationId}
+  </select>
+
+  <update id="setPlacement">
+    UPDATE event_users SET team_id = #{teamId}, unassigned = #{unassigned}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+  </update>
+
+  <update id="setInvitationUnassigned">
+    UPDATE event_invitations SET unassigned = true WHERE id = #{invitationId}
+  </update>
+
   <select id="findTaskTeam" resultType="java.util.UUID">
     SELECT team_id
     FROM tasks
@@ -137,4 +164,30 @@
     VALUES (#{spaceId}, #{eventId}, #{itemId}, #{teamId})
     ON CONFLICT DO NOTHING
   </insert>
+
+  <select id="noticeTeams" resultType="app.scene.event.team.NoticeTeamRow">
+    SELECT notice_id, team_id
+    FROM notice_teams
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <delete id="clearNoticeTeams">
+    DELETE FROM notice_teams
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND notice_id = #{noticeId}
+  </delete>
+
+  <insert id="insertNoticeTeam">
+    INSERT INTO notice_teams (space_id, event_id, notice_id, team_id)
+    VALUES (#{spaceId}, #{eventId}, #{noticeId}, #{teamId})
+    ON CONFLICT DO NOTHING
+  </insert>
+
+  <select id="teamMemberIds" resultType="java.util.UUID">
+    SELECT user_id
+    FROM event_users
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND role = 'STAFF'
+      AND team_id IN
+      <foreach collection="teamIds" item="teamId" open="(" separator="," close=")">#{teamId}</foreach>
+    ORDER BY user_id
+  </select>
 </mapper>

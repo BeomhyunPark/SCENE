@@ -1,8 +1,10 @@
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { isApiError } from "../../api/errors";
+import { enabledFeatures } from "../../api/eventFeatures";
 import type { EventDetail } from "../../api/events";
+import { listTeams } from "../../api/teams";
 import {
   conflictEditor,
   createNotice,
@@ -123,7 +125,14 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
   const location = useLocation();
   const scheduleDraft = notice ? null : ((location.state as Partial<ScheduleNoticeDraftState> | null)?.scheduleDraft ?? null);
   const initial: NoticeInput = notice
-    ? { title: notice.title, body: notice.body, important: notice.important, pinned: notice.pinned, audience: notice.audience }
+    ? {
+        title: notice.title,
+        body: notice.body,
+        important: notice.important,
+        pinned: notice.pinned,
+        audience: notice.audience,
+        teamIds: notice.teamIds,
+      }
     : scheduleDraft
       ? { ...EMPTY, title: scheduleDraft.title, body: scheduleDraft.body }
       : EMPTY;
@@ -169,7 +178,14 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
           .fetchQuery({ queryKey: queryKeys.notice(eventId, notice.noticeId), queryFn: () => getNotice(eventId, notice.noticeId) })
           .then((latest) => {
             setNotice(latest);
-            setValue({ title: latest.title, body: latest.body, important: latest.important, pinned: latest.pinned, audience: latest.audience });
+            setValue({
+              title: latest.title,
+              body: latest.body,
+              important: latest.important,
+              pinned: latest.pinned,
+              audience: latest.audience,
+              teamIds: latest.teamIds,
+            });
             setNotify(false);
           })
           .catch(() => setFailure({ kind: "state" }));
@@ -315,14 +331,16 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
         }}
       />
       <fieldset className="notice-form__field notice-form__audience">
-        <legend>누가 볼까요</legend>
+        <legend>공개 대상</legend>
         <AudienceChoice
           value={noAudience ? null : value.audience}
           onChange={(audience) => {
             setNoAudience(audience === null);
             if (audience) set("audience", audience);
           }}
-        />
+        >
+          <NoticeTeams event={event} value={value.teamIds ?? []} onChange={(teamIds) => set("teamIds", teamIds)} />
+        </AudienceChoice>
       </fieldset>
       <label className="notice-form__toggle">
         <input type="checkbox" checked={value.important} onChange={(change) => set("important", change.target.checked)} />
@@ -409,9 +427,12 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
 function AudienceChoice({
   value,
   onChange,
+  children,
 }: {
   value: NoticeAudienceType | null;
   onChange: (audience: NoticeAudienceType | null) => void;
+  /** 팀 (#1273): the event's teams, in the same row. */
+  children?: ReactNode;
 }) {
   const groups = value ? noticeGroups(value) : [];
   const everyone = value === "EVERYONE";
@@ -433,6 +454,7 @@ function AudienceChoice({
           </label>
         );
       })}
+      {children}
     </div>
   );
 }
@@ -444,7 +466,36 @@ function changedKeys(notice: OperatorNotice, input: NoticeInput): Partial<Notice
   if (input.important !== notice.important) out.important = input.important;
   if (input.pinned !== notice.pinned) out.pinned = input.pinned;
   if (input.audience !== notice.audience) out.audience = input.audience;
+  const teams = input.teamIds ?? [];
+  if (teams.length !== notice.teamIds.length || teams.some((one) => !notice.teamIds.includes(one))) out.teamIds = teams;
   return out;
+}
+
+/** 팀 (#1273): which teams also read the notice. The 준비팀 only, with teams on and made. */
+function NoticeTeams({ event, value, onChange }: { event: EventDetail; value: string[]; onChange: (teamIds: string[]) => void }) {
+  const on = enabledFeatures(event).has("teams") && !event.myTeamId;
+  const teams = useQuery({
+    queryKey: queryKeys.teams(event.eventId),
+    queryFn: ({ signal }) => listTeams(event.eventId, signal),
+    enabled: on,
+  });
+  const list = on ? (teams.data?.items ?? []) : [];
+  return (
+    <>
+      {list.map((team) => (
+        <label key={team.teamId} className="notice-form__group">
+          <input
+            type="checkbox"
+            checked={value.includes(team.teamId)}
+            onChange={(change) =>
+              onChange(change.target.checked ? [...value, team.teamId] : value.filter((one) => one !== team.teamId))
+            }
+          />
+          <span>{team.name}</span>
+        </label>
+      ))}
+    </>
+  );
 }
 
 function failureCopy(failure: Failure): string {

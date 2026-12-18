@@ -16,9 +16,9 @@ import app.scene.common.web.Sorts;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
+import app.scene.event.team.Placement;
 import app.scene.event.team.TeamPermissions;
 import app.scene.event.team.TeamScope;
-import app.scene.event.team.TeamService;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
 import app.scene.space.ListedEventOperator;
@@ -124,7 +124,8 @@ public class OperatorPermissionService {
               row.role(),
               row.lastActiveAt(),
               permissions.effective(),
-              row.teamId()));
+              row.teamId(),
+              row.unassigned()));
     }
     return ItemPage.of(detailed, request, total);
   }
@@ -149,16 +150,26 @@ public class OperatorPermissionService {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     UUID targetUserId = requiredUserId(body);
-    String role = requiredRole(body);
-    UUID teamId = TeamService.optionalTeam(body);
-    if (teamId != null && !"STAFF".equals(role)) {
-      throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", TeamScope.TEAM_FIELD));
+    // 팀 (#1273): with 팀 on, a new operator starts in 미배정 unless the body places them.
+    boolean teamsOn = teams.teamsOn(location.spaceId(), eventId);
+    Placement placement = Placement.read(body, teamsOn);
+    if (placement.unassigned() && !teamsOn) {
+      throw new SceneException(
+          ErrorCode.VALIDATION_FAILED, Map.of("field", Placement.UNASSIGNED_FIELD));
     }
-    teams.requireTeam(location.spaceId(), eventId, teamId);
+    String role =
+        placement.teamId() != null || placement.unassigned() ? "STAFF" : requiredRole(body);
+    teams.requireTeam(location.spaceId(), eventId, placement.teamId());
     add(actorId, location.spaceId(), eventId, targetUserId, role);
-    if (teamId != null) {
+    if (placement.teamId() != null || placement.unassigned()) {
       teamPermissions.place(
-          location.spaceId(), eventId, targetUserId, teamId, actorId, clock.instant());
+          location.spaceId(),
+          eventId,
+          targetUserId,
+          placement.teamId(),
+          placement.unassigned(),
+          actorId,
+          clock.instant());
     }
     return requiredOperator(location.spaceId(), eventId, targetUserId);
   }

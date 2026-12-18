@@ -64,7 +64,7 @@ function placeNear(anchor: PopoverAnchor, width: number, height: number): CSSPro
 /**
  * 일정 추가·고치기 on the timetable (#1113): a popover beside the picked free time or the tapped block on
  * wider screens, a sheet from the bottom on phones, so the operator keeps the timetable in view. A new
- * item comes with day and time filled in; an item opens with its values. Only 일차·시각·제목·장소·누가 볼까요
+ * item comes with day and time filled in; an item opens with its values. Only 일차·시각·제목·장소·공개 대상
  * (and an item's 설명) are here, with the editor's own fields, checks, "저장하고 바로 공개" and 지우기
  * (scheduleItemWriter). 분류·칸 연결 are on the full page, which "자세히 쓰기" opens with what was typed.
  * Without SCHEDULE_WRITE (or on an ended event) the same popover is read-only. Esc and a press outside
@@ -196,8 +196,9 @@ export function ScheduleItemPopover({
             <TimeFields writer={writer} />
             <TitleField writer={writer} autoFocus />
             <PlaceField writer={writer} />
-            <AudienceField writer={writer} />
-            {request.kind === "edit" && !readOnly ? <ScheduleTeamShare eventId={eventId} item={request.item} /> : null}
+            <AudienceField writer={writer}>
+              {request.kind === "edit" && !readOnly ? <ScheduleTeamShare eventId={eventId} item={request.item} /> : null}
+            </AudienceField>
             {/* An item's 설명 stays in view: STAFF read 담당자·준비물 there (C8). */}
             {editing && (description || !readOnly) ? <DescriptionField writer={writer} /> : null}
           </fieldset>

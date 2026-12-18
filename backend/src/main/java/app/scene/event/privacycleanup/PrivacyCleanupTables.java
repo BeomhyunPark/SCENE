@@ -87,6 +87,7 @@ final class PrivacyCleanupTables {
           "groups",
           "notice_boards",
           "notices",
+          "notice_teams",
           "operator_notices",
           "owner_transfers",
           "participant_feed_versions",

@@ -162,15 +162,16 @@ class NextStepsCostIT {
    * Measured on 2026-12-11 (#1168), Spring Session's 3 included. Three steps found by the rooms
    * board: 74 before (every board read), 61 after (the rides board's 13 not made). #1187 adds one:
    * the operator count of the invitation step (with another operator, no invitation is read). 팀
-   * (#1273) adds one: the reader's team for the task step.
+   * (#1273) adds one: the reader's team for the task step, and one more: the request guard's read
+   * of the reader's place (미배정 or a team).
    */
-  static final int BUSY_LIMIT = 63;
+  static final int BUSY_LIMIT = 64;
 
   /**
    * Fewer than three steps: 59 before and after; every area is read. 60 with #1187's count, 61 with
-   * the reader's team of #1273.
+   * the reader's team of #1273, 62 with the guard's read of the reader's place.
    */
-  static final int FULL_LIMIT = 61;
+  static final int FULL_LIMIT = 62;
 
   @TestConfiguration(proxyBeanMethods = false)
   static class Fake {
