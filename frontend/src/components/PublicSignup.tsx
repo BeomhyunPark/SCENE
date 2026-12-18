@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import visual from "../assets/p01-03-auth-visual.svg";
 import symbol from "../assets/scene-symbol-login.svg";
 import eye from "../assets/icon-eye.svg";
 import eyeOff from "../assets/icon-eye-off.svg";
@@ -46,14 +45,6 @@ export function PublicSignup() {
 
   return (
     <main className="public-signup">
-      <img
-        className="public-signup__visual"
-        src={visual}
-        alt=""
-        width={720}
-        height={960}
-        aria-hidden="true"
-      />
       <div className="public-signup__pane">
         <div className="public-signup__column">
           <div className="public-signup__brand">
