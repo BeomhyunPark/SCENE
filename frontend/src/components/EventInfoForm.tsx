@@ -65,6 +65,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const mayUpdate = open && mayEdit;
   // Only once the permissions are known: until then the form stays, so an Owner sees no flicker.
   const readOnly = !open || (permissions.isSuccess && !mayEdit);
+  const [name, setName] = useState(event.name);
   const [start, setStart] = useState(event.startDate ?? "");
   const [end, setEnd] = useState(event.endDate ?? "");
   const [place, setPlace] = useState(event.place ?? "");
@@ -139,6 +140,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const checkedIn = serverCheckedIn ?? checkIns.data?.checkedIn ?? 0;
 
   const periodChanged = start !== (event.startDate ?? "") || end !== (event.endDate ?? "");
+  const nameChanged = name.trim() !== event.name;
   const placeChanged = place.trim() !== (event.place ?? "");
   const zoneChanged = zone !== savedZone;
   // Offsets as they will be on the first day, so summer time abroad reads right.
@@ -148,6 +150,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
     onSuccess: async (saved) => {
       setResetCount(null);
       queryClient.setQueryData(queryKeys.event(event.eventId), saved);
+      setName(saved.name);
       setPlace(saved.place ?? "");
       setZone(eventTimeZone(saved));
       setMessage({ text: savedText("저장했어요.", saved), error: false });
@@ -171,6 +174,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
         const field = error.errors?.[0]?.field;
         if (field === "endDate" && start && end && days(start, end) > 10) {
           setMessage({ text: "행사 기간이 10일을 넘으면 신청서 설정을 쓸 수 없어요.", error: true });
+        } else if (field === "name") {
+          setMessage({ text: "행사명을 확인해 주세요.", error: true });
         } else if (field === "place") {
           setMessage({ text: "장소를 확인해 주세요.", error: true });
         } else if (field === "timeZone") {
@@ -219,11 +224,16 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       setMessage({ text: "시작일과 종료일을 모두 넣어 주세요.", error: true });
       return;
     }
+    if (!name.trim()) {
+      setMessage({ text: "행사명을 입력해 주세요.", error: true });
+      return;
+    }
     if (budgetInvalid(draft.budget)) {
       setBudgetWrong(true);
       return;
     }
     const input: UpdateEventInput = {};
+    if (nameChanged) input.name = name.trim();
     if (periodChanged && !shiftOnly) {
       input.startDate = start;
       input.endDate = end;
@@ -251,6 +261,10 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
           행사 정보
         </h3>
         <dl className="event-info__values">
+          <div>
+            <dt>행사명</dt>
+            <dd>{event.name}</dd>
+          </div>
           <div>
             <dt>시작일</dt>
             <dd>{event.startDate ? formatKoreanDate(event.startDate) : "-"}</dd>
@@ -291,6 +305,21 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
         행사 정보
       </h3>
       <fieldset className="event-info__fields" disabled={!mayUpdate}>
+        <div className="event-create__field">
+          <label className="event-create__label" htmlFor="event-info-name">
+            행사명
+          </label>
+          <span className="event-create__control">
+            <input
+              id="event-info-name"
+              value={name}
+              onChange={(changeEvent) => {
+                setMessage(null);
+                setName(changeEvent.target.value);
+              }}
+            />
+          </span>
+        </div>
         {shiftOnly ? (
           <>
             <div className="event-create__dates">
@@ -413,8 +442,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             loading={save.isPending || saveOverview.isPending}
             disabled={
               shiftOnly
-                ? !placeChanged && !zoneChanged && !overviewChanged
-                : !periodChanged && !placeChanged && !zoneChanged && !overviewChanged
+                ? !nameChanged && !placeChanged && !zoneChanged && !overviewChanged
+                : !nameChanged && !periodChanged && !placeChanged && !zoneChanged && !overviewChanged
             }
           >
             저장
