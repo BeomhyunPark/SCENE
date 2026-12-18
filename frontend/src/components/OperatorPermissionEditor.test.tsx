@@ -75,7 +75,7 @@ describe("event owner edits an operator's permissions (DEC-079, #395)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Local manager님의 권한" });
     expect(await within(dialog).findByRole("checkbox", { name: "일정 쓰기" })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: "공지 쓰기" })).toBeChecked();
-    for (const name of ["조 편성", "연락처 보기", "참가자 정보 수정", "명단 내려받기", "신청서 고치기", "행사 정보 고치기"]) {
+    for (const name of ["조 편성", "참가자 명단 보기", "연락처 보기", "참가자 정보 수정", "명단 내려받기", "신청서 고치기", "행사 정보 고치기"]) {
       expect(within(dialog).getByRole("checkbox", { name })).toBeChecked();
     }
     expect(dialog).toHaveTextContent("Manager는 기본으로 행사 시작·종료, 운영 멤버 관리, 같은 조 피하기만 빼고 모두 할 수 있어요.");
@@ -108,6 +108,30 @@ describe("event owner edits an operator's permissions (DEC-079, #395)", () => {
     expect(after.effective).toContain("GROUP_WRITE");
     expect(after.effective).not.toContain("CHECKIN_WRITE");
     await waitFor(() => expect(rowOf(region, "Local staff")).toHaveTextContent("체크인·보기 · 조정됨"));
+  });
+
+  it("lets STAFF see the applicant list once the owner turns it on (#1051)", async () => {
+    await login({ userId: OWNER });
+    openApp();
+
+    const region = await operatorsRegion();
+    await choose(region, "Local staff", "권한");
+    const dialog = await screen.findByRole("dialog", { name: "Local staff님의 권한" });
+    const read = await within(dialog).findByRole("checkbox", { name: "참가자 명단 보기" });
+    expect(read).not.toBeChecked();
+    fireEvent.click(read);
+    expect(read.closest("div")).toHaveTextContent("개별로 더함");
+    fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+
+    expect(await within(region).findByRole("status")).toHaveTextContent("Local staff님의 권한을 저장했어요.");
+    expect(operatorRequests.find((request) => request.method === "PUT")).toEqual({
+      method: "PUT",
+      url: STAFF_PERMISSIONS,
+      body: { grants: ["PARTICIPANT_READ"], revokes: [] },
+    });
+    const after = permissionsFor(EVENT, OWNER, STAFF);
+    if ("code" in after) throw new Error(after.code);
+    expect(after.effective).toContain("PARTICIPANT_READ");
   });
 
   it("allows only turning off in an archived event", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RideBoard, RideParticipant } from "../api/rides";
-import { ANY, EMPTY_RIDE_FILTERS, NO_TRANSPORT, departureLabel, matchesRideFilters, rideName, transportOptions } from "./rideBoardView";
+import { ANY, EMPTY_RIDE_FILTERS, NO_TRANSPORT, arrivalDays, departureLabel, flightLine, matchesRideFilters, rideName, transportOptions } from "./rideBoardView";
 
 const person = (name: string, patch: Partial<RideParticipant> = {}): RideParticipant => ({
   participantId: name,
@@ -53,5 +53,24 @@ describe("ride labels", () => {
     expect(departureLabel({ departureDay: 1, departureTime: "07:30" }, days)).toBe("1/22 07:30 출발");
     expect(departureLabel({ departureDay: 2, departureTime: null }, [])).toBe("2일차 출발");
     expect(departureLabel({ departureDay: null, departureTime: null }, days)).toBeNull();
+  });
+});
+
+describe("flight arrival day (차량-기타 12-17)", () => {
+  const days = [
+    { day: 1, date: "2027-02-25" },
+    { day: 2, date: "2027-02-26" },
+    { day: 3, date: "2027-02-27" },
+  ];
+
+  it("adds the day after the event for a night flight home, across a month end", () => {
+    expect(arrivalDays(days).at(-1)).toEqual({ day: 4, date: "2027-02-28" });
+    expect(arrivalDays([{ day: 1, date: "2027-02-28" }]).at(-1)).toEqual({ day: 2, date: "2027-03-01" });
+    expect(arrivalDays([])).toEqual([]);
+  });
+
+  it("writes that day's date on the board line", () => {
+    const ride = { meetingPoint: "PNH", departureDay: 3, departureTime: "23:40", arrivalPoint: "ICN", arrivalDay: 4, arrivalTime: "07:00" };
+    expect(flightLine(ride, days)).toBe("2/27 PNH 23:40 → ICN 07:00 (2/28)");
   });
 });

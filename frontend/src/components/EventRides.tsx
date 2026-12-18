@@ -49,6 +49,7 @@ import { participantLabel } from "./participantLabel";
 import { RetryButton } from "./RetryButton";
 import {
   ANY,
+  arrivalDays,
   EMPTY_RIDE_FILTERS,
   departureLabel,
   flightLine,
@@ -118,7 +119,9 @@ function RidesBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     queryFn: ({ signal }) => getRideBoard(eventId, lane, signal),
     retry: (count, error) => !(isApiError(error) && error.status < 500) && count < 2,
     placeholderData: keepPreviousData,
-    enabled: chosenLane !== null || opening.isSuccess || opening.isError,
+    // Not after a failed opening read: both reads are the same 갈 때 차량 board then, so this one shows that failure
+    // instead of asking again. Asking again flipped `opening` back to pending and this read off, over and over (차량-14).
+    enabled: chosenLane !== null || opening.isSuccess,
   });
   const chooseLane = (next: RideLane) => setLane(next);
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
@@ -403,7 +406,7 @@ function Board({
   const hint = publicationHint(board);
   const targetId = target && board.rides.some((ride) => ride.rideId === target) ? target : "";
   const assignedNow = people.filter((person) => person.rideId !== null).length;
-  const unassignedHere = inUse(here)?.unassignedCount ?? board.publication.unassignedCount;
+  const unassignedHere = inUse(here)?.unassignedCount ?? people.filter((person) => person.wantsRide && person.rideId === null).length;
   /** The add form's lane: the lane on screen once it has a ride; a flying trip with nothing here starts on a flight. */
   const addLane: RideLane = board.rides.length === 0 && flightTrip ? { leg: here.leg, kind: "FLIGHT" } : here;
   const suggested = (item: RideLane) => (item.kind === "FLIGHT" ? "" : `${(inUse(item)?.rideCount ?? (sameLane(item, here) ? board.rides.length : 0)) + 1}호차`);
@@ -955,7 +958,12 @@ function RideForm({
     });
   }
 
-  const dayOptions: SelectOption[] = [{ value: "", label: "정하지 않음" }, ...days.map((item) => ({ value: String(item.day), label: `${item.day}일차 (${shortDate(item.date)})` }))];
+  const optionsOf = (list: RideBoard["days"]): SelectOption[] => [
+    { value: "", label: "정하지 않음" },
+    ...list.map((item) => ({ value: String(item.day), label: `${item.day}일차 (${shortDate(item.date)})` })),
+  ];
+  const dayOptions = optionsOf(days);
+  const arrivalDayOptions = optionsOf(arrivalDays(days));
   return (
     <form className="event-rooms__form event-rides__form" onSubmit={submit} aria-label={label} noValidate>
       {choose && !initial ? (
@@ -1024,7 +1032,7 @@ function RideForm({
             {days.length > 0 ? (
               <label className="event-groups__field">
                 <span className="event-groups__field-label">도착일</span>
-                <Select className="event-groups__select" value={arrivalDay} options={dayOptions} onChange={setArrivalDay} />
+                <Select className="event-groups__select" value={arrivalDay} options={arrivalDayOptions} onChange={setArrivalDay} />
               </label>
             ) : null}
             <label className="event-groups__field event-rooms__field--narrow">

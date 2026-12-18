@@ -59,6 +59,7 @@ class ParticipantCheckInHttpIT {
   @Autowired JsonMapper json;
   @Autowired EventRepository events;
   @Autowired CheckInRepository checkIns;
+  @Autowired DepartureRepository departures;
 
   MockMvc mvc;
 
@@ -81,7 +82,9 @@ class ParticipantCheckInHttpIT {
 
     String first = read(p.session);
     JsonNode body = json.readTree(first);
-    assertThat(body.propertyNames()).containsExactly("status", "code", "checkedIn", "checkedInAt");
+    assertThat(body.propertyNames())
+        .containsExactly("status", "code", "checkedIn", "checkedInAt", "departedAt");
+    assertThat(body.get("departedAt").isNull()).isTrue();
     assertThat(body.get("status").asString()).isEqualTo("AVAILABLE");
     assertThat(body.get("checkedIn").asBoolean()).isFalse();
     assertThat(body.get("checkedInAt").isNull()).isTrue();
@@ -119,6 +122,41 @@ class ParticipantCheckInHttpIT {
     assertThat(after.get("checkedIn").asBoolean()).isTrue();
     assertThat(after.get("checkedInAt").asString())
         .isEqualTo(scanned.get("checkIn").get("checkedInAt").asString());
+
+    assertThat(after.get("departedAt").isNull()).isTrue();
+
+    // 귀가 with the same QR: the card shows its time until the departure is cancelled (참가홈-기타).
+    long beforeLeaving = checkInUpdate(p.session);
+    JsonNode left =
+        json.readTree(
+            mvc.perform(
+                    post("/api/v1/operator/events/" + w.eventId + "/departures")
+                        .cookie(w.owner, csrf())
+                        .header(CSRF_HEADER, CSRF)
+                        .header("Idempotency-Key", "dep-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("mode", "QR", "code", code))))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    JsonNode gone = json.readTree(read(p.session));
+    assertThat(gone.get("checkedIn").asBoolean()).isTrue();
+    assertThat(gone.get("departedAt").asString())
+        .isEqualTo(left.get("departure").get("departedAt").asString());
+    long afterLeaving = checkInUpdate(p.session);
+    assertThat(afterLeaving).isGreaterThan(beforeLeaving);
+    String departureId = left.get("departure").get("departureId").asString();
+    mvc.perform(
+            post("/api/v1/operator/events/" + w.eventId + "/departures/" + departureId + "/cancel")
+                .cookie(w.owner, csrf())
+                .header(CSRF_HEADER, CSRF)
+                .header("Idempotency-Key", "dep-c1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .andExpect(status().isOk());
+    assertThat(json.readTree(read(p.session)).get("departedAt").isNull()).isTrue();
+    assertThat(checkInUpdate(p.session)).isGreaterThan(afterLeaving);
 
     String checkInId = scanned.get("checkIn").get("checkInId").asString();
     mvc.perform(
@@ -216,7 +254,7 @@ class ParticipantCheckInHttpIT {
     for (String blank : new String[] {null, "", "   "}) {
       ParticipantCheckInService unsigned =
           new ParticipantCheckInService(
-              events, checkIns, new CheckInCodes(new CheckInProperties(blank)));
+              events, checkIns, new CheckInCodes(new CheckInProperties(blank)), departures);
       assertThatThrownBy(() -> unsigned.current(self))
           .isInstanceOfSatisfying(
               SceneException.class,
@@ -291,6 +329,18 @@ class ParticipantCheckInHttpIT {
         .andExpect(status().isUnauthorized())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+  }
+
+  /** {@code updates.checkIn} of the session (DEC-080 §4). */
+  private long checkInUpdate(Cookie session) throws Exception {
+    return json.readTree(
+            mvc.perform(get("/api/v1/participant/updates").cookie(session))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+        .get("checkIn")
+        .asLong();
   }
 
   private String qr(World w, String code, String key) throws Exception {

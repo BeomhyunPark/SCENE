@@ -31,16 +31,19 @@ public class FamilyCheckIns {
   private final CheckInRepository checkIns;
   private final CheckInCodes codes;
   private final ParticipantFamily family;
+  private final DepartureRepository departures;
 
   public FamilyCheckIns(
       EventRepository events,
       CheckInRepository checkIns,
       CheckInCodes codes,
-      ParticipantFamily family) {
+      ParticipantFamily family,
+      DepartureRepository departures) {
     this.events = events;
     this.checkIns = checkIns;
     this.codes = codes;
     this.family = family;
+    this.departures = departures;
   }
 
   /**
@@ -64,7 +67,9 @@ public class FamilyCheckIns {
       Optional<CheckIn> row = checkIns.findByParticipant(spaceId, eventId, person.id());
       boolean checkedIn = row.map(CheckIn::checkedIn).orElse(false);
       Instant at = checkedIn ? row.get().checkedInAt() : null;
-      members.add(new ParticipantFamilyCheckIn.Member(person.id(), checkedIn, at));
+      Instant departedAt =
+          ParticipantCheckInService.departedAt(departures, spaceId, eventId, person.id());
+      members.add(new ParticipantFamilyCheckIn.Member(person.id(), checkedIn, at, departedAt));
     }
     String status =
         switch (event.lifecycleStatus()) {

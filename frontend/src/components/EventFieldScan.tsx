@@ -368,23 +368,22 @@ function FamilyOutcome({
       : departure
         ? "귀가를 기록할 사람이 없어요"
         : "체크인할 사람이 없어요";
-  const pickedUpBy = departure
-    ? outcome.items.map((item) => ("departure" in item ? item.departure?.pickedUpBy : null)).find(Boolean)
-    : null;
   return (
     <div ref={box} className={`event-field__scan-result event-field__scan-result--${tone}`} role={tone === "error" ? "alert" : "status"}>
       <p className="event-field__scan-label">{label}</p>
-      {pickedUpBy ? (
-        <p className="event-field__scan-group">
-          <span className="event-field__scan-group-label">데려간 사람</span> {pickedUpBy}
-        </p>
-      ) : null}
       <ul className="event-field__scan-family" aria-label="가족">
         {outcome.items.map((item) => {
           const group = groupOf ? (groupOf(item.participant.participantId) ?? "없음") : null;
           const stay = "room" in item ? item : null;
           const room = stay ? deskRoomText(stay.room, stay.lodging) : null;
-          const meta = [group ? `조 ${group}` : "", room ? (stay?.room ? `방 ${room}` : room) : ""].filter(Boolean).join(" · ");
+          const picker = departure && "departure" in item ? item.departure?.pickedUpBy : null;
+          const meta = [
+            group ? `조 ${group}` : "",
+            room ? (stay?.room ? `방 ${room}` : room) : "",
+            picker ? `데려간 사람 ${picker}` : "",
+          ]
+            .filter(Boolean)
+            .join(" · ");
           const tag = FAMILY_TAGS[item.result];
           return (
             <li key={item.participant.participantId} className="event-field__scan-family-item">

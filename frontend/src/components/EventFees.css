@@ -223,3 +223,9 @@
     justify-content: flex-end;
   }
 }
+
+/* 저장할 수 없는 값을 넣은 금액 칸은 테두리가 오류 색이다. */
+.event-fees__settings .event-create__control:has(input[aria-invalid="true"]),
+.event-fees__editor .event-create__control:has(input[aria-invalid="true"]) {
+  border-color: var(--color-danger-fg);
+}

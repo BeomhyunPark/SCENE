@@ -104,14 +104,20 @@ describe("operator notices", () => {
     await open(`/events/${EVENT}/notices/new`);
     fireEvent.change(await screen.findByLabelText("제목", {}, WAIT), { target: { value: "조장 모임" } });
     fireEvent.change(screen.getByLabelText("내용"), { target: { value: "9시 소강당" } });
-    // 전체 → 참가자 only, then 조장 + 운영진.
+    // 전체 off clears every box and nothing can be sent; then 조장 + 운영진 (#1218, 공지-34).
     fireEvent.click(screen.getByLabelText("전체"));
-    expect(screen.getByLabelText("운영진")).not.toBeChecked();
-    expect(screen.getByLabelText("참가자")).toBeDisabled();
-    fireEvent.click(screen.getByLabelText("운영진"));
-    expect(screen.getByLabelText("전체")).toBeChecked();
+    for (const name of ["전체", "참가자", "조장", "운영진"]) {
+      expect(screen.getByLabelText(name)).not.toBeChecked();
+      expect(screen.getByLabelText(name)).toBeEnabled();
+    }
+    expect(screen.getByRole("button", { name: "발행" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "초안으로 저장" })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("참가자"));
+    expect(screen.getByLabelText("조장")).toBeChecked();
+    expect(screen.getByLabelText("조장")).toBeDisabled();
     fireEvent.click(screen.getByLabelText("참가자"));
     expect(screen.getByLabelText("조장")).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText("운영진"));
     fireEvent.click(screen.getByLabelText("조장"));
     expect(screen.getByLabelText("조장")).toBeChecked();
     expect(screen.getByLabelText("운영진")).toBeChecked();

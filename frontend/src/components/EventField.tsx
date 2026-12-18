@@ -232,6 +232,10 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     onReconnected: (settled) => {
       refresh();
       void queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) });
+      // A "n명 도착" sent offline went through now: the people picked for it are done, as when it goes through online.
+      if (settled.some((item) => item.delivery.kind === "done" && (item.action.kind === "check-in-batch" || item.action.kind === "depart-batch"))) {
+        closeSelect();
+      }
       if (settled.length === 1) report(settled[0].action, settled[0].delivery);
       else setNotice(reconnectNotice(settled));
     },

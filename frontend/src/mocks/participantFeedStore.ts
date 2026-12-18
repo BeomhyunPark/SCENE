@@ -1,4 +1,4 @@
-import { checkInLogsOf } from "./checkInStore";
+import { checkInLogsOf, departureLogCount } from "./checkInStore";
 import { feeCardOn, feeVersionOf } from "./feeStore";
 import { completionNoticeOf, eventFormId } from "./formStore";
 import { publicationCount } from "./groupStore";
@@ -84,7 +84,8 @@ export function readUpdates(eventId: string, participantId: string) {
   const row = rowOf(eventId);
   return {
     ...row,
-    checkIn: checkInLogsOf(eventId).filter((log) => log.participantId === participantId).length,
+    checkIn:
+      checkInLogsOf(eventId).filter((log) => log.participantId === participantId).length + departureLogCount(eventId, participantId),
     application: currentApplicationRevision(participantId) ?? 0,
     ...(feeVersionOf(eventId, participantId) === undefined ? {} : { fee: feeVersionOf(eventId, participantId) }),
     notifications: participantNotificationSummary(participantId),

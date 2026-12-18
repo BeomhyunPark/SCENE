@@ -101,7 +101,7 @@ export function flightLine(
 ): string | null {
   const date = (day: number | null) => {
     if (day === null) return null;
-    const iso = days.find((item) => item.day === day)?.date;
+    const iso = arrivalDays(days).find((item) => item.day === day)?.date;
     const match = iso ? /^\d{4}-(\d{2})-(\d{2})$/.exec(iso) : null;
     return match ? `${Number(match[1])}/${Number(match[2])}` : `${day}일차`;
   };
@@ -111,4 +111,16 @@ export function flightLine(
   const to = join([ride.arrivalPoint, ride.arrivalTime, laterDay]);
   if (!from && !to) return null;
   return to ? `${from} → ${to}`.trim() : from;
+}
+
+/**
+ * The days a flight can land on: the event days and the day after the last one, for a night flight home that
+ * lands the next morning (the server takes `arrivalDay` up to the event length + 1).
+ */
+export function arrivalDays(days: RideBoard["days"]): RideBoard["days"] {
+  const last = days[days.length - 1];
+  const match = last ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(last.date) : null;
+  if (!last || !match) return days;
+  const next = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1));
+  return [...days, { day: last.day + 1, date: next.toISOString().slice(0, 10) }];
 }
