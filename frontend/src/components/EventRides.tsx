@@ -118,7 +118,9 @@ function RidesBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     queryFn: ({ signal }) => getRideBoard(eventId, lane, signal),
     retry: (count, error) => !(isApiError(error) && error.status < 500) && count < 2,
     placeholderData: keepPreviousData,
-    enabled: chosenLane !== null || opening.isSuccess || opening.isError,
+    // Not after a failed opening read: both reads are the same 갈 때 차량 board then, so this one shows that failure
+    // instead of asking again. Asking again flipped `opening` back to pending and this read off, over and over (차량-14).
+    enabled: chosenLane !== null || opening.isSuccess,
   });
   const chooseLane = (next: RideLane) => setLane(next);
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });

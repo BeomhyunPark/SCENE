@@ -247,6 +247,28 @@ describe("차량 (DEC-118)", () => {
     expect(screen.getByText("배정 2 · 미배정 0")).toBeInTheDocument();
   });
 
+  it("asks once and shows the no-permission note when the board is closed to this person", async () => {
+    let asked = 0;
+    server.use(
+      http.get(`${base}/ride-board`, () => {
+        asked += 1;
+        return HttpResponse.json({ code: "FORBIDDEN", status: 403 }, { status: 403, headers: { "Content-Type": "application/problem+json" } });
+      }),
+    );
+    setLifecycle(EVENT, "ACTIVE", 2);
+    eventById(EVENT)!.eventType = null;
+    await login({ userId: localUsers[0].userId });
+    render(
+      <MemoryRouter initialEntries={[`/events/${EVENT}/rides`]}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/차량 배정판을 볼 권한이 없어요/, {}, WAIT)).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(asked).toBe(1);
+    expect(screen.getByText(/차량 배정판을 볼 권한이 없어요/)).toBeInTheDocument();
+  });
+
   it("shows the empty-name message on the screen instead of the browser bubble", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "차량 추가" }));
