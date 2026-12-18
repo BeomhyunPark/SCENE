@@ -19,6 +19,7 @@ import {
   WriterError,
 } from "./ScheduleItemFields";
 import { useScheduleItemWriter } from "./scheduleItemWriter";
+import { ScheduleTeamShare } from "./ScheduleTeamShare";
 import { CloseIcon } from "./Icon";
 import { IconButton } from "./IconButton";
 import { useWideTimetable } from "./useWideTimetable";
@@ -196,6 +197,7 @@ export function ScheduleItemPopover({
             <TitleField writer={writer} autoFocus />
             <PlaceField writer={writer} />
             <AudienceField writer={writer} />
+            {request.kind === "edit" && !readOnly ? <ScheduleTeamShare eventId={eventId} item={request.item} /> : null}
             {/* An item's 설명 stays in view: STAFF read 담당자·준비물 there (C8). */}
             {editing && (description || !readOnly) ? <DescriptionField writer={writer} /> : null}
           </fieldset>

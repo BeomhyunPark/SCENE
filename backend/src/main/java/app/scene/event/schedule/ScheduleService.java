@@ -38,6 +38,8 @@ import app.scene.event.schedule.ScheduleResponses.Published;
 import app.scene.event.schedule.ScheduleResponses.PublishedItem;
 import app.scene.event.schedule.ScheduleResponses.PublishedRemoved;
 import app.scene.event.schedule.ScheduleResponses.Slot;
+import app.scene.event.team.TeamSchedule;
+import app.scene.event.team.TeamScope;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Duration;
@@ -100,6 +102,8 @@ public class ScheduleService {
   private final ParticipantAudience audiences;
   private final Notifications notifications;
   private final ScheduleSlotFill slotFill;
+  private final TeamScope teamScope;
+  private final TeamSchedule teamSchedule;
 
   public ScheduleService(
       EventAccessGate gate,
@@ -112,7 +116,9 @@ public class ScheduleService {
       ParticipantFeedVersions feedVersions,
       ParticipantAudience audiences,
       Notifications notifications,
-      ScheduleSlotFill slotFill) {
+      ScheduleSlotFill slotFill,
+      TeamScope teamScope,
+      TeamSchedule teamSchedule) {
     this.gate = gate;
     this.events = events;
     this.schedule = schedule;
@@ -124,6 +130,8 @@ public class ScheduleService {
     this.audiences = audiences;
     this.notifications = notifications;
     this.slotFill = slotFill;
+    this.teamScope = teamScope;
+    this.teamSchedule = teamSchedule;
   }
 
   // ---------------------------------------------------------------- operator reads
@@ -131,10 +139,29 @@ public class ScheduleService {
   /** {@code GET …/schedule}: the working copy compared with the latest publication. */
   @Transactional(readOnly = true)
   public Board board(UUID actorId, UUID eventId) {
+    return board(actorId, eventId, true);
+  }
+
+  /**
+   * The board for 지금 할 일, which reads it for the 준비팀 only (a team STAFF gets task steps alone), so
+   * it skips the team lookups (#1273) and its items carry no {@code teamIds}.
+   */
+  @Transactional(readOnly = true)
+  public Board preparationBoard(UUID actorId, UUID eventId) {
+    return board(actorId, eventId, false);
+  }
+
+  private Board board(UUID actorId, UUID eventId, boolean withTeams) {
     UUID spaceId = openForRead(actorId, eventId);
     EventProfile profile = profile(eventId);
     int dayCount = ScheduleViews.dayCount(profile.startDate(), profile.endDate());
     List<ScheduleItemRow> rows = schedule.items(spaceId, eventId);
+    Map<UUID, List<UUID>> itemTeams =
+        withTeams ? teamSchedule.itemTeams(spaceId, eventId) : Map.of();
+    UUID team = withTeams ? teamScope.memberTeam(spaceId, eventId, actorId) : null;
+    if (team != null) {
+      return teamBoard(profile, dayCount, rows, itemTeams, team, spaceId, eventId);
+    }
     Optional<LatestPublication> latest = schedule.latestPublication(spaceId, eventId);
     ScheduleSnapshot previous = latest.map(LatestPublication::snapshot).orElse(null);
     Map<UUID, ItemContent> published = publishedContent(previous);
@@ -142,7 +169,14 @@ public class ScheduleService {
     List<OperatorItem> items = new ArrayList<>();
     for (ScheduleItemRow row : rows) {
       items.add(
-          operatorItem(row, profile.startDate(), dayCount, profile.zone(), previous, published));
+          operatorItem(
+              row,
+              profile.startDate(),
+              dayCount,
+              profile.zone(),
+              previous,
+              published,
+              itemTeams.getOrDefault(row.itemId(), List.of())));
     }
     ScheduleChanges pending = pending(rows, previous);
     Publication publication =
@@ -512,7 +546,8 @@ public class ScheduleService {
             locked.dayCount(),
             locked.zone(),
             snapshot,
-            publishedContent(snapshot));
+            publishedContent(snapshot),
+            teamSchedule.itemTeams(spaceId, eventId).getOrDefault(itemId, List.of()));
     return new ItemWritten(item, boardVersion, publication);
   }
 
@@ -966,7 +1001,8 @@ public class ScheduleService {
       int dayCount,
       ZoneId zone,
       ScheduleSnapshot snapshot,
-      Map<UUID, ItemContent> published) {
+      Map<UUID, ItemContent> published,
+      List<UUID> teamIds) {
     ItemContent content = schedule.content(row);
     String state;
     if (snapshot == null || !published.containsKey(row.itemId())) {
@@ -998,7 +1034,85 @@ public class ScheduleService {
         row.updatedByDisplayName(),
         state,
         row.day() > dayCount,
-        row.autoFilled());
+        row.autoFilled(),
+        List.copyOf(teamIds));
+  }
+
+  /**
+   * 팀 (#1273): a team STAFF reads the items shared with their team, with their title, time and
+   * place only. No description, audience, slot, writer or publication: how the schedule is being
+   * prepared stays with the 준비팀.
+   */
+  private Board teamBoard(
+      EventProfile profile,
+      int dayCount,
+      List<ScheduleItemRow> rows,
+      Map<UUID, List<UUID>> itemTeams,
+      UUID team,
+      UUID spaceId,
+      UUID eventId) {
+    LocalDate start = profile.startDate();
+    ZoneId zone = profile.zone();
+    JsonNode everyone = json.readTree("[{\"type\":\"ALL\"}]");
+    List<OperatorItem> items = new ArrayList<>();
+    for (ScheduleItemRow row : rows) {
+      if (!itemTeams.getOrDefault(row.itemId(), List.of()).contains(team) || row.day() > dayCount) {
+        continue;
+      }
+      items.add(
+          new OperatorItem(
+              row.itemId(),
+              row.day(),
+              ScheduleViews.date(start, row.day()),
+              row.startTime(),
+              row.endTime(),
+              ScheduleViews.endsNextDay(row.startTime(), row.endTime()),
+              ScheduleViews.startsAt(start, row.day(), row.startTime(), zone),
+              ScheduleViews.endsAt(start, row.day(), row.startTime(), row.endTime(), zone),
+              row.title(),
+              row.place(),
+              null,
+              row.category(),
+              everyone,
+              false,
+              null,
+              row.sortOrder(),
+              row.version(),
+              null,
+              null,
+              ScheduleResponses.UNCHANGED,
+              false,
+              false,
+              List.of(team)));
+    }
+    return new Board(
+        profile.lifecycleStatus(),
+        schedule.boardVersion(spaceId, eventId),
+        start,
+        profile.endDate(),
+        zone.getId(),
+        ScheduleViews.days(start, profile.endDate()),
+        items,
+        new Publication(null, null, null, false, new PendingChanges(0, 0, 0)),
+        List.of());
+  }
+
+  /**
+   * {@code PUT …/schedule/items/{itemId}/teams} (#1273): the teams that see the item. The 준비팀 only;
+   * it is not part of what participants see, so the board and the publication stay as they are.
+   */
+  @Transactional
+  public ScheduleResponses.ItemTeams setTeams(
+      UUID actorId, UUID eventId, UUID itemId, JsonNode body) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    if (teamScope.memberTeam(spaceId, eventId, actorId) != null) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    List<UUID> teamIds = teamSchedule.read(spaceId, eventId, body);
+    lockWritable(spaceId, eventId);
+    target(spaceId, eventId, itemId);
+    teamSchedule.replace(spaceId, eventId, itemId, teamIds);
+    return new ScheduleResponses.ItemTeams(itemId, teamIds);
   }
 
   /** The current item for {@code 409 CONCURRENT_MODIFICATION}. */
@@ -1011,7 +1125,10 @@ public class ScheduleService {
         locked.dayCount(),
         locked.zone(),
         snapshot,
-        publishedContent(snapshot));
+        publishedContent(snapshot),
+        teamSchedule
+            .itemTeams(locked.spaceId(), locked.eventId())
+            .getOrDefault(row.itemId(), List.of()));
   }
 
   private static List<Slot> slots(List<MealSlots.Day> days, List<ScheduleItemRow> rows) {

@@ -36,3 +36,17 @@ ALTER TABLE tasks ADD COLUMN team_id uuid;
 ALTER TABLE tasks ADD CONSTRAINT tasks_team_fk
   FOREIGN KEY (space_id, event_id, team_id) REFERENCES event_teams (space_id, event_id, id);
 CREATE INDEX tasks_team ON tasks (event_id, team_id);
+
+-- The teams that see a schedule item (#1273): a team STAFF reads the title, time and place of the
+-- items shared with their team, and nothing else of the schedule. No row is the 준비팀 only. The
+-- rows go with their item and with their team.
+CREATE TABLE schedule_item_teams (
+  space_id uuid NOT NULL,
+  event_id uuid NOT NULL,
+  item_id uuid NOT NULL REFERENCES schedule_items (id) ON DELETE CASCADE,
+  team_id uuid NOT NULL,
+  PRIMARY KEY (item_id, team_id),
+  FOREIGN KEY (space_id, event_id, team_id)
+    REFERENCES event_teams (space_id, event_id, id) ON DELETE CASCADE
+);
+CREATE INDEX schedule_item_teams_event ON schedule_item_teams (event_id, team_id);

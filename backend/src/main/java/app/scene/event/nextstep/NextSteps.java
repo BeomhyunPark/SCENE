@@ -464,7 +464,8 @@ public class NextSteps {
       if (!may(NextStepAction.ADD_SCHEDULE)) {
         return;
       }
-      ScheduleResponses.Board board = once("schedule", () -> schedule.board(actorId, eventId));
+      ScheduleResponses.Board board =
+          once("schedule", () -> schedule.preparationBoard(actorId, eventId));
       if (board == null) {
         return;
       }
