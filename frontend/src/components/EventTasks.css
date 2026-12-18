@@ -12,23 +12,144 @@
   }
 }
 
-.event-tasks__support {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font: var(--scene-body-m);
-}
-
-/* 보기 전환과 "+ 업무 추가"가 한 줄 (#493, Figma P07-01 Work View Toolbar). */
+/* 보기 탭 · 검색 · "+ 업무 추가"가 한 줄, 아래 선 (Figma P07-01 Work View Toolbar 264:26208). */
 .event-tasks__toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 8px 12px;
+  border-bottom: 1px solid var(--color-border-default);
 }
 
-.event-tasks__add {
+.event-tasks__tabs {
+  display: flex;
+  gap: 28px;
+}
+
+.event-tasks__tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 -1px;
+  padding: 6px 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-tertiary);
+  font: var(--scene-body-m);
+  cursor: pointer;
+}
+
+.event-tasks__tab[aria-pressed="true"] {
+  border-bottom-color: var(--color-border-selected);
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+}
+
+.event-tasks__tab:hover:not([aria-pressed="true"]) {
+  color: var(--color-text-secondary);
+}
+
+.event-tasks__tab:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.event-tasks__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
+  padding-bottom: 8px;
+}
+
+.event-tasks__search {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 250px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-control);
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-tertiary);
+}
+
+.event-tasks__search:focus-within {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.event-tasks__search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-primary);
+  font: var(--scene-body-s);
+  outline: none;
+}
+
+.event-tasks__search input::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+/* 폰: 탭 한 줄, 그 아래 검색이 남은 폭을 다 쓰고 옆에 추가 버튼. */
+@media (max-width: 600px) {
+  .event-tasks__toolbar {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .event-tasks__actions {
+    margin-left: 0;
+  }
+
+  .event-tasks__search {
+    flex: 1;
+    width: auto;
+  }
+}
+
+/* 상태 묶음 (Figma SCENE / Work / Group Heading 178:12660): 점 + 18px 제목 + 개수. */
+.event-tasks__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.event-tasks__group + .event-tasks__group {
+  margin-top: 6px;
+}
+
+.event-tasks__group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-heading-s);
+}
+
+.event-tasks__group-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-text-tertiary);
+}
+
+.event-tasks__group-dot--todo { background: var(--color-warning-fg); }
+.event-tasks__group-dot--doing { background: var(--color-info-fg); }
+.event-tasks__group-dot--done { background: var(--color-success-fg); }
+
+.event-tasks__group-count {
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
 }
 
 .event-tasks__rows {
@@ -45,14 +166,14 @@
 .event-tasks__rows a {
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 84px 96px 92px 36px 16px;
+  grid-template-columns: minmax(0, 1fr) 84px 148px 66px 96px 16px;
   align-items: center;
   column-gap: 16px;
   width: 100%;
   min-height: 54px;
   padding: 10px 14px;
   border: 1px solid var(--color-border-default);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font: var(--scene-body-m);
@@ -139,27 +260,63 @@
   white-space: nowrap;
 }
 
-.event-tasks__count {
-  text-align: right;
+.event-tasks__rows--grouped a {
+  grid-template-columns: minmax(0, 1fr) 148px 66px 96px 16px;
 }
 
-/* 좁은 화면: 첫 줄 제목, 둘째 줄 상태·담당·기간·체크. */
+/* 마감: 달력 + 날짜 / 체크: 회색 칩 안 목록 + n/m (Figma List Row Due · Checklist Progress). */
+.event-tasks__period {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-tertiary);
+}
+
+.event-tasks__period svg {
+  flex: none;
+}
+
+.event-tasks__progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-tertiary);
+}
+
+/* 좁은 화면: 첫 줄 제목, 둘째 줄 상태·마감·체크·담당을 붙여 늘어놓는다. 빈 칸은 자리를 두지 않는다. */
 @media (max-width: 600px) {
   .event-tasks__rows a {
-    grid-template-columns: 80px minmax(0, 1fr) auto 28px 16px;
-    grid-template-areas:
-      "title title title title chevron"
-      "status assignee period count chevron";
-    row-gap: 6px;
-    column-gap: 10px;
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding-right: 40px;
   }
 
-  .event-tasks__title { grid-area: title; white-space: normal; }
-  .event-tasks__status { grid-area: status; }
-  .event-tasks__assignee { grid-area: assignee; }
-  .event-tasks__period { grid-area: period; }
-  .event-tasks__count { grid-area: count; }
-  .event-tasks__rows a > .scene-chevron { grid-area: chevron; }
+  .event-tasks__title {
+    flex: 1 0 100%;
+    white-space: normal;
+  }
+
+  .event-tasks__rows a > .event-tasks__meta:empty {
+    display: none;
+  }
+
+  .event-tasks__assignee {
+    flex: 1;
+  }
+
+  .event-tasks__rows a > .scene-chevron {
+    position: absolute;
+    top: 0;
+    right: 14px;
+    bottom: 0;
+    margin: auto 0;
+  }
 }
 
 .event-tasks__views {

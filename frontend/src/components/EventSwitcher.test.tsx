@@ -49,8 +49,8 @@ describe("event switcher (#609)", () => {
         <App />
       </MemoryRouter>,
     );
-    await screen.findByRole("button", { name: "행사 Local event" });
-    const toggle = sidebar().getByRole("button", { name: "행사 Local event" });
+    await screen.findByRole("button", { name: "다른 행사로" });
+    const toggle = sidebar().getByRole("button", { name: "다른 행사로" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -68,7 +68,7 @@ describe("event switcher (#609)", () => {
 
     fireEvent.click(toggle);
     fireEvent.click(within(await sidebar().findByRole("list", { name: "내 행사" })).getByRole("link", { name: "겨울 수련회" }));
-    await screen.findByRole("button", { name: "행사 겨울 수련회" });
+    await screen.findByRole("link", { name: "겨울 수련회 홈" });
     expect(sidebar().getByRole("link", { name: "조 편성" })).toHaveAttribute("aria-current", "page");
   });
 });

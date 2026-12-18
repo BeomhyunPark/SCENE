@@ -1,50 +1,71 @@
-/* Event switcher at the top of the menu inside an event (#609). The block follows Figma SCENE Sidebar
-   54:271 "current context"; the list is a popover under it. */
+/* The event as the first menu item (Figma P07-01 sidebar 264:26193): a 36px menu row with the event's name in
+   the brand colour, and the ⌃⌄ button (#609) that opens the list as a popover under it. */
 .event-switcher {
   position: relative;
-  margin: 20px 16px 0;
+}
+
+.event-switcher__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  border-radius: 4px;
+}
+
+.event-switcher__row:hover:not(.event-switcher__row--current) {
+  background: var(--color-bg-hover-row);
+}
+
+.event-switcher__row--current {
+  background: var(--color-bg-selected);
+}
+
+.event-switcher__home {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 8px;
+  border-radius: 4px;
+  color: var(--color-text-brand);
+  font: var(--scene-label-m);
+  text-decoration: none;
 }
 
 .event-switcher__current {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  box-sizing: border-box;
-  width: 100%;
-  padding: 10px 12px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 4px;
+  padding: 0;
   border: 0;
-  border-radius: 8px;
-  background: var(--color-bg-subtle);
-  color: var(--color-text-primary);
-  text-align: left;
+  border-radius: 4px;
+  background: transparent;
   cursor: pointer;
 }
 
+.event-switcher__current:hover {
+  background: var(--color-bg-subtle);
+}
+
+.event-switcher__home:focus,
 .event-switcher__current:focus {
   outline: none;
 }
 
+.event-switcher__home:focus-visible,
 .event-switcher__current:focus-visible,
 .event-switcher__option:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
 
-.event-switcher__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.event-switcher__kicker {
-  font: var(--scene-caption-m);
-  color: var(--color-text-tertiary);
-}
-
 .event-switcher__name {
   overflow: hidden;
-  font: var(--scene-body-m-strong);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -112,7 +133,27 @@
   border-top: 1px solid var(--color-border-default);
 }
 
-/* The 64px rail has no room for the name: the switcher waits for the expanded sidebar. */
-.operator-shell--collapsed .operator-shell__sidebar .event-switcher {
+/* The 64px rail keeps the home icon only, like the other items. */
+.operator-shell--collapsed .operator-shell__sidebar .event-switcher__row {
+  justify-content: center;
+  width: 32px;
+}
+
+.operator-shell--collapsed .operator-shell__sidebar .event-switcher__home {
+  flex: none;
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}
+
+.operator-shell--collapsed .operator-shell__sidebar .event-switcher__name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.operator-shell--collapsed .operator-shell__sidebar .event-switcher__current {
   display: none;
 }

@@ -13,17 +13,19 @@ const PAGE_SIZE = 50;
 const OPERATED_PAGE_SIZE = 100;
 
 /**
- * The event at the top of the menu inside an event (#609, Figma SCENE Sidebar 54:271 "current
- * context"). It opens the events of this event's organization, ongoing first, and "행사 목록으로": the
- * one place to leave the event for the organization's event list.
+ * The event as the first menu item inside an event (Figma P07-01 sidebar 264:26193): its name links to the
+ * event home, and the ⌃⌄ button beside it (#609) opens the events of this event's organization, ongoing
+ * first, and "행사 목록으로": the one place to leave the event for the organization's event list.
  */
 export function EventSwitcher({
   eventId,
   eventName,
+  home,
   onNavigate,
 }: {
   eventId: string;
   eventName: string;
+  home: { to: string; icon: string; current: boolean };
   onNavigate?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -58,22 +60,31 @@ export function EventSwitcher({
 
   return (
     <div className="event-switcher" ref={root}>
-      <button
-        ref={button}
-        className="event-switcher__current scene-press scene-press--quiet"
-        type="button"
-        aria-expanded={open}
-        aria-controls={popoverId}
-        aria-label={`행사 ${eventName}`}
-        title={`${eventName} · 다른 행사로`}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className="event-switcher__text">
-          <span className="event-switcher__kicker">행사</span>
+      <div className={`event-switcher__row${home.current ? " event-switcher__row--current" : ""}`}>
+        <Link
+          className="event-switcher__home"
+          to={home.to}
+          title={eventName}
+          aria-label={`${eventName} 홈`}
+          aria-current={home.current ? "page" : undefined}
+          onClick={onNavigate}
+        >
+          <img src={home.icon} alt="" />
           <span className="event-switcher__name">{eventName}</span>
-        </span>
-        <img src={caretVertical} alt="" aria-hidden="true" />
-      </button>
+        </Link>
+        <button
+          ref={button}
+          className="event-switcher__current scene-press scene-press--quiet"
+          type="button"
+          aria-expanded={open}
+          aria-controls={popoverId}
+          aria-label="다른 행사로"
+          title="다른 행사로"
+          onClick={() => setOpen((value) => !value)}
+        >
+          <img src={caretVertical} alt="" aria-hidden="true" />
+        </button>
+      </div>
       {open ? (
         <div className="event-switcher__popover" id={popoverId}>
           <p className="event-switcher__label" aria-hidden="true">
