@@ -440,7 +440,68 @@ class TeamHttpIT {
     problem(moveTo(w, person, "{\"unassigned\":true}"), 400, "VALIDATION_FAILED");
   }
 
+  @Test
+  void aTeamReadsAndHearsOfOnlyTheNoticesSharedWithIt() throws Exception {
+    World w = world();
+    UUID team = w.team("방송팀");
+    UUID leader = w.operator("방송팀장", "STAFF");
+    UUID prep = w.operator("준비팀원", "STAFF");
+    UUID newcomer = w.operator("새 운영자", "STAFF");
+    w.move(leader, team);
+    ok(moveTo(w, newcomer, "{\"unassigned\":true}"));
+
+    UUID secret = notice(w, "숙소 계약 진행", "[]");
+    UUID shared = notice(w, "집회 순서", "[\"" + team + "\"]");
+    Cookie session = login(leader);
+
+    JsonNode list = read(eventPath(w) + "/notices", session);
+    List<String> titles = new ArrayList<>();
+    list.get("items").forEach(item -> titles.add(item.get("title").asString()));
+    assertThat(titles).containsExactly("집회 순서");
+    assertThat(list.get("items").get(0).get("teamIds")).isEmpty();
+    problem(get(eventPath(w) + "/notices/" + secret).cookie(session), 404, "RESOURCE_NOT_FOUND");
+    mvc.perform(get(eventPath(w) + "/notices/" + shared).cookie(session))
+        .andExpect(status().isOk());
+    problem(
+        write(
+            post(eventPath(w) + "/notices"),
+            session,
+            "{\"title\":\"x\",\"body\":\"y\",\"audience\":[{\"type\":\"STAFF\"}]}"),
+        403,
+        "FORBIDDEN");
+
+    // The 준비팀 sees both and which team reads the shared one.
+    JsonNode mine = read(eventPath(w) + "/notices/" + shared, w.owner);
+    assertThat(texts(mine.get("teamIds"))).containsExactly(team.toString());
+
+    assertThat(noticeNotifications(leader)).containsExactly("집회 순서");
+    assertThat(noticeNotifications(prep)).containsExactlyInAnyOrder("숙소 계약 진행", "집회 순서");
+    assertThat(noticeNotifications(newcomer)).isEmpty();
+  }
+
   // ------------------------------------------------------------------ helpers
+
+  private UUID notice(World w, String title, String teamIds) throws Exception {
+    String body =
+        created(
+            write(
+                post(eventPath(w) + "/notices"),
+                w.owner,
+                "{\"title\":\""
+                    + title
+                    + "\",\"body\":\"본문\",\"audience\":[{\"type\":\"STAFF\"}],"
+                    + "\"publish\":true,\"teamIds\":"
+                    + teamIds
+                    + "}"));
+    return UUID.fromString(json.readTree(body).get("notice").get("noticeId").asString());
+  }
+
+  private List<String> noticeNotifications(UUID userId) {
+    return jdbc.queryForList(
+        "SELECT body FROM notifications WHERE recipient_user_id = ? AND target_type = 'NOTICE'",
+        String.class,
+        userId);
+  }
 
   private MockHttpServletRequestBuilder moveTo(World w, UUID userId, String body) {
     return write(put(eventPath(w) + "/operators/" + userId + "/team"), w.owner, body);

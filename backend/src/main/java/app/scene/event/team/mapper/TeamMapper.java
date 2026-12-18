@@ -1,5 +1,6 @@
 package app.scene.event.team.mapper;
 
+import app.scene.event.team.NoticeTeamRow;
 import app.scene.event.team.PlacementRow;
 import app.scene.event.team.ScheduleItemTeamRow;
 import app.scene.event.team.TeamRow;
@@ -118,4 +119,24 @@ public interface TeamMapper {
       @Param("eventId") UUID eventId,
       @Param("itemId") UUID itemId,
       @Param("teamId") UUID teamId);
+
+  /** 공지 보이는 팀 (#1273): every (notice, team) pair of the event. */
+  List<NoticeTeamRow> noticeTeams(@Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId);
+
+  int clearNoticeTeams(
+      @Param("spaceId") UUID spaceId,
+      @Param("eventId") UUID eventId,
+      @Param("noticeId") UUID noticeId);
+
+  int insertNoticeTeam(
+      @Param("spaceId") UUID spaceId,
+      @Param("eventId") UUID eventId,
+      @Param("noticeId") UUID noticeId,
+      @Param("teamId") UUID teamId);
+
+  /** The STAFF in these teams, for a notice's notification. */
+  List<UUID> teamMemberIds(
+      @Param("spaceId") UUID spaceId,
+      @Param("eventId") UUID eventId,
+      @Param("teamIds") List<UUID> teamIds);
 }

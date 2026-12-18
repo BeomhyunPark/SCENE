@@ -21,9 +21,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * 팀 (#1273): what a STAFF outside the 준비팀 may open of an event, whatever permissions they hold. How
  * the event is being prepared stays with the 준비팀. A STAFF in 미배정 reaches the event's name,
  * themselves and their own notifications ({@link #BASE}); a team STAFF also their own tasks, the
- * schedule and the notices ({@link #TEAM}), narrowed further to the team's own tasks by {@link
- * TeamScope}. Every other event route answers 403 before the controller runs. The 준비팀 passes
- * untouched.
+ * schedule and the notices shared with them ({@link #TEAM}), narrowed further to the team's own
+ * tasks by {@link TeamScope}. Every other event route answers 403 before the controller runs. The
+ * 준비팀 passes untouched.
  */
 @Configuration(proxyBeanMethods = false)
 class TeamMemberGuard implements HandlerInterceptor, WebMvcConfigurer {
@@ -42,8 +42,7 @@ class TeamMemberGuard implements HandlerInterceptor, WebMvcConfigurer {
       List.of(Pattern.compile("^$"), Pattern.compile("^/updates$"));
 
   /** A team's own work, any method: each route still checks its own permission. */
-  private static final List<Pattern> TEAM =
-      List.of(Pattern.compile("^/tasks(/.*)?$"), Pattern.compile("^/notices(/.*)?$"));
+  private static final List<Pattern> TEAM = List.of(Pattern.compile("^/tasks(/.*)?$"));
 
   /** A team's reading. */
   private static final List<Pattern> TEAM_READ =
@@ -51,7 +50,9 @@ class TeamMemberGuard implements HandlerInterceptor, WebMvcConfigurer {
           Pattern.compile("^/teams$"),
           Pattern.compile("^/schedule$"),
           Pattern.compile("^/next-steps$"),
-          Pattern.compile("^/operators$"));
+          Pattern.compile("^/operators$"),
+          // The notices the 준비팀 shared with the team (NoticeService), never a write.
+          Pattern.compile("^/notices(/.*)?$"));
 
   private final TeamMapper teams;
 
