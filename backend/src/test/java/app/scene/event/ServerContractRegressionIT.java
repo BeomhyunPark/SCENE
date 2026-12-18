@@ -257,7 +257,7 @@ class ServerContractRegressionIT {
     assertThat(items).isNotEmpty();
     for (JsonNode item : items) {
       assertThat(item.propertyNames())
-          .containsExactlyInAnyOrder("userId", "displayName", "role", "lastActiveAt");
+          .containsExactlyInAnyOrder("userId", "displayName", "role", "lastActiveAt", "teamId");
     }
     assertThat(listed).doesNotContain(hidden).doesNotContain("PARTICIPANT_CONTACT_READ");
     assertThat(overrideCount(fx.eventId, fx.staffId)).isEqualTo(2);

@@ -102,7 +102,8 @@ class TaskCommandHttpIT {
             "startTime",
             "dueTime",
             "description",
-            "starred");
+            "starred",
+            "teamId");
     UUID taskId = UUID.fromString(body.get("taskId").asString());
     assertThat(body.get("title").asString()).isEqualTo("안내");
     assertThat(body.get("status").asString()).isEqualTo("TODO");
