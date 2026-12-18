@@ -551,6 +551,13 @@ describe("task detail AI checklist suggestion (#1072)", () => {
     expect(screen.getByRole("button", { name: "AI로 체크리스트 추천" })).toBeInTheDocument();
   });
 
+  it("shows the space's AI credits under the button (#857)", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderDetail();
+    expect(await screen.findByRole("button", { name: "AI로 체크리스트 추천" })).toBeInTheDocument();
+    expect(await screen.findByText(/이번 달 AI 크레딧 .+ 남음/)).toBeInTheDocument();
+  });
+
   it("keeps the checklist as it is when the AI fails or the day is used up", async () => {
     server.use(http.post("/api/v1/operator/events/:eventId/tasks/:taskId/checklist-suggest", () => problem(502, "AI_FAILED")));
     await login({ userId: localUsers[0].userId });
