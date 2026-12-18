@@ -11,6 +11,8 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   {
     title: "참가자",
     items: [
+      // #1033, #1051: the 참가 현황 table, the detail, name tags and print sheets; STAFF gets it only here.
+      { key: "PARTICIPANT_READ", label: "참가자 명단 보기", hint: "참가 현황에서 신청자 명단을 봐요" },
       { key: "PARTICIPANT_CONTACT_READ", label: "연락처 보기", hint: "신청 상세에서 전화번호를 봐요" },
       { key: "PARTICIPANT_WRITE", label: "참가자 정보 수정", hint: "운영 메모를 쓰고 참가자 정보를 고쳐요" },
       { key: "DATA_EXPORT", label: "명단 내려받기", hint: "신청자 명단을 엑셀로 내려받아요" },
