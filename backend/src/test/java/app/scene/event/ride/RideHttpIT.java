@@ -415,7 +415,7 @@ class RideHttpIT {
                         "{\"kind\":\"FLIGHT\",\"leg\":\"RETURN\",\"name\":\"KE690\","
                             + "\"meetingPoint\":\"PNH\",\"departureDay\":3,"
                             + "\"departureTime\":\"23:40\",\"arrivalPoint\":\"ICN\","
-                            + "\"arrivalTime\":\"07:00\"}")))
+                            + "\"arrivalDay\":4,\"arrivalTime\":\"07:00\"}")))
             .get("ride")
             .get("rideId")
             .asString();
@@ -427,6 +427,22 @@ class RideHttpIT {
             400,
             "VALIDATION_FAILED")
         .andExpect(jsonPath("$.errors[0].field").value("capacity"));
+    problem(
+            write(
+                post(ridesPath(w)),
+                w.owner,
+                "{\"kind\":\"FLIGHT\",\"name\":\"KE2\",\"arrivalDay\":5}"),
+            400,
+            "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("arrivalDay"));
+    problem(
+            write(
+                post(ridesPath(w)),
+                w.owner,
+                "{\"kind\":\"FLIGHT\",\"name\":\"KE2\",\"departureDay\":4}"),
+            400,
+            "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("departureDay"));
     problem(
             write(post(ridesPath(w)), w.owner, "{\"name\":\"2호차\",\"arrivalPoint\":\"X\"}"),
             400,
@@ -529,6 +545,10 @@ class RideHttpIT {
     assertThat(flight.get("arrivalDate").asString()).isEqualTo("2027-01-22");
     assertThat(flight.get("arrivalTime").asString()).isEqualTo("13:20");
     assertThat(mine.toString()).doesNotContain("\"capacity\"");
+    // A night flight home lands the day after the 3-day event (차량-기타 12-17).
+    JsonNode home = mine.get("myRides").get(2);
+    assertThat(home.get("departureDate").asString()).isEqualTo("2027-01-24");
+    assertThat(home.get("arrivalDate").asString()).isEqualTo("2027-01-25");
     assertThat(names(myRides(flyer).get("myRides"))).containsExactly("KE689");
 
     assertThat(notificationsOf(both)).containsExactly("차량·항공편이 정해졌어요|홈에서 확인해 주세요|null");
@@ -545,7 +565,7 @@ class RideHttpIT {
     assertThat(notificationsOf(both))
         .containsExactly(
             "차량·항공편이 정해졌어요|홈에서 확인해 주세요|null",
-            "항공편 정보가 바뀌었어요|KE690 · PNH → ICN · 1월 24일 (일) 23:40 · 도착 07:30|" + back);
+            "항공편 정보가 바뀌었어요|KE690 · PNH → ICN · 1월 24일 (일) 23:40 · 도착 1월 25일 (월) 07:30|" + back);
     assertThat(notificationsOf(flyer)).hasSize(1);
 
     JsonNode table = json.readTree(ok(get(eventPath(w) + "/applications/table").cookie(w.owner)));

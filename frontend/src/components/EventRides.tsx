@@ -49,6 +49,7 @@ import { participantLabel } from "./participantLabel";
 import { RetryButton } from "./RetryButton";
 import {
   ANY,
+  arrivalDays,
   EMPTY_RIDE_FILTERS,
   departureLabel,
   flightLine,
@@ -957,7 +958,12 @@ function RideForm({
     });
   }
 
-  const dayOptions: SelectOption[] = [{ value: "", label: "정하지 않음" }, ...days.map((item) => ({ value: String(item.day), label: `${item.day}일차 (${shortDate(item.date)})` }))];
+  const optionsOf = (list: RideBoard["days"]): SelectOption[] => [
+    { value: "", label: "정하지 않음" },
+    ...list.map((item) => ({ value: String(item.day), label: `${item.day}일차 (${shortDate(item.date)})` })),
+  ];
+  const dayOptions = optionsOf(days);
+  const arrivalDayOptions = optionsOf(arrivalDays(days));
   return (
     <form className="event-rooms__form event-rides__form" onSubmit={submit} aria-label={label} noValidate>
       {choose && !initial ? (
@@ -1026,7 +1032,7 @@ function RideForm({
             {days.length > 0 ? (
               <label className="event-groups__field">
                 <span className="event-groups__field-label">도착일</span>
-                <Select className="event-groups__select" value={arrivalDay} options={dayOptions} onChange={setArrivalDay} />
+                <Select className="event-groups__select" value={arrivalDay} options={arrivalDayOptions} onChange={setArrivalDay} />
               </label>
             ) : null}
             <label className="event-groups__field event-rooms__field--narrow">

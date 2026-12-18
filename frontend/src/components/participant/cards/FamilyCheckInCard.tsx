@@ -71,6 +71,7 @@ export function FamilyCheckInCard() {
   const data = query.data!;
   const arrivals = new Map(data.members.map((member) => [member.participantId, member]));
   const allIn = data.members.length > 0 && data.members.every((member) => member.checkedIn);
+  const allOut = data.members.length > 0 && data.members.every((member) => member.departedAt !== null);
   function toggle(id: string) {
     setOpened((current) => {
       const next = new Set(current);
@@ -86,9 +87,11 @@ export function FamilyCheckInCard() {
         {data.status === "AVAILABLE" && data.code ? (
           <>
             <QrCode value={data.code} label="가족 도착 QR" />
-            <p className="participant-gate__body">
-              {allIn ? "귀가할 때 접수처에 이 QR을 다시 보여 주세요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
-            </p>
+            {allOut ? null : (
+              <p className="participant-gate__body">
+                {allIn ? "귀가할 때 접수처에 이 QR을 다시 보여 주세요." : "도착하면 접수처에 이 QR을 보여 주세요."} 화면 밝기를 올리면 더 잘 읽혀요.
+              </p>
+            )}
           </>
         ) : (
           <p className="participant-checkin__notice">{data.status === "ENDED" ? "행사가 끝났어요." : "도착 QR을 보여 줄 수 없어요."}</p>
@@ -101,7 +104,9 @@ export function FamilyCheckInCard() {
               <li key={member.participantId} className="participant-family-checkin__row">
                 <div className="participant-family-checkin__line">
                   <span className="participant-family-checkin__name">{member.name}</span>
-                  {arrival?.checkedIn ? (
+                  {arrival?.departedAt ? (
+                    <span className="participant-family-checkin__arrived">귀가 확인됨 · {formatPublishedAt(arrival.departedAt)}</span>
+                  ) : arrival?.checkedIn ? (
                     <span className="participant-family-checkin__arrived">
                       도착 확인됨{arrival.checkedInAt ? ` · ${formatPublishedAt(arrival.checkedInAt)}` : ""}
                     </span>

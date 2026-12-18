@@ -26,12 +26,17 @@ public class ParticipantCheckInService {
   private final EventRepository events;
   private final CheckInRepository checkIns;
   private final CheckInCodes codes;
+  private final DepartureRepository departures;
 
   public ParticipantCheckInService(
-      EventRepository events, CheckInRepository checkIns, CheckInCodes codes) {
+      EventRepository events,
+      CheckInRepository checkIns,
+      CheckInCodes codes,
+      DepartureRepository departures) {
     this.events = events;
     this.checkIns = checkIns;
     this.codes = codes;
+    this.departures = departures;
   }
 
   @Transactional(readOnly = true)
@@ -47,14 +52,25 @@ public class ParticipantCheckInService {
     Optional<CheckIn> row = checkIns.findByParticipant(spaceId, eventId, participantId);
     boolean checkedIn = row.map(CheckIn::checkedIn).orElse(false);
     Instant checkedInAt = checkedIn ? row.get().checkedInAt() : null;
+    Instant departedAt = departedAt(departures, spaceId, eventId, participantId);
 
     String status = status(event.lifecycleStatus(), target.submitted());
     if (!ParticipantCheckIn.AVAILABLE.equals(status)) {
-      return new ParticipantCheckIn(status, null, checkedIn, checkedInAt);
+      return new ParticipantCheckIn(status, null, checkedIn, checkedInAt, departedAt);
     }
     String code =
         codes.issue(eventId, participantId).orElseThrow(ParticipantCheckInService::missing);
-    return new ParticipantCheckIn(status, code, checkedIn, checkedInAt);
+    return new ParticipantCheckIn(status, code, checkedIn, checkedInAt, departedAt);
+  }
+
+  /** The 귀가 time while the participant's departure row is {@code DEPARTED}, otherwise null. */
+  static Instant departedAt(
+      DepartureRepository departures, UUID spaceId, UUID eventId, UUID participantId) {
+    return departures
+        .findByParticipant(spaceId, eventId, participantId)
+        .filter(Departure::departed)
+        .map(Departure::departedAt)
+        .orElse(null);
   }
 
   private static String status(String lifecycle, boolean submitted) {

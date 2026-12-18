@@ -7,7 +7,7 @@ import { EmptyNote } from "./HomeCard";
 import { formatPublishedAt } from "../eventFormat";
 import { useParticipantFeed } from "./participantFeed";
 import { participantPath } from "./participantTabs";
-import { useParticipantRoomsQuery } from "./roomQuery";
+import { useFamilyRoomsQueries, useParticipantRoomsQuery } from "./roomQuery";
 import { NOT_LODGING_ASSIGNED, personLine, roomMeta, roomStateNote } from "./roomText";
 import "./RoomsScreen.css";
 import { BackLink } from "../BackLink";
@@ -24,8 +24,12 @@ export function RoomsScreen() {
   const query = useParticipantRoomsQuery(eventId);
   const family = useFamily();
   const data = query.data;
+  // 참가숙소-16: in a family the table comes from any child who has checked in, not only the session's own.
+  const members = useFamilyRoomsQueries(eventId);
+  const board = data?.rooms ? data : members.find((member) => member.data?.rooms)?.data;
+  const publishedAt = board?.publishedAt ?? data?.publishedAt ?? null;
   const { hash } = useLocation();
-  const ready = Boolean(data?.rooms);
+  const ready = Boolean(board?.rooms);
   useEffect(() => {
     if (hash === "#room-roster" && ready) document.getElementById("room-roster")?.scrollIntoView?.({ block: "start" });
   }, [hash, ready]);
@@ -48,8 +52,8 @@ export function RoomsScreen() {
         ) : (
           <MyRoomSection data={data} />
         )}
-        {data.rooms ? <RosterSection rooms={data.rooms} myRoomId={data.myRoom?.roomId ?? null} /> : null}
-        {data.publishedAt ? <p className="participant-room__updated">{publishedText(data.publishedAt)} 공개</p> : null}
+        {board?.rooms ? <RosterSection rooms={board.rooms} myRoomId={board.myRoom?.roomId ?? null} /> : null}
+        {publishedAt ? <p className="participant-room__updated">{publishedText(publishedAt)} 공개</p> : null}
       </>
     );
   }

@@ -277,10 +277,10 @@ public class RideService {
         new RideRepository.Values(
             name,
             point,
-            day(body.get("departureDay"), event, "departureDay"),
+            day(body.get("departureDay"), event, "departureDay", 0),
             time,
             arrivalPoint,
-            day(body.get("arrivalDay"), event, "arrivalDay"),
+            day(body.get("arrivalDay"), event, "arrivalDay", 1),
             arrivalTime,
             capacity,
             note);
@@ -331,9 +331,9 @@ public class RideService {
     int expectedVersion = requiredVersion(body.get("expectedVersion"));
     EventRow event = lockWritable(spaceId, eventId);
     Integer day =
-        body.has("departureDay") ? day(body.get("departureDay"), event, "departureDay") : null;
+        body.has("departureDay") ? day(body.get("departureDay"), event, "departureDay", 0) : null;
     Integer arrivalDay =
-        body.has("arrivalDay") ? day(body.get("arrivalDay"), event, "arrivalDay") : null;
+        body.has("arrivalDay") ? day(body.get("arrivalDay"), event, "arrivalDay", 1) : null;
 
     RideRow ride = target(spaceId, eventId, rideId);
     RideLane lane = ride.lane();
@@ -1242,14 +1242,19 @@ public class RideService {
     return value.isEmpty() ? null : value;
   }
 
-  private static Integer day(JsonNode node, EventRow event, String fieldName) {
+  /**
+   * An event day from 1. {@code after} more days are taken past the last one: a flight's arrival
+   * may be the day after the event ends (a night flight home, 차량-기타 12-17).
+   */
+  private static Integer day(JsonNode node, EventRow event, String fieldName, int after) {
     if (node == null || node.isNull()) {
       return null;
     }
     int max =
-        event.startDate() == null || event.endDate() == null
-            ? 31
-            : (int) ChronoUnit.DAYS.between(event.startDate(), event.endDate()) + 1;
+        (event.startDate() == null || event.endDate() == null
+                ? 31
+                : (int) ChronoUnit.DAYS.between(event.startDate(), event.endDate()) + 1)
+            + after;
     if (!node.isIntegralNumber()
         || !node.canConvertToInt()
         || node.asInt() < 1

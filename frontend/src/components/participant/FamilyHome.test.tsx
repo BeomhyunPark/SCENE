@@ -123,6 +123,50 @@ describe("a guardian's children together (DEC-130 §5)", () => {
     expect(within(lines).getByRole("button", { name: "김둘째 QR" })).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("turns a child's line to 귀가 확인됨 once the desk records the 귀가 (참가홈-기타)", async () => {
+    server.use(
+      http.get("/api/v1/participant/check-in/family", () =>
+        HttpResponse.json({
+          status: "AVAILABLE",
+          code: "SCENE-CF1.family",
+          members: [
+            { participantId: FIRST, checkedIn: true, checkedInAt: "2027-07-20T00:12:00Z", departedAt: "2027-07-20T09:30:00Z" },
+            { participantId: SECOND, checkedIn: true, checkedInAt: "2027-07-20T00:12:00Z", departedAt: "2027-07-20T09:30:00Z" },
+          ],
+        }),
+      ),
+      home(TWO),
+      ...personal([]),
+    );
+    openApp();
+    const lines = await screen.findByRole("list", { name: "아이별 도착" });
+    expect(await within(lines).findAllByText("귀가 확인됨 · 7월 20일 18:30")).toHaveLength(2);
+    expect(screen.queryByText(/귀가할 때 접수처에/)).not.toBeInTheDocument();
+  });
+
+  it("shows the full room table from a child who has checked in, not only the signed-in one (참가숙소-16)", async () => {
+    const board = [{ roomId: "room-1", name: "301호", locationNote: null, genderLabel: null, members: [{ name: "김둘째", cohort: null }] }];
+    server.use(
+      http.get("/api/v1/participant/rooms", ({ request }) =>
+        new URL(request.url).searchParams.get("participantId") === SECOND
+          ? HttpResponse.json({
+              status: "ASSIGNED",
+              publishedAt: "2027-07-20T00:00:00Z",
+              rosterScope: "ALL",
+              notLodging: false,
+              myRoom: { roomId: "room-1", name: "301호", locationNote: null, genderLabel: null, members: [{ name: "김둘째", cohort: null, gender: null, me: true }] },
+              rooms: board,
+            })
+          : HttpResponse.json({ status: "BEFORE_CHECK_IN", publishedAt: null, rosterScope: "ALL", notLodging: false, myRoom: null, rooms: null }),
+      ),
+      home(TWO),
+      ...personal([]).filter((handler) => !handler.info.path.toString().endsWith("/rooms")),
+    );
+    openApp(`/participate/${EVENT}/rooms`);
+    const roster = await screen.findByRole("region", { name: /전체 방 배정표/ });
+    expect(within(roster).getByText("김둘째")).toBeInTheDocument();
+  });
+
   it("falls back to each child's own QR when there is no family value", async () => {
     const seen: string[] = [];
     server.use(
