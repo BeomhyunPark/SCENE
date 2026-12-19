@@ -59,6 +59,24 @@ describe("팀 (#1273)", () => {
     expect(within(nav).queryByRole("link", { name: /참가자|조 편성|숙소/ })).not.toBeInTheDocument();
   });
 
+  it("offers team names to tap, but makes no team until the OWNER adds one", async () => {
+    await login({ userId: OWNER });
+    await setFeature(EVENT, "teams", true);
+    broadcastTeam();
+    openApp(`/events/${EVENT}/operators`);
+    fireEvent.click(await screen.findByRole("button", { name: "팀 추가" }, { timeout: 4000 }));
+    const add = await screen.findByRole("dialog", { name: "팀 추가" });
+    const names = within(add).getByRole("group", { name: "팀 이름 제안" });
+    expect(within(names).queryByRole("button", { name: "방송팀" })).not.toBeInTheDocument();
+    fireEvent.click(within(names).getByRole("button", { name: "찬양팀" }));
+    expect(within(add).getByLabelText("팀 이름")).toHaveValue("찬양팀");
+    fireEvent.change(within(add).getByLabelText("팀 이름"), { target: { value: "새가족팀" } });
+    fireEvent.click(within(add).getByRole("button", { name: "추가" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "팀 추가" })).not.toBeInTheDocument());
+    expect(await screen.findByText("새가족팀")).toBeInTheDocument();
+    expect(teamBoard(EVENT, OWNER).items.map((team) => team.name)).toEqual(["방송팀", "새가족팀"]);
+  });
+
   it("lets the OWNER add a team and invite a STAFF into it", async () => {
     await login({ userId: OWNER });
     await setFeature(EVENT, "teams", true);
@@ -67,6 +85,7 @@ describe("팀 (#1273)", () => {
     const add = await screen.findByRole("dialog", { name: "팀 추가" });
     fireEvent.change(within(add).getByLabelText("팀 이름"), { target: { value: "찬양팀" } });
     fireEvent.click(within(add).getByRole("button", { name: "추가" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "팀 추가" })).not.toBeInTheDocument());
     expect(await screen.findByText("찬양팀")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "멤버 추가" }));

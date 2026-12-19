@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import { enabledFeatures } from "../api/eventFeatures";
-import type { EventDetail } from "../api/events";
+import type { EventDetail, EventType } from "../api/events";
 import {
   createInvitation,
   listInvitations,
@@ -56,6 +56,8 @@ import { useEventOwner } from "./useEventOwner";
 import "./EventHome.css";
 import { RetryButton } from "./RetryButton";
 import { PlusIcon } from "./Icon";
+import { ChoiceChips } from "./ChoiceChips";
+import { teamSuggestions } from "./teamSuggestions";
 import { LastActive } from "./LastActive";
 import { useOperatorUpdatesValue } from "./useOperatorUpdates";
 
@@ -158,7 +160,7 @@ function OperatorsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
             />
           ) : null}
         </section>
-        {owner.isOwner && teamsOn ? <Teams eventId={eventId} teams={teamList} archived={archived} /> : null}
+        {owner.isOwner && teamsOn ? <Teams eventId={eventId} eventType={event.eventType} teams={teamList} archived={archived} /> : null}
         {owner.isOwner ? (
           <Invitations eventId={eventId} teams={teamList} archived={archived} issued={issued} onIssued={setIssued} />
         ) : null}
@@ -989,8 +991,21 @@ function MoveTeamDialog({
 
 type TeamEdit = { teamId: string | null; name: string };
 
-/** The event OWNER's teams (#1273): add, rename, and delete a team nobody is in. */
-function Teams({ eventId, teams, archived }: { eventId: string; teams: readonly Team[]; archived: boolean }) {
+/**
+ * The event OWNER's teams (#1273): add, rename, and delete a team nobody is in. No team is made for
+ * the OWNER; 팀 추가 only offers names to tap (teamSuggestions).
+ */
+function Teams({
+  eventId,
+  eventType,
+  teams,
+  archived,
+}: {
+  eventId: string;
+  eventType: EventType | null;
+  teams: readonly Team[];
+  archived: boolean;
+}) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<TeamEdit | null>(null);
   const [removing, setRemoving] = useState<Team | null>(null);
@@ -1032,6 +1047,11 @@ function Teams({ eventId, teams, archived }: { eventId: string; teams: readonly 
       refresh();
     },
   });
+
+  const suggestions = teamSuggestions(
+    eventType,
+    teams.map((team) => team.name),
+  );
 
   function open(next: TeamEdit) {
     setFieldError("");
@@ -1132,6 +1152,17 @@ function Teams({ eventId, teams, archived }: { eventId: string; teams: readonly 
               <p id="team-edit-name-error" className="event-home__error">
                 {fieldError}
               </p>
+            ) : null}
+            {editing.teamId === null && suggestions.length > 0 ? (
+              <ChoiceChips
+                aria-label="팀 이름 제안"
+                options={suggestions.map((name) => ({ value: name, label: name }))}
+                value={editing.name.trim()}
+                onChange={(name) => {
+                  setFieldError("");
+                  setEditing({ ...editing, name });
+                }}
+              />
             ) : null}
           </form>
         </ConfirmDialog>

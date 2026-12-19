@@ -588,6 +588,7 @@
 
 .event-home__invite .event-home__error,
 .event-home__invite .event-home__role-summary,
+.event-home__invite .scene-chips,
 .event-home__invite .scene-button {
   grid-column: 2;
   justify-self: start;
@@ -634,6 +635,7 @@
 
   .event-home__invite .event-home__error,
   .event-home__invite .event-home__role-summary,
+  .event-home__invite .scene-chips,
   .event-home__invite .scene-button {
     grid-column: 1;
   }
