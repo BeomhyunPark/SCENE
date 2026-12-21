@@ -20,6 +20,7 @@ import { birthDateProblem, lockWait } from "./apply/signInRules";
 import { KakaoButton } from "./KakaoButton";
 import { toAnswerItems } from "./apply/answerModel";
 import { useAnswerDraft } from "./apply/useAnswerDraft";
+import { carryFrom, carryInto, type CarriedAnswer } from "./apply/carryOver";
 import { RetryButton } from "./RetryButton";
 import { formatPeriodTime, zoneOfOffset } from "./registrationPeriod";
 import { DEFAULT_TIME_ZONE } from "./eventTimeZone";
@@ -37,10 +38,10 @@ export function PublicApply() {
   // Came through the short address (#555): show that one after submit, not the long one. The trip to
   // Kakao drops the page state, so the code also waits in this tab's session storage.
   const entryCode = rememberedEntry(eventId, routeState?.entryCode ?? null);
-  // DEC-130 "한 명 더 신청하기": the next person with the same contact (phone filled in).
+  // DEC-130 "한 명 더 신청하기": the next person with the same family answers filled in (#1298).
   const [again, setAgain] = useState<Again | null>(routeState?.again ?? null);
   const [round, setRound] = useState(0);
-  const [lastPhone, setLastPhone] = useState("");
+  const [lastCarried, setLastCarried] = useState<CarriedAnswer[]>([]);
   // DEC-121 §2: back from Kakao the server sends `?kakao=1`; otherwise the person picks first.
   const [search] = useSearchParams();
   const [mode, setMode] = useState<ApplyMode>(search.get("kakao") === "1" ? "kakao" : again ? "birth" : "choose");
@@ -72,7 +73,7 @@ export function PublicApply() {
         submitted={submitted}
         kakao={mode === "kakao"}
         onAnother={() => {
-          setAgain({ phone: lastPhone });
+          setAgain({ carried: lastCarried });
           setSubmitted(null);
           setRound((value) => value + 1);
         }}
@@ -91,9 +92,9 @@ export function PublicApply() {
       event={form.data.event}
       fields={fields}
       kakao={mode === "kakao"}
-      phone={again?.phone ?? ""}
-      onSubmitted={(result, phone) => {
-        setLastPhone(phone);
+      carried={again?.carried ?? []}
+      onSubmitted={(result, carried) => {
+        setLastCarried(carried);
         setSubmitted(result);
       }}
     />
@@ -102,8 +103,8 @@ export function PublicApply() {
 
 type ApplyMode = "choose" | "kakao" | "birth";
 
-/** The contact the next person is applied for with (DEC-130). */
-export type Again = { phone: string };
+/** The family answers the next person is applied for with (DEC-130, #1298). */
+export type Again = { carried: CarriedAnswer[] };
 
 /**
  * Kakao first (DEC-121 §2): one Kakao button, then small "카카오 없이 신청하기" and the link for people
@@ -159,7 +160,7 @@ function ApplyForm({
   event,
   fields,
   kakao,
-  phone,
+  carried,
   onSubmitted,
 }: {
   eventId: string;
@@ -167,12 +168,11 @@ function ApplyForm({
   event: PublicFormEvent | null;
   fields: FormField[];
   kakao: boolean;
-  /** The phone of the person applied for just before, filled in for the next one. */
-  phone: string;
-  onSubmitted: (submitted: SubmittedApplication, phone: string) => void;
+  /** The family answers of the person applied for just before, filled in for the next one. */
+  carried: CarriedAnswer[];
+  onSubmitted: (submitted: SubmittedApplication, carried: CarriedAnswer[]) => void;
 }) {
-  const phoneField = fields.find((field) => field.systemKey === "PHONE");
-  const draft = useAnswerDraft(fields, phone && phoneField ? { [phoneField.fieldId]: { text: phone } } : {});
+  const draft = useAnswerDraft(fields, carryInto(fields, carried));
   const { values, shown, firstProblem, showAll, setShowAll } = draft;
   const [failure, setFailure] = useState<string | null>(null);
   // The Kakao check (60 minutes) ran out: the answers stay, the button goes back to Kakao.
@@ -183,7 +183,7 @@ function ApplyForm({
       submitApplication(eventId, formId, toAnswerItems(fields, values), kakao ? { kakao: true } : { birthDate }),
     onSuccess: (result) => {
       setFailure(null);
-      onSubmitted(result, phoneField ? (values[phoneField.fieldId]?.text ?? "") : "");
+      onSubmitted(result, carryFrom(fields, values));
     },
     onError: (error) => {
       if (kakao && isApiError(error, "AUTHENTICATION_REQUIRED")) {

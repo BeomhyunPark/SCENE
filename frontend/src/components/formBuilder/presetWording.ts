@@ -1,3 +1,4 @@
+import { eventKind } from "../../api/eventKinds";
 import type { EventType } from "../../api/events";
 
 /**
@@ -61,7 +62,5 @@ const NEUTRAL: PresetWording = {
 export const PRESET_WORDINGS = { RETREAT, CAMP, NEUTRAL } as const;
 
 export function presetWording(type: EventType | null | undefined): PresetWording {
-  if (type === null || type === undefined || type === "RETREAT") return RETREAT;
-  if (type === "CAMP") return CAMP;
-  return NEUTRAL;
+  return PRESET_WORDINGS[eventKind(type).place];
 }

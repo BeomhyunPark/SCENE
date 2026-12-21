@@ -1,3 +1,4 @@
+import { eventKind } from "../../api/eventKinds";
 import type { EventType } from "../../api/events";
 import type { DurationBucket } from "./types";
 
@@ -81,13 +82,7 @@ export const TASK_TEMPLATES: Record<EventType, TaskDraft[]> = {
   ],
 };
 
-const LODGING: Partial<Record<EventType, TaskDraft>> = {
-  RETREAT: draft("숙소 확정", 90, ["방 수·인원 확인", "예약 확정", "안내문 반영"]),
-  VISION_TRIP: draft("숙소 확정", 90, ["방 수·인원 확인", "예약 확정", "안내문 반영"]),
-  SHORT_TERM_MISSION: draft("숙소 확정", 90, ["방 수·인원 확인", "예약 확정", "안내문 반영"]),
-  BIBLE_SCHOOL: draft("숙소 확정", 90, ["방 수·인원 확인", "예약 확정", "안내문 반영"]),
-  CAMP: draft("숙소 확정", 90, ["방 수·인원 확인", "예약 확정", "안내문 반영"]),
-};
+const LODGING = draft("숙소 확정", 90, ["방 수·인원 확인", "예약 확정", "안내문 반영"]);
 
 /**
  * A place for a stay is booked far ahead, often months to a year (user 2026-12-14): half a year
@@ -95,10 +90,14 @@ const LODGING: Partial<Record<EventType, TaskDraft>> = {
  */
 const OVERNIGHT_PLACE_DAYS = 180;
 
-/** The spine plus the type's own tasks (and lodging when it stays overnight), earliest first. */
+/**
+ * The spine plus the type's own tasks, earliest first. Two days or more follow the kind's `stay`
+ * (#1297): 성경학교 goes home each day, so it gets no 숙소 task and no early booking.
+ */
 export function draftsFor(eventType: EventType | null, bucket: DurationBucket): TaskDraft[] {
-  const overnight = bucket === "TWO_TO_THREE_DAYS" || bucket === "FOUR_PLUS_DAYS";
-  const lodging = eventType && overnight ? LODGING[eventType] : undefined;
+  const stay = eventKind(eventType).stay;
+  const overnight = (bucket === "TWO_TO_THREE_DAYS" || bucket === "FOUR_PLUS_DAYS") && stay !== "DAY";
+  const lodging = overnight && stay === "LODGING" ? LODGING : undefined;
   const own = eventType ? TASK_TEMPLATES[eventType] : [];
   const spine = COMMON_TASKS.map((item) =>
     overnight && item.title === "장소 확정" ? { ...item, daysBefore: OVERNIGHT_PLACE_DAYS } : item,

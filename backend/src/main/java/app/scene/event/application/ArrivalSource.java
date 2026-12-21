@@ -54,8 +54,16 @@ class ArrivalSource {
     this.json = json;
   }
 
-  /** One submitted participant. {@code attended} is null when unknown or without slots. */
-  record Person(UUID participantId, List<String> attended, boolean arrived, Instant departedAt) {}
+  /**
+   * One submitted participant. {@code attended} is null when unknown or without slots. {@code
+   * allergy} is the 알레르기 answer ({@link AllergyAnswers}), null when there is none.
+   */
+  record Person(
+      UUID participantId,
+      List<String> attended,
+      boolean arrived,
+      Instant departedAt,
+      String allergy) {}
 
   /** {@code scheduled} is the {@code HH:mm} start time by slot id from the working schedule. */
   record Loaded(
@@ -73,8 +81,9 @@ class ArrivalSource {
     List<ApplicationTableState> states =
         tables.findStates(EventApplicationKey.of(spaceId, eventId, since));
     List<MealSlots.Day> days = attended.days();
+    List<UUID> allergyFields = AllergyAnswers.fieldIds(fields);
     Map<UUID, Map<UUID, JsonNode>> answers = new HashMap<>();
-    if (!days.isEmpty()) {
+    if (!days.isEmpty() || !allergyFields.isEmpty()) {
       for (ExportAnswerRow answer : applications.listSubmittedAnswers(spaceId, eventId)) {
         answers
             .computeIfAbsent(answer.applicationId(), id -> new HashMap<>())
@@ -85,14 +94,14 @@ class ArrivalSource {
     Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId, since);
     List<Person> people = new ArrayList<>();
     for (ApplicationTableState state : states) {
+      Map<UUID, JsonNode> own = answers.getOrDefault(state.applicationId(), Map.of());
       people.add(
           new Person(
               state.participantId(),
-              attended.of(answers.getOrDefault(state.applicationId(), Map.of())),
+              attended.of(own),
               state.checkedInAt() != null,
-              state.checkedInAt() == null
-                  ? null
-                  : departedAt(departed.get(state.participantId()))));
+              state.checkedInAt() == null ? null : departedAt(departed.get(state.participantId())),
+              AllergyAnswers.of(own, allergyFields)));
     }
     Map<String, String> scheduled =
         days.isEmpty() ? Map.of() : slotTimes.startTimes(spaceId, eventId);

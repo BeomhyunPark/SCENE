@@ -1,6 +1,7 @@
 import type { CheckInSummary, RosterArrival, RosterItem } from "../api/checkIns";
-import type { EventDetail, EventType } from "../api/events";
 import { enabledFeatures } from "../api/eventFeatures";
+import { eventKind } from "../api/eventKinds";
+import type { EventDetail, EventType } from "../api/events";
 
 /**
  * 현장 운영 says one of three words for a person (user decision 2026-11-26, DEC-089 Follow-up 현장 운영):
@@ -18,7 +19,7 @@ export type DeskMode = "arrival" | "departure";
  * guardian picks a child up. The server takes the value on any event (DEC-003); only the screen asks by type.
  */
 export function asksPickup(type: EventType | null | undefined): boolean {
-  return type === "BIBLE_SCHOOL" || type === "CAMP";
+  return eventKind(type).pickup;
 }
 
 /**
