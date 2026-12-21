@@ -180,6 +180,23 @@ public record FieldDefinition(
         presetKey == null ? null : Boolean.TRUE);
   }
 
+  public FieldDefinition withShowWhen(JsonNode next) {
+    return new FieldDefinition(
+        fieldId,
+        kind,
+        systemKey,
+        label,
+        position,
+        answerType,
+        required,
+        description,
+        config,
+        next,
+        hidden,
+        presetKey,
+        presetState);
+  }
+
   public FieldDefinition withPosition(int next) {
     return new FieldDefinition(
         fieldId,

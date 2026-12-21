@@ -31,7 +31,8 @@ public record FormSetup(
     boolean publicTransit,
     boolean support,
     boolean partialByTime,
-    boolean noLodging) {
+    boolean noLodging,
+    boolean roles) {
 
   /** Events longer than this cannot use the setup. Meals fit in one question's 50 options. */
   public static final int DAYS_MAX = 10;
@@ -51,6 +52,44 @@ public record FormSetup(
     schedule = List.copyOf(schedule);
     middleGroups = List.copyOf(middleGroups);
     cells = List.copyOf(cells);
+  }
+
+  /** A setup without the {@code roles} switch (#1303): nobody is asked 구분. */
+  public FormSetup(
+      boolean gender,
+      boolean middleGroup,
+      boolean cell,
+      List<String> middleGroups,
+      List<String> cells,
+      boolean partial,
+      boolean worshipOnly,
+      Mode mode,
+      List<Day> schedule,
+      boolean groupBus,
+      boolean worshipShuttle,
+      boolean car,
+      boolean publicTransit,
+      boolean support,
+      boolean partialByTime,
+      boolean noLodging) {
+    this(
+        gender,
+        middleGroup,
+        cell,
+        middleGroups,
+        cells,
+        partial,
+        worshipOnly,
+        mode,
+        schedule,
+        groupBus,
+        worshipShuttle,
+        car,
+        publicTransit,
+        support,
+        partialByTime,
+        noLodging,
+        false);
   }
 
   /**
@@ -169,10 +208,16 @@ public record FormSetup(
    * schedule} must list exactly {@code days} entries. {@code generatedFor} from an earlier response
    * is accepted and ignored. {@code attendance.mode} may be missing; then {@code fallback} is used
    * (the stored mode, or RANGE for a form without a setup). {@code transport.partialByTime} may be
-   * missing too; then {@code fallbackByTime} is used (the stored value, or false).
+   * missing too; then {@code fallbackByTime} is used (the stored value, or false). {@code roles}
+   * (#1303) may be missing; then {@code fallbackRoles} is used (the stored value, or false).
    */
   public static FormSetup parse(
-      JsonNode body, int days, Mode fallback, boolean fallbackByTime, boolean fallbackNoLodging) {
+      JsonNode body,
+      int days,
+      Mode fallback,
+      boolean fallbackByTime,
+      boolean fallbackNoLodging,
+      boolean fallbackRoles) {
     if (body == null || !body.isObject()) {
       throw FieldRules.invalid("setup");
     }
@@ -188,6 +233,7 @@ public record FormSetup(
         "attendance",
         "schedule",
         "transport",
+        "roles",
         "generatedFor");
     JsonNode attendance = object(body.get("attendance"), "attendance");
     only(attendance, "attendance", "partial", "worshipOnly", "mode", "noLodging");
@@ -248,7 +294,17 @@ public record FormSetup(
             : fallbackByTime,
         attendance.has("noLodging")
             ? flag(attendance, "noLodging", "attendance")
-            : fallbackNoLodging);
+            : fallbackNoLodging,
+        body.has("roles") ? flag(body, "roles", "roles") : fallbackRoles);
+  }
+
+  /**
+   * {@code roles} of a stored setup (#1303). A setup saved before the key existed is false, so no
+   * 구분 question appears on its own.
+   */
+  public static boolean roles(JsonNode setup) {
+    JsonNode node = setup == null ? null : setup.path("roles");
+    return node != null && node.isBoolean() && node.booleanValue();
   }
 
   /**
@@ -275,6 +331,7 @@ public record FormSetup(
     out.put("gender", gender);
     out.put("middleGroup", middleGroup);
     out.put("cell", cell);
+    out.put("roles", roles);
     ArrayNode middleGroupList = out.putArray("middleGroups");
     middleGroups.forEach(middleGroupList::add);
     ArrayNode cellList = out.putArray("cells");
