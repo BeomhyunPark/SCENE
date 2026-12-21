@@ -8,16 +8,12 @@
  */
 :root {
   --glass-backdrop: blur(18px) saturate(160%);
-  /* 창·서랍처럼 크고 안에서 굴리는 면 (조장 정하기). */
-  --glass-backdrop-large: blur(18px) saturate(160%);
   --glass-alpha: 78%;
 }
 
 @media (hover: hover) and (pointer: fine) {
   :root[data-glass="refract"] {
     --glass-backdrop: url(#scene-glass) saturate(170%) brightness(1.05);
-    /* 큰 면은 색 나눔 없는 굴절: 변위 세 번은 프레임마다 CPU로 다시 그려 버벅인다. */
-    --glass-backdrop-large: url(#scene-glass-large) saturate(170%) brightness(1.05);
     --glass-alpha: 74%;
   }
 }
@@ -32,7 +28,6 @@
   :root,
   :root[data-glass="refract"] {
     --glass-backdrop: none;
-    --glass-backdrop-large: none;
     --glass-alpha: 100%;
   }
 }
@@ -80,9 +75,15 @@
   backdrop-filter: var(--glass-backdrop);
 }
 
+/*
+ * 창·서랍처럼 큰 면은 뒤를 휘거나 흐리지 않고 불투명한 유리 색만 쓴다. 뒤 화면은 이미 76% 어둡게 가라앉아
+ * 굴절이 거의 보이지 않는데, 안에서 글자를 치거나 날짜를 바꿀 때마다 큰 면 전체를 다시 계산해 버벅였다(#1316).
+ * 테두리 빛과 그림자는 그대로 둔다.
+ */
 [data-theme="dark"] :is(.confirm-dialog__panel, .operation-drawer__panel, .operator-drawer__panel) {
-  -webkit-backdrop-filter: var(--glass-backdrop-large);
-  backdrop-filter: var(--glass-backdrop-large);
+  --glass-fill: #13252b;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /*

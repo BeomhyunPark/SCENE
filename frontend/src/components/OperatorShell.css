@@ -687,10 +687,18 @@ a.operator-shell__item {
   background: var(--color-bg-canvas);
 }
 
+/* 빛은 화면에 고정된 한 장으로 둔다. background-attachment: fixed는 굴릴 때마다 화면 전체를 다시 그린다. */
 [data-theme="dark"] .operator-shell {
+  isolation: isolate;
+}
+
+[data-theme="dark"] .operator-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
     radial-gradient(900px 520px at 88% -8%, color-mix(in srgb, var(--color-accent) 10%, transparent), transparent 70%),
-    radial-gradient(700px 480px at 30% 110%, color-mix(in srgb, var(--color-accent) 5%, transparent), transparent 70%),
-    var(--color-bg-canvas);
-  background-attachment: fixed;
+    radial-gradient(700px 480px at 30% 110%, color-mix(in srgb, var(--color-accent) 5%, transparent), transparent 70%);
 }
