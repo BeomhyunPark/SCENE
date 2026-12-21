@@ -8,6 +8,8 @@
  */
 :root {
   --glass-backdrop: blur(18px) saturate(160%);
+  /* 창·서랍처럼 크고 안에서 굴리는 면: 굴절 필터는 프레임마다 CPU로 다시 그려 버벅인다(조장 정하기). 블러만 쓴다. */
+  --glass-backdrop-large: blur(18px) saturate(160%);
   --glass-alpha: 78%;
 }
 
@@ -28,6 +30,7 @@
   :root,
   :root[data-glass="refract"] {
     --glass-backdrop: none;
+    --glass-backdrop-large: none;
     --glass-alpha: 100%;
   }
 }
@@ -75,20 +78,24 @@
   backdrop-filter: var(--glass-backdrop);
 }
 
-/* 창 뒤 화면은 어둡게 가라앉고 살짝 흐려져, 창이 한 층 위로 뜬다. */
+[data-theme="dark"] :is(.confirm-dialog__panel, .operation-drawer__panel, .operator-drawer__panel) {
+  -webkit-backdrop-filter: var(--glass-backdrop-large);
+  backdrop-filter: var(--glass-backdrop-large);
+}
+
+/*
+ * 창 뒤 화면은 어둡게 가라앉아 창이 한 층 위로 뜬다. 화면 전체를 흐리면 창 안에서 굴리거나 누를 때마다
+ * 뒤 화면(편성판처럼 큰 화면)을 다시 흐려 버벅이므로, 흐림 없이 조금 더 어둡게만 한다.
+ */
 [data-theme="dark"] .confirm-dialog,
 [data-theme="dark"] .operator-drawer__backdrop {
-  background: rgb(1 6 8 / 55%);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgb(1 6 8 / 76%);
 }
 
 @media (prefers-reduced-transparency: reduce) {
   [data-theme="dark"] .confirm-dialog,
   [data-theme="dark"] .operator-drawer__backdrop {
     background: rgb(1 6 8 / 80%);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }
 
