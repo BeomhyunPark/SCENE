@@ -701,19 +701,25 @@ describe("event registration setup", () => {
     });
     renderSetup(school.eventId);
     fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
+    // #1297: 성경학교 starts without 부분 참석, and without 숙박·이동 while 숙소·차량 are off.
+    const partial = await screen.findByRole("checkbox", { name: /부분 참석 받기/ });
+    expect(partial).not.toBeChecked();
+    expect(screen.queryByText("통근자 숙박 제외 받기")).not.toBeInTheDocument();
+    expect(screen.queryByText("운영하는 이동 수단")).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "1일차 점심" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "1일차 저녁" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "1일차 집회" })).not.toBeChecked();
+    fireEvent.click(partial);
     const sample = within(await screen.findByLabelText("참가자에게 보이는 모습"));
     expect(sample.getByText("언제부터 참석하나요?")).toBeInTheDocument();
     expect(sample.getByText("언제까지 참석하나요?")).toBeInTheDocument();
-    expect(screen.getByText(/'숙박하지 않아요' 체크를 보여요/)).toBeInTheDocument();
     expect(screen.queryByText(/수련회장/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "질문 만들기" }));
 
     const list = await questionList();
     expect(await list.findByText("언제부터 참석하나요?")).toBeInTheDocument();
-    expect(list.getByText("갈 때 어떻게 가세요?")).toBeInTheDocument();
-    const preview = within(screen.getByRole("region", { name: "참가자 화면 미리보기" }));
-    fireEvent.click(preview.getByRole("radio", { name: "전체 참석" }));
-    expect(await preview.findByRole("checkbox", { name: "숙박하지 않아요" })).toBeInTheDocument();
+    expect(list.queryByText("갈 때 어떻게 가세요?")).not.toBeInTheDocument();
+    expect(list.queryByText("숙박")).not.toBeInTheDocument();
     expect(screen.queryByText(/수련회장/)).not.toBeInTheDocument();
     cleanup();
 

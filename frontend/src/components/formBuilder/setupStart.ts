@@ -1,0 +1,72 @@
+import type { EventFeature } from "../../api/eventFeatures";
+import { eventKind } from "../../api/eventKinds";
+import type { EventType } from "../../api/events";
+import type { FormSetup } from "../../api/forms";
+import { fitSchedule } from "./fitSchedule";
+
+/** What the card needs to know about the event to start a setup and to pick its sections (#1297). */
+export type SetupScope = { eventType: EventType | null; features: ReadonlySet<EventFeature> };
+
+/** The kind asks who is not sleeping there: always, or only while 숙소 is on. */
+export function asksLodging({ eventType, features }: SetupScope): boolean {
+  return eventKind(eventType).form.lodging === "ALWAYS" || features.has("rooms");
+}
+
+/** The kind asks how people travel: always, only while 차량 is on, or never. */
+export function asksTransport({ eventType, features }: SetupScope): boolean {
+  const transport = eventKind(eventType).form.transport;
+  return transport === "ALWAYS" || (transport !== "NEVER" && features.has("rides"));
+}
+
+export function anyTransport(transport: FormSetup["transport"]): boolean {
+  return transport.groupBus || transport.worshipShuttle || transport.car || transport.publicTransit || transport.support;
+}
+
+/**
+ * The saved setup fitted to the event's days, or the starting point of the event's kind (#1297):
+ * a setup the operator saved is never changed by the kind.
+ */
+export function initialSetup(saved: FormSetup | null, days: number, scope: SetupScope): FormSetup {
+  const start = eventKind(scope.eventType).form;
+  const schedule = fitSchedule(saved?.schedule, days, start.days);
+  // A setup saved before the middle group and cell lists existed has none: free answers stay.
+  // A setup saved before DEC-074 has no mode: it keeps asking slot by slot.
+  if (saved) {
+    // A setup saved before #324 has no partialByTime: it keeps showing vehicles as before.
+    const attendance = {
+      ...saved.attendance,
+      mode: saved.attendance.mode ?? "SLOTS",
+      // A setup saved before the commuter switch has none: keep it off there.
+      noLodging: saved.attendance.noLodging ?? false,
+    };
+    const transport = { ...saved.transport, partialByTime: saved.transport.partialByTime ?? false };
+    return {
+      ...saved,
+      middleGroups: saved.middleGroups ?? [],
+      cells: saved.cells ?? [],
+      attendance,
+      schedule,
+      transport,
+    };
+  }
+  const travels = asksTransport(scope);
+  // Children come with a parent: only the event's own bus is worth asking.
+  const own = travels && start.transport !== "BUS_WITH_RIDES";
+  return {
+    gender: start.gender,
+    middleGroup: false,
+    cell: false,
+    middleGroups: [],
+    cells: [],
+    attendance: { partial: start.partial, worshipOnly: false, mode: "RANGE", noLodging: asksLodging(scope) },
+    schedule,
+    transport: {
+      groupBus: travels,
+      worshipShuttle: false,
+      car: own,
+      publicTransit: own,
+      support: false,
+      partialByTime: own,
+    },
+  };
+}

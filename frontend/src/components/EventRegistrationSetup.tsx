@@ -42,6 +42,7 @@ import { FormPreview } from "./formBuilder/FormPreview";
 import { QuestionEditor } from "./formBuilder/QuestionEditor";
 import { SetupCard } from "./formBuilder/SetupCard";
 import { WordingEditor } from "./formBuilder/WordingEditor";
+import { enabledFeatures } from "../api/eventFeatures";
 import { bundlesFor, missingQuestions, type QuestionBundle } from "./formBuilder/questionBundles";
 import { groupFields, type QuestionGroupKey } from "./formBuilder/questionGroups";
 import {
@@ -786,6 +787,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   startDate={event.startDate}
                   endDate={event.endDate}
                   eventType={event.eventType}
+                  features={enabledFeatures(event)}
                   saved={form.data.setup}
                   cohortOn={cohort ? !cohort.hidden : false}
                   locked={locked}

@@ -1,0 +1,153 @@
+import type { EventFeature } from "./eventFeatures";
+import type { EventType } from "./events";
+
+/**
+ * What the kind of event picked at creation suggests and starts with (#1296, #1297). Every table that
+ * reads the event type takes its answer from here: 기능 추천, the form setup's first values, the
+ * generated questions' wording, 질문 묶음, 팀 이름 제안, 데려간 사람, and the 숙소 task.
+ *
+ * A kind only proposes (DEC-003). Once the operator saves a form setup, turns a feature on or names a
+ * team, the event's stored value wins and nothing here is read for it again. The server never
+ * branches on the type, so this table lives on the screen alone.
+ *
+ * 수련회 keeps every value it had before this file. An event made before the type was asked (`null`)
+ * is `LEGACY`: the 수련회 form and wording, with nothing suggested.
+ */
+export type BundleKey = "GUARDIAN" | "CHILD" | "OVERSEAS";
+
+/** Which place the generated questions name (DEC-128). */
+export type PlaceWording = "RETREAT" | "CAMP" | "NEUTRAL";
+
+/**
+ * The day table a new form setup starts with. `STAY`: arrive for dinner and 집회, full days between,
+ * leave after lunch. `DAYTIME`: lunch each day. `FULL`: three meals each day.
+ */
+export type DayShape = "STAY" | "DAYTIME" | "FULL";
+
+export type FormStart = {
+  gender: boolean;
+  partial: boolean;
+  /** `ALWAYS` asks 숙박 제외 from the start; `WITH_ROOMS` only while 숙소 is on. */
+  lodging: "ALWAYS" | "WITH_ROOMS";
+  /**
+   * `ALWAYS` asks how people travel from the start; `WITH_RIDES` only while 차량 is on. `BUS_WITH_RIDES`
+   * is for children (user 2026-12-21: a parent brings them and takes them home, so 자차·카풀·대중교통
+   * mean nothing): while 차량 is on it starts with 단체 이동 차량 alone. `NEVER`: not asked.
+   */
+  transport: "ALWAYS" | "WITH_RIDES" | "BUS_WITH_RIDES" | "NEVER";
+  days: DayShape;
+};
+
+export type EventKind = {
+  /** Features worth suggesting in 기능 더하기 (#1007, #1209). 숙소 is dropped for a one-day event. */
+  features: readonly EventFeature[];
+  form: FormStart;
+  place: PlaceWording;
+  /** 질문 묶음 shown first for this kind (DEC-129). */
+  bundles: readonly BundleKey[];
+  /** Names offered in 팀 추가 (#1273). */
+  teams: readonly string[];
+  /** The 귀가 desk asks 데려간 사람 (DEC-133). */
+  pickup: boolean;
+  /**
+   * What two days or more mean for the suggested tasks. `LODGING`: people sleep there, so 숙소 확정 is
+   * suggested and the place is booked half a year ahead. `PLACE`: the place is booked early, with no
+   * 숙소 task. `DAY`: people go home each day, so neither.
+   */
+  stay: "LODGING" | "PLACE" | "DAY";
+};
+
+const COMMON_TEAMS = ["찬양팀", "방송팀", "진행팀", "식사팀", "차량팀", "기도팀"];
+const TRIP_TEAMS = ["사역팀", "공연팀", "미디어팀", "기도팀", "회계팀", "의료팀"];
+
+const RETREAT_FORM: FormStart = { gender: true, partial: true, lodging: "ALWAYS", transport: "ALWAYS", days: "STAY" };
+
+const KINDS: Record<EventType, EventKind> = {
+  RETREAT: {
+    features: ["groups", "rooms", "meals", "checkin", "fees"],
+    form: RETREAT_FORM,
+    place: "RETREAT",
+    bundles: [],
+    teams: COMMON_TEAMS,
+    pickup: false,
+    stay: "LODGING",
+  },
+  CAMP: {
+    features: ["groups", "rooms", "meals", "checkin", "fees"],
+    form: { gender: true, partial: true, lodging: "WITH_ROOMS", transport: "BUS_WITH_RIDES", days: "STAY" },
+    place: "CAMP",
+    bundles: ["GUARDIAN", "CHILD"],
+    teams: ["진행팀", "찬양팀", "방송팀", "식사팀", "안전팀", "차량팀"],
+    pickup: true,
+    stay: "LODGING",
+  },
+  BIBLE_SCHOOL: {
+    features: ["groups", "meals", "checkin"],
+    form: { gender: true, partial: false, lodging: "WITH_ROOMS", transport: "NEVER", days: "DAYTIME" },
+    place: "NEUTRAL",
+    bundles: ["GUARDIAN", "CHILD"],
+    teams: ["교사팀", "찬양팀", "간식팀", "안전팀", "진행팀", "차량팀"],
+    pickup: true,
+    stay: "DAY",
+  },
+  VISION_TRIP: {
+    features: ["groups", "rooms", "rides", "wrapup", "fees"],
+    form: { gender: true, partial: false, lodging: "WITH_ROOMS", transport: "NEVER", days: "FULL" },
+    place: "NEUTRAL",
+    bundles: ["OVERSEAS"],
+    teams: TRIP_TEAMS,
+    pickup: false,
+    stay: "LODGING",
+  },
+  SHORT_TERM_MISSION: {
+    features: ["groups", "rooms", "wrapup", "fees"],
+    form: { gender: true, partial: false, lodging: "WITH_ROOMS", transport: "NEVER", days: "FULL" },
+    place: "NEUTRAL",
+    bundles: ["OVERSEAS"],
+    teams: TRIP_TEAMS,
+    pickup: false,
+    stay: "LODGING",
+  },
+  OUTREACH: {
+    features: ["groups", "rides", "checkin"],
+    form: { gender: true, partial: true, lodging: "WITH_ROOMS", transport: "WITH_RIDES", days: "DAYTIME" },
+    place: "NEUTRAL",
+    bundles: [],
+    teams: ["전도팀", "찬양팀", "안내팀", "미디어팀", "기도팀", "간식팀"],
+    pickup: false,
+    stay: "PLACE",
+  },
+  WORKSHOP: {
+    features: ["checkin", "wrapup", "fees"],
+    form: { gender: false, partial: true, lodging: "WITH_ROOMS", transport: "NEVER", days: "DAYTIME" },
+    place: "NEUTRAL",
+    bundles: [],
+    teams: ["진행팀", "접수팀", "안내팀", "방송팀", "식사팀", "기도팀"],
+    pickup: false,
+    stay: "PLACE",
+  },
+  OTHER: {
+    features: [],
+    form: { gender: false, partial: false, lodging: "WITH_ROOMS", transport: "WITH_RIDES", days: "DAYTIME" },
+    place: "NEUTRAL",
+    bundles: [],
+    teams: COMMON_TEAMS,
+    pickup: false,
+    stay: "PLACE",
+  },
+};
+
+/** An event made before the type was asked: what it always had, and no suggestion. */
+const LEGACY: EventKind = {
+  features: [],
+  form: RETREAT_FORM,
+  place: "RETREAT",
+  bundles: [],
+  teams: COMMON_TEAMS,
+  pickup: false,
+  stay: "PLACE",
+};
+
+export function eventKind(type: EventType | null | undefined): EventKind {
+  return type ? KINDS[type] : LEGACY;
+}
