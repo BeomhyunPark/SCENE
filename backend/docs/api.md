@@ -3262,6 +3262,7 @@ CSRF가 필요하다.
 - `cohort`는 `SUBMITTED` 신청의 SYSTEM `COHORT` 답 `value.text`다. 없거나 꺼져 있으면 `null`이다.
 - `phoneLast4`는 `CHECKIN_WRITE`가 있을 때만 값이 있고, 없으면 `null`이다. `CONTACT_VIEW`는 남기지 않는다. 전체 전화는 이 응답에 없다.
 - `checkIn`은 한 번도 체크인하지 않았으면 `null`이다.
+- `allergy`(더하기만)는 그 사람의 알레르기 답이다(한 줄, 100자까지). 식수 현황 `allergy`와 같은 규칙으로 찾고, 답이 없거나 "없음" 같은 답이면 `null`이다. 건강 정보라서 `phoneLast4`처럼 `CHECKIN_WRITE`가 있을 때만 값이 있다.
 - `arrival`(E4, 더하기만)은 `{ "status": "OVERDUE", "slot": { "slotId": "opt_d1_dinner", "day": 1, "dayLabel": "1월 22일 (금)", "label": "저녁" } }`이다. 신청서에 칸이 없으면 `null`이다. `slot`은 그 상태의 도착 예정 칸이고, 모르거나 참석 칸이 없으면 `null`이다.
 - `arrival` 쿼리가 있으면 그 상태인 사람만 주고, `page`·`totalItems`는 거른 뒤의 수다. `q`·`checkedIn`과 함께 쓸 수 있다.
 
@@ -5354,6 +5355,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
   "nextSlotId": "opt_d1_dinner",
   "submitted": 62,
   "checkedIn": 41,
+  "allergy": 3,
   "unknown": { "count": 2, "arrived": 1 },
   "days": [
     {
@@ -5376,6 +5378,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 - **시각:** `startTime`은 일정표 작업본에서 그 `slotId`를 가진 항목의 시작 시각이고(`timeFromSchedule: true`), 없으면 기본 시각(아침 `08:00`, 점심 `12:00`, 저녁 `18:00`, 집회 `19:30`)이다. 시각의 출처는 일정표 하나다(DEC-090 §3): 설정을 저장하면 칸마다 항목이 저절로 생기므로([식사·집회 칸](#식사집회-칸)) 보통 `timeFromSchedule: true`이고, 운영자가 일정표에서 저녁을 `18:30`으로 고치면 여기도 `18:30`이다. `false`(기본 시각)는 운영자가 그 칸의 항목을 지웠거나 연결을 끊었을 때다. 응답 모양은 같다. 행사 시간대(`timeZone`, 기본 Asia/Seoul, DEC-131) 기준이다. 칸은 시작 1시간 뒤에 `passed: true`가 된다. 지나지 않은 첫 칸(집회 포함)이 지금 칸이고, `nextSlotId`는 지금 칸이거나 그 뒤인 첫 식사 칸이다. 모두 지났으면 `null`이다. `asOf`는 서버가 계산한 시각이다.
 - **칸의 숫자:** 그 칸에 참석하는 사람(`planned`)을 나눈다. 도착했으면 `arrived`. 안 왔고 그 칸의 도착 예정 칸(그 칸을 포함하는 연속 참석 칸 묶음의 첫 칸, `ArrivalSlots.dueSlot`)이 지금 칸이거나 그 뒤면 `coming`, 이미 지났으면 `missing`. `reflected` = `arrived` + `coming`(도착 반영 식수), `planned` = `arrived` + `coming` + `missing`이다.
 - **떠남 (#964, DEC-117 §7, 2026-12-10 사용자 결정).** 도착한 사람에게 [떠남](#떠남) 기록이 있으면, **떠남 기록 시각 이후에 시작하는 칸**(시작 시각 ≥ 떠남 시각, 시작 시각은 위와 같이 일정표 작업본 또는 기본 시각)에서 그 사람을 `arrived`에서 뺀다. `planned`는 그대로(신청 기준)라서 그 칸은 `planned` = `arrived` + `coming` + `missing` + (떠난 사람)이다. 떠난 사람 수는 따로 주지 않는다(화면에 새 숫자 없음). 떠남을 취소하면 다시 `arrived`에 든다. 체크인 명단의 도착 상태(`arrival`)는 바뀌지 않는다(떠난 사람은 `ARRIVED`).
+- **`allergy`**(더하기만): 알레르기 답이 있는 신청 수다. 라벨에 `알레르기`가 든, 켜 둔 글 질문(짧은 글·긴 글)의 답을 보고, 비었거나 "없음"·"해당 없음"·"X"·"-" 같은 답은 세지 않는다. 신청서에 그런 질문이 없으면 `0`이고, 설정이 없거나 식사 칸이 없어도 센다. 사람은 알려 주지 않고 수만 준다. 누구인지는 체크인 명단 `allergy`에 있다.
 - **`unknown`:** 참석 칸을 모르는 신청(답 없음·꺼진 질문·거꾸로 된 범위). 어느 칸에도 세지 않는다(신청 집계 `meals.unanswered`와 같은 수). `arrived`는 그중 도착한 수다.
 - 주방에 보낼 글을 복사하는 기능(DEC-089 §9)은 만들었다가 사용자 결정으로 뺐다(2026-11-25). 응답은 바뀌지 않았다.
 - 화면(2026-11-25부터)은 식사마다 `planned`(예정)·`arrived`(도착)와 `passed`(지난 식사에만 "식사 완료"), 그리고 `nextSlotId`·`label`·`startTime`만 쓴다. `coming`·`missing`·`reflected`·`timeFromSchedule`·`unknown`·`submitted`·`checkedIn`은 응답에 남아 있고 E4(`missing`과 "왔어야 함"이 같은 수)와 시험이 쓴다.
