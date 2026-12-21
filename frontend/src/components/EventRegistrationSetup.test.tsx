@@ -1074,8 +1074,10 @@ describe("신청 기간 (DEC-095, #574)", () => {
     expect(within(menu).getAllByRole("separator")).toHaveLength(1);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "보호자" }));
     const list = await questionList();
-    expect(await list.findByText("비상 연락처")).toBeInTheDocument();
+    // The guardian's phone is the form's own 전화, asked once (#1298).
+    expect(await list.findByText("보호자 전화")).toBeInTheDocument();
     expect(list.getByText("보호자 이름")).toBeInTheDocument();
+    expect(list.queryByText("비상 연락처")).not.toBeInTheDocument();
     expect(list.getByText("보호자 관계")).toBeInTheDocument();
     // They are ordinary questions: the operator can delete them from the editor.
     fireEvent.click(list.getByRole("button", { name: "보호자 이름 수정" }));
@@ -1085,13 +1087,13 @@ describe("신청 기간 (DEC-095, #574)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "질문 묶음 추가" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "질문 묶음 추가" }));
     expect(screen.getByRole("menuitem", { name: "보호자" })).toBeDisabled();
-    // 해외 shares 비상 연락처 with 보호자: only the passport questions are added.
     fireEvent.click(screen.getByRole("menuitem", { name: "해외" }));
     expect(await list.findByText("여권 만료일")).toBeInTheDocument();
     const detail = await getForm(school.eventId, created.formId);
     const labels = detail.fields.map((field) => field.label);
     expect(labels.filter((label) => label === "비상 연락처")).toHaveLength(1);
-    expect(labels.slice(3)).toEqual(["보호자 이름", "보호자 관계", "비상 연락처", "보호자로서 아이의 개인정보 수집·이용에 동의해요", "여권 영문 이름", "여권 만료일"]);
+    expect(labels[1]).toBe("보호자 전화");
+    expect(labels.slice(3)).toEqual(["보호자 이름", "보호자 관계", "보호자로서 아이의 개인정보 수집·이용에 동의해요", "여권 영문 이름", "여권 만료일", "비상 연락처"]);
     const phone = detail.fields.find((field) => field.label === "비상 연락처")!;
     expect(phone).toMatchObject({ kind: "CUSTOM", answerType: "SHORT_TEXT", required: true, config: { format: "PHONE" } });
   });
