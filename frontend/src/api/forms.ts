@@ -91,8 +91,52 @@ export type FormField = {
   presetActive: boolean | null;
 };
 
-/** One event day on the setup card: which meals and worship services it has. */
-export type SetupDay = { breakfast: boolean; lunch: boolean; dinner: boolean; worship: boolean };
+/**
+ * One event day on the setup card: which columns it has, by column key (#1320). The four usual keys
+ * are `breakfast`, `lunch`, `dinner` and `worship`; a column the operator added has a `c…` key.
+ */
+export type SetupDay = Record<string, boolean>;
+
+/**
+ * A column's kind (#1320). The four usual columns keep their own; one the operator adds is `MEAL`
+ * (counted in 식수) or `WORSHIP` (not counted).
+ */
+export type SetupColumnKind = "BREAKFAST" | "LUNCH" | "DINNER" | "WORSHIP" | "MEAL";
+
+/**
+ * One slot a day can have (#1320). `label` is null for the usual word (아침, 점심, 저녁, the event's
+ * word for 집회). `start` (`HH:mm`) is the time a new schedule item of the slot gets, and orders the
+ * columns.
+ */
+export type SetupColumn = { key: string; label: string | null; kind: SetupColumnKind; start: string };
+
+/** The columns every setup has unless the operator changes them. */
+export const DEFAULT_COLUMNS: readonly SetupColumn[] = [
+  { key: "breakfast", label: null, kind: "BREAKFAST", start: "08:00" },
+  { key: "lunch", label: null, kind: "LUNCH", start: "12:00" },
+  { key: "dinner", label: null, kind: "DINNER", start: "18:00" },
+  { key: "worship", label: null, kind: "WORSHIP", start: "19:30" },
+];
+
+const USUAL_WORDS: Record<string, string> = { breakfast: "아침", lunch: "점심", dinner: "저녁" };
+
+/** A setup's columns, in time order: the usual four when it has none of its own. */
+export function setupColumns(setup: Pick<FormSetup, "columns"> | null | undefined): readonly SetupColumn[] {
+  const columns = setup?.columns;
+  return columns && columns.length > 0 ? columns : DEFAULT_COLUMNS;
+}
+
+/** What the setup calls its two units of 소속 (#1320). */
+export function unitWords(setup: Pick<FormSetup, "middleGroupWord" | "cellWord"> | null | undefined): { middle: string; cell: string } {
+  return { middle: setup?.middleGroupWord?.trim() || "중그룹", cell: setup?.cellWord?.trim() || "셀" };
+}
+
+/** A column's word: its own label, or the usual word, the 집회 column saying `meeting`. */
+export function columnWord(column: SetupColumn, meeting: string): string {
+  if (column.label) return column.label;
+  if (column.key === "worship") return meeting;
+  return USUAL_WORDS[column.key] ?? column.key;
+}
 
 /**
  * How a partial attendee tells which slots they attend (DEC-074). `RANGE` asks only the arrival and
@@ -112,6 +156,11 @@ export type FormSetup = {
    */
   middleGroups: string[];
   cells: string[];
+  /** What the event calls its two units of 소속 (#1320). Missing or null is 중그룹 and 셀. */
+  middleGroupWord?: string | null;
+  cellWord?: string | null;
+  /** The day table's columns (#1320). Missing is the usual 아침·점심·저녁·집회. */
+  columns?: SetupColumn[];
   /** `mode` is always in a response. A setup saved before DEC-074 reads as `SLOTS`. */
   /**
    * `noLodging` (DEC-074 Follow-up 2026-11-17) asks commuters to check 숙박하지 않아요 (place by event type, DEC-128).
@@ -314,8 +363,12 @@ export function putSetup(eventId: string, formId: string, setup: FormSetup): Pro
     cell: setup.cell,
     middleGroups: setup.middleGroups,
     cells: setup.cells,
+    middleGroupWord: setup.middleGroupWord?.trim() || null,
+    cellWord: setup.cellWord?.trim() || null,
+    columns: setupColumns(setup),
     attendance: setup.attendance,
-    schedule: setup.schedule,
+    // Only the columns the setup has: a removed column's checks go with it.
+    schedule: setup.schedule.map((day) => Object.fromEntries(setupColumns(setup).map((column) => [column.key, day[column.key] === true]))),
     transport: setup.transport,
     // Sent only when the setup has it (#1303): leaving it out keeps the stored value.
     ...(setup.roles === undefined ? {} : { roles: setup.roles }),

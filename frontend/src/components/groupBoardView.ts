@@ -1,3 +1,4 @@
+import { unitWords, type FormSetup } from "../api/forms";
 import type { EventType } from "../api/events";
 import { plain, type Say } from "../api/eventWords";
 import type { Attendance, AttendanceSlot, BoardParticipant, Group, SlotMeal } from "../api/groups";
@@ -82,7 +83,8 @@ function matchValue(value: string | null, wanted: string): boolean {
   return value === wanted;
 }
 
-export type AskedFilters = { middleGroup: boolean; cell: boolean; newcomer: boolean };
+/** `words` is what the form calls its two units of 소속 (#1320): 중그룹 and 셀 unless it named them. */
+export type AskedFilters = { middleGroup: boolean; cell: boolean; newcomer: boolean; words?: { middle: string; cell: string } };
 
 /**
  * Which 소속 filters the board shows. A 수련회 and an event without a type keep all three; any other kind shows
@@ -90,10 +92,11 @@ export type AskedFilters = { middleGroup: boolean; cell: boolean; newcomer: bool
  */
 export function askedFilters(
   type: EventType | null | undefined,
-  setup: { middleGroup: boolean; cell: boolean } | null | undefined,
+  setup: Pick<FormSetup, "middleGroup" | "cell" | "middleGroupWord" | "cellWord"> | null | undefined,
 ): AskedFilters {
-  if (!type || type === "RETREAT" || !setup) return { middleGroup: true, cell: true, newcomer: true };
-  return { middleGroup: setup.middleGroup, cell: setup.cell, newcomer: setup.middleGroup || setup.cell };
+  const words = unitWords(setup);
+  if (!type || type === "RETREAT" || !setup) return { middleGroup: true, cell: true, newcomer: true, words };
+  return { middleGroup: setup.middleGroup, cell: setup.cell, newcomer: setup.middleGroup || setup.cell, words };
 }
 
 /** Options present in the data, with "응답 없음" last when someone has no answer. 또래 sorts by birth year (cohort.ts). */
@@ -253,12 +256,18 @@ export function renumberGroups<T extends Group>(groups: T[], word = "조", from 
 
 /* ── 참석 칸 (#318, DEC-072 Follow-up #315) ─────────────────────────────────────────────────── */
 
-const MEAL_SHORT: Record<SlotMeal, string> = { BREAKFAST: "아", LUNCH: "점", DINNER: "저", WORSHIP: "집" };
+const MEAL_SHORT: Partial<Record<SlotMeal, string>> = { BREAKFAST: "아", LUNCH: "점", DINNER: "저", WORSHIP: "집" };
 
-/** One-letter column label (아·점·저·집); the full name goes in title and screen-reader text. */
+/**
+ * One-letter column label (아·점·저·집); the full name goes in title and screen-reader text. A column
+ * the operator added (#1320) shows its own name's first letter.
+ */
 export function slotShortLabel(slot: AttendanceSlot): string {
-  return MEAL_SHORT[slot.meal];
+  const usual = /_(breakfast|lunch|dinner|worship)$/.test(slot.slotId) && USUAL_WORDS.has(slot.label);
+  return (usual ? MEAL_SHORT[slot.meal] : undefined) ?? (slot.label.slice(0, 1) || "·");
 }
+
+const USUAL_WORDS = new Set(["아침", "점심", "저녁", "집회"]);
 
 /** "1월 22일 (금) 저녁" */
 export function slotFullLabel(slot: AttendanceSlot): string {

@@ -1,5 +1,6 @@
 import { josa } from "../api/eventWords";
 import type { AnswerType, Condition, FieldConfig, FieldOption, FormSetup, ShowWhen } from "../api/forms";
+import { columnWord, setupColumns, unitWords } from "../api/forms";
 import type { PresetWording } from "../components/formBuilder/presetWording";
 
 /**
@@ -45,12 +46,6 @@ export type PresetQuestion = {
   showWhen: ShowWhen | null;
 };
 
-const SLOT_WORDS: [key: "breakfast" | "lunch" | "dinner" | "worship", word: string][] = [
-  ["breakfast", "아침"],
-  ["lunch", "점심"],
-  ["dinner", "저녁"],
-  ["worship", "집회"],
-];
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const ORDINALS = ["첫째", "둘째", "셋째", "넷째", "다섯째", "여섯째", "일곱째", "여덟째", "아홉째"];
 const SUPPORT_NOTICE = "이동 지원은 꼭 맞춰 드리지 못할 수 있어요. 탑승 위치가 원하는 곳과 다를 수 있어요.";
@@ -119,6 +114,7 @@ function affiliation(
   ) => void,
   when: (key: string, ...optionIds: string[]) => ShowWhen,
 ) {
+  const { middle, cell } = unitWords(setup);
   const middleNames = setup.middleGroup ? cleanNames(setup.middleGroups) : [];
   const cellNames = setup.cell ? cleanNames(setup.cells) : [];
   const middleIds = middleNames.map((name) => listOptionId("mg", name));
@@ -127,28 +123,28 @@ function affiliation(
     options.push(option(NEWCOMER_OPTION, NEWCOMER_LABEL));
     add(
       "MIDDLE_GROUP",
-      "중그룹",
-      `소속 중그룹을 골라 주세요. 아직 중그룹이 없는 새가족은 '${NEWCOMER_LABEL}'을 골라 주세요.`,
+      middle,
+      `소속 ${josa(middle, "을")} 골라 주세요. 아직 ${josa(middle, "이")} 없는 새가족은 '${NEWCOMER_LABEL}'을 골라 주세요.`,
       "DROPDOWN",
       true,
       { options },
       null,
     );
   } else if (setup.middleGroup) {
-    add("MIDDLE_GROUP", "중그룹", "소속 중그룹이 있으면 적어 주세요.", "SHORT_TEXT", false, shortText(50), null);
+    add("MIDDLE_GROUP", middle, `소속 ${josa(middle, "이")} 있으면 적어 주세요.`, "SHORT_TEXT", false, shortText(50), null);
   }
   if (!setup.cell) return;
   const whenListed = middleIds.length > 0 ? when("MIDDLE_GROUP", ...middleIds) : null;
   if (cellNames.length > 0) {
     const options = cellNames.map((name) => option(listOptionId("cell", name), name));
-    let description = "소속 셀을 골라 주세요.";
+    let description = `소속 ${josa(cell, "을")} 골라 주세요.`;
     if (middleIds.length === 0) {
       options.push(option(NEWCOMER_OPTION, NEWCOMER_LABEL));
-      description += ` 아직 셀이 없는 새가족은 '${NEWCOMER_LABEL}'을 골라 주세요.`;
+      description += ` 아직 ${josa(cell, "이")} 없는 새가족은 '${NEWCOMER_LABEL}'을 골라 주세요.`;
     }
-    add("CELL", "셀", description, "DROPDOWN", true, { options }, whenListed);
+    add("CELL", cell, description, "DROPDOWN", true, { options }, whenListed);
   } else {
-    add("CELL", "셀", "소속 셀이 있으면 적어 주세요.", "SHORT_TEXT", false, shortText(50), whenListed);
+    add("CELL", cell, `소속 ${josa(cell, "이")} 있으면 적어 주세요.`, "SHORT_TEXT", false, shortText(50), whenListed);
   }
 }
 
@@ -205,11 +201,14 @@ export function generatePreset(
   const range = setup.attendance.mode === "RANGE";
   // Every slot on the schedule in order: [id, "1월 22일 (금) 저녁", day label, slot word].
   const slots: [string, string, string, string][] = [];
+  const columns = setupColumns(setup);
+  const worshipKeys = new Set(columns.filter((column) => column.kind === "WORSHIP").map((column) => column.key));
+  const isWorship = (id: string) => worshipKeys.has(id.slice(id.indexOf("_", 5) + 1));
   setup.schedule.forEach((day, index) => {
     const group = dayLabel(start, index);
-    for (const [key, slotWord] of SLOT_WORDS) {
-      const word = key === "worship" ? meeting : slotWord;
-      if (day[key]) slots.push([`opt_d${index + 1}_${key}`, `${group} ${word}`, group, word]);
+    for (const column of columns) {
+      const word = columnWord(column, meeting);
+      if (day[column.key]) slots.push([`opt_d${index + 1}_${column.key}`, `${group} ${word}`, group, word]);
     }
   });
   if (setup.attendance.partial && range) {
@@ -265,13 +264,13 @@ export function generatePreset(
       when("ATTENDANCE", "opt_partial", "opt_worship"),
     );
   }
-  if (setup.attendance.worshipOnly && range && cells.some((cell) => cell.optionId.endsWith("_worship"))) {
+  if (setup.attendance.worshipOnly && range && cells.some((cell) => isWorship(cell.optionId))) {
     // DEC-074: worship-only still picks services; meals stay listed but hidden so ids match SLOTS.
-    const services = cells.map((cell) => ({ ...cell, hidden: !cell.optionId.endsWith("_worship") }));
+    const services = cells.map((cell) => ({ ...cell, hidden: !isWorship(cell.optionId) }));
     add("MEALS", `참석할 ${josa(meeting, "를")} 선택해 주세요`, null, "MULTI_CHOICE", true, multi(services), when("ATTENDANCE", "opt_worship"));
   }
   setup.schedule.forEach((slots, index) => {
-    if (slots.worship) worshipDays.push(index + 1);
+    if ([...worshipKeys].some((key) => slots[key])) worshipDays.push(index + 1);
   });
   if (setup.attendance.partial) {
     const note = range ? wording.partialNote : null;
@@ -293,7 +292,7 @@ export function generatePreset(
       const last = slots[slots.length - 1][0];
       const anyOf = (...clauses: ShowWhen[]): ShowWhen => ({ anyOf: clauses as Condition[] });
       if (range) {
-        const worship = slots.map(([id]) => id).filter((id) => id.endsWith("_worship"));
+        const worship = slots.map(([id]) => id).filter(isWorship);
         busIn = anyOf(when("ATTENDANCE", "opt_full"), when("ARRIVAL_SLOT", first));
         busOut = anyOf(when("ATTENDANCE", "opt_full"), when("DEPARTURE_SLOT", last));
         if (worship.length > 0) {

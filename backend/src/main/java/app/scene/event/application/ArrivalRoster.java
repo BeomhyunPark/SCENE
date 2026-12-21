@@ -107,7 +107,8 @@ public class ArrivalRoster {
       List<String> attended = person.attended();
       if (attended != null && !attended.isEmpty() && finalSlot != null) {
         String last = attended.get(attended.size() - 1);
-        if (MealSlots.order(last) < MealSlots.order(finalSlot) && slots.containsKey(last)) {
+        if (MealSlots.order(loaded.days(), last) < MealSlots.order(loaded.days(), finalSlot)
+            && slots.containsKey(last)) {
           leaving.put(person.participantId(), new Leave(slots.get(last), dates.get(last)));
         }
       }

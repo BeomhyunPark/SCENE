@@ -154,7 +154,8 @@ describe("attendance slots (#318)", () => {
 });
 
 describe("askedFilters", () => {
-  const all = { middleGroup: true, cell: true, newcomer: true };
+  const words = { middle: "중그룹", cell: "셀" };
+  const all = { middleGroup: true, cell: true, newcomer: true, words };
   it("keeps every 소속 filter for 수련회, a missing type and a missing setup", () => {
     const none = { middleGroup: false, cell: false };
     expect(askedFilters("RETREAT", none)).toEqual(all);
@@ -163,7 +164,9 @@ describe("askedFilters", () => {
   });
 
   it("shows only what another kind's form asks, with 새가족 following either answer", () => {
-    expect(askedFilters("BIBLE_SCHOOL", { middleGroup: false, cell: false })).toEqual({ middleGroup: false, cell: false, newcomer: false });
-    expect(askedFilters("CAMP", { middleGroup: false, cell: true })).toEqual({ middleGroup: false, cell: true, newcomer: true });
+    expect(askedFilters("BIBLE_SCHOOL", { middleGroup: false, cell: false })).toEqual({ middleGroup: false, cell: false, newcomer: false, words });
+    expect(askedFilters("CAMP", { middleGroup: false, cell: true })).toEqual({ middleGroup: false, cell: true, newcomer: true, words });
+    // The board says what the form calls its units (#1320).
+    expect(askedFilters("BIBLE_SCHOOL", { middleGroup: true, cell: false, middleGroupWord: "반" }).words).toEqual({ middle: "반", cell: "셀" });
   });
 });

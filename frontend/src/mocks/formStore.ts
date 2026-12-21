@@ -1,5 +1,8 @@
 import {
   conditionClauses,
+  DEFAULT_COLUMNS,
+  setupColumns,
+  type SetupColumn,
   type AnswerType,
   type Condition,
   type FieldConfig,
@@ -440,7 +443,10 @@ export function followEventPeriod(eventId: string): void {
   if (!found?.setup || !event?.startDate || !event.endDate) return;
   const stored: Partial<FormSetup> = { ...found.setup };
   delete stored.generatedFor;
-  saveSetup(found, eventId, { ...stored, schedule: fitSchedule(found.setup.schedule, eventDays(event.startDate, event.endDate)) });
+  saveSetup(found, eventId, {
+    ...stored,
+    schedule: fitSchedule(found.setup.schedule, eventDays(event.startDate, event.endDate), "STAY", setupColumns(found.setup)),
+  });
 }
 
 /** Whether the event's form has an application, which locks its period (DEC-068, DEC-092). */
@@ -555,12 +561,13 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
 /** The first, last, and worship slots: what the vehicle conditions read (#324). */
 function slotEnds(setup: FormSetup): string {
   const slots: string[] = [];
+  const columns = setupColumns(setup);
   setup.schedule.forEach((day, index) => {
-    for (const key of ["breakfast", "lunch", "dinner", "worship"] as const) {
-      if (day[key]) slots.push(`d${index + 1}_${key}`);
+    for (const column of columns) {
+      if (day[column.key]) slots.push(`d${index + 1}_${column.key}${column.kind === "WORSHIP" ? "!" : ""}`);
     }
   });
-  return JSON.stringify([slots[0] ?? null, slots.at(-1) ?? null, slots.filter((slot) => slot.endsWith("_worship"))]);
+  return JSON.stringify([slots[0] ?? null, slots.at(-1) ?? null, slots.filter((slot) => slot.endsWith("!"))]);
 }
 
 function defaultsOf(question: PresetQuestion): PresetDefaults {
@@ -649,21 +656,53 @@ function readSetup(body: unknown, days: number): FormSetup | FormFailure {
   if (byTime !== undefined && typeof byTime !== "boolean") return invalid("transport");
   // 구분 was added later (#1303): optional, resolved by the caller.
   if (body.roles !== undefined && typeof body.roles !== "boolean") return invalid("roles");
+  // Unit words and columns were added later (#1320): optional, the usual ones when missing.
+  const word = (value: unknown) => value === undefined || value === null || (typeof value === "string" && value.trim().length <= 20);
+  if (!word(body.middleGroupWord)) return invalid("middleGroupWord");
+  if (!word(body.cellWord)) return invalid("cellWord");
+  const columns = body.columns === undefined || body.columns === null ? DEFAULT_COLUMNS : body.columns;
+  const usualKinds: Record<string, string> = { breakfast: "BREAKFAST", lunch: "LUNCH", dinner: "DINNER", worship: "WORSHIP" };
+  if (
+    !Array.isArray(columns) ||
+    columns.length === 0 ||
+    columns.length > 6 ||
+    new Set(columns.map((column) => (isRecord(column) ? column.key : null))).size !== columns.length ||
+    !columns.every(
+      (column) =>
+        isRecord(column) &&
+        typeof column.key === "string" &&
+        typeof column.start === "string" &&
+        /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(column.start) &&
+        (usualKinds[column.key]
+          ? column.kind === usualKinds[column.key]
+          : /^c[a-z0-9]{1,11}$/.test(column.key) && (column.kind === "MEAL" || column.kind === "WORSHIP") && typeof column.label === "string" && column.label.trim() !== ""),
+    )
+  ) {
+    return invalid("columns");
+  }
+  const keys = (columns as SetupColumn[]).map((column) => column.key);
   if (
     !Array.isArray(schedule) ||
     schedule.length !== days ||
-    !schedule.every((day) => flags(day, ["breakfast", "lunch", "dinner", "worship"]))
+    !schedule.every((day) => isRecord(day) && Object.entries(day).every(([key, value]) => keys.includes(key) && typeof value === "boolean"))
   ) {
     return invalid("schedule");
   }
+  const sorted = [...(columns as SetupColumn[])]
+    .map((column) => ({ ...column, label: typeof column.label === "string" && column.label.trim() ? column.label.trim() : null }))
+    .sort((a, b) => a.start.localeCompare(b.start));
+  const usual = JSON.stringify(sorted) === JSON.stringify(DEFAULT_COLUMNS);
   return structuredClone({
     gender: body.gender,
     middleGroup: body.middleGroup,
     cell: body.cell,
     middleGroups: clean(body.middleGroups),
     cells: clean(body.cells),
+    ...(cleanText(body.middleGroupWord) ? { middleGroupWord: cleanText(body.middleGroupWord) } : {}),
+    ...(cleanText(body.cellWord) ? { cellWord: cleanText(body.cellWord) } : {}),
+    ...(usual ? {} : { columns: sorted }),
     attendance,
-    schedule,
+    schedule: (schedule as Record<string, boolean>[]).map((day) => Object.fromEntries(keys.map((key) => [key, day[key] === true]))),
     transport,
     roles: body.roles,
   }) as FormSetup;

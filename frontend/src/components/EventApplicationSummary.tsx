@@ -43,8 +43,34 @@ export function EventApplicationSummary() {
 }
 
 const NOT_ASKED = "이 신청서에서는 묻지 않았어요.";
-const MEAL_ORDER: MealKind[] = ["BREAKFAST", "LUNCH", "DINNER", "WORSHIP"];
-const MEAL_NAMES: Record<MealKind, string> = { BREAKFAST: "아침", LUNCH: "점심", DINNER: "저녁", WORSHIP: `집회` };
+const MEAL_NAMES: Partial<Record<MealKind, string>> = { BREAKFAST: "아침", LUNCH: "점심", DINNER: "저녁", WORSHIP: `집회` };
+
+/** The column key of a slot id (`opt_d2_lunch` → `lunch`, a column of the operator's own `c…`, #1320). */
+function columnKey(optionId: string): string {
+  return optionId.slice(optionId.indexOf("_", 5) + 1);
+}
+
+/**
+ * The day table's columns in order, each with its kind and first label (#1320). Every day lists its
+ * slots in column order, so a key new on a day goes right after the key before it there.
+ */
+function summaryColumns(days: NonNullable<ApplicationSummary["meals"]>["days"]): { key: string; meal: MealKind; label: string }[] {
+  const out: { key: string; meal: MealKind; label: string }[] = [];
+  for (const day of days) {
+    let at = 0;
+    for (const slot of day.slots) {
+      const key = columnKey(slot.optionId);
+      const found = out.findIndex((column) => column.key === key);
+      if (found >= 0) {
+        at = found + 1;
+      } else {
+        out.splice(at, 0, { key, meal: slot.meal, label: slot.label });
+        at += 1;
+      }
+    }
+  }
+  return out;
+}
 
 function SummaryBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
   const eventId = event.eventId;
@@ -257,7 +283,9 @@ function Meals({ meals }: { meals: ApplicationSummary["meals"] }) {
       </Card>
     );
   }
-  const columns = MEAL_ORDER.filter((kind) => meals.days.some((day) => day.slots.some((slot) => slot.meal === kind)));
+  const columns = summaryColumns(meals.days);
+  const head = (column: { key: string; meal: MealKind; label: string }) =>
+    column.key.startsWith("c") || !MEAL_NAMES[column.meal] ? column.label : t(MEAL_NAMES[column.meal]!);
   return (
     <Card id="summary-meals" title={t`식수·집회`}>
       <div className="app-summary__table-wrap">
@@ -266,9 +294,9 @@ function Meals({ meals }: { meals: ApplicationSummary["meals"] }) {
           <thead>
             <tr>
               <th scope="col">일차</th>
-              {columns.map((kind) => (
-                <th key={kind} scope="col">
-                  {t(MEAL_NAMES[kind])}
+              {columns.map((column) => (
+                <th key={column.key} scope="col">
+                  {head(column)}
                 </th>
               ))}
             </tr>
@@ -280,14 +308,14 @@ function Meals({ meals }: { meals: ApplicationSummary["meals"] }) {
                   <span className="app-summary__day">{day.day}일차</span>
                   <span className="app-summary__date">{day.label}</span>
                 </th>
-                {columns.map((kind) => {
-                  const slot = day.slots.find((item) => item.meal === kind);
+                {columns.map((column) => {
+                  const slot = day.slots.find((item) => columnKey(item.optionId) === column.key);
                   return (
-                    <td key={kind}>
+                    <td key={column.key}>
                       {slot ? (
                         <>
                           <strong className="app-summary__cell">{slot.count}</strong>
-                          {slot.label !== t(MEAL_NAMES[kind]) ? <span className="app-summary__date">{slot.label}</span> : null}
+                          {slot.label !== head(column) ? <span className="app-summary__date">{slot.label}</span> : null}
                         </>
                       ) : (
                         <span className="app-summary__none" aria-label="없음">

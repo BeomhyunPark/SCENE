@@ -629,10 +629,13 @@ describe("event registration setup", () => {
     fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
 
     // There is no separate 새가족 switch any more.
-    await screen.findByRole("checkbox", { name: /중그룹/ });
+    await screen.findByRole("checkbox", { name: "소속" });
     expect(screen.queryByRole("checkbox", { name: /새가족/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("checkbox", { name: /중그룹/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /^셀/ }));
+    // 소속 opens its first unit, 중그룹 for a 수련회 (#1320); 아래 단위 adds 셀.
+    fireEvent.click(screen.getByRole("checkbox", { name: "소속" }));
+    expect(screen.getByRole("textbox", { name: "단위 이름" })).toHaveValue("중그룹");
+    fireEvent.click(screen.getByRole("button", { name: "+ 아래 단위" }));
+    expect(screen.getAllByRole("textbox", { name: "단위 이름" }).map((input) => (input as HTMLInputElement).value)).toEqual(["중그룹", "셀"]);
     // Each list shows its own example (#526).
     expect(screen.getByRole("textbox", { name: /중그룹 목록/ })).toHaveAttribute(
       "placeholder",
@@ -649,7 +652,7 @@ describe("event registration setup", () => {
     const list = await questionList();
     expect(await list.findByText("중그룹")).toBeInTheDocument();
     const sent = operatorRequests.filter((request) => request.method === "PUT" && request.url.endsWith("/setup"));
-    expect(sent.at(-1)?.body).toMatchObject({ middleGroups: ["1중그룹", "2중그룹", ""], cells: [] });
+    expect(sent.at(-1)?.body).toMatchObject({ middleGroups: ["1중그룹", "2중그룹", ""], cells: [], middleGroupWord: null, cellWord: null });
     expect(sent.at(-1)?.body).not.toHaveProperty("newcomer");
     const preview = within(screen.getByRole("region", { name: "참가자 화면 미리보기" }));
     const middle = await preview.findByRole("combobox", { name: /중그룹/ });
@@ -691,6 +694,60 @@ describe("event registration setup", () => {
     );
   });
 
+  it("lets the operator name 소속 and add, rename and remove day-table columns (#1320)", async () => {
+    await login({ userId: localUsers[0].userId });
+    const school = await createEvent(localSpace.spaceId, {
+      name: "겨울 성경학교",
+      startDate: "2027-01-29",
+      endDate: "2027-01-30",
+      eventType: "BIBLE_SCHOOL",
+    });
+    renderSetup(school.eventId);
+    fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
+
+    // 성경학교: 소속 is called 반.
+    fireEvent.click(await screen.findByRole("checkbox", { name: "소속" }));
+    expect(screen.getByRole("textbox", { name: "단위 이름" })).toHaveValue("반");
+
+    // A column of its own: 간식, a meal at 15:00.
+    fireEvent.click(screen.getByRole("button", { name: "칸 추가" }));
+    const name = screen.getByRole("textbox", { name: "칸 이름" });
+    fireEvent.change(name, { target: { value: "간식" } });
+    expect(screen.getByRole("radio", { name: "식사" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "완료" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "1일차 간식" }));
+
+    // The usual 점심 renamed, then 집회 removed.
+    fireEvent.click(screen.getByRole("button", { name: "점심 칸 고치기" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "칸 이름" }), { target: { value: "도시락" } });
+    fireEvent.click(screen.getByRole("button", { name: "완료" }));
+    fireEvent.click(screen.getByRole("button", { name: "집회 칸 고치기" }));
+    fireEvent.click(screen.getByRole("button", { name: "칸 빼기" }));
+    expect(screen.queryByRole("checkbox", { name: "1일차 집회" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /부분 참석 받기/ }));
+    fireEvent.click(screen.getByRole("button", { name: "질문 만들기" }));
+    const list = await questionList();
+    expect(await list.findByText("반")).toBeInTheDocument();
+    const body = operatorRequests.filter((request) => request.method === "PUT" && request.url.endsWith("/setup")).at(-1)?.body as {
+      columns: { key: string; label: string | null; kind: string }[];
+      schedule: Record<string, boolean>[];
+      middleGroupWord: string;
+    };
+    expect(body.middleGroupWord).toBe("반");
+    expect(body.columns.map((column) => [column.label, column.kind])).toEqual([
+      ["도시락", "LUNCH"],
+      ["간식", "MEAL"],
+    ]);
+    const snack = body.columns[1].key;
+    expect(body.schedule[0]).toEqual({ lunch: true, [snack]: true });
+    expect(body.schedule[1]).toEqual({ lunch: true, [snack]: false });
+    const preview = within(screen.getByRole("region", { name: "참가자 화면 미리보기" }));
+    fireEvent.click(await preview.findByRole("radio", { name: "부분 참석" }));
+    const arrivals = (await preview.findAllByRole("radio", { name: /부터$/ })).map((radio) => radio.getAttribute("aria-label") ?? radio.closest("label")?.textContent);
+    expect(arrivals).toEqual(["1월 29일 (금) 도시락부터", "1월 29일 (금) 간식부터", "1월 30일 (토) 도시락부터"]);
+  });
+
   it("names the place by event type in the sample and the generated questions (DEC-128)", async () => {
     await login({ userId: localUsers[0].userId });
     const school = await createEvent(localSpace.spaceId, {
@@ -706,9 +763,11 @@ describe("event registration setup", () => {
     expect(partial).not.toBeChecked();
     expect(screen.queryByText("통근자 숙박 제외 받기")).not.toBeInTheDocument();
     expect(screen.queryByText("운영하는 이동 수단")).not.toBeInTheDocument();
+    // A day of 성경학교 has 예배 and 점심 only (#1320).
     expect(screen.getByRole("checkbox", { name: "1일차 점심" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "1일차 저녁" })).not.toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "1일차 집회" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "1일차 집회" })).toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: "1일차 저녁" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "1일차 아침" })).not.toBeInTheDocument();
     fireEvent.click(partial);
     const sample = within(await screen.findByLabelText("참가자에게 보이는 모습"));
     expect(sample.getByText("언제부터 참석하나요?")).toBeInTheDocument();
@@ -804,7 +863,7 @@ describe("event registration setup", () => {
 
     // An unsaved choice on the card, then the 또래 switch.
     openSetup();
-    fireEvent.click(screen.getByRole("checkbox", { name: "중그룹" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "소속" }));
     const cohort = screen.getByRole("checkbox", { name: /^또래/ });
     fireEvent.click(cohort);
     // Nothing goes into a loading or disabled state while the switch saves.
@@ -818,7 +877,7 @@ describe("event registration setup", () => {
       expect(patched.at(-1)?.body).toEqual({ hidden: true });
     });
     // The server answered with a new form; the unsaved card choice is still there.
-    expect(screen.getByRole("checkbox", { name: "중그룹" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "소속" })).toBeChecked();
     expect(screen.getByRole("button", { name: "설정 저장" })).toBeEnabled();
   });
 });

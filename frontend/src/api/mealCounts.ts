@@ -6,7 +6,7 @@ import { ApiError } from "./errors";
  * arrivals. Contract: backend/docs/api.md "식수 현황". Numbers only; no names, phones or ids.
  * `reflected` = `arrived` + `coming`; `planned` = `arrived` + `coming` + `missing`.
  */
-export type MealCountKind = "BREAKFAST" | "LUNCH" | "DINNER";
+export type MealCountKind = "BREAKFAST" | "LUNCH" | "DINNER" | "MEAL";
 export type MealCountSlot = {
   slotId: string;
   meal: MealCountKind;
@@ -64,7 +64,7 @@ export function parseMealCounts(value: unknown): MealCounts {
           slots: list(d.slots, (item) => {
             const s = record(item);
             const meal = str(s.meal);
-            if (!["BREAKFAST", "LUNCH", "DINNER"].includes(meal)) fail();
+            if (!["BREAKFAST", "LUNCH", "DINNER", "MEAL"].includes(meal)) fail();
             return {
               slotId: str(s.slotId),
               meal: meal as MealCountKind,

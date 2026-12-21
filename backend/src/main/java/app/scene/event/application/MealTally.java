@@ -72,8 +72,7 @@ final class MealTally {
       for (MealSlots.Slot slot : day.slots()) {
         String time = scheduled.get(slot.optionId());
         // No item holds the slot only when the operator took it off the schedule (DEC-090 §3).
-        LocalTime start =
-            LocalTime.parse(time == null ? MealSlots.defaultStart(slot.meal()) : time);
+        LocalTime start = LocalTime.parse(time == null ? slot.start() : time);
         starts.put(slot.optionId(), start);
         Instant begins = day.date().atTime(start).atZone(zone).toInstant();
         startsAt.put(slot.optionId(), begins);
@@ -81,7 +80,7 @@ final class MealTally {
         boolean gone = !now.isBefore(over);
         passed.put(slot.optionId(), gone);
         if (!gone && cursor == Integer.MAX_VALUE) {
-          cursor = MealSlots.order(slot.optionId());
+          cursor = MealSlots.order(days, slot.optionId());
         }
       }
     }
@@ -92,7 +91,7 @@ final class MealTally {
   static String nextMeal(List<MealSlots.Day> days, int cursor) {
     for (MealSlots.Day day : days) {
       for (MealSlots.Slot slot : day.slots()) {
-        if (!WORSHIP.equals(slot.meal()) && MealSlots.order(slot.optionId()) >= cursor) {
+        if (!WORSHIP.equals(slot.meal()) && MealSlots.order(days, slot.optionId()) >= cursor) {
           return slot.optionId();
         }
       }
@@ -125,14 +124,14 @@ final class MealTally {
     String next = nextMeal(days, cursor);
     if (next != null && attended.contains(next)) {
       String due = ArrivalSlots.dueSlot(days, attended, next);
-      if (MealSlots.order(due) < cursor) {
+      if (MealSlots.order(days, due) < cursor) {
         return new Standing(ArrivalStatus.OVERDUE, due);
       }
     }
     String last = null;
     for (String id : attended) {
       String due = ArrivalSlots.dueSlot(days, attended, id);
-      if (MealSlots.order(id) >= cursor && MealSlots.order(due) >= cursor) {
+      if (MealSlots.order(days, id) >= cursor && MealSlots.order(days, due) >= cursor) {
         return new Standing(ArrivalStatus.COMING, due);
       }
       last = due;
@@ -175,7 +174,7 @@ final class MealTally {
         }
         if (person.arrived()) {
           count[0]++;
-        } else if (MealSlots.order(ArrivalSlots.dueSlot(days, ids, id)) >= cursor) {
+        } else if (MealSlots.order(days, ArrivalSlots.dueSlot(days, ids, id)) >= cursor) {
           count[1]++;
         } else {
           count[2]++;
@@ -192,7 +191,7 @@ final class MealTally {
           continue;
         }
         String id = slot.optionId();
-        if (next == null && MealSlots.order(id) >= cursor) {
+        if (next == null && MealSlots.order(days, id) >= cursor) {
           next = id;
         }
         long[] count = counts.getOrDefault(id, new long[3]);

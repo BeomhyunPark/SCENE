@@ -496,10 +496,11 @@ function merge(eventId: string, base: Content, body: Record<string, unknown>, cr
   }
   if (next.endTime === next.startTime) return field("endTime");
   if (next.slotId !== null) {
-    const match = /^opt_d(\d+)_(breakfast|lunch|dinner|worship)$/.exec(next.slotId);
+    const match = /^opt_d(\d+)_(breakfast|lunch|dinner|worship|c[a-z0-9]{1,11})$/.exec(next.slotId);
     if (!match || Number(match[1]) !== next.day) return field("slotId");
     const meal = match[2] === "worship" ? "WORSHIP" : "MEAL";
-    if (next.category !== meal) return field("slotId");
+    // A column the operator added (#1320) is a meal or a worship slot.
+    if (match[2].startsWith("c") ? next.category !== "MEAL" && next.category !== "WORSHIP" : next.category !== meal) return field("slotId");
   }
   if (("day" in body || creating) && outOfPeriod(eventId, next.day)) return field("day");
   return next;

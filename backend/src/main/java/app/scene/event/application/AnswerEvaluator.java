@@ -4,7 +4,6 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.form.FieldDefinition;
 import app.scene.event.form.FieldRules;
-import app.scene.event.form.MealSlots;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
@@ -144,7 +143,12 @@ public final class AnswerEvaluator {
   private static void checkRange(List<FieldDefinition> fields, Map<UUID, ObjectNode> kept) {
     String arrival = null;
     String departure = null;
+    List<String> order = null;
     for (FieldDefinition field : fields) {
+      if ("DEPARTURE_SLOT".equals(field.presetKey())) {
+        // Both questions list the slots in slot order (#1320: the columns may be the operator's).
+        order = field.options().stream().map(FieldDefinition.Option::optionId).toList();
+      }
       ObjectNode value = kept.get(field.fieldId());
       if (value == null || !value.path("optionId").isString()) {
         continue;
@@ -155,10 +159,12 @@ public final class AnswerEvaluator {
         departure = value.get("optionId").asString();
       }
     }
-    if (arrival != null
-        && departure != null
-        && MealSlots.order(departure) < MealSlots.order(arrival)) {
-      throw invalid();
+    if (arrival != null && departure != null && order != null) {
+      int from = order.indexOf(arrival);
+      int to = order.indexOf(departure);
+      if (from >= 0 && to >= 0 && to < from) {
+        throw invalid();
+      }
     }
   }
 

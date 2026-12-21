@@ -44,7 +44,7 @@ export type BoardParticipant = {
   staff: boolean;
 };
 
-export type SlotMeal = "BREAKFAST" | "LUNCH" | "DINNER" | "WORSHIP";
+export type SlotMeal = "BREAKFAST" | "LUNCH" | "DINNER" | "WORSHIP" | "MEAL";
 
 /** One 참석 칸: a meal or worship of one day of the form setup (DEC-070), same ids as the summary's MEALS. */
 export type AttendanceSlot = {
@@ -486,7 +486,7 @@ function parseSlot(value: unknown): AttendanceSlot[] {
     !isCount(value.day) ||
     typeof value.label !== "string" ||
     !isCount(value.sortOrder) ||
-    (value.meal !== "BREAKFAST" && value.meal !== "LUNCH" && value.meal !== "DINNER" && value.meal !== "WORSHIP")
+    (value.meal !== "BREAKFAST" && value.meal !== "LUNCH" && value.meal !== "DINNER" && value.meal !== "WORSHIP" && value.meal !== "MEAL")
   ) {
     return [];
   }
