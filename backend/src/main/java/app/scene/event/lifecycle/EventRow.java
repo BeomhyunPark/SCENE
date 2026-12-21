@@ -6,7 +6,8 @@ import java.util.UUID;
 
 /**
  * {@code startDate} and {@code endDate} are the first and last event days, or null, in the event's
- * zone {@code timeZone} (DEC-131).
+ * zone {@code timeZone} (DEC-131). {@code checkInDaily} is 날마다 도착·귀가 (#1305): one arrival and one
+ * departure per person on each event day instead of one for the whole event.
  */
 public record EventRow(
     UUID id,
@@ -15,7 +16,8 @@ public record EventRow(
     int lifecycleVersion,
     LocalDate startDate,
     LocalDate endDate,
-    String timeZone) {
+    String timeZone,
+    boolean checkInDaily) {
 
   public ZoneId zone() {
     return EventZone.of(timeZone);

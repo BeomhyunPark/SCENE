@@ -14,6 +14,9 @@ import java.time.LocalDate;
  * today ({@code BEFORE_START_DATE}, {@code NO_START_DATE} or {@code AFTER_END_DATE}), or null. It
  * is the same value the write path refuses with, so the screen does not judge the date itself.
  * {@code departure} (#964) is never null.
+ *
+ * <p>{@code day} (#1305) is today in the event zone when the event takes arrivals and departures
+ * day by day; then every count is today's. Null for a whole-event event.
  */
 public record CheckInSummary(
     String eventStatus,
@@ -23,7 +26,8 @@ public record CheckInSummary(
     long checkedIn,
     long notCheckedIn,
     Arrival arrival,
-    Departure departure) {
+    Departure departure,
+    LocalDate day) {
 
   /**
    * Departure (#964, DEC-117) over the people checked in now: {@code departed} have a departure

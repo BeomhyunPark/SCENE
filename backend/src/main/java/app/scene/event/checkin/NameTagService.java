@@ -65,7 +65,7 @@ public class NameTagService {
     }
     UUID spaceId = opened.location().spaceId();
 
-    List<RosterRow> people = checkIns.rosterAll(spaceId, eventId, null, false, null);
+    List<RosterRow> people = checkIns.rosterAll(spaceId, eventId, null, false, null, null);
     Publication latest = groups.latestPublication(spaceId, eventId).orElse(null);
     Map<UUID, Snapshot.Placement> placed =
         latest == null ? Map.of() : latest.snapshot().placements();

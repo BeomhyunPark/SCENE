@@ -31,8 +31,17 @@ public class DepartureRepository {
 
   /** Current rows by participant, {@code DEPARTED} and {@code CANCELLED} alike. */
   public Map<UUID, Departure> byParticipant(UUID spaceId, UUID eventId) {
+    return byParticipant(spaceId, eventId, null);
+  }
+
+  /**
+   * The same, of today only for a daily event (#1305): {@code since} is {@link CheckInDay#since},
+   * null for every row.
+   */
+  public Map<UUID, Departure> byParticipant(UUID spaceId, UUID eventId, Instant since) {
     Map<UUID, Departure> out = new HashMap<>();
-    for (Departure row : departures.findDepartures(CheckInParam.of(spaceId, eventId))) {
+    for (Departure row :
+        departures.findDepartures(CheckInParam.of(spaceId, eventId).since(since))) {
       out.put(row.participantId(), row);
     }
     return out;
@@ -62,7 +71,8 @@ public class DepartureRepository {
   }
 
   /**
-   * Returns false when the row is not CANCELLED. {@code pickedUpBy} replaces the cancelled value.
+   * Returns false when the row is not CANCELLED, or for a daily event (#1305) not from an earlier
+   * day ({@code since}). {@code pickedUpBy} replaces the value it had.
    */
   public boolean markDeparted(
       UUID spaceId,
@@ -71,13 +81,15 @@ public class DepartureRepository {
       String method,
       String pickedUpBy,
       UUID actorId,
-      Instant at) {
+      Instant at,
+      Instant since) {
     return departures.updateDeparted(
             CheckInParam.of(spaceId, eventId)
                 .checkIn(departureId)
                 .method(method)
                 .pickedUpBy(pickedUpBy)
-                .actor(actorId, at))
+                .actor(actorId, at)
+                .since(since))
         == 1;
   }
 

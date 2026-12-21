@@ -23,6 +23,7 @@ public final class CheckInParam {
   private boolean phoneSearch;
   private Boolean checkedIn;
   private PageParam page;
+  private Instant since;
 
   private CheckInParam(UUID spaceId, UUID eventId) {
     this.spaceId = spaceId;
@@ -81,6 +82,16 @@ public final class CheckInParam {
     this.phoneSearch = byPhone;
     this.checkedIn = checkedInFilter;
     return this;
+  }
+
+  /** 날마다 도착·귀가 (#1305): the start of today for a daily event, null otherwise. */
+  public CheckInParam since(Instant value) {
+    this.since = value;
+    return this;
+  }
+
+  public Instant getSince() {
+    return since;
   }
 
   public CheckInParam page(PageParam value) {

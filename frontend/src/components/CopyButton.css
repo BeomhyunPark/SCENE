@@ -3,13 +3,13 @@
   position: relative;
 }
 
-.scene-copy__button .scene-button__label {
+.scene-copy__label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.scene-copy__button--primary .scene-button__label {
+.scene-copy__button--primary .scene-copy__label {
   gap: 8px;
 }
 
@@ -20,7 +20,7 @@
 
 .scene-copy__labels {
   display: inline-grid;
-  justify-items: start;
+  justify-items: center;
 }
 
 .scene-copy__labels > span {

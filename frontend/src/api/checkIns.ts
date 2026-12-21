@@ -71,6 +71,8 @@ export type CheckInSummary = {
   arrival: SummaryArrival | null;
   /** Zeros from an older server. */
   departure: SummaryDeparture;
+  /** 날마다 도착·귀가 (#1305): "2027-07-21", today in the event zone, when every count is that day's; null otherwise. */
+  day?: string | null;
 };
 
 export type RosterCheckIn = {
@@ -98,6 +100,8 @@ export type RosterItem = {
   arrival: RosterArrival | null;
   /** Null when not checked in or nothing to say about leaving (or an older server). */
   departure: RosterDeparture | null;
+  /** The 알레르기 answer; only with CHECKIN_WRITE, null without one (or from an older server). */
+  allergy: string | null;
 };
 
 export type CheckIn = {
@@ -469,6 +473,7 @@ function parseSummary(value: unknown): CheckInSummary {
     notCheckedIn: value.notCheckedIn,
     arrival: value.arrival === null || value.arrival === undefined ? null : parseSummaryArrival(value.arrival),
     departure: parseSummaryDeparture(value.departure),
+    ...(typeof value.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.day) ? { day: value.day } : {}),
   };
 }
 
@@ -553,6 +558,7 @@ function parseRosterItem(value: unknown): RosterItem {
     checkIn: value.checkIn === null || value.checkIn === undefined ? null : parseRosterCheckIn(value.checkIn),
     arrival: value.arrival === null || value.arrival === undefined ? null : parseRosterArrival(value.arrival),
     departure: parseRosterDeparture(value.departure),
+    allergy: typeof value.allergy === "string" ? value.allergy : null,
   };
 }
 

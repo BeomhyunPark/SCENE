@@ -2,6 +2,7 @@ package app.scene.event.application;
 
 import app.scene.event.application.mapper.ApplicationTableMapper;
 import app.scene.event.application.param.EventApplicationKey;
+import app.scene.event.checkin.CheckInToday;
 import app.scene.event.checkin.Departure;
 import app.scene.event.checkin.DepartureRepository;
 import app.scene.event.form.FormFieldRow;
@@ -33,6 +34,7 @@ class ArrivalSource {
   private final ApplicationTableMapper tables;
   private final ScheduleSlotTimes slotTimes;
   private final DepartureRepository departures;
+  private final CheckInToday today;
   private final JsonMapper json;
 
   ArrivalSource(
@@ -41,17 +43,27 @@ class ArrivalSource {
       ApplicationTableMapper tables,
       ScheduleSlotTimes slotTimes,
       DepartureRepository departures,
+      CheckInToday today,
       JsonMapper json) {
     this.forms = forms;
     this.applications = applications;
     this.tables = tables;
     this.slotTimes = slotTimes;
     this.departures = departures;
+    this.today = today;
     this.json = json;
   }
 
-  /** One submitted participant. {@code attended} is null when unknown or without slots. */
-  record Person(UUID participantId, List<String> attended, boolean arrived, Instant departedAt) {}
+  /**
+   * One submitted participant. {@code attended} is null when unknown or without slots. {@code
+   * allergy} is the 알레르기 answer ({@link AllergyAnswers}), null when there is none.
+   */
+  record Person(
+      UUID participantId,
+      List<String> attended,
+      boolean arrived,
+      Instant departedAt,
+      String allergy) {}
 
   /** {@code scheduled} is the {@code HH:mm} start time by slot id from the working schedule. */
   record Loaded(
@@ -64,11 +76,14 @@ class ArrivalSource {
         form == null ? List.of() : forms.findFields(spaceId, eventId, form.id());
     AttendedSlots attended = AttendedSlots.of(form == null ? null : form.setup(), fields, json);
 
+    // 날마다 (#1305): a daily event counts today's arrivals and departures only.
+    Instant since = today.since(spaceId, eventId);
     List<ApplicationTableState> states =
-        tables.findStates(EventApplicationKey.of(spaceId, eventId));
+        tables.findStates(EventApplicationKey.of(spaceId, eventId, since));
     List<MealSlots.Day> days = attended.days();
+    List<UUID> allergyFields = AllergyAnswers.fieldIds(fields);
     Map<UUID, Map<UUID, JsonNode>> answers = new HashMap<>();
-    if (!days.isEmpty()) {
+    if (!days.isEmpty() || !allergyFields.isEmpty()) {
       for (ExportAnswerRow answer : applications.listSubmittedAnswers(spaceId, eventId)) {
         answers
             .computeIfAbsent(answer.applicationId(), id -> new HashMap<>())
@@ -76,17 +91,17 @@ class ArrivalSource {
       }
     }
     // Recorded departures (#964, DEC-117 §7): the meal counts drop the person from later slots.
-    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId);
+    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId, since);
     List<Person> people = new ArrayList<>();
     for (ApplicationTableState state : states) {
+      Map<UUID, JsonNode> own = answers.getOrDefault(state.applicationId(), Map.of());
       people.add(
           new Person(
               state.participantId(),
-              attended.of(answers.getOrDefault(state.applicationId(), Map.of())),
+              attended.of(own),
               state.checkedInAt() != null,
-              state.checkedInAt() == null
-                  ? null
-                  : departedAt(departed.get(state.participantId()))));
+              state.checkedInAt() == null ? null : departedAt(departed.get(state.participantId())),
+              AllergyAnswers.of(own, allergyFields)));
     }
     Map<String, String> scheduled =
         days.isEmpty() ? Map.of() : slotTimes.startTimes(spaceId, eventId);

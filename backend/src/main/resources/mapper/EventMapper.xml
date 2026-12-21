@@ -10,13 +10,15 @@
   </select>
 
   <select id="find" resultType="app.scene.event.lifecycle.EventRow">
-    SELECT id, space_id, lifecycle_status, lifecycle_version, start_date, end_date, time_zone
+    SELECT id, space_id, lifecycle_status, lifecycle_version, start_date, end_date, time_zone,
+           check_in_daily
     FROM events
     WHERE id = #{eventId} AND space_id = #{spaceId} AND deleted_at IS NULL
   </select>
 
   <select id="findForUpdate" resultType="app.scene.event.lifecycle.EventRow">
-    SELECT id, space_id, lifecycle_status, lifecycle_version, start_date, end_date, time_zone
+    SELECT id, space_id, lifecycle_status, lifecycle_version, start_date, end_date, time_zone,
+           check_in_daily
     FROM events
     WHERE id = #{eventId} AND space_id = #{spaceId} AND deleted_at IS NULL
     FOR UPDATE
@@ -41,6 +43,12 @@
     UPDATE events
     SET name = #{name}, start_date = #{startDate}, end_date = #{endDate}, place = #{place},
         time_zone = #{timeZone}
+    WHERE id = #{eventId} AND space_id = #{spaceId}
+  </update>
+
+  <!-- 날마다 도착·귀가 (#1305). -->
+  <update id="updateCheckInDaily">
+    UPDATE events SET check_in_daily = #{checkInDaily}
     WHERE id = #{eventId} AND space_id = #{spaceId}
   </update>
 

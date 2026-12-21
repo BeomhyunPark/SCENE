@@ -244,6 +244,7 @@ curl -sS \
 | `place` | 생략하거나 `null`, 또는 문자열. 앞뒤 공백을 자른 뒤 빈 값은 `null`이다. 200자를 넘으면 필드는 `place`다 |
 | `eventType` | 생략하거나 `null`, 또는 아래 8개 코드. 대소문자가 다르거나, 빈 문자열, 한국어 라벨, 숫자는 필드는 `eventType`이다 |
 | `timeZone` | 생략하면 `Asia/Seoul`. 보낼 때는 IANA 지역 id 문자열(`Asia/Phnom_Penh`, `America/Los_Angeles`)이다. 서버가 아는 id를 대소문자까지 그대로 써야 한다. `null`, 빈 문자열, 고정 오프셋(`+09:00`, `UTC+9`), 약어(`KST`), 모르는 id는 필드 `timeZone`이다(DEC-131, #1227) |
+| `checkInDaily` | 선택 boolean, 생략하면 `false`. [날마다 도착·귀가](#날마다-도착귀가)다(DEC-144, #1305). 화면은 성경학교를 만들 때만 `true`를 보내고, 서버는 유형을 보지 않고 받은 값을 저장한다(DEC-003). boolean이 아니면 필드 `checkInDaily` |
 | 그 밖의 키 | `400`이고 필드는 그 키다. `lifecycleStatus`도 그렇다 |
 
 `eventType`은 선택이다. 없는 값은 `null`이다. 서버는 이 값으로 권한, 검증, 상태 전이를 바꾸지 않는다(DEC-003). 화면 라벨은 클라이언트가 매핑한다.
@@ -274,11 +275,12 @@ curl -sS \
   "spaceId": "…",
   "spaceName": "Local space",
   "features": ["groups", "rooms", "meals", "rides", "checkin", "tasks", "wrapup"],
-  "timeZone": "Asia/Seoul"
+  "timeZone": "Asia/Seoul",
+  "checkInDaily": false
 }
 ```
 
-없는 기간·장소·유형은 `null`이다. `spaceId`·`spaceName`은 그 행사를 운영하는 조직이다(#387). 조직 멤버가 아닌 협력자도 어느 조직 행사인지 알 수 있게 둔다. 멤버·다른 행사·연락처는 없다(DEC-060). 감사 로그와 권한 override는 만들지 않는다.
+없는 기간·장소·유형은 `null`이다. `checkInDaily`(#1305)는 [날마다 도착·귀가](#날마다-도착귀가)이고 늘 값이 있다(V77 전 행사는 `false`). `spaceId`·`spaceName`은 그 행사를 운영하는 조직이다(#387). 조직 멤버가 아닌 협력자도 어느 조직 행사인지 알 수 있게 둔다. 멤버·다른 행사·연락처는 없다(DEC-060). 감사 로그와 권한 override는 만들지 않는다.
 
 `features`는 그 행사에서 켠 기능의 키다([행사 기능](#행사-기능), DEC-120). 순서는 늘 `groups`, `rooms`, `meals`, `rides`, `checkin`, `tasks`, `wrapup`이고 꺼진 것은 빠진다. 새 행사는 준비 업무만 켠 채(`["tasks"]`) 뼈대 메뉴와 함께 만들어진다(DEC-127, #1186. 전에는 `[]`, #1007). 행사 유형으로 켜지는 것은 없고, 유형별 추천은 화면(기능 더하기)만 보여 준다(DEC-003). 복제한 행사는 원래 행사의 기능을 가져온다. 상세·수정·날짜 옮기기·복제 응답이 모두 이 필드를 갖는다.
 
@@ -362,6 +364,7 @@ curl -sS \
 | `startDate`, `endDate` | 선택. 보낼 때는 둘 다 `YYYY-MM-DD`로 같이 보낸다. 하나만 있거나 `null`이거나 형식이 틀리면 `400`이고 필드는 그 키다(시작일이 없으면 `startDate`, 종료일이 없으면 `endDate`). 종료일이 시작일보다 앞이면 `endDate`. 기간은 지우지 않는다 |
 | `place` | 선택. 만들기와 같다. `null`이나 빈 글은 장소를 지운다 |
 | `timeZone` | 선택. 규칙은 만들기와 같다. `null`로 지울 수 없다(필드 `timeZone`) |
+| `checkInDaily` | 선택 boolean(#1305). 언제든 바꿀 수 있고 기록은 지우지 않는다. boolean이 아니면 필드 `checkInDaily` |
 | `confirmCheckInReset` | 선택 boolean. 아래 "진행 중 행사의 시작일을 미룰 때"의 확인이다. boolean이 아니면 `400`. 이것만 보내면 필드 `name`이다 |
 | 그 밖의 키 | `400`이고 필드는 그 키다. `eventType`, `lifecycleStatus`도 그렇다. 빈 본문 `{}`는 필드 `name`이다 |
 
@@ -3130,6 +3133,16 @@ CSRF가 필요하다.
 | 시작일 없음 | `reason: NO_START_DATE` |
 | 종료일 지남 | `reason: AFTER_END_DATE`, `endDate: "2027-01-24"` |
 
+#### 날마다 도착·귀가
+
+[#1305](https://github.com/BeomhyunPark/SCENE/issues/1305), DEC-144. 행사의 `checkInDaily`가 `true`면 도착 체크인과 떠남을 **행사일마다** 한 번씩 받는다(며칠짜리 낮 성경학교: 아침에 오고 오후에 집에 간다). `false`(기본, 수련회·유형 없는 행사)면 지금처럼 행사 전체에 한 번이다.
+
+- 오늘은 행사 시간대의 오늘 0시부터다. 그보다 앞서 기록된 도착·떠남은 **지난 날 기록**이라 오늘 수에 들지 않는다. 표는 그대로다: 사람마다 현재 행(`checkins`·`departures`) 하나를 날마다 다시 쓰고, 날마다의 기록은 이력(`checkin_logs`·`departure_logs`)에 남는다. 기록의 날은 `checkedInAt`·`departedAt`의 행사 시간대 날짜다.
+- 지난 날 도착이 있는 사람의 체크인은 `ALREADY_CHECKED_IN`이 아니라 새 `CHECKED_IN`이고 같은 `checkInId`를 쓴다. 떠남도 같다(같은 `departureId`, `pickedUpBy`는 그날 값).
+- 지난 날 기록의 취소는 `409 INVALID_STATE_TRANSITION`, `reason: OTHER_DAY`다(도착·떠남 모두). 오늘 도착이 없으면 떠남은 `NOT_CHECKED_IN`이다.
+- 오늘 것만 보는 곳: [현황](#get-apiv1operatoreventseventidcheck-inssummary)의 수와 `departure`, [명단](#get-apiv1operatoreventseventidcheck-in-roster)의 `checkIn`·`departure`·거르기, 식수 현황과 도착 상태, 참가 현황 표의 도착, 조장·조원 화면의 도착·귀가, 참가자 QR 화면(가족 포함)의 `checkedIn`·`departedAt`. 오늘 도착하고 아직 떠남이 없는 사람은 모두 `DUE`(귀가 예정)다.
+- 한 번이라도 도착했는지를 보는 곳(조·방 공개 DEC-110, 회고 재료, 신청 취소 때 함께 취소)은 그대로다.
+
 판정은 `event/checkin/CheckInDay` 한 곳이다. [현황](#get-apiv1operatoreventseventidcheck-inssummary)의 `dateBlock`이 같은 값이라 화면은 날짜를 따로 계산하지 않는다. 참가자 QR(`GET /api/v1/participant/check-in`)은 바뀌지 않는다. `DRAFT`·`ACTIVE`면 행사일 전에도 `AVAILABLE`이다(#549, 미리 받아 두기).
 
 [DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §6 뒤로 **시작일 쪽(`BEFORE_START_DATE`·`NO_START_DATE`)은 안전장치**다. `ACTIVE`는 [행사 운영 시작](#post-apiv1operatoreventseventidactivate)이 첫날부터만 되므로 보통은 걸리지 않고, #917 마이그레이션에서 체크인 기록 때문에 `ACTIVE`로 남은 행사에만 걸린다. **종료일 쪽(`AFTER_END_DATE`)은 규칙이다.** 자동 종료가 없어 `ACTIVE`가 종료일 뒤에도 남을 수 있고, 그때 체크인을 막는 곳은 여기뿐이다.
@@ -3220,6 +3233,8 @@ CSRF가 필요하다.
 
 `total`은 `SUBMITTED` 신청이 있는 참가자 수다. `checkedIn`은 그중 `CHECKED_IN`인 수다. 취소는 미완료다.
 
+`day`(#1305)는 [날마다 도착·귀가](#날마다-도착귀가) 행사에서 오늘(행사 시간대, `"2027-07-21"`)이고 모든 수가 그날 것이다. 행사 전체에 한 번인 행사는 `null`이다.
+
 `startDate`는 행사 시작일(없으면 `null`)이다. `dateBlock`(#901)은 `ACTIVE` 행사가 날짜 때문에 지금 체크인을 받지 않는 이유 `BEFORE_START_DATE`·`NO_START_DATE`·`AFTER_END_DATE`이고, 받으면 `null`이다. 체크인·취소가 돌려줄 `409`의 `reason`과 같은 값이다. `ACTIVE`가 아니면 늘 `null`이고 그때는 `eventStatus`를 본다. 화면은 `BEFORE_START_DATE`면 `startDate`로 "○월 ○일부터 체크인할 수 있어요"를, `AFTER_END_DATE`면 "행사 기간이 끝나 체크인할 수 없어요"를 보인다.
 
 **도착 예정 (E4 [#456](https://github.com/BeomhyunPark/SCENE/issues/456), DEC-089 Follow-up, 더하기만).** 응답에 `arrival`이 더해진다. 현장 운영 화면(2026-11-26부터, DEC-089 Follow-up 현장 운영)은 `coming`으로 "도착 예정" 수를, 명단 항목의 `arrival.status`(`COMING`이면 도착 예정, 그 밖의 미체크인은 미도착)와 `slot`(도착 예정 줄의 "2일차 저녁")을 쓰고, 도착 예정 거르기에 `arrival=COMING` 쿼리를 쓴다. `nextMeal`·`overdue`·`passed`·`unknown`은 화면이 쓰지 않는다.
@@ -3263,6 +3278,7 @@ CSRF가 필요하다.
 - `cohort`는 `SUBMITTED` 신청의 SYSTEM `COHORT` 답 `value.text`다. 없거나 꺼져 있으면 `null`이다.
 - `phoneLast4`는 `CHECKIN_WRITE`가 있을 때만 값이 있고, 없으면 `null`이다. `CONTACT_VIEW`는 남기지 않는다. 전체 전화는 이 응답에 없다.
 - `checkIn`은 한 번도 체크인하지 않았으면 `null`이다.
+- `allergy`(더하기만)는 그 사람의 알레르기 답이다(한 줄, 100자까지). 식수 현황 `allergy`와 같은 규칙으로 찾고, 답이 없거나 "없음" 같은 답이면 `null`이다. 건강 정보라서 `phoneLast4`처럼 `CHECKIN_WRITE`가 있을 때만 값이 있다.
 - `arrival`(E4, 더하기만)은 `{ "status": "OVERDUE", "slot": { "slotId": "opt_d1_dinner", "day": 1, "dayLabel": "1월 22일 (금)", "label": "저녁" } }`이다. 신청서에 칸이 없으면 `null`이다. `slot`은 그 상태의 도착 예정 칸이고, 모르거나 참석 칸이 없으면 `null`이다.
 - `arrival` 쿼리가 있으면 그 상태인 사람만 주고, `page`·`totalItems`는 거른 뒤의 수다. `q`·`checkedIn`과 함께 쓸 수 있다.
 
@@ -5357,6 +5373,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
   "nextSlotId": "opt_d1_dinner",
   "submitted": 62,
   "checkedIn": 41,
+  "allergy": 3,
   "unknown": { "count": 2, "arrived": 1 },
   "days": [
     {
@@ -5379,6 +5396,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 - **시각:** `startTime`은 일정표 작업본에서 그 `slotId`를 가진 항목의 시작 시각이고(`timeFromSchedule: true`), 없으면 기본 시각(아침 `08:00`, 점심 `12:00`, 저녁 `18:00`, 집회 `19:30`)이다. 시각의 출처는 일정표 하나다(DEC-090 §3): 설정을 저장하면 칸마다 항목이 저절로 생기므로([식사·집회 칸](#식사집회-칸)) 보통 `timeFromSchedule: true`이고, 운영자가 일정표에서 저녁을 `18:30`으로 고치면 여기도 `18:30`이다. `false`(기본 시각)는 운영자가 그 칸의 항목을 지웠거나 연결을 끊었을 때다. 응답 모양은 같다. 행사 시간대(`timeZone`, 기본 Asia/Seoul, DEC-131) 기준이다. 칸은 시작 1시간 뒤에 `passed: true`가 된다. 지나지 않은 첫 칸(집회 포함)이 지금 칸이고, `nextSlotId`는 지금 칸이거나 그 뒤인 첫 식사 칸이다. 모두 지났으면 `null`이다. `asOf`는 서버가 계산한 시각이다.
 - **칸의 숫자:** 그 칸에 참석하는 사람(`planned`)을 나눈다. 도착했으면 `arrived`. 안 왔고 그 칸의 도착 예정 칸(그 칸을 포함하는 연속 참석 칸 묶음의 첫 칸, `ArrivalSlots.dueSlot`)이 지금 칸이거나 그 뒤면 `coming`, 이미 지났으면 `missing`. `reflected` = `arrived` + `coming`(도착 반영 식수), `planned` = `arrived` + `coming` + `missing`이다.
 - **떠남 (#964, DEC-117 §7, 2026-12-10 사용자 결정).** 도착한 사람에게 [떠남](#떠남) 기록이 있으면, **떠남 기록 시각 이후에 시작하는 칸**(시작 시각 ≥ 떠남 시각, 시작 시각은 위와 같이 일정표 작업본 또는 기본 시각)에서 그 사람을 `arrived`에서 뺀다. `planned`는 그대로(신청 기준)라서 그 칸은 `planned` = `arrived` + `coming` + `missing` + (떠난 사람)이다. 떠난 사람 수는 따로 주지 않는다(화면에 새 숫자 없음). 떠남을 취소하면 다시 `arrived`에 든다. 체크인 명단의 도착 상태(`arrival`)는 바뀌지 않는다(떠난 사람은 `ARRIVED`).
+- **`allergy`**(더하기만): 알레르기 답이 있는 신청 수다. 라벨에 `알레르기`가 든, 켜 둔 글 질문(짧은 글·긴 글)의 답을 보고, 비었거나 "없음"·"해당 없음"·"X"·"-" 같은 답은 세지 않는다. 신청서에 그런 질문이 없으면 `0`이고, 설정이 없거나 식사 칸이 없어도 센다. 사람은 알려 주지 않고 수만 준다. 누구인지는 체크인 명단 `allergy`에 있다.
 - **`unknown`:** 참석 칸을 모르는 신청(답 없음·꺼진 질문·거꾸로 된 범위). 어느 칸에도 세지 않는다(신청 집계 `meals.unanswered`와 같은 수). `arrived`는 그중 도착한 수다.
 - 주방에 보낼 글을 복사하는 기능(DEC-089 §9)은 만들었다가 사용자 결정으로 뺐다(2026-11-25). 응답은 바뀌지 않았다.
 - 화면(2026-11-25부터)은 식사마다 `planned`(예정)·`arrived`(도착)와 `passed`(지난 식사에만 "식사 완료"), 그리고 `nextSlotId`·`label`·`startTime`만 쓴다. `coming`·`missing`·`reflected`·`timeFromSchedule`·`unknown`·`submitted`·`checkedIn`은 응답에 남아 있고 E4(`missing`과 "왔어야 함"이 같은 수)와 시험이 쓴다.

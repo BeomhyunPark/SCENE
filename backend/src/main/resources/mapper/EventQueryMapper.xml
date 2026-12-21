@@ -82,7 +82,8 @@
            e.event_type,
            e.space_id,
            s.name AS space_name,
-           e.time_zone
+           e.time_zone,
+           e.check_in_daily
     FROM events e
     JOIN spaces s ON s.id = e.space_id
     WHERE e.id = #{eventId}

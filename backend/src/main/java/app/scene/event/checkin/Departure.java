@@ -29,4 +29,14 @@ public record Departure(
   boolean departed() {
     return DEPARTED.equals(status);
   }
+
+  /** Departed on the day that starts at {@code since} (#1305); null {@code since} is any day. */
+  boolean departedSince(Instant since) {
+    return departed() && !otherDay(since);
+  }
+
+  /** Recorded on an earlier day of a daily event (#1305). */
+  boolean otherDay(Instant since) {
+    return since != null && departedAt.isBefore(since);
+  }
 }
