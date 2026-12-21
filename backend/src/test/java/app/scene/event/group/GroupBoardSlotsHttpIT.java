@@ -152,7 +152,7 @@ class GroupBoardSlotsHttpIT {
 
     JsonNode participants = board.get("participants");
     assertThat(participants.get(0).propertyNames())
-        .endsWith("publishedLeader", "publishedDeputy", "slotIds");
+        .endsWith("publishedLeader", "publishedDeputy", "slotIds", "staff");
     assertThat(attended(board, "가람")).isEqualTo(ALL);
     assertThat(attended(board, "바다")).isEqualTo(ALL);
     // In slot order, whatever order the answer listed them in.
