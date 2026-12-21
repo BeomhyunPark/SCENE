@@ -106,6 +106,33 @@ export function arrivalStandings(eventId: string): ArrivalStandings {
   return { slotted: true, asOf, nextMeal: slotOf(next), byParticipant, counts };
 }
 
+const NO_ALLERGY = new Set(["없음", "없어요", "없습니다", "해당없음", "해당 없음", "해당사항없음", "해당 사항 없음", "무", "x", "-", "no", "none", "n/a"]);
+
+/**
+ * Mock of AllergyAnswers: the 알레르기 answer by participant, from the visible text questions whose label has 알레르기.
+ * An empty or "없음" style answer is no allergy; one line, cut to 100 characters.
+ */
+export function allergyAnswers(eventId: string): Map<string, string> {
+  const form = eventFormDetail(eventId);
+  const fieldIds = (form?.fields ?? [])
+    .filter((field) => !field.hidden && (field.answerType === "SHORT_TEXT" || field.answerType === "LONG_TEXT") && field.label.includes("알레르기"))
+    .map((field) => field.fieldId);
+  const found = new Map<string, string>();
+  if (fieldIds.length === 0) return found;
+  for (const row of tableApplications(eventId)) {
+    const parts: string[] = [];
+    for (const fieldId of fieldIds) {
+      const text = row.answers[fieldId]?.text;
+      const value = typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "";
+      if (value !== "" && !NO_ALLERGY.has(value.toLowerCase())) parts.push(value);
+    }
+    if (parts.length === 0) continue;
+    const joined = parts.join(" / ");
+    found.set(row.participantId, joined.length <= 100 ? joined : `${joined.slice(0, 99)}…`);
+  }
+  return found;
+}
+
 export function mealCounts(eventId: string): MealCounts {
   const now = pinnedNow ?? new Date();
   const rows = tableApplications(eventId);
@@ -115,6 +142,7 @@ export function mealCounts(eventId: string): MealCounts {
     asOf: new Date(Math.floor(now.getTime() / 1000) * 1000).toISOString().replace(".000Z", "Z"),
     submitted: rows.length,
     checkedIn: rows.filter((row) => arrived(row.participantId)).length,
+    allergy: allergyAnswers(eventId).size,
   };
   const form = eventFormDetail(eventId);
   const slots = form ? formSlots(form) : null;

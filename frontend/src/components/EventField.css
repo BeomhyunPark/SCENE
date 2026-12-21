@@ -463,6 +463,11 @@ button.event-field__row-main {
   font: var(--scene-caption-m);
 }
 
+/* The allergy answer under the name: the one line a desk volunteer must not miss, so it takes the warning color. */
+.event-field__allergy {
+  color: var(--color-warning-fg);
+}
+
 /* Status chip: pill, bg-subtle, Label/S, 10px empty circle (Icon · empty circle 1813:91301). */
 .event-field__badge {
   display: inline-flex;
