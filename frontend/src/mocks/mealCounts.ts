@@ -133,6 +133,22 @@ export function allergyAnswers(eventId: string): Map<string, string> {
   return found;
 }
 
+/** 보호자 이름 by participant, like GuardianAnswers: the first visible short text question with 보호자 and 이름. */
+export function guardianAnswers(eventId: string): Map<string, string> {
+  const form = eventFormDetail(eventId);
+  const field = (form?.fields ?? []).find(
+    (one) => !one.hidden && one.answerType === "SHORT_TEXT" && one.label.includes("보호자") && one.label.includes("이름"),
+  );
+  const found = new Map<string, string>();
+  if (!field) return found;
+  for (const row of tableApplications(eventId)) {
+    const text = row.answers[field.fieldId]?.text;
+    const value = typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "";
+    if (value !== "") found.set(row.participantId, value.length <= 50 ? value : `${value.slice(0, 49)}…`);
+  }
+  return found;
+}
+
 export function mealCounts(eventId: string): MealCounts {
   const now = pinnedNow ?? new Date();
   const rows = tableApplications(eventId);

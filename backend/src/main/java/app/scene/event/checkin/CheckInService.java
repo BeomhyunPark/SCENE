@@ -229,7 +229,8 @@ public class CheckInService {
               stay.lodging(),
               snapshot.of(row.participantId()),
               departureOf(row, departed, snapshot, at, since),
-              phoneVisible ? snapshot.allergyOf(row.participantId()) : null));
+              phoneVisible ? snapshot.allergyOf(row.participantId()) : null,
+              phoneVisible ? snapshot.guardianOf(row.participantId()) : null));
     }
     return ItemPage.of(items, request, total);
   }

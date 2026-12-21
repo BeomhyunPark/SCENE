@@ -73,7 +73,14 @@ export function PickupDialog({
   onClose: () => void;
   onConfirm: (pickedUpBy: string) => void;
 }) {
-  return <AskPickup title={`${participantLabel(item)} 님 귀가`} onClose={onClose} onConfirm={onConfirm} />;
+  return (
+    <AskPickup
+      title={`${participantLabel(item)} 님 귀가`}
+      guardian={item.guardian}
+      onClose={onClose}
+      onConfirm={onConfirm}
+    />
+  );
 }
 
 /** "n명 귀가" on 성경학교·캠프 (DEC-135): one 데려간 사람 for everyone picked. */
@@ -91,10 +98,13 @@ export function BatchPickupDialog({
 
 function AskPickup({
   title,
+  guardian = null,
   onClose,
   onConfirm,
 }: {
   title: string;
+  /** The 보호자 이름 the form named, to match the person picking up against (user 2026-12-21). */
+  guardian?: string | null;
   onClose: () => void;
   onConfirm: (pickedUpBy: string) => void;
 }) {
@@ -112,6 +122,7 @@ function AskPickup({
         </DialogAction>
       }
     >
+      {guardian ? <p className="event-field__pickup-guardian">보호자 {guardian}</p> : null}
       <PickupInput value={value} onChange={setValue} onSubmit={confirm} autoFocus />
     </ConfirmDialog>
   );
