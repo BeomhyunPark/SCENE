@@ -167,7 +167,7 @@ describe("task month (#475)", () => {
     expect(screen.getByRole("grid", { name: "2027년 2월" })).toBeInTheDocument();
   });
 
-  it("returns to the month and the month being viewed after opening a task (#694)", async () => {
+  it("opens a month task in a side drawer and keeps the month being viewed (#694)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
     wideScreen();
@@ -186,8 +186,11 @@ describe("task month (#475)", () => {
     fireEvent.click(screen.getByRole("button", { name: "월" }));
     fireEvent.click(screen.getByRole("button", { name: "다음 달" }));
     fireEvent.click(within(screen.getByRole("grid", { name: "2027년 2월" })).getAllByRole("button", { name: "숙소 확정" })[0]);
-    fireEvent.click(await screen.findByRole("link", { name: "업무 목록" }, { timeout: 4000 }));
-    expect(await screen.findByRole("grid", { name: "2027년 2월" })).toBeInTheDocument();
+    const drawer = await screen.findByRole("dialog", { name: "준비 업무" }, { timeout: 4000 });
+    expect(await within(drawer).findByRole("textbox", { name: "업무 제목" })).toHaveValue("숙소 확정");
+    fireEvent.click(within(drawer).getByRole("button", { name: "닫기" }));
+    expect(screen.queryByRole("dialog", { name: "준비 업무" })).not.toBeInTheDocument();
+    expect(screen.getByRole("grid", { name: "2027년 2월" })).toBeInTheDocument();
   });
 
   it("draws the month even before any task exists", async () => {
