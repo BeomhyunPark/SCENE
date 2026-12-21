@@ -34,6 +34,7 @@ function member(id: string, slotIds: string[] | null, extra: Partial<GroupAttend
     attendance: attendance(slotIds, extra),
     room: null,
     applicationRevisedAt: null,
+    me: false,
   };
 }
 

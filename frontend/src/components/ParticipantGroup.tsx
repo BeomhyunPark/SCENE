@@ -97,7 +97,7 @@ function GroupBody({ eventId, data, name, now }: { eventId: string; data: GroupS
   const deputies = data.group.deputies.map((item) => item.name).filter((item) => item.trim().length > 0);
   return (
     <>
-      <div className={`participant-group__summary${data.leader ? " participant-group__summary--compact" : ""}`}>
+      <div className={`participant-group__summary${data.leaderView ? " participant-group__summary--compact" : ""}`}>
         {name ? <p className="participant-group__owner">{name}님의 조</p> : null}
         <p className="participant-group__name">{data.group.name}</p>
         <p className="participant-group__leaders">
@@ -117,9 +117,9 @@ function GroupBody({ eventId, data, name, now }: { eventId: string; data: GroupS
           </p>
         ) : null}
       </div>
-      {data.leader && data.leaderView ? (
+      {data.leaderView ? (
         <LeaderStatus eventId={eventId} view={data.leaderView} today={koreaDate(now)} />
-      ) : !data.leader && data.rosterVisible && data.members ? (
+      ) : data.rosterVisible && data.members ? (
         <Roster members={data.members} />
       ) : null}
       <UpdatedAt at={data.publishedAt} />
@@ -164,8 +164,8 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
   const memberId = useMemberId();
   const href = (member: LeaderViewMember) =>
     participantPath(eventId, "group", "members", member.participantId) + (memberId ? `?for=${encodeURIComponent(memberId)}` : "");
-  // The leader is the one leader of the group (조당 1명), so the 조장 row is "나".
-  const isMe = (member: LeaderViewMember) => member.leader;
+  // The 조장 or the 부조장 reading this (#1303).
+  const isMe = (member: LeaderViewMember) => member.me;
 
   return (
     <section className="participant-group__status" aria-labelledby="participant-group-status-title">

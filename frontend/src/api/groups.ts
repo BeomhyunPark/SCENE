@@ -40,6 +40,8 @@ export type BoardParticipant = {
    * MEALS answer), which is not the same as [] (no slot). Always null when the board has no `slots`.
    */
   slotIds: string[] | null;
+  /** 구분 is 교사·스태프 (#1303): they lead or sit beside a leader, and 자동 편성 leaves them out. */
+  staff: boolean;
 };
 
 export type SlotMeal = "BREAKFAST" | "LUNCH" | "DINNER" | "WORSHIP";
@@ -473,6 +475,7 @@ function parseParticipant(value: unknown): BoardParticipant {
     publishedLeader: value.publishedLeader === true,
     publishedDeputy: value.publishedDeputy === true,
     slotIds: Array.isArray(value.slotIds) ? value.slotIds.filter((id): id is string => typeof id === "string") : null,
+    staff: value.staff === true,
   };
 }
 

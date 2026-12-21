@@ -62,9 +62,12 @@ export function RoleBadge(props: { person: BoardParticipant; compact?: boolean }
   );
 }
 
+/** The word the form's 구분 uses for staff (#1303), shown where no 조장·부조장 mark is. */
+export const STAFF_WORD = "교사·스태프";
+
 function Role({ person, compact = false }: { person: BoardParticipant; compact?: boolean }) {
-  if (!person.leader && !person.deputy) return null;
-  const word = person.leader ? "조장" : "부조장";
+  if (!person.leader && !person.deputy && !person.staff) return null;
+  const word = person.leader ? "조장" : person.deputy ? "부조장" : STAFF_WORD;
   if (!compact) return <span className={`event-groups__role${person.leader ? " event-groups__role--leader" : ""}`}>{word}</span>;
   // 조 카드 줄: 배지 없이 이름 색(조장·부조장)으로 보인다. 말은 화면 읽기용으로만 남긴다.
   return <span className="event-groups__visually-hidden">{word}</span>;

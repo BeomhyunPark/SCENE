@@ -1,6 +1,6 @@
 import { eventKind, type BundleKey } from "../../api/eventKinds";
 import type { EventType } from "../../api/events";
-import type { FieldInput, FormField } from "../../api/forms";
+import type { FieldInput, FormField, ShowWhen } from "../../api/forms";
 
 /**
  * Ready-made question bundles (DEC-129, #1225). One click adds a bundle's questions through the
@@ -87,4 +87,44 @@ const titleKey = (label: string) => label.normalize("NFC").replace(/\s+/g, "");
 export function missingQuestions(bundle: QuestionBundle, fields: readonly FormField[]): FieldInput[] {
   const titles = new Set(fields.map((field) => titleKey(field.label)));
   return bundle.questions.filter((input) => !titles.has(titleKey(input.label ?? "")));
+}
+
+/** The ROLE option a 참가자 picks (#1303). The server keeps the id when the operator rewords it. */
+export const ROLE_PARTICIPANT = "opt_participant";
+
+/** Asked of a 교사 too: their own emergency contact, and what they cannot eat. */
+const ASKED_OF_EVERYONE = new Set(["비상 연락처", "알레르기·복용약"].map(titleKey));
+
+/** 보호자 and 아이 정보 questions are about the child: a 교사·스태프 is not asked them (#1303). */
+const FOR_PARTICIPANTS = new Set(
+  QUESTION_BUNDLES.filter((bundle) => bundle.key === "GUARDIAN" || bundle.key === "CHILD")
+    .flatMap((bundle) => bundle.questions.map((input) => titleKey(input.label ?? "")))
+    .filter((title) => !ASKED_OF_EVERYONE.has(title)),
+);
+
+export function forParticipants(label: string): boolean {
+  return FOR_PARTICIPANTS.has(titleKey(label));
+}
+
+/** "참가자만" on the form's 구분 question, or null while the form does not ask 구분. */
+export function participantsOnly(fields: readonly FormField[]): ShowWhen | null {
+  const role = fields.find((field) => field.presetKey === "ROLE" && field.presetActive === true && !field.hidden);
+  return role ? { fieldId: role.fieldId, optionIds: [ROLE_PARTICIPANT] } : null;
+}
+
+/**
+ * A bundle's questions as added to this form: the ones about the child are asked of 참가자 only
+ * while the form asks 구분.
+ */
+export function bundleInputs(bundle: QuestionBundle, fields: readonly FormField[]): FieldInput[] {
+  const when = participantsOnly(fields);
+  return missingQuestions(bundle, fields).map((input) =>
+    when && forParticipants(input.label ?? "") ? { ...input, showWhen: when } : input,
+  );
+}
+
+/** Questions about the child that 구분, just turned on, should hide from 교사·스태프. */
+export function childQuestionsToNarrow(fields: readonly FormField[]): FormField[] {
+  if (!participantsOnly(fields)) return [];
+  return fields.filter((field) => field.presetKey === null && field.showWhen === null && forParticipants(field.label));
 }

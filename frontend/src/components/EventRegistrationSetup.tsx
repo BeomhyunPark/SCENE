@@ -43,7 +43,14 @@ import { QuestionEditor } from "./formBuilder/QuestionEditor";
 import { SetupCard } from "./formBuilder/SetupCard";
 import { WordingEditor } from "./formBuilder/WordingEditor";
 import { enabledFeatures } from "../api/eventFeatures";
-import { bundlesFor, missingQuestions, type QuestionBundle } from "./formBuilder/questionBundles";
+import {
+  bundleInputs,
+  bundlesFor,
+  childQuestionsToNarrow,
+  missingQuestions,
+  participantsOnly,
+  type QuestionBundle,
+} from "./formBuilder/questionBundles";
 import { groupFields, type QuestionGroupKey } from "./formBuilder/questionGroups";
 import {
   TYPE_LABELS,
@@ -259,7 +266,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   /** A question bundle (DEC-129): its questions the form lacks, added one by one as custom questions. */
   async function addBundle(bundle: QuestionBundle) {
     if (!form.data) return;
-    const missing = missingQuestions(bundle, allFields);
+    const missing = bundleInputs(bundle, allFields);
     if (missing.length === 0) return;
     setBanner("");
     setFieldError("");
@@ -279,7 +286,17 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     setSetupError("");
     setPending(true);
     try {
-      remember(await putSetup(eventId, form.data.formId, setup));
+      let detail = await putSetup(eventId, form.data.formId, setup);
+      remember(detail);
+      // 구분 just turned on (#1303): the 보호자·아이 questions already here are for 참가자 only. A form
+      // with applications keeps its conditions, so those stay asked of everyone.
+      const when = participantsOnly(detail.fields);
+      if (when && !detail.locked) {
+        for (const field of childQuestionsToNarrow(detail.fields)) {
+          detail = await updateField(eventId, detail.formId, field.fieldId, { showWhen: when });
+          remember(detail);
+        }
+      }
       // The made questions show in the list and the preview at once (#1253).
       setPanel(null);
     } catch (caught) {

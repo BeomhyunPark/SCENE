@@ -5,8 +5,8 @@ import { ApiError } from "./errors";
 /**
  * The participant's own group from the latest publication (#300, #303, DEC-072, DEC-083 · #452).
  * `group` is set only while ASSIGNED. `members` is the roster (name, 또래, 성별, leader and "me" marks)
- * when `rosterVisible`: always for the leader, for other members while the event switch is on. Only a
- * leader gets `leaderView` (member ids, arrival, attendance, room). No phone or answers are here: those
+ * when `rosterVisible`: always for the leader, for other members while the event switch is on. The
+ * 조장 and, since #1303, the 부조장 get `leaderView` (member ids, arrival, attendance, room). No phone or answers are here: those
  * come one person at a time from the member detail. Values live in the query cache only; never write
  * them to localStorage or sessionStorage.
  *
@@ -20,7 +20,7 @@ export type ParticipantGroupMember = {
   cohort: string | null;
   gender: string | null;
   leader: boolean;
-  /** 부조장 (DEC-112): a mark only; deputies get no leaderView. */
+  /** 부조장 (DEC-112). Since #1303 a 부조장 reading this gets the leaderView too. */
   deputy: boolean;
   me: boolean;
 };
@@ -62,6 +62,8 @@ export type LeaderViewMember = {
   attendance: GroupAttendance;
   room: GroupRoom | null;
   applicationRevisedAt: string | null;
+  /** The reader: the 조장, or since #1303 the 부조장, who sees the same screen. */
+  me: boolean;
 };
 
 export type LeaderView = {
@@ -148,7 +150,8 @@ function parse(value: unknown): ParticipantGroup {
     leader,
     rosterVisible,
     members: rosterVisible ? parseMembers(value.members) : null,
-    leaderView: leader ? parseLeaderView(value.leaderView) : null,
+    // The 조장, or the 부조장 (#1303): whoever the server sends it to.
+    leaderView: value.leaderView ? parseLeaderView(value.leaderView) : null,
   };
 }
 
@@ -184,6 +187,7 @@ function parseLeaderView(value: unknown): LeaderView | null {
             attendance: parseAttendance(item.attendance),
             room: parseRoom(item.room),
             applicationRevisedAt: typeof item.applicationRevisedAt === "string" ? item.applicationRevisedAt : null,
+            me: typeof item.me === "boolean" ? item.me : item.leader === true,
           },
         ];
       })

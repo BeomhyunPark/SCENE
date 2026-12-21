@@ -251,6 +251,30 @@ describe("participant group", () => {
     expect(within(status).getAllByText("참석 칸을 모르는 조원 1명은 세지 않았어요.").length).toBeGreaterThan(0);
   });
 
+  it("shows a 부조장 the same 조원 현황, with 나 on their own row (#1303)", async () => {
+    const [lead, mate, third] = LEADER.leaderView.members;
+    server.use(
+      ...signedIn(),
+      group({
+        ...LEADER,
+        leader: false,
+        group: { ...LEADER.group, deputies: [{ name: "이수진" }] },
+        leaderView: {
+          ...LEADER.leaderView,
+          members: [{ ...lead, me: false }, { ...mate, deputy: true, me: true }, { ...third, me: false }],
+        },
+      }),
+    );
+    openApp();
+    const status = await screen.findByRole("region", { name: "조원 현황" });
+    const all = within(status).getByRole("list", { name: "우리 조 조원" });
+    expect(within(all).getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "94 김민수남조장도착 17:12",
+      "95 이수진여부조장나최근 수정미도착",
+      "박지훈미도착",
+    ]);
+  });
+
   it("opens a member once with a call link, the server's answer text and 최근 수정", async () => {
     let reads = 0;
     server.use(

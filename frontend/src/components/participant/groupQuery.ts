@@ -20,7 +20,7 @@ export function useParticipantGroupQuery(eventId: string, options: { leaderRefre
     queryFn: ({ signal }) => getParticipantGroup(signal, memberId),
     ...participantCardQuery,
     refetchInterval: (current) =>
-      options.leaderRefresh && current.state.data?.leader ? LEADER_REFRESH_MS : false,
+      options.leaderRefresh && current.state.data?.leaderView ? LEADER_REFRESH_MS : false,
     refetchIntervalInBackground: false,
   });
   useSessionGuard(query.error);
