@@ -16,30 +16,25 @@ import tools.jackson.databind.JsonNode;
  * slots here, so a slot has the same id, order and label in both and the board's per-slot counts
  * add up to the summary's.
  *
- * <p>A slot id is the {@code MEALS} option id ({@code opt_d<day>_<meal>}). Days follow {@code
- * setup.schedule}, slots in a day go breakfast → lunch → dinner → worship, and a day without a slot
- * is left out.
+ * <p>A slot id is the {@code MEALS} option id ({@code opt_d<day>_<column key>}). Days follow {@code
+ * setup.schedule}, slots in a day follow the setup's columns ({@link FormSetup#columns}: 아침 → 점심 →
+ * 저녁 → 집회 unless the operator changed them, #1320), and a day without a slot is left out.
  */
 public final class MealSlots {
 
-  /** Setup schedule key, kind, and generated wording, in question order. */
-  private static final List<String[]> KINDS =
-      List.of(
-          new String[] {"breakfast", "BREAKFAST", "아침"},
-          new String[] {"lunch", "LUNCH", "점심"},
-          new String[] {"dinner", "DINNER", "저녁"},
-          new String[] {"worship", "WORSHIP", "집회"});
-
-  /**
-   * Start time ({@code HH:mm}) a new schedule item of a slot gets, and the time of a slot no item
-   * holds (DEC-089 §5, DEC-090 §3), by {@code meal}.
-   */
+  /** Default start of each usual kind, for a slot built without a column. */
   private static final Map<String, String> DEFAULT_STARTS =
       Map.of("BREAKFAST", "08:00", "LUNCH", "12:00", "DINNER", "18:00", "WORSHIP", "19:30");
 
+  /** The usual column keys in order, for {@link #order(String)}. */
+  private static final List<String> USUAL = List.of("breakfast", "lunch", "dinner", "worship");
+
+  /** Room for this many columns in one day's order numbers. */
+  private static final int STRIDE = 100;
+
   private MealSlots() {}
 
-  /** {@code HH:mm} default start of a {@code meal} (BREAKFAST, LUNCH, DINNER or WORSHIP). */
+  /** {@code HH:mm} default start of a usual {@code meal} (BREAKFAST, LUNCH, DINNER or WORSHIP). */
   public static String defaultStart(String meal) {
     String start = DEFAULT_STARTS.get(meal);
     if (start == null) {
@@ -53,8 +48,23 @@ public final class MealSlots {
     return "WORSHIP".equals(meal) ? "WORSHIP" : "MEAL";
   }
 
-  /** {@code meal} is BREAKFAST, LUNCH, DINNER or WORSHIP. */
-  public record Slot(String optionId, String meal, String label) {}
+  /**
+   * {@code meal} is the column kind: BREAKFAST, LUNCH, DINNER or WORSHIP, or MEAL for a meal the
+   * operator added (#1320). {@code start} is the column's {@code HH:mm} default start, and {@code
+   * order} the slot's place in slot order: day, then column.
+   */
+  public record Slot(String optionId, String meal, String label, String start, int order) {
+
+    /** A slot of the four usual columns, as before #1320. */
+    public Slot(String optionId, String meal, String label) {
+      this(optionId, meal, label, defaultStart(meal), MealSlots.order(optionId));
+    }
+
+    /** True for a worship slot, which 식수 does not count. */
+    public boolean worship() {
+      return "WORSHIP".equals(meal);
+    }
+  }
 
   /** {@code label} is the generated day label, for example {@code 1월 22일 (금)}. */
   public record Day(int day, LocalDate date, String label, List<Slot> slots) {}
@@ -62,7 +72,7 @@ public final class MealSlots {
   /**
    * The setup's days that have a slot. Empty when the setup is null, or has no start date or no
    * schedule, or no day has a slot. {@code labels} gives the current {@code MEALS} option label for
-   * a slot id, or null to use the generated wording.
+   * a slot id, or null to use the column's word.
    */
   public static List<Day> days(JsonNode setup, Function<String, String> labels) {
     if (setup == null) {
@@ -73,18 +83,26 @@ public final class MealSlots {
     if (!start.isString() || !schedule.isArray()) {
       return List.of();
     }
+    List<FormSetup.Column> columns = FormSetup.columns(setup);
     LocalDate first = LocalDate.parse(start.asString());
     List<Day> days = new ArrayList<>();
     for (int day = 1; day <= schedule.size(); day++) {
       JsonNode entry = schedule.get(day - 1);
       List<Slot> slots = new ArrayList<>();
-      for (String[] kind : KINDS) {
-        if (!entry.path(kind[0]).booleanValue()) {
+      for (int index = 0; index < columns.size(); index++) {
+        FormSetup.Column column = columns.get(index);
+        if (!entry.path(column.key()).booleanValue()) {
           continue;
         }
-        String id = "opt_d" + day + "_" + kind[0];
+        String id = "opt_d" + day + "_" + column.key();
         String label = labels.apply(id);
-        slots.add(new Slot(id, kind[1], label == null ? kind[2] : label));
+        slots.add(
+            new Slot(
+                id,
+                column.kind(),
+                label == null ? column.word("집회") : label,
+                column.start(),
+                day * STRIDE + index));
       }
       if (!slots.isEmpty()) {
         LocalDate date = first.plusDays(day - 1L);
@@ -120,36 +138,76 @@ public final class MealSlots {
   }
 
   /**
-   * Position of a slot id in slot order (day, then breakfast → lunch → dinner → worship), or -1
-   * when {@code id} is not a slot id. Arrival and departure answers compare by this.
+   * Position of a usual slot id in slot order (day, then breakfast → lunch → dinner → worship), or
+   * -1 when {@code id} is not one. A setup may have other columns (#1320): use {@link #order(List,
+   * String)} for its slots.
    */
   public static int order(String id) {
-    if (id == null || !id.startsWith("opt_d")) {
+    int day = day(id);
+    if (day < 0) {
       return -1;
     }
-    int bar = id.indexOf('_', 5);
-    if (bar < 0) {
+    int index = USUAL.indexOf(id.substring(id.indexOf('_', 5) + 1));
+    return index < 0 ? -1 : day * STRIDE + index;
+  }
+
+  /**
+   * Position of a slot id in the slot order of {@code days}, or -1. A slot the day no longer has
+   * still has a place when its column is on another day, so an answer made before the operator
+   * unchecked it keeps its place.
+   */
+  public static int order(List<Day> days, String id) {
+    if (id == null) {
       return -1;
     }
-    int day;
-    try {
-      day = Integer.parseInt(id.substring(5, bar));
-    } catch (NumberFormatException exception) {
+    int day = day(id);
+    if (day < 0) {
       return -1;
     }
-    String kind = id.substring(bar + 1);
-    for (int index = 0; index < KINDS.size(); index++) {
-      if (KINDS.get(index)[0].equals(kind)) {
-        return day * KINDS.size() + index;
+    String key = key(id);
+    for (Day each : days) {
+      for (Slot slot : each.slots()) {
+        if (key.equals(key(slot.optionId()))) {
+          return day * STRIDE + slot.order() % STRIDE;
+        }
       }
     }
     return -1;
   }
 
+  /** Position of a slot id among {@code columns} (day, then column), or -1. */
+  static int columnOrder(List<FormSetup.Column> columns, String id) {
+    int day = day(id);
+    if (day < 0) {
+      return -1;
+    }
+    String key = key(id);
+    for (int index = 0; index < columns.size(); index++) {
+      if (columns.get(index).key().equals(key)) {
+        return day * STRIDE + index;
+      }
+    }
+    return -1;
+  }
+
+  private static String key(String id) {
+    return id.substring(id.indexOf('_', 5) + 1);
+  }
+
   /** Day number of a slot id, or -1. */
   public static int day(String id) {
-    int order = order(id);
-    return order < 0 ? -1 : order / KINDS.size();
+    if (id == null || !id.startsWith("opt_d")) {
+      return -1;
+    }
+    int bar = id.indexOf('_', 5);
+    if (bar < 0 || bar == id.length() - 1) {
+      return -1;
+    }
+    try {
+      return Integer.parseInt(id.substring(5, bar));
+    } catch (NumberFormatException exception) {
+      return -1;
+    }
   }
 
   /**
@@ -186,15 +244,15 @@ public final class MealSlots {
       return attended(days, true, null);
     }
     if (mode(setup) == FormSetup.Mode.RANGE && PARTIAL.equals(kind)) {
-      int from = order(optionId(answers.arrival()));
-      int to = order(optionId(answers.departure()));
+      int from = order(days, optionId(answers.arrival()));
+      int to = order(days, optionId(answers.departure()));
       if (from < 0 || to < 0 || from > to) {
         return null;
       }
       List<String> out = new ArrayList<>();
       for (Day day : days) {
         for (Slot slot : day.slots()) {
-          int at = order(slot.optionId());
+          int at = slot.order();
           if (at >= from && at <= to) {
             out.add(slot.optionId());
           }
@@ -210,11 +268,11 @@ public final class MealSlots {
    * n}) when they arrive on day {@code n} or earlier and leave on day {@code n + 1} or later. Null
    * when the range is unknown, as in {@link #attended(JsonNode, List, String, Answers)}.
    */
-  public static List<Integer> nights(Answers answers) {
+  public static List<Integer> nights(List<FormSetup.Column> columns, Answers answers) {
     String arrival = optionId(answers.arrival());
     String departure = optionId(answers.departure());
-    int from = order(arrival);
-    int to = order(departure);
+    int from = columnOrder(columns, arrival);
+    int to = columnOrder(columns, departure);
     if (from < 0 || to < 0 || from > to) {
       return null;
     }
@@ -260,7 +318,7 @@ public final class MealSlots {
    * <ul>
    *   <li>Someone who checked {@code NO_LODGING} sleeps no night (DEC-074 Follow-up 2026-11-17).
    *   <li>A full attendee sleeps every night; a worship-only attendee none.
-   *   <li>A RANGE-mode partial attendee sleeps the nights of {@link #nights(Answers)}.
+   *   <li>A RANGE-mode partial attendee sleeps the nights of {@link #nights(List, Answers)}.
    *   <li>Another partial attendee sleeps the nights chosen in {@code LODGING}; the question is
    *       optional, so no answer is no night.
    * </ul>
@@ -285,7 +343,7 @@ public final class MealSlots {
       return out;
     }
     if (mode(setup) == FormSetup.Mode.RANGE) {
-      List<Integer> range = nights(slots);
+      List<Integer> range = nights(FormSetup.columns(setup), slots);
       if (range == null) {
         return null;
       }

@@ -12,7 +12,7 @@ import { publishedRoomOf, publishedRoomsOf } from "./participantRoomStore";
 import { permissionsFor } from "./taskStore";
 
 /** The 새가족 option label (DEC-070 Follow-up 2026-11-17). The board shows it as the middle group. */
-const NEWCOMER_LABEL = "새가족 (등반X)";
+const NEWCOMER_LABEL = "새가족";
 
 /**
  * Shaped like GroupController (#299). Write order follows backend/docs/api.md "조 편성":
@@ -1355,7 +1355,7 @@ function seedPeople(): Person[] {
     ["오세훈", "96", MALE, "FULL", "청년2부", "요셉셀"],
     ["윤가은", "97", FEMALE, "FULL", "청년1부", "다윗셀"],
   ];
-  // 새가족 (등반X) chosen as middle group: 박서준·윤가은. 정민호 has no answer, others a listed group.
+  // 새가족 chosen as middle group: 박서준·윤가은. 정민호 has no answer, others a listed group.
   const newcomers: Record<number, boolean | null> = { 2: true, 9: true, 5: null };
   return rows.map(([name, cohort, gender, attendance, middleGroup, cell], index) => ({
     participantId: `00000000-0000-4000-8000-0000000004${String(index).padStart(2, "0")}`,

@@ -404,7 +404,7 @@ function parseParticipant(value: unknown): RoomParticipant {
 function parseSlot(value: unknown): AttendanceSlot[] {
   if (!isRecord(value) || typeof value.slotId !== "string" || !isCount(value.day) || typeof value.label !== "string") return [];
   const meal = value.meal;
-  if (meal !== "BREAKFAST" && meal !== "LUNCH" && meal !== "DINNER" && meal !== "WORSHIP") return [];
+  if (meal !== "BREAKFAST" && meal !== "LUNCH" && meal !== "DINNER" && meal !== "WORSHIP" && meal !== "MEAL") return [];
   return [
     {
       slotId: value.slotId,

@@ -12,7 +12,7 @@ import type { LifecycleStatus } from "./events";
 export type ScheduleCategory = "WORSHIP" | "MEAL" | "PROGRAM" | "GROUP" | "FREE" | "MOVE" | "OTHER";
 export type ScheduleAudience = "ALL" | "LEADERS" | "STAFF";
 export type SchedulePublishState = "UNCHANGED" | "ADDED" | "CHANGED";
-export type ScheduleSlotMeal = "BREAKFAST" | "LUNCH" | "DINNER" | "WORSHIP";
+export type ScheduleSlotMeal = "BREAKFAST" | "LUNCH" | "DINNER" | "WORSHIP" | "MEAL";
 
 export const SCHEDULE_CATEGORIES: readonly ScheduleCategory[] = ["WORSHIP", "MEAL", "PROGRAM", "GROUP", "FREE", "MOVE", "OTHER"];
 
@@ -365,7 +365,7 @@ function parseSlot(value: unknown): ScheduleSlot | null {
     slotId: value.slotId,
     day: value.day,
     dayLabel: typeof value.dayLabel === "string" ? value.dayLabel : `${value.day}일차`,
-    meal: (["BREAKFAST", "LUNCH", "DINNER", "WORSHIP"].includes(value.meal as string) ? value.meal : "WORSHIP") as ScheduleSlotMeal,
+    meal: (["BREAKFAST", "LUNCH", "DINNER", "WORSHIP", "MEAL"].includes(value.meal as string) ? value.meal : "WORSHIP") as ScheduleSlotMeal,
     label: typeof value.label === "string" ? value.label : value.slotId,
     sortOrder: isCount(value.sortOrder) ? value.sortOrder : 0,
     linkedItemId: stringOrNull(value.linkedItemId),

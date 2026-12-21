@@ -1,7 +1,7 @@
 import type { EventFeature } from "../../api/eventFeatures";
 import { eventKind } from "../../api/eventKinds";
 import type { EventType } from "../../api/events";
-import type { FormSetup } from "../../api/forms";
+import { setupColumns, type FormSetup } from "../../api/forms";
 import { fitSchedule } from "./fitSchedule";
 
 /** What the card needs to know about the event to start a setup and to pick its sections (#1297). */
@@ -33,10 +33,10 @@ export function anyTransport(transport: FormSetup["transport"]): boolean {
  */
 export function initialSetup(saved: FormSetup | null, days: number, scope: SetupScope): FormSetup {
   const start = eventKind(scope.eventType).form;
-  const schedule = fitSchedule(saved?.schedule, days, start.days);
   // A setup saved before the middle group and cell lists existed has none: free answers stay.
   // A setup saved before DEC-074 has no mode: it keeps asking slot by slot.
   if (saved) {
+    const schedule = fitSchedule(saved.schedule, days, start.days, setupColumns(saved));
     // A setup saved before #324 has no partialByTime: it keeps showing vehicles as before.
     const attendance = {
       ...saved.attendance,
@@ -54,6 +54,11 @@ export function initialSetup(saved: FormSetup | null, days: number, scope: Setup
       transport,
     };
   }
+  // A kind with its own columns checks every one of them each day (#1320).
+  const columns = start.columns;
+  const schedule = columns
+    ? Array.from({ length: days }, () => Object.fromEntries(columns.map((column) => [column.key, true])))
+    : fitSchedule(undefined, days, start.days);
   const travels = asksTransport(scope);
   // Children come with a parent: only the event's own bus is worth asking.
   const own = travels && start.transport !== "BUS_WITH_RIDES";
@@ -75,5 +80,8 @@ export function initialSetup(saved: FormSetup | null, days: number, scope: Setup
     },
     // Left out unless the kind asks it, so a 수련회 setup is what it always was.
     ...(start.roles ? { roles: true } : {}),
+    ...(columns ? { columns: columns.map((column) => ({ ...column })) } : {}),
+    ...(start.units ? { middleGroupWord: start.units[0], cellWord: start.units[1] } : {}),
+    ...(start.newcomer === false ? { newcomerOption: false } : {}),
   };
 }

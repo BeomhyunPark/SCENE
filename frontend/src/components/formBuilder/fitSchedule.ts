@@ -1,5 +1,5 @@
 import type { DayShape } from "../../api/eventKinds";
-import type { SetupDay } from "../../api/forms";
+import type { SetupColumn, SetupDay } from "../../api/forms";
 
 /**
  * A day the operator has not set yet, in the kind's shape (#1297). `STAY` is a usual retreat: arrive
@@ -20,11 +20,19 @@ export function suggestedDay(index: number, days: number, shape: DayShape = "STA
  * server for `STAY`). The first day stays first and the last day last; middle days keep their place and a new
  * middle day copies the last saved middle day, or is a full day. A one-day table starts over.
  */
-export function fitSchedule(saved: SetupDay[] | undefined, days: number, shape: DayShape = "STAY"): SetupDay[] {
+export function fitSchedule(
+  saved: SetupDay[] | undefined,
+  days: number,
+  shape: DayShape = "STAY",
+  columns?: readonly SetupColumn[],
+): SetupDay[] {
   const before = saved?.length ?? 0;
   return Array.from({ length: days }, (_, index) => {
     const source = saved === undefined ? undefined : fittedSource(saved, before, index, days);
-    return source ? { ...source } : suggestedDay(index, days, shape);
+    if (source) return { ...source };
+    const day = suggestedDay(index, days, shape);
+    // A new day of a table with the operator's columns (#1320): only the columns it has.
+    return columns ? Object.fromEntries(columns.map((column) => [column.key, day[column.key] === true])) : day;
   });
 }
 

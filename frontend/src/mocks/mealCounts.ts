@@ -11,7 +11,6 @@ import { scheduleSlotStartTimes } from "./scheduleStore";
  * Mock of MealCountService/MealTally (DEC-089): the same counting rule over the mock stores.
  * `setMealCountsNow` pins the clock for tests and demos; the backend tests are the source of truth.
  */
-const DEFAULT_TIMES: Record<MockSlot["meal"], string> = { BREAKFAST: "08:00", LUNCH: "12:00", DINNER: "18:00", WORSHIP: "19:30" };
 const GRACE_MS = 60 * 60 * 1000;
 const SEOUL_OFFSET = "+09:00";
 
@@ -42,7 +41,7 @@ function slotClock(slots: readonly MockSlot[], scheduled: ReadonlyMap<string, st
   const passed = new Map<string, boolean>();
   let cursor = Number.POSITIVE_INFINITY;
   slots.forEach((slot, at) => {
-    const time = scheduled.get(slot.slotId) ?? DEFAULT_TIMES[slot.meal];
+    const time = scheduled.get(slot.slotId) ?? slot.start;
     const gone = now.getTime() >= Date.parse(`${slot.date}T${time}:00${SEOUL_OFFSET}`) + GRACE_MS;
     passed.set(slot.slotId, gone);
     if (!gone && cursor === Number.POSITIVE_INFINITY) cursor = at;
@@ -182,7 +181,7 @@ export function mealCounts(eventId: string): MealCounts {
       slotId: slot.slotId,
       meal: slot.meal,
       label: slot.label,
-      startTime: scheduled.get(slot.slotId) ?? DEFAULT_TIMES[slot.meal],
+      startTime: scheduled.get(slot.slotId) ?? slot.start,
       timeFromSchedule: scheduled.has(slot.slotId),
       passed: passed.get(slot.slotId) ?? false,
       planned: a + c + m,

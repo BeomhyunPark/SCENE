@@ -55,14 +55,14 @@ export function Filters({
       />
       {asked.middleGroup ? (
         <AnswerSelect
-          label="중그룹"
+          label={asked.words?.middle ?? "중그룹"}
           value={filters.middleGroup}
           options={options.middleGroup}
           onChange={(middleGroup) => set({ middleGroup })}
         />
       ) : null}
       {asked.cell ? (
-        <AnswerSelect label="셀" value={filters.cell} options={options.cell} onChange={(cell) => set({ cell })} />
+        <AnswerSelect label={asked.words?.cell ?? "셀"} value={filters.cell} options={options.cell} onChange={(cell) => set({ cell })} />
       ) : null}
       {asked.newcomer ? (
         <AnswerSelect label="새가족" value={filters.newcomer} options={options.newcomer} onChange={(newcomer) => set({ newcomer })} />

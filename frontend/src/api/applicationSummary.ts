@@ -8,7 +8,7 @@ import { ApiError } from "./errors";
  */
 export type SummaryOption = { optionId: string; label: string; hidden: boolean; count: number };
 export type SummaryChoice = { options: SummaryOption[]; noAnswer: number };
-export type MealKind = "BREAKFAST" | "LUNCH" | "DINNER" | "WORSHIP";
+export type MealKind = "BREAKFAST" | "LUNCH" | "DINNER" | "WORSHIP" | "MEAL";
 export type SummarySlot = { optionId: string; meal: MealKind; label: string; count: number };
 export type SummaryDay = { day: number; date: string; label: string; slots: SummarySlot[] };
 export type SummaryNight = { optionId: string; night: number; date: string; label: string; count: number };
@@ -89,7 +89,7 @@ export function parseSummary(value: unknown): ApplicationSummary {
               slots: list(d.slots, (slot) => {
                 const s = record(slot);
                 const meal = str(s.meal);
-                if (!["BREAKFAST", "LUNCH", "DINNER", "WORSHIP"].includes(meal)) fail();
+                if (!["BREAKFAST", "LUNCH", "DINNER", "WORSHIP", "MEAL"].includes(meal)) fail();
                 return { optionId: str(s.optionId), meal: meal as MealKind, label: str(s.label), count: num(s.count) };
               }),
             };

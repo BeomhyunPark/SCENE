@@ -30,7 +30,7 @@ final class ItemInput {
 
   private static final Pattern TIME = Pattern.compile("([01][0-9]|2[0-3]):[0-5][0-9]");
   private static final Pattern SLOT =
-      Pattern.compile("opt_d([1-9][0-9]{0,2})_(breakfast|lunch|dinner|worship)");
+      Pattern.compile("opt_d([1-9][0-9]{0,2})_(breakfast|lunch|dinner|worship|c[a-z0-9]{1,11})");
 
   private static final List<String> REQUIRED =
       List.of("day", "startTime", "title", "category", "audience");
@@ -185,8 +185,13 @@ final class ItemInput {
       if (!slot.matches() || Integer.parseInt(slot.group(1)) != content.day()) {
         throw invalid("slotId");
       }
-      String expected = "worship".equals(slot.group(2)) ? "WORSHIP" : "MEAL";
-      if (!expected.equals(content.category())) {
+      // A column the operator added (#1320) is a meal or a worship slot; its kind is on the form.
+      String key = slot.group(2);
+      boolean custom = key.startsWith("c");
+      String expected = "worship".equals(key) ? "WORSHIP" : "MEAL";
+      if (custom
+          ? !"MEAL".equals(content.category()) && !"WORSHIP".equals(content.category())
+          : !expected.equals(content.category())) {
         throw invalid("slotId");
       }
     }
