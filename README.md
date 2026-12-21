@@ -1,4 +1,4 @@
-<h3 align="center">교회 행사 준비부터 마지막 날까지, 한곳에서.</h3>
+<h3 align="center">추억이 될 한 장면을 위해, SCENE</h3>
 
 <p align="center">
   수련회 · 성경학교 · 비전트립 · 캠프 · 아웃리치<br />
