@@ -1091,7 +1091,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
     const detail = await getForm(school.eventId, created.formId);
     const labels = detail.fields.map((field) => field.label);
     expect(labels.filter((label) => label === "비상 연락처")).toHaveLength(1);
-    expect(labels.slice(3)).toEqual(["보호자 이름", "보호자 관계", "비상 연락처", "여권 영문 이름", "여권 만료일"]);
+    expect(labels.slice(3)).toEqual(["보호자 이름", "보호자 관계", "비상 연락처", "보호자로서 아이의 개인정보 수집·이용에 동의해요", "여권 영문 이름", "여권 만료일"]);
     const phone = detail.fields.find((field) => field.label === "비상 연락처")!;
     expect(phone).toMatchObject({ kind: "CUSTOM", answerType: "SHORT_TEXT", required: true, config: { format: "PHONE" } });
   });
