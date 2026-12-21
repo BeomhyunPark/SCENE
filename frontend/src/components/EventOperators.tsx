@@ -940,7 +940,9 @@ export function IssuedInvitationNotice({ issued }: { issued: IssuedNotice | null
 function RoleSummary({ id }: { id: string }) {
   return (
     <p id={id} className="event-home__role-summary">
-      {operatorRoleLabel("MANAGER")}: {ROLE_SUMMARY.MANAGER} · {operatorRoleLabel("STAFF")}: {ROLE_SUMMARY.STAFF}
+      {operatorRoleLabel("MANAGER")}: {ROLE_SUMMARY.MANAGER}
+      <br />
+      {operatorRoleLabel("STAFF")}: {ROLE_SUMMARY.STAFF}
     </p>
   );
 }
