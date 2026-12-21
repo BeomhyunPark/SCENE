@@ -332,7 +332,8 @@ function Meals({ meals }: { meals: ApplicationSummary["meals"] }) {
       </div>
       {meals.unanswered > 0 ? (
         <p className="app-summary__warning">
-          {t`부분·집회만 참석`} {meals.unanswered}명은 식사 답이 없어 위 숫자에 들어가지 않았어요.
+          {/* #1328: true in every mode; a DAYS-mode partial attendee answers days, not meals. */}
+          참석 일정 답이 없는 {meals.unanswered}명은 위 숫자에 들어가지 않았어요.
         </p>
       ) : null}
     </Card>

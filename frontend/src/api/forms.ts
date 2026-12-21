@@ -142,7 +142,8 @@ export function columnWord(column: SetupColumn, meeting: string): string {
  * How a partial attendee tells which slots they attend (DEC-074). `RANGE` asks only the arrival and
  * departure slot and counts every slot between; `SLOTS` asks each meal and service (DEC-070).
  */
-export type AttendanceMode = "RANGE" | "SLOTS";
+/** `DAYS` (#1328): partial attendees choose the days they come, in `MEALS` (`opt_d<day>`). */
+export type AttendanceMode = "RANGE" | "SLOTS" | "DAYS";
 
 /** The operator's answers on the form setup card (DEC-070). The server builds questions from it. */
 export type FormSetup = {

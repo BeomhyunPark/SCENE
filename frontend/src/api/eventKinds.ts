@@ -27,9 +27,18 @@ export type PlaceWording = "RETREAT" | "CAMP" | "NEUTRAL";
  */
 export type DayShape = "STAY" | "DAYTIME" | "FULL";
 
+/**
+ * How partial attendance is asked (#1328). `RANGE`: an arrival and a departure slot, for an event
+ * people stay at. `DAYS`: only the days they come, for an event people go home from each day. `NONE`:
+ * everyone comes for all of it, so the card has no 참석 방식.
+ */
+export type AttendanceWay = "RANGE" | "DAYS" | "NONE";
+
 export type FormStart = {
   gender: boolean;
+  /** Whether a new setup starts with 부분 참석 on. Always false for `NONE`. */
   partial: boolean;
+  attendance: AttendanceWay;
   /** `ALWAYS` asks 숙박 제외 from the start; `WITH_ROOMS` only while 숙소 is on. */
   lodging: "ALWAYS" | "WITH_ROOMS";
   /**
@@ -82,7 +91,7 @@ export type EventKind = {
 const COMMON_TEAMS = ["찬양팀", "방송팀", "진행팀", "식사팀", "차량팀", "기도팀"];
 const TRIP_TEAMS = ["사역팀", "공연팀", "미디어팀", "기도팀", "회계팀", "의료팀"];
 
-const RETREAT_FORM: FormStart = { gender: true, partial: true, lodging: "ALWAYS", transport: "ALWAYS", days: "STAY", roles: false };
+const RETREAT_FORM: FormStart = { gender: true, partial: true, attendance: "RANGE", lodging: "ALWAYS", transport: "ALWAYS", days: "STAY", roles: false };
 
 const KINDS: Record<EventType, EventKind> = {
   RETREAT: {
@@ -97,7 +106,7 @@ const KINDS: Record<EventType, EventKind> = {
   },
   CAMP: {
     features: ["groups", "rooms", "meals", "checkin", "fees"],
-    form: { gender: true, partial: true, lodging: "WITH_ROOMS", transport: "BUS_WITH_RIDES", days: "STAY", roles: true, newcomer: false },
+    form: { gender: true, partial: true, attendance: "RANGE", lodging: "WITH_ROOMS", transport: "BUS_WITH_RIDES", days: "STAY", roles: true, newcomer: false },
     place: "CAMP",
     bundles: ["GUARDIAN", "CHILD"],
     teams: ["진행팀", "찬양팀", "방송팀", "식사팀", "안전팀", "차량팀"],
@@ -110,6 +119,7 @@ const KINDS: Record<EventType, EventKind> = {
     form: {
       gender: true,
       partial: false,
+      attendance: "DAYS",
       lodging: "WITH_ROOMS",
       transport: "NEVER",
       days: "DAYTIME",
@@ -131,7 +141,7 @@ const KINDS: Record<EventType, EventKind> = {
   },
   VISION_TRIP: {
     features: ["groups", "rooms", "rides", "wrapup", "fees"],
-    form: { gender: true, partial: false, lodging: "WITH_ROOMS", transport: "NEVER", days: "FULL", roles: false },
+    form: { gender: true, partial: false, attendance: "NONE", lodging: "WITH_ROOMS", transport: "NEVER", days: "FULL", roles: false },
     place: "NEUTRAL",
     bundles: ["OVERSEAS"],
     teams: TRIP_TEAMS,
@@ -141,7 +151,7 @@ const KINDS: Record<EventType, EventKind> = {
   },
   SHORT_TERM_MISSION: {
     features: ["groups", "rooms", "wrapup", "fees"],
-    form: { gender: true, partial: false, lodging: "WITH_ROOMS", transport: "NEVER", days: "FULL", roles: false },
+    form: { gender: true, partial: false, attendance: "NONE", lodging: "WITH_ROOMS", transport: "NEVER", days: "FULL", roles: false },
     place: "NEUTRAL",
     bundles: ["OVERSEAS"],
     teams: TRIP_TEAMS,
@@ -151,7 +161,7 @@ const KINDS: Record<EventType, EventKind> = {
   },
   OUTREACH: {
     features: ["groups", "rides", "checkin"],
-    form: { gender: true, partial: true, lodging: "WITH_ROOMS", transport: "WITH_RIDES", days: "DAYTIME", roles: false },
+    form: { gender: true, partial: false, attendance: "NONE", lodging: "WITH_ROOMS", transport: "WITH_RIDES", days: "DAYTIME", roles: false },
     place: "NEUTRAL",
     bundles: [],
     teams: ["전도팀", "찬양팀", "안내팀", "미디어팀", "기도팀", "간식팀"],
@@ -161,7 +171,7 @@ const KINDS: Record<EventType, EventKind> = {
   },
   WORKSHOP: {
     features: ["checkin", "wrapup", "fees"],
-    form: { gender: false, partial: true, lodging: "WITH_ROOMS", transport: "NEVER", days: "DAYTIME", roles: false },
+    form: { gender: false, partial: true, attendance: "DAYS", lodging: "WITH_ROOMS", transport: "NEVER", days: "DAYTIME", roles: false },
     place: "NEUTRAL",
     bundles: [],
     teams: ["진행팀", "접수팀", "안내팀", "방송팀", "식사팀", "기도팀"],
@@ -171,7 +181,7 @@ const KINDS: Record<EventType, EventKind> = {
   },
   OTHER: {
     features: [],
-    form: { gender: false, partial: false, lodging: "WITH_ROOMS", transport: "WITH_RIDES", days: "DAYTIME", roles: false },
+    form: { gender: false, partial: false, attendance: "DAYS", lodging: "WITH_ROOMS", transport: "WITH_RIDES", days: "DAYTIME", roles: false },
     place: "NEUTRAL",
     bundles: [],
     teams: COMMON_TEAMS,

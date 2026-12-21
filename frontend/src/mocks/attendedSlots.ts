@@ -36,7 +36,7 @@ function shown(form: FormDetail, key: string): FormField | undefined {
   return field && !field.hidden ? field : undefined;
 }
 
-export function attendanceMode(form: FormDetail): "RANGE" | "SLOTS" {
+export function attendanceMode(form: FormDetail): "RANGE" | "SLOTS" | "DAYS" {
   return form.setup?.attendance.mode ?? "SLOTS";
 }
 
@@ -98,7 +98,8 @@ export function slotDay(slotId: string): number | null {
 
 /**
  * Slot ids a person attends, in slot order; null is "모름". Full: every slot. `RANGE` partial:
- * arrival through departure, both included. Otherwise the `MEALS` answer.
+ * arrival through departure, both included. `DAYS` partial (#1328): every slot of the days chosen
+ * in `MEALS`. Otherwise the `MEALS` answer.
  */
 export function attendedSlotIds(
   form: FormDetail,
@@ -119,6 +120,9 @@ export function attendedSlotIds(
   const value = meals ? answers.get(meals.fieldId) : undefined;
   if (!value || !Array.isArray(value.optionIds)) return null;
   const chosen = new Set(value.optionIds);
+  if (kind === "partial" && attendanceMode(form) === "DAYS") {
+    return slots.filter((slot) => chosen.has(`opt_d${slot.day}`)).map((slot) => slot.slotId);
+  }
   return slots.filter((slot) => chosen.has(slot.slotId)).map((slot) => slot.slotId);
 }
 

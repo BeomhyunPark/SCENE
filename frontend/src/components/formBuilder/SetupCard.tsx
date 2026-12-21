@@ -5,15 +5,23 @@ import {
   columnWord,
   setupColumns,
   unitWords,
-  type AttendanceMode,
   type FormSetup,
   type SetupColumn,
   type SetupDay,
 } from "../../api/forms";
 import { Button } from "../Button";
 import { sentenceLines } from "../sentenceLines";
-import { anyTransport, asksLodging, asksRoles, asksTransport, initialSetup, type SetupScope } from "./setupStart";
-import { presetWording, type PresetWording } from "./presetWording";
+import {
+  anyTransport,
+  asksAttendance,
+  asksLodging,
+  asksRoles,
+  asksTransport,
+  initialSetup,
+  kindMode,
+  type SetupScope,
+} from "./setupStart";
+import { presetWording } from "./presetWording";
 import { useWords } from "../eventWordsContext";
 import { cohortQuestion, josa, sayMeeting } from "../../api/eventWords";
 import { eventDays } from "../eventDays";
@@ -78,11 +86,6 @@ function slotKeys(
   );
 }
 
-/** The slots on the schedule in order, worded like the generated options (`1월 22일 (금) 저녁`). */
-function slotLabels(start: readonly string[], schedule: SetupDay[], columns: readonly SetupColumn[], meeting: string): string[] {
-  return slotKeys(start, schedule, columns, meeting).map((slot) => slot.label);
-}
-
 /** A key for a column the operator adds: random, so a removed column's answers never come back. */
 function newColumnKey(columns: readonly SetupColumn[]): string {
   for (;;) {
@@ -95,19 +98,6 @@ function newColumnKey(columns: readonly SetupColumn[]): string {
 function byTime(columns: SetupColumn[]): SetupColumn[] {
   return [...columns].sort((a, b) => a.start.localeCompare(b.start));
 }
-
-const MODES: { mode: AttendanceMode; label: string; hint: string }[] = [
-  {
-    mode: "RANGE",
-    label: "도착~출발만 받기",
-    hint: "언제 도착하고 언제 출발하는지만 골라요. 그 사이의 식사와 집회는 모두 참석으로 집계해요.",
-  },
-  {
-    mode: "SLOTS",
-    label: "칸마다 고르기",
-    hint: "참석하는 식사와 집회를 하나씩 골라요. 숙박하는 밤과 도착·출발 시각도 따로 물어요.",
-  },
-];
 
 /**
  * The setup card (DEC-070). The operator answers what the retreat needs and the server builds
@@ -166,6 +156,7 @@ export function SetupCard({
   const lodgingShown = asksLodging(scope) || (draft.attendance.noLodging ?? false);
   const transportShown = asksTransport(scope) || anyTransport(draft.transport);
   const rolesShown = asksRoles(scope, draft);
+  const attendanceShown = asksAttendance(scope, draft);
   const units = unitWords(draft);
   const columns = setupColumns(draft);
   const [editing, setEditing] = useState<string | null>(null);
@@ -198,6 +189,9 @@ export function SetupCard({
     setDraft(next);
     setTouched(true);
   };
+  const asked = draft.attendance.partial || draft.attendance.worshipOnly;
+  // 통근자 숙박 제외 is asked with nights from the range or days, or from full attendance alone.
+  const noLodgingShown = lodgingShown && draft.schedule.length > 1 && (draft.attendance.mode !== "SLOTS" || !asked);
   // A hint explains what a choice adds, so it shows only while the choice is on (#498).
   const check = (label: string, checked: boolean, onChange: (next: boolean) => void, hint?: string, disabled = false) => (
     <label className="setup-card__check">
@@ -278,55 +272,54 @@ export function SetupCard({
         ) : null}
       </fieldset>
 
-      <fieldset className="setup-card__group">
-        <legend>참석 방식</legend>
-        <div className="setup-card__checks">
-          {check("전체 참석", true, () => undefined, undefined, true)}
-          {check(
-            "부분 참석 받기",
-            draft.attendance.partial,
-            (partial) => change({ ...draft, attendance: { ...draft.attendance, partial } }),
-            draft.attendance.mode === "RANGE"
-              ? "도착 칸과 출발 칸을 이어서 물어요."
-              : m("도착·출발 시각, 숙박하는 밤, 참석할 식사·집회를 이어서 물어요."),
-          )}
-          {check(
-            m("집회만 받기"),
-            draft.attendance.worshipOnly,
-            (worshipOnly) => change({ ...draft, attendance: { ...draft.attendance, worshipOnly } }),
-            m(draft.attendance.mode === "RANGE" ? "참석할 집회만 물어요." : "참석할 식사·집회만 물어요."),
-          )}
-        </div>
-        {draft.attendance.partial ? (
-          <ModePicker
-            mode={draft.attendance.mode}
-            slots={slotLabels(eventDayList, draft.schedule, columns, w.meeting)}
-            wording={wording}
-            fixed={modeFixed}
-            onChange={(mode) => change({ ...draft, attendance: { ...draft.attendance, mode } })}
-          />
-        ) : null}
-        {!draft.attendance.partial && !draft.attendance.worshipOnly ? (
-          <p className="registration-setup__note">둘 다 끄면 참석 방식을 묻지 않고 모두 전체 참석으로 받아요.</p>
-        ) : null}
-        {lodgingShown &&
-        draft.schedule.length > 1 &&
-        (draft.attendance.mode === "RANGE" || (!draft.attendance.partial && !draft.attendance.worshipOnly)) ? (
-          <div className="setup-card__checks">
-            {check(
-              "통근자 숙박 제외 받기",
-              draft.attendance.noLodging ?? false,
-              (noLodging) => change({ ...draft, attendance: { ...draft.attendance, noLodging } }),
-              `전체·부분 참석자에게 '${wording.noLodging}' 체크를 보여요. 체크한 사람은 숙박 인원에서 모두 제외해요.`,
-            )}
-          </div>
-        ) : null}
-      </fieldset>
+      {attendanceShown || noLodgingShown ? (
+        <fieldset className="setup-card__group">
+          <legend>{attendanceShown ? "참석 방식" : "숙박"}</legend>
+          {attendanceShown ? (
+            <div className="setup-card__checks">
+              {check("전체 참석", true, () => undefined, undefined, true)}
+              {check(
+                "부분 참석 받기",
+                draft.attendance.partial,
+                (partial) =>
+                  change({
+                    ...draft,
+                    // #1328: turning it on takes the kind's way, unless applications fixed the mode.
+                    attendance: {
+                      ...draft.attendance,
+                      partial,
+                      ...(partial && !modeFixed ? { mode: kindMode(scope) } : {}),
+                      ...(partial && !modeFixed && kindMode(scope) === "DAYS" ? { worshipOnly: false } : {}),
+                    },
+                  }),
+                partialHint(draft.attendance.mode, m),
+              )}
+              {/* #1328: no longer offered; a form that has it on can still turn it off. */}
+              {draft.attendance.worshipOnly
+                ? check(m("집회만 받기"), true, () => change({ ...draft, attendance: { ...draft.attendance, worshipOnly: false } }))
+                : null}
+            </div>
+          ) : null}
+          {attendanceShown && !draft.attendance.partial && !draft.attendance.worshipOnly ? (
+            <p className="registration-setup__note">끄면 참석 방식을 묻지 않고 모두 전체 참석으로 받아요.</p>
+          ) : null}
+          {noLodgingShown ? (
+            <div className="setup-card__checks">
+              {check(
+                "통근자 숙박 제외 받기",
+                draft.attendance.noLodging ?? false,
+                (noLodging) => change({ ...draft, attendance: { ...draft.attendance, noLodging } }),
+                `${draft.attendance.partial && draft.attendance.mode === "DAYS" ? "전체" : "전체·부분"} 참석자에게 '${wording.noLodging}' 체크를 보여요. 체크한 사람은 숙박 인원에서 모두 제외해요.`,
+              )}
+            </div>
+          ) : null}
+        </fieldset>
+      ) : null}
 
       <fieldset className="setup-card__group">
         <legend>{m("일차별 식사·집회")}</legend>
         <GroupHelp label={m("일차별 식사·집회")}>
-          {sentenceLines(m("실제로 있는 칸만 체크해 주세요. 부분 참석·집회만 참석자가 이 중에서 골라요. 전체 참석자는 모두 참석으로 집계해요."))}
+          {sentenceLines("실제로 있는 칸만 체크해 주세요. 전체 참석자는 모두 참석으로 집계해요.")}
         </GroupHelp>
         <table className="setup-card__table">
           <thead>
@@ -455,85 +448,6 @@ export function SetupCard({
 }
 
 /**
- * How partial attendees answer (DEC-074), with a small sample of what they see. New element: the
- * design has no frame for it, so it reuses the card's radio rows and the participant choice chips.
- */
-function ModePicker({
-  mode,
-  slots,
-  wording,
-  fixed,
-  onChange,
-}: {
-  mode: AttendanceMode;
-  slots: string[];
-  wording: PresetWording;
-  fixed: boolean;
-  onChange: (mode: AttendanceMode) => void;
-}) {
-  const w = useWords();
-  const m = (text: string) => sayMeeting(text, w.meeting);
-  const first = slots[0];
-  const last = slots.at(-1);
-  return (
-    <fieldset className="setup-card__mode">
-      <legend>부분 참석을 받는 방식</legend>
-      <div className="setup-card__checks setup-card__checks--column">
-        {MODES.map((item) => (
-          <label key={item.mode} className="setup-card__check">
-            <input
-              type="radio"
-              name="attendance-mode"
-              value={item.mode}
-              checked={mode === item.mode}
-              disabled={fixed}
-              onChange={() => onChange(item.mode)}
-            />
-            <span>
-              {item.label}
-              {mode === item.mode ? <small>{sentenceLines(m(item.hint))}</small> : null}
-            </span>
-          </label>
-        ))}
-      </div>
-      {fixed ? (
-        <p className="registration-setup__note">
-          {sentenceLines("신청이 들어온 신청서라 방식을 바꿀 수 없어요. 이미 받은 답과 같은 방식으로 집계해야 해요.")}
-        </p>
-      ) : null}
-      {mode === "RANGE" ? (
-        <p className="registration-setup__note">{sentenceLines("중간에 나갔다가 다시 오는 경우는 따로 챙겨 주세요. 부분 참석 메모에 적도록 안내해요.")}</p>
-      ) : null}
-      {first && last ? (
-        <div className="setup-card__sample" aria-label="참가자에게 보이는 모습">
-          <p className="setup-card__sample-title">참가자에게 이렇게 보여요</p>
-          {mode === "RANGE" ? (
-            <>
-              <p>{wording.arrivalSlot}</p>
-              <span className="setup-card__sample-chip">{first}부터</span>
-              <p>{wording.departureSlot}</p>
-              <span className="setup-card__sample-chip">{last}까지</span>
-            </>
-          ) : (
-            <>
-              <p>참석할 프로그램과 식사를 선택해 주세요</p>
-              <div className="setup-card__sample-chips">
-                {slots.slice(0, 4).map((slot) => (
-                  <span key={slot} className="setup-card__sample-chip">
-                    {slot}
-                  </span>
-                ))}
-                {slots.length > 4 ? <span className="setup-card__sample-more">외 {slots.length - 4}칸</span> : null}
-              </div>
-            </>
-          )}
-        </div>
-      ) : null}
-    </fieldset>
-  );
-}
-
-/**
  * `transport.partialByTime` (#324). New element: no Figma frame was found for it, so it reuses the
  * card's check row and the mode picker's sample box.
  */
@@ -552,11 +466,14 @@ function VehicleTiming({
   const m = (text: string) => sayMeeting(text, w.meeting);
   const partial = setup.attendance.partial;
   const range = setup.attendance.mode === "RANGE";
+  const byDay = setup.attendance.mode === "DAYS";
   const on = setup.transport.partialByTime;
   const shuttle = setup.transport.worshipShuttle && slots.some((slot) => slot.worship);
   const hint = m(range
     ? "첫 일정부터 오는 사람에게만 가는 단체 이동 차량을, 마지막 일정까지 있는 사람에게만 오는 단체 이동 차량을 보여 줘요. 집회 차량은 집회 시간에 오가는 사람에게만 보여 줘요."
-    : "첫 칸을 고른 사람에게만 가는 단체 이동 차량을, 마지막 칸을 고른 사람에게만 오는 단체 이동 차량을 보여 줘요.");
+    : byDay
+      ? "첫날 오는 사람에게만 가는 단체 이동 차량을, 마지막 날 오는 사람에게만 오는 단체 이동 차량을 보여 줘요."
+      : "첫 칸을 고른 사람에게만 가는 단체 이동 차량을, 마지막 칸을 고른 사람에게만 오는 단체 이동 차량을 보여 줘요.");
   // What a partial attendee arriving at a slot would see on the way there.
   const offered = (index: number) =>
     TRANSPORTS.filter((item) => {
@@ -799,4 +716,11 @@ function GroupHelp({ label, children }: { label: string; children: ReactNode }) 
       </p>
     </div>
   );
+}
+
+/** What 부분 참석 asks next, in the form's mode (#1328). A SLOTS form was saved before #1328. */
+function partialHint(mode: FormSetup["attendance"]["mode"], m: (text: string) => string): string {
+  if (mode === "RANGE") return "도착 칸과 출발 칸을 이어서 물어요.";
+  if (mode === "DAYS") return "참석하는 날짜만 물어요. 고른 날의 일정은 모두 참석으로 집계해요.";
+  return m("도착·출발 시각, 숙박하는 밤, 참석할 식사·집회를 이어서 물어요.");
 }
