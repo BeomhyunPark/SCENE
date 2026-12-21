@@ -242,6 +242,8 @@ ENDED는 조회·정산·회고·후속 업무·후속 공지·감사 가능한 
 
 (2026-12-15 #1227, [DEC-131](../product/PRODUCT_DECISIONS.md#dec-131--행사마다-시간대를-정하고-행사-날짜시각은-그-시간대로-계산한다-기록-시각과-공간-한도는-한국-시간-그대로다)) `events.time_zone`(V66, IANA id, `NOT NULL DEFAULT 'Asia/Seoul'`)을 둔다. 행사 날짜·일정·신청 기간 같은 행사 시각은 이 시간대로 계산하고, 기록 시각과 공간 한도는 `Asia/Seoul`이다.
 
+(2026-12-21 #1305, DEC-140) `events.check_in_daily`(V77, `NOT NULL DEFAULT false`)는 날마다 도착·귀가다. `true`면 `checkins`·`departures`의 현재 행 하나를 행사일마다 다시 쓰고, 기록의 날은 `checked_in_at`·`departed_at`의 행사 시간대 날짜다. 두 표와 이력 표는 바뀌지 않는다.
+
 `event_lifecycle_transitions`
 
 | 컬럼 | 의미 |
