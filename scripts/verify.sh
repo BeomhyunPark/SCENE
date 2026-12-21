@@ -2,8 +2,9 @@
 # SCENE local verification: the same checks as .github/workflows/ci.yml and docs-ci.yml,
 # run on a laptop or a cloud session before pushing, so failures show up before CI does.
 #
-#   scripts/verify.sh              # checks for what changed since origin/main (+ uncommitted files)
-#   scripts/verify.sh --all        # every check, whatever changed
+#   scripts/verify.sh              # checks for what changed since origin/main (+ uncommitted files);
+#                                  # vitest runs only the tests the changed files reach, CI runs them all
+#   scripts/verify.sh --all        # every check and every test, whatever changed
 #   scripts/verify.sh --e2e        # also the browser flow (needs Docker)
 #   scripts/verify.sh --only frontend,docs
 #   scripts/verify.sh --base origin/main --summary-file /tmp/verify.md
@@ -153,7 +154,14 @@ if [[ "$DO_FRONTEND" == true ]]; then
   elif run "frontend: install" frontend pnpm install --frozen-lockfile; then
     run "frontend: typecheck" frontend pnpm run typecheck
     run "frontend: lint" frontend pnpm run lint
-    run "frontend: test (vitest 전체)" frontend pnpm run test
+    # CI runs every test in 4 shards in about a minute. Here, on a few cores, all of them take about
+    # 4 minutes, so by default only the tests the changed files reach run (vitest follows imports, and
+    # a change to the config or setup runs them all). --all and --only run every test.
+    if [[ "$ALL" == false && -z "$ONLY" && -n "$BASE_SHA" ]]; then
+      run "frontend: test (vitest, 바뀐 곳 관련)" frontend pnpm exec vitest run --changed "$BASE_SHA" --passWithNoTests
+    else
+      run "frontend: test (vitest 전체)" frontend pnpm run test
+    fi
     run "frontend: build" frontend pnpm run build
   fi
 else
@@ -161,7 +169,20 @@ else
 fi
 
 # ---------------------------------------------------------------- backend (ci.yml backend)
+# Formatting is fixed first instead of only checked, so a push never fails CI on Spotless alone.
+spotless_apply() {
+  local before after
+  before="$(git -C "$ROOT" status --porcelain -- backend)"
+  ./gradlew --no-daemon spotlessApply || return 1
+  after="$(git -C "$ROOT" status --porcelain -- backend)"
+  if [[ "$before" != "$after" ]]; then
+    echo "포맷을 맞춘 파일 (커밋에 넣으세요):"
+    git -C "$ROOT" status --porcelain -- backend
+  fi
+}
+
 if [[ "$DO_BACKEND" == true ]]; then
+  gradle_run "backend: 포맷 맞추기 (spotlessApply)" backend spotless_apply
   if docker_ok; then
     gradle_run "backend: ./gradlew check" backend ./gradlew --no-daemon check
   else
