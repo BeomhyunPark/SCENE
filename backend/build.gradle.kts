@@ -50,6 +50,9 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.withType<Test>().configureEach {
   useJUnitPlatform()
+  // Two test JVMs at once when the machine has 4+ cores (GitHub's runner has 4). Each JVM keeps its
+  // own Spring context cache, so each gets its own PostgreSQL container and the halves never share data.
+  maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
   testLogging {
     events("passed", "skipped", "failed")
     exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
