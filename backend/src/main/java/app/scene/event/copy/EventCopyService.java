@@ -18,6 +18,7 @@ import app.scene.event.form.OperatorFormService;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.lifecycle.EventWords;
 import app.scene.space.EventUserPermissionRepository;
 import app.scene.space.EventUserRepository;
 import app.scene.space.notification.SpaceNotifications;
@@ -143,6 +144,11 @@ public class EventCopyService {
             source.zone().getId())
         != 1) {
       throw new IllegalStateException("event was not stored");
+    }
+    // #1302: the copied form asks the source's 또래 question, so the copy keeps the source's words.
+    if (!source.words().equals(EventWords.DEFAULT)
+        && events.updateWords(spaceId, eventId, source.words()) != 1) {
+      throw new IllegalStateException("event words were not stored");
     }
     if (eventUsers.saveOwner(spaceId, eventId, actorId) != 1) {
       throw new IllegalStateException("event owner was not stored");

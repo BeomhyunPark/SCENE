@@ -1,5 +1,6 @@
 package app.scene.event.home;
 
+import app.scene.event.lifecycle.EventWords;
 import app.scene.event.participant.kakao.ParticipantPeopleService;
 import java.time.LocalDate;
 import java.util.List;
@@ -33,7 +34,8 @@ public record ParticipantHome(
       LocalDate startDate,
       LocalDate endDate,
       String place,
-      String timeZone) {}
+      String timeZone,
+      EventWords words) {}
 
   /** {@code applicationStatus} is {@code SUBMITTED} or {@code NONE}. */
   public record HomeParticipant(String name, String applicationStatus) {}

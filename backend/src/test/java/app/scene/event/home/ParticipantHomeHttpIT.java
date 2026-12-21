@@ -219,7 +219,8 @@ class ParticipantHomeHttpIT {
             "family",
             "applyFormId");
     assertThat(home.get("event").propertyNames())
-        .containsExactly("eventId", "name", "status", "startDate", "endDate", "place", "timeZone");
+        .containsExactly(
+            "eventId", "name", "status", "startDate", "endDate", "place", "timeZone", "words");
     assertThat(home.get("event").get("startDate").asString()).isEqualTo("2027-01-22");
     assertThat(home.get("event").get("place").asString()).isEqualTo("양평");
     assertThat(home.get("event").get("timeZone").asString()).isEqualTo("Asia/Seoul");

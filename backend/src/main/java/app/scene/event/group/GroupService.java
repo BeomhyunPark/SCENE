@@ -34,6 +34,7 @@ import app.scene.event.group.separation.GroupSeparationService;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
+import app.scene.event.lifecycle.EventWords;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -75,7 +76,7 @@ public class GroupService {
   public static final int LEADERS_MAX = 1;
   public static final int DEPUTIES_MAX = 1;
 
-  private static final Pattern DEFAULT_NAME = Pattern.compile("[1-9][0-9]{0,8}조");
+  private static final Pattern DEFAULT_NUMBER = Pattern.compile("[1-9][0-9]{0,8}");
 
   static final String FULL = "FULL";
 
@@ -231,9 +232,10 @@ public class GroupService {
     }
     Instant now = now();
     renumber(spaceId, eventId, now);
+    String word = word(spaceId, eventId);
     // A default name means "the next number": the new group goes last, so it takes that position.
-    if (isDefaultName(name)) {
-      name = positionName(existing.size());
+    if (isDefaultName(name, word)) {
+      name = positionName(existing.size(), word);
     } else if (groups.nameTaken(spaceId, eventId, name, null)) {
       throw new SceneException(ErrorCode.CONFLICT);
     }
@@ -261,7 +263,8 @@ public class GroupService {
     }
     group = list.get(index);
     // Typing any "N조" gives the group back its position number (e.g. "찬양팀" back to "2조").
-    String wanted = isDefaultName(name) ? positionName(index) : name;
+    String word = word(spaceId, eventId);
+    String wanted = isDefaultName(name, word) ? positionName(index, word) : name;
     if (group.name().equals(wanted)) {
       long boardVersion =
           renumbered
@@ -761,9 +764,10 @@ public class GroupService {
     }
     Instant now = now();
     renumber(spaceId, eventId, now);
+    String word = word(spaceId, eventId);
     List<UUID> created = new ArrayList<>();
     for (UUID id : ids) {
-      String name = positionName(existing.size() + created.size());
+      String name = positionName(existing.size() + created.size(), word);
       UUID groupId = UUID.randomUUID();
       groups.insert(spaceId, eventId, groupId, name, actorId, now);
       created.add(groupId);
@@ -806,33 +810,54 @@ public class GroupService {
   }
 
   /**
-   * A default group name: exactly "N조" with N from 1 and no leading zero. Only these follow the
-   * board position (DEC-112 §2, 2026-12-11, #1098); any other name ("찬양팀", "청년1팀", "01조") is the
-   * operator's own and stays as typed, though it still takes up a position.
+   * A default group name: exactly "N조" with N from 1 and no leading zero, where 조 is the event's
+   * group word (#1302: "N반", "N팀"). Only these follow the board position (DEC-112 §2, 2026-12-11,
+   * #1098); any other name ("찬양팀", "청년1팀", "01조") is the operator's own and stays as typed, though
+   * it still takes up a position.
    */
+  static boolean isDefaultName(String name, String word) {
+    return name.endsWith(word)
+        && DEFAULT_NUMBER.matcher(name.substring(0, name.length() - word.length())).matches();
+  }
+
   static boolean isDefaultName(String name) {
-    return DEFAULT_NAME.matcher(name).matches();
+    return isDefaultName(name, EventWords.Group.GROUP.word);
   }
 
   /** The default name for the group at board position {@code index} (0-based): "1조", "2조", …. */
+  static String positionName(int index, String word) {
+    return (index + 1) + word;
+  }
+
   static String positionName(int index) {
-    return (index + 1) + "조";
+    return positionName(index, EventWords.Group.GROUP.word);
   }
 
   /**
    * Which groups get a new name so every default-named group reads its board position, in board
-   * order (sort order, then id). Groups with their own name keep it and are counted: 1조, 찬양팀, 3조.
+   * order (sort order, then id). Groups with their own name keep it and are counted: 1조, 찬양팀, 3조. A
+   * group named by {@code from} is renamed to {@code to}'s default name, for a new group word.
    */
-  static Map<UUID, String> renumbering(List<Group> ordered) {
+  static Map<UUID, String> renumbering(List<Group> ordered, String from, String to) {
     Map<UUID, String> plan = new LinkedHashMap<>();
     for (int i = 0; i < ordered.size(); i++) {
       Group group = ordered.get(i);
-      String wanted = positionName(i);
-      if (isDefaultName(group.name()) && !group.name().equals(wanted)) {
+      String wanted = positionName(i, to);
+      boolean named = isDefaultName(group.name(), from) || isDefaultName(group.name(), to);
+      if (named && !group.name().equals(wanted)) {
         plan.put(group.groupId(), wanted);
       }
     }
     return plan;
+  }
+
+  static Map<UUID, String> renumbering(List<Group> ordered) {
+    String word = EventWords.Group.GROUP.word;
+    return renumbering(ordered, word, word);
+  }
+
+  private String word(UUID spaceId, UUID eventId) {
+    return events.findWords(spaceId, eventId).group().word;
   }
 
   /**
@@ -843,7 +868,23 @@ public class GroupService {
    * Returns whether any name changed; the caller bumps the board version.
    */
   private boolean renumber(UUID spaceId, UUID eventId, Instant now) {
-    Map<UUID, String> plan = renumbering(groups.groups(spaceId, eventId));
+    String word = word(spaceId, eventId);
+    return rename(spaceId, eventId, renumbering(groups.groups(spaceId, eventId), word, word), now);
+  }
+
+  /**
+   * A new group word (#1302): "1조" becomes "1반" in the caller's transaction, and a group with its
+   * own name keeps it. The event row is already locked and holds the new word.
+   */
+  public void followWord(UUID spaceId, UUID eventId, EventWords.Group from, EventWords.Group to) {
+    Instant now = now();
+    if (rename(
+        spaceId, eventId, renumbering(groups.groups(spaceId, eventId), from.word, to.word), now)) {
+      groups.bumpBoardVersion(spaceId, eventId, now);
+    }
+  }
+
+  private boolean rename(UUID spaceId, UUID eventId, Map<UUID, String> plan, Instant now) {
     for (UUID groupId : plan.keySet()) {
       groups.parkName(spaceId, eventId, groupId);
     }

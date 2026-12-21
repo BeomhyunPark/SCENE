@@ -17,11 +17,13 @@ import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
 import app.scene.event.form.FormSetup;
 import app.scene.event.form.OperatorFormService;
+import app.scene.event.group.GroupService;
 import app.scene.event.lifecycle.DraftReturn;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventListRow;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.lifecycle.EventWords;
 import app.scene.event.lifecycle.EventWriteGuard;
 import app.scene.event.lifecycle.EventZone;
 import app.scene.event.lifecycle.OperatedEventRow;
@@ -60,9 +62,10 @@ public class OperatorEventCommandService {
   private static final int NAME_MAX = 200;
   private static final int PLACE_MAX = 200;
   private static final Set<String> CREATE_KEYS =
-      Set.of("name", "startDate", "endDate", "place", "eventType", "timeZone");
+      Set.of("name", "startDate", "endDate", "place", "eventType", "timeZone", "words");
   private static final Set<String> PATCH_KEYS =
-      Set.of("name", "startDate", "endDate", "place", "timeZone", "confirmCheckInReset");
+      Set.of("name", "startDate", "endDate", "place", "timeZone", "words", "confirmCheckInReset");
+  private static final Set<String> WORD_KEYS = Set.of("cohort", "meeting", "group");
 
   private final OperatorAccess access;
   private final EventAccessGate gate;
@@ -79,6 +82,7 @@ public class OperatorEventCommandService {
   private final Clock clock;
 
   private final TeamScope teams;
+  private final GroupService groups;
 
   public OperatorEventCommandService(
       OperatorAccess access,
@@ -94,8 +98,10 @@ public class OperatorEventCommandService {
       DraftReturn draftReturn,
       EventFeatureRepository features,
       Clock clock,
-      TeamScope teams) {
+      TeamScope teams,
+      GroupService groups) {
     this.teams = teams;
+    this.groups = groups;
     this.access = access;
     this.gate = gate;
     this.events = events;
@@ -130,6 +136,11 @@ public class OperatorEventCommandService {
             parsed.timeZone())
         != 1) {
       throw new IllegalStateException("event was not stored");
+    }
+    // #1302: the words the screen proposed for the kind; an event without them reads 또래·집회·조.
+    if (!parsed.words().equals(EventWords.DEFAULT)
+        && events.updateWords(spaceId, eventId, parsed.words()) != 1) {
+      throw new IllegalStateException("event words were not stored");
     }
     if (eventUsers.saveOwner(spaceId, eventId, actorId) != 1) {
       throw new IllegalStateException("event owner was not stored");
@@ -215,7 +226,10 @@ public class OperatorEventCommandService {
    * the form setup, its questions, and the schedule's meal and worship items follow the new period
    * in the same transaction. An ACTIVE event whose start date moves past today goes back to DRAFT
    * and its check-ins are cancelled ({@link DraftReturn}, DEC-111 §7); with check-ins the body
-   * needs {@code "confirmCheckInReset": true}.
+   * needs {@code "confirmCheckInReset": true}. A new 또래 word is {@code FIELD_LOCKED} once the form
+   * has a submitted application and otherwise rewrites the 또래 question; a new 집회 word rewords the
+   * generated questions, and a new 조 word renames the groups that still have their default name
+   * (#1302).
    */
   @Transactional
   public EventDetail patch(UUID actorId, UUID eventId, JsonNode body) {
@@ -234,6 +248,8 @@ public class OperatorEventCommandService {
     LocalDate start = parsed.startDate() == null ? current.startDate() : parsed.startDate();
     LocalDate end = parsed.endDate() == null ? current.endDate() : parsed.endDate();
     String timeZone = parsed.timeZone() == null ? current.timeZone() : parsed.timeZone();
+    EventWords wordsBefore = current.words();
+    EventWords words = parsed.words() == null ? wordsBefore : parsed.words().over(wordsBefore);
     boolean zoneChanged = !timeZone.equals(current.timeZone());
     boolean periodChanged =
         !Objects.equals(start, current.startDate()) || !Objects.equals(end, current.endDate());
@@ -247,8 +263,25 @@ public class OperatorEventCommandService {
     if (returning) {
       draftReturn.requireConfirmed(spaceId, eventId, parsed.confirmCheckInReset());
     }
+    if (words.cohort() != wordsBefore.cohort()) {
+      // #1302: the 또래 question asks and checks what the word says, so it changes only before the
+      // first application, as the period does (DEC-068).
+      forms.requireCohortOpen(spaceId, eventId);
+    }
     if (events.updateDetails(spaceId, eventId, name, start, end, place, timeZone) != 1) {
       throw new IllegalStateException("event details were not stored");
+    }
+    if (!words.equals(wordsBefore)) {
+      if (events.updateWords(spaceId, eventId, words) != 1) {
+        throw new IllegalStateException("event words were not stored");
+      }
+      if (words.cohort() != wordsBefore.cohort()) {
+        forms.followCohort(spaceId, eventId, words.cohort());
+      }
+      if (words.group() != wordsBefore.group()) {
+        groups.followWord(spaceId, eventId, wordsBefore.group(), words.group());
+        feedVersions.bump(spaceId, eventId, FeedArea.GROUPS);
+      }
     }
     if (returning) {
       draftReturn.apply(
@@ -256,6 +289,9 @@ public class OperatorEventCommandService {
     }
     if (periodChanged) {
       forms.followPeriod(spaceId, eventId, actorId, start, end);
+    } else if (words.meeting() != wordsBefore.meeting()) {
+      // The generated questions name the slot (집회만 참석, 집회 차량): they follow the new word.
+      forms.followWords(spaceId, eventId, actorId, start, end);
     }
     if (periodChanged || zoneChanged) {
       // DEC-080 §4: the participant schedule reads its dates from the event period and its times
@@ -362,7 +398,8 @@ public class OperatorEventCommandService {
         profile.spaceId(),
         profile.spaceName(),
         EventFeatureRepository.keys(features.find(profile.spaceId(), profile.eventId())),
-        profile.zone().getId());
+        profile.zone().getId(),
+        profile.words());
   }
 
   private static EventType eventType(String raw) {
@@ -396,7 +433,58 @@ public class OperatorEventCommandService {
         startDate,
         endDate,
         parseEventType(body.get("eventType")),
-        body.has("timeZone") ? parseTimeZone(body.get("timeZone")) : EventZone.DEFAULT_ID);
+        body.has("timeZone") ? parseTimeZone(body.get("timeZone")) : EventZone.DEFAULT_ID,
+        body.has("words")
+            ? parseWords(body.get("words")).over(EventWords.DEFAULT)
+            : EventWords.DEFAULT);
+  }
+
+  /**
+   * {@code words} (#1302): an object with any of {@code cohort} ({@code COHORT}, {@code AGE},
+   * {@code GRADE}, {@code AFFILIATION}), {@code meeting} ({@code GATHERING}, {@code WORSHIP},
+   * {@code SESSION}, {@code MEETING}) and {@code group} ({@code GROUP}, {@code CLASS}, {@code
+   * TEAM}). A key left out keeps its value; on create that is 또래, 집회, 조.
+   */
+  static WordsPatch parseWords(JsonNode node) {
+    if (node == null || !node.isObject() || node.isEmpty()) {
+      throw field("words");
+    }
+    for (String key : node.propertyNames()) {
+      if (!WORD_KEYS.contains(key)) {
+        throw field("words." + key);
+      }
+    }
+    return new WordsPatch(
+        word(node, "cohort", EventWords.Cohort.class),
+        word(node, "meeting", EventWords.Meeting.class),
+        word(node, "group", EventWords.Group.class));
+  }
+
+  private static <E extends Enum<E>> E word(JsonNode words, String key, Class<E> type) {
+    JsonNode node = words.get(key);
+    if (node == null) {
+      return null;
+    }
+    if (!node.isString()) {
+      throw field("words." + key);
+    }
+    for (E value : type.getEnumConstants()) {
+      if (value.name().equals(node.asString())) {
+        return value;
+      }
+    }
+    throw field("words." + key);
+  }
+
+  /** The words a body names; null keeps the value it lands on. */
+  record WordsPatch(EventWords.Cohort cohort, EventWords.Meeting meeting, EventWords.Group group) {
+
+    EventWords over(EventWords base) {
+      return new EventWords(
+          cohort == null ? base.cohort() : cohort,
+          meeting == null ? base.meeting() : meeting,
+          group == null ? base.group() : group);
+    }
   }
 
   /** An IANA region id (DEC-131). Not nullable: an event always has a zone. */
@@ -460,14 +548,15 @@ public class OperatorEventCommandService {
       LocalDate startDate,
       LocalDate endDate,
       EventType eventType,
-      String timeZone) {}
+      String timeZone,
+      EventWords words) {}
 
   /**
    * Patch body: at least one of {@code name}, {@code place}, {@code timeZone} (an IANA region id,
-   * DEC-131), and the period. {@code startDate} and {@code endDate} come together as dates, the end
-   * not before the start; a period is not cleared. {@code place} {@code null} or blank clears it.
-   * {@code confirmCheckInReset} is an optional boolean (DEC-111 §7). Any other key, including
-   * {@code eventType} and {@code lifecycleStatus}, is rejected.
+   * DEC-131), {@code words} (#1302), and the period. {@code startDate} and {@code endDate} come
+   * together as dates, the end not before the start; a period is not cleared. {@code place} {@code
+   * null} or blank clears it. {@code confirmCheckInReset} is an optional boolean (DEC-111 §7). Any
+   * other key, including {@code eventType} and {@code lifecycleStatus}, is rejected.
    */
   private static ParsedPatch parsePatch(JsonNode body) {
     if (body == null || !body.isObject() || body.isEmpty()) {
@@ -487,7 +576,8 @@ public class OperatorEventCommandService {
         && !body.has("startDate")
         && !body.has("endDate")
         && !body.has("place")
-        && !body.has("timeZone")) {
+        && !body.has("timeZone")
+        && !body.has("words")) {
       throw field("name");
     }
     String name = body.has("name") ? parseRequiredName(body.get("name")) : null;
@@ -506,8 +596,9 @@ public class OperatorEventCommandService {
     boolean hasPlace = body.has("place");
     String place = hasPlace ? parsePlace(body.get("place")) : null;
     String timeZone = body.has("timeZone") ? parseTimeZone(body.get("timeZone")) : null;
+    WordsPatch words = body.has("words") ? parseWords(body.get("words")) : null;
     return new ParsedPatch(
-        name, startDate, endDate, hasPlace, place, timeZone, confirmCheckInReset);
+        name, startDate, endDate, hasPlace, place, timeZone, words, confirmCheckInReset);
   }
 
   private record ParsedPatch(
@@ -517,6 +608,7 @@ public class OperatorEventCommandService {
       boolean hasPlace,
       String place,
       String timeZone,
+      WordsPatch words,
       boolean confirmCheckInReset) {}
 
   private static String parseRequiredName(JsonNode nameNode) {

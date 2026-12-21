@@ -302,8 +302,11 @@ public final class AnswerEvaluator {
     if (format != null && "DIGITS".equals(format.asString()) && digits.length() != text.length()) {
       throw invalid();
     }
-    // 또래 is the last two digits of the birth year, 00–99 (DEC-070).
-    if (COHORT.equals(field.systemKey()) && digits.length() != COHORT_DIGITS) {
+    // 또래 is the last two digits of the birth year, 00–99 (DEC-070). 나이 is one or two digits, and
+    // 학년·소속 are short text (#1302): their config says so.
+    if (COHORT.equals(field.systemKey())
+        && (format == null || "DIGITS".equals(format.asString()))
+        && digits.length() < config.path("minLength").asInt(COHORT_DIGITS)) {
       throw invalid();
     }
     ObjectNode out = NODES.objectNode();

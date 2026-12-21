@@ -13,6 +13,7 @@ import app.scene.event.lifecycle.param.EventInsert;
 import app.scene.event.lifecycle.param.EventKey;
 import app.scene.event.lifecycle.param.EventListQuery;
 import app.scene.event.lifecycle.param.EventStatusUpdate;
+import app.scene.event.lifecycle.param.EventWordsUpdate;
 import app.scene.event.lifecycle.param.LifecycleTransitionInsert;
 import app.scene.event.lifecycle.param.LifecycleTransitionListQuery;
 import app.scene.event.lifecycle.param.OperatedEventListQuery;
@@ -141,6 +142,17 @@ public class EventRepository {
       String timeZone) {
     return events.save(
         EventInsert.of(id, spaceId, name, startDate, endDate, place, eventType, timeZone));
+  }
+
+  /** The event's words (#1302), {@link EventWords#DEFAULT} for an event that is gone. */
+  public EventWords findWords(UUID spaceId, UUID eventId) {
+    EventWordColumns row = events.findWords(EventKey.of(spaceId, eventId));
+    return row == null ? EventWords.DEFAULT : row.words();
+  }
+
+  @Transactional
+  public int updateWords(UUID spaceId, UUID eventId, EventWords words) {
+    return events.updateWords(EventWordsUpdate.of(spaceId, eventId, words));
   }
 
   /** Name, period, place, and time zone together, as the operator patch merged them (#252). */

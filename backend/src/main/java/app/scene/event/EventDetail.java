@@ -1,5 +1,6 @@
 package app.scene.event;
 
+import app.scene.event.lifecycle.EventWords;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -10,7 +11,8 @@ import java.util.UUID;
  * features} are the keys of the features that are on (DEC-120, #1003). {@code timeZone} is the
  * event's IANA zone, {@code Asia/Seoul} unless the operator chose another (DEC-131, #1227). {@code
  * myTeamId} is the reader's team (#1273) on the read route, null for the 준비팀 and on every other
- * body; {@code myUnassigned} is true there for a STAFF the OWNER has not placed yet (미배정).
+ * body; {@code myUnassigned} is true there for a STAFF the OWNER has not placed yet (미배정). {@code
+ * words} are the event's 또래·집회·조 words (#1302, DEC-142).
  */
 public record EventDetail(
     UUID eventId,
@@ -25,6 +27,7 @@ public record EventDetail(
     String spaceName,
     List<String> features,
     String timeZone,
+    EventWords words,
     UUID myTeamId,
     boolean myUnassigned) {
 
@@ -40,7 +43,8 @@ public record EventDetail(
       UUID spaceId,
       String spaceName,
       List<String> features,
-      String timeZone) {
+      String timeZone,
+      EventWords words) {
     this(
         eventId,
         name,
@@ -54,6 +58,7 @@ public record EventDetail(
         spaceName,
         features,
         timeZone,
+        words,
         null,
         false);
   }
@@ -73,6 +78,7 @@ public record EventDetail(
         spaceName,
         features,
         timeZone,
+        words,
         teamId,
         unassigned);
   }

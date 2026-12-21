@@ -2,6 +2,7 @@ package app.scene.event.form;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.event.lifecycle.EventWords;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -183,6 +184,25 @@ public final class FieldRules {
       }
       default -> throw new IllegalStateException("unhandled type " + type);
     }
+    return out;
+  }
+
+  /**
+   * The settings of the 또래 question for the event's word (#1302). 또래 keeps what it always had: two
+   * digits, "예: 94". 나이 takes one or two digits, 학년 and 소속 short text. {@code minLength} is read
+   * only with {@code format: DIGITS}; a 또래 question stored before it has none and reads 2.
+   */
+  public static ObjectNode cohortConfig(EventWords.Cohort cohort) {
+    if (cohort == EventWords.Cohort.COHORT) {
+      return systemConfig("COHORT");
+    }
+    ObjectNode out = NODES.objectNode();
+    out.put("maxLength", cohort.maxLength);
+    out.put("format", cohort.digits ? "DIGITS" : "NONE");
+    if (cohort.digits) {
+      out.put("minLength", cohort.minLength);
+    }
+    out.put("placeholder", cohort.placeholder);
     return out;
   }
 
