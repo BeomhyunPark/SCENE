@@ -755,13 +755,14 @@ class EventCommandHttpIT {
       "words",
       "myTeamId",
       "myUnassigned",
-      "checkInDaily"
+      "checkInDaily",
+      "dates"
     };
   }
 
   private static String[] listKeys() {
     return new String[] {
-      "eventId", "name", "lifecycleStatus", "startDate", "endDate", "place", "eventType"
+      "eventId", "name", "lifecycleStatus", "startDate", "endDate", "place", "eventType", "dates"
     };
   }
 

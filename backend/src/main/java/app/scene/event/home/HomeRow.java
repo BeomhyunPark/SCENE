@@ -1,6 +1,7 @@
 package app.scene.event.home;
 
 import app.scene.event.feature.EventFeature;
+import app.scene.event.lifecycle.EventDays;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.EnumSet;
@@ -32,7 +33,13 @@ public record HomeRow(
     boolean feeSet,
     String cohortWord,
     String meetingWord,
-    String groupWord) {
+    String groupWord,
+    String eventDates) {
+
+  /** The event days (#1324). */
+  public EventDays days() {
+    return EventDays.of(startDate, endDate, eventDates);
+  }
 
   /** The features that are on. */
   public Set<EventFeature> featureSet() {

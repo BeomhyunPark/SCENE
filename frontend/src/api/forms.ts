@@ -193,7 +193,7 @@ export type FormSetup = {
    */
   roles?: boolean;
   /** The event period the questions were generated for. Set by the server. */
-  generatedFor?: { startDate: string; endDate: string };
+  generatedFor?: { startDate: string; endDate: string; dates?: string[] };
 };
 
 /**

@@ -123,7 +123,7 @@ public class NextStepAsk {
     }
     return new NextStepModel.Request(
         TaskSuggest.typeWord(state.event().eventType()),
-        TaskSuggest.period(state.event().startDate(), state.event().endDate()),
+        TaskSuggest.period(state.event().days()),
         TaskSuggest.timing(state.event().startDate(), state.event().endDate(), state.today()),
         STATUS.getOrDefault(state.event().lifecycleStatus(), "미정"),
         state.features().stream().map(key -> FEATURES.getOrDefault(key, key)).toList(),

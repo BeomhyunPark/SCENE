@@ -91,7 +91,8 @@ class PublicFormReadHttpIT {
     assertThat(body.get("formId").asString()).isEqualTo(form.formId.toString());
     // The page's heading: name, period, and place only (no space, status, or type).
     JsonNode heading = body.get("event");
-    assertThat(heading.propertyNames()).containsExactly("name", "startDate", "endDate", "place");
+    assertThat(heading.propertyNames())
+        .containsExactly("name", "startDate", "endDate", "place", "dates");
     assertThat(heading.get("name").asString()).isEqualTo("행사");
     assertThat(heading.get("startDate").asString()).isEqualTo("2060-03-01");
     assertThat(heading.get("endDate").asString()).isEqualTo("2060-03-03");

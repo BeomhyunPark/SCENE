@@ -809,6 +809,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 <SetupCard
                   startDate={event.startDate}
                   endDate={event.endDate}
+                  dates={event.dates}
                   eventType={event.eventType}
                   features={enabledFeatures(event)}
                   saved={form.data.setup}

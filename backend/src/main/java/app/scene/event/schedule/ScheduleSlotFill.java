@@ -85,8 +85,7 @@ public class ScheduleSlotFill {
     if (profile == null) {
       return Result.NONE;
     }
-    return fillLocked(
-        spaceId, eventId, actorId, ScheduleViews.dayCount(profile.startDate(), profile.endDate()));
+    return fillLocked(spaceId, eventId, actorId, ScheduleViews.dayCount(profile.days()));
   }
 
   /**

@@ -22,6 +22,7 @@ import app.scene.event.group.GroupRepository;
 import app.scene.event.group.Publication;
 import app.scene.event.group.Snapshot;
 import app.scene.event.lifecycle.EventAccessGate;
+import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
@@ -801,7 +802,7 @@ public class RideService {
     if (day == null || event == null || event.startDate() == null) {
       return null;
     }
-    return event.startDate().plusDays(day - 1L);
+    return event.days().date(day);
   }
 
   private static UUID rideId(SnapshotRide ride) {
@@ -917,9 +918,9 @@ public class RideService {
     if (event.startDate() == null || event.endDate() == null) {
       return out;
     }
-    int count = (int) ChronoUnit.DAYS.between(event.startDate(), event.endDate()) + 1;
-    for (int day = 1; day <= count; day++) {
-      out.add(new BoardDay(day, event.startDate().plusDays(day - 1L)));
+    EventDays period = event.days();
+    for (int day = 1; day <= period.count(); day++) {
+      out.add(new BoardDay(day, period.date(day)));
     }
     return out;
   }
@@ -1251,10 +1252,7 @@ public class RideService {
       return null;
     }
     int max =
-        (event.startDate() == null || event.endDate() == null
-                ? 31
-                : (int) ChronoUnit.DAYS.between(event.startDate(), event.endDate()) + 1)
-            + after;
+        (event.startDate() == null || event.endDate() == null ? 31 : event.days().count()) + after;
     if (!node.isIntegralNumber()
         || !node.canConvertToInt()
         || node.asInt() < 1

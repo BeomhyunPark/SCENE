@@ -111,7 +111,7 @@
   -->
   <select id="findParticipantSchedule" resultType="app.scene.event.schedule.ParticipantScheduleRow">
     SELECT e.id AS event_id, e.start_date, e.end_date, latest.published_at, latest.snapshot,
-           e.time_zone
+           e.time_zone, array_to_string(e.event_dates, ',') AS event_dates
     FROM events e
     LEFT JOIN LATERAL (
       SELECT sp.published_at, sp.snapshot::text AS snapshot

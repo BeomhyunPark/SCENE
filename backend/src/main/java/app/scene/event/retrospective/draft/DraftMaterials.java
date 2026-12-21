@@ -1,5 +1,6 @@
 package app.scene.event.retrospective.draft;
 
+import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.notice.polish.ContactMask;
@@ -94,7 +95,32 @@ public class DraftMaterials {
       boolean peopleCleared,
       List<DraftPublicationRow> publications,
       List<DraftNoticeRow> notices,
-      ZoneId zone) {}
+      ZoneId zone,
+      EventDays days) {
+
+    public Facts(
+        String eventName,
+        String eventType,
+        LocalDate startDate,
+        LocalDate endDate,
+        DraftCounts counts,
+        boolean peopleCleared,
+        List<DraftPublicationRow> publications,
+        List<DraftNoticeRow> notices,
+        ZoneId zone) {
+      this(
+          eventName,
+          eventType,
+          startDate,
+          endDate,
+          counts,
+          peopleCleared,
+          publications,
+          notices,
+          zone,
+          EventDays.range(startDate, endDate));
+    }
+  }
 
   @Transactional(readOnly = true)
   public String read(UUID spaceId, UUID eventId) {
@@ -111,7 +137,8 @@ public class DraftMaterials {
             queries.privacyCleaned(spaceId, eventId),
             queries.publications(spaceId, eventId),
             queries.notices(spaceId, eventId, NOTICES_MAX),
-            zone);
+            zone,
+            profile.days());
     return render(facts, json);
   }
 
@@ -124,14 +151,19 @@ public class DraftMaterials {
     String type = f.eventType() == null ? null : EVENT_TYPES.get(f.eventType());
     out.append("종류: ").append(type == null ? "정하지 않음" : type).append('\n');
     if (f.startDate() != null && f.endDate() != null) {
-      long days = ChronoUnit.DAYS.between(f.startDate(), f.endDate()) + 1;
       out.append("기간: ")
           .append(f.startDate())
           .append(" ~ ")
           .append(f.endDate())
           .append(" (")
-          .append(days)
-          .append("일)\n");
+          .append(f.days().count())
+          .append("일");
+      if (f.days().apart()) {
+        // #1324: days apart, so the model does not read every day between as an event day.
+        out.append(": ");
+        out.append(String.join(", ", f.days().all().stream().map(LocalDate::toString).toList()));
+      }
+      out.append(")\n");
     } else {
       out.append("기간: 정하지 않음\n");
     }
@@ -310,7 +342,8 @@ public class DraftMaterials {
     if (date.isAfter(f.endDate())) {
       return "행사 끝나고 " + ChronoUnit.DAYS.between(f.endDate(), date) + "일 뒤 " + time;
     }
-    return (ChronoUnit.DAYS.between(f.startDate(), date) + 1) + "일차 " + time;
+    int day = f.days().dayOf(date);
+    return day > 0 ? day + "일차 " + time : local.format(DATE_TIME);
   }
 
   private static String oneLine(String text) {

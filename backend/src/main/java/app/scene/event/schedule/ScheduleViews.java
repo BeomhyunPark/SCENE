@@ -1,12 +1,12 @@
 package app.scene.event.schedule;
 
 import app.scene.event.form.FormPreset;
+import app.scene.event.lifecycle.EventDays;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,7 +17,7 @@ import java.util.List;
 public final class ScheduleViews {
 
   /** A longer period gives no day list; event dates are validated where they are written. */
-  static final int DAYS_MAX = 366;
+  static final int DAYS_MAX = EventDays.DAYS_MAX;
 
   private static final DateTimeFormatter OFFSET =
       DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX");
@@ -27,49 +27,45 @@ public final class ScheduleViews {
   /** {@code days[]} item. */
   public record Day(int day, String date, String dayLabel) {}
 
-  /** Event days from the start date to the end date (the start date alone without an end). */
-  static int dayCount(LocalDate start, LocalDate end) {
-    if (start == null) {
-      return 0;
-    }
-    if (end == null) {
-      return 1;
-    }
-    long count = ChronoUnit.DAYS.between(start, end) + 1;
-    return count < 1 || count > DAYS_MAX ? 0 : (int) count;
+  /**
+   * Event days: every day from the start date to the end date (the start date alone without an
+   * end), or the dates of an event on days apart (#1324).
+   */
+  static int dayCount(EventDays period) {
+    return period.count();
   }
 
-  static List<Day> days(LocalDate start, LocalDate end) {
+  static List<Day> days(EventDays period) {
     List<Day> out = new ArrayList<>();
-    int count = dayCount(start, end);
+    int count = period.count();
     for (int day = 1; day <= count; day++) {
-      LocalDate date = start.plusDays(day - 1L);
+      LocalDate date = period.date(day);
       out.add(new Day(day, date.toString(), FormPreset.dayLabel(date)));
     }
     return out;
   }
 
   /** Date of {@code day}, or null without a start date. */
-  static String date(LocalDate start, int day) {
-    return start == null ? null : start.plusDays(day - 1L).toString();
+  static String date(EventDays period, int day) {
+    return period.isEmpty() ? null : period.date(day).toString();
   }
 
   static boolean endsNextDay(String startTime, String endTime) {
     return endTime != null && endTime.compareTo(startTime) < 0;
   }
 
-  static String startsAt(LocalDate start, int day, String startTime, ZoneId zone) {
-    if (start == null) {
+  static String startsAt(EventDays period, int day, String startTime, ZoneId zone) {
+    if (period.isEmpty()) {
       return null;
     }
-    return at(start.plusDays(day - 1L), startTime, zone);
+    return at(period.date(day), startTime, zone);
   }
 
-  static String endsAt(LocalDate start, int day, String startTime, String endTime, ZoneId zone) {
-    if (start == null || endTime == null) {
+  static String endsAt(EventDays period, int day, String startTime, String endTime, ZoneId zone) {
+    if (period.isEmpty() || endTime == null) {
       return null;
     }
-    LocalDate date = start.plusDays(day - 1L);
+    LocalDate date = period.date(day);
     return at(endsNextDay(startTime, endTime) ? date.plusDays(1) : date, endTime, zone);
   }
 

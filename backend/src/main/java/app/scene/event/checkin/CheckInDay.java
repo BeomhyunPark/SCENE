@@ -1,6 +1,7 @@
 package app.scene.event.checkin;
 
 import app.scene.event.form.RegistrationWindow;
+import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventRow;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -47,6 +48,49 @@ public final class CheckInDay {
   /** Today's day in the event zone for a daily event, null for a whole-event one (#1305). */
   public static LocalDate day(EventRow event, Instant now) {
     return event.checkInDaily() ? LocalDate.ofInstant(now, event.zone()) : null;
+  }
+
+  /**
+   * {@link #block(String, LocalDate, LocalDate, ZoneId, Instant)} of a stored event. On days apart
+   * (#1324) a day in a gap is {@link #BEFORE_START_DATE} too: nobody comes that day, and {@link
+   * #opensOn} names the next event day.
+   */
+  public static String block(EventRow event, Instant now) {
+    return block(
+        event.lifecycleStatus(),
+        event.startDate(),
+        event.endDate(),
+        event.days(),
+        event.zone(),
+        now);
+  }
+
+  /** {@link #block(EventRow, Instant)} from the event's status, period, days and zone. */
+  public static String block(
+      String lifecycleStatus,
+      LocalDate startDate,
+      LocalDate endDate,
+      EventDays days,
+      ZoneId zone,
+      Instant now) {
+    String block = block(lifecycleStatus, startDate, endDate, zone, now);
+    if (block != null || !days.apart()) {
+      return block;
+    }
+    return days.contains(LocalDate.ofInstant(now, zone)) ? null : BEFORE_START_DATE;
+  }
+
+  /**
+   * The day check-ins open: the start date, or on days apart the next event day after a gap
+   * (#1324). Null without a start date.
+   */
+  public static LocalDate opensOn(EventRow event, Instant now) {
+    EventDays days = event.days();
+    if (!days.apart()) {
+      return event.startDate();
+    }
+    LocalDate next = days.nextOnOrAfter(LocalDate.ofInstant(now, event.zone()));
+    return next == null ? event.startDate() : next;
   }
 
   /**

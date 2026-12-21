@@ -22,6 +22,7 @@ import app.scene.event.form.FormRow;
 import app.scene.event.form.OperatorFormService;
 import app.scene.event.lifecycle.DraftReturn;
 import app.scene.event.lifecycle.EventAccessGate;
+import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventWriteGuard;
@@ -142,6 +143,8 @@ public class EventDateShiftService {
     long shiftDays = ChronoUnit.DAYS.between(fromStart, parsed.startDate());
     LocalDate start = parsed.startDate();
     LocalDate end = fromEnd.plusDays(shiftDays);
+    // #1324: an event on days apart moves every date by the same days, so its gaps stay.
+    EventDays days = current.days().shift(shiftDays);
     if (parsed.endDate() != null && !parsed.endDate().equals(end)) {
       throw locked("DAYS_CHANGED");
     }
@@ -160,7 +163,14 @@ public class EventDateShiftService {
     Instant now = clock.instant();
 
     if (events.updateDetails(
-            spaceId, eventId, current.name(), start, end, current.place(), current.timeZone())
+            spaceId,
+            eventId,
+            current.name(),
+            start,
+            end,
+            days.stored(),
+            current.place(),
+            current.timeZone())
         != 1) {
       throw new IllegalStateException("event period was not stored");
     }
@@ -176,7 +186,7 @@ public class EventDateShiftService {
     cancelled += checkInReset.cancelAll(spaceId, eventId, actorId, CheckInReset.DATES_CHANGED, now);
     int moved = 0;
     if (form != null) {
-      formService.followShift(spaceId, eventId, actorId, start, end);
+      formService.followShift(spaceId, eventId, actorId, days);
       moved = shifts.shiftArrivalAnswers(spaceId, eventId, form.id(), Math.toIntExact(shiftDays));
     }
     // DEC-080 §4: the participant home header and schedule dates read the event period.
@@ -191,7 +201,7 @@ public class EventDateShiftService {
                 spaceId,
                 eventId,
                 recipients,
-                new NotificationDraft(KIND, TARGET_TYPE, null, TITLE, period(start, end), false));
+                new NotificationDraft(KIND, TARGET_TYPE, null, TITLE, period(days), false));
     Map<String, Object> detail = new LinkedHashMap<>();
     detail.put("fromStartDate", fromStart.toString());
     detail.put("fromEndDate", fromEnd.toString());
@@ -214,6 +224,17 @@ public class EventDateShiftService {
             .findProfile(eventId)
             .orElseThrow(() -> new IllegalStateException("event disappeared after the shift"));
     return OperatorEventCommandService.detail(stored, features);
+  }
+
+  /**
+   * {@code 2월 26일 (금) ~ 2월 28일 (일)}, or one day; on days apart every day, as {@code 1월 9일 (토), 1월
+   * 10일 (일), 1월 17일 (일)} (#1324).
+   */
+  static String period(EventDays days) {
+    if (days.apart()) {
+      return String.join(", ", days.all().stream().map(FormPreset::dayLabel).toList());
+    }
+    return period(days.start(), days.end());
   }
 
   /** {@code 2월 26일 (금) ~ 2월 28일 (일)}, or one day. */

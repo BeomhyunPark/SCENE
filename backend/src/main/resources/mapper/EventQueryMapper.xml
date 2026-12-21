@@ -29,7 +29,8 @@
            e.start_date,
            e.end_date,
            e.place,
-           e.event_type
+           e.event_type,
+           array_to_string(e.event_dates, ',') AS event_dates
     FROM events e
     WHERE e.space_id = #{spaceId}
       AND e.deleted_at IS NULL
@@ -62,7 +63,8 @@
              WHERE m.space_id = e.space_id
                AND m.user_id = eu.user_id
                AND m.status = 'ACTIVE'
-           ) AS space_member
+           ) AS space_member,
+           array_to_string(e.event_dates, ',') AS event_dates
     FROM event_users eu
     JOIN events e ON e.id = eu.event_id AND e.space_id = eu.space_id
     JOIN spaces s ON s.id = e.space_id
@@ -86,7 +88,8 @@
            e.check_in_daily,
            e.cohort_word,
            e.meeting_word,
-           e.group_word
+           e.group_word,
+           array_to_string(e.event_dates, ',') AS event_dates
     FROM events e
     JOIN spaces s ON s.id = e.space_id
     WHERE e.id = #{eventId}

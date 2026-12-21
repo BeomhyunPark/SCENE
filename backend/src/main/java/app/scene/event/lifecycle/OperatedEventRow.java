@@ -19,4 +19,11 @@ public record OperatedEventRow(
     UUID spaceId,
     String spaceName,
     String eventRole,
-    boolean spaceMember) {}
+    boolean spaceMember,
+    String eventDates) {
+
+  /** The event days (#1324). */
+  public EventDays days() {
+    return EventDays.of(startDate, endDate, eventDates);
+  }
+}

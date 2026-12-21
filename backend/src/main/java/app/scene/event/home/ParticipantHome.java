@@ -35,7 +35,8 @@ public record ParticipantHome(
       LocalDate endDate,
       String place,
       String timeZone,
-      EventWords words) {}
+      EventWords words,
+      List<LocalDate> dates) {}
 
   /** {@code applicationStatus} is {@code SUBMITTED} or {@code NONE}. */
   public record HomeParticipant(String name, String applicationStatus) {}

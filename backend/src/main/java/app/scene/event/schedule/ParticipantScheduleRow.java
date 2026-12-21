@@ -1,5 +1,6 @@
 package app.scene.event.schedule;
 
+import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventZone;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -18,7 +19,13 @@ public record ParticipantScheduleRow(
     LocalDate endDate,
     Instant publishedAt,
     String snapshot,
-    String timeZone) {
+    String timeZone,
+    String eventDates) {
+
+  /** The event days (#1324). */
+  public EventDays days() {
+    return EventDays.of(startDate, endDate, eventDates);
+  }
 
   public ZoneId zone() {
     return EventZone.of(timeZone);

@@ -1,5 +1,6 @@
 package app.scene.event.schedule.paste;
 
+import app.scene.event.lifecycle.EventDays;
 import java.time.DateTimeException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -67,12 +68,18 @@ public final class PasteRows {
 
   /** Day {@code day} is the first day of an event that starts on {@code start}. */
   static Draft check(PasteModel.Row row, LocalDate start, int dayCount) {
+    return check(row, EventDays.range(start, start.plusDays(dayCount - 1L)));
+  }
+
+  /** Day {@code n} is the {@code n}th event day: on days apart, the {@code n}th date (#1324). */
+  static Draft check(PasteModel.Row row, EventDays period) {
+    int dayCount = period.count();
     List<String> problems = new ArrayList<>();
     String rawDay = clean(row.day());
     String rawStart = clean(row.startTime());
     String rawEnd = clean(row.endTime());
 
-    Integer day = day(rawDay, start, dayCount);
+    Integer day = day(rawDay, period);
     if (day == null) {
       problems.add("DAY_UNKNOWN");
     } else if (day < 1 || day > dayCount) {
@@ -122,12 +129,19 @@ public final class PasteRows {
    * gives 0 or less and a date after the end more than {@code dayCount}: out of the period.
    */
   static Integer day(String text, LocalDate start, int dayCount) {
+    return day(text, EventDays.range(start, start.plusDays(dayCount - 1L)));
+  }
+
+  /** {@link #day(String, LocalDate, int)} on the event's days; a date in a gap gives 0 (#1324). */
+  static Integer day(String text, EventDays period) {
+    LocalDate start = period.start();
+    int dayCount = period.count();
     if (text.isEmpty()) {
       return null;
     }
     Matcher m = ISO.matcher(text);
     if (m.matches()) {
-      return fromDate(start, Integer.parseInt(m.group(1)), m.group(2), m.group(3));
+      return fromDate(period, Integer.parseInt(m.group(1)), m.group(2), m.group(3));
     }
     m = MONTH_DAY.matcher(text);
     if (m.matches()) {
@@ -135,7 +149,7 @@ public final class PasteRows {
       // event running into January).
       int month = Integer.parseInt(m.group(1));
       int year = month < start.getMonthValue() ? start.getYear() + 1 : start.getYear();
-      return fromDate(start, year, m.group(1), m.group(2));
+      return fromDate(period, year, m.group(1), m.group(2));
     }
     m = NUMBER.matcher(text);
     if (m.matches()) {
@@ -150,7 +164,7 @@ public final class PasteRows {
       DayOfWeek wanted = WEEKDAYS.get(m.group(1));
       Integer found = null;
       for (int day = 1; day <= dayCount; day++) {
-        if (start.plusDays(day - 1L).getDayOfWeek() == wanted) {
+        if (period.date(day).getDayOfWeek() == wanted) {
           if (found != null) {
             return null; // the same weekday twice in the period
           }
@@ -162,10 +176,16 @@ public final class PasteRows {
     return null;
   }
 
-  private static Integer fromDate(LocalDate start, int year, String month, String dayOfMonth) {
+  private static Integer fromDate(EventDays period, int year, String month, String dayOfMonth) {
     try {
       LocalDate date = LocalDate.of(year, Integer.parseInt(month), Integer.parseInt(dayOfMonth));
-      long day = ChronoUnit.DAYS.between(start, date) + 1;
+      long day = ChronoUnit.DAYS.between(period.start(), date) + 1;
+      if (period.apart() && !date.isBefore(period.start())) {
+        day =
+            date.isAfter(period.end())
+                ? period.count() + ChronoUnit.DAYS.between(period.end(), date)
+                : period.dayOf(date);
+      }
       return (int) Math.max(Math.min(day, 10_000), -10_000);
     } catch (DateTimeException e) {
       return null;

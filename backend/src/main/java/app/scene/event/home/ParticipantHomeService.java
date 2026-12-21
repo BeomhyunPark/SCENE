@@ -65,7 +65,8 @@ public class ParticipantHomeService {
             row.endDate(),
             row.place(),
             EventZone.of(row.timeZone()).getId(),
-            EventWords.of(row.cohortWord(), row.meetingWord(), row.groupWord())),
+            EventWords.of(row.cohortWord(), row.meetingWord(), row.groupWord()),
+            row.days().apartDates()),
         new ParticipantHome.HomeParticipant(
             self.name(), row.submitted() ? ParticipantHome.SUBMITTED : ParticipantHome.NONE),
         row.completionNotice(),

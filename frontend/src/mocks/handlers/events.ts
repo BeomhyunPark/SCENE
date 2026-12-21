@@ -1,3 +1,4 @@
+import { consecutive } from "../../components/eventDays";
 import { COHORT_WORDS, GROUP_WORDS, MEETING_WORDS, parseWordKeys } from "../../api/eventWords";
 import { http, HttpResponse } from "msw";
 import { currentOperator } from "./session";
@@ -142,6 +143,8 @@ export const eventHandlers = [
     }
     const words = "words" in body ? wordsError(body.words) : null;
     if (words) return problem(400, "VALIDATION_FAILED", { errors: [{ field: words }] });
+    const dates = mockDates(body.dates, stringOrNull(body.startDate), stringOrNull(body.endDate));
+    if (dates === false) return problem(400, "VALIDATION_FAILED", { errors: [{ field: "dates" }] });
     const event = {
       eventId: crypto.randomUUID(),
       spaceId: String(params.spaceId),
@@ -150,6 +153,7 @@ export const eventHandlers = [
       lifecycleVersion: 0,
       startDate: stringOrNull(body.startDate),
       endDate: stringOrNull(body.endDate),
+      dates,
       place: stringOrNull(body.place),
       eventType: isEventType(body.eventType) ? body.eventType : null,
       timeZone: isTimeZoneId(body.timeZone) ? body.timeZone : "Asia/Seoul",
@@ -290,7 +294,7 @@ export const eventHandlers = [
     if (!perms.effective.includes("EVENT_UPDATE")) return problem(403, "FORBIDDEN");
     const fieldError = (field: string) => problem(400, "VALIDATION_FAILED", { errors: [{ field }] });
     if (!isRecord(body) || Object.keys(body).length === 0) return fieldError("name");
-    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "place", "timeZone", "checkInDaily", "words", "confirmCheckInReset"].includes(key));
+    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "dates", "place", "timeZone", "checkInDaily", "words", "confirmCheckInReset"].includes(key));
     if (unknown) return fieldError(unknown);
     if ("confirmCheckInReset" in body && body.confirmCheckInReset !== null && typeof body.confirmCheckInReset !== "boolean") {
       return fieldError("confirmCheckInReset");
@@ -298,11 +302,17 @@ export const eventHandlers = [
     if ("name" in body && (typeof body.name !== "string" || body.name.trim().length === 0)) return fieldError("name");
     let startDate = event.startDate;
     let endDate = event.endDate;
+    let dates = event.dates ?? null;
     if ("startDate" in body || "endDate" in body) {
       if (!isDate(body.startDate)) return fieldError("startDate");
       if (!isDate(body.endDate) || body.endDate < body.startDate) return fieldError("endDate");
       startDate = body.startDate;
       endDate = body.endDate;
+      const listed = mockDates(body.dates, startDate, endDate);
+      if (listed === false) return fieldError("dates");
+      dates = listed;
+    } else if ("dates" in body) {
+      return fieldError("dates");
     }
     if ("place" in body && body.place !== null && (typeof body.place !== "string" || body.place.trim().length > 200)) {
       return fieldError("place");
@@ -318,10 +328,11 @@ export const eventHandlers = [
       return problem(409, "FIELD_LOCKED");
     }
     const zoneChanged = timeZone !== eventZoneOf(event.eventId);
-    const periodChanged = startDate !== event.startDate || endDate !== event.endDate;
+    const periodChanged =
+      startDate !== event.startDate || endDate !== event.endDate || (dates ?? []).join() !== (event.dates ?? []).join();
     if (periodChanged) {
       if (eventPeriodLocked(event.eventId)) return problem(409, "EVENT_PERIOD_LOCKED");
-      if (eventHasSetup(event.eventId) && eventDays(startDate!, endDate!) > 10) return fieldError("endDate");
+      if (eventHasSetup(event.eventId) && (dates?.length ?? eventDays(startDate!, endDate!)) > 10) return fieldError("endDate");
     }
     // DEC-111 §7, like DraftReturn: an ACTIVE event whose start moves past today goes back to DRAFT and its
     // check-ins are cancelled, after a confirmation while there are any.
@@ -337,6 +348,7 @@ export const eventHandlers = [
     if ("place" in body) event.place = typeof body.place === "string" && body.place.trim() ? body.place.trim() : null;
     event.startDate = startDate;
     event.endDate = endDate;
+    event.dates = dates;
     event.timeZone = timeZone;
     if (typeof body.checkInDaily === "boolean") event.checkInDaily = body.checkInDaily;
     event.words = words;
@@ -406,7 +418,20 @@ function toListItem(event: StoredEvent): EventListItem {
     endDate: event.endDate,
     place: event.place,
     eventType: event.eventType,
+    dates: event.dates ?? null,
   };
+}
+
+/**
+ * `dates` (#1324) as the server reads it: absent or null is every day; otherwise dates inside the
+ * period that start and end on it. A list that leaves no day out is every day too. False when wrong.
+ */
+function mockDates(value: unknown, startDate: string | null, endDate: string | null): string[] | null | false {
+  if (value === undefined || value === null) return null;
+  if (!Array.isArray(value) || !startDate || !endDate || !value.every(isDate)) return false;
+  const sorted = [...new Set(value as string[])].sort();
+  if (sorted[0] !== startDate || sorted[sorted.length - 1] !== endDate) return false;
+  return consecutive(sorted) ? null : sorted;
 }
 
 function toDetail(event: StoredEvent) {

@@ -397,7 +397,12 @@ public class NextSteps {
     List<Step> running() {
       String block =
           CheckInDay.block(
-              event.lifecycleStatus(), event.startDate(), event.endDate(), event.zone(), now);
+              event.lifecycleStatus(),
+              event.startDate(),
+              event.endDate(),
+              event.days(),
+              event.zone(),
+              now);
       if (CheckInDay.AFTER_END_DATE.equals(block)) {
         add(NextStepAction.END_EVENT, null);
         return steps;

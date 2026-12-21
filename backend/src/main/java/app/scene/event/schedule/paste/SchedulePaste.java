@@ -2,6 +2,7 @@ package app.scene.event.schedule.paste;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.event.lifecycle.EventDays;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
 import app.scene.event.notice.polish.ContactMask;
@@ -90,8 +91,9 @@ public class SchedulePaste {
     PasteModel.Request request =
         new PasteModel.Request(target.eventName(), days, mask.mask(text), images);
     int imageBytes = images.stream().mapToInt(PasteModel.Image::bytes).sum();
-    LocalDate start = LocalDate.parse(target.days().getFirst().date());
-    int dayCount = target.days().size();
+    // #1324: the target's days are the event days, which on days apart skip the gaps.
+    EventDays period =
+        EventDays.of(target.days().stream().map(day -> LocalDate.parse(day.date())).toList());
     long started = System.nanoTime();
     try {
       PasteModel.Reply reply = model.read(request);
@@ -103,9 +105,7 @@ public class SchedulePaste {
                   .map(
                       row ->
                           PasteRows.check(
-                              unmasked(images.isEmpty() ? row : stripped(row), mask),
-                              start,
-                              dayCount))
+                              unmasked(images.isEmpty() ? row : stripped(row), mask), period))
                   .toList();
       long problems = rows.stream().filter(r -> !r.problems().isEmpty()).count();
       log.info(

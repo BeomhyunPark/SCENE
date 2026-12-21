@@ -20,6 +20,7 @@ import app.scene.event.form.OperatorFormService;
 import app.scene.event.group.GroupService;
 import app.scene.event.lifecycle.DraftReturn;
 import app.scene.event.lifecycle.EventAccessGate;
+import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventListRow;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
@@ -66,6 +67,7 @@ public class OperatorEventCommandService {
           "name",
           "startDate",
           "endDate",
+          "dates",
           "place",
           "eventType",
           "timeZone",
@@ -76,6 +78,7 @@ public class OperatorEventCommandService {
           "name",
           "startDate",
           "endDate",
+          "dates",
           "place",
           "timeZone",
           "checkInDaily",
@@ -147,6 +150,7 @@ public class OperatorEventCommandService {
             parsed.name(),
             parsed.startDate(),
             parsed.endDate(),
+            parsed.days().stored(),
             parsed.place(),
             parsed.eventType() == null ? null : parsed.eventType().name(),
             parsed.timeZone())
@@ -189,7 +193,8 @@ public class OperatorEventCommandService {
               row.startDate(),
               row.endDate(),
               row.place(),
-              eventType(row.eventType())));
+              eventType(row.eventType()),
+              row.days().apartDates()));
     }
     return ItemPage.of(items, request, total);
   }
@@ -219,7 +224,8 @@ public class OperatorEventCommandService {
               row.spaceId(),
               row.spaceName(),
               row.eventRole(),
-              row.spaceMember()));
+              row.spaceMember(),
+              row.days().apartDates()));
     }
     return ItemPage.of(items, request, total);
   }
@@ -266,14 +272,17 @@ public class OperatorEventCommandService {
     String place = parsed.hasPlace() ? parsed.place() : current.place();
     LocalDate start = parsed.startDate() == null ? current.startDate() : parsed.startDate();
     LocalDate end = parsed.endDate() == null ? current.endDate() : parsed.endDate();
+    EventDays days = parsed.startDate() == null ? current.days() : parsed.days();
     String timeZone = parsed.timeZone() == null ? current.timeZone() : parsed.timeZone();
     EventWords wordsBefore = current.words();
     EventWords words = parsed.words() == null ? wordsBefore : parsed.words().over(wordsBefore);
     boolean zoneChanged = !timeZone.equals(current.timeZone());
     boolean periodChanged =
-        !Objects.equals(start, current.startDate()) || !Objects.equals(end, current.endDate());
+        !Objects.equals(start, current.startDate())
+            || !Objects.equals(end, current.endDate())
+            || !days.equals(current.days());
     if (periodChanged) {
-      requirePeriodOpen(spaceId, eventId, current, start, end);
+      requirePeriodOpen(spaceId, eventId, current, days);
     }
     Instant now = clock.instant();
     boolean returning =
@@ -287,7 +296,8 @@ public class OperatorEventCommandService {
       // first application, as the period does (DEC-068).
       forms.requireCohortOpen(spaceId, eventId);
     }
-    if (events.updateDetails(spaceId, eventId, name, start, end, place, timeZone) != 1) {
+    if (events.updateDetails(spaceId, eventId, name, start, end, days.stored(), place, timeZone)
+        != 1) {
       throw new IllegalStateException("event details were not stored");
     }
     if (parsed.checkInDaily() != null && parsed.checkInDaily() != current.checkInDaily()) {
@@ -310,10 +320,10 @@ public class OperatorEventCommandService {
           spaceId, eventId, actorId, current.lifecycleVersion(), current.startDate(), start, now);
     }
     if (periodChanged) {
-      forms.followPeriod(spaceId, eventId, actorId, start, end);
+      forms.followPeriod(spaceId, eventId, actorId, days);
     } else if (words.meeting() != wordsBefore.meeting()) {
       // The generated questions name the slot (집회만 참석, 집회 차량): they follow the new word.
-      forms.followWords(spaceId, eventId, actorId, start, end);
+      forms.followWords(spaceId, eventId, actorId, days);
     }
     if (periodChanged || zoneChanged) {
       // DEC-080 §4: the participant schedule reads its dates from the event period and its times
@@ -341,8 +351,7 @@ public class OperatorEventCommandService {
    * depends on a period, so it is stored whatever the form has. Both dates must be empty and the
    * form must have no setup; a period with one date, or a setup that exists anyway, stays locked.
    */
-  private void requirePeriodOpen(
-      UUID spaceId, UUID eventId, EventProfile current, LocalDate start, LocalDate end) {
+  private void requirePeriodOpen(UUID spaceId, UUID eventId, EventProfile current, EventDays days) {
     FormRow form = formRows.findByEvent(spaceId, eventId).orElse(null);
     if (form == null) {
       return;
@@ -352,7 +361,7 @@ public class OperatorEventCommandService {
     if (!firstPeriod && formRows.countSubmitted(spaceId, eventId, form.id()) > 0) {
       throw new SceneException(ErrorCode.EVENT_PERIOD_LOCKED);
     }
-    if (form.setup() != null && FormSetup.days(start, end) > FormSetup.DAYS_MAX) {
+    if (form.setup() != null && days.count() > FormSetup.DAYS_MAX) {
       throw field("endDate");
     }
   }
@@ -422,7 +431,8 @@ public class OperatorEventCommandService {
         EventFeatureRepository.keys(features.find(profile.spaceId(), profile.eventId())),
         profile.zone().getId(),
         profile.checkInDaily(),
-        profile.words());
+        profile.words(),
+        profile.days().apartDates());
   }
 
   private static EventType eventType(String raw) {
@@ -455,6 +465,7 @@ public class OperatorEventCommandService {
         parsePlace(body.get("place")),
         startDate,
         endDate,
+        parseDays(body.get("dates"), startDate, endDate),
         parseEventType(body.get("eventType")),
         body.has("timeZone") ? parseTimeZone(body.get("timeZone")) : EventZone.DEFAULT_ID,
         Boolean.TRUE.equals(parseCheckInDaily(body.get("checkInDaily"))),
@@ -533,6 +544,37 @@ public class OperatorEventCommandService {
     }
   }
 
+  /**
+   * {@code dates} (#1324): every date of an event on days apart, as {@code YYYY-MM-DD} strings, or
+   * absent or null for every day of the period. The list needs the period beside it, starts on its
+   * start date and ends on its end date; the order does not matter and a date twice counts once. A
+   * list that leaves no day out is stored as the period alone, so a 수련회 stays as it was.
+   */
+  public static EventDays parseDays(JsonNode node, LocalDate startDate, LocalDate endDate) {
+    if (node == null || node.isNull()) {
+      return EventDays.range(startDate, endDate);
+    }
+    if (!node.isArray()
+        || startDate == null
+        || endDate == null
+        || node.size() > EventDays.DAYS_MAX) {
+      throw field("dates");
+    }
+    List<LocalDate> dates = new ArrayList<>();
+    for (JsonNode entry : node) {
+      LocalDate date = parseDate(entry, "dates");
+      if (date == null || date.isBefore(startDate) || date.isAfter(endDate)) {
+        throw field("dates");
+      }
+      dates.add(date);
+    }
+    EventDays days = EventDays.of(dates);
+    if (!startDate.equals(days.start()) || !endDate.equals(days.end())) {
+      throw field("dates");
+    }
+    return days;
+  }
+
   private static String parsePlace(JsonNode node) {
     if (node == null || node.isNull()) {
       return null;
@@ -571,6 +613,7 @@ public class OperatorEventCommandService {
       String place,
       LocalDate startDate,
       LocalDate endDate,
+      EventDays days,
       EventType eventType,
       String timeZone,
       boolean checkInDaily,
@@ -614,6 +657,7 @@ public class OperatorEventCommandService {
     if (!body.has("name")
         && !body.has("startDate")
         && !body.has("endDate")
+        && !body.has("dates")
         && !body.has("place")
         && !body.has("timeZone")
         && !body.has("checkInDaily")
@@ -632,7 +676,10 @@ public class OperatorEventCommandService {
       if (endDate == null || endDate.isBefore(startDate)) {
         throw field("endDate");
       }
+    } else if (body.has("dates")) {
+      throw field("dates");
     }
+    EventDays days = parseDays(body.get("dates"), startDate, endDate);
     boolean hasPlace = body.has("place");
     String place = hasPlace ? parsePlace(body.get("place")) : null;
     String timeZone = body.has("timeZone") ? parseTimeZone(body.get("timeZone")) : null;
@@ -642,6 +689,7 @@ public class OperatorEventCommandService {
         name,
         startDate,
         endDate,
+        days,
         hasPlace,
         place,
         timeZone,
@@ -654,6 +702,7 @@ public class OperatorEventCommandService {
       String name,
       LocalDate startDate,
       LocalDate endDate,
+      EventDays days,
       boolean hasPlace,
       String place,
       String timeZone,

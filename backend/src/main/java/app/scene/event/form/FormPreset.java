@@ -1,5 +1,6 @@
 package app.scene.event.form;
 
+import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventWords;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -158,8 +159,23 @@ public final class FormPreset {
       PresetWording wording,
       String meeting,
       Function<String, UUID> ids) {
+    return generate(setup, EventDays.range(start, end), wording, meeting, ids);
+  }
+
+  /**
+   * The questions for an event's days (#1324): on days apart, day {@code n} is the {@code n}th date
+   * and no night is offered before a gap.
+   */
+  public static List<Question> generate(
+      FormSetup setup,
+      EventDays period,
+      PresetWording wording,
+      String meeting,
+      Function<String, UUID> ids) {
     List<Question> out = new ArrayList<>();
-    int days = FormSetup.days(start, end);
+    LocalDate start = period.start();
+    LocalDate end = period.end();
+    int days = period.count();
     boolean attendance = setup.asksAttendance();
 
     if (setup.roles()) {
@@ -196,7 +212,7 @@ public final class FormPreset {
               null));
     }
     JsonNode whenPartial = attendance ? when(ids, "ATTENDANCE", PARTIAL) : null;
-    List<String[]> slots = slots(setup, start, days, meeting);
+    List<String[]> slots = slots(setup, period, days, meeting);
     if (setup.partial() && setup.range()) {
       // DEC-074: the arrival and departure slots stand for every slot between them.
       if (!slots.isEmpty()) {
@@ -244,12 +260,15 @@ public final class FormPreset {
               true,
               dateTime(start, end),
               whenPartial));
-      if (days > 1) {
-        ArrayNode nights = NODES.arrayNode();
-        for (int night = 1; night < days; night++) {
-          LocalDate date = start.plusDays(night - 1L);
-          nights.add(option("opt_n" + night, nightLabel(night, date), null, false, null));
+      ArrayNode nights = NODES.arrayNode();
+      for (int night = 1; night < days; night++) {
+        if (!period.nightAfter(night)) {
+          continue;
         }
+        LocalDate date = period.date(night);
+        nights.add(option("opt_n" + night, nightLabel(night, date), null, false, null));
+      }
+      if (!nights.isEmpty()) {
         out.add(
             new Question(
                 "LODGING",
@@ -329,7 +348,7 @@ public final class FormPreset {
     }
 
     if (setup.anyTransport()) {
-      transport(out, setup, start, days, attendance, slots, wording, meeting, ids);
+      transport(out, setup, period, days, attendance, slots, wording, meeting, ids);
     }
 
     ObjectNode consent = NODES.objectNode();
@@ -482,7 +501,7 @@ public final class FormPreset {
   private static void transport(
       List<Question> out,
       FormSetup setup,
-      LocalDate start,
+      EventDays start,
       int days,
       boolean attendance,
       List<String[]> slots,
@@ -660,11 +679,11 @@ public final class FormPreset {
    * The setup's slots in {@link MealSlots} order: option id, {@code 1월 22일 (금) 저녁}, the day label,
    * the column's word, and its kind.
    */
-  private static List<String[]> slots(FormSetup setup, LocalDate start, int days, String meeting) {
+  private static List<String[]> slots(FormSetup setup, EventDays start, int days, String meeting) {
     List<String[]> out = new ArrayList<>();
     for (int day = 1; day <= days; day++) {
       FormSetup.Day slots = setup.schedule().get(day - 1);
-      String group = dayLabel(start.plusDays(day - 1L));
+      String group = dayLabel(start.date(day));
       for (FormSetup.Column column : setup.columns()) {
         if (slots.has(column.key())) {
           String word = column.word(meeting);
@@ -682,12 +701,10 @@ public final class FormPreset {
     return out;
   }
 
-  private static ArrayNode rounds(List<Integer> worshipDays, LocalDate start, String suffix) {
+  private static ArrayNode rounds(List<Integer> worshipDays, EventDays start, String suffix) {
     ArrayNode out = NODES.arrayNode();
     for (int day : worshipDays) {
-      out.add(
-          option(
-              "opt_d" + day, dayLabel(start.plusDays(day - 1L)) + " " + suffix, null, false, null));
+      out.add(option("opt_d" + day, dayLabel(start.date(day)) + " " + suffix, null, false, null));
     }
     return out;
   }

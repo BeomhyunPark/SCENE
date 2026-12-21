@@ -22,6 +22,8 @@ export type EventListItem = {
   endDate: string | null;
   place: string | null;
   eventType: EventType | null;
+  /** 띄엄띄엄 날짜 (#1324): every event date when a day is left out between start and end; else null or absent. */
+  dates?: string[] | null;
 };
 
 export type EventDetail = EventListItem & {
@@ -63,6 +65,8 @@ export type CreateEventInput = {
   name: string;
   startDate?: string;
   endDate?: string;
+  /** 띄엄띄엄 날짜 (#1324): every event date, sent only when a day is left out. */
+  dates?: string[];
   place?: string;
   eventType?: EventType;
   /** 날마다 도착·귀가 (#1305); sent only when true. */
@@ -94,9 +98,10 @@ export function listOperatedEvents(
 }
 
 export function createEvent(spaceId: string, input: CreateEventInput): Promise<EventDetail> {
-  const body: Record<string, string | boolean | EventWordKeys> = { name: input.name };
+  const body: Record<string, string | boolean | string[] | EventWordKeys> = { name: input.name };
   if (input.startDate) body.startDate = input.startDate;
   if (input.endDate) body.endDate = input.endDate;
+  if (input.dates && input.startDate && input.endDate) body.dates = input.dates;
   if (input.place) body.place = input.place;
   if (input.eventType) body.eventType = input.eventType;
   if (input.checkInDaily) body.checkInDaily = true;
@@ -112,6 +117,8 @@ export type CopyEventInput = {
   name: string;
   startDate: string;
   endDate: string;
+  /** 띄엄띄엄 날짜 (#1324), as on create. */
+  dates?: string[];
   place?: string;
   eventType?: EventType;
   groups: boolean;
@@ -124,13 +131,14 @@ export type CopyEventInput = {
  * group names and rooms. No participant, application or assignment crosses over.
  */
 export function copyEvent(sourceEventId: string, input: CopyEventInput): Promise<EventDetail> {
-  const body: Record<string, string | boolean> = {
+  const body: Record<string, string | boolean | string[]> = {
     name: input.name,
     startDate: input.startDate,
     endDate: input.endDate,
     groups: input.groups,
     rooms: input.rooms,
   };
+  if (input.dates) body.dates = input.dates;
   if (input.place) body.place = input.place;
   if (input.eventType) body.eventType = input.eventType;
   return apiRequest<EventDetail>(`/api/v1/operator/events/${sourceEventId}/copies`, {
@@ -148,6 +156,8 @@ export type UpdateEventInput = {
   name?: string;
   startDate?: string;
   endDate?: string;
+  /** 띄엄띄엄 날짜 (#1324): with the period, every event date when a day is left out; left out, every day. */
+  dates?: string[];
   place?: string | null;
   /** IANA zone (DEC-131). */
   timeZone?: string;

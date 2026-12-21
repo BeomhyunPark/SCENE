@@ -40,6 +40,8 @@ import {
   type OverviewDraft,
 } from "../api/eventOverview";
 import { EventOverviewFields } from "./EventOverviewFields";
+import { EventDaysPicker } from "./EventDaysPicker";
+import { periodOf, rangeDays } from "./eventDays";
 import { startsDaily } from "./fieldState";
 import "./EventCreate.css";
 import { useSay } from "./eventWordsContext";
@@ -60,6 +62,8 @@ export function EventCreate() {
   const [name, setName] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  // 띄엄띄엄 날짜 (#1324): the picked days when one is left out between start and end, else null.
+  const [apart, setApart] = useState<string[] | null>(null);
   const [place, setPlace] = useState("");
   const [kind, setKind] = useState("");
   // 목적·대상·예산 (#1208): optional, saved right after the event and read by the AI 준비 일정.
@@ -187,6 +191,7 @@ export function EventCreate() {
             name: trimmed,
             startDate: start,
             endDate: end,
+            dates: apart ?? undefined,
             place: place.trim() || undefined,
             eventType: kind ? (kind as EventType) : undefined,
             groups: copyGroups,
@@ -196,6 +201,7 @@ export function EventCreate() {
             name: trimmed,
             startDate: start || undefined,
             endDate: end || undefined,
+            dates: apart ?? undefined,
             place: place.trim() || undefined,
             eventType: kind ? (kind as EventType) : undefined,
             checkInDaily: startsDaily(kind as EventType) || undefined,
@@ -342,6 +348,7 @@ export function EventCreate() {
                     setStart(value);
                     // The last day follows the first until it is set apart (#1185): a one-day event is one pick.
                     if (value && (!end || value > end)) setEnd(value);
+                    setApart(null);
                     setPeriodMissing(false);
                   }}
                 />
@@ -353,10 +360,25 @@ export function EventCreate() {
                   onChange={(value) => {
                     if (start && value < start) return;
                     setEnd(value);
+                    setApart(null);
                     setPeriodMissing(false);
                   }}
                 />
               </div>
+              {start && end ? (
+                <EventDaysPicker
+                  id="event-days"
+                  days={apart ?? rangeDays(start, end)}
+                  onChange={(days) => {
+                    const period = periodOf(days);
+                    if (!period) return;
+                    setStart(period.startDate);
+                    setEnd(period.endDate);
+                    setApart(period.dates);
+                    setPeriodMissing(false);
+                  }}
+                />
+              ) : null}
               {periodMissing ? (
                 <p className="event-create__error" role="alert">
                   기간을 넣어 주세요.

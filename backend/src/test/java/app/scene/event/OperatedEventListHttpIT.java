@@ -120,7 +120,8 @@ class OperatedEventListHttpIT {
             "spaceId",
             "spaceName",
             "eventRole",
-            "spaceMember");
+            "spaceMember",
+            "dates");
     assertThat(item.get("eventId").asString()).isEqualTo(retreat.toString());
     assertThat(item.get("name").asString()).isEqualTo("Winter retreat");
     assertThat(item.get("lifecycleStatus").asString()).isEqualTo("DRAFT");

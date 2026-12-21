@@ -140,9 +140,8 @@ public class CheckInService {
             : null;
     return new CheckInSummary(
         event.lifecycleStatus(),
-        event.startDate(),
-        CheckInDay.block(
-            event.lifecycleStatus(), event.startDate(), event.endDate(), event.zone(), now),
+        CheckInDay.opensOn(event, now),
+        CheckInDay.block(event, now),
         counts.total(),
         counts.checkedIn(),
         counts.total() - counts.checkedIn(),
@@ -560,16 +559,14 @@ public class CheckInService {
               ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", event.lifecycleStatus()));
     }
     Instant at = clock.instant();
-    String block =
-        CheckInDay.block(
-            event.lifecycleStatus(), event.startDate(), event.endDate(), event.zone(), at);
+    String block = CheckInDay.block(event, at);
     if (block == null) {
       return CheckInDay.since(event, at);
     }
     Map<String, Object> details = new LinkedHashMap<>();
     details.put("reason", block);
     if (CheckInDay.BEFORE_START_DATE.equals(block)) {
-      details.put("startDate", event.startDate().toString());
+      details.put("startDate", CheckInDay.opensOn(event, at).toString());
     } else if (CheckInDay.AFTER_END_DATE.equals(block)) {
       details.put("endDate", event.endDate().toString());
     }

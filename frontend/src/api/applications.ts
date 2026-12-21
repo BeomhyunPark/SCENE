@@ -13,7 +13,14 @@ export type PublicForm = {
 };
 
 /** Name, period (`YYYY-MM-DD`), and place of the event the form is for. */
-export type PublicFormEvent = { name: string; startDate: string | null; endDate: string | null; place: string | null };
+export type PublicFormEvent = {
+  name: string;
+  startDate: string | null;
+  endDate: string | null;
+  place: string | null;
+  /** 띄엄띄엄 날짜 (#1324): every event date when a day is left out; else null or absent. */
+  dates?: string[] | null;
+};
 
 /** Request items for `POST …/applications`. Text questions may use the `text` shortcut. */
 export type AnswerItem = { fieldId: string; text: string } | { fieldId: string; value: Record<string, unknown> };
