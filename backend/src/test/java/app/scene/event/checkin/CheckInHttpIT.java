@@ -465,7 +465,8 @@ class CheckInHttpIT {
             "lodging",
             "arrival",
             "departure",
-            "allergy");
+            "allergy",
+            "guardian");
     JsonNode byDigits =
         json.readTree(ok(get(rosterPath(w.eventId)).param("q", " 5432 ").cookie(login(staffId))));
     assertThat(byDigits.get("items").size()).isEqualTo(1);
